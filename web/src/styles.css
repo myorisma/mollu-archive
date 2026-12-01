@@ -1164,10 +1164,12 @@ input {
   letter-spacing: var(--tracking-text);
 }
 
-/* The editor's outline round a chosen skill block is 10px round, 3px off (direction.md 5.8). */
+/* The editor's outline round a chosen skill block is 10px round, 3px off (direction.md 5.8). At
+   the bottom it is 7px: a name wider than the tile reaches the block's bottom corners, and a 10px
+   curve there would cross its first and last letters. */
 .block-ex,
 .block-basic {
-  border-radius: 7px;
+  border-radius: 7px 7px 4px 4px;
 }
 
 /* A box on paper, its name in the middle of its 44px. */
