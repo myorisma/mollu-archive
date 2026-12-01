@@ -27,6 +27,24 @@
       } catch {}
     </script>
     <title>몰루 아카이브</title>
+    <!-- The link preview: one card for every address (direction.md 5.13). Messengers and
+         social sites run no JavaScript, so the tags are here, as they are. The addresses are the
+         site's fixed public one: only those services read them, and nothing fetches them in
+         development or in the browser test. The image is public/og.png (1200x630 PNG: Kakao
+         takes JPG and PNG only, X no SVG). Kakao keeps its own copy of an image, so a new image
+         gets a new file name or a ?v= on its address, never just new bytes (spec 7). -->
+    <meta name="description" content="블루 아카이브 게임 정보를 모아 두는 비공식 팬 아카이브" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="몰루 아카이브" />
+    <meta property="og:title" content="몰루 아카이브" />
+    <meta property="og:description" content="블루 아카이브 게임 정보를 모아 두는 비공식 팬 아카이브" />
+    <meta property="og:url" content="https://mollu-archive.app/" />
+    <meta property="og:image" content="https://mollu-archive.app/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="몰루 아카이브 로고" />
+    <meta property="og:locale" content="ko_KR" />
+    <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
     <div id="root"></div>

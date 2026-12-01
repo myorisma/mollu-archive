@@ -99,7 +99,7 @@ describe('App', () => {
 
     expect(
       screen.getByText(
-        '몰루 아카이브는 블루 아카이브 총력전·대결전 택틱을 쓰고 나누는 비공식 팬 사이트입니다.',
+        '몰루 아카이브는 블루 아카이브 게임 정보를 모아 두는 비공식 팬 아카이브입니다. 지금은 총력전·대결전 택틱을 쓰고 나눌 수 있습니다.',
       ),
     ).toBeTruthy();
     const recentPart = screen.getByRole('region', { name: '최근 공개 택틱' });
