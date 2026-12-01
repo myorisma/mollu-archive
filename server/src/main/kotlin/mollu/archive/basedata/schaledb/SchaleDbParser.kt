@@ -1,0 +1,464 @@
+package mollu.archive.basedata.schaledb
+
+import mollu.archive.basedata.ArmorType
+import mollu.archive.basedata.AttackType
+import mollu.archive.basedata.Content
+import mollu.archive.basedata.Difficulty
+import mollu.archive.basedata.Region
+import mollu.archive.basedata.Role
+import mollu.archive.basedata.TacticRole
+import mollu.archive.basedata.Terrain
+import tools.jackson.core.JacksonException
+import tools.jackson.databind.DeserializationFeature
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.json.JsonMapper
+import java.time.Instant
+
+/**
+ * Reads the SchaleDB files into normalized facts (plan step 3, section 2).
+ *
+ * Only the fields we use are read; every other field is ignored, so new SchaleDB fields do not
+ * break the import and no original texts are carried along. A bad entry fails on its own (see
+ * [ParseResult]). A file that cannot be read as a whole throws [SchaleDbFileException].
+ *
+ * Region slots are trusted only after `config.Regions` is checked: slot 0 must be Japan and slot 1
+ * global. Slot 2 (China) and any later slot are not read.
+ *
+ * @param baseUrl the SchaleDB base address (`mollu.import.schaledb.base-url`), used for the
+ *   image source address of each student.
+ */
+class SchaleDbParser(
+    baseUrl: String,
+) {
+    private val baseUrl = baseUrl.trimEnd('/')
+
+    fun parse(files: SchaleDbFiles): SchaleDbData {
+        val config = readObject(files.config, "config")
+        val students = readObject(files.students, "students")
+        val raids = readObject(files.raids, "raids")
+
+        checkRegions(config)
+        val bossList =
+            raids.get("Raid")?.takeIf { it.isArray } ?: throw fileError("raids: Raid is missing or not a list")
+        val raidSeasons =
+            raids.get("RaidSeasons")?.takeIf { it.isArray }
+                ?: throw fileError("raids: RaidSeasons is missing or not a list")
+        if (raidSeasons.size() < Region.entries.size) {
+            throw fileError(
+                "raids: RaidSeasons has ${raidSeasons.size()} entries, at least ${Region.entries.size} expected",
+            )
+        }
+        val seasonLists = seasonLists(raidSeasons)
+
+        return SchaleDbData(
+            sourceVersion = sourceVersion(config),
+            students = parseStudents(students),
+            bosses = parseBosses(bossList, grandAssaultRaidIds(seasonLists)),
+            seasons = parseSeasons(seasonLists),
+            schedule = SchaleDbScheduleParser.parse(config, raids, files.events, files.localization),
+        )
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // Files
+    // -----------------------------------------------------------------------------------------
+
+    private fun readObject(
+        bytes: ByteArray,
+        file: String,
+    ): JsonNode {
+        val root =
+            try {
+                mapper.readTree(bytes)
+            } catch (e: JacksonException) {
+                throw fileError("$file: not valid JSON (${e.originalMessage})", e)
+            }
+        if (root == null || !root.isObject) throw fileError("$file: the top level is not a JSON object")
+        return root
+    }
+
+    private fun checkRegions(config: JsonNode) {
+        val regions = config.get("Regions")?.takeIf { it.isArray } ?: throw fileError("config: Regions is missing")
+        for (region in Region.entries) {
+            val name =
+                regions
+                    .get(region.schaleDbIndex)
+                    ?.get("Name")
+                    ?.takeIf { it.isString }
+                    ?.stringValue()
+            if (name != region.schaleDb) {
+                throw fileError(
+                    "config: Regions[${region.schaleDbIndex}].Name is ${name ?: "missing"}, expected ${region.schaleDb}",
+                )
+            }
+        }
+    }
+
+    private fun sourceVersion(config: JsonNode): String? {
+        val build = config.get("build") ?: return null
+        val text =
+            when {
+                build.isString -> build.stringValue()
+                build.isIntegralNumber -> build.bigIntegerValue().toString()
+                else -> null
+            }
+        return text?.takeIf { it.isNotBlank() && it.length <= MAX_SOURCE_VERSION }
+    }
+
+    /** The season lists of the regions we read, by region and content. */
+    private fun seasonLists(raidSeasons: JsonNode): Map<Pair<Region, Content>, JsonNode> =
+        buildMap {
+            for (region in Region.entries) {
+                val slot = raidSeasons.get(region.schaleDbIndex)
+                for (content in Content.entries) {
+                    val list =
+                        slot?.get(content.schaleDb)?.takeIf { it.isArray }
+                            ?: throw fileError(
+                                "raids: RaidSeasons[${region.schaleDbIndex}].${content.schaleDb} is missing or not a list",
+                            )
+                    put(region to content, list)
+                }
+            }
+        }
+
+    /** Raid IDs that appear in a Japan or global grand assault season, readable or not otherwise. */
+    private fun grandAssaultRaidIds(seasonLists: Map<Pair<Region, Content>, JsonNode>): Set<Int> =
+        seasonLists
+            .filterKeys { (_, content) -> content == Content.GRAND_ASSAULT }
+            .values
+            .flatMap { list -> list.mapNotNull { it.get("RaidId")?.takeIf(::isInt)?.intValue() } }
+            .toSet()
+
+    // -----------------------------------------------------------------------------------------
+    // Entities
+    // -----------------------------------------------------------------------------------------
+
+    /** The file is an object keyed by student ID. Only the values are read. */
+    private fun parseStudents(students: JsonNode): ParseResult<Int, SchaleDbStudent> {
+        val entries =
+            students.properties().map { (name, node) ->
+                Entry(node, label = "students[\"$name\"]", key = { node.requireInt("Id") })
+            }
+        return collect(entries, "Id") { node, id ->
+            SchaleDbStudent(
+                id = id,
+                name = node.requireText("Name", MAX_NAME),
+                role = node.requireCode("SquadType", Role::fromSchaleDb),
+                attackType = node.requireCode("BulletType", AttackType::fromSchaleDb),
+                defenseType = node.requireCode("ArmorType", ArmorType::fromSchaleDb),
+                tacticRole = node.optionalCode("TacticRole", TacticRole::fromSchaleDb),
+                releasedJp = node.requireRegionBoolean("IsReleased", Region.JP),
+                releasedGlobal = node.requireRegionBoolean("IsReleased", Region.GLOBAL),
+                imageSourceUrl = "$baseUrl/images/student/icon/$id.webp",
+                devName =
+                    node
+                        .field("DevName")
+                        ?.takeIf { it.isString }
+                        ?.stringValue()
+                        ?.takeIf { it.isNotBlank() },
+                searchTags = node.searchTags(),
+            )
+        }
+    }
+
+    /** `SearchTags`: lenient, a bad value is left out instead of failing the student. */
+    private fun JsonNode.searchTags(): List<String> {
+        val list = field("SearchTags")?.takeIf { it.isArray } ?: return emptyList()
+        return list
+            .values()
+            .filter { it.isString }
+            .map { it.stringValue().trim() }
+            .filter { it.isNotEmpty() && it.length <= MAX_NAME }
+            .distinct()
+    }
+
+    private fun parseBosses(
+        bossList: JsonNode,
+        grandAssaultRaidIds: Set<Int>,
+    ): ParseResult<Int, SchaleDbBoss> {
+        val entries =
+            bossList.mapIndexed { index, node ->
+                Entry(node, label = "Raid[$index]", key = { node.requireInt("Id") })
+            }
+        val result =
+            collect(entries, "Id") { node, id ->
+                val releasedJp = node.requireRegionBoolean("IsReleased", Region.JP)
+                val releasedGlobal = node.requireRegionBoolean("IsReleased", Region.GLOBAL)
+                SchaleDbBoss(
+                    externalId = id,
+                    pathName = node.requireText("PathName", MAX_BOSS_KEY),
+                    name = node.requireText("Name", MAX_NAME),
+                    supportsTotalAssault = releasedJp || releasedGlobal,
+                    supportsGrandAssault = id in grandAssaultRaidIds,
+                    armorType = node.requireCode("ArmorType", ArmorType::fromSchaleDb),
+                    subArmorType = node.optionalCode("SubArmorType", ArmorType::fromSchaleDb),
+                    terrains = node.requireTerrains(),
+                    // 0 is "normal" only for a released region. Unreleased is null, whatever the number.
+                    maxDifficultyJp = if (releasedJp) node.requireDifficulty(Region.JP) else null,
+                    maxDifficultyGlobal = if (releasedGlobal) node.requireDifficulty(Region.GLOBAL) else null,
+                )
+            }
+        return failDuplicates(result, "PathName") { it.pathName to it.externalId }
+    }
+
+    private fun parseSeasons(
+        seasonLists: Map<Pair<Region, Content>, JsonNode>,
+    ): ParseResult<SeasonKey, SchaleDbSeason> {
+        val entries =
+            seasonLists.flatMap { (regionContent, list) ->
+                val (region, content) = regionContent
+                list.mapIndexed { index, node ->
+                    Entry(
+                        node,
+                        label = "RaidSeasons[${region.schaleDbIndex}].${content.schaleDb}[$index]",
+                        key = { SeasonKey(region, content, node.requireInt("SeasonId")) },
+                    )
+                }
+            }
+        return collect(entries, "SeasonId") { node, key ->
+            val startsAt = node.requireInstant("Start")
+            val endsAt = node.requireInstant("End")
+            SchaleDbSeason(
+                region = key.region,
+                content = key.content,
+                externalId = key.externalId,
+                seasonDisplay = node.requireDisplay(),
+                raidId = node.requireInt("RaidId"),
+                terrain = node.requireCode("Terrain", Terrain::fromSchaleDb),
+                startsAt = startsAt,
+                endsAt = endsAt,
+                armorTypes = if (key.content == Content.GRAND_ASSAULT) node.requireOpenDifficulty() else emptyMap(),
+            )
+        }
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // Collecting results
+    // -----------------------------------------------------------------------------------------
+
+    private class Entry<K>(
+        val node: JsonNode,
+        val label: String,
+        val key: () -> K,
+    )
+
+    /** One bad entry fails alone. Two entries with the same key both fail: we cannot tell which is right. */
+    private fun <K, T> collect(
+        entries: List<Entry<K>>,
+        keyField: String,
+        read: (JsonNode, K) -> T,
+    ): ParseResult<K, T> {
+        val items = linkedMapOf<K, T>()
+        val failedKeys = linkedMapOf<K, String>()
+        val unkeyedFailures = mutableListOf<String>()
+        val seen = mutableSetOf<K>()
+        for (entry in entries) {
+            val key =
+                try {
+                    if (!entry.node.isObject) throw EntryException("not a JSON object")
+                    entry.key()
+                } catch (e: EntryException) {
+                    unkeyedFailures += "${entry.label}: ${e.message}"
+                    continue
+                }
+            if (!seen.add(key)) {
+                items.remove(key)
+                failedKeys[key] = "duplicate $keyField"
+                continue
+            }
+            try {
+                items[key] = read(entry.node, key)
+            } catch (e: EntryException) {
+                failedKeys[key] = e.message
+            }
+        }
+        failedKeys.keys.forEach(items::remove)
+        return ParseResult(items.values.toList(), failedKeys, unkeyedFailures)
+    }
+
+    /** Fails every item whose [field] value (first of [pair]) is shared with another item. */
+    private fun <K, T, V> failDuplicates(
+        result: ParseResult<K, T>,
+        field: String,
+        pair: (T) -> Pair<V, K>,
+    ): ParseResult<K, T> {
+        val shared =
+            result.items
+                .map(pair)
+                .groupBy({ it.first }, { it.second })
+                .values
+                .filter { it.size > 1 }
+                .flatten()
+                .toSet()
+        if (shared.isEmpty()) return result
+        return result.copy(
+            items = result.items.filterNot { pair(it).second in shared },
+            failedKeys = result.failedKeys + shared.associateWith { "duplicate $field" },
+        )
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // Fields
+    // -----------------------------------------------------------------------------------------
+
+    private class EntryException(
+        override val message: String,
+    ) : RuntimeException(message)
+
+    private fun JsonNode.field(name: String): JsonNode? = get(name)?.takeUnless { it.isNull }
+
+    private fun JsonNode.requireField(name: String): JsonNode = field(name) ?: throw EntryException("$name is missing")
+
+    private fun JsonNode.requireInt(name: String): Int {
+        val node = requireField(name)
+        if (!isInt(node)) throw EntryException("$name is not a whole number")
+        return node.intValue()
+    }
+
+    private fun JsonNode.requireText(
+        name: String,
+        maxLength: Int,
+    ): String {
+        val node = requireField(name)
+        if (!node.isString) throw EntryException("$name is not text")
+        val text = node.stringValue()
+        if (text.isBlank()) throw EntryException("$name is empty")
+        if (text.length > maxLength) throw EntryException("$name is longer than $maxLength characters")
+        return text
+    }
+
+    private fun <E> JsonNode.requireCode(
+        name: String,
+        fromSchaleDb: (String) -> E?,
+    ): E = optionalCode(name, fromSchaleDb) ?: throw EntryException("$name is missing")
+
+    /** Absent, JSON null and "" mean "none". Any other value must be a known code. */
+    private fun <E> JsonNode.optionalCode(
+        name: String,
+        fromSchaleDb: (String) -> E?,
+    ): E? {
+        val node = field(name) ?: return null
+        if (!node.isString) throw EntryException("$name is not text")
+        val value = node.stringValue()
+        if (value.isEmpty()) return null
+        return fromSchaleDb(value) ?: throw EntryException("unknown $name ${quote(value)}")
+    }
+
+    private fun JsonNode.requireRegionBoolean(
+        name: String,
+        region: Region,
+    ): Boolean {
+        val node = requireRegionSlot(name, region)
+        if (!node.isBoolean) throw EntryException("$name[${region.schaleDbIndex}] is not true or false")
+        return node.booleanValue()
+    }
+
+    private fun JsonNode.requireDifficulty(region: Region): Difficulty {
+        val node = requireRegionSlot("MaxDifficulty", region)
+        return difficulty(node, "MaxDifficulty[${region.schaleDbIndex}]")
+    }
+
+    private fun JsonNode.requireRegionSlot(
+        name: String,
+        region: Region,
+    ): JsonNode {
+        val list = requireField(name)
+        if (!list.isArray) throw EntryException("$name is not a list")
+        return list.get(region.schaleDbIndex)?.takeUnless { it.isNull }
+            ?: throw EntryException("$name[${region.schaleDbIndex}] is missing")
+    }
+
+    private fun JsonNode.requireTerrains(): List<Terrain> {
+        val list = requireField("Terrain")
+        if (!list.isArray) throw EntryException("Terrain is not a list")
+        val terrains =
+            list.values().map { node ->
+                if (!node.isString) throw EntryException("Terrain has a value that is not text")
+                Terrain.fromSchaleDb(node.stringValue())
+                    ?: throw EntryException("unknown Terrain ${quote(node.stringValue())}")
+            }
+        if (terrains.isEmpty()) throw EntryException("Terrain is empty")
+        return terrains.distinct().sorted()
+    }
+
+    private fun JsonNode.requireInstant(name: String): Instant {
+        val node = requireField(name)
+        if (!node.isIntegralNumber || !node.canConvertToLong()) throw EntryException("$name is not a whole number")
+        return Instant.ofEpochSecond(node.longValue())
+    }
+
+    /** `SeasonDisplay` is a number ("94") or text ("BETA"). Both are kept as text. */
+    private fun JsonNode.requireDisplay(): String {
+        val node = requireField("SeasonDisplay")
+        val text =
+            when {
+                node.isString -> node.stringValue()
+                node.isIntegralNumber -> node.bigIntegerValue().toString()
+                else -> throw EntryException("SeasonDisplay is neither a whole number nor text")
+            }
+        if (text.isBlank()) throw EntryException("SeasonDisplay is empty")
+        if (text.length > MAX_SEASON_DISPLAY) {
+            throw EntryException("SeasonDisplay is longer than $MAX_SEASON_DISPLAY characters")
+        }
+        return text
+    }
+
+    /** Grand assault: `{"LightArmor": 6, ...}`. The keys are the armor types of the season. */
+    private fun JsonNode.requireOpenDifficulty(): Map<ArmorType, Difficulty> {
+        val node = requireField("OpenDifficulty")
+        if (!node.isObject) throw EntryException("OpenDifficulty is not an object")
+        val open =
+            node.properties().associate { (name, value) ->
+                val armorType =
+                    ArmorType.fromSchaleDb(name)
+                        ?: throw EntryException("unknown OpenDifficulty armor type ${quote(name)}")
+                armorType to difficulty(value, "OpenDifficulty.$name")
+            }
+        if (open.isEmpty()) throw EntryException("OpenDifficulty is empty")
+        return open.toSortedMap()
+    }
+
+    private fun difficulty(
+        node: JsonNode,
+        name: String,
+    ): Difficulty {
+        if (!isInt(node)) throw EntryException("$name is not a whole number")
+        return Difficulty.fromSchaleDb(node.intValue()) ?: throw EntryException("unknown $name ${node.intValue()}")
+    }
+
+    private fun isInt(node: JsonNode): Boolean = node.isIntegralNumber && node.canConvertToInt()
+
+    /** Shortened, so that a long unexpected value does not flood the import details. */
+    private fun quote(value: String): String = "\"${value.take(MAX_QUOTED)}\""
+
+    private fun fileError(
+        message: String,
+        cause: Throwable? = null,
+    ) = SchaleDbFileException(message, cause)
+
+    companion object {
+        /** `import_runs.source_version`. */
+        private const val MAX_SOURCE_VERSION = 32
+
+        /** `students.name`, `bosses.name`. */
+        private const val MAX_NAME = 100
+
+        /** `bosses.key`. */
+        private const val MAX_BOSS_KEY = 32
+
+        /** `seasons.season_display`. */
+        private const val MAX_SEASON_DISPLAY = 16
+
+        private const val MAX_QUOTED = 40
+
+        /**
+         * Used for the import files only. It reads trees, so the application's mapper settings
+         * (and any later change to them) do not affect what is imported.
+         */
+        internal val mapper: JsonMapper =
+            JsonMapper
+                .builder()
+                .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+                .build()
+    }
+}

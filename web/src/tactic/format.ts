@@ -1,0 +1,125 @@
+import type { Party, StartHp, Timing } from '../api';
+
+// How the read screen writes the values of a tactic (plan step 7, section 3.4).
+
+/**
+ * What the timing band shows: the cost as JavaScript writes the number (the JSON's 6.50 arrives as
+ * 6.5, spec 6.3), the time remaining as it was typed, the word of the two kinds without a value
+ * ("Auto", "즉시", plan step 8, section 3.7), nothing for no timing. The band draws them all alike,
+ * slanted on the sky band: a number or a short tag (direction.md 3.4).
+ */
+export function timingText(timing: Timing): string | null {
+  switch (timing.type) {
+    case 'cost':
+      return String(timing.value);
+    case 'timeRemaining':
+      return timing.value;
+    // The two kinds of step 8 (spec 6.3, provisional until the editor has been tried).
+    case 'auto':
+      return 'Auto';
+    case 'immediate':
+      return '즉시';
+    case 'none':
+      return null;
+  }
+}
+
+/** "mm:ss.SSS" as spec 6.5 allows it, read as minutes and (fractional) seconds. */
+const TIME_REMAINING = /^(\d{2}):(\d{2}\.\d{3})$/;
+
+/**
+ * The band's name for a screen reader, one piece (direction.md 3.4, 5.5): the meaning first, then
+ * the letters the band shows, so a person who presses by voice can say what they see (WCAG 2.5.3).
+ * Milliseconds read as a fraction of a second: "01:29.500" is "1분 29.5초".
+ */
+export function timingLabel(timing: Timing): string {
+  switch (timing.type) {
+    case 'cost':
+      return `코스트 ${String(timing.value)}`;
+    case 'timeRemaining': {
+      const match = TIME_REMAINING.exec(timing.value);
+      if (!match) return `남은 시간 ${timing.value}`;
+      const minutes = Number(match[1]);
+      const seconds = Number(match[2]);
+      const spoken =
+        minutes === 0
+          ? `${seconds}초`
+          : seconds === 0
+            ? `${minutes}분`
+            : `${minutes}분 ${seconds}초`;
+      return `남은 시간 ${spoken}, ${timing.value}`;
+    }
+    case 'auto':
+      return 'Auto, 자동 전투에 맡김';
+    case 'immediate':
+      return '즉시, 앞 카드 바로 뒤';
+    case 'none':
+      return '시점 없음';
+  }
+}
+
+/** A clear time in milliseconds as mm:ss.SSS. Minutes take two digits or more: 75:02.100. */
+export function clearTimeText(ms: number): string {
+  const minutes = Math.floor(ms / 60_000);
+  const seconds = Math.floor((ms % 60_000) / 1000);
+  const millis = ms % 1000;
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}.${String(millis).padStart(3, '0')}`;
+}
+
+/** A score with Korean digit grouping: 41,235,120. */
+export function scoreText(score: number): string {
+  return score.toLocaleString('ko-KR');
+}
+
+/** The boss's health when the party goes in, in ten thousands or in bars (spec 5). */
+export function startHpText(hp: StartHp): string {
+  const value = hp.value.toLocaleString('ko-KR', { maximumFractionDigits: 20 });
+  return hp.unit === 'man' ? `${value}만` : `${value}줄`;
+}
+
+/** The party's own name, or its place: the first party without one is "1파티". */
+export function partyName(party: Pick<Party, 'name'>, index: number): string {
+  return party.name ?? `${index + 1}파티`;
+}
+
+const DATE = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'long', timeZone: 'Asia/Seoul' });
+
+/** A day as Korea reads it: "2026년 11월 28일". */
+export function dateText(iso: string): string {
+  return DATE.format(new Date(iso));
+}
+
+/** The host of a reference video's address without "www.", or the address when it is not one. */
+export function videoHost(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return url;
+  }
+}
+
+const SEOUL_PARTS = new Intl.DateTimeFormat('en-US', {
+  month: 'numeric',
+  day: 'numeric',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+  timeZone: 'Asia/Seoul',
+});
+
+function seoulParts(date: Date): Record<string, string> {
+  return Object.fromEntries(SEOUL_PARTS.formatToParts(date).map((each) => [each.type, each.value]));
+}
+
+/**
+ * A time of day as the editor writes it (direction.md 5.8): "14:05" for today, else with the day,
+ * "11월 27일 14:05". Korea's clock, as [dateText].
+ */
+export function clockText(iso: string, now: Date = new Date()): string {
+  const at = seoulParts(new Date(iso));
+  const today = seoulParts(now);
+  const time = `${at.hour}:${at.minute}`;
+  const sameDay = at.year === today.year && at.month === today.month && at.day === today.day;
+  return sameDay ? time : `${at.month}월 ${at.day}일 ${time}`;
+}

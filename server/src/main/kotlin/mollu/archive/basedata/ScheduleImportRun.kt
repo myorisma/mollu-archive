@@ -1,0 +1,289 @@
+package mollu.archive.basedata
+
+import mollu.archive.basedata.schaledb.EventRunKey
+import mollu.archive.basedata.schaledb.Period
+import mollu.archive.basedata.schaledb.SchaleDbData
+import mollu.archive.basedata.schaledb.SchaleDbEventRun
+import mollu.archive.basedata.schaledb.SchaleDbPickup
+import mollu.archive.basedata.schaledb.ScheduleProblem
+import mollu.archive.jooq.tables.references.GAME_EVENTS
+import mollu.archive.jooq.tables.references.STUDENTS
+import mollu.archive.schedule.EventRunType
+import mollu.archive.schedule.NewObservation
+import mollu.archive.schedule.PickupDetails
+import mollu.archive.schedule.PickupRunType
+import mollu.archive.schedule.ScheduleObservations
+import mollu.archive.schedule.StoredObservation
+import org.jooq.DSLContext
+import java.time.OffsetDateTime
+
+/** Added, changed, unchanged and failed rows of one schedule table. */
+data class ScheduleCounts(
+    val added: Int = 0,
+    val changed: Int = 0,
+    val unchanged: Int = 0,
+    val failed: Int = 0,
+)
+
+/** One schedule item not written; its row keeps its previous state. */
+data class ScheduleFailure(
+    /** `gameEvent` or `eventName`. */
+    val entity: String,
+    /** `<event ID>/<run type>` or the event ID; null when not even the ID could be read. */
+    val key: String?,
+    val message: String,
+)
+
+/**
+ * `import_runs.details.schedule`: what the run did with the future schedule (plan
+ * 2026-11-29-future-schedule). Kept apart from the five counts of `import_runs`, like the
+ * gimmicks. Each list holds at most [ImportReport.MAX_LIST] entries.
+ */
+data class ScheduleImportDetails(
+    val gameEvents: ScheduleCounts,
+    val observations: ScheduleCounts,
+    val failures: List<ScheduleFailure>,
+    /** Parts that could not be read at all: each is also an ERROR line (plan Q10). */
+    val problems: List<ScheduleProblem>,
+) {
+    /** True when the run exits 2 because of the schedule. */
+    val needsAttention: Boolean get() = failures.isNotEmpty() || problems.isNotEmpty()
+
+    companion object {
+        val NONE = ScheduleImportDetails(ScheduleCounts(), ScheduleCounts(), emptyList(), emptyList())
+    }
+}
+
+/**
+ * The future schedule's part of the import (plan 2026-11-29-future-schedule, 3.3):
+ * `game_events` follows the events file, and what is open now is added to
+ * `schedule_observations`. It runs in its own transaction (T3) after the base data (T2), so the
+ * record is kept on a day the base data is thrown away.
+ * It never throws for bad source data, which the [SchaleDbData.schedule] problems and failures
+ * report instead.
+ *
+ * What it reads besides the fetched schedule files: the events and names files, config, and the
+ * raids file's time attacks and multi floor raids, all from this run's files (it does not read the
+ * bosses table). For a pickup's run type, `students.released_global` from the database only:
+ * [releasedGlobalBefore] as read in T2 before the base data wrote anything, and the table as it is
+ * now, which is this run's students when T2 committed and the stored ones when it rolled back.
+ */
+internal class ScheduleImportRun(
+    private val dsl: DSLContext,
+    private val data: SchaleDbData,
+    private val now: OffsetDateTime,
+    /** `students.released_global` before this run, by student ID ([releasedGlobal] read in T2). */
+    private val releasedGlobalBefore: Map<Int, Boolean>,
+) {
+    private val observations = ScheduleObservations(dsl)
+
+    /** `students.released_global` now: after T2's commit, or as before when T2 rolled back. */
+    private val releasedGlobalNow: Map<Int, Boolean> = releasedGlobal(dsl)
+
+    private val failures = mutableListOf<ScheduleFailure>()
+
+    fun execute(): ScheduleImportDetails {
+        val schedule = data.schedule
+        val gameEvents = importEvents()
+        var added = 0
+        var unchanged = 0
+        for (region in Region.entries) {
+            val stored = observations.read(region)
+            val seen =
+                schedule.pickups.filter { it.region == region }.flatMap { pickupObservations(it, stored) } +
+                    schedule.openRaids.filter { it.region == region }.map {
+                        NewObservation(
+                            region,
+                            it.sourceId.toString(),
+                            it.period.startsAt.utc(),
+                            it.period.endsAt.utc(),
+                            it.details,
+                        )
+                    }
+            for (observation in seen) {
+                if (observations.insertIfAbsent(observation, now)) added++ else unchanged++
+            }
+        }
+        return ScheduleImportDetails(
+            gameEvents = gameEvents,
+            observations = ScheduleCounts(added = added, unchanged = unchanged),
+            failures = failures.take(ImportReport.MAX_LIST),
+            problems = schedule.problems.take(ImportReport.MAX_LIST),
+        )
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // game_events
+    // -----------------------------------------------------------------------------------------
+
+    private fun importEvents(): ScheduleCounts {
+        val events = data.schedule.events ?: return ScheduleCounts()
+        val names = data.schedule.eventNames
+        events.failedKeys.forEach { (key, reason) -> failures += ScheduleFailure(GAME_EVENT, key.toString(), reason) }
+        events.unkeyedFailures.forEach { failures += ScheduleFailure(GAME_EVENT, null, it) }
+        names?.unreadable?.intersect(events.items.map { it.eventId }.toSet())?.sorted()?.forEach {
+            failures +=
+                ScheduleFailure(EVENT_NAME, it.toString(), "the name is not a usable text; the stored name is kept")
+        }
+
+        val existing =
+            dsl.selectFrom(GAME_EVENTS).fetch().associateBy {
+                EventRunKey(it.eventId!!, EventRunType.fromCode(it.runType!!)!!)
+            }
+        var counts = ScheduleCounts(failed = events.failedKeys.size + events.unkeyedFailures.size)
+        for (item in events.items) {
+            val row = existing[item.key()]
+            // Without readable names the stored name stays; an event the names do not list has none.
+            val name =
+                if (names == null || item.eventId in names.unreadable) row?.name else names.names[item.eventId]
+            val wanted = EventRow(item, name)
+            if (row == null) {
+                insertEvent(wanted)
+                counts = counts.copy(added = counts.added + 1)
+            } else if (EventRow.of(row) != wanted) {
+                updateEvent(wanted)
+                counts = counts.copy(changed = counts.changed + 1)
+            } else {
+                counts = counts.copy(unchanged = counts.unchanged + 1)
+            }
+        }
+        return counts
+    }
+
+    /** The written columns of one `game_events` row, to compare and to write. */
+    private data class EventRow(
+        val eventId: Int,
+        val runType: EventRunType,
+        val jpStartsAt: OffsetDateTime?,
+        val jpEndsAt: OffsetDateTime?,
+        val globalStartsAt: OffsetDateTime?,
+        val globalEndsAt: OffsetDateTime?,
+        val name: String?,
+    ) {
+        constructor(item: SchaleDbEventRun, name: String?) : this(
+            item.eventId,
+            item.runType,
+            item.jp?.startsAt?.utc(),
+            item.jp?.endsAt?.utc(),
+            item.global?.startsAt?.utc(),
+            item.global?.endsAt?.utc(),
+            name,
+        )
+
+        companion object {
+            fun of(row: mollu.archive.jooq.tables.records.GameEventsRecord) =
+                EventRow(
+                    row.eventId!!,
+                    EventRunType.fromCode(row.runType!!)!!,
+                    row.jpStartsAt?.toInstant()?.utc(),
+                    row.jpEndsAt?.toInstant()?.utc(),
+                    row.globalStartsAt?.toInstant()?.utc(),
+                    row.globalEndsAt?.toInstant()?.utc(),
+                    row.name,
+                )
+        }
+    }
+
+    private fun insertEvent(row: EventRow) {
+        dsl
+            .insertInto(GAME_EVENTS)
+            .set(GAME_EVENTS.EVENT_ID, row.eventId)
+            .set(GAME_EVENTS.RUN_TYPE, row.runType.code)
+            .set(GAME_EVENTS.JP_STARTS_AT, row.jpStartsAt)
+            .set(GAME_EVENTS.JP_ENDS_AT, row.jpEndsAt)
+            .set(GAME_EVENTS.GLOBAL_STARTS_AT, row.globalStartsAt)
+            .set(GAME_EVENTS.GLOBAL_ENDS_AT, row.globalEndsAt)
+            .set(GAME_EVENTS.NAME, row.name)
+            .set(GAME_EVENTS.CREATED_AT, now)
+            .set(GAME_EVENTS.UPDATED_AT, now)
+            .execute()
+    }
+
+    private fun updateEvent(row: EventRow) {
+        dsl
+            .update(GAME_EVENTS)
+            .set(GAME_EVENTS.JP_STARTS_AT, row.jpStartsAt)
+            .set(GAME_EVENTS.JP_ENDS_AT, row.jpEndsAt)
+            .set(GAME_EVENTS.GLOBAL_STARTS_AT, row.globalStartsAt)
+            .set(GAME_EVENTS.GLOBAL_ENDS_AT, row.globalEndsAt)
+            .set(GAME_EVENTS.NAME, row.name)
+            .set(GAME_EVENTS.UPDATED_AT, now)
+            .where(GAME_EVENTS.EVENT_ID.eq(row.eventId), GAME_EVENTS.RUN_TYPE.eq(row.runType.code))
+            .execute()
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // Pickups
+    // -----------------------------------------------------------------------------------------
+
+    /**
+     * One observation per run type among the pickup's students: a
+     * SchaleDB entry can hold a new student next to a rerun one, and plan 3.1 gives a pickup one
+     * `runType`. Each student's run type, in this order:
+     *
+     * 1. the run type it already has in a recorded pickup of this region with the same start, so
+     *    that importing again lands on the same rows;
+     * 2. `rerun` when a recorded pickup of this region with an earlier start has the student;
+     * 3. otherwise, in Japan: `first` while the student is not released in the global service yet
+     *    (Japan is about 104 days ahead, so such a student is within its first months); in the
+     *    global service: `first` when the student was not released there before this run.
+     */
+    private fun pickupObservations(
+        pickup: SchaleDbPickup,
+        stored: List<StoredObservation>,
+    ): List<NewObservation> {
+        val recorded =
+            stored.mapNotNull { row -> (row.details as? PickupDetails)?.let { row.startsAt.toInstant() to it } }
+        val start = pickup.period.startsAt
+        val byRunType =
+            pickup.studentIds.groupBy { student ->
+                recorded.firstOrNull { (at, details) -> at == start && student in details.studentIds }?.second?.runType
+                    ?: if (recorded.any { (at, details) -> at.isBefore(start) && student in details.studentIds }) {
+                        PickupRunType.RERUN
+                    } else {
+                        firstOrRerun(pickup.region, student)
+                    }
+            }
+        return byRunType.map { (runType, students) -> observation(pickup.region, students, pickup.period, runType) }
+    }
+
+    private fun firstOrRerun(
+        region: Region,
+        student: Int,
+    ): PickupRunType {
+        val first =
+            when (region) {
+                // A student not in the table (yet) is new.
+                Region.JP -> releasedGlobalNow[student] ?: false
+
+                Region.GLOBAL -> releasedGlobalBefore[student] ?: false
+            }.not()
+        return if (first) PickupRunType.FIRST else PickupRunType.RERUN
+    }
+
+    private fun observation(
+        region: Region,
+        students: List<Int>,
+        period: Period,
+        runType: PickupRunType,
+    ) = NewObservation(
+        region = region,
+        sourceId = students.sorted().joinToString("-"),
+        startsAt = period.startsAt.utc(),
+        endsAt = period.endsAt.utc(),
+        details = PickupDetails(students, runType),
+    )
+
+    companion object {
+        private const val GAME_EVENT = "gameEvent"
+        private const val EVENT_NAME = "eventName"
+
+        /** `students.released_global` by student ID. */
+        fun releasedGlobal(dsl: DSLContext): Map<Int, Boolean> =
+            dsl
+                .select(STUDENTS.ID, STUDENTS.RELEASED_GLOBAL)
+                .from(STUDENTS)
+                .fetch()
+                .associate { it.value1()!! to it.value2()!! }
+    }
+}

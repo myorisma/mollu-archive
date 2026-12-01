@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "parties": [
+    {
+      "name": "서른자를꽉채운아주긴파티이름입니다서른자를꽉채운아주긴파티이",
+      "members": [
+        { "slot": "striker1", "studentId": 10001, "assist": false },
+        { "slot": "special1", "studentId": 20001, "assist": false }
+      ],
+      "startSkills": [10001],
+      "steps": [
+        { "kind": "card", "id": "s1",
+          "timing": { "type": "cost", "value": 10 },
+          "blocks": [
+            { "type": "custom", "id": "b1", "label": "띄어쓰기없이아주길게이어지는직접입력라벨띄어쓰기없이아주길게이어지는직접입력라벨띄어쓰기없이아주길게이어지는직접입력라벨띄어쓰기없이아주길게이어지는직접입력라벨띄어쓰기없이아주길게이어지는직접입력라벨" },
+            { "type": "ex", "id": "b2", "studentId": 10001, "variant": "오십자를채우는아주긴변형이름오십자를채우는아주긴변형이름오십자를채우는아주긴변형이름오십자를채우는아",
+              "target": { "kind": "custom", "label": "띄어쓰기없이아주길게이어지는직접입력라벨띄어쓰기없이아주길게이어지는직접입력라벨띄어쓰기없이아주길게이어지는직접입력라벨띄어쓰기없이아주길게이어지는직접입력라벨띄어쓰기없이아주길게이어지는직접입력라벨" } }
+          ],
+          "memo": "메모는오백자까지쓸수있고띄어쓰기없이길게이어지면줄이넘칠수있다메모는오백자까지쓸수있고띄어쓰기없이길게이어지면줄이넘칠수있다메모는오백자까지쓸수있고띄어쓰기없이길게이어지면줄이넘칠수있다메모는오백자까지쓸수있고띄어쓰기없이길게이어지면줄이넘칠수있다메모는오백자까지쓸수있고띄어쓰기없이길게이어지면줄이넘칠수있다메모는오백자까지쓸수있고띄어쓰기없이길게이어지면줄이넘칠수있다메모는오백자까지쓸수있고띄어쓰기없이길게이어지면줄이넘칠수있다메모는오백자까지쓸수있고띄어쓰기없이길게이어지면줄이넘칠수있다메모는오백자까지쓸수있고띄어쓰기없이길게이어지면줄이넘칠수있다메모는오백자까지쓸수있고띄어쓰기없이길게이어지면줄이넘칠수있다메모는오백자까지쓸수있고띄어쓰기없이길게이어지면줄이넘칠수있다메모는오백자까지쓸수있고띄어쓰기없이길게이어지면줄이넘칠수있다메모는오백자까지쓸수있고띄어쓰기없이길게이어지면줄이넘칠수있다메모는오백자까지쓸수있고띄어쓰기없이길게이어지면줄이넘칠수있다메모는오백자까지쓸수있고띄어쓰기없이길게이어지면줄이넘칠수있다메모는오백자까지쓸수있고띄어쓰기없이길게이어지면줄이넘칠수있다메모는오" },
+        { "kind": "divider", "id": "s2", "label": "띄어쓰기없는아주긴구분선라벨이어짐띄어쓰기없는아주긴구분선라벨이어짐띄어쓰기없는아주긴구분선라벨이어짐띄어쓰기없는아주긴구분선라벨이어짐띄어쓰기없는아주긴구분선라벨이어짐띄어쓰기없는아주긴구분선라벨이" }
+      ]
+    },
+    { "name": "2번 파티", "members": [], "startSkills": [], "steps": [] },
+    { "name": "3번 파티", "members": [], "startSkills": [], "steps": [] },
+    { "name": "4번 파티", "members": [], "startSkills": [], "steps": [] },
+    { "name": "5번 파티", "members": [], "startSkills": [], "steps": [] },
+    { "name": "6번 파티", "members": [], "startSkills": [], "steps": [] },
+    { "name": "7번 파티", "members": [], "startSkills": [], "steps": [] },
+    { "name": "8번 파티", "members": [], "startSkills": [], "steps": [] },
+    { "name": "9번 파티", "members": [], "startSkills": [], "steps": [] },
+    { "name": "10번 파티", "members": [], "startSkills": [], "steps": [] },
+    { "name": "11번 파티", "members": [], "startSkills": [], "steps": [] },
+    { "name": "12번 파티", "members": [], "startSkills": [], "steps": [] },
+    { "name": "13번 파티", "members": [], "startSkills": [], "steps": [] },
+    { "name": "14번 파티", "members": [], "startSkills": [], "steps": [] },
+    { "name": "15번 파티", "members": [], "startSkills": [], "steps": [] },
+    { "name": "16번 파티", "members": [], "startSkills": [], "steps": [] },
+    { "name": "17번 파티", "members": [], "startSkills": [], "steps": [] },
+    { "name": "18번 파티", "members": [], "startSkills": [], "steps": [] },
+    { "name": "19번 파티", "members": [], "startSkills": [], "steps": [] },
+    { "name": "20번 파티", "members": [], "startSkills": [], "steps": [] }
+  ]
+}

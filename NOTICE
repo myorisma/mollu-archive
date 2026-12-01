@@ -1,0 +1,12 @@
+Mollu Archive (몰루 아카이브)
+Copyright 2026 myorisma
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE), with these
+exceptions:
+
+- The fonts are not covered by the Apache License: GyeonggiTitle (web/src/fonts/) and Pretendard
+  (the pretendard npm package, bundled into the web build). Each follows its own license, in
+  web/public/licenses/fonts.txt.
+- Blue Archive and its game content are not covered by the Apache License. The rights to them
+  belong to NEXON Games, NEXON and Yostar. Mollu Archive is an unofficial fan site and is not
+  affiliated with them.

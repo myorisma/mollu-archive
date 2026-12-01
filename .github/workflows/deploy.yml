@@ -1,0 +1,122 @@
+# Deploys main to production (the private operations guide, spec 9.3).
+#
+# 1. The whole check.
+# 2. Build the JAR, bundle it with infra/server/, upload the bundle to S3.
+# 3. SSM Run Command unpacks it on the server and runs install.sh, which swaps the JAR and goes
+#    back to the previous one if the health check fails.
+# 4. Ask the public address for the health check.
+#
+# AWS access is an OIDC role (no stored keys). The repository variables come from
+# `terraform output github_variables`. Until MOLLU_INSTANCE_ID is set, only the check runs.
+name: deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deploy at a time; a newer push waits instead of cancelling a deploy halfway.
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
+jobs:
+  check:
+    uses: ./.github/workflows/check.yml
+
+  deploy:
+    needs: check
+    if: vars.MOLLU_INSTANCE_ID != '' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write # for the OIDC role
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      INSTANCE_ID: ${{ vars.MOLLU_INSTANCE_ID }}
+      BUCKET: ${{ vars.MOLLU_ARTIFACT_BUCKET }}
+      SITE_URL: ${{ vars.MOLLU_SITE_URL }}
+      RELEASE_ID: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Build the JAR
+        run: ./server/gradlew -p server --console=plain bootJar
+
+      - name: Bundle
+        run: |
+          mkdir -p bundle/server
+          cp server/build/libs/mollu-archive.jar bundle/
+          cp infra/server/* bundle/server/
+          tar -czf release.tar.gz -C bundle .
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Upload the bundle
+        run: aws s3 cp release.tar.gz "s3://$BUCKET/releases/$RELEASE_ID.tar.gz" --only-show-errors
+
+      - name: Install on the server
+        run: |
+          script=$(cat <<EOF
+          set -euo pipefail
+          export AWS_DEFAULT_REGION=$AWS_REGION
+          dir=/opt/mollu/releases/$RELEASE_ID
+          rm -rf "\$dir.tmp" && mkdir -p "\$dir.tmp"
+          aws s3 cp "s3://$BUCKET/releases/$RELEASE_ID.tar.gz" - --only-show-errors | tar -xz --no-same-owner -C "\$dir.tmp"
+          rm -rf "\$dir" && mv "\$dir.tmp" "\$dir"
+          bash "\$dir/server/install.sh" "$RELEASE_ID"
+          EOF
+          )
+          params=$(jq -nc --arg s "$script" '{commands: [$s], executionTimeout: ["1200"]}')
+          command_id=$(aws ssm send-command \
+            --instance-ids "$INSTANCE_ID" \
+            --document-name AWS-RunShellScript \
+            --comment "deploy $RELEASE_ID" \
+            --parameters "$params" \
+            --cloud-watch-output-config CloudWatchOutputEnabled=true,CloudWatchLogGroupName=/mollu/prod/deploy \
+            --query Command.CommandId --output text)
+          echo "Run Command $command_id (full output: log group /mollu/prod/deploy)"
+
+          status=Pending
+          for _ in $(seq 1 240); do
+            sleep 5
+            status=$(aws ssm get-command-invocation --command-id "$command_id" --instance-id "$INSTANCE_ID" \
+              --query Status --output text 2>/dev/null || echo Pending)
+            case "$status" in Pending|InProgress|Delayed) continue ;; *) break ;; esac
+          done
+
+          aws ssm get-command-invocation --command-id "$command_id" --instance-id "$INSTANCE_ID" \
+            --query StandardOutputContent --output text || true
+          aws ssm get-command-invocation --command-id "$command_id" --instance-id "$INSTANCE_ID" \
+            --query StandardErrorContent --output text >&2 || true
+          echo "Status: $status"
+          [ "$status" = "Success" ]
+
+      - name: Check the public address
+        if: env.SITE_URL != ''
+        run: |
+          for _ in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "$SITE_URL/api/v1/health" || true)
+            if [ "$code" = "200" ]; then echo "$SITE_URL is up"; exit 0; fi
+            sleep 5
+          done
+          echo "$SITE_URL/api/v1/health did not answer 200 (last: $code)" >&2
+          exit 1

@@ -1,0 +1,109 @@
+import { describe, expect, it } from 'vitest';
+import type { TacticContent } from '../../api';
+import { editResponse } from '../../testing/editorFixtures';
+import { EXAMPLE } from '../../testing/tacticFixtures';
+import { draftOf, openingState, readDraft } from './draftReader';
+
+// Plan step 9, section 6, test 5: which drafts the editor opens.
+
+const content = (changes: Partial<TacticContent> = {}): TacticContent => ({
+  ...editResponse().tactic,
+  ...changes,
+});
+/** As the server gives a draft back: JSON. */
+const stored = (value: unknown) => JSON.parse(JSON.stringify(value)) as never;
+
+/** [value] with the item at [path] set, or taken out for undefined. */
+function changed(value: unknown, path: (string | number)[], item: unknown): unknown {
+  const copy = structuredClone(value) as Record<string | number, unknown>;
+  const [key, ...rest] = path;
+  if (rest.length > 0) copy[key] = changed(copy[key], rest, item);
+  else if (item === undefined) delete copy[key];
+  else copy[key] = item;
+  return copy;
+}
+
+describe('readDraft', () => {
+  it('reads the editor’s own draft of the example', () => {
+    const draft = content({ title: '초안' });
+    expect(readDraft(stored(draftOf(draft)))).toEqual(stored(draft));
+  });
+
+  it('reads half-filled content: the values’ ranges are the save’s to check', () => {
+    const draft = content({ title: '가'.repeat(300), bossKey: '' });
+    expect(readDraft(stored(draftOf(draft)))?.bossKey).toBe('');
+  });
+
+  const first = ['tactic', 'document', 'parties', 0] as const;
+  it.each<[string, (string | number)[], unknown]>([
+    ['another version', ['v'], 2],
+    ['no version', ['v'], undefined],
+    ['no content', ['tactic'], undefined],
+    ['a title that is a number', ['tactic', 'title'], 1],
+    ['no document', ['tactic', 'document'], undefined],
+    ['parties that are no list', ['tactic', 'document', 'parties'], {}],
+    ['a member without a student', [...first, 'members', 0, 'studentId'], undefined],
+    ['an unknown slot', [...first, 'members', 0, 'slot'], 'bench'],
+    ['an unknown step kind', [...first, 'steps', 0, 'kind'], 'loop'],
+    ['a card without blocks', [...first, 'steps', 0, 'blocks'], undefined],
+    ['an unknown block type', [...first, 'steps', 0, 'blocks', 0, 'type'], 'summon'],
+    ['an unknown timing', [...first, 'steps', 0, 'timing'], { type: 'later' }],
+  ])('does not read %s', (_, path, item) => {
+    expect(readDraft(changed(stored(draftOf(content())), path, item))).toBeNull();
+  });
+
+  it.each([null, 'text', 3, []])('does not read %j', (draft) => {
+    expect(readDraft(draft)).toBeNull();
+  });
+
+  it('takes out a member’s old stats', () => {
+    const draft = changed(stored(draftOf(content())), [...first, 'members', 0, 'spec'], {
+      star: 5,
+      stats: { hp: 1, attack: 2, crit: 3 },
+    });
+    expect(readDraft(draft)?.document.parties[0].members[0].spec).toEqual({ star: 5 });
+  });
+
+  it('reads a draft from before the server tag went, without the tag (spec v1.25)', () => {
+    for (const serverTag of ['kr', null]) {
+      const draft = stored({ v: 1, tactic: { ...content(), serverTag } });
+      const read = readDraft(draft);
+      expect(read).not.toBeNull();
+      expect(read).not.toHaveProperty('serverTag');
+      expect(read).toEqual(content());
+    }
+  });
+});
+
+describe('openingState', () => {
+  const open = (draft: unknown) =>
+    openingState(
+      editResponse(EXAMPLE, {
+        draft: draft as never,
+        draftSavedAt: draft === null ? null : '2026-11-28T05:05:00Z',
+      }),
+    );
+
+  it('opens the saved content without a draft', () => {
+    const state = open(null);
+    expect(state.edited).toBe(state.saved);
+    expect(state.notice).toBeNull();
+  });
+
+  it('opens a draft that reads, and keeps the saved content beside it', () => {
+    const state = open(stored(draftOf(content({ title: '초안' }))));
+    expect(state.edited.title).toBe('초안');
+    expect(state.saved.title).toBe('시험 택틱');
+    expect(state.notice).toEqual({ kind: 'opened', savedAt: '2026-11-28T05:05:00Z' });
+  });
+
+  it('opens the saved content and says so when the draft does not read', () => {
+    const state = open({ v: 2, tactic: content({ title: '새 판' }) });
+    expect(state.edited.title).toBe('시험 택틱');
+    expect(state.notice).toEqual({ kind: 'unreadable' });
+  });
+
+  it('says nothing about a draft that holds the saved content', () => {
+    expect(open(stored(draftOf(content()))).notice).toBeNull();
+  });
+});

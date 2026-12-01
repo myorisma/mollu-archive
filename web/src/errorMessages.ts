@@ -1,0 +1,62 @@
+import { ApiError, type ErrorCode } from './api';
+
+/** What the screen says for each problem+json `code` of the server. */
+const MESSAGES: Record<ErrorCode, string> = {
+  unauthenticated: '로그인이 풀렸습니다. 다시 로그인해 주세요.',
+  forbidden: '권한이 없습니다.',
+  csrf: '요청을 확인하지 못했습니다. 화면을 새로 고친 뒤 다시 시도해 주세요.',
+  noPendingIdentity: '로그인한 지 30분이 지났거나 로그인 정보가 없습니다. 다시 로그인해 주세요.',
+  termsVersionChanged: '약관이 바뀌었습니다. 바뀐 약관을 읽고 다시 동의해 주세요.',
+  ageNotConfirmed: '만 14세 이상인지 확인해 주세요.',
+  invalidDisplayName:
+    '쓸 수 없는 표시 이름입니다. 보이지 않는 글자, 여러 이모지를 이어 붙인 이모지, 운영자로 보일 수 있는 이름(관리자, admin 등)은 쓸 수 없습니다.',
+  // Only a sign-up meets it: the server keeps a waiting login only while sign-up is open, and the
+  // sign-up screen then says that it is closed now.
+  signupClosed: '가입하는 사이에 가입이 닫혔습니다.',
+  alreadyRegistered: '이미 가입한 계정입니다. 다시 로그인해 주세요.',
+  tacticNotFound: '없거나 볼 수 없는 택틱입니다.',
+  // The editor's (plan step 8, section 4.5). A refused save shows its fields beside this one.
+  tacticRejected: '고칠 곳이 있어 저장하지 못했습니다.',
+  // The automatic draft's refusal; the editor bar has its own words for it (direction.md 5.8).
+  draftRejected: '임시저장하지 못했습니다.',
+  revisionConflict: '다른 곳에서 먼저 저장했습니다.',
+  notAuthor: '이 택틱을 고칠 수 없습니다.',
+  invalidPage: '없는 쪽 번호입니다.',
+  // The public list's (plan step 11, section 4): a filter of the address that the server refuses.
+  invalidFilter: '받을 수 없는 조건이 있습니다. 조건을 다시 골라 주세요.',
+  // The fork of a hidden tactic (direction.md 5.10 "숨긴 택틱의 복제").
+  tacticHidden: '숨긴 택틱은 복제할 수 없습니다.',
+};
+
+function isErrorCode(code: string): code is ErrorCode {
+  return Object.hasOwn(MESSAGES, code);
+}
+
+/** The sentence for one `code`, for a screen that shows it without the error at hand. */
+export function codeMessage(code: ErrorCode): string {
+  return MESSAGES[code];
+}
+
+/**
+ * A sentence for the person: the server's `code` when it has one, else what went wrong. [failed]
+ * says what did not happen ("로그아웃하지 못했습니다."), for a screen that does not say so already.
+ */
+export function errorMessage(error: unknown, failed?: string): string {
+  const lead = failed ? `${failed} ` : '';
+  if (error instanceof ApiError) {
+    if (error.code !== null && isErrorCode(error.code)) return lead + MESSAGES[error.code];
+    return `${failed ?? '요청을 처리하지 못했습니다.'} 잠시 뒤 다시 시도해 주세요. (HTTP ${error.status})`;
+  }
+  // fetch rejects with a TypeError when the server cannot be reached at all.
+  if (error instanceof TypeError) {
+    return `${lead}서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.`;
+  }
+  // Anything else came after an answer: a body that is not the JSON it should be. A write may
+  // have gone through, so the person looks again rather than sends again.
+  return `${lead}서버의 응답을 읽지 못했습니다. 화면을 새로 고친 뒤 확인해 주세요.`;
+}
+
+/** Whether [error] is the server's answer with this `code`. */
+export function hasCode(error: unknown, code: ErrorCode): boolean {
+  return error instanceof ApiError && error.code === code;
+}

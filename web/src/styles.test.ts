@@ -1,0 +1,391 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+// The color and type tokens of styles.css (docs/design/direction.md 2.6, 3.3, 3.4), and the type
+// rules built on them, read as text: jsdom draws no CSS, and the browser tests (e2e/theme.spec.ts)
+// see only the browser's own branch of each value. When a value changes here, change
+// direction.md 2.1-2.3 or 3.3-3.4 with it.
+
+// A path, not a URL: under jsdom, URL is jsdom's, which node:fs does not take.
+const SOURCE = readFileSync(join(import.meta.dirname, 'styles.css'), 'utf8');
+
+type Rule = { selector: string; declarations: Map<string, string> };
+type Theme = 'light' | 'dark';
+
+/** Whitespace and case as the comparisons below need them: one space, and one after a comma. */
+function normalize(text: string): string {
+  return text
+    .replace(/\s+/g, ' ')
+    .replace(/\(\s/g, '(')
+    .replace(/\s\)/g, ')')
+    .replace(/\s*,\s*/g, ', ')
+    .trim()
+    .toLowerCase();
+}
+
+/** The blocks at the top level of [css]: the text before each `{`, and the text inside it. */
+function blocksOf(css: string): { prelude: string; body: string }[] {
+  const blocks: { prelude: string; body: string }[] = [];
+  let depth = 0;
+  let start = 0;
+  let open = 0;
+  for (let i = 0; i < css.length; i++) {
+    if (css[i] === '{') {
+      if (depth === 0) open = i;
+      depth++;
+    } else if (css[i] === '}') {
+      depth--;
+      if (depth === 0) {
+        blocks.push({ prelude: normalize(css.slice(start, open)), body: css.slice(open + 1, i) });
+        start = i + 1;
+      }
+    }
+  }
+  if (depth !== 0) throw new Error('styles.css has unbalanced braces');
+  return blocks;
+}
+
+function declarationsOf(body: string): Map<string, string> {
+  const declarations = new Map<string, string>();
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i <= body.length; i++) {
+    const c = body[i];
+    if (c === '(') depth++;
+    else if (c === ')') depth--;
+    else if (i === body.length || (c === ';' && depth === 0)) {
+      const text = body.slice(start, i).trim();
+      start = i + 1;
+      if (!text) continue;
+      const colon = text.indexOf(':');
+      const name = text.slice(0, colon).trim();
+      if (declarations.has(name)) throw new Error(`${name} twice in one rule`);
+      declarations.set(name, normalize(text.slice(colon + 1)));
+    }
+  }
+  return declarations;
+}
+
+/** Every style rule of [css] with the at-rules that hold them (@media, @supports) and their own. */
+function rulesOf(css: string, within: string[] = []): (Rule & { within: string[] })[] {
+  return blocksOf(css).flatMap(({ prelude, body }) =>
+    body.includes('{')
+      ? rulesOf(body, [...within, prelude])
+      : [{ selector: prelude, declarations: declarationsOf(body), within }],
+  );
+}
+
+/** [value] with every `light-dark(light, dark)` replaced by the branch for [theme]. */
+function pick(value: string, theme: Theme): string {
+  const name = 'light-dark(';
+  let result = '';
+  let from = 0;
+  for (let at = value.indexOf(name); at >= 0; at = value.indexOf(name, from)) {
+    let depth = 0;
+    let comma = -1;
+    let end = -1;
+    for (let i = at + name.length; i < value.length && end < 0; i++) {
+      const c = value[i];
+      if (c === '(') depth++;
+      else if (c === ')' && depth > 0) depth--;
+      else if (c === ')') end = i;
+      else if (c === ',' && depth === 0) comma = i;
+    }
+    if (comma < 0 || end < 0) throw new Error(`Cannot read ${value}`);
+    const branch =
+      theme === 'light' ? value.slice(at + name.length, comma) : value.slice(comma + 1, end);
+    result += value.slice(from, at) + branch.trim();
+    from = end + 1;
+  }
+  return normalize(result + value.slice(from));
+}
+
+// Comments may say anything about the rules; only the rules are read.
+const ALL_RULES = rulesOf(SOURCE.replace(/\/\*[\s\S]*?\*\//g, ''));
+// An @font-face block holds descriptors of a font file, not properties of an element: its
+// font-weight and font-style say which face the file is, so the checks of the style rules below
+// leave them out.
+const FONT_FACES = ALL_RULES.filter((rule) => rule.selector === '@font-face');
+const RULES = ALL_RULES.filter((rule) => rule.selector !== '@font-face');
+
+/** The declarations of the one rule for [selector] inside the at-rules [within]. */
+function onlyRule(selector: string, within: string[] = []): Map<string, string> {
+  const found = RULES.filter(
+    (rule) => rule.selector === selector && rule.within.join('\n') === within.join('\n'),
+  );
+  if (found.length !== 1) {
+    throw new Error(`styles.css has ${found.length} rules for ${[...within, selector].join(' ')}`);
+  }
+  return found[0].declarations;
+}
+
+const ROOT = onlyRule(':root');
+const FALLBACK = onlyRule(':root, :root[data-theme]', [
+  '@supports not (color: light-dark(#fff, #000))',
+]);
+
+/** The value of each token in [theme], light-dark() resolved. */
+function tokens(theme: Theme): Map<string, string> {
+  return new Map(
+    [...ROOT]
+      .filter(([name]) => name.startsWith('--'))
+      .map(([name, value]) => [name, pick(value, theme)]),
+  );
+}
+
+/** WCAG 2.2 relative luminance of a #rrggbb color. */
+function luminance(hex: string): number {
+  const match = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/.exec(hex);
+  if (!match) throw new Error(`${hex} is not #rrggbb`);
+  const [r, g, b] = match.slice(1).map((part) => {
+    const c = Number.parseInt(part, 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrast(a: string, b: string): number {
+  const [lighter, darker] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+const PAGE_BACKGROUNDS = ['--paper', '--fog', '--mist'];
+
+/** direction.md 2.3: text on its backgrounds needs 4.5:1, lines and focus rings 3:1. */
+const PAIRS: { foreground: string; backgrounds: string[]; minimum: number }[] = [
+  { foreground: '--ink', backgrounds: [...PAGE_BACKGROUNDS, '--error-panel'], minimum: 4.5 },
+  { foreground: '--text', backgrounds: [...PAGE_BACKGROUNDS, '--error-panel'], minimum: 4.5 },
+  { foreground: '--ink-deep', backgrounds: PAGE_BACKGROUNDS, minimum: 4.5 },
+  // The form badge's number: --paper on --ink (direction.md 5.8 "폼 번호").
+  { foreground: '--paper', backgrounds: ['--ink'], minimum: 4.5 },
+  { foreground: '--ink-muted', backgrounds: PAGE_BACKGROUNDS, minimum: 4.5 },
+  // On --mist too: the EX block of the read screen (step 7) puts its tag on it.
+  { foreground: '--tag', backgrounds: [...PAGE_BACKGROUNDS, '--error-panel'], minimum: 4.5 },
+  { foreground: '--link', backgrounds: PAGE_BACKGROUNDS, minimum: 4.5 },
+  { foreground: '--error', backgrounds: ['--paper', '--fog', '--error-panel'], minimum: 4.5 },
+  // The menu items sit on --band-hover while the pointer is on them.
+  { foreground: '--on-band', backgrounds: ['--band', '--band-hover'], minimum: 4.5 },
+  { foreground: '--on-sky', backgrounds: ['--sky', '--sky-hover', '--sky-press'], minimum: 4.5 },
+  { foreground: '--on-sun', backgrounds: ['--sun'], minimum: 4.5 },
+  { foreground: '--line-strong', backgrounds: PAGE_BACKGROUNDS, minimum: 3 },
+  { foreground: '--focus', backgrounds: PAGE_BACKGROUNDS, minimum: 3 },
+  { foreground: '--focus-on-band', backgrounds: ['--band', '--band-hover'], minimum: 3 },
+  { foreground: '--error-edge', backgrounds: ['--paper', '--error-panel'], minimum: 3 },
+  { foreground: '--sun-edge', backgrounds: ['--paper', '--fog'], minimum: 3 },
+  // The class lettering (step 11d, direction.md 2.5): letters, so 4.5:1 on paper and fog.
+  { foreground: '--class-striker', backgrounds: ['--paper', '--fog'], minimum: 4.5 },
+  { foreground: '--class-special', backgrounds: ['--paper', '--fog'], minimum: 4.5 },
+];
+
+const CASES = (['light', 'dark'] as const).flatMap((theme) =>
+  PAIRS.flatMap(({ foreground, backgrounds, minimum }) =>
+    backgrounds.map((background) => ({ theme, foreground, background, minimum })),
+  ),
+);
+
+describe('the color tokens', () => {
+  it('are the only place that uses light-dark()', () => {
+    // The fallback below repeats the tokens of :root only. A light-dark() anywhere else would
+    // lose its color in browsers without it; a rule takes the token instead (var(--paper)).
+    const isRootToken = (rule: Rule, name: string) =>
+      rule.declarations === ROOT && name.startsWith('--');
+    const elsewhere = RULES.flatMap((rule) =>
+      [...rule.declarations]
+        .filter(([name, value]) => value.includes('light-dark(') && !isRootToken(rule, name))
+        .map(([name]) => [...rule.within, rule.selector, name].join(' ')),
+    );
+    expect(elsewhere).toEqual([]);
+  });
+
+  it('repeat every light value in the fallback for browsers without light-dark()', () => {
+    const lightDark = [...ROOT].filter(
+      ([name, value]) => name.startsWith('--') && value.includes('light-dark('),
+    );
+    expect(lightDark.length).toBeGreaterThan(0);
+
+    // Exactly these: a token left out would lose its color there, as it fails where it is used.
+    expect(Object.fromEntries(FALLBACK)).toEqual({
+      'color-scheme': 'only light',
+      ...Object.fromEntries(lightDark.map(([name, value]) => [name, pick(value, 'light')])),
+    });
+  });
+
+  it.each(CASES)(
+    '$theme: $foreground on $background reaches $minimum:1',
+    ({ theme, foreground, background, minimum }) => {
+      const values = tokens(theme);
+      const ratio = contrast(values.get(foreground) ?? '', values.get(background) ?? '');
+      expect(ratio).toBeGreaterThanOrEqual(minimum);
+    },
+  );
+});
+
+// direction.md 2.1, 2.2, 5.1 (2026-11-27): the header is the page's paper in both themes, with a
+// sky line under it. On sky the logo was lost, so the band must not drift back to it.
+describe('the header band', () => {
+  it.each(['light', 'dark'] as const)('%s: is paper, with a sky line', (theme) => {
+    const values = tokens(theme);
+    expect(values.get('--band')).toBe(values.get('--paper'));
+    expect(values.get('--band-hover')).toBe(values.get('--fog'));
+    expect(values.get('--on-band')).toBe(values.get('--ink'));
+    expect(values.get('--focus-on-band')).toBe(values.get('--focus'));
+    expect(values.get('--band-edge')).toBe(values.get('--sky'));
+  });
+
+  it('draws the line as the 4px bottom edge of the band', () => {
+    expect(onlyRule('.site-band').get('border-block-end')).toBe('4px solid var(--band-edge)');
+  });
+});
+
+// Light is the default for everyone; dark is only for the person who picks it (direction.md 2.2).
+describe('the default theme', () => {
+  it('is light, and the browser may not change it', () => {
+    expect(ROOT.get('color-scheme')).toBe('only light');
+  });
+
+  it('turns dark only with data-theme="dark" on <html>', () => {
+    // Every color-scheme of the sheet, in order. `dark` on any other rule would turn that part dark
+    // for everyone, and `light dark` would let the OS choose inside it. A dark box of its own
+    // (direction.md 2.6, step 7) changes this list.
+    const schemes = RULES.filter((rule) => rule.declarations.has('color-scheme')).map((rule) =>
+      [
+        ...rule.within,
+        `${rule.selector} { color-scheme: ${rule.declarations.get('color-scheme')} }`,
+      ].join(' '),
+    );
+    expect(schemes).toEqual([
+      ':root { color-scheme: only light }',
+      ':root[data-theme="dark"] { color-scheme: dark }',
+      '@supports not (color: light-dark(#fff, #000)) :root, :root[data-theme] { color-scheme: only light }',
+    ]);
+  });
+
+  it('never follows the OS setting', () => {
+    // Not even in a comment, so that nobody brings back a rule for one part of the page.
+    expect(SOURCE).not.toContain('prefers-color-scheme');
+  });
+});
+
+/** Every declaration of [property] in the sheet whose value passes [keep], as "at-rules selector: value". */
+function declarationsNamed(
+  property: string,
+  keep: (value: string) => boolean = () => true,
+): string[] {
+  return RULES.flatMap((rule) => {
+    const value = rule.declarations.get(property);
+    return value !== undefined && keep(value)
+      ? [`${[...rule.within, rule.selector].join(' ')}: ${value}`]
+      : [];
+  });
+}
+
+/** Every declaration of [property] whose value is not allowed, as "at-rules selector: value". */
+function outside(property: string, allowed: (value: string) => boolean): string[] {
+  return declarationsNamed(property, (value) => !allowed(value));
+}
+
+// direction.md 3.3, 3.4: six steps of type and two weights, and a slant only where it is
+// asked for.
+describe('the type', () => {
+  it('has the six steps of direction.md 3.3, and the 12px of the names under faces', () => {
+    const steps = Object.fromEntries([...ROOT].filter(([name]) => name.startsWith('--size-')));
+    expect(steps).toEqual({
+      // Below the six: only the name lines under faces and the card variants (direction.md
+      // 3.3, 4.2; plan step 7, decision 12).
+      '--size-2xs': '0.75rem',
+      '--size-xs': '0.875rem',
+      '--size-sm': '1rem',
+      '--size-md': '1.125rem',
+      '--size-lg': '1.3125rem',
+      '--size-xl': '1.5rem',
+      '--size-2xl': '1.875rem',
+    });
+  });
+
+  it('uses only the weights 500 and 700', () => {
+    // Not bold, normal or any other number: the font has these two (direction.md 3.3).
+    expect(declarationsNamed('font-weight').length).toBeGreaterThan(0);
+    expect(outside('font-weight', (value) => value === '500' || value === '700')).toEqual([]);
+  });
+
+  it('sets a size only with a step', () => {
+    expect(declarationsNamed('font-size').length).toBeGreaterThan(0);
+    expect(
+      outside('font-size', (value) => /^var\(--size-(2xs|xs|sm|md|lg|xl|2xl)\)$/.test(value)),
+    ).toEqual([]);
+    // The 12px is for the faces' names, the variants, the form badge, my tactics' tags, the
+    // palette's note on the boss's gimmicks, the specs' small lines and the sidebar's group names,
+    // the labels, the editor's rail buttons and the video player's note, only (direction.md 3.3,
+    // 5.1a, 5.10).
+    expect(declarationsNamed('font-size', (value) => value === 'var(--size-2xs)')).toEqual([
+      '.student-chip .student-name.is-split: var(--size-2xs)',
+      '.form-badge: var(--size-2xs)',
+      '.chip-spec: var(--size-2xs)',
+      '.spec-order: var(--size-2xs)',
+      '.block-variant: var(--size-2xs)',
+      '.student-figure: var(--size-2xs)',
+      '.site-nav-label: var(--size-2xs)',
+      '.rail-button: var(--size-2xs)',
+      '.video-note: var(--size-2xs)',
+      '.slot-spec: var(--size-2xs)',
+      '.spec-dialog .field-error, .spec-why: var(--size-2xs)',
+      '.palette-note: var(--size-2xs)',
+      '.mine-tag: var(--size-2xs)',
+      // The list's notes under its rows, the grade box in a pill and a phone's picked conditions
+      // (direction.md 5.9).
+      '.filter-note: var(--size-2xs)',
+      '.grade-select: var(--size-2xs)',
+      '.cond: var(--size-2xs)',
+    ]);
+    // The shorthand would set a size and a weight past the two checks above; controls only take
+    // the text's font.
+    expect(outside('font', (value) => value === 'inherit')).toEqual([]);
+  });
+
+  it('gives controls the text tracking too', () => {
+    // `font: inherit` leaves letter-spacing out, and the browser sets it to normal on controls: a
+    // typed value would draw at 0, not at the body's step (direction.md 3.3).
+    expect(onlyRule('button, input').get('letter-spacing')).toBe('inherit');
+  });
+
+  it('never fakes a bold, and slants only with .slant', () => {
+    expect(ROOT.get('font-synthesis-weight')).toBe('none');
+    expect(ROOT.get('font-synthesis-style')).toBe('none');
+    expect(declarationsNamed('font-synthesis-weight')).toEqual([':root: none']);
+    expect(declarationsNamed('font-synthesis-style')).toEqual([':root: none', '.slant: auto']);
+    expect(declarationsNamed('font-style')).toEqual(['.slant: italic']);
+    expect(declarationsNamed('font-synthesis')).toEqual([]);
+  });
+});
+
+// direction.md 3.1, plan 14.4: GyeonggiTitle's two files, whole, ahead of Pretendard.
+describe('the text font', () => {
+  it('is GyeonggiTitle in two faces, Medium at 500 and Bold at 700, shown with swap', () => {
+    expect(FONT_FACES.map((face) => Object.fromEntries(face.declarations))).toEqual([
+      {
+        'font-family': '"gyeonggititle"',
+        src: 'url("./fonts/gyeonggi-title/gyeonggititle-medium.woff") format("woff")',
+        'font-weight': '500',
+        'font-style': 'normal',
+        'font-display': 'swap',
+      },
+      {
+        'font-family': '"gyeonggititle"',
+        src: 'url("./fonts/gyeonggi-title/gyeonggititle-bold.woff") format("woff")',
+        'font-weight': '700',
+        'font-style': 'normal',
+        'font-display': 'swap',
+      },
+    ]);
+    // No unicode-range: the file's own cmap decides, and what it lacks falls to Pretendard.
+    expect(FONT_FACES.every((face) => face.within.length === 0)).toBe(true);
+  });
+
+  it('comes first in the list, then Pretendard, then the device fonts', () => {
+    expect(ROOT.get('--font-text')).toBe(
+      '"gyeonggititle", "pretendard variable", pretendard, -apple-system, blinkmacsystemfont, ' +
+        'system-ui, "apple sd gothic neo", "noto sans kr", "malgun gothic", sans-serif',
+    );
+  });
+});

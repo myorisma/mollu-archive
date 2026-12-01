@@ -1,0 +1,464 @@
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
+import org.gradle.internal.os.OperatingSystem
+import org.springframework.boot.gradle.tasks.run.BootRun
+
+// Versions follow docs/spec.md 9.1. The Spring Boot 4.2.0 BOM decides Hibernate, Jackson, Flyway,
+// jOOQ and the PostgreSQL driver. The jOOQ plugin version must stay equal to the BOM's jOOQ.
+plugins {
+    kotlin("jvm") version "2.4.21"
+    kotlin("plugin.spring") version "2.4.21"
+    kotlin("plugin.jpa") version "2.4.21"
+    id("org.springframework.boot") version "4.2.0"
+    id("io.spring.dependency-management") version "1.1.7"
+    id("org.jooq.jooq-codegen-gradle") version "3.21.9"
+    id("org.jlleitschuh.gradle.ktlint") version "14.2.0"
+}
+
+group = "mollu"
+version = "0.0.1-SNAPSHOT"
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+val springdocVersion = "3.2.1"
+val jooqVersion = "3.21.9"
+
+// AWS SDK for Java v2. The SDK ships a new version almost every day; this one is pinned exactly
+// (plan step 4, section 9) and only the copy commands load it, never the web app.
+val awsSdkVersion = "2.59.9"
+
+dependencies {
+    implementation("org.springframework.boot:spring-boot-starter-webmvc")
+    implementation("org.springframework.boot:spring-boot-starter-data-jpa")
+    implementation("org.springframework.boot:spring-boot-starter-flyway")
+    implementation("org.springframework.boot:spring-boot-starter-jooq")
+    // Accounts (plan step 5, section 4): Spring Security, Google sign-in (OIDC; nimbus-jose-jwt
+    // comes with it and checks the ID token's signature) and sessions in PostgreSQL.
+    implementation("org.springframework.boot:spring-boot-starter-security")
+    implementation("org.springframework.boot:spring-boot-starter-security-oauth2-client")
+    implementation("org.springframework.boot:spring-boot-starter-session-jdbc")
+    implementation("org.flywaydb:flyway-database-postgresql")
+    implementation("org.jetbrains.kotlin:kotlin-reflect")
+    implementation("tools.jackson.module:jackson-module-kotlin")
+    // "-api" is the OpenAPI JSON endpoint only. No Swagger UI.
+    implementation("org.springdoc:springdoc-openapi-starter-webmvc-api:$springdocVersion")
+    runtimeOnly("org.postgresql:postgresql")
+
+    // S3 for the asset store (S3AssetStore). The S3 module brings the Apache 5 and Netty HTTP
+    // clients by default; the URLConnection client of the JDK is enough for a few hundred small
+    // writes, so those are left out (apache-client too, for older SDK versions).
+    implementation(platform("software.amazon.awssdk:bom:$awsSdkVersion"))
+    implementation("software.amazon.awssdk:s3") {
+        exclude(group = "software.amazon.awssdk", module = "netty-nio-client")
+        exclude(group = "software.amazon.awssdk", module = "apache5-client")
+        exclude(group = "software.amazon.awssdk", module = "apache-client")
+    }
+    implementation("software.amazon.awssdk:url-connection-client")
+
+    // jOOQ code generation reads the Flyway SQL files. No running database is needed.
+    jooqCodegen("org.jooq:jooq-meta-extensions:$jooqVersion")
+
+    testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
+    testImplementation("org.springframework.boot:spring-boot-starter-data-jpa-test")
+    testImplementation("org.springframework.boot:spring-boot-starter-flyway-test")
+    testImplementation("org.springframework.boot:spring-boot-starter-jooq-test")
+    testImplementation("org.springframework.boot:spring-boot-starter-security-test")
+    testImplementation("org.springframework.boot:spring-boot-starter-security-oauth2-client-test")
+    testImplementation("org.springframework.boot:spring-boot-starter-session-jdbc-test")
+    testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
+    // Compile scope: TestDatabase implements LauncherSessionListener.
+    testImplementation("org.junit.platform:junit-platform-launcher")
+    testImplementation("org.postgresql:postgresql")
+}
+
+kotlin {
+    compilerOptions {
+        freeCompilerArgs.addAll("-Xjsr305=strict")
+    }
+}
+
+allOpen {
+    annotation("jakarta.persistence.Entity")
+    annotation("jakarta.persistence.MappedSuperclass")
+    annotation("jakarta.persistence.Embeddable")
+}
+
+// ---------------------------------------------------------------------------------------------
+// jOOQ: code is generated from the migration SQL files on every build.
+// ---------------------------------------------------------------------------------------------
+
+jooq {
+    configuration {
+        generator {
+            name = "org.jooq.codegen.KotlinGenerator"
+            database {
+                name = "org.jooq.meta.extensions.ddl.DDLDatabase"
+                properties {
+                    property {
+                        key = "scripts"
+                        value = "src/main/resources/db/migration/*.sql"
+                    }
+                    property {
+                        key = "sort"
+                        value = "flyway"
+                    }
+                    // Generated tables carry no schema name, so the same code runs in any schema.
+                    property {
+                        key = "unqualifiedSchema"
+                        value = "none"
+                    }
+                    property {
+                        key = "defaultNameCase"
+                        value = "lower"
+                    }
+                }
+            }
+            target {
+                packageName = "mollu.archive.jooq"
+                directory = "build/generated/jooq"
+            }
+        }
+    }
+}
+
+tasks.named("jooqCodegen") {
+    inputs.files(fileTree("src/main/resources/db/migration"))
+}
+
+tasks.named("compileKotlin") {
+    dependsOn("jooqCodegen")
+}
+
+// ktlint 1.8.0 parses with the Kotlin 2.2.21 compiler it was built for. The Spring dependency
+// management would lift that compiler to the project's Kotlin, and ktlint then fails with
+// "Extensions storage is not registered". Keep ktlint's own compiler version.
+val ktlintKotlinCompilerVersion = "2.2.21"
+configurations.matching { it.name.startsWith("ktlint") }.configureEach {
+    resolutionStrategy.eachDependency {
+        if (requested.group == "org.jetbrains.kotlin" && requested.name == "kotlin-compiler-embeddable") {
+            useVersion(ktlintKotlinCompilerVersion)
+        }
+    }
+}
+
+ktlint {
+    version = "1.8.0"
+    // The generated jOOQ code is in the main source set. It is not ours to format.
+    filter {
+        exclude { it.file.path.contains("generated") }
+    }
+}
+
+// Gradle wants the order stated, because the generated folder is one of the lint inputs.
+tasks.matching { it.name.startsWith("runKtlint") }.configureEach {
+    mustRunAfter("jooqCodegen")
+}
+
+// ---------------------------------------------------------------------------------------------
+// Tests: the installed PostgreSQL, TEST_DB_* settings only, one throwaway schema per run.
+// ---------------------------------------------------------------------------------------------
+
+val repoRoot = layout.projectDirectory.dir("..")
+val envFile = repoRoot.file(".env")
+val openApiFile = layout.projectDirectory.file("openapi/openapi.json")
+// The screen's copy of the tactic limits; TacticLimitsFileTest compares it with TacticLimits.
+val webLimitsFile = repoRoot.file("web/src/tactic/limits.ts")
+
+tasks.withType<Test> {
+    useJUnitPlatform()
+    systemProperty("mollu.envFile", envFile.asFile.absolutePath)
+    systemProperty("mollu.openApiFile", openApiFile.asFile.absolutePath)
+    systemProperty("mollu.webLimitsFile", webLimitsFile.asFile.absolutePath)
+    inputs.file(webLimitsFile)
+    testLogging {
+        events("passed", "failed", "skipped")
+        exceptionFormat = TestExceptionFormat.FULL
+    }
+}
+
+// `test` fails when openapi/openapi.json is not what the code produces now.
+tasks.test {
+    inputs.file(openApiFile).optional()
+    systemProperty("mollu.openApiMode", "check")
+}
+
+// `exportOpenApi` rewrites openapi/openapi.json. No port is opened (MockMvc).
+val exportOpenApi =
+    tasks.register<Test>("exportOpenApi") {
+        description = "Writes the OpenAPI document to openapi/openapi.json without starting a server."
+        group = "documentation"
+        testClassesDirs =
+            sourceSets.test
+                .get()
+                .output.classesDirs
+        classpath = sourceSets.test.get().runtimeClasspath
+        filter { includeTestsMatching("mollu.archive.openapi.OpenApiFileTest") }
+        systemProperty("mollu.openApiMode", "write")
+        outputs.file(openApiFile)
+        outputs.upToDateWhen { false }
+    }
+
+// ---------------------------------------------------------------------------------------------
+// Running: .env lives in the repository root, so the app runs from there.
+// ---------------------------------------------------------------------------------------------
+
+tasks.bootRun {
+    workingDir = repoRoot.asFile
+}
+
+// `mollu import [source]`: the import command against the development database (.env), then exit.
+// The command is fixed here: `--args` would replace it and start the web app instead, so the
+// source comes in as -PimportSource=file:C:/tmp/schaledb. A non-zero exit code fails the task.
+tasks.register<BootRun>("importBaseData") {
+    description = "Imports students, bosses and seasons from SchaleDB (or -PimportSource=file:<folder>)."
+    group = "application"
+    mainClass = "mollu.archive.MolluArchiveApplicationKt"
+    classpath = sourceSets.main.get().runtimeClasspath
+    workingDir = repoRoot.asFile
+    args("import-base-data")
+    providers.gradleProperty("importSource").orNull?.let { args("--mollu.import.source=$it") }
+}
+
+// `mollu student-icons [all|source]`: copies the student icons, then the terrain and type icons
+// (step 11d), into the local asset store (storage/assets/ in the repository root) and records the
+// keys in the development database.
+// Like importBaseData the command is fixed here; -PstudentIconsAll=true fetches every student again
+// and -PstudentIconsSource=file:<folder> reads saved files instead of HTTP.
+tasks.register<BootRun>("copyStudentIcons") {
+    description = "Copies the student icons into the local asset store (or -PstudentIconsSource=file:<folder>)."
+    group = "application"
+    mainClass = "mollu.archive.MolluArchiveApplicationKt"
+    classpath = sourceSets.main.get().runtimeClasspath
+    workingDir = repoRoot.asFile
+    args("copy-student-icons")
+    providers.gradleProperty("studentIconsAll").orNull?.let { args("--mollu.student-icons.all=$it") }
+    providers.gradleProperty("studentIconsSource").orNull?.let { args("--mollu.student-icons.source=$it") }
+}
+
+// `mollu student-art <collection|portrait> [all|source]`: copies the students' upper-body or full-body
+// pictures into the local asset store. Like copyStudentIcons; the kind comes in as
+// -PstudentArtKind=<kind>, and without one the command fails.
+tasks.register<BootRun>("copyStudentArt") {
+    description = "Copies the students' upper-body or full-body pictures (-PstudentArtKind=collection|portrait)."
+    group = "application"
+    mainClass = "mollu.archive.MolluArchiveApplicationKt"
+    classpath = sourceSets.main.get().runtimeClasspath
+    workingDir = repoRoot.asFile
+    args("copy-student-art")
+    providers.gradleProperty("studentArtKind").orNull?.let { args("--mollu.student-art.kind=$it") }
+    providers.gradleProperty("studentArtAll").orNull?.let { args("--mollu.student-art.all=$it") }
+    providers.gradleProperty("studentArtSource").orNull?.let { args("--mollu.student-art.source=$it") }
+}
+
+// The JAR and bootRun start the Spring application. ClassImageUpload has a main of its own (the
+// upload below), so the plugin can no longer pick the one main class by itself.
+springBoot {
+    mainClass = "mollu.archive.MolluArchiveApplicationKt"
+}
+
+// `mollu class-images <folder> [store]`: uploads the striker and special lettering from a local
+// folder (striker.png and special.png at its top) into the asset store (step 11d, spec 11.1),
+// storage/assets/ by default or s3://<bucket>/. No Spring context and no database.
+// -PclassImagesFolder=<folder> is required.
+tasks.register<JavaExec>("uploadClassImages") {
+    description = "Uploads the class lettering from a local folder (-PclassImagesFolder=<folder>)."
+    group = "application"
+    mainClass = "mollu.archive.assets.ClassImageUploadKt"
+    classpath = sourceSets.main.get().runtimeClasspath
+    workingDir = repoRoot.asFile
+    providers.gradleProperty("classImagesFolder").orNull?.let { args("--folder=$it") }
+    providers.gradleProperty("classImagesStore").orNull?.let { args("--store=$it") }
+}
+
+// `mollu class-images-fill`: records the uploaded class lettering in the development database
+// (fill-class-images; production runs the unit mollu-fill-class-images).
+tasks.register<BootRun>("fillClassImages") {
+    description = "Records the uploaded class lettering in ui_icons."
+    group = "application"
+    mainClass = "mollu.archive.MolluArchiveApplicationKt"
+    classpath = sourceSets.main.get().runtimeClasspath
+    workingDir = repoRoot.asFile
+    args("fill-class-images")
+}
+
+// `mollu boss-banners <folder> [store]`: uploads the boss banners from a local folder
+// (a <boss key>.png per banner at its top) into the asset store (step 11e, spec 11.1), storage/assets/ by
+// default or s3://<bucket>/. No Spring context and no database.
+// -PbossBannersFolder=<folder> is required.
+tasks.register<JavaExec>("uploadBossBanners") {
+    description = "Uploads the boss banners from a local folder (-PbossBannersFolder=<folder>)."
+    group = "application"
+    mainClass = "mollu.archive.assets.BossBannerUploadKt"
+    classpath = sourceSets.main.get().runtimeClasspath
+    workingDir = repoRoot.asFile
+    providers.gradleProperty("bossBannersFolder").orNull?.let { args("--folder=$it") }
+    providers.gradleProperty("bossBannersStore").orNull?.let { args("--store=$it") }
+}
+
+// `mollu boss-banners-fill`: records the uploaded boss banners in the development database
+// (fill-boss-banners; production runs the unit mollu-fill-boss-banners).
+tasks.register<BootRun>("fillBossBanners") {
+    description = "Records the uploaded boss banners in bosses."
+    group = "application"
+    mainClass = "mollu.archive.MolluArchiveApplicationKt"
+    classpath = sourceSets.main.get().runtimeClasspath
+    workingDir = repoRoot.asFile
+    args("fill-boss-banners")
+}
+
+tasks.bootJar {
+    archiveFileName = "mollu-archive.jar"
+}
+
+tasks.jar {
+    enabled = false
+}
+
+// ---------------------------------------------------------------------------------------------
+// Web: npm tasks, so that one Gradle command builds or checks both halves.
+// ---------------------------------------------------------------------------------------------
+
+val webDir = repoRoot.dir("web")
+val npm = if (OperatingSystem.current().isWindows) listOf("cmd", "/c", "npm") else listOf("npm")
+
+fun npmTask(
+    name: String,
+    text: String,
+    vararg args: String,
+    configure: Exec.() -> Unit = {},
+) = tasks.register<Exec>(name) {
+    description = text
+    group = "web"
+    workingDir = webDir.asFile
+    commandLine(npm + args)
+    configure()
+}
+
+val webInstall =
+    npmTask("webInstall", "Installs the web packages exactly as locked (npm ci).", "ci") {
+        inputs.files(
+            webDir.file("package.json"),
+            webDir.file("package-lock.json"),
+            webDir.file("codegen/package.json"),
+        )
+        // npm writes this file last, so it tells whether node_modules matches the lock file.
+        outputs.file(webDir.file("node_modules/.package-lock.json"))
+    }
+
+val webBuild =
+    npmTask("webBuild", "Type-checks and builds the web app into web/dist.", "run", "build") {
+        dependsOn(webInstall)
+        inputs.dir(webDir.dir("src"))
+        // The type check (tsc, tsconfig.json's include) also reads the browser tests and their
+        // config. Without them here, a change to those files alone would leave this task
+        // UP-TO-DATE and the full check would skip their type check.
+        inputs.dir(webDir.dir("e2e"))
+        // Vite copies web/public as it is. The folder does not have to exist.
+        inputs.files(fileTree(webDir.dir("public")))
+        inputs.files(
+            webDir.file("index.html"),
+            webDir.file("package.json"),
+            webDir.file("package-lock.json"),
+            webDir.file("tsconfig.json"),
+            webDir.file("vite.config.ts"),
+            webDir.file("playwright.config.ts"),
+        )
+        outputs.dir(webDir.dir("dist"))
+    }
+
+val webCheckGenerated =
+    npmTask(
+        "webCheckGenerated",
+        "Fails when web/src/generated/api.d.ts is not what openapi.json produces now.",
+        "run",
+        "check:generated",
+    ) { dependsOn(webInstall) }
+
+val webGenerate =
+    npmTask("webGenerate", "Rewrites web/src/generated/api.d.ts from openapi.json.", "run", "generate") {
+        dependsOn(webInstall)
+        mustRunAfter(exportOpenApi)
+    }
+
+val webLint = npmTask("webLint", "Lints the web app (Biome).", "run", "lint") { dependsOn(webInstall) }
+
+// Not part of checkAll: webBuild runs the same type check before the production build.
+npmTask("webTypecheck", "Type-checks the web app (TypeScript 7).", "run", "typecheck") {
+    dependsOn(webInstall)
+}
+
+val webTest = npmTask("webTest", "Runs the web unit tests (Vitest).", "run", "test") { dependsOn(webInstall) }
+
+val webFormat =
+    npmTask("webFormat", "Formats the web app and applies safe lint fixes (Biome).", "run", "format") {
+        dependsOn(webInstall)
+    }
+
+tasks.register("formatAll") {
+    description = "Formats the server code (ktlint) and the web code (Biome)."
+    group = "formatting"
+    dependsOn("ktlintFormat", webFormat)
+}
+
+// The web build goes into the JAR only. `test` and `bootRun` do not need Node.
+tasks.bootJar {
+    from(webBuild) {
+        into("BOOT-INF/classes/static")
+    }
+}
+
+tasks.register("generateApi") {
+    description = "Rewrites both generated files: openapi/openapi.json and web/src/generated/api.d.ts."
+    group = "documentation"
+    dependsOn(exportOpenApi, webGenerate)
+}
+
+// The whole check, in this order. Each step waits for the one before it. The web step is the
+// production build (tsc --noEmit, then vite build), not the type check alone: tsc accepts any
+// *.css import path (vite/client), so a stylesheet that does not resolve, or CSS the minifier
+// rejects, fails only in vite build.
+val checkSteps =
+    listOf(
+        tasks.named("ktlintCheck"),
+        tasks.test,
+        webInstall,
+        webCheckGenerated,
+        webLint,
+        webBuild,
+        webTest,
+    )
+checkSteps.zipWithNext { before, after -> after.configure { mustRunAfter(before) } }
+
+tasks.register("checkAll") {
+    description =
+        "Server lint and tests (with the OpenAPI staleness check), then the web checks and the production build."
+    group = "verification"
+    dependsOn(checkSteps)
+}
+
+npmTask(
+    "e2e",
+    "Starts the built JAR and runs the browser tests (Playwright: Chromium, Firefox, WebKit).",
+    "run",
+    "test:e2e",
+) {
+    group = "verification"
+    dependsOn(webInstall, tasks.bootJar)
+    // The JAR needs JDK 25. `java` on the PATH may be older, so hand over the toolchain's.
+    val launcher = javaToolchains.launcherFor(java.toolchain)
+    doFirst {
+        environment(
+            "MOLLU_JAVA",
+            launcher
+                .get()
+                .executablePath.asFile.absolutePath,
+        )
+    }
+}

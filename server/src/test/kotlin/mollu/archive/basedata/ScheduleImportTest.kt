@@ -1,0 +1,510 @@
+package mollu.archive.basedata
+
+import mollu.archive.basedata.schaledb.OptionalFile
+import mollu.archive.basedata.schaledb.SchaleDbFixtures
+import mollu.archive.basedata.schaledb.SchaleDbSource
+import mollu.archive.basedata.schaledb.copy
+import mollu.archive.jooq.tables.records.GameEventsRecord
+import mollu.archive.jooq.tables.references.GAME_EVENTS
+import mollu.archive.jooq.tables.references.IMPORT_RUNS
+import mollu.archive.jooq.tables.references.SCHEDULE_OBSERVATIONS
+import mollu.archive.jooq.tables.references.STUDENTS
+import mollu.archive.schedule.MultiFloorRaidDetails
+import mollu.archive.schedule.PickupDetails
+import mollu.archive.schedule.PickupRunType
+import mollu.archive.schedule.ScheduleKind
+import mollu.archive.schedule.ScheduleObservations
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
+import java.time.Instant
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/**
+ * The future schedule's part of the import against the test database (plan
+ * 2026-11-29-future-schedule, section 8): `game_events`, `schedule_observations`, and the
+ * Q10 rule that a part that cannot be read is an ERROR line while the rest is applied.
+ */
+@ExtendWith(OutputCaptureExtension::class)
+class ScheduleImportTest : BaseDataDbTest() {
+    @Test
+    fun `importing twice keeps the event and observation rows as they are`() {
+        val first = importerWith().run(ImportTrigger.COMMAND)
+        val events = gameEvents()
+        val observations = observationRows()
+        val second = importerWith().run(ImportTrigger.COMMAND)
+
+        assertEquals(ImportResult.EXIT_OK, first.exitCode)
+        assertEquals(ImportResult.EXIT_OK, second.exitCode)
+        assertEquals(4, dsl.fetchCount(GAME_EVENTS))
+        assertEquals(6, dsl.fetchCount(SCHEDULE_OBSERVATIONS))
+        assertEquals(events, gameEvents(), "unchanged events are not written")
+        assertEquals(observations, observationRows(), "recorded observations are left as they are")
+        assertEquals(ScheduleCounts(added = 4), first.details!!.schedule.gameEvents)
+        assertEquals(ScheduleCounts(unchanged = 4), second.details!!.schedule.gameEvents)
+        assertEquals(ScheduleCounts(added = 6), first.details.schedule.observations)
+        assertEquals(ScheduleCounts(unchanged = 6), second.details.schedule.observations)
+        // Kept apart from the five counts of import_runs.
+        assertEquals(ImportCounts(unchanged = 35), second.counts)
+    }
+
+    @Test
+    fun `events carry both regions and the Korean name`() {
+        importerWith().run(ImportTrigger.COMMAND)
+
+        val original = gameEvent(901, "first")
+        assertEquals(Instant.ofEpochSecond(1700000000), original.jpStartsAt!!.toInstant())
+        assertEquals(Instant.ofEpochSecond(1710000000), original.globalEndsAt!!.toInstant())
+        assertEquals("테스트이벤트하나", original.name)
+        val rerun = gameEvent(901, "rerun")
+        assertNull(rerun.globalStartsAt)
+        assertEquals("테스트이벤트하나", rerun.name, "the name is the event's, whatever the run")
+        assertEquals("테스트이벤트둘", gameEvent(902, "permanent").name)
+    }
+
+    @Test
+    fun `the open pickups, time attacks and multi floor raids of both regions are recorded`() {
+        importerWith().run(ImportTrigger.COMMAND)
+
+        val jp = ScheduleObservations(dsl).read(Region.JP)
+        val global = ScheduleObservations(dsl).read(Region.GLOBAL)
+        assertEquals(
+            listOf("pickup 91018", "pickup 91001", "multi_floor_raid 1000002"),
+            jp.map { "${it.kind.code} ${it.sourceId}" },
+        )
+        // 91018 is not released in the global service yet: a first run. 91001 is: a rerun.
+        assertEquals(
+            listOf(PickupRunType.FIRST, PickupRunType.RERUN),
+            jp.filter { it.kind == ScheduleKind.PICKUP }.map { (it.details as PickupDetails).runType },
+        )
+        assertEquals(
+            listOf("multi_floor_raid 1000001", "pickup 91002-91003", "time_attack 1"),
+            global.map { "${it.kind.code} ${it.sourceId}" },
+        )
+        // Nobody was released in the global service before the first run.
+        assertEquals(PickupDetails(listOf(91002, 91003), PickupRunType.FIRST), global[1].details)
+        assertEquals("테스트층보스알파", (global[0].details as MultiFloorRaidDetails).bossName)
+        assertEquals(Instant.ofEpochSecond(1799000000), global[1].startsAt.toInstant())
+    }
+
+    @Test
+    fun `a later pickup of a recorded student is a rerun`() {
+        importerWith().run(ImportTrigger.COMMAND)
+        val later =
+            SchaleDbSource {
+                val files = SchaleDbFixtures.files()
+                files.copy(
+                    config =
+                        String(files.config)
+                            .replace(
+                                """"characters": [91002, 91003], "start": 1799000000""",
+                                """"characters": [91003, 91004], "start": 1800100000""",
+                            ).replace(
+                                """"start": 1800100000, "end": 1800000000""",
+                                """"start": 1800100000, "end": 1801000000""",
+                            ).toByteArray(),
+                )
+            }
+
+        val result = importerWith().run(ImportTrigger.COMMAND, later)
+
+        assertEquals(ImportResult.EXIT_OK, result.exitCode)
+        val pickups =
+            ScheduleObservations(dsl)
+                .read(Region.GLOBAL)
+                .filter { it.kind == ScheduleKind.PICKUP }
+                .map { it.details as PickupDetails }
+        // 91004 was released before this run; 91003 has an earlier recorded pickup.
+        assertEquals(
+            listOf(
+                PickupDetails(listOf(91002, 91003), PickupRunType.FIRST),
+                PickupDetails(listOf(91003, 91004), PickupRunType.RERUN),
+            ),
+            pickups,
+        )
+    }
+
+    @Test
+    fun `a pickup of a new and a recorded student is split into a first and a rerun row`() {
+        importerWith().run(ImportTrigger.COMMAND)
+        val later =
+            SchaleDbSource {
+                val files = SchaleDbFixtures.files()
+                files.copy(
+                    config =
+                        String(files.config)
+                            .replace(
+                                """"characters": [91018, 91001], "start": 1800000000, "end": 1801000000""",
+                                """"characters": [91018, 91017], "start": 1802000000, "end": 1803000000""",
+                            ).toByteArray(),
+                )
+            }
+
+        val result = importerWith().run(ImportTrigger.COMMAND, later)
+
+        assertEquals(ImportResult.EXIT_OK, result.exitCode)
+        val start = Instant.ofEpochSecond(1802000000)
+        val added =
+            ScheduleObservations(dsl)
+                .read(Region.JP)
+                .filter { it.kind == ScheduleKind.PICKUP && it.startsAt.toInstant() == start }
+        // 91017 is new and not in the global service: a first run. 91018 has an earlier pickup.
+        assertEquals(
+            listOf("91017 first", "91018 rerun"),
+            added.map { "${it.sourceId} ${(it.details as PickupDetails).runType.code}" }.sorted(),
+        )
+        assertEquals(listOf(91017), (added.single { it.sourceId == "91017" }.details as PickupDetails).studentIds)
+    }
+
+    @Test
+    fun `a recorded pickup keeps its run type when the student's release changes`() {
+        importerWith().run(ImportTrigger.COMMAND)
+        val before = observationRows()
+        val released =
+            SchaleDbSource {
+                val files = SchaleDbFixtures.files()
+                val students = String(files.students)
+                val changed =
+                    students.replace(""""IsReleased": [true, false, false]""", """"IsReleased": [true, true, false]""")
+                check(changed != students) { "the fixture of 91018 changed" }
+                files.copy(students = changed.toByteArray())
+            }
+
+        val result = importerWith().run(ImportTrigger.COMMAND, released)
+
+        assertEquals(ImportResult.EXIT_OK, result.exitCode)
+        assertEquals(ScheduleCounts(unchanged = 6), result.details!!.schedule.observations)
+        assertEquals(before, observationRows(), "no new row, and the stored run type stays")
+        val pickup = ScheduleObservations(dsl).read(Region.JP).single { it.sourceId == "91018" }
+        assertEquals(PickupRunType.FIRST, (pickup.details as PickupDetails).runType)
+        assertEquals(
+            true,
+            dsl
+                .select(STUDENTS.RELEASED_GLOBAL)
+                .from(STUDENTS)
+                .where(STUDENTS.ID.eq(91018))
+                .fetchSingle()
+                .value1(),
+            "the release did change",
+        )
+    }
+
+    @Test
+    fun `a failed safety check throws the base data away and keeps the schedule record`(output: CapturedOutput) {
+        importerWith().run(ImportTrigger.COMMAND)
+        val students =
+            dsl
+                .selectFrom(STUDENTS)
+                .orderBy(STUDENTS.ID)
+                .fetch()
+                .intoMaps()
+        val observations = observationRows().map { withoutRunFields(it) - "details" }
+        val events = gameEvents().map(::withoutRunFields)
+        // As if the earlier runs had missed them: the failed run must add them back.
+        dsl.execute("truncate table schedule_observations, game_events")
+
+        val result =
+            importerWith().run(ImportTrigger.COMMAND, variant(students = "students-mostly-missing.min.json"))
+
+        assertEquals(ImportResult.EXIT_FAILED, result.exitCode)
+        assertTrue("safety check" in result.errorMessage!!, result.errorMessage)
+        assertEquals(
+            students,
+            dsl
+                .selectFrom(STUDENTS)
+                .orderBy(STUDENTS.ID)
+                .fetch()
+                .intoMaps(),
+            "base data as it was",
+        )
+        assertEquals(events, gameEvents().map(::withoutRunFields))
+        assertEquals(observations, observationRows().map { withoutRunFields(it) - "details" })
+        // The run types come from the stored release flags, not from the thrown-away students file:
+        // 91018 is still not in the global service, and 91002 and 91003 now are.
+        assertEquals(
+            listOf("91018 first", "91001 rerun", "91002-91003 rerun"),
+            listOf(Region.JP, Region.GLOBAL).flatMap { region ->
+                ScheduleObservations(dsl)
+                    .read(region)
+                    .filter { it.kind == ScheduleKind.PICKUP }
+                    .map { "${it.sourceId} ${(it.details as PickupDetails).runType.code}" }
+            },
+        )
+        assertEquals(ScheduleCounts(added = 6), result.details!!.schedule.observations)
+        val run =
+            dsl
+                .selectFrom(IMPORT_RUNS)
+                .orderBy(IMPORT_RUNS.ID.desc())
+                .limit(1)
+                .fetchSingle()
+        assertEquals("failed", run.status)
+        assertEquals(result.errorMessage, run.errorMessage)
+        val stored = BaseDataJson.mapper.readTree(run.details!!.data())
+        assertEquals(6, stored["schedule"]["observations"]["added"].asInt())
+        assertEquals(0, stored["entities"].size(), "no base data counts on a failed run")
+        assertErrorLine(output, "the schedule record was saved (events added 4, changed 0; observations added 6")
+        assertTrue(output.all.lines().none { "schedule record was not saved" in it })
+    }
+
+    @Test
+    fun `a schedule record that fails after the base data went in exits 2 with an ERROR line`(output: CapturedOutput) {
+        val result = withGameEventsHidden { importerWith().run(ImportTrigger.COMMAND) }
+
+        assertEquals(ImportResult.EXIT_ATTENTION, result.exitCode)
+        assertEquals(ImportStatus.SUCCEEDED, result.status)
+        assertEquals(20, dsl.fetchCount(STUDENTS), "the base data went in")
+        assertEquals(0, dsl.fetchCount(SCHEDULE_OBSERVATIONS), "the schedule part rolled back as a whole")
+        assertEquals(0, dsl.fetchCount(GAME_EVENTS))
+        assertEquals(
+            listOf(BaseDataImporter.RECORD),
+            result.details!!
+                .schedule.problems
+                .map { it.source },
+        )
+        val run = lastRun()
+        assertEquals("succeeded", run.status)
+        val stored = BaseDataJson.mapper.readTree(run.details!!.data())
+        assertEquals(BaseDataImporter.RECORD, stored["schedule"]["problems"][0]["source"].asString())
+        assertTrue(stored["entities"].size() > 0, "the base data counts stay")
+        assertErrorLine(output, "the schedule record was not saved (run ${result.runId})")
+    }
+
+    @Test
+    fun `a failed base data and a failed schedule record exit 1 and say the record was not saved`(
+        output: CapturedOutput,
+    ) {
+        importerWith().run(ImportTrigger.COMMAND)
+        dsl.execute("truncate table schedule_observations")
+
+        val result =
+            withGameEventsHidden {
+                importerWith().run(ImportTrigger.COMMAND, variant(students = "students-mostly-missing.min.json"))
+            }
+
+        assertEquals(ImportResult.EXIT_FAILED, result.exitCode)
+        assertTrue("safety check" in result.errorMessage!!, result.errorMessage)
+        assertEquals(0, dsl.fetchCount(SCHEDULE_OBSERVATIONS))
+        assertEquals(
+            listOf(BaseDataImporter.RECORD),
+            result.details!!
+                .schedule.problems
+                .map { it.source },
+        )
+        val run = lastRun()
+        assertEquals("failed", run.status)
+        assertEquals(result.errorMessage, run.errorMessage)
+        assertErrorLine(output, "; the schedule record was not saved")
+        assertErrorLine(output, "the schedule record was not saved (run ${result.runId})")
+    }
+
+    @Test
+    fun `a run stopped by the lock saves no schedule record and says so`(output: CapturedOutput) {
+        dsl.connection { connection ->
+            connection.createStatement().use {
+                it.execute("select pg_advisory_lock(hashtext('mollu.import:' || current_schema()))")
+            }
+            try {
+                val result = importerWith().run(ImportTrigger.COMMAND)
+
+                assertEquals(ImportResult.EXIT_FAILED, result.exitCode)
+                assertNull(result.details)
+                assertEquals(0, dsl.fetchCount(SCHEDULE_OBSERVATIONS))
+                assertErrorLine(output, "the schedule record was not saved")
+            } finally {
+                connection.createStatement().use {
+                    it.execute("select pg_advisory_unlock(hashtext('mollu.import:' || current_schema()))")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `unreadable events are an ERROR line, and everything else is applied`(output: CapturedOutput) {
+        val result =
+            importerWith().run(ImportTrigger.COMMAND, variant(events = SchaleDbFixtures.text("""{"Events": "gone"}""")))
+
+        assertEquals(ImportResult.EXIT_ATTENTION, result.exitCode)
+        assertEquals(ImportStatus.SUCCEEDED, result.status)
+        assertEquals(20, dsl.fetchCount(STUDENTS), "the base data is applied")
+        assertEquals(6, dsl.fetchCount(SCHEDULE_OBSERVATIONS), "the observations are recorded")
+        assertEquals(0, dsl.fetchCount(GAME_EVENTS))
+        assertEquals(
+            listOf("events"),
+            result.details!!
+                .schedule.problems
+                .map { it.source },
+        )
+        assertErrorLine(output, "schedule data events could not be read, the rest was applied")
+    }
+
+    @Test
+    fun `missing current pickups and raids are ERROR lines, and everything else is applied`(output: CapturedOutput) {
+        val source =
+            SchaleDbSource {
+                val files = SchaleDbFixtures.files()
+                files.copy(
+                    config =
+                        String(files.config)
+                            // Japan's list under another name: CurrentGacha is missing.
+                            .replace(""""CurrentGacha": [{"characters": [91018""", """"Gone": [{"characters": [91018""")
+                            .replace(
+                                Regex(""""CurrentRaid": \[(\s*\{"type": "TimeAttack)"""),
+                                """"CurrentRaid": {}, "Old": [$1""",
+                            ).toByteArray(),
+                )
+            }
+
+        val result = importerWith().run(ImportTrigger.COMMAND, source)
+
+        assertEquals(ImportResult.EXIT_ATTENTION, result.exitCode)
+        assertEquals(
+            listOf("pickup/jp", "time_attack/global", "multi_floor_raid/global"),
+            result.details!!
+                .schedule.problems
+                .map { it.source },
+        )
+        assertEquals(4, dsl.fetchCount(GAME_EVENTS), "the events are applied")
+        assertEquals(20, dsl.fetchCount(STUDENTS))
+        // What could be read is still recorded: Japan's raid and the global pickup.
+        assertEquals(
+            listOf("jp multi_floor_raid", "global pickup"),
+            dsl
+                .selectFrom(SCHEDULE_OBSERVATIONS)
+                .orderBy(SCHEDULE_OBSERVATIONS.ID)
+                .fetch()
+                .map { "${it.region} ${it.kind}" },
+        )
+        assertErrorLine(output, "schedule data pickup/jp could not be read")
+        assertErrorLine(output, "schedule data multi_floor_raid/global could not be read")
+    }
+
+    @Test
+    fun `names that cannot be had keep the stored names`(output: CapturedOutput) {
+        importerWith().run(ImportTrigger.COMMAND)
+
+        val result =
+            importerWith().run(
+                ImportTrigger.COMMAND,
+                variant(localization = OptionalFile.Unavailable("GET x answered HTTP 403, expected 200")),
+            )
+
+        assertEquals(ImportResult.EXIT_ATTENTION, result.exitCode)
+        assertEquals(ScheduleCounts(unchanged = 4), result.details!!.schedule.gameEvents)
+        assertEquals("테스트이벤트하나", gameEvent(901, "first").name)
+        assertErrorLine(output, "schedule data eventNames could not be read")
+    }
+
+    @Test
+    fun `a changed source updates the event, and an event that leaves the source is kept`() {
+        importerWith().run(ImportTrigger.COMMAND)
+        val events =
+            SchaleDbFixtures.text(
+                """{"Events": [{"Id": 902, "Original": {"EventOpenJp": 1800000000, "EventCloseJp": 1801000000,
+                | "EventOpenGlobal": 1809000000, "EventCloseGlobal": 1810000000}}]}
+                """.trimMargin(),
+            )
+
+        val result = importerWith().run(ImportTrigger.COMMAND, variant(events = events))
+
+        assertEquals(ScheduleCounts(changed = 1), result.details!!.schedule.gameEvents)
+        assertEquals(Instant.ofEpochSecond(1809000000), gameEvent(902, "first").globalStartsAt!!.toInstant())
+        assertEquals(4, dsl.fetchCount(GAME_EVENTS))
+    }
+
+    @Test
+    fun `observation rows of a kind the app does not know are skipped with a WARN`(output: CapturedOutput) {
+        insertObservation("future_kind", """{"anything": true}""")
+        insertObservation("event", """{"eventId": 1}""")
+
+        val result = importerWith().run(ImportTrigger.COMMAND)
+
+        assertEquals(ImportResult.EXIT_OK, result.exitCode, "the import reads past them")
+        assertEquals(3, ScheduleObservations(dsl).read(Region.GLOBAL).size)
+        assertEquals(8, dsl.fetchCount(SCHEDULE_OBSERVATIONS), "the rows are kept")
+        assertTrue(
+            output.all.lines().any {
+                " WARN " in it && "has the kind \"future_kind\", which this app does not record; skipped" in it
+            },
+            "no WARN line for the unknown kind",
+        )
+        assertTrue(output.all.lines().any { " WARN " in it && "has the kind \"event\"" in it })
+    }
+
+    @Test
+    fun `observation rows whose details do not read are skipped with an ERROR`(output: CapturedOutput) {
+        insertObservation("pickup", """{"studentIds": [91002], "runType": "first", "note": "x"}""")
+
+        assertEquals(emptyList(), ScheduleObservations(dsl).read(Region.GLOBAL))
+        assertErrorLine(output, "skipped: unreadable pickup details")
+    }
+
+    private fun insertObservation(
+        kind: String,
+        details: String,
+    ) {
+        dsl.execute(
+            "insert into schedule_observations (region, kind, source_id, starts_at, ends_at, details, observed_at) " +
+                "values ('global', ?, '1', now() - interval '1 day', now(), cast(? as jsonb), now())",
+            kind,
+            details,
+        )
+    }
+
+    private fun assertErrorLine(
+        output: CapturedOutput,
+        text: String,
+    ) {
+        assertTrue(output.all.lines().any { " ERROR " in it && text in it }, "no ERROR line with \"$text\"")
+    }
+
+    private fun gameEvent(
+        eventId: Int,
+        runType: String,
+    ): GameEventsRecord =
+        dsl
+            .selectFrom(GAME_EVENTS)
+            .where(GAME_EVENTS.EVENT_ID.eq(eventId), GAME_EVENTS.RUN_TYPE.eq(runType))
+            .fetchSingle()
+
+    private fun gameEvents() =
+        dsl
+            .selectFrom(GAME_EVENTS)
+            .orderBy(GAME_EVENTS.EVENT_ID, GAME_EVENTS.RUN_TYPE)
+            .fetch()
+            .intoMaps()
+
+    /**
+     * Runs [block] with `game_events` renamed, so that the schedule part (T3) fails while the base
+     * data (T2, which never touches that table) goes on. The name is restored in any case; the
+     * table lives in this test run's own schema.
+     */
+    private fun <T> withGameEventsHidden(block: () -> T): T {
+        dsl.execute("alter table game_events rename to game_events_hidden")
+        try {
+            return block()
+        } finally {
+            dsl.execute("alter table game_events_hidden rename to game_events")
+        }
+    }
+
+    private fun lastRun() =
+        dsl
+            .selectFrom(IMPORT_RUNS)
+            .orderBy(IMPORT_RUNS.ID.desc())
+            .limit(1)
+            .fetchSingle()
+
+    /** A row without the columns that say which run wrote it. */
+    private fun withoutRunFields(row: Map<String, Any?>): Map<String, Any?> =
+        row - setOf("id", "observed_at", "created_at", "updated_at")
+
+    private fun observationRows() =
+        dsl
+            .selectFrom(SCHEDULE_OBSERVATIONS)
+            .orderBy(SCHEDULE_OBSERVATIONS.ID)
+            .fetch()
+            .map { it.intoMap().minus("details") + ("details" to it.details!!.data()) }
+}

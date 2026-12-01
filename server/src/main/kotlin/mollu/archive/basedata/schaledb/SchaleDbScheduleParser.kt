@@ -1,0 +1,440 @@
+package mollu.archive.basedata.schaledb
+
+import mollu.archive.basedata.ArmorType
+import mollu.archive.basedata.Region
+import mollu.archive.basedata.Terrain
+import mollu.archive.schedule.DungeonType
+import mollu.archive.schedule.EventRunType
+import mollu.archive.schedule.MultiFloorRaidDetails
+import mollu.archive.schedule.ScheduleDetails
+import mollu.archive.schedule.TimeAttackDetails
+import tools.jackson.core.JacksonException
+import tools.jackson.databind.JsonNode
+import java.time.Instant
+
+/** A start and an end, start before end. */
+data class Period(
+    val startsAt: Instant,
+    val endsAt: Instant,
+)
+
+/** `event/runType`, the key of a `game_events` row. */
+data class EventRunKey(
+    val eventId: Int,
+    val runType: EventRunType,
+) {
+    override fun toString(): String = "$eventId/${runType.code}"
+}
+
+/** One run of one event (`events.min.json`). A region the run has not reached is null. */
+data class SchaleDbEventRun(
+    val eventId: Int,
+    val runType: EventRunType,
+    val jp: Period?,
+    val global: Period?,
+) {
+    fun key(): EventRunKey = EventRunKey(eventId, runType)
+}
+
+/**
+ * `localization.min.json` `EventName`: the names by event ID. [unreadable] holds the IDs whose
+ * name is there but is not a usable text (not text, empty, too long): their stored name is kept.
+ */
+data class EventNames(
+    val names: Map<Int, String>,
+    val unreadable: Set<Int>,
+)
+
+/** One `CurrentGacha` entry: the students of one pickup period, in SchaleDB's order. */
+data class SchaleDbPickup(
+    val region: Region,
+    val studentIds: List<Int>,
+    val period: Period,
+)
+
+/** One open time attack or multi floor raid of `CurrentRaid`, with its facts from `raids.min.json`. */
+data class SchaleDbOpenRaid(
+    val region: Region,
+    /** `CurrentRaid[].raid`: the time attack or multi floor raid ID. */
+    val sourceId: Int,
+    val period: Period,
+    val details: ScheduleDetails,
+)
+
+/**
+ * What the future schedule could not read (plan Q10). Each one is an ERROR line, so that the alert
+ * mail goes out, while everything else is applied. [source] says which part:
+ * `events`, `eventNames`, or `<kind>/<region>` (`pickup/jp`, `time_attack/global`, ...).
+ */
+data class ScheduleProblem(
+    val source: String,
+    val message: String,
+)
+
+/** The future schedule's part of one set of SchaleDB files. */
+data class SchaleDbSchedule(
+    /** Null when the events file could not be read at all (a [problems] entry says why). */
+    val events: ParseResult<EventRunKey, SchaleDbEventRun>?,
+    /** Null when the names could not be read (a [problems] entry says why). */
+    val eventNames: EventNames?,
+    val pickups: List<SchaleDbPickup>,
+    val openRaids: List<SchaleDbOpenRaid>,
+    val problems: List<ScheduleProblem>,
+)
+
+/**
+ * Reads the future schedule (plan docs/plans/2026-11-29-future-schedule.md, 3.1 and 3.3) from the
+ * already read `config` and `raids` trees and the two optional files.
+ *
+ * - Only IDs, codes, periods and the event names are read. Rule and description texts are not.
+ * - Nothing here fails the run. A whole part that cannot be read (a file, a list, the current
+ *   pickups of a region) is a [ScheduleProblem]; one bad event run fails alone, as base data items
+ *   do.
+ * - The current pickups of a region must not be empty (there is always one open; none means the
+ *   shape changed). No open time attack or multi floor raid is normal.
+ */
+internal object SchaleDbScheduleParser {
+    private const val MAX_EVENT_NAME = 100
+    private const val MAX_QUOTED = 40
+
+    private val runKeys =
+        listOf(
+            "Original" to EventRunType.FIRST,
+            "Rerun" to EventRunType.RERUN,
+            "Permanent" to EventRunType.PERMANENT,
+        )
+
+    fun parse(
+        config: JsonNode,
+        raids: JsonNode,
+        events: OptionalFile,
+        localization: OptionalFile,
+    ): SchaleDbSchedule {
+        val problems = mutableListOf<ScheduleProblem>()
+        val parsedEvents = parseEvents(events, problems)
+        val names = parseNames(localization, problems)
+        val pickups = mutableListOf<SchaleDbPickup>()
+        val openRaids = mutableListOf<SchaleDbOpenRaid>()
+        val lookups = RaidLookups(raids)
+        for (region in Region.entries) {
+            // checkRegions has made sure the slot is there and is this region.
+            val slot = config.get("Regions").get(region.schaleDbIndex)
+            pickups += parsePickups(region, slot, problems)
+            openRaids += parseOpenRaids(region, slot, lookups, problems)
+        }
+        return SchaleDbSchedule(parsedEvents, names, pickups, openRaids, problems)
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // Events
+    // -----------------------------------------------------------------------------------------
+
+    private fun parseEvents(
+        file: OptionalFile,
+        problems: MutableList<ScheduleProblem>,
+    ): ParseResult<EventRunKey, SchaleDbEventRun>? {
+        fun problem(message: String): ParseResult<EventRunKey, SchaleDbEventRun>? {
+            problems += ScheduleProblem(EVENTS, message)
+            return null
+        }
+        val root = readObject(file, "events") { return problem(it) }
+        val list =
+            root.get("Events")?.takeIf { it.isArray } ?: return problem("events: Events is missing or not a list")
+
+        val items = linkedMapOf<EventRunKey, SchaleDbEventRun>()
+        val failed = linkedMapOf<EventRunKey, String>()
+        val unkeyed = mutableListOf<String>()
+        val seenIds = mutableSetOf<Int>()
+        val repeatedIds = mutableSetOf<Int>()
+        list.forEachIndexed { index, entry ->
+            val id =
+                entry
+                    .takeIf { it.isObject }
+                    ?.get("Id")
+                    ?.takeIf(::isInt)
+                    ?.intValue()
+                    ?.takeIf { it > 0 }
+            if (id == null) {
+                unkeyed += "Events[$index]: not an object with a positive whole number Id"
+                return@forEachIndexed
+            }
+            if (!seenIds.add(id)) repeatedIds += id
+            for ((name, runType) in runKeys) {
+                val node = entry.get(name)?.takeUnless { it.isNull } ?: continue
+                val key = EventRunKey(id, runType)
+                try {
+                    if (!node.isObject) throw EntryException("$name is not an object")
+                    val jp = node.period(name, "Jp")
+                    val global = node.period(name, "Global")
+                    // A run only China has reached is not ours.
+                    if (jp != null || global != null) items[key] = SchaleDbEventRun(id, runType, jp, global)
+                } catch (e: EntryException) {
+                    failed[key] = e.message
+                }
+            }
+        }
+        // An ID given twice: we cannot tell which entry is right, so all its runs fail.
+        (items.keys + failed.keys).filter { it.eventId in repeatedIds }.forEach { failed[it] = "duplicate Id" }
+        failed.keys.forEach(items::remove)
+        if (items.isEmpty()) return problem("events: no event could be read")
+        return ParseResult(items.values.toList(), failed, unkeyed)
+    }
+
+    /** `EventOpenJp` and `EventCloseJp`: both or neither, open before close. */
+    private fun JsonNode.period(
+        run: String,
+        region: String,
+    ): Period? {
+        val openName = "EventOpen$region"
+        val closeName = "EventClose$region"
+        val open = get(openName)?.takeUnless { it.isNull }
+        val close = get(closeName)?.takeUnless { it.isNull }
+        if (open == null && close == null) return null
+        if (open == null || close == null) throw EntryException("$run has only one of $openName and $closeName")
+        val period = Period(instant(open, "$run.$openName"), instant(close, "$run.$closeName"))
+        if (!period.startsAt.isBefore(period.endsAt)) throw EntryException("$run.$openName is not before $closeName")
+        return period
+    }
+
+    private fun parseNames(
+        file: OptionalFile,
+        problems: MutableList<ScheduleProblem>,
+    ): EventNames? {
+        fun problem(message: String): EventNames? {
+            problems += ScheduleProblem(EVENT_NAMES, message)
+            return null
+        }
+        val root = readObject(file, "localization") { return problem(it) }
+        val names =
+            root.get("EventName")?.takeIf { it.isObject }
+                ?: return problem("localization: EventName is missing or not an object")
+        val read = linkedMapOf<Int, String>()
+        val unreadable = mutableSetOf<Int>()
+        for ((key, value) in names.properties()) {
+            // Only plain event IDs; anything else in the map is not an event we keep.
+            val id = key.takeIf { it.isNotEmpty() && it.length <= 9 && it.all(Char::isDigit) }?.toInt() ?: continue
+            val text = value.takeIf { it.isString }?.stringValue()
+            if (text == null || text.isBlank() || text.length > MAX_EVENT_NAME) unreadable += id else read[id] = text
+        }
+        return EventNames(read, unreadable)
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // What is open now (config.Regions[])
+    // -----------------------------------------------------------------------------------------
+
+    private fun parsePickups(
+        region: Region,
+        slot: JsonNode,
+        problems: MutableList<ScheduleProblem>,
+    ): List<SchaleDbPickup> {
+        val source = "pickup/${region.code}"
+        val label = "config: Regions[${region.schaleDbIndex}].CurrentGacha"
+        val list = slot.get("CurrentGacha")?.takeIf { it.isArray }
+        if (list == null) {
+            problems += ScheduleProblem(source, "$label is missing or not a list")
+            return emptyList()
+        }
+        if (list.size() == 0) {
+            problems += ScheduleProblem(source, "$label is empty: no pickup is open")
+            return emptyList()
+        }
+        return list.mapIndexedNotNull { index, entry ->
+            try {
+                if (!entry.isObject) throw EntryException("not an object")
+                val characters =
+                    entry.get("characters")?.takeIf { it.isArray }
+                        ?: throw EntryException("characters is missing or not a list")
+                val ids =
+                    characters.values().map { node ->
+                        node.takeIf(::isInt)?.intValue()?.takeIf { it > 0 }
+                            ?: throw EntryException("characters has a value that is not a positive whole number")
+                    }
+                if (ids.isEmpty()) throw EntryException("characters is empty")
+                SchaleDbPickup(region, ids.distinct(), entry.openPeriod())
+            } catch (e: EntryException) {
+                problems += ScheduleProblem(source, "$label[$index]: ${e.message}")
+                null
+            }
+        }
+    }
+
+    private fun parseOpenRaids(
+        region: Region,
+        slot: JsonNode,
+        lookups: RaidLookups,
+        problems: MutableList<ScheduleProblem>,
+    ): List<SchaleDbOpenRaid> {
+        val label = "config: Regions[${region.schaleDbIndex}].CurrentRaid"
+        val list = slot.get("CurrentRaid")?.takeIf { it.isArray }
+        if (list == null) {
+            for (kind in listOf(TIME_ATTACK, MULTI_FLOOR_RAID)) {
+                problems += ScheduleProblem("$kind/${region.code}", "$label is missing or not a list")
+            }
+            return emptyList()
+        }
+        return list.mapIndexedNotNull { index, entry ->
+            val type =
+                entry
+                    .takeIf { it.isObject }
+                    ?.get("type")
+                    ?.takeIf { it.isString }
+                    ?.stringValue()
+            val kind =
+                when (type) {
+                    "TimeAttack" -> TIME_ATTACK
+                    "MultiFloorRaid" -> MULTI_FLOOR_RAID
+                    null -> null
+                    else -> return@mapIndexedNotNull null // another raid type (WorldRaid, ...): not recorded
+                }
+            if (kind == null) {
+                problems +=
+                    ScheduleProblem("current_raid/${region.code}", "$label[$index]: not an object with a type text")
+                return@mapIndexedNotNull null
+            }
+            try {
+                val id =
+                    entry.get("raid")?.takeIf(::isInt)?.intValue() ?: throw EntryException("raid is not a whole number")
+                val details = if (kind == TIME_ATTACK) lookups.timeAttack(id) else lookups.multiFloorRaid(id)
+                SchaleDbOpenRaid(region, id, entry.openPeriod(), details)
+            } catch (e: EntryException) {
+                problems += ScheduleProblem("$kind/${region.code}", "$label[$index]: ${e.message}")
+                null
+            }
+        }
+    }
+
+    /** `start` and `end` of a `Current*` entry. */
+    private fun JsonNode.openPeriod(): Period {
+        val start = instant(get("start") ?: throw EntryException("start is missing"), "start")
+        val end = instant(get("end") ?: throw EntryException("end is missing"), "end")
+        if (!start.isBefore(end)) throw EntryException("start is not before end")
+        return Period(start, end)
+    }
+
+    /**
+     * The facts of time attacks and multi floor raids by ID, from `raids.min.json` (plan 3.1). Only
+     * the ID, kind, terrain, armor type and the boss name are read.
+     */
+    private class RaidLookups(
+        private val raids: JsonNode,
+    ) {
+        private val timeAttacks by lazy { byId("TimeAttack") }
+        private val multiFloorRaids by lazy { byId("MultiFloorRaid") }
+
+        fun timeAttack(id: Int): TimeAttackDetails {
+            val node = find(timeAttacks, "TimeAttack", id)
+            return TimeAttackDetails(
+                timeAttackId = id,
+                dungeonType = node.code("DungeonType", "TimeAttack", id, DungeonType::fromSchaleDb),
+                terrain = node.code("Terrain", "TimeAttack", id, Terrain::fromSchaleDb),
+                armorTypes = listOf(node.code("ArmorType", "TimeAttack", id, ArmorType::fromSchaleDb)),
+            )
+        }
+
+        fun multiFloorRaid(id: Int): MultiFloorRaidDetails {
+            val node = find(multiFloorRaids, "MultiFloorRaid", id)
+            val terrainNode = node.get("Terrain")
+            // A list of one in the files seen (2026-11-27 build); a plain text is taken as well.
+            val terrainTexts =
+                when {
+                    terrainNode == null || terrainNode.isNull -> emptyList()
+                    terrainNode.isString -> listOf(terrainNode.stringValue())
+                    terrainNode.isArray -> terrainNode.values().map { if (it.isString) it.stringValue() else "" }
+                    else -> listOf("")
+                }.distinct()
+            if (terrainTexts.size != 1) throw EntryException("MultiFloorRaid $id: Terrain is not exactly one terrain")
+            val terrain =
+                Terrain.fromSchaleDb(terrainTexts.single())
+                    ?: throw EntryException("MultiFloorRaid $id: unknown Terrain ${quote(terrainTexts.single())}")
+            val name =
+                node
+                    .get("Name")
+                    ?.takeIf { it.isString }
+                    ?.stringValue()
+                    ?.takeIf { it.isNotBlank() && it.length <= MultiFloorRaidDetails.MAX_BOSS_NAME }
+            return MultiFloorRaidDetails(
+                multiFloorRaidId = id,
+                terrain = terrain,
+                armorTypes = listOf(node.code("ArmorType", "MultiFloorRaid", id, ArmorType::fromSchaleDb)),
+                bossName = name,
+            )
+        }
+
+        /** Null when the list is missing; entries without a whole number `Id` are left out. */
+        private fun byId(list: String): Map<Int, JsonNode>? =
+            raids.get(list)?.takeIf { it.isArray }?.let { nodes ->
+                nodes
+                    .filter { node ->
+                        node.isObject && node.get("Id")?.let { isInt(it) } == true
+                    }.associateBy { it.get("Id").intValue() }
+            }
+
+        private fun find(
+            table: Map<Int, JsonNode>?,
+            list: String,
+            id: Int,
+        ): JsonNode {
+            if (table == null) throw EntryException("raids: $list is missing or not a list")
+            return table[id] ?: throw EntryException("raids: no $list with Id $id")
+        }
+
+        private fun <E> JsonNode.code(
+            field: String,
+            list: String,
+            id: Int,
+            fromSchaleDb: (String) -> E?,
+        ): E {
+            val value =
+                get(field)?.takeIf { it.isString }?.stringValue()
+                    ?: throw EntryException("$list $id: $field is missing or not text")
+            return fromSchaleDb(value) ?: throw EntryException("$list $id: unknown $field ${quote(value)}")
+        }
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // Helpers
+    // -----------------------------------------------------------------------------------------
+
+    private class EntryException(
+        override val message: String,
+    ) : RuntimeException(message)
+
+    /** The top-level object of an optional file, or [onProblem] with the reason. */
+    private inline fun readObject(
+        file: OptionalFile,
+        name: String,
+        onProblem: (String) -> Nothing,
+    ): JsonNode {
+        val bytes =
+            when (file) {
+                is OptionalFile.Read -> file.bytes
+                is OptionalFile.Unavailable -> onProblem(file.reason)
+            }
+        val root =
+            try {
+                SchaleDbParser.mapper.readTree(bytes)
+            } catch (e: JacksonException) {
+                onProblem("$name: not valid JSON (${e.originalMessage})")
+            }
+        if (root == null || !root.isObject) onProblem("$name: the top level is not a JSON object")
+        return root
+    }
+
+    private fun instant(
+        node: JsonNode,
+        name: String,
+    ): Instant {
+        if (!node.isIntegralNumber || !node.canConvertToLong()) throw EntryException("$name is not a whole number")
+        return Instant.ofEpochSecond(node.longValue())
+    }
+
+    private fun isInt(node: JsonNode): Boolean = node.isIntegralNumber && node.canConvertToInt()
+
+    private fun quote(value: String): String = "\"${value.take(MAX_QUOTED)}\""
+
+    const val EVENTS = "events"
+    const val EVENT_NAMES = "eventNames"
+    private const val TIME_ATTACK = "time_attack"
+    private const val MULTI_FLOOR_RAID = "multi_floor_raid"
+}

@@ -1,0 +1,13 @@
+{
+  "_comment": "Boss gimmicks (docs/plans/2026-11-28-step10-boss-gimmicks.md). Names are written by us, never copied from the game. IDs are fixed: never reuse one; switch a row off with active false instead of removing it. A new row takes the next number after the largest one here.",
+  "gimmicks": [
+    {"id": 101, "boss": "binah", "name": "모래바람", "category": "periodic_pattern", "playerAction": false, "arrowBefore": false, "displayOrder": 1, "active": true},
+    {"id": 102, "boss": "binah", "name": "레이저", "category": "periodic_pattern", "playerAction": false, "arrowBefore": false, "displayOrder": 2, "active": true},
+    {"id": 103, "boss": "drumbarka", "name": "크레인", "category": "field_object", "playerAction": true, "arrowBefore": true, "displayOrder": 1, "active": true},
+    {"id": 104, "boss": "drumbarka", "name": "강철 집게", "category": "field_object", "playerAction": false, "arrowBefore": false, "displayOrder": 2, "active": true},
+    {"id": 105, "boss": "drumbarka", "name": "왼쪽 컨트롤러", "category": "field_object", "playerAction": false, "arrowBefore": false, "displayOrder": 3, "active": true},
+    {"id": 106, "boss": "drumbarka", "name": "오른쪽 컨트롤러", "category": "field_object", "playerAction": false, "arrowBefore": false, "displayOrder": 4, "active": true},
+    {"id": 107, "boss": "drumbarka", "name": "방어 자세", "category": "periodic_pattern", "playerAction": false, "arrowBefore": false, "displayOrder": 5, "active": true},
+    {"id": 108, "boss": "drumbarka", "name": "2페이즈", "category": "hp_phase", "playerAction": false, "arrowBefore": false, "displayOrder": 6, "active": true}
+  ]
+}

@@ -1,0 +1,973 @@
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useAccount } from '../../account';
+import {
+  ApiError,
+  type Boss,
+  fetchBossGimmicks,
+  fetchTacticForEdit,
+  type Gimmick,
+  type Season,
+  type Slot,
+  type Student,
+  type TacticContent,
+  type TacticEditResponse,
+  type Visibility,
+} from '../../api';
+import { errorMessage, hasCode } from '../../errorMessages';
+import { Autosave } from '../../tactic/editor/autosave';
+import { type DraftNotice, openingState } from '../../tactic/editor/draftReader';
+import { addParty, removeParty, sameContent, setCover } from '../../tactic/editor/edit';
+import {
+  type FieldError,
+  fieldParty,
+  fieldPlace,
+  ruleErrors,
+  serverErrors,
+  stillRefused,
+} from '../../tactic/editor/fieldErrors';
+import {
+  PREVIEW_WINDOW,
+  type PreviewData,
+  previewPath,
+  previewWindowName,
+} from '../../tactic/editor/preview';
+import { WriteQueue } from '../../tactic/editor/writeQueue';
+import { clockText, partyName } from '../../tactic/format';
+import { TACTIC_LIMITS } from '../../tactic/limits';
+import { TacticNames } from '../../tactic/names';
+import type { SpecPath } from '../../tactic/spec';
+import { ConfirmDialog, Dialog } from '../Dialog';
+import { useIcons } from '../GameIcons';
+import { NewWindowIcon, ShareIcon } from '../icons';
+import { ShareDialog } from '../ShareDialog';
+import { PartyTabs, partyPanelId, partyTabId } from '../tactic/PartyTabs';
+import { BossLine } from './BossLine';
+import { CoverPanel } from './CoverPanel';
+import { type EditorApi, EditorContext, errorsAt, FieldErrors } from './EditorContext';
+import { LeaveGuard } from './LeaveGuard';
+import { Palette } from './Palette';
+import { PartySetup, specFocus } from './PartySetup';
+import { SaveState } from './SaveState';
+import { SpecDialog } from './SpecDialog';
+import { StepsEditor } from './StepsEditor';
+import { usePreviewSender } from './usePreviewSender';
+
+/** What the editor needs from the server before it opens (plan step 8, sections 4.8 and 4.9). */
+export type EditorData = {
+  tactic: TacticEditResponse;
+  students: readonly Student[];
+  bosses: readonly Boss[];
+  seasons: readonly Season[];
+  commonGimmicks: readonly Gimmick[];
+  bossGimmicks: readonly Gimmick[];
+};
+
+/** Why the editor is gone: the tactic was deleted here, or the server says it is not ours or gone. */
+export type EditorGone = 'deleted' | 'notAuthor' | 'notFound';
+
+type SaveResult =
+  | { kind: 'saved' }
+  | { kind: 'reverted' }
+  | { kind: 'rejected'; errors: FieldError[]; sent: TacticContent }
+  | { kind: 'conflict'; reloadError?: string; deleting?: boolean }
+  | { kind: 'failed' }
+  | null;
+
+/** Whether no party has a student: the editor then opens the first party's composition (4.12-6). */
+function noStudents(content: TacticContent): boolean {
+  return content.document.parties.every((party) => party.members.length === 0);
+}
+
+const byName = (a: Student, b: Student) => a.name.localeCompare(b.name, 'ko') || a.id - b.id;
+
+/** A gimmick as the names hold it: a switched-off one says so after its name (plan 4.9). */
+function gimmickName(gimmick: Gimmick) {
+  return {
+    id: gimmick.id,
+    name: gimmick.active ? gimmick.name : `${gimmick.name} (사용 안 함)`,
+    playerAction: gimmick.playerAction,
+    arrowBefore: gimmick.arrowBefore,
+  };
+}
+
+/** The data-focus key of the conflict panel's "다시 불러오기". */
+const CONFLICT_RELOAD = 'conflict-reload';
+
+/** The data-focus key of the panel that lists why a save was rejected. */
+const REJECTED_PANEL = 'rejected-panel';
+
+/** The data-focus key of the panel that says a save failed (no answer, or the server's 5xx). */
+const FAILED_PANEL = 'failed-panel';
+
+/** The key that focusLater gives for "the first error shown": the problems link's target. */
+const FIRST_ERROR = '@first-error';
+
+/** The first error shown that is not a spec line's: those are gone to through their window. */
+function firstShownError(selector: string): HTMLElement | undefined {
+  const all = [...document.querySelectorAll<HTMLElement>(selector)];
+  return all.find((each) => !each.closest('.spec-line-errors'));
+}
+
+/**
+ * The tactic editor (plan step 8, section 4; direction.md 5.8): the bar with the title and the save,
+ * the boss line, the cover, the palette beside the party's setup and cards, and the deletion at the
+ * bottom. It holds the saved content and the edited one; "바뀜" is the two compared as trees. The
+ * writes go through the automatic draft (plan step 9, 4.3), one at a time, and the save's answer
+ * shows as plan step 8, 4.5 says. A tactic with a draft opens with the draft (step 9, 4.4).
+ */
+export function Editor({
+  data,
+  videoUrl,
+  onGone,
+}: {
+  data: EditorData;
+  /** A reference video from the new tactic screen, put in as an edit not saved yet (4.2). */
+  videoUrl?: string;
+  onGone: (why: EditorGone) => void;
+}) {
+  const { account, setSessionEnded } = useAccount();
+  const publicId = data.tactic.publicId;
+  const [queue] = useState(() => new WriteQueue(data.tactic.revision));
+  const subscribe = useCallback((listener: () => void) => queue.subscribe(listener), [queue]);
+  const busy = useSyncExternalStore(subscribe, () => queue.busy);
+
+  const [opening] = useState(() => openingState(data.tactic));
+  const [saved, setSaved] = useState(opening.saved);
+  const [edited, setEdited] = useState(() =>
+    videoUrl && opening.edited.videoUrl == null
+      ? setCover(opening.edited, 'videoUrl', videoUrl)
+      : opening.edited,
+  );
+  const [notice, setNotice] = useState<DraftNotice>(opening.notice);
+  const [savedAt, setSavedAt] = useState<string | null>(null);
+  const [generation, setGeneration] = useState(0);
+  const [party, setParty] = useState(0);
+  const [chosen, setChosen] = useState<ReadonlyMap<number, string>>(() => new Map());
+  const [chosenBlock, setChosenBlock] = useState<string | null>(null);
+  const [result, setResult] = useState<SaveResult>(null);
+  const [seasonCleared, setSeasonCleared] = useState(false);
+  const [announcement, setAnnouncement] = useState('');
+  const [focusKey, setFocusKey] = useState<string | null>(null);
+  const [composing, setComposing] = useState(() => noStudents(opening.edited));
+  /** The open spec window; [focus] is the value that "고칠 곳" goes to. */
+  const [specOpen, setSpecOpen] = useState<{ party: number; slot: Slot; focus?: SpecPath } | null>(
+    null,
+  );
+  const [confirming, setConfirming] = useState<
+    | { kind: 'reload' }
+    | { kind: 'revert' }
+    | { kind: 'removeParty'; index: number }
+    | { kind: 'delete' }
+    | null
+  >(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  /** Who may read the tactic, which the share window changes (plan step 11, section 3.4). */
+  const [visibility, setVisibility] = useState<Visibility>(data.tactic.visibility);
+  const [sharing, setSharing] = useState(false);
+  const shareButton = useRef<HTMLButtonElement>(null);
+  /** The delete was not sent because another write was in the way: said in its window. */
+  const [deleteOverlap, setDeleteOverlap] = useState(false);
+  const deleting = useRef(false);
+
+  // The automatic draft. Its callbacks change the screen and never move the focus: they may come
+  // while the person types.
+  const [autosave] = useState(
+    () =>
+      new Autosave({
+        publicId,
+        queue,
+        response: data.tactic,
+        content: opening.edited,
+        onSynced: (content) => {
+          setSaved(content);
+          setNotice(null);
+        },
+        onConflict: () => setResult({ kind: 'conflict' }),
+        onSessionEnded: setSessionEnded,
+      }),
+  );
+  const draft = useSyncExternalStore(autosave.subscribe, autosave.getSnapshot);
+  useEffect(() => {
+    autosave.start();
+    return () => autosave.stop();
+  }, [autosave]);
+  useEffect(() => autosave.changed(edited), [autosave, edited]);
+  const saving = busy || draft.saving;
+  // The share goes after a write on its way, a save above all, so that what was just saved is
+  // what goes public (plan step 11, 3.4). It changes no revision and so is not in the queue.
+  const writesDone = useCallback(
+    () =>
+      new Promise<void>((resolve) => {
+        const stops: (() => void)[] = [];
+        const check = () => {
+          if (queue.busy || autosave.getSnapshot().saving) return;
+          for (const stop of stops.splice(0)) stop();
+          resolve();
+        };
+        stops.push(queue.subscribe(check), autosave.subscribe(check));
+        check();
+      }),
+    [queue, autosave],
+  );
+  const [bossGimmicks, setBossGimmicks] = useState<{
+    key: string;
+    list: readonly Gimmick[];
+    failed?: boolean;
+  }>({ key: data.tactic.tactic.bossKey, list: data.bossGimmicks });
+  // Every gimmick seen, so a block of the boss before a boss change keeps its name.
+  const [seen, setSeen] = useState<ReadonlyMap<number, Gimmick>>(
+    () => new Map([...data.commonGimmicks, ...data.bossGimmicks].map((each) => [each.id, each])),
+  );
+
+  const students = useMemo(() => data.students.toSorted(byName), [data.students]);
+  const names = useMemo(
+    () => new TacticNames(data.students, [...seen.values()].map(gimmickName)),
+    [data.students, seen],
+  );
+
+  // What the preview window draws (plan 4.12-9): the edited content and its names, as the read
+  // response would give them. A switched-off gimmick has no mark there, as on the read screen.
+  const authorName = account.status === 'member' ? account.me.displayName : '';
+  const icons = useIcons();
+  const preview = useMemo<PreviewData>(() => {
+    const boss = data.bosses.find((each) => each.key === edited.bossKey);
+    const season = data.seasons.find((each) => each.id === edited.seasonId);
+    return {
+      content: edited,
+      students: data.students,
+      gimmicks: [...seen.values()].map(({ id, name, playerAction, arrowBefore }) => ({
+        id,
+        name,
+        playerAction,
+        arrowBefore,
+      })),
+      boss: {
+        key: edited.bossKey,
+        name: boss?.name ?? '알 수 없는 보스',
+        armorType: boss?.armorType ?? edited.armorType,
+        subArmorType: boss?.subArmorType,
+      },
+      season: season
+        ? {
+            id: season.id,
+            jpDisplay: season.jp?.display ?? null,
+            globalDisplay: season.global?.display ?? null,
+          }
+        : null,
+      authorName,
+      icons,
+    };
+  }, [edited, data, seen, authorName, icons]);
+  const previewChannel = usePreviewSender(preview);
+  const previewAddress = previewPath(publicId, previewChannel);
+  const [popupBlocked, setPopupBlocked] = useState(false);
+  const previewWindow = useRef<Window | null>(null);
+
+  function openPreview() {
+    // Opening the same name again would load the window anew and lose its party and pressed
+    // cards, so a window still open is only brought to the front.
+    if (previewWindow.current && !previewWindow.current.closed) {
+      previewWindow.current.focus();
+      return;
+    }
+    const opened = window.open(previewAddress, previewWindowName(previewChannel), PREVIEW_WINDOW);
+    previewWindow.current = opened;
+    opened?.focus();
+    setPopupBlocked(!opened);
+  }
+
+  // The boss's gimmicks follow the boss conditions (plan 4.9).
+  useEffect(() => {
+    if (edited.bossKey === bossGimmicks.key) return;
+    const key = edited.bossKey;
+    const controller = new AbortController();
+    fetchBossGimmicks(key, controller.signal)
+      .then((list) => {
+        setBossGimmicks({ key, list: list.gimmicks });
+        setSeen(
+          (now) => new Map([...now, ...list.gimmicks.map((each) => [each.id, each] as const)]),
+        );
+      })
+      .catch(() => {
+        // The names stay as they are; the targets offer no gimmick of the new boss, and the
+        // palette says that the list did not come.
+        if (!controller.signal.aborted) setBossGimmicks({ key, list: [], failed: true });
+      });
+    return () => controller.abort();
+  }, [edited.bossKey, bossGimmicks.key]);
+
+  // The focus moves of plan 6, after the render that made the element.
+  useEffect(() => {
+    if (focusKey === null) return;
+    setFocusKey(null);
+    const element =
+      focusKey === FIRST_ERROR
+        ? (firstShownError('.party-panel:not([hidden]) .field-error') ??
+          firstShownError('.field-error'))
+        : (document.querySelector<HTMLElement>(`dialog[open] [data-focus="${focusKey}"]`) ??
+          document.querySelector<HTMLElement>(`[data-focus="${focusKey}"]`));
+    element?.focus();
+    // The panels of a refused write are far above the bar's buttons. Focusing scrolls only when the
+    // focus moves, and in WebKit a button may have it still: a click there does not focus a button.
+    if ([CONFLICT_RELOAD, REJECTED_PANEL, FAILED_PANEL].includes(focusKey)) {
+      element?.scrollIntoView?.({ block: 'nearest' });
+    }
+  }, [focusKey]);
+
+  const dirty = !sameContent(saved, edited);
+  const live = useMemo(() => ruleErrors(edited), [edited]);
+  const errors = useMemo(
+    () =>
+      result?.kind === 'rejected'
+        ? [...live, ...result.errors.filter((each) => stillRefused(each, result.sent, edited))]
+        : live,
+    [live, result, edited],
+  );
+  // "고칠 곳": the live rules, and the spec values the server refused that no live rule says, since
+  // their fields are in a closed window (direction.md 5.8 "스펙 창").
+  const problems = useMemo(() => {
+    const value = ({ field }: FieldError) =>
+      field?.area === 'member' && field.spec ? `${field.party} ${field.slot} ${field.spec}` : null;
+    const said = new Set(live.map(value));
+    const refused = errors.slice(live.length);
+    return [...live, ...refused.filter((each) => value(each) !== null && !said.has(value(each)))];
+  }, [live, errors]);
+
+  const edit = useCallback((change: (content: TacticContent) => TacticContent) => {
+    setEdited(change);
+    setSavedAt(null);
+    setResult((now) => (now?.kind === 'saved' || now?.kind === 'reverted' ? null : now));
+  }, []);
+  // A drop's move is applied here, and the draft hears of it before it may send again: the
+  // content from before the drag is never sent at the drop.
+  const latestEdited = useRef(edited);
+  latestEdited.current = edited;
+  const startDrag = useCallback(() => autosave.setDragging(true), [autosave]);
+  const finishDrag = useCallback(
+    (change: ((content: TacticContent) => TacticContent) | null) => {
+      if (change) {
+        const next = change(latestEdited.current);
+        edit(() => next);
+        autosave.changed(next);
+      }
+      autosave.setDragging(false);
+    },
+    [autosave, edit],
+  );
+  const announce = useCallback((text: string) => setAnnouncement(text), []);
+  const focusLater = useCallback((key: string) => setFocusKey(key), []);
+  const openSpec = useCallback(
+    (index: number, slot: Slot) => setSpecOpen({ party: index, slot }),
+    [],
+  );
+
+  // Until the new boss's list is there, the one held is the boss before's.
+  const bossGimmicksState =
+    bossGimmicks.key !== edited.bossKey ? 'loading' : bossGimmicks.failed ? 'failed' : 'ready';
+
+  const api: EditorApi = {
+    content: edited,
+    edit,
+    startDrag,
+    finishDrag,
+    names,
+    students,
+    commonGimmicks: data.commonGimmicks,
+    bossGimmicks: bossGimmicksState === 'ready' ? bossGimmicks.list : [],
+    bossGimmicksState,
+    errors,
+    announce,
+    focusLater,
+    spec: specOpen,
+    openSpec,
+  };
+
+  const parties = edited.document.parties;
+  const shownParty = Math.min(party, Math.max(parties.length - 1, 0));
+  const chosenStep = chosen.get(shownParty) ?? null;
+  const chosenCard =
+    parties[shownParty]?.steps.find((step) => step.id === chosenStep && step.kind === 'card') ??
+    null;
+
+  function choose(index: number, stepId: string | null) {
+    setChosen((now) => {
+      const next = new Map(now);
+      if (stepId === null) next.delete(index);
+      else next.set(index, stepId);
+      return next;
+    });
+  }
+
+  async function save() {
+    if (saving) return;
+    autosave.changed(edited);
+    setResult(null);
+    const outcome = await autosave.save();
+    // The answer may be late. The focus goes to a refusal's panel only if the person has not gone
+    // on to something else meanwhile: it is still on "저장", or nowhere (plan step 8, 4.5).
+    const at = document.activeElement;
+    const stillWaiting =
+      at === null || at === document.body || at.getAttribute('data-focus') === 'save';
+    switch (outcome.kind) {
+      case 'saved':
+        setSaved(outcome.content);
+        setSavedAt(outcome.updatedAt);
+        setNotice(null);
+        setResult({ kind: 'saved' });
+        break;
+      case 'conflict':
+        setResult({ kind: 'conflict' });
+        // The panel is at the top and "저장" in the sticky bar: pressed further down, nothing
+        // would seem to happen (plan 4.5). Here and not in the panel, so that only a pressed
+        // save moves the focus.
+        if (stillWaiting) focusLater(CONFLICT_RELOAD);
+        break;
+      case 'rejected':
+        setResult({
+          kind: 'rejected',
+          errors: serverErrors(outcome.errors, outcome.content),
+          sent: outcome.content,
+        });
+        if (stillWaiting) focusLater(REJECTED_PANEL);
+        break;
+      case 'failed':
+        setResult({ kind: 'failed' });
+        if (stillWaiting) focusLater(FAILED_PANEL);
+        break;
+      case 'ended':
+        setSessionEnded();
+        break;
+      case 'gone':
+        onGone(outcome.why);
+        break;
+    }
+  }
+
+  /** The parts of the screen that belong to the content before it was replaced. */
+  function startOver() {
+    setGeneration((now) => now + 1);
+    setChosen(new Map());
+    setChosenBlock(null);
+    setParty(0);
+    setSeasonCleared(false);
+  }
+
+  /** "다시 불러오기": the tactic as it is now, opened as the editor opens one. */
+  async function reload() {
+    setConfirming(null);
+    try {
+      const fresh = await fetchTacticForEdit(publicId);
+      const next = openingState(fresh);
+      autosave.reloaded(fresh, next.edited);
+      setVisibility(fresh.visibility);
+      setSaved(next.saved);
+      setEdited(next.edited);
+      setNotice(next.notice);
+      setSavedAt(null);
+      startOver();
+      setResult(null);
+      announce('다른 곳에서 저장한 내용을 불러왔습니다.');
+      focusLater('save');
+    } catch (error: unknown) {
+      if (hasCode(error, 'unauthenticated')) setSessionEnded();
+      else if (hasCode(error, 'notAuthor')) onGone('notAuthor');
+      else if (error instanceof ApiError && error.status === 404) onGone('notFound');
+      else
+        setResult((now) => ({
+          kind: 'conflict',
+          deleting: now?.kind === 'conflict' ? now.deleting : undefined,
+          reloadError: errorMessage(error, '다시 불러오지 못했습니다.'),
+        }));
+    }
+  }
+
+  /** "저장된 내용으로 되돌리기": the saved content, kept as the draft at once (step 9, 4.4). */
+  function revert() {
+    setConfirming(null);
+    setEdited(saved);
+    setNotice(null);
+    setSavedAt(null);
+    startOver();
+    setResult({ kind: 'reverted' });
+    autosave.changed(saved);
+    autosave.flush();
+    focusLater('save');
+  }
+
+  function closeDelete() {
+    setConfirming(null);
+    setDeleteOverlap(false);
+  }
+
+  async function deleteTactic() {
+    if (deleting.current) return;
+    deleting.current = true;
+    setDeleteError(null);
+    setDeleteOverlap(false);
+    try {
+      const outcome = await autosave.remove();
+      if (outcome === 'deleted') onGone('deleted');
+      else if (outcome === 'overlap') setDeleteOverlap(true);
+      else {
+        // After someone else's write the delete is refused without being sent. Show the conflict
+        // panel again: deleting before seeing the other write is what the panel guards against.
+        closeDelete();
+        setResult({ kind: 'conflict', deleting: true });
+        // The panel is under the bar, far above the delete button: without the move nothing
+        // seems to happen where the button was pressed (plan step 8, 4.5).
+        focusLater(CONFLICT_RELOAD);
+      }
+    } catch (error: unknown) {
+      closeDelete();
+      if (hasCode(error, 'unauthenticated')) setSessionEnded();
+      else if (error instanceof ApiError && error.status === 404) onGone('notFound');
+      else setDeleteError(errorMessage(error, '택틱을 지우지 못했습니다.'));
+    } finally {
+      deleting.current = false;
+    }
+  }
+
+  function addNewParty() {
+    if (parties.length >= TACTIC_LIMITS.PARTIES) return;
+    edit(addParty);
+    setParty(parties.length);
+    setChosenBlock(null);
+    announce(`${parties.length + 1}파티를 더했습니다.`);
+    focusLater(`tab-${parties.length}`);
+  }
+
+  function removeShownParty(index: number) {
+    setConfirming(null);
+    const name = parties[index] ? partyName(parties[index], index) : `${index + 1}파티`;
+    edit((now) => removeParty(now, index));
+    setChosen(new Map());
+    setChosenBlock(null);
+    setParty(Math.max(0, index - 1));
+    announce(`${name}를 지웠습니다.`);
+    focusLater(index > 0 ? `tab-${index - 1}` : 'add-party');
+  }
+
+  function goToProblems() {
+    const first = problems[0];
+    if (!first) return;
+    const at = fieldParty(first.field);
+    if (at !== null && at !== shownParty) setParty(at);
+    const { field } = first;
+    // A spec value's field is in its student's window (direction.md 5.8 "스펙 창").
+    if (field?.area === 'member' && field.field === 'spec') {
+      setSpecOpen({ party: field.party, slot: field.slot, focus: field.spec });
+    } else focusLater(FIRST_ERROR);
+  }
+
+  function closeSpec(index: number, slot: Slot) {
+    setSpecOpen(null);
+    focusLater(specFocus(index, slot));
+  }
+
+  // The time of a draft that holds the content as it is: what leaving would keep.
+  const draftAt = draft.draft.kind === 'kept' ? draft.keptAt : null;
+
+  return (
+    <EditorContext value={api}>
+      <div className="editor">
+        <title>{`${edited.title.trim() || '(제목 없음)'} 편집 · 몰루 아카이브`}</title>
+        <h1 className="visually-hidden">택틱 편집</h1>
+        <p className="pc-notice">편집기는 PC 화면에 맞춰 만들었습니다.</p>
+        {data.tactic.hidden && (
+          <p role="note" className="read-notice editor-notice">
+            관리자가 숨긴 택틱입니다. 다른 사람에게는 보이지 않습니다.
+          </p>
+        )}
+        <div className="editor-bar">
+          <div className="editor-title">
+            <input
+              className="editor-title-input"
+              aria-label="택틱 제목"
+              value={edited.title}
+              placeholder="제목 없음 (공개하려면 제목을 쓰세요)"
+              aria-invalid={
+                errorsAt(errors, (field) => field.area === 'cover' && field.field === 'title')
+                  .length > 0 || undefined
+              }
+              onChange={(event) => edit((now) => setCover(now, 'title', event.target.value))}
+            />
+          </div>
+          <SaveState
+            saving={saving}
+            dirty={dirty}
+            savedAt={savedAt}
+            autosave={draft}
+            problems={problems.length}
+            onProblems={goToProblems}
+          />
+          <div className="editor-actions">
+            <button
+              type="button"
+              ref={shareButton}
+              className="tool-button"
+              aria-haspopup="dialog"
+              onClick={() => setSharing(true)}
+            >
+              <ShareIcon />
+              공유
+            </button>
+            <button type="button" className="tool-button" onClick={openPreview}>
+              <NewWindowIcon />
+              미리보기<span className="visually-hidden"> (새 창에서 열림)</span>
+            </button>
+            <button
+              type="button"
+              className="primary-button"
+              data-focus="save"
+              aria-disabled={saving || undefined}
+              onClick={save}
+            >
+              저장
+            </button>
+          </div>
+          {/* In the bar, which stays in sight where the button was pressed. */}
+          {popupBlocked && (
+            <p role="alert" className="preview-blocked">
+              브라우저가 팝업 창을 막았습니다.{' '}
+              <a className="standalone-link" href={previewAddress} target="_blank" rel="noopener">
+                새 탭에서 미리보기 열기
+              </a>
+            </p>
+          )}
+        </div>
+        <FieldErrors
+          texts={errorsAt(errors, (field) => field.area === 'cover' && field.field === 'title')}
+        />
+        <SaveResultView
+          result={result}
+          content={edited}
+          onReload={() => setConfirming({ kind: 'reload' })}
+          onKeep={() => setResult(null)}
+        />
+        {notice && (
+          <p role="status" className="read-notice editor-notice draft-notice">
+            {notice.kind === 'unreadable' ? (
+              '임시저장본을 열 수 없어 저장된 내용을 열었습니다. 임시저장본은 다음 임시저장 때 덮입니다.'
+            ) : (
+              <>
+                임시저장본을 열었습니다
+                {notice.savedAt && `(${clockText(notice.savedAt)})`}. 저장된 내용과 다릅니다.{' '}
+                <button
+                  type="button"
+                  className="notice-link"
+                  aria-disabled={saving || undefined}
+                  onClick={() => {
+                    if (!saving) setConfirming({ kind: 'revert' });
+                  }}
+                >
+                  저장된 내용으로 되돌리기
+                </button>
+              </>
+            )}
+          </p>
+        )}
+        <BossLine
+          bosses={data.bosses}
+          seasons={data.seasons}
+          onSeasonCleared={() => setSeasonCleared(true)}
+        />
+        <CoverPanel
+          key={`cover-${generation}`}
+          seasons={data.seasons}
+          bosses={data.bosses}
+          seasonCleared={seasonCleared}
+          onSeasonCleared={setSeasonCleared}
+        />
+        <div className="editor-grid">
+          <Palette party={shownParty} card={chosenCard?.kind === 'card' ? chosenCard : null} />
+          <section className="party-area" aria-labelledby="editor-parties">
+            <h2 id="editor-parties" className="visually-hidden">
+              파티
+            </h2>
+            <div className="party-bar-edit">
+              {parties.length > 0 && (
+                <PartyTabsWithFocus
+                  names={parties.map(partyName)}
+                  selected={shownParty}
+                  onSelect={(index) => {
+                    setParty(index);
+                    setChosenBlock(null);
+                  }}
+                />
+              )}
+              <button
+                type="button"
+                className="tool-button"
+                data-focus="add-party"
+                aria-disabled={parties.length >= TACTIC_LIMITS.PARTIES || undefined}
+                onClick={addNewParty}
+              >
+                + 파티 더하기
+              </button>
+            </div>
+            <FieldErrors
+              texts={errorsAt(
+                errors,
+                (field) => field.area === 'parties' || field.area === 'document',
+              )}
+            />
+            {parties.length === 0 && (
+              <p className="party-empty">파티가 없습니다. 파티를 더하세요.</p>
+            )}
+            {parties.map((_, index) => (
+              <div
+                // biome-ignore lint/suspicious/noArrayIndexKey: a party's place is its identity
+                key={`${generation}-${index}-${composing}`}
+                id={partyPanelId(index)}
+                className="party-panel"
+                role="tabpanel"
+                aria-labelledby={partyTabId(index)}
+                hidden={index !== shownParty}
+              >
+                <PartySetup
+                  index={index}
+                  onRemove={() => setConfirming({ kind: 'removeParty', index })}
+                />
+                <StepsEditor
+                  party={index}
+                  chosen={chosen.get(index) ?? null}
+                  onChoose={(stepId) => choose(index, stepId)}
+                  chosenBlock={index === shownParty ? chosenBlock : null}
+                  onChooseBlock={setChosenBlock}
+                />
+              </div>
+            ))}
+          </section>
+        </div>
+        <section className="editor-danger" aria-labelledby="editor-delete">
+          <h2 id="editor-delete">택틱 지우기</h2>
+          <p className="hint">지우면 내 택틱과 읽기 주소에서 사라지고 되돌릴 수 없습니다.</p>
+          <p>
+            <button
+              type="button"
+              className="tool-button danger"
+              aria-disabled={busy || undefined}
+              onClick={() => {
+                if (!busy) setConfirming({ kind: 'delete' });
+              }}
+            >
+              <span aria-hidden="true">×</span> 이 택틱 지우기
+            </button>
+            {deleteError && (
+              <span role="alert" className="inline-error">
+                {deleteError}
+              </span>
+            )}
+          </p>
+        </section>
+        <p className="visually-hidden" aria-live="polite">
+          {announcement}
+        </p>
+        {composing && parties.length > 0 && (
+          <Dialog
+            title={`${partyName(parties[0], 0)} 편성`}
+            onClose={() => setComposing(false)}
+            className="compose"
+            initialFocus=".slot.is-empty"
+          >
+            <p className="hint">
+              학생을 자리마다 고르고, 조력자와 시작 스킬을 넣습니다. 닫으면 빈 편집기로 돌아가고,
+              나중에 파티 판에서 고칠 수 있습니다.
+            </p>
+            <PartySetup index={0} />
+            <p className="dialog-actions">
+              <button type="button" className="button" onClick={() => setComposing(false)}>
+                다 넣었습니다
+              </button>
+            </p>
+          </Dialog>
+        )}
+        {specOpen && (
+          <SpecDialog
+            key={`${specOpen.party}-${specOpen.slot}`}
+            party={specOpen.party}
+            slot={specOpen.slot}
+            focus={specOpen.focus}
+            onClose={() => closeSpec(specOpen.party, specOpen.slot)}
+          />
+        )}
+        {confirming?.kind === 'reload' && (
+          <ConfirmDialog
+            title="다시 불러오기"
+            confirm="다시 불러오기"
+            danger
+            onConfirm={reload}
+            onCancel={() => setConfirming(null)}
+          >
+            <p>
+              지금 편집을 버리고, 다른 곳에서 저장한 내용을 불러옵니다. 버린 편집은 되돌릴 수
+              없습니다.
+            </p>
+          </ConfirmDialog>
+        )}
+        {confirming?.kind === 'removeParty' && (
+          <ConfirmDialog
+            title="파티 지우기"
+            confirm="파티 지우기"
+            danger
+            onConfirm={() => removeShownParty(confirming.index)}
+            onCancel={() => setConfirming(null)}
+          >
+            <p>
+              {parties[confirming.index]
+                ? partyName(parties[confirming.index], confirming.index)
+                : ''}
+              의 학생과 카드를 모두 지웁니다. 저장하기 전에는 다시 불러와 되돌릴 수 있습니다.
+            </p>
+          </ConfirmDialog>
+        )}
+        {confirming?.kind === 'revert' && (
+          <ConfirmDialog
+            title="저장된 내용으로 되돌릴까요?"
+            confirm="되돌리기"
+            danger
+            onConfirm={revert}
+            onCancel={() => setConfirming(null)}
+          >
+            <p>임시저장본의 편집이 사라집니다. 되돌린 뒤에는 저장된 내용이 임시저장본이 됩니다.</p>
+          </ConfirmDialog>
+        )}
+        {confirming?.kind === 'delete' && (
+          <ConfirmDialog
+            title="택틱 지우기"
+            confirm="지우기"
+            danger
+            onConfirm={deleteTactic}
+            onCancel={closeDelete}
+          >
+            <p>이 택틱을 지웁니다. 내 택틱과 읽기 주소에서 사라지고 되돌릴 수 없습니다.</p>
+            {deleteOverlap && (
+              <p role="alert" className="hint error">
+                다른 쓰기와 겹쳐 지우지 못했습니다. 다시 눌러 주세요.
+              </p>
+            )}
+          </ConfirmDialog>
+        )}
+        {sharing && (
+          <ShareDialog
+            publicId={publicId}
+            visibility={visibility}
+            content={saved}
+            unsaved={dirty}
+            beforeSend={writesDone}
+            onChanged={setVisibility}
+            onSessionEnded={setSessionEnded}
+            onClose={() => setSharing(false)}
+            returnFocus={shareButton}
+          />
+        )}
+        <LeaveGuard dirty={dirty} keptAt={draftAt} onAsk={() => autosave.flush()} />
+      </div>
+    </EditorContext>
+  );
+}
+
+/** The party tabs, each with a data-focus key for the focus moves after adding or removing. */
+function PartyTabsWithFocus({
+  names,
+  selected,
+  onSelect,
+}: {
+  names: readonly string[];
+  selected: number;
+  onSelect: (index: number) => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  // PartyTabs draws plain buttons; the keys go on after each render.
+  useEffect(() => {
+    ref.current?.querySelectorAll('[role="tab"]').forEach((tab, index) => {
+      tab.setAttribute('data-focus', `tab-${index}`);
+    });
+  });
+  return (
+    <div ref={ref} className="party-tabs-wrap">
+      <PartyTabs
+        names={names}
+        selected={selected}
+        onSelect={onSelect}
+        labelledBy="editor-parties"
+      />
+    </div>
+  );
+}
+
+/** The answer of the last save, under the bar (plan 4.5). */
+function SaveResultView({
+  result,
+  content,
+  onReload,
+  onKeep,
+}: {
+  result: SaveResult;
+  content: TacticContent;
+  onReload: () => void;
+  onKeep: () => void;
+}) {
+  if (result === null) return null;
+  switch (result.kind) {
+    case 'saved':
+      return (
+        <p role="status" className="done editor-done">
+          저장했습니다.
+        </p>
+      );
+    case 'reverted':
+      return (
+        <p role="status" className="done editor-done">
+          저장된 내용으로 되돌렸습니다.
+        </p>
+      );
+    case 'failed':
+      return (
+        <p role="alert" className="error editor-panel" tabIndex={-1} data-focus={FAILED_PANEL}>
+          저장하지 못했습니다. 잠시 뒤 다시 저장해 주세요.
+        </p>
+      );
+    case 'conflict':
+      return (
+        <div role="alert" className="error editor-panel conflict-panel">
+          <p className="panel-title">다른 곳에서 먼저 저장했습니다.</p>
+          <p>
+            {result.deleting
+              ? '다른 탭이나 기기에서 이 택틱을 먼저 저장해서 지우지 않았습니다. 다른 곳의 내용을 다시 불러온 뒤 지울 수 있습니다. 내 편집을 남겨 두고 옮겨 적을 수도 있습니다.'
+              : '다른 탭이나 기기에서 이 택틱을 먼저 저장했습니다. 덮어쓰지 않았습니다. 다른 곳의 내용을 불러오거나, 내 편집을 남겨 두고 옮겨 적을 수 있습니다.'}
+          </p>
+          {result.reloadError && <p className="field-error">{result.reloadError}</p>}
+          <p className="panel-actions">
+            <button
+              type="button"
+              className="button"
+              data-focus={CONFLICT_RELOAD}
+              onClick={onReload}
+            >
+              다시 불러오기
+            </button>
+            <button type="button" className="button" onClick={onKeep}>
+              내 편집 남기기
+            </button>
+          </p>
+        </div>
+      );
+    case 'rejected':
+      return (
+        <div role="alert" className="error editor-panel" tabIndex={-1} data-focus={REJECTED_PANEL}>
+          <p className="panel-title">
+            고칠 곳이 있어 저장하지 못했습니다. {result.errors.length}곳
+          </p>
+          <ul className="panel-list">
+            {result.errors.map((error, at) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: the server's order is the key
+              <li key={at}>
+                {fieldPlace(error.field, result.sent ?? content)}: {error.text}
+              </li>
+            ))}
+          </ul>
+        </div>
+      );
+  }
+}

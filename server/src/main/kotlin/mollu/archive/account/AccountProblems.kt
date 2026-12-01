@@ -1,0 +1,47 @@
+package mollu.archive.account
+
+import mollu.archive.security.SecurityProblems
+import org.springframework.http.HttpStatus
+import org.springframework.http.ProblemDetail
+import org.springframework.web.ErrorResponseException
+
+/**
+ * The account API's errors (plan step 5, section 6). Each is problem+json with a `code` the screen
+ * switches on, the same shape the security filters write ([SecurityProblems]). The details are
+ * fixed texts: no value from the request or the database goes into them.
+ */
+enum class AccountError(
+    val status: HttpStatus,
+    val code: String,
+    val detail: String,
+) {
+    /** A member login whose member row is gone (for one, a development database emptied by hand). */
+    NOT_A_MEMBER(HttpStatus.UNAUTHORIZED, SecurityProblems.UNAUTHENTICATED, "Not logged in."),
+    NO_PENDING_IDENTITY(
+        HttpStatus.UNAUTHORIZED,
+        "noPendingIdentity",
+        "No login waits for sign-up in this session, or it has expired.",
+    ),
+    TERMS_VERSION_CHANGED(HttpStatus.CONFLICT, "termsVersionChanged", "The terms have changed. Read them again."),
+    AGE_NOT_CONFIRMED(
+        HttpStatus.BAD_REQUEST,
+        "ageNotConfirmed",
+        "Sign-up needs the confirmation of being 14 or older.",
+    ),
+    INVALID_DISPLAY_NAME(HttpStatus.BAD_REQUEST, "invalidDisplayName", "The display name breaks the rules."),
+    SIGNUP_CLOSED(HttpStatus.FORBIDDEN, "signupClosed", "Sign-up is closed."),
+    ALREADY_REGISTERED(HttpStatus.CONFLICT, "alreadyRegistered", "This login belongs to a member already."),
+}
+
+/**
+ * Spring MVC's problem+json handling writes it ([ErrorResponseException]), so there is no handler
+ * of our own. In particular there is no catch-all `@ExceptionHandler`: method security's 403
+ * must reach the security filters, not become a 500.
+ */
+class AccountException(
+    val error: AccountError,
+) : ErrorResponseException(
+        error.status,
+        ProblemDetail.forStatusAndDetail(error.status, error.detail).apply { setProperty("code", error.code) },
+        null,
+    )

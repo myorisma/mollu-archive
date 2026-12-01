@@ -1,0 +1,490 @@
+package mollu.archive.basedata
+
+import mollu.archive.account.PendingReason
+import mollu.archive.account.Provider
+import mollu.archive.jooq.tables.references.BOSSES
+import mollu.archive.jooq.tables.references.SEASONS
+import mollu.archive.jooq.tables.references.STUDENTS
+import mollu.archive.tactic.GradeMatch
+import mollu.archive.tactic.TacticReason
+import mollu.archive.tactic.TacticSort
+import mollu.archive.tactic.Visibility
+import mollu.archive.tactic.document.HpUnit
+import mollu.archive.tactic.document.Slot
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.http.MediaType
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.get
+import tools.jackson.databind.JsonNode
+import java.time.Instant
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import mollu.archive.account.Role as AccountRole
+
+/**
+ * Test 5 of plan step 3, section 7: the three list APIs (C4, C5) over the imported fixture data,
+ * plus rows entered by hand (`origin = 'manual'`), which the lists include. Test 6 of step 4,
+ * section 14: a student's `imageUrl` with the default local asset store.
+ */
+@AutoConfigureMockMvc
+class BaseDataApiTest : BaseDataDbTest() {
+    @Autowired
+    lateinit var mockMvc: MockMvc
+
+    @BeforeEach
+    fun importFixtures() {
+        runImport()
+        val now = OffsetDateTime.now(ZoneOffset.UTC)
+        // A manual student whose ID sorts before every imported one.
+        dsl
+            .insertInto(STUDENTS)
+            .set(STUDENTS.ID, 90001)
+            .set(STUDENTS.ORIGIN, Origin.MANUAL)
+            .set(STUDENTS.NAME, "수동학생")
+            .set(STUDENTS.ROLE, "special")
+            .set(STUDENTS.ATTACK_TYPE, "sonic")
+            .set(STUDENTS.DEFENSE_TYPE, "elastic")
+            .set(STUDENTS.RELEASED_JP, true)
+            .set(STUDENTS.RELEASED_GLOBAL, false)
+            .set(STUDENTS.CREATED_AT, now)
+            .set(STUDENTS.UPDATED_AT, now)
+            .execute()
+        // Manual bosses have no SchaleDB ID: they come after the imported ones, by key. "aaa" sorts
+        // before every imported key, so a sort by key alone would put it first.
+        listOf("zeta", "aaa", "echo").forEach { key ->
+            dsl
+                .insertInto(BOSSES)
+                .set(BOSSES.KEY, key)
+                .set(BOSSES.ORIGIN, Origin.MANUAL)
+                .set(BOSSES.NAME, "수동보스$key")
+                .set(BOSSES.SUPPORTS_TOTAL_ASSAULT, true)
+                .set(BOSSES.SUPPORTS_GRAND_ASSAULT, false)
+                .set(BOSSES.ARMOR_TYPE, "composite")
+                .set(BOSSES.CREATED_AT, now)
+                .set(BOSSES.UPDATED_AT, now)
+                .execute()
+        }
+        // A manual season that starts with jp/total_assault/1; its larger id puts it first of the two.
+        dsl
+            .insertInto(SEASONS)
+            .set(SEASONS.REGION, "jp")
+            .set(SEASONS.CONTENT, "total_assault")
+            .set(SEASONS.SEASON_DISPLAY, "M1")
+            .set(SEASONS.BOSS_KEY, "alpha")
+            .set(SEASONS.TERRAIN, "outdoor")
+            .set(SEASONS.STARTS_AT, Instant.ofEpochSecond(1600000000).utc())
+            .set(SEASONS.ENDS_AT, Instant.ofEpochSecond(1600500000).utc())
+            .set(SEASONS.ORIGIN, Origin.MANUAL)
+            .set(SEASONS.CREATED_AT, now)
+            .set(SEASONS.UPDATED_AT, now)
+            .execute()
+        // Move alpha (801) behind charlie (803), so the SchaleDB ID order differs from the key order.
+        dsl
+            .update(BOSSES)
+            .set(BOSSES.EXTERNAL_ID, 900)
+            .where(BOSSES.KEY.eq("alpha"))
+            .execute()
+
+        // Rows marked missing from the source stay in every list.
+        val missingSince = now.minusDays(1)
+        dsl
+            .update(STUDENTS)
+            .set(STUDENTS.SOURCE_MISSING_SINCE, missingSince)
+            .where(STUDENTS.ID.eq(MISSING_STUDENT))
+            .execute()
+        dsl
+            .update(BOSSES)
+            .set(BOSSES.SOURCE_MISSING_SINCE, missingSince)
+            .where(BOSSES.KEY.eq(MISSING_BOSS))
+            .execute()
+        val marked =
+            dsl
+                .update(SEASONS)
+                .set(SEASONS.SOURCE_MISSING_SINCE, missingSince)
+                .where(SEASONS.REGION.eq("jp"), SEASONS.CONTENT.eq("grand_assault"), SEASONS.SEASON_DISPLAY.eq("2"))
+                .execute()
+        assertEquals(1, marked, "the season $MISSING_SEASON")
+
+        // A merged season: global total assault 3 is the same as Japanese total assault 4 (display 2).
+        // The import pairs by the rule (SeasonPairingTest); here the pair is set by hand. The import
+        // itself pairs global total assault 2 (charlie, indoor) with Japanese display 3 in stage 2 (gap 1).
+        dsl
+            .update(SEASONS)
+            .set(SEASONS.JP_SEASON_ID, seasonId("jp", "total_assault", 4))
+            .where(SEASONS.ID.eq(seasonId("global", "total_assault", 3)))
+            .execute()
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // Students
+    // -----------------------------------------------------------------------------------------
+
+    @Test
+    fun `C4 and C5 - students come by id with codes, a name and an image URL only with an image key`() {
+        // Step 4 (I5): the copy command writes image_key; the API adds mollu.assets.base-url,
+        // which is /images/ with the default local store.
+        val key = "students/icon/91001-0123456789ab.webp"
+        dsl
+            .update(STUDENTS)
+            .set(STUDENTS.IMAGE_KEY, key)
+            .where(STUDENTS.ID.eq(91001))
+            .execute()
+
+        // Plan step 8, test 6: a form number goes out as it is and is left out without one.
+        dsl
+            .update(STUDENTS)
+            .set(STUDENTS.FORM_NO, 2.toShort())
+            .where(STUDENTS.ID.eq(91002))
+            .execute()
+
+        val students = getJson("/api/v1/students").get("students")
+        assertEquals(2, students.single { it.get("id").asInt() == 91002 }.get("formNo").intValue())
+        students.values().filter { it.get("id").asInt() != 91002 }.forEach {
+            assertTrue(it.has("formNo") && it.get("formNo").isNull, "null formNo: $it")
+        }
+
+        assertEquals(listOf(90001) + (91001..91020).toList(), students.values().map { it.get("id").asInt() })
+        assertTrue(students.values().any { it.get("id").asInt() == MISSING_STUDENT }, "a missing student stays")
+        val first = students.single { it.get("id").asInt() == 91001 }
+        assertEquals("테스트학생01(보정)", first.get("name").stringValue(), "the effective (corrected) name")
+        assertEquals("striker", first.get("role").stringValue())
+        assertEquals("explosion", first.get("attackType").stringValue())
+        assertEquals("light", first.get("defenseType").stringValue())
+        assertEquals("dealer", first.get("tacticRole").stringValue())
+        assertEquals(true, first.get("releasedJp").asBoolean())
+        assertEquals(true, first.get("releasedGlobal").asBoolean())
+
+        val special = students.single { it.get("id").asInt() == 91009 }
+        assertEquals("special", special.get("role").stringValue())
+        assertEquals("composite", students.single { it.get("id").asInt() == 91006 }.get("defenseType").stringValue())
+        val jpOnly = students.single { it.get("id").asInt() == 91018 }
+        assertEquals(
+            listOf(true, false),
+            listOf(jpOnly.get("releasedJp").asBoolean(), jpOnly.get("releasedGlobal").asBoolean()),
+        )
+
+        assertEquals("/images/$key", first.get("imageUrl").stringValue())
+        // C5: every other student has no image key, so imageUrl is null and the name is shown instead.
+        students.values().filter { it.get("id").asInt() != 91001 }.forEach {
+            assertTrue(it.has("imageUrl") && it.get("imageUrl").isNull, "imageUrl is null: $it")
+        }
+        students.values().forEach {
+            assertTrue(it.get("name").stringValue().isNotBlank())
+            assertTrue(!it.has("imageSourceUrl"), "imageSourceUrl is not exposed")
+            assertTrue(!it.has("imageKey") && !it.has("imageCopiedFrom"), "the key columns are not exposed")
+        }
+        val manual = students.first()
+        assertEquals("수동학생", manual.get("name").stringValue())
+        assertTrue(manual.get("tacticRole").isNull)
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // Bosses
+    // -----------------------------------------------------------------------------------------
+
+    @Test
+    fun `C4 - bosses come by SchaleDB id, manual bosses last by key, terrains in a fixed order`() {
+        val bosses = getJson("/api/v1/bosses").get("bosses").values().associateBy { it.get("key").stringValue() }
+
+        // bravo 802, charlie 803, alpha 900 (moved in the setup), then the manual ones by key.
+        assertEquals(listOf("bravo", "charlie", "alpha", "aaa", "echo", "zeta"), bosses.keys.toList())
+        assertTrue(MISSING_BOSS in bosses, "a missing boss stays")
+        val alpha = bosses.getValue("alpha")
+        assertEquals("테스트보스알파", alpha.get("name").stringValue())
+        assertEquals("heavy", alpha.get("armorType").stringValue())
+        assertTrue(alpha.get("subArmorType").isNull, "emptied by a JSON null correction")
+        assertEquals(listOf("street", "outdoor"), alpha.get("terrains").values().map { it.stringValue() })
+        assertEquals("lunatic", alpha.get("maxDifficultyJp").stringValue())
+        assertEquals("lunatic", alpha.get("maxDifficultyGlobal").stringValue())
+        assertEquals(true, alpha.get("supportsTotalAssault").asBoolean())
+        assertEquals(true, alpha.get("supportsGrandAssault").asBoolean())
+
+        val bravo = bosses.getValue("bravo")
+        assertEquals("elastic", bravo.get("armorType").stringValue())
+        assertEquals("torment", bravo.get("maxDifficultyJp").stringValue())
+        assertTrue(bravo.get("maxDifficultyGlobal").isNull, "not released in global")
+
+        val charlie = bosses.getValue("charlie")
+        assertEquals(listOf("street", "indoor"), charlie.get("terrains").values().map { it.stringValue() })
+        assertEquals(false, charlie.get("supportsGrandAssault").asBoolean())
+
+        val echo = bosses.getValue("echo")
+        assertEquals("composite", echo.get("armorType").stringValue())
+        assertEquals(0, echo.get("terrains").size())
+        assertTrue(echo.get("maxDifficultyJp").isNull)
+    }
+
+    @Test
+    fun `a boss has a banner URL only with a banner key that is not taken down`() {
+        // Step 11e: the fill writes banner_key; the API adds the base URL like a student's imageUrl.
+        dsl.execute("update bosses set banner_key = 'bosses/banner/' || key || '-0123456789ab.png'")
+        dsl.execute("update bosses set banner_key = null where key = 'charlie'")
+        dsl.execute("update bosses set banner_taken_down = true where key = 'bravo'")
+
+        fun banners() =
+            getJson("/api/v1/bosses").get("bosses").values().associate {
+                it.get("key").stringValue() to it.get("bannerUrl").takeUnless { url -> url.isNull }?.stringValue()
+            }
+
+        val banners = banners()
+        assertEquals("/images/bosses/banner/alpha-0123456789ab.png", banners["alpha"])
+        assertEquals(null, banners["bravo"], "taken down")
+        assertEquals(null, banners["charlie"], "no key")
+        assertTrue(
+            getJson("/api/v1/bosses").get("bosses").values().all { it.has("bannerUrl") },
+            "every boss carries the field",
+        )
+
+        // A takedown flag on bosses/ covers bosses/banner/: no boss has an address.
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) values ('assets_taken_down', 'bosses/', 'test', now())",
+        )
+        assertTrue(banners().values.all { it == null }, banners().toString())
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // Seasons
+    // -----------------------------------------------------------------------------------------
+
+    @Test
+    fun `C4 - merged seasons come once each, newest first by the representing row, then by id descending`() {
+        assertEquals(
+            listOf(
+                "-/2/grand_assault/alpha",
+                "-/1/grand_assault/alpha",
+                "-/1/total_assault/alpha",
+                "2/-/grand_assault/bravo",
+                "1/-/grand_assault/alpha",
+                "3/2/total_assault/charlie",
+                "2/3/total_assault/alpha",
+                "1/-/total_assault/bravo",
+                "BETA/-/total_assault/charlie",
+                "M1/-/total_assault/alpha",
+                "BETA/-/total_assault/alpha",
+            ),
+            seasons(""),
+        )
+        assertTrue(MISSING_SEASON in seasons(""), "a missing season stays")
+    }
+
+    @Test
+    fun `C4 - a merged season has the Japanese row's id and both regions' numbers and times`() {
+        val seasons = getJson("/api/v1/seasons").get("seasons").values()
+        val merged = seasons.single { it.get("id").asLong() == seasonId("jp", "total_assault", 4) }
+        assertTrue(!merged.get("global").isNull)
+        assertEquals(seasonId("jp", "total_assault", 4), merged.get("id").asLong())
+        assertEquals("2", merged.at("/jp/display").stringValue())
+        assertEquals(Instant.ofEpochSecond(1603000000).toString(), merged.at("/jp/startsAt").stringValue())
+        assertEquals("3", merged.at("/global/display").stringValue())
+        assertEquals(Instant.ofEpochSecond(1612000000).toString(), merged.at("/global/startsAt").stringValue())
+        assertEquals(Instant.ofEpochSecond(1612500000).toString(), merged.at("/global/endsAt").stringValue())
+        assertTrue(
+            seasons.none { it.get("id").asLong() == seasonId("global", "total_assault", 3) },
+            "the paired global row is not a season of its own",
+        )
+        val globalOnly = seasons.single { it.get("id").asLong() == seasonId("global", "total_assault", 1) }
+        assertTrue(globalOnly.get("jp").isNull)
+        assertEquals("1", globalOnly.at("/global/display").stringValue())
+        assertTrue(!merged.has("region") && !merged.has("display"), "no region of its own: $merged")
+    }
+
+    @Test
+    fun `C4 - a season carries its times and, for grand assault only, the armor types`() {
+        val seasons = getJson("/api/v1/seasons").get("seasons").values()
+        val grand =
+            seasons.single {
+                it.get("content").stringValue() == "grand_assault" &&
+                    !it.get("jp").isNull &&
+                    it.at("/jp/display").stringValue() == "1"
+            }
+        assertEquals(Instant.ofEpochSecond(1605000000).toString(), grand.at("/jp/startsAt").stringValue())
+        assertEquals(Instant.ofEpochSecond(1605500000).toString(), grand.at("/jp/endsAt").stringValue())
+        assertEquals("outdoor", grand.get("terrain").stringValue())
+        assertTrue(grand.get("id").asLong() > 0)
+        assertEquals(
+            listOf("light" to "insane", "heavy" to "torment", "special" to "torment"),
+            grand.get("armorTypes").values().map {
+                it.get("armorType").stringValue() to it.get("openDifficulty").stringValue()
+            },
+        )
+        seasons.filter { it.get("content").stringValue() == "total_assault" }.forEach {
+            assertTrue(it.get("armorTypes").isArray && it.get("armorTypes").size() == 0, "total assault: $it")
+        }
+    }
+
+    @Test
+    fun `C4 - seasons filter by lowercase codes, one at a time and together`() {
+        assertEquals(7, seasons("content=total_assault").size)
+        assertTrue(seasons("content=total_assault").all { it.contains("/total_assault/") })
+        assertEquals(7, seasons("boss=alpha").size)
+        assertTrue(seasons("boss=alpha").all { it.endsWith("/alpha") })
+        assertEquals(
+            listOf(
+                "-/1/total_assault/alpha",
+                "2/3/total_assault/alpha",
+                "M1/-/total_assault/alpha",
+                "BETA/-/total_assault/alpha",
+            ),
+            seasons("content=total_assault&boss=alpha"),
+        )
+        assertEquals(4, seasons("content=grand_assault").size)
+        assertEquals(emptyList<String>(), seasons("boss=zulu"), "an unknown boss key is an empty list")
+        // There is no region filter any more (spec v1.25); like any unknown parameter it is ignored.
+        assertEquals(seasons(""), seasons("region=jp"))
+    }
+
+    @Test
+    fun `C4 - every content code is accepted`() {
+        Content.entries.forEach { assertTrue(seasons("content=${it.code}").isNotEmpty(), it.code) }
+    }
+
+    @Test
+    fun `C4 - an unknown content is a 400 problem`() {
+        listOf("content=x", "content=TOTAL_ASSAULT").forEach { query ->
+            mockMvc.get("/api/v1/seasons?$query").andExpect {
+                status { isBadRequest() }
+                content { contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON) }
+                jsonPath("$.status") { value(400) }
+            }
+        }
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // API document
+    // -----------------------------------------------------------------------------------------
+
+    @Test
+    fun `the API document lists the lowercase codes as enums`() {
+        val document = getJson("/v3/api-docs")
+        val codeLists =
+            listOf(
+                Role.entries,
+                AttackType.entries,
+                ArmorType.entries,
+                TacticRole.entries,
+                Terrain.entries,
+                Region.entries,
+                Content.entries,
+                Difficulty.entries,
+            ).map { entries -> entries.map { it.code } } +
+                // The account API's codes (plan step 5, section 6).
+                listOf(AccountRole.entries, Provider.entries, PendingReason.entries).map { entries ->
+                    entries.map { it.code }
+                } +
+                // The tactic API's codes (plan step 6, sections 3 and 7).
+                listOf(
+                    Slot.entries,
+                    HpUnit.entries,
+                    Visibility.entries,
+                    TacticReason.entries,
+                    // The public list's parameters (plan step 11, sections 4 and 5).
+                    GradeMatch.entries,
+                    TacticSort.entries,
+                ).map { entries -> entries.map { it.code } } +
+                // The palette's gimmick categories (plan step 8, section 3.3).
+                listOf(GimmickCategory.entries.map { it.code })
+        val enums = enums(document)
+        assertTrue(enums.isNotEmpty())
+        enums.forEach { assertTrue(it.filterNotNull() in codeLists, "not a list of codes: $it") }
+
+        // A nullable code lists null too: under JSON Schema 2020-12 `enum` alone limits the values.
+        val schemas = document.at("/components/schemas")
+        listOf(
+            "StudentResponse" to "tacticRole",
+            "BossResponse" to "subArmorType",
+            "BossResponse" to "maxDifficultyJp",
+            "BossResponse" to "maxDifficultyGlobal",
+        ).forEach { (schema, property) ->
+            val enum = schemas.at("/$schema/properties/$property/enum").values().toList()
+            assertTrue(enum.last().isNull && enum.dropLast(1).none { it.isNull }, "$schema.$property: $enum")
+        }
+        assertTrue(enums.all { values -> values.last() == null || null !in values })
+        assertTrue(schemas.at("/StudentResponse/properties/role/enum").values().none { it.isNull }, "not nullable")
+
+        val parameters = document.at("/paths/~1api~1v1~1seasons/get/parameters").values()
+
+        fun parameterEnum(name: String) =
+            parameters
+                .single {
+                    it
+                        .get(
+                            "name",
+                        ).stringValue() == name
+                }.at("/schema/enum")
+                .values()
+                .map { it.stringValue() }
+        assertTrue(parameters.none { it.get("name").stringValue() == "region" }, "no region filter (spec v1.25)")
+        assertEquals(Content.entries.map { it.code }, parameterEnum("content"))
+    }
+
+    // -----------------------------------------------------------------------------------------
+
+    private fun getJson(url: String): JsonNode {
+        val body =
+            mockMvc
+                .get(url)
+                .andExpect {
+                    status { isOk() }
+                    content { contentTypeCompatibleWith(MediaType.APPLICATION_JSON) }
+                }.andReturn()
+                .response
+                .getContentAsString(Charsets.UTF_8)
+        return BaseDataJson.mapper.readTree(body)
+    }
+
+    /**
+     * The seasons for [query] as "jp/global/content/bossKey", in response order: each side its
+     * display number, or - without one.
+     */
+    private fun seasons(query: String): List<String> =
+        getJson("/api/v1/seasons?$query").get("seasons").values().map {
+            val jp =
+                it
+                    .get("jp")
+                    .takeUnless(JsonNode::isNull)
+                    ?.get("display")
+                    ?.stringValue() ?: "-"
+            val global =
+                it
+                    .get("global")
+                    .takeUnless(JsonNode::isNull)
+                    ?.get("display")
+                    ?.stringValue() ?: "-"
+            listOf(jp, global, it.get("content").stringValue(), it.get("bossKey").stringValue()).joinToString("/")
+        }
+
+    private fun seasonId(
+        region: String,
+        content: String,
+        externalId: Int,
+    ): Long =
+        dsl
+            .select(SEASONS.ID)
+            .from(SEASONS)
+            .where(SEASONS.REGION.eq(region), SEASONS.CONTENT.eq(content), SEASONS.EXTERNAL_ID.eq(externalId))
+            .fetchSingle()
+            .value1()!!
+
+    /** Every `enum` array in [node], as lists of strings; a JSON null stays null. */
+    private fun enums(node: JsonNode): List<List<String?>> =
+        buildList {
+            if (node.isObject) {
+                node.get("enum")?.takeIf { it.isArray }?.let {
+                    add(it.values().map { value -> if (value.isNull) null else value.stringValue() })
+                }
+            }
+            node.values().forEach { addAll(enums(it)) }
+        }
+
+    companion object {
+        /** Rows that the setup marks as missing from the source. */
+        const val MISSING_STUDENT = 91002
+        const val MISSING_BOSS = "bravo"
+        const val MISSING_SEASON = "2/-/grand_assault/bravo"
+    }
+}

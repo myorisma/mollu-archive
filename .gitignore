@@ -1,0 +1,52 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# Node
+node_modules/
+.next/
+dist/
+build/
+
+# Gradle / JVM
+.gradle/
+out/
+*.class
+.kotlin/
+
+# Local asset store (mollu.assets.store=file:storage/assets/): copied game images, never committed
+storage/
+
+# Test output
+test-results/
+playwright-report/
+coverage/
+*.log
+
+# IDE files that land in project folders
+*.iml
+bin/
+
+# TypeScript incremental build info
+*.tsbuildinfo
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+terraform.tfvars
+backend.hcl
+
+# Private docs repository, checked out here on its own
+/docs/

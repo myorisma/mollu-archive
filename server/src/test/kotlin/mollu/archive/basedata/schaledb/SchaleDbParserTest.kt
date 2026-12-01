@@ -1,0 +1,327 @@
+package mollu.archive.basedata.schaledb
+
+import mollu.archive.basedata.ArmorType
+import mollu.archive.basedata.AttackType
+import mollu.archive.basedata.Content
+import mollu.archive.basedata.Difficulty
+import mollu.archive.basedata.Region
+import mollu.archive.basedata.Role
+import mollu.archive.basedata.TacticRole
+import mollu.archive.basedata.Terrain
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import java.time.Instant
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class SchaleDbParserTest {
+    private val parser = SchaleDbParser("https://schaledb.test/")
+
+    private val data = parser.parse(SchaleDbFixtures.files())
+    private val students = data.students.items.associateBy { it.id }
+    private val bosses = data.bosses.items.associateBy { it.pathName }
+    private val seasons = data.seasons.items.associateBy { it.key() }
+
+    @Test
+    fun `the fixture files read without failures`() {
+        assertEquals("1700000001", data.sourceVersion)
+        assertEquals(20, data.students.items.size)
+        assertEquals(3, data.bosses.items.size)
+        assertEquals(12, data.seasons.items.size)
+        for (result in listOf(data.students, data.bosses, data.seasons)) {
+            assertEquals(emptyMap(), result.failedKeys)
+            assertEquals(emptyList(), result.unkeyedFailures)
+        }
+    }
+
+    @Test
+    fun `a student is read by the mapping table`() {
+        assertEquals(
+            SchaleDbStudent(
+                id = 91001,
+                name = "테스트학생01",
+                role = Role.STRIKER,
+                attackType = AttackType.EXPLOSION,
+                defenseType = ArmorType.LIGHT,
+                tacticRole = TacticRole.DEALER,
+                releasedJp = true,
+                releasedGlobal = true,
+                imageSourceUrl = "https://schaledb.test/images/student/icon/91001.webp",
+                devName = "fake_dev_91001",
+            ),
+            students.getValue(91001),
+        )
+    }
+
+    @Test
+    fun `student codes cover special, composite armor and every tactic role`() {
+        assertEquals(Role.SPECIAL, students.getValue(91009).role)
+        assertEquals(ArmorType.SPECIAL, students.getValue(91003).defenseType)
+        assertEquals(
+            listOf(91006, 91007),
+            students.values.filter { it.defenseType == ArmorType.COMPOSITE }.map { it.id },
+        )
+        assertEquals(TacticRole.entries.toSet(), students.values.mapNotNull { it.tacticRole }.toSet())
+        assertEquals(AttackType.entries.toSet(), students.values.map { it.attackType }.toSet())
+    }
+
+    @Test
+    fun `a Japan-only student is read, and the China slot is ignored`() {
+        val japanOnly = students.getValue(91018)
+        assertTrue(japanOnly.releasedJp)
+        assertEquals(false, japanOnly.releasedGlobal)
+        // Released in China but not globally.
+        assertEquals(false, students.getValue(91017).releasedGlobal)
+    }
+
+    @Test
+    fun `two students with the same name are told apart by the tactic role`() {
+        val twins = students.values.filter { it.name == "테스트학생19" }
+        assertEquals(
+            listOf(91019 to TacticRole.TANKER, 91020 to TacticRole.DEALER),
+            twins.map { it.id to it.tacticRole },
+        )
+    }
+
+    @Test
+    fun `a boss is read by the mapping table`() {
+        assertEquals(
+            SchaleDbBoss(
+                externalId = 801,
+                pathName = "alpha",
+                name = "테스트보스알파",
+                supportsTotalAssault = true,
+                supportsGrandAssault = true,
+                armorType = ArmorType.HEAVY,
+                subArmorType = ArmorType.LIGHT,
+                terrains = listOf(Terrain.STREET, Terrain.OUTDOOR),
+                maxDifficultyJp = Difficulty.LUNATIC,
+                maxDifficultyGlobal = Difficulty.LUNATIC,
+            ),
+            bosses.getValue("alpha"),
+        )
+    }
+
+    @Test
+    fun `an unreleased region has no max difficulty, even though SchaleDB writes 0`() {
+        val bravo = bosses.getValue("bravo")
+        assertEquals(Difficulty.TORMENT, bravo.maxDifficultyJp)
+        assertNull(bravo.maxDifficultyGlobal)
+        assertTrue(bravo.supportsTotalAssault)
+        assertNull(bravo.subArmorType)
+    }
+
+    @Test
+    fun `grand assault support comes from the Japan and global seasons only`() {
+        assertTrue(bosses.getValue("bravo").supportsGrandAssault)
+        // charlie has a grand assault season only in the China slot.
+        val charlie = bosses.getValue("charlie")
+        assertEquals(false, charlie.supportsGrandAssault)
+        assertNull(charlie.subArmorType)
+        assertEquals(listOf(Terrain.STREET, Terrain.INDOOR), charlie.terrains)
+        assertEquals(Difficulty.TORMENT, charlie.maxDifficultyJp)
+        assertEquals(Difficulty.INSANE, charlie.maxDifficultyGlobal)
+    }
+
+    @Test
+    fun `a season is read by the mapping table`() {
+        assertEquals(
+            SchaleDbSeason(
+                region = Region.JP,
+                content = Content.GRAND_ASSAULT,
+                externalId = 2,
+                seasonDisplay = "2",
+                raidId = 802,
+                terrain = Terrain.INDOOR,
+                startsAt = Instant.ofEpochSecond(1606000000),
+                endsAt = Instant.ofEpochSecond(1606500000),
+                armorTypes =
+                    mapOf(
+                        ArmorType.HEAVY to Difficulty.INSANE,
+                        ArmorType.ELASTIC to Difficulty.TORMENT,
+                        ArmorType.COMPOSITE to Difficulty.INSANE,
+                    ),
+            ),
+            seasons.getValue(SeasonKey(Region.JP, Content.GRAND_ASSAULT, 2)),
+        )
+    }
+
+    @Test
+    fun `open difficulty is kept in armor type order, total assault has none`() {
+        val open = seasons.getValue(SeasonKey(Region.GLOBAL, Content.GRAND_ASSAULT, 2)).armorTypes
+        assertEquals(listOf(ArmorType.HEAVY, ArmorType.SPECIAL, ArmorType.ELASTIC), open.keys.toList())
+        assertEquals(emptyMap(), seasons.getValue(SeasonKey(Region.GLOBAL, Content.TOTAL_ASSAULT, 2)).armorTypes)
+    }
+
+    @Test
+    fun `BETA appears twice in one region and content, as two seasons`() {
+        val beta =
+            data.seasons.items.filter {
+                it.region == Region.JP && it.content == Content.TOTAL_ASSAULT && it.seasonDisplay == "BETA"
+            }
+        assertEquals(listOf(1 to 801, 2 to 803), beta.map { it.externalId to it.raidId })
+        assertEquals("1", seasons.getValue(SeasonKey(Region.JP, Content.TOTAL_ASSAULT, 3)).seasonDisplay)
+    }
+
+    @Test
+    fun `the same season ID in another region or content is another season`() {
+        val firsts =
+            data.seasons.items
+                .filter { it.externalId == 1 }
+                .map { it.key().toString() }
+        assertEquals(
+            listOf("jp/total_assault/1", "jp/grand_assault/1", "global/total_assault/1", "global/grand_assault/1"),
+            firsts,
+        )
+    }
+
+    @Test
+    fun `the China season slot is not read`() {
+        // Its seasons carry an unknown terrain and difficulty. Reading them would fail them.
+        assertEquals(
+            setOf(Region.JP, Region.GLOBAL),
+            data.seasons.items
+                .map { it.region }
+                .toSet(),
+        )
+    }
+
+    @Test
+    fun `an unknown code fails that student only, by key`() {
+        val result = parser.parse(SchaleDbFixtures.files(students = "students-bad-armor.min.json")).students
+
+        assertEquals(mapOf(91003 to "unknown ArmorType \"FakeArmor\""), result.failedKeys)
+        assertEquals(19, result.items.size)
+        assertEquals(emptyList(), result.unkeyedFailures)
+    }
+
+    @Test
+    fun `an unknown raid ID is left to the import`() {
+        val result = parser.parse(SchaleDbFixtures.files(raids = "raids-unknown-raidid.min.json")).seasons
+
+        assertEquals(12, result.items.size)
+        assertEquals(899, result.items.single { it.key() == SeasonKey(Region.JP, Content.TOTAL_ASSAULT, 5) }.raidId)
+    }
+
+    @Test
+    fun `broken JSON is a file error`() {
+        val error =
+            assertThrows<SchaleDbFileException> {
+                parser.parse(
+                    SchaleDbFiles(
+                        config = SchaleDbFixtures.read("config.min.json"),
+                        students = SchaleDbFixtures.read("students.min.json"),
+                        raids = SchaleDbFixtures.read("variants/broken.json"),
+                        events = SchaleDbFixtures.optional("events.min.json"),
+                        localization = SchaleDbFixtures.optional("localization.min.json"),
+                    ),
+                )
+            }
+        assertContains(error.message!!, "raids: not valid JSON")
+    }
+
+    @Test
+    fun `regions in another order are a file error`() {
+        val error =
+            assertThrows<SchaleDbFileException> {
+                parser.parse(SchaleDbFixtures.files(config = "config-regions-swapped.min.json"))
+            }
+        assertEquals("config: Regions[0].Name is Global, expected Jp", error.message)
+    }
+
+    @Test
+    fun `missing raid lists and too few region slots are file errors`() {
+        fun parseRaids(raids: String) =
+            assertThrows<SchaleDbFileException> {
+                parser.parse(
+                    SchaleDbFixtures.files().copy(students = "{}".toByteArray(), raids = raids.toByteArray()),
+                )
+            }.message
+
+        assertEquals("raids: Raid is missing or not a list", parseRaids("""{"RaidSeasons": []}"""))
+        assertEquals("raids: RaidSeasons is missing or not a list", parseRaids("""{"Raid": []}"""))
+        assertEquals(
+            "raids: RaidSeasons has 1 entries, at least 2 expected",
+            parseRaids("""{"Raid": [], "RaidSeasons": [{"Seasons": [], "EliminateSeasons": []}]}"""),
+        )
+        assertEquals(
+            "raids: RaidSeasons[1].EliminateSeasons is missing or not a list",
+            parseRaids("""{"Raid": [], "RaidSeasons": [{"Seasons": [], "EliminateSeasons": []}, {"Seasons": []}]}"""),
+        )
+        assertEquals("raids: the top level is not a JSON object", parseRaids("[]"))
+    }
+
+    @Test
+    fun `entries without a key, duplicates and bad fields fail one by one`() {
+        val students =
+            """
+            {
+              "a": {"Name": "테스트학생A", "SquadType": "Main", "BulletType": "Sonic", "ArmorType": "LightArmor", "IsReleased": [true, true]},
+              "b": "not an object",
+              "1": {"Id": 1, "Name": "테스트학생B", "SquadType": "Main", "BulletType": "Sonic", "ArmorType": "LightArmor", "IsReleased": [true, true]},
+              "2": {"Id": 1, "Name": "테스트학생C", "SquadType": "Main", "BulletType": "Sonic", "ArmorType": "LightArmor", "IsReleased": [true, true]},
+              "3": {"Id": 3, "Name": "테스트학생D", "SquadType": "Main", "BulletType": "Sonic", "ArmorType": "LightArmor", "IsReleased": [true]},
+              "4": {"Id": 4, "Name": "", "SquadType": "Main", "BulletType": "Sonic", "ArmorType": "LightArmor", "IsReleased": [true, true]},
+              "5": {"Id": 5, "Name": "테스트학생E", "SquadType": "Main", "BulletType": "Sonic", "ArmorType": "LightArmor", "IsReleased": [true, false]}
+            }
+            """.trimIndent()
+        val raids =
+            """
+            {
+              "Raid": [
+                {"Id": 1, "PathName": "delta", "Name": "테스트보스델타", "ArmorType": "HeavyArmor", "Terrain": ["Street"], "IsReleased": [true, true], "MaxDifficulty": [7]},
+                {"Id": 2, "PathName": "echo", "Name": "테스트보스에코", "ArmorType": "HeavyArmor", "Terrain": ["Street"], "IsReleased": [true, true], "MaxDifficulty": [7, 6]},
+                {"Id": 3, "PathName": "echo", "Name": "테스트보스에코2", "ArmorType": "HeavyArmor", "Terrain": ["Street"], "IsReleased": [true, false], "MaxDifficulty": [7]},
+                {"Id": 4, "PathName": "foxtrot", "Name": "테스트보스폭스", "ArmorType": "HeavyArmor", "Terrain": [], "IsReleased": [false, false]},
+                {"Id": 5, "PathName": "golf", "Name": "테스트보스골프", "ArmorType": "HeavyArmor", "Terrain": ["Street"], "IsReleased": [true, true], "MaxDifficulty": [7, 8]}
+              ],
+              "RaidSeasons": [
+                {"Seasons": [{"SeasonDisplay": 1}], "EliminateSeasons": [
+                  {"SeasonId": 1, "SeasonDisplay": 1, "RaidId": 1, "Terrain": "Street", "Start": 1, "End": 2},
+                  {"SeasonId": 2, "SeasonDisplay": 1.5, "RaidId": 1, "Terrain": "Street", "Start": 1, "End": 2, "OpenDifficulty": {"LightArmor": 6}}
+                ]},
+                {"Seasons": [], "EliminateSeasons": []}
+              ]
+            }
+            """.trimIndent()
+
+        val data =
+            parser.parse(
+                SchaleDbFixtures.files().copy(students = students.toByteArray(), raids = raids.toByteArray()),
+            )
+
+        assertEquals(listOf(5), data.students.items.map { it.id })
+        assertEquals(
+            mapOf(1 to "duplicate Id", 3 to "IsReleased[1] is missing", 4 to "Name is empty"),
+            data.students.failedKeys,
+        )
+        assertEquals(
+            listOf("students[\"a\"]: Id is missing", "students[\"b\"]: not a JSON object"),
+            data.students.unkeyedFailures,
+        )
+
+        assertEquals(emptyList(), data.bosses.items)
+        assertEquals(
+            mapOf(
+                1 to "MaxDifficulty[1] is missing",
+                5 to "unknown MaxDifficulty[1] 8",
+                4 to "Terrain is empty",
+                2 to "duplicate PathName",
+                3 to "duplicate PathName",
+            ),
+            data.bosses.failedKeys,
+        )
+
+        assertEquals(emptyList(), data.seasons.items)
+        assertEquals(
+            mapOf(
+                SeasonKey(Region.JP, Content.GRAND_ASSAULT, 1) to "OpenDifficulty is missing",
+                SeasonKey(Region.JP, Content.GRAND_ASSAULT, 2) to "SeasonDisplay is neither a whole number nor text",
+            ),
+            data.seasons.failedKeys,
+        )
+        assertEquals(listOf("RaidSeasons[0].Seasons[0]: SeasonId is missing"), data.seasons.unkeyedFailures)
+    }
+}

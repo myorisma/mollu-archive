@@ -1,0 +1,11 @@
+# Managed by infra/server/install.sh. Every day at 04:00 machine time (Asia/Seoul).
+[Unit]
+Description=Daily mollu-archive database backup
+
+[Timer]
+OnCalendar=*-*-* 04:00:00
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

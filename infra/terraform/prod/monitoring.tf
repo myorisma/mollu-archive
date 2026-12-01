@@ -1,0 +1,224 @@
+# Logs, alarms and the budget (spec 9.3). Everything here stays inside the CloudWatch free tier:
+# 10 alarms, 10 custom metrics, 5 GB of logs a month.
+
+resource "aws_sns_topic" "alerts" {
+  name = "${local.name}-alerts"
+}
+
+# AWS mails a confirmation link first. Alarms reach nobody until it is clicked.
+resource "aws_sns_topic_subscription" "alerts_email" {
+  topic_arn = aws_sns_topic.alerts.arn
+  protocol  = "email"
+  endpoint  = var.alert_email
+}
+
+# The app log and the backup log (shipped by the CloudWatch agent).
+resource "aws_cloudwatch_log_group" "app" {
+  name              = "/mollu/prod/app"
+  retention_in_days = 14
+}
+
+# Output of each deploy's Run Command.
+resource "aws_cloudwatch_log_group" "deploy" {
+  name              = "/mollu/prod/deploy"
+  retention_in_days = 30
+}
+
+resource "aws_cloudwatch_log_metric_filter" "errors" {
+  name           = "${local.name}-errors"
+  log_group_name = aws_cloudwatch_log_group.app.name
+  pattern        = "ERROR"
+  metric_transformation {
+    name          = "AppErrors"
+    namespace     = "Mollu"
+    value         = "1"
+    default_value = "0"
+  }
+}
+
+locals {
+  alarm_actions = [aws_sns_topic.alerts.arn]
+  instance_dim  = { InstanceId = aws_instance.app.id }
+}
+
+resource "aws_cloudwatch_metric_alarm" "app_errors" {
+  alarm_name          = "${local.name}-app-errors"
+  alarm_description   = "ERROR lines in the app or backup log. Look in log group /mollu/prod/app."
+  namespace           = "Mollu"
+  metric_name         = "AppErrors"
+  statistic           = "Sum"
+  period              = 300
+  evaluation_periods  = 1
+  threshold           = 1
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = local.alarm_actions
+}
+
+resource "aws_cloudwatch_metric_alarm" "status_check" {
+  alarm_name          = "${local.name}-status-check"
+  alarm_description   = "The instance failed an EC2 status check. The system check failure triggers recovery."
+  namespace           = "AWS/EC2"
+  metric_name         = "StatusCheckFailed_System"
+  dimensions          = local.instance_dim
+  statistic           = "Maximum"
+  period              = 60
+  evaluation_periods  = 2
+  threshold           = 1
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  alarm_actions       = concat(local.alarm_actions, ["arn:${local.partition}:automate:${var.region}:ec2:recover"])
+}
+
+resource "aws_cloudwatch_metric_alarm" "memory" {
+  alarm_name          = "${local.name}-memory"
+  alarm_description   = "Memory above 90% for 15 minutes."
+  namespace           = "CWAgent"
+  metric_name         = "mem_used_percent"
+  dimensions          = local.instance_dim
+  statistic           = "Average"
+  period              = 300
+  evaluation_periods  = 3
+  threshold           = 90
+  comparison_operator = "GreaterThanThreshold"
+  treat_missing_data  = "missing"
+  alarm_actions       = local.alarm_actions
+}
+
+resource "aws_cloudwatch_metric_alarm" "swap" {
+  alarm_name          = "${local.name}-swap"
+  alarm_description   = "Swap above 50% for 15 minutes: the machine is short of memory (spec 9.3)."
+  namespace           = "CWAgent"
+  metric_name         = "swap_used_percent"
+  dimensions          = local.instance_dim
+  statistic           = "Average"
+  period              = 300
+  evaluation_periods  = 3
+  threshold           = 50
+  comparison_operator = "GreaterThanThreshold"
+  treat_missing_data  = "missing"
+  alarm_actions       = local.alarm_actions
+}
+
+resource "aws_cloudwatch_metric_alarm" "disk" {
+  alarm_name          = "${local.name}-disk"
+  alarm_description   = "Root disk above 80%."
+  namespace           = "CWAgent"
+  metric_name         = "disk_used_percent"
+  dimensions          = merge(local.instance_dim, { path = "/", fstype = "xfs" })
+  statistic           = "Maximum"
+  period              = 300
+  evaluation_periods  = 1
+  threshold           = 80
+  comparison_operator = "GreaterThanThreshold"
+  treat_missing_data  = "missing"
+  alarm_actions       = local.alarm_actions
+}
+
+resource "aws_cloudwatch_metric_alarm" "cpu_credits" {
+  alarm_name = "${local.name}-cpu-credits"
+  # A new T4g in standard mode starts at 0 credits and earns them back within the first hour or
+  # so; two hours below the threshold keeps that start from raising the alarm.
+  alarm_description   = "CPU credits nearly used up for two hours. In standard mode the instance is slowed to its baseline."
+  namespace           = "AWS/EC2"
+  metric_name         = "CPUCreditBalance"
+  dimensions          = local.instance_dim
+  statistic           = "Minimum"
+  period              = 300
+  evaluation_periods  = 24
+  threshold           = 20
+  comparison_operator = "LessThanThreshold"
+  treat_missing_data  = "missing"
+  alarm_actions       = local.alarm_actions
+}
+
+resource "aws_budgets_budget" "monthly" {
+  name         = "${local.name}-monthly"
+  budget_type  = "COST"
+  limit_amount = tostring(var.monthly_budget_usd)
+  limit_unit   = "USD"
+  time_unit    = "MONTHLY"
+
+  # Count usage before credits. Otherwise the sign-up credits keep the cost at 0 and the alerts
+  # stay silent until the credits run out.
+  cost_types {
+    include_credit = false
+    include_refund = false
+  }
+
+  notification {
+    comparison_operator        = "GREATER_THAN"
+    threshold                  = 70
+    threshold_type             = "PERCENTAGE"
+    notification_type          = "ACTUAL"
+    subscriber_email_addresses = [var.alert_email]
+  }
+
+  notification {
+    comparison_operator        = "GREATER_THAN"
+    threshold                  = 100
+    threshold_type             = "PERCENTAGE"
+    notification_type          = "FORECASTED"
+    subscriber_email_addresses = [var.alert_email]
+  }
+}
+
+# --- Asset CDN (us-east-1) -----------------------------------------------------------------------
+
+# Hotlinking and cost abuse of the asset CDN (assets.tf). CloudFront publishes its metrics only in
+# us-east-1, so the alarms live there. Their topic too: AWS does not document an alarm sending to
+# a topic in another Region. The metrics are the distribution's free default ones. With the six
+# alarms above these two stay within the 10 free alarms.
+resource "aws_sns_topic" "assets_alerts" {
+  provider = aws.us_east_1
+  name     = "${local.name}-assets-alerts"
+}
+
+# A second confirmation mail, apart from the Seoul topic's. Asset alarms reach nobody until it is
+# clicked.
+resource "aws_sns_topic_subscription" "assets_alerts_email" {
+  provider  = aws.us_east_1
+  topic_arn = aws_sns_topic.assets_alerts.arn
+  protocol  = "email"
+  endpoint  = var.alert_email
+}
+
+locals {
+  assets_alarm_actions = [aws_sns_topic.assets_alerts.arn]
+  distribution_dim     = { DistributionId = aws_cloudfront_distribution.assets.id, Region = "Global" }
+}
+
+# CloudFront sends no data points while nobody asks for anything, so missing data is not breaching.
+# Both windows slide: each evaluation looks at the last hour or the last 24 hours.
+resource "aws_cloudwatch_metric_alarm" "assets_requests" {
+  provider            = aws.us_east_1
+  alarm_name          = "${local.name}-assets-requests"
+  alarm_description   = "Asset CDN requests in one hour at or above ${var.asset_alarm_requests_per_hour}. Check the CloudFront Top Referrers report (the private operations guide)."
+  namespace           = "AWS/CloudFront"
+  metric_name         = "Requests"
+  dimensions          = local.distribution_dim
+  statistic           = "Sum"
+  period              = 3600
+  evaluation_periods  = 1
+  threshold           = var.asset_alarm_requests_per_hour
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = local.assets_alarm_actions
+}
+
+# A day is allowed: period times evaluation_periods may reach 7 days once the period is an hour or
+# longer.
+resource "aws_cloudwatch_metric_alarm" "assets_bytes" {
+  provider            = aws.us_east_1
+  alarm_name          = "${local.name}-assets-bytes"
+  alarm_description   = "Asset CDN sent ${var.asset_alarm_gb_per_day} GB or more in one day. Check the CloudFront Top Referrers report (the private operations guide)."
+  namespace           = "AWS/CloudFront"
+  metric_name         = "BytesDownloaded"
+  dimensions          = local.distribution_dim
+  statistic           = "Sum"
+  period              = 86400
+  evaluation_periods  = 1
+  threshold           = var.asset_alarm_gb_per_day * 1000000000
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = local.assets_alarm_actions
+}

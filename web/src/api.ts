@@ -1,0 +1,497 @@
+// Types come from src/generated/api.d.ts, which is generated from the server's OpenAPI document.
+// Nothing here writes the shape of a response by hand.
+import type { components, operations, paths } from './generated/api';
+
+export type Health =
+  paths['/api/v1/health']['get']['responses'][200]['content']['application/json'];
+
+export type StudentList = components['schemas']['StudentListResponse'];
+export type Student = components['schemas']['StudentResponse'];
+export type BossList = components['schemas']['BossListResponse'];
+export type Boss = components['schemas']['BossResponse'];
+export type SeasonList = components['schemas']['SeasonListResponse'];
+export type Season = components['schemas']['SeasonResponse'];
+/** The UI pictures (step 11d, spec 7 `GET /icons`): an address, or none to show the name alone. */
+export type Icons = components['schemas']['IconsResponse'];
+export type SeasonFilter = NonNullable<operations['seasons']['parameters']['query']>;
+
+export type TacticResponse = components['schemas']['TacticResponse'];
+export type TacticContent = components['schemas']['TacticContent'];
+export type TacticDocument = components['schemas']['TacticDocument'];
+export type TacticBoss = components['schemas']['TacticBoss'];
+export type TacticSeason = components['schemas']['TacticSeason'];
+export type TacticStudent = components['schemas']['TacticStudent'];
+export type TacticGimmick = components['schemas']['TacticGimmick'];
+export type Party = components['schemas']['Party'];
+export type Member = components['schemas']['Member'];
+export type MemberSpec = components['schemas']['MemberSpec'];
+export type StartHp = components['schemas']['StartHp'];
+export type Step = components['schemas']['Step'];
+export type CardStep = components['schemas']['CardStep'];
+export type DividerStep = components['schemas']['DividerStep'];
+export type Timing = components['schemas']['Timing'];
+export type Block = components['schemas']['Block'];
+export type Target = components['schemas']['Target'];
+export type ArmorType = TacticContent['armorType'];
+export type Content = TacticContent['content'];
+export type Terrain = TacticContent['terrain'];
+export type Difficulty = TacticContent['difficulty'];
+export type Slot = Member['slot'];
+export type Visibility = TacticResponse['visibility'];
+export type TacticForkedFrom = components['schemas']['TacticForkedFrom'];
+export type VisibilityResponse = components['schemas']['VisibilityResponse'];
+export type LikeResponse = components['schemas']['LikeResponse'];
+export type BookmarkResponse = components['schemas']['BookmarkResponse'];
+
+// The editor's API (plan step 8, sections 3.2, 3.3 and 4.3 to 4.5).
+export type CreateTacticRequest = components['schemas']['CreateTacticRequest'];
+export type CreateTacticResponse = components['schemas']['CreateTacticResponse'];
+export type TacticEditResponse = components['schemas']['TacticEditResponse'];
+export type SaveTacticRequest = components['schemas']['SaveTacticRequest'];
+export type SaveTacticResponse = components['schemas']['SaveTacticResponse'];
+export type SaveDraftRequest = components['schemas']['SaveDraftRequest'];
+export type SaveDraftResponse = components['schemas']['SaveDraftResponse'];
+export type TacticProblem = components['schemas']['TacticProblem'];
+export type TacticError = components['schemas']['TacticError'];
+/** Why the server refused a field of a tactic (spec 6.5), the `reason` of [TacticError]. */
+export type TacticReason = TacticError['reason'];
+export type TacticList = components['schemas']['TacticListResponse'];
+export type TacticListItem = components['schemas']['TacticListItem'];
+export type TacticListCard = components['schemas']['TacticListCard'];
+export type TacticListMember = components['schemas']['TacticListMember'];
+export type MyTacticList = components['schemas']['MyTacticListResponse'];
+export type MyTacticItem = components['schemas']['MyTacticItem'];
+export type GimmickList = components['schemas']['GimmickListResponse'];
+/** A palette entry: a gimmick of the list, switched-off ones too (spec 8). */
+export type Gimmick = components['schemas']['GimmickResponse'];
+
+export type Me = components['schemas']['MeResponse'];
+export type Provider = components['schemas']['IdentityResponse']['provider'];
+export type SignupStatus = components['schemas']['SignupStatusResponse'];
+export type PendingIdentity = components['schemas']['PendingIdentityResponse'];
+export type SignUpRequest = components['schemas']['SignUpRequest'];
+export type UpdateMeRequest = components['schemas']['UpdateMeRequest'];
+
+/**
+ * problem+json as the server writes it: MVC's members, the `code` the screen switches on, and a
+ * tactic write's `errors` and `currentRevision` (TacticProblem). Read loosely: nothing is trusted.
+ */
+type Problem = components['schemas']['ProblemDetail'] & {
+  code?: unknown;
+  errors?: unknown;
+  currentRevision?: unknown;
+};
+
+/**
+ * The `code` values the server sends in problem+json (plan step 5, section 6): the security
+ * filters' three (`SecurityProblems`), the account API's (`AccountError`), the tactic read's
+ * `tacticNotFound` (plan step 7, section 3.3), and the tactic writes' and the tactic list's
+ * (`TacticErrors`, plan step 8, section 4.5), with step 11's `invalidFilter` of the public list and
+ * `tacticHidden` of the fork (plan step 11, sections 4 and 6.1).
+ */
+export type ErrorCode =
+  | 'unauthenticated'
+  | 'forbidden'
+  | 'csrf'
+  | 'noPendingIdentity'
+  | 'termsVersionChanged'
+  | 'ageNotConfirmed'
+  | 'invalidDisplayName'
+  | 'signupClosed'
+  | 'alreadyRegistered'
+  | 'tacticNotFound'
+  | 'tacticRejected'
+  | 'draftRejected'
+  | 'revisionConflict'
+  | 'notAuthor'
+  | 'invalidPage'
+  | 'invalidFilter'
+  | 'tacticHidden';
+
+/** What a tactic write's refusal carries beside its code (TacticProblem). */
+export type TacticRefusal = {
+  /** The refused fields of `tacticRejected`, with JSON Pointers from the request body. */
+  errors?: readonly TacticError[];
+  /** The tactic's revision now, which a `revisionConflict` carries when the server knows it. */
+  currentRevision?: number | null;
+};
+
+/**
+ * A response that is not 2xx. `code` is the problem+json `code`, null when there is none. The
+ * message is "HTTP n" alone, as before there was a code: screens show it as it is. A tactic
+ * write's refusal also has its [errors] (empty for any other answer) and [currentRevision].
+ */
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string | null;
+  readonly errors: readonly TacticError[];
+  readonly currentRevision: number | null;
+
+  constructor(status: number, code: string | null, refusal: TacticRefusal = {}) {
+    super(`HTTP ${status}`);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+    this.errors = refusal.errors ?? [];
+    this.currentRevision = refusal.currentRevision ?? null;
+  }
+}
+
+/** The entries of a problem's `errors` that have the shape of [TacticError]; the rest are dropped. */
+function tacticErrors(value: unknown): TacticError[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter(
+    (entry): entry is TacticError =>
+      typeof entry === 'object' &&
+      entry !== null &&
+      typeof (entry as TacticError).reason === 'string' &&
+      typeof (entry as TacticError).path === 'string',
+  );
+}
+
+async function toApiError(response: Response): Promise<ApiError> {
+  let code: string | null = null;
+  const refusal: TacticRefusal = {};
+  if (response.headers.get('Content-Type')?.includes('json')) {
+    try {
+      const problem = (await response.json()) as Problem;
+      if (typeof problem.code === 'string') code = problem.code;
+      refusal.errors = tacticErrors(problem.errors);
+      if (Number.isSafeInteger(problem.currentRevision)) {
+        refusal.currentRevision = problem.currentRevision as number;
+      }
+    } catch {
+      // Not readable: the status alone.
+    }
+  }
+  return new ApiError(response.status, code, refusal);
+}
+
+const ACCEPT = { Accept: 'application/json, application/problem+json' };
+
+export async function fetchHealth(signal?: AbortSignal): Promise<Health> {
+  const response = await fetch('/api/v1/health', {
+    headers: { Accept: 'application/json' },
+    signal,
+  });
+  // 503 means the server runs but the database does not answer. The body says so.
+  if (!response.ok && response.status !== 503) {
+    throw new Error(`HTTP ${response.status}`);
+  }
+  return (await response.json()) as Health;
+}
+
+async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
+  const response = await fetch(url, { headers: ACCEPT, signal });
+  if (!response.ok) {
+    throw await toApiError(response);
+  }
+  return (await response.json()) as T;
+}
+
+/** Every student, in id order. The screen sorts by name itself. */
+export function fetchStudents(signal?: AbortSignal): Promise<StudentList> {
+  return getJson<StudentList>('/api/v1/students', signal);
+}
+
+export function fetchBosses(signal?: AbortSignal): Promise<BossList> {
+  return getJson<BossList>('/api/v1/bosses', signal);
+}
+
+export function fetchIcons(signal?: AbortSignal): Promise<Icons> {
+  return getJson<Icons>('/api/v1/icons', signal);
+}
+
+/** Seasons, newest first. Filters that are left out are not sent. */
+export function fetchSeasons(filter: SeasonFilter = {}, signal?: AbortSignal): Promise<SeasonList> {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(filter)) {
+    if (value !== undefined) query.set(key, value);
+  }
+  const search = query.toString();
+  return getJson<SeasonList>(`/api/v1/seasons${search ? `?${search}` : ''}`, signal);
+}
+
+// Writes and CSRF (plan step 5, sections 4 and 7). The server keeps the CSRF token in the cookie
+// XSRF-TOKEN, which this script reads, and wants it back in the header X-XSRF-TOKEN. The cookie
+// is not tied to the session: the server only checks that the header equals the cookie.
+
+const CSRF_COOKIE = 'XSRF-TOKEN';
+const CSRF_HEADER = 'X-XSRF-TOKEN';
+
+/**
+ * Any answer of the server carries the cookie when the request had none. This GET is open to
+ * anyone and makes no session (the sign-up state).
+ */
+const CSRF_SOURCE = '/api/v1/signup';
+
+/**
+ * The cookie value as it is. The server does not decode it either: it compares the header with
+ * the raw cookie, so a decoded value could differ, and a malformed one would throw.
+ */
+function csrfToken(): string | null {
+  for (const part of document.cookie.split(';')) {
+    const [name, ...value] = part.trim().split('=');
+    if (name === CSRF_COOKIE) return value.join('=');
+  }
+  return null;
+}
+
+/** A GET whose answer sets the cookie (the server writes one when the request has none). */
+async function fetchCsrfToken(): Promise<string | null> {
+  await fetch(CSRF_SOURCE, { headers: ACCEPT });
+  return csrfToken();
+}
+
+/** Forgets the token, so that the next GET gets a new one. The server sets it on path "/". */
+function dropCsrfToken(): void {
+  // biome-ignore lint/suspicious/noDocumentCookie: the Cookie Store API is not in every browser yet
+  document.cookie = `${CSRF_COOKIE}=; Max-Age=0; Path=/`;
+}
+
+function write(
+  method: string,
+  url: string,
+  body: unknown,
+  token: string | null,
+): Promise<Response> {
+  const headers: Record<string, string> = { ...ACCEPT };
+  if (token !== null) headers[CSRF_HEADER] = token;
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  return fetch(url, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+
+/**
+ * A write with the CSRF token. Without the cookie it gets one first. When the server still says
+ * 403 `csrf` (the cookie was dropped meanwhile, by a sign-up or a logout in another tab), it gets
+ * a new token and sends once more, never twice.
+ *
+ * @throws ApiError when the answer is not 2xx.
+ */
+async function send(method: string, url: string, body?: unknown): Promise<Response> {
+  const first = await write(method, url, body, csrfToken() ?? (await fetchCsrfToken()));
+  if (first.ok) return first;
+  const error = await toApiError(first);
+  if (error.status !== 403 || error.code !== 'csrf') throw error;
+
+  dropCsrfToken();
+  const second = await write(method, url, body, await fetchCsrfToken());
+  if (second.ok) return second;
+  throw await toApiError(second);
+}
+
+/** A write whose answer is JSON. */
+export async function sendJson<T>(method: string, url: string, body?: unknown): Promise<T> {
+  const response = await send(method, url, body);
+  return (await response.json()) as T;
+}
+
+/**
+ * One tactic as anyone may read it (spec 3.3), with the names of what its document points at.
+ * The screen does not check the id first: the server answers a malformed one 404 without a query.
+ *
+ * @throws ApiError 404 `tacticNotFound` for no such tactic and for one the viewer may not read.
+ */
+export function fetchTactic(publicId: string, signal?: AbortSignal): Promise<TacticResponse> {
+  return getJson<TacticResponse>(`/api/v1/tactics/${encodeURIComponent(publicId)}`, signal);
+}
+
+// The editor's reads and writes (plan step 8, sections 3.2, 3.3, 4.2 to 4.5). The editor sends a
+// tactic write through its write queue (tactic/editor/writeQueue.ts), one at a time.
+
+/** The palette's gimmicks of one boss, switched-off ones too, in display order (spec 8). */
+export function fetchBossGimmicks(bossKey: string, signal?: AbortSignal): Promise<GimmickList> {
+  return getJson<GimmickList>(`/api/v1/bosses/${encodeURIComponent(bossKey)}/gimmicks`, signal);
+}
+
+/** The palette's common blocks, the gimmicks of no boss, switched-off ones too (spec 8). */
+export function fetchCommonGimmicks(signal?: AbortSignal): Promise<GimmickList> {
+  return getJson<GimmickList>('/api/v1/gimmicks/common', signal);
+}
+
+/**
+ * A new private tactic with the five boss conditions and an empty document, at revision 0.
+ *
+ * @throws ApiError 400 `tacticRejected` with the refused conditions in `errors`.
+ */
+export function createTactic(request: CreateTacticRequest): Promise<CreateTacticResponse> {
+  return sendJson<CreateTacticResponse>('POST', '/api/v1/tactics', request);
+}
+
+/**
+ * The author's tactic to edit: its revision, saved content and draft, from one row.
+ *
+ * @throws ApiError 403 `notAuthor`, 404 `tacticNotFound`.
+ */
+export function fetchTacticForEdit(
+  publicId: string,
+  signal?: AbortSignal,
+): Promise<TacticEditResponse> {
+  return getJson<TacticEditResponse>(
+    `/api/v1/tactics/${encodeURIComponent(publicId)}/edit`,
+    signal,
+  );
+}
+
+/**
+ * Saves the whole content over [request]'s revision; the answer has the new revision. The draft
+ * is emptied.
+ *
+ * @throws ApiError 400 `tacticRejected` with `errors`, 409 `revisionConflict` with
+ *   `currentRevision` when it is known, 403 `notAuthor`, 404 `tacticNotFound`.
+ */
+export function saveTactic(
+  publicId: string,
+  request: SaveTacticRequest,
+): Promise<SaveTacticResponse> {
+  return sendJson<SaveTacticResponse>(
+    'PUT',
+    `/api/v1/tactics/${encodeURIComponent(publicId)}`,
+    request,
+  );
+}
+
+/**
+ * Keeps [request]'s draft over its revision; the answer has the new revision and the time. The
+ * saved content does not change (spec 6.1).
+ *
+ * @throws ApiError 400 `draftRejected` with `errors`, 409 `revisionConflict`, 403 `notAuthor`,
+ *   404 `tacticNotFound`.
+ */
+export function saveTacticDraft(
+  publicId: string,
+  request: SaveDraftRequest,
+): Promise<SaveDraftResponse> {
+  return sendJson<SaveDraftResponse>(
+    'PUT',
+    `/api/v1/tactics/${encodeURIComponent(publicId)}/draft`,
+    request,
+  );
+}
+
+/**
+ * Deletes the tactic (204).
+ *
+ * @throws ApiError 403 `notAuthor`, 404 `tacticNotFound`.
+ */
+export async function deleteTactic(publicId: string): Promise<void> {
+  await send('DELETE', `/api/v1/tactics/${encodeURIComponent(publicId)}`);
+}
+
+/**
+ * One page of 10 of the member's tactics, last changed first. Page 1 is the first; a page past
+ * the end has no items.
+ *
+ * @throws ApiError 400 `invalidPage`, 401 `unauthenticated`.
+ */
+export function fetchMyTactics(page = 1, signal?: AbortSignal): Promise<MyTacticList> {
+  return getJson<MyTacticList>(`/api/v1/me/tactics?page=${page}`, signal);
+}
+
+/**
+ * One page of 10 public tactics. [query] is the list's query string without "?", in the names of
+ * the API, which the screen's address uses too (plan step 11, section 4): page among them.
+ *
+ * @throws ApiError 400 `invalidPage` or `invalidFilter`.
+ */
+export function fetchPublicTactics(query: string, signal?: AbortSignal): Promise<TacticList> {
+  return getJson<TacticList>(`/api/v1/tactics${query ? `?${query}` : ''}`, signal);
+}
+
+/**
+ * One page of 10 of the member's bookmarks that they may read now, newest bookmark first.
+ *
+ * @throws ApiError 400 `invalidPage`, 401 `unauthenticated`.
+ */
+export function fetchMyBookmarks(page = 1, signal?: AbortSignal): Promise<TacticList> {
+  return getJson<TacticList>(`/api/v1/me/bookmarks?page=${page}`, signal);
+}
+
+// Sharing, forks, likes and bookmarks (plan step 11, sections 3 and 6). None of them changes the
+// revision, so the editor sends its share outside the write queue.
+
+/**
+ * Changes who may read the tactic. The revision and `updatedAt` stay; `publishedAt` is the first
+ * time it was public.
+ *
+ * @throws ApiError 400 `tacticRejected` with `publishConditionUnmet` at `/tactic/title` or
+ *   `/tactic/document/parties` (the saved content), 401, 403 `notAuthor`, 404 `tacticNotFound`.
+ */
+export function changeVisibility(
+  publicId: string,
+  visibility: Visibility,
+): Promise<VisibilityResponse> {
+  return sendJson<VisibilityResponse>(
+    'PATCH',
+    `/api/v1/tactics/${encodeURIComponent(publicId)}/visibility`,
+    { visibility },
+  );
+}
+
+/**
+ * A private copy for the member, at revision 0 (201).
+ *
+ * @throws ApiError 401, 403 `tacticHidden` (a hidden tactic its author or an admin reads), 404.
+ */
+export function forkTactic(publicId: string): Promise<CreateTacticResponse> {
+  return sendJson<CreateTacticResponse>(
+    'POST',
+    `/api/v1/tactics/${encodeURIComponent(publicId)}/fork`,
+  );
+}
+
+/**
+ * Likes the tactic ([liked]) or takes the like back; either holds also when it did already. The
+ * answer has the count after it.
+ *
+ * @throws ApiError 401, 404 for a tactic the member may not read.
+ */
+export function setLike(publicId: string, liked: boolean): Promise<LikeResponse> {
+  return sendJson<LikeResponse>(
+    liked ? 'PUT' : 'DELETE',
+    `/api/v1/tactics/${encodeURIComponent(publicId)}/like`,
+  );
+}
+
+/**
+ * Bookmarks the tactic ([bookmarked]) or takes the bookmark back.
+ *
+ * @throws ApiError 401, 404 for a tactic the member may not read.
+ */
+export function setBookmark(publicId: string, bookmarked: boolean): Promise<BookmarkResponse> {
+  return sendJson<BookmarkResponse>(
+    bookmarked ? 'PUT' : 'DELETE',
+    `/api/v1/tactics/${encodeURIComponent(publicId)}/bookmark`,
+  );
+}
+
+/** The logged-in member, or null when nobody is (401). */
+export async function fetchMe(signal?: AbortSignal): Promise<Me | null> {
+  const response = await fetch('/api/v1/me', { headers: ACCEPT, signal });
+  if (response.status === 401) return null;
+  if (!response.ok) throw await toApiError(response);
+  return (await response.json()) as Me;
+}
+
+/** Whether sign-up is open, the terms version, and the login waiting in this session. */
+export function fetchSignupStatus(signal?: AbortSignal): Promise<SignupStatus> {
+  return getJson<SignupStatus>('/api/v1/signup', signal);
+}
+
+/** Sign-up, or agreeing to new terms. Logs the member in and drops the CSRF cookie. */
+export function signUp(request: SignUpRequest): Promise<Me> {
+  return sendJson<Me>('POST', '/api/v1/signup', request);
+}
+
+export function updateMe(request: UpdateMeRequest): Promise<Me> {
+  return sendJson<Me>('PATCH', '/api/v1/me', request);
+}
+
+/** The framework's logout (204). It deletes the session and the CSRF cookie. */
+export async function logout(): Promise<void> {
+  await send('POST', '/logout');
+}

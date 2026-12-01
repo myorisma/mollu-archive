@@ -1,0 +1,106 @@
+package mollu.archive.schedule
+
+import mollu.archive.basedata.ArmorType
+import mollu.archive.basedata.Terrain
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+/** The strict mapper of schedule details (plan 3.2; test list of plan 8, "세부 칸 검사"). */
+class ScheduleJsonTest {
+    @Test
+    fun `each kind's details write and read back equal`() {
+        val all =
+            listOf(
+                PickupDetails(listOf(91018, 91001), PickupRunType.FIRST),
+                TimeAttackDetails(1, DungeonType.ESCORT, Terrain.INDOOR, listOf(ArmorType.HEAVY)),
+                TimeAttackDetails(null, DungeonType.SHOOTING, Terrain.STREET, listOf(ArmorType.LIGHT)),
+                MultiFloorRaidDetails(1000001, Terrain.OUTDOOR, listOf(ArmorType.SPECIAL), "테스트층보스"),
+            )
+        for (details in all) {
+            val kind = ScheduleJson.kindOf(details)
+            assertEquals(details, ScheduleJson.read(kind, ScheduleJson.write(details)))
+        }
+        assertEquals(
+            """{"studentIds":[91018,91001],"runType":"first"}""",
+            ScheduleJson.write(PickupDetails(listOf(91018, 91001), PickupRunType.FIRST)),
+        )
+    }
+
+    @Test
+    fun `an old row without an optional field reads it as null`() {
+        // Written before bossName existed (plan 3.2: adding an optional field needs no migration).
+        val old = """{"multiFloorRaidId": 1000002, "terrain": "outdoor", "armorTypes": ["heavy"]}"""
+
+        val details = ScheduleJson.read(ScheduleKind.MULTI_FLOOR_RAID, old) as MultiFloorRaidDetails
+
+        assertEquals(1000002, details.multiFloorRaidId)
+        assertNull(details.bossName)
+    }
+
+    @Test
+    fun `unknown, missing and mistyped fields are rejected`() {
+        val rejected =
+            mapOf(
+                "unknown field" to """{"studentIds": [1], "runType": "first", "note": "x"}""",
+                "missing non-null field" to """{"studentIds": [1]}""",
+                "missing list" to """{"runType": "rerun"}""",
+                "text for a number" to """{"studentIds": ["1"], "runType": "first"}""",
+                "float for a number" to """{"studentIds": [1.0], "runType": "first"}""",
+                "null in a list" to """{"studentIds": [null], "runType": "first"}""",
+                "null for a non-null field" to """{"studentIds": [1], "runType": null}""",
+                "unknown code" to """{"studentIds": [1], "runType": "permanent"}""",
+                "number for a code" to """{"studentIds": [1], "runType": 0}""",
+                "a single value for a list" to """{"studentIds": 1, "runType": "first"}""",
+                "duplicate key" to """{"studentIds": [1], "runType": "first", "runType": "rerun"}""",
+                "trailing tokens" to """{"studentIds": [1], "runType": "first"} {}""",
+                "empty list" to """{"studentIds": [], "runType": "first"}""",
+                "repeated student" to """{"studentIds": [1, 1], "runType": "first"}""",
+            )
+        for ((case, json) in rejected) {
+            assertThrows<UnreadableDetailsException>(case) { ScheduleJson.read(ScheduleKind.PICKUP, json) }
+        }
+    }
+
+    @Test
+    fun `the rules of the raid kinds are checked on reading`() {
+        val timeAttack =
+            mapOf(
+                "two armor types" to
+                    """{"timeAttackId":1,"dungeonType":"escort","terrain":"indoor","armorTypes":["heavy","light"]}""",
+                "no armor type" to
+                    """{"timeAttackId": 1, "dungeonType": "escort", "terrain": "indoor", "armorTypes": []}""",
+                "number for a text code" to
+                    """{"timeAttackId": 1, "dungeonType": "escort", "terrain": 1, "armorTypes": ["heavy"]}""",
+                "SchaleDB spelling" to
+                    """{"timeAttackId": 1, "dungeonType": "Escort", "terrain": "indoor", "armorTypes": ["heavy"]}""",
+                "text for the ID" to
+                    """{"timeAttackId": "1", "dungeonType": "escort", "terrain": "indoor", "armorTypes": ["heavy"]}""",
+            )
+        for ((case, json) in timeAttack) {
+            assertThrows<UnreadableDetailsException>(case) { ScheduleJson.read(ScheduleKind.TIME_ATTACK, json) }
+        }
+        assertThrows<UnreadableDetailsException> {
+            ScheduleJson.read(
+                ScheduleKind.MULTI_FLOOR_RAID,
+                """{"multiFloorRaidId": 1, "terrain": "street", "armorTypes": ["light"], "bossName": " "}""",
+            )
+        }
+        // A pickup's details are not a time attack's.
+        assertThrows<UnreadableDetailsException> {
+            ScheduleJson.read(ScheduleKind.TIME_ATTACK, """{"studentIds": [1], "runType": "first"}""")
+        }
+    }
+
+    @Test
+    fun `kinds without details in this table have no details type`() {
+        assertEquals(
+            setOf(ScheduleKind.PICKUP, ScheduleKind.TIME_ATTACK, ScheduleKind.MULTI_FLOOR_RAID),
+            ScheduleKind.entries.filter { ScheduleJson.detailsType(it) != null }.toSet(),
+        )
+        assertThrows<IllegalArgumentException> { ScheduleJson.read(ScheduleKind.OTHER, "{}") }
+        assertEquals(ScheduleKind.MULTI_FLOOR_RAID, ScheduleKind.fromCode("multi_floor_raid"))
+        assertNull(ScheduleKind.fromCode("future_kind"))
+    }
+}

@@ -1,0 +1,41 @@
+# Managed by infra/server/install.sh. Copies the students' upper-body pictures (collection) from
+# SchaleDB into the asset bucket, under students/collection/ (plan step 4b, sections 4 and 5). They
+# are only kept: the API does not send them and CloudFront does not read that prefix. Not enabled
+# and no timer: a person starts it after mollu-import, and "systemctl start" waits until the run
+# ends (the private operations guide).
+#
+# One unit per kind, because an asset takedown locks units by kind. Apart from the kind, the
+# optional settings file and the log file it is like mollu-copy-student-icons.service: the same
+# user, protections and exit codes, and installed to /usr/local/lib/systemd/system/ for
+# "systemctl mask". See the comments there.
+[Unit]
+Description=mollu-archive student collection copy
+After=network-online.target postgresql.service
+Wants=network-online.target postgresql.service
+
+[Service]
+Type=oneshot
+User=mollu-copy
+Group=mollu
+WorkingDirectory=/opt/mollu
+# The kind this unit copies. The settings files below win over this line, so neither may set it.
+Environment=MOLLU_STUDENTART_KIND=collection
+EnvironmentFile=/etc/mollu/mollu.env
+# Optional, for one run only: MOLLU_STUDENTART_ALL=true, or MOLLU_STUDENTART_SOURCE=file:<folder>
+# when SchaleDB blocks the server. One file per kind, so that a setting does not reach the other
+# kind. Remove the file after the run.
+EnvironmentFile=-/etc/mollu/student-art-collection.env
+# Runs next to the server (heap 384 MB), so the heap is smaller; the pool is two connections.
+Environment="JAVA_OPTS=-Xms64m -Xmx256m -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError"
+LogsDirectory=mollu-copy
+LogsDirectoryMode=0750
+Environment=LOGGING_FILE_NAME=/var/log/mollu-copy/student-collection.log
+ExecStart=/usr/bin/java $JAVA_OPTS -jar /opt/mollu/current.jar copy-student-art
+# A oneshot has no start timeout by default. About 281 requests 300 ms apart plus the S3 writes
+# take a few minutes.
+TimeoutStartSec=15min
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+# No IPAddressDeny for the instance metadata address: the copy needs the instance role.

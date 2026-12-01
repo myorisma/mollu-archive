@@ -1,0 +1,136 @@
+package mollu.archive.basedata
+
+import mollu.archive.MolluArchiveApplication
+import mollu.archive.basedata.images.BossBannerFiller
+import mollu.archive.basedata.images.ClassImageFiller
+import mollu.archive.basedata.images.StudentArtCopier
+import mollu.archive.basedata.images.UiIconCopier
+import org.slf4j.LoggerFactory
+import org.springframework.boot.Banner
+import org.springframework.boot.WebApplicationType
+import org.springframework.boot.builder.SpringApplicationBuilder
+import org.springframework.context.ConfigurableApplicationContext
+
+/** A command that runs instead of the web app (plan step 3, section 5, entry point). */
+enum class BaseDataCommand(
+    val argument: String,
+) {
+    IMPORT_BASE_DATA("import-base-data"),
+
+    /**
+     * Copies the student icons into the asset store (plan step 4, section 7), then the terrain
+     * and type icons (step 11d). Run after the import.
+     */
+    COPY_STUDENT_ICONS("copy-student-icons"),
+
+    /**
+     * Copies the students' upper-body or full-body pictures, the kind in `mollu.student-art.kind`,
+     * into the asset store (plan step 4b, section 4.2). Run after the import.
+     */
+    COPY_STUDENT_ART("copy-student-art"),
+
+    /**
+     * Records the class lettering that a person uploaded from a local folder into `ui_icons`
+     * (step 11d, spec 11.1). Sends no request.
+     */
+    FILL_CLASS_IMAGES("fill-class-images"),
+
+    /**
+     * Records the boss banners that a person uploaded from a local folder into `bosses` (step
+     * 11e, spec 11.1). Sends no request. Run after the import.
+     */
+    FILL_BOSS_BANNERS("fill-boss-banners"),
+}
+
+/**
+ * The command path of `main`. The web path never comes here and never calls `exitProcess`: under
+ * systemd (`Restart=on-failure`) a web app that exits 0 right after start-up would stay down.
+ */
+object BaseDataCli {
+    private val log = LoggerFactory.getLogger(javaClass)
+
+    /** The command named by the first argument, or null for the web app (any other arguments). */
+    fun parse(args: Array<String>): BaseDataCommand? {
+        val first = args.firstOrNull() ?: return null
+        return BaseDataCommand.entries.firstOrNull { it.argument == first }
+    }
+
+    /**
+     * Runs [command] in a context without a web server and returns the exit code (0, 2 or 1, see
+     * [ImportResult.exitCode]; the picture copies use the same meaning). [args] are the arguments after
+     * the command; they go to Spring, so `--mollu.import.source=file:C:/tmp/schaledb` works.
+     */
+    fun run(
+        command: BaseDataCommand,
+        args: Array<String>,
+    ): Int {
+        val context =
+            try {
+                start(args)
+            } catch (e: RuntimeException) {
+                // Spring has logged the cause at ERROR already.
+                log.debug("The {} context did not start", command.argument, e)
+                return ImportResult.EXIT_FAILED
+            }
+        return context.use {
+            when (command) {
+                BaseDataCommand.IMPORT_BASE_DATA -> {
+                    it.getBean(BaseDataImporter::class.java).run(ImportTrigger.COMMAND).exitCode
+                }
+
+                BaseDataCommand.COPY_STUDENT_ICONS -> {
+                    copyIcons(it)
+                }
+
+                BaseDataCommand.COPY_STUDENT_ART -> {
+                    it.getBean(StudentArtCopier::class.java).runArtCommand().exitCode
+                }
+
+                BaseDataCommand.FILL_CLASS_IMAGES -> {
+                    it.getBean(ClassImageFiller::class.java).run().exitCode
+                }
+
+                BaseDataCommand.FILL_BOSS_BANNERS -> {
+                    it.getBean(BossBannerFiller::class.java).run().exitCode
+                }
+            }
+        }
+    }
+
+    /**
+     * The student icons, then the terrain and type icons (step 11d), in one command and so one
+     * production unit. The second copy does not start when the first stopped on block signals: the
+     * same source would be asked again. The exit code is the worse of the two (1 over 2 over 0).
+     */
+    private fun copyIcons(context: ConfigurableApplicationContext): Int {
+        val students = context.getBean(StudentArtCopier::class.java).run()
+        if (students.blocked) {
+            log.warn("UI icon copy skipped: the student icon copy stopped on block signals")
+            return students.exitCode
+        }
+        val icons = context.getBean(UiIconCopier::class.java).run()
+        return worse(students.exitCode, icons.exitCode)
+    }
+
+    internal fun worse(
+        a: Int,
+        b: Int,
+    ): Int =
+        when {
+            a == ImportResult.EXIT_FAILED || b == ImportResult.EXIT_FAILED -> ImportResult.EXIT_FAILED
+            else -> maxOf(a, b)
+        }
+
+    /**
+     * The command's context: no web server, no banner, and a pool of two connections next to the
+     * running web app. Arguments and system properties still win over these defaults.
+     */
+    internal fun start(args: Array<String>): ConfigurableApplicationContext =
+        SpringApplicationBuilder(MolluArchiveApplication::class.java)
+            .web(WebApplicationType.NONE)
+            .bannerMode(Banner.Mode.OFF)
+            .properties("spring.datasource.hikari.maximum-pool-size=$POOL_SIZE")
+            .run(*args)
+
+    const val POOL_SIZE = 2
+}

@@ -1,0 +1,693 @@
+import AxeBuilder from '@axe-core/playwright';
+import { type BrowserContext, expect, type Locator, type Page, test } from '@playwright/test';
+import {
+  csrfToken,
+  MEMBER_SUBJECT,
+  READER_SUBJECT,
+  resetAccounts,
+  setSignupOpen,
+  signUp,
+  table,
+  withDatabase,
+} from './accounts';
+import { hideAriaReflection } from './editor';
+import { E2E_ADMIN_SUBJECT } from './fake-oidc';
+import {
+  EXAMPLE_DOCUMENT,
+  LONG_TITLE,
+  READ_AUTHOR_NAME,
+  READ_BOSS,
+  READ_EDITOR_BASICS_ID,
+  READ_EXAMPLE_ID,
+  READ_GIMMICKS,
+  READ_LONG_TEXT_ID,
+  READ_STUDENTS,
+  READ_TACTICS,
+  READ_TWO_PARTIES_ID,
+  readPath,
+  SEEDED_AT,
+  V6_COMMON_BLOCKS,
+} from './tactics';
+import { applyDarkTheme } from './theme-attribute';
+
+// The tactic read screen in the browser, against the built JAR (plan step 7, section 8, test 7).
+// The four tactics global-setup.ts seeds are read-only here: a test that changes a tactic's
+// visibility or hides it saves its own through the API as the test member, and resetAccounts()
+// takes it away with the member (on delete cascade). afterAll checks the seeded rows are as they
+// were, since theme.spec.ts, which runs after this file, opens them too.
+
+test.beforeEach(async () => {
+  await resetAccounts();
+  await setSignupOpen(true);
+});
+
+test.afterEach(async () => {
+  await setSignupOpen(false);
+});
+
+test.afterAll(async () => {
+  const rows = await withDatabase((db) =>
+    db.query<{ public_id: string; visibility: string; hidden_at: Date | null; updated_at: Date }>(
+      `select public_id, visibility, hidden_at, updated_at from ${table('tactics')}
+        where public_id = any($1::text[]) order by public_id`,
+      [READ_TACTICS.map((tactic) => tactic.publicId)],
+    ),
+  );
+  expect(
+    rows.rows.map((row) => ({
+      publicId: row.public_id,
+      visibility: row.visibility,
+      hiddenAt: row.hidden_at,
+      updatedAt: row.updated_at.toISOString(),
+    })),
+    'the seeded tactics after the read tests',
+  ).toEqual(
+    READ_TACTICS.map((tactic) => ({
+      publicId: tactic.publicId,
+      visibility: 'link',
+      hiddenAt: null,
+      updatedAt: new Date(SEEDED_AT).toISOString(),
+    })).sort((a, b) => a.publicId.localeCompare(b.publicId)),
+  );
+});
+
+const student = (id: number) => {
+  const found = READ_STUDENTS.find((each) => each.id === id);
+  if (!found) throw new Error(`no read student ${id}`);
+  return found;
+};
+const gimmick = (id: number) => {
+  const found = READ_GIMMICKS.find((each) => each.id === id);
+  if (!found) throw new Error(`no read gimmick ${id}`);
+  return found;
+};
+
+/** The meta line of every read tactic: the boss, its content and difficulty, terrain and armor. */
+const META = `${READ_BOSS.name} 총력전, 인세인, 시가지, 신비(특수장갑 보스)(부 폭발(경장갑))`;
+
+/** Opens a read screen and waits until the tactic is there, not the loading line. */
+async function openTactic(page: Page, publicId: string): Promise<void> {
+  await page.goto(readPath(publicId));
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.getByRole('status')).toHaveCount(0);
+}
+
+/** The panel of the party that shows. The others are hidden and so not in the role tree. */
+function shownPanel(page: Page): Locator {
+  return page.getByRole('tabpanel');
+}
+
+/** The card (li.tactic-card) whose band button is [name]. */
+function cardOf(page: Page, name: string): Locator {
+  return page.locator('li.tactic-card').filter({ has: page.getByRole('button', { name }) });
+}
+
+async function expectNotFound(page: Page, publicId: string): Promise<void> {
+  await page.goto(readPath(publicId));
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('없는 택틱입니다');
+  await expect(page).toHaveTitle('없는 택틱 · 몰루 아카이브');
+}
+
+test('a visitor reads a link-shared tactic', async ({ page }) => {
+  const seeded = READ_TACTICS[0];
+  await openTactic(page, READ_EXAMPLE_ID);
+
+  await expect(page).toHaveTitle(`${seeded.title} · 몰루 아카이브`);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(seeded.title);
+  await expect(page.locator('.read-meta')).toHaveText(META);
+  await expect(page.locator('.read-byline')).toHaveText(`글쓴이 ${READ_AUTHOR_NAME} 선생님`);
+  // Neither notice: a visitor, and not hidden.
+  await expect(page.locator('.read-notice')).toHaveCount(0);
+
+  const facts = page.getByRole('region', { name: '택틱 정보' });
+  await expect(facts.locator('dt')).toHaveText(['점수', '클리어 타임', '참고 영상', '고친 날']);
+  await expect(facts.locator('dd')).toHaveText([
+    '41,235,120',
+    '03:05.250',
+    // The link and, for a YouTube address, step 11's player button beside it (direction.md 5.10).
+    'youtube.com (새 탭에서 열림)여기서 재생',
+    '2026년 11월 1일',
+  ]);
+  await expect(facts.locator('p.read-description')).toHaveText(seeded.description);
+
+  const tabs = page.getByRole('tablist', { name: '파티' }).getByRole('tab');
+  await expect(tabs).toHaveText(['1파티']);
+  const panel = shownPanel(page);
+  await expect(panel.getByRole('list', { name: '스트라이커' }).getByRole('listitem')).toHaveText([
+    `${student(10001).name}, 5성, 전용무기 3성5성 · 전무 3`,
+  ]);
+  await expect(panel.getByRole('list', { name: '스페셜' }).getByRole('listitem')).toHaveText([
+    `${student(20001).name}, 조력자조력`,
+  ]);
+  await expect(panel.locator('.start-skills')).toHaveText(
+    `시작 스킬 시작할 때 손에 ${student(10001).name}, ${student(20001).name}`,
+  );
+  await expect(panel.locator('.start-hp')).toHaveText('시작 체력 6,000만');
+
+  await expect(panel.locator('li.tactic-card')).toHaveCount(3);
+  // Each band's name holds the letters it shows (WCAG 2.5.3), said once.
+  const bands = panel.locator('.card-toggle');
+  const names = ['코스트 6.5', '남은 시간 3분 30초, 03:30.000', '시점 없음'];
+  await expect(bands).toHaveCount(names.length);
+  for (const [at, name] of names.entries()) {
+    await expect(bands.nth(at)).toHaveAccessibleName(name);
+  }
+  await expect(bands.locator('.timing-value')).toHaveText(['6.5', '03:30.000']);
+  await expect(panel.locator('li.step-divider')).toHaveText('2페이즈');
+  await expect(cardOf(page, '코스트 6.5').locator('.step-memo')).toHaveText(
+    '치명타가 안 뜨면 다시 시작',
+  );
+  // The four kinds of target, each with its hidden words.
+  await expect(panel.locator('.block-target > .visually-hidden')).toHaveText([
+    `, 대상 ${student(10001).name}`,
+    ', 대상 보스',
+    `, 대상 ${gimmick(32).name}, 기믹`,
+    ', 대상 좌 컨트롤러, 직접 입력',
+  ]);
+  await expect(panel.locator('.block-variant')).toHaveText(', 변형 이름');
+  await expect(panel.locator('.block-custom')).toHaveText('직접 입력, 목록에 없는 기믹');
+});
+
+/**
+ * Saves the spec 6.3 example as the logged-in member through the API, as the editor of step 8 will:
+ * POST makes a private tactic, PUT saves its content. Returns the public id.
+ */
+async function saveExampleThroughApi(context: BrowserContext, page: Page): Promise<string> {
+  const headers = { 'X-XSRF-TOKEN': await csrfToken(context, page) };
+  const conditions = {
+    bossKey: READ_BOSS.key,
+    content: 'total_assault',
+    terrain: READ_BOSS.terrain,
+    armorType: READ_BOSS.armorType,
+    difficulty: 'insane',
+  };
+  const made = await page.request.post('/api/v1/tactics', { headers, data: conditions });
+  expect(made.status(), await made.text()).toBe(201);
+  const { publicId, revision } = (await made.json()) as { publicId: string; revision: number };
+  const saved = await page.request.put(`/api/v1/tactics/${publicId}`, {
+    headers,
+    data: {
+      revision,
+      tactic: {
+        ...conditions,
+        title: '저장한 택틱',
+        description: '',
+        seasonId: null,
+        videoUrl: null,
+        originalAuthor: null,
+        score: null,
+        clearTimeMs: null,
+        document: JSON.parse(EXAMPLE_DOCUMENT),
+      },
+    },
+  });
+  expect(saved.status(), await saved.text()).toBe(200);
+  return publicId;
+}
+
+async function logOut(page: Page): Promise<void> {
+  const menu = page.getByRole('navigation', { name: '계정' });
+  await menu.getByRole('button', { name: '로그아웃' }).click();
+  await expect(menu.getByRole('link', { name: '로그인' })).toBeVisible();
+}
+
+function setTactic(publicId: string, set: string): Promise<void> {
+  return withDatabase(async (db) => {
+    const result = await db.query(`update ${table('tactics')} set ${set} where public_id = $1`, [
+      publicId,
+    ]);
+    expect(result.rowCount, `the tactic ${publicId}`).toBe(1);
+  });
+}
+
+const PRIVATE_NOTICE = '비공개 택틱입니다. 나만 볼 수 있습니다.';
+const HIDDEN_NOTICE = '관리자가 숨긴 택틱입니다. 다른 사람에게는 보이지 않습니다.';
+
+// Spec 10, step 7's criterion, run by itself: the example saved through the API reads back.
+test('the tactic saved through the API reads back on the screen', async ({ page, context }) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await saveExampleThroughApi(context, page);
+
+  await openTactic(page, publicId);
+  await expect(page.locator('.read-notice')).toHaveText(PRIVATE_NOTICE);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('저장한 택틱');
+  await expect(page.locator('.read-meta')).toHaveText(META);
+  await expect(page.locator('.read-byline')).toHaveText('글쓴이 작성자 선생님');
+  await expect(shownPanel(page).locator('li.tactic-card')).toHaveCount(3);
+  await expect(shownPanel(page).locator('li.step-divider')).toHaveText('2페이즈');
+
+  await logOut(page);
+  await expectNotFound(page, publicId);
+
+  await signUp(page, READER_SUBJECT, '다른회원');
+  await expectNotFound(page, publicId);
+  await logOut(page);
+
+  await setTactic(publicId, `visibility = 'link', published_at = now()`);
+  await openTactic(page, publicId);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('저장한 택틱');
+  await expect(page.locator('.read-notice')).toHaveCount(0);
+});
+
+test('a hidden tactic shows its author and an admin the hidden notice', async ({
+  page,
+  context,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await saveExampleThroughApi(context, page);
+  await setTactic(publicId, `visibility = 'link', published_at = now(), hidden_at = now()`);
+
+  await openTactic(page, publicId);
+  await expect(page.locator('.read-notice')).toHaveText(HIDDEN_NOTICE);
+  await logOut(page);
+
+  await expectNotFound(page, publicId);
+
+  await signUp(page, READER_SUBJECT, '다른회원');
+  await expectNotFound(page, publicId);
+  await logOut(page);
+
+  // A name that looks like the operator's ("관리자") is refused, the admin's too.
+  await signUp(page, E2E_ADMIN_SUBJECT, '시험운영');
+  await openTactic(page, publicId);
+  await expect(page.locator('.read-notice')).toHaveText(HIDDEN_NOTICE);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('저장한 택틱');
+});
+
+/** A point of [target]'s box: its middle, or [inset] px inside its bottom right corner. */
+async function pointOf(target: Locator, where: 'middle' | { inset: number }) {
+  await target.scrollIntoViewIfNeeded();
+  const box = await target.boundingBox();
+  if (box === null) throw new Error('not on the screen');
+  return where === 'middle'
+    ? { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+    : { x: box.x + box.width - where.inset, y: box.y + box.height - where.inset };
+}
+
+/** The value a color token takes on this page, as getComputedStyle writes a color. */
+function tokenColor(page: Page, token: string): Promise<string> {
+  return page.evaluate((name) => {
+    const probe = document.createElement('div');
+    probe.style.color = `var(${name})`;
+    document.body.append(probe);
+    const color = getComputedStyle(probe).color;
+    probe.remove();
+    return color;
+  }, token);
+}
+
+// The mouse presses at a point, as a person does, so what is drawn on top there takes the press:
+// the button's cover must lie over the blocks (z-index 1), or a press on a block would miss it.
+// jsdom does not lay anything out, so this is the browser's to check.
+test('pressing anywhere on a card marks it alone', async ({ page }) => {
+  await openTactic(page, READ_EXAMPLE_ID);
+  const first = cardOf(page, '코스트 6.5');
+  const second = cardOf(page, '남은 시간 3분 30초, 03:30.000');
+  const firstButton = first.locator('.card-toggle');
+  const secondButton = second.locator('.card-toggle');
+  const pressed = page.locator('.card-toggle[aria-pressed="true"]');
+
+  const presses: [string, Locator, 'middle' | { inset: number }][] = [
+    ['the band', first.locator('.timing-band'), 'middle'],
+    ['the middle of a block', first.locator('.block').first(), 'middle'],
+    ['the memo', first.locator('.step-memo'), 'middle'],
+    ['the empty corner', first, { inset: 10 }],
+  ];
+  let on = false;
+  for (const [what, target, where] of presses) {
+    const point = await pointOf(target, where);
+    await page.mouse.click(point.x, point.y);
+    on = !on;
+    await expect(firstButton, `after a press on ${what}`).toHaveAttribute(
+      'aria-pressed',
+      String(on),
+    );
+  }
+  // The four presses let it go again.
+  await expect(pressed).toHaveCount(0);
+
+  await firstButton.click();
+  await expect(first).toHaveClass(/\bis-pressed\b/);
+  // The face changes color over 120ms: what it ends at.
+  const sun = await tokenColor(page, '--sun');
+  await expect
+    .poll(
+      () =>
+        first
+          .locator('.timing-band')
+          .evaluate((element) => getComputedStyle(element, '::before').backgroundColor),
+      { message: 'the pressed band' },
+    )
+    .toBe(sun);
+  await expect(first).toHaveCSS('border-top-width', '2px');
+  await expect(first).toHaveCSS('border-top-color', await tokenColor(page, '--sun-edge'));
+
+  // Another card takes the mark: one at a time.
+  await secondButton.click();
+  await expect(secondButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(firstButton).toHaveAttribute('aria-pressed', 'false');
+  await expect(pressed).toHaveCount(1);
+  await expect(first).toHaveCSS('border-top-width', '1px');
+
+  // axe with a card pressed: the sun band and its number (plan section 8), in both themes. This
+  // file runs only in the light project, so the dark one opens here by the attribute.
+  const seriousViolations = async () => {
+    await hideAriaReflection(page);
+    const results = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    return results.violations
+      .filter((rule) => rule.impact === 'serious' || rule.impact === 'critical')
+      .flatMap((rule) => rule.nodes.map((node) => `${rule.id}: ${node.target.join(' ')}`));
+  };
+  expect(await seriousViolations(), 'serious and critical violations with a card pressed').toEqual(
+    [],
+  );
+
+  await applyDarkTheme(page);
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await secondButton.click();
+  await expect(secondButton).toHaveAttribute('aria-pressed', 'true');
+  expect(
+    await seriousViolations(),
+    'serious and critical violations with a card pressed, dark',
+  ).toEqual([]);
+});
+
+test('the party tabs answer the arrow keys', async ({ page }) => {
+  await openTactic(page, READ_TWO_PARTIES_ID);
+  const tabs = page.getByRole('tablist', { name: '파티' }).getByRole('tab');
+  await expect(tabs).toHaveText(['앞 파티', '2파티']);
+  const [front, second] = [tabs.nth(0), tabs.nth(1)];
+  const frontCard = page.locator('#card-s1');
+  const secondCard = page.locator('#card-s3');
+
+  const expectChosen = async (chosen: Locator, other: Locator) => {
+    await expect(chosen).toHaveAttribute('aria-selected', 'true');
+    await expect(chosen).toHaveAttribute('tabindex', '0');
+    await expect(chosen).toBeFocused();
+    await expect(other).toHaveAttribute('aria-selected', 'false');
+    await expect(other).toHaveAttribute('tabindex', '-1');
+  };
+
+  await front.focus();
+  await expectChosen(front, second);
+  await expect(frontCard).toBeVisible();
+  await expect(secondCard).toBeHidden();
+
+  await page.keyboard.press('ArrowRight');
+  await expectChosen(second, front);
+  await expect(frontCard).toBeHidden();
+  await expect(secondCard).toBeVisible();
+  await expect(page.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'party-tab-2');
+
+  // Round at the ends, and Home and End.
+  await page.keyboard.press('ArrowRight');
+  await expectChosen(front, second);
+  await page.keyboard.press('ArrowLeft');
+  await expectChosen(second, front);
+  await page.keyboard.press('Home');
+  await expectChosen(front, second);
+  await page.keyboard.press('End');
+  await expectChosen(second, front);
+  await expect(secondCard).toBeVisible();
+});
+
+// The chosen party and the pressed card are screen state only (plan step 7, decision 10).
+test('the address does not change while browsing parties and cards', async ({ page }) => {
+  await openTactic(page, READ_TWO_PARTIES_ID);
+  const address = page.url();
+  const history = await page.evaluate(() => window.history.length);
+  const tabs = page.getByRole('tablist', { name: '파티' }).getByRole('tab');
+
+  await page.locator('#card-s1 .card-toggle').click();
+  await tabs.nth(1).click();
+  await page.locator('#card-s3 .card-toggle').click();
+  await tabs.nth(0).click();
+  // The first party kept its pressed card while the second showed.
+  await expect(page.locator('#card-s1 .card-toggle')).toHaveAttribute('aria-pressed', 'true');
+
+  expect(page.url()).toBe(address);
+  expect(await page.evaluate(() => window.history.length)).toBe(history);
+
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('.card-toggle[aria-pressed="true"]')).toHaveCount(0);
+  expect(page.url()).toBe(address);
+});
+
+test('a student without an image shows the name', async ({ page }) => {
+  await openTactic(page, READ_EXAMPLE_ID);
+  const panel = shownPanel(page);
+  const strikers = panel.getByRole('list', { name: '스트라이커' });
+  const specials = panel.getByRole('list', { name: '스페셜' });
+
+  // 10001 has the test icon, and it is drawn; 20001 has none, and its name stands alone.
+  const icon = strikers.locator('img');
+  await expect(icon).toHaveCount(1);
+  await expect
+    .poll(() =>
+      icon.evaluate((image: HTMLImageElement) => (image.complete ? image.naturalWidth : 0)),
+    )
+    .toBeGreaterThan(0);
+  await expect(specials.locator('img')).toHaveCount(0);
+  await expect(specials.getByText(student(20001).name)).toBeVisible();
+
+  // In a block (20001's EX on 10001), the name of the student without a face stays when the names
+  // are turned off, and the other one's goes.
+  const block = cardOf(page, '코스트 6.5').locator('.block').first();
+  const user = block.locator('.student-figure').first();
+  const target = block.locator('.block-target .student-figure');
+  await expect(user.locator('img')).toHaveCount(0);
+  await expect(target.locator('img')).toHaveCount(1);
+  await page.getByRole('button', { name: '이름 보기' }).click();
+  await expect(page.getByRole('button', { name: '이름 보기' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+  await expect(user.getByText(student(20001).name)).toBeVisible();
+  await expect(target.getByText(student(10001).name)).toBeHidden();
+  await expect(specials.getByText(student(20001).name)).toBeVisible();
+});
+
+// Plan step 8: the timings Auto and 즉시, the arrow before a common block of V6 and the form
+// badge, as the browser draws them (direction.md 5.8).
+test("the read screen draws step 8's timings, arrows and form numbers", async ({ page }) => {
+  await openTactic(page, READ_EDITOR_BASICS_ID);
+  const panel = shownPanel(page);
+
+  const bands = panel.locator('.card-toggle');
+  const names = ['Auto, 자동 전투에 맡김', '즉시, 앞 카드 바로 뒤', '코스트 4'];
+  await expect(bands).toHaveCount(names.length);
+  for (const [at, name] of names.entries()) {
+    await expect(bands.nth(at)).toHaveAccessibleName(name);
+  }
+  await expect(bands.locator('.timing-value')).toHaveText(['Auto', '즉시', '4']);
+
+  // V6's common blocks by name, as the read answer gives them; the arrow on those that have it.
+  const shown = ['퍼즈컨', '재장전 캔슬', '오토', '그로기'];
+  await expect(panel.locator('.block-gimmick .block-name')).toHaveText(shown);
+  await expect(panel.locator('.block-gimmick.has-arrow .block-name')).toHaveText(
+    shown.filter((name) => V6_COMMON_BLOCKS.some((each) => each.name === name && each.arrowBefore)),
+  );
+
+  // The arrow: a 12×10 mask in the block's --line-strong, in the 16px before its edge (a 2px
+  // dotted one), the triangle's place. A card's first block moves 20px in to make that place.
+  const first = panel.locator('.block-gimmick.has-arrow').first();
+  const arrow = await first.evaluate((block) => {
+    const before = getComputedStyle(block, '::before');
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--line-strong)';
+    block.append(probe);
+    const line = getComputedStyle(probe).color;
+    probe.remove();
+    return {
+      width: before.width,
+      height: before.height,
+      left: before.left,
+      mask: before.maskImage,
+      color: before.backgroundColor,
+      line,
+      margin: getComputedStyle(block).marginLeft,
+    };
+  });
+  expect(arrow).toMatchObject({ width: '12px', height: '10px', left: '-18px', margin: '20px' });
+  expect(arrow.color).toBe(arrow.line);
+  // The build inlines the small SVG, so the mask is told from the triangle's, not by its name.
+  const maskOf = (block: Locator) =>
+    block.evaluate((element) => getComputedStyle(element, '::before').maskImage);
+  const triangle = await maskOf(panel.locator('.block-list > li + li:not(.has-arrow)').first());
+  expect(triangle).toMatch(/^url\(/);
+  expect(arrow.mask).toMatch(/^url\(/);
+  expect(arrow.mask).not.toBe(triangle);
+  // A block after another with an arrow has the arrow in the triangle's place, and no more room.
+  const second = panel.locator('.block-gimmick.has-arrow').nth(1);
+  expect(await maskOf(second)).toBe(arrow.mask);
+  expect(await second.evaluate((block) => getComputedStyle(block).marginLeft)).toBe('0px');
+
+  // The form badge on 10004's face, 16px at −2px on a 40px face; the number after both names.
+  const strikers = panel.getByRole('list', { name: '스트라이커' }).getByRole('listitem');
+  await expect(strikers.nth(0).locator('.form-badge')).toHaveText('1');
+  await expect(strikers.nth(0).locator('.form-badge')).toBeVisible();
+  await expect(strikers.nth(1).locator('.form-badge')).toHaveCount(0);
+  await expect(strikers.nth(1).locator('.student-name-form')).toHaveText('2');
+  const ex = cardOf(page, 'Auto, 자동 전투에 맡김').locator('.block-ex');
+  const badge = await ex.locator('.form-badge').boundingBox();
+  const face = await ex.locator('.face-frame-40 img').boundingBox();
+  if (badge === null || face === null) throw new Error('no badge or face');
+  expect([badge.width, badge.height, badge.x - face.x, badge.y - face.y]).toEqual([16, 16, -2, -2]);
+  await expect(ex.locator('.block-skill .visually-hidden')).toHaveText(
+    ` ${student(10004).name} 폼 1`,
+  );
+
+  // Each form is the hidden " 폼 N" then the drawn number, as in the chips.
+  await expect(panel.locator('.start-skills-part')).toHaveText([
+    `시작할 때 손에 ${student(10004).name} 폼 11, ${student(10001).name}, ${student(20001).name}`,
+    `· 다음 순서 ${student(10005).name} 폼 22, ${student(9001).name}`,
+  ]);
+  await expect(panel.locator('.start-skill-name .student-name-form')).toHaveText(['1', '2']);
+  await expect(panel.locator('.start-skill-name .visually-hidden')).toHaveText([' 폼 1', ' 폼 2']);
+});
+
+test('a switched-off gimmick keeps its name', async ({ page }) => {
+  await openTactic(page, READ_EXAMPLE_ID);
+  const card = cardOf(page, '남은 시간 3분 30초, 03:30.000');
+  // 32 is switched off (READ_GIMMICKS) and is the target here; 31 is on and a block.
+  await expect(card.locator('.target-name.is-gimmick')).toHaveText(gimmick(32).name);
+  await expect(card.locator('.target-name.is-gimmick')).toBeVisible();
+  await expect(card.locator('.block-gimmick')).toHaveText(gimmick(31).name);
+});
+
+test('there is no theme switch on the read screen and the header one turns it dark', async ({
+  page,
+}) => {
+  await openTactic(page, READ_EXAMPLE_ID);
+  const toggle = page.getByRole('button', { name: '다크 모드' });
+  await expect(toggle).toHaveCount(1);
+  await expect(page.getByRole('main').getByRole('button', { name: /모드$/ })).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.getAttribute('data-theme'))).toBeNull();
+  await toggle.click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+});
+
+test('the title sits 8px above the boss line', async ({ page }) => {
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await openTactic(page, READ_EXAMPLE_ID);
+    const title = await page.getByRole('heading', { level: 1 }).boundingBox();
+    const meta = await page.locator('.read-meta').boundingBox();
+    if (title === null || meta === null) throw new Error('not on the screen');
+    expect(meta.y - (title.y + title.height), `at ${width}px`).toBeCloseTo(8, 0);
+  }
+});
+
+test('the card ring is an outline on the card', async ({ page }) => {
+  await openTactic(page, READ_EXAMPLE_ID);
+  // The stop before the first card is the spec table's "구성원 스펙 자세히" (closed); Tab from
+  // there, so :focus-visible holds.
+  await shownPanel(page).locator('.spec-details summary').focus();
+  await page.keyboard.press('Tab');
+  const button = cardOf(page, '코스트 6.5').locator('.card-toggle');
+  await expect(button).toBeFocused();
+  const card = cardOf(page, '코스트 6.5');
+  await expect(card).toHaveCSS('outline-style', 'solid');
+  await expect(card).toHaveCSS('outline-width', '2px');
+  await expect(card).toHaveCSS('outline-color', await tokenColor(page, '--focus'));
+  // The button draws none of its own.
+  await expect(button).toHaveCSS('outline-style', 'none');
+});
+
+// A phone's first screen holds the title, the boss line, the byline and the score, the clear time
+// and the reference video (direction.md 5.7; plan section 7.3), for a tactic of usual lengths. The
+// longest one (a 100-letter title, a 50-letter original author and a 16-letter name) pushes the
+// link a few pixels below, and that is left to the screenshots; it must still fit the width. The
+// two-party tactic has neither a score nor a video, so only its width is checked (spec 10, step 7:
+// no overflow at 390px).
+test("the score and the reference video are on a phone's first screen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const publicId of [READ_EXAMPLE_ID, READ_LONG_TEXT_ID, READ_TWO_PARTIES_ID]) {
+    const firstScreen = publicId === READ_EXAMPLE_ID;
+    await openTactic(page, publicId);
+    if (publicId !== READ_TWO_PARTIES_ID) {
+      const facts = page.getByRole('region', { name: '택틱 정보' });
+      const score = facts.locator('dd').first();
+      const video = facts.getByRole('link', { name: /youtube\.com/ });
+      for (const [what, target] of [
+        ['the score', score],
+        ['the reference video', video],
+      ] as const) {
+        const box = await target.boundingBox();
+        if (box === null) throw new Error(`${what} is not on the screen`);
+        if (firstScreen) {
+          expect(box.y + box.height, `the bottom of ${what} of ${publicId}`).toBeLessThanOrEqual(
+            844,
+          );
+        }
+      }
+    }
+    const widths = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+    }));
+    expect(widths.scrollWidth, `${publicId} at 390px`).toBeLessThanOrEqual(widths.innerWidth);
+  }
+
+  // The example's short description is a paragraph; the long one starts closed on a phone.
+  await openTactic(page, READ_EXAMPLE_ID);
+  await expect(page.locator('p.read-description')).toBeVisible();
+  await expect(page.locator('details.read-description')).toHaveCount(0);
+  await openTactic(page, READ_LONG_TEXT_ID);
+  const details = page.locator('details.read-description');
+  await expect(details).not.toHaveAttribute('open');
+  await expect(page.locator('.read-description-text')).toBeHidden();
+  await page.getByText('설명 보기').click();
+  await expect(details).toHaveAttribute('open');
+  await expect(page.locator('.read-description-text')).toBeVisible();
+});
+
+test('the long description starts open on a wide screen and closed on a phone', async ({
+  page,
+}) => {
+  const details = page.locator('details.read-description');
+  const facts = page.getByRole('region', { name: '택틱 정보' });
+  const expectScoreAndVideo = async () => {
+    await expect(facts.locator('dd').first()).toBeVisible();
+    await expect(facts.getByRole('link', { name: /youtube\.com/ })).toBeVisible();
+  };
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openTactic(page, READ_LONG_TEXT_ID);
+  await expect(details).not.toHaveAttribute('open');
+  await expectScoreAndVideo();
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openTactic(page, READ_LONG_TEXT_ID);
+  await expect(details).toHaveAttribute('open');
+  await expectScoreAndVideo();
+
+  // Closed by the person, it stays closed while the window changes.
+  await page.getByText('설명 보기').click();
+  await expect(details).not.toHaveAttribute('open');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(details).not.toHaveAttribute('open');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(LONG_TITLE);
+});
+
+// The band's color change is motion only for those who have not asked for less (direction.md 4.7).
+test('with reduced motion the band changes color at once', async ({ page }) => {
+  const durationOf = () =>
+    page
+      .locator('.timing-band')
+      .first()
+      .evaluate((element) => getComputedStyle(element, '::before').transitionDuration);
+
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await openTactic(page, READ_EXAMPLE_ID);
+  expect(await durationOf(), 'without a wish for less motion').toBe('0.12s');
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  expect(await durationOf(), 'with reduced motion').toBe('0s');
+});

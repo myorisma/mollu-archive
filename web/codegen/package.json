@@ -1,0 +1,15 @@
+{
+  "name": "mollu-archive-codegen",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "The type generator lives in its own workspace because it needs the TypeScript 5 compiler API. The app is checked with TypeScript 7.",
+  "scripts": {
+    "generate": "openapi-typescript ../../server/openapi/openapi.json -o ../src/generated/api.d.ts",
+    "check": "openapi-typescript ../../server/openapi/openapi.json -o ../src/generated/api.d.ts --check"
+  },
+  "devDependencies": {
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3"
+  }
+}

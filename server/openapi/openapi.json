@@ -1,0 +1,2932 @@
+{
+  "openapi" : "3.1.0",
+  "info" : {
+    "title" : "OpenAPI definition",
+    "version" : "v0"
+  },
+  "servers" : [ {
+    "description" : "Generated server url",
+    "url" : "http://localhost"
+  } ],
+  "paths" : {
+    "/api/v1/admin/settings" : {
+      "get" : {
+        "operationId" : "adminSettings",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminSettingsResponse"
+                }
+              }
+            },
+            "description" : "The settings."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `forbidden`. Not the admin."
+          }
+        },
+        "tags" : [ "admin-settings-controller" ]
+      }
+    },
+    "/api/v1/bosses" : {
+      "get" : {
+        "operationId" : "bosses",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BossListResponse"
+                }
+              }
+            },
+            "description" : "Every boss."
+          }
+        },
+        "tags" : [ "base-data-controller" ]
+      }
+    },
+    "/api/v1/bosses/{key}/gimmicks" : {
+      "get" : {
+        "operationId" : "bossGimmicks",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "key",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GimmickListResponse"
+                }
+              }
+            },
+            "description" : "The boss's own gimmicks, switched-off ones included."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "No such boss."
+          }
+        },
+        "tags" : [ "gimmick-controller" ]
+      }
+    },
+    "/api/v1/gimmicks/common" : {
+      "get" : {
+        "operationId" : "commonGimmicks",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GimmickListResponse"
+                }
+              }
+            },
+            "description" : "The common blocks, good for any boss, switched-off ones included."
+          }
+        },
+        "tags" : [ "gimmick-controller" ]
+      }
+    },
+    "/api/v1/health" : {
+      "get" : {
+        "operationId" : "health",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/HealthResponse"
+                }
+              }
+            },
+            "description" : "The database answers."
+          },
+          "503" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/HealthResponse"
+                }
+              }
+            },
+            "description" : "The database does not answer."
+          }
+        },
+        "tags" : [ "health-controller" ]
+      }
+    },
+    "/api/v1/icons" : {
+      "get" : {
+        "operationId" : "icons",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/IconsResponse"
+                }
+              }
+            },
+            "description" : "Every UI picture's address, null where there is none."
+          }
+        },
+        "tags" : [ "icons-controller" ]
+      }
+    },
+    "/api/v1/me" : {
+      "get" : {
+        "operationId" : "me",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MeResponse"
+                }
+              }
+            },
+            "description" : "The member's display name, role, join time and linked logins."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`. Not logged in as a member."
+          }
+        },
+        "tags" : [ "me-controller" ]
+      },
+      "patch" : {
+        "operationId" : "updateMe",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateMeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MeResponse"
+                }
+              }
+            },
+            "description" : "The display name is changed."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `invalidDisplayName`. Without a `code`: the body is not readable."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`. Not logged in as a member."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `csrf`."
+          }
+        },
+        "tags" : [ "me-controller" ]
+      }
+    },
+    "/api/v1/me/bookmarks" : {
+      "get" : {
+        "operationId" : "myBookmarks",
+        "parameters" : [ {
+          "description" : "From 1.",
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 1,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TacticListResponse"
+                }
+              }
+            },
+            "description" : "One page of 10 of the member's bookmarks that they may read now, newest bookmark first, shaped as the public list."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TacticProblem"
+                }
+              }
+            },
+            "description" : "`code`: `invalidPage`. The page is not a whole number of at least 1."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`. Not logged in as a member."
+          }
+        },
+        "tags" : [ "my-bookmark-controller" ]
+      }
+    },
+    "/api/v1/me/tactics" : {
+      "get" : {
+        "operationId" : "myTactics",
+        "parameters" : [ {
+          "description" : "From 1.",
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "default" : 1,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MyTacticListResponse"
+                }
+              }
+            },
+            "description" : "One page of 10 of the member's tactics."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TacticProblem"
+                }
+              }
+            },
+            "description" : "`code`: `invalidPage`. The page is not a whole number of at least 1."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`. Not logged in as a member."
+          }
+        },
+        "tags" : [ "my-tactic-controller" ]
+      }
+    },
+    "/api/v1/seasons" : {
+      "get" : {
+        "operationId" : "seasons",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "content",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "total_assault", "grand_assault" ]
+          }
+        }, {
+          "description" : "A boss key. An unknown key gives an empty list.",
+          "in" : "query",
+          "name" : "boss",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SeasonListResponse"
+                }
+              }
+            },
+            "description" : "The merged seasons that match every given filter, each once (spec 5 \"시즌\")."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`content` is not one of the codes."
+          }
+        },
+        "tags" : [ "base-data-controller" ]
+      }
+    },
+    "/api/v1/signup" : {
+      "get" : {
+        "operationId" : "signupStatus",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SignupStatusResponse"
+                }
+              }
+            },
+            "description" : "Whether sign-up is open, the terms version, and the login waiting in this session."
+          }
+        },
+        "tags" : [ "signup-controller" ]
+      },
+      "post" : {
+        "operationId" : "signUp",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SignUpRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MeResponse"
+                }
+              }
+            },
+            "description" : "Signed up, or agreed to the new terms, and logged in as the member."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `ageNotConfirmed` or `invalidDisplayName`. Without a `code`: the body is not readable."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `noPendingIdentity`. No login waits in this session, or it has expired."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `signupClosed` (the waiting login is dropped), or `csrf`."
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `termsVersionChanged` (read the state again) or `alreadyRegistered`."
+          }
+        },
+        "tags" : [ "signup-controller" ]
+      }
+    },
+    "/api/v1/students" : {
+      "get" : {
+        "operationId" : "students",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StudentListResponse"
+                }
+              }
+            },
+            "description" : "Every student."
+          }
+        },
+        "tags" : [ "base-data-controller" ]
+      }
+    },
+    "/api/v1/tactics" : {
+      "get" : {
+        "operationId" : "publicTactics",
+        "parameters" : [ {
+          "description" : "A boss key.",
+          "in" : "query",
+          "name" : "boss",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "content",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "total_assault", "grand_assault" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "terrain",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "street", "outdoor", "indoor" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "armorType",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "light", "heavy", "special", "elastic", "composite" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "difficulty",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "normal", "hard", "very_hard", "hardcore", "extreme", "insane", "torment", "lunatic" ]
+          }
+        }, {
+          "description" : "`studentId` or `studentId:grade`, repeated. All of them are in the tactic as the member's own, not as an assist. Grade 1 to 5 is the stars, 6 to 9 the unique weapon's 1 to 4.",
+          "in" : "query",
+          "name" : "include",
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            },
+            "maxItems" : 10
+          }
+        }, {
+          "description" : "Student ids, repeated. None of them is in the tactic, in any slot.",
+          "in" : "query",
+          "name" : "exclude",
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            },
+            "maxItems" : 20
+          }
+        }, {
+          "description" : "`studentId` or `studentId:grade`: the student borrowed as the assist.",
+          "in" : "query",
+          "name" : "assist",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "How every grade of `include` and `assist` compares.",
+          "in" : "query",
+          "name" : "gradeMatch",
+          "schema" : {
+            "type" : "string",
+            "default" : "atMost",
+            "enum" : [ "atMost", "exact", "atLeast" ]
+          }
+        }, {
+          "description" : "Parties with a student, at least.",
+          "in" : "query",
+          "name" : "minParties",
+          "schema" : {
+            "type" : "integer",
+            "maximum" : 20,
+            "minimum" : 1
+          }
+        }, {
+          "description" : "Parties with a student, at most.",
+          "in" : "query",
+          "name" : "maxParties",
+          "schema" : {
+            "type" : "integer",
+            "maximum" : 20,
+            "minimum" : 1
+          }
+        }, {
+          "in" : "query",
+          "name" : "sort",
+          "schema" : {
+            "type" : "string",
+            "default" : "recent",
+            "enum" : [ "recent", "likes" ]
+          }
+        }, {
+          "description" : "From 1.",
+          "in" : "query",
+          "name" : "page",
+          "schema" : {
+            "type" : "integer",
+            "default" : 1,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TacticListResponse"
+                }
+              }
+            },
+            "description" : "One page of 10 public tactics that match every filter given."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TacticProblem"
+                }
+              }
+            },
+            "description" : "`code`: `invalidPage` (the page is not a whole number of at least 1) or `invalidFilter` (another parameter is not valid, or names a student or boss that does not exist)."
+          }
+        },
+        "tags" : [ "tactic-list-controller" ]
+      },
+      "post" : {
+        "operationId" : "createTactic",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateTacticRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CreateTacticResponse"
+                }
+              }
+            },
+            "description" : "A private tactic with an empty document and revision 0. `Location` is its address."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TacticProblem"
+                }
+              }
+            },
+            "description" : "`code`: `tacticRejected`, with `errors`: the boss conditions break spec 6.5, or the body is not readable."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`. Not logged in as a member."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `csrf`."
+          }
+        },
+        "tags" : [ "tactic-controller" ]
+      }
+    },
+    "/api/v1/tactics/{publicId}" : {
+      "delete" : {
+        "operationId" : "deleteTactic",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "publicId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Deleted, with its party summary."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`. Not logged in as a member."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TacticProblem"
+                }
+              }
+            },
+            "description" : "`code`: `notAuthor` (the viewer may read the tactic but did not write it) or `csrf`."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TacticProblem"
+                }
+              }
+            },
+            "description" : "`code`: `tacticNotFound`."
+          }
+        },
+        "tags" : [ "tactic-controller" ]
+      },
+      "get" : {
+        "operationId" : "tactic",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "publicId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TacticResponse"
+                }
+              }
+            },
+            "description" : "The tactic, without its revision and draft."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TacticProblem"
+                }
+              }
+            },
+            "description" : "`code`: `tacticNotFound`. No such tactic, or one the viewer may not read."
+          }
+        },
+        "tags" : [ "tactic-controller" ]
+      },
+      "put" : {
+        "operationId" : "saveTactic",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "publicId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SaveTacticRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SaveTacticResponse"
+                }
+              }
+            },
+            "description" : "Saved: the new revision. The draft is emptied."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TacticProblem"
+                }
+              }
+            },
+            "description" : "`code`: `tacticRejected`, with `errors`: the content breaks spec 6.5, or the body is not readable."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`. Not logged in as a member."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TacticProblem"
+                }
+              }
+            },
+            "description" : "`code`: `notAuthor` (the viewer may read the tactic but did not write it) or `csrf`."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TacticProblem"
+                }
+              }
+            },
+            "description" : "`code`: `tacticNotFound`."
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TacticProblem"
+                }
+              }
+            },
+            "description" : "`code`: `revisionConflict`, with `currentRevision` when it is known. Read the tactic again."
+          }
+        },
+        "tags" : [ "tactic-controller" ]
+      }
+    },
+    "/api/v1/tactics/{publicId}/bookmark" : {
+      "delete" : {
+        "operationId" : "unbookmarkTactic",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "publicId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BookmarkResponse"
+                }
+              }
+            },
+            "description" : "The member's bookmark is gone, also when there was none."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`. Not logged in as a member."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `csrf`."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TacticProblem"
+                }
+              }
+            },
+            "description" : "`code`: `tacticNotFound`. No such tactic, or one the viewer may not read."
+          }
+        },
+        "tags" : [ "tactic-controller" ]
+      },
+      "put" : {
+        "operationId" : "bookmarkTactic",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "publicId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BookmarkResponse"
+                }
+              }
+            },
+            "description" : "The member bookmarked it, also when they did already (the first time is kept)."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`. Not logged in as a member."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `csrf`."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TacticProblem"
+                }
+              }
+            },
+            "description" : "`code`: `tacticNotFound`. No such tactic, or one the viewer may not read."
+          }
+        },
+        "tags" : [ "tactic-controller" ]
+      }
+    },
+    "/api/v1/tactics/{publicId}/draft" : {
+      "put" : {
+        "operationId" : "saveTacticDraft",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "publicId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SaveDraftRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SaveDraftResponse"
+                }
+              }
+            },
+            "description" : "The draft is kept, and the revision raised."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TacticProblem"
+                }
+              }
+            },
+            "description" : "`code`: `draftRejected`, with `errors`: the draft is not an object, too large, holds forbidden text or a number that would not read back, or the body is not readable."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`. Not logged in as a member."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TacticProblem"
+                }
+              }
+            },
+            "description" : "`code`: `notAuthor` (the viewer may read the tactic but did not write it) or `csrf`."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TacticProblem"
+                }
+              }
+            },
+            "description" : "`code`: `tacticNotFound`."
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TacticProblem"
+                }
+              }
+            },
+            "description" : "`code`: `revisionConflict`, with `currentRevision` when it is known. Read the tactic again."
+          }
+        },
+        "tags" : [ "tactic-controller" ]
+      }
+    },
+    "/api/v1/tactics/{publicId}/edit" : {
+      "get" : {
+        "operationId" : "tacticForEdit",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "publicId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TacticEditResponse"
+                }
+              }
+            },
+            "description" : "For the author: the revision, the saved content and the draft, from one row."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`. Not logged in as a member."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TacticProblem"
+                }
+              }
+            },
+            "description" : "`code`: `notAuthor`. The viewer may read the tactic but did not write it."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TacticProblem"
+                }
+              }
+            },
+            "description" : "`code`: `tacticNotFound`."
+          }
+        },
+        "tags" : [ "tactic-controller" ]
+      }
+    },
+    "/api/v1/tactics/{publicId}/fork" : {
+      "post" : {
+        "operationId" : "forkTactic",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "publicId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CreateTacticResponse"
+                }
+              }
+            },
+            "description" : "A private copy for the member, revision 0, with this tactic as its original. `Location` is its address; the screen opens its editor."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`. Not logged in as a member."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TacticProblem"
+                }
+              }
+            },
+            "description" : "`code`: `tacticHidden` (the viewer may read the tactic, as its author or an admin, but it is hidden) or `csrf`."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TacticProblem"
+                }
+              }
+            },
+            "description" : "`code`: `tacticNotFound`. No such tactic, or one the viewer may not read."
+          }
+        },
+        "tags" : [ "tactic-controller" ]
+      }
+    },
+    "/api/v1/tactics/{publicId}/like" : {
+      "delete" : {
+        "operationId" : "unlikeTactic",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "publicId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LikeResponse"
+                }
+              }
+            },
+            "description" : "The member's like is gone, also when there was none. The tactic's like count after it."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`. Not logged in as a member."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `csrf`."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TacticProblem"
+                }
+              }
+            },
+            "description" : "`code`: `tacticNotFound`. No such tactic, or one the viewer may not read."
+          }
+        },
+        "tags" : [ "tactic-controller" ]
+      },
+      "put" : {
+        "operationId" : "likeTactic",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "publicId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LikeResponse"
+                }
+              }
+            },
+            "description" : "The member likes it, also when they did already. The tactic's like count after it."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`. Not logged in as a member."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `csrf`."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TacticProblem"
+                }
+              }
+            },
+            "description" : "`code`: `tacticNotFound`. No such tactic, or one the viewer may not read."
+          }
+        },
+        "tags" : [ "tactic-controller" ]
+      }
+    },
+    "/api/v1/tactics/{publicId}/visibility" : {
+      "patch" : {
+        "operationId" : "changeTacticVisibility",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "publicId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ChangeVisibilityRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/VisibilityResponse"
+                }
+              }
+            },
+            "description" : "The new visibility and the first publish time. The revision and `updatedAt` stay."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TacticProblem"
+                }
+              }
+            },
+            "description" : "`code`: `tacticRejected`, with `errors`: `publishConditionUnmet` when the visibility is not `private` and the saved content has no title or no student, or the body is not readable."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`. Not logged in as a member."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TacticProblem"
+                }
+              }
+            },
+            "description" : "`code`: `notAuthor` (the viewer may read the tactic but did not write it) or `csrf`."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TacticProblem"
+                }
+              }
+            },
+            "description" : "`code`: `tacticNotFound`."
+          }
+        },
+        "tags" : [ "tactic-controller" ]
+      }
+    }
+  },
+  "components" : {
+    "schemas" : {
+      "AdminSettingsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "signupOpen" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "signupOpen" ]
+      },
+      "AutoTiming" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : "string",
+            "const" : "auto"
+          }
+        },
+        "required" : [ "type" ]
+      },
+      "BasicBlock" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "studentId" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "target" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/Target"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "type" : {
+            "type" : "string",
+            "const" : "basic"
+          },
+          "variant" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "id", "studentId", "type" ]
+      },
+      "Block" : {
+        "discriminator" : {
+          "mapping" : {
+            "basic" : "#/components/schemas/BasicBlock",
+            "custom" : "#/components/schemas/CustomBlock",
+            "ex" : "#/components/schemas/ExBlock",
+            "gimmick" : "#/components/schemas/GimmickBlock"
+          },
+          "propertyName" : "type"
+        },
+        "oneOf" : [ {
+          "$ref" : "#/components/schemas/BasicBlock"
+        }, {
+          "$ref" : "#/components/schemas/CustomBlock"
+        }, {
+          "$ref" : "#/components/schemas/ExBlock"
+        }, {
+          "$ref" : "#/components/schemas/GimmickBlock"
+        } ]
+      },
+      "BookmarkResponse" : {
+        "type" : "object",
+        "properties" : {
+          "bookmarked" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "bookmarked" ]
+      },
+      "BossListResponse" : {
+        "type" : "object",
+        "properties" : {
+          "bosses" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BossResponse"
+            }
+          }
+        },
+        "required" : [ "bosses" ]
+      },
+      "BossResponse" : {
+        "type" : "object",
+        "properties" : {
+          "armorType" : {
+            "type" : "string",
+            "enum" : [ "light", "heavy", "special", "elastic", "composite" ]
+          },
+          "bannerUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "key" : {
+            "type" : "string"
+          },
+          "maxDifficultyGlobal" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "normal", "hard", "very_hard", "hardcore", "extreme", "insane", "torment", "lunatic", null ]
+          },
+          "maxDifficultyJp" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "normal", "hard", "very_hard", "hardcore", "extreme", "insane", "torment", "lunatic", null ]
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "subArmorType" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "light", "heavy", "special", "elastic", "composite", null ]
+          },
+          "supportsGrandAssault" : {
+            "type" : "boolean"
+          },
+          "supportsTotalAssault" : {
+            "type" : "boolean"
+          },
+          "terrains" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "street", "outdoor", "indoor" ]
+            }
+          }
+        },
+        "required" : [ "armorType", "key", "name", "supportsGrandAssault", "supportsTotalAssault", "terrains" ]
+      },
+      "BossTarget" : {
+        "type" : "object",
+        "properties" : {
+          "kind" : {
+            "type" : "string",
+            "const" : "boss"
+          }
+        },
+        "required" : [ "kind" ]
+      },
+      "CardStep" : {
+        "type" : "object",
+        "properties" : {
+          "blocks" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Block"
+            }
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string",
+            "const" : "card"
+          },
+          "memo" : {
+            "type" : [ "string", "null" ]
+          },
+          "timing" : {
+            "$ref" : "#/components/schemas/Timing"
+          }
+        },
+        "required" : [ "blocks", "id", "kind", "timing" ]
+      },
+      "ChangeVisibilityRequest" : {
+        "type" : "object",
+        "properties" : {
+          "visibility" : {
+            "type" : "string",
+            "enum" : [ "private", "link", "public" ]
+          }
+        },
+        "required" : [ "visibility" ]
+      },
+      "CostTiming" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : "string",
+            "const" : "cost"
+          },
+          "value" : {
+            "type" : "number"
+          }
+        },
+        "required" : [ "type", "value" ]
+      },
+      "CreateTacticRequest" : {
+        "type" : "object",
+        "properties" : {
+          "armorType" : {
+            "type" : "string",
+            "enum" : [ "light", "heavy", "special", "elastic", "composite" ]
+          },
+          "bossKey" : {
+            "type" : "string"
+          },
+          "content" : {
+            "type" : "string",
+            "enum" : [ "total_assault", "grand_assault" ]
+          },
+          "difficulty" : {
+            "type" : "string",
+            "enum" : [ "normal", "hard", "very_hard", "hardcore", "extreme", "insane", "torment", "lunatic" ]
+          },
+          "terrain" : {
+            "type" : "string",
+            "enum" : [ "street", "outdoor", "indoor" ]
+          }
+        },
+        "required" : [ "armorType", "bossKey", "content", "difficulty", "terrain" ]
+      },
+      "CreateTacticResponse" : {
+        "type" : "object",
+        "properties" : {
+          "publicId" : {
+            "type" : "string"
+          },
+          "revision" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "publicId", "revision" ]
+      },
+      "CustomBlock" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string",
+            "const" : "custom"
+          }
+        },
+        "required" : [ "id", "label", "type" ]
+      },
+      "CustomTarget" : {
+        "type" : "object",
+        "properties" : {
+          "kind" : {
+            "type" : "string",
+            "const" : "custom"
+          },
+          "label" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "kind", "label" ]
+      },
+      "DividerStep" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string",
+            "const" : "divider"
+          },
+          "label" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "kind", "label" ]
+      },
+      "ExBlock" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "studentId" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "target" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/Target"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "type" : {
+            "type" : "string",
+            "const" : "ex"
+          },
+          "variant" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "id", "studentId", "type" ]
+      },
+      "GimmickBlock" : {
+        "type" : "object",
+        "properties" : {
+          "gimmickId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string",
+            "const" : "gimmick"
+          }
+        },
+        "required" : [ "gimmickId", "id", "type" ]
+      },
+      "GimmickListResponse" : {
+        "type" : "object",
+        "properties" : {
+          "gimmicks" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/GimmickResponse"
+            }
+          }
+        },
+        "required" : [ "gimmicks" ]
+      },
+      "GimmickResponse" : {
+        "type" : "object",
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          },
+          "arrowBefore" : {
+            "type" : "boolean"
+          },
+          "category" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "groggy_gauge", "hp_phase", "field_object", "periodic_pattern", "stack", "position", "target_limit", null ]
+          },
+          "displayOrder" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "playerAction" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "active", "arrowBefore", "displayOrder", "id", "name", "playerAction" ]
+      },
+      "GimmickTarget" : {
+        "type" : "object",
+        "properties" : {
+          "gimmickId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "kind" : {
+            "type" : "string",
+            "const" : "gimmick"
+          }
+        },
+        "required" : [ "gimmickId", "kind" ]
+      },
+      "HealthResponse" : {
+        "type" : "object",
+        "properties" : {
+          "app" : {
+            "type" : "string"
+          },
+          "databaseConnected" : {
+            "type" : "boolean"
+          },
+          "migrationVersion" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "app", "databaseConnected" ]
+      },
+      "IconsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "role" : {
+            "$ref" : "#/components/schemas/RoleIcons"
+          },
+          "terrain" : {
+            "$ref" : "#/components/schemas/TerrainIcons"
+          },
+          "type" : {
+            "$ref" : "#/components/schemas/TypeIcons"
+          }
+        },
+        "required" : [ "role", "terrain", "type" ]
+      },
+      "IdentityResponse" : {
+        "type" : "object",
+        "properties" : {
+          "provider" : {
+            "type" : "string",
+            "enum" : [ "google", "discord" ]
+          }
+        },
+        "required" : [ "provider" ]
+      },
+      "ImmediateTiming" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : "string",
+            "const" : "immediate"
+          }
+        },
+        "required" : [ "type" ]
+      },
+      "JsonNode" : {
+        "type" : "object",
+        "additionalProperties" : true
+      },
+      "LikeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "likeCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "liked" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "likeCount", "liked" ]
+      },
+      "MeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "displayName" : {
+            "type" : "string"
+          },
+          "identities" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/IdentityResponse"
+            }
+          },
+          "joinedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "role" : {
+            "type" : "string",
+            "enum" : [ "member", "admin" ]
+          }
+        },
+        "required" : [ "displayName", "identities", "joinedAt", "role" ]
+      },
+      "Member" : {
+        "type" : "object",
+        "properties" : {
+          "assist" : {
+            "type" : "boolean"
+          },
+          "slot" : {
+            "type" : "string",
+            "enum" : [ "striker1", "striker2", "striker3", "striker4", "special1", "special2" ]
+          },
+          "spec" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/MemberSpec"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "studentId" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "assist", "slot", "studentId" ]
+      },
+      "MemberSpec" : {
+        "type" : "object",
+        "properties" : {
+          "bondRank" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "equipmentTiers" : {
+            "type" : [ "array", "null" ],
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          },
+          "potential" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/Potential"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "skills" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/SkillLevels"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "star" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "uniqueItemTier" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "weaponLevel" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "weaponStar" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          }
+        }
+      },
+      "MyTacticBoss" : {
+        "type" : "object",
+        "properties" : {
+          "key" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "key", "name" ]
+      },
+      "MyTacticItem" : {
+        "type" : "object",
+        "properties" : {
+          "armorType" : {
+            "type" : "string",
+            "enum" : [ "light", "heavy", "special", "elastic", "composite" ]
+          },
+          "boss" : {
+            "$ref" : "#/components/schemas/MyTacticBoss"
+          },
+          "content" : {
+            "type" : "string",
+            "enum" : [ "total_assault", "grand_assault" ]
+          },
+          "difficulty" : {
+            "type" : "string",
+            "enum" : [ "normal", "hard", "very_hard", "hardcore", "extreme", "insane", "torment", "lunatic" ]
+          },
+          "hasDraft" : {
+            "type" : "boolean"
+          },
+          "hidden" : {
+            "type" : "boolean"
+          },
+          "publicId" : {
+            "type" : "string"
+          },
+          "terrain" : {
+            "type" : "string",
+            "enum" : [ "street", "outdoor", "indoor" ]
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "visibility" : {
+            "type" : "string",
+            "enum" : [ "private", "link", "public" ]
+          }
+        },
+        "required" : [ "armorType", "boss", "content", "difficulty", "hasDraft", "hidden", "publicId", "terrain", "title", "updatedAt", "visibility" ]
+      },
+      "MyTacticListResponse" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MyTacticItem"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "items", "page", "totalCount", "totalPages" ]
+      },
+      "NoneTiming" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : "string",
+            "const" : "none"
+          }
+        },
+        "required" : [ "type" ]
+      },
+      "Party" : {
+        "type" : "object",
+        "properties" : {
+          "members" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Member"
+            }
+          },
+          "name" : {
+            "type" : [ "string", "null" ]
+          },
+          "startHp" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/StartHp"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "startSkills" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          },
+          "steps" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Step"
+            }
+          }
+        },
+        "required" : [ "members", "startSkills", "steps" ]
+      },
+      "PendingIdentityResponse" : {
+        "type" : "object",
+        "properties" : {
+          "provider" : {
+            "type" : "string",
+            "enum" : [ "google", "discord" ]
+          },
+          "reason" : {
+            "type" : "string",
+            "enum" : [ "signup", "reconsent" ]
+          }
+        },
+        "required" : [ "provider", "reason" ]
+      },
+      "Potential" : {
+        "type" : "object",
+        "properties" : {
+          "attack" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "healing" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "maxHp" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          }
+        }
+      },
+      "ProblemDetail" : {
+        "type" : "object",
+        "properties" : {
+          "detail" : {
+            "type" : "string"
+          },
+          "instance" : {
+            "type" : "string",
+            "format" : "uri"
+          },
+          "properties" : {
+            "type" : "object",
+            "additionalProperties" : { }
+          },
+          "status" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string",
+            "format" : "uri"
+          }
+        }
+      },
+      "RoleIcons" : {
+        "type" : "object",
+        "properties" : {
+          "special" : {
+            "type" : [ "string", "null" ]
+          },
+          "striker" : {
+            "type" : [ "string", "null" ]
+          }
+        }
+      },
+      "SaveDraftRequest" : {
+        "type" : "object",
+        "properties" : {
+          "draft" : {
+            "$ref" : "#/components/schemas/JsonNode"
+          },
+          "revision" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "draft", "revision" ]
+      },
+      "SaveDraftResponse" : {
+        "type" : "object",
+        "properties" : {
+          "draftSavedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "revision" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "draftSavedAt", "revision" ]
+      },
+      "SaveTacticRequest" : {
+        "type" : "object",
+        "properties" : {
+          "revision" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "tactic" : {
+            "$ref" : "#/components/schemas/TacticContent"
+          }
+        },
+        "required" : [ "revision", "tactic" ]
+      },
+      "SaveTacticResponse" : {
+        "type" : "object",
+        "properties" : {
+          "revision" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "revision", "updatedAt" ]
+      },
+      "SeasonArmorTypeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "armorType" : {
+            "type" : "string",
+            "enum" : [ "light", "heavy", "special", "elastic", "composite" ]
+          },
+          "openDifficulty" : {
+            "type" : "string",
+            "enum" : [ "normal", "hard", "very_hard", "hardcore", "extreme", "insane", "torment", "lunatic" ]
+          }
+        },
+        "required" : [ "armorType", "openDifficulty" ]
+      },
+      "SeasonListResponse" : {
+        "type" : "object",
+        "properties" : {
+          "seasons" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SeasonResponse"
+            }
+          }
+        },
+        "required" : [ "seasons" ]
+      },
+      "SeasonResponse" : {
+        "type" : "object",
+        "properties" : {
+          "armorTypes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SeasonArmorTypeResponse"
+            }
+          },
+          "bossKey" : {
+            "type" : "string"
+          },
+          "content" : {
+            "type" : "string",
+            "enum" : [ "total_assault", "grand_assault" ]
+          },
+          "global" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/SeasonRunResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "jp" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/SeasonRunResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "terrain" : {
+            "type" : "string",
+            "enum" : [ "street", "outdoor", "indoor" ]
+          }
+        },
+        "required" : [ "armorTypes", "bossKey", "content", "id", "terrain" ]
+      },
+      "SeasonRunResponse" : {
+        "type" : "object",
+        "properties" : {
+          "display" : {
+            "type" : "string"
+          },
+          "endsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "display", "endsAt", "startsAt" ]
+      },
+      "SignUpRequest" : {
+        "type" : "object",
+        "properties" : {
+          "ageConfirmed" : {
+            "type" : [ "boolean", "null" ]
+          },
+          "displayName" : {
+            "type" : [ "string", "null" ]
+          },
+          "termsVersion" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "termsVersion" ]
+      },
+      "SignupStatusResponse" : {
+        "type" : "object",
+        "properties" : {
+          "pending" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/PendingIdentityResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "signupOpen" : {
+            "type" : "boolean"
+          },
+          "termsVersion" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "signupOpen", "termsVersion" ]
+      },
+      "SkillLevels" : {
+        "type" : "object",
+        "properties" : {
+          "basic" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "enhanced" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "ex" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "sub" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          }
+        }
+      },
+      "StartHp" : {
+        "type" : "object",
+        "properties" : {
+          "unit" : {
+            "type" : "string",
+            "enum" : [ "man", "bar" ]
+          },
+          "value" : {
+            "type" : "number"
+          }
+        },
+        "required" : [ "unit", "value" ]
+      },
+      "Step" : {
+        "discriminator" : {
+          "mapping" : {
+            "card" : "#/components/schemas/CardStep",
+            "divider" : "#/components/schemas/DividerStep"
+          },
+          "propertyName" : "kind"
+        },
+        "oneOf" : [ {
+          "$ref" : "#/components/schemas/CardStep"
+        }, {
+          "$ref" : "#/components/schemas/DividerStep"
+        } ]
+      },
+      "StudentListResponse" : {
+        "type" : "object",
+        "properties" : {
+          "students" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StudentResponse"
+            }
+          }
+        },
+        "required" : [ "students" ]
+      },
+      "StudentResponse" : {
+        "type" : "object",
+        "properties" : {
+          "aliases" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "attackType" : {
+            "type" : "string",
+            "enum" : [ "explosion", "pierce", "mystic", "sonic" ]
+          },
+          "defenseType" : {
+            "type" : "string",
+            "enum" : [ "light", "heavy", "special", "elastic", "composite" ]
+          },
+          "formNo" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "imageUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "releasedGlobal" : {
+            "type" : "boolean"
+          },
+          "releasedJp" : {
+            "type" : "boolean"
+          },
+          "role" : {
+            "type" : "string",
+            "enum" : [ "striker", "special" ]
+          },
+          "tacticRole" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "dealer", "tanker", "healer", "supporter", "vehicle", null ]
+          }
+        },
+        "required" : [ "aliases", "attackType", "defenseType", "id", "name", "releasedGlobal", "releasedJp", "role" ]
+      },
+      "StudentTarget" : {
+        "type" : "object",
+        "properties" : {
+          "kind" : {
+            "type" : "string",
+            "const" : "student"
+          },
+          "studentId" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "kind", "studentId" ]
+      },
+      "TacticAuthor" : {
+        "type" : "object",
+        "properties" : {
+          "displayName" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "displayName" ]
+      },
+      "TacticBoss" : {
+        "type" : "object",
+        "properties" : {
+          "armorType" : {
+            "type" : "string",
+            "enum" : [ "light", "heavy", "special", "elastic", "composite" ]
+          },
+          "key" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "subArmorType" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "light", "heavy", "special", "elastic", "composite", null ]
+          }
+        },
+        "required" : [ "armorType", "key", "name" ]
+      },
+      "TacticContent" : {
+        "type" : "object",
+        "properties" : {
+          "armorType" : {
+            "type" : "string",
+            "enum" : [ "light", "heavy", "special", "elastic", "composite" ]
+          },
+          "bossKey" : {
+            "type" : "string"
+          },
+          "clearTimeMs" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "content" : {
+            "type" : "string",
+            "enum" : [ "total_assault", "grand_assault" ]
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "difficulty" : {
+            "type" : "string",
+            "enum" : [ "normal", "hard", "very_hard", "hardcore", "extreme", "insane", "torment", "lunatic" ]
+          },
+          "document" : {
+            "$ref" : "#/components/schemas/TacticDocument"
+          },
+          "originalAuthor" : {
+            "type" : [ "string", "null" ]
+          },
+          "score" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "seasonId" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "terrain" : {
+            "type" : "string",
+            "enum" : [ "street", "outdoor", "indoor" ]
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "videoUrl" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "armorType", "bossKey", "content", "description", "difficulty", "document", "terrain", "title" ]
+      },
+      "TacticDocument" : {
+        "type" : "object",
+        "properties" : {
+          "parties" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Party"
+            }
+          },
+          "schemaVersion" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "parties", "schemaVersion" ]
+      },
+      "TacticEditResponse" : {
+        "type" : "object",
+        "properties" : {
+          "draft" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/JsonNode"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "draftSavedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "hidden" : {
+            "type" : "boolean"
+          },
+          "publicId" : {
+            "type" : "string"
+          },
+          "revision" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "tactic" : {
+            "$ref" : "#/components/schemas/TacticContent"
+          },
+          "visibility" : {
+            "type" : "string",
+            "enum" : [ "private", "link", "public" ]
+          }
+        },
+        "required" : [ "hidden", "publicId", "revision", "tactic", "visibility" ]
+      },
+      "TacticError" : {
+        "type" : "object",
+        "properties" : {
+          "path" : {
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : "string",
+            "enum" : [ "unknownKind", "unsupportedSchemaVersion", "unknownStudent", "unknownGimmick", "gimmickOfOtherBoss", "startSkillNotMember", "multipleAssists", "studentTwiceInParty", "studentInTwoParties", "tooManyStartSkills", "duplicateStartSkill", "unknownBoss", "contentNotForBoss", "terrainNotForBoss", "armorTypeNotBossArmor", "difficultyTooHigh", "bossNotReleased", "unknownSeason", "seasonMismatch", "seasonNotRepresentative", "tooLarge", "tooLong", "tooMany", "invalidVideoUrl", "invalidText", "numberOutOfRange", "invalidId", "duplicateId", "unknownProperty", "invalidValue", "duplicateProperty", "duplicateSlot", "invalidTimeRemaining", "publishConditionUnmet", "malformedJson" ]
+          }
+        },
+        "required" : [ "path", "reason" ]
+      },
+      "TacticForkedFrom" : {
+        "type" : "object",
+        "properties" : {
+          "available" : {
+            "type" : "boolean"
+          },
+          "publicId" : {
+            "type" : [ "string", "null" ]
+          },
+          "title" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "available" ]
+      },
+      "TacticGimmick" : {
+        "type" : "object",
+        "properties" : {
+          "arrowBefore" : {
+            "type" : "boolean"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "playerAction" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "arrowBefore", "id", "name", "playerAction" ]
+      },
+      "TacticListCard" : {
+        "type" : "object",
+        "properties" : {
+          "blocks" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Block"
+            }
+          },
+          "timing" : {
+            "$ref" : "#/components/schemas/Timing"
+          }
+        },
+        "required" : [ "blocks", "timing" ]
+      },
+      "TacticListItem" : {
+        "type" : "object",
+        "properties" : {
+          "armorType" : {
+            "type" : "string",
+            "enum" : [ "light", "heavy", "special", "elastic", "composite" ]
+          },
+          "author" : {
+            "$ref" : "#/components/schemas/TacticAuthor"
+          },
+          "boss" : {
+            "$ref" : "#/components/schemas/MyTacticBoss"
+          },
+          "content" : {
+            "type" : "string",
+            "enum" : [ "total_assault", "grand_assault" ]
+          },
+          "difficulty" : {
+            "type" : "string",
+            "enum" : [ "normal", "hard", "very_hard", "hardcore", "extreme", "insane", "torment", "lunatic" ]
+          },
+          "firstCard" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/TacticListCard"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "gimmicks" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TacticGimmick"
+            }
+          },
+          "likeCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "members" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TacticListMember"
+            }
+          },
+          "publicId" : {
+            "type" : "string"
+          },
+          "publishedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "students" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TacticStudent"
+            }
+          },
+          "terrain" : {
+            "type" : "string",
+            "enum" : [ "street", "outdoor", "indoor" ]
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "armorType", "author", "boss", "content", "difficulty", "gimmicks", "likeCount", "members", "publicId", "students", "terrain", "title" ]
+      },
+      "TacticListMember" : {
+        "type" : "object",
+        "properties" : {
+          "assist" : {
+            "type" : "boolean"
+          },
+          "slot" : {
+            "type" : "string",
+            "enum" : [ "striker1", "striker2", "striker3", "striker4", "special1", "special2" ]
+          },
+          "studentId" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "assist", "slot", "studentId" ]
+      },
+      "TacticListResponse" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TacticListItem"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "items", "page", "totalCount", "totalPages" ]
+      },
+      "TacticProblem" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "currentRevision" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "detail" : {
+            "type" : "string"
+          },
+          "errors" : {
+            "type" : [ "array", "null" ],
+            "items" : {
+              "$ref" : "#/components/schemas/TacticError"
+            }
+          },
+          "status" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "detail", "status", "title" ]
+      },
+      "TacticResponse" : {
+        "type" : "object",
+        "properties" : {
+          "author" : {
+            "$ref" : "#/components/schemas/TacticAuthor"
+          },
+          "bookmarked" : {
+            "type" : "boolean"
+          },
+          "boss" : {
+            "$ref" : "#/components/schemas/TacticBoss"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "forkedFrom" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/TacticForkedFrom"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "gimmicks" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TacticGimmick"
+            }
+          },
+          "hidden" : {
+            "type" : "boolean"
+          },
+          "isFork" : {
+            "type" : "boolean"
+          },
+          "likeCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "liked" : {
+            "type" : "boolean"
+          },
+          "mine" : {
+            "type" : "boolean"
+          },
+          "publicId" : {
+            "type" : "string"
+          },
+          "publishedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "season" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/TacticSeason"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "students" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TacticStudent"
+            }
+          },
+          "tactic" : {
+            "$ref" : "#/components/schemas/TacticContent"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "visibility" : {
+            "type" : "string",
+            "enum" : [ "private", "link", "public" ]
+          }
+        },
+        "required" : [ "author", "bookmarked", "boss", "createdAt", "gimmicks", "hidden", "isFork", "likeCount", "liked", "mine", "publicId", "students", "tactic", "updatedAt", "visibility" ]
+      },
+      "TacticSeason" : {
+        "type" : "object",
+        "properties" : {
+          "globalDisplay" : {
+            "type" : [ "string", "null" ]
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "jpDisplay" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "id" ]
+      },
+      "TacticStudent" : {
+        "type" : "object",
+        "properties" : {
+          "formNo" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "imageUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "tacticRole" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "dealer", "tanker", "healer", "supporter", "vehicle", null ]
+          }
+        },
+        "required" : [ "id", "name" ]
+      },
+      "Target" : {
+        "discriminator" : {
+          "mapping" : {
+            "boss" : "#/components/schemas/BossTarget",
+            "custom" : "#/components/schemas/CustomTarget",
+            "gimmick" : "#/components/schemas/GimmickTarget",
+            "student" : "#/components/schemas/StudentTarget"
+          },
+          "propertyName" : "kind"
+        },
+        "oneOf" : [ {
+          "$ref" : "#/components/schemas/BossTarget"
+        }, {
+          "$ref" : "#/components/schemas/CustomTarget"
+        }, {
+          "$ref" : "#/components/schemas/GimmickTarget"
+        }, {
+          "$ref" : "#/components/schemas/StudentTarget"
+        } ]
+      },
+      "TerrainIcons" : {
+        "type" : "object",
+        "properties" : {
+          "indoor" : {
+            "type" : [ "string", "null" ]
+          },
+          "outdoor" : {
+            "type" : [ "string", "null" ]
+          },
+          "street" : {
+            "type" : [ "string", "null" ]
+          }
+        }
+      },
+      "TimeRemainingTiming" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : "string",
+            "const" : "timeRemaining"
+          },
+          "value" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "type", "value" ]
+      },
+      "Timing" : {
+        "discriminator" : {
+          "mapping" : {
+            "auto" : "#/components/schemas/AutoTiming",
+            "cost" : "#/components/schemas/CostTiming",
+            "immediate" : "#/components/schemas/ImmediateTiming",
+            "none" : "#/components/schemas/NoneTiming",
+            "timeRemaining" : "#/components/schemas/TimeRemainingTiming"
+          },
+          "propertyName" : "type"
+        },
+        "oneOf" : [ {
+          "$ref" : "#/components/schemas/AutoTiming"
+        }, {
+          "$ref" : "#/components/schemas/CostTiming"
+        }, {
+          "$ref" : "#/components/schemas/ImmediateTiming"
+        }, {
+          "$ref" : "#/components/schemas/NoneTiming"
+        }, {
+          "$ref" : "#/components/schemas/TimeRemainingTiming"
+        } ]
+      },
+      "TypeIcons" : {
+        "type" : "object",
+        "properties" : {
+          "attack" : {
+            "type" : [ "string", "null" ]
+          },
+          "defense" : {
+            "type" : [ "string", "null" ]
+          }
+        }
+      },
+      "UpdateMeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "displayName" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "displayName" ]
+      },
+      "VisibilityResponse" : {
+        "type" : "object",
+        "properties" : {
+          "publishedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "visibility" : {
+            "type" : "string",
+            "enum" : [ "private", "link", "public" ]
+          }
+        },
+        "required" : [ "visibility" ]
+      }
+    }
+  }
+}

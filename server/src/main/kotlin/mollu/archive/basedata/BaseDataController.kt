@@ -1,0 +1,205 @@
+package mollu.archive.basedata
+
+import io.swagger.v3.oas.annotations.Parameter
+import io.swagger.v3.oas.annotations.media.Schema
+import io.swagger.v3.oas.annotations.responses.ApiResponse
+import mollu.archive.assets.AssetPrefixes
+import mollu.archive.assets.AssetTakedown
+import mollu.archive.assets.AssetsProperties
+import mollu.archive.jooq.tables.references.BOSSES
+import mollu.archive.jooq.tables.references.BOSS_TERRAINS
+import mollu.archive.jooq.tables.references.SEASONS
+import mollu.archive.jooq.tables.references.SEASON_ARMOR_TYPES
+import mollu.archive.jooq.tables.references.STUDENTS
+import mollu.archive.jooq.tables.references.STUDENT_ALIASES
+import org.jooq.Condition
+import org.jooq.DSLContext
+import org.jooq.impl.DSL
+import org.springframework.http.HttpStatus
+import org.springframework.http.ProblemDetail
+import org.springframework.transaction.annotation.Isolation
+import org.springframework.transaction.annotation.Transactional
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
+import org.springframework.web.bind.annotation.RestController
+import org.springframework.web.server.ResponseStatusException
+import io.swagger.v3.oas.annotations.media.Content as MediaContent
+
+/**
+ * The base data lists (plan step 3, section 6). Anyone may read them. Rows marked missing from
+ * the source and rows entered by hand are included.
+ */
+@RestController
+@RequestMapping("/api/v1")
+class BaseDataController(
+    private val dsl: DSLContext,
+    private val assets: AssetsProperties,
+) {
+    @GetMapping("/students")
+    @ApiResponse(
+        responseCode = "200",
+        description = "Every student.",
+        content = [MediaContent(schema = Schema(implementation = StudentListResponse::class))],
+    )
+    // Two statements (aliases, then students): one snapshot, as for the bosses below.
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    fun students(): StudentListResponse {
+        val aliases =
+            dsl
+                .select(STUDENT_ALIASES.STUDENT_ID, STUDENT_ALIASES.ALIAS)
+                .from(STUDENT_ALIASES)
+                .where(STUDENT_ALIASES.ENABLED.isTrue)
+                .orderBy(STUDENT_ALIASES.ALIAS.asc())
+                .fetch()
+                .groupBy({ it.value1()!! }, { it.value2()!! })
+        return StudentListResponse(
+            dsl.selectFrom(STUDENTS).orderBy(STUDENTS.ID.asc()).fetch().map { r ->
+                StudentResponse(
+                    id = r.id!!,
+                    name = r.name!!,
+                    role = code(r.role),
+                    attackType = code(r.attackType),
+                    defenseType = code(r.defenseType),
+                    tacticRole = r.tacticRole?.let { code<TacticRole>(it) },
+                    releasedJp = r.releasedJp!!,
+                    releasedGlobal = r.releasedGlobal!!,
+                    imageUrl = assets.urlOf(r.imageKey),
+                    formNo = r.formNo?.toInt(),
+                    aliases = aliases[r.id].orEmpty(),
+                )
+            },
+        )
+    }
+
+    @GetMapping("/bosses")
+    @ApiResponse(
+        responseCode = "200",
+        description = "Every boss.",
+        content = [MediaContent(schema = Schema(implementation = BossListResponse::class))],
+    )
+    // Three statements (terrains, the takedown flag, then bosses): one snapshot, so an import that
+    // commits in between cannot pair a boss with the wrong terrains. Read-only REPEATABLE READ never
+    // fails to serialize.
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    fun bosses(): BossListResponse {
+        val terrains =
+            dsl
+                .selectFrom(BOSS_TERRAINS)
+                .fetch()
+                .groupBy({ it.bossKey!! }, { code<Terrain>(it.terrain) })
+        // A takedown flag on bosses/banner/ hides every banner (step 11e), as GET /icons does per kind.
+        val bannersTakenDown = AssetTakedown.isTakenDown(dsl, AssetPrefixes.BOSS_BANNER)
+        return BossListResponse(
+            dsl
+                .selectFrom(BOSSES)
+                .orderBy(BOSSES.EXTERNAL_ID.asc().nullsLast(), BOSSES.KEY.asc())
+                .fetch()
+                .map { r ->
+                    BossResponse(
+                        key = r.key!!,
+                        name = r.name!!,
+                        supportsTotalAssault = r.supportsTotalAssault!!,
+                        supportsGrandAssault = r.supportsGrandAssault!!,
+                        armorType = code(r.armorType),
+                        subArmorType = r.subArmorType?.let { code<ArmorType>(it) },
+                        terrains = terrains[r.key].orEmpty().sorted(),
+                        maxDifficultyJp = r.maxDifficultyJp?.let { code<Difficulty>(it) },
+                        maxDifficultyGlobal = r.maxDifficultyGlobal?.let { code<Difficulty>(it) },
+                        bannerUrl = if (bannersTakenDown || r.bannerTakenDown!!) null else assets.urlOf(r.bannerKey),
+                    )
+                },
+        )
+    }
+
+    @GetMapping("/seasons")
+    @ApiResponse(
+        responseCode = "200",
+        description = "The merged seasons that match every given filter, each once (spec 5 \"시즌\").",
+        content = [MediaContent(schema = Schema(implementation = SeasonListResponse::class))],
+    )
+    @ApiResponse(
+        responseCode = "400",
+        description = "`content` is not one of the codes.",
+        content = [
+            MediaContent(
+                mediaType = "application/problem+json",
+                schema = Schema(implementation = ProblemDetail::class),
+            ),
+        ],
+    )
+    // Armor types, then seasons: one snapshot, as in bosses().
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    fun seasons(
+        @Parameter(schema = Schema(allowableValues = ["total_assault", "grand_assault"]))
+        @RequestParam(required = false)
+        content: String?,
+        @Parameter(description = "A boss key. An unknown key gives an empty list.")
+        @RequestParam(required = false)
+        boss: String?,
+    ): SeasonListResponse {
+        // The rows that represent a merged season: every row but a global one with a partner.
+        var filter: Condition = SEASONS.JP_SEASON_ID.isNull
+        content?.let { filter = filter.and(SEASONS.CONTENT.eq(parse("content", it, Content::fromCode).code)) }
+        boss?.let { filter = filter.and(SEASONS.BOSS_KEY.eq(it)) }
+
+        val armorTypes =
+            dsl
+                .selectFrom(SEASON_ARMOR_TYPES)
+                .where(SEASON_ARMOR_TYPES.SEASON_ID.`in`(DSL.select(SEASONS.ID).from(SEASONS).where(filter)))
+                .fetch()
+                .groupBy({ it.seasonId!! }, { code<ArmorType>(it.armorType) to code<Difficulty>(it.openDifficulty) })
+        return SeasonListResponse(
+            dsl
+                .select(
+                    *SEASONS.fields(),
+                    GLOBAL_PARTNER.SEASON_DISPLAY,
+                    GLOBAL_PARTNER.STARTS_AT,
+                    GLOBAL_PARTNER.ENDS_AT,
+                ).from(SEASONS)
+                // The global row that points at a Japanese one; at most one does.
+                .leftJoin(GLOBAL_PARTNER)
+                .on(GLOBAL_PARTNER.JP_SEASON_ID.eq(SEASONS.ID))
+                .where(filter)
+                .orderBy(SEASONS.STARTS_AT.desc(), SEASONS.ID.desc())
+                .fetch()
+                .map { row ->
+                    val r = row.into(SEASONS)
+                    val own = SeasonRunResponse(r.seasonDisplay!!, r.startsAt!!.toInstant(), r.endsAt!!.toInstant())
+                    val partner =
+                        row.get(GLOBAL_PARTNER.SEASON_DISPLAY)?.let {
+                            SeasonRunResponse(
+                                it,
+                                row.get(GLOBAL_PARTNER.STARTS_AT)!!.toInstant(),
+                                row.get(GLOBAL_PARTNER.ENDS_AT)!!.toInstant(),
+                            )
+                        }
+                    val japanese = code<Region>(r.region) == Region.JP
+                    SeasonResponse(
+                        id = r.id!!,
+                        content = code(r.content),
+                        jp = if (japanese) own else null,
+                        global = if (japanese) partner else own,
+                        bossKey = r.bossKey!!,
+                        terrain = code(r.terrain),
+                        armorTypes =
+                            armorTypes[r.id]
+                                .orEmpty()
+                                .sortedBy { it.first }
+                                .map { (armorType, difficulty) -> SeasonArmorTypeResponse(armorType, difficulty) },
+                    )
+                },
+        )
+    }
+
+    private fun <E : BaseDataCode> parse(
+        name: String,
+        value: String,
+        fromCode: (String) -> E?,
+    ): E = fromCode(value) ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown $name \"$value\".")
+
+    private companion object {
+        /** A global season row, as the partner of the Japanese row it points at. */
+        val GLOBAL_PARTNER = SEASONS.`as`("global_partner")
+    }
+}

@@ -1,0 +1,260 @@
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { App } from '../App';
+import type { Me } from '../api';
+import {
+  clearCsrfCookie,
+  fakeServer,
+  heldAnswer,
+  isOff,
+  member,
+  notLoggedIn,
+  openAt,
+  problem,
+  setCsrfCookie,
+  settle,
+} from '../testing/fakeServer';
+
+beforeEach(() => {
+  openAt('/me');
+  setCsrfCookie('me-token');
+});
+
+afterEach(() => {
+  cleanup();
+  clearCsrfCookie();
+  vi.unstubAllGlobals();
+  openAt('/');
+});
+
+function serveMember(me: Me, patch?: () => Response | Promise<Response>) {
+  return fakeServer({
+    'GET /api/v1/me': () => Response.json(me),
+    'PATCH /api/v1/me': patch ?? (() => Response.json(member({ displayName: '새이름' }))),
+    'POST /logout': () => new Response(null, { status: 204 }),
+  });
+}
+
+function details(): HTMLElement {
+  return screen.getByRole('heading', { level: 1, name: '내 정보' })
+    .nextElementSibling as HTMLElement;
+}
+
+function nameInput(): HTMLInputElement {
+  return screen.getByRole('textbox', { name: '새 표시 이름' }) as HTMLInputElement;
+}
+
+function renameButton(): HTMLButtonElement {
+  return screen.getByRole('button', { name: '바꾸기' }) as HTMLButtonElement;
+}
+
+function accountMenu(): HTMLElement {
+  return screen.getByRole('navigation', { name: '계정' });
+}
+
+describe('MePage', () => {
+  it("shows the member's name, role, linked login and join date", async () => {
+    serveMember(member());
+    render(<App />);
+
+    await screen.findByRole('textbox', { name: '새 표시 이름' });
+    const list = details();
+    expect(list.textContent).toContain('표시 이름테스트선생 선생님');
+    expect(list.textContent).toContain('역할회원');
+    expect(list.textContent).toContain('연결된 로그인Google');
+    // 01:00 UTC is 10:00 in Korea, the same day.
+    expect(list.textContent).toContain('가입일2026년 11월 27일');
+  });
+
+  it('gives the join date as the date in Korea', async () => {
+    // 15:30 UTC on the 26th is 00:30 on the 27th in Korea.
+    serveMember(member({ joinedAt: '2026-11-26T15:30:00Z' }));
+    render(<App />);
+
+    await screen.findByRole('textbox', { name: '새 표시 이름' });
+    expect(details().textContent).toContain('가입일2026년 11월 27일');
+  });
+
+  it('says "관리자" for the admin', async () => {
+    serveMember(member({ role: 'admin' }));
+    render(<App />);
+
+    await screen.findByRole('textbox', { name: '새 표시 이름' });
+    expect(details().textContent).toContain('역할관리자');
+  });
+
+  it('sends the new name with the CSRF token and shows what the server stored', async () => {
+    const server = serveMember(member());
+    render(<App />);
+    await screen.findByRole('textbox', { name: '새 표시 이름' });
+
+    fireEvent.change(nameInput(), { target: { value: '  새이름 ' } });
+    fireEvent.click(renameButton());
+
+    expect((await screen.findByRole('status')).textContent).toBe('표시 이름을 바꿨습니다.');
+    expect(details().textContent).toContain('새이름 선생님');
+    expect(nameInput().value).toBe('새이름');
+    // The account menu shows the new name at once.
+    expect(within(accountMenu()).getByText('새이름 선생님')).toBeTruthy();
+
+    const patch = server.sent.find((request) => request.method === 'PATCH');
+    expect(patch?.url).toBe('/api/v1/me');
+    expect(patch?.body).toEqual({ displayName: '  새이름 ' });
+    expect(patch?.headers.get('X-XSRF-TOKEN')).toBe('me-token');
+  });
+
+  it('sends once while the answer is out, and keeps the controls in the tab order', async () => {
+    const held = heldAnswer();
+    const server = serveMember(member(), held.answer);
+    render(<App />);
+    await screen.findByRole('textbox', { name: '새 표시 이름' });
+    fireEvent.change(nameInput(), { target: { value: '새이름' } });
+
+    const send = renameButton();
+    fireEvent.click(send);
+
+    expect(isOff(send)).toBe(true);
+    // Not `disabled`: a disabled control drops the focus.
+    expect(send.disabled).toBe(false);
+    expect(nameInput().readOnly).toBe(true);
+    expect(nameInput().disabled).toBe(false);
+    fireEvent.click(send);
+    fireEvent.submit(send.closest('form') as HTMLFormElement);
+    expect(server.requests().filter((request) => request === 'PATCH /api/v1/me')).toHaveLength(1);
+
+    await act(async () => held.release(Response.json(member({ displayName: '새이름' }))));
+    expect((await screen.findByRole('status')).textContent).toBe('표시 이름을 바꿨습니다.');
+    // The same name again is no change: the button is off, but still not `disabled`.
+    expect(isOff(renameButton())).toBe(true);
+    expect(renameButton().disabled).toBe(false);
+    expect(nameInput().readOnly).toBe(false);
+  });
+
+  it('keeps the button off for the same name, an empty one and one too long', async () => {
+    const server = serveMember(member());
+    render(<App />);
+    await screen.findByRole('textbox', { name: '새 표시 이름' });
+
+    expect(isOff(renameButton())).toBe(true);
+    fireEvent.change(nameInput(), { target: { value: ' 테스트선생 ' } });
+    expect(isOff(renameButton())).toBe(true);
+    fireEvent.change(nameInput(), { target: { value: '' } });
+    expect(isOff(renameButton())).toBe(true);
+    fireEvent.change(nameInput(), { target: { value: '가'.repeat(17) } });
+    expect(isOff(renameButton())).toBe(true);
+    fireEvent.click(renameButton());
+    expect(server.requests()).not.toContain('PATCH /api/v1/me');
+    fireEvent.change(nameInput(), { target: { value: '가'.repeat(16) } });
+    expect(isOff(renameButton())).toBe(false);
+    // 16 Hangul syllables as 32 jamo (NFD): the server counts them after NFC.
+    fireEvent.change(nameInput(), { target: { value: '가'.normalize('NFD').repeat(16) } });
+    expect(isOff(renameButton())).toBe(false);
+  });
+
+  it('says what turns the button on', async () => {
+    serveMember(member());
+    render(<App />);
+    await screen.findByRole('textbox', { name: '새 표시 이름' });
+
+    // Off at first: without the hint a screen reader says only that it cannot be used.
+    expect(isOff(renameButton())).toBe(true);
+    const hintId = renameButton().getAttribute('aria-describedby') ?? '';
+    expect(document.getElementById(hintId)?.textContent).toBe(
+      '지금 표시 이름과 다른 1~16자 이름을 적으면 바꿀 수 있습니다.',
+    );
+  });
+
+  it("shows the server's reason when the name is refused, and keeps the old one", async () => {
+    serveMember(member(), () => problem(400, 'invalidDisplayName'));
+    render(<App />);
+    await screen.findByRole('textbox', { name: '새 표시 이름' });
+
+    fireEvent.change(nameInput(), { target: { value: 'admin' } });
+    fireEvent.click(renameButton());
+
+    expect((await screen.findByRole('alert')).textContent).toContain('쓸 수 없는 표시 이름입니다');
+    expect(details().textContent).toContain('테스트선생 선생님');
+    expect(isOff(renameButton())).toBe(false);
+  });
+
+  it('says the login ended and turns into the login guide when the session ended meanwhile', async () => {
+    serveMember(member(), notLoggedIn);
+    render(<App />);
+    await screen.findByRole('textbox', { name: '새 표시 이름' });
+
+    fireEvent.change(nameInput(), { target: { value: '새이름' } });
+    fireEvent.click(renameButton());
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      '로그인이 풀렸습니다. 다시 로그인해 주세요.',
+    );
+    expect(screen.getByText(/로그인하지 않았습니다/)).toBeTruthy();
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it('logs out from the page', async () => {
+    const server = serveMember(member());
+    render(<App />);
+    await screen.findByRole('textbox', { name: '새 표시 이름' });
+
+    const main = screen.getByRole('main');
+    fireEvent.click(within(main).getByRole('button', { name: '로그아웃' }));
+
+    expect(await screen.findByText(/로그인하지 않았습니다/)).toBeTruthy();
+    // Logging out is no surprise: no alert.
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(server.requests()).toContain('POST /logout');
+  });
+
+  it('stays logged out when a rename answers after the logout', async () => {
+    const held = heldAnswer();
+    serveMember(member(), held.answer);
+    render(<App />);
+    await screen.findByRole('textbox', { name: '새 표시 이름' });
+
+    fireEvent.change(nameInput(), { target: { value: '새이름' } });
+    fireEvent.click(renameButton());
+    fireEvent.click(within(screen.getByRole('main')).getByRole('button', { name: '로그아웃' }));
+    expect(await screen.findByText(/로그인하지 않았습니다/)).toBeTruthy();
+
+    await act(async () => {
+      held.release(Response.json(member({ displayName: '새이름' })));
+      await settle();
+    });
+
+    expect(screen.getByText(/로그인하지 않았습니다/)).toBeTruthy();
+    expect(within(accountMenu()).getByRole('link', { name: '로그인' })).toBeTruthy();
+    expect(within(accountMenu()).queryByText('새이름 선생님')).toBeNull();
+  });
+
+  it('asks a visitor to log in (401)', async () => {
+    fakeServer({ 'GET /api/v1/me': notLoggedIn });
+    render(<App />);
+
+    expect(await screen.findByText(/로그인하지 않았습니다/)).toBeTruthy();
+    const main = screen.getByRole('main');
+    expect(
+      within(main).getByRole('link', { name: '로그인 화면으로 가기' }).getAttribute('href'),
+    ).toBe('/login');
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('says so when the server could not say who it is, and not that nobody is logged in', async () => {
+    fakeServer({ 'GET /api/v1/me': () => problem(500) });
+    render(<App />);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe(
+      '내 정보를 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요. (HTTP 500)',
+    );
+    expect(screen.queryByText(/로그인하지 않았습니다/)).toBeNull();
+  });
+
+  it('says it is loading until the server answers', () => {
+    fakeServer({ 'GET /api/v1/me': () => new Promise<Response>(() => {}) });
+    render(<App />);
+
+    expect(screen.getByRole('status').textContent).toBe('불러오는 중입니다.');
+  });
+});

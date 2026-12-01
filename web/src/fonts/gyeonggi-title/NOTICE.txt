@@ -1,0 +1,32 @@
+경기천년제목 (GyeonggiTitle) Medium, Bold
+
+권리자: 경기도
+파일 안의 저작권 줄: Copyright (C) 2017 Gyeonggi and PYJ&TYPOLAB Inc. All rights reserved.
+
+공식 페이지: 경기도 누리집 > 경기도 상징물 > 경기도 서체
+https://www.gg.go.kr/contents/contents.do?ciIdx=679&menuId=2457
+받은 날: 2026-11-27
+
+쓰는 조건 (공식 페이지를 2026-11-27에 읽고 우리 말로 줄인 것입니다. 정확한 조건은 공식 페이지를 따릅니다)
+- 누구나 무료로 쓸 수 있습니다.
+- 웹을 비롯한 여러 매체에 쓸 수 있고, 프로그램에 넣어 배포할 수 있습니다.
+- 글꼴 파일 자체를 그대로 팔거나 돈을 받고 넘기는 것은 금지입니다.
+- 공식 페이지에 공공누리 제1유형(출처 표시) 표지가 있습니다. 표지가 "이 게시물"에 붙어 있어
+  글꼴 파일에도 걸리는지 알 수 없으므로, 공공누리는 출처 표시(권리자 경기도)에만 따르고
+  파일은 고치지 않습니다.
+
+이 사이트는 아래 두 파일을 고치지 않고(서브셋, 형식 바꾸기 없이) 그대로 내보냅니다.
+바꾼 것은 파일 이름뿐입니다. 글꼴 안의 이름표도 그대로입니다.
+
+받은 묶음: 경기서체웹폰트.zip (8,909,701바이트, Last-Modified 2019-09-16)
+묶음에는 사용 조건을 적은 글 파일이 없습니다.
+
+묶음 안의 원래 이름 -> 이 저장소의 이름
+- 경기서체웹폰트/woff/Title_Medium.woff -> GyeonggiTitle-Medium.woff
+  GyeonggiTitle Medium, PostScript 이름 GyeonggiTitleM, Version 1.110; Build 20180221, 622,488바이트
+- 경기서체웹폰트/woff/Title_Bold.woff -> GyeonggiTitle-Bold.woff
+  GyeonggiTitle Bold, PostScript 이름 GyeonggiTitleB, Version 1.110; Build 20180221, 679,136바이트
+
+SHA-256
+c0ed7d2afaeafd68ce2aad87a197acdb493c14c8b12823f961942b52daf351bb  GyeonggiTitle-Medium.woff
+4b11e02632d0d864cde178e52c1e4499651c0bac4eac42cb78eec9630b9216a3  GyeonggiTitle-Bold.woff

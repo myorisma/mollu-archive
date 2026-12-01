@@ -1,0 +1,146 @@
+package mollu.archive.tactic
+
+import com.fasterxml.jackson.annotation.JsonInclude
+import mollu.archive.tactic.document.CodeValue
+import org.springframework.http.HttpStatus
+
+/**
+ * Why a tactic or a draft was refused, or what a warning is about (plan step 6, section 7; the
+ * spec 6.5 rule each one belongs to is noted).
+ */
+enum class TacticReason(
+    override val code: String,
+) : CodeValue {
+    // 6.5-1
+    UNKNOWN_KIND("unknownKind"),
+    UNSUPPORTED_SCHEMA_VERSION("unsupportedSchemaVersion"),
+
+    // 6.5-2
+    UNKNOWN_STUDENT("unknownStudent"),
+    UNKNOWN_GIMMICK("unknownGimmick"),
+    GIMMICK_OF_OTHER_BOSS("gimmickOfOtherBoss"),
+
+    // 6.5-3
+    START_SKILL_NOT_MEMBER("startSkillNotMember"),
+
+    // The composition rules of 6.5, refused since step 8 (plan step 8, section 3.5).
+    MULTIPLE_ASSISTS("multipleAssists"),
+    STUDENT_TWICE_IN_PARTY("studentTwiceInParty"),
+    STUDENT_IN_TWO_PARTIES("studentInTwoParties"),
+    TOO_MANY_START_SKILLS("tooManyStartSkills"),
+    DUPLICATE_START_SKILL("duplicateStartSkill"),
+
+    // 6.5-4
+    UNKNOWN_BOSS("unknownBoss"),
+    CONTENT_NOT_FOR_BOSS("contentNotForBoss"),
+    TERRAIN_NOT_FOR_BOSS("terrainNotForBoss"),
+    ARMOR_TYPE_NOT_BOSS_ARMOR("armorTypeNotBossArmor"),
+
+    // 6.5-5
+    DIFFICULTY_TOO_HIGH("difficultyTooHigh"),
+    BOSS_NOT_RELEASED("bossNotReleased"),
+
+    // 6.5-6
+    UNKNOWN_SEASON("unknownSeason"),
+    SEASON_MISMATCH("seasonMismatch"),
+    SEASON_NOT_REPRESENTATIVE("seasonNotRepresentative"),
+
+    // 6.5-8
+    TOO_LARGE("tooLarge"),
+    TOO_LONG("tooLong"),
+    TOO_MANY("tooMany"),
+    INVALID_VIDEO_URL("invalidVideoUrl"),
+    INVALID_TEXT("invalidText"),
+    NUMBER_OUT_OF_RANGE("numberOutOfRange"),
+
+    // 6.5-9
+    INVALID_ID("invalidId"),
+    DUPLICATE_ID("duplicateId"),
+
+    // 6.5-10
+    UNKNOWN_PROPERTY("unknownProperty"),
+
+    // 6.5-11, and an unknown slot or unit code (6.5-12)
+    INVALID_VALUE("invalidValue"),
+    DUPLICATE_PROPERTY("duplicateProperty"),
+
+    // 6.5-12
+    DUPLICATE_SLOT("duplicateSlot"),
+    INVALID_TIME_REMAINING("invalidTimeRemaining"),
+
+    // A shared tactic keeps a title and a party with a student (6.5).
+    PUBLISH_CONDITION_UNMET("publishConditionUnmet"),
+
+    // An empty body, a syntax error, a body that does not end.
+    MALFORMED_JSON("malformedJson"),
+}
+
+/**
+ * One refusal or warning. [path] is a JSON Pointer from the root of the request body (spec 6.5),
+ * for one `/tactic/document/parties/0/members/1/studentId`; "" is the body as a whole.
+ */
+data class TacticError(
+    val reason: TacticReason,
+    val path: String,
+)
+
+/** The `code` of a tactic API error, with its status and its fixed detail. */
+enum class TacticProblemCode(
+    val status: HttpStatus,
+    val code: String,
+    val detail: String,
+) {
+    TACTIC_REJECTED(HttpStatus.BAD_REQUEST, "tacticRejected", "The tactic breaks the rules."),
+    DRAFT_REJECTED(HttpStatus.BAD_REQUEST, "draftRejected", "The draft breaks the rules."),
+    TACTIC_NOT_FOUND(HttpStatus.NOT_FOUND, "tacticNotFound", "No such tactic."),
+    INVALID_PAGE(HttpStatus.BAD_REQUEST, "invalidPage", "The page is not a whole number of at least 1."),
+    INVALID_FILTER(HttpStatus.BAD_REQUEST, "invalidFilter", "A filter or the sort is not valid."),
+    NOT_AUTHOR(HttpStatus.FORBIDDEN, "notAuthor", "Only the author can change this tactic."),
+
+    /** The fork of a hidden tactic that the viewer may still read: its author or an admin. */
+    TACTIC_HIDDEN(HttpStatus.FORBIDDEN, "tacticHidden", "A hidden tactic cannot be forked."),
+    REVISION_CONFLICT(
+        HttpStatus.CONFLICT,
+        "revisionConflict",
+        "The tactic has changed since it was read. Read it again.",
+    ),
+}
+
+/**
+ * The tactic API's error body, written as application/problem+json by Boot's mapper (so it does
+ * not implement [TacticJsonBody]). It has the members of the other errors (`detail`, `status`,
+ * `title` and `code`, as the security filters and the account API write them; no `type`, which
+ * then means about:blank, and no `instance`) and adds [errors] and [currentRevision]. The detail
+ * is fixed per code: no value from the request or the database goes into it.
+ *
+ * A type of its own rather than properties on Spring's ProblemDetail, so that OpenAPI describes
+ * [errors] and the screen gets its type. Empty members are left out, as ProblemDetail does.
+ */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class TacticProblem(
+    /** The reason phrase of the status. */
+    val title: String,
+    val status: Int,
+    val detail: String,
+    val code: String,
+    /** 400 only. */
+    val errors: List<TacticError>?,
+    /** 409, when the current revision is known. */
+    val currentRevision: Long?,
+) {
+    companion object {
+        fun of(
+            code: TacticProblemCode,
+            errors: List<TacticError>? = null,
+            currentRevision: Long? = null,
+        ): TacticProblem =
+            TacticProblem(
+                title = code.status.reasonPhrase,
+                status = code.status.value(),
+                detail = code.detail,
+                code = code.code,
+                errors = errors,
+                currentRevision = currentRevision,
+            )
+    }
+}

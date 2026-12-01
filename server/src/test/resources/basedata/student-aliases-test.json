@@ -1,0 +1,15 @@
+{
+  "_comment": "Aliases of the made-up students in schaledb/variants/students-aliases.min.json.",
+  "costumePrefixes": [
+    {"costume": "무장", "prefixes": ["무", "임"]},
+    {"costume": "새해", "prefixes": ["새", "뉴"]}
+  ],
+  "aliases": [
+    {"studentId": 92003, "alias": "수마나다"},
+    {"studentId": 92003, "alias": "수나다", "enabled": false},
+    {"studentId": 92008, "alias": "캠나나"},
+    {"studentId": 99999, "alias": "없는학생"},
+    {"studentId": 92001, "alias": "테스트학생 02"},
+    {"studentId": 92001, "alias": "끌것없음", "enabled": false}
+  ]
+}

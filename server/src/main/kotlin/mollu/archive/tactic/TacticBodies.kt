@@ -1,0 +1,211 @@
+package mollu.archive.tactic
+
+import com.fasterxml.jackson.annotation.JsonInclude
+import mollu.archive.basedata.ArmorType
+import mollu.archive.basedata.Content
+import mollu.archive.basedata.Difficulty
+import mollu.archive.basedata.TacticRole
+import mollu.archive.basedata.Terrain
+import mollu.archive.tactic.document.TacticDocument
+import tools.jackson.databind.JsonNode
+import java.time.Instant
+
+// Request and response bodies of the tactic API (plan step 6, section 7). Like the document
+// types they have no Kotlin default values, so OpenAPI's `required` matches what the server
+// accepts. Their own nulls are written as null; only the document leaves its nulls out.
+
+/**
+ * Marks the bodies that the strict [mollu.archive.tactic.document.TacticJson.mapper] reads and
+ * writes over HTTP, registered for this type on the JSON converter (plan step 6, section 4). The
+ * error body [TacticProblem] must not carry it: the strict mapper is registered for
+ * application/json only, and problem+json would then find no converter.
+ */
+interface TacticJsonBody
+
+/** Shared by the save request, the edit response and the read response. */
+data class TacticContent(
+    val title: String,
+    val description: String,
+    val bossKey: String,
+    val content: Content,
+    val terrain: Terrain,
+    val armorType: ArmorType,
+    val difficulty: Difficulty,
+    /** `seasons.id` of the row that represents the merged season (spec 6.5-6). */
+    val seasonId: Long?,
+    val videoUrl: String?,
+    val originalAuthor: String?,
+    /** At most 2^53−1, the largest integer the screen's numbers hold exactly. */
+    val score: Long?,
+    /** Milliseconds. An Int, like the column: a larger value is refused while reading. */
+    val clearTimeMs: Int?,
+    val document: TacticDocument,
+)
+
+/** The boss conditions are fixed when a tactic is made (spec 6.5). */
+data class CreateTacticRequest(
+    val bossKey: String,
+    val content: Content,
+    val terrain: Terrain,
+    val armorType: ArmorType,
+    val difficulty: Difficulty,
+) : TacticJsonBody
+
+data class CreateTacticResponse(
+    val publicId: String,
+    val revision: Long,
+) : TacticJsonBody
+
+/** The whole content again; a save never reads the stored draft and empties it. */
+data class SaveTacticRequest(
+    /** The revision the screen read. Another one is a 409. */
+    val revision: Long,
+    val tactic: TacticContent,
+) : TacticJsonBody
+
+data class SaveTacticResponse(
+    val revision: Long,
+    val updatedAt: Instant,
+) : TacticJsonBody
+
+/** The draft is the screen's to shape (step 9); the server keeps it as a JSON object. */
+data class SaveDraftRequest(
+    val revision: Long,
+    /** A JSON object, described as one by JsonObjectOpenApiCustomizer. */
+    val draft: JsonNode,
+) : TacticJsonBody
+
+data class SaveDraftResponse(
+    val revision: Long,
+    val draftSavedAt: Instant,
+) : TacticJsonBody
+
+/** `PATCH /tactics/{publicId}/visibility`. No revision: the change neither reads nor raises it. */
+data class ChangeVisibilityRequest(
+    val visibility: Visibility,
+) : TacticJsonBody
+
+data class VisibilityResponse(
+    val visibility: Visibility,
+    /** The first time the tactic was public, or null when it never was. */
+    val publishedAt: Instant?,
+) : TacticJsonBody
+
+/** `GET /tactics/{publicId}`: no revision and no draft. */
+data class TacticResponse(
+    val publicId: String,
+    val author: TacticAuthor,
+    /** The viewer wrote it. */
+    val mine: Boolean,
+    val visibility: Visibility,
+    /** Only ever true for the author and the admins; anyone else gets a 404. */
+    val hidden: Boolean,
+    val isFork: Boolean,
+    /**
+     * Null when the tactic is no fork. Otherwise the link to its original, with the original's ID
+     * and title only when the viewer may follow it (plan step 11, section 6.2).
+     */
+    val forkedFrom: TacticForkedFrom?,
+    /** Counted when read (plan step 11, section 6.3). The bookmarks are not counted for anyone. */
+    val likeCount: Int,
+    /** The viewer likes it. Always false for a visitor. */
+    val liked: Boolean,
+    /** The viewer bookmarked it. Always false for a visitor. */
+    val bookmarked: Boolean,
+    val tactic: TacticContent,
+    /** The gimmicks the document points at, switched off ones included. */
+    val gimmicks: List<TacticGimmick>,
+    /** The tactic's boss: name and armor types for the read screen (spec 5: sub armor shown). */
+    val boss: TacticBoss,
+    /** The season tag's display numbers, or null without one. */
+    val season: TacticSeason?,
+    /**
+     * Every student the document points at (members, start skills, blocks, targets), in id order,
+     * each once. Students gone from the source are included: an old tactic keeps their names.
+     */
+    val students: List<TacticStudent>,
+    val createdAt: Instant,
+    val updatedAt: Instant,
+    /** The first time the tactic was public, or null when it never was. */
+    val publishedAt: Instant?,
+) : TacticJsonBody
+
+/**
+ * A fork's original (spec 4.1). `{"available": false}` without the other two when the original is
+ * gone (`forked_from_id` emptied by its delete) or the viewer may not follow it: then nothing of
+ * it, not even its ID, leaves the server ([TacticRules.originalShown]). The empty members are left
+ * out, as the plan writes the shape.
+ */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class TacticForkedFrom(
+    val available: Boolean,
+    /** Only when [available]. */
+    val publicId: String?,
+    /** Only when [available]. */
+    val title: String?,
+)
+
+/** `PUT` and `DELETE /tactics/{publicId}/like`: the viewer's like and the count after it. */
+data class LikeResponse(
+    val liked: Boolean,
+    val likeCount: Int,
+) : TacticJsonBody
+
+/** `PUT` and `DELETE /tactics/{publicId}/bookmark`. No count: bookmarks are not shown (decision 4). */
+data class BookmarkResponse(
+    val bookmarked: Boolean,
+) : TacticJsonBody
+
+/** `GET /tactics/{publicId}/edit`, for the author: revision, content and draft from one row. */
+data class TacticEditResponse(
+    val publicId: String,
+    val revision: Long,
+    val visibility: Visibility,
+    val hidden: Boolean,
+    val tactic: TacticContent,
+    /** A JSON object, described as one by JsonObjectOpenApiCustomizer. Null: no draft. */
+    val draft: JsonNode?,
+    val draftSavedAt: Instant?,
+) : TacticJsonBody
+
+data class TacticAuthor(
+    /** As stored: without the screen's " 선생님". */
+    val displayName: String,
+)
+
+data class TacticGimmick(
+    val id: Long,
+    val name: String,
+    val playerAction: Boolean,
+    /** The screen draws an arrow before the block (spec 6.2). */
+    val arrowBefore: Boolean,
+)
+
+/** The boss row of `tactics.boss_key`. */
+data class TacticBoss(
+    val key: String,
+    val name: String,
+    val armorType: ArmorType,
+    val subArmorType: ArmorType?,
+)
+
+/** The merged season of `tactics.season_id` (spec 5 "시즌"). The screen shows "S91 (일본 S94)". */
+data class TacticSeason(
+    val id: Long,
+    /** The Japanese season's display number, as `GET /seasons` gives it; null without one. */
+    val jpDisplay: String?,
+    /** The global season's display number; null when it has not come yet. */
+    val globalDisplay: String?,
+)
+
+/** A student row the document points at. */
+data class TacticStudent(
+    val id: Int,
+    val name: String,
+    /** Tells apart students with the same name (spec 6.2). */
+    val tacticRole: TacticRole?,
+    /** As in `GET /students`: null without an image key, and the screen shows the name. */
+    val imageUrl: String?,
+    /** As in `GET /students`: 1 or 2 for a student with two forms, null without one. */
+    val formNo: Int?,
+)

@@ -1,0 +1,127 @@
+import type { TacticContent, TacticError } from '../../api';
+import { partyName } from '../format';
+import { readSpec } from '../spec';
+import { type EditorField, pathToField, reasonText } from './reasons';
+import { compositionBreaks, SAVE_DOCUMENT_ROOT } from './rules';
+import { specBreaks, specProblem } from './specRules';
+
+// The errors the editor shows at its fields (plan step 8, sections 3.5 and 4.5): the composition
+// rules broken now, checked at every edit, and the fields the server refused at the last save.
+// Both go through the same pathToField and reasonText, so they read alike, at the same place.
+
+export type FieldError = {
+  /** The field it is shown at, or null for one the editor has no field for (the panel only). */
+  field: EditorField | null;
+  reason: string;
+  text: string;
+  /** A live rule (gone once the rule holds again) or the server's refusal of the last save. */
+  source: 'rule' | 'server';
+};
+
+/** The composition rules [content] breaks now, then the spec values outside their ranges. */
+export function ruleErrors(content: TacticContent): FieldError[] {
+  const at = (path: string) => pathToField(`${SAVE_DOCUMENT_ROOT}${path}`, content);
+  return [
+    ...compositionBreaks(content.document).map(
+      (broken): FieldError => ({
+        field: at(broken.path),
+        reason: broken.reason,
+        text: reasonText(broken.reason),
+        source: 'rule',
+      }),
+    ),
+    ...specBreaks(content.document).map(
+      (broken): FieldError => ({
+        field: at(broken.path),
+        reason: 'numberOutOfRange',
+        text: broken.text,
+        source: 'rule',
+      }),
+    ),
+  ];
+}
+
+/** The server's refusal of the content [sent], at the fields it points at. */
+export function serverErrors(errors: readonly TacticError[], sent: TacticContent): FieldError[] {
+  return errors.map((error) => {
+    const field = pathToField(error.path, sent);
+    return {
+      field,
+      reason: error.reason,
+      text: specText(field, error.reason, sent) ?? reasonText(error.reason),
+      source: 'server',
+    };
+  });
+}
+
+type MemberField = Extract<EditorField, { area: 'member' }>;
+
+function memberOf(content: TacticContent, field: MemberField) {
+  return content.document.parties[field.party]?.members.find((each) => each.slot === field.slot);
+}
+
+/** A spec value's own range sentence, as the live rule says it, for the server's number refusal. */
+function specText(field: EditorField | null, reason: string, sent: TacticContent): string | null {
+  if (reason !== 'numberOutOfRange' || field?.area !== 'member' || !field.spec) return null;
+  const value = readSpec(memberOf(sent, field)?.spec, field.spec);
+  return value === undefined ? null : specProblem(field.spec, value);
+}
+
+/**
+ * Whether the server's refusal [error] of [sent] still says something about [now]. A refused spec
+ * value is in a closed window, so it is dropped as soon as the value or the student there is
+ * another one: nothing else would show that it is put right. Other errors stay until the next save.
+ */
+export function stillRefused(error: FieldError, sent: TacticContent, now: TacticContent): boolean {
+  const { field } = error;
+  if (field?.area !== 'member' || !field.spec) return true;
+  const before = memberOf(sent, field);
+  const after = memberOf(now, field);
+  return (
+    before?.studentId === after?.studentId &&
+    readSpec(before?.spec, field.spec) === readSpec(after?.spec, field.spec)
+  );
+}
+
+const COVER_NAMES: Record<Extract<EditorField, { area: 'cover' }>['field'], string> = {
+  title: '제목',
+  description: '설명',
+  originalAuthor: '원작자',
+  videoUrl: '참고 영상',
+  score: '점수',
+  clearTimeMs: '클리어 타임',
+  seasonId: '시즌',
+};
+
+/** Where an error is, in words, for the error panel's list: "1파티 · 구성원". */
+export function fieldPlace(field: EditorField | null, content: TacticContent): string {
+  if (field === null) return '택틱';
+  const party = (index: number) => {
+    const found = content.document.parties[index];
+    return found ? partyName(found, index) : `${index + 1}파티`;
+  };
+  switch (field.area) {
+    case 'cover':
+      return field.field === 'title' ? '제목' : `택틱 정보 · ${COVER_NAMES[field.field]}`;
+    case 'boss':
+      return '보스 조건';
+    case 'document':
+    case 'parties':
+      return '택틱';
+    case 'party':
+      return field.field === 'startHp' ? `${party(field.party)} · 시작 체력` : party(field.party);
+    case 'member':
+      return `${party(field.party)} · 구성원${field.field === 'spec' ? ' 스펙' : ''}`;
+    case 'startSkills':
+      return `${party(field.party)} · 시작 스킬`;
+    case 'step':
+    case 'block':
+      return `${party(field.party)} · 카드`;
+  }
+}
+
+/** The party an error is in, so the editor can show that party's tab first. */
+export function fieldParty(field: EditorField | null): number | null {
+  if (field === null) return null;
+  return 'party' in field ? field.party : null;
+}

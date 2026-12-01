@@ -1,0 +1,459 @@
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { createMemoryRouter } from 'react-router';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { App, routes } from '../App';
+import type { TacticResponse } from '../api';
+import {
+  clearCsrfCookie,
+  fakeServer,
+  heldAnswer,
+  isOff,
+  member,
+  notLoggedIn,
+  problem,
+  setCsrfCookie,
+  settle,
+} from '../testing/fakeServer';
+import { tacticResponse } from '../testing/tacticFixtures';
+
+// The read screen's step 11 parts (direction.md 5.10; plan step 11, sections 6 and 7): the button
+// row, the original of a fork, the reference video's player and the popup window.
+
+const ID = 'e2eReadExample00000001';
+const TACTIC = `GET /api/v1/tactics/${ID}`;
+const LIKE = `/api/v1/tactics/${ID}/like`;
+const BOOKMARK = `/api/v1/tactics/${ID}/bookmark`;
+const FORK = `POST /api/v1/tactics/${ID}/fork`;
+const VIDEO = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=1m5s';
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  clearCsrfCookie();
+});
+
+function openAt(path = `/tactics/${ID}`) {
+  const router = createMemoryRouter(routes, { initialEntries: [path] });
+  render(<App router={router} />);
+  return router;
+}
+
+type Routes = Parameters<typeof fakeServer>[0];
+
+/** The read screen for a member (or [me] for another viewer) with [changes] to the tactic. */
+async function openRead(
+  changes: Partial<TacticResponse> = {},
+  routesToo: Routes = {},
+  me: () => Response = () => Response.json(member()),
+) {
+  setCsrfCookie('token-1');
+  const server = fakeServer({
+    'GET /api/v1/me': me,
+    [TACTIC]: () => Response.json(tacticResponse(changes)),
+    ...routesToo,
+  });
+  const router = openAt();
+  await screen.findByRole('heading', { level: 1 });
+  await act(() => settle());
+  return { server, router };
+}
+
+const button = (name: string | RegExp) => screen.getByRole('button', { name });
+const likeButton = () => screen.getByRole('button', { name: /^좋아요, / });
+
+describe('the read screen’s button row', () => {
+  it('has the fork, the bookmark, the like with its count and the popup, in that order', async () => {
+    await openRead({ likeCount: 128, liked: true });
+
+    const row = document.querySelector('.read-actions-row') as HTMLElement;
+    expect(
+      within(row)
+        .getAllByRole('button')
+        .map((each) => each.getAttribute('aria-label') ?? each.textContent),
+    ).toEqual(['복제해서 쓰기', '북마크', '좋아요, 128 개', '팝업 창으로 보기 (새 창에서 열림)']);
+    expect(button('복제해서 쓰기').className).toBe('primary-button');
+    expect(button('북마크').getAttribute('aria-pressed')).toBe('false');
+    expect(likeButton().getAttribute('aria-pressed')).toBe('true');
+    // After the facts, before the party tabs.
+    const actions = document.querySelector('.read-actions') as HTMLElement;
+    const facts = screen.getByRole('region', { name: '택틱 정보' });
+    const tabs = screen.getByRole('tablist', { name: '파티' });
+    expect(facts.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(actions.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Not the author's: no second line.
+    expect(screen.queryByText('내가 쓴 택틱')).toBeNull();
+  });
+
+  it('likes at once, then takes the count of the answer', async () => {
+    const held = heldAnswer();
+    const { server } = await openRead({ likeCount: 4 }, { [`PUT ${LIKE}`]: held.answer });
+
+    fireEvent.click(likeButton());
+    expect(likeButton().getAttribute('aria-pressed')).toBe('true');
+    expect(likeButton().getAttribute('aria-label')).toBe('좋아요, 5 개');
+    // A press while the answer is out is let go.
+    fireEvent.click(likeButton());
+    await act(() => settle());
+    expect(server.requests().filter((each) => each.endsWith('/like'))).toEqual([`PUT ${LIKE}`]);
+    expect(server.sent.at(-1)?.headers.get('X-XSRF-TOKEN')).toBe('token-1');
+
+    await act(async () => {
+      held.release(Response.json({ liked: true, likeCount: 9 }));
+      await settle();
+    });
+    expect(likeButton().getAttribute('aria-label')).toBe('좋아요, 9 개');
+    expect(likeButton().textContent).toBe('좋아요 9');
+  });
+
+  it('takes a like back with DELETE', async () => {
+    const { server } = await openRead(
+      { likeCount: 3, liked: true },
+      { [`DELETE ${LIKE}`]: () => Response.json({ liked: false, likeCount: 2 }) },
+    );
+
+    fireEvent.click(likeButton());
+    await act(() => settle());
+    expect(server.requests()).toContain(`DELETE ${LIKE}`);
+    expect(likeButton().getAttribute('aria-pressed')).toBe('false');
+    expect(likeButton().getAttribute('aria-label')).toBe('좋아요, 2 개');
+  });
+
+  it('goes back and says why when the like fails, until the next press', async () => {
+    await openRead(
+      { likeCount: 4 },
+      {
+        [`PUT ${LIKE}`]: () => problem(404, 'tacticNotFound'),
+        [`PUT ${BOOKMARK}`]: () => Response.json({ bookmarked: true }),
+      },
+    );
+
+    fireEvent.click(likeButton());
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      '이 택틱을 더 볼 수 없습니다. 화면을 새로 고쳐 주세요.',
+    );
+    expect(likeButton().getAttribute('aria-pressed')).toBe('false');
+    expect(likeButton().getAttribute('aria-label')).toBe('좋아요, 4 개');
+
+    fireEvent.click(button('북마크'));
+    expect(screen.queryByRole('alert')).toBeNull();
+    await act(() => settle());
+    expect(button('북마크').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it.each([
+    [
+      () => problem(403, 'csrf'),
+      '요청을 확인하지 못했습니다. 화면을 새로 고친 뒤 다시 시도해 주세요.',
+    ],
+    [
+      () => new Response('', { status: 502 }),
+      '요청을 처리하지 못했습니다. 잠시 뒤 다시 시도해 주세요. (HTTP 502)',
+    ],
+  ])('says a failed bookmark in the common sentence (%#)', async (answer, text) => {
+    await openRead(
+      {},
+      { [`PUT ${BOOKMARK}`]: answer, 'GET /api/v1/signup': () => Response.json({}) },
+    );
+
+    fireEvent.click(button('북마크'));
+    expect(button('북마크').getAttribute('aria-pressed')).toBe('true');
+    expect((await screen.findByRole('alert')).textContent).toBe(text);
+    expect(button('북마크').getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('says a bookmark that got no answer', async () => {
+    // No route for the bookmark: the fake fails it as a network error would.
+    await openRead();
+
+    fireEvent.click(button('북마크'));
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      '서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.',
+    );
+    expect(button('북마크').getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it.each([
+    ['좋아요', '로그인하면 좋아요를 누를 수 있습니다.'],
+    ['북마크', '로그인하면 북마크할 수 있습니다.'],
+    ['복제해서 쓰기', '로그인하면 복제해서 쓸 수 있습니다.'],
+  ])('opens the login window for a visitor who presses %s', async (name, text) => {
+    const { server } = await openRead({}, {}, notLoggedIn);
+
+    fireEvent.click(name === '좋아요' ? likeButton() : button(name));
+    const dialog = screen.getByRole('dialog', { name: '로그인이 필요합니다' });
+    expect(within(dialog).getByText(text)).toBeTruthy();
+    expect(
+      within(dialog).getByRole('link', { name: '로그인 화면으로 가기' }).getAttribute('href'),
+    ).toBe('/login');
+    expect(server.requests().toSorted()).toEqual(
+      [TACTIC, 'GET /api/v1/me', 'GET /api/v1/icons'].toSorted(),
+    );
+    expect(likeButton().getAttribute('aria-pressed')).toBe('false');
+
+    fireEvent.click(within(dialog).getByRole('button', { name: '닫기' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('opens the login window, not the line, when the session ended', async () => {
+    await openRead({ likeCount: 1 }, { [`PUT ${LIKE}`]: notLoggedIn });
+
+    fireEvent.click(likeButton());
+    const dialog = await screen.findByRole('dialog', { name: '로그인이 필요합니다' });
+    expect(
+      within(dialog).getByText('로그인이 끝났습니다. 로그인하면 좋아요를 누를 수 있습니다.'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(likeButton().getAttribute('aria-label')).toBe('좋아요, 1 개');
+  });
+
+  it('forks and goes to the new tactic’s editor, off while it runs', async () => {
+    const held = heldAnswer();
+    const { server, router } = await openRead({}, { [FORK]: held.answer });
+
+    fireEvent.click(button('복제해서 쓰기'));
+    expect(isOff(button('복제해서 쓰기'))).toBe(true);
+    fireEvent.click(button('복제해서 쓰기'));
+    await act(() => settle());
+    expect(server.requests().filter((each) => each === FORK)).toHaveLength(1);
+
+    await act(async () => {
+      held.release(Response.json({ publicId: 'NEW1', revision: 0 }, { status: 201 }));
+      await settle();
+    });
+    expect(router.state.location.pathname).toBe('/tactics/NEW1/edit');
+  });
+
+  it('turns the fork on again and says why when it fails', async () => {
+    await openRead({}, { [FORK]: () => new Response('', { status: 500 }) });
+
+    fireEvent.click(button('복제해서 쓰기'));
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      '요청을 처리하지 못했습니다. 잠시 뒤 다시 시도해 주세요. (HTTP 500)',
+    );
+    expect(isOff(button('복제해서 쓰기'))).toBe(false);
+  });
+
+  it('turns the fork of a hidden tactic off, with the reason', async () => {
+    const { server } = await openRead({ hidden: true, mine: true });
+
+    const fork = button('복제해서 쓰기');
+    expect(isOff(fork)).toBe(true);
+    const note = document.getElementById(fork.getAttribute('aria-describedby') ?? '');
+    expect(note?.textContent).toBe('숨긴 택틱은 복제할 수 없습니다.');
+    fireEvent.click(fork);
+    await act(() => settle());
+    expect(server.requests()).not.toContain(FORK);
+  });
+
+  it('turns the fork off when the tactic was hidden after it opened', async () => {
+    await openRead({}, { [FORK]: () => problem(403, 'tacticHidden') });
+
+    fireEvent.click(button('복제해서 쓰기'));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('숨긴 택틱은 복제할 수 없습니다.');
+    const fork = button('복제해서 쓰기');
+    expect(isOff(fork)).toBe(true);
+    expect(fork.getAttribute('aria-describedby')).toBe(alert.id);
+
+    // The next press takes the line away; the note under the row keeps the reason.
+    fireEvent.click(fork);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(document.getElementById(fork.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
+      '숨긴 택틱은 복제할 수 없습니다.',
+    );
+  });
+
+  it('gives the author a second line with 공유 and 고치기', async () => {
+    await openRead({ mine: true, visibility: 'private' });
+
+    const own = document.querySelector('.read-actions-own') as HTMLElement;
+    expect(within(own).getByText('내가 쓴 택틱')).toBeTruthy();
+    expect(within(own).getByRole('link', { name: '고치기' }).getAttribute('href')).toBe(
+      `/tactics/${ID}/edit`,
+    );
+    const share = within(own).getByRole('button', { name: '공유' });
+    expect(share.getAttribute('aria-haspopup')).toBe('dialog');
+  });
+
+  it('shares from the read screen, and the private notice goes', async () => {
+    await openRead(
+      { mine: true, visibility: 'private' },
+      {
+        [`PATCH /api/v1/tactics/${ID}/visibility`]: () =>
+          Response.json({ visibility: 'link', publishedAt: null }),
+      },
+    );
+    expect(screen.getByText('비공개 택틱입니다. 나만 볼 수 있습니다.')).toBeTruthy();
+
+    button('공유').focus();
+    fireEvent.click(button('공유'));
+    const dialog = screen.getByRole('dialog', { name: '공유' });
+    fireEvent.click(within(dialog).getByRole('radio', { name: /^링크 공유/ }));
+    fireEvent.click(within(dialog).getByRole('button', { name: '바꾸기' }));
+    expect(await within(dialog).findByText('링크 공유로 바꿨습니다.')).toBeTruthy();
+    expect(screen.queryByText('비공개 택틱입니다. 나만 볼 수 있습니다.')).toBeNull();
+    expect(within(dialog).getByRole('textbox', { name: '링크' })).toBeTruthy();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: '닫기' }));
+    expect(document.activeElement).toBe(button('공유'));
+  });
+});
+
+describe('the original of a fork', () => {
+  it('links to an original the viewer may read', async () => {
+    await openRead({
+      isFork: true,
+      forkedFrom: { available: true, publicId: 'ORIG1', title: '원본 택틱' },
+    });
+    const line = document.querySelector('.read-fork') as HTMLElement;
+    expect(line.textContent).toBe('복제한 택틱입니다. 원본: 원본 택틱');
+    expect(within(line).getByRole('link', { name: '원본 택틱' }).getAttribute('href')).toBe(
+      '/tactics/ORIG1',
+    );
+    // Under the byline.
+    const byline = document.querySelector('.read-byline') as HTMLElement;
+    expect(byline.nextElementSibling).toBe(line);
+  });
+
+  it('says that the original cannot be seen', async () => {
+    await openRead({ isFork: true, forkedFrom: { available: false } });
+    expect(document.querySelector('.read-fork')?.textContent).toBe(
+      '복제한 택틱입니다. 원본은 볼 수 없습니다.',
+    );
+    expect(screen.queryByRole('link', { name: /원본/ })).toBeNull();
+  });
+
+  it('has no line for a tactic that is not a fork', async () => {
+    await openRead();
+    expect(document.querySelector('.read-fork')).toBeNull();
+  });
+});
+
+describe('the reference video’s player', () => {
+  const withVideo = (videoUrl: string | null) => ({
+    tactic: { ...tacticResponse().tactic, videoUrl },
+  });
+
+  it('makes no player before the press, then plays where the address said', async () => {
+    await openRead(withVideo(VIDEO));
+
+    expect(document.querySelector('iframe')).toBeNull();
+    const play = button('여기서 재생');
+    play.focus();
+    fireEvent.click(play);
+
+    const frame = screen.getByTitle('참고 영상') as HTMLIFrameElement;
+    expect(frame.tagName).toBe('IFRAME');
+    expect(frame.getAttribute('src')).toBe(
+      'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&start=65',
+    );
+    expect(frame.getAttribute('referrerpolicy')).toBe('strict-origin-when-cross-origin');
+    expect(frame.getAttribute('allow')).toBe(
+      'autoplay; encrypted-media; picture-in-picture; fullscreen',
+    );
+    expect(document.activeElement).toBe(frame);
+    expect(screen.queryByRole('button', { name: '여기서 재생' })).toBeNull();
+    expect(
+      screen.getByText(
+        '재생 창은 YouTube가 띄웁니다. 누르기 전에는 YouTube로 아무것도 보내지 않습니다.',
+      ),
+    ).toBeTruthy();
+    // Under the facts' list, before the description.
+    const list = document.querySelector('.tactic-facts') as HTMLElement;
+    expect(list.nextElementSibling?.className).toBe('video-frame');
+
+    fireEvent.click(button('재생 창 닫기'));
+    expect(document.querySelector('iframe')).toBeNull();
+    expect(document.activeElement).toBe(button('여기서 재생'));
+  });
+
+  it('offers no player for an address that is not YouTube’s', async () => {
+    await openRead(withVideo('https://example.com/watch?v=dQw4w9WgXcQ'));
+    expect(screen.queryByRole('button', { name: '여기서 재생' })).toBeNull();
+    expect(screen.getByRole('link', { name: /example\.com/ })).toBeTruthy();
+  });
+});
+
+describe('the popup window', () => {
+  it('opens a narrow window, and brings it to the front at the next press', async () => {
+    const opened = { closed: false, focus: vi.fn() };
+    const open = vi.fn(() => opened);
+    vi.stubGlobal('open', open);
+    await openRead();
+
+    fireEvent.click(button(/^팝업 창으로 보기/));
+    fireEvent.click(button(/^팝업 창으로 보기/));
+    expect(open).toHaveBeenCalledOnce();
+    expect(open).toHaveBeenCalledWith(
+      `/tactics/${ID}/popup`,
+      `tactic-${ID}`,
+      'popup,width=520,height=800',
+    );
+    expect(opened.focus).toHaveBeenCalledTimes(2);
+  });
+
+  it('offers a new tab when the browser blocks it', async () => {
+    vi.stubGlobal(
+      'open',
+      vi.fn(() => null),
+    );
+    await openRead();
+
+    fireEvent.click(button(/^팝업 창으로 보기/));
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toBe('브라우저가 팝업 창을 막았습니다. 새 탭에서 팝업 창 열기');
+    const link = within(alert).getByRole('link');
+    expect(link.getAttribute('href')).toBe(`/tactics/${ID}/popup`);
+    expect(link.getAttribute('target')).toBe('_blank');
+  });
+
+  it('draws the tactic with no header, no account and no button row', async () => {
+    const server = fakeServer({
+      [TACTIC]: () =>
+        Response.json(
+          tacticResponse({
+            isFork: true,
+            forkedFrom: { available: false },
+            ...withVideoTactic(),
+          }),
+        ),
+    });
+    openAt(`/tactics/${ID}/popup`);
+
+    expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('시험 택틱');
+    // The tactic, and the addresses of the UI icons (step 11d).
+    expect(server.requests().toSorted()).toEqual([TACTIC, 'GET /api/v1/icons'].toSorted());
+    expect(document.querySelector('.site-header')).toBeNull();
+    expect(document.querySelector('.site-nav')).toBeNull();
+    expect(document.querySelector('.read-actions')).toBeNull();
+    expect(document.querySelector('.read-fork')).toBeNull();
+    expect(screen.getAllByRole('img', { name: '몰루 아카이브' })).toHaveLength(2);
+    expect(screen.queryByRole('link', { name: '몰루 아카이브' })).toBeNull();
+    const back = screen.getByRole('link', { name: /^읽기 화면에서 열기/ });
+    expect(back.getAttribute('href')).toBe(`/tactics/${ID}`);
+    expect(back.getAttribute('target')).toBe('_blank');
+    // The player is the same there.
+    expect(screen.getByRole('button', { name: '여기서 재생' })).toBeTruthy();
+    // The footer's notices, in new tabs, and the font license; no terms.
+    const footer = screen.getByRole('contentinfo');
+    expect(within(footer).getByText(/비공식 팬 사이트입니다/)).toBeTruthy();
+    expect(
+      within(footer)
+        .getByRole('link', { name: /SchaleDB/ })
+        .getAttribute('target'),
+    ).toBe('_blank');
+    expect(within(footer).getByRole('link', { name: /글꼴 라이선스/ })).toBeTruthy();
+    expect(within(footer).queryByRole('link', { name: /이용약관/ })).toBeNull();
+    expect(document.title).toBe('시험 택틱 · 몰루 아카이브');
+  });
+
+  it('says when the tactic is not there', async () => {
+    fakeServer({ [TACTIC]: () => problem(404, 'tacticNotFound') });
+    openAt(`/tactics/${ID}/popup`);
+    expect(await screen.findByRole('heading', { name: '없는 택틱입니다' })).toBeTruthy();
+  });
+});
+
+function withVideoTactic() {
+  return { tactic: { ...tacticResponse().tactic, videoUrl: VIDEO } };
+}

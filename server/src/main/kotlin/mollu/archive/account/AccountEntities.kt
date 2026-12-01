@@ -1,0 +1,88 @@
+package mollu.archive.account
+
+import jakarta.persistence.Column
+import jakarta.persistence.Convert
+import jakarta.persistence.Entity
+import jakarta.persistence.GeneratedValue
+import jakarta.persistence.GenerationType
+import jakarta.persistence.Id
+import jakarta.persistence.Table
+import java.time.Instant
+
+// The account tables of V4 (plan step 5, section 3). The project's first JPA entities: spec 9.1
+// keeps accounts in JPA and the lists and statistics in jOOQ. Hibernate only checks them against
+// the schema Flyway made (ddl-auto: validate). The session tables have no entities: only Spring
+// Session writes there.
+
+/** A member, table `users`. Not `User`, which Spring Security has already. */
+@Entity
+@Table(name = "users")
+class UserAccount(
+    /** As [DisplayName.parse] left it. Never with the screen's " 선생님". */
+    @Column(name = "display_name", nullable = false, length = DisplayName.COLUMN_LENGTH)
+    var displayName: String,
+    /** Follows the admin settings at every login and at start-up ([MemberRoles]). */
+    @Convert(converter = RoleConverter::class)
+    @Column(name = "role", nullable = false, length = 16)
+    var role: Role,
+    /** The sign-up, and so also the time the member confirmed being 14 or older. */
+    @Column(name = "created_at", nullable = false, updatable = false)
+    var createdAt: Instant,
+    /** The terms of use and the privacy policy, one number (`mollu.auth.terms-version`). */
+    @Column(name = "terms_version", nullable = false)
+    var termsVersion: Int,
+    @Column(name = "terms_agreed_at", nullable = false)
+    var termsAgreedAt: Instant,
+) {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id")
+    var id: Long? = null
+
+    /** Null: the member may write. Nothing sets it yet (suspension comes in steps 14 and 15). */
+    @Column(name = "write_suspended_at")
+    var writeSuspendedAt: Instant? = null
+}
+
+/** A provider login of a member, table `user_identities`. One per provider and member. */
+@Entity
+@Table(name = "user_identities")
+class UserIdentity(
+    @Column(name = "user_id", nullable = false, updatable = false)
+    var userId: Long,
+    @Convert(converter = ProviderConverter::class)
+    @Column(name = "provider", nullable = false, updatable = false, length = 16)
+    var provider: Provider,
+    /** The provider's subject (Google's `sub`). Never in the API, never in the logs. */
+    @Column(name = "subject", nullable = false, updatable = false, length = MAX_SUBJECT_LENGTH)
+    var subject: String,
+    @Column(name = "created_at", nullable = false, updatable = false)
+    var createdAt: Instant,
+) {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id")
+    var id: Long? = null
+
+    companion object {
+        /** `varchar(255)`: Google gives a subject of up to 255 ASCII characters. */
+        const val MAX_SUBJECT_LENGTH = 255
+    }
+}
+
+/** The one settings row, table `app_settings` (id 1, made by V4 with sign-up closed). */
+@Entity
+@Table(name = "app_settings")
+class AppSettings(
+    @Id
+    @Column(name = "id")
+    var id: Short,
+    @Column(name = "signup_open", nullable = false)
+    var signupOpen: Boolean,
+    @Column(name = "updated_at", nullable = false)
+    var updatedAt: Instant,
+) {
+    companion object {
+        const val ID: Short = 1
+    }
+}

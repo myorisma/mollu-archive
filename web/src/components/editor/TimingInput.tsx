@@ -1,0 +1,138 @@
+import { useId, useState } from 'react';
+import type { Timing } from '../../api';
+import { readCost, readTimeRemaining } from '../../tactic/editor/cover';
+
+/** The four kinds one picks; picking none is "없음" (plan 4.12 detail 3, provisional). */
+type Kind = 'cost' | 'timeRemaining' | 'auto' | 'immediate';
+
+const KINDS: readonly { kind: Kind; label: string }[] = [
+  { kind: 'cost', label: '코스트' },
+  { kind: 'timeRemaining', label: '시간' },
+  { kind: 'auto', label: 'Auto' },
+  { kind: 'immediate', label: '즉시' },
+];
+
+function textOf(timing: Timing): string {
+  if (timing.type === 'cost') return String(timing.value);
+  if (timing.type === 'timeRemaining') return timing.value;
+  return '';
+}
+
+/**
+ * A card's timing (plan step 8, 4.12 detail 3; direction.md 5.8 "시점"), in one part so it is easy
+ * to change once it has been tried: the kind first, then for the cost and the time a value
+ * field. The content takes a cost or a time once its value reads; until then the kind is picked
+ * here only and the field says what to write. "시점 지우기" goes back to none. The parent keys it by
+ * the card, so another card starts from its own timing.
+ */
+export function TimingInput({
+  timing,
+  onChange,
+}: {
+  timing: Timing;
+  onChange: (timing: Timing) => void;
+}) {
+  const name = useId();
+  const valueId = useId();
+  const hintId = useId();
+  const [kind, setKind] = useState<Kind | null>(timing.type === 'none' ? null : timing.type);
+  const [text, setText] = useState(() => textOf(timing));
+
+  function pick(next: Kind) {
+    setKind(next);
+    if (next === 'auto' || next === 'immediate') {
+      onChange({ type: next });
+      return;
+    }
+    // A value typed for the other kind does not carry over: "6.5" is no time.
+    const carried = next === timing.type ? textOf(timing) : '';
+    setText(carried);
+    if (next === timing.type) return;
+    store(next, carried);
+  }
+
+  function store(at: Kind, value: string) {
+    if (at === 'cost') {
+      const cost = readCost(value);
+      if (cost !== undefined) onChange({ type: 'cost', value: cost });
+    } else if (at === 'timeRemaining') {
+      const time = readTimeRemaining(value);
+      if (time !== undefined) onChange({ type: 'timeRemaining', value: time });
+    }
+  }
+
+  const needsValue = kind === 'cost' || kind === 'timeRemaining';
+  const wrong =
+    needsValue &&
+    text !== '' &&
+    (kind === 'cost' ? readCost(text) === undefined : readTimeRemaining(text) === undefined);
+  const pending = needsValue && (text === '' || wrong) && timing.type !== kind;
+
+  let hint: string;
+  if (kind === null) hint = "고르지 않으면 '없음'(빈 띠)입니다.";
+  else if (kind === 'cost')
+    hint = wrong ? '6.5처럼 숫자로 적어 주세요.' : '코스트를 숫자로 적습니다. 예: 6.5';
+  else if (kind === 'timeRemaining')
+    hint = wrong
+      ? '03:30.000처럼 분:초.밀리초로 적어 주세요.'
+      : '남은 시간을 분:초.밀리초로 적습니다. 예: 03:30.000';
+  else if (kind === 'auto') hint = '자동 전투에 맡기는 때입니다.';
+  else hint = '앞 카드 바로 뒤입니다.';
+
+  return (
+    <fieldset className="timing-editor" aria-describedby={hintId}>
+      <legend className="small-label">시점</legend>
+      <span className="segments" role="radiogroup" aria-label="시점 종류">
+        {KINDS.map((each) => (
+          <label key={each.kind} className={each.kind === kind ? 'segment is-on' : 'segment'}>
+            <input
+              type="radio"
+              className="choice-input"
+              name={name}
+              checked={each.kind === kind}
+              onChange={() => pick(each.kind)}
+            />
+            {each.label}
+          </label>
+        ))}
+      </span>
+      {needsValue && (
+        <span className="timing-value-field">
+          <label htmlFor={valueId} className="visually-hidden">
+            {kind === 'cost' ? '코스트 값' : '남은 시간 값'}
+          </label>
+          <input
+            id={valueId}
+            className="timing-value-input"
+            inputMode={kind === 'cost' ? 'decimal' : 'text'}
+            value={text}
+            placeholder={kind === 'cost' ? '6.5' : '03:30.000'}
+            aria-invalid={wrong || undefined}
+            aria-describedby={hintId}
+            onChange={(event) => {
+              setText(event.target.value);
+              store(kind, event.target.value);
+            }}
+          />
+        </span>
+      )}
+      {kind !== null && (
+        <button
+          type="button"
+          className="tool-button"
+          onClick={() => {
+            setKind(null);
+            setText('');
+            onChange({ type: 'none' });
+          }}
+        >
+          시점 지우기
+        </button>
+      )}
+      <p id={hintId} className={wrong ? 'hint error timing-hint' : 'hint timing-hint'}>
+        {hint}
+        {pending && !wrong ? ' 값을 적으면 띠에 들어갑니다.' : ''}
+      </p>
+    </fieldset>
+  );
+}

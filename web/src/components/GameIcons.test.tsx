@@ -1,0 +1,134 @@
+import { act, cleanup, render } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Icons, Student } from '../api';
+import { IconsGiven, RoleName, TerrainName } from './GameIcons';
+
+// jsdom loads no image, so a stand-in Image keeps each one the components make; the test fires
+// its error as a browser would for a key whose file is gone (404).
+let loaded: FakeImage[] = [];
+
+class FakeImage {
+  onerror: (() => void) | null = null;
+  crossOrigin: string | null = null;
+  src = '';
+  constructor() {
+    loaded.push(this);
+  }
+}
+
+function failLoading(url: string) {
+  act(() => {
+    for (const image of loaded) if (image.src === url) image.onerror?.();
+  });
+}
+
+/** One class name tag. (Its prop is named `role`, so it goes through a value, not a literal.) */
+function renderRole(role: Student['role']) {
+  return render(
+    <IconsGiven icons={ICONS}>
+      <RoleName role={role} />
+    </IconsGiven>,
+  );
+}
+
+const ICONS: Icons = {
+  terrain: { street: '/images/ui/terrain/street.png', outdoor: null, indoor: null },
+  type: { attack: '/images/ui/type/attack.png', defense: null },
+  role: { striker: '/images/ui/class/striker.png', special: null },
+};
+
+beforeEach(() => {
+  loaded = [];
+  vi.stubGlobal('Image', FakeImage);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('RoleName', () => {
+  it('draws the lettering as a mask read by its name', () => {
+    const { container, getByRole } = renderRole('striker');
+
+    expect(getByRole('img', { name: '스트라이커' })).toBeTruthy();
+    expect(container.textContent).toBe('');
+  });
+
+  it('writes the name without an address', () => {
+    const { container } = renderRole('special');
+
+    expect(container.textContent).toBe('스페셜');
+    expect(container.querySelector('.role-letters')).toBeNull();
+  });
+
+  it('writes the name when the picture fails to load', () => {
+    const { container, queryByRole } = renderRole('striker');
+
+    failLoading('/images/ui/class/striker.png');
+
+    expect(queryByRole('img')).toBeNull();
+    expect(container.textContent).toBe('스트라이커');
+  });
+});
+
+describe('the check before the mask', () => {
+  it('asks in CORS mode, as the mask does', () => {
+    renderRole('striker');
+
+    const image = loaded.find((each) => each.src === '/images/ui/class/striker.png');
+    expect(image?.crossOrigin).toBe('anonymous');
+  });
+});
+
+describe('TerrainName', () => {
+  it('keeps the name and drops the icon when the picture fails to load', () => {
+    const { container } = render(
+      <IconsGiven icons={ICONS}>
+        <TerrainName terrain="street" />
+      </IconsGiven>,
+    );
+    expect(container.querySelector('.terrain-icon')).not.toBeNull();
+
+    failLoading('/images/ui/terrain/street.png');
+
+    expect(container.querySelector('.terrain-icon')).toBeNull();
+    expect(container.textContent).toBe('시가지');
+  });
+});
+
+describe('a picture whose address changes', () => {
+  const A = '/images/ui/class/striker-a.png';
+  const B = '/images/ui/class/striker-b.png';
+  const withStriker = (url: string): Icons => ({ ...ICONS, role: { ...ICONS.role, striker: url } });
+  const tag = (url: string) => (
+    <IconsGiven icons={withStriker(url)}>
+      <RoleName role={'striker' as Student['role']} />
+    </IconsGiven>
+  );
+  const maskOf = (container: HTMLElement) =>
+    (container.querySelector('.role-letters') as HTMLElement | null)?.style.getPropertyValue(
+      '--icon',
+    );
+
+  it("keeps the new picture when the old one's error comes late", () => {
+    const { container, rerender } = render(tag(A));
+    rerender(tag(B));
+
+    failLoading(A);
+
+    expect(maskOf(container)).toBe(`url(${JSON.stringify(B)})`);
+    expect(container.textContent).toBe('');
+  });
+
+  it('tries the new address after the old one failed', () => {
+    const { container, rerender } = render(tag(A));
+    failLoading(A);
+    expect(container.textContent).toBe('스트라이커');
+
+    rerender(tag(B));
+
+    expect(maskOf(container)).toBe(`url(${JSON.stringify(B)})`);
+    expect(loaded.some((image) => image.src === B)).toBe(true);
+  });
+});

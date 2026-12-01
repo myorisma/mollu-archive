@@ -1,0 +1,35 @@
+# Managed by infra/server/install.sh. Imports students, bosses and seasons from SchaleDB once
+# (plan step 3, section 5). Not enabled and no timer: a person starts it, and "systemctl start"
+# waits until the run ends (the private operations guide).
+#
+# Exit codes: 0 done, 2 the data was written but there are failed items or warnings to look at,
+# 1 the run failed and the data is as it was. There is no SuccessExitStatus, so 2 also shows as a
+# failed unit.
+[Unit]
+Description=mollu-archive base data import
+After=network-online.target postgresql.service
+Wants=network-online.target postgresql.service
+
+[Service]
+Type=oneshot
+User=mollu
+Group=mollu
+WorkingDirectory=/opt/mollu
+EnvironmentFile=/etc/mollu/mollu.env
+# Optional, for one run only: MOLLU_IMPORT_SOURCE=file:<folder> when SchaleDB blocks the server.
+EnvironmentFile=-/etc/mollu/import.env
+# Runs next to the server (heap 384 MB), so the heap is smaller; the pool is two connections.
+Environment="JAVA_OPTS=-Xms64m -Xmx256m -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError"
+# The prod profile's rolling log file, but apart from the server's app.log.
+Environment=LOGGING_FILE_NAME=/var/log/mollu/import.log
+ExecStart=/usr/bin/java $JAVA_OPTS -jar /opt/mollu/current.jar import-base-data
+# A oneshot has no start timeout by default. The three downloads take at most 3 x 60 s.
+TimeoutStartSec=15min
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/log/mollu
+# Runs as the web user, so without this a broken-in web app could reach the instance metadata
+# service through this JVM while it runs (ptrace, /proc). The import needs no AWS access.
+IPAddressDeny=169.254.169.254 fd00:ec2::254

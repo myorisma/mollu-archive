@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "parties": [
+    {
+      "name": "1파티",
+      "members": [
+        { "slot": "striker1", "studentId": 10001, "assist": false,
+          "spec": { "star": 5, "weaponStar": 3, "skills": { "ex": 5, "basic": 10 } } },
+        { "slot": "special1", "studentId": 20001, "assist": true }
+      ],
+      "startSkills": [10001, 20001],
+      "startHp": { "value": 6000, "unit": "man" },
+      "steps": [
+        { "kind": "card", "id": "s1",
+          "timing": { "type": "cost", "value": 6.5 },
+          "blocks": [
+            { "type": "ex", "id": "b1", "studentId": 20001, "target": { "kind": "student", "studentId": 10001 } },
+            { "type": "ex", "id": "b2", "studentId": 10001, "target": { "kind": "boss" } }
+          ],
+          "memo": "치명타가 안 뜨면 다시 시작" },
+        { "kind": "card", "id": "s2",
+          "timing": { "type": "timeRemaining", "value": "03:30.000" },
+          "blocks": [
+            { "type": "gimmick", "id": "b3", "gimmickId": 31 },
+            { "type": "ex", "id": "b4", "studentId": 10001, "target": { "kind": "gimmick", "gimmickId": 32 } }
+          ] },
+        { "kind": "divider", "id": "s3", "label": "2페이즈" },
+        { "kind": "card", "id": "s4",
+          "timing": { "type": "none" },
+          "blocks": [
+            { "type": "custom", "id": "b5", "label": "목록에 없는 기믹" },
+            { "type": "ex", "id": "b6", "studentId": 10001, "variant": "변형 이름",
+              "target": { "kind": "custom", "label": "좌 컨트롤러" } }
+          ] }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,526 @@
+{
+  "_comment": "The composition rules of spec 6.5 (plan docs/plans/2026-11-28-step8-editor-basics.md, section 3.5). Each case is a document and the errors a save of it gets: reason and JSON Pointer from the document, in any order. Nothing else in a document breaks a rule. The server test (TacticValidatorTest) and the screen's rule test read this one file, so the two cannot drift apart. The students are those of TacticTestData: strikers 9001, 10001, 10002, 10003, specials 20001, 20002.",
+  "cases": [
+    {
+      "name": "one assist with the party's own students passes",
+      "document": {
+        "schemaVersion": 1,
+        "parties": [
+          {
+            "members": [
+              {
+                "slot": "striker1",
+                "studentId": 10001,
+                "assist": false
+              },
+              {
+                "slot": "special1",
+                "studentId": 20001,
+                "assist": true
+              }
+            ],
+            "startSkills": [
+              10001,
+              20001
+            ],
+            "steps": []
+          }
+        ]
+      },
+      "errors": []
+    },
+    {
+      "name": "the assist may be another party's own student",
+      "document": {
+        "schemaVersion": 1,
+        "parties": [
+          {
+            "members": [
+              {
+                "slot": "striker1",
+                "studentId": 10001,
+                "assist": false
+              },
+              {
+                "slot": "special1",
+                "studentId": 20001,
+                "assist": false
+              }
+            ],
+            "startSkills": [],
+            "steps": []
+          },
+          {
+            "members": [
+              {
+                "slot": "striker1",
+                "studentId": 9001,
+                "assist": false
+              },
+              {
+                "slot": "special1",
+                "studentId": 20001,
+                "assist": true
+              }
+            ],
+            "startSkills": [],
+            "steps": []
+          }
+        ]
+      },
+      "errors": []
+    },
+    {
+      "name": "an own student may be another party's assist",
+      "document": {
+        "schemaVersion": 1,
+        "parties": [
+          {
+            "members": [
+              {
+                "slot": "striker1",
+                "studentId": 10001,
+                "assist": true
+              }
+            ],
+            "startSkills": [],
+            "steps": []
+          },
+          {
+            "members": [
+              {
+                "slot": "striker1",
+                "studentId": 10001,
+                "assist": false
+              }
+            ],
+            "startSkills": [],
+            "steps": []
+          }
+        ]
+      },
+      "errors": []
+    },
+    {
+      "name": "two assists in one party",
+      "document": {
+        "schemaVersion": 1,
+        "parties": [
+          {
+            "members": [
+              {
+                "slot": "striker1",
+                "studentId": 10001,
+                "assist": true
+              },
+              {
+                "slot": "special1",
+                "studentId": 20001,
+                "assist": true
+              }
+            ],
+            "startSkills": [],
+            "steps": []
+          }
+        ]
+      },
+      "errors": [
+        {
+          "reason": "multipleAssists",
+          "path": "/parties/0/members/1/assist"
+        }
+      ]
+    },
+    {
+      "name": "one assist in each of two parties",
+      "document": {
+        "schemaVersion": 1,
+        "parties": [
+          {
+            "members": [
+              {
+                "slot": "striker1",
+                "studentId": 10001,
+                "assist": false
+              },
+              {
+                "slot": "special1",
+                "studentId": 20001,
+                "assist": true
+              }
+            ],
+            "startSkills": [],
+            "steps": []
+          },
+          {
+            "members": [
+              {
+                "slot": "striker1",
+                "studentId": 9001,
+                "assist": true
+              }
+            ],
+            "startSkills": [],
+            "steps": []
+          }
+        ]
+      },
+      "errors": [
+        {
+          "reason": "multipleAssists",
+          "path": "/parties/1/members/0/assist"
+        }
+      ]
+    },
+    {
+      "name": "every assist after the first is refused",
+      "document": {
+        "schemaVersion": 1,
+        "parties": [
+          {
+            "members": [
+              {
+                "slot": "striker1",
+                "studentId": 10001,
+                "assist": true
+              }
+            ],
+            "startSkills": [],
+            "steps": []
+          },
+          {
+            "members": [
+              {
+                "slot": "striker1",
+                "studentId": 9001,
+                "assist": true
+              }
+            ],
+            "startSkills": [],
+            "steps": []
+          },
+          {
+            "members": [
+              {
+                "slot": "striker1",
+                "studentId": 10002,
+                "assist": true
+              }
+            ],
+            "startSkills": [],
+            "steps": []
+          }
+        ]
+      },
+      "errors": [
+        {
+          "reason": "multipleAssists",
+          "path": "/parties/1/members/0/assist"
+        },
+        {
+          "reason": "multipleAssists",
+          "path": "/parties/2/members/0/assist"
+        }
+      ]
+    },
+    {
+      "name": "the same own student twice in a party",
+      "document": {
+        "schemaVersion": 1,
+        "parties": [
+          {
+            "members": [
+              {
+                "slot": "striker1",
+                "studentId": 10001,
+                "assist": false
+              },
+              {
+                "slot": "striker2",
+                "studentId": 10001,
+                "assist": false
+              }
+            ],
+            "startSkills": [],
+            "steps": []
+          }
+        ]
+      },
+      "errors": [
+        {
+          "reason": "studentTwiceInParty",
+          "path": "/parties/0/members/1/studentId"
+        }
+      ]
+    },
+    {
+      "name": "the assist is one of the party's own students",
+      "document": {
+        "schemaVersion": 1,
+        "parties": [
+          {
+            "members": [
+              {
+                "slot": "striker1",
+                "studentId": 10001,
+                "assist": false
+              },
+              {
+                "slot": "striker2",
+                "studentId": 10001,
+                "assist": true
+              }
+            ],
+            "startSkills": [],
+            "steps": []
+          }
+        ]
+      },
+      "errors": [
+        {
+          "reason": "studentTwiceInParty",
+          "path": "/parties/0/members/1/studentId"
+        }
+      ]
+    },
+    {
+      "name": "an own student in two parties",
+      "document": {
+        "schemaVersion": 1,
+        "parties": [
+          {
+            "members": [
+              {
+                "slot": "striker1",
+                "studentId": 10001,
+                "assist": false
+              },
+              {
+                "slot": "special1",
+                "studentId": 20001,
+                "assist": false
+              }
+            ],
+            "startSkills": [],
+            "steps": []
+          },
+          {
+            "members": [
+              {
+                "slot": "striker1",
+                "studentId": 9001,
+                "assist": false
+              },
+              {
+                "slot": "striker2",
+                "studentId": 10001,
+                "assist": false
+              }
+            ],
+            "startSkills": [],
+            "steps": []
+          }
+        ]
+      },
+      "errors": [
+        {
+          "reason": "studentInTwoParties",
+          "path": "/parties/1/members/1/studentId"
+        }
+      ]
+    },
+    {
+      "name": "an own student in three parties is refused in each later one",
+      "document": {
+        "schemaVersion": 1,
+        "parties": [
+          {
+            "members": [
+              {
+                "slot": "striker1",
+                "studentId": 10001,
+                "assist": false
+              }
+            ],
+            "startSkills": [],
+            "steps": []
+          },
+          {
+            "members": [
+              {
+                "slot": "striker1",
+                "studentId": 10001,
+                "assist": false
+              }
+            ],
+            "startSkills": [],
+            "steps": []
+          },
+          {
+            "members": [
+              {
+                "slot": "striker2",
+                "studentId": 10001,
+                "assist": false
+              }
+            ],
+            "startSkills": [],
+            "steps": []
+          }
+        ]
+      },
+      "errors": [
+        {
+          "reason": "studentInTwoParties",
+          "path": "/parties/1/members/0/studentId"
+        },
+        {
+          "reason": "studentInTwoParties",
+          "path": "/parties/2/members/0/studentId"
+        }
+      ]
+    },
+    {
+      "name": "five start skills of five members pass",
+      "document": {
+        "schemaVersion": 1,
+        "parties": [
+          {
+            "members": [
+              {
+                "slot": "striker1",
+                "studentId": 10001,
+                "assist": false
+              },
+              {
+                "slot": "striker2",
+                "studentId": 9001,
+                "assist": false
+              },
+              {
+                "slot": "striker3",
+                "studentId": 10002,
+                "assist": false
+              },
+              {
+                "slot": "striker4",
+                "studentId": 10003,
+                "assist": false
+              },
+              {
+                "slot": "special1",
+                "studentId": 20001,
+                "assist": false
+              },
+              {
+                "slot": "special2",
+                "studentId": 20002,
+                "assist": false
+              }
+            ],
+            "startSkills": [
+              20001,
+              10001,
+              9001,
+              10002,
+              10003
+            ],
+            "steps": []
+          }
+        ]
+      },
+      "errors": []
+    },
+    {
+      "name": "six start skills",
+      "document": {
+        "schemaVersion": 1,
+        "parties": [
+          {
+            "members": [
+              {
+                "slot": "striker1",
+                "studentId": 10001,
+                "assist": false
+              },
+              {
+                "slot": "striker2",
+                "studentId": 9001,
+                "assist": false
+              },
+              {
+                "slot": "striker3",
+                "studentId": 10002,
+                "assist": false
+              },
+              {
+                "slot": "striker4",
+                "studentId": 10003,
+                "assist": false
+              },
+              {
+                "slot": "special1",
+                "studentId": 20001,
+                "assist": false
+              },
+              {
+                "slot": "special2",
+                "studentId": 20002,
+                "assist": false
+              }
+            ],
+            "startSkills": [
+              20001,
+              10001,
+              9001,
+              10002,
+              10003,
+              20002
+            ],
+            "steps": []
+          }
+        ]
+      },
+      "errors": [
+        {
+          "reason": "tooManyStartSkills",
+          "path": "/parties/0/startSkills"
+        }
+      ]
+    },
+    {
+      "name": "the same student twice in the start order",
+      "document": {
+        "schemaVersion": 1,
+        "parties": [
+          {
+            "members": [
+              {
+                "slot": "striker1",
+                "studentId": 10001,
+                "assist": false
+              },
+              {
+                "slot": "special1",
+                "studentId": 20001,
+                "assist": false
+              }
+            ],
+            "startSkills": [
+              10001,
+              20001,
+              10001
+            ],
+            "steps": []
+          }
+        ]
+      },
+      "errors": [
+        {
+          "reason": "duplicateStartSkill",
+          "path": "/parties/0/startSkills/2"
+        }
+      ]
+    }
+  ]
+}

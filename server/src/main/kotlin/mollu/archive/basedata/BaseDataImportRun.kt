@@ -1,0 +1,489 @@
+package mollu.archive.basedata
+
+import mollu.archive.basedata.schaledb.ParseResult
+import mollu.archive.basedata.schaledb.SchaleDbData
+import mollu.archive.basedata.schaledb.SeasonKey
+import java.time.OffsetDateTime
+
+/**
+ * The data part of one import run (T2 in plan step 3, section 5, steps 3.3 to 3.6). Runs inside
+ * the T2 transaction, after the lock is held and interrupted runs are cleaned up; anything thrown
+ * rolls the whole of T2 back.
+ */
+internal class BaseDataImportRun(
+    private val tables: BaseDataTables,
+    private val data: SchaleDbData,
+    private val fileCorrections: List<Correction>,
+    private val fileGimmicks: List<FileGimmick>,
+    private val fileAliases: StudentAliasFileContent,
+    private val now: OffsetDateTime,
+) {
+    val report = ImportReport()
+
+    /** Corrections by row, after the file is synced. At most one per field (the table's key). */
+    private lateinit var corrections: Map<RowKey, List<Correction>>
+
+    fun execute() {
+        checkSafety()
+        syncCorrections()
+        corrections = tables.corrections().groupBy { RowKey(it.entity, it.entityKey) }
+        importBosses()
+        importGimmicks()
+        importStudents()
+        importSeasons()
+        pairSeasons()
+        warnAboutCorrections()
+        checkSeasonTerrains()
+        importAliases()
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // 3.3 Safety check
+    // -----------------------------------------------------------------------------------------
+
+    /**
+     * Fails the run before anything is written when an entity has no entries at all, or fewer than
+     * 90% of the `schaledb` rows not marked missing: a half-empty file must not mark most rows missing.
+     */
+    private fun checkSafety() {
+        val received =
+            mapOf(
+                BaseDataEntity.BOSS to data.bosses.received(),
+                BaseDataEntity.STUDENT to data.students.received(),
+                BaseDataEntity.SEASON to data.seasons.received(),
+            )
+        for ((entity, count) in received) {
+            val present = tables.presentSchaleDbRows(entity)
+            if (count == 0 || count * SAFETY_DENOMINATOR < present * SAFETY_NUMERATOR) {
+                throw ImportAbortedException(
+                    "safety check: the source has $count ${entity.code} entries, " +
+                        "fewer than 90% of the $present imported rows; nothing was written",
+                )
+            }
+        }
+    }
+
+    private fun ParseResult<*, *>.received(): Int = items.size + failedKeys.size
+
+    // -----------------------------------------------------------------------------------------
+    // 3.4 Corrections file
+    // -----------------------------------------------------------------------------------------
+
+    /**
+     * Makes the `origin = 'file'` rows equal to the file: inserts, updates and deletes those rows
+     * only. An `admin` row with the same key wins; that file entry is reported as skipped.
+     */
+    private fun syncCorrections() {
+        val existing = tables.corrections().associateBy { it.tableKey() }
+        val file = fileCorrections.associateBy { it.tableKey() }
+        for ((key, correction) in file) {
+            val row = existing[key]
+            when {
+                row == null -> tables.insertCorrection(correction, now)
+                row.origin == CorrectionOrigin.ADMIN -> report.skippedFileCorrection(correction)
+                row.value != correction.value || row.note != correction.note -> tables.updateCorrection(correction, now)
+            }
+        }
+        existing.values
+            .filter { it.origin == CorrectionOrigin.FILE && it.tableKey() !in file }
+            .forEach(tables::deleteCorrection)
+    }
+
+    private fun Correction.tableKey() = Triple(entity, entityKey, field)
+
+    // -----------------------------------------------------------------------------------------
+    // 3.5 Entities
+    // -----------------------------------------------------------------------------------------
+
+    /** Bosses are matched by `external_id`; a new boss gets its `PathName` as key, fixed from then on. */
+    private fun importBosses() {
+        val entity = BaseDataEntity.BOSS
+        report.start(entity)
+        val rows = tables.bosses()
+        val byKey = rows.associateBy { it.key }
+        val byExternalId = rows.filter { it.externalId != null }.associateBy { it.externalId!! }
+        val context = ValidationContext(bossKeys = byKey.keys)
+
+        data.bosses.failedKeys.forEach { (externalId, reason) ->
+            report.failed(
+                entity,
+                byExternalId[externalId]?.key ?: "Raid.Id $externalId",
+                ImportFailureReason.INVALID_ITEM,
+                reason,
+            )
+        }
+        data.bosses.unkeyedFailures.forEach { report.failed(entity, null, ImportFailureReason.INVALID_ITEM, it) }
+
+        for (item in data.bosses.items) {
+            val existing = byExternalId[item.externalId]
+            if (existing == null) {
+                val other = byKey[item.pathName]
+                if (other != null) {
+                    if (other.manual) {
+                        manualRowExists(entity, item.pathName)
+                    } else {
+                        report.failed(
+                            entity,
+                            item.pathName,
+                            ImportFailureReason.BOSS_KEY_TAKEN,
+                            "key ${item.pathName} already belongs to Raid.Id ${other.externalId}",
+                        )
+                    }
+                    continue
+                }
+            } else if (existing.manual) {
+                manualRowExists(entity, existing.key)
+                continue
+            }
+            val source = item.toFacts(key = existing?.key ?: item.pathName)
+            sync(source, existing, context) { effective ->
+                tables.writeBoss(
+                    effective = effective,
+                    source = source,
+                    externalId = item.externalId,
+                    replaceTerrains = existing?.effective?.terrains != effective.terrains,
+                    now = now,
+                )
+            }
+        }
+
+        val seen = data.bosses.items.map { it.externalId } + data.bosses.failedKeys.keys
+        markMissing(entity, rows.filter { !it.manual && it.externalId !in seen })
+    }
+
+    /**
+     * Boss gimmicks from [GimmickFile] (plan step 10, section 4), after the bosses they point at.
+     * Rows are matched by ID and the file wins. Nothing is deleted, and rows only in the table
+     * (common blocks among them) are not touched. Documents point at gimmicks by number, so an ID
+     * that already names another boss's gimmick or a common block stops the whole import.
+     */
+    private fun importGimmicks() {
+        val rows = tables.gimmicks().associateBy { it.id }
+        val bossKeys = tables.bossKeys()
+        var counts = GimmickCounts()
+        for (gimmick in fileGimmicks) {
+            if (gimmick.boss !in bossKeys) {
+                throw GimmickFileException("gimmick ${gimmick.id}: no boss has the key ${gimmick.boss}")
+            }
+            val row = rows[gimmick.id]
+            counts =
+                when {
+                    row == null -> {
+                        tables.insertGimmick(gimmick, now)
+                        counts.copy(added = counts.added + 1)
+                    }
+
+                    row.boss != gimmick.boss -> {
+                        val owner = row.boss?.let { "a gimmick of boss $it" } ?: "a common block"
+                        throw GimmickFileException(
+                            "gimmick ${gimmick.id}: the file says boss ${gimmick.boss}, " +
+                                "but this ID is already $owner; an ID is never reused",
+                        )
+                    }
+
+                    row.asFileGimmick(gimmick.boss) != gimmick -> {
+                        tables.updateGimmick(gimmick, now)
+                        counts.copy(changed = counts.changed + 1)
+                    }
+
+                    else -> {
+                        counts.copy(unchanged = counts.unchanged + 1)
+                    }
+                }
+        }
+        tables.moveGimmickSequencePast(GimmickFile.MAX_ID)
+        report.gimmicks(counts)
+    }
+
+    private fun importStudents() {
+        val entity = BaseDataEntity.STUDENT
+        report.start(entity)
+        val rows = tables.students().associateBy { it.effective.id }
+        val context = ValidationContext(bossKeys = emptySet())
+
+        data.students.failedKeys.forEach { (id, reason) ->
+            report.failed(entity, id.toString(), ImportFailureReason.INVALID_ITEM, reason)
+        }
+        data.students.unkeyedFailures.forEach { report.failed(entity, null, ImportFailureReason.INVALID_ITEM, it) }
+
+        for (item in data.students.items) {
+            val existing = rows[item.id]
+            if (existing?.manual == true) {
+                manualRowExists(entity, existing.key)
+                continue
+            }
+            val source = item.toFacts()
+            sync(source, existing, context) { effective -> tables.writeStudent(effective, source, now) }
+        }
+
+        val seen =
+            data.students.items
+                .map { it.id }
+                .toSet() + data.students.failedKeys.keys
+        markMissing(entity, rows.values.filter { !it.manual && it.effective.id !in seen })
+    }
+
+    /** After the bosses: a season's `RaidId` becomes a boss key through `bosses.external_id`. */
+    private fun importSeasons() {
+        val entity = BaseDataEntity.SEASON
+        report.start(entity)
+        val rows = tables.seasons().associateBy { it.effective.key }
+        val bossKeys = tables.bossKeysByExternalId()
+        // Every boss of this run, manual ones included: a correction may point a season at one.
+        val context = ValidationContext(bossKeys = tables.bossKeys())
+
+        data.seasons.failedKeys.forEach { (key, reason) ->
+            report.failed(entity, key.toString(), ImportFailureReason.INVALID_ITEM, reason)
+        }
+        data.seasons.unkeyedFailures.forEach { report.failed(entity, null, ImportFailureReason.INVALID_ITEM, it) }
+
+        for (item in data.seasons.items) {
+            val existing = rows[item.key()]
+            if (existing?.manual == true) {
+                manualRowExists(entity, existing.key)
+                continue
+            }
+            val bossKey = bossKeys[item.raidId]
+            if (bossKey == null) {
+                report.failed(
+                    entity,
+                    item.key().toString(),
+                    ImportFailureReason.UNKNOWN_BOSS,
+                    "RaidId ${item.raidId} matches no boss",
+                )
+                continue
+            }
+            val source = item.toFacts(bossKey)
+            sync(source, existing, context) { effective ->
+                tables.writeSeason(
+                    effective = effective,
+                    source = source,
+                    replaceArmorTypes = existing?.effective?.armorTypes != effective.armorTypes,
+                    now = now,
+                )
+            }
+        }
+
+        val seen =
+            data.seasons.items
+                .map { it.key() }
+                .toSet() + data.seasons.failedKeys.keys
+        markMissing(entity, rows.values.filter { !it.manual && it.effective.key !in seen })
+    }
+
+    /**
+     * After the seasons are written: pairs the global seasons with the Japanese ones ([SeasonPairing])
+     * on their effective values, and moves the tactics whose season row no longer represents its
+     * merged season to the one that does. Rows without a key (manual ones entered without a SchaleDB
+     * ID) pair with nothing. A [SeasonPairing.FIELD] correction of a manual row or of no row is not
+     * applied (warnAboutCorrections reports it); one that fails stage 1 is a failed correction and
+     * the rule pairs that row. A corrected pair that breaks the rule stops the run.
+     */
+    private fun pairSeasons() {
+        val entity = BaseDataEntity.SEASON
+        val rows = tables.pairingRows()
+        val byKey = rows.associateBy { it.key }
+        val corrected = mutableMapOf<SeasonKey, SeasonKey?>()
+        for (correction in corrections.values.flatten().filter(SeasonPairing::isPairingCorrection)) {
+            val key = parseSeasonKey(correction.entityKey)
+            val row = key?.let(byKey::get)
+            if (key == null || row == null || row.manual) continue
+            val problem = BaseDataValidator.checkCorrection(correction)
+            if (problem != null) {
+                report.failed(
+                    entity,
+                    correction.entityKey,
+                    ImportFailureReason.INVALID_CORRECTION,
+                    "${correction.field} (${correction.origin.code}): $problem",
+                )
+                continue
+            }
+            corrected[key] = SeasonPairing.target(correction)
+        }
+        val pairs = SeasonPairing.pairs(rows, corrected)
+
+        val wanted = rows.associate { it.id to pairs[it.key]?.let { jp -> byKey.getValue(jp).id } }
+        val changed = rows.filter { it.jpSeasonId != wanted[it.id] }
+        tables.writePartners(changed.associate { it.id to wanted[it.id] }, now)
+        report.seasonPairs(
+            SeasonPairCounts(
+                paired = pairs.size,
+                changed = changed.size,
+                tacticsMoved = tables.moveTacticsToRepresentatives(),
+            ),
+        )
+    }
+
+    /**
+     * One imported item of a `schaledb` row (or of no row yet): merges and checks the corrections,
+     * counts it, and writes the row only when a column changes.
+     */
+    private fun <F : BaseDataFacts> sync(
+        source: F,
+        existing: ExistingRow<F>?,
+        context: ValidationContext,
+        write: (effective: F) -> Unit,
+    ) {
+        val entity = source.entity()
+        val key = source.entityKey()
+        // The partner of a season is set by pairSeasons, not merged into the row.
+        val rowCorrections = corrections[RowKey(entity, key)].orEmpty().filterNot(SeasonPairing::isPairingCorrection)
+        val resolution = BaseDataValidator.resolve(source, rowCorrections, context)
+        resolution.rejected.forEach {
+            report.failed(
+                entity,
+                key,
+                ImportFailureReason.INVALID_CORRECTION,
+                "${it.correction.field} (${it.correction.origin.code}): ${it.reason}",
+            )
+        }
+        val effective =
+            when (resolution) {
+                is Resolution.Invalid -> {
+                    report.failed(
+                        entity,
+                        key,
+                        ImportFailureReason.INVALID_VALUES,
+                        resolution.reasons.joinToString("; "),
+                    )
+                    return
+                }
+
+                is Resolution.Valid -> {
+                    resolution.effective
+                }
+            }
+
+        val previous = existing?.source
+        val sourceChanged = previous != source
+        when {
+            existing == null -> report.added(entity, key)
+            sourceChanged -> report.changed(entity, key, changedFields(previous, source))
+            else -> report.unchanged(entity)
+        }
+        if (previous != null && sourceChanged) {
+            val fields = BaseDataMerger.correctedSourceChanged(previous, source, resolution.applied)
+            if (fields.isNotEmpty()) {
+                report.warn(
+                    ImportWarningType.CORRECTED_SOURCE_CHANGED,
+                    entity,
+                    key,
+                    "the imported value of corrected ${fields.joinToString()} changed; the correction still wins",
+                    fields,
+                )
+            }
+        }
+        if (existing != null && !sourceChanged && existing.effective != effective) {
+            report.correctionsApplied(entity, key, changedFields(existing.effective, effective))
+        }
+        if (existing?.sourceMissingSince != null) report.reappeared(entity, key)
+
+        val needsWrite =
+            existing == null || sourceChanged || existing.effective != effective || existing.sourceMissingSince != null
+        if (needsWrite) write(effective)
+    }
+
+    /** The fields that differ. Every field but the key; all of them when [before] is unknown. */
+    private fun <F : BaseDataFacts> changedFields(
+        before: F?,
+        after: F,
+    ): List<String> =
+        after
+            .correctableFields()
+            .filter { before == null || it.get(before) != it.get(after) }
+            .map { it.fieldName }
+
+    private fun manualRowExists(
+        entity: BaseDataEntity,
+        key: String,
+    ) = report.failed(
+        entity,
+        key,
+        ImportFailureReason.MANUAL_ROW_EXISTS,
+        "a manual row has this key; the import does not take it over",
+    )
+
+    /** Rows of this source that are neither in the input nor failed checks: kept, marked missing. */
+    private fun markMissing(
+        entity: BaseDataEntity,
+        rows: List<ExistingRow<*>>,
+    ) {
+        rows.forEach { report.missing(entity, it.key) }
+        tables.markMissing(entity, rows.map { it.key }, now)
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // Corrections that apply to nothing
+    // -----------------------------------------------------------------------------------------
+
+    private fun warnAboutCorrections() {
+        val rowKeys = tables.rowKeys()
+        val manualKeys = tables.manualRowKeys()
+        for ((rowKey, list) in corrections) {
+            val type =
+                when (rowKey) {
+                    in manualKeys -> ImportWarningType.CORRECTION_ON_MANUAL_ROW
+                    !in rowKeys -> ImportWarningType.ORPHAN_CORRECTION
+                    else -> continue
+                }
+            val message =
+                when (type) {
+                    ImportWarningType.CORRECTION_ON_MANUAL_ROW -> "manual rows are not corrected; not applied"
+                    else -> "no such ${rowKey.entity.code}; not applied"
+                }
+            report.warn(type, rowKey.entity, rowKey.key, message, list.map { it.field })
+        }
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // 3.6 Terrain consistency
+    // -----------------------------------------------------------------------------------------
+
+    /** A season's terrain must be one of its boss's effective terrains (spec 6.5, rule 4). */
+    private fun checkSeasonTerrains() {
+        tables.seasonTerrains().filter { it.terrain !in it.bossTerrains }.forEach {
+            report.warn(
+                ImportWarningType.SEASON_TERRAIN_OUTSIDE_BOSS,
+                BaseDataEntity.SEASON,
+                it.key.toString(),
+                "terrain ${it.terrain.code} is not among the terrains of boss ${it.bossKey} " +
+                    "(${it.bossTerrains.joinToString { t -> t.code }})",
+            )
+        }
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // Student aliases (spec section 10, step 11f)
+    // -----------------------------------------------------------------------------------------
+
+    /**
+     * After the students, last of all: rebuilds `student_aliases` from every student's effective
+     * name (manual and missing rows too), this run's SchaleDB `SearchTags` and the alias file
+     * ([StudentAliases]). Its warnings come at the end of the run's list, one "별칭 겹침" line per
+     * collided alias.
+     */
+    private fun importAliases() {
+        val schaleDb = data.students.items.associateBy { it.id }
+        val students =
+            tables.studentNames().map { (id, name) ->
+                val item = schaleDb[id]
+                AliasStudent(id, name, item?.devName, item?.searchTags.orEmpty())
+            }
+        val build = StudentAliases.build(students, fileAliases)
+        tables.replaceStudentAliases(build.rows)
+        build.warnings.forEach {
+            report.warn(it.type, BaseDataEntity.STUDENT, it.studentId.toString(), it.message)
+        }
+    }
+
+    companion object {
+        /** An entity needs at least 9/10 of its present rows. */
+        private const val SAFETY_NUMERATOR = 9
+        private const val SAFETY_DENOMINATOR = 10
+    }
+}
+
+/** The run stops on purpose (lock taken, safety check). T2 rolls back; the data is as it was. */
+class ImportAbortedException(
+    message: String,
+) : RuntimeException(message)

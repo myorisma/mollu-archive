@@ -1,0 +1,706 @@
+package mollu.archive.basedata
+
+import mollu.archive.basedata.schaledb.SeasonKey
+import mollu.archive.jooq.tables.records.BossesRecord
+import mollu.archive.jooq.tables.records.SeasonsRecord
+import mollu.archive.jooq.tables.records.StudentsRecord
+import mollu.archive.jooq.tables.references.BASE_DATA_CORRECTIONS
+import mollu.archive.jooq.tables.references.BOSSES
+import mollu.archive.jooq.tables.references.BOSS_TERRAINS
+import mollu.archive.jooq.tables.references.GIMMICKS
+import mollu.archive.jooq.tables.references.SEASONS
+import mollu.archive.jooq.tables.references.SEASON_ARMOR_TYPES
+import mollu.archive.jooq.tables.references.STUDENTS
+import mollu.archive.jooq.tables.references.STUDENT_ALIASES
+import mollu.archive.jooq.tables.references.TACTICS
+import org.jooq.DSLContext
+import org.jooq.Field
+import org.jooq.JSON
+import tools.jackson.core.JacksonException
+import tools.jackson.module.kotlin.jacksonMapperBuilder
+import java.time.Instant
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
+
+/** `origin` of the base data tables. */
+internal object Origin {
+    const val SCHALEDB = "schaledb"
+    const val MANUAL = "manual"
+}
+
+/** The JSON of `source` snapshots, correction values and `import_runs.details`. */
+internal object BaseDataJson {
+    val mapper = jacksonMapperBuilder().build()
+
+    fun write(value: Any): JSON = JSON.valueOf(mapper.writeValueAsString(value))
+
+    /** Null when [json] is null or no longer reads as [type] (an old snapshot shape). */
+    fun <T : Any> readOrNull(
+        json: JSON?,
+        type: Class<T>,
+    ): T? =
+        json?.let {
+            try {
+                mapper.readValue(it.data(), type)
+            } catch (_: JacksonException) {
+                null
+            }
+        }
+}
+
+/**
+ * One existing row of `students`, `bosses` or `seasons`: its effective values (the plain columns),
+ * the last imported facts ([source], null when there are none or they no longer read) and the
+ * bookkeeping columns.
+ */
+internal class ExistingRow<F : BaseDataFacts>(
+    val effective: F,
+    val origin: String,
+    val source: F?,
+    val sourceMissingSince: OffsetDateTime?,
+    /** `bosses.external_id`. */
+    val externalId: Int? = null,
+) {
+    val key: String get() = effective.entityKey()
+    val manual: Boolean get() = origin == Origin.MANUAL
+}
+
+/** One row of `gimmicks`, as far as the boss gimmick file sets it. [boss] is null for a common block. */
+internal data class GimmickRow(
+    val id: Long,
+    val boss: String?,
+    val name: String,
+    val category: String?,
+    val playerAction: Boolean,
+    val arrowBefore: Boolean,
+    val displayOrder: Int,
+    val active: Boolean,
+) {
+    /** The row as the file would write it for [boss], to tell whether anything differs. */
+    fun asFileGimmick(boss: String) =
+        FileGimmick(
+            id = id,
+            boss = boss,
+            name = name,
+            category = category?.let(GimmickCategory::fromCode),
+            playerAction = playerAction,
+            arrowBefore = arrowBefore,
+            displayOrder = displayOrder,
+            active = active,
+        )
+}
+
+/**
+ * Reads and writes the base data tables (V2) and the boss gimmicks (V5, V6) with jOOQ only; there
+ * are no JPA entities for them (plan step 3, section 3). Writes of base data are upserts of whole
+ * rows and replace the child rows.
+ */
+internal class BaseDataTables(
+    private val dsl: DSLContext,
+) {
+    // -----------------------------------------------------------------------------------------
+    // Gimmicks
+    // -----------------------------------------------------------------------------------------
+
+    fun gimmicks(): List<GimmickRow> =
+        dsl.selectFrom(GIMMICKS).fetch().map { r ->
+            GimmickRow(
+                id = r.id!!,
+                boss = r.bossKey,
+                name = r.name!!,
+                category = r.category,
+                playerAction = r.playerAction!!,
+                arrowBefore = r.arrowBefore!!,
+                displayOrder = r.displayOrder!!,
+                active = r.active!!,
+            )
+        }
+
+    fun insertGimmick(
+        gimmick: FileGimmick,
+        now: OffsetDateTime,
+    ) {
+        dsl
+            .insertInto(GIMMICKS)
+            .set(GIMMICKS.ID, gimmick.id)
+            .set(GIMMICKS.BOSS_KEY, gimmick.boss)
+            .set(GIMMICKS.NAME, gimmick.name)
+            .set(GIMMICKS.CATEGORY, gimmick.category?.code)
+            .set(GIMMICKS.PLAYER_ACTION, gimmick.playerAction)
+            .set(GIMMICKS.ARROW_BEFORE, gimmick.arrowBefore)
+            .set(GIMMICKS.DISPLAY_ORDER, gimmick.displayOrder)
+            .set(GIMMICKS.ACTIVE, gimmick.active)
+            .set(GIMMICKS.CREATED_AT, now)
+            .set(GIMMICKS.UPDATED_AT, now)
+            .execute()
+    }
+
+    /** Every column the file sets but the boss, which never changes. */
+    fun updateGimmick(
+        gimmick: FileGimmick,
+        now: OffsetDateTime,
+    ) {
+        dsl
+            .update(GIMMICKS)
+            .set(GIMMICKS.NAME, gimmick.name)
+            .set(GIMMICKS.CATEGORY, gimmick.category?.code)
+            .set(GIMMICKS.PLAYER_ACTION, gimmick.playerAction)
+            .set(GIMMICKS.ARROW_BEFORE, gimmick.arrowBefore)
+            .set(GIMMICKS.DISPLAY_ORDER, gimmick.displayOrder)
+            .set(GIMMICKS.ACTIVE, gimmick.active)
+            .set(GIMMICKS.UPDATED_AT, now)
+            .where(GIMMICKS.ID.eq(gimmick.id))
+            .execute()
+    }
+
+    /**
+     * The identity does not move for rows inserted with their own ID. Puts it past [floor] and past
+     * every row, so that a generated ID never lands where the file assigns them. `setval` is not
+     * undone by a rollback; that only leaves the sequence where the next run would put it.
+     */
+    fun moveGimmickSequencePast(floor: Long) {
+        dsl.fetch(
+            "select setval(pg_get_serial_sequence('gimmicks', 'id'), " +
+                "greatest((select max(id) from gimmicks), cast(? as bigint)))",
+            floor,
+        )
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // Reading
+    // -----------------------------------------------------------------------------------------
+
+    fun students(): List<ExistingRow<StudentFacts>> =
+        dsl.selectFrom(STUDENTS).fetch().map { r ->
+            ExistingRow(
+                effective = r.toFacts(),
+                origin = r.origin!!,
+                source = BaseDataJson.readOrNull(r.source, StudentFacts::class.java),
+                sourceMissingSince = r.sourceMissingSince,
+            )
+        }
+
+    fun bosses(): List<ExistingRow<BossFacts>> {
+        val terrains =
+            dsl
+                .selectFrom(BOSS_TERRAINS)
+                .fetch()
+                .groupBy({ it.bossKey!! }, { code<Terrain>(it.terrain) })
+        return dsl.selectFrom(BOSSES).fetch().map { r ->
+            ExistingRow(
+                effective = r.toFacts(terrains[r.key].orEmpty().sorted()),
+                origin = r.origin!!,
+                source = BaseDataJson.readOrNull(r.source, BossFacts::class.java),
+                sourceMissingSince = r.sourceMissingSince,
+                externalId = r.externalId,
+            )
+        }
+    }
+
+    /** Seasons that have an external key. Manual seasons without one cannot be matched or corrected. */
+    fun seasons(): List<ExistingRow<SeasonFacts>> {
+        val armorTypes =
+            dsl
+                .selectFrom(SEASON_ARMOR_TYPES)
+                .fetch()
+                .groupBy({ it.seasonId!! }, { code<ArmorType>(it.armorType) to code<Difficulty>(it.openDifficulty) })
+        return dsl
+            .selectFrom(SEASONS)
+            .where(SEASONS.EXTERNAL_ID.isNotNull)
+            .fetch()
+            .map { r ->
+                ExistingRow(
+                    effective = r.toFacts(armorTypes[r.id].orEmpty().sortedBy { it.first }.toMap(LinkedHashMap())),
+                    origin = r.origin!!,
+                    source = BaseDataJson.readOrNull(r.source, SeasonFacts::class.java),
+                    sourceMissingSince = r.sourceMissingSince,
+                )
+            }
+    }
+
+    /** Every student by ID with its effective name, for the aliases. */
+    fun studentNames(): Map<Int, String> =
+        dsl
+            .select(STUDENTS.ID, STUDENTS.NAME)
+            .from(STUDENTS)
+            .fetch()
+            .associate { it.value1()!! to it.value2()!! }
+
+    /**
+     * Makes `student_aliases` equal to [rows]: the rows are rebuilt on every run (spec 6.2), so
+     * they are replaced as a whole. Returns how many rows there are.
+     */
+    fun replaceStudentAliases(rows: List<StudentAlias>): Int {
+        dsl.deleteFrom(STUDENT_ALIASES).execute()
+        if (rows.isEmpty()) return 0
+        dsl
+            .batch(
+                rows.map {
+                    dsl
+                        .insertInto(STUDENT_ALIASES)
+                        .set(STUDENT_ALIASES.STUDENT_ID, it.studentId)
+                        .set(STUDENT_ALIASES.ALIAS, it.alias)
+                        .set(STUDENT_ALIASES.SOURCE, it.source.code)
+                        .set(STUDENT_ALIASES.ENABLED, it.enabled)
+                },
+            ).execute()
+        return rows.size
+    }
+
+    /** Every season with a key, with its effective values, for [SeasonPairing]. */
+    fun pairingRows(): List<PairingRow> {
+        val armorTypes =
+            dsl
+                .select(SEASON_ARMOR_TYPES.SEASON_ID, SEASON_ARMOR_TYPES.ARMOR_TYPE)
+                .from(SEASON_ARMOR_TYPES)
+                .fetch()
+                .groupBy({ it.value1()!! }, { code<ArmorType>(it.value2()) })
+        return dsl
+            .selectFrom(SEASONS)
+            .where(SEASONS.EXTERNAL_ID.isNotNull)
+            .fetch()
+            .map { r ->
+                PairingRow(
+                    id = r.id!!,
+                    key = seasonKey(r.region, r.content, r.externalId),
+                    display = r.seasonDisplay!!,
+                    bossKey = r.bossKey!!,
+                    terrain = code(r.terrain),
+                    startsAt = r.startsAt!!.toInstant(),
+                    armorTypes = armorTypes[r.id].orEmpty().toSet(),
+                    manual = r.origin == Origin.MANUAL,
+                    jpSeasonId = r.jpSeasonId,
+                )
+            }
+    }
+
+    /**
+     * Sets `jp_season_id` of the rows in [partners] (season ID to the Japanese season's ID, or null).
+     * All of them are emptied first, so that a Japanese row moving from one global row to another
+     * never has two for a moment (`seasons_jp_season_key`).
+     */
+    fun writePartners(
+        partners: Map<Long, Long?>,
+        now: OffsetDateTime,
+    ) {
+        if (partners.isEmpty()) return
+        dsl
+            .update(SEASONS)
+            .setNull(SEASONS.JP_SEASON_ID)
+            .set(SEASONS.UPDATED_AT, now)
+            .where(SEASONS.ID.`in`(partners.keys))
+            .execute()
+        partners.filterValues { it != null }.forEach { (id, jpId) ->
+            dsl
+                .update(SEASONS)
+                .set(SEASONS.JP_SEASON_ID, jpId)
+                .where(SEASONS.ID.eq(id))
+                .execute()
+        }
+    }
+
+    /**
+     * Points every tactic tagged with a global row that has a partner at the partner, which now
+     * represents the merged season (spec 6.2 `seasons`). Only the tag moves: the revision and the
+     * time the tactic was changed stay, since its author changed nothing. Returns how many moved.
+     */
+    fun moveTacticsToRepresentatives(): Int =
+        dsl
+            .update(TACTICS)
+            .set(TACTICS.SEASON_ID, SEASONS.JP_SEASON_ID)
+            .from(SEASONS)
+            .where(TACTICS.SEASON_ID.eq(SEASONS.ID).and(SEASONS.JP_SEASON_ID.isNotNull))
+            .execute()
+
+    /** `bosses.external_id` to `bosses.key`, for every boss that has one. */
+    fun bossKeysByExternalId(): Map<Int, String> =
+        dsl
+            .select(BOSSES.EXTERNAL_ID, BOSSES.KEY)
+            .from(BOSSES)
+            .where(BOSSES.EXTERNAL_ID.isNotNull)
+            .fetch()
+            .associate { it.value1()!! to it.value2()!! }
+
+    fun bossKeys(): Set<String> =
+        dsl
+            .select(BOSSES.KEY)
+            .from(BOSSES)
+            .fetch(BOSSES.KEY)
+            .filterNotNull()
+            .toSet()
+
+    /** Every row key of the three tables, by entity. Manual seasons without an external key are left out. */
+    fun rowKeys(): Set<RowKey> =
+        buildSet {
+            dsl.select(STUDENTS.ID).from(STUDENTS).fetch(STUDENTS.ID).forEach {
+                add(RowKey(BaseDataEntity.STUDENT, it.toString()))
+            }
+            bossKeys().forEach { add(RowKey(BaseDataEntity.BOSS, it)) }
+            dsl
+                .select(SEASONS.REGION, SEASONS.CONTENT, SEASONS.EXTERNAL_ID)
+                .from(SEASONS)
+                .where(SEASONS.EXTERNAL_ID.isNotNull)
+                .fetch()
+                .forEach {
+                    add(
+                        RowKey(BaseDataEntity.SEASON, seasonKey(it.value1(), it.value2(), it.value3()).toString()),
+                    )
+                }
+        }
+
+    /** The row keys of `origin = 'manual'` rows. */
+    fun manualRowKeys(): Set<RowKey> =
+        buildSet {
+            dsl.select(STUDENTS.ID).from(STUDENTS).where(STUDENTS.ORIGIN.eq(Origin.MANUAL)).fetch(STUDENTS.ID).forEach {
+                add(RowKey(BaseDataEntity.STUDENT, it.toString()))
+            }
+            dsl.select(BOSSES.KEY).from(BOSSES).where(BOSSES.ORIGIN.eq(Origin.MANUAL)).fetch(BOSSES.KEY).forEach {
+                add(RowKey(BaseDataEntity.BOSS, it!!))
+            }
+            dsl
+                .select(SEASONS.REGION, SEASONS.CONTENT, SEASONS.EXTERNAL_ID)
+                .from(SEASONS)
+                .where(SEASONS.ORIGIN.eq(Origin.MANUAL).and(SEASONS.EXTERNAL_ID.isNotNull))
+                .fetch()
+                .forEach {
+                    add(
+                        RowKey(BaseDataEntity.SEASON, seasonKey(it.value1(), it.value2(), it.value3()).toString()),
+                    )
+                }
+        }
+
+    /** Terrain, boss key and boss terrains of every `schaledb` season, for the consistency check. */
+    fun seasonTerrains(): List<SeasonTerrain> {
+        val bossTerrains =
+            dsl
+                .selectFrom(BOSS_TERRAINS)
+                .fetch()
+                .groupBy({ it.bossKey!! }, { code<Terrain>(it.terrain) })
+        return dsl
+            .select(SEASONS.REGION, SEASONS.CONTENT, SEASONS.EXTERNAL_ID, SEASONS.BOSS_KEY, SEASONS.TERRAIN)
+            .from(SEASONS)
+            .where(SEASONS.ORIGIN.eq(Origin.SCHALEDB).and(SEASONS.EXTERNAL_ID.isNotNull))
+            .orderBy(SEASONS.REGION, SEASONS.CONTENT, SEASONS.EXTERNAL_ID)
+            .fetch()
+            .map {
+                SeasonTerrain(
+                    key = seasonKey(it.value1(), it.value2(), it.value3()),
+                    bossKey = it.value4()!!,
+                    terrain = code(it.value5()),
+                    bossTerrains = bossTerrains[it.value4()].orEmpty().sorted(),
+                )
+            }
+    }
+
+    /** Rows of `origin = 'schaledb'` not marked missing, per table: the base of the safety check. */
+    fun presentSchaleDbRows(entity: BaseDataEntity): Int =
+        when (entity) {
+            BaseDataEntity.STUDENT -> {
+                dsl.fetchCount(
+                    STUDENTS,
+                    STUDENTS.ORIGIN.eq(Origin.SCHALEDB).and(STUDENTS.SOURCE_MISSING_SINCE.isNull),
+                )
+            }
+
+            BaseDataEntity.BOSS -> {
+                dsl.fetchCount(BOSSES, BOSSES.ORIGIN.eq(Origin.SCHALEDB).and(BOSSES.SOURCE_MISSING_SINCE.isNull))
+            }
+
+            BaseDataEntity.SEASON -> {
+                dsl.fetchCount(SEASONS, SEASONS.ORIGIN.eq(Origin.SCHALEDB).and(SEASONS.SOURCE_MISSING_SINCE.isNull))
+            }
+        }
+
+    // -----------------------------------------------------------------------------------------
+    // Writing rows
+    // -----------------------------------------------------------------------------------------
+
+    fun writeStudent(
+        effective: StudentFacts,
+        source: StudentFacts,
+        now: OffsetDateTime,
+    ) {
+        val values =
+            mapOf<Field<*>, Any?>(
+                STUDENTS.ORIGIN to Origin.SCHALEDB,
+                STUDENTS.NAME to effective.name,
+                STUDENTS.ROLE to effective.role.code,
+                STUDENTS.ATTACK_TYPE to effective.attackType.code,
+                STUDENTS.DEFENSE_TYPE to effective.defenseType.code,
+                STUDENTS.TACTIC_ROLE to effective.tacticRole?.code,
+                STUDENTS.RELEASED_JP to effective.releasedJp,
+                STUDENTS.RELEASED_GLOBAL to effective.releasedGlobal,
+                STUDENTS.IMAGE_SOURCE_URL to effective.imageSourceUrl,
+                STUDENTS.FORM_NO to effective.formNo?.toShort(),
+                STUDENTS.SOURCE to BaseDataJson.write(source),
+                STUDENTS.SOURCE_MISSING_SINCE to null,
+                STUDENTS.UPDATED_AT to now,
+            )
+        dsl
+            .insertInto(STUDENTS)
+            .set(STUDENTS.ID, effective.id)
+            .set(STUDENTS.CREATED_AT, now)
+            .set(values)
+            .onConflict(STUDENTS.ID)
+            .doUpdate()
+            .set(values)
+            .execute()
+    }
+
+    fun writeBoss(
+        effective: BossFacts,
+        source: BossFacts,
+        externalId: Int,
+        replaceTerrains: Boolean,
+        now: OffsetDateTime,
+    ) {
+        val values =
+            mapOf<Field<*>, Any?>(
+                BOSSES.EXTERNAL_ID to externalId,
+                BOSSES.ORIGIN to Origin.SCHALEDB,
+                BOSSES.NAME to effective.name,
+                BOSSES.SUPPORTS_TOTAL_ASSAULT to effective.supportsTotalAssault,
+                BOSSES.SUPPORTS_GRAND_ASSAULT to effective.supportsGrandAssault,
+                BOSSES.ARMOR_TYPE to effective.armorType.code,
+                BOSSES.SUB_ARMOR_TYPE to effective.subArmorType?.code,
+                BOSSES.MAX_DIFFICULTY_JP to effective.maxDifficultyJp?.code,
+                BOSSES.MAX_DIFFICULTY_GLOBAL to effective.maxDifficultyGlobal?.code,
+                BOSSES.SOURCE to BaseDataJson.write(source),
+                BOSSES.SOURCE_MISSING_SINCE to null,
+                BOSSES.UPDATED_AT to now,
+            )
+        dsl
+            .insertInto(BOSSES)
+            .set(BOSSES.KEY, effective.key)
+            .set(BOSSES.CREATED_AT, now)
+            .set(values)
+            .onConflict(BOSSES.KEY)
+            .doUpdate()
+            .set(values)
+            .execute()
+        if (replaceTerrains) {
+            dsl.deleteFrom(BOSS_TERRAINS).where(BOSS_TERRAINS.BOSS_KEY.eq(effective.key)).execute()
+            effective.terrains.forEach { terrain ->
+                dsl
+                    .insertInto(BOSS_TERRAINS)
+                    .set(BOSS_TERRAINS.BOSS_KEY, effective.key)
+                    .set(BOSS_TERRAINS.TERRAIN, terrain.code)
+                    .execute()
+            }
+        }
+    }
+
+    fun writeSeason(
+        effective: SeasonFacts,
+        source: SeasonFacts,
+        replaceArmorTypes: Boolean,
+        now: OffsetDateTime,
+    ) {
+        val values =
+            mapOf<Field<*>, Any?>(
+                SEASONS.SEASON_DISPLAY to effective.seasonDisplay,
+                SEASONS.BOSS_KEY to effective.bossKey,
+                SEASONS.TERRAIN to effective.terrain.code,
+                SEASONS.STARTS_AT to effective.startsAt.utc(),
+                SEASONS.ENDS_AT to effective.endsAt.utc(),
+                SEASONS.ORIGIN to Origin.SCHALEDB,
+                SEASONS.SOURCE to BaseDataJson.write(source),
+                SEASONS.SOURCE_MISSING_SINCE to null,
+                SEASONS.UPDATED_AT to now,
+            )
+        val id =
+            dsl
+                .insertInto(SEASONS)
+                .set(SEASONS.REGION, effective.key.region.code)
+                .set(SEASONS.CONTENT, effective.key.content.code)
+                .set(SEASONS.EXTERNAL_ID, effective.key.externalId)
+                .set(SEASONS.CREATED_AT, now)
+                .set(values)
+                .onConflict(SEASONS.REGION, SEASONS.CONTENT, SEASONS.EXTERNAL_ID)
+                .doUpdate()
+                .set(values)
+                .returning(SEASONS.ID)
+                .fetchOne()!!
+                .id!!
+        if (replaceArmorTypes) {
+            dsl.deleteFrom(SEASON_ARMOR_TYPES).where(SEASON_ARMOR_TYPES.SEASON_ID.eq(id)).execute()
+            effective.armorTypes.forEach { (armorType, difficulty) ->
+                dsl
+                    .insertInto(SEASON_ARMOR_TYPES)
+                    .set(SEASON_ARMOR_TYPES.SEASON_ID, id)
+                    .set(SEASON_ARMOR_TYPES.ARMOR_TYPE, armorType.code)
+                    .set(SEASON_ARMOR_TYPES.OPEN_DIFFICULTY, difficulty.code)
+                    .execute()
+            }
+        }
+    }
+
+    /** Sets `source_missing_since` on the rows of [keys] that do not have it yet. */
+    fun markMissing(
+        entity: BaseDataEntity,
+        keys: Collection<String>,
+        now: OffsetDateTime,
+    ) {
+        if (keys.isEmpty()) return
+        when (entity) {
+            BaseDataEntity.STUDENT -> {
+                dsl
+                    .update(STUDENTS)
+                    .set(STUDENTS.SOURCE_MISSING_SINCE, now)
+                    .set(STUDENTS.UPDATED_AT, now)
+                    .where(STUDENTS.ID.`in`(keys.map(String::toInt)).and(STUDENTS.SOURCE_MISSING_SINCE.isNull))
+                    .execute()
+            }
+
+            BaseDataEntity.BOSS -> {
+                dsl
+                    .update(BOSSES)
+                    .set(BOSSES.SOURCE_MISSING_SINCE, now)
+                    .set(BOSSES.UPDATED_AT, now)
+                    .where(BOSSES.KEY.`in`(keys).and(BOSSES.SOURCE_MISSING_SINCE.isNull))
+                    .execute()
+            }
+
+            BaseDataEntity.SEASON -> {
+                keys.map { requireNotNull(parseSeasonKey(it)) }.forEach { key ->
+                    dsl
+                        .update(SEASONS)
+                        .set(SEASONS.SOURCE_MISSING_SINCE, now)
+                        .set(SEASONS.UPDATED_AT, now)
+                        .where(
+                            SEASONS.REGION
+                                .eq(key.region.code)
+                                .and(SEASONS.CONTENT.eq(key.content.code))
+                                .and(SEASONS.EXTERNAL_ID.eq(key.externalId))
+                                .and(SEASONS.SOURCE_MISSING_SINCE.isNull),
+                        ).execute()
+                }
+            }
+        }
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // Corrections
+    // -----------------------------------------------------------------------------------------
+
+    fun corrections(): List<Correction> =
+        dsl.selectFrom(BASE_DATA_CORRECTIONS).fetch().map { r ->
+            Correction(
+                entity = code(r.entity),
+                entityKey = r.entityKey!!,
+                field = r.field!!,
+                value = BaseDataJson.mapper.readTree(r.correctedValue!!.data()),
+                origin = code(r.origin),
+                note = r.note,
+            )
+        }
+
+    fun insertCorrection(
+        correction: Correction,
+        now: OffsetDateTime,
+    ) {
+        dsl
+            .insertInto(BASE_DATA_CORRECTIONS)
+            .set(BASE_DATA_CORRECTIONS.ENTITY, correction.entity.code)
+            .set(BASE_DATA_CORRECTIONS.ENTITY_KEY, correction.entityKey)
+            .set(BASE_DATA_CORRECTIONS.FIELD, correction.field)
+            .set(BASE_DATA_CORRECTIONS.CORRECTED_VALUE, BaseDataJson.write(correction.value))
+            .set(BASE_DATA_CORRECTIONS.ORIGIN, correction.origin.code)
+            .set(BASE_DATA_CORRECTIONS.NOTE, correction.note)
+            .set(BASE_DATA_CORRECTIONS.UPDATED_AT, now)
+            .execute()
+    }
+
+    fun updateCorrection(
+        correction: Correction,
+        now: OffsetDateTime,
+    ) {
+        dsl
+            .update(BASE_DATA_CORRECTIONS)
+            .set(BASE_DATA_CORRECTIONS.CORRECTED_VALUE, BaseDataJson.write(correction.value))
+            .set(BASE_DATA_CORRECTIONS.NOTE, correction.note)
+            .set(BASE_DATA_CORRECTIONS.UPDATED_AT, now)
+            .where(correctionKey(correction).and(BASE_DATA_CORRECTIONS.ORIGIN.eq(correction.origin.code)))
+            .execute()
+    }
+
+    fun deleteCorrection(correction: Correction) {
+        dsl
+            .deleteFrom(BASE_DATA_CORRECTIONS)
+            .where(correctionKey(correction).and(BASE_DATA_CORRECTIONS.ORIGIN.eq(correction.origin.code)))
+            .execute()
+    }
+
+    private fun correctionKey(correction: Correction) =
+        BASE_DATA_CORRECTIONS.ENTITY
+            .eq(correction.entity.code)
+            .and(BASE_DATA_CORRECTIONS.ENTITY_KEY.eq(correction.entityKey))
+            .and(BASE_DATA_CORRECTIONS.FIELD.eq(correction.field))
+
+    // -----------------------------------------------------------------------------------------
+    // Columns to facts
+    // -----------------------------------------------------------------------------------------
+
+    private fun StudentsRecord.toFacts() =
+        StudentFacts(
+            id = id!!,
+            name = name!!,
+            role = code(role),
+            attackType = code(attackType),
+            defenseType = code(defenseType),
+            tacticRole = tacticRole?.let { code<TacticRole>(it) },
+            releasedJp = releasedJp!!,
+            releasedGlobal = releasedGlobal!!,
+            imageSourceUrl = imageSourceUrl,
+            formNo = formNo?.toInt(),
+        )
+
+    private fun BossesRecord.toFacts(terrains: List<Terrain>) =
+        BossFacts(
+            key = key!!,
+            name = name!!,
+            supportsTotalAssault = supportsTotalAssault!!,
+            supportsGrandAssault = supportsGrandAssault!!,
+            armorType = code(armorType),
+            subArmorType = subArmorType?.let { code<ArmorType>(it) },
+            terrains = terrains,
+            maxDifficultyJp = maxDifficultyJp?.let { code<Difficulty>(it) },
+            maxDifficultyGlobal = maxDifficultyGlobal?.let { code<Difficulty>(it) },
+        )
+
+    private fun SeasonsRecord.toFacts(armorTypes: Map<ArmorType, Difficulty>) =
+        SeasonFacts(
+            key = seasonKey(region, content, externalId),
+            seasonDisplay = seasonDisplay!!,
+            bossKey = bossKey!!,
+            terrain = code(terrain),
+            startsAt = startsAt!!.toInstant(),
+            endsAt = endsAt!!.toInstant(),
+            armorTypes = armorTypes,
+        )
+
+    private fun seasonKey(
+        region: String?,
+        content: String?,
+        externalId: Int?,
+    ) = SeasonKey(code(region), code(content), externalId!!)
+}
+
+/** One row of one entity, as `base_data_corrections` names it. */
+internal data class RowKey(
+    val entity: BaseDataEntity,
+    val key: String,
+)
+
+internal data class SeasonTerrain(
+    val key: SeasonKey,
+    val bossKey: String,
+    val terrain: Terrain,
+    val bossTerrains: List<Terrain>,
+)
+
+internal fun Instant.utc(): OffsetDateTime = atOffset(ZoneOffset.UTC)
+
+/** A code read back from a column. The check constraints keep unknown codes out. */
+internal inline fun <reified E> code(text: String?): E where E : Enum<E>, E : BaseDataCode =
+    codeOf<E>(checkNotNull(text)) ?: error("unknown ${E::class.simpleName} code \"$text\" in the database")

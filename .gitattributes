@@ -1,0 +1,30 @@
+# Code is LF in the working tree on every PC. The formatters (ktlint, Biome) expect LF, and
+# Windows Git would otherwise check files out as CRLF.
+/server/** text=auto eol=lf
+/web/** text=auto eol=lf
+# Shell scripts, units and Terraform run on Linux or in GitHub Actions.
+/infra/** text=auto eol=lf
+/.github/** text=auto eol=lf
+
+# Generated files are compared byte for byte by the staleness checks (spec 10, step 1).
+/server/openapi/openapi.json text eol=lf
+/web/src/generated/** text eol=lf
+/web/package-lock.json text eol=lf
+
+# Windows scripts need CRLF.
+/server/gradlew text eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+*.jar binary
+
+# Fonts ship as the official files, byte for byte (docs/plans/2026-11-26-design-system.md 14.2):
+# never a line-ending change or a text diff. web/src/fonts.test.ts checks their SHA-256.
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+# The font notice and the license text it is appended to are compared as text, so both stay LF.
+/web/src/fonts/**/*.txt text eol=lf
+/web/public/licenses/**/*.txt text eol=lf

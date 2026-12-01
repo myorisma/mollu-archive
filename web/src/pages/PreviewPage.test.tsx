@@ -1,0 +1,341 @@
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { createMemoryRouter } from 'react-router';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { App, routes } from '../App';
+import type { PreviewData, PreviewMessage } from '../tactic/editor/preview';
+import { EDIT_STUDENTS, editResponse, editServer } from '../testing/editorFixtures';
+import { fakeServer, settle } from '../testing/fakeServer';
+import { EXAMPLE, GIMMICKS, STUDENTS, tacticResponse } from '../testing/tacticFixtures';
+import { PREVIEW_ANSWER_MS } from './PreviewPage';
+
+// The editor's preview window (plan step 8, section 4.12-9; test 11). The two ends talk over
+// Node's BroadcastChannel, which jsdom's window does not replace.
+
+const channels: BroadcastChannel[] = [];
+
+afterEach(() => {
+  cleanup();
+  for (const channel of channels.splice(0)) channel.close();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  window.localStorage.clear();
+});
+
+/** The other end of a channel, and every message it heard. */
+function end(name: string) {
+  const channel = new BroadcastChannel(name);
+  channels.push(channel);
+  const heard: PreviewMessage[] = [];
+  channel.onmessage = (event) => heard.push(event.data as PreviewMessage);
+  return {
+    heard,
+    types: () => heard.map((message) => message.type),
+    /** The last content heard. */
+    last: () => heard.findLast((message) => message.type === 'content')?.data,
+    send: (message: PreviewMessage) => channel.postMessage(message),
+  };
+}
+
+/** Lets the channel's messages arrive and the screen draw them. */
+const deliver = () => act(() => settle());
+
+function open(path: string) {
+  const router = createMemoryRouter(routes, { initialEntries: [path] });
+  const view = render(<App router={router} />);
+  return { ...view, router, screen: within(view.container) };
+}
+
+const openPreview = (channel: string) => open(`/tactics/T1/preview?channel=${channel}`);
+
+function previewData(changes: Partial<PreviewData['content']> = {}): PreviewData {
+  return {
+    content: { ...tacticResponse().tactic, ...changes },
+    students: STUDENTS,
+    gimmicks: GIMMICKS,
+    boss: { key: 'e2e-boss', name: '시험 보스', armorType: 'special', subArmorType: 'light' },
+    season: { id: 1, jpDisplay: '94', globalDisplay: '91' },
+    authorName: '테스트선생',
+  };
+}
+
+const title = () => screen.getByRole('heading', { level: 1 }).textContent;
+
+describe('PreviewPage', () => {
+  it('asks once on opening, draws what it gets and each change, with no request', async () => {
+    const server = fakeServer({});
+    const editor = end('c1');
+    openPreview('c1');
+    expect(screen.getByRole('status').textContent).toBe('편집기의 내용을 기다리는 중입니다.');
+    await deliver();
+    expect(editor.types()).toEqual(['request']);
+
+    editor.send({ type: 'content', data: previewData() });
+    await deliver();
+    expect(title()).toBe('시험 택틱');
+    expect(document.title).toBe('시험 택틱 미리보기 · 몰루 아카이브');
+    expect(screen.getByText('미리보기입니다. 저장하지 않은 편집도 보입니다.')).toBeTruthy();
+    expect(screen.getByText('테스트선생')).toBeTruthy();
+    expect(screen.getByText('S91 (일본 S94) 시험 보스')).toBeTruthy();
+    expect(screen.getByRole('tab', { name: '1파티' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '코스트 6.5' })).toBeTruthy();
+    // Unsaved content has no day it changed.
+    expect(screen.queryByText('고친 날')).toBeNull();
+    // The footer's notices are there, the account menu is not.
+    expect(screen.getByText(/비공식 팬 사이트/)).toBeTruthy();
+    expect(screen.queryByRole('banner')).toBeNull();
+    // The fonts' license and the data source open in a new tab: the window keeps the preview.
+    for (const name of [/^글꼴 라이선스/, /^SchaleDB/]) {
+      expect(screen.getByRole('link', { name }).getAttribute('target')).toBe('_blank');
+    }
+    expect(screen.getByRole('link', { name: /^글꼴 라이선스/ }).getAttribute('href')).toBe(
+      '/licenses/fonts.txt',
+    );
+
+    editor.send({ type: 'content', data: previewData({ title: '' }) });
+    await deliver();
+    expect(title()).toBe('(제목 없음)');
+    expect(editor.types()).toEqual(['request']);
+    expect(server.sent).toEqual([]);
+  });
+
+  it('draws no 택틱 정보 when the content has nothing for it', async () => {
+    const editor = end('c1');
+    openPreview('c1');
+    editor.send({ type: 'content', data: { ...previewData(), season: null } });
+    await deliver();
+
+    expect(screen.queryByRole('heading', { name: '택틱 정보' })).toBeNull();
+  });
+
+  it('hears its own channel only', async () => {
+    const mine = end('c1');
+    const other = end('c2');
+    openPreview('c1');
+    other.send({ type: 'content', data: previewData({ title: '다른 편집기' }) });
+    await deliver();
+    expect(title()).toBe('미리보기');
+
+    mine.send({ type: 'content', data: previewData() });
+    await deliver();
+    other.send({ type: 'content', data: previewData({ title: '다른 편집기' }) });
+    other.send({ type: 'closed' });
+    await deliver();
+    expect(title()).toBe('시험 택틱');
+    expect(screen.queryByText(/편집기가 닫혔습니다/)).toBeNull();
+  });
+
+  it('keeps the last content when the editor closes, and follows it again if it is back', async () => {
+    const editor = end('c1');
+    openPreview('c1');
+    editor.send({ type: 'content', data: previewData() });
+    editor.send({ type: 'closed' });
+    await deliver();
+    expect(screen.getByRole('status').textContent).toBe(
+      '편집기가 닫혔습니다. 마지막으로 받은 내용입니다.',
+    );
+    expect(title()).toBe('시험 택틱');
+    expect(screen.getByRole('button', { name: '코스트 6.5' })).toBeTruthy();
+
+    editor.send({ type: 'content', data: previewData() });
+    await deliver();
+    expect(screen.queryByText(/편집기가 닫혔습니다/)).toBeNull();
+  });
+
+  it('shows a party that is left when the chosen one is taken away', async () => {
+    const editor = end('c1');
+    openPreview('c1');
+    const [first] = EXAMPLE.parties;
+    const two = { ...EXAMPLE, parties: [first, { ...first, steps: [] }] };
+    editor.send({ type: 'content', data: previewData({ document: two }) });
+    await deliver();
+    fireEvent.click(screen.getAllByRole('tab')[1]);
+
+    editor.send({ type: 'content', data: previewData() });
+    await deliver();
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs.map((tab) => tab.getAttribute('aria-selected'))).toEqual(['true']);
+    expect(screen.getByRole('button', { name: '코스트 6.5' })).toBeTruthy();
+  });
+
+  it('says how to open it when the address has no channel', async () => {
+    const server = fakeServer({});
+    open('/tactics/T1/preview');
+    await deliver();
+
+    expect(screen.getByRole('status').textContent).toBe(
+      '이 창은 편집기의 "미리보기" 단추로 엽니다. 편집기에서 열어 주세요.',
+    );
+    expect(document.title).toBe('미리보기 · 몰루 아카이브');
+    expect(server.sent).toEqual([]);
+  });
+
+  it('says that no editor answers, and still takes a late answer', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    openPreview('c1');
+    act(() => vi.advanceTimersByTime(PREVIEW_ANSWER_MS - 1));
+    expect(screen.getByRole('status').textContent).toBe('편집기의 내용을 기다리는 중입니다.');
+    act(() => vi.advanceTimersByTime(1));
+    expect(screen.getByRole('status').textContent).toMatch(/^편집기에서 답이 없습니다/);
+
+    vi.useRealTimers();
+    end('c1').send({ type: 'content', data: previewData() });
+    await deliver();
+    expect(title()).toBe('시험 택틱');
+  });
+
+  it('says that the editor closed when it never sent anything', async () => {
+    const editor = end('c1');
+    openPreview('c1');
+    editor.send({ type: 'closed' });
+    await deliver();
+
+    expect(screen.getByRole('status').textContent).toMatch(/^편집기가 닫혔습니다/);
+  });
+});
+
+/**
+ * The editor of T1, once it has loaded and its effects have run, with `window.open` answering
+ * [popup]. The title box can be there before the effects: on CI the first content then went out
+ * after a test's channel was made, and the test heard it.
+ */
+async function openEditor(popup: { focus: () => void } | null = { focus: vi.fn() }) {
+  const windowOpen = vi.fn((_url?: string, _name?: string, _features?: string) => popup);
+  vi.stubGlobal('open', windowOpen);
+  const editor = open('/tactics/T1/edit');
+  await editor.screen.findByRole('textbox', { name: '택틱 제목' });
+  await deliver();
+  const press = () => fireEvent.click(editor.screen.getByRole('button', { name: /^미리보기/ }));
+  /** The address of the last window asked for, and its channel's id. */
+  const asked = () => {
+    const address = String(windowOpen.mock.lastCall?.[0]);
+    return { address, channel: new URL(address, 'http://localhost').searchParams.get('channel') };
+  };
+  const type = (value: string) =>
+    fireEvent.change(editor.screen.getByRole('textbox', { name: '택틱 제목' }), {
+      target: { value },
+    });
+  return { ...editor, windowOpen, press, asked, type };
+}
+
+describe('the editor and its preview', () => {
+  it('opens a narrow window with a channel of its own, answers it and sends each edit', async () => {
+    editServer({}, editResponse(EXAMPLE));
+    const editor = await openEditor();
+    editor.press();
+
+    const { address, channel } = editor.asked();
+    expect(channel).toMatch(/^[0-9a-f-]{36}$/);
+    expect(address).toBe(`/tactics/T1/preview?channel=${channel}`);
+    expect(editor.windowOpen.mock.lastCall?.slice(1)).toEqual([
+      `preview-${channel}`,
+      'popup,width=520,height=800',
+    ]);
+    expect(screen.queryByRole('link', { name: '새 탭에서 미리보기 열기' })).toBeNull();
+
+    const preview = end(channel as string);
+    await deliver();
+    expect(preview.heard).toEqual([]);
+    preview.send({ type: 'request' });
+    await deliver();
+    expect(preview.types()).toEqual(['content']);
+    expect(preview.last()?.content.title).toBe('시험 택틱');
+    expect(preview.last()?.boss).toEqual({
+      key: 'e2e-boss',
+      name: '시험 보스',
+      armorType: 'special',
+      subArmorType: 'light',
+    });
+    expect(preview.last()?.authorName).toBe('테스트선생');
+    expect(preview.last()?.students.map((each) => each.id)).toEqual(
+      EDIT_STUDENTS.map((each) => each.id),
+    );
+    // Gimmick 32 is off: the window names it as the read screen does, with no mark.
+    expect(preview.last()?.gimmicks.find((each) => each.id === 32)?.name).toBe('시험 부위');
+
+    editor.type('고친 제목');
+    await deliver();
+    expect(preview.types()).toEqual(['content', 'content']);
+    expect(preview.last()?.content.title).toBe('고친 제목');
+  });
+
+  it('brings an open window to the front instead of loading it anew', async () => {
+    editServer({}, editResponse(EXAMPLE));
+    const popup = { focus: vi.fn(), closed: false };
+    const editor = await openEditor(popup);
+
+    editor.press();
+    editor.press();
+    expect(editor.windowOpen).toHaveBeenCalledTimes(1);
+    expect(popup.focus).toHaveBeenCalledTimes(2);
+
+    popup.closed = true;
+    editor.press();
+    expect(editor.windowOpen).toHaveBeenCalledTimes(2);
+  });
+
+  it('offers a new tab when the browser blocks the window', async () => {
+    editServer({}, editResponse(EXAMPLE));
+    const editor = await openEditor(null);
+    editor.press();
+
+    const link = screen.getByRole('link', { name: '새 탭에서 미리보기 열기' });
+    expect(link.getAttribute('href')).toBe(editor.asked().address);
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(screen.getByRole('alert').textContent).toMatch(/팝업 창을 막았습니다/);
+
+    editor.windowOpen.mockReturnValue({ focus: vi.fn() });
+    editor.press();
+    expect(screen.queryByRole('link', { name: '새 탭에서 미리보기 열기' })).toBeNull();
+  });
+
+  it('says that it closes, when the page goes and when the router leaves it', async () => {
+    editServer({}, editResponse(EXAMPLE));
+    const editor = await openEditor();
+    editor.press();
+    const preview = end(editor.asked().channel as string);
+
+    window.dispatchEvent(new Event('pagehide'));
+    await deliver();
+    expect(preview.types()).toEqual(['closed']);
+
+    // Back from the back-forward cache: the content goes again.
+    window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
+    await deliver();
+    expect(preview.types()).toEqual(['closed', 'content']);
+
+    await act(() => editor.router.navigate('/terms'));
+    await deliver();
+    expect(preview.types()).toEqual(['closed', 'content', 'closed']);
+  });
+
+  it('keeps two editors of one tactic apart', async () => {
+    editServer({}, editResponse(EXAMPLE));
+    const first = await openEditor();
+    first.press();
+    const one = first.asked().channel as string;
+    const second = await openEditor();
+    second.press();
+    const two = second.asked().channel as string;
+    expect(two).not.toBe(one);
+
+    const preview = openPreview(one);
+    await deliver();
+    const shown = () => preview.screen.getByRole('heading', { level: 1 }).textContent;
+    expect(shown()).toBe('시험 택틱');
+
+    second.type('둘째 편집기');
+    await deliver();
+    expect(shown()).toBe('시험 택틱');
+    first.type('첫째 편집기');
+    await deliver();
+    expect(shown()).toBe('첫째 편집기');
+
+    second.unmount();
+    await deliver();
+    expect(preview.screen.queryByText(/편집기가 닫혔습니다/)).toBeNull();
+    first.unmount();
+    await deliver();
+    expect(preview.screen.getByText(/편집기가 닫혔습니다/)).toBeTruthy();
+    expect(shown()).toBe('첫째 편집기');
+  });
+});

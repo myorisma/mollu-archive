@@ -1,0 +1,103 @@
+import { type FormEvent, useState } from 'react';
+import type { Boss, Season } from '../../api';
+import { CONTENT_LABELS, DIFFICULTY_LABELS } from '../../labels';
+import { type ConditionsDraft, completeConditions } from '../../tactic/editor/conditions';
+import { setBossConditions } from '../../tactic/editor/edit';
+import { Dialog } from '../Dialog';
+import { BossType, TerrainName } from '../GameIcons';
+import { BossConditionsFields } from './BossConditionsFields';
+import { errorsAt, FieldErrors, useEditor } from './EditorContext';
+
+/**
+ * The boss line under the editor's bar (direction.md 5.8 "보스 줄"): the boss's name, the content
+ * and the difficulty as tags, the terrain and the armor type, and "보스 조건 바꾸기", which opens
+ * the new tactic screen's choices in a window.
+ */
+export function BossLine({
+  bosses,
+  seasons,
+  onSeasonCleared,
+}: {
+  bosses: readonly Boss[];
+  seasons: readonly Season[];
+  onSeasonCleared: () => void;
+}) {
+  const { content, edit, errors, announce } = useEditor();
+  const [open, setOpen] = useState(false);
+  const boss = bosses.find((each) => each.key === content.bossKey);
+  const texts = errorsAt(errors, (field) => field.area === 'boss');
+
+  return (
+    <>
+      <p className="boss-line">
+        <strong>{boss?.name ?? content.bossKey}</strong>{' '}
+        <span className="tag slant">{CONTENT_LABELS[content.content]}</span>{' '}
+        <span className="tag slant">{DIFFICULTY_LABELS[content.difficulty]}</span>{' '}
+        <TerrainName terrain={content.terrain} /> ·{' '}
+        <BossType armorType={content.armorType} boss={boss} />{' '}
+        <button type="button" className="tool-button" onClick={() => setOpen(true)}>
+          보스 조건 바꾸기
+        </button>
+      </p>
+      <FieldErrors texts={texts} />
+      {open && (
+        <BossDialog
+          bosses={bosses}
+          onClose={() => setOpen(false)}
+          onChange={(conditions) => {
+            const fit = setBossConditions(content, conditions, seasons);
+            if (fit.seasonCleared) onSeasonCleared();
+            edit((now) => setBossConditions(now, conditions, seasons).content);
+            announce('보스 조건을 바꿨습니다.');
+            setOpen(false);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function BossDialog({
+  bosses,
+  onClose,
+  onChange,
+}: {
+  bosses: readonly Boss[];
+  onClose: () => void;
+  onChange: (conditions: NonNullable<ReturnType<typeof completeConditions>>) => void;
+}) {
+  const { content } = useEditor();
+  const [draft, setDraft] = useState<ConditionsDraft>({
+    bossKey: content.bossKey,
+    content: content.content,
+    terrain: content.terrain,
+    armorType: content.armorType,
+    difficulty: content.difficulty,
+  });
+  const complete = completeConditions(draft);
+
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (complete) onChange(complete);
+  }
+
+  return (
+    <Dialog title="보스 조건 바꾸기" onClose={onClose} className="boss-dialog">
+      <form className="form dialog-form" onSubmit={onSubmit}>
+        <BossConditionsFields bosses={bosses} draft={draft} onChange={setDraft} />
+        <p className="hint">
+          보스를 바꾸면 그 보스와 맞지 않는 시즌 태그는 지워지고, 다른 보스의 기믹 블록은 저장할 때
+          거절됩니다.
+        </p>
+        <p className="dialog-actions">
+          <button type="submit" className="button" aria-disabled={complete === null || undefined}>
+            바꾸기
+          </button>
+          <button type="button" className="button" onClick={onClose}>
+            취소
+          </button>
+        </p>
+      </form>
+    </Dialog>
+  );
+}

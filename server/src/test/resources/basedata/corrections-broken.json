@@ -1,0 +1,4 @@
+{
+  "_comment": "Not valid JSON on purpose: the list is never closed.",
+  "corrections": [
+    {"entity": "student", "key": "91001", "field": "name", "value": "테스트학생01(보정)"}

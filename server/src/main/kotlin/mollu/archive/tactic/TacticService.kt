@@ -1,0 +1,641 @@
+package mollu.archive.tactic
+
+import mollu.archive.assets.AssetsProperties
+import mollu.archive.basedata.ArmorType
+import mollu.archive.basedata.Content
+import mollu.archive.basedata.Difficulty
+import mollu.archive.basedata.Region
+import mollu.archive.basedata.Terrain
+import mollu.archive.jooq.tables.references.BOSSES
+import mollu.archive.jooq.tables.references.SEASONS
+import mollu.archive.jooq.tables.references.TACTICS
+import mollu.archive.jooq.tables.references.TACTIC_BOOKMARKS
+import mollu.archive.jooq.tables.references.TACTIC_LIKES
+import mollu.archive.jooq.tables.references.TACTIC_PARTIES
+import mollu.archive.jooq.tables.references.USERS
+import mollu.archive.security.AuthClock
+import mollu.archive.security.Viewer
+import mollu.archive.tactic.document.Block
+import mollu.archive.tactic.document.CURRENT_SCHEMA_VERSION
+import mollu.archive.tactic.document.Step
+import mollu.archive.tactic.document.TacticDocument
+import org.jooq.DSLContext
+import org.jooq.Field
+import org.jooq.Record
+import org.jooq.Table
+import org.jooq.impl.DSL
+import org.springframework.orm.ObjectOptimisticLockingFailureException
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Isolation
+import org.springframework.transaction.annotation.Transactional
+import java.security.SecureRandom
+import java.time.ZoneOffset
+import java.util.Base64
+
+/** A refusal of the tactic API, answered as a [TacticProblem] by the controller. */
+class TacticException(
+    val code: TacticProblemCode,
+    val errors: List<TacticError>? = null,
+    val currentRevision: Long? = null,
+) : RuntimeException(code.code)
+
+/**
+ * The tactic API's work (plan step 6, section 6), one transaction per call. The save, the draft
+ * save and the edit read go through the JPA entity, so that the revision is its `@Version`; the
+ * read of one tactic, the fork, the visibility change and the delete are jOOQ, so that the read
+ * rule is one SQL condition, a fork copies the stored document as it is, and a stored document
+ * that no longer reads back can still be deleted.
+ *
+ * The save and the visibility change both lock the tactic row first, so one waits for the other
+ * (plan step 11, section 3.2): the publish condition is always checked against the visibility and
+ * the content that are really there.
+ *
+ * "Now" is always [AuthClock.now], cut to the microsecond PostgreSQL keeps: a time an answer gives
+ * is the time a later read gives.
+ *
+ * Every save sets `updated_at` and every draft save `draft_saved_at` to now, so the row is always
+ * changed and Hibernate always writes it, raising the revision by one. Only two writes of one
+ * tactic in the same microsecond with the same content could leave it as it was.
+ */
+@Service
+class TacticService(
+    private val tactics: TacticRepository,
+    private val dsl: DSLContext,
+    private val validator: TacticValidator,
+    private val summaries: PartySummaryWriter,
+    private val clock: AuthClock,
+    private val assets: AssetsProperties,
+) {
+    private val random = SecureRandom()
+
+    /** `POST /tactics`: a private tactic with an empty document and revision 0. */
+    @Transactional
+    fun create(
+        memberId: Long,
+        request: CreateTacticRequest,
+    ): CreateTacticResponse {
+        val errors = validator.validateCreate(request)
+        if (errors.isNotEmpty()) throw TacticException(TacticProblemCode.TACTIC_REJECTED, errors)
+        val now = clock.now()
+        val tactic =
+            Tactic(
+                publicId = newPublicId(),
+                authorId = memberId,
+                title = "",
+                description = "",
+                bossKey = request.bossKey,
+                content = request.content,
+                terrain = request.terrain,
+                armorType = request.armorType,
+                difficulty = request.difficulty,
+                visibility = Visibility.PRIVATE,
+                isFork = false,
+                document = TacticDocument(CURRENT_SCHEMA_VERSION, emptyList()),
+                documentSchemaVersion = CURRENT_SCHEMA_VERSION,
+                revision = 0,
+                createdAt = now,
+                updatedAt = now,
+            )
+        // No parties yet, so no summary. A clash of two random 128-bit IDs is not retried: the
+        // transaction is broken after the unique violation anyway (plan step 6, section 5).
+        val saved = tactics.saveAndFlush(tactic)
+        return CreateTacticResponse(saved.publicId, saved.revision)
+    }
+
+    /**
+     * `GET /tactics/{publicId}`: one jOOQ query under [TacticRules.readableBy]. A tactic the viewer
+     * may not read is not found, the same as one that does not exist. The stored document is read
+     * with the strict mapper: one that no longer reads back fails loudly instead of losing parts.
+     * The boss and the season come with the row; the students and the gimmicks the document points
+     * at are one query each.
+     *
+     * Three statements (the row, its gimmicks, its students) under one snapshot, so a base data
+     * import that commits in between cannot mix two versions in one answer, as in
+     * BaseDataController. Read-only REPEATABLE READ never fails to serialize.
+     */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    fun read(
+        publicId: String,
+        viewer: Viewer?,
+    ): TacticResponse {
+        if (!isPublicId(publicId)) throw notFound()
+        // The likes are counted, and the viewer's own like and bookmark looked up, in the same
+        // statement (plan step 11, section 6.3). A visitor has neither, without a query.
+        // Each one named, so that the two booleans cannot be taken for each other.
+        val likeCount = TacticListItems.likeCount
+        val liked = reactedBy(viewer, TACTIC_LIKES, TACTIC_LIKES.USER_ID, TACTIC_LIKES.TACTIC_ID).`as`("liked")
+        val bookmarked =
+            reactedBy(viewer, TACTIC_BOOKMARKS, TACTIC_BOOKMARKS.USER_ID, TACTIC_BOOKMARKS.TACTIC_ID).`as`("bookmarked")
+        val row =
+            dsl
+                .select(
+                    listOf(
+                        *TACTICS.fields(),
+                        USERS.DISPLAY_NAME,
+                        BOSSES.NAME,
+                        BOSSES.ARMOR_TYPE,
+                        BOSSES.SUB_ARMOR_TYPE,
+                        SEASONS.ID,
+                        SEASONS.REGION,
+                        SEASONS.SEASON_DISPLAY,
+                        GLOBAL_PARTNER.SEASON_DISPLAY,
+                        ORIGINAL.PUBLIC_ID,
+                        ORIGINAL.TITLE,
+                        ORIGINAL.AUTHOR_ID,
+                        ORIGINAL.VISIBILITY,
+                        ORIGINAL.HIDDEN_AT,
+                        likeCount,
+                        liked,
+                        bookmarked,
+                    ),
+                ).from(TACTICS)
+                .join(USERS)
+                .on(USERS.ID.eq(TACTICS.AUTHOR_ID))
+                // tactics.boss_key references bosses: there is always one.
+                .join(BOSSES)
+                .on(BOSSES.KEY.eq(TACTICS.BOSS_KEY))
+                // Most tactics have no season tag.
+                .leftJoin(SEASONS)
+                .on(SEASONS.ID.eq(TACTICS.SEASON_ID))
+                // The tag points at the row that represents the merged season; a Japanese one may
+                // have a global partner.
+                .leftJoin(GLOBAL_PARTNER)
+                .on(GLOBAL_PARTNER.JP_SEASON_ID.eq(SEASONS.ID))
+                // A fork's original, while it exists (its delete empties forked_from_id).
+                .leftJoin(ORIGINAL)
+                .on(ORIGINAL.ID.eq(TACTICS.FORKED_FROM_ID))
+                .where(TACTICS.PUBLIC_ID.eq(publicId).and(TacticRules.readableBy(viewer)))
+                .fetchOne() ?: throw notFound()
+        // One that no longer reads back is a 500 whose exception holds no content (StoredTacticJson).
+        val document = StoredTacticJson.readDocument(row.get(TACTICS.DOCUMENT)!!.data(), publicId)
+        val content =
+            TacticContent(
+                title = row.get(TACTICS.TITLE)!!,
+                description = row.get(TACTICS.DESCRIPTION)!!,
+                bossKey = row.get(TACTICS.BOSS_KEY)!!,
+                content = code(row.get(TACTICS.CONTENT), { Content.fromCode(it) }),
+                terrain = code(row.get(TACTICS.TERRAIN), { Terrain.fromCode(it) }),
+                armorType = code(row.get(TACTICS.ARMOR_TYPE), { ArmorType.fromCode(it) }),
+                difficulty = code(row.get(TACTICS.DIFFICULTY), { Difficulty.fromCode(it) }),
+                seasonId = row.get(TACTICS.SEASON_ID),
+                videoUrl = row.get(TACTICS.VIDEO_URL),
+                originalAuthor = row.get(TACTICS.ORIGINAL_AUTHOR),
+                score = row.get(TACTICS.SCORE),
+                clearTimeMs = row.get(TACTICS.CLEAR_TIME_MS),
+                document = document,
+            )
+        return TacticResponse(
+            publicId = publicId,
+            author = TacticAuthor(row.get(USERS.DISPLAY_NAME)!!),
+            mine = viewer?.memberId == row.get(TACTICS.AUTHOR_ID),
+            visibility = code(row.get(TACTICS.VISIBILITY), { Visibility.fromCode(it) }),
+            hidden = row.get(TACTICS.HIDDEN_AT) != null,
+            isFork = row.get(TACTICS.IS_FORK)!!,
+            forkedFrom = forkedFromOf(row, viewer),
+            likeCount = row.get(likeCount)!!,
+            liked = row.get(liked)!!,
+            bookmarked = row.get(bookmarked)!!,
+            tactic = content,
+            gimmicks = gimmicksOf(document),
+            boss =
+                TacticBoss(
+                    key = content.bossKey,
+                    name = row.get(BOSSES.NAME)!!,
+                    armorType = code(row.get(BOSSES.ARMOR_TYPE), { ArmorType.fromCode(it) }),
+                    subArmorType = row.get(BOSSES.SUB_ARMOR_TYPE)?.let { code(it, { c -> ArmorType.fromCode(c) }) },
+                ),
+            season =
+                row.get(SEASONS.ID)?.let { id ->
+                    val display = row.get(SEASONS.SEASON_DISPLAY)!!
+                    when (code(row.get(SEASONS.REGION), { Region.fromCode(it) })) {
+                        Region.JP -> TacticSeason(id, display, row.get(GLOBAL_PARTNER.SEASON_DISPLAY))
+                        Region.GLOBAL -> TacticSeason(id, null, display)
+                    }
+                },
+            students = studentsOf(document),
+            createdAt = row.get(TACTICS.CREATED_AT)!!.toInstant(),
+            updatedAt = row.get(TACTICS.UPDATED_AT)!!.toInstant(),
+            publishedAt = row.get(TACTICS.PUBLISHED_AT)?.toInstant(),
+        )
+    }
+
+    /**
+     * `POST /tactics/{publicId}/fork` (spec 4.1, plan step 11, section 6.1): a private copy for
+     * [viewer], with the original as `forked_from_id` and revision 0, as if just made. The source
+     * must be one the viewer may read (else 404, as if it did not exist) and not hidden (403 for
+     * the author and the admins, who still read it).
+     *
+     * Copied: the title, the description, the document, the five boss conditions, the season tag,
+     * the video and the original author. Not copied: the score, the clear time, the
+     * draft, and so neither the likes nor the bookmarks, which belong to the source's row.
+     *
+     * The stored document is copied as stored, not checked again: an old one that the validator of
+     * today would refuse forks too, and the fork's next save checks it (plan section 6.1). It is
+     * read once, with the strict mapper ([StoredTacticJson]), for the party summary, which is made
+     * by the same rule as a save's. One that does not read back cannot be forked: a 500, as its read
+     * is. The source is read `for key share`: its delete waits for the insert that points at
+     * it, and a visibility change, a save or a like does not.
+     */
+    @Transactional
+    fun fork(
+        publicId: String,
+        viewer: Viewer,
+    ): CreateTacticResponse {
+        if (!isPublicId(publicId)) throw notFound()
+        val source =
+            dsl
+                .selectFrom(TACTICS)
+                .where(TACTICS.PUBLIC_ID.eq(publicId))
+                .forKeyShare()
+                .fetchOne() ?: throw notFound()
+        val access =
+            TacticAccess(
+                authorId = source.authorId!!,
+                visibility = code(source.visibility, { Visibility.fromCode(it) }),
+                hiddenAt = source.hiddenAt?.toInstant(),
+            )
+        if (!TacticRules.canRead(access, viewer)) throw notFound()
+        if (access.hiddenAt != null) throw TacticException(TacticProblemCode.TACTIC_HIDDEN)
+        // One that no longer reads back is a 500 whose exception holds no content, as in the read.
+        val document = StoredTacticJson.readDocument(source.document!!.data(), publicId)
+
+        val now = clock.now().atOffset(ZoneOffset.UTC)
+        val forkPublicId = newPublicId()
+        val id =
+            dsl
+                .insertInto(TACTICS)
+                .set(TACTICS.PUBLIC_ID, forkPublicId)
+                .set(TACTICS.AUTHOR_ID, viewer.memberId)
+                .set(TACTICS.TITLE, source.title)
+                .set(TACTICS.DESCRIPTION, source.description)
+                .set(TACTICS.BOSS_KEY, source.bossKey)
+                .set(TACTICS.CONTENT, source.content)
+                .set(TACTICS.TERRAIN, source.terrain)
+                .set(TACTICS.ARMOR_TYPE, source.armorType)
+                .set(TACTICS.DIFFICULTY, source.difficulty)
+                .set(TACTICS.SEASON_ID, source.seasonId)
+                .set(TACTICS.VIDEO_URL, source.videoUrl)
+                .set(TACTICS.ORIGINAL_AUTHOR, source.originalAuthor)
+                .set(TACTICS.VISIBILITY, Visibility.PRIVATE.code)
+                .set(TACTICS.IS_FORK, true)
+                .set(TACTICS.FORKED_FROM_ID, source.id)
+                // The stored value itself, not the document read back and written again.
+                .set(TACTICS.DOCUMENT, source.document)
+                .set(TACTICS.DOCUMENT_SCHEMA_VERSION, source.documentSchemaVersion)
+                .set(TACTICS.REVISION, 0L)
+                .set(TACTICS.CREATED_AT, now)
+                .set(TACTICS.UPDATED_AT, now)
+                .returningResult(TACTICS.ID)
+                .fetchSingle()
+                .value1()!!
+        summaries.replace(id, PartySummaries.from(document))
+        return CreateTacticResponse(forkPublicId, 0)
+    }
+
+    /** `GET /tactics/{publicId}/edit`: revision, content and draft from one row, for the author. */
+    @Transactional(readOnly = true)
+    fun readForEdit(
+        publicId: String,
+        viewer: Viewer,
+    ): TacticEditResponse {
+        val tactic = authorsTactic(publicId, viewer)
+        return TacticEditResponse(
+            publicId = tactic.publicId,
+            revision = tactic.revision,
+            visibility = tactic.visibility,
+            hidden = tactic.hiddenAt != null,
+            tactic = contentOf(tactic),
+            draft = tactic.draft,
+            draftSavedAt = tactic.draftSavedAt,
+        )
+    }
+
+    /**
+     * `PUT /tactics/{publicId}`: the whole content again (plan step 6, section 6, steps 1 to 9).
+     * The first read locks the row ([TacticRepository.findLockedByPublicId]), so the revision and
+     * the visibility it holds stay until the commit: a visibility change in progress is waited for
+     * and its result is what the publish condition sees. Then the revision the screen read is
+     * compared, the content is checked, the row is flushed (checking the revision once more in
+     * SQL) and only then is the party summary written.
+     */
+    @Transactional
+    fun save(
+        publicId: String,
+        viewer: Viewer,
+        request: SaveTacticRequest,
+    ): SaveTacticResponse {
+        val tactic = authorsTactic(publicId, viewer, lock = true)
+        requireRevision(tactic, request.revision)
+        val content = request.tactic
+        val validation = validator.validateSave(content, tactic.visibility)
+        if (validation.errors.isNotEmpty()) {
+            throw TacticException(TacticProblemCode.TACTIC_REJECTED, validation.errors)
+        }
+
+        tactic.title = content.title
+        tactic.description = content.description
+        tactic.bossKey = content.bossKey
+        tactic.content = content.content
+        tactic.terrain = content.terrain
+        tactic.armorType = content.armorType
+        tactic.difficulty = content.difficulty
+        tactic.seasonId = content.seasonId
+        tactic.videoUrl = content.videoUrl
+        tactic.originalAuthor = content.originalAuthor
+        tactic.score = content.score
+        tactic.clearTimeMs = content.clearTimeMs
+        tactic.document = content.document
+        tactic.documentSchemaVersion = CURRENT_SCHEMA_VERSION
+        // A save never reads the stored draft: what the screen sent is the content now.
+        tactic.draft = null
+        tactic.draftSavedAt = null
+        tactic.updatedAt = clock.now()
+
+        flush(tactic)
+        summaries.replace(tactic.id!!, PartySummaries.from(content.document))
+        return SaveTacticResponse(tactic.revision, tactic.updatedAt)
+    }
+
+    /**
+     * `PUT /tactics/{publicId}/draft`: the screen's half-filled content, kept as a JSON object. It
+     * raises the revision too, so that a late draft of another tab cannot overwrite newer work.
+     * The content, `updated_at` and the summary stay. No lock: neither the title nor the document
+     * changes, so the publish condition is not touched.
+     */
+    @Transactional
+    fun saveDraft(
+        publicId: String,
+        viewer: Viewer,
+        request: SaveDraftRequest,
+    ): SaveDraftResponse {
+        val tactic = authorsTactic(publicId, viewer)
+        requireRevision(tactic, request.revision)
+        val errors = TacticDraftCheck.errors(request.draft)
+        if (errors.isNotEmpty()) throw TacticException(TacticProblemCode.DRAFT_REJECTED, errors)
+
+        val now = clock.now()
+        tactic.draft = request.draft
+        tactic.draftSavedAt = now
+        flush(tactic)
+        return SaveDraftResponse(tactic.revision, now)
+    }
+
+    /**
+     * `PATCH /tactics/{publicId}/visibility` (plan step 11, section 3). The row is locked first
+     * (`for no key update`, so that a like's foreign key check does not wait), then the stored
+     * content is checked: a title, and a party with a student (a row of the party summary). The
+     * draft is not looked at. The revision and `updated_at` stay. `published_at` is set the first
+     * time the tactic becomes public and never changed after that. The author may change a hidden
+     * tactic too (spec 11.4). jOOQ: the document is not read.
+     */
+    @Transactional
+    fun changeVisibility(
+        publicId: String,
+        viewer: Viewer,
+        visibility: Visibility,
+    ): VisibilityResponse {
+        if (!isPublicId(publicId)) throw notFound()
+        val row =
+            dsl
+                .select(
+                    TACTICS.ID,
+                    TACTICS.AUTHOR_ID,
+                    TACTICS.VISIBILITY,
+                    TACTICS.HIDDEN_AT,
+                    TACTICS.TITLE,
+                    TACTICS.PUBLISHED_AT,
+                ).from(TACTICS)
+                .where(TACTICS.PUBLIC_ID.eq(publicId))
+                .forNoKeyUpdate()
+                .fetchOne() ?: throw notFound()
+        val id = row.get(TACTICS.ID)!!
+        val access =
+            TacticAccess(
+                authorId = row.get(TACTICS.AUTHOR_ID)!!,
+                visibility = code(row.get(TACTICS.VISIBILITY), { Visibility.fromCode(it) }),
+                hiddenAt = row.get(TACTICS.HIDDEN_AT)?.toInstant(),
+            )
+        requireAuthor(access, viewer)
+        if (visibility != Visibility.PRIVATE) {
+            // A statement after the lock: it sees the summary of a save that was waited for.
+            val hasStudents = dsl.fetchExists(TACTIC_PARTIES, TACTIC_PARTIES.TACTIC_ID.eq(id))
+            val errors = publishConditionErrors(row.get(TACTICS.TITLE)!!, hasStudents)
+            if (errors.isNotEmpty()) throw TacticException(TacticProblemCode.TACTIC_REJECTED, errors)
+        }
+
+        val publishedAt =
+            row.get(TACTICS.PUBLISHED_AT)
+                ?: if (visibility == Visibility.PUBLIC) clock.now().atOffset(ZoneOffset.UTC) else null
+        dsl
+            .update(TACTICS)
+            .set(TACTICS.VISIBILITY, visibility.code)
+            .set(TACTICS.PUBLISHED_AT, publishedAt)
+            .where(TACTICS.ID.eq(id))
+            .execute()
+        return VisibilityResponse(visibility, publishedAt?.toInstant())
+    }
+
+    /**
+     * `DELETE /tactics/{publicId}`: read with jOOQ, without the document, so the author can delete
+     * a tactic whose stored document no longer reads back. The database removes the summary and
+     * empties the original of its forks (spec 6.6).
+     */
+    @Transactional
+    fun delete(
+        publicId: String,
+        viewer: Viewer,
+    ) {
+        if (!isPublicId(publicId)) throw notFound()
+        val row =
+            dsl
+                .select(TACTICS.ID, TACTICS.AUTHOR_ID, TACTICS.VISIBILITY, TACTICS.HIDDEN_AT)
+                .from(TACTICS)
+                .where(TACTICS.PUBLIC_ID.eq(publicId))
+                .fetchOne() ?: throw notFound()
+        val access =
+            TacticAccess(
+                authorId = row.get(TACTICS.AUTHOR_ID)!!,
+                visibility = code(row.get(TACTICS.VISIBILITY), { Visibility.fromCode(it) }),
+                hiddenAt = row.get(TACTICS.HIDDEN_AT)?.toInstant(),
+            )
+        requireAuthor(access, viewer)
+        dsl.deleteFrom(TACTICS).where(TACTICS.ID.eq(row.get(TACTICS.ID))).execute()
+    }
+
+    /**
+     * The tactic of [publicId] through JPA, when [viewer] wrote it (save step 1 to 3). With
+     * [lock] the read also locks the row, and it is the transaction's only read of it.
+     */
+    private fun authorsTactic(
+        publicId: String,
+        viewer: Viewer,
+        lock: Boolean = false,
+    ): Tactic {
+        if (!isPublicId(publicId)) throw notFound()
+        val found =
+            namingTactic(publicId) {
+                if (lock) tactics.findLockedByPublicId(publicId) else tactics.findByPublicId(publicId)
+            }
+        val tactic = found ?: throw notFound()
+        requireAuthor(tactic.access(), viewer)
+        return tactic
+    }
+
+    /**
+     * Only the author writes, hidden or not (spec 11.4). Anyone else gets 403 when they may read
+     * the tactic and 404 when they may not: a tactic they cannot see does not show by its 403.
+     */
+    private fun requireAuthor(
+        access: TacticAccess,
+        viewer: Viewer,
+    ) {
+        if (access.authorId == viewer.memberId) return
+        throw if (TacticRules.canRead(access, viewer)) TacticException(TacticProblemCode.NOT_AUTHOR) else notFound()
+    }
+
+    private fun requireRevision(
+        tactic: Tactic,
+        revision: Long,
+    ) {
+        if (revision != tactic.revision) {
+            throw TacticException(TacticProblemCode.REVISION_CONFLICT, currentRevision = tactic.revision)
+        }
+    }
+
+    /**
+     * `update ... where id = ? and revision = N`. When another transaction changed the row since it
+     * was read, no row matches: 409, without a current revision (it is not known here). Only the
+     * draft save can meet that: the save holds the row locked from its read on.
+     */
+    private fun flush(tactic: Tactic) {
+        try {
+            // The flush copies the JSON values through the format mapper too (Hibernate's deepCopy).
+            namingTactic(tactic.publicId) { tactics.saveAndFlush(tactic) }
+        } catch (_: ObjectOptimisticLockingFailureException) {
+            throw TacticException(TacticProblemCode.REVISION_CONFLICT)
+        }
+    }
+
+    /**
+     * Runs a JPA call of tactic [publicId] and names the tactic in a failure to read a stored JSON
+     * value ([StoredJsonFormatMapper] does not know it). Still no cause: only the kind and the path.
+     */
+    private inline fun <T> namingTactic(
+        publicId: String,
+        block: () -> T,
+    ): T =
+        try {
+            block()
+        } catch (error: UnreadableStoredJsonException) {
+            throw error.ofTactic(publicId)
+        }
+
+    private fun contentOf(tactic: Tactic): TacticContent =
+        TacticContent(
+            title = tactic.title,
+            description = tactic.description,
+            bossKey = tactic.bossKey,
+            content = tactic.content,
+            terrain = tactic.terrain,
+            armorType = tactic.armorType,
+            difficulty = tactic.difficulty,
+            seasonId = tactic.seasonId,
+            videoUrl = tactic.videoUrl,
+            originalAuthor = tactic.originalAuthor,
+            score = tactic.score,
+            clearTimeMs = tactic.clearTimeMs,
+            document = tactic.document,
+        )
+
+    /**
+     * The gimmicks the document's blocks and targets point at, switched-off ones included: a
+     * tactic that uses one still shows its name (spec 6.2).
+     */
+    private fun gimmicksOf(document: TacticDocument): List<TacticGimmick> =
+        dsl.tacticGimmicks(gimmickIdsOf(blocksOf(document)).toSet())
+
+    /**
+     * The students the document's members, start skills, blocks and student targets point at, in id
+     * order, each once. The validator only checks that a block's or target's student exists, not
+     * that it is a member, so all of them are gathered.
+     */
+    private fun studentsOf(document: TacticDocument): List<TacticStudent> {
+        val ids =
+            document.parties.flatMap { party -> party.members.map { it.studentId } + party.startSkills } +
+                studentIdsOf(blocksOf(document))
+        return dsl.tacticStudents(ids.toSet(), assets)
+    }
+
+    /**
+     * Whether [viewer] has a row in [table] (likes or bookmarks) for the tactic of the query, as a
+     * field. A visitor has none: false, written into the SQL.
+     */
+    private fun reactedBy(
+        viewer: Viewer?,
+        table: Table<*>,
+        userId: Field<Long?>,
+        tacticId: Field<Long?>,
+    ): Field<Boolean> =
+        if (viewer == null) {
+            DSL.inline(false)
+        } else {
+            DSL.field(
+                DSL.exists(DSL.selectOne().from(table).where(userId.eq(viewer.memberId), tacticId.eq(TACTICS.ID))),
+            )
+        }
+
+    /** The read response's [TacticForkedFrom], from the row joined with [ORIGINAL]. */
+    private fun forkedFromOf(
+        row: Record,
+        viewer: Viewer?,
+    ): TacticForkedFrom? {
+        if (!row.get(TACTICS.IS_FORK)!!) return null
+        // Null when the original was deleted: the join found nothing.
+        val originalId = row.get(ORIGINAL.PUBLIC_ID) ?: return TacticForkedFrom(false, null, null)
+        val original =
+            TacticAccess(
+                authorId = row.get(ORIGINAL.AUTHOR_ID)!!,
+                visibility = code(row.get(ORIGINAL.VISIBILITY), { Visibility.fromCode(it) }),
+                hiddenAt = row.get(ORIGINAL.HIDDEN_AT)?.toInstant(),
+            )
+        return if (TacticRules.originalShown(original, viewer)) {
+            TacticForkedFrom(true, originalId, row.get(ORIGINAL.TITLE)!!)
+        } else {
+            TacticForkedFrom(false, null, null)
+        }
+    }
+
+    private fun blocksOf(document: TacticDocument): List<Block> =
+        document.parties
+            .flatMap { it.steps }
+            .filterIsInstance<Step.Card>()
+            .flatMap { it.blocks }
+
+    /** 128 random bits, base64url without padding: 22 characters. */
+    private fun newPublicId(): String {
+        val bytes = ByteArray(16)
+        random.nextBytes(bytes)
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+    }
+
+    private fun notFound() = TacticException(TacticProblemCode.TACTIC_NOT_FOUND)
+
+    /** The column checks allow only known codes, so an unknown one is a broken database. */
+    private fun <T> code(
+        value: String?,
+        fromCode: (String) -> T?,
+    ): T = checkNotNull(value?.let(fromCode)) { "Unknown code in the tactics table: $value" }
+
+    companion object {
+        /** A fork's original, joined to the fork in the read. */
+        private val ORIGINAL = TACTICS.`as`("original")
+
+        /** The global season row that points at the tag's Japanese row, joined in the read. */
+        private val GLOBAL_PARTNER = SEASONS.`as`("global_partner")
+
+        /** A public ID's form. Anything else is not found without a query. */
+        private val PUBLIC_ID = Regex("^[A-Za-z0-9_-]{22}$")
+
+        fun isPublicId(value: String): Boolean = PUBLIC_ID.matches(value)
+    }
+}

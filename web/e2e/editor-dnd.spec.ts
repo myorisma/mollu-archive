@@ -1,0 +1,343 @@
+import { expect, type Locator, type Page, test } from '@playwright/test';
+import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
+import { createTactic, openEditor, SMALL_DOCUMENT, titleBox } from './editor';
+
+// Drag and drop in the editor, against the built JAR (plan step 9, section 6, tests 10 to 12):
+// cards and dividers by their handles, blocks by themselves, in all three browsers. Nothing waits
+// for a fixed time: every step waits for what it shows or for a request.
+
+test.beforeEach(async () => {
+  await resetAccounts();
+  await setSignupOpen(true);
+});
+
+test.afterEach(async () => {
+  await setSignupOpen(false);
+});
+
+test.afterAll(async () => {
+  await resetAccounts();
+});
+
+const block = (id: string) => ({ type: 'custom', id, label: `블록 ${id}` });
+
+/** Two cards with blocks, a divider and an empty card. */
+const DOCUMENT = {
+  schemaVersion: 1,
+  parties: [
+    {
+      ...SMALL_DOCUMENT.parties[0],
+      steps: [
+        {
+          kind: 'card',
+          id: 's1',
+          timing: { type: 'auto' },
+          blocks: [block('a'), block('b'), block('c')],
+        },
+        { kind: 'card', id: 's2', timing: { type: 'immediate' }, blocks: [block('d')] },
+        { kind: 'divider', id: 's3', label: '2페이즈' },
+        { kind: 'card', id: 's4', timing: { type: 'none' }, blocks: [] },
+      ],
+    },
+  ],
+};
+
+type SentStep = { id: string; blocks?: { id: string }[] };
+
+/** The drafts the page sends: each one's steps as "s1:a,b,c". */
+function watchDrafts(page: Page): string[][] {
+  const sent: string[][] = [];
+  page.on('request', (request) => {
+    if (request.method() !== 'PUT' || !request.url().endsWith('/draft')) return;
+    const { draft } = request.postDataJSON() as {
+      draft: { tactic: { document: { parties: { steps: SentStep[] }[] } } };
+    };
+    sent.push(written(draft.tactic.document.parties[0].steps));
+  });
+  return sent;
+}
+
+const written = (steps: SentStep[]) =>
+  steps.map((step) => `${step.id}:${(step.blocks ?? []).map((each) => each.id).join(',')}`);
+
+const UNCHANGED = written(DOCUMENT.parties[0].steps as SentStep[]);
+
+async function open(page: Page, context: Parameters<typeof createTactic>[0]) {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page, { document: DOCUMENT });
+  const drafts = watchDrafts(page);
+  await openEditor(page, publicId);
+  await expect(handle(page, 'Auto 카드 끌기, 1번째')).toBeVisible();
+  return drafts;
+}
+
+/** The list's items, without the copy the library leaves where a carried card would land. */
+const items = (page: Page) => page.locator('.edit-steps > li:not([data-dnd-placeholder])');
+
+/** Waits for the screen to show these cards and blocks, as "s1:a,b,c". */
+async function expectShown(page: Page, expected: string[]): Promise<void> {
+  await expect
+    .poll(() =>
+      items(page).evaluateAll((list) =>
+        list.map((item) => {
+          const step = item.querySelector('[data-focus^="step-"]')?.getAttribute('data-focus');
+          const blocks = [
+            ...item.querySelectorAll(
+              '.block-list > li.block:not([data-away]):not([data-dnd-placeholder])',
+            ),
+          ].map((each) => each.textContent?.match(/블록 ([a-z])/)?.[1]);
+          return `${step?.slice('step-'.length)}:${blocks.join(',')}`;
+        }),
+      ),
+    )
+    .toEqual(expected);
+}
+
+const handle = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const blockButton = (page: Page, id: string) =>
+  page.locator('.edit-steps .block-press', { hasText: `블록 ${id}` });
+const announced = (page: Page, text: string) => page.getByText(text, { exact: true });
+
+async function center(target: Locator): Promise<{ x: number; y: number }> {
+  const box = await target.boundingBox();
+  if (!box) throw new Error('not drawn');
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+/** Presses the mouse on [source] and moves it to [to], still held. */
+async function carry(page: Page, source: Locator, to: { x: number; y: number }): Promise<void> {
+  await source.scrollIntoViewIfNeeded();
+  const from = await center(source);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 8, from.y + 8, { steps: 4 });
+  await page.mouse.move(to.x, to.y, { steps: 12 });
+}
+
+const card = (page: Page, id: string) => page.locator(`#card-${id}:not([data-dnd-placeholder])`);
+
+/** Chooses the first card, whose blocks can then be dragged. */
+async function chooseFirstCard(page: Page): Promise<void> {
+  await card(page, 's1').locator('.card-toggle').click();
+  await expect(blockButton(page, 'a')).toBeVisible();
+}
+
+/** Waits until a drop is over: the next drag can only start then (the card settles for 160ms). */
+async function dropped(page: Page): Promise<void> {
+  await expect(page.locator('[data-dnd-dragging], [data-dnd-placeholder], .drag-copy')).toHaveCount(
+    0,
+  );
+}
+
+/** Waits for the draft of an edit and gives every draft sent until then. */
+async function draftKept(page: Page): Promise<void> {
+  await expect(page.locator('.draft-note')).toHaveText(/^임시저장함 \d\d:\d\d$/);
+}
+
+// A tall window: no drag has to scroll, nor comes near enough to an edge for the page to scroll
+// by itself (the library scrolls within a fifth of the height from it).
+test.use({ viewport: { width: 1280, height: 2400 } });
+
+test('the mouse drags a card by its handle, and one draft follows', async ({ page, context }) => {
+  const drafts = await open(page, context);
+  const first = await center(card(page, 's1'));
+
+  await carry(page, handle(page, '즉시 카드 끌기, 2번째'), { x: first.x - 300, y: first.y - 20 });
+  await expectShown(page, ['s2:d', 's1:a,b,c', 's3:', 's4:']);
+  await page.mouse.up();
+
+  await expect(announced(page, '즉시 카드를 1번째에 놓았습니다.')).toHaveCount(1);
+  await expectShown(page, ['s2:d', 's1:a,b,c', 's3:', 's4:']);
+  await expect(handle(page, '즉시 카드 끌기, 1번째')).toBeVisible();
+  await draftKept(page);
+  expect(drafts).toEqual([['s2:d', 's1:a,b,c', 's3:', 's4:']]);
+});
+
+test('the keyboard drags cards and a divider by the handle', async ({ page, context }) => {
+  const drafts = await open(page, context);
+  const moving = handle(page, 'Auto 카드 끌기, 1번째');
+  await moving.focus();
+  const rest = await card(page, 's1').boundingBox();
+  if (!rest) throw new Error('not drawn');
+
+  await page.keyboard.press('Space');
+  await expect(announced(page, 'Auto 카드를 들었습니다. 4장 가운데 1번째입니다.')).toHaveCount(1);
+  await page.keyboard.press('ArrowDown');
+  await expectShown(page, ['s2:d', 's1:a,b,c', 's3:', 's4:']);
+  // The carried card keeps its width and does not slide sideways.
+  await expect
+    .poll(async () => {
+      const box = await card(page, 's1').boundingBox();
+      return box && [Math.round(box.x - rest.x), Math.round(box.width - rest.width)];
+    })
+    .toEqual([0, 0]);
+  await page.keyboard.press('ArrowDown');
+  await expectShown(page, ['s2:d', 's3:', 's1:a,b,c', 's4:']);
+  await page.keyboard.press('Space');
+
+  await expect(announced(page, 'Auto 카드를 3번째에 놓았습니다.')).toHaveCount(1);
+  await expectShown(page, ['s2:d', 's3:', 's1:a,b,c', 's4:']);
+  await dropped(page);
+  await expect(handle(page, 'Auto 카드 끌기, 3번째')).toBeFocused();
+
+  const divider = handle(page, '2페이즈 구분선 끌기, 2번째');
+  await divider.focus();
+  await page.keyboard.press('Space');
+  await expect(page.locator('li.step-divider-edit[data-dnd-dragging]')).toHaveCount(1);
+  await page.keyboard.press('ArrowUp');
+  await expectShown(page, ['s3:', 's2:d', 's1:a,b,c', 's4:']);
+  await page.keyboard.press('Space');
+  await dropped(page);
+  await expect(handle(page, '2페이즈 구분선 끌기, 1번째')).toBeFocused();
+
+  await draftKept(page);
+  expect(drafts.at(-1)).toEqual(['s3:', 's2:d', 's1:a,b,c', 's4:']);
+});
+
+test('the mouse drags a block in its card and to another card', async ({ page, context }) => {
+  const drafts = await open(page, context);
+  await chooseFirstCard(page);
+
+  // A press that hardly moves chooses the block.
+  const a = await center(blockButton(page, 'a'));
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await page.mouse.move(a.x + 3, a.y);
+  await page.mouse.up();
+  await expect(blockButton(page, 'a')).toHaveAttribute('aria-pressed', 'true');
+
+  // Past the last block of the same card.
+  const c = await blockButton(page, 'c').boundingBox();
+  if (!c) throw new Error('not drawn');
+  await carry(page, blockButton(page, 'a'), { x: c.x + c.width + 10, y: c.y + c.height / 2 });
+  await expectShown(page, ['s1:b,c', 's2:d', 's3:', 's4:']);
+  await expect(page.locator('#card-s1 .block-slot')).toHaveCount(1);
+  await page.mouse.up();
+  await dropped(page);
+  await expectShown(page, ['s1:b,c,a', 's2:d', 's3:', 's4:']);
+  await expect(announced(page, '블록 a 블록을 Auto 카드의 3번째에 놓았습니다.')).toHaveCount(1);
+  await expect(blockButton(page, 'a')).toHaveAttribute('aria-pressed', 'true');
+
+  // Before the block of the card below, which is not the chosen one.
+  const d = await page.locator('#card-s2 li.block').boundingBox();
+  if (!d) throw new Error('not drawn');
+  await carry(page, blockButton(page, 'b'), { x: d.x + 4, y: d.y + d.height / 2 });
+  await expect(page.locator('#card-s2.is-drop-card .block-slot')).toHaveCount(1);
+  await page.mouse.up();
+  await dropped(page);
+
+  await expectShown(page, ['s1:c,a', 's2:b,d', 's3:', 's4:']);
+  await expect(card(page, 's2')).toHaveClass(/is-editing/);
+  await expect(announced(page, '블록 b 블록을 즉시 카드의 1번째에 놓았습니다.')).toHaveCount(1);
+
+  // Into the empty card.
+  const empty = await center(card(page, 's4'));
+  await carry(page, blockButton(page, 'b'), empty);
+  await expect(page.locator('#card-s4.is-drop-card')).toHaveCount(1);
+  await page.mouse.up();
+  await expectShown(page, ['s1:c,a', 's2:d', 's3:', 's4:b']);
+
+  await draftKept(page);
+  expect(drafts.at(-1)).toEqual(['s1:c,a', 's2:d', 's3:', 's4:b']);
+});
+
+// Test 12: Esc leaves the document as it was, and nothing of the drag is sent.
+test('Esc leaves a card and a block where they were', async ({ page, context }) => {
+  const drafts = await open(page, context);
+
+  await handle(page, 'Auto 카드 끌기, 1번째').focus();
+  await page.keyboard.press('Space');
+  await expect(page.locator('li.tactic-card[data-dnd-dragging]')).toHaveCount(1);
+  await page.keyboard.press('ArrowDown');
+  await expectShown(page, ['s2:d', 's1:a,b,c', 's3:', 's4:']);
+  await page.keyboard.press('Escape');
+  await dropped(page);
+  await expectShown(page, UNCHANGED);
+  await expect(
+    announced(page, '끌기를 그만두었습니다. Auto 카드는 그대로 1번째입니다.'),
+  ).toHaveCount(1);
+
+  await chooseFirstCard(page);
+  const target = await center(card(page, 's4'));
+  await carry(page, blockButton(page, 'a'), target);
+  await expect(page.locator('#card-s4 .block-slot')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expectShown(page, UNCHANGED);
+  await expect(page.locator('.block-slot')).toHaveCount(0);
+
+  await expect(page.getByText('저장하지 않은 편집이 있습니다')).toHaveCount(0);
+  // The next edit's draft is the first one sent, and holds the order of before.
+  await titleBox(page).fill('끌기 뒤의 제목');
+  await draftKept(page);
+  expect(drafts).toEqual([UNCHANGED]);
+});
+
+test('"앞으로" and "뒤로" carry a block across cards', async ({ page, context }) => {
+  await open(page, context);
+  await chooseFirstCard(page);
+  await blockButton(page, 'c').click();
+  const tools = page.getByRole('group', { name: '고른 블록 도구' });
+  const later = tools.getByRole('button', { name: '뒤로' });
+  await expect(later).toHaveAccessibleDescription('다음 카드(즉시)의 처음으로 갑니다.');
+
+  await later.click();
+
+  await expectShown(page, ['s1:a,b', 's2:c,d', 's3:', 's4:']);
+  await expect(announced(page, '즉시 카드의 처음으로 옮겼습니다.')).toHaveCount(1);
+  await expect(later).toBeFocused();
+  await expect(blockButton(page, 'c')).toHaveAttribute('aria-pressed', 'true');
+});
+
+// Test 11: a finger held on a handle or a block. Touch is made through the browser's own
+// protocol, which only Chromium has.
+test('a finger held on a handle or a block drags it', async ({ browser, browserName }) => {
+  test.skip(browserName !== 'chromium', 'touch input is sent through the Chromium protocol');
+  const context = await browser.newContext({
+    hasTouch: true,
+    viewport: { width: 1280, height: 2400 },
+  });
+  const page = await context.newPage();
+  const drafts = await open(page, context);
+  const cdp = await context.newCDPSession(page);
+  const touch = async (
+    type: 'touchStart' | 'touchMove' | 'touchEnd',
+    at?: { x: number; y: number },
+  ) => {
+    await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [at] : [] });
+  };
+  /** Holds a finger on [source] until it is carried ([carried]), then takes it to [to]. */
+  const holdAndMove = async (source: Locator, carried: Locator, to: { x: number; y: number }) => {
+    const from = await center(source);
+    await touch('touchStart', from);
+    await expect(carried).toHaveCount(1);
+    for (let n = 1; n <= 8; n++) {
+      await touch('touchMove', {
+        x: from.x + ((to.x - from.x) * n) / 8,
+        y: from.y + ((to.y - from.y) * n) / 8,
+      });
+    }
+  };
+
+  const first = await center(card(page, 's1'));
+  const moving = handle(page, '즉시 카드 끌기, 2번째');
+  await holdAndMove(moving, page.locator('li.tactic-card[data-dnd-dragging]'), {
+    x: (await center(moving)).x,
+    y: first.y - 20,
+  });
+  await expectShown(page, ['s2:d', 's1:a,b,c', 's3:', 's4:']);
+  await touch('touchEnd');
+  await dropped(page);
+  await expectShown(page, ['s2:d', 's1:a,b,c', 's3:', 's4:']);
+
+  await chooseFirstCard(page);
+  const empty = await center(card(page, 's4'));
+  await holdAndMove(blockButton(page, 'a'), page.locator('.drag-copy'), empty);
+  await expect(page.locator('#card-s4 .block-slot')).toHaveCount(1);
+  await touch('touchEnd');
+  await expectShown(page, ['s2:d', 's1:b,c', 's3:', 's4:a']);
+
+  await draftKept(page);
+  expect(drafts.at(-1)).toEqual(['s2:d', 's1:b,c', 's3:', 's4:a']);
+  await context.close();
+});

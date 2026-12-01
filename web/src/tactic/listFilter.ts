@@ -1,0 +1,387 @@
+import type { ArmorType, Content, Difficulty, Terrain } from '../api';
+import {
+  ARMOR_TYPE_LABELS,
+  BOSS_TYPE_LABELS,
+  CONTENT_LABELS,
+  DIFFICULTY_LABELS,
+  TERRAIN_LABELS,
+} from '../labels';
+
+// The public list's conditions (plan step 11, sections 4 and 5; direction.md 5.9) and the address
+// that holds them. The address uses the API's names and forms, so the list's query is the
+// address's own: a link hands on the same result.
+
+export type GradeMatch = 'atMost' | 'exact' | 'atLeast';
+export type ListSort = 'recent' | 'likes';
+
+/** A student of `include` or `assist`, with the grade that the tactic must meet, or none. */
+export type StudentPick = { id: number; grade: number | null };
+
+export type ListFilter = {
+  boss: string | null;
+  content: Content | null;
+  difficulty: Difficulty | null;
+  terrain: Terrain | null;
+  armorType: ArmorType | null;
+  include: StudentPick[];
+  exclude: number[];
+  assist: StudentPick | null;
+  gradeMatch: GradeMatch;
+  minParties: number | null;
+  maxParties: number | null;
+  sort: ListSort;
+};
+
+export const EMPTY_FILTER: ListFilter = {
+  boss: null,
+  content: null,
+  difficulty: null,
+  terrain: null,
+  armorType: null,
+  include: [],
+  exclude: [],
+  assist: null,
+  gradeMatch: 'atMost',
+  minParties: null,
+  maxParties: null,
+  sort: 'recent',
+};
+
+/** The server's limits on the students of one list (plan 4). */
+export const INCLUDE_LIMIT = 10;
+export const EXCLUDE_LIMIT = 20;
+/** Parties with a student: 1 to 20 (plan 4). */
+export const PARTY_COUNTS = Array.from({ length: 20 }, (_, at) => at + 1);
+
+/** One order for grades (plan 5): 1 to 5 the stars, 6 to 9 the unique weapon's 1 to 4. */
+export const GRADES = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
+
+/** "5성", "전무 2" (direction.md 5.9). */
+export function gradeLabel(grade: number): string {
+  return grade <= 5 ? `${grade}성` : `전무 ${grade - 5}`;
+}
+
+export const GRADE_MATCH_LABELS: Record<GradeMatch, string> = {
+  atMost: '이하',
+  exact: '정확히',
+  atLeast: '이상',
+};
+
+export const SORT_LABELS: Record<ListSort, string> = {
+  recent: '최신 공개순',
+  likes: '좋아요순',
+};
+
+/**
+ * The names the address may carry for the list, the page among them; others are not sent. The
+ * server tag and the season were conditions once (spec v1.25): an old link's are left out.
+ */
+const KNOWN = new Set([
+  'boss',
+  'content',
+  'terrain',
+  'armorType',
+  'difficulty',
+  'include',
+  'exclude',
+  'assist',
+  'gradeMatch',
+  'minParties',
+  'maxParties',
+  'sort',
+  'page',
+]);
+
+const ID = /^[1-9][0-9]{0,8}$/;
+const STUDENT = /^([1-9][0-9]{0,8})(?::([1-9]))?$/;
+
+function oneOf<T extends string>(labels: Record<T, string>, value: string | null): T | null {
+  return value !== null && Object.hasOwn(labels, value) ? (value as T) : null;
+}
+
+function studentPick(value: string | null): StudentPick | null {
+  const match = value === null ? null : STUDENT.exec(value);
+  if (!match) return null;
+  return { id: Number(match[1]), grade: match[2] === undefined ? null : Number(match[2]) };
+}
+
+function partyCount(value: string | null): number | null {
+  if (value === null || !ID.test(value)) return null;
+  const count = Number(value);
+  return count <= 20 ? count : null;
+}
+
+/**
+ * The conditions of an address, as far as the panel can draw them: a value it cannot read is left
+ * out, and so is the second of a student given twice. The list still asks with the address as it
+ * is ([listQuery]), so the server says which address it cannot take (`invalidFilter`).
+ */
+export function parseFilter(search: string): ListFilter {
+  const query = new URLSearchParams(search);
+  const include: StudentPick[] = [];
+  for (const value of query.getAll('include')) {
+    const pick = studentPick(value);
+    if (pick && include.length < INCLUDE_LIMIT && !include.some((each) => each.id === pick.id)) {
+      include.push(pick);
+    }
+  }
+  const exclude: number[] = [];
+  for (const value of query.getAll('exclude')) {
+    if (!ID.test(value)) continue;
+    const id = Number(value);
+    if (
+      exclude.length < EXCLUDE_LIMIT &&
+      !exclude.includes(id) &&
+      !include.some((each) => each.id === id)
+    ) {
+      exclude.push(id);
+    }
+  }
+  const assist = studentPick(query.get('assist'));
+  const boss = query.get('boss');
+  return {
+    boss: boss === null || boss === '' ? null : boss,
+    content: oneOf(CONTENT_LABELS, query.get('content')),
+    difficulty: oneOf(DIFFICULTY_LABELS, query.get('difficulty')),
+    terrain: oneOf(TERRAIN_LABELS, query.get('terrain')),
+    armorType: oneOf(ARMOR_TYPE_LABELS, query.get('armorType')),
+    include,
+    exclude,
+    assist: assist && !exclude.includes(assist.id) ? assist : null,
+    gradeMatch: oneOf(GRADE_MATCH_LABELS, query.get('gradeMatch')) ?? 'atMost',
+    minParties: partyCount(query.get('minParties')),
+    maxParties: partyCount(query.get('maxParties')),
+    sort: oneOf(SORT_LABELS, query.get('sort')) ?? 'recent',
+  };
+}
+
+const pickValue = (pick: StudentPick) =>
+  pick.grade === null ? String(pick.id) : `${pick.id}:${pick.grade}`;
+
+/**
+ * The address of [filter] on [page], without "?": the API's names, in one order, and nothing for
+ * a default (no grade rule but "이하", the newest first, the first page), so the plain list is
+ * `/tactics`.
+ */
+export function filterQuery(filter: ListFilter, page = 1): string {
+  const query = new URLSearchParams();
+  const put = (name: string, value: string | number | null) => {
+    if (value !== null) query.append(name, String(value));
+  };
+  put('boss', filter.boss);
+  put('content', filter.content);
+  put('terrain', filter.terrain);
+  put('armorType', filter.armorType);
+  put('difficulty', filter.difficulty);
+  for (const pick of filter.include) put('include', pickValue(pick));
+  for (const id of filter.exclude) put('exclude', id);
+  if (filter.assist) put('assist', pickValue(filter.assist));
+  if (filter.gradeMatch !== 'atMost') put('gradeMatch', filter.gradeMatch);
+  put('minParties', filter.minParties);
+  put('maxParties', filter.maxParties);
+  if (filter.sort !== 'recent') put('sort', filter.sort);
+  if (page !== 1) put('page', page);
+  return query.toString();
+}
+
+/**
+ * What the list asks the server with: the address's own conditions, as they are written, with the
+ * page of the screen. Names the list does not know (a tracking value of a link) are not sent.
+ */
+export function listQuery(search: string, page: number): string {
+  const query = new URLSearchParams();
+  for (const [name, value] of new URLSearchParams(search)) {
+    if (KNOWN.has(name) && name !== 'page') query.append(name, value);
+  }
+  if (page !== 1) query.set('page', String(page));
+  return query.toString();
+}
+
+/** A page number as the screen writes one: digits from 1, small enough for the server's Int. */
+const PAGE_NUMBER = /^[1-9][0-9]{0,8}$/;
+
+/** The page the address asks for: 1 without `page`, null when it is not a page number. */
+export function askedPage(search: string): number | null {
+  const value = new URLSearchParams(search).get('page');
+  if (value === null) return 1;
+  return PAGE_NUMBER.test(value) ? Number(value) : null;
+}
+
+/** The conditions taken away, the order kept (direction.md 5.9 "조건 모두 지우기"). */
+export function clearConditions(filter: ListFilter): ListFilter {
+  return { ...EMPTY_FILTER, sort: filter.sort };
+}
+
+/** Whether "조건 모두 지우기" has something to take away. */
+export function hasConditions(filter: ListFilter): boolean {
+  return conditionCount(filter) > 0 || filter.gradeMatch !== 'atMost';
+}
+
+/**
+ * One party bound picked: a lowest above the highest takes the highest along, a highest under the
+ * lowest the lowest, so the two never make the server's 400 (direction.md 5.9).
+ */
+export function withParties(
+  filter: ListFilter,
+  bound: 'min' | 'max',
+  value: number | null,
+): ListFilter {
+  if (bound === 'min') {
+    const max = value !== null && filter.maxParties !== null && value > filter.maxParties;
+    return { ...filter, minParties: value, maxParties: max ? value : filter.maxParties };
+  }
+  const min = value !== null && filter.minParties !== null && value < filter.minParties;
+  return { ...filter, maxParties: value, minParties: min ? value : filter.minParties };
+}
+
+/** The three rows of students, each with its own picker. */
+export type PickKind = 'include' | 'exclude' | 'assist';
+
+/** Whether the student is picked in that row. */
+export function isPicked(filter: ListFilter, kind: PickKind, id: number): boolean {
+  if (kind === 'include') return filter.include.some((each) => each.id === id);
+  if (kind === 'exclude') return filter.exclude.includes(id);
+  return filter.assist?.id === id;
+}
+
+/**
+ * Why the student cannot be picked in that row's picker, or undefined (direction.md 5.9 "학생
+ * 고르기 창"): the server refuses a student both left out and wanted, and more than the limit.
+ * A picked one is never off, so it can be taken out again.
+ */
+export function pickOff(filter: ListFilter, kind: PickKind, id: number): string | undefined {
+  if (isPicked(filter, kind, id)) return undefined;
+  if (kind === 'exclude') {
+    if (filter.include.some((each) => each.id === id)) return '포함 학생에 있습니다.';
+    if (filter.assist?.id === id) return '조력자로 골랐습니다.';
+    if (filter.exclude.length >= EXCLUDE_LIMIT) return `${EXCLUDE_LIMIT}명까지 고를 수 있습니다.`;
+    return undefined;
+  }
+  if (filter.exclude.includes(id)) return '제외 학생에 있습니다.';
+  if (kind === 'include' && filter.include.length >= INCLUDE_LIMIT) {
+    return `${INCLUDE_LIMIT}명까지 고를 수 있습니다.`;
+  }
+  return undefined;
+}
+
+/**
+ * A press of the student in that row's picker: in and out again for the two lists, and for the
+ * assist the one picked, another in its place, or the same one out again, as the other rows
+ * (direction.md 5.9). An off student changes nothing.
+ */
+export function togglePick(filter: ListFilter, kind: PickKind, id: number): ListFilter {
+  if (pickOff(filter, kind, id) !== undefined) return filter;
+  if (kind === 'include') {
+    return isPicked(filter, kind, id)
+      ? { ...filter, include: filter.include.filter((each) => each.id !== id) }
+      : { ...filter, include: [...filter.include, { id, grade: null }] };
+  }
+  if (kind === 'exclude') {
+    return isPicked(filter, kind, id)
+      ? { ...filter, exclude: filter.exclude.filter((each) => each !== id) }
+      : { ...filter, exclude: [...filter.exclude, id] };
+  }
+  return isPicked(filter, kind, id)
+    ? { ...filter, assist: null }
+    : { ...filter, assist: { id, grade: null } };
+}
+
+/** The student taken out of that row (its pill's "×"). */
+export function withoutPick(filter: ListFilter, kind: PickKind, id: number): ListFilter {
+  if (kind === 'include') {
+    return { ...filter, include: filter.include.filter((each) => each.id !== id) };
+  }
+  if (kind === 'exclude')
+    return { ...filter, exclude: filter.exclude.filter((each) => each !== id) };
+  return filter.assist?.id === id ? { ...filter, assist: null } : filter;
+}
+
+/** A grade picked in a pill of `include` or `assist`. */
+export function withGrade(
+  filter: ListFilter,
+  kind: 'include' | 'assist',
+  id: number,
+  grade: number | null,
+): ListFilter {
+  if (kind === 'assist') {
+    return filter.assist?.id === id ? { ...filter, assist: { id, grade } } : filter;
+  }
+  return {
+    ...filter,
+    include: filter.include.map((each) => (each.id === id ? { id, grade } : each)),
+  };
+}
+
+/** The names a chip of a condition needs. */
+export type ConditionNames = {
+  boss: (key: string) => string;
+  student: (id: number) => string;
+};
+
+/** A picked condition as the folded panel lists it on a phone, and the filter without it. */
+export type ConditionChip = { key: string; text: string; without: ListFilter };
+
+function gradeText(pick: StudentPick, match: GradeMatch): string {
+  if (pick.grade === null) return '';
+  const label = gradeLabel(pick.grade);
+  return match === 'exact' ? ` ${label}` : ` ${label} ${GRADE_MATCH_LABELS[match]}`;
+}
+
+function partiesText(min: number | null, max: number | null): string {
+  if (min !== null && max !== null) return min === max ? `파티 ${min}개` : `파티 ${min}~${max}개`;
+  if (min !== null) return `파티 ${min}개 이상`;
+  return `파티 ${max}개 이하`;
+}
+
+/**
+ * The picked conditions, in the panel's order (direction.md 5.9 "폰"): "시로코 5성 이하", "미카
+ * 제외". The grade rule is in the students' words, not a chip of its own.
+ */
+export function conditionChips(filter: ListFilter, names: ConditionNames): ConditionChip[] {
+  const chips: ConditionChip[] = [];
+  const add = (key: string, text: string, without: Partial<ListFilter>) =>
+    chips.push({ key, text, without: { ...filter, ...without } });
+  if (filter.boss !== null) add('boss', names.boss(filter.boss), { boss: null });
+  if (filter.content !== null) add('content', CONTENT_LABELS[filter.content], { content: null });
+  if (filter.difficulty !== null) {
+    add('difficulty', DIFFICULTY_LABELS[filter.difficulty], { difficulty: null });
+  }
+  if (filter.terrain !== null) add('terrain', TERRAIN_LABELS[filter.terrain], { terrain: null });
+  if (filter.armorType !== null) {
+    add('armorType', BOSS_TYPE_LABELS[filter.armorType], { armorType: null });
+  }
+  for (const pick of filter.include) {
+    chips.push({
+      key: `include-${pick.id}`,
+      text: `${names.student(pick.id)}${gradeText(pick, filter.gradeMatch)}`,
+      without: withoutPick(filter, 'include', pick.id),
+    });
+  }
+  for (const id of filter.exclude) {
+    chips.push({
+      key: `exclude-${id}`,
+      text: `${names.student(id)} 제외`,
+      without: withoutPick(filter, 'exclude', id),
+    });
+  }
+  if (filter.assist) {
+    add(
+      'assist',
+      `${names.student(filter.assist.id)} 조력자${gradeText(filter.assist, filter.gradeMatch)}`,
+      { assist: null },
+    );
+  }
+  if (filter.minParties !== null || filter.maxParties !== null) {
+    add('parties', partiesText(filter.minParties, filter.maxParties), {
+      minParties: null,
+      maxParties: null,
+    });
+  }
+  return chips;
+}
+
+/** How many conditions are picked: the phone's "조건 고르기 · 8개 고름". */
+export function conditionCount(filter: ListFilter): number {
+  const names: ConditionNames = { boss: String, student: String };
+  return conditionChips(filter, names).length;
+}

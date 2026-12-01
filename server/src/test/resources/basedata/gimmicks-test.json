@@ -1,0 +1,8 @@
+{
+  "_comment": "Made-up gimmicks of the made-up bosses alpha and bravo.",
+  "gimmicks": [
+    {"id": 101, "boss": "alpha", "name": "테스트기믹01", "category": "field_object", "playerAction": true, "arrowBefore": true, "displayOrder": 1, "active": true},
+    {"id": 102, "boss": "alpha", "name": "테스트기믹02", "category": null, "playerAction": false, "arrowBefore": false, "displayOrder": 2, "active": true},
+    {"id": 103, "boss": "bravo", "name": "테스트기믹01", "category": "hp_phase", "playerAction": false, "arrowBefore": false, "displayOrder": 1, "active": false}
+  ]
+}

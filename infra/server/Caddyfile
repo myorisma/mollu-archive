@@ -1,0 +1,20 @@
+# Managed by infra/server/install.sh, which fills in the two placeholders below: the site address
+# (the domain from Parameter Store, or ":80" before there is one) and the line for the ACME e-mail
+# ("email <address>", or no line without one). With a domain Caddy gets and renews the HTTPS
+# certificate itself and sends http to https. No access log: it would hold visitors' IP addresses
+# (spec 11.3).
+#
+# The global options block must be the first block, and there can be only one.
+{
+	# The admin API on a unix socket in /run/caddy (0700, caddy.service), not on the default
+	# localhost:2019 where any local process, the web app's too, could load a new config (plan
+	# step 4, section 5). The folder is the fence; Caddy's documented default mode for a unix
+	# socket (0200, owner only) would be a second one.
+	admin unix//run/caddy/admin.sock
+	__ACME_EMAIL__
+}
+
+__SITE__ {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8080
+}

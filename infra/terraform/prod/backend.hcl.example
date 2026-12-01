@@ -1,0 +1,7 @@
+# Copy to backend.hcl (git ignores it). infra/terraform/bootstrap prints the real values
+# (output backend_config). <ACCOUNT_ID> is the 12-digit AWS account number.
+bucket       = "mollu-archive-tfstate-<ACCOUNT_ID>"
+key          = "prod/terraform.tfstate"
+region       = "ap-northeast-2"
+encrypt      = true
+use_lockfile = true

@@ -1,0 +1,99 @@
+package mollu.archive.basedata
+
+import java.time.Instant
+
+// Response types of the base data API (plan step 3, section 6). Code values are the Kotlin enums;
+// they are written as their lowercase `code` (BaseDataCode).
+
+data class StudentListResponse(
+    /** By `id`, ascending. The screen sorts by name. */
+    val students: List<StudentResponse>,
+)
+
+data class StudentResponse(
+    val id: Int,
+    val name: String,
+    val role: Role,
+    val attackType: AttackType,
+    val defenseType: ArmorType,
+    /** Tells apart students with the same name. */
+    val tacticRole: TacticRole?,
+    val releasedJp: Boolean,
+    val releasedGlobal: Boolean,
+    /** Null until the image is copied to our storage (step 4); the screen then shows the name. */
+    val imageUrl: String?,
+    /** 1 or 2 for a student with two forms (plan step 8, section 3.6); null without one. */
+    val formNo: Int?,
+    /**
+     * Other names the student picker finds the student by (spec 6.2 `student_aliases`, step 11f):
+     * the enabled aliases, as written. Empty when there are none.
+     */
+    val aliases: List<String>,
+)
+
+data class BossListResponse(
+    /** By SchaleDB ID, ascending; bosses entered by hand (no SchaleDB ID) last, by `key`. */
+    val bosses: List<BossResponse>,
+)
+
+data class BossResponse(
+    val key: String,
+    val name: String,
+    val supportsTotalAssault: Boolean,
+    val supportsGrandAssault: Boolean,
+    val armorType: ArmorType,
+    val subArmorType: ArmorType?,
+    /** In the order street, outdoor, indoor. */
+    val terrains: List<Terrain>,
+    /** Null when the boss is not released in that region. */
+    val maxDifficultyJp: Difficulty?,
+    val maxDifficultyGlobal: Difficulty?,
+    /**
+     * The address of the boss banner (step 11e, spec 7), made like a student's `imageUrl`. Null when
+     * the banner is not in the store, or taken down (the boss's flag, or a takedown flag on
+     * `bosses/banner/`): the screen then shows the name alone.
+     */
+    val bannerUrl: String?,
+)
+
+data class SeasonListResponse(
+    /** By start (the Japanese one when there is one), newest first; then by `id`, descending. */
+    val seasons: List<SeasonResponse>,
+)
+
+/**
+ * One merged season (spec 5 "시즌"): a Japanese season and the global season that is the same,
+ * or a season of one region only. The screen shows "S91 (일본 S94)".
+ */
+data class SeasonResponse(
+    /**
+     * The row that represents the merged season: the Japanese one, else the global one. A tactic's
+     * season tag points at it.
+     */
+    val id: Long,
+    val content: Content,
+    /** The Japanese season; null when there is none (an early global season). */
+    val jp: SeasonRunResponse?,
+    /** The global season; null when it has not come yet. */
+    val global: SeasonRunResponse?,
+    val bossKey: String,
+    val terrain: Terrain,
+    /**
+     * Grand assault: the armor types and how far each one opens, as the representing row has them.
+     * Empty for total assault.
+     */
+    val armorTypes: List<SeasonArmorTypeResponse>,
+)
+
+/** A merged season in one region's schedule. */
+data class SeasonRunResponse(
+    /** The season number as the game shows it: "94" or "BETA". Not unique. */
+    val display: String,
+    val startsAt: Instant,
+    val endsAt: Instant,
+)
+
+data class SeasonArmorTypeResponse(
+    val armorType: ArmorType,
+    val openDifficulty: Difficulty,
+)

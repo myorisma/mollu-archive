@@ -1,0 +1,9 @@
+{
+  "_comment": "Test corrections for the made-up SchaleDB files in schaledb/. Made-up values only.",
+  "corrections": [
+    {"entity": "student", "key": "91001", "field": "name", "value": "테스트학생01(보정)", "note": "a plain correction"},
+    {"entity": "boss", "key": "alpha", "field": "subArmorType", "value": null, "note": "JSON null empties the field"},
+    {"entity": "season", "key": "jp/total_assault/3", "field": "bossKey", "value": "zulu", "note": "no such boss: rejected, the season keeps its imported boss"},
+    {"entity": "student", "key": "99999", "field": "name", "value": "없는학생", "note": "no such student: orphanCorrection"}
+  ]
+}

@@ -1,0 +1,71 @@
+package mollu.archive.security
+
+import jakarta.servlet.http.HttpServletRequest
+import jakarta.servlet.http.HttpServletResponse
+import mollu.archive.account.Role
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
+import org.springframework.security.core.GrantedAuthority
+import org.springframework.security.core.authority.AuthorityUtils
+import org.springframework.security.core.context.SecurityContextHolder
+import org.springframework.security.web.context.SecurityContextRepository
+import org.springframework.stereotype.Component
+
+/**
+ * Logs a member into the request's session (plan step 5, sections 4 and 5). What the session holds
+ * about the member is the login (name = the member's number, authorities = the role), the login
+ * time and nothing else (spec 11.3): Spring Security's own types, a `String` and a `Long`, so a
+ * new release still reads old sessions.
+ *
+ * The caller has changed the session id already (the framework's login does; sign-up calls
+ * `changeSessionId()`). The login is saved through the same [SecurityContextRepository] bean the
+ * filter chain uses: since Spring Security 6 a login made in code is not saved by itself.
+ */
+@Component
+@ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
+class MemberLogin(
+    private val logins: SecurityContextRepository,
+    private val clock: AuthClock,
+    private val properties: AuthProperties,
+) {
+    fun logIn(
+        request: HttpServletRequest,
+        response: HttpServletResponse,
+        memberId: Long,
+        role: Role,
+    ) {
+        val holder = SecurityContextHolder.getContextHolderStrategy()
+        val context = holder.createEmptyContext()
+        // No details: the default would keep the caller's IP address in the session.
+        context.authentication =
+            UsernamePasswordAuthenticationToken.authenticated(memberId.toString(), null, authorities(role))
+        holder.context = context
+        logins.saveContext(context, request, response)
+
+        val session = request.getSession(true)
+        // MemberSessionLimitFilter ends the session this long after the login, however busy it is.
+        session.setAttribute(LOGIN_AT, clock.now().toEpochMilli())
+        // The idle limit of a member (decision 2), longer than the 10 minutes of a started login.
+        session.maxInactiveInterval = Math.toIntExact(properties.memberSessionTimeout.toSeconds())
+    }
+
+    companion object {
+        /** Session attribute: when the member logged in, epoch milliseconds (`Long`). */
+        const val LOGIN_AT = "mollu.auth.loginAt"
+
+        /** `ROLE_MEMBER`, and for an admin `ROLE_ADMIN` as well. */
+        fun authorities(role: Role): List<GrantedAuthority> =
+            when (role) {
+                Role.MEMBER -> {
+                    AuthorityUtils.createAuthorityList("ROLE_${SecurityConfig.MEMBER}")
+                }
+
+                Role.ADMIN -> {
+                    AuthorityUtils.createAuthorityList(
+                        "ROLE_${SecurityConfig.MEMBER}",
+                        "ROLE_${SecurityConfig.ADMIN}",
+                    )
+                }
+            }
+    }
+}

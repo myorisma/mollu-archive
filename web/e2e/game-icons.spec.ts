@@ -1,0 +1,148 @@
+import { readFileSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { join } from 'node:path';
+import { expect, type Page, test } from '@playwright/test';
+import { uiIconKey } from './global-setup';
+import { READ_EXAMPLE_ID, readPath } from './tactics';
+import { e2eAssetsFolder } from './test-database';
+
+// The UI icons (step 11d, direction.md 2.5). The run's asset folder has a 1×1 PNG for each
+// row of ui_icons (global-setup.ts), as the copy and fill commands would leave them.
+
+test('the icons api names every picture, and a picture is served as png', async ({ request }) => {
+  const response = await request.get('/api/v1/icons');
+  expect(response.status()).toBe(200);
+  expect(await response.json()).toEqual({
+    terrain: {
+      street: `/images/${uiIconKey('terrain', 'street')}`,
+      outdoor: `/images/${uiIconKey('terrain', 'outdoor')}`,
+      indoor: `/images/${uiIconKey('terrain', 'indoor')}`,
+    },
+    type: {
+      attack: `/images/${uiIconKey('type', 'attack')}`,
+      defense: `/images/${uiIconKey('type', 'defense')}`,
+    },
+    role: {
+      striker: `/images/${uiIconKey('class', 'striker')}`,
+      special: `/images/${uiIconKey('class', 'special')}`,
+    },
+  });
+
+  const picture = await request.get(`/images/${uiIconKey('terrain', 'street')}`);
+  expect(picture.status()).toBe(200);
+  expect(picture.headers()['content-type']).toBe('image/png');
+  expect((await picture.body()).subarray(1, 4).toString('ascii')).toBe('PNG');
+});
+
+test('the read screen draws the terrain, type and class pictures as masks', async ({ page }) => {
+  await page.goto(readPath(READ_EXAMPLE_ID));
+  const meta = page.locator('.read-meta');
+  await expect(meta).toContainText('시가지');
+  await expect(meta).toContainText('신비');
+
+  const terrain = meta.locator('.terrain-icon');
+  await expect(terrain).toHaveCount(1);
+  await expect(terrain).toHaveAttribute('aria-hidden', 'true');
+  const mask = await terrain.evaluate((node) => {
+    const style = getComputedStyle(node);
+    return style.maskImage || style.getPropertyValue('-webkit-mask-image');
+  });
+  expect(mask).toContain(uiIconKey('terrain', 'street'));
+  // The main type and the sub type, each in its type color.
+  await expect(meta.locator('.type-icon.type-blue')).toHaveCount(1);
+  await expect(meta.locator('.type-icon.type-red')).toHaveCount(1);
+
+  // The class lettering takes the place of the striker and special words, read by its name.
+  const panel = page.getByRole('tabpanel');
+  await expect(panel.getByRole('img', { name: '스트라이커' })).toBeVisible();
+  await expect(panel.getByRole('img', { name: '스페셜' })).toBeVisible();
+  await expect(panel.getByRole('list', { name: '스트라이커' })).toBeVisible();
+});
+
+test('a picture whose file is gone gives way to the name', async ({ page }) => {
+  // The api still names the striker lettering (a key left in ui_icons), but its file answers 404,
+  // as when the store lost it.
+  const striker = `/images/${uiIconKey('class', 'striker')}`;
+  await page.route(`**${striker}`, (route) => route.fulfill({ status: 404, body: '' }));
+  await page.goto(readPath(READ_EXAMPLE_ID));
+
+  const panel = page.getByRole('tabpanel');
+  await expect(panel.getByRole('img', { name: '스페셜' })).toBeVisible();
+  await expect(panel.getByRole('img', { name: '스트라이커' })).toHaveCount(0);
+  await expect(panel.locator('.party-line-label').first()).toHaveText('스트라이커');
+  await expect(panel.getByRole('list', { name: '스트라이커' })).toBeVisible();
+});
+
+// In production the pictures come from the asset CDN, another origin, and browsers fetch
+// mask-image in CORS mode. A small server on another origin (127.0.0.1, the page is on localhost)
+// serves the run's pictures under /cors/ with Access-Control-Allow-Origin, as the CDN's response
+// headers policy does, and under /plain/ without it.
+test.describe('pictures from another origin', () => {
+  let server: Server;
+  let origin = '';
+
+  test.beforeAll(async ({ baseURL }) => {
+    server = createServer((request, response) => {
+      const path = new URL(request.url ?? '/', 'http://x').pathname;
+      const match = /^\/(cors|plain)\/(ui\/[a-z]+\/[a-z0-9-]+\.png)$/.exec(path);
+      if (!match) {
+        response.writeHead(404).end();
+        return;
+      }
+      const headers: Record<string, string> = { 'Content-Type': 'image/png' };
+      if (match[1] === 'cors')
+        headers['Access-Control-Allow-Origin'] = new URL(baseURL ?? '').origin;
+      response.writeHead(200, headers);
+      response.end(readFileSync(join(e2eAssetsFolder(), 'objects', ...match[2].split('/'))));
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  });
+
+  test.afterAll(async () => {
+    await new Promise((resolve) => server.close(resolve));
+  });
+
+  /** Opens the read screen with every picture address moved to [base]. */
+  async function openWithPicturesAt(page: Page, base: string) {
+    await page.route('**/api/v1/icons', async (route) => {
+      const response = await route.fetch();
+      const body = (await response.text()).replaceAll('"/images/', `"${base}/`);
+      await route.fulfill({ response, body });
+    });
+    await page.goto(readPath(READ_EXAMPLE_ID));
+  }
+
+  test('without cors headers the names stay', async ({ page }) => {
+    await openWithPicturesAt(page, `${origin}/plain`);
+
+    const panel = page.getByRole('tabpanel');
+    await expect(panel.locator('.party-line-label').first()).toHaveText('스트라이커');
+    await expect(panel.getByRole('img', { name: '스트라이커' })).toHaveCount(0);
+    await expect(page.locator('.read-meta .terrain-icon')).toHaveCount(0);
+    await expect(page.locator('.read-meta')).toContainText('시가지');
+  });
+
+  test('with cors headers the masks stay and the picture can be read', async ({ page }) => {
+    await openWithPicturesAt(page, `${origin}/cors`);
+
+    const striker = `${origin}/cors/${uiIconKey('class', 'striker')}`;
+    // The same CORS request the mask and the check make: it loads.
+    const loads = await page.evaluate(
+      (url) =>
+        new Promise<boolean>((resolve) => {
+          const image = new Image();
+          image.crossOrigin = 'anonymous';
+          image.onload = () => resolve(true);
+          image.onerror = () => resolve(false);
+          image.src = url;
+        }),
+      striker,
+    );
+    expect(loads).toBe(true);
+    const panel = page.getByRole('tabpanel');
+    await expect(panel.getByRole('img', { name: '스트라이커' })).toBeVisible();
+    await expect(page.locator('.read-meta .terrain-icon')).toHaveCount(1);
+  });
+});

@@ -1,0 +1,45 @@
+# Managed by infra/server/install.sh. Records the boss banners (bosses/banner/, step 11e, spec 11.1)
+# in bosses. It downloads nothing: a person uploads the PNG files from a local folder first
+# (mollu boss-banners <folder> s3://<bucket>/, the private operations guide), and this unit lists
+# bosses/banner/ in the asset bucket, checks each object and writes the boss's banner key. A boss
+# needs its row, so it runs after mollu-import. Not enabled and no timer: a person starts it after
+# the upload.
+#
+# Installed to /usr/local/lib/systemd/system/ like the copy units, so that a takedown can mask it.
+#
+# Exit codes: 0 done (a boss without a picture is left as it is), 2 some picture was wrong (two
+# objects for one boss, not a PNG, the key or the SHA-256 does not match the content), 1 the
+# run failed (taken down, the store cannot be read).
+[Unit]
+Description=mollu-archive boss banner fill
+After=network-online.target postgresql.service
+Wants=network-online.target postgresql.service
+
+[Service]
+Type=oneshot
+# Its own user: the web user (mollu) cannot ptrace this JVM or read its /proc, where the instance
+# role's credentials are. The primary group mollu gives the log folder its group, which the
+# CloudWatch agent reads through.
+User=mollu-copy
+Group=mollu
+WorkingDirectory=/opt/mollu
+# MOLLU_ASSETS_STORE (s3://<bucket>/) and MOLLU_ASSETS_BASEURL come from Parameter Store through
+# install.sh, so the web and the fill always agree on them.
+EnvironmentFile=/etc/mollu/mollu.env
+# Runs next to the server (heap 384 MB), so the heap is smaller; the pool is two connections.
+Environment="JAVA_OPTS=-Xms64m -Xmx256m -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError"
+# /var/log/mollu is the web user's (mollu:mollu 750), so this unit gets its own folder:
+# /var/log/mollu-copy, mollu-copy:mollu 750. systemd makes it and keeps it writable under
+# ProtectSystem=strict.
+LogsDirectory=mollu-copy
+LogsDirectoryMode=0750
+Environment=LOGGING_FILE_NAME=/var/log/mollu-copy/boss-banners.log
+ExecStart=/usr/bin/java $JAVA_OPTS -jar /opt/mollu/current.jar fill-boss-banners
+# A list and one read per boss (15) of the bucket.
+TimeoutStartSec=5min
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+# No IPAddressDeny for the instance metadata address: like the copy units, it reads the asset bucket
+# with the instance role. Nothing is written to the disk but the log.

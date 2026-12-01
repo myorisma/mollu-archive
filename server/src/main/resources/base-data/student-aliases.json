@@ -1,0 +1,20 @@
+{
+  "_comment": "Student aliases (docs/spec.md 6.2 student_aliases, step 11f, 14.62). costumePrefixes: the first letters of a costume student's rule alias when not just the costume's first letter (costume as written in the name's brackets). aliases: exceptions by student ID; a line adds a file alias, a line with enabled false turns off that student's rule or SchaleDB alias. The import's 별칭 겹침 warnings list the collisions to decide here.",
+  "costumePrefixes": [
+    {"costume": "무장", "prefixes": ["무", "임"]},
+    {"costume": "새해", "prefixes": ["새", "뉴", "정"]},
+    {"costume": "체육복", "prefixes": ["체", "운"]}
+  ],
+  "aliases": [
+    {"studentId": 10145, "alias": "수키키"},
+    {"studentId": 10145, "alias": "수사키", "enabled": false},
+    {"studentId": 20049, "alias": "수미사키"},
+    {"studentId": 20049, "alias": "수사키", "enabled": false},
+    {"studentId": 10101, "alias": "수사오리"},
+    {"studentId": 10101, "alias": "수오리", "enabled": false},
+    {"studentId": 20061, "alias": "수카스미"},
+    {"studentId": 20061, "alias": "수스미", "enabled": false},
+    {"studentId": 20060, "alias": "수이부키"},
+    {"studentId": 20060, "alias": "수부키", "enabled": false}
+  ]
+}

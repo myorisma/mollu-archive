@@ -1,0 +1,168 @@
+@echo off
+rem One entry point for the commands in README.md. Usage: mollu <command>
+setlocal
+set "ROOT=%~dp0"
+set "GRADLE=%ROOT%server\gradlew.bat"
+
+if "%~1"=="" goto usage
+if /i "%~1"=="check"    goto gradle_checkAll
+if /i "%~1"=="test"     goto gradle_test
+if /i "%~1"=="e2e"      goto gradle_e2e
+if /i "%~1"=="build"    goto gradle_bootJar
+if /i "%~1"=="generate" goto gradle_generateApi
+if /i "%~1"=="format"   goto gradle_formatAll
+if /i "%~1"=="server"   goto gradle_bootRun
+if /i "%~1"=="web"      goto web
+if /i "%~1"=="run"      goto run
+if /i "%~1"=="import"   goto gradle_importBaseData
+if /i "%~1"=="student-icons" goto gradle_copyStudentIcons
+if /i "%~1"=="student-art" goto gradle_copyStudentArt
+if /i "%~1"=="class-images" goto gradle_uploadClassImages
+if /i "%~1"=="class-images-fill" goto gradle_fillClassImages
+if /i "%~1"=="boss-banners" goto gradle_uploadBossBanners
+if /i "%~1"=="boss-banners-fill" goto gradle_fillBossBanners
+if /i "%~1"=="restore-test" goto restore_test
+goto usage
+
+:gradle_checkAll
+call "%GRADLE%" -p "%ROOT%server" --console=plain checkAll
+exit /b %ERRORLEVEL%
+
+:gradle_test
+call "%GRADLE%" -p "%ROOT%server" --console=plain test webTest
+exit /b %ERRORLEVEL%
+
+:gradle_e2e
+call "%GRADLE%" -p "%ROOT%server" --console=plain e2e
+exit /b %ERRORLEVEL%
+
+:gradle_bootJar
+call "%GRADLE%" -p "%ROOT%server" --console=plain bootJar
+exit /b %ERRORLEVEL%
+
+:gradle_generateApi
+call "%GRADLE%" -p "%ROOT%server" --console=plain generateApi
+exit /b %ERRORLEVEL%
+
+:gradle_formatAll
+call "%GRADLE%" -p "%ROOT%server" --console=plain formatAll
+exit /b %ERRORLEVEL%
+
+:gradle_bootRun
+call "%GRADLE%" -p "%ROOT%server" --console=plain bootRun
+exit /b %ERRORLEVEL%
+
+:gradle_importBaseData
+rem cmd splits arguments at an unquoted "=", so the source is wrapped here, not passed as --key=value.
+if "%~2"=="" goto gradle_importBaseData_default
+call "%GRADLE%" -p "%ROOT%server" --console=plain importBaseData "-PimportSource=%~2"
+exit /b %ERRORLEVEL%
+
+:gradle_importBaseData_default
+call "%GRADLE%" -p "%ROOT%server" --console=plain importBaseData
+exit /b %ERRORLEVEL%
+
+:gradle_copyStudentIcons
+rem "all" fetches every student again; anything else is a source folder (file:<folder>), wrapped as for import.
+if "%~2"=="" goto gradle_copyStudentIcons_default
+if /i "%~2"=="all" goto gradle_copyStudentIcons_all
+call "%GRADLE%" -p "%ROOT%server" --console=plain copyStudentIcons "-PstudentIconsSource=%~2"
+exit /b %ERRORLEVEL%
+
+:gradle_copyStudentIcons_all
+call "%GRADLE%" -p "%ROOT%server" --console=plain copyStudentIcons -PstudentIconsAll=true
+exit /b %ERRORLEVEL%
+
+:gradle_copyStudentIcons_default
+call "%GRADLE%" -p "%ROOT%server" --console=plain copyStudentIcons
+exit /b %ERRORLEVEL%
+
+:gradle_copyStudentArt
+rem The kind (collection or portrait) is required; the third argument is as for student-icons.
+if "%~2"=="" goto usage
+if "%~3"=="" goto gradle_copyStudentArt_default
+if /i "%~3"=="all" goto gradle_copyStudentArt_all
+call "%GRADLE%" -p "%ROOT%server" --console=plain copyStudentArt "-PstudentArtKind=%~2" "-PstudentArtSource=%~3"
+exit /b %ERRORLEVEL%
+
+:gradle_copyStudentArt_all
+call "%GRADLE%" -p "%ROOT%server" --console=plain copyStudentArt "-PstudentArtKind=%~2" -PstudentArtAll=true
+exit /b %ERRORLEVEL%
+
+:gradle_copyStudentArt_default
+call "%GRADLE%" -p "%ROOT%server" --console=plain copyStudentArt "-PstudentArtKind=%~2"
+exit /b %ERRORLEVEL%
+
+:gradle_uploadClassImages
+rem The local folder (with striker.png and special.png) is required; the store is storage\assets by default, or s3://<bucket>/.
+if "%~2"=="" goto usage
+if "%~3"=="" goto gradle_uploadClassImages_default
+call "%GRADLE%" -p "%ROOT%server" --console=plain uploadClassImages "-PclassImagesFolder=%~2" "-PclassImagesStore=%~3"
+exit /b %ERRORLEVEL%
+
+:gradle_uploadClassImages_default
+call "%GRADLE%" -p "%ROOT%server" --console=plain uploadClassImages "-PclassImagesFolder=%~2"
+exit /b %ERRORLEVEL%
+
+:gradle_fillClassImages
+call "%GRADLE%" -p "%ROOT%server" --console=plain fillClassImages
+exit /b %ERRORLEVEL%
+
+:gradle_uploadBossBanners
+rem The local folder (with a <boss key>.png per banner) is required; the store is storage\assets by default, or s3://<bucket>/.
+if "%~2"=="" goto usage
+if "%~3"=="" goto gradle_uploadBossBanners_default
+call "%GRADLE%" -p "%ROOT%server" --console=plain uploadBossBanners "-PbossBannersFolder=%~2" "-PbossBannersStore=%~3"
+exit /b %ERRORLEVEL%
+
+:gradle_uploadBossBanners_default
+call "%GRADLE%" -p "%ROOT%server" --console=plain uploadBossBanners "-PbossBannersFolder=%~2"
+exit /b %ERRORLEVEL%
+
+:gradle_fillBossBanners
+call "%GRADLE%" -p "%ROOT%server" --console=plain fillBossBanners
+exit /b %ERRORLEVEL%
+
+:web
+cd /d "%ROOT%web"
+if not exist node_modules call npm ci
+if errorlevel 1 exit /b %ERRORLEVEL%
+call npm run dev
+exit /b %ERRORLEVEL%
+
+:run
+rem .env is read from the working directory, so run from the repository root.
+cd /d "%ROOT%"
+if not exist "server\build\libs\mollu-archive.jar" (
+  echo server\build\libs\mollu-archive.jar does not exist. Run: mollu build
+  exit /b 1
+)
+java -jar "server\build\libs\mollu-archive.jar"
+exit /b %ERRORLEVEL%
+
+:restore_test
+cd /d "%ROOT%"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%infra\scripts\restore-test.ps1" %2 %3
+exit /b %ERRORLEVEL%
+
+:usage
+echo Usage: mollu ^<command^>
+echo.
+echo   server    Start the API server for development (port 8080, reads .env)
+echo   web       Start the Vite dev server (port 5173, hands /api, /images and the login paths to port 8080)
+echo   test      Server tests and web unit tests
+echo   check     The whole check: lint, tests, generated files, type check and web build
+echo   e2e       Build the JAR and run the browser test against it
+echo   generate  Rewrite openapi.json and the TypeScript types
+echo   format    Format the server and web code
+echo   build     Build the web app into the server JAR
+echo   run       Run the built JAR (http://localhost:8080)
+echo   import [source]  Import students, bosses and seasons from SchaleDB into the dev database (source: file:^<folder^>)
+echo   student-icons [all^|source]  Copy the student icons, then the terrain and type icons, into storage\assets after import (all: fetch every student again, source: file:^<folder^>)
+echo   student-art ^<collection^|portrait^> [all^|source]  Copy the upper-body or full-body pictures into storage\assets after import
+echo   class-images ^<folder^> [store]  Upload the striker and special lettering from a local folder (striker.png, special.png) (store: file:^<folder^> or s3://^<bucket^>/, default storage\assets)
+echo   class-images-fill  Record the uploaded lettering in the dev database
+echo   boss-banners ^<folder^> [store]  Upload the boss banners from a local folder (^<boss key^>.png each) (store: file:^<folder^> or s3://^<bucket^>/, default storage\assets)
+echo   boss-banners-fill  Record the uploaded boss banners in the dev database
+echo   restore-test  Restore the newest production backup into a throwaway local database
+exit /b 1

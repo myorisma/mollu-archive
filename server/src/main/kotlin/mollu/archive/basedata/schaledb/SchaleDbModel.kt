@@ -1,0 +1,148 @@
+package mollu.archive.basedata.schaledb
+
+import mollu.archive.basedata.ArmorType
+import mollu.archive.basedata.AttackType
+import mollu.archive.basedata.Content
+import mollu.archive.basedata.Difficulty
+import mollu.archive.basedata.Region
+import mollu.archive.basedata.Role
+import mollu.archive.basedata.TacticRole
+import mollu.archive.basedata.Terrain
+import java.time.Instant
+
+/**
+ * The SchaleDB files of one run, as they were received. The first three are needed: without one
+ * the run fails. The future schedule's two ([events], [localization]) are not: the run goes on
+ * without them and logs an ERROR (plan 2026-11-29-future-schedule, Q10).
+ */
+class SchaleDbFiles(
+    val config: ByteArray,
+    val students: ByteArray,
+    val raids: ByteArray,
+    val events: OptionalFile,
+    val localization: OptionalFile,
+)
+
+/** A file the run can do without. */
+sealed interface OptionalFile {
+    class Read(
+        val bytes: ByteArray,
+    ) : OptionalFile
+
+    /** It could not be had; [reason] is one line, as for a [SchaleDbSourceException]. */
+    class Unavailable(
+        val reason: String,
+    ) : OptionalFile
+}
+
+/**
+ * What the parser read for one entity.
+ *
+ * - [items]: entries that passed every check.
+ * - [failedKeys]: entries whose key was read but which failed a check (a required field is
+ *   missing, an unknown code, a wrong number or text shape), with the reason. These are not
+ *   "missing" from the source: the import keeps their rows as they are.
+ * - [unkeyedFailures]: entries whose key could not be read at all, as reasons.
+ */
+data class ParseResult<K, T>(
+    val items: List<T>,
+    val failedKeys: Map<K, String>,
+    val unkeyedFailures: List<String>,
+)
+
+/** Everything read from one set of SchaleDB files. */
+data class SchaleDbData(
+    /** `config.build`, for `import_runs.source_version`. Null when the file has none. */
+    val sourceVersion: String?,
+    /** Keyed by student ID. */
+    val students: ParseResult<Int, SchaleDbStudent>,
+    /** Keyed by SchaleDB `Raid.Id` (`bosses.external_id`). */
+    val bosses: ParseResult<Int, SchaleDbBoss>,
+    val seasons: ParseResult<SeasonKey, SchaleDbSeason>,
+    /** The future schedule's part ([SchaleDbScheduleParser]). */
+    val schedule: SchaleDbSchedule,
+)
+
+/** Normalized facts of one student. No original game texts other than the name. */
+data class SchaleDbStudent(
+    val id: Int,
+    val name: String,
+    val role: Role,
+    val attackType: AttackType,
+    val defenseType: ArmorType,
+    val tacticRole: TacticRole?,
+    val releasedJp: Boolean,
+    val releasedGlobal: Boolean,
+    val imageSourceUrl: String,
+    /**
+     * `DevName`, for the student aliases only (spec 14.62: two forms of one student share the
+     * part before a trailing `_01`/`_02`). Null when absent or not text.
+     */
+    val devName: String? = null,
+    /**
+     * `SearchTags` (nicknames), for the student aliases only (spec 6.2 `student_aliases`). Texts
+     * that are blank, too long or not text are left out; they never fail the student.
+     */
+    val searchTags: List<String> = emptyList(),
+)
+
+/**
+ * Normalized facts of one boss (`Raid[]`). [pathName] becomes `bosses.key` when the boss is first
+ * inserted; after that the key does not change and the boss is matched by [externalId].
+ */
+data class SchaleDbBoss(
+    val externalId: Int,
+    val pathName: String,
+    val name: String,
+    /** Released in Japan or global. */
+    val supportsTotalAssault: Boolean,
+    /** Appears in the Japan or global `EliminateSeasons`. */
+    val supportsGrandAssault: Boolean,
+    val armorType: ArmorType,
+    val subArmorType: ArmorType?,
+    /** Distinct, in [Terrain] declaration order. */
+    val terrains: List<Terrain>,
+    /** Null when the boss is not released in Japan. */
+    val maxDifficultyJp: Difficulty?,
+    /** Null when the boss is not released in the global service. */
+    val maxDifficultyGlobal: Difficulty?,
+)
+
+/** `region/content/external_id`, which is also the season key of a correction. */
+data class SeasonKey(
+    val region: Region,
+    val content: Content,
+    val externalId: Int,
+) {
+    override fun toString(): String = "${region.code}/${content.code}/$externalId"
+}
+
+/**
+ * Normalized facts of one season. The boss is still the SchaleDB [raidId]: the import turns it
+ * into a boss key through `bosses.external_id`, and fails the season when no boss matches.
+ */
+data class SchaleDbSeason(
+    val region: Region,
+    val content: Content,
+    /** `SeasonId`. Unique only together with [region] and [content]. */
+    val externalId: Int,
+    /** `SeasonDisplay` as text: "94" or "BETA". Not unique. */
+    val seasonDisplay: String,
+    val raidId: Int,
+    val terrain: Terrain,
+    val startsAt: Instant,
+    val endsAt: Instant,
+    /**
+     * Grand assault only: the armor types of the season and how far each is open
+     * (`OpenDifficulty`), in [ArmorType] declaration order. Empty for total assault.
+     */
+    val armorTypes: Map<ArmorType, Difficulty>,
+) {
+    fun key(): SeasonKey = SeasonKey(region, content, externalId)
+}
+
+/** A file cannot be read as a whole: the run fails and no data is written. */
+class SchaleDbFileException(
+    message: String,
+    cause: Throwable? = null,
+) : RuntimeException(message, cause)

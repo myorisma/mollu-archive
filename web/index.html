@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Light for everyone, also before the CSS arrives; the same as styles.css says. -->
+    <meta name="color-scheme" content="only light" />
+    <!-- The phone browser's top bar continues the header's white paper (direction.md 2.6). The halo
+         favicon F1 (direction.md 5.1), in SVG, with a 32px PNG for browsers without SVG icons and
+         the 180px one for a phone's home screen, in public/ under fixed names. The SVG comes last:
+         a browser that takes both picks the last one it can draw. -->
+    <meta name="theme-color" content="#FFFFFF" />
+    <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="icon" href="/favicon-light.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!-- A dark the visitor picked before, applied before the first paint (direction.md 2.6): the
+         attribute, the top bar's color and the SVG favicon F3. After the tags it changes. The
+         literals are src/theme.ts's (theme.test.ts runs this and compares). Blocked storage
+         throws, and the page stays light. A CSP must allow this by its hash (spec 9.3). -->
+    <script>
+      try {
+        if (localStorage.getItem('mollu-archive.theme') === 'dark') {
+          document.documentElement.setAttribute('data-theme', 'dark');
+          document.querySelector('meta[name="theme-color"]').content = '#0B1A2E';
+          document.querySelector('link[rel="icon"][type="image/svg+xml"]').href = '/favicon-dark.svg';
+        }
+      } catch {}
+    </script>
+    <title>몰루 아카이브</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

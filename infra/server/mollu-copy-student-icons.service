@@ -1,0 +1,53 @@
+# Managed by infra/server/install.sh. Copies the student face icons from SchaleDB into the asset
+# bucket (plan step 4, sections 7 and 12), then the terrain and type icons (ui/terrain/, ui/type/,
+# step 11d); the UI icons are skipped when the student copy stopped on block signals. Not enabled and no timer: a person starts it after
+# mollu-import, and "systemctl start" waits until the run ends (the private operations guide).
+#
+# Installed to /usr/local/lib/systemd/system/, not /etc/systemd/system/ like the other units, so
+# that a takedown can lock it with "systemctl mask": mask puts a link to /dev/null in /etc, which
+# fails if the unit file itself is there. The link wins over this file, and install.sh rewriting
+# this file does not remove it.
+#
+# Exit codes: 0 done, 2 the run went through but some students failed (each keeps its previous
+# state), 1 the run failed (taken down, the store cannot be written, too many block signals in a
+# row); students done before that stay done. There is no SuccessExitStatus, so 2 also shows as a
+# failed unit.
+[Unit]
+Description=mollu-archive student icon copy
+After=network-online.target postgresql.service
+Wants=network-online.target postgresql.service
+
+[Service]
+Type=oneshot
+# Its own user: the web user (mollu) cannot ptrace this JVM or read its /proc, where the instance
+# role's credentials are. The primary group mollu gives the log folder its group, which the
+# CloudWatch agent reads through.
+User=mollu-copy
+Group=mollu
+WorkingDirectory=/opt/mollu
+# MOLLU_ASSETS_STORE (s3://<bucket>/) and MOLLU_ASSETS_BASEURL come from Parameter Store through
+# install.sh, so the web and the copy always agree on them.
+EnvironmentFile=/etc/mollu/mollu.env
+# Optional, for one run only: MOLLU_STUDENTICONS_ALL=true, or MOLLU_STUDENTICONS_SOURCE=file:<folder>
+# when SchaleDB blocks the server. The UI icons take MOLLU_UIICONS_ALL and MOLLU_UIICONS_SOURCE the
+# same way. Remove the file after the run.
+EnvironmentFile=-/etc/mollu/student-icons.env
+# Runs next to the server (heap 384 MB), so the heap is smaller; the pool is two connections.
+Environment="JAVA_OPTS=-Xms64m -Xmx256m -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError"
+# /var/log/mollu is the web user's (mollu:mollu 750), so this unit gets its own folder:
+# /var/log/mollu-copy, mollu-copy:mollu 750. systemd makes it and keeps it writable under
+# ProtectSystem=strict.
+LogsDirectory=mollu-copy
+LogsDirectoryMode=0750
+Environment=LOGGING_FILE_NAME=/var/log/mollu-copy/student-icons.log
+ExecStart=/usr/bin/java $JAVA_OPTS -jar /opt/mollu/current.jar copy-student-icons
+# A oneshot has no start timeout by default. About 281 requests 300 ms apart plus the S3 writes
+# take a few minutes.
+TimeoutStartSec=15min
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+# No IPAddressDeny for the instance metadata address, unlike the other app units: the picture copy
+# units are the only app units that need the instance role (the asset bucket). Nothing is written to
+# the disk but the log; a file: source under /opt/mollu/import is only read.

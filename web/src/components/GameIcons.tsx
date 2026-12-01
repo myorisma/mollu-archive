@@ -1,0 +1,137 @@
+import { type CSSProperties, createContext, type ReactNode, use, useEffect, useState } from 'react';
+import { type ArmorType, fetchIcons, type Icons, type Student, type Terrain } from '../api';
+import {
+  ARMOR_TYPE_LABELS,
+  BOSS_TYPE_LABELS,
+  ROLE_LABELS,
+  TERRAIN_LABELS,
+  TYPE_COLORS,
+} from '../labels';
+import { usePicture } from './StudentFace';
+
+// The UI pictures (step 11d, direction.md 2.5): the terrain icons, the type icons and the
+// class lettering. Each is one color, so none is an <img>: a span uses it as a CSS mask and paints
+// it with a color token, which follows light, dark and forced colors. The addresses come from
+// `GET /icons` once per page; a picture with no address (not copied yet, taken down, or the request
+// failed) or one that fails to load (a key whose file is gone) is left out and the name alone stays.
+
+const IconsContext = createContext<Icons | null>(null);
+
+/** Asks for the addresses once. Below it, [useIcons] has them; without it every picture is left out. */
+export function IconsProvider({ children }: { children: ReactNode }) {
+  const [icons, setIcons] = useState<Icons | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchIcons(controller.signal)
+      .then(setIcons)
+      .catch(() => {
+        // The names stay; the pictures only help.
+      });
+    return () => controller.abort();
+  }, []);
+  return <IconsContext value={icons}>{children}</IconsContext>;
+}
+
+/** Hands known addresses down without a request: the preview window and the tests. */
+export function IconsGiven({ icons, children }: { icons: Icons | null; children: ReactNode }) {
+  return <IconsContext value={icons}>{children}</IconsContext>;
+}
+
+export function useIcons(): Icons | null {
+  return use(IconsContext);
+}
+
+/** The mask of one picture: the address goes into a custom property the stylesheet reads. */
+function maskStyle(url: string): CSSProperties {
+  // Asset keys are lowercase letters, digits and / _ . -, and the base is ours: nothing to escape
+  // but the quotes JSON adds.
+  return { '--icon': `url(${JSON.stringify(url)})` } as CSSProperties;
+}
+
+/** A terrain's icon in --ink, or nothing. [size] 16 in text, 20 in a choice button. */
+export function TerrainIcon({ terrain, size = 16 }: { terrain: Terrain; size?: 16 | 20 }) {
+  const url = usePicture(useIcons()?.terrain[terrain]);
+  if (!url) return null;
+  return (
+    <span
+      className={size === 20 ? 'game-icon is-large terrain-icon' : 'game-icon terrain-icon'}
+      style={maskStyle(url)}
+      aria-hidden="true"
+    />
+  );
+}
+
+/** A terrain's icon and name: "▲시가지". */
+export function TerrainName({ terrain }: { terrain: Terrain }) {
+  return (
+    <span className="icon-name">
+      <TerrainIcon terrain={terrain} />
+      {TERRAIN_LABELS[terrain]}
+    </span>
+  );
+}
+
+/**
+ * The attack type icon in the type color of [armorType] (the attack type that works on it), or
+ * nothing. The boss conditions' "타입" uses it.
+ */
+export function BossTypeIcon({ armorType, size = 16 }: { armorType: ArmorType; size?: 16 | 20 }) {
+  const url = usePicture(useIcons()?.type.attack);
+  if (!url) return null;
+  return (
+    <span
+      className={`game-icon${size === 20 ? ' is-large' : ''} type-icon type-${TYPE_COLORS[armorType]}`}
+      style={maskStyle(url)}
+      aria-hidden="true"
+    />
+  );
+}
+
+/**
+ * The boss conditions' "타입" (spec 5, direction.md 2.5): the attack type's icon and name, the armor
+ * in hidden words and the title, "신비(특수장갑 보스)". With the boss's sub armor type when the tactic
+ * fights the main one, as [armorWords] writes it: "신비(부 폭발)".
+ */
+export function BossType({
+  armorType,
+  boss,
+}: {
+  armorType: ArmorType;
+  boss?: { armorType: ArmorType; subArmorType?: ArmorType | null };
+}) {
+  const sub = boss && armorType === boss.armorType ? (boss.subArmorType ?? null) : null;
+  const title = `${BOSS_TYPE_LABELS[armorType]}(${ARMOR_TYPE_LABELS[armorType]} 보스)${
+    sub ? `, 부 ${BOSS_TYPE_LABELS[sub]}(${ARMOR_TYPE_LABELS[sub]})` : ''
+  }`;
+  return (
+    <span className="icon-name" title={title}>
+      <BossTypeIcon armorType={armorType} />
+      {BOSS_TYPE_LABELS[armorType]}
+      <span className="visually-hidden">({ARMOR_TYPE_LABELS[armorType]} 보스)</span>
+      {sub && (
+        <>
+          (부 <BossTypeIcon armorType={sub} />
+          {BOSS_TYPE_LABELS[sub]}
+          <span className="visually-hidden">({ARMOR_TYPE_LABELS[sub]})</span>)
+        </>
+      )}
+    </span>
+  );
+}
+
+/**
+ * A class name tag (spec 11.1, direction.md 2.5 "분류 글자 그림"): the class lettering in red or
+ * blue, read as the Korean name; without its picture, the name in words.
+ */
+export function RoleName({ role }: { role: Student['role'] }) {
+  const url = usePicture(useIcons()?.role[role]);
+  if (!url) return <>{ROLE_LABELS[role]}</>;
+  return (
+    <span
+      className={`role-letters role-${role}`}
+      style={maskStyle(url)}
+      role="img"
+      aria-label={ROLE_LABELS[role]}
+    />
+  );
+}

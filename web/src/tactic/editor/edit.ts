@@ -1,0 +1,658 @@
+import type {
+  ArmorType,
+  Block,
+  CardStep,
+  Content,
+  Difficulty,
+  DividerStep,
+  Member,
+  MemberSpec,
+  Party,
+  Season,
+  Slot,
+  StartHp,
+  Step,
+  TacticContent,
+  Target,
+  Terrain,
+  Timing,
+} from '../../api';
+import { TACTIC_LIMITS } from '../limits';
+import { readSpec, type SpecPath } from '../spec';
+
+// The editor's actions as pure functions over the content being edited (plan step 8, section 4.3).
+// Each takes a content and gives a new one; the one it was given is never changed, so the editor's
+// state keeps the saved content beside the edited one. An action that cannot apply (an index past
+// the end, a step that is not there, a list at its limit) gives the same content back.
+//
+// The editor's reducer calls these. Step 9's drag and drop calls the same "move" functions once,
+// when a thing is dropped (spec 10, step 9, notes 1 and 2).
+
+/** A new id for a step or a block: given when it is made and never changed (spec 6.3). */
+export function newId(): string {
+  return crypto.randomUUID();
+}
+
+/** The slots in the order the screen draws them: strikers, then specials. */
+export const SLOTS: readonly Slot[] = [
+  'striker1',
+  'striker2',
+  'striker3',
+  'striker4',
+  'special1',
+  'special2',
+];
+
+// ---- small helpers ----
+
+function withDocumentParties(content: TacticContent, parties: Party[]): TacticContent {
+  return { ...content, document: { ...content.document, parties } };
+}
+
+function updateParty(
+  content: TacticContent,
+  index: number,
+  change: (party: Party) => Party,
+): TacticContent {
+  const party = content.document.parties[index];
+  if (party === undefined) return content;
+  const changed = change(party);
+  if (changed === party) return content;
+  return withDocumentParties(
+    content,
+    content.document.parties.map((each, at) => (at === index ? changed : each)),
+  );
+}
+
+/** [list] with the item at [from] moved to [to], or [list] itself when either is out of range. */
+function moved<T>(list: readonly T[], from: number, to: number): readonly T[] {
+  if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length) return list;
+  const copy = [...list];
+  const [item] = copy.splice(from, 1);
+  copy.splice(to, 0, item);
+  return copy;
+}
+
+/** [object] without the key [key], for an optional field cleared. */
+function without<T extends object, K extends keyof T>(object: T, key: K): T {
+  const copy = { ...object };
+  Reflect.deleteProperty(copy, key);
+  return copy;
+}
+
+function updateStep(
+  content: TacticContent,
+  party: number,
+  stepId: string,
+  change: (step: Step) => Step,
+): TacticContent {
+  return updateParty(content, party, (each) => {
+    const at = each.steps.findIndex((step) => step.id === stepId);
+    if (at < 0) return each;
+    const changed = change(each.steps[at]);
+    if (changed === each.steps[at]) return each;
+    return { ...each, steps: each.steps.map((step, i) => (i === at ? changed : step)) };
+  });
+}
+
+function updateCard(
+  content: TacticContent,
+  party: number,
+  stepId: string,
+  change: (card: CardStep) => CardStep,
+): TacticContent {
+  return updateStep(content, party, stepId, (step) => (step.kind === 'card' ? change(step) : step));
+}
+
+function updateBlock(
+  content: TacticContent,
+  party: number,
+  stepId: string,
+  blockId: string,
+  change: (block: Block) => Block,
+): TacticContent {
+  return updateCard(content, party, stepId, (card) => {
+    const at = card.blocks.findIndex((block) => block.id === blockId);
+    if (at < 0) return card;
+    const changed = change(card.blocks[at]);
+    if (changed === card.blocks[at]) return card;
+    return { ...card, blocks: card.blocks.map((block, i) => (i === at ? changed : block)) };
+  });
+}
+
+// ---- parties ----
+
+/** A party with no name, no members and no steps at the end; nothing past [TACTIC_LIMITS.PARTIES]. */
+export function addParty(content: TacticContent): TacticContent {
+  const { parties } = content.document;
+  if (parties.length >= TACTIC_LIMITS.PARTIES) return content;
+  return withDocumentParties(content, [...parties, { members: [], startSkills: [], steps: [] }]);
+}
+
+/** Removes the party with its steps and blocks. */
+export function removeParty(content: TacticContent, index: number): TacticContent {
+  const { parties } = content.document;
+  if (index < 0 || index >= parties.length) return content;
+  return withDocumentParties(
+    content,
+    parties.filter((_, at) => at !== index),
+  );
+}
+
+/** The party's name; an empty one is no name, and the screen shows "N파티" (spec 6.3). */
+export function renameParty(content: TacticContent, index: number, name: string): TacticContent {
+  return updateParty(content, index, (party) =>
+    name === '' ? without(party, 'name') : { ...party, name },
+  );
+}
+
+export function moveParty(content: TacticContent, from: number, to: number): TacticContent {
+  const parties = moved(content.document.parties, from, to);
+  return parties === content.document.parties
+    ? content
+    : withDocumentParties(content, [...parties]);
+}
+
+// ---- members ----
+
+function bySlot(members: readonly Member[]): Member[] {
+  return [...members].sort((a, b) => SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot));
+}
+
+/** The party's start order without the students no member is any more (spec 6.5-3). */
+function startSkillsOfMembers(party: Party): Party {
+  const ids = new Set(party.members.map((member) => member.studentId));
+  const kept = party.startSkills.filter((id) => ids.has(id));
+  return kept.length === party.startSkills.length ? party : { ...party, startSkills: kept };
+}
+
+function putMember(content: TacticContent, index: number, member: Member): TacticContent {
+  return updateParty(content, index, (party) =>
+    startSkillsOfMembers({
+      ...party,
+      members: bySlot([...party.members.filter((each) => each.slot !== member.slot), member]),
+    }),
+  );
+}
+
+/**
+ * The party's own student [studentId] in [slot], in place of whoever was there. A start skill of
+ * the student who left goes too. Whether the student may be there is the rules' (rules.ts): the
+ * picker leaves out those who may not, and a document that breaks a rule shows why.
+ */
+export function setMember(
+  content: TacticContent,
+  index: number,
+  slot: Slot,
+  studentId: number,
+): TacticContent {
+  return putMember(content, index, { slot, studentId, assist: false });
+}
+
+/** The borrowed student [studentId] in [slot], with the assist mark. */
+export function setAssist(
+  content: TacticContent,
+  index: number,
+  slot: Slot,
+  studentId: number,
+): TacticContent {
+  return putMember(content, index, { slot, studentId, assist: true });
+}
+
+/**
+ * Empties [slot], and the start order loses the student (spec 6.5-3). The student's blocks stay:
+ * the server does not ask whether a block's student is a member (plan 4.3).
+ */
+export function clearMember(content: TacticContent, index: number, slot: Slot): TacticContent {
+  return updateParty(content, index, (party) => {
+    if (!party.members.some((member) => member.slot === slot)) return party;
+    return startSkillsOfMembers({
+      ...party,
+      members: party.members.filter((member) => member.slot !== slot),
+    });
+  });
+}
+
+function updateMember(
+  content: TacticContent,
+  index: number,
+  slot: Slot,
+  change: (member: Member) => Member,
+): TacticContent {
+  return updateParty(content, index, (party) => {
+    const member = party.members.find((each) => each.slot === slot);
+    if (member === undefined) return party;
+    const changed = change(member);
+    if (changed === member) return party;
+    return { ...party, members: party.members.map((each) => (each === member ? changed : each)) };
+  });
+}
+
+/** [spec] with [value] at [path], or without it for null; a group left empty goes with it. */
+function changedSpec(spec: MemberSpec, path: SpecPath, value: number | null): MemberSpec {
+  const [key, sub] = path.split('.') as [keyof MemberSpec, string | undefined];
+  const next: Record<string, unknown> = { ...spec };
+  if (key === 'equipmentTiers') {
+    // The list's places are the equipment slots, with no gap (spec 6.3): emptying one empties
+    // those behind it too, and one behind an empty slot cannot be written.
+    const tiers = (spec.equipmentTiers ?? []).slice(0, TACTIC_LIMITS.EQUIPMENT_TIERS);
+    const at = Number(sub);
+    if (value === null) tiers.length = Math.min(at, tiers.length);
+    else if (at > tiers.length || at >= TACTIC_LIMITS.EQUIPMENT_TIERS) return spec;
+    else tiers[at] = value;
+    if (tiers.length > 0) next[key] = tiers;
+    else delete next[key];
+  } else if (sub !== undefined) {
+    const group = { ...(spec[key] as Record<string, number | null> | null | undefined) };
+    if (value === null) delete group[sub];
+    else group[sub] = value;
+    if (Object.values(group).some((each) => each != null)) next[key] = group;
+    else delete next[key];
+  } else if (value === null) delete next[key];
+  else next[key] = value;
+  return next as MemberSpec;
+}
+
+/**
+ * One value of a member's spec (plan step 9, 4.5), the member named by its slot; null takes it out.
+ * An empty item is left out, not written as null, and so is a spec with nothing in it (spec 6.3
+ * "비운 항목"). The range is not looked at here: the rules show it and the server refuses it.
+ */
+export function setSpec(
+  content: TacticContent,
+  index: number,
+  slot: Slot,
+  path: SpecPath,
+  value: number | null,
+): TacticContent {
+  return updateMember(content, index, slot, (member) => {
+    const spec = member.spec ?? {};
+    if ((readSpec(spec, path) ?? null) === value) return member;
+    const next = changedSpec(spec, path, value);
+    if (next === spec) return member;
+    return Object.keys(next).length === 0 ? without(member, 'spec') : { ...member, spec: next };
+  });
+}
+
+/** "스펙 모두 지우기": the member with no spec. */
+export function clearSpec(content: TacticContent, index: number, slot: Slot): TacticContent {
+  return updateMember(content, index, slot, (member) =>
+    member.spec == null ? member : without(member, 'spec'),
+  );
+}
+
+/** The start order as the editor's five slots give it, no more than [TACTIC_LIMITS.START_SKILLS]. */
+export function setStartSkills(
+  content: TacticContent,
+  index: number,
+  studentIds: readonly number[],
+): TacticContent {
+  return updateParty(content, index, (party) => ({
+    ...party,
+    startSkills: studentIds.slice(0, TACTIC_LIMITS.START_SKILLS),
+  }));
+}
+
+/** The boss's health when the party goes in, or none. */
+export function setStartHp(
+  content: TacticContent,
+  index: number,
+  startHp: StartHp | null,
+): TacticContent {
+  return updateParty(content, index, (party) =>
+    startHp === null ? without(party, 'startHp') : { ...party, startHp },
+  );
+}
+
+// ---- steps ----
+
+/** [step] right after the step [after], or at the end without one or when it is not there. */
+function insertStep(
+  content: TacticContent,
+  index: number,
+  after: string | null,
+  step: Step,
+): TacticContent {
+  return updateParty(content, index, (party) => {
+    if (party.steps.length >= TACTIC_LIMITS.STEPS_PER_PARTY) return party;
+    const at = after === null ? -1 : party.steps.findIndex((each) => each.id === after);
+    const steps = [...party.steps];
+    steps.splice(at < 0 ? steps.length : at + 1, 0, step);
+    return { ...party, steps };
+  });
+}
+
+/** A card with no timing, no blocks and no memo, after the step [after] (design 5.8). */
+export function addCard(
+  content: TacticContent,
+  index: number,
+  after: string | null,
+  id: string = newId(),
+): TacticContent {
+  const card: CardStep = { kind: 'card', id, timing: { type: 'none' }, blocks: [] };
+  return insertStep(content, index, after, card);
+}
+
+/** A divider after the step [after]. */
+export function addDivider(
+  content: TacticContent,
+  index: number,
+  after: string | null,
+  label = '',
+  id: string = newId(),
+): TacticContent {
+  const divider: DividerStep = { kind: 'divider', id, label };
+  return insertStep(content, index, after, divider);
+}
+
+/** Removes a card with its blocks, or a divider. */
+export function removeStep(content: TacticContent, index: number, stepId: string): TacticContent {
+  return updateParty(content, index, (party) => {
+    const steps = party.steps.filter((step) => step.id !== stepId);
+    return steps.length === party.steps.length ? party : { ...party, steps };
+  });
+}
+
+/** Moves a step from [from] to [to] in the party's order. The step keeps its id. */
+export function moveStep(
+  content: TacticContent,
+  index: number,
+  from: number,
+  to: number,
+): TacticContent {
+  return updateParty(content, index, (party) => {
+    const steps = moved(party.steps, from, to);
+    return steps === party.steps ? party : { ...party, steps: [...steps] };
+  });
+}
+
+export function setTiming(
+  content: TacticContent,
+  index: number,
+  stepId: string,
+  timing: Timing,
+): TacticContent {
+  return updateCard(content, index, stepId, (card) => ({ ...card, timing }));
+}
+
+/** The card's memo; an empty one is no memo. */
+export function setMemo(
+  content: TacticContent,
+  index: number,
+  stepId: string,
+  memo: string,
+): TacticContent {
+  return updateCard(content, index, stepId, (card) =>
+    memo === '' ? without(card, 'memo') : { ...card, memo },
+  );
+}
+
+export function setDividerLabel(
+  content: TacticContent,
+  index: number,
+  stepId: string,
+  label: string,
+): TacticContent {
+  return updateStep(content, index, stepId, (step) =>
+    step.kind === 'divider' ? { ...step, label } : step,
+  );
+}
+
+// ---- blocks ----
+
+/** What a palette chip puts at a card's end (plan 4.12, details 1 and 2): a block without its id. */
+export type NewBlock =
+  | { type: 'ex'; studentId: number }
+  | { type: 'basic'; studentId: number }
+  | { type: 'gimmick'; gimmickId: number }
+  | { type: 'custom'; label: string };
+
+/** The palette's block at the end of the card [stepId]; nothing past [TACTIC_LIMITS.BLOCKS_PER_CARD]. */
+export function addBlock(
+  content: TacticContent,
+  index: number,
+  stepId: string,
+  block: NewBlock,
+  id: string = newId(),
+): TacticContent {
+  return updateCard(content, index, stepId, (card) =>
+    card.blocks.length >= TACTIC_LIMITS.BLOCKS_PER_CARD
+      ? card
+      : { ...card, blocks: [...card.blocks, { ...block, id }] },
+  );
+}
+
+export function removeBlock(
+  content: TacticContent,
+  index: number,
+  stepId: string,
+  blockId: string,
+): TacticContent {
+  return updateCard(content, index, stepId, (card) => {
+    const blocks = card.blocks.filter((block) => block.id !== blockId);
+    return blocks.length === card.blocks.length ? card : { ...card, blocks };
+  });
+}
+
+/** A block's place: its card and its index there. */
+export type BlockPlace = { stepId: string; index: number };
+
+function cardOf(party: Party | undefined, stepId: string): CardStep | undefined {
+  const step = party?.steps.find((each) => each.id === stepId);
+  return step?.kind === 'card' ? step : undefined;
+}
+
+/**
+ * Moves a block from [from] to [to], in its card or to another card of the party (step 9, 4.1).
+ * [to].index is the block's index once it is there. The block keeps its id. A card that holds
+ * [TACTIC_LIMITS.BLOCKS_PER_CARD] blocks takes no more.
+ */
+export function moveBlock(
+  content: TacticContent,
+  index: number,
+  from: BlockPlace,
+  to: BlockPlace,
+): TacticContent {
+  if (from.stepId === to.stepId) {
+    return updateCard(content, index, from.stepId, (card) => {
+      const blocks = moved(card.blocks, from.index, to.index);
+      return blocks === card.blocks ? card : { ...card, blocks: [...blocks] };
+    });
+  }
+  const party = content.document.parties[index];
+  const block = cardOf(party, from.stepId)?.blocks[from.index];
+  const target = cardOf(party, to.stepId);
+  if (block === undefined || target === undefined) return content;
+  if (target.blocks.length >= TACTIC_LIMITS.BLOCKS_PER_CARD) return content;
+  if (to.index < 0 || to.index > target.blocks.length) return content;
+  const without = updateCard(content, index, from.stepId, (card) => ({
+    ...card,
+    blocks: card.blocks.filter((_, at) => at !== from.index),
+  }));
+  return updateCard(without, index, to.stepId, (card) => {
+    const blocks = [...card.blocks];
+    blocks.splice(to.index, 0, block);
+    return { ...card, blocks };
+  });
+}
+
+/**
+ * Where "앞으로" ([by] -1) or "뒤로" (1) takes the block at [from] (direction.md 5.8 "카드를 넘는
+ * 앞으로·뒤로"): one place along its card, or past its card's end into the card before (at that
+ * card's end) or after (at its start). Dividers hold no block and are passed. [full] says that card
+ * takes no more. Null at the party's first and last block.
+ */
+export function blockNeighbour(
+  steps: readonly Step[],
+  from: BlockPlace,
+  by: -1 | 1,
+): { to: BlockPlace; crossed: boolean; full: boolean } | null {
+  const at = steps.findIndex((step) => step.id === from.stepId);
+  const card = steps[at];
+  if (card?.kind !== 'card' || card.blocks[from.index] === undefined) return null;
+  const index = from.index + by;
+  if (index >= 0 && index < card.blocks.length) {
+    return { to: { stepId: card.id, index }, crossed: false, full: false };
+  }
+  for (let next = at + by; next >= 0 && next < steps.length; next += by) {
+    const step = steps[next];
+    if (step.kind !== 'card') continue;
+    return {
+      to: { stepId: step.id, index: by < 0 ? step.blocks.length : 0 },
+      crossed: true,
+      full: step.blocks.length >= TACTIC_LIMITS.BLOCKS_PER_CARD,
+    };
+  }
+  return null;
+}
+
+/** The student of an EX or basic skill block. */
+export function setBlockStudent(
+  content: TacticContent,
+  index: number,
+  stepId: string,
+  blockId: string,
+  studentId: number,
+): TacticContent {
+  return updateBlock(content, index, stepId, blockId, (block) =>
+    block.type === 'ex' || block.type === 'basic' ? { ...block, studentId } : block,
+  );
+}
+
+/** Whom a skill block is used on, or no one. */
+export function setTarget(
+  content: TacticContent,
+  index: number,
+  stepId: string,
+  blockId: string,
+  target: Target | null,
+): TacticContent {
+  return updateBlock(content, index, stepId, blockId, (block) => {
+    if (block.type !== 'ex' && block.type !== 'basic') return block;
+    return target === null ? without(block, 'target') : { ...block, target };
+  });
+}
+
+/** The card variant of a skill block ("변형 이름"); an empty one is none. */
+export function setVariant(
+  content: TacticContent,
+  index: number,
+  stepId: string,
+  blockId: string,
+  variant: string,
+): TacticContent {
+  return updateBlock(content, index, stepId, blockId, (block) => {
+    if (block.type !== 'ex' && block.type !== 'basic') return block;
+    return variant === '' ? without(block, 'variant') : { ...block, variant };
+  });
+}
+
+/** The text of a written-in block. */
+export function setCustomLabel(
+  content: TacticContent,
+  index: number,
+  stepId: string,
+  blockId: string,
+  label: string,
+): TacticContent {
+  return updateBlock(content, index, stepId, blockId, (block) =>
+    block.type === 'custom' ? { ...block, label } : block,
+  );
+}
+
+// ---- the cover ----
+
+/** The cover's fields that nothing else depends on (plan decision 1). */
+export type CoverField =
+  | 'title'
+  | 'description'
+  | 'originalAuthor'
+  | 'videoUrl'
+  | 'score'
+  | 'clearTimeMs'
+  | 'seasonId';
+
+/** A cover field; null clears an optional one. */
+export function setCover<K extends CoverField>(
+  content: TacticContent,
+  field: K,
+  value: TacticContent[K],
+): TacticContent {
+  return { ...content, [field]: value };
+}
+
+/** The five boss conditions (spec 6.5-4). */
+export type BossConditions = {
+  bossKey: string;
+  content: Content;
+  terrain: Terrain;
+  armorType: ArmorType;
+  difficulty: Difficulty;
+};
+
+/**
+ * The result of a change that may take the season tag off: the content, and whether the tag went,
+ * which the editor says once (spec 6.5 "맞지 않게 된 시즌 태그는 편집기가 지우고 알린다").
+ */
+export type SeasonFit = { content: TacticContent; seasonCleared: boolean };
+
+/**
+ * Whether [season] may tag [content] (spec 6.5-6, the server's checkSeason): the same boss, content
+ * and terrain, and a grand assault's armor type among the season's. The list holds merged seasons
+ * by the rows that represent them, so any of them is a tag the server takes.
+ */
+export function seasonFits(content: TacticContent, season: Season): boolean {
+  return (
+    season.bossKey === content.bossKey &&
+    season.content === content.content &&
+    season.terrain === content.terrain &&
+    (content.content !== 'grand_assault' ||
+      season.armorTypes.some((each) => each.armorType === content.armorType))
+  );
+}
+
+/**
+ * Takes the season tag off when it no longer fits. A season the list [seasons] lacks is left: the
+ * editor cannot tell, and the server decides on save.
+ */
+function fitSeason(content: TacticContent, seasons: readonly Season[]): SeasonFit {
+  if (content.seasonId == null) return { content, seasonCleared: false };
+  const season = seasons.find((each) => each.id === content.seasonId);
+  if (season === undefined || seasonFits(content, season)) {
+    return { content, seasonCleared: false };
+  }
+  return { content: { ...content, seasonId: null }, seasonCleared: true };
+}
+
+export function setBossConditions(
+  content: TacticContent,
+  conditions: BossConditions,
+  seasons: readonly Season[],
+): SeasonFit {
+  return fitSeason({ ...content, ...conditions }, seasons);
+}
+
+// ---- changed or not ----
+
+/**
+ * Whether two contents are the same tree (plan 4.3, spec 13 "바뀜"): the same values at the same
+ * keys, arrays in order. A key that is missing, undefined or null is the same: the server writes
+ * an empty optional field as null, and the actions above drop it.
+ */
+export function sameContent(a: unknown, b: unknown): boolean {
+  if (a == null || b == null) return a == null && b == null;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    return a.every((item, at) => sameContent(item, b[at]));
+  }
+  if (typeof a === 'object' && typeof b === 'object') {
+    const left = a as Record<string, unknown>;
+    const right = b as Record<string, unknown>;
+    const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
+    for (const key of keys) {
+      if (!sameContent(left[key], right[key])) return false;
+    }
+    return true;
+  }
+  return Object.is(a, b);
+}

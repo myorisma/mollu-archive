@@ -1,0 +1,195 @@
+package mollu.archive.security
+
+import jakarta.servlet.DispatcherType
+import org.slf4j.LoggerFactory
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Configuration
+import org.springframework.http.HttpMethod
+import org.springframework.http.HttpStatus
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity
+import org.springframework.security.config.annotation.web.builders.HttpSecurity
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity
+import org.springframework.security.config.annotation.web.invoke
+import org.springframework.security.oauth2.client.registration.InMemoryClientRegistrationRepository
+import org.springframework.security.web.SecurityFilterChain
+import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler
+import org.springframework.security.web.context.SecurityContextHolderFilter
+import org.springframework.security.web.context.SecurityContextRepository
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository
+import org.springframework.security.web.savedrequest.NullRequestCache
+import org.springframework.security.web.util.matcher.DispatcherTypeRequestMatcher
+import org.springframework.session.jdbc.PostgreSqlJdbcIndexedSessionRepositoryCustomizer
+
+/**
+ * Who may call what (plan step 5, section 4).
+ *
+ * The API is an allow-list. A path under `/api` that is not listed is closed: 401 for a visitor,
+ * 403 for a member. So a new API that nobody added here fails its own tests instead of being open.
+ * Everything else (the screen's addresses, the build files, `robots.txt`) is open: the screen
+ * holds no data, the API guards it. Every 401 and 403 of the filters is problem+json with a `code`
+ * ([SecurityProblems]).
+ *
+ * An anonymous visit never makes a session (spec 10, step 5, caution 5): there is no saved request
+ * before a 401, and the CSRF token lives in a cookie, not in the session.
+ *
+ * Google sign-in is on when its client is set ([GoogleSignIn]); without it the app starts with
+ * everything else. A provider's own login never reaches the session; the success handler turns it
+ * into a member's login or a login that waits for sign-up ([ProviderLoginSuccessHandler]).
+ *
+ * A member session ends 14 days after its login however busy it is ([MemberSessionLimitFilter]).
+ * The admin API is checked a second time by method security (`@PreAuthorize`).
+ *
+ * Web app only. The base data commands start the same application without a web server, and must
+ * get neither the filters nor the session store. A bean that needs one of the beans here gets the
+ * same condition.
+ */
+@Configuration(proxyBeanMethods = false)
+@EnableWebSecurity
+@EnableMethodSecurity
+@ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
+class SecurityConfig {
+    private val log = LoggerFactory.getLogger(javaClass)
+
+    @Bean
+    fun securityFilterChain(
+        http: HttpSecurity,
+        csrfTokens: CookieCsrfTokenRepository,
+        logins: SecurityContextRepository,
+        clock: AuthClock,
+        auth: AuthProperties,
+        loginSuccess: ProviderLoginSuccessHandler,
+        loginFailure: ProviderLoginFailureHandler,
+    ): SecurityFilterChain {
+        val google = GoogleSignIn.registration(auth.google)
+        if (google == null) {
+            log.info("Google sign-in is off: GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are not both set")
+        }
+        http {
+            // The first rule that matches wins.
+            authorizeHttpRequests {
+                // An error page answers a request that was already let through or turned away.
+                // Checking it again would turn every error into a 401 or 403.
+                authorize(DispatcherTypeRequestMatcher(DispatcherType.ERROR), permitAll)
+                PUBLIC_READS.forEach { authorize(HttpMethod.GET, it, permitAll) }
+                // Sign-up is for someone who is not a member yet. The controller checks that the
+                // session holds a provider's identity that waits for it.
+                authorize(HttpMethod.GET, "/api/v1/signup", permitAll)
+                authorize(HttpMethod.POST, "/api/v1/signup", permitAll)
+                // The palette's lists (plan step 8, section 3.3): gimmick names are public, like
+                // the base data.
+                authorize(HttpMethod.GET, "/api/v1/bosses/*/gimmicks", permitAll)
+                authorize(HttpMethod.GET, "/api/v1/gimmicks/common", permitAll)
+                authorize(HttpMethod.GET, "/api/v1/me", hasRole(MEMBER))
+                // The member's own tactics (plan step 8, section 3.2).
+                authorize(HttpMethod.GET, "/api/v1/me/tactics", hasRole(MEMBER))
+                // The member's bookmarks (plan step 11, section 6.3).
+                authorize(HttpMethod.GET, "/api/v1/me/bookmarks", hasRole(MEMBER))
+                authorize(HttpMethod.PATCH, "/api/v1/me", hasRole(MEMBER))
+                // Tactics (plan step 6, section 7). Reading one is open: the service applies the
+                // read rule. The author check of the writes is the service's too.
+                // The public list (plan step 11, section 4): public, not hidden tactics only.
+                authorize(HttpMethod.GET, "/api/v1/tactics", permitAll)
+                authorize(HttpMethod.GET, "/api/v1/tactics/*/edit", hasRole(MEMBER))
+                authorize(HttpMethod.GET, "/api/v1/tactics/*", permitAll)
+                authorize(HttpMethod.POST, "/api/v1/tactics", hasRole(MEMBER))
+                authorize(HttpMethod.PUT, "/api/v1/tactics/*", hasRole(MEMBER))
+                authorize(HttpMethod.PUT, "/api/v1/tactics/*/draft", hasRole(MEMBER))
+                // The author changes who may read it (plan step 11, section 3).
+                authorize(HttpMethod.PATCH, "/api/v1/tactics/*/visibility", hasRole(MEMBER))
+                authorize(HttpMethod.DELETE, "/api/v1/tactics/*", hasRole(MEMBER))
+                // Fork, like and bookmark (plan step 11, section 6): members, on a tactic they may
+                // read (the service's check).
+                authorize(HttpMethod.POST, "/api/v1/tactics/*/fork", hasRole(MEMBER))
+                authorize(HttpMethod.PUT, "/api/v1/tactics/*/like", hasRole(MEMBER))
+                authorize(HttpMethod.DELETE, "/api/v1/tactics/*/like", hasRole(MEMBER))
+                authorize(HttpMethod.PUT, "/api/v1/tactics/*/bookmark", hasRole(MEMBER))
+                authorize(HttpMethod.DELETE, "/api/v1/tactics/*/bookmark", hasRole(MEMBER))
+                authorize("/api/v1/admin/**", hasRole(ADMIN))
+                authorize("/api/**", denyAll)
+                // springdoc closes the document in production (404).
+                authorize("/v3/api-docs", permitAll)
+                authorize("/v3/api-docs/**", permitAll)
+                // The framework's login start and the provider's callback.
+                authorize("/oauth2/**", permitAll)
+                authorize("/login/oauth2/**", permitAll)
+                authorize(anyRequest, permitAll)
+            }
+            exceptionHandling {
+                authenticationEntryPoint = ProblemAuthenticationEntryPoint()
+                accessDeniedHandler = ProblemAccessDeniedHandler()
+            }
+            // By default a 401 first stores the request in a new session, for every visitor.
+            requestCache { requestCache = NullRequestCache() }
+            securityContext { securityContextRepository = logins }
+            // POST only, with the CSRF token. It deletes the session and the token cookie.
+            logout { logoutSuccessHandler = HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT) }
+            if (google != null) {
+                // GET /oauth2/authorization/google starts the login; Google comes back to
+                // /login/oauth2/code/google. The framework checks the ID token (signature, iss,
+                // aud, exp, nonce) and the state, with PKCE; the handlers do the rest.
+                oauth2Login {
+                    clientRegistrationRepository = InMemoryClientRegistrationRepository(google)
+                    // The access token is not kept anywhere.
+                    authorizedClientRepository = NoAuthorizedClients
+                    // The screen's address. The framework's own login and logout pages stay away
+                    // for two reasons, each enough by itself (spring-security-config 7.2.0): with
+                    // a login page of its own, oauth2Login does not turn the generated login page
+                    // on; and DefaultLoginPageConfigurer adds the generated login and logout pages
+                    // only when no entry point is set, and the global one above is. The flow test
+                    // checks the outcome (`/login` and `/logout` are the screen's), so it fails
+                    // only when both reasons are gone. The global entry point also answers the
+                    // API with 401 instead of a redirect to Google.
+                    loginPage = "/login"
+                    userInfoEndpoint { oidcUserService = GoogleSignIn.idTokenOnly() }
+                    authenticationSuccessHandler = loginSuccess
+                    authenticationFailureHandler = loginFailure
+                }
+            }
+            // Before the login is loaded: a member session past its absolute limit is deleted
+            // first, and the request goes on as a visitor's.
+            addFilterBefore<SecurityContextHolderFilter>(MemberSessionLimitFilter(clock, auth.memberSessionTimeout))
+        }
+        // CSRF stays on, in the form Spring Security 7 has for a single-page app: the token in the
+        // cookie XSRF-TOKEN, which the screen reads, and back in the header X-XSRF-TOKEN. This one
+        // part is Java configuration: the Kotlin DSL's csrf { } has no spa(), and spa()'s request
+        // handler is package-private. Our repository comes after spa(), so it is the one used.
+        http.csrf { it.spa().csrfTokenRepository(csrfTokens) }
+        return http.build()
+    }
+
+    /**
+     * The CSRF token cookie, readable by the screen's JavaScript, SameSite=Lax. Secure follows the
+     * request (https behind Caddy in production). A bean, so that sign-up can drop the token with
+     * the same object after it changes the session (a new token for the new login).
+     */
+    @Bean
+    fun csrfTokenRepository(): CookieCsrfTokenRepository =
+        CookieCsrfTokenRepository.withHttpOnlyFalse().apply {
+            setCookieCustomizer { it.sameSite("Lax") }
+        }
+
+    /** Shared by the filter chain and the code that logs a member in. */
+    @Bean
+    fun securityContextRepository(): SecurityContextRepository = MemberSessionContextRepository()
+
+    /**
+     * Spring Session writes a session attribute with a plain insert. Two requests of one session
+     * at the same time (the screen sends several) can both insert the same attribute, and one
+     * fails on the primary key. This makes it `insert ... on conflict do update`. Boot does not add
+     * it by itself.
+     */
+    @Bean
+    fun postgreSqlSessionQueries(): PostgreSqlJdbcIndexedSessionRepositoryCustomizer =
+        PostgreSqlJdbcIndexedSessionRepositoryCustomizer()
+
+    companion object {
+        /** Spring authority names are `ROLE_` plus these. An admin has both. */
+        const val MEMBER = "MEMBER"
+        const val ADMIN = "ADMIN"
+
+        /** The base data and the health check: anyone may read them. */
+        val PUBLIC_READS =
+            listOf("/api/v1/health", "/api/v1/students", "/api/v1/bosses", "/api/v1/seasons", "/api/v1/icons")
+    }
+}

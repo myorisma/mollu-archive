@@ -1,0 +1,84 @@
+package mollu.archive.basedata.images
+
+import org.springframework.http.InvalidMediaTypeException
+import org.springframework.http.MediaType
+import org.springframework.util.unit.DataSize
+
+/**
+ * A picture format a copy accepts. Each asset prefix takes one (`AssetPrefixes`): the student
+ * pictures WebP, the UI pictures PNG (step 11d). [wrongType] is the failure of a `200` whose
+ * `Content-Type` is not [contentType].
+ */
+enum class ImageFormat(
+    val contentType: String,
+    val wrongType: StudentIconFailureReason,
+    /** The first bytes of every file of the format. */
+    private val signature: List<Pair<Int, ByteArray>>,
+    /** The signature, for messages. */
+    val signatureText: String,
+) {
+    /** `RIFF`, four size bytes, `WEBP`. */
+    WEBP(
+        "image/webp",
+        StudentIconFailureReason.NOT_WEBP,
+        listOf(0 to "RIFF".toByteArray(Charsets.US_ASCII), 8 to "WEBP".toByteArray(Charsets.US_ASCII)),
+        "RIFF…WEBP",
+    ),
+
+    /** `\x89PNG\r\n\x1a\n`. */
+    PNG(
+        "image/png",
+        StudentIconFailureReason.NOT_PNG,
+        listOf(0 to byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)),
+        "the PNG signature",
+    ),
+    ;
+
+    private val mediaType: MediaType = MediaType.parseMediaType(contentType)
+
+    /**
+     * [contentType], with any parameters ignored (even one Spring would refuse, such as an unknown
+     * charset). False for no type or a broken one.
+     */
+    fun isContentType(value: String?): Boolean {
+        val type = value?.substringBefore(';')?.trim()
+        if (type.isNullOrEmpty()) return false
+        return try {
+            mediaType.equalsTypeAndSubtype(MediaType.parseMediaType(type))
+        } catch (_: InvalidMediaTypeException) {
+            false
+        }
+    }
+
+    fun hasSignature(bytes: ByteArray): Boolean =
+        signature.all { (at, part) ->
+            bytes.size >= at + part.size && bytes.copyOfRange(at, at + part.size).contentEquals(part)
+        }
+}
+
+/**
+ * The checks a copied picture must pass (plan step 4, section 2 "응답 검사"). The HTTP source also
+ * wants status 200 and the format's `Content-Type`; a file has no type, so files get the signature
+ * and size checks only. The WebP shorthands are the student pictures'.
+ */
+object ImageCheck {
+    const val CONTENT_TYPE = "image/webp"
+
+    /** `image/webp`, see [ImageFormat.isContentType]. */
+    fun isWebpContentType(value: String?): Boolean = ImageFormat.WEBP.isContentType(value)
+
+    /** The first 12 bytes are `RIFF`, four size bytes, `WEBP`. */
+    fun hasWebpSignature(bytes: ByteArray): Boolean = ImageFormat.WEBP.hasSignature(bytes)
+
+    /** Null when [bytes] pass the size limit and the [format]'s signature, else the reason they fail. */
+    fun check(
+        bytes: ByteArray,
+        maxBytes: DataSize,
+        format: ImageFormat = ImageFormat.WEBP,
+    ): StudentIconFailureReason? =
+        when {
+            bytes.size > maxBytes.toBytes() -> StudentIconFailureReason.TOO_LARGE
+            !format.hasSignature(bytes) -> StudentIconFailureReason.BAD_SIGNATURE
+            else -> null
+        }
+}

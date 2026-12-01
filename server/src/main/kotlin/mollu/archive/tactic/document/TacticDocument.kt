@@ -1,0 +1,227 @@
+package mollu.archive.tactic.document
+
+import com.fasterxml.jackson.annotation.JsonInclude
+import com.fasterxml.jackson.annotation.JsonTypeInfo
+import com.fasterxml.jackson.annotation.JsonTypeName
+import io.swagger.v3.oas.annotations.media.Schema
+import java.math.BigDecimal
+
+// The tactic document of spec 6.3 (plan step 6, section 3). Only TacticJson.mapper reads and
+// writes it, for requests and for the jsonb column alike.
+//
+// - No Kotlin default values anywhere: a missing non-null item (an ID, a list, a boolean) is
+//   rejected and a missing nullable one reads as null, so OpenAPI's `required` matches the server.
+// - Every type carries @JsonInclude(NON_NULL): null items are left out inside the document (spec
+//   6.3 "비운 항목"), while the request and response envelopes still write their nulls. On a
+//   sealed interface the annotation reaches its subtypes.
+// - Subtypes share simple names (Block.Gimmick and Target.Gimmick), so each has a schema name.
+
+/** Raising it takes a migration that moves the stored documents and changes the column check. */
+const val CURRENT_SCHEMA_VERSION = 1
+
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class TacticDocument(
+    val schemaVersion: Int,
+    val parties: List<Party>,
+)
+
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class Party(
+    val name: String?,
+    val members: List<Member>,
+    /** Student IDs of this party's members (spec 6.5-3). */
+    val startSkills: List<Int>,
+    val startHp: StartHp?,
+    val steps: List<Step>,
+)
+
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class Member(
+    val slot: Slot,
+    val studentId: Int,
+    val assist: Boolean,
+    val spec: MemberSpec?,
+)
+
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class MemberSpec(
+    val star: Int?,
+    val weaponStar: Int?,
+    val weaponLevel: Int?,
+    val skills: SkillLevels?,
+    val equipmentTiers: List<Int>?,
+    val uniqueItemTier: Int?,
+    val bondRank: Int?,
+    val potential: Potential?,
+)
+
+/** EX, basic, enhanced and sub skill, in the in-game order. */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class SkillLevels(
+    val ex: Int?,
+    val basic: Int?,
+    val enhanced: Int?,
+    val sub: Int?,
+)
+
+/**
+ * The potential levels (능력 개방 단계) of max HP, attack and healing (plan step 9, section 3.2,
+ * decision 4). They took the place of step 6's `stats`, which meant other numbers; V7 removed it
+ * from the stored documents.
+ */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class Potential(
+    val maxHp: Int?,
+    val attack: Int?,
+    val healing: Int?,
+)
+
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class StartHp(
+    val value: BigDecimal,
+    val unit: HpUnit,
+)
+
+enum class Slot(
+    override val code: String,
+) : CodeValue {
+    STRIKER1("striker1"),
+    STRIKER2("striker2"),
+    STRIKER3("striker3"),
+    STRIKER4("striker4"),
+    SPECIAL1("special1"),
+    SPECIAL2("special2"),
+}
+
+/** The unit of the starting HP: 만 (`man`) or 줄 (`bar`). */
+enum class HpUnit(
+    override val code: String,
+) : CodeValue {
+    MAN("man"),
+    BAR("bar"),
+}
+
+@JsonInclude(JsonInclude.Include.NON_NULL)
+@JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.PROPERTY, property = "kind")
+sealed interface Step {
+    /** Made by the screen; unique among the steps and blocks of one document (spec 6.3). */
+    val id: String
+
+    @JsonTypeName("card")
+    @Schema(name = "CardStep")
+    data class Card(
+        override val id: String,
+        val timing: Timing,
+        val blocks: List<Block>,
+        val memo: String?,
+    ) : Step
+
+    @JsonTypeName("divider")
+    @Schema(name = "DividerStep")
+    data class Divider(
+        override val id: String,
+        val label: String,
+    ) : Step
+}
+
+@JsonInclude(JsonInclude.Include.NON_NULL)
+@JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.PROPERTY, property = "type")
+sealed interface Timing {
+    @JsonTypeName("cost")
+    @Schema(name = "CostTiming")
+    data class Cost(
+        val value: BigDecimal,
+    ) : Timing
+
+    /** `mm:ss.SSS`, checked by the validator. */
+    @JsonTypeName("timeRemaining")
+    @Schema(name = "TimeRemainingTiming")
+    data class TimeRemaining(
+        val value: String,
+    ) : Timing
+
+    /** `Auto` (spec 6.3). Provisional, like [Immediate]: settled once the editor has been used. */
+    @JsonTypeName("auto")
+    @Schema(name = "AutoTiming")
+    data object Auto : Timing
+
+    /** Right after the card before it (`즉시`, spec 6.3). */
+    @JsonTypeName("immediate")
+    @Schema(name = "ImmediateTiming")
+    data object Immediate : Timing
+
+    /**
+     * The timing is left empty: the card's first block tells when (a groggy block before an EX
+     * skill), or the author did not write one. "Right after the card before it" is [Immediate];
+     * a none saved before step 8 stays none, as its meaning is not known (spec 6.3).
+     */
+    @JsonTypeName("none")
+    @Schema(name = "NoneTiming")
+    data object None : Timing
+}
+
+@JsonInclude(JsonInclude.Include.NON_NULL)
+@JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.PROPERTY, property = "type")
+sealed interface Block {
+    /** Made by the screen; unique among the steps and blocks of one document (spec 6.3). */
+    val id: String
+
+    /** No target (null or missing) means "none". */
+    @JsonTypeName("ex")
+    @Schema(name = "ExBlock")
+    data class Ex(
+        override val id: String,
+        val studentId: Int,
+        val variant: String?,
+        val target: Target?,
+    ) : Block
+
+    @JsonTypeName("basic")
+    @Schema(name = "BasicBlock")
+    data class Basic(
+        override val id: String,
+        val studentId: Int,
+        val variant: String?,
+        val target: Target?,
+    ) : Block
+
+    @JsonTypeName("gimmick")
+    @Schema(name = "GimmickBlock")
+    data class Gimmick(
+        override val id: String,
+        val gimmickId: Long,
+    ) : Block
+
+    @JsonTypeName("custom")
+    @Schema(name = "CustomBlock")
+    data class Custom(
+        override val id: String,
+        val label: String,
+    ) : Block
+}
+
+@JsonInclude(JsonInclude.Include.NON_NULL)
+@JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.PROPERTY, property = "kind")
+sealed interface Target {
+    @JsonTypeName("student")
+    @Schema(name = "StudentTarget")
+    data class Student(
+        val studentId: Int,
+    ) : Target
+
+    @JsonTypeName("boss")
+    @Schema(name = "BossTarget")
+    data object Boss : Target
+
+    @JsonTypeName("gimmick")
+    @Schema(name = "GimmickTarget")
+    data class Gimmick(
+        val gimmickId: Long,
+    ) : Target
+
+    @JsonTypeName("custom")
+    @Schema(name = "CustomTarget")
+    data class Custom(
+        val label: String,
+    ) : Target
+}

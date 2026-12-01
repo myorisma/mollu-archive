@@ -1,0 +1,535 @@
+import type { TacticError } from '../../api';
+import {
+  ApiError,
+  fetchTacticForEdit,
+  type TacticContent,
+  type TacticEditResponse,
+} from '../../api';
+import { draftOf, startingContent } from './draftReader';
+import { sameContent } from './edit';
+import {
+  DroppedDraftError,
+  deleteJob,
+  draftJob,
+  StaleRevisionError,
+  saveJob,
+  type WriteQueue,
+} from './writeQueue';
+
+// The automatic draft and everything that goes with writing the tactic (plan step 9, section 4.3):
+// when the draft is sent, what a failure does, and, after a 409, the check whether the other write
+// was the editor's own ("이어 가기"). It knows nothing of the screen: the editor gives it the
+// content at every change and reads its snapshot.
+
+/** Sent when the content has not changed for this long. */
+export const IDLE_MS = 2_000;
+/** Sent this long after the first change not sent, however long the editing goes on. */
+export const MAX_WAIT_MS = 10_000;
+/** The waits before a failed draft, or a failed check after a 409, is tried again. */
+export const RETRY_MS = [10_000, 30_000, 60_000] as const;
+
+/** Where the automatic draft stands (direction.md 5.8 "자동 임시저장과 초안", the second line). */
+export type DraftState =
+  /** The server holds the content: as the draft, or, with nothing to keep, as saved. */
+  | { kind: 'kept' }
+  /** A change waits for its time. */
+  | { kind: 'waiting' }
+  | { kind: 'sending' }
+  /** The server refused this content: it is not sent again. */
+  | { kind: 'rejected'; tooLarge: boolean }
+  /** No answer or a server error: sent again after [seconds]. */
+  | { kind: 'retrying'; seconds: number }
+  /** Every retry failed: the next change starts again. */
+  | { kind: 'gaveUp' }
+  /** After a 409 the tactic could not be read: whose write it was is not known yet. */
+  | { kind: 'unmatched' }
+  /** Someone else wrote, or the tactic is not ours or gone: no more drafts. */
+  | { kind: 'stopped' };
+
+export type AutosaveSnapshot = {
+  draft: DraftState;
+  /** A pressed save is on its way (not while it waits to read the tactic again). */
+  saving: boolean;
+  /** When the server's draft was written, or null when the server has none. */
+  keptAt: string | null;
+};
+
+export type SaveOutcome =
+  | { kind: 'saved'; content: TacticContent; updatedAt: string }
+  | { kind: 'rejected'; content: TacticContent; errors: readonly TacticError[] }
+  | { kind: 'conflict' }
+  | { kind: 'failed' }
+  | { kind: 'ended' }
+  | { kind: 'gone'; why: 'notAuthor' | 'notFound' };
+
+/**
+ * How a delete went: 'overlap' when it was not sent because another write of this editor had not
+ * been sorted out yet, 'conflict' after someone else's write.
+ */
+export type DeleteOutcome = 'deleted' | 'conflict' | 'overlap';
+
+/** What the check after a 409 found. */
+type Verdict = 'mine' | 'foreign' | 'unmatched' | 'ended' | 'notAuthor' | 'notFound';
+
+export type AutosaveOptions = {
+  publicId: string;
+  queue: WriteQueue;
+  /** The tactic as the editor read it. */
+  response: TacticEditResponse;
+  /** The content the editor opens with. */
+  content: TacticContent;
+  /** A save of ours had landed without an answer: [saved] is what the server holds now. */
+  onSynced: (saved: TacticContent) => void;
+  /** Someone else wrote the tactic. */
+  onConflict: () => void;
+  /** The server said 401. */
+  onSessionEnded: () => void;
+};
+
+export class Autosave {
+  private readonly options: AutosaveOptions;
+  private content: TacticContent;
+  /** The saved content as the server holds it, as far as the editor knows. */
+  private serverSaved!: TacticContent;
+  /** The server's draft, or, without one, the draft the saved content would be. */
+  private target: unknown;
+  private targetAt: string | null = null;
+
+  private phase: 'open' | 'resuming' | 'unmatched' | 'foreign' | 'stopped' = 'open';
+  private running = false;
+  private dragging = false;
+  private deleting = false;
+  /** The timer of the next draft, and when the first change it will carry came. */
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private firstChangeAt: number | null = null;
+  private retry: { timer: ReturnType<typeof setTimeout>; seconds: number } | null = null;
+  private failures = 0;
+  private gaveUp = false;
+  private rejected: { draft: unknown; tooLarge: boolean } | null = null;
+  /** The newest draft queued or on its way. */
+  private pending: unknown = null;
+
+  private saveFlow: Promise<SaveOutcome> | null = null;
+  private resumption: Promise<Verdict> | null = null;
+  /** Whether the check after a 409 has failed to read the tactic at least once. */
+  private readFailed = false;
+  /** Ends the wait before the check reads again; null while it is not waiting. */
+  private wake: (() => void) | null = null;
+
+  private snapshot: AutosaveSnapshot;
+  private readonly listeners = new Set<() => void>();
+
+  constructor(options: AutosaveOptions) {
+    this.options = options;
+    this.content = options.content;
+    this.adopt(options.response);
+    this.snapshot = this.look();
+  }
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  getSnapshot = (): AutosaveSnapshot => this.snapshot;
+
+  start(): void {
+    this.running = true;
+    if (this.firstChangeAt !== null) this.schedule();
+  }
+
+  /** The editor is gone: nothing more is sent by itself. A write already queued still goes. */
+  stop(): void {
+    this.running = false;
+    this.clearTimers();
+    this.wake?.();
+  }
+
+  /** The content after a change. */
+  changed(content: TacticContent): void {
+    if (content === this.content) return;
+    this.content = content;
+    if (this.gaveUp) {
+      this.gaveUp = false;
+      this.failures = 0;
+    }
+    if (!this.running) this.firstChangeAt ??= Date.now();
+    this.schedule();
+  }
+
+  /** While a card or a block is dragged nothing is sent (plan step 9, 4.3). */
+  setDragging(dragging: boolean): void {
+    this.dragging = dragging;
+    this.schedule();
+  }
+
+  /** Sends the content now, if the server does not hold it: "되돌리기" and leaving the editor. */
+  flush(): void {
+    this.wake?.();
+    if (this.retry) this.clearRetry();
+    this.send();
+  }
+
+  /**
+   * "저장": the whole content, after the drafts on their way. A draft not sent yet is dropped.
+   * Pressed again while one is out, it is the same save; while that one waits to read the tactic
+   * again after a 409, the read is tried at once.
+   */
+  save(): Promise<SaveOutcome> {
+    this.wake?.();
+    if (this.saveFlow) return this.saveFlow;
+    const flow = this.runSave().finally(() => {
+      this.saveFlow = null;
+      this.schedule();
+    });
+    this.saveFlow = flow;
+    this.update();
+    return flow;
+  }
+
+  /** Deletes the tactic. A draft not sent yet is dropped. Throws when the server refuses. */
+  async remove(): Promise<DeleteOutcome> {
+    this.deleting = true;
+    this.clearTimers();
+    try {
+      await this.options.queue.enqueue(deleteJob(this.options.publicId));
+      this.phase = 'stopped';
+      return 'deleted';
+    } catch (error) {
+      if (!(error instanceof StaleRevisionError)) throw error;
+      if (this.phase === 'foreign') return 'conflict';
+      // Not sent again by itself: it went through a window that asks (plan step 9, 4.3).
+      this.wake?.();
+      if (this.phase === 'unmatched') void this.resume();
+      return 'overlap';
+    } finally {
+      this.deleting = false;
+      this.schedule();
+    }
+  }
+
+  /** The editor read the tactic again ("다시 불러오기") and now holds [content]. */
+  reloaded(response: TacticEditResponse, content: TacticContent): void {
+    this.options.queue.reset(response.revision);
+    this.adopt(response);
+    this.content = content;
+    this.phase = 'open';
+    this.rejected = null;
+    this.gaveUp = false;
+    this.failures = 0;
+    this.firstChangeAt = null;
+    this.clearTimers();
+    this.update();
+  }
+
+  private adopt(response: TacticEditResponse): void {
+    this.serverSaved = response.tactic;
+    const draft = response.draft ?? null;
+    this.target = draft ?? draftOf(startingContent(response.tactic));
+    this.targetAt = draft === null ? null : (response.draftSavedAt ?? null);
+  }
+
+  /** Whether there is nothing a draft would add. */
+  private nothingToSend(): boolean {
+    const draft = draftOf(this.content);
+    if (this.rejected && sameContent(draft, this.rejected.draft)) return true;
+    if (this.pending !== null) return sameContent(draft, this.pending);
+    return this.serverHolds(draft);
+  }
+
+  /**
+   * Whether the server surely holds [draft]. Not while a write is unanswered for: it may have
+   * landed, so going back to the content of before it has to be sent too.
+   */
+  private serverHolds(draft: unknown): boolean {
+    return this.options.queue.unacknowledged.length === 0 && sameContent(draft, this.target);
+  }
+
+  private maySend(): boolean {
+    return (
+      this.running &&
+      this.phase === 'open' &&
+      this.saveFlow === null &&
+      !this.deleting &&
+      !this.dragging
+    );
+  }
+
+  private clearTimer(): void {
+    if (this.timer !== null) clearTimeout(this.timer);
+    this.timer = null;
+  }
+
+  private clearRetry(): void {
+    if (this.retry) clearTimeout(this.retry.timer);
+    this.retry = null;
+  }
+
+  private clearTimers(): void {
+    this.clearTimer();
+    this.clearRetry();
+  }
+
+  private schedule(): void {
+    this.clearTimer();
+    // A retry that waits carries whatever the content is by then.
+    if (this.maySend() && !this.retry && !this.gaveUp) {
+      if (this.nothingToSend()) {
+        this.firstChangeAt = null;
+      } else {
+        const now = Date.now();
+        this.firstChangeAt ??= now;
+        const wait = Math.max(0, Math.min(IDLE_MS, this.firstChangeAt + MAX_WAIT_MS - now));
+        this.timer = setTimeout(() => this.send(), wait);
+      }
+    }
+    this.update();
+  }
+
+  private send(): void {
+    this.clearTimer();
+    if (!this.maySend()) return;
+    this.firstChangeAt = null;
+    if (this.nothingToSend()) {
+      this.update();
+      return;
+    }
+    const draft = draftOf(this.content);
+    this.pending = draft;
+    this.update();
+    this.options.queue.enqueue(draftJob(this.options.publicId, draft)).then(
+      (answer) => {
+        if (this.pending === draft) this.pending = null;
+        this.target = draft;
+        this.targetAt = answer.draftSavedAt;
+        this.failures = 0;
+        this.gaveUp = false;
+        this.rejected = null;
+        // A draft before this one may have failed and set a wait: the server has the newer one.
+        this.clearRetry();
+        this.schedule();
+      },
+      (error: unknown) => this.failed(draft, error),
+    );
+  }
+
+  private failed(draft: unknown, error: unknown): void {
+    if (this.pending === draft) this.pending = null;
+    // Not sent at all: whatever took its place sends what there is. Not a failure.
+    if (error instanceof DroppedDraftError || error instanceof StaleRevisionError) {
+      this.update();
+      return;
+    }
+    const status = error instanceof ApiError ? error.status : null;
+    if (status === 409) {
+      void this.resume();
+    } else if (status === 401) {
+      this.phase = 'stopped';
+      this.options.onSessionEnded();
+    } else if (error instanceof ApiError && status === 400) {
+      const tooLarge = error.errors.some((each) => each.reason === 'tooLarge');
+      this.rejected = { draft, tooLarge };
+      this.schedule();
+      return;
+    } else if (status === 404 || (error instanceof ApiError && error.code === 'notAuthor')) {
+      // The screen stays, with the edits on it: "저장" says what became of the tactic.
+      this.phase = 'stopped';
+    } else if (this.running && this.saveFlow === null && !this.deleting) {
+      // Also the wait an earlier draft's failure set: there is only ever one.
+      this.clearTimers();
+      if (this.failures < RETRY_MS.length) {
+        const wait = RETRY_MS[this.failures];
+        this.failures += 1;
+        const timer = setTimeout(() => {
+          this.retry = null;
+          this.send();
+        }, wait);
+        this.retry = { timer, seconds: wait / 1000 };
+      } else {
+        this.failures = 0;
+        this.gaveUp = true;
+      }
+    }
+    this.update();
+  }
+
+  private async runSave(): Promise<SaveOutcome> {
+    this.clearTimers();
+    this.failures = 0;
+    this.gaveUp = false;
+    this.firstChangeAt = null;
+    // Let save() keep this flow before anything below looks for it.
+    await Promise.resolve();
+    // A save that met a 409 goes again once the write in the way proved to be our own. Bounded, so
+    // that a server that keeps answering 409 cannot hold the screen in a circle.
+    for (let turn = 0; turn < 3; turn += 1) {
+      if (this.phase === 'resuming' || this.phase === 'unmatched') {
+        const verdict = await this.resume();
+        if (verdict !== 'mine') return outcomeOf(verdict);
+      }
+      const content = this.content;
+      try {
+        const answer = await this.options.queue.enqueue(saveJob(this.options.publicId, content));
+        this.serverSaved = content;
+        this.target = draftOf(content);
+        this.targetAt = null;
+        this.rejected = null;
+        return { kind: 'saved', content, updatedAt: answer.updatedAt };
+      } catch (error: unknown) {
+        const stale = error instanceof StaleRevisionError;
+        if (stale || (error instanceof ApiError && error.status === 409)) {
+          if (this.phase === 'foreign') return { kind: 'conflict' };
+          // Queued before the check set the line again: send it once more.
+          if (stale && this.phase === 'open' && this.options.queue.revision !== null) continue;
+          const verdict = await this.resume();
+          if (verdict !== 'mine') return outcomeOf(verdict);
+        } else if (error instanceof ApiError && error.code === 'unauthenticated') {
+          return { kind: 'ended' };
+        } else if (error instanceof ApiError && error.code === 'tacticRejected') {
+          return { kind: 'rejected', content, errors: error.errors };
+        } else if (error instanceof ApiError && error.code === 'notAuthor') {
+          return { kind: 'gone', why: 'notAuthor' };
+        } else if (error instanceof ApiError && error.status === 404) {
+          return { kind: 'gone', why: 'notFound' };
+        } else {
+          return { kind: 'failed' };
+        }
+      }
+    }
+    return { kind: 'failed' };
+  }
+
+  /** "이어 가기": one at a time, shared by whoever met the 409. */
+  private resume(): Promise<Verdict> {
+    if (this.resumption) return this.resumption;
+    this.phase = 'resuming';
+    this.readFailed = false;
+    this.clearTimers();
+    this.firstChangeAt = null;
+    const resumption = this.readAndJudge().finally(() => {
+      this.resumption = null;
+      this.schedule();
+    });
+    this.resumption = resumption;
+    this.update();
+    return resumption;
+  }
+
+  private async readAndJudge(): Promise<Verdict> {
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        return this.judge(await fetchTacticForEdit(this.options.publicId));
+      } catch (error: unknown) {
+        if (error instanceof ApiError && error.status === 401) {
+          this.phase = 'stopped';
+          this.options.onSessionEnded();
+          return 'ended';
+        }
+        if (error instanceof ApiError && (error.code === 'notAuthor' || error.status === 404)) {
+          this.phase = 'stopped';
+          return error.status === 404 ? 'notFound' : 'notAuthor';
+        }
+        this.readFailed = true;
+        if (attempt < RETRY_MS.length && this.running) await this.wait(RETRY_MS[attempt]);
+        if (attempt >= RETRY_MS.length || !this.running) {
+          // The list of sent writes and the line stay as they are: "저장" starts the check again.
+          this.phase = 'unmatched';
+          return 'unmatched';
+        }
+      }
+    }
+  }
+
+  private wait(ms: number): Promise<void> {
+    return new Promise((resolve) => {
+      const done = () => {
+        clearTimeout(timer);
+        this.wake = null;
+        this.update();
+        resolve();
+      };
+      const timer = setTimeout(done, ms);
+      this.wake = done;
+      this.update();
+    });
+  }
+
+  /**
+   * Whether the tactic as it is now can be what our unanswered writes left: then the line goes on
+   * from its revision. Else someone else wrote it.
+   */
+  private judge(fresh: TacticEditResponse): Verdict {
+    const sent = this.options.queue.unacknowledged;
+    const drafts = sent.flatMap((each) => (each.kind === 'draft' ? [each.draft] : []));
+    const saves = sent.flatMap((each) => (each.kind === 'save' ? [each.content] : []));
+    const draft = fresh.draft ?? null;
+    // sameContent takes a null item and a missing one as the same: the server writes no nulls.
+    const isSentSave = saves.some((each) => sameContent(fresh.tactic, each));
+    const draftIsOurs =
+      draft === null ? isSentSave : drafts.some((each) => sameContent(draft, each));
+    const savedIsOurs = isSentSave || sameContent(fresh.tactic, this.serverSaved);
+    if (!draftIsOurs || !savedIsOurs) {
+      this.options.queue.forget();
+      this.phase = 'foreign';
+      this.options.onConflict();
+      return 'foreign';
+    }
+    const savedChanged = !sameContent(fresh.tactic, this.serverSaved);
+    this.adopt(fresh);
+    this.options.queue.reset(fresh.revision);
+    this.phase = 'open';
+    this.failures = 0;
+    if (savedChanged) this.options.onSynced(startingContent(fresh.tactic));
+    return 'mine';
+  }
+
+  private look(): AutosaveSnapshot {
+    return {
+      draft: this.state(),
+      saving: this.saveFlow !== null && this.wake === null,
+      keptAt: this.targetAt,
+    };
+  }
+
+  private state(): DraftState {
+    if (this.phase === 'foreign' || this.phase === 'stopped') return { kind: 'stopped' };
+    if (this.phase === 'unmatched') return { kind: 'unmatched' };
+    if (this.phase === 'resuming') return { kind: this.readFailed ? 'unmatched' : 'sending' };
+    if (this.retry) return { kind: 'retrying', seconds: this.retry.seconds };
+    if (this.pending !== null) return { kind: 'sending' };
+    const draft = draftOf(this.content);
+    if (this.rejected && sameContent(draft, this.rejected.draft)) {
+      return { kind: 'rejected', tooLarge: this.rejected.tooLarge };
+    }
+    if (this.gaveUp) return { kind: 'gaveUp' };
+    return { kind: this.serverHolds(draft) ? 'kept' : 'waiting' };
+  }
+
+  private update(): void {
+    const next = this.look();
+    const now = this.snapshot;
+    if (
+      next.saving === now.saving &&
+      next.keptAt === now.keptAt &&
+      sameContent(next.draft, now.draft)
+    ) {
+      return;
+    }
+    this.snapshot = next;
+    for (const listener of this.listeners) listener();
+  }
+}
+
+function outcomeOf(verdict: Exclude<Verdict, 'mine'>): SaveOutcome {
+  switch (verdict) {
+    case 'foreign':
+      return { kind: 'conflict' };
+    case 'unmatched':
+      return { kind: 'failed' };
+    case 'ended':
+      return { kind: 'ended' };
+    case 'notAuthor':
+    case 'notFound':
+      return { kind: 'gone', why: verdict };
+  }
+}

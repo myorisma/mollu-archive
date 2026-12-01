@@ -1,0 +1,9 @@
+{
+  "_comment": "Base data corrections (docs/plans/2026-11-25-step3-base-data.md, section 4). Facts only: never put original game texts here. Each entry sets one field of one imported row and wins over the imported value on every import; remove the entry to undo it. An admin row in base_data_corrections with the same entity, key and field wins over the entry. value is JSON in the field's shape (codes in lowercase, times in ISO-8601); null empties the field.",
+  "corrections": [
+    {"entity": "boss", "key": "nightmare", "field": "terrains", "value": ["indoor"], "note": "spec 5: season label is indoor"},
+    {"entity": "season", "key": "global/total_assault/4", "field": "pairedJpSeason", "value": "jp/total_assault/7", "note": "spec 5, 14 item 63: S2 → 일본 S3. 보스·지형 같고 일본·글로벌 순서가 서로 뒤바뀜(S1·S2↔J4·J3)"},
+    {"entity": "season", "key": "global/total_assault/19", "field": "pairedJpSeason", "value": "jp/total_assault/23", "note": "spec 5, 14 item 63: S17 → 일본 S19. 보스·지형 같고 일본·글로벌 순서가 서로 뒤바뀜(S16·S17↔J20·J19)"},
+    {"entity": "season", "key": "global/total_assault/48", "field": "pairedJpSeason", "value": "jp/total_assault/52", "note": "spec 5, 14 item 63: S46 → 일본 S48. 보스·지형 같고 일본·글로벌 순서가 서로 뒤바뀜(S45·S46↔J49·J48)"}
+  ]
+}

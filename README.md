@@ -1,0 +1,115 @@
+몰루 아카이브: 블루 아카이브 총력전·대결전 택틱을 쓰고 나누는 비공식 팬 사이트입니다.
+
+# Mollu Archive (몰루 아카이브)
+
+A fan-made, non-commercial web service for writing, reading and sharing team tactics for
+Blue Archive's Total Assault (총력전) and Grand Assault (대결전) raids, with in-service statistics.
+
+Live site: https://mollu-archive.app
+
+## Unofficial fan site
+
+Mollu Archive is an unofficial fan site for Blue Archive. It is not affiliated with NEXON,
+NEXON Games or Yostar, and it is run without any commercial purpose.
+
+The rights to Blue Archive's game images and content belong to NEXON Games, NEXON and Yostar.
+Student, boss and season data, student icons and terrain and type icons come from
+[SchaleDB](https://schaledb.com/). Class labels and boss banners come from the Blue Archive game.
+Game images are kept in the service's asset store, not in this repository, and are taken down on
+request.
+
+## Tech stack
+
+| Area | Stack |
+|---|---|
+| Web | React 19, TypeScript, Vite, `@dnd-kit/react` for drag and drop, one CSS file with CSS variable tokens (`light-dark()`) |
+| Server | Kotlin, Spring Boot 4 (Spring MVC), Spring Security (Google sign-in), Spring Data JPA, jOOQ for statistics and list filters, Flyway |
+| Database | PostgreSQL 18; tactic documents are stored as `jsonb` and read through one strict Jackson mapper |
+| API types | springdoc-openapi generates the OpenAPI document; openapi-typescript turns it into TypeScript types, which are committed and checked for staleness |
+| Tests | JUnit against a real PostgreSQL (a fresh schema per run), Vitest, Playwright (Chromium, Firefox, WebKit) with axe accessibility checks |
+| Lint and format | ktlint, Biome |
+| Build | Gradle 9 with JDK 25; the web build is packed into the server JAR and served from the same origin as the API |
+
+## Running locally
+
+Requirements: JDK 25, Node.js 26, PostgreSQL 18 (installed directly; no Docker).
+Gradle is not installed separately: `server\gradlew.bat` fetches it.
+
+1. Create a development database and a test database, each owned by its own role, and revoke
+   `public`'s access to both, so the test role never reaches the development database:
+
+   ```sql
+   create role mollu_app login password '<development password>';
+   create role mollu_test login password '<test password>';
+   create database mollu_archive owner mollu_app;
+   create database mollu_archive_test owner mollu_test;
+   revoke all on database mollu_archive from public;
+   revoke all on database mollu_archive_test from public;
+   ```
+
+2. Copy `.env.example` to `.env` in the repository root and fill in the values. Write them
+   plainly, without quotes, spaces, `\` or `#`: the server reads the file as Java properties and
+   the browser tests read it as dotenv. Environment variables of the same name win.
+
+   | Keys | Used by |
+   |---|---|
+   | `DB_URL`, `DB_USER`, `DB_PASSWORD` | The server (`mollu server`, `mollu run`) |
+   | `TEST_DB_URL`, `TEST_DB_USER`, `TEST_DB_PASSWORD` | Server tests and browser tests |
+   | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in, development client. Empty: the server starts without Google sign-in |
+   | `ADMIN_PROVIDER`, `ADMIN_SUBJECT` | The admin's login (`google` and the Google `sub`). Empty: no admin |
+   | `RESTORE_*` | Only `mollu restore-test` (production backups) |
+
+3. Run the commands below from the repository root (PowerShell: `.\mollu <command>`).
+
+| Command | What it does |
+|---|---|
+| `mollu server` | API server on port 8080; applies migrations to the development database |
+| `mollu web` | Vite dev server on port 5173, proxying API and sign-in requests to 8080. Run it next to `mollu server` and open http://localhost:5173 |
+| `mollu test` | Server tests and web unit tests |
+| `mollu e2e` | Builds the JAR, starts it and runs the Playwright browser tests on free ports, with a schema of their own in the test database, so several checkouts can run them at once. Install the browsers once with `npx playwright install chromium firefox webkit` in `web` |
+| `mollu check` | Full check: server lint and tests, generated files up to date, web lint, type check, production build and unit tests. Run it before opening a pull request |
+| `mollu generate` | Regenerates `server/openapi/openapi.json` and `web/src/generated/api.d.ts`; commit both when the API types change |
+| `mollu format` | Formats server (ktlint) and web (Biome) code |
+| `mollu build` / `mollu run` | Builds the JAR with the web app inside, and runs it at http://localhost:8080 |
+| `mollu import [source]` | Imports students, bosses and seasons from SchaleDB into the development database |
+| `mollu student-icons [all\|source]` | Copies student icons into the local asset store (`storage/assets/`, ignored by Git). Run after `mollu import` |
+
+Web packages are installed with `npm ci`, and new ones are added with an exact version.
+
+The browser tests throw the JAR's log away. If the JAR does not start and Playwright says only
+`Process from config.webServer was not able to start`, run again with
+`$env:DEBUG = 'pw:webserver'` to see its log.
+
+Sign-up starts closed: only the admin can sign up. To open it on the development database:
+
+```sql
+update app_settings set signup_open = true, updated_at = now() where id = 1;
+```
+
+Paths under `docs/` in code comments point to the private design and planning documents, which
+are not part of this repository.
+
+## Production
+
+A small, single-region setup on AWS (Seoul):
+
+- One EC2 instance (Amazon Linux 2023, arm64) runs the app, PostgreSQL and Caddy (HTTPS). No Docker.
+- Deploys run from GitHub Actions: OIDC to AWS, then SSM Run Command on the instance. Merging into `main` deploys.
+- Database backups go to S3.
+- Images are served from a private S3 bucket through CloudFront.
+- The infrastructure is written in Terraform (`infra/terraform`).
+
+## Branches
+
+`develop` is the default branch; work branches (`feat/*`, `fix/*`, `docs/*`) start from it and
+merge back with a regular merge. `main` is production.
+
+## License
+
+- Code: [Apache License 2.0](LICENSE). See `NOTICE` for what it does not cover.
+- Fonts: GyeonggiTitle (경기천년제목, `web/src/fonts/`) ships as Gyeonggi Province's official
+  files, unmodified; Pretendard (from its npm package) is under the SIL Open Font License 1.1.
+  See `web/public/licenses/fonts.txt`.
+- JavaScript libraries bundled into the web app keep their own licenses; the build writes their
+  notices to `/licenses/javascript.txt`.
+- Blue Archive and its game content are the property of NEXON Games, NEXON and Yostar.

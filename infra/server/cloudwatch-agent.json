@@ -1,0 +1,80 @@
+{
+  "agent": {
+    "metrics_collection_interval": 300,
+    "run_as_user": "cwagent"
+  },
+  "metrics": {
+    "append_dimensions": {
+      "InstanceId": "${aws:InstanceId}"
+    },
+    "metrics_collected": {
+      "mem": {
+        "measurement": [
+          "mem_used_percent"
+        ]
+      },
+      "swap": {
+        "measurement": [
+          "swap_used_percent"
+        ]
+      },
+      "disk": {
+        "measurement": [
+          "used_percent"
+        ],
+        "resources": [
+          "/"
+        ],
+        "drop_device": true
+      }
+    }
+  },
+  "logs": {
+    "logs_collected": {
+      "files": {
+        "collect_list": [
+          {
+            "file_path": "/var/log/mollu/app.log",
+            "log_group_name": "/mollu/prod/app",
+            "log_stream_name": "{instance_id}/app"
+          },
+          {
+            "file_path": "/var/log/mollu-backup/backup.log",
+            "log_group_name": "/mollu/prod/app",
+            "log_stream_name": "{instance_id}/backup"
+          },
+          {
+            "file_path": "/var/log/mollu/import.log",
+            "log_group_name": "/mollu/prod/app",
+            "log_stream_name": "{instance_id}/import"
+          },
+          {
+            "file_path": "/var/log/mollu-copy/student-icons.log",
+            "log_group_name": "/mollu/prod/app",
+            "log_stream_name": "{instance_id}/student-icons"
+          },
+          {
+            "file_path": "/var/log/mollu-copy/student-collection.log",
+            "log_group_name": "/mollu/prod/app",
+            "log_stream_name": "{instance_id}/student-collection"
+          },
+          {
+            "file_path": "/var/log/mollu-copy/student-portrait.log",
+            "log_group_name": "/mollu/prod/app",
+            "log_stream_name": "{instance_id}/student-portrait"
+          },
+          {
+            "file_path": "/var/log/mollu-copy/class-images.log",
+            "log_group_name": "/mollu/prod/app",
+            "log_stream_name": "{instance_id}/class-images"
+          },
+          {
+            "file_path": "/var/log/mollu-copy/boss-banners.log",
+            "log_group_name": "/mollu/prod/app",
+            "log_stream_name": "{instance_id}/boss-banners"
+          }
+        ]
+      }
+    }
+  }
+}

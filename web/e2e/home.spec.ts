@@ -1,0 +1,143 @@
+import { expect, test } from '@playwright/test';
+import packageJson from '../package.json' with { type: 'json' };
+
+test('the screen comes up with the home and the notices', async ({ page }) => {
+  await page.goto('/');
+
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('몰루 아카이브');
+  // At the bottom of every screen, and only there.
+  await expect(page.getByRole('banner').getByText('비공식 팬 사이트')).toHaveCount(0);
+  await expect(page.getByRole('contentinfo').getByText('비공식 팬 사이트')).toBeVisible();
+  await expect(page.getByRole('link', { name: '글꼴 라이선스' })).toHaveAttribute(
+    'href',
+    '/licenses/fonts.txt',
+  );
+  await expect(
+    page.getByText('학생·보스·시즌 정보와 학생 아이콘, 지형·타입 아이콘: SchaleDB'),
+  ).toBeVisible();
+  await expect(page.getByText('분류 글자 그림, 보스 배너: 블루 아카이브 게임')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'SchaleDB' })).toHaveAttribute(
+    'href',
+    'https://schaledb.com/',
+  );
+
+  // The home of step 11 (direction.md 5.7): no server status any more. Its parts are checked in
+  // e2e/list.spec.ts.
+  await expect(page.getByTestId('health')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: '최근 공개 택틱' })).toBeVisible();
+  await expect(page.getByRole('region', { name: '보스별로 보기' })).toBeVisible();
+
+  // The real 401 of GET /api/v1/me makes the account menu offer the login.
+  const menu = page.getByRole('navigation', { name: '계정' });
+  await expect(menu.getByRole('link', { name: '로그인' })).toHaveAttribute('href', '/login');
+});
+
+// MIT asks that the copyright and permission notice go with every copy. Vite writes the file from
+// the packages it bundled (build.license in vite.config.ts).
+test('the notices of the bundled libraries are served beside the font license', async ({
+  request,
+}) => {
+  const response = await request.get('/licenses/javascript.txt');
+
+  expect(response.status()).toBe(200);
+  expect(response.headers()['content-type'].toLowerCase().replace(/\s/g, '')).toBe(
+    'text/plain;charset=utf-8',
+  );
+  // One section a package: "## name - version (license)", then the package's license file.
+  const [, ...sections] = (await response.text()).split(/^## /m);
+  const titles = sections.map((section) => section.split('\n', 1)[0]);
+  for (const [name, version] of Object.entries(packageJson.dependencies)) {
+    expect(
+      titles.some((title) => title.startsWith(`${name} - ${version} (`)),
+      `${name} ${version}`,
+    ).toBe(true);
+  }
+  for (const section of sections) {
+    // The font package ships no license file here: fonts.txt carries its whole license.
+    if (section.startsWith('pretendard ')) continue;
+    expect(section, section.split('\n', 1)[0]).toContain('Permission is hereby granted');
+  }
+});
+
+test('an asset address without a file is 404, not the screen', async ({ request }) => {
+  for (const path of ['/images/students/icon/90001-000000000000.webp', '/images/foo']) {
+    const response = await request.get(path);
+    expect(response.status(), path).toBe(404);
+    expect(await response.text(), path).not.toContain('<html');
+  }
+});
+
+test('the base data apis answer as json', async ({ request }) => {
+  for (const path of [
+    '/api/v1/students',
+    '/api/v1/bosses',
+    '/api/v1/seasons?content=total_assault',
+  ]) {
+    const response = await request.get(path);
+    expect(response.status(), path).toBe(200);
+    expect(response.headers()['content-type'], path).toContain('application/json');
+  }
+
+  const bad = await request.get('/api/v1/seasons?content=x');
+  expect(bad.status()).toBe(400);
+  expect(bad.headers()['content-type']).toContain('application/problem+json');
+});
+
+// The server answers the screen for any screen address; the screen itself says it has no such page.
+// (/tactics/abc is the read screen and /tactics/abc/edit the editor: this address is neither.)
+test('a screen address opened directly still shows the screen', async ({ page }) => {
+  const response = await page.goto('/tactics/abc/edit/more');
+
+  expect(response?.status()).toBe(200);
+  await expect(page.getByRole('link', { name: '몰루 아카이브' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('없는 화면입니다');
+});
+
+// The API is an allow-list: an address that is not on it is closed (401 for a visitor).
+test('an unknown api address is 401 as json', async ({ request }) => {
+  const response = await request.get('/api/v1/nothing');
+
+  expect(response.status()).toBe(401);
+  expect(response.headers()['content-type']).toContain('application/problem+json');
+  expect((await response.json()).code).toBe('unauthenticated');
+});
+
+// The halo favicon F1 and the top bar color of a phone browser (direction.md 2.6, 5.1). The icons
+// are in public/ under fixed names: each one is its file, never the screen that a missing file
+// would not get either, and the browser checks it with the server every time.
+test('the page links the favicons, and each one is served as its own type', async ({
+  page,
+  request,
+}) => {
+  await page.goto('/');
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#FFFFFF');
+  const links = await page
+    .locator('link[rel="icon"], link[rel="apple-touch-icon"]')
+    .evaluateAll((elements) =>
+      elements.map((element) => ({
+        rel: element.getAttribute('rel'),
+        href: element.getAttribute('href'),
+        type: element.getAttribute('type'),
+        sizes: element.getAttribute('sizes'),
+      })),
+    );
+  // The dark icon F3 is linked by the theme switch of step 7, not here.
+  expect(links).toEqual([
+    { rel: 'icon', href: '/favicon-32.png', type: 'image/png', sizes: '32x32' },
+    { rel: 'icon', href: '/favicon-light.svg', type: 'image/svg+xml', sizes: null },
+    { rel: 'apple-touch-icon', href: '/apple-touch-icon.png', type: null, sizes: null },
+  ]);
+
+  for (const [path, type] of [
+    ['/favicon-32.png', 'image/png'],
+    ['/favicon-light.svg', 'image/svg+xml'],
+    ['/favicon-dark.svg', 'image/svg+xml'],
+    ['/apple-touch-icon.png', 'image/png'],
+  ]) {
+    const response = await request.get(path);
+    expect(response.status(), path).toBe(200);
+    expect(response.headers()['content-type'], path).toBe(type);
+    expect(response.headers()['cache-control'], path).toBe('no-cache');
+    expect(await response.text(), path).not.toContain('<html');
+  }
+});

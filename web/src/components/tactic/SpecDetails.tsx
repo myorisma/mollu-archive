@@ -1,0 +1,90 @@
+import type { Member } from '../../api';
+import type { TacticNames } from '../../tactic/names';
+import { type SpecRow, specRow } from '../../tactic/spec';
+import { StudentName } from '../StudentName';
+
+/** The columns after the student's, in order; [order] names the parts of a joined one. */
+const COLUMNS: readonly { key: keyof SpecRow; head: string; order?: string }[] = [
+  { key: 'star', head: '성급' },
+  { key: 'weapon', head: '전용무기' },
+  { key: 'skills', head: '스킬', order: 'EX/기본/강화/서브' },
+  { key: 'equipment', head: '장비' },
+  { key: 'uniqueItem', head: '애용품' },
+  { key: 'bond', head: '인연' },
+  { key: 'potential', head: '능력 개방', order: '체력/공격/치유' },
+];
+
+/**
+ * "구성원 스펙 자세히" (direction.md 5.7): every member of a party with all their spec values, folded
+ * at first. The caller draws it only for a party with something written. The table scrolls sideways
+ * on a narrow screen, so its box takes the focus for the arrow keys.
+ */
+export function SpecDetails({
+  members,
+  names,
+}: {
+  members: readonly Member[];
+  names: TacticNames;
+}) {
+  return (
+    <details className="spec-details">
+      <summary>구성원 스펙 자세히</summary>
+      {/* biome-ignore lint/a11y/useSemanticElements: a fieldset is for form controls */}
+      <div
+        className="spec-table-wrap"
+        role="group"
+        aria-label="구성원 스펙 표"
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: the keyboard's way to scroll the table
+        tabIndex={0}
+      >
+        <table className="spec-table">
+          <thead>
+            <tr>
+              <th scope="col">학생</th>
+              {COLUMNS.map((column) => (
+                <th key={column.key} scope="col">
+                  {column.head}
+                  {column.order && (
+                    <>
+                      {' '}
+                      <span className="spec-order">{column.order}</span>
+                    </>
+                  )}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {members.map((member) => {
+              const student = names.student(member.studentId);
+              const row = specRow(member.spec);
+              return (
+                <tr key={member.slot}>
+                  <th scope="row">
+                    <span className="start-skill-name">
+                      <StudentName
+                        name={student.name}
+                        role={student.role}
+                        formNo={student.formNo}
+                      />
+                    </span>
+                  </th>
+                  {COLUMNS.map((column) => (
+                    <td key={column.key}>
+                      {row[column.key] ?? (
+                        <span className="spec-none">
+                          <span aria-hidden="true">—</span>
+                          <span className="visually-hidden">없음</span>
+                        </span>
+                      )}
+                    </td>
+                  ))}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  );
+}

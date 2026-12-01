@@ -1,0 +1,61 @@
+import type { Gimmick, TacticDocument, Target } from '../../api';
+
+// Whom a skill block may be used on, as the editor offers it (plan step 8, 4.12 detail 5): this
+// party's strikers (the assist too), the boss, the boss's gimmicks and a written-in one. Specials
+// and other parties' students are not offered. The server does not check this; a target saved
+// before that is not among them stays as it is.
+
+/** Every gimmick id the document points at, in blocks and in targets. */
+export function gimmicksInDocument(document: TacticDocument): Set<number> {
+  const ids = new Set<number>();
+  for (const party of document.parties) {
+    for (const step of party.steps) {
+      if (step.kind !== 'card') continue;
+      for (const block of step.blocks) {
+        if (block.type === 'gimmick') ids.add(block.gimmickId);
+        if ((block.type === 'ex' || block.type === 'basic') && block.target?.kind === 'gimmick') {
+          ids.add(block.target.gimmickId);
+        }
+      }
+    }
+  }
+  return ids;
+}
+
+/**
+ * The targets offered for a skill block of party [party], in this order: the party's strikers in
+ * their slots, the boss, then the boss's gimmicks that are on or that the document already points
+ * at (before step 10 the boss lists are mostly empty, so these are the document's own). The
+ * written-in target is typed, not picked, so it is not in the list.
+ */
+export function targetCandidates(
+  document: TacticDocument,
+  party: number,
+  bossGimmicks: readonly Pick<Gimmick, 'id' | 'active'>[],
+): Target[] {
+  const members = document.parties[party]?.members ?? [];
+  const strikers = members
+    .filter((member) => member.slot.startsWith('striker'))
+    .toSorted((a, b) => a.slot.localeCompare(b.slot))
+    .map((member): Target => ({ kind: 'student', studentId: member.studentId }));
+  const used = gimmicksInDocument(document);
+  const gimmicks = bossGimmicks
+    .filter((gimmick) => gimmick.active || used.has(gimmick.id))
+    .map((gimmick): Target => ({ kind: 'gimmick', gimmickId: gimmick.id }));
+  return [...strikers, { kind: 'boss' }, ...gimmicks];
+}
+
+/** Whether two targets are the same one. */
+export function sameTarget(a: Target | null | undefined, b: Target | null | undefined): boolean {
+  if (a == null || b == null) return a == null && b == null;
+  switch (a.kind) {
+    case 'student':
+      return b.kind === 'student' && a.studentId === b.studentId;
+    case 'boss':
+      return b.kind === 'boss';
+    case 'gimmick':
+      return b.kind === 'gimmick' && a.gimmickId === b.gimmickId;
+    case 'custom':
+      return b.kind === 'custom' && a.label === b.label;
+  }
+}

@@ -1,0 +1,1189 @@
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { createMemoryRouter } from 'react-router';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { App, routes } from '../App';
+import type { Gimmick, TacticDocument } from '../api';
+import { draftOf } from '../tactic/editor/draftReader';
+import { pickBoss } from '../testing/bossPicker';
+import {
+  COMMON_GIMMICKS,
+  EDIT_BOSS,
+  EMPTY_DOCUMENT,
+  editResponse,
+  editServer,
+} from '../testing/editorFixtures';
+import { heldAnswer, isOff, notLoggedIn, problem, type Sent, settle } from '../testing/fakeServer';
+import { EXAMPLE } from '../testing/tacticFixtures';
+import { tacticStore } from '../testing/tacticStore';
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+const PUT = 'PUT /api/v1/tactics/T1';
+
+/** The editor of T1 in a memory router, once it has loaded and its effects have run. */
+async function openEditor() {
+  const router = createMemoryRouter(routes, { initialEntries: ['/tactics/T1/edit'] });
+  render(<App router={router} />);
+  await screen.findByRole('textbox', { name: '택틱 제목' });
+  // The title box can be there before the effects, which open the windows among other things.
+  await act(() => settle());
+  return router;
+}
+
+function serveExample(
+  routes: Parameters<typeof editServer>[0] = {},
+  document: TacticDocument = EXAMPLE,
+) {
+  return editServer(routes, editResponse(document));
+}
+
+/** The delete's answer, and the list the editor then goes to. */
+const DELETED = {
+  'DELETE /api/v1/tactics/T1': () => new Response(null, { status: 204 }),
+  'GET /api/v1/me/tactics?page=1': () =>
+    Response.json({ items: [], page: 1, totalPages: 0, totalCount: 0 }),
+};
+
+function rejection(status: number, body: Record<string, unknown>): Response {
+  return new Response(JSON.stringify({ status, detail: 'A fixed English text.', ...body }), {
+    status,
+    headers: { 'Content-Type': 'application/problem+json' },
+  });
+}
+
+const saveButton = () => screen.getByRole('button', { name: '저장' });
+const typeTitle = (title: string) =>
+  fireEvent.change(screen.getByRole('textbox', { name: '택틱 제목' }), {
+    target: { value: title },
+  });
+const puts = (sent: Sent[]) => sent.filter((request) => request.method === 'PUT');
+
+describe('EditorPage', () => {
+  it('shows the way to the login to a visitor', async () => {
+    editServer({ 'GET /api/v1/me': notLoggedIn });
+    const router = createMemoryRouter(routes, { initialEntries: ['/tactics/T1/edit'] });
+    render(<App router={router} />);
+
+    expect(await screen.findByRole('link', { name: '로그인 화면으로 가기' })).toBeTruthy();
+  });
+
+  it('opens a tactic with no student at the first party composition, not dirty', async () => {
+    editServer();
+    await openEditor();
+
+    // The window opens in an effect, which may run after the title box is there.
+    const dialog = await screen.findByRole('dialog', { name: '1파티 편성' });
+    expect(within(dialog).getByRole('button', { name: '스트라이커 1번 자리 고르기' })).toBeTruthy();
+    expect(screen.queryByText('저장하지 않은 편집이 있습니다')).toBeNull();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: '다 넣었습니다' }));
+    expect(screen.queryByRole('dialog', { name: '1파티 편성' })).toBeNull();
+  });
+
+  it('opens a tactic with students on its cards', async () => {
+    serveExample();
+    await openEditor();
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: '코스트 6.5' })).toBeTruthy();
+  });
+
+  it('keeps the palette off until a card is chosen', async () => {
+    serveExample();
+    await openEditor();
+
+    const palette = screen.getByRole('complementary', { name: '블록 넣기' });
+    expect(within(palette).getByText('카드를 고르면 블록을 넣을 수 있습니다.')).toBeTruthy();
+    // All but the empty boss group's "직접 입력", which only moves the focus.
+    const buttons = within(palette)
+      .getAllByRole('button')
+      .filter((button) => button.textContent !== '직접 입력');
+    expect(buttons.length).toBeGreaterThan(0);
+    expect(buttons.every(isOff)).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: '코스트 6.5' }));
+    expect(within(palette).getByText(/넣을 곳:/)).toBeTruthy();
+    const ex = within(palette).getByRole('group', { name: 'EX 스킬' });
+    expect(
+      within(ex)
+        .getAllByRole('button')
+        .some((button) => !isOff(button)),
+    ).toBe(true);
+  });
+
+  it('offers the common blocks that are on, and names a switched-off one on a card', async () => {
+    editServer(
+      {},
+      editResponse(EXAMPLE),
+      COMMON_GIMMICKS.map((each) => (each.id === 31 ? { ...each, active: false } : each)),
+    );
+    await openEditor();
+
+    // Gimmick 31 is off now: the card keeps it, with the mark, and the palette does not offer it.
+    expect(screen.getByText('시험 공용 블록 (사용 안 함)')).toBeTruthy();
+    const palette = screen.getByRole('complementary', { name: '블록 넣기' });
+    expect(within(palette).queryByText(/시험 공용 블록/)).toBeNull();
+  });
+
+  it('changes the timing only when the value reads', async () => {
+    serveExample();
+    await openEditor();
+
+    fireEvent.click(screen.getByRole('button', { name: '코스트 6.5' }));
+    const value = screen.getByLabelText('코스트 값');
+    fireEvent.change(value, { target: { value: 'abc' } });
+    expect(screen.getByText('6.5처럼 숫자로 적어 주세요.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: '코스트 6.5' })).toBeTruthy();
+
+    fireEvent.change(value, { target: { value: '7' } });
+    expect(screen.getByRole('button', { name: '코스트 7' })).toBeTruthy();
+
+    const kinds = screen.getByRole('radiogroup', { name: '시점 종류' });
+    fireEvent.click(within(kinds).getByRole('radio', { name: '시간' }));
+    // No value yet: the band keeps the cost until one reads.
+    expect(screen.getByRole('button', { name: '코스트 7' })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('남은 시간 값'), { target: { value: '02:10.500' } });
+    expect(screen.getByRole('button', { name: /^남은 시간 .*02:10\.500$/ })).toBeTruthy();
+
+    fireEvent.click(within(kinds).getByRole('radio', { name: 'Auto' }));
+    expect(screen.getByRole('button', { name: /^Auto,/ })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: '시점 지우기' }));
+    expect(screen.queryByRole('button', { name: /^Auto,/ })).toBeNull();
+
+    fireEvent.click(within(kinds).getByRole('radio', { name: '즉시' }));
+    expect(screen.getByRole('button', { name: /^즉시,/ })).toBeTruthy();
+    expect(screen.getByText('저장하지 않은 편집이 있습니다')).toBeTruthy();
+  });
+
+  it('offers the strikers, the boss and the gimmicks as targets', async () => {
+    serveExample();
+    await openEditor();
+
+    fireEvent.click(screen.getByRole('button', { name: '코스트 6.5' }));
+    // The first block (20001's EX on 10001) of the chosen card.
+    const card = document.getElementById('card-s1') as HTMLElement;
+    fireEvent.click(within(card).getAllByRole('button', { pressed: false })[0]);
+    fireEvent.click(screen.getByRole('button', { name: '대상 바꾸기' }));
+
+    const list = screen.getByRole('list', { name: '대상 후보' });
+    const offered = within(list)
+      .getAllByRole('button')
+      .map((button) => button.textContent);
+    // 10001 the striker; not 20001, a special. Gimmick 32 is off, but the document uses it.
+    expect(offered).toEqual(['시험학생일', '보스', '시험 부위 (사용 안 함) (기믹)']);
+  });
+
+  it('keeps a saved target that is not among the candidates', async () => {
+    const [first] = EXAMPLE.parties;
+    const [card] = first.steps;
+    if (card.kind !== 'card') throw new Error('The example starts with a card');
+    const special = {
+      ...card,
+      blocks: card.blocks.map((block, at) =>
+        at === 0 && block.type === 'ex'
+          ? { ...block, target: { kind: 'student' as const, studentId: 20001 } }
+          : block,
+      ),
+    };
+    serveExample(
+      {},
+      { ...EXAMPLE, parties: [{ ...first, steps: [special, ...first.steps.slice(1)] }] },
+    );
+    await openEditor();
+
+    fireEvent.click(screen.getByRole('button', { name: '코스트 6.5' }));
+    const cardElement = document.getElementById('card-s1') as HTMLElement;
+    fireEvent.click(within(cardElement).getAllByRole('button', { pressed: false })[0]);
+    fireEvent.click(screen.getByRole('button', { name: '대상 바꾸기' }));
+
+    expect(screen.getByText(/목록 밖이지만 그대로 둡니다/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '닫기' }));
+    expect(screen.queryByText('저장하지 않은 편집이 있습니다')).toBeNull();
+  });
+
+  it('turns 조력자 넣기 off while the tactic has an assist', async () => {
+    serveExample();
+    await openEditor();
+
+    // The example's 20001 is the assist of the first party.
+    const add = screen.getByRole('button', { name: '조력자 넣기' });
+    expect(isOff(add)).toBe(true);
+    expect(screen.getByText(/조력자는 택틱에 한 명입니다/)).toBeTruthy();
+    fireEvent.click(add);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('offers an assist in the picker only when there is none', async () => {
+    serveExample(
+      {},
+      {
+        ...EXAMPLE,
+        parties: EXAMPLE.parties.map((party) => ({
+          ...party,
+          members: party.members.map((each) => ({ ...each, assist: false })),
+        })),
+      },
+    );
+    await openEditor();
+
+    fireEvent.click(screen.getByRole('button', { name: '조력자 넣기' }));
+    const dialog = screen.getByRole('dialog');
+    // 10001 and 20001 are in the party already: they are shown off, with the reason, and cannot be
+    // the assist.
+    fireEvent.change(within(dialog).getByRole('combobox', { name: '이름으로 찾기' }), {
+      target: { value: '시험학생' },
+    });
+    const row = (name: string) => {
+      const found = within(dialog)
+        .getAllByRole('option')
+        .find((option) => option.querySelector('.student-name')?.textContent === name);
+      if (!found) throw new Error(`no row of ${name}`);
+      return found;
+    };
+    expect(row('시험학생일').getAttribute('aria-disabled')).toBe('true');
+    expect(row('시험학생일').textContent).toContain('이 파티에 있습니다.');
+    expect(row('시험학생사').getAttribute('aria-disabled')).toBeNull();
+  });
+
+  it('saves, and says so', async () => {
+    const server = serveExample({
+      [PUT]: () => Response.json({ revision: 4, updatedAt: '2026-11-28T02:00:00Z' }),
+    });
+    await openEditor();
+
+    typeTitle('새 제목');
+    fireEvent.click(saveButton());
+    expect(await screen.findByText('저장했습니다.')).toBeTruthy();
+    expect(screen.queryByText('저장하지 않은 편집이 있습니다')).toBeNull();
+    const body = puts(server.sent)[0].body as { revision: number; tactic: { title: string } };
+    expect(body.revision).toBe(3);
+    expect(body.tactic.title).toBe('새 제목');
+  });
+
+  it('lists what the server refused', async () => {
+    serveExample({
+      [PUT]: () =>
+        rejection(400, {
+          code: 'tacticRejected',
+          errors: [{ path: '/videoUrl', reason: 'invalidVideoUrl' }],
+        }),
+    });
+    await openEditor();
+
+    typeTitle('새 제목');
+    fireEvent.click(saveButton());
+    expect(await screen.findByText('고칠 곳이 있어 저장하지 못했습니다. 1곳')).toBeTruthy();
+    expect(screen.getByRole('alert').querySelectorAll('li').length).toBe(1);
+    // The panel is far above a scrolled "저장": the focus goes to it.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('alert')));
+    expect(screen.getByText('저장하지 않은 편집이 있습니다')).toBeTruthy();
+  });
+
+  it('shows the conflict after a 409, and again on the next save after 내 편집 남기기', async () => {
+    const server = serveExample({
+      [PUT]: () => rejection(409, { code: 'revisionConflict', currentRevision: 5 }),
+    });
+    await openEditor();
+
+    typeTitle('새 제목');
+    fireEvent.click(saveButton());
+    const reload = await screen.findByRole('button', { name: '다시 불러오기' });
+    await waitFor(() => expect(document.activeElement).toBe(reload));
+
+    fireEvent.click(screen.getByRole('button', { name: '내 편집 남기기' }));
+    expect(screen.queryByRole('button', { name: '다시 불러오기' })).toBeNull();
+    expect((screen.getByRole('textbox', { name: '택틱 제목' }) as HTMLInputElement).value).toBe(
+      '새 제목',
+    );
+
+    // The queue drops a write over the old revision: no second PUT, the same panel.
+    saveButton().focus();
+    fireEvent.click(saveButton());
+    const again = await screen.findByRole('button', { name: '다시 불러오기' });
+    await waitFor(() => expect(document.activeElement).toBe(again));
+    expect(puts(server.sent).length).toBe(1);
+    expect(screen.queryByText(/저장하지 못했습니다/)).toBeNull();
+  });
+
+  it('reloads after a conflict, and the next save goes over the new revision', async () => {
+    // The first load has revision 3; the reload after the conflict has 5.
+    const loads = () => server.requests().filter((each) => each.endsWith('/T1/edit')).length;
+    const server = serveExample({
+      [PUT]: () =>
+        puts(server.sent).length === 1
+          ? rejection(409, { code: 'revisionConflict', currentRevision: 5 })
+          : Response.json({ revision: 6, updatedAt: '2026-11-28T02:00:00Z' }),
+      'GET /api/v1/tactics/T1/edit': () =>
+        Response.json(editResponse(EXAMPLE, { revision: loads() === 1 ? 3 : 5 })),
+    });
+    await openEditor();
+
+    typeTitle('새 제목');
+    fireEvent.click(saveButton());
+    fireEvent.click(await screen.findByRole('button', { name: '다시 불러오기' }));
+    const confirm = screen.getByRole('dialog', { name: '다시 불러오기' });
+    fireEvent.click(within(confirm).getByRole('button', { name: '다시 불러오기' }));
+    await settle();
+
+    expect((screen.getByRole('textbox', { name: '택틱 제목' }) as HTMLInputElement).value).toBe(
+      '시험 택틱',
+    );
+    typeTitle('다시 쓴 제목');
+    fireEvent.click(saveButton());
+    expect(await screen.findByText('저장했습니다.')).toBeTruthy();
+    expect((puts(server.sent)[1].body as { revision: number }).revision).toBe(5);
+  });
+
+  it('ends the session on a 401', async () => {
+    serveExample({ [PUT]: () => problem(401, 'unauthenticated') });
+    await openEditor();
+
+    typeTitle('새 제목');
+    fireEvent.click(saveButton());
+    expect(await screen.findByRole('link', { name: '로그인 화면으로 가기' })).toBeTruthy();
+  });
+
+  it('leaves the editor when the tactic is no longer the author’s', async () => {
+    serveExample({ [PUT]: () => problem(403, 'notAuthor') });
+    await openEditor();
+
+    typeTitle('새 제목');
+    fireEvent.click(saveButton());
+    expect(await screen.findByRole('heading', { name: '이 택틱을 고칠 수 없습니다' })).toBeTruthy();
+  });
+
+  it('says that the tactic is gone on a 404', async () => {
+    serveExample({ [PUT]: () => problem(404, 'tacticNotFound') });
+    await openEditor();
+
+    typeTitle('새 제목');
+    fireEvent.click(saveButton());
+    await settle();
+    expect(screen.queryByRole('textbox', { name: '택틱 제목' })).toBeNull();
+  });
+
+  it('keeps the edits when the save fails otherwise', async () => {
+    serveExample({ [PUT]: () => new Response('', { status: 502 }) });
+    await openEditor();
+
+    typeTitle('새 제목');
+    fireEvent.click(saveButton());
+    await settle();
+    const panel = screen.getByText('저장하지 못했습니다. 잠시 뒤 다시 저장해 주세요.');
+    // The panel is far above a scrolled "저장": the focus goes to it.
+    await waitFor(() => expect(document.activeElement).toBe(panel));
+    expect(screen.getByText('저장하지 않은 편집이 있습니다')).toBeTruthy();
+  });
+
+  it('asks before it deletes', async () => {
+    const server = serveExample(DELETED);
+    await openEditor();
+
+    fireEvent.click(screen.getByRole('button', { name: '이 택틱 지우기' }));
+    let dialog = screen.getByRole('dialog', { name: '택틱 지우기' });
+    fireEvent.click(within(dialog).getByRole('button', { name: '취소' }));
+    expect(server.requests()).not.toContain('DELETE /api/v1/tactics/T1');
+
+    fireEvent.click(screen.getByRole('button', { name: '이 택틱 지우기' }));
+    dialog = screen.getByRole('dialog', { name: '택틱 지우기' });
+    fireEvent.click(within(dialog).getByRole('button', { name: '지우기' }));
+    expect(await screen.findByRole('heading', { level: 1, name: '내 택틱' })).toBeTruthy();
+    expect(server.requests()).toContain('DELETE /api/v1/tactics/T1');
+  });
+
+  it('goes on to my tactics after a delete, with no leave question and no way back', async () => {
+    serveExample(DELETED);
+    const router = createMemoryRouter(routes, {
+      initialEntries: ['/terms', '/tactics/T1/edit'],
+      initialIndex: 1,
+    });
+    render(<App router={router} />);
+    await screen.findByRole('textbox', { name: '택틱 제목' });
+    await act(() => settle());
+
+    // Edits not saved go with the tactic: deleting them is not leaving them.
+    typeTitle('지우기 전 편집');
+    fireEvent.click(screen.getByRole('button', { name: '이 택틱 지우기' }));
+    const dialog = screen.getByRole('dialog', { name: '택틱 지우기' });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole('button', { name: '지우기' }));
+      await settle();
+    });
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(router.state.location.pathname).toBe('/me/tactics');
+    const notice = screen.getByText('택틱을 지웠습니다.');
+    expect(notice.getAttribute('role')).toBe('status');
+    expect(document.activeElement).toBe(notice);
+    // The hand over is used up: a reload would not say it again.
+    expect(router.state.location.state).toBeNull();
+    const reload = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(reload);
+    expect(reload.defaultPrevented).toBe(false);
+
+    // In place of the editor: back goes to the screen before it, and asks nothing.
+    await act(async () => {
+      await router.navigate(-1);
+      await settle();
+    });
+    expect(router.state.location.pathname).toBe('/terms');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('shows the conflict, not a failed read, when deleting after a 409 and 내 편집 남기기', async () => {
+    const server = serveExample({
+      [PUT]: () => rejection(409, { code: 'revisionConflict', currentRevision: 5 }),
+      'DELETE /api/v1/tactics/T1': () => new Response(null, { status: 204 }),
+    });
+    await openEditor();
+
+    typeTitle('새 제목');
+    fireEvent.click(saveButton());
+    fireEvent.click(await screen.findByRole('button', { name: '내 편집 남기기' }));
+
+    fireEvent.click(screen.getByRole('button', { name: '이 택틱 지우기' }));
+    const dialog = screen.getByRole('dialog', { name: '택틱 지우기' });
+    fireEvent.click(within(dialog).getByRole('button', { name: '지우기' }));
+
+    expect(await screen.findByRole('button', { name: '다시 불러오기' })).toBeTruthy();
+    expect(screen.getByText(/먼저 저장해서 지우지 않았습니다/)).toBeTruthy();
+    expect(screen.queryByText(/응답을 읽지 못했습니다/)).toBeNull();
+    expect(server.requests()).not.toContain('DELETE /api/v1/tactics/T1');
+    expect((screen.getByRole('textbox', { name: '택틱 제목' }) as HTMLInputElement).value).toBe(
+      '새 제목',
+    );
+  });
+
+  it('moves the focus to 다시 불러오기 when a delete is refused after a 409', async () => {
+    serveExample({
+      [PUT]: () => rejection(409, { code: 'revisionConflict', currentRevision: 5 }),
+    });
+    await openEditor();
+    typeTitle('새 제목');
+    fireEvent.click(saveButton());
+    await screen.findByRole('button', { name: '다시 불러오기' });
+
+    // With the panel still open, and again after "내 편집 남기기" closed it.
+    for (const closeFirst of [false, true]) {
+      if (closeFirst) fireEvent.click(screen.getByRole('button', { name: '내 편집 남기기' }));
+      const remove = screen.getByRole('button', { name: '이 택틱 지우기' });
+      remove.focus();
+      fireEvent.click(remove);
+      const dialog = screen.getByRole('dialog', { name: '택틱 지우기' });
+      fireEvent.click(within(dialog).getByRole('button', { name: '지우기' }));
+      await act(() => settle());
+
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: '다시 불러오기' }));
+    }
+  });
+
+  it('asks before a move by the router leaves edits not saved', async () => {
+    serveExample();
+    const router = await openEditor();
+
+    // Nothing changed: the move goes.
+    await act(() => router.navigate('/me'));
+    expect(router.state.location.pathname).toBe('/me');
+    await act(() => router.navigate('/tactics/T1/edit'));
+    await screen.findByRole('textbox', { name: '택틱 제목' });
+
+    typeTitle('새 제목');
+    await act(() => router.navigate('/'));
+    const dialog = screen.getByRole('dialog', { name: '편집기를 떠날까요?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: '계속 편집' }));
+    expect(router.state.location.pathname).toBe('/tactics/T1/edit');
+
+    await act(() => router.navigate('/'));
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: '편집기를 떠날까요?' })).getByRole('button', {
+        name: '떠나기',
+      }),
+    );
+    await settle();
+    expect(router.state.location.pathname).toBe('/');
+  });
+
+  it('holds a reload or a closed tab while edits are not saved', async () => {
+    serveExample();
+    await openEditor();
+
+    const before = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(before);
+    expect(before.defaultPrevented).toBe(false);
+
+    typeTitle('새 제목');
+    const after = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(after);
+    expect(after.defaultPrevented).toBe(true);
+  });
+});
+
+describe('EditorPage palette: the boss gimmicks', () => {
+  const BOSS_URL = 'GET /api/v1/bosses/e2e-boss/gimmicks';
+  const OTHER_URL = 'GET /api/v1/bosses/other-boss/gimmicks';
+  const OTHER_BOSS = { ...EDIT_BOSS, key: 'other-boss', name: '다른 보스' };
+
+  function gimmick(id: number, name: string, changes: Partial<Gimmick> = {}): Gimmick {
+    return {
+      id,
+      name,
+      active: true,
+      arrowBefore: false,
+      category: null,
+      displayOrder: id,
+      playerAction: false,
+      ...changes,
+    };
+  }
+
+  // In the server's display order. 32 is the one the example's document uses.
+  const OF_THE_BOSS = [
+    gimmick(105, '시험 장치', { playerAction: true, arrowBefore: true }),
+    gimmick(32, '시험 부위', { active: false }),
+    gimmick(104, '시험 바람'),
+  ];
+  const listOf = (gimmicks: Gimmick[]) => () => Response.json({ gimmicks });
+  const palette = () => screen.getByRole('complementary', { name: '블록 넣기' });
+  const group = (name: string) => within(palette()).getByRole('group', { name });
+  const customInput = () =>
+    within(palette()).getByRole('textbox', { name: '직접 입력 블록 글' }) as HTMLInputElement;
+  const note = () => group('보스 기믹').querySelector('.palette-note')?.textContent ?? null;
+
+  it('puts the boss’s gimmicks that are on before the common blocks', async () => {
+    serveExample({ [BOSS_URL]: listOf(OF_THE_BOSS) });
+    await openEditor();
+
+    const groups = within(palette())
+      .getAllByRole('group')
+      .map((each) => document.getElementById(each.getAttribute('aria-labelledby') ?? ''))
+      .map((label) => label?.textContent);
+    expect(groups).toEqual(['EX 스킬', '기본 스킬', '보스 기믹', '공용 블록', '직접 입력']);
+    // The server's order; the switched-off 32 is not offered.
+    const chips = within(group('보스 기믹')).getAllByRole('button');
+    expect(chips.map((chip) => chip.textContent)).toEqual([
+      '→플레이어 조작, 조작시험 장치',
+      '시험 바람',
+    ]);
+    expect(note()).toBeNull();
+  });
+
+  it('draws "→ 조작 이름" in both groups, reads it as the block does, and puts it', async () => {
+    editServer({ [BOSS_URL]: listOf(OF_THE_BOSS) }, editResponse(EXAMPLE), [
+      gimmick(7, '시험 조작 공용', { playerAction: true }),
+    ]);
+    await openEditor();
+
+    const device = within(palette()).getByRole('button', { name: /^플레이어 조작, ?시험 장치$/ });
+    const drawn = [...device.querySelectorAll('[aria-hidden="true"]')].map((each) => [
+      each.className,
+      each.textContent,
+    ]);
+    expect(drawn).toEqual([
+      ['pal-arrow', '→'],
+      ['pal-tag tag slant', '조작'],
+    ]);
+    expect(
+      within(group('공용 블록')).getByRole('button', { name: /^플레이어 조작, ?시험 조작 공용$/ }),
+    ).toBeTruthy();
+    expect(
+      within(group('보스 기믹'))
+        .getByRole('button', { name: '시험 바람' })
+        .querySelector('.pal-tag'),
+    ).toBeNull();
+
+    // A press puts the block at the end of the chosen card.
+    fireEvent.click(screen.getByRole('button', { name: '코스트 6.5' }));
+    const card = document.getElementById('card-s1') as HTMLElement;
+    const before = card.querySelectorAll('.block').length;
+    fireEvent.click(device);
+    const blocks = card.querySelectorAll('.block');
+    expect(blocks.length).toBe(before + 1);
+    expect(blocks[before].className).toContain('block-gimmick has-arrow');
+    expect(blocks[before].textContent).toContain('시험 장치');
+  });
+
+  it('turns the chips and the written-in field off without a chosen card', async () => {
+    serveExample({ [BOSS_URL]: listOf(OF_THE_BOSS) });
+    await openEditor();
+
+    const why = within(palette()).getByText('카드를 고르면 블록을 넣을 수 있습니다.');
+    const chips = within(group('보스 기믹')).getAllByRole('button');
+    for (const control of [...chips, customInput()]) {
+      expect(isOff(control)).toBe(true);
+      expect(control.getAttribute('aria-describedby')).toBe(why.id);
+    }
+    expect(customInput().readOnly).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: '코스트 6.5' }));
+    expect(isOff(customInput())).toBe(false);
+    expect(customInput().readOnly).toBe(false);
+    expect(customInput().getAttribute('aria-describedby')).toBeNull();
+  });
+
+  it.each([
+    ['no gimmick', []],
+    ['only switched-off ones', [gimmick(32, '시험 부위', { active: false })]],
+  ])('says so for a boss with %s, with the way to the written-in field', async (_, list) => {
+    serveExample({ [BOSS_URL]: listOf(list) });
+    await openEditor();
+
+    expect(note()).toBe('이 보스의 기믹은 아직 없습니다. 직접 입력으로 적어 주세요.');
+    // On without a chosen card too: the off field says why.
+    const link = within(group('보스 기믹')).getByRole('button', { name: '직접 입력' });
+    expect(isOff(link)).toBe(false);
+    fireEvent.click(link);
+    expect(document.activeElement).toBe(customInput());
+  });
+
+  it('shows no gimmick of the boss before while the new list comes, and says when it did not', async () => {
+    const held = heldAnswer();
+    serveExample({
+      [BOSS_URL]: listOf(OF_THE_BOSS),
+      'GET /api/v1/bosses': () => Response.json({ bosses: [EDIT_BOSS, OTHER_BOSS] }),
+      [OTHER_URL]: held.answer,
+    });
+    await openEditor();
+
+    fireEvent.click(screen.getByRole('button', { name: '보스 조건 바꾸기' }));
+    const dialog = screen.getByRole('dialog', { name: '보스 조건 바꾸기' });
+    pickBoss(dialog, '다른 보스');
+    fireEvent.click(within(dialog).getByRole('button', { name: '바꾸기' }));
+
+    expect(note()).toBe('보스 기믹을 불러오는 중입니다.');
+    expect(within(group('보스 기믹')).queryAllByRole('button')).toEqual([]);
+
+    await act(async () => {
+      held.release(problem(500));
+      await settle();
+    });
+    expect(note()).toBe(
+      '보스 기믹을 불러오지 못했습니다. 직접 입력으로 적거나, 저장한 뒤 화면을 새로 고쳐 주세요.',
+    );
+  });
+
+  it('puts the new boss’s gimmicks once its list comes', async () => {
+    const held = heldAnswer();
+    serveExample({
+      [BOSS_URL]: listOf(OF_THE_BOSS),
+      'GET /api/v1/bosses': () => Response.json({ bosses: [EDIT_BOSS, OTHER_BOSS] }),
+      [OTHER_URL]: held.answer,
+    });
+    await openEditor();
+
+    fireEvent.click(screen.getByRole('button', { name: '보스 조건 바꾸기' }));
+    const dialog = screen.getByRole('dialog', { name: '보스 조건 바꾸기' });
+    pickBoss(dialog, '다른 보스');
+    fireEvent.click(within(dialog).getByRole('button', { name: '바꾸기' }));
+
+    await act(async () => {
+      held.release(Response.json({ gimmicks: [gimmick(41, '다른 보스 장치')] }));
+      await settle();
+    });
+    const chips = within(group('보스 기믹')).getAllByRole('button');
+    expect(chips.map((chip) => chip.textContent)).toEqual(['다른 보스 장치']);
+    expect(note()).toBeNull();
+  });
+});
+
+describe('EditorPage with nothing yet', () => {
+  it('starts from one empty party', async () => {
+    editServer({}, editResponse(EMPTY_DOCUMENT));
+    await openEditor();
+
+    expect(screen.getByRole('tab', { name: '1파티' })).toBeTruthy();
+  });
+});
+
+// Plan step 9, section 6, test 8 (the autosave's part): the state lines, the draft the editor
+// opens with and the way back, and what a write in the background does to the screen.
+describe('EditorPage with the automatic draft', () => {
+  /** The editor over a server that keeps the tactic, so that drafts and saves really land. */
+  function serveStore(
+    changes: Partial<ReturnType<typeof editResponse>> = {},
+    routes: Parameters<typeof editServer>[0] = {},
+  ) {
+    const base = editResponse(EXAMPLE, changes);
+    const store = tacticStore(base.tactic);
+    store.row.draft = base.draft;
+    store.row.draftSavedAt = base.draftSavedAt ?? null;
+    // The editor's reads, with the store's writes and its tactic to edit over them.
+    const stored = globalThis.fetch;
+    editServer(routes, base);
+    const loaded = globalThis.fetch;
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      return url.startsWith('/api/v1/tactics/T1') ? stored(input, init) : loaded(input, init);
+    });
+    return store;
+  }
+
+  /** From here the clock moves only when the test says so. */
+  const holdClock = () =>
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: false });
+
+  async function wait(ms: number) {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+      for (let turn = 0; turn < 20; turn++) await new Promise((resolve) => setImmediate(resolve));
+    });
+  }
+
+  const lines = () =>
+    [...document.querySelectorAll('.editor-state > span')]
+      .map((each) => each.textContent)
+      .filter((text) => text !== '');
+  const DRAFT_AT = '2026-11-28T05:05:00Z';
+  const DRAFTED = {
+    draft: draftOf({ ...editResponse(EXAMPLE).tactic, title: '초안 제목' }) as never,
+    draftSavedAt: DRAFT_AT,
+  };
+
+  it('says nothing at first, then waits, sends and says when it kept the draft', async () => {
+    const store = serveStore();
+    await openEditor();
+    expect(lines()).toEqual([]);
+
+    holdClock();
+    typeTitle('새 제목');
+    expect(lines()).toEqual(['저장하지 않은 편집이 있습니다', '임시저장 전']);
+    store.hold();
+    await wait(2_000);
+    expect(lines()).toEqual(['저장하지 않은 편집이 있습니다', '임시저장하는 중']);
+    expect(isOff(saveButton())).toBe(false);
+    store.release();
+    await wait(0);
+    expect(lines()[1]).toMatch(/^임시저장함 .*14:05$/);
+    expect(store.writes()).toEqual(['draft 새 제목 @3']);
+
+    fireEvent.click(saveButton());
+    await wait(0);
+    expect(lines()).toHaveLength(1);
+    expect(lines()[0]).toMatch(/^저장함 .*14:05$/);
+    // Until the next edit.
+    typeTitle('또');
+    expect(lines()).toEqual(['저장하지 않은 편집이 있습니다', '임시저장 전']);
+  });
+
+  it('tells a failed draft in a live region of its own', async () => {
+    const store = serveStore();
+    await openEditor();
+    holdClock();
+    store.troubles.push(500);
+    typeTitle('새 제목');
+    await wait(2_000);
+
+    const failed = screen.getByText('임시저장하지 못했습니다. 10초 뒤 다시 합니다');
+    expect(failed.getAttribute('aria-live')).toBe('polite');
+    expect(failed.className).toBe('draft-failed');
+  });
+
+  it('opens the draft, says so, and goes back to the saved content, kept at once', async () => {
+    const store = serveStore(DRAFTED);
+    await openEditor();
+    const title = () => screen.getByRole('textbox', { name: '택틱 제목' }) as HTMLInputElement;
+    expect(title().value).toBe('초안 제목');
+    expect(lines()[0]).toBe('저장하지 않은 편집이 있습니다');
+    expect(lines()[1]).toMatch(/^임시저장함 .*14:05$/);
+    expect(screen.getByText(/임시저장본을 열었습니다/).textContent).toMatch(
+      /^임시저장본을 열었습니다\(.*14:05\)\. 저장된 내용과 다릅니다\./,
+    );
+    expect(store.writes()).toEqual([]);
+
+    fireEvent.click(screen.getByRole('button', { name: '저장된 내용으로 되돌리기' }));
+    const dialog = screen.getByRole('dialog', { name: '저장된 내용으로 되돌릴까요?' });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole('button', { name: '되돌리기' }));
+      await settle();
+    });
+
+    expect(title().value).toBe('시험 택틱');
+    expect(screen.getByText('저장된 내용으로 되돌렸습니다.')).toBeTruthy();
+    expect(screen.queryByText(/임시저장본을 열었습니다/)).toBeNull();
+    expect(lines()).toEqual([]);
+    // At once, without the 2 seconds.
+    expect(store.writes()).toEqual(['draft 시험 택틱 @3']);
+    expect(document.activeElement).toBe(saveButton());
+  });
+
+  it('opens the saved content when the draft does not read, and keeps the draft until an edit', async () => {
+    const store = serveStore({ draft: { v: 9 } as never, draftSavedAt: DRAFT_AT });
+    await openEditor();
+
+    expect(screen.getByText(/임시저장본을 열 수 없어 저장된 내용을 열었습니다/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '저장된 내용으로 되돌리기' })).toBeNull();
+    holdClock();
+    await wait(60_000);
+    expect(store.writes()).toEqual([]);
+    typeTitle('새 제목');
+    await wait(2_000);
+    expect(store.writes()).toEqual(['draft 새 제목 @3']);
+  });
+
+  it('shows someone else’s write without taking the focus from the person typing', async () => {
+    const store = serveStore();
+    await openEditor();
+    holdClock();
+    store.row.revision = 9;
+    store.row.tactic = { ...store.row.tactic, title: '다른 탭의 저장' };
+    const title = screen.getByRole('textbox', { name: '택틱 제목' });
+    title.focus();
+    typeTitle('새 제목');
+    await wait(2_000);
+
+    expect(screen.getByText('다른 곳에서 먼저 저장했습니다.')).toBeTruthy();
+    expect(screen.getByText('임시저장을 멈췄습니다')).toBeTruthy();
+    expect(document.activeElement).toBe(title);
+  });
+
+  it.each([
+    ['refused (400)', { status: 400, code: 'tacticRejected', errors: [] }],
+    ['refused for a conflict', { status: 409, code: 'revisionConflict' }],
+  ])('leaves the focus where the person went while a save was %s', async (_, trouble) => {
+    const store = serveStore();
+    await openEditor();
+    holdClock();
+    typeTitle('새 제목');
+    store.hold();
+    store.troubles.push(trouble);
+    // A conflict is someone else's: the check after it finds another title.
+    store.row.tactic = { ...store.row.tactic, title: '다른 탭의 저장' };
+    saveButton().focus();
+    fireEvent.click(saveButton());
+    await wait(0);
+    const title = screen.getByRole('textbox', { name: '택틱 제목' });
+    title.focus();
+    store.release();
+    await wait(0);
+
+    expect(document.querySelector('.editor-panel, .conflict-panel')).not.toBeNull();
+    expect(document.activeElement).toBe(title);
+  });
+
+  it('keeps the delete window and says to press again when another write is in the way', async () => {
+    const store = serveStore();
+    await openEditor();
+    holdClock();
+    store.troubles.push('lost');
+    typeTitle('잃은 초안');
+    await wait(2_000);
+    typeTitle('다음');
+    store.readTroubles.push('offline');
+    await wait(10_000);
+    expect(screen.getByText(/서버와 맞추지 못했습니다/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: '이 택틱 지우기' }));
+    const dialog = screen.getByRole('dialog', { name: '택틱 지우기' });
+    store.hold();
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole('button', { name: '지우기' }));
+    });
+    await wait(0);
+
+    expect(within(dialog).getByRole('alert').textContent).toBe(
+      '다른 쓰기와 겹쳐 지우지 못했습니다. 다시 눌러 주세요.',
+    );
+    expect(store.writes()).not.toContain('delete');
+    expect(store.row.deleted).toBe(false);
+  });
+
+  it('asks to leave with the time of the draft that holds the edits', async () => {
+    serveStore(DRAFTED);
+    const router = await openEditor();
+    await act(() => router.navigate('/'));
+
+    const dialog = screen.getByRole('dialog', { name: '편집기를 떠날까요?' });
+    expect(dialog.querySelector('.dialog-body')?.textContent).toMatch(
+      /^저장하지 않은 편집이 있습니다\. 임시저장본\(.*14:05\)은 남아, 다음에 열면 이어서 고칠 수 있습니다\. 읽기 화면에는 저장해야 보입니다\.$/,
+    );
+    const buttons = within(dialog).getAllByRole('button');
+    expect(buttons.map((each) => [each.textContent, each.className])).toEqual([
+      ['계속 편집', 'tool-button dialog-cancel'],
+      ['떠나기', 'primary-button'],
+    ]);
+    expect(document.activeElement).toBe(buttons[0]);
+  });
+
+  it('sends the draft as it asks to leave, and warns when it cannot be kept', async () => {
+    const store = serveStore();
+    const router = await openEditor();
+    store.troubles.push('offline');
+    typeTitle('새 제목');
+    await act(async () => {
+      await router.navigate('/');
+      await settle();
+    });
+
+    expect(store.writes()).toEqual(['draft 새 제목 @3']);
+    const dialog = screen.getByRole('dialog', { name: '편집기를 떠날까요?' });
+    expect(within(dialog).getByText(/임시저장하지 못한 편집은 사라집니다/)).toBeTruthy();
+    const buttons = within(dialog).getAllByRole('button');
+    expect(buttons.map((each) => [each.textContent, each.className])).toEqual([
+      ['떠나기', 'tool-button danger'],
+      ['계속 편집', 'primary-button dialog-cancel'],
+    ]);
+    expect(document.activeElement).toBe(buttons[1]);
+  });
+});
+
+// Plan step 9, section 6, test 8: the spec window (direction.md 5.8 "스펙 창").
+describe('EditorPage: the spec window', () => {
+  const OPENER = '시험학생일 스펙 고치기';
+  const opener = () => screen.getByRole('button', { name: OPENER });
+  const window_ = () => screen.getByRole('dialog', { name: '시험학생일 스펙' });
+  const field = (name: string) =>
+    within(window_()).getByRole('textbox', { name }) as HTMLInputElement;
+  const radio = (group: string, name: string) =>
+    within(within(window_()).getByRole('group', { name: group })).getByRole('radio', {
+      name,
+    }) as HTMLInputElement;
+  const enter = (name: string, value: string) =>
+    fireEvent.change(field(name), { target: { value } });
+  const close = () => fireEvent.click(within(window_()).getByRole('button', { name: '닫기' }));
+  /** The first member's spec in the body of the last PUT. */
+  const sentSpec = (sent: Sent[]) => {
+    const body = puts(sent).at(-1)?.body as { tactic: { document: TacticDocument } };
+    return body.tactic.document.parties[0].members[0];
+  };
+
+  async function openWindow(routes: Parameters<typeof editServer>[0] = {}) {
+    const { sent } = serveExample(routes);
+    await openEditor();
+    fireEvent.click(opener());
+    return sent;
+  }
+
+  it('opens from the student’s pill with the values there, and gives the focus back', async () => {
+    serveExample();
+    await openEditor();
+    expect(opener().getAttribute('aria-haspopup')).toBe('dialog');
+    expect(opener().textContent).toContain('5성 · 전무 3');
+
+    fireEvent.click(opener());
+    expect(within(window_()).getByText(/모두 비워 둘 수 있습니다/)).toBeTruthy();
+    expect(radio('성급', '5성').checked).toBe(true);
+    expect(document.activeElement).toBe(radio('성급', '5성'));
+    expect(radio('전용무기', '3성').checked).toBe(true);
+    expect(radio('애용품', '고르지 않음').checked).toBe(true);
+    expect(field('EX 1~5').value).toBe('5');
+    expect(field('강화 1~10').value).toBe('');
+    expect(screen.queryByText('저장하지 않은 편집이 있습니다')).toBeNull();
+
+    close();
+    await act(() => settle());
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(opener());
+  });
+
+  it('puts each value in at once and sends it with the save, empty ones left out', async () => {
+    const sent = await openWindow();
+    fireEvent.click(radio('전용무기', '4성'));
+    fireEvent.click(radio('성급', '고르지 않음'));
+    enter('전용무기 레벨 1~60', '60');
+    enter('EX 1~5', '');
+    enter('최대 체력 0~25', '0');
+    expect(screen.getByText('저장하지 않은 편집이 있습니다')).toBeTruthy();
+    expect(opener().textContent).toContain('전무 4');
+    close();
+    await act(async () => {
+      fireEvent.click(saveButton());
+      await settle();
+    });
+
+    expect(sentSpec(sent).spec).toEqual({
+      weaponStar: 4,
+      weaponLevel: 60,
+      skills: { basic: 10 },
+      potential: { maxHp: 0 },
+    });
+  });
+
+  it('clears the whole spec, says so, and sends the member without one', async () => {
+    const sent = await openWindow();
+    enter('인연 랭크 1~100', '1x');
+    fireEvent.click(within(window_()).getByRole('button', { name: '스펙 모두 지우기' }));
+    expect(within(window_()).getByText('스펙을 모두 지웠습니다.')).toBeTruthy();
+    expect(radio('성급', '고르지 않음').checked).toBe(true);
+    expect(field('EX 1~5').value).toBe('');
+    expect(field('인연 랭크 1~100').value).toBe('');
+    close();
+    await act(async () => {
+      fireEvent.click(saveButton());
+      await settle();
+    });
+
+    expect('spec' in sentSpec(sent)).toBe(false);
+  });
+
+  it('says why at a value out of range, counts it and goes back to it', async () => {
+    await openWindow();
+    enter('EX 1~5', '6');
+    const ex = field('EX 1~5');
+    expect(ex.getAttribute('aria-invalid')).toBe('true');
+    const described = ex.getAttribute('aria-describedby') ?? '';
+    expect(document.getElementById(described)?.textContent).toBe('EX 스킬은 5까지입니다.');
+    enter('기본 1~10', 'ten');
+    expect(within(window_()).getByText('숫자만 적어 주세요.')).toBeTruthy();
+    enter('기본 1~10', '10');
+    close();
+    await act(() => settle());
+    // Under the student's line it says whose.
+    expect(screen.getByText('시험학생일 스펙: EX 스킬은 5까지입니다.')).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: '고칠 곳 1곳' }));
+      await settle();
+    });
+    expect(document.activeElement).toBe(field('EX 1~5'));
+    enter('EX 1~5', '5');
+    expect(screen.queryByRole('button', { name: /^고칠 곳/ })).toBeNull();
+  });
+
+  it('writes the equipment from the front, and keeps the rest while a number is retyped', async () => {
+    const sent = await openWindow();
+    const two = () => field('2칸 1~10');
+    expect(two().getAttribute('aria-disabled')).toBe('true');
+    expect(two().readOnly).toBe(true);
+    expect(document.getElementById(two().getAttribute('aria-describedby') ?? '')?.textContent).toBe(
+      '1칸을 먼저 적으세요.',
+    );
+    enter('1칸 1~10', '9');
+    enter('2칸 1~10', '8');
+    enter('3칸 1~10', '7');
+    expect(two().getAttribute('aria-disabled')).toBeNull();
+
+    // Emptied and typed again before the field is left: the others stay.
+    enter('1칸 1~10', '');
+    expect(two().getAttribute('aria-disabled')).toBe('true');
+    expect(two().value).toBe('8');
+    enter('1칸 1~10', '10');
+    fireEvent.blur(field('1칸 1~10'));
+    expect(field('3칸 1~10').value).toBe('7');
+
+    // Left empty: the slots behind go, and it is said.
+    enter('1칸 1~10', '');
+    fireEvent.blur(field('1칸 1~10'));
+    expect(within(window_()).getByText('2칸, 3칸도 비웠습니다.')).toBeTruthy();
+    expect(two().value).toBe('');
+    expect(field('3칸 1~10').value).toBe('');
+
+    // Closed with an emptied slot not left yet: the same.
+    enter('1칸 1~10', '9');
+    enter('2칸 1~10', '8');
+    enter('1칸 1~10', '');
+    close();
+    await act(async () => {
+      fireEvent.click(saveButton());
+      await settle();
+    });
+    expect(sentSpec(sent).spec).not.toHaveProperty('equipmentTiers');
+    expect(screen.getByText('2칸도 비웠습니다.')).toBeTruthy();
+  });
+
+  it('opens the window of a value the server refused, until it is changed', async () => {
+    await openWindow({
+      [PUT]: () =>
+        rejection(400, {
+          code: 'tacticRejected',
+          errors: [
+            {
+              path: '/tactic/document/parties/0/members/0/spec/skills/ex',
+              reason: 'numberOutOfRange',
+            },
+          ],
+        }),
+    });
+    // In range here, refused there: as a server with a lower ceiling would.
+    enter('EX 1~5', '4');
+    close();
+    await act(async () => {
+      fireEvent.click(saveButton());
+      await settle();
+    });
+    expect(screen.getByText(/1파티 · 구성원 스펙:/)).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: '고칠 곳 1곳' }));
+      await settle();
+    });
+    expect(document.activeElement).toBe(field('EX 1~5'));
+    expect(field('EX 1~5').getAttribute('aria-invalid')).toBe('true');
+    enter('EX 1~5', '3');
+    expect(field('EX 1~5').getAttribute('aria-invalid')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^고칠 곳/ })).toBeNull();
+  });
+});
+
+describe('EditorPage: the share window', () => {
+  const PATCH = 'PATCH /api/v1/tactics/T1/visibility';
+
+  it('sits before 미리보기 and opens the share window of the saved content', async () => {
+    serveExample({ [PATCH]: () => Response.json({ visibility: 'public', publishedAt: null }) });
+    await openEditor();
+
+    const actions = screen.getByRole('button', { name: '저장' }).parentElement as HTMLElement;
+    expect(
+      within(actions)
+        .getAllByRole('button')
+        .map((each) => each.textContent),
+    ).toEqual(['공유', '미리보기 (새 창에서 열림)', '저장']);
+    fireEvent.click(screen.getByRole('button', { name: '공유' }));
+    const dialog = screen.getByRole('dialog', { name: '공유' });
+    expect(
+      (within(dialog).getByRole('radio', { name: /^비공개/ }) as HTMLInputElement).checked,
+    ).toBe(true);
+    expect(within(dialog).queryByText(/저장하지 않은 편집이 있습니다/)).toBeNull();
+
+    fireEvent.click(within(dialog).getByRole('radio', { name: /^전체 공개/ }));
+    fireEvent.click(within(dialog).getByRole('button', { name: '바꾸기' }));
+    expect(await within(dialog).findByText('전체 공개로 바꿨습니다.')).toBeTruthy();
+  });
+
+  it('says that the saved content goes public, and judges by it, while edits are not saved', async () => {
+    serveExample();
+    await openEditor();
+
+    typeTitle('');
+    fireEvent.click(screen.getByRole('button', { name: '공유' }));
+    const dialog = screen.getByRole('dialog', { name: '공유' });
+    expect(
+      within(dialog).getByText('저장하지 않은 편집이 있습니다. 저장된 내용이 공개됩니다.'),
+    ).toBeTruthy();
+    // The saved title is there: the server would let it go public.
+    expect(
+      within(dialog)
+        .getByRole('radio', { name: /^전체 공개/ })
+        .getAttribute('aria-disabled'),
+    ).toBeNull();
+  });
+
+  it('sends the share after the save on its way', async () => {
+    const save = heldAnswer();
+    const server = serveExample({
+      [PUT]: save.answer,
+      [PATCH]: () => Response.json({ visibility: 'link', publishedAt: null }),
+    });
+    await openEditor();
+
+    typeTitle('새 제목');
+    fireEvent.click(saveButton());
+    fireEvent.click(screen.getByRole('button', { name: '공유' }));
+    const dialog = screen.getByRole('dialog', { name: '공유' });
+    fireEvent.click(within(dialog).getByRole('radio', { name: /^링크 공유/ }));
+    fireEvent.click(within(dialog).getByRole('button', { name: '바꾸기' }));
+    await act(() => settle());
+    expect(server.requests()).not.toContain(PATCH);
+
+    await act(async () => {
+      save.release(Response.json({ revision: 4, updatedAt: '2026-11-28T02:00:00Z' }));
+      await settle();
+    });
+    const writes = server.requests().filter((each) => !each.startsWith('GET'));
+    expect(writes.indexOf(PATCH)).toBeGreaterThan(writes.indexOf(PUT));
+    expect(await within(dialog).findByText('링크 공유로 바꿨습니다.')).toBeTruthy();
+  });
+});

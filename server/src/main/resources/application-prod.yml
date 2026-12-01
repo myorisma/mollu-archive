@@ -1,0 +1,35 @@
+# The production server (the private operations guide). systemd sets SPRING_PROFILES_ACTIVE=prod and
+# passes DB_* from /etc/mollu/mollu.env.
+server:
+  # Caddy in front terminates HTTPS. The app is reachable only from the same machine.
+  address: 127.0.0.1
+  port: 8080
+  # Trust X-Forwarded-* from Caddy, so redirects and OAuth callbacks use https and the real host.
+  forward-headers-strategy: native
+  shutdown: graceful
+  servlet:
+    session:
+      cookie:
+        # The session cookie only travels over HTTPS (spec 10, step 5, caution 4).
+        secure: true
+
+mollu:
+  auth:
+    # Google sign-in and the admin must be set (GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET,
+    # ADMIN_PROVIDER, ADMIN_SUBJECT from /etc/mollu/mollu.env), and no test-only address may be.
+    required: true
+
+# The API document is a development tool. The generated types are in the repository.
+springdoc:
+  api-docs:
+    enabled: false
+
+logging:
+  file:
+    # The CloudWatch agent ships this file. journald keeps the console output as well.
+    name: /var/log/mollu/app.log
+  logback:
+    rollingpolicy:
+      max-file-size: 20MB
+      max-history: 7
+      total-size-cap: 200MB

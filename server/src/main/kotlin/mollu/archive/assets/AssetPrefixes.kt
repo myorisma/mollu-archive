@@ -1,0 +1,81 @@
+package mollu.archive.assets
+
+/**
+ * The key prefixes the server may write, one per kind of asset, with the `Content-Type` each one
+ * allows (plan step 4, section 3). A new kind comes in as one more entry here and one more line in
+ * Terraform's `local.asset_writer_prefixes`; the IAM write permission, the takedown scope and the
+ * CDN invalidation path all follow the prefix.
+ *
+ * `errors/` (the CDN's 404 body) is written by Terraform only, so it is not here and [AssetStore.put]
+ * refuses it.
+ */
+object AssetPrefixes {
+    /** Student face icons, copied from SchaleDB (step 4). */
+    const val STUDENT_ICON = "students/icon/"
+
+    /** Students' upper-body pictures, copied from SchaleDB and not shown yet (step 4b). */
+    const val STUDENT_COLLECTION = "students/collection/"
+
+    /** Students' full-body pictures, copied from SchaleDB and not shown yet (step 4b). */
+    const val STUDENT_PORTRAIT = "students/portrait/"
+
+    /** The terrain icons, copied from SchaleDB (step 11d). PNG. */
+    const val UI_TERRAIN = "ui/terrain/"
+
+    /** The attack and defense type icons, copied from SchaleDB (step 11d). PNG. */
+    const val UI_TYPE = "ui/type/"
+
+    /**
+     * The striker and special lettering (step 11d, spec 11.1). PNG. Written only by the upload a person
+     * runs ([ClassImageUpload]); the server role may only read and list it (Terraform's
+     * `local.asset_read_only_prefixes`).
+     */
+    const val UI_CLASS = "ui/class/"
+
+    /**
+     * The boss banners (step 11e, spec 11.1). PNG. Written only by the upload a person runs
+     * ([BossBannerUpload]); the server role may only read and list it (Terraform's
+     * `local.asset_read_only_prefixes`).
+     */
+    const val BOSS_BANNER = "bosses/banner/"
+
+    /**
+     * Allowed types per prefix: the student pictures are WebP, the UI pictures (step 11d) and
+     * the boss banners (step 11e) PNG. Only images that cannot run code: no HTML, no SVG. Revisit this list together with the
+     * CDN's Content-Security-Policy before adding a type such as SVG.
+     */
+    val contentTypes: Map<String, Set<String>> =
+        mapOf(
+            STUDENT_ICON to setOf("image/webp"),
+            STUDENT_COLLECTION to setOf("image/webp"),
+            STUDENT_PORTRAIT to setOf("image/webp"),
+            UI_TERRAIN to setOf("image/png"),
+            UI_TYPE to setOf("image/png"),
+            UI_CLASS to setOf("image/png"),
+            BOSS_BANNER to setOf("image/png"),
+        )
+
+    /** The writable prefix [key] falls under, or null. */
+    fun prefixOf(key: String): String? = contentTypes.keys.firstOrNull { key.startsWith(it) }
+
+    /** Throws [AssetStoreException] unless [key]'s prefix allows exactly [contentType]. */
+    fun checkContentType(
+        key: String,
+        contentType: String,
+    ) {
+        val prefix =
+            prefixOf(key)
+                ?: throw AssetStoreException(
+                    "no asset may be written under \"${key.take(MAX_QUOTED)}\": unknown prefix",
+                )
+        val allowed = contentTypes.getValue(prefix)
+        if (contentType !in allowed) {
+            throw AssetStoreException(
+                "Content-Type \"${contentType.take(MAX_QUOTED)}\" is not allowed under $prefix (allowed: " +
+                    "${allowed.joinToString()})",
+            )
+        }
+    }
+
+    private const val MAX_QUOTED = 200
+}

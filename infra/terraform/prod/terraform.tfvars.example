@@ -1,0 +1,16 @@
+# Copy to terraform.tfvars (git ignores it) and fill in.
+alert_email = "you@example.com"
+
+# GitHub OIDC subject prefix of the repository that deploys (variables.tf).
+github_oidc_subject_prefix = "repo:OWNER@0000000/REPO@0000000000"
+
+# Leave empty until the domain is bought. Then set it and apply again.
+domain_name = ""
+acme_email  = ""
+
+# instance_type      = "t4g.small"
+# monthly_budget_usd = 22
+
+# Asset CDN alarms (monitoring.tf).
+# asset_alarm_requests_per_hour = 200000
+# asset_alarm_gb_per_day        = 30

@@ -1,0 +1,114 @@
+import { type ReactNode, type RefObject, useEffect, useId, useRef } from 'react';
+
+/**
+ * A modal window (direction.md 5.8 "창"): a `<dialog>` opened with showModal, so the page behind it
+ * is inert and Esc closes it. The caller renders it only while it is open, and [onClose] is how it
+ * goes (Esc, "취소", or a choice made inside). The focus goes to the element [initialFocus] finds,
+ * or to the dialog's first control, and back when it closes: to [returnFocus] when the caller
+ * names the button that opened it, else to the element that had the focus before. WebKit does not
+ * focus a button that is clicked, so for a mouse press "before" is the body there.
+ *
+ * jsdom has no showModal: there the `open` attribute alone shows it.
+ */
+export function Dialog({
+  title,
+  onClose,
+  children,
+  className,
+  initialFocus,
+  returnFocus,
+}: {
+  title: ReactNode;
+  onClose: () => void;
+  children: ReactNode;
+  className?: string;
+  /** A selector inside the dialog for the element that takes the focus first. */
+  initialFocus?: string;
+  /** The button that opened the window, which takes the focus back when it closes. */
+  returnFocus?: RefObject<HTMLElement | null>;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  // The close handler changes with every render of the caller; the effect below runs once.
+  const close = useRef(onClose);
+  close.current = onClose;
+  const back = useRef(returnFocus);
+  back.current = returnFocus;
+
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (typeof dialog.showModal === 'function') {
+      if (!dialog.open) dialog.showModal();
+    } else {
+      dialog.setAttribute('open', '');
+    }
+    const first =
+      (initialFocus ? dialog.querySelector<HTMLElement>(initialFocus) : null) ??
+      dialog.querySelector<HTMLElement>('input, select, textarea, button');
+    first?.focus();
+    const onCancel = (event: Event) => {
+      event.preventDefault();
+      close.current();
+    };
+    dialog.addEventListener('cancel', onCancel);
+    return () => {
+      dialog.removeEventListener('cancel', onCancel);
+      if (typeof dialog.close === 'function' && dialog.open) dialog.close();
+      // The opener may be gone (a slot that got its student): the caller moves the focus then.
+      const named = back.current?.current;
+      if (named?.isConnected) named.focus();
+      else if (opener?.isConnected) opener.focus();
+    };
+  }, [initialFocus]);
+
+  return (
+    <dialog
+      ref={ref}
+      className={className ? `dialog ${className}` : 'dialog'}
+      aria-labelledby={titleId}
+    >
+      <h2 id={titleId} className="dialog-title">
+        {title}
+      </h2>
+      {children}
+    </dialog>
+  );
+}
+
+/** A yes-or-no window: a sentence, the action's button and "취소". */
+export function ConfirmDialog({
+  title,
+  children,
+  confirm,
+  danger = false,
+  onConfirm,
+  onCancel,
+}: {
+  title: string;
+  children: ReactNode;
+  /** The button's words: what pressing it does ("지우기", "나가기"). */
+  confirm: string;
+  danger?: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <Dialog title={title} onClose={onCancel} initialFocus=".dialog-cancel">
+      <div className="dialog-body">{children}</div>
+      <p className="dialog-actions">
+        <button
+          type="button"
+          className={danger ? 'tool-button danger' : 'button'}
+          onClick={onConfirm}
+        >
+          {confirm}
+        </button>
+        <button type="button" className="button dialog-cancel" onClick={onCancel}>
+          취소
+        </button>
+      </p>
+    </Dialog>
+  );
+}

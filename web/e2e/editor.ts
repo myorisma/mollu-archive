@@ -1,0 +1,334 @@
+import AxeBuilder from '@axe-core/playwright';
+import { type BrowserContext, expect, type Locator, type Page, test } from '@playwright/test';
+import { csrfToken } from './accounts';
+import { EDITOR_BASICS_DOCUMENT, LONG_DESCRIPTION, LONG_TITLE, READ_BOSS } from './tactics';
+
+// What the editor's browser tests (e2e/editor.spec.ts) and the screenshots (e2e/screens.spec.ts)
+// share: tactics of the logged-in member made through the API, the preview window, and a few
+// looks at the page. Every tactic made here goes with its member (resetAccounts, on delete
+// cascade); the seeded ones are not touched.
+
+/** The boss conditions of the run's one boss (e2e/tactics.ts). */
+const CONDITIONS = {
+  bossKey: READ_BOSS.key,
+  content: 'total_assault',
+  terrain: READ_BOSS.terrain,
+  armorType: READ_BOSS.armorType,
+  difficulty: 'insane',
+};
+
+/** One party with a striker who has a face, one without, and a special; no card. */
+export const SMALL_DOCUMENT = {
+  schemaVersion: 1,
+  parties: [
+    {
+      members: [
+        { slot: 'striker1', studentId: 10001, assist: false },
+        { slot: 'striker2', studentId: 9001, assist: false },
+        { slot: 'special1', studentId: 20001, assist: false },
+      ],
+      startSkills: [10001, 20001],
+      steps: [],
+    },
+  ],
+};
+
+/**
+ * A tactic with much to draw, for the widths and axe: the read screen's editor-basics party (V6
+ * blocks, both forms) and a second one with two students of one name, an assist, a divider, long
+ * written-in words, a variant and a memo.
+ */
+export const BUSY_TACTIC = {
+  title: LONG_TITLE,
+  description: LONG_DESCRIPTION,
+  videoUrl: 'https://www.youtube.com/watch?v=e2e-editor',
+  score: 41_235_120,
+  clearTimeMs: 185_250,
+  document: {
+    schemaVersion: 1,
+    parties: [
+      ...JSON.parse(EDITOR_BASICS_DOCUMENT).parties,
+      {
+        name: '둘째 파티 이름이 조금 긴 편',
+        members: [
+          { slot: 'striker1', studentId: 10002, assist: false },
+          { slot: 'striker2', studentId: 10003, assist: false },
+          { slot: 'striker3', studentId: 10001, assist: true },
+          { slot: 'special1', studentId: 20002, assist: false },
+        ],
+        startSkills: [10002],
+        startHp: { unit: 'man', value: 6000 },
+        steps: [
+          {
+            kind: 'card',
+            id: 'busy-s1',
+            timing: { type: 'timeRemaining', value: '03:30.000' },
+            blocks: [
+              {
+                type: 'ex',
+                id: 'busy-b1',
+                studentId: 10002,
+                variant: '변형 이름',
+                target: { kind: 'custom', label: '왼쪽에 있는 컨트롤러' },
+              },
+              { type: 'custom', id: 'busy-b2', label: '목록에 없어서 직접 적은 긴 블록 글' },
+              {
+                type: 'basic',
+                id: 'busy-b3',
+                studentId: 10003,
+                target: { kind: 'student', studentId: 10001 },
+              },
+              { type: 'gimmick', id: 'busy-b4', gimmickId: 1 },
+            ],
+            memo: '치명타가 안 뜨면 다시 시작한다. '.repeat(4),
+          },
+          { kind: 'divider', id: 'busy-s2', label: '2페이즈' },
+          { kind: 'card', id: 'busy-s3', timing: { type: 'none' }, blocks: [] },
+        ],
+      },
+    ],
+  },
+};
+
+/** The fields of a saved tactic that [createTactic] takes. */
+export type TacticFields = Partial<
+  Omit<typeof BUSY_TACTIC, 'document' | 'videoUrl' | 'score' | 'clearTimeMs'>
+> & {
+  videoUrl?: string | null;
+  score?: number | null;
+  clearTimeMs?: number | null;
+  document?: unknown;
+};
+
+/**
+ * A private tactic of the member logged in on [page], made and saved through the API (the editor
+ * itself is what the tests then drive). Returns its public id.
+ */
+export async function createTactic(
+  context: BrowserContext,
+  page: Page,
+  fields: TacticFields = {},
+): Promise<string> {
+  const headers = { 'X-XSRF-TOKEN': await csrfToken(context, page) };
+  const made = await page.request.post('/api/v1/tactics', { headers, data: CONDITIONS });
+  expect(made.status(), await made.text()).toBe(201);
+  const { publicId, revision } = (await made.json()) as { publicId: string; revision: number };
+  const saved = await page.request.put(`/api/v1/tactics/${publicId}`, {
+    headers,
+    data: {
+      revision,
+      tactic: {
+        ...CONDITIONS,
+        title: '편집할 택틱',
+        description: '',
+        seasonId: null,
+        videoUrl: null,
+        originalAuthor: null,
+        score: null,
+        clearTimeMs: null,
+        document: SMALL_DOCUMENT,
+        ...fields,
+      },
+    },
+  });
+  expect(saved.status(), await saved.text()).toBe(200);
+  return publicId;
+}
+
+/**
+ * Picks [name] in the boss picker (step 11e, direction.md 20) inside [scope], as a person does: opens
+ * the box and presses the row.
+ */
+export async function pickBoss(scope: Page | Locator, name: string): Promise<void> {
+  await scope.getByRole('combobox', { name: '보스' }).click();
+  await scope.getByRole('option', { name, exact: true }).click();
+  await expect(scope.getByRole('combobox', { name: '보스' })).toContainText(name);
+}
+
+export const editPath = (publicId: string) => `/tactics/${publicId}/edit`;
+
+export const titleBox = (page: Page) => page.getByRole('textbox', { name: '택틱 제목' });
+
+/** Opens the editor of a tactic and waits until it is there. */
+export async function openEditor(page: Page, publicId: string): Promise<void> {
+  await page.goto(editPath(publicId));
+  await expect(titleBox(page)).toBeVisible();
+}
+
+/** Presses "미리보기" and gives the popup window it opens. */
+export async function openPreview(page: Page): Promise<Page> {
+  const popup = page.waitForEvent('popup');
+  await page.getByRole('button', { name: /^미리보기/ }).click();
+  return popup;
+}
+
+/** The search box of a student picker (direction.md 5.8 "학생 고르기 창(검색)"). */
+export const pickerSearch = (picker: Locator) =>
+  picker.getByRole('combobox', { name: '이름으로 찾기' });
+
+/**
+ * The found row of [name] in a student picker, after typing the name: the picker lists no one
+ * before a name is typed. A name that starts the row's name comes first, so the first is it.
+ */
+export async function findStudent(picker: Locator, name: string): Promise<Locator> {
+  await pickerSearch(picker).fill(name);
+  return picker.getByRole('option', { name: new RegExp(`^${escapeRegExp(name)}`) }).first();
+}
+
+/** Types [name] in a student picker and presses its row. */
+export async function pickStudent(picker: Locator, name: string): Promise<void> {
+  await (await findStudent(picker, name)).click();
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** That an image is really drawn: loaded, with picture data (a broken one has no width). */
+export async function expectDrawn(image: Locator): Promise<void> {
+  await expect(image).toBeVisible();
+  await expect
+    .poll(() =>
+      image.evaluate((element: HTMLImageElement) => (element.complete ? element.naturalWidth : 0)),
+    )
+    .toBeGreaterThan(0);
+}
+
+/**
+ * Where the drawn text of [element] goes on to a new line, one "before|after" per break: the
+ * character before the break, with any space the line end swallowed, then the first character of
+ * the new line (direction.md 3.4 "긴 글자 줄바꿈 규칙"). Text only a screen reader says
+ * (.visually-hidden) is left out.
+ */
+export async function lineBreaks(element: Locator): Promise<string[]> {
+  return element.evaluate((root) => {
+    let text = '';
+    const drawn: { at: number; top: number; height: number }[] = [];
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (node.parentElement?.closest('.visually-hidden')) continue;
+      const value = node.textContent ?? '';
+      for (let index = 0; index < value.length; index++) {
+        const range = document.createRange();
+        range.setStart(node, index);
+        range.setEnd(node, index + 1);
+        // A space at the end of a line may draw nothing: it stays in the text, not in the lines.
+        const box = [...range.getClientRects()].find((rect) => rect.width > 0);
+        if (box) drawn.push({ at: text.length + index, top: box.top, height: box.height });
+      }
+      text += value;
+    }
+    const breaks: string[] = [];
+    for (let index = 1; index < drawn.length; index++) {
+      const [before, after] = [drawn[index - 1], drawn[index]];
+      if (after.top - before.top > before.height / 2) {
+        breaks.push(`${text.slice(before.at, after.at)}|${text[after.at]}`);
+      }
+    }
+    return breaks;
+  });
+}
+
+/**
+ * That every line break of [element] is at a space or, in a student's name, before the variant.
+ * [lines], when given, is how many lines it takes; otherwise it takes two or more.
+ */
+export async function expectBreaksAtSpaces(element: Locator, lines?: number): Promise<void> {
+  const breaks = await lineBreaks(element);
+  if (lines === undefined) expect(breaks.length).toBeGreaterThan(0);
+  else expect(breaks).toHaveLength(lines - 1);
+  for (const at of breaks) expect(at, `a break inside a word: ${at}`).toMatch(/\s\||\|\(/);
+}
+
+/** The ARIA properties that give elements, which the Firefox of [hideAriaReflection] crashes on. */
+const ARIA_ELEMENT_PROPERTIES = [
+  'ariaActiveDescendantElement',
+  'ariaControlsElements',
+  'ariaDescribedByElements',
+  'ariaDetailsElements',
+  'ariaErrorMessageElements',
+  'ariaFlowToElements',
+  'ariaLabelledByElements',
+  'ariaOwnsElements',
+];
+
+/**
+ * The first Firefox major version with Mozilla bug 2090055 fixed. The workaround below was written
+ * against 159, the Firefox of Playwright 1.65.
+ */
+const FIREFOX_FIXED_MAJOR = 163;
+
+/** The major version of [page]'s browser, or null when it does not give one. */
+function majorVersion(page: Page): number | null {
+  const major = Number.parseInt(page.context().browser()?.version() ?? '', 10);
+  return Number.isNaN(major) ? null : major;
+}
+
+/**
+ * Call before axe runs in [page]. The Firefox of Playwright 1.65 (159.0) crashes the page when an
+ * element's `ariaLabelledByElements` (or another property of [ARIA_ELEMENT_PROPERTIES]) is read
+ * from two scripts' worlds: Playwright's own, by `getByRole` and the like, and the page's, by
+ * axe-core 4.14 (microsoft/playwright#43967, Mozilla bug 2090055). Without the properties in the
+ * page's world axe reads the `aria-*` attributes instead; the site sets no such reference from a
+ * script. Base version 159; the bug is fixed in 163. From 163 on nothing is deleted, and a warning
+ * says to remove this workaround.
+ */
+export async function hideAriaReflection(page: Page): Promise<void> {
+  if (page.context().browser()?.browserType().name() !== 'firefox') return;
+  const major = majorVersion(page);
+  if (major !== null && major >= FIREFOX_FIXED_MAJOR) {
+    const warning =
+      `Firefox ${major} has Mozilla bug 2090055 fixed: remove hideAriaReflection from ` +
+      'e2e/editor.ts (Mozilla bug 2090055).';
+    console.warn(warning);
+    test.info().annotations.push({ type: 'warning', description: warning });
+    return;
+  }
+  await page.evaluate((names) => {
+    for (const name of names)
+      delete (Element.prototype as unknown as Record<string, unknown>)[name];
+  }, ARIA_ELEMENT_PROPERTIES);
+}
+
+/** The serious and critical violations of the page as it is. */
+export async function seriousViolations(page: Page): Promise<string[]> {
+  await hideAriaReflection(page);
+  const results = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  return results.violations
+    .filter((rule) => rule.impact === 'serious' || rule.impact === 'critical')
+    .flatMap((rule) => rule.nodes.map((node) => `${rule.id}: ${node.target.join(' ')}`));
+}
+
+/**
+ * No horizontal overflow and no serious or critical violation, with the window [width] wide. An
+ * open window (a modal `<dialog>`, which the page's own width does not see) has to be within the
+ * page's width and not scroll sideways itself. [axe] false leaves the widths alone to be checked.
+ */
+export async function expectFits(
+  page: Page,
+  width: number,
+  what: string,
+  { axe = true }: { axe?: boolean } = {},
+): Promise<void> {
+  await page.setViewportSize({ width, height: 800 });
+  const widths = await page.evaluate(() => ({
+    scroll: document.documentElement.scrollWidth,
+    client: document.documentElement.clientWidth,
+    dialogs: [...document.querySelectorAll('dialog[open]')].map((dialog) => {
+      const box = dialog.getBoundingClientRect();
+      const outside = Math.max(0, -box.left, box.right - document.documentElement.clientWidth);
+      return { spare: dialog.scrollWidth - dialog.clientWidth, outside };
+    }),
+  }));
+  expect
+    .soft(widths.scroll, `${what} at ${width}px: no horizontal overflow`)
+    .toBeLessThanOrEqual(widths.client);
+  for (const dialog of widths.dialogs) {
+    expect.soft(dialog, `${what} at ${width}px: the window fits`).toEqual({ spare: 0, outside: 0 });
+  }
+  if (axe) {
+    expect.soft(await seriousViolations(page), `${what} at ${width}px: axe`).toEqual([]);
+  }
+}

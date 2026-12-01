@@ -1,0 +1,130 @@
+// Test support for the automatic draft's unit tests. Not part of the app.
+import type { TacticContent, TacticEditResponse } from '../api';
+import { fakeServer, type Sent } from './fakeServer';
+
+/** The time the fake server stamps its writes with. */
+export const STORED_AT = '2026-11-29T05:05:00Z';
+
+/**
+ * What happens to the next write: it lands but its answer is lost, it never lands and nothing
+ * answers, or the server answers with this status (and nothing lands).
+ */
+export type Trouble =
+  | 'lost'
+  | 'offline'
+  | number
+  | { status: number; code: string; errors?: object[] };
+
+/**
+ * A server that keeps one tactic as the real one does (spec 6.5): a draft or a save goes over the
+ * revision it names and raises it by one, a save empties the draft, and another revision is 409.
+ */
+export function tacticStore(tactic: TacticContent, path = '/api/v1/tactics/T1') {
+  const row = {
+    revision: 3,
+    tactic: structuredClone(tactic),
+    draft: null as unknown,
+    draftSavedAt: null as string | null,
+    deleted: false,
+  };
+  /** What the next writes meet, first first. */
+  const troubles: Trouble[] = [];
+  /** Answers held back: [release] lets them go. */
+  const held: (() => void)[] = [];
+  let holding = false;
+  /** What the next reads of the tactic to edit answer instead of the row. */
+  const readTroubles: (number | 'offline')[] = [];
+
+  const problem = (status: number, code: string, errors?: object[]) =>
+    new Response(JSON.stringify({ status, code, errors }), {
+      status,
+      headers: { 'Content-Type': 'application/problem+json' },
+    });
+
+  async function write(revision: number | null, apply: () => Response): Promise<Response> {
+    if (holding) await new Promise<void>((resolve) => held.push(resolve));
+    const trouble = troubles.shift();
+    if (trouble === 'offline') throw new TypeError('Failed to fetch');
+    if (typeof trouble === 'number') return new Response('', { status: trouble });
+    if (typeof trouble === 'object') return problem(trouble.status, trouble.code, trouble.errors);
+    if (revision !== null && revision !== row.revision) return problem(409, 'revisionConflict');
+    const answer = apply();
+    if (trouble === 'lost') throw new TypeError('Failed to fetch');
+    return answer;
+  }
+
+  /** The tactic to edit as it is now. */
+  const edit = (): TacticEditResponse => ({
+    publicId: 'T1',
+    revision: row.revision,
+    visibility: 'private',
+    hidden: false,
+    draft: row.draft as TacticEditResponse['draft'],
+    draftSavedAt: row.draftSavedAt,
+    tactic: structuredClone(row.tactic),
+  });
+
+  const server = fakeServer({
+    [`GET ${path}/edit`]: () => {
+      const trouble = readTroubles.shift();
+      if (trouble === 'offline') throw new TypeError('Failed to fetch');
+      if (trouble !== undefined) return new Response('', { status: trouble });
+      return Response.json(edit());
+    },
+    [`PUT ${path}/draft`]: (request: Sent) => {
+      const body = request.body as { revision: number; draft: unknown };
+      return write(body.revision, () => {
+        row.draft = body.draft;
+        row.draftSavedAt = STORED_AT;
+        row.revision += 1;
+        return Response.json({ revision: row.revision, draftSavedAt: STORED_AT });
+      });
+    },
+    [`PUT ${path}`]: (request: Sent) => {
+      const body = request.body as { revision: number; tactic: TacticContent };
+      return write(body.revision, () => {
+        row.tactic = body.tactic;
+        row.draft = null;
+        row.draftSavedAt = null;
+        row.revision += 1;
+        return Response.json({ revision: row.revision, updatedAt: STORED_AT });
+      });
+    },
+    [`DELETE ${path}`]: () =>
+      write(null, () => {
+        row.deleted = true;
+        return new Response(null, { status: 204 });
+      }),
+  });
+
+  return {
+    row,
+    edit,
+    troubles,
+    readTroubles,
+    sent: server.sent,
+    /** The writes sent so far: "draft", "save" or "delete" with the title and the revision. */
+    writes: () =>
+      server.sent
+        .filter((each) => each.method !== 'GET')
+        .map((each) => {
+          if (each.method === 'DELETE') return 'delete';
+          const body = each.body as {
+            revision: number;
+            draft?: { tactic: TacticContent };
+            tactic?: TacticContent;
+          };
+          return body.draft
+            ? `draft ${body.draft.tactic.title} @${body.revision}`
+            : `save ${body.tactic?.title} @${body.revision}`;
+        }),
+    reads: () => server.sent.filter((each) => each.url.endsWith('/edit')).length,
+    hold: () => {
+      holding = true;
+    },
+    release: () => {
+      holding = false;
+      for (const resolve of held.splice(0)) resolve();
+    },
+  };
+}

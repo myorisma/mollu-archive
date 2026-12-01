@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest';
+import { TacticNames, UNKNOWN_GIMMICK, UNKNOWN_STUDENT } from './names';
+
+describe('TacticNames', () => {
+  it('finds a student and a gimmick by id', () => {
+    const names = new TacticNames(
+      [{ id: 10001, name: '테스트학생', tacticRole: 'dealer', imageUrl: '/images/a.webp' }],
+      [{ id: 32, name: '시험 부위', playerAction: true, arrowBefore: true }],
+    );
+
+    expect(names.student(10001)).toEqual({
+      id: 10001,
+      name: '테스트학생',
+      role: null,
+      formNo: null,
+      label: '테스트학생',
+      imageUrl: '/images/a.webp',
+    });
+    expect(names.gimmick(32)).toEqual({
+      id: 32,
+      name: '시험 부위',
+      playerAction: true,
+      arrowBefore: true,
+    });
+  });
+
+  it('adds the tactic role only to students who share a name', () => {
+    const names = new TacticNames(
+      [
+        { id: 1, name: '호시노(무장)', tacticRole: 'tanker', imageUrl: null },
+        { id: 2, name: '호시노(무장)', tacticRole: 'dealer', imageUrl: null },
+        { id: 3, name: '아코', tacticRole: 'supporter', imageUrl: null },
+      ],
+      [],
+    );
+
+    expect(names.student(1).label).toBe('호시노(무장) · 탱커');
+    expect(names.student(2).label).toBe('호시노(무장) · 딜러');
+    expect(names.student(2).role).toBe('딜러');
+    expect(names.student(3).label).toBe('아코');
+  });
+
+  it('tells two forms apart by their number, and the role only what the number does not', () => {
+    const names = new TacticNames(
+      [
+        { id: 1, name: '호시노(무장)', tacticRole: 'tanker', imageUrl: null, formNo: 1 },
+        { id: 2, name: '호시노(무장)', tacticRole: 'dealer', imageUrl: null, formNo: 2 },
+        { id: 3, name: '같은이름', tacticRole: 'tanker', imageUrl: null, formNo: 1 },
+        { id: 4, name: '같은이름', tacticRole: 'dealer', imageUrl: null, formNo: 1 },
+        { id: 5, name: '아코', tacticRole: 'supporter', imageUrl: null, formNo: null },
+      ],
+      [],
+    );
+
+    expect(names.student(1)).toMatchObject({ formNo: 1, role: null, label: '호시노(무장) 폼 1' });
+    expect(names.student(2)).toMatchObject({ formNo: 2, role: null, label: '호시노(무장) 폼 2' });
+    expect(names.student(3).label).toBe('같은이름 폼 1 · 탱커');
+    expect(names.student(4).label).toBe('같은이름 폼 1 · 딜러');
+    expect(names.student(5)).toMatchObject({ formNo: null, label: '아코' });
+  });
+
+  it('stands in for what the response lacks', () => {
+    const names = new TacticNames([], []);
+
+    expect(names.student(9).name).toBe(UNKNOWN_STUDENT);
+    expect(names.student(9).imageUrl).toBeNull();
+    expect(names.gimmick(9)).toEqual({
+      id: 9,
+      name: UNKNOWN_GIMMICK,
+      playerAction: false,
+      arrowBefore: false,
+    });
+    expect(names.student(9).formNo).toBeNull();
+  });
+});

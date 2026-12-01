@@ -1,0 +1,95 @@
+import { describe, expect, it } from 'vitest';
+import { ApiError, type ErrorCode } from './api';
+import { codeMessage, errorMessage, hasCode } from './errorMessages';
+
+// Every code of the server, once: the type makes the list complete.
+const CODES: Record<ErrorCode, true> = {
+  unauthenticated: true,
+  forbidden: true,
+  csrf: true,
+  noPendingIdentity: true,
+  termsVersionChanged: true,
+  ageNotConfirmed: true,
+  invalidDisplayName: true,
+  signupClosed: true,
+  alreadyRegistered: true,
+  tacticNotFound: true,
+  tacticRejected: true,
+  draftRejected: true,
+  revisionConflict: true,
+  notAuthor: true,
+  invalidPage: true,
+  invalidFilter: true,
+  tacticHidden: true,
+};
+const codes = Object.keys(CODES) as ErrorCode[];
+
+describe('errorMessage', () => {
+  it.each(codes)('has a sentence of its own for %s', (code) => {
+    const message = errorMessage(new ApiError(400, code));
+
+    expect(message).toBe(codeMessage(code));
+    expect(message.trim()).not.toBe('');
+    expect(message).not.toContain('HTTP');
+  });
+
+  it('gives each code another sentence', () => {
+    expect(new Set(codes.map(codeMessage)).size).toBe(codes.length);
+  });
+
+  it.each([
+    ['noPendingIdentity', '로그인한 지 30분이 지났거나'],
+    ['alreadyRegistered', '이미 가입한 계정입니다'],
+    ['unauthenticated', '로그인이 풀렸습니다'],
+    ['signupClosed', '가입하는 사이에 가입이 닫혔습니다'],
+    ['tacticNotFound', '없거나 볼 수 없는 택틱입니다'],
+  ] as const)('says what %s means', (code, words) => {
+    expect(errorMessage(new ApiError(401, code))).toContain(words);
+  });
+
+  it.each([
+    ['without a code', new ApiError(502, null), '(HTTP 502)'],
+    ['with a code it does not know', new ApiError(400, 'x'), '(HTTP 400)'],
+  ])('falls back to the status %s', (_, error, status) => {
+    expect(errorMessage(error)).toBe(
+      `요청을 처리하지 못했습니다. 잠시 뒤 다시 시도해 주세요. ${status}`,
+    );
+  });
+
+  it('says the server could not be reached when fetch rejects', () => {
+    expect(errorMessage(new TypeError('Failed to fetch'))).toBe(
+      '서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.',
+    );
+  });
+
+  it('does not call an unreadable answer a connection failure', () => {
+    const message = errorMessage(new SyntaxError('Unexpected token <'));
+
+    expect(message).toBe('서버의 응답을 읽지 못했습니다. 화면을 새로 고친 뒤 확인해 주세요.');
+    expect(message).not.toContain('연결');
+  });
+
+  it('puts what did not happen first, once', () => {
+    const failed = '로그아웃하지 못했습니다.';
+
+    expect(errorMessage(new ApiError(500, null), failed)).toBe(
+      '로그아웃하지 못했습니다. 잠시 뒤 다시 시도해 주세요. (HTTP 500)',
+    );
+    expect(errorMessage(new ApiError(403, 'csrf'), failed)).toBe(
+      `로그아웃하지 못했습니다. ${codeMessage('csrf')}`,
+    );
+    expect(errorMessage(new TypeError('Failed to fetch'), failed)).toBe(
+      '로그아웃하지 못했습니다. 서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.',
+    );
+  });
+});
+
+describe('hasCode', () => {
+  it('is true only for an ApiError with that code', () => {
+    expect(hasCode(new ApiError(409, 'termsVersionChanged'), 'termsVersionChanged')).toBe(true);
+    expect(hasCode(new ApiError(409, 'termsVersionChanged'), 'signupClosed')).toBe(false);
+    expect(hasCode(new ApiError(409, null), 'termsVersionChanged')).toBe(false);
+    expect(hasCode(new TypeError('termsVersionChanged'), 'termsVersionChanged')).toBe(false);
+    expect(hasCode({ code: 'csrf' }, 'csrf')).toBe(false);
+  });
+});

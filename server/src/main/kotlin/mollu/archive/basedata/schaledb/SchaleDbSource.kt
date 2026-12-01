@@ -1,0 +1,113 @@
+package mollu.archive.basedata.schaledb
+
+import mollu.archive.basedata.ImportProperties
+import org.springframework.core.io.DefaultResourceLoader
+import java.io.IOException
+
+/**
+ * Where one import run gets the SchaleDB files from (plan step 3, section 5). The import does not
+ * know whether they come over HTTP or from a folder.
+ */
+fun interface SchaleDbSource {
+    /**
+     * The five files, in memory. Throws [SchaleDbSourceException] when one of the three needed
+     * files cannot be had; the two schedule files are then [OptionalFile.Unavailable] instead.
+     */
+    fun fetch(): SchaleDbFiles
+
+    companion object {
+        const val CONFIG_FILE = "config.min.json"
+        const val STUDENTS_FILE = "students.min.json"
+        const val RAIDS_FILE = "raids.min.json"
+
+        /** The future schedule's event periods (plan 2026-11-29-future-schedule, 3.3). */
+        const val EVENTS_FILE = "events.min.json"
+
+        /** Only its `EventName` is read. */
+        const val LOCALIZATION_FILE = "localization.min.json"
+    }
+}
+
+/**
+ * Reads the files from one folder: `file:<folder>` (files saved by hand, to import without the
+ * internet) or `classpath:<folder>` (tests). The folder holds `config.min.json`,
+ * `students.min.json`, `raids.min.json`, `events.min.json` and `localization.min.json` side by
+ * side; the last two may be missing (the run then logs an ERROR).
+ */
+class DirectorySchaleDbSource(
+    location: String,
+) : SchaleDbSource {
+    private val folder = if (location.endsWith("/")) location else "$location/"
+
+    override fun fetch(): SchaleDbFiles =
+        SchaleDbFiles(
+            config = read(SchaleDbSource.CONFIG_FILE),
+            students = read(SchaleDbSource.STUDENTS_FILE),
+            raids = read(SchaleDbSource.RAIDS_FILE),
+            events = readOptional(SchaleDbSource.EVENTS_FILE),
+            localization = readOptional(SchaleDbSource.LOCALIZATION_FILE),
+        )
+
+    private fun read(name: String): ByteArray {
+        val resource = DefaultResourceLoader().getResource(folder + name)
+        return try {
+            resource.inputStream.use { it.readBytes() }
+        } catch (e: IOException) {
+            throw SchaleDbSourceException("$folder$name cannot be read: ${e.message}", e)
+        }
+    }
+
+    private fun readOptional(name: String): OptionalFile =
+        try {
+            OptionalFile.Read(read(name))
+        } catch (e: SchaleDbSourceException) {
+            OptionalFile.Unavailable(e.message.orEmpty())
+        }
+
+    override fun toString(): String = folder
+}
+
+/**
+ * Picks the source for `mollu.import.source` when a run starts, not when the beans are wired, so
+ * that a bad setting fails the run (and is recorded) instead of the application context.
+ *
+ * - empty (the default): [HttpSchaleDbSource] from `mollu.import.schaledb.base-url` with the
+ *   `mollu.import.http.*` settings
+ * - `file:<folder>` or `classpath:<folder>`: [DirectorySchaleDbSource]
+ */
+object SchaleDbSources {
+    private val DIRECTORY_PREFIXES = listOf("file:", "classpath:")
+
+    fun open(properties: ImportProperties): SchaleDbSource {
+        val location = properties.source?.trim().orEmpty()
+        return when {
+            location.isEmpty() -> {
+                HttpSchaleDbSource(
+                    baseUrl = properties.schaledb.baseUrl,
+                    connectTimeout = properties.http.connectTimeout,
+                    readTimeout = properties.http.readTimeout,
+                    maxBytes = properties.http.maxBytes,
+                )
+            }
+
+            DIRECTORY_PREFIXES.any(location::startsWith) -> {
+                DirectorySchaleDbSource(location)
+            }
+
+            else -> {
+                throw SchaleDbSourceException(
+                    "unknown mollu.import.source \"${location.take(MAX_QUOTED)}\": expected file:<folder>, " +
+                        "classpath:<folder> or nothing (HTTP from mollu.import.schaledb.base-url)",
+                )
+            }
+        }
+    }
+
+    private const val MAX_QUOTED = 100
+}
+
+/** The files cannot be had: the run fails and no data is written. */
+class SchaleDbSourceException(
+    message: String,
+    cause: Throwable? = null,
+) : RuntimeException(message, cause)

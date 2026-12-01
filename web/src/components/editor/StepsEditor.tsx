@@ -1,0 +1,833 @@
+import { DragDropProvider } from '@dnd-kit/react';
+import { memo, type ReactNode, useId, useMemo, useRef, useState } from 'react';
+import type { Block, CardStep, DividerStep, Step } from '../../api';
+import { cardCalled, cardInBrackets, handleName } from '../../tactic/editor/dnd/announcements';
+import {
+  applyMove,
+  blockPlace,
+  type Dragged,
+  type DropMove,
+  dropMove,
+  previewSteps,
+  slotAt,
+} from '../../tactic/editor/dnd/drop';
+import {
+  addCard,
+  addDivider,
+  type BlockPlace,
+  blockNeighbour,
+  moveBlock,
+  moveStep,
+  removeBlock,
+  removeStep,
+  setCustomLabel,
+  setDividerLabel,
+  setMemo,
+  setTarget,
+  setTiming,
+  setVariant,
+} from '../../tactic/editor/edit';
+import { timingText } from '../../tactic/format';
+import { TACTIC_LIMITS } from '../../tactic/limits';
+import type { TacticNames } from '../../tactic/names';
+import { BlockList } from '../tactic/BlockList';
+import { type CardDrag, cardItem, TacticCard, TimingButton } from '../tactic/TacticCard';
+import { errorsAt, FieldErrors, useEditor } from './EditorContext';
+import { BlockDragCopy, DraggableBlock, useStepDrag, useStepsDrag } from './stepsDrag';
+import { TargetPicker } from './TargetPicker';
+import { TextDialog } from './TextDialog';
+import { TimingInput } from './TimingInput';
+
+/** The data-focus keys of the steps list. */
+export const stepFocus = (id: string) => `step-${id}`;
+const blockFocus = (id: string) => `block-${id}`;
+const handleFocus = (id: string) => `drag-${id}`;
+const ADD_CARD = 'add-card';
+
+/** [word] with its object particle: "카드를", "구분선을". */
+export function withObject(word: string): string {
+  const last = word.charCodeAt(word.length - 1);
+  const hangul = last >= 0xac00 && last <= 0xd7a3;
+  const final = hangul && (last - 0xac00) % 28 !== 0;
+  return `${word}${final ? '을' : '를'}`;
+}
+
+/** What a block is called in the tools and the announcements: "EX 시로코", "그로기". */
+export function blockWords(block: Block, names: ReturnType<typeof useEditor>['names']): string {
+  switch (block.type) {
+    case 'ex':
+      return `EX ${names.student(block.studentId).label}`;
+    case 'basic':
+      return `기본 스킬 ${names.student(block.studentId).label}`;
+    case 'gimmick':
+      return names.gimmick(block.gimmickId).name;
+    case 'custom':
+      return block.label;
+  }
+}
+
+/** A card's words: "03:30.000 카드", "시점 없는 카드". */
+export function cardWords(step: CardStep): string {
+  const shown = timingText(step.timing);
+  return shown === null ? '시점 없는 카드' : `${shown} 카드`;
+}
+
+type Tool = { kind: 'target' } | { kind: 'variant' } | { kind: 'label' } | null;
+
+/**
+ * A party's cards and dividers (direction.md 5.8 "카드", option A): the cards that are not chosen
+ * look as on the read screen, and the one chosen card opens below its blocks with the timing, the
+ * chosen block's tools, the memo and the card's tools. A divider opens the same way. Moves keep the
+ * focus on the same button, a removal sends it to the next step (or the one before, or "+ 카드
+ * 더하기"), and each says what it did in one polite line (plan 6).
+ *
+ * Cards and dividers are dragged by their handles, the chosen card's blocks by themselves (step 9,
+ * 4.1). While something is carried the list draws where it would land and the document stays as it
+ * is; the drop makes one move.
+ */
+export function StepsEditor({
+  party,
+  chosen,
+  onChoose,
+  chosenBlock,
+  onChooseBlock,
+}: {
+  party: number;
+  chosen: string | null;
+  onChoose: (stepId: string | null) => void;
+  chosenBlock: string | null;
+  onChooseBlock: (blockId: string | null) => void;
+}) {
+  const { content, edit, startDrag, finishDrag, names, errors, announce, focusLater } = useEditor();
+  const steps = content.document.parties[party]?.steps ?? NO_STEPS;
+  const hintId = useId();
+  const full = steps.length >= TACTIC_LIMITS.STEPS_PER_PARTY;
+  const list = useRef<HTMLOListElement>(null);
+  /** The block just dropped, which settles in. */
+  const [settled, setSettled] = useState<string | null>(null);
+
+  const { view, handlers, plugins } = useStepsDrag({
+    steps,
+    names,
+    list,
+    onStart: () => {
+      setSettled(null);
+      startDrag();
+    },
+    onEnd: dropped,
+  });
+
+  function dropped(move: DropMove | null, thing: Dragged | null, keys: boolean) {
+    finishDrag(move && ((now) => applyMove(now, party, move)));
+    // A card moved in the list loses the focus in the browser: back to its handle.
+    if (keys && thing?.kind === 'step') focusLater(handleFocus(thing.stepId));
+    if (move?.kind !== 'block' || thing?.kind !== 'block') return;
+    const { blockId } = thing;
+    // The block's new card is the chosen one, and the block stays the chosen block if it was.
+    onChoose(move.to.stepId);
+    if (blockId !== chosenBlock) onChooseBlock(null);
+    setSettled(blockId);
+  }
+
+  const preview = view?.preview ?? null;
+  const shown = previewSteps(steps, preview);
+  const carriedBlock = preview?.kind === 'block' ? preview.blockId : null;
+  const away = preview?.kind === 'block' && dropMove(steps, preview) !== null;
+  /** The card a carried block would come to from another one. */
+  const target =
+    preview?.kind === 'block' && blockPlace(steps, preview.blockId)?.stepId !== preview.to.stepId
+      ? preview.to.stepId
+      : null;
+
+  const errorsByStep = useMemo(
+    () =>
+      new Map(
+        steps.map((step) => [
+          step.id,
+          errorsAt(
+            errors,
+            (field) =>
+              (field.area === 'step' || field.area === 'block') &&
+              field.party === party &&
+              field.stepId === step.id,
+          ),
+        ]),
+      ),
+    [steps, errors, party],
+  );
+
+  function add(kind: 'card' | 'divider') {
+    if (full) return;
+    const id = crypto.randomUUID();
+    edit((now) =>
+      kind === 'card' ? addCard(now, party, chosen, id) : addDivider(now, party, chosen, '', id),
+    );
+    onChoose(id);
+    onChooseBlock(null);
+    announce(kind === 'card' ? '카드를 더했습니다.' : '구분선을 더했습니다.');
+    focusLater(stepFocus(id));
+  }
+
+  // The steps keep these for as long as the list is there, so a step is drawn again only when
+  // something of its own changes (300 cards, plan 4.1 "성능").
+  const latest: StepActions = {
+    toggle(stepId) {
+      onChoose(stepId === chosen ? null : stepId);
+      onChooseBlock(null);
+    },
+    move(stepId, by, focusKey) {
+      const at = steps.findIndex((step) => step.id === stepId);
+      const to = at + by;
+      if (at < 0 || to < 0 || to >= steps.length) return;
+      const what = steps[at].kind === 'card' ? '카드' : '구분선';
+      edit((now) => moveStep(now, party, at, to));
+      announce(`${at + 1}번 ${withObject(what)} ${by < 0 ? '위로' : '아래로'} 옮겼습니다.`);
+      focusLater(focusKey);
+    },
+    remove(stepId) {
+      const at = steps.findIndex((step) => step.id === stepId);
+      const step = steps[at];
+      if (!step) return;
+      const what = step.kind === 'card' ? cardWords(step) : '구분선';
+      const next = steps[at + 1] ?? steps[at - 1];
+      edit((now) => removeStep(now, party, step.id));
+      onChoose(null);
+      onChooseBlock(null);
+      announce(`${withObject(what)} 지웠습니다.`);
+      focusLater(next ? stepFocus(next.id) : ADD_CARD);
+    },
+    open: (stepId) => onChoose(stepId),
+    chooseBlock: (blockId) => onChooseBlock(blockId),
+  };
+  const actions = useRef(latest);
+  actions.current = latest;
+  const [act] = useState<StepActions>(() => ({
+    toggle: (stepId) => actions.current.toggle(stepId),
+    move: (stepId, by, focusKey) => actions.current.move(stepId, by, focusKey),
+    remove: (stepId) => actions.current.remove(stepId),
+    open: (stepId) => actions.current.open(stepId),
+    chooseBlock: (blockId) => actions.current.chooseBlock(blockId),
+  }));
+
+  return (
+    <>
+      {steps.length === 0 ? (
+        <p className="party-empty">카드가 없습니다. 아래에서 카드를 더하세요.</p>
+      ) : (
+        <DragDropProvider plugins={plugins} {...handlers}>
+          <ol
+            ref={list}
+            className="step-list edit-steps"
+            // biome-ignore lint/a11y/noRedundantRoles: WebKit drops the list role without it
+            role="list"
+            onAnimationEnd={() => setSettled(null)}
+          >
+            {shown.map((step, at) => {
+              const isChosen = step.id === chosen;
+              const slot = slotAt(steps, preview, step.id);
+              return (
+                <StepItem
+                  key={step.id}
+                  step={step}
+                  at={at}
+                  last={at === shown.length - 1}
+                  party={party}
+                  names={names}
+                  chosen={isChosen}
+                  chosenBlock={isChosen ? chosenBlock : null}
+                  errors={errorsByStep.get(step.id) ?? NO_ERRORS}
+                  slot={slot}
+                  size={slot === null ? null : (view?.size ?? null)}
+                  over={target === step.id}
+                  carried={isChosen ? carriedBlock : null}
+                  away={isChosen && away}
+                  settled={isChosen ? settled : null}
+                  act={act}
+                />
+              );
+            })}
+          </ol>
+          <BlockDragCopy steps={steps} names={names} />
+        </DragDropProvider>
+      )}
+      <div className="step-adders">
+        <button
+          type="button"
+          className="tool-button"
+          data-focus={ADD_CARD}
+          aria-disabled={full || undefined}
+          aria-describedby={hintId}
+          onClick={() => add('card')}
+        >
+          + 카드 더하기
+        </button>
+        <button
+          type="button"
+          className="tool-button"
+          aria-disabled={full || undefined}
+          aria-describedby={hintId}
+          onClick={() => add('divider')}
+        >
+          + 구분선 더하기
+        </button>
+        <span id={hintId} className="choice-why">
+          {full
+            ? `한 파티의 카드와 구분선은 ${TACTIC_LIMITS.STEPS_PER_PARTY}개까지입니다.`
+            : chosen
+              ? '고른 카드 바로 뒤에 들어갑니다.'
+              : '맨 끝에 들어갑니다. 카드를 고르면 그 바로 뒤에 들어갑니다.'}
+        </span>
+      </div>
+    </>
+  );
+}
+
+const NO_STEPS: Step[] = [];
+const NO_ERRORS: string[] = [];
+
+/** What a step's item asks the list to do. */
+type StepActions = {
+  toggle: (stepId: string) => void;
+  move: (stepId: string, by: -1 | 1, focusKey: string) => void;
+  remove: (stepId: string) => void;
+  open: (stepId: string) => void;
+  chooseBlock: (blockId: string | null) => void;
+};
+
+type Slot = { before: number; size: { width: number; height: number } };
+
+/**
+ * A card or a divider at its place in the list. The drag hooks live here, so the step keeps them
+ * when it changes between its closed and open looks.
+ */
+const StepItem = memo(function StepItem({
+  step,
+  at,
+  last,
+  party,
+  names,
+  chosen,
+  chosenBlock,
+  errors,
+  slot,
+  size,
+  over,
+  carried,
+  away,
+  settled,
+  act,
+}: {
+  step: Step;
+  at: number;
+  last: boolean;
+  party: number;
+  names: TacticNames;
+  chosen: boolean;
+  chosenBlock: string | null;
+  errors: string[];
+  /** Where this card draws the empty place of a carried block: before its block [slot]. */
+  slot: number | null;
+  size: { width: number; height: number } | null;
+  /** A carried block would come to this card from another one. */
+  over: boolean;
+  /** The chosen card's block that is carried. */
+  carried: string | null;
+  /** The carried block is to land elsewhere than it is. */
+  away: boolean;
+  /** The block just dropped. */
+  settled: string | null;
+  act: StepActions;
+}) {
+  const { ref, handleRef } = useStepDrag(party, step.id, at);
+  const drag: CardDrag = {
+    itemRef: ref,
+    handle: (
+      <button
+        type="button"
+        ref={handleRef}
+        className="drag-handle"
+        data-focus={handleFocus(step.id)}
+        aria-label={handleName(step, at)}
+        aria-roledescription="끌기 손잡이"
+      >
+        <Dots />
+      </button>
+    ),
+    over,
+  };
+  const tools: StepTools = {
+    first: at === 0,
+    last,
+    onUp: (key) => act.move(step.id, -1, key),
+    onDown: (key) => act.move(step.id, 1, key),
+  };
+  const choose = () => act.toggle(step.id);
+  const place: Slot | null = slot !== null && size !== null ? { before: slot, size } : null;
+
+  if (step.kind === 'divider') {
+    return (
+      <DividerItem
+        step={step}
+        party={party}
+        chosen={chosen}
+        onChoose={choose}
+        tools={tools}
+        onRemove={() => act.remove(step.id)}
+        errors={errors}
+        drag={drag}
+      />
+    );
+  }
+  if (!chosen) {
+    return (
+      <TacticCard
+        step={step}
+        names={names}
+        pressed={false}
+        onPress={choose}
+        focusKey={stepFocus(step.id)}
+        drag={drag}
+        slot={place}
+      >
+        <FieldErrors texts={errors} />
+      </TacticCard>
+    );
+  }
+  return (
+    <ChosenCard
+      step={step}
+      party={party}
+      onChoose={choose}
+      chosenBlock={chosenBlock}
+      onChooseBlock={act.chooseBlock}
+      onOpenCard={act.open}
+      tools={tools}
+      onRemove={() => act.remove(step.id)}
+      errors={errors}
+      drag={drag}
+      slot={place}
+      carried={carried}
+      away={away}
+      settled={settled}
+    />
+  );
+});
+
+/** The six dots of the drag handle (direction.md 5.8 "끌기 손잡이"). */
+function Dots() {
+  return (
+    <svg width="10" height="16" viewBox="0 0 10 16" aria-hidden="true" fill="currentColor">
+      {[3, 8, 13].map((y) => (
+        <g key={y}>
+          <circle cx="2.5" cy={y} r="1.5" />
+          <circle cx="7.5" cy={y} r="1.5" />
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+type StepTools = {
+  first: boolean;
+  last: boolean;
+  onUp: (focusKey: string) => void;
+  onDown: (focusKey: string) => void;
+};
+
+/** "위로", "아래로" and the removal of a step, at the end of its open part. */
+function StepToolRow({
+  id,
+  tools,
+  removeLabel,
+  onRemove,
+}: {
+  id: string;
+  tools: StepTools;
+  removeLabel: string;
+  onRemove: () => void;
+}) {
+  const up = `${id}-up`;
+  const down = `${id}-down`;
+  return (
+    <div className="card-tools">
+      <button
+        type="button"
+        className="tool-button"
+        data-focus={up}
+        aria-disabled={tools.first || undefined}
+        onClick={() => {
+          if (!tools.first) tools.onUp(up);
+        }}
+      >
+        <Arrow direction="up" />
+        위로
+      </button>
+      <button
+        type="button"
+        className="tool-button"
+        data-focus={down}
+        aria-disabled={tools.last || undefined}
+        onClick={() => {
+          if (!tools.last) tools.onDown(down);
+        }}
+      >
+        <Arrow direction="down" />
+        아래로
+      </button>
+      <span className="spacer" />
+      <button type="button" className="tool-button danger" onClick={onRemove}>
+        <span aria-hidden="true">×</span> {removeLabel}
+      </button>
+    </div>
+  );
+}
+
+const ARROWS = {
+  up: 'M7 11V3M3.5 6.5 7 3l3.5 3.5',
+  down: 'M7 3v8M3.5 7.5 7 11l3.5-3.5',
+  left: 'M11 7H3M6.5 3.5 3 7l3.5 3.5',
+  right: 'M3 7h8M7.5 3.5 11 7l-3.5 3.5',
+};
+
+/** A 14px line arrow before a tool's words (direction.md 5.8 "도구 단추"). */
+export function Arrow({ direction }: { direction: keyof typeof ARROWS }) {
+  return (
+    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" className="tool-icon">
+      <path
+        d={ARROWS[direction]}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function ChosenCard({
+  step,
+  party,
+  onChoose,
+  chosenBlock,
+  onChooseBlock,
+  onOpenCard,
+  tools,
+  onRemove,
+  errors,
+  drag,
+  slot,
+  carried,
+  away,
+  settled,
+}: {
+  step: CardStep;
+  party: number;
+  onChoose: () => void;
+  chosenBlock: string | null;
+  onChooseBlock: (blockId: string | null) => void;
+  onOpenCard: (stepId: string) => void;
+  tools: StepTools;
+  onRemove: () => void;
+  errors: string[];
+  drag: CardDrag;
+  slot: Slot | null;
+  carried: string | null;
+  away: boolean;
+  settled: string | null;
+}) {
+  const { content, edit, names, announce, focusLater } = useEditor();
+  const memoId = useId();
+  const [tool, setTool] = useState<Tool>(null);
+  const at = step.blocks.findIndex((block) => block.id === chosenBlock);
+  const block = at < 0 ? undefined : step.blocks[at];
+
+  function removeChosen() {
+    if (!block) return;
+    const next = step.blocks[at + 1] ?? step.blocks[at - 1];
+    edit((now) => removeBlock(now, party, step.id, block.id));
+    onChooseBlock(null);
+    announce(`${blockWords(block, names)} 블록을 지웠습니다.`);
+    focusLater(next ? blockFocus(next.id) : stepFocus(step.id));
+  }
+
+  const skill = block && (block.type === 'ex' || block.type === 'basic') ? block : undefined;
+
+  return (
+    <li {...cardItem(step.id, 'tactic-card is-pressed is-editing', drag)}>
+      {drag.handle}
+      <TimingButton step={step} pressed onPress={onChoose} focusKey={stepFocus(step.id)} />
+      {step.blocks.length === 0 ? (
+        <p className="card-hint">아직 블록이 없습니다. 왼쪽 팔레트에서 넣습니다.</p>
+      ) : (
+        <BlockList
+          blocks={step.blocks}
+          names={names}
+          pressOf={(each) => ({
+            pressed: each.id === chosenBlock,
+            onPress: () => onChooseBlock(each.id === chosenBlock ? null : each.id),
+            focusKey: blockFocus(each.id),
+          })}
+          renderBlock={(each, press) => (
+            <DraggableBlock
+              key={each.id}
+              block={each}
+              names={names}
+              press={press}
+              stepId={step.id}
+              carried={each.id === carried}
+              away={each.id === carried && away}
+              settled={each.id === settled}
+            />
+          )}
+          slot={slot}
+        />
+      )}
+      <FieldErrors texts={errors} />
+      <div className="card-editor">
+        <TimingInput
+          key={step.id}
+          timing={step.timing}
+          onChange={(timing) => edit((now) => setTiming(now, party, step.id, timing))}
+        />
+        {block ? (
+          // biome-ignore lint/a11y/useSemanticElements: a group of tools, not a form's fieldset
+          <div className="block-tools" role="group" aria-label="고른 블록 도구">
+            <span className="which">고른 블록: {blockWords(block, names)}</span>
+            <BlockMoves
+              party={party}
+              steps={content.document.parties[party]?.steps ?? NO_STEPS}
+              from={{ stepId: step.id, index: at }}
+              onCrossed={onOpenCard}
+            />
+            {skill && (
+              <>
+                <button
+                  type="button"
+                  className="tool-button"
+                  onClick={() => setTool({ kind: 'target' })}
+                >
+                  대상 바꾸기
+                </button>
+                <button
+                  type="button"
+                  className="tool-button"
+                  onClick={() => setTool({ kind: 'variant' })}
+                >
+                  변형 이름
+                </button>
+              </>
+            )}
+            {block.type === 'custom' && (
+              <button
+                type="button"
+                className="tool-button"
+                onClick={() => setTool({ kind: 'label' })}
+              >
+                글 고치기
+              </button>
+            )}
+            <button type="button" className="tool-button danger" onClick={removeChosen}>
+              <span aria-hidden="true">×</span> 블록 지우기
+            </button>
+          </div>
+        ) : (
+          <p className="card-hint">
+            블록을 누르면 옮기기·대상·지우기 도구가 이 자리에 나옵니다. 블록은 왼쪽 팔레트로
+            넣습니다.
+          </p>
+        )}
+        <div className="field memo-edit">
+          <label htmlFor={memoId}>메모</label>
+          <textarea
+            id={memoId}
+            rows={1}
+            value={step.memo ?? ''}
+            onChange={(event) => edit((now) => setMemo(now, party, step.id, event.target.value))}
+          />
+        </div>
+        <StepToolRow id={step.id} tools={tools} removeLabel="카드 지우기" onRemove={onRemove} />
+      </div>
+      {tool?.kind === 'target' && skill && (
+        <TargetPicker
+          party={party}
+          current={skill.target ?? null}
+          onPick={(target) => {
+            edit((now) => setTarget(now, party, step.id, skill.id, target));
+            announce(target === null ? '대상을 뺐습니다.' : '대상을 바꿨습니다.');
+            setTool(null);
+          }}
+          onClose={() => setTool(null)}
+        />
+      )}
+      {tool?.kind === 'variant' && skill && (
+        <TextDialog
+          title="변형 이름"
+          label="변형 이름"
+          hint="카드에 따라 이름이 바뀌는 스킬이면 적습니다. 비우면 지웁니다."
+          initial={skill.variant ?? ''}
+          limit={TACTIC_LIMITS.VARIANT}
+          allowEmpty
+          onSave={(text) => {
+            edit((now) => setVariant(now, party, step.id, skill.id, text));
+            setTool(null);
+          }}
+          onClose={() => setTool(null)}
+        />
+      )}
+      {tool?.kind === 'label' && block?.type === 'custom' && (
+        <TextDialog
+          title="직접 입력 블록 글"
+          label="블록 글"
+          initial={block.label}
+          limit={TACTIC_LIMITS.LABEL}
+          allowEmpty={false}
+          onSave={(text) => {
+            edit((now) => setCustomLabel(now, party, step.id, block.id, text));
+            setTool(null);
+          }}
+          onClose={() => setTool(null)}
+        />
+      )}
+    </li>
+  );
+}
+
+/**
+ * "앞으로" and "뒤로" of the chosen block: one place in its card, or across its card's end into the
+ * card before or after (direction.md 5.8 "카드를 넘는 앞으로·뒤로"), the way to move a block
+ * without dragging. The moved block stays chosen, in its new card.
+ */
+function BlockMoves({
+  party,
+  steps,
+  from,
+  onCrossed,
+}: {
+  party: number;
+  steps: readonly Step[];
+  from: BlockPlace;
+  onCrossed: (stepId: string) => void;
+}) {
+  const { edit, announce, focusLater } = useEditor();
+  const id = useId();
+
+  function tool(by: -1 | 1, words: string, icon: ReactNode) {
+    const next = blockNeighbour(steps, from, by);
+    const key = by < 0 ? 'earlier' : 'later';
+    const note = next?.crossed ? `${id}-${key}` : undefined;
+    return (
+      <>
+        <button
+          type="button"
+          className="tool-button"
+          data-focus={`${key}-${from.stepId}`}
+          aria-disabled={next === null || next.full || undefined}
+          aria-describedby={note}
+          onClick={() => {
+            if (next === null || next.full) return;
+            const { to } = next;
+            edit((now) => moveBlock(now, party, from, to));
+            if (!next.crossed) {
+              announce(`${to.index + 1}번째로 옮겼습니다.`);
+              return;
+            }
+            const end = by < 0 ? '끝으로' : '처음으로';
+            announce(`${cardCalled(steps, to.stepId)}의 ${end} 옮겼습니다.`);
+            onCrossed(to.stepId);
+            focusLater(`${key}-${to.stepId}`);
+            showCard(to.stepId);
+          }}
+        >
+          {icon}
+          {words}
+        </button>
+        {next?.crossed && !next.full && (
+          <span id={note} className="visually-hidden">
+            {`${by < 0 ? '앞' : '다음'} 카드(${cardInBrackets(steps, next.to.stepId)})의 ${by < 0 ? '끝' : '처음'}으로 갑니다.`}
+          </span>
+        )}
+        {next?.full && (
+          <span id={note} className="choice-why">
+            {`${cardCalled(steps, next.to.stepId)}에 블록이 ${TACTIC_LIMITS.BLOCKS_PER_CARD}개라 옮길 수 없습니다.`}
+          </span>
+        )}
+      </>
+    );
+  }
+
+  return (
+    <>
+      {tool(-1, '앞으로', <Arrow direction="left" />)}
+      {tool(1, '뒤로', <Arrow direction="right" />)}
+    </>
+  );
+}
+
+/** Brings the top of a card into view after the next drawing, when it is not on the screen. */
+function showCard(stepId: string) {
+  requestAnimationFrame(() => {
+    const card = document.getElementById(`card-${stepId}`);
+    if (!card) return;
+    const { top } = card.getBoundingClientRect();
+    const margin = Number.parseFloat(getComputedStyle(card).scrollMarginTop) || 0;
+    if (top < margin || top > window.innerHeight - 48) card.scrollIntoView?.({ block: 'start' });
+  });
+}
+
+function DividerItem({
+  step,
+  party,
+  chosen,
+  onChoose,
+  tools,
+  onRemove,
+  errors,
+  drag,
+}: {
+  step: DividerStep;
+  party: number;
+  chosen: boolean;
+  onChoose: () => void;
+  tools: StepTools;
+  onRemove: () => void;
+  errors: string[];
+  drag: CardDrag;
+}) {
+  const { edit } = useEditor();
+  const labelId = useId();
+  return (
+    <li ref={drag.itemRef} className={chosen ? 'step-divider-edit is-chosen' : 'step-divider-edit'}>
+      {drag.handle}
+      <span className="step-divider">
+        <button
+          type="button"
+          className="divider-toggle"
+          aria-pressed={chosen}
+          data-focus={stepFocus(step.id)}
+          onClick={onChoose}
+        >
+          <span className="step-divider-label">{step.label || '구분선'}</span>
+          <span className="visually-hidden">, 구분선</span>
+        </button>
+      </span>
+      <FieldErrors texts={errors} />
+      {chosen && (
+        <div className="card-editor divider-editor">
+          <div className="field">
+            <label htmlFor={labelId}>구분선 이름</label>
+            <input
+              id={labelId}
+              value={step.label}
+              placeholder="예: 2페이즈"
+              onChange={(event) =>
+                edit((now) => setDividerLabel(now, party, step.id, event.target.value))
+              }
+            />
+          </div>
+          <StepToolRow id={step.id} tools={tools} removeLabel="구분선 지우기" onRemove={onRemove} />
+        </div>
+      )}
+    </li>
+  );
+}

@@ -1,0 +1,376 @@
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { createMemoryRouter } from 'react-router';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { App, routes } from './App';
+import { member, notLoggedIn, openAt, problem, signupStatus } from './testing/fakeServer';
+import { listItem, listPage } from './testing/listFixtures';
+import { tacticResponse } from './testing/tacticFixtures';
+
+type Answer = () => Response | Error;
+
+const baseAnswers: Record<string, Answer> = {
+  // The account menu on every screen asks who is looking: a visitor here.
+  '/api/v1/me': notLoggedIn,
+  '/api/v1/signup': () => Response.json(signupStatus()),
+  // The home's recent tactics and bosses, and the list's base data.
+  '/api/v1/tactics': () => Response.json(listPage([])),
+  '/api/v1/bosses': () => Response.json({ bosses: [] }),
+  '/api/v1/students': () => Response.json({ students: [] }),
+  '/api/v1/seasons': () => Response.json({ seasons: [] }),
+};
+
+/** Answers each address with a fresh Response, since a body can be read only once. */
+function stubFetch(answers: Record<string, Answer>) {
+  const all = { ...baseAnswers, ...answers };
+  const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
+    const answer = all[String(input)];
+    if (!answer) throw new Error(`Unexpected fetch: ${String(input)}`);
+    const result = answer();
+    if (result instanceof Error) throw result;
+    return result;
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
+}
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  openAt('/');
+});
+
+describe('App', () => {
+  it('shows the title and the unofficial fan site notice', () => {
+    stubFetch({});
+    render(<App />);
+
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('몰루 아카이브');
+    // In one place only: the footer, not the header.
+    expect(within(screen.getByRole('banner')).queryByText(/비공식 팬 사이트/)).toBeNull();
+    expect(within(screen.getByRole('contentinfo')).getAllByText(/비공식 팬 사이트/)).toHaveLength(
+      1,
+    );
+  });
+
+  it('shows the logo as the home link, named by its label (direction.md 5.1)', () => {
+    stubFetch({});
+    render(<App />);
+
+    const home = within(screen.getByRole('banner')).getByRole('link', { name: '몰루 아카이브' });
+    expect(home.getAttribute('href')).toBe('/');
+    expect(home.textContent).toBe('');
+    // The paper logo for light and the night one for dark; styles.css shows one of them.
+    const images = [...home.querySelectorAll('img')];
+    expect(images.map((image) => image.getAttribute('alt'))).toEqual(['', '']);
+    expect(images.map((image) => image.className)).toEqual([
+      'site-logo site-logo-paper',
+      'site-logo site-logo-night',
+    ]);
+    expect(images[0].getAttribute('src')).toMatch(/mollu-archive-r4b-small-paper.*\.svg$/);
+    expect(images[1].getAttribute('src')).toMatch(/mollu-archive-r4b-small-night.*\.svg$/);
+  });
+
+  it('names SchaleDB as the source of the base data and the student icons', () => {
+    stubFetch({});
+    render(<App />);
+
+    const source = screen.getByRole('link', { name: 'SchaleDB' });
+    expect(source.getAttribute('href')).toBe('https://schaledb.com/');
+    expect(source.closest('p')?.textContent).toBe(
+      '학생·보스·시즌 정보와 학생 아이콘, 지형·타입 아이콘: SchaleDB',
+    );
+    // In the footer of every screen now, not on the home page.
+    expect(screen.getByRole('contentinfo').contains(source)).toBe(true);
+    expect(within(screen.getByRole('main')).queryByRole('link', { name: 'SchaleDB' })).toBeNull();
+  });
+
+  it('opens the home with its line, the write button, the recent tactics and the bosses', async () => {
+    const recent = Array.from({ length: 8 }, (_, at) =>
+      listItem({ publicId: `L${at}`, title: `공개 택틱 ${at}` }),
+    );
+    stubFetch({
+      '/api/v1/tactics': () => Response.json(listPage(recent, 1, 23)),
+      '/api/v1/bosses': () => Response.json({ bosses: [{ key: 'binah', name: '비나' }] }),
+    });
+    render(<App />);
+
+    expect(
+      screen.getByText(
+        '몰루 아카이브는 블루 아카이브 총력전·대결전 택틱을 쓰고 나누는 비공식 팬 사이트입니다.',
+      ),
+    ).toBeTruthy();
+    const recentPart = screen.getByRole('region', { name: '최근 공개 택틱' });
+    // Six of the newest, each a summary card whose title is its link.
+    const titles = await within(recentPart).findAllByRole('heading', { level: 3 });
+    expect(titles.map((title) => title.textContent)).toEqual(
+      recent.slice(0, 6).map((item) => item.title),
+    );
+    expect(within(titles[0]).getByRole('link').getAttribute('href')).toBe('/tactics/L0');
+    const bosses = screen.getByRole('region', { name: '보스별로 보기' });
+    expect((await within(bosses).findByRole('link', { name: '비나' })).getAttribute('href')).toBe(
+      '/tactics?boss=binah',
+    );
+  });
+
+  it('offers a visitor the list instead of "택틱 쓰기", and a member a new tactic', async () => {
+    stubFetch({});
+    render(<App />);
+    await within(screen.getByRole('banner')).findByRole('link', { name: '로그인' });
+    expect(screen.queryByRole('link', { name: '택틱 쓰기' })).toBeNull();
+    const main = screen.getByRole('main');
+    expect(within(main).getAllByRole('link', { name: '택틱 목록 보기' })).toHaveLength(1);
+    expect(within(main).getByRole('link', { name: '택틱 목록 보기' }).getAttribute('href')).toBe(
+      '/tactics',
+    );
+    cleanup();
+
+    stubFetch({ '/api/v1/me': () => Response.json(member()) });
+    render(<App />);
+    await within(screen.getByRole('banner')).findByRole('button', { name: '로그아웃' });
+    expect(screen.getByRole('link', { name: '택틱 쓰기' }).getAttribute('href')).toBe(
+      '/tactics/new',
+    );
+  });
+
+  it('says so on the home when there is no public tactic, and when the list fails', async () => {
+    stubFetch({});
+    render(<App />);
+    expect(await screen.findByText('아직 전체 공개한 택틱이 없습니다.')).toBeTruthy();
+    cleanup();
+
+    stubFetch({ '/api/v1/tactics': () => new Response('', { status: 502 }) });
+    render(<App />);
+    const recentPart = screen.getByRole('region', { name: '최근 공개 택틱' });
+    expect((await within(recentPart).findByRole('alert')).textContent).toBe(
+      '최근 공개 택틱을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요. (HTTP 502)',
+    );
+  });
+});
+
+describe('App by address', () => {
+  const heading = () => screen.getByRole('heading', { level: 1 }).textContent;
+
+  it.each([
+    ['/', '몰루 아카이브'],
+    ['/login', '로그인'],
+    ['/signup', '가입'],
+    ['/me', '내 정보'],
+    ['/me/', '내 정보'],
+    ['/terms', '이용약관'],
+    ['/privacy', '개인정보처리방침'],
+    ['/tactics', '택틱 목록'],
+    ['/bookmarks', '북마크'],
+    ['/tactics/abc/edit/more', '없는 화면입니다'],
+    ['/login/oauth2', '없는 화면입니다'],
+    // The routes are case sensitive: without `caseSensitive` this would be the member screen.
+    ['/ME', '없는 화면입니다'],
+    // Without it this would be the read screen asking the server for the tactic "abc".
+    ['/Tactics/abc', '없는 화면입니다'],
+  ])('%s shows %s', (path, title) => {
+    openAt(path);
+    stubFetch({});
+    render(<App />);
+
+    expect(heading()).toBe(title);
+  });
+
+  it('drops a waiting change of the list panel when the address changes from outside', async () => {
+    stubFetch({
+      '/api/v1/tactics?sort=likes': () => Response.json(listPage([])),
+      '/api/v1/tactics?boss=binah': () => Response.json(listPage([])),
+    });
+    const router = createMemoryRouter(routes, { initialEntries: ['/tactics'] });
+    render(<App router={router} />);
+    const likes = await screen.findByRole('radio', { name: '좋아요순' });
+    vi.useFakeTimers();
+    try {
+      fireEvent.click(likes);
+      // Before the 0.5s are up the viewer follows a boss link: the list stays, its address changes.
+      await act(() => router.navigate('/tactics?boss=binah'));
+      await act(() => vi.advanceTimersByTimeAsync(1000));
+      expect(router.state.location.search).toBe('?boss=binah');
+      // The same conditions again (the sidebar's "택틱 목록" on the list) drop it too.
+      fireEvent.click(screen.getByRole('radio', { name: '좋아요순' }));
+      await act(() => router.navigate('/tactics?boss=binah'));
+      await act(() => vi.advanceTimersByTimeAsync(1000));
+      expect(router.state.location.search).toBe('?boss=binah');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('shows the read screen at /tactics/{id}, and the missing tactic for an id the server does not know', async () => {
+    openAt('/tactics/e2eReadExample00000001');
+    stubFetch({
+      '/api/v1/tactics/e2eReadExample00000001': () => Response.json(tacticResponse()),
+    });
+    render(<App />);
+    expect((await screen.findByRole('heading', { level: 1, name: '시험 택틱' })).textContent).toBe(
+      '시험 택틱',
+    );
+    expect(screen.getByRole('tablist', { name: '파티' })).toBeTruthy();
+    cleanup();
+
+    openAt('/tactics/abc');
+    stubFetch({ '/api/v1/tactics/abc': () => problem(404, 'tacticNotFound') });
+    render(<App />);
+    expect(
+      (await screen.findByRole('heading', { level: 1, name: '없는 택틱입니다' })).textContent,
+    ).toBe('없는 택틱입니다');
+  });
+
+  it('puts the account menu on top and the notice with the legal links below, everywhere', async () => {
+    for (const path of ['/', '/login', '/terms', '/tactics/abc']) {
+      openAt(path);
+      stubFetch({
+        '/api/v1/tactics/abc': () => problem(404, 'tacticNotFound'),
+      });
+      render(<App />);
+
+      const menu = screen.getByRole('navigation', { name: '계정' });
+      expect(await within(menu).findByRole('link', { name: '로그인' })).toBeTruthy();
+      expect(within(screen.getByRole('banner')).queryByText(/비공식 팬 사이트/)).toBeNull();
+      const footer = screen.getByRole('contentinfo');
+      expect(within(footer).getAllByText(/비공식 팬 사이트/)).toHaveLength(1);
+      const legal = within(footer).getByRole('navigation', { name: '약관' });
+      expect(within(legal).getByRole('link', { name: '이용약관' }).getAttribute('href')).toBe(
+        '/terms',
+      );
+      expect(
+        within(legal).getByRole('link', { name: '개인정보처리방침' }).getAttribute('href'),
+      ).toBe('/privacy');
+      expect(within(legal).getByRole('link', { name: '글꼴 라이선스' }).getAttribute('href')).toBe(
+        '/licenses/fonts.txt',
+      );
+      cleanup();
+    }
+  });
+
+  it('puts the notices in the footer, in this order, and links the font licenses after them', () => {
+    openAt('/terms');
+    stubFetch({});
+    render(<App />);
+
+    const footer = screen.getByRole('contentinfo');
+    const lines = [...footer.querySelectorAll('p')].map((line) => line.textContent);
+    expect(lines).toEqual([
+      '몰루 아카이브는 블루 아카이브의 비공식 팬 사이트입니다. 넥슨, 넥슨게임즈, Yostar와 관련이 없고 상업적으로 운영하지 않습니다.',
+      '블루 아카이브의 게임 이미지와 콘텐츠에 대한 권리는 넥슨게임즈, 넥슨, Yostar에 있습니다.',
+      '학생·보스·시즌 정보와 학생 아이콘, 지형·타입 아이콘: SchaleDB',
+      '분류 글자 그림, 보스 배너: 블루 아카이브 게임',
+    ]);
+    // The license text carries the credit of GyeonggiTitle's rights holder, Gyeonggi Province, as
+    // the KOGL type 1 mark on the official page asks (whether that mark covers the files is
+    // unknown, NOTICE.txt), and the OFL 1.1 text for Pretendard (docs/design/direction.md 5.6).
+    const legal = within(footer).getByRole('navigation', { name: '약관' });
+    expect([...legal.querySelectorAll('a')].map((link) => link.textContent)).toEqual([
+      '이용약관',
+      '개인정보처리방침',
+      '글꼴 라이선스',
+    ]);
+    expect(legal.textContent).toBe('이용약관개인정보처리방침글꼴 라이선스');
+  });
+
+  it('parts the menu and the legal links by space, with no separator', async () => {
+    openAt('/terms');
+    stubFetch({ '/api/v1/me': () => Response.json(member()) });
+    render(<App />);
+
+    const header = screen.getByRole('banner');
+    await within(header).findByRole('button', { name: '로그아웃' });
+    const footer = screen.getByRole('contentinfo');
+    for (const part of [header, footer]) {
+      // A separator hidden from screen readers would be text with aria-hidden. The theme button's
+      // moon is a picture, not a separator.
+      expect(part.querySelectorAll('[aria-hidden="true"]:not(svg)')).toHaveLength(0);
+      // " · " with its spaces: the source line's "학생·보스·시즌" is wording, not a separator.
+      expect(part.textContent).not.toContain(' · ');
+    }
+  });
+
+  it('marks the menu item of /login as the current page', async () => {
+    openAt('/login');
+    stubFetch({ '/api/v1/me': notLoggedIn });
+    render(<App />);
+
+    const menu = screen.getByRole('navigation', { name: '계정' });
+    const link = await within(menu).findByRole('link', { name: '로그인' });
+    expect(link.getAttribute('aria-current')).toBe('page');
+    expect(menu.querySelectorAll('[aria-current]')).toHaveLength(1);
+  });
+
+  // The router's path is tidied, so "/me/" marks the item of "/me".
+  it('marks the sidebar item of /me/ as the current page', async () => {
+    openAt('/me/');
+    stubFetch({ '/api/v1/me': () => Response.json(member()) });
+    render(<App />);
+
+    await within(screen.getByRole('banner')).findByRole('button', { name: '로그아웃' });
+    const marked = [...document.querySelectorAll('nav.sidebar [aria-current]')];
+    expect(marked.map((link) => link.textContent)).toEqual(['내 정보']);
+  });
+
+  it('marks no item on a screen that has none', async () => {
+    openAt('/terms');
+    stubFetch({ '/api/v1/me': () => Response.json(member()) });
+    render(<App />);
+
+    await within(screen.getByRole('banner')).findByRole('button', { name: '로그아웃' });
+    expect(document.querySelector('nav.sidebar')).not.toBeNull();
+    expect(document.querySelectorAll('[aria-current]')).toHaveLength(0);
+  });
+
+  it('shows a member in the account menu on any screen', async () => {
+    openAt('/terms');
+    stubFetch({ '/api/v1/me': () => Response.json(member()) });
+    render(<App />);
+
+    const menu = screen.getByRole('navigation', { name: '계정' });
+    expect(await within(menu).findByText('테스트선생 선생님')).toBeTruthy();
+  });
+
+  it('starts the Google login from /login', () => {
+    openAt('/login');
+    stubFetch({});
+    render(<App />);
+
+    const google = screen.getByRole('link', { name: 'Google로 로그인' });
+    expect(google.getAttribute('href')).toBe('/oauth2/authorization/google');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('says the login failed on /login?error', () => {
+    openAt('/login?error');
+    stubFetch({});
+    render(<App />);
+
+    expect(screen.getByRole('alert').textContent).toBe(
+      '로그인하지 못했습니다. 다시 시도해 주세요.',
+    );
+    expect(screen.getByRole('link', { name: 'Google로 로그인' })).toBeTruthy();
+  });
+
+  it('marks the terms and the privacy policy as a draft of edition 1', () => {
+    for (const path of ['/terms', '/privacy']) {
+      openAt(path);
+      stubFetch({});
+      render(<App />);
+
+      expect(screen.getByText('임시본(판 1). 공개 전에 바뀝니다.')).toBeTruthy();
+      cleanup();
+    }
+  });
+
+  it('names both cookies and the backups in the privacy policy', () => {
+    openAt('/privacy');
+    stubFetch({});
+    render(<App />);
+
+    const policy = screen.getByRole('article');
+    expect(within(policy).getByText('SESSION')).toBeTruthy();
+    expect(within(policy).getByText('XSRF-TOKEN')).toBeTruthy();
+    expect(policy.textContent).toContain('이 백업에는 세션을 넣지 않습니다');
+    expect(policy.textContent).toContain('스냅숏에는 세션이 최대 7일 남습니다');
+    expect(policy.textContent).toContain('이메일, 실명, Google 프로필의 이름과 사진은 받지도');
+  });
+});

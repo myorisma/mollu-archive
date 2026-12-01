@@ -1,0 +1,112 @@
+spring:
+  application:
+    name: mollu-archive
+  config:
+    # Secrets live in .env in the repository root. It is KEY=VALUE lines, which is a valid
+    # properties file. The path is relative to the working directory, so run from the repository
+    # root (bootRun does). A real environment variable wins over the file.
+    import: "optional:file:.env[.properties]"
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+    hikari:
+      data-source-properties:
+        # The PostgreSQL driver puts the failing row in an error message by default, as in
+        # "Key (provider, subject)=(google, ...)", and Hibernate logs that message. Off, the message
+        # still names the constraint, but a sign-up race logs no subject (plan step 5, section 5).
+        logServerErrorDetail: false
+  flyway:
+    enabled: true
+  jpa:
+    open-in-view: false
+    hibernate:
+      # Flyway owns the schema. Hibernate only checks that the entities match it.
+      ddl-auto: validate
+  jooq:
+    sql-dialect: postgres
+  mvc:
+    # Errors are application/problem+json (RFC 9457), also for unknown /api paths.
+    problemdetails:
+      enabled: true
+  web:
+    resources:
+      # Static files are served by SpaWebConfig, which adds the index.html fallback.
+      add-mappings: false
+  # Sessions live in PostgreSQL (spring_session, spring_session_attributes; plan step 5, section 4),
+  # so a new release keeps everyone logged in. Only a login creates one: an anonymous visit never
+  # does (no saved request, the CSRF token in a cookie).
+  session:
+    # A session that has only started a login. A pending sign-up (30 min) and a member (14 days)
+    # get their own limit in code when they reach that state.
+    timeout: 10m
+    jdbc:
+      # The tables come from Flyway (V4), never from Spring Session's own script.
+      initialize-schema: never
+      # Keep: a request's changes reach the tables once, when the request ends. "immediate" would
+      # write every change on the spot, half-done states included.
+      flush-mode: on-save
+
+server:
+  tomcat:
+    # What Tomcat reads and throws away after the app answered without reading the whole body.
+    # Past this it drops the connection, and a chunked answer loses its end: the tactic API stops
+    # reading at 1 MiB (spec 6.5-8), and its tooLarge answer must reach the screen. With the
+    # default 2 MiB that failed for bodies over 3 MiB; now only bodies over 17 MiB lose it, far
+    # past anything the editor sends (documents 256 KiB, drafts 512 KiB).
+    max-swallow-size: 16MB
+  # The license text the site serves (/licenses/fonts.txt) holds Korean. Without a charset a browser
+  # guesses the encoding and may garble it, so text files go out as UTF-8, which they are.
+  mime-mappings:
+    txt: text/plain;charset=utf-8
+  servlet:
+    session:
+      cookie:
+        # The SESSION cookie. Lax, not Strict: the browser must send it on the redirect back from
+        # Google, or the login loses its authorization request. Production adds Secure.
+        http-only: true
+        same-site: lax
+        # A member stays logged in across browser restarts, for 14 days from the login (decision 2).
+        # The cookie is only sent again when the session or its id is new, so the browser counts
+        # from the login. The server keeps its own limits.
+        max-age: 14d
+
+mollu:
+  # Accounts (plan step 5, section 8).
+  auth:
+    # Production sets true (application-prod.yml): then the four values below must be set and the
+    # test-only addresses (mollu.auth.google.*-uri) must not be. Each missing or forbidden key is
+    # named, never its value, and the app does not start.
+    required: false
+    # The terms of use and the privacy policy, one number. Raise it with the texts: members on an
+    # older version agree again before they are logged in.
+    terms-version: 1
+    # A member: idle limit and, from the login, absolute limit (decision 2).
+    member-session-timeout: 14d
+    # A provider login that waits for sign-up or for agreeing to new terms.
+    pending-timeout: 30m
+    # Google sign-in (scope openid only). Both empty: the app starts without Google sign-in. From
+    # .env (the development client) or, in production, Parameter Store (the production client).
+    google:
+      client-id: ${GOOGLE_CLIENT_ID:}
+      client-secret: ${GOOGLE_CLIENT_SECRET:}
+    # The admin (spec 3.1): the member whose logins include this provider and subject. Both or
+    # neither; the provider is google. From .env or, in production, Parameter Store.
+    admin:
+      provider: ${ADMIN_PROVIDER:}
+      subject: ${ADMIN_SUBJECT:}
+
+springdoc:
+  api-docs:
+    version: openapi_3_1
+  paths-to-match: /api/**
+  # Stable output, so the exported file only changes when the API changes.
+  writer-with-order-by-keys: true
+  writer-with-default-pretty-printer: true
+  default-produces-media-type: application/json
+  default-consumes-media-type: application/json
+
+logging:
+  level:
+    # jOOQ prints a banner and a tip of the day on first use.
+    org.jooq.Constants: WARN

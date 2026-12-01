@@ -1,0 +1,344 @@
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { createMemoryRouter } from 'react-router';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { App, routes } from '../App';
+import type { MyTacticItem, MyTacticList } from '../api';
+import {
+  clearCsrfCookie,
+  fakeServer,
+  heldAnswer,
+  isOff,
+  member,
+  notLoggedIn,
+  problem,
+  type Sent,
+  setCsrfCookie,
+  settle,
+  signupStatus,
+} from '../testing/fakeServer';
+
+afterEach(() => {
+  cleanup();
+  clearCsrfCookie();
+  vi.unstubAllGlobals();
+});
+
+function item(number: number, changes: Partial<MyTacticItem> = {}): MyTacticItem {
+  return {
+    publicId: `M${number}`,
+    title: `내 시험 택틱 ${number}`,
+    boss: { key: 'e2e-boss', name: '시험 보스' },
+    content: 'total_assault',
+    difficulty: 'torment',
+    terrain: 'street',
+    armorType: 'special',
+    visibility: 'private',
+    hidden: false,
+    hasDraft: false,
+    updatedAt: '2026-11-28T03:00:00Z',
+    ...changes,
+  };
+}
+
+/** 23 tactics in all, 10 a page, as the server answers [page]. */
+function listOf(page: number, totalCount = 23): MyTacticList {
+  const first = (page - 1) * 10 + 1;
+  const count = Math.max(0, Math.min(10, totalCount - first + 1));
+  return {
+    items: Array.from({ length: count }, (_, index) => item(first + index)),
+    page,
+    totalPages: Math.ceil(totalCount / 10),
+    totalCount,
+  };
+}
+
+const GET = (page: number) => `GET /api/v1/me/tactics?page=${page}`;
+
+type Answer = (request: Sent) => Response | Promise<Response>;
+
+function serve(answers: Record<string, Answer> = {}, totalCount = 23) {
+  const pages: Record<string, Answer> = {};
+  for (let page = 1; page <= 5; page++) {
+    pages[GET(page)] = () => Response.json(listOf(page, totalCount));
+  }
+  return fakeServer({
+    'GET /api/v1/me': () => Response.json(member()),
+    'GET /api/v1/signup': () => Response.json(signupStatus()),
+    ...pages,
+    ...answers,
+  });
+}
+
+/** The screen at the last of [entries], once its answers and effects have run. */
+async function open(...entries: string[]) {
+  const router = createMemoryRouter(routes, {
+    initialEntries: entries.length ? entries : ['/me/tactics'],
+    initialIndex: Math.max(entries.length - 1, 0),
+  });
+  render(<App router={router} />);
+  await screen.findByRole('heading', { level: 1, name: '내 택틱' });
+  await act(() => settle());
+  return router;
+}
+
+const address = (router: ReturnType<typeof createMemoryRouter>) =>
+  `${router.state.location.pathname}${router.state.location.search}`;
+const main = () => screen.getByRole('main');
+const pager = () => screen.getByRole('navigation', { name: '쪽 넘기기' });
+const pageLink = (name: string) => within(pager()).getByRole('link', { name });
+const titles = () =>
+  within(main())
+    .queryAllByRole('heading', { level: 2 })
+    .map((heading) => heading.textContent);
+const titlesOf = (from: number, to: number) =>
+  Array.from({ length: to - from + 1 }, (_, index) => `내 시험 택틱 ${from + index}`);
+const listRequests = (requests: string[]) =>
+  requests.filter((request) => request.includes('/me/tactics'));
+const click = async (element: HTMLElement) => {
+  await act(async () => {
+    fireEvent.click(element);
+    await settle();
+  });
+};
+
+describe('MyTacticsPage', () => {
+  it('shows the way to the login to a visitor, and asks for no list', async () => {
+    const server = serve({ 'GET /api/v1/me': notLoggedIn });
+    await open();
+
+    expect(screen.getByText('로그인하지 않았습니다. 로그인하면 내 택틱을 볼 수 있습니다.'));
+    expect(screen.getByRole('link', { name: '로그인 화면으로 가기' }).getAttribute('href')).toBe(
+      '/login',
+    );
+    expect(listRequests(server.requests())).toEqual([]);
+  });
+
+  it('lists each tactic with its boss line, tags and links', async () => {
+    serve({
+      [GET(1)]: () =>
+        Response.json({
+          items: [
+            item(1, { visibility: 'public', hidden: true, hasDraft: true }),
+            item(2, { title: '', content: 'grand_assault', visibility: 'link' }),
+          ],
+          page: 1,
+          totalPages: 1,
+          totalCount: 2,
+        }),
+    });
+    await open();
+
+    expect(document.title).toBe('내 택틱 · 몰루 아카이브');
+    expect(screen.getByText('2개 · 최근에 고친 순서')).toBeTruthy();
+    expect(within(main()).getByRole('link', { name: '새 택틱' }).getAttribute('href')).toBe(
+      '/tactics/new',
+    );
+    expect(titles()).toEqual(['내 시험 택틱 1', '(제목 없음)']);
+    const [first, second] = within(main())
+      .getAllByRole('heading', { level: 2 })
+      .map((heading) => heading.closest('li') as HTMLElement);
+    expect(first.textContent).toContain(
+      '시험 보스 · 총력전 · 토먼트 · 시가지 · 신비(특수장갑 보스) · 고친 날 2026년 11월 28일',
+    );
+    const tags = (row: HTMLElement) =>
+      [...within(row).getByRole('list', { name: '상태' }).children].map((tag) => tag.textContent);
+    expect(tags(first)).toEqual(['전체 공개', '숨김', '임시저장본 있음']);
+    expect(tags(second)).toEqual(['링크 공유']);
+    expect(second.textContent).toContain('대결전');
+    // The title is part of each link's name, so a list of links tells them apart.
+    const edit = within(first).getByRole('link', { name: '고치기: 내 시험 택틱 1' });
+    expect(edit.getAttribute('href')).toBe('/tactics/M1/edit');
+    expect(
+      within(first).getByRole('link', { name: '읽기: 내 시험 택틱 1' }).getAttribute('href'),
+    ).toBe('/tactics/M1');
+    // One page: no pager.
+    expect(screen.queryByRole('navigation', { name: '쪽 넘기기' })).toBeNull();
+  });
+
+  it('says so when there is no tactic, with the way to a new one', async () => {
+    serve({}, 0);
+    await open();
+
+    expect(screen.getByText('아직 쓴 택틱이 없습니다.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: '새 택틱 쓰기' }).getAttribute('href')).toBe(
+      '/tactics/new',
+    );
+    expect(screen.queryByText(/최근에 고친 순서/)).toBeNull();
+    expect(screen.queryByRole('navigation', { name: '쪽 넘기기' })).toBeNull();
+  });
+
+  it('pages by links that keep the page in the address, off at both ends', async () => {
+    serve();
+    const router = await open();
+
+    expect(titles()).toEqual(titlesOf(1, 10));
+    expect(pageLink('1 쪽').getAttribute('aria-current')).toBe('page');
+    expect(pageLink('2 쪽').hasAttribute('aria-current')).toBe(false);
+    expect(pageLink('2 쪽').getAttribute('href')).toBe('/me/tactics?page=2');
+    // Off, not gone: still a link and a tab stop, with nowhere to go.
+    expect(isOff(pageLink('이전'))).toBe(true);
+    expect(pageLink('이전').getAttribute('tabindex')).toBe('0');
+    expect(pageLink('이전').hasAttribute('href')).toBe(false);
+    expect(isOff(pageLink('다음'))).toBe(false);
+    await click(pageLink('이전'));
+    expect(address(router)).toBe('/me/tactics');
+
+    await click(pageLink('다음'));
+    expect(address(router)).toBe('/me/tactics?page=2');
+    expect(titles()).toEqual(titlesOf(11, 20));
+    expect(pageLink('2 쪽').getAttribute('aria-current')).toBe('page');
+    expect(pageLink('이전').getAttribute('href')).toBe('/me/tactics');
+    expect(document.title).toBe('내 택틱 2쪽 · 몰루 아카이브');
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
+    expect(screen.getByText('3쪽 가운데 2쪽입니다.')).toBeTruthy();
+
+    await click(pageLink('3 쪽'));
+    expect(titles()).toEqual(titlesOf(21, 23));
+    expect(isOff(pageLink('다음'))).toBe(true);
+    expect(pageLink('다음').hasAttribute('href')).toBe(false);
+    expect(isOff(pageLink('이전'))).toBe(false);
+
+    // Back goes to the page before, and leaves the focus alone.
+    (document.activeElement as HTMLElement).blur();
+    await act(async () => {
+      await router.navigate(-1);
+      await settle();
+    });
+    expect(address(router)).toBe('/me/tactics?page=2');
+    expect(titles()).toEqual(titlesOf(11, 20));
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('starts at the page in the address', async () => {
+    const server = serve();
+    await open('/me/tactics?page=3');
+
+    expect(titles()).toEqual(titlesOf(21, 23));
+    expect(listRequests(server.requests())).toEqual([GET(3)]);
+  });
+
+  it.each(['abc', '0', '-1', '1.5', '', '9999999999'])(
+    'reads ?page=%s as the first page and tidies the address',
+    async (value) => {
+      const server = serve();
+      const router = await open('/terms', `/me/tactics?page=${value}`);
+
+      expect(address(router)).toBe('/me/tactics');
+      expect(titles()).toEqual(titlesOf(1, 10));
+      expect(listRequests(server.requests())).toEqual([GET(1)]);
+    },
+  );
+
+  it('goes from a page past the end to the last one, in place of that address', async () => {
+    serve();
+    // One past the last of the three pages: the boundary.
+    const router = await open('/terms', '/me/tactics?page=4');
+
+    expect(address(router)).toBe('/me/tactics?page=3');
+    expect(titles()).toEqual(titlesOf(21, 23));
+    // Replaced: back leaves the list, and does not bounce off the address past the end.
+    await act(async () => {
+      await router.navigate(-1);
+      await settle();
+    });
+    expect(address(router)).toBe('/terms');
+  });
+
+  it('goes from any page of an empty list to the first one', async () => {
+    serve({}, 0);
+    const router = await open('/me/tactics?page=4');
+
+    expect(address(router)).toBe('/me/tactics');
+    expect(screen.getByText('아직 쓴 택틱이 없습니다.')).toBeTruthy();
+  });
+
+  it('draws no page but the one asked for, whatever order the answers come in', async () => {
+    const second = heldAnswer();
+    serve({ [GET(2)]: second.answer });
+    await open();
+
+    await click(pageLink('2 쪽'));
+    // Page 2 is still out: page 1 is not drawn under its address.
+    expect(titles()).toEqual([]);
+    expect(within(main()).getByText('불러오는 중입니다.')).toBeTruthy();
+
+    await act(async () => {
+      second.release(Response.json(listOf(2)));
+      await settle();
+    });
+    expect(titles()).toEqual(titlesOf(11, 20));
+  });
+
+  it('keeps no late answer of a page left behind', async () => {
+    const second = heldAnswer();
+    serve({ [GET(2)]: second.answer });
+    const router = await open();
+    await click(pageLink('2 쪽'));
+    await act(async () => {
+      await router.navigate('/me/tactics?page=3');
+      await settle();
+    });
+
+    await act(async () => {
+      second.release(Response.json(listOf(2)));
+      await settle();
+    });
+    expect(titles()).toEqual(titlesOf(21, 23));
+  });
+
+  it('turns to the visitor screen when the session ended (401)', async () => {
+    serve({ [GET(1)]: notLoggedIn });
+    await open();
+
+    expect(screen.getByRole('alert').textContent).toBe(
+      '로그인이 풀렸습니다. 다시 로그인해 주세요.',
+    );
+    expect(screen.getByRole('link', { name: '로그인 화면으로 가기' })).toBeTruthy();
+  });
+
+  it('says that the list did not load', async () => {
+    serve({ [GET(1)]: () => problem(500) });
+    await open();
+
+    expect(screen.getByRole('alert').textContent).toBe(
+      '내 택틱을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요. (HTTP 500)',
+    );
+    expect(titles()).toEqual([]);
+  });
+
+  it('takes the list off the screen at logout', async () => {
+    setCsrfCookie('mine-token');
+    serve({ 'POST /logout': () => new Response(null, { status: 204 }) });
+    await open();
+    expect(titles()).toEqual(titlesOf(1, 10));
+
+    await click(screen.getByRole('button', { name: '로그아웃' }));
+
+    expect(screen.getByRole('link', { name: '로그인 화면으로 가기' })).toBeTruthy();
+    expect(titles()).toEqual([]);
+    expect(screen.queryByText(/최근에 고친 순서/)).toBeNull();
+  });
+
+  it('asks again when the browser shows the page as it left it', async () => {
+    let answers = 0;
+    serve({
+      [GET(1)]: () => (answers++ === 0 ? Response.json(listOf(1)) : notLoggedIn()),
+    });
+    await open();
+
+    // A first show is not a return: nothing is asked again.
+    await act(async () => {
+      window.dispatchEvent(new Event('pageshow'));
+      await settle();
+    });
+    expect(answers).toBe(1);
+
+    const restored = Object.assign(new Event('pageshow'), { persisted: true });
+    await act(async () => {
+      window.dispatchEvent(restored);
+      await settle();
+    });
+    expect(titles()).toEqual([]);
+    expect(screen.getByRole('link', { name: '로그인 화면으로 가기' })).toBeTruthy();
+  });
+});

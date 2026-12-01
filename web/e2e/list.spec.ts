@@ -1,0 +1,394 @@
+import { join } from 'node:path';
+import { type BrowserContext, expect, type Locator, type Page, test } from '@playwright/test';
+import { csrfToken, MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
+import {
+  createTactic,
+  expectFits,
+  findStudent,
+  pickerSearch,
+  SMALL_DOCUMENT,
+  type TacticFields,
+} from './editor';
+import { READ_BOSS, readPath } from './tactics';
+import { applyDarkTheme } from './theme-attribute';
+
+// Step 11's list screens in the browser (plan step 11; direction.md 5.1a, 5.7, 5.9): the
+// home's newest public tactics and bosses, the list with its conditions in the address, and the
+// bookmark screen. Each test makes its own public tactics as its member, which resetAccounts()
+// takes away with them; the seeded tactics are link-shared and not in the list.
+
+test.beforeEach(async () => {
+  await resetAccounts();
+  await setSignupOpen(true);
+});
+
+test.afterEach(async () => {
+  await setSignupOpen(false);
+});
+
+test.afterAll(async () => {
+  await resetAccounts();
+});
+
+const FIRST = '첫째 공개 택틱';
+const SECOND = '둘째 공개 택틱';
+
+/** The first tactic: SMALL_DOCUMENT (10001, 9001, 20001), insane. */
+const FIRST_FIELDS: TacticFields = { title: FIRST, document: SMALL_DOCUMENT };
+
+/** The second: another party (10002, 20002) and hardcore. */
+const SECOND_FIELDS = {
+  title: SECOND,
+  difficulty: 'hardcore',
+  document: {
+    schemaVersion: 1,
+    parties: [
+      {
+        members: [
+          { slot: 'striker1', studentId: 10002, assist: false },
+          { slot: 'special1', studentId: 20002, assist: false },
+        ],
+        startSkills: [],
+        steps: [],
+      },
+    ],
+  },
+} as TacticFields;
+
+/** Where the screenshots go when the run names a folder (LT_SHOTS); none are taken without it. */
+async function shot(page: Page, name: string): Promise<void> {
+  const folder = process.env.LT_SHOTS;
+  if (!folder || test.info().project.name !== 'chromium') return;
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
+  await page.screenshot({ path: join(folder, `${name}.png`), fullPage: true });
+}
+
+async function send(
+  context: BrowserContext,
+  page: Page,
+  method: 'PUT' | 'PATCH',
+  path: string,
+  data?: unknown,
+): Promise<void> {
+  const headers = { 'X-XSRF-TOKEN': await csrfToken(context, page) };
+  const answer = await page.request.fetch(path, { method, headers, data });
+  expect(answer.status(), `${method} ${path}: ${await answer.text()}`).toBe(200);
+}
+
+/**
+ * The member's two public tactics, the first published first and liked, so the newest order and
+ * the likes order differ. Returns their ids, first and second.
+ */
+async function twoPublic(context: BrowserContext, page: Page): Promise<[string, string]> {
+  const first = await createTactic(context, page, FIRST_FIELDS);
+  const second = await createTactic(context, page, SECOND_FIELDS);
+  for (const id of [first, second]) {
+    await send(context, page, 'PATCH', `/api/v1/tactics/${id}/visibility`, {
+      visibility: 'public',
+    });
+  }
+  await send(context, page, 'PUT', `/api/v1/tactics/${first}/like`);
+  return [first, second];
+}
+
+const listOf = (page: Page) => page.locator('main .summary-list');
+
+async function expectTitles(page: Page, titles: string[]): Promise<void> {
+  await expect(listOf(page)).not.toHaveAttribute('aria-busy', 'true');
+  await expect(listOf(page).getByRole('heading', { level: 2 })).toHaveText(titles);
+}
+
+/** Presses [button] by the keyboard: the focus on it, then Enter. */
+async function pressByKeyboard(page: Page, button: Locator): Promise<void> {
+  await button.focus();
+  await page.keyboard.press('Enter');
+}
+
+test('the home shows the newest public tactics, the way to write and the bosses', async ({
+  page,
+  context,
+  browser,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const [first] = await twoPublic(context, page);
+  await createTactic(context, page, { title: '비공개 택틱' });
+
+  await page.goto('/');
+  const recent = page.getByRole('region', { name: '최근 공개 택틱' });
+  // Newest first; the private one is not there.
+  await expect(recent.getByRole('heading', { level: 3 })).toHaveText([SECOND, FIRST]);
+  await expect(recent.getByRole('link', { name: FIRST })).toHaveAttribute('href', readPath(first));
+  await expect(page.getByRole('link', { name: '택틱 쓰기' })).toHaveAttribute(
+    'href',
+    '/tactics/new',
+  );
+  await expect(page.getByTestId('health')).toHaveCount(0);
+  const boss = page
+    .getByRole('region', { name: '보스별로 보기' })
+    .getByRole('link', { name: READ_BOSS.name });
+  await expect(boss).toHaveAttribute('href', `/tactics?boss=${READ_BOSS.key}`);
+  await boss.click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('택틱 목록');
+  await expect(page.getByRole('combobox', { name: '보스' })).toContainText(READ_BOSS.name);
+  await expectTitles(page, [SECOND, FIRST]);
+
+  // A visitor is not offered "택틱 쓰기", nor "새 택틱" and 내 집무실, only the list (5.1a).
+  const visitor = await browser.newPage();
+  await visitor.goto('/');
+  await expect(visitor.getByRole('link', { name: '로그인' }).first()).toBeVisible();
+  await expect(visitor.getByRole('link', { name: '택틱 쓰기' })).toHaveCount(0);
+  await expect(
+    visitor.getByRole('main').getByRole('link', { name: '택틱 목록 보기' }),
+  ).toHaveAttribute('href', '/tactics');
+  for (const name of ['새 택틱', '내 택틱', '북마크', '내 정보']) {
+    await expect(visitor.getByRole('link', { name, exact: true })).toHaveCount(0);
+  }
+  await visitor.close();
+});
+
+test('the list filters and sorts by keyboard, the conditions in the address', async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(2 * 60_000);
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  await twoPublic(context, page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/tactics');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('택틱 목록');
+  await expect(page.locator('.list-count')).toHaveText('2개');
+  await expectTitles(page, [SECOND, FIRST]);
+
+  // The order: a radio group, the arrows move and pick; the address follows after a pause.
+  await page.getByRole('radio', { name: '최신 공개순' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('radio', { name: '좋아요순' })).toBeChecked();
+  await expect(page).toHaveURL('/tactics?sort=likes');
+  await expectTitles(page, [FIRST, SECOND]);
+  await expect(page.getByRole('radio', { name: '좋아요순' })).toBeFocused();
+
+  // The content: 대결전 has none; "조건 모두 지우기" takes it back and keeps the order.
+  const content = page.getByRole('radiogroup', { name: '콘텐츠' });
+  await content.getByRole('radio', { name: '전체' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await expect(content.getByRole('radio', { name: '대결전' })).toBeChecked();
+  await expect(page).toHaveURL('/tactics?content=grand_assault&sort=likes');
+  const empty = page.locator('.list-empty');
+  await expect(empty).toContainText('조건에 맞는 택틱이 없습니다.');
+  await pressByKeyboard(page, empty.getByRole('button', { name: /조건 모두 지우기/ }));
+  await expect(page).toHaveURL('/tactics?sort=likes');
+  await expectTitles(page, [FIRST, SECOND]);
+
+  // A student to include, picked in the window by the keyboard: at once, no pause.
+  const add = page.getByRole('button', { name: '포함 학생 고르기' });
+  await pressByKeyboard(page, add);
+  const picker = page.getByRole('dialog', { name: '포함 학생 고르기' });
+  await expect(picker).toBeVisible();
+  // No one is listed until a name is typed; Enter presses the first found row (direction.md 5.8).
+  await expect(pickerSearch(picker)).toBeFocused();
+  await expect(picker.getByRole('option')).toHaveCount(0);
+  const student = await findStudent(picker, '학생20001');
+  await page.keyboard.press('Enter');
+  await expect(student).toHaveAttribute('aria-selected', 'true');
+  await expect(picker.getByRole('button', { name: '학생20001 빼기' })).toBeVisible();
+  await expect(pickerSearch(picker)).toHaveValue('학생20001');
+  await expect(page).toHaveURL('/tactics?include=20001&sort=likes');
+  await pressByKeyboard(page, picker.getByRole('button', { name: '다 골랐습니다' }));
+  await expect(picker).toHaveCount(0);
+  await expect(add).toBeFocused();
+  await expectTitles(page, [FIRST]);
+  await expect(page.getByRole('combobox', { name: '학생20001 등급' })).toHaveValue('');
+  await expectFits(page, 1280, 'the list with a student picked');
+
+  // Its "×" takes it out and gives the focus to the add button.
+  await pressByKeyboard(page, page.getByRole('button', { name: '학생20001 빼기' }));
+  await expect(page).toHaveURL('/tactics?sort=likes');
+  await expect(add).toBeFocused();
+  await expectTitles(page, [FIRST, SECOND]);
+
+  // The assist, opened by the mouse: one student, and a press on it again takes it out, as in the
+  // other rows. Esc gives the focus back to the button, in WebKit too, where a click does not focus
+  // it.
+  const assistAdd = page.getByRole('button', { name: '조력자 고르기', exact: true });
+  await assistAdd.click();
+  const assistPicker = page.getByRole('dialog', { name: '조력자 고르기' });
+  await expect(assistPicker).toBeVisible();
+  const assist = await findStudent(assistPicker, '학생20001');
+  await assist.click();
+  await expect(assist).toHaveAttribute('aria-selected', 'true');
+  await expect(page).toHaveURL('/tactics?assist=20001&sort=likes');
+  await assist.click();
+  await expect(assist).toHaveAttribute('aria-selected', 'false');
+  await expect(page).toHaveURL('/tactics?sort=likes');
+  await page.keyboard.press('Escape');
+  await expect(assistPicker).toHaveCount(0);
+  await expect(assistAdd).toBeFocused();
+
+  // A select: the difficulty, after the pause.
+  await page.getByRole('combobox', { name: '난이도' }).selectOption('hardcore');
+  await expect(page).toHaveURL('/tactics?difficulty=hardcore&sort=likes');
+  await expectTitles(page, [SECOND]);
+
+  // The address alone opens the same: a new load reads it back into the panel.
+  await page.reload();
+  await expect(page.getByRole('combobox', { name: '난이도' })).toHaveValue('hardcore');
+  await expect(page.getByRole('radio', { name: '좋아요순' })).toBeChecked();
+  await expectTitles(page, [SECOND]);
+});
+
+test('a condition the server does not take says so, with the way back', async ({ page }) => {
+  await page.goto('/tactics?difficulty=nope&sort=likes');
+  const failed = page.locator('.list-failed');
+  await expect(failed.getByRole('alert')).toHaveText(
+    '받을 수 없는 조건이 있습니다. 조건을 다시 골라 주세요.',
+  );
+  await pressByKeyboard(page, failed.getByRole('button', { name: /조건 모두 지우기/ }));
+  await expect(page).toHaveURL('/tactics?sort=likes');
+  await expect(page.locator('.list-empty')).toContainText('아직 전체 공개한 택틱이 없습니다.');
+});
+
+test('the bookmark screen takes a bookmark back and gives it again in place', async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(2 * 60_000);
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const [first] = await twoPublic(context, page);
+  await send(context, page, 'PUT', `/api/v1/tactics/${first}/bookmark`);
+  const count = async () =>
+    (
+      (await (await page.request.get('/api/v1/me/bookmarks?page=1')).json()) as {
+        totalCount: number;
+      }
+    ).totalCount;
+
+  await page.goto('/bookmarks');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('북마크');
+  await expect(page.getByText('1개 · 북마크한 순서')).toBeVisible();
+  const card = page.locator('.summary-card', { hasText: FIRST });
+  await pressByKeyboard(page, card.getByRole('button', { name: `북마크 빼기: ${FIRST}` }));
+  await expect(card.getByRole('status')).toHaveText(
+    '북마크에서 뺐습니다. 새로 고치면 목록에서 사라집니다.',
+  );
+  const again = card.getByRole('button', { name: `다시 북마크: ${FIRST}` });
+  await expect(again).toBeFocused();
+  await expect.poll(count).toBe(0);
+  await again.click();
+  await expect(card.getByRole('button', { name: `북마크 빼기: ${FIRST}` })).toBeVisible();
+  await expect(card.getByRole('status')).toHaveText('');
+  await expect.poll(count).toBe(1);
+
+  // A failure: the name comes back and the card says why.
+  await page.route(`**/api/v1/tactics/${first}/bookmark`, (route) =>
+    route.fulfill({
+      status: 404,
+      contentType: 'application/problem+json',
+      body: JSON.stringify({ status: 404, code: 'tacticNotFound' }),
+    }),
+  );
+  await card.getByRole('button', { name: `북마크 빼기: ${FIRST}` }).click();
+  await expect(card.getByRole('alert')).toHaveText(
+    '이 택틱을 더 볼 수 없습니다. 화면을 새로 고쳐 주세요.',
+  );
+  await expect(card.getByRole('button', { name: `북마크 빼기: ${FIRST}` })).toBeVisible();
+  await page.unroute(`**/api/v1/tactics/${first}/bookmark`);
+
+  // A session that ended: the login window, as on the read screen.
+  await page.route(`**/api/v1/tactics/${first}/bookmark`, (route) =>
+    route.fulfill({
+      status: 401,
+      contentType: 'application/problem+json',
+      body: JSON.stringify({ status: 401, code: 'unauthenticated' }),
+    }),
+  );
+  await card.getByRole('button', { name: `북마크 빼기: ${FIRST}` }).click();
+  const login = page.getByRole('dialog', { name: '로그인이 필요합니다' });
+  await expect(login).toBeVisible();
+  await expect(login.getByRole('link', { name: '로그인 화면으로 가기' })).toBeVisible();
+  await login.getByRole('button', { name: '닫기' }).click();
+  await expect(login).toHaveCount(0);
+  await page.unroute(`**/api/v1/tactics/${first}/bookmark`);
+
+  // Taken back for good: gone after a new load, with the empty screen.
+  await page.goto('/bookmarks');
+  await card.getByRole('button', { name: `북마크 빼기: ${FIRST}` }).click();
+  await expect.poll(count).toBe(0);
+  await page.reload();
+  await expect(page.getByText('아직 북마크한 택틱이 없습니다.')).toBeVisible();
+  await expect(
+    page.getByRole('main').getByRole('link', { name: '택틱 목록 보기' }),
+  ).toHaveAttribute('href', '/tactics');
+});
+
+test('a visitor has the list in the sidebar and is asked to log in for the bookmarks', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/bookmarks');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('북마크');
+  const main = page.getByRole('main');
+  await expect(
+    main.getByText('로그인하지 않았습니다. 로그인하면 북마크한 택틱을 볼 수 있습니다.'),
+  ).toBeVisible();
+  await expect(main.getByRole('link', { name: '로그인' })).toHaveAttribute('href', '/login');
+  const sidebar = page.locator('nav.sidebar');
+  await expect(sidebar.getByRole('link', { name: '택틱 목록' })).toHaveAttribute(
+    'href',
+    '/tactics',
+  );
+  await expect(sidebar.getByRole('link', { name: '북마크' })).toHaveCount(0);
+  await expectFits(page, 1280, 'the bookmarks of a visitor');
+});
+
+test('the home, the list and the bookmarks fit 1280, 1024 and 390px in both themes', async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(4 * 60_000);
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const [first] = await twoPublic(context, page);
+  await send(context, page, 'PUT', `/api/v1/tactics/${first}/bookmark`);
+  const dark = await context.newPage();
+  await applyDarkTheme(dark);
+
+  for (const [theme, each] of [
+    ['light', page],
+    ['dark', dark],
+  ] as const) {
+    for (const width of [1280, 1024, 390]) {
+      const at = `${theme}, ${width}px`;
+      await each.setViewportSize({ width, height: 900 });
+
+      await each.goto('/');
+      await expect(each.locator('.summary-list .summary-card')).toHaveCount(2);
+      await expect(each.locator('.boss-links a').first()).toBeVisible();
+      await expectFits(each, width, `the home, ${at}`);
+      await shot(each, `${theme}-home-${width}`);
+
+      await each.goto(`/tactics?boss=${READ_BOSS.key}&include=20001&sort=likes`);
+      await expectTitles(each, [FIRST]);
+      if (width < 768) {
+        // Folded on a phone: the count in the summary, the picked conditions under it.
+        const fold = each.locator('details.filter-fold');
+        await expect(fold.locator('summary')).toHaveText('조건 고르기 · 2개 고름');
+        await expect(
+          each.getByRole('list', { name: '고른 조건' }).getByRole('listitem'),
+        ).toHaveCount(2);
+        await expectFits(each, width, `the list, folded, ${at}`);
+        await shot(each, `${theme}-list-${width}-folded`);
+        await fold.locator('summary').click();
+        await expect(each.getByRole('combobox', { name: '보스' })).toBeVisible();
+      }
+      await expectFits(each, width, `the list, ${at}`);
+      await shot(each, `${theme}-list-${width}`);
+
+      await each.goto('/bookmarks');
+      await expect(each.locator('.summary-card')).toHaveCount(1);
+      await expectFits(each, width, `the bookmarks, ${at}`);
+      await shot(each, `${theme}-bookmarks-${width}`);
+    }
+  }
+});

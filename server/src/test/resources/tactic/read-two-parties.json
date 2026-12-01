@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "parties": [
+    {
+      "name": "앞 파티",
+      "members": [
+        { "slot": "striker1", "studentId": 10001, "assist": false },
+        { "slot": "striker2", "studentId": 10002, "assist": false },
+        { "slot": "striker3", "studentId": 10003, "assist": false },
+        { "slot": "special1", "studentId": 20001, "assist": false }
+      ],
+      "startSkills": [10002],
+      "startHp": { "value": 12.5, "unit": "bar" },
+      "steps": [
+        { "kind": "card", "id": "s1",
+          "timing": { "type": "timeRemaining", "value": "02:59.250" },
+          "blocks": [
+            { "type": "basic", "id": "b1", "studentId": 10002, "target": { "kind": "student", "studentId": 10003 } },
+            { "type": "ex", "id": "b2", "studentId": 10003 }
+          ] },
+        { "kind": "card", "id": "s2",
+          "timing": { "type": "cost", "value": 3 },
+          "blocks": [
+            { "type": "ex", "id": "b3", "studentId": 10001, "target": { "kind": "student", "studentId": 20002 } }
+          ],
+          "memo": "대상으로만 나오는 학생에게 쓴다" }
+      ]
+    },
+    {
+      "members": [
+        { "slot": "striker1", "studentId": 9001, "assist": false }
+      ],
+      "startSkills": [],
+      "steps": [
+        { "kind": "card", "id": "s3",
+          "timing": { "type": "none" },
+          "blocks": [
+            { "type": "ex", "id": "b4", "studentId": 9001, "target": { "kind": "boss" } }
+          ] },
+        { "kind": "divider", "id": "s4", "label": "마무리" }
+      ]
+    }
+  ]
+}

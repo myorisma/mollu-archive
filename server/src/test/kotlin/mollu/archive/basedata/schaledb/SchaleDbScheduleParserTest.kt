@@ -1,0 +1,217 @@
+package mollu.archive.basedata.schaledb
+
+import mollu.archive.basedata.ArmorType
+import mollu.archive.basedata.Region
+import mollu.archive.basedata.Terrain
+import mollu.archive.schedule.DungeonType
+import mollu.archive.schedule.EventRunType
+import mollu.archive.schedule.MultiFloorRaidDetails
+import mollu.archive.schedule.TimeAttackDetails
+import org.junit.jupiter.api.Test
+import java.time.Instant
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** The future schedule's part of the made-up SchaleDB files (plan 2026-11-29-future-schedule). */
+class SchaleDbScheduleParserTest {
+    private val parser = SchaleDbParser("https://schaledb.test")
+
+    private fun parse(files: SchaleDbFiles = SchaleDbFixtures.files()) = parser.parse(files).schedule
+
+    private fun config(change: (String) -> String) =
+        SchaleDbFixtures.files().copy(config = change(String(SchaleDbFixtures.read("config.min.json"))).toByteArray())
+
+    @Test
+    fun `the fixtures give the event runs, the names, the pickups and the open raids`() {
+        val schedule = parse()
+
+        assertEquals(emptyList(), schedule.problems)
+        val events = assertNotNull(schedule.events)
+        // Event 903 has only a China run, which is not ours.
+        assertEquals(
+            listOf("901/first", "901/rerun", "902/first", "902/permanent"),
+            events.items.map { it.key().toString() },
+        )
+        assertEquals(emptyMap(), events.failedKeys)
+        val original = events.items.first()
+        assertEquals(Period(Instant.ofEpochSecond(1700000000), Instant.ofEpochSecond(1701000000)), original.jp)
+        assertEquals(Period(Instant.ofEpochSecond(1709000000), Instant.ofEpochSecond(1710000000)), original.global)
+        assertNull(events.items[1].global, "the rerun has not reached the global service")
+        assertEquals(EventRunType.PERMANENT, events.items[3].runType)
+
+        val names = assertNotNull(schedule.eventNames)
+        assertEquals("테스트이벤트하나", names.names[901])
+        assertEquals(emptySet(), names.unreadable)
+
+        assertEquals(
+            listOf(Region.JP to listOf(91018, 91001), Region.GLOBAL to listOf(91002, 91003)),
+            schedule.pickups.map { it.region to it.studentIds },
+        )
+        // WorldRaid is not recorded.
+        assertEquals(
+            listOf(
+                SchaleDbOpenRaid(
+                    Region.JP,
+                    1000002,
+                    Period(Instant.ofEpochSecond(1800000000), Instant.ofEpochSecond(1802000000)),
+                    MultiFloorRaidDetails(1000002, Terrain.OUTDOOR, listOf(ArmorType.HEAVY), "테스트층보스브라보"),
+                ),
+                SchaleDbOpenRaid(
+                    Region.GLOBAL,
+                    1,
+                    Period(Instant.ofEpochSecond(1799000000), Instant.ofEpochSecond(1799500000)),
+                    TimeAttackDetails(1, DungeonType.SHOOTING, Terrain.OUTDOOR, listOf(ArmorType.LIGHT)),
+                ),
+                SchaleDbOpenRaid(
+                    Region.GLOBAL,
+                    1000001,
+                    Period(Instant.ofEpochSecond(1798000000), Instant.ofEpochSecond(1800000000)),
+                    MultiFloorRaidDetails(1000001, Terrain.STREET, listOf(ArmorType.LIGHT), "테스트층보스알파"),
+                ),
+            ),
+            schedule.openRaids,
+        )
+    }
+
+    @Test
+    fun `an events file that cannot be had or read is a problem, not a file error`() {
+        for (events in listOf(
+            OptionalFile.Unavailable("GET x answered HTTP 404, expected 200"),
+            SchaleDbFixtures.text("not json"),
+            SchaleDbFixtures.text("""{"Events": {}}"""),
+            SchaleDbFixtures.text("""{"Events": []}"""),
+            SchaleDbFixtures.text("""{"Events": [{"Id": 1, "Original": {"EventOpenJp": 2, "EventCloseJp": 1}}]}"""),
+        )) {
+            val schedule = parse(SchaleDbFixtures.files(events = events))
+
+            assertNull(schedule.events)
+            assertEquals(listOf("events"), schedule.problems.map { it.source })
+            // The rest is read as usual.
+            assertEquals(2, schedule.pickups.size)
+            assertNotNull(schedule.eventNames)
+        }
+    }
+
+    @Test
+    fun `a bad event run fails alone`() {
+        val events =
+            SchaleDbFixtures.text(
+                """
+                {"Events": [
+                  {"Id": 1, "Original": {"EventOpenJp": 10, "EventCloseJp": 20}, "Rerun": {"EventOpenJp": 30}},
+                  {"Id": 2, "Original": {"EventOpenJp": 10, "EventCloseJp": "20"}, "Permanent": []},
+                  {"Id": 3, "Original": {"EventOpenGlobal": 10, "EventCloseGlobal": 20}},
+                  {"Id": 3, "Original": {"EventOpenGlobal": 10, "EventCloseGlobal": 20}},
+                  {"Original": {}}
+                ]}
+                """.trimIndent(),
+            )
+
+        val result = assertNotNull(parse(SchaleDbFixtures.files(events = events)).events)
+
+        assertEquals(listOf("1/first"), result.items.map { it.key().toString() })
+        assertEquals(
+            mapOf(
+                "1/rerun" to "Rerun has only one of EventOpenJp and EventCloseJp",
+                "2/first" to "Original.EventCloseJp is not a whole number",
+                "2/permanent" to "Permanent is not an object",
+                "3/first" to "duplicate Id",
+            ),
+            result.failedKeys.mapKeys { it.key.toString() },
+        )
+        assertEquals(1, result.unkeyedFailures.size)
+    }
+
+    @Test
+    fun `names that cannot be read are a problem, and a bad single name is only marked`() {
+        val missing = parse(SchaleDbFixtures.files(localization = SchaleDbFixtures.text("""{"UI": {}}""")))
+        assertNull(missing.eventNames)
+        assertEquals(listOf("eventNames"), missing.problems.map { it.source })
+
+        val names =
+            parse(
+                SchaleDbFixtures.files(
+                    localization =
+                        SchaleDbFixtures.text(
+                            """{"EventName": {"901": "", "902": 5, "903": "이름", "x": "y"}}""",
+                        ),
+                ),
+            ).eventNames
+        assertEquals(mapOf(903 to "이름"), assertNotNull(names).names)
+        assertEquals(setOf(901, 902), names.unreadable)
+    }
+
+    @Test
+    fun `current pickups that are missing, empty or unreadable are problems`() {
+        val missing =
+            parse(
+                config {
+                    it.replace(
+                        """"CurrentGacha": [{"characters": [91018, 91001], "start": 1800000000, "end": 1801000000}],""",
+                        "",
+                    )
+                },
+            )
+        assertEquals(listOf("pickup/jp"), missing.problems.map { it.source })
+        assertEquals(listOf(Region.GLOBAL), missing.pickups.map { it.region })
+
+        val empty =
+            parse(
+                config {
+                    it.replace(
+                        """[{"characters": [91002, 91003], "start": 1799000000, "end": 1800000000}]""",
+                        "[]",
+                    )
+                },
+            )
+        assertEquals(listOf("pickup/global"), empty.problems.map { it.source })
+        assertTrue("no pickup is open" in empty.problems.single().message)
+
+        val unreadable = parse(config { it.replace(""""characters": [91002, 91003]""", """"characters": ["91002"]""") })
+        assertEquals(listOf("pickup/global"), unreadable.problems.map { it.source })
+    }
+
+    @Test
+    fun `current raids that cannot be read are problems, and no open raid is not one`() {
+        val notAList =
+            parse(
+                config {
+                    it.replace(
+                        Regex(""""CurrentRaid": \[(\s*\{"type": "TimeAttack)"""),
+                        """"CurrentRaid": {}, "Old": [$1""",
+                    )
+                },
+            )
+        assertEquals(listOf("time_attack/global", "multi_floor_raid/global"), notAList.problems.map { it.source })
+
+        val unknownTimeAttack =
+            parse(
+                config { it.replace(""""type": "TimeAttack", "raid": 1,""", """"type": "TimeAttack", "raid": 99,""") },
+            )
+        assertEquals(listOf("time_attack/global"), unknownTimeAttack.problems.map { it.source })
+        assertTrue("no TimeAttack with Id 99" in unknownTimeAttack.problems.single().message)
+
+        val noLists = parse(SchaleDbFixtures.files().copy(raids = withoutRaidLists()))
+        assertEquals(
+            listOf("multi_floor_raid/jp", "time_attack/global", "multi_floor_raid/global"),
+            noLists.problems.map { it.source },
+        )
+
+        val none = parse(config { it.replace(Regex(""""CurrentRaid": \[[^\]]*]"""), """"CurrentRaid": []""") })
+        assertEquals(emptyList(), none.problems)
+        assertEquals(emptyList(), none.openRaids)
+    }
+
+    /** The fixture raids without the TimeAttack and MultiFloorRaid lists. */
+    private fun withoutRaidLists(): ByteArray {
+        val raids =
+            SchaleDbParser.mapper.readTree(
+                SchaleDbFixtures.read("raids.min.json"),
+            ) as tools.jackson.databind.node.ObjectNode
+        raids.remove("TimeAttack")
+        raids.remove("MultiFloorRaid")
+        return SchaleDbParser.mapper.writeValueAsBytes(raids)
+    }
+}
