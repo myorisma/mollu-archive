@@ -20,7 +20,7 @@
 - 끌어 놓기: `@dnd-kit/react` 0.5.3과 `@dnd-kit/helpers` 0.5.3, 센서와 플러그인 설정에 직접 쓰는 `@dnd-kit/dom` 0.5.3. 판을 고정한다. 화면 패키지는 정확한 버전을 적고 `npm ci`로 설치한다.
 - 화면 스타일: CSS 파일 하나와 CSS 변수 토큰. 라이트·다크는 `light-dark()`로 적고, Vite의 `build.cssTarget`을 `light-dark()`를 아는 판으로 둔다. CSS 프레임워크는 쓰지 않는다. 값은 디자인 기준 2.6절
 - 글꼴: 사이트 전체 경기천년제목 Medium·Bold(게임과 같은 글꼴). 경기도 공식 배포 파일을 고치지 않고(서브셋, 형식 바꾸기 없이) 화면 코드에 두고 서비스 주소에서 내보낸다. 없는 글자만 Pretendard 1.3.9(`pretendard`, SIL OFL 1.1, npm 패키지)로 대신한다. Saira는 넣지 않는다. Google Fonts나 CDN은 쓰지 않는다. 라이선스 글(경기도 표기 포함)은 `web/public/licenses/fonts.txt`. 2026-11-27에 정했고 명세서 9.1절과 디자인 기준 3절에 있다
-- Backend: Kotlin 2.4.21 + Spring Boot 4.2.0(Spring MVC), Spring Security(Google·Discord 로그인, 패스키), Spring Data JPA, Flyway. 빌드는 Gradle 9.9.2와 JDK 25를 쓴다. Gradle 자체를 JDK 21 이상으로 띄운다. S3는 AWS SDK for Java v2 2.59.9의 S3 모듈(URLConnection 클라이언트)을 쓰고, 복사 명령에서만 싣는다.
+- Backend: Kotlin 2.4.21 + Spring Boot 4.2.0(Spring MVC), Spring Security(지금은 Google 로그인. Discord 로그인과 패스키는 예정), Spring Data JPA, Flyway. 빌드는 Gradle 9.9.2와 JDK 25를 쓴다. Gradle 자체를 JDK 21 이상으로 띄운다. S3는 AWS SDK for Java v2 2.59.9의 S3 모듈(URLConnection 클라이언트)을 쓰고, 복사 명령에서만 싣는다.
 - 통계와 목록 필터: jOOQ. 코드는 마이그레이션 SQL 파일에서 생성한다. 실행 중인 DB가 필요 없다. 인덱스가 걸리는 글자 열은 `varchar`로 쓴다.
 - 택틱 문서: PostgreSQL의 JSON 열(jsonb)에 넣는다. 문서 전용의 엄격한 Jackson 매퍼로만 읽고 쓴다.
 - 타입 생성: 서버가 springdoc-openapi 3.2.1과 직접 쓴 보정 코드로 OpenAPI 문서를 만든다. openapi-typescript 7.13.0이 거기서 TypeScript 타입을 만든다. 생성 도구만 TypeScript 5.9.3으로 따로 돌린다. 생성물은 Git에 넣고 자동 검사가 최신인지 본다.
