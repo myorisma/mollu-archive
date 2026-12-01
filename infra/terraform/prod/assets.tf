@@ -1,20 +1,30 @@
-# Asset CDN: one private bucket for every kind of asset, served by CloudFront through Origin Access
-# Control at assets.<domain>. Kinds are split by key prefix (students/icon/, students/collection/,
-# students/portrait/, ui/terrain/, ui/type/, ui/class/, bosses/banner/), and CloudFront reads only
-# the prefixes the screen uses (local.asset_served_prefixes). Every key carries a content hash and is never rewritten, so objects
+# Asset CDN: one private bucket for every kind of asset, served at assets.<domain>. Kinds are split
+# by key prefix (students/icon/, students/collection/, students/portrait/, ui/terrain/, ui/type/,
+# ui/class/, bosses/banner/), and only the prefixes the screen uses are served
+# (local.asset_served_prefixes). Every key carries a content hash and is never rewritten, so objects
 # are cached for a year.
 #
-# The certificate, its validation and the CAA and alias records (dns.tf) are made only once the
-# domain is set. Everything else is always made: without a domain the distribution answers on its
-# own *.cloudfront.net name with the default certificate, and ASSETS_BASE_URL points there.
+# var.assets_origin picks who serves them:
+# - cloudfront: CloudFront through Origin Access Control. The certificate, its validation and the
+#   CAA and alias records (dns.tf) are made only once the domain is set; without a domain the
+#   distribution answers on its own *.cloudfront.net name and ASSETS_BASE_URL points there.
+# - server: Caddy on the instance (infra/server/Caddyfile.assets) from a mirror of the served
+#   prefixes; no distribution, and assets.<domain> points at the instance. A stopgap while
+#   CloudFront cannot be used.
+# - both: as server, plus the distribution, so that it can be tried before DNS moves to it.
+# The bucket, its policy and the asset URLs are the same in every state.
 
 locals {
   assets_host = var.domain_name != "" ? "assets.${var.domain_name}" : ""
 
+  # Whether the distribution exists, and whether DNS points at it.
+  cdn     = var.assets_origin != "server"
+  dns_cdn = var.assets_origin == "cloudfront"
+
   # Base of every asset URL (imageUrl = base + key). Goes to Parameter Store (storage.tf).
   assets_base_url = (var.domain_name != ""
     ? "https://${local.assets_host}/"
-    : "https://${aws_cloudfront_distribution.assets.domain_name}/"
+    : "https://${one(aws_cloudfront_distribution.assets[*].domain_name)}/"
   )
 
   # The site's own origin, the one page that may read assets with CORS (the response headers
@@ -51,6 +61,10 @@ locals {
     "bosses/banner/",
     "errors/",
   ]
+
+  # The served prefixes without errors/, for the server (ASSETS_SERVED_PREFIXES in storage.tf):
+  # the mirror copies these and Caddy answers only under them.
+  asset_served_prefixes_param = join(",", [for p in local.asset_served_prefixes : p if p != "errors/"])
 }
 
 # --- Bucket --------------------------------------------------------------------------------------
@@ -98,7 +112,8 @@ resource "aws_s3_bucket_lifecycle_configuration" "assets" {
 }
 
 # A bucket has only one policy, so this one holds both the http deny (storage.tf's tls_only does
-# it for the other buckets) and CloudFront's read access, bound to this distribution.
+# it for the other buckets) and, while the distribution exists, CloudFront's read access, bound to
+# it. Always made, so that the http deny stays in every state of var.assets_origin.
 # CloudFront reads the served prefixes only (local.asset_served_prefixes) and gets no
 # s3:ListBucket: a missing key, and any key outside those prefixes, answers 403 (turned into 404
 # below) and the root lists nothing. No s3:GetObjectVersion either, so it reads current versions
@@ -107,7 +122,7 @@ resource "aws_s3_bucket_policy" "assets" {
   bucket = aws_s3_bucket.assets.id
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [
+    Statement = concat([
       {
         Sid       = "DenyInsecureTransport"
         Effect    = "Deny"
@@ -119,15 +134,14 @@ resource "aws_s3_bucket_policy" "assets" {
         ]
         Condition = { Bool = { "aws:SecureTransport" = "false" } }
       },
-      {
+      ], [for arn in aws_cloudfront_distribution.assets[*].arn : {
         Sid       = "AllowCloudFrontServicePrincipalReadOnly"
         Effect    = "Allow"
         Principal = { Service = "cloudfront.amazonaws.com" }
         Action    = "s3:GetObject"
         Resource  = [for p in local.asset_served_prefixes : "${aws_s3_bucket.assets.arn}/${p}*"]
-        Condition = { StringEquals = { "AWS:SourceArn" = aws_cloudfront_distribution.assets.arn } }
-      },
-    ]
+        Condition = { StringEquals = { "AWS:SourceArn" = arn } }
+    }])
   })
   depends_on = [aws_s3_bucket_public_access_block.all]
 }
@@ -241,7 +255,10 @@ resource "aws_cloudfront_response_headers_policy" "assets" {
 # - A flat-rate plan: Free covers only 1M requests and 100 GB a month, the custom response headers
 #   policy above needs the Business tier, and accounts "using AWS Free Tier" can't subscribe.
 # PriceClass_200 takes in the Korean and Japanese edges; 100 is only North America and Europe.
+# Only while var.assets_origin is cloudfront or both. Refer to it as
+# one(aws_cloudfront_distribution.assets[*].<attribute>).
 resource "aws_cloudfront_distribution" "assets" {
+  count           = local.cdn ? 1 : 0
   enabled         = true
   comment         = "${local.name} assets"
   is_ipv6_enabled = true

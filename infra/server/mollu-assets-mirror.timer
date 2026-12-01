@@ -1,0 +1,12 @@
+# Managed by infra/server/install.sh, only while the instance serves the assets
+# (ASSETS_SERVED_BY=server). Runs mollu-assets-mirror.service two minutes after boot and every ten
+# minutes after the last run.
+[Unit]
+Description=mollu-archive asset mirror every ten minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=10min
+
+[Install]
+WantedBy=timers.target

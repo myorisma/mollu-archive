@@ -14,13 +14,19 @@ output "backups_bucket" {
   value = aws_s3_bucket.backups.bucket
 }
 
-# The asset CDN (assets.tf). The takedown script reads these three.
+# The asset CDN (assets.tf). The takedown script reads these.
 output "assets_bucket" {
   value = aws_s3_bucket.assets.bucket
 }
 
 output "assets_distribution_id" {
-  value = aws_cloudfront_distribution.assets.id
+  description = "Null while var.assets_origin is server: there is no distribution."
+  value       = one(aws_cloudfront_distribution.assets[*].id)
+}
+
+output "assets_served_by" {
+  description = "Who answers at assets.<domain>: server (Caddy on the instance) or cloudfront."
+  value       = local.dns_cdn ? "cloudfront" : "server"
 }
 
 output "assets_base_url" {
