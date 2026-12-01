@@ -16,8 +16,9 @@ const HOLD_SHOWN_MS = 1500;
 
 /**
  * A student's face tile with its name bubble (direction.md 4.2 "이름을 끈 채 누군지 알기"): the
- * name over the tile in --ink, shown while a mouse is on the tile, while the block it is the main
- * face of has the keyboard focus (styles.css, .is-main), and after a finger holds it for 500ms.
+ * name over the tile in --ink, shown while a mouse is on the tile or on the bubble itself, while the
+ * block it is the main face of has the keyboard focus (styles.css, .is-main), and after a finger
+ * holds it for 500ms. Escape closes it; one the focus showed stays closed until the focus leaves.
  *
  * The bubble is drawn by styles.css from [name] (::after of the tile, content: attr(data-name)),
  * so it adds no text to the page, and the tile is aria-hidden: a screen reader hears the name
@@ -47,7 +48,34 @@ export function FaceTile({
   /** A hold opened the bubble: the click that follows is not a press. */
   const held = useRef(false);
 
+  /** Escape closed the bubble its block's focus shows: it stays closed until the focus leaves. */
+  const [dismissed, setDismissed] = useState(false);
+
   useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  // WCAG 1.4.13: a bubble that hover or focus brought can be closed with Escape, without moving
+  // the mouse or the focus. Only while one shows, so Escape keeps its other uses elsewhere.
+  useEffect(() => {
+    const press = tile.current?.closest<HTMLElement>('.block-press') ?? null;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return;
+      if (open) {
+        window.clearTimeout(timer.current);
+        timer.current = undefined;
+        setOpen(false);
+      }
+      if (main && press !== null && press === document.activeElement) setDismissed(true);
+    }
+    function onFocusOut() {
+      setDismissed(false);
+    }
+    document.addEventListener('keydown', onKeyDown);
+    press?.addEventListener('focusout', onFocusOut);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      press?.removeEventListener('focusout', onFocusOut);
+    };
+  }, [open, main]);
 
   function clearTimer() {
     window.clearTimeout(timer.current);
@@ -131,6 +159,7 @@ export function FaceTile({
       aria-hidden="true"
       data-name={name}
       data-bubble={open || undefined}
+      data-dismissed={dismissed || undefined}
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
       onPointerDown={onPointerDown}

@@ -41,6 +41,56 @@ describe('FaceTile', () => {
     expect(tile.hasAttribute('data-bubble')).toBe(false);
   });
 
+  // WCAG 1.4.13: a bubble that hover or focus brought can be closed without moving the mouse.
+  it('closes a hover bubble with Escape', () => {
+    const { container } = render(
+      <FaceTile name="시로코">
+        <span>face</span>
+      </FaceTile>,
+    );
+    const tile = tileOf(container);
+
+    fireEvent.pointerEnter(tile, { pointerType: 'mouse' });
+    fireEvent.keyDown(document, { key: 'Enter' });
+    expect(tile.hasAttribute('data-bubble')).toBe(true);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(tile.hasAttribute('data-bubble')).toBe(false);
+  });
+
+  it('keeps the bubble its block focus shows closed after Escape, until the focus leaves', () => {
+    const { container, getByRole } = render(
+      <>
+        <button type="button" className="block-press">
+          <FaceTile name="시로코" main>
+            <span>face</span>
+          </FaceTile>
+        </button>
+        <button type="button">next</button>
+      </>,
+    );
+    const tile = tileOf(container);
+    const press = container.querySelector('.block-press') as HTMLButtonElement;
+
+    act(() => press.focus());
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(tile.hasAttribute('data-dismissed')).toBe(true);
+    act(() => getByRole('button', { name: 'next' }).focus());
+    expect(tile.hasAttribute('data-dismissed')).toBe(false);
+  });
+
+  it('leaves Escape alone when the focus is elsewhere', () => {
+    const { container } = render(
+      <button type="button" className="block-press">
+        <FaceTile name="시로코" main>
+          <span>face</span>
+        </FaceTile>
+      </button>,
+    );
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(tileOf(container).hasAttribute('data-dismissed')).toBe(false);
+  });
+
   it('shows the bubble after a finger holds the tile, and swallows that click', () => {
     vi.useFakeTimers();
     const onPress = vi.fn();

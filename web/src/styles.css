@@ -565,15 +565,18 @@ input {
 }
 
 .face-tile[data-bubble],
-.block-press:focus-visible .face-tile.is-main {
+.block-press:focus-visible .face-tile.is-main:not([data-dismissed]) {
   z-index: 3;
 }
 
+/* Shown, the bubble takes the mouse (WCAG 1.4.13): a mouse moved from the tile onto it is still on
+   the tile, so the bubble stays. */
 .face-tile[data-bubble]::before,
 .face-tile[data-bubble]::after,
-.block-press:focus-visible .face-tile.is-main::before,
-.block-press:focus-visible .face-tile.is-main::after {
+.block-press:focus-visible .face-tile.is-main:not([data-dismissed])::before,
+.block-press:focus-visible .face-tile.is-main:not([data-dismissed])::after {
   display: block;
+  pointer-events: auto;
 }
 
 /*
@@ -1241,7 +1244,7 @@ input {
 }
 
 .tactic-card .face-tile[data-bubble],
-.tactic-card .block-press:focus-visible .face-tile.is-main {
+.tactic-card .block-press:focus-visible .face-tile.is-main:not([data-dismissed]) {
   z-index: 3;
 }
 

@@ -497,6 +497,19 @@ test('a face shows its name in a bubble while the mouse is on it', async ({ page
   await expect(cardOf(page, '코스트 6.5').locator('.card-toggle')).toHaveAccessibleName(
     '코스트 6.5',
   );
+  // WCAG 1.4.13: the mouse may move onto the bubble, which stays, and Escape closes it in place.
+  const box = await tile.boundingBox();
+  if (box === null) throw new Error('the tile has no box');
+  await page.mouse.move(box.x + box.width / 2, box.y - 12);
+  await expect(tile).toHaveAttribute('data-bubble', 'true');
+  await page.keyboard.press('Escape');
+  await expect(tile).not.toHaveAttribute('data-bubble');
+  await expect.poll(bubble).toBe('none');
+  // Closed, it stays closed while the mouse stays: WebKit still counts the mouse as on the tile.
+  // Off and on again, it shows.
+  await page.mouse.move(0, 0);
+  await tile.hover();
+  await expect(tile).toHaveAttribute('data-bubble', 'true');
   await page.mouse.move(0, 0);
   await expect(tile).not.toHaveAttribute('data-bubble');
   await expect.poll(bubble).toBe('none');
