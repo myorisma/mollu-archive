@@ -22,11 +22,13 @@ import { NewTacticPage } from './pages/NewTacticPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { PreviewPage } from './pages/PreviewPage';
 import { PrivacyPage } from './pages/PrivacyPage';
+import { ReferencesPage } from './pages/ReferencesPage';
 import { SignupPage } from './pages/SignupPage';
 import { TacticListPage } from './pages/TacticListPage';
 import { TacticPage } from './pages/TacticPage';
 import { TacticPopupPage } from './pages/TacticPopupPage';
 import { TermsPage } from './pages/TermsPage';
+import { REFERENCES_PATH } from './references';
 
 /**
  * The frame of every screen but the preview window. The account is asked for here, and so not in
@@ -103,6 +105,7 @@ export const routes: RouteObject[] = [
       { path: 'me/tactics', caseSensitive: true, element: <MyTacticsPage /> },
       { path: 'terms', caseSensitive: true, element: <TermsPage /> },
       { path: 'privacy', caseSensitive: true, element: <PrivacyPage /> },
+      { path: REFERENCES_PATH.slice(1), caseSensitive: true, element: <ReferencesPage /> },
       { path: 'tactics', caseSensitive: true, element: <TacticListPage /> },
       { path: 'bookmarks', caseSensitive: true, element: <BookmarksPage /> },
       { path: 'tactics/new', caseSensitive: true, element: <NewTacticPage /> },

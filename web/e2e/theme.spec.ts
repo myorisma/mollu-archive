@@ -521,7 +521,7 @@ test('the footer is muted ink on fog with link-colored links, as is a hint', asy
   await expect(footer).toHaveCSS('background-color', colors.fog);
   await expect(footer).toHaveCSS('color', colors.inkMuted);
   await expect(footer.getByText(/비공식 팬 사이트/)).toHaveCSS('color', colors.inkMuted);
-  for (const name of ['SchaleDB', '이용약관', '개인정보처리방침', '글꼴 라이선스']) {
+  for (const name of ['이용약관', '개인정보처리방침', '참고 자료']) {
     await expect(footer.getByRole('link', { name, exact: true }), name).toHaveCSS(
       'color',
       colors.link,
@@ -574,9 +574,10 @@ test('what a visitor presses is at least 44px high', async ({ page }, testInfo) 
     ["the site's name", header.getByRole('link', { name: '몰루 아카이브' })],
     ['the menu item', menuLogin],
     ['the theme button', header.getByRole('button', { name: THEME_BUTTON[themeOf(testInfo)] })],
-    ...['이용약관', '개인정보처리방침', '글꼴 라이선스', 'SchaleDB'].map(
-      (name): [string, Locator] => [name, footer.getByRole('link', { name, exact: true })],
-    ),
+    ...['이용약관', '개인정보처리방침', '참고 자료'].map((name): [string, Locator] => [
+      name,
+      footer.getByRole('link', { name, exact: true }),
+    ]),
     ['Google로 로그인', page.getByRole('main').getByRole('link', { name: 'Google로 로그인' })],
   ];
   for (const [what, target] of targets) {
@@ -588,6 +589,8 @@ test('what a visitor presses is at least 44px high', async ({ page }, testInfo) 
     ['/nothing-here', '홈으로 가기'],
     ['/signup', '로그인 화면으로 가기'],
     ['/me', '로그인 화면으로 가기'],
+    ['/references', 'SchaleDB'],
+    ['/references', '글꼴 라이선스'],
   ]) {
     await page.goto(path);
     const link = page.getByRole('main').getByRole('link', { name });
@@ -596,18 +599,33 @@ test('what a visitor presses is at least 44px high', async ({ page }, testInfo) 
   }
 });
 
-// The font license link sits after the legal links in the footer (direction.md 5.6): a 44px box,
-// at least 8px from the links beside it, above or below it (plan 14.5, direction.md 4.6). Measured
+// The references link sits after the legal links in the footer (direction.md 5.6), and the
+// references page lists its two links one under the other (direction.md 5.12): each a 44px box, at
+// least 8px from the links beside it, above or below it (plan 14.5, direction.md 4.6). Measured
 // after GyeonggiTitle has arrived, as the fonts decide the widths and so where the links wrap.
-test('the font license link is 44px high and 8px from its neighbours', async ({ page }) => {
-  for (const width of [320, 360, 1280]) {
+test('the references links are 44px high and 8px from their neighbours', async ({ page }) => {
+  for (const [path, part, name] of [
+    ['/terms', 'contentinfo', '참고 자료'],
+    ['/references', 'main', 'SchaleDB'],
+    ['/references', 'main', '글꼴 라이선스'],
+  ] as const) {
+    for (const width of [320, 360, 1280]) {
+      await measure(path, part, name, width);
+    }
+  }
+
+  async function measure(
+    path: string,
+    part: 'contentinfo' | 'main',
+    name: string,
+    width: number,
+  ): Promise<void> {
     await page.setViewportSize({ width, height: 800 });
-    await page.goto('/terms');
+    await page.goto(path);
     await waitForGyeonggiTitle(page);
-    const footer = page.getByRole('contentinfo');
-    const license = footer.getByRole('link', { name: '글꼴 라이선스' });
-    await expect(license).toBeVisible();
-    const boxes = await footer.evaluate((element) =>
+    const scope = page.getByRole(part);
+    await expect(scope.getByRole('link', { name, exact: true })).toBeVisible();
+    const boxes = await scope.evaluate((element) =>
       [...element.querySelectorAll('a')].map((link) => {
         const rect = link.getBoundingClientRect();
         return {
@@ -619,10 +637,10 @@ test('the font license link is 44px high and 8px from its neighbours', async ({ 
         };
       }),
     );
-    const mine = boxes.find((box) => box.name === '글꼴 라이선스');
-    expect(mine, `the link at ${width}`).toBeDefined();
-    if (!mine) continue;
-    expect(mine.bottom - mine.top, `its height at ${width}`).toBeGreaterThanOrEqual(44);
+    const mine = boxes.find((box) => box.name === name);
+    expect(mine, `${path} ${name} at ${width}`).toBeDefined();
+    if (!mine) return;
+    expect(mine.bottom - mine.top, `${path} ${name} height at ${width}`).toBeGreaterThanOrEqual(44);
     for (const other of boxes) {
       if (other === mine) continue;
       // The gap between two boxes: sideways when they share a line, up and down otherwise.
@@ -630,7 +648,7 @@ test('the font license link is 44px high and 8px from its neighbours', async ({ 
       const upAndDown = Math.max(other.top - mine.bottom, mine.top - other.bottom);
       expect(
         Math.max(sideways, upAndDown),
-        `the gap to ${other.name} at ${width}`,
+        `${path} ${name}: the gap to ${other.name} at ${width}`,
       ).toBeGreaterThanOrEqual(8);
     }
   }
@@ -937,6 +955,7 @@ const VISITOR_PATHS = [
   '/me',
   '/terms',
   '/privacy',
+  '/references',
   '/nothing-here',
   readPath(READ_EXAMPLE_ID),
   readPath(READ_TWO_PARTIES_ID),
