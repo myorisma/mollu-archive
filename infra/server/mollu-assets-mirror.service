@@ -27,12 +27,17 @@ UMask=0022
 # The AWS CLI keeps its cache under HOME.
 CacheDirectory=mollu-assets-mirror
 Environment=HOME=/var/cache/mollu-assets-mirror
-# /var/log/mollu-mirror/mirror.log, which the CloudWatch agent ships to /mollu/prod/app.
+# /var/log/mollu-mirror (mollu-mirror 0755). The script itself opens mirror.log there, as
+# mollu-mirror: an append: in StandardOutput= would be opened by systemd as root, following a link
+# the folder's owner could put in its place. The CloudWatch agent ships the file to /mollu/prod/app.
 LogsDirectory=mollu-mirror
-StandardOutput=append:/var/log/mollu-mirror/mirror.log
-StandardError=append:/var/log/mollu-mirror/mirror.log
 # The first run copies every served file; later runs only what changed.
 TimeoutStartSec=10min
+# A run that ended any other way than success leaves an ERROR line in the same log, for the
+# app-errors alarm: the script's own ERROR lines do not cover a timeout, a missing mirror.env or an
+# aws CLI that does not start. Runs as mollu-mirror like ExecStart. $$ is a literal $ for the shell,
+# not a variable systemd fills in.
+ExecStopPost=/bin/sh -c 'if [ "$$SERVICE_RESULT" != success ]; then echo "[mirror $$(date -u +%%Y-%%m-%%dT%%H:%%M:%%SZ)] ERROR mirror unit $$SERVICE_RESULT ($$EXIT_CODE $$EXIT_STATUS)" >> "$$LOGS_DIRECTORY/mirror.log"; fi'
 NoNewPrivileges=yes
 PrivateTmp=yes
 PrivateDevices=yes

@@ -12,6 +12,10 @@
 # which the CloudWatch agent ships to /mollu/prod/app, where the ERROR filter raises app-errors.
 set -uo pipefail
 
+# The log, opened by this script as mollu-mirror (not by systemd as root; the unit says why). First,
+# so that the checks below land in it too. 644 by the unit's UMask, for the CloudWatch agent.
+exec >> "${LOGS_DIRECTORY:?LOGS_DIRECTORY is not set (LogsDirectory= in the unit)}/mirror.log" 2>&1
+
 : "${ASSETS_BUCKET:?ASSETS_BUCKET is not set (/etc/mollu/mirror.env)}"
 : "${ASSETS_SERVED_PREFIXES:?ASSETS_SERVED_PREFIXES is not set (/etc/mollu/mirror.env)}"
 : "${STATE_DIRECTORY:?STATE_DIRECTORY is not set (StateDirectory= in the unit)}"

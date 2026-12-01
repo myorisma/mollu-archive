@@ -7,8 +7,8 @@
 #
 # Steps: packages, users and folders, settings from Parameter Store, PostgreSQL, Caddy, the
 # systemd units (with the backup timer and the one-shot import and picture copies), the asset
-# mirror (only while the instance serves the assets), the CloudWatch agent, then the new JAR. If the new JAR does not answer the health check, the previous JAR is
-# put back.
+# mirror (only while the instance serves the assets), the CloudWatch agent, then the new JAR. If
+# the new JAR does not answer the health check, the previous JAR is put back.
 set -euo pipefail
 # Without this, a failure inside "$(...)" would not stop the script.
 shopt -s inherit_errexit
