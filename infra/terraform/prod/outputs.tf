@@ -40,10 +40,18 @@ output "name_servers" {
 output "github_variables" {
   description = "Repository variables for .github/workflows/deploy.yml (gh variable set NAME --body VALUE)."
   value = {
-    AWS_REGION            = var.region
+    AWS_REGION     = var.region
+    MOLLU_SITE_URL = var.domain_name != "" ? "https://${var.domain_name}" : "http://${aws_eip.app.public_ip}"
+    DEPLOY_ENABLED = "true"
+  }
+}
+
+output "github_secrets" {
+  description = "Repository secrets for .github/workflows/deploy.yml (gh secret set NAME --body VALUE). Secrets, so that the public Actions logs mask them."
+  sensitive   = true
+  value = {
     AWS_DEPLOY_ROLE_ARN   = aws_iam_role.deploy.arn
     MOLLU_INSTANCE_ID     = aws_instance.app.id
     MOLLU_ARTIFACT_BUCKET = aws_s3_bucket.artifacts.bucket
-    MOLLU_SITE_URL        = var.domain_name != "" ? "https://${var.domain_name}" : "http://${aws_eip.app.public_ip}"
   }
 }

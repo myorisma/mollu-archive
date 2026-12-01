@@ -18,6 +18,9 @@ Student, boss and season data, student icons and terrain and type icons come fro
 Game images are kept in the service's asset store, not in this repository, and are taken down on
 request.
 
+For takedown or rights requests, open an issue at
+[github.com/myorisma/mollu-archive/issues](https://github.com/myorisma/mollu-archive/issues).
+
 ## Tech stack
 
 | Area | Stack |
@@ -107,6 +110,9 @@ merge back with a regular merge. `main` is production.
 ## License
 
 - Code: [Apache License 2.0](LICENSE). See `NOTICE` for what it does not cover.
+- Logo and favicons: not covered by the Apache License 2.0; all rights reserved. These are
+  `web/src/assets/logo/` and, in `web/public/`, `favicon-light.svg`, `favicon-dark.svg`,
+  `favicon-32.png` and `apple-touch-icon.png` (the list is in `NOTICE`).
 - Fonts: GyeonggiTitle (경기천년제목, `web/src/fonts/`) ships as Gyeonggi Province's official
   files, unmodified; Pretendard (from its npm package) is under the SIL Open Font License 1.1.
   See `web/public/licenses/fonts.txt`.
