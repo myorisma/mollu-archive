@@ -124,6 +124,8 @@ class TacticValidatorTest {
                                         ex("b1", studentId = 99998),
                                         ex("b2", target = Target.Student(99997)),
                                         Block.Basic("b3", 99996, null, null),
+                                        Block.Copy("b4", 99995, null),
+                                        Block.Copy("b5", STRIKER_10001, Target.Student(99994)),
                                     ),
                             ),
                         ),
@@ -135,8 +137,38 @@ class TacticValidatorTest {
                 TacticError(TacticReason.UNKNOWN_STUDENT, "$party0/steps/0/blocks/0/studentId"),
                 TacticError(TacticReason.UNKNOWN_STUDENT, "$party0/steps/0/blocks/1/target/studentId"),
                 TacticError(TacticReason.UNKNOWN_STUDENT, "$party0/steps/0/blocks/2/studentId"),
+                TacticError(TacticReason.UNKNOWN_STUDENT, "$party0/steps/0/blocks/3/studentId"),
+                TacticError(TacticReason.UNKNOWN_STUDENT, "$party0/steps/0/blocks/4/target/studentId"),
             ),
             errors(tactic),
+        )
+    }
+
+    /**
+     * Spec 6.3 "사본 블록": the server does not look for the copier in the party, nor for the
+     * copied student among the members. The party here has neither; the targets follow the skill
+     * blocks' rules.
+     */
+    @Test
+    fun `a copy block passes in a party without the copier and of a student who is not a member`() {
+        assertValid(
+            withBlocks(
+                Block.Copy("b1", STRIKER_9001, null),
+                Block.Copy("b2", STRIKER_10001, Target.Boss),
+                Block.Copy("b3", SPECIAL_20001, Target.Student(STRIKER_9001)),
+                Block.Copy("b4", SPECIAL_20001, Target.Gimmick(COMMON_GIMMICK)),
+                Block.Copy("b5", SPECIAL_20001, Target.Custom("좌 컨트롤러")),
+            ),
+        )
+        assertOnly(
+            TacticReason.GIMMICK_OF_OTHER_BOSS,
+            "$party0/steps/0/blocks/0/target/gimmickId",
+            withBlocks(Block.Copy("b1", STRIKER_10001, Target.Gimmick(BRAVO_GIMMICK))),
+        )
+        assertOnly(
+            TacticReason.TOO_LONG,
+            "$party0/steps/0/blocks/0/target/label",
+            withBlocks(Block.Copy("b1", STRIKER_10001, Target.Custom("a".repeat(TacticLimits.LABEL + 1)))),
         )
     }
 
@@ -536,7 +568,20 @@ class TacticValidatorTest {
         assertValid(steps(TacticLimits.STEPS_PER_PARTY))
         assertOnly(TacticReason.TOO_MANY, "$party0/steps", steps(TacticLimits.STEPS_PER_PARTY + 1))
 
-        val blocks = { n: Int -> withBlocks(*Array(n) { ex("b$it") }) }
+        // Copy blocks count as the other blocks do (spec 6.3 "사본 블록").
+        val blocks = { n: Int ->
+            withBlocks(
+                *Array(n) {
+                    if (it % 2 ==
+                        0
+                    ) {
+                        ex("b$it")
+                    } else {
+                        Block.Copy("b$it", STRIKER_10001, null)
+                    }
+                },
+            )
+        }
         assertValid(blocks(TacticLimits.BLOCKS_PER_CARD))
         assertOnly(TacticReason.TOO_MANY, "$party0/steps/0/blocks", blocks(TacticLimits.BLOCKS_PER_CARD + 1))
 

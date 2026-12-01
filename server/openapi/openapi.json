@@ -1401,6 +1401,7 @@
         "discriminator" : {
           "mapping" : {
             "basic" : "#/components/schemas/BasicBlock",
+            "copy" : "#/components/schemas/CopyBlock",
             "custom" : "#/components/schemas/CustomBlock",
             "ex" : "#/components/schemas/ExBlock",
             "gimmick" : "#/components/schemas/GimmickBlock"
@@ -1409,6 +1410,8 @@
         },
         "oneOf" : [ {
           "$ref" : "#/components/schemas/BasicBlock"
+        }, {
+          "$ref" : "#/components/schemas/CopyBlock"
         }, {
           "$ref" : "#/components/schemas/CustomBlock"
         }, {
@@ -1526,6 +1529,30 @@
           }
         },
         "required" : [ "visibility" ]
+      },
+      "CopyBlock" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "studentId" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "target" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/Target"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "type" : {
+            "type" : "string",
+            "const" : "copy"
+          }
+        },
+        "required" : [ "id", "studentId", "type" ]
       },
       "CostTiming" : {
         "type" : "object",

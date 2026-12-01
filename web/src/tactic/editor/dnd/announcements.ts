@@ -68,6 +68,8 @@ export function blockCalled(block: Block, names: TacticNames): string {
       return `${names.student(block.studentId).label} EX 스킬 블록`;
     case 'basic':
       return `${names.student(block.studentId).label} 기본 스킬 블록`;
+    case 'copy':
+      return `${names.student(block.studentId).label} 사본 블록`;
     case 'gimmick':
       return `${names.gimmick(block.gimmickId).name} 블록`;
     case 'custom':

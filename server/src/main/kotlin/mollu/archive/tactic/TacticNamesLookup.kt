@@ -16,6 +16,7 @@ fun studentIdsOf(blocks: List<Block>): List<Int> =
         when (block) {
             is Block.Ex -> listOfNotNull(block.studentId, (block.target as? Target.Student)?.studentId)
             is Block.Basic -> listOfNotNull(block.studentId, (block.target as? Target.Student)?.studentId)
+            is Block.Copy -> listOfNotNull(block.studentId, (block.target as? Target.Student)?.studentId)
             is Block.Gimmick, is Block.Custom -> emptyList()
         }
     }
@@ -27,6 +28,7 @@ fun gimmickIdsOf(blocks: List<Block>): List<Long> =
             is Block.Gimmick -> block.gimmickId
             is Block.Ex -> (block.target as? Target.Gimmick)?.gimmickId
             is Block.Basic -> (block.target as? Target.Gimmick)?.gimmickId
+            is Block.Copy -> (block.target as? Target.Gimmick)?.gimmickId
             is Block.Custom -> null
         }
     }

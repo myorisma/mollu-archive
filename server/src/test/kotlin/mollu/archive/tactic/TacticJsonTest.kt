@@ -99,6 +99,46 @@ class TacticJsonTest {
 
     // ---- the settings themselves ----
 
+    /** Spec 6.3 "사본 블록": the same shape as a skill block, without `variant`. */
+    @Test
+    fun `a copy block reads and writes back the same`() {
+        val json =
+            doc(
+                steps =
+                    card(
+                        """{"type":"copy","id":"b1","studentId":10001,"target":{"kind":"boss"}},""" +
+                            """{"type":"copy","id":"b2","studentId":20001}""",
+                    ),
+            )
+        val card = assertIs<Step.Card>(mapper.readValue(json, TacticDocument::class.java).parties[0].steps[0])
+        assertEquals(listOf(Block.Copy("b1", 10001, Target.Boss), Block.Copy("b2", 20001, null)), card.blocks)
+        val written = mapper.writeValueAsString(mapper.readValue(json, TacticDocument::class.java))
+        assertEquals(mapper.readTree(json), mapper.readTree(written))
+    }
+
+    @TestFactory
+    fun `a copy block has no variant and still needs its student`(): List<DynamicTest> =
+        cases(
+            Case(
+                "a variant on a copy",
+                doc(steps = card("""{"type":"copy","id":"b1","studentId":10001,"variant":"x"}""")),
+                UNKNOWN_PROPERTY,
+                "$BLOCK_PATH/variant",
+            ),
+            Case(
+                "a copy without its student",
+                doc(steps = card("""{"type":"copy","id":"b1"}""")),
+                INVALID,
+                "$BLOCK_PATH/studentId",
+            ),
+            Case(
+                "a copy in another case",
+                doc(steps = card("""{"type":"Copy","id":"b1","studentId":10001}""")),
+                UNKNOWN_KIND,
+                BLOCK_PATH,
+            ),
+        )
+
     @Test
     fun `the strict settings are on`() {
         assertTrue(mapper.isEnabled(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES))
@@ -411,6 +451,12 @@ class TacticJsonTest {
             Case(
                 "basic block",
                 doc(steps = card("""{"type":"basic","id":"b1","studentId":1$x}""")),
+                UNKNOWN_PROPERTY,
+                "$BLOCK_PATH/extra",
+            ),
+            Case(
+                "copy block",
+                doc(steps = card("""{"type":"copy","id":"b1","studentId":1$x}""")),
                 UNKNOWN_PROPERTY,
                 "$BLOCK_PATH/extra",
             ),

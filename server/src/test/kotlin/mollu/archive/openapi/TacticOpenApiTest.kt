@@ -44,7 +44,7 @@ class TacticOpenApiTest {
     @Test
     fun `every step and block carries its id, and every subtype requires only what it has`() {
         assertEquals(listOf("CardStep", "DividerStep"), subtypes("Step"))
-        assertEquals(listOf("BasicBlock", "CustomBlock", "ExBlock", "GimmickBlock"), subtypes("Block"))
+        assertEquals(listOf("BasicBlock", "CopyBlock", "CustomBlock", "ExBlock", "GimmickBlock"), subtypes("Block"))
         assertEquals(
             listOf("AutoTiming", "CostTiming", "ImmediateTiming", "NoneTiming", "TimeRemainingTiming"),
             subtypes("Timing"),

@@ -57,6 +57,16 @@ export const READ_STUDENTS = [
     icon: false,
     formNo: 2,
   },
+  // The copier of spec 6.3 "사본 블록", by its base data ID (web/src/tactic/copy.ts), for the
+  // editor's copy test only (e2e/editor-palette.spec.ts): the server tests have no such row.
+  {
+    id: 20041,
+    name: '학생20041',
+    role: 'special',
+    tacticRole: 'supporter',
+    icon: false,
+    formNo: null,
+  },
 ] as const;
 
 /** The boss of every read tactic: total assault, special armor with light under it, street. */

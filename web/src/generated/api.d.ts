@@ -350,7 +350,7 @@ export interface components {
             type: "basic";
             variant?: string | null;
         };
-        Block: components["schemas"]["BasicBlock"] | components["schemas"]["CustomBlock"] | components["schemas"]["ExBlock"] | components["schemas"]["GimmickBlock"];
+        Block: components["schemas"]["BasicBlock"] | components["schemas"]["CopyBlock"] | components["schemas"]["CustomBlock"] | components["schemas"]["ExBlock"] | components["schemas"]["GimmickBlock"];
         BookmarkResponse: {
             bookmarked: boolean;
         };
@@ -394,6 +394,17 @@ export interface components {
         ChangeVisibilityRequest: {
             /** @enum {string} */
             visibility: "private" | "link" | "public";
+        };
+        CopyBlock: {
+            id: string;
+            /** Format: int32 */
+            studentId: number;
+            target?: components["schemas"]["Target"] | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "copy";
         };
         CostTiming: {
             /**

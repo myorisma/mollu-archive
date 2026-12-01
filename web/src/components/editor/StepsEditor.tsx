@@ -1,6 +1,7 @@
 import { DragDropProvider } from '@dnd-kit/react';
 import { memo, type ReactNode, useId, useMemo, useRef, useState } from 'react';
 import type { Block, CardStep, DividerStep, Step } from '../../api';
+import { copyWithoutCopier } from '../../tactic/copy';
 import { cardCalled, cardInBrackets, handleName } from '../../tactic/editor/dnd/announcements';
 import {
   applyMove,
@@ -31,6 +32,7 @@ import { TACTIC_LIMITS } from '../../tactic/limits';
 import type { TacticNames } from '../../tactic/names';
 import { BlockList } from '../tactic/BlockList';
 import { type CardDrag, cardItem, TacticCard, TimingButton } from '../tactic/TacticCard';
+import { CopyWarning } from './CopyWarning';
 import { errorsAt, FieldErrors, useEditor } from './EditorContext';
 import { BlockDragCopy, DraggableBlock, useStepDrag, useStepsDrag } from './stepsDrag';
 import { TargetPicker } from './TargetPicker';
@@ -52,8 +54,8 @@ export function withObject(word: string): string {
 }
 
 /**
- * What a block is called in the tools and the announcements: "EX 시로코", "그로기". A skill
- * block's stored variant is not in it (direction.md 4.2 "스킬 이름(변형)").
+ * What a block is called in the tools and the announcements: "EX 시로코", "사본 시로코*테러",
+ * "그로기". A skill block's stored variant is not in it (direction.md 4.2 "스킬 이름(변형)").
  */
 export function blockWords(block: Block, names: ReturnType<typeof useEditor>['names']): string {
   switch (block.type) {
@@ -61,6 +63,8 @@ export function blockWords(block: Block, names: ReturnType<typeof useEditor>['na
       return `EX ${names.student(block.studentId).label}`;
     case 'basic':
       return `기본 스킬 ${names.student(block.studentId).label}`;
+    case 'copy':
+      return `사본 ${names.student(block.studentId).label}`;
     case 'gimmick':
       return names.gimmick(block.gimmickId).name;
     case 'custom':
@@ -101,7 +105,8 @@ export function StepsEditor({
   onChooseBlock: (blockId: string | null) => void;
 }) {
   const { content, edit, startDrag, finishDrag, names, errors, announce, focusLater } = useEditor();
-  const steps = content.document.parties[party]?.steps ?? NO_STEPS;
+  const thisParty = content.document.parties[party];
+  const steps = thisParty?.steps ?? NO_STEPS;
   const hintId = useId();
   const full = steps.length >= TACTIC_LIMITS.STEPS_PER_PARTY;
   const list = useRef<HTMLOListElement>(null);
@@ -238,6 +243,7 @@ export function StepsEditor({
                   chosen={isChosen}
                   chosenBlock={isChosen ? chosenBlock : null}
                   errors={errorsByStep.get(step.id) ?? NO_ERRORS}
+                  copyWarning={step.kind === 'card' && copyWithoutCopier(thisParty, step)}
                   slot={slot}
                   size={slot === null ? null : (view?.size ?? null)}
                   over={target === step.id}
@@ -311,6 +317,7 @@ const StepItem = memo(function StepItem({
   chosen,
   chosenBlock,
   errors,
+  copyWarning,
   slot,
   size,
   over,
@@ -327,6 +334,8 @@ const StepItem = memo(function StepItem({
   chosen: boolean;
   chosenBlock: string | null;
   errors: string[];
+  /** The card holds a copy block and the party has no copier ([CopyWarning]). */
+  copyWarning: boolean;
   /** Where this card draws the empty place of a carried block: before its block [slot]. */
   slot: number | null;
   size: { width: number; height: number } | null;
@@ -391,6 +400,7 @@ const StepItem = memo(function StepItem({
         drag={drag}
         slot={place}
       >
+        {copyWarning && <CopyWarning />}
         <FieldErrors texts={errors} />
       </TacticCard>
     );
@@ -406,6 +416,7 @@ const StepItem = memo(function StepItem({
       tools={tools}
       onRemove={() => act.remove(step.id)}
       errors={errors}
+      copyWarning={copyWarning}
       drag={drag}
       slot={place}
       carried={carried}
@@ -517,6 +528,7 @@ function ChosenCard({
   tools,
   onRemove,
   errors,
+  copyWarning,
   drag,
   slot,
   carried,
@@ -532,6 +544,7 @@ function ChosenCard({
   tools: StepTools;
   onRemove: () => void;
   errors: string[];
+  copyWarning: boolean;
   drag: CardDrag;
   slot: Slot | null;
   carried: string | null;
@@ -553,7 +566,10 @@ function ChosenCard({
     focusLater(next ? blockFocus(next.id) : stepFocus(step.id));
   }
 
-  const skill = block && (block.type === 'ex' || block.type === 'basic') ? block : undefined;
+  const skill =
+    block && (block.type === 'ex' || block.type === 'basic' || block.type === 'copy')
+      ? block
+      : undefined;
 
   return (
     <li {...cardItem(step.id, 'tactic-card is-pressed is-editing', drag)}>
@@ -640,6 +656,7 @@ function ChosenCard({
             onChange={(event) => edit((now) => setMemo(now, party, step.id, event.target.value))}
           />
         </div>
+        {copyWarning && <CopyWarning />}
         <StepToolRow id={step.id} tools={tools} removeLabel="카드 지우기" onRemove={onRemove} />
       </div>
       {tool?.kind === 'target' && skill && (

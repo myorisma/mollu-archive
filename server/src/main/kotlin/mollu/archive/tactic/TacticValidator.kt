@@ -312,6 +312,10 @@ class TacticValidator(
                     skill(block.studentId, block.variant, block.target, path)
                 }
 
+                is Block.Copy -> {
+                    skill(block.studentId, null, block.target, path)
+                }
+
                 is Block.Gimmick -> {
                     gimmickRefs += block.gimmickId to "$path/gimmickId"
                 }

@@ -3,6 +3,7 @@ import { createMemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App, routes } from '../App';
 import type { Gimmick, TacticDocument } from '../api';
+import { COPIER_STUDENT_ID } from '../tactic/copy';
 import { draftOf } from '../tactic/editor/draftReader';
 import { pickBoss } from '../testing/bossPicker';
 import {
@@ -61,6 +62,36 @@ const typeTitle = (title: string) =>
     target: { value: title },
   });
 const puts = (sent: Sent[]) => sent.filter((request) => request.method === 'PUT');
+
+/**
+ * The example with a copy block of 10001 at the end of card s1 (the one with a memo), and the
+ * copier in the party's second special slot when [copier].
+ */
+function copyDocument(copier: boolean): TacticDocument {
+  const [party] = EXAMPLE.parties;
+  return {
+    ...EXAMPLE,
+    parties: [
+      {
+        ...party,
+        members: copier
+          ? [...party.members, { slot: 'special2', studentId: COPIER_STUDENT_ID, assist: false }]
+          : party.members,
+        steps: party.steps.map((step) =>
+          step.kind === 'card' && step.id === 's1'
+            ? { ...step, blocks: [...step.blocks, { type: 'copy', id: 'c1', studentId: 10001 }] }
+            : step,
+        ),
+      },
+    ],
+  };
+}
+
+const COPY_WARNING = '이 파티에 리오가 없어 사본을 쓸 수 없습니다.';
+const copyGroup = () =>
+  within(screen.getByRole('complementary', { name: '블록 넣기' })).queryByRole('group', {
+    name: '사본',
+  });
 
 describe('EditorPage', () => {
   it('shows the way to the login to a visitor', async () => {
@@ -145,6 +176,88 @@ describe('EditorPage', () => {
       else expect(symbol?.previousElementSibling?.classList.contains('student-name')).toBe(true);
     }
     expect(basic.map((chip) => chip.textContent)).toEqual(ex.map((chip) => chip.textContent));
+  });
+
+  // Spec 6.3 "사본 블록", direction.md 5.8 "사본 묶음".
+  it('offers a copy of each member but the copier, only when the party has the copier', async () => {
+    serveExample({}, copyDocument(true));
+    await openEditor();
+
+    const group = copyGroup();
+    if (!group) throw new Error('no copy group');
+    const chips = within(group).getAllByRole('button');
+    expect(chips).toHaveLength(2);
+    expect(chips.map((chip) => chip.className)).toEqual(chips.map(() => 'pal pal-skill pal-copy'));
+    expect(chips.map((chip) => chip.querySelector('.student-name')?.textContent)).toEqual([
+      '시험학생일',
+      '시험학생이(수영복)',
+    ]);
+    for (const chip of chips) {
+      expect(chip.querySelector('.skill-symbol.is-copy')?.getAttribute('aria-hidden')).toBe('true');
+    }
+
+    // A chip puts a copy of its student at the end of the chosen card.
+    fireEvent.click(screen.getByRole('button', { name: '코스트 6.5' }));
+    fireEvent.click(chips[1]);
+    const card = screen.getByRole('button', { name: '코스트 6.5' }).closest('li') as HTMLElement;
+    const copies = card.querySelectorAll('li.block-copy .block-spoken');
+    expect(Array.from(copies, (each) => each.textContent)).toEqual([
+      '사본 시험학생일',
+      '사본 시험학생이(수영복)',
+    ]);
+    expect(screen.getByText('사본 시험학생이(수영복) 블록을 넣었습니다.')).toBeTruthy();
+  });
+
+  it('has no copy group without the copier, and warns on a card that holds a copy', async () => {
+    serveExample({}, copyDocument(false));
+    await openEditor();
+
+    expect(copyGroup()).toBeNull();
+    // The card is drawn closed; the warning comes under its memo, and the block stays.
+    const warning = screen.getByText(COPY_WARNING);
+    const memo = screen.getByText('치명타가 안 뜨면 다시 시작');
+    expect(warning.closest('li')).toBe(memo.closest('li'));
+    expect(memo.compareDocumentPosition(warning) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(warning.querySelector('.copy-warning-mark')?.getAttribute('aria-hidden')).toBe('true');
+    expect(warning.closest('li')?.querySelector('li.block-copy')).not.toBeNull();
+    // One card holds a copy, so one warning.
+    expect(screen.getAllByText(COPY_WARNING)).toHaveLength(1);
+  });
+
+  it('warns once the copier is taken out, stops when it is back, and saves either way', async () => {
+    const server = serveExample(
+      { [PUT]: () => Response.json({ revision: 4, updatedAt: '2026-11-28T02:00:00Z' }) },
+      copyDocument(true),
+    );
+    await openEditor();
+    expect(screen.queryByText(COPY_WARNING)).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: '시험리오 빼기' }));
+    expect(screen.getByText(COPY_WARNING)).toBeTruthy();
+    expect(copyGroup()).toBeNull();
+    // The chosen card shows it too, under its memo field.
+    fireEvent.click(screen.getByRole('button', { name: '코스트 6.5' }));
+    const memoField = screen.getByRole('textbox', { name: '메모' });
+    const warning = screen.getByText(COPY_WARNING);
+    expect(
+      memoField.compareDocumentPosition(warning) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    // Not a refusal: the save goes, the copy block in it.
+    fireEvent.click(saveButton());
+    expect(await screen.findByText('저장했습니다.')).toBeTruthy();
+    const sent = puts(server.sent)[0].body as { tactic: { document: TacticDocument } };
+    const s1 = sent.tactic.document.parties[0].steps[0];
+    expect(s1.kind === 'card' && s1.blocks.some((block) => block.type === 'copy')).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: '스페셜 2번 자리 고르기' }));
+    const dialog = screen.getByRole('dialog', { name: '1파티 스페셜 고르기' });
+    fireEvent.change(within(dialog).getByRole('combobox', { name: '이름으로 찾기' }), {
+      target: { value: '시험리오' },
+    });
+    fireEvent.click(within(dialog).getByRole('option', { name: /^시험리오/ }));
+    expect(screen.queryByText(COPY_WARNING)).toBeNull();
+    expect(copyGroup()).not.toBeNull();
   });
 
   it('offers the common blocks that are on, and names a switched-off one on a card', async () => {

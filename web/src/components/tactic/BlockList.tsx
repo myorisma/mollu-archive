@@ -66,6 +66,7 @@ export function BlockItem({
   switch (block.type) {
     case 'ex':
     case 'basic':
+    case 'copy':
       return <SkillBlock block={block} names={names} press={press} drag={drag} />;
     case 'gimmick':
       return <GimmickBlock block={block} names={names} press={press} drag={drag} />;

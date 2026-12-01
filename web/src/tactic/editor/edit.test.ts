@@ -429,6 +429,23 @@ describe('blocks', () => {
     expect(setTarget(content(), 0, 's2', 'b3', { kind: 'boss' })).toEqual(content());
   });
 
+  // Spec 6.3 "사본 블록": a copy goes in, takes a target and goes out as a skill block does.
+  it('take a copy like the other skill blocks', () => {
+    let edited = addBlock(content(), 0, 's2', { type: 'copy', studentId: 10001 }, 'c1');
+    expect(card(edited, 's2').blocks.at(-1)).toEqual({ type: 'copy', id: 'c1', studentId: 10001 });
+    edited = setTarget(edited, 0, 's2', 'c1', { kind: 'student', studentId: 20001 });
+    edited = setBlockStudent(edited, 0, 's2', 'c1', 20001);
+    expect(card(edited, 's2').blocks.at(-1)).toEqual({
+      type: 'copy',
+      id: 'c1',
+      studentId: 20001,
+      target: { kind: 'student', studentId: 20001 },
+    });
+    edited = setTarget(edited, 0, 's2', 'c1', null);
+    expect(card(edited, 's2').blocks.at(-1)).toEqual({ type: 'copy', id: 'c1', studentId: 20001 });
+    expect(blockIds(removeBlock(edited, 0, 's2', 'c1'), 's2')).toEqual(blockIds(content(), 's2'));
+  });
+
   it('go one by one', () => {
     expect(blockIds(removeBlock(content(), 0, 's4', 'b5'), 's4')).toEqual(['b6']);
   });
