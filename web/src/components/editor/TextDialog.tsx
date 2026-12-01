@@ -3,8 +3,8 @@ import { textLength } from '../../tactic/limits';
 import { Dialog } from '../Dialog';
 
 /**
- * A window with one text field: the variant name of a skill block, the text of a written-in block
- * (direction.md 5.8 "고른 블록"). "바꾸기" stores it, an empty one where [allowEmpty] clears it.
+ * A window with one text field, such as the text of a written-in block (direction.md 5.8 "고른
+ * 블록"). "바꾸기" stores it, an empty one where [allowEmpty] clears it.
  */
 export function TextDialog({
   title,

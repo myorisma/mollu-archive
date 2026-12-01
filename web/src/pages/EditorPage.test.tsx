@@ -115,6 +115,38 @@ describe('EditorPage', () => {
     ).toBe(true);
   });
 
+  // direction.md 5.8 "팔레트 단추": one frame for every skill chip, the kind on the face's corner.
+  it('draws the skill chips in one frame, with the turning arrow on the basic skills only', async () => {
+    serveExample();
+    await openEditor();
+
+    const palette = screen.getByRole('complementary', { name: '블록 넣기' });
+    const ex = within(within(palette).getByRole('group', { name: 'EX 스킬' })).getAllByRole(
+      'button',
+    );
+    const basic = within(within(palette).getByRole('group', { name: '기본 스킬' })).getAllByRole(
+      'button',
+    );
+    expect(ex.length).toBeGreaterThan(0);
+    expect(ex.map((chip) => chip.className)).toEqual(ex.map(() => 'pal pal-skill pal-ex'));
+    expect(basic.map((chip) => chip.className)).toEqual(basic.map(() => 'pal pal-skill pal-basic'));
+    for (const chip of ex) expect(chip.querySelector('.skill-symbol')).toBeNull();
+    for (const chip of basic) {
+      expect(chip.querySelector('.skill-symbol.is-basic')?.getAttribute('aria-hidden')).toBe(
+        'true',
+      );
+    }
+    // On the face's corner where there is a face, after the name where there is none (the
+    // example's students have no image); the chips are named by the student alone.
+    for (const chip of basic) {
+      const symbol = chip.querySelector('.skill-symbol');
+      const tile = chip.querySelector('.pal-tile');
+      if (tile) expect(symbol?.parentElement).toBe(tile);
+      else expect(symbol?.previousElementSibling?.classList.contains('student-name')).toBe(true);
+    }
+    expect(basic.map((chip) => chip.textContent)).toEqual(ex.map((chip) => chip.textContent));
+  });
+
   it('offers the common blocks that are on, and names a switched-off one on a card', async () => {
     editServer(
       {},
@@ -566,13 +598,13 @@ describe('EditorPage palette: the boss gimmicks', () => {
     // The server's order; the switched-off 32 is not offered.
     const chips = within(group('보스 기믹')).getAllByRole('button');
     expect(chips.map((chip) => chip.textContent)).toEqual([
-      '→플레이어 조작, 조작시험 장치',
+      '→플레이어 조작, 시험 장치',
       '시험 바람',
     ]);
     expect(note()).toBeNull();
   });
 
-  it('draws "→ 조작 이름" in both groups, reads it as the block does, and puts it', async () => {
+  it('draws "→ hand name" in both groups, reads it as the block does, and puts it', async () => {
     editServer({ [BOSS_URL]: listOf(OF_THE_BOSS) }, editResponse(EXAMPLE), [
       gimmick(7, '시험 조작 공용', { playerAction: true }),
     ]);
@@ -585,7 +617,7 @@ describe('EditorPage palette: the boss gimmicks', () => {
     ]);
     expect(drawn).toEqual([
       ['pal-arrow', '→'],
-      ['pal-tag tag slant', '조작'],
+      ['player-hand', ''],
     ]);
     expect(
       within(group('공용 블록')).getByRole('button', { name: /^플레이어 조작, ?시험 조작 공용$/ }),
@@ -593,7 +625,7 @@ describe('EditorPage palette: the boss gimmicks', () => {
     expect(
       within(group('보스 기믹'))
         .getByRole('button', { name: '시험 바람' })
-        .querySelector('.pal-tag'),
+        .querySelector('.player-hand'),
     ).toBeNull();
 
     // A press puts the block at the end of the chosen card.

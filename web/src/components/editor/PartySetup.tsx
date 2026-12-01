@@ -301,7 +301,7 @@ function FilledSlot({
         aria-describedby={described || undefined}
         onClick={() => openSpec(party, member.slot)}
       >
-        <StudentFace face={face} size={28} className="student-chip-image" formNo={student.formNo} />
+        <StudentFace face={face} size={32} className="student-chip-image" formNo={student.formNo} />
         <span className="slot-open-text">
           <span className="slot-open-name">
             <StudentName
@@ -513,7 +513,7 @@ function StartFace({ id }: { id: number }) {
   const face = useFace(student.imageUrl);
   return (
     <>
-      <StudentFace face={face} size={28} className="student-chip-image" formNo={student.formNo} />
+      <StudentFace face={face} size={28} className="start-face" formNo={student.formNo} />
       <StudentName
         name={student.name}
         role={student.role}

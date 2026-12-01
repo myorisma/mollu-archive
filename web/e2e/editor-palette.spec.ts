@@ -43,6 +43,9 @@ test('puts a boss gimmick from the palette into a card, by mouse and by keyboard
   const chips = palette.getByRole('group', { name: '보스 기믹' }).getByRole('button');
   await expect(chips).toHaveCount(1);
   await expect(chips).toHaveAccessibleName('플레이어 조작, 시험 장치');
+  // The player's part is the hand mark, drawn for the eye only (direction.md 4.2).
+  await expect(chips.locator('.player-hand')).toHaveCount(1);
+  await expect(chips.locator('.player-hand')).toHaveAttribute('aria-hidden', 'true');
   // No card yet: the chip and the written-in field are off.
   const written = palette.getByRole('textbox', { name: '직접 입력 블록 글' });
   await expect(chips).toHaveAttribute('aria-disabled', 'true');
@@ -68,6 +71,7 @@ test('puts a boss gimmick from the palette into a card, by mouse and by keyboard
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('보스 기믹 택틱');
   await expect(blocks).toHaveCount(3);
   await expect(blocks.first().locator('.visually-hidden')).toHaveText('플레이어 조작,');
-  await expect(blocks.first().locator('.block-tag')).toHaveText('조작');
+  await expect(blocks.first().locator('.player-hand')).toHaveCount(1);
+  await expect(blocks.first().locator('.block-tag')).toHaveCount(0);
   await expect(blocks.first().locator('.block-name')).toHaveText('시험 장치');
 });

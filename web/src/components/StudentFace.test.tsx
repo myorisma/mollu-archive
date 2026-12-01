@@ -8,7 +8,7 @@ function Face({ url }: { url: string | null }) {
   const face = useFace(url);
   return (
     <span data-missing={face.src === null}>
-      <StudentFace face={face} size={40} className="student-face" />
+      <StudentFace face={face} size={44} className="student-face" />
     </span>
   );
 }
@@ -20,7 +20,7 @@ describe('StudentFace', () => {
     const image = container.querySelector('img');
     expect(image?.getAttribute('src')).toBe('/images/a.webp');
     expect(image?.getAttribute('alt')).toBe('');
-    expect(image?.getAttribute('width')).toBe('40');
+    expect(image?.getAttribute('width')).toBe('44');
     expect(container.querySelector('span')?.dataset.missing).toBe('false');
   });
 

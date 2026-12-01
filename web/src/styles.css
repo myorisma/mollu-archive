@@ -76,6 +76,10 @@
   --line: light-dark(#a9c8e6, #2b4a70);
   --line-strong: #5e86b3;
   --line-off: light-dark(#8492a5, #6b7a90);
+  /* The ground under a student's face, inside its 2px --line-strong edge (direction.md 2.1, 2.2,
+     4.2 "얼굴 둘레와 바탕"): it keeps the outline of a white-haired icon off the paper. 1.45:1 on
+     paper and 2.62:1 to the edge, 1.72:1 and 2.68:1 in dark. */
+  --face-ground: light-dark(#c9d8ea, #24426a);
 
   --sky: #5bbbff;
   --sky-hover: #86ceff;
@@ -123,7 +127,7 @@
    * weights only, 500 for running text and 700 for everything else. Not --text-*, which would read
    * as the text color.
    */
-  --size-2xs: 0.75rem; /* 12px: only the names under faces, the card variants, the form badge, my tactics' tags, the editor's small notes, the sidebar's group names and the video player's note (direction.md 3.3, 5.1a, 5.8, 5.10) */
+  --size-2xs: 0.75rem; /* 12px: only the names under faces and their name bubble, a chip name's variant in brackets, the form badge, my tactics' tags, the editor's small notes, the sidebar's group names and the video player's note (direction.md 3.3, 5.1a, 5.8, 5.10) */
   --size-xs: 0.875rem; /* 14px */
   --size-sm: 1rem; /* 16px */
   --size-md: 1.125rem; /* 18px */
@@ -192,6 +196,7 @@
     --link: #0a5bb5;
     --line: #a9c8e6;
     --line-off: #8492a5;
+    --face-ground: #c9d8ea;
     --on-sky: #153757;
     --on-sun: #153757;
     --sun-edge: #2d4664;
@@ -373,17 +378,17 @@ input {
 }
 
 /*
- * A 36px pill on paper inside a 1px --line edge (decoration, so no 3:1 is needed). The same height
+ * A 40px pill on paper inside a 1px --line edge (decoration, so no 3:1 is needed). The same height
  * with a face or with the name alone: a chip whose image is missing or failed looks like any other,
  * and the list does not move when an image comes or fails. 12px at both ends; a face takes the left
- * end to 4px (.student-chip-image).
+ * end to 4px (direction.md 5.5).
  */
 .student-chip {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
   box-sizing: border-box;
-  min-height: 2.25rem;
+  min-height: 2.5rem;
   padding: 0 var(--space-3);
   border: 1px solid var(--line);
   border-radius: var(--radius-pill);
@@ -395,33 +400,67 @@ input {
   letter-spacing: var(--tracking-text);
 }
 
-/* The face: a 28px circle with its own 1px --line edge, 4px from the chip's edge, 8px from the
-   name. The image is the student icon at the asset address the API gives; the site draws no game
-   art of its own. Its width and height attributes are 28 too (StudentChip), so its box keeps the
-   same place before and after the image loads. */
-.student-chip-image {
+/*
+ * A student's face (direction.md 4.2 "얼굴 둘레와 바탕", 5.5): a round square with a 2px
+ * --line-strong edge on the face ground, which keeps a white-haired icon's outline. The image is
+ * the student icon at the asset address the API gives; the site draws no game art of its own. 6px
+ * round; a block's 44px tile is 8px (.student-figure-44). Its width and height attributes are its
+ * size too (StudentFace), so its box keeps the same place before and after the image loads.
+ */
+.student-face,
+.student-chip-image,
+.pal-face,
+.spec-face,
+.start-face,
+.picker-row-face,
+.picker-picked-face {
+  display: block;
   flex: none;
   box-sizing: border-box;
-  width: 1.75rem;
-  height: 1.75rem;
-  margin-inline-start: calc(var(--space-1) - var(--space-3));
-  border: 1px solid var(--line);
-  border-radius: 50%;
+  border: 2px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--face-ground);
   object-fit: cover;
 }
 
-/* A name with a variant in brackets takes two lines in the chip, at 12px (direction.md 5.5). */
-.student-name {
-  display: inline-flex;
-  flex-direction: column;
+/* 32px in a chip, a slot, the palette and the picker; 28px for a start skill and a spec title. */
+.student-chip-image,
+.pal-face,
+.picker-row-face,
+.picker-picked-face {
+  width: 2rem;
+  height: 2rem;
 }
 
+.spec-face,
+.start-face {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+/* The face takes the chip's left end to 4px from its edge, 8px from the name. */
+.student-chip > :is(.face-tile, .face-frame, .student-chip-image) {
+  margin-inline-start: calc(var(--space-1) - var(--space-3));
+}
+
+/*
+ * A name on one line (direction.md 4.2 "이름 줄", 5.5): a variant in brackets follows 0.15em off,
+ * in Medium and the muted ink, and the line breaks before the bracket only when it does not fit.
+ * The place it may break is a zero-width space drawn by the style, with an empty alternative text
+ * so that it is not in the name: a <wbr> there was read as a space by Chromium ("호시노 (수영복)").
+ */
 .student-name-variant {
+  margin-inline-start: 0.15em;
   color: var(--ink-muted);
   font-weight: 500;
 }
 
-.student-chip .student-name.is-split {
+.student-name-variant::before {
+  content: "\200B" / "";
+}
+
+/* In a chip the bracket is 12px after the 14px name. */
+.student-chip .student-name-variant {
   font-size: var(--size-2xs);
 }
 
@@ -436,26 +475,13 @@ input {
 /*
  * The face of a student with two forms sits in a frame that takes the image's place, with the form
  * badge over its top left (direction.md 5.8): a 4px round square in --ink with --paper letters, a
- * 1px --paper edge to part it from the face, 12px Bold, upright. 16px at −2px on a 40px face, 14px
- * at −3px on a 28px one. The tokens turn over in dark: light ground, night letters.
+ * 1px --paper edge to part it from the face, 12px Bold, upright. 16px at −2px on a 44px face, 14px
+ * at −3px on a 32px or 28px one. The tokens turn over in dark: light ground, night letters.
  */
 .face-frame {
   position: relative;
   display: block;
   flex: none;
-}
-
-.face-frame > img {
-  display: block;
-}
-
-/* In a chip the frame takes the image's place at the chip's left end. */
-.student-chip .face-frame {
-  margin-inline-start: calc(var(--space-1) - var(--space-3));
-}
-
-.student-chip .face-frame .student-chip-image {
-  margin-inline-start: 0;
 }
 
 .form-badge {
@@ -478,11 +504,141 @@ input {
   line-height: 1;
 }
 
+.face-frame-32 .form-badge,
 .face-frame-28 .form-badge {
   top: -3px;
   left: -3px;
   min-width: 14px;
   height: 14px;
+}
+
+/*
+ * A face tile with its name bubble (NameBubble.tsx; direction.md 4.2 "이름을 끈 채 누군지 알기"):
+ * the name over the tile in 12px Bold --paper on --ink, 4px round, its tail below, floating
+ * (--shadow-float). Drawn from data-name, so it adds no text to the page; the tile is aria-hidden.
+ * It shows while a mouse is on the tile, after a finger held it (data-bubble), and while the block
+ * the tile is the main face of has the keyboard focus. The transparent edge is the one forced
+ * colors draw.
+ */
+.face-tile {
+  position: relative;
+  display: block;
+  flex: none;
+  -webkit-touch-callout: none;
+}
+
+.face-tile::before,
+.face-tile::after {
+  position: absolute;
+  left: 50%;
+  display: none;
+  pointer-events: none;
+}
+
+.face-tile::after {
+  content: attr(data-name);
+  bottom: calc(100% + 7px);
+  box-sizing: border-box;
+  padding: 3px 7px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  background: var(--ink);
+  box-shadow: var(--shadow-float);
+  color: var(--paper);
+  font-size: var(--size-2xs);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: var(--tracking-text);
+  text-align: center;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.face-tile::before {
+  content: "";
+  bottom: calc(100% + 2px);
+  width: 10px;
+  height: 6px;
+  margin-inline-start: -5px;
+  background: var(--ink);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+
+.face-tile[data-bubble],
+.block-press:focus-visible .face-tile.is-main:not([data-dismissed]) {
+  z-index: 3;
+}
+
+/* Shown, the bubble takes the mouse (WCAG 1.4.13): a mouse moved from the tile onto it is still on
+   the tile, so the bubble stays. */
+.face-tile[data-bubble]::before,
+.face-tile[data-bubble]::after,
+.block-press:focus-visible .face-tile.is-main:not([data-dismissed])::before,
+.block-press:focus-visible .face-tile.is-main:not([data-dismissed])::after {
+  display: block;
+  pointer-events: auto;
+}
+
+/*
+ * The mark of a skill block's kind on the face's bottom right corner (direction.md 4.2 "기본 스킬
+ * 기호"): a 17px --paper circle in a 1.5px --line-strong ring and a 1.5px --paper ring outside it,
+ * over the corner by 2px. A basic skill's has a 10px turning arrow in --ink, a mask. Without a
+ * face it follows the name.
+ */
+.skill-symbol {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  box-sizing: border-box;
+  width: 17px;
+  height: 17px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: 0 0 0 1.5px var(--paper);
+  vertical-align: middle;
+}
+
+/* On a 44px tile: top 29px, 7px right of the middle; the same 15px in from the corner on 32px. */
+:is(.face-tile, .pal-tile) > .skill-symbol {
+  position: absolute;
+  top: calc(100% - 15px);
+  left: calc(100% - 15px);
+}
+
+.skill-symbol::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 10px;
+  height: 10px;
+  margin: auto;
+  background-color: var(--ink);
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+}
+
+.skill-symbol.is-basic::before {
+  mask-image: url("./assets/basic-skill.svg");
+}
+
+/*
+ * The hand before the name of a gimmick the player does by hand (direction.md 4.2, 5.8): a
+ * 12×14px pointing hand, a mask in --tag, 0.25em before the name. It took the place of "조작".
+ */
+.player-hand {
+  display: inline-block;
+  flex: none;
+  width: 12px;
+  height: 14px;
+  margin-inline-end: 0.25em;
+  background-color: var(--tag);
+  mask-image: url("./assets/player-hand.svg");
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+  vertical-align: -2px;
 }
 
 /* "조력" at the chip's end (direction.md 5.5). */
@@ -580,7 +736,7 @@ input {
   clip-path: polygon(0 0, 100% 0, calc(100% - 0.6875rem) 100%, 0 100%);
 }
 
-/* "이름 보기": a 36px pill like a view chip in a 44px button (direction.md 4.2). Pressed, the
+/* "이름 보기": a 40px pill like a view chip in a 44px button (direction.md 4.2). Pressed, the
    names show: --mist under it and a check mark before the words, so not by color alone. */
 .name-toggle {
   display: inline-flex;
@@ -598,7 +754,7 @@ input {
   align-items: center;
   gap: 6px;
   box-sizing: border-box;
-  min-height: 2.25rem;
+  min-height: 2.5rem;
   padding: 0 var(--space-3);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-pill);
@@ -650,7 +806,7 @@ input {
   color: var(--ink-muted);
   font-size: var(--size-xs);
   font-weight: 700;
-  line-height: 2.25rem;
+  line-height: 2.5rem;
   letter-spacing: var(--tracking-text);
 }
 
@@ -681,7 +837,7 @@ input {
 }
 
 /* A found row of the student picker (direction.md 5.8 "찾은 학생 줄"): the name on one line, the
-   variant in brackets after it. A name too long for a narrow window runs on to the next line, not
+   variant in brackets after it (.student-name-variant). A name too long for a narrow window runs on to the next line, not
    cut, so its end can be seen, by the long text rule (direction.md 3.4): at a
    space or before the bracket, not inside a word. Here, before the names-hidden rules. */
 .picker-row .student-name {
@@ -690,18 +846,6 @@ input {
   min-width: 0;
   padding-block: var(--space-1);
   text-wrap: balance;
-}
-
-.picker-row .student-name-line,
-.picker-row .student-name-variant {
-  display: inline;
-}
-
-/* The place the name may break before the bracket: a zero-width space drawn by the style, with an
-   empty alternative text so that it is not in the row's name. A <wbr> there was read as a space
-   by Chromium ("호시노 (수영복)"). */
-.picker-row .student-name-variant::before {
-  content: "\200B" / "";
 }
 
 /* A row found by an alias only (direction.md 22절): the name keeps its width, the alias after it
@@ -723,6 +867,7 @@ input {
 }
 
 .start-skill-name .student-name-variant {
+  margin-inline-start: 0;
   color: inherit;
   font-weight: 700;
 }
@@ -942,10 +1087,12 @@ input {
   background: var(--sun);
 }
 
-/* The blocks in their order: 8px between lines, 20px between blocks with a triangle in the gap. */
+/* The blocks in their order: 8px between lines, 20px between blocks with a triangle in the gap.
+   Their tops line up (direction.md 4.2 "블록 사이와 블록 안"). */
 .block-list {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-start;
   gap: var(--space-2) 1.25rem;
   margin: 0;
   padding: 0;
@@ -956,16 +1103,16 @@ input {
   position: relative;
 }
 
-/* The triangle, a mask in --line-strong, 6px from the block before it (the gap's middle). A block
-   starting a line gets one too, in the card's padding: it goes on from the line above. */
+/* The triangle, a mask in --line-strong, 6px from the block before it (the gap's middle), at the
+   middle of a 44px face tile or box. A block starting a line gets one too, in the card's padding:
+   it goes on from the line above. */
 .block-list > li + li::before {
   content: "";
   position: absolute;
-  top: 50%;
+  top: calc(1.375rem - 5px - var(--block-edge));
   left: calc(-14px - var(--block-edge));
   width: 8px;
   height: 10px;
-  margin-top: -5px;
   background-color: var(--line-strong);
   mask-image: url("./assets/next-triangle.svg");
   mask-position: center;
@@ -976,18 +1123,17 @@ input {
 /*
  * The arrow before a block that has one (spec 6.2; direction.md 5.8 "블록 앞 화살표"): a 12×10px
  * arrow of 2px lines in the block's own --line-strong, in the triangle's place, within the 16px
- * before the block's edge and in the middle of its height. A card's first block has no triangle's
- * place before it, so it moves 20px in to make one. A mask, so no font has to have it; decoration
- * that is not read.
+ * before the block's edge and at the middle of its 44px height. A card's first block has no
+ * triangle's place before it, so it moves 20px in to make one. A mask, so no font has to have it;
+ * decoration that is not read.
  */
 .block-list > li.has-arrow::before {
   content: "";
   position: absolute;
-  top: 50%;
+  top: calc(1.375rem - 5px - var(--block-edge));
   left: calc(-16px - var(--block-edge));
   width: 12px;
   height: 10px;
-  margin-top: -5px;
   background-color: var(--line-strong);
   mask-image: url("./assets/arrow-before.svg");
   mask-position: center;
@@ -1000,21 +1146,20 @@ input {
 }
 
 /*
- * A block (direction.md 4.2): its line and its tag say its kind. 36px or more, 14px Bold. A block
- * wider than the card wraps inside: the target, from its divider, goes to the next line.
- * --block-edge is its border's width, for the triangle before it.
+ * A block (direction.md 4.2): its shape says its kind, 14px Bold. A skill block is one layer: the
+ * student's 44px face tile is the block, with the name under it and the target after it, and no
+ * box, ground or divider of its own (.block-ex, .block-basic). A gimmick and a written-in one are
+ * boxes of letters, 44px high. A block wider than the card wraps inside: the target goes to the
+ * next line. --block-edge is the width of a box's edge, for the triangle before it.
  */
 .block {
-  --block-edge: 1px;
+  --block-edge: 0px;
   display: inline-flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) 6px;
+  align-items: flex-start;
+  gap: var(--space-1) 4px;
   box-sizing: border-box;
-  min-height: 2.25rem;
   max-width: 100%;
-  border-radius: var(--radius-s);
-  background: var(--paper);
   color: var(--ink);
   font-size: var(--size-xs);
   font-weight: 700;
@@ -1022,17 +1167,22 @@ input {
   letter-spacing: var(--tracking-text);
 }
 
-.block-ex {
-  --block-edge: 2px;
-  padding: 4px 10px 4px 4px;
-  border: 2px solid var(--line-strong);
-  background: var(--mist);
+/* The editor's outline round a chosen skill block is 10px round, 3px off (direction.md 5.8). At
+   the bottom it is 7px: a name wider than the tile reaches the block's bottom corners, and a 10px
+   curve there would cross its first and last letters. */
+.block-ex,
+.block-basic {
+  border-radius: 7px 7px 4px 4px;
 }
 
-/* A 1px line: it tells the kind, so 3:1. The padding is 1px more to keep the 2px blocks' size. */
-.block-basic {
-  padding: 5px 11px 5px 5px;
-  border: 1px solid var(--line-strong);
+/* A box on paper, its name in the middle of its 44px. */
+.block-gimmick,
+.block-custom {
+  align-items: center;
+  gap: 0;
+  min-height: 2.75rem;
+  border-radius: var(--radius-s);
+  background: var(--paper);
 }
 
 .block-gimmick {
@@ -1047,76 +1197,75 @@ input {
   border: 1.5px dashed var(--line-strong);
 }
 
-/* The tag, then the variant under it. */
-.block-skill {
-  display: inline-flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.block-variant {
-  color: var(--ink-muted);
-  font-size: var(--size-2xs);
-  font-weight: 500;
-}
-
 /* What the writer typed breaks anywhere, so a long word stays inside a 320px screen. A student's
    or a gimmick's name is base data and never breaks in the middle of a word. */
-.block-variant,
 .is-written {
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
 /*
- * A student face first (direction.md 4.2): a 40px circle in a block, 28px in a target, with a 1px
- * --line edge, and the full name under it in 12px Bold, centered, as wide as the face or up to
- * 6.5em. Without a face the name stands in its place.
+ * A student face first (direction.md 4.2 "한 겹 블록", "이름 줄"): the face tile, 44px and 8px round
+ * as a block, 32px as its target, and the full name under it, 3px off, in 12px Bold, centered, as
+ * wide as the face or up to 6.5em, breaking only at a space or before the bracket. Without a face
+ * the name stands in its place.
  */
 .student-figure {
   display: inline-flex;
   flex: none;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
+  gap: 3px;
   max-width: 6.5em;
   font-size: var(--size-2xs);
   line-height: 1.25;
   text-align: center;
+  word-break: keep-all;
 }
 
-.student-figure .student-name {
-  align-items: center;
+.student-figure-44 .student-face {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: var(--radius-m);
 }
 
-.student-face {
-  display: block;
-  box-sizing: border-box;
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  object-fit: cover;
+.student-figure-32 .student-face {
+  width: 2rem;
+  height: 2rem;
 }
 
-.student-figure-40 .student-face {
-  width: 2.5rem;
-  height: 2.5rem;
+/*
+ * Over a card the face tile lies above the cover of the card's button (z-index 1, .card-toggle), so
+ * a mouse on it shows its name bubble; NameBubble.tsx hands a plain click on to the card's button.
+ * In the editor's chosen card the tile is inside the block's own button and keeps its cursor.
+ */
+.tactic-card .face-tile {
+  z-index: 2;
 }
 
-.student-figure-28 .student-face {
-  width: 1.75rem;
-  height: 1.75rem;
+.tactic-card .face-tile[data-bubble],
+.tactic-card .block-press:focus-visible .face-tile.is-main:not([data-dismissed]) {
+  z-index: 3;
 }
 
-/* The target: a 1px --line-strong divider, 6px, the chevron, then whom. */
+.tactic-card:has(> .card-toggle) .face-tile {
+  cursor: pointer;
+}
+
+.tactic-card .block-press .face-tile {
+  cursor: inherit;
+}
+
+/*
+ * The target (direction.md 4.2 "대상"): 4px after the student's tile, the chevron in --tag at the
+ * tile's middle, 4px, then whom: a student's 32px tile with its middle on the same line, the boss
+ * in a 32px word chip, a gimmick and a written-in one in their small boxes. No divider.
+ */
 .block-target {
   display: inline-flex;
-  align-items: center;
-  align-self: stretch;
+  align-items: flex-start;
   gap: var(--space-1);
   min-width: 0;
-  padding-inline-start: 6px;
-  border-inline-start: 1px solid var(--line-strong);
 }
 
 /* A chevron drawn as a mask in --tag, not a letter: no font has to have it (direction.md 4.2). */
@@ -1124,6 +1273,7 @@ input {
   flex: none;
   width: 7px;
   height: 10px;
+  margin-top: 17px;
   background-color: var(--tag);
   mask-image: url("./assets/target-chevron.svg");
   mask-position: center;
@@ -1131,21 +1281,37 @@ input {
   mask-size: contain;
 }
 
-/* A gimmick target in a small dotted box, a written-in one in a dashed box: the blocks' own line
-   words. Never underlined, which would read as a link. */
-.target-name.is-gimmick,
-.target-name.is-custom {
-  padding: 0 5px;
+.block-target .student-figure {
+  margin-top: 6px;
+}
+
+/* Whom in words: 32px high, its middle on the tile's. Never underlined, which would read as a
+   link. The boss is a word chip: 1px --line-strong, 4px round, 8px at the sides, on paper. */
+.target-name {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 2rem;
+  margin-top: 6px;
   border-radius: var(--radius-s);
+  background: var(--paper);
   line-height: 1.3;
 }
 
+.target-name.is-boss {
+  padding: 0 var(--space-2);
+  border: 1px solid var(--line-strong);
+}
+
+/* A gimmick target in a small dotted box, a written-in one in a dashed box: the blocks' own line
+   words. */
 .target-name.is-gimmick {
+  padding: 0 5px;
   border: 2px dotted var(--line-strong);
 }
 
 .target-name.is-custom {
-  padding: 0.5px 5.5px;
+  padding: 0 5.5px;
   border: 1.5px dashed var(--line-strong);
 }
 
@@ -1184,10 +1350,11 @@ input {
 }
 
 /*
- * "이름 보기" off (data-names="hidden" on the view): the faces are left. A name standing for a
- * missing face (.is-fallback) stays. In a block or a target the name is drawn for the eye only and
- * goes; in a chip it is the chip's text, so it leaves the eye but not the screen reader, and the
- * chip closes round its face into a 36px circle.
+ * "이름 보기" off (data-names="hidden" on the view, the first state, direction.md 4.2): the faces
+ * are left, each with its name bubble. A name standing for a missing face (.is-fallback) stays. In
+ * a block or a target the name is drawn for the eye only and goes; in a chip it is the chip's text,
+ * so it leaves the eye but not the screen reader, and the chip closes round its 32px face into a
+ * 40px one.
  */
 .tactic-view[data-names="hidden"] .student-figure .student-name:not(.is-fallback) {
   display: none;
@@ -1202,16 +1369,15 @@ input {
   white-space: nowrap;
 }
 
-.tactic-view[data-names="hidden"] .student-chip:has(.student-chip-image) {
+.tactic-view[data-names="hidden"] .student-chip:has(.face-tile) {
   padding-inline: 3px;
 }
 
-.tactic-view[data-names="hidden"] .student-chip:has(.student-chip-image) .student-chip-image,
-.tactic-view[data-names="hidden"] .student-chip:has(.student-chip-image) .face-frame {
+.tactic-view[data-names="hidden"] .student-chip:has(.face-tile) > .face-tile {
   margin-inline-start: 0;
 }
 
-.tactic-view[data-names="hidden"] .student-chip:has(.student-chip-image) .student-chip-badge {
+.tactic-view[data-names="hidden"] .student-chip:has(.face-tile) .student-chip-badge {
   margin-inline-end: 9px;
 }
 
@@ -1236,9 +1402,25 @@ input {
   .target-chevron,
   .block-list > li + li::before,
   .block-list > li.has-arrow::before,
-  .name-toggle[aria-pressed="true"] .name-toggle-pill::before {
+  .name-toggle[aria-pressed="true"] .name-toggle-pill::before,
+  .skill-symbol::before,
+  .player-hand {
     forced-color-adjust: none;
     background-color: CanvasText;
+  }
+
+  /* The kind's circle keeps its ring and its ground: the system's text on its canvas. */
+  .skill-symbol {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+    background: Canvas;
+    box-shadow: 0 0 0 1.5px Canvas;
+  }
+
+  /* The bubble's tail is a clipped face, which forced colors drop: the bubble's edge stays. */
+  .face-tile::before {
+    forced-color-adjust: none;
+    background: CanvasText;
   }
 
   /* The form badge keeps its turned-over look in the system's two colors. */
@@ -3051,13 +3233,18 @@ a.primary-button:hover {
   cursor: pointer;
 }
 
+/* A filled slot's 32px face 6px from its edge, as a control chip's (direction.md 5.5, 5.8). */
+.slot.is-member {
+  padding-inline-start: 6px;
+}
+
 .slot.is-member:has(.slot-open:hover) {
   background: var(--fog);
 }
 
 /* 1px less padding each side for the 2px edge, so the pill keeps its width. */
 .slot.is-member.is-open {
-  padding: 0 3px 0 7px;
+  padding: 0 3px 0 5px;
   border: 2px solid var(--ink);
   background: var(--mist);
 }
@@ -3238,16 +3425,6 @@ a.primary-button:hover {
   cursor: pointer;
 }
 
-.picker-picked-face {
-  flex: none;
-  box-sizing: border-box;
-  width: 1.75rem;
-  height: 1.75rem;
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  object-fit: cover;
-}
-
 /* The found students: 44px rows between 1px --line, in a 1px --line box, 7 and a half rows high. */
 .picker-rows {
   max-height: calc(7.5 * 2.75rem + 7px);
@@ -3298,26 +3475,10 @@ a.primary-button:hover {
   content: "";
 }
 
-.picker-row-face {
-  flex: none;
-  box-sizing: border-box;
-  width: 2rem;
-  height: 2rem;
-  border: 2px solid var(--line-strong);
-  border-radius: 6px;
-  object-fit: cover;
-}
-
 /* The place of a face the student has none of, so the names of the rows line up. */
 .picker-row-face.is-empty {
   border: 1px dashed var(--line);
-}
-
-.face-frame-32 .form-badge {
-  top: -3px;
-  left: -3px;
-  min-width: 14px;
-  height: 14px;
+  background: none;
 }
 
 /* The row's state: a 28px pill to see, not a button of its own; the whole row is the press. */
@@ -3404,6 +3565,11 @@ a.primary-button:hover {
   cursor: pointer;
 }
 
+/* Its 32px face 6px from its edge (direction.md 5.5). */
+.student-chip.is-control > :is(.face-frame, .student-chip-image) {
+  margin-inline-start: calc(6px - var(--space-3));
+}
+
 .student-chip.is-control:hover {
   background: var(--fog);
 }
@@ -3423,10 +3589,6 @@ a.primary-button:hover {
   background: none;
   color: var(--ink-muted);
   cursor: not-allowed;
-}
-
-.student-chip.is-control[aria-disabled="true"] img {
-  filter: grayscale(1);
 }
 
 .target-outside {
@@ -3734,23 +3896,18 @@ a.primary-button:hover {
   cursor: pointer;
 }
 
-.pal-face,
-.spec-face {
-  box-sizing: border-box;
-  width: 1.75rem;
-  height: 1.75rem;
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  object-fit: cover;
-}
-
-.pal-ex {
-  border: 2px solid var(--line-strong);
-  background: var(--mist);
-}
-
-.pal-basic {
+/*
+ * A skill's chip (direction.md 5.8 "팔레트 단추"): one frame for every kind, 1px --line-strong on
+ * paper. The kind is the block's own mark on the 32px face (.skill-symbol): none for an EX, the
+ * turning arrow for a basic skill.
+ */
+.pal-skill {
   border: 1px solid var(--line-strong);
+}
+
+.pal-tile {
+  position: relative;
+  flex: none;
 }
 
 .pal-gimmick {
@@ -3762,11 +3919,6 @@ a.primary-button:hover {
   color: var(--line-strong);
 }
 
-/* "조작" before a gimmick's name, as on its block (direction.md 5.8). */
-.pal-tag {
-  margin-inline-end: 0.25em;
-}
-
 .palette.is-off .pal,
 .pal[aria-disabled="true"] {
   border: 1.5px dashed var(--line-off);
@@ -3775,13 +3927,10 @@ a.primary-button:hover {
   cursor: not-allowed;
 }
 
-.palette.is-off .pal img {
-  filter: grayscale(1);
-}
-
-.palette.is-off .pal-tag,
-.pal[aria-disabled="true"] .pal-tag {
-  color: var(--ink-muted);
+/* Off, the faces keep their colors (direction.md 5.8, 8 question 8) and the hand turns muted. */
+.palette.is-off .player-hand,
+.pal[aria-disabled="true"] .player-hand {
+  background-color: var(--ink-muted);
 }
 
 /* The boss group with no chip to show: a sentence, no dotted box, which would read as a chip. Its
@@ -4035,12 +4184,15 @@ a.primary-button:hover {
 }
 
 /* A block of the chosen card is a button: its ::after covers the block, and the chosen one has
-   a 2px --ink outline 3px off its edge. */
+   a 2px --ink outline 3px off its edge, round the student's tile and the target together. It lays
+   out its content as the block does. */
 .block-press {
   all: unset;
   display: inline-flex;
-  align-items: center;
+  flex-wrap: inherit;
+  align-items: inherit;
   gap: inherit;
+  max-width: 100%;
   cursor: pointer;
 }
 

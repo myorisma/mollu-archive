@@ -2,11 +2,12 @@ import { formText } from '../tactic/names';
 import { splitStudentName } from '../tactic/studentName';
 
 /**
- * A student's full name in its lines (direction.md 4.2 "이름 줄"): a variant in brackets on a line
- * of its own, in the muted ink. [formNo] follows on the last line for a student with two forms
- * ("(무장) 1", direction.md 5.8 "폼 번호"): drawn as the number alone and said as "폼 1". [role]
- * follows when two students of the response are not told apart otherwise ("(무장) · 탱커"). The
- * text, read as a whole, is the name as it is.
+ * A student's full name on one line (direction.md 4.2 "이름 줄", 5.5): a variant in brackets
+ * follows the name 0.15em off, in the muted ink and Medium ("호시노 (수영복)"), and the line breaks
+ * before the bracket only when it does not fit (styles.css, .student-name-variant). [formNo]
+ * follows for a student with two forms ("(무장) 1", direction.md 5.8 "폼 번호"): drawn as the
+ * number alone and said as "폼 1". [role] follows when two students of the response are not told
+ * apart otherwise ("(무장) · 탱커"). The text, read as a whole, is the name as it is.
  *
  * [fallback] marks a name standing where the face failed or is missing: the read screen's "이름
  * 보기" never hides it (spec 4.1). [hidden] hides the drawn name from screen readers, where a

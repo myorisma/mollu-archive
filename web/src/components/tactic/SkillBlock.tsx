@@ -1,5 +1,6 @@
 import type { Block } from '../../api';
 import type { TacticNames } from '../../tactic/names';
+import { SkillSymbol } from '../SkillSymbol';
 import {
   BlockContent,
   type BlockDrag,
@@ -12,12 +13,16 @@ import { StudentFigure } from './StudentFigure';
 
 type SkillBlockData = Extract<Block, { type: 'ex' | 'basic' }>;
 
-const TAGS: Record<SkillBlockData['type'], string> = { ex: 'EX', basic: '기본 스킬' };
+/** The kind as the hidden text says it. */
+const SPOKEN: Record<SkillBlockData['type'], string> = { ex: 'EX', basic: '기본 스킬' };
 
 /**
- * An EX skill or a basic skill (direction.md 4.2): the student's face with the name under it, the
- * tag, the card variant under the tag, then the target. A screen reader hears "EX 카린, 변형
- * 이름, 대상 에이미": the tag and the variant as they are, the name from a hidden text.
+ * An EX skill or a basic skill as one layer (direction.md 4.2 "한 겹 블록"): the student's 44px
+ * face tile is the block, with no box of its own, and the name under it. An EX has no mark; a basic
+ * skill has the turning arrow on the tile's corner (SkillSymbol). The target follows after a
+ * chevron. No letters say the kind. A screen reader hears it from one hidden text: "EX 시로코",
+ * "기본 스킬 아코, 대상 보스". A card variant stored in the document ([block.variant], spec 6.3) is
+ * kept but neither drawn nor read (direction.md 4.2 "스킬 이름(변형)").
  */
 export function SkillBlock({
   block,
@@ -34,16 +39,14 @@ export function SkillBlock({
   return (
     <li className={blockClass(`block block-${block.type}`, press)} {...dragAttributes(drag)}>
       <BlockContent press={press}>
-        <StudentFigure student={student} size={40} />
-        <span className="block-skill">
-          <span className="block-tag tag slant">{TAGS[block.type]}</span>
-          <span className="visually-hidden"> {student.label}</span>
-          {block.variant && (
-            <span className="block-variant">
-              <span className="visually-hidden">, </span>
-              {block.variant}
-            </span>
-          )}
+        <StudentFigure
+          student={student}
+          size={44}
+          main
+          symbol={<SkillSymbol kind={block.type} />}
+        />
+        <span className="visually-hidden block-spoken">
+          {SPOKEN[block.type]} {student.label}
         </span>
         {block.target && <BlockTarget target={block.target} names={names} />}
       </BlockContent>

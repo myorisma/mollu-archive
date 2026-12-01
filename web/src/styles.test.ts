@@ -291,8 +291,8 @@ describe('the type', () => {
   it('has the six steps of direction.md 3.3, and the 12px of the names under faces', () => {
     const steps = Object.fromEntries([...ROOT].filter(([name]) => name.startsWith('--size-')));
     expect(steps).toEqual({
-      // Below the six: only the name lines under faces and the card variants (direction.md
-      // 3.3, 4.2; plan step 7, decision 12).
+      // Below the six: only the name lines under faces and the like (direction.md 3.3, 4.2;
+      // plan step 7, decision 12).
       '--size-2xs': '0.75rem',
       '--size-xs': '0.875rem',
       '--size-sm': '1rem',
@@ -314,16 +314,16 @@ describe('the type', () => {
     expect(
       outside('font-size', (value) => /^var\(--size-(2xs|xs|sm|md|lg|xl|2xl)\)$/.test(value)),
     ).toEqual([]);
-    // The 12px is for the faces' names, the variants, the form badge, my tactics' tags, the
-    // palette's note on the boss's gimmicks, the specs' small lines and the sidebar's group names,
-    // the labels, the editor's rail buttons and the video player's note, only (direction.md 3.3,
-    // 5.1a, 5.10).
+    // The 12px is for the faces' names and their bubble, a chip name's bracket, the form badge, my
+    // tactics' tags, the palette's note on the boss's gimmicks, the specs' small lines and the
+    // sidebar's group names, the labels, the editor's rail buttons and the video player's note,
+    // only (direction.md 3.3, 4.2, 5.1a, 5.5, 5.10).
     expect(declarationsNamed('font-size', (value) => value === 'var(--size-2xs)')).toEqual([
-      '.student-chip .student-name.is-split: var(--size-2xs)',
+      '.student-chip .student-name-variant: var(--size-2xs)',
       '.form-badge: var(--size-2xs)',
+      '.face-tile::after: var(--size-2xs)',
       '.chip-spec: var(--size-2xs)',
       '.spec-order: var(--size-2xs)',
-      '.block-variant: var(--size-2xs)',
       '.student-figure: var(--size-2xs)',
       '.site-nav-label: var(--size-2xs)',
       '.rail-button: var(--size-2xs)',
@@ -387,5 +387,32 @@ describe('the text font', () => {
       '"gyeonggititle", "pretendard variable", pretendard, -apple-system, blinkmacsystemfont, ' +
         'system-ui, "apple sd gothic neo", "noto sans kr", "malgun gothic", sans-serif',
     );
+  });
+});
+
+// direction.md 2.1, 2.2, 4.2 "얼굴 둘레와 바탕", 5.8, 16 (2026-11-30): the faces' ground, their
+// edge, and the palette that keeps their colors when it is off.
+describe('the student faces', () => {
+  it('have their ground in both themes and in the fallback', () => {
+    expect(tokens('light').get('--face-ground')).toBe('#c9d8ea');
+    expect(tokens('dark').get('--face-ground')).toBe('#24426a');
+    expect(FALLBACK.get('--face-ground')).toBe('#c9d8ea');
+  });
+
+  it('sit on the ground inside a 2px --line-strong edge, as round squares', () => {
+    const faces = onlyRule(
+      '.student-face, .student-chip-image, .pal-face, .spec-face, .start-face, ' +
+        '.picker-row-face, .picker-picked-face',
+    );
+    expect(faces.get('border')).toBe('2px solid var(--line-strong)');
+    expect(faces.get('background')).toBe('var(--face-ground)');
+    expect(faces.get('border-radius')).toBe('6px');
+    // A block's 44px tile is 8px round.
+    const tile = onlyRule('.student-figure-44 .student-face');
+    expect([tile.get('width'), tile.get('border-radius')]).toEqual(['2.75rem', 'var(--radius-m)']);
+  });
+
+  it('are never drawn in gray', () => {
+    expect(declarationsNamed('filter', (value) => value.includes('grayscale'))).toEqual([]);
   });
 });
