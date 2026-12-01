@@ -50,6 +50,34 @@ variable "asset_alarm_gb_per_day" {
   default     = 30
 }
 
+variable "assets_origin" {
+  description = <<-EOT
+    Who serves assets.<domain>:
+      server     - Caddy on the instance, from a mirror of the served prefixes (no distribution).
+      both       - as server, and the distribution is made too, to be tried before DNS moves.
+      cloudfront - the distribution, through OAC (the end state).
+    server and both need a domain.
+  EOT
+  type        = string
+  default     = "cloudfront"
+
+  validation {
+    condition     = contains(["server", "both", "cloudfront"], var.assets_origin)
+    error_message = "assets_origin must be server, both or cloudfront."
+  }
+
+  validation {
+    condition     = var.assets_origin == "cloudfront" || var.domain_name != ""
+    error_message = "assets_origin = server or both needs domain_name: the instance serves assets.<domain>."
+  }
+}
+
+variable "server_egress_gb_per_day" {
+  description = "Bytes the instance sends in one day, in GB (10^9 bytes), that raise an alarm while it serves the assets. Counts everything the instance sends (site, backups, ACME), not only assets. 3 is about the free 100 GB a month."
+  type        = number
+  default     = 3
+}
+
 variable "github_oidc_subject_prefix" {
   description = <<-EOT
     Start of the "sub" claim in GitHub's OIDC token for this repository. The repository uses

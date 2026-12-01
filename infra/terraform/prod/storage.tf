@@ -145,14 +145,18 @@ resource "aws_s3_bucket_lifecycle_configuration" "backups" {
 }
 
 # Settings the server reads at install time (infra/server/install.sh). Not secrets.
-# The two ASSETS_ values are always set, with or without a domain (assets.tf).
+# The ASSETS_ values are always set, with or without a domain (assets.tf). ASSETS_SERVED_BY says
+# whether the instance serves assets.<domain> (server, while var.assets_origin is server or both)
+# or not (cloudfront); ASSETS_SERVED_PREFIXES is what it mirrors and serves then.
 resource "aws_ssm_parameter" "config" {
   for_each = {
-    DOMAIN          = local.domain_param
-    ACME_EMAIL      = local.acme_email_param
-    BACKUP_BUCKET   = aws_s3_bucket.backups.bucket
-    ASSETS_BUCKET   = aws_s3_bucket.assets.bucket
-    ASSETS_BASE_URL = local.assets_base_url
+    DOMAIN                 = local.domain_param
+    ACME_EMAIL             = local.acme_email_param
+    BACKUP_BUCKET          = aws_s3_bucket.backups.bucket
+    ASSETS_BUCKET          = aws_s3_bucket.assets.bucket
+    ASSETS_BASE_URL        = local.assets_base_url
+    ASSETS_SERVED_BY       = local.dns_cdn ? "cloudfront" : "server"
+    ASSETS_SERVED_PREFIXES = local.asset_served_prefixes_param
   }
   name  = "/mollu/prod/config/${each.key}"
   type  = "String"

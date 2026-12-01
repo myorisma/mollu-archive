@@ -72,6 +72,11 @@
             "file_path": "/var/log/mollu-copy/boss-banners.log",
             "log_group_name": "/mollu/prod/app",
             "log_stream_name": "{instance_id}/boss-banners"
+          },
+          {
+            "file_path": "/var/log/mollu-mirror/mirror.log",
+            "log_group_name": "/mollu/prod/app",
+            "log_stream_name": "{instance_id}/assets-mirror"
           }
         ]
       }

@@ -1,0 +1,47 @@
+# Managed by infra/server/install.sh, only while the instance serves the assets
+# (ASSETS_SERVED_BY=server); install.sh removes it when they move to CloudFront. Copies the served
+# prefixes of the asset bucket to /var/lib/mollu-assets for Caddy (mollu-assets-mirror.sh).
+# Started by mollu-assets-mirror.timer every 10 minutes, and after a copy or a takedown by a person
+# ("systemctl start mollu-assets-mirror", the private operations guide). An asset takedown does not
+# mask it: it is what removes a taken-down file from the server.
+[Unit]
+Description=mollu-archive asset mirror for Caddy
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# Its own user, not in the mollu group: the web user cannot write the served files or look into
+# this process for the instance role's credentials, and this process reads no app settings.
+User=mollu-mirror
+Group=mollu-mirror
+# ASSETS_BUCKET, AWS_DEFAULT_REGION and ASSETS_SERVED_PREFIXES only (install.sh); not config.env,
+# which holds values this process has no need for.
+EnvironmentFile=/etc/mollu/mirror.env
+ExecStart=/usr/local/bin/mollu-assets-mirror
+# /var/lib/mollu-assets, mollu-mirror 0755: Caddy reads it, nobody else writes it. Without
+# DynamicUser it is not under /var/lib/private.
+StateDirectory=mollu-assets
+StateDirectoryMode=0755
+UMask=0022
+# The AWS CLI keeps its cache under HOME.
+CacheDirectory=mollu-assets-mirror
+Environment=HOME=/var/cache/mollu-assets-mirror
+# /var/log/mollu-mirror/mirror.log, which the CloudWatch agent ships to /mollu/prod/app.
+LogsDirectory=mollu-mirror
+StandardOutput=append:/var/log/mollu-mirror/mirror.log
+StandardError=append:/var/log/mollu-mirror/mirror.log
+# The first run copies every served file; later runs only what changed.
+TimeoutStartSec=10min
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+SystemCallFilter=@system-service
+# No IPAddressDeny for the instance metadata address: like the picture copy units, this one needs
+# the instance role (the asset bucket).

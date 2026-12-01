@@ -6,8 +6,8 @@
 # as root through SSM Run Command. The bundle holds mollu-archive.jar and this folder.
 #
 # Steps: packages, users and folders, settings from Parameter Store, PostgreSQL, Caddy, the
-# systemd units (with the backup timer and the one-shot import and picture copies), the CloudWatch
-# agent, then the new JAR. If the new JAR does not answer the health check, the previous JAR is
+# systemd units (with the backup timer and the one-shot import and picture copies), the asset
+# mirror (only while the instance serves the assets), the CloudWatch agent, then the new JAR. If the new JAR does not answer the health check, the previous JAR is
 # put back.
 set -euo pipefail
 # Without this, a failure inside "$(...)" would not stop the script.
@@ -137,14 +137,69 @@ while IFS=$'\t' read -r name value; do
       ;;
   esac
 done <<< "$params"
-# Terraform always writes these three, with or without a domain. The two ASSETS_ values arrive with
-# the asset CDN (plan step 4, section 11): apply it before deploying a release with this check.
-for required in BACKUP_BUCKET ASSETS_BUCKET ASSETS_BASE_URL; do
+# Terraform always writes these, with or without a domain. The ASSETS_ values arrive with the
+# asset CDN (plan step 4, section 11) and ASSETS_SERVED_BY and ASSETS_SERVED_PREFIXES with
+# var.assets_origin: apply it before deploying a release with this check.
+for required in BACKUP_BUCKET ASSETS_BUCKET ASSETS_BASE_URL ASSETS_SERVED_BY ASSETS_SERVED_PREFIXES; do
   if ! grep -q "^$required=." <<< "$config_lines"; then
     echo "$required is not in Parameter Store ${PARAM_PATH}config/" >&2
     exit 1
   fi
 done
+# The last line of a name wins, as in the env file.
+config_value() { grep "^$1=" <<< "$config_lines" | tail -n 1 | cut -d= -f2-; }
+# Who serves assets.<domain> (assets.tf): server is Caddy here, from the mirror; cloudfront is the
+# distribution. Checked before config.env changes, so a bad value leaves the running release as it
+# is.
+assets_served_by="$(config_value ASSETS_SERVED_BY)"
+assets_served_prefixes="$(config_value ASSETS_SERVED_PREFIXES)"
+config_domain="$(config_value DOMAIN)"
+config_domain="${config_domain:-none}"
+case "$assets_served_by" in
+  server)
+    if [ "$config_domain" = none ]; then
+      echo "ASSETS_SERVED_BY is server but there is no DOMAIN: the instance serves assets.<domain>" >&2
+      exit 1
+    fi
+    # Exactly this address: Caddy serves only the host, on the default port, at the root.
+    if [ "$(config_value ASSETS_BASE_URL)" != "https://assets.$config_domain/" ]; then
+      echo "ASSETS_SERVED_BY is server but ASSETS_BASE_URL is not https://assets.<DOMAIN>/" >&2
+      exit 1
+    fi
+    IFS=',' read -r -a served_prefixes <<< "$assets_served_prefixes"
+    for p in "${served_prefixes[@]}"; do
+      # The prefixes become a regular expression in the Caddyfile and paths on disk, so only plain
+      # key prefixes. Collection and portrait pictures are only kept, never served (spec 11.1).
+      if [[ ! "$p" =~ ^[a-z0-9]+(/[a-z0-9_-]+)*/$ ]]; then
+        echo "ASSETS_SERVED_PREFIXES has an entry that is not a key prefix ending with /: $p" >&2
+        exit 1
+      fi
+      case "$p" in
+        students/collection/* | students/portrait/*)
+          echo "ASSETS_SERVED_PREFIXES must not hold $p: those pictures are not served" >&2
+          exit 1
+          ;;
+      esac
+    done
+    ;;
+  cloudfront)
+    # Going back to CloudFront: the Caddy block and the mirror are removed below, so stop while
+    # assets.<domain> still points at this instance (Terraform applied, DNS not yet moved, TTL
+    # 300). The next deploy, after DNS has moved, goes through.
+    if [ "$config_domain" != none ] && [ -e /etc/systemd/system/mollu-assets-mirror.timer ]; then
+      imds_token="$(curl -fsS -X PUT http://169.254.169.254/latest/api/token -H 'X-aws-ec2-metadata-token-ttl-seconds: 300')"
+      public_ip="$(curl -fsS -H "X-aws-ec2-metadata-token: $imds_token" http://169.254.169.254/latest/meta-data/public-ipv4)"
+      if getent ahostsv4 "assets.$config_domain" | awk '{print $1}' | grep -qxF "$public_ip"; then
+        echo "ASSETS_SERVED_BY is cloudfront but assets.$config_domain still points at this instance. Wait for DNS (TTL 300) and deploy again." >&2
+        exit 1
+      fi
+    fi
+    ;;
+  *)
+    echo "ASSETS_SERVED_BY in Parameter Store ${PARAM_PATH}config/ must be server or cloudfront" >&2
+    exit 1
+    ;;
+esac
 # Accounts (plan step 5, section 8). In production (mollu.auth.required) the app does not start
 # without the Google client and the admin, and once a release with accounts has run, neither does
 # the release it goes back to. So stop here, before config.env, mollu.env, the units and the JAR
@@ -257,15 +312,28 @@ if [ "$DOMAIN" = "none" ]; then site=":80"; else site="$DOMAIN"; fi
 # The e-mail goes into the template's one global options block (the admin socket is there too),
 # since a second block in front would not be global options. Plain bash, so no character in the
 # values is special. The placeholder line is matched whole, tab included.
+# While the instance serves the assets, the assets block (Caddyfile.assets) follows, in the same
+# stream and the same write, so Caddy never sees one without the other.
+asset_prefix_alt="${ASSETS_SERVED_PREFIXES//,/|}"
 caddy_changed="$(
-  while IFS= read -r line || [ -n "$line" ]; do
-    case "$line" in
-      $'\t__ACME_EMAIL__')
-        if [ "$ACME_EMAIL" != "none" ]; then printf '\temail %s\n' "$ACME_EMAIL"; fi
-        ;;
-      *) printf '%s\n' "${line//__SITE__/"$site"}" ;;
-    esac
-  done < "$HERE/Caddyfile" | write_if_changed /etc/caddy/Caddyfile 644 root:root
+  {
+    while IFS= read -r line || [ -n "$line" ]; do
+      case "$line" in
+        $'\t__ACME_EMAIL__')
+          if [ "$ACME_EMAIL" != "none" ]; then printf '\temail %s\n' "$ACME_EMAIL"; fi
+          ;;
+        *) printf '%s\n' "${line//__SITE__/"$site"}" ;;
+      esac
+    done < "$HERE/Caddyfile"
+    if [ "$ASSETS_SERVED_BY" = server ]; then
+      printf '\n'
+      while IFS= read -r line || [ -n "$line" ]; do
+        line="${line//__ASSETS_HOST__/"assets.$DOMAIN"}"
+        line="${line//__SITE_ORIGIN__/"https://$DOMAIN"}"
+        printf '%s\n' "${line//__ASSET_PREFIX_ALT__/"$asset_prefix_alt"}"
+      done < "$HERE/Caddyfile.assets"
+    fi
+  } | write_if_changed /etc/caddy/Caddyfile 644 root:root
 )"
 if grep -q '__[A-Z_]*__' /etc/caddy/Caddyfile; then
   echo "A placeholder is left in /etc/caddy/Caddyfile" >&2
@@ -324,6 +392,34 @@ if [ ! -S "$caddy_admin_socket" ]; then
   exit 1
 fi
 
+# --- Asset mirror (only while the instance serves the assets) ----------------------------------
+mirror_unit=/etc/systemd/system/mollu-assets-mirror.service
+mirror_timer=/etc/systemd/system/mollu-assets-mirror.timer
+if [ "$ASSETS_SERVED_BY" = server ]; then
+  # Its own user, not in the mollu group (mollu-assets-mirror.service).
+  id mollu-mirror > /dev/null 2>&1 || useradd --system --home-dir /nonexistent --no-create-home --shell /sbin/nologin mollu-mirror
+  # Only what the mirror needs. config.env has other values (the backup health check address, the
+  # ACME e-mail) that it has no use for. None of these is a secret, so 644.
+  mirror_changed="$(
+    printf 'ASSETS_BUCKET=%s\nAWS_DEFAULT_REGION=%s\nASSETS_SERVED_PREFIXES=%s\n' \
+      "$ASSETS_BUCKET" "$REGION" "$ASSETS_SERVED_PREFIXES" | write_if_changed /etc/mollu/mirror.env 644 root:root
+  )"
+  mirror_changed+="$(write_if_changed /usr/local/bin/mollu-assets-mirror 755 root:root < "$HERE/mollu-assets-mirror.sh")"
+  mirror_changed+="$(write_if_changed "$mirror_unit" 644 root:root < "$HERE/mollu-assets-mirror.service")"
+  mirror_changed+="$(write_if_changed "$mirror_timer" 644 root:root < "$HERE/mollu-assets-mirror.timer")"
+  if [ -n "$mirror_changed" ]; then systemctl daemon-reload; fi
+  systemctl enable --now mollu-assets-mirror.timer
+elif [ -e "$mirror_timer" ] || [ -e "$mirror_unit" ]; then
+  # Back on CloudFront (the DNS check above passed, and the Caddy block is gone already).
+  log "removing the asset mirror: CloudFront serves the assets"
+  systemctl disable --now mollu-assets-mirror.timer || true
+  systemctl stop mollu-assets-mirror.service || true
+  rm -f "$mirror_unit" "$mirror_timer" /usr/local/bin/mollu-assets-mirror /etc/mollu/mirror.env
+  systemctl daemon-reload
+  systemctl reset-failed mollu-assets-mirror.service mollu-assets-mirror.timer 2> /dev/null || true
+  rm -rf /var/lib/mollu-assets /var/cache/mollu-assets-mirror
+fi
+
 # --- CloudWatch agent --------------------------------------------------------------------------
 # The agent rewrites its own etc folder, so the source of truth is kept here.
 cw_config=/etc/mollu/cloudwatch-agent.json
@@ -374,6 +470,12 @@ else
     fi
     exit 1
   fi
+fi
+
+# A first copy right away rather than at the timer's next run. Not waited for: a failure prints an
+# ERROR line to the mirror's log, and the timer tries again.
+if [ "$ASSETS_SERVED_BY" = server ]; then
+  systemctl start --no-block mollu-assets-mirror.service || log "could not start the asset mirror; the timer tries again"
 fi
 
 # --- Keep the five newest releases, and always the running one --------------------------------
