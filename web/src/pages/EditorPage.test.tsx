@@ -65,17 +65,22 @@ const puts = (sent: Sent[]) => sent.filter((request) => request.method === 'PUT'
 
 /**
  * The example with a copy block of 10001 at the end of card s1 (the one with a memo), and the
- * copier in the party's second special slot when [copier].
+ * copier in the party's second special slot when [copier]: as the party's own student, or as the
+ * assist (the tactic's one assist, so the example's own assist becomes a plain member).
  */
-function copyDocument(copier: boolean): TacticDocument {
+function copyDocument(copier: boolean | 'assist'): TacticDocument {
   const [party] = EXAMPLE.parties;
+  const assist = copier === 'assist';
   return {
     ...EXAMPLE,
     parties: [
       {
         ...party,
         members: copier
-          ? [...party.members, { slot: 'special2', studentId: COPIER_STUDENT_ID, assist: false }]
+          ? [
+              ...party.members.map((member) => (assist ? { ...member, assist: false } : member)),
+              { slot: 'special2', studentId: COPIER_STUDENT_ID, assist },
+            ]
           : party.members,
         steps: party.steps.map((step) =>
           step.kind === 'card' && step.id === 's1'
@@ -206,6 +211,21 @@ describe('EditorPage', () => {
       '사본 시험학생이(수영복)',
     ]);
     expect(screen.getByText('사본 시험학생이(수영복) 블록을 넣었습니다.')).toBeTruthy();
+  });
+
+  // The copier counts as a member when it is the assist, too (spec 6.3 "사본 블록").
+  it('offers the copy group when the copier is the assist', async () => {
+    serveExample({}, copyDocument('assist'));
+    await openEditor();
+
+    const group = copyGroup();
+    if (!group) throw new Error('no copy group');
+    expect(
+      within(group)
+        .getAllByRole('button')
+        .map((chip) => chip.querySelector('.student-name')?.textContent),
+    ).toEqual(['시험학생일', '시험학생이(수영복)']);
+    expect(screen.queryByText(COPY_WARNING)).toBeNull();
   });
 
   it('has no copy group without the copier, and warns on a card that holds a copy', async () => {
