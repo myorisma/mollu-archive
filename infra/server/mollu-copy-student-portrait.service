@@ -21,9 +21,12 @@ WorkingDirectory=/opt/mollu
 # The kind this unit copies. The settings files below win over this line, so neither may set it.
 Environment=MOLLU_STUDENTART_KIND=portrait
 EnvironmentFile=/etc/mollu/mollu.env
-# Optional, for one run only: MOLLU_STUDENTART_ALL=true, or MOLLU_STUDENTART_SOURCE=file:<folder>
-# when SchaleDB blocks the server. One file per kind, so that a setting does not reach the other
-# kind. Remove the file after the run.
+# Optional, for one run only: MOLLU_STUDENTART_ALL=true, or MOLLU_STUDENTART_SOURCE=file:<folder>.
+# file:<folder> reads SchaleDB data obtained by permitted means (e.g. its published data) when this
+# server cannot reach SchaleDB directly. If SchaleDB blocks this server on purpose, stop copying;
+# do not work around it.
+# One file per kind, so that a setting does not reach the other kind. Remove the file after the
+# run.
 EnvironmentFile=-/etc/mollu/student-art-portrait.env
 # Runs next to the server (heap 384 MB), so the heap is smaller; the pool is two connections.
 Environment="JAVA_OPTS=-Xms64m -Xmx256m -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError"

@@ -184,12 +184,13 @@ resource "aws_sns_topic_subscription" "assets_alerts_email" {
 
 locals {
   assets_alarm_actions = [aws_sns_topic.assets_alerts.arn]
-  distribution_dim     = { DistributionId = aws_cloudfront_distribution.assets.id, Region = "Global" }
+  distribution_dim     = { DistributionId = one(aws_cloudfront_distribution.assets[*].id), Region = "Global" }
 }
 
 # CloudFront sends no data points while nobody asks for anything, so missing data is not breaching.
 # Both windows slide: each evaluation looks at the last hour or the last 24 hours.
 resource "aws_cloudwatch_metric_alarm" "assets_requests" {
+  count               = local.cdn ? 1 : 0
   provider            = aws.us_east_1
   alarm_name          = "${local.name}-assets-requests"
   alarm_description   = "Asset CDN requests in one hour at or above ${var.asset_alarm_requests_per_hour}. Check the CloudFront Top Referrers report (the private operations guide)."
@@ -208,6 +209,7 @@ resource "aws_cloudwatch_metric_alarm" "assets_requests" {
 # A day is allowed: period times evaluation_periods may reach 7 days once the period is an hour or
 # longer.
 resource "aws_cloudwatch_metric_alarm" "assets_bytes" {
+  count               = local.cdn ? 1 : 0
   provider            = aws.us_east_1
   alarm_name          = "${local.name}-assets-bytes"
   alarm_description   = "Asset CDN sent ${var.asset_alarm_gb_per_day} GB or more in one day. Check the CloudFront Top Referrers report (the private operations guide)."
@@ -221,4 +223,22 @@ resource "aws_cloudwatch_metric_alarm" "assets_bytes" {
   comparison_operator = "GreaterThanOrEqualToThreshold"
   treat_missing_data  = "notBreaching"
   alarm_actions       = local.assets_alarm_actions
+}
+
+# While the instance serves the assets (var.assets_origin server or both). NetworkOut is all the
+# instance sends: the site, the assets, backups to S3 and ACME, not only assets. Seoul topic.
+resource "aws_cloudwatch_metric_alarm" "server_egress" {
+  count               = local.dns_cdn ? 0 : 1
+  alarm_name          = "${local.name}-server-egress"
+  alarm_description   = "The instance sent ${var.server_egress_gb_per_day} GB or more in one day (everything it sends, assets included, while it serves them)."
+  namespace           = "AWS/EC2"
+  metric_name         = "NetworkOut"
+  dimensions          = local.instance_dim
+  statistic           = "Sum"
+  period              = 86400
+  evaluation_periods  = 1
+  threshold           = var.server_egress_gb_per_day * 1000000000
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = local.alarm_actions
 }

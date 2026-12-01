@@ -3,6 +3,11 @@
 # asset bucket, then invalidates that path on CloudFront and waits until the edges have dropped it.
 # Without -Apply it only counts what it would delete and changes nothing.
 #
+# While the instance serves the assets (terraform output assets_served_by is server, or -NoCdn),
+# Caddy answers from a mirror of the bucket that a timer refreshes every ten minutes. Then the
+# script invalidates only if a distribution exists too (var.assets_origin both), and waits until a
+# removed key answers 404 at the asset address: up to 15 minutes, every 30 seconds.
+#
 # This is step 4 of the procedure. The takedown flag, the unit mask and the SQL come first, so that
 # no copy writes the objects again.
 #
@@ -17,7 +22,9 @@
 #                  switch and not -Prefix "": Windows PowerShell 5.1 drops an empty-string argument
 #                  on its way to another program, powershell.exe -File included.
 # -Bucket          The asset bucket. Default: terraform output assets_bucket.
-# -DistributionId  The CloudFront distribution. Default: terraform output assets_distribution_id.
+# -DistributionId  The CloudFront distribution. Default: terraform output assets_distribution_id,
+#                  which is empty while there is none; then nothing is invalidated.
+# -NoCdn           The instance serves the assets (Caddy), whatever terraform output says.
 # -BaseUrl         The CDN address, to see that a removed key now answers 404. Default: terraform
 #                  output assets_base_url.
 # -AwsProfile      The AWS CLI profile. Default: $env:AWS_PROFILE.
@@ -33,6 +40,7 @@ param(
     [string]$DistributionId = "",
     [string]$BaseUrl = "",
     [string]$AwsProfile = "",
+    [switch]$NoCdn,
     [switch]$Apply
 )
 $ErrorActionPreference = "Stop"
@@ -41,7 +49,8 @@ $ErrorActionPreference = "Stop"
 $keptPrefix = "errors/"
 # delete-objects takes at most 1,000 keys per call.
 $batchSize = 1000
-# The asset prefixes the CDN serves, in step with local.asset_served_prefixes (assets.tf). Under any
+# The asset prefixes the CDN serves, in step with local.asset_served_prefixes (assets.tf), which is
+# also ASSETS_SERVED_PREFIXES in Parameter Store (what the instance mirrors and serves). Under any
 # other prefix every key already answers 404.
 $servedPrefixes = @("students/icon/", "ui/terrain/", "ui/type/", "ui/class/", "bosses/banner/")
 
@@ -97,7 +106,21 @@ if (-not $env:AWS_PROFILE) { Write-Warning "No AWS profile given and AWS_PROFILE
 $env:AWS_CLI_FILE_ENCODING = "UTF-8"
 
 if (-not $Bucket) { $Bucket = Get-TerraformOutput "assets_bucket" }
-if (-not $DistributionId) { $DistributionId = Get-TerraformOutput "assets_distribution_id" }
+# Who answers at the asset address. An older state has no such output: then CloudFront.
+if ($NoCdn) { $servedBy = "server" }
+else {
+    try { $servedBy = Get-TerraformOutput "assets_served_by" }
+    catch { $servedBy = "cloudfront" }
+}
+if ($servedBy -ne "server" -and $servedBy -ne "cloudfront") { throw "assets_served_by is $servedBy, not server or cloudfront." }
+# Null (no distribution) while the instance alone serves; then terraform output -raw fails.
+if (-not $DistributionId) {
+    try { $DistributionId = Get-TerraformOutput "assets_distribution_id" }
+    catch { $DistributionId = "" }
+}
+if ($servedBy -eq "cloudfront" -and -not $DistributionId) {
+    throw "CloudFront serves the assets but there is no distribution ID. Pass -DistributionId, or -NoCdn if the instance serves them."
+}
 if (-not $BaseUrl) {
     try { $BaseUrl = Get-TerraformOutput "assets_base_url" }
     catch { Write-Warning "No -BaseUrl and no terraform output: the 404 check at the end is skipped." }
@@ -122,11 +145,12 @@ $servedKeys = @($keys | Where-Object {
 $otherKeys = @($keys | Where-Object { $servedKeys -cnotcontains $_ })
 $keys = @($servedKeys + $otherKeys)
 Write-Host "Bucket:           $Bucket"
-Write-Host "Distribution:     $DistributionId"
+Write-Host "Served by:        $servedBy"
+if ($DistributionId) { Write-Host "Distribution:     $DistributionId" } else { Write-Host "Distribution:     (none, nothing to invalidate)" }
 Write-Host "Prefix:           $scope"
 Write-Host ("Object versions:  {0} ({1} keys)" -f $found.Versions.Count, $keys.Count)
 Write-Host "Delete markers:   $($found.Markers.Count)"
-Write-Host "Invalidation:     $invalidationPath"
+if ($DistributionId) { Write-Host "Invalidation:     $invalidationPath" }
 foreach ($key in ($keys | Select-Object -First 5)) { Write-Host "  e.g. $key" }
 
 if (-not $Apply) {
@@ -172,22 +196,42 @@ Write-Host "No versions or delete markers are left under the prefix."
 # --- Invalidate --------------------------------------------------------------------------------
 # After the delete, not before: otherwise an edge could fetch the object again in between. Also
 # when nothing was left to delete, so that a run cut short after the delete is finished here.
-$invalidationId = (Invoke-Native "aws" @("cloudfront", "create-invalidation", "--distribution-id", $DistributionId,
-        "--paths", $invalidationPath, "--query", "Invalidation.Id", "--output", "text") | Out-String).Trim()
-Write-Host "Invalidation $invalidationId sent for $invalidationPath. Waiting until it completes (checks every 20 s)..."
-& aws cloudfront wait invalidation-completed --distribution-id $DistributionId --id $invalidationId
-if ($LASTEXITCODE -ne 0) {
-    throw "The invalidation did not complete in the waiter's time. Run: aws cloudfront wait invalidation-completed --distribution-id $DistributionId --id $invalidationId"
+# Only when a distribution exists (also while the instance still answers, var.assets_origin both).
+if ($DistributionId) {
+    $invalidationId = (Invoke-Native "aws" @("cloudfront", "create-invalidation", "--distribution-id", $DistributionId,
+            "--paths", $invalidationPath, "--query", "Invalidation.Id", "--output", "text") | Out-String).Trim()
+    Write-Host "Invalidation $invalidationId sent for $invalidationPath. Waiting until it completes (checks every 20 s)..."
+    & aws cloudfront wait invalidation-completed --distribution-id $DistributionId --id $invalidationId
+    if ($LASTEXITCODE -ne 0) {
+        throw "The invalidation did not complete in the waiter's time. Run: aws cloudfront wait invalidation-completed --distribution-id $DistributionId --id $invalidationId"
+    }
+    Write-Host "Invalidation completed."
 }
-Write-Host "Invalidation completed."
 
 # --- A removed key answers 404 -----------------------------------------------------------------
 # $keys[0] is a key the CDN may have served when there is one (see Count above).
 # curl.exe, not curl: in Windows PowerShell 5.1 curl is Invoke-WebRequest.
+# While the instance serves, the file goes when the mirror next runs (every ten minutes), so ask
+# again every 30 seconds for up to 15 minutes.
 if ($BaseUrl -and $keys.Count -gt 0) {
     $url = $BaseUrl + $keys[0]
-    $code = (& curl.exe --silent --head --max-time 20 --output NUL --write-out "%{http_code}" $url | Out-String).Trim()
-    if ($code -ne "404") { throw "$url answered $code, not 404." }
+    if ($servedBy -eq "server") { $tries = 30 } else { $tries = 1 }
+    for ($try = 1; $try -le $tries; $try++) {
+        $code = (& curl.exe --silent --head --max-time 20 --output NUL --write-out "%{http_code}" $url | Out-String).Trim()
+        if ($code -eq "404") { break }
+        if ($try -lt $tries) {
+            Write-Host "$url answered $code; waiting for the mirror (try $try of $tries)..."
+            Start-Sleep -Seconds 30
+        }
+    }
+    if ($code -ne "404") {
+        if ($servedBy -eq "server") {
+            throw ("$url answered $code, not 404, after 15 minutes. In Session Manager on the instance, run " +
+                "'sudo systemctl start mollu-assets-mirror' and read /var/log/mollu-mirror/mirror.log. If the file is " +
+                "still there, delete it under /var/lib/mollu-assets/ as root.")
+        }
+        throw "$url answered $code, not 404."
+    }
     Write-Host "$url answers 404."
     if ($servedKeys.Count -eq 0) {
         Write-Host "The CDN never served these keys, so this 404 shows nothing about the delete; the empty listing above does."

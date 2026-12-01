@@ -28,9 +28,12 @@ WorkingDirectory=/opt/mollu
 # MOLLU_ASSETS_STORE (s3://<bucket>/) and MOLLU_ASSETS_BASEURL come from Parameter Store through
 # install.sh, so the web and the copy always agree on them.
 EnvironmentFile=/etc/mollu/mollu.env
-# Optional, for one run only: MOLLU_STUDENTICONS_ALL=true, or MOLLU_STUDENTICONS_SOURCE=file:<folder>
-# when SchaleDB blocks the server. The UI icons take MOLLU_UIICONS_ALL and MOLLU_UIICONS_SOURCE the
-# same way. Remove the file after the run.
+# Optional, for one run only: MOLLU_STUDENTICONS_ALL=true, or MOLLU_STUDENTICONS_SOURCE=file:<folder>.
+# file:<folder> reads SchaleDB data obtained by permitted means (e.g. its published data) when this
+# server cannot reach SchaleDB directly. If SchaleDB blocks this server on purpose, stop copying;
+# do not work around it.
+# The UI icons take MOLLU_UIICONS_ALL and MOLLU_UIICONS_SOURCE the same way. Remove the file after
+# the run.
 EnvironmentFile=-/etc/mollu/student-icons.env
 # Runs next to the server (heap 384 MB), so the heap is smaller; the pool is two connections.
 Environment="JAVA_OPTS=-Xms64m -Xmx256m -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError"
