@@ -17,7 +17,7 @@ User=mollu-mirror
 Group=mollu-mirror
 # ASSETS_BUCKET, AWS_DEFAULT_REGION and ASSETS_SERVED_PREFIXES only (install.sh); not config.env,
 # which holds values this process has no need for.
-EnvironmentFile=/etc/mollu/mirror.env
+EnvironmentFile=-/etc/mollu/mirror.env
 ExecStart=/usr/local/bin/mollu-assets-mirror
 # /var/lib/mollu-assets, mollu-mirror 0755: Caddy reads it, nobody else writes it. Without
 # DynamicUser it is not under /var/lib/private.
