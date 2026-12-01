@@ -7,6 +7,14 @@ exceptions:
 - The fonts are not covered by the Apache License: GyeonggiTitle (web/src/fonts/) and Pretendard
   (the pretendard npm package, bundled into the web build). Each follows its own license, in
   web/public/licenses/fonts.txt.
+- The Mollu Archive logo and favicons are not covered by the Apache License 2.0; all rights
+  reserved. These files are:
+  - web/src/assets/logo/mollu-archive-r4b-small-night.svg
+  - web/src/assets/logo/mollu-archive-r4b-small-paper.svg
+  - web/public/favicon-light.svg
+  - web/public/favicon-dark.svg
+  - web/public/favicon-32.png
+  - web/public/apple-touch-icon.png
 - Blue Archive and its game content are not covered by the Apache License. The rights to them
   belong to NEXON Games, NEXON and Yostar. Mollu Archive is an unofficial fan site and is not
   affiliated with them.

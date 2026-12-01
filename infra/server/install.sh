@@ -359,11 +359,11 @@ else
   switch_to "$target"
   systemctl restart mollu
   if ! health_ok; then
-    # The journal goes to a file and to the Run Command output (log group /mollu/prod/deploy), not
-    # to the public deploy log, which shows only the [install lines.
-    journal="/var/log/mollu/health-check-$RELEASE_ID.log"
-    journalctl -u mollu -n 80 --no-pager 2>&1 | tee "$journal" || true
-    log "release $RELEASE_ID failed the health check; the last journal lines are in $journal"
+    # The journal goes to the Run Command output only (log group /mollu/prod/deploy), not to the
+    # public deploy log, which shows only the [install lines. No file: /var/log/mollu belongs to the
+    # app, which could swap a file there for a link (see /var/log/mollu-backup above).
+    log "release $RELEASE_ID failed the health check; the last journal lines are in the log group /mollu/prod/deploy"
+    journalctl -u mollu -n 80 --no-pager 2>&1 || true
     if [ -n "$previous" ] && [ "$previous" != "$target" ] && [ -f "$previous" ]; then
       echo "ERROR release $RELEASE_ID failed the health check. Going back to $previous" >&2
       switch_to "$previous"
