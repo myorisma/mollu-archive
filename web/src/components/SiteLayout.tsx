@@ -2,6 +2,7 @@ import { type MouseEvent, type ReactNode, useEffect, useId, useRef, useState } f
 import { useAccount } from '../account';
 import logoNight from '../assets/logo/mollu-archive-r4b-small-night.svg';
 import logoPaper from '../assets/logo/mollu-archive-r4b-small-paper.svg';
+import { REFERENCES_PATH, REFERENCES_TITLE } from '../references';
 import { isEditorPath, siteNavFor } from '../siteNav';
 import { AccountMenu } from './AccountMenu';
 import { MenuToggle } from './MenuToggle';
@@ -129,15 +130,12 @@ export function SiteLayout({ path, children }: { path: string; children: ReactNo
       </div>
       <footer className="site-footer">
         <SiteNotices />
-        {/* The legal links, and the license text of the fonts the site serves
-            (docs/design/direction.md 5.6): it carries the credit of GyeonggiTitle's rights holder,
-            Gyeonggi Province, as the KOGL type 1 mark on the official page asks (whether that mark
-            covers the files is unknown, NOTICE.txt), and the OFL 1.1 text that Pretendard asks to
-            go with the font. */}
+        {/* The legal links, and the references page, which holds the data source and the license
+            text of the fonts the site serves (docs/design/direction.md 5.6, 5.12). */}
         <nav className="footer-links" aria-label="약관">
           <a href="/terms">이용약관</a>
           <a href="/privacy">개인정보처리방침</a>
-          <a href="/licenses/fonts.txt">글꼴 라이선스</a>
+          <a href={REFERENCES_PATH}>{REFERENCES_TITLE}</a>
         </nav>
       </footer>
     </div>

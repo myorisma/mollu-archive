@@ -70,18 +70,21 @@ describe('App', () => {
     expect(images[1].getAttribute('src')).toMatch(/mollu-archive-r4b-small-night.*\.svg$/);
   });
 
-  it('names SchaleDB as the source of the base data and the student icons', () => {
+  it('names SchaleDB as the source of the base data and the student icons on the references page', () => {
+    openAt('/references');
     stubFetch({});
     render(<App />);
 
     const source = screen.getByRole('link', { name: 'SchaleDB' });
     expect(source.getAttribute('href')).toBe('https://schaledb.com/');
-    expect(source.closest('p')?.textContent).toBe(
+    expect(source.closest('li')?.textContent).toBe(
       '학생·보스·시즌 정보와 학생 아이콘, 지형·타입 아이콘: SchaleDB',
     );
-    // In the footer of every screen now, not on the home page.
-    expect(screen.getByRole('contentinfo').contains(source)).toBe(true);
-    expect(within(screen.getByRole('main')).queryByRole('link', { name: 'SchaleDB' })).toBeNull();
+    // On the references page, no longer in the footer.
+    expect(screen.getByRole('main').contains(source)).toBe(true);
+    expect(
+      within(screen.getByRole('contentinfo')).queryByRole('link', { name: 'SchaleDB' }),
+    ).toBeNull();
   });
 
   it('opens the home with its line, the write button, the recent tactics and the bosses', async () => {
@@ -158,6 +161,8 @@ describe('App by address', () => {
     ['/me/', '내 정보'],
     ['/terms', '이용약관'],
     ['/privacy', '개인정보처리방침'],
+    ['/references', '참고 자료'],
+    ['/References', '없는 화면입니다'],
     ['/tactics', '택틱 목록'],
     ['/bookmarks', '북마크'],
     ['/tactics/abc/edit/more', '없는 화면입니다'],
@@ -239,14 +244,14 @@ describe('App by address', () => {
       expect(
         within(legal).getByRole('link', { name: '개인정보처리방침' }).getAttribute('href'),
       ).toBe('/privacy');
-      expect(within(legal).getByRole('link', { name: '글꼴 라이선스' }).getAttribute('href')).toBe(
-        '/licenses/fonts.txt',
+      expect(within(legal).getByRole('link', { name: '참고 자료' }).getAttribute('href')).toBe(
+        '/references',
       );
       cleanup();
     }
   });
 
-  it('puts the notices in the footer, in this order, and links the font licenses after them', () => {
+  it('puts the notices in the footer, in this order, and links the references page after them', () => {
     openAt('/terms');
     stubFetch({});
     render(<App />);
@@ -256,19 +261,17 @@ describe('App by address', () => {
     expect(lines).toEqual([
       '몰루 아카이브는 블루 아카이브의 비공식 팬 사이트입니다. 넥슨, 넥슨게임즈, Yostar와 관련이 없고 상업적으로 운영하지 않습니다.',
       '블루 아카이브의 게임 이미지와 콘텐츠에 대한 권리는 넥슨게임즈, 넥슨, Yostar에 있습니다.',
-      '학생·보스·시즌 정보와 학생 아이콘, 지형·타입 아이콘: SchaleDB',
-      '분류 글자 그림, 보스 배너: 블루 아카이브 게임',
     ]);
-    // The license text carries the credit of GyeonggiTitle's rights holder, Gyeonggi Province, as
-    // the KOGL type 1 mark on the official page asks (whether that mark covers the files is
-    // unknown, NOTICE.txt), and the OFL 1.1 text for Pretendard (docs/design/direction.md 5.6).
+    // The data source and the font license are on the references page, not here.
+    expect(footer.textContent).not.toContain('SchaleDB');
+    expect(footer.textContent).not.toContain('분류 글자 그림');
     const legal = within(footer).getByRole('navigation', { name: '약관' });
     expect([...legal.querySelectorAll('a')].map((link) => link.textContent)).toEqual([
       '이용약관',
       '개인정보처리방침',
-      '글꼴 라이선스',
+      '참고 자료',
     ]);
-    expect(legal.textContent).toBe('이용약관개인정보처리방침글꼴 라이선스');
+    expect(legal.textContent).toBe('이용약관개인정보처리방침참고 자료');
   });
 
   it('parts the menu and the legal links by space, with no separator', async () => {
@@ -283,7 +286,7 @@ describe('App by address', () => {
       // A separator hidden from screen readers would be text with aria-hidden. The theme button's
       // moon is a picture, not a separator.
       expect(part.querySelectorAll('[aria-hidden="true"]:not(svg)')).toHaveLength(0);
-      // " · " with its spaces: the source line's "학생·보스·시즌" is wording, not a separator.
+      // " · " with its spaces: a middle dot inside a word is wording, not a separator.
       expect(part.textContent).not.toContain(' · ');
     }
   });
@@ -359,6 +362,27 @@ describe('App by address', () => {
       expect(screen.getByText('임시본(판 1). 공개 전에 바뀝니다.')).toBeTruthy();
       cleanup();
     }
+  });
+
+  it('lists the data source and the font license on the references page, and nothing more', () => {
+    openAt('/references');
+    stubFetch({});
+    render(<App />);
+
+    const page = screen.getByRole('article');
+    // The license text carries the credit of GyeonggiTitle's rights holder, Gyeonggi Province, as
+    // the KOGL type 1 mark on the official page asks, and the OFL 1.1 text for Pretendard.
+    expect(within(page).getByRole('link', { name: '글꼴 라이선스' }).getAttribute('href')).toBe(
+      '/licenses/fonts.txt',
+    );
+    expect(within(page).getByRole('link', { name: 'SchaleDB' }).getAttribute('href')).toBe(
+      'https://schaledb.com/',
+    );
+    expect(within(page).getAllByRole('listitem')).toHaveLength(2);
+    // The unofficial notice stays in the footer, the one place it is in.
+    expect(page.textContent).not.toContain('비공식 팬 사이트');
+    expect(page.textContent).not.toContain('분류 글자 그림');
+    expect(page.textContent).not.toContain('보스 배너');
   });
 
   it('names both cookies and the backups in the privacy policy', () => {

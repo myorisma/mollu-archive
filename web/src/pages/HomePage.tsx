@@ -39,8 +39,8 @@ function useLoad<T>(load: (signal: AbortSignal) => Promise<T>): Loaded<T> {
  * `/` (plan step 11, section 8; direction.md 5.7 "홈"): the site's one line, "택틱 쓰기", the six
  * newest public tactics as summary cards and the bosses as ways into the list. Only a member is
  * offered "택틱 쓰기"; anyone else (a visitor, an account still loading, a failed GET /api/v1/me)
- * gets "택틱 목록 보기" in its place (direction.md 5.1a). The notices, the data source line among
- * them, are in the footer of every screen (SiteLayout).
+ * gets "택틱 목록 보기" in its place (direction.md 5.1a). The notices are in the footer of every
+ * screen (SiteLayout); the data source is on the references page it links.
  */
 export function HomePage() {
   const { account } = useAccount();

@@ -7,7 +7,7 @@ import { TacticPage } from './TacticPage';
  * `/tactics/{publicId}/popup`, the read screen in a narrow window (plan step 11, section 7.1;
  * direction.md 5.10 "팝업 창"): the saved tactic from the read API, with no header and no sidebar.
  * A line on top has the small logo, a picture and not the home link, and "읽기 화면에서 열기" in a
- * new tab. Under the tactic the footer's notices, in new tabs too. No button row: it only shows.
+ * new tab. Under the tactic the footer's notices and the references link, in a new tab too. No button row: it only shows.
  */
 export function TacticPopupPage({ publicId }: { publicId: string }) {
   return (

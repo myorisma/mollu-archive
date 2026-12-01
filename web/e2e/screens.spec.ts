@@ -164,6 +164,7 @@ const VISITOR_SCREENS = [
   ['me', '/me'],
   ['terms', '/terms'],
   ['privacy', '/privacy'],
+  ['references', '/references'],
   ['not-found', '/nothing-here'],
 ] as const;
 
