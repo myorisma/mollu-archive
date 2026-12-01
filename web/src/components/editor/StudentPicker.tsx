@@ -285,7 +285,7 @@ function PickedPill({ student, onRemove }: { student: NamedStudent; onRemove: ()
       aria-label={`${student.label} 빼기`}
       onClick={onRemove}
     >
-      <StudentFace face={face} size={28} className="picker-picked-face" formNo={student.formNo} />
+      <StudentFace face={face} size={32} className="picker-picked-face" formNo={student.formNo} />
       <StudentName
         name={student.name}
         role={student.role}

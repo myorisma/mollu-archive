@@ -780,7 +780,22 @@ async function drawnFonts(page: Page, selector: string): Promise<PlatformFont[][
   }
 }
 
-type DomNode = { nodeId: number; children?: DomNode[]; pseudoElements?: DomNode[] };
+type DomNode = {
+  nodeId: number;
+  attributes?: string[];
+  children?: DomNode[];
+  pseudoElements?: DomNode[];
+};
+
+/**
+ * The one pseudo-element allowed a letter: the zero-width space before a name's bracketed variant,
+ * the place the line may break (styles.css, .student-name-variant). It draws nothing.
+ */
+function drawsBreakOnly(node: DomNode): boolean {
+  const at = node.attributes ?? [];
+  const classes = at[at.indexOf('class') + 1] ?? '';
+  return at.includes('class') && classes.split(' ').includes('student-name-variant');
+}
 
 /**
  * The letters the pseudo-elements (::before, ::after) inside [selector] draw, by font, read like
@@ -802,7 +817,9 @@ async function pseudoElementGlyphs(page: Page, selector: string): Promise<Record
     index(root);
     const pseudo: number[] = [];
     const collect = (node: DomNode) => {
-      for (const each of node.pseudoElements ?? []) pseudo.push(each.nodeId);
+      if (!drawsBreakOnly(node)) {
+        for (const each of node.pseudoElements ?? []) pseudo.push(each.nodeId);
+      }
       for (const child of node.children ?? []) collect(child);
     };
     for (const nodeId of nodeIds) {

@@ -3,6 +3,8 @@ import type { CardStep, Gimmick, Member } from '../../api';
 import { addBlock, type NewBlock, SLOTS } from '../../tactic/editor/edit';
 import { partyName } from '../../tactic/format';
 import { TACTIC_LIMITS, textLength } from '../../tactic/limits';
+import { PlayerHand } from '../PlayerHand';
+import { SkillSymbol } from '../SkillSymbol';
 import { StudentFace, useFace } from '../StudentFace';
 import { StudentName } from '../StudentName';
 import { useEditor } from './EditorContext';
@@ -13,7 +15,8 @@ import { cardWords } from './StepsEditor';
  * put a block at the end of the chosen card. Its groups: the party's EX skills, its basic skills,
  * the boss's gimmicks, the common blocks (gimmicks of no boss) and a written-in one; of the
  * gimmicks only those that are on. With no chosen card every chip and the written-in field are
- * off, and the sentence that says why is joined to each.
+ * off, and the sentence that says why is joined to each; the faces keep their colors
+ * (direction.md 5.8, 8 question 8).
  */
 export function Palette({ party, card }: { party: number; card: CardStep | null }) {
   const { content, edit, names, commonGimmicks, bossGimmicks, bossGimmicksState, announce } =
@@ -179,7 +182,7 @@ function PaletteGroup({ label, children }: { label: string; children: React.Reac
 
 /**
  * A gimmick's chip, the block it puts in small (direction.md 5.8): the arrow of one that has it,
- * then "조작" on one the player does by hand, then the name. A screen reader hears what it hears
+ * then the hand on one the player does by hand, then the name. A screen reader hears what it hears
  * on the block: "플레이어 조작, {name}", and no arrow.
  */
 function GimmickButton({
@@ -202,9 +205,7 @@ function GimmickButton({
         {gimmick.playerAction && (
           <>
             <span className="visually-hidden">플레이어 조작, </span>
-            <span className="pal-tag tag slant" aria-hidden="true">
-              조작
-            </span>
+            <PlayerHand />
           </>
         )}
         {gimmick.name}
@@ -213,6 +214,11 @@ function GimmickButton({
   );
 }
 
+/**
+ * A skill's chip (direction.md 5.8 "팔레트 단추"): one frame for every kind, the student's 32px
+ * face with the block's own corner mark (none for an EX, the turning arrow for a basic skill), then
+ * the name on one line. Its name is the student's, under the group's label ("EX 스킬").
+ */
 function StudentChipButton({
   member,
   type,
@@ -228,9 +234,15 @@ function StudentChipButton({
   const student = names.student(member.studentId);
   const face = useFace(student.imageUrl);
   return (
-    <button type="button" className={`pal pal-${type}`} {...offProps} onClick={onPut}>
-      <StudentFace face={face} size={28} className="pal-face" formNo={student.formNo} />
+    <button type="button" className={`pal pal-skill pal-${type}`} {...offProps} onClick={onPut}>
+      {face.src !== null && (
+        <span className="pal-tile">
+          <StudentFace face={face} size={32} className="pal-face" formNo={student.formNo} />
+          <SkillSymbol kind={type} />
+        </span>
+      )}
       <StudentName name={student.name} role={student.role} formNo={student.formNo} />
+      {face.src === null && <SkillSymbol kind={type} />}
       {member.assist && (
         <>
           <span className="visually-hidden">, 조력자</span>

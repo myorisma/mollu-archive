@@ -533,20 +533,6 @@ export function setTarget(
   });
 }
 
-/** The card variant of a skill block ("변형 이름"); an empty one is none. */
-export function setVariant(
-  content: TacticContent,
-  index: number,
-  stepId: string,
-  blockId: string,
-  variant: string,
-): TacticContent {
-  return updateBlock(content, index, stepId, blockId, (block) => {
-    if (block.type !== 'ex' && block.type !== 'basic') return block;
-    return variant === '' ? without(block, 'variant') : { ...block, variant };
-  });
-}
-
 /** The text of a written-in block. */
 export function setCustomLabel(
   content: TacticContent,

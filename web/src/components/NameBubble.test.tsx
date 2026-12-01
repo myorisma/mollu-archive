@@ -1,0 +1,106 @@
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { FaceTile, LONG_PRESS_MS } from './NameBubble';
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+const tileOf = (container: HTMLElement) => container.querySelector('.face-tile') as HTMLElement;
+const touch = { pointerType: 'touch', clientX: 10, clientY: 10 };
+
+// direction.md 4.2 "이름을 끈 채 누군지 알기".
+describe('FaceTile', () => {
+  it('is hidden from screen readers, with the name as data and no title', () => {
+    const { container } = render(
+      <FaceTile name="시로코" main>
+        <span>face</span>
+      </FaceTile>,
+    );
+
+    const tile = tileOf(container);
+    expect(tile.getAttribute('aria-hidden')).toBe('true');
+    expect(tile.getAttribute('data-name')).toBe('시로코');
+    expect(tile.hasAttribute('title')).toBe(false);
+    expect(tile.classList.contains('is-main')).toBe(true);
+    expect(tile.hasAttribute('data-bubble')).toBe(false);
+  });
+
+  it('shows the bubble while a mouse is on the tile', () => {
+    const { container } = render(
+      <FaceTile name="시로코">
+        <span>face</span>
+      </FaceTile>,
+    );
+    const tile = tileOf(container);
+
+    fireEvent.pointerEnter(tile, { pointerType: 'mouse' });
+    expect(tile.hasAttribute('data-bubble')).toBe(true);
+    fireEvent.pointerLeave(tile, { pointerType: 'mouse' });
+    expect(tile.hasAttribute('data-bubble')).toBe(false);
+  });
+
+  it('shows the bubble after a finger holds the tile, and swallows that click', () => {
+    vi.useFakeTimers();
+    const onPress = vi.fn();
+    const { container } = render(
+      <button type="button" onClick={onPress}>
+        <FaceTile name="시로코">
+          <span>face</span>
+        </FaceTile>
+      </button>,
+    );
+    const tile = tileOf(container);
+
+    fireEvent.pointerDown(tile, touch);
+    act(() => vi.advanceTimersByTime(LONG_PRESS_MS - 1));
+    expect(tile.hasAttribute('data-bubble')).toBe(false);
+    act(() => vi.advanceTimersByTime(1));
+    expect(tile.hasAttribute('data-bubble')).toBe(true);
+
+    fireEvent.pointerUp(tile, touch);
+    fireEvent.click(tile);
+    expect(onPress).not.toHaveBeenCalled();
+
+    // The bubble goes a while after the finger lifts, and the next tap is a press again.
+    act(() => vi.advanceTimersByTime(2000));
+    expect(tile.hasAttribute('data-bubble')).toBe(false);
+    fireEvent.pointerDown(tile, touch);
+    fireEvent.pointerUp(tile, touch);
+    fireEvent.click(tile);
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not open for a finger that moves away, as in a scroll', () => {
+    vi.useFakeTimers();
+    const { container } = render(
+      <FaceTile name="시로코">
+        <span>face</span>
+      </FaceTile>,
+    );
+    const tile = tileOf(container);
+
+    fireEvent.pointerDown(tile, touch);
+    fireEvent.pointerMove(tile, { pointerType: 'touch', clientX: 10, clientY: 40 });
+    act(() => vi.advanceTimersByTime(LONG_PRESS_MS));
+    expect(tile.hasAttribute('data-bubble')).toBe(false);
+  });
+
+  it('hands a plain click to the button of the card it lies over', () => {
+    const onToggle = vi.fn();
+    const { container } = render(
+      <div className="tactic-card">
+        <button type="button" className="card-toggle" onClick={onToggle}>
+          card
+        </button>
+        <FaceTile name="시로코">
+          <span>face</span>
+        </FaceTile>
+      </div>,
+    );
+
+    fireEvent.click(tileOf(container));
+    expect(onToggle).toHaveBeenCalledTimes(1);
+  });
+});

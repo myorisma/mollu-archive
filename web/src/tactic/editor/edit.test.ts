@@ -32,7 +32,6 @@ import {
   setStartSkills,
   setTarget,
   setTiming,
-  setVariant,
 } from './edit';
 
 // Plan step 8, section 7, test 7: each action of the editor, as a pure function.
@@ -401,10 +400,14 @@ describe('blocks', () => {
     expect(addBlock(full, 0, 's1', { type: 'custom', label: 'x' })).toBe(full);
   });
 
-  it('change their student, target, variant and text', () => {
-    let edited = setBlockStudent(content(), 0, 's1', 'b1', 10001);
+  it('change their student, target and text, and keep a stored variant', () => {
+    // No tool writes a variant any more (direction.md 4.2); one already stored stays (spec 6.3).
+    const stored = structuredClone(content());
+    const first = card(stored, 's1').blocks[0];
+    if (first.type !== 'ex') throw new Error('b1 is not an EX');
+    first.variant = '카드 변형';
+    let edited = setBlockStudent(stored, 0, 's1', 'b1', 10001);
     edited = setTarget(edited, 0, 's1', 'b1', { kind: 'boss' });
-    edited = setVariant(edited, 0, 's1', 'b1', '카드 변형');
     edited = setCustomLabel(edited, 0, 's4', 'b5', '바뀐 글');
     expect(card(edited, 's1').blocks[0]).toEqual({
       type: 'ex',
@@ -415,8 +418,13 @@ describe('blocks', () => {
     });
     expect(card(edited, 's4').blocks[0]).toEqual({ type: 'custom', id: 'b5', label: '바뀐 글' });
 
-    const cleared = setVariant(setTarget(edited, 0, 's1', 'b1', null), 0, 's1', 'b1', '');
-    expect(card(cleared, 's1').blocks[0]).toEqual({ type: 'ex', id: 'b1', studentId: 10001 });
+    const cleared = setTarget(edited, 0, 's1', 'b1', null);
+    expect(card(cleared, 's1').blocks[0]).toEqual({
+      type: 'ex',
+      id: 'b1',
+      studentId: 10001,
+      variant: '카드 변형',
+    });
     // A gimmick block has no student or target.
     expect(setTarget(content(), 0, 's2', 'b3', { kind: 'boss' })).toEqual(content());
   });

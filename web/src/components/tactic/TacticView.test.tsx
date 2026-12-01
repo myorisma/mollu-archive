@@ -35,7 +35,7 @@ const pressedCards = () =>
     .map((button) => button.closest('li')?.id);
 
 describe('TacticView', () => {
-  it('draws the example: three cards, the divider, the memo and the variant', () => {
+  it('draws the example: three cards, the divider and the memo, not the variant', () => {
     const { container } = render(<View document={EXAMPLE} />);
 
     const cards = [...container.querySelectorAll('.card-toggle')];
@@ -46,7 +46,13 @@ describe('TacticView', () => {
     ]);
     expect(container.querySelector('.step-divider')?.textContent).toBe('2페이즈');
     expect(screen.getByText('치명타가 안 뜨면 다시 시작').className).toBe('step-memo');
-    expect(screen.getByText('변형 이름')).toBeTruthy();
+    // The example stores a variant on a skill block: kept in the document, never drawn
+    // (direction.md 4.2 "스킬 이름(변형)").
+    expect(
+      EXAMPLE.parties[0].steps.some((step) => JSON.stringify(step).includes('변형 이름')),
+    ).toBe(true);
+    expect(container.textContent).not.toContain('변형 이름');
+    expect(container.querySelector('.block-variant')).toBeNull();
   });
 
   it('names each card by its timing, holding the letters its band shows', () => {
@@ -83,14 +89,13 @@ describe('TacticView', () => {
     }
   });
 
-  it('reads a skill block as its tag and its student, and a written-in block as such', () => {
+  it('reads a skill block as its kind and its student, and a written-in block as such', () => {
     const { container } = render(<View document={EXAMPLE} />);
 
+    // No letters say the kind (direction.md 4.2): the hidden text does.
     const first = container.querySelector('.block-ex');
-    expect(first?.querySelector('.block-tag')?.textContent).toBe('EX');
-    expect(first?.querySelector('.block-skill .visually-hidden')?.textContent).toBe(
-      ' 시험학생이(수영복)',
-    );
+    expect(first?.querySelector('.block-tag')).toBeNull();
+    expect(first?.querySelector('.block-spoken')?.textContent).toBe('EX 시험학생이(수영복)');
     expect(first?.querySelector('.student-figure')?.getAttribute('aria-hidden')).toBe('true');
     const custom = container.querySelector('.block-custom');
     expect(custom?.textContent).toBe('직접 입력, 목록에 없는 기믹');
@@ -122,11 +127,13 @@ describe('TacticView', () => {
 
     const blocks = [...container.querySelectorAll('.block-gimmick')];
     expect(blocks.map((block) => block.textContent)).toEqual([
-      '플레이어 조작, 조작시험 부위',
+      '플레이어 조작, 시험 부위',
       '알 수 없는 기믹',
       '시험 공용 블록',
     ]);
-    expect(blocks[0].querySelector('.block-tag')?.getAttribute('aria-hidden')).toBe('true');
+    // The hand in place of the tag "조작", hidden: the words before it say it.
+    expect(blocks[0].querySelector('.block-tag')).toBeNull();
+    expect(blocks[0].querySelector('.player-hand')?.getAttribute('aria-hidden')).toBe('true');
     expect(screen.getByText('구성원이 없습니다.')).toBeTruthy();
   });
 
@@ -161,8 +168,8 @@ describe('TacticView', () => {
     const { container } = render(<View document={readFixture('read-two-parties')} />);
 
     const block = container.querySelector('.block-basic');
-    expect(block?.querySelector('.block-skill .visually-hidden')?.textContent).toBe(
-      ' 시험호시노(무장) · 탱커',
+    expect(block?.querySelector('.block-spoken')?.textContent).toBe(
+      '기본 스킬 시험호시노(무장) · 탱커',
     );
     expect(block?.querySelector('.block-target > .visually-hidden')?.textContent).toBe(
       ', 대상 시험호시노(무장) · 딜러',
@@ -232,31 +239,32 @@ describe('the pressed card', () => {
 });
 
 describe('the name view', () => {
-  it('starts on, and turning it off marks the view and is remembered', () => {
+  it('starts off, and turning it on marks the view and is remembered', () => {
     const { container } = render(<View document={EXAMPLE} />);
     const toggle = screen.getByRole('button', { name: '이름 보기' });
     const view = container.querySelector('.tactic-view');
 
-    expect(toggle.getAttribute('aria-pressed')).toBe('true');
-    expect(view?.hasAttribute('data-names')).toBe(false);
-
-    fireEvent.click(toggle);
     expect(toggle.getAttribute('aria-pressed')).toBe('false');
     expect(view?.getAttribute('data-names')).toBe('hidden');
-    expect(window.localStorage.getItem('mollu-archive.names')).toBe('hidden');
 
     fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
     expect(view?.hasAttribute('data-names')).toBe(false);
+    expect(window.localStorage.getItem('mollu-archive.names')).toBe('shown');
+
+    fireEvent.click(toggle);
+    expect(view?.getAttribute('data-names')).toBe('hidden');
+    expect(window.localStorage.getItem('mollu-archive.names')).toBe('hidden');
   });
 
-  it('starts off when this browser turned it off', () => {
-    window.localStorage.setItem('mollu-archive.names', 'hidden');
+  it('starts on when this browser turned it on', () => {
+    window.localStorage.setItem('mollu-archive.names', 'shown');
     const { container } = render(<View document={EXAMPLE} />);
 
     expect(screen.getByRole('button', { name: '이름 보기' }).getAttribute('aria-pressed')).toBe(
-      'false',
+      'true',
     );
-    expect(container.querySelector('.tactic-view')?.getAttribute('data-names')).toBe('hidden');
+    expect(container.querySelector('.tactic-view')?.hasAttribute('data-names')).toBe(false);
   });
 
   it('keeps the name of a student whose face is missing or failed', () => {
@@ -425,7 +433,7 @@ describe("step 8's additions", () => {
       false,
     ]);
     // Drawn by CSS: nothing of it is in the text a screen reader reads.
-    expect(blocks[0].textContent).toBe('플레이어 조작, 조작퍼즈컨');
+    expect(blocks[0].textContent).toBe('플레이어 조작, 퍼즈컨');
     expect(blocks[0].querySelectorAll('[aria-hidden="true"]')).toHaveLength(1);
   });
 
@@ -434,15 +442,13 @@ describe("step 8's additions", () => {
 
     const ex = container.querySelector('#card-c1 .block-ex');
     // The face of form 1 with its badge, hidden as the whole figure is.
-    const frame = ex?.querySelector('.student-figure .face-frame.face-frame-40');
+    const frame = ex?.querySelector('.student-figure .face-frame.face-frame-44');
     expect(frame?.querySelector('img')?.getAttribute('src')).toBe('/images/1.webp');
     expect(frame?.querySelector('.form-badge')?.textContent).toBe('1');
     expect(frame?.querySelector('.form-badge')?.getAttribute('aria-hidden')).toBe('true');
     expect(ex?.querySelector('.student-name-variant')?.textContent).toBe('(무장) 폼 11');
     expect(ex?.querySelector('.student-name-form')?.textContent).toBe('1');
-    expect(ex?.querySelector('.block-skill .visually-hidden')?.textContent).toBe(
-      ' 시험호시노(무장) 폼 1',
-    );
+    expect(ex?.querySelector('.block-spoken')?.textContent).toBe('EX 시험호시노(무장) 폼 1');
 
     // Form 2 has no face: no badge, its name with the number stands in its place.
     const target = container.querySelector('#card-c2 .block-target');
@@ -463,7 +469,7 @@ describe("step 8's additions", () => {
 
     const strikers = screen.getByRole('list', { name: '스트라이커' });
     const [first, second] = within(strikers).getAllByRole('listitem');
-    expect(first.querySelector('.face-frame.face-frame-28 .form-badge')?.textContent).toBe('1');
+    expect(first.querySelector('.face-frame.face-frame-32 .form-badge')?.textContent).toBe('1');
     expect(first.querySelector('.student-name')?.textContent).toBe('시험호시노(무장) 폼 11');
     expect(second.querySelector('.form-badge')).toBeNull();
     expect(second.querySelector('.student-name-form')?.textContent).toBe('2');

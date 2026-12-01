@@ -25,7 +25,6 @@ import {
   setMemo,
   setTarget,
   setTiming,
-  setVariant,
 } from '../../tactic/editor/edit';
 import { timingText } from '../../tactic/format';
 import { TACTIC_LIMITS } from '../../tactic/limits';
@@ -52,7 +51,10 @@ export function withObject(word: string): string {
   return `${word}${final ? '을' : '를'}`;
 }
 
-/** What a block is called in the tools and the announcements: "EX 시로코", "그로기". */
+/**
+ * What a block is called in the tools and the announcements: "EX 시로코", "그로기". A skill
+ * block's stored variant is not in it (direction.md 4.2 "스킬 이름(변형)").
+ */
 export function blockWords(block: Block, names: ReturnType<typeof useEditor>['names']): string {
   switch (block.type) {
     case 'ex':
@@ -72,7 +74,7 @@ export function cardWords(step: CardStep): string {
   return shown === null ? '시점 없는 카드' : `${shown} 카드`;
 }
 
-type Tool = { kind: 'target' } | { kind: 'variant' } | { kind: 'label' } | null;
+type Tool = { kind: 'target' } | { kind: 'label' } | null;
 
 /**
  * A party's cards and dividers (direction.md 5.8 "카드", option A): the cards that are not chosen
@@ -600,23 +602,15 @@ function ChosenCard({
               from={{ stepId: step.id, index: at }}
               onCrossed={onOpenCard}
             />
+            {/* No "변형 이름" (direction.md 5.8, 2026-11-30): a stored variant stays as it is. */}
             {skill && (
-              <>
-                <button
-                  type="button"
-                  className="tool-button"
-                  onClick={() => setTool({ kind: 'target' })}
-                >
-                  대상 바꾸기
-                </button>
-                <button
-                  type="button"
-                  className="tool-button"
-                  onClick={() => setTool({ kind: 'variant' })}
-                >
-                  변형 이름
-                </button>
-              </>
+              <button
+                type="button"
+                className="tool-button"
+                onClick={() => setTool({ kind: 'target' })}
+              >
+                대상 바꾸기
+              </button>
             )}
             {block.type === 'custom' && (
               <button
@@ -655,21 +649,6 @@ function ChosenCard({
           onPick={(target) => {
             edit((now) => setTarget(now, party, step.id, skill.id, target));
             announce(target === null ? '대상을 뺐습니다.' : '대상을 바꿨습니다.');
-            setTool(null);
-          }}
-          onClose={() => setTool(null)}
-        />
-      )}
-      {tool?.kind === 'variant' && skill && (
-        <TextDialog
-          title="변형 이름"
-          label="변형 이름"
-          hint="카드에 따라 이름이 바뀌는 스킬이면 적습니다. 비우면 지웁니다."
-          initial={skill.variant ?? ''}
-          limit={TACTIC_LIMITS.VARIANT}
-          allowEmpty
-          onSave={(text) => {
-            edit((now) => setVariant(now, party, step.id, skill.id, text));
             setTool(null);
           }}
           onClose={() => setTool(null)}

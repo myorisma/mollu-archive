@@ -51,7 +51,7 @@ describe('StudentChip', () => {
     expect(container.querySelector('img')?.getAttribute('src')).toBe('/images/students/4-new.webp');
   });
 
-  it('puts a variant in brackets on a second line, and reads as the whole name', () => {
+  it('keeps the variant in brackets after the name, and reads as the whole name', () => {
     const { container } = render(
       <StudentChip student={{ name: '호시노(수영복)', imageUrl: null }} />,
     );
@@ -61,6 +61,23 @@ describe('StudentChip', () => {
     expect(container.querySelector('.student-name-line')?.textContent).toBe('호시노');
     expect(container.querySelector('.student-name-variant')?.textContent).toBe('(수영복)');
     expect(container.textContent).toBe('호시노(수영복)');
+  });
+
+  it('puts the 32px face in a hidden tile that carries the name bubble', () => {
+    const { container } = render(
+      <StudentChip
+        student={{ name: '호시노(무장)', imageUrl: '/images/students/6.webp', formNo: 1 }}
+        tacticRole="탱커"
+      />,
+    );
+
+    const tile = container.querySelector('.face-tile');
+    expect(tile?.getAttribute('aria-hidden')).toBe('true');
+    expect(tile?.getAttribute('data-name')).toBe('호시노(무장) 폼 1 · 탱커');
+    expect(tile?.hasAttribute('title')).toBe(false);
+    expect(tile?.querySelector('.face-frame-32')).not.toBeNull();
+    // The bubble is drawn from the attribute and adds no text.
+    expect(tile?.textContent).toBe('1');
   });
 
   it('marks a name without a face, which the name view never hides', () => {
