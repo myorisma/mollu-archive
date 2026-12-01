@@ -8,18 +8,10 @@ test('the screen comes up with the home and the notices', async ({ page }) => {
   // At the bottom of every screen, and only there.
   await expect(page.getByRole('banner').getByText('비공식 팬 사이트')).toHaveCount(0);
   await expect(page.getByRole('contentinfo').getByText('비공식 팬 사이트')).toBeVisible();
-  await expect(page.getByRole('link', { name: '글꼴 라이선스' })).toHaveAttribute(
-    'href',
-    '/licenses/fonts.txt',
-  );
   await expect(
-    page.getByText('학생·보스·시즌 정보와 학생 아이콘, 지형·타입 아이콘: SchaleDB'),
-  ).toBeVisible();
-  await expect(page.getByText('분류 글자 그림, 보스 배너: 블루 아카이브 게임')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'SchaleDB' })).toHaveAttribute(
-    'href',
-    'https://schaledb.com/',
-  );
+    page.getByRole('contentinfo').getByRole('link', { name: '참고 자료' }),
+  ).toHaveAttribute('href', '/references');
+  await expect(page.getByRole('contentinfo').getByText('SchaleDB')).toHaveCount(0);
 
   // The home of step 11 (direction.md 5.7): no server status any more. Its parts are checked in
   // e2e/list.spec.ts.
@@ -30,6 +22,27 @@ test('the screen comes up with the home and the notices', async ({ page }) => {
   // The real 401 of GET /api/v1/me makes the account menu offer the login.
   const menu = page.getByRole('navigation', { name: '계정' });
   await expect(menu.getByRole('link', { name: '로그인' })).toHaveAttribute('href', '/login');
+});
+
+test('the references page names the data source and links the font license', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('contentinfo').getByRole('link', { name: '참고 자료' }).click();
+
+  await expect(page).toHaveURL(/\/references$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('참고 자료');
+  const main = page.getByRole('main');
+  await expect(
+    main.getByText('학생·보스·시즌 정보와 학생 아이콘, 지형·타입 아이콘: SchaleDB'),
+  ).toBeVisible();
+  await expect(main.getByRole('link', { name: 'SchaleDB' })).toHaveAttribute(
+    'href',
+    'https://schaledb.com/',
+  );
+  await expect(main.getByRole('link', { name: '글꼴 라이선스' })).toHaveAttribute(
+    'href',
+    '/licenses/fonts.txt',
+  );
+  await expect(page.getByText('분류 글자 그림')).toHaveCount(0);
 });
 
 // MIT asks that the copyright and permission notice go with every copy. Vite writes the file from

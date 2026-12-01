@@ -83,13 +83,13 @@ describe('PreviewPage', () => {
     // The footer's notices are there, the account menu is not.
     expect(screen.getByText(/비공식 팬 사이트/)).toBeTruthy();
     expect(screen.queryByRole('banner')).toBeNull();
-    // The fonts' license and the data source open in a new tab: the window keeps the preview.
-    for (const name of [/^글꼴 라이선스/, /^SchaleDB/]) {
-      expect(screen.getByRole('link', { name }).getAttribute('target')).toBe('_blank');
-    }
-    expect(screen.getByRole('link', { name: /^글꼴 라이선스/ }).getAttribute('href')).toBe(
-      '/licenses/fonts.txt',
-    );
+    // The references page opens in a new tab: the window keeps the preview. The data source and
+    // the fonts' license are there, not in the window.
+    const references = screen.getByRole('link', { name: /^참고 자료/ });
+    expect(references.getAttribute('target')).toBe('_blank');
+    expect(references.getAttribute('href')).toBe('/references');
+    expect(screen.queryByRole('link', { name: /SchaleDB/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /글꼴 라이선스/ })).toBeNull();
 
     editor.send({ type: 'content', data: previewData({ title: '' }) });
     await deliver();

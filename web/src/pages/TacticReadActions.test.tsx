@@ -434,15 +434,13 @@ describe('the popup window', () => {
     expect(back.getAttribute('target')).toBe('_blank');
     // The player is the same there.
     expect(screen.getByRole('button', { name: '여기서 재생' })).toBeTruthy();
-    // The footer's notices, in new tabs, and the font license; no terms.
+    // The footer's notices and the references page in a new tab; no data source and no terms.
     const footer = screen.getByRole('contentinfo');
     expect(within(footer).getByText(/비공식 팬 사이트입니다/)).toBeTruthy();
-    expect(
-      within(footer)
-        .getByRole('link', { name: /SchaleDB/ })
-        .getAttribute('target'),
-    ).toBe('_blank');
-    expect(within(footer).getByRole('link', { name: /글꼴 라이선스/ })).toBeTruthy();
+    const references = within(footer).getByRole('link', { name: /^참고 자료/ });
+    expect(references.getAttribute('target')).toBe('_blank');
+    expect(references.getAttribute('href')).toBe('/references');
+    expect(within(footer).queryByRole('link', { name: /SchaleDB/ })).toBeNull();
     expect(within(footer).queryByRole('link', { name: /이용약관/ })).toBeNull();
     expect(document.title).toBe('시험 택틱 · 몰루 아카이브');
   });

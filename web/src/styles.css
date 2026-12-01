@@ -2181,16 +2181,16 @@ a.primary-button:hover {
   margin-top: var(--space-1);
 }
 
-/* Each footer link stands alone on its line (the source, the legal links, the font license), so
-   none is a link in a sentence: each gets a 44px box (direction.md 4.6). */
+/* Each footer link stands alone on its line (the legal links and the references page), so none is
+   a link in a sentence: each gets a 44px box (direction.md 4.6). */
 .site-footer a {
   display: inline-flex;
   align-items: center;
   min-height: 2.75rem;
 }
 
-/* The legal links and the font license, apart by space alone, no separator: 16px side by side, and
-   8px between two 44px boxes should a narrow screen wrap them (direction.md 4.6). */
+/* The legal links and the references page, apart by space alone, no separator: 16px side by side,
+   and 8px between two 44px boxes should a narrow screen wrap them (direction.md 4.6). */
 .footer-links {
   display: flex;
   flex-wrap: wrap;
@@ -2296,9 +2296,9 @@ a.primary-button:hover {
 }
 
 /*
- * The terms and the privacy page: the page column's 40rem of text with 48px above each h2 (32px
- * below 40rem), both from the frame, the draft line as a mist panel, the list markers in
- * --line-strong. No yellow: nothing on these pages is the one thing being looked at now
+ * The terms, the privacy and the references page: the page column's 40rem of text with 48px above
+ * each h2 (32px below 40rem), both from the frame, the draft line as a mist panel, the list markers
+ * in --line-strong. No yellow: nothing on these pages is the one thing being looked at now
  * (direction.md 1.2, principle 3).
  * The panel's transparent border is the edge forced colors draw: there the mist turns into the
  * page's Canvas and the panel would be text alone (direction.md 7.3). The padding gives back its
@@ -2315,6 +2315,18 @@ a.primary-button:hover {
 
 .legal li::marker {
   color: var(--line-strong);
+}
+
+/* The references page's links end their item, none inside running text, so each gets a 44px box
+   and 8px between two boxes (direction.md 4.6, 5.12). */
+.legal .references a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+.legal .references li + li {
+  margin-top: var(--space-2);
 }
 
 /* The cookies' values are whole paragraphs: below 30rem a value column beside the names would be
