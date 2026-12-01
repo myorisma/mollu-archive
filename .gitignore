@@ -8,6 +8,10 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+*.p12
+*.pfx
 
 # Claude Code local settings
 .claude/settings.local.json
@@ -46,6 +50,13 @@ bin/
 *.tfstate.*
 *.tfplan
 terraform.tfvars
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+override.tf
+*_override.tf
+.terraformrc
+terraform.rc
 backend.hcl
 
 # Private docs repository, checked out here on its own

@@ -188,11 +188,11 @@ ACME_EMAIL="${ACME_EMAIL:-none}"
 # The app refuses to start with a malformed store or base URL, and so would the previous release
 # it goes back to. Stop here instead, before mollu.env changes.
 if [[ ! "$ASSETS_BUCKET" =~ ^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$ ]]; then
-  echo "ASSETS_BUCKET is not a bucket name: $ASSETS_BUCKET" >&2
+  echo "ASSETS_BUCKET in /etc/mollu/config.env is not a bucket name" >&2
   exit 1
 fi
 if [[ ! "$ASSETS_BASE_URL" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?/([A-Za-z0-9._~-]+/)*$ ]]; then
-  echo "ASSETS_BASE_URL is not an https:// address ending with /: $ASSETS_BASE_URL" >&2
+  echo "ASSETS_BASE_URL in /etc/mollu/config.env is not an https:// address ending with /" >&2
   exit 1
 fi
 
@@ -359,7 +359,11 @@ else
   switch_to "$target"
   systemctl restart mollu
   if ! health_ok; then
-    journalctl -u mollu -n 80 --no-pager >&2 || true
+    # The journal goes to a file and to the Run Command output (log group /mollu/prod/deploy), not
+    # to the public deploy log, which shows only the [install lines.
+    journal="/var/log/mollu/health-check-$RELEASE_ID.log"
+    journalctl -u mollu -n 80 --no-pager 2>&1 | tee "$journal" || true
+    log "release $RELEASE_ID failed the health check; the last journal lines are in $journal"
     if [ -n "$previous" ] && [ "$previous" != "$target" ] && [ -f "$previous" ]; then
       echo "ERROR release $RELEASE_ID failed the health check. Going back to $previous" >&2
       switch_to "$previous"

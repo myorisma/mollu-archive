@@ -18,6 +18,9 @@ Student, boss and season data, student icons and terrain and type icons come fro
 Game images are kept in the service's asset store, not in this repository, and are taken down on
 request.
 
+For takedown or rights requests, open an issue at
+[github.com/myorisma/mollu-archive/issues](https://github.com/myorisma/mollu-archive/issues).
+
 ## Tech stack
 
 | Area | Stack |
