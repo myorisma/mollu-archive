@@ -1,8 +1,8 @@
 # mollu-archive (몰루 아카이브)
 
-A non-commercial fan archive that collects Blue Archive game information. For now it builds tactic writing, sharing and statistics for 총력전 (Total Assault) and 대결전 (Grand Assault), plus the future schedule (미래시). The service name is "몰루 아카이브"; its English spelling is `mollu-archive` (former name: ba-archive).
+A non-commercial fan archive that collects Blue Archive game information. For now it builds tactic writing, sharing and statistics for 총력전 (Total Assault) and 대결전 (Grand Assault), plus the 미래시 (future schedule). The service name is "몰루 아카이브"; its English spelling is `mollu-archive` (former name: ba-archive).
 
-The reference documents (spec, design standard, operations docs, research records) live in a private docs repository. Its rules are loaded by the line below.
+The source-of-truth documents (spec, design standard, operations docs, research records) live in a private docs repository. Its rules are loaded by the line below.
 
 @~/.claude/mollu-archive-private.md
 
@@ -10,14 +10,14 @@ The reference documents (spec, design standard, operations docs, research record
 
 - Stage 1 (now): tactic editor, tactic read screen, sharing, in-service statistics, accounts. The scope follows spec section 4.1.
 - Stage 2: my Total Assault records and Korean-server statistics, linking Japanese and European ranking data (after getting permission), and the editing and viewing features that were put off.
-- Stage 3 (AI): draft a tactic from a clear video. A separate Python worker handles it.
+- Stage 3 (AI): draft a tactic from a video of a cleared run. A separate Python worker handles it.
 - Later: an all-in-one service that Blue Archive players use in one place.
 
 ## Tech stack
 
 - Frontend: React 19.3.1 + TypeScript 7.0.2 + Vite 8.3.8. The build output is packaged into the server program (JAR) and served from the same address as the API.
-- Screen router: `react-router` 8.5.1. Use it in data mode (`createBrowserRouter` and `RouterProvider`) and use no loaders. The version is pinned. Keep the route table in one place, `web/src/App.tsx`.
-- Drag and drop: `@dnd-kit/react` 0.5.3 and `@dnd-kit/helpers` 0.5.3, plus `@dnd-kit/dom` 0.5.3, which is used directly for sensor and plugin settings. The versions are pinned. Write exact versions for frontend packages and install with `npm ci`.
+- Screen router: `react-router` 8.5.1. Use it in data mode (`createBrowserRouter` and `RouterProvider`) and use no loaders. Pin the version. Keep the route table in one place, `web/src/App.tsx`.
+- Drag and drop: `@dnd-kit/react` 0.5.3 and `@dnd-kit/helpers` 0.5.3, plus `@dnd-kit/dom` 0.5.3, which is used directly for sensor and plugin settings. Pin the versions. Write exact versions for frontend packages and install with `npm ci`.
 - Screen styles: one CSS file and CSS variable tokens. Write light and dark with `light-dark()`, and set Vite's `build.cssTarget` to a version that knows `light-dark()`. Use no CSS framework. Values are in design standard section 2.6.
 - Font: 경기천년제목 Medium and Bold across the whole site (the same font as the game). Keep the official Gyeonggi-do distribution files unmodified (no subsetting, no format conversion), put them in the frontend code and serve them from the service's own address. Only glyphs that are missing fall back to Pretendard 1.3.9 (`pretendard`, SIL OFL 1.1, npm package). Do not include Saira. Do not use Google Fonts or a CDN. The license text (including the Gyeonggi-do credit) is in `web/public/licenses/fonts.txt`. Decided on 2026-11-27; it is in spec section 9.1 and design standard section 3.
 - Backend: Kotlin 2.4.21 + Spring Boot 4.2.0 (Spring MVC), Spring Security (Google sign-in for now; Discord sign-in and passkeys are planned), Spring Data JPA, Flyway. Build with Gradle 9.9.2 and JDK 25. Run Gradle itself on JDK 21 or later. For S3, use the S3 module of AWS SDK for Java v2 2.59.9 (URLConnection client), and load it only in the copy commands.
@@ -32,21 +32,21 @@ The reference documents (spec, design standard, operations docs, research record
 - API error format: `application/problem+json`
 - Editor (IDE): IntelliJ IDEA
 
-Versions and detailed tools were decided in the kickoff experiment (spec section 10, Step 0) (2026-11-24). The reasons and cautions are in spec section 9.1 and in the kickoff experiment results (private docs repository). When you change a version, update spec section 9.1 and this section together.
+Versions and detailed tools were decided in the kickoff spikes (spec section 10, Step 0) (2026-11-24). The reasons and cautions are in spec section 9.1 and in the kickoff spike results (private docs repository). When you change a version, update spec section 9.1 and this section together.
 
 ## Commands
 
 Run from the repository root as `.\mollu <command>` (`mollu.cmd` calls `server\gradlew.bat`). Details are in [README.md](README.md).
 
-- Dev servers: `.\mollu server` (API, 8080) and `.\mollu web` (Vite, 5173) start together. Both stop when you quit.
+- Dev servers: start `.\mollu server` (API, 8080) and `.\mollu web` (Vite, 5173) together. Stop both when you are done.
 - Tests: `.\mollu test` (server tests and frontend unit tests). Browser tests: `.\mollu e2e`.
 - Lint/format: `.\mollu format` (fixes with ktlint and Biome). The check-only versions are part of the full check.
 - Full check: `.\mollu check`. It runs, in order: server lint, server tests, checks that the two generated outputs are up to date, frontend lint, frontend type check and the production build (`vite build`), and unit tests. Run it before finishing work.
 - Regenerate generated outputs: `.\mollu generate`. Run it after changing the server's API types, and commit `server\openapi\openapi.json` and `web\src\generated\api.d.ts` together.
 - Build and run: `.\mollu build`, `.\mollu run` (http://localhost:8080)
 - Import base data: `.\mollu import [source]` (dev DB; `source` is `file:<folder>`). In production it runs as the systemd unit `mollu-import` (private operations docs).
-- Copy student icons: `.\mollu student-icons [all|source]` (run after the import; dev DB and the local store `storage\assets\`; `all` downloads everything again; `source` is `file:<folder>`). In production it runs as the systemd unit `mollu-copy-student-icons` (the procedure is in "학생 아이콘 복사" (copy student icons) in the private operations docs).
-- Fetch student pictures (upper-body and full-body): `.\mollu student-art <collection|portrait> [all|source]` (run once per kind after the import; dev DB and the local store `storage\assets\`; `all` and `source` are the same as for `student-icons`). Use them only on the student detail screen (a party lineup card uses the student face icon), and never for screen decoration (spec section 11.1). In production they run as the systemd units `mollu-copy-student-collection` and `mollu-copy-student-portrait` (the procedure is in "학생 그림 복사" (copy student pictures) in the private operations docs).
+- Copy student icons: `.\mollu student-icons [all|source]` (run after the import; dev DB and the local store `storage\assets\`; `all` downloads everything again; `source` is `file:<folder>`). In production it runs as the systemd unit `mollu-copy-student-icons` (the procedure is in "Copying student icons" in the private operations docs).
+- Copy student art (upper-body and full-body): `.\mollu student-art <collection|portrait> [all|source]` (run once per kind after the import; dev DB and the local store `storage\assets\`; `all` and `source` are the same as for `student-icons`). Use them only on the student detail screen (a party 편성 (lineup) card uses the student face icon), and never for screen decoration (spec section 11.1). In production they run as the systemd units `mollu-copy-student-collection` and `mollu-copy-student-portrait` (the procedure is in "Copying student art (upper-body and full-body)" in the private operations docs).
 - Deploy: merging into main triggers the `deploy` workflow. Check that a backup restores with `.\mollu restore-test`.
 
 ## Branches
@@ -56,7 +56,7 @@ Run from the repository root as `.\mollu <command>` (`mollu.cmd` calls `server\g
 - For an urgent production fix, create `hotfix/*` from `main`, merge it into `main`, and merge it into `develop` as well.
 - Merge PRs with a regular merge (no squash).
 - When PRs are stacked, change the target branch of the upper PR before merging the lower PR. If the target branch is deleted, GitHub closes the upper PR.
-- The detailed rules are in spec section 9.3, "브랜치" (Branches).
+- The detailed rules are in spec section 9.3, "Branches".
 - When you change the infrastructure, run `terraform -chdir=infra/terraform/prod fmt` and `validate`. Run `apply` only after the user confirms.
 
 Server tests connect only through `TEST_DB_*` in `.env`. Install frontend packages with `npm ci`, and write exact versions when adding one.
@@ -64,7 +64,7 @@ Server tests connect only through `TEST_DB_*` in `.env`. Install frontend packag
 ## Rules
 
 - Do not commit copyrighted original assets, such as the game's official images and text, to the repository. Record only the source URL when needed.
-- Do not drop something from the design merely because it resembles the game. Make sure it is not mistaken for official (state that it is unofficial, do not imitate the official logo), make sure takedown requests can be followed right away, and respect third-party licenses. In-game UI pictures (card backgrounds, borders, stars, badges, class lettering and so on) are also used for screen decoration. Character pictures and game icons that stand for a value are used only in data places (student face icons in tactics, lists and party lineup cards; upper-body and full-body pictures on the student detail screen; icons before terrain and type values; boss banner pictures in the list where a boss is chosen). Build things so that a missing picture falls back to a CSS shape or text, and do not put original pictures in the repository (spec section 11.1).
+- Do not drop something from the design merely because it resembles the game. Make sure it is not mistaken for official (state that it is unofficial, do not imitate the official logo), make sure takedown requests can be followed right away, and respect third-party licenses. In-game UI pictures (card backgrounds, borders, stars, badges, class lettering and so on) are also used for screen decoration. Character pictures and game icons that stand for a value are used only in 데이터 자리 (data places) (student face icons in tactics, lists and party 편성 cards; upper-body and full-body pictures on the student detail screen; icons before terrain and type values; boss banner pictures in the list where a boss is chosen). Build things so that a missing picture falls back to a CSS shape or text, and do not put original pictures in the repository (spec section 11.1).
 - For the font 경기천년제목, use only the official Gyeonggi-do distribution. Do not use files obtained anywhere else.
 - Student, boss and season data, student face icons, and terrain and type icons follow the SchaleDB policy (spec section 11.2).
 - When you change the data schema, write the migration together with it.
