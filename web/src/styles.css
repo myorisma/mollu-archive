@@ -4439,10 +4439,12 @@ a.primary-button:hover {
   justify-content: center;
 }
 
-/* Forced colors take the ground away; the dividers keep theirs as CanvasText. */
+/* Forced colors take the ground away; the dividers keep theirs as CanvasText, and so does the
+   edge, which forced-color-adjust: none would otherwise leave in --line-strong. */
 @media (forced-colors: active) {
   .segments {
     forced-color-adjust: none;
+    border-color: CanvasText;
     background: CanvasText;
   }
 
