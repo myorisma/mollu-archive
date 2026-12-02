@@ -16,7 +16,8 @@ import io.swagger.v3.oas.annotations.media.Content as MediaContent
 
 /**
  * The addresses of the UI pictures (step 11d, spec 7 `GET /icons`): the terrain icons, the
- * attack and defense type icons and the class lettering. Made like a student's `imageUrl`; null
+ * attack and defense type icons and the class lettering; the member card marks and the start skill
+ * pictures have their places but are always null until those pictures are stored. Made like a student's `imageUrl`; null
  * when the picture is not in the store yet or taken down (the row's flag, or a takedown flag on its
  * prefix). The screen then shows the name alone. Anyone may read it.
  */
@@ -66,6 +67,9 @@ class IconsController(
                     striker = url(UiIconKind.CLASS, "striker"),
                     special = url(UiIconKind.CLASS, "special"),
                 ),
+            // No picture is in the store yet: the screen draws text badges and number boxes.
+            spec = SpecIcons(star = null, weaponStar = null),
+            startSkill = StartSkillIcons(button = null, frameHand = null, frameNext = null),
         )
     }
 }
@@ -77,6 +81,10 @@ data class IconsResponse(
     val type: TypeIcons,
     /** The class lettering, by the student `role` code (spec 11.1). */
     val role: RoleIcons,
+    /** The marks of a member card: the star grade and the unique weapon's star grade. */
+    val spec: SpecIcons,
+    /** The start skill picker: its button and the number frames of the order. */
+    val startSkill: StartSkillIcons,
 )
 
 data class TerrainIcons(
@@ -93,4 +101,20 @@ data class TypeIcons(
 data class RoleIcons(
     val striker: String?,
     val special: String?,
+)
+
+data class SpecIcons(
+    /** The star of the student's star grade (yellow). */
+    val star: String?,
+    /** The star of the unique weapon's grade (blue). */
+    val weaponStar: String?,
+)
+
+data class StartSkillIcons(
+    /** The start skill toggle button. */
+    val button: String?,
+    /** The frame of an order number in hand at the start (1 to 3). */
+    val frameHand: String?,
+    /** The frame of an order number that comes in after (4 and 5). */
+    val frameNext: String?,
 )

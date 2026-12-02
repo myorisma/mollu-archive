@@ -548,6 +548,8 @@ internal class BaseDataTables(
                 STUDENTS.RELEASED_GLOBAL to effective.releasedGlobal,
                 STUDENTS.IMAGE_SOURCE_URL to effective.imageSourceUrl,
                 STUDENTS.FORM_NO to effective.formNo?.toShort(),
+                STUDENTS.HAS_UNIQUE_ITEM to effective.hasUniqueItem,
+                STUDENTS.LINKED_STUDENT_ID to effective.linkedStudentId,
                 STUDENTS.SOURCE to BaseDataJson.write(source),
                 STUDENTS.SOURCE_MISSING_SINCE to null,
                 STUDENTS.UPDATED_AT to now,
@@ -769,6 +771,8 @@ internal class BaseDataTables(
             releasedGlobal = releasedGlobal!!,
             imageSourceUrl = imageSourceUrl,
             formNo = formNo?.toInt(),
+            hasUniqueItem = hasUniqueItem!!,
+            linkedStudentId = linkedStudentId,
         )
 
     private fun BossesRecord.toFacts(terrains: List<Terrain>) =

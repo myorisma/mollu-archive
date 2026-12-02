@@ -55,6 +55,35 @@ class SchaleDbParserTest {
         )
     }
 
+    /** Spec 6.2 `has_unique_item` and `linked_student_id`, read leniently. */
+    @Test
+    fun `a unique item is a Gear released in Japan, and the other form is LinkedCharacterId`() {
+        val gear = parser.parse(SchaleDbFixtures.files(students = "students-gear.min.json"))
+        assertEquals(emptyMap(), gear.students.failedKeys, "odd values never fail a student")
+        val read = gear.students.items.associateBy { it.id }
+        assertEquals(
+            mapOf(
+                91001 to true,
+                91002 to false,
+                91003 to false,
+                91004 to false,
+                91005 to true,
+                91006 to false,
+                91007 to false,
+                91008 to false,
+                91009 to false,
+            ),
+            read.mapValues { it.value.hasUniqueItem },
+        )
+        assertEquals(91006, read.getValue(91005).linkedStudentId)
+        assertEquals(91005, read.getValue(91006).linkedStudentId)
+        // The parser keeps an ID it cannot check; the import drops one that names no student.
+        assertEquals(99998, read.getValue(91007).linkedStudentId)
+        assertNull(read.getValue(91008).linkedStudentId, "not a whole number")
+        assertNull(read.getValue(91009).linkedStudentId, "the student itself")
+        assertNull(read.getValue(91001).linkedStudentId)
+    }
+
     /** Spec 6.2 "EX 단계 태그": the seeds are the extra skills of type `Ex`, in source order. */
     @Test
     fun `the extra EX skills are read as seeds, and a student without them has none`() {

@@ -1775,6 +1775,12 @@
           "role" : {
             "$ref" : "#/components/schemas/RoleIcons"
           },
+          "spec" : {
+            "$ref" : "#/components/schemas/SpecIcons"
+          },
+          "startSkill" : {
+            "$ref" : "#/components/schemas/StartSkillIcons"
+          },
           "terrain" : {
             "$ref" : "#/components/schemas/TerrainIcons"
           },
@@ -1782,7 +1788,7 @@
             "$ref" : "#/components/schemas/TypeIcons"
           }
         },
-        "required" : [ "role", "terrain", "type" ]
+        "required" : [ "role", "spec", "startSkill", "terrain", "type" ]
       },
       "IdentityResponse" : {
         "type" : "object",
@@ -1881,6 +1887,10 @@
               "type" : "integer",
               "format" : "int32"
             }
+          },
+          "level" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
           },
           "potential" : {
             "oneOf" : [ {
@@ -2304,6 +2314,17 @@
           }
         }
       },
+      "SpecIcons" : {
+        "type" : "object",
+        "properties" : {
+          "star" : {
+            "type" : [ "string", "null" ]
+          },
+          "weaponStar" : {
+            "type" : [ "string", "null" ]
+          }
+        }
+      },
       "StartHp" : {
         "type" : "object",
         "properties" : {
@@ -2316,6 +2337,20 @@
           }
         },
         "required" : [ "unit", "value" ]
+      },
+      "StartSkillIcons" : {
+        "type" : "object",
+        "properties" : {
+          "button" : {
+            "type" : [ "string", "null" ]
+          },
+          "frameHand" : {
+            "type" : [ "string", "null" ]
+          },
+          "frameNext" : {
+            "type" : [ "string", "null" ]
+          }
+        }
       },
       "Step" : {
         "discriminator" : {
@@ -2399,12 +2434,19 @@
             "type" : [ "integer", "null" ],
             "format" : "int32"
           },
+          "hasUniqueItem" : {
+            "type" : "boolean"
+          },
           "id" : {
             "type" : "integer",
             "format" : "int32"
           },
           "imageUrl" : {
             "type" : [ "string", "null" ]
+          },
+          "linkedStudentId" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
           },
           "name" : {
             "type" : "string"
@@ -2424,7 +2466,7 @@
             "enum" : [ "dealer", "tanker", "healer", "supporter", "vehicle", null ]
           }
         },
-        "required" : [ "aliases", "attackType", "defenseType", "exTags", "id", "name", "releasedGlobal", "releasedJp", "role" ]
+        "required" : [ "aliases", "attackType", "defenseType", "exTags", "hasUniqueItem", "id", "name", "releasedGlobal", "releasedJp", "role" ]
       },
       "StudentTarget" : {
         "type" : "object",
@@ -2585,7 +2627,7 @@
           },
           "reason" : {
             "type" : "string",
-            "enum" : [ "unknownKind", "unsupportedSchemaVersion", "unknownStudent", "unknownGimmick", "gimmickOfOtherBoss", "unknownExTag", "startSkillNotMember", "multipleAssists", "studentTwiceInParty", "studentInTwoParties", "tooManyStartSkills", "duplicateStartSkill", "unknownBoss", "contentNotForBoss", "terrainNotForBoss", "armorTypeNotBossArmor", "difficultyTooHigh", "bossNotReleased", "unknownSeason", "seasonMismatch", "seasonNotRepresentative", "tooLarge", "tooLong", "tooMany", "invalidVideoUrl", "invalidText", "numberOutOfRange", "invalidId", "duplicateId", "unknownProperty", "invalidValue", "duplicateProperty", "duplicateSlot", "invalidTimeRemaining", "publishConditionUnmet", "malformedJson" ]
+            "enum" : [ "unknownKind", "unsupportedSchemaVersion", "unknownStudent", "unknownGimmick", "gimmickOfOtherBoss", "unknownExTag", "startSkillNotMember", "multipleAssists", "studentTwiceInParty", "studentInTwoParties", "tooManyStartSkills", "duplicateStartSkill", "unknownBoss", "contentNotForBoss", "terrainNotForBoss", "armorTypeNotBossArmor", "difficultyTooHigh", "bossNotReleased", "unknownSeason", "seasonMismatch", "seasonNotRepresentative", "tooLarge", "tooLong", "tooMany", "invalidVideoUrl", "invalidText", "numberOutOfRange", "noUniqueItem", "invalidId", "duplicateId", "unknownProperty", "invalidValue", "duplicateProperty", "duplicateSlot", "invalidTimeRemaining", "publishConditionUnmet", "malformedJson" ]
           }
         },
         "required" : [ "path", "reason" ]

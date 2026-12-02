@@ -261,7 +261,7 @@ class TacticListService(
     /** A student or boss that does not exist is a mistake in the address, not "no tactic". */
     private fun requireKnown(query: TacticListQuery) {
         val known =
-            references.existingStudents(query.studentIds).size == query.studentIds.size &&
+            references.students(query.studentIds).size == query.studentIds.size &&
                 query.bossKey?.let { dsl.fetchExists(BOSSES, BOSSES.KEY.eq(it)) } != false
         if (!known) throw TacticException(TacticProblemCode.INVALID_FILTER)
     }

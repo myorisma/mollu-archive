@@ -45,6 +45,8 @@ data class Member(
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class MemberSpec(
+    /** The student level (spec 6.3). Added within schema version 1: older documents lack it. */
+    val level: Int?,
     val star: Int?,
     val weaponStar: Int?,
     val weaponLevel: Int?,

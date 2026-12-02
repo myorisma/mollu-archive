@@ -51,6 +51,10 @@ object TacticLimits {
     // The game ranges of a member's spec, both ends included (plan step 9, section 3.1). Saving
     // (`PUT`) refuses a value outside; the draft does not look. Zero is not "empty" (spec 6.3
     // "비운 항목"), so a level starts at 1; potential has a level 0 in the game.
+
+    /** The student level. Raise it with the game's highest level. */
+    const val LEVEL_MIN = 1
+    const val LEVEL_MAX = 90
     const val STAR_MIN = 1
     const val STAR_MAX = 5
     const val WEAPON_STAR_MIN = 1

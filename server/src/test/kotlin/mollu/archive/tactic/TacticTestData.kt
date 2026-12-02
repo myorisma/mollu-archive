@@ -29,6 +29,13 @@ object TacticTestData {
     const val SAME_NAME_TANKER = 10002
     const val SAME_NAME_DEALER = 10003
 
+    /**
+     * Two forms of one student, linked to each other (spec 6.5): not in [STUDENT_ROWS], so the
+     * composition cases shared with the screen do not see them. A test adds them with [insertForms].
+     */
+    const val FORM_TANKER = 10098
+    const val FORM_DEALER = 10099
+
     /** The name [SAME_NAME_TANKER] and [SAME_NAME_DEALER] share. */
     const val SAME_NAME = "동명학생(무장)"
 
@@ -38,6 +45,8 @@ object TacticTestData {
         val name: String,
         val role: String,
         val tacticRole: String?,
+        /** Only a student with a unique item may have a `uniqueItemTier` (spec 6.5). */
+        val hasUniqueItem: Boolean = false,
     )
 
     /**
@@ -47,7 +56,7 @@ object TacticTestData {
     val STUDENT_ROWS: List<Student> =
         listOf(
             Student(STRIKER_9001, "학생$STRIKER_9001", "striker", null),
-            Student(STRIKER_10001, "학생$STRIKER_10001", "striker", "dealer"),
+            Student(STRIKER_10001, "학생$STRIKER_10001", "striker", "dealer", hasUniqueItem = true),
             Student(SAME_NAME_TANKER, SAME_NAME, "striker", "tanker"),
             Student(SAME_NAME_DEALER, SAME_NAME, "striker", "dealer"),
             Student(SPECIAL_20001, "학생$SPECIAL_20001", "special", "supporter"),
@@ -135,6 +144,22 @@ object TacticTestData {
         return Seasons(jpTotalAssault, globalGrandAssault, pairedGlobalTotalAssault)
     }
 
+    /** [FORM_TANKER] and [FORM_DEALER], each pointing at the other. */
+    fun insertForms(dsl: DSLContext) {
+        insertStudent(dsl, Student(FORM_TANKER, "폼학생(무장)", "striker", "tanker"))
+        insertStudent(dsl, Student(FORM_DEALER, "폼학생(무장)", "striker", "dealer"))
+        dsl
+            .update(STUDENTS)
+            .set(STUDENTS.LINKED_STUDENT_ID, FORM_DEALER)
+            .where(STUDENTS.ID.eq(FORM_TANKER))
+            .execute()
+        dsl
+            .update(STUDENTS)
+            .set(STUDENTS.LINKED_STUDENT_ID, FORM_TANKER)
+            .where(STUDENTS.ID.eq(FORM_DEALER))
+            .execute()
+    }
+
     private fun insertExTag(
         dsl: DSLContext,
         id: Long,
@@ -175,6 +200,7 @@ object TacticTestData {
             .set(STUDENTS.DEFENSE_TYPE, "light")
             .set(STUDENTS.RELEASED_JP, true)
             .set(STUDENTS.RELEASED_GLOBAL, true)
+            .set(STUDENTS.HAS_UNIQUE_ITEM, student.hasUniqueItem)
             .set(STUDENTS.CREATED_AT, at)
             .set(STUDENTS.UPDATED_AT, at)
             .execute()

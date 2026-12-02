@@ -36,6 +36,7 @@ const REASONS: Record<TacticReason, true> = {
   invalidVideoUrl: true,
   invalidText: true,
   numberOutOfRange: true,
+  noUniqueItem: true,
   invalidId: true,
   duplicateId: true,
   unknownProperty: true,

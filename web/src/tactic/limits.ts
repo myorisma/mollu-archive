@@ -34,6 +34,9 @@ export const TACTIC_LIMITS = {
 
   // The game ranges of a member's spec, both ends included (spec 6.5). Zero is not "empty": leave
   // the item out instead. Potential has a level 0 in the game.
+  /** The student level. */
+  LEVEL_MIN: 1,
+  LEVEL_MAX: 90,
   STAR_MIN: 1,
   STAR_MAX: 5,
   WEAPON_STAR_MIN: 1,

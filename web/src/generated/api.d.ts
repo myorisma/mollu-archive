@@ -511,6 +511,8 @@ export interface components {
         };
         IconsResponse: {
             role: components["schemas"]["RoleIcons"];
+            spec: components["schemas"]["SpecIcons"];
+            startSkill: components["schemas"]["StartSkillIcons"];
             terrain: components["schemas"]["TerrainIcons"];
             type: components["schemas"]["TypeIcons"];
         };
@@ -553,6 +555,8 @@ export interface components {
             /** Format: int32 */
             bondRank?: number | null;
             equipmentTiers?: number[] | null;
+            /** Format: int32 */
+            level?: number | null;
             potential?: components["schemas"]["Potential"] | null;
             skills?: components["schemas"]["SkillLevels"] | null;
             /** Format: int32 */
@@ -713,10 +717,19 @@ export interface components {
             /** Format: int32 */
             sub?: number | null;
         };
+        SpecIcons: {
+            star?: string | null;
+            weaponStar?: string | null;
+        };
         StartHp: {
             /** @enum {string} */
             unit: "man" | "bar";
             value: number;
+        };
+        StartSkillIcons: {
+            button?: string | null;
+            frameHand?: string | null;
+            frameNext?: string | null;
         };
         Step: components["schemas"]["CardStep"] | components["schemas"]["DividerStep"];
         StudentExTag: {
@@ -744,9 +757,12 @@ export interface components {
             exTags: components["schemas"]["StudentExTag"][];
             /** Format: int32 */
             formNo?: number | null;
+            hasUniqueItem: boolean;
             /** Format: int32 */
             id: number;
             imageUrl?: string | null;
+            /** Format: int32 */
+            linkedStudentId?: number | null;
             name: string;
             releasedGlobal: boolean;
             releasedJp: boolean;
@@ -818,7 +834,7 @@ export interface components {
         TacticError: {
             path: string;
             /** @enum {string} */
-            reason: "unknownKind" | "unsupportedSchemaVersion" | "unknownStudent" | "unknownGimmick" | "gimmickOfOtherBoss" | "unknownExTag" | "startSkillNotMember" | "multipleAssists" | "studentTwiceInParty" | "studentInTwoParties" | "tooManyStartSkills" | "duplicateStartSkill" | "unknownBoss" | "contentNotForBoss" | "terrainNotForBoss" | "armorTypeNotBossArmor" | "difficultyTooHigh" | "bossNotReleased" | "unknownSeason" | "seasonMismatch" | "seasonNotRepresentative" | "tooLarge" | "tooLong" | "tooMany" | "invalidVideoUrl" | "invalidText" | "numberOutOfRange" | "invalidId" | "duplicateId" | "unknownProperty" | "invalidValue" | "duplicateProperty" | "duplicateSlot" | "invalidTimeRemaining" | "publishConditionUnmet" | "malformedJson";
+            reason: "unknownKind" | "unsupportedSchemaVersion" | "unknownStudent" | "unknownGimmick" | "gimmickOfOtherBoss" | "unknownExTag" | "startSkillNotMember" | "multipleAssists" | "studentTwiceInParty" | "studentInTwoParties" | "tooManyStartSkills" | "duplicateStartSkill" | "unknownBoss" | "contentNotForBoss" | "terrainNotForBoss" | "armorTypeNotBossArmor" | "difficultyTooHigh" | "bossNotReleased" | "unknownSeason" | "seasonMismatch" | "seasonNotRepresentative" | "tooLarge" | "tooLong" | "tooMany" | "invalidVideoUrl" | "invalidText" | "numberOutOfRange" | "noUniqueItem" | "invalidId" | "duplicateId" | "unknownProperty" | "invalidValue" | "duplicateProperty" | "duplicateSlot" | "invalidTimeRemaining" | "publishConditionUnmet" | "malformedJson";
         };
         TacticForkedFrom: {
             available: boolean;
