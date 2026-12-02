@@ -181,6 +181,11 @@ describe('pathToField', () => {
       { area: 'block', party: 0, stepId: 's2', blockId: 'b3', field: 'gimmickId' },
     ],
     [
+      'unknownExTag',
+      '/tactic/document/parties/0/steps/0/blocks/1/exTagId',
+      { area: 'block', party: 0, stepId: 's1', blockId: 'b2', field: 'exTagId' },
+    ],
+    [
       'gimmickOfOtherBoss',
       '/tactic/document/parties/0/steps/1/blocks/1/target/gimmickId',
       { area: 'block', party: 0, stepId: 's2', blockId: 'b4', field: 'target' },

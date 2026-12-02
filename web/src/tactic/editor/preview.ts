@@ -1,5 +1,6 @@
 import type {
   Icons,
+  StudentExTag,
   TacticBoss,
   TacticContent,
   TacticGimmick,
@@ -16,6 +17,8 @@ export type PreviewData = {
   content: TacticContent;
   students: readonly TacticStudent[];
   gimmicks: readonly TacticGimmick[];
+  /** The EX step tags the blocks point at (spec 6.2). Missing from a window of an older editor. */
+  exTags?: readonly StudentExTag[];
   boss: TacticBoss;
   season: TacticSeason | null;
   authorName: string;

@@ -402,7 +402,9 @@ export function setDividerLabel(
 
 /** What a palette chip puts at a card's end (plan 4.12, details 1 and 2): a block without its id. */
 export type NewBlock =
-  | { type: 'ex'; studentId: number }
+  /** An EX, or with [exTagId] one of the student's EX step tags (spec 6.3). The plain EX that
+   * follows a tag's block is its own block: the palette does not put it in by itself. */
+  | { type: 'ex'; studentId: number; exTagId?: number }
   | { type: 'basic'; studentId: number }
   | { type: 'copy'; studentId: number }
   | { type: 'gimmick'; gimmickId: number }
@@ -507,7 +509,10 @@ export function blockNeighbour(
   return null;
 }
 
-/** The student of an EX, basic skill or copy block. */
+/**
+ * The student of an EX, basic skill or copy block. An EX's step tag is the student's own (spec 6.5
+ * 2), so it goes when the student changes and stays when the student is the same.
+ */
 export function setBlockStudent(
   content: TacticContent,
   index: number,
@@ -515,11 +520,15 @@ export function setBlockStudent(
   blockId: string,
   studentId: number,
 ): TacticContent {
-  return updateBlock(content, index, stepId, blockId, (block) =>
-    block.type === 'ex' || block.type === 'basic' || block.type === 'copy'
+  return updateBlock(content, index, stepId, blockId, (block) => {
+    if (block.type === 'ex' && block.exTagId != null && block.studentId !== studentId) {
+      const { exTagId: _gone, ...rest } = block;
+      return { ...rest, studentId };
+    }
+    return block.type === 'ex' || block.type === 'basic' || block.type === 'copy'
       ? { ...block, studentId }
-      : block,
-  );
+      : block;
+  });
 }
 
 /** Whom a skill block is used on, or no one. */

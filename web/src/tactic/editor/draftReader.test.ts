@@ -76,6 +76,23 @@ describe('readDraft', () => {
     expect(readDraft(draft)).toBeNull();
   });
 
+  // Spec 6.3 "EX 단계 태그": only an EX points at a tag, as the server reads it.
+  it('reads an EX block with an EX step tag', () => {
+    const blocks = [{ type: 'ex', id: 't1', studentId: 10001, exTagId: 7 }];
+    const draft = changed(stored(draftOf(content())), [...first, 'steps', 0, 'blocks'], blocks);
+    const step = readDraft(draft)?.document.parties[0].steps[0];
+    expect(step?.kind === 'card' ? step.blocks : null).toEqual(blocks);
+  });
+
+  it.each<[string, unknown]>([
+    ['an EX whose tag is text', { type: 'ex', id: 't1', studentId: 1, exTagId: '7' }],
+    ['a basic skill with a tag', { type: 'basic', id: 't1', studentId: 1, exTagId: 7 }],
+    ['a copy with a tag', { type: 'copy', id: 't1', studentId: 1, exTagId: 7 }],
+  ])('does not read %s', (_, tagged) => {
+    const draft = changed(stored(draftOf(content())), [...first, 'steps', 0, 'blocks'], [tagged]);
+    expect(readDraft(draft)).toBeNull();
+  });
+
   it('takes out a member’s old stats', () => {
     const draft = changed(stored(draftOf(content())), [...first, 'members', 0, 'spec'], {
       star: 5,

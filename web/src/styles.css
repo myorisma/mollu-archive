@@ -634,6 +634,78 @@ input {
 }
 
 /*
+ * An EX step tag's badge (direction.md 4.2 "EX 단계 태그 표시"): 16px high, 4px round, a 1.5px
+ * --line-strong edge and a 1.5px --paper ring outside it, 3px in at the sides, the mark's letters
+ * in 10px --ink at -0.05em. 10px is below the steps of 3.3: only this badge has it, to fit a 44px
+ * tile's corner. The weight is 700, the font's heaviest: 4.2 asks for 800, which the font does not
+ * have, and the browser would draw 700 for it. A number sits in its own --ink cell with a --paper
+ * digit, at least 10px wide with 2px at its sides, to the badge's right end. A mode's ON is
+ * filled with --ink.
+ */
+.ex-tag-badge {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  box-sizing: border-box;
+  height: 16px;
+  padding: 0 3px;
+  overflow: hidden;
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  box-shadow: 0 0 0 1.5px var(--paper);
+  color: var(--ink);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.05em;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.ex-tag-badge.has-number {
+  padding-inline-end: 0;
+}
+
+.ex-tag-badge.is-filled {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.ex-tag-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  box-sizing: border-box;
+  min-width: 10px;
+  margin-inline-start: 2px;
+  padding: 0 2px;
+  background: var(--ink);
+  color: var(--paper);
+  letter-spacing: 0;
+}
+
+/* On a 44px tile its top is 36px down, 8px over the face and 8px below it; its right end is the
+   basic skill circle's, 2px past the corner, and it grows to the left. */
+.face-tile > .ex-tag-badge {
+  position: absolute;
+  top: calc(100% - 8px);
+  right: -2px;
+}
+
+/* On a palette button's 32px face: 15px high in 9px letters (direction.md 5.8 "EX 단계 태그
+   단추"), 5px below the face so that it stays inside the button. */
+.pal-tile > .ex-tag-badge {
+  position: absolute;
+  top: calc(100% - 10px);
+  right: -2px;
+  height: 15px;
+  font-size: 9px;
+}
+
+/*
  * The hand before the name of a gimmick the player does by hand (direction.md 4.2, 5.8): a
  * 12×14px pointing hand, a mask in --tag, 0.25em before the name. It took the place of "조작".
  */
@@ -1295,6 +1367,13 @@ input {
   margin-top: 6px;
 }
 
+/* A card with an EX step tag's badge: every name line under a face is 7px lower, 10px off, so
+   that the badge hanging below a tile does not touch it (direction.md 4.2 "이름 줄"). With the
+   names off there is no line to move. */
+.block-list.has-ex-tag .student-figure:has(> .face-tile) {
+  gap: 10px;
+}
+
 /* Whom in words: 32px high, its middle on the tile's. Never underlined, which would read as a
    link. The boss is a word chip: 1px --line-strong, 4px round, 8px at the sides, on paper. */
 .target-name {
@@ -1453,6 +1532,21 @@ input {
     border-color: CanvasText;
     background: Canvas;
     box-shadow: 0 0 0 1.5px Canvas;
+  }
+
+  /* A tag's badge keeps its edge, and its number cell and a filled ON stay turned over. */
+  .ex-tag-badge {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+    background: Canvas;
+    box-shadow: 0 0 0 1.5px Canvas;
+    color: CanvasText;
+  }
+
+  .ex-tag-badge.is-filled,
+  .ex-tag-number {
+    background: CanvasText;
+    color: Canvas;
   }
 
   /* The bubble's tail is a clipped face, which forced colors drop: the bubble's edge stays. */
@@ -3946,6 +4040,43 @@ a.primary-button:hover {
 .pal-tile {
   position: relative;
   flex: none;
+}
+
+/*
+ * A student's EX chip with its EX step tags' chips under it (direction.md 5.8 "EX 단계 태그
+ * 단추"): a line of its own, the tag chips 20px in, each after a 1.5px --line-strong L that comes
+ * down from the chip above to its middle. A long name goes on to a second line.
+ */
+.pal-ex-family {
+  display: flex;
+  flex: 1 0 100%;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.pal-ex-tag {
+  position: relative;
+  max-width: calc(100% - 20px);
+  margin-inline-start: 20px;
+  padding-block: 4px;
+}
+
+.pal-ex-tag::before {
+  content: "";
+  position: absolute;
+  top: -7px;
+  left: -15px;
+  box-sizing: border-box;
+  width: 10px;
+  height: calc(50% + 7px);
+  border-bottom: 1.5px solid var(--line-strong);
+  border-left: 1.5px solid var(--line-strong);
+  pointer-events: none;
+}
+
+.pal-ex-tag-words {
+  min-width: 0;
 }
 
 .pal-gimmick {

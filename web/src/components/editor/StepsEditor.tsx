@@ -55,12 +55,16 @@ export function withObject(word: string): string {
 
 /**
  * What a block is called in the tools and the announcements: "EX 시로코", "사본 시로코*테러",
- * "그로기". A skill block's stored variant is not in it (direction.md 4.2 "스킬 이름(변형)").
+ * "그로기", and an EX step tag's with the tag's full name: "EX 1충전 아리스(무장)". A skill block's
+ * stored variant is not in it (direction.md 4.2 "스킬 이름(변형)").
  */
 export function blockWords(block: Block, names: ReturnType<typeof useEditor>['names']): string {
   switch (block.type) {
-    case 'ex':
-      return `EX ${names.student(block.studentId).label}`;
+    case 'ex': {
+      const tag = names.exTag(block);
+      const student = names.student(block.studentId).label;
+      return tag ? `EX ${tag.name} ${student}` : `EX ${student}`;
+    }
     case 'basic':
       return `기본 스킬 ${names.student(block.studentId).label}`;
     case 'copy':

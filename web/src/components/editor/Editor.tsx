@@ -220,9 +220,15 @@ export function Editor({
   );
 
   const students = useMemo(() => data.students.toSorted(byName), [data.students]);
+  // The EX step tags the blocks may point at: the students' switched-on ones, which the palette
+  // puts in, and the document's own, switched-off ones too (spec 6.2).
+  const exTags = useMemo(
+    () => [...data.tactic.exTags, ...data.students.flatMap((student) => student.exTags)],
+    [data.tactic.exTags, data.students],
+  );
   const names = useMemo(
-    () => new TacticNames(data.students, [...seen.values()].map(gimmickName)),
-    [data.students, seen],
+    () => new TacticNames(data.students, [...seen.values()].map(gimmickName), exTags),
+    [data.students, seen, exTags],
   );
 
   // What the preview window draws (plan 4.12-9): the edited content and its names, as the read
@@ -241,6 +247,7 @@ export function Editor({
         playerAction,
         arrowBefore,
       })),
+      exTags,
       boss: {
         key: edited.bossKey,
         name: boss?.name ?? '알 수 없는 보스',
@@ -257,7 +264,7 @@ export function Editor({
       authorName,
       icons,
     };
-  }, [edited, data, seen, authorName, icons]);
+  }, [edited, data, seen, exTags, authorName, icons]);
   const previewChannel = usePreviewSender(preview);
   const previewAddress = previewPath(publicId, previewChannel);
   const [popupBlocked, setPopupBlocked] = useState(false);

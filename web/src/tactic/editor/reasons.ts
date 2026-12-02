@@ -115,7 +115,7 @@ export type EditorField =
       party: number;
       stepId: string;
       blockId: string;
-      field: 'id' | 'studentId' | 'gimmickId' | 'label' | 'variant' | 'target';
+      field: 'id' | 'studentId' | 'exTagId' | 'gimmickId' | 'label' | 'variant' | 'target';
     };
 
 const COVER_FIELDS = new Set([
@@ -131,7 +131,15 @@ const BOSS_FIELDS = new Set(['bossKey', 'content', 'terrain', 'armorType', 'diff
 const PARTY_FIELDS = new Set(['name', 'members', 'startHp', 'steps']);
 const MEMBER_FIELDS = new Set(['studentId', 'assist', 'slot', 'spec']);
 const STEP_FIELDS = new Set(['id', 'label', 'timing', 'memo', 'blocks']);
-const BLOCK_FIELDS = new Set(['id', 'studentId', 'gimmickId', 'label', 'variant', 'target']);
+const BLOCK_FIELDS = new Set([
+  'id',
+  'studentId',
+  'exTagId',
+  'gimmickId',
+  'label',
+  'variant',
+  'target',
+]);
 
 /** A JSON Pointer's tokens (RFC 6901), or null when it does not start with "/". */
 function tokens(pointer: string): string[] | null {

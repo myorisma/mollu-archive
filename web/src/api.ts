@@ -7,6 +7,7 @@ export type Health =
 
 export type StudentList = components['schemas']['StudentListResponse'];
 export type Student = components['schemas']['StudentResponse'];
+export type StudentExTag = components['schemas']['StudentExTag'];
 export type BossList = components['schemas']['BossListResponse'];
 export type Boss = components['schemas']['BossResponse'];
 export type SeasonList = components['schemas']['SeasonListResponse'];

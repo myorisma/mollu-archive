@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { CardStep, Step } from '../../../api';
+import type { Block, CardStep, Step } from '../../../api';
 import type { TacticNames } from '../../names';
 import {
   canceledText,
@@ -16,6 +16,7 @@ import {
 const names = {
   student: () => ({ label: '호시노' }),
   gimmick: () => ({ name: '그로기' }),
+  exTag: (block: Block) => (block.type === 'ex' && block.exTagId === 5 ? { name: '1충전' } : null),
 } as unknown as TacticNames;
 
 const card = (
@@ -112,6 +113,16 @@ describe('a dragged block', () => {
     ).toBe('호시노 EX 스킬 블록을 시점 없는 카드(5번째)의 1번째에 놓았습니다.');
     expect(canceledText(STEPS, inK1('x2'), names)).toBe(
       '끌기를 그만두었습니다. 호시노 기본 스킬 블록은 그대로 6.5 카드(1번째)의 2번째입니다.',
+    );
+  });
+
+  // Spec 6.2: an EX step tag's block by the tag's full name.
+  it('says an EX step tag by its name', () => {
+    const tagged: Step[] = [
+      card('t1', { type: 'auto' }, [{ type: 'ex', id: 'y1', studentId: 1, exTagId: 5 }]),
+    ];
+    expect(pickedUpText(tagged, { kind: 'block', stepId: 't1', blockId: 'y1' }, names)).toBe(
+      '호시노 EX 1충전 블록을 들었습니다.',
     );
   });
 

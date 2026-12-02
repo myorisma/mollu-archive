@@ -1,4 +1,4 @@
-import type { TacticGimmick, TacticStudent } from '../api';
+import type { Block, StudentExTag, TacticGimmick, TacticStudent } from '../api';
 import { TACTIC_ROLE_LABELS } from '../labels';
 
 /** A student as the cards draw it. */
@@ -44,16 +44,20 @@ export function formText(formNo: number): string {
 /**
  * The names a tactic's document points at, by id (plan step 7, section 4.2). It takes lists of the
  * read response's shape; the editor's preview gives it the student list it already has, whose
- * entries have the same fields.
+ * entries have the same fields. [exTags] are the EX step tags the blocks may point at (spec 6.2):
+ * the response's list, and in the editor the students' too.
  */
 export class TacticNames {
   private readonly students: Map<number, NamedStudent>;
   private readonly gimmicks: Map<number, NamedGimmick>;
+  private readonly exTags: Map<number, StudentExTag>;
 
   constructor(
     students: readonly Pick<TacticStudent, 'id' | 'name' | 'tacticRole' | 'imageUrl' | 'formNo'>[],
     gimmicks: readonly TacticGimmick[],
+    exTags: readonly StudentExTag[] = [],
   ) {
+    this.exTags = new Map(exTags.map((tag) => [tag.id, tag]));
     // Two students that the name and the form number do not tell apart get their roles.
     const key = (student: (typeof students)[number]) => `${student.formNo ?? ''} ${student.name}`;
     const count = new Map<string, number>();
@@ -91,6 +95,15 @@ export class TacticNames {
         imageUrl: null,
       }
     );
+  }
+
+  /**
+   * The tag an EX block points at, or null: a block of another kind, an EX without a tag, or a tag
+   * the response does not have, which is drawn as a plain EX (plan 4.4).
+   */
+  exTag(block: Block): StudentExTag | null {
+    if (block.type !== 'ex' || block.exTagId === undefined || block.exTagId === null) return null;
+    return this.exTags.get(block.exTagId) ?? null;
   }
 
   gimmick(id: number): NamedGimmick {

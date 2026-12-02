@@ -446,6 +446,20 @@ describe('blocks', () => {
     expect(blockIds(removeBlock(edited, 0, 's2', 'c1'), 's2')).toEqual(blockIds(content(), 's2'));
   });
 
+  // Spec 6.5 2: a step tag is its student's, so another student's block has none.
+  it('drop an EX step tag when the student changes, and keep it when not', () => {
+    let edited = addBlock(content(), 0, 's2', { type: 'ex', studentId: 10001, exTagId: 701 }, 't1');
+    edited = setBlockStudent(edited, 0, 's2', 't1', 10001);
+    expect(card(edited, 's2').blocks.at(-1)).toEqual({
+      type: 'ex',
+      id: 't1',
+      studentId: 10001,
+      exTagId: 701,
+    });
+    edited = setBlockStudent(edited, 0, 's2', 't1', 20001);
+    expect(card(edited, 's2').blocks.at(-1)).toEqual({ type: 'ex', id: 't1', studentId: 20001 });
+  });
+
   it('go one by one', () => {
     expect(blockIds(removeBlock(content(), 0, 's4', 'b5'), 's4')).toEqual(['b6']);
   });

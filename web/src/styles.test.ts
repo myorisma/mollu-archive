@@ -311,9 +311,11 @@ describe('the type', () => {
 
   it('sets a size only with a step', () => {
     expect(declarationsNamed('font-size').length).toBeGreaterThan(0);
+    // Below the steps, only the EX step tag's badge: 10px on a block, 9px on a palette button, to
+    // fit a face's corner (direction.md 4.2 "EX 단계 태그 표시", 5.8).
     expect(
       outside('font-size', (value) => /^var\(--size-(2xs|xs|sm|md|lg|xl|2xl)\)$/.test(value)),
-    ).toEqual([]);
+    ).toEqual(['.ex-tag-badge: 10px', '.pal-tile > .ex-tag-badge: 9px']);
     // The 12px is for the faces' names and their bubble, a chip name's bracket, the form badge, my
     // tactics' tags, the palette's note on the boss's gimmicks, the editor's copy warning, the
     // specs' small lines and the sidebar's group names, the labels, the editor's rail buttons and

@@ -64,6 +64,9 @@ const target = kinds('kind', {
   custom: { label: text },
 });
 
+/** A key the shape must not have, which the save would refuse as an unknown property. */
+const absent: Check = (value) => value === undefined;
+
 const skill: Shape = {
   id: text,
   studentId: num,
@@ -71,12 +74,16 @@ const skill: Shape = {
   target: optional(target),
 };
 
-/** A copy has no variant (spec 6.3 "사본 블록"). */
-const copy: Shape = { id: text, studentId: num, target: optional(target) };
+/** Only an EX points at an EX step tag (spec 6.3 "EX 단계 태그"). */
+const ex: Shape = { ...skill, exTagId: optional(num) };
+const basic: Shape = { ...skill, exTagId: absent };
+
+/** A copy has no variant (spec 6.3 "사본 블록"), nor a tag. */
+const copy: Shape = { id: text, studentId: num, target: optional(target), exTagId: absent };
 
 const block = kinds('type', {
-  ex: skill,
-  basic: skill,
+  ex,
+  basic,
   copy,
   gimmick: { id: text, gimmickId: num },
   custom: { id: text, label: text },

@@ -1,8 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { listItem } from '../testing/listFixtures';
-import { publishedText, summaryPreview } from './summary';
+import { itemNames, publishedText, summaryPreview } from './summary';
 
 describe('the summary card', () => {
+  // Plan 4.4: the first card's badges come from the item's own tag list.
+  it('names the EX step tags of the item', () => {
+    const tag = {
+      id: 7,
+      name: '시동',
+      mark: 'start',
+      number: null,
+      modeState: null,
+      order: 1,
+    } as const;
+    const names = itemNames(listItem({ exTags: [tag] }));
+    expect(names.exTag({ type: 'ex', id: 'a', studentId: 10001, exTagId: 7 })).toEqual(tag);
+  });
+
   it('draws the chips in slot order and the first card', () => {
     const preview = summaryPreview(listItem());
     expect(preview.kind).toBe('card');
