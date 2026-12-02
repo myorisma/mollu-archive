@@ -64,6 +64,13 @@ enum class ImportWarningType(
 
     /** A line of the student alias file that was not applied (unknown student, a student name). */
     ALIAS_SKIPPED("aliasSkipped"),
+
+    /**
+     * An entry of the EX step tag file that could not be applied: no such student, a switch-off
+     * entry whose seed has no tag, or a seed whose tag another entry already took. Tried again on
+     * every run until the file or the data changes.
+     */
+    EX_TAG_SKIPPED("exTagSkipped"),
 }
 
 /** The five counts of `import_runs`, for one entity or for the whole run. */
@@ -132,6 +139,23 @@ data class GimmickCounts(
 )
 
 /**
+ * What the run did with the EX step tags (spec 6.2): kept apart from the five counts, as
+ * [GimmickCounts]. [seeded] blank tags came from SchaleDB; the rest is the file, one count per
+ * entry: [added] as a new tag, [filled] into a seeded blank tag, [switchedOff] a seeded blank tag,
+ * [keyOnly] left its key on a tag someone had changed, [alreadyApplied] found its key on a tag,
+ * [skipped] could not be applied (a warning each).
+ */
+data class ExTagCounts(
+    val seeded: Int = 0,
+    val added: Int = 0,
+    val filled: Int = 0,
+    val switchedOff: Int = 0,
+    val keyOnly: Int = 0,
+    val alreadyApplied: Int = 0,
+    val skipped: Int = 0,
+)
+
+/**
  * `import_runs.details`. Each list holds at most [ImportReport.MAX_LIST] entries; [omitted] says
  * how many were left out of which list.
  */
@@ -139,6 +163,7 @@ data class ImportDetails(
     /** Counts by [BaseDataEntity] code, in import order (jsonb does not keep the order). */
     val entities: Map<String, ImportCounts>,
     val gimmicks: GimmickCounts,
+    val exTags: ExTagCounts,
     /** How the global seasons were paired with the Japanese ones ([SeasonPairing]). */
     val seasonPairs: SeasonPairCounts,
     val added: List<RowRef>,
@@ -169,6 +194,7 @@ class ImportReport {
     private val warnings = mutableListOf<ImportWarning>()
     private val skippedFileCorrections = mutableListOf<CorrectionRef>()
     private var gimmickCounts = GimmickCounts()
+    private var exTagCounts = ExTagCounts()
     private var seasonPairCounts = SeasonPairCounts()
     private var scheduleDetails = ScheduleImportDetails.NONE
 
@@ -252,6 +278,10 @@ class ImportReport {
         gimmickCounts = counts
     }
 
+    fun exTags(counts: ExTagCounts) {
+        exTagCounts = counts
+    }
+
     fun seasonPairs(counts: SeasonPairCounts) {
         seasonPairCounts = counts
     }
@@ -278,6 +308,7 @@ class ImportReport {
         return ImportDetails(
             entities = counts.mapKeys { it.key.code },
             gimmicks = gimmickCounts,
+            exTags = exTagCounts,
             seasonPairs = seasonPairCounts,
             added = capped("added", added),
             changed = capped("changed", changed),

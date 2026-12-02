@@ -28,6 +28,7 @@ export function listItem(changes: Partial<TacticListItem> = {}): TacticListItem 
       { id: 20001, name: '학생20001', imageUrl: null },
     ],
     gimmicks: [],
+    exTags: [],
     ...changes,
   };
 }

@@ -12,6 +12,7 @@ import mollu.archive.jooq.tables.references.SEASONS
 import mollu.archive.jooq.tables.references.SEASON_ARMOR_TYPES
 import mollu.archive.jooq.tables.references.STUDENTS
 import mollu.archive.jooq.tables.references.STUDENT_ALIASES
+import mollu.archive.jooq.tables.references.STUDENT_EX_TAGS
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.impl.DSL
@@ -42,7 +43,8 @@ class BaseDataController(
         description = "Every student.",
         content = [MediaContent(schema = Schema(implementation = StudentListResponse::class))],
     )
-    // Two statements (aliases, then students): one snapshot, as for the bosses below.
+    // Three statements (aliases, EX step tags, then students): one snapshot, as for the bosses
+    // below.
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun students(): StudentListResponse {
         val aliases =
@@ -53,6 +55,7 @@ class BaseDataController(
                 .orderBy(STUDENT_ALIASES.ALIAS.asc())
                 .fetch()
                 .groupBy({ it.value1()!! }, { it.value2()!! })
+        val exTags = dsl.exTags(STUDENT_EX_TAGS.ENABLED.isTrue).groupBy({ it.studentId }, { it.tag })
         return StudentListResponse(
             dsl.selectFrom(STUDENTS).orderBy(STUDENTS.ID.asc()).fetch().map { r ->
                 StudentResponse(
@@ -67,6 +70,7 @@ class BaseDataController(
                     imageUrl = assets.urlOf(r.imageKey),
                     formNo = r.formNo?.toInt(),
                     aliases = aliases[r.id].orEmpty(),
+                    exTags = exTags[r.id].orEmpty(),
                 )
             },
         )

@@ -61,6 +61,7 @@ export function tacticStore(tactic: TacticContent, path = '/api/v1/tactics/T1') 
     hidden: false,
     draft: row.draft as TacticEditResponse['draft'],
     draftSavedAt: row.draftSavedAt,
+    exTags: [],
     tactic: structuredClone(row.tactic),
   });
 

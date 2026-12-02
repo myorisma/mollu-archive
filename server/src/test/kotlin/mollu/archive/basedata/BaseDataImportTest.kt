@@ -496,8 +496,15 @@ class BaseDataImportTest : BaseDataDbTest() {
 
         assertFailsWith<IllegalStateException> {
             TransactionTemplate(transactionManager).executeWithoutResult {
-                BaseDataImportRun(BaseDataTables(dsl), data, corrections, gimmicks, StudentAliasFileContent.EMPTY, now)
-                    .execute()
+                BaseDataImportRun(
+                    BaseDataTables(dsl),
+                    data,
+                    corrections,
+                    gimmicks,
+                    StudentAliasFileContent.EMPTY,
+                    emptyList(),
+                    now,
+                ).execute()
                 assertEquals(20, dsl.fetchCount(STUDENTS), "written inside the transaction")
                 assertEquals(4, dsl.fetchCount(BASE_DATA_CORRECTIONS), "the file is synced inside it too")
                 assertEquals(3, dsl.fetchCount(GIMMICKS))

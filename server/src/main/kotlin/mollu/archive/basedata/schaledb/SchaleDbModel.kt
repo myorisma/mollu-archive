@@ -84,6 +84,12 @@ data class SchaleDbStudent(
      * that are blank, too long or not text are left out; they never fail the student.
      */
     val searchTags: List<String> = emptyList(),
+    /**
+     * The `Id`s of `Skills.Ex.ExtraSkills[]` whose `Type` is `Ex`, in source order, for the EX step
+     * tag seeds only (spec 6.2 "EX 단계 태그"). Empty when there are none; an item that is not
+     * such an entry is left out and never fails the student.
+     */
+    val exSeedIds: List<String> = emptyList(),
 )
 
 /**

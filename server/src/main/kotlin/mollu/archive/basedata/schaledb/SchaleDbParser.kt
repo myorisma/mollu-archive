@@ -157,8 +157,29 @@ class SchaleDbParser(
                         ?.stringValue()
                         ?.takeIf { it.isNotBlank() },
                 searchTags = node.searchTags(),
+                exSeedIds = node.exSeedIds(),
             )
         }
+    }
+
+    /** `Skills.Ex.ExtraSkills[]` of `Type` `Ex`: lenient, as [searchTags]. */
+    private fun JsonNode.exSeedIds(): List<String> {
+        val list =
+            field("Skills")
+                ?.field("Ex")
+                ?.field("ExtraSkills")
+                ?.takeIf { it.isArray } ?: return emptyList()
+        return list
+            .values()
+            .filter { it.isObject && it.field("Type")?.takeIf { type -> type.isString }?.stringValue() == EX_TYPE }
+            .mapNotNull {
+                it
+                    .field("Id")
+                    ?.takeIf { id -> id.isString }
+                    ?.stringValue()
+                    ?.trim()
+            }.filter { it.isNotEmpty() && it.length <= MAX_SEED_ID }
+            .distinct()
     }
 
     /** `SearchTags`: lenient, a bad value is left out instead of failing the student. */
@@ -450,6 +471,12 @@ class SchaleDbParser(
         private const val MAX_SEASON_DISPLAY = 16
 
         private const val MAX_QUOTED = 40
+
+        /** `student_ex_tags.seed_id`. */
+        private const val MAX_SEED_ID = 64
+
+        /** The `Type` of an extra skill that is another use of the EX skill. */
+        private const val EX_TYPE = "Ex"
 
         /**
          * Used for the import files only. It reads trees, so the application's mapper settings

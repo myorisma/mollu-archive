@@ -16,6 +16,7 @@ internal class BaseDataImportRun(
     private val fileCorrections: List<Correction>,
     private val fileGimmicks: List<FileGimmick>,
     private val fileAliases: StudentAliasFileContent,
+    private val fileExTags: List<FileExTag>,
     private val now: OffsetDateTime,
 ) {
     val report = ImportReport()
@@ -30,6 +31,7 @@ internal class BaseDataImportRun(
         importBosses()
         importGimmicks()
         importStudents()
+        importExTags()
         importSeasons()
         pairSeasons()
         warnAboutCorrections()
@@ -221,6 +223,114 @@ internal class BaseDataImportRun(
                 .map { it.id }
                 .toSet() + data.students.failedKeys.keys
         markMissing(entity, rows.values.filter { !it.manual && it.effective.id !in seen })
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // EX step tags (spec 6.2 "EX 단계 태그")
+    // -----------------------------------------------------------------------------------------
+
+    /**
+     * After the students: the seeds, then the file. Neither changes a tag that is there, except
+     * that a file entry fills or switches off a seeded blank tag still as the seed step made it.
+     * Nothing is deleted: a tag whose seed is gone from the source stays, as documents point at it.
+     */
+    private fun importExTags() {
+        var counts = ExTagCounts(seeded = seedExTags())
+        counts = applyExTagFile(counts)
+        report.exTags(counts)
+    }
+
+    /**
+     * For every extra EX of this run's students that no tag of the student has as its seed, a
+     * blank tag "추가 n" (other), n being its display order after the student's other tags.
+     * Students without a row (one that failed its checks) are left for a later run.
+     */
+    private fun seedExTags(): Int {
+        val students = tables.studentNames().keys
+        val tags = tables.exTagRows().groupBy { it.studentId }
+        var seeded = 0
+        for (item in data.students.items) {
+            if (item.exSeedIds.isEmpty() || item.id !in students) continue
+            val own = tags[item.id].orEmpty()
+            val seeds = own.mapNotNull { it.seedId }.toSet()
+            var order = own.maxOfOrNull { it.displayOrder } ?: 0
+            for (seedId in item.exSeedIds.filterNot { it in seeds }) {
+                order++
+                val blank = FileExTagValues("${ExTagRow.BLANK_PREFIX}$order", ExTagMark.OTHER, null, null, order)
+                tables.insertExTag(item.id, blank, enabled = true, seedId = seedId, fileKey = null, now = now)
+                seeded++
+            }
+        }
+        return seeded
+    }
+
+    /**
+     * The entries of [ExTagFile], in file order (spec 6.2 rules 1 to 3): an entry whose key a tag
+     * has is done; one with a seed fills (or switches off) that seed's blank tag, or only leaves
+     * its key on it when someone changed it; any other becomes a new tag.
+     */
+    private fun applyExTagFile(start: ExTagCounts): ExTagCounts {
+        val students = tables.studentNames().keys
+        val rows = tables.exTagRows()
+        val keys = rows.mapNotNull { it.fileKey }.toSet()
+        val bySeed = rows.filter { it.seedId != null }.associateBy { it.studentId to it.seedId!! }
+        var counts = start
+
+        fun skip(
+            entry: FileExTag,
+            message: String,
+        ) {
+            report.warn(
+                ImportWarningType.EX_TAG_SKIPPED,
+                BaseDataEntity.STUDENT,
+                entry.studentId.toString(),
+                "EX tag file entry ${entry.key}: $message; not applied",
+            )
+            counts = counts.copy(skipped = counts.skipped + 1)
+        }
+
+        for (entry in fileExTags) {
+            if (entry.key in keys) {
+                counts = counts.copy(alreadyApplied = counts.alreadyApplied + 1)
+                continue
+            }
+            if (entry.studentId !in students) {
+                skip(entry, "no student has the ID ${entry.studentId}")
+                continue
+            }
+            val seeded = entry.seedId?.let { bySeed[entry.studentId to it] }
+            val values = entry.values
+            when {
+                seeded != null && seeded.fileKey != null -> {
+                    skip(entry, "the tag of seed ${entry.seedId} already has the entry ${seeded.fileKey}")
+                }
+
+                seeded != null && !seeded.blankSeed -> {
+                    tables.markExTag(seeded.id, entry.key, switchOff = false, now = now)
+                    counts = counts.copy(keyOnly = counts.keyOnly + 1)
+                }
+
+                seeded != null && values == null -> {
+                    tables.markExTag(seeded.id, entry.key, switchOff = true, now = now)
+                    counts = counts.copy(switchedOff = counts.switchedOff + 1)
+                }
+
+                seeded != null && values != null -> {
+                    tables.fillExTag(seeded.id, values, entry.enabled, entry.key, now)
+                    counts = counts.copy(filled = counts.filled + 1)
+                }
+
+                values == null -> {
+                    skip(entry, "student ${entry.studentId} has no tag of seed ${entry.seedId} to switch off")
+                }
+
+                else -> {
+                    tables.insertExTag(entry.studentId, values, entry.enabled, entry.seedId, entry.key, now)
+                    counts = counts.copy(added = counts.added + 1)
+                }
+            }
+        }
+        return counts
     }
 
     /** After the bosses: a season's `RaidId` becomes a boss key through `bosses.external_id`. */

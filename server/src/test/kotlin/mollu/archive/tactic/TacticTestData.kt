@@ -6,6 +6,7 @@ import mollu.archive.jooq.tables.references.GIMMICKS
 import mollu.archive.jooq.tables.references.SEASONS
 import mollu.archive.jooq.tables.references.SEASON_ARMOR_TYPES
 import mollu.archive.jooq.tables.references.STUDENTS
+import mollu.archive.jooq.tables.references.STUDENT_EX_TAGS
 import org.jooq.DSLContext
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
@@ -15,7 +16,8 @@ import java.time.ZoneOffset
  * rows. Expects empty base data and gimmick tables ([TacticDbTest] truncates them first).
  *
  * The spec 6.3 example is saved on a tactic for boss [ALPHA], total assault, outdoor, heavy,
- * insane, with no server tag and no season. Its gimmick 32 belongs to [ALPHA]; 33 to [BRAVO].
+ * insane, with no server tag and no season. Its gimmick 32 belongs to [ALPHA]; 33 to [BRAVO]. Three
+ * EX step tags (41 to 43) belong to two students; 42 is switched off.
  */
 object TacticTestData {
     const val STRIKER_9001 = 9001
@@ -67,6 +69,15 @@ object TacticTestData {
     /** [BRAVO]'s. */
     const val BRAVO_GIMMICK = 33L
 
+    /** [STRIKER_10001]'s EX step tag "1충전" (charge 1), enabled. */
+    const val EX_TAG_10001 = 41L
+
+    /** [STRIKER_10001]'s tag "꺼진 태그" (other), switched off. */
+    const val EX_TAG_10001_OFF = 42L
+
+    /** [SPECIAL_20001]'s tag "모드 진입" (mode, on), enabled. */
+    const val EX_TAG_20001 = 43L
+
     private val at: OffsetDateTime = OffsetDateTime.of(2026, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC)
 
     /** The seasons' numbers: `seasons.id` is `generated always`, so they come back from the insert. */
@@ -117,7 +128,36 @@ object TacticTestData {
         insertGimmick(dsl, ALPHA_GIMMICK, boss = ALPHA, category = "groggy_gauge", playerAction = true, active = false)
         insertGimmick(dsl, BRAVO_GIMMICK, boss = BRAVO, category = "hp_phase", playerAction = false, active = true)
 
+        insertExTag(dsl, EX_TAG_10001, STRIKER_10001, "1충전", "charge", number = 1, mode = null, enabled = true)
+        insertExTag(dsl, EX_TAG_10001_OFF, STRIKER_10001, "꺼진 태그", "other", number = null, mode = null, enabled = false)
+        insertExTag(dsl, EX_TAG_20001, SPECIAL_20001, "모드 진입", "mode", number = null, mode = "on", enabled = true)
+
         return Seasons(jpTotalAssault, globalGrandAssault, pairedGlobalTotalAssault)
+    }
+
+    private fun insertExTag(
+        dsl: DSLContext,
+        id: Long,
+        studentId: Int,
+        name: String,
+        mark: String,
+        number: Int?,
+        mode: String?,
+        enabled: Boolean,
+    ) {
+        dsl
+            .insertInto(STUDENT_EX_TAGS)
+            .set(STUDENT_EX_TAGS.ID, id)
+            .set(STUDENT_EX_TAGS.STUDENT_ID, studentId)
+            .set(STUDENT_EX_TAGS.NAME, name)
+            .set(STUDENT_EX_TAGS.MARK, mark)
+            .set(STUDENT_EX_TAGS.NUMBER, number?.toShort())
+            .set(STUDENT_EX_TAGS.MODE_STATE, mode)
+            .set(STUDENT_EX_TAGS.DISPLAY_ORDER, id.toInt())
+            .set(STUDENT_EX_TAGS.ENABLED, enabled)
+            .set(STUDENT_EX_TAGS.CREATED_AT, at)
+            .set(STUDENT_EX_TAGS.UPDATED_AT, at)
+            .execute()
     }
 
     private fun insertStudent(

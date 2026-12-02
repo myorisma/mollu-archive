@@ -19,7 +19,7 @@ class HealthApiTest {
             status { isOk() }
             jsonPath("$.app") { value("mollu-archive") }
             jsonPath("$.databaseConnected") { value(true) }
-            jsonPath("$.migrationVersion") { value("14") }
+            jsonPath("$.migrationVersion") { value("15") }
         }
     }
 }

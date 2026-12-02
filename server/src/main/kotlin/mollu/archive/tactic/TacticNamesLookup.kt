@@ -1,9 +1,12 @@
 package mollu.archive.tactic
 
 import mollu.archive.assets.AssetsProperties
+import mollu.archive.basedata.StudentExTag
 import mollu.archive.basedata.TacticRole
+import mollu.archive.basedata.exTags
 import mollu.archive.jooq.tables.references.GIMMICKS
 import mollu.archive.jooq.tables.references.STUDENTS
+import mollu.archive.jooq.tables.references.STUDENT_EX_TAGS
 import mollu.archive.tactic.document.Block
 import mollu.archive.tactic.document.Target
 import org.jooq.DSLContext
@@ -32,6 +35,9 @@ fun gimmickIdsOf(blocks: List<Block>): List<Long> =
             is Block.Custom -> null
         }
     }
+
+/** The EX step tags the `ex` blocks name. */
+fun exTagIdsOf(blocks: List<Block>): List<Long> = blocks.mapNotNull { (it as? Block.Ex)?.exTagId }
 
 /**
  * The student rows of [ids], in id order. Students gone from the source are kept (no
@@ -67,4 +73,13 @@ fun DSLContext.tacticGimmicks(ids: Set<Long>): List<TacticGimmick> {
         .where(GIMMICKS.ID.`in`(ids))
         .orderBy(GIMMICKS.ID.asc())
         .fetch { TacticGimmick(it.value1()!!, it.value2()!!, it.value3()!!, it.value4()!!) }
+}
+
+/**
+ * The EX step tags of [ids], by student, then display order, switched-off ones included: a tactic
+ * that uses one still shows its badge (spec 6.2, 8).
+ */
+fun DSLContext.tacticExTags(ids: Set<Long>): List<StudentExTag> {
+    if (ids.isEmpty()) return emptyList()
+    return exTags(STUDENT_EX_TAGS.ID.`in`(ids)).map { it.tag }
 }

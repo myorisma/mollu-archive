@@ -1653,6 +1653,10 @@
       "ExBlock" : {
         "type" : "object",
         "properties" : {
+          "exTagId" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
           "id" : {
             "type" : "string"
           },
@@ -2327,6 +2331,35 @@
           "$ref" : "#/components/schemas/DividerStep"
         } ]
       },
+      "StudentExTag" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "mark" : {
+            "type" : "string",
+            "enum" : [ "start", "charge", "mode", "designate", "buff", "summon", "strike", "other" ]
+          },
+          "modeState" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "on", "off", null ]
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "number" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "order" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "id", "mark", "name", "order" ]
+      },
       "StudentListResponse" : {
         "type" : "object",
         "properties" : {
@@ -2355,6 +2388,12 @@
           "defenseType" : {
             "type" : "string",
             "enum" : [ "light", "heavy", "special", "elastic", "composite" ]
+          },
+          "exTags" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StudentExTag"
+            }
           },
           "formNo" : {
             "type" : [ "integer", "null" ],
@@ -2385,7 +2424,7 @@
             "enum" : [ "dealer", "tanker", "healer", "supporter", "vehicle", null ]
           }
         },
-        "required" : [ "aliases", "attackType", "defenseType", "id", "name", "releasedGlobal", "releasedJp", "role" ]
+        "required" : [ "aliases", "attackType", "defenseType", "exTags", "id", "name", "releasedGlobal", "releasedJp", "role" ]
       },
       "StudentTarget" : {
         "type" : "object",
@@ -2512,6 +2551,12 @@
             "type" : [ "string", "null" ],
             "format" : "date-time"
           },
+          "exTags" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StudentExTag"
+            }
+          },
           "hidden" : {
             "type" : "boolean"
           },
@@ -2530,7 +2575,7 @@
             "enum" : [ "private", "link", "public" ]
           }
         },
-        "required" : [ "hidden", "publicId", "revision", "tactic", "visibility" ]
+        "required" : [ "exTags", "hidden", "publicId", "revision", "tactic", "visibility" ]
       },
       "TacticError" : {
         "type" : "object",
@@ -2540,7 +2585,7 @@
           },
           "reason" : {
             "type" : "string",
-            "enum" : [ "unknownKind", "unsupportedSchemaVersion", "unknownStudent", "unknownGimmick", "gimmickOfOtherBoss", "startSkillNotMember", "multipleAssists", "studentTwiceInParty", "studentInTwoParties", "tooManyStartSkills", "duplicateStartSkill", "unknownBoss", "contentNotForBoss", "terrainNotForBoss", "armorTypeNotBossArmor", "difficultyTooHigh", "bossNotReleased", "unknownSeason", "seasonMismatch", "seasonNotRepresentative", "tooLarge", "tooLong", "tooMany", "invalidVideoUrl", "invalidText", "numberOutOfRange", "invalidId", "duplicateId", "unknownProperty", "invalidValue", "duplicateProperty", "duplicateSlot", "invalidTimeRemaining", "publishConditionUnmet", "malformedJson" ]
+            "enum" : [ "unknownKind", "unsupportedSchemaVersion", "unknownStudent", "unknownGimmick", "gimmickOfOtherBoss", "unknownExTag", "startSkillNotMember", "multipleAssists", "studentTwiceInParty", "studentInTwoParties", "tooManyStartSkills", "duplicateStartSkill", "unknownBoss", "contentNotForBoss", "terrainNotForBoss", "armorTypeNotBossArmor", "difficultyTooHigh", "bossNotReleased", "unknownSeason", "seasonMismatch", "seasonNotRepresentative", "tooLarge", "tooLong", "tooMany", "invalidVideoUrl", "invalidText", "numberOutOfRange", "invalidId", "duplicateId", "unknownProperty", "invalidValue", "duplicateProperty", "duplicateSlot", "invalidTimeRemaining", "publishConditionUnmet", "malformedJson" ]
           }
         },
         "required" : [ "path", "reason" ]
@@ -2615,6 +2660,12 @@
             "type" : "string",
             "enum" : [ "normal", "hard", "very_hard", "hardcore", "extreme", "insane", "torment", "lunatic" ]
           },
+          "exTags" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StudentExTag"
+            }
+          },
           "firstCard" : {
             "oneOf" : [ {
               "$ref" : "#/components/schemas/TacticListCard"
@@ -2659,7 +2710,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "armorType", "author", "boss", "content", "difficulty", "gimmicks", "likeCount", "members", "publicId", "students", "terrain", "title" ]
+        "required" : [ "armorType", "author", "boss", "content", "difficulty", "exTags", "gimmicks", "likeCount", "members", "publicId", "students", "terrain", "title" ]
       },
       "TacticListMember" : {
         "type" : "object",
@@ -2747,6 +2798,12 @@
             "type" : "string",
             "format" : "date-time"
           },
+          "exTags" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StudentExTag"
+            }
+          },
           "forkedFrom" : {
             "oneOf" : [ {
               "$ref" : "#/components/schemas/TacticForkedFrom"
@@ -2808,7 +2865,7 @@
             "enum" : [ "private", "link", "public" ]
           }
         },
-        "required" : [ "author", "bookmarked", "boss", "createdAt", "gimmicks", "hidden", "isFork", "likeCount", "liked", "mine", "publicId", "students", "tactic", "updatedAt", "visibility" ]
+        "required" : [ "author", "bookmarked", "boss", "createdAt", "exTags", "gimmicks", "hidden", "isFork", "likeCount", "liked", "mine", "publicId", "students", "tactic", "updatedAt", "visibility" ]
       },
       "TacticSeason" : {
         "type" : "object",
