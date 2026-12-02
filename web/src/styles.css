@@ -161,7 +161,7 @@
   --space-7: 3rem;
   --space-8: 4rem;
 
-  /* direction.md 4.1. The pill is for student chips only. */
+  /* direction.md 4.1. Buttons and chips are round rects, not pills: --radius-s up to 32px high, --radius-m above. */
   --radius-s: 4px;
   --radius-m: 8px;
   --radius-pill: 999px;
@@ -391,7 +391,7 @@ input {
 }
 
 /*
- * A 40px pill on paper inside a 1px --line edge (decoration, so no 3:1 is needed). The same height
+ * A 40px round rect (8px) on paper inside a 1px --line edge (decoration, so no 3:1 is needed). The same height
  * with a face or with the name alone: a chip whose image is missing or failed looks like any other,
  * and the list does not move when an image comes or fails. 12px at both ends; a face takes the left
  * end to 4px (direction.md 5.5).
@@ -404,7 +404,7 @@ input {
   min-height: 2.5rem;
   padding: 0 var(--space-3);
   border: 1px solid var(--line);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-m);
   background: var(--paper);
   color: var(--ink);
   font-size: var(--size-xs);
@@ -837,7 +837,7 @@ input {
   clip-path: polygon(0 0, 100% 0, calc(100% - 0.6875rem) 100%, 0 100%);
 }
 
-/* "이름 보기": a 40px pill like a view chip in a 44px button (direction.md 4.2). Pressed, the
+/* "이름 보기": a 40px round rect like a view chip in a 44px button (direction.md 4.2). Pressed, the
    names show: --mist under it and a check mark before the words, so not by color alone. */
 .name-toggle {
   display: inline-flex;
@@ -858,7 +858,7 @@ input {
   min-height: 2.5rem;
   padding: 0 var(--space-3);
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-m);
   background: var(--paper);
   font-size: var(--size-xs);
   font-weight: 700;
@@ -4296,7 +4296,7 @@ a.primary-button:hover {
   margin: var(--space-2) 0 0;
 }
 
-/* The picked students above the box: 44px pills, 2px --ink, --mist, a press takes one out. */
+/* The picked students above the box: 44px round rects, 2px --ink, --mist, a press takes one out. */
 .picker-picked {
   margin: 0 0 var(--space-3);
 }
@@ -4324,7 +4324,7 @@ a.primary-button:hover {
   min-height: 2.75rem;
   padding: 0 var(--space-3) 0 6px;
   border: 2px solid var(--ink);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-m);
   background: var(--mist);
   color: var(--ink);
   font: inherit;
@@ -4389,7 +4389,7 @@ a.primary-button:hover {
   background: none;
 }
 
-/* The row's state: a 28px pill to see, not a button of its own; the whole row is the press. */
+/* The row's state: a 28px round rect (4px) to see, not a button of its own; the whole row is the press. */
 .picker-row-state {
   display: inline-flex;
   flex: none;
@@ -4399,7 +4399,7 @@ a.primary-button:hover {
   margin-inline-start: auto;
   padding: 0 var(--space-3);
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-s);
   font-size: var(--size-xs);
   font-weight: 700;
   white-space: nowrap;
@@ -5080,11 +5080,21 @@ a.primary-button:hover {
   font-weight: 700;
 }
 
+/*
+ * A row of boxes. On a narrow screen it wraps into rows instead of running past the edge: the
+ * boxes sit 1px apart on the --line-strong ground, so the dividers are the gaps, and a box grows to
+ * fill its row.
+ */
 .segments {
   display: inline-flex;
+  flex-wrap: wrap;
+  gap: 1px;
+  max-width: 100%;
+  box-sizing: border-box;
   overflow: hidden;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-s);
+  background: var(--line-strong);
 }
 
 .segment {
@@ -5099,10 +5109,22 @@ a.primary-button:hover {
   font-size: var(--size-xs);
   font-weight: 700;
   cursor: pointer;
+  flex: 1 1 auto;
+  justify-content: center;
 }
 
-.segment + .segment {
-  border-left: 1px solid var(--line-strong);
+/* Forced colors take the ground away; the dividers keep theirs as CanvasText, and so does the
+   edge, which forced-color-adjust: none would otherwise leave in --line-strong. */
+@media (forced-colors: active) {
+  .segments {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+    background: CanvasText;
+  }
+
+  .segment {
+    forced-color-adjust: auto;
+  }
 }
 
 .segment.is-on {
@@ -5938,7 +5960,7 @@ a.tool-button {
   background-color: var(--mist);
 }
 
-/* A row of students: the 6.5rem name, then the pills and the note. */
+/* A row of students: the 6.5rem name, then the chips and the note. */
 .filter-section {
   display: grid;
   grid-template-columns: 6.5rem minmax(0, 1fr);
@@ -5976,14 +5998,14 @@ a.tool-button {
   line-height: 1.5;
 }
 
-/* A picked student: a 44px pill around the chip's face and name, the grade box and the "×". */
+/* A picked student: a 44px round rect around the chip's face and name, the grade box and the "×". */
 .picked {
   display: inline-flex;
   align-items: center;
   max-width: 100%;
   min-height: 2.75rem;
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-m);
   background: var(--paper);
 }
 
@@ -6017,7 +6039,7 @@ a.tool-button {
   height: 2.75rem;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-m);
   background: none;
   color: var(--ink-muted);
   font-size: var(--size-md);
@@ -6087,7 +6109,7 @@ a.tool-button {
   grid-column: 1 / -1;
 }
 
-/* The picked conditions while the panel is folded: 36px pills with a 36px "×". */
+/* The picked conditions while the panel is folded: 36px round rects with a 36px "×". */
 .filter-summary {
   display: flex;
   flex-wrap: wrap;
@@ -6104,7 +6126,7 @@ a.tool-button {
   min-height: 2.25rem;
   padding-inline-start: var(--space-3);
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-m);
   background: var(--paper);
   color: var(--ink);
   font-size: var(--size-2xs);

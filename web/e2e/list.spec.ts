@@ -381,6 +381,16 @@ test('the home, the list and the bookmarks fit 1280, 1024 and 390px in both them
         await shot(each, `${theme}-list-${width}-folded`);
         await fold.locator('summary').click();
         await expect(each.getByRole('combobox', { name: '보스' })).toBeVisible();
+        // A row of boxes wraps instead of running under its own clipped edge.
+        const cut = await each.locator('.filter-fold .segments').evaluateAll((rows) =>
+          rows.flatMap((row) => {
+            const edge = row.getBoundingClientRect();
+            return [...row.querySelectorAll('.segment')]
+              .filter((box) => box.getBoundingClientRect().right > edge.right + 0.5)
+              .map((box) => box.textContent ?? '');
+          }),
+        );
+        expect(cut, `boxes past their row, ${at}`).toEqual([]);
       }
       await expectFits(each, width, `the list, ${at}`);
       await shot(each, `${theme}-list-${width}`);
