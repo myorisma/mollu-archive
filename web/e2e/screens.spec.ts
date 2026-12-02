@@ -474,7 +474,7 @@ test("the editor's screens", async ({ context }, testInfo) => {
 
       // The composition window of a tactic with no student: the window only.
       await openEditor(page, empty);
-      await expect(page.getByRole('dialog', { name: '1파티 편성' })).toBeVisible();
+      await expect(page.getByRole('dialog', { name: '파티1 편성' })).toBeVisible();
       await shoot(page, variant, 'member-editor-compose', testInfo, false);
 
       await openEditor(page, publicId);

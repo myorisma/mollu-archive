@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { TacticContent } from '../../api';
 import { editResponse } from '../../testing/editorFixtures';
 import { EXAMPLE } from '../../testing/tacticFixtures';
-import { draftOf, openingState, readDraft } from './draftReader';
+import { draftOf, openingState, readDraft, startingContent } from './draftReader';
 
 // Plan step 9, section 6, test 5: which drafts the editor opens.
 
@@ -22,6 +22,26 @@ function changed(value: unknown, path: (string | number)[], item: unknown): unkn
   else copy[key] = item;
   return copy;
 }
+
+// Plan 3.2d: a new tactic's first party has the default name from the start.
+describe('startingContent', () => {
+  const parties = (value: TacticContent) => value.document.parties;
+  const empty = { members: [], startSkills: [], steps: [] };
+  const withParties = (list: TacticContent['document']['parties']) =>
+    content({ document: { schemaVersion: 1, parties: list } });
+
+  it('gives a tactic with no party one named "파티1"', () => {
+    expect(parties(startingContent(withParties([])))).toEqual([{ name: '파티1', ...empty }]);
+  });
+
+  it('names a new tactic’s one empty party, and leaves any other alone', () => {
+    expect(parties(startingContent(withParties([{ ...empty }])))[0].name).toBe('파티1');
+    const named = withParties([{ name: '보스 앞', ...empty }]);
+    expect(startingContent(named)).toBe(named);
+    const example = content();
+    expect(startingContent(example)).toBe(example);
+  });
+});
 
 describe('readDraft', () => {
   it('reads the editor’s own draft of the example', () => {

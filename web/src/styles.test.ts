@@ -333,7 +333,7 @@ describe('the type', () => {
       '.rail-button: var(--size-2xs)',
       '.video-note: var(--size-2xs)',
       '.slot-spec: var(--size-2xs)',
-      '.spec-dialog .field-error, .spec-why: var(--size-2xs)',
+      '.growth-error: var(--size-2xs)',
       '.palette-note: var(--size-2xs)',
       '.mine-tag: var(--size-2xs)',
       // The list's notes under its rows, the grade box in a pill and a phone's picked conditions

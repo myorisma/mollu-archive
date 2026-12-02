@@ -101,8 +101,8 @@ describe('the pickers', () => {
   });
 
   it("turn off in the own-student picker another party's own student, naming that party", () => {
-    expect(ownPickReason(tactic, 0, 4)).toBe('2파티에 있습니다.');
-    expect(ownPickReason(tactic, 1, 1)).toBe('1파티에 있습니다.');
+    expect(ownPickReason(tactic, 0, 4)).toBe('파티2에 있습니다.');
+    expect(ownPickReason(tactic, 1, 1)).toBe('파티1에 있습니다.');
     const named = doc({ ...tactic.parties[0], name: '보스 파티' }, tactic.parties[1]);
     expect(ownPickReason(named, 1, 2)).toBe('보스 파티에 있습니다.');
   });

@@ -61,7 +61,7 @@ function single(
 ) {
   render(
     <StudentPicker
-      title="1파티 스트라이커 고르기"
+      title="파티1 스트라이커 고르기"
       choices={choices}
       toNamed={toNamed}
       onPick={onPick}
@@ -109,7 +109,7 @@ function Opened() {
       </button>
       {open && (
         <StudentPicker
-          title="1파티 스트라이커 고르기"
+          title="파티1 스트라이커 고르기"
           choices={STUDENTS.map((each) => ({ student: each }))}
           toNamed={toNamed}
           onPick={() => setOpen(false)}
@@ -262,19 +262,19 @@ describe('StudentPicker', () => {
     // The party place: 시로코 is in this party, 시로코(수영복) in party 2, 하나코 may be picked.
     const onPick = single(vi.fn(), [
       { student: STUDENTS[0], off: '이 파티에 있습니다.' },
-      { student: STUDENTS[1], off: '2파티에 있습니다.' },
+      { student: STUDENTS[1], off: '파티2에 있습니다.' },
       { student: STUDENTS[3] },
     ]);
     type('코');
     expect(optionNames()).toEqual([
       '시로코이 파티에 있습니다.',
-      '시로코(수영복)2파티에 있습니다.',
+      '시로코(수영복)파티2에 있습니다.',
       '하나코고르기',
     ]);
     expect(activeOption()?.getAttribute('aria-disabled')).toBe('true');
     fireEvent.keyDown(box(), { key: 'Enter' });
     fireEvent.keyDown(box(), { key: 'ArrowDown' });
-    expect(activeOption()?.textContent).toBe('시로코(수영복)2파티에 있습니다.');
+    expect(activeOption()?.textContent).toBe('시로코(수영복)파티2에 있습니다.');
     fireEvent.keyDown(box(), { key: 'Enter' });
     expect(onPick).not.toHaveBeenCalled();
     fireEvent.keyDown(box(), { key: 'ArrowDown' });

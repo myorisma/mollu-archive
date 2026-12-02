@@ -5,6 +5,7 @@ import { StudentName } from '../StudentName';
 
 /** The columns after the student's, in order; [order] names the parts of a joined one. */
 const COLUMNS: readonly { key: keyof SpecRow; head: string; order?: string }[] = [
+  { key: 'level', head: 'Lv' },
   { key: 'star', head: '성급' },
   { key: 'weapon', head: '전용무기' },
   { key: 'skills', head: '스킬', order: 'EX/기본/강화/서브' },

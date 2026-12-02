@@ -385,7 +385,7 @@ test('pressing anywhere on a card marks it alone', async ({ page }) => {
 test('the party tabs answer the arrow keys', async ({ page }) => {
   await openTactic(page, READ_TWO_PARTIES_ID);
   const tabs = page.getByRole('tablist', { name: '파티' }).getByRole('tab');
-  await expect(tabs).toHaveText(['앞 파티', '2파티']);
+  await expect(tabs).toHaveText(['앞 파티', '파티2']);
   const [front, second] = [tabs.nth(0), tabs.nth(1)];
   const frontCard = page.locator('#card-s1');
   const secondCard = page.locator('#card-s3');

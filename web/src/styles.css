@@ -3354,8 +3354,8 @@ a.primary-button:hover {
   width: min(52rem, calc(100vw - 2rem));
 }
 
-/* A filled slot's face and name open the spec window (direction.md 5.8 "스펙 창"): a button that
-   fills the pill but for "×". While the window is open the pill looks like a picked chip. */
+/* A filled slot's face and name, which fill the pill but for "×". The spec is typed in the growth
+   table (direction.md 5.8 "성장 표"). */
 .slot-open {
   display: inline-flex;
   align-items: center;
@@ -3363,28 +3363,15 @@ a.primary-button:hover {
   min-height: calc(2.75rem - 2px);
   padding: 0;
   border: none;
-  border-radius: var(--radius-pill);
   background: none;
   color: inherit;
   font: inherit;
   text-align: start;
-  cursor: pointer;
 }
 
 /* A filled slot's 32px face 6px from its edge, as a control chip's (direction.md 5.5, 5.8). */
 .slot.is-member {
   padding-inline-start: 6px;
-}
-
-.slot.is-member:has(.slot-open:hover) {
-  background: var(--fog);
-}
-
-/* 1px less padding each side for the 2px edge, so the pill keeps its width. */
-.slot.is-member.is-open {
-  padding: 0 3px 0 5px;
-  border: 2px solid var(--ink);
-  background: var(--mist);
 }
 
 .slot-open-text {
@@ -3404,77 +3391,227 @@ a.primary-button:hover {
   font-weight: 500;
 }
 
-/* The spec window: five groups parted by dotted lines. */
-.spec-title {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.spec-group {
+/*
+ * The growth table under a party's slots (direction.md 5.8 "성장 표"): a row for each member, the
+ * column groups parted by a 2px --line-strong line. Only the table scrolls sideways, in a box that
+ * takes the focus, and the student column stays at the left while it does.
+ */
+.growth {
   min-width: 0;
   margin: var(--space-4) 0 0;
-  padding: var(--space-3) 0 0;
-  border: 0;
-  border-top: 2px dotted var(--line);
 }
 
-/* A legend sits on its fieldset's top border: floated, it goes under the line like any block. */
-.spec-group > legend {
-  float: left;
-  width: 100%;
-  margin-bottom: var(--space-2);
-  padding: 0;
+.growth-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  margin: 0 0 var(--space-2);
+}
+
+.growth-title h3 {
+  margin: 0;
   color: var(--ink);
   font-size: var(--size-sm);
   font-weight: 700;
 }
 
-.spec-row {
-  display: flex;
-  flex-wrap: wrap;
-  clear: both;
-  align-items: flex-start;
-  gap: var(--space-3) var(--space-4);
+.growth-hint,
+.growth-note {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
 }
 
-/* The legends of the picked values stand as tall as the labels of the typed ones beside them. */
-.spec-row legend {
+.growth-note {
+  margin: var(--space-2) 0 0;
+}
+
+.growth-scroll {
+  position: relative;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+}
+
+.growth-table {
+  min-width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-variant-numeric: tabular-nums;
   line-height: 1.2;
+  white-space: nowrap;
 }
 
-.spec-full {
-  flex-basis: 100%;
+/* Each cell has a line on its left and, under the heads, on its top: the box closes the rest. */
+.growth-table thead th,
+.growth-table tbody th,
+.growth-table tbody td {
+  padding: 0;
+  border-left: 1px solid var(--line);
+  background: var(--paper);
+  text-align: center;
+  vertical-align: middle;
 }
 
-.spec-number {
-  align-content: start;
+.growth-table tbody th,
+.growth-table tbody td {
+  border-top: 1px solid var(--line);
 }
 
-.field.spec-number input {
-  width: 5.5rem;
+.growth-table thead th {
+  height: 1.75rem;
+  padding: 0 var(--space-2);
+  background: var(--fog);
+  font-weight: 700;
 }
 
-.spec-range {
+.growth-table thead tr + tr th {
+  border-top: 1px solid var(--line);
   color: var(--ink-muted);
   font-weight: 500;
 }
 
-.field.spec-number input[aria-disabled="true"] {
+.growth-table .growth-group {
+  border-left: 2px solid var(--line-strong);
+}
+
+/* The student column stays at the left while the table scrolls. */
+.growth-table .growth-who {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  padding: 0 var(--space-3) 0 var(--space-2);
+  border-left: 0;
+  box-shadow: 2px 0 0 var(--line-strong);
+  text-align: start;
+}
+
+.growth-who-in {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.75rem;
+  font-size: var(--size-sm);
+  font-weight: 700;
+}
+
+.growth-assist {
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-s);
+  background: var(--mist);
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+/* A cell: a 32px number field (or the star's select) in a 44px row; empty is "not written". */
+.growth-input,
+.growth-star {
+  box-sizing: border-box;
+  height: 2rem;
+  margin: 6px var(--space-1);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--size-sm);
+}
+
+.growth-input {
+  width: 2.75rem;
+  padding: 0 var(--space-1);
+  text-align: center;
+}
+
+.growth-star {
+  width: 7rem;
+  padding: 0 var(--space-1);
+}
+
+.growth-input::placeholder {
+  color: var(--ink-muted);
+  opacity: 1;
+}
+
+.growth-input[aria-invalid="true"],
+.growth-star[aria-invalid="true"] {
+  border: 2px solid var(--error);
+}
+
+/* An off cell (5성부터, no unique item, equipment from the front): dashed, still focusable. */
+.growth-input[aria-disabled="true"] {
   border: 1.5px dashed var(--line-off);
   background: none;
+  color: var(--ink-muted);
   cursor: not-allowed;
 }
 
-.spec-dialog .field-error,
-.spec-why {
-  max-width: 11rem;
-  margin: 0;
-  font-size: var(--size-2xs);
+.growth-input[aria-disabled="true"][aria-invalid="true"] {
+  border-color: var(--error);
 }
 
-.spec-why {
-  color: var(--ink-muted);
+.growth-error {
+  display: block;
+  max-width: 7rem;
+  margin: 0 auto var(--space-1);
+  font-size: var(--size-2xs);
+  line-height: 1.3;
+  white-space: normal;
+}
+
+/* "퍼펙트": a small tool at the row's end, a round rect (direction.md 4.1). */
+.growth-table .growth-end {
+  padding: 0 var(--space-2);
+}
+
+.growth-perfect {
+  min-height: 2rem;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--ink);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--size-xs);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.growth-perfect:hover {
+  background: var(--fog);
+}
+
+/* The status line of "퍼펙트" and the clearings, with "되돌리기" for a while. */
+.growth-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  padding: var(--space-1) var(--space-3);
+  border-left: 4px solid var(--sky-press);
+  border-radius: var(--radius-s);
+  background: var(--mist);
+  color: var(--ink);
+  font-size: var(--size-sm);
+}
+
+/* Kept in the page while empty, so that the first message is heard: no box until then. */
+.growth-status.is-empty {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+@media (forced-colors: active) {
+  .growth-input[aria-disabled="true"] {
+    border-color: GrayText;
+    color: GrayText;
+  }
 }
 
 /* The pickers: the search on top, the chips wrapping under it. */

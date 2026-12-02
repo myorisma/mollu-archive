@@ -1,5 +1,5 @@
 import { createContext, use } from 'react';
-import type { Gimmick, Slot, Student, TacticContent } from '../../api';
+import type { Gimmick, Student, TacticContent } from '../../api';
 import type { FieldError } from '../../tactic/editor/fieldErrors';
 import type { EditorField } from '../../tactic/editor/reasons';
 import type { TacticNames } from '../../tactic/names';
@@ -30,10 +30,6 @@ export type EditorApi = {
   announce: (text: string) => void;
   /** Moves the focus, after the next render, to the element with data-focus=[key]. */
   focusLater: (key: string) => void;
-  /** The student whose spec window is open. */
-  spec: { party: number; slot: Slot } | null;
-  /** Opens the spec window of the student in [slot] (direction.md 5.8 "스펙 창"). */
-  openSpec: (party: number, slot: Slot) => void;
 };
 
 export const EditorContext = createContext<EditorApi | null>(null);

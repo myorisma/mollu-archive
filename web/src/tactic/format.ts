@@ -77,9 +77,14 @@ export function startHpText(hp: StartHp): string {
   return hp.unit === 'man' ? `${value}만` : `${value}줄`;
 }
 
-/** The party's own name, or its place: the first party without one is "1파티". */
+/** A party's default name by its place: the first party is "파티1" (plan 3.2d). */
+export function defaultPartyName(index: number): string {
+  return `파티${index + 1}`;
+}
+
+/** The party's own name, or its default name for one with none (or an empty one). */
 export function partyName(party: Pick<Party, 'name'>, index: number): string {
-  return party.name ?? `${index + 1}파티`;
+  return party.name || defaultPartyName(index);
 }
 
 const DATE = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'long', timeZone: 'Asia/Seoul' });

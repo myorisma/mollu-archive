@@ -17,6 +17,7 @@ import type {
   Terrain,
   Timing,
 } from '../../api';
+import { defaultPartyName } from '../format';
 import { TACTIC_LIMITS } from '../limits';
 import { readSpec, type SpecPath } from '../spec';
 
@@ -122,35 +123,69 @@ function updateBlock(
 
 // ---- parties ----
 
-/** A party with no name, no members and no steps at the end; nothing past [TACTIC_LIMITS.PARTIES]. */
+/**
+ * A party at the end with its default name "파티N" written in (plan 3.2d), no members and no steps;
+ * nothing past [TACTIC_LIMITS.PARTIES].
+ */
 export function addParty(content: TacticContent): TacticContent {
   const { parties } = content.document;
   if (parties.length >= TACTIC_LIMITS.PARTIES) return content;
-  return withDocumentParties(content, [...parties, { members: [], startSkills: [], steps: [] }]);
+  return withDocumentParties(content, [
+    ...parties,
+    { name: defaultPartyName(parties.length), members: [], startSkills: [], steps: [] },
+  ]);
 }
 
-/** Removes the party with its steps and blocks. */
-export function removeParty(content: TacticContent, index: number): TacticContent {
-  const { parties } = content.document;
-  if (index < 0 || index >= parties.length) return content;
-  return withDocumentParties(
-    content,
-    parties.filter((_, at) => at !== index),
+/**
+ * The parties in their new places, [from] giving each one's place before. A name nobody changed,
+ * which is exactly the default name of its place before, follows its new place; any other name
+ * stays (plan 3.2d).
+ */
+function renumbered(parties: readonly Party[], from: readonly number[]): Party[] {
+  return parties.map((party, at) =>
+    party.name === defaultPartyName(from[at]) && from[at] !== at
+      ? { ...party, name: defaultPartyName(at) }
+      : party,
   );
 }
 
-/** The party's name; an empty one is no name, and the screen shows "N파티" (spec 6.3). */
+/** Removes the party with its steps and blocks; the default names after it move up. */
+export function removeParty(content: TacticContent, index: number): TacticContent {
+  const { parties } = content.document;
+  if (index < 0 || index >= parties.length) return content;
+  const kept = parties.flatMap((party, at) => (at === index ? [] : [{ party, at }]));
+  return withDocumentParties(
+    content,
+    renumbered(
+      kept.map(({ party }) => party),
+      kept.map(({ at }) => at),
+    ),
+  );
+}
+
+/** The party's name; an empty one is no name, and the screen shows "파티N" (spec 6.3). */
 export function renameParty(content: TacticContent, index: number, name: string): TacticContent {
   return updateParty(content, index, (party) =>
     name === '' ? without(party, 'name') : { ...party, name },
   );
 }
 
+/** Moves a party; the default names follow the new places, as in [removeParty]. */
 export function moveParty(content: TacticContent, from: number, to: number): TacticContent {
-  const parties = moved(content.document.parties, from, to);
-  return parties === content.document.parties
-    ? content
-    : withDocumentParties(content, [...parties]);
+  const { parties } = content.document;
+  const places = moved(
+    parties.map((_, at) => at),
+    from,
+    to,
+  );
+  if (places.every((place, at) => place === at)) return content;
+  return withDocumentParties(
+    content,
+    renumbered(
+      places.map((place) => parties[place]),
+      places,
+    ),
+  );
 }
 
 // ---- members ----
@@ -274,11 +309,32 @@ export function setSpec(
   });
 }
 
-/** "스펙 모두 지우기": the member with no spec. */
-export function clearSpec(content: TacticContent, index: number, slot: Slot): TacticContent {
-  return updateMember(content, index, slot, (member) =>
-    member.spec == null ? member : without(member, 'spec'),
-  );
+/** Several values of one member's spec at once, in their order, as [setSpec] puts each. */
+export function setSpecValues(
+  content: TacticContent,
+  index: number,
+  slot: Slot,
+  values: readonly (readonly [SpecPath, number | null])[],
+): TacticContent {
+  return values.reduce((now, [path, value]) => setSpec(now, index, slot, path, value), content);
+}
+
+/**
+ * A member's whole spec at once, or none for null: the growth table's one-row change, which
+ * "퍼펙트" and its undo use (plan 3.4, 3.6). An empty spec is left out, as [setSpec] does.
+ */
+export function setMemberSpec(
+  content: TacticContent,
+  index: number,
+  slot: Slot,
+  spec: MemberSpec | null | undefined,
+): TacticContent {
+  return updateMember(content, index, slot, (member) => {
+    if (sameContent(member.spec ?? null, spec ?? null)) return member;
+    return spec == null || Object.keys(spec).length === 0
+      ? without(member, 'spec')
+      : { ...member, spec };
+  });
 }
 
 /** The start order as the editor's five slots give it, no more than [TACTIC_LIMITS.START_SKILLS]. */

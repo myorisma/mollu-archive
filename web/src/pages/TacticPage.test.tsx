@@ -245,7 +245,7 @@ describe('the address of the read screen', () => {
     const router = openAt();
 
     fireEvent.click(await screen.findByRole('button', { name: '코스트 3' }));
-    fireEvent.click(screen.getByRole('tab', { name: '2파티' }));
+    fireEvent.click(screen.getByRole('tab', { name: '파티2' }));
     fireEvent.click(screen.getByRole('button', { name: '시점 없음' }));
     fireEvent.click(screen.getByRole('tab', { name: '앞 파티' }));
     expect(screen.getByRole('button', { name: '코스트 3' }).getAttribute('aria-pressed')).toBe(
@@ -284,7 +284,7 @@ describe('the address of the read screen', () => {
     });
     openAt(`/tactics/${ID}?party=2#card-s2`);
 
-    const first = await screen.findByRole('tab', { name: '1파티' });
+    const first = await screen.findByRole('tab', { name: '파티1' });
     expect(first.getAttribute('aria-selected')).toBe('true');
     expect(document.querySelectorAll('.tactic-card.is-pressed')).toHaveLength(0);
   });

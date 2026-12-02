@@ -191,13 +191,13 @@ describe('the parties', () => {
   it('show the chosen one and hide the others, named by place when they have no name', () => {
     const { container } = render(<View document={readFixture('read-two-parties')} />);
 
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['앞 파티', '2파티']);
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['앞 파티', '파티2']);
     const panels = [...container.querySelectorAll('[role="tabpanel"]')];
     expect(panels.map((panel) => panel.id)).toEqual(['party-panel-1', 'party-panel-2']);
     expect(panels.map((panel) => panel.hasAttribute('hidden'))).toEqual([false, true]);
     expect(panels[1].getAttribute('aria-labelledby')).toBe('party-tab-2');
 
-    fireEvent.click(screen.getByRole('tab', { name: '2파티' }));
+    fireEvent.click(screen.getByRole('tab', { name: '파티2' }));
     expect(panels.map((panel) => panel.hasAttribute('hidden'))).toEqual([true, false]);
     // The second party has no start health and no start skill: those lines are left out.
     expect(panels[1].querySelector('.start-hp')).toBeNull();
@@ -227,7 +227,7 @@ describe('the pressed card', () => {
     render(<View document={readFixture('read-two-parties')} />);
 
     fireEvent.click(card('남은 시간 2분 59.25초, 02:59.250'));
-    fireEvent.click(screen.getByRole('tab', { name: '2파티' }));
+    fireEvent.click(screen.getByRole('tab', { name: '파티2' }));
     fireEvent.click(card('시점 없음'));
     expect(pressedCards()).toEqual(['card-s3']);
 
@@ -324,6 +324,7 @@ describe('the members’ specs', () => {
     expect(rows).toEqual([
       [
         '학생',
+        'Lv',
         '성급',
         '전용무기',
         '스킬 EX/기본/강화/서브',
@@ -332,8 +333,8 @@ describe('the members’ specs', () => {
         '인연',
         '능력 개방 체력/공격/치유',
       ],
-      ['시험학생일', '5성', '3성', '5/10/—/—', '—없음', '—없음', '—없음', '—없음'],
-      ['시험학생이(수영복)', ...Array(7).fill('—없음')],
+      ['시험학생일', '—없음', '5성', '3성', '5/10/—/—', '—없음', '—없음', '—없음', '—없음'],
+      ['시험학생이(수영복)', ...Array(8).fill('—없음')],
     ]);
   });
 

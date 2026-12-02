@@ -9,7 +9,6 @@ import {
   setStartHp,
   setStartSkills,
 } from '../../tactic/editor/edit';
-import type { FieldError } from '../../tactic/editor/fieldErrors';
 import type { EditorField } from '../../tactic/editor/reasons';
 import {
   assistBlocked,
@@ -17,7 +16,7 @@ import {
   ownPickReason,
   startSkillChoices,
 } from '../../tactic/editor/rules';
-import { partyName } from '../../tactic/format';
+import { defaultPartyName, partyName } from '../../tactic/format';
 import { TACTIC_LIMITS } from '../../tactic/limits';
 import { specSummary } from '../../tactic/spec';
 import { RoleName } from '../GameIcons';
@@ -25,15 +24,13 @@ import { StudentFace, useFace } from '../StudentFace';
 import { StudentName } from '../StudentName';
 import { ChipPicker } from './ChipPicker';
 import { errorsAt, FieldErrors, useEditor } from './EditorContext';
+import { GrowthTable } from './GrowthTable';
 import { type PickChoice, StudentPicker } from './StudentPicker';
 
 const STRIKERS: readonly Slot[] = ['striker1', 'striker2', 'striker3', 'striker4'];
 const SPECIALS: readonly Slot[] = ['special1', 'special2'];
 
 const ROLE_WORDS = { striker: '스트라이커', special: '스페셜' } as const;
-
-/** The data-focus key of a filled slot's button that opens the spec window. */
-export const specFocus = (party: number, slot: Slot) => `spec-${party}-${slot}`;
 
 /** The data-focus key of a slot: its remove button when filled, its pick button when empty. */
 export const slotFocus = (party: number, slot: Slot) => `slot-${party}-${slot}`;
@@ -48,9 +45,19 @@ type Picking =
  * One party's setup (plan step 8, sections 3.5 and 4.8; direction.md 5.8 "파티 판"): its name, the
  * striker and special lines of slots, the assist, the start order in its two parts and the start
  * health. An empty slot opens the own-student picker, which leaves out the students the rules
- * would refuse there; the assist has its own picker. A broken rule shows under its line.
+ * would refuse there; the assist has its own picker. A broken rule shows under its line. With
+ * [growth], the party's growth table follows the lines (direction.md 5.8 "성장 표"), where the
+ * specs are typed and their errors show.
  */
-export function PartySetup({ index, onRemove }: { index: number; onRemove?: () => void }) {
+export function PartySetup({
+  index,
+  onRemove,
+  growth = false,
+}: {
+  index: number;
+  onRemove?: () => void;
+  growth?: boolean;
+}) {
   const { content, edit, names, students, errors, announce, focusLater } = useEditor();
   const party = content.document.parties[index];
   const [picking, setPicking] = useState<Picking>(null);
@@ -68,17 +75,9 @@ export function PartySetup({ index, onRemove }: { index: number; onRemove?: () =
   const errorsOf = (matches: (field: EditorField) => boolean) => errorsAt(errors, matches);
   const inLine = (field: EditorField, slots: readonly Slot[]) =>
     field.area === 'member' && field.party === index && slots.includes(field.slot);
+  // A spec value's error shows at its cell in the growth table.
   const lineErrors = (slots: readonly Slot[]) =>
     errorsOf((field) => inLine(field, slots) && !isSpec(field));
-  // A spec value's field is in the student's window, so its line says whose it is.
-  const specErrors = (slots: readonly Slot[]) => {
-    const texts = errors.flatMap(({ field, text }: FieldError) => {
-      if (field?.area !== 'member' || !isSpec(field) || !inLine(field, slots)) return [];
-      const member = party.members.find((each) => each.slot === field.slot);
-      return member ? [`${names.student(member.studentId).label} 스펙: ${text}`] : [];
-    });
-    return [...new Set(texts)];
-  };
   const partyErrors = (which: 'name' | 'members' | 'startHp') =>
     errorsOf((field) => field.area === 'party' && field.party === index && field.field === which);
 
@@ -208,9 +207,6 @@ export function PartySetup({ index, onRemove }: { index: number; onRemove?: () =
           })}
         </ul>
         <FieldErrors texts={lineErrors(slots)} />
-        <div className="spec-line-errors">
-          <FieldErrors texts={specErrors(slots)} />
-        </div>
       </div>
     );
   };
@@ -224,7 +220,7 @@ export function PartySetup({ index, onRemove }: { index: number; onRemove?: () =
             className="party-name-input"
             id={nameId}
             value={party.name ?? ''}
-            placeholder={`${index + 1}파티`}
+            placeholder={defaultPartyName(index)}
             maxLength={TACTIC_LIMITS.PARTY_NAME * 2}
             onChange={(event) => edit((now) => renameParty(now, index, event.target.value))}
           />
@@ -256,6 +252,7 @@ export function PartySetup({ index, onRemove }: { index: number; onRemove?: () =
           조력자는 역할에 맞는 줄(스트라이커·스페셜)의 빈 자리에 들어갑니다.
         </span>
       </div>
+      {growth && <GrowthTable index={index} />}
       <StartSkills
         index={index}
         party={party}
@@ -269,10 +266,9 @@ export function PartySetup({ index, onRemove }: { index: number; onRemove?: () =
 const isSpec = (field: EditorField) => field.area === 'member' && field.field === 'spec';
 
 /**
- * A student in their slot: the face and name are the button of the spec window (direction.md 5.8
- * "스펙 창"), with the read screen's one-line summary under the name, then "×". The button is
- * named by its content, as the read screen's names are, and not by an aria-label: the drawn form
- * number and the summary are not in "{label} 스펙 고치기" (WCAG 2.5.3, axe).
+ * A student in their slot: the face and the name with the read screen's one-line summary under it,
+ * then "×". The spec is typed in the party's growth table (direction.md 5.8 "성장 표"), so the
+ * slot opens nothing. The assist mark and the summary are said after the name.
  */
 function FilledSlot({
   member,
@@ -283,24 +279,13 @@ function FilledSlot({
   party: number;
   onRemove: () => void;
 }) {
-  const { names, spec, openSpec } = useEditor();
+  const { names } = useEditor();
   const student = names.student(member.studentId);
   const face = useFace(student.imageUrl);
   const summary = specSummary(member.spec);
-  const assistId = useId();
-  const summaryId = useId();
-  const open = spec?.party === party && spec.slot === member.slot;
-  const described = [member.assist && assistId, summary && summaryId].filter(Boolean).join(' ');
   return (
-    <span className={open ? 'slot is-member is-open' : 'slot is-member'}>
-      <button
-        type="button"
-        className="slot-open"
-        data-focus={specFocus(party, member.slot)}
-        aria-haspopup="dialog"
-        aria-describedby={described || undefined}
-        onClick={() => openSpec(party, member.slot)}
-      >
+    <span className="slot is-member">
+      <span className="slot-open">
         <StudentFace face={face} size={32} className="student-chip-image" formNo={student.formNo} />
         <span className="slot-open-text">
           <span className="slot-open-name">
@@ -311,30 +296,24 @@ function FilledSlot({
               fallback={face.src === null}
             />
             {member.assist && (
-              <span className="assist-mark" aria-hidden="true">
-                조력
-              </span>
+              <>
+                <span className="assist-mark" aria-hidden="true">
+                  조력
+                </span>
+                <span className="visually-hidden">, 조력자</span>
+              </>
             )}
           </span>
           {summary && (
-            <span className="slot-spec" aria-hidden="true">
-              {summary.shown}
-            </span>
+            <>
+              <span className="slot-spec" aria-hidden="true">
+                {summary.shown}
+              </span>
+              <span className="visually-hidden">, {summary.spoken}</span>
+            </>
           )}
-        </span>{' '}
-        <span className="visually-hidden">스펙 고치기</span>
-      </button>
-      {/* Outside the button, so they describe it and are no part of its name. */}
-      {member.assist && (
-        <span id={assistId} hidden>
-          조력자
         </span>
-      )}
-      {summary && (
-        <span id={summaryId} hidden>
-          {summary.spoken}
-        </span>
-      )}
+      </span>
       <button
         type="button"
         className="slot-remove"

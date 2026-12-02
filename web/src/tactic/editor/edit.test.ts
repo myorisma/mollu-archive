@@ -9,7 +9,6 @@ import {
   addParty,
   blockNeighbour,
   clearMember,
-  clearSpec,
   moveBlock,
   moveParty,
   moveStep,
@@ -26,8 +25,10 @@ import {
   setCustomLabel,
   setDividerLabel,
   setMember,
+  setMemberSpec,
   setMemo,
   setSpec,
+  setSpecValues,
   setStartHp,
   setStartSkills,
   setTarget,
@@ -242,9 +243,14 @@ describe('a block\'s neighbour, for "앞으로" and "뒤로"', () => {
 });
 
 describe('parties', () => {
-  it('are added empty at the end, up to the limit', () => {
+  it('are added empty at the end with their default name, up to the limit', () => {
     const added = addParty(content());
-    expect(added.document.parties[1]).toEqual({ members: [], startSkills: [], steps: [] });
+    expect(added.document.parties[1]).toEqual({
+      name: '파티2',
+      members: [],
+      startSkills: [],
+      steps: [],
+    });
 
     let full = content();
     while (full.document.parties.length < TACTIC_LIMITS.PARTIES) full = addParty(full);
@@ -253,7 +259,33 @@ describe('parties', () => {
 
   it('take their steps and blocks with them when removed', () => {
     const removed = removeParty(addParty(content()), 0);
-    expect(removed.document.parties).toEqual([{ members: [], startSkills: [], steps: [] }]);
+    expect(removed.document.parties).toEqual([
+      { name: '파티1', members: [], startSkills: [], steps: [] },
+    ]);
+  });
+
+  // Plan 3.2d: only a default name nobody changed follows its party's new place.
+  const named = (...names: (string | undefined)[]) => {
+    let next: TacticContent = { ...content(), document: { ...content().document, parties: [] } };
+    for (const name of names) {
+      next = addParty(next);
+      next = renameParty(next, next.document.parties.length - 1, name ?? '');
+    }
+    return next;
+  };
+  const names = (next: TacticContent) => next.document.parties.map((party) => party.name ?? null);
+
+  it('renumber the default names behind a removed one, and keep the changed ones', () => {
+    const three = named('파티1', '파티2', '파티3', '보스 앞', '파티9');
+    expect(names(removeParty(three, 1))).toEqual(['파티1', '파티2', '보스 앞', '파티9']);
+    expect(names(removeParty(three, 0))).toEqual(['파티1', '파티2', '보스 앞', '파티9']);
+    expect(names(removeParty(named('파티1', undefined, '파티3'), 0))).toEqual([null, '파티2']);
+  });
+
+  it('renumber the default names of moved parties', () => {
+    const three = named('파티1', '보스 앞', '파티3');
+    expect(names(moveParty(three, 2, 0))).toEqual(['파티1', '파티2', '보스 앞']);
+    expect(names(moveParty(three, 0, 1))).toEqual(['보스 앞', '파티2', '파티3']);
   });
 
   it('lose the name when it is emptied', () => {
@@ -595,12 +627,36 @@ describe('a member’s spec', () => {
     expect(setSpec(before, 0, 'striker1', 'star', 5)).toBe(before);
     expect(setSpec(before, 0, 'striker1', 'bondRank', null)).toBe(before);
     expect(setSpec(before, 0, 'striker2', 'star', 5)).toBe(before);
-    expect(clearSpec(before, 0, 'special1')).toBe(before);
+    expect(setMemberSpec(before, 0, 'special1', null)).toBe(before);
   });
 
-  it('goes whole with clearSpec, and with the student', () => {
-    expect('spec' in firstParty(clearSpec(content(), 0, 'striker1')).members[0]).toBe(false);
+  it('goes whole with setMemberSpec, and with the student', () => {
+    expect('spec' in firstParty(setMemberSpec(content(), 0, 'striker1', null)).members[0]).toBe(
+      false,
+    );
     expect('spec' in firstParty(setMember(content(), 0, 'striker1', 9001)).members[0]).toBe(false);
+  });
+});
+
+describe('a whole spec', () => {
+  const special = (edited: TacticContent) => firstParty(edited).members[1];
+
+  it('puts several values in their order, the equipment from the front', () => {
+    const next = setSpecValues(content(), 0, 'special1', [
+      ['equipmentTiers.0', 9],
+      ['equipmentTiers.1', 8],
+      ['level', 90],
+    ]);
+    expect(special(next).spec).toEqual({ equipmentTiers: [9, 8], level: 90 });
+  });
+
+  it('replaces the spec, drops an empty one, and gives the same content for the same', () => {
+    const before = content();
+    const spec = firstParty(before).members[0].spec;
+    expect(setMemberSpec(before, 0, 'striker1', structuredClone(spec))).toBe(before);
+    expect(special(setMemberSpec(before, 0, 'special1', { level: 1 })).spec).toEqual({ level: 1 });
+    expect('spec' in firstParty(setMemberSpec(before, 0, 'striker1', {})).members[0]).toBe(false);
+    expect('spec' in firstParty(setMemberSpec(before, 0, 'striker1', null)).members[0]).toBe(false);
   });
 });
 

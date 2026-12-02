@@ -124,7 +124,7 @@ export function ownPickParty(
 
 /**
  * Why the own-student picker of party [party] cannot take [studentId], or undefined when it can:
- * "이 파티에 있습니다." or "2파티에 있습니다." (the other party's name, [partyName]). Another
+ * "이 파티에 있습니다." or "파티2에 있습니다." (the other party's name, [partyName]). Another
  * party's assist is no reason (spec 6.5: it may be one of my students there).
  */
 export function ownPickReason(

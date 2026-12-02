@@ -70,9 +70,9 @@ test('a long student name breaks at its spaces and before the variant at 320px',
   });
   await page.setViewportSize({ width: 320, height: 800 });
   await openEditor(page, empty);
-  const compose = page.getByRole('dialog', { name: '1파티 편성' });
+  const compose = page.getByRole('dialog', { name: '파티1 편성' });
   await compose.getByRole('button', { name: '스트라이커 1번 자리 고르기' }).click();
-  const picker = page.getByRole('dialog', { name: '1파티 스트라이커 고르기' });
+  const picker = page.getByRole('dialog', { name: '파티1 스트라이커 고르기' });
 
   const spaced = (await findStudent(picker, SPACED.name)).locator('.student-name');
   await expect(spaced).toBeVisible();
@@ -122,9 +122,9 @@ test('the student picker rows are named without stray spaces', async ({
     document: { schemaVersion: 1, parties: [] },
   });
   await openEditor(page, empty);
-  const compose = page.getByRole('dialog', { name: '1파티 편성' });
+  const compose = page.getByRole('dialog', { name: '파티1 편성' });
   await compose.getByRole('button', { name: '스트라이커 1번 자리 고르기' }).click();
-  const picker = page.getByRole('dialog', { name: '1파티 스트라이커 고르기' });
+  const picker = page.getByRole('dialog', { name: '파티1 스트라이커 고르기' });
 
   await findStudent(picker, ALIAS);
   await expect(picker.locator('.picker-row.has-alias')).toBeVisible();

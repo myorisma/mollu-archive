@@ -3,9 +3,9 @@ import type { MemberSpec, TacticContent } from '../api';
 import { EXAMPLE } from '../testing/tacticFixtures';
 import { fieldPlace, ruleErrors, serverErrors, stillRefused } from './editor/fieldErrors';
 import { pathToField } from './editor/reasons';
-import { specBreaks } from './editor/specRules';
+import { specBreaks, uniqueItemBreaks } from './editor/specRules';
 import { TACTIC_LIMITS } from './limits';
-import { hasSpec, SPEC_PATHS, specRow, specSummary } from './spec';
+import { hasSpec, perfectSpec, SPEC_PATHS, specRow, specSummary } from './spec';
 
 // Plan step 9, sections 4.5 and 4.6: how a spec is written on the screens and checked.
 
@@ -17,6 +17,7 @@ function content(spec: MemberSpec | null): TacticContent {
 }
 
 const FULL: MemberSpec = {
+  level: 87,
   star: 5,
   weaponStar: 4,
   weaponLevel: 60,
@@ -44,6 +45,7 @@ describe('the summary under a student', () => {
 describe('the table’s row', () => {
   it('writes every value in its column', () => {
     expect(specRow(FULL)).toEqual({
+      level: '87',
       star: '5성',
       weapon: '4성 Lv60',
       skills: '5/10/10/10',
@@ -57,6 +59,7 @@ describe('the table’s row', () => {
   it('marks what is left out of a joined column, and empties a column with nothing', () => {
     const row = specRow({ weaponLevel: 30, skills: { basic: 7 }, potential: { healing: 0 } });
     expect(row).toEqual({
+      level: null,
       star: null,
       weapon: 'Lv30',
       skills: '—/7/—/—',
@@ -65,7 +68,7 @@ describe('the table’s row', () => {
       bond: null,
       potential: '—/—/0',
     });
-    expect(Object.values(specRow({ skills: {}, equipmentTiers: [] }))).toEqual(Array(7).fill(null));
+    expect(Object.values(specRow({ skills: {}, equipmentTiers: [] }))).toEqual(Array(8).fill(null));
   });
 
   it('knows whether anything is written, a level 0 included', () => {
@@ -75,11 +78,62 @@ describe('the table’s row', () => {
   });
 });
 
+describe('the unique item', () => {
+  it('counts a tier written for a student with none, at its cell', () => {
+    const none = () => false;
+    const written = content({ uniqueItemTier: 1 });
+    expect(uniqueItemBreaks(written.document, none)).toEqual([
+      '/parties/0/members/0/spec/uniqueItemTier',
+    ]);
+    expect(uniqueItemBreaks(written.document, () => true)).toEqual([]);
+    expect(uniqueItemBreaks(content({ star: 5 }).document, none)).toEqual([]);
+    const [error] = ruleErrors(written, none);
+    expect(error).toMatchObject({
+      reason: 'noUniqueItem',
+      text: '애용품이 없는 학생입니다. 애용품 칸을 비워 주세요.',
+      field: { area: 'member', party: 0, slot: 'striker1', field: 'spec', spec: 'uniqueItemTier' },
+    });
+    // Without the students' list, everyone is taken to have one.
+    expect(ruleErrors(written)).toEqual([]);
+  });
+});
+
+describe('퍼펙트', () => {
+  it('writes the highest values over the old ones, the bond and the potential left', () => {
+    const before: MemberSpec = {
+      level: 10,
+      star: 3,
+      skills: { ex: 1 },
+      equipmentTiers: [2],
+      bondRank: 20,
+      potential: { attack: 5 },
+    };
+    expect(perfectSpec(before, true)).toEqual({
+      level: 90,
+      star: 5,
+      weaponStar: 4,
+      weaponLevel: 60,
+      skills: { ex: 5, basic: 10, enhanced: 10, sub: 10 },
+      equipmentTiers: [10, 10, 10],
+      uniqueItemTier: 2,
+      bondRank: 20,
+      potential: { attack: 5 },
+    });
+  });
+
+  it('puts no unique item in for a student with none, and leaves an old one alone', () => {
+    expect(perfectSpec(null, false)).not.toHaveProperty('uniqueItemTier');
+    expect(perfectSpec({ uniqueItemTier: 1 }, false).uniqueItemTier).toBe(1);
+    expect(perfectSpec(undefined, true).uniqueItemTier).toBe(2);
+  });
+});
+
 describe('the ranges', () => {
   /** A spec with every path at the end [end] of its range, moved by [by]. */
   function at(end: 'MIN' | 'MAX', by: number): MemberSpec {
     const of = (name: string) => TACTIC_LIMITS[`${name}_${end}` as 'STAR_MIN'] + by;
     return {
+      level: of('LEVEL'),
       star: of('STAR'),
       weaponStar: of('WEAPON_STAR'),
       weaponLevel: of('WEAPON_LEVEL'),
@@ -114,7 +168,24 @@ describe('the ranges', () => {
         { area: 'member', party: 0, slot: 'striker1', field: 'spec', spec: 'equipmentTiers.0' },
       ],
     ]);
+    // The example's party has the old-style name "1파티", which stays.
     expect(fieldPlace(errors[0].field, content(null))).toBe('1파티 · 구성원 스펙');
+    const unnamed = content(null);
+    delete unnamed.document.parties[0].name;
+    expect(fieldPlace(errors[0].field, unnamed)).toBe('파티1 · 구성원 스펙');
+  });
+
+  it('take the level from 1 to 90', () => {
+    const errors = ruleErrors(content({ level: 91 }));
+    expect(errors.map((error) => [error.text, error.field])).toEqual([
+      [
+        '레벨은 90까지입니다.',
+        { area: 'member', party: 0, slot: 'striker1', field: 'spec', spec: 'level' },
+      ],
+    ]);
+    expect(ruleErrors(content({ level: 0 }))[0].text).toBe('레벨은 1부터입니다.');
+    expect(ruleErrors(content({ level: 1 }))).toEqual([]);
+    expect(ruleErrors(content({ level: 90 }))).toEqual([]);
   });
 
   it('read alike when the server refuses the value', () => {
