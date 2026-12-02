@@ -201,7 +201,8 @@ internal class BaseDataImportRun(
         val entity = BaseDataEntity.STUDENT
         report.start(entity)
         val rows = tables.students().associateBy { it.effective.id }
-        val context = ValidationContext(bossKeys = emptySet())
+        val studentIds = rows.keys + data.students.items.map { it.id }
+        val context = ValidationContext(bossKeys = emptySet(), studentIds = studentIds)
 
         data.students.failedKeys.forEach { (id, reason) ->
             report.failed(entity, id.toString(), ImportFailureReason.INVALID_ITEM, reason)
@@ -214,7 +215,10 @@ internal class BaseDataImportRun(
                 manualRowExists(entity, existing.key)
                 continue
             }
-            val source = item.toFacts()
+            // A link to a student we do not have is left out rather than failing the student.
+            val facts = item.toFacts()
+            val linked = facts.linkedStudentId
+            val source = if (linked == null || linked in studentIds) facts else facts.copy(linkedStudentId = null)
             sync(source, existing, context) { effective -> tables.writeStudent(effective, source, now) }
         }
 

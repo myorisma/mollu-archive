@@ -62,7 +62,7 @@ class TacticJsonTest {
                 Slot.STRIKER1,
                 10001,
                 false,
-                MemberSpec(5, 3, null, SkillLevels(5, 10, null, null), null, null, null, null),
+                MemberSpec(null, 5, 3, null, SkillLevels(5, 10, null, null), null, null, null, null),
             ),
             party.members[0],
         )
@@ -666,6 +666,7 @@ class TacticJsonTest {
                                     10001,
                                     false,
                                     MemberSpec(
+                                        level = null,
                                         star = null,
                                         weaponStar = null,
                                         weaponLevel = null,

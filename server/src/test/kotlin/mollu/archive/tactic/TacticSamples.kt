@@ -84,6 +84,7 @@ object TacticSamples {
     ): Member = Member(slot, studentId, assist, spec)
 
     fun spec(
+        level: Int? = null,
         star: Int? = null,
         weaponStar: Int? = null,
         weaponLevel: Int? = null,
@@ -94,6 +95,7 @@ object TacticSamples {
         potential: Potential? = null,
     ): MemberSpec =
         MemberSpec(
+            level = level,
             star = star,
             weaponStar = weaponStar,
             weaponLevel = weaponLevel,

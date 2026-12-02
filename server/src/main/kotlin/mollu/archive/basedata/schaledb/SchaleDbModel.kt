@@ -90,6 +90,13 @@ data class SchaleDbStudent(
      * such an entry is left out and never fails the student.
      */
     val exSeedIds: List<String> = emptyList(),
+    /** `Gear` is there and released in Japan (spec 6.2 `has_unique_item`). */
+    val hasUniqueItem: Boolean = false,
+    /**
+     * `LinkedCharacterId`: the other form of a student with two forms (spec 6.2
+     * `linked_student_id`). Null when absent, not a whole number or the student itself.
+     */
+    val linkedStudentId: Int? = null,
 )
 
 /**

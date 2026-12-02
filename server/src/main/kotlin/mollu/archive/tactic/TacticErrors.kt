@@ -56,6 +56,9 @@ enum class TacticReason(
     INVALID_TEXT("invalidText"),
     NUMBER_OUT_OF_RANGE("numberOutOfRange"),
 
+    /** A `uniqueItemTier` for a student without a unique item (spec 6.5-2). */
+    NO_UNIQUE_ITEM("noUniqueItem"),
+
     // 6.5-9
     INVALID_ID("invalidId"),
     DUPLICATE_ID("duplicateId"),

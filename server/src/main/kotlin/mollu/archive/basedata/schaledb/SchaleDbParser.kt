@@ -158,9 +158,28 @@ class SchaleDbParser(
                         ?.takeIf { it.isNotBlank() },
                 searchTags = node.searchTags(),
                 exSeedIds = node.exSeedIds(),
+                hasUniqueItem = node.hasUniqueItem(),
+                linkedStudentId = node.linkedStudentId(id),
             )
         }
     }
+
+    /**
+     * `Gear` is not empty and its `Released` says Japan (slot 0, as `IsReleased`): a tactic does not
+     * tell the regions apart, and Japan comes first. Lenient: any other shape is "no unique item".
+     */
+    private fun JsonNode.hasUniqueItem(): Boolean {
+        val gear = field("Gear")?.takeIf { it.isObject && !it.isEmpty } ?: return false
+        val released = gear.field("Released")?.takeIf { it.isArray } ?: return false
+        return released.get(Region.JP.schaleDbIndex)?.takeIf { it.isBoolean }?.booleanValue() == true
+    }
+
+    /** `LinkedCharacterId`, the other form of a student with two forms. Lenient, as [hasUniqueItem]. */
+    private fun JsonNode.linkedStudentId(id: Int): Int? =
+        field("LinkedCharacterId")
+            ?.takeIf(::isInt)
+            ?.intValue()
+            ?.takeIf { it > 0 && it != id }
 
     /** `Skills.Ex.ExtraSkills[]` of `Type` `Ex`: lenient, as [searchTags]. */
     private fun JsonNode.exSeedIds(): List<String> {

@@ -151,6 +151,19 @@ class BaseDataValidatorTest {
     }
 
     @Test
+    fun `a student's other form must be another student of this run`() {
+        val students = ValidationContext(bossKeys = emptySet(), studentIds = setOf(91001, 91002))
+        assertEquals(emptyList(), BaseDataValidator.checkEffective(student.copy(linkedStudentId = 91002), students))
+        for (linked in listOf(91001, 91003)) {
+            assertEquals(
+                listOf(Violation(setOf("linkedStudentId"), "linkedStudentId $linked is not another known student")),
+                BaseDataValidator.checkEffective(student.copy(linkedStudentId = linked), students),
+                "$linked",
+            )
+        }
+    }
+
+    @Test
     fun `a season boss must be a boss of this run`() {
         val violations = BaseDataValidator.checkEffective(season.copy(bossKey = "zulu"), context)
         assertEquals(listOf(Violation(setOf("bossKey"), "bossKey \"zulu\" is not a known boss")), violations)

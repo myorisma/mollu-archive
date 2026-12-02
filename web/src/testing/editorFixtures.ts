@@ -23,6 +23,7 @@ function student(
     imageUrl: null,
     aliases: [],
     exTags,
+    hasUniqueItem: false,
   };
 }
 

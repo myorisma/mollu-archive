@@ -24,6 +24,13 @@ data class StudentResponse(
     val imageUrl: String?,
     /** 1 or 2 for a student with two forms (plan step 8, section 3.6); null without one. */
     val formNo: Int?,
+    /** The student has a unique item (애용품): a tactic may give it a `uniqueItemTier` (spec 6.5). */
+    val hasUniqueItem: Boolean,
+    /**
+     * The other form of a student with two forms, by student ID; null without one. The two forms
+     * count as one student in the composition rules (spec 6.5).
+     */
+    val linkedStudentId: Int?,
     /**
      * Other names the student picker finds the student by (spec 6.2 `student_aliases`, step 11f):
      * the enabled aliases, as written. Empty when there are none.

@@ -114,6 +114,7 @@ class TacticJsonColumnTest : TacticDbTest() {
                                         null,
                                         null,
                                         null,
+                                        null,
                                         SkillLevels(null, null, null, null),
                                         null,
                                         null,

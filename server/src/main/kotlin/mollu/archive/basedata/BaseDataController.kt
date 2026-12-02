@@ -69,6 +69,8 @@ class BaseDataController(
                     releasedGlobal = r.releasedGlobal!!,
                     imageUrl = assets.urlOf(r.imageKey),
                     formNo = r.formNo?.toInt(),
+                    hasUniqueItem = r.hasUniqueItem!!,
+                    linkedStudentId = r.linkedStudentId,
                     aliases = aliases[r.id].orEmpty(),
                     exTags = exTags[r.id].orEmpty(),
                 )

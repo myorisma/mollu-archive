@@ -23,6 +23,8 @@ import mollu.archive.tactic.TacticTestData.COMMON_GIMMICK
 import mollu.archive.tactic.TacticTestData.EX_TAG_10001
 import mollu.archive.tactic.TacticTestData.EX_TAG_10001_OFF
 import mollu.archive.tactic.TacticTestData.EX_TAG_20001
+import mollu.archive.tactic.TacticTestData.FORM_DEALER
+import mollu.archive.tactic.TacticTestData.FORM_TANKER
 import mollu.archive.tactic.TacticTestData.SPECIAL_20001
 import mollu.archive.tactic.TacticTestData.SPECIAL_20002
 import mollu.archive.tactic.TacticTestData.STRIKER_10001
@@ -443,6 +445,7 @@ class TacticValidatorTest {
         val tactic =
             withSpec(
                 spec(
+                    level = 91,
                     star = 0,
                     weaponStar = 5,
                     weaponLevel = 61,
@@ -456,6 +459,7 @@ class TacticValidatorTest {
         val spec = "$party0/members/0/spec"
         assertEquals(
             listOf(
+                "level",
                 "star",
                 "weaponStar",
                 "weaponLevel",
@@ -760,6 +764,82 @@ class TacticValidatorTest {
         }
     }
 
+    // ---- the unique item (spec 6.5-2) ----
+
+    @Test
+    fun `a unique item tier is refused for a student without a unique item`() {
+        assertValid(withSpec(spec(uniqueItemTier = 2)))
+        val tactic =
+            withParty(
+                party(
+                    members =
+                        listOf(
+                            member(Slot.STRIKER1, STRIKER_10001, spec = spec(uniqueItemTier = 1)),
+                            member(Slot.SPECIAL1, SPECIAL_20001, spec = spec(uniqueItemTier = 2, star = 5)),
+                        ),
+                ),
+            )
+        assertOnly(TacticReason.NO_UNIQUE_ITEM, "$party0/members/1/spec/uniqueItemTier", tactic)
+    }
+
+    @Test
+    fun `an unknown student with a unique item tier is only an unknown student`() {
+        val tactic =
+            withParty(
+                party(
+                    members = listOf(member(Slot.STRIKER1, 77777, spec = spec(uniqueItemTier = 1))),
+                    startSkills = emptyList(),
+                ),
+            )
+        assertOnly(TacticReason.UNKNOWN_STUDENT, "$party0/members/0/studentId", tactic)
+    }
+
+    // ---- the two forms of one student (spec 6.5) ----
+
+    private fun forms(vararg parties: List<Pair<Int, Boolean>>) =
+        content(
+            document =
+                document(
+                    parties.map { members ->
+                        party(
+                            members =
+                                members.mapIndexed { i, (id, assist) ->
+                                    member(Slot.entries[i], id, assist = assist)
+                                },
+                            startSkills = emptyList(),
+                            steps = emptyList(),
+                        )
+                    },
+                ),
+        )
+
+    @Test
+    fun `the two forms of one student cannot be in one party`() {
+        assertOnly(
+            TacticReason.STUDENT_TWICE_IN_PARTY,
+            "$party0/members/1/studentId",
+            forms(listOf(FORM_TANKER to false, FORM_DEALER to false)),
+        )
+        // Nor as the assist beside the other form.
+        assertOnly(
+            TacticReason.STUDENT_TWICE_IN_PARTY,
+            "$party0/members/1/studentId",
+            forms(listOf(FORM_DEALER to false, FORM_TANKER to true)),
+        )
+    }
+
+    @Test
+    fun `the two forms of one student cannot be own students of two parties, but one may be the assist`() {
+        assertOnly(
+            TacticReason.STUDENT_IN_TWO_PARTIES,
+            "$doc/parties/1/members/0/studentId",
+            forms(listOf(FORM_TANKER to false), listOf(FORM_DEALER to false)),
+        )
+        assertValid(forms(listOf(FORM_TANKER to false), listOf(FORM_DEALER to true)))
+        // Students that are not linked are still told apart.
+        assertValid(forms(listOf(FORM_TANKER to false, STRIKER_10001 to false), listOf(STRIKER_9001 to false)))
+    }
+
     // ---- the composition rules (plan step 8, section 3.5; test 4) ----
 
     @ParameterizedTest(name = "{0}")
@@ -883,6 +963,7 @@ class TacticValidatorTest {
         @JvmStatic
         fun specRanges(): List<SpecRange> =
             listOf(
+                SpecRange("level", 1, 90) { spec(level = it) },
                 SpecRange("star", 1, 5) { spec(star = it) },
                 SpecRange("weaponStar", 1, 4) { spec(weaponStar = it) },
                 SpecRange("weaponLevel", 1, 60) { spec(weaponLevel = it) },
@@ -918,14 +999,17 @@ class TacticValidatorTest {
 
     private object FakeReferences : TacticReferences {
         private val students =
-            setOf(
-                STRIKER_9001,
-                STRIKER_10001,
-                TacticTestData.SAME_NAME_TANKER,
-                TacticTestData.SAME_NAME_DEALER,
-                SPECIAL_20001,
-                SPECIAL_20002,
-            )
+            listOf(
+                StudentReference(STRIKER_9001, false, null),
+                StudentReference(STRIKER_10001, true, null),
+                StudentReference(TacticTestData.SAME_NAME_TANKER, false, null),
+                StudentReference(TacticTestData.SAME_NAME_DEALER, false, null),
+                StudentReference(SPECIAL_20001, false, null),
+                StudentReference(SPECIAL_20002, false, null),
+                // A link on one form alone still pairs the two.
+                StudentReference(FORM_TANKER, false, FORM_DEALER),
+                StudentReference(FORM_DEALER, false, null),
+            ).associateBy { it.id }
 
         private val gimmicks =
             listOf(
@@ -975,7 +1059,7 @@ class TacticValidatorTest {
                 SeasonReference(PAIRED_GLOBAL_TOTAL, false, Content.TOTAL_ASSAULT, ALPHA, Terrain.OUTDOOR, emptySet()),
             ).associateBy { it.id }
 
-        override fun existingStudents(ids: Set<Int>): Set<Int> = ids intersect students
+        override fun students(ids: Set<Int>): Map<Int, StudentReference> = students.filterKeys { it in ids }
 
         override fun gimmicks(ids: Set<Long>): Map<Long, GimmickReference> = gimmicks.filterKeys { it in ids }
 

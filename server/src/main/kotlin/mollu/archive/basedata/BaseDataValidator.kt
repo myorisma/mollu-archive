@@ -75,6 +75,17 @@ object BaseDataValidator {
                     Violation(setOf(SeasonField.ARMOR_TYPES.fieldName), "armorTypes $armorTypesProblem")
             }
         }
+        if (facts is StudentFacts) {
+            // The other form must be another known student; the import drops a source link that is not.
+            val linked = facts.linkedStudentId
+            if (linked != null && (linked == facts.id || linked !in context.studentIds)) {
+                violations +=
+                    Violation(
+                        setOf(StudentField.LINKED_STUDENT_ID.fieldName),
+                        "linkedStudentId $linked is not another known student",
+                    )
+            }
+        }
         return violations
     }
 
@@ -126,6 +137,8 @@ object BaseDataValidator {
 data class ValidationContext(
     /** Every boss key of this run: imported, kept and manual. */
     val bossKeys: Set<String>,
+    /** Every student ID of this run: imported, kept and manual. Only the students need it. */
+    val studentIds: Set<Int> = emptySet(),
 )
 
 /** One broken stage 2 rule. [fields] are the fields whose corrections are to blame, if corrected. */

@@ -31,6 +31,8 @@ class TacticLimitsFileTest {
             "ASSISTS_PER_TACTIC" to TacticLimits.ASSISTS_PER_TACTIC,
             "START_SKILLS" to TacticLimits.START_SKILLS,
             "START_SKILLS_IN_HAND" to TacticLimits.START_SKILLS_IN_HAND,
+            "LEVEL_MIN" to TacticLimits.LEVEL_MIN,
+            "LEVEL_MAX" to TacticLimits.LEVEL_MAX,
             "STAR_MIN" to TacticLimits.STAR_MIN,
             "STAR_MAX" to TacticLimits.STAR_MAX,
             "WEAPON_STAR_MIN" to TacticLimits.WEAPON_STAR_MIN,

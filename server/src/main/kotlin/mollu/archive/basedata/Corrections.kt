@@ -89,6 +89,9 @@ object BaseDataLimits {
     /** `students.form_no`: `students_form_no_check` (V6). */
     val FORM_NO = 1..2
 
+    /** A student ID, as `students.linked_student_id` holds one. */
+    val STUDENT_ID = 1..Int.MAX_VALUE
+
     /** `base_data_corrections.entity_key`, `.field`, `.note`. */
     const val CORRECTION_KEY = 64
     const val CORRECTION_FIELD = 32
@@ -302,6 +305,10 @@ enum class StudentField(
 
     /** Only corrections set it: the import leaves it empty (plan step 8, section 3.6). */
     FORM_NO("formNo", ValueType.WholeNumber(BaseDataLimits.FORM_NO), nullable = true),
+    HAS_UNIQUE_ITEM("hasUniqueItem", ValueType.Bool),
+
+    /** Another student ID; the import empties one that names no student or the student itself. */
+    LINKED_STUDENT_ID("linkedStudentId", ValueType.WholeNumber(BaseDataLimits.STUDENT_ID), nullable = true),
     ;
 
     override fun get(facts: StudentFacts): Any? =
@@ -315,6 +322,8 @@ enum class StudentField(
             RELEASED_GLOBAL -> facts.releasedGlobal
             IMAGE_SOURCE_URL -> facts.imageSourceUrl
             FORM_NO -> facts.formNo
+            HAS_UNIQUE_ITEM -> facts.hasUniqueItem
+            LINKED_STUDENT_ID -> facts.linkedStudentId
         }
 
     override fun set(
@@ -331,6 +340,8 @@ enum class StudentField(
             RELEASED_GLOBAL -> facts.copy(releasedGlobal = value as Boolean)
             IMAGE_SOURCE_URL -> facts.copy(imageSourceUrl = value as String?)
             FORM_NO -> facts.copy(formNo = value as Int?)
+            HAS_UNIQUE_ITEM -> facts.copy(hasUniqueItem = value as Boolean)
+            LINKED_STUDENT_ID -> facts.copy(linkedStudentId = value as Int?)
         }
 }
 
