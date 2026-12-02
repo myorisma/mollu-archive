@@ -27,6 +27,9 @@ test('the icons api names every picture, and a picture is served as png', async 
       striker: `/images/${uiIconKey('class', 'striker')}`,
       special: `/images/${uiIconKey('class', 'special')}`,
     },
+    // The member card and start skill pictures have their places, empty until they are stored.
+    spec: { star: null, weaponStar: null },
+    startSkill: { button: null, frameHand: null, frameNext: null },
   });
 
   const picture = await request.get(`/images/${uiIconKey('terrain', 'street')}`);
