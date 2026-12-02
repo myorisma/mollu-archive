@@ -324,10 +324,12 @@ describe('the student add panel', () => {
     type(panel(), '시험학생일');
     expect(row(panel(), 10009).getAttribute('aria-disabled')).toBe('true');
     expect(row(panel(), 10009).textContent).toContain('같은 학생의 다른 폼이 이 파티에 있습니다.');
+    // Enter on an off row places no one, and the status line says why.
     press(panel(), 'Enter');
     press(panel(), 'ArrowDown');
     press(panel(), 'Enter');
-    expect(said(panel())).toBe('');
+    expect(said(panel())).toBe('같은 학생의 다른 폼이 이 파티에 있습니다.');
+    expect(row(panel(), 10009).getAttribute('aria-disabled')).toBe('true');
 
     // In another party as an own student: off, as the tactic has its assist already.
     fireEvent.keyDown(box(panel()), { key: 'Escape' });

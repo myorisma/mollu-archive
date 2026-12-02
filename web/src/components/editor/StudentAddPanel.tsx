@@ -126,7 +126,11 @@ export function StudentAddPanel({
     });
 
   function place(choice: AddChoice, asAssist: boolean) {
-    if (choice.off) return;
+    // An off row is not placed, but the status line still says why.
+    if (choice.off) {
+      onSay(choice.off);
+      return;
+    }
     const why = asAssist ? choice.assistOff : choice.ownOff;
     if (why) {
       onSay(asAssist ? why : `${why} 조력자로는 Shift+Enter로 편성합니다.`);
