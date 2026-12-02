@@ -10,6 +10,7 @@ function student(
   name: string,
   role: Student['role'],
   exTags: Student['exTags'] = [],
+  hasUniqueItem = false,
 ): Student {
   return {
     id,
@@ -23,7 +24,7 @@ function student(
     imageUrl: null,
     aliases: [],
     exTags,
-    hasUniqueItem: false,
+    hasUniqueItem,
   };
 }
 
@@ -38,10 +39,10 @@ export const TAGS_10004: Student['exTags'] = [
 
 /**
  * Made-up students: the example's 10001 and 20001, and more to pick, the copier among them. 10004
- * has EX step tags.
+ * has EX step tags; 10001 alone has a unique item.
  */
 export const EDIT_STUDENTS: Student[] = [
-  student(10001, '시험학생일', 'striker'),
+  student(10001, '시험학생일', 'striker', [], true),
   student(10004, '시험학생사', 'striker', TAGS_10004),
   student(10005, '시험학생오', 'striker'),
   student(10006, '시험학생육', 'striker'),

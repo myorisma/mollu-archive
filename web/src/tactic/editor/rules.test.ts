@@ -6,10 +6,12 @@ import {
   assistBlocked,
   assistPickReason,
   compositionBreaks,
+  ownPickedAt,
   ownPickParty,
   ownPickReason,
   type RuleBreak,
   SAVE_DOCUMENT_ROOT,
+  sameStudentOf,
   splitStartSkills,
   startSkillChoices,
   tacticAssist,
@@ -20,17 +22,26 @@ import {
 // or there.
 
 type RuleCase = { name: string; document: TacticDocument; errors: RuleBreak[] };
+type RuleFile = {
+  links: { studentId: number; linkedStudentId: number }[];
+  cases: RuleCase[];
+};
 
-function readCases(): RuleCase[] {
+function readFile(): RuleFile {
   // A path, not a URL: under jsdom, URL is jsdom's, which node:fs does not take.
   const file = join(
     import.meta.dirname,
     '../../../../server/src/test/resources/tactic/composition-rules.json',
   );
-  return (JSON.parse(readFileSync(file, 'utf8')) as { cases: RuleCase[] }).cases;
+  return JSON.parse(readFileSync(file, 'utf8')) as RuleFile;
 }
 
-const CASES = readCases();
+const FILE = readFile();
+const CASES = FILE.cases;
+/** The file's links, as `GET /students` gives them: the server's students say the same. */
+const SAME = sameStudentOf(
+  FILE.links.map((link) => ({ id: link.studentId, linkedStudentId: link.linkedStudentId })),
+);
 
 /** In any order, as the file says. */
 const sorted = (breaks: readonly RuleBreak[]) =>
@@ -63,8 +74,32 @@ describe('compositionBreaks', () => {
     );
   });
 
+  it('has pair cases and their links', () => {
+    expect(FILE.links.length).toBeGreaterThan(0);
+    const paired = new Set(FILE.links.flatMap((link) => [link.studentId, link.linkedStudentId]));
+    const pairCases = CASES.filter((each) =>
+      each.document.parties.some((p) => p.members.some((m) => paired.has(m.studentId))),
+    );
+    expect(pairCases.length).toBeGreaterThanOrEqual(4);
+  });
+
   it.each(CASES.map((each) => [each.name, each] as const))('%s', (_, ruleCase) => {
-    expect(sorted(compositionBreaks(ruleCase.document))).toEqual(sorted(ruleCase.errors));
+    expect(sorted(compositionBreaks(ruleCase.document, SAME))).toEqual(sorted(ruleCase.errors));
+  });
+
+  it('pairs the forms by a link on either side', () => {
+    const one = sameStudentOf([{ id: 7, linkedStudentId: 8 }, { id: 8 }]);
+    const other = sameStudentOf([{ id: 7 }, { id: 8, linkedStudentId: 7 }]);
+    for (const same of [one, other]) {
+      expect([same(7), same(8), same(9)]).toEqual([7, 7, 9]);
+      expect(
+        compositionBreaks(doc(party([member('striker1', 8), member('striker2', 7)])), same),
+      ).toEqual([{ reason: 'studentTwiceInParty', path: '/parties/0/members/1/studentId' }]);
+    }
+    // Without the links the two are two students.
+    expect(compositionBreaks(doc(party([member('striker1', 8), member('striker2', 7)])))).toEqual(
+      [],
+    );
   });
 
   it('points from the document, which the save body has under /tactic/document', () => {
@@ -101,8 +136,8 @@ describe('the pickers', () => {
   });
 
   it("turn off in the own-student picker another party's own student, naming that party", () => {
-    expect(ownPickReason(tactic, 0, 4)).toBe('2파티에 있습니다.');
-    expect(ownPickReason(tactic, 1, 1)).toBe('1파티에 있습니다.');
+    expect(ownPickReason(tactic, 0, 4)).toBe('파티2에 있습니다.');
+    expect(ownPickReason(tactic, 1, 1)).toBe('파티1에 있습니다.');
     const named = doc({ ...tactic.parties[0], name: '보스 파티' }, tactic.parties[1]);
     expect(ownPickReason(named, 1, 2)).toBe('보스 파티에 있습니다.');
   });
@@ -148,6 +183,27 @@ describe('the pickers', () => {
       );
       expect(compositionBreaks(picked), `assist ${id}`).toEqual([]);
     }
+  });
+
+  it('turn off the other form of a student as the student itself (plan 6절 21)', () => {
+    // 10 and 11 are the two forms of one student. Party 0: own 10. Party 1: own 4.
+    const same = sameStudentOf([{ id: 10, linkedStudentId: 11 }]);
+    const forms = doc(party([member('striker1', 10)]), party([member('striker1', 4)]));
+    expect(ownPickReason(forms, 0, 11, same)).toBe('같은 학생의 다른 폼이 이 파티에 있습니다.');
+    expect(ownPickReason(forms, 1, 11, same)).toBe('같은 학생의 다른 폼이 파티1에 있습니다.');
+    expect(ownPickReason(forms, 1, 10, same)).toBe('파티1에 있습니다.');
+    expect(ownPickedAt(forms, 1, 11, same)).toEqual({ party: 0, otherForm: true });
+    expect(assistPickReason(forms, 0, 11, same)).toBe('같은 학생의 다른 폼이 이 파티에 있습니다.');
+    // The assist may be the other form of another party's own student.
+    expect(assistPickReason(forms, 1, 11, same)).toBeUndefined();
+    // Without the links the forms are two students.
+    expect(ownPickReason(forms, 0, 11)).toBeUndefined();
+    // A pick the panel allows breaks no rule.
+    const asAssist = doc(
+      forms.parties[0],
+      party([member('striker1', 4), member('special1', 11, true)]),
+    );
+    expect(compositionBreaks(asAssist, same)).toEqual([]);
   });
 
   it('block a second assist anywhere in the tactic', () => {

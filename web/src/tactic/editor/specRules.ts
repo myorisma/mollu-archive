@@ -6,6 +6,7 @@ import { readSpec, SPEC_PATHS, type SpecPath } from '../spec';
 // as the composition rules are (rules.ts): the server refuses a save outside them.
 
 type RangeName =
+  | 'LEVEL'
   | 'STAR'
   | 'WEAPON_STAR'
   | 'WEAPON_LEVEL'
@@ -24,6 +25,7 @@ function range(name: RangeName, subject: string) {
 export const SPEC_RANGES: Record<SpecPath, { min: number; max: number; subject: string }> = {
   star: range('STAR', '성급은'),
   weaponStar: range('WEAPON_STAR', '전용무기 성급은'),
+  level: range('LEVEL', '레벨은'),
   weaponLevel: range('WEAPON_LEVEL', '전용무기 레벨은'),
   'skills.ex': range('EX_SKILL', 'EX 스킬은'),
   'skills.basic': range('SKILL', '기본 스킬은'),
@@ -61,6 +63,24 @@ export function specBreaks(document: TacticDocument): SpecBreak[] {
         const path = `/parties/${p}/members/${m}/spec/${at.replace('.', '/')}`;
         return text === null ? [] : [{ path, text }];
       }),
+    ),
+  );
+}
+
+/**
+ * The unique item tiers written for a student with no unique item (spec 6.5-2, direction.md 5.8
+ * "성장 표"): the server refuses them at the save, so the table counts them for one to clear.
+ * [hasUniqueItem] says whether the student has one.
+ */
+export function uniqueItemBreaks(
+  document: TacticDocument,
+  hasUniqueItem: (studentId: number) => boolean,
+): string[] {
+  return document.parties.flatMap((party, p) =>
+    party.members.flatMap((member, m) =>
+      readSpec(member.spec, 'uniqueItemTier') !== undefined && !hasUniqueItem(member.studentId)
+        ? [`/parties/${p}/members/${m}/spec/uniqueItemTier`]
+        : [],
     ),
   );
 }

@@ -324,7 +324,12 @@ describe('the type', () => {
       '.student-chip .student-name-variant: var(--size-2xs)',
       '.form-badge: var(--size-2xs)',
       '.face-tile::after: var(--size-2xs)',
-      '.chip-spec: var(--size-2xs)',
+      // The formation card's variant line, its form plate, a small card's name and a phone's role box (direction.md
+      // 5.8 "편성 카드").
+      '.fcard-variant: var(--size-2xs)',
+      '.form-plate: var(--size-2xs)',
+      '.fcard-mini .fcard-noface: var(--size-2xs)',
+      '@media (width < 48rem) .fcard-role: var(--size-2xs)',
       '.spec-order: var(--size-2xs)',
       '.student-figure: var(--size-2xs)',
       // The editor's copy warning under a card's memo (direction.md 5.8).
@@ -332,8 +337,7 @@ describe('the type', () => {
       '.site-nav-label: var(--size-2xs)',
       '.rail-button: var(--size-2xs)',
       '.video-note: var(--size-2xs)',
-      '.slot-spec: var(--size-2xs)',
-      '.spec-dialog .field-error, .spec-why: var(--size-2xs)',
+      '.growth-error: var(--size-2xs)',
       '.palette-note: var(--size-2xs)',
       '.mine-tag: var(--size-2xs)',
       // The list's notes under its rows, the grade box in a pill and a phone's picked conditions

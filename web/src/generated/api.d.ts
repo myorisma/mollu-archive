@@ -934,6 +934,8 @@ export interface components {
             jpDisplay?: string | null;
         };
         TacticStudent: {
+            /** @enum {string} */
+            attackType: "explosion" | "pierce" | "mystic" | "sonic";
             /** Format: int32 */
             formNo?: number | null;
             /** Format: int32 */

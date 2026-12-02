@@ -2,6 +2,7 @@ package mollu.archive.tactic
 
 import com.fasterxml.jackson.annotation.JsonInclude
 import mollu.archive.basedata.ArmorType
+import mollu.archive.basedata.AttackType
 import mollu.archive.basedata.Content
 import mollu.archive.basedata.Difficulty
 import mollu.archive.basedata.StudentExTag
@@ -216,4 +217,6 @@ data class TacticStudent(
     val imageUrl: String?,
     /** As in `GET /students`: 1 or 2 for a student with two forms, null without one. */
     val formNo: Int?,
+    /** As in `GET /students`: the formation card's ground and band take its color (plan 3.2b). */
+    val attackType: AttackType,
 )

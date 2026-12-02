@@ -185,8 +185,10 @@ class TacticApiTest : TacticDbTest() {
         val read = read(publicId, member(author))
         assertEquals(
             json.readTree(
-                """[{"id":10001,"name":"학생10001","tacticRole":"dealer","imageUrl":null,"formNo":null},""" +
-                    """{"id":20001,"name":"학생20001","tacticRole":"supporter","imageUrl":null,"formNo":null}]""",
+                """[{"id":10001,"name":"학생10001","tacticRole":"dealer","imageUrl":null,"formNo":null,""" +
+                    """"attackType":"explosion"},""" +
+                    """{"id":20001,"name":"학생20001","tacticRole":"supporter","imageUrl":null,"formNo":null,""" +
+                    """"attackType":"explosion"}]""",
             ),
             read["students"],
         )

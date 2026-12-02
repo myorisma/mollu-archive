@@ -36,12 +36,21 @@ const loaded =
 
 /**
  * Makes window.matchMedia answer as a window [width] px wide (1rem = 16px) would; jsdom has none.
- * It reads only the `(width < Nrem)` form, so a query of another form fails the test.
+ * It reads only the `(width < Nrem)` form and the formation cards' motion question (motion is
+ * fine), so a query of another form fails the test.
  */
 function screenIs(width: number) {
   vi.stubGlobal(
     'matchMedia',
     vi.fn((query: string) => {
+      if (query === '(prefers-reduced-motion: reduce)') {
+        return {
+          matches: false,
+          media: query,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        };
+      }
       const below = /^\(width < (\d+(?:\.\d+)?)rem\)$/.exec(query);
       if (!below) throw new Error(`Cannot read the media query ${query}`);
       return { matches: width < Number(below[1]) * 16, media: query };
@@ -245,7 +254,7 @@ describe('the address of the read screen', () => {
     const router = openAt();
 
     fireEvent.click(await screen.findByRole('button', { name: '코스트 3' }));
-    fireEvent.click(screen.getByRole('tab', { name: '2파티' }));
+    fireEvent.click(screen.getByRole('tab', { name: '파티2' }));
     fireEvent.click(screen.getByRole('button', { name: '시점 없음' }));
     fireEvent.click(screen.getByRole('tab', { name: '앞 파티' }));
     expect(screen.getByRole('button', { name: '코스트 3' }).getAttribute('aria-pressed')).toBe(
@@ -284,7 +293,7 @@ describe('the address of the read screen', () => {
     });
     openAt(`/tactics/${ID}?party=2#card-s2`);
 
-    const first = await screen.findByRole('tab', { name: '1파티' });
+    const first = await screen.findByRole('tab', { name: '파티1' });
     expect(first.getAttribute('aria-selected')).toBe('true');
     expect(document.querySelectorAll('.tactic-card.is-pressed')).toHaveLength(0);
   });

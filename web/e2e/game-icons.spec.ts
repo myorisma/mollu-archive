@@ -27,7 +27,7 @@ test('the icons api names every picture, and a picture is served as png', async 
       striker: `/images/${uiIconKey('class', 'striker')}`,
       special: `/images/${uiIconKey('class', 'special')}`,
     },
-    // The member card and start skill pictures have their places, empty until they are stored.
+    // No picture yet for the star, the weapon star and the start skill (plan 3.2b, 3.4b).
     spec: { star: null, weaponStar: null },
     startSkill: { button: null, frameHand: null, frameNext: null },
   });
@@ -73,7 +73,7 @@ test('a picture whose file is gone gives way to the name', async ({ page }) => {
   const panel = page.getByRole('tabpanel');
   await expect(panel.getByRole('img', { name: '스페셜' })).toBeVisible();
   await expect(panel.getByRole('img', { name: '스트라이커' })).toHaveCount(0);
-  await expect(panel.locator('.party-line-label').first()).toHaveText('스트라이커');
+  await expect(panel.locator('.fgroup-head').first()).toHaveText('스트라이커');
   await expect(panel.getByRole('list', { name: '스트라이커' })).toBeVisible();
 });
 
@@ -121,7 +121,7 @@ test.describe('pictures from another origin', () => {
     await openWithPicturesAt(page, `${origin}/plain`);
 
     const panel = page.getByRole('tabpanel');
-    await expect(panel.locator('.party-line-label').first()).toHaveText('스트라이커');
+    await expect(panel.locator('.fgroup-head').first()).toHaveText('스트라이커');
     await expect(panel.getByRole('img', { name: '스트라이커' })).toHaveCount(0);
     await expect(page.locator('.read-meta .terrain-icon')).toHaveCount(0);
     await expect(page.locator('.read-meta')).toContainText('시가지');

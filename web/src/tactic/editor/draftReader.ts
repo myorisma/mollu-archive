@@ -1,5 +1,6 @@
 import type { TacticContent, TacticEditResponse } from '../../api';
-import { addParty, sameContent } from './edit';
+import { defaultPartyName } from '../format';
+import { addParty, renameParty, sameContent } from './edit';
 
 // Reading the server's draft (plan step 9, sections 4.3 and 4.4). A draft is the screen's own
 // JSON, `{ "v": 1, "tactic": <TacticContent> }`, which the server keeps without reading it as a
@@ -17,11 +18,21 @@ export function draftOf(content: TacticContent): Record<string, unknown> {
 
 /**
  * The content the editor starts from: a tactic with no party gets one empty party, so the
- * composition window has a party to fill. That party is part of the starting point, not an edit:
- * an empty party is nothing to lose, and the first save sends it (plan step 8, 4.3).
+ * composition window has a party to fill, and a new tactic's one empty party with no name gets its
+ * default name "파티1" (plan 3.2d). That is part of the starting point, not an edit: an empty party
+ * is nothing to lose, and the first save sends it (plan step 8, 4.3).
  */
 export function startingContent(content: TacticContent): TacticContent {
-  return content.document.parties.length === 0 ? addParty(content) : content;
+  const { parties } = content.document;
+  if (parties.length === 0) return addParty(content);
+  const [first] = parties;
+  const fresh =
+    parties.length === 1 &&
+    !first.name &&
+    first.members.length === 0 &&
+    first.steps.length === 0 &&
+    first.startSkills.length === 0;
+  return fresh ? renameParty(content, 0, defaultPartyName(0)) : content;
 }
 
 type Check = (value: unknown) => boolean;

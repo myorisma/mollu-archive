@@ -42,7 +42,7 @@ export function useIcons(): Icons | null {
 }
 
 /** The mask of one picture: the address goes into a custom property the stylesheet reads. */
-function maskStyle(url: string): CSSProperties {
+export function maskStyle(url: string): CSSProperties {
   // Asset keys are lowercase letters, digits and / _ . -, and the base is ours: nothing to escape
   // but the quotes JSON adds.
   return { '--icon': `url(${JSON.stringify(url)})` } as CSSProperties;

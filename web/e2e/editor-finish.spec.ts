@@ -1,6 +1,7 @@
 import { type BrowserContext, expect, type Page, type TestInfo, test } from '@playwright/test';
 import { LONG_NAME, MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
 import {
+  addPanel,
   BUSY_TACTIC,
   createTactic,
   expectFits,
@@ -107,9 +108,7 @@ function looker(testInfo: TestInfo, theme: string) {
   };
 }
 
-const pill = (page: Page, name: string) =>
-  page.getByRole('button', { name: `${name} 스펙 고치기` });
-const specWindow = (page: Page, name: string) => page.getByRole('dialog', { name: `${name} 스펙` });
+const growth = (page: Page) => page.locator('.party-panel:not([hidden]) .growth');
 const draftLine = (page: Page) => page.locator('.draft-note');
 
 /** The two drags as they look on the way, for the screenshots only; both are given up. */
@@ -179,7 +178,7 @@ async function lookAtReaders(
     if (theme === 'dark') await applyDarkTheme(reader);
     await reader.goto(screen.path);
     await expect(reader.locator('li.tactic-card').first()).toBeVisible();
-    await expect(reader.locator('.chip-spec').first()).toBeVisible();
+    await expect(reader.locator('.fcard-stars').first()).toBeVisible();
     await expectTheme(reader, theme);
     await look(reader, `${screen.name} with specs`, { widths: screen.widths });
     const details = reader.locator('.party-panel:not([hidden]) .spec-details');
@@ -219,31 +218,25 @@ for (const theme of ['light', 'dark'] as const) {
     await revert.getByRole('button', { name: '취소' }).click();
     await expect(revert).toBeHidden();
 
-    // The spec window with every value written.
-    // The first striker's pill: a long name in two lines, with its form number.
-    const full = page.getByRole('dialog', { name: /폼학생.*스펙$/ });
-    await page.locator('[data-focus="spec-0-striker1"]').click();
-    await expect(full.getByRole('textbox', { name: '치유력 0~25' })).toHaveValue('25');
-    await look(page, 'spec window with every value');
-    await full.getByRole('button', { name: '닫기' }).click();
-    await expect(full).toBeHidden();
+    // The growth table with every value written. The first striker: a long name with its form
+    // number.
+    const table = growth(page);
+    await table.scrollIntoViewIfNeeded();
+    await expect(table.getByRole('textbox', { name: /치유력 0~25$/ }).first()).toHaveValue('25');
+    await look(page, 'growth table with every value');
 
     // A value out of its range, and the equipment slots that wait for the one before them. It goes
     // into the draft, which the last editor of this test opens.
     const kept = page.waitForResponse(
       (response) => response.url().endsWith('/draft') && response.status() === 200,
     );
-    await pill(page, '학생9001').click();
-    const wrong = specWindow(page, '학생9001');
-    await wrong.getByRole('textbox', { name: 'EX 1~5' }).fill('6');
-    await expect(wrong.getByRole('textbox', { name: 'EX 1~5' })).toHaveAttribute(
-      'aria-invalid',
-      'true',
-    );
-    await expect(wrong.getByText('1칸을 먼저 적으세요.')).toBeVisible();
-    await look(page, 'spec window with a value to fix');
-    await wrong.getByRole('button', { name: '닫기' }).click();
-    await expect(wrong).toBeHidden();
+    const ex = table.getByRole('textbox', { name: '학생9001 EX 스킬 1~5' });
+    await ex.fill('6');
+    await expect(ex).toHaveAttribute('aria-invalid', 'true');
+    await expect(
+      table.getByRole('textbox', { name: '학생9001 장비 2칸 티어 1~10' }),
+    ).toHaveAccessibleDescription('1칸을 먼저 적으세요.');
+    await look(page, 'growth table with a value to fix');
     await kept;
 
     // The preview draws the editor's tactic; the read screen the saved one.
@@ -251,7 +244,7 @@ for (const theme of ['light', 'dark'] as const) {
 
     await page.close();
 
-    // A tactic with no student opens the composition window, and a spec window over it.
+    // A tactic with no student opens the composition window.
     const composer = await context.newPage();
     const empty = await createTactic(context, composer, {
       document: { schemaVersion: 1, parties: [] },
@@ -259,22 +252,11 @@ for (const theme of ['light', 'dark'] as const) {
     if (theme === 'dark') await applyDarkTheme(composer);
     await composer.setViewportSize({ width: 1280, height: 800 });
     await openEditor(composer, empty);
-    const compose = composer.getByRole('dialog', { name: '1파티 편성' });
-    await compose.getByRole('button', { name: '스트라이커 1번 자리 고르기' }).click();
-    await pickStudent(
-      composer.getByRole('dialog', { name: '1파티 스트라이커 고르기' }),
-      '학생10001',
-    );
-    const over = specWindow(composer, '학생10001');
-    const opener = compose.getByRole('button', { name: '학생10001 스펙 고치기' });
-    await opener.click();
-    await over.getByRole('group', { name: '성급', exact: true }).getByText('5성').click();
-    await over.getByRole('group', { name: '전용무기', exact: true }).getByText('4성').click();
-    await look(composer, 'spec window over the composition window');
-    await over.getByRole('button', { name: '닫기' }).click();
-    await expect(over).toBeHidden();
-    await expect(opener).toContainText('5성 · 전무 4');
-    await look(composer, 'composition window with a spec');
+    const compose = composer.getByRole('dialog', { name: '파티1 편성' });
+    await compose.getByRole('button', { name: 'EMPTY, 스트라이커 1번 빈 자리 고르기' }).click();
+    await pickStudent(addPanel(compose), '학생10001');
+    await expect(compose.getByRole('button', { name: '학생10001 빼기' })).toBeVisible();
+    await look(composer, 'composition window with a student');
 
     // The longest the editor bar gets: the draft opened, its notice, the failed draft and "고칠 곳".
     // In a page of its own, the last one. Firefox once crashed in axe here: hideAriaReflection in

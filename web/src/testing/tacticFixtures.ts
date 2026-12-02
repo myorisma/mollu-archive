@@ -23,12 +23,36 @@ export const EXAMPLE: TacticDocument = EXAMPLE_DOCUMENT as unknown as TacticDocu
 
 /** Made-up students for the ids the fixtures use; 10001 has an image, the others none. */
 export const STUDENTS: TacticStudent[] = [
-  { id: 9001, name: '시험학생구', tacticRole: 'dealer', imageUrl: null },
-  { id: 10001, name: '시험학생일', tacticRole: 'dealer', imageUrl: '/images/students/10001.webp' },
-  { id: 10002, name: '시험호시노(무장)', tacticRole: 'tanker', imageUrl: null },
-  { id: 10003, name: '시험호시노(무장)', tacticRole: 'dealer', imageUrl: null },
-  { id: 20001, name: '시험학생이(수영복)', tacticRole: 'supporter', imageUrl: null },
-  { id: 20002, name: '시험학생삼', tacticRole: 'healer', imageUrl: null },
+  { id: 9001, name: '시험학생구', tacticRole: 'dealer', imageUrl: null, attackType: 'explosion' },
+  {
+    id: 10001,
+    name: '시험학생일',
+    tacticRole: 'dealer',
+    imageUrl: '/images/students/10001.webp',
+    attackType: 'explosion',
+  },
+  {
+    id: 10002,
+    name: '시험호시노(무장)',
+    tacticRole: 'tanker',
+    imageUrl: null,
+    attackType: 'pierce',
+  },
+  {
+    id: 10003,
+    name: '시험호시노(무장)',
+    tacticRole: 'dealer',
+    imageUrl: null,
+    attackType: 'pierce',
+  },
+  {
+    id: 20001,
+    name: '시험학생이(수영복)',
+    tacticRole: 'supporter',
+    imageUrl: null,
+    attackType: 'mystic',
+  },
+  { id: 20002, name: '시험학생삼', tacticRole: 'healer', imageUrl: null, attackType: 'sonic' },
 ];
 
 /** Gimmick 31 is common and on; 32 the boss's, done by the player, and switched off. */

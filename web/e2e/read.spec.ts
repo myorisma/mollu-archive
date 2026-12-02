@@ -133,15 +133,22 @@ test('a visitor reads a link-shared tactic', async ({ page }) => {
   const tabs = page.getByRole('tablist', { name: '파티' }).getByRole('tab');
   await expect(tabs).toHaveText(['1파티']);
   const panel = shownPanel(page);
-  await expect(panel.getByRole('list', { name: '스트라이커' }).getByRole('listitem')).toHaveText([
-    `${student(10001).name}, 5성, 전용무기 3성5성 · 전무 3`,
+  // The formation cards: the name lines say the stars; the borrowed one has the "A" badge.
+  await expect(panel.getByRole('list', { name: '스트라이커' }).locator('.fcard-label')).toHaveText([
+    `${student(10001).name}, 5성, 전무 3성`,
   ]);
-  await expect(panel.getByRole('list', { name: '스페셜' }).getByRole('listitem')).toHaveText([
-    `${student(20001).name}, 조력자조력`,
+  const specials = panel.getByRole('list', { name: '스페셜' });
+  await expect(specials.locator('.fcard-label')).toHaveText([student(20001).name]);
+  await expect(specials.getByRole('img', { name: '조력자' })).toBeVisible();
+  await expect(panel.getByRole('button', { name: /빼기$/ })).toHaveCount(0);
+  // The "선택된 스킬 카드" row, not dragged here.
+  const skills = panel.getByRole('list', { name: '선택된 스킬 카드 · 2/5' });
+  await expect(skills.locator('.visually-hidden')).toHaveText([
+    `1번 ${student(10001).name}`,
+    `2번 ${student(20001).name}`,
+    ...Array(3).fill('시작 스킬 빈 자리'),
   ]);
-  await expect(panel.locator('.start-skills')).toHaveText(
-    `시작 스킬 시작할 때 손에 ${student(10001).name}, ${student(20001).name}`,
-  );
+  await expect(skills.locator('[aria-roledescription], button')).toHaveCount(0);
   await expect(panel.locator('.start-hp')).toHaveText('시작 체력 6,000만');
 
   await expect(panel.locator('li.tactic-card')).toHaveCount(3);
@@ -385,7 +392,7 @@ test('pressing anywhere on a card marks it alone', async ({ page }) => {
 test('the party tabs answer the arrow keys', async ({ page }) => {
   await openTactic(page, READ_TWO_PARTIES_ID);
   const tabs = page.getByRole('tablist', { name: '파티' }).getByRole('tab');
-  await expect(tabs).toHaveText(['앞 파티', '2파티']);
+  await expect(tabs).toHaveText(['앞 파티', '파티2']);
   const [front, second] = [tabs.nth(0), tabs.nth(1)];
   const frontCard = page.locator('#card-s1');
   const secondCard = page.locator('#card-s3');
@@ -451,7 +458,7 @@ test('a student without an image shows the name', async ({ page }) => {
   const strikers = panel.getByRole('list', { name: '스트라이커' });
   const specials = panel.getByRole('list', { name: '스페셜' });
 
-  // 10001 has the test icon, and it is drawn; 20001 has none, and its name stands alone.
+  // 10001 has the test icon, and it is drawn; 20001 has none, and its name stands in its place.
   const icon = strikers.locator('img');
   await expect(icon).toHaveCount(1);
   await expect
@@ -460,7 +467,8 @@ test('a student without an image shows the name', async ({ page }) => {
     )
     .toBeGreaterThan(0);
   await expect(specials.locator('img')).toHaveCount(0);
-  await expect(specials.getByText(student(20001).name)).toBeVisible();
+  await expect(specials.locator('.fcard-noface')).toHaveText(student(20001).name);
+  await expect(specials.locator('.fcard-noface')).toBeVisible();
 
   // In a block (20001's EX on 10001), the names start off (direction.md 4.2): the name of the
   // student without a face stays, and the other one's is hidden until "이름 보기" turns it on.
@@ -475,7 +483,7 @@ test('a student without an image shows the name', async ({ page }) => {
   );
   await expect(user.getByText(student(20001).name)).toBeVisible();
   await expect(target.getByText(student(10001).name)).toBeHidden();
-  await expect(specials.getByText(student(20001).name)).toBeVisible();
+  await expect(specials.locator('.fcard-noface')).toBeVisible();
 
   await showNames(page);
   await expect(target.getByText(student(10001).name)).toBeVisible();
@@ -592,13 +600,16 @@ test("the read screen draws step 8's timings, arrows and form numbers", async ({
   expect(await maskOf(second)).toBe(arrow.mask);
   expect(await second.evaluate((block) => getComputedStyle(block).marginLeft)).toBe('0px');
 
-  // The form badge on 10004's face, 16px at −2px on a block's 44px face (14px on the chips' 32px
-  // faces); the number after both names.
+  // The form badge on 10004's face, 16px at −2px on a block's 44px face; on the formation cards
+  // the form mark after the name, not pressed, said as "폼 n번".
   const strikers = panel.getByRole('list', { name: '스트라이커' }).getByRole('listitem');
-  await expect(strikers.nth(0).locator('.form-badge')).toHaveText('1');
-  await expect(strikers.nth(0).locator('.form-badge')).toBeVisible();
-  await expect(strikers.nth(1).locator('.form-badge')).toHaveCount(0);
-  await expect(strikers.nth(1).locator('.student-name-form')).toHaveText('2');
+  await expect(strikers.locator('.form-mark .form-no')).toHaveText(['1번', '2번']);
+  await expect(strikers.nth(0).locator('.form-mark')).toBeVisible();
+  await expect(strikers.locator('.form-mark .visually-hidden')).toHaveText([
+    ', 폼 1번',
+    ', 폼 2번',
+  ]);
+  await expect(strikers.locator('button')).toHaveCount(0);
   const ex = cardOf(page, 'Auto, 자동 전투에 맡김').locator('.block-ex');
   const badge = await ex.locator('.form-badge').boundingBox();
   const face = await ex.locator('.face-frame-44 img').boundingBox();
@@ -607,13 +618,18 @@ test("the read screen draws step 8's timings, arrows and form numbers", async ({
   expect([face.width, face.height]).toEqual([44, 44]);
   await expect(ex.locator('.block-spoken')).toHaveText(`EX ${student(10004).name} 폼 1`);
 
-  // Each form is the hidden " 폼 N" then the drawn number, as in the chips.
-  await expect(panel.locator('.start-skills-part')).toHaveText([
-    `시작할 때 손에 ${student(10004).name} 폼 11, ${student(10001).name}, ${student(20001).name}`,
-    `· 다음 순서 ${student(10005).name} 폼 22, ${student(9001).name}`,
+  // The five start skills in the row, the three in hand glowing yellow and the rest sky.
+  const skills = panel.getByRole('list', { name: '선택된 스킬 카드 · 5/5' });
+  await expect(skills.locator('.visually-hidden')).toHaveText([
+    `1번 ${student(10004).name} 폼 1`,
+    `2번 ${student(10001).name}`,
+    `3번 ${student(20001).name}`,
+    `4번 ${student(10005).name} 폼 2`,
+    `5번 ${student(9001).name}`,
   ]);
-  await expect(panel.locator('.start-skill-name .student-name-form')).toHaveText(['1', '2']);
-  await expect(panel.locator('.start-skill-name .visually-hidden')).toHaveText([' 폼 1', ' 폼 2']);
+  const glow = skills.locator('.fcard-mini');
+  await expect(glow.nth(2)).toHaveClass(/\bis-hand\b/);
+  await expect(glow.nth(3)).toHaveClass(/\bis-next\b/);
 });
 
 test('a switched-off gimmick keeps its name', async ({ page }) => {

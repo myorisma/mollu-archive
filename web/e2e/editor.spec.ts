@@ -9,6 +9,7 @@ import {
   withDatabase,
 } from './accounts';
 import {
+  addPanel,
   BUSY_TACTIC,
   createTactic,
   editPath,
@@ -18,6 +19,7 @@ import {
   openEditor,
   openPreview,
   pickBoss,
+  pickerSearch,
   pickStudent,
   titleBox,
 } from './editor';
@@ -112,16 +114,17 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
   const publicId = await makeOnNewScreen(page, 'https://www.youtube.com/watch?v=e2e-written');
 
   // The composition window of the first party opens by itself: the tactic has no student.
-  const compose = page.getByRole('dialog', { name: '1파티 편성' });
+  const compose = page.getByRole('dialog', { name: '파티1 편성' });
   await expect(compose).toBeVisible();
 
-  const firstSlot = compose.getByRole('button', { name: '스트라이커 1번 자리 고르기' });
+  const firstSlot = compose.getByRole('button', { name: 'EMPTY, 스트라이커 1번 빈 자리 고르기' });
   await firstSlot.click();
-  let picker = page.getByRole('dialog', { name: '1파티 스트라이커 고르기' });
-  // The picker lists no one until a name is typed (direction.md 5.8 "학생 고르기 창(검색)").
+  const picker = addPanel(compose);
+  // The panel lists no one until a name is typed (direction.md 5.8 "학생 고르기 창(검색)").
+  await expect(pickerSearch(picker)).toBeFocused();
   await expect(picker.getByRole('option')).toHaveCount(0);
   // Esc closes it and gives the focus back to the slot, in WebKit too, where the click did not
-  // focus it.
+  // focus it; the composition window stays.
   await page.keyboard.press('Escape');
   await expect(picker).toHaveCount(0);
   await expect(firstSlot).toBeFocused();
@@ -134,11 +137,10 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
   const drawnRow = await findStudent(picker, DRAWN);
   await expectDrawn(drawnRow.locator('img'));
   await drawnRow.click();
-  await expect(picker).toHaveCount(0);
-  await expectDrawn(compose.locator('.slot', { hasText: DRAWN }).first().locator('img'));
+  // The panel stays open, its target the next slot (plan 3.2c).
+  await expect(picker).toBeVisible();
+  await expectDrawn(compose.locator('.fcard', { hasText: DRAWN }).first().locator('img'));
 
-  await compose.getByRole('button', { name: '스트라이커 2번 자리 고르기' }).click();
-  picker = page.getByRole('dialog', { name: '1파티 스트라이커 고르기' });
   // A student already in is shown off, with where it is, and a press does nothing (plan 3.5).
   const drawnAgain = await findStudent(picker, DRAWN);
   await expect(drawnAgain).toHaveAttribute('aria-disabled', 'true');
@@ -148,20 +150,24 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
   await page.keyboard.press('Enter');
   await expect(picker).toBeVisible();
   await pickStudent(picker, NAMED);
-  const namedSlot = compose.locator('.slot', { hasText: NAMED }).first();
-  await expect(namedSlot.getByText(NAMED)).toBeVisible();
+  const namedSlot = compose.locator('.fcard', { hasText: NAMED }).first();
+  await expect(namedSlot.locator('.fcard-noface')).toHaveText(NAMED);
+  await expect(namedSlot.locator('.fcard-noface')).toBeVisible();
   await expect(namedSlot.locator('img')).toHaveCount(0);
 
-  await compose.getByRole('button', { name: '스페셜 1번 자리 고르기' }).click();
-  await pickStudent(page.getByRole('dialog', { name: '1파티 스페셜 고르기' }), SPECIAL);
+  // Another empty slot pressed moves the target there.
+  await compose.getByRole('button', { name: 'EMPTY, 스페셜 1번 빈 자리 고르기' }).click();
+  await pickStudent(picker, SPECIAL);
 
-  for (const [at, name] of [DRAWN, SPECIAL].entries()) {
-    await compose.getByRole('button', { name: `시작 스킬 ${at + 1} 고르기` }).click();
-    await page
-      .getByRole('dialog', { name: `시작 스킬 ${at + 1}번 고르기` })
-      .getByRole('button', { name })
-      .click();
+  // The start skills: the mode on, the cards pressed in order, the mode off.
+  const startToggle = compose.getByRole('button', { name: '시작 스킬 고르기' });
+  await startToggle.click();
+  await expect(startToggle).toHaveAttribute('aria-pressed', 'true');
+  for (const name of [DRAWN, SPECIAL]) {
+    await compose.getByRole('button', { name: `${name} 시작 스킬` }).click();
   }
+  await startToggle.click();
+  await expect(compose.getByRole('button', { name: `${DRAWN} 빼기` })).toBeVisible();
   await compose.getByRole('button', { name: '다 넣었습니다' }).click();
   await expect(compose).toHaveCount(0);
 
@@ -211,15 +217,17 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
   await expect(facts.locator('p.read-description')).toHaveText('끝까지 브라우저에서 썼습니다.');
   const panel = page.getByRole('tabpanel');
   const strikers = panel.getByRole('list', { name: '스트라이커' }).getByRole('listitem');
-  await expect(strikers).toHaveText([DRAWN, NAMED]);
+  await expect(strikers.locator('.fcard-base')).toHaveText([DRAWN, NAMED]);
   await expectDrawn(strikers.nth(0).locator('img'));
   await expect(strikers.nth(1).locator('img')).toHaveCount(0);
-  await expect(panel.getByRole('list', { name: '스페셜' }).getByRole('listitem')).toHaveText([
-    SPECIAL,
+  await expect(
+    panel.getByRole('list', { name: '스페셜' }).getByRole('listitem').locator('.fcard-base'),
+  ).toHaveText([SPECIAL]);
+  await expect(panel.locator('.skill-row .visually-hidden')).toHaveText([
+    `1번 ${DRAWN}`,
+    `2번 ${SPECIAL}`,
+    ...Array(3).fill('시작 스킬 빈 자리'),
   ]);
-  await expect(panel.locator('.start-skills')).toHaveText(
-    `시작 스킬 시작할 때 손에 ${DRAWN}, ${SPECIAL}`,
-  );
   await expect(panel.getByRole('button', { name: '코스트 6.5' })).toBeVisible();
   const read = cardOf(page, '코스트 6.5');
   await expect(read.locator('li.block')).toHaveCount(3);
@@ -510,7 +518,7 @@ test('leaving with edits not saved asks first', async ({ page }) => {
   const publicId = await makeOnNewScreen(page);
   const editor = editPath(publicId);
   await page
-    .getByRole('dialog', { name: '1파티 편성' })
+    .getByRole('dialog', { name: '파티1 편성' })
     .getByRole('button', { name: '다 넣었습니다' })
     .click();
   await titleBox(page).fill('나가기 전 편집');
@@ -569,7 +577,7 @@ test('leaving with edits not saved asks first', async ({ page }) => {
   await openEditor(page, publicId);
   await expect(titleBox(page)).toHaveValue('나가기 전 편집');
   await page
-    .getByRole('dialog', { name: '1파티 편성' })
+    .getByRole('dialog', { name: '파티1 편성' })
     .getByRole('button', { name: '다 넣었습니다' })
     .click();
   await titleBox(page).focus();
@@ -590,7 +598,7 @@ test('leaving with edits not saved asks first', async ({ page }) => {
 
   // Once saved, nothing asks.
   await page
-    .getByRole('dialog', { name: '1파티 편성' })
+    .getByRole('dialog', { name: '파티1 편성' })
     .getByRole('button', { name: '다 넣었습니다' })
     .click();
   await titleBox(page).fill('저장한 편집');
@@ -623,6 +631,8 @@ async function tabTo(page: Page, target: Locator, key: 'Tab' | 'Shift+Tab' = 'Ta
 // Test 16: a card made, blocks put in from the palette, moved and removed, with the keyboard
 // alone: no click and no focus() from the test.
 test('the keyboard alone makes a card and works on its blocks', async ({ page, context }) => {
+  // Tab walks past the party's growth table cells on the way, one press at a time.
+  test.setTimeout(90_000);
   await signUp(page, MEMBER_SUBJECT, '작성자');
   const publicId = await createTactic(context, page);
   await openEditor(page, publicId);
