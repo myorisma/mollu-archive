@@ -1,5 +1,6 @@
 package mollu.archive.health
 
+import mollu.archive.MigrationFiles
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -19,7 +20,7 @@ class HealthApiTest {
             status { isOk() }
             jsonPath("$.app") { value("mollu-archive") }
             jsonPath("$.databaseConnected") { value(true) }
-            jsonPath("$.migrationVersion") { value("15") }
+            jsonPath("$.migrationVersion") { value(MigrationFiles.latest.toString()) }
         }
     }
 }
