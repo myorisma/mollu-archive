@@ -48,7 +48,10 @@ class DatabaseSetupTest {
                 ).query(String::class.java)
                 .list()
 
-        assertEquals(listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15"), versions)
+        // Every migration, from 1 with no gap, as the files on the classpath number them.
+        val files = MigrationFiles.versions
+        assertEquals((1..files.size).toList(), files)
+        assertEquals(files.map { it.toString() }, versions)
     }
 
     @Test
