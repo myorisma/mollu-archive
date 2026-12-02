@@ -775,10 +775,11 @@ input {
 }
 
 /*
- * A 44px tab of lg Bold. The chosen one is a sky start band over a 2px --ink line (direction.md
- * 4.4, 5.7): the face fills the tab's whole height but the line, also when the name takes two
- * lines. The line is a border, which forced colors keep; an unchosen tab has neither, and takes the
- * line's 2px as padding so the names stay on one line.
+ * A 44px tab of lg Bold. The chosen one is a sky start band (direction.md 4.4, 5.7) that fills the
+ * tab's whole height, also when the name takes two lines. It has no line under it: the band shows
+ * the choice. Forced colors drop the band, so there the chosen tab has a 2px line instead, a
+ * border the system paints, in place of the 2px padding every tab has, so the names stay on one
+ * line.
  */
 .party-tab {
   position: relative;
@@ -803,9 +804,14 @@ input {
 }
 
 .party-tab[aria-selected="true"] {
-  padding-bottom: 0;
-  border-bottom: 2px solid var(--ink);
   color: var(--on-sky);
+}
+
+@media (forced-colors: active) {
+  .party-tab[aria-selected="true"] {
+    padding-bottom: 0;
+    border-bottom: 2px solid CanvasText;
+  }
 }
 
 .party-tab[aria-selected="true"]::before {

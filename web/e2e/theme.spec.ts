@@ -1154,6 +1154,15 @@ test('in forced colors the pressed card and the chosen tab keep an edge, and an 
   expect(edges.chosenTab.style, 'the chosen tab').toBe('solid');
   expect(edges.chosenTab.width, 'the chosen tab').toBe('2px');
   expect(edges.otherTab.style, 'an unchosen tab').toBe('none');
+
+  // Outside forced colors the sky band alone shows the chosen tab: no line, and the same height.
+  await page.emulateMedia({ forcedColors: 'none' });
+  const plain = await edgesOf(page);
+  expect(plain.chosenTab.style, 'the chosen tab outside forced colors').toBe('none');
+  const heights = await page
+    .locator('.party-tab')
+    .evaluateAll((tabs) => tabs.map((tab) => tab.getBoundingClientRect().height));
+  expect(new Set(heights).size, 'the tabs are as high as each other').toBe(1);
 });
 
 /** The WCAG 2.2 A and AA rules of axe-core (spec 7): not its best practices, AAA or experiments. */
