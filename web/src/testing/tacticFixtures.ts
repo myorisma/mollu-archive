@@ -1,7 +1,13 @@
 // Test support for the read screen's unit tests. Not part of the app.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { TacticDocument, TacticGimmick, TacticResponse, TacticStudent } from '../api';
+import type {
+  StudentExTag,
+  TacticDocument,
+  TacticGimmick,
+  TacticResponse,
+  TacticStudent,
+} from '../api';
 import { TacticNames } from '../tactic/names';
 import { EXAMPLE_DOCUMENT } from './exampleDocument';
 
@@ -31,7 +37,18 @@ export const GIMMICKS: TacticGimmick[] = [
   { id: 32, name: '시험 부위', playerAction: true, arrowBefore: false },
 ];
 
-export const NAMES = new TacticNames(STUDENTS, GIMMICKS);
+/**
+ * EX step tags (spec 6.2) the blocks of the tests may point at: 701 a charge with a number, 702 a
+ * start without one, 703 and 704 a mode's ON and OFF.
+ */
+export const EX_TAGS: StudentExTag[] = [
+  { id: 701, name: '1충전', mark: 'charge', number: 1, modeState: null, order: 1 },
+  { id: 702, name: '시동', mark: 'start', number: null, modeState: null, order: 1 },
+  { id: 703, name: '연사모드 진입', mark: 'mode', number: null, modeState: 'on', order: 1 },
+  { id: 704, name: '연사모드 해제', mark: 'mode', number: null, modeState: 'off', order: 2 },
+];
+
+export const NAMES = new TacticNames(STUDENTS, GIMMICKS, EX_TAGS);
 
 /** A read response for the example, link-shared, by someone else. */
 export function tacticResponse(changes: Partial<TacticResponse> = {}): TacticResponse {

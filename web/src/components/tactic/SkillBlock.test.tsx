@@ -90,6 +90,47 @@ describe('SkillBlock', () => {
     expect(screen.getByRole('button', { name: 'EX 시험학생일' })).toBeTruthy();
   });
 
+  // direction.md 4.2 "EX 단계 태그 표시": the badge where the basic skill's circle goes, and the
+  // tag's full name in the hidden text and the name bubble.
+  it('puts an EX step tag’s badge on the face and says the tag’s full name', () => {
+    const { container } = draw(
+      { type: 'ex', id: 'b8', studentId: 10001, exTagId: 701, target: { kind: 'boss' } },
+      () => {},
+    );
+
+    const badge = container.querySelector('.ex-tag-badge');
+    expect(badge?.parentElement?.classList.contains('face-tile')).toBe(true);
+    expect(badge?.getAttribute('aria-hidden')).toBe('true');
+    expect(badge?.textContent).toBe('충전1');
+    expect(container.querySelector('.skill-symbol')).toBeNull();
+    expect(container.querySelector('.block-spoken')?.textContent).toBe('EX 1충전 시험학생일');
+    expect(screen.getByRole('button', { name: 'EX 1충전 시험학생일, 대상 보스' })).toBeTruthy();
+    expect(container.querySelector('.face-tile')?.getAttribute('data-name')).toBe(
+      '시험학생일 1충전',
+    );
+    // The full name is not drawn.
+    expect(container.querySelector('.student-figure')?.textContent ?? '').not.toContain('1충전');
+  });
+
+  it('draws the badge after the name for a student without a face', () => {
+    const { container } = draw({ type: 'ex', id: 'b9', studentId: 20002, exTagId: 703 });
+
+    const badge = container.querySelector('.ex-tag-badge');
+    expect(badge?.classList.contains('is-filled')).toBe(true);
+    expect(badge?.previousElementSibling?.classList.contains('student-name')).toBe(true);
+    expect(container.querySelector('.block-spoken')?.textContent).toBe(
+      'EX 연사모드 진입 시험학생삼',
+    );
+  });
+
+  it('draws a tag the names lack as a plain EX', () => {
+    const { container } = draw({ type: 'ex', id: 'b10', studentId: 10001, exTagId: 999 });
+
+    expect(container.querySelector('.ex-tag-badge')).toBeNull();
+    expect(container.querySelector('.block-spoken')?.textContent).toBe('EX 시험학생일');
+    expect(container.querySelector('.face-tile')?.getAttribute('data-name')).toBe('시험학생일');
+  });
+
   it('chooses the block on a plain click of its face', () => {
     const onPress = vi.fn();
     const { container } = draw({ type: 'ex', id: 'b6', studentId: 10001 }, onPress);

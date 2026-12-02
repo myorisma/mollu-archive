@@ -5,7 +5,12 @@ import { EXAMPLE } from './tacticFixtures';
 
 type Answer = (request: Sent) => Response | Promise<Response>;
 
-function student(id: number, name: string, role: Student['role']): Student {
+function student(
+  id: number,
+  name: string,
+  role: Student['role'],
+  exTags: Student['exTags'] = [],
+): Student {
   return {
     id,
     name,
@@ -17,14 +22,26 @@ function student(id: number, name: string, role: Student['role']): Student {
     releasedGlobal: true,
     imageUrl: null,
     aliases: [],
-    exTags: [],
+    exTags,
   };
 }
 
-/** Made-up students: the example's 10001 and 20001, and more to pick, the copier among them. */
+/**
+ * The switched-on EX step tags of 10004, as `GET /students` lists them: not in the admin's order,
+ * which the palette follows (1충전 first). A switched-off tag is not in the list.
+ */
+export const TAGS_10004: Student['exTags'] = [
+  { id: 802, name: '2충전', mark: 'charge', number: 2, modeState: null, order: 2 },
+  { id: 801, name: '1충전', mark: 'charge', number: 1, modeState: null, order: 1 },
+];
+
+/**
+ * Made-up students: the example's 10001 and 20001, and more to pick, the copier among them. 10004
+ * has EX step tags.
+ */
 export const EDIT_STUDENTS: Student[] = [
   student(10001, '시험학생일', 'striker'),
-  student(10004, '시험학생사', 'striker'),
+  student(10004, '시험학생사', 'striker', TAGS_10004),
   student(10005, '시험학생오', 'striker'),
   student(10006, '시험학생육', 'striker'),
   student(10007, '시험학생칠', 'striker'),

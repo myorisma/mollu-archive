@@ -402,7 +402,9 @@ export function setDividerLabel(
 
 /** What a palette chip puts at a card's end (plan 4.12, details 1 and 2): a block without its id. */
 export type NewBlock =
-  | { type: 'ex'; studentId: number }
+  /** An EX, or with [exTagId] one of the student's EX step tags (spec 6.3). The plain EX that
+   * follows a tag's block is its own block: the palette does not put it in by itself. */
+  | { type: 'ex'; studentId: number; exTagId?: number }
   | { type: 'basic'; studentId: number }
   | { type: 'copy'; studentId: number }
   | { type: 'gimmick'; gimmickId: number }

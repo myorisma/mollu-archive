@@ -1,9 +1,10 @@
 import { type FormEvent, useId, useRef, useState } from 'react';
-import type { CardStep, Gimmick, Member } from '../../api';
+import type { CardStep, Gimmick, Member, StudentExTag } from '../../api';
 import { COPIER_STUDENT_ID, hasCopier } from '../../tactic/copy';
 import { addBlock, type NewBlock, SLOTS } from '../../tactic/editor/edit';
 import { partyName } from '../../tactic/format';
 import { TACTIC_LIMITS, textLength } from '../../tactic/limits';
+import { ExTagBadge } from '../ExTagBadge';
 import { PlayerHand } from '../PlayerHand';
 import { SkillSymbol } from '../SkillSymbol';
 import { StudentFace, useFace } from '../StudentFace';
@@ -20,13 +21,23 @@ const SKILL_WORDS: Record<SkillKind, string> = { ex: 'EX', basic: '기본 스킬
  * put a block at the end of the chosen card. Its groups: the party's EX skills, its basic skills,
  * its copies (only when the party has the copier, direction.md 5.8 "사본 묶음"), the boss's
  * gimmicks, the common blocks (gimmicks of no boss) and a written-in one; of the gimmicks only
- * those that are on. With no chosen card every chip and the written-in field are
+ * those that are on. Under a member's EX chip come the student's EX step tags, one chip each in
+ * the order the admin set (direction.md 5.8 "EX 단계 태그 단추"); the server lists only the tags
+ * that are on. With no chosen card every chip and the written-in field are
  * off, and the sentence that says why is joined to each; the faces keep their colors
  * (direction.md 5.8, 8 question 8).
  */
 export function Palette({ party, card }: { party: number; card: CardStep | null }) {
-  const { content, edit, names, commonGimmicks, bossGimmicks, bossGimmicksState, announce } =
-    useEditor();
+  const {
+    content,
+    edit,
+    names,
+    students,
+    commonGimmicks,
+    bossGimmicks,
+    bossGimmicksState,
+    announce,
+  } = useEditor();
   const customInput = useRef<HTMLInputElement>(null);
   const headingId = useId();
   const whyId = useId();
@@ -65,23 +76,52 @@ export function Palette({ party, card }: { party: number; card: CardStep | null 
       {shown.length === 0 ? (
         <p className="hint">{empty}</p>
       ) : (
-        shown.map((member) => (
-          <StudentChipButton
-            key={`${type}-${member.slot}`}
-            member={member}
-            type={type}
-            offProps={offProps}
-            onPut={() =>
-              put(
-                { type, studentId: member.studentId },
-                `${SKILL_WORDS[type]} ${names.student(member.studentId).label}`,
-              )
-            }
-          />
-        ))
+        shown.map((member) => {
+          const chip = (
+            <StudentChipButton
+              key={`${type}-${member.slot}`}
+              member={member}
+              type={type}
+              offProps={offProps}
+              onPut={() =>
+                put(
+                  { type, studentId: member.studentId },
+                  `${SKILL_WORDS[type]} ${names.student(member.studentId).label}`,
+                )
+              }
+            />
+          );
+          const tags = type === 'ex' ? exTagsOf(member.studentId) : [];
+          if (tags.length === 0) return chip;
+          return (
+            <div key={`${type}-${member.slot}`} className="pal-ex-family">
+              {chip}
+              {tags.map((tag) => (
+                <ExTagButton
+                  key={tag.id}
+                  member={member}
+                  tag={tag}
+                  offProps={offProps}
+                  onPut={() =>
+                    put(
+                      { type: 'ex', studentId: member.studentId, exTagId: tag.id },
+                      `EX ${tag.name} ${names.student(member.studentId).label}`,
+                    )
+                  }
+                />
+              ))}
+            </div>
+          );
+        })
       )}
     </PaletteGroup>
   );
+
+  /** A student's EX step tags that are on, in the admin's order (spec 6.2). */
+  function exTagsOf(studentId: number): StudentExTag[] {
+    const student = students.find((each) => each.id === studentId);
+    return (student?.exTags ?? []).toSorted((a, b) => a.order - b.order || a.id - b.id);
+  }
 
   // The copies: one chip for each member but the copier (spec 6.3, awaiting the user's check).
   const copied = members.filter((member) => member.studentId !== COPIER_STUDENT_ID);
@@ -260,6 +300,51 @@ function StudentChipButton({
       )}
       <StudentName name={student.name} role={student.role} formNo={student.formNo} />
       {face.src === null && <SkillSymbol kind={type} />}
+      {member.assist && (
+        <>
+          <span className="visually-hidden">, 조력자</span>
+          <span className="assist-mark" aria-hidden="true">
+            조력
+          </span>
+        </>
+      )}
+    </button>
+  );
+}
+
+/**
+ * An EX step tag's chip under its student's EX chip (direction.md 5.8 "EX 단계 태그 단추"): 20px
+ * in, after a --line-strong L that hangs from the chip above (styles.css), the same 32px face with
+ * the block's badge on its bottom right corner, then the name and the tag's full name: "아리스
+ * (무장) 1충전", on two lines when it is long. Its name says the same.
+ */
+function ExTagButton({
+  member,
+  tag,
+  offProps,
+  onPut,
+}: {
+  member: Member;
+  tag: StudentExTag;
+  offProps: Record<string, unknown>;
+  onPut: () => void;
+}) {
+  const { names } = useEditor();
+  const student = names.student(member.studentId);
+  const face = useFace(student.imageUrl);
+  return (
+    <button type="button" className="pal pal-skill pal-ex-tag" {...offProps} onClick={onPut}>
+      {face.src !== null && (
+        <span className="pal-tile">
+          <StudentFace face={face} size={32} className="pal-face" formNo={student.formNo} />
+          <ExTagBadge tag={tag} />
+        </span>
+      )}
+      <span className="pal-ex-tag-words">
+        <StudentName name={student.name} role={student.role} formNo={student.formNo} />{' '}
+        <span className="pal-ex-tag-name">{tag.name}</span>
+      </span>
+      {face.src === null && <ExTagBadge tag={tag} />}
       {member.assist && (
         <>
           <span className="visually-hidden">, 조력자</span>

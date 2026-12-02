@@ -129,7 +129,7 @@ function TacticRead({
   popup: boolean;
 }) {
   const { tactic } = read;
-  const names = useMemo(() => new TacticNames(read.students, read.gimmicks), [read]);
+  const names = useMemo(() => new TacticNames(read.students, read.gimmicks, read.exTags), [read]);
   const [party, setParty] = useState(0);
   const [pressed, setPressed] = useState<PressedCards>(() => new Map());
   // The share window may change it (plan step 11, section 3.4).

@@ -1,5 +1,6 @@
 import type { Block } from '../../api';
 import type { TacticNames } from '../../tactic/names';
+import { ExTagBadge } from '../ExTagBadge';
 import { SkillSymbol } from '../SkillSymbol';
 import {
   BlockContent,
@@ -30,6 +31,10 @@ const SPOKEN: Record<SkillBlockData['type'], string> = {
  * text: "EX 시로코", "기본 스킬 아코, 대상 보스", "사본 시로코*테러, 대상 보스". A card variant
  * stored in the document ([block.variant], spec 6.3) is kept but neither drawn nor read
  * (direction.md 4.2 "스킬 이름(변형)").
+ *
+ * An EX that points at an EX step tag (spec 6.2) has the tag's badge on the same corner instead
+ * (ExTagBadge), and the tag's full name in its hidden text and its name bubble: "EX 1충전
+ * 아리스(무장)", "EX 시동 네루(교복), 대상 보스". A tag the names lack draws a plain EX.
  */
 export function SkillBlock({
   block,
@@ -43,6 +48,7 @@ export function SkillBlock({
   drag?: BlockDrag;
 }) {
   const student = names.student(block.studentId);
+  const tag = names.exTag(block);
   return (
     <li className={blockClass(`block block-${block.type}`, press)} {...dragAttributes(drag)}>
       <BlockContent press={press}>
@@ -50,10 +56,13 @@ export function SkillBlock({
           student={student}
           size={44}
           main
-          symbol={<SkillSymbol kind={block.type} />}
+          symbol={tag ? <ExTagBadge tag={tag} /> : <SkillSymbol kind={block.type} />}
+          bubble={tag ? `${student.label} ${tag.name}` : undefined}
         />
         <span className="visually-hidden block-spoken">
-          {SPOKEN[block.type]} {student.label}
+          {tag
+            ? `${SPOKEN[block.type]} ${tag.name} ${student.label}`
+            : `${SPOKEN[block.type]} ${student.label}`}
         </span>
         {block.target && <BlockTarget target={block.target} names={names} />}
       </BlockContent>

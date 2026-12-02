@@ -72,4 +72,22 @@ describe('TacticNames', () => {
     });
     expect(names.student(9).formNo).toBeNull();
   });
+
+  // Spec 6.2: an EX block's tag from the response's list; a tag the list lacks is a plain EX.
+  it('finds the EX step tag an EX block points at', () => {
+    const tag = {
+      id: 7,
+      name: '1충전',
+      mark: 'charge',
+      number: 1,
+      modeState: null,
+      order: 1,
+    } as const;
+    const names = new TacticNames([], [], [tag]);
+
+    expect(names.exTag({ type: 'ex', id: 'a', studentId: 1, exTagId: 7 })).toEqual(tag);
+    expect(names.exTag({ type: 'ex', id: 'a', studentId: 1, exTagId: 8 })).toBeNull();
+    expect(names.exTag({ type: 'ex', id: 'a', studentId: 1 })).toBeNull();
+    expect(names.exTag({ type: 'basic', id: 'a', studentId: 1 })).toBeNull();
+  });
 });

@@ -25,7 +25,7 @@ export function summaryPreview(item: TacticListItem): SummaryPreview {
 
 /** The names the item's chips and card point at. */
 export function itemNames(item: TacticListItem): TacticNames {
-  return new TacticNames(item.students, item.gimmicks);
+  return new TacticNames(item.students, item.gimmicks, item.exTags);
 }
 
 const SEOUL_DAY = new Intl.DateTimeFormat('en-US', {

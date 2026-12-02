@@ -92,6 +92,25 @@ function copyDocument(copier: boolean | 'assist'): TacticDocument {
   };
 }
 
+/** The example with 10004, who has EX step tags (TAGS_10004), in the party's second striker slot. */
+function taggedDocument(): TacticDocument {
+  const [party] = EXAMPLE.parties;
+  return {
+    ...EXAMPLE,
+    parties: [
+      {
+        ...party,
+        members: [...party.members, { slot: 'striker2', studentId: 10004, assist: false }],
+      },
+    ],
+  };
+}
+
+const exGroup = () =>
+  within(screen.getByRole('complementary', { name: '블록 넣기' })).getByRole('group', {
+    name: 'EX 스킬',
+  });
+
 const COPY_WARNING = '이 파티에 리오가 없어 사본을 쓸 수 없습니다.';
 const copyGroup = () =>
   within(screen.getByRole('complementary', { name: '블록 넣기' })).queryByRole('group', {
@@ -181,6 +200,67 @@ describe('EditorPage', () => {
       else expect(symbol?.previousElementSibling?.classList.contains('student-name')).toBe(true);
     }
     expect(basic.map((chip) => chip.textContent)).toEqual(ex.map((chip) => chip.textContent));
+  });
+
+  // direction.md 5.8 "EX 단계 태그 단추": only for a student of the party.
+  it('offers no EX step tag of a student who is not in the party', async () => {
+    serveExample();
+    await openEditor();
+
+    expect(exGroup().querySelector('.pal-ex-tag')).toBeNull();
+    expect(within(exGroup()).queryByRole('button', { name: /충전/ })).toBeNull();
+  });
+
+  it('offers the tags under the student’s EX chip, in the admin’s order', async () => {
+    serveExample({}, taggedDocument());
+    await openEditor();
+
+    const family = exGroup().querySelector('.pal-ex-family') as HTMLElement;
+    const buttons = within(family).getAllByRole('button');
+    expect(buttons.map((button) => button.textContent)).toEqual([
+      '시험학생사',
+      '시험학생사 1충전충전1',
+      '시험학생사 2충전충전2',
+    ]);
+    expect(buttons.map((button) => button.className)).toEqual([
+      'pal pal-skill pal-ex',
+      'pal pal-skill pal-ex-tag',
+      'pal pal-skill pal-ex-tag',
+    ]);
+    // The badge is drawn for the eye only: the chip is named by the student and the tag.
+    expect(within(family).getByRole('button', { name: '시험학생사 2충전' })).toBe(buttons[2]);
+    expect(buttons[1].querySelector('.ex-tag-badge')?.getAttribute('aria-hidden')).toBe('true');
+    // The other members have no tags and no family.
+    expect(exGroup().querySelectorAll('.pal-ex-family')).toHaveLength(1);
+  });
+
+  it('puts an EX block with the tag in, and saves it', async () => {
+    const server = serveExample(
+      { [PUT]: () => Response.json({ revision: 4, updatedAt: '2026-11-28T02:00:00Z' }) },
+      taggedDocument(),
+    );
+    await openEditor();
+
+    fireEvent.click(screen.getByRole('button', { name: '코스트 6.5' }));
+    fireEvent.click(within(exGroup()).getByRole('button', { name: '시험학생사 1충전' }));
+    expect(screen.getByText('EX 1충전 시험학생사 블록을 넣었습니다.')).toBeTruthy();
+    const card = screen.getByRole('button', { name: '코스트 6.5' }).closest('li') as HTMLElement;
+    const added = card.querySelectorAll('li.block-ex');
+    const last = added[added.length - 1];
+    expect(last.querySelector('.block-spoken')?.textContent).toBe('EX 1충전 시험학생사');
+    expect(last.querySelector('.ex-tag-badge')?.textContent).toBe('충전1');
+    // A tag's block is one block: no plain EX comes after it by itself (spec 6.3).
+    expect(added).toHaveLength(3);
+
+    fireEvent.click(saveButton());
+    expect(await screen.findByText('저장했습니다.')).toBeTruthy();
+    const sent = puts(server.sent)[0].body as { tactic: { document: TacticDocument } };
+    const s1 = sent.tactic.document.parties[0].steps[0];
+    expect(s1.kind === 'card' ? s1.blocks.at(-1) : null).toMatchObject({
+      type: 'ex',
+      studentId: 10004,
+      exTagId: 801,
+    });
   });
 
   // Spec 6.3 "사본 블록", direction.md 5.8 "사본 묶음".
