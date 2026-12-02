@@ -4406,11 +4406,21 @@ a.primary-button:hover {
   font-weight: 700;
 }
 
+/*
+ * A row of boxes. On a narrow screen it wraps into rows instead of running past the edge: the
+ * boxes sit 1px apart on the --line-strong ground, so the dividers are the gaps, and a box grows to
+ * fill its row.
+ */
 .segments {
   display: inline-flex;
+  flex-wrap: wrap;
+  gap: 1px;
+  max-width: 100%;
+  box-sizing: border-box;
   overflow: hidden;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-s);
+  background: var(--line-strong);
 }
 
 .segment {
@@ -4425,10 +4435,22 @@ a.primary-button:hover {
   font-size: var(--size-xs);
   font-weight: 700;
   cursor: pointer;
+  flex: 1 1 auto;
+  justify-content: center;
 }
 
-.segment + .segment {
-  border-left: 1px solid var(--line-strong);
+/* Forced colors take the ground away; the dividers keep theirs as CanvasText, and so does the
+   edge, which forced-color-adjust: none would otherwise leave in --line-strong. */
+@media (forced-colors: active) {
+  .segments {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+    background: CanvasText;
+  }
+
+  .segment {
+    forced-color-adjust: auto;
+  }
 }
 
 .segment.is-on {
