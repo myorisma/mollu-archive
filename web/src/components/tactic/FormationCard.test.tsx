@@ -1,12 +1,10 @@
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TacticNames } from '../../tactic/names';
-import { FormationCard, FormMark, pickText, starsText, TURN_MS } from './FormationCard';
+import { FormationCard, FormMark, pickText, shownStar, starsText } from './FormationCard';
 
 afterEach(() => {
   cleanup();
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
 });
 
 const STUDENT = new TacticNames(
@@ -24,56 +22,44 @@ const STUDENT = new TacticNames(
 ).student(1);
 const SPEC = { star: 4, weaponStar: 2 };
 
-/** window.matchMedia that asks for less motion when [reduce]; jsdom has none. */
-function motion(reduce: boolean) {
-  vi.stubGlobal(
-    'matchMedia',
-    vi.fn((query: string) => ({
-      matches: reduce && query === '(prefers-reduced-motion: reduce)',
-      media: query,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    })),
-  );
-}
-
-const stars = (container: HTMLElement) => container.querySelector('.fcard-stars');
+const digits = (container: HTMLElement) =>
+  [...container.querySelectorAll('.fcard-stars .fcard-star')].map((star) => [
+    star.className,
+    star.textContent,
+  ]);
 
 describe('FormationCard', () => {
-  it('says both stars and the order in words', () => {
-    expect(starsText(SPEC)).toBe('4성, 전무 2성');
+  it('shows the weapon star when there is one, else the star, and says that one', () => {
+    expect(shownStar(SPEC)).toEqual({ kind: 'weapon', value: 2 });
+    expect(shownStar({ star: 5, weaponStar: 0 })).toEqual({ kind: 'star', value: 5 });
+    expect(shownStar({ star: 3 })).toEqual({ kind: 'star', value: 3 });
+    expect(shownStar({ weaponStar: 1 })).toEqual({ kind: 'weapon', value: 1 });
+    expect(shownStar(null)).toBeNull();
+    expect(starsText(SPEC)).toBe('전무 2성');
     expect(starsText({ star: 3 })).toBe('3성');
     expect(starsText(null)).toBe('');
     expect(pickText(0)).toBe('1번째, 시작할 때 손에');
     expect(pickText(3)).toBe('4번째, 다음 순서');
   });
 
-  it('turns the star and the weapon star, and says both always', () => {
-    motion(false);
+  it('draws one star that does not change by itself', () => {
     vi.useFakeTimers();
     const { container } = render(
       <FormationCard student={STUDENT} spec={SPEC} assist={false} pick={null} />,
     );
 
-    expect(stars(container)?.getAttribute('data-shown')).toBe('star');
-    act(() => vi.advanceTimersByTime(TURN_MS));
-    expect(stars(container)?.getAttribute('data-shown')).toBe('weapon');
-    act(() => vi.advanceTimersByTime(TURN_MS));
-    expect(stars(container)?.getAttribute('data-shown')).toBe('star');
-    expect(screen.getByText(', 4성, 전무 2성').className).toBe('visually-hidden');
-  });
+    expect(digits(container)).toEqual([['fcard-star is-weapon', '2']]);
+    vi.advanceTimersByTime(5000);
+    expect(digits(container)).toEqual([['fcard-star is-weapon', '2']]);
+    expect(screen.getByText(', 전무 2성').className).toBe('visually-hidden');
+    vi.useRealTimers();
 
-  it('shows both stars still with reduced motion', () => {
-    motion(true);
-    vi.useFakeTimers();
-    const { container } = render(
-      <FormationCard student={STUDENT} spec={SPEC} assist={false} pick={null} />,
+    cleanup();
+    const plain = render(
+      <FormationCard student={STUDENT} spec={{ star: 4 }} assist={false} pick={null} />,
     );
-
-    expect(stars(container)?.getAttribute('data-shown')).toBe('both');
-    act(() => vi.advanceTimersByTime(TURN_MS * 3));
-    expect(stars(container)?.getAttribute('data-shown')).toBe('both');
-    expect(screen.getByText(', 4성, 전무 2성')).toBeTruthy();
+    expect(digits(plain.container)).toEqual([['fcard-star is-star', '4']]);
+    expect(screen.getByText(', 4성')).toBeTruthy();
   });
 
   it('is a button with its name, state and description in the editor', () => {
@@ -102,7 +88,7 @@ describe('FormationCard', () => {
     const said = (card.getAttribute('aria-describedby') ?? '')
       .split(' ')
       .map((id) => document.getElementById(id)?.textContent);
-    expect(said).toEqual(['조력자, 4성, 전무 2성', '4번째, 다음 순서']);
+    expect(said).toEqual(['조력자, 전무 2성', '4번째, 다음 순서']);
     card.click();
     expect(onPress).toHaveBeenCalledOnce();
     // The glow of 4 and 5, the attack type's color, the role letter, no level, no bracket.

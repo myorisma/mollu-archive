@@ -155,9 +155,7 @@ describe('TacticView', () => {
 
     // Formation cards, not pressed: no button in the party line.
     const strikers = screen.getByRole('list', { name: '스트라이커' });
-    expect(within(strikers).getAllByRole('listitem').map(heard)).toEqual([
-      '시험학생일, 5성, 전무 3성',
-    ]);
+    expect(within(strikers).getAllByRole('listitem').map(heard)).toEqual(['시험학생일, 전무 3성']);
     expect(within(strikers).queryByRole('button')).toBeNull();
     const specials = screen.getByRole('list', { name: '스페셜' });
     // The borrowed one's "A" badge is a picture named 조력자; the variant goes without brackets.
@@ -318,15 +316,13 @@ describe('the name view', () => {
     render(<View document={EXAMPLE} names={names} />);
 
     expect(screen.getAllByText(', 대상 시험학생일')).toHaveLength(1);
-    expect(heard(screen.getByRole('list', { name: '스트라이커' }))).toBe(
-      '시험학생일, 5성, 전무 3성',
-    );
+    expect(heard(screen.getByRole('list', { name: '스트라이커' }))).toBe('시험학생일, 전무 3성');
   });
 });
 
 // Plan step 9, section 4.6: the members' specs (direction.md 5.7).
 describe('the members’ specs', () => {
-  it('draws the star and unique weapon on the card and says both in full', () => {
+  it('draws the unique weapon star on the card when there is one, and says it', () => {
     render(<View document={EXAMPLE} />);
 
     const [first] = within(screen.getByRole('list', { name: '스트라이커' })).getAllByRole(
@@ -334,13 +330,12 @@ describe('the members’ specs', () => {
     );
     const stars = first.querySelector('.fcard-stars');
     expect(stars?.getAttribute('aria-hidden')).toBe('true');
-    // They take turns; the star first.
-    expect(stars?.getAttribute('data-shown')).toBe('star');
+    // The unique weapon's star alone, since there is one.
     expect([...(stars?.querySelectorAll('.fcard-digit') ?? [])].map((d) => d.textContent)).toEqual([
-      '5',
       '3',
     ]);
-    expect(within(first).getByText(', 5성, 전무 3성').className).toBe('visually-hidden');
+    expect(stars?.querySelector('.is-weapon')).not.toBeNull();
+    expect(within(first).getByText(', 전무 3성').className).toBe('visually-hidden');
     // The special has none: no stars.
     const specials = screen.getByRole('list', { name: '스페셜' });
     expect(specials.querySelector('.fcard-stars')).toBeNull();

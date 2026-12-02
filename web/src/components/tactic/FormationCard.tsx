@@ -1,4 +1,4 @@
-import { type ReactNode, useId, useSyncExternalStore } from 'react';
+import { type ReactNode, useId } from 'react';
 import type { MemberSpec } from '../../api';
 import { TACTIC_LIMITS } from '../../tactic/limits';
 import type { NamedStudent } from '../../tactic/names';
@@ -10,61 +10,6 @@ import { useFace } from '../StudentFace';
 // direction.md 5.8 "편성 카드"): the in-game card, leaning 10°, with the student's face icon on a
 // ground of the attack type's color. Game pictures for the stars, the role and the assist badge
 // are not there yet, so CSS shapes and letters draw them.
-
-/** How long one of the star and the unique weapon's star shows before the other (plan 3.2b). */
-export const TURN_MS = 1200;
-
-const REDUCE = '(prefers-reduced-motion: reduce)';
-
-let weaponTurn = false;
-const turnListeners = new Set<() => void>();
-let turnTimer: ReturnType<typeof setInterval> | null = null;
-
-/** One clock for every card on the page, so that their stars turn together, as in the game. */
-function subscribeTurn(listener: () => void) {
-  turnListeners.add(listener);
-  if (turnTimer === null) {
-    turnTimer = setInterval(() => {
-      weaponTurn = !weaponTurn;
-      for (const each of turnListeners) each();
-    }, TURN_MS);
-  }
-  return () => {
-    turnListeners.delete(listener);
-    if (turnListeners.size === 0 && turnTimer !== null) {
-      clearInterval(turnTimer);
-      turnTimer = null;
-    }
-  };
-}
-
-function subscribeMotion(listener: () => void) {
-  if (typeof window.matchMedia !== 'function') return () => {};
-  const media = window.matchMedia(REDUCE);
-  media.addEventListener('change', listener);
-  return () => media.removeEventListener('change', listener);
-}
-
-/** Whether the person asked for less motion. jsdom has no matchMedia: then motion is fine. */
-function reducedMotion(): boolean {
-  return typeof window.matchMedia === 'function' && window.matchMedia(REDUCE).matches;
-}
-
-/**
- * Which of a card's stars shows now: they take turns every [TURN_MS] (0.2s fade in CSS), or both
- * stand side by side with reduced motion (WCAG 2.2.2: nothing moves by itself then).
- */
-function useStarTurn(both: boolean): 'star' | 'weapon' | 'both' {
-  const reduced = useSyncExternalStore(subscribeMotion, reducedMotion, () => false);
-  const turning = both && !reduced;
-  const weapon = useSyncExternalStore(
-    turning ? subscribeTurn : subscribeMotion,
-    () => (turning ? weaponTurn : false),
-    () => false,
-  );
-  if (both && reduced) return 'both';
-  return weapon ? 'weapon' : 'star';
-}
 
 /** The role box's letters until the game's role icons come: "탱", "딜", "힐", "서", "TS". */
 const ROLE_LETTERS: Record<NonNullable<NamedStudent['tacticRole']>, string> = {
@@ -87,14 +32,24 @@ export function pickText(pick: number): string {
   return `${pick + 1}번째, ${part}`;
 }
 
-/** "4성, 전무 2성": both stars always, whichever is drawn now (plan 3.2b). */
-export function starsText(spec: MemberSpec | null | undefined): string {
-  const star = readSpec(spec, 'star');
+/**
+ * The one star a card shows (direction.md 5.8): the unique weapon's star when there is one (1 and
+ * up), else the student's star. Nothing turns by itself.
+ */
+export function shownStar(
+  spec: MemberSpec | null | undefined,
+): { kind: 'star' | 'weapon'; value: number } | null {
   const weapon = readSpec(spec, 'weaponStar');
-  const words: string[] = [];
-  if (star !== undefined) words.push(`${star}성`);
-  if (weapon !== undefined) words.push(`전무 ${weapon}성`);
-  return words.join(', ');
+  if (weapon !== undefined && weapon >= 1) return { kind: 'weapon', value: weapon };
+  const star = readSpec(spec, 'star');
+  return star === undefined ? null : { kind: 'star', value: star };
+}
+
+/** "전무 2성" or "4성": the star the card shows, for the screen reader. */
+export function starsText(spec: MemberSpec | null | undefined): string {
+  const shown = shownStar(spec);
+  if (shown === null) return '';
+  return shown.kind === 'weapon' ? `전무 ${shown.value}성` : `${shown.value}성`;
 }
 
 /** The card's picture: the ground, the face (or the name where there is none) and the band. */
@@ -115,23 +70,13 @@ function CardFace({ student, children }: { student: NamedStudent; children?: Rea
 }
 
 function Stars({ spec }: { spec: MemberSpec | null | undefined }) {
-  const star = readSpec(spec, 'star');
-  const weapon = readSpec(spec, 'weaponStar');
-  const turn = useStarTurn(star !== undefined && weapon !== undefined);
-  if (star === undefined && weapon === undefined) return null;
-  const shown = star === undefined ? 'weapon' : weapon === undefined ? 'star' : turn;
+  const shown = shownStar(spec);
+  if (shown === null) return null;
   return (
-    <span className="fcard-stars" data-shown={shown} aria-hidden="true">
-      {star !== undefined && (
-        <span className="fcard-star is-star">
-          <span className="fcard-digit slant">{star}</span>
-        </span>
-      )}
-      {weapon !== undefined && (
-        <span className="fcard-star is-weapon">
-          <span className="fcard-digit slant">{weapon}</span>
-        </span>
-      )}
+    <span className="fcard-stars" aria-hidden="true">
+      <span className={shown.kind === 'weapon' ? 'fcard-star is-weapon' : 'fcard-star is-star'}>
+        <span className="fcard-digit slant">{shown.value}</span>
+      </span>
     </span>
   );
 }

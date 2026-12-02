@@ -631,6 +631,8 @@ async function tabTo(page: Page, target: Locator, key: 'Tab' | 'Shift+Tab' = 'Ta
 // Test 16: a card made, blocks put in from the palette, moved and removed, with the keyboard
 // alone: no click and no focus() from the test.
 test('the keyboard alone makes a card and works on its blocks', async ({ page, context }) => {
+  // Tab walks past the party's growth table cells on the way, one press at a time.
+  test.setTimeout(90_000);
   await signUp(page, MEMBER_SUBJECT, '작성자');
   const publicId = await createTactic(context, page);
   await openEditor(page, publicId);

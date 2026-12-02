@@ -68,7 +68,7 @@ test('a row is filled with 퍼펙트, saved and shown in the preview and on the 
   await expect(page.locator('.editor-state .problems')).toHaveCount(0);
 
   // The preview draws the edits before the save.
-  await expect(preview.locator('.fcard-label > .visually-hidden')).toHaveText([', 5성, 전무 4성']);
+  await expect(preview.locator('.fcard-label > .visually-hidden')).toHaveText([', 전무 4성']);
   await preview.getByText('구성원 스펙 자세히').click();
   await expect(preview.locator('.spec-table tbody tr').first()).toContainText('4성 Lv60');
   await preview.close();
@@ -84,7 +84,7 @@ test('a row is filled with 퍼펙트, saved and shown in the preview and on the 
   await expect(cell(page, '학생10001 능력 개방 치유력 0~25')).toHaveValue('0');
 
   await page.goto(readPath(publicId));
-  await expect(chipLines(page)).toHaveText([', 5성, 전무 4성']);
+  await expect(chipLines(page)).toHaveText([', 전무 4성']);
   const details = page.locator('.party-panel:not([hidden]) .spec-details');
   await expect(details).not.toHaveAttribute('open');
   await details.getByText('구성원 스펙 자세히').click();
