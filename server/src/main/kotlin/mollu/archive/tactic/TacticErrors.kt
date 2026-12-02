@@ -20,6 +20,9 @@ enum class TacticReason(
     UNKNOWN_GIMMICK("unknownGimmick"),
     GIMMICK_OF_OTHER_BOSS("gimmickOfOtherBoss"),
 
+    /** An `ex` block's `exTagId` that is no tag of the block's student (no such tag at all, too). */
+    UNKNOWN_EX_TAG("unknownExTag"),
+
     // 6.5-3
     START_SKILL_NOT_MEMBER("startSkillNotMember"),
 
@@ -52,6 +55,9 @@ enum class TacticReason(
     INVALID_VIDEO_URL("invalidVideoUrl"),
     INVALID_TEXT("invalidText"),
     NUMBER_OUT_OF_RANGE("numberOutOfRange"),
+
+    /** A `uniqueItemTier` for a student without a unique item (spec 6.5-2). */
+    NO_UNIQUE_ITEM("noUniqueItem"),
 
     // 6.5-9
     INVALID_ID("invalidId"),

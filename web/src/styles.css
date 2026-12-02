@@ -76,6 +76,10 @@
   --line: light-dark(#a9c8e6, #2b4a70);
   --line-strong: #5e86b3;
   --line-off: light-dark(#8492a5, #6b7a90);
+  /* The ground under a student's face, inside its 2px --line-strong edge (direction.md 2.1, 2.2,
+     4.2 "얼굴 둘레와 바탕"): it keeps the outline of a white-haired icon off the paper. 1.45:1 on
+     paper and 2.62:1 to the edge, 1.72:1 and 2.68:1 in dark. */
+  --face-ground: light-dark(#c9d8ea, #24426a);
 
   --sky: #5bbbff;
   --sky-hover: #86ceff;
@@ -110,6 +114,17 @@
   --class-striker: light-dark(#c8381e, #ff7a5c);
   --class-special: light-dark(#1f6fc8, #6fb1ff);
 
+  /* The formation cards' empty places (direction.md 5.8 "빈 자리"). A party slot is a solid navy
+     plate (#153757) with "EMPTY" in white at 0.70 (6.84:1) in both themes; on night paper the plate
+     is 1.43:1, so in dark a 1px line marks its edge (4.18:1). The selected skill row's box keeps its
+     outline, with #5a6e82 letters on paper (5.27:1). */
+  --slot-empty-ground: #153757;
+  --slot-empty-ground-hover: #1c4670;
+  --slot-empty-edge: light-dark(transparent, #5b7fa6);
+  --skill-empty-edge: light-dark(#b6bbc2, #4b5567);
+  --skill-empty-ink: light-dark(#5a6e82, #a0a9ba);
+  --slot-empty-ink: rgb(255 255 255 / 0.7);
+
   /*
    * direction.md 3.1: GyeonggiTitle for every letter (the @font-face rules above), Pretendard for
    * a glyph it lacks (self-hosted, main.tsx), and the device's fonts last.
@@ -123,7 +138,7 @@
    * weights only, 500 for running text and 700 for everything else. Not --text-*, which would read
    * as the text color.
    */
-  --size-2xs: 0.75rem; /* 12px: only the names under faces, the card variants, the form badge, my tactics' tags, the editor's small notes, the sidebar's group names and the video player's note (direction.md 3.3, 5.1a, 5.8, 5.10) */
+  --size-2xs: 0.75rem; /* 12px: only the names under faces and their name bubble, a chip name's variant in brackets, the form badge, my tactics' tags, the editor's small notes, the sidebar's group names and the video player's note (direction.md 3.3, 5.1a, 5.8, 5.10) */
   --size-xs: 0.875rem; /* 14px */
   --size-sm: 1rem; /* 16px */
   --size-md: 1.125rem; /* 18px */
@@ -148,7 +163,7 @@
   --space-7: 3rem;
   --space-8: 4rem;
 
-  /* direction.md 4.1. The pill is for student chips only. */
+  /* direction.md 4.1. Buttons and chips are round rects, not pills: --radius-s up to 32px high, --radius-m above. */
   --radius-s: 4px;
   --radius-m: 8px;
   --radius-pill: 999px;
@@ -192,6 +207,7 @@
     --link: #0a5bb5;
     --line: #a9c8e6;
     --line-off: #8492a5;
+    --face-ground: #c9d8ea;
     --on-sky: #153757;
     --on-sun: #153757;
     --sun-edge: #2d4664;
@@ -209,6 +225,9 @@
     --type-gray: #66707e;
     --class-striker: #c8381e;
     --class-special: #1f6fc8;
+    --slot-empty-edge: transparent;
+    --skill-empty-edge: #b6bbc2;
+    --skill-empty-ink: #5a6e82;
   }
 }
 
@@ -373,20 +392,20 @@ input {
 }
 
 /*
- * A 36px pill on paper inside a 1px --line edge (decoration, so no 3:1 is needed). The same height
+ * A 40px round rect (8px) on paper inside a 1px --line edge (decoration, so no 3:1 is needed). The same height
  * with a face or with the name alone: a chip whose image is missing or failed looks like any other,
  * and the list does not move when an image comes or fails. 12px at both ends; a face takes the left
- * end to 4px (.student-chip-image).
+ * end to 4px (direction.md 5.5).
  */
 .student-chip {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
   box-sizing: border-box;
-  min-height: 2.25rem;
+  min-height: 2.5rem;
   padding: 0 var(--space-3);
   border: 1px solid var(--line);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-m);
   background: var(--paper);
   color: var(--ink);
   font-size: var(--size-xs);
@@ -395,33 +414,67 @@ input {
   letter-spacing: var(--tracking-text);
 }
 
-/* The face: a 28px circle with its own 1px --line edge, 4px from the chip's edge, 8px from the
-   name. The image is the student icon at the asset address the API gives; the site draws no game
-   art of its own. Its width and height attributes are 28 too (StudentChip), so its box keeps the
-   same place before and after the image loads. */
-.student-chip-image {
+/*
+ * A student's face (direction.md 4.2 "얼굴 둘레와 바탕", 5.5): a round square with a 2px
+ * --line-strong edge on the face ground, which keeps a white-haired icon's outline. The image is
+ * the student icon at the asset address the API gives; the site draws no game art of its own. 6px
+ * round; a block's 44px tile is 8px (.student-figure-44). Its width and height attributes are its
+ * size too (StudentFace), so its box keeps the same place before and after the image loads.
+ */
+.student-face,
+.student-chip-image,
+.pal-face,
+.spec-face,
+.start-face,
+.picker-row-face,
+.picker-picked-face {
+  display: block;
   flex: none;
   box-sizing: border-box;
-  width: 1.75rem;
-  height: 1.75rem;
-  margin-inline-start: calc(var(--space-1) - var(--space-3));
-  border: 1px solid var(--line);
-  border-radius: 50%;
+  border: 2px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--face-ground);
   object-fit: cover;
 }
 
-/* A name with a variant in brackets takes two lines in the chip, at 12px (direction.md 5.5). */
-.student-name {
-  display: inline-flex;
-  flex-direction: column;
+/* 32px in a chip, a slot, the palette and the picker; 28px for a start skill and a spec title. */
+.student-chip-image,
+.pal-face,
+.picker-row-face,
+.picker-picked-face {
+  width: 2rem;
+  height: 2rem;
 }
 
+.spec-face,
+.start-face {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+/* The face takes the chip's left end to 4px from its edge, 8px from the name. */
+.student-chip > :is(.face-tile, .face-frame, .student-chip-image) {
+  margin-inline-start: calc(var(--space-1) - var(--space-3));
+}
+
+/*
+ * A name on one line (direction.md 4.2 "이름 줄", 5.5): a variant in brackets follows 0.15em off,
+ * in Medium and the muted ink, and the line breaks before the bracket only when it does not fit.
+ * The place it may break is a zero-width space drawn by the style, with an empty alternative text
+ * so that it is not in the name: a <wbr> there was read as a space by Chromium ("호시노 (수영복)").
+ */
 .student-name-variant {
+  margin-inline-start: 0.15em;
   color: var(--ink-muted);
   font-weight: 500;
 }
 
-.student-chip .student-name.is-split {
+.student-name-variant::before {
+  content: "\200B" / "";
+}
+
+/* In a chip the bracket is 12px after the 14px name. */
+.student-chip .student-name-variant {
   font-size: var(--size-2xs);
 }
 
@@ -436,26 +489,13 @@ input {
 /*
  * The face of a student with two forms sits in a frame that takes the image's place, with the form
  * badge over its top left (direction.md 5.8): a 4px round square in --ink with --paper letters, a
- * 1px --paper edge to part it from the face, 12px Bold, upright. 16px at −2px on a 40px face, 14px
- * at −3px on a 28px one. The tokens turn over in dark: light ground, night letters.
+ * 1px --paper edge to part it from the face, 12px Bold, upright. 16px at −2px on a 44px face, 14px
+ * at −3px on a 32px or 28px one. The tokens turn over in dark: light ground, night letters.
  */
 .face-frame {
   position: relative;
   display: block;
   flex: none;
-}
-
-.face-frame > img {
-  display: block;
-}
-
-/* In a chip the frame takes the image's place at the chip's left end. */
-.student-chip .face-frame {
-  margin-inline-start: calc(var(--space-1) - var(--space-3));
-}
-
-.student-chip .face-frame .student-chip-image {
-  margin-inline-start: 0;
 }
 
 .form-badge {
@@ -478,11 +518,223 @@ input {
   line-height: 1;
 }
 
+.face-frame-32 .form-badge,
 .face-frame-28 .form-badge {
   top: -3px;
   left: -3px;
   min-width: 14px;
   height: 14px;
+}
+
+/*
+ * A face tile with its name bubble (NameBubble.tsx; direction.md 4.2 "이름을 끈 채 누군지 알기"):
+ * the name over the tile in 12px Bold --paper on --ink, 4px round, its tail below, floating
+ * (--shadow-float). Drawn from data-name, so it adds no text to the page; the tile is aria-hidden.
+ * It shows while a mouse is on the tile, after a finger held it (data-bubble), and while the block
+ * the tile is the main face of has the keyboard focus. The transparent edge is the one forced
+ * colors draw.
+ */
+.face-tile {
+  position: relative;
+  display: block;
+  flex: none;
+  -webkit-touch-callout: none;
+}
+
+.face-tile::before,
+.face-tile::after {
+  position: absolute;
+  left: 50%;
+  display: none;
+  pointer-events: none;
+}
+
+.face-tile::after {
+  content: attr(data-name);
+  bottom: calc(100% + 7px);
+  box-sizing: border-box;
+  padding: 3px 7px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  background: var(--ink);
+  box-shadow: var(--shadow-float);
+  color: var(--paper);
+  font-size: var(--size-2xs);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: var(--tracking-text);
+  text-align: center;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.face-tile::before {
+  content: "";
+  bottom: calc(100% + 2px);
+  width: 10px;
+  height: 6px;
+  margin-inline-start: -5px;
+  background: var(--ink);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+
+.face-tile[data-bubble],
+.block-press:focus-visible .face-tile.is-main:not([data-dismissed]) {
+  z-index: 3;
+}
+
+.face-tile[data-bubble]::before,
+.face-tile[data-bubble]::after,
+.block-press:focus-visible .face-tile.is-main:not([data-dismissed])::before,
+.block-press:focus-visible .face-tile.is-main:not([data-dismissed])::after {
+  display: block;
+}
+
+/* The hover and hold bubble takes the mouse (WCAG 1.4.13): a mouse moved from the tile onto it is
+   still on the tile, so the bubble stays. The focus bubble does not, so it never covers the row
+   above it from the mouse. */
+.face-tile[data-bubble]::before,
+.face-tile[data-bubble]::after {
+  pointer-events: auto;
+}
+
+/*
+ * The mark of a skill block's kind on the face's bottom right corner (direction.md 4.2 "기본 스킬
+ * 기호"): a 17px --paper circle in a 1.5px --line-strong ring and a 1.5px --paper ring outside it,
+ * over the corner by 2px. A basic skill's has a 10px turning arrow in --ink, a mask. Without a
+ * face it follows the name.
+ */
+.skill-symbol {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  box-sizing: border-box;
+  width: 17px;
+  height: 17px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: 0 0 0 1.5px var(--paper);
+  vertical-align: middle;
+}
+
+/* On a 44px tile: top 29px, 7px right of the middle; the same 15px in from the corner on 32px. */
+:is(.face-tile, .pal-tile) > .skill-symbol {
+  position: absolute;
+  top: calc(100% - 15px);
+  left: calc(100% - 15px);
+}
+
+.skill-symbol::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 10px;
+  height: 10px;
+  margin: auto;
+  background-color: var(--ink);
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+}
+
+.skill-symbol.is-basic::before {
+  mask-image: url("./assets/basic-skill.svg");
+}
+
+/* The copy's two overlapping sheets (direction.md 4.2 "사본 기호"), square where the arrow is round. */
+.skill-symbol.is-copy::before {
+  mask-image: url("./assets/copy-skill.svg");
+}
+
+/*
+ * An EX step tag's badge (direction.md 4.2 "EX 단계 태그 표시"): 16px high, 4px round, a 1.5px
+ * --line-strong edge and a 1.5px --paper ring outside it, 3px in at the sides, the mark's letters
+ * in 10px --ink at -0.05em. 10px is below the steps of 3.3: only this badge has it, to fit a 44px
+ * tile's corner. The weight is 700, the font's heaviest: 4.2 asks for 800, which the font does not
+ * have, and the browser would draw 700 for it. A number sits in its own --ink cell with a --paper
+ * digit, at least 10px wide with 2px at its sides, to the badge's right end. A mode's ON is
+ * filled with --ink.
+ */
+.ex-tag-badge {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  box-sizing: border-box;
+  height: 16px;
+  padding: 0 3px;
+  overflow: hidden;
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  box-shadow: 0 0 0 1.5px var(--paper);
+  color: var(--ink);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.05em;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.ex-tag-badge.has-number {
+  padding-inline-end: 0;
+}
+
+.ex-tag-badge.is-filled {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.ex-tag-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  box-sizing: border-box;
+  min-width: 10px;
+  margin-inline-start: 2px;
+  padding: 0 2px;
+  background: var(--ink);
+  color: var(--paper);
+  letter-spacing: 0;
+}
+
+/* On a 44px tile its top is 36px down, 8px over the face and 8px below it; its right end is the
+   basic skill circle's, 2px past the corner, and it grows to the left. */
+.face-tile > .ex-tag-badge {
+  position: absolute;
+  top: calc(100% - 8px);
+  right: -2px;
+}
+
+/* On a palette button's 32px face: 15px high in 9px letters (direction.md 5.8 "EX 단계 태그
+   단추"), 5px below the face so that it stays inside the button. */
+.pal-tile > .ex-tag-badge {
+  position: absolute;
+  top: calc(100% - 10px);
+  right: -2px;
+  height: 15px;
+  font-size: 9px;
+}
+
+/*
+ * The hand before the name of a gimmick the player does by hand (direction.md 4.2, 5.8): a
+ * 12×14px pointing hand, a mask in --tag, 0.25em before the name. It took the place of "조작".
+ */
+.player-hand {
+  display: inline-block;
+  flex: none;
+  width: 12px;
+  height: 14px;
+  margin-inline-end: 0.25em;
+  background-color: var(--tag);
+  mask-image: url("./assets/player-hand.svg");
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+  vertical-align: -2px;
 }
 
 /* "조력" at the chip's end (direction.md 5.5). */
@@ -537,10 +789,11 @@ input {
 }
 
 /*
- * A 44px tab of lg Bold. The chosen one is a sky start band over a 2px --ink line (direction.md
- * 4.4, 5.7): the face fills the tab's whole height but the line, also when the name takes two
- * lines. The line is a border, which forced colors keep; an unchosen tab has neither, and takes the
- * line's 2px as padding so the names stay on one line.
+ * A 44px tab of lg Bold. The chosen one is a sky start band (direction.md 4.4, 5.7) that fills the
+ * tab's whole height, also when the name takes two lines. It has no line under it: the band shows
+ * the choice. Forced colors drop the band, so there the chosen tab has a 2px line instead, a
+ * border the system paints, in place of the 2px padding every tab has, so the names stay on one
+ * line.
  */
 .party-tab {
   position: relative;
@@ -565,9 +818,14 @@ input {
 }
 
 .party-tab[aria-selected="true"] {
-  padding-bottom: 0;
-  border-bottom: 2px solid var(--ink);
   color: var(--on-sky);
+}
+
+@media (forced-colors: active) {
+  .party-tab[aria-selected="true"] {
+    padding-bottom: 0;
+    border-bottom: 2px solid CanvasText;
+  }
 }
 
 .party-tab[aria-selected="true"]::before {
@@ -580,7 +838,7 @@ input {
   clip-path: polygon(0 0, 100% 0, calc(100% - 0.6875rem) 100%, 0 100%);
 }
 
-/* "이름 보기": a 36px pill like a view chip in a 44px button (direction.md 4.2). Pressed, the
+/* "이름 보기": a 40px round rect like a view chip in a 44px button (direction.md 4.2). Pressed, the
    names show: --mist under it and a check mark before the words, so not by color alone. */
 .name-toggle {
   display: inline-flex;
@@ -598,10 +856,10 @@ input {
   align-items: center;
   gap: 6px;
   box-sizing: border-box;
-  min-height: 2.25rem;
+  min-height: 2.5rem;
   padding: 0 var(--space-3);
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-m);
   background: var(--paper);
   font-size: var(--size-xs);
   font-weight: 700;
@@ -630,37 +888,718 @@ input {
   mask-size: contain;
 }
 
-/* A party: its member lines, start skills and start health, 16px under the tabs. */
+/* A party: its formation cards, the selected skill row and start health, 16px under the tabs. */
 .party-lineup {
   display: grid;
   gap: var(--space-2);
   margin-top: var(--space-4);
 }
 
-.party-line {
+/*
+ * The formation cards (plan 3.2b, 3.4b; direction.md 5.8 "편성 카드"), the editor's and the read
+ * screen's: the in-game card, leaning 10° (skewX), with what is drawn on it skewed back upright.
+ * Ground, frame and band are the attack type's color (explosion red, piercing gold, mystic blue,
+ * sonic purple); the face icon is as tall as the card, top-aligned and centered, so the face
+ * (forehead to chin) is never cut. These are picture colors: the same in both themes.
+ */
+.fboard {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-4) 1.625rem;
+}
+
+.fgroup {
+  display: grid;
+  min-width: 0;
+}
+
+/* The class lettering over a red (striker) or blue (special) bar. */
+.fgroup-head {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding-inline-start: 6px;
+  color: var(--class-striker);
+  font-size: var(--size-sm);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.fgroup-head::after {
+  content: "";
+  height: 6px;
+  margin: 0 4px var(--space-3) 0;
+  border-radius: 3px;
+  background: currentColor;
+  transform: skewX(-10deg);
+}
+
+.fgroup.is-special .fgroup-head {
+  color: var(--class-special);
+}
+
+.fcards {
   display: flex;
   align-items: flex-start;
   gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-/* "스트라이커" and "스페셜", as high as a chip. */
-.party-line-label {
-  flex: none;
-  width: 5.5em;
-  color: var(--ink-muted);
+/* A card's size: 118 by 110 (direction.md 5.8). On a phone four fit in a line. */
+.fcard,
+.fcard-empty {
+  --fc-w: 7.375rem;
+  --fc-h: 6.875rem;
+  --fc-band: #8a97a8;
+  --fc-tint: #dbe9f5;
+}
+
+.fcard[data-type="explosion"] {
+  --fc-band: #a3302a;
+  --fc-tint: #f4cfca;
+}
+
+.fcard[data-type="pierce"] {
+  --fc-band: #c49a2a;
+  --fc-tint: #f5e6b8;
+}
+
+.fcard[data-type="mystic"] {
+  --fc-band: #3b78b0;
+  --fc-tint: #cde0f2;
+}
+
+.fcard[data-type="sonic"] {
+  --fc-band: #7b45a8;
+  --fc-tint: #e2d2f0;
+}
+
+.fcard {
+  display: grid;
+  justify-items: center;
+  width: var(--fc-w);
+}
+
+/* The picture; in the editor an empty button lies over it, leaning with the card (its focus ring
+   is with the small cards' below). */
+.fcard-press {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+
+.fcard-hit {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-m);
+  background: none;
+  cursor: pointer;
+  transform: skewX(-10deg);
+}
+
+/* One frame of the attack type's color inside a white rim, with a light shadow (no double line). */
+.fcard-card {
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  height: var(--fc-h);
+  overflow: hidden;
+  border: 1.5px solid #ffffff;
+  border-radius: var(--radius-m);
+  background: var(--fc-band);
+  box-shadow:
+    0 1px 3px rgb(0 0 0 / 0.22),
+    0 0 0 0.5px rgb(0 0 0 / 0.08);
+  transform: skewX(-10deg);
+  container-type: size;
+  forced-color-adjust: none;
+}
+
+/* The portrait window: round at the bottom left, square at the bottom right where the role box
+   sits; the frame's color shows under it as the band, about 10% of the card. */
+.fcard-win {
+  position: absolute;
+  inset: 2px 2px calc(10% - 0.6px);
+  overflow: hidden;
+  border-radius: 9px 8px 1px 12px;
+  background: var(--fc-tint);
+}
+
+/* The ground: a diamond of the attack type's color, leaning with the card. */
+.fcard-win::before {
+  content: "";
+  position: absolute;
+  inset: -6% 4%;
+  background: color-mix(in srgb, var(--fc-band) 30%, var(--fc-tint));
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+
+.fcard-face {
+  position: absolute;
+  top: -2px;
+  left: 50%;
+  width: auto;
+  max-width: none;
+  height: 100cqh;
+  transform: translateX(-50%) skewX(10deg);
+}
+
+.fcard-noface {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 0 var(--space-2);
+  color: #13294b;
   font-size: var(--size-xs);
   font-weight: 700;
-  line-height: 2.25rem;
-  letter-spacing: var(--tracking-text);
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+  transform: skewX(10deg);
 }
 
-.party-line .student-list {
-  flex: 1;
+/* Bottom left: one star, the unique weapon's (sky) when there is one, else the student's (gold). */
+.fcard-stars {
+  position: absolute;
+  bottom: 1px;
+  left: 1px;
+  width: 27cqw;
+  height: 28cqh;
+  transform: skewX(10deg);
+}
+
+.fcard-star {
+  --star: polygon(
+    50% 0,
+    61% 35%,
+    98% 35%,
+    68% 57%,
+    79% 91%,
+    50% 70%,
+    21% 91%,
+    32% 57%,
+    2% 35%,
+    39% 35%
+  );
+
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.fcard-star::before,
+.fcard-star::after {
+  content: "";
+  position: absolute;
+  clip-path: var(--star);
+}
+
+.fcard-star::before {
+  inset: 0;
+  background: #ffffff;
+}
+
+.fcard-star::after {
+  inset: 2px;
+  background: linear-gradient(#ffe887, #f5b400);
+}
+
+.fcard-star.is-weapon::after {
+  background: linear-gradient(#bdeeff, #39aef0);
+}
+
+/* The digits: the in-game number colors, darker by 0.7 at the bottom, with a 1px white edge. */
+.fcard-digit {
+  --digit: #6a3315;
+
+  position: relative;
+  top: 2px;
+  z-index: 1;
+  background: linear-gradient(var(--digit), color-mix(in srgb, var(--digit) 70%, #000000));
+  background-clip: text;
+  color: transparent;
+  font-size: var(--size-sm);
+  font-weight: 700;
+  line-height: 1;
+  filter: drop-shadow(1px 0 0 #ffffff) drop-shadow(-1px 0 0 #ffffff) drop-shadow(0 1px 0 #ffffff)
+    drop-shadow(0 -1px 0 #ffffff);
+}
+
+.fcard-star.is-weapon .fcard-digit {
+  --digit: #284169;
+}
+
+/* Bottom right: the white role box, 20.7% by 24.3% of the card, its letters in #2d4664. */
+.fcard-role {
+  position: absolute;
+  right: -1px;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: 20.7cqw;
+  height: 24.3cqh;
+  border-top-left-radius: 32%;
+  background: #ffffff;
+  color: #2d4664;
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1;
+  transform: skewX(10deg);
+}
+
+/* Top right: the assist's "A", a blue box with a white letter, 17.6% by 27% of the card. */
+.fcard-assist {
+  position: absolute;
+  top: 3px;
+  right: 7cqw;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 17.6cqw;
+  height: 27cqh;
+  border: 1.5px solid #e6f4ff;
+  border-radius: var(--radius-s);
+  background: linear-gradient(#5db4f6, #2a7ad6);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
+  color: #ffffff;
+  font-size: var(--size-sm);
+  font-weight: 700;
+  line-height: 1;
+  transform: skewX(10deg);
+}
+
+/* A small card of the selected skill row has a thinner rim. Its width is given: a size container
+   has none of its own. */
+.fcard-mini .fcard-card {
+  width: var(--fc-w);
+  border-width: 1px;
+}
+
+/* Picked for the start skills: the glow outside the same card, yellow for 1 to 3, sky for 4, 5. */
+.fcard.is-hand .fcard-card {
+  border: 3px solid #ffd83d;
+  box-shadow: 0 0 9px rgb(255 170 60 / 0.8);
+}
+
+.fcard.is-next .fcard-card {
+  border: 3px solid #4fd0ff;
+  box-shadow: 0 0 9px rgb(40 170 255 / 0.8);
+}
+
+/* The name lines under the card: the name, then the variant smaller on its own line without the
+   brackets; a form button or mark sits left of the name. */
+.fcard-label {
+  display: grid;
+  grid-template-areas: "base" "variant";
+  justify-items: center;
+  max-width: 100%;
+  margin: 6px 0 0;
+  color: var(--ink);
+  line-height: 1.25;
+  text-align: center;
+}
+
+.fcard.has-form .fcard-label {
+  grid-template-areas: "form base" "variant variant";
+  align-items: center;
+  column-gap: 4px;
+}
+
+.fcard-base {
+  grid-area: base;
   min-width: 0;
-  margin: 0;
+  font-size: var(--size-sm);
+  font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
-.start-skills,
+.fcard-variant {
+  grid-area: variant;
+  margin-top: 1px;
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+  font-weight: 500;
+}
+
+.fcard-form {
+  display: inline-flex;
+  grid-area: form;
+}
+
+/* The form plate (plan 3.2b "폼 변환 학생"): a white plate leaning like the card, the yellow icon
+   ground with a person and a turning arrow, and "n번". The same in both themes; "n번" is 7.8:1 on
+   the plate. */
+.form-plate {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  box-sizing: border-box;
+  height: 19px;
+  padding: 0 5px 0 4px;
+  border-radius: var(--radius-s);
+  background: #ffffff;
+  box-shadow:
+    0 1.5px 0 rgb(0 0 0 / 0.1),
+    0 1px 3px rgb(0 0 0 / 0.22);
+  color: #645003;
+  font-size: var(--size-2xs);
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  transform: skewX(-10deg);
+  forced-color-adjust: none;
+}
+
+.form-plate > * {
+  transform: skewX(10deg);
+}
+
+.form-icon {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: #dba000;
+}
+
+.form-icon::before {
+  content: "";
+  display: block;
+  width: 100%;
+  height: 100%;
+  background-color: #fffcca;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='5' cy='4' r='1.7'/%3E%3Cpath d='M1.8 10.2c0-1.9 1.4-3.2 3.2-3.2s3.2 1.3 3.2 3.2z'/%3E%3Cpath d='M8.6 2.2a3.6 3.6 0 0 1 1.6 3.3' fill='none' stroke='black' stroke-width='1.1'/%3E%3Cpath d='M9 5.2l1.2 1.4 1.1-1.5z'/%3E%3C/svg%3E");
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: 10px 10px;
+}
+
+/* The editor's form button: the plate, pressed in a 44px place that reaches over the name line. */
+.form-switch {
+  position: relative;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.form-switch::after {
+  content: "";
+  position: absolute;
+  inset: -12.5px -6px;
+}
+
+.form-switch[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.form-switch:focus-visible {
+  outline: none;
+}
+
+.form-switch:focus-visible .form-plate {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* An empty slot (direction.md 5.8 "빈 자리"): a navy plate a little smaller than a card, leaning
+   like it, with "EMPTY" in --slot-empty-ink, leaning with it. */
+.fcard-empty {
+  position: relative;
+  display: block;
+  width: var(--fc-w);
+  height: var(--fc-h);
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+
+.fcard-empty-box {
+  position: absolute;
+  inset: 1.4% 6.7%;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-m);
+  background: var(--slot-empty-ground);
+  box-shadow: inset 0 0 0 1px var(--slot-empty-edge);
+  color: var(--slot-empty-ink);
+  font-size: var(--size-md);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  transform: skewX(-10deg);
+  forced-color-adjust: none;
+}
+
+.fcard-empty:hover .fcard-empty-box {
+  background: var(--slot-empty-ground-hover);
+}
+
+.fcard-empty:focus-visible {
+  outline: none;
+}
+
+.fcard-empty:focus-visible .fcard-empty-box {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+/* The add panel's target (plan 3.2c, direction.md 5.8 "넣을 자리 표시"): a 1px paper gap, a 4px
+   --sky-press border and a 1px --link line outside it (the line keeps 3:1 against the paper),
+   with a sky glow. No marker above. */
+.fcard-empty.is-target .fcard-empty-box {
+  box-shadow:
+    inset 0 0 0 1px var(--slot-empty-edge),
+    0 0 0 1px var(--paper),
+    0 0 0 5px var(--sky-press),
+    0 0 0 6px var(--link),
+    0 0 14px 5px rgb(61 169 245 / 0.55);
+}
+
+.fcard.is-target .fcard-card {
+  box-shadow:
+    0 0 0 1px var(--paper),
+    0 0 0 5px var(--sky-press),
+    0 0 0 6px var(--link),
+    0 0 14px 5px rgb(61 169 245 / 0.55);
+}
+
+/* "선택된 스킬 카드" (plan 3.4b, 3.5): the band, the toggle at its left in the editor, then the row. */
+.skill-area {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.skill-band-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.skill-band {
+  flex: 1;
+  margin: 0;
+  padding: 6px var(--space-3);
+  background: var(--ink);
+  color: var(--paper);
+  font-size: var(--size-sm);
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: center;
+  transform: skewX(-10deg);
+}
+
+.skill-band > span {
+  display: inline-block;
+  transform: skewX(10deg);
+}
+
+/* The start-skill mode's square toggle: pressed in when on, the band then reads "고르는 중". */
+.skill-toggle {
+  display: grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  width: 3rem;
+  height: 3rem;
+  padding: 0;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-m);
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.skill-toggle-icon {
+  width: 30px;
+  height: 30px;
+}
+
+.skill-toggle-tick {
+  stroke: var(--paper);
+}
+
+.skill-toggle[aria-pressed="true"] {
+  background: var(--ink);
+  box-shadow: inset 0 3px 0 rgb(0 0 0 / 0.4);
+  color: var(--paper);
+}
+
+.skill-toggle[aria-pressed="true"] .skill-toggle-tick {
+  stroke: var(--ink);
+}
+
+.skill-toggle[aria-disabled="true"] {
+  border-style: dashed;
+  border-color: var(--line-off);
+  color: var(--ink-muted);
+  cursor: not-allowed;
+}
+
+.skill-toggle:focus-visible {
+  outline-offset: 3px;
+}
+
+.skill-hint {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  line-height: 1.5;
+}
+
+.skill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: var(--space-1) 0;
+  list-style: none;
+}
+
+/* A small card: ground, face, band and glow only, 72 by 62. */
+.fcard-mini {
+  --fc-w: 4.5rem;
+  --fc-h: 3.875rem;
+
+  display: block;
+  width: var(--fc-w);
+}
+
+.fcard-mini .fcard-win {
+  inset: 1.5px 1.5px calc(10% - 0.4px);
+  border-radius: 6px 5px 1px 8px;
+}
+
+/* A name in place of a face, smaller, to stay inside the small card. */
+.fcard-mini .fcard-noface {
+  padding: 0 2px;
+  font-size: var(--size-2xs);
+}
+
+.skill-empty-box {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  height: var(--fc-h);
+  border: 2px solid var(--skill-empty-edge);
+  border-radius: var(--radius-m);
+  color: var(--skill-empty-ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  transform: skewX(-10deg);
+}
+
+/* The editor's small cards are buttons; a dragged one leaves a faint place. */
+.skill-card {
+  display: block;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: grab;
+  touch-action: manipulation;
+}
+
+.skill-card[aria-pressed="true"] {
+  translate: 0 -4px;
+}
+
+.skill-item.is-dragging {
+  opacity: 0.4;
+}
+
+/* The cards' focus ring (and a lifted small card's) stands off the leaning card, never along its
+   edge. */
+.fcard-hit:focus-visible,
+.skill-card:focus-visible {
+  outline: none;
+}
+
+.fcard-hit:focus-visible + .fcard-card,
+.skill-card:focus-visible .fcard-card,
+.skill-card[aria-pressed="true"] .fcard-card {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+/* The press-only way to move a lifted card (WCAG 2.5.7). */
+.skill-move {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
+  background: var(--fog);
+}
+
+.skill-move-what {
+  margin-inline-end: auto;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/* The party's spoken line, seen too: what a card press did, and "되돌리기" after a removal. */
+.party-status {
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 500;
+}
+
+@media (width < 48rem) {
+  .fboard {
+    gap: var(--space-4) 0.875rem;
+  }
+
+  .fcard,
+  .fcard-empty {
+    --fc-w: clamp(3.75rem, calc((100vw - 6.5rem) / 4), 7.375rem);
+    --fc-h: calc(var(--fc-w) * 0.93);
+  }
+
+  .fcard-mini {
+    --fc-w: 3.5rem;
+    --fc-h: 3rem;
+  }
+
+  .fcards {
+    gap: 6px;
+  }
+
+  .fcard-digit,
+  .fcard-assist,
+  .fcard-base,
+  .fcard-noface,
+  .fcard-empty-box {
+    font-size: var(--size-xs);
+  }
+
+  .fcard-role {
+    font-size: var(--size-2xs);
+  }
+
+  /* A phone's card is narrow: the form plate goes over the name, not beside it. */
+  .fcard.has-form .fcard-label {
+    grid-template-areas: "form" "base" "variant";
+    row-gap: 2px;
+  }
+
+  .skill-toggle {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+}
+
 .start-hp,
 .party-empty {
   margin: 0;
@@ -681,7 +1620,7 @@ input {
 }
 
 /* A found row of the student picker (direction.md 5.8 "찾은 학생 줄"): the name on one line, the
-   variant in brackets after it. A name too long for a narrow window runs on to the next line, not
+   variant in brackets after it (.student-name-variant). A name too long for a narrow window runs on to the next line, not
    cut, so its end can be seen, by the long text rule (direction.md 3.4): at a
    space or before the bracket, not inside a word. Here, before the names-hidden rules. */
 .picker-row .student-name {
@@ -692,23 +1631,17 @@ input {
   text-wrap: balance;
 }
 
-.picker-row .student-name-line,
-.picker-row .student-name-variant {
-  display: inline;
-}
-
-/* The place the name may break before the bracket: a zero-width space drawn by the style, with an
-   empty alternative text so that it is not in the row's name. A <wbr> there was read as a space
-   by Chromium ("호시노 (수영복)"). */
-.picker-row .student-name-variant::before {
-  content: "\200B" / "";
-}
-
 /* A row found by an alias only (direction.md 22절): the name keeps its width, the alias after it
    on the same line gives way first (its basis is 0). When even the name does not fit, the name
    wraps too and the state pill keeps its place in the row (320px). */
 .picker-row.has-alias .student-name {
   flex: 0 1 auto;
+}
+
+/* In the student add panel (plan 3.2c) the name keeps 6rem at least on its line: the buttons go
+   under it on a narrow screen rather than squeeze it. */
+.add-panel .picker-row .student-name {
+  flex: 1 1 6rem;
 }
 
 .picker-row-alias {
@@ -723,28 +1656,9 @@ input {
 }
 
 .start-skill-name .student-name-variant {
+  margin-inline-start: 0;
   color: inherit;
   font-weight: 700;
-}
-
-/* A member's spec (direction.md 5.7): the star and unique weapon under the chip, in by the chip's
-   own padding. The chips of a line keep their tops in line. */
-.party-line .student-list {
-  align-items: flex-start;
-}
-
-.party-line li {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-}
-
-.chip-spec {
-  padding: 2px var(--space-3) 0;
-  color: var(--ink-muted);
-  font-size: var(--size-2xs);
-  font-weight: 700;
-  line-height: 1.4;
 }
 
 /* "구성원 스펙 자세히": the summary's mark is the order triangle between blocks, turned when open. */
@@ -942,10 +1856,12 @@ input {
   background: var(--sun);
 }
 
-/* The blocks in their order: 8px between lines, 20px between blocks with a triangle in the gap. */
+/* The blocks in their order: 8px between lines, 20px between blocks with a triangle in the gap.
+   Their tops line up (direction.md 4.2 "블록 사이와 블록 안"). */
 .block-list {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-start;
   gap: var(--space-2) 1.25rem;
   margin: 0;
   padding: 0;
@@ -956,16 +1872,16 @@ input {
   position: relative;
 }
 
-/* The triangle, a mask in --line-strong, 6px from the block before it (the gap's middle). A block
-   starting a line gets one too, in the card's padding: it goes on from the line above. */
+/* The triangle, a mask in --line-strong, 6px from the block before it (the gap's middle), at the
+   middle of a 44px face tile or box. A block starting a line gets one too, in the card's padding:
+   it goes on from the line above. */
 .block-list > li + li::before {
   content: "";
   position: absolute;
-  top: 50%;
+  top: calc(1.375rem - 5px - var(--block-edge));
   left: calc(-14px - var(--block-edge));
   width: 8px;
   height: 10px;
-  margin-top: -5px;
   background-color: var(--line-strong);
   mask-image: url("./assets/next-triangle.svg");
   mask-position: center;
@@ -976,18 +1892,17 @@ input {
 /*
  * The arrow before a block that has one (spec 6.2; direction.md 5.8 "블록 앞 화살표"): a 12×10px
  * arrow of 2px lines in the block's own --line-strong, in the triangle's place, within the 16px
- * before the block's edge and in the middle of its height. A card's first block has no triangle's
- * place before it, so it moves 20px in to make one. A mask, so no font has to have it; decoration
- * that is not read.
+ * before the block's edge and at the middle of its 44px height. A card's first block has no
+ * triangle's place before it, so it moves 20px in to make one. A mask, so no font has to have it;
+ * decoration that is not read.
  */
 .block-list > li.has-arrow::before {
   content: "";
   position: absolute;
-  top: 50%;
+  top: calc(1.375rem - 5px - var(--block-edge));
   left: calc(-16px - var(--block-edge));
   width: 12px;
   height: 10px;
-  margin-top: -5px;
   background-color: var(--line-strong);
   mask-image: url("./assets/arrow-before.svg");
   mask-position: center;
@@ -1000,21 +1915,20 @@ input {
 }
 
 /*
- * A block (direction.md 4.2): its line and its tag say its kind. 36px or more, 14px Bold. A block
- * wider than the card wraps inside: the target, from its divider, goes to the next line.
- * --block-edge is its border's width, for the triangle before it.
+ * A block (direction.md 4.2): its shape says its kind, 14px Bold. A skill block is one layer: the
+ * student's 44px face tile is the block, with the name under it and the target after it, and no
+ * box, ground or divider of its own (.block-ex, .block-basic). A gimmick and a written-in one are
+ * boxes of letters, 44px high. A block wider than the card wraps inside: the target goes to the
+ * next line. --block-edge is the width of a box's edge, for the triangle before it.
  */
 .block {
-  --block-edge: 1px;
+  --block-edge: 0px;
   display: inline-flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) 6px;
+  align-items: flex-start;
+  gap: var(--space-1) 4px;
   box-sizing: border-box;
-  min-height: 2.25rem;
   max-width: 100%;
-  border-radius: var(--radius-s);
-  background: var(--paper);
   color: var(--ink);
   font-size: var(--size-xs);
   font-weight: 700;
@@ -1022,17 +1936,22 @@ input {
   letter-spacing: var(--tracking-text);
 }
 
-.block-ex {
-  --block-edge: 2px;
-  padding: 4px 10px 4px 4px;
-  border: 2px solid var(--line-strong);
-  background: var(--mist);
+/* The editor's outline round a chosen skill block is 10px round, 3px off (direction.md 5.8). At
+   the bottom it is 7px: a name wider than the tile reaches the block's bottom corners, and a 10px
+   curve there would cross its first and last letters. */
+.block-ex,
+.block-basic {
+  border-radius: 7px 7px 4px 4px;
 }
 
-/* A 1px line: it tells the kind, so 3:1. The padding is 1px more to keep the 2px blocks' size. */
-.block-basic {
-  padding: 5px 11px 5px 5px;
-  border: 1px solid var(--line-strong);
+/* A box on paper, its name in the middle of its 44px. */
+.block-gimmick,
+.block-custom {
+  align-items: center;
+  gap: 0;
+  min-height: 2.75rem;
+  border-radius: var(--radius-s);
+  background: var(--paper);
 }
 
 .block-gimmick {
@@ -1047,76 +1966,75 @@ input {
   border: 1.5px dashed var(--line-strong);
 }
 
-/* The tag, then the variant under it. */
-.block-skill {
-  display: inline-flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.block-variant {
-  color: var(--ink-muted);
-  font-size: var(--size-2xs);
-  font-weight: 500;
-}
-
 /* What the writer typed breaks anywhere, so a long word stays inside a 320px screen. A student's
    or a gimmick's name is base data and never breaks in the middle of a word. */
-.block-variant,
 .is-written {
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
 /*
- * A student face first (direction.md 4.2): a 40px circle in a block, 28px in a target, with a 1px
- * --line edge, and the full name under it in 12px Bold, centered, as wide as the face or up to
- * 6.5em. Without a face the name stands in its place.
+ * A student face first (direction.md 4.2 "한 겹 블록", "이름 줄"): the face tile, 44px and 8px round
+ * as a block, 32px as its target, and the full name under it, 3px off, in 12px Bold, centered, as
+ * wide as the face or up to 6.5em, breaking only at a space or before the bracket. Without a face
+ * the name stands in its place.
  */
 .student-figure {
   display: inline-flex;
   flex: none;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
+  gap: 3px;
   max-width: 6.5em;
   font-size: var(--size-2xs);
   line-height: 1.25;
   text-align: center;
+  word-break: keep-all;
 }
 
-.student-figure .student-name {
-  align-items: center;
+.student-figure-44 .student-face {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: var(--radius-m);
 }
 
-.student-face {
-  display: block;
-  box-sizing: border-box;
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  object-fit: cover;
+.student-figure-32 .student-face {
+  width: 2rem;
+  height: 2rem;
 }
 
-.student-figure-40 .student-face {
-  width: 2.5rem;
-  height: 2.5rem;
+/*
+ * Over a card the face tile lies above the cover of the card's button (z-index 1, .card-toggle), so
+ * a mouse on it shows its name bubble; NameBubble.tsx hands a plain click on to the card's button.
+ * In the editor's chosen card the tile is inside the block's own button and keeps its cursor.
+ */
+.tactic-card .face-tile {
+  z-index: 2;
 }
 
-.student-figure-28 .student-face {
-  width: 1.75rem;
-  height: 1.75rem;
+.tactic-card .face-tile[data-bubble],
+.tactic-card .block-press:focus-visible .face-tile.is-main:not([data-dismissed]) {
+  z-index: 3;
 }
 
-/* The target: a 1px --line-strong divider, 6px, the chevron, then whom. */
+.tactic-card:has(> .card-toggle) .face-tile {
+  cursor: pointer;
+}
+
+.tactic-card .block-press .face-tile {
+  cursor: inherit;
+}
+
+/*
+ * The target (direction.md 4.2 "대상"): 4px after the student's tile, the chevron in --tag at the
+ * tile's middle, 4px, then whom: a student's 32px tile with its middle on the same line, the boss
+ * in a 32px word chip, a gimmick and a written-in one in their small boxes. No divider.
+ */
 .block-target {
   display: inline-flex;
-  align-items: center;
-  align-self: stretch;
+  align-items: flex-start;
   gap: var(--space-1);
   min-width: 0;
-  padding-inline-start: 6px;
-  border-inline-start: 1px solid var(--line-strong);
 }
 
 /* A chevron drawn as a mask in --tag, not a letter: no font has to have it (direction.md 4.2). */
@@ -1124,6 +2042,7 @@ input {
   flex: none;
   width: 7px;
   height: 10px;
+  margin-top: 17px;
   background-color: var(--tag);
   mask-image: url("./assets/target-chevron.svg");
   mask-position: center;
@@ -1131,21 +2050,44 @@ input {
   mask-size: contain;
 }
 
-/* A gimmick target in a small dotted box, a written-in one in a dashed box: the blocks' own line
-   words. Never underlined, which would read as a link. */
-.target-name.is-gimmick,
-.target-name.is-custom {
-  padding: 0 5px;
+.block-target .student-figure {
+  margin-top: 6px;
+}
+
+/* A card with an EX step tag's badge: every name line under a face is 7px lower, 10px off, so
+   that the badge hanging below a tile does not touch it (direction.md 4.2 "이름 줄"). With the
+   names off there is no line to move. */
+.block-list.has-ex-tag .student-figure:has(> .face-tile) {
+  gap: 10px;
+}
+
+/* Whom in words: 32px high, its middle on the tile's. Never underlined, which would read as a
+   link. The boss is a word chip: 1px --line-strong, 4px round, 8px at the sides, on paper. */
+.target-name {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 2rem;
+  margin-top: 6px;
   border-radius: var(--radius-s);
+  background: var(--paper);
   line-height: 1.3;
 }
 
+.target-name.is-boss {
+  padding: 0 var(--space-2);
+  border: 1px solid var(--line-strong);
+}
+
+/* A gimmick target in a small dotted box, a written-in one in a dashed box: the blocks' own line
+   words. */
 .target-name.is-gimmick {
+  padding: 0 5px;
   border: 2px dotted var(--line-strong);
 }
 
 .target-name.is-custom {
-  padding: 0.5px 5.5px;
+  padding: 0 5.5px;
   border: 1.5px dashed var(--line-strong);
 }
 
@@ -1157,6 +2099,34 @@ input {
   letter-spacing: var(--tracking-body);
   white-space: pre-line;
   overflow-wrap: anywhere;
+}
+
+/*
+ * The editor's copy warning under a card's memo (direction.md 5.8 "리오를 편성에서 빼면"): 12px
+ * --ink-muted, not --error, since the save goes on; a "!" in a 1.5px --ink-muted circle before it.
+ */
+.copy-warning {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: var(--space-2) 0 0;
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+  line-height: 1.5;
+  letter-spacing: var(--tracking-body);
+}
+
+.copy-warning-mark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  font-weight: 700;
+  line-height: 1;
 }
 
 /* A divider: its label, then a 2px dotted --line to the end. */
@@ -1184,10 +2154,11 @@ input {
 }
 
 /*
- * "이름 보기" off (data-names="hidden" on the view): the faces are left. A name standing for a
- * missing face (.is-fallback) stays. In a block or a target the name is drawn for the eye only and
- * goes; in a chip it is the chip's text, so it leaves the eye but not the screen reader, and the
- * chip closes round its face into a 36px circle.
+ * "이름 보기" off (data-names="hidden" on the view, the first state, direction.md 4.2): the faces
+ * are left, each with its name bubble. A name standing for a missing face (.is-fallback) stays. In
+ * a block or a target the name is drawn for the eye only and goes; in a chip it is the chip's text,
+ * so it leaves the eye but not the screen reader, and the chip closes round its 32px face into a
+ * 40px one.
  */
 .tactic-view[data-names="hidden"] .student-figure .student-name:not(.is-fallback) {
   display: none;
@@ -1202,16 +2173,15 @@ input {
   white-space: nowrap;
 }
 
-.tactic-view[data-names="hidden"] .student-chip:has(.student-chip-image) {
+.tactic-view[data-names="hidden"] .student-chip:has(.face-tile) {
   padding-inline: 3px;
 }
 
-.tactic-view[data-names="hidden"] .student-chip:has(.student-chip-image) .student-chip-image,
-.tactic-view[data-names="hidden"] .student-chip:has(.student-chip-image) .face-frame {
+.tactic-view[data-names="hidden"] .student-chip:has(.face-tile) > .face-tile {
   margin-inline-start: 0;
 }
 
-.tactic-view[data-names="hidden"] .student-chip:has(.student-chip-image) .student-chip-badge {
+.tactic-view[data-names="hidden"] .student-chip:has(.face-tile) .student-chip-badge {
   margin-inline-end: 9px;
 }
 
@@ -1236,9 +2206,40 @@ input {
   .target-chevron,
   .block-list > li + li::before,
   .block-list > li.has-arrow::before,
-  .name-toggle[aria-pressed="true"] .name-toggle-pill::before {
+  .name-toggle[aria-pressed="true"] .name-toggle-pill::before,
+  .skill-symbol::before,
+  .player-hand {
     forced-color-adjust: none;
     background-color: CanvasText;
+  }
+
+  /* The kind's circle keeps its ring and its ground: the system's text on its canvas. */
+  .skill-symbol {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+    background: Canvas;
+    box-shadow: 0 0 0 1.5px Canvas;
+  }
+
+  /* A tag's badge keeps its edge, and its number cell and a filled ON stay turned over. */
+  .ex-tag-badge {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+    background: Canvas;
+    box-shadow: 0 0 0 1.5px Canvas;
+    color: CanvasText;
+  }
+
+  .ex-tag-badge.is-filled,
+  .ex-tag-number {
+    background: CanvasText;
+    color: Canvas;
+  }
+
+  /* The bubble's tail is a clipped face, which forced colors drop: the bubble's edge stays. */
+  .face-tile::before {
+    forced-color-adjust: none;
+    background: CanvasText;
   }
 
   /* The form badge keeps its turned-over look in the system's two colors. */
@@ -3034,122 +4035,227 @@ a.primary-button:hover {
   width: min(52rem, calc(100vw - 2rem));
 }
 
-/* A filled slot's face and name open the spec window (direction.md 5.8 "스펙 창"): a button that
-   fills the pill but for "×". While the window is open the pill looks like a picked chip. */
-.slot-open {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: calc(2.75rem - 2px);
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-pill);
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-
-.slot.is-member:has(.slot-open:hover) {
-  background: var(--fog);
-}
-
-/* 1px less padding each side for the 2px edge, so the pill keeps its width. */
-.slot.is-member.is-open {
-  padding: 0 3px 0 7px;
-  border: 2px solid var(--ink);
-  background: var(--mist);
-}
-
-.slot-open-text {
-  display: grid;
-  gap: 1px;
-}
-
-.slot-open-name {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.slot-spec {
-  color: var(--ink-muted);
-  font-size: var(--size-2xs);
-  font-weight: 500;
-}
-
-/* The spec window: five groups parted by dotted lines. */
-.spec-title {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.spec-group {
+/*
+ * The growth table under a party's slots (direction.md 5.8 "성장 표"): a row for each member, the
+ * column groups parted by a 2px --line-strong line. Only the table scrolls sideways, in a box that
+ * takes the focus, and the student column stays at the left while it does.
+ */
+.growth {
   min-width: 0;
   margin: var(--space-4) 0 0;
-  padding: var(--space-3) 0 0;
-  border: 0;
-  border-top: 2px dotted var(--line);
 }
 
-/* A legend sits on its fieldset's top border: floated, it goes under the line like any block. */
-.spec-group > legend {
-  float: left;
-  width: 100%;
-  margin-bottom: var(--space-2);
-  padding: 0;
+.growth-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  margin: 0 0 var(--space-2);
+}
+
+.growth-title h3 {
+  margin: 0;
   color: var(--ink);
   font-size: var(--size-sm);
   font-weight: 700;
 }
 
-.spec-row {
-  display: flex;
-  flex-wrap: wrap;
-  clear: both;
-  align-items: flex-start;
-  gap: var(--space-3) var(--space-4);
+.growth-hint,
+.growth-note {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
 }
 
-/* The legends of the picked values stand as tall as the labels of the typed ones beside them. */
-.spec-row legend {
+.growth-note {
+  margin: var(--space-2) 0 0;
+}
+
+.growth-scroll {
+  position: relative;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+}
+
+.growth-table {
+  min-width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-variant-numeric: tabular-nums;
   line-height: 1.2;
+  white-space: nowrap;
 }
 
-.spec-full {
-  flex-basis: 100%;
+/* Each cell has a line on its left and, under the heads, on its top: the box closes the rest. */
+.growth-table thead th,
+.growth-table tbody th,
+.growth-table tbody td {
+  padding: 0;
+  border-left: 1px solid var(--line);
+  background: var(--paper);
+  text-align: center;
+  vertical-align: middle;
 }
 
-.spec-number {
-  align-content: start;
+.growth-table tbody th,
+.growth-table tbody td {
+  border-top: 1px solid var(--line);
 }
 
-.field.spec-number input {
-  width: 5.5rem;
+.growth-table thead th {
+  height: 1.75rem;
+  padding: 0 var(--space-2);
+  background: var(--fog);
+  font-weight: 700;
 }
 
-.spec-range {
+.growth-table thead tr + tr th {
+  border-top: 1px solid var(--line);
   color: var(--ink-muted);
   font-weight: 500;
 }
 
-.field.spec-number input[aria-disabled="true"] {
+.growth-table .growth-group {
+  border-left: 2px solid var(--line-strong);
+}
+
+/* The student column stays at the left while the table scrolls. */
+.growth-table .growth-who {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  padding: 0 var(--space-3) 0 var(--space-2);
+  border-left: 0;
+  box-shadow: 2px 0 0 var(--line-strong);
+  text-align: start;
+}
+
+.growth-who-in {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.75rem;
+  font-size: var(--size-sm);
+  font-weight: 700;
+}
+
+.growth-assist {
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-s);
+  background: var(--mist);
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+/* A cell: a 32px number field (or the star's select) in a 44px row; empty is "not written". */
+.growth-input,
+.growth-star {
+  box-sizing: border-box;
+  height: 2rem;
+  margin: 6px var(--space-1);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--size-sm);
+}
+
+.growth-input {
+  width: 2.75rem;
+  padding: 0 var(--space-1);
+  text-align: center;
+}
+
+.growth-star {
+  width: 7rem;
+  padding: 0 var(--space-1);
+}
+
+.growth-input::placeholder {
+  color: var(--ink-muted);
+  opacity: 1;
+}
+
+.growth-input[aria-invalid="true"],
+.growth-star[aria-invalid="true"] {
+  border: 2px solid var(--error);
+}
+
+/* An off cell (5성부터, no unique item, equipment from the front): dashed, still focusable. */
+.growth-input[aria-disabled="true"] {
   border: 1.5px dashed var(--line-off);
   background: none;
+  color: var(--ink-muted);
   cursor: not-allowed;
 }
 
-.spec-dialog .field-error,
-.spec-why {
-  max-width: 11rem;
-  margin: 0;
-  font-size: var(--size-2xs);
+.growth-input[aria-disabled="true"][aria-invalid="true"] {
+  border-color: var(--error);
 }
 
-.spec-why {
-  color: var(--ink-muted);
+.growth-error {
+  display: block;
+  max-width: 7rem;
+  margin: 0 auto var(--space-1);
+  font-size: var(--size-2xs);
+  line-height: 1.3;
+  white-space: normal;
+}
+
+/* "퍼펙트": a small tool at the row's end, a round rect (direction.md 4.1). */
+.growth-table .growth-end {
+  padding: 0 var(--space-2);
+}
+
+.growth-perfect {
+  min-height: 2rem;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--ink);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--size-xs);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.growth-perfect:hover {
+  background: var(--fog);
+}
+
+/* The status line of "퍼펙트" and the clearings, with "되돌리기" for a while. */
+.growth-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  padding: var(--space-1) var(--space-3);
+  border-left: 4px solid var(--sky-press);
+  border-radius: var(--radius-s);
+  background: var(--mist);
+  color: var(--ink);
+  font-size: var(--size-sm);
+}
+
+/* Kept in the page while empty, so that the first message is heard: no box until then. */
+.growth-status.is-empty {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+@media (forced-colors: active) {
+  .growth-input[aria-disabled="true"] {
+    border-color: GrayText;
+    color: GrayText;
+  }
 }
 
 /* The pickers: the search on top, the chips wrapping under it. */
@@ -3201,7 +4307,7 @@ a.primary-button:hover {
   margin: var(--space-2) 0 0;
 }
 
-/* The picked students above the box: 44px pills, 2px --ink, --mist, a press takes one out. */
+/* The picked students above the box: 44px round rects, 2px --ink, --mist, a press takes one out. */
 .picker-picked {
   margin: 0 0 var(--space-3);
 }
@@ -3229,23 +4335,13 @@ a.primary-button:hover {
   min-height: 2.75rem;
   padding: 0 var(--space-3) 0 6px;
   border: 2px solid var(--ink);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-m);
   background: var(--mist);
   color: var(--ink);
   font: inherit;
   font-size: var(--size-xs);
   font-weight: 700;
   cursor: pointer;
-}
-
-.picker-picked-face {
-  flex: none;
-  box-sizing: border-box;
-  width: 1.75rem;
-  height: 1.75rem;
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  object-fit: cover;
 }
 
 /* The found students: 44px rows between 1px --line, in a 1px --line box, 7 and a half rows high. */
@@ -3298,29 +4394,13 @@ a.primary-button:hover {
   content: "";
 }
 
-.picker-row-face {
-  flex: none;
-  box-sizing: border-box;
-  width: 2rem;
-  height: 2rem;
-  border: 2px solid var(--line-strong);
-  border-radius: 6px;
-  object-fit: cover;
-}
-
 /* The place of a face the student has none of, so the names of the rows line up. */
 .picker-row-face.is-empty {
   border: 1px dashed var(--line);
+  background: none;
 }
 
-.face-frame-32 .form-badge {
-  top: -3px;
-  left: -3px;
-  min-width: 14px;
-  height: 14px;
-}
-
-/* The row's state: a 28px pill to see, not a button of its own; the whole row is the press. */
+/* The row's state: a 28px round rect (4px) to see, not a button of its own; the whole row is the press. */
 .picker-row-state {
   display: inline-flex;
   flex: none;
@@ -3330,7 +4410,7 @@ a.primary-button:hover {
   margin-inline-start: auto;
   padding: 0 var(--space-3);
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-s);
   font-size: var(--size-xs);
   font-weight: 700;
   white-space: nowrap;
@@ -3393,6 +4473,269 @@ a.primary-button:hover {
   }
 }
 
+/* The student add panel (plan 3.2c, direction.md 5.8 "학생 넣기 판"): not a window, a region under
+   the party row, nothing darkened behind it; a bottom sheet on a phone. Inside, the search of the
+   student picker. */
+.add-panel {
+  --sheet-h: min(26rem, 62dvh);
+  box-sizing: border-box;
+  width: 34rem;
+  max-width: 100%;
+  margin-block: var(--space-4) 0;
+  padding: var(--space-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
+  background: var(--paper);
+  box-shadow: var(--shadow-float);
+}
+
+.add-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-block-end: var(--space-2);
+}
+
+.add-title {
+  margin: 0 auto 0 0;
+  color: var(--ink);
+  font-size: var(--size-sm);
+  font-weight: 700;
+}
+
+.add-where {
+  font-size: var(--size-xs);
+}
+
+.add-count {
+  color: var(--ink-muted);
+  font-size: var(--size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* "스페셜 2번" (direction.md 5.8 "판 머리 '지금 자리' 글꼴"): the class lettering 12.5px high at
+   -2px, the number in the class's colors, "번" 14px Bold; 3px between the parts, 1px before "번".
+   The number stands in for the number picture (14px at -3.4px) as text on the baseline: cream
+   fill and an orange edge for a striker, sky fill and a blue edge for a special, picture colors
+   the same in both themes. */
+.add-slot-look {
+  white-space: nowrap;
+}
+
+.add-slot-role.role-letters {
+  width: 3.125rem;
+  height: 12.5px;
+  margin-inline-end: 3px;
+  vertical-align: -2px;
+}
+
+.add-slot-word {
+  margin-inline-end: 3px;
+}
+
+.add-slot-look.is-striker .add-slot-word {
+  color: var(--class-striker);
+}
+
+.add-slot-look.is-special .add-slot-word {
+  color: var(--class-special);
+}
+
+.add-slot-no {
+  display: inline-block;
+  margin-inline-end: 1px;
+  font-size: var(--size-md);
+  font-weight: 700;
+  line-height: 1;
+  -webkit-text-stroke: 3px #e07b1a;
+  paint-order: stroke fill;
+  color: #fff4c9;
+  forced-color-adjust: none;
+}
+
+.add-slot-look.is-special .add-slot-no {
+  -webkit-text-stroke-color: #1f6fc8;
+  color: #d4f0ff;
+}
+
+.add-slot-bun {
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.add-assist-why {
+  margin: 0 0 var(--space-2);
+}
+
+.add-panel .picker-search .picker-search-input {
+  width: 100%;
+  max-width: none;
+}
+
+/* A narrow row puts its buttons on a line of their own, at its end. */
+.add-panel .picker-row {
+  flex-wrap: wrap;
+  row-gap: var(--space-1);
+  padding-block: 6px;
+}
+
+/* The light active row on the paper panel, in both themes. */
+:root .add-panel .picker-row.is-active {
+  background: var(--mist);
+}
+
+/* A row's two look-only buttons: 28px round rects (--radius-s), words only; the active row's
+   "편성" filled. An action that is off is dashed and muted. */
+.add-acts {
+  display: inline-flex;
+  flex: none;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
+.picker-row-why + .add-acts {
+  margin-inline-start: 0;
+}
+
+.add-act {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 1.75rem;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--size-xs);
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.add-act.is-assist {
+  border-style: dashed;
+}
+
+.picker-row.is-active .add-act {
+  border-style: solid;
+  border-color: var(--ink);
+}
+
+.picker-row.is-active .add-act.is-own {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.add-act[data-off],
+.picker-row.is-active .add-act[data-off] {
+  border-style: dashed;
+  border-color: var(--line-strong);
+  background: none;
+  color: var(--ink-muted);
+  cursor: default;
+}
+
+/* With a reason and a button, the reason gives way first. */
+.add-panel .picker-row-why {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.add-status {
+  margin: var(--space-2) 0 0;
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 500;
+}
+
+.add-status:empty {
+  margin: 0;
+}
+
+/* The keys under the panel (direction.md 5.8 "판 아래 키 안내 줄"): 4px between the keys of one
+   action, 8px to its words, 24px between actions, 12px between lines and above them. */
+.add-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-5);
+  margin: var(--space-3) 0 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.add-keys > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.add-key-set {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.add-key-plus {
+  color: var(--ink-muted);
+}
+
+.add-keys kbd {
+  display: inline-block;
+  min-width: 1.125rem;
+  padding: 1px 5px;
+  border: 1px solid var(--line-strong);
+  border-bottom-width: 2px;
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* A phone: a bottom sheet over the lower part, its height kept under the party so the party row
+   can stand above it; no key line. */
+@media (width < 48rem) {
+  .add-panel {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 20;
+    width: auto;
+    height: var(--sheet-h);
+    margin: 0;
+    padding: var(--space-3) var(--space-4) var(--space-4);
+    overflow-y: auto;
+    border-bottom: 0;
+    border-radius: var(--radius-m) var(--radius-m) 0 0;
+  }
+
+  .party-setup.is-adding {
+    padding-block-end: var(--sheet-h);
+  }
+
+  .party-setup.is-adding .fboard {
+    scroll-margin-top: var(--space-4);
+  }
+
+  .add-keys {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .add-panel {
+    border-color: CanvasText;
+  }
+
+  .add-act[data-off] {
+    color: GrayText;
+  }
+}
+
 /* A chip to press (direction.md 5.5): 44px, a 1px --line-strong edge. */
 .student-chip.is-control {
   min-height: 2.75rem;
@@ -3402,6 +4745,11 @@ a.primary-button:hover {
   font-weight: 700;
   color: var(--ink);
   cursor: pointer;
+}
+
+/* Its 32px face 6px from its edge (direction.md 5.5). */
+.student-chip.is-control > :is(.face-frame, .student-chip-image) {
+  margin-inline-start: calc(6px - var(--space-3));
 }
 
 .student-chip.is-control:hover {
@@ -3423,10 +4771,6 @@ a.primary-button:hover {
   background: none;
   color: var(--ink-muted);
   cursor: not-allowed;
-}
-
-.student-chip.is-control[aria-disabled="true"] img {
-  filter: grayscale(1);
 }
 
 .target-outside {
@@ -3734,23 +5078,55 @@ a.primary-button:hover {
   cursor: pointer;
 }
 
-.pal-face,
-.spec-face {
-  box-sizing: border-box;
-  width: 1.75rem;
-  height: 1.75rem;
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  object-fit: cover;
-}
-
-.pal-ex {
-  border: 2px solid var(--line-strong);
-  background: var(--mist);
-}
-
-.pal-basic {
+/*
+ * A skill's chip (direction.md 5.8 "팔레트 단추"): one frame for every kind, 1px --line-strong on
+ * paper. The kind is the block's own mark on the 32px face (.skill-symbol): none for an EX, the
+ * turning arrow for a basic skill.
+ */
+.pal-skill {
   border: 1px solid var(--line-strong);
+}
+
+.pal-tile {
+  position: relative;
+  flex: none;
+}
+
+/*
+ * A student's EX chip with its EX step tags' chips under it (direction.md 5.8 "EX 단계 태그
+ * 단추"): a line of its own, the tag chips 20px in, each after a 1.5px --line-strong L that comes
+ * down from the chip above to its middle. A long name goes on to a second line.
+ */
+.pal-ex-family {
+  display: flex;
+  flex: 1 0 100%;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.pal-ex-tag {
+  position: relative;
+  max-width: calc(100% - 20px);
+  margin-inline-start: 20px;
+  padding-block: 4px;
+}
+
+.pal-ex-tag::before {
+  content: "";
+  position: absolute;
+  top: -7px;
+  left: -15px;
+  box-sizing: border-box;
+  width: 10px;
+  height: calc(50% + 7px);
+  border-bottom: 1.5px solid var(--line-strong);
+  border-left: 1.5px solid var(--line-strong);
+  pointer-events: none;
+}
+
+.pal-ex-tag-words {
+  min-width: 0;
 }
 
 .pal-gimmick {
@@ -3762,11 +5138,6 @@ a.primary-button:hover {
   color: var(--line-strong);
 }
 
-/* "조작" before a gimmick's name, as on its block (direction.md 5.8). */
-.pal-tag {
-  margin-inline-end: 0.25em;
-}
-
 .palette.is-off .pal,
 .pal[aria-disabled="true"] {
   border: 1.5px dashed var(--line-off);
@@ -3775,13 +5146,10 @@ a.primary-button:hover {
   cursor: not-allowed;
 }
 
-.palette.is-off .pal img {
-  filter: grayscale(1);
-}
-
-.palette.is-off .pal-tag,
-.pal[aria-disabled="true"] .pal-tag {
-  color: var(--ink-muted);
+/* Off, the faces keep their colors (direction.md 5.8, 8 question 8) and the hand turns muted. */
+.palette.is-off .player-hand,
+.pal[aria-disabled="true"] .player-hand {
+  background-color: var(--ink-muted);
 }
 
 /* The boss group with no chip to show: a sentence, no dotted box, which would read as a chip. Its
@@ -3875,113 +5243,6 @@ a.primary-button:hover {
   gap: var(--space-3) var(--space-5);
 }
 
-.slot-group {
-  display: grid;
-  gap: var(--space-1);
-}
-
-.slot-group .small-label {
-  margin: 0;
-}
-
-.slots,
-.start-order-slots {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* A slot: a 44px pill with the face, the name and its "×"; an empty one is a solid pill with
-   "+" (solid, since it can be pressed: dashes mean "not yet", 2.1). */
-.slot {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  box-sizing: border-box;
-  min-height: 2.75rem;
-  padding: 0 4px 0 8px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-pill);
-  background: var(--paper);
-  color: var(--ink);
-  font-size: var(--size-xs);
-  font-weight: 700;
-  line-height: 1.2;
-}
-
-.slot-remove {
-  display: inline-grid;
-  place-items: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: none;
-  color: var(--ink-muted);
-  font-size: var(--size-md);
-  cursor: pointer;
-}
-
-.slot-remove:hover {
-  background: var(--fog);
-}
-
-.slot.is-empty {
-  padding: 0 0.875rem;
-  color: var(--ink-muted);
-  cursor: pointer;
-}
-
-.slot.is-empty::before {
-  content: "+";
-  color: var(--tag);
-}
-
-.slot.is-empty:hover {
-  background: var(--fog);
-}
-
-.slot.is-empty[aria-disabled="true"] {
-  border: 1.5px dashed var(--line-off);
-  background: none;
-  cursor: not-allowed;
-}
-
-.slot.is-blank {
-  padding: 0 0.875rem;
-  border-style: dashed;
-  border-color: var(--line-off);
-  color: var(--ink-muted);
-}
-
-.start-number {
-  display: inline-grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  border-radius: var(--radius-s);
-  background: var(--mist);
-  color: var(--ink);
-  font-size: var(--size-xs);
-  font-weight: 700;
-}
-
-.assist-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-}
-
-.assist-row .choice-why {
-  margin: 0;
-}
-
 .start-order {
   display: flex;
   flex-wrap: wrap;
@@ -4035,12 +5296,15 @@ a.primary-button:hover {
 }
 
 /* A block of the chosen card is a button: its ::after covers the block, and the chosen one has
-   a 2px --ink outline 3px off its edge. */
+   a 2px --ink outline 3px off its edge, round the student's tile and the target together. It lays
+   out its content as the block does. */
 .block-press {
   all: unset;
   display: inline-flex;
-  align-items: center;
+  flex-wrap: inherit;
+  align-items: inherit;
   gap: inherit;
+  max-width: 100%;
   cursor: pointer;
 }
 
@@ -4079,11 +5343,21 @@ a.primary-button:hover {
   font-weight: 700;
 }
 
+/*
+ * A row of boxes. On a narrow screen it wraps into rows instead of running past the edge: the
+ * boxes sit 1px apart on the --line-strong ground, so the dividers are the gaps, and a box grows to
+ * fill its row.
+ */
 .segments {
   display: inline-flex;
+  flex-wrap: wrap;
+  gap: 1px;
+  max-width: 100%;
+  box-sizing: border-box;
   overflow: hidden;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-s);
+  background: var(--line-strong);
 }
 
 .segment {
@@ -4098,10 +5372,22 @@ a.primary-button:hover {
   font-size: var(--size-xs);
   font-weight: 700;
   cursor: pointer;
+  flex: 1 1 auto;
+  justify-content: center;
 }
 
-.segment + .segment {
-  border-left: 1px solid var(--line-strong);
+/* Forced colors take the ground away; the dividers keep theirs as CanvasText, and so does the
+   edge, which forced-color-adjust: none would otherwise leave in --line-strong. */
+@media (forced-colors: active) {
+  .segments {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+    background: CanvasText;
+  }
+
+  .segment {
+    forced-color-adjust: auto;
+  }
 }
 
 .segment.is-on {
@@ -4937,7 +6223,7 @@ a.tool-button {
   background-color: var(--mist);
 }
 
-/* A row of students: the 6.5rem name, then the pills and the note. */
+/* A row of students: the 6.5rem name, then the chips and the note. */
 .filter-section {
   display: grid;
   grid-template-columns: 6.5rem minmax(0, 1fr);
@@ -4975,14 +6261,14 @@ a.tool-button {
   line-height: 1.5;
 }
 
-/* A picked student: a 44px pill around the chip's face and name, the grade box and the "×". */
+/* A picked student: a 44px round rect around the chip's face and name, the grade box and the "×". */
 .picked {
   display: inline-flex;
   align-items: center;
   max-width: 100%;
   min-height: 2.75rem;
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-m);
   background: var(--paper);
 }
 
@@ -5016,7 +6302,7 @@ a.tool-button {
   height: 2.75rem;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-m);
   background: none;
   color: var(--ink-muted);
   font-size: var(--size-md);
@@ -5086,7 +6372,7 @@ a.tool-button {
   grid-column: 1 / -1;
 }
 
-/* The picked conditions while the panel is folded: 36px pills with a 36px "×". */
+/* The picked conditions while the panel is folded: 36px round rects with a 36px "×". */
 .filter-summary {
   display: flex;
   flex-wrap: wrap;
@@ -5103,7 +6389,7 @@ a.tool-button {
   min-height: 2.25rem;
   padding-inline-start: var(--space-3);
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-m);
   background: var(--paper);
   color: var(--ink);
   font-size: var(--size-2xs);

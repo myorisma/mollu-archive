@@ -18,6 +18,8 @@ function student(id: number, name: string, aliases: string[] = []): Student {
     releasedJp: true,
     role: 'striker',
     imageUrl: null,
+    exTags: [],
+    hasUniqueItem: false,
   };
 }
 
@@ -28,6 +30,8 @@ const toNamed = (each: Student): NamedStudent => ({
   formNo: null,
   label: each.name,
   imageUrl: null,
+  attackType: each.attackType,
+  tacticRole: null,
 });
 
 const STUDENTS = [
@@ -59,7 +63,7 @@ function single(
 ) {
   render(
     <StudentPicker
-      title="1파티 스트라이커 고르기"
+      title="파티1 스트라이커 고르기"
       choices={choices}
       toNamed={toNamed}
       onPick={onPick}
@@ -107,7 +111,7 @@ function Opened() {
       </button>
       {open && (
         <StudentPicker
-          title="1파티 스트라이커 고르기"
+          title="파티1 스트라이커 고르기"
           choices={STUDENTS.map((each) => ({ student: each }))}
           toNamed={toNamed}
           onPick={() => setOpen(false)}
@@ -260,19 +264,19 @@ describe('StudentPicker', () => {
     // The party place: 시로코 is in this party, 시로코(수영복) in party 2, 하나코 may be picked.
     const onPick = single(vi.fn(), [
       { student: STUDENTS[0], off: '이 파티에 있습니다.' },
-      { student: STUDENTS[1], off: '2파티에 있습니다.' },
+      { student: STUDENTS[1], off: '파티2에 있습니다.' },
       { student: STUDENTS[3] },
     ]);
     type('코');
     expect(optionNames()).toEqual([
       '시로코이 파티에 있습니다.',
-      '시로코(수영복)2파티에 있습니다.',
+      '시로코(수영복)파티2에 있습니다.',
       '하나코고르기',
     ]);
     expect(activeOption()?.getAttribute('aria-disabled')).toBe('true');
     fireEvent.keyDown(box(), { key: 'Enter' });
     fireEvent.keyDown(box(), { key: 'ArrowDown' });
-    expect(activeOption()?.textContent).toBe('시로코(수영복)2파티에 있습니다.');
+    expect(activeOption()?.textContent).toBe('시로코(수영복)파티2에 있습니다.');
     fireEvent.keyDown(box(), { key: 'Enter' });
     expect(onPick).not.toHaveBeenCalled();
     fireEvent.keyDown(box(), { key: 'ArrowDown' });
@@ -285,7 +289,7 @@ describe('StudentPicker', () => {
     expect(screen.queryByText('고른 학생')).toBeNull();
     type('시로');
     expect(screen.getByRole('listbox').getAttribute('aria-multiselectable')).toBe('true');
-    expect(optionNames()).toEqual(['시로코넣기', '시로코(수영복)넣기']);
+    expect(optionNames()).toEqual(['시로코편성', '시로코(수영복)편성']);
     fireEvent.keyDown(box(), { key: 'Enter' });
     const first = screen.getByRole('option', { name: '시로코' });
     expect(first.getAttribute('aria-selected')).toBe('true');

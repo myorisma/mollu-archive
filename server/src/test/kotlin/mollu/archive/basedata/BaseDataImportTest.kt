@@ -203,6 +203,37 @@ class BaseDataImportTest : BaseDataDbTest() {
     }
 
     @Test
+    fun `a unique item comes from Gear released in Japan, and the other form only when it is a student`() {
+        // With Gear released in Japan, without Gear, with an empty Gear and with Japan false.
+        val gear = variant(students = "students-gear.min.json")
+        importerWith().run(ImportTrigger.COMMAND, gear)
+
+        assertEquals(
+            listOf(true, false, false, false, true, false),
+            (91001..91006).map { student(it).hasUniqueItem },
+        )
+        assertEquals(91006, student(91005).linkedStudentId)
+        assertEquals(91005, student(91006).linkedStudentId)
+        assertNull(student(91007).linkedStudentId, "a link to no student is left out")
+        assertNull(student(91009).linkedStudentId)
+        val snapshot = BaseDataJson.readOrNull(student(91001).source, StudentFacts::class.java)
+        assertEquals(true, snapshot?.hasUniqueItem)
+
+        // A correction may set both; one that names no student is rejected.
+        insertAdminCorrection("student", "91002", "hasUniqueItem", "true")
+        insertAdminCorrection("student", "91003", "linkedStudentId", "99997")
+        val corrected = importerWith().run(ImportTrigger.COMMAND, gear)
+        assertEquals(true, student(91002).hasUniqueItem)
+        assertNull(student(91003).linkedStudentId)
+        assertTrue(
+            corrected.details!!.failures.any {
+                it.key == "91003" && it.reason == ImportFailureReason.INVALID_CORRECTION.code
+            },
+            corrected.details.failures.toString(),
+        )
+    }
+
+    @Test
     fun `a source snapshot written before form numbers still reads`() {
         runImport()
         val stored = student(91001).source!!.data()
@@ -496,8 +527,15 @@ class BaseDataImportTest : BaseDataDbTest() {
 
         assertFailsWith<IllegalStateException> {
             TransactionTemplate(transactionManager).executeWithoutResult {
-                BaseDataImportRun(BaseDataTables(dsl), data, corrections, gimmicks, StudentAliasFileContent.EMPTY, now)
-                    .execute()
+                BaseDataImportRun(
+                    BaseDataTables(dsl),
+                    data,
+                    corrections,
+                    gimmicks,
+                    StudentAliasFileContent.EMPTY,
+                    emptyList(),
+                    now,
+                ).execute()
                 assertEquals(20, dsl.fetchCount(STUDENTS), "written inside the transaction")
                 assertEquals(4, dsl.fetchCount(BASE_DATA_CORRECTIONS), "the file is synced inside it too")
                 assertEquals(3, dsl.fetchCount(GIMMICKS))

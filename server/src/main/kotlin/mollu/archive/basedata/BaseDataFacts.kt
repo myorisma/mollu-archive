@@ -37,6 +37,13 @@ data class StudentFacts(
      * step 8 read back.
      */
     val formNo: Int? = null,
+    /**
+     * The student has a unique item (spec 6.2 `has_unique_item`). The defaults of this and
+     * [linkedStudentId] let a `source` snapshot written before them read back.
+     */
+    val hasUniqueItem: Boolean = false,
+    /** The student ID of the other form of a student with two forms, else null. */
+    val linkedStudentId: Int? = null,
 ) : BaseDataFacts {
     override fun entity(): BaseDataEntity = BaseDataEntity.STUDENT
 
@@ -88,6 +95,8 @@ fun SchaleDbStudent.toFacts(): StudentFacts =
         releasedJp = releasedJp,
         releasedGlobal = releasedGlobal,
         imageSourceUrl = imageSourceUrl,
+        hasUniqueItem = hasUniqueItem,
+        linkedStudentId = linkedStudentId,
     )
 
 /** [key] is the existing `bosses.key` of the matched row, or the `PathName` for a new boss. */

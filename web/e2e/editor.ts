@@ -162,6 +162,19 @@ export async function openPreview(page: Page): Promise<Page> {
   return popup;
 }
 
+/**
+ * Turns the read screen's names on with "이름 보기" (direction.md 4.2: off at first) and waits
+ * until they are. The choice is kept in the context's storage, so later pages open with it.
+ */
+export async function showNames(page: Page): Promise<void> {
+  const toggle = page.getByRole('button', { name: '이름 보기' });
+  if ((await toggle.getAttribute('aria-pressed')) !== 'true') await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+}
+
+/** The student add panel of the party board (plan 3.2c) inside [root]. */
+export const addPanel = (root: Page | Locator) => root.getByRole('region', { name: '학생 넣기' });
+
 /** The search box of a student picker (direction.md 5.8 "학생 고르기 창(검색)"). */
 export const pickerSearch = (picker: Locator) =>
   picker.getByRole('combobox', { name: '이름으로 찾기' });

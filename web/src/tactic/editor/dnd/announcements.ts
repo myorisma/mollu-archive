@@ -64,10 +64,16 @@ export function handleName(step: Step, at: number): string {
 /** A block by the names the cards draw: "호시노 EX 스킬 블록". */
 export function blockCalled(block: Block, names: TacticNames): string {
   switch (block.type) {
-    case 'ex':
-      return `${names.student(block.studentId).label} EX 스킬 블록`;
+    case 'ex': {
+      // An EX step tag's block by the tag's full name: "아리스(무장) EX 1충전 블록".
+      const tag = names.exTag(block);
+      const student = names.student(block.studentId).label;
+      return tag ? `${student} EX ${tag.name} 블록` : `${student} EX 스킬 블록`;
+    }
     case 'basic':
       return `${names.student(block.studentId).label} 기본 스킬 블록`;
+    case 'copy':
+      return `${names.student(block.studentId).label} 사본 블록`;
     case 'gimmick':
       return `${names.gimmick(block.gimmickId).name} 블록`;
     case 'custom':

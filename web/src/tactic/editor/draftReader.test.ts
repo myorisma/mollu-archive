@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { TacticContent } from '../../api';
 import { editResponse } from '../../testing/editorFixtures';
 import { EXAMPLE } from '../../testing/tacticFixtures';
-import { draftOf, openingState, readDraft } from './draftReader';
+import { draftOf, openingState, readDraft, startingContent } from './draftReader';
 
 // Plan step 9, section 6, test 5: which drafts the editor opens.
 
@@ -22,6 +22,26 @@ function changed(value: unknown, path: (string | number)[], item: unknown): unkn
   else copy[key] = item;
   return copy;
 }
+
+// Plan 3.2d: a new tactic's first party has the default name from the start.
+describe('startingContent', () => {
+  const parties = (value: TacticContent) => value.document.parties;
+  const empty = { members: [], startSkills: [], steps: [] };
+  const withParties = (list: TacticContent['document']['parties']) =>
+    content({ document: { schemaVersion: 1, parties: list } });
+
+  it('gives a tactic with no party one named "파티1"', () => {
+    expect(parties(startingContent(withParties([])))).toEqual([{ name: '파티1', ...empty }]);
+  });
+
+  it('names a new tactic’s one empty party, and leaves any other alone', () => {
+    expect(parties(startingContent(withParties([{ ...empty }])))[0].name).toBe('파티1');
+    const named = withParties([{ name: '보스 앞', ...empty }]);
+    expect(startingContent(named)).toBe(named);
+    const example = content();
+    expect(startingContent(example)).toBe(example);
+  });
+});
 
 describe('readDraft', () => {
   it('reads the editor’s own draft of the example', () => {
@@ -53,6 +73,43 @@ describe('readDraft', () => {
   });
 
   it.each([null, 'text', 3, []])('does not read %j', (draft) => {
+    expect(readDraft(draft)).toBeNull();
+  });
+
+  // Spec 6.3 "사본 블록": a copy reads as the other skill blocks do, without a variant.
+  it('reads a copy block, with a target and without', () => {
+    const copies = [
+      { type: 'copy', id: 'c1', studentId: 10001, target: { kind: 'boss' } },
+      { type: 'copy', id: 'c2', studentId: 20001 },
+    ];
+    const draft = changed(stored(draftOf(content())), [...first, 'steps', 0, 'blocks'], copies);
+    const step = readDraft(draft)?.document.parties[0].steps[0];
+    expect(step?.kind === 'card' ? step.blocks : null).toEqual(copies);
+  });
+
+  it.each<[string, unknown]>([
+    ['a copy without a student', { type: 'copy', id: 'c1' }],
+    ['a copy with a student that is text', { type: 'copy', id: 'c1', studentId: '10001' }],
+    ['a copy with a wrong target', { type: 'copy', id: 'c1', studentId: 1, target: { kind: 'x' } }],
+  ])('does not read %s', (_, copy) => {
+    const draft = changed(stored(draftOf(content())), [...first, 'steps', 0, 'blocks'], [copy]);
+    expect(readDraft(draft)).toBeNull();
+  });
+
+  // Spec 6.3 "EX 단계 태그": only an EX points at a tag, as the server reads it.
+  it('reads an EX block with an EX step tag', () => {
+    const blocks = [{ type: 'ex', id: 't1', studentId: 10001, exTagId: 7 }];
+    const draft = changed(stored(draftOf(content())), [...first, 'steps', 0, 'blocks'], blocks);
+    const step = readDraft(draft)?.document.parties[0].steps[0];
+    expect(step?.kind === 'card' ? step.blocks : null).toEqual(blocks);
+  });
+
+  it.each<[string, unknown]>([
+    ['an EX whose tag is text', { type: 'ex', id: 't1', studentId: 1, exTagId: '7' }],
+    ['a basic skill with a tag', { type: 'basic', id: 't1', studentId: 1, exTagId: 7 }],
+    ['a copy with a tag', { type: 'copy', id: 't1', studentId: 1, exTagId: 7 }],
+  ])('does not read %s', (_, tagged) => {
+    const draft = changed(stored(draftOf(content())), [...first, 'steps', 0, 'blocks'], [tagged]);
     expect(readDraft(draft)).toBeNull();
   });
 

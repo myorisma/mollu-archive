@@ -7,21 +7,31 @@ afterEach(() => {
 });
 
 describe('the name view', () => {
-  it('shows the names when nothing is stored', () => {
-    expect(storedNamesShown()).toBe(true);
+  it('hides the names when nothing is stored', () => {
+    expect(storedNamesShown()).toBe(false);
   });
 
-  it('remembers names turned off, and forgets that when they are on again', () => {
+  it('shows them when "shown" is stored, and hides them when "hidden" is', () => {
+    window.localStorage.setItem(NAMES_STORAGE_KEY, 'shown');
+    expect(storedNamesShown()).toBe(true);
+    window.localStorage.setItem(NAMES_STORAGE_KEY, 'hidden');
+    expect(storedNamesShown()).toBe(false);
+    // A value it never wrote is off too.
+    window.localStorage.setItem(NAMES_STORAGE_KEY, 'yes');
+    expect(storedNamesShown()).toBe(false);
+  });
+
+  it('remembers names turned on, and turned off again', () => {
+    storeNamesShown(true);
+    expect(window.localStorage.getItem(NAMES_STORAGE_KEY)).toBe('shown');
+    expect(storedNamesShown()).toBe(true);
+
     storeNamesShown(false);
     expect(window.localStorage.getItem(NAMES_STORAGE_KEY)).toBe('hidden');
     expect(storedNamesShown()).toBe(false);
-
-    storeNamesShown(true);
-    expect(window.localStorage.getItem(NAMES_STORAGE_KEY)).toBeNull();
-    expect(storedNamesShown()).toBe(true);
   });
 
-  it('shows the names when storage throws, and does not throw itself', () => {
+  it('hides the names when storage throws, and does not throw itself', () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new DOMException('blocked', 'SecurityError');
     });
@@ -29,7 +39,7 @@ describe('the name view', () => {
       throw new DOMException('full', 'QuotaExceededError');
     });
 
-    expect(storedNamesShown()).toBe(true);
-    expect(() => storeNamesShown(false)).not.toThrow();
+    expect(storedNamesShown()).toBe(false);
+    expect(() => storeNamesShown(true)).not.toThrow();
   });
 });

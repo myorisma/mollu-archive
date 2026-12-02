@@ -35,6 +35,8 @@ const ICONS: Icons = {
   terrain: { street: '/images/ui/terrain/street.png', outdoor: null, indoor: null },
   type: { attack: '/images/ui/type/attack.png', defense: null },
   role: { striker: '/images/ui/class/striker.png', special: null },
+  spec: { star: null, weaponStar: null },
+  startSkill: { button: null, frameHand: null, frameNext: null },
 };
 
 beforeEach(() => {

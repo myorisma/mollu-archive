@@ -7,7 +7,6 @@ import {
   fetchTacticForEdit,
   type Gimmick,
   type Season,
-  type Slot,
   type Student,
   type TacticContent,
   type TacticEditResponse,
@@ -31,11 +30,11 @@ import {
   previewPath,
   previewWindowName,
 } from '../../tactic/editor/preview';
+import { sameStudentOf } from '../../tactic/editor/rules';
 import { WriteQueue } from '../../tactic/editor/writeQueue';
-import { clockText, partyName } from '../../tactic/format';
+import { clockText, defaultPartyName, partyName } from '../../tactic/format';
 import { TACTIC_LIMITS } from '../../tactic/limits';
 import { TacticNames } from '../../tactic/names';
-import type { SpecPath } from '../../tactic/spec';
 import { ConfirmDialog, Dialog } from '../Dialog';
 import { useIcons } from '../GameIcons';
 import { NewWindowIcon, ShareIcon } from '../icons';
@@ -44,11 +43,11 @@ import { PartyTabs, partyPanelId, partyTabId } from '../tactic/PartyTabs';
 import { BossLine } from './BossLine';
 import { CoverPanel } from './CoverPanel';
 import { type EditorApi, EditorContext, errorsAt, FieldErrors } from './EditorContext';
+import { cellFocus } from './GrowthTable';
 import { LeaveGuard } from './LeaveGuard';
 import { Palette } from './Palette';
-import { PartySetup, specFocus } from './PartySetup';
+import { PartySetup } from './PartySetup';
 import { SaveState } from './SaveState';
-import { SpecDialog } from './SpecDialog';
 import { StepsEditor } from './StepsEditor';
 import { usePreviewSender } from './usePreviewSender';
 
@@ -102,10 +101,10 @@ const FAILED_PANEL = 'failed-panel';
 /** The key that focusLater gives for "the first error shown": the problems link's target. */
 const FIRST_ERROR = '@first-error';
 
-/** The first error shown that is not a spec line's: those are gone to through their window. */
+/** The first error shown that is not a growth table cell's: those are gone to at their cell. */
 function firstShownError(selector: string): HTMLElement | undefined {
   const all = [...document.querySelectorAll<HTMLElement>(selector)];
-  return all.find((each) => !each.closest('.spec-line-errors'));
+  return all.find((each) => !each.closest('.growth-table'));
 }
 
 /**
@@ -149,10 +148,6 @@ export function Editor({
   const [announcement, setAnnouncement] = useState('');
   const [focusKey, setFocusKey] = useState<string | null>(null);
   const [composing, setComposing] = useState(() => noStudents(opening.edited));
-  /** The open spec window; [focus] is the value that "고칠 곳" goes to. */
-  const [specOpen, setSpecOpen] = useState<{ party: number; slot: Slot; focus?: SpecPath } | null>(
-    null,
-  );
   const [confirming, setConfirming] = useState<
     | { kind: 'reload' }
     | { kind: 'revert' }
@@ -220,9 +215,15 @@ export function Editor({
   );
 
   const students = useMemo(() => data.students.toSorted(byName), [data.students]);
+  // The EX step tags the blocks may point at: the students' switched-on ones, which the palette
+  // puts in, and the document's own, switched-off ones too (spec 6.2).
+  const exTags = useMemo(
+    () => [...data.tactic.exTags, ...data.students.flatMap((student) => student.exTags)],
+    [data.tactic.exTags, data.students],
+  );
   const names = useMemo(
-    () => new TacticNames(data.students, [...seen.values()].map(gimmickName)),
-    [data.students, seen],
+    () => new TacticNames(data.students, [...seen.values()].map(gimmickName), exTags),
+    [data.students, seen, exTags],
   );
 
   // What the preview window draws (plan 4.12-9): the edited content and its names, as the read
@@ -241,6 +242,7 @@ export function Editor({
         playerAction,
         arrowBefore,
       })),
+      exTags,
       boss: {
         key: edited.bossKey,
         name: boss?.name ?? '알 수 없는 보스',
@@ -257,7 +259,7 @@ export function Editor({
       authorName,
       icons,
     };
-  }, [edited, data, seen, authorName, icons]);
+  }, [edited, data, seen, exTags, authorName, icons]);
   const previewChannel = usePreviewSender(preview);
   const previewAddress = previewPath(publicId, previewChannel);
   const [popupBlocked, setPopupBlocked] = useState(false);
@@ -315,7 +317,15 @@ export function Editor({
   }, [focusKey]);
 
   const dirty = !sameContent(saved, edited);
-  const live = useMemo(() => ruleErrors(edited), [edited]);
+  const hasUniqueItem = useMemo(() => {
+    const items = new Map(data.students.map((student) => [student.id, student.hasUniqueItem]));
+    return (studentId: number) => items.get(studentId) ?? true;
+  }, [data.students]);
+  const sameStudent = useMemo(() => sameStudentOf(data.students), [data.students]);
+  const live = useMemo(
+    () => ruleErrors(edited, hasUniqueItem, sameStudent),
+    [edited, hasUniqueItem, sameStudent],
+  );
   const errors = useMemo(
     () =>
       result?.kind === 'rejected'
@@ -323,8 +333,8 @@ export function Editor({
         : live,
     [live, result, edited],
   );
-  // "고칠 곳": the live rules, and the spec values the server refused that no live rule says, since
-  // their fields are in a closed window (direction.md 5.8 "스펙 창").
+  // "고칠 곳": the live rules, and the spec values the server refused that no live rule says: their
+  // cells are in the growth table (direction.md 5.8 "성장 표").
   const problems = useMemo(() => {
     const value = ({ field }: FieldError) =>
       field?.area === 'member' && field.spec ? `${field.party} ${field.slot} ${field.spec}` : null;
@@ -356,10 +366,6 @@ export function Editor({
   );
   const announce = useCallback((text: string) => setAnnouncement(text), []);
   const focusLater = useCallback((key: string) => setFocusKey(key), []);
-  const openSpec = useCallback(
-    (index: number, slot: Slot) => setSpecOpen({ party: index, slot }),
-    [],
-  );
 
   // Until the new boss's list is there, the one held is the boss before's.
   const bossGimmicksState =
@@ -378,8 +384,6 @@ export function Editor({
     errors,
     announce,
     focusLater,
-    spec: specOpen,
-    openSpec,
   };
 
   const parties = edited.document.parties;
@@ -532,13 +536,13 @@ export function Editor({
     edit(addParty);
     setParty(parties.length);
     setChosenBlock(null);
-    announce(`${parties.length + 1}파티를 더했습니다.`);
+    announce(`${defaultPartyName(parties.length)}를 더했습니다.`);
     focusLater(`tab-${parties.length}`);
   }
 
   function removeShownParty(index: number) {
     setConfirming(null);
-    const name = parties[index] ? partyName(parties[index], index) : `${index + 1}파티`;
+    const name = partyName(parties[index] ?? {}, index);
     edit((now) => removeParty(now, index));
     setChosen(new Map());
     setChosenBlock(null);
@@ -553,15 +557,10 @@ export function Editor({
     const at = fieldParty(first.field);
     if (at !== null && at !== shownParty) setParty(at);
     const { field } = first;
-    // A spec value's field is in its student's window (direction.md 5.8 "스펙 창").
+    // A spec value's field is its cell in the growth table (direction.md 5.8 "성장 표").
     if (field?.area === 'member' && field.field === 'spec') {
-      setSpecOpen({ party: field.party, slot: field.slot, focus: field.spec });
+      focusLater(cellFocus(field.party, field.slot, field.spec));
     } else focusLater(FIRST_ERROR);
-  }
-
-  function closeSpec(index: number, slot: Slot) {
-    setSpecOpen(null);
-    focusLater(specFocus(index, slot));
   }
 
   // The time of a draft that holds the content as it is: what leaving would keep.
@@ -726,6 +725,8 @@ export function Editor({
               >
                 <PartySetup
                   index={index}
+                  shown={index === shownParty}
+                  growth
                   onRemove={() => setConfirming({ kind: 'removeParty', index })}
                 />
                 <StepsEditor
@@ -768,7 +769,7 @@ export function Editor({
             title={`${partyName(parties[0], 0)} 편성`}
             onClose={() => setComposing(false)}
             className="compose"
-            initialFocus=".slot.is-empty"
+            initialFocus=".fcard-empty"
           >
             <p className="hint">
               학생을 자리마다 고르고, 조력자와 시작 스킬을 넣습니다. 닫으면 빈 편집기로 돌아가고,
@@ -781,15 +782,6 @@ export function Editor({
               </button>
             </p>
           </Dialog>
-        )}
-        {specOpen && (
-          <SpecDialog
-            key={`${specOpen.party}-${specOpen.slot}`}
-            party={specOpen.party}
-            slot={specOpen.slot}
-            focus={specOpen.focus}
-            onClose={() => closeSpec(specOpen.party, specOpen.slot)}
-          />
         )}
         {confirming?.kind === 'reload' && (
           <ConfirmDialog

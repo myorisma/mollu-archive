@@ -11,6 +11,7 @@ import mollu.archive.assets.AssetsProperties
 import mollu.archive.basedata.ArmorType
 import mollu.archive.basedata.Content
 import mollu.archive.basedata.Difficulty
+import mollu.archive.basedata.StudentExTag
 import mollu.archive.basedata.Terrain
 import mollu.archive.jooq.tables.references.BOSSES
 import mollu.archive.jooq.tables.references.TACTICS
@@ -85,6 +86,8 @@ data class TacticListItem(
     val students: List<TacticStudent>,
     /** The gimmicks [firstCard] points at, switched-off ones included. */
     val gimmicks: List<TacticGimmick>,
+    /** The EX step tags [firstCard]'s `ex` blocks name, switched-off ones included. */
+    val exTags: List<StudentExTag>,
 )
 
 /** A party member without the spec, which the card does not draw. */
@@ -150,7 +153,8 @@ object TacticListItems {
         val rows = records.map { Row(it) }
         val students = dsl.tacticStudents(rows.flatMap { it.studentIds }.toSet(), assets)
         val gimmicks = dsl.tacticGimmicks(rows.flatMap { gimmickIdsOf(it.blocks) }.toSet())
-        return rows.map { it.item(students, gimmicks) }
+        val exTags = dsl.tacticExTags(rows.flatMap { exTagIdsOf(it.blocks) }.toSet())
+        return rows.map { it.item(students, gimmicks, exTags) }
     }
 
     /** One row with what its card shows. */
@@ -192,9 +196,11 @@ object TacticListItems {
         fun item(
             students: List<TacticStudent>,
             gimmicks: List<TacticGimmick>,
+            exTags: List<StudentExTag>,
         ): TacticListItem {
             val ownStudents = studentIds
             val ownGimmicks = gimmickIdsOf(blocks).toSet()
+            val ownExTags = exTagIdsOf(blocks).toSet()
             return TacticListItem(
                 publicId = record.get(TACTICS.PUBLIC_ID)!!,
                 title = record.get(TACTICS.TITLE)!!,
@@ -211,6 +217,7 @@ object TacticListItems {
                 firstCard = card,
                 students = students.filter { it.id in ownStudents },
                 gimmicks = gimmicks.filter { it.id in ownGimmicks },
+                exTags = exTags.filter { it.id in ownExTags },
             )
         }
 
@@ -254,7 +261,7 @@ class TacticListService(
     /** A student or boss that does not exist is a mistake in the address, not "no tactic". */
     private fun requireKnown(query: TacticListQuery) {
         val known =
-            references.existingStudents(query.studentIds).size == query.studentIds.size &&
+            references.students(query.studentIds).size == query.studentIds.size &&
                 query.bossKey?.let { dsl.fetchExists(BOSSES, BOSSES.KEY.eq(it)) } != false
         if (!known) throw TacticException(TacticProblemCode.INVALID_FILTER)
     }

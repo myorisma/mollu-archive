@@ -157,8 +157,48 @@ class SchaleDbParser(
                         ?.stringValue()
                         ?.takeIf { it.isNotBlank() },
                 searchTags = node.searchTags(),
+                exSeedIds = node.exSeedIds(),
+                hasUniqueItem = node.hasUniqueItem(),
+                linkedStudentId = node.linkedStudentId(id),
             )
         }
+    }
+
+    /**
+     * `Gear` is not empty and its `Released` says Japan (slot 0, as `IsReleased`): a tactic does not
+     * tell the regions apart, and Japan comes first. Lenient: any other shape is "no unique item".
+     */
+    private fun JsonNode.hasUniqueItem(): Boolean {
+        val gear = field("Gear")?.takeIf { it.isObject && !it.isEmpty } ?: return false
+        val released = gear.field("Released")?.takeIf { it.isArray } ?: return false
+        return released.get(Region.JP.schaleDbIndex)?.takeIf { it.isBoolean }?.booleanValue() == true
+    }
+
+    /** `LinkedCharacterId`, the other form of a student with two forms. Lenient, as [hasUniqueItem]. */
+    private fun JsonNode.linkedStudentId(id: Int): Int? =
+        field("LinkedCharacterId")
+            ?.takeIf(::isInt)
+            ?.intValue()
+            ?.takeIf { it > 0 && it != id }
+
+    /** `Skills.Ex.ExtraSkills[]` of `Type` `Ex`: lenient, as [searchTags]. */
+    private fun JsonNode.exSeedIds(): List<String> {
+        val list =
+            field("Skills")
+                ?.field("Ex")
+                ?.field("ExtraSkills")
+                ?.takeIf { it.isArray } ?: return emptyList()
+        return list
+            .values()
+            .filter { it.isObject && it.field("Type")?.takeIf { type -> type.isString }?.stringValue() == EX_TYPE }
+            .mapNotNull {
+                it
+                    .field("Id")
+                    ?.takeIf { id -> id.isString }
+                    ?.stringValue()
+                    ?.trim()
+            }.filter { it.isNotEmpty() && it.length <= MAX_SEED_ID }
+            .distinct()
     }
 
     /** `SearchTags`: lenient, a bad value is left out instead of failing the student. */
@@ -450,6 +490,12 @@ class SchaleDbParser(
         private const val MAX_SEASON_DISPLAY = 16
 
         private const val MAX_QUOTED = 40
+
+        /** `student_ex_tags.seed_id`. */
+        private const val MAX_SEED_ID = 64
+
+        /** The `Type` of an extra skill that is another use of the EX skill. */
+        private const val EX_TYPE = "Ex"
 
         /**
          * Used for the import files only. It reads trees, so the application's mapper settings

@@ -78,8 +78,11 @@ describe('the tactic facts', () => {
 
   it('names a party by its place when it has no name', () => {
     expect(partyName({ name: '앞 파티' }, 0)).toBe('앞 파티');
-    expect(partyName({ name: null }, 1)).toBe('2파티');
-    expect(partyName({}, 0)).toBe('1파티');
+    expect(partyName({ name: null }, 1)).toBe('파티2');
+    expect(partyName({ name: '' }, 1)).toBe('파티2');
+    expect(partyName({}, 0)).toBe('파티1');
+    // An old saved name stays as it is (plan 3.2d).
+    expect(partyName({ name: '1파티' }, 0)).toBe('1파티');
   });
 
   it("writes a day as Korea's calendar has it", () => {

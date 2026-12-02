@@ -24,10 +24,11 @@ export function listItem(changes: Partial<TacticListItem> = {}): TacticListItem 
       blocks: [{ type: 'ex', id: 'b1', studentId: 10001, target: { kind: 'boss' } }],
     },
     students: [
-      { id: 10001, name: '학생10001', imageUrl: null },
-      { id: 20001, name: '학생20001', imageUrl: null },
+      { id: 10001, name: '학생10001', imageUrl: null, attackType: 'explosion' },
+      { id: 20001, name: '학생20001', imageUrl: null, attackType: 'explosion' },
     ],
     gimmicks: [],
+    exTags: [],
     ...changes,
   };
 }

@@ -1,10 +1,13 @@
 /**
- * The read screen's "이름 보기" (spec 4.1, direction.md 4.2): shown by default, and the browser
- * remembers a person who turns the names off, the way theme.ts remembers dark.
+ * The read screen's "이름 보기" (spec 4.1, direction.md 4.2): off by default, so a tactic followed in
+ * a hurry shows the fewest letters (2026-11-30), and the browser remembers the choice either way,
+ * the way theme.ts remembers dark. A person who saw the names only because nothing was stored sees
+ * them off now; no value is moved over.
  */
 
-/** The localStorage key. It holds NAMES_HIDDEN, or nothing: no stored value is shown. */
+/** The localStorage key. It holds NAMES_SHOWN or NAMES_HIDDEN; anything else is off. */
 export const NAMES_STORAGE_KEY = 'mollu-archive.names';
+export const NAMES_SHOWN = 'shown';
 export const NAMES_HIDDEN = 'hidden';
 
 function storage(): Storage | null {
@@ -15,21 +18,19 @@ function storage(): Storage | null {
   }
 }
 
-/** Whether the names are shown: yes when nothing is stored or storage cannot be read. */
+/** Whether the names are shown: only when "shown" is stored. Storage that throws is off. */
 export function storedNamesShown(): boolean {
   try {
-    return storage()?.getItem(NAMES_STORAGE_KEY) !== NAMES_HIDDEN;
+    return storage()?.getItem(NAMES_STORAGE_KEY) === NAMES_SHOWN;
   } catch {
-    return true;
+    return false;
   }
 }
 
-/** Remembers [shown]: hidden is stored, shown removes the value. Storage that throws is left. */
+/** Remembers [shown] as "shown" or "hidden". Storage that throws is left. */
 export function storeNamesShown(shown: boolean): void {
   try {
-    const store = storage();
-    if (shown) store?.removeItem(NAMES_STORAGE_KEY);
-    else store?.setItem(NAMES_STORAGE_KEY, NAMES_HIDDEN);
+    storage()?.setItem(NAMES_STORAGE_KEY, shown ? NAMES_SHOWN : NAMES_HIDDEN);
   } catch {
     // Not remembered; the screen keeps the choice until it is left.
   }

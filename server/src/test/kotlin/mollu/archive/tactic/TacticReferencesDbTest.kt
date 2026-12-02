@@ -15,6 +15,9 @@ import mollu.archive.tactic.TacticTestData.ALPHA_GIMMICK
 import mollu.archive.tactic.TacticTestData.BRAVO
 import mollu.archive.tactic.TacticTestData.BRAVO_GIMMICK
 import mollu.archive.tactic.TacticTestData.COMMON_GIMMICK
+import mollu.archive.tactic.TacticTestData.EX_TAG_10001
+import mollu.archive.tactic.TacticTestData.EX_TAG_10001_OFF
+import mollu.archive.tactic.TacticTestData.EX_TAG_20001
 import mollu.archive.tactic.TacticTestData.SPECIAL_20001
 import mollu.archive.tactic.TacticTestData.STRIKER_10001
 import mollu.archive.tactic.document.Block
@@ -84,6 +87,30 @@ class TacticReferencesDbTest : TacticDbTest() {
             ),
         )
         assertEquals(emptyList(), errors(content(document = TacticExample.document())))
+
+        // EX step tags: the block's student's own, a switched-off one too; not another's or none.
+        assertEquals(
+            emptyList(),
+            errors(
+                withBlocks(
+                    ex("b1", STRIKER_10001, exTagId = EX_TAG_10001),
+                    ex("b2", STRIKER_10001, exTagId = EX_TAG_10001_OFF),
+                    ex("b3", SPECIAL_20001, exTagId = EX_TAG_20001),
+                ),
+            ),
+        )
+        assertEquals(
+            listOf(
+                TacticError(TacticReason.UNKNOWN_EX_TAG, "$blocks/0/exTagId"),
+                TacticError(TacticReason.UNKNOWN_EX_TAG, "$blocks/1/exTagId"),
+            ),
+            errors(
+                withBlocks(
+                    ex("b1", SPECIAL_20001, exTagId = EX_TAG_10001),
+                    ex("b2", STRIKER_10001, exTagId = 999),
+                ),
+            ),
+        )
     }
 
     @Test

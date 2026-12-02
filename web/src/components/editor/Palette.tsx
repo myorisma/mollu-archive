@@ -1,23 +1,43 @@
 import { type FormEvent, useId, useRef, useState } from 'react';
-import type { CardStep, Gimmick, Member } from '../../api';
+import type { CardStep, Gimmick, Member, StudentExTag } from '../../api';
+import { COPIER_STUDENT_ID, hasCopier } from '../../tactic/copy';
 import { addBlock, type NewBlock, SLOTS } from '../../tactic/editor/edit';
 import { partyName } from '../../tactic/format';
 import { TACTIC_LIMITS, textLength } from '../../tactic/limits';
+import { ExTagBadge } from '../ExTagBadge';
+import { PlayerHand } from '../PlayerHand';
+import { SkillSymbol } from '../SkillSymbol';
 import { StudentFace, useFace } from '../StudentFace';
 import { StudentName } from '../StudentName';
 import { useEditor } from './EditorContext';
 import { cardWords } from './StepsEditor';
 
+/** A skill chip's kind, and the words it is announced with: "EX", "기본 스킬", "사본". */
+type SkillKind = 'ex' | 'basic' | 'copy';
+const SKILL_WORDS: Record<SkillKind, string> = { ex: 'EX', basic: '기본 스킬', copy: '사본' };
+
 /**
  * "블록 넣기" (plan step 8, 4.12 detail 2; direction.md 5.8 "팔레트"): the left panel whose chips
  * put a block at the end of the chosen card. Its groups: the party's EX skills, its basic skills,
- * the boss's gimmicks, the common blocks (gimmicks of no boss) and a written-in one; of the
- * gimmicks only those that are on. With no chosen card every chip and the written-in field are
- * off, and the sentence that says why is joined to each.
+ * its copies (only when the party has the copier, direction.md 5.8 "사본 묶음"), the boss's
+ * gimmicks, the common blocks (gimmicks of no boss) and a written-in one; of the gimmicks only
+ * those that are on. Under a member's EX chip come the student's EX step tags, one chip each in
+ * the order the admin set (direction.md 5.8 "EX 단계 태그 단추"); the server lists only the tags
+ * that are on. With no chosen card every chip and the written-in field are
+ * off, and the sentence that says why is joined to each; the faces keep their colors
+ * (direction.md 5.8, 8 question 8).
  */
 export function Palette({ party, card }: { party: number; card: CardStep | null }) {
-  const { content, edit, names, commonGimmicks, bossGimmicks, bossGimmicksState, announce } =
-    useEditor();
+  const {
+    content,
+    edit,
+    names,
+    students,
+    commonGimmicks,
+    bossGimmicks,
+    bossGimmicksState,
+    announce,
+  } = useEditor();
   const customInput = useRef<HTMLInputElement>(null);
   const headingId = useId();
   const whyId = useId();
@@ -46,28 +66,65 @@ export function Palette({ party, card }: { party: number; card: CardStep | null 
     setCustom('');
   }
 
-  const studentGroup = (label: string, type: 'ex' | 'basic') => (
+  const studentGroup = (
+    label: string,
+    type: SkillKind,
+    shown: readonly Member[] = members,
+    empty = '파티에 학생을 넣으면 나옵니다.',
+  ) => (
     <PaletteGroup label={label}>
-      {members.length === 0 ? (
-        <p className="hint">파티에 학생을 넣으면 나옵니다.</p>
+      {shown.length === 0 ? (
+        <p className="hint">{empty}</p>
       ) : (
-        members.map((member) => (
-          <StudentChipButton
-            key={`${type}-${member.slot}`}
-            member={member}
-            type={type}
-            offProps={offProps}
-            onPut={() =>
-              put(
-                { type, studentId: member.studentId },
-                `${type === 'ex' ? 'EX' : '기본 스킬'} ${names.student(member.studentId).label}`,
-              )
-            }
-          />
-        ))
+        shown.map((member) => {
+          const chip = (
+            <StudentChipButton
+              key={`${type}-${member.slot}`}
+              member={member}
+              type={type}
+              offProps={offProps}
+              onPut={() =>
+                put(
+                  { type, studentId: member.studentId },
+                  `${SKILL_WORDS[type]} ${names.student(member.studentId).label}`,
+                )
+              }
+            />
+          );
+          const tags = type === 'ex' ? exTagsOf(member.studentId) : [];
+          if (tags.length === 0) return chip;
+          return (
+            <div key={`${type}-${member.slot}`} className="pal-ex-family">
+              {chip}
+              {tags.map((tag) => (
+                <ExTagButton
+                  key={tag.id}
+                  member={member}
+                  tag={tag}
+                  offProps={offProps}
+                  onPut={() =>
+                    put(
+                      { type: 'ex', studentId: member.studentId, exTagId: tag.id },
+                      `EX ${tag.name} ${names.student(member.studentId).label}`,
+                    )
+                  }
+                />
+              ))}
+            </div>
+          );
+        })
       )}
     </PaletteGroup>
   );
+
+  /** A student's EX step tags that are on, in the admin's order (spec 6.2). */
+  function exTagsOf(studentId: number): StudentExTag[] {
+    const student = students.find((each) => each.id === studentId);
+    return (student?.exTags ?? []).toSorted((a, b) => a.order - b.order || a.id - b.id);
+  }
+
+  // The copies: one chip for each member but the copier (spec 6.3, awaiting the user's check).
+  const copied = members.filter((member) => member.studentId !== COPIER_STUDENT_ID);
 
   const common = commonGimmicks.filter((gimmick) => gimmick.active);
   const boss = bossGimmicks.filter((gimmick) => gimmick.active);
@@ -123,6 +180,8 @@ export function Palette({ party, card }: { party: number; card: CardStep | null 
       </p>
       {studentGroup('EX 스킬', 'ex')}
       {studentGroup('기본 스킬', 'basic')}
+      {hasCopier(thisParty) &&
+        studentGroup('사본', 'copy', copied, '파티에 다른 학생을 넣으면 나옵니다.')}
       <PaletteGroup label="보스 기믹">{bossNote ?? boss.map(gimmickButton)}</PaletteGroup>
       <PaletteGroup label="공용 블록">
         {common.length === 0 ? (
@@ -179,7 +238,7 @@ function PaletteGroup({ label, children }: { label: string; children: React.Reac
 
 /**
  * A gimmick's chip, the block it puts in small (direction.md 5.8): the arrow of one that has it,
- * then "조작" on one the player does by hand, then the name. A screen reader hears what it hears
+ * then the hand on one the player does by hand, then the name. A screen reader hears what it hears
  * on the block: "플레이어 조작, {name}", and no arrow.
  */
 function GimmickButton({
@@ -202,9 +261,7 @@ function GimmickButton({
         {gimmick.playerAction && (
           <>
             <span className="visually-hidden">플레이어 조작, </span>
-            <span className="pal-tag tag slant" aria-hidden="true">
-              조작
-            </span>
+            <PlayerHand />
           </>
         )}
         {gimmick.name}
@@ -213,6 +270,12 @@ function GimmickButton({
   );
 }
 
+/**
+ * A skill's chip (direction.md 5.8 "팔레트 단추"): one frame for every kind, the student's 32px
+ * face with the block's own corner mark (none for an EX, the turning arrow for a basic skill, the
+ * two sheets for a copy), then the name on one line. Its name is the student's, under the group's
+ * label ("EX 스킬").
+ */
 function StudentChipButton({
   member,
   type,
@@ -220,7 +283,7 @@ function StudentChipButton({
   onPut,
 }: {
   member: Member;
-  type: 'ex' | 'basic';
+  type: SkillKind;
   offProps: Record<string, unknown>;
   onPut: () => void;
 }) {
@@ -228,9 +291,60 @@ function StudentChipButton({
   const student = names.student(member.studentId);
   const face = useFace(student.imageUrl);
   return (
-    <button type="button" className={`pal pal-${type}`} {...offProps} onClick={onPut}>
-      <StudentFace face={face} size={28} className="pal-face" formNo={student.formNo} />
+    <button type="button" className={`pal pal-skill pal-${type}`} {...offProps} onClick={onPut}>
+      {face.src !== null && (
+        <span className="pal-tile">
+          <StudentFace face={face} size={32} className="pal-face" formNo={student.formNo} />
+          <SkillSymbol kind={type} />
+        </span>
+      )}
       <StudentName name={student.name} role={student.role} formNo={student.formNo} />
+      {face.src === null && <SkillSymbol kind={type} />}
+      {member.assist && (
+        <>
+          <span className="visually-hidden">, 조력자</span>
+          <span className="assist-mark" aria-hidden="true">
+            조력
+          </span>
+        </>
+      )}
+    </button>
+  );
+}
+
+/**
+ * An EX step tag's chip under its student's EX chip (direction.md 5.8 "EX 단계 태그 단추"): 20px
+ * in, after a --line-strong L that hangs from the chip above (styles.css), the same 32px face with
+ * the block's badge on its bottom right corner, then the name and the tag's full name: "아리스
+ * (무장) 1충전", on two lines when it is long. Its name says the same.
+ */
+function ExTagButton({
+  member,
+  tag,
+  offProps,
+  onPut,
+}: {
+  member: Member;
+  tag: StudentExTag;
+  offProps: Record<string, unknown>;
+  onPut: () => void;
+}) {
+  const { names } = useEditor();
+  const student = names.student(member.studentId);
+  const face = useFace(student.imageUrl);
+  return (
+    <button type="button" className="pal pal-skill pal-ex-tag" {...offProps} onClick={onPut}>
+      {face.src !== null && (
+        <span className="pal-tile">
+          <StudentFace face={face} size={32} className="pal-face" formNo={student.formNo} />
+          <ExTagBadge tag={tag} />
+        </span>
+      )}
+      <span className="pal-ex-tag-words">
+        <StudentName name={student.name} role={student.role} formNo={student.formNo} />{' '}
+        <span className="pal-ex-tag-name">{tag.name}</span>
+      </span>
+      {face.src === null && <ExTagBadge tag={tag} />}
       {member.assist && (
         <>
           <span className="visually-hidden">, 조력자</span>

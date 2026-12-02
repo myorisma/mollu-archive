@@ -119,14 +119,19 @@ class InterruptingTacticReferences(
         other = Beside.start(dataSource, backendPid(dsl), write)
     }
 
-    override fun existingStudents(ids: Set<Int>): Set<Int> {
+    override fun students(ids: Set<Int>): Map<Int, StudentReference> {
         interrupt()
-        return delegate.existingStudents(ids)
+        return delegate.students(ids)
     }
 
     override fun gimmicks(ids: Set<Long>): Map<Long, GimmickReference> {
         interrupt()
         return delegate.gimmicks(ids)
+    }
+
+    override fun exTags(ids: Set<Long>): Map<Long, ExTagReference> {
+        interrupt()
+        return delegate.exTags(ids)
     }
 
     override fun boss(key: String): BossReference? {

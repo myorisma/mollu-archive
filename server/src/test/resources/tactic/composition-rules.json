@@ -1,5 +1,11 @@
 {
-  "_comment": "The composition rules of spec 6.5 (plan docs/plans/2026-11-28-step8-editor-basics.md, section 3.5). Each case is a document and the errors a save of it gets: reason and JSON Pointer from the document, in any order. Nothing else in a document breaks a rule. The server test (TacticValidatorTest) and the screen's rule test read this one file, so the two cannot drift apart. The students are those of TacticTestData: strikers 9001, 10001, 10002, 10003, specials 20001, 20002.",
+  "_comment": "The composition rules of spec 6.5 (plan docs/plans/2026-11-28-step8-editor-basics.md, section 3.5). Each case is a document and the errors a save of it gets: reason and JSON Pointer from the document, in any order. Nothing else in a document breaks a rule. The server test (TacticValidatorTest) and the screen's rule test read this one file, so the two cannot drift apart. The students are those of TacticTestData: strikers 9001, 10001, 10002, 10003, specials 20001, 20002, and 10098 and 10099, the two forms of one student. [links] are the students' links to their other form (GET /students linkedStudentId; the server reads them from its students): a link on one form alone pairs the two, and both sides count a pair as one student in studentTwiceInParty and studentInTwoParties.",
+  "links": [
+    {
+      "studentId": 10098,
+      "linkedStudentId": 10099
+    }
+  ],
   "cases": [
     {
       "name": "one assist with the party's own students passes",
@@ -521,6 +527,133 @@
           "path": "/parties/0/startSkills/2"
         }
       ]
+    },
+    {
+      "name": "the two forms of one student are one student in a party",
+      "document": {
+        "schemaVersion": 1,
+        "parties": [
+          {
+            "members": [
+              {
+                "slot": "striker1",
+                "studentId": 10098,
+                "assist": false
+              },
+              {
+                "slot": "striker2",
+                "studentId": 10099,
+                "assist": false
+              }
+            ],
+            "startSkills": [],
+            "steps": []
+          }
+        ]
+      },
+      "errors": [
+        {
+          "reason": "studentTwiceInParty",
+          "path": "/parties/0/members/1/studentId"
+        }
+      ]
+    },
+    {
+      "name": "the assist cannot be the other form of the party's own student",
+      "document": {
+        "schemaVersion": 1,
+        "parties": [
+          {
+            "members": [
+              {
+                "slot": "striker1",
+                "studentId": 10098,
+                "assist": false
+              },
+              {
+                "slot": "striker2",
+                "studentId": 10099,
+                "assist": true
+              }
+            ],
+            "startSkills": [],
+            "steps": []
+          }
+        ]
+      },
+      "errors": [
+        {
+          "reason": "studentTwiceInParty",
+          "path": "/parties/0/members/1/studentId"
+        }
+      ]
+    },
+    {
+      "name": "the two forms of one student cannot be own students of two parties",
+      "document": {
+        "schemaVersion": 1,
+        "parties": [
+          {
+            "members": [
+              {
+                "slot": "striker1",
+                "studentId": 10099,
+                "assist": false
+              }
+            ],
+            "startSkills": [],
+            "steps": []
+          },
+          {
+            "members": [
+              {
+                "slot": "striker1",
+                "studentId": 10098,
+                "assist": false
+              }
+            ],
+            "startSkills": [],
+            "steps": []
+          }
+        ]
+      },
+      "errors": [
+        {
+          "reason": "studentInTwoParties",
+          "path": "/parties/1/members/0/studentId"
+        }
+      ]
+    },
+    {
+      "name": "the other form may be another party's assist",
+      "document": {
+        "schemaVersion": 1,
+        "parties": [
+          {
+            "members": [
+              {
+                "slot": "striker1",
+                "studentId": 10098,
+                "assist": false
+              }
+            ],
+            "startSkills": [],
+            "steps": []
+          },
+          {
+            "members": [
+              {
+                "slot": "striker1",
+                "studentId": 10099,
+                "assist": true
+              }
+            ],
+            "startSkills": [],
+            "steps": []
+          }
+        ]
+      },
+      "errors": []
     }
   ]
 }

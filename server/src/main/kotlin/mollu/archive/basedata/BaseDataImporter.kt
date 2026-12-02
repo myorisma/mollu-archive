@@ -21,16 +21,18 @@ import java.time.temporal.ChronoUnit
 
 /**
  * Imports students, bosses and seasons from SchaleDB (plan step 3, section 5 "흐름"), and the boss
- * gimmicks from our own [GimmickFile] (plan step 10, section 4).
+ * gimmicks from our own [GimmickFile] (plan step 10, section 4) and the EX step tags from both
+ * (spec 6.2 "EX 단계 태그": SchaleDB seeds, then [ExTagFile]).
  *
  * 1. T1: an `import_runs` row with status `running` is committed first, so even a run that fails
  *    to fetch leaves a record.
- * 2. The files are fetched and parsed, and the corrections, gimmick and student alias files are
- *    read, without touching the database. A file that cannot be read as a whole fails the run.
+ * 2. The files are fetched and parsed, and the corrections, gimmick, student alias and EX tag
+ *    files are read, without touching the database. A file that cannot be read as a whole fails
+ *    the run.
  * 3. T2, the base data: the advisory lock, the clean-up of interrupted runs, the students' global
  *    release flags as they were before this run, then [BaseDataImportRun] (safety check,
- *    corrections file, bosses, gimmicks, students, seasons, season pairs, terrain check, student
- *    aliases), then
+ *    corrections file, bosses, gimmicks, students, EX step tags, seasons, season pairs, terrain
+ *    check, student aliases), then
  *    the `import_runs` row `succeeded` with the counts and details. Data and record commit
  *    together. When T2 throws, all of it rolls back.
  * 4. T3, the future schedule ([ScheduleImportRun]: `game_events` and `schedule_observations`),
@@ -84,11 +86,12 @@ class BaseDataImporter(
                     CorrectionsFile.read(properties.corrections),
                     GimmickFile.read(properties.gimmicks),
                     StudentAliasFile.read(properties.studentAliases),
+                    ExTagFile.read(properties.exTags),
                 )
             } catch (e: RuntimeException) {
                 return fail(runId, null, e)
             }
-        val (data, fileCorrections, fileGimmicks, fileAliases) = fetched
+        val (data, fileCorrections, fileGimmicks, fileAliases, fileExTags) = fetched
 
         // T2: the base data.
         var releasedGlobalBefore: Map<Int, Boolean>? = null
@@ -101,7 +104,15 @@ class BaseDataImporter(
                     // Before the students are written: a pickup's run type looks at who was released.
                     releasedGlobalBefore = ScheduleImportRun.releasedGlobal(dsl)
                     val run =
-                        BaseDataImportRun(BaseDataTables(dsl), data, fileCorrections, fileGimmicks, fileAliases, now)
+                        BaseDataImportRun(
+                            BaseDataTables(dsl),
+                            data,
+                            fileCorrections,
+                            fileGimmicks,
+                            fileAliases,
+                            fileExTags,
+                            now,
+                        )
                     run.execute()
                     finish(runId, data.sourceVersion, run.report)
                     run.report
@@ -381,6 +392,7 @@ class BaseDataImporter(
             this is CorrectionsFileException ||
             this is GimmickFileException ||
             this is StudentAliasFileException ||
+            this is ExTagFileException ||
             this is SeasonPairingException ||
             this is ImportAbortedException
 
@@ -399,6 +411,7 @@ class BaseDataImporter(
         val corrections: List<Correction>,
         val gimmicks: List<FileGimmick>,
         val aliases: StudentAliasFileContent,
+        val exTags: List<FileExTag>,
     )
 
     companion object {

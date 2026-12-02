@@ -313,6 +313,7 @@ class TacticListApiTest : TacticDbTest() {
                 "firstCard",
                 "students",
                 "gimmicks",
+                "exTags",
             ),
             item.properties().map { it.key }.toSet(),
         )
@@ -497,7 +498,14 @@ class TacticListApiTest : TacticDbTest() {
         star: Int?,
         weaponStar: Int?,
     ): Member {
-        val spec = if (star == null && weaponStar == null) null else TacticSamples.spec(star, weaponStar)
+        val spec =
+            if (star == null &&
+                weaponStar == null
+            ) {
+                null
+            } else {
+                TacticSamples.spec(star = star, weaponStar = weaponStar)
+            }
         return TacticSamples.member(Slot.STRIKER1, studentId, assist, spec)
     }
 

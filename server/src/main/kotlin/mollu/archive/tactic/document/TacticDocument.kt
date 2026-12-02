@@ -45,6 +45,8 @@ data class Member(
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class MemberSpec(
+    /** The student level (spec 6.3). Added within schema version 1: older documents lack it. */
+    val level: Int?,
     val star: Int?,
     val weaponStar: Int?,
     val weaponLevel: Int?,
@@ -166,7 +168,11 @@ sealed interface Block {
     /** Made by the screen; unique among the steps and blocks of one document (spec 6.3). */
     val id: String
 
-    /** No target (null or missing) means "none". */
+    /**
+     * No target (null or missing) means "none". [exTagId] names one of the student's EX step tags
+     * (`student_ex_tags`, spec 6.3 "EX 단계 태그"); without one the block is a plain EX. Only `ex`
+     * has it: the strict mapper refuses it on `basic` and `copy`.
+     */
     @JsonTypeName("ex")
     @Schema(name = "ExBlock")
     data class Ex(
@@ -174,6 +180,7 @@ sealed interface Block {
         val studentId: Int,
         val variant: String?,
         val target: Target?,
+        val exTagId: Long?,
     ) : Block
 
     @JsonTypeName("basic")
@@ -182,6 +189,19 @@ sealed interface Block {
         override val id: String,
         val studentId: Int,
         val variant: String?,
+        val target: Target?,
+    ) : Block
+
+    /**
+     * A copied skill (사본, spec 6.3): [studentId] is the student whose skill was copied, not the
+     * copier. It has no `variant`, so the strict mapper refuses one. Whether the party has the
+     * copier, or the student is a member, is not checked on save (spec 6.3, 6.5).
+     */
+    @JsonTypeName("copy")
+    @Schema(name = "CopyBlock")
+    data class Copy(
+        override val id: String,
+        val studentId: Int,
         val target: Target?,
     ) : Block
 

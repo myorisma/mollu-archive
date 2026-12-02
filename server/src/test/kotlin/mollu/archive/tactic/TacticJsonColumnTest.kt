@@ -4,6 +4,7 @@ import jakarta.persistence.EntityManager
 import mollu.archive.basedata.Content
 import mollu.archive.basedata.Difficulty
 import mollu.archive.jooq.tables.references.TACTICS
+import mollu.archive.tactic.document.Block
 import mollu.archive.tactic.document.CURRENT_SCHEMA_VERSION
 import mollu.archive.tactic.document.HpUnit
 import mollu.archive.tactic.document.Member
@@ -16,6 +17,7 @@ import mollu.archive.tactic.document.StartHp
 import mollu.archive.tactic.document.Step
 import mollu.archive.tactic.document.TacticDocument
 import mollu.archive.tactic.document.TacticJson
+import mollu.archive.tactic.document.Target
 import mollu.archive.tactic.document.Timing
 import org.jooq.JSON
 import org.junit.jupiter.api.BeforeEach
@@ -112,6 +114,7 @@ class TacticJsonColumnTest : TacticDbTest() {
                                         null,
                                         null,
                                         null,
+                                        null,
                                         SkillLevels(null, null, null, null),
                                         null,
                                         null,
@@ -138,6 +141,25 @@ class TacticJsonColumnTest : TacticDbTest() {
         val stored = TacticJson.mapper.readTree(storedText("document", id))
         assertEquals(emptyList<String>(), nullPaths(stored, ""))
         assertEquals("{}", stored["parties"][0]["members"][1]["spec"]["skills"].toString())
+    }
+
+    /** Spec 6.3 "사본 블록": a copy block goes through the jsonb column and reads back the same. */
+    @Test
+    fun `a copy block reads back from the jsonb column`() {
+        val blocks =
+            listOf(
+                Block.Copy("b1", TacticTestData.STRIKER_10001, Target.Boss),
+                Block.Copy("b2", TacticTestData.SPECIAL_20001, null),
+            )
+        val document =
+            TacticSamples.document(
+                listOf(TacticSamples.party(steps = listOf(TacticSamples.card("s1", blocks = blocks)))),
+            )
+
+        val read = saveAndReload(newTactic(author, document))
+
+        assertEquals(blocks, (read.document.parties[0].steps[0] as Step.Card).blocks)
+        assertTrue(storedText("document", read.id!!).contains(""""type": "copy""""))
     }
 
     @Test

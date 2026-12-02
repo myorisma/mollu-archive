@@ -181,6 +181,15 @@ class TacticValidator(
         private val studentRefs = mutableListOf<Pair<Int, String>>()
         private val gimmickRefs = mutableListOf<Pair<Long, String>>()
 
+        /** An `ex` block's tag, its student and the path of `exTagId`. */
+        private val exTagRefs = mutableListOf<Triple<Long, Int, String>>()
+
+        /** A member with a `uniqueItemTier`: its student and the path of the tier. */
+        private val uniqueItemRefs = mutableListOf<Pair<Int, String>>()
+
+        /** The students the document points at, found by [resolveReferences]. */
+        private var students: Map<Int, StudentReference> = emptyMap()
+
         fun run() {
             if (document.schemaVersion != CURRENT_SCHEMA_VERSION) {
                 errors.add(TacticReason.UNSUPPORTED_SCHEMA_VERSION, "$root/schemaVersion")
@@ -205,7 +214,7 @@ class TacticValidator(
                 val memberPath = "$path/members/$m"
                 if (!slots.add(member.slot)) errors.add(TacticReason.DUPLICATE_SLOT, "$memberPath/slot")
                 studentRefs += member.studentId to "$memberPath/studentId"
-                member.spec?.let { spec(it, "$memberPath/spec") }
+                member.spec?.let { spec(it, member.studentId, "$memberPath/spec") }
             }
 
             val memberIds = party.members.map { it.studentId }.toSet()
@@ -220,8 +229,12 @@ class TacticValidator(
 
         private fun spec(
             spec: MemberSpec,
+            studentId: Int,
             path: String,
         ) {
+            // Whether the student has a unique item is known after resolveReferences.
+            if (spec.uniqueItemTier != null) uniqueItemRefs += studentId to "$path/uniqueItemTier"
+
             fun range(
                 value: Int?,
                 min: Int,
@@ -231,6 +244,7 @@ class TacticValidator(
                 if (value != null && value !in min..max) errors.add(TacticReason.NUMBER_OUT_OF_RANGE, "$path/$name")
             }
             // The game ranges (plan step 9, section 3.1).
+            range(spec.level, TacticLimits.LEVEL_MIN, TacticLimits.LEVEL_MAX, "level")
             range(spec.star, TacticLimits.STAR_MIN, TacticLimits.STAR_MAX, "star")
             range(spec.weaponStar, TacticLimits.WEAPON_STAR_MIN, TacticLimits.WEAPON_STAR_MAX, "weaponStar")
             range(spec.weaponLevel, TacticLimits.WEAPON_LEVEL_MIN, TacticLimits.WEAPON_LEVEL_MAX, "weaponLevel")
@@ -306,10 +320,15 @@ class TacticValidator(
             when (block) {
                 is Block.Ex -> {
                     skill(block.studentId, block.variant, block.target, path)
+                    block.exTagId?.let { exTagRefs += Triple(it, block.studentId, "$path/exTagId") }
                 }
 
                 is Block.Basic -> {
                     skill(block.studentId, block.variant, block.target, path)
+                }
+
+                is Block.Copy -> {
+                    skill(block.studentId, null, block.target, path)
                 }
 
                 is Block.Gimmick -> {
@@ -385,11 +404,18 @@ class TacticValidator(
             if (size > limit) errors.add(TacticReason.TOO_MANY, path)
         }
 
-        /** 6.5-2: one query for the students and one for the gimmicks of the whole document. */
+        /**
+         * 6.5-2: one query each for the students, the gimmicks and the EX step tags of the whole
+         * document. A tag must be the block's student's; a switched-off one is fine, as a gimmick.
+         * Only a student with a unique item may have a `uniqueItemTier`.
+         */
         private fun resolveReferences() {
-            val students = references.existingStudents(studentRefs.map { it.first }.toSet())
+            students = references.students(studentRefs.map { it.first }.toSet())
             studentRefs.forEach { (id, path) ->
                 if (id !in students) errors.add(TacticReason.UNKNOWN_STUDENT, path)
+            }
+            uniqueItemRefs.forEach { (id, path) ->
+                if (students[id]?.hasUniqueItem == false) errors.add(TacticReason.NO_UNIQUE_ITEM, path)
             }
             val gimmicks = references.gimmicks(gimmickRefs.map { it.first }.toSet())
             gimmickRefs.forEach { (id, path) ->
@@ -404,16 +430,25 @@ class TacticValidator(
                     }
                 }
             }
+            val exTags = references.exTags(exTagRefs.map { it.first }.toSet())
+            exTagRefs.forEach { (id, studentId, path) ->
+                if (exTags[id]?.studentId != studentId) errors.add(TacticReason.UNKNOWN_EX_TAG, path)
+            }
         }
 
         /**
-         * The composition rules, checked in game (spec 6.5; plan step 8, section 3.5),
-         * refused rather than warned about since step 8. The screen keeps the same rules; the cases
-         * of `tactic/composition-rules.json` in the server's test resources hold both to them.
+         * The composition rules, checked in game (spec 6.5; plan step 8, section 3.5), refused
+         * rather than warned about since step 8: one assist in the tactic, a student once in a
+         * party (the assist included), an own student in one party, and the start skills. In the two
+         * student rules the two forms of a student with two forms are one student ([sameStudent]).
+         * The screen keeps the same rules (`web/src/tactic/editor/rules.ts`, which pairs the forms
+         * by `GET /students` linkedStudentId); the cases of `tactic/composition-rules.json` in the
+         * server's test resources, pair cases and their links included, hold both to them.
          */
         private fun composition() {
+            val same = sameStudent()
             var assists = 0
-            // Own students (not assists) of the parties before this one.
+            // Own students (not assists) of the parties before this one, by [same].
             val ownInEarlierParties = HashSet<Int>()
             document.parties.forEachIndexed { p, party ->
                 val path = "$root/parties/$p"
@@ -426,19 +461,20 @@ class TacticValidator(
                         errors.add(TacticReason.MULTIPLE_ASSISTS, "$memberPath/assist")
                     }
                     // The assist cannot be one of the party's own students either.
-                    if (!inThisParty.add(member.studentId)) {
+                    val student = same(member.studentId)
+                    if (!inThisParty.add(student)) {
                         errors.add(TacticReason.STUDENT_TWICE_IN_PARTY, "$memberPath/studentId")
                     }
                     // An own student plays in one party of a challenge. The assist may be another
                     // party's own student.
                     if (!member.assist &&
-                        member.studentId in ownInEarlierParties &&
-                        reportedInTwoParties.add(member.studentId)
+                        student in ownInEarlierParties &&
+                        reportedInTwoParties.add(student)
                     ) {
                         errors.add(TacticReason.STUDENT_IN_TWO_PARTIES, "$memberPath/studentId")
                     }
                 }
-                ownInEarlierParties += party.members.filterNot { it.assist }.map { it.studentId }
+                ownInEarlierParties += party.members.filterNot { it.assist }.map { same(it.studentId) }
 
                 if (party.startSkills.size > TacticLimits.START_SKILLS) {
                     errors.add(TacticReason.TOO_MANY_START_SKILLS, "$path/startSkills")
@@ -448,6 +484,20 @@ class TacticValidator(
                     if (!started.add(studentId)) errors.add(TacticReason.DUPLICATE_START_SKILL, "$path/startSkills/$s")
                 }
             }
+        }
+
+        /**
+         * One key for both forms of a student with two forms (spec 6.5): the lower of the two IDs,
+         * so that the two forms count as one student. A link written on one form alone is enough.
+         */
+        private fun sameStudent(): (Int) -> Int {
+            val other = HashMap<Int, Int>()
+            students.values.forEach { student ->
+                val linked = student.linkedStudentId ?: return@forEach
+                other[student.id] = linked
+                other.putIfAbsent(linked, student.id)
+            }
+            return { id -> minOf(id, other[id] ?: id) }
         }
     }
 

@@ -115,6 +115,30 @@ test('an unknown api address is 401 as json', async ({ request }) => {
   expect((await response.json()).code).toBe('unauthenticated');
 });
 
+// The link preview card (src/linkPreview.test.ts checks the tags against the file in public/). A
+// screen address gets index.html, tags included, and the image is its own file at the site.
+test('every address carries the link preview, and its image is served as a PNG', async ({
+  page,
+  request,
+}) => {
+  await page.goto('/references');
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+    'content',
+    'https://mollu-archive.app/og.png',
+  );
+  await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute(
+    'content',
+    'summary_large_image',
+  );
+
+  const response = await request.get('/og.png');
+  expect(response.status()).toBe(200);
+  expect(response.headers()['content-type']).toBe('image/png');
+  const bytes = await response.body();
+  expect(bytes.subarray(1, 4).toString('latin1')).toBe('PNG');
+  expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([1200, 630]);
+});
+
 // The halo favicon F1 and the top bar color of a phone browser (direction.md 2.6, 5.1). The icons
 // are in public/ under fixed names: each one is its file, never the screen that a missing file
 // would not get either, and the browser checks it with the server every time.

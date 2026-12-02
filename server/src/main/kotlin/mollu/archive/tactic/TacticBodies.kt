@@ -2,8 +2,10 @@ package mollu.archive.tactic
 
 import com.fasterxml.jackson.annotation.JsonInclude
 import mollu.archive.basedata.ArmorType
+import mollu.archive.basedata.AttackType
 import mollu.archive.basedata.Content
 import mollu.archive.basedata.Difficulty
+import mollu.archive.basedata.StudentExTag
 import mollu.archive.basedata.TacticRole
 import mollu.archive.basedata.Terrain
 import mollu.archive.tactic.document.TacticDocument
@@ -115,6 +117,8 @@ data class TacticResponse(
     val tactic: TacticContent,
     /** The gimmicks the document points at, switched off ones included. */
     val gimmicks: List<TacticGimmick>,
+    /** The EX step tags the document's `ex` blocks name, switched-off ones included. */
+    val exTags: List<StudentExTag>,
     /** The tactic's boss: name and armor types for the read screen (spec 5: sub armor shown). */
     val boss: TacticBoss,
     /** The season tag's display numbers, or null without one. */
@@ -163,6 +167,11 @@ data class TacticEditResponse(
     val visibility: Visibility,
     val hidden: Boolean,
     val tactic: TacticContent,
+    /**
+     * The EX step tags the saved document's `ex` blocks name, switched-off ones included: the
+     * palette (`GET /students`) has only the enabled ones. Not those of the draft.
+     */
+    val exTags: List<StudentExTag>,
     /** A JSON object, described as one by JsonObjectOpenApiCustomizer. Null: no draft. */
     val draft: JsonNode?,
     val draftSavedAt: Instant?,
@@ -208,4 +217,6 @@ data class TacticStudent(
     val imageUrl: String?,
     /** As in `GET /students`: 1 or 2 for a student with two forms, null without one. */
     val formNo: Int?,
+    /** As in `GET /students`: the formation card's ground and band take its color (plan 3.2b). */
+    val attackType: AttackType,
 )

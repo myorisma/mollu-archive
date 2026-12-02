@@ -10,7 +10,7 @@ import {
   table,
   withDatabase,
 } from './accounts';
-import { hideAriaReflection } from './editor';
+import { hideAriaReflection, showNames } from './editor';
 import { E2E_ADMIN_SUBJECT } from './fake-oidc';
 import {
   EXAMPLE_DOCUMENT,
@@ -133,15 +133,22 @@ test('a visitor reads a link-shared tactic', async ({ page }) => {
   const tabs = page.getByRole('tablist', { name: '파티' }).getByRole('tab');
   await expect(tabs).toHaveText(['1파티']);
   const panel = shownPanel(page);
-  await expect(panel.getByRole('list', { name: '스트라이커' }).getByRole('listitem')).toHaveText([
-    `${student(10001).name}, 5성, 전용무기 3성5성 · 전무 3`,
+  // The formation cards: the name lines say the stars; the borrowed one has the "A" badge.
+  await expect(panel.getByRole('list', { name: '스트라이커' }).locator('.fcard-label')).toHaveText([
+    `${student(10001).name}, 5성, 전무 3성`,
   ]);
-  await expect(panel.getByRole('list', { name: '스페셜' }).getByRole('listitem')).toHaveText([
-    `${student(20001).name}, 조력자조력`,
+  const specials = panel.getByRole('list', { name: '스페셜' });
+  await expect(specials.locator('.fcard-label')).toHaveText([student(20001).name]);
+  await expect(specials.getByRole('img', { name: '조력자' })).toBeVisible();
+  await expect(panel.getByRole('button', { name: /빼기$/ })).toHaveCount(0);
+  // The "선택된 스킬 카드" row, not dragged here.
+  const skills = panel.getByRole('list', { name: '선택된 스킬 카드 · 2/5' });
+  await expect(skills.locator('.visually-hidden')).toHaveText([
+    `1번 ${student(10001).name}`,
+    `2번 ${student(20001).name}`,
+    ...Array(3).fill('시작 스킬 빈 자리'),
   ]);
-  await expect(panel.locator('.start-skills')).toHaveText(
-    `시작 스킬 시작할 때 손에 ${student(10001).name}, ${student(20001).name}`,
-  );
+  await expect(skills.locator('[aria-roledescription], button')).toHaveCount(0);
   await expect(panel.locator('.start-hp')).toHaveText('시작 체력 6,000만');
 
   await expect(panel.locator('li.tactic-card')).toHaveCount(3);
@@ -164,7 +171,10 @@ test('a visitor reads a link-shared tactic', async ({ page }) => {
     `, 대상 ${gimmick(32).name}, 기믹`,
     ', 대상 좌 컨트롤러, 직접 입력',
   ]);
-  await expect(panel.locator('.block-variant')).toHaveText(', 변형 이름');
+  // The variant the example stores is kept in the document but neither drawn nor read
+  // (direction.md 4.2 "스킬 이름(변형)").
+  await expect(panel.locator('.block-variant')).toHaveCount(0);
+  await expect(panel).not.toContainText('변형 이름');
   await expect(panel.locator('.block-custom')).toHaveText('직접 입력, 목록에 없는 기믹');
 });
 
@@ -298,7 +308,9 @@ function tokenColor(page: Page, token: string): Promise<string> {
 
 // The mouse presses at a point, as a person does, so what is drawn on top there takes the press:
 // the button's cover must lie over the blocks (z-index 1), or a press on a block would miss it.
-// jsdom does not lay anything out, so this is the browser's to check.
+// The face tiles lie above the cover (z-index 2) for their name bubbles, and hand a plain click to
+// the card's button (NameBubble.tsx). jsdom does not lay anything out, so this is the browser's to
+// check.
 test('pressing anywhere on a card marks it alone', async ({ page }) => {
   await openTactic(page, READ_EXAMPLE_ID);
   const first = cardOf(page, '코스트 6.5');
@@ -310,8 +322,10 @@ test('pressing anywhere on a card marks it alone', async ({ page }) => {
   const presses: [string, Locator, 'middle' | { inset: number }][] = [
     ['the band', first.locator('.timing-band'), 'middle'],
     ['the middle of a block', first.locator('.block').first(), 'middle'],
+    ['a face', first.locator('.face-tile').first(), 'middle'],
     ['the memo', first.locator('.step-memo'), 'middle'],
     ['the empty corner', first, { inset: 10 }],
+    ['the band again', first.locator('.timing-band'), 'middle'],
   ];
   let on = false;
   for (const [what, target, where] of presses) {
@@ -323,7 +337,7 @@ test('pressing anywhere on a card marks it alone', async ({ page }) => {
       String(on),
     );
   }
-  // The four presses let it go again.
+  // The six presses let it go again.
   await expect(pressed).toHaveCount(0);
 
   await firstButton.click();
@@ -378,7 +392,7 @@ test('pressing anywhere on a card marks it alone', async ({ page }) => {
 test('the party tabs answer the arrow keys', async ({ page }) => {
   await openTactic(page, READ_TWO_PARTIES_ID);
   const tabs = page.getByRole('tablist', { name: '파티' }).getByRole('tab');
-  await expect(tabs).toHaveText(['앞 파티', '2파티']);
+  await expect(tabs).toHaveText(['앞 파티', '파티2']);
   const [front, second] = [tabs.nth(0), tabs.nth(1)];
   const frontCard = page.locator('#card-s1');
   const secondCard = page.locator('#card-s3');
@@ -444,7 +458,7 @@ test('a student without an image shows the name', async ({ page }) => {
   const strikers = panel.getByRole('list', { name: '스트라이커' });
   const specials = panel.getByRole('list', { name: '스페셜' });
 
-  // 10001 has the test icon, and it is drawn; 20001 has none, and its name stands alone.
+  // 10001 has the test icon, and it is drawn; 20001 has none, and its name stands in its place.
   const icon = strikers.locator('img');
   await expect(icon).toHaveCount(1);
   await expect
@@ -453,23 +467,82 @@ test('a student without an image shows the name', async ({ page }) => {
     )
     .toBeGreaterThan(0);
   await expect(specials.locator('img')).toHaveCount(0);
-  await expect(specials.getByText(student(20001).name)).toBeVisible();
+  await expect(specials.locator('.fcard-noface')).toHaveText(student(20001).name);
+  await expect(specials.locator('.fcard-noface')).toBeVisible();
 
-  // In a block (20001's EX on 10001), the name of the student without a face stays when the names
-  // are turned off, and the other one's goes.
+  // In a block (20001's EX on 10001), the names start off (direction.md 4.2): the name of the
+  // student without a face stays, and the other one's is hidden until "이름 보기" turns it on.
   const block = cardOf(page, '코스트 6.5').locator('.block').first();
   const user = block.locator('.student-figure').first();
   const target = block.locator('.block-target .student-figure');
   await expect(user.locator('img')).toHaveCount(0);
   await expect(target.locator('img')).toHaveCount(1);
-  await page.getByRole('button', { name: '이름 보기' }).click();
   await expect(page.getByRole('button', { name: '이름 보기' })).toHaveAttribute(
     'aria-pressed',
     'false',
   );
   await expect(user.getByText(student(20001).name)).toBeVisible();
   await expect(target.getByText(student(10001).name)).toBeHidden();
-  await expect(specials.getByText(student(20001).name)).toBeVisible();
+  await expect(specials.locator('.fcard-noface')).toBeVisible();
+
+  await showNames(page);
+  await expect(target.getByText(student(10001).name)).toBeVisible();
+  await expect(user.getByText(student(20001).name)).toBeVisible();
+});
+
+// The name bubble (direction.md 4.2 "이름을 끈 채 누군지 알기"): with the names off, the mouse on a
+// face shows its name over it, drawn by CSS from data-name; the page's text does not change.
+test('a face shows its name in a bubble while the mouse is on it', async ({ page }) => {
+  await openTactic(page, READ_EXAMPLE_ID);
+  const tile = cardOf(page, '코스트 6.5').locator('.block-target .face-tile');
+  await expect(tile).toHaveAttribute('data-name', student(10001).name);
+  const bubble = () => tile.evaluate((element) => getComputedStyle(element, '::after').display);
+  expect(await bubble()).toBe('none');
+  await tile.hover();
+  await expect(tile).toHaveAttribute('data-bubble', 'true');
+  await expect.poll(bubble).toBe('block');
+  // The bubble is drawn, not written: the card's button reads as before.
+  await expect(cardOf(page, '코스트 6.5').locator('.card-toggle')).toHaveAccessibleName(
+    '코스트 6.5',
+  );
+  // WCAG 1.4.13: the mouse may move onto the bubble, which stays, and Escape closes it in place.
+  const box = await tile.boundingBox();
+  if (box === null) throw new Error('the tile has no box');
+  await page.mouse.move(box.x + box.width / 2, box.y - 12);
+  await expect(tile).toHaveAttribute('data-bubble', 'true');
+  await page.keyboard.press('Escape');
+  await expect(tile).not.toHaveAttribute('data-bubble');
+  await expect.poll(bubble).toBe('none');
+  // Closed, it stays closed while the mouse stays: WebKit still counts the mouse as on the tile.
+  // Off and on again, it shows.
+  await page.mouse.move(0, 0);
+  await tile.hover();
+  await expect(tile).toHaveAttribute('data-bubble', 'true');
+  await page.mouse.move(0, 0);
+  await expect(tile).not.toHaveAttribute('data-bubble');
+  await expect.poll(bubble).toBe('none');
+});
+
+// A block with a target fits its card on a phone (spec 10, step 7: no overflow at 390px): the
+// target follows the face on the same line, or wraps under it, but never leaves the card.
+test('a block with a target stays inside its card at 390px', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openTactic(page, READ_EXAMPLE_ID);
+  for (const name of ['코스트 6.5', '남은 시간 3분 30초, 03:30.000', '시점 없음']) {
+    const card = cardOf(page, name);
+    const cardBox = await card.boundingBox();
+    if (cardBox === null) throw new Error(`no card ${name}`);
+    const blocks = card.locator('.block:has(.block-target)');
+    expect(await blocks.count(), `blocks with a target in ${name}`).toBeGreaterThan(0);
+    for (const block of await blocks.all()) {
+      const box = await block.boundingBox();
+      if (box === null) throw new Error(`no block in ${name}`);
+      expect(box.x, `the left of a block in ${name}`).toBeGreaterThanOrEqual(cardBox.x);
+      expect(box.x + box.width, `the right of a block in ${name}`).toBeLessThanOrEqual(
+        cardBox.x + cardBox.width,
+      );
+    }
+  }
 });
 
 // Plan step 8: the timings Auto and 즉시, the arrow before a common block of V6 and the form
@@ -527,28 +600,36 @@ test("the read screen draws step 8's timings, arrows and form numbers", async ({
   expect(await maskOf(second)).toBe(arrow.mask);
   expect(await second.evaluate((block) => getComputedStyle(block).marginLeft)).toBe('0px');
 
-  // The form badge on 10004's face, 16px at −2px on a 40px face; the number after both names.
+  // The form badge on 10004's face, 16px at −2px on a block's 44px face; on the formation cards
+  // the form mark after the name, not pressed, said as "폼 n번".
   const strikers = panel.getByRole('list', { name: '스트라이커' }).getByRole('listitem');
-  await expect(strikers.nth(0).locator('.form-badge')).toHaveText('1');
-  await expect(strikers.nth(0).locator('.form-badge')).toBeVisible();
-  await expect(strikers.nth(1).locator('.form-badge')).toHaveCount(0);
-  await expect(strikers.nth(1).locator('.student-name-form')).toHaveText('2');
+  await expect(strikers.locator('.form-mark .form-no')).toHaveText(['1번', '2번']);
+  await expect(strikers.nth(0).locator('.form-mark')).toBeVisible();
+  await expect(strikers.locator('.form-mark .visually-hidden')).toHaveText([
+    ', 폼 1번',
+    ', 폼 2번',
+  ]);
+  await expect(strikers.locator('button')).toHaveCount(0);
   const ex = cardOf(page, 'Auto, 자동 전투에 맡김').locator('.block-ex');
   const badge = await ex.locator('.form-badge').boundingBox();
-  const face = await ex.locator('.face-frame-40 img').boundingBox();
+  const face = await ex.locator('.face-frame-44 img').boundingBox();
   if (badge === null || face === null) throw new Error('no badge or face');
   expect([badge.width, badge.height, badge.x - face.x, badge.y - face.y]).toEqual([16, 16, -2, -2]);
-  await expect(ex.locator('.block-skill .visually-hidden')).toHaveText(
-    ` ${student(10004).name} 폼 1`,
-  );
+  expect([face.width, face.height]).toEqual([44, 44]);
+  await expect(ex.locator('.block-spoken')).toHaveText(`EX ${student(10004).name} 폼 1`);
 
-  // Each form is the hidden " 폼 N" then the drawn number, as in the chips.
-  await expect(panel.locator('.start-skills-part')).toHaveText([
-    `시작할 때 손에 ${student(10004).name} 폼 11, ${student(10001).name}, ${student(20001).name}`,
-    `· 다음 순서 ${student(10005).name} 폼 22, ${student(9001).name}`,
+  // The five start skills in the row, the three in hand glowing yellow and the rest sky.
+  const skills = panel.getByRole('list', { name: '선택된 스킬 카드 · 5/5' });
+  await expect(skills.locator('.visually-hidden')).toHaveText([
+    `1번 ${student(10004).name} 폼 1`,
+    `2번 ${student(10001).name}`,
+    `3번 ${student(20001).name}`,
+    `4번 ${student(10005).name} 폼 2`,
+    `5번 ${student(9001).name}`,
   ]);
-  await expect(panel.locator('.start-skill-name .student-name-form')).toHaveText(['1', '2']);
-  await expect(panel.locator('.start-skill-name .visually-hidden')).toHaveText([' 폼 1', ' 폼 2']);
+  const glow = skills.locator('.fcard-mini');
+  await expect(glow.nth(2)).toHaveClass(/\bis-hand\b/);
+  await expect(glow.nth(3)).toHaveClass(/\bis-next\b/);
 });
 
 test('a switched-off gimmick keeps its name', async ({ page }) => {

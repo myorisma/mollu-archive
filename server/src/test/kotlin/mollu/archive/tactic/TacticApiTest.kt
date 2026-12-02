@@ -185,8 +185,10 @@ class TacticApiTest : TacticDbTest() {
         val read = read(publicId, member(author))
         assertEquals(
             json.readTree(
-                """[{"id":10001,"name":"학생10001","tacticRole":"dealer","imageUrl":null,"formNo":null},""" +
-                    """{"id":20001,"name":"학생20001","tacticRole":"supporter","imageUrl":null,"formNo":null}]""",
+                """[{"id":10001,"name":"학생10001","tacticRole":"dealer","imageUrl":null,"formNo":null,""" +
+                    """"attackType":"explosion"},""" +
+                    """{"id":20001,"name":"학생20001","tacticRole":"supporter","imageUrl":null,"formNo":null,""" +
+                    """"attackType":"explosion"}]""",
             ),
             read["students"],
         )
@@ -799,6 +801,98 @@ class TacticApiTest : TacticDbTest() {
             "unknownKind",
             "/tactic/document/parties/0/steps/3/timing",
         )
+    }
+
+    @Test
+    fun `a level saves and reads back, and one past the range is refused`() {
+        val publicId = create()
+
+        fun withLevel(level: Int) =
+            documentJson(
+                TacticSamples.document(
+                    listOf(
+                        TacticSamples.party(
+                            listOf(
+                                TacticSamples.member(
+                                    Slot.STRIKER1,
+                                    TacticTestData.STRIKER_10001,
+                                    spec = TacticSamples.spec(level = level),
+                                ),
+                            ),
+                        ),
+                    ),
+                ),
+            )
+        save(publicId, saveBody(0, withLevel(90))).andExpect { status { isOk() } }
+        val member = read(publicId, member(author))["tactic"]["document"]["parties"][0]["members"][0]
+        assertEquals(90, member["spec"]["level"].intValue())
+
+        refused(publicId, saveBody(1, withLevel(91))).assertOne(
+            "numberOutOfRange",
+            "/tactic/document/parties/0/members/0/spec/level",
+        )
+        refused(publicId, saveBody(1, withLevel(0))).assertOne(
+            "numberOutOfRange",
+            "/tactic/document/parties/0/members/0/spec/level",
+        )
+    }
+
+    @Test
+    fun `a unique item tier for a student without a unique item is refused on save but not in a draft`() {
+        val publicId = create()
+        val document =
+            documentJson(
+                TacticSamples.document(
+                    listOf(
+                        TacticSamples.party(
+                            listOf(
+                                TacticSamples.member(Slot.STRIKER1, TacticTestData.STRIKER_10001),
+                                TacticSamples.member(
+                                    Slot.SPECIAL1,
+                                    TacticTestData.SPECIAL_20001,
+                                    spec = TacticSamples.spec(uniqueItemTier = 2),
+                                ),
+                            ),
+                        ),
+                    ),
+                ),
+            )
+        refused(publicId, saveBody(0, document)).assertOne(
+            "noUniqueItem",
+            "/tactic/document/parties/0/members/1/spec/uniqueItemTier",
+        )
+        draft(publicId, """{"revision":0,"draft":$document}""").andExpect { status { isOk() } }
+    }
+
+    @Test
+    fun `the two forms of one student count as one on save`() {
+        TacticTestData.insertForms(dsl)
+        val publicId = create()
+
+        fun parties(vararg members: List<Int>) =
+            documentJson(
+                TacticSamples.document(
+                    members.map { ids ->
+                        TacticSamples.party(
+                            ids.mapIndexed { i, id -> TacticSamples.member(Slot.entries[i], id) },
+                            startSkills = emptyList(),
+                            steps = emptyList(),
+                        )
+                    },
+                ),
+            )
+        refused(
+            publicId,
+            saveBody(0, parties(listOf(TacticTestData.FORM_TANKER, TacticTestData.FORM_DEALER))),
+        ).assertOne("studentTwiceInParty", "/tactic/document/parties/0/members/1/studentId")
+        refused(
+            publicId,
+            saveBody(0, parties(listOf(TacticTestData.FORM_TANKER), listOf(TacticTestData.FORM_DEALER))),
+        ).assertOne("studentInTwoParties", "/tactic/document/parties/1/members/0/studentId")
+        save(
+            publicId,
+            saveBody(0, parties(listOf(TacticTestData.FORM_TANKER), listOf(TacticTestData.STRIKER_10001))),
+        ).andExpect { status { isOk() } }
     }
 
     @Test

@@ -1,9 +1,13 @@
 package mollu.archive.tactic
 
 import mollu.archive.assets.AssetsProperties
+import mollu.archive.basedata.AttackType
+import mollu.archive.basedata.StudentExTag
 import mollu.archive.basedata.TacticRole
+import mollu.archive.basedata.exTags
 import mollu.archive.jooq.tables.references.GIMMICKS
 import mollu.archive.jooq.tables.references.STUDENTS
+import mollu.archive.jooq.tables.references.STUDENT_EX_TAGS
 import mollu.archive.tactic.document.Block
 import mollu.archive.tactic.document.Target
 import org.jooq.DSLContext
@@ -16,6 +20,7 @@ fun studentIdsOf(blocks: List<Block>): List<Int> =
         when (block) {
             is Block.Ex -> listOfNotNull(block.studentId, (block.target as? Target.Student)?.studentId)
             is Block.Basic -> listOfNotNull(block.studentId, (block.target as? Target.Student)?.studentId)
+            is Block.Copy -> listOfNotNull(block.studentId, (block.target as? Target.Student)?.studentId)
             is Block.Gimmick, is Block.Custom -> emptyList()
         }
     }
@@ -27,9 +32,13 @@ fun gimmickIdsOf(blocks: List<Block>): List<Long> =
             is Block.Gimmick -> block.gimmickId
             is Block.Ex -> (block.target as? Target.Gimmick)?.gimmickId
             is Block.Basic -> (block.target as? Target.Gimmick)?.gimmickId
+            is Block.Copy -> (block.target as? Target.Gimmick)?.gimmickId
             is Block.Custom -> null
         }
     }
+
+/** The EX step tags the `ex` blocks name. */
+fun exTagIdsOf(blocks: List<Block>): List<Long> = blocks.mapNotNull { (it as? Block.Ex)?.exTagId }
 
 /**
  * The student rows of [ids], in id order. Students gone from the source are kept (no
@@ -41,8 +50,14 @@ fun DSLContext.tacticStudents(
     assets: AssetsProperties,
 ): List<TacticStudent> {
     if (ids.isEmpty()) return emptyList()
-    return select(STUDENTS.ID, STUDENTS.NAME, STUDENTS.TACTIC_ROLE, STUDENTS.IMAGE_KEY, STUDENTS.FORM_NO)
-        .from(STUDENTS)
+    return select(
+        STUDENTS.ID,
+        STUDENTS.NAME,
+        STUDENTS.TACTIC_ROLE,
+        STUDENTS.IMAGE_KEY,
+        STUDENTS.FORM_NO,
+        STUDENTS.ATTACK_TYPE,
+    ).from(STUDENTS)
         .where(STUDENTS.ID.`in`(ids))
         .orderBy(STUDENTS.ID.asc())
         .fetch { r ->
@@ -53,6 +68,7 @@ fun DSLContext.tacticStudents(
                 tacticRole = r.value3()?.let { checkNotNull(TacticRole.fromCode(it)) { "Unknown tactic role: $it" } },
                 imageUrl = assets.urlOf(r.value4()),
                 formNo = r.value5()?.toInt(),
+                attackType = checkNotNull(AttackType.fromCode(r.value6()!!)) { "Unknown attack type: ${r.value6()}" },
             )
         }
 }
@@ -65,4 +81,13 @@ fun DSLContext.tacticGimmicks(ids: Set<Long>): List<TacticGimmick> {
         .where(GIMMICKS.ID.`in`(ids))
         .orderBy(GIMMICKS.ID.asc())
         .fetch { TacticGimmick(it.value1()!!, it.value2()!!, it.value3()!!, it.value4()!!) }
+}
+
+/**
+ * The EX step tags of [ids], by student, then display order, switched-off ones included: a tactic
+ * that uses one still shows its badge (spec 6.2, 8).
+ */
+fun DSLContext.tacticExTags(ids: Set<Long>): List<StudentExTag> {
+    if (ids.isEmpty()) return emptyList()
+    return exTags(STUDENT_EX_TAGS.ID.`in`(ids)).map { it.tag }
 }

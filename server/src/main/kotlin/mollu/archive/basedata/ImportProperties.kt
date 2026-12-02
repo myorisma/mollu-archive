@@ -20,6 +20,8 @@ data class ImportProperties(
     val gimmicks: String = GimmickFile.DEFAULT_LOCATION,
     /** The student alias file ([StudentAliasFile]), a Spring resource location. */
     val studentAliases: String = StudentAliasFile.DEFAULT_LOCATION,
+    /** The EX step tag file ([ExTagFile]), a Spring resource location. */
+    val exTags: String = ExTagFile.DEFAULT_LOCATION,
     val schaledb: SchaleDb = SchaleDb(),
     val http: Http = Http(),
 ) {

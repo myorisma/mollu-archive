@@ -26,6 +26,8 @@ class BaseDataMergerTest {
                 "releasedGlobal",
                 "imageSourceUrl",
                 "formNo",
+                "hasUniqueItem",
+                "linkedStudentId",
             ),
             BaseDataEntity.STUDENT.fields.map { it.fieldName },
         )
@@ -77,6 +79,8 @@ class BaseDataMergerTest {
                     student.copy(imageSourceUrl = "https://img.test/1.webp"),
                 ),
                 Triple("formNo", "2", student.copy(formNo = 2)),
+                Triple("hasUniqueItem", "true", student.copy(hasUniqueItem = true)),
+                Triple("linkedStudentId", "91002", student.copy(linkedStudentId = 91002)),
             )
         assertEquals(BaseDataEntity.STUDENT.fields.size, cases.size)
         for ((field, value, expected) in cases) {

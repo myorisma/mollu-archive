@@ -51,11 +51,18 @@ data class CompositionCase(
 /**
  * The composition rules' cases (plan step 8, section 3.5; test 4), shared with the screen's rule
  * test so that the two cannot drift apart. The file's paths start at the document; these start
- * at the save body, as the validator writes them.
+ * at the save body, as the validator writes them. [links] are the file's links of a student to its
+ * other form, which the screen's test reads in place of the students the server knows.
  */
 object CompositionRuleCases {
+    private val root by lazy { JsonMapper.builder().build().readTree(testDocument("composition-rules.json")) }
+
+    /** Student ID to the ID of its other form, as the file writes them. */
+    val links: Map<Int, Int> by lazy {
+        root["links"].values().associate { link -> link["studentId"].intValue() to link["linkedStudentId"].intValue() }
+    }
+
     val all: List<CompositionCase> by lazy {
-        val root = JsonMapper.builder().build().readTree(testDocument("composition-rules.json"))
         root["cases"].values().map { case ->
             CompositionCase(
                 name = case["name"].stringValue(),

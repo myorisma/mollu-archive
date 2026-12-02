@@ -350,7 +350,7 @@ export interface components {
             type: "basic";
             variant?: string | null;
         };
-        Block: components["schemas"]["BasicBlock"] | components["schemas"]["CustomBlock"] | components["schemas"]["ExBlock"] | components["schemas"]["GimmickBlock"];
+        Block: components["schemas"]["BasicBlock"] | components["schemas"]["CopyBlock"] | components["schemas"]["CustomBlock"] | components["schemas"]["ExBlock"] | components["schemas"]["GimmickBlock"];
         BookmarkResponse: {
             bookmarked: boolean;
         };
@@ -394,6 +394,17 @@ export interface components {
         ChangeVisibilityRequest: {
             /** @enum {string} */
             visibility: "private" | "link" | "public";
+        };
+        CopyBlock: {
+            id: string;
+            /** Format: int32 */
+            studentId: number;
+            target?: components["schemas"]["Target"] | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "copy";
         };
         CostTiming: {
             /**
@@ -446,6 +457,8 @@ export interface components {
             label: string;
         };
         ExBlock: {
+            /** Format: int64 */
+            exTagId?: number | null;
             id: string;
             /** Format: int32 */
             studentId: number;
@@ -498,6 +511,8 @@ export interface components {
         };
         IconsResponse: {
             role: components["schemas"]["RoleIcons"];
+            spec: components["schemas"]["SpecIcons"];
+            startSkill: components["schemas"]["StartSkillIcons"];
             terrain: components["schemas"]["TerrainIcons"];
             type: components["schemas"]["TypeIcons"];
         };
@@ -540,6 +555,8 @@ export interface components {
             /** Format: int32 */
             bondRank?: number | null;
             equipmentTiers?: number[] | null;
+            /** Format: int32 */
+            level?: number | null;
             potential?: components["schemas"]["Potential"] | null;
             skills?: components["schemas"]["SkillLevels"] | null;
             /** Format: int32 */
@@ -700,12 +717,34 @@ export interface components {
             /** Format: int32 */
             sub?: number | null;
         };
+        SpecIcons: {
+            star?: string | null;
+            weaponStar?: string | null;
+        };
         StartHp: {
             /** @enum {string} */
             unit: "man" | "bar";
             value: number;
         };
+        StartSkillIcons: {
+            button?: string | null;
+            frameHand?: string | null;
+            frameNext?: string | null;
+        };
         Step: components["schemas"]["CardStep"] | components["schemas"]["DividerStep"];
+        StudentExTag: {
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            mark: "start" | "charge" | "mode" | "designate" | "buff" | "summon" | "strike" | "other";
+            /** @enum {string|null} */
+            modeState?: "on" | "off" | null;
+            name: string;
+            /** Format: int32 */
+            number?: number | null;
+            /** Format: int32 */
+            order: number;
+        };
         StudentListResponse: {
             students: components["schemas"]["StudentResponse"][];
         };
@@ -715,11 +754,15 @@ export interface components {
             attackType: "explosion" | "pierce" | "mystic" | "sonic";
             /** @enum {string} */
             defenseType: "light" | "heavy" | "special" | "elastic" | "composite";
+            exTags: components["schemas"]["StudentExTag"][];
             /** Format: int32 */
             formNo?: number | null;
+            hasUniqueItem: boolean;
             /** Format: int32 */
             id: number;
             imageUrl?: string | null;
+            /** Format: int32 */
+            linkedStudentId?: number | null;
             name: string;
             releasedGlobal: boolean;
             releasedJp: boolean;
@@ -779,6 +822,7 @@ export interface components {
             draft?: components["schemas"]["JsonNode"] | null;
             /** Format: date-time */
             draftSavedAt?: string | null;
+            exTags: components["schemas"]["StudentExTag"][];
             hidden: boolean;
             publicId: string;
             /** Format: int64 */
@@ -790,7 +834,7 @@ export interface components {
         TacticError: {
             path: string;
             /** @enum {string} */
-            reason: "unknownKind" | "unsupportedSchemaVersion" | "unknownStudent" | "unknownGimmick" | "gimmickOfOtherBoss" | "startSkillNotMember" | "multipleAssists" | "studentTwiceInParty" | "studentInTwoParties" | "tooManyStartSkills" | "duplicateStartSkill" | "unknownBoss" | "contentNotForBoss" | "terrainNotForBoss" | "armorTypeNotBossArmor" | "difficultyTooHigh" | "bossNotReleased" | "unknownSeason" | "seasonMismatch" | "seasonNotRepresentative" | "tooLarge" | "tooLong" | "tooMany" | "invalidVideoUrl" | "invalidText" | "numberOutOfRange" | "invalidId" | "duplicateId" | "unknownProperty" | "invalidValue" | "duplicateProperty" | "duplicateSlot" | "invalidTimeRemaining" | "publishConditionUnmet" | "malformedJson";
+            reason: "unknownKind" | "unsupportedSchemaVersion" | "unknownStudent" | "unknownGimmick" | "gimmickOfOtherBoss" | "unknownExTag" | "startSkillNotMember" | "multipleAssists" | "studentTwiceInParty" | "studentInTwoParties" | "tooManyStartSkills" | "duplicateStartSkill" | "unknownBoss" | "contentNotForBoss" | "terrainNotForBoss" | "armorTypeNotBossArmor" | "difficultyTooHigh" | "bossNotReleased" | "unknownSeason" | "seasonMismatch" | "seasonNotRepresentative" | "tooLarge" | "tooLong" | "tooMany" | "invalidVideoUrl" | "invalidText" | "numberOutOfRange" | "noUniqueItem" | "invalidId" | "duplicateId" | "unknownProperty" | "invalidValue" | "duplicateProperty" | "duplicateSlot" | "invalidTimeRemaining" | "publishConditionUnmet" | "malformedJson";
         };
         TacticForkedFrom: {
             available: boolean;
@@ -817,6 +861,7 @@ export interface components {
             content: "total_assault" | "grand_assault";
             /** @enum {string} */
             difficulty: "normal" | "hard" | "very_hard" | "hardcore" | "extreme" | "insane" | "torment" | "lunatic";
+            exTags: components["schemas"]["StudentExTag"][];
             firstCard?: components["schemas"]["TacticListCard"] | null;
             gimmicks: components["schemas"]["TacticGimmick"][];
             /** Format: int32 */
@@ -862,6 +907,7 @@ export interface components {
             boss: components["schemas"]["TacticBoss"];
             /** Format: date-time */
             createdAt: string;
+            exTags: components["schemas"]["StudentExTag"][];
             forkedFrom?: components["schemas"]["TacticForkedFrom"] | null;
             gimmicks: components["schemas"]["TacticGimmick"][];
             hidden: boolean;
@@ -888,6 +934,8 @@ export interface components {
             jpDisplay?: string | null;
         };
         TacticStudent: {
+            /** @enum {string} */
+            attackType: "explosion" | "pierce" | "mystic" | "sonic";
             /** Format: int32 */
             formNo?: number | null;
             /** Format: int32 */

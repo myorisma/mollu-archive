@@ -19,6 +19,7 @@ const REASONS: Record<TacticReason, string> = {
   // What the document points at.
   unknownStudent: '없는 학생입니다. 다른 학생을 골라 주세요.',
   unknownGimmick: '없는 기믹입니다. 블록을 지우거나 다른 기믹을 골라 주세요.',
+  unknownExTag: '이 학생의 EX 단계 태그가 아닙니다. 블록을 지우거나 다른 태그를 골라 주세요.',
   gimmickOfOtherBoss: '다른 보스의 기믹입니다. 블록을 지우거나 이 보스의 기믹을 골라 주세요.',
   // The composition rules (spec 6.5; plan 3.5).
   startSkillNotMember: '파티에 없는 학생이 시작 스킬에 있습니다. 시작 스킬에서 빼 주세요.',
@@ -49,6 +50,7 @@ const REASONS: Record<TacticReason, string> = {
   invalidText: '쓸 수 없는 글자가 있습니다. 보이지 않는 글자나 줄바꿈을 지워 주세요.',
   numberOutOfRange:
     '받을 수 없는 숫자입니다. 0 이상인지, 소수점 아래가 세 자리 이하인지 확인해 주세요.',
+  noUniqueItem: '애용품이 없는 학생입니다. 애용품 칸을 비워 주세요.',
   // Ids and the body's shape: the editor makes these, so a refusal means a screen that is out of date.
   invalidId: '카드나 블록의 ID가 잘못됐습니다. 화면을 새로 고친 뒤 다시 저장해 주세요.',
   duplicateId: '같은 ID가 두 번 있습니다. 화면을 새로 고친 뒤 다시 저장해 주세요.',
@@ -114,7 +116,7 @@ export type EditorField =
       party: number;
       stepId: string;
       blockId: string;
-      field: 'id' | 'studentId' | 'gimmickId' | 'label' | 'variant' | 'target';
+      field: 'id' | 'studentId' | 'exTagId' | 'gimmickId' | 'label' | 'variant' | 'target';
     };
 
 const COVER_FIELDS = new Set([
@@ -130,7 +132,15 @@ const BOSS_FIELDS = new Set(['bossKey', 'content', 'terrain', 'armorType', 'diff
 const PARTY_FIELDS = new Set(['name', 'members', 'startHp', 'steps']);
 const MEMBER_FIELDS = new Set(['studentId', 'assist', 'slot', 'spec']);
 const STEP_FIELDS = new Set(['id', 'label', 'timing', 'memo', 'blocks']);
-const BLOCK_FIELDS = new Set(['id', 'studentId', 'gimmickId', 'label', 'variant', 'target']);
+const BLOCK_FIELDS = new Set([
+  'id',
+  'studentId',
+  'exTagId',
+  'gimmickId',
+  'label',
+  'variant',
+  'target',
+]);
 
 /** A JSON Pointer's tokens (RFC 6901), or null when it does not start with "/". */
 function tokens(pointer: string): string[] | null {

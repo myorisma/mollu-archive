@@ -13,6 +13,7 @@ const REASONS: Record<TacticReason, true> = {
   unsupportedSchemaVersion: true,
   unknownStudent: true,
   unknownGimmick: true,
+  unknownExTag: true,
   gimmickOfOtherBoss: true,
   startSkillNotMember: true,
   multipleAssists: true,
@@ -35,6 +36,7 @@ const REASONS: Record<TacticReason, true> = {
   invalidVideoUrl: true,
   invalidText: true,
   numberOutOfRange: true,
+  noUniqueItem: true,
   invalidId: true,
   duplicateId: true,
   unknownProperty: true,
@@ -178,6 +180,11 @@ describe('pathToField', () => {
       'unknownGimmick',
       '/tactic/document/parties/0/steps/1/blocks/0/gimmickId',
       { area: 'block', party: 0, stepId: 's2', blockId: 'b3', field: 'gimmickId' },
+    ],
+    [
+      'unknownExTag',
+      '/tactic/document/parties/0/steps/0/blocks/1/exTagId',
+      { area: 'block', party: 0, stepId: 's1', blockId: 'b2', field: 'exTagId' },
     ],
     [
       'gimmickOfOtherBoss',

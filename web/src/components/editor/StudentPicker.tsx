@@ -1,4 +1,12 @@
-import { type KeyboardEvent, type RefObject, useEffect, useId, useState } from 'react';
+import {
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useId,
+  useState,
+} from 'react';
 import type { Student } from '../../api';
 import type { NamedStudent } from '../../tactic/names';
 import {
@@ -13,10 +21,11 @@ import { StudentFace, useFace } from '../StudentFace';
 import { StudentName } from '../StudentName';
 
 /**
- * A student the picker offers: why it cannot be picked when it cannot, and whether it is picked
- * now (the list's pickers, drawn as `aria-selected`).
+ * A student the picker offers: why it cannot be picked when it cannot ([off]: the row is off),
+ * whether it is picked now (the list's pickers, drawn as `aria-selected`), and a reason that one
+ * of the row's actions is off while another is on ([note]: the row stays on, the reason shows).
  */
-export type PickChoice = { student: Student; off?: string; pressed?: boolean };
+export type PickChoice = { student: Student; off?: string; pressed?: boolean; note?: string };
 
 /** The hint before a name is typed (direction.md 5.8 "입력 전", 22절 "입력 전 안내"). */
 export const SEARCH_HINT = '이름, 별칭, 초성으로 찾습니다. 예: 시로코, 수시노, ㅅㄹㅋ';
@@ -32,23 +41,158 @@ function statusText(query: string, found: number): string {
 }
 
 /**
- * The student picker (plan step 8, section 4.8; direction.md 5.8 "학생 고르기 창(검색)"): a modal
- * that lists no one until a name is typed, then the matching students as 44px rows, the face, the
- * name and at the row's end its state ("넣기"/"고르기", "✓ 고름", or why it cannot be picked).
- * [choices] is already the list the place may take (rules.ts leaves out who may not be there);
- * [toNamed] gives each the editor's name, which the search matches (studentSearch.ts) together
- * with the student's aliases; a row found by an alias only says which one ("별칭 수시노").
+ * The search of a student picker (direction.md 5.8 "학생 고르기 창(검색)"), shared by the picker
+ * window below and the editor's student add panel (plan 3.2c): the search box, the status line
+ * and the found students as 44px rows, no one until a name is typed. [choices] is already the
+ * list the place may take; [toNamed] gives each the editor's name, which the search matches
+ * (studentSearch.ts) together with the student's aliases; a row found by an alias only says which
+ * one ("별칭 수시노"). The caller keeps the [query].
  *
  * The search box is a combobox and the rows a listbox: the focus stays in the box, the arrows move
  * the active row (`aria-activedescendant`, stopping at the ends), a new query makes the first row
- * active, and Enter presses it. The caller closes the window on a pick when one pick is all (a
- * party place); the list's pickers (direction.md 5.9) stay open with the query kept, show
+ * active, and Enter presses it ([onPress]). [onKeys] sees a key first and returns true when it
+ * took it (the add panel's Shift+Enter and target keys). [rowEnd] draws the end of a row that is
+ * on, in place of the state word; [optionHint] describes every option (`aria-describedby`).
+ */
+export function StudentSearch<C extends PickChoice>({
+  choices,
+  toNamed,
+  query,
+  onQuery,
+  onPress,
+  onKeys,
+  many = false,
+  pickedWord = '고름',
+  rowEnd,
+  optionHint,
+  focusKey,
+}: {
+  choices: readonly C[];
+  toNamed: (student: Student) => NamedStudent;
+  query: string;
+  onQuery: (query: string) => void;
+  onPress: (choice: C) => void;
+  onKeys?: (event: KeyboardEvent<HTMLInputElement>, active: C | null) => boolean;
+  many?: boolean;
+  pickedWord?: string;
+  rowEnd?: (choice: C, active: boolean) => ReactNode;
+  optionHint?: string;
+  focusKey?: string;
+}) {
+  // The active row of a query: a new query starts at its first row.
+  const [active, setActive] = useState({ query, at: 0 });
+  const searchId = useId();
+  const statusId = useId();
+  const listId = useId();
+
+  const searchable = (student: Student): Searchable => ({
+    name: toNamed(student).name,
+    aliases: student.aliases,
+  });
+  const found = searchStudents(choices, query, (each) => searchable(each.student));
+  const shown = found.slice(0, SEARCH_LIMIT);
+  const at = active.query === query ? active.at : 0;
+  const current = shown.length === 0 ? -1 : Math.min(at, shown.length - 1);
+  const optionId = (student: Student) => `${listId}-${student.id}`;
+  const activeId = current < 0 ? undefined : optionId(shown[current].student);
+
+  // The active row stays in sight as the arrows move it (jsdom has no scrollIntoView).
+  useEffect(() => {
+    if (activeId) document.getElementById(activeId)?.scrollIntoView?.({ block: 'nearest' });
+  }, [activeId]);
+
+  function press(choice: C) {
+    if (!choice.off) onPress(choice);
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    // A key that ends a Hangul syllable belongs to the input method; some browsers send the Enter
+    // again once the syllable is done, and that one presses the row.
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+    if (onKeys?.(event, current < 0 ? null : shown[current])) return;
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (current < 0) return;
+      const step = event.key === 'ArrowDown' ? 1 : -1;
+      setActive({ query, at: Math.max(0, Math.min(shown.length - 1, current + step)) });
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      if (current >= 0) press(shown[current]);
+    }
+  }
+
+  return (
+    <>
+      <div className="field picker-search">
+        <label htmlFor={searchId}>이름으로 찾기</label>
+        <input
+          className="picker-search-input"
+          id={searchId}
+          type="text"
+          role="combobox"
+          autoComplete="off"
+          spellCheck={false}
+          data-focus={focusKey}
+          aria-autocomplete="list"
+          aria-controls={listId}
+          aria-expanded={shown.length > 0}
+          aria-activedescendant={activeId}
+          aria-describedby={statusId}
+          value={query}
+          onChange={(event) => onQuery(event.target.value)}
+          onKeyDown={onKeyDown}
+        />
+      </div>
+      <p id={statusId} className="hint picker-status" aria-live="polite">
+        {statusText(query, found.length)}
+      </p>
+      <div
+        id={listId}
+        className="picker-rows"
+        role="listbox"
+        aria-label="찾은 학생"
+        aria-multiselectable={many || undefined}
+        hidden={shown.length === 0}
+      >
+        {shown.map((each, index) => (
+          <PickRow
+            key={each.student.id}
+            id={optionId(each.student)}
+            student={toNamed(each.student)}
+            choice={each}
+            alias={matchedAlias(searchable(each.student), query)}
+            active={index === current}
+            describedBy={optionHint}
+            end={
+              rowEnd ? (
+                rowEnd(each, index === current)
+              ) : (
+                <span className="picker-row-state" aria-hidden="true">
+                  {each.pressed ? `✓ ${pickedWord}` : '편성'}
+                </span>
+              )
+            }
+            onPress={() => {
+              setActive({ query, at: index });
+              press(each);
+            }}
+          />
+        ))}
+      </div>
+    </>
+  );
+}
+
+/**
+ * The student picker window (plan step 8, section 4.8; direction.md 5.8 "학생 고르기 창(검색)"):
+ * a modal around [StudentSearch], each row with its state at its end ("편성", "✓ 고름", or why it
+ * cannot be picked). The editor's party board adds students in its own panel (plan 3.2c); the
+ * list's pickers (direction.md 5.9) use this window: they stay open with the query kept, show
  * [PickChoice.pressed] as selected, and [done] names the one primary button that closes them
  * ("다 골랐습니다") in place of "닫기". [many] marks a picker of several students: the row of the
- * picked ones above the box, `aria-multiselectable`, and "넣기"; [pickedWord] is what a picked row
- * says after "✓" ("고름", or "조력자" in the assist picker). [returnFocus] is the button that opened
- * it, which takes the focus back when it closes (WebKit does not focus a clicked
- * button).
+ * picked ones above the box and `aria-multiselectable`; [pickedWord] is what a picked row says
+ * after "✓" ("고름", or "조력자" in the assist picker). [returnFocus] is the button that opened
+ * it, which takes the focus back when it closes (WebKit does not focus a clicked button).
  */
 export function StudentPicker({
   title,
@@ -74,46 +218,8 @@ export function StudentPicker({
   returnFocus?: RefObject<HTMLElement | null>;
 }) {
   const [query, setQuery] = useState('');
-  const [active, setActive] = useState(0);
-  const searchId = useId();
-  const statusId = useId();
-  const listId = useId();
   const pickedLabelId = useId();
-
-  const searchable = (student: Student): Searchable => ({
-    name: toNamed(student).name,
-    aliases: student.aliases,
-  });
-  const found = searchStudents(choices, query, (each) => searchable(each.student));
-  const shown = found.slice(0, SEARCH_LIMIT);
-  const current = shown.length === 0 ? -1 : Math.min(active, shown.length - 1);
-  const optionId = (student: Student) => `${listId}-${student.id}`;
-  const activeId = current < 0 ? undefined : optionId(shown[current].student);
   const picked = many ? choices.filter((each) => each.pressed) : [];
-
-  // The active row stays in sight as the arrows move it (jsdom has no scrollIntoView).
-  useEffect(() => {
-    if (activeId) document.getElementById(activeId)?.scrollIntoView?.({ block: 'nearest' });
-  }, [activeId]);
-
-  function press(choice: PickChoice) {
-    if (!choice.off) onPick(choice.student);
-  }
-
-  function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    // A key that ends a Hangul syllable belongs to the input method; some browsers send the Enter
-    // again once the syllable is done, and that one presses the row.
-    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      event.preventDefault();
-      if (current < 0) return;
-      const step = event.key === 'ArrowDown' ? 1 : -1;
-      setActive(Math.max(0, Math.min(shown.length - 1, current + step)));
-    } else if (event.key === 'Enter') {
-      event.preventDefault();
-      if (current >= 0) press(shown[current]);
-    }
-  }
 
   return (
     <Dialog
@@ -135,9 +241,12 @@ export function StudentPicker({
               <li key={each.student.id}>
                 <PickedPill
                   student={toNamed(each.student)}
-                  onRemove={() => {
+                  onRemove={(event) => {
                     onPick(each.student);
-                    document.getElementById(searchId)?.focus();
+                    event.currentTarget
+                      .closest('dialog')
+                      ?.querySelector<HTMLElement>('.picker-search-input')
+                      ?.focus();
                   }}
                 />
               </li>
@@ -145,55 +254,24 @@ export function StudentPicker({
           </ul>
         </div>
       )}
-      <div className="field picker-search">
-        <label htmlFor={searchId}>이름으로 찾기</label>
-        <input
-          className="picker-search-input"
-          id={searchId}
-          type="text"
-          role="combobox"
-          autoComplete="off"
-          spellCheck={false}
-          aria-autocomplete="list"
-          aria-controls={listId}
-          aria-expanded={shown.length > 0}
-          aria-activedescendant={activeId}
-          aria-describedby={statusId}
-          value={query}
-          onChange={(event) => {
-            setQuery(event.target.value);
-            setActive(0);
-          }}
-          onKeyDown={onKeyDown}
-        />
-      </div>
-      <p id={statusId} className="hint picker-status" aria-live="polite">
-        {statusText(query, found.length)}
-      </p>
-      <div
-        id={listId}
-        className="picker-rows"
-        role="listbox"
-        aria-label="찾은 학생"
-        aria-multiselectable={many || undefined}
-        hidden={shown.length === 0}
-      >
-        {shown.map((each, at) => (
-          <PickRow
-            key={each.student.id}
-            id={optionId(each.student)}
-            student={toNamed(each.student)}
-            choice={each}
-            alias={matchedAlias(searchable(each.student), query)}
-            active={at === current}
-            stateWord={each.pressed ? `✓ ${pickedWord}` : many ? '넣기' : '고르기'}
-            onPress={() => {
-              setActive(at);
-              press(each);
-            }}
-          />
-        ))}
-      </div>
+      <StudentSearch
+        choices={choices}
+        toNamed={toNamed}
+        query={query}
+        onQuery={setQuery}
+        onPress={(choice) => onPick(choice.student)}
+        many={many}
+        pickedWord={pickedWord}
+        rowEnd={
+          many
+            ? undefined
+            : (choice) => (
+                <span className="picker-row-state" aria-hidden="true">
+                  {choice.pressed ? `✓ ${pickedWord}` : '고르기'}
+                </span>
+              )
+        }
+      />
       <p className="dialog-actions">
         <button type="button" className={done ? 'primary-button' : 'button'} onClick={onClose}>
           {done ?? '닫기'}
@@ -205,9 +283,11 @@ export function StudentPicker({
 
 /**
  * One found student (direction.md 5.8 "찾은 학생 줄"): an option of the listbox, the whole row one
- * place to press. The state pill is drawn for the eye; the row's `aria-selected` says it. A row
- * that cannot be picked is `aria-disabled` with its reason in its name. A row found by an alias
- * only shows it after the name (direction.md 22절), which also puts it in the row's name.
+ * place to press. The end of the row ([end]: the state word, or the add panel's buttons) is drawn
+ * for the eye; the row's `aria-selected` says the state. A row that cannot be picked is
+ * `aria-disabled` with its reason in its name; a reason that turns one action off ([PickChoice.note])
+ * is in its name too. A row found by an alias only shows it after the name (direction.md 22절),
+ * which also puts it in the row's name.
  */
 function PickRow({
   id,
@@ -215,7 +295,8 @@ function PickRow({
   choice,
   alias,
   active,
-  stateWord,
+  describedBy,
+  end,
   onPress,
 }: {
   id: string;
@@ -223,7 +304,8 @@ function PickRow({
   choice: PickChoice;
   alias: string | null;
   active: boolean;
-  stateWord: string;
+  describedBy?: string;
+  end: ReactNode;
   onPress: () => void;
 }) {
   const face = useFace(student.imageUrl);
@@ -232,8 +314,9 @@ function PickRow({
   if (choice.off) classes.push('is-off');
   if (choice.pressed) classes.push('is-picked');
   if (alias) classes.push('has-alias');
-  // The row is named by its own words, the state word left out (aria-hidden; aria-selected says
-  // it): "호시노(수영복) 별칭 수시노", "호시노(수영복) 이 파티에 있습니다.". Chromium puts a space
+  const why = choice.off ?? choice.note;
+  // The row is named by its own words, the end left out (aria-hidden; aria-selected says the
+  // state): "호시노(수영복) 별칭 수시노", "호시노(수영복) 이 파티에 있습니다.". Chromium puts a space
   // between the boxes. No aria-label: axe reads the visible text of a row with one, the state word
   // in, the boxes run together and a squeezed alias out, so no label matched it (WCAG 2.5.3).
   // No comma either: a hidden one is a block to Chromium and read " , ".
@@ -247,6 +330,7 @@ function PickRow({
       role="option"
       aria-selected={choice.pressed ?? false}
       aria-disabled={choice.off ? true : undefined}
+      aria-describedby={choice.off ? undefined : describedBy}
       tabIndex={-1}
       onMouseDown={(event) => event.preventDefault()}
       onClick={onPress}
@@ -264,19 +348,20 @@ function PickRow({
         fallback={face.src === null}
       />
       {alias && <span className="picker-row-alias">별칭 {alias}</span>}
-      {choice.off ? (
-        <span className="picker-row-why">{choice.off}</span>
-      ) : (
-        <span className="picker-row-state" aria-hidden="true">
-          {stateWord}
-        </span>
-      )}
+      {why && <span className="picker-row-why">{why}</span>}
+      {!choice.off && end}
     </div>
   );
 }
 
 /** A picked student above the search box (direction.md 5.8 "고른 학생 줄"): a press takes it out. */
-function PickedPill({ student, onRemove }: { student: NamedStudent; onRemove: () => void }) {
+function PickedPill({
+  student,
+  onRemove,
+}: {
+  student: NamedStudent;
+  onRemove: (event: MouseEvent<HTMLButtonElement>) => void;
+}) {
   const face = useFace(student.imageUrl);
   return (
     <button
@@ -285,7 +370,7 @@ function PickedPill({ student, onRemove }: { student: NamedStudent; onRemove: ()
       aria-label={`${student.label} 빼기`}
       onClick={onRemove}
     >
-      <StudentFace face={face} size={28} className="picker-picked-face" formNo={student.formNo} />
+      <StudentFace face={face} size={32} className="picker-picked-face" formNo={student.formNo} />
       <StudentName
         name={student.name}
         role={student.role}

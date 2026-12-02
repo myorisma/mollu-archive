@@ -142,7 +142,22 @@ class BaseDataApiTest : BaseDataDbTest() {
             .where(STUDENTS.ID.eq(91002))
             .execute()
 
+        // The party growth table: a unique item and the other form go out as they are.
+        dsl
+            .update(STUDENTS)
+            .set(STUDENTS.HAS_UNIQUE_ITEM, true)
+            .set(STUDENTS.LINKED_STUDENT_ID, 91004)
+            .where(STUDENTS.ID.eq(91003))
+            .execute()
+
         val students = getJson("/api/v1/students").get("students")
+        val withForms = students.single { it.get("id").asInt() == 91003 }
+        assertEquals(true, withForms.get("hasUniqueItem").booleanValue())
+        assertEquals(91004, withForms.get("linkedStudentId").intValue())
+        students.values().filter { it.get("id").asInt() != 91003 }.forEach {
+            assertEquals(false, it.get("hasUniqueItem").booleanValue(), "no unique item: $it")
+            assertTrue(it.has("linkedStudentId") && it.get("linkedStudentId").isNull, "null linkedStudentId: $it")
+        }
         assertEquals(2, students.single { it.get("id").asInt() == 91002 }.get("formNo").intValue())
         students.values().filter { it.get("id").asInt() != 91002 }.forEach {
             assertTrue(it.has("formNo") && it.get("formNo").isNull, "null formNo: $it")
@@ -387,7 +402,9 @@ class BaseDataApiTest : BaseDataDbTest() {
                     TacticSort.entries,
                 ).map { entries -> entries.map { it.code } } +
                 // The palette's gimmick categories (plan step 8, section 3.3).
-                listOf(GimmickCategory.entries.map { it.code })
+                listOf(GimmickCategory.entries.map { it.code }) +
+                // The EX step tags' badges and mode states (spec 6.2 "EX 단계 태그").
+                listOf(ExTagMark.entries, ExTagModeState.entries).map { entries -> entries.map { it.code } }
         val enums = enums(document)
         assertTrue(enums.isNotEmpty())
         enums.forEach { assertTrue(it.filterNotNull() in codeLists, "not a list of codes: $it") }

@@ -9,15 +9,16 @@ import {
   addParty,
   blockNeighbour,
   clearMember,
-  clearSpec,
   moveBlock,
   moveParty,
+  moveStartSkill,
   moveStep,
   newId,
   removeBlock,
   removeParty,
   removeStep,
   renameParty,
+  restoreMember,
   sameContent,
   setAssist,
   setBlockStudent,
@@ -26,13 +27,15 @@ import {
   setCustomLabel,
   setDividerLabel,
   setMember,
+  setMemberSpec,
   setMemo,
   setSpec,
+  setSpecValues,
   setStartHp,
   setStartSkills,
   setTarget,
   setTiming,
-  setVariant,
+  switchForm,
 } from './edit';
 
 // Plan step 8, section 7, test 7: each action of the editor, as a pure function.
@@ -243,9 +246,14 @@ describe('a block\'s neighbour, for "앞으로" and "뒤로"', () => {
 });
 
 describe('parties', () => {
-  it('are added empty at the end, up to the limit', () => {
+  it('are added empty at the end with their default name, up to the limit', () => {
     const added = addParty(content());
-    expect(added.document.parties[1]).toEqual({ members: [], startSkills: [], steps: [] });
+    expect(added.document.parties[1]).toEqual({
+      name: '파티2',
+      members: [],
+      startSkills: [],
+      steps: [],
+    });
 
     let full = content();
     while (full.document.parties.length < TACTIC_LIMITS.PARTIES) full = addParty(full);
@@ -254,7 +262,33 @@ describe('parties', () => {
 
   it('take their steps and blocks with them when removed', () => {
     const removed = removeParty(addParty(content()), 0);
-    expect(removed.document.parties).toEqual([{ members: [], startSkills: [], steps: [] }]);
+    expect(removed.document.parties).toEqual([
+      { name: '파티1', members: [], startSkills: [], steps: [] },
+    ]);
+  });
+
+  // Plan 3.2d: only a default name nobody changed follows its party's new place.
+  const named = (...names: (string | undefined)[]) => {
+    let next: TacticContent = { ...content(), document: { ...content().document, parties: [] } };
+    for (const name of names) {
+      next = addParty(next);
+      next = renameParty(next, next.document.parties.length - 1, name ?? '');
+    }
+    return next;
+  };
+  const names = (next: TacticContent) => next.document.parties.map((party) => party.name ?? null);
+
+  it('renumber the default names behind a removed one, and keep the changed ones', () => {
+    const three = named('파티1', '파티2', '파티3', '보스 앞', '파티9');
+    expect(names(removeParty(three, 1))).toEqual(['파티1', '파티2', '보스 앞', '파티9']);
+    expect(names(removeParty(three, 0))).toEqual(['파티1', '파티2', '보스 앞', '파티9']);
+    expect(names(removeParty(named('파티1', undefined, '파티3'), 0))).toEqual([null, '파티2']);
+  });
+
+  it('renumber the default names of moved parties', () => {
+    const three = named('파티1', '보스 앞', '파티3');
+    expect(names(moveParty(three, 2, 0))).toEqual(['파티1', '파티2', '보스 앞']);
+    expect(names(moveParty(three, 0, 1))).toEqual(['보스 앞', '파티2', '파티3']);
   });
 
   it('lose the name when it is emptied', () => {
@@ -299,6 +333,36 @@ describe('members', () => {
     expect(firstParty(setMember(content(), 0, 'special1', 20002)).startSkills).toEqual([10001]);
     // Their blocks stay: the server decides on save.
     expect(card(cleared, 's1')).toEqual(card(content(), 's1'));
+  });
+
+  it('come back to their slot with their spec and the start order they left', () => {
+    const before = content();
+    const [gone] = firstParty(before).members;
+    const cleared = clearMember(before, 0, 'striker1');
+    const back = restoreMember(cleared, 0, gone, firstParty(before).startSkills);
+    expect(firstParty(back).members).toEqual(firstParty(before).members);
+    expect(firstParty(back).startSkills).toEqual([10001, 20001]);
+    // A slot filled meanwhile is not taken.
+    const taken = setMember(cleared, 0, 'striker1', 9001);
+    expect(restoreMember(taken, 0, gone, [10001, 20001])).toBe(taken);
+  });
+
+  it('turn into their other form in place, the spec, the assist and the start skill kept', () => {
+    const before = content();
+    const switched = switchForm(before, 0, 'striker1', 10002);
+    const [member] = firstParty(switched).members;
+    expect(member).toEqual({ ...firstParty(before).members[0], studentId: 10002 });
+    expect(firstParty(switched).startSkills).toEqual([10002, 20001]);
+    expect(switchForm(before, 0, 'striker4', 10002)).toBe(before);
+    expect(switchForm(before, 0, 'striker1', 10001)).toBe(before);
+  });
+
+  it('move in the start order, and stay at a place out of it', () => {
+    const three = setStartSkills(content(), 0, [10001, 20001, 9001]);
+    expect(firstParty(moveStartSkill(three, 0, 0, 2)).startSkills).toEqual([20001, 9001, 10001]);
+    expect(firstParty(moveStartSkill(three, 0, 2, 0)).startSkills).toEqual([9001, 10001, 20001]);
+    expect(moveStartSkill(three, 0, 0, 3)).toBe(three);
+    expect(moveStartSkill(three, 0, 1, 1)).toBe(three);
   });
 
   it('start in the order of the five slots, no more than five', () => {
@@ -401,10 +465,14 @@ describe('blocks', () => {
     expect(addBlock(full, 0, 's1', { type: 'custom', label: 'x' })).toBe(full);
   });
 
-  it('change their student, target, variant and text', () => {
-    let edited = setBlockStudent(content(), 0, 's1', 'b1', 10001);
+  it('change their student, target and text, and keep a stored variant', () => {
+    // No tool writes a variant any more (direction.md 4.2); one already stored stays (spec 6.3).
+    const stored = structuredClone(content());
+    const first = card(stored, 's1').blocks[0];
+    if (first.type !== 'ex') throw new Error('b1 is not an EX');
+    first.variant = '카드 변형';
+    let edited = setBlockStudent(stored, 0, 's1', 'b1', 10001);
     edited = setTarget(edited, 0, 's1', 'b1', { kind: 'boss' });
-    edited = setVariant(edited, 0, 's1', 'b1', '카드 변형');
     edited = setCustomLabel(edited, 0, 's4', 'b5', '바뀐 글');
     expect(card(edited, 's1').blocks[0]).toEqual({
       type: 'ex',
@@ -415,10 +483,46 @@ describe('blocks', () => {
     });
     expect(card(edited, 's4').blocks[0]).toEqual({ type: 'custom', id: 'b5', label: '바뀐 글' });
 
-    const cleared = setVariant(setTarget(edited, 0, 's1', 'b1', null), 0, 's1', 'b1', '');
-    expect(card(cleared, 's1').blocks[0]).toEqual({ type: 'ex', id: 'b1', studentId: 10001 });
+    const cleared = setTarget(edited, 0, 's1', 'b1', null);
+    expect(card(cleared, 's1').blocks[0]).toEqual({
+      type: 'ex',
+      id: 'b1',
+      studentId: 10001,
+      variant: '카드 변형',
+    });
     // A gimmick block has no student or target.
     expect(setTarget(content(), 0, 's2', 'b3', { kind: 'boss' })).toEqual(content());
+  });
+
+  // Spec 6.3 "사본 블록": a copy goes in, takes a target and goes out as a skill block does.
+  it('take a copy like the other skill blocks', () => {
+    let edited = addBlock(content(), 0, 's2', { type: 'copy', studentId: 10001 }, 'c1');
+    expect(card(edited, 's2').blocks.at(-1)).toEqual({ type: 'copy', id: 'c1', studentId: 10001 });
+    edited = setTarget(edited, 0, 's2', 'c1', { kind: 'student', studentId: 20001 });
+    edited = setBlockStudent(edited, 0, 's2', 'c1', 20001);
+    expect(card(edited, 's2').blocks.at(-1)).toEqual({
+      type: 'copy',
+      id: 'c1',
+      studentId: 20001,
+      target: { kind: 'student', studentId: 20001 },
+    });
+    edited = setTarget(edited, 0, 's2', 'c1', null);
+    expect(card(edited, 's2').blocks.at(-1)).toEqual({ type: 'copy', id: 'c1', studentId: 20001 });
+    expect(blockIds(removeBlock(edited, 0, 's2', 'c1'), 's2')).toEqual(blockIds(content(), 's2'));
+  });
+
+  // Spec 6.5 2: a step tag is its student's, so another student's block has none.
+  it('drop an EX step tag when the student changes, and keep it when not', () => {
+    let edited = addBlock(content(), 0, 's2', { type: 'ex', studentId: 10001, exTagId: 701 }, 't1');
+    edited = setBlockStudent(edited, 0, 's2', 't1', 10001);
+    expect(card(edited, 's2').blocks.at(-1)).toEqual({
+      type: 'ex',
+      id: 't1',
+      studentId: 10001,
+      exTagId: 701,
+    });
+    edited = setBlockStudent(edited, 0, 's2', 't1', 20001);
+    expect(card(edited, 's2').blocks.at(-1)).toEqual({ type: 'ex', id: 't1', studentId: 20001 });
   });
 
   it('go one by one', () => {
@@ -556,12 +660,36 @@ describe('a member’s spec', () => {
     expect(setSpec(before, 0, 'striker1', 'star', 5)).toBe(before);
     expect(setSpec(before, 0, 'striker1', 'bondRank', null)).toBe(before);
     expect(setSpec(before, 0, 'striker2', 'star', 5)).toBe(before);
-    expect(clearSpec(before, 0, 'special1')).toBe(before);
+    expect(setMemberSpec(before, 0, 'special1', null)).toBe(before);
   });
 
-  it('goes whole with clearSpec, and with the student', () => {
-    expect('spec' in firstParty(clearSpec(content(), 0, 'striker1')).members[0]).toBe(false);
+  it('goes whole with setMemberSpec, and with the student', () => {
+    expect('spec' in firstParty(setMemberSpec(content(), 0, 'striker1', null)).members[0]).toBe(
+      false,
+    );
     expect('spec' in firstParty(setMember(content(), 0, 'striker1', 9001)).members[0]).toBe(false);
+  });
+});
+
+describe('a whole spec', () => {
+  const special = (edited: TacticContent) => firstParty(edited).members[1];
+
+  it('puts several values in their order, the equipment from the front', () => {
+    const next = setSpecValues(content(), 0, 'special1', [
+      ['equipmentTiers.0', 9],
+      ['equipmentTiers.1', 8],
+      ['level', 90],
+    ]);
+    expect(special(next).spec).toEqual({ equipmentTiers: [9, 8], level: 90 });
+  });
+
+  it('replaces the spec, drops an empty one, and gives the same content for the same', () => {
+    const before = content();
+    const spec = firstParty(before).members[0].spec;
+    expect(setMemberSpec(before, 0, 'striker1', structuredClone(spec))).toBe(before);
+    expect(special(setMemberSpec(before, 0, 'special1', { level: 1 })).spec).toEqual({ level: 1 });
+    expect('spec' in firstParty(setMemberSpec(before, 0, 'striker1', {})).members[0]).toBe(false);
+    expect('spec' in firstParty(setMemberSpec(before, 0, 'striker1', null)).members[0]).toBe(false);
   });
 });
 

@@ -37,7 +37,7 @@ export function PickChip({
           if (!off) onPick();
         }}
       >
-        <StudentFace face={face} size={28} className="student-chip-image" formNo={student.formNo} />
+        <StudentFace face={face} size={32} className="student-chip-image" formNo={student.formNo} />
         <StudentName
           name={student.name}
           role={student.role}

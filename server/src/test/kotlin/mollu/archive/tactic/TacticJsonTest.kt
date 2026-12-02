@@ -1,6 +1,7 @@
 package mollu.archive.tactic
 
 import mollu.archive.basedata.ArmorType
+import mollu.archive.basedata.AttackType
 import mollu.archive.basedata.Content
 import mollu.archive.basedata.Difficulty
 import mollu.archive.basedata.Terrain
@@ -62,7 +63,7 @@ class TacticJsonTest {
                 Slot.STRIKER1,
                 10001,
                 false,
-                MemberSpec(5, 3, null, SkillLevels(5, 10, null, null), null, null, null, null),
+                MemberSpec(null, 5, 3, null, SkillLevels(5, 10, null, null), null, null, null, null),
             ),
             party.members[0],
         )
@@ -73,14 +74,14 @@ class TacticJsonTest {
         val first = assertIs<Step.Card>(party.steps[0])
         assertEquals("s1", first.id)
         assertEquals(Timing.Cost(BigDecimal("6.5")), first.timing)
-        assertEquals(Block.Ex("b1", 20001, null, Target.Student(10001)), first.blocks[0])
-        assertEquals(Block.Ex("b2", 10001, null, Target.Boss), first.blocks[1])
+        assertEquals(Block.Ex("b1", 20001, null, Target.Student(10001), null), first.blocks[0])
+        assertEquals(Block.Ex("b2", 10001, null, Target.Boss, null), first.blocks[1])
         assertEquals("치명타가 안 뜨면 다시 시작", first.memo)
 
         val second = assertIs<Step.Card>(party.steps[1])
         assertEquals(Timing.TimeRemaining("03:30.000"), second.timing)
         assertEquals(Block.Gimmick("b3", 31), second.blocks[0])
-        assertEquals(Block.Ex("b4", 10001, null, Target.Gimmick(32)), second.blocks[1])
+        assertEquals(Block.Ex("b4", 10001, null, Target.Gimmick(32), null), second.blocks[1])
         assertNull(second.memo)
 
         assertEquals(Step.Divider("s3", "2페이즈"), party.steps[2])
@@ -88,7 +89,7 @@ class TacticJsonTest {
         val fourth = assertIs<Step.Card>(party.steps[3])
         assertSame(Timing.None, fourth.timing)
         assertEquals(Block.Custom("b5", "목록에 없는 기믹"), fourth.blocks[0])
-        assertEquals(Block.Ex("b6", 10001, "변형 이름", Target.Custom("좌 컨트롤러")), fourth.blocks[1])
+        assertEquals(Block.Ex("b6", 10001, "변형 이름", Target.Custom("좌 컨트롤러"), null), fourth.blocks[1])
     }
 
     @Test
@@ -98,6 +99,96 @@ class TacticJsonTest {
     }
 
     // ---- the settings themselves ----
+
+    /** Spec 6.3 "사본 블록": the same shape as a skill block, without `variant`. */
+    @Test
+    fun `a copy block reads and writes back the same`() {
+        val json =
+            doc(
+                steps =
+                    card(
+                        """{"type":"copy","id":"b1","studentId":10001,"target":{"kind":"boss"}},""" +
+                            """{"type":"copy","id":"b2","studentId":20001}""",
+                    ),
+            )
+        val card = assertIs<Step.Card>(mapper.readValue(json, TacticDocument::class.java).parties[0].steps[0])
+        assertEquals(listOf(Block.Copy("b1", 10001, Target.Boss), Block.Copy("b2", 20001, null)), card.blocks)
+        val written = mapper.writeValueAsString(mapper.readValue(json, TacticDocument::class.java))
+        assertEquals(mapper.readTree(json), mapper.readTree(written))
+    }
+
+    @TestFactory
+    fun `a copy block has no variant and still needs its student`(): List<DynamicTest> =
+        cases(
+            Case(
+                "a variant on a copy",
+                doc(steps = card("""{"type":"copy","id":"b1","studentId":10001,"variant":"x"}""")),
+                UNKNOWN_PROPERTY,
+                "$BLOCK_PATH/variant",
+            ),
+            Case(
+                "a copy without its student",
+                doc(steps = card("""{"type":"copy","id":"b1"}""")),
+                INVALID,
+                "$BLOCK_PATH/studentId",
+            ),
+            Case(
+                "a copy in another case",
+                doc(steps = card("""{"type":"Copy","id":"b1","studentId":10001}""")),
+                UNKNOWN_KIND,
+                BLOCK_PATH,
+            ),
+        )
+
+    /** Spec 6.3 "EX 단계 태그": an `ex` block may name a tag; without one it is a plain EX. */
+    @Test
+    fun `an EX block's tag reads and writes back the same`() {
+        val json =
+            doc(
+                steps =
+                    card(
+                        """{"type":"ex","id":"b1","studentId":10111,"target":{"kind":"boss"},"exTagId":12},""" +
+                            """{"type":"ex","id":"b2","studentId":10111}""",
+                    ),
+            )
+        val card = assertIs<Step.Card>(mapper.readValue(json, TacticDocument::class.java).parties[0].steps[0])
+        assertEquals(
+            listOf(Block.Ex("b1", 10111, null, Target.Boss, 12), Block.Ex("b2", 10111, null, null, null)),
+            card.blocks,
+        )
+        val written = mapper.writeValueAsString(mapper.readValue(json, TacticDocument::class.java))
+        assertEquals(mapper.readTree(json), mapper.readTree(written))
+        assertFalse("exTagId" in written.substringAfter("\"b2\""), "no tag, no property")
+    }
+
+    @TestFactory
+    fun `only an EX block takes a tag, and only as a whole number`(): List<DynamicTest> =
+        cases(
+            Case(
+                "a tag on a basic skill",
+                doc(steps = card("""{"type":"basic","id":"b1","studentId":10001,"exTagId":12}""")),
+                UNKNOWN_PROPERTY,
+                "$BLOCK_PATH/exTagId",
+            ),
+            Case(
+                "a tag on a copy",
+                doc(steps = card("""{"type":"copy","id":"b1","studentId":10001,"exTagId":12}""")),
+                UNKNOWN_PROPERTY,
+                "$BLOCK_PATH/exTagId",
+            ),
+            Case(
+                "12.5 as a tag",
+                doc(steps = card("""{"type":"ex","id":"b1","studentId":10001,"exTagId":12.5}""")),
+                INVALID,
+                "$BLOCK_PATH/exTagId",
+            ),
+            Case(
+                "a tag as text",
+                doc(steps = card("""{"type":"ex","id":"b1","studentId":10001,"exTagId":"12"}""")),
+                INVALID,
+                "$BLOCK_PATH/exTagId",
+            ),
+        )
 
     @Test
     fun `the strict settings are on`() {
@@ -415,6 +506,12 @@ class TacticJsonTest {
                 "$BLOCK_PATH/extra",
             ),
             Case(
+                "copy block",
+                doc(steps = card("""{"type":"copy","id":"b1","studentId":1$x}""")),
+                UNKNOWN_PROPERTY,
+                "$BLOCK_PATH/extra",
+            ),
+            Case(
                 "gimmick block",
                 doc(steps = card("""{"type":"gimmick","id":"b1","gimmickId":1$x}""")),
                 UNKNOWN_PROPERTY,
@@ -570,6 +667,7 @@ class TacticJsonTest {
                                     10001,
                                     false,
                                     MemberSpec(
+                                        level = null,
                                         star = null,
                                         weaponStar = null,
                                         weaponLevel = null,
@@ -589,7 +687,10 @@ class TacticJsonTest {
                                 Step.Card(
                                     "s1",
                                     Timing.None,
-                                    listOf(Block.Ex("b1", 10001, null, null), Block.Basic("b2", 10001, null, null)),
+                                    listOf(
+                                        Block.Ex("b1", 10001, null, null, null),
+                                        Block.Basic("b2", 10001, null, null),
+                                    ),
                                     null,
                                 ),
                             ),
@@ -621,6 +722,7 @@ class TacticJsonTest {
                 visibility = Visibility.PRIVATE,
                 hidden = false,
                 tactic = content(),
+                exTags = emptyList(),
                 draft = null,
                 draftSavedAt = null,
             )
@@ -653,12 +755,13 @@ class TacticJsonTest {
                 bookmarked = false,
                 tactic = content(),
                 gimmicks = listOf(TacticGimmick(31, "그로기", false, arrowBefore = true)),
+                exTags = emptyList(),
                 boss = TacticBoss("binah", "비나", ArmorType.HEAVY, null),
                 season = null,
                 students =
                     listOf(
-                        TacticStudent(10001, "호시노", null, null, formNo = null),
-                        TacticStudent(10002, "호시노(무장)", null, null, formNo = 2),
+                        TacticStudent(10001, "호시노", null, null, formNo = null, AttackType.PIERCE),
+                        TacticStudent(10002, "호시노(무장)", null, null, formNo = 2, AttackType.EXPLOSION),
                     ),
                 createdAt = at,
                 updatedAt = at,
@@ -687,6 +790,8 @@ class TacticJsonTest {
         // Null without a form number, like imageUrl (plan step 8, section 3.6).
         assertTrue(tree["students"][0].has("formNo") && tree["students"][0]["formNo"].isNull)
         assertEquals(2, tree["students"][1]["formNo"].intValue())
+        // The card's color, as the code `GET /students` writes (plan 3.2b).
+        assertEquals("explosion", tree["students"][1]["attackType"].stringValue())
     }
 
     @Test

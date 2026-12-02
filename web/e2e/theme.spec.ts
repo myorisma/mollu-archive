@@ -780,7 +780,22 @@ async function drawnFonts(page: Page, selector: string): Promise<PlatformFont[][
   }
 }
 
-type DomNode = { nodeId: number; children?: DomNode[]; pseudoElements?: DomNode[] };
+type DomNode = {
+  nodeId: number;
+  attributes?: string[];
+  children?: DomNode[];
+  pseudoElements?: DomNode[];
+};
+
+/**
+ * The one pseudo-element allowed a letter: the zero-width space before a name's bracketed variant,
+ * the place the line may break (styles.css, .student-name-variant). It draws nothing.
+ */
+function drawsBreakOnly(node: DomNode): boolean {
+  const at = node.attributes ?? [];
+  const classes = at[at.indexOf('class') + 1] ?? '';
+  return at.includes('class') && classes.split(' ').includes('student-name-variant');
+}
 
 /**
  * The letters the pseudo-elements (::before, ::after) inside [selector] draw, by font, read like
@@ -802,7 +817,9 @@ async function pseudoElementGlyphs(page: Page, selector: string): Promise<Record
     index(root);
     const pseudo: number[] = [];
     const collect = (node: DomNode) => {
-      for (const each of node.pseudoElements ?? []) pseudo.push(each.nodeId);
+      if (!drawsBreakOnly(node)) {
+        for (const each of node.pseudoElements ?? []) pseudo.push(each.nodeId);
+      }
       for (const child of node.children ?? []) collect(child);
     };
     for (const nodeId of nodeIds) {
@@ -1137,6 +1154,15 @@ test('in forced colors the pressed card and the chosen tab keep an edge, and an 
   expect(edges.chosenTab.style, 'the chosen tab').toBe('solid');
   expect(edges.chosenTab.width, 'the chosen tab').toBe('2px');
   expect(edges.otherTab.style, 'an unchosen tab').toBe('none');
+
+  // Outside forced colors the sky band alone shows the chosen tab: no line, and the same height.
+  await page.emulateMedia({ forcedColors: 'none' });
+  const plain = await edgesOf(page);
+  expect(plain.chosenTab.style, 'the chosen tab outside forced colors').toBe('none');
+  const heights = await page
+    .locator('.party-tab')
+    .evaluateAll((tabs) => tabs.map((tab) => tab.getBoundingClientRect().height));
+  expect(new Set(heights).size, 'the tabs are as high as each other').toBe(1);
 });
 
 /** The WCAG 2.2 A and AA rules of axe-core (spec 7): not its best practices, AAA or experiments. */

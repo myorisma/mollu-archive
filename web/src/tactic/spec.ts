@@ -2,12 +2,13 @@ import type { MemberSpec } from '../api';
 import { TACTIC_LIMITS } from './limits';
 
 // A member's spec (spec 6.3, plan step 9, sections 4.5 and 4.6): the places a value can be at, and
-// how the read screen writes them. The editor's window, the checks and the read screen name a value
-// by the same path, which is also the end of the server's pointer to it.
+// how the read screen writes them. The editor's growth table, the checks and the read screen name a
+// value by the same path, which is also the end of the server's pointer to it.
 
 export type SpecPath =
   | 'star'
   | 'weaponStar'
+  | 'level'
   | 'weaponLevel'
   | 'skills.ex'
   | 'skills.basic'
@@ -30,15 +31,16 @@ export const EQUIPMENT_PATHS = (
   ['equipmentTiers.0', 'equipmentTiers.1', 'equipmentTiers.2'] as const
 ).slice(0, TACTIC_LIMITS.EQUIPMENT_TIERS);
 
-/** Every place, in the window's order. */
+/** Every place, in the growth table's order (direction.md 5.8 "성장 표"). */
 export const SPEC_PATHS: readonly SpecPath[] = [
   'star',
   'weaponStar',
+  'level',
   'weaponLevel',
+  'bondRank',
   ...SKILL_KEYS.map((key) => `skills.${key}` as const),
   ...EQUIPMENT_PATHS,
   'uniqueItemTier',
-  'bondRank',
   ...POTENTIAL_KEYS.map((key) => `potential.${key}` as const),
 ];
 
@@ -79,6 +81,7 @@ export function specSummary(
 
 /** One row of the spec table: each column's words, or null for an empty one. */
 export type SpecRow = {
+  level: string | null;
   star: string | null;
   weapon: string | null;
   skills: string | null;
@@ -104,6 +107,7 @@ export function specRow(spec: MemberSpec | null | undefined): SpecRow {
   ].filter((part) => part !== null);
   const equipment = (spec?.equipmentTiers ?? []).map((tier) => `T${tier}`);
   return {
+    level: written(at('level'), String),
     star: written(at('star'), (value) => `${value}성`),
     weapon: weapon.length === 0 ? null : weapon.join(' '),
     skills: grouped(SKILL_KEYS.map((key) => at(`skills.${key}`))),
@@ -112,4 +116,31 @@ export function specRow(spec: MemberSpec | null | undefined): SpecRow {
     bond: written(at('bondRank'), String),
     potential: grouped(POTENTIAL_KEYS.map((key) => at(`potential.${key}`))),
   };
+}
+
+/**
+ * "퍼펙트" (plan 3.4, direction.md 5.8 "성장 표"): [spec] with the highest values written over the
+ * old ones. The bond and the potential stay as they are, and the unique item goes in only for a
+ * student who has one. The values are the ceilings of limits.ts, so they follow the game's.
+ */
+export function perfectSpec(
+  spec: MemberSpec | null | undefined,
+  hasUniqueItem: boolean,
+): MemberSpec {
+  const next: MemberSpec = {
+    ...spec,
+    level: TACTIC_LIMITS.LEVEL_MAX,
+    star: TACTIC_LIMITS.STAR_MAX,
+    weaponStar: TACTIC_LIMITS.WEAPON_STAR_MAX,
+    weaponLevel: TACTIC_LIMITS.WEAPON_LEVEL_MAX,
+    skills: {
+      ex: TACTIC_LIMITS.EX_SKILL_MAX,
+      basic: TACTIC_LIMITS.SKILL_MAX,
+      enhanced: TACTIC_LIMITS.SKILL_MAX,
+      sub: TACTIC_LIMITS.SKILL_MAX,
+    },
+    equipmentTiers: Array(TACTIC_LIMITS.EQUIPMENT_TIERS).fill(TACTIC_LIMITS.EQUIPMENT_TIER_MAX),
+  };
+  if (hasUniqueItem) next.uniqueItemTier = TACTIC_LIMITS.UNIQUE_ITEM_TIER_MAX;
+  return next;
 }

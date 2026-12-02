@@ -80,8 +80,8 @@ function NoContent({ why }: { why: keyof typeof NO_CONTENT | null }) {
 function Preview({ data, closed }: { data: PreviewData; closed: boolean }) {
   const { content } = data;
   const names = useMemo(
-    () => new TacticNames(data.students, data.gimmicks),
-    [data.students, data.gimmicks],
+    () => new TacticNames(data.students, data.gimmicks, data.exTags),
+    [data.students, data.gimmicks, data.exTags],
   );
   const [party, setParty] = useState(0);
   const [pressed, setPressed] = useState<PressedCards>(() => new Map());

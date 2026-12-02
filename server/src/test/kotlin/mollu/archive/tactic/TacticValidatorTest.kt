@@ -20,6 +20,11 @@ import mollu.archive.tactic.TacticTestData.ALPHA_GIMMICK
 import mollu.archive.tactic.TacticTestData.BRAVO
 import mollu.archive.tactic.TacticTestData.BRAVO_GIMMICK
 import mollu.archive.tactic.TacticTestData.COMMON_GIMMICK
+import mollu.archive.tactic.TacticTestData.EX_TAG_10001
+import mollu.archive.tactic.TacticTestData.EX_TAG_10001_OFF
+import mollu.archive.tactic.TacticTestData.EX_TAG_20001
+import mollu.archive.tactic.TacticTestData.FORM_DEALER
+import mollu.archive.tactic.TacticTestData.FORM_TANKER
 import mollu.archive.tactic.TacticTestData.SPECIAL_20001
 import mollu.archive.tactic.TacticTestData.SPECIAL_20002
 import mollu.archive.tactic.TacticTestData.STRIKER_10001
@@ -124,6 +129,8 @@ class TacticValidatorTest {
                                         ex("b1", studentId = 99998),
                                         ex("b2", target = Target.Student(99997)),
                                         Block.Basic("b3", 99996, null, null),
+                                        Block.Copy("b4", 99995, null),
+                                        Block.Copy("b5", STRIKER_10001, Target.Student(99994)),
                                     ),
                             ),
                         ),
@@ -135,8 +142,38 @@ class TacticValidatorTest {
                 TacticError(TacticReason.UNKNOWN_STUDENT, "$party0/steps/0/blocks/0/studentId"),
                 TacticError(TacticReason.UNKNOWN_STUDENT, "$party0/steps/0/blocks/1/target/studentId"),
                 TacticError(TacticReason.UNKNOWN_STUDENT, "$party0/steps/0/blocks/2/studentId"),
+                TacticError(TacticReason.UNKNOWN_STUDENT, "$party0/steps/0/blocks/3/studentId"),
+                TacticError(TacticReason.UNKNOWN_STUDENT, "$party0/steps/0/blocks/4/target/studentId"),
             ),
             errors(tactic),
+        )
+    }
+
+    /**
+     * Spec 6.3 "사본 블록": the server does not look for the copier in the party, nor for the
+     * copied student among the members. The party here has neither; the targets follow the skill
+     * blocks' rules.
+     */
+    @Test
+    fun `a copy block passes in a party without the copier and of a student who is not a member`() {
+        assertValid(
+            withBlocks(
+                Block.Copy("b1", STRIKER_9001, null),
+                Block.Copy("b2", STRIKER_10001, Target.Boss),
+                Block.Copy("b3", SPECIAL_20001, Target.Student(STRIKER_9001)),
+                Block.Copy("b4", SPECIAL_20001, Target.Gimmick(COMMON_GIMMICK)),
+                Block.Copy("b5", SPECIAL_20001, Target.Custom("좌 컨트롤러")),
+            ),
+        )
+        assertOnly(
+            TacticReason.GIMMICK_OF_OTHER_BOSS,
+            "$party0/steps/0/blocks/0/target/gimmickId",
+            withBlocks(Block.Copy("b1", STRIKER_10001, Target.Gimmick(BRAVO_GIMMICK))),
+        )
+        assertOnly(
+            TacticReason.TOO_LONG,
+            "$party0/steps/0/blocks/0/target/label",
+            withBlocks(Block.Copy("b1", STRIKER_10001, Target.Custom("a".repeat(TacticLimits.LABEL + 1)))),
         )
     }
 
@@ -158,6 +195,39 @@ class TacticValidatorTest {
                 TacticError(TacticReason.GIMMICK_OF_OTHER_BOSS, "$party0/steps/0/blocks/4/target/gimmickId"),
             ),
             errors(tactic),
+        )
+    }
+
+    @Test
+    fun `an EX step tag must be one of the block's student's, a switched-off one too`() {
+        assertValid(
+            withBlocks(
+                ex("b1", STRIKER_10001, exTagId = EX_TAG_10001),
+                ex("b2", STRIKER_10001, exTagId = EX_TAG_10001_OFF, target = Target.Boss),
+                ex("b3", SPECIAL_20001, exTagId = EX_TAG_20001),
+                ex("b4", STRIKER_10001),
+            ),
+        )
+        assertEquals(
+            listOf(
+                // Another student's tag, then a tag that does not exist.
+                TacticError(TacticReason.UNKNOWN_EX_TAG, "$party0/steps/0/blocks/0/exTagId"),
+                TacticError(TacticReason.UNKNOWN_EX_TAG, "$party0/steps/0/blocks/1/exTagId"),
+            ),
+            errors(
+                withBlocks(
+                    ex("b1", STRIKER_10001, exTagId = EX_TAG_20001),
+                    ex("b2", STRIKER_10001, exTagId = 999),
+                ),
+            ),
+        )
+        // An unknown student and its tag: both are named.
+        assertEquals(
+            listOf(
+                TacticError(TacticReason.UNKNOWN_STUDENT, "$party0/steps/0/blocks/0/studentId"),
+                TacticError(TacticReason.UNKNOWN_EX_TAG, "$party0/steps/0/blocks/0/exTagId"),
+            ),
+            errors(withBlocks(ex("b1", 99999, exTagId = EX_TAG_10001))),
         )
     }
 
@@ -375,6 +445,7 @@ class TacticValidatorTest {
         val tactic =
             withSpec(
                 spec(
+                    level = 91,
                     star = 0,
                     weaponStar = 5,
                     weaponLevel = 61,
@@ -388,6 +459,7 @@ class TacticValidatorTest {
         val spec = "$party0/members/0/spec"
         assertEquals(
             listOf(
+                "level",
                 "star",
                 "weaponStar",
                 "weaponLevel",
@@ -536,7 +608,20 @@ class TacticValidatorTest {
         assertValid(steps(TacticLimits.STEPS_PER_PARTY))
         assertOnly(TacticReason.TOO_MANY, "$party0/steps", steps(TacticLimits.STEPS_PER_PARTY + 1))
 
-        val blocks = { n: Int -> withBlocks(*Array(n) { ex("b$it") }) }
+        // Copy blocks count as the other blocks do (spec 6.3 "사본 블록").
+        val blocks = { n: Int ->
+            withBlocks(
+                *Array(n) {
+                    if (it % 2 ==
+                        0
+                    ) {
+                        ex("b$it")
+                    } else {
+                        Block.Copy("b$it", STRIKER_10001, null)
+                    }
+                },
+            )
+        }
         assertValid(blocks(TacticLimits.BLOCKS_PER_CARD))
         assertOnly(TacticReason.TOO_MANY, "$party0/steps/0/blocks", blocks(TacticLimits.BLOCKS_PER_CARD + 1))
 
@@ -679,6 +764,82 @@ class TacticValidatorTest {
         }
     }
 
+    // ---- the unique item (spec 6.5-2) ----
+
+    @Test
+    fun `a unique item tier is refused for a student without a unique item`() {
+        assertValid(withSpec(spec(uniqueItemTier = 2)))
+        val tactic =
+            withParty(
+                party(
+                    members =
+                        listOf(
+                            member(Slot.STRIKER1, STRIKER_10001, spec = spec(uniqueItemTier = 1)),
+                            member(Slot.SPECIAL1, SPECIAL_20001, spec = spec(uniqueItemTier = 2, star = 5)),
+                        ),
+                ),
+            )
+        assertOnly(TacticReason.NO_UNIQUE_ITEM, "$party0/members/1/spec/uniqueItemTier", tactic)
+    }
+
+    @Test
+    fun `an unknown student with a unique item tier is only an unknown student`() {
+        val tactic =
+            withParty(
+                party(
+                    members = listOf(member(Slot.STRIKER1, 77777, spec = spec(uniqueItemTier = 1))),
+                    startSkills = emptyList(),
+                ),
+            )
+        assertOnly(TacticReason.UNKNOWN_STUDENT, "$party0/members/0/studentId", tactic)
+    }
+
+    // ---- the two forms of one student (spec 6.5) ----
+
+    private fun forms(vararg parties: List<Pair<Int, Boolean>>) =
+        content(
+            document =
+                document(
+                    parties.map { members ->
+                        party(
+                            members =
+                                members.mapIndexed { i, (id, assist) ->
+                                    member(Slot.entries[i], id, assist = assist)
+                                },
+                            startSkills = emptyList(),
+                            steps = emptyList(),
+                        )
+                    },
+                ),
+        )
+
+    @Test
+    fun `the two forms of one student cannot be in one party`() {
+        assertOnly(
+            TacticReason.STUDENT_TWICE_IN_PARTY,
+            "$party0/members/1/studentId",
+            forms(listOf(FORM_TANKER to false, FORM_DEALER to false)),
+        )
+        // Nor as the assist beside the other form.
+        assertOnly(
+            TacticReason.STUDENT_TWICE_IN_PARTY,
+            "$party0/members/1/studentId",
+            forms(listOf(FORM_DEALER to false, FORM_TANKER to true)),
+        )
+    }
+
+    @Test
+    fun `the two forms of one student cannot be own students of two parties, but one may be the assist`() {
+        assertOnly(
+            TacticReason.STUDENT_IN_TWO_PARTIES,
+            "$doc/parties/1/members/0/studentId",
+            forms(listOf(FORM_TANKER to false), listOf(FORM_DEALER to false)),
+        )
+        assertValid(forms(listOf(FORM_TANKER to false), listOf(FORM_DEALER to true)))
+        // Students that are not linked are still told apart.
+        assertValid(forms(listOf(FORM_TANKER to false, STRIKER_10001 to false), listOf(STRIKER_9001 to false)))
+    }
+
     // ---- the composition rules (plan step 8, section 3.5; test 4) ----
 
     @ParameterizedTest(name = "{0}")
@@ -688,6 +849,16 @@ class TacticValidatorTest {
             val result = validator.validateSave(content(document = case.document), visibility)
             assertEquals(case.errors.toSet(), result.errors.toSet(), "$visibility")
             assertEquals(case.errors.size, result.errors.size, "$visibility: an error came twice")
+        }
+    }
+
+    @Test
+    fun `the shared cases' links are the links of the students the validator knows`() {
+        // The screen's test pairs the forms by the file's links, these tests by FakeReferences.
+        val links = CompositionRuleCases.links
+        assertEquals(mapOf(FORM_TANKER to FORM_DEALER), links)
+        links.forEach { (id, linked) ->
+            assertEquals(linked, FakeReferences.students(setOf(id))[id]?.linkedStudentId)
         }
     }
 
@@ -802,6 +973,7 @@ class TacticValidatorTest {
         @JvmStatic
         fun specRanges(): List<SpecRange> =
             listOf(
+                SpecRange("level", 1, 90) { spec(level = it) },
                 SpecRange("star", 1, 5) { spec(star = it) },
                 SpecRange("weaponStar", 1, 4) { spec(weaponStar = it) },
                 SpecRange("weaponLevel", 1, 60) { spec(weaponLevel = it) },
@@ -837,14 +1009,17 @@ class TacticValidatorTest {
 
     private object FakeReferences : TacticReferences {
         private val students =
-            setOf(
-                STRIKER_9001,
-                STRIKER_10001,
-                TacticTestData.SAME_NAME_TANKER,
-                TacticTestData.SAME_NAME_DEALER,
-                SPECIAL_20001,
-                SPECIAL_20002,
-            )
+            listOf(
+                StudentReference(STRIKER_9001, false, null),
+                StudentReference(STRIKER_10001, true, null),
+                StudentReference(TacticTestData.SAME_NAME_TANKER, false, null),
+                StudentReference(TacticTestData.SAME_NAME_DEALER, false, null),
+                StudentReference(SPECIAL_20001, false, null),
+                StudentReference(SPECIAL_20002, false, null),
+                // A link on one form alone still pairs the two.
+                StudentReference(FORM_TANKER, false, FORM_DEALER),
+                StudentReference(FORM_DEALER, false, null),
+            ).associateBy { it.id }
 
         private val gimmicks =
             listOf(
@@ -894,11 +1069,20 @@ class TacticValidatorTest {
                 SeasonReference(PAIRED_GLOBAL_TOTAL, false, Content.TOTAL_ASSAULT, ALPHA, Terrain.OUTDOOR, emptySet()),
             ).associateBy { it.id }
 
-        override fun existingStudents(ids: Set<Int>): Set<Int> = ids intersect students
+        override fun students(ids: Set<Int>): Map<Int, StudentReference> = students.filterKeys { it in ids }
 
         override fun gimmicks(ids: Set<Long>): Map<Long, GimmickReference> = gimmicks.filterKeys { it in ids }
 
+        override fun exTags(ids: Set<Long>): Map<Long, ExTagReference> = exTags.filterKeys { it in ids }
+
         override fun boss(key: String): BossReference? = bosses[key]
+
+        private val exTags =
+            listOf(
+                ExTagReference(EX_TAG_10001, STRIKER_10001),
+                ExTagReference(EX_TAG_10001_OFF, STRIKER_10001),
+                ExTagReference(EX_TAG_20001, SPECIAL_20001),
+            ).associateBy { it.id }
 
         override fun season(id: Long): SeasonReference? = seasons[id]
     }

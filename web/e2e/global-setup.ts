@@ -112,7 +112,7 @@ function table(name: string): string {
 /**
  * The students, with an image key whose file is in this run's asset folder, as the copy command
  * would leave it (the JAR serves that folder under /images/), so the home page renders the
- * student list from the real API.
+ * student list from the real API. Every one has a unique item, so that a full spec saves.
  */
 async function seedBaseData(client: pg.Client): Promise<void> {
   for (const student of E2E_STUDENTS) {
@@ -124,8 +124,8 @@ async function seedBaseData(client: pg.Client): Promise<void> {
     await client.query(
       `insert into ${table('students')}
          (id, origin, name, role, tactic_role, attack_type, defense_type, released_jp,
-          released_global, image_key, form_no, created_at, updated_at)
-       values ($1, 'manual', $2, $3, $4, 'explosion', 'light', true, true, $5, $6, now(), now())`,
+          released_global, image_key, form_no, has_unique_item, created_at, updated_at)
+       values ($1, 'manual', $2, $3, $4, 'explosion', 'light', true, true, $5, $6, true, now(), now())`,
       [
         student.id,
         student.name,

@@ -4,7 +4,15 @@ import { TacticNames, UNKNOWN_GIMMICK, UNKNOWN_STUDENT } from './names';
 describe('TacticNames', () => {
   it('finds a student and a gimmick by id', () => {
     const names = new TacticNames(
-      [{ id: 10001, name: '테스트학생', tacticRole: 'dealer', imageUrl: '/images/a.webp' }],
+      [
+        {
+          id: 10001,
+          name: '테스트학생',
+          tacticRole: 'dealer',
+          imageUrl: '/images/a.webp',
+          attackType: 'pierce',
+        },
+      ],
       [{ id: 32, name: '시험 부위', playerAction: true, arrowBefore: true }],
     );
 
@@ -15,6 +23,8 @@ describe('TacticNames', () => {
       formNo: null,
       label: '테스트학생',
       imageUrl: '/images/a.webp',
+      attackType: 'pierce',
+      tacticRole: 'dealer',
     });
     expect(names.gimmick(32)).toEqual({
       id: 32,
@@ -71,5 +81,25 @@ describe('TacticNames', () => {
       arrowBefore: false,
     });
     expect(names.student(9).formNo).toBeNull();
+    expect(names.student(9).attackType).toBeNull();
+    expect(names.student(9).tacticRole).toBeNull();
+  });
+
+  // Spec 6.2: an EX block's tag from the response's list; a tag the list lacks is a plain EX.
+  it('finds the EX step tag an EX block points at', () => {
+    const tag = {
+      id: 7,
+      name: '1충전',
+      mark: 'charge',
+      number: 1,
+      modeState: null,
+      order: 1,
+    } as const;
+    const names = new TacticNames([], [], [tag]);
+
+    expect(names.exTag({ type: 'ex', id: 'a', studentId: 1, exTagId: 7 })).toEqual(tag);
+    expect(names.exTag({ type: 'ex', id: 'a', studentId: 1, exTagId: 8 })).toBeNull();
+    expect(names.exTag({ type: 'ex', id: 'a', studentId: 1 })).toBeNull();
+    expect(names.exTag({ type: 'basic', id: 'a', studentId: 1 })).toBeNull();
   });
 });

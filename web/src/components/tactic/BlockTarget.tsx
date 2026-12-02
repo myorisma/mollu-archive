@@ -4,8 +4,9 @@ import type { TacticNames } from '../../tactic/names';
 import { StudentFigure } from './StudentFigure';
 
 /**
- * Whom a skill is used on, after a divider and a chevron (direction.md 4.2): a student by face
- * and name, the boss in words, a gimmick in a dotted box, a written-in one in a dashed box. The
+ * Whom a skill is used on, 4px after the student's tile, a chevron in --tag and 4px more, with no
+ * divider (direction.md 4.2 "대상"): a student by a 32px face tile and the name under it, the boss
+ * in a 32px word chip, a gimmick in a dotted box, a written-in one in a dashed box. The
  * drawn part is hidden from screen readers; one hidden text says it with its kind, ", 대상 좌
  * 컨트롤러, 직접 입력" (a student and the boss without one).
  */
@@ -16,13 +17,13 @@ export function BlockTarget({ target, names }: { target: Target; names: TacticNa
     case 'student': {
       const student = names.student(target.studentId);
       spoken = student.label;
-      drawn = <StudentFigure student={student} size={28} />;
+      drawn = <StudentFigure student={student} size={32} />;
       break;
     }
     case 'boss':
       spoken = '보스';
       drawn = (
-        <span className="target-name" aria-hidden="true">
+        <span className="target-name is-boss" aria-hidden="true">
           보스
         </span>
       );

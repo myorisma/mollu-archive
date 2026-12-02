@@ -2,8 +2,8 @@ import type { TacticContent, TacticError } from '../../api';
 import { partyName } from '../format';
 import { readSpec } from '../spec';
 import { type EditorField, pathToField, reasonText } from './reasons';
-import { compositionBreaks, SAVE_DOCUMENT_ROOT } from './rules';
-import { specBreaks, specProblem } from './specRules';
+import { compositionBreaks, SAVE_DOCUMENT_ROOT, type SameStudent } from './rules';
+import { specBreaks, specProblem, uniqueItemBreaks } from './specRules';
 
 // The errors the editor shows at its fields (plan step 8, sections 3.5 and 4.5): the composition
 // rules broken now, checked at every edit, and the fields the server refused at the last save.
@@ -18,11 +18,20 @@ export type FieldError = {
   source: 'rule' | 'server';
 };
 
-/** The composition rules [content] breaks now, then the spec values outside their ranges. */
-export function ruleErrors(content: TacticContent): FieldError[] {
+/**
+ * The composition rules [content] breaks now, then the spec values outside their ranges and the
+ * unique items of students with none. [hasUniqueItem] says whether a student has one; a student
+ * the editor does not know is taken to have one. [same] counts the two forms of a student as one
+ * ([sameStudentOf]).
+ */
+export function ruleErrors(
+  content: TacticContent,
+  hasUniqueItem: (studentId: number) => boolean = () => true,
+  same?: SameStudent,
+): FieldError[] {
   const at = (path: string) => pathToField(`${SAVE_DOCUMENT_ROOT}${path}`, content);
   return [
-    ...compositionBreaks(content.document).map(
+    ...compositionBreaks(content.document, same).map(
       (broken): FieldError => ({
         field: at(broken.path),
         reason: broken.reason,
@@ -35,6 +44,14 @@ export function ruleErrors(content: TacticContent): FieldError[] {
         field: at(broken.path),
         reason: 'numberOutOfRange',
         text: broken.text,
+        source: 'rule',
+      }),
+    ),
+    ...uniqueItemBreaks(content.document, hasUniqueItem).map(
+      (path): FieldError => ({
+        field: at(path),
+        reason: 'noUniqueItem',
+        text: reasonText('noUniqueItem'),
         source: 'rule',
       }),
     ),
@@ -69,8 +86,8 @@ function specText(field: EditorField | null, reason: string, sent: TacticContent
 
 /**
  * Whether the server's refusal [error] of [sent] still says something about [now]. A refused spec
- * value is in a closed window, so it is dropped as soon as the value or the student there is
- * another one: nothing else would show that it is put right. Other errors stay until the next save.
+ * value is dropped as soon as the value or the student there is another one: its cell in the growth
+ * table then shows that it is put right. Other errors stay until the next save.
  */
 export function stillRefused(error: FieldError, sent: TacticContent, now: TacticContent): boolean {
   const { field } = error;
@@ -93,12 +110,12 @@ const COVER_NAMES: Record<Extract<EditorField, { area: 'cover' }>['field'], stri
   seasonId: '시즌',
 };
 
-/** Where an error is, in words, for the error panel's list: "1파티 · 구성원". */
+/** Where an error is, in words, for the error panel's list: "파티1 · 구성원". */
 export function fieldPlace(field: EditorField | null, content: TacticContent): string {
   if (field === null) return '택틱';
   const party = (index: number) => {
     const found = content.document.parties[index];
-    return found ? partyName(found, index) : `${index + 1}파티`;
+    return partyName(found ?? {}, index);
   };
   switch (field.area) {
     case 'cover':

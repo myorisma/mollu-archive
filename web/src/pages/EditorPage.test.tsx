@@ -3,11 +3,13 @@ import { createMemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App, routes } from '../App';
 import type { Gimmick, TacticDocument } from '../api';
+import { COPIER_STUDENT_ID } from '../tactic/copy';
 import { draftOf } from '../tactic/editor/draftReader';
 import { pickBoss } from '../testing/bossPicker';
 import {
   COMMON_GIMMICKS,
   EDIT_BOSS,
+  EDIT_STUDENTS,
   EMPTY_DOCUMENT,
   editResponse,
   editServer,
@@ -62,6 +64,60 @@ const typeTitle = (title: string) =>
   });
 const puts = (sent: Sent[]) => sent.filter((request) => request.method === 'PUT');
 
+/**
+ * The example with a copy block of 10001 at the end of card s1 (the one with a memo), and the
+ * copier in the party's second special slot when [copier]: as the party's own student, or as the
+ * assist (the tactic's one assist, so the example's own assist becomes a plain member).
+ */
+function copyDocument(copier: boolean | 'assist'): TacticDocument {
+  const [party] = EXAMPLE.parties;
+  const assist = copier === 'assist';
+  return {
+    ...EXAMPLE,
+    parties: [
+      {
+        ...party,
+        members: copier
+          ? [
+              ...party.members.map((member) => (assist ? { ...member, assist: false } : member)),
+              { slot: 'special2', studentId: COPIER_STUDENT_ID, assist },
+            ]
+          : party.members,
+        steps: party.steps.map((step) =>
+          step.kind === 'card' && step.id === 's1'
+            ? { ...step, blocks: [...step.blocks, { type: 'copy', id: 'c1', studentId: 10001 }] }
+            : step,
+        ),
+      },
+    ],
+  };
+}
+
+/** The example with 10004, who has EX step tags (TAGS_10004), in the party's second striker slot. */
+function taggedDocument(): TacticDocument {
+  const [party] = EXAMPLE.parties;
+  return {
+    ...EXAMPLE,
+    parties: [
+      {
+        ...party,
+        members: [...party.members, { slot: 'striker2', studentId: 10004, assist: false }],
+      },
+    ],
+  };
+}
+
+const exGroup = () =>
+  within(screen.getByRole('complementary', { name: '블록 넣기' })).getByRole('group', {
+    name: 'EX 스킬',
+  });
+
+const COPY_WARNING = '이 파티에 리오가 없어 사본을 쓸 수 없습니다.';
+const copyGroup = () =>
+  within(screen.getByRole('complementary', { name: '블록 넣기' })).queryByRole('group', {
+    name: '사본',
+  });
+
 describe('EditorPage', () => {
   it('shows the way to the login to a visitor', async () => {
     editServer({ 'GET /api/v1/me': notLoggedIn });
@@ -76,12 +132,14 @@ describe('EditorPage', () => {
     await openEditor();
 
     // The window opens in an effect, which may run after the title box is there.
-    const dialog = await screen.findByRole('dialog', { name: '1파티 편성' });
-    expect(within(dialog).getByRole('button', { name: '스트라이커 1번 자리 고르기' })).toBeTruthy();
+    const dialog = await screen.findByRole('dialog', { name: '파티1 편성' });
+    expect(
+      within(dialog).getByRole('button', { name: 'EMPTY, 스트라이커 1번 빈 자리 고르기' }),
+    ).toBeTruthy();
     expect(screen.queryByText('저장하지 않은 편집이 있습니다')).toBeNull();
 
     fireEvent.click(within(dialog).getByRole('button', { name: '다 넣었습니다' }));
-    expect(screen.queryByRole('dialog', { name: '1파티 편성' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: '파티1 편성' })).toBeNull();
   });
 
   it('opens a tactic with students on its cards', async () => {
@@ -113,6 +171,196 @@ describe('EditorPage', () => {
         .getAllByRole('button')
         .some((button) => !isOff(button)),
     ).toBe(true);
+  });
+
+  // direction.md 5.8 "팔레트 단추": one frame for every skill chip, the kind on the face's corner.
+  it('draws the skill chips in one frame, with the turning arrow on the basic skills only', async () => {
+    serveExample();
+    await openEditor();
+
+    const palette = screen.getByRole('complementary', { name: '블록 넣기' });
+    const ex = within(within(palette).getByRole('group', { name: 'EX 스킬' })).getAllByRole(
+      'button',
+    );
+    const basic = within(within(palette).getByRole('group', { name: '기본 스킬' })).getAllByRole(
+      'button',
+    );
+    expect(ex.length).toBeGreaterThan(0);
+    expect(ex.map((chip) => chip.className)).toEqual(ex.map(() => 'pal pal-skill pal-ex'));
+    expect(basic.map((chip) => chip.className)).toEqual(basic.map(() => 'pal pal-skill pal-basic'));
+    for (const chip of ex) expect(chip.querySelector('.skill-symbol')).toBeNull();
+    for (const chip of basic) {
+      expect(chip.querySelector('.skill-symbol.is-basic')?.getAttribute('aria-hidden')).toBe(
+        'true',
+      );
+    }
+    // On the face's corner where there is a face, after the name where there is none (the
+    // example's students have no image); the chips are named by the student alone.
+    for (const chip of basic) {
+      const symbol = chip.querySelector('.skill-symbol');
+      const tile = chip.querySelector('.pal-tile');
+      if (tile) expect(symbol?.parentElement).toBe(tile);
+      else expect(symbol?.previousElementSibling?.classList.contains('student-name')).toBe(true);
+    }
+    expect(basic.map((chip) => chip.textContent)).toEqual(ex.map((chip) => chip.textContent));
+  });
+
+  // direction.md 5.8 "EX 단계 태그 단추": only for a student of the party.
+  it('offers no EX step tag of a student who is not in the party', async () => {
+    serveExample();
+    await openEditor();
+
+    expect(exGroup().querySelector('.pal-ex-tag')).toBeNull();
+    expect(within(exGroup()).queryByRole('button', { name: /충전/ })).toBeNull();
+  });
+
+  it('offers the tags under the student’s EX chip, in the admin’s order', async () => {
+    serveExample({}, taggedDocument());
+    await openEditor();
+
+    const family = exGroup().querySelector('.pal-ex-family') as HTMLElement;
+    const buttons = within(family).getAllByRole('button');
+    expect(buttons.map((button) => button.textContent)).toEqual([
+      '시험학생사',
+      '시험학생사 1충전충전1',
+      '시험학생사 2충전충전2',
+    ]);
+    expect(buttons.map((button) => button.className)).toEqual([
+      'pal pal-skill pal-ex',
+      'pal pal-skill pal-ex-tag',
+      'pal pal-skill pal-ex-tag',
+    ]);
+    // The badge is drawn for the eye only: the chip is named by the student and the tag.
+    expect(within(family).getByRole('button', { name: '시험학생사 2충전' })).toBe(buttons[2]);
+    expect(buttons[1].querySelector('.ex-tag-badge')?.getAttribute('aria-hidden')).toBe('true');
+    // The other members have no tags and no family.
+    expect(exGroup().querySelectorAll('.pal-ex-family')).toHaveLength(1);
+  });
+
+  it('puts an EX block with the tag in, and saves it', async () => {
+    const server = serveExample(
+      { [PUT]: () => Response.json({ revision: 4, updatedAt: '2026-11-28T02:00:00Z' }) },
+      taggedDocument(),
+    );
+    await openEditor();
+
+    fireEvent.click(screen.getByRole('button', { name: '코스트 6.5' }));
+    fireEvent.click(within(exGroup()).getByRole('button', { name: '시험학생사 1충전' }));
+    expect(screen.getByText('EX 1충전 시험학생사 블록을 넣었습니다.')).toBeTruthy();
+    const card = screen.getByRole('button', { name: '코스트 6.5' }).closest('li') as HTMLElement;
+    const added = card.querySelectorAll('li.block-ex');
+    const last = added[added.length - 1];
+    expect(last.querySelector('.block-spoken')?.textContent).toBe('EX 1충전 시험학생사');
+    expect(last.querySelector('.ex-tag-badge')?.textContent).toBe('충전1');
+    // A tag's block is one block: no plain EX comes after it by itself (spec 6.3).
+    expect(added).toHaveLength(3);
+
+    fireEvent.click(saveButton());
+    expect(await screen.findByText('저장했습니다.')).toBeTruthy();
+    const sent = puts(server.sent)[0].body as { tactic: { document: TacticDocument } };
+    const s1 = sent.tactic.document.parties[0].steps[0];
+    expect(s1.kind === 'card' ? s1.blocks.at(-1) : null).toMatchObject({
+      type: 'ex',
+      studentId: 10004,
+      exTagId: 801,
+    });
+  });
+
+  // Spec 6.3 "사본 블록", direction.md 5.8 "사본 묶음".
+  it('offers a copy of each member but the copier, only when the party has the copier', async () => {
+    serveExample({}, copyDocument(true));
+    await openEditor();
+
+    const group = copyGroup();
+    if (!group) throw new Error('no copy group');
+    const chips = within(group).getAllByRole('button');
+    expect(chips).toHaveLength(2);
+    expect(chips.map((chip) => chip.className)).toEqual(chips.map(() => 'pal pal-skill pal-copy'));
+    expect(chips.map((chip) => chip.querySelector('.student-name')?.textContent)).toEqual([
+      '시험학생일',
+      '시험학생이(수영복)',
+    ]);
+    for (const chip of chips) {
+      expect(chip.querySelector('.skill-symbol.is-copy')?.getAttribute('aria-hidden')).toBe('true');
+    }
+
+    // A chip puts a copy of its student at the end of the chosen card.
+    fireEvent.click(screen.getByRole('button', { name: '코스트 6.5' }));
+    fireEvent.click(chips[1]);
+    const card = screen.getByRole('button', { name: '코스트 6.5' }).closest('li') as HTMLElement;
+    const copies = card.querySelectorAll('li.block-copy .block-spoken');
+    expect(Array.from(copies, (each) => each.textContent)).toEqual([
+      '사본 시험학생일',
+      '사본 시험학생이(수영복)',
+    ]);
+    expect(screen.getByText('사본 시험학생이(수영복) 블록을 넣었습니다.')).toBeTruthy();
+  });
+
+  // The copier counts as a member when it is the assist, too (spec 6.3 "사본 블록").
+  it('offers the copy group when the copier is the assist', async () => {
+    serveExample({}, copyDocument('assist'));
+    await openEditor();
+
+    const group = copyGroup();
+    if (!group) throw new Error('no copy group');
+    expect(
+      within(group)
+        .getAllByRole('button')
+        .map((chip) => chip.querySelector('.student-name')?.textContent),
+    ).toEqual(['시험학생일', '시험학생이(수영복)']);
+    expect(screen.queryByText(COPY_WARNING)).toBeNull();
+  });
+
+  it('has no copy group without the copier, and warns on a card that holds a copy', async () => {
+    serveExample({}, copyDocument(false));
+    await openEditor();
+
+    expect(copyGroup()).toBeNull();
+    // The card is drawn closed; the warning comes under its memo, and the block stays.
+    const warning = screen.getByText(COPY_WARNING);
+    const memo = screen.getByText('치명타가 안 뜨면 다시 시작');
+    expect(warning.closest('li')).toBe(memo.closest('li'));
+    expect(memo.compareDocumentPosition(warning) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(warning.querySelector('.copy-warning-mark')?.getAttribute('aria-hidden')).toBe('true');
+    expect(warning.closest('li')?.querySelector('li.block-copy')).not.toBeNull();
+    // One card holds a copy, so one warning.
+    expect(screen.getAllByText(COPY_WARNING)).toHaveLength(1);
+  });
+
+  it('warns once the copier is taken out, stops when it is back, and saves either way', async () => {
+    const server = serveExample(
+      { [PUT]: () => Response.json({ revision: 4, updatedAt: '2026-11-28T02:00:00Z' }) },
+      copyDocument(true),
+    );
+    await openEditor();
+    expect(screen.queryByText(COPY_WARNING)).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: '시험리오 빼기' }));
+    expect(screen.getByText(COPY_WARNING)).toBeTruthy();
+    expect(copyGroup()).toBeNull();
+    // The chosen card shows it too, under its memo field.
+    fireEvent.click(screen.getByRole('button', { name: '코스트 6.5' }));
+    const memoField = screen.getByRole('textbox', { name: '메모' });
+    const warning = screen.getByText(COPY_WARNING);
+    expect(
+      memoField.compareDocumentPosition(warning) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    // Not a refusal: the save goes, the copy block in it.
+    fireEvent.click(saveButton());
+    expect(await screen.findByText('저장했습니다.')).toBeTruthy();
+    const sent = puts(server.sent)[0].body as { tactic: { document: TacticDocument } };
+    const s1 = sent.tactic.document.parties[0].steps[0];
+    expect(s1.kind === 'card' && s1.blocks.some((block) => block.type === 'copy')).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'EMPTY, 스페셜 2번 빈 자리 고르기' }));
+    const panel = screen.getByRole('region', { name: '학생 넣기' });
+    fireEvent.change(within(panel).getByRole('combobox', { name: '이름으로 찾기' }), {
+      target: { value: '시험리오' },
+    });
+    fireEvent.click(within(panel).getByRole('option', { name: /^시험리오/ }));
+    expect(screen.queryByText(COPY_WARNING)).toBeNull();
+    expect(copyGroup()).not.toBeNull();
   });
 
   it('offers the common blocks that are on, and names a switched-off one on a card', async () => {
@@ -204,50 +452,6 @@ describe('EditorPage', () => {
     expect(screen.getByText(/목록 밖이지만 그대로 둡니다/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '닫기' }));
     expect(screen.queryByText('저장하지 않은 편집이 있습니다')).toBeNull();
-  });
-
-  it('turns 조력자 넣기 off while the tactic has an assist', async () => {
-    serveExample();
-    await openEditor();
-
-    // The example's 20001 is the assist of the first party.
-    const add = screen.getByRole('button', { name: '조력자 넣기' });
-    expect(isOff(add)).toBe(true);
-    expect(screen.getByText(/조력자는 택틱에 한 명입니다/)).toBeTruthy();
-    fireEvent.click(add);
-    expect(screen.queryByRole('dialog')).toBeNull();
-  });
-
-  it('offers an assist in the picker only when there is none', async () => {
-    serveExample(
-      {},
-      {
-        ...EXAMPLE,
-        parties: EXAMPLE.parties.map((party) => ({
-          ...party,
-          members: party.members.map((each) => ({ ...each, assist: false })),
-        })),
-      },
-    );
-    await openEditor();
-
-    fireEvent.click(screen.getByRole('button', { name: '조력자 넣기' }));
-    const dialog = screen.getByRole('dialog');
-    // 10001 and 20001 are in the party already: they are shown off, with the reason, and cannot be
-    // the assist.
-    fireEvent.change(within(dialog).getByRole('combobox', { name: '이름으로 찾기' }), {
-      target: { value: '시험학생' },
-    });
-    const row = (name: string) => {
-      const found = within(dialog)
-        .getAllByRole('option')
-        .find((option) => option.querySelector('.student-name')?.textContent === name);
-      if (!found) throw new Error(`no row of ${name}`);
-      return found;
-    };
-    expect(row('시험학생일').getAttribute('aria-disabled')).toBe('true');
-    expect(row('시험학생일').textContent).toContain('이 파티에 있습니다.');
-    expect(row('시험학생사').getAttribute('aria-disabled')).toBeNull();
   });
 
   it('saves, and says so', async () => {
@@ -566,13 +770,13 @@ describe('EditorPage palette: the boss gimmicks', () => {
     // The server's order; the switched-off 32 is not offered.
     const chips = within(group('보스 기믹')).getAllByRole('button');
     expect(chips.map((chip) => chip.textContent)).toEqual([
-      '→플레이어 조작, 조작시험 장치',
+      '→플레이어 조작, 시험 장치',
       '시험 바람',
     ]);
     expect(note()).toBeNull();
   });
 
-  it('draws "→ 조작 이름" in both groups, reads it as the block does, and puts it', async () => {
+  it('draws "→ hand name" in both groups, reads it as the block does, and puts it', async () => {
     editServer({ [BOSS_URL]: listOf(OF_THE_BOSS) }, editResponse(EXAMPLE), [
       gimmick(7, '시험 조작 공용', { playerAction: true }),
     ]);
@@ -585,7 +789,7 @@ describe('EditorPage palette: the boss gimmicks', () => {
     ]);
     expect(drawn).toEqual([
       ['pal-arrow', '→'],
-      ['pal-tag tag slant', '조작'],
+      ['player-hand', ''],
     ]);
     expect(
       within(group('공용 블록')).getByRole('button', { name: /^플레이어 조작, ?시험 조작 공용$/ }),
@@ -593,7 +797,7 @@ describe('EditorPage palette: the boss gimmicks', () => {
     expect(
       within(group('보스 기믹'))
         .getByRole('button', { name: '시험 바람' })
-        .querySelector('.pal-tag'),
+        .querySelector('.player-hand'),
     ).toBeNull();
 
     // A press puts the block at the end of the chosen card.
@@ -695,7 +899,7 @@ describe('EditorPage with nothing yet', () => {
     editServer({}, editResponse(EMPTY_DOCUMENT));
     await openEditor();
 
-    expect(screen.getByRole('tab', { name: '1파티' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: '파티1' })).toBeTruthy();
   });
 });
 
@@ -930,191 +1134,457 @@ describe('EditorPage with the automatic draft', () => {
   });
 });
 
-// Plan step 9, section 6, test 8: the spec window (direction.md 5.8 "스펙 창").
-describe('EditorPage: the spec window', () => {
-  const OPENER = '시험학생일 스펙 고치기';
-  const opener = () => screen.getByRole('button', { name: OPENER });
-  const window_ = () => screen.getByRole('dialog', { name: '시험학생일 스펙' });
-  const field = (name: string) =>
-    within(window_()).getByRole('textbox', { name }) as HTMLInputElement;
-  const radio = (group: string, name: string) =>
-    within(within(window_()).getByRole('group', { name: group })).getByRole('radio', {
-      name,
-    }) as HTMLInputElement;
+// Plan 3.3, 3.4 and 4.1: the growth table under the party's slots, in place of the spec window.
+describe('EditorPage: the growth table', () => {
+  const ME = '시험학생일';
+  const ASSIST = '시험학생이(수영복)';
+  const cell = (name: string) => screen.getByRole('textbox', { name }) as HTMLInputElement;
+  const star = (who = ME) =>
+    screen.getByRole('combobox', { name: `${who} 성급` }) as HTMLSelectElement;
   const enter = (name: string, value: string) =>
-    fireEvent.change(field(name), { target: { value } });
-  const close = () => fireEvent.click(within(window_()).getByRole('button', { name: '닫기' }));
-  /** The first member's spec in the body of the last PUT. */
-  const sentSpec = (sent: Sent[]) => {
+    fireEvent.change(cell(name), { target: { value } });
+  const described = (element: HTMLElement) =>
+    (element.getAttribute('aria-describedby') ?? '')
+      .split(' ')
+      .map((id) => document.getElementById(id)?.textContent);
+  /** The member in [slot] of the first party in the body of the last PUT. */
+  const sentMember = (sent: Sent[], slot = 'striker1') => {
     const body = puts(sent).at(-1)?.body as { tactic: { document: TacticDocument } };
-    return body.tactic.document.parties[0].members[0];
+    return body.tactic.document.parties[0].members.find((each) => each.slot === slot);
   };
-
-  async function openWindow(routes: Parameters<typeof editServer>[0] = {}) {
-    const { sent } = serveExample(routes);
-    await openEditor();
-    fireEvent.click(opener());
-    return sent;
-  }
-
-  it('opens from the student’s pill with the values there, and gives the focus back', async () => {
-    serveExample();
-    await openEditor();
-    expect(opener().getAttribute('aria-haspopup')).toBe('dialog');
-    expect(opener().textContent).toContain('5성 · 전무 3');
-
-    fireEvent.click(opener());
-    expect(within(window_()).getByText(/모두 비워 둘 수 있습니다/)).toBeTruthy();
-    expect(radio('성급', '5성').checked).toBe(true);
-    expect(document.activeElement).toBe(radio('성급', '5성'));
-    expect(radio('전용무기', '3성').checked).toBe(true);
-    expect(radio('애용품', '고르지 않음').checked).toBe(true);
-    expect(field('EX 1~5').value).toBe('5');
-    expect(field('강화 1~10').value).toBe('');
-    expect(screen.queryByText('저장하지 않은 편집이 있습니다')).toBeNull();
-
-    close();
-    await act(() => settle());
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(document.activeElement).toBe(opener());
-  });
-
-  it('puts each value in at once and sends it with the save, empty ones left out', async () => {
-    const sent = await openWindow();
-    fireEvent.click(radio('전용무기', '4성'));
-    fireEvent.click(radio('성급', '고르지 않음'));
-    enter('전용무기 레벨 1~60', '60');
-    enter('EX 1~5', '');
-    enter('최대 체력 0~25', '0');
-    expect(screen.getByText('저장하지 않은 편집이 있습니다')).toBeTruthy();
-    expect(opener().textContent).toContain('전무 4');
-    close();
-    await act(async () => {
+  const save = () =>
+    act(async () => {
       fireEvent.click(saveButton());
       await settle();
     });
 
-    expect(sentSpec(sent).spec).toEqual({
+  /** The example with [spec] on the assist, who has no unique item. */
+  function assistWith(spec: Record<string, unknown>): TacticDocument {
+    const document = structuredClone(EXAMPLE);
+    document.parties[0].members[1].spec = spec;
+    return document;
+  }
+
+  it('has a row for each member in slot order, the assist too, with the values there', async () => {
+    serveExample();
+    await openEditor();
+
+    const table = screen.getByRole('group', { name: '1파티 성장' });
+    const heads = within(table)
+      .getAllByRole('rowheader')
+      .map((head) => head.textContent);
+    expect(heads).toEqual([ME, `${ASSIST}조력자`]);
+    expect(star().value).toBe('w3');
+    expect(cell(`${ME} EX 스킬 1~5`).value).toBe('5');
+    expect(cell(`${ME} 강화 스킬 1~10`).value).toBe('');
+    expect(cell(`${ME} 레벨 1~90`).value).toBe('');
+    expect(screen.getByRole('button', { name: `${ME} 퍼펙트 넣기` }).textContent).toBe('퍼펙트');
+    // No way to a spec window is left.
+    expect(screen.queryByRole('button', { name: /스펙 고치기/ })).toBeNull();
+    expect(screen.queryByText('저장하지 않은 편집이 있습니다')).toBeNull();
+  });
+
+  it('picks the star and the weapon in one cell, and sends what is typed', async () => {
+    const { sent } = serveExample();
+    await openEditor();
+    fireEvent.change(star(), { target: { value: 'w4' } });
+    enter(`${ME} 레벨 1~90`, '88');
+    enter(`${ME} 고유무기 레벨 1~60`, '60');
+    enter(`${ME} EX 스킬 1~5`, '');
+    enter(`${ME} 능력 개방 체력 0~25`, '0');
+    expect(screen.getByText('저장하지 않은 편집이 있습니다')).toBeTruthy();
+    await save();
+
+    expect(sentMember(sent)?.spec).toEqual({
+      star: 5,
       weaponStar: 4,
+      level: 88,
       weaponLevel: 60,
       skills: { basic: 10 },
       potential: { maxHp: 0 },
     });
   });
 
-  it('clears the whole spec, says so, and sends the member without one', async () => {
-    const sent = await openWindow();
-    enter('인연 랭크 1~100', '1x');
-    fireEvent.click(within(window_()).getByRole('button', { name: '스펙 모두 지우기' }));
-    expect(within(window_()).getByText('스펙을 모두 지웠습니다.')).toBeTruthy();
-    expect(radio('성급', '고르지 않음').checked).toBe(true);
-    expect(field('EX 1~5').value).toBe('');
-    expect(field('인연 랭크 1~100').value).toBe('');
-    close();
-    await act(async () => {
-      fireEvent.click(saveButton());
-      await settle();
+  it('clears the weapon level and the potential when the star goes under 5, and turns them off', async () => {
+    const { sent } = serveExample();
+    await openEditor();
+    enter(`${ME} 고유무기 레벨 1~60`, '50');
+    enter(`${ME} 능력 개방 공격력 0~25`, '3');
+    fireEvent.change(star(), { target: { value: '4' } });
+
+    expect(
+      screen.getByText(`${ME}: 5성 아래라 고유무기 레벨과 능력 개방 값을 비웠습니다.`),
+    ).toBeTruthy();
+    for (const name of ['고유무기 레벨 1~60', '능력 개방 공격력 0~25', '능력 개방 치유력 0~25']) {
+      const off = cell(`${ME} ${name}`);
+      expect(off.value).toBe('');
+      expect(off.getAttribute('aria-disabled')).toBe('true');
+      expect(off.readOnly).toBe(true);
+      expect(described(off)).toContain('5성부터 적을 수 있습니다.');
+    }
+    // An empty star turns nothing off.
+    fireEvent.change(star(), { target: { value: '' } });
+    expect(cell(`${ME} 고유무기 레벨 1~60`).getAttribute('aria-disabled')).toBeNull();
+    fireEvent.change(star(), { target: { value: '3' } });
+    await save();
+    expect(sentMember(sent)?.spec).toEqual({ star: 3, skills: { ex: 5, basic: 10 } });
+  });
+
+  it('writes the highest values with 퍼펙트, the unique item only for a student with one, and takes it back', async () => {
+    const { sent } = serveExample({}, assistWith({ bondRank: 20, potential: { attack: 4 } }));
+    await openEditor();
+
+    fireEvent.click(screen.getByRole('button', { name: `${ME} 퍼펙트 넣기` }));
+    expect(screen.getByText(`${ME}에 퍼펙트 값을 넣었습니다.`)).toBeTruthy();
+    expect(star().value).toBe('w4');
+    expect(cell(`${ME} 레벨 1~90`).value).toBe('90');
+    expect(cell(`${ME} 애용품 티어 1~2`).value).toBe('2');
+    fireEvent.click(screen.getByRole('button', { name: `${ASSIST} 퍼펙트 넣기` }));
+    expect(screen.getByText(`${ASSIST}에 퍼펙트 값을 넣었습니다.`)).toBeTruthy();
+    await save();
+
+    const full = {
+      level: 90,
+      star: 5,
+      weaponStar: 4,
+      weaponLevel: 60,
+      skills: { ex: 5, basic: 10, enhanced: 10, sub: 10 },
+      equipmentTiers: [10, 10, 10],
+    };
+    expect(sentMember(sent)?.spec).toEqual({ ...full, uniqueItemTier: 2 });
+    // The bond and the potential stay, and a student with no unique item gets none.
+    expect(sentMember(sent, 'special1')?.spec).toEqual({
+      ...full,
+      bondRank: 20,
+      potential: { attack: 4 },
     });
 
-    expect('spec' in sentSpec(sent)).toBe(false);
+    // "되돌리기" brings the row back as it was before, and the focus to its "퍼펙트".
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: '되돌리기' }));
+      await settle();
+    });
+    expect(screen.getByText(`${ASSIST}의 퍼펙트를 되돌렸습니다.`)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '되돌리기' })).toBeNull();
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: `${ASSIST} 퍼펙트 넣기` }),
+    );
+    expect(cell(`${ASSIST} 레벨 1~90`).value).toBe('');
+    expect(cell(`${ASSIST} 인연 랭크 1~100`).value).toBe('20');
+    expect(cell(`${ME} 레벨 1~90`).value).toBe('90');
+  });
+
+  it('turns the unique item off for a student with none, and counts a tier left there', async () => {
+    serveExample({}, assistWith({ uniqueItemTier: 1 }));
+    await openEditor();
+
+    expect(cell(`${ME} 애용품 티어 1~2`).getAttribute('aria-disabled')).toBeNull();
+    const item = cell(`${ASSIST} 애용품 티어 1~2`);
+    expect(item.getAttribute('aria-disabled')).toBe('true');
+    expect(item.value).toBe('1');
+    expect(item.getAttribute('aria-invalid')).toBe('true');
+    expect(described(item)).toEqual([
+      '애용품이 없는 학생입니다. 애용품 칸을 비워 주세요.',
+      '애용품이 없는 학생입니다.',
+    ]);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: '고칠 곳 1곳' }));
+      await settle();
+    });
+    expect(document.activeElement).toBe(item);
   });
 
   it('says why at a value out of range, counts it and goes back to it', async () => {
-    await openWindow();
-    enter('EX 1~5', '6');
-    const ex = field('EX 1~5');
-    expect(ex.getAttribute('aria-invalid')).toBe('true');
-    const described = ex.getAttribute('aria-describedby') ?? '';
-    expect(document.getElementById(described)?.textContent).toBe('EX 스킬은 5까지입니다.');
-    enter('기본 1~10', 'ten');
-    expect(within(window_()).getByText('숫자만 적어 주세요.')).toBeTruthy();
-    enter('기본 1~10', '10');
-    close();
-    await act(() => settle());
-    // Under the student's line it says whose.
-    expect(screen.getByText('시험학생일 스펙: EX 스킬은 5까지입니다.')).toBeTruthy();
+    serveExample();
+    await openEditor();
+    enter(`${ME} 레벨 1~90`, '91');
+    const level = cell(`${ME} 레벨 1~90`);
+    expect(level.getAttribute('aria-invalid')).toBe('true');
+    expect(described(level)).toEqual(['레벨은 90까지입니다.']);
+    enter(`${ME} 기본 스킬 1~10`, 'ten');
+    expect(screen.getByText('숫자만 적어 주세요.')).toBeTruthy();
+    enter(`${ME} 기본 스킬 1~10`, '10');
 
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: '고칠 곳 1곳' }));
       await settle();
     });
-    expect(document.activeElement).toBe(field('EX 1~5'));
-    enter('EX 1~5', '5');
+    expect(document.activeElement).toBe(level);
+    enter(`${ME} 레벨 1~90`, '90');
     expect(screen.queryByRole('button', { name: /^고칠 곳/ })).toBeNull();
   });
 
   it('writes the equipment from the front, and keeps the rest while a number is retyped', async () => {
-    const sent = await openWindow();
-    const two = () => field('2칸 1~10');
-    expect(two().getAttribute('aria-disabled')).toBe('true');
-    expect(two().readOnly).toBe(true);
-    expect(document.getElementById(two().getAttribute('aria-describedby') ?? '')?.textContent).toBe(
-      '1칸을 먼저 적으세요.',
-    );
-    enter('1칸 1~10', '9');
-    enter('2칸 1~10', '8');
-    enter('3칸 1~10', '7');
-    expect(two().getAttribute('aria-disabled')).toBeNull();
+    const { sent } = serveExample();
+    await openEditor();
+    const slot = (at: number) => cell(`${ME} 장비 ${at}칸 티어 1~10`);
+    expect(slot(2).getAttribute('aria-disabled')).toBe('true');
+    expect(slot(2).readOnly).toBe(true);
+    expect(described(slot(2))).toEqual(['1칸을 먼저 적으세요.']);
+    enter(`${ME} 장비 1칸 티어 1~10`, '9');
+    enter(`${ME} 장비 2칸 티어 1~10`, '8');
+    enter(`${ME} 장비 3칸 티어 1~10`, '7');
+    expect(slot(2).getAttribute('aria-disabled')).toBeNull();
 
-    // Emptied and typed again before the field is left: the others stay.
-    enter('1칸 1~10', '');
-    expect(two().getAttribute('aria-disabled')).toBe('true');
-    expect(two().value).toBe('8');
-    enter('1칸 1~10', '10');
-    fireEvent.blur(field('1칸 1~10'));
-    expect(field('3칸 1~10').value).toBe('7');
+    // Emptied and typed again before the cell is left: the others stay.
+    enter(`${ME} 장비 1칸 티어 1~10`, '');
+    expect(slot(2).getAttribute('aria-disabled')).toBe('true');
+    expect(slot(2).value).toBe('8');
+    enter(`${ME} 장비 1칸 티어 1~10`, '10');
+    fireEvent.blur(slot(1));
+    expect(slot(3).value).toBe('7');
 
     // Left empty: the slots behind go, and it is said.
-    enter('1칸 1~10', '');
-    fireEvent.blur(field('1칸 1~10'));
-    expect(within(window_()).getByText('2칸, 3칸도 비웠습니다.')).toBeTruthy();
-    expect(two().value).toBe('');
-    expect(field('3칸 1~10').value).toBe('');
-
-    // Closed with an emptied slot not left yet: the same.
-    enter('1칸 1~10', '9');
-    enter('2칸 1~10', '8');
-    enter('1칸 1~10', '');
-    close();
-    await act(async () => {
-      fireEvent.click(saveButton());
-      await settle();
-    });
-    expect(sentSpec(sent).spec).not.toHaveProperty('equipmentTiers');
-    expect(screen.getByText('2칸도 비웠습니다.')).toBeTruthy();
+    enter(`${ME} 장비 1칸 티어 1~10`, '');
+    fireEvent.blur(slot(1));
+    expect(screen.getByText(`${ME}: 2칸, 3칸도 비웠습니다.`)).toBeTruthy();
+    expect(slot(2).value).toBe('');
+    expect(slot(3).value).toBe('');
+    await save();
+    expect(sentMember(sent)?.spec).not.toHaveProperty('equipmentTiers');
   });
 
-  it('opens the window of a value the server refused, until it is changed', async () => {
-    await openWindow({
-      [PUT]: () =>
-        rejection(400, {
-          code: 'tacticRejected',
-          errors: [
-            {
-              path: '/tactic/document/parties/0/members/0/spec/skills/ex',
-              reason: 'numberOutOfRange',
-            },
-          ],
-        }),
-    });
-    // In range here, refused there: as a server with a lower ceiling would.
-    enter('EX 1~5', '4');
-    close();
-    await act(async () => {
-      fireEvent.click(saveButton());
-      await settle();
-    });
-    expect(screen.getByText(/1파티 · 구성원 스펙:/)).toBeTruthy();
+  it.each([
+    ['level', '레벨 1~90', 'numberOutOfRange', '받을 수 없는 숫자입니다.'],
+    ['uniqueItemTier', '애용품 티어 1~2', 'noUniqueItem', '애용품이 없는 학생입니다.'],
+  ])(
+    'goes to the cell of a %s the server refused, until it is changed',
+    async (path, name, reason, text) => {
+      serveExample({
+        [PUT]: () =>
+          rejection(400, {
+            code: 'tacticRejected',
+            errors: [{ path: `/tactic/document/parties/0/members/0/spec/${path}`, reason }],
+          }),
+      });
+      await openEditor();
+      // In range here, refused there: as a server with a lower ceiling would.
+      enter(`${ME} ${name}`, '2');
+      await save();
+      expect(screen.getByText(/1파티 · 구성원 스펙:/).textContent).toContain(text);
 
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: '고칠 곳 1곳' }));
-      await settle();
-    });
-    expect(document.activeElement).toBe(field('EX 1~5'));
-    expect(field('EX 1~5').getAttribute('aria-invalid')).toBe('true');
-    enter('EX 1~5', '3');
-    expect(field('EX 1~5').getAttribute('aria-invalid')).toBeNull();
-    expect(screen.queryByRole('button', { name: /^고칠 곳/ })).toBeNull();
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: '고칠 곳 1곳' }));
+        await settle();
+      });
+      expect(document.activeElement).toBe(cell(`${ME} ${name}`));
+      expect(cell(`${ME} ${name}`).getAttribute('aria-invalid')).toBe('true');
+      enter(`${ME} ${name}`, '1');
+      expect(cell(`${ME} ${name}`).getAttribute('aria-invalid')).toBeNull();
+      expect(screen.queryByRole('button', { name: /^고칠 곳/ })).toBeNull();
+    },
+  );
+});
+
+// Plan 3.2d: the parties' default names.
+// Plan 3.2b, 3.4b: the formation cards, the start-skill mode and the "선택된 스킬 카드" row.
+describe('EditorPage: the formation cards', () => {
+  const button = (name: string) => screen.getByRole('button', { name });
+  const described = (element: HTMLElement) =>
+    (element.getAttribute('aria-describedby') ?? '')
+      .split(' ')
+      .map((id) => document.getElementById(id)?.textContent);
+  const skillRow = () =>
+    screen.getByRole('list', { name: /^(선택된 스킬 카드|시작 스킬 고르는 중)/ });
+  const skillNames = () =>
+    within(skillRow())
+      .queryAllByRole('button')
+      .map((each) => each.getAttribute('aria-label'));
+  const status = () => document.querySelector('.party-status')?.textContent;
+
+  /** Six members, none of them a start skill yet. */
+  function fullDocument(): TacticDocument {
+    const document = structuredClone(EXAMPLE);
+    const [party] = document.parties;
+    party.members = [
+      ...party.members,
+      { slot: 'striker2', studentId: 10004, assist: false },
+      { slot: 'striker3', studentId: 10005, assist: false },
+      { slot: 'striker4', studentId: 10006, assist: false },
+      { slot: 'special2', studentId: 20002, assist: false },
+    ];
+    party.startSkills = [];
+    return document;
+  }
+
+  /** 10001 as form 1, and its form 2, 10009, in the student list. */
+  const FORM_STUDENTS = [
+    ...EDIT_STUDENTS.map((each) =>
+      each.id === 10001 ? { ...each, formNo: 1, linkedStudentId: 10009 } : each,
+    ),
+    { ...EDIT_STUDENTS[0], id: 10009, hasUniqueItem: false, formNo: 2, linkedStudentId: 10001 },
+  ];
+  const withForms = { 'GET /api/v1/students': () => Response.json({ students: FORM_STUDENTS }) };
+
+  it('takes a pressed card out with its start skill, and puts it back', async () => {
+    serveExample();
+    await openEditor();
+    expect(skillNames()).toEqual(['시작 스킬 1번 시험학생일', '시작 스킬 2번 시험학생이(수영복)']);
+
+    fireEvent.click(button('시험학생일 빼기'));
+    expect(status()).toBe('시험학생일을 뺐습니다. 되돌리기');
+    const empty = button('EMPTY, 스트라이커 1번 빈 자리 고르기');
+    await waitFor(() => expect(document.activeElement).toBe(empty));
+    expect(skillNames()).toEqual(['시작 스킬 1번 시험학생이(수영복)']);
+    // Its blocks stay on the cards.
+    expect(document.querySelectorAll('#card-s1 .block-ex')).toHaveLength(2);
+
+    fireEvent.click(button('되돌리기'));
+    expect(status()).toBe('시험학생일을 되돌렸습니다.');
+    await waitFor(() => expect(document.activeElement).toBe(button('시험학생일 빼기')));
+    // The slot, the start order and the spec are as they were.
+    expect(skillNames()).toEqual(['시작 스킬 1번 시험학생일', '시작 스킬 2번 시험학생이(수영복)']);
+    expect(described(button('시험학생일 빼기'))).toEqual(['5성, 전무 3성']);
+  });
+
+  it('picks the start skills in the mode, takes one out, stops at five and ends on Esc', async () => {
+    serveExample({}, fullDocument());
+    await openEditor();
+
+    const toggle = button('시작 스킬 고르기');
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText('시작 스킬 고르는 중 · 0/5')).toBeTruthy();
+
+    for (const name of ['시험학생일', '시험학생사', '시험학생오', '시험학생육', '시험학생삼']) {
+      fireEvent.click(button(`${name} 시작 스킬`));
+    }
+    expect(status()).toBe('시험학생삼: 시작 스킬 5번.');
+    const first = button('시험학생일 시작 스킬');
+    expect(first.getAttribute('aria-pressed')).toBe('true');
+    expect(described(first)).toContain('1번째, 시작할 때 손에');
+    expect(described(button('시험학생육 시작 스킬'))).toContain('4번째, 다음 순서');
+    expect(first.closest('.fcard')?.classList.contains('is-hand')).toBe(true);
+    expect(button('시험학생육 시작 스킬').closest('.fcard')?.classList.contains('is-next')).toBe(
+      true,
+    );
+
+    // A sixth is not added.
+    const assist = button('시험학생이(수영복) 시작 스킬');
+    fireEvent.click(assist);
+    expect(status()).toBe('다섯 명을 다 골랐습니다. 하나를 빼고 고르세요.');
+    expect(assist.getAttribute('aria-pressed')).toBe('false');
+
+    // A picked one comes out, and the rest move up.
+    fireEvent.click(first);
+    expect(status()).toBe('시험학생일을 시작 스킬에서 뺐습니다.');
+    expect(skillNames()[0]).toBe('시작 스킬 1번 시험학생사');
+    fireEvent.click(assist);
+    expect(skillNames()).toHaveLength(5);
+
+    // Esc ends the mode: the cards take members out again.
+    fireEvent.keyDown(assist, { key: 'Escape' });
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    expect(button('시험학생일 빼기')).toBeTruthy();
+    expect(screen.getByText('선택된 스킬 카드 · 5/5')).toBeTruthy();
+  });
+
+  it('turns the mode off with no member', async () => {
+    editServer({}, editResponse(EMPTY_DOCUMENT));
+    await openEditor();
+    fireEvent.click(button('다 넣었습니다'));
+
+    const toggle = button('시작 스킬 고르기');
+    expect(isOff(toggle)).toBe(true);
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    expect(within(skillRow()).getAllByText('시작 스킬 빈 자리')).toHaveLength(5);
+  });
+
+  it('moves a start skill with ←→, and with a press and the buttons, and Esc puts it back', async () => {
+    serveExample();
+    await openEditor();
+
+    const first = button('시작 스킬 1번 시험학생일');
+    first.focus();
+    fireEvent.keyDown(first, { key: 'ArrowRight' });
+    expect(skillNames()).toEqual(['시작 스킬 1번 시험학생이(수영복)', '시작 스킬 2번 시험학생일']);
+    expect(status()).toBe('시험학생일을 2번으로 옮겼습니다.');
+    await waitFor(() => expect(document.activeElement).toBe(button('시작 스킬 2번 시험학생일')));
+
+    // Without dragging: a press lifts it, "← 앞으로" moves it, "다 옮김" sets it down.
+    fireEvent.click(button('시작 스킬 2번 시험학생일'));
+    expect(button('시작 스킬 2번 시험학생일').getAttribute('aria-pressed')).toBe('true');
+    const tools = screen.getByRole('group', { name: '시험학생일 옮기기' });
+    fireEvent.click(within(tools).getByRole('button', { name: '앞으로' }));
+    expect(skillNames()).toEqual(['시작 스킬 1번 시험학생일', '시작 스킬 2번 시험학생이(수영복)']);
+    fireEvent.click(within(tools).getByRole('button', { name: '다 옮김' }));
+    expect(screen.queryByRole('group', { name: '시험학생일 옮기기' })).toBeNull();
+
+    // Esc on a lifted card puts it back where it was lifted.
+    fireEvent.click(button('시작 스킬 1번 시험학생일'));
+    fireEvent.click(screen.getByRole('button', { name: '뒤로' }));
+    expect(skillNames()[1]).toBe('시작 스킬 2번 시험학생일');
+    fireEvent.keyDown(button('시작 스킬 2번 시험학생일'), { key: 'Escape' });
+    expect(skillNames()).toEqual(['시작 스킬 1번 시험학생일', '시작 스킬 2번 시험학생이(수영복)']);
+  });
+
+  it('switches the form in place, its start skill too, and keeps the spec', async () => {
+    serveExample(withForms);
+    await openEditor();
+
+    const form = button('시험학생일 폼 바꾸기, 지금 1번');
+    form.focus();
+    fireEvent.click(form);
+    expect(status()).toBe('시험학생일 폼 2로 바꿨습니다.');
+    const now = button('시험학생일 폼 바꾸기, 지금 2번');
+    await waitFor(() => expect(document.activeElement).toBe(now));
+    expect(skillNames()).toEqual([
+      '시작 스킬 1번 시험학생일 폼 2',
+      '시작 스킬 2번 시험학생이(수영복)',
+    ]);
+    expect(described(button('시험학생일 폼 2 빼기'))).toEqual(['5성, 전무 3성']);
+
+    // In the mode too.
+    fireEvent.click(button('시작 스킬 고르기'));
+    fireEvent.click(now);
+    expect(status()).toBe('시험학생일 폼 1로 바꿨습니다.');
+    expect(button('시험학생일 폼 1 시작 스킬').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('turns the form button off while the other form is in the party', async () => {
+    const document = structuredClone(EXAMPLE);
+    document.parties[0].members.push({ slot: 'striker2', studentId: 10009, assist: false });
+    serveExample(withForms, document);
+    await openEditor();
+
+    const form = button('시험학생일 폼 바꾸기, 지금 1번');
+    expect(isOff(form)).toBe(true);
+    fireEvent.click(form);
+    expect(status()).toBe('다른 폼이 이미 이 파티에 있습니다.');
+    expect(button('시험학생일 폼 1 빼기')).toBeTruthy();
+  });
+});
+
+describe('EditorPage: the party names', () => {
+  const tabs = () => screen.getAllByRole('tab').map((tab) => tab.textContent);
+  // Every party's panel, the hidden ones too.
+  const nameField = (at: number) =>
+    document.querySelectorAll<HTMLInputElement>('.party-name-input')[at];
+
+  it('names an added party "파티N", shows it for an emptied name and renumbers the untouched', async () => {
+    editServer({}, editResponse(EMPTY_DOCUMENT));
+    await openEditor();
+    fireEvent.click(screen.getByRole('button', { name: '다 넣었습니다' }));
+    fireEvent.click(screen.getByRole('button', { name: '+ 파티 더하기' }));
+    fireEvent.click(screen.getByRole('button', { name: '+ 파티 더하기' }));
+    expect(tabs()).toEqual(['파티1', '파티2', '파티3']);
+    expect(nameField(1).value).toBe('파티2');
+
+    fireEvent.change(nameField(1), { target: { value: '' } });
+    expect(tabs()).toEqual(['파티1', '파티2', '파티3']);
+    expect(nameField(1).placeholder).toBe('파티2');
+    fireEvent.change(nameField(0), { target: { value: '보스 앞' } });
+
+    // The middle one goes: the untouched "파티3" becomes "파티2", the changed name stays.
+    fireEvent.click(screen.getByRole('tab', { name: '파티2' }));
+    fireEvent.click(screen.getByRole('button', { name: '파티 지우기' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: '파티 지우기' }),
+    );
+    expect(tabs()).toEqual(['보스 앞', '파티2']);
+    expect(nameField(1).value).toBe('파티2');
   });
 });
 

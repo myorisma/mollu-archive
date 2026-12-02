@@ -38,6 +38,18 @@ class IconsApiTest : BaseDataDbTest() {
     }
 
     @Test
+    fun `the member card and start skill pictures have their places, empty for now`() {
+        mockMvc.get("/api/v1/icons").andExpect {
+            status { isOk() }
+            jsonPath("$.spec.star") { value(null as Any?) }
+            jsonPath("$.spec.weaponStar") { value(null as Any?) }
+            jsonPath("$.startSkill.button") { value(null as Any?) }
+            jsonPath("$.startSkill.frameHand") { value(null as Any?) }
+            jsonPath("$.startSkill.frameNext") { value(null as Any?) }
+        }
+    }
+
+    @Test
     fun `no key, a taken down row and a taken down prefix give null`() {
         dsl.execute("update ui_icons set storage_key = null where code = 'street'")
         dsl.execute("update ui_icons set taken_down = true where code = 'attack'")

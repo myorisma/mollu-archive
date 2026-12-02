@@ -12,6 +12,7 @@ import mollu.archive.jooq.tables.references.SEASONS
 import mollu.archive.jooq.tables.references.SEASON_ARMOR_TYPES
 import mollu.archive.jooq.tables.references.STUDENTS
 import mollu.archive.jooq.tables.references.STUDENT_ALIASES
+import mollu.archive.jooq.tables.references.STUDENT_EX_TAGS
 import mollu.archive.jooq.tables.references.TACTICS
 import org.jooq.DSLContext
 import org.jooq.Field
@@ -90,6 +91,39 @@ internal data class GimmickRow(
         )
 }
 
+/** One row of `student_ex_tags` (V15). [mark] and [modeState] are the stored codes. */
+internal data class ExTagRow(
+    val id: Long,
+    val studentId: Int,
+    val name: String,
+    val mark: String,
+    val number: Int?,
+    val modeState: String?,
+    val displayOrder: Int,
+    val enabled: Boolean,
+    val seedId: String?,
+    val fileKey: String?,
+) {
+    /**
+     * Still as the seed step made it (spec 6.2 "씨앗 빈 태그"): named "추가 n", other, without a
+     * number or state, switched on and no file entry applied. A tag anyone changed is not.
+     */
+    val blankSeed: Boolean
+        get() =
+            seedId != null &&
+                fileKey == null &&
+                enabled &&
+                mark == ExTagMark.OTHER.code &&
+                number == null &&
+                modeState == null &&
+                BLANK_NAME.matches(name)
+
+    companion object {
+        const val BLANK_PREFIX = "추가 "
+        private val BLANK_NAME = Regex("^${BLANK_PREFIX}[0-9]+$")
+    }
+}
+
 /**
  * Reads and writes the base data tables (V2) and the boss gimmicks (V5, V6) with jOOQ only; there
  * are no JPA entities for them (plan step 3, section 3). Writes of base data are upserts of whole
@@ -164,6 +198,88 @@ internal class BaseDataTables(
                 "greatest((select max(id) from gimmicks), cast(? as bigint)))",
             floor,
         )
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // EX step tags
+    // -----------------------------------------------------------------------------------------
+
+    fun exTagRows(): List<ExTagRow> =
+        dsl.selectFrom(STUDENT_EX_TAGS).orderBy(STUDENT_EX_TAGS.ID).fetch().map { r ->
+            ExTagRow(
+                id = r.id!!,
+                studentId = r.studentId!!,
+                name = r.name!!,
+                mark = r.mark!!,
+                number = r.number?.toInt(),
+                modeState = r.modeState,
+                displayOrder = r.displayOrder!!,
+                enabled = r.enabled!!,
+                seedId = r.seedId,
+                fileKey = r.fileKey,
+            )
+        }
+
+    /** A new tag. [values] are the tag's; [fileKey] is null for a seeded blank tag. */
+    fun insertExTag(
+        studentId: Int,
+        values: FileExTagValues,
+        enabled: Boolean,
+        seedId: String?,
+        fileKey: String?,
+        now: OffsetDateTime,
+    ) {
+        dsl
+            .insertInto(STUDENT_EX_TAGS)
+            .set(STUDENT_EX_TAGS.STUDENT_ID, studentId)
+            .set(STUDENT_EX_TAGS.NAME, values.name)
+            .set(STUDENT_EX_TAGS.MARK, values.mark.code)
+            .set(STUDENT_EX_TAGS.NUMBER, values.number?.toShort())
+            .set(STUDENT_EX_TAGS.MODE_STATE, values.modeState?.code)
+            .set(STUDENT_EX_TAGS.DISPLAY_ORDER, values.order)
+            .set(STUDENT_EX_TAGS.ENABLED, enabled)
+            .set(STUDENT_EX_TAGS.SEED_ID, seedId)
+            .set(STUDENT_EX_TAGS.FILE_KEY, fileKey)
+            .set(STUDENT_EX_TAGS.CREATED_AT, now)
+            .set(STUDENT_EX_TAGS.UPDATED_AT, now)
+            .execute()
+    }
+
+    /** Fills a seeded blank tag with a file entry's [values]; the seed stays. */
+    fun fillExTag(
+        id: Long,
+        values: FileExTagValues,
+        enabled: Boolean,
+        fileKey: String,
+        now: OffsetDateTime,
+    ) {
+        dsl
+            .update(STUDENT_EX_TAGS)
+            .set(STUDENT_EX_TAGS.NAME, values.name)
+            .set(STUDENT_EX_TAGS.MARK, values.mark.code)
+            .set(STUDENT_EX_TAGS.NUMBER, values.number?.toShort())
+            .set(STUDENT_EX_TAGS.MODE_STATE, values.modeState?.code)
+            .set(STUDENT_EX_TAGS.DISPLAY_ORDER, values.order)
+            .set(STUDENT_EX_TAGS.ENABLED, enabled)
+            .set(STUDENT_EX_TAGS.FILE_KEY, fileKey)
+            .set(STUDENT_EX_TAGS.UPDATED_AT, now)
+            .where(STUDENT_EX_TAGS.ID.eq(id))
+            .execute()
+    }
+
+    /** Leaves [fileKey] on a tag, switching it off when [switchOff]; nothing else changes. */
+    fun markExTag(
+        id: Long,
+        fileKey: String,
+        switchOff: Boolean,
+        now: OffsetDateTime,
+    ) {
+        var update = dsl.update(STUDENT_EX_TAGS).set(STUDENT_EX_TAGS.FILE_KEY, fileKey)
+        if (switchOff) update = update.set(STUDENT_EX_TAGS.ENABLED, false)
+        update
+            .set(STUDENT_EX_TAGS.UPDATED_AT, now)
+            .where(STUDENT_EX_TAGS.ID.eq(id))
+            .execute()
     }
 
     // -----------------------------------------------------------------------------------------
@@ -432,6 +548,8 @@ internal class BaseDataTables(
                 STUDENTS.RELEASED_GLOBAL to effective.releasedGlobal,
                 STUDENTS.IMAGE_SOURCE_URL to effective.imageSourceUrl,
                 STUDENTS.FORM_NO to effective.formNo?.toShort(),
+                STUDENTS.HAS_UNIQUE_ITEM to effective.hasUniqueItem,
+                STUDENTS.LINKED_STUDENT_ID to effective.linkedStudentId,
                 STUDENTS.SOURCE to BaseDataJson.write(source),
                 STUDENTS.SOURCE_MISSING_SINCE to null,
                 STUDENTS.UPDATED_AT to now,
@@ -653,6 +771,8 @@ internal class BaseDataTables(
             releasedGlobal = releasedGlobal!!,
             imageSourceUrl = imageSourceUrl,
             formNo = formNo?.toInt(),
+            hasUniqueItem = hasUniqueItem!!,
+            linkedStudentId = linkedStudentId,
         )
 
     private fun BossesRecord.toFacts(terrains: List<Terrain>) =

@@ -1,6 +1,7 @@
 import { DragDropProvider } from '@dnd-kit/react';
 import { memo, type ReactNode, useId, useMemo, useRef, useState } from 'react';
 import type { Block, CardStep, DividerStep, Step } from '../../api';
+import { copyWithoutCopier } from '../../tactic/copy';
 import { cardCalled, cardInBrackets, handleName } from '../../tactic/editor/dnd/announcements';
 import {
   applyMove,
@@ -25,13 +26,13 @@ import {
   setMemo,
   setTarget,
   setTiming,
-  setVariant,
 } from '../../tactic/editor/edit';
 import { timingText } from '../../tactic/format';
 import { TACTIC_LIMITS } from '../../tactic/limits';
 import type { TacticNames } from '../../tactic/names';
 import { BlockList } from '../tactic/BlockList';
 import { type CardDrag, cardItem, TacticCard, TimingButton } from '../tactic/TacticCard';
+import { CopyWarning } from './CopyWarning';
 import { errorsAt, FieldErrors, useEditor } from './EditorContext';
 import { BlockDragCopy, DraggableBlock, useStepDrag, useStepsDrag } from './stepsDrag';
 import { TargetPicker } from './TargetPicker';
@@ -52,13 +53,22 @@ export function withObject(word: string): string {
   return `${word}${final ? '을' : '를'}`;
 }
 
-/** What a block is called in the tools and the announcements: "EX 시로코", "그로기". */
+/**
+ * What a block is called in the tools and the announcements: "EX 시로코", "사본 시로코*테러",
+ * "그로기", and an EX step tag's with the tag's full name: "EX 1충전 아리스(무장)". A skill block's
+ * stored variant is not in it (direction.md 4.2 "스킬 이름(변형)").
+ */
 export function blockWords(block: Block, names: ReturnType<typeof useEditor>['names']): string {
   switch (block.type) {
-    case 'ex':
-      return `EX ${names.student(block.studentId).label}`;
+    case 'ex': {
+      const tag = names.exTag(block);
+      const student = names.student(block.studentId).label;
+      return tag ? `EX ${tag.name} ${student}` : `EX ${student}`;
+    }
     case 'basic':
       return `기본 스킬 ${names.student(block.studentId).label}`;
+    case 'copy':
+      return `사본 ${names.student(block.studentId).label}`;
     case 'gimmick':
       return names.gimmick(block.gimmickId).name;
     case 'custom':
@@ -72,7 +82,7 @@ export function cardWords(step: CardStep): string {
   return shown === null ? '시점 없는 카드' : `${shown} 카드`;
 }
 
-type Tool = { kind: 'target' } | { kind: 'variant' } | { kind: 'label' } | null;
+type Tool = { kind: 'target' } | { kind: 'label' } | null;
 
 /**
  * A party's cards and dividers (direction.md 5.8 "카드", option A): the cards that are not chosen
@@ -99,7 +109,8 @@ export function StepsEditor({
   onChooseBlock: (blockId: string | null) => void;
 }) {
   const { content, edit, startDrag, finishDrag, names, errors, announce, focusLater } = useEditor();
-  const steps = content.document.parties[party]?.steps ?? NO_STEPS;
+  const thisParty = content.document.parties[party];
+  const steps = thisParty?.steps ?? NO_STEPS;
   const hintId = useId();
   const full = steps.length >= TACTIC_LIMITS.STEPS_PER_PARTY;
   const list = useRef<HTMLOListElement>(null);
@@ -236,6 +247,7 @@ export function StepsEditor({
                   chosen={isChosen}
                   chosenBlock={isChosen ? chosenBlock : null}
                   errors={errorsByStep.get(step.id) ?? NO_ERRORS}
+                  copyWarning={step.kind === 'card' && copyWithoutCopier(thisParty, step)}
                   slot={slot}
                   size={slot === null ? null : (view?.size ?? null)}
                   over={target === step.id}
@@ -309,6 +321,7 @@ const StepItem = memo(function StepItem({
   chosen,
   chosenBlock,
   errors,
+  copyWarning,
   slot,
   size,
   over,
@@ -325,6 +338,8 @@ const StepItem = memo(function StepItem({
   chosen: boolean;
   chosenBlock: string | null;
   errors: string[];
+  /** The card holds a copy block and the party has no copier ([CopyWarning]). */
+  copyWarning: boolean;
   /** Where this card draws the empty place of a carried block: before its block [slot]. */
   slot: number | null;
   size: { width: number; height: number } | null;
@@ -389,6 +404,7 @@ const StepItem = memo(function StepItem({
         drag={drag}
         slot={place}
       >
+        {copyWarning && <CopyWarning />}
         <FieldErrors texts={errors} />
       </TacticCard>
     );
@@ -404,6 +420,7 @@ const StepItem = memo(function StepItem({
       tools={tools}
       onRemove={() => act.remove(step.id)}
       errors={errors}
+      copyWarning={copyWarning}
       drag={drag}
       slot={place}
       carried={carried}
@@ -515,6 +532,7 @@ function ChosenCard({
   tools,
   onRemove,
   errors,
+  copyWarning,
   drag,
   slot,
   carried,
@@ -530,6 +548,7 @@ function ChosenCard({
   tools: StepTools;
   onRemove: () => void;
   errors: string[];
+  copyWarning: boolean;
   drag: CardDrag;
   slot: Slot | null;
   carried: string | null;
@@ -551,7 +570,10 @@ function ChosenCard({
     focusLater(next ? blockFocus(next.id) : stepFocus(step.id));
   }
 
-  const skill = block && (block.type === 'ex' || block.type === 'basic') ? block : undefined;
+  const skill =
+    block && (block.type === 'ex' || block.type === 'basic' || block.type === 'copy')
+      ? block
+      : undefined;
 
   return (
     <li {...cardItem(step.id, 'tactic-card is-pressed is-editing', drag)}>
@@ -600,23 +622,15 @@ function ChosenCard({
               from={{ stepId: step.id, index: at }}
               onCrossed={onOpenCard}
             />
+            {/* No "변형 이름" (direction.md 5.8, 2026-11-30): a stored variant stays as it is. */}
             {skill && (
-              <>
-                <button
-                  type="button"
-                  className="tool-button"
-                  onClick={() => setTool({ kind: 'target' })}
-                >
-                  대상 바꾸기
-                </button>
-                <button
-                  type="button"
-                  className="tool-button"
-                  onClick={() => setTool({ kind: 'variant' })}
-                >
-                  변형 이름
-                </button>
-              </>
+              <button
+                type="button"
+                className="tool-button"
+                onClick={() => setTool({ kind: 'target' })}
+              >
+                대상 바꾸기
+              </button>
             )}
             {block.type === 'custom' && (
               <button
@@ -646,6 +660,7 @@ function ChosenCard({
             onChange={(event) => edit((now) => setMemo(now, party, step.id, event.target.value))}
           />
         </div>
+        {copyWarning && <CopyWarning />}
         <StepToolRow id={step.id} tools={tools} removeLabel="카드 지우기" onRemove={onRemove} />
       </div>
       {tool?.kind === 'target' && skill && (
@@ -655,21 +670,6 @@ function ChosenCard({
           onPick={(target) => {
             edit((now) => setTarget(now, party, step.id, skill.id, target));
             announce(target === null ? '대상을 뺐습니다.' : '대상을 바꿨습니다.');
-            setTool(null);
-          }}
-          onClose={() => setTool(null)}
-        />
-      )}
-      {tool?.kind === 'variant' && skill && (
-        <TextDialog
-          title="변형 이름"
-          label="변형 이름"
-          hint="카드에 따라 이름이 바뀌는 스킬이면 적습니다. 비우면 지웁니다."
-          initial={skill.variant ?? ''}
-          limit={TACTIC_LIMITS.VARIANT}
-          allowEmpty
-          onSave={(text) => {
-            edit((now) => setVariant(now, party, step.id, skill.id, text));
             setTool(null);
           }}
           onClose={() => setTool(null)}
