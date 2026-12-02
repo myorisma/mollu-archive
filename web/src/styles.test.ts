@@ -420,3 +420,17 @@ describe('the student faces', () => {
     expect(declarationsNamed('filter', (value) => value.includes('grayscale'))).toEqual([]);
   });
 });
+
+describe('the rounding (direction.md 4.1)', () => {
+  // Buttons and chips are round rects, never pills. Only marks and dots may be fully round.
+  const MARKS = ['.skill-symbol', '.copy-warning-mark', '.visibility-dot'];
+
+  it('draws no pill and no circle except the marks', () => {
+    const round = (value: string) =>
+      value.includes('--radius-pill') || value.includes('999px') || value.includes('50%');
+    const found = declarationsNamed('border-radius', round).filter(
+      (line) => !MARKS.some((mark) => line.startsWith(`${mark}:`)),
+    );
+    expect(found).toEqual([]);
+  });
+});
