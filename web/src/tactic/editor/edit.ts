@@ -509,7 +509,10 @@ export function blockNeighbour(
   return null;
 }
 
-/** The student of an EX, basic skill or copy block. */
+/**
+ * The student of an EX, basic skill or copy block. An EX's step tag is the student's own (spec 6.5
+ * 2), so it goes when the student changes and stays when the student is the same.
+ */
 export function setBlockStudent(
   content: TacticContent,
   index: number,
@@ -517,11 +520,15 @@ export function setBlockStudent(
   blockId: string,
   studentId: number,
 ): TacticContent {
-  return updateBlock(content, index, stepId, blockId, (block) =>
-    block.type === 'ex' || block.type === 'basic' || block.type === 'copy'
+  return updateBlock(content, index, stepId, blockId, (block) => {
+    if (block.type === 'ex' && block.exTagId != null && block.studentId !== studentId) {
+      const { exTagId: _gone, ...rest } = block;
+      return { ...rest, studentId };
+    }
+    return block.type === 'ex' || block.type === 'basic' || block.type === 'copy'
       ? { ...block, studentId }
-      : block,
-  );
+      : block;
+  });
 }
 
 /** Whom a skill block is used on, or no one. */
