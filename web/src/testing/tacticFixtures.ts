@@ -62,6 +62,7 @@ export function tacticResponse(changes: Partial<TacticResponse> = {}): TacticRes
       document: EXAMPLE,
     },
     gimmicks: GIMMICKS,
+    exTags: [],
     boss: { key: 'e2e-boss', name: '시험 보스', armorType: 'special', subArmorType: 'light' },
     season: null,
     students: STUDENTS.filter((student) => student.id === 10001 || student.id === 20001),

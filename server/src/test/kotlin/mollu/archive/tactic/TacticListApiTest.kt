@@ -313,6 +313,7 @@ class TacticListApiTest : TacticDbTest() {
                 "firstCard",
                 "students",
                 "gimmicks",
+                "exTags",
             ),
             item.properties().map { it.key }.toSet(),
         )

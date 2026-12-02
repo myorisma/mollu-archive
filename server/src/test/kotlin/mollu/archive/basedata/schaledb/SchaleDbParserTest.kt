@@ -55,6 +55,44 @@ class SchaleDbParserTest {
         )
     }
 
+    /** Spec 6.2 "EX 단계 태그": the seeds are the extra skills of type `Ex`, in source order. */
+    @Test
+    fun `the extra EX skills are read as seeds, and a student without them has none`() {
+        assertEquals(listOf("fake_91003Ex02", "fake_91003Ex03"), students.getValue(91003).exSeedIds)
+        // `Skills.Ex` without `ExtraSkills`, and no `Skills` at all.
+        assertEquals(emptyList(), students.getValue(91004).exSeedIds)
+        assertEquals(emptyList(), students.getValue(91001).exSeedIds)
+    }
+
+    @Test
+    fun `odd extra skills are left out without failing the student`() {
+        val skills =
+            listOf(
+                // Not a list, a list of odd items, an Id that is no text, a blank or repeated Id.
+                """{"Ex": {"ExtraSkills": {"Id": "x", "Type": "Ex"}}}""",
+                """{"Ex": {"ExtraSkills": [1, "Ex", null, {"Type": "Ex"}, {"Id": "a"}, {"Id": "b", "Type": "ex"}]}}""",
+                """{"Ex": {"ExtraSkills": [{"Id": 7, "Type": "Ex"}, {"Id": " ", "Type": "Ex"}]}}""",
+                """{"Ex": {"ExtraSkills": [{"Id": "c", "Type": "Ex"}, {"Id": "c", "Type": "Ex"}]}}""",
+                """{"Ex": null}""",
+                """[]""",
+            )
+        val expected = listOf(emptyList(), emptyList(), emptyList(), listOf("c"), emptyList(), emptyList<String>())
+        for ((index, json) in skills.withIndex()) {
+            val file =
+                """{"1": {"Id": 1, "Name": "테스트학생", "SquadType": "Main", "BulletType": "Sonic",
+                   "ArmorType": "LightArmor", "IsReleased": [true, true], "Skills": $json}}"""
+            val data = parser.parse(SchaleDbFixtures.files().copy(students = file.toByteArray()))
+            assertEquals(emptyMap(), data.students.failedKeys, json)
+            assertEquals(
+                expected[index],
+                data.students.items
+                    .single()
+                    .exSeedIds,
+                json,
+            )
+        }
+    }
+
     @Test
     fun `student codes cover special, composite armor and every tactic role`() {
         assertEquals(Role.SPECIAL, students.getValue(91009).role)

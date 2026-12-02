@@ -10,6 +10,7 @@ import mollu.archive.jooq.tables.references.GIMMICKS
 import mollu.archive.jooq.tables.references.SEASONS
 import mollu.archive.jooq.tables.references.SEASON_ARMOR_TYPES
 import mollu.archive.jooq.tables.references.STUDENTS
+import mollu.archive.jooq.tables.references.STUDENT_EX_TAGS
 import org.jooq.DSLContext
 import org.springframework.stereotype.Component
 
@@ -50,11 +51,17 @@ data class GimmickReference(
     val bossKey: String?,
 )
 
+/** An EX step tag's owner (spec 6.5-2): an `ex` block may name only its own student's tags. */
+data class ExTagReference(
+    val id: Long,
+    val studentId: Int,
+)
+
 /**
  * The base data and gimmicks the validator checks a tactic against (plan step 6, section 6). A
- * few queries per request: one `in` for the students, one for the gimmicks, the boss with its
- * terrains, the season with its armor types. Switched-off gimmicks are found too: a tactic that
- * already uses one must save again (spec 6.5-2).
+ * few queries per request: one `in` for the students, one for the gimmicks, one for the EX step
+ * tags, the boss with its terrains, the season with its armor types. Switched-off gimmicks and
+ * tags are found too: a tactic that already uses one must save again (spec 6.5-2).
  */
 interface TacticReferences {
     /** The IDs among [ids] that are students. */
@@ -62,6 +69,9 @@ interface TacticReferences {
 
     /** The gimmicks among [ids], by ID. */
     fun gimmicks(ids: Set<Long>): Map<Long, GimmickReference>
+
+    /** The EX step tags among [ids], by ID, switched-off ones included. */
+    fun exTags(ids: Set<Long>): Map<Long, ExTagReference>
 
     fun boss(key: String): BossReference?
 
@@ -90,6 +100,16 @@ class JooqTacticReferences(
             .from(GIMMICKS)
             .where(GIMMICKS.ID.`in`(ids))
             .fetch { GimmickReference(it.value1()!!, it.value2()) }
+            .associateBy { it.id }
+    }
+
+    override fun exTags(ids: Set<Long>): Map<Long, ExTagReference> {
+        if (ids.isEmpty()) return emptyMap()
+        return dsl
+            .select(STUDENT_EX_TAGS.ID, STUDENT_EX_TAGS.STUDENT_ID)
+            .from(STUDENT_EX_TAGS)
+            .where(STUDENT_EX_TAGS.ID.`in`(ids))
+            .fetch { ExTagReference(it.value1()!!, it.value2()!!) }
             .associateBy { it.id }
     }
 

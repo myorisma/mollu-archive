@@ -29,6 +29,11 @@ data class StudentResponse(
      * the enabled aliases, as written. Empty when there are none.
      */
     val aliases: List<String>,
+    /**
+     * The student's enabled EX step tags (spec 6.2 "EX 단계 태그", 8), in the admins' order.
+     * Empty when there are none. Switched-off ones come only with the tactics that use them.
+     */
+    val exTags: List<StudentExTag>,
 )
 
 data class BossListResponse(

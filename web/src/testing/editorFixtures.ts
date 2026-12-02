@@ -17,6 +17,7 @@ function student(id: number, name: string, role: Student['role']): Student {
     releasedGlobal: true,
     imageUrl: null,
     aliases: [],
+    exTags: [],
   };
 }
 
@@ -79,6 +80,7 @@ export function editResponse(
     hidden: false,
     draft: null,
     draftSavedAt: null,
+    exTags: [],
     tactic: {
       title: '시험 택틱',
       description: '',

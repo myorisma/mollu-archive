@@ -5,6 +5,7 @@ import mollu.archive.basedata.ArmorType
 import mollu.archive.basedata.Content
 import mollu.archive.basedata.Difficulty
 import mollu.archive.basedata.Region
+import mollu.archive.basedata.StudentExTag
 import mollu.archive.basedata.Terrain
 import mollu.archive.jooq.tables.references.BOSSES
 import mollu.archive.jooq.tables.references.SEASONS
@@ -106,11 +107,11 @@ class TacticService(
      * `GET /tactics/{publicId}`: one jOOQ query under [TacticRules.readableBy]. A tactic the viewer
      * may not read is not found, the same as one that does not exist. The stored document is read
      * with the strict mapper: one that no longer reads back fails loudly instead of losing parts.
-     * The boss and the season come with the row; the students and the gimmicks the document points
-     * at are one query each.
+     * The boss and the season come with the row; the students, the gimmicks and the EX step tags
+     * the document points at are one query each.
      *
-     * Three statements (the row, its gimmicks, its students) under one snapshot, so a base data
-     * import that commits in between cannot mix two versions in one answer, as in
+     * Four statements (the row, its gimmicks, its EX step tags, its students) under one snapshot,
+     * so a base data import that commits in between cannot mix two versions in one answer, as in
      * BaseDataController. Read-only REPEATABLE READ never fails to serialize.
      */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -197,6 +198,7 @@ class TacticService(
             bookmarked = row.get(bookmarked)!!,
             tactic = content,
             gimmicks = gimmicksOf(document),
+            exTags = exTagsOf(document),
             boss =
                 TacticBoss(
                     key = content.bossKey,
@@ -299,12 +301,14 @@ class TacticService(
         viewer: Viewer,
     ): TacticEditResponse {
         val tactic = authorsTactic(publicId, viewer)
+        val content = contentOf(tactic)
         return TacticEditResponse(
             publicId = tactic.publicId,
             revision = tactic.revision,
             visibility = tactic.visibility,
             hidden = tactic.hiddenAt != null,
-            tactic = contentOf(tactic),
+            tactic = content,
+            exTags = exTagsOf(content.document),
             draft = tactic.draft,
             draftSavedAt = tactic.draftSavedAt,
         )
@@ -553,6 +557,10 @@ class TacticService(
      */
     private fun gimmicksOf(document: TacticDocument): List<TacticGimmick> =
         dsl.tacticGimmicks(gimmickIdsOf(blocksOf(document)).toSet())
+
+    /** The EX step tags the document's `ex` blocks name, switched-off ones included (spec 8). */
+    private fun exTagsOf(document: TacticDocument): List<StudentExTag> =
+        dsl.tacticExTags(exTagIdsOf(blocksOf(document)).toSet())
 
     /**
      * The students the document's members, start skills, blocks and student targets point at, in id

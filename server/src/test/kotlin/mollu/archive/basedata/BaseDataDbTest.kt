@@ -12,8 +12,8 @@ import org.springframework.transaction.PlatformTransactionManager
 /**
  * Base of the tests that import into the test database (plan step 3, section 7). The import reads
  * the made-up SchaleDB files, the test corrections file and the test gimmick file (the real one
- * names bosses the made-up files do not have) and no student aliases (the real file names students
- * they do not have); every test starts from empty base data tables.
+ * names bosses the made-up files do not have), no student aliases and no EX step tag file entries
+ * (the real files name students they do not have); every test starts from empty base data tables.
  * Variant files are handed to the importer as a [SchaleDbSource].
  */
 @SpringBootTest(
@@ -22,6 +22,7 @@ import org.springframework.transaction.PlatformTransactionManager
         "mollu.import.corrections=classpath:basedata/corrections-test.json",
         "mollu.import.gimmicks=classpath:basedata/gimmicks-test.json",
         "mollu.import.student-aliases=classpath:basedata/student-aliases-none.json",
+        "mollu.import.ex-tags=classpath:basedata/ex-tags-none.json",
     ],
 )
 abstract class BaseDataDbTest {
@@ -71,5 +72,8 @@ abstract class BaseDataDbTest {
 
         /** An alias file without lines. */
         const val NO_ALIASES = "classpath:basedata/student-aliases-none.json"
+
+        /** An EX step tag file without entries: the seeds alone. */
+        const val NO_EX_TAGS = "classpath:basedata/ex-tags-none.json"
     }
 }

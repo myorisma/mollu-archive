@@ -387,7 +387,9 @@ class BaseDataApiTest : BaseDataDbTest() {
                     TacticSort.entries,
                 ).map { entries -> entries.map { it.code } } +
                 // The palette's gimmick categories (plan step 8, section 3.3).
-                listOf(GimmickCategory.entries.map { it.code })
+                listOf(GimmickCategory.entries.map { it.code }) +
+                // The EX step tags' badges and mode states (spec 6.2 "EX 단계 태그").
+                listOf(ExTagMark.entries, ExTagModeState.entries).map { entries -> entries.map { it.code } }
         val enums = enums(document)
         assertTrue(enums.isNotEmpty())
         enums.forEach { assertTrue(it.filterNotNull() in codeLists, "not a list of codes: $it") }

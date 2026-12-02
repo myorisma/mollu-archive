@@ -457,6 +457,8 @@ export interface components {
             label: string;
         };
         ExBlock: {
+            /** Format: int64 */
+            exTagId?: number | null;
             id: string;
             /** Format: int32 */
             studentId: number;
@@ -717,6 +719,19 @@ export interface components {
             value: number;
         };
         Step: components["schemas"]["CardStep"] | components["schemas"]["DividerStep"];
+        StudentExTag: {
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            mark: "start" | "charge" | "mode" | "designate" | "buff" | "summon" | "strike" | "other";
+            /** @enum {string|null} */
+            modeState?: "on" | "off" | null;
+            name: string;
+            /** Format: int32 */
+            number?: number | null;
+            /** Format: int32 */
+            order: number;
+        };
         StudentListResponse: {
             students: components["schemas"]["StudentResponse"][];
         };
@@ -726,6 +741,7 @@ export interface components {
             attackType: "explosion" | "pierce" | "mystic" | "sonic";
             /** @enum {string} */
             defenseType: "light" | "heavy" | "special" | "elastic" | "composite";
+            exTags: components["schemas"]["StudentExTag"][];
             /** Format: int32 */
             formNo?: number | null;
             /** Format: int32 */
@@ -790,6 +806,7 @@ export interface components {
             draft?: components["schemas"]["JsonNode"] | null;
             /** Format: date-time */
             draftSavedAt?: string | null;
+            exTags: components["schemas"]["StudentExTag"][];
             hidden: boolean;
             publicId: string;
             /** Format: int64 */
@@ -801,7 +818,7 @@ export interface components {
         TacticError: {
             path: string;
             /** @enum {string} */
-            reason: "unknownKind" | "unsupportedSchemaVersion" | "unknownStudent" | "unknownGimmick" | "gimmickOfOtherBoss" | "startSkillNotMember" | "multipleAssists" | "studentTwiceInParty" | "studentInTwoParties" | "tooManyStartSkills" | "duplicateStartSkill" | "unknownBoss" | "contentNotForBoss" | "terrainNotForBoss" | "armorTypeNotBossArmor" | "difficultyTooHigh" | "bossNotReleased" | "unknownSeason" | "seasonMismatch" | "seasonNotRepresentative" | "tooLarge" | "tooLong" | "tooMany" | "invalidVideoUrl" | "invalidText" | "numberOutOfRange" | "invalidId" | "duplicateId" | "unknownProperty" | "invalidValue" | "duplicateProperty" | "duplicateSlot" | "invalidTimeRemaining" | "publishConditionUnmet" | "malformedJson";
+            reason: "unknownKind" | "unsupportedSchemaVersion" | "unknownStudent" | "unknownGimmick" | "gimmickOfOtherBoss" | "unknownExTag" | "startSkillNotMember" | "multipleAssists" | "studentTwiceInParty" | "studentInTwoParties" | "tooManyStartSkills" | "duplicateStartSkill" | "unknownBoss" | "contentNotForBoss" | "terrainNotForBoss" | "armorTypeNotBossArmor" | "difficultyTooHigh" | "bossNotReleased" | "unknownSeason" | "seasonMismatch" | "seasonNotRepresentative" | "tooLarge" | "tooLong" | "tooMany" | "invalidVideoUrl" | "invalidText" | "numberOutOfRange" | "invalidId" | "duplicateId" | "unknownProperty" | "invalidValue" | "duplicateProperty" | "duplicateSlot" | "invalidTimeRemaining" | "publishConditionUnmet" | "malformedJson";
         };
         TacticForkedFrom: {
             available: boolean;
@@ -828,6 +845,7 @@ export interface components {
             content: "total_assault" | "grand_assault";
             /** @enum {string} */
             difficulty: "normal" | "hard" | "very_hard" | "hardcore" | "extreme" | "insane" | "torment" | "lunatic";
+            exTags: components["schemas"]["StudentExTag"][];
             firstCard?: components["schemas"]["TacticListCard"] | null;
             gimmicks: components["schemas"]["TacticGimmick"][];
             /** Format: int32 */
@@ -873,6 +891,7 @@ export interface components {
             boss: components["schemas"]["TacticBoss"];
             /** Format: date-time */
             createdAt: string;
+            exTags: components["schemas"]["StudentExTag"][];
             forkedFrom?: components["schemas"]["TacticForkedFrom"] | null;
             gimmicks: components["schemas"]["TacticGimmick"][];
             hidden: boolean;

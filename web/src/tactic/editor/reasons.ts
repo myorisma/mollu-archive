@@ -19,6 +19,7 @@ const REASONS: Record<TacticReason, string> = {
   // What the document points at.
   unknownStudent: '없는 학생입니다. 다른 학생을 골라 주세요.',
   unknownGimmick: '없는 기믹입니다. 블록을 지우거나 다른 기믹을 골라 주세요.',
+  unknownExTag: '이 학생의 EX 단계 태그가 아닙니다. 블록을 지우거나 다른 태그를 골라 주세요.',
   gimmickOfOtherBoss: '다른 보스의 기믹입니다. 블록을 지우거나 이 보스의 기믹을 골라 주세요.',
   // The composition rules (spec 6.5; plan 3.5).
   startSkillNotMember: '파티에 없는 학생이 시작 스킬에 있습니다. 시작 스킬에서 빼 주세요.',

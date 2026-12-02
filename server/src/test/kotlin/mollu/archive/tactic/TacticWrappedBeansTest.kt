@@ -129,6 +129,11 @@ class InterruptingTacticReferences(
         return delegate.gimmicks(ids)
     }
 
+    override fun exTags(ids: Set<Long>): Map<Long, ExTagReference> {
+        interrupt()
+        return delegate.exTags(ids)
+    }
+
     override fun boss(key: String): BossReference? {
         interrupt()
         return delegate.boss(key)

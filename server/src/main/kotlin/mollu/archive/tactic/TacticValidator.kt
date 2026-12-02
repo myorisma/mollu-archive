@@ -181,6 +181,9 @@ class TacticValidator(
         private val studentRefs = mutableListOf<Pair<Int, String>>()
         private val gimmickRefs = mutableListOf<Pair<Long, String>>()
 
+        /** An `ex` block's tag, its student and the path of `exTagId`. */
+        private val exTagRefs = mutableListOf<Triple<Long, Int, String>>()
+
         fun run() {
             if (document.schemaVersion != CURRENT_SCHEMA_VERSION) {
                 errors.add(TacticReason.UNSUPPORTED_SCHEMA_VERSION, "$root/schemaVersion")
@@ -306,6 +309,7 @@ class TacticValidator(
             when (block) {
                 is Block.Ex -> {
                     skill(block.studentId, block.variant, block.target, path)
+                    block.exTagId?.let { exTagRefs += Triple(it, block.studentId, "$path/exTagId") }
                 }
 
                 is Block.Basic -> {
@@ -389,7 +393,10 @@ class TacticValidator(
             if (size > limit) errors.add(TacticReason.TOO_MANY, path)
         }
 
-        /** 6.5-2: one query for the students and one for the gimmicks of the whole document. */
+        /**
+         * 6.5-2: one query each for the students, the gimmicks and the EX step tags of the whole
+         * document. A tag must be the block's student's; a switched-off one is fine, as a gimmick.
+         */
         private fun resolveReferences() {
             val students = references.existingStudents(studentRefs.map { it.first }.toSet())
             studentRefs.forEach { (id, path) ->
@@ -407,6 +414,10 @@ class TacticValidator(
                         errors.add(TacticReason.GIMMICK_OF_OTHER_BOSS, path)
                     }
                 }
+            }
+            val exTags = references.exTags(exTagRefs.map { it.first }.toSet())
+            exTagRefs.forEach { (id, studentId, path) ->
+                if (exTags[id]?.studentId != studentId) errors.add(TacticReason.UNKNOWN_EX_TAG, path)
             }
         }
 

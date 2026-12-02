@@ -18,6 +18,7 @@ function student(id: number, name: string, aliases: string[] = []): Student {
     releasedJp: true,
     role: 'striker',
     imageUrl: null,
+    exTags: [],
   };
 }
 

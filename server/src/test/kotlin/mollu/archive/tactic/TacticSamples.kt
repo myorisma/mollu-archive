@@ -121,7 +121,8 @@ object TacticSamples {
         studentId: Int = TacticTestData.STRIKER_10001,
         variant: String? = null,
         target: Target? = null,
-    ): Block.Ex = Block.Ex(id, studentId, variant, target)
+        exTagId: Long? = null,
+    ): Block.Ex = Block.Ex(id, studentId, variant, target, exTagId)
 
     fun gimmick(
         id: String,

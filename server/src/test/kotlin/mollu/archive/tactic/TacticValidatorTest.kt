@@ -20,6 +20,9 @@ import mollu.archive.tactic.TacticTestData.ALPHA_GIMMICK
 import mollu.archive.tactic.TacticTestData.BRAVO
 import mollu.archive.tactic.TacticTestData.BRAVO_GIMMICK
 import mollu.archive.tactic.TacticTestData.COMMON_GIMMICK
+import mollu.archive.tactic.TacticTestData.EX_TAG_10001
+import mollu.archive.tactic.TacticTestData.EX_TAG_10001_OFF
+import mollu.archive.tactic.TacticTestData.EX_TAG_20001
 import mollu.archive.tactic.TacticTestData.SPECIAL_20001
 import mollu.archive.tactic.TacticTestData.SPECIAL_20002
 import mollu.archive.tactic.TacticTestData.STRIKER_10001
@@ -190,6 +193,39 @@ class TacticValidatorTest {
                 TacticError(TacticReason.GIMMICK_OF_OTHER_BOSS, "$party0/steps/0/blocks/4/target/gimmickId"),
             ),
             errors(tactic),
+        )
+    }
+
+    @Test
+    fun `an EX step tag must be one of the block's student's, a switched-off one too`() {
+        assertValid(
+            withBlocks(
+                ex("b1", STRIKER_10001, exTagId = EX_TAG_10001),
+                ex("b2", STRIKER_10001, exTagId = EX_TAG_10001_OFF, target = Target.Boss),
+                ex("b3", SPECIAL_20001, exTagId = EX_TAG_20001),
+                ex("b4", STRIKER_10001),
+            ),
+        )
+        assertEquals(
+            listOf(
+                // Another student's tag, then a tag that does not exist.
+                TacticError(TacticReason.UNKNOWN_EX_TAG, "$party0/steps/0/blocks/0/exTagId"),
+                TacticError(TacticReason.UNKNOWN_EX_TAG, "$party0/steps/0/blocks/1/exTagId"),
+            ),
+            errors(
+                withBlocks(
+                    ex("b1", STRIKER_10001, exTagId = EX_TAG_20001),
+                    ex("b2", STRIKER_10001, exTagId = 999),
+                ),
+            ),
+        )
+        // An unknown student and its tag: both are named.
+        assertEquals(
+            listOf(
+                TacticError(TacticReason.UNKNOWN_STUDENT, "$party0/steps/0/blocks/0/studentId"),
+                TacticError(TacticReason.UNKNOWN_EX_TAG, "$party0/steps/0/blocks/0/exTagId"),
+            ),
+            errors(withBlocks(ex("b1", 99999, exTagId = EX_TAG_10001))),
         )
     }
 
@@ -943,7 +979,16 @@ class TacticValidatorTest {
 
         override fun gimmicks(ids: Set<Long>): Map<Long, GimmickReference> = gimmicks.filterKeys { it in ids }
 
+        override fun exTags(ids: Set<Long>): Map<Long, ExTagReference> = exTags.filterKeys { it in ids }
+
         override fun boss(key: String): BossReference? = bosses[key]
+
+        private val exTags =
+            listOf(
+                ExTagReference(EX_TAG_10001, STRIKER_10001),
+                ExTagReference(EX_TAG_10001_OFF, STRIKER_10001),
+                ExTagReference(EX_TAG_20001, SPECIAL_20001),
+            ).associateBy { it.id }
 
         override fun season(id: Long): SeasonReference? = seasons[id]
     }
