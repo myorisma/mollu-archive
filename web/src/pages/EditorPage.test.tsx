@@ -1434,7 +1434,7 @@ describe('EditorPage: the formation cards', () => {
     await waitFor(() => expect(document.activeElement).toBe(button('시험학생일 빼기')));
     // The slot, the start order and the spec are as they were.
     expect(skillNames()).toEqual(['시작 스킬 1번 시험학생일', '시작 스킬 2번 시험학생이(수영복)']);
-    expect(described(button('시험학생일 빼기'))).toEqual(['전무 3성']);
+    expect(described(button('시험학생일 빼기'))).toEqual(['5성, 전무 3성']);
   });
 
   it('picks the start skills in the mode, takes one out, stops at five and ends on Esc', async () => {
@@ -1534,7 +1534,7 @@ describe('EditorPage: the formation cards', () => {
       '시작 스킬 1번 시험학생일 폼 2',
       '시작 스킬 2번 시험학생이(수영복)',
     ]);
-    expect(described(button('시험학생일 폼 2 빼기'))).toEqual(['전무 3성']);
+    expect(described(button('시험학생일 폼 2 빼기'))).toEqual(['5성, 전무 3성']);
 
     // In the mode too.
     fireEvent.click(button('시작 스킬 고르기'));

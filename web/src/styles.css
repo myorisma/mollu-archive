@@ -116,7 +116,7 @@
 
   /* The formation cards' empty places (direction.md 5.8 "빈 자리"). A party slot is a solid navy
      plate (#153757) with "EMPTY" in white at 0.70 (6.84:1) in both themes; on night paper the plate
-     is 1.32:1, so in dark a 1px line marks its edge (4.18:1). The selected skill row's box keeps its
+     is 1.43:1, so in dark a 1px line marks its edge (4.18:1). The selected skill row's box keeps its
      outline, with #5a6e82 letters on paper (5.27:1). */
   --slot-empty-ground: #153757;
   --slot-empty-ground-hover: #1c4670;

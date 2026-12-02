@@ -29,13 +29,13 @@ const digits = (container: HTMLElement) =>
   ]);
 
 describe('FormationCard', () => {
-  it('shows the weapon star when there is one, else the star, and says that one', () => {
+  it('shows the weapon star when there is one, else the star, and says both', () => {
     expect(shownStar(SPEC)).toEqual({ kind: 'weapon', value: 2 });
     expect(shownStar({ star: 5, weaponStar: 0 })).toEqual({ kind: 'star', value: 5 });
     expect(shownStar({ star: 3 })).toEqual({ kind: 'star', value: 3 });
     expect(shownStar({ weaponStar: 1 })).toEqual({ kind: 'weapon', value: 1 });
     expect(shownStar(null)).toBeNull();
-    expect(starsText(SPEC)).toBe('전무 2성');
+    expect(starsText(SPEC)).toBe('4성, 전무 2성');
     expect(starsText({ star: 3 })).toBe('3성');
     expect(starsText(null)).toBe('');
     expect(pickText(0)).toBe('1번째, 시작할 때 손에');
@@ -51,7 +51,7 @@ describe('FormationCard', () => {
     expect(digits(container)).toEqual([['fcard-star is-weapon', '2']]);
     vi.advanceTimersByTime(5000);
     expect(digits(container)).toEqual([['fcard-star is-weapon', '2']]);
-    expect(screen.getByText(', 전무 2성').className).toBe('visually-hidden');
+    expect(screen.getByText(', 4성, 전무 2성').className).toBe('visually-hidden');
     vi.useRealTimers();
 
     cleanup();
@@ -88,7 +88,7 @@ describe('FormationCard', () => {
     const said = (card.getAttribute('aria-describedby') ?? '')
       .split(' ')
       .map((id) => document.getElementById(id)?.textContent);
-    expect(said).toEqual(['조력자, 전무 2성', '4번째, 다음 순서']);
+    expect(said).toEqual(['조력자, 4성, 전무 2성', '4번째, 다음 순서']);
     card.click();
     expect(onPress).toHaveBeenCalledOnce();
     // The glow of 4 and 5, the attack type's color, the role letter, no level, no bracket.

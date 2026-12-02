@@ -45,11 +45,14 @@ export function shownStar(
   return star === undefined ? null : { kind: 'star', value: star };
 }
 
-/** "전무 2성" or "4성": the star the card shows, for the screen reader. */
+/** "5성, 전무 4성": both stars for the screen reader, though the card draws one (plan 3.2b). */
 export function starsText(spec: MemberSpec | null | undefined): string {
-  const shown = shownStar(spec);
-  if (shown === null) return '';
-  return shown.kind === 'weapon' ? `전무 ${shown.value}성` : `${shown.value}성`;
+  const star = readSpec(spec, 'star');
+  const weapon = readSpec(spec, 'weaponStar');
+  const words: string[] = [];
+  if (star !== undefined) words.push(`${star}성`);
+  if (weapon !== undefined) words.push(`전무 ${weapon}성`);
+  return words.join(', ');
 }
 
 /** The card's picture: the ground, the face (or the name where there is none) and the band. */

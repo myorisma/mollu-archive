@@ -135,7 +135,7 @@ test('a visitor reads a link-shared tactic', async ({ page }) => {
   const panel = shownPanel(page);
   // The formation cards: the name lines say the stars; the borrowed one has the "A" badge.
   await expect(panel.getByRole('list', { name: '스트라이커' }).locator('.fcard-label')).toHaveText([
-    `${student(10001).name}, 전무 3성`,
+    `${student(10001).name}, 5성, 전무 3성`,
   ]);
   const specials = panel.getByRole('list', { name: '스페셜' });
   await expect(specials.locator('.fcard-label')).toHaveText([student(20001).name]);
