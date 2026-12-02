@@ -6,7 +6,7 @@ import { SkillBlock } from './SkillBlock';
 
 afterEach(cleanup);
 
-type SkillBlockData = Extract<Block, { type: 'ex' | 'basic' }>;
+type SkillBlockData = Extract<Block, { type: 'ex' | 'basic' | 'copy' }>;
 
 function draw(block: SkillBlockData, onPress?: () => void) {
   return render(
@@ -44,6 +44,25 @@ describe('SkillBlock', () => {
     expect(symbol?.getAttribute('aria-hidden')).toBe('true');
     expect(symbol?.parentElement?.classList.contains('face-tile')).toBe(true);
     expect(container.querySelector('.block-spoken')?.textContent).toBe('기본 스킬 시험학생일');
+  });
+
+  // direction.md 4.2 "사본 기호": the copied student's face with the two sheets on its corner.
+  it('puts the two sheets on a copy, hidden, and says it as "사본" with the target', () => {
+    const { container } = draw(
+      { type: 'copy', id: 'b7', studentId: 10001, target: { kind: 'boss' } },
+      () => {},
+    );
+
+    expect(container.querySelector('li')?.className).toContain('block-copy');
+    const symbol = container.querySelector('.skill-symbol');
+    expect(symbol?.classList.contains('is-copy')).toBe(true);
+    expect(symbol?.classList.contains('is-basic')).toBe(false);
+    expect(symbol?.getAttribute('aria-hidden')).toBe('true');
+    expect(symbol?.parentElement?.classList.contains('face-tile')).toBe(true);
+    expect(container.querySelector('.block-spoken')?.textContent).toBe('사본 시험학생일');
+    expect(screen.getByRole('button', { name: '사본 시험학생일, 대상 보스' })).toBeTruthy();
+    // Nothing drawn says "사본".
+    expect(container.querySelector('.student-figure')?.textContent ?? '').not.toContain('사본');
   });
 
   it('puts the arrow after the name for a student without a face', () => {

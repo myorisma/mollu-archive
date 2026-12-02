@@ -315,9 +315,9 @@ describe('the type', () => {
       outside('font-size', (value) => /^var\(--size-(2xs|xs|sm|md|lg|xl|2xl)\)$/.test(value)),
     ).toEqual([]);
     // The 12px is for the faces' names and their bubble, a chip name's bracket, the form badge, my
-    // tactics' tags, the palette's note on the boss's gimmicks, the specs' small lines and the
-    // sidebar's group names, the labels, the editor's rail buttons and the video player's note,
-    // only (direction.md 3.3, 4.2, 5.1a, 5.5, 5.10).
+    // tactics' tags, the palette's note on the boss's gimmicks, the editor's copy warning, the
+    // specs' small lines and the sidebar's group names, the labels, the editor's rail buttons and
+    // the video player's note, only (direction.md 3.3, 4.2, 5.1a, 5.5, 5.8, 5.10).
     expect(declarationsNamed('font-size', (value) => value === 'var(--size-2xs)')).toEqual([
       '.student-chip .student-name-variant: var(--size-2xs)',
       '.form-badge: var(--size-2xs)',
@@ -325,6 +325,8 @@ describe('the type', () => {
       '.chip-spec: var(--size-2xs)',
       '.spec-order: var(--size-2xs)',
       '.student-figure: var(--size-2xs)',
+      // The editor's copy warning under a card's memo (direction.md 5.8).
+      '.copy-warning: var(--size-2xs)',
       '.site-nav-label: var(--size-2xs)',
       '.rail-button: var(--size-2xs)',
       '.video-note: var(--size-2xs)',

@@ -404,6 +404,7 @@ export function setDividerLabel(
 export type NewBlock =
   | { type: 'ex'; studentId: number }
   | { type: 'basic'; studentId: number }
+  | { type: 'copy'; studentId: number }
   | { type: 'gimmick'; gimmickId: number }
   | { type: 'custom'; label: string };
 
@@ -506,7 +507,7 @@ export function blockNeighbour(
   return null;
 }
 
-/** The student of an EX or basic skill block. */
+/** The student of an EX, basic skill or copy block. */
 export function setBlockStudent(
   content: TacticContent,
   index: number,
@@ -515,7 +516,9 @@ export function setBlockStudent(
   studentId: number,
 ): TacticContent {
   return updateBlock(content, index, stepId, blockId, (block) =>
-    block.type === 'ex' || block.type === 'basic' ? { ...block, studentId } : block,
+    block.type === 'ex' || block.type === 'basic' || block.type === 'copy'
+      ? { ...block, studentId }
+      : block,
   );
 }
 
@@ -528,7 +531,7 @@ export function setTarget(
   target: Target | null,
 ): TacticContent {
   return updateBlock(content, index, stepId, blockId, (block) => {
-    if (block.type !== 'ex' && block.type !== 'basic') return block;
+    if (block.type !== 'ex' && block.type !== 'basic' && block.type !== 'copy') return block;
     return target === null ? without(block, 'target') : { ...block, target };
   });
 }

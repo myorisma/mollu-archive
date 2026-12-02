@@ -569,13 +569,18 @@ input {
   z-index: 3;
 }
 
-/* Shown, the bubble takes the mouse (WCAG 1.4.13): a mouse moved from the tile onto it is still on
-   the tile, so the bubble stays. */
 .face-tile[data-bubble]::before,
 .face-tile[data-bubble]::after,
 .block-press:focus-visible .face-tile.is-main:not([data-dismissed])::before,
 .block-press:focus-visible .face-tile.is-main:not([data-dismissed])::after {
   display: block;
+}
+
+/* The hover and hold bubble takes the mouse (WCAG 1.4.13): a mouse moved from the tile onto it is
+   still on the tile, so the bubble stays. The focus bubble does not, so it never covers the row
+   above it from the mouse. */
+.face-tile[data-bubble]::before,
+.face-tile[data-bubble]::after {
   pointer-events: auto;
 }
 
@@ -621,6 +626,11 @@ input {
 
 .skill-symbol.is-basic::before {
   mask-image: url("./assets/basic-skill.svg");
+}
+
+/* The copy's two overlapping sheets (direction.md 4.2 "사본 기호"), square where the arrow is round. */
+.skill-symbol.is-copy::before {
+  mask-image: url("./assets/copy-skill.svg");
 }
 
 /*
@@ -1323,6 +1333,34 @@ input {
   letter-spacing: var(--tracking-body);
   white-space: pre-line;
   overflow-wrap: anywhere;
+}
+
+/*
+ * The editor's copy warning under a card's memo (direction.md 5.8 "리오를 편성에서 빼면"): 12px
+ * --ink-muted, not --error, since the save goes on; a "!" in a 1.5px --ink-muted circle before it.
+ */
+.copy-warning {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: var(--space-2) 0 0;
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+  line-height: 1.5;
+  letter-spacing: var(--tracking-body);
+}
+
+.copy-warning-mark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  font-weight: 700;
+  line-height: 1;
 }
 
 /* A divider: its label, then a 2px dotted --line to the end. */

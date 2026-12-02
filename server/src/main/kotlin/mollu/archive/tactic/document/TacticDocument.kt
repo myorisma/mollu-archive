@@ -185,6 +185,19 @@ sealed interface Block {
         val target: Target?,
     ) : Block
 
+    /**
+     * A copied skill (사본, spec 6.3): [studentId] is the student whose skill was copied, not the
+     * copier. It has no `variant`, so the strict mapper refuses one. Whether the party has the
+     * copier, or the student is a member, is not checked on save (spec 6.3, 6.5).
+     */
+    @JsonTypeName("copy")
+    @Schema(name = "CopyBlock")
+    data class Copy(
+        override val id: String,
+        val studentId: Int,
+        val target: Target?,
+    ) : Block
+
     @JsonTypeName("gimmick")
     @Schema(name = "GimmickBlock")
     data class Gimmick(

@@ -1,5 +1,6 @@
 import { type FormEvent, useId, useRef, useState } from 'react';
 import type { CardStep, Gimmick, Member } from '../../api';
+import { COPIER_STUDENT_ID, hasCopier } from '../../tactic/copy';
 import { addBlock, type NewBlock, SLOTS } from '../../tactic/editor/edit';
 import { partyName } from '../../tactic/format';
 import { TACTIC_LIMITS, textLength } from '../../tactic/limits';
@@ -10,11 +11,16 @@ import { StudentName } from '../StudentName';
 import { useEditor } from './EditorContext';
 import { cardWords } from './StepsEditor';
 
+/** A skill chip's kind, and the words it is announced with: "EX", "기본 스킬", "사본". */
+type SkillKind = 'ex' | 'basic' | 'copy';
+const SKILL_WORDS: Record<SkillKind, string> = { ex: 'EX', basic: '기본 스킬', copy: '사본' };
+
 /**
  * "블록 넣기" (plan step 8, 4.12 detail 2; direction.md 5.8 "팔레트"): the left panel whose chips
  * put a block at the end of the chosen card. Its groups: the party's EX skills, its basic skills,
- * the boss's gimmicks, the common blocks (gimmicks of no boss) and a written-in one; of the
- * gimmicks only those that are on. With no chosen card every chip and the written-in field are
+ * its copies (only when the party has the copier, direction.md 5.8 "사본 묶음"), the boss's
+ * gimmicks, the common blocks (gimmicks of no boss) and a written-in one; of the gimmicks only
+ * those that are on. With no chosen card every chip and the written-in field are
  * off, and the sentence that says why is joined to each; the faces keep their colors
  * (direction.md 5.8, 8 question 8).
  */
@@ -49,12 +55,17 @@ export function Palette({ party, card }: { party: number; card: CardStep | null 
     setCustom('');
   }
 
-  const studentGroup = (label: string, type: 'ex' | 'basic') => (
+  const studentGroup = (
+    label: string,
+    type: SkillKind,
+    shown: readonly Member[] = members,
+    empty = '파티에 학생을 넣으면 나옵니다.',
+  ) => (
     <PaletteGroup label={label}>
-      {members.length === 0 ? (
-        <p className="hint">파티에 학생을 넣으면 나옵니다.</p>
+      {shown.length === 0 ? (
+        <p className="hint">{empty}</p>
       ) : (
-        members.map((member) => (
+        shown.map((member) => (
           <StudentChipButton
             key={`${type}-${member.slot}`}
             member={member}
@@ -63,7 +74,7 @@ export function Palette({ party, card }: { party: number; card: CardStep | null 
             onPut={() =>
               put(
                 { type, studentId: member.studentId },
-                `${type === 'ex' ? 'EX' : '기본 스킬'} ${names.student(member.studentId).label}`,
+                `${SKILL_WORDS[type]} ${names.student(member.studentId).label}`,
               )
             }
           />
@@ -71,6 +82,9 @@ export function Palette({ party, card }: { party: number; card: CardStep | null 
       )}
     </PaletteGroup>
   );
+
+  // The copies: one chip for each member but the copier (spec 6.3, awaiting the user's check).
+  const copied = members.filter((member) => member.studentId !== COPIER_STUDENT_ID);
 
   const common = commonGimmicks.filter((gimmick) => gimmick.active);
   const boss = bossGimmicks.filter((gimmick) => gimmick.active);
@@ -126,6 +140,8 @@ export function Palette({ party, card }: { party: number; card: CardStep | null 
       </p>
       {studentGroup('EX 스킬', 'ex')}
       {studentGroup('기본 스킬', 'basic')}
+      {hasCopier(thisParty) &&
+        studentGroup('사본', 'copy', copied, '파티에 다른 학생을 넣으면 나옵니다.')}
       <PaletteGroup label="보스 기믹">{bossNote ?? boss.map(gimmickButton)}</PaletteGroup>
       <PaletteGroup label="공용 블록">
         {common.length === 0 ? (
@@ -216,8 +232,9 @@ function GimmickButton({
 
 /**
  * A skill's chip (direction.md 5.8 "팔레트 단추"): one frame for every kind, the student's 32px
- * face with the block's own corner mark (none for an EX, the turning arrow for a basic skill), then
- * the name on one line. Its name is the student's, under the group's label ("EX 스킬").
+ * face with the block's own corner mark (none for an EX, the turning arrow for a basic skill, the
+ * two sheets for a copy), then the name on one line. Its name is the student's, under the group's
+ * label ("EX 스킬").
  */
 function StudentChipButton({
   member,
@@ -226,7 +243,7 @@ function StudentChipButton({
   onPut,
 }: {
   member: Member;
-  type: 'ex' | 'basic';
+  type: SkillKind;
   offProps: Record<string, unknown>;
   onPut: () => void;
 }) {

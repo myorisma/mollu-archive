@@ -1,5 +1,6 @@
 package mollu.archive.tactic
 
+import mollu.archive.tactic.TacticSamples.card
 import mollu.archive.tactic.TacticSamples.document
 import mollu.archive.tactic.TacticSamples.emptyParty
 import mollu.archive.tactic.TacticSamples.member
@@ -7,6 +8,7 @@ import mollu.archive.tactic.TacticSamples.party
 import mollu.archive.tactic.TacticTestData.SPECIAL_20001
 import mollu.archive.tactic.TacticTestData.STRIKER_10001
 import mollu.archive.tactic.TacticTestData.STRIKER_9001
+import mollu.archive.tactic.document.Block
 import mollu.archive.tactic.document.Slot
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
@@ -108,6 +110,30 @@ class PartySummariesTest {
             assertEquals(case.grade, summary.members.single().grade, case.toString())
         }
         assertEquals(null, PartySummaries.gradeOf(null))
+    }
+
+    /** Spec 6.3 "사본 블록": a copy's student is not a member, so the summary leaves it out. */
+    @Test
+    fun `a copy block's student is not counted`() {
+        val summaries =
+            PartySummaries.from(
+                document(
+                    listOf(
+                        party(
+                            members = listOf(member(Slot.STRIKER1, STRIKER_10001)),
+                            steps = listOf(card("s1", blocks = listOf(Block.Copy("b1", STRIKER_9001, null)))),
+                        ),
+                        party(
+                            members = emptyList(),
+                            startSkills = emptyList(),
+                            steps = listOf(card("s2", blocks = listOf(Block.Copy("b2", SPECIAL_20001, null)))),
+                        ),
+                    ),
+                ),
+            )
+        assertEquals(listOf(1), summaries.map { it.partyNo })
+        assertEquals("10001", summaries.single().compositionKey)
+        assertEquals(listOf(STRIKER_10001), summaries.single().members.map { it.studentId })
     }
 
     @Test

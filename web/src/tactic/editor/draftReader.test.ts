@@ -56,6 +56,26 @@ describe('readDraft', () => {
     expect(readDraft(draft)).toBeNull();
   });
 
+  // Spec 6.3 "사본 블록": a copy reads as the other skill blocks do, without a variant.
+  it('reads a copy block, with a target and without', () => {
+    const copies = [
+      { type: 'copy', id: 'c1', studentId: 10001, target: { kind: 'boss' } },
+      { type: 'copy', id: 'c2', studentId: 20001 },
+    ];
+    const draft = changed(stored(draftOf(content())), [...first, 'steps', 0, 'blocks'], copies);
+    const step = readDraft(draft)?.document.parties[0].steps[0];
+    expect(step?.kind === 'card' ? step.blocks : null).toEqual(copies);
+  });
+
+  it.each<[string, unknown]>([
+    ['a copy without a student', { type: 'copy', id: 'c1' }],
+    ['a copy with a student that is text', { type: 'copy', id: 'c1', studentId: '10001' }],
+    ['a copy with a wrong target', { type: 'copy', id: 'c1', studentId: 1, target: { kind: 'x' } }],
+  ])('does not read %s', (_, copy) => {
+    const draft = changed(stored(draftOf(content())), [...first, 'steps', 0, 'blocks'], [copy]);
+    expect(readDraft(draft)).toBeNull();
+  });
+
   it('takes out a member’s old stats', () => {
     const draft = changed(stored(draftOf(content())), [...first, 'members', 0, 'spec'], {
       star: 5,

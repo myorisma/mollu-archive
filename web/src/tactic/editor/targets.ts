@@ -13,7 +13,8 @@ export function gimmicksInDocument(document: TacticDocument): Set<number> {
       if (step.kind !== 'card') continue;
       for (const block of step.blocks) {
         if (block.type === 'gimmick') ids.add(block.gimmickId);
-        if ((block.type === 'ex' || block.type === 'basic') && block.target?.kind === 'gimmick') {
+        const skill = block.type === 'ex' || block.type === 'basic' || block.type === 'copy';
+        if (skill && block.target?.kind === 'gimmick') {
           ids.add(block.target.gimmickId);
         }
       }

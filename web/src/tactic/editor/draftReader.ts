@@ -71,9 +71,13 @@ const skill: Shape = {
   target: optional(target),
 };
 
+/** A copy has no variant (spec 6.3 "사본 블록"). */
+const copy: Shape = { id: text, studentId: num, target: optional(target) };
+
 const block = kinds('type', {
   ex: skill,
   basic: skill,
+  copy,
   gimmick: { id: text, gimmickId: num },
   custom: { id: text, label: text },
 });

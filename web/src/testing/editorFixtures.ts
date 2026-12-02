@@ -20,7 +20,7 @@ function student(id: number, name: string, role: Student['role']): Student {
   };
 }
 
-/** Made-up students: the example's 10001 and 20001, and more to pick. */
+/** Made-up students: the example's 10001 and 20001, and more to pick, the copier among them. */
 export const EDIT_STUDENTS: Student[] = [
   student(10001, '시험학생일', 'striker'),
   student(10004, '시험학생사', 'striker'),
@@ -30,6 +30,8 @@ export const EDIT_STUDENTS: Student[] = [
   student(20001, '시험학생이(수영복)', 'special'),
   student(20002, '시험학생삼', 'special'),
   student(20003, '시험학생팔', 'special'),
+  // The copier (tactic/copy.ts): its own ID, a made-up name.
+  student(20041, '시험리오', 'special'),
 ];
 
 export const EDIT_BOSS: Boss = {
