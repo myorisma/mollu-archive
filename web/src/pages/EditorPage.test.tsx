@@ -354,11 +354,11 @@ describe('EditorPage', () => {
     expect(s1.kind === 'card' && s1.blocks.some((block) => block.type === 'copy')).toBe(true);
 
     fireEvent.click(screen.getByRole('button', { name: 'EMPTY, 스페셜 2번 빈 자리 고르기' }));
-    const dialog = screen.getByRole('dialog', { name: '1파티 스페셜 고르기' });
-    fireEvent.change(within(dialog).getByRole('combobox', { name: '이름으로 찾기' }), {
+    const panel = screen.getByRole('region', { name: '학생 넣기' });
+    fireEvent.change(within(panel).getByRole('combobox', { name: '이름으로 찾기' }), {
       target: { value: '시험리오' },
     });
-    fireEvent.click(within(dialog).getByRole('option', { name: /^시험리오/ }));
+    fireEvent.click(within(panel).getByRole('option', { name: /^시험리오/ }));
     expect(screen.queryByText(COPY_WARNING)).toBeNull();
     expect(copyGroup()).not.toBeNull();
   });
@@ -452,50 +452,6 @@ describe('EditorPage', () => {
     expect(screen.getByText(/목록 밖이지만 그대로 둡니다/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '닫기' }));
     expect(screen.queryByText('저장하지 않은 편집이 있습니다')).toBeNull();
-  });
-
-  it('turns 조력자 넣기 off while the tactic has an assist', async () => {
-    serveExample();
-    await openEditor();
-
-    // The example's 20001 is the assist of the first party.
-    const add = screen.getByRole('button', { name: '조력자 넣기' });
-    expect(isOff(add)).toBe(true);
-    expect(screen.getByText(/조력자는 택틱에 한 명입니다/)).toBeTruthy();
-    fireEvent.click(add);
-    expect(screen.queryByRole('dialog')).toBeNull();
-  });
-
-  it('offers an assist in the picker only when there is none', async () => {
-    serveExample(
-      {},
-      {
-        ...EXAMPLE,
-        parties: EXAMPLE.parties.map((party) => ({
-          ...party,
-          members: party.members.map((each) => ({ ...each, assist: false })),
-        })),
-      },
-    );
-    await openEditor();
-
-    fireEvent.click(screen.getByRole('button', { name: '조력자 넣기' }));
-    const dialog = screen.getByRole('dialog');
-    // 10001 and 20001 are in the party already: they are shown off, with the reason, and cannot be
-    // the assist.
-    fireEvent.change(within(dialog).getByRole('combobox', { name: '이름으로 찾기' }), {
-      target: { value: '시험학생' },
-    });
-    const row = (name: string) => {
-      const found = within(dialog)
-        .getAllByRole('option')
-        .find((option) => option.querySelector('.student-name')?.textContent === name);
-      if (!found) throw new Error(`no row of ${name}`);
-      return found;
-    };
-    expect(row('시험학생일').getAttribute('aria-disabled')).toBe('true');
-    expect(row('시험학생일').textContent).toContain('이 파티에 있습니다.');
-    expect(row('시험학생사').getAttribute('aria-disabled')).toBeNull();
   });
 
   it('saves, and says so', async () => {
@@ -1479,14 +1435,6 @@ describe('EditorPage: the formation cards', () => {
     // The slot, the start order and the spec are as they were.
     expect(skillNames()).toEqual(['시작 스킬 1번 시험학생일', '시작 스킬 2번 시험학생이(수영복)']);
     expect(described(button('시험학생일 빼기'))).toEqual(['5성, 전무 3성']);
-  });
-
-  it('opens the picker from an empty slot', async () => {
-    serveExample();
-    await openEditor();
-
-    fireEvent.click(button('EMPTY, 스트라이커 2번 빈 자리 고르기'));
-    expect(screen.getByRole('dialog', { name: '1파티 스트라이커 고르기' })).toBeTruthy();
   });
 
   it('picks the start skills in the mode, takes one out, stops at five and ends on Esc', async () => {

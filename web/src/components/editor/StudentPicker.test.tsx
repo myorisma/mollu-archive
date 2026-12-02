@@ -289,7 +289,7 @@ describe('StudentPicker', () => {
     expect(screen.queryByText('고른 학생')).toBeNull();
     type('시로');
     expect(screen.getByRole('listbox').getAttribute('aria-multiselectable')).toBe('true');
-    expect(optionNames()).toEqual(['시로코넣기', '시로코(수영복)넣기']);
+    expect(optionNames()).toEqual(['시로코편성', '시로코(수영복)편성']);
     fireEvent.keyDown(box(), { key: 'Enter' });
     const first = screen.getByRole('option', { name: '시로코' });
     expect(first.getAttribute('aria-selected')).toBe('true');

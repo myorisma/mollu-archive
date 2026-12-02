@@ -437,9 +437,13 @@ class TacticValidator(
         }
 
         /**
-         * The composition rules, checked in game (spec 6.5; plan step 8, section 3.5),
-         * refused rather than warned about since step 8. The screen keeps the same rules; the cases
-         * of `tactic/composition-rules.json` in the server's test resources hold both to them.
+         * The composition rules, checked in game (spec 6.5; plan step 8, section 3.5), refused
+         * rather than warned about since step 8: one assist in the tactic, a student once in a
+         * party (the assist included), an own student in one party, and the start skills. In the two
+         * student rules the two forms of a student with two forms are one student ([sameStudent]).
+         * The screen keeps the same rules (`web/src/tactic/editor/rules.ts`, which pairs the forms
+         * by `GET /students` linkedStudentId); the cases of `tactic/composition-rules.json` in the
+         * server's test resources, pair cases and their links included, hold both to them.
          */
         private fun composition() {
             val same = sameStudent()

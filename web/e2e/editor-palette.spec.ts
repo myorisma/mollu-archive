@@ -7,7 +7,7 @@ import {
   signUp,
   signUpOnScreen,
 } from './accounts';
-import { createTactic, openEditor, pickBoss, pickStudent } from './editor';
+import { addPanel, createTactic, openEditor, pickBoss, pickStudent } from './editor';
 import { READ_BOSS, readPath } from './tactics';
 
 // Plan step 10, section 7, test 6: the boss's gimmick goes from the editor's palette into a card,
@@ -95,7 +95,7 @@ test('puts a copy in a party with the copier, and warns once the copier is out',
   await expect(copies).toHaveCount(0);
 
   await page.getByRole('button', { name: 'EMPTY, 스페셜 2번 빈 자리 고르기' }).click();
-  await pickStudent(page.getByRole('dialog', { name: '파티1 스페셜 고르기' }), '학생20041');
+  await pickStudent(addPanel(page), '학생20041');
   await expect(copies).toBeVisible();
   // One chip for each member but the copier, each with the two sheets for the eye only.
   await expect(copies.getByRole('button')).toHaveCount(3);

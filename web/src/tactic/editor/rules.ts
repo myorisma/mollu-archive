@@ -28,6 +28,33 @@ export type RuleBreak = { reason: CompositionReason; path: string };
 export const SAVE_DOCUMENT_ROOT = '/tactic/document';
 
 /**
+ * One key for both forms of a student with two forms (spec 6.5, plan 3.2e): the rules count the
+ * two as one student, as the server's TacticValidator does. Without the students, every ID is its
+ * own key.
+ */
+export type SameStudent = (studentId: number) => number;
+
+const ownKey: SameStudent = (studentId) => studentId;
+
+/**
+ * The key of [students]' pairs: the lower ID of the two forms. A link written on one form alone is
+ * enough, as on the server.
+ */
+export function sameStudentOf(
+  students: readonly { id: number; linkedStudentId?: number | null }[],
+): SameStudent {
+  const other = new Map<number, number>();
+  for (const student of students) {
+    const linked = student.linkedStudentId;
+    if (linked == null) continue;
+    other.set(student.id, linked);
+    if (!other.has(linked)) other.set(linked, student.id);
+  }
+  if (other.size === 0) return ownKey;
+  return (studentId) => Math.min(studentId, other.get(studentId) ?? studentId);
+}
+
+/**
  * Every broken composition rule of [document], in the server's order and with its pointers:
  *
  * - One assist in the whole tactic: every assist after the first is refused, at its `assist`.
@@ -35,8 +62,13 @@ export const SAVE_DOCUMENT_ROOT = '/tactic/document';
  * - An own student (not an assist) plays in one party: each later party's member, once a party.
  *   The assist may be another party's own student.
  * - At most [TACTIC_LIMITS.START_SKILLS] start skills, distinct, of the party's members.
+ *
+ * The two forms of one student are one student in the two member rules ([same], spec 6.5).
  */
-export function compositionBreaks(document: TacticDocument): RuleBreak[] {
+export function compositionBreaks(
+  document: TacticDocument,
+  same: SameStudent = ownKey,
+): RuleBreak[] {
   const breaks: RuleBreak[] = [];
   let assists = 0;
   const ownInEarlierParties = new Set<number>();
@@ -62,21 +94,22 @@ export function compositionBreaks(document: TacticDocument): RuleBreak[] {
           breaks.push({ reason: 'multipleAssists', path: `${memberPath}/assist` });
         }
       }
-      if (inThisParty.has(member.studentId)) {
+      const student = same(member.studentId);
+      if (inThisParty.has(student)) {
         breaks.push({ reason: 'studentTwiceInParty', path: `${memberPath}/studentId` });
       }
-      inThisParty.add(member.studentId);
+      inThisParty.add(student);
       if (
         !member.assist &&
-        ownInEarlierParties.has(member.studentId) &&
-        !reportedInTwoParties.has(member.studentId)
+        ownInEarlierParties.has(student) &&
+        !reportedInTwoParties.has(student)
       ) {
-        reportedInTwoParties.add(member.studentId);
+        reportedInTwoParties.add(student);
         breaks.push({ reason: 'studentInTwoParties', path: `${memberPath}/studentId` });
       }
     });
     for (const member of party.members) {
-      if (!member.assist) ownInEarlierParties.add(member.studentId);
+      if (!member.assist) ownInEarlierParties.add(same(member.studentId));
     }
 
     if (party.startSkills.length > TACTIC_LIMITS.START_SKILLS) {
@@ -106,52 +139,79 @@ export function tacticAssist(document: TacticDocument): { party: number; member:
  * Where a student the own-student picker of party [party] cannot take already is (plan 3.5 "어기는
  * 길 자체를 없앤다"; direction.md 5.8 "어느 창이 쓰나": the picker shows them off, with the
  * reason): [party] itself when it is in this party, the assist included, else the other party that
- * has it as an own student. Null when the picker may take the student: another party's assist
- * stays, as an own student may be another party's assist.
+ * has it as an own student, with whether it is there as the student's other form ([same], plan
+ * 3.2e: the two forms count as one student). Null when the picker may take the student: another
+ * party's assist stays, as an own student may be another party's assist.
  */
+export function ownPickedAt(
+  document: TacticDocument,
+  party: number,
+  studentId: number,
+  same: SameStudent = ownKey,
+): PickedAt | null {
+  const key = same(studentId);
+  const found = (members: readonly Member[], ownOnly: boolean) =>
+    members.find((member) => same(member.studentId) === key && !(ownOnly && member.assist));
+  const here = found(document.parties[party]?.members ?? [], false);
+  if (here) return { party, otherForm: here.studentId !== studentId };
+  for (const [p, each] of document.parties.entries()) {
+    const there = found(each.members, true);
+    if (there) return { party: p, otherForm: there.studentId !== studentId };
+  }
+  return null;
+}
+
+/** Where [ownPickedAt] finds the student, and whether as its other form. */
+export type PickedAt = { party: number; otherForm: boolean };
+
+/** The party of [ownPickedAt], or null when the picker may take the student. */
 export function ownPickParty(
   document: TacticDocument,
   party: number,
   studentId: number,
+  same: SameStudent = ownKey,
 ): number | null {
-  const here = document.parties[party]?.members.some((member) => member.studentId === studentId);
-  if (here) return party;
-  const other = document.parties.findIndex((each) =>
-    each.members.some((member) => member.studentId === studentId && !member.assist),
-  );
-  return other < 0 ? null : other;
+  return ownPickedAt(document, party, studentId, same)?.party ?? null;
+}
+
+/** "이 파티에 있습니다.", "파티2에 있습니다.", or "같은 학생의 다른 폼이 …" for the other form. */
+function pickedText(document: TacticDocument, party: number, at: PickedAt): string {
+  const where = at.party === party ? '이 파티' : partyName(document.parties[at.party], at.party);
+  return `${at.otherForm ? '같은 학생의 다른 폼이 ' : ''}${where}에 있습니다.`;
 }
 
 /**
  * Why the own-student picker of party [party] cannot take [studentId], or undefined when it can:
- * "이 파티에 있습니다." or "파티2에 있습니다." (the other party's name, [partyName]). Another
- * party's assist is no reason (spec 6.5: it may be one of my students there).
+ * "이 파티에 있습니다." or "파티2에 있습니다." (the other party's name, [partyName]), and "같은
+ * 학생의 다른 폼이 파티2에 있습니다." for the other form (plan 6절 21). Another party's assist is no
+ * reason (spec 6.5: it may be one of my students there).
  */
 export function ownPickReason(
   document: TacticDocument,
   party: number,
   studentId: number,
+  same: SameStudent = ownKey,
 ): string | undefined {
-  const at = ownPickParty(document, party, studentId);
-  if (at === null) return undefined;
-  return at === party
-    ? '이 파티에 있습니다.'
-    : `${partyName(document.parties[at], at)}에 있습니다.`;
+  const at = ownPickedAt(document, party, studentId, same);
+  return at === null ? undefined : pickedText(document, party, at);
 }
 
 /**
- * Why the assist picker of party [party] cannot take [studentId], or undefined when it can: a
- * student already in this party is "이 파티에 있습니다." (the picker shows it
- * off). Another party's own students stay pickable (the assist may be one of
- * them, spec 6.5). Whether the picker opens at all is [assistBlocked].
+ * Why party [party] cannot take [studentId] as its assist, or undefined when it can: a student
+ * already in this party, or its other form, is "이 파티에 있습니다." (the picker shows it off).
+ * Another party's own students stay pickable (the assist may be one of them, spec 6.5), and so do
+ * their other forms. Whether the tactic may take an assist at all is [assistBlocked].
  */
 export function assistPickReason(
   document: TacticDocument,
   party: number,
   studentId: number,
+  same: SameStudent = ownKey,
 ): string | undefined {
-  const here = document.parties[party]?.members.some((member) => member.studentId === studentId);
-  return here ? '이 파티에 있습니다.' : undefined;
+  const key = same(studentId);
+  const here = document.parties[party]?.members.find((member) => same(member.studentId) === key);
+  if (!here) return undefined;
+  return pickedText(document, party, { party, otherForm: here.studentId !== studentId });
 }
 
 /**

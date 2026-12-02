@@ -1,6 +1,7 @@
 import { type BrowserContext, expect, type Page, type TestInfo, test } from '@playwright/test';
 import { LONG_NAME, MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
 import {
+  addPanel,
   BUSY_TACTIC,
   createTactic,
   expectFits,
@@ -253,10 +254,7 @@ for (const theme of ['light', 'dark'] as const) {
     await openEditor(composer, empty);
     const compose = composer.getByRole('dialog', { name: '파티1 편성' });
     await compose.getByRole('button', { name: 'EMPTY, 스트라이커 1번 빈 자리 고르기' }).click();
-    await pickStudent(
-      composer.getByRole('dialog', { name: '파티1 스트라이커 고르기' }),
-      '학생10001',
-    );
+    await pickStudent(addPanel(compose), '학생10001');
     await expect(compose.getByRole('button', { name: '학생10001 빼기' })).toBeVisible();
     await look(composer, 'composition window with a student');
 

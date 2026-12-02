@@ -2,7 +2,7 @@ import type { TacticContent, TacticError } from '../../api';
 import { partyName } from '../format';
 import { readSpec } from '../spec';
 import { type EditorField, pathToField, reasonText } from './reasons';
-import { compositionBreaks, SAVE_DOCUMENT_ROOT } from './rules';
+import { compositionBreaks, SAVE_DOCUMENT_ROOT, type SameStudent } from './rules';
 import { specBreaks, specProblem, uniqueItemBreaks } from './specRules';
 
 // The errors the editor shows at its fields (plan step 8, sections 3.5 and 4.5): the composition
@@ -21,15 +21,17 @@ export type FieldError = {
 /**
  * The composition rules [content] breaks now, then the spec values outside their ranges and the
  * unique items of students with none. [hasUniqueItem] says whether a student has one; a student
- * the editor does not know is taken to have one.
+ * the editor does not know is taken to have one. [same] counts the two forms of a student as one
+ * ([sameStudentOf]).
  */
 export function ruleErrors(
   content: TacticContent,
   hasUniqueItem: (studentId: number) => boolean = () => true,
+  same?: SameStudent,
 ): FieldError[] {
   const at = (path: string) => pathToField(`${SAVE_DOCUMENT_ROOT}${path}`, content);
   return [
-    ...compositionBreaks(content.document).map(
+    ...compositionBreaks(content.document, same).map(
       (broken): FieldError => ({
         field: at(broken.path),
         reason: broken.reason,

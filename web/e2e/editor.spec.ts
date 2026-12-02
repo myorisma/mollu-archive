@@ -9,6 +9,7 @@ import {
   withDatabase,
 } from './accounts';
 import {
+  addPanel,
   BUSY_TACTIC,
   createTactic,
   editPath,
@@ -18,6 +19,7 @@ import {
   openEditor,
   openPreview,
   pickBoss,
+  pickerSearch,
   pickStudent,
   titleBox,
 } from './editor';
@@ -117,11 +119,12 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
 
   const firstSlot = compose.getByRole('button', { name: 'EMPTY, 스트라이커 1번 빈 자리 고르기' });
   await firstSlot.click();
-  let picker = page.getByRole('dialog', { name: '파티1 스트라이커 고르기' });
-  // The picker lists no one until a name is typed (direction.md 5.8 "학생 고르기 창(검색)").
+  const picker = addPanel(compose);
+  // The panel lists no one until a name is typed (direction.md 5.8 "학생 고르기 창(검색)").
+  await expect(pickerSearch(picker)).toBeFocused();
   await expect(picker.getByRole('option')).toHaveCount(0);
   // Esc closes it and gives the focus back to the slot, in WebKit too, where the click did not
-  // focus it.
+  // focus it; the composition window stays.
   await page.keyboard.press('Escape');
   await expect(picker).toHaveCount(0);
   await expect(firstSlot).toBeFocused();
@@ -134,11 +137,10 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
   const drawnRow = await findStudent(picker, DRAWN);
   await expectDrawn(drawnRow.locator('img'));
   await drawnRow.click();
-  await expect(picker).toHaveCount(0);
+  // The panel stays open, its target the next slot (plan 3.2c).
+  await expect(picker).toBeVisible();
   await expectDrawn(compose.locator('.fcard', { hasText: DRAWN }).first().locator('img'));
 
-  await compose.getByRole('button', { name: 'EMPTY, 스트라이커 2번 빈 자리 고르기' }).click();
-  picker = page.getByRole('dialog', { name: '파티1 스트라이커 고르기' });
   // A student already in is shown off, with where it is, and a press does nothing (plan 3.5).
   const drawnAgain = await findStudent(picker, DRAWN);
   await expect(drawnAgain).toHaveAttribute('aria-disabled', 'true');
@@ -153,8 +155,9 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
   await expect(namedSlot.locator('.fcard-noface')).toBeVisible();
   await expect(namedSlot.locator('img')).toHaveCount(0);
 
+  // Another empty slot pressed moves the target there.
   await compose.getByRole('button', { name: 'EMPTY, 스페셜 1번 빈 자리 고르기' }).click();
-  await pickStudent(page.getByRole('dialog', { name: '파티1 스페셜 고르기' }), SPECIAL);
+  await pickStudent(picker, SPECIAL);
 
   // The start skills: the mode on, the cards pressed in order, the mode off.
   const startToggle = compose.getByRole('button', { name: '시작 스킬 고르기' });

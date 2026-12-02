@@ -853,6 +853,16 @@ class TacticValidatorTest {
     }
 
     @Test
+    fun `the shared cases' links are the links of the students the validator knows`() {
+        // The screen's test pairs the forms by the file's links, these tests by FakeReferences.
+        val links = CompositionRuleCases.links
+        assertEquals(mapOf(FORM_TANKER to FORM_DEALER), links)
+        links.forEach { (id, linked) ->
+            assertEquals(linked, FakeReferences.students(setOf(id))[id]?.linkedStudentId)
+        }
+    }
+
+    @Test
     fun `the shared cases cover every composition reason`() {
         val reasons = compositionCases().flatMap { it.errors }.map { it.reason }.toSet()
         assertEquals(

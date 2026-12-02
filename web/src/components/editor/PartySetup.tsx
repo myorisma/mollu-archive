@@ -1,12 +1,4 @@
-import {
-  type KeyboardEvent,
-  type MouseEvent,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { type KeyboardEvent, useEffect, useId, useMemo, useState } from 'react';
 import type { Member, Party, Slot, StartHp, Student } from '../../api';
 import { readStartHp } from '../../tactic/editor/cover';
 import {
@@ -20,8 +12,7 @@ import {
   switchForm,
 } from '../../tactic/editor/edit';
 import type { EditorField } from '../../tactic/editor/reasons';
-import { assistBlocked, assistPickReason, ownPickReason } from '../../tactic/editor/rules';
-import { defaultPartyName, partyName } from '../../tactic/format';
+import { defaultPartyName } from '../../tactic/format';
 import { TACTIC_LIMITS } from '../../tactic/limits';
 import { objectOf, towards } from '../../tactic/particles';
 import { RoleName } from '../GameIcons';
@@ -29,10 +20,14 @@ import { FormationCard, FormPlate, pickText } from '../tactic/FormationCard';
 import { errorsAt, FieldErrors, useEditor } from './EditorContext';
 import { GrowthTable, UNDO_MS } from './GrowthTable';
 import { SkillRow } from './SkillRow';
-import { type PickChoice, StudentPicker } from './StudentPicker';
-
-const STRIKERS: readonly Slot[] = ['striker1', 'striker2', 'striker3', 'striker4'];
-const SPECIALS: readonly Slot[] = ['special1', 'special2'];
+import {
+  addSearchFocus,
+  nextEmpty,
+  SPECIALS,
+  STRIKERS,
+  StudentAddPanel,
+  slotWords,
+} from './StudentAddPanel';
 
 const ROLE_WORDS = { striker: '스트라이커', special: '스페셜' } as const;
 
@@ -45,44 +40,44 @@ export const formFocus = (party: number, slot: Slot) => `form-${party}-${slot}`;
 /** The data-focus key of the start-skill mode's toggle. */
 export const skillToggleFocus = (party: number) => `skill-toggle-${party}`;
 
-type Picking = { kind: 'own'; slot: Slot } | { kind: 'assist' } | null;
+/**
+ * The student add panel while it is open (plan 3.2c): the [target] slot, the slot it was opened
+ * from, the last slot a student went in, and its status line.
+ */
+type Adding = { target: Slot; from: Slot; placed: Slot | null; said: string };
 
 /** What "되돌리기" puts back after a card was pressed out: the member and the start order. */
 type Removed = { member: Member; startSkills: readonly number[]; label: string };
 
 /**
- * One party's setup (plan 3.2b, 3.4b; direction.md 5.8 "파티 판", "편성 카드"): its name, the
- * striker and special lines of formation cards, the assist, the "선택된 스킬 카드" row with the
- * start-skill mode's toggle, and the start health. Pressing a card takes the student out, with
- * "되돌리기" for a while; with the mode on it picks the student for the start skills instead. An
- * empty slot ("EMPTY") opens the own-student picker, which leaves out the students the rules
- * would refuse there; the assist has its own picker. A broken rule shows under its line. With
- * [growth], the party's growth table comes last (direction.md 5.8 "성장 표"), where the specs are
- * typed and their errors show.
+ * One party's setup (plan 3.2b, 3.2c, 3.4b; direction.md 5.8 "파티 판", "편성 카드"): its name,
+ * the striker and special lines of formation cards, the student add panel under them, the
+ * "선택된 스킬 카드" row with the start-skill mode's toggle, and the start health. An empty slot
+ * ("EMPTY") opens the add panel with that slot as its target; the panel puts students in one after
+ * another, the assist too (Shift+Enter), and leaves out the students the rules would refuse there.
+ * Pressing a card takes the student out, with "되돌리기" for a while; with the mode on it picks the
+ * student for the start skills instead. A broken rule shows under its line. With [growth], the
+ * party's growth table comes last (direction.md 5.8 "성장 표"), where the specs are typed and their
+ * errors show. The panel closes when the party is not [shown] (another party's tab).
  */
 export function PartySetup({
   index,
   onRemove,
   growth = false,
+  shown = true,
 }: {
   index: number;
   onRemove?: () => void;
   growth?: boolean;
+  shown?: boolean;
 }) {
-  const { content, edit, names, students, errors, announce, focusLater } = useEditor();
+  const { content, edit, names, students, errors, focusLater } = useEditor();
   const party = content.document.parties[index];
-  const [picking, setPicking] = useState<Picking>(null);
+  const [adding, setAdding] = useState<Adding | null>(null);
   const [picks, setPicks] = useState(false);
   const [removed, setRemoved] = useState<Removed | null>(null);
   const [said, setSaid] = useState('');
-  // The button that opened the picker, which takes the focus back when it closes without a pick.
-  const opener = useRef<HTMLElement | null>(null);
-  const open = (next: NonNullable<Picking>, event: MouseEvent<HTMLElement>) => {
-    opener.current = event.currentTarget;
-    setPicking(next);
-  };
   const nameId = useId();
-  const assistHintId = useId();
   const bandId = useId();
   const orderIds = useId();
   const noMembersId = useId();
@@ -94,8 +89,10 @@ export function PartySetup({
     return () => clearTimeout(timer);
   }, [removed]);
 
+  // Another party's tab closes the panel (plan 3.2c).
+  if (!shown && adding !== null) setAdding(null);
+
   if (party === undefined) return null;
-  const document = content.document;
   const noMembers = party.members.length === 0;
 
   const errorsOf = (matches: (field: EditorField) => boolean) => errorsAt(errors, matches);
@@ -108,41 +105,78 @@ export function PartySetup({
     errorsOf((field) => field.area === 'party' && field.party === index && field.field === which);
   const startErrors = errorsOf((field) => field.area === 'startSkills' && field.party === index);
 
-  const blocked = assistBlocked(document);
-  const blockedName = blocked ? names.student(blocked.studentId).label : '';
-  const emptySlot = (role: Student['role']) =>
-    (role === 'striker' ? STRIKERS : SPECIALS).find(
-      (slot) => !party.members.some((member) => member.slot === slot),
-    );
-
   function say(text: string) {
     setRemoved(null);
     setSaid(text);
   }
 
-  function pickOwn(slot: Slot, student: Student) {
-    edit((now) => setMember(now, index, slot, student.id));
-    announce(`넣었습니다: ${names.student(student.id).label}`);
-    setPicking(null);
-    focusLater(slotFocus(index, slot));
+  /** An empty slot pressed: the panel opens with it as the target, or the target moves to it. */
+  function openAdd(slot: Slot) {
+    if (picks) {
+      setPicks(false);
+      setSaid('');
+    }
+    setAdding((now) =>
+      now === null
+        ? { target: slot, from: slot, placed: null, said: '' }
+        : { ...now, target: slot, said: `지금 자리 ${slotWords(slot)}.` },
+    );
+    focusLater(addSearchFocus(index));
   }
 
-  function pickAssist(student: Student) {
-    const slot = emptySlot(student.role);
-    if (slot === undefined) return;
-    edit((now) => setAssist(now, index, slot, student.id));
-    announce(`조력자로 넣었습니다: ${names.student(student.id).label}`);
-    setPicking(null);
-    focusLater(slotFocus(index, slot));
+  /** Esc or "닫기": the focus goes back to the slot it was opened from, or the last one filled. */
+  function closeAdd() {
+    if (adding === null) return;
+    setAdding(null);
+    focusLater(slotFocus(index, adding.placed ?? adding.from));
   }
 
-  /** The card pressed with the mode off: out at once, its start skill too, its blocks stay. */
+  /**
+   * The student in the target, as the assist with [assist]: whoever was there goes out (3.2b's
+   * removal: the start skill goes, the blocks stay), and the target goes on to the next empty
+   * slot. Full, the panel closes.
+   */
+  function place(student: Student, assist: boolean) {
+    if (party === undefined || adding === null) return;
+    const slot = adding.target;
+    const before = party.members.find((member) => member.slot === slot);
+    edit((now) =>
+      assist ? setAssist(now, index, slot, student.id) : setMember(now, index, slot, student.id),
+    );
+    const out = before ? `${objectOf(names.student(before.studentId).label)} 뺐습니다. ` : '';
+    const text = `${out}${objectOf(names.student(student.id).label)} ${slotWords(slot)}에 ${
+      assist ? '조력자로 ' : ''
+    }편성했습니다.`;
+    const filled = new Set(party.members.map((member) => member.slot));
+    filled.add(slot);
+    const next = nextEmpty(slot, filled);
+    if (next === undefined) {
+      setAdding(null);
+      say(`${text} 여섯 자리가 다 찼습니다.`);
+      focusLater(slotFocus(index, slot));
+      return;
+    }
+    setAdding({
+      ...adding,
+      target: next,
+      placed: slot,
+      said: `${text} 다음 자리 ${slotWords(next)}.`,
+    });
+  }
+
+  /**
+   * The card pressed with the mode off: out at once, its start skill too, its blocks stay. With
+   * the panel open its slot becomes the target.
+   */
   function remove(member: Member) {
     if (party === undefined) return;
     const label = names.student(member.studentId).label;
     edit((now) => clearMember(now, index, member.slot));
     setRemoved({ member, startSkills: party.startSkills, label });
     setSaid(`${objectOf(label)} 뺐습니다.`);
+    if (adding !== null) {
+      setAdding({ ...adding, target: member.slot, said: `지금 자리 ${slotWords(member.slot)}.` });
+    }
     focusLater(slotFocus(index, member.slot));
   }
 
@@ -200,8 +234,10 @@ export function PartySetup({
     focusLater(formFocus(index, member.slot));
   }
 
+  /** The start-skill mode on or off; on, it closes the add panel (plan 3.2c). */
   function toggleMode() {
     if (noMembers) return;
+    if (!picks) setAdding(null);
     setPicks(!picks);
     setRemoved(null);
     setSaid(
@@ -218,51 +254,6 @@ export function PartySetup({
     event.stopPropagation();
     setPicks(false);
     setSaid('시작 스킬 고르기를 껐습니다. 카드를 누르면 편성에서 뺍니다.');
-  }
-
-  function pickerOf(open: NonNullable<Picking>) {
-    if (party === undefined) return null;
-    const toNamed = (student: Student) => names.student(student.id);
-    if (open.kind === 'own') {
-      const role = open.slot.startsWith('striker') ? 'striker' : 'special';
-      // A student in this party or another is off with where it is, not left out: a search that
-      // finds no one would not say why (direction.md 5.8 "어느 창이 쓰나").
-      // A student of the other role is still left out.
-      const choices: PickChoice[] = students
-        .filter((student) => student.role === role)
-        .map((student) => ({ student, off: ownPickReason(document, index, student.id) }));
-      return (
-        <StudentPicker
-          title={`${partyName(party, index)} ${ROLE_WORDS[role]} 고르기`}
-          lead={`${ROLE_WORDS[role]}만 나옵니다. 조력자는 '조력자 넣기'로 따로 넣습니다.`}
-          choices={choices}
-          toNamed={toNamed}
-          onPick={(student) => pickOwn(open.slot, student)}
-          onClose={() => setPicking(null)}
-          returnFocus={opener}
-        />
-      );
-    }
-    // A student in this party is off with the reason, not left out, as in the own-student picker.
-    const choices: PickChoice[] = students.map((student) => ({
-      student,
-      off:
-        assistPickReason(document, index, student.id) ??
-        (emptySlot(student.role) === undefined
-          ? `${ROLE_WORDS[student.role]} 줄이 찼습니다. 한 명을 빼면 고를 수 있습니다.`
-          : undefined),
-    }));
-    return (
-      <StudentPicker
-        title={`${partyName(party, index)} 조력자 고르기`}
-        lead="다른 파티의 내 학생도 조력자로 빌릴 수 있습니다."
-        choices={choices}
-        toNamed={toNamed}
-        onPick={pickAssist}
-        onClose={() => setPicking(null)}
-        returnFocus={opener}
-      />
-    );
   }
 
   const card = (member: Member) => {
@@ -292,6 +283,7 @@ export function PartySetup({
           assist={member.assist}
           pick={at >= 0 ? at : null}
           form={form}
+          target={adding?.target === member.slot}
           press={
             picks
               ? {
@@ -335,11 +327,11 @@ export function PartySetup({
                 ) : (
                   <button
                     type="button"
-                    className="fcard-empty"
+                    className={adding?.target === slot ? 'fcard-empty is-target' : 'fcard-empty'}
                     data-focus={slotFocus(index, slot)}
                     // The name starts with what the slot shows (WCAG 2.5.3) and says which it is.
                     aria-label={`EMPTY, ${ROLE_WORDS[role]} ${at + 1}번 빈 자리 고르기`}
-                    onClick={(event) => open({ kind: 'own', slot }, event)}
+                    onClick={() => openAdd(slot)}
                   >
                     <span className="fcard-empty-box" aria-hidden="true">
                       <span lang="en">EMPTY</span>
@@ -357,7 +349,7 @@ export function PartySetup({
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: Esc from the cards inside ends the mode
-    <div className="party-setup" onKeyDown={keyDown}>
+    <div className={adding ? 'party-setup is-adding' : 'party-setup'} onKeyDown={keyDown}>
       <div className="party-setup-row">
         <div className="field party-name">
           <label htmlFor={nameId}>파티 이름</label>
@@ -381,6 +373,19 @@ export function PartySetup({
         {line('striker', STRIKERS)}
         {line('special', SPECIALS)}
       </div>
+      {adding && (
+        <StudentAddPanel
+          index={index}
+          target={adding.target}
+          said={adding.said}
+          onPlace={place}
+          onMove={(slot) =>
+            setAdding({ ...adding, target: slot, said: `지금 자리 ${slotWords(slot)}.` })
+          }
+          onSay={(text) => setAdding({ ...adding, said: text })}
+          onClose={closeAdd}
+        />
+      )}
       <FieldErrors texts={partyErrors('members')} />
       {/* A polite live region, not role="status": it stays on the page, empty until a card is pressed. */}
       <div className="party-status" aria-live="polite">
@@ -393,23 +398,6 @@ export function PartySetup({
             </button>
           </>
         )}
-      </div>
-      <div className="assist-row">
-        <button
-          type="button"
-          className="tool-button"
-          aria-disabled={blocked ? true : undefined}
-          aria-describedby={assistHintId}
-          onClick={(event) => {
-            if (!blocked) open({ kind: 'assist' }, event);
-          }}
-        >
-          조력자 넣기
-        </button>
-        <span id={assistHintId} className="choice-why">
-          {blocked ? `조력자는 택틱에 한 명입니다(${blockedName}). ` : ''}
-          조력자는 역할에 맞는 줄(스트라이커·스페셜)의 빈 자리에 들어갑니다.
-        </span>
       </div>
       <div className="skill-area">
         <div className="skill-band-row">
@@ -448,7 +436,6 @@ export function PartySetup({
       </div>
       <StartHpField index={index} party={party} />
       {growth && <GrowthTable index={index} />}
-      {picking && pickerOf(picking)}
     </div>
   );
 }

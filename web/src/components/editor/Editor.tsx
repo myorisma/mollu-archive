@@ -30,6 +30,7 @@ import {
   previewPath,
   previewWindowName,
 } from '../../tactic/editor/preview';
+import { sameStudentOf } from '../../tactic/editor/rules';
 import { WriteQueue } from '../../tactic/editor/writeQueue';
 import { clockText, defaultPartyName, partyName } from '../../tactic/format';
 import { TACTIC_LIMITS } from '../../tactic/limits';
@@ -320,7 +321,11 @@ export function Editor({
     const items = new Map(data.students.map((student) => [student.id, student.hasUniqueItem]));
     return (studentId: number) => items.get(studentId) ?? true;
   }, [data.students]);
-  const live = useMemo(() => ruleErrors(edited, hasUniqueItem), [edited, hasUniqueItem]);
+  const sameStudent = useMemo(() => sameStudentOf(data.students), [data.students]);
+  const live = useMemo(
+    () => ruleErrors(edited, hasUniqueItem, sameStudent),
+    [edited, hasUniqueItem, sameStudent],
+  );
   const errors = useMemo(
     () =>
       result?.kind === 'rejected'
@@ -720,6 +725,7 @@ export function Editor({
               >
                 <PartySetup
                   index={index}
+                  shown={index === shownParty}
                   growth
                   onRemove={() => setConfirming({ kind: 'removeParty', index })}
                 />

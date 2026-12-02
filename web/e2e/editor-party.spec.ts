@@ -1,6 +1,13 @@
 import { expect, type Page, type TestInfo, test } from '@playwright/test';
 import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
-import { createTactic, openEditor, SMALL_DOCUMENT, seriousViolations } from './editor';
+import {
+  addPanel,
+  createTactic,
+  openEditor,
+  pickerSearch,
+  SMALL_DOCUMENT,
+  seriousViolations,
+} from './editor';
 import { READ_EDITOR_BASICS_ID, READ_STUDENTS, readPath } from './tactics';
 
 // The party board's formation cards (plan 3.2b, 3.4b; direction.md 5.8 "편성 카드"): a card pressed
@@ -64,6 +71,29 @@ async function shoot(page: Page, testInfo: TestInfo, what: string) {
   }
   await page.evaluate(() => document.documentElement.removeAttribute('data-theme'));
   await page.setViewportSize({ width: 1280, height: 800 });
+}
+
+async function setTheme(page: Page, dark: boolean) {
+  await page.evaluate((on) => {
+    if (on) document.documentElement.setAttribute('data-theme', 'dark');
+    else document.documentElement.removeAttribute('data-theme');
+  }, dark);
+}
+
+/** The box around the elements [selectors] find, in page coordinates, with a margin. */
+async function clipOf(page: Page, selectors: string[]) {
+  return page.evaluate((all) => {
+    const boxes = all.map((each) => {
+      const element = document.querySelector(each);
+      if (!element) throw new Error(`no ${each}`);
+      return element.getBoundingClientRect();
+    });
+    const x = Math.max(0, Math.min(...boxes.map((box) => box.left)) - 16);
+    const y = Math.max(0, Math.min(...boxes.map((box) => box.top)) - 16);
+    const right = Math.max(...boxes.map((box) => box.right)) + 16;
+    const bottom = Math.max(...boxes.map((box) => box.bottom)) + 16;
+    return { x: x + window.scrollX, y: y + window.scrollY, width: right - x, height: bottom - y };
+  }, selectors);
 }
 
 /**
@@ -198,4 +228,118 @@ test('the read screen draws the cards, the form mark and the selected skill row'
   ).toHaveCount(5);
   expect(await seriousViolations(page), 'the read screen').toEqual([]);
   await shoot(page, testInfo, 'read-party');
+});
+
+// Plan 3.2c: the student add panel under the party row.
+test('the add panel puts students in by keyboard, and stays under the party on a phone', async ({
+  page,
+  context,
+}, testInfo) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page, {
+    document: {
+      schemaVersion: 1,
+      parties: [
+        {
+          members: [{ slot: 'special2', studentId: 20041, assist: false }],
+          startSkills: [],
+          steps: [],
+        },
+      ],
+    },
+  });
+  await openEditor(page, publicId);
+
+  // An empty slot by keyboard: the panel opens under the party row, the focus in its box.
+  const first = board(page).getByRole('button', { name: 'EMPTY, 스트라이커 1번 빈 자리 고르기' });
+  await first.focus();
+  await page.keyboard.press('Enter');
+  const panel = addPanel(board(page));
+  const box = pickerSearch(panel);
+  await expect(box).toBeFocused();
+  await expect(panel.locator('.add-slot .visually-hidden')).toHaveText('스트라이커 1번');
+  const said = panel.getByRole('status');
+
+  await box.fill(name(10001));
+  await page.keyboard.press('Enter');
+  await expect(said).toHaveText(
+    `${name(10001)}을 스트라이커 1번에 편성했습니다. 다음 자리 스트라이커 2번.`,
+  );
+  await expect(box).toBeFocused();
+  await expect(box).toHaveValue('');
+  await box.fill(name(9001));
+  await page.keyboard.press('Enter');
+  // → with the box empty moves the target; Alt+← with words in it.
+  await page.keyboard.press('ArrowRight');
+  await expect(panel.locator('.add-slot .visually-hidden')).toHaveText('스트라이커 4번');
+  await box.fill('폼학생');
+  await page.keyboard.press('Alt+ArrowLeft');
+  await expect(panel.locator('.add-slot .visually-hidden')).toHaveText('스트라이커 3번');
+  await page.keyboard.press('Shift+Enter');
+  // 10004 has a form: its name in the line ends in its form number.
+  await expect(said).toHaveText(
+    / 스트라이커 3번에 조력자로 편성했습니다. 다음 자리 스트라이커 4번.$/,
+  );
+  await expect(board(page).locator('.fcard-assist')).toHaveCount(1);
+  await box.fill(name(20001));
+  // A special in the striker target: the list holds strikers only.
+  await expect(panel.getByRole('option')).toHaveCount(0);
+  await page.keyboard.press('Alt+ArrowRight');
+  await expect(panel.getByRole('option').first()).toContainText(name(20001));
+  await expect(board(page).locator('.fcard-empty.is-target')).toHaveCount(1);
+
+  expect(await seriousViolations(page), 'the open panel').toEqual([]);
+  await shoot(page, testInfo, 'add-panel');
+  if (SHOTS) {
+    // The panel and the party row above it, up close.
+    for (const dark of [false, true]) {
+      await setTheme(page, dark);
+      await board(page).locator('.fboard').scrollIntoViewIfNeeded();
+      await page.screenshot({
+        path: testInfo.outputPath(
+          `${testInfo.project.name}-${dark ? 'dark' : 'light'}-add-panel-zoom-1280.png`,
+        ),
+        fullPage: true,
+        clip: await clipOf(page, [
+          '.party-panel:not([hidden]) .fboard',
+          '.party-panel:not([hidden]) .add-panel',
+        ]),
+        animations: 'disabled',
+      });
+    }
+    await setTheme(page, false);
+  }
+
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  await expect(board(page).locator('.fcard:has(.fcard-assist) .fcard-hit')).toBeFocused();
+
+  // A phone: a bottom sheet, and the party row above it, the target in sight.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await board(page).getByRole('button', { name: 'EMPTY, 스트라이커 4번 빈 자리 고르기' }).click();
+  await expect(pickerSearch(panel)).toBeFocused();
+  await box.fill(name(20001));
+  const sheet = await panel.boundingBox();
+  const target = await board(page).locator('.fcard-empty.is-target').boundingBox();
+  const row = await board(page).locator('.fboard').boundingBox();
+  if (!sheet || !target || !row) throw new Error('not drawn');
+  expect(sheet.y + sheet.height).toBeCloseTo(844, 0);
+  expect(sheet.width).toBeCloseTo(390, 0);
+  expect(target.y).toBeGreaterThanOrEqual(0);
+  expect(target.y + target.height).toBeLessThanOrEqual(sheet.y);
+  expect(row.y).toBeGreaterThanOrEqual(0);
+  expect(await seriousViolations(page), 'the open sheet').toEqual([]);
+  if (SHOTS) {
+    // The phone as it is seen: the sheet at the bottom, the party row above it.
+    for (const dark of [false, true]) {
+      await setTheme(page, dark);
+      await page.screenshot({
+        path: testInfo.outputPath(
+          `${testInfo.project.name}-${dark ? 'dark' : 'light'}-add-sheet-390.png`,
+        ),
+        animations: 'disabled',
+      });
+    }
+    await setTheme(page, false);
+  }
 });

@@ -150,6 +150,7 @@ export type CardPress = {
  * pick for the start skills); the name lines under it are not part of it, so the form button
  * ([form]) is never inside it. On the read screen nothing is pressed and [form] is the form mark. [pick] is
  * the member's place in the start order, which gives the glow (1 to 3 yellow, 4 and 5 sky).
+ * [target] marks the slot the editor's add panel puts the next student in (plan 3.2c).
  */
 export function FormationCard({
   student,
@@ -158,6 +159,7 @@ export function FormationCard({
   pick,
   press,
   form,
+  target = false,
 }: {
   student: NamedStudent;
   spec?: MemberSpec | null;
@@ -165,13 +167,16 @@ export function FormationCard({
   pick: number | null;
   press?: CardPress;
   form?: ReactNode;
+  target?: boolean;
 }) {
   const infoId = useId();
   const [base, variant] = splitStudentName(student.name);
   const stars = starsText(spec);
   // The read screen's assist badge is a picture with its own name; a button's inside is not read.
   const info = [assist && press ? '조력자' : '', stars].filter(Boolean).join(', ');
-  const classes = ['fcard', pickClass(pick), form ? 'has-form' : ''].filter(Boolean).join(' ');
+  const classes = ['fcard', pickClass(pick), form ? 'has-form' : '', target ? 'is-target' : '']
+    .filter(Boolean)
+    .join(' ');
   const face = (
     <CardFace student={student}>
       <Stars spec={spec} />
