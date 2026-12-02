@@ -114,6 +114,15 @@
   --class-striker: light-dark(#c8381e, #ff7a5c);
   --class-special: light-dark(#1f6fc8, #6fb1ff);
 
+  /* The formation cards' empty places (direction.md 5.8 "빈 자리"). A party slot's navy plate is
+     6.66:1 on paper; on night it is 1.32:1, so in dark a 1px line marks its edge (4.18:1). The
+     selected skill row's box is the in-game outline. The letters of both are darker or stronger than
+     the mockup's (#a8acaf, white at 0.64 on paper) to reach 4.5:1 (WCAG 1.4.3). */
+  --slot-empty-edge: light-dark(rgb(21 55 87 / 0.8), #5b7fa6);
+  --skill-empty-edge: light-dark(#b6bbc2, #4b5567);
+  --skill-empty-ink: light-dark(#686d73, #a0a9ba);
+  --slot-empty-ink: light-dark(rgb(255 255 255 / 0.86), rgb(255 255 255 / 0.64));
+
   /*
    * direction.md 3.1: GyeonggiTitle for every letter (the @font-face rules above), Pretendard for
    * a glyph it lacks (self-hosted, main.tsx), and the device's fonts last.
@@ -214,6 +223,10 @@
     --type-gray: #66707e;
     --class-striker: #c8381e;
     --class-special: #1f6fc8;
+    --slot-empty-edge: rgb(21 55 87 / 0.8);
+    --skill-empty-edge: #b6bbc2;
+    --skill-empty-ink: #686d73;
+    --slot-empty-ink: rgb(255 255 255 / 0.86);
   }
 }
 
@@ -874,37 +887,714 @@ input {
   mask-size: contain;
 }
 
-/* A party: its member lines, start skills and start health, 16px under the tabs. */
+/* A party: its formation cards, the selected skill row and start health, 16px under the tabs. */
 .party-lineup {
   display: grid;
   gap: var(--space-2);
   margin-top: var(--space-4);
 }
 
-.party-line {
+/*
+ * The formation cards (plan 3.2b, 3.4b; direction.md 5.8 "편성 카드"), the editor's and the read
+ * screen's: the in-game card, leaning 10° (skewX), with what is drawn on it skewed back upright.
+ * Ground, frame and band are the attack type's color (explosion red, piercing gold, mystic blue,
+ * sonic purple); the face icon is as tall as the card, top-aligned and centered, so the face
+ * (forehead to chin) is never cut. These are picture colors: the same in both themes.
+ */
+.fboard {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-4) 1.625rem;
+}
+
+.fgroup {
+  display: grid;
+  min-width: 0;
+}
+
+/* The class lettering over a red (striker) or blue (special) bar. */
+.fgroup-head {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding-inline-start: 6px;
+  color: var(--class-striker);
+  font-size: var(--size-sm);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.fgroup-head::after {
+  content: "";
+  height: 6px;
+  margin: 0 4px var(--space-3) 0;
+  border-radius: 3px;
+  background: currentColor;
+  transform: skewX(-10deg);
+}
+
+.fgroup.is-special .fgroup-head {
+  color: var(--class-special);
+}
+
+.fcards {
   display: flex;
   align-items: flex-start;
   gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-/* "스트라이커" and "스페셜", as high as a chip. */
-.party-line-label {
-  flex: none;
-  width: 5.5em;
-  color: var(--ink-muted);
+/* A card's size: 118 by 110 (direction.md 5.8). On a phone four fit in a line. */
+.fcard,
+.fcard-empty {
+  --fc-w: 7.375rem;
+  --fc-h: 6.875rem;
+  --fc-band: #8a97a8;
+  --fc-tint: #dbe9f5;
+}
+
+.fcard[data-type="explosion"] {
+  --fc-band: #a3302a;
+  --fc-tint: #f4cfca;
+}
+
+.fcard[data-type="pierce"] {
+  --fc-band: #c49a2a;
+  --fc-tint: #f5e6b8;
+}
+
+.fcard[data-type="mystic"] {
+  --fc-band: #3b78b0;
+  --fc-tint: #cde0f2;
+}
+
+.fcard[data-type="sonic"] {
+  --fc-band: #7b45a8;
+  --fc-tint: #e2d2f0;
+}
+
+.fcard {
+  display: grid;
+  justify-items: center;
+  width: var(--fc-w);
+}
+
+/* The picture; in the editor an empty button lies over it, leaning with the card (its focus ring
+   is with the small cards' below). */
+.fcard-press {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+
+.fcard-hit {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-m);
+  background: none;
+  cursor: pointer;
+  transform: skewX(-10deg);
+}
+
+/* One frame of the attack type's color inside a white rim, with a light shadow (no double line). */
+.fcard-card {
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  height: var(--fc-h);
+  overflow: hidden;
+  border: 1.5px solid #ffffff;
+  border-radius: var(--radius-m);
+  background: var(--fc-band);
+  box-shadow:
+    0 1px 3px rgb(0 0 0 / 0.22),
+    0 0 0 0.5px rgb(0 0 0 / 0.08);
+  transform: skewX(-10deg);
+  container-type: size;
+  forced-color-adjust: none;
+}
+
+/* The portrait window: round at the bottom left, square at the bottom right where the role box
+   sits; the frame's color shows under it as the band, about 10% of the card. */
+.fcard-win {
+  position: absolute;
+  inset: 2px 2px calc(10% - 0.6px);
+  overflow: hidden;
+  border-radius: 9px 8px 1px 12px;
+  background: var(--fc-tint);
+}
+
+/* The ground: a diamond of the attack type's color, leaning with the card. */
+.fcard-win::before {
+  content: "";
+  position: absolute;
+  inset: -6% 4%;
+  background: color-mix(in srgb, var(--fc-band) 30%, var(--fc-tint));
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+
+.fcard-face {
+  position: absolute;
+  top: -2px;
+  left: 50%;
+  width: auto;
+  max-width: none;
+  height: 100cqh;
+  transform: translateX(-50%) skewX(10deg);
+}
+
+.fcard-noface {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 0 var(--space-2);
+  color: #13294b;
   font-size: var(--size-xs);
   font-weight: 700;
-  line-height: 2.5rem;
-  letter-spacing: var(--tracking-text);
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+  transform: skewX(10deg);
 }
 
-.party-line .student-list {
-  flex: 1;
+/* Bottom left: the student's star (gold) and the unique weapon's star (sky) take turns. */
+.fcard-stars {
+  position: absolute;
+  bottom: 1px;
+  left: 1px;
+  width: 27cqw;
+  height: 28cqh;
+  transform: skewX(10deg);
+}
+
+.fcard-star {
+  --star: polygon(
+    50% 0,
+    61% 35%,
+    98% 35%,
+    68% 57%,
+    79% 91%,
+    50% 70%,
+    21% 91%,
+    32% 57%,
+    2% 35%,
+    39% 35%
+  );
+
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.fcard-star::before,
+.fcard-star::after {
+  content: "";
+  position: absolute;
+  clip-path: var(--star);
+}
+
+.fcard-star::before {
+  inset: 0;
+  background: #ffffff;
+}
+
+.fcard-star::after {
+  inset: 2px;
+  background: linear-gradient(#ffe887, #f5b400);
+}
+
+.fcard-star.is-weapon::after {
+  background: linear-gradient(#bdeeff, #39aef0);
+}
+
+/* The digits: the in-game number colors, darker by 0.7 at the bottom, with a 1px white edge. */
+.fcard-digit {
+  --digit: #6a3315;
+
+  position: relative;
+  top: 2px;
+  z-index: 1;
+  background: linear-gradient(var(--digit), color-mix(in srgb, var(--digit) 70%, #000000));
+  background-clip: text;
+  color: transparent;
+  font-size: var(--size-sm);
+  font-weight: 700;
+  line-height: 1;
+  filter: drop-shadow(1px 0 0 #ffffff) drop-shadow(-1px 0 0 #ffffff) drop-shadow(0 1px 0 #ffffff)
+    drop-shadow(0 -1px 0 #ffffff);
+}
+
+.fcard-star.is-weapon .fcard-digit {
+  --digit: #284169;
+}
+
+.fcard-stars[data-shown="star"] .is-weapon,
+.fcard-stars[data-shown="weapon"] .is-star {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fcard-star {
+    transition: opacity 200ms ease;
+  }
+}
+
+/* Both at once (reduced motion): the weapon's star smaller, beside the student's. */
+.fcard-stars[data-shown="both"] .is-weapon {
+  inset: 18% -78% 0 78%;
+}
+
+/* Bottom right: the white role box, 20.7% by 24.3% of the card, its letters in #2d4664. */
+.fcard-role {
+  position: absolute;
+  right: -1px;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: 20.7cqw;
+  height: 24.3cqh;
+  border-top-left-radius: 32%;
+  background: #ffffff;
+  color: #2d4664;
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1;
+  transform: skewX(10deg);
+}
+
+/* Top right: the assist's "A", a blue box with a white letter, 17.6% by 27% of the card. */
+.fcard-assist {
+  position: absolute;
+  top: 3px;
+  right: 7cqw;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 17.6cqw;
+  height: 27cqh;
+  border: 1.5px solid #e6f4ff;
+  border-radius: var(--radius-s);
+  background: linear-gradient(#5db4f6, #2a7ad6);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
+  color: #ffffff;
+  font-size: var(--size-sm);
+  font-weight: 700;
+  line-height: 1;
+  transform: skewX(10deg);
+}
+
+/* A small card of the selected skill row has a thinner rim. Its width is given: a size container
+   has none of its own. */
+.fcard-mini .fcard-card {
+  width: var(--fc-w);
+  border-width: 1px;
+}
+
+/* Picked for the start skills: the glow outside the same card, yellow for 1 to 3, sky for 4, 5. */
+.fcard.is-hand .fcard-card {
+  border: 3px solid #ffd83d;
+  box-shadow: 0 0 9px rgb(255 170 60 / 0.8);
+}
+
+.fcard.is-next .fcard-card {
+  border: 3px solid #4fd0ff;
+  box-shadow: 0 0 9px rgb(40 170 255 / 0.8);
+}
+
+/* The name lines under the card: the name, then the variant smaller on its own line without the
+   brackets; a form button or mark sits left of the name. */
+.fcard-label {
+  display: grid;
+  grid-template-areas: "base" "variant";
+  justify-items: center;
+  max-width: 100%;
+  margin: 6px 0 0;
+  color: var(--ink);
+  line-height: 1.25;
+  text-align: center;
+}
+
+.fcard.has-form .fcard-label {
+  grid-template-areas: "form base" "variant variant";
+  align-items: center;
+  column-gap: 4px;
+}
+
+.fcard-base {
+  grid-area: base;
   min-width: 0;
-  margin: 0;
+  font-size: var(--size-sm);
+  font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
-.start-skills,
+.fcard-variant {
+  grid-area: variant;
+  margin-top: 1px;
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+  font-weight: 500;
+}
+
+.fcard-form {
+  display: inline-flex;
+  grid-area: form;
+}
+
+/* The form plate (plan 3.2b "폼 변환 학생"): a white plate leaning like the card, the yellow icon
+   ground with a person and a turning arrow, and "n번". The same in both themes; "n번" is 7.8:1 on
+   the plate. */
+.form-plate {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  box-sizing: border-box;
+  height: 19px;
+  padding: 0 5px 0 4px;
+  border-radius: var(--radius-s);
+  background: #ffffff;
+  box-shadow:
+    0 1.5px 0 rgb(0 0 0 / 0.1),
+    0 1px 3px rgb(0 0 0 / 0.22);
+  color: #645003;
+  font-size: var(--size-2xs);
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  transform: skewX(-10deg);
+  forced-color-adjust: none;
+}
+
+.form-plate > * {
+  transform: skewX(10deg);
+}
+
+.form-icon {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: #dba000;
+}
+
+.form-icon::before {
+  content: "";
+  display: block;
+  width: 100%;
+  height: 100%;
+  background-color: #fffcca;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='5' cy='4' r='1.7'/%3E%3Cpath d='M1.8 10.2c0-1.9 1.4-3.2 3.2-3.2s3.2 1.3 3.2 3.2z'/%3E%3Cpath d='M8.6 2.2a3.6 3.6 0 0 1 1.6 3.3' fill='none' stroke='black' stroke-width='1.1'/%3E%3Cpath d='M9 5.2l1.2 1.4 1.1-1.5z'/%3E%3C/svg%3E");
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: 10px 10px;
+}
+
+/* The editor's form button: the plate, pressed in a 44px place that reaches over the name line. */
+.form-switch {
+  position: relative;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.form-switch::after {
+  content: "";
+  position: absolute;
+  inset: -12.5px -6px;
+}
+
+.form-switch[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.form-switch:focus-visible {
+  outline: none;
+}
+
+.form-switch:focus-visible .form-plate {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* An empty slot (direction.md 5.8 "빈 자리"): a navy plate a little smaller than a card, leaning
+   like it, with "EMPTY" in white at 0.64, leaning with it. */
+.fcard-empty {
+  position: relative;
+  display: block;
+  width: var(--fc-w);
+  height: var(--fc-h);
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+
+.fcard-empty-box {
+  position: absolute;
+  inset: 1.4% 6.7%;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-m);
+  background: rgb(21 55 87 / 0.8);
+  box-shadow: inset 0 0 0 1px var(--slot-empty-edge);
+  color: var(--slot-empty-ink);
+  font-size: var(--size-md);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  transform: skewX(-10deg);
+  forced-color-adjust: none;
+}
+
+.fcard-empty:hover .fcard-empty-box {
+  background: rgb(21 55 87 / 0.9);
+}
+
+.fcard-empty:focus-visible {
+  outline: none;
+}
+
+.fcard-empty:focus-visible .fcard-empty-box {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+/* "선택된 스킬 카드" (plan 3.4b, 3.5): the band, the toggle at its left in the editor, then the row. */
+.skill-area {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.skill-band-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.skill-band {
+  flex: 1;
+  margin: 0;
+  padding: 6px var(--space-3);
+  background: var(--ink);
+  color: var(--paper);
+  font-size: var(--size-sm);
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: center;
+  transform: skewX(-10deg);
+}
+
+.skill-band > span {
+  display: inline-block;
+  transform: skewX(10deg);
+}
+
+/* The start-skill mode's square toggle: pressed in when on, the band then reads "고르는 중". */
+.skill-toggle {
+  display: grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  width: 3rem;
+  height: 3rem;
+  padding: 0;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-m);
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.skill-toggle-icon {
+  width: 30px;
+  height: 30px;
+}
+
+.skill-toggle-tick {
+  stroke: var(--paper);
+}
+
+.skill-toggle[aria-pressed="true"] {
+  background: var(--ink);
+  box-shadow: inset 0 3px 0 rgb(0 0 0 / 0.4);
+  color: var(--paper);
+}
+
+.skill-toggle[aria-pressed="true"] .skill-toggle-tick {
+  stroke: var(--ink);
+}
+
+.skill-toggle[aria-disabled="true"] {
+  border-style: dashed;
+  border-color: var(--line-off);
+  color: var(--ink-muted);
+  cursor: not-allowed;
+}
+
+.skill-toggle:focus-visible {
+  outline-offset: 3px;
+}
+
+.skill-hint {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  line-height: 1.5;
+}
+
+.skill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: var(--space-1) 0;
+  list-style: none;
+}
+
+/* A small card: ground, face, band and glow only, 72 by 62. */
+.fcard-mini {
+  --fc-w: 4.5rem;
+  --fc-h: 3.875rem;
+
+  display: block;
+  width: var(--fc-w);
+}
+
+.fcard-mini .fcard-win {
+  inset: 1.5px 1.5px calc(10% - 0.4px);
+  border-radius: 6px 5px 1px 8px;
+}
+
+/* A name in place of a face, smaller, to stay inside the small card. */
+.fcard-mini .fcard-noface {
+  padding: 0 2px;
+  font-size: var(--size-2xs);
+}
+
+.skill-empty-box {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  height: var(--fc-h);
+  border: 2px solid var(--skill-empty-edge);
+  border-radius: var(--radius-m);
+  color: var(--skill-empty-ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  transform: skewX(-10deg);
+}
+
+/* The editor's small cards are buttons; a dragged one leaves a faint place. */
+.skill-card {
+  display: block;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: grab;
+  touch-action: manipulation;
+}
+
+.skill-card[aria-pressed="true"] {
+  translate: 0 -4px;
+}
+
+.skill-item.is-dragging {
+  opacity: 0.4;
+}
+
+/* The cards' focus ring (and a lifted small card's) stands off the leaning card, never along its
+   edge. */
+.fcard-hit:focus-visible,
+.skill-card:focus-visible {
+  outline: none;
+}
+
+.fcard-hit:focus-visible + .fcard-card,
+.skill-card:focus-visible .fcard-card,
+.skill-card[aria-pressed="true"] .fcard-card {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+/* The press-only way to move a lifted card (WCAG 2.5.7). */
+.skill-move {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
+  background: var(--fog);
+}
+
+.skill-move-what {
+  margin-inline-end: auto;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/* The party's spoken line, seen too: what a card press did, and "되돌리기" after a removal. */
+.party-status {
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 500;
+}
+
+@media (width < 48rem) {
+  .fboard {
+    gap: var(--space-4) 0.875rem;
+  }
+
+  .fcard,
+  .fcard-empty {
+    --fc-w: clamp(3.75rem, calc((100vw - 6.5rem) / 4), 7.375rem);
+    --fc-h: calc(var(--fc-w) * 0.93);
+  }
+
+  .fcard-mini {
+    --fc-w: 3.5rem;
+    --fc-h: 3rem;
+  }
+
+  .fcards {
+    gap: 6px;
+  }
+
+  .fcard-digit,
+  .fcard-assist,
+  .fcard-base,
+  .fcard-noface,
+  .fcard-empty-box {
+    font-size: var(--size-xs);
+  }
+
+  .fcard-role {
+    font-size: var(--size-2xs);
+  }
+
+  /* A phone's card is narrow: the form plate goes over the name, not beside it. */
+  .fcard.has-form .fcard-label {
+    grid-template-areas: "form" "base" "variant";
+    row-gap: 2px;
+  }
+
+  .skill-toggle {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+}
+
 .start-hp,
 .party-empty {
   margin: 0;
@@ -958,26 +1648,6 @@ input {
   margin-inline-start: 0;
   color: inherit;
   font-weight: 700;
-}
-
-/* A member's spec (direction.md 5.7): the star and unique weapon under the chip, in by the chip's
-   own padding. The chips of a line keep their tops in line. */
-.party-line .student-list {
-  align-items: flex-start;
-}
-
-.party-line li {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-}
-
-.chip-spec {
-  padding: 2px var(--space-3) 0;
-  color: var(--ink-muted);
-  font-size: var(--size-2xs);
-  font-weight: 700;
-  line-height: 1.4;
 }
 
 /* "구성원 스펙 자세히": the summary's mark is the order triangle between blocks, turned when open. */
@@ -3354,43 +4024,6 @@ a.primary-button:hover {
   width: min(52rem, calc(100vw - 2rem));
 }
 
-/* A filled slot's face and name, which fill the pill but for "×". The spec is typed in the growth
-   table (direction.md 5.8 "성장 표"). */
-.slot-open {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: calc(2.75rem - 2px);
-  padding: 0;
-  border: none;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: start;
-}
-
-/* A filled slot's 32px face 6px from its edge, as a control chip's (direction.md 5.5, 5.8). */
-.slot.is-member {
-  padding-inline-start: 6px;
-}
-
-.slot-open-text {
-  display: grid;
-  gap: 1px;
-}
-
-.slot-open-name {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.slot-spec {
-  color: var(--ink-muted);
-  font-size: var(--size-2xs);
-  font-weight: 500;
-}
-
 /*
  * The growth table under a party's slots (direction.md 5.8 "성장 표"): a row for each member, the
  * column groups parted by a 2px --line-strong line. Only the table scrolls sideways, in a box that
@@ -4334,102 +4967,6 @@ a.primary-button:hover {
   flex-wrap: wrap;
   align-items: flex-end;
   gap: var(--space-3) var(--space-5);
-}
-
-.slot-group {
-  display: grid;
-  gap: var(--space-1);
-}
-
-.slot-group .small-label {
-  margin: 0;
-}
-
-.slots,
-.start-order-slots {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* A slot: a 44px pill with the face, the name and its "×"; an empty one is a solid pill with
-   "+" (solid, since it can be pressed: dashes mean "not yet", 2.1). */
-.slot {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  box-sizing: border-box;
-  min-height: 2.75rem;
-  padding: 0 4px 0 8px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-pill);
-  background: var(--paper);
-  color: var(--ink);
-  font-size: var(--size-xs);
-  font-weight: 700;
-  line-height: 1.2;
-}
-
-.slot-remove {
-  display: inline-grid;
-  place-items: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: none;
-  color: var(--ink-muted);
-  font-size: var(--size-md);
-  cursor: pointer;
-}
-
-.slot-remove:hover {
-  background: var(--fog);
-}
-
-.slot.is-empty {
-  padding: 0 0.875rem;
-  color: var(--ink-muted);
-  cursor: pointer;
-}
-
-.slot.is-empty::before {
-  content: "+";
-  color: var(--tag);
-}
-
-.slot.is-empty:hover {
-  background: var(--fog);
-}
-
-.slot.is-empty[aria-disabled="true"] {
-  border: 1.5px dashed var(--line-off);
-  background: none;
-  cursor: not-allowed;
-}
-
-.slot.is-blank {
-  padding: 0 0.875rem;
-  border-style: dashed;
-  border-color: var(--line-off);
-  color: var(--ink-muted);
-}
-
-.start-number {
-  display: inline-grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  border-radius: var(--radius-s);
-  background: var(--mist);
-  color: var(--ink);
-  font-size: var(--size-xs);
-  font-weight: 700;
 }
 
 .assist-row {

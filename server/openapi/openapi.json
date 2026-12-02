@@ -2928,6 +2928,10 @@
       "TacticStudent" : {
         "type" : "object",
         "properties" : {
+          "attackType" : {
+            "type" : "string",
+            "enum" : [ "explosion", "pierce", "mystic", "sonic" ]
+          },
           "formNo" : {
             "type" : [ "integer", "null" ],
             "format" : "int32"
@@ -2947,7 +2951,7 @@
             "enum" : [ "dealer", "tanker", "healer", "supporter", "vehicle", null ]
           }
         },
-        "required" : [ "id", "name" ]
+        "required" : [ "attackType", "id", "name" ]
       },
       "Target" : {
         "discriminator" : {

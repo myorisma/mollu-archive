@@ -11,12 +11,14 @@ import {
   clearMember,
   moveBlock,
   moveParty,
+  moveStartSkill,
   moveStep,
   newId,
   removeBlock,
   removeParty,
   removeStep,
   renameParty,
+  restoreMember,
   sameContent,
   setAssist,
   setBlockStudent,
@@ -33,6 +35,7 @@ import {
   setStartSkills,
   setTarget,
   setTiming,
+  switchForm,
 } from './edit';
 
 // Plan step 8, section 7, test 7: each action of the editor, as a pure function.
@@ -330,6 +333,36 @@ describe('members', () => {
     expect(firstParty(setMember(content(), 0, 'special1', 20002)).startSkills).toEqual([10001]);
     // Their blocks stay: the server decides on save.
     expect(card(cleared, 's1')).toEqual(card(content(), 's1'));
+  });
+
+  it('come back to their slot with their spec and the start order they left', () => {
+    const before = content();
+    const [gone] = firstParty(before).members;
+    const cleared = clearMember(before, 0, 'striker1');
+    const back = restoreMember(cleared, 0, gone, firstParty(before).startSkills);
+    expect(firstParty(back).members).toEqual(firstParty(before).members);
+    expect(firstParty(back).startSkills).toEqual([10001, 20001]);
+    // A slot filled meanwhile is not taken.
+    const taken = setMember(cleared, 0, 'striker1', 9001);
+    expect(restoreMember(taken, 0, gone, [10001, 20001])).toBe(taken);
+  });
+
+  it('turn into their other form in place, the spec, the assist and the start skill kept', () => {
+    const before = content();
+    const switched = switchForm(before, 0, 'striker1', 10002);
+    const [member] = firstParty(switched).members;
+    expect(member).toEqual({ ...firstParty(before).members[0], studentId: 10002 });
+    expect(firstParty(switched).startSkills).toEqual([10002, 20001]);
+    expect(switchForm(before, 0, 'striker4', 10002)).toBe(before);
+    expect(switchForm(before, 0, 'striker1', 10001)).toBe(before);
+  });
+
+  it('move in the start order, and stay at a place out of it', () => {
+    const three = setStartSkills(content(), 0, [10001, 20001, 9001]);
+    expect(firstParty(moveStartSkill(three, 0, 0, 2)).startSkills).toEqual([20001, 9001, 10001]);
+    expect(firstParty(moveStartSkill(three, 0, 2, 0)).startSkills).toEqual([9001, 10001, 20001]);
+    expect(moveStartSkill(three, 0, 0, 3)).toBe(three);
+    expect(moveStartSkill(three, 0, 1, 1)).toBe(three);
   });
 
   it('start in the order of the five slots, no more than five', () => {

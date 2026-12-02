@@ -177,7 +177,7 @@ async function lookAtReaders(
     if (theme === 'dark') await applyDarkTheme(reader);
     await reader.goto(screen.path);
     await expect(reader.locator('li.tactic-card').first()).toBeVisible();
-    await expect(reader.locator('.chip-spec').first()).toBeVisible();
+    await expect(reader.locator('.fcard-stars').first()).toBeVisible();
     await expectTheme(reader, theme);
     await look(reader, `${screen.name} with specs`, { widths: screen.widths });
     const details = reader.locator('.party-panel:not([hidden]) .spec-details');
@@ -252,7 +252,7 @@ for (const theme of ['light', 'dark'] as const) {
     await composer.setViewportSize({ width: 1280, height: 800 });
     await openEditor(composer, empty);
     const compose = composer.getByRole('dialog', { name: '파티1 편성' });
-    await compose.getByRole('button', { name: '스트라이커 1번 자리 고르기' }).click();
+    await compose.getByRole('button', { name: 'EMPTY, 스트라이커 1번 빈 자리 고르기' }).click();
     await pickStudent(
       composer.getByRole('dialog', { name: '파티1 스트라이커 고르기' }),
       '학생10001',

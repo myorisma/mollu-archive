@@ -115,7 +115,7 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
   const compose = page.getByRole('dialog', { name: '파티1 편성' });
   await expect(compose).toBeVisible();
 
-  const firstSlot = compose.getByRole('button', { name: '스트라이커 1번 자리 고르기' });
+  const firstSlot = compose.getByRole('button', { name: 'EMPTY, 스트라이커 1번 빈 자리 고르기' });
   await firstSlot.click();
   let picker = page.getByRole('dialog', { name: '파티1 스트라이커 고르기' });
   // The picker lists no one until a name is typed (direction.md 5.8 "학생 고르기 창(검색)").
@@ -135,9 +135,9 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
   await expectDrawn(drawnRow.locator('img'));
   await drawnRow.click();
   await expect(picker).toHaveCount(0);
-  await expectDrawn(compose.locator('.slot', { hasText: DRAWN }).first().locator('img'));
+  await expectDrawn(compose.locator('.fcard', { hasText: DRAWN }).first().locator('img'));
 
-  await compose.getByRole('button', { name: '스트라이커 2번 자리 고르기' }).click();
+  await compose.getByRole('button', { name: 'EMPTY, 스트라이커 2번 빈 자리 고르기' }).click();
   picker = page.getByRole('dialog', { name: '파티1 스트라이커 고르기' });
   // A student already in is shown off, with where it is, and a press does nothing (plan 3.5).
   const drawnAgain = await findStudent(picker, DRAWN);
@@ -148,20 +148,23 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
   await page.keyboard.press('Enter');
   await expect(picker).toBeVisible();
   await pickStudent(picker, NAMED);
-  const namedSlot = compose.locator('.slot', { hasText: NAMED }).first();
-  await expect(namedSlot.getByText(NAMED)).toBeVisible();
+  const namedSlot = compose.locator('.fcard', { hasText: NAMED }).first();
+  await expect(namedSlot.locator('.fcard-noface')).toHaveText(NAMED);
+  await expect(namedSlot.locator('.fcard-noface')).toBeVisible();
   await expect(namedSlot.locator('img')).toHaveCount(0);
 
-  await compose.getByRole('button', { name: '스페셜 1번 자리 고르기' }).click();
+  await compose.getByRole('button', { name: 'EMPTY, 스페셜 1번 빈 자리 고르기' }).click();
   await pickStudent(page.getByRole('dialog', { name: '파티1 스페셜 고르기' }), SPECIAL);
 
-  for (const [at, name] of [DRAWN, SPECIAL].entries()) {
-    await compose.getByRole('button', { name: `시작 스킬 ${at + 1} 고르기` }).click();
-    await page
-      .getByRole('dialog', { name: `시작 스킬 ${at + 1}번 고르기` })
-      .getByRole('button', { name })
-      .click();
+  // The start skills: the mode on, the cards pressed in order, the mode off.
+  const startToggle = compose.getByRole('button', { name: '시작 스킬 고르기' });
+  await startToggle.click();
+  await expect(startToggle).toHaveAttribute('aria-pressed', 'true');
+  for (const name of [DRAWN, SPECIAL]) {
+    await compose.getByRole('button', { name: `${name} 시작 스킬` }).click();
   }
+  await startToggle.click();
+  await expect(compose.getByRole('button', { name: `${DRAWN} 빼기` })).toBeVisible();
   await compose.getByRole('button', { name: '다 넣었습니다' }).click();
   await expect(compose).toHaveCount(0);
 
@@ -211,15 +214,17 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
   await expect(facts.locator('p.read-description')).toHaveText('끝까지 브라우저에서 썼습니다.');
   const panel = page.getByRole('tabpanel');
   const strikers = panel.getByRole('list', { name: '스트라이커' }).getByRole('listitem');
-  await expect(strikers).toHaveText([DRAWN, NAMED]);
+  await expect(strikers.locator('.fcard-base')).toHaveText([DRAWN, NAMED]);
   await expectDrawn(strikers.nth(0).locator('img'));
   await expect(strikers.nth(1).locator('img')).toHaveCount(0);
-  await expect(panel.getByRole('list', { name: '스페셜' }).getByRole('listitem')).toHaveText([
-    SPECIAL,
+  await expect(
+    panel.getByRole('list', { name: '스페셜' }).getByRole('listitem').locator('.fcard-base'),
+  ).toHaveText([SPECIAL]);
+  await expect(panel.locator('.skill-row .visually-hidden')).toHaveText([
+    `1번 ${DRAWN}`,
+    `2번 ${SPECIAL}`,
+    ...Array(3).fill('시작 스킬 빈 자리'),
   ]);
-  await expect(panel.locator('.start-skills')).toHaveText(
-    `시작 스킬 시작할 때 손에 ${DRAWN}, ${SPECIAL}`,
-  );
   await expect(panel.getByRole('button', { name: '코스트 6.5' })).toBeVisible();
   const read = cardOf(page, '코스트 6.5');
   await expect(read.locator('li.block')).toHaveCount(3);

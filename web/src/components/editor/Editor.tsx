@@ -763,7 +763,7 @@ export function Editor({
             title={`${partyName(parties[0], 0)} 편성`}
             onClose={() => setComposing(false)}
             className="compose"
-            initialFocus=".slot.is-empty"
+            initialFocus=".fcard-empty"
           >
             <p className="hint">
               학생을 자리마다 고르고, 조력자와 시작 스킬을 넣습니다. 닫으면 빈 편집기로 돌아가고,

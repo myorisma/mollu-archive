@@ -36,12 +36,21 @@ const loaded =
 
 /**
  * Makes window.matchMedia answer as a window [width] px wide (1rem = 16px) would; jsdom has none.
- * It reads only the `(width < Nrem)` form, so a query of another form fails the test.
+ * It reads only the `(width < Nrem)` form and the formation cards' motion question (motion is
+ * fine), so a query of another form fails the test.
  */
 function screenIs(width: number) {
   vi.stubGlobal(
     'matchMedia',
     vi.fn((query: string) => {
+      if (query === '(prefers-reduced-motion: reduce)') {
+        return {
+          matches: false,
+          media: query,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        };
+      }
       const below = /^\(width < (\d+(?:\.\d+)?)rem\)$/.exec(query);
       if (!below) throw new Error(`Cannot read the media query ${query}`);
       return { matches: width < Number(below[1]) * 16, media: query };

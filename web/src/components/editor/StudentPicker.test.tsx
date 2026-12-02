@@ -30,6 +30,8 @@ const toNamed = (each: Student): NamedStudent => ({
   formNo: null,
   label: each.name,
   imageUrl: null,
+  attackType: each.attackType,
+  tacticRole: null,
 });
 
 const STUDENTS = [

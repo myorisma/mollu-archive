@@ -9,6 +9,7 @@ import { pickBoss } from '../testing/bossPicker';
 import {
   COMMON_GIMMICKS,
   EDIT_BOSS,
+  EDIT_STUDENTS,
   EMPTY_DOCUMENT,
   editResponse,
   editServer,
@@ -132,7 +133,9 @@ describe('EditorPage', () => {
 
     // The window opens in an effect, which may run after the title box is there.
     const dialog = await screen.findByRole('dialog', { name: '파티1 편성' });
-    expect(within(dialog).getByRole('button', { name: '스트라이커 1번 자리 고르기' })).toBeTruthy();
+    expect(
+      within(dialog).getByRole('button', { name: 'EMPTY, 스트라이커 1번 빈 자리 고르기' }),
+    ).toBeTruthy();
     expect(screen.queryByText('저장하지 않은 편집이 있습니다')).toBeNull();
 
     fireEvent.click(within(dialog).getByRole('button', { name: '다 넣었습니다' }));
@@ -350,7 +353,7 @@ describe('EditorPage', () => {
     const s1 = sent.tactic.document.parties[0].steps[0];
     expect(s1.kind === 'card' && s1.blocks.some((block) => block.type === 'copy')).toBe(true);
 
-    fireEvent.click(screen.getByRole('button', { name: '스페셜 2번 자리 고르기' }));
+    fireEvent.click(screen.getByRole('button', { name: 'EMPTY, 스페셜 2번 빈 자리 고르기' }));
     const dialog = screen.getByRole('dialog', { name: '1파티 스페셜 고르기' });
     fireEvent.change(within(dialog).getByRole('combobox', { name: '이름으로 찾기' }), {
       target: { value: '시험리오' },
@@ -1418,6 +1421,194 @@ describe('EditorPage: the growth table', () => {
 });
 
 // Plan 3.2d: the parties' default names.
+// Plan 3.2b, 3.4b: the formation cards, the start-skill mode and the "선택된 스킬 카드" row.
+describe('EditorPage: the formation cards', () => {
+  const button = (name: string) => screen.getByRole('button', { name });
+  const described = (element: HTMLElement) =>
+    (element.getAttribute('aria-describedby') ?? '')
+      .split(' ')
+      .map((id) => document.getElementById(id)?.textContent);
+  const skillRow = () =>
+    screen.getByRole('list', { name: /^(선택된 스킬 카드|시작 스킬 고르는 중)/ });
+  const skillNames = () =>
+    within(skillRow())
+      .queryAllByRole('button')
+      .map((each) => each.getAttribute('aria-label'));
+  const status = () => document.querySelector('.party-status')?.textContent;
+
+  /** Six members, none of them a start skill yet. */
+  function fullDocument(): TacticDocument {
+    const document = structuredClone(EXAMPLE);
+    const [party] = document.parties;
+    party.members = [
+      ...party.members,
+      { slot: 'striker2', studentId: 10004, assist: false },
+      { slot: 'striker3', studentId: 10005, assist: false },
+      { slot: 'striker4', studentId: 10006, assist: false },
+      { slot: 'special2', studentId: 20002, assist: false },
+    ];
+    party.startSkills = [];
+    return document;
+  }
+
+  /** 10001 as form 1, and its form 2, 10009, in the student list. */
+  const FORM_STUDENTS = [
+    ...EDIT_STUDENTS.map((each) =>
+      each.id === 10001 ? { ...each, formNo: 1, linkedStudentId: 10009 } : each,
+    ),
+    { ...EDIT_STUDENTS[0], id: 10009, hasUniqueItem: false, formNo: 2, linkedStudentId: 10001 },
+  ];
+  const withForms = { 'GET /api/v1/students': () => Response.json({ students: FORM_STUDENTS }) };
+
+  it('takes a pressed card out with its start skill, and puts it back', async () => {
+    serveExample();
+    await openEditor();
+    expect(skillNames()).toEqual(['시작 스킬 1번 시험학생일', '시작 스킬 2번 시험학생이(수영복)']);
+
+    fireEvent.click(button('시험학생일 빼기'));
+    expect(status()).toBe('시험학생일을 뺐습니다. 되돌리기');
+    const empty = button('EMPTY, 스트라이커 1번 빈 자리 고르기');
+    await waitFor(() => expect(document.activeElement).toBe(empty));
+    expect(skillNames()).toEqual(['시작 스킬 1번 시험학생이(수영복)']);
+    // Its blocks stay on the cards.
+    expect(document.querySelectorAll('#card-s1 .block-ex')).toHaveLength(2);
+
+    fireEvent.click(button('되돌리기'));
+    expect(status()).toBe('시험학생일을 되돌렸습니다.');
+    await waitFor(() => expect(document.activeElement).toBe(button('시험학생일 빼기')));
+    // The slot, the start order and the spec are as they were.
+    expect(skillNames()).toEqual(['시작 스킬 1번 시험학생일', '시작 스킬 2번 시험학생이(수영복)']);
+    expect(described(button('시험학생일 빼기'))).toEqual(['5성, 전무 3성']);
+  });
+
+  it('opens the picker from an empty slot', async () => {
+    serveExample();
+    await openEditor();
+
+    fireEvent.click(button('EMPTY, 스트라이커 2번 빈 자리 고르기'));
+    expect(screen.getByRole('dialog', { name: '1파티 스트라이커 고르기' })).toBeTruthy();
+  });
+
+  it('picks the start skills in the mode, takes one out, stops at five and ends on Esc', async () => {
+    serveExample({}, fullDocument());
+    await openEditor();
+
+    const toggle = button('시작 스킬 고르기');
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText('시작 스킬 고르는 중 · 0/5')).toBeTruthy();
+
+    for (const name of ['시험학생일', '시험학생사', '시험학생오', '시험학생육', '시험학생삼']) {
+      fireEvent.click(button(`${name} 시작 스킬`));
+    }
+    expect(status()).toBe('시험학생삼: 시작 스킬 5번.');
+    const first = button('시험학생일 시작 스킬');
+    expect(first.getAttribute('aria-pressed')).toBe('true');
+    expect(described(first)).toContain('1번째, 시작할 때 손에');
+    expect(described(button('시험학생육 시작 스킬'))).toContain('4번째, 다음 순서');
+    expect(first.closest('.fcard')?.classList.contains('is-hand')).toBe(true);
+    expect(button('시험학생육 시작 스킬').closest('.fcard')?.classList.contains('is-next')).toBe(
+      true,
+    );
+
+    // A sixth is not added.
+    const assist = button('시험학생이(수영복) 시작 스킬');
+    fireEvent.click(assist);
+    expect(status()).toBe('다섯 명을 다 골랐습니다. 하나를 빼고 고르세요.');
+    expect(assist.getAttribute('aria-pressed')).toBe('false');
+
+    // A picked one comes out, and the rest move up.
+    fireEvent.click(first);
+    expect(status()).toBe('시험학생일을 시작 스킬에서 뺐습니다.');
+    expect(skillNames()[0]).toBe('시작 스킬 1번 시험학생사');
+    fireEvent.click(assist);
+    expect(skillNames()).toHaveLength(5);
+
+    // Esc ends the mode: the cards take members out again.
+    fireEvent.keyDown(assist, { key: 'Escape' });
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    expect(button('시험학생일 빼기')).toBeTruthy();
+    expect(screen.getByText('선택된 스킬 카드 · 5/5')).toBeTruthy();
+  });
+
+  it('turns the mode off with no member', async () => {
+    editServer({}, editResponse(EMPTY_DOCUMENT));
+    await openEditor();
+    fireEvent.click(button('다 넣었습니다'));
+
+    const toggle = button('시작 스킬 고르기');
+    expect(isOff(toggle)).toBe(true);
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    expect(within(skillRow()).getAllByText('시작 스킬 빈 자리')).toHaveLength(5);
+  });
+
+  it('moves a start skill with ←→, and with a press and the buttons, and Esc puts it back', async () => {
+    serveExample();
+    await openEditor();
+
+    const first = button('시작 스킬 1번 시험학생일');
+    first.focus();
+    fireEvent.keyDown(first, { key: 'ArrowRight' });
+    expect(skillNames()).toEqual(['시작 스킬 1번 시험학생이(수영복)', '시작 스킬 2번 시험학생일']);
+    expect(status()).toBe('시험학생일을 2번으로 옮겼습니다.');
+    await waitFor(() => expect(document.activeElement).toBe(button('시작 스킬 2번 시험학생일')));
+
+    // Without dragging: a press lifts it, "← 앞으로" moves it, "다 옮김" sets it down.
+    fireEvent.click(button('시작 스킬 2번 시험학생일'));
+    expect(button('시작 스킬 2번 시험학생일').getAttribute('aria-pressed')).toBe('true');
+    const tools = screen.getByRole('group', { name: '시험학생일 옮기기' });
+    fireEvent.click(within(tools).getByRole('button', { name: '앞으로' }));
+    expect(skillNames()).toEqual(['시작 스킬 1번 시험학생일', '시작 스킬 2번 시험학생이(수영복)']);
+    fireEvent.click(within(tools).getByRole('button', { name: '다 옮김' }));
+    expect(screen.queryByRole('group', { name: '시험학생일 옮기기' })).toBeNull();
+
+    // Esc on a lifted card puts it back where it was lifted.
+    fireEvent.click(button('시작 스킬 1번 시험학생일'));
+    fireEvent.click(screen.getByRole('button', { name: '뒤로' }));
+    expect(skillNames()[1]).toBe('시작 스킬 2번 시험학생일');
+    fireEvent.keyDown(button('시작 스킬 2번 시험학생일'), { key: 'Escape' });
+    expect(skillNames()).toEqual(['시작 스킬 1번 시험학생일', '시작 스킬 2번 시험학생이(수영복)']);
+  });
+
+  it('switches the form in place, its start skill too, and keeps the spec', async () => {
+    serveExample(withForms);
+    await openEditor();
+
+    const form = button('시험학생일 폼 바꾸기, 지금 1번');
+    form.focus();
+    fireEvent.click(form);
+    expect(status()).toBe('시험학생일 폼 2로 바꿨습니다.');
+    const now = button('시험학생일 폼 바꾸기, 지금 2번');
+    await waitFor(() => expect(document.activeElement).toBe(now));
+    expect(skillNames()).toEqual([
+      '시작 스킬 1번 시험학생일 폼 2',
+      '시작 스킬 2번 시험학생이(수영복)',
+    ]);
+    expect(described(button('시험학생일 폼 2 빼기'))).toEqual(['5성, 전무 3성']);
+
+    // In the mode too.
+    fireEvent.click(button('시작 스킬 고르기'));
+    fireEvent.click(now);
+    expect(status()).toBe('시험학생일 폼 1로 바꿨습니다.');
+    expect(button('시험학생일 폼 1 시작 스킬').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('turns the form button off while the other form is in the party', async () => {
+    const document = structuredClone(EXAMPLE);
+    document.parties[0].members.push({ slot: 'striker2', studentId: 10009, assist: false });
+    serveExample(withForms, document);
+    await openEditor();
+
+    const form = button('시험학생일 폼 바꾸기, 지금 1번');
+    expect(isOff(form)).toBe(true);
+    fireEvent.click(form);
+    expect(status()).toBe('다른 폼이 이미 이 파티에 있습니다.');
+    expect(button('시험학생일 폼 1 빼기')).toBeTruthy();
+  });
+});
+
 describe('EditorPage: the party names', () => {
   const tabs = () => screen.getAllByRole('tab').map((tab) => tab.textContent);
   // Every party's panel, the hidden ones too.

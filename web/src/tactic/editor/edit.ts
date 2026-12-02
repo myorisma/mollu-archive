@@ -337,7 +337,7 @@ export function setMemberSpec(
   });
 }
 
-/** The start order as the editor's five slots give it, no more than [TACTIC_LIMITS.START_SKILLS]. */
+/** The start order, no more than [TACTIC_LIMITS.START_SKILLS] (plan 3.4b). */
 export function setStartSkills(
   content: TacticContent,
   index: number,
@@ -347,6 +347,67 @@ export function setStartSkills(
     ...party,
     startSkills: studentIds.slice(0, TACTIC_LIMITS.START_SKILLS),
   }));
+}
+
+/**
+ * Puts [member] back in its slot with the start order [startSkills] it had: the undo of a removal
+ * (plan 3.2b 되돌리기), spec values and all. A slot filled since stays as it is. The order keeps
+ * only the students who are members then (spec 6.5-3).
+ */
+export function restoreMember(
+  content: TacticContent,
+  index: number,
+  member: Member,
+  startSkills: readonly number[],
+): TacticContent {
+  return updateParty(content, index, (party) => {
+    if (party.members.some((each) => each.slot === member.slot)) return party;
+    return startSkillsOfMembers({
+      ...party,
+      members: bySlot([...party.members, member]),
+      startSkills: startSkills.slice(0, TACTIC_LIMITS.START_SKILLS),
+    });
+  });
+}
+
+/**
+ * The member at [slot] as the other form [studentId] of the same student (plan 3.2b "폼 변환
+ * 학생", 3.2e): the spec values and the assist mark stay, and a start skill of the member is the
+ * new form's at the same place. The document has no field for the form: the student id is it.
+ */
+export function switchForm(
+  content: TacticContent,
+  index: number,
+  slot: Slot,
+  studentId: number,
+): TacticContent {
+  return updateParty(content, index, (party) => {
+    const member = party.members.find((each) => each.slot === slot);
+    if (member === undefined || member.studentId === studentId) return party;
+    return {
+      ...party,
+      members: party.members.map((each) => (each === member ? { ...each, studentId } : each)),
+      startSkills: party.startSkills.map((id) => (id === member.studentId ? studentId : id)),
+    };
+  });
+}
+
+/** The start order with the student at [from] moved to [to] (plan 3.4b, the selected skill row). */
+export function moveStartSkill(
+  content: TacticContent,
+  index: number,
+  from: number,
+  to: number,
+): TacticContent {
+  return updateParty(content, index, (party) => {
+    const order = [...party.startSkills];
+    if (from === to || from < 0 || to < 0 || from >= order.length || to >= order.length) {
+      return party;
+    }
+    const [moved] = order.splice(from, 1);
+    order.splice(to, 0, moved);
+    return { ...party, startSkills: order };
+  });
 }
 
 /** The boss's health when the party goes in, or none. */

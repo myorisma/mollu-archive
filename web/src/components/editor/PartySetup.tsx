@@ -1,30 +1,34 @@
-import { type MouseEvent, useId, useRef, useState } from 'react';
+import {
+  type KeyboardEvent,
+  type MouseEvent,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type { Member, Party, Slot, StartHp, Student } from '../../api';
 import { readStartHp } from '../../tactic/editor/cover';
 import {
   clearMember,
   renameParty,
+  restoreMember,
   setAssist,
   setMember,
   setStartHp,
   setStartSkills,
+  switchForm,
 } from '../../tactic/editor/edit';
 import type { EditorField } from '../../tactic/editor/reasons';
-import {
-  assistBlocked,
-  assistPickReason,
-  ownPickReason,
-  startSkillChoices,
-} from '../../tactic/editor/rules';
+import { assistBlocked, assistPickReason, ownPickReason } from '../../tactic/editor/rules';
 import { defaultPartyName, partyName } from '../../tactic/format';
 import { TACTIC_LIMITS } from '../../tactic/limits';
-import { specSummary } from '../../tactic/spec';
+import { objectOf, towards } from '../../tactic/particles';
 import { RoleName } from '../GameIcons';
-import { StudentFace, useFace } from '../StudentFace';
-import { StudentName } from '../StudentName';
-import { ChipPicker } from './ChipPicker';
+import { FormationCard, FormPlate, pickText } from '../tactic/FormationCard';
 import { errorsAt, FieldErrors, useEditor } from './EditorContext';
-import { GrowthTable } from './GrowthTable';
+import { GrowthTable, UNDO_MS } from './GrowthTable';
+import { SkillRow } from './SkillRow';
 import { type PickChoice, StudentPicker } from './StudentPicker';
 
 const STRIKERS: readonly Slot[] = ['striker1', 'striker2', 'striker3', 'striker4'];
@@ -32,22 +36,29 @@ const SPECIALS: readonly Slot[] = ['special1', 'special2'];
 
 const ROLE_WORDS = { striker: '스트라이커', special: '스페셜' } as const;
 
-/** The data-focus key of a slot: its remove button when filled, its pick button when empty. */
+/** The data-focus key of a slot: its card when filled, its "EMPTY" when empty. */
 export const slotFocus = (party: number, slot: Slot) => `slot-${party}-${slot}`;
 
-type Picking =
-  | { kind: 'own'; slot: Slot }
-  | { kind: 'assist' }
-  | { kind: 'start'; index: number }
-  | null;
+/** The data-focus key of a member's form button. */
+export const formFocus = (party: number, slot: Slot) => `form-${party}-${slot}`;
+
+/** The data-focus key of the start-skill mode's toggle. */
+export const skillToggleFocus = (party: number) => `skill-toggle-${party}`;
+
+type Picking = { kind: 'own'; slot: Slot } | { kind: 'assist' } | null;
+
+/** What "되돌리기" puts back after a card was pressed out: the member and the start order. */
+type Removed = { member: Member; startSkills: readonly number[]; label: string };
 
 /**
- * One party's setup (plan step 8, sections 3.5 and 4.8; direction.md 5.8 "파티 판"): its name, the
- * striker and special lines of slots, the assist, the start order in its two parts and the start
- * health. An empty slot opens the own-student picker, which leaves out the students the rules
+ * One party's setup (plan 3.2b, 3.4b; direction.md 5.8 "파티 판", "편성 카드"): its name, the
+ * striker and special lines of formation cards, the assist, the "선택된 스킬 카드" row with the
+ * start-skill mode's toggle, and the start health. Pressing a card takes the student out, with
+ * "되돌리기" for a while; with the mode on it picks the student for the start skills instead. An
+ * empty slot ("EMPTY") opens the own-student picker, which leaves out the students the rules
  * would refuse there; the assist has its own picker. A broken rule shows under its line. With
- * [growth], the party's growth table follows the lines (direction.md 5.8 "성장 표"), where the
- * specs are typed and their errors show.
+ * [growth], the party's growth table comes last (direction.md 5.8 "성장 표"), where the specs are
+ * typed and their errors show.
  */
 export function PartySetup({
   index,
@@ -61,6 +72,9 @@ export function PartySetup({
   const { content, edit, names, students, errors, announce, focusLater } = useEditor();
   const party = content.document.parties[index];
   const [picking, setPicking] = useState<Picking>(null);
+  const [picks, setPicks] = useState(false);
+  const [removed, setRemoved] = useState<Removed | null>(null);
+  const [said, setSaid] = useState('');
   // The button that opened the picker, which takes the focus back when it closes without a pick.
   const opener = useRef<HTMLElement | null>(null);
   const open = (next: NonNullable<Picking>, event: MouseEvent<HTMLElement>) => {
@@ -69,8 +83,20 @@ export function PartySetup({
   };
   const nameId = useId();
   const assistHintId = useId();
+  const bandId = useId();
+  const orderIds = useId();
+  const noMembersId = useId();
+  const byId = useMemo(() => new Map(students.map((each) => [each.id, each])), [students]);
+
+  useEffect(() => {
+    if (removed === null) return;
+    const timer = setTimeout(() => setRemoved(null), UNDO_MS);
+    return () => clearTimeout(timer);
+  }, [removed]);
+
   if (party === undefined) return null;
   const document = content.document;
+  const noMembers = party.members.length === 0;
 
   const errorsOf = (matches: (field: EditorField) => boolean) => errorsAt(errors, matches);
   const inLine = (field: EditorField, slots: readonly Slot[]) =>
@@ -78,8 +104,9 @@ export function PartySetup({
   // A spec value's error shows at its cell in the growth table.
   const lineErrors = (slots: readonly Slot[]) =>
     errorsOf((field) => inLine(field, slots) && !isSpec(field));
-  const partyErrors = (which: 'name' | 'members' | 'startHp') =>
+  const partyErrors = (which: 'name' | 'members') =>
     errorsOf((field) => field.area === 'party' && field.party === index && field.field === which);
+  const startErrors = errorsOf((field) => field.area === 'startSkills' && field.party === index);
 
   const blocked = assistBlocked(document);
   const blockedName = blocked ? names.student(blocked.studentId).label : '';
@@ -87,6 +114,11 @@ export function PartySetup({
     (role === 'striker' ? STRIKERS : SPECIALS).find(
       (slot) => !party.members.some((member) => member.slot === slot),
     );
+
+  function say(text: string) {
+    setRemoved(null);
+    setSaid(text);
+  }
 
   function pickOwn(slot: Slot, student: Student) {
     edit((now) => setMember(now, index, slot, student.id));
@@ -104,13 +136,92 @@ export function PartySetup({
     focusLater(slotFocus(index, slot));
   }
 
+  /** The card pressed with the mode off: out at once, its start skill too, its blocks stay. */
   function remove(member: Member) {
+    if (party === undefined) return;
+    const label = names.student(member.studentId).label;
     edit((now) => clearMember(now, index, member.slot));
-    announce(`뺐습니다: ${names.student(member.studentId).label}`);
+    setRemoved({ member, startSkills: party.startSkills, label });
+    setSaid(`${objectOf(label)} 뺐습니다.`);
     focusLater(slotFocus(index, member.slot));
   }
 
+  function takeBack() {
+    if (removed === null) return;
+    const { member, startSkills, label } = removed;
+    edit((now) => restoreMember(now, index, member, startSkills));
+    setRemoved(null);
+    setSaid(`${objectOf(label)} 되돌렸습니다.`);
+    focusLater(slotFocus(index, member.slot));
+  }
+
+  /** The card pressed with the mode on: picked at the end, or taken out of the start order. */
+  function pick(member: Member) {
+    if (party === undefined) return;
+    const id = member.studentId;
+    const label = names.student(id).label;
+    const at = party.startSkills.indexOf(id);
+    if (at >= 0) {
+      edit((now) =>
+        setStartSkills(
+          now,
+          index,
+          party.startSkills.filter((each) => each !== id),
+        ),
+      );
+      say(`${objectOf(label)} 시작 스킬에서 뺐습니다.`);
+    } else if (party.startSkills.length >= TACTIC_LIMITS.START_SKILLS) {
+      say('다섯 명을 다 골랐습니다. 하나를 빼고 고르세요.');
+    } else {
+      edit((now) => setStartSkills(now, index, [...party.startSkills, id]));
+      say(`${label}: 시작 스킬 ${party.startSkills.length + 1}번.`);
+    }
+  }
+
+  /** The other form of [member]'s student, and why it cannot be switched to, if it cannot. */
+  function otherForm(member: Member): { id: number | null; off: string | null } {
+    if (party === undefined) return { id: null, off: null };
+    const id = byId.get(member.studentId)?.linkedStudentId ?? null;
+    if (id === null || !byId.has(id)) return { id: null, off: '다른 폼이 학생 목록에 없습니다.' };
+    if (party.members.some((each) => each.studentId === id)) {
+      return { id, off: '다른 폼이 이미 이 파티에 있습니다.' };
+    }
+    return { id, off: null };
+  }
+
+  function changeForm(member: Member) {
+    const { id, off } = otherForm(member);
+    if (off !== null || id === null) {
+      say(off ?? '');
+      return;
+    }
+    edit((now) => switchForm(now, index, member.slot, id));
+    say(`${towards(names.student(id).label)} 바꿨습니다.`);
+    focusLater(formFocus(index, member.slot));
+  }
+
+  function toggleMode() {
+    if (noMembers) return;
+    setPicks(!picks);
+    setRemoved(null);
+    setSaid(
+      picks
+        ? '시작 스킬 고르기를 껐습니다. 카드를 누르면 편성에서 뺍니다.'
+        : '시작 스킬 고르기를 켰습니다. 카드를 누르면 시작 스킬로 고릅니다.',
+    );
+  }
+
+  function keyDown(event: KeyboardEvent) {
+    if (event.key !== 'Escape' || !picks) return;
+    // Esc ends the mode first; a window around the board closes on the next one.
+    event.preventDefault();
+    event.stopPropagation();
+    setPicks(false);
+    setSaid('시작 스킬 고르기를 껐습니다. 카드를 누르면 편성에서 뺍니다.');
+  }
+
   function pickerOf(open: NonNullable<Picking>) {
+    if (party === undefined) return null;
     const toNamed = (student: Student) => names.student(student.id);
     if (open.kind === 'own') {
       const role = open.slot.startsWith('striker') ? 'striker' : 'special';
@@ -132,74 +243,107 @@ export function PartySetup({
         />
       );
     }
-    if (open.kind === 'assist') {
-      // A student in this party is off with the reason, not left out, as in the
-      // own-student picker.
-      const choices: PickChoice[] = students.map((student) => ({
-        student,
-        off:
-          assistPickReason(document, index, student.id) ??
-          (emptySlot(student.role) === undefined
-            ? `${ROLE_WORDS[student.role]} 줄이 찼습니다. 한 명을 빼면 고를 수 있습니다.`
-            : undefined),
-      }));
-      return (
-        <StudentPicker
-          title={`${partyName(party, index)} 조력자 고르기`}
-          lead="다른 파티의 내 학생도 조력자로 빌릴 수 있습니다."
-          choices={choices}
-          toNamed={toNamed}
-          onPick={pickAssist}
-          onClose={() => setPicking(null)}
-          returnFocus={opener}
-        />
-      );
-    }
-    const ids = startSkillChoices(party, open.index) ?? [];
-    const choices = ids.flatMap((id) => students.filter((each) => each.id === id));
+    // A student in this party is off with the reason, not left out, as in the own-student picker.
+    const choices: PickChoice[] = students.map((student) => ({
+      student,
+      off:
+        assistPickReason(document, index, student.id) ??
+        (emptySlot(student.role) === undefined
+          ? `${ROLE_WORDS[student.role]} 줄이 찼습니다. 한 명을 빼면 고를 수 있습니다.`
+          : undefined),
+    }));
     return (
-      <ChipPicker
-        title={`시작 스킬 ${open.index + 1}번 고르기`}
-        lead="이 파티의 구성원 가운데 다른 칸에 넣지 않은 학생이 나옵니다."
-        students={choices}
+      <StudentPicker
+        title={`${partyName(party, index)} 조력자 고르기`}
+        lead="다른 파티의 내 학생도 조력자로 빌릴 수 있습니다."
+        choices={choices}
         toNamed={toNamed}
-        onPick={(student) => {
-          edit((now) => setStartSkills(now, index, [...party.startSkills, student.id]));
-          announce(`시작 스킬 ${open.index + 1}번: ${names.student(student.id).label}`);
-          setPicking(null);
-          focusLater(`start-${index}-${open.index}`);
-        }}
+        onPick={pickAssist}
         onClose={() => setPicking(null)}
         returnFocus={opener}
       />
     );
   }
 
+  const card = (member: Member) => {
+    const student = names.student(member.studentId);
+    const at = party.startSkills.indexOf(member.studentId);
+    const orderId = `${orderIds}-${member.slot}`;
+    const linked = byId.get(member.studentId)?.linkedStudentId ?? null;
+    const form =
+      linked === null ? undefined : (
+        <button
+          type="button"
+          className="form-switch"
+          data-focus={formFocus(index, member.slot)}
+          // The name without "폼 n": the button says the form at its end.
+          aria-label={`${student.name} 폼 바꾸기${student.formNo === null ? '' : `, 지금 ${student.formNo}번`}`}
+          aria-disabled={otherForm(member).off !== null || undefined}
+          onClick={() => changeForm(member)}
+        >
+          <FormPlate formNo={student.formNo} />
+        </button>
+      );
+    return (
+      <>
+        <FormationCard
+          student={student}
+          spec={member.spec}
+          assist={member.assist}
+          pick={at >= 0 ? at : null}
+          form={form}
+          press={
+            picks
+              ? {
+                  label: `${student.label} 시작 스킬`,
+                  pressed: at >= 0,
+                  describedBy: at >= 0 ? orderId : undefined,
+                  focusKey: slotFocus(index, member.slot),
+                  onPress: () => pick(member),
+                }
+              : {
+                  label: `${student.label} 빼기`,
+                  focusKey: slotFocus(index, member.slot),
+                  onPress: () => remove(member),
+                }
+          }
+        />
+        {picks && at >= 0 && (
+          <span id={orderId} hidden>
+            {pickText(at)}
+          </span>
+        )}
+      </>
+    );
+  };
+
   const line = (role: Student['role'], slots: readonly Slot[]) => {
     const labelId = `${nameId}-${role}`;
-    const count = party.members.filter((member) => slots.includes(member.slot)).length;
     return (
-      <div className="slot-group">
-        <p id={labelId} className="small-label">
-          <RoleName role={role} /> {count}
+      <div className={`fgroup is-${role}`}>
+        <p id={labelId} className="fgroup-head">
+          <RoleName role={role} />
         </p>
         {/* biome-ignore lint/a11y/noRedundantRoles: WebKit drops the list role without it */}
-        <ul className="slots" role="list" aria-labelledby={labelId}>
+        <ul className="fcards" role="list" aria-labelledby={labelId}>
           {slots.map((slot, at) => {
             const member = party.members.find((each) => each.slot === slot);
             return (
               <li key={slot}>
                 {member ? (
-                  <FilledSlot member={member} party={index} onRemove={() => remove(member)} />
+                  card(member)
                 ) : (
                   <button
                     type="button"
-                    className="slot is-empty"
+                    className="fcard-empty"
                     data-focus={slotFocus(index, slot)}
-                    aria-label={`${ROLE_WORDS[role]} ${at + 1}번 자리 고르기`}
+                    // The name starts with what the slot shows (WCAG 2.5.3) and says which it is.
+                    aria-label={`EMPTY, ${ROLE_WORDS[role]} ${at + 1}번 빈 자리 고르기`}
                     onClick={(event) => open({ kind: 'own', slot }, event)}
                   >
-                    고르기
+                    <span className="fcard-empty-box" aria-hidden="true">
+                      <span lang="en">EMPTY</span>
+                    </span>
                   </button>
                 )}
               </li>
@@ -212,7 +356,8 @@ export function PartySetup({
   };
 
   return (
-    <div className="party-setup">
+    // biome-ignore lint/a11y/noStaticElementInteractions: Esc from the cards inside ends the mode
+    <div className="party-setup" onKeyDown={keyDown}>
       <div className="party-setup-row">
         <div className="field party-name">
           <label htmlFor={nameId}>파티 이름</label>
@@ -232,9 +377,23 @@ export function PartySetup({
           </button>
         )}
       </div>
-      {line('striker', STRIKERS)}
-      {line('special', SPECIALS)}
+      <div className={picks ? 'fboard is-picking' : 'fboard'}>
+        {line('striker', STRIKERS)}
+        {line('special', SPECIALS)}
+      </div>
       <FieldErrors texts={partyErrors('members')} />
+      {/* A polite live region, not role="status": it stays on the page, empty until a card is pressed. */}
+      <div className="party-status" aria-live="polite">
+        {said}
+        {removed && (
+          <>
+            {' '}
+            <button type="button" className="tool-button" onClick={takeBack}>
+              되돌리기
+            </button>
+          </>
+        )}
+      </div>
       <div className="assist-row">
         <button
           type="button"
@@ -252,12 +411,43 @@ export function PartySetup({
           조력자는 역할에 맞는 줄(스트라이커·스페셜)의 빈 자리에 들어갑니다.
         </span>
       </div>
+      <div className="skill-area">
+        <div className="skill-band-row">
+          <button
+            type="button"
+            className="skill-toggle"
+            data-focus={skillToggleFocus(index)}
+            aria-label="시작 스킬 고르기"
+            aria-pressed={picks}
+            aria-disabled={noMembers || undefined}
+            aria-describedby={noMembers ? noMembersId : undefined}
+            onClick={toggleMode}
+          >
+            <StartSkillIcon />
+          </button>
+          <p id={bandId} className="skill-band">
+            <span>
+              {picks ? '시작 스킬 고르는 중' : '선택된 스킬 카드'} · {party.startSkills.length}/
+              {TACTIC_LIMITS.START_SKILLS}
+            </span>
+          </p>
+        </div>
+        {noMembers ? (
+          <p id={noMembersId} className="choice-why start-why">
+            구성원을 넣으면 시작 스킬을 고를 수 있습니다.
+          </p>
+        ) : (
+          picks && (
+            <p className="skill-hint">
+              위 카드를 누르면 시작 스킬로 고르고, 다시 누르면 뺍니다. Esc나 단추로 끕니다.
+            </p>
+          )
+        )}
+        <SkillRow index={index} labelledBy={bandId} onSay={say} />
+        <FieldErrors texts={startErrors} />
+      </div>
+      <StartHpField index={index} party={party} />
       {growth && <GrowthTable index={index} />}
-      <StartSkills
-        index={index}
-        party={party}
-        onPick={(at, event) => open({ kind: 'start', index: at }, event)}
-      />
       {picking && pickerOf(picking)}
     </div>
   );
@@ -266,86 +456,55 @@ export function PartySetup({
 const isSpec = (field: EditorField) => field.area === 'member' && field.field === 'spec';
 
 /**
- * A student in their slot: the face and the name with the read screen's one-line summary under it,
- * then "×". The spec is typed in the party's growth table (direction.md 5.8 "성장 표"), so the
- * slot opens nothing. The assist mark and the summary are said after the name.
+ * The start-skill mode's picture until the game's icon comes: cards fanned out, the front one with
+ * "✓" (plan 3.4b). The same picture on and off; the button's pressed look tells them apart.
  */
-function FilledSlot({
-  member,
-  party,
-  onRemove,
-}: {
-  member: Member;
-  party: number;
-  onRemove: () => void;
-}) {
-  const { names } = useEditor();
-  const student = names.student(member.studentId);
-  const face = useFace(student.imageUrl);
-  const summary = specSummary(member.spec);
+function StartSkillIcon() {
   return (
-    <span className="slot is-member">
-      <span className="slot-open">
-        <StudentFace face={face} size={32} className="student-chip-image" formNo={student.formNo} />
-        <span className="slot-open-text">
-          <span className="slot-open-name">
-            <StudentName
-              name={student.name}
-              role={student.role}
-              formNo={student.formNo}
-              fallback={face.src === null}
-            />
-            {member.assist && (
-              <>
-                <span className="assist-mark" aria-hidden="true">
-                  조력
-                </span>
-                <span className="visually-hidden">, 조력자</span>
-              </>
-            )}
-          </span>
-          {summary && (
-            <>
-              <span className="slot-spec" aria-hidden="true">
-                {summary.shown}
-              </span>
-              <span className="visually-hidden">, {summary.spoken}</span>
-            </>
-          )}
-        </span>
-      </span>
-      <button
-        type="button"
-        className="slot-remove"
-        data-focus={slotFocus(party, member.slot)}
-        aria-label={`${student.label} 빼기`}
-        onClick={onRemove}
-      >
-        <span aria-hidden="true">×</span>
-      </button>
-    </span>
+    <svg className="skill-toggle-icon" viewBox="0 0 34 34" aria-hidden="true">
+      <rect
+        x="3.5"
+        y="8"
+        width="12"
+        height="19"
+        rx="2"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        transform="rotate(-10 9.5 17.5)"
+      />
+      <rect
+        x="9"
+        y="6.5"
+        width="12"
+        height="20"
+        rx="2"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+      />
+      <rect x="14.5" y="5" width="15" height="23" rx="2.5" fill="currentColor" />
+      <path
+        className="skill-toggle-tick"
+        d="M18 16.5l3.2 3.2L26.5 13"
+        fill="none"
+        strokeWidth="2.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }
 
-/** The start order: five slots in "시작할 때 손에" (1 to 3) and "다음 순서" (4, 5), then the start health. */
-function StartSkills({
-  index,
-  party,
-  onPick,
-}: {
-  index: number;
-  party: Party;
-  onPick: (at: number, event: MouseEvent<HTMLElement>) => void;
-}) {
-  const { edit, names, errors, announce, focusLater } = useEditor();
+/** The boss's health when the party goes in. */
+function StartHpField({ index, party }: { index: number; party: Party }) {
+  const { edit, errors } = useEditor();
   const hpId = useId();
   const hpHintId = useId();
   const unitId = useId();
-  const noMembersId = useId();
   const [hpText, setHpText] = useState(() => (party.startHp ? String(party.startHp.value) : ''));
   const [unit, setUnit] = useState<StartHp['unit']>(party.startHp?.unit ?? 'man');
   const hpWrong = readStartHp(hpText) === undefined;
-  const texts = errorsAt(errors, (field) => field.area === 'startSkills' && field.party === index);
   const hpErrors = errorsAt(
     errors,
     (field) => field.area === 'party' && field.party === index && field.field === 'startHp',
@@ -357,86 +516,8 @@ function StartSkills({
     edit((now) => setStartHp(now, index, value === null ? null : { unit: nextUnit, value }));
   }
 
-  const slot = (at: number) => {
-    const id = party.startSkills[at];
-    const number = <span className="start-number">{at + 1}</span>;
-    if (id !== undefined) {
-      const student = names.student(id);
-      return (
-        <span className="slot start-slot">
-          {number}
-          <StartFace id={id} />
-          <button
-            type="button"
-            className="slot-remove"
-            data-focus={`start-${index}-${at}`}
-            aria-label={`시작 스킬 ${at + 1}번 ${student.label} 빼기`}
-            onClick={() => {
-              edit((now) =>
-                setStartSkills(
-                  now,
-                  index,
-                  party.startSkills.filter((_, each) => each !== at),
-                ),
-              );
-              announce(`시작 스킬에서 뺐습니다: ${student.label}`);
-              focusLater(`start-${index}-${Math.min(at, party.startSkills.length - 1)}`);
-            }}
-          >
-            <span aria-hidden="true">×</span>
-          </button>
-        </span>
-      );
-    }
-    if (at === party.startSkills.length) {
-      const off = party.members.length === 0;
-      return (
-        <button
-          type="button"
-          className="slot is-empty start-slot"
-          data-focus={`start-${index}-${at}`}
-          // The name holds "2 고르기", what the button shows (WCAG 2.5.3).
-          aria-label={`시작 스킬 ${at + 1} 고르기`}
-          aria-disabled={off || undefined}
-          aria-describedby={off ? noMembersId : undefined}
-          onClick={(event) => {
-            if (!off) onPick(at, event);
-          }}
-        >
-          {number} 고르기
-        </button>
-      );
-    }
-    return (
-      <span className="slot is-blank start-slot">
-        {number}
-        <span className="visually-hidden">빈 칸</span>
-      </span>
-    );
-  };
-
-  const part = (label: string, slots: number[]) => (
-    <div className="slot-group">
-      <p className="small-label">{label}</p>
-      {/* biome-ignore lint/a11y/noRedundantRoles: WebKit drops the list role without it */}
-      <ol className="start-order-slots" role="list" aria-label={`시작 스킬: ${label}`}>
-        {slots.map((at) => (
-          <li key={at}>{slot(at)}</li>
-        ))}
-      </ol>
-    </div>
-  );
-
   return (
     <div className="start-order">
-      {part('시작 스킬: 시작할 때 손에', [0, 1, 2].slice(0, TACTIC_LIMITS.START_SKILLS_IN_HAND))}
-      {part(
-        '다음 순서',
-        Array.from(
-          { length: TACTIC_LIMITS.START_SKILLS - TACTIC_LIMITS.START_SKILLS_IN_HAND },
-          (_, at) => at + TACTIC_LIMITS.START_SKILLS_IN_HAND,
-        ),
-      )}
       <div className="field start-hp">
         <label htmlFor={hpId}>시작 체력</label>
         <span className="start-hp-inputs">
@@ -476,29 +557,6 @@ function StartSkills({
         </p>
         <FieldErrors texts={hpErrors} />
       </div>
-      {party.members.length === 0 && (
-        <p id={noMembersId} className="choice-why start-why">
-          구성원을 넣으면 시작 스킬을 고를 수 있습니다.
-        </p>
-      )}
-      <FieldErrors texts={texts} />
     </div>
-  );
-}
-
-function StartFace({ id }: { id: number }) {
-  const { names } = useEditor();
-  const student = names.student(id);
-  const face = useFace(student.imageUrl);
-  return (
-    <>
-      <StudentFace face={face} size={28} className="start-face" formNo={student.formNo} />
-      <StudentName
-        name={student.name}
-        role={student.role}
-        formNo={student.formNo}
-        fallback={face.src === null}
-      />
-    </>
   );
 }

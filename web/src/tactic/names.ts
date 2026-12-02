@@ -19,6 +19,10 @@ export type NamedStudent = {
    */
   label: string;
   imageUrl: string | null;
+  /** The attack type, whose color the formation card takes (plan 3.2b); null when not known. */
+  attackType: TacticStudent['attackType'] | null;
+  /** The tactic role the formation card's role box shows; null when not known. */
+  tacticRole: NonNullable<TacticStudent['tacticRole']> | null;
 };
 
 /**
@@ -53,7 +57,12 @@ export class TacticNames {
   private readonly exTags: Map<number, StudentExTag>;
 
   constructor(
-    students: readonly Pick<TacticStudent, 'id' | 'name' | 'tacticRole' | 'imageUrl' | 'formNo'>[],
+    students: readonly (Pick<
+      TacticStudent,
+      'id' | 'name' | 'tacticRole' | 'imageUrl' | 'formNo'
+    > & {
+      attackType?: TacticStudent['attackType'] | null;
+    })[],
     gimmicks: readonly TacticGimmick[],
     exTags: readonly StudentExTag[] = [],
   ) {
@@ -77,6 +86,8 @@ export class TacticNames {
             formNo,
             label: `${student.name}${form}${role ? ` · ${role}` : ''}`,
             imageUrl: student.imageUrl ?? null,
+            attackType: student.attackType ?? null,
+            tacticRole: student.tacticRole ?? null,
           },
         ];
       }),
@@ -93,6 +104,8 @@ export class TacticNames {
         formNo: null,
         label: UNKNOWN_STUDENT,
         imageUrl: null,
+        attackType: null,
+        tacticRole: null,
       }
     );
   }

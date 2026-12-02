@@ -73,7 +73,7 @@ test('a picture whose file is gone gives way to the name', async ({ page }) => {
   const panel = page.getByRole('tabpanel');
   await expect(panel.getByRole('img', { name: '스페셜' })).toBeVisible();
   await expect(panel.getByRole('img', { name: '스트라이커' })).toHaveCount(0);
-  await expect(panel.locator('.party-line-label').first()).toHaveText('스트라이커');
+  await expect(panel.locator('.fgroup-head').first()).toHaveText('스트라이커');
   await expect(panel.getByRole('list', { name: '스트라이커' })).toBeVisible();
 });
 
@@ -121,7 +121,7 @@ test.describe('pictures from another origin', () => {
     await openWithPicturesAt(page, `${origin}/plain`);
 
     const panel = page.getByRole('tabpanel');
-    await expect(panel.locator('.party-line-label').first()).toHaveText('스트라이커');
+    await expect(panel.locator('.fgroup-head').first()).toHaveText('스트라이커');
     await expect(panel.getByRole('img', { name: '스트라이커' })).toHaveCount(0);
     await expect(page.locator('.read-meta .terrain-icon')).toHaveCount(0);
     await expect(page.locator('.read-meta')).toContainText('시가지');

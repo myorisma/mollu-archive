@@ -1,6 +1,7 @@
 package mollu.archive.tactic
 
 import mollu.archive.assets.AssetsProperties
+import mollu.archive.basedata.AttackType
 import mollu.archive.basedata.StudentExTag
 import mollu.archive.basedata.TacticRole
 import mollu.archive.basedata.exTags
@@ -49,8 +50,14 @@ fun DSLContext.tacticStudents(
     assets: AssetsProperties,
 ): List<TacticStudent> {
     if (ids.isEmpty()) return emptyList()
-    return select(STUDENTS.ID, STUDENTS.NAME, STUDENTS.TACTIC_ROLE, STUDENTS.IMAGE_KEY, STUDENTS.FORM_NO)
-        .from(STUDENTS)
+    return select(
+        STUDENTS.ID,
+        STUDENTS.NAME,
+        STUDENTS.TACTIC_ROLE,
+        STUDENTS.IMAGE_KEY,
+        STUDENTS.FORM_NO,
+        STUDENTS.ATTACK_TYPE,
+    ).from(STUDENTS)
         .where(STUDENTS.ID.`in`(ids))
         .orderBy(STUDENTS.ID.asc())
         .fetch { r ->
@@ -61,6 +68,7 @@ fun DSLContext.tacticStudents(
                 tacticRole = r.value3()?.let { checkNotNull(TacticRole.fromCode(it)) { "Unknown tactic role: $it" } },
                 imageUrl = assets.urlOf(r.value4()),
                 formNo = r.value5()?.toInt(),
+                attackType = checkNotNull(AttackType.fromCode(r.value6()!!)) { "Unknown attack type: ${r.value6()}" },
             )
         }
 }

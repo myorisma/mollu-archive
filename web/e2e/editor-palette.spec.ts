@@ -94,7 +94,7 @@ test('puts a copy in a party with the copier, and warns once the copier is out',
   const copies = palette.getByRole('group', { name: '사본' });
   await expect(copies).toHaveCount(0);
 
-  await page.getByRole('button', { name: '스페셜 2번 자리 고르기' }).click();
+  await page.getByRole('button', { name: 'EMPTY, 스페셜 2번 빈 자리 고르기' }).click();
   await pickStudent(page.getByRole('dialog', { name: '파티1 스페셜 고르기' }), '학생20041');
   await expect(copies).toBeVisible();
   // One chip for each member but the copier, each with the two sheets for the eye only.

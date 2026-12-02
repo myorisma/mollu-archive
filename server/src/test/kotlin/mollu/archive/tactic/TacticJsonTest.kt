@@ -1,6 +1,7 @@
 package mollu.archive.tactic
 
 import mollu.archive.basedata.ArmorType
+import mollu.archive.basedata.AttackType
 import mollu.archive.basedata.Content
 import mollu.archive.basedata.Difficulty
 import mollu.archive.basedata.Terrain
@@ -759,8 +760,8 @@ class TacticJsonTest {
                 season = null,
                 students =
                     listOf(
-                        TacticStudent(10001, "호시노", null, null, formNo = null),
-                        TacticStudent(10002, "호시노(무장)", null, null, formNo = 2),
+                        TacticStudent(10001, "호시노", null, null, formNo = null, AttackType.PIERCE),
+                        TacticStudent(10002, "호시노(무장)", null, null, formNo = 2, AttackType.EXPLOSION),
                     ),
                 createdAt = at,
                 updatedAt = at,
@@ -789,6 +790,8 @@ class TacticJsonTest {
         // Null without a form number, like imageUrl (plan step 8, section 3.6).
         assertTrue(tree["students"][0].has("formNo") && tree["students"][0]["formNo"].isNull)
         assertEquals(2, tree["students"][1]["formNo"].intValue())
+        // The card's color, as the code `GET /students` writes (plan 3.2b).
+        assertEquals("explosion", tree["students"][1]["attackType"].stringValue())
     }
 
     @Test
