@@ -88,9 +88,10 @@ class TacticVisibilityApiTest : TacticDbTest() {
         val publicId = savedTactic()
         change(publicId, "link").andExpect { status { isOk() } }
 
-        save(publicId, 1, TacticSamples.content(title = "")).andExpect {
+        save(publicId, 1, TacticSamples.content(document = TacticSamples.document(emptyList()))).andExpect {
             problem(400, "tacticRejected")
             jsonPath("$.errors[0].reason") { value("publishConditionUnmet") }
+            jsonPath("$.errors[0].path") { value("/tactic/document/parties") }
         }
         // Revision 1, as read before the change: no 409.
         save(publicId, 1, TacticSamples.content(title = "고친 제목")).andExpect {
@@ -103,7 +104,13 @@ class TacticVisibilityApiTest : TacticDbTest() {
     @Test
     fun `sharing needs a title and a party with a student in the saved content`() {
         val empty = tactics.saveAndFlush(newTactic(author)).publicId
-        val noTitle = savedTactic(title = "   ")
+        // A title left empty before saves filled it (spec 8): such a row may still be stored.
+        val noTitle = savedTactic()
+        dsl
+            .update(TACTICS)
+            .set(TACTICS.TITLE, "   ")
+            .where(TACTICS.PUBLIC_ID.eq(noTitle))
+            .execute()
         val noStudent = savedTactic(document = TacticSamples.document(listOf(TacticSamples.emptyParty())))
 
         for (visibility in listOf("link", "public")) {

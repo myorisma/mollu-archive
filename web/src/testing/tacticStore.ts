@@ -2,6 +2,9 @@
 import type { TacticContent, TacticEditResponse } from '../api';
 import { fakeServer, type Sent } from './fakeServer';
 
+/** The name of the fixtures' boss, which an empty title is saved after (spec 8). */
+export const STORE_BOSS_NAME = '시험 보스';
+
 /** The time the fake server stamps its writes with. */
 export const STORED_AT = '2026-11-29T05:05:00Z';
 
@@ -17,7 +20,8 @@ export type Trouble =
 
 /**
  * A server that keeps one tactic as the real one does (spec 6.5): a draft or a save goes over the
- * revision it names and raises it by one, a save empties the draft, and another revision is 409.
+ * revision it names and raises it by one, a save empties the draft and stores an empty title as
+ * "{boss name} 택틱", and another revision is 409.
  */
 export function tacticStore(tactic: TacticContent, path = '/api/v1/tactics/T1') {
   const row = {
@@ -84,11 +88,13 @@ export function tacticStore(tactic: TacticContent, path = '/api/v1/tactics/T1') 
     [`PUT ${path}`]: (request: Sent) => {
       const body = request.body as { revision: number; tactic: TacticContent };
       return write(body.revision, () => {
-        row.tactic = body.tactic;
+        const title =
+          body.tactic.title.trim() === '' ? `${STORE_BOSS_NAME} 택틱` : body.tactic.title;
+        row.tactic = { ...body.tactic, title };
         row.draft = null;
         row.draftSavedAt = null;
         row.revision += 1;
-        return Response.json({ revision: row.revision, updatedAt: STORED_AT });
+        return Response.json({ revision: row.revision, updatedAt: STORED_AT, title });
       });
     },
     [`DELETE ${path}`]: () =>

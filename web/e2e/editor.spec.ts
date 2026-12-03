@@ -535,6 +535,29 @@ test('the 보스 정보 screen saves the tactic under the typed name', async ({ 
   expect((await storedTactic(publicId)).title).toBe('비나 4006+ 택틱');
 });
 
+// Spec 8: an emptied title is saved as "{boss name} 택틱", and the editor shows what was saved.
+test('a title emptied in the editor is saved as the temporary name', async ({ page, context }) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page);
+  await openEditor(page, publicId);
+  const temporary = `${READ_BOSS.name} 택틱`;
+  await expect(titleBox(page)).toHaveAttribute(
+    'placeholder',
+    `비우면 '${temporary}'으로 저장됩니다.`,
+  );
+
+  await titleBox(page).fill('   ');
+  await save(page);
+  await expect(titleBox(page)).toHaveValue(temporary);
+  await expect(page).toHaveTitle(`${temporary} 편집 · 몰루 아카이브`);
+  expect((await storedTactic(publicId)).title).toBe(temporary);
+
+  // A written title is kept as it is.
+  await titleBox(page).fill('다시 쓴 제목');
+  await save(page);
+  expect((await storedTactic(publicId)).title).toBe('다시 쓴 제목');
+});
+
 test('leaving with edits not saved asks first', async ({ page }) => {
   test.setTimeout(90_000);
   await signUp(page, MEMBER_SUBJECT, '작성자');

@@ -64,6 +64,16 @@ const typeTitle = (title: string) =>
   });
 const puts = (sent: Sent[]) => sent.filter((request) => request.method === 'PUT');
 
+/** A save's answer: the title as stored, "{boss name} 택틱" for an empty one (spec 8). */
+const savedAnswer = (revision: number) => (request: Sent) => {
+  const { title } = (request.body as { tactic: { title: string } }).tactic;
+  return Response.json({
+    revision,
+    updatedAt: '2026-11-28T02:00:00Z',
+    title: title.trim() === '' ? `${EDIT_BOSS.name} 택틱` : title,
+  });
+};
+
 /**
  * The example with a copy block of 10001 at the end of card s1 (the one with a memo), and the
  * copier in the party's second special slot when [copier]: as the party's own student, or as the
@@ -237,10 +247,7 @@ describe('EditorPage', () => {
   });
 
   it('puts an EX block with the tag in, and saves it', async () => {
-    const server = serveExample(
-      { [PUT]: () => Response.json({ revision: 4, updatedAt: '2026-11-28T02:00:00Z' }) },
-      taggedDocument(),
-    );
+    const server = serveExample({ [PUT]: savedAnswer(4) }, taggedDocument());
     await openEditor();
 
     fireEvent.click(screen.getByRole('button', { name: '코스트 6.5' }));
@@ -327,10 +334,7 @@ describe('EditorPage', () => {
   });
 
   it('warns once the copier is taken out, stops when it is back, and saves either way', async () => {
-    const server = serveExample(
-      { [PUT]: () => Response.json({ revision: 4, updatedAt: '2026-11-28T02:00:00Z' }) },
-      copyDocument(true),
-    );
+    const server = serveExample({ [PUT]: savedAnswer(4) }, copyDocument(true));
     await openEditor();
     expect(screen.queryByText(COPY_WARNING)).toBeNull();
 
@@ -455,7 +459,7 @@ describe('EditorPage', () => {
 
   it('saves, and says so', async () => {
     const server = serveExample({
-      [PUT]: () => Response.json({ revision: 4, updatedAt: '2026-11-28T02:00:00Z' }),
+      [PUT]: savedAnswer(4),
     });
     await openEditor();
 
@@ -468,10 +472,49 @@ describe('EditorPage', () => {
     expect(body.tactic.title).toBe('새 제목');
   });
 
+  // Spec 8: an emptied title is saved as "{boss name} 택틱", and the field shows what was saved.
+  it.each(['', '   '])('shows the temporary name after saving the title %j', async (empty) => {
+    serveExample({ [PUT]: savedAnswer(4) });
+    await openEditor();
+    const field = screen.getByRole<HTMLInputElement>('textbox', { name: '택틱 제목' });
+    expect(field.placeholder).toBe(`비우면 '${EDIT_BOSS.name} 택틱'으로 저장됩니다.`);
+
+    typeTitle(empty);
+    expect(screen.getByText('저장하지 않은 편집이 있습니다')).toBeTruthy();
+    fireEvent.click(saveButton());
+    expect(await screen.findByText('저장했습니다.')).toBeTruthy();
+    expect(field.value).toBe(`${EDIT_BOSS.name} 택틱`);
+    expect(document.title).toBe(`${EDIT_BOSS.name} 택틱 편집 · 몰루 아카이브`);
+    expect(screen.queryByText('저장하지 않은 편집이 있습니다')).toBeNull();
+  });
+
+  it('keeps a title typed while the save of the emptied one was on its way', async () => {
+    const save = heldAnswer();
+    const server = serveExample({ [PUT]: save.answer });
+    await openEditor();
+
+    typeTitle('');
+    fireEvent.click(saveButton());
+    // Typed once the save is on its way with the empty title.
+    await act(() => settle());
+    expect((puts(server.sent)[0].body as { tactic: { title: string } }).tactic.title).toBe('');
+    typeTitle('그사이 쓴 제목');
+    await act(async () => {
+      save.release(
+        Response.json({ revision: 4, updatedAt: '2026-11-28T02:00:00Z', title: '시험 보스 택틱' }),
+      );
+      await settle();
+    });
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: '택틱 제목' }).value).toBe(
+      '그사이 쓴 제목',
+    );
+    expect(await screen.findByText('저장하지 않은 편집이 있습니다')).toBeTruthy();
+  });
+
   // Spec 6.3 "Starting HP", 6.5: two optional numbers, and the score and clear time as text.
   it('saves the starting HP as bars and ten thousands, and the score and clear time as text', async () => {
     const server = serveExample({
-      [PUT]: () => Response.json({ revision: 4, updatedAt: '2026-11-28T02:00:00Z' }),
+      [PUT]: savedAnswer(4),
     });
     await openEditor();
 
@@ -500,7 +543,7 @@ describe('EditorPage', () => {
 
   it('takes the starting HP away when both fields are emptied', async () => {
     const server = serveExample({
-      [PUT]: () => Response.json({ revision: 4, updatedAt: '2026-11-28T02:00:00Z' }),
+      [PUT]: savedAnswer(4),
     });
     await openEditor();
 
@@ -561,10 +604,10 @@ describe('EditorPage', () => {
     // The first load has revision 3; the reload after the conflict has 5.
     const loads = () => server.requests().filter((each) => each.endsWith('/T1/edit')).length;
     const server = serveExample({
-      [PUT]: () =>
+      [PUT]: (request) =>
         puts(server.sent).length === 1
           ? rejection(409, { code: 'revisionConflict', currentRevision: 5 })
-          : Response.json({ revision: 6, updatedAt: '2026-11-28T02:00:00Z' }),
+          : savedAnswer(6)(request),
       'GET /api/v1/tactics/T1/edit': () =>
         Response.json(editResponse(EXAMPLE, { revision: loads() === 1 ? 3 : 5 })),
     });
@@ -934,6 +977,43 @@ describe('EditorPage palette: the boss gimmicks', () => {
     const chips = within(group('보스 기믹')).getAllByRole('button');
     expect(chips.map((chip) => chip.textContent)).toEqual(['다른 보스 장치']);
     expect(note()).toBeNull();
+  });
+
+  // Spec 8: a boss change renames the old boss's temporary name; the field shows the new one.
+  it('shows the new boss’s temporary name after the boss change is saved', async () => {
+    const base = editResponse(EXAMPLE);
+    const server = editServer(
+      {
+        [BOSS_URL]: listOf(OF_THE_BOSS),
+        'GET /api/v1/bosses': () => Response.json({ bosses: [EDIT_BOSS, OTHER_BOSS] }),
+        [OTHER_URL]: listOf([]),
+        [PUT]: (request) => {
+          const sent = (request.body as { tactic: { title: string; bossKey: string } }).tactic;
+          const renamed =
+            sent.bossKey === OTHER_BOSS.key && sent.title === `${EDIT_BOSS.name} 택틱`
+              ? `${OTHER_BOSS.name} 택틱`
+              : sent.title;
+          return Response.json({ revision: 4, updatedAt: '2026-11-28T02:00:00Z', title: renamed });
+        },
+      },
+      { ...base, tactic: { ...base.tactic, title: `${EDIT_BOSS.name} 택틱` } },
+    );
+    await openEditor();
+
+    fireEvent.click(screen.getByRole('button', { name: '보스 조건 바꾸기' }));
+    const dialog = screen.getByRole('dialog', { name: '보스 조건 바꾸기' });
+    pickBoss(dialog, '다른 보스');
+    fireEvent.click(within(dialog).getByRole('button', { name: '바꾸기' }));
+    await act(() => settle());
+    fireEvent.click(saveButton());
+
+    expect(await screen.findByText('저장했습니다.')).toBeTruthy();
+    const sent = puts(server.sent)[0].body as { tactic: { title: string; bossKey: string } };
+    expect(sent.tactic).toMatchObject({ title: '시험 보스 택틱', bossKey: 'other-boss' });
+    const field = screen.getByRole<HTMLInputElement>('textbox', { name: '택틱 제목' });
+    expect(field.value).toBe('다른 보스 택틱');
+    expect(field.placeholder).toBe("비우면 '다른 보스 택틱'으로 저장됩니다.");
+    expect(screen.queryByText('저장하지 않은 편집이 있습니다')).toBeNull();
   });
 });
 
@@ -1841,7 +1921,9 @@ describe('EditorPage: the share window', () => {
     expect(server.requests()).not.toContain(PATCH);
 
     await act(async () => {
-      save.release(Response.json({ revision: 4, updatedAt: '2026-11-28T02:00:00Z' }));
+      save.release(
+        Response.json({ revision: 4, updatedAt: '2026-11-28T02:00:00Z', title: '새 제목' }),
+      );
       await settle();
     });
     const writes = server.requests().filter((each) => !each.startsWith('GET'));

@@ -82,7 +82,7 @@ class TacticService(
             Tactic(
                 publicId = newPublicId(),
                 authorId = memberId,
-                title = request.title?.takeIf { it.isNotBlank() } ?: temporaryTitle(request.bossKey),
+                title = filledTitle(request.title, request.bossKey)!!,
                 description = "",
                 bossKey = request.bossKey,
                 content = request.content,
@@ -104,17 +104,43 @@ class TacticService(
     }
 
     /**
-     * The name of a tactic made without one: "{boss name} 택틱", such as "비나 택틱" (spec 8). The
-     * author changes it later. The boss exists: [TacticValidator.validateCreate] looked.
+     * The title a create stores (spec 8): [title] as written (not trimmed), or, when it is missing,
+     * empty or only whitespace, the temporary name of the boss. The author changes it later. Null
+     * only when the boss does not exist ([TacticValidator.validateCreate] looked already).
      */
-    private fun temporaryTitle(bossKey: String): String {
+    private fun filledTitle(
+        title: String?,
+        bossKey: String,
+    ): String? = if (title != null && title.isNotBlank()) title else temporaryTitle(bossKey)
+
+    /**
+     * The title a save stores (spec 8). An empty or whitespace-only title is filled as on create,
+     * with the boss of this save. When the save changes the boss and the title is exactly the old
+     * boss's temporary name (compared as sent, not trimmed), it becomes the new boss's: the name was
+     * the server's, not the author's. Any other title is kept as sent, never trimmed. Null only
+     * when the title is empty and the new boss does not exist, which the validator then refuses.
+     */
+    private fun savedTitle(
+        title: String,
+        oldBossKey: String,
+        newBossKey: String,
+    ): String? {
+        if (title.isBlank()) return temporaryTitle(newBossKey)
+        if (oldBossKey != newBossKey && title == temporaryTitle(oldBossKey)) {
+            return temporaryTitle(newBossKey) ?: title
+        }
+        return title
+    }
+
+    /** "{boss name} 택틱", such as "비나 택틱" (spec 8), or null when there is no such boss. */
+    private fun temporaryTitle(bossKey: String): String? {
         val bossName =
             dsl
                 .select(BOSSES.NAME)
                 .from(BOSSES)
                 .where(BOSSES.KEY.eq(bossKey))
-                .fetchSingle()
-                .value1()!!
+                .fetchOne()
+                ?.value1() ?: return null
         return "$bossName 택틱"
     }
 
@@ -343,7 +369,11 @@ class TacticService(
     ): SaveTacticResponse {
         val tactic = authorsTactic(publicId, viewer, lock = true)
         requireRevision(tactic, request.revision)
-        val content = request.tactic
+        // The title is settled before the checks, so the publish condition sees the stored name:
+        // an emptied one filled, the old boss's temporary name renamed after a boss change. With
+        // an unknown boss an empty title stays empty and the boss is refused.
+        val content =
+            request.tactic.let { it.copy(title = savedTitle(it.title, tactic.bossKey, it.bossKey) ?: it.title) }
         val validation = validator.validateSave(content, tactic.visibility)
         if (validation.errors.isNotEmpty()) {
             throw TacticException(TacticProblemCode.TACTIC_REJECTED, validation.errors)
@@ -369,7 +399,7 @@ class TacticService(
 
         flush(tactic)
         summaries.replace(tactic.id!!, PartySummaries.from(content.document))
-        return SaveTacticResponse(tactic.revision, tactic.updatedAt)
+        return SaveTacticResponse(tactic.revision, tactic.updatedAt, tactic.title)
     }
 
     /**
