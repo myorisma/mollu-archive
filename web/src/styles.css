@@ -5529,14 +5529,11 @@ a.primary-button:hover {
   gap: var(--space-2);
 }
 
-/* Narrower than the other fields so both fit with their units on a phone. */
+/* Narrower than the other fields so both fit with their units on a phone. The numbers stand
+   against the unit after them, digits in columns (direction.md 27 "시작 체력"). */
 .start-hp-inputs .start-hp-input {
   flex: 0 1 7rem;
   min-width: 0;
-}
-
-/* The numbers stand against the unit after them, digits in columns (direction.md 27 "시작 체력"). */
-.start-hp-input {
   font-variant-numeric: tabular-nums;
   text-align: end;
 }

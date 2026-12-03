@@ -463,7 +463,7 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
 
 describe('the 시작 체력 fields (direction.md 27)', () => {
   it('stand their numbers at the right, against the unit', () => {
-    const field = onlyRule('.start-hp-input');
+    const field = onlyRule('.start-hp-inputs .start-hp-input');
     expect(field.get('text-align')).toBe('end');
     expect(field.get('font-variant-numeric')).toBe('tabular-nums');
   });
@@ -476,9 +476,9 @@ describe('the 시작 스킬 band on a phone (direction.md 27)', () => {
     const band = onlyRule('.skill-toggle + .skill-band', phone);
     expect(band.get('min-height')).toBe('2.75rem');
     expect(band.get('line-height')).toBe('1.2');
-    expect(onlyRule('.skill-toggle + .skill-band .skill-band-tag', phone).get('padding-block')).toBe(
-      '0',
-    );
+    expect(
+      onlyRule('.skill-toggle + .skill-band .skill-band-tag', phone).get('padding-block'),
+    ).toBe('0');
   });
 });
 
