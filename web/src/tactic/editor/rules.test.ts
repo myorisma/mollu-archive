@@ -57,7 +57,7 @@ const party = (members: Member[], startSkills: number[] = []): Party => ({
   startSkills,
   steps: [],
 });
-const doc = (...parties: Party[]): TacticDocument => ({ schemaVersion: 1, parties });
+const doc = (...parties: Party[]): TacticDocument => ({ schemaVersion: 2, parties });
 
 describe('compositionBreaks', () => {
   it('has the cases of the server file', () => {

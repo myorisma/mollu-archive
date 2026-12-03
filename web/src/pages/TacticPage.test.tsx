@@ -106,10 +106,9 @@ describe('TacticPage', () => {
         season: { id: 7, jpDisplay: '94', globalDisplay: '91' },
         tactic: {
           ...tacticResponse().tactic,
-          score: 41_235_120,
-          clearTimeMs: 209_500,
+          score: '4006+',
+          clearTime: '03:29.500',
           videoUrl: 'https://www.youtube.com/watch?v=abc',
-          originalAuthor: '원작선생',
         },
       }),
     );
@@ -121,7 +120,7 @@ describe('TacticPage', () => {
         (name) => `${name.textContent} ${name.nextElementSibling?.textContent}`,
       ),
     ).toEqual([
-      '점수 41,235,120',
+      '점수 4006+',
       '클리어 타임 03:29.500',
       '참고 영상 youtube.com (새 탭에서 열림)',
       '시즌 S91 (일본 S94) 시험 보스',
@@ -131,9 +130,7 @@ describe('TacticPage', () => {
     expect(video.getAttribute('href')).toBe('https://www.youtube.com/watch?v=abc');
     expect(video.getAttribute('target')).toBe('_blank');
     expect(video.getAttribute('rel')).toBe('noopener noreferrer nofollow ugc');
-    expect(document.querySelector('.read-byline')?.textContent).toBe(
-      '글쓴이 시험선생 선생님 · 원작 원작선생',
-    );
+    expect(document.querySelector('.read-byline')?.textContent).toBe('글쓴이 시험선생 선생님');
   });
 
   it('keeps the headings in the order of the screen', async () => {
@@ -277,7 +274,7 @@ describe('the address of the read screen', () => {
             tactic: {
               ...tacticResponse().tactic,
               document: {
-                schemaVersion: 1,
+                schemaVersion: 2,
                 parties: [
                   { members: [], startSkills: [], steps: [] },
                   {

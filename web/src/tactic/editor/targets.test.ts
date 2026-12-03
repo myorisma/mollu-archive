@@ -4,7 +4,7 @@ import { EXAMPLE } from '../../testing/tacticFixtures';
 import { gimmicksInDocument, sameTarget, targetCandidates } from './targets';
 
 const twoStrikers: TacticDocument = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   parties: [
     {
       members: [

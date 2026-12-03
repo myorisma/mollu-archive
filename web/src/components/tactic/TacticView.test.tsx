@@ -116,7 +116,7 @@ describe('TacticView', () => {
 
   it('names a switched-off gimmick, tags one the player does, and stands in for an unknown one', () => {
     const document: TacticDocument = {
-      schemaVersion: 1,
+      schemaVersion: 2,
       parties: [
         {
           members: [],
@@ -181,7 +181,7 @@ describe('TacticView', () => {
       '시작 스킬 빈 자리',
     ]);
     expect(row.querySelector('[draggable], button')).toBeNull();
-    expect(screen.getByText(/^시작 체력/).textContent).toBe('시작 체력 6,000만');
+    expect(screen.getByText(/^시작 체력/).textContent).toBe('시작 체력 111줄/1000만');
   });
 
   it('gives every unstyled list its list role, for WebKit', () => {
@@ -208,7 +208,7 @@ describe('TacticView', () => {
   });
 
   it('shows "파티가 없습니다." without tabs for a document with no party', () => {
-    render(<View document={{ schemaVersion: 1, parties: [] }} />);
+    render(<View document={{ schemaVersion: 2, parties: [] }} />);
 
     expect(screen.getByText('파티가 없습니다.')).toBeTruthy();
     expect(screen.queryByRole('tablist')).toBeNull();
@@ -403,7 +403,7 @@ describe("step 8's additions", () => {
   ];
   const names = new TacticNames(STEP8_STUDENTS, STEP8_GIMMICKS);
   const DOCUMENT: TacticDocument = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     parties: [
       {
         members: [

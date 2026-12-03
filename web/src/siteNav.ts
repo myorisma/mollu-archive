@@ -1,7 +1,7 @@
 /**
  * The items of the left sidebar (docs/design/direction.md 5.1a), which the narrow header menu
  * lists too. Only screens that exist have an item; a screen that comes later adds its entry here
- * (step 11b's "미래시", step 12's "통계").
+ * (step 11b's "미래시").
  */
 export type SiteNavItem = {
   /** The screen's path, compared with the router's tidied path to mark the current item. */

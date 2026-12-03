@@ -52,9 +52,8 @@ function content(changes: Partial<TacticContent> = {}): TacticContent {
     difficulty: 'insane',
     seasonId: null,
     videoUrl: null,
-    originalAuthor: null,
     score: null,
-    clearTimeMs: null,
+    clearTime: null,
     document: structuredClone(EXAMPLE),
     ...changes,
   };
@@ -375,9 +374,9 @@ describe('members', () => {
   it('give the party a start health or none', () => {
     const none = setStartHp(content(), 0, null);
     expect('startHp' in firstParty(none)).toBe(false);
-    expect(firstParty(setStartHp(none, 0, { value: 12.5, unit: 'bar' })).startHp).toEqual({
-      value: 12.5,
-      unit: 'bar',
+    expect(firstParty(setStartHp(none, 0, { bars: 12.5, man: 1000 })).startHp).toEqual({
+      bars: 12.5,
+      man: 1000,
     });
   });
 });
@@ -415,7 +414,7 @@ describe('steps', () => {
 
   it('stop at the limit of a party', () => {
     let full = content({
-      document: { schemaVersion: 1, parties: [{ members: [], startSkills: [], steps: [] }] },
+      document: { schemaVersion: 2, parties: [{ members: [], startSkills: [], steps: [] }] },
     });
     for (let at = 0; at < TACTIC_LIMITS.STEPS_PER_PARTY; at += 1) full = addCard(full, 0, null);
     expect(addCard(full, 0, null)).toBe(full);
@@ -546,7 +545,7 @@ describe('the cover', () => {
 
   it('changes a field', () => {
     expect(setCover(content(), 'title', '새 제목').title).toBe('새 제목');
-    expect(setCover(content({ score: 10 }), 'score', null).score).toBeNull();
+    expect(setCover(content({ score: '4006+' }), 'score', null).score).toBeNull();
   });
 
   it('keeps a season that still fits', () => {

@@ -1,7 +1,7 @@
 import { type Ref, useEffect, useRef, useState } from 'react';
 import type { TacticBoss, TacticContent, TacticForkedFrom, TacticSeason } from '../../api';
 import { CONTENT_LABELS, DIFFICULTY_LABELS, seasonBossLabel } from '../../labels';
-import { clearTimeText, dateText, scoreText, videoHost } from '../../tactic/format';
+import { dateText, videoHost } from '../../tactic/format';
 import { playerUrl, type YouTubeVideo, youTubeVideo } from '../../tactic/youtube';
 import { BossType, TerrainName } from '../GameIcons';
 import { PlayIcon } from '../icons';
@@ -50,12 +50,6 @@ export function TacticHead({
       </p>
       <p className="read-byline">
         글쓴이 <span className="read-person">{authorName}</span> 선생님
-        {tactic.originalAuthor && (
-          <>
-            {' · 원작 '}
-            <span className="read-person">{tactic.originalAuthor}</span>
-          </>
-        )}
       </p>
       {forkedFrom && <ForkLine original={forkedFrom} />}
       <TacticFacts tactic={tactic} bossName={boss.name} season={season} updatedAt={updatedAt} />
@@ -115,7 +109,7 @@ function TacticFacts({
     description.split('\n').length <= SHORT_DESCRIPTION.lines;
   const empty =
     tactic.score == null &&
-    tactic.clearTimeMs == null &&
+    tactic.clearTime == null &&
     !tactic.videoUrl &&
     !season &&
     updatedAt === undefined;
@@ -130,13 +124,13 @@ function TacticFacts({
         {tactic.score != null && (
           <>
             <dt>점수</dt>
-            <dd>{scoreText(tactic.score)}</dd>
+            <dd>{tactic.score}</dd>
           </>
         )}
-        {tactic.clearTimeMs != null && (
+        {tactic.clearTime != null && (
           <>
             <dt>클리어 타임</dt>
-            <dd>{clearTimeText(tactic.clearTimeMs)}</dd>
+            <dd>{tactic.clearTime}</dd>
           </>
         )}
         {tactic.videoUrl && (

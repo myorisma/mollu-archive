@@ -14,7 +14,7 @@ const content = (changes: Partial<TacticContent> = {}): TacticContent => ({
   ...tacticResponse().tactic,
   ...changes,
 });
-const NO_STUDENTS = { schemaVersion: 1, parties: [{ members: [], startSkills: [], steps: [] }] };
+const NO_STUDENTS = { schemaVersion: 2, parties: [{ members: [], startSkills: [], steps: [] }] };
 
 describe('publishBlockers', () => {
   it('finds nothing missing in a tactic with a title and a student', () => {

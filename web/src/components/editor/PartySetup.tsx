@@ -483,67 +483,79 @@ function StartSkillIcon() {
   );
 }
 
-/** The boss's health when the party goes in. */
+/**
+ * The boss's HP when the party goes in (spec 6.3): the number of HP bars (줄) and the HP in ten
+ * thousands (만), both optional. A plain pair of fields for now; direction.md 27 moves it below
+ * the spec table.
+ */
 function StartHpField({ index, party }: { index: number; party: Party }) {
   const { edit, errors } = useEditor();
-  const hpId = useId();
-  const hpHintId = useId();
-  const unitId = useId();
-  const [hpText, setHpText] = useState(() => (party.startHp ? String(party.startHp.value) : ''));
-  const [unit, setUnit] = useState<StartHp['unit']>(party.startHp?.unit ?? 'man');
-  const hpWrong = readStartHp(hpText) === undefined;
+  const barsId = useId();
+  const manId = useId();
+  const hintId = useId();
+  const [barsText, setBarsText] = useState(() => numberText(party.startHp?.bars));
+  const [manText, setManText] = useState(() => numberText(party.startHp?.man));
+  const wrong = readStartHp(barsText) === undefined || readStartHp(manText) === undefined;
   const hpErrors = errorsAt(
     errors,
     (field) => field.area === 'party' && field.party === index && field.field === 'startHp',
   );
 
-  function storeHp(text: string, nextUnit: StartHp['unit']) {
-    const value = readStartHp(text);
-    if (value === undefined) return;
-    edit((now) => setStartHp(now, index, value === null ? null : { unit: nextUnit, value }));
+  function store(nextBars: string, nextMan: string) {
+    const bars = readStartHp(nextBars);
+    const man = readStartHp(nextMan);
+    if (bars === undefined || man === undefined) return;
+    const startHp: StartHp = {};
+    if (bars !== null) startHp.bars = bars;
+    if (man !== null) startHp.man = man;
+    edit((now) => setStartHp(now, index, bars === null && man === null ? null : startHp));
   }
 
   return (
     <div className="start-order">
-      <div className="field start-hp">
-        <label htmlFor={hpId}>시작 체력</label>
+      <fieldset className="field start-hp start-hp-field">
+        <legend className="field-label">시작 체력</legend>
         <span className="start-hp-inputs">
           <input
             className="start-hp-input"
-            id={hpId}
+            id={barsId}
             inputMode="decimal"
-            value={hpText}
-            placeholder="예: 3800"
-            aria-invalid={hpWrong || hpErrors.length > 0 || undefined}
-            aria-describedby={hpHintId}
+            value={barsText}
+            aria-invalid={readStartHp(barsText) === undefined || hpErrors.length > 0 || undefined}
+            aria-describedby={hintId}
             onChange={(event) => {
-              setHpText(event.target.value);
-              storeHp(event.target.value, unit);
+              setBarsText(event.target.value);
+              store(event.target.value, manText);
             }}
           />
-          <label htmlFor={unitId} className="visually-hidden">
-            시작 체력 단위
-          </label>
-          <select
-            id={unitId}
-            value={unit}
+          <label htmlFor={barsId}>줄</label>
+          <span aria-hidden="true">/</span>
+          <input
+            className="start-hp-input"
+            id={manId}
+            inputMode="decimal"
+            value={manText}
+            aria-invalid={readStartHp(manText) === undefined || hpErrors.length > 0 || undefined}
+            aria-describedby={hintId}
             onChange={(event) => {
-              const next = event.target.value as StartHp['unit'];
-              setUnit(next);
-              storeHp(hpText, next);
+              setManText(event.target.value);
+              store(barsText, event.target.value);
             }}
-          >
-            <option value="man">만</option>
-            <option value="bar">줄</option>
-          </select>
+          />
+          <label htmlFor={manId}>만</label>
         </span>
-        <p id={hpHintId} className={hpWrong ? 'hint error' : 'hint'}>
-          {hpWrong
+        <p id={hintId} className={wrong ? 'hint error' : 'hint'}>
+          {wrong
             ? '0 이상의 숫자를 적어 주세요. 소수점 아래는 세 자리까지입니다.'
-            : '비워 두면 적지 않습니다.'}
+            : '둘 다 적습니다. 나중에 보스와 난이도로 채워집니다.'}
         </p>
         <FieldErrors texts={hpErrors} />
-      </div>
+      </fieldset>
     </div>
   );
+}
+
+/** A stored number as the field shows it, or an empty field. */
+function numberText(value: number | null | undefined): string {
+  return value == null ? '' : String(value);
 }

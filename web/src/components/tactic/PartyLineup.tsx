@@ -41,6 +41,7 @@ export function PartyLineup({
       members: inSlots(party.members, SPECIALS),
     },
   ].filter((line) => line.members.length > 0);
+  const hpText = party.startHp ? startHpText(party.startHp) : null;
 
   return (
     <div className="party-lineup">
@@ -83,7 +84,7 @@ export function PartyLineup({
           <SkillRowRead startSkills={party.startSkills} student={(id) => names.student(id)} />
         </>
       )}
-      {party.startHp && <p className="start-hp">시작 체력 {startHpText(party.startHp)}</p>}
+      {hpText && <p className="start-hp">시작 체력 {hpText}</p>}
       {party.members.some((member) => hasSpec(member.spec)) && (
         <SpecDetails members={inSlots(party.members, [...STRIKERS, ...SPECIALS])} names={names} />
       )}

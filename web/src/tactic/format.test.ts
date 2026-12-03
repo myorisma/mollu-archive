@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  clearTimeText,
   clockText,
   dateText,
   partyName,
-  scoreText,
   startHpText,
   timingLabel,
   timingText,
@@ -60,20 +58,13 @@ describe('the timing band', () => {
 });
 
 describe('the tactic facts', () => {
-  it('writes a clear time as mm:ss.SSS, with more minute digits past an hour', () => {
-    expect(clearTimeText(0)).toBe('00:00.000');
-    expect(clearTimeText(209_500)).toBe('03:29.500');
-    expect(clearTimeText(4_502_100)).toBe('75:02.100');
-  });
-
-  it('groups the digits of a score', () => {
-    expect(scoreText(41_235_120)).toBe('41,235,120');
-  });
-
-  it('writes the start health in ten thousands or in bars', () => {
-    expect(startHpText({ value: 6000, unit: 'man' })).toBe('6,000만');
-    expect(startHpText({ value: 3, unit: 'bar' })).toBe('3줄');
-    expect(startHpText({ value: 12.5, unit: 'bar' })).toBe('12.5줄');
+  it('writes the start HP as bars and ten thousands together, or the half that is there', () => {
+    expect(startHpText({ bars: 111, man: 1000 })).toBe('111줄/1000만');
+    expect(startHpText({ bars: 111 })).toBe('111줄');
+    expect(startHpText({ man: 1000, bars: null })).toBe('1000만');
+    expect(startHpText({ bars: 12.5, man: 3800.25 })).toBe('12.5줄/3800.25만');
+    expect(startHpText({ bars: 0 })).toBe('0줄');
+    expect(startHpText({})).toBeNull();
   });
 
   it('names a party by its place when it has no name', () => {

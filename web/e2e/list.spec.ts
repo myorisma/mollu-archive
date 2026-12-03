@@ -41,7 +41,7 @@ const SECOND_FIELDS = {
   title: SECOND,
   difficulty: 'hardcore',
   document: {
-    schemaVersion: 1,
+    schemaVersion: 2,
     parties: [
       {
         members: [

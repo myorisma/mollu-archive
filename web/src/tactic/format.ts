@@ -58,23 +58,16 @@ export function timingLabel(timing: Timing): string {
   }
 }
 
-/** A clear time in milliseconds as mm:ss.SSS. Minutes take two digits or more: 75:02.100. */
-export function clearTimeText(ms: number): string {
-  const minutes = Math.floor(ms / 60_000);
-  const seconds = Math.floor((ms % 60_000) / 1000);
-  const millis = ms % 1000;
-  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}.${String(millis).padStart(3, '0')}`;
-}
-
-/** A score with Korean digit grouping: 41,235,120. */
-export function scoreText(score: number): string {
-  return score.toLocaleString('ko-KR');
-}
-
-/** The boss's health when the party goes in, in ten thousands or in bars (spec 5). */
-export function startHpText(hp: StartHp): string {
-  const value = hp.value.toLocaleString('ko-KR', { maximumFractionDigits: 20 });
-  return hp.unit === 'man' ? `${value}만` : `${value}줄`;
+/**
+ * The boss's HP when the party goes in (spec 6.3): "111줄/1000만", or only the half that is
+ * there ("111줄", "1000만"). Null when neither is.
+ */
+export function startHpText(hp: StartHp): string | null {
+  const parts = [
+    hp.bars == null ? null : `${hp.bars}줄`,
+    hp.man == null ? null : `${hp.man}만`,
+  ].filter((part) => part !== null);
+  return parts.length === 0 ? null : parts.join('/');
 }
 
 /** A party's default name by its place: the first party is "파티1" (plan 3.2d). */

@@ -469,6 +469,50 @@ describe('EditorPage', () => {
     expect(body.tactic.title).toBe('새 제목');
   });
 
+  // Spec 6.3 "Starting HP", 6.5: two optional numbers, and the score and clear time as text.
+  it('saves the starting HP as bars and ten thousands, and the score and clear time as text', async () => {
+    const server = serveExample({
+      [PUT]: () => Response.json({ revision: 4, updatedAt: '2026-11-28T02:00:00Z' }),
+    });
+    await openEditor();
+
+    const bars = screen.getByRole('textbox', { name: '줄' }) as HTMLInputElement;
+    const man = screen.getByRole('textbox', { name: '만' }) as HTMLInputElement;
+    expect([bars.value, man.value]).toEqual(['111', '1000']);
+    fireEvent.change(bars, { target: { value: '' } });
+    fireEvent.change(man, { target: { value: '3800.5' } });
+    expect(screen.queryByRole('textbox', { name: '원작자' })).toBeNull();
+    fireEvent.change(screen.getByRole('textbox', { name: '점수' }), { target: { value: '4006+' } });
+    fireEvent.change(screen.getByRole('textbox', { name: '클리어 타임' }), {
+      target: { value: '약 3분' },
+    });
+    fireEvent.click(saveButton());
+    expect(await screen.findByText('저장했습니다.')).toBeTruthy();
+
+    const sent = puts(server.sent)[0].body as {
+      tactic: { document: TacticDocument } & Record<string, unknown>;
+    };
+    expect(sent.tactic.document.schemaVersion).toBe(2);
+    expect(sent.tactic.document.parties[0].startHp).toEqual({ man: 3800.5 });
+    expect(sent.tactic.score).toBe('4006+');
+    expect(sent.tactic.clearTime).toBe('약 3분');
+    expect(sent.tactic).not.toHaveProperty('originalAuthor');
+  });
+
+  it('takes the starting HP away when both fields are emptied', async () => {
+    const server = serveExample({
+      [PUT]: () => Response.json({ revision: 4, updatedAt: '2026-11-28T02:00:00Z' }),
+    });
+    await openEditor();
+
+    fireEvent.change(screen.getByRole('textbox', { name: '줄' }), { target: { value: '' } });
+    fireEvent.change(screen.getByRole('textbox', { name: '만' }), { target: { value: ' ' } });
+    fireEvent.click(saveButton());
+    expect(await screen.findByText('저장했습니다.')).toBeTruthy();
+    const sent = puts(server.sent)[0].body as { tactic: { document: TacticDocument } };
+    expect(sent.tactic.document.parties[0]).not.toHaveProperty('startHp');
+  });
+
   it('lists what the server refused', async () => {
     serveExample({
       [PUT]: () =>

@@ -122,7 +122,7 @@ test('a visitor reads a link-shared tactic', async ({ page }) => {
   const facts = page.getByRole('region', { name: '택틱 정보' });
   await expect(facts.locator('dt')).toHaveText(['점수', '클리어 타임', '참고 영상', '고친 날']);
   await expect(facts.locator('dd')).toHaveText([
-    '41,235,120',
+    '4006+',
     '03:05.250',
     // The link and, for a YouTube address, step 11's player button beside it (direction.md 5.10).
     'youtube.com (새 탭에서 열림)여기서 재생',
@@ -149,7 +149,7 @@ test('a visitor reads a link-shared tactic', async ({ page }) => {
     ...Array(3).fill('시작 스킬 빈 자리'),
   ]);
   await expect(skills.locator('[aria-roledescription], button')).toHaveCount(0);
-  await expect(panel.locator('.start-hp')).toHaveText('시작 체력 6,000만');
+  await expect(panel.locator('.start-hp')).toHaveText('시작 체력 111줄/1000만');
 
   await expect(panel.locator('li.tactic-card')).toHaveCount(3);
   // Each band's name holds the letters it shows (WCAG 2.5.3), said once.
@@ -204,9 +204,8 @@ async function saveExampleThroughApi(context: BrowserContext, page: Page): Promi
         description: '',
         seasonId: null,
         videoUrl: null,
-        originalAuthor: null,
         score: null,
-        clearTimeMs: null,
+        clearTime: null,
         document: JSON.parse(EXAMPLE_DOCUMENT),
       },
     },

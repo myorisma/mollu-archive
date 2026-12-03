@@ -1,18 +1,18 @@
 import { useId, useState } from 'react';
 import type { Boss, Season } from '../../api';
 import { seasonBossLabel } from '../../labels';
-import { readClearTime, readScore, readVideoUrl } from '../../tactic/editor/cover';
+import { freeText, readVideoUrl } from '../../tactic/editor/cover';
 import { seasonFits, setCover } from '../../tactic/editor/edit';
 import type { EditorField } from '../../tactic/editor/reasons';
-import { clearTimeText } from '../../tactic/format';
 import { errorsAt, FieldErrors, useEditor } from './EditorContext';
 
 type CoverName = Extract<EditorField, { area: 'cover' }>['field'];
 
 /**
  * "택틱 정보" (plan decision 1; direction.md 5.8 "택틱 정보(겉면)"): one fold under the boss line,
- * closed at first, with the description, the reference video, the original author, the score, the
- * clear time and the season tag. The season list holds the merged seasons that fit the boss
+ * closed at first, with the description, the reference video, the score, the clear time and the
+ * season tag. The score and the clear time are free text such as "4006+" (spec 6.5, direction.md
+ * 27). The season list holds the merged seasons that fit the boss
  * conditions (spec 4.1), each named as "S91 (일본 S94) 비나" (direction.md 5.9 "시즌과 서버"). A
  * season tag taken off by a change opens the fold and says so under the season.
  */
@@ -31,25 +31,18 @@ export function CoverPanel({
   const ids = {
     description: useId(),
     video: useId(),
-    author: useId(),
     score: useId(),
     clear: useId(),
     season: useId(),
   };
   const [open, setOpen] = useState(false);
   const [video, setVideo] = useState(content.videoUrl ?? '');
-  const [score, setScore] = useState(content.score == null ? '' : String(content.score));
-  const [clear, setClear] = useState(
-    content.clearTimeMs == null ? '' : clearTimeText(content.clearTimeMs),
-  );
   const at = (name: CoverName) =>
     errorsAt(errors, (field) => field.area === 'cover' && field.field === name);
   const fitting = seasons.filter((season) => seasonFits(content, season));
   const current = seasons.find((season) => season.id === content.seasonId);
   const bossName = bosses.find((boss) => boss.key === content.bossKey)?.name;
   const videoWrong = readVideoUrl(video) === undefined;
-  const scoreWrong = readScore(score) === undefined;
-  const clearWrong = readClearTime(clear) === undefined;
   const anyServerError = errors.some((error) => error.field?.area === 'cover');
 
   return (
@@ -60,7 +53,7 @@ export function CoverPanel({
     >
       <summary>
         택틱 정보{' '}
-        <span className="summary-hint">설명, 시즌 태그, 참고 영상, 원작자, 점수, 클리어 타임</span>
+        <span className="summary-hint">설명, 시즌 태그, 참고 영상, 점수, 클리어 타임</span>
       </summary>
       <div className="cover-grid">
         <div className="field wide">
@@ -90,60 +83,30 @@ export function CoverPanel({
           <FieldErrors texts={at('videoUrl')} />
         </div>
         <div className="field">
-          <label htmlFor={ids.author}>원작자</label>
-          <input
-            id={ids.author}
-            value={content.originalAuthor ?? ''}
-            onChange={(event) =>
-              edit((now) =>
-                setCover(
-                  now,
-                  'originalAuthor',
-                  event.target.value.trim() === '' ? null : event.target.value,
-                ),
-              )
-            }
-          />
-          <p className="hint">다른 사람의 택틱을 옮겨 적었으면 그 사람의 이름을 적습니다.</p>
-          <FieldErrors texts={at('originalAuthor')} />
-        </div>
-        <div className="field">
           <label htmlFor={ids.score}>점수</label>
           <input
             id={ids.score}
-            inputMode="numeric"
-            value={score}
-            aria-invalid={scoreWrong || at('score').length > 0 || undefined}
-            onChange={(event) => {
-              setScore(event.target.value);
-              const value = readScore(event.target.value);
-              if (value !== undefined) edit((now) => setCover(now, 'score', value));
-            }}
+            value={content.score ?? ''}
+            aria-invalid={at('score').length > 0 || undefined}
+            onChange={(event) =>
+              edit((now) => setCover(now, 'score', freeText(event.target.value)))
+            }
           />
-          <p className={scoreWrong ? 'hint error' : 'hint'}>
-            {scoreWrong ? '숫자만 적어 주세요.' : '이 택틱으로 받은 점수입니다.'}
-          </p>
+          <p className="hint">글로 적습니다. 예: 4006+, 약 3800만</p>
           <FieldErrors texts={at('score')} />
         </div>
         <div className="field">
           <label htmlFor={ids.clear}>클리어 타임</label>
           <input
             id={ids.clear}
-            value={clear}
-            placeholder="02:41.500"
-            aria-invalid={clearWrong || at('clearTimeMs').length > 0 || undefined}
-            onChange={(event) => {
-              setClear(event.target.value);
-              const value = readClearTime(event.target.value);
-              if (value !== undefined) edit((now) => setCover(now, 'clearTimeMs', value));
-            }}
+            value={content.clearTime ?? ''}
+            aria-invalid={at('clearTime').length > 0 || undefined}
+            onChange={(event) =>
+              edit((now) => setCover(now, 'clearTime', freeText(event.target.value)))
+            }
           />
-          <p className={clearWrong ? 'hint error' : 'hint'}>
-            {clearWrong
-              ? '02:41.500처럼 분:초.밀리초로 적어 주세요.'
-              : '보스를 잡는 데 걸린 시간입니다. 분:초.밀리초로 적습니다.'}
-          </p>
-          <FieldErrors texts={at('clearTimeMs')} />
+          <p className="hint">글로 적습니다. 예: 02:41.500, 약 3분</p>
+          <FieldErrors texts={at('clearTime')} />
         </div>
         <div className="field">
           <label htmlFor={ids.season}>시즌</label>
