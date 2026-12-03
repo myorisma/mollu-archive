@@ -19,13 +19,13 @@ import { ThemeToggle } from './ThemeToggle';
 export function SiteLayout({ path, children }: { path: string; children: ReactNode }) {
   const { account } = useAccount();
   // A failed logout of the account place: too long for its row, so it goes in a band under the
-  // header (5.1). Only a member has the logout, and after a successful logout or an ended session the button
-  // that would clear the text is gone, so the band shows for a member only.
+  // header (5.1). Only a member has the logout, and after a successful logout or an ended session
+  // the button that would clear the text is gone, so the band shows for a member only.
   const [logoutError, setLogoutError] = useState<string | null>(null);
-  // Below 64rem the header folds its menu (the sidebar's items with the account place) behind a menu
-  // button (direction.md 5.1 "폰 헤더", 5.1a). It
-  // is open for the path it was opened on, so a new screen starts with it closed. A press on one of
-  // its items closes it as well, the current page's included.
+  // Below 64rem the header folds its menu (the sidebar's items with the account place) behind a
+  // menu button (direction.md 5.1 "폰 헤더", 5.1a). It is open for the path it was opened on, so a
+  // new screen starts with it closed. A press on one of its items closes it as well, the current
+  // page's included.
   const [openOn, setOpenOn] = useState<string | null>(null);
   const open = openOn === path;
   const menuId = useId();
@@ -53,6 +53,16 @@ export function SiteLayout({ path, children }: { path: string; children: ReactNo
     main.addEventListener('pointerdown', done);
     main.focus();
     main.scrollIntoView?.();
+  };
+
+  // A press on an item closes the menu, which hides the item that had the focus: the focus goes
+  // to the menu button, as on Esc. A new screen reached by the press (a PUSH) then takes it on to
+  // its h1 (useArrivalFocus); a move that brings no h1 focus leaves it here: the current page's
+  // item (a replace), a guard's redirect (a replace), or the editor's leave question, which gives
+  // it back here on "계속 편집".
+  const closeByItem = () => {
+    setOpenOn(null);
+    toggleRef.current?.focus();
   };
 
   // Esc closes it and gives the focus back to the menu button.
@@ -114,7 +124,7 @@ export function SiteLayout({ path, children }: { path: string; children: ReactNo
                 groups={groups}
                 path={path}
                 onLogoutError={setLogoutError}
-                onNavigate={() => setOpenOn(null)}
+                onNavigate={closeByItem}
               />
             </div>
           </div>
