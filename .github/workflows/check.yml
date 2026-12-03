@@ -1,8 +1,13 @@
-# The whole check (.\mollu check) on every pull request and before every deploy.
+# The whole check (.\mollu check) on every pull request, on every push to develop and before every
+# deploy. setup-gradle saves its cache only for runs on the default branch (develop), so the push run
+# is what fills the Gradle cache; pull request and deploy runs restore it instead of downloading every
+# plugin and library again.
 name: check
 
 on:
   pull_request:
+  push:
+    branches: [develop]
   workflow_call:
 
 permissions:
