@@ -38,7 +38,7 @@ const ICONS: Icons = {
   spec: { star: null, weaponStar: null },
   startSkill: { button: null, frameHand: null, frameNext: null },
   tacticRole: { dealer: null, tanker: null, healer: null, supporter: null, vehicle: null },
-  card: { roleTab: null, assist: null, digits: null },
+  card: { roleTab: null, assist: null, digits: null, ground: null },
   common: { undo: '/images/ui/sprite/undo.png' },
 };
 

@@ -446,6 +446,22 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
     expect(onlyRule('.fcard-mini').get('--fc-w')).toBe('4.5rem');
   });
 
+  it('lays one sky ground under every attack type, the picture turned back by the lean', () => {
+    // No per-type tint and no diamond: the type colors only the frame and the band.
+    expect(RULES.filter((rule) => rule.declarations.has('--fc-tint'))).toEqual([]);
+    expect(RULES.filter((rule) => rule.selector === '.fcard-win::before')).toEqual([]);
+    for (const type of ['explosion', 'pierce', 'mystic', 'sonic']) {
+      expect([...onlyRule(`.fcard[data-type="${type}"]`).keys()]).toEqual(['--fc-band']);
+    }
+    const ground = onlyRule('.fcard-win').get('background');
+    expect(ground).toContain('linear-gradient(#cdeefa, #e4f5fb 55%, #fbfeff)');
+    expect(ground).toContain('rgb(140 220 250 / 0.75)');
+    const picture = onlyRule('.fcard-win.has-ground::before');
+    expect(picture.get('background')).toBe('var(--ground) center / 100% 100% no-repeat');
+    expect(picture.get('transform')).toBe('skewx(10deg)');
+    expect(picture.get('inset')).toBe('-9% -16%');
+  });
+
   it('hangs the assist badge a little above the card top, on a layer that is not clipped', () => {
     const badge = onlyRule('.fcard-assist');
     expect(['width', 'height', 'right', 'top'].map((name) => badge.get(name))).toEqual([

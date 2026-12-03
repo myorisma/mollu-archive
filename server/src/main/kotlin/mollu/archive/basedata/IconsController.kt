@@ -89,6 +89,7 @@ class IconsController(
                     roleTab = url(UiIconKind.SPRITE, "card-role-tab"),
                     assist = url(UiIconKind.SPRITE, "card-assist"),
                     digits = url(UiIconKind.SPRITE, "card-digits"),
+                    ground = url(UiIconKind.SPRITE, "card-ground"),
                 ),
             common = CommonIcons(undo = url(UiIconKind.SPRITE, "undo")),
         )
@@ -108,7 +109,7 @@ data class IconsResponse(
     val startSkill: StartSkillIcons,
     /** The role icons of a formation card's role tab, by the student `tacticRole` code. */
     val tacticRole: TacticRoleIcons,
-    /** The other parts of a formation card: the role tab shape, the assist badge, the digits. */
+    /** The other parts of a formation card: the role tab shape, the assist badge, the digits, the ground. */
     val card: CardIcons,
     /** Pictures used across screens: the undo icon. */
     val common: CommonIcons,
@@ -162,6 +163,8 @@ data class CardIcons(
     val assist: String?,
     /** The digit sheet of the star's number: 0 to 4 on the top row, 5 to 9 below, in equal cells. */
     val digits: String?,
+    /** The ground behind the face: one pale sky plate for every attack type, already leaning like the card. */
+    val ground: String?,
 )
 
 data class CommonIcons(

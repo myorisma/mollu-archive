@@ -383,6 +383,7 @@ export interface components {
         CardIcons: {
             assist?: string | null;
             digits?: string | null;
+            ground?: string | null;
             roleTab?: string | null;
         };
         CardStep: {

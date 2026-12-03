@@ -29,7 +29,7 @@ enum class UiIconKind(
     ;
 
     companion object {
-        /** The largest UI picture accepted (spec 12: 64 KB; the pictures measured 2 to 5 KB). */
+        /** The largest UI picture accepted (spec 12: 64 KB; the pictures measured 1 to 33 KB). */
         val MAX_BYTES: DataSize = DataSize.ofKilobytes(64)
 
         fun of(value: String): UiIconKind? = entries.firstOrNull { it.value == value }
@@ -74,6 +74,9 @@ enum class SpriteImage(
 
     /** The hanging assist badge, `card.assist`. */
     CARD_ASSIST("card-assist", "f24d592556f4442eb1a1000f4d6b51a202dcd75a81198d0d340db0123547ed17"),
+
+    /** The portrait ground, the same pale sky plate for every attack type, `card.ground`. */
+    CARD_GROUND("card-ground", "21c6d829ab0bd515c3fa5771775d194625030d50b966fb9733d97089f0b265f0"),
 
     /** The role icons, by the student's `tacticRole` code, `tacticRole.*`. */
     ROLE_DEALER("role-dealer", "71bd56a3f9bc19461e978a8efbc24a85020273c0c02b7f4ec97f9c328940253d"),
