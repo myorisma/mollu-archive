@@ -257,6 +257,18 @@ function LoginStep({
   const noteId = useId();
   const [busy, setBusy] = useState(false);
   const providers = offeredProviders(status);
+  const methods = useRef<HTMLDivElement>(null);
+  const offered = providers.join(' ');
+
+  // Before `GET /signup` answers, Google is assumed and takes the first focus. If the answer has
+  // no Google (development without its keys), that link goes, and the focus with it: give it to
+  // the first method left, so it stays in the dialog. Focus the person moved is left alone.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the methods change
+  useEffect(() => {
+    const dialog = methods.current?.closest('dialog');
+    if (!dialog?.open || dialog.contains(document.activeElement)) return;
+    methods.current?.querySelector<HTMLElement>('[data-autofocus]')?.focus();
+  }, [offered]);
 
   async function passkey() {
     if (busy) return;
@@ -287,7 +299,7 @@ function LoginStep({
           {line}
         </p>
       )}
-      <div className="login-methods">
+      <div ref={methods} className="login-methods">
         {providers.includes('google') && (
           <a className="login-provider is-google" href={loginStart('google', back)} data-autofocus>
             <GoogleMark />
@@ -312,6 +324,7 @@ function LoginStep({
           className="login-provider is-passkey"
           aria-disabled={busy || undefined}
           aria-describedby={noteId}
+          data-autofocus={providers.length === 0 || undefined}
           onClick={passkey}
         >
           <KeyMark />
@@ -474,7 +487,7 @@ function ClosedStep({ onClose }: { onClose: () => void }) {
   const close = useGameButton('sub', { small: true });
   return (
     <>
-      <p className="login-lead">지금은 가입을 받지 않아요. 이미 가입한 분은 로그인할 수 있어요.</p>
+      <p className="login-lead">지금은 가입을 받지 않습니다.</p>
       <p className="dialog-actions">
         <button
           type="button"

@@ -637,7 +637,8 @@ describe('EditorPage', () => {
 
     typeTitle('새 제목');
     fireEvent.click(saveButton());
-    // The session ended on the page: it stays, with 로그인 opening the popup.
+    // The session ended on the page: home, with the notice and 로그인 opening the popup (spec 7).
+    expect(await screen.findByText('로그인하면 볼 수 있는 페이지예요')).toBeTruthy();
     const login = await within(screen.getByRole('main')).findByRole('button', { name: '로그인' });
     expect(login.getAttribute('aria-haspopup')).toBe('dialog');
   });

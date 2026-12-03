@@ -272,13 +272,12 @@ describe('MyTacticsPage', () => {
     expect(titles()).toEqual(titlesOf(21, 23));
   });
 
-  it('turns to the visitor screen when the session ended (401)', async () => {
+  it('goes home with the login notice when the session ended (401)', async () => {
     serve({ [GET(1)]: notLoggedIn });
-    await open();
+    const router = await open();
 
-    expect(screen.getByRole('alert').textContent).toBe(
-      '로그인이 풀렸습니다. 다시 로그인해 주세요.',
-    );
+    expect(address(router)).toBe('/');
+    expect(within(main()).getByRole('status').textContent).toBe('로그인하면 볼 수 있는 페이지예요');
     expect(within(main()).getByRole('button', { name: '로그인' })).toBeTruthy();
   });
 

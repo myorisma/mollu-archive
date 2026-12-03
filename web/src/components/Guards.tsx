@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Navigate, useNavigationType } from 'react-router';
 import { type Account, useAccount, viewerOf } from '../account';
-import { codeMessage } from '../errorMessages';
 import type { HomeNotice } from '../login';
 import { type ComingSoon, reaches } from '../siteNav';
 import { useGameButton } from './GameButton';
@@ -37,23 +36,12 @@ export function LoginButton({ hint }: { hint?: string }) {
 type Visitor = Extract<Account, { status: 'visitor' }>;
 
 /**
- * What a member's page shows someone who is no member now. A guest who opened it goes home with
- * "로그인하면 볼 수 있는 페이지예요" (spec 7), and one who just logged out here goes home with no
- * notice. A member whose session ended on the page stays, told why, with 로그인: the page may hold
- * what they were doing.
+ * What a member's page shows someone who is no member now: home, with "로그인하면 볼 수 있는
+ * 페이지예요" and 로그인 (spec 7), for a guest who opened it and for a member whose session ended
+ * on it alike. One who just logged out here goes home with no notice.
  */
 export function VisitorGuide({ account }: { account: Visitor }) {
-  if (!account.sessionEnded) return <GoHome notice={account.loggedOut ? undefined : 'login'} />;
-  return (
-    <>
-      <p role="alert" className="error">
-        {codeMessage('unauthenticated')}
-      </p>
-      <p>
-        <LoginButton />
-      </p>
-    </>
-  );
+  return <GoHome notice={account.loggedOut ? undefined : 'login'} />;
 }
 
 /**
@@ -92,15 +80,6 @@ export function ComingSoonRoute({ screen }: { screen: ComingSoon }) {
     if (viewer === 'loading') return <p role="status">불러오는 중입니다.</p>;
     if (account.status === 'visitor' && account.loggedOut) return <GoHome />;
     if (screen.audience === 'admin') return <GoHome notice="missing" />;
-    if (account.status === 'visitor' && account.sessionEnded) {
-      return (
-        <>
-          <title>{`${screen.item.label} · 몰루 아카이브`}</title>
-          <h1>{screen.item.label}</h1>
-          <VisitorGuide account={account} />
-        </>
-      );
-    }
     return <GoHome notice="login" />;
   }
   return <ComingSoonPage label={screen.item.label} line={screen.line} />;

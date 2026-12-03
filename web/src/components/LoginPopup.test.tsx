@@ -99,6 +99,32 @@ describe('step 1 (direction.md 5.10a)', () => {
     expect(within(popup()).getByRole('link', { name: /Google/ })).toBeTruthy();
   });
 
+  it.each([
+    { providers: ['discord'] as const, role: 'link', name: 'Discord 계정으로 계속하기' },
+    { providers: [] as const, role: 'button', name: '패스키로 로그인' },
+  ])(
+    'keeps the focus in the popup when the server has no Google ($name)',
+    async ({ providers, role, name }) => {
+      let answer: (status: SignupStatus) => void = () => {};
+      const late = new Promise<Response>((resolve) => {
+        answer = (status) => resolve(Response.json(status));
+      });
+      await open('/terms', { answers: { 'GET /api/v1/signup': () => late } });
+
+      fireEvent.click(within(sidebar()).getByRole('button', { name: '로그인' }));
+      await act(() => settle());
+      // Before the answer Google is assumed, and has the focus.
+      expect(document.activeElement).toBe(within(popup()).getByRole('link', { name: /Google/ }));
+
+      await act(async () => {
+        answer(signupStatus({ providers: [...providers] }));
+        await settle();
+      });
+      expect(within(popup()).queryByRole('link', { name: /Google/ })).toBeNull();
+      expect(document.activeElement).toBe(within(popup()).getByRole(role, { name }));
+    },
+  );
+
   it('comes back to the page with its conditions', async () => {
     await open('/tactics?boss=binah', {
       answers: { 'GET /api/v1/tactics?boss=binah': () => Response.json({ items: [] }) },
@@ -152,9 +178,7 @@ describe('the ?login= flag (spec 14 item 70)', () => {
     await open('/terms?login=signup', { status: signupStatus({ signupOpen: false }) });
 
     const dialog = popup('가입');
-    expect(
-      within(dialog).getByText('지금은 가입을 받지 않아요. 이미 가입한 분은 로그인할 수 있어요.'),
-    ).toBeTruthy();
+    expect(within(dialog).getByText('지금은 가입을 받지 않습니다.')).toBeTruthy();
     // The x and the step's own 닫기 both close it.
     const closes = within(dialog).getAllByRole('button', { name: '닫기' });
     expect(closes).toHaveLength(2);

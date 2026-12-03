@@ -1,4 +1,5 @@
-import { useLocation } from 'react-router';
+import { useEffect, useState } from 'react';
+import { useLocation, useNavigate, useNavigationType } from 'react-router';
 import { useAccount } from '../account';
 import { LoginButton } from '../components/Guards';
 import { UNOFFICIAL_NOTICE } from '../components/SiteNotices';
@@ -14,7 +15,27 @@ import { HOME_NOTICES, homeNoticeOf } from '../login';
  * 왔어요" for anything else. A member has nothing to log in to, so the first is not shown to one.
  */
 export function HomePage() {
-  const notice = homeNoticeOf(useLocation().state);
+  const location = useLocation();
+  const navigationType = useNavigationType();
+  const navigate = useNavigate();
+  const [notice, setNotice] = useState(() => homeNoticeOf(location.state));
+
+  // Shown once: the notice leaves the history entry at once, as the `?login` flag leaves the
+  // address, so a refresh or coming back does not show it again. Replacing the entry keeps the
+  // notice on screen; going anywhere else (a link, back or forward) drops it.
+  useEffect(() => {
+    const incoming = homeNoticeOf(location.state);
+    if (incoming !== null) {
+      setNotice(incoming);
+      navigate(
+        { pathname: location.pathname, search: location.search, hash: location.hash },
+        { replace: true, state: null },
+      );
+    } else if (navigationType !== 'REPLACE') {
+      setNotice(null);
+    }
+  }, [location, navigationType, navigate]);
+
   const member = useAccount().account.status === 'member';
   const shown = notice === 'login' && member ? null : notice;
 

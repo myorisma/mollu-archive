@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { createMemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App, routes } from './App';
-import { member, notLoggedIn, openAt, problem, signupStatus } from './testing/fakeServer';
+import { member, notLoggedIn, openAt, problem, settle, signupStatus } from './testing/fakeServer';
 import { listPage } from './testing/listFixtures';
 import { tacticResponse } from './testing/tacticFixtures';
 
@@ -304,6 +304,26 @@ describe('App by address', () => {
       expect(window.location.pathname).toBe('/');
     },
   );
+
+  it('shows the home notice once: it leaves the history entry, so a refresh does not bring it back', async () => {
+    openAt('/me');
+    stubFetch({});
+    render(<App />);
+    expect(await screen.findByText('로그인하면 볼 수 있는 페이지예요')).toBeTruthy();
+    await act(() => settle());
+
+    // Still on screen, but no longer in the entry.
+    expect(screen.getByText('로그인하면 볼 수 있는 페이지예요')).toBeTruthy();
+    expect(JSON.stringify(window.history.state ?? null)).not.toContain('homeNotice');
+    expect(window.history.length).toBe(1);
+
+    // The refresh: the same entry, a new page.
+    cleanup();
+    render(<App />);
+    await act(() => settle());
+    expect(heading()).toBe('몰루 아카이브');
+    expect(screen.queryByText('로그인하면 볼 수 있는 페이지예요')).toBeNull();
+  });
 
   it('drops a waiting change of the list panel when the address changes from outside', async () => {
     stubFetch({

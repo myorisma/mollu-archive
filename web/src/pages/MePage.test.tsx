@@ -190,7 +190,7 @@ describe('MePage', () => {
     expect(isOff(renameButton())).toBe(false);
   });
 
-  it('says the login ended and turns into the login guide when the session ended meanwhile', async () => {
+  it('goes home with the login notice when the session ended meanwhile', async () => {
     serveMember(member(), notLoggedIn);
     render(<App />);
     await screen.findByRole('textbox', { name: '새 표시 이름' });
@@ -198,12 +198,14 @@ describe('MePage', () => {
     fireEvent.change(nameInput(), { target: { value: '새이름' } });
     fireEvent.click(renameButton());
 
-    // The page stays, told why, with 로그인 opening the popup (spec 7).
+    // As a guest who opened the page (spec 7): home, with the notice and 로그인 opening the popup.
     const main = screen.getByRole('main');
-    expect((await within(main).findByRole('alert')).textContent).toBe(
-      '로그인이 풀렸습니다. 다시 로그인해 주세요.',
+    expect((await within(main).findByRole('status')).textContent).toBe(
+      '로그인하면 볼 수 있는 페이지예요',
     );
-    expect(within(main).getByRole('button', { name: '로그인' })).toBeTruthy();
+    const login = within(main).getByRole('button', { name: '로그인' });
+    expect(login.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(screen.getByRole('heading', { level: 1, name: '몰루 아카이브' })).toBeTruthy();
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 

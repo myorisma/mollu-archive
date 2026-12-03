@@ -407,9 +407,7 @@ test('a first login while sign-up is closed only shows the notice and keeps noth
   await logInWithGoogle(page, CLOSED_SUBJECT);
   // The popup's step 2 shows the closed notice (spec 7), and the guest stays one.
   const closed = signupDialog(page);
-  await expect(
-    closed.getByText('지금은 가입을 받지 않아요. 이미 가입한 분은 로그인할 수 있어요.'),
-  ).toBeVisible();
+  await expect(closed.getByText('지금은 가입을 받지 않습니다.')).toBeVisible();
   await expect(page).toHaveURL('/');
   await closed.locator('.dialog-actions').getByRole('button', { name: '닫기' }).click();
   await expect(accountMenu(page).getByRole('button', { name: '로그인' })).toBeVisible();
