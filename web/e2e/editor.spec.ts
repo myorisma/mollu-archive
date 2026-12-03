@@ -563,13 +563,14 @@ test('leaving with edits not saved asks first', async ({ page }) => {
     await expect(appQuestion, `no site window for ${what}`).toHaveCount(0);
   }
 
-  // Leaving by the site's window goes; the edit is in the draft, not in the saved tactic.
+  // Leaving by the site's window goes; the edit is in the draft, and the saved tactic keeps the name
+  // it was made with, after its boss.
   await leaveByScript(page, 'back')();
   await expect(appQuestion).toContainText(/임시저장본\(\d\d:\d\d\)은 남아/);
   await appQuestion.getByRole('button', { name: '떠나기' }).click();
   await expect(page).toHaveURL('/tactics/new');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('새 택틱');
-  expect((await storedTactic(publicId)).title).toBe('');
+  expect((await storedTactic(publicId)).title).toBe('시험 보스 택틱');
 
   // An editor opened by its address opens the draft: there are edits not saved, and back goes to
   // another page load, so the browser asks.

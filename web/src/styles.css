@@ -5270,8 +5270,10 @@ a.primary-button:hover {
   gap: var(--space-2);
 }
 
-.start-hp-input {
-  width: 7rem;
+/* Narrower than the other fields so both fit with their units on a phone. */
+.start-hp-inputs .start-hp-input {
+  flex: 0 1 7rem;
+  min-width: 0;
 }
 
 /* The units after the two fields read as words, not as field titles. */
