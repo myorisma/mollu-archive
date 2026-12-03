@@ -57,7 +57,8 @@ type Removed = { member: Member; startSkills: readonly number[]; label: string }
  * Pressing a card takes the student out, with "되돌리기" for a while; with the mode on it picks the
  * student for the start skills instead. A broken rule shows under its line. With [growth], the
  * party's "학생 상세 스펙" table follows (direction.md 5.8 "성장 표", 27), where the specs are typed
- * and their errors show, and the start HP comes last. The panel closes when the party is not [shown] (another party's tab).
+ * and their errors show, and the start HP comes last. The panel closes when the party is not
+ * [shown] (another party's tab).
  */
 export function PartySetup({
   index,
@@ -394,7 +395,7 @@ export function PartySetup({
         />
       )}
       <FieldErrors texts={partyErrors('members')} />
-      {/* A polite live region, not role="status": it stays on the page, empty until a card is pressed. */}
+      {/* A polite live region, not role="status": on the page, empty until a card is pressed. */}
       <div className="party-status" aria-live="polite">
         {said}
         {removed && (

@@ -710,7 +710,7 @@ input {
 }
 
 /* On a palette button's 32px face: 15px high in 9px letters (direction.md 5.8 "EX 단계 태그
-   단추"), 5px below the face so that it stays inside the button. */
+   버튼"), 5px below the face so that it stays inside the button. */
 .pal-tile > .ex-tag-badge {
   position: absolute;
   top: calc(100% - 10px);
@@ -2435,7 +2435,7 @@ input {
   content: none;
 }
 
-/* A link as the primary button ("새 택틱" on my tactics): the button's ink, no underline. */
+/* A link as the primary button ("작성" on the tactic list): the button's ink, no underline. */
 a.primary-button,
 a.primary-button:hover {
   color: var(--on-sky);
@@ -3959,7 +3959,7 @@ a.primary-button:hover {
   max-width: none;
 }
 
-/* A tool (direction.md 5.8 "도구 단추"): 44px, 10px at the sides, xs Bold. */
+/* A tool (direction.md 5.8 "도구 버튼"): 44px, 10px at the sides, xs Bold. */
 .tool-button {
   display: inline-flex;
   align-items: center;
@@ -4739,7 +4739,7 @@ a.primary-button:hover {
   }
 }
 
-/* The student add panel (plan 3.2c, direction.md 5.8 "학생 넣기 판"): not a window, a region under
+/* The student add panel (plan 3.2c, direction.md 5.8 "학생 편성"): not a window, a region under
    the party row, nothing darkened behind it; a bottom sheet on a phone. Inside, the search of the
    student picker. */
 .add-panel {
@@ -5345,7 +5345,7 @@ a.primary-button:hover {
 }
 
 /*
- * A skill's chip (direction.md 5.8 "팔레트 단추"): one frame for every kind, 1px --line-strong on
+ * A skill's chip (direction.md 5.8 "팔레트 버튼"): one frame for every kind, 1px --line-strong on
  * paper. The kind is the block's own mark on the 32px face (.skill-symbol): none for an EX, the
  * turning arrow for a basic skill.
  */
@@ -5360,7 +5360,7 @@ a.primary-button:hover {
 
 /*
  * A student's EX chip with its EX step tags' chips under it (direction.md 5.8 "EX 단계 태그
- * 단추"): a line of its own, the tag chips 20px in, each after a 1.5px --line-strong L that comes
+ * 버튼"): a line of its own, the tag chips 20px in, each after a 1.5px --line-strong L that comes
  * down from the chip above to its middle. A long name goes on to a second line.
  */
 .pal-ex-family {

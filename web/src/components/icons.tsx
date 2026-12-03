@@ -1,5 +1,5 @@
 // The small line pictures before the words of a tool button (14px) and of the read screen's like
-// and bookmark (16px, filled when on), in the text's color (direction.md 5.8 "도구 단추", 5.10).
+// and bookmark (16px, filled when on), in the text's color (direction.md 5.8 "도구 버튼", 5.10).
 
 const LINE = {
   fill: 'none',

@@ -32,7 +32,8 @@ export function useSelectOnly({
   const [active, setActive] = useState(0);
   const typed = useRef({ text: '', at: 0 });
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: optionId is a new function each render; the id it gives is not
+  // optionId is a new function each render; the id it gives is not.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: see the line above
   useEffect(() => {
     if (open) document.getElementById(optionId(active))?.scrollIntoView?.({ block: 'nearest' });
   }, [open, active]);

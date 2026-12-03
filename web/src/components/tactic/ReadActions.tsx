@@ -26,7 +26,7 @@ const POPUP_WINDOW = 'popup,width=520,height=800';
 type Press = keyof typeof LOGIN_FOR;
 
 /**
- * The read screen's button row (direction.md 5.10 "읽기 화면 단추 줄"; plan step 11, section 6):
+ * The read screen's button row (direction.md 5.10 "읽기 화면 버튼 줄"; plan step 11, section 6):
  * "복제해서 쓰기", the bookmark, the like with its count and the popup window, and for the author a
  * second line with "공유" and "고치기". The like and the bookmark change at the press and go back
  * when it fails. A visitor's press, and a press after the session ended, open the login window.

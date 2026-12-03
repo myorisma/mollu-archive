@@ -1,7 +1,7 @@
 import { ApiError, type LikeResponse } from '../api';
 import { errorMessage } from '../errorMessages';
 
-// The read screen's button row (direction.md 5.10 "읽기 화면 단추 줄"): the like and the bookmark
+// The read screen's button row (direction.md 5.10 "읽기 화면 버튼 줄"): the like and the bookmark
 // change at the press, before the answer, and go back when the server says no.
 
 /** What the row shows of the viewer's like and bookmark. */

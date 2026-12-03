@@ -94,7 +94,9 @@ const STAR_REASON = '5성부터 적을 수 있습니다.';
 const LOCKED_REASON = '퍼펙트 적용 중입니다. 끄면 고칠 수 있습니다.';
 const NO_ITEM_REASON = '애용품이 없는 학생입니다.';
 
-/** The star cell's choices: "" none, "1" to "5" the star, "w1" to "w4" five stars and the weapon. */
+/**
+ * The star cell's choices: "" none, "1" to "5" the star, "w1" to "w4" five stars and the weapon.
+ */
 const STAR_CHOICES: readonly { value: string; label: string }[] = [
   { value: '', label: '고르지 않음' },
   ...Array.from({ length: TACTIC_LIMITS.STAR_MAX - TACTIC_LIMITS.STAR_MIN + 1 }, (_, at) => {
@@ -236,7 +238,7 @@ export function GrowthTable({ index }: { index: number }) {
         </button>
       </div>
       <div id={bodyId} className="growth-body" hidden={folded}>
-        {/* biome-ignore lint/a11y/useSemanticElements: a fieldset would name every cell by its legend */}
+        {/* biome-ignore lint/a11y/useSemanticElements: a fieldset names each cell by its legend */}
         <div
           className="growth-scroll"
           role="group"

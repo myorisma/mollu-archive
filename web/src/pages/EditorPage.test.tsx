@@ -172,7 +172,7 @@ describe('EditorPage', () => {
     ).toBe(true);
   });
 
-  // direction.md 5.8 "팔레트 단추": one frame for every skill chip, the kind on the face's corner.
+  // direction.md 5.8 "팔레트 버튼": one frame for every skill chip, the kind on the face's corner.
   it('draws the skill chips in one frame, with the turning arrow on the basic skills only', async () => {
     serveExample();
     await openEditor();
@@ -204,7 +204,7 @@ describe('EditorPage', () => {
     expect(basic.map((chip) => chip.textContent)).toEqual(ex.map((chip) => chip.textContent));
   });
 
-  // direction.md 5.8 "EX 단계 태그 단추": only for a student of the party.
+  // direction.md 5.8 "EX 단계 태그 버튼": only for a student of the party.
   it('offers no EX step tag of a student who is not in the party', async () => {
     serveExample();
     await openEditor();
