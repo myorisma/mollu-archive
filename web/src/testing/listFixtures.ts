@@ -7,7 +7,7 @@ export function listItem(changes: Partial<TacticListItem> = {}): TacticListItem 
   return {
     publicId: 'L1',
     title: '공개 택틱',
-    boss: { key: 'e2e-boss', name: '시험 보스', portraitFace: { x: 50, y: 50 } },
+    boss: { key: 'e2e-boss', name: '시험 보스' },
     content: 'total_assault',
     difficulty: 'torment',
     terrain: 'street',
