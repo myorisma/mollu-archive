@@ -456,7 +456,9 @@ test('a member with the longest name keeps a one-line header from 1024px', async
     await expect(signupDialog(page)).toBeVisible();
     await signUpOnScreen(page, LONG_NAME);
     for (const width of [1024, 1280]) await expectOneLine(page, width);
-    await expect(page.locator('.account-name')).toHaveText(`${LONG_NAME} 선생님`);
+    await expect(
+      page.getByRole('list', { name: '나의 집무실' }).locator('.account-name'),
+    ).toHaveText(`${LONG_NAME} 선생님`);
   } finally {
     await setSignupOpen(false);
     await resetAccounts();

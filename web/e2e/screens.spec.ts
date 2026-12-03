@@ -94,11 +94,12 @@ async function waitForScreen(page: Page, menuItem: 'visitor' | 'member'): Promis
     page.locator(menuItem === 'visitor' ? '.site-nav-login' : '.site-nav-account').first(),
     // Attached: below 64rem the sidebar's copy is folded behind the menu button.
   ).toBeAttached();
-  // Not the editor's drag library's own live regions, which stay on the page, empty.
+  // Not the editor's drag library's own live regions, which stay on the page, empty, nor home's
+  // notice for an address it sends home (spec 7), which stays with the screen.
   await expect(
     page
       .getByRole('status')
-      .and(page.locator(':not([id^="dnd-kit-"])'))
+      .and(page.locator(':not([id^="dnd-kit-"]):not(.home-alert-line)'))
       .filter({ hasNotText: '표시 이름을 바꿨습니다.' }),
   ).toHaveCount(0);
 }

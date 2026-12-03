@@ -72,10 +72,13 @@ export async function openLoginPopup(page: Page): Promise<Locator> {
   const sidebar = page.locator('nav.sidebar');
   const login = sidebar.locator('.site-nav-login');
   const door = sidebar.locator('.rail-login');
+  const menu = page.getByRole('banner').getByRole('button', { name: '메뉴' });
+  // The account row draws nothing while the account loads: wait for one of the three places.
+  await expect(login.or(door).or(menu).first()).toBeVisible();
   if (await login.isVisible()) await login.click();
   else if (await door.isVisible()) await door.click();
   else {
-    await page.getByRole('banner').getByRole('button', { name: '메뉴' }).click();
+    await menu.click();
     await page.locator('.header-menu').getByRole('button', { name: '로그인' }).click();
   }
   const dialog = page.getByRole('dialog', { name: '로그인' });
