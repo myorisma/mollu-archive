@@ -26,7 +26,10 @@ object TacticLimits {
     /** A divider's label and a custom block's or custom target's label. */
     const val LABEL = 100
     const val VARIANT = 50
-    const val ORIGINAL_AUTHOR = 50
+
+    /** Free text since 2026-12-03 (spec 6.5), such as "4006+". */
+    const val SCORE = 30
+    const val CLEAR_TIME = 30
     const val VIDEO_URL = 2_048
 
     // Counts.
@@ -98,9 +101,6 @@ object TacticLimits {
 
     /** Every number of a draft is finite and at most this long without an exponent. */
     const val DRAFT_NUMBER_PLAIN_LENGTH = 32
-
-    /** 2^53−1: the largest integer the screen's numbers hold exactly. */
-    const val MAX_SCORE = 9_007_199_254_740_991L
 
     /** The validator collects every error and gives at most this many. */
     const val ERRORS = 100

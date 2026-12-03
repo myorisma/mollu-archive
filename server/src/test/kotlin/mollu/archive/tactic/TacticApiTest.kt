@@ -85,10 +85,10 @@ class TacticApiTest : TacticDbTest() {
         assertFalse(read["hidden"].asBoolean())
         assertFalse(read["isFork"].asBoolean())
         assertEquals("작성자", read["author"]["displayName"].asString())
-        assertEquals("", read["tactic"]["title"].asString())
+        assertEquals("보스 alpha 택틱", read["tactic"]["title"].asString())
         assertEquals("alpha", read["tactic"]["bossKey"].asString())
         assertEquals("insane", read["tactic"]["difficulty"].asString())
-        assertEquals(json.readTree("""{"schemaVersion":1,"parties":[]}"""), read["tactic"]["document"])
+        assertEquals(json.readTree("""{"schemaVersion":2,"parties":[]}"""), read["tactic"]["document"])
         assertEquals(0, read["gimmicks"].size())
         assertEquals(at, Instant.parse(read["createdAt"].asString()))
         assertEquals(at, Instant.parse(read["updatedAt"].asString()))
@@ -126,7 +126,33 @@ class TacticApiTest : TacticDbTest() {
         refused(CREATE_BODY.replace("\"outdoor\"", "\"indoor\""), "terrainNotForBoss", "/terrain")
         refused(CREATE_BODY.replace("}", ",\"extra\":1}"), "unknownProperty", "/extra")
         refused(CREATE_BODY.replace("\"insane\"", "0"), "invalidValue", "/difficulty")
+        val longTitle = "a".repeat(TacticLimits.TITLE + 1)
+        refused(CREATE_BODY.replace("}", ",\"title\":\"$longTitle\"}"), "tooLong", "/title")
+        refused(CREATE_BODY.replace("}", ",\"title\":\"줄\\n바꿈\"}"), "invalidText", "/title")
+        refused(CREATE_BODY.replace("}", ",\"title\":1}"), "invalidValue", "/title")
         assertEquals(0, dsl.fetchCount(TACTICS))
+    }
+
+    @Test
+    fun `create keeps the typed title and names an untitled tactic after its boss`() {
+        fun titleOf(request: String): String {
+            val response =
+                mockMvc
+                    .post("/api/v1/tactics") {
+                        with(member(author))
+                        with(mockMvc.withCsrf())
+                        contentType = MediaType.APPLICATION_JSON
+                        content = request
+                    }.andExpect { status { isCreated() } }
+                    .andReturn()
+                    .response
+            return read(body(response)["publicId"].asString(), member(author))["tactic"]["title"].asString()
+        }
+        assertEquals("비나 공략", titleOf(CREATE_BODY.replace("}", ",\"title\":\"비나 공략\"}")))
+        assertEquals("보스 alpha 택틱", titleOf(CREATE_BODY.replace("}", ",\"title\":\"\"}")))
+        assertEquals("보스 alpha 택틱", titleOf(CREATE_BODY.replace("}", ",\"title\":\"  \"}")))
+        assertEquals("보스 alpha 택틱", titleOf(CREATE_BODY.replace("}", ",\"title\":null}")))
+        assertEquals("보스 alpha 택틱", titleOf(CREATE_BODY))
     }
 
     @Test
@@ -300,7 +326,7 @@ class TacticApiTest : TacticDbTest() {
                     document,
                     title = LONG_TITLE,
                     description = LONG_DESCRIPTION,
-                    extra = ""","originalAuthor":${quote.writeValueAsString(LONG_ORIGINAL_AUTHOR)}""",
+                    extra = ""","score":"4006+","clearTime":"03:05.250"""",
                 )
             save(publicId, body).andExpect {
                 status { isOk() }
@@ -310,10 +336,10 @@ class TacticApiTest : TacticDbTest() {
             assertEquals(json.readTree(document), tactic["document"])
             assertEquals(LONG_TITLE, tactic["title"].asString())
             assertEquals(LONG_DESCRIPTION, tactic["description"].asString())
-            assertEquals(LONG_ORIGINAL_AUTHOR, tactic["originalAuthor"].asString())
+            assertEquals("4006+", tactic["score"].asString())
+            assertEquals("03:05.250", tactic["clearTime"].asString())
         }
         assertEquals(TacticLimits.TITLE, LONG_TITLE.codePointCount(0, LONG_TITLE.length))
-        assertEquals(TacticLimits.ORIGINAL_AUTHOR, LONG_ORIGINAL_AUTHOR.codePointCount(0, LONG_ORIGINAL_AUTHOR.length))
     }
 
     @Test
@@ -379,14 +405,21 @@ class TacticApiTest : TacticDbTest() {
             publicId,
             saveBody(0, example("{ \"type\": \"ex\", \"id\": \"b1\"", "{ \"type\": \"foo\", \"id\": \"b1\"")),
         ).assertOne("unknownKind", "/tactic/document/parties/0/steps/0/blocks/0")
-        refused(publicId, saveBody(0, example("\"schemaVersion\": 1", "\"schemaVersion\": 2")))
+        refused(publicId, saveBody(0, example("\"schemaVersion\": 2", "\"schemaVersion\": 1")))
             .assertOne("unsupportedSchemaVersion", "/tactic/document/schemaVersion")
         refused(publicId, saveBody(0, example("\"value\": 6.5 }", "\"value\": 1e40 }")))
             .assertOne("numberOutOfRange", "/tactic/document/parties/0/steps/0/timing/value")
-        // Refused by the validator, before the database constraint would make it a 500.
-        refused(publicId, saveBody(0, extra = ",\"score\":-1")).assertOne("numberOutOfRange", "/tactic/score")
-        refused(publicId, saveBody(0, extra = ",\"clearTimeMs\":2147483648"))
-            .assertOne("invalidValue", "/tactic/clearTimeMs")
+        // Score and clear time are text since 2026-12-03: an old number is refused, as an unknown 원작자 is.
+        refused(publicId, saveBody(0, extra = ",\"score\":4006")).assertOne("invalidValue", "/tactic/score")
+        refused(publicId, saveBody(0, extra = ",\"clearTimeMs\":185250"))
+            .assertOne("unknownProperty", "/tactic/clearTimeMs")
+        refused(publicId, saveBody(0, extra = ",\"originalAuthor\":\"원작선생\""))
+            .assertOne("unknownProperty", "/tactic/originalAuthor")
+        // The starting HP of version 1 does not read any more.
+        val oldHp = example("\"bars\": 111, \"man\": 1000", "\"value\": 1000, \"unit\": \"man\"")
+        refused(publicId, saveBody(0, oldHp)).assertOne("unknownProperty", "/tactic/document/parties/0/startHp/value")
+        refused(publicId, saveBody(0, example(FIRST_STUDENT, "$FIRST_STUDENT, \"perfect\": 1")))
+            .assertOne("invalidValue", "/tactic/document/parties/0/members/0/perfect")
         refused(publicId, saveBody(0).dropLast(3)).assertOne("malformedJson", null)
         refused(publicId, "").assertOne("malformedJson", "")
 
@@ -408,7 +441,7 @@ class TacticApiTest : TacticDbTest() {
         val publicId = create()
         save(publicId, saveBody(0)).andExpect { status { isOk() } }
 
-        val rejected = refused(publicId, saveBody(1, example("\"schemaVersion\": 1", "\"schemaVersion\": 2")))
+        val rejected = refused(publicId, saveBody(1, example("\"schemaVersion\": 2", "\"schemaVersion\": 1")))
         val notFound =
             mockMvc
                 .get("/api/v1/tactics/AAAAAAAAAAAAAAAAAAAAAA") { with(member(author)) }
@@ -480,7 +513,7 @@ class TacticApiTest : TacticDbTest() {
         save(publicId, saveBody(0)).andExpect { status { isOk() } }
 
         val tactic = read(publicId, member(author))["tactic"]
-        for (name in listOf("originalAuthor", "videoUrl", "seasonId", "score", "clearTimeMs")) {
+        for (name in listOf("videoUrl", "seasonId", "score", "clearTime")) {
             assertTrue(tactic.has(name) && tactic[name].isNull, name)
         }
         assertEquals(emptyList(), nullsIn(tactic["document"], "/document"))
@@ -492,7 +525,7 @@ class TacticApiTest : TacticDbTest() {
         val publicId = create()
         dsl.execute(
             "update tactics set document = ?::jsonb where public_id = ?",
-            """{"schemaVersion":1,"parties":[{"members":[],"startSkills":[],"steps":[{"kind":"page","id":"s1"}]}]}""",
+            """{"schemaVersion":2,"parties":[{"members":[],"startSkills":[],"steps":[{"kind":"page","id":"s1"}]}]}""",
             publicId,
         )
 
@@ -1086,15 +1119,6 @@ class TacticApiTest : TacticDbTest() {
         /** Longer than the 160 characters a phone shows open (plan step 7, section 4.1), in two paragraphs. */
         val LONG_DESCRIPTION = "설명이 길면 폰에서는 접어서 보여 준다. ".repeat(12) + "\n\n" + "두 번째 문단도 있다. ".repeat(10)
 
-        /** [TacticLimits.ORIGINAL_AUTHOR] characters without a space. */
-        val LONG_ORIGINAL_AUTHOR =
-            "원작자이름이오십자까지".let {
-                it
-                    .repeat(
-                        TacticLimits.ORIGINAL_AUTHOR / it.length + 1,
-                    ).take(TacticLimits.ORIGINAL_AUTHOR)
-            }
-
         /** The spec 6.3 example with one piece of its text replaced. */
         fun example(
             from: String,
@@ -1108,7 +1132,7 @@ class TacticApiTest : TacticDbTest() {
 
         /**
          * A save body for the base data's boss alpha. [extra] goes into `tactic` as it is, for one
-         * `,"score":-1`; the nullable items it leaves out read as null.
+         * `,"score":"4006+"`; the nullable items it leaves out read as null.
          */
         fun saveBody(
             revision: Long,

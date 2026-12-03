@@ -6,7 +6,6 @@ import mollu.archive.basedata.Difficulty
 import mollu.archive.jooq.tables.references.TACTICS
 import mollu.archive.tactic.document.Block
 import mollu.archive.tactic.document.CURRENT_SCHEMA_VERSION
-import mollu.archive.tactic.document.HpUnit
 import mollu.archive.tactic.document.Member
 import mollu.archive.tactic.document.MemberSpec
 import mollu.archive.tactic.document.Party
@@ -92,7 +91,7 @@ class TacticJsonColumnTest : TacticDbTest() {
         assertEquals(Content.TOTAL_ASSAULT.code, row.content)
         assertEquals(Difficulty.INSANE.code, row.difficulty)
         assertEquals(Visibility.PRIVATE.code, row.visibility)
-        assertEquals("""{"parties": [], "schemaVersion": 1}""", row.document!!.data())
+        assertEquals("""{"parties": [], "schemaVersion": 2}""", row.document!!.data())
     }
 
     @Test
@@ -105,7 +104,7 @@ class TacticJsonColumnTest : TacticDbTest() {
                         name = null,
                         members =
                             listOf(
-                                Member(Slot.STRIKER1, TacticTestData.STRIKER_10001, false, null),
+                                Member(Slot.STRIKER1, TacticTestData.STRIKER_10001, false, null, null),
                                 Member(
                                     Slot.SPECIAL1,
                                     TacticTestData.SPECIAL_20001,
@@ -121,6 +120,7 @@ class TacticJsonColumnTest : TacticDbTest() {
                                         null,
                                         Potential(null, null, null),
                                     ),
+                                    null,
                                 ),
                             ),
                         startSkills = emptyList(),
@@ -212,7 +212,7 @@ class TacticJsonColumnTest : TacticDbTest() {
                 listOf(
                     TacticSamples.party(
                         steps = listOf(costCard("10.000")),
-                        startHp = StartHp(startHp, HpUnit.MAN),
+                        startHp = StartHp(startHp, startHp),
                     ),
                 ),
             )
@@ -231,7 +231,7 @@ class TacticJsonColumnTest : TacticDbTest() {
             startHp,
             read.document.parties[0]
                 .startHp!!
-                .value,
+                .man,
         )
         assertEquals(0, BigDecimal("1e31").compareTo(read.draft!!["x"].decimalValue()))
     }
@@ -332,7 +332,7 @@ class TacticJsonColumnTest : TacticDbTest() {
         member: String? = null,
         step: String? = null,
     ): String =
-        """{"schemaVersion":1,"parties":[{"members":[${member.orEmpty()}],"startSkills":[],""" +
+        """{"schemaVersion":2,"parties":[{"members":[${member.orEmpty()}],"startSkills":[],""" +
             """"steps":[${step.orEmpty()}]}]}"""
 
     /** A tactic row written in SQL with [documentJson], past the entity and its mapper. */
@@ -353,7 +353,7 @@ class TacticJsonColumnTest : TacticDbTest() {
             .set(TACTICS.VISIBILITY, "private")
             .set(TACTICS.IS_FORK, false)
             .set(TACTICS.DOCUMENT, JSON.valueOf(documentJson))
-            .set(TACTICS.DOCUMENT_SCHEMA_VERSION, 1)
+            .set(TACTICS.DOCUMENT_SCHEMA_VERSION, 2)
             .set(TACTICS.REVISION, 0)
             .set(TACTICS.CREATED_AT, now)
             .set(TACTICS.UPDATED_AT, now)

@@ -30,7 +30,6 @@ import mollu.archive.tactic.TacticTestData.SPECIAL_20002
 import mollu.archive.tactic.TacticTestData.STRIKER_10001
 import mollu.archive.tactic.TacticTestData.STRIKER_9001
 import mollu.archive.tactic.document.Block
-import mollu.archive.tactic.document.HpUnit
 import mollu.archive.tactic.document.MemberSpec
 import mollu.archive.tactic.document.Party
 import mollu.archive.tactic.document.Potential
@@ -102,8 +101,8 @@ class TacticValidatorTest {
     // ---- 6.5-1: schema version ----
 
     @ParameterizedTest
-    @ValueSource(ints = [0, 2])
-    fun `a schema version other than 1 is refused`(version: Int) {
+    @ValueSource(ints = [0, 1, 3])
+    fun `a schema version other than 2 is refused`(version: Int) {
         assertOnly(
             TacticReason.UNSUPPORTED_SCHEMA_VERSION,
             "$doc/schemaVersion",
@@ -392,13 +391,43 @@ class TacticValidatorTest {
 
     @Test
     fun `a starting HP may be 20 characters long without an exponent and not 21`() {
-        fun hp(value: String) = withParty(party(startHp = StartHp(BigDecimal(value), HpUnit.MAN)))
-        assertValid(hp("12345678901234567890"))
-        assertValid(hp("1234567890123456.789"))
-        val path = "$party0/startHp/value"
-        assertOnly(TacticReason.NUMBER_OUT_OF_RANGE, path, hp("123456789012345678901"))
-        assertOnly(TacticReason.NUMBER_OUT_OF_RANGE, path, hp("1e40"))
-        assertOnly(TacticReason.NUMBER_OUT_OF_RANGE, path, hp("-0.5"))
+        fun bars(value: String) = withParty(party(startHp = StartHp(BigDecimal(value), null)))
+
+        fun man(value: String) = withParty(party(startHp = StartHp(null, BigDecimal(value))))
+        for ((hp, path) in listOf(::bars to "$party0/startHp/bars", ::man to "$party0/startHp/man")) {
+            assertValid(hp("12345678901234567890"))
+            assertValid(hp("1234567890123456.789"))
+            assertOnly(TacticReason.NUMBER_OUT_OF_RANGE, path, hp("123456789012345678901"))
+            assertOnly(TacticReason.NUMBER_OUT_OF_RANGE, path, hp("1e40"))
+            assertOnly(TacticReason.NUMBER_OUT_OF_RANGE, path, hp("-0.5"))
+            assertOnly(TacticReason.NUMBER_OUT_OF_RANGE, path, hp("1.2345"))
+        }
+    }
+
+    @Test
+    fun `a starting HP may have both numbers, one of them or none`() {
+        assertValid(withParty(party(startHp = StartHp(BigDecimal("111"), BigDecimal("1000")))))
+        assertValid(withParty(party(startHp = StartHp(BigDecimal("2.5"), null))))
+        assertValid(withParty(party(startHp = StartHp(null, BigDecimal("3800.125")))))
+        assertValid(withParty(party(startHp = StartHp(null, null))))
+        val found = errors(withParty(party(startHp = StartHp(BigDecimal("-1"), BigDecimal("-2")))))
+        assertEquals(
+            setOf(
+                TacticError(TacticReason.NUMBER_OUT_OF_RANGE, "$party0/startHp/bars"),
+                TacticError(TacticReason.NUMBER_OUT_OF_RANGE, "$party0/startHp/man"),
+            ),
+            found.toSet(),
+        )
+    }
+
+    @Test
+    fun `퍼펙트 적용 is not checked against the spec values`() {
+        val members =
+            listOf(
+                member(Slot.STRIKER1, TacticTestData.STRIKER_10001, spec = spec(star = 1), perfect = true),
+                member(Slot.SPECIAL1, TacticTestData.SPECIAL_20001, perfect = false),
+            )
+        assertValid(withParty(party(members = members)))
     }
 
     /**
@@ -414,13 +443,13 @@ class TacticValidatorTest {
         val tactic =
             withParty(
                 party(
-                    startHp = StartHp(number, HpUnit.MAN),
+                    startHp = StartHp(number, null),
                     steps = listOf(card("s1", timing = timing)),
                 ),
             )
         val found: List<TacticError> =
             assertTimeoutPreemptively(Duration.ofSeconds(5), ThrowingSupplier { errors(tactic) })
-        assertTrue(TacticError(TacticReason.NUMBER_OUT_OF_RANGE, "$party0/startHp/value") in found, "$found")
+        assertTrue(TacticError(TacticReason.NUMBER_OUT_OF_RANGE, "$party0/startHp/bars") in found, "$found")
         assertTrue(TacticError(TacticReason.NUMBER_OUT_OF_RANGE, "$party0/steps/0/timing/value") in found, "$found")
     }
 
@@ -490,12 +519,18 @@ class TacticValidatorTest {
     }
 
     @Test
-    fun `score and clear time are at least 0 and the score fits the screen's numbers`() {
-        assertValid(content(score = 0, clearTimeMs = 0))
-        assertValid(content(score = TacticLimits.MAX_SCORE, clearTimeMs = Int.MAX_VALUE))
-        assertOnly(TacticReason.NUMBER_OUT_OF_RANGE, "/tactic/score", content(score = -1))
-        assertOnly(TacticReason.NUMBER_OUT_OF_RANGE, "/tactic/score", content(score = 9_007_199_254_740_992L))
-        assertOnly(TacticReason.NUMBER_OUT_OF_RANGE, "/tactic/clearTimeMs", content(clearTimeMs = -1))
+    fun `score and clear time are free text on one line`() {
+        assertValid(content(score = "4006+", clearTime = "약 3분"))
+        assertValid(content(score = "-1", clearTime = ""))
+        assertValid(content(score = "가".repeat(TacticLimits.SCORE), clearTime = "가".repeat(TacticLimits.CLEAR_TIME)))
+        assertOnly(TacticReason.TOO_LONG, "/tactic/score", content(score = "가".repeat(TacticLimits.SCORE + 1)))
+        assertOnly(
+            TacticReason.TOO_LONG,
+            "/tactic/clearTime",
+            content(clearTime = "가".repeat(TacticLimits.CLEAR_TIME + 1)),
+        )
+        assertOnly(TacticReason.INVALID_TEXT, "/tactic/score", content(score = "4006\n+"))
+        assertOnly(TacticReason.INVALID_TEXT, "/tactic/clearTime", content(clearTime = "03:05\t250"))
     }
 
     // ---- 6.5-8: text ----
@@ -511,11 +546,6 @@ class TacticValidatorTest {
     fun `every field has its length limit`() {
         val over = { limit: Int -> "a".repeat(limit + 1) }
         assertOnly(TacticReason.TOO_LONG, "/tactic/description", content(description = over(TacticLimits.DESCRIPTION)))
-        assertOnly(
-            TacticReason.TOO_LONG,
-            "/tactic/originalAuthor",
-            content(originalAuthor = over(TacticLimits.ORIGINAL_AUTHOR)),
-        )
         assertOnly(TacticReason.TOO_LONG, "$party0/name", withParty(party(name = over(TacticLimits.PARTY_NAME))))
         assertOnly(TacticReason.TOO_LONG, "$party0/steps/0/memo", withSteps(card("s1", memo = over(TacticLimits.MEMO))))
         assertOnly(TacticReason.TOO_LONG, "$party0/steps/0/label", withSteps(divider("s1", over(TacticLimits.LABEL))))
@@ -899,17 +929,17 @@ class TacticValidatorTest {
             content(
                 title = "a".repeat(TacticLimits.TITLE + 1),
                 terrain = Terrain.INDOOR,
-                score = -1,
+                score = "a".repeat(TacticLimits.SCORE + 1),
                 document =
                     document(
                         listOf(party(steps = listOf(card("Bad", blocks = listOf(ex("b1", studentId = 99999)))))),
-                        schemaVersion = 2,
+                        schemaVersion = 1,
                     ),
             )
         assertEquals(
             setOf(
                 TacticError(TacticReason.TOO_LONG, "/tactic/title"),
-                TacticError(TacticReason.NUMBER_OUT_OF_RANGE, "/tactic/score"),
+                TacticError(TacticReason.TOO_LONG, "/tactic/score"),
                 TacticError(TacticReason.TERRAIN_NOT_FOR_BOSS, "/tactic/terrain"),
                 TacticError(TacticReason.UNSUPPORTED_SCHEMA_VERSION, "$doc/schemaVersion"),
                 TacticError(TacticReason.INVALID_ID, "$party0/steps/0/id"),
@@ -934,7 +964,8 @@ class TacticValidatorTest {
 
     @Test
     fun `create checks the boss conditions at the root of its body`() {
-        val ok = CreateTacticRequest(ALPHA, Content.TOTAL_ASSAULT, Terrain.OUTDOOR, ArmorType.HEAVY, Difficulty.INSANE)
+        val ok =
+            CreateTacticRequest(ALPHA, Content.TOTAL_ASSAULT, Terrain.OUTDOOR, ArmorType.HEAVY, Difficulty.INSANE, null)
         assertEquals(emptyList(), validator.validateCreate(ok))
         assertEquals(
             listOf(
@@ -949,6 +980,11 @@ class TacticValidatorTest {
         assertEquals(
             listOf(TacticError(TacticReason.UNKNOWN_BOSS, "/bossKey")),
             validator.validateCreate(ok.copy(bossKey = "zulu")),
+        )
+        assertEquals(emptyList(), validator.validateCreate(ok.copy(title = "가".repeat(TacticLimits.TITLE))))
+        assertEquals(
+            listOf(TacticError(TacticReason.TOO_LONG, "/title")),
+            validator.validateCreate(ok.copy(title = "가".repeat(TacticLimits.TITLE + 1))),
         )
     }
 

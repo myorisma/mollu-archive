@@ -138,7 +138,7 @@ class MyTacticApiTest : TacticDbTest() {
         // A document the strict mapper refuses (an unknown property).
         dsl
             .update(TACTICS)
-            .set(TACTICS.DOCUMENT, JSON.valueOf("""{"schemaVersion":1,"parties":[],"extra":1}"""))
+            .set(TACTICS.DOCUMENT, JSON.valueOf("""{"schemaVersion":2,"parties":[],"extra":1}"""))
             .where(TACTICS.PUBLIC_ID.eq(publicId))
             .execute()
         assertEquals(listOf(publicId), ids(page(null)))

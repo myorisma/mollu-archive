@@ -3,7 +3,7 @@ package mollu.archive.tactic.document
 import com.fasterxml.jackson.annotation.JsonValue
 
 /**
- * Code values of the tactic: the slot and HP unit inside the document, the server tag and the
+ * Code values of the tactic: the slot inside the document, the server tag and the
  * visibility outside it (plan step 6, section 3). The same shape as the base data's
  * `BaseDataCode`: JSON, the database and OpenAPI all use the lowercase [code]. These are not base
  * data, so the interface has its own name.

@@ -6,7 +6,6 @@ import mollu.archive.basedata.Content
 import mollu.archive.basedata.Difficulty
 import mollu.archive.basedata.Terrain
 import mollu.archive.tactic.document.Block
-import mollu.archive.tactic.document.HpUnit
 import mollu.archive.tactic.document.Member
 import mollu.archive.tactic.document.MemberSpec
 import mollu.archive.tactic.document.Party
@@ -64,12 +63,13 @@ class TacticJsonTest {
                 10001,
                 false,
                 MemberSpec(null, 5, 3, null, SkillLevels(5, 10, null, null), null, null, null, null),
+                null,
             ),
             party.members[0],
         )
-        assertEquals(Member(Slot.SPECIAL1, 20001, true, null), party.members[1])
+        assertEquals(Member(Slot.SPECIAL1, 20001, true, null, null), party.members[1])
         assertEquals(listOf(10001, 20001), party.startSkills)
-        assertEquals(StartHp(BigDecimal("6000"), HpUnit.MAN), party.startHp)
+        assertEquals(StartHp(BigDecimal("111"), BigDecimal("1000")), party.startHp)
 
         val first = assertIs<Step.Card>(party.steps[0])
         assertEquals("s1", first.id)
@@ -249,10 +249,16 @@ class TacticJsonTest {
             // FAIL_ON_NUMBERS_FOR_ENUMS
             Case("0 as a slot", doc(member(slot = "0")), INVALID, "$MEMBER_PATH/slot"),
             Case(
-                "1 as an HP unit",
-                doc(party(extra = ""","startHp":{"value":6000,"unit":1}""")),
+                "a text as the HP bars",
+                doc(party(extra = ""","startHp":{"bars":"6000"}""")),
                 INVALID,
-                "/parties/0/startHp/unit",
+                "/parties/0/startHp/bars",
+            ),
+            Case(
+                "1 as 퍼펙트 적용",
+                doc(member(extra = ""","perfect":1""")),
+                INVALID,
+                "$MEMBER_PATH/perfect",
             ),
             Case("0 as a content", create(content = "0"), INVALID, "/content", CreateTacticRequest::class.java),
             // STRICT_DUPLICATE_DETECTION
@@ -401,9 +407,9 @@ class TacticJsonTest {
             Case("an Int overflow", doc(member(studentId = "99999999999")), INVALID, "$MEMBER_PATH/studentId"),
             Case(
                 "an Int overflow outside the document",
-                save(doc(), extra = ""","clearTimeMs":3000000000"""),
+                save(doc(), extra = ""","seasonId":99999999999999999999"""),
                 INVALID,
-                "/tactic/clearTimeMs",
+                "/tactic/seasonId",
                 SaveTacticRequest::class.java,
             ),
             Case(
@@ -439,7 +445,7 @@ class TacticJsonTest {
     fun `unknown properties are rejected on every layer`(): List<DynamicTest> {
         val x = ""","extra":1"""
         return cases(
-            Case("document", """{"schemaVersion":1,"parties":[]$x}""", UNKNOWN_PROPERTY, "/extra"),
+            Case("document", """{"schemaVersion":2,"parties":[]$x}""", UNKNOWN_PROPERTY, "/extra"),
             Case("party", doc(party(extra = x)), UNKNOWN_PROPERTY, "/parties/0/extra"),
             Case("member", doc(member(extra = x)), UNKNOWN_PROPERTY, "$MEMBER_PATH/extra"),
             Case("spec", doc(member(extra = ""","spec":{"star":5$x}""")), UNKNOWN_PROPERTY, "$MEMBER_PATH/spec/extra"),
@@ -464,9 +470,15 @@ class TacticJsonTest {
             ),
             Case(
                 "start HP",
-                doc(party(extra = ""","startHp":{"value":1,"unit":"bar"$x}""")),
+                doc(party(extra = ""","startHp":{"bars":1$x}""")),
                 UNKNOWN_PROPERTY,
                 "/parties/0/startHp/extra",
+            ),
+            Case(
+                "the start HP of version 1",
+                doc(party(extra = ""","startHp":{"value":1,"unit":"bar"}""")),
+                UNKNOWN_PROPERTY,
+                "/parties/0/startHp/value",
             ),
             Case("card", doc(steps = card(extra = x)), UNKNOWN_PROPERTY, "$STEP_PATH/extra"),
             Case(
@@ -656,7 +668,7 @@ class TacticJsonTest {
     fun `null items are left out everywhere in the document`() {
         val document =
             TacticDocument(
-                1,
+                2,
                 listOf(
                     Party(
                         name = null,
@@ -677,8 +689,9 @@ class TacticJsonTest {
                                         bondRank = null,
                                         potential = Potential(null, null, null),
                                     ),
+                                    null,
                                 ),
-                                Member(Slot.SPECIAL1, 20001, false, null),
+                                Member(Slot.SPECIAL1, 20001, false, null, null),
                             ),
                         startSkills = emptyList(),
                         startHp = null,
@@ -732,7 +745,7 @@ class TacticJsonTest {
         assertTrue(tree["draftSavedAt"].isNull)
         assertEquals("private", tree["visibility"].stringValue())
         val tactic = tree["tactic"]
-        for (name in listOf("originalAuthor", "seasonId", "videoUrl", "score", "clearTimeMs")) {
+        for (name in listOf("seasonId", "videoUrl", "score", "clearTime")) {
             assertTrue(tactic.has(name) && tactic[name].isNull, name)
         }
         assertEquals("total_assault", tactic["content"].stringValue())
@@ -915,7 +928,7 @@ class TacticJsonTest {
             else -> emptyList()
         }
 
-    private fun emptyParty() = TacticDocument(1, listOf(Party(null, emptyList(), emptyList(), null, emptyList())))
+    private fun emptyParty() = TacticDocument(2, listOf(Party(null, emptyList(), emptyList(), null, emptyList())))
 
     private fun content() =
         TacticContent(
@@ -928,10 +941,9 @@ class TacticJsonTest {
             difficulty = Difficulty.INSANE,
             seasonId = null,
             videoUrl = null,
-            originalAuthor = null,
             score = null,
-            clearTimeMs = null,
-            document = TacticDocument(1, emptyList()),
+            clearTime = null,
+            document = TacticDocument(2, emptyList()),
         )
 
     private companion object {
@@ -970,7 +982,7 @@ class TacticJsonTest {
                     steps.isNotEmpty() -> party(steps = steps)
                     else -> partyOrMember
                 }
-            return """{"schemaVersion":1,"parties":[$party]}"""
+            return """{"schemaVersion":2,"parties":[$party]}"""
         }
 
         fun card(

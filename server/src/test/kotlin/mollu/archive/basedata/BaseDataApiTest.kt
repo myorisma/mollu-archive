@@ -9,7 +9,6 @@ import mollu.archive.tactic.GradeMatch
 import mollu.archive.tactic.TacticReason
 import mollu.archive.tactic.TacticSort
 import mollu.archive.tactic.Visibility
-import mollu.archive.tactic.document.HpUnit
 import mollu.archive.tactic.document.Slot
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -394,7 +393,6 @@ class BaseDataApiTest : BaseDataDbTest() {
                 // The tactic API's codes (plan step 6, sections 3 and 7).
                 listOf(
                     Slot.entries,
-                    HpUnit.entries,
                     Visibility.entries,
                     TacticReason.entries,
                     // The public list's parameters (plan step 11, sections 4 and 5).
