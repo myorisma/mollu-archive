@@ -437,6 +437,37 @@ internal class BaseDataTables(
             .fetch()
             .associate { it.value1()!! to it.value2()!! }
 
+    /** The face points of every boss row (spec 6.2, 11.1): banner x, y, then Insane x, y, each null without one. */
+    fun bossFacePoints(): Map<String, BossFacePoints> =
+        dsl
+            .select(BOSSES.KEY, BOSSES.BANNER_FACE_X, BOSSES.BANNER_FACE_Y, BOSSES.INSANE_FACE_X, BOSSES.INSANE_FACE_Y)
+            .from(BOSSES)
+            .fetch()
+            .associate { r ->
+                r.value1()!! to
+                    BossFacePoints(
+                        r.value2()?.toInt(),
+                        r.value3()?.toInt(),
+                        r.value4()?.toInt(),
+                        r.value5()?.toInt(),
+                    )
+            }
+
+    /** Writes one boss row's face points. Not `updated_at`: they are not data of the source. */
+    fun setBossFacePoints(
+        bossKey: String,
+        points: BossFacePoints,
+    ) {
+        dsl
+            .update(BOSSES)
+            .set(BOSSES.BANNER_FACE_X, points.bannerX?.toShort())
+            .set(BOSSES.BANNER_FACE_Y, points.bannerY?.toShort())
+            .set(BOSSES.INSANE_FACE_X, points.insaneX?.toShort())
+            .set(BOSSES.INSANE_FACE_Y, points.insaneY?.toShort())
+            .where(BOSSES.KEY.eq(bossKey))
+            .execute()
+    }
+
     fun bossKeys(): Set<String> =
         dsl
             .select(BOSSES.KEY)

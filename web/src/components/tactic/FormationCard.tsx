@@ -281,6 +281,32 @@ export function FormationCard({
   );
 }
 
+/**
+ * A card of the My tactics party preview (direction.md 5.8 "Party 1 preview"): the read screen's
+ * formation card as a picture only, with the glow of its place in the start order and the
+ * 조력자 badge, and no star, no role and no name lines. Its parent says the names.
+ */
+export function PreviewCard({
+  student,
+  assist,
+  pick,
+}: {
+  student: NamedStudent;
+  assist: boolean;
+  pick: number | null;
+}) {
+  return (
+    <div
+      className={['fcard', pickClass(pick)].filter(Boolean).join(' ')}
+      data-type={student.attackType ?? undefined}
+    >
+      <div className="fcard-press">
+        <CardFace student={student} over={assist ? <AssistBadge named={false} /> : undefined} />
+      </div>
+    </div>
+  );
+}
+
 /** The form mark's picture: the white plate, the yellow icon ground and "n번" (plan 3.2b). */
 export function FormPlate({ formNo }: { formNo: number | null }) {
   return (

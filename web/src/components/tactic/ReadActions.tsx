@@ -13,22 +13,43 @@ import {
   pressLike,
   type Reactions,
 } from '../../tactic/reactions';
-import { BookmarkIcon, HeartIcon, NewWindowIcon, PenIcon, ShareIcon } from '../icons';
+import { maskStyle, useIcons } from '../GameIcons';
+import { BookmarkIcon, HeartIcon, ShareIcon } from '../icons';
+import { PopupButton } from '../PopupButton';
 import { ShareDialog } from '../ShareDialog';
+import { usePicture } from '../StudentFace';
 import { LoginDialog } from './LoginDialog';
 
 /** The popup window's address (plan step 11, section 7.1). */
 export const popupPath = (publicId: string) => `/tactics/${encodeURIComponent(publicId)}/popup`;
 
 /** The popup's features: a narrow window, as the editor's preview (plan step 8, 4.12-9). */
-const POPUP_WINDOW = 'popup,width=520,height=800';
+export const POPUP_WINDOW = 'popup,width=520,height=800';
+
+/**
+ * The author's "편집" (direction.md 5.2 "White secondary button", 5.10): a link to the editor drawn
+ * as the game's white secondary button, small (44px), bright in both themes. The game's pattern
+ * lies over its right part (`GET /icons` button.subPattern); without it one deeper CSS facet does.
+ */
+export function EditLink({ publicId }: { publicId: string }) {
+  const pattern = usePicture(useIcons()?.button?.subPattern);
+  return (
+    <a
+      className={pattern ? 'ig-sub is-small has-art' : 'ig-sub is-small'}
+      style={pattern ? maskStyle(pattern) : undefined}
+      href={`/tactics/${encodeURIComponent(publicId)}/edit`}
+    >
+      편집
+    </a>
+  );
+}
 
 type Press = keyof typeof LOGIN_FOR;
 
 /**
  * The read screen's button row (direction.md 5.10 "읽기 화면 버튼 줄"; plan step 11, section 6):
  * "복제해서 쓰기", the bookmark, the like with its count and the popup window, and for the author a
- * second line with "공유" and "고치기". The like and the bookmark change at the press and go back
+ * second line with "공유" and "편집". The like and the bookmark change at the press and go back
  * when it fails. A visitor's press, and a press after the session ended, open the login window.
  */
 export function ReadActions({
@@ -192,10 +213,7 @@ export function ReadActions({
           <HeartIcon on={liked} />
           좋아요 <span className="react-count">{likeCount}</span>
         </button>
-        <button type="button" className="tool-button" onClick={openPopup}>
-          <NewWindowIcon />
-          팝업 창으로 보기<span className="visually-hidden"> (새 창에서 열림)</span>
-        </button>
+        <PopupButton word="팝업 창으로 보기" onClick={openPopup} />
       </div>
       {read.mine && (
         <div className="read-actions-own">
@@ -213,10 +231,7 @@ export function ReadActions({
             <ShareIcon />
             공유
           </button>
-          <a className="tool-button" href={`/tactics/${encodeURIComponent(publicId)}/edit`}>
-            <PenIcon />
-            고치기
-          </a>
+          <EditLink publicId={publicId} />
         </div>
       )}
       {failure && (

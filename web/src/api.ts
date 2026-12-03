@@ -62,6 +62,7 @@ export type TacticListCard = components['schemas']['TacticListCard'];
 export type TacticListMember = components['schemas']['TacticListMember'];
 export type MyTacticList = components['schemas']['MyTacticListResponse'];
 export type MyTacticItem = components['schemas']['MyTacticItem'];
+export type MyTacticPreview = components['schemas']['MyTacticPreview'];
 export type GimmickList = components['schemas']['GimmickListResponse'];
 /** A palette entry: a gimmick of the list, switched-off ones too (spec 8). */
 export type Gimmick = components['schemas']['GimmickResponse'];

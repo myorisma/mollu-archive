@@ -29,6 +29,21 @@ export const DIFFICULTY_LABELS: Record<TacticContent['difficulty'], string> = {
   lunatic: '루나틱',
 };
 
+/**
+ * The difficulty as the game's difficulty card writes it, one English word (direction.md 5.8 "내
+ * 택틱" v7). Drawn only; a screen reader hears [DIFFICULTY_LABELS] (spec 14).
+ */
+export const DIFFICULTY_GAME_WORDS: Record<TacticContent['difficulty'], string> = {
+  normal: 'NORMAL',
+  hard: 'HARD',
+  very_hard: 'VERYHARD',
+  hardcore: 'HARDCORE',
+  extreme: 'EXTREME',
+  insane: 'INSANE',
+  torment: 'TORMENT',
+  lunatic: 'LUNATIC',
+};
+
 /** Who may read a tactic (spec 6.6): only its writer, anyone with the link, or anyone. */
 export const VISIBILITY_LABELS: Record<Visibility, string> = {
   private: '비공개',

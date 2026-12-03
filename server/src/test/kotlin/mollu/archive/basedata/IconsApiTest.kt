@@ -46,7 +46,21 @@ class IconsApiTest : BaseDataDbTest() {
             jsonPath("$.card.digits") { value("/images/ui/sprite/card-digits-0123456789ab.png") }
             jsonPath("$.card.ground") { value("/images/ui/sprite/card-ground-0123456789ab.png") }
             jsonPath("$.common.undo") { value("/images/ui/sprite/undo-0123456789ab.png") }
+            jsonPath("$.button.subPattern") { value("/images/ui/sprite/btn-sub-pattern-0123456789ab.png") }
         }
+    }
+
+    @Test
+    fun `the white secondary button's pattern is a sprite of its own, taken down alone`() {
+        dsl.execute("update ui_icons set taken_down = true where kind = 'sprite' and code = 'btn-sub-pattern'")
+
+        mockMvc.get("/api/v1/icons").andExpect {
+            status { isOk() }
+            jsonPath("$.button.subPattern") { value(null as Any?) }
+            jsonPath("$.card.ground") { value("/images/ui/sprite/card-ground-0123456789ab.png") }
+        }
+        dsl.execute("update ui_icons set taken_down = false, storage_key = null where code = 'btn-sub-pattern'")
+        mockMvc.get("/api/v1/icons").andExpect { jsonPath("$.button.subPattern") { value(null as Any?) } }
     }
 
     @Test

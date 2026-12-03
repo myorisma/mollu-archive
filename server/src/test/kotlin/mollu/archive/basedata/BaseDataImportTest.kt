@@ -534,6 +534,7 @@ class BaseDataImportTest : BaseDataDbTest() {
                     gimmicks,
                     StudentAliasFileContent.EMPTY,
                     emptyList(),
+                    emptyList(),
                     now,
                 ).execute()
                 assertEquals(20, dsl.fetchCount(STUDENTS), "written inside the transaction")

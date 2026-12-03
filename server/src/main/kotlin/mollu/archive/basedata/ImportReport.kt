@@ -139,6 +139,15 @@ data class GimmickCounts(
 )
 
 /**
+ * What the run did with the face points of the boss pictures (spec 6.2, 11.1): boss rows whose
+ * points the file [changed] or left [unchanged]. Kept apart from the five counts, as [GimmickCounts].
+ */
+data class BossArtCounts(
+    val changed: Int = 0,
+    val unchanged: Int = 0,
+)
+
+/**
  * What the run did with the EX step tags (spec 6.2): kept apart from the five counts, as
  * [GimmickCounts]. [seeded] blank tags came from SchaleDB; the rest is the file, one count per
  * entry: [added] as a new tag, [filled] into a seeded blank tag, [switchedOff] a seeded blank tag,
@@ -163,6 +172,8 @@ data class ImportDetails(
     /** Counts by [BaseDataEntity] code, in import order (jsonb does not keep the order). */
     val entities: Map<String, ImportCounts>,
     val gimmicks: GimmickCounts,
+    /** The face points of the boss pictures ([BossArtFile]). */
+    val bossArt: BossArtCounts = BossArtCounts(),
     val exTags: ExTagCounts,
     /** How the global seasons were paired with the Japanese ones ([SeasonPairing]). */
     val seasonPairs: SeasonPairCounts,
@@ -194,6 +205,7 @@ class ImportReport {
     private val warnings = mutableListOf<ImportWarning>()
     private val skippedFileCorrections = mutableListOf<CorrectionRef>()
     private var gimmickCounts = GimmickCounts()
+    private var bossArtCounts = BossArtCounts()
     private var exTagCounts = ExTagCounts()
     private var seasonPairCounts = SeasonPairCounts()
     private var scheduleDetails = ScheduleImportDetails.NONE
@@ -278,6 +290,10 @@ class ImportReport {
         gimmickCounts = counts
     }
 
+    fun bossArt(counts: BossArtCounts) {
+        bossArtCounts = counts
+    }
+
     fun exTags(counts: ExTagCounts) {
         exTagCounts = counts
     }
@@ -308,6 +324,7 @@ class ImportReport {
         return ImportDetails(
             entities = counts.mapKeys { it.key.code },
             gimmicks = gimmickCounts,
+            bossArt = bossArtCounts,
             exTags = exTagCounts,
             seasonPairs = seasonPairCounts,
             added = capped("added", added),

@@ -67,7 +67,7 @@ data class TacticListResponse(
 data class TacticListItem(
     val publicId: String,
     val title: String,
-    val boss: MyTacticBoss,
+    val boss: TacticListBoss,
     val content: Content,
     val difficulty: Difficulty,
     val terrain: Terrain,
@@ -88,6 +88,12 @@ data class TacticListItem(
     val gimmicks: List<TacticGimmick>,
     /** The EX step tags [firstCard]'s `ex` blocks name, switched-off ones included. */
     val exTags: List<StudentExTag>,
+)
+
+/** The tactic's boss on a summary card: the key and the name only. */
+data class TacticListBoss(
+    val key: String,
+    val name: String,
 )
 
 /** A party member without the spec, which the card does not draw. */
@@ -204,7 +210,7 @@ object TacticListItems {
             return TacticListItem(
                 publicId = record.get(TACTICS.PUBLIC_ID)!!,
                 title = record.get(TACTICS.TITLE)!!,
-                boss = MyTacticBoss(record.get(TACTICS.BOSS_KEY)!!, record.get(BOSSES.NAME)!!),
+                boss = TacticListBoss(record.get(TACTICS.BOSS_KEY)!!, record.get(BOSSES.NAME)!!),
                 content = code(record.get(TACTICS.CONTENT)) { Content.fromCode(it) },
                 difficulty = code(record.get(TACTICS.DIFFICULTY)) { Difficulty.fromCode(it) },
                 terrain = code(record.get(TACTICS.TERRAIN)) { Terrain.fromCode(it) },

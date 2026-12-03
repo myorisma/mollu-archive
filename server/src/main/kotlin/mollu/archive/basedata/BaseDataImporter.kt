@@ -87,11 +87,13 @@ class BaseDataImporter(
                     GimmickFile.read(properties.gimmicks),
                     StudentAliasFile.read(properties.studentAliases),
                     ExTagFile.read(properties.exTags),
+                    BossArtFile.read(properties.bossArt),
                 )
             } catch (e: RuntimeException) {
                 return fail(runId, null, e)
             }
         val (data, fileCorrections, fileGimmicks, fileAliases, fileExTags) = fetched
+        val fileBossArt = fetched.bossArt
 
         // T2: the base data.
         var releasedGlobalBefore: Map<Int, Boolean>? = null
@@ -111,6 +113,7 @@ class BaseDataImporter(
                             fileGimmicks,
                             fileAliases,
                             fileExTags,
+                            fileBossArt,
                             now,
                         )
                     run.execute()
@@ -393,6 +396,7 @@ class BaseDataImporter(
             this is GimmickFileException ||
             this is StudentAliasFileException ||
             this is ExTagFileException ||
+            this is BossArtFileException ||
             this is SeasonPairingException ||
             this is ImportAbortedException
 
@@ -412,6 +416,7 @@ class BaseDataImporter(
         val gimmicks: List<FileGimmick>,
         val aliases: StudentAliasFileContent,
         val exTags: List<FileExTag>,
+        val bossArt: List<FileBossFacePoint>,
     )
 
     companion object {

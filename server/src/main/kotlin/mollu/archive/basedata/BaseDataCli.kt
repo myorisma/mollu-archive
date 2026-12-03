@@ -1,8 +1,10 @@
 package mollu.archive.basedata
 
 import mollu.archive.MolluArchiveApplication
+import mollu.archive.assets.BossArtKind
 import mollu.archive.assets.ClassImageUpload
 import mollu.archive.assets.UiIconKind
+import mollu.archive.basedata.images.BossArtFiller
 import mollu.archive.basedata.images.BossBannerFiller
 import mollu.archive.basedata.images.ClassImageFiller
 import mollu.archive.basedata.images.StudentArtCopier
@@ -48,6 +50,19 @@ enum class BaseDataCommand(
      * 11e, spec 11.1). Sends no request. Run after the import.
      */
     FILL_BOSS_BANNERS("fill-boss-banners"),
+
+    /**
+     * Records the bosses' Insane illustrations that a person uploaded from a local folder into
+     * `bosses` (spec 11.1, the My tactics card). Sends no request. Run after the import.
+     */
+    FILL_BOSS_INSANE("fill-boss-insane"),
+
+    /**
+     * Records the bosses' lobby backgrounds by terrain that a person uploaded from a local folder
+     * into `boss_lobby_backgrounds` (spec 11.1, the My tactics card). Sends no request. Run after the
+     * import.
+     */
+    FILL_BOSS_LOBBY_BG("fill-boss-lobby-bg"),
 }
 
 /**
@@ -107,6 +122,14 @@ object BaseDataCli {
 
                 BaseDataCommand.FILL_BOSS_BANNERS -> {
                     it.getBean(BossBannerFiller::class.java).run().exitCode
+                }
+
+                BaseDataCommand.FILL_BOSS_INSANE -> {
+                    it.getBean(BossArtFiller::class.java).run(BossArtKind.INSANE).exitCode
+                }
+
+                BaseDataCommand.FILL_BOSS_LOBBY_BG -> {
+                    it.getBean(BossArtFiller::class.java).run(BossArtKind.LOBBY_BG).exitCode
                 }
             }
         }
