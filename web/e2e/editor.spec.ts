@@ -94,7 +94,7 @@ async function makeOnNewScreen(page: Page, videoUrl?: string): Promise<string> {
   await pick('지형', '시가지');
   await pick('난이도', '인세인');
   if (videoUrl) await page.getByRole('textbox', { name: /참고 영상/ }).fill(videoUrl);
-  await page.getByRole('button', { name: '만들기' }).click();
+  await page.getByRole('button', { name: '파티 편성으로' }).click();
   await expect(titleBox(page)).toBeVisible();
   const match = /^\/tactics\/([A-Za-z0-9_-]{22})\/edit$/.exec(new URL(page.url()).pathname);
   if (!match) throw new Error(`not an editor address: ${page.url()}`);
@@ -519,6 +519,21 @@ const leaveByScript = (page: Page, how: 'reload' | 'back') => () =>
 // move inside one page load is the router's (`useBlocker`, the site's own window); a link of the
 // sidebar, the header or the footer, a reload, and back to another page load are the browser's
 // (`beforeunload`).
+test('the 보스 정보 screen saves the tactic under the typed name', async ({ page }) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  await startWriting(page);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('택틱');
+  await expect(page.getByRole('heading', { level: 2, name: '보스 정보' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: '보스' })).toContainText('보스 선택');
+  const create = page.getByRole('button', { name: '파티 편성으로' });
+  await expect(create).toHaveAccessibleDescription(/택틱이 비공개로 바로 저장됩니다/);
+
+  await page.getByRole('textbox', { name: /택틱 이름/ }).fill('비나 4006+ 택틱');
+  const publicId = await makeOnNewScreen(page);
+  await expect(titleBox(page)).toHaveValue('비나 4006+ 택틱');
+  expect((await storedTactic(publicId)).title).toBe('비나 4006+ 택틱');
+});
+
 test('leaving with edits not saved asks first', async ({ page }) => {
   test.setTimeout(90_000);
   await signUp(page, MEMBER_SUBJECT, '작성자');
@@ -577,7 +592,7 @@ test('leaving with edits not saved asks first', async ({ page }) => {
   await expect(appQuestion).toContainText(/임시저장본\(\d\d:\d\d\)은 남아/);
   await appQuestion.getByRole('button', { name: '떠나기' }).click();
   await expect(page).toHaveURL('/tactics/new');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('새 택틱');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('택틱');
   expect((await storedTactic(publicId)).title).toBe('시험 보스 택틱');
 
   // An editor opened by its address opens the draft: there are edits not saved, and back goes to
@@ -731,7 +746,7 @@ for (const theme of ['light', 'dark'] as const) {
     for (const width of widths) await expectFits(page, width, 'my tactics');
 
     await page.goto('/tactics/new');
-    await expect(page.getByRole('button', { name: '만들기' })).toBeVisible();
+    await expect(page.getByRole('button', { name: '파티 편성으로' })).toBeVisible();
     await pickBoss(page, READ_BOSS.name);
     await opensIn(page);
     for (const width of widths) await expectFits(page, width, 'new tactic');

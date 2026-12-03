@@ -455,7 +455,7 @@ test("the editor's screens", async ({ context }, testInfo) => {
       await shoot(page, variant, 'member-my-tactics-empty', testInfo);
       await page.goto('/tactics/new');
       await waitForScreen(page, 'member');
-      await expect(page.getByRole('button', { name: '만들기' })).toBeVisible();
+      await expect(page.getByRole('button', { name: '파티 편성으로' })).toBeVisible();
       await shoot(page, variant, 'member-new-tactic', testInfo);
       await pickBoss(page, READ_BOSS.name);
       await shoot(page, variant, 'member-new-tactic-boss', testInfo);

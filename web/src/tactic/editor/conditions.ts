@@ -12,13 +12,11 @@ export type ConditionsDraft = Partial<BossConditions>;
 export const DIFFICULTIES = Object.keys(DIFFICULTY_LABELS) as Difficulty[];
 export const TERRAINS = Object.keys(TERRAIN_LABELS) as Terrain[];
 export const CONTENTS: readonly Content[] = ['total_assault', 'grand_assault'];
-export const ARMOR_TYPES: readonly ArmorType[] = [
-  'light',
-  'heavy',
-  'special',
-  'elastic',
-  'composite',
-];
+/**
+ * The grand assault's type choices: the four attack types. "복합장갑" is a defense attribute, not one
+ * of them, so it is no choice (spec 4.1, 2026-12-03); its label stays for the screens that show it.
+ */
+export const ARMOR_TYPES: readonly ArmorType[] = ['light', 'heavy', 'special', 'elastic'];
 
 const rank = (difficulty: Difficulty) => DIFFICULTIES.indexOf(difficulty);
 
