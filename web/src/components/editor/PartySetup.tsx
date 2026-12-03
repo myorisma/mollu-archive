@@ -19,10 +19,11 @@ import { RoleName } from '../GameIcons';
 import { FormationCard, FormPlate, pickText } from '../tactic/FormationCard';
 import { errorsAt, FieldErrors, useEditor } from './EditorContext';
 import { GrowthTable, UNDO_MS } from './GrowthTable';
-import { SkillRow } from './SkillRow';
+import { SkillRow, skillToggleFocus } from './SkillRow';
 import {
   addSearchFocus,
   nextEmpty,
+  SLOTS,
   SPECIALS,
   STRIKERS,
   StudentAddPanel,
@@ -37,9 +38,6 @@ export const slotFocus = (party: number, slot: Slot) => `slot-${party}-${slot}`;
 /** The data-focus key of a member's form button. */
 export const formFocus = (party: number, slot: Slot) => `form-${party}-${slot}`;
 
-/** The data-focus key of the start-skill mode's toggle. */
-export const skillToggleFocus = (party: number) => `skill-toggle-${party}`;
-
 /**
  * The student add panel while it is open (plan 3.2c): the [target] slot, the slot it was opened
  * from, the last slot a student went in, and its status line.
@@ -51,10 +49,11 @@ type Removed = { member: Member; startSkills: readonly number[]; label: string }
 
 /**
  * One party's setup (plan 3.2b, 3.2c, 3.4b; direction.md 5.8 "파티 판", "편성 카드"): its name,
- * the striker and special lines of formation cards, the student add panel under them, the
- * "선택된 스킬 카드" row with the start-skill mode's toggle, and the start health. An empty slot
- * ("EMPTY") opens the add panel with that slot as its target; the panel puts students in one after
+ * the striker and special lines of formation cards, the "학생 편성" panel under them, the
+ * "시작 스킬 순서" row with the start-skill mode's toggle, and the start health. An empty slot
+ * ("EMPTY") opens the panel with that slot as its target; the panel puts students in one after
  * another, the assist too (Shift+Enter), and leaves out the students the rules would refuse there.
+ * It never opens by itself, and it closes whenever every slot is filled (direction.md 27).
  * Pressing a card takes the student out, with "되돌리기" for a while; with the mode on it picks the
  * student for the start skills instead. A broken rule shows under its line. With [growth], the
  * party's growth table comes last (direction.md 5.8 "성장 표"), where the specs are typed and their
@@ -94,6 +93,9 @@ export function PartySetup({
 
   if (party === undefined) return null;
   const noMembers = party.members.length === 0;
+  const full = SLOTS.every((slot) => party.members.some((member) => member.slot === slot));
+  // Every slot filled, by a pick or by "되돌리기": the panel closes (direction.md 27).
+  if (full && adding !== null) setAdding(null);
 
   const errorsOf = (matches: (field: EditorField) => boolean) => errorsAt(errors, matches);
   const inLine = (field: EditorField, slots: readonly Slot[]) =>
@@ -185,7 +187,10 @@ export function PartySetup({
     const { member, startSkills, label } = removed;
     edit((now) => restoreMember(now, index, member, startSkills));
     setRemoved(null);
-    setSaid(`${objectOf(label)} 되돌렸습니다.`);
+    const filled = party?.members.length ?? 0;
+    // The panel, if open, closes on the render after this one; the focus goes to the card.
+    const all = adding !== null && filled + 1 >= SLOTS.length ? ' 여섯 자리가 다 찼습니다.' : '';
+    setSaid(`${objectOf(label)} 되돌렸습니다.${all}`);
     focusLater(slotFocus(index, member.slot));
   }
 
@@ -413,12 +418,16 @@ export function PartySetup({
           >
             <StartSkillIcon />
           </button>
-          <p id={bandId} className="skill-band">
-            <span>
-              {picks ? '시작 스킬 고르는 중' : '선택된 스킬 카드'} · {party.startSkills.length}/
+          <div className="skill-band">
+            {/* A pointer at the toggle; its name and pressed state already say this (H1). */}
+            <span className="skill-band-tag" aria-hidden="true">
+              ← 시작 스킬 편집 모드 {picks ? '이탈' : '진입'}
+            </span>
+            <span id={bandId} className="skill-band-label">
+              {picks ? '시작 스킬 순서 지정 중' : '시작 스킬 순서'} · {party.startSkills.length}/
               {TACTIC_LIMITS.START_SKILLS}
             </span>
-          </p>
+          </div>
         </div>
         {noMembers ? (
           <p id={noMembersId} className="choice-why start-why">
@@ -427,7 +436,7 @@ export function PartySetup({
         ) : (
           picks && (
             <p className="skill-hint">
-              위 카드를 누르면 시작 스킬로 고르고, 다시 누르면 뺍니다. Esc나 단추로 끕니다.
+              위 카드를 누르면 시작 스킬로 고르고, 다시 누르면 뺍니다. Esc나 버튼으로 끕니다.
             </p>
           )
         )}

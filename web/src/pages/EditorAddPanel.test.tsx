@@ -55,7 +55,7 @@ const shownParty = () => {
   if (!panel) throw new Error('no party shown');
   return within(panel);
 };
-const panel = (root = shownParty()) => root.getByRole('region', { name: '학생 넣기' });
+const panel = (root = shownParty()) => root.getByRole('region', { name: '학생 편성' });
 const box = (region: HTMLElement) =>
   within(region).getByRole('combobox', { name: '이름으로 찾기' });
 /** The target as the head reads it: "스트라이커 2번". */
@@ -82,7 +82,10 @@ describe('the student add panel', () => {
   it('opens once, takes six students by Enter, then closes on the last card', async () => {
     editServer();
     await openEditor();
-    const dialog = await screen.findByRole('dialog', { name: '파티1 편성' });
+    // Nothing opens by itself on first entry (direction.md 27).
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('region', { name: '학생 편성' })).toBeNull();
+    const dialog = document.querySelector<HTMLElement>('.party-panel:not([hidden])') as HTMLElement;
     fireEvent.click(
       within(dialog).getByRole('button', { name: 'EMPTY, 스트라이커 1번 빈 자리 고르기' }),
     );
@@ -91,7 +94,7 @@ describe('the student add panel', () => {
     expect(region.tagName).toBe('SECTION');
     await waitFor(() => expect(document.activeElement).toBe(box(region)));
     expect(where(region)).toBe('스트라이커 1번');
-    expect(region.querySelector('.add-title')?.textContent).toContain('학생 넣기');
+    expect(region.querySelector('.add-title')?.textContent).toContain('학생 편성 · 지금 자리');
     expect(dialog.querySelector('.fcard-empty.is-target')?.getAttribute('aria-label')).toBe(
       'EMPTY, 스트라이커 1번 빈 자리 고르기',
     );
@@ -126,7 +129,7 @@ describe('the student add panel', () => {
     press(region, 'Enter');
 
     // Full: the panel closes and the focus goes to the last card.
-    expect(within(dialog).queryByRole('region', { name: '학생 넣기' })).toBeNull();
+    expect(within(dialog).queryByRole('region', { name: '학생 편성' })).toBeNull();
     expect(dialog.querySelector('.party-status')?.textContent).toBe(
       '시험학생삼을 스페셜 2번에 편성했습니다. 여섯 자리가 다 찼습니다.',
     );
@@ -257,7 +260,7 @@ describe('the student add panel', () => {
     );
     expect(shownParty().queryByRole('button', { name: '시험학생일 빼기' })).toBeNull();
     const skills = shownParty()
-      .getByRole('list', { name: /^선택된 스킬 카드/ })
+      .getByRole('list', { name: /^시작 스킬 순서/ })
       .querySelectorAll('[aria-label^="시작 스킬"]');
     expect([...skills].map((each) => each.getAttribute('aria-label'))).toEqual([
       '시작 스킬 1번 시험학생이(수영복)',
@@ -273,14 +276,42 @@ describe('the student add panel', () => {
     });
     fireEvent.click(empty);
     fireEvent.keyDown(box(panel()), { key: 'Escape' });
-    expect(shownParty().queryByRole('region', { name: '학생 넣기' })).toBeNull();
+    expect(shownParty().queryByRole('region', { name: '학생 편성' })).toBeNull();
     await waitFor(() => expect(document.activeElement).toBe(empty));
 
     fireEvent.click(empty);
     type(panel(), '시험학생사');
     press(panel(), 'Enter');
     fireEvent.click(within(panel()).getByRole('button', { name: '닫기' }));
-    expect(shownParty().queryByRole('region', { name: '학생 넣기' })).toBeNull();
+    expect(shownParty().queryByRole('region', { name: '학생 편성' })).toBeNull();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        shownParty().getByRole('button', { name: '시험학생사 빼기' }),
+      ),
+    );
+  });
+
+  it('closes when "되돌리기" fills the last slot, the focus on the card put back', async () => {
+    const full = structuredClone(EXAMPLE);
+    full.parties[0].members.push(
+      { slot: 'striker2', studentId: 10004, assist: false },
+      { slot: 'striker3', studentId: 10005, assist: false },
+      { slot: 'striker4', studentId: 10006, assist: false },
+      { slot: 'special2', studentId: 20002, assist: false },
+    );
+    serve(full);
+    await openEditor();
+    fireEvent.click(shownParty().getByRole('button', { name: '시험학생사 빼기' }));
+    fireEvent.click(
+      shownParty().getByRole('button', { name: 'EMPTY, 스트라이커 2번 빈 자리 고르기' }),
+    );
+    expect(where(panel())).toBe('스트라이커 2번');
+
+    fireEvent.click(shownParty().getByRole('button', { name: '되돌리기' }));
+    expect(shownParty().queryByRole('region', { name: '학생 편성' })).toBeNull();
+    expect(document.querySelector('.party-panel:not([hidden]) .party-status')?.textContent).toBe(
+      '시험학생사를 되돌렸습니다. 여섯 자리가 다 찼습니다.',
+    );
     await waitFor(() =>
       expect(document.activeElement).toBe(
         shownParty().getByRole('button', { name: '시험학생사 빼기' }),

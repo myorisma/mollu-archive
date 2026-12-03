@@ -11,7 +11,7 @@ import {
 import { READ_EDITOR_BASICS_ID, READ_STUDENTS, readPath } from './tactics';
 
 // The party board's formation cards (plan 3.2b, 3.4b; direction.md 5.8 "편성 카드"): a card pressed
-// leaves and comes back, the start-skill mode picks, the "선택된 스킬 카드" row reorders, and the
+// leaves and comes back, the start-skill mode picks, the "시작 스킬 순서" row reorders, and the
 // read screen draws the same cards and row. axe on the editor with the mode off and on, and on the
 // read screen.
 //
@@ -102,7 +102,8 @@ async function clipOf(page: Page, selectors: string[]) {
  */
 async function drag(page: Page, from: number, to: number) {
   const items = board(page).locator('.skill-row > li.skill-item');
-  await items.nth(from).scrollIntoViewIfNeeded();
+  // In the middle of the window: near an edge the library scrolls the page under the pointer.
+  await items.nth(from).evaluate((item) => item.scrollIntoView({ block: 'center' }));
   const start = await items.nth(from).boundingBox();
   const end = await items.nth(to).boundingBox();
   if (!start || !end) throw new Error('not drawn');
@@ -162,7 +163,7 @@ test('a pressed card leaves with its start skill and comes back', async ({ page,
   await expect(skillNames(page)).toHaveCount(2);
 });
 
-test('the mode picks three, and the row reorders by drag and by keys', async ({
+test('the mode picks three, the row reorders by drag, and a press takes one out', async ({
   page,
   context,
 }, testInfo) => {
@@ -179,7 +180,8 @@ test('the mode picks three, and the row reorders by drag and by keys', async ({
     await page.getByRole('button', { name: `${name(id)} 시작 스킬` }).click();
   }
   await expect(status(page)).toHaveText(`${name(20001)}: 시작 스킬 3번.`);
-  await expect(page.getByText('시작 스킬 고르는 중 · 3/5')).toBeVisible();
+  await expect(page.getByText('시작 스킬 순서 지정 중 · 3/5')).toBeVisible();
+  await expect(page.getByText('← 시작 스킬 편집 모드 이탈')).toBeVisible();
   const first = page.getByRole('button', { name: `${name(10001)} 시작 스킬` });
   await expect(first).toHaveAttribute('aria-pressed', 'true');
   await expect(first).toHaveAccessibleDescription(/1번째, 시작할 때 손에/);
@@ -190,6 +192,11 @@ test('the mode picks three, and the row reorders by drag and by keys', async ({
   await first.focus();
   await page.keyboard.press('Escape');
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByText('시작 스킬 순서 · 3/5')).toBeVisible();
+  // The band is as tall as the toggle (direction.md 27 "시작 스킬 band and hint").
+  const band = await board(page).locator('.skill-band').boundingBox();
+  const square = await toggle.boundingBox();
+  expect(band?.height).toBeCloseTo(square?.height ?? 0, 0);
 
   const order = () =>
     skillNames(page).evaluateAll((cards) => cards.map((card) => card.getAttribute('aria-label')));
@@ -207,11 +214,30 @@ test('the mode picks three, and the row reorders by drag and by keys', async ({
       `시작 스킬 2번 ${name(20001)}`,
       `시작 스킬 3번 ${name(10001)}`,
     ]);
-  // ← on the last moves it one place to the front, and the focus stays on it.
+  await expect(status(page)).toHaveText(`${name(10001)}을 3번으로 옮겼습니다.`);
+  // No lift and no ←→ (direction.md 27 "Start order row"): the arrows change nothing.
   await skillNames(page).nth(2).focus();
   await page.keyboard.press('ArrowLeft');
-  await expect(page.getByRole('button', { name: `시작 스킬 2번 ${name(10001)}` })).toBeFocused();
-  await expect(status(page)).toHaveText(`${name(10001)}을 2번으로 옮겼습니다.`);
+  await expect(skillNames(page).nth(2)).toBeFocused();
+  await expect(skillNames(page).nth(2)).not.toHaveAttribute('aria-pressed');
+  await expect
+    .poll(order)
+    .toEqual([
+      `시작 스킬 1번 ${name(9001)}`,
+      `시작 스킬 2번 ${name(20001)}`,
+      `시작 스킬 3번 ${name(10001)}`,
+    ]);
+  await expect(board(page).locator('.skill-hint')).toHaveCount(0);
+  // Enter takes the focused card out; the focus goes to the one before, as none comes after.
+  await page.keyboard.press('Enter');
+  await expect(status(page)).toHaveText(`${name(10001)}을 시작 스킬에서 뺐습니다.`);
+  await expect.poll(order).toEqual([`시작 스킬 1번 ${name(9001)}`, `시작 스킬 2번 ${name(20001)}`]);
+  await expect(skillNames(page).nth(1)).toBeFocused();
+  // A press takes one out too; the member stays on the board.
+  await skillNames(page).first().click();
+  await expect.poll(order).toEqual([`시작 스킬 1번 ${name(20001)}`]);
+  await expect(page.getByRole('button', { name: `${name(9001)} 빼기` })).toBeVisible();
+  await expect(page.getByRole('button', { name: '앞으로' })).toHaveCount(0);
 });
 
 test('the read screen draws the cards, the form mark and the selected skill row', async ({
@@ -342,4 +368,97 @@ test('the add panel puts students in by keyboard, and stays under the party on a
     }
     await setTheme(page, false);
   }
+});
+
+/** A full party, its assist a striker with a face. */
+const FULL = {
+  schemaVersion: 2,
+  parties: [
+    {
+      members: [
+        { slot: 'striker1', studentId: 10001, assist: false },
+        { slot: 'striker2', studentId: 9001, assist: false },
+        { slot: 'striker3', studentId: 10002, assist: false },
+        { slot: 'striker4', studentId: 10004, assist: true },
+        { slot: 'special1', studentId: 20001, assist: false },
+        { slot: 'special2', studentId: 20002, assist: false },
+      ],
+      startSkills: [10001, 20001],
+      steps: [],
+    },
+  ],
+};
+
+// direction.md 27: the card at 80%, the assist badge hung over its top, and the 학생 편성 panel
+// that closes by itself when "되돌리기" fills the last slot.
+test('the cards are at 80%, the assist badge hangs, and a full party closes the panel', async ({
+  page,
+  context,
+}, testInfo) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page, { document: FULL });
+  await openEditor(page, publicId);
+  await expect(addPanel(page)).toHaveCount(0);
+
+  // 94 by 88 at 1280 (5.9rem by 5.5rem); the transform leans it, the box keeps its size.
+  const size = await board(page)
+    .locator('.fcard-card')
+    .first()
+    .evaluate((card) => [(card as HTMLElement).offsetWidth, (card as HTMLElement).offsetHeight]);
+  expect(size[0]).toBeCloseTo(94.4, 0);
+  expect(size[1]).toBeCloseTo(88, 0);
+
+  // The badge pokes above the card top, and nothing on the way up to the board clips it.
+  const assisted = board(page).locator('.fcard:has(.fcard-assist)');
+  const badge = await assisted.locator('.fcard-assist').boundingBox();
+  const card = await assisted.locator('.fcard-card').boundingBox();
+  if (!badge || !card) throw new Error('not drawn');
+  expect(badge.y).toBeLessThan(card.y);
+  expect(badge.y).toBeGreaterThan(card.y - 4);
+  const clipped = await assisted.locator('.fcard-assist').evaluate((element) => {
+    const found: string[] = [];
+    for (let at = element.parentElement; at && !at.matches('.party-setup'); at = at.parentElement) {
+      const style = getComputedStyle(at);
+      if (style.overflowX !== 'visible' || style.overflowY !== 'visible') found.push(at.className);
+    }
+    return found;
+  });
+  expect(clipped).toEqual([]);
+  // The focus ring still goes round the card.
+  const hit = assisted.locator('.fcard-hit');
+  await hit.focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(hit).toBeFocused();
+  await expect(assisted.locator('.fcard-card')).toHaveCSS('outline-style', 'solid');
+  if (SHOTS) {
+    for (const dark of [false, true]) {
+      await setTheme(page, dark);
+      for (const width of [1280, 390]) {
+        await page.setViewportSize({ width, height: 900 });
+        await board(page).locator('.fboard').scrollIntoViewIfNeeded();
+        await page.screenshot({
+          path: testInfo.outputPath(
+            `${testInfo.project.name}-${dark ? 'dark' : 'light'}-card-assist-zoom-${width}.png`,
+          ),
+          fullPage: true,
+          clip: await clipOf(page, ['.party-panel:not([hidden]) .fboard']),
+          animations: 'disabled',
+        });
+      }
+    }
+    await setTheme(page, false);
+    await page.setViewportSize({ width: 1280, height: 800 });
+  }
+  expect(await seriousViolations(page), 'the full party').toEqual([]);
+
+  // Out, the panel opened on its slot, then "되돌리기": the panel closes, the focus on the card.
+  await page.getByRole('button', { name: `${name(9001)} 빼기` }).click();
+  await board(page).getByRole('button', { name: 'EMPTY, 스트라이커 2번 빈 자리 고르기' }).click();
+  await expect(addPanel(page)).toBeVisible();
+  await expect(addPanel(page).locator('.add-title')).toContainText('학생 편성 · 지금 자리');
+  await board(page).getByRole('button', { name: '되돌리기' }).click();
+  await expect(addPanel(page)).toHaveCount(0);
+  await expect(status(page)).toHaveText(`${name(9001)}을 되돌렸습니다. 여섯 자리가 다 찼습니다.`);
+  await expect(page.getByRole('button', { name: `${name(9001)} 빼기` })).toBeFocused();
 });

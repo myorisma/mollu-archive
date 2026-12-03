@@ -476,10 +476,12 @@ test("the editor's screens", async ({ context }, testInfo) => {
       await expect(page.locator('.mine-item')).toHaveCount(10);
       await shoot(page, variant, 'member-my-tactics', testInfo);
 
-      // The composition window of a tactic with no student: the window only.
+      // A tactic with no student: nothing opens by itself; the 학생 편성 panel from a slot.
       await openEditor(page, empty);
-      await expect(page.getByRole('dialog', { name: '파티1 편성' })).toBeVisible();
-      await shoot(page, variant, 'member-editor-compose', testInfo, false);
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await page.getByRole('button', { name: 'EMPTY, 스트라이커 1번 빈 자리 고르기' }).click();
+      await expect(page.getByRole('region', { name: '학생 편성' })).toBeVisible();
+      await shoot(page, variant, 'member-editor-add-panel', testInfo, false);
 
       await openEditor(page, publicId);
       await waitForScreen(page, 'member');

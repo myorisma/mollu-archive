@@ -55,20 +55,34 @@ export function starsText(spec: MemberSpec | null | undefined): string {
   return words.join(', ');
 }
 
-/** The card's picture: the ground, the face (or the name where there is none) and the band. */
-function CardFace({ student, children }: { student: NamedStudent; children?: ReactNode }) {
+/**
+ * The card's picture: the ground, the face (or the name where there is none) and the band. [over]
+ * goes on a layer over the card that is not clipped, for what hangs over its edge.
+ */
+function CardFace({
+  student,
+  children,
+  over,
+}: {
+  student: NamedStudent;
+  children?: ReactNode;
+  over?: ReactNode;
+}) {
   const face = useFace(student.imageUrl);
   return (
-    <span className="fcard-card">
-      <span className="fcard-win" aria-hidden="true">
-        {face.src === null ? (
-          <span className="fcard-noface">{splitStudentName(student.name)[0]}</span>
-        ) : (
-          <img className="fcard-face" src={face.src} alt="" loading="lazy" onError={face.fail} />
-        )}
+    <>
+      <span className="fcard-card">
+        <span className="fcard-win" aria-hidden="true">
+          {face.src === null ? (
+            <span className="fcard-noface">{splitStudentName(student.name)[0]}</span>
+          ) : (
+            <img className="fcard-face" src={face.src} alt="" loading="lazy" onError={face.fail} />
+          )}
+        </span>
+        {children}
       </span>
-      {children}
-    </span>
+      {over && <span className="fcard-over">{over}</span>}
+    </>
   );
 }
 
@@ -125,25 +139,27 @@ export function FormationCard({
   const classes = ['fcard', pickClass(pick), form ? 'has-form' : '', target ? 'is-target' : '']
     .filter(Boolean)
     .join(' ');
+  // Said in the card's description in the editor, as a picture of its own on the read screen.
+  // It hangs from the card, a little above its top (direction.md 27).
+  const badge =
+    assist &&
+    (press ? (
+      <span className="fcard-assist" aria-hidden="true">
+        A
+      </span>
+    ) : (
+      <span className="fcard-assist" role="img" aria-label="조력자">
+        <span aria-hidden="true">A</span>
+      </span>
+    ));
   const face = (
-    <CardFace student={student}>
+    <CardFace student={student} over={badge || undefined}>
       <Stars spec={spec} />
       {student.tacticRole && (
         <span className="fcard-role" aria-hidden="true">
           {ROLE_LETTERS[student.tacticRole]}
         </span>
       )}
-      {assist &&
-        // Said in the card's description in the editor, as a picture of its own on the read screen.
-        (press ? (
-          <span className="fcard-assist" aria-hidden="true">
-            A
-          </span>
-        ) : (
-          <span className="fcard-assist" role="img" aria-label="조력자">
-            <span aria-hidden="true">A</span>
-          </span>
-        ))}
     </CardFace>
   );
   return (
@@ -202,7 +218,7 @@ export function FormMark({ formNo }: { formNo: number }) {
 }
 
 /**
- * A card of the "선택된 스킬 카드" row: the ground, the face and the attack type's band, with the
+ * A card of the "시작 스킬 순서" row: the ground, the face and the attack type's band, with the
  * glow of its place, and nothing else (plan 3.4b, 3.5).
  */
 export function MiniCard({ student, pick }: { student: NamedStudent; pick: number }) {
@@ -216,7 +232,7 @@ export function MiniCard({ student, pick }: { student: NamedStudent; pick: numbe
   );
 }
 
-/** An empty place of the "선택된 스킬 카드" row: an unfilled box with "EMPTY", not pressed. */
+/** An empty place of the "시작 스킬 순서" row: an unfilled box with "EMPTY", not pressed. */
 export function SkillEmpty() {
   return (
     <span className="fcard-mini skill-empty">
