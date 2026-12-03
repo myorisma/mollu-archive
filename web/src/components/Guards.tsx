@@ -1,8 +1,9 @@
-import { useEffect, useRef } from 'react';
-import { Navigate, useNavigationType } from 'react-router';
+import { useRef } from 'react';
+import { Navigate } from 'react-router';
 import { type Account, useAccount, viewerOf } from '../account';
 import type { HomeNotice } from '../login';
 import { type ComingSoon, reaches } from '../siteNav';
+import { useArrivalFocus } from '../useArrivalFocus';
 import { useGameButton } from './GameButton';
 import { useLoginPopup } from './LoginPopup';
 
@@ -46,16 +47,12 @@ export function VisitorGuide({ account }: { account: Visitor }) {
 
 /**
  * The 준비 중 page (direction.md 5.1a; spec 7): the item's name as the h1 and one line, at the
- * item's own address. A link here (PUSH) takes the focus to the heading; an opened address, back
- * and forward leave it alone.
+ * item's own address. A link here (PUSH) takes the focus to the heading, from another 준비 중 page
+ * too; an opened address, back and forward leave it alone (useArrivalFocus).
  */
 export function ComingSoonPage({ label, line }: { label: string; line: string }) {
-  const navigationType = useNavigationType();
   const heading = useRef<HTMLHeadingElement>(null);
-
-  useEffect(() => {
-    if (navigationType === 'PUSH') heading.current?.focus();
-  }, [navigationType]);
+  useArrivalFocus(heading);
 
   return (
     <>

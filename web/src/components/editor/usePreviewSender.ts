@@ -4,7 +4,7 @@ import type { PreviewData, PreviewMessage } from '../../tactic/editor/preview';
 /**
  * The editor's end of the preview channel: it answers a window's request with [data], sends every
  * new [data], and says when the editor leaves, by the router (the unmount) or with the page
- * (`pagehide`: a closed tab, a reload, a header link). Gives the channel's id, new for each editor
+ * (`pagehide`: a closed tab, a reload, the logo link). Gives the channel's id, new for each editor
  * screen. [data] must keep its identity while nothing changes.
  */
 export function usePreviewSender(data: PreviewData): string {

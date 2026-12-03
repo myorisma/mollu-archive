@@ -24,8 +24,8 @@ export function SiteLayout({ path, children }: { path: string; children: ReactNo
   const [logoutError, setLogoutError] = useState<string | null>(null);
   // Below 64rem the header folds its menu (the sidebar's items with the account place) behind a menu
   // button (direction.md 5.1 "폰 헤더", 5.1a). It
-  // is open for the path it was opened on, so a new screen starts with it closed. Every screen is
-  // a page load today (navigation.ts), which closes it too.
+  // is open for the path it was opened on, so a new screen starts with it closed. A press on one of
+  // its items closes it as well, the current page's included.
   const [openOn, setOpenOn] = useState<string | null>(null);
   const open = openOn === path;
   const menuId = useId();
@@ -114,6 +114,7 @@ export function SiteLayout({ path, children }: { path: string; children: ReactNo
                 groups={groups}
                 path={path}
                 onLogoutError={setLogoutError}
+                onNavigate={() => setOpenOn(null)}
               />
             </div>
           </div>
