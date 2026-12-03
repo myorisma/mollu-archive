@@ -5,6 +5,7 @@ import mollu.archive.assets.AssetPrefixes
 import mollu.archive.assets.ClassImageUpload
 import mollu.archive.assets.LocalFolderAssetStore
 import mollu.archive.assets.TestPng
+import mollu.archive.assets.UiIconKind
 import mollu.archive.basedata.BaseDataDbTest
 import mollu.archive.jooq.tables.records.UiIconsRecord
 import mollu.archive.jooq.tables.references.UI_ICONS
@@ -170,5 +171,46 @@ class ClassImageFillTest : BaseDataDbTest() {
         val stopped = filler.run(store, pictures)
         assertEquals(1, stopped.exitCode)
         assertTrue("taken down" in stopped.error!!, stopped.error)
+    }
+
+    @Test
+    fun `the UI sprites take the same two steps under ui-sprite, and the class rows stay`() {
+        dsl.execute(
+            "update ui_icons set storage_key = null, copied_from = null, source_url = null where kind = 'sprite'",
+        )
+        val codes = UiIconKind.SPRITE.codes
+        val pictures = folder(*codes.toTypedArray())
+
+        assertEquals(
+            0,
+            ClassImageUpload.run(folder, store, { lines += it }, pictures, UiIconKind.SPRITE),
+            lines.toString(),
+        )
+        assertTrue(lines.last().contains("fill-ui-sprites"), lines.toString())
+        assertEquals(codes.size, store.list(AssetPrefixes.UI_SPRITE).size)
+        assertEquals(emptyList(), store.list(AssetPrefixes.UI_CLASS))
+
+        val result = filler.run(store, pictures, UiIconKind.SPRITE)
+
+        assertEquals(listOf(0, codes.size), listOf(result.exitCode, result.copied), result.toString())
+        val star =
+            dsl.selectFrom(UI_ICONS).where(UI_ICONS.KIND.eq("sprite"), UI_ICONS.CODE.eq("card-star")).fetchSingle()
+        assertTrue(star.storageKey!!.startsWith("ui/sprite/card-star-"), star.storageKey)
+        assertEquals(ClassImageUpload.RECORDED_SOURCE, star.sourceUrl)
+        assertNull(row("striker").storageKey)
+
+        // A takedown of ui/sprite/ stops the sprite fill but not the class one.
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) values ('assets_taken_down', 'ui/sprite/', 'test', now())",
+        )
+        assertEquals(1, filler.run(store, pictures, UiIconKind.SPRITE).exitCode)
+        assertEquals(0, filler.run(store, folder("striker", "special")).exitCode)
+    }
+
+    @Test
+    fun `the sprite pictures the upload knows are the rows of the migration`() {
+        assertEquals(UiIconKind.SPRITE.codes, ClassImageUpload.picturesOf(UiIconKind.SPRITE).map { it.code })
+        val rows = dsl.fetchValues("select code from ui_icons where kind = 'sprite' order by code").toSet()
+        assertEquals(UiIconKind.SPRITE.codes.toSet(), rows)
     }
 }

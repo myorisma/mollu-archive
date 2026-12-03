@@ -15,7 +15,7 @@ import type { EditorField } from '../../tactic/editor/reasons';
 import { defaultPartyName } from '../../tactic/format';
 import { TACTIC_LIMITS } from '../../tactic/limits';
 import { objectOf, towards } from '../../tactic/particles';
-import { RoleName } from '../GameIcons';
+import { RoleName, UndoIcon } from '../GameIcons';
 import { FormationCard, FormPlate, pickText } from '../tactic/FormationCard';
 import { errorsAt, FieldErrors, useEditor } from './EditorContext';
 import { GrowthTable, UNDO_MS } from './GrowthTable';
@@ -398,7 +398,8 @@ export function PartySetup({
         {removed && (
           <>
             {' '}
-            <button type="button" className="tool-button" onClick={takeBack}>
+            <button type="button" className="tool-button has-undo-icon" onClick={takeBack}>
+              <UndoIcon />
               되돌리기
             </button>
           </>

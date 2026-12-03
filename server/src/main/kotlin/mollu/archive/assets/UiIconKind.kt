@@ -5,7 +5,7 @@ import org.springframework.util.unit.DataSize
 /**
  * A kind of the UI pictures (step 11d, spec 6.2 `ui_icons`): [value] is the `kind` column
  * and the API's group, [prefix] the kind's part of the asset store, [codes] the rows it has. All
- * are PNG files of one color, painted by the screen with a CSS mask.
+ * are PNG files; the one-color ones are painted by the screen with a CSS mask.
  */
 enum class UiIconKind(
     val value: String,
@@ -20,6 +20,12 @@ enum class UiIconKind(
 
     /** The striker and special lettering (spec 11.1), uploaded from a local folder ([ClassImage]). */
     CLASS("class", AssetPrefixes.UI_CLASS, listOf("striker", "special")),
+
+    /**
+     * The game UI pictures of the formation card and the undo buttons (spec 11.1, direction.md 27),
+     * uploaded from a local folder ([SpriteImage]).
+     */
+    SPRITE("sprite", AssetPrefixes.UI_SPRITE, SpriteImage.entries.map { it.code }),
     ;
 
     companion object {
@@ -42,4 +48,40 @@ enum class ClassImage(
 ) {
     STRIKER("striker", "4bb6618057d4bfcfc29b109046fd985a399b714b1152999554b88597ff483a3a"),
     SPECIAL("special", "555629732851a4b2affb458d2eabe72cf562a16c7c07175c51d1f5f5f3412057"),
+}
+
+/**
+ * The game UI pictures of the formation card and the undo buttons (spec 11.1, direction.md 27): the
+ * code and the SHA-256 of each file, as [ClassImage]. Uploaded with the sprite kind of
+ * [ClassImageUpload]; the pictures themselves are never in the repository.
+ */
+enum class SpriteImage(
+    val code: String,
+    /** The SHA-256 of the file: the upload and the fill refuse any other bytes. */
+    val sha256: String,
+) {
+    /** The student's star grade star (gold), `spec.star`. */
+    CARD_STAR("card-star", "601e6c525b9872d49bbe66c8b8ab2a327b58821df11d9fe103cd1d4045e01c39"),
+
+    /** The unique weapon's star grade star (sky), `spec.weaponStar`. */
+    CARD_WEAPON_STAR("card-weapon-star", "bfb8de421a85dd942cad4644b8df2939513641c6490d7f6db138ad4c99e035e3"),
+
+    /** The digit sheet, 0 to 4 on the top row and 5 to 9 below, `card.digits`. */
+    CARD_DIGITS("card-digits", "4f568c59b295a05351b4947b2b6103d26f605280f035ad9d416b99036564f7ca"),
+
+    /** The role tab shape, `card.roleTab`. */
+    CARD_ROLE_TAB("card-role-tab", "3c08eeaef120ff03327cfc28d32ac67221eeb1267fc2f5c052a32ec91b57e7e1"),
+
+    /** The hanging assist badge, `card.assist`. */
+    CARD_ASSIST("card-assist", "f24d592556f4442eb1a1000f4d6b51a202dcd75a81198d0d340db0123547ed17"),
+
+    /** The role icons, by the student's `tacticRole` code, `tacticRole.*`. */
+    ROLE_DEALER("role-dealer", "71bd56a3f9bc19461e978a8efbc24a85020273c0c02b7f4ec97f9c328940253d"),
+    ROLE_TANKER("role-tanker", "c01f6bdcceb420d2de76e84ac2d173a019db5e9b5a6a520ce8ec8d745a989db0"),
+    ROLE_HEALER("role-healer", "f79de73b3555740d028ad8228dbaf5a420a32987b18ba4ba26398a647411c2dd"),
+    ROLE_SUPPORTER("role-supporter", "46e8f3c2ce42d8669b449a3ddd0bf6834d4e07bcff785f11e7359e5f7eb2cf3e"),
+    ROLE_VEHICLE("role-vehicle", "acf0a56929e734b71178691430a2dc7b614540a32ee757f48dc9eb8794405097"),
+
+    /** The undo icon before the words of the undo buttons, `common.undo`. */
+    UNDO("undo", "574e72877ae5df14f2175b920080427154afd14fbdbd4cdda3f2bdf5537a1771"),
 }

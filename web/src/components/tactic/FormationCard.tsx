@@ -1,17 +1,19 @@
-import { type ReactNode, useId } from 'react';
+import { type CSSProperties, type ReactNode, useId } from 'react';
 import type { MemberSpec } from '../../api';
 import { TACTIC_LIMITS } from '../../tactic/limits';
 import type { NamedStudent } from '../../tactic/names';
 import { readSpec } from '../../tactic/spec';
 import { splitStudentName } from '../../tactic/studentName';
-import { useFace } from '../StudentFace';
+import { maskStyle, useIcons } from '../GameIcons';
+import { useFace, usePicture } from '../StudentFace';
 
 // The formation card of the editor's party board and the read screen's party line (plan 3.2b,
 // direction.md 5.8 "편성 카드"): the in-game card, leaning 10°, with the student's face icon on a
-// ground of the attack type's color. Game pictures for the stars, the role and the assist badge
-// are not there yet, so CSS shapes and letters draw them.
+// ground of the attack type's color. The star, its digit, the role tab and its icon, and the
+// assist badge are game UI pictures from `GET /icons` (direction.md 27 "Pictures and fallbacks");
+// while one has no address or fails to load, a CSS shape or letters draw that part instead.
 
-/** The role box's letters until the game's role icons come: "탱", "딜", "힐", "서", "TS". */
+/** The role box's letters: drawn when the role icon is missing, else only in the hidden text. */
 const ROLE_LETTERS: Record<NonNullable<NamedStudent['tacticRole']>, string> = {
   tanker: '탱',
   dealer: '딜',
@@ -86,14 +88,99 @@ function CardFace({
   );
 }
 
+/**
+ * Where digit [value] sits on the digit sheet (direction.md 27): 0 to 4 on the top row, 5 to 9 on
+ * the bottom one, in equal cells. The sheet is a mask five cells wide and two high (500% by 200% of
+ * the box), so a percentage position moves it by whole cells: x = column × 25%, y = row × 100%
+ * (p% puts the sheet's p% point on the box's p% point). Null for anything but one digit.
+ */
+export function digitCell(value: number): { x: string; y: string } | null {
+  if (!Number.isInteger(value) || value < 0 || value > 9) return null;
+  return { x: `${(value % 5) * 25}%`, y: value < 5 ? '0%' : '100%' };
+}
+
+/**
+ * The card's one star, bottom left: the game's gold or sky star with the digit cut from the digit
+ * sheet, or the CSS star and the text digit while a picture is missing. The text value is always
+ * there, hidden when the picture draws it.
+ */
 function Stars({ spec }: { spec: MemberSpec | null | undefined }) {
+  const icons = useIcons();
   const shown = shownStar(spec);
+  const star = usePicture(
+    shown && (shown.kind === 'weapon' ? icons?.spec.weaponStar : icons?.spec.star),
+  );
+  const digits = usePicture(shown && icons?.card?.digits);
   if (shown === null) return null;
+  const cell = digits === null ? null : digitCell(shown.value);
+  const kind = shown.kind === 'weapon' ? 'is-weapon' : 'is-star';
   return (
-    <span className="fcard-stars" aria-hidden="true">
-      <span className={shown.kind === 'weapon' ? 'fcard-star is-weapon' : 'fcard-star is-star'}>
-        <span className="fcard-digit slant">{shown.value}</span>
+    <span className={star ? 'fcard-stars has-sprite' : 'fcard-stars'} aria-hidden="true">
+      <span
+        className={`fcard-star ${kind}${star ? ' is-sprite' : ''}`}
+        style={star ? maskStyle(star) : undefined}
+      >
+        {digits && cell ? (
+          <span className="fcard-digit-img">
+            <span
+              className="fcard-digit-glyph"
+              style={
+                { ...maskStyle(digits), '--digit-x': cell.x, '--digit-y': cell.y } as CSSProperties
+              }
+            />
+            <span className="visually-hidden">{shown.value}</span>
+          </span>
+        ) : (
+          <span className="fcard-digit slant">{shown.value}</span>
+        )}
       </span>
+    </span>
+  );
+}
+
+/**
+ * The role tab, bottom right: the game's tab shape in white with the role icon in #2d4664
+ * (direction.md 27 "Role tab and role icons"). Without the shape a white CSS box takes its place;
+ * without the icon the letters are drawn, and with it they stay only as hidden text.
+ */
+function RoleTab({ role }: { role: NonNullable<NamedStudent['tacticRole']> }) {
+  const icons = useIcons();
+  const tab = usePicture(icons?.card?.roleTab);
+  const icon = usePicture(icons?.tacticRole?.[role]);
+  const classes = ['fcard-role', tab ? 'has-tab' : '', icon ? 'has-icon' : '']
+    .filter(Boolean)
+    .join(' ');
+  return (
+    <span className={classes} style={tab ? maskStyle(tab) : undefined} aria-hidden="true">
+      {icon ? (
+        <>
+          <span className="fcard-role-icon" style={maskStyle(icon)} />
+          <span className="visually-hidden">{ROLE_LETTERS[role]}</span>
+        </>
+      ) : (
+        ROLE_LETTERS[role]
+      )}
+    </span>
+  );
+}
+
+/**
+ * The assist badge that hangs from the card's top (direction.md 27 "Hanging 조력자 badge"): the
+ * game's badge, or the CSS "A" box while it is missing. [named] gives it its own name (the read
+ * screen); in the editor the card's description says it.
+ */
+function AssistBadge({ named }: { named: boolean }) {
+  const sprite = usePicture(useIcons()?.card?.assist);
+  const className = sprite ? 'fcard-assist is-sprite' : 'fcard-assist';
+  const style = sprite ? maskStyle(sprite) : undefined;
+  const letter = sprite ? null : 'A';
+  return named ? (
+    <span className={className} style={style} role="img" aria-label="조력자">
+      {letter && <span aria-hidden="true">{letter}</span>}
+    </span>
+  ) : (
+    <span className={className} style={style} aria-hidden="true">
+      {letter}
     </span>
   );
 }
@@ -141,25 +228,11 @@ export function FormationCard({
     .join(' ');
   // Said in the card's description in the editor, as a picture of its own on the read screen.
   // It hangs from the card, a little above its top (direction.md 27).
-  const badge =
-    assist &&
-    (press ? (
-      <span className="fcard-assist" aria-hidden="true">
-        A
-      </span>
-    ) : (
-      <span className="fcard-assist" role="img" aria-label="조력자">
-        <span aria-hidden="true">A</span>
-      </span>
-    ));
+  const badge = assist && <AssistBadge named={!press} />;
   const face = (
     <CardFace student={student} over={badge || undefined}>
       <Stars spec={spec} />
-      {student.tacticRole && (
-        <span className="fcard-role" aria-hidden="true">
-          {ROLE_LETTERS[student.tacticRole]}
-        </span>
-      )}
+      {student.tacticRole && <RoleTab role={student.tacticRole} />}
     </CardFace>
   );
   return (

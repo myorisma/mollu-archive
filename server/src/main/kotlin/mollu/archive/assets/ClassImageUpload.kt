@@ -19,6 +19,10 @@ import kotlin.system.exitProcess
  * but the picture and its color information ([PngChunks]). Its key is content-hashed like every
  * asset key ([AssetKeys.uiIcon]), so uploading again writes nothing new. Nothing is ever removed
  * here.
+ *
+ * The game UI pictures of the formation card and the undo buttons (spec 11.1, direction.md 27) go
+ * the same way under `ui/sprite/` (`--kind=sprite`, `mollu ui-sprites`, [SpriteImage]); their
+ * server half is `fill-ui-sprites`.
  */
 object ClassImageUpload {
     /** One picture to upload: the row's code and the SHA-256 its file must have. */
@@ -28,6 +32,23 @@ object ClassImageUpload {
     )
 
     val PICTURES: List<Picture> = ClassImage.entries.map { Picture(it.code, it.sha256) }
+
+    /** The game UI pictures of the formation card and the undo buttons ([UiIconKind.SPRITE]). */
+    val SPRITES: List<Picture> = SpriteImage.entries.map { Picture(it.code, it.sha256) }
+
+    /** The pictures a run of [kind] uploads: the class lettering or the UI sprites. */
+    fun picturesOf(kind: UiIconKind): List<Picture> =
+        when (kind) {
+            UiIconKind.CLASS -> PICTURES
+            UiIconKind.SPRITE -> SPRITES
+            else -> throw IllegalArgumentException("${kind.value} pictures are copied, not uploaded")
+        }
+
+    /** The words that start each line of a run of [kind]. */
+    private fun labelOf(kind: UiIconKind): String = if (kind == UiIconKind.SPRITE) SPRITE_LABEL else CLASS_LABEL
+
+    /** The server command that records what a run of [kind] uploaded. */
+    fun fillCommandOf(kind: UiIconKind): String = if (kind == UiIconKind.SPRITE) SPRITE_FILL else CLASS_FILL
 
     /**
      * What the fills write as the source of an uploaded picture (`ui_icons.source_url` and
@@ -46,49 +67,51 @@ object ClassImageUpload {
     )
 
     /**
-     * Uploads [pictures] from [folder] into [store] and returns the exit code: 0 done, 1 nothing
-     * or not all could be uploaded. Every line goes to [out]. A bad file stops before anything is
-     * written, so a run either uploads every picture or none.
+     * Uploads [pictures] from [folder] into [store] under the prefix of [kind] and returns the exit
+     * code: 0 done, 1 nothing or not all could be uploaded. Every line goes to [out]. A bad file
+     * stops before anything is written, so a run either uploads every picture or none.
      */
     fun run(
         folder: Path,
         store: AssetStore,
         out: (String) -> Unit = ::println,
         pictures: List<Picture> = PICTURES,
+        kind: UiIconKind = UiIconKind.CLASS,
     ): Int {
-        val prefix = UiIconKind.CLASS.prefix
+        val prefix = kind.prefix
+        val label = labelOf(kind)
         val checked =
             pictures.map { picture ->
                 val file = folder.resolve(fileName(picture.code))
                 if (!file.isRegularFile()) {
-                    out("Class image upload failed: $file is missing (is $folder the right folder?)")
+                    out("$label failed: $file is missing (is $folder the right folder?)")
                     return EXIT_FAILED
                 }
                 val bytes =
                     try {
                         if (Files.size(file) > UiIconKind.MAX_BYTES.toBytes()) {
-                            out("Class image upload failed: $file is larger than ${UiIconKind.MAX_BYTES}")
+                            out("$label failed: $file is larger than ${UiIconKind.MAX_BYTES}")
                             return EXIT_FAILED
                         }
                         Files.readAllBytes(file)
                     } catch (e: IOException) {
-                        out("Class image upload failed: $file cannot be read: ${e.message}")
+                        out("$label failed: $file cannot be read: ${e.message}")
                         return EXIT_FAILED
                     }
                 PngChunks.problem(bytes)?.let {
-                    out("Class image upload failed: $file $it")
+                    out("$label failed: $file $it")
                     return EXIT_FAILED
                 }
                 val hash = sha256(bytes)
                 if (hash != picture.sha256) {
-                    out("Class image upload failed: $file was changed (SHA-256 $hash, expected ${picture.sha256})")
+                    out("$label failed: $file was changed (SHA-256 $hash, expected ${picture.sha256})")
                     return EXIT_FAILED
                 }
                 Upload(picture, AssetKeys.uiIcon(prefix, picture.code, bytes), bytes)
             }
         return try {
             if (store.isStopped()) {
-                out("Class image upload failed: the asset store ($store) holds a STOP file")
+                out("$label failed: the asset store ($store) holds a STOP file")
                 return EXIT_FAILED
             }
             store.checkWritable(prefix)
@@ -107,10 +130,11 @@ object ClassImageUpload {
                 val others = listed.filter { it != upload.key && AssetKeys.isUiIconFile(prefix, code, it) }
                 if (others.isNotEmpty()) out("$code: other objects stay and make the fill fail: $others")
             }
-            out("Class image upload finished. Now run fill-class-images on the server (mollu class-images-fill here).")
+            val local = if (kind == UiIconKind.SPRITE) "ui-sprites-fill" else "class-images-fill"
+            out("$label finished. Now run ${fillCommandOf(kind)} on the server (mollu $local here).")
             EXIT_OK
         } catch (e: AssetStoreException) {
-            out("Class image upload failed: asset store: ${e.message}")
+            out("$label failed: asset store: ${e.message}")
             EXIT_FAILED
         }
     }
@@ -153,6 +177,10 @@ object ClassImageUpload {
         }
     }
 
+    private const val CLASS_LABEL = "Class image upload"
+    private const val SPRITE_LABEL = "UI sprite upload"
+    private const val CLASS_FILL = "fill-class-images"
+    private const val SPRITE_FILL = "fill-ui-sprites"
     const val EXIT_OK = 0
     const val EXIT_FAILED = 1
     private const val PNG = "image/png"
@@ -160,8 +188,9 @@ object ClassImageUpload {
 }
 
 /**
- * `java -cp … mollu.archive.assets.ClassImageUploadKt --folder=<folder> [--store=<location>]
- * [--region=<region>]`, through `mollu class-images <folder> [store]`.
+ * `java -cp … mollu.archive.assets.ClassImageUploadKt --folder=<folder> [--kind=class|sprite]
+ * [--store=<location>] [--region=<region>]`, through `mollu class-images <folder> [store]` and
+ * `mollu ui-sprites <folder> [store]`.
  */
 fun main(args: Array<String>) {
     val options =
@@ -169,11 +198,17 @@ fun main(args: Array<String>) {
             val (name, value) = arg.removePrefix("--").split('=', limit = 2).let { it[0] to it.getOrElse(1) { "" } }
             name to value
         }
-    val unknown = options.keys - setOf("folder", "store", "region")
+    val unknown = options.keys - setOf("folder", "kind", "store", "region")
     val folder = options["folder"]?.takeIf { it.isNotBlank() }
-    if (unknown.isNotEmpty() || folder == null) {
+    val kind =
+        when (options["kind"]?.takeIf { it.isNotBlank() } ?: UiIconKind.CLASS.value) {
+            UiIconKind.CLASS.value -> UiIconKind.CLASS
+            UiIconKind.SPRITE.value -> UiIconKind.SPRITE
+            else -> null
+        }
+    if (unknown.isNotEmpty() || folder == null || kind == null) {
         System.err.println(
-            "Usage: --folder=<local folder with striker.png and special.png> " +
+            "Usage: --folder=<local folder with a <code>.png per picture> [--kind=class|sprite] " +
                 "[--store=file:storage/assets/|s3://<bucket>/] [--region=ap-northeast-2]",
         )
         exitProcess(ClassImageUpload.EXIT_FAILED)
@@ -186,15 +221,15 @@ fun main(args: Array<String>) {
                     options["region"]?.takeIf { it.isNotBlank() } ?: "ap-northeast-2",
                 )
             try {
-                ClassImageUpload.run(Path.of(folder), store)
+                ClassImageUpload.run(Path.of(folder), store, pictures = ClassImageUpload.picturesOf(kind), kind = kind)
             } finally {
                 (store as? AutoCloseable)?.close()
             }
         } catch (e: IllegalArgumentException) {
-            System.err.println("Class image upload failed: ${e.message}")
+            System.err.println("Upload failed: ${e.message}")
             ClassImageUpload.EXIT_FAILED
         } catch (e: AssetStoreException) {
-            System.err.println("Class image upload failed: asset store: ${e.message}")
+            System.err.println("Upload failed: asset store: ${e.message}")
             ClassImageUpload.EXIT_FAILED
         }
     exitProcess(code)

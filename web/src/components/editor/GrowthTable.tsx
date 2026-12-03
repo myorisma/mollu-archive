@@ -5,6 +5,7 @@ import { SPEC_RANGES } from '../../tactic/editor/specRules';
 import { partyName } from '../../tactic/format';
 import { TACTIC_LIMITS } from '../../tactic/limits';
 import { EQUIPMENT_PATHS, readSpec, type SpecPath } from '../../tactic/spec';
+import { UndoIcon } from '../GameIcons';
 import { StudentFace, useFace } from '../StudentFace';
 import { StudentName } from '../StudentName';
 import { useEditor } from './EditorContext';
@@ -316,7 +317,8 @@ export function GrowthTable({ index }: { index: number }) {
           {undo && (
             <>
               {' '}
-              <button type="button" className="tool-button" onClick={takeBack}>
+              <button type="button" className="tool-button has-undo-icon" onClick={takeBack}>
+                <UndoIcon />
                 되돌리기
               </button>
             </>

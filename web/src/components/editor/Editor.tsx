@@ -36,7 +36,7 @@ import { clockText, defaultPartyName, partyName } from '../../tactic/format';
 import { TACTIC_LIMITS } from '../../tactic/limits';
 import { TacticNames } from '../../tactic/names';
 import { ConfirmDialog } from '../Dialog';
-import { useIcons } from '../GameIcons';
+import { UndoIcon, useIcons } from '../GameIcons';
 import { NewWindowIcon, ShareIcon } from '../icons';
 import { ShareDialog } from '../ShareDialog';
 import { PartyTabs, partyPanelId, partyTabId } from '../tactic/PartyTabs';
@@ -661,12 +661,13 @@ export function Editor({
                 {notice.savedAt && `(${clockText(notice.savedAt)})`}. 저장된 내용과 다릅니다.{' '}
                 <button
                   type="button"
-                  className="notice-link"
+                  className="notice-link has-undo-icon"
                   aria-disabled={saving || undefined}
                   onClick={() => {
                     if (!saving) setConfirming({ kind: 'revert' });
                   }}
                 >
+                  <UndoIcon />
                   저장된 내용으로 되돌리기
                 </button>
               </>

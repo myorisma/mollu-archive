@@ -1,7 +1,7 @@
 import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Icons, Student } from '../api';
-import { IconsGiven, RoleName, TerrainName } from './GameIcons';
+import { IconsGiven, RoleName, TerrainName, UndoIcon } from './GameIcons';
 
 // jsdom loads no image, so a stand-in Image keeps each one the components make; the test fires
 // its error as a browser would for a key whose file is gone (404).
@@ -37,6 +37,9 @@ const ICONS: Icons = {
   role: { striker: '/images/ui/class/striker.png', special: null },
   spec: { star: null, weaponStar: null },
   startSkill: { button: null, frameHand: null, frameNext: null },
+  tacticRole: { dealer: null, tanker: null, healer: null, supporter: null, vehicle: null },
+  card: { roleTab: null, assist: null, digits: null },
+  common: { undo: '/images/ui/sprite/undo.png' },
 };
 
 beforeEach(() => {
@@ -132,5 +135,40 @@ describe('a picture whose address changes', () => {
 
     expect(maskOf(container)).toBe(`url(${JSON.stringify(B)})`);
     expect(loaded.some((image) => image.src === B)).toBe(true);
+  });
+});
+
+describe('UndoIcon', () => {
+  function undoButton(icons: Icons) {
+    return render(
+      <IconsGiven icons={icons}>
+        <button type="button">
+          <UndoIcon />
+          되돌리기
+        </button>
+      </IconsGiven>,
+    );
+  }
+
+  it('draws the icon as a hidden mask before the words, and the name stays the words', () => {
+    const { container, getByRole } = undoButton(ICONS);
+
+    const icon = container.querySelector<HTMLElement>('.undo-icon');
+    expect(icon?.getAttribute('aria-hidden')).toBe('true');
+    expect(icon?.style.getPropertyValue('--icon')).toBe('url("/images/ui/sprite/undo.png")');
+    expect(getByRole('button').firstElementChild).toBe(icon);
+    expect(getByRole('button', { name: '되돌리기' })).toBeTruthy();
+  });
+
+  it('leaves the words alone without the picture, or when it fails to load', () => {
+    const { container } = undoButton({ ...ICONS, common: { undo: null } });
+    expect(container.querySelector('.undo-icon')).toBeNull();
+    expect(container.textContent).toBe('되돌리기');
+
+    cleanup();
+    const failing = undoButton(ICONS);
+    failLoading('/images/ui/sprite/undo.png');
+    expect(failing.container.querySelector('.undo-icon')).toBeNull();
+    expect(failing.container.textContent).toBe('되돌리기');
   });
 });

@@ -31,6 +31,10 @@ import java.util.HexFormat
  *
  * A takedown flag on `ui/class/` fails the run before the store is opened (exit code 1). The store's
  * `STOP` too.
+ *
+ * With [UiIconKind.SPRITE] it is the `fill-ui-sprites` command: the same steps for the game UI
+ * pictures of the formation card and the undo buttons under `ui/sprite/` (spec 11.1,
+ * direction.md 27).
  */
 @Service
 class ClassImageFiller(
@@ -42,7 +46,10 @@ class ClassImageFiller(
     fun run(
         store: AssetStore? = null,
         pictures: List<ClassImageUpload.Picture> = ClassImageUpload.PICTURES,
+        kind: UiIconKind = UiIconKind.CLASS,
     ): UiIconCopyResult {
+        val prefix = kind.prefix
+        val label = if (kind == UiIconKind.SPRITE) SPRITE_LABEL else LABEL
         var filled = 0
         var unchanged = 0
         var missing = 0
@@ -50,34 +57,34 @@ class ClassImageFiller(
         val failures = mutableListOf<UiIconFailure>()
         val error =
             try {
-                if (AssetTakedown.isTakenDown(dsl, PREFIX)) {
+                if (AssetTakedown.isTakenDown(dsl, prefix)) {
                     throw FillStopped(
-                        "the class lettering is taken down (an operation_flags ${AssetTakedown.FLAG} row covers $PREFIX)",
+                        "${kind.value} pictures are taken down (an operation_flags ${AssetTakedown.FLAG} row covers $prefix)",
                     )
                 }
                 val opened = store ?: AssetStores.open(assets)
                 if (opened.isStopped()) throw FillStopped("the asset store ($opened) holds a STOP file")
-                log.info("{} started (store {})", LABEL, opened)
-                val listed = opened.list(PREFIX)
+                log.info("{} started (store {})", label, opened)
+                val listed = opened.list(prefix)
                 for (image in pictures) {
                     val row =
                         dsl
                             .selectFrom(UI_ICONS)
-                            .where(UI_ICONS.KIND.eq(UiIconKind.CLASS.value), UI_ICONS.CODE.eq(image.code))
+                            .where(UI_ICONS.KIND.eq(kind.value), UI_ICONS.CODE.eq(image.code))
                             .fetchSingle()
                     if (row.takenDown!!) {
                         takenDown++
                         continue
                     }
                     val fail = { reason: StudentIconFailureReason, message: String ->
-                        failures += UiIconFailure(UiIconKind.CLASS, image.code, reason, message)
-                        log.warn("{}: {} failed ({}): {}", LABEL, image.code, reason.code, message)
+                        failures += UiIconFailure(kind, image.code, reason, message)
+                        log.warn("{}: {} failed ({}): {}", label, image.code, reason.code, message)
                     }
-                    val matches = listed.filter { AssetKeys.isUiIconFile(PREFIX, image.code, it) }
+                    val matches = listed.filter { AssetKeys.isUiIconFile(prefix, image.code, it) }
                     when {
                         matches.isEmpty() -> {
                             missing++
-                            log.info("{}: no {}{}-<hash>.png in the store yet", LABEL, PREFIX, image.code)
+                            log.info("{}: no {}{}-<hash>.png in the store yet", label, prefix, image.code)
                         }
 
                         matches.size > 1 -> {
@@ -117,7 +124,7 @@ class ClassImageFiller(
                                     unchanged++
                                 }
 
-                                record(image.code, key) -> {
+                                record(kind, image.code, key) -> {
                                     filled++
                                 }
 
@@ -138,11 +145,12 @@ class ClassImageFiller(
                 "asset store: ${e.message}"
             }
         val result = UiIconCopyResult(filled, unchanged, missing, takenDown, failures.toList(), 0, 0, error)
-        logResult(LABEL, result, log)
+        logResult(label, result, log)
         return result
     }
 
     private fun record(
+        kind: UiIconKind,
         code: String,
         key: String,
     ): Boolean =
@@ -151,9 +159,9 @@ class ClassImageFiller(
             .set(UI_ICONS.STORAGE_KEY, key)
             .set(UI_ICONS.SOURCE_URL, SOURCE)
             .set(UI_ICONS.COPIED_FROM, SOURCE)
-            .where(UI_ICONS.KIND.eq(UiIconKind.CLASS.value), UI_ICONS.CODE.eq(code))
+            .where(UI_ICONS.KIND.eq(kind.value), UI_ICONS.CODE.eq(code))
             .and(UI_ICONS.TAKEN_DOWN.isFalse)
-            .and(AssetTakedown.notTakenDown(PREFIX))
+            .and(AssetTakedown.notTakenDown(kind.prefix))
             .execute() == 1
 
     private fun sha256(bytes: ByteArray): String =
@@ -165,7 +173,7 @@ class ClassImageFiller(
 
     companion object {
         const val LABEL = "Class image fill"
-        private val PREFIX = UiIconKind.CLASS.prefix
+        const val SPRITE_LABEL = "UI sprite fill"
         private const val SOURCE = ClassImageUpload.RECORDED_SOURCE
     }
 }
