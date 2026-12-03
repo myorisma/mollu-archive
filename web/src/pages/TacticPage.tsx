@@ -72,7 +72,7 @@ export function TacticPage({ publicId, popup = false }: { publicId: string; popu
       // stay at their address with a short line, not sent home (spec 7, 2026-12-04).
       return (
         <>
-          <title>{`없는 택틱 · ${SITE}`}</title>
+          <title>{`없거나 볼 수 없는 택틱이에요 · ${SITE}`}</title>
           <h1 ref={heading} tabIndex={-1}>
             없거나 볼 수 없는 택틱이에요
           </h1>

@@ -105,7 +105,7 @@ function cardOf(page: Page, name: string): Locator {
 async function expectNotFound(page: Page, publicId: string): Promise<void> {
   await page.goto(readPath(publicId));
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('없거나 볼 수 없는 택틱이에요');
-  await expect(page).toHaveTitle('없는 택틱 · 몰루 아카이브');
+  await expect(page).toHaveTitle('없거나 볼 수 없는 택틱이에요 · 몰루 아카이브');
 }
 
 test('a visitor reads a link-shared tactic', async ({ page }) => {

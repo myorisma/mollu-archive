@@ -109,12 +109,12 @@ describe('PasskeySection (내 정보)', () => {
 
     fireEvent.click(within(section()).getByRole('button', { name: '지우기: 휴대폰' }));
     const confirm = screen.getByRole('dialog', { name: '패스키 지우기' });
-    expect(confirm.textContent).toContain('휴대폰: 지우면 이 패스키로는 더 로그인할 수 없어요.');
+    expect(confirm.textContent).toContain('휴대폰: 지우면 이 패스키로는 더 로그인할 수 없습니다.');
     fireEvent.click(within(confirm).getByRole('button', { name: '지우기' }));
     await act(() => settle());
 
     expect(server.requests()).toContain(`DELETE /api/v1/me/passkeys/${KEY.id}`);
-    expect(within(section()).getByRole('status').textContent).toBe('패스키를 지웠어요.');
+    expect(within(section()).getByRole('status').textContent).toBe('패스키를 지웠습니다.');
     expect(within(section()).queryByRole('list')).toBeNull();
   });
 
@@ -132,7 +132,7 @@ describe('PasskeySection (내 정보)', () => {
     await act(() => settle());
 
     expect(within(section()).getByRole('alert').textContent).toBe(
-      '패스키를 지우지 못했어요. 이미 지운 패스키예요.',
+      '패스키를 지우지 못했습니다. 이미 지운 패스키입니다.',
     );
   });
 
@@ -168,7 +168,7 @@ describe('PasskeySection (내 정보)', () => {
     const options = vi.mocked(navigator.credentials.create).mock.calls[0][0]?.publicKey;
     expect(new Uint8Array(options?.challenge as ArrayBuffer)).toEqual(new Uint8Array([1, 2, 3]));
     expect(new Uint8Array(options?.user.id as ArrayBuffer)).toEqual(new Uint8Array([4, 5]));
-    expect(within(section()).getByRole('status').textContent).toBe('패스키를 등록했어요.');
+    expect(within(section()).getByRole('status').textContent).toBe('패스키를 등록했습니다.');
     expect((name as HTMLInputElement).value).toBe('');
     expect(within(section()).getAllByRole('listitem')).toHaveLength(1);
   });
@@ -193,7 +193,7 @@ describe('PasskeySection (내 정보)', () => {
     fireEvent.click(within(section()).getByRole('button', { name: '패스키 등록' }));
     await act(() => settle());
     expect(within(section()).getByRole('alert').textContent).toBe(
-      '패스키를 등록하지 않았어요. 다시 누르면 등록할 수 있어요.',
+      '패스키를 등록하지 않았습니다. 다시 누르면 등록할 수 있습니다.',
     );
     cleanup();
     Reflect.deleteProperty(navigator, 'credentials');
@@ -203,18 +203,17 @@ describe('PasskeySection (내 정보)', () => {
     fireEvent.click(within(section()).getByRole('button', { name: '패스키 등록' }));
     await act(() => settle());
     expect(within(section()).getByRole('alert').textContent).toBe(
-      '이 브라우저에서는 패스키를 쓸 수 없어요.',
+      '이 브라우저에서는 패스키를 쓸 수 없습니다.',
     );
   });
 
-  it('ends the session on a 401 of the list', async () => {
+  it('ends the session on a 401 of the list: home, with the login notice (spec 7)', async () => {
     await openMe(notLoggedIn);
 
     const main = screen.getByRole('main');
-    expect(within(main).getByRole('alert').textContent).toBe(
-      '로그인이 풀렸습니다. 다시 로그인해 주세요.',
-    );
+    expect(within(main).getByRole('status').textContent).toBe('로그인하면 볼 수 있는 페이지예요');
     expect(within(main).getByRole('button', { name: '로그인' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: '패스키' })).toBeNull();
   });
 });
 

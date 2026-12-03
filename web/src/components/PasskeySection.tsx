@@ -68,19 +68,19 @@ export function PasskeySection() {
     setBusy(false);
     if (outcome.kind === 'done') {
       setLabel('');
-      setResult({ kind: 'done', text: '패스키를 등록했어요.' });
+      setResult({ kind: 'done', text: '패스키를 등록했습니다.' });
       load();
     } else if (outcome.kind === 'none') {
       setResult({
         kind: 'failed',
-        text: '패스키를 등록하지 않았어요. 다시 누르면 등록할 수 있어요.',
+        text: '패스키를 등록하지 않았습니다. 다시 누르면 등록할 수 있습니다.',
       });
     } else if (outcome.kind === 'unsupported') {
-      setResult({ kind: 'failed', text: '이 브라우저에서는 패스키를 쓸 수 없어요.' });
+      setResult({ kind: 'failed', text: '이 브라우저에서는 패스키를 쓸 수 없습니다.' });
     } else if (outcome.kind === 'failed' && !ended(outcome.error)) {
       setResult({
         kind: 'failed',
-        text: errorMessage(outcome.error, '패스키를 등록하지 못했어요.'),
+        text: errorMessage(outcome.error, '패스키를 등록하지 못했습니다.'),
       });
     }
   }
@@ -93,11 +93,11 @@ export function PasskeySection() {
     setResult(null);
     try {
       await deletePasskey(passkey.id);
-      setResult({ kind: 'done', text: '패스키를 지웠어요.' });
+      setResult({ kind: 'done', text: '패스키를 지웠습니다.' });
       load();
     } catch (error: unknown) {
       if (!ended(error)) {
-        setResult({ kind: 'failed', text: errorMessage(error, '패스키를 지우지 못했어요.') });
+        setResult({ kind: 'failed', text: errorMessage(error, '패스키를 지우지 못했습니다.') });
       }
     }
     registerButton.current?.focus();
@@ -107,8 +107,8 @@ export function PasskeySection() {
     <section aria-labelledby={titleId} className="passkeys">
       <h2 id={titleId}>패스키</h2>
       <p id={hintId} className="hint">
-        패스키를 등록하면 다음부터 로그인 창의 "패스키로 로그인"으로 로그인할 수 있어요. 이름은
-        목록에서 알아보는 데 써요.
+        패스키를 등록하면 다음부터 로그인 창의 "패스키로 로그인"으로 로그인할 수 있습니다. 이름은
+        목록에서 알아보는 데 씁니다.
       </p>
       {listFailed && (
         <p role="alert" className="error">
@@ -184,7 +184,7 @@ export function PasskeySection() {
           onConfirm={() => remove(deleting)}
           onCancel={() => setDeleting(null)}
         >
-          {`${deleting.label}: 지우면 이 패스키로는 더 로그인할 수 없어요.`}
+          {`${deleting.label}: 지우면 이 패스키로는 더 로그인할 수 없습니다.`}
         </ConfirmDialog>
       )}
     </section>
