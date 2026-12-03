@@ -380,6 +380,9 @@ export interface components {
              */
             kind: "boss";
         };
+        ButtonIcons: {
+            subPattern?: string | null;
+        };
         CardIcons: {
             assist?: string | null;
             digits?: string | null;
@@ -520,6 +523,7 @@ export interface components {
             migrationVersion?: string | null;
         };
         IconsResponse: {
+            button: components["schemas"]["ButtonIcons"];
             card: components["schemas"]["CardIcons"];
             common: components["schemas"]["CommonIcons"];
             role: components["schemas"]["RoleIcons"];
@@ -584,7 +588,10 @@ export interface components {
         };
         MyTacticBoss: {
             key: string;
+            lobbyBgUrl?: string | null;
             name: string;
+            portraitFace: components["schemas"]["PortraitFace"];
+            portraitUrl?: string | null;
         };
         MyTacticItem: {
             /** @enum {string} */
@@ -592,11 +599,18 @@ export interface components {
             boss: components["schemas"]["MyTacticBoss"];
             /** @enum {string} */
             content: "total_assault" | "grand_assault";
+            /** Format: date-time */
+            createdAt: string;
             /** @enum {string} */
             difficulty: "normal" | "hard" | "very_hard" | "hardcore" | "extreme" | "insane" | "torment" | "lunatic";
             hasDraft: boolean;
             hidden: boolean;
+            /** Format: int32 */
+            partyCount: number;
+            preview: components["schemas"]["MyTacticPreview"];
             publicId: string;
+            score?: string | null;
+            students: components["schemas"]["TacticStudent"][];
             /** @enum {string} */
             terrain: "street" | "outdoor" | "indoor";
             title: string;
@@ -613,6 +627,17 @@ export interface components {
             totalCount: number;
             /** Format: int32 */
             totalPages: number;
+        };
+        MyTacticPreview: {
+            members: components["schemas"]["MyTacticPreviewMember"][];
+            startSkills: number[];
+        };
+        MyTacticPreviewMember: {
+            assist: boolean;
+            /** Format: int32 */
+            slot: number;
+            /** Format: int32 */
+            studentId: number;
         };
         NoneTiming: {
             /**
@@ -633,6 +658,12 @@ export interface components {
             provider: "google" | "discord";
             /** @enum {string} */
             reason: "signup" | "reconsent";
+        };
+        PortraitFace: {
+            /** Format: int32 */
+            x: number;
+            /** Format: int32 */
+            y: number;
         };
         Potential: {
             /** Format: int32 */
@@ -859,6 +890,10 @@ export interface components {
             name: string;
             playerAction: boolean;
         };
+        TacticListBoss: {
+            key: string;
+            name: string;
+        };
         TacticListCard: {
             blocks: components["schemas"]["Block"][];
             timing: components["schemas"]["Timing"];
@@ -867,7 +902,7 @@ export interface components {
             /** @enum {string} */
             armorType: "light" | "heavy" | "special" | "elastic" | "composite";
             author: components["schemas"]["TacticAuthor"];
-            boss: components["schemas"]["MyTacticBoss"];
+            boss: components["schemas"]["TacticListBoss"];
             /** @enum {string} */
             content: "total_assault" | "grand_assault";
             /** @enum {string} */

@@ -180,6 +180,7 @@ class BaseDataCliTest : BaseDataDbTest() {
                     "--mollu.import.gimmicks=$TEST_GIMMICKS",
                     "--mollu.import.student-aliases=$NO_ALIASES",
                     "--mollu.import.ex-tags=$NO_EX_TAGS",
+                    "--mollu.import.boss-art=$TEST_BOSS_ART",
                 ),
             )
         assertEquals(ImportResult.EXIT_FAILED, failed)
@@ -217,5 +218,6 @@ class BaseDataCliTest : BaseDataDbTest() {
             "--mollu.import.gimmicks=$TEST_GIMMICKS",
             "--mollu.import.student-aliases=$NO_ALIASES",
             "--mollu.import.ex-tags=$NO_EX_TAGS",
+            "--mollu.import.boss-art=$TEST_BOSS_ART",
         )
 }

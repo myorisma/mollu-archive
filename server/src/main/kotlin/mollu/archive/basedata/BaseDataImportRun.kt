@@ -17,6 +17,7 @@ internal class BaseDataImportRun(
     private val fileGimmicks: List<FileGimmick>,
     private val fileAliases: StudentAliasFileContent,
     private val fileExTags: List<FileExTag>,
+    private val fileBossArt: List<FileBossFacePoint>,
     private val now: OffsetDateTime,
 ) {
     val report = ImportReport()
@@ -30,6 +31,7 @@ internal class BaseDataImportRun(
         corrections = tables.corrections().groupBy { RowKey(it.entity, it.entityKey) }
         importBosses()
         importGimmicks()
+        importBossArt()
         importStudents()
         importExTags()
         importSeasons()
@@ -195,6 +197,34 @@ internal class BaseDataImportRun(
         }
         tables.moveGimmickSequencePast(GimmickFile.MAX_ID)
         report.gimmicks(counts)
+    }
+
+    /**
+     * The face points of the boss pictures from [BossArtFile] (spec 6.2, 11.1), after the bosses
+     * they point at. The file wins: a boss without an entry for a picture gets null there. A point
+     * for a boss that does not exist stops the whole import, as a gimmick's does.
+     */
+    private fun importBossArt() {
+        val rows = tables.bossFacePoints()
+        fileBossArt.firstOrNull { it.boss !in rows }?.let {
+            throw BossArtFileException("face point ${it.boss} ${it.variant.code}: no boss has the key ${it.boss}")
+        }
+        val byBoss = fileBossArt.groupBy { it.boss }
+        var counts = BossArtCounts()
+        for ((bossKey, current) in rows.toSortedMap()) {
+            val points = byBoss[bossKey].orEmpty()
+            val banner = points.firstOrNull { it.variant == BossArtVariant.NORMAL }
+            val insane = points.firstOrNull { it.variant == BossArtVariant.INSANE }
+            val wanted = BossFacePoints(banner?.faceX, banner?.faceY, insane?.faceX, insane?.faceY)
+            counts =
+                if (wanted == current) {
+                    counts.copy(unchanged = counts.unchanged + 1)
+                } else {
+                    tables.setBossFacePoints(bossKey, wanted)
+                    counts.copy(changed = counts.changed + 1)
+                }
+        }
+        report.bossArt(counts)
     }
 
     private fun importStudents() {

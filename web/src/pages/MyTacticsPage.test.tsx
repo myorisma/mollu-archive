@@ -27,7 +27,7 @@ function item(number: number, changes: Partial<MyTacticItem> = {}): MyTacticItem
   return {
     publicId: `M${number}`,
     title: `내 시험 택틱 ${number}`,
-    boss: { key: 'e2e-boss', name: '시험 보스' },
+    boss: { key: 'e2e-boss', name: '시험 보스', portraitFace: { x: 50, y: 50 } },
     content: 'total_assault',
     difficulty: 'torment',
     terrain: 'street',
@@ -35,7 +35,11 @@ function item(number: number, changes: Partial<MyTacticItem> = {}): MyTacticItem
     visibility: 'private',
     hidden: false,
     hasDraft: false,
+    createdAt: '2026-11-27T03:00:00Z',
     updatedAt: '2026-11-28T03:00:00Z',
+    partyCount: 0,
+    preview: { members: [], startSkills: [] },
+    students: [],
     ...changes,
   };
 }

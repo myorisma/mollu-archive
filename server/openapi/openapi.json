@@ -1495,6 +1495,14 @@
         },
         "required" : [ "kind" ]
       },
+      "ButtonIcons" : {
+        "type" : "object",
+        "properties" : {
+          "subPattern" : {
+            "type" : [ "string", "null" ]
+          }
+        }
+      },
       "CardIcons" : {
         "type" : "object",
         "properties" : {
@@ -1800,6 +1808,9 @@
       "IconsResponse" : {
         "type" : "object",
         "properties" : {
+          "button" : {
+            "$ref" : "#/components/schemas/ButtonIcons"
+          },
           "card" : {
             "$ref" : "#/components/schemas/CardIcons"
           },
@@ -1825,7 +1836,7 @@
             "$ref" : "#/components/schemas/TypeIcons"
           }
         },
-        "required" : [ "card", "common", "role", "spec", "startSkill", "tacticRole", "terrain", "type" ]
+        "required" : [ "button", "card", "common", "role", "spec", "startSkill", "tacticRole", "terrain", "type" ]
       },
       "IdentityResponse" : {
         "type" : "object",
@@ -1970,11 +1981,20 @@
           "key" : {
             "type" : "string"
           },
+          "lobbyBgUrl" : {
+            "type" : [ "string", "null" ]
+          },
           "name" : {
             "type" : "string"
+          },
+          "portraitFace" : {
+            "$ref" : "#/components/schemas/PortraitFace"
+          },
+          "portraitUrl" : {
+            "type" : [ "string", "null" ]
           }
         },
-        "required" : [ "key", "name" ]
+        "required" : [ "key", "name", "portraitFace" ]
       },
       "MyTacticItem" : {
         "type" : "object",
@@ -1990,6 +2010,10 @@
             "type" : "string",
             "enum" : [ "total_assault", "grand_assault" ]
           },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
           "difficulty" : {
             "type" : "string",
             "enum" : [ "normal", "hard", "very_hard", "hardcore", "extreme", "insane", "torment", "lunatic" ]
@@ -2000,8 +2024,24 @@
           "hidden" : {
             "type" : "boolean"
           },
+          "partyCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "preview" : {
+            "$ref" : "#/components/schemas/MyTacticPreview"
+          },
           "publicId" : {
             "type" : "string"
+          },
+          "score" : {
+            "type" : [ "string", "null" ]
+          },
+          "students" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TacticStudent"
+            }
           },
           "terrain" : {
             "type" : "string",
@@ -2019,7 +2059,7 @@
             "enum" : [ "private", "link", "public" ]
           }
         },
-        "required" : [ "armorType", "boss", "content", "difficulty", "hasDraft", "hidden", "publicId", "terrain", "title", "updatedAt", "visibility" ]
+        "required" : [ "armorType", "boss", "content", "createdAt", "difficulty", "hasDraft", "hidden", "partyCount", "preview", "publicId", "students", "terrain", "title", "updatedAt", "visibility" ]
       },
       "MyTacticListResponse" : {
         "type" : "object",
@@ -2044,6 +2084,42 @@
           }
         },
         "required" : [ "items", "page", "totalCount", "totalPages" ]
+      },
+      "MyTacticPreview" : {
+        "type" : "object",
+        "properties" : {
+          "members" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MyTacticPreviewMember"
+            }
+          },
+          "startSkills" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          }
+        },
+        "required" : [ "members", "startSkills" ]
+      },
+      "MyTacticPreviewMember" : {
+        "type" : "object",
+        "properties" : {
+          "assist" : {
+            "type" : "boolean"
+          },
+          "slot" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "studentId" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "assist", "slot", "studentId" ]
       },
       "NoneTiming" : {
         "type" : "object",
@@ -2103,6 +2179,20 @@
           }
         },
         "required" : [ "provider", "reason" ]
+      },
+      "PortraitFace" : {
+        "type" : "object",
+        "properties" : {
+          "x" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "y" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "x", "y" ]
       },
       "Potential" : {
         "type" : "object",
@@ -2702,6 +2792,18 @@
         },
         "required" : [ "arrowBefore", "id", "name", "playerAction" ]
       },
+      "TacticListBoss" : {
+        "type" : "object",
+        "properties" : {
+          "key" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "key", "name" ]
+      },
       "TacticListCard" : {
         "type" : "object",
         "properties" : {
@@ -2728,7 +2830,7 @@
             "$ref" : "#/components/schemas/TacticAuthor"
           },
           "boss" : {
-            "$ref" : "#/components/schemas/MyTacticBoss"
+            "$ref" : "#/components/schemas/TacticListBoss"
           },
           "content" : {
             "type" : "string",

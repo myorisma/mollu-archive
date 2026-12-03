@@ -1,0 +1,8 @@
+{
+  "_comment": "Made-up face points of the made-up bosses alpha (both pictures) and bravo (the Insane one only).",
+  "points": [
+    {"boss": "alpha", "variant": "normal", "faceX": 25, "faceY": 60},
+    {"boss": "alpha", "variant": "insane", "faceX": 27, "faceY": 55},
+    {"boss": "bravo", "variant": "insane", "faceX": 70, "faceY": 10}
+  ]
+}

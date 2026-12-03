@@ -338,6 +338,39 @@ tasks.register<BootRun>("fillBossBanners") {
     args("fill-boss-banners")
 }
 
+// `mollu boss-art <insane|lobby-bg> <source> [store]`: uploads the My tactics card's boss pictures of one
+// kind from a local folder (spec 11.1) into the asset store, storage/assets/ by default or
+// s3://<bucket>/. No Spring context and no database. -PbossArtKind and -PbossArtSource are required.
+tasks.register<JavaExec>("uploadBossArt") {
+    description =
+        "Uploads the boss Insane art or lobby backgrounds from a local folder (-PbossArtKind, -PbossArtSource)."
+    group = "application"
+    mainClass = "mollu.archive.assets.BossArtUploadKt"
+    classpath = sourceSets.main.get().runtimeClasspath
+    workingDir = repoRoot.asFile
+    providers.gradleProperty("bossArtKind").orNull?.let { args("--kind=$it") }
+    providers.gradleProperty("bossArtSource").orNull?.let { args("--source=$it") }
+    providers.gradleProperty("bossArtStore").orNull?.let { args("--store=$it") }
+}
+
+// `mollu boss-art-fill <insane|lobby-bg>` (and `mollu boss-art` without a store, after the upload):
+// records the uploaded boss pictures in the development database (fill-boss-insane or
+// fill-boss-lobby-bg; production runs the units mollu-fill-boss-insane and mollu-fill-boss-lobby-bg).
+tasks.register<BootRun>("fillBossArt") {
+    description = "Records the uploaded boss Insane art or lobby backgrounds (-PbossArtKind)."
+    group = "application"
+    mainClass = "mollu.archive.MolluArchiveApplicationKt"
+    classpath = sourceSets.main.get().runtimeClasspath
+    workingDir = repoRoot.asFile
+    mustRunAfter("uploadBossArt")
+    val kind = providers.gradleProperty("bossArtKind").orNull
+    // Without a known kind there is no command, and the app would start as the web server.
+    doFirst {
+        require(kind == "insane" || kind == "lobby-bg") { "-PbossArtKind must be insane or lobby-bg: $kind" }
+    }
+    args("fill-boss-$kind")
+}
+
 tasks.bootJar {
     archiveFileName = "mollu-archive.jar"
 }

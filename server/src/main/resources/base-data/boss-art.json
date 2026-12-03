@@ -1,0 +1,33 @@
+{
+  "_comment": "Face points of the My tactics card's boss pictures (spec 6.2 bosses, 11.1): where the boss's face is, in percent of the picture's width and height, so that the card keeps it visible with a full party 1. variant normal is the boss banner, insane the Insane illustration. Read by the import, which writes them to the boss rows; a picture without an entry uses 50, 50. A new boss takes one line per picture it has.",
+  "points": [
+    {"boss": "binah", "variant": "normal", "faceX": 25, "faceY": 60},
+    {"boss": "binah", "variant": "insane", "faceX": 27, "faceY": 60},
+    {"boss": "chesed", "variant": "normal", "faceX": 37, "faceY": 50},
+    {"boss": "chesed", "variant": "insane", "faceX": 41, "faceY": 45},
+    {"boss": "shirokuro", "variant": "normal", "faceX": 55, "faceY": 40},
+    {"boss": "shirokuro", "variant": "insane", "faceX": 55, "faceY": 45},
+    {"boss": "hieronymus", "variant": "normal", "faceX": 40, "faceY": 55},
+    {"boss": "hieronymus", "variant": "insane", "faceX": 45, "faceY": 55},
+    {"boss": "kaiten", "variant": "normal", "faceX": 54, "faceY": 25},
+    {"boss": "kaiten", "variant": "insane", "faceX": 59, "faceY": 25},
+    {"boss": "perorodzilla", "variant": "normal", "faceX": 40, "faceY": 60},
+    {"boss": "perorodzilla", "variant": "insane", "faceX": 45, "faceY": 62},
+    {"boss": "hod", "variant": "normal", "faceX": 33, "faceY": 50},
+    {"boss": "hod", "variant": "insane", "faceX": 39, "faceY": 52},
+    {"boss": "goz", "variant": "normal", "faceX": 50, "faceY": 50},
+    {"boss": "goz", "variant": "insane", "faceX": 50, "faceY": 48},
+    {"boss": "gregorius", "variant": "normal", "faceX": 43, "faceY": 20},
+    {"boss": "gregorius", "variant": "insane", "faceX": 50, "faceY": 15},
+    {"boss": "hovercraft", "variant": "normal", "faceX": 41, "faceY": 25},
+    {"boss": "hovercraft", "variant": "insane", "faceX": 41, "faceY": 30},
+    {"boss": "kurokage", "variant": "normal", "faceX": 20, "faceY": 50},
+    {"boss": "kurokage", "variant": "insane", "faceX": 20, "faceY": 40},
+    {"boss": "geburah", "variant": "normal", "faceX": 30, "faceY": 52},
+    {"boss": "geburah", "variant": "insane", "faceX": 32, "faceY": 55},
+    {"boss": "yesod", "variant": "normal", "faceX": 47, "faceY": 40},
+    {"boss": "yesod", "variant": "insane", "faceX": 47, "faceY": 40},
+    {"boss": "drumbarka", "variant": "normal", "faceX": 43, "faceY": 55},
+    {"boss": "drumbarka", "variant": "insane", "faceX": 43, "faceY": 55}
+  ]
+}
