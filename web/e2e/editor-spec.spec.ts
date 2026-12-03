@@ -58,6 +58,30 @@ test('퍼펙트 적용 fills and shuts a row, is saved, and is shown in the prev
   await expect(perfect(page, '학생10001')).toHaveText('ON');
   await expect(star(page, '학생10001')).toHaveValue('w4');
   await expect(star(page, '학생10001')).toHaveAttribute('aria-disabled', 'true');
+  // The shut star cell takes the focus but neither opens nor changes: it holds its one choice,
+  // and the press and the opening keys are stopped in each engine.
+  const shutStar = star(page, '학생10001');
+  await expect(shutStar.locator('option')).toHaveCount(1);
+  await page.evaluate(() =>
+    window.addEventListener(
+      'mousedown',
+      (event) => {
+        (window as unknown as { stopped?: boolean }).stopped = event.defaultPrevented;
+      },
+      { once: true },
+    ),
+  );
+  // force: Playwright counts an aria-disabled control as off and would not press it.
+  await shutStar.click({ force: true });
+  expect(await page.evaluate(() => (window as unknown as { stopped?: boolean }).stopped)).toBe(
+    true,
+  );
+  await expect(shutStar).toBeFocused();
+  for (const key of ['ArrowDown', 'Space', 'Alt+ArrowDown', 'Enter', 'Home']) {
+    await page.keyboard.press(key);
+  }
+  await expect(shutStar).toHaveValue('w4');
+  await expect(shutStar).toBeFocused();
   await expect(cell(page, '학생10001 레벨 1~90')).toHaveValue('90');
   await expect(cell(page, '학생10001 레벨 1~90')).toHaveAttribute('aria-disabled', 'true');
   await expect(cell(page, '학생10001 애용품 티어 1~2')).toHaveValue('2');

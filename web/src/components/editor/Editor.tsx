@@ -24,6 +24,7 @@ import {
   serverErrors,
   stillRefused,
 } from '../../tactic/editor/fieldErrors';
+import { fitPartyKeys, removePartyKey } from '../../tactic/editor/partyKeys';
 import {
   PREVIEW_WINDOW,
   type PreviewData,
@@ -31,7 +32,6 @@ import {
   previewWindowName,
 } from '../../tactic/editor/preview';
 import { sameStudentOf } from '../../tactic/editor/rules';
-import { fitPartyKeys, removePartyKey } from '../../tactic/editor/partyKeys';
 import { WriteQueue } from '../../tactic/editor/writeQueue';
 import { clockText, defaultPartyName, partyName } from '../../tactic/format';
 import { TACTIC_LIMITS } from '../../tactic/limits';

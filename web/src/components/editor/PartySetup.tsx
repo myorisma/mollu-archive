@@ -145,6 +145,8 @@ export function PartySetup({
     edit((now) =>
       assist ? setAssist(now, index, slot, student.id) : setMember(now, index, slot, student.id),
     );
+    // The slot of the student taken out is filled: its "되돌리기" would do nothing now.
+    if (removed?.member.slot === slot) setRemoved(null);
     const out = before ? `${objectOf(names.student(before.studentId).label)} 뺐습니다. ` : '';
     const text = `${out}${objectOf(names.student(student.id).label)} ${slotWords(slot)}에 ${
       assist ? '조력자로 ' : ''

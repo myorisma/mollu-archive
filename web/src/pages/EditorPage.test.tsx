@@ -1338,8 +1338,19 @@ describe('EditorPage: the growth table', () => {
       expect(described(shut), name).toContain('퍼펙트 적용 중입니다. 끄면 고칠 수 있습니다.');
     }
     expect(star().getAttribute('aria-disabled')).toBe('true');
+    expect(described(star())).toContain('퍼펙트 적용 중입니다. 끄면 고칠 수 있습니다.');
     fireEvent.change(star(), { target: { value: '3' } });
     expect(star().value).toBe('w4');
+    // It holds only its choice and does not open: the press and the opening keys are stopped,
+    // Tab goes on, and the press still puts the focus on it.
+    expect([...star().options].map((option) => option.text)).toEqual(['전무 4']);
+    expect(fireEvent.mouseDown(star())).toBe(false);
+    expect(document.activeElement).toBe(star());
+    for (const key of [' ', 'Enter', 'ArrowDown', 'F4', '3']) {
+      expect(fireEvent.keyDown(star(), { key }), key).toBe(false);
+    }
+    expect(fireEvent.keyDown(star(), { key: 'ArrowDown', altKey: true })).toBe(false);
+    expect(fireEvent.keyDown(star(), { key: 'Tab' })).toBe(true);
     for (const name of ['인연 랭크 1~100', '능력 개방 체력 0~25', '능력 개방 공격력 0~25']) {
       expect(cell(`${ME} ${name}`).getAttribute('aria-disabled'), name).toBeNull();
     }
@@ -1370,7 +1381,10 @@ describe('EditorPage: the growth table', () => {
     });
     expect(sentMember(sent, 'special1')?.perfect).toBe(true);
 
-    // "되돌리기" brings the row back as it was before, switch off, and the focus to the switch.
+    // 인연 and 능력 개방 typed after the switch are not what it wrote: they stay after the undo.
+    enter(`${ASSIST} 인연 랭크 1~100`, '30');
+    enter(`${ASSIST} 능력 개방 치유력 0~25`, '5');
+    // "되돌리기" brings back what 퍼펙트 wrote, switch off, and the focus to the switch.
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: '되돌리기' }));
       await settle();
@@ -1381,7 +1395,9 @@ describe('EditorPage: the growth table', () => {
     expect(perfect(ASSIST).getAttribute('aria-checked')).toBe('false');
     expect(cell(`${ASSIST} 레벨 1~90`).value).toBe('');
     expect(cell(`${ASSIST} 레벨 1~90`).getAttribute('aria-disabled')).toBeNull();
-    expect(cell(`${ASSIST} 인연 랭크 1~100`).value).toBe('20');
+    expect(cell(`${ASSIST} 인연 랭크 1~100`).value).toBe('30');
+    expect(cell(`${ASSIST} 능력 개방 치유력 0~25`).value).toBe('5');
+    expect(cell(`${ASSIST} 능력 개방 공격력 0~25`).value).toBe('4');
     expect(cell(`${ME} 레벨 1~90`).value).toBe('90');
   });
 
@@ -1410,6 +1426,8 @@ describe('EditorPage: the growth table', () => {
     expect(level.getAttribute('aria-disabled')).toBeNull();
     expect(level.value).toBe('90');
     expect(star().getAttribute('aria-disabled')).toBeNull();
+    expect(star().options).toHaveLength(10);
+    expect(fireEvent.mouseDown(star())).toBe(true);
     enter(`${ME} 레벨 1~90`, '85');
     await save();
     expect(sentMember(sent)).not.toHaveProperty('perfect');
@@ -1461,7 +1479,8 @@ describe('EditorPage: the growth table', () => {
     const tab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
     const foldOf = (name: string) =>
       within(
-        screen.getByRole('heading', { name: `${name} 학생 상세 스펙` }).parentElement as HTMLElement,
+        screen.getByRole('heading', { name: `${name} 학생 상세 스펙` })
+          .parentElement as HTMLElement,
       ).getByRole('button');
 
     fireEvent.click(foldOf('가'));
@@ -1651,6 +1670,22 @@ describe('EditorPage: the formation cards', () => {
     // The slot, the start order and the spec are as they were.
     expect(skillNames()).toEqual(['시작 스킬 1번 시험학생일', '시작 스킬 2번 시험학생이(수영복)']);
     expect(described(button('시험학생일 빼기'))).toEqual(['5성, 전무 3성']);
+  });
+
+  it('drops 되돌리기 for a taken-out student once another fills the slot', async () => {
+    serveExample();
+    await openEditor();
+    fireEvent.click(button('시험학생일 빼기'));
+    expect(button('되돌리기')).toBeTruthy();
+
+    fireEvent.click(button('EMPTY, 스트라이커 1번 빈 자리 고르기'));
+    const panel = screen.getByRole('region', { name: '학생 편성' });
+    fireEvent.change(within(panel).getByRole('combobox', { name: '이름으로 찾기' }), {
+      target: { value: '시험학생사' },
+    });
+    fireEvent.click(within(panel).getByRole('option', { name: /^시험학생사/ }));
+    expect(screen.queryByRole('button', { name: '되돌리기' })).toBeNull();
+    expect(button('시험학생사 빼기')).toBeTruthy();
   });
 
   it('picks the start skills in the mode, takes one out, stops at five and ends on Esc', async () => {
