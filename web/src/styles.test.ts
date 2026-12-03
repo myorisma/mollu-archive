@@ -495,3 +495,39 @@ describe('the rounding (direction.md 4.1)', () => {
     expect(found).toEqual([]);
   });
 });
+
+describe('the terrain icons', () => {
+  const rem = (value: string | undefined) => Number.parseFloat(value ?? '');
+  // The terrain pictures are drawn 51-57% of their height (the type picture 100%): drawn at 1.8
+  // times the box height, a terrain is as high as the type next to it.
+  const SCALE = 1.8;
+
+  it('draw as high as the type icon in text (16px) and in the list filter (20px)', () => {
+    const icon = onlyRule('.game-icon');
+    const large = onlyRule('.game-icon.is-large');
+    const terrain = onlyRule('.game-icon.terrain-icon');
+    const terrainLarge = onlyRule('.game-icon.terrain-icon.is-large');
+    // The box keeps the height and margins of every game icon: the line stays as it was.
+    for (const rule of [terrain, terrainLarge]) {
+      expect(rule.has('height')).toBe(false);
+      expect(rule.has('margin-right')).toBe(false);
+      expect(rule.has('vertical-align')).toBe(false);
+    }
+    expect(rem(terrain.get('mask-size'))).toBeCloseTo(rem(icon.get('height')) * SCALE, 5);
+    expect(rem(terrainLarge.get('mask-size'))).toBeCloseTo(rem(large.get('height')) * SCALE, 5);
+    // Wide enough for the widest drawing (78% of the picture).
+    expect(rem(terrain.get('width'))).toBeGreaterThanOrEqual(rem(terrain.get('mask-size')) * 0.78);
+    expect(rem(terrainLarge.get('width'))).toBeGreaterThanOrEqual(
+      rem(terrainLarge.get('mask-size')) * 0.78,
+    );
+  });
+
+  it('show the whole picture on the 보스 정보 pick buttons (32px)', () => {
+    const xl = onlyRule('.choice .game-icon.terrain-icon.is-xl');
+    expect([xl.get('width'), xl.get('height'), xl.get('mask-size')]).toEqual([
+      '2rem',
+      '2rem',
+      'contain',
+    ]);
+  });
+});

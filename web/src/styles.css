@@ -6730,17 +6730,35 @@ a.tool-button {
   margin-right: 0;
 }
 
-/* The terrain icons of the 보스 정보 pick buttons are 32px (direction.md 27). The pictures have empty
-   space on both sides of the drawing, so a negative inline margin evens out the button's sides
-   (about 15px each) and leaves about 8px to the word. The button keeps its 44px height. */
-.choice .terrain-icon.is-xl {
+.terrain-icon {
+  background-color: var(--ink);
+}
+
+/* The terrain pictures draw a wide shape in the middle, about 54% of the picture high and up to 78%
+   wide, while the type picture is drawn top to bottom. Next to each other in text (16px) and in the
+   list filter (20px) the terrain's drawing is as high as the type's: the picture is drawn at 1.8
+   times the box height. The box is as wide as the widest drawing plus the empty space the smaller
+   drawing had on each side (2px, 2.5px), and keeps its height and margins, so the line and the
+   space to the words stay as they were. */
+.game-icon.terrain-icon {
+  width: 1.65rem;
+  mask-size: 1.8rem;
+}
+
+.game-icon.terrain-icon.is-large {
+  width: 2.1rem;
+  mask-size: 2.25rem;
+}
+
+/* The terrain icons of the 보스 정보 pick buttons are 32px (direction.md 27), the picture as a whole.
+   The pictures have empty space on both sides of the drawing, so a negative inline margin evens out
+   the button's sides (about 15px each) and leaves about 8px to the word. The button keeps its 44px
+   height. */
+.choice .game-icon.terrain-icon.is-xl {
   width: 2rem;
   height: 2rem;
   margin-inline: -0.3rem -0.15rem;
-}
-
-.terrain-icon {
-  background-color: var(--ink);
+  mask-size: contain;
 }
 
 .type-icon.type-red {
