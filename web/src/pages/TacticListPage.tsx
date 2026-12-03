@@ -2,12 +2,15 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router';
 import { useAccount } from '../account';
 import {
+  ApiError,
   fetchBosses,
   fetchPublicTactics,
   fetchStudents,
   type Student,
   type TacticList,
 } from '../api';
+import { useLoginPopup } from '../components/LoginPopup';
+import { BookmarkCard } from '../components/list/BookmarkCard';
 import {
   ClearButton,
   type FilterChange,
@@ -27,10 +30,13 @@ import {
   type ListFilter,
   type ListSort,
   listQuery,
+  onlyBookmarked,
   parseFilter,
   SORT_LABELS,
 } from '../tactic/listFilter';
 import { TacticNames } from '../tactic/names';
+import { loginText } from '../tactic/reactions';
+import { useArrivalFocus } from '../useArrivalFocus';
 
 const SITE = '몰루 아카이브';
 const PATH = '/tactics';
@@ -84,11 +90,18 @@ export function TacticListPage() {
   const navigationType = useNavigationType();
   const asked = askedPage(location.search);
   const page = asked ?? 1;
-  const applied = useMemo(() => parseFilter(location.search), [location.search]);
-  const query = listQuery(location.search, page);
+  const { account, setSessionEnded } = useAccount();
+  const member = account.status === 'member';
+  const openLogin = useLoginPopup();
+  const applied = useMemo(() => parseFilter(location.search, member), [location.search, member]);
+  const query = listQuery(location.search, page, member);
+  // A link with the bookmark filter waits for the account: a member's list, not the public one first.
+  const waitAccount =
+    account.status === 'loading' &&
+    new URLSearchParams(location.search).get('bookmarked') === 'true';
   const narrow = useNarrow();
   const heading = useRef<HTMLHeadingElement>(null);
-  const member = useAccount().account.status === 'member';
+  useArrivalFocus(heading);
 
   // What the panel shows: the address's conditions, and a change that waits its 0.5s.
   const [draft, setDraft] = useState(applied);
@@ -163,21 +176,24 @@ export function TacticListPage() {
 
   const [answer, setAnswer] = useState<Answer | null>(null);
   useEffect(() => {
-    if (asked === null) return;
+    if (asked === null || waitAccount) return;
     const controller = new AbortController();
     fetchPublicTactics(query, controller.signal)
       .then((list) => {
         if (!controller.signal.aborted) setAnswer({ query, status: 'loaded', list });
       })
       .catch((error: unknown) => {
-        if (!controller.signal.aborted) setAnswer({ query, status: 'failed', error });
+        if (controller.signal.aborted) return;
+        // The bookmark filter of a session that ended: a guest now, whose list is the public one.
+        if (error instanceof ApiError && error.status === 401) setSessionEnded();
+        else setAnswer({ query, status: 'failed', error });
       });
     return () => controller.abort();
-  }, [query, asked]);
+  }, [query, asked, waitAccount, setSessionEnded]);
 
   // A page number that is not one goes to the first page, in place of the entry.
   useEffect(() => {
-    if (asked === null) navigate(address(listQuery(location.search, 1)), { replace: true });
+    if (asked === null) navigate(address(listQuery(location.search, 1, true)), { replace: true });
   }, [asked, navigate, location.search]);
 
   const current = answer?.query === query ? answer : null;
@@ -185,7 +201,7 @@ export function TacticListPage() {
   const beyond = last !== null && page > last;
   useEffect(() => {
     if (last !== null && page > last) {
-      navigate(address(listQuery(location.search, last)), { replace: true });
+      navigate(address(listQuery(location.search, last, true)), { replace: true });
     }
   }, [page, last, navigate, location.search]);
 
@@ -236,9 +252,9 @@ export function TacticListPage() {
       )}
       {data.status === 'loaded' &&
         (narrow ? (
-          <FoldedPanel filter={draft} data={data.data} change={change} />
+          <FoldedPanel filter={draft} data={data.data} change={change} member={member} />
         ) : (
-          <FilterPanel filter={draft} data={data.data} change={change} />
+          <FilterPanel filter={draft} data={data.data} change={change} member={member} />
         ))}
       <div className="list-bar">
         <p className="list-count" role="status">
@@ -283,7 +299,12 @@ export function TacticListPage() {
       {list &&
         (list.totalCount === 0 ? (
           <div className="list-empty">
-            {hasConditions(applied) ? (
+            {onlyBookmarked(applied) ? (
+              <>
+                <p className="list-empty-title">아직 북마크한 택틱이 없습니다.</p>
+                <p className="list-empty-hint">읽기 화면의 "북마크"를 누르면 여기에 모입니다.</p>
+              </>
+            ) : hasConditions(applied) ? (
               <>
                 <p className="list-empty-title">조건에 맞는 택틱이 없습니다.</p>
                 <p className="list-empty-hint">
@@ -301,15 +322,29 @@ export function TacticListPage() {
           <>
             {/* biome-ignore lint/a11y/noRedundantRoles: WebKit drops the list role without it */}
             <ul className="summary-list" role="list" aria-busy={current === null || undefined}>
-              {list.items.map((item) => (
-                <SummaryCard key={item.publicId} item={item} />
-              ))}
+              {list.items.map((item) =>
+                applied.bookmarked ? (
+                  <BookmarkCard
+                    key={item.publicId}
+                    item={item}
+                    onSessionEnded={(button) => {
+                      openLogin({
+                        hint: loginText('bookmark', true),
+                        returnFocus: { current: button },
+                      });
+                      setSessionEnded();
+                    }}
+                  />
+                ) : (
+                  <SummaryCard key={item.publicId} item={item} />
+                ),
+              )}
             </ul>
             {list.totalPages > 1 && (
               <Pager
                 page={page}
                 totalPages={list.totalPages}
-                addressOf={(to) => address(listQuery(location.search, to))}
+                addressOf={(to) => address(listQuery(location.search, to, true))}
               />
             )}
           </>

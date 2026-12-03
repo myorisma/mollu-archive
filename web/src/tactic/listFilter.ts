@@ -29,6 +29,8 @@ export type ListFilter = {
   gradeMatch: GradeMatch;
   minParties: number | null;
   maxParties: number | null;
+  /** A member's bookmarks only (direction.md 5.9 "북마크 filter", spec 8 `bookmarked=true`). */
+  bookmarked: boolean;
   sort: ListSort;
 };
 
@@ -44,6 +46,7 @@ export const EMPTY_FILTER: ListFilter = {
   gradeMatch: 'atMost',
   minParties: null,
   maxParties: null,
+  bookmarked: false,
   sort: 'recent',
 };
 
@@ -88,6 +91,7 @@ const KNOWN = new Set([
   'gradeMatch',
   'minParties',
   'maxParties',
+  'bookmarked',
   'sort',
   'page',
 ]);
@@ -114,9 +118,10 @@ function partyCount(value: string | null): number | null {
 /**
  * The conditions of an address, as far as the panel can draw them: a value it cannot read is left
  * out, and so is the second of a student given twice. The list still asks with the address as it
- * is ([listQuery]), so the server says which address it cannot take (`invalidFilter`).
+ * is ([listQuery]), so the server says which address it cannot take (`invalidFilter`). The bookmark
+ * filter is a [member]'s: anyone else's address keeps it, and nothing reads it.
  */
-export function parseFilter(search: string): ListFilter {
+export function parseFilter(search: string, member = false): ListFilter {
   const query = new URLSearchParams(search);
   const include: StudentPick[] = [];
   for (const value of query.getAll('include')) {
@@ -151,6 +156,7 @@ export function parseFilter(search: string): ListFilter {
     gradeMatch: oneOf(GRADE_MATCH_LABELS, query.get('gradeMatch')) ?? 'atMost',
     minParties: partyCount(query.get('minParties')),
     maxParties: partyCount(query.get('maxParties')),
+    bookmarked: member && query.get('bookmarked') === 'true',
     sort: oneOf(SORT_LABELS, query.get('sort')) ?? 'recent',
   };
 }
@@ -179,6 +185,7 @@ export function filterQuery(filter: ListFilter, page = 1): string {
   if (filter.gradeMatch !== 'atMost') put('gradeMatch', filter.gradeMatch);
   put('minParties', filter.minParties);
   put('maxParties', filter.maxParties);
+  if (filter.bookmarked) put('bookmarked', 'true');
   if (filter.sort !== 'recent') put('sort', filter.sort);
   if (page !== 1) put('page', page);
   return query.toString();
@@ -186,12 +193,15 @@ export function filterQuery(filter: ListFilter, page = 1): string {
 
 /**
  * What the list asks the server with: the address's own conditions, as they are written, with the
- * page of the screen. Names the list does not know (a tracking value of a link) are not sent.
+ * page of the screen. Names the list does not know (a tracking value of a link) are not sent, and
+ * `bookmarked` goes only for a [member] (the server answers anyone else 401, spec 8).
  */
-export function listQuery(search: string, page: number): string {
+export function listQuery(search: string, page: number, member = false): string {
   const query = new URLSearchParams();
   for (const [name, value] of new URLSearchParams(search)) {
-    if (KNOWN.has(name) && name !== 'page') query.append(name, value);
+    if (!KNOWN.has(name) || name === 'page') continue;
+    if (name === 'bookmarked' && !member) continue;
+    query.append(name, value);
   }
   if (page !== 1) query.set('page', String(page));
   return query.toString();
@@ -210,6 +220,15 @@ export function askedPage(search: string): number | null {
 /** The conditions taken away, the order kept (direction.md 5.9 "조건 모두 지우기"). */
 export function clearConditions(filter: ListFilter): ListFilter {
   return { ...EMPTY_FILTER, sort: filter.sort };
+}
+
+/** Whether the bookmark filter is the one condition (its own empty lines, direction.md 5.9). */
+export function onlyBookmarked(filter: ListFilter): boolean {
+  return (
+    filter.bookmarked &&
+    conditionCount({ ...filter, bookmarked: false }) === 0 &&
+    filter.gradeMatch === 'atMost'
+  );
 }
 
 /** Whether "조건 모두 지우기" has something to take away. */
@@ -350,6 +369,7 @@ export function conditionChips(filter: ListFilter, names: ConditionNames): Condi
   if (filter.armorType !== null) {
     add('armorType', BOSS_TYPE_LABELS[filter.armorType], { armorType: null });
   }
+  if (filter.bookmarked) add('bookmarked', '북마크만', { bookmarked: false });
   for (const pick of filter.include) {
     chips.push({
       key: `include-${pick.id}`,

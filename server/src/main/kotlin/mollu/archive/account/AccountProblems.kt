@@ -31,6 +31,7 @@ enum class AccountError(
     INVALID_DISPLAY_NAME(HttpStatus.BAD_REQUEST, "invalidDisplayName", "The display name breaks the rules."),
     SIGNUP_CLOSED(HttpStatus.FORBIDDEN, "signupClosed", "Sign-up is closed."),
     ALREADY_REGISTERED(HttpStatus.CONFLICT, "alreadyRegistered", "This login belongs to a member already."),
+    PASSKEY_NOT_FOUND(HttpStatus.NOT_FOUND, "passkeyNotFound", "The member has no such passkey."),
 }
 
 /**

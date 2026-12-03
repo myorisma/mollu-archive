@@ -79,10 +79,11 @@ async function openTactic(page: Page, publicId: string): Promise<void> {
   await expect(page.getByRole('button', { name: '복제해서 쓰기' })).toBeVisible();
 }
 
+/** Logs out from the sidebar's account place (direction.md 5.1a). */
 async function logOut(page: Page): Promise<void> {
-  const menu = page.getByRole('navigation', { name: '계정' });
-  await menu.getByRole('button', { name: '로그아웃' }).click();
-  await expect(menu.getByRole('link', { name: '로그인' })).toBeVisible();
+  const sidebar = page.locator('nav.sidebar');
+  await sidebar.getByRole('button', { name: '로그아웃' }).click();
+  await expect(sidebar.getByRole('button', { name: '로그인' })).toBeVisible();
 }
 
 const likeButton = (page: Page) => page.getByRole('button', { name: /^좋아요, / });
@@ -143,12 +144,14 @@ test('the author shares from the editor by keyboard, and a visitor reads the lin
   await openTactic(page, publicId);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('공유할 택틱');
   await expect(page.getByText('내가 쓴 택틱')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: '편집', exact: true })).toHaveCount(0);
   await likeButton(page).click();
-  const login = page.getByRole('dialog', { name: '로그인이 필요합니다' });
+  const login = page.getByRole('dialog', { name: '로그인' });
   await expect(login.getByText('로그인하면 좋아요를 누를 수 있습니다.')).toBeVisible();
-  await expect(login.getByRole('link', { name: '로그인 화면으로 가기' })).toHaveAttribute(
+  // The login comes back to this tactic (spec 8).
+  await expect(login.getByRole('link', { name: 'Google 계정으로 계속하기' })).toHaveAttribute(
     'href',
-    '/login',
+    `/oauth2/authorization/google?return=${encodeURIComponent(readPath(publicId))}`,
   );
   await login.getByRole('button', { name: '닫기' }).click();
   await expect(login).toHaveCount(0);
@@ -218,6 +221,13 @@ test('a member likes, bookmarks, opens the popup and forks a public tactic', asy
     readPath(original),
   );
   await expect(page.getByText('내가 쓴 택틱')).toBeVisible();
+  // The author's 편집: the white secondary button, 44px high, to the editor (direction.md 5.10).
+  const edit = page.getByRole('link', { name: '편집', exact: true });
+  await expect(edit).toHaveClass(/(^| )ig-sub( |$)/);
+  await expect(edit).toHaveAttribute('href', `/tactics/${fork}/edit`);
+  expect((await edit.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  const popupButton = page.getByRole('button', { name: /^팝업 창으로 보기/ });
+  expect((await popupButton.boundingBox())?.height).toBeGreaterThanOrEqual(44);
 });
 
 test('the video player comes only after the press, and nothing goes to YouTube before', async ({

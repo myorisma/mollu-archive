@@ -47,8 +47,21 @@ object AssetPrefixes {
     const val BOSS_BANNER = "bosses/banner/"
 
     /**
+     * The bosses' Insane illustrations of the My tactics card (spec 11.1). PNG. Written only by the
+     * upload a person runs ([BossArtUpload]); the server role may only read and list it.
+     */
+    const val BOSS_INSANE = "bosses/banner-insane/"
+
+    /**
+     * The bosses' lobby backgrounds by terrain of the My tactics card (spec 11.1), one folder per
+     * boss. PNG. Written only by the upload a person runs ([BossArtUpload]); the server role may only
+     * read and list it.
+     */
+    const val BOSS_LOBBY_BG = "bosses/lobby-bg/"
+
+    /**
      * Allowed types per prefix: the student pictures are WebP, the UI pictures (step 11d) and
-     * the boss banners (step 11e) PNG. Only images that cannot run code: no HTML, no SVG. Revisit this list together with the
+     * the boss pictures (step 11e, spec 11.1) PNG. Only images that cannot run code: no HTML, no SVG. Revisit this list together with the
      * CDN's Content-Security-Policy before adding a type such as SVG.
      */
     val contentTypes: Map<String, Set<String>> =
@@ -61,6 +74,8 @@ object AssetPrefixes {
             UI_CLASS to setOf("image/png"),
             UI_SPRITE to setOf("image/png"),
             BOSS_BANNER to setOf("image/png"),
+            BOSS_INSANE to setOf("image/png"),
+            BOSS_LOBBY_BG to setOf("image/png"),
         )
 
     /** The writable prefix [key] falls under, or null. */

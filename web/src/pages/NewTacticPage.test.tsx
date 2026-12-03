@@ -41,7 +41,8 @@ describe('NewTacticPage', () => {
     fakeServer({ 'GET /api/v1/me': notLoggedIn });
     openNew();
 
-    expect(await screen.findByRole('link', { name: '로그인 화면으로 가기' })).toBeTruthy();
+    // A member's page sends a guest home with the notice (spec 7, 2026-12-04).
+    expect(await screen.findByText('로그인하면 볼 수 있는 페이지예요')).toBeTruthy();
     expect(screen.queryByRole('button', { name: '파티 편성으로' })).toBeNull();
   });
 

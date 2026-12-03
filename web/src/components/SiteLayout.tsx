@@ -1,10 +1,9 @@
 import { type MouseEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
-import { useAccount } from '../account';
+import { useAccount, viewerOf } from '../account';
 import logoNight from '../assets/logo/mollu-archive-r4b-small-night.svg';
 import logoPaper from '../assets/logo/mollu-archive-r4b-small-paper.svg';
 import { REFERENCES_PATH, REFERENCES_TITLE } from '../references';
 import { isEditorPath, siteNavFor } from '../siteNav';
-import { AccountMenu } from './AccountMenu';
 import { MenuToggle } from './MenuToggle';
 import { SiteNav } from './SiteNav';
 import { SiteNotices } from './SiteNotices';
@@ -12,28 +11,27 @@ import { ThemeToggle } from './ThemeToggle';
 
 /**
  * The frame of every screen (docs/design/direction.md 4.6, 5.1, 5.1a, 5.6): the paper band with
- * the logo, the theme button and the account menu on top with a sky line under it, the sidebar and
- * the page in the middle, and the notices with the legal links at the bottom. The bands reach the
- * screen's edges and keep their content in a 78rem frame by their padding alone. From 64rem the
- * sidebar's column stands left of the page, also while it has no item (a visitor today, and while
- * the account is asked for), so nothing moves when the member arrives.
+ * the logo and the theme button on top with a sky line under it (from 2026-12-04 the account lives
+ * in the sidebar, 5.1a), the sidebar and the page in the middle, and the notices with the legal
+ * links at the bottom. The bands reach the screen's edges and keep their content in a 78rem frame
+ * by their padding alone. From 64rem the sidebar's column stands left of the page.
  */
 export function SiteLayout({ path, children }: { path: string; children: ReactNode }) {
   const { account } = useAccount();
-  // A failed logout of the menu: too long for the header band, so it goes in a band under it. Only a
-  // member has the menu's logout, and after a successful logout or an ended session the button
-  // that would clear the text is gone, so the band shows for a member only.
+  // A failed logout of the account place: too long for its row, so it goes in a band under the
+  // header (5.1). Only a member has the logout, and after a successful logout or an ended session
+  // the button that would clear the text is gone, so the band shows for a member only.
   const [logoutError, setLogoutError] = useState<string | null>(null);
-  // Below 64rem the header folds its menu (the sidebar's items and the account's) behind a menu
-  // button (direction.md 5.1 "폰 헤더", 5.1a). It
-  // is open for the path it was opened on, so a new screen starts with it closed. Every screen is
-  // a page load today (navigation.ts), which closes it too.
+  // Below 64rem the header folds its menu (the sidebar's items with the account place) behind a
+  // menu button (direction.md 5.1 "폰 헤더", 5.1a). It is open for the path it was opened on, so a
+  // new screen starts with it closed. A press on one of its items closes it as well, the current
+  // page's included.
   const [openOn, setOpenOn] = useState<string | null>(null);
   const open = openOn === path;
   const menuId = useId();
   const toggleRef = useRef<HTMLButtonElement>(null);
   const mainRef = useRef<HTMLElement>(null);
-  const groups = siteNavFor(account.status === 'member');
+  const groups = siteNavFor(viewerOf(account));
   const editor = isEditorPath(path);
 
   // The skip link moves the focus itself: following "#main" would be a history move, which the
@@ -57,11 +55,23 @@ export function SiteLayout({ path, children }: { path: string; children: ReactNo
     main.scrollIntoView?.();
   };
 
+  // A press on an item closes the menu, which hides the item that had the focus: the focus goes
+  // to the menu button, as on Esc. A new screen reached by the press (a PUSH) then takes it on to
+  // its h1 (useArrivalFocus); a move that brings no h1 focus leaves it here: the current page's
+  // item (a replace), a guard's redirect (a replace), or the editor's leave question, which gives
+  // it back here on "계속 편집".
+  const closeByItem = () => {
+    setOpenOn(null);
+    toggleRef.current?.focus();
+  };
+
   // Esc closes it and gives the focus back to the menu button.
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
+      // Esc in a dialog over the page (the login popup) closes that dialog alone.
+      if ((event.target as Element | null)?.closest?.('dialog')) return;
       setOpenOn(null);
       toggleRef.current?.focus();
     };
@@ -96,9 +106,8 @@ export function SiteLayout({ path, children }: { path: string; children: ReactNo
               height={72}
             />
           </a>
-          {/* The theme button and the account menu, together at the band's end (direction.md 5.1).
-              The button is not the account's, so it stays out of the menu's navigation. Below
-              64rem the menu button shows and the menu, the sidebar's items over the account's,
+          {/* The theme button alone at the band's end (direction.md 5.1, from 2026-12-04). Below
+              64rem the menu button shows and the menu, the sidebar's items with the account place,
               folds under the first line, inside the band and above its sky line; styles.css does
               the folding, and shows the menu's copy of the items there only. */}
           <div className="site-tools">
@@ -110,8 +119,13 @@ export function SiteLayout({ path, children }: { path: string; children: ReactNo
               onToggle={() => setOpenOn(open ? null : path)}
             />
             <div id={menuId} className="header-menu" data-open={open || undefined}>
-              <SiteNav className="menu-nav" groups={groups} path={path} />
-              <AccountMenu path={path} onLogoutError={setLogoutError} />
+              <SiteNav
+                className="menu-nav"
+                groups={groups}
+                path={path}
+                onLogoutError={setLogoutError}
+                onNavigate={closeByItem}
+              />
             </div>
           </div>
         </div>
@@ -123,7 +137,14 @@ export function SiteLayout({ path, children }: { path: string; children: ReactNo
       </header>
       <div className="site-body">
         {/* A new screen is a new sidebar (the key): no panel of the rail stays open. */}
-        <SiteNav key={path} className="sidebar" groups={groups} path={path} rail={editor} />
+        <SiteNav
+          key={path}
+          className="sidebar"
+          groups={groups}
+          path={path}
+          rail={editor}
+          onLogoutError={setLogoutError}
+        />
         <main id="main" ref={mainRef} className="page">
           {children}
         </main>

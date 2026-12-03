@@ -11,6 +11,12 @@ data class SignupStatusResponse(
     val termsVersion: Int,
     /** The login waiting in this session for sign-up or agreeing again; null when there is none. */
     val pending: PendingIdentityResponse?,
+    /**
+     * The social sign-ins this server offers now, in the order of the popup's buttons. A provider
+     * whose client is not set (Discord until its app exists) is left out; its start address only
+     * comes back with `?login=error`. Passkey sign-in is always offered.
+     */
+    val providers: List<Provider>,
 )
 
 data class PendingIdentityResponse(
@@ -43,4 +49,15 @@ data class MeResponse(
 
 data class IdentityResponse(
     val provider: Provider,
+)
+
+/** One of the member's passkeys (`GET /me/passkeys`). */
+data class PasskeyResponse(
+    /** The credential id, Base64URL: the `{id}` of `DELETE /me/passkeys/{id}`. */
+    val id: String,
+    /** The name the member gave it when registering. */
+    val label: String,
+    val createdAt: Instant?,
+    /** Null until it is first used to sign in. */
+    val lastUsedAt: Instant?,
 )

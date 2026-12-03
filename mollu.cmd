@@ -23,6 +23,8 @@ if /i "%~1"=="ui-sprites" goto gradle_uploadUiSprites
 if /i "%~1"=="ui-sprites-fill" goto gradle_fillUiSprites
 if /i "%~1"=="boss-banners" goto gradle_uploadBossBanners
 if /i "%~1"=="boss-banners-fill" goto gradle_fillBossBanners
+if /i "%~1"=="boss-art" goto gradle_bossArt
+if /i "%~1"=="boss-art-fill" goto gradle_fillBossArt
 if /i "%~1"=="restore-test" goto restore_test
 goto usage
 
@@ -140,6 +142,24 @@ exit /b %ERRORLEVEL%
 call "%GRADLE%" -p "%ROOT%server" --console=plain fillBossBanners
 exit /b %ERRORLEVEL%
 
+:gradle_bossArt
+rem The kind (insane or lobby-bg) and the source folder (file:<folder>) are required. Without a store it
+rem uploads to storage\assets and records the pictures in the dev database; with s3://<bucket>/ it only uploads.
+if "%~2"=="" goto usage
+if "%~3"=="" goto usage
+if "%~4"=="" goto gradle_bossArt_dev
+call "%GRADLE%" -p "%ROOT%server" --console=plain uploadBossArt "-PbossArtKind=%~2" "-PbossArtSource=%~3" "-PbossArtStore=%~4"
+exit /b %ERRORLEVEL%
+
+:gradle_bossArt_dev
+call "%GRADLE%" -p "%ROOT%server" --console=plain uploadBossArt fillBossArt "-PbossArtKind=%~2" "-PbossArtSource=%~3"
+exit /b %ERRORLEVEL%
+
+:gradle_fillBossArt
+if "%~2"=="" goto usage
+call "%GRADLE%" -p "%ROOT%server" --console=plain fillBossArt "-PbossArtKind=%~2"
+exit /b %ERRORLEVEL%
+
 :web
 cd /d "%ROOT%web"
 if not exist node_modules call npm ci
@@ -183,5 +203,7 @@ echo   ui-sprites ^<folder^> [store]  Upload the formation card and undo picture
 echo   ui-sprites-fill  Record the uploaded formation card and undo pictures in the dev database
 echo   boss-banners ^<folder^> [store]  Upload the boss banners from a local folder (^<boss key^>.png each) (store: file:^<folder^> or s3://^<bucket^>/, default storage\assets)
 echo   boss-banners-fill  Record the uploaded boss banners in the dev database
+echo   boss-art ^<insane^|lobby-bg^> ^<source^> [store]  Upload the My tactics card boss pictures from a local folder (source: file:^<folder^> with ^<boss key^>.png or ^<boss key^>-^<terrain^>.png each; store: s3://^<bucket^>/ uploads only, default storage\assets and the dev database)
+echo   boss-art-fill ^<insane^|lobby-bg^>  Record the uploaded boss pictures in the dev database
 echo   restore-test  Restore the newest production backup into a throwaway local database
 exit /b 1

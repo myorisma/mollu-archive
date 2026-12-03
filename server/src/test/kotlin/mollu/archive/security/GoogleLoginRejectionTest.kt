@@ -11,7 +11,8 @@ import kotlin.test.assertTrue
 
 /**
  * Logins that must fail (plan step 5, section 9, test 9; A7): whatever is wrong with the
- * provider's answer, the browser lands on `/login?error`, nobody signs up or logs in, and the log
+ * provider's answer, the browser goes back with `?login=error` (`?login=cancelled` when the person
+ * said no on the provider's page), nobody signs up or logs in, and the log
  * has the OAuth2 error code only. Sign-up is open in all of them, so a login that got through
  * would leave a waiting sign-up.
  */
@@ -24,7 +25,8 @@ class GoogleLoginRejectionTest : GoogleLoginTest() {
         output: CapturedOutput,
     ) {
         assertEquals(302, reply.status, reply.toString())
-        assertEquals("/login?error", reply.redirect)
+        val flag = if (code == ProviderLoginFailureHandler.ACCESS_DENIED) "cancelled" else "error"
+        assertEquals("/?login=$flag", reply.redirect)
         assertEquals(0, dsl.fetchCount(USERS))
         assertNull(pendingOf(browser))
         assertEquals(0, storedLogins())
@@ -133,7 +135,7 @@ class GoogleLoginRejectionTest : GoogleLoginTest() {
         setSignupOpen(true)
         val browser = browser()
         val reply = browser.logInWithGoogle(FAKE_SUBJECT_PREFIX + "x".repeat(255 - FAKE_SUBJECT_PREFIX.length))
-        assertEquals("/signup", reply.redirect)
+        assertEquals("/?login=signup", reply.redirect)
         assertEquals(200, signUp(browser).status)
     }
 

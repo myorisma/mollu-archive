@@ -163,12 +163,22 @@ class AccountApiTest : AccountDbTest() {
     fun `the sign-up state without a pending login, closed and open, makes no session`() {
         mockMvc.get("/api/v1/signup").andExpect {
             status { isOk() }
-            content { json("""{"signupOpen":false,"termsVersion":1,"pending":null}""", JsonCompareMode.STRICT) }
+            content {
+                json(
+                    """{"signupOpen":false,"termsVersion":1,"pending":null,"providers":[]}""",
+                    JsonCompareMode.STRICT,
+                )
+            }
         }
         setSignupOpen(true)
         clock.termsVersionOverride = 2
         mockMvc.get("/api/v1/signup").andExpect {
-            content { json("""{"signupOpen":true,"termsVersion":2,"pending":null}""", JsonCompareMode.STRICT) }
+            content {
+                json(
+                    """{"signupOpen":true,"termsVersion":2,"pending":null,"providers":[]}""",
+                    JsonCompareMode.STRICT,
+                )
+            }
         }
         assertEquals(0, sessionRows())
     }
@@ -182,7 +192,7 @@ class AccountApiTest : AccountDbTest() {
                 .andExpect {
                     content {
                         json(
-                            """{"signupOpen":false,"termsVersion":1,"pending":{"provider":"google","reason":"signup"}}""",
+                            """{"signupOpen":false,"termsVersion":1,"pending":{"provider":"google","reason":"signup"},"providers":[]}""",
                             JsonCompareMode.STRICT,
                         )
                     }
@@ -203,7 +213,12 @@ class AccountApiTest : AccountDbTest() {
             pendingSessionCookie(PendingReason.SIGNUP, "late-subject", expiresAt = clock.now().minusSeconds(1))
 
         mockMvc.get("/api/v1/signup") { cookie(expired) }.andExpect {
-            content { json("""{"signupOpen":false,"termsVersion":1,"pending":null}""", JsonCompareMode.STRICT) }
+            content {
+                json(
+                    """{"signupOpen":false,"termsVersion":1,"pending":null,"providers":[]}""",
+                    JsonCompareMode.STRICT,
+                )
+            }
         }
         // Read once after it expired, and the subject is deleted, not just hidden.
         assertEquals(
@@ -320,7 +335,12 @@ class AccountApiTest : AccountDbTest() {
 
         assertEquals(0, dsl.fetchCount(USERS))
         mockMvc.get("/api/v1/signup") { cookie(pending) }.andExpect {
-            content { json("""{"signupOpen":false,"termsVersion":1,"pending":null}""", JsonCompareMode.STRICT) }
+            content {
+                json(
+                    """{"signupOpen":false,"termsVersion":1,"pending":null,"providers":[]}""",
+                    JsonCompareMode.STRICT,
+                )
+            }
         }
         assertEquals(
             0,

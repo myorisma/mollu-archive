@@ -6,12 +6,13 @@ import {
   resetAccounts,
   setSignupOpen,
   signUpOnScreen,
+  signupDialog,
 } from './accounts';
 import { applyDarkTheme } from './theme-attribute';
 
 // The narrow header (docs/design/direction.md 5.1 "폰 헤더", 5.1a): below 64rem the header keeps the
-// logo, the theme button and the menu button in one line, and the menu (the sidebar's items over
-// the account's) folds under it, inside the band and above its sky line. Below 40rem the theme
+// logo, the theme button and the menu button in one line, and the menu (the sidebar's copy, with
+// the account place at the end of 나의 집무실) folds under it, inside the band and above its sky line. Below 40rem the theme
 // button is its picture alone, so the line holds down to 320px. Checked at 320, 375 and 390px, for
 // a visitor and a member, in light and dark. Dark is data-theme="dark" on <html>
 // (e2e/theme-attribute.ts), so this file picks its themes itself and runs in `chromium` only.
@@ -32,15 +33,33 @@ const BAND_HOVER: Record<Theme, string> = {
 
 const MEMBER_NAME = '시험회원';
 
-/** What the open menu holds, one a line: group names, links, the name and logout (5.1a). */
+/** The top-level items, for everyone (5.1a). */
+const TOP = [
+  '홈',
+  '미래시',
+  '총력전·대결전',
+  '택틱',
+  '학생부',
+  '메인 스토리',
+  '이벤트 스토리',
+  '쿠폰',
+];
+
+const GUEST_HINT = '로그인하면 내 택틱과 내 기록을 모아 볼 수 있어요.';
+
+/**
+ * What the open menu holds: group names, links, then the account place (5.1a): a guest's hint and
+ * 로그인, or a member's name and 로그아웃 on one row.
+ */
 const ITEMS: Record<Who, string[]> = {
-  visitor: ['총력전·대결전', '택틱', '로그인'],
+  visitor: [...TOP, '나의 집무실', GUEST_HINT, '로그인'],
   member: [
-    '총력전·대결전',
-    '택틱',
-    '내 집무실',
+    ...TOP,
+    '나의 집무실',
     '내 택틱',
-    '북마크',
+    '내 학생',
+    '내 모집 기록',
+    '내 총력전/대결전 기록',
     '내 정보',
     `${MEMBER_NAME} 선생님`,
     '로그아웃',
@@ -48,10 +67,10 @@ const ITEMS: Record<Who, string[]> = {
 };
 
 /** Of [ITEMS], what is text and not a target. */
-const TEXT_ONLY = ['내 집무실', `${MEMBER_NAME} 선생님`];
+const TEXT_ONLY = ['나의 집무실', GUEST_HINT, `${MEMBER_NAME} 선생님`];
 
 /** The rows of the folded menu. */
-const ROWS = '.site-nav-label, a, .account-name, button';
+const ROWS = '.site-nav-label, a, .site-nav-hint, .account-name, button';
 
 /** The theme button's name is the mode a press brings (direction.md 5.1). */
 const THEME_NAME: Record<Theme, string> = { light: '다크 모드', dark: '라이트 모드' };
@@ -71,9 +90,8 @@ function parts(page: Page, theme: Theme = 'light') {
     home: header.getByRole('link', { name: '몰루 아카이브', exact: true }),
     theme: header.getByRole('button', { name: THEME_NAME[theme] }),
     toggle: header.getByRole('button', { name: '메뉴' }),
-    // The folded box, which holds both navigations, and the account's alone.
+    // The folded box, which holds the sidebar's copy with the account place.
     menu: header.locator('.header-menu'),
-    account: header.getByRole('navigation', { name: '계정', includeHidden: true }),
   };
 }
 
@@ -84,11 +102,12 @@ async function openScreen(page: Page, who: Who, theme: Theme): Promise<void> {
   expect(await page.evaluate(() => document.documentElement.getAttribute('data-theme'))).toBe(
     theme === 'dark' ? 'dark' : null,
   );
-  const { account } = parts(page);
+  const { menu } = parts(page);
   await expect(
-    who === 'visitor'
-      ? account.getByRole('link', { name: '로그인', includeHidden: true })
-      : account.getByRole('button', { name: '로그아웃', includeHidden: true }),
+    menu.getByRole('button', {
+      name: who === 'visitor' ? '로그인' : '로그아웃',
+      includeHidden: true,
+    }),
   ).toBeAttached();
 }
 
@@ -169,12 +188,15 @@ async function checkHeader(
   // The first line did not move.
   expect(await toggle.boundingBox(), at).toEqual(toggleBox);
 
-  // A 1px dotted line between the sidebar's items and the account's: a visitor has the list too.
-  const sidebarItems = menu.locator('.menu-nav');
-  await expect(sidebarItems, at).toHaveCSS('border-bottom-style', 'dotted');
-  await expect(sidebarItems, at).toHaveCSS('border-bottom-width', '1px');
+  // A member's account row is under a 1px dotted line, at the end of 나의 집무실.
+  if (who === 'member') {
+    const row = menu.locator('.site-nav-account');
+    await expect(row, at).toHaveCSS('border-top-style', 'dotted');
+    await expect(row, at).toHaveCSS('border-top-width', '1px');
+  }
 
-  // One a line, the targets 44px, the text on the frame's left (the logo's and the h1's line).
+  // One a line (the name and 로그아웃 share theirs), the targets 44px, the text on the frame's left
+  // (the logo's and the h1's line); 로그인 and 로그아웃 are buttons with their own text place.
   const items = await menu.evaluate(
     (element, rows) =>
       [...element.querySelectorAll(rows)].map((row) => {
@@ -193,20 +215,27 @@ async function checkHeader(
     const heading = document.querySelector('main h1');
     return heading?.getBoundingClientRect().left ?? 0;
   });
+  const buttons = ['로그인', '로그아웃'];
   for (const [index, item] of items.entries()) {
-    // A group's name is a small label, not a row to press.
-    if (item.text !== '내 집무실') {
-      expect(item.height, `${at}: ${item.text}`).toBeGreaterThanOrEqual(44);
+    const text = item.text ?? '';
+    // A group's name, the hint and the name are text, not rows to press.
+    if (!TEXT_ONLY.includes(text)) {
+      expect(item.height, `${at}: ${text}`).toBeGreaterThanOrEqual(44);
     }
-    expect(Math.abs(item.textLeft - frameLeft), `${at}: ${item.text}`).toBeLessThanOrEqual(1);
-    if (index > 0) expect(item.y, `${at}: ${item.text}`).toBeGreaterThan(items[index - 1].y);
+    if (!buttons.includes(text)) {
+      expect(Math.abs(item.textLeft - frameLeft), `${at}: ${text}`).toBeLessThanOrEqual(1);
+    }
+    if (index > 0 && text !== '로그아웃') {
+      expect(item.y, `${at}: ${text}`).toBeGreaterThan(items[index - 1].y);
+    }
   }
-  // Each link and the logout fill the row: the frame's width and 10px on each side, from 10px
-  // left of the frame's left line (direction.md 5.1 "펼친 메뉴"). The rest is text.
+  // Each link fills the row: the frame's width and 10px on each side, from 10px left of the
+  // frame's left line (direction.md 5.1 "펼친 메뉴"). 로그인 is the frame's width; 로그아웃 ends
+  // the name's row.
   const targets = await menu.evaluate((element) =>
     [...element.querySelectorAll('a, button')].map((target) => {
       const { x, width } = target.getBoundingClientRect();
-      return { text: target.textContent, x, width };
+      return { text: target.textContent ?? '', x, width };
     }),
   );
   expect(
@@ -215,14 +244,22 @@ async function checkHeader(
   ).toEqual(ITEMS[who].filter((item) => !TEXT_ONLY.includes(item)));
   const frameWidth = width - 2 * 16;
   for (const target of targets) {
-    expect(target.width, `${at}: ${target.text}`).toBeCloseTo(frameWidth + 20, 1);
-    expect(target.x, `${at}: ${target.text}`).toBeCloseTo(frameLeft - 10, 1);
+    const what = `${at}: ${target.text}`;
+    if (target.text === '로그인') {
+      expect(target.width, what).toBeCloseTo(frameWidth, 1);
+      expect(target.x, what).toBeCloseTo(frameLeft, 1);
+    } else if (target.text === '로그아웃') {
+      expect(target.x + target.width, what).toBeCloseTo(frameLeft + frameWidth + 10, 1);
+    } else {
+      expect(target.width, what).toBeCloseTo(frameWidth + 20, 1);
+      expect(target.x, what).toBeCloseTo(frameLeft - 10, 1);
+    }
   }
   await expectNoSideways(page, `${at}, open`);
   if (width === 320) {
     await shoot(page, `${who}-${theme}-320-open`, testInfo);
-    // The last item with the pointer on it: the hover background fills the row.
-    const last = menu.getByRole(who === 'visitor' ? 'link' : 'button', { name: ITEMS[who].at(-1) });
+    // The last link with the pointer on it: the hover background fills the row.
+    const last = menu.getByRole('link').last();
     await last.hover();
     await expect(last, `${at}: hover`).toHaveCSS('background-color', BAND_HOVER[theme]);
     expect((await last.boundingBox())?.width, `${at}: hover`).toBeCloseTo(width - 32 + 20, 1);
@@ -231,7 +268,7 @@ async function checkHeader(
   }
 
   // Esc closes it and the focus is back on the button.
-  await menu.getByRole(who === 'visitor' ? 'link' : 'button', { name: ITEMS[who].at(-1) }).focus();
+  await menu.getByRole('button', { name: ITEMS[who].at(-1) }).focus();
   await page.keyboard.press('Escape');
   await expect(toggle, at).toHaveAttribute('aria-expanded', 'false');
   await expect(menu, at).toBeHidden();
@@ -265,26 +302,32 @@ test('the keyboard opens the menu, reaches its item and closes it again', async 
   // Closed, the menu's item is not a stop: the next one is the page's.
   await page.keyboard.press('Enter');
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  // The visitor's items first (5.1a), then the account's.
+  // The top-level items first (5.1a), then the account place's 로그인.
+  for (const name of TOP) {
+    await page.keyboard.press('Tab');
+    await expect(menu.getByRole('link', { name, exact: true })).toBeFocused();
+  }
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('banner').getByRole('link', { name: '총력전·대결전' })).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(
-    page.getByRole('banner').getByRole('link', { name: '택틱', exact: true }),
-  ).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(menu.getByRole('link', { name: '로그인' })).toBeFocused();
-  await page.keyboard.press('Shift+Tab');
-  await page.keyboard.press('Shift+Tab');
-  await page.keyboard.press('Shift+Tab');
+  await expect(menu.getByRole('button', { name: '로그인' })).toBeFocused();
+  for (let step = 0; step <= TOP.length; step++) await page.keyboard.press('Shift+Tab');
+  await expect(toggle).toBeFocused();
   await page.keyboard.press('Space');
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   await expect(menu).toBeHidden();
 
-  // An item that changes the screen closes it: the new screen starts closed.
+  // 로그인 opens the popup over the page; Esc closes it and gives the focus back.
   await toggle.click();
-  await menu.getByRole('link', { name: '로그인' }).click();
-  await expect(page).toHaveURL('/login');
+  await menu.getByRole('button', { name: '로그인' }).click();
+  const popup = page.getByRole('dialog', { name: '로그인' });
+  await expect(popup).toBeVisible();
+  await expect(popup.getByRole('link', { name: 'Google 계정으로 계속하기' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(popup).toHaveCount(0);
+  await expect(menu.getByRole('button', { name: '로그인' })).toBeFocused();
+
+  // An item that changes the screen closes it: the new screen starts closed.
+  await menu.getByRole('link', { name: '택틱', exact: true }).click();
+  await expect(page).toHaveURL('/tactics');
   await expect(parts(page).toggle).toHaveAttribute('aria-expanded', 'false');
   await expect(parts(page).menu).toBeHidden();
 });
@@ -302,26 +345,29 @@ test('from 40rem to 64rem the theme button has its text and the menu stays folde
     expect((await toggle.boundingBox())?.width).toBe(44);
     expect((await boxOf(page, '.site-band')).height, `${width}px`).toBe(96);
     await toggle.click();
-    await expect(menu.getByRole('link', { name: '로그인' })).toBeVisible();
+    await expect(menu.getByRole('button', { name: '로그인' })).toBeVisible();
     await expectNoSideways(page, `${width}px, open`);
   }
 });
 
-test('from 64rem the menu is in the line and the button is gone', async ({ page }) => {
+test("from 64rem the menu button is gone and the account place is the sidebar's", async ({
+  page,
+}) => {
   for (const width of [1024, 1280]) {
     await page.setViewportSize({ width, height: 800 });
     await openScreen(page, 'visitor', 'light');
     const { theme, toggle, menu } = parts(page);
     await expect(toggle).toBeHidden();
-    await expect(menu.getByRole('link', { name: '로그인' })).toBeVisible();
+    await expect(menu.getByRole('button', { name: '로그인' })).toBeHidden();
+    await expect(page.locator('nav.sidebar').getByRole('button', { name: '로그인' })).toBeVisible();
     await expect(theme).toHaveText('다크 모드');
     expect((await boxOf(page, '.site-band')).height).toBe(96);
   }
 });
 
 /**
- * That a member's band at [width] is one line (96px): the logo, the theme button, the name and
- * logout (direction.md 5.1), with no sideways overflow.
+ * That a member's band at [width] is one line (96px): the logo and the theme button alone, the
+ * account in the sidebar (direction.md 5.1, 2026-12-04), with no sideways overflow.
  */
 async function expectOneLine(page: Page, width: number): Promise<void> {
   await page.setViewportSize({ width, height: 800 });
@@ -330,15 +376,14 @@ async function expectOneLine(page: Page, width: number): Promise<void> {
     await document.fonts.ready;
   });
   expect((await boxOf(page, '.site-band')).height, `${width}px`).toBe(96);
-  const middles = await page
-    .locator('.site-name, .theme-toggle, .account-menu > *')
-    .evaluateAll((elements) =>
-      elements.map((element) => {
-        const { y, height } = element.getBoundingClientRect();
-        return Math.round(y + height / 2);
-      }),
-    );
-  expect(middles, `${width}px`).toHaveLength(4);
+  await expect(page.locator('nav.sidebar .account-name')).toBeVisible();
+  const middles = await page.locator('.site-name, .theme-toggle').evaluateAll((elements) =>
+    elements.map((element) => {
+      const { y, height } = element.getBoundingClientRect();
+      return Math.round(y + height / 2);
+    }),
+  );
+  expect(middles, `${width}px`).toHaveLength(2);
   expect(Math.max(...middles) - Math.min(...middles), `${width}px`).toBeLessThanOrEqual(1);
   await expectNoSideways(page, `a member at ${width}px`);
 }
@@ -352,7 +397,7 @@ test("a member's phone header, and a failed logout leaves the menu open", async 
   try {
     const light = await pageIn(context, 'light');
     await logInWithGoogle(light, MEMBER_SUBJECT);
-    await expect(light).toHaveURL('/signup');
+    await expect(signupDialog(light)).toBeVisible();
     await signUpOnScreen(light, MEMBER_NAME);
     await light.close();
 
@@ -364,8 +409,8 @@ test("a member's phone header, and a failed logout leaves the menu open", async 
       await page.close();
     }
 
-    // A member's name, logout and the theme button stand in one line with the logo from the width
-    // the sidebar appears at (direction.md 5.1).
+    // From the width the sidebar appears at, the band is the logo and the theme button, and the
+    // name and logout are the sidebar's (direction.md 5.1).
     const wide = await pageIn(context, 'light');
     for (const width of [1024, 1280]) await expectOneLine(wide, width);
     await wide.close();
@@ -381,7 +426,7 @@ test("a member's phone header, and a failed logout leaves the menu open", async 
     const { header, toggle, menu } = parts(page);
     await toggle.click();
     // The items are in the folded menu, and each is read once: the sidebar's copy is not shown.
-    for (const name of ['총력전·대결전', '택틱', '내 택틱', '북마크', '내 정보']) {
+    for (const name of ['총력전·대결전', '택틱', '내 택틱', '내 정보']) {
       await expect(page.getByRole('link', { name, exact: true }), name).toHaveCount(1);
     }
     await expect(page.getByRole('navigation', { name: '사이트' })).toHaveCount(1);
@@ -408,10 +453,12 @@ test('a member with the longest name keeps a one-line header from 1024px', async
   await setSignupOpen(true);
   try {
     await logInWithGoogle(page, MEMBER_SUBJECT);
-    await expect(page).toHaveURL('/signup');
+    await expect(signupDialog(page)).toBeVisible();
     await signUpOnScreen(page, LONG_NAME);
     for (const width of [1024, 1280]) await expectOneLine(page, width);
-    await expect(page.locator('.account-name')).toHaveText(`${LONG_NAME} 선생님`);
+    await expect(
+      page.getByRole('list', { name: '나의 집무실' }).locator('.account-name'),
+    ).toHaveText(`${LONG_NAME} 선생님`);
   } finally {
     await setSignupOpen(false);
     await resetAccounts();

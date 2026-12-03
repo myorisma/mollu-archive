@@ -116,17 +116,33 @@ export interface paths {
         patch: operations["updateMe"];
         trace?: never;
     };
-    "/api/v1/me/bookmarks": {
+    "/api/v1/me/passkeys": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["myBookmarks"];
+        get: operations["passkeys"];
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/passkeys/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deletePasskey"];
         options?: never;
         head?: never;
         patch?: never;
@@ -174,7 +190,7 @@ export interface paths {
         get: operations["signupStatus"];
         put?: never;
         post: operations["signUp"];
-        delete?: never;
+        delete: operations["cancelSignup"];
         options?: never;
         head?: never;
         patch?: never;
@@ -380,9 +396,15 @@ export interface components {
              */
             kind: "boss";
         };
+        ButtonIcons: {
+            finalPattern?: string | null;
+            okPattern?: string | null;
+            subPattern?: string | null;
+        };
         CardIcons: {
             assist?: string | null;
             digits?: string | null;
+            ground?: string | null;
             roleTab?: string | null;
         };
         CardStep: {
@@ -519,6 +541,7 @@ export interface components {
             migrationVersion?: string | null;
         };
         IconsResponse: {
+            button: components["schemas"]["ButtonIcons"];
             card: components["schemas"]["CardIcons"];
             common: components["schemas"]["CommonIcons"];
             role: components["schemas"]["RoleIcons"];
@@ -583,7 +606,10 @@ export interface components {
         };
         MyTacticBoss: {
             key: string;
+            lobbyBgUrl?: string | null;
             name: string;
+            portraitFace: components["schemas"]["PortraitFace"];
+            portraitUrl?: string | null;
         };
         MyTacticItem: {
             /** @enum {string} */
@@ -591,11 +617,18 @@ export interface components {
             boss: components["schemas"]["MyTacticBoss"];
             /** @enum {string} */
             content: "total_assault" | "grand_assault";
+            /** Format: date-time */
+            createdAt: string;
             /** @enum {string} */
             difficulty: "normal" | "hard" | "very_hard" | "hardcore" | "extreme" | "insane" | "torment" | "lunatic";
             hasDraft: boolean;
             hidden: boolean;
+            /** Format: int32 */
+            partyCount: number;
+            preview: components["schemas"]["MyTacticPreview"];
             publicId: string;
+            score?: string | null;
+            students: components["schemas"]["TacticStudent"][];
             /** @enum {string} */
             terrain: "street" | "outdoor" | "indoor";
             title: string;
@@ -613,6 +646,17 @@ export interface components {
             /** Format: int32 */
             totalPages: number;
         };
+        MyTacticPreview: {
+            members: components["schemas"]["MyTacticPreviewMember"][];
+            startSkills: number[];
+        };
+        MyTacticPreviewMember: {
+            assist: boolean;
+            /** Format: int32 */
+            slot: number;
+            /** Format: int32 */
+            studentId: number;
+        };
         NoneTiming: {
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -627,11 +671,25 @@ export interface components {
             startSkills: number[];
             steps: components["schemas"]["Step"][];
         };
+        PasskeyResponse: {
+            /** Format: date-time */
+            createdAt?: string | null;
+            id: string;
+            label: string;
+            /** Format: date-time */
+            lastUsedAt?: string | null;
+        };
         PendingIdentityResponse: {
             /** @enum {string} */
             provider: "google" | "discord";
             /** @enum {string} */
             reason: "signup" | "reconsent";
+        };
+        PortraitFace: {
+            /** Format: int32 */
+            x: number;
+            /** Format: int32 */
+            y: number;
         };
         Potential: {
             /** Format: int32 */
@@ -717,6 +775,7 @@ export interface components {
         };
         SignupStatusResponse: {
             pending?: components["schemas"]["PendingIdentityResponse"] | null;
+            providers: ("google" | "discord")[];
             signupOpen: boolean;
             /** Format: int32 */
             termsVersion: number;
@@ -858,6 +917,10 @@ export interface components {
             name: string;
             playerAction: boolean;
         };
+        TacticListBoss: {
+            key: string;
+            name: string;
+        };
         TacticListCard: {
             blocks: components["schemas"]["Block"][];
             timing: components["schemas"]["Timing"];
@@ -866,7 +929,7 @@ export interface components {
             /** @enum {string} */
             armorType: "light" | "heavy" | "special" | "elastic" | "composite";
             author: components["schemas"]["TacticAuthor"];
-            boss: components["schemas"]["MyTacticBoss"];
+            boss: components["schemas"]["TacticListBoss"];
             /** @enum {string} */
             content: "total_assault" | "grand_assault";
             /** @enum {string} */
@@ -1237,38 +1300,73 @@ export interface operations {
             };
         };
     };
-    myBookmarks: {
+    passkeys: {
         parameters: {
-            query?: {
-                /** @description From 1. */
-                page?: number;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description One page of 10 of the member's bookmarks that they may read now, newest bookmark first, shaped as the public list. */
+            /** @description The member's passkeys, oldest first. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TacticListResponse"];
-                };
-            };
-            /** @description `code`: `invalidPage`. The page is not a whole number of at least 1. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["TacticProblem"];
+                    "application/json": components["schemas"]["PasskeyResponse"][];
                 };
             };
             /** @description `code`: `unauthenticated`. Not logged in as a member. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    deletePasskey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The passkey is deleted; it signs in no more. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `code`: `unauthenticated`. Not logged in as a member. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `passkeyNotFound`. The member has no passkey with this id (another member's included). */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1432,6 +1530,33 @@ export interface operations {
             };
         };
     };
+    cancelSignup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No login waits in this session any more. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `code`: `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     students: {
         parameters: {
             query?: never;
@@ -1476,6 +1601,8 @@ export interface operations {
                 sort?: "recent" | "likes";
                 /** @description From 1. */
                 page?: number;
+                /** @description Members only. `true`: the member's bookmarks they may read now (link-shared and their own private ones included) instead of the public tactics; the other filters and the sort still apply, and a tactic never public comes last under `recent`. */
+                bookmarked?: boolean;
             };
             header?: never;
             path?: never;
@@ -1483,7 +1610,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description One page of 10 public tactics that match every filter given. */
+            /** @description One page of 10 public tactics (or, with `bookmarked=true`, bookmarked ones) that match every filter given. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1499,6 +1626,15 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["TacticProblem"];
+                };
+            };
+            /** @description `code`: `unauthenticated`. `bookmarked=true` without a member login. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
         };

@@ -176,29 +176,34 @@ describe('the read screen’s button row', () => {
     ['좋아요', '로그인하면 좋아요를 누를 수 있습니다.'],
     ['북마크', '로그인하면 북마크할 수 있습니다.'],
     ['복제해서 쓰기', '로그인하면 복제해서 쓸 수 있습니다.'],
-  ])('opens the login window for a visitor who presses %s', async (name, text) => {
+  ])('opens the login popup for a visitor who presses %s', async (name, text) => {
     const { server } = await openRead({}, {}, notLoggedIn);
+    const pressed = name === '좋아요' ? likeButton() : button(name);
 
-    fireEvent.click(name === '좋아요' ? likeButton() : button(name));
-    const dialog = screen.getByRole('dialog', { name: '로그인이 필요합니다' });
+    fireEvent.click(pressed);
+    const dialog = screen.getByRole('dialog', { name: '로그인' });
+    // The press's line over the ways to log in (5.10), the way back to this tactic in each.
     expect(within(dialog).getByText(text)).toBeTruthy();
     expect(
-      within(dialog).getByRole('link', { name: '로그인 화면으로 가기' }).getAttribute('href'),
-    ).toBe('/login');
+      within(dialog).getByRole('link', { name: 'Google 계정으로 계속하기' }).getAttribute('href'),
+    ).toBe(`/oauth2/authorization/google?return=${encodeURIComponent(`/tactics/${ID}`)}`);
+    await act(() => settle());
+    // Nothing is sent for the press; the popup asks only whether Discord is offered.
     expect(server.requests().toSorted()).toEqual(
-      [TACTIC, 'GET /api/v1/me', 'GET /api/v1/icons'].toSorted(),
+      [TACTIC, 'GET /api/v1/me', 'GET /api/v1/icons', 'GET /api/v1/signup'].toSorted(),
     );
     expect(likeButton().getAttribute('aria-pressed')).toBe('false');
 
     fireEvent.click(within(dialog).getByRole('button', { name: '닫기' }));
     expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(pressed);
   });
 
   it('opens the login window, not the line, when the session ended', async () => {
     await openRead({ likeCount: 1 }, { [`PUT ${LIKE}`]: notLoggedIn });
 
     fireEvent.click(likeButton());
-    const dialog = await screen.findByRole('dialog', { name: '로그인이 필요합니다' });
+    const dialog = await screen.findByRole('dialog', { name: '로그인' });
     expect(
       within(dialog).getByText('로그인이 끝났습니다. 로그인하면 좋아요를 누를 수 있습니다.'),
     ).toBeTruthy();
@@ -263,16 +268,56 @@ describe('the read screen’s button row', () => {
     );
   });
 
-  it('gives the author a second line with 공유 and 고치기', async () => {
+  it('gives the author a second line with 공유 and 편집', async () => {
     await openRead({ mine: true, visibility: 'private' });
 
     const own = document.querySelector('.read-actions-own') as HTMLElement;
     expect(within(own).getByText('내가 쓴 택틱')).toBeTruthy();
-    expect(within(own).getByRole('link', { name: '고치기' }).getAttribute('href')).toBe(
-      `/tactics/${ID}/edit`,
-    );
+    // 편집 is the white secondary button (direction.md 5.2, 5.10); with no pattern picture the
+    // CSS facet draws it.
+    const edit = within(own).getByRole('link', { name: '편집' });
+    expect(edit.getAttribute('href')).toBe(`/tactics/${ID}/edit`);
+    expect(edit.className).toBe('ig-sub is-small');
+    expect(screen.queryByRole('link', { name: '고치기' })).toBeNull();
     const share = within(own).getByRole('button', { name: '공유' });
     expect(share.getAttribute('aria-haspopup')).toBe('dialog');
+  });
+
+  it('lays the game pattern on 편집 when /icons has it', async () => {
+    const pattern = '/assets/ui/button/btn-sub-pattern.png';
+    await openRead(
+      { mine: true },
+      {
+        'GET /api/v1/icons': () =>
+          Response.json({
+            terrain: {},
+            type: {},
+            role: {},
+            spec: {},
+            startSkill: {},
+            tacticRole: {},
+            card: {},
+            common: {},
+            button: { subPattern: pattern },
+          }),
+      },
+    );
+    const edit = screen.getByRole('link', { name: '편집' });
+    expect(edit.className).toBe('ig-sub is-small has-art');
+    expect(edit.style.getPropertyValue('--icon')).toBe(`url("${pattern}")`);
+  });
+
+  it('shows 편집 to the author only', async () => {
+    await openRead({ mine: false });
+    expect(screen.getByRole('button', { name: '복제해서 쓰기' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: '편집' })).toBeNull();
+    expect(document.querySelector('.read-actions-own')).toBeNull();
+  });
+
+  it('shows 편집 to no visitor', async () => {
+    await openRead({ mine: false }, {}, notLoggedIn);
+    expect(screen.getByRole('button', { name: '복제해서 쓰기' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: '편집' })).toBeNull();
   });
 
   it('shares from the read screen, and the private notice goes', async () => {
@@ -448,7 +493,9 @@ describe('the popup window', () => {
   it('says when the tactic is not there', async () => {
     fakeServer({ [TACTIC]: () => problem(404, 'tacticNotFound') });
     openAt(`/tactics/${ID}/popup`);
-    expect(await screen.findByRole('heading', { name: '없는 택틱입니다' })).toBeTruthy();
+    expect(
+      await screen.findByRole('heading', { name: '없거나 볼 수 없는 택틱이에요' }),
+    ).toBeTruthy();
   });
 });
 

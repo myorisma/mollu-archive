@@ -8,8 +8,9 @@ import { maskStyle, useIcons } from '../GameIcons';
 import { useFace, usePicture } from '../StudentFace';
 
 // The formation card of the editor's party board and the read screen's party line (plan 3.2b,
-// direction.md 5.8 "편성 카드"): the in-game card, leaning 10°, with the student's face icon on a
-// ground of the attack type's color. The star, its digit, the role tab and its icon, and the
+// direction.md 5.8 "편성 카드"): the in-game card, leaning 10°, with the student's face icon on the
+// game's pale sky ground, the same for every attack type (the type colors the frame and the band).
+// The ground, the star, its digit, the role tab and its icon, and the
 // assist badge are game UI pictures from `GET /icons` (direction.md 27 "Pictures and fallbacks");
 // while one has no address or fails to load, a CSS shape or letters draw that part instead.
 
@@ -57,6 +58,11 @@ export function starsText(spec: MemberSpec | null | undefined): string {
   return words.join(', ');
 }
 
+/** The ground picture's address for the window's --ground (escaped as maskStyle does). */
+function groundStyle(url: string): CSSProperties {
+  return { '--ground': `url(${JSON.stringify(url)})` } as CSSProperties;
+}
+
 /**
  * The card's picture: the ground, the face (or the name where there is none) and the band. [over]
  * goes on a layer over the card that is not clipped, for what hangs over its edge.
@@ -71,10 +77,15 @@ function CardFace({
   over?: ReactNode;
 }) {
   const face = useFace(student.imageUrl);
+  const ground = usePicture(useIcons()?.card?.ground);
   return (
     <>
       <span className="fcard-card">
-        <span className="fcard-win" aria-hidden="true">
+        <span
+          className={ground ? 'fcard-win has-ground' : 'fcard-win'}
+          style={ground ? groundStyle(ground) : undefined}
+          aria-hidden="true"
+        >
           {face.src === null ? (
             <span className="fcard-noface">{splitStudentName(student.name)[0]}</span>
           ) : (
@@ -266,6 +277,32 @@ export function FormationCard({
           </span>
         )}
       </p>
+    </div>
+  );
+}
+
+/**
+ * A card of the My tactics party preview (direction.md 5.8 "Party 1 preview"): the read screen's
+ * formation card as a picture only, with the glow of its place in the start order and the
+ * 조력자 badge, and no star, no role and no name lines. Its parent says the names.
+ */
+export function PreviewCard({
+  student,
+  assist,
+  pick,
+}: {
+  student: NamedStudent;
+  assist: boolean;
+  pick: number | null;
+}) {
+  return (
+    <div
+      className={['fcard', pickClass(pick)].filter(Boolean).join(' ')}
+      data-type={student.attackType ?? undefined}
+    >
+      <div className="fcard-press">
+        <CardFace student={student} over={assist ? <AssistBadge named={false} /> : undefined} />
+      </div>
     </div>
   );
 }

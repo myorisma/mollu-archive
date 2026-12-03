@@ -18,6 +18,10 @@ mollu:
     # Google sign-in and the admin must be set (GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET,
     # ADMIN_PROVIDER, ADMIN_SUBJECT from /etc/mollu/mollu.env), and no test-only address may be.
     required: true
+    # Passkeys are bound to this domain: never change it once passkeys exist (spec 12).
+    passkey:
+      rp-id: mollu-archive.app
+      allowed-origins: https://mollu-archive.app
 
 # The API document is a development tool. The generated types are in the repository.
 springdoc:

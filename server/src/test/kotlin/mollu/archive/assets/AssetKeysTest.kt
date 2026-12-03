@@ -132,6 +132,8 @@ class AssetKeysTest {
                 "ui/class/" to setOf("image/png"),
                 "ui/sprite/" to setOf("image/png"),
                 "bosses/banner/" to setOf("image/png"),
+                "bosses/banner-insane/" to setOf("image/png"),
+                "bosses/lobby-bg/" to setOf("image/png"),
             ),
             AssetPrefixes.contentTypes,
         )

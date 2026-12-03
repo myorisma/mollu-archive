@@ -22,6 +22,8 @@ data class ImportProperties(
     val studentAliases: String = StudentAliasFile.DEFAULT_LOCATION,
     /** The EX step tag file ([ExTagFile]), a Spring resource location. */
     val exTags: String = ExTagFile.DEFAULT_LOCATION,
+    /** The face points of the boss pictures ([BossArtFile]), a Spring resource location. */
+    val bossArt: String = BossArtFile.DEFAULT_LOCATION,
     val schaledb: SchaleDb = SchaleDb(),
     val http: Http = Http(),
 ) {

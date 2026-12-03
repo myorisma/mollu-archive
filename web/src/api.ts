@@ -62,6 +62,7 @@ export type TacticListCard = components['schemas']['TacticListCard'];
 export type TacticListMember = components['schemas']['TacticListMember'];
 export type MyTacticList = components['schemas']['MyTacticListResponse'];
 export type MyTacticItem = components['schemas']['MyTacticItem'];
+export type MyTacticPreview = components['schemas']['MyTacticPreview'];
 export type GimmickList = components['schemas']['GimmickListResponse'];
 /** A palette entry: a gimmick of the list, switched-off ones too (spec 8). */
 export type Gimmick = components['schemas']['GimmickResponse'];
@@ -72,6 +73,8 @@ export type SignupStatus = components['schemas']['SignupStatusResponse'];
 export type PendingIdentity = components['schemas']['PendingIdentityResponse'];
 export type SignUpRequest = components['schemas']['SignUpRequest'];
 export type UpdateMeRequest = components['schemas']['UpdateMeRequest'];
+export type Passkey = components['schemas']['PasskeyResponse'];
+export type PasskeyList = Passkey[];
 
 /**
  * problem+json as the server writes it: MVC's members, the `code` the screen switches on, and a
@@ -88,7 +91,7 @@ type Problem = components['schemas']['ProblemDetail'] & {
  * filters' three (`SecurityProblems`), the account API's (`AccountError`), the tactic read's
  * `tacticNotFound` (plan step 7, section 3.3), and the tactic writes' and the tactic list's
  * (`TacticErrors`, plan step 8, section 4.5), with step 11's `invalidFilter` of the public list and
- * `tacticHidden` of the fork (plan step 11, sections 4 and 6.1).
+ * `tacticHidden` of the fork (plan step 11, sections 4 and 6.1), and the passkeys' three (spec 8).
  */
 export type ErrorCode =
   | 'unauthenticated'
@@ -107,7 +110,10 @@ export type ErrorCode =
   | 'notAuthor'
   | 'invalidPage'
   | 'invalidFilter'
-  | 'tacticHidden';
+  | 'tacticHidden'
+  | 'passkeyNotAccepted'
+  | 'passkeyNotFound'
+  | 'invalidPasskeyLabel';
 
 /** What a tactic write's refusal carries beside its code (TacticProblem). */
 export type TacticRefusal = {
@@ -395,21 +401,13 @@ export function fetchMyTactics(page = 1, signal?: AbortSignal): Promise<MyTactic
 
 /**
  * One page of 10 public tactics. [query] is the list's query string without "?", in the names of
- * the API, which the screen's address uses too (plan step 11, section 4): page among them.
+ * the API, which the screen's address uses too (plan step 11, section 4): page among them. With
+ * `bookmarked=true` (a member's only, spec 8) it is the member's bookmarks they may read now.
  *
- * @throws ApiError 400 `invalidPage` or `invalidFilter`.
+ * @throws ApiError 400 `invalidPage` or `invalidFilter`, 401 for `bookmarked` without a login.
  */
 export function fetchPublicTactics(query: string, signal?: AbortSignal): Promise<TacticList> {
   return getJson<TacticList>(`/api/v1/tactics${query ? `?${query}` : ''}`, signal);
-}
-
-/**
- * One page of 10 of the member's bookmarks that they may read now, newest bookmark first.
- *
- * @throws ApiError 400 `invalidPage`, 401 `unauthenticated`.
- */
-export function fetchMyBookmarks(page = 1, signal?: AbortSignal): Promise<TacticList> {
-  return getJson<TacticList>(`/api/v1/me/bookmarks?page=${page}`, signal);
 }
 
 // Sharing, forks, likes and bookmarks (plan step 11, sections 3 and 6). None of them changes the
@@ -486,6 +484,35 @@ export function fetchSignupStatus(signal?: AbortSignal): Promise<SignupStatus> {
 /** Sign-up, or agreeing to new terms. Logs the member in and drops the CSRF cookie. */
 export function signUp(request: SignUpRequest): Promise<Me> {
   return sendJson<Me>('POST', '/api/v1/signup', request);
+}
+
+/**
+ * The social sign-ins the login popup offers, in button order: the ones the server has set up
+ * (`GET /signup` `providers`). Before the answer comes, and for an answer without the list
+ * (a server older than the list), Google alone, the one every server has in production (AI
+ * proposal: no button flashes in that a dev server without keys then drops).
+ */
+export function offeredProviders(status: SignupStatus | null): Provider[] {
+  const offered: readonly string[] = status?.providers ?? ['google'];
+  return (['google', 'discord'] as const).filter((each) => offered.includes(each));
+}
+
+/**
+ * Drops the login waiting for sign-up or new terms (the popup's "취소", direction.md 5.10a): the
+ * person stays a guest on the page.
+ */
+export async function cancelSignup(): Promise<void> {
+  await send('DELETE', '/api/v1/signup');
+}
+
+/** The member's passkeys (spec 8). */
+export function fetchMyPasskeys(signal?: AbortSignal): Promise<PasskeyList> {
+  return getJson<PasskeyList>('/api/v1/me/passkeys', signal);
+}
+
+/** Deletes one of the member's passkeys (204). */
+export async function deletePasskey(id: string): Promise<void> {
+  await send('DELETE', `/api/v1/me/passkeys/${encodeURIComponent(id)}`);
 }
 
 export function updateMe(request: UpdateMeRequest): Promise<Me> {

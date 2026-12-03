@@ -335,18 +335,17 @@ const THEME_BUTTON: Record<Theme, string> = { light: '다크 모드', dark: '라
 // The band is paper with a sky line under it (direction.md 5.1). Its links are band ink with no
 // underline, not --link, and its focus ring is --focus-on-band: the same as --focus while the band
 // is paper, but its own token.
-test('the header band and its menu take the band colors, and the focus ring its own', async ({
+test('the header band takes the band colors, and the focus ring its own', async ({
   page,
 }, testInfo) => {
   const colors = FRAME_COLORS[themeOf(testInfo)];
-  await page.goto('/login');
+  await page.goto('/terms');
   await expectThemeAttribute(page, themeOf(testInfo));
 
   const header = page.getByRole('banner');
   const name = header.getByRole('link', { name: '몰루 아카이브' });
-  const login = header
-    .getByRole('navigation', { name: '계정' })
-    .getByRole('link', { name: '로그인' });
+  // The account place is the sidebar's (5.1a, 2026-12-04): the header keeps the theme button.
+  const login = page.locator('nav.sidebar').getByRole('button', { name: '로그인' });
   const band = header.locator('.site-band');
   await expect(band).toHaveCSS('background-color', colors.band);
   await expect(band).toHaveCSS('border-bottom-style', 'solid');
@@ -357,12 +356,11 @@ test('the header band and its menu take the band colors, and the focus ring its 
   const toggle = header.getByRole('button', { name: THEME_BUTTON[themeOf(testInfo)] });
   await expect(name).toHaveCSS('color', colors.onBand);
   await expect(toggle).toHaveCSS('color', colors.onBand);
-  // The menu answers after GET /api/v1/me: Tab below starts once it is there.
-  await expect(login).toHaveCSS('color', colors.onBand);
+  // The account place answers after GET /api/v1/me: Tab below starts once it is there.
+  await expect(login).toBeVisible();
 
-  // The skip link first, in sight while it has the focus, then three stops in the band, the
-  // sidebar's two items for a visitor ("총력전·대결전" and "택틱", 5.1a; the page is 1280px wide)
-  // and the page.
+  // The skip link first, in sight while it has the focus, then two stops in the band, the
+  // sidebar's eight items and 로그인 for a visitor (5.1a; the page is 1280px wide) and the page.
   const skip = page.getByRole('link', { name: '본문으로 건너뛰기' });
   await page.keyboard.press('Tab');
   await expect(skip).toBeFocused();
@@ -376,26 +374,37 @@ test('the header band and its menu take the band colors, and the focus ring its 
   await expect(toggle).toBeFocused();
   await expect(toggle).toHaveCSS('outline-style', 'solid');
   await expect(toggle).toHaveCSS('outline-color', colors.focusOnBand);
-  await page.keyboard.press('Tab');
-  await expect(login).toBeFocused();
-  await expect(login).toHaveCSS('outline-color', colors.focusOnBand);
   // The sidebar is on the paper, so its ring is --focus, not the band's.
   const site = page.getByRole('navigation', { name: '사이트' });
-  for (const item of [
-    site.getByRole('link', { name: '총력전·대결전' }),
-    site.getByRole('link', { name: '택틱', exact: true }),
-  ]) {
+  for (const label of TOP_ITEMS) {
+    const item = site.getByRole('link', { name: label, exact: true });
     await page.keyboard.press('Tab');
     await expect(item).toBeFocused();
     await expect(item).toHaveCSS('outline-style', 'solid');
     await expect(item).toHaveCSS('outline-color', colors.focus);
   }
-  const google = page.getByRole('main').getByRole('link', { name: 'Google로 로그인' });
+  // 로그인 draws its ring around its leaned plate (direction.md 5.2), then the page.
   await page.keyboard.press('Tab');
-  await expect(google).toBeFocused();
-  await expect(google).toHaveCSS('outline-style', 'solid');
-  await expect(google).toHaveCSS('outline-color', colors.focus);
+  await expect(login).toBeFocused();
+  expect(
+    await login.evaluate((element) => getComputedStyle(element, '::before').boxShadow),
+  ).toContain(colors.focus);
+  // Past the account place: the terms have no stop of their own, so the footer's first link.
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('contentinfo').getByRole('link', { name: '이용약관' })).toBeFocused();
 });
+
+/** The sidebar's top-level items (5.1a), for everyone. */
+const TOP_ITEMS = [
+  '홈',
+  '미래시',
+  '총력전·대결전',
+  '택틱',
+  '학생부',
+  '메인 스토리',
+  '이벤트 스토리',
+  '쿠폰',
+];
 
 /** The logo each theme shows in the header (direction.md 5.1): its own colors on its own paper. */
 const LOGO_FILES: Record<Theme, { shown: string; hidden: string }> = {
@@ -419,7 +428,7 @@ test('the home link is the logo of the theme, in a 96px band', async ({ page }, 
       });
     }
   });
-  await page.goto('/login');
+  await page.goto('/terms');
   await expectThemeAttribute(page, theme);
   await waitForScreen(page);
 
@@ -518,7 +527,7 @@ test('the footer is muted ink on fog with link-colored links, as is a hint', asy
   page,
 }, testInfo) => {
   const colors = FRAME_COLORS[themeOf(testInfo)];
-  await page.goto('/login');
+  await page.goto('/');
   await expectThemeAttribute(page, themeOf(testInfo));
 
   const footer = page.getByRole('contentinfo');
@@ -531,7 +540,8 @@ test('the footer is muted ink on fog with link-colored links, as is a hint', asy
       colors.link,
     );
   }
-  await expect(page.getByRole('main').locator('.hint')).toHaveCSS('color', colors.inkMuted);
+  // The guest's hint in the account place (5.1a).
+  await expect(page.locator('nav.sidebar .site-nav-hint')).toHaveCSS('color', colors.inkMuted);
 });
 
 /** `--ink` (direction.md 2.1, 2.2): headings, labels, buttons, the draft line. */
@@ -541,7 +551,15 @@ const INK: Record<Theme, string> = { light: 'rgb(45, 70, 100)', dark: 'rgb(229, 
 // role takes which.
 test('a heading is in ink, and an error panel in the running text', async ({ page }, testInfo) => {
   const theme = themeOf(testInfo);
-  await page.goto('/login?error');
+  // A read screen whose tactic the server could not give: the h1 and the error panel.
+  await page.route('**/api/v1/tactics/broken', (route) =>
+    route.fulfill({
+      status: 500,
+      contentType: 'application/problem+json',
+      body: JSON.stringify({ status: 500 }),
+    }),
+  );
+  await page.goto('/tactics/broken');
   await expectThemeAttribute(page, theme);
 
   const main = page.getByRole('main');
@@ -566,33 +584,40 @@ function heightOf(target: Locator): Promise<number> {
 // exception: the agreement's two links on sign-up, which a visitor does not see. The member's
 // screens are measured in e2e/account.spec.ts.
 test('what a visitor presses is at least 44px high', async ({ page }, testInfo) => {
-  await page.goto('/login');
+  await page.goto('/');
   const header = page.getByRole('banner');
   const footer = page.getByRole('contentinfo');
-  const menuLogin = header
-    .getByRole('navigation', { name: '계정' })
-    .getByRole('link', { name: '로그인' });
-  // The menu answers after GET /api/v1/me.
-  await expect(menuLogin).toBeVisible();
+  const sidebarLogin = page.locator('nav.sidebar').getByRole('button', { name: '로그인' });
+  // The account place answers after GET /api/v1/me.
+  await expect(sidebarLogin).toBeVisible();
   const targets: [string, Locator][] = [
     ["the site's name", header.getByRole('link', { name: '몰루 아카이브' })],
-    ['the menu item', menuLogin],
+    ['the sidebar 로그인', sidebarLogin],
     ['the theme button', header.getByRole('button', { name: THEME_BUTTON[themeOf(testInfo)] })],
     ...['이용약관', '개인정보처리방침', '참고 자료'].map((name): [string, Locator] => [
       name,
       footer.getByRole('link', { name, exact: true }),
     ]),
-    ['Google로 로그인', page.getByRole('main').getByRole('link', { name: 'Google로 로그인' })],
   ];
   for (const [what, target] of targets) {
     expect(await heightOf(target), what).toBeGreaterThanOrEqual(44);
   }
 
+  // The login popup's controls (direction.md 5.10a).
+  await sidebarLogin.click();
+  const popup = page.getByRole('dialog', { name: '로그인' });
+  for (const [what, target] of [
+    ['Google', popup.getByRole('link', { name: 'Google 계정으로 계속하기' })],
+    ['패스키', popup.getByRole('button', { name: '패스키로 로그인' })],
+    ['닫기', popup.getByRole('button', { name: '닫기' })],
+  ] as const) {
+    expect(await heightOf(target), what).toBeGreaterThanOrEqual(44);
+  }
+  await page.keyboard.press('Escape');
+
   // The links on a line of their own in the page.
   for (const [path, name] of [
-    ['/nothing-here', '홈으로 가기'],
-    ['/signup', '로그인 화면으로 가기'],
-    ['/me', '로그인 화면으로 가기'],
+    ['/tactics/nothing', '택틱 목록으로 가기'],
     ['/references', 'SchaleDB'],
     ['/references', '글꼴 라이선스'],
   ]) {
@@ -871,8 +896,8 @@ test('headings are drawn with GyeonggiTitle Bold and running text with Medium', 
   });
   const elements: [string, string, string][] = [
     ['h1', 'main h1', GYEONGGI_BOLD],
-    // The site's name is the logo, a drawing: the menu's item is the header's Bold.
-    ['the menu item', '.account-menu a', GYEONGGI_BOLD],
+    // The site's name is the logo, a drawing: a sidebar item is Bold.
+    ['the sidebar item', 'nav.sidebar a[href="/tactics"]', GYEONGGI_BOLD],
     ['running text', '[data-v18="running-text"]', GYEONGGI_MEDIUM],
   ];
   const report: Record<string, PlatformFont[]> = {};
@@ -972,8 +997,10 @@ test('the font license is served as a text file beside the site', async ({ reque
 const VISITOR_PATHS = [
   '/',
   '/raids',
-  '/login',
-  '/signup',
+  '/coupons',
+  // The login popup over the home, with its failure line (direction.md 5.10a).
+  '/?login=error',
+  // A member's page and an address not served: home with their notices (spec 7).
   '/me',
   '/terms',
   '/privacy',
@@ -987,20 +1014,16 @@ const VISITOR_PATHS = [
 const LONG_TEXT_PATH = readPath(READ_LONG_TEXT_ID);
 
 /**
- * Waits until the screen shows what it will show: its heading, the menu's login link (the menu is
- * empty until GET /api/v1/me answers) and no loading text. Home, sign-up and my info change their
- * text once their API answers; the others have no loading text at all.
+ * Waits until the screen shows what it will show: its heading, the account place's 로그인 (it is
+ * not drawn until GET /api/v1/me answers) and no loading text. Home's notice of an address it was
+ * sent from is a status that stays, and is no loading text.
  */
 async function waitForScreen(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  // Attached, not visible: below 40rem the menu is folded behind the menu button
+  // Attached, not visible: below 64rem the sidebar's copy is folded behind the menu button
   // (e2e/phone-header.spec.ts).
-  await expect(
-    page
-      .getByRole('navigation', { name: '계정', includeHidden: true })
-      .getByRole('link', { name: '로그인', includeHidden: true }),
-  ).toBeAttached();
-  await expect(page.getByRole('status')).toHaveCount(0);
+  await expect(page.locator('.site-nav-login').first()).toBeAttached();
+  await expect(page.getByRole('status').and(page.locator(':not(.home-alert-line)'))).toHaveCount(0);
 }
 
 /** The page's width and the window's: the page scrolls sideways when the first is larger. */
@@ -1037,29 +1060,20 @@ test('in forced colors the secondary button keeps its border and the focus its r
   test.skip(themeOf(testInfo) === 'dark', 'Forced colors replace the theme; light is enough.');
 
   await page.emulateMedia({ forcedColors: 'active' });
-  await page.goto('/login');
+  await page.goto('/');
   await waitForScreen(page);
   expect(await page.evaluate(() => matchMedia('(forced-colors: active)').matches)).toBe(true);
 
-  const google = page.getByRole('main').getByRole('link', { name: 'Google로 로그인' });
-  await expect(google).toHaveClass(/\bbutton\b/);
-  await expect(google).not.toHaveCSS('border-top-style', 'none');
-  expect(
-    await google.evaluate((element) => Number.parseFloat(getComputedStyle(element).borderTopWidth)),
-    'the border of the secondary button',
-  ).toBeGreaterThan(0);
-
-  // At 1280px a visitor's sidebar has "총력전·대결전" and "택틱" between the header and the page
-  // (5.1a).
+  // At 1280px a visitor's sidebar has the eight top-level items and 로그인 between the header and
+  // the page (5.1a).
   const stops = [
     'the skip link',
     "the site's name",
     'the theme button',
-    'the menu login',
-    'the sidebar 총력전·대결전 item',
-    'the sidebar 택틱 item',
+    ...TOP_ITEMS.map((item) => `the sidebar ${item} item`),
+    'the sidebar 로그인',
   ];
-  for (const stop of [...stops, 'Google로 로그인']) {
+  for (const stop of stops) {
     await page.keyboard.press('Tab');
     const outline = await page.evaluate(() => {
       const focused = document.activeElement;
@@ -1067,7 +1081,22 @@ test('in forced colors the secondary button keeps its border and the focus its r
     });
     expect(outline, `the focus ring on ${stop}`).not.toBe('none');
   }
+
+  // The popup's Google is a bordered box the system keeps.
+  await page.keyboard.press('Enter');
+  const google = page
+    .getByRole('dialog', { name: '로그인' })
+    .getByRole('link', { name: 'Google 계정으로 계속하기' });
   await expect(google).toBeFocused();
+  await expect(google).not.toHaveCSS('border-top-style', 'none');
+  expect(
+    await google.evaluate((element) => Number.parseFloat(getComputedStyle(element).borderTopWidth)),
+    'the border of the Google box',
+  ).toBeGreaterThan(0);
+  expect(
+    await google.evaluate((element) => getComputedStyle(element).outlineStyle),
+    'the focus ring on Google',
+  ).not.toBe('none');
 });
 
 // The draft notice of the terms and the privacy policy is a mist panel with no edge of its own. In
@@ -1237,7 +1266,7 @@ for (const path of VISITOR_PATHS) {
       },
     };
     // A read screen's address has a slash inside: "tactics-<id>", not a folder that is not there.
-    const name = path === '/' ? 'home' : path.slice(1).replaceAll('/', '-');
+    const name = path === '/' ? 'home' : path.slice(1).replaceAll(/[/?=]/g, '-') || 'home';
     writeFileSync(
       testInfo.outputPath(`axe-${name}-${theme}.json`),
       `${JSON.stringify(report, null, 2)}\n`,

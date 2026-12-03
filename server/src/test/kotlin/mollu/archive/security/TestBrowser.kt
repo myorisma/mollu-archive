@@ -72,12 +72,13 @@ class TestBrowser(
         path: String,
         body: String? = null,
         csrf: Boolean = true,
+        contentType: String = "application/json",
     ): Reply {
         val builder =
             HttpRequest
                 .newBuilder(uri(path))
                 .method(method, HttpRequest.BodyPublishers.ofString(body ?: ""))
-        if (body != null) builder.header("Content-Type", "application/json")
+        if (body != null) builder.header("Content-Type", contentType)
         if (csrf) {
             if (cookie(CSRF_COOKIE) == null) get("/api/v1/signup")
             builder.header(CSRF_HEADER, cookie(CSRF_COOKIE) ?: error("no $CSRF_COOKIE cookie after GET /api/v1/signup"))

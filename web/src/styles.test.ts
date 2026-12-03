@@ -168,6 +168,14 @@ const PAIRS: { foreground: string; backgrounds: string[]; minimum: number }[] = 
   { foreground: '--on-band', backgrounds: ['--band', '--band-hover'], minimum: 4.5 },
   { foreground: '--on-sky', backgrounds: ['--sky', '--sky-hover', '--sky-press'], minimum: 4.5 },
   { foreground: '--on-sun', backgrounds: ['--sun'], minimum: 4.5 },
+  // The popup button's word on every stop of its plate, and the white secondary's on its own
+  // (direction.md 5.2).
+  {
+    foreground: '--popup-ink',
+    backgrounds: ['--popup-top', '--popup-bottom', '--popup-top-hover', '--popup-bottom-hover'],
+    minimum: 4.5,
+  },
+  { foreground: '--sub-ink', backgrounds: ['--sub-plate'], minimum: 4.5 },
   { foreground: '--line-strong', backgrounds: PAGE_BACKGROUNDS, minimum: 3 },
   { foreground: '--focus', backgrounds: PAGE_BACKGROUNDS, minimum: 3 },
   { foreground: '--focus-on-band', backgrounds: ['--band', '--band-hover'], minimum: 3 },
@@ -316,9 +324,21 @@ describe('the type', () => {
     // card's star digit, a share of the card's height (direction.md 27 "편성 card at 80%").
     expect(
       outside('font-size', (value) => /^var\(--size-(2xs|xs|sm|md|lg|xl|2xl)\)$/.test(value)),
-    ).toEqual(['.ex-tag-badge: 10px', '.pal-tile > .ex-tag-badge: 9px', '.fcard-digit: 16.8cqh']);
-    // The 12px is for the faces' names and their bubble, a chip name's bracket, the form badge, my
-    // tactics' tags, the palette's note on the boss's gimmicks, the editor's copy warning, the
+    ).toEqual([
+      '.ex-tag-badge: 10px',
+      '.pal-tile > .ex-tag-badge: 9px',
+      '.fcard-digit: 16.8cqh',
+      // The My tactics card's display words, the game's difficulty card sizes (direction.md 5.8
+      // "내 택틱" v7): the faint boss name, the boss and the difficulty, and on a phone both words
+      // and the party count's number.
+      '.ig-none: 2.25rem',
+      '.ig-boss-name: 1.75rem',
+      '.ig-diff: 1.75rem',
+      '@media (width < 40rem) .ig-boss-name, .ig-diff: 1.375rem',
+      '@media (width < 40rem) .pc b: 1.25rem',
+    ]);
+    // The 12px is for the faces' names and their bubble, a chip name's bracket, the form badge, the
+    // palette's note on the boss's gimmicks, the editor's copy warning, the
     // specs' small lines and the sidebar's group names, the labels, the editor's rail buttons and
     // the video player's note, only (direction.md 3.3, 4.2, 5.1a, 5.5, 5.8, 5.10).
     expect(declarationsNamed('font-size', (value) => value === 'var(--size-2xs)')).toEqual([
@@ -342,7 +362,6 @@ describe('the type', () => {
       '.video-note: var(--size-2xs)',
       '.growth-error: var(--size-2xs)',
       '.palette-note: var(--size-2xs)',
-      '.mine-tag: var(--size-2xs)',
       // The list's notes under its rows, the grade box in a pill and a phone's picked conditions
       // (direction.md 5.9).
       '.filter-note: var(--size-2xs)',
@@ -446,6 +465,22 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
     expect(onlyRule('.fcard-mini').get('--fc-w')).toBe('4.5rem');
   });
 
+  it('lays one sky ground under every attack type, the picture turned back by the lean', () => {
+    // No per-type tint and no diamond: the type colors only the frame and the band.
+    expect(RULES.filter((rule) => rule.declarations.has('--fc-tint'))).toEqual([]);
+    expect(RULES.filter((rule) => rule.selector === '.fcard-win::before')).toEqual([]);
+    for (const type of ['explosion', 'pierce', 'mystic', 'sonic']) {
+      expect([...onlyRule(`.fcard[data-type="${type}"]`).keys()]).toEqual(['--fc-band']);
+    }
+    const ground = onlyRule('.fcard-win').get('background');
+    expect(ground).toContain('linear-gradient(#cdeefa, #e4f5fb 55%, #fbfeff)');
+    expect(ground).toContain('rgb(140 220 250 / 0.75)');
+    const picture = onlyRule('.fcard-win.has-ground::before');
+    expect(picture.get('background')).toBe('var(--ground) center / 100% 100% no-repeat');
+    expect(picture.get('transform')).toBe('skewx(10deg)');
+    expect(picture.get('inset')).toBe('-9% -16%');
+  });
+
   it('hangs the assist badge a little above the card top, on a layer that is not clipped', () => {
     const badge = onlyRule('.fcard-assist');
     expect(['width', 'height', 'right', 'top'].map((name) => badge.get(name))).toEqual([
@@ -493,5 +528,41 @@ describe('the rounding (direction.md 4.1)', () => {
       (line) => !MARKS.some((mark) => line.startsWith(`${mark}:`)),
     );
     expect(found).toEqual([]);
+  });
+});
+
+describe('the terrain icons', () => {
+  const rem = (value: string | undefined) => Number.parseFloat(value ?? '');
+  // The terrain pictures are drawn 51-57% of their height (the type picture 100%): drawn at 1.8
+  // times the box height, a terrain is as high as the type next to it.
+  const SCALE = 1.8;
+
+  it('draw as high as the type icon in text (16px) and in the list filter (20px)', () => {
+    const icon = onlyRule('.game-icon');
+    const large = onlyRule('.game-icon.is-large');
+    const terrain = onlyRule('.game-icon.terrain-icon');
+    const terrainLarge = onlyRule('.game-icon.terrain-icon.is-large');
+    // The box keeps the height and margins of every game icon: the line stays as it was.
+    for (const rule of [terrain, terrainLarge]) {
+      expect(rule.has('height')).toBe(false);
+      expect(rule.has('margin-right')).toBe(false);
+      expect(rule.has('vertical-align')).toBe(false);
+    }
+    expect(rem(terrain.get('mask-size'))).toBeCloseTo(rem(icon.get('height')) * SCALE, 5);
+    expect(rem(terrainLarge.get('mask-size'))).toBeCloseTo(rem(large.get('height')) * SCALE, 5);
+    // Wide enough for the widest drawing (78% of the picture).
+    expect(rem(terrain.get('width'))).toBeGreaterThanOrEqual(rem(terrain.get('mask-size')) * 0.78);
+    expect(rem(terrainLarge.get('width'))).toBeGreaterThanOrEqual(
+      rem(terrainLarge.get('mask-size')) * 0.78,
+    );
+  });
+
+  it('show the whole picture on the 보스 정보 pick buttons (32px)', () => {
+    const xl = onlyRule('.choice .game-icon.terrain-icon.is-xl');
+    expect([xl.get('width'), xl.get('height'), xl.get('mask-size')]).toEqual([
+      '2rem',
+      '2rem',
+      'contain',
+    ]);
   });
 });

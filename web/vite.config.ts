@@ -28,12 +28,19 @@ export default defineConfig({
     // the redirect_uri on 5173: http://localhost:5173/login/oauth2/code/google must be one of
     // the development client's addresses. Hence the object form below: Vite turns a plain string
     // target into { target, changeOrigin: true }, which rewrites Host to 8080.
+    //
+    // The passkey paths go there too (spec 8): the framework's options and registration
+    // (/webauthn) and its passkey login (/login/webauthn). The server checks the Origin against its
+    // allowed origins, 5173 among them. /login/webauthn is not a screen: no route of App.tsx is
+    // under /login.
     proxy: {
       '/api': SERVER,
       '/images': SERVER,
       '/oauth2': SERVER,
       '/login/oauth2': SERVER,
       '/logout': SERVER,
+      '/webauthn': SERVER,
+      '/login/webauthn': SERVER,
     },
   },
   test: {

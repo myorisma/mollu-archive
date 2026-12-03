@@ -1,11 +1,14 @@
-import { type FormEvent, useId, useState } from 'react';
+import { type FormEvent, useId, useRef, useState } from 'react';
 import { useAccount } from '../account';
 import { type Me, type Provider, updateMe } from '../api';
 import { DisplayNameField } from '../components/DisplayNameField';
+import { VisitorGuide } from '../components/Guards';
 import { LogoutButton } from '../components/LogoutButton';
+import { PasskeySection } from '../components/PasskeySection';
 import { SubmitButton } from '../components/SubmitButton';
 import { DISPLAY_NAME_MAX_LENGTH, hasDisplayNameLength, teacherName } from '../displayName';
-import { codeMessage, errorMessage, hasCode } from '../errorMessages';
+import { errorMessage, hasCode } from '../errorMessages';
+import { useArrivalFocus } from '../useArrivalFocus';
 
 /** Spec 7: a linked login is shown by its provider's name. */
 const PROVIDER_NAMES: Record<Provider, string> = { google: 'Google', discord: 'Discord' };
@@ -31,21 +34,7 @@ export function MePage() {
           {errorMessage(account.error, '내 정보를 불러오지 못했습니다.')}
         </p>
       )}
-      {account.status === 'visitor' && (
-        <>
-          {account.sessionEnded && (
-            <p role="alert" className="error">
-              {codeMessage('unauthenticated')}
-            </p>
-          )}
-          <p>로그인하지 않았습니다. 로그인하면 내 정보를 볼 수 있습니다.</p>
-          <p>
-            <a className="standalone-link" href="/login">
-              로그인 화면으로 가기
-            </a>
-          </p>
-        </>
-      )}
+      {account.status === 'visitor' && <VisitorGuide account={account} />}
     </>
   );
 }
@@ -56,6 +45,9 @@ function MemberInfo({ me }: { me: Me }) {
   const { setMe, setSessionEnded } = useAccount();
   const renameTitle = useId();
   const renameHint = useId();
+  // A menu item here takes the focus to the heading (a member's: the menu shows the item to one).
+  const heading = useRef<HTMLHeadingElement>(null);
+  useArrivalFocus(heading);
   const [draft, setDraft] = useState(me.displayName);
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<Result>(null);
@@ -88,7 +80,9 @@ function MemberInfo({ me }: { me: Me }) {
 
   return (
     <>
-      <h1>내 정보</h1>
+      <h1 ref={heading} tabIndex={-1}>
+        내 정보
+      </h1>
       <dl className="details">
         <dt>표시 이름</dt>
         <dd>{teacherName(me)}</dd>
@@ -134,6 +128,7 @@ function MemberInfo({ me }: { me: Me }) {
           )}
         </form>
       </section>
+      <PasskeySection />
       <p className="me-logout">
         <LogoutButton className="button" />
       </p>

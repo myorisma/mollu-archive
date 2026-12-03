@@ -29,7 +29,7 @@ enum class UiIconKind(
     ;
 
     companion object {
-        /** The largest UI picture accepted (spec 12: 64 KB; the pictures measured 2 to 5 KB). */
+        /** The largest UI picture accepted (spec 12: 64 KB; the pictures measured 1 to 33 KB). */
         val MAX_BYTES: DataSize = DataSize.ofKilobytes(64)
 
         fun of(value: String): UiIconKind? = entries.firstOrNull { it.value == value }
@@ -51,8 +51,8 @@ enum class ClassImage(
 }
 
 /**
- * The game UI pictures of the formation card and the undo buttons (spec 11.1, direction.md 27): the
- * code and the SHA-256 of each file, as [ClassImage]. Uploaded with the sprite kind of
+ * The game UI pictures of the formation card, the undo buttons and the in-game button patterns (spec
+ * 11.1, direction.md 27): the code and the SHA-256 of each file, as [ClassImage]. Uploaded with the sprite kind of
  * [ClassImageUpload]; the pictures themselves are never in the repository.
  */
 enum class SpriteImage(
@@ -75,6 +75,9 @@ enum class SpriteImage(
     /** The hanging assist badge, `card.assist`. */
     CARD_ASSIST("card-assist", "f24d592556f4442eb1a1000f4d6b51a202dcd75a81198d0d340db0123547ed17"),
 
+    /** The portrait ground, the same pale sky plate for every attack type, `card.ground`. */
+    CARD_GROUND("card-ground", "21c6d829ab0bd515c3fa5771775d194625030d50b966fb9733d97089f0b265f0"),
+
     /** The role icons, by the student's `tacticRole` code, `tacticRole.*`. */
     ROLE_DEALER("role-dealer", "71bd56a3f9bc19461e978a8efbc24a85020273c0c02b7f4ec97f9c328940253d"),
     ROLE_TANKER("role-tanker", "c01f6bdcceb420d2de76e84ac2d173a019db5e9b5a6a520ce8ec8d745a989db0"),
@@ -84,4 +87,13 @@ enum class SpriteImage(
 
     /** The undo icon before the words of the undo buttons, `common.undo`. */
     UNDO("undo", "574e72877ae5df14f2175b920080427154afd14fbdbd4cdda3f2bdf5537a1771"),
+
+    /** The pattern of the white secondary button (the read screen's 편집), `button.subPattern`. */
+    BUTTON_SUB_PATTERN("btn-sub-pattern", "c7c1e164bb2740fab1f07d7ebddebac62df3688c81216b3d4d76c25aeef1f2b4"),
+
+    /** The pattern of the blue confirm button (the login popup's 로그인), `button.okPattern`. */
+    BUTTON_OK_PATTERN("btn-ok-pattern", "0c9b24ce08d8affdfb128b9622c852f9d219791dc18db09d8336fd6b6117fc18"),
+
+    /** The pattern of the yellow final button (the sign-up's 가입하기), `button.finalPattern`. */
+    BUTTON_FINAL_PATTERN("btn-fin-pattern", "c40d5213f1ed5d79d0bc04ea4f9c80e053b600256500a7b677c3800268cc443c"),
 }

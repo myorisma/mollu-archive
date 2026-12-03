@@ -16,6 +16,7 @@ import {
   settle,
   signupStatus,
 } from '../testing/fakeServer';
+import { myTacticItem } from '../testing/myTacticFixtures';
 
 afterEach(() => {
   cleanup();
@@ -24,20 +25,7 @@ afterEach(() => {
 });
 
 function item(number: number, changes: Partial<MyTacticItem> = {}): MyTacticItem {
-  return {
-    publicId: `M${number}`,
-    title: `내 시험 택틱 ${number}`,
-    boss: { key: 'e2e-boss', name: '시험 보스' },
-    content: 'total_assault',
-    difficulty: 'torment',
-    terrain: 'street',
-    armorType: 'special',
-    visibility: 'private',
-    hidden: false,
-    hasDraft: false,
-    updatedAt: '2026-11-28T03:00:00Z',
-    ...changes,
-  };
+  return myTacticItem({ publicId: `M${number}`, title: `내 시험 택틱 ${number}`, ...changes });
 }
 
 /** 23 tactics in all, 10 a page, as the server answers [page]. */
@@ -76,7 +64,7 @@ async function open(...entries: string[]) {
     initialIndex: Math.max(entries.length - 1, 0),
   });
   render(<App router={router} />);
-  await screen.findByRole('heading', { level: 1, name: '내 택틱' });
+  await screen.findByRole('heading', { level: 1 });
   await act(() => settle());
   return router;
 }
@@ -106,14 +94,12 @@ describe('MyTacticsPage', () => {
     const server = serve({ 'GET /api/v1/me': notLoggedIn });
     await open();
 
-    expect(screen.getByText('로그인하지 않았습니다. 로그인하면 내 택틱을 볼 수 있습니다.'));
-    expect(screen.getByRole('link', { name: '로그인 화면으로 가기' }).getAttribute('href')).toBe(
-      '/login',
-    );
+    // A member's page sends a guest home with the notice (spec 7, 2026-12-04).
+    expect(await screen.findByText('로그인하면 볼 수 있는 페이지예요')).toBeTruthy();
     expect(listRequests(server.requests())).toEqual([]);
   });
 
-  it('lists each tactic with its boss line, tags and links', async () => {
+  it('lists each tactic as one card link to its read page, newest created first', async () => {
     serve({
       [GET(1)]: () =>
         Response.json({
@@ -129,27 +115,27 @@ describe('MyTacticsPage', () => {
     await open();
 
     expect(document.title).toBe('내 택틱 · 몰루 아카이브');
-    expect(screen.getByText('2개 · 최근에 고친 순서')).toBeTruthy();
+    expect(screen.getByText('2개 · 최근 작성 순')).toBeTruthy();
     // No write button: writing starts from the tactic list's 작성 (direction.md 5.8).
     expect(main().querySelector('a[href="/tactics/new"]')).toBeNull();
     expect(titles()).toEqual(['내 시험 택틱 1', '(제목 없음)']);
     const [first, second] = within(main())
       .getAllByRole('heading', { level: 2 })
       .map((heading) => heading.closest('li') as HTMLElement);
-    expect(first.textContent).toContain(
-      '시험 보스 · 총력전 · 토먼트 · 시가지 · 신비(특수장갑 보스) · 고친 날 2026년 11월 28일',
-    );
-    const tags = (row: HTMLElement) =>
-      [...within(row).getByRole('list', { name: '상태' }).children].map((tag) => tag.textContent);
-    expect(tags(first)).toEqual(['전체 공개', '숨김', '임시저장본 있음']);
-    expect(tags(second)).toEqual(['링크 공유']);
-    expect(second.textContent).toContain('대결전');
-    // The title is part of each link's name, so a list of links tells them apart.
-    const edit = within(first).getByRole('link', { name: '고치기: 내 시험 택틱 1' });
-    expect(edit.getAttribute('href')).toBe('/tactics/M1/edit');
-    expect(
-      within(first).getByRole('link', { name: '읽기: 내 시험 택틱 1' }).getAttribute('href'),
-    ).toBe('/tactics/M1');
+    // The card is the link; its only other control is the popup button, beside it.
+    const link = within(first).getByRole('link');
+    expect(link.getAttribute('href')).toBe('/tactics/M1');
+    expect(link.textContent).toContain('시험 보스');
+    expect(within(first).getAllByRole('link')).toHaveLength(1);
+    expect(within(first).getAllByRole('button')).toHaveLength(1);
+    expect(link.contains(within(first).getByRole('button'))).toBe(false);
+    // No edit or read links, no visibility, draft or content words: the card left them (v7).
+    expect(within(main()).queryByRole('link', { name: /^(고치기|편집|읽기|미리보기)/ })).toBeNull();
+    expect(first.textContent).not.toMatch(/전체 공개|임시저장본|총력전|고친 날/);
+    expect(second.textContent).not.toMatch(/링크 공유|대결전/);
+    // A hidden tactic keeps its mark (spec 14).
+    expect(within(first).getByText('숨김')).toBeTruthy();
+    expect(within(second).queryByText('숨김')).toBeNull();
     // One page: no pager.
     expect(screen.queryByRole('navigation', { name: '쪽 넘기기' })).toBeNull();
   });
@@ -163,7 +149,7 @@ describe('MyTacticsPage', () => {
       '/tactics',
     );
     expect(main().querySelector('a[href="/tactics/new"]')).toBeNull();
-    expect(screen.queryByText(/최근에 고친 순서/)).toBeNull();
+    expect(screen.queryByText(/최근 작성 순/)).toBeNull();
     expect(screen.queryByRole('navigation', { name: '쪽 넘기기' })).toBeNull();
   });
 
@@ -286,14 +272,13 @@ describe('MyTacticsPage', () => {
     expect(titles()).toEqual(titlesOf(21, 23));
   });
 
-  it('turns to the visitor screen when the session ended (401)', async () => {
+  it('goes home with the login notice when the session ended (401)', async () => {
     serve({ [GET(1)]: notLoggedIn });
-    await open();
+    const router = await open();
 
-    expect(screen.getByRole('alert').textContent).toBe(
-      '로그인이 풀렸습니다. 다시 로그인해 주세요.',
-    );
-    expect(screen.getByRole('link', { name: '로그인 화면으로 가기' })).toBeTruthy();
+    expect(address(router)).toBe('/');
+    expect(within(main()).getByRole('status').textContent).toBe('로그인하면 볼 수 있는 페이지예요');
+    expect(within(main()).getByRole('button', { name: '로그인' })).toBeTruthy();
   });
 
   it('says that the list did not load', async () => {
@@ -312,9 +297,15 @@ describe('MyTacticsPage', () => {
     await open();
     expect(titles()).toEqual(titlesOf(1, 10));
 
-    await click(screen.getByRole('button', { name: '로그아웃' }));
+    await click(
+      within(document.querySelector('nav.sidebar') as HTMLElement).getByRole('button', {
+        name: '로그아웃',
+      }),
+    );
 
-    expect(screen.getByRole('link', { name: '로그인 화면으로 가기' })).toBeTruthy();
+    // Home, with no notice: logging out is no surprise.
+    expect(await screen.findByRole('heading', { level: 1, name: '몰루 아카이브' })).toBeTruthy();
+    expect(screen.queryByText('로그인하면 볼 수 있는 페이지예요')).toBeNull();
     expect(titles()).toEqual([]);
     expect(screen.queryByText(/최근에 고친 순서/)).toBeNull();
   });
@@ -339,6 +330,6 @@ describe('MyTacticsPage', () => {
       await settle();
     });
     expect(titles()).toEqual([]);
-    expect(screen.getByRole('link', { name: '로그인 화면으로 가기' })).toBeTruthy();
+    expect(within(main()).getByRole('button', { name: '로그인' })).toBeTruthy();
   });
 });

@@ -11,7 +11,10 @@ export function DisplayNameField({
   value,
   onChange,
   readOnly = false,
+  focusFirst = false,
 }: {
+  /** The field a dialog step puts the focus on first (`data-autofocus`, the login popup). */
+  focusFirst?: boolean;
   label: string;
   value: string;
   onChange: (value: string) => void;
@@ -32,6 +35,7 @@ export function DisplayNameField({
         autoComplete="nickname"
         spellCheck={false}
         readOnly={readOnly}
+        data-autofocus={focusFirst || undefined}
         aria-describedby={hintId}
         aria-invalid={tooLong || undefined}
         onChange={(event) => onChange(event.target.value)}

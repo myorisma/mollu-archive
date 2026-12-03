@@ -14,6 +14,7 @@ import {
 } from '../tactic/visibility';
 import { Dialog } from './Dialog';
 import { CopyIcon } from './icons';
+import { useLoginPopup } from './LoginPopup';
 
 /**
  * The share window (plan step 11, section 3.4; direction.md 5.10 "공유 창"): the three ranges as
@@ -50,6 +51,8 @@ export function ShareDialog({
   const [sending, setSending] = useState(false);
   const [done, setDone] = useState<Visibility | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const openLogin = useLoginPopup();
+  const loginButton = useRef<HTMLButtonElement>(null);
   // The session ended (401): the failure line has the way to the login screen.
   const [ended, setEnded] = useState(false);
   const [copied, setCopied] = useState<'copied' | 'blocked' | null>(null);
@@ -222,9 +225,15 @@ export function ShareDialog({
           {ended && (
             <>
               {' '}
-              <a className="standalone-link" href="/login">
-                로그인 화면으로 가기
-              </a>
+              <button
+                ref={loginButton}
+                type="button"
+                className="link-button text-link"
+                aria-haspopup="dialog"
+                onClick={() => openLogin({ returnFocus: loginButton })}
+              >
+                로그인
+              </button>
             </>
           )}
         </p>

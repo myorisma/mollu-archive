@@ -32,6 +32,14 @@ data class AuthProperties(
     val pendingTimeout: Duration = Duration.ofMinutes(30),
     /** The Google client, from `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. */
     val google: Google = Google(),
+    /**
+     * The Discord client, from `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET`. Optional everywhere,
+     * production too: without it Discord sign-in is off and `GET /signup` leaves it out of
+     * `providers`.
+     */
+    val discord: Discord = Discord(),
+    /** Passkeys (spec 3.2, 9.1): the relying party the browser checks. */
+    val passkey: Passkey = Passkey(),
     /** The admin's login (spec 3.1), from `ADMIN_PROVIDER` and `ADMIN_SUBJECT`. Both or neither. */
     val admin: Admin = Admin(),
 ) {
@@ -72,6 +80,48 @@ data class AuthProperties(
         }
     }
 
+    data class Discord(
+        val clientId: String = "",
+        val clientSecret: String = "",
+        /** Tests only, as for Google: a fake provider's addresses. Production refuses them. */
+        val authorizationUri: String? = null,
+        val tokenUri: String? = null,
+        val userInfoUri: String? = null,
+    ) {
+        /** Discord sign-in is on only with both values. */
+        val enabled: Boolean
+            get() = clientId.isNotBlank() && clientSecret.isNotBlank()
+
+        /** The keys of the test-only addresses that are set, whatever their value. */
+        val testOnlyKeys: List<String>
+            get() =
+                listOfNotNull(
+                    authorizationUri?.let { "$PREFIX.authorization-uri" },
+                    tokenUri?.let { "$PREFIX.token-uri" },
+                    userInfoUri?.let { "$PREFIX.user-info-uri" },
+                )
+
+        // The secret stays out of logs and error messages.
+        override fun toString(): String =
+            "Discord(clientId=${if (clientId.isBlank()) "" else "(set)"}, " +
+                "clientSecret=${if (clientSecret.isBlank()) "" else "(set)"}, testOnlyKeys=$testOnlyKeys)"
+
+        companion object {
+            const val PREFIX = "mollu.auth.discord"
+        }
+    }
+
+    /**
+     * The passkey relying party. A passkey is bound to [rpId]: change it and every passkey
+     * registered until then stops working (spec 12). [allowedOrigins] are the exact origins the
+     * browser may sign from (scheme, host and port).
+     */
+    data class Passkey(
+        val rpId: String = "localhost",
+        val rpName: String = "몰루 아카이브",
+        val allowedOrigins: Set<String> = setOf("http://localhost:8080", "http://localhost:5173"),
+    )
+
     data class Admin(
         val provider: String = "",
         val subject: String = "",
@@ -87,6 +137,9 @@ data class AuthProperties(
         require(termsVersion >= 1) { "mollu.auth.terms-version must be 1 or more" }
         require(memberSessionTimeout.isPositive) { "mollu.auth.member-session-timeout must be positive" }
         require(pendingTimeout.isPositive) { "mollu.auth.pending-timeout must be positive" }
+        require(passkey.rpId.isNotBlank() && passkey.rpName.isNotBlank() && passkey.allowedOrigins.isNotEmpty()) {
+            "mollu.auth.passkey.rp-id, rp-name and allowed-origins must be set"
+        }
 
         val provider = admin.provider.trim()
         val subject = admin.subject.trim()
@@ -114,8 +167,12 @@ data class AuthProperties(
                         add("mollu.auth.admin.provider (ADMIN_PROVIDER)")
                         add("mollu.auth.admin.subject (ADMIN_SUBJECT)")
                     }
+                    // A passkey registered on the wrong relying party never works again (spec 12).
+                    if (passkey.rpId == "localhost" || passkey.allowedOrigins.any { !it.startsWith("https://") }) {
+                        add("mollu.auth.passkey.rp-id and allowed-origins (the production domain, https)")
+                    }
                 }
-            val testOnly = google.testOnlyKeys
+            val testOnly = google.testOnlyKeys + discord.testOnlyKeys
             require(missing.isEmpty() && testOnly.isEmpty()) {
                 buildString {
                     append("mollu.auth.required is on (production)")

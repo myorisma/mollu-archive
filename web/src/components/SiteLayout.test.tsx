@@ -1,6 +1,23 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render as renderBare,
+  screen,
+  within,
+} from '@testing-library/react';
+import { type ReactElement, useRef } from 'react';
+import {
+  createMemoryRouter,
+  MemoryRouter,
+  Navigate,
+  Outlet,
+  RouterProvider,
+  useLocation,
+} from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AccountProvider, useAccount } from '../account';
+import { tidyPath } from '../navigation';
 import {
   clearCsrfCookie,
   fakeServer,
@@ -11,14 +28,19 @@ import {
   problem,
   setCsrfCookie,
 } from '../testing/fakeServer';
+import { useArrivalFocus } from '../useArrivalFocus';
 import { LogoutButton } from './LogoutButton';
 import { SiteLayout } from './SiteLayout';
+import { GUEST_HINT } from './SiteNav';
 
 afterEach(() => {
   cleanup();
   clearCsrfCookie();
   vi.unstubAllGlobals();
 });
+
+/** The menu's items are the router's links: every frame here sits in a router. */
+const render = (ui: ReactElement) => renderBare(ui, { wrapper: MemoryRouter });
 
 const FAILED = '로그아웃하지 못했습니다. 잠시 뒤 다시 시도해 주세요. (HTTP 500)';
 
@@ -51,13 +73,27 @@ async function renderMember(...logouts: (() => Response | Promise<Response>)[]) 
     </AccountProvider>,
   );
   const header = screen.getByRole('banner');
-  const menu = within(header).getByRole('navigation', { name: '계정' });
+  // The sidebar's copy; the narrow menu has the same row, and styles.css shows one of the two.
+  const menu = document.querySelector('nav.sidebar') as HTMLElement;
   const logout = await within(menu).findByRole('button', { name: '로그아웃' });
   return { header, menu, logout };
 }
 
 describe('SiteLayout', () => {
-  it('shows a failed logout of the menu in a band under the header band, not in the menu', async () => {
+  it('keeps only the theme button in the header: no account there (5.1, 2026-12-04)', async () => {
+    const { header } = await renderMember(() => new Response(null, { status: 204 }));
+    expect(within(header).queryByRole('navigation', { name: '계정' })).toBeNull();
+    // Outside the folded menu (the narrow width's copy of the sidebar) the header has two buttons.
+    const outside = [...header.querySelectorAll('button, a')].filter(
+      (control) => !control.closest('.header-menu'),
+    );
+    expect(
+      outside.map((control) => control.textContent || control.getAttribute('aria-label')),
+    ).toEqual(['몰루 아카이브', '다크 모드', '메뉴']);
+    expect(within(header).getByRole('button', { name: '다크 모드' })).toBeTruthy();
+  });
+
+  it('shows a failed logout of the account place in a band under the header band', async () => {
     const { header, menu, logout } = await renderMember(() => problem(500));
     // No band, so no alert at all.
     expect(screen.queryByRole('alert')).toBeNull();
@@ -67,6 +103,7 @@ describe('SiteLayout', () => {
     const alert = await within(header).findByRole('alert');
     expect(alert.textContent).toBe(FAILED);
     expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(alert.className).toBe('header-alert');
     expect(within(menu).queryByRole('alert')).toBeNull();
     expect(menu.contains(alert)).toBe(false);
     // Still logged in, and the button can be pressed again.
@@ -85,7 +122,7 @@ describe('SiteLayout', () => {
     expect(screen.queryByRole('alert')).toBeNull();
 
     await act(async () => held.release(new Response(null, { status: 204 })));
-    expect(await within(menu).findByRole('link', { name: '로그인' })).toBeTruthy();
+    expect(await within(menu).findByRole('button', { name: '로그인' })).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
@@ -107,7 +144,8 @@ describe('SiteLayout', () => {
     );
     const header = screen.getByRole('banner');
     const main = screen.getByRole('main');
-    await within(header).findByText('테스트선생 선생님');
+    const sidebar = document.querySelector('nav.sidebar') as HTMLElement;
+    await within(sidebar).findByText('테스트선생 선생님');
     const logout = within(main).getByRole('button', { name: '로그아웃' });
 
     fireEvent.click(logout);
@@ -122,7 +160,7 @@ describe('SiteLayout', () => {
     fireEvent.click(logout);
     expect(screen.queryByRole('alert')).toBeNull();
     await act(async () => held.release(new Response(null, { status: 204 })));
-    expect(await within(header).findByRole('link', { name: '로그인' })).toBeTruthy();
+    expect(await within(sidebar).findByRole('button', { name: '로그인' })).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
@@ -134,7 +172,7 @@ describe('SiteLayout', () => {
     // The logout button that would clear the text is gone with the member.
     fireEvent.click(screen.getByRole('button', { name: '세션 끝내기' }));
 
-    expect(await within(menu).findByRole('link', { name: '로그인' })).toBeTruthy();
+    expect(await within(menu).findByRole('button', { name: '로그인' })).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });
@@ -143,7 +181,7 @@ describe('SiteLayout', () => {
 function menuParts() {
   const header = screen.getByRole('banner');
   const toggle = within(header).getByRole('button', { name: '메뉴' });
-  const menu = within(header).getByRole('navigation', { name: '계정' });
+  const menu = within(header).getByRole('navigation', { name: '사이트' });
   const folded = header.querySelector('.header-menu') as HTMLElement;
   return { header, toggle, menu, folded };
 }
@@ -166,11 +204,33 @@ function renderVisitor(path = '/terms') {
   );
 }
 
+/** A page that takes the focus to its h1 as the real ones do (useArrivalFocus). */
+function Page({ name }: { name: string }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useArrivalFocus(heading);
+  return (
+    <h1 ref={heading} tabIndex={-1}>
+      {name}
+    </h1>
+  );
+}
+
+/** The frame of the app's routes (App.tsx Layout) without the providers the test needs not. */
+function Frame() {
+  return (
+    <AccountProvider>
+      <SiteLayout path={tidyPath(useLocation().pathname)}>
+        <Outlet />
+      </SiteLayout>
+    </AccountProvider>
+  );
+}
+
 describe('the menu button', () => {
-  it('is a closed "메뉴" that controls the menu with the one account menu', async () => {
+  it('is a closed "메뉴" that controls the menu, which holds the site menu alone', async () => {
     renderVisitor();
     const { header, toggle, menu, folded } = menuParts();
-    await within(menu).findByRole('link', { name: '로그인' });
+    await within(menu).findByRole('button', { name: '로그인' });
 
     expect(toggle.getAttribute('type')).toBe('button');
     expect(toggle.getAttribute('aria-controls')).toBe(folded.id);
@@ -178,8 +238,7 @@ describe('the menu button', () => {
     expect(folded.contains(menu)).toBe(true);
     expect(toggle.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
     expectOpen(false);
-    // A visitor's top-level items, in the menu and beside the page; and the account menu is
-    // one for every width, its links never drawn twice.
+    // A visitor's top-level items, in the menu and beside the page, then the login place.
     const sites = screen.getAllByRole('navigation', { name: '사이트' });
     expect(sites).toHaveLength(2);
     for (const site of sites) {
@@ -187,11 +246,14 @@ describe('the menu button', () => {
         within(site)
           .getAllByRole('link')
           .map((link) => link.textContent),
-      ).toEqual(['총력전·대결전', '택틱']);
+      ).toEqual(TOP_NAMES);
+      expect(within(site).getByText(GUEST_HINT)).toBeTruthy();
+      const login = within(site).getByRole('button', { name: '로그인' });
+      expect(login.getAttribute('aria-haspopup')).toBe('dialog');
+      expect(login.className).toContain('ig-ok');
     }
-    expect(within(header).getAllByRole('navigation')).toHaveLength(2);
-    expect(within(header).getAllByRole('navigation', { name: '계정' })).toHaveLength(1);
-    expect(within(header).getAllByRole('link', { name: '로그인' })).toHaveLength(1);
+    expect(within(header).getAllByRole('navigation')).toHaveLength(1);
+    expect([...folded.children]).toEqual([menu]);
     // The theme button stands next to it.
     expect(within(header).getByRole('button', { name: '다크 모드' })).toBeTruthy();
   });
@@ -216,7 +278,7 @@ describe('the menu button', () => {
     renderVisitor();
     const { toggle, menu } = menuParts();
     fireEvent.click(toggle);
-    const login = await within(menu).findByRole('link', { name: '로그인' });
+    const login = await within(menu).findByRole('button', { name: '로그인' });
     login.focus();
 
     fireEvent.keyDown(login, { key: 'Escape' });
@@ -256,8 +318,69 @@ describe('the menu button', () => {
     expectOpen(false);
   });
 
+  it('closes on a press of one of its items, the current page included', async () => {
+    renderVisitor('/terms');
+    const { toggle, menu } = menuParts();
+    await within(menu).findByRole('button', { name: '로그인' });
+    for (const name of ['학생부', '홈']) {
+      fireEvent.click(toggle);
+      expectOpen(true);
+      fireEvent.click(within(menu).getByRole('link', { name }));
+      expectOpen(false);
+    }
+  });
+
+  it('gives the focus to the menu button when an item closes it, and a new screen takes it on', async () => {
+    fakeServer({ 'GET /api/v1/me': () => Response.json(member()) });
+    // /me/tactics stands for a member's page that a guard sends home in place of its entry.
+    const router = createMemoryRouter(
+      [
+        {
+          element: <Frame />,
+          children: [
+            { index: true, element: <Page name="홈" /> },
+            { path: 'students', element: <Page name="학생부" /> },
+            { path: 'me/tactics', element: <Navigate to="/" replace /> },
+          ],
+        },
+      ],
+      { initialEntries: ['/'] },
+    );
+    renderBare(<RouterProvider router={router} />);
+    const { toggle, menu } = menuParts();
+    await within(menu).findByRole('button', { name: '로그아웃' });
+    const pressItem = async (name: string) => {
+      fireEvent.click(toggle);
+      expectOpen(true);
+      const item = within(menu).getByRole('link', { name });
+      item.focus();
+      await act(async () => {
+        fireEvent.click(item);
+      });
+      expectOpen(false);
+    };
+
+    // The current page's item: a replace, which brings no h1 focus.
+    await pressItem('홈');
+    expect(router.state.historyAction).toBe('REPLACE');
+    expect(document.activeElement).toBe(toggle);
+
+    // A guard's redirect: home again, in place of the entry.
+    await pressItem('내 택틱');
+    expect(router.state.location.pathname).toBe('/');
+    expect(router.state.historyAction).toBe('REPLACE');
+    expect(document.activeElement).toBe(toggle);
+
+    // A new screen (a PUSH) takes the focus on to its h1.
+    await pressItem('학생부');
+    expect(router.state.historyAction).toBe('PUSH');
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: '학생부' }));
+  });
+
   it('stays open after a failed logout, with the band under the header band', async () => {
-    const { header, menu, logout } = await renderMember(() => problem(500));
+    const { header } = await renderMember(() => problem(500));
+    const menu = menuParts().menu;
+    const logout = within(menu).getByRole('button', { name: '로그아웃' });
     fireEvent.click(within(header).getByRole('button', { name: '메뉴' }));
     expectOpen(true);
 
@@ -274,8 +397,8 @@ describe('the menu button', () => {
 });
 
 /** A member's frame at [path], once the account has arrived. */
-async function renderMemberAt(path: string) {
-  fakeServer({ 'GET /api/v1/me': () => Response.json(member()) });
+async function renderMemberAt(path: string, me = member()) {
+  fakeServer({ 'GET /api/v1/me': () => Response.json(me) });
   render(
     <AccountProvider>
       <SiteLayout path={path}>
@@ -283,7 +406,9 @@ async function renderMemberAt(path: string) {
       </SiteLayout>
     </AccountProvider>,
   );
-  await within(screen.getByRole('banner')).findByRole('button', { name: '로그아웃' });
+  await within(document.querySelector('nav.sidebar') as HTMLElement).findByRole('button', {
+    name: '로그아웃',
+  });
   // Both copies are in the page: styles.css shows one of them by the width.
   const sidebar = document.querySelector('nav.sidebar') as HTMLElement;
   const inMenu = within(screen.getByRole('banner')).getByRole('navigation', { name: '사이트' });
@@ -301,9 +426,36 @@ const items = (nav: HTMLElement) =>
         .map((link) => `${link.textContent} ${link.getAttribute('href')}`),
     ]);
 
+const TOP = [
+  '홈 /',
+  '미래시 /future',
+  '총력전·대결전 /raids',
+  '택틱 /tactics',
+  '학생부 /students',
+  '메인 스토리 /stories/main',
+  '이벤트 스토리 /stories/events',
+  '쿠폰 /coupons',
+];
+const TOP_NAMES = TOP.map((each) => each.slice(0, each.lastIndexOf(' ')));
+const OFFICE = [
+  '내 택틱 /me/tactics',
+  '내 학생 /me/students',
+  '내 모집 기록 /me/recruitment',
+  '내 총력전/대결전 기록 /me/raids',
+  '내 정보 /me',
+];
 const ITEMS = [
-  [null, '총력전·대결전 /raids', '택틱 /tactics'],
-  ['내 집무실', '내 택틱 /me/tactics', '북마크 /bookmarks', '내 정보 /me'],
+  [null, ...TOP],
+  ['나의 집무실', ...OFFICE],
+];
+const ADMIN = [
+  '관리',
+  '기초 데이터 /admin/base-data',
+  '확정 일정 /admin/schedule',
+  '기믹 목록 /admin/gimmicks',
+  '기믹 제안 /admin/gimmick-proposals',
+  '신고 /admin/reports',
+  '설정 /admin/settings',
 ];
 
 describe('the sidebar', () => {
@@ -320,12 +472,56 @@ describe('the sidebar', () => {
     expect(screen.getByRole('contentinfo').contains(sidebar)).toBe(false);
   });
 
-  it('puts the items before the account in the folded menu', async () => {
-    const { inMenu } = await renderMemberAt('/terms');
-    const { folded, menu, toggle } = menuParts();
+  it("ends a member's 나의 집무실 with the name and 로그아웃, in both copies", async () => {
+    const { sidebar, inMenu } = await renderMemberAt('/terms');
+    const { folded, toggle } = menuParts();
 
     expect(toggle.getAttribute('aria-controls')).toBe(folded.id);
-    expect([...folded.children]).toEqual([inMenu, menu]);
+    expect([...folded.children]).toEqual([inMenu]);
+    for (const nav of [sidebar, inMenu]) {
+      const row = nav.querySelector('.site-nav-account') as HTMLElement;
+      expect(row.parentElement?.lastElementChild).toBe(row);
+      expect(row.closest('ul')?.getAttribute('aria-labelledby')).not.toBeNull();
+      expect(within(row).getByText('테스트선생 선생님').tagName).toBe('SPAN');
+      expect(within(row).getByRole('button', { name: '로그아웃' })).toBeTruthy();
+      expect(within(nav).queryByRole('button', { name: '로그인' })).toBeNull();
+      expect(within(nav).queryByText(GUEST_HINT)).toBeNull();
+    }
+  });
+
+  it('adds 관리 for an admin, after 나의 집무실', async () => {
+    const { sidebar, inMenu } = await renderMemberAt('/terms', member({ role: 'admin' }));
+
+    expect(items(sidebar)).toEqual([...ITEMS, ADMIN]);
+    expect(items(inMenu)).toEqual([...ITEMS, ADMIN]);
+  });
+
+  it('draws the top-level items alone while the account loads: no 로그인 flash', () => {
+    fakeServer({ 'GET /api/v1/me': () => new Promise<Response>(() => {}) });
+    render(
+      <AccountProvider>
+        <SiteLayout path="/terms">
+          <p>본문</p>
+        </SiteLayout>
+      </AccountProvider>,
+    );
+    const sidebar = document.querySelector('nav.sidebar') as HTMLElement;
+
+    expect(items(sidebar)).toEqual([[null, ...TOP]]);
+    expect(within(sidebar).queryByRole('button')).toBeNull();
+    expect(within(sidebar).queryByText(GUEST_HINT)).toBeNull();
+    expect(screen.queryByText('나의 집무실')).toBeNull();
+  });
+
+  it('gives a guest 나의 집무실 with the hint and 로그인 in place of its items', async () => {
+    renderVisitor();
+    const sidebar = document.querySelector('nav.sidebar') as HTMLElement;
+    await within(sidebar).findByRole('button', { name: '로그인' });
+
+    expect(items(sidebar)).toEqual([[null, ...TOP]]);
+    expect(within(sidebar).getByText('나의 집무실')).toBeTruthy();
+    expect(within(sidebar).getByText(GUEST_HINT)).toBeTruthy();
+    expect(screen.queryByText('관리')).toBeNull();
   });
 
   it.each([
@@ -354,7 +550,11 @@ describe('the sidebar', () => {
 
   it('has group buttons and item pictures on the editor only, and never in the menu', async () => {
     const { sidebar } = await renderMemberAt('/tactics/new');
-    expect(within(sidebar).queryAllByRole('button')).toHaveLength(0);
+    expect(
+      within(sidebar)
+        .queryAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['로그아웃']);
     expect(sidebar.querySelectorAll('svg')).toHaveLength(0);
     cleanup();
 
@@ -364,8 +564,12 @@ describe('the sidebar', () => {
       within(editor.sidebar)
         .getAllByRole('button')
         .map((button) => button.textContent),
-    ).toEqual(['내 집무실']);
-    expect(within(editor.inMenu).queryAllByRole('button')).toHaveLength(0);
+    ).toEqual(['나의 집무실', '로그아웃']);
+    expect(
+      within(editor.inMenu)
+        .queryAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['로그아웃']);
     expect(editor.inMenu.querySelectorAll('svg')).toHaveLength(0);
   });
 
@@ -384,7 +588,7 @@ describe('the sidebar', () => {
 describe('the rail of the editor', () => {
   async function renderRail() {
     const { sidebar } = await renderMemberAt('/tactics/abc/edit');
-    const office = within(sidebar).getByRole('button', { name: '내 집무실' });
+    const office = within(sidebar).getByRole('button', { name: '나의 집무실' });
     return { sidebar, office };
   }
 
@@ -402,11 +606,11 @@ describe('the rail of the editor', () => {
 
     expect(openOf(office)).toEqual([false]);
     const panel = document.getElementById(office.getAttribute('aria-controls') ?? '');
-    expect([...(panel?.querySelectorAll('a') ?? [])].map((a) => a.textContent)).toEqual([
-      '내 택틱',
-      '북마크',
-      '내 정보',
-    ]);
+    expect([...(panel?.querySelectorAll('a') ?? [])].map((a) => a.textContent)).toEqual(
+      OFFICE.map((each) => each.slice(0, each.lastIndexOf(' '))),
+    );
+    // The account row ends the panel.
+    expect(panel?.lastElementChild?.className).toBe('site-nav-account');
     // The picture says nothing: the group's name is the button's.
     expect(office.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
   });

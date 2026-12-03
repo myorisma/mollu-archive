@@ -217,7 +217,13 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
     .getByRole('navigation', { name: '사이트' })
     .getByRole('link', { name: '내 택틱' })
     .click();
-  await page.getByRole('link', { name: '읽기: 브라우저에서 쓴 택틱' }).click();
+  // The card is one link to the read page; the popup button sits beside it (direction.md 5.8).
+  const listed = page.locator('.mine-item', { hasText: '브라우저에서 쓴 택틱' });
+  await expect(
+    listed.getByRole('button', { name: '팝업 창으로 보기: 브라우저에서 쓴 택틱 (새 창에서 열림)' }),
+  ).toBeVisible();
+  await expect(listed.locator('.ig-score')).toHaveText('점수 4006+');
+  await listed.getByRole('link').click();
   await expect(page).toHaveURL(`/tactics/${publicId}`);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('브라우저에서 쓴 택틱');
   await expect(page.locator('.read-meta')).toContainText(READ_BOSS.name);
@@ -248,12 +254,9 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
   await expect(read.locator('li.block').nth(2)).toHaveText('직접 입력, 왼쪽 부위 먼저');
   await expect(read.locator('.step-memo')).toHaveText('치명타가 안 뜨면 다시 시작');
 
-  // Edited again, from the list: what was saved is there, and no window opens by itself.
-  await page
-    .getByRole('navigation', { name: '사이트' })
-    .getByRole('link', { name: '내 택틱' })
-    .click();
-  await page.getByRole('link', { name: '고치기: 브라우저에서 쓴 택틱' }).click();
+  // Edited again, from the read screen's 편집: what was saved is there, and no window opens by
+  // itself.
+  await page.getByRole('link', { name: '편집', exact: true }).click();
   await expect(titleBox(page)).toHaveValue('브라우저에서 쓴 택틱');
   await expect(cardOf(page, '코스트 6.5').locator('li.block')).toHaveCount(3);
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -280,7 +283,7 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
   await expect(page.getByText('택틱을 지웠습니다.')).toBeVisible();
   await expect(page.getByText('아직 쓴 택틱이 없습니다.')).toBeVisible();
   await page.goto(`/tactics/${publicId}`);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('없는 택틱입니다');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('없거나 볼 수 없는 택틱이에요');
 });
 
 // Test 13: the preview window follows edits that are not saved, and sends the server nothing.
@@ -575,18 +578,10 @@ test('leaving with edits not saved asks first', async ({ page }) => {
     await expect(titleBox(page)).toHaveValue('나가기 전 편집');
   };
 
-  // Back to the new tactic screen, which the router came from: the site asks, the browser not.
-  await leaveByScript(page, 'back')();
-  // The draft is sent as the window opens, and the window says that it stays.
-  await expect(appQuestion).toContainText(/임시저장본\(\d\d:\d\d\)은 남아/);
-  await appQuestion.getByRole('button', { name: '계속 편집' }).click();
-  await expect(appQuestion).toHaveCount(0);
-  await stillHere();
-  expect(browserAsked, 'the browser asked nothing for a router move').toEqual([]);
-
-  // A reload, a sidebar link and a footer link load a new page: the browser asks, the site not.
-  const ways: [string, () => Promise<unknown>][] = [
-    ['a reload', leaveByScript(page, 'reload')],
+  // Back to the new tactic screen, which the router came from, and a sidebar link (the router's
+  // too): the site asks, the browser not.
+  const routerWays: [string, () => Promise<unknown>][] = [
+    ['back', leaveByScript(page, 'back')],
     [
       'the sidebar link',
       () =>
@@ -595,6 +590,20 @@ test('leaving with edits not saved asks first', async ({ page }) => {
           .getByRole('link', { name: '내 택틱' })
           .click(),
     ],
+  ];
+  for (const [what, leave] of routerWays) {
+    await leave();
+    // The draft is sent as the window opens, and the window says that it stays.
+    await expect(appQuestion, what).toContainText(/임시저장본\(\d\d:\d\d\)은 남아/);
+    await appQuestion.getByRole('button', { name: '계속 편집' }).click();
+    await expect(appQuestion).toHaveCount(0);
+    await stillHere();
+    expect(browserAsked, `the browser asked nothing for ${what}`).toEqual([]);
+  }
+
+  // A reload, the logo and a footer link load a new page: the browser asks, the site not.
+  const ways: [string, () => Promise<unknown>][] = [
+    ['a reload', leaveByScript(page, 'reload')],
     ['the logo', () => page.getByRole('link', { name: '몰루 아카이브' }).click()],
     ['a footer link', () => page.getByRole('link', { name: '이용약관' }).click()],
   ];
@@ -646,6 +655,60 @@ test('leaving with edits not saved asks first', async ({ page }) => {
     .click();
   await expect(page).toHaveURL('/me/tactics');
   expect(browserAsked, 'nothing asks after a save').toEqual([]);
+});
+
+// The narrow menu and 로그아웃 ask too (direction.md 5.8 "떠나기 확인"), and a menu that an item
+// closed leaves the focus on the menu button whenever no new screen takes it (5.1 "폰 헤더").
+test('the narrow menu and 로그아웃 ask before leaving edits not saved', async ({ page }) => {
+  test.setTimeout(90_000);
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  await startWriting(page);
+  const publicId = await makeOnNewScreen(page);
+  await titleBox(page).fill('나가기 전 편집');
+  await expect(page.getByText('저장하지 않은 편집이 있습니다')).toBeVisible();
+  const appQuestion = page.getByRole('dialog', { name: '편집기를 떠날까요?' });
+  const header = page.getByRole('banner');
+  const toggle = header.getByRole('button', { name: '메뉴' });
+  const menu = header.getByRole('navigation', { name: '사이트' });
+
+  // At 390px: a menu item, then 계속 편집. The menu closed on the press, and the focus is back on
+  // its button.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await toggle.click();
+  await menu.getByRole('link', { name: '내 택틱' }).click();
+  await expect(appQuestion).toBeVisible();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await appQuestion.getByRole('button', { name: '계속 편집' }).click();
+  await expect(appQuestion).toHaveCount(0);
+  await expect(page).toHaveURL(editPath(publicId));
+  await expect(toggle).toBeFocused();
+
+  // 로그아웃 of the menu, then 계속 편집: still a member in the editor, the focus on 로그아웃.
+  await toggle.click();
+  const menuLogout = menu.getByRole('button', { name: '로그아웃' });
+  await menuLogout.focus();
+  await page.keyboard.press('Enter');
+  await expect(appQuestion).toContainText(/임시저장본\(\d\d:\d\d\)은 남아/);
+  await appQuestion.getByRole('button', { name: '계속 편집' }).click();
+  await expect(appQuestion).toHaveCount(0);
+  await expect(menuLogout).toBeFocused();
+  await expect(titleBox(page)).toHaveValue('나가기 전 편집');
+
+  // At 1280px the sidebar's 로그아웃 asks the same; 떠나기 logs out and the visitor goes home.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const sidebar = page.getByRole('navigation', { name: '사이트' });
+  await sidebar.getByRole('button', { name: '로그아웃' }).click();
+  await expect(appQuestion).toBeVisible();
+  await appQuestion.getByRole('button', { name: '떠나기' }).click();
+  await expect(page).toHaveURL('/');
+  await expect(sidebar.getByRole('button', { name: '로그인' })).toBeVisible();
+
+  // The current page's item at 390px moves nowhere new: the focus stays on the menu button.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await toggle.click();
+  await menu.getByRole('link', { name: '홈' }).click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(toggle).toBeFocused();
 });
 
 /** Presses Tab (or Shift+Tab) until [target] has the focus: the keyboard can get there. */

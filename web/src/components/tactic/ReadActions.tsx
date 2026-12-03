@@ -9,27 +9,49 @@ import {
   type LOGIN_FOR,
   likeAnswered,
   likeReverted,
+  loginText,
   pressBookmark,
   pressLike,
   type Reactions,
 } from '../../tactic/reactions';
-import { BookmarkIcon, HeartIcon, NewWindowIcon, PenIcon, ShareIcon } from '../icons';
+import { useGameButton } from '../GameButton';
+import { BookmarkIcon, HeartIcon, ShareIcon } from '../icons';
+import { useLoginPopup } from '../LoginPopup';
+import { PopupButton } from '../PopupButton';
 import { ShareDialog } from '../ShareDialog';
-import { LoginDialog } from './LoginDialog';
 
 /** The popup window's address (plan step 11, section 7.1). */
 export const popupPath = (publicId: string) => `/tactics/${encodeURIComponent(publicId)}/popup`;
 
 /** The popup's features: a narrow window, as the editor's preview (plan step 8, 4.12-9). */
-const POPUP_WINDOW = 'popup,width=520,height=800';
+export const POPUP_WINDOW = 'popup,width=520,height=800';
+
+/**
+ * The author's "편집" (direction.md 5.2 "White secondary button", 5.10): a link to the editor drawn
+ * as the game's white secondary button, small (44px), bright in both themes. The game's pattern
+ * lies over its right part (`GET /icons` button.subPattern); without it one deeper CSS facet does.
+ */
+export function EditLink({ publicId }: { publicId: string }) {
+  const look = useGameButton('sub', { small: true });
+  return (
+    <a
+      className={look.className}
+      style={look.style}
+      href={`/tactics/${encodeURIComponent(publicId)}/edit`}
+    >
+      편집
+    </a>
+  );
+}
 
 type Press = keyof typeof LOGIN_FOR;
 
 /**
  * The read screen's button row (direction.md 5.10 "읽기 화면 버튼 줄"; plan step 11, section 6):
  * "복제해서 쓰기", the bookmark, the like with its count and the popup window, and for the author a
- * second line with "공유" and "고치기". The like and the bookmark change at the press and go back
- * when it fails. A visitor's press, and a press after the session ended, open the login window.
+ * second line with "공유" and "편집". The like and the bookmark change at the press and go back
+ * when it fails. A visitor's press, and a press after the session ended, open the login popup with
+ * a line of what logging in gives (direction.md 5.10, 5.10a).
  */
 export function ReadActions({
   read,
@@ -55,7 +77,7 @@ export function ReadActions({
   /** The server said the tactic is hidden now, after the screen opened (403 `tacticHidden`). */
   const [hiddenSince, setHiddenSince] = useState(false);
   const [failure, setFailure] = useState<{ text: string; hidden?: true } | null>(null);
-  const [login, setLogin] = useState<{ press: Press; ended: boolean } | null>(null);
+  const openLogin = useLoginPopup();
   const [sharing, setSharing] = useState(false);
   const [popupBlocked, setPopupBlocked] = useState(false);
   const popup = useRef<Window | null>(null);
@@ -74,10 +96,14 @@ export function ReadActions({
   const noteId = `${ids}-note`;
   const failureId = `${ids}-failure`;
 
-  /** The login window, or false when the viewer may be a member (the server then answers). */
+  function login(press: Press, ended: boolean) {
+    openLogin({ hint: loginText(press, ended), returnFocus: pressButtons[press] });
+  }
+
+  /** The login popup, or false when the viewer may be a member (the server then answers). */
   function asksLogin(press: Press): boolean {
     if (account.status !== 'visitor') return false;
-    setLogin({ press, ended: account.sessionEnded === true });
+    login(press, account.sessionEnded === true);
     return true;
   }
 
@@ -85,7 +111,7 @@ export function ReadActions({
     const what = failureOf(error, press);
     if (what.kind === 'login') {
       // A member a moment ago: the session ended. Anyone else was not logged in to begin with.
-      setLogin({ press, ended: account.status === 'member' });
+      login(press, account.status === 'member');
       setSessionEnded();
       return;
     }
@@ -192,10 +218,7 @@ export function ReadActions({
           <HeartIcon on={liked} />
           좋아요 <span className="react-count">{likeCount}</span>
         </button>
-        <button type="button" className="tool-button" onClick={openPopup}>
-          <NewWindowIcon />
-          팝업 창으로 보기<span className="visually-hidden"> (새 창에서 열림)</span>
-        </button>
+        <PopupButton word="팝업 창으로 보기" onClick={openPopup} />
       </div>
       {read.mine && (
         <div className="read-actions-own">
@@ -213,10 +236,7 @@ export function ReadActions({
             <ShareIcon />
             공유
           </button>
-          <a className="tool-button" href={`/tactics/${encodeURIComponent(publicId)}/edit`}>
-            <PenIcon />
-            고치기
-          </a>
+          <EditLink publicId={publicId} />
         </div>
       )}
       {failure && (
@@ -236,14 +256,6 @@ export function ReadActions({
             새 탭에서 팝업 창 열기
           </a>
         </p>
-      )}
-      {login && (
-        <LoginDialog
-          press={login.press}
-          ended={login.ended}
-          onClose={() => setLogin(null)}
-          returnFocus={pressButtons[login.press]}
-        />
       )}
       {sharing && (
         <ShareDialog

@@ -228,18 +228,16 @@ class SecurityRulesTest {
     }
 
     @Test
-    fun `the bookmarks are a member's read, and only that`() {
+    fun `the old bookmarks path is closed, and the list's bookmark filter is a member's`() {
         val member = user("1").roles(SecurityConfig.MEMBER)
+        // Removed (spec 8, 2026-12-04): closed as any path without a rule.
         mockMvc.get("/api/v1/me/bookmarks").andExpect { problem(401, SecurityProblems.UNAUTHENTICATED) }
-        // Past the filters: the list's own 400, before any query.
+        mockMvc.get("/api/v1/me/bookmarks") { with(member) }.andExpect { problem(403, SecurityProblems.FORBIDDEN) }
+        // The filter passes the security filters for anyone; the list itself answers a visitor 401.
+        mockMvc.get("/api/v1/tactics?bookmarked=true").andExpect { problem(401, SecurityProblems.UNAUTHENTICATED) }
         mockMvc
-            .get("/api/v1/me/bookmarks?page=0") { with(member) }
+            .get("/api/v1/tactics?bookmarked=true&page=0") { with(member) }
             .andExpect { problem(400, "invalidPage") }
-        mockMvc
-            .perform(request(HttpMethod.POST, "/api/v1/me/bookmarks").with(member).with(mockMvc.withCsrf()))
-            .andExpect(status().isForbidden)
-            .andExpect(jsonPath("$.code").value(SecurityProblems.FORBIDDEN))
-        mockMvc.get("/api/v1/me/bookmarks/x") { with(member) }.andExpect { problem(403, SecurityProblems.FORBIDDEN) }
     }
 
     @Test
@@ -258,7 +256,9 @@ class SecurityRulesTest {
 
     @Test
     fun `the screen's addresses are the screen, not pages of the framework`() {
-        for (path in listOf("/login", "/login?error", "/signup", "/me", "/logout")) {
+        // The screen sends the addresses it no longer has (/login, /signup, /bookmarks) and unknown
+        // ones home; the server serves the screen for all of them, with no page of its own.
+        for (path in listOf("/login", "/login?error", "/signup", "/bookmarks", "/me", "/logout", "/no/such/page")) {
             mockMvc.get(path).andExpect {
                 status { isOk() }
                 content { contentTypeCompatibleWith(MediaType.TEXT_HTML) }

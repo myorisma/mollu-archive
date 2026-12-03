@@ -5,16 +5,21 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { fetchMe, logout, type Me } from './api';
+import type { Viewer } from './siteNav';
 
 /** Who is looking at the screen, from `GET /api/v1/me`. */
 export type Account =
   | { status: 'loading' }
   | { status: 'member'; me: Me }
-  /** `sessionEnded`: a member a moment ago, until the server said 401. */
-  | { status: 'visitor'; sessionEnded?: true }
+  /**
+   * `sessionEnded`: a member a moment ago, until the server said 401. `loggedOut`: a member a
+   * moment ago, who pressed 로그아웃 on this page.
+   */
+  | { status: 'visitor'; sessionEnded?: true; loggedOut?: true }
   | { status: 'failed'; error: unknown };
 
 type AccountValue = {
@@ -25,6 +30,14 @@ type AccountValue = {
   setSessionEnded: () => void;
   /** `POST /logout`, then a visitor. Throws when the server did not log out. */
   logOut: () => Promise<void>;
+  /**
+   * Whether 로그아웃 may go on: the screen's question when it set one (the editor with edits not
+   * saved asks whether to leave them), else true at once, so that a logout with no question
+   * starts in the same task as the press.
+   */
+  mayLogOut: () => true | Promise<boolean>;
+  /** The screen's question for [mayLogOut], or null to take it back. */
+  setLogoutQuestion: (ask: (() => Promise<boolean>) | null) => void;
 };
 
 const AccountContext = createContext<AccountValue | null>(null);
@@ -62,14 +75,28 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   );
   const logOut = useCallback(async () => {
     await logout();
-    setAccount({ status: 'visitor' });
+    setAccount({ status: 'visitor', loggedOut: true });
+  }, []);
+
+  // A ref, not state: setting the question draws nothing.
+  const question = useRef<(() => Promise<boolean>) | null>(null);
+  const mayLogOut = useCallback(() => question.current?.() ?? true, []);
+  const setLogoutQuestion = useCallback((ask: (() => Promise<boolean>) | null) => {
+    question.current = ask;
   }, []);
 
   const value = useMemo(
-    () => ({ account, setMe, setSessionEnded, logOut }),
-    [account, setMe, setSessionEnded, logOut],
+    () => ({ account, setMe, setSessionEnded, logOut, mayLogOut, setLogoutQuestion }),
+    [account, setMe, setSessionEnded, logOut, mayLogOut, setLogoutQuestion],
   );
   return <AccountContext value={value}>{children}</AccountContext>;
+}
+
+/** The account as the menu and the page guards see it (siteNav.ts): a failed /me is a guest. */
+export function viewerOf(account: Account): Viewer {
+  if (account.status === 'loading') return 'loading';
+  if (account.status !== 'member') return 'guest';
+  return account.me.role === 'admin' ? 'admin' : 'member';
 }
 
 export function useAccount(): AccountValue {

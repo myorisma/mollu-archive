@@ -65,35 +65,68 @@ export function resetAccounts(): Promise<void> {
 }
 
 /**
- * Tells the fake provider who logs in next, then logs in from the login screen. The login start
- * must send the browser to the fake provider: a wrong setting would send it to Google's address
- * (which the browser cannot resolve here, playwright.config.ts).
+ * Opens the login popup from the account place (direction.md 5.1a, 5.10a): the sidebar's 로그인,
+ * the editor rail's door, or the folded menu's on a narrow screen.
  */
-export async function logInWithGoogle(page: Page, subject: string): Promise<void> {
+export async function openLoginPopup(page: Page): Promise<Locator> {
+  const sidebar = page.locator('nav.sidebar');
+  const login = sidebar.locator('.site-nav-login');
+  const door = sidebar.locator('.rail-login');
+  const menu = page.getByRole('banner').getByRole('button', { name: '메뉴' });
+  // The account row draws nothing while the account loads: wait for one of the three places.
+  await expect(login.or(door).or(menu).first()).toBeVisible();
+  if (await login.isVisible()) await login.click();
+  else if (await door.isVisible()) await door.click();
+  else {
+    await menu.click();
+    await page.locator('.header-menu').getByRole('button', { name: '로그인' }).click();
+  }
+  const dialog = page.getByRole('dialog', { name: '로그인' });
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+/** The popup's step 2 of a first login (direction.md 5.10a). */
+export function signupDialog(page: Page): Locator {
+  return page.getByRole('dialog', { name: '가입' });
+}
+
+/**
+ * Tells the fake provider who logs in next, then logs in from the login popup on [from], the page
+ * the login comes back to. The login start must send the browser to the fake provider: a wrong
+ * setting would send it to Google's address (which the browser cannot resolve here,
+ * playwright.config.ts).
+ */
+export async function logInWithGoogle(page: Page, subject: string, from = '/'): Promise<void> {
   const fake = fakeOidcUrl();
   const response = await fetch(`${fake}/control/next-subject`, {
     method: 'POST',
     body: subject,
   });
   expect(response.status, 'the fake provider took the subject').toBe(204);
-  await page.goto('/login');
+  await page.goto(from);
+  const dialog = await openLoginPopup(page);
   // The request the redirect makes. WebKit gives no answer for the redirected request itself
   // when the redirect goes to another origin, so the next request is looked at.
   const toFake = page.waitForRequest((request) => request.url().startsWith(`${fake}/authorize?`), {
     timeout: 15_000,
   });
-  await page.getByRole('link', { name: 'Google로 로그인' }).click();
+  await dialog.getByRole('link', { name: 'Google 계정으로 계속하기' }).click();
   await toFake;
 }
 
-/** Fills in the sign-up form; the button stays off until the name and both checks are there. */
+/**
+ * Fills in the popup's sign-up step; the button stays off until the name and both checks are
+ * there.
+ */
 export async function fillSignUpForm(page: Page, name: string): Promise<void> {
-  const button = page.getByRole('button', { name: '가입하기' });
+  const dialog = signupDialog(page);
+  const button = dialog.getByRole('button', { name: '가입하기' });
   await expect(button).toHaveAttribute('aria-disabled', 'true');
-  await page.getByRole('textbox', { name: '표시 이름', exact: true }).fill(name);
-  await page.getByRole('checkbox', { name: '이용약관과 개인정보처리방침에 동의합니다' }).check();
+  await dialog.getByRole('textbox', { name: '표시 이름', exact: true }).fill(name);
+  await dialog.getByRole('checkbox', { name: '이용약관과 개인정보처리방침에 동의합니다' }).check();
   await expect(button).toHaveAttribute('aria-disabled', 'true');
-  await page.getByRole('checkbox', { name: '만 14세 이상입니다' }).check();
+  await dialog.getByRole('checkbox', { name: '만 14세 이상입니다' }).check();
   await expect(button).toHaveAttribute('aria-disabled', 'false');
 }
 
@@ -119,12 +152,13 @@ export async function letGoAway(page: Page, button: Locator): Promise<void> {
   await page.mouse.up();
 }
 
-/** Fills in the sign-up form and signs up. */
-export async function signUpOnScreen(page: Page, name: string): Promise<void> {
+/** Fills in the popup's sign-up step and signs up. */
+export async function signUpOnScreen(page: Page, name: string, back = '/'): Promise<void> {
   await fillSignUpForm(page, name);
-  await page.getByRole('button', { name: '가입하기' }).click();
-  // A page load of the home screen, with the new login.
-  await expect(page).toHaveURL('/');
+  await signupDialog(page).getByRole('button', { name: '가입하기' }).click();
+  // A page load of the page the login started on, with the new login.
+  await expect(signupDialog(page)).toHaveCount(0);
+  await expect(page).toHaveURL(back);
 }
 
 /** The XSRF-TOKEN cookie as it is (the server compares the header with the raw cookie). */
@@ -144,6 +178,8 @@ export async function csrfToken(context: BrowserContext, page: Page): Promise<st
 /** Logs in as [subject] with the fake provider and signs up on the screen (sign-up is open). */
 export async function signUp(page: Page, subject: string, name: string): Promise<void> {
   await logInWithGoogle(page, subject);
-  await expect(page).toHaveURL('/signup');
+  // Back on the page with ?login=signup, which the popup takes off the address at once.
+  await expect(signupDialog(page)).toBeVisible();
+  await expect(page).toHaveURL('/');
   await signUpOnScreen(page, name);
 }
