@@ -92,6 +92,7 @@ class IconsController(
                     ground = url(UiIconKind.SPRITE, "card-ground"),
                 ),
             common = CommonIcons(undo = url(UiIconKind.SPRITE, "undo")),
+            button = ButtonIcons(subPattern = url(UiIconKind.SPRITE, "btn-sub-pattern")),
         )
     }
 }
@@ -113,6 +114,8 @@ data class IconsResponse(
     val card: CardIcons,
     /** Pictures used across screens: the undo icon. */
     val common: CommonIcons,
+    /** The parts of the in-game buttons: the pattern of the white secondary button. */
+    val button: ButtonIcons,
 )
 
 data class TerrainIcons(
@@ -170,4 +173,9 @@ data class CardIcons(
 data class CommonIcons(
     /** The undo icon before the words of an undo button. */
     val undo: String?,
+)
+
+data class ButtonIcons(
+    /** The pattern laid over the white secondary button (the read screen's 편집). */
+    val subPattern: String?,
 )

@@ -51,8 +51,8 @@ enum class ClassImage(
 }
 
 /**
- * The game UI pictures of the formation card and the undo buttons (spec 11.1, direction.md 27): the
- * code and the SHA-256 of each file, as [ClassImage]. Uploaded with the sprite kind of
+ * The game UI pictures of the formation card, the undo buttons and the white secondary button (spec
+ * 11.1, direction.md 27): the code and the SHA-256 of each file, as [ClassImage]. Uploaded with the sprite kind of
  * [ClassImageUpload]; the pictures themselves are never in the repository.
  */
 enum class SpriteImage(
@@ -87,4 +87,7 @@ enum class SpriteImage(
 
     /** The undo icon before the words of the undo buttons, `common.undo`. */
     UNDO("undo", "574e72877ae5df14f2175b920080427154afd14fbdbd4cdda3f2bdf5537a1771"),
+
+    /** The pattern of the white secondary button (the read screen's 편집), `button.subPattern`. */
+    BUTTON_SUB_PATTERN("btn-sub-pattern", "c7c1e164bb2740fab1f07d7ebddebac62df3688c81216b3d4d76c25aeef1f2b4"),
 }
