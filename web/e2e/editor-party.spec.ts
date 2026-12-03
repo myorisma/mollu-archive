@@ -250,7 +250,7 @@ test('the read screen draws the cards, the form mark and the selected skill row'
   await expect(strikers.locator('button')).toHaveCount(0);
   await expect(strikers.locator('.fcard-face').first()).toBeVisible();
   await expect(
-    panel.getByRole('list', { name: /^선택된 스킬 카드 · 5\/5$/ }).getByRole('listitem'),
+    panel.getByRole('list', { name: /^시작 스킬 순서 · 5\/5$/ }).getByRole('listitem'),
   ).toHaveCount(5);
   expect(await seriousViolations(page), 'the read screen').toEqual([]);
   await shoot(page, testInfo, 'read-party');

@@ -360,6 +360,17 @@ export function Editor({
   );
   const announce = useCallback((text: string) => setAnnouncement(text), []);
   const focusLater = useCallback((key: string) => setFocusKey(key), []);
+  const [foldedSpecs, setFoldedSpecs] = useState<ReadonlySet<number>>(() => new Set());
+  const specFolded = useCallback((at: number) => foldedSpecs.has(at), [foldedSpecs]);
+  const setSpecFolded = useCallback((at: number, folded: boolean) => {
+    setFoldedSpecs((now) => {
+      if (now.has(at) === folded) return now;
+      const next = new Set(now);
+      if (folded) next.add(at);
+      else next.delete(at);
+      return next;
+    });
+  }, []);
 
   // Until the new boss's list is there, the one held is the boss before's.
   const bossGimmicksState =
@@ -378,6 +389,8 @@ export function Editor({
     errors,
     announce,
     focusLater,
+    specFolded,
+    setSpecFolded,
   };
 
   const parties = edited.document.parties;
@@ -553,6 +566,7 @@ export function Editor({
     const { field } = first;
     // A spec value's field is its cell in the growth table (direction.md 5.8 "성장 표").
     if (field?.area === 'member' && field.field === 'spec') {
+      setSpecFolded(field.party, false);
       focusLater(cellFocus(field.party, field.slot, field.spec));
     } else focusLater(FIRST_ERROR);
   }

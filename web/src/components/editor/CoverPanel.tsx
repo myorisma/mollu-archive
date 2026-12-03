@@ -1,10 +1,10 @@
 import { useId, useState } from 'react';
 import type { Boss, Season } from '../../api';
-import { seasonBossLabel } from '../../labels';
 import { freeText, readVideoUrl } from '../../tactic/editor/cover';
 import { seasonFits, setCover } from '../../tactic/editor/edit';
 import type { EditorField } from '../../tactic/editor/reasons';
 import { errorsAt, FieldErrors, useEditor } from './EditorContext';
+import { SeasonPicker } from './SeasonPicker';
 
 type CoverName = Extract<EditorField, { area: 'cover' }>['field'];
 
@@ -12,9 +12,9 @@ type CoverName = Extract<EditorField, { area: 'cover' }>['field'];
  * "택틱 정보" (plan decision 1; direction.md 5.8 "택틱 정보(겉면)"): one fold under the boss line,
  * closed at first, with the description, the reference video, the score, the clear time and the
  * season tag. The score and the clear time are free text such as "4006+" (spec 6.5, direction.md
- * 27). The season list holds the merged seasons that fit the boss
- * conditions (spec 4.1), each named as "S91 (일본 S94) 비나" (direction.md 5.9 "시즌과 서버"). A
- * season tag taken off by a change opens the fold and says so under the season.
+ * 27). The season picker (direction.md 27) holds the merged seasons that fit the boss conditions
+ * (spec 4.1), each with its number, boss and days. A season tag taken off by a change opens the
+ * fold and says so under the season.
  */
 export function CoverPanel({
   seasons,
@@ -41,7 +41,6 @@ export function CoverPanel({
     errorsAt(errors, (field) => field.area === 'cover' && field.field === name);
   const fitting = seasons.filter((season) => seasonFits(content, season));
   const current = seasons.find((season) => season.id === content.seasonId);
-  const bossName = bosses.find((boss) => boss.key === content.bossKey)?.name;
   const videoWrong = readVideoUrl(video) === undefined;
   const anyServerError = errors.some((error) => error.field?.area === 'cover');
 
@@ -108,29 +107,21 @@ export function CoverPanel({
           <p className="hint">글로 적습니다. 예: 02:41.500, 약 3분</p>
           <FieldErrors texts={at('clearTime')} />
         </div>
-        <div className="field">
-          <label htmlFor={ids.season}>시즌</label>
-          <select
-            id={ids.season}
-            value={content.seasonId ?? ''}
-            onChange={(event) => {
+        <div className="field season-field">
+          <SeasonPicker
+            label="시즌"
+            seasons={current && !fitting.includes(current) ? [current, ...fitting] : fitting}
+            value={content.seasonId ?? null}
+            bossName={(season) => bosses.find((boss) => boss.key === season.bossKey)?.name}
+            unfit={(season) => !fitting.includes(season)}
+            describedBy={ids.season}
+            onChange={(id) => {
               onSeasonCleared(false);
-              edit((now) =>
-                setCover(now, 'seasonId', event.target.value ? Number(event.target.value) : null),
-              );
+              edit((now) => setCover(now, 'seasonId', id));
             }}
-          >
-            <option value="">고르지 않음</option>
-            {current && !fitting.includes(current) && (
-              <option value={current.id}>{seasonBossLabel(current, bossName)} (맞지 않음)</option>
-            )}
-            {fitting.map((season) => (
-              <option key={season.id} value={season.id}>
-                {seasonBossLabel(season, bossName)}
-              </option>
-            ))}
-          </select>
+          />
           <p
+            id={ids.season}
             className={seasonCleared ? 'hint error' : 'hint'}
             role={seasonCleared ? 'status' : undefined}
           >
