@@ -1703,8 +1703,18 @@ input {
     height: 2.75rem;
   }
 
+  /* The tag and the label take two lines on a phone: tighter lines keep both inside the toggle's
+     height (direction.md 27 "시작 스킬 band and hint"). */
   .skill-toggle + .skill-band {
     min-height: 2.75rem;
+    padding-block: 2px;
+    row-gap: 0;
+    line-height: 1.2;
+  }
+
+  .skill-toggle + .skill-band .skill-band-tag {
+    padding-block: 0;
+    line-height: 1.2;
   }
 }
 
@@ -5523,6 +5533,12 @@ a.primary-button:hover {
 .start-hp-inputs .start-hp-input {
   flex: 0 1 7rem;
   min-width: 0;
+}
+
+/* The numbers stand against the unit after them, digits in columns (direction.md 27 "시작 체력"). */
+.start-hp-input {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
 }
 
 /* The units after the two fields read as words, not as field titles. */
