@@ -124,9 +124,11 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
   await startWriting(page);
   const publicId = await makeOnNewScreen(page, 'https://www.youtube.com/watch?v=e2e-written');
 
-  // The composition window of the first party opens by itself: the tactic has no student.
-  const compose = page.getByRole('dialog', { name: '파티1 편성' });
-  await expect(compose).toBeVisible();
+  // Nothing opens by itself, though the tactic has no student (direction.md 27): the party board.
+  const compose = page.locator('.party-panel:not([hidden])');
+  await expect(compose.getByRole('button', { name: '시작 스킬 고르기' })).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(addPanel(page)).toHaveCount(0);
 
   const firstSlot = compose.getByRole('button', { name: 'EMPTY, 스트라이커 1번 빈 자리 고르기' });
   await firstSlot.click();
@@ -135,11 +137,10 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
   await expect(pickerSearch(picker)).toBeFocused();
   await expect(picker.getByRole('option')).toHaveCount(0);
   // Esc closes it and gives the focus back to the slot, in WebKit too, where the click did not
-  // focus it; the composition window stays.
+  // focus it.
   await page.keyboard.press('Escape');
   await expect(picker).toHaveCount(0);
   await expect(firstSlot).toBeFocused();
-  await expect(compose).toBeVisible();
   await firstSlot.click();
   // Without an image the row is the name alone: no image element, broken or not.
   const namedRow = await findStudent(picker, NAMED);
@@ -179,8 +180,6 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
   }
   await startToggle.click();
   await expect(compose.getByRole('button', { name: `${DRAWN} 빼기` })).toBeVisible();
-  await compose.getByRole('button', { name: '다 넣었습니다' }).click();
-  await expect(compose).toHaveCount(0);
 
   // A card: its timing, three blocks, a target and a memo.
   await page.getByRole('button', { name: '+ 카드 더하기' }).click();
@@ -540,10 +539,6 @@ test('leaving with edits not saved asks first', async ({ page }) => {
   await startWriting(page);
   const publicId = await makeOnNewScreen(page);
   const editor = editPath(publicId);
-  await page
-    .getByRole('dialog', { name: '파티1 편성' })
-    .getByRole('button', { name: '다 넣었습니다' })
-    .click();
   await titleBox(page).fill('나가기 전 편집');
   await expect(page.getByText('저장하지 않은 편집이 있습니다')).toBeVisible();
 
@@ -600,10 +595,6 @@ test('leaving with edits not saved asks first', async ({ page }) => {
   await page.goto('/me');
   await openEditor(page, publicId);
   await expect(titleBox(page)).toHaveValue('나가기 전 편집');
-  await page
-    .getByRole('dialog', { name: '파티1 편성' })
-    .getByRole('button', { name: '다 넣었습니다' })
-    .click();
   await titleBox(page).focus();
   await page.keyboard.press('End');
   await page.keyboard.type('!');
@@ -621,10 +612,6 @@ test('leaving with edits not saved asks first', async ({ page }) => {
   await expect(titleBox(page)).toHaveValue('나가기 전 편집!');
 
   // Once saved, nothing asks.
-  await page
-    .getByRole('dialog', { name: '파티1 편성' })
-    .getByRole('button', { name: '다 넣었습니다' })
-    .click();
   await titleBox(page).fill('저장한 편집');
   await save(page);
   browserAsked.length = 0;

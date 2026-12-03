@@ -127,19 +127,18 @@ describe('EditorPage', () => {
     expect(await screen.findByRole('link', { name: '로그인 화면으로 가기' })).toBeTruthy();
   });
 
-  it('opens a tactic with no student at the first party composition, not dirty', async () => {
+  it('opens a tactic with no student on the party board, no window or panel open, not dirty', async () => {
     editServer();
     await openEditor();
 
-    // The window opens in an effect, which may run after the title box is there.
-    const dialog = await screen.findByRole('dialog', { name: '파티1 편성' });
+    // direction.md 27: nothing opens by itself on first entry.
     expect(
-      within(dialog).getByRole('button', { name: 'EMPTY, 스트라이커 1번 빈 자리 고르기' }),
+      screen.getByRole('button', { name: 'EMPTY, 스트라이커 1번 빈 자리 고르기' }),
     ).toBeTruthy();
+    await act(() => settle());
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('region', { name: '학생 편성' })).toBeNull();
     expect(screen.queryByText('저장하지 않은 편집이 있습니다')).toBeNull();
-
-    fireEvent.click(within(dialog).getByRole('button', { name: '다 넣었습니다' }));
-    expect(screen.queryByRole('dialog', { name: '파티1 편성' })).toBeNull();
   });
 
   it('opens a tactic with students on its cards', async () => {
@@ -354,7 +353,7 @@ describe('EditorPage', () => {
     expect(s1.kind === 'card' && s1.blocks.some((block) => block.type === 'copy')).toBe(true);
 
     fireEvent.click(screen.getByRole('button', { name: 'EMPTY, 스페셜 2번 빈 자리 고르기' }));
-    const panel = screen.getByRole('region', { name: '학생 넣기' });
+    const panel = screen.getByRole('region', { name: '학생 편성' });
     fireEvent.change(within(panel).getByRole('combobox', { name: '이름으로 찾기' }), {
       target: { value: '시험리오' },
     });
@@ -1421,15 +1420,14 @@ describe('EditorPage: the growth table', () => {
 });
 
 // Plan 3.2d: the parties' default names.
-// Plan 3.2b, 3.4b: the formation cards, the start-skill mode and the "선택된 스킬 카드" row.
+// Plan 3.2b, 3.4b: the formation cards, the start-skill mode and the "시작 스킬 순서" row.
 describe('EditorPage: the formation cards', () => {
   const button = (name: string) => screen.getByRole('button', { name });
   const described = (element: HTMLElement) =>
     (element.getAttribute('aria-describedby') ?? '')
       .split(' ')
       .map((id) => document.getElementById(id)?.textContent);
-  const skillRow = () =>
-    screen.getByRole('list', { name: /^(선택된 스킬 카드|시작 스킬 고르는 중)/ });
+  const skillRow = () => screen.getByRole('list', { name: /^시작 스킬 순서/ });
   const skillNames = () =>
     within(skillRow())
       .queryAllByRole('button')
@@ -1489,7 +1487,8 @@ describe('EditorPage: the formation cards', () => {
     expect(toggle.getAttribute('aria-pressed')).toBe('false');
     fireEvent.click(toggle);
     expect(toggle.getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByText('시작 스킬 고르는 중 · 0/5')).toBeTruthy();
+    expect(screen.getByText('시작 스킬 순서 지정 중 · 0/5')).toBeTruthy();
+    expect(screen.getByText('← 시작 스킬 편집 모드 이탈').getAttribute('aria-hidden')).toBe('true');
 
     for (const name of ['시험학생일', '시험학생사', '시험학생오', '시험학생육', '시험학생삼']) {
       fireEvent.click(button(`${name} 시작 스킬`));
@@ -1521,13 +1520,13 @@ describe('EditorPage: the formation cards', () => {
     fireEvent.keyDown(assist, { key: 'Escape' });
     expect(toggle.getAttribute('aria-pressed')).toBe('false');
     expect(button('시험학생일 빼기')).toBeTruthy();
-    expect(screen.getByText('선택된 스킬 카드 · 5/5')).toBeTruthy();
+    expect(screen.getByText('시작 스킬 순서 · 5/5')).toBeTruthy();
+    expect(screen.getByText('← 시작 스킬 편집 모드 진입')).toBeTruthy();
   });
 
   it('turns the mode off with no member', async () => {
     editServer({}, editResponse(EMPTY_DOCUMENT));
     await openEditor();
-    fireEvent.click(button('다 넣었습니다'));
 
     const toggle = button('시작 스킬 고르기');
     expect(isOff(toggle)).toBe(true);
@@ -1536,32 +1535,36 @@ describe('EditorPage: the formation cards', () => {
     expect(within(skillRow()).getAllByText('시작 스킬 빈 자리')).toHaveLength(5);
   });
 
-  it('moves a start skill with ←→, and with a press and the buttons, and Esc puts it back', async () => {
+  it('takes a start skill out on a press or Enter, with no lift and no ←→', async () => {
     serveExample();
     await openEditor();
 
+    // ←→ do nothing now (direction.md 27 "Start order row").
     const first = button('시작 스킬 1번 시험학생일');
     first.focus();
     fireEvent.keyDown(first, { key: 'ArrowRight' });
-    expect(skillNames()).toEqual(['시작 스킬 1번 시험학생이(수영복)', '시작 스킬 2번 시험학생일']);
-    expect(status()).toBe('시험학생일을 2번으로 옮겼습니다.');
-    await waitFor(() => expect(document.activeElement).toBe(button('시작 스킬 2번 시험학생일')));
-
-    // Without dragging: a press lifts it, "← 앞으로" moves it, "다 옮김" sets it down.
-    fireEvent.click(button('시작 스킬 2번 시험학생일'));
-    expect(button('시작 스킬 2번 시험학생일').getAttribute('aria-pressed')).toBe('true');
-    const tools = screen.getByRole('group', { name: '시험학생일 옮기기' });
-    fireEvent.click(within(tools).getByRole('button', { name: '앞으로' }));
     expect(skillNames()).toEqual(['시작 스킬 1번 시험학생일', '시작 스킬 2번 시험학생이(수영복)']);
-    fireEvent.click(within(tools).getByRole('button', { name: '다 옮김' }));
-    expect(screen.queryByRole('group', { name: '시험학생일 옮기기' })).toBeNull();
+    expect(first.hasAttribute('aria-pressed')).toBe(false);
+    expect(
+      document.querySelector('.skill-row')?.parentElement?.querySelector('.skill-hint'),
+    ).toBeNull();
 
-    // Esc on a lifted card puts it back where it was lifted.
-    fireEvent.click(button('시작 스킬 1번 시험학생일'));
-    fireEvent.click(screen.getByRole('button', { name: '뒤로' }));
-    expect(skillNames()[1]).toBe('시작 스킬 2번 시험학생일');
-    fireEvent.keyDown(button('시작 스킬 2번 시험학생일'), { key: 'Escape' });
-    expect(skillNames()).toEqual(['시작 스킬 1번 시험학생일', '시작 스킬 2번 시험학생이(수영복)']);
+    // A press takes it out; the focus goes to the card now in its place.
+    fireEvent.click(first);
+    expect(skillNames()).toEqual(['시작 스킬 1번 시험학생이(수영복)']);
+    expect(status()).toBe('시험학생일을 시작 스킬에서 뺐습니다.');
+    expect(screen.queryByRole('group', { name: /옮기기$/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: '앞으로' })).toBeNull();
+    const second = button('시작 스킬 1번 시험학생이(수영복)');
+    await waitFor(() => expect(document.activeElement).toBe(second));
+    // The member stays on the board.
+    expect(button('시험학생일 빼기')).toBeTruthy();
+
+    // The last one out: the focus goes to the mode's toggle.
+    fireEvent.click(second);
+    expect(skillNames()).toEqual([]);
+    expect(screen.getByText('시작 스킬 순서 · 0/5')).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(button('시작 스킬 고르기')));
   });
 
   it('switches the form in place, its start skill too, and keeps the spec', async () => {
@@ -1610,7 +1613,6 @@ describe('EditorPage: the party names', () => {
   it('names an added party "파티N", shows it for an emptied name and renumbers the untouched', async () => {
     editServer({}, editResponse(EMPTY_DOCUMENT));
     await openEditor();
-    fireEvent.click(screen.getByRole('button', { name: '다 넣었습니다' }));
     fireEvent.click(screen.getByRole('button', { name: '+ 파티 더하기' }));
     fireEvent.click(screen.getByRole('button', { name: '+ 파티 더하기' }));
     expect(tabs()).toEqual(['파티1', '파티2', '파티3']);

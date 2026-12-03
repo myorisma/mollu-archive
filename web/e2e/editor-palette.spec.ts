@@ -38,7 +38,6 @@ test('puts a boss gimmick from the palette into a card, by mouse and by keyboard
   await page.getByRole('button', { name: '파티 편성으로' }).click();
   await expect(page).toHaveURL(/\/tactics\/[^/]+\/edit$/);
   const editPath = new URL(page.url()).pathname;
-  await page.getByRole('button', { name: '다 넣었습니다' }).click();
 
   const palette = page.getByRole('complementary', { name: '블록 넣기' });
   const chips = palette.getByRole('group', { name: '보스 기믹' }).getByRole('button');

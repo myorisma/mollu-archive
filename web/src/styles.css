@@ -948,11 +948,12 @@ input {
   list-style: none;
 }
 
-/* A card's size: 118 by 110 (direction.md 5.8). On a phone four fit in a line. */
+/* A card's size: 94 by 88, 80% of the first card (direction.md 5.8, 27 "편성 card at 80%"). On a
+   phone four fit in a line. */
 .fcard,
 .fcard-empty {
-  --fc-w: 7.375rem;
-  --fc-h: 6.875rem;
+  --fc-w: 5.9rem;
+  --fc-h: 5.5rem;
   --fc-band: #8a97a8;
   --fc-tint: #dbe9f5;
 }
@@ -1025,9 +1026,9 @@ input {
    sits; the frame's color shows under it as the band, about 10% of the card. */
 .fcard-win {
   position: absolute;
-  inset: 2px 2px calc(10% - 0.6px);
+  inset: 1.7cqw 1.7cqw calc(10% - 0.6px);
   overflow: hidden;
-  border-radius: 9px 8px 1px 12px;
+  border-radius: 7.6cqw 6.8cqw 0.85cqw 10.2cqw;
   background: var(--fc-tint);
 }
 
@@ -1121,12 +1122,12 @@ input {
   --digit: #6a3315;
 
   position: relative;
-  top: 2px;
+  top: 1.8cqh;
   z-index: 1;
   background: linear-gradient(var(--digit), color-mix(in srgb, var(--digit) 70%, #000000));
   background-clip: text;
   color: transparent;
-  font-size: var(--size-sm);
+  font-size: 16.8cqh;
   font-weight: 700;
   line-height: 1;
   filter: drop-shadow(1px 0 0 #ffffff) drop-shadow(-1px 0 0 #ffffff) drop-shadow(0 1px 0 #ffffff)
@@ -1155,16 +1156,29 @@ input {
   transform: skewX(10deg);
 }
 
-/* Top right: the assist's "A", a blue box with a white letter, 17.6% by 27% of the card. */
+/* A layer over the card, leaning and sized like it but not clipped, for what hangs over its edge. */
+.fcard-over {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  border: 1.5px solid transparent;
+  pointer-events: none;
+  transform: skewX(-10deg);
+  container-type: size;
+  forced-color-adjust: none;
+}
+
+/* Top right: the assist's "A", a blue box with a white letter, hung from the card: it pokes a
+   little above the card top (direction.md 27 "Hanging 조력자 badge"). */
 .fcard-assist {
   position: absolute;
-  top: 3px;
-  right: 7cqw;
+  top: -1.9cqh;
+  right: 11cqw;
   display: grid;
   place-items: center;
   box-sizing: border-box;
-  width: 17.6cqw;
-  height: 27cqh;
+  width: 20.4cqw;
+  height: 27.9cqh;
   border: 1.5px solid #e6f4ff;
   border-radius: var(--radius-s);
   background: linear-gradient(#5db4f6, #2a7ad6);
@@ -1373,7 +1387,7 @@ input {
     0 0 14px 5px rgb(61 169 245 / 0.55);
 }
 
-/* "선택된 스킬 카드" (plan 3.4b, 3.5): the band, the toggle at its left in the editor, then the row. */
+/* "시작 스킬 순서" (plan 3.4b, 3.5): the band, the toggle at its left in the editor, then the row. */
 .skill-area {
   display: grid;
   gap: var(--space-2);
@@ -1404,7 +1418,36 @@ input {
   transform: skewX(10deg);
 }
 
-/* The start-skill mode's square toggle: pressed in when on, the band then reads "고르는 중". */
+/* The editor's band takes the toggle's height, left-aligned: first the tag that points at the
+   toggle, then the label (direction.md 27 "시작 스킬 band and hint"). */
+.skill-band-row:has(> .skill-toggle) {
+  align-items: stretch;
+}
+
+.skill-toggle + .skill-band {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 2px 10px;
+  box-sizing: border-box;
+  min-height: 3rem;
+  padding-block: 4px;
+  padding-inline: 8px 16px;
+  text-align: start;
+}
+
+.skill-band-tag {
+  padding: 1px 6px;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-s);
+  font-size: var(--size-xs);
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+/* The start-skill mode's square toggle: pressed in when on, the band then reads "지정 중". */
 .skill-toggle {
   display: grid;
   flex: none;
@@ -1499,7 +1542,7 @@ input {
   transform: skewX(-10deg);
 }
 
-/* The editor's small cards are buttons; a dragged one leaves a faint place. */
+/* The editor's small cards are buttons (a press takes one out); a dragged one leaves a faint place. */
 .skill-card {
   display: block;
   padding: 0;
@@ -1509,15 +1552,11 @@ input {
   touch-action: manipulation;
 }
 
-.skill-card[aria-pressed="true"] {
-  translate: 0 -4px;
-}
-
 .skill-item.is-dragging {
   opacity: 0.4;
 }
 
-/* The cards' focus ring (and a lifted small card's) stands off the leaning card, never along its
+/* The cards' focus ring stands off the leaning card, never along its
    edge. */
 .fcard-hit:focus-visible,
 .skill-card:focus-visible {
@@ -1525,28 +1564,9 @@ input {
 }
 
 .fcard-hit:focus-visible + .fcard-card,
-.skill-card:focus-visible .fcard-card,
-.skill-card[aria-pressed="true"] .fcard-card {
+.skill-card:focus-visible .fcard-card {
   outline: 2px solid var(--focus);
   outline-offset: 3px;
-}
-
-/* The press-only way to move a lifted card (WCAG 2.5.7). */
-.skill-move {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-m);
-  background: var(--fog);
-}
-
-.skill-move-what {
-  margin-inline-end: auto;
-  color: var(--ink);
-  font-weight: 700;
 }
 
 /* The party's spoken line, seen too: what a card press did, and "되돌리기" after a removal. */
@@ -1563,7 +1583,7 @@ input {
 
   .fcard,
   .fcard-empty {
-    --fc-w: clamp(3.75rem, calc((100vw - 6.5rem) / 4), 7.375rem);
+    --fc-w: clamp(3.75rem, calc((100vw - 6.5rem) / 4), 5.9rem);
     --fc-h: calc(var(--fc-w) * 0.93);
   }
 
@@ -1576,7 +1596,6 @@ input {
     gap: 6px;
   }
 
-  .fcard-digit,
   .fcard-assist,
   .fcard-base,
   .fcard-noface,
@@ -1597,6 +1616,10 @@ input {
   .skill-toggle {
     width: 2.75rem;
     height: 2.75rem;
+  }
+
+  .skill-toggle + .skill-band {
+    min-height: 2.75rem;
   }
 }
 
@@ -4068,10 +4091,6 @@ a.primary-button:hover {
   gap: var(--space-4);
 }
 
-.compose {
-  width: min(52rem, calc(100vw - 2rem));
-}
-
 /*
  * The growth table under a party's slots (direction.md 5.8 "성장 표"): a row for each member, the
  * column groups parted by a 2px --line-strong line. Only the table scrolls sideways, in a box that
@@ -5265,12 +5284,6 @@ a.primary-button:hover {
   margin-bottom: var(--space-5);
   padding-bottom: var(--space-5);
   border-bottom: 2px dotted var(--line);
-}
-
-.compose .party-setup {
-  margin-bottom: 0;
-  padding-bottom: 0;
-  border-bottom: none;
 }
 
 .party-setup-row {

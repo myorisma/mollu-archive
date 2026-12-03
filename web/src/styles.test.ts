@@ -312,10 +312,11 @@ describe('the type', () => {
   it('sets a size only with a step', () => {
     expect(declarationsNamed('font-size').length).toBeGreaterThan(0);
     // Below the steps, only the EX step tag's badge: 10px on a block, 9px on a palette button, to
-    // fit a face's corner (direction.md 4.2 "EX 단계 태그 표시", 5.8).
+    // fit a face's corner (direction.md 4.2 "EX 단계 태그 표시", 5.8). Off the steps, the formation
+    // card's star digit, a share of the card's height (direction.md 27 "편성 card at 80%").
     expect(
       outside('font-size', (value) => /^var\(--size-(2xs|xs|sm|md|lg|xl|2xl)\)$/.test(value)),
-    ).toEqual(['.ex-tag-badge: 10px', '.pal-tile > .ex-tag-badge: 9px']);
+    ).toEqual(['.ex-tag-badge: 10px', '.pal-tile > .ex-tag-badge: 9px', '.fcard-digit: 16.8cqh']);
     // The 12px is for the faces' names and their bubble, a chip name's bracket, the form badge, my
     // tactics' tags, the palette's note on the boss's gimmicks, the editor's copy warning, the
     // specs' small lines and the sidebar's group names, the labels, the editor's rail buttons and
@@ -424,6 +425,39 @@ describe('the student faces', () => {
 
   it('are never drawn in gray', () => {
     expect(declarationsNamed('filter', (value) => value.includes('grayscale'))).toEqual([]);
+  });
+});
+
+describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
+  it('is 80% of the first card, its fixed parts now shares of the card', () => {
+    const card = onlyRule('.fcard, .fcard-empty');
+    expect(card.get('--fc-w')).toBe('5.9rem');
+    expect(card.get('--fc-h')).toBe('5.5rem');
+    const digit = onlyRule('.fcard-digit');
+    expect(digit.get('font-size')).toBe('16.8cqh');
+    expect(digit.get('top')).toBe('1.8cqh');
+    const win = onlyRule('.fcard-win');
+    expect(win.get('border-radius')).toBe('7.6cqw 6.8cqw 0.85cqw 10.2cqw');
+    expect(win.get('inset')).toBe('1.7cqw 1.7cqw calc(10% - 0.6px)');
+    // A phone never makes it bigger than that; the small cards keep their size.
+    expect(onlyRule('.fcard, .fcard-empty', ['@media (width < 48rem)']).get('--fc-w')).toBe(
+      'clamp(3.75rem, calc((100vw - 6.5rem) / 4), 5.9rem)',
+    );
+    expect(onlyRule('.fcard-mini').get('--fc-w')).toBe('4.5rem');
+  });
+
+  it('hangs the assist badge a little above the card top, on a layer that is not clipped', () => {
+    const badge = onlyRule('.fcard-assist');
+    expect(['width', 'height', 'right', 'top'].map((name) => badge.get(name))).toEqual([
+      '20.4cqw',
+      '27.9cqh',
+      '11cqw',
+      '-1.9cqh',
+    ]);
+    const over = onlyRule('.fcard-over');
+    expect(over.get('overflow')).toBeUndefined();
+    expect(over.get('container-type')).toBe('size');
+    expect(over.get('pointer-events')).toBe('none');
   });
 });
 

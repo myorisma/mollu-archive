@@ -172,7 +172,7 @@ export async function showNames(page: Page): Promise<void> {
 }
 
 /** The student add panel of the party board (plan 3.2c) inside [root]. */
-export const addPanel = (root: Page | Locator) => root.getByRole('region', { name: '학생 넣기' });
+export const addPanel = (root: Page | Locator) => root.getByRole('region', { name: '학생 편성' });
 
 /** The search box of a student picker (direction.md 5.8 "학생 고르기 창(검색)"). */
 export const pickerSearch = (picker: Locator) =>
