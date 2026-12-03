@@ -10,7 +10,7 @@
     {
       "name": "one assist with the party's own students passes",
       "document": {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "parties": [
           {
             "members": [
@@ -38,7 +38,7 @@
     {
       "name": "the assist may be another party's own student",
       "document": {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "parties": [
           {
             "members": [
@@ -79,7 +79,7 @@
     {
       "name": "an own student may be another party's assist",
       "document": {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "parties": [
           {
             "members": [
@@ -110,7 +110,7 @@
     {
       "name": "two assists in one party",
       "document": {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "parties": [
           {
             "members": [
@@ -140,7 +140,7 @@
     {
       "name": "one assist in each of two parties",
       "document": {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "parties": [
           {
             "members": [
@@ -181,7 +181,7 @@
     {
       "name": "every assist after the first is refused",
       "document": {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "parties": [
           {
             "members": [
@@ -232,7 +232,7 @@
     {
       "name": "the same own student twice in a party",
       "document": {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "parties": [
           {
             "members": [
@@ -262,7 +262,7 @@
     {
       "name": "the assist is one of the party's own students",
       "document": {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "parties": [
           {
             "members": [
@@ -292,7 +292,7 @@
     {
       "name": "an own student in two parties",
       "document": {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "parties": [
           {
             "members": [
@@ -338,7 +338,7 @@
     {
       "name": "an own student in three parties is refused in each later one",
       "document": {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "parties": [
           {
             "members": [
@@ -389,7 +389,7 @@
     {
       "name": "five start skills of five members pass",
       "document": {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "parties": [
           {
             "members": [
@@ -440,7 +440,7 @@
     {
       "name": "six start skills",
       "document": {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "parties": [
           {
             "members": [
@@ -497,7 +497,7 @@
     {
       "name": "the same student twice in the start order",
       "document": {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "parties": [
           {
             "members": [
@@ -531,7 +531,7 @@
     {
       "name": "the two forms of one student are one student in a party",
       "document": {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "parties": [
           {
             "members": [
@@ -561,7 +561,7 @@
     {
       "name": "the assist cannot be the other form of the party's own student",
       "document": {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "parties": [
           {
             "members": [
@@ -591,7 +591,7 @@
     {
       "name": "the two forms of one student cannot be own students of two parties",
       "document": {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "parties": [
           {
             "members": [
@@ -627,7 +627,7 @@
     {
       "name": "the other form may be another party's assist",
       "document": {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "parties": [
           {
             "members": [

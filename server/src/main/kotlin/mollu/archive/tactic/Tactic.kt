@@ -99,14 +99,11 @@ class Tactic(
     @Column(name = "video_url")
     var videoUrl: String? = null
 
-    @Column(name = "original_author")
-    var originalAuthor: String? = null
-
     @Column(name = "score")
-    var score: Long? = null
+    var score: String? = null
 
-    @Column(name = "clear_time_ms")
-    var clearTimeMs: Int? = null
+    @Column(name = "clear_time")
+    var clearTime: String? = null
 
     /** The screen's half-filled content, a JSON object never read as a type (spec 6.5). */
     @JdbcTypeCode(SqlTypes.JSON)

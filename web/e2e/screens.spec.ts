@@ -462,7 +462,7 @@ test("the editor's screens", async ({ context }, testInfo) => {
     }
     const empty = await createTactic(context, first, {
       title: '',
-      document: { schemaVersion: 1, parties: [] },
+      document: { schemaVersion: 2, parties: [] },
     });
     const publicId = await createTactic(context, first, BUSY_TACTIC);
 

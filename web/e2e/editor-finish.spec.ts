@@ -247,7 +247,7 @@ for (const theme of ['light', 'dark'] as const) {
     // A tactic with no student opens the composition window.
     const composer = await context.newPage();
     const empty = await createTactic(context, composer, {
-      document: { schemaVersion: 1, parties: [] },
+      document: { schemaVersion: 2, parties: [] },
     });
     if (theme === 'dark') await applyDarkTheme(composer);
     await composer.setViewportSize({ width: 1280, height: 800 });

@@ -82,7 +82,7 @@ class TacticService(
             Tactic(
                 publicId = newPublicId(),
                 authorId = memberId,
-                title = "",
+                title = request.title?.takeIf { it.isNotBlank() } ?: temporaryTitle(request.bossKey),
                 description = "",
                 bossKey = request.bossKey,
                 content = request.content,
@@ -101,6 +101,21 @@ class TacticService(
         // transaction is broken after the unique violation anyway (plan step 6, section 5).
         val saved = tactics.saveAndFlush(tactic)
         return CreateTacticResponse(saved.publicId, saved.revision)
+    }
+
+    /**
+     * The name of a tactic made without one: "{boss name} 택틱", such as "비나 택틱" (spec 8). The
+     * author changes it later. The boss exists: [TacticValidator.validateCreate] looked.
+     */
+    private fun temporaryTitle(bossKey: String): String {
+        val bossName =
+            dsl
+                .select(BOSSES.NAME)
+                .from(BOSSES)
+                .where(BOSSES.KEY.eq(bossKey))
+                .fetchSingle()
+                .value1()!!
+        return "$bossName 택틱"
     }
 
     /**
@@ -180,9 +195,8 @@ class TacticService(
                 difficulty = code(row.get(TACTICS.DIFFICULTY), { Difficulty.fromCode(it) }),
                 seasonId = row.get(TACTICS.SEASON_ID),
                 videoUrl = row.get(TACTICS.VIDEO_URL),
-                originalAuthor = row.get(TACTICS.ORIGINAL_AUTHOR),
                 score = row.get(TACTICS.SCORE),
-                clearTimeMs = row.get(TACTICS.CLEAR_TIME_MS),
+                clearTime = row.get(TACTICS.CLEAR_TIME),
                 document = document,
             )
         return TacticResponse(
@@ -228,7 +242,7 @@ class TacticService(
      * the author and the admins, who still read it).
      *
      * Copied: the title, the description, the document, the five boss conditions, the season tag,
-     * the video and the original author. Not copied: the score, the clear time, the
+     * and the video. Nothing is added to the copy (spec 11.1). Not copied: the score, the clear time, the
      * draft, and so neither the likes nor the bookmarks, which belong to the source's row.
      *
      * The stored document is copied as stored, not checked again: an old one that the validator of
@@ -277,7 +291,6 @@ class TacticService(
                 .set(TACTICS.DIFFICULTY, source.difficulty)
                 .set(TACTICS.SEASON_ID, source.seasonId)
                 .set(TACTICS.VIDEO_URL, source.videoUrl)
-                .set(TACTICS.ORIGINAL_AUTHOR, source.originalAuthor)
                 .set(TACTICS.VISIBILITY, Visibility.PRIVATE.code)
                 .set(TACTICS.IS_FORK, true)
                 .set(TACTICS.FORKED_FROM_ID, source.id)
@@ -345,9 +358,8 @@ class TacticService(
         tactic.difficulty = content.difficulty
         tactic.seasonId = content.seasonId
         tactic.videoUrl = content.videoUrl
-        tactic.originalAuthor = content.originalAuthor
         tactic.score = content.score
-        tactic.clearTimeMs = content.clearTimeMs
+        tactic.clearTime = content.clearTime
         tactic.document = content.document
         tactic.documentSchemaVersion = CURRENT_SCHEMA_VERSION
         // A save never reads the stored draft: what the screen sent is the content now.
@@ -545,9 +557,8 @@ class TacticService(
             difficulty = tactic.difficulty,
             seasonId = tactic.seasonId,
             videoUrl = tactic.videoUrl,
-            originalAuthor = tactic.originalAuthor,
             score = tactic.score,
-            clearTimeMs = tactic.clearTimeMs,
+            clearTime = tactic.clearTime,
             document = tactic.document,
         )
 

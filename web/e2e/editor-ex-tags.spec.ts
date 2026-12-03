@@ -71,7 +71,7 @@ test.afterEach(async () => {
 /** A party of the tagged student, 10001 and 10004 (all three with a face), with [steps]. */
 function taggedDocument(steps: unknown[] = []) {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     parties: [
       {
         members: [

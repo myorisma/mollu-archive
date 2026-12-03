@@ -17,27 +17,12 @@ export function readVideoUrl(text: string): string | null | undefined {
   }
 }
 
-/** The largest integer JavaScript holds exactly, the score's upper bound (spec 6.2). */
-const MAX_SCORE = Number.MAX_SAFE_INTEGER;
-
-/** A score: digits, with or without the commas of "41,235,120". */
-export function readScore(text: string): number | null | undefined {
-  const digits = text.trim().replaceAll(',', '');
-  if (digits === '') return null;
-  if (!/^\d+$/.test(digits)) return undefined;
-  const value = Number(digits);
-  return value <= MAX_SCORE ? value : undefined;
-}
-
-const CLEAR_TIME = /^(\d{1,3}):([0-5]\d)\.(\d{3})$/;
-
-/** A clear time as "mm:ss.SSS" (the read screen's form), in milliseconds. */
-export function readClearTime(text: string): number | null | undefined {
-  const trimmed = text.trim();
-  if (trimmed === '') return null;
-  const match = CLEAR_TIME.exec(trimmed);
-  if (!match) return undefined;
-  return Number(match[1]) * 60_000 + Number(match[2]) * 1000 + Number(match[3]);
+/**
+ * A free text field such as the score ("4006+") or the clear time (spec 6.5): null when nothing but
+ * spaces is typed, else the text as typed. The save checks the length.
+ */
+export function freeText(text: string): string | null {
+  return text.trim() === '' ? null : text;
 }
 
 /** A cost: 0 or more, at most three digits after the point (spec 6.5 numberOutOfRange). */

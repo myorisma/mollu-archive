@@ -1,16 +1,16 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "parties": [
     {
       "name": "앞 파티",
       "members": [
-        { "slot": "striker1", "studentId": 10001, "assist": false },
+        { "slot": "striker1", "studentId": 10001, "assist": false, "perfect": true },
         { "slot": "striker2", "studentId": 10002, "assist": false },
         { "slot": "striker3", "studentId": 10003, "assist": false },
         { "slot": "special1", "studentId": 20001, "assist": false }
       ],
       "startSkills": [10002],
-      "startHp": { "value": 12.5, "unit": "bar" },
+      "startHp": { "bars": 12.5 },
       "steps": [
         { "kind": "card", "id": "s1",
           "timing": { "type": "timeRemaining", "value": "02:59.250" },

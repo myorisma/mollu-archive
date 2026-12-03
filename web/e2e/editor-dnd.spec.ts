@@ -23,7 +23,7 @@ const block = (id: string) => ({ type: 'custom', id, label: `블록 ${id}` });
 
 /** Two cards with blocks, a divider and an empty card. */
 const DOCUMENT = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   parties: [
     {
       ...SMALL_DOCUMENT.parties[0],

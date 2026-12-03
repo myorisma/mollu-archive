@@ -424,6 +424,7 @@ export interface components {
             difficulty: "normal" | "hard" | "very_hard" | "hardcore" | "extreme" | "insane" | "torment" | "lunatic";
             /** @enum {string} */
             terrain: "street" | "outdoor" | "indoor";
+            title?: string | null;
         };
         CreateTacticResponse: {
             publicId: string;
@@ -545,6 +546,7 @@ export interface components {
         };
         Member: {
             assist: boolean;
+            perfect?: boolean | null;
             /** @enum {string} */
             slot: "striker1" | "striker2" | "striker3" | "striker4" | "special1" | "special2";
             spec?: components["schemas"]["MemberSpec"] | null;
@@ -722,9 +724,8 @@ export interface components {
             weaponStar?: string | null;
         };
         StartHp: {
-            /** @enum {string} */
-            unit: "man" | "bar";
-            value: number;
+            bars?: number | null;
+            man?: number | null;
         };
         StartSkillIcons: {
             button?: string | null;
@@ -795,17 +796,14 @@ export interface components {
             /** @enum {string} */
             armorType: "light" | "heavy" | "special" | "elastic" | "composite";
             bossKey: string;
-            /** Format: int32 */
-            clearTimeMs?: number | null;
+            clearTime?: string | null;
             /** @enum {string} */
             content: "total_assault" | "grand_assault";
             description: string;
             /** @enum {string} */
             difficulty: "normal" | "hard" | "very_hard" | "hardcore" | "extreme" | "insane" | "torment" | "lunatic";
             document: components["schemas"]["TacticDocument"];
-            originalAuthor?: string | null;
-            /** Format: int64 */
-            score?: number | null;
+            score?: string | null;
             /** Format: int64 */
             seasonId?: number | null;
             /** @enum {string} */

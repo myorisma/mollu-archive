@@ -198,7 +198,7 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
   await titleBox(page).fill('브라우저에서 쓴 택틱');
   await page.locator('details.cover > summary').click();
   await page.getByRole('textbox', { name: '설명' }).fill('끝까지 브라우저에서 썼습니다.');
-  await page.getByRole('textbox', { name: '점수' }).fill('41235120');
+  await page.getByRole('textbox', { name: '점수' }).fill('4006+');
   await page.getByRole('textbox', { name: '클리어 타임' }).fill('03:05.250');
   await save(page);
 
@@ -213,7 +213,7 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
   await expect(page.locator('.read-meta')).toContainText(READ_BOSS.name);
   await expect(page.locator('.read-byline')).toHaveText('글쓴이 작성자 선생님');
   const facts = page.getByRole('region', { name: '택틱 정보' });
-  await expect(facts.locator('dd')).toContainText(['41,235,120', '03:05.250', 'youtube.com']);
+  await expect(facts.locator('dd')).toContainText(['4006+', '03:05.250', 'youtube.com']);
   await expect(facts.locator('p.read-description')).toHaveText('끝까지 브라우저에서 썼습니다.');
   const panel = page.getByRole('tabpanel');
   const strikers = panel.getByRole('list', { name: '스트라이커' }).getByRole('listitem');
@@ -472,7 +472,7 @@ test('the window title, the fold and the preview line up', async ({ page, contex
   // A field beside one with a hint keeps its input's own height.
   await page.locator('details.cover > summary').click();
   const cover = page.locator('details.cover');
-  for (const name of ['참고 영상', '원작자', '점수', '클리어 타임', '시즌']) {
+  for (const name of ['참고 영상', '점수', '클리어 타임', '시즌']) {
     const field = cover.getByLabel(name, { exact: true });
     // Firefox gives 43.99997.
     expect((await boxOf(field)).height, name).toBeCloseTo(44, 1);
@@ -563,13 +563,14 @@ test('leaving with edits not saved asks first', async ({ page }) => {
     await expect(appQuestion, `no site window for ${what}`).toHaveCount(0);
   }
 
-  // Leaving by the site's window goes; the edit is in the draft, not in the saved tactic.
+  // Leaving by the site's window goes; the edit is in the draft, and the saved tactic keeps the name
+  // it was made with, after its boss.
   await leaveByScript(page, 'back')();
   await expect(appQuestion).toContainText(/임시저장본\(\d\d:\d\d\)은 남아/);
   await appQuestion.getByRole('button', { name: '떠나기' }).click();
   await expect(page).toHaveURL('/tactics/new');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('새 택틱');
-  expect((await storedTactic(publicId)).title).toBe('');
+  expect((await storedTactic(publicId)).title).toBe('시험 보스 택틱');
 
   // An editor opened by its address opens the draft: there are edits not saved, and back goes to
   // another page load, so the browser asks.

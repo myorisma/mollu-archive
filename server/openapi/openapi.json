@@ -1588,6 +1588,9 @@
           "terrain" : {
             "type" : "string",
             "enum" : [ "street", "outdoor", "indoor" ]
+          },
+          "title" : {
+            "type" : [ "string", "null" ]
           }
         },
         "required" : [ "armorType", "bossKey", "content", "difficulty", "terrain" ]
@@ -1855,6 +1858,9 @@
         "properties" : {
           "assist" : {
             "type" : "boolean"
+          },
+          "perfect" : {
+            "type" : [ "boolean", "null" ]
           },
           "slot" : {
             "type" : "string",
@@ -2328,15 +2334,13 @@
       "StartHp" : {
         "type" : "object",
         "properties" : {
-          "unit" : {
-            "type" : "string",
-            "enum" : [ "man", "bar" ]
+          "bars" : {
+            "type" : [ "number", "null" ]
           },
-          "value" : {
-            "type" : "number"
+          "man" : {
+            "type" : [ "number", "null" ]
           }
-        },
-        "required" : [ "unit", "value" ]
+        }
       },
       "StartSkillIcons" : {
         "type" : "object",
@@ -2521,9 +2525,8 @@
           "bossKey" : {
             "type" : "string"
           },
-          "clearTimeMs" : {
-            "type" : [ "integer", "null" ],
-            "format" : "int32"
+          "clearTime" : {
+            "type" : [ "string", "null" ]
           },
           "content" : {
             "type" : "string",
@@ -2539,12 +2542,8 @@
           "document" : {
             "$ref" : "#/components/schemas/TacticDocument"
           },
-          "originalAuthor" : {
-            "type" : [ "string", "null" ]
-          },
           "score" : {
-            "type" : [ "integer", "null" ],
-            "format" : "int64"
+            "type" : [ "string", "null" ]
           },
           "seasonId" : {
             "type" : [ "integer", "null" ],

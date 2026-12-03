@@ -6,7 +6,7 @@
 import type { TacticDocument } from '../api';
 
 export const EXAMPLE_DOCUMENT = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   parties: [
     {
       name: '1파티',
@@ -20,7 +20,7 @@ export const EXAMPLE_DOCUMENT = {
         { slot: 'special1', studentId: 20001, assist: true },
       ],
       startSkills: [10001, 20001],
-      startHp: { value: 6000, unit: 'man' },
+      startHp: { bars: 111, man: 1000 },
       steps: [
         {
           kind: 'card',

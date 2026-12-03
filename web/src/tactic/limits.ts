@@ -14,7 +14,9 @@ export const TACTIC_LIMITS = {
   /** A divider's label and a custom block's or custom target's label. */
   LABEL: 100,
   VARIANT: 50,
-  ORIGINAL_AUTHOR: 50,
+  /** Free text (spec 6.5), such as "4006+". */
+  SCORE: 30,
+  CLEAR_TIME: 30,
   VIDEO_URL: 2_048,
 
   // Counts.

@@ -3,17 +3,28 @@ import { defaultPartyName } from '../format';
 import { addParty, renameParty, sameContent } from './edit';
 
 // Reading the server's draft (plan step 9, sections 4.3 and 4.4). A draft is the screen's own
-// JSON, `{ "v": 1, "tactic": <TacticContent> }`, which the server keeps without reading it as a
+// JSON, `{ "v": 2, "tactic": <TacticContent> }`, which the server keeps without reading it as a
 // type. The screen therefore looks at the shape before it opens one: what is an object, a list, a
 // text or a number, the items that must be there, and the kinds that pick a shape. The values'
-// ranges are not looked at: the save does that.
+// ranges are not looked at: the save does that. A draft of version 1 is moved to 2 first
+// ([upgradeDraft], spec 6.3).
 
-/** The draft's shape version. Raise it when an old draft no longer reads as a TacticContent. */
-export const DRAFT_VERSION = 1;
+/**
+ * The draft's shape version. Raise it when an old draft no longer reads as a TacticContent. 2:
+ * the starting HP became `{ bars, man }` (spec 6.3).
+ */
+export const DRAFT_VERSION = 2;
 
-/** The draft the editor keeps on the server for [content]. */
+/** The tactic document's `schemaVersion`, the only one the server reads (spec 6.3). */
+export const SCHEMA_VERSION = 2;
+
+/** The draft the editor keeps on the server for [content]. Its document says [SCHEMA_VERSION]. */
 export function draftOf(content: TacticContent): Record<string, unknown> {
-  return { v: DRAFT_VERSION, tactic: content };
+  const tactic =
+    content.document.schemaVersion === SCHEMA_VERSION
+      ? content
+      : { ...content, document: { ...content.document, schemaVersion: SCHEMA_VERSION } };
+  return { v: DRAFT_VERSION, tactic };
 }
 
 /**
@@ -145,9 +156,11 @@ const slot: Check = (value) => typeof value === 'string' && Object.hasOwn(SLOT, 
 
 const party = object({
   name: optional(text),
-  members: list(object({ slot, studentId: num, assist: bool, spec: optional(spec) })),
+  members: list(
+    object({ slot, studentId: num, assist: bool, spec: optional(spec), perfect: optional(bool) }),
+  ),
   startSkills: list(num),
-  startHp: optional(object({ unit: text, value: num })),
+  startHp: optional(object({ bars: optional(num), man: optional(num) })),
   steps: list(step),
 });
 
@@ -161,11 +174,71 @@ const content = object({
   difficulty: text,
   seasonId: optional(num),
   videoUrl: optional(text),
-  originalAuthor: optional(text),
-  score: optional(num),
-  clearTimeMs: optional(num),
+  score: optional(text),
+  clearTime: optional(text),
   document: object({ schemaVersion: num, parties: list(party) }),
 });
+
+/**
+ * One party's `startHp` of version 1, `{ value, unit }`, as version 2 has it (spec 6.3): a number
+ * `value` with `unit` "bar" becomes `{ bars }`, with "man" `{ man }`. A draft is not fully filled
+ * in, so a missing `startHp` stays missing and one without a number `value`, or with a missing or
+ * unknown `unit`, is dropped: the field is empty and the author fills it again. The server's
+ * migration (V17) follows the same rule for the drafts it keeps.
+ */
+function startHpOfVersion1(party: Record<string, unknown>): void {
+  if (!Object.hasOwn(party, 'startHp')) return;
+  const hp = party.startHp;
+  const value = isObject(hp) ? hp.value : undefined;
+  const unit = isObject(hp) ? hp.unit : undefined;
+  if (typeof value === 'number' && unit === 'bar') party.startHp = { bars: value };
+  else if (typeof value === 'number' && unit === 'man') party.startHp = { man: value };
+  else Reflect.deleteProperty(party, 'startHp');
+}
+
+/**
+ * A draft of envelope version 1 as version 2 (spec 6.3 "Drafts"): the starting HP of each party
+ * moves by [startHpOfVersion1], a `schemaVersion` in the document becomes 2, and the envelope says
+ * `v: 2`. Nothing else changes. Any other draft comes back as it is. [draft] is not changed.
+ */
+export function upgradeDraft(draft: unknown): unknown {
+  if (!isObject(draft) || draft.v !== 1) return draft;
+  const copy = structuredClone(draft);
+  copy.v = DRAFT_VERSION;
+  const tactic = copy.tactic;
+  if (!isObject(tactic) || !isObject(tactic.document)) return copy;
+  const document = tactic.document;
+  if (Object.hasOwn(document, 'schemaVersion')) document.schemaVersion = SCHEMA_VERSION;
+  if (Array.isArray(document.parties)) {
+    for (const each of document.parties) if (isObject(each)) startHpOfVersion1(each);
+  }
+  return copy;
+}
+
+/** A clear time in milliseconds as the read screen wrote it: mm:ss.SSS, as V17 moves it too. */
+function clearTimeOfMs(ms: number): string {
+  const minutes = Math.floor(ms / 60_000);
+  const seconds = Math.floor((ms % 60_000) / 1000);
+  const millis = ms % 1000;
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}.${String(millis).padStart(3, '0')}`;
+}
+
+/**
+ * The tactic info as it is since 2026-12-03 (spec 4.1): 원작자 is gone, and the score and the clear
+ * time are text. A draft written before keeps a number score ("4006"), a clear time in
+ * milliseconds as the read screen showed it, and no 원작자; the server would refuse the old items.
+ */
+function withTextInfo(tactic: Record<string, unknown>): void {
+  Reflect.deleteProperty(tactic, 'originalAuthor');
+  if (typeof tactic.score === 'number') tactic.score = String(tactic.score);
+  if (Object.hasOwn(tactic, 'clearTimeMs')) {
+    const ms = tactic.clearTimeMs;
+    if (typeof ms === 'number' && Number.isInteger(ms) && ms >= 0 && tactic.clearTime == null) {
+      tactic.clearTime = clearTimeOfMs(ms);
+    }
+    Reflect.deleteProperty(tactic, 'clearTimeMs');
+  }
+}
 
 /**
  * Takes out a member spec's old `stats` (health, attack and crit numbers), which the potential
@@ -190,9 +263,16 @@ function withoutServerTag(read: TacticContent): TacticContent {
 }
 
 /** The content of a stored draft, or null for one of another version or shape. */
-export function readDraft(draft: unknown): TacticContent | null {
-  if (!isObject(draft) || draft.v !== DRAFT_VERSION || !content(draft.tactic)) return null;
-  return withoutServerTag(withoutOldStats(structuredClone(draft.tactic) as TacticContent));
+export function readDraft(stored: unknown): TacticContent | null {
+  const draft = upgradeDraft(stored);
+  if (!isObject(draft) || draft.v !== DRAFT_VERSION || !isObject(draft.tactic)) return null;
+  const tactic = structuredClone(draft.tactic);
+  withTextInfo(tactic);
+  if (!content(tactic)) return null;
+  const read = withoutServerTag(withoutOldStats(tactic as TacticContent));
+  // The server reads only the current version; a draft of this envelope has no other.
+  read.document.schemaVersion = SCHEMA_VERSION;
+  return read;
 }
 
 /** What the editor says above itself about the draft it found. */

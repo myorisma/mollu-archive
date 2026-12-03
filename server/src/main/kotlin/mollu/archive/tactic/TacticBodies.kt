@@ -36,11 +36,10 @@ data class TacticContent(
     /** `seasons.id` of the row that represents the merged season (spec 6.5-6). */
     val seasonId: Long?,
     val videoUrl: String?,
-    val originalAuthor: String?,
-    /** At most 2^53−1, the largest integer the screen's numbers hold exactly. */
-    val score: Long?,
-    /** Milliseconds. An Int, like the column: a larger value is refused while reading. */
-    val clearTimeMs: Int?,
+    /** Free text such as "4006+" (spec 6.5): shown as written, feeds no statistics. */
+    val score: String?,
+    /** Free text, like [score]. */
+    val clearTime: String?,
     val document: TacticDocument,
 )
 
@@ -51,6 +50,11 @@ data class CreateTacticRequest(
     val terrain: Terrain,
     val armorType: ArmorType,
     val difficulty: Difficulty,
+    /**
+     * The name typed on the 보스 정보 screen (spec 8). Missing, null or blank: the server names it
+     * "{boss name} 택틱".
+     */
+    val title: String?,
 ) : TacticJsonBody
 
 data class CreateTacticResponse(

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { TacticContent } from '../../api';
 import { editResponse } from '../../testing/editorFixtures';
 import { EXAMPLE } from '../../testing/tacticFixtures';
-import { draftOf, openingState, readDraft, startingContent } from './draftReader';
+import { draftOf, openingState, readDraft, startingContent, upgradeDraft } from './draftReader';
 
 // Plan step 9, section 6, test 5: which drafts the editor opens.
 
@@ -28,7 +28,7 @@ describe('startingContent', () => {
   const parties = (value: TacticContent) => value.document.parties;
   const empty = { members: [], startSkills: [], steps: [] };
   const withParties = (list: TacticContent['document']['parties']) =>
-    content({ document: { schemaVersion: 1, parties: list } });
+    content({ document: { schemaVersion: 2, parties: list } });
 
   it('gives a tactic with no party one named "파티1"', () => {
     expect(parties(startingContent(withParties([])))).toEqual([{ name: '파티1', ...empty }]);
@@ -56,7 +56,7 @@ describe('readDraft', () => {
 
   const first = ['tactic', 'document', 'parties', 0] as const;
   it.each<[string, (string | number)[], unknown]>([
-    ['another version', ['v'], 2],
+    ['another version', ['v'], 3],
     ['no version', ['v'], undefined],
     ['no content', ['tactic'], undefined],
     ['a title that is a number', ['tactic', 'title'], 1],
@@ -123,12 +123,113 @@ describe('readDraft', () => {
 
   it('reads a draft from before the server tag went, without the tag (spec v1.25)', () => {
     for (const serverTag of ['kr', null]) {
-      const draft = stored({ v: 1, tactic: { ...content(), serverTag } });
+      const draft = stored({ v: 2, tactic: { ...content(), serverTag } });
       const read = readDraft(draft);
       expect(read).not.toBeNull();
       expect(read).not.toHaveProperty('serverTag');
       expect(read).toEqual(content());
     }
+  });
+
+  it('writes the current versions into the draft it keeps', () => {
+    const old = content({ document: { schemaVersion: 1, parties: [] } });
+    expect(draftOf(old)).toEqual({
+      v: 2,
+      tactic: { ...old, document: { schemaVersion: 2, parties: [] } },
+    });
+    expect(draftOf(content())).toEqual({ v: 2, tactic: content() });
+  });
+
+  it('reads 퍼펙트 적용 and the starting HP of version 2', () => {
+    const draft = changed(stored(draftOf(content())), [...first], {
+      members: [{ slot: 'striker1', studentId: 10001, assist: false, perfect: true }],
+      startSkills: [],
+      startHp: { bars: 111, man: 1000 },
+      steps: [],
+    });
+    const party = readDraft(draft)?.document.parties[0];
+    expect(party?.members[0].perfect).toBe(true);
+    expect(party?.startHp).toEqual({ bars: 111, man: 1000 });
+  });
+
+  it('reads the tactic info of before 2026-12-03 as text, without 원작자', () => {
+    const old = { ...content(), originalAuthor: '원작선생', score: 4006, clearTimeMs: 185_250 };
+    Reflect.deleteProperty(old, 'clearTime');
+    const read = readDraft(stored({ v: 2, tactic: old }));
+    expect(read).not.toHaveProperty('originalAuthor');
+    expect(read).not.toHaveProperty('clearTimeMs');
+    expect(read?.score).toBe('4006');
+    expect(read?.clearTime).toBe('03:05.250');
+  });
+});
+
+// Spec 6.3 "Drafts": a draft of version 1 moves to version 2 by the migration's rule.
+describe('upgradeDraft', () => {
+  const v1 = (parties: unknown[]) => ({
+    v: 1,
+    tactic: { title: '초안', score: 4006, document: { schemaVersion: 1, parties } },
+  });
+  const v2 = (parties: unknown[]) => ({
+    v: 2,
+    tactic: { title: '초안', score: 4006, document: { schemaVersion: 2, parties } },
+  });
+
+  it.each<[string, unknown, unknown]>([
+    ['bars', { startHp: { value: 12.5, unit: 'bar' } }, { startHp: { bars: 12.5 } }],
+    ['ten thousands', { startHp: { value: 6000, unit: 'man' } }, { startHp: { man: 6000 } }],
+    ['no starting HP', { name: '앞' }, { name: '앞' }],
+    ['only a unit', { name: '앞', startHp: { unit: 'bar' } }, { name: '앞' }],
+    ['only a value', { startHp: { value: 3 } }, {}],
+    ['an unknown unit', { startHp: { value: 3, unit: 'hp' } }, {}],
+    ['a value that is text', { startHp: { value: '3', unit: 'man' } }, {}],
+    ['an empty starting HP', { startHp: {} }, {}],
+    ['a null starting HP', { startHp: null }, {}],
+    ['a party that is no object', null, null],
+  ])('moves %s', (_, before, after) => {
+    expect(upgradeDraft(v1([before]))).toEqual(v2([after]));
+  });
+
+  it('moves every party in order and leaves the rest of the draft alone', () => {
+    const before = v1([
+      { startHp: { value: 1, unit: 'bar' } },
+      { startHp: { value: 2, unit: 'man' } },
+    ]);
+    const kept = structuredClone(before);
+    expect(upgradeDraft(before)).toEqual(v2([{ startHp: { bars: 1 } }, { startHp: { man: 2 } }]));
+    expect(before).toEqual(kept);
+  });
+
+  it.each<[string, unknown, unknown]>([
+    ['no tactic', { v: 1 }, { v: 2 }],
+    ['no document', { v: 1, tactic: { title: '제목' } }, { v: 2, tactic: { title: '제목' } }],
+    [
+      'a document without a version',
+      { v: 1, tactic: { document: { parties: [{ startHp: { value: 7, unit: 'man' } }] } } },
+      { v: 2, tactic: { document: { parties: [{ startHp: { man: 7 } }] } } },
+    ],
+  ])('moves a partial draft: %s', (_, before, after) => {
+    expect(upgradeDraft(before)).toEqual(after);
+  });
+
+  it.each<[string, unknown]>([
+    ['a draft of version 2', v2([{ startHp: { bars: 1 } }, { startHp: {} }])],
+    ['another version', { v: 9, tactic: { document: { parties: [{ startHp: { value: 1 } }] } } }],
+    ['no envelope', { tactic: {} }],
+    ['no object', 'text'],
+  ])('leaves %s as it is', (_, draft) => {
+    expect(upgradeDraft(draft)).toEqual(draft);
+  });
+
+  it('opens a draft of version 1 with its starting HP moved', () => {
+    let old = changed(stored(draftOf(content())), ['v'], 1);
+    old = changed(old, ['tactic', 'document', 'schemaVersion'], 1);
+    old = changed(old, ['tactic', 'document', 'parties', 0, 'startHp'], {
+      value: 3800,
+      unit: 'man',
+    });
+    const read = readDraft(old);
+    expect(read?.document.schemaVersion).toBe(2);
+    expect(read?.document.parties[0].startHp).toEqual({ man: 3800 });
   });
 });
 
@@ -155,7 +256,7 @@ describe('openingState', () => {
   });
 
   it('opens the saved content and says so when the draft does not read', () => {
-    const state = open({ v: 2, tactic: content({ title: '새 판' }) });
+    const state = open({ v: 3, tactic: content({ title: '새 판' }) });
     expect(state.edited.title).toBe('시험 택틱');
     expect(state.notice).toEqual({ kind: 'unreadable' });
   });

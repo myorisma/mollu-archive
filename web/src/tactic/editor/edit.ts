@@ -678,14 +678,7 @@ export function setCustomLabel(
 // ---- the cover ----
 
 /** The cover's fields that nothing else depends on (plan decision 1). */
-export type CoverField =
-  | 'title'
-  | 'description'
-  | 'originalAuthor'
-  | 'videoUrl'
-  | 'score'
-  | 'clearTimeMs'
-  | 'seasonId';
+export type CoverField = 'title' | 'description' | 'videoUrl' | 'score' | 'clearTime' | 'seasonId';
 
 /** A cover field; null clears an optional one. */
 export function setCover<K extends CoverField>(

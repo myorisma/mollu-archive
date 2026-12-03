@@ -57,9 +57,8 @@ class TacticSchemaTest : TacticDbTest() {
                 visibility = "public"
                 publishedAt = now
                 videoUrl = "https://example.com/v"
-                originalAuthor = "원작자"
-                score = 0
-                clearTimeMs = 0
+                score = "4006+"
+                clearTime = "03:05.250"
                 draft = JSON.valueOf("""{"anything":[1,2]}""")
                 draftSavedAt = now
                 hiddenAt = now
@@ -87,14 +86,12 @@ class TacticSchemaTest : TacticDbTest() {
                 draftSavedAt = now
             }
         }
-        assertRejectedBy("tactics_schema_version_check") { insertTactic { documentSchemaVersion = 2 } }
+        assertRejectedBy("tactics_schema_version_check") { insertTactic { documentSchemaVersion = 1 } }
         assertRejectedBy("tactics_document_object_check") { insertTactic { document = JSON.valueOf("[]") } }
         assertRejectedBy("tactics_hidden_check") { insertTactic { hiddenReason = "신고" } }
         // Only a public tactic needs a publish time (V9; step 11, section 3.3).
         assertRejectedBy("tactics_published_check") { insertTactic { visibility = "public" } }
         insertTactic { visibility = "link" }
-        assertRejectedBy("tactics_score_check") { insertTactic { score = -1 } }
-        assertRejectedBy("tactics_clear_time_check") { insertTactic { clearTimeMs = -1 } }
         val original = insertTactic()
         assertRejectedBy("tactics_fork_check") { insertTactic { forkedFromId = original } }
     }
@@ -223,8 +220,8 @@ class TacticSchemaTest : TacticDbTest() {
                 difficulty = "insane"
                 visibility = "private"
                 isFork = false
-                document = JSON.valueOf("""{"schemaVersion":1}""")
-                documentSchemaVersion = 1
+                document = JSON.valueOf("""{"schemaVersion":2}""")
+                documentSchemaVersion = 2
                 revision = 0
                 createdAt = now
                 updatedAt = now

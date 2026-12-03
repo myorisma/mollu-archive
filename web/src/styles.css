@@ -2533,7 +2533,8 @@ a.primary-button:hover {
   gap: var(--space-1);
 }
 
-.field label {
+.field label,
+.field .field-label {
   color: var(--ink);
   font-size: var(--size-xs);
   font-weight: 700;
@@ -5250,22 +5251,35 @@ a.primary-button:hover {
   gap: var(--space-4);
 }
 
+/* The two starting HP fields under one name: a fieldset without the browser's frame. */
+.start-hp-field {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.start-hp-field > legend {
+  margin-bottom: var(--space-1);
+  padding: 0;
+}
+
 .start-hp-inputs {
   display: flex;
+  align-items: center;
   gap: var(--space-2);
 }
 
-.start-hp-input {
-  width: 9rem;
+/* Narrower than the other fields so both fit with their units on a phone. */
+.start-hp-inputs .start-hp-input {
+  flex: 0 1 7rem;
+  min-width: 0;
 }
 
-.start-hp-inputs select {
-  min-height: 2.75rem;
-  padding: 0 0.5rem;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-s);
-  background: var(--paper);
-  color: var(--text);
+/* The units after the two fields read as words, not as field titles. */
+.start-hp-inputs label {
+  font-size: var(--size-sm);
+  font-weight: 500;
 }
 
 /* The chosen card: the read screen's pressed card opened for edits. Its band is pressed alone

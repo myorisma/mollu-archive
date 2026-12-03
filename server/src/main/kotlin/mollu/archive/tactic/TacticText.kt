@@ -5,7 +5,7 @@ package mollu.archive.tactic
  *
  * - No text anywhere holds U+0000 (jsonb and text refuse it) or an unpaired surrogate (it cannot
  *   become UTF-8). For a draft that is all there is, keys included.
- * - A one-line field (title, party name, label, variant, original author) refuses every control
+ * - A one-line field (title, party name, label, variant, score, clear time) refuses every control
  *   character (Cc). A multi-line field (description, memo) takes line feeds and tabs.
  * - Lengths count code points, as the display name does: "치명타👍" is 4.
  */

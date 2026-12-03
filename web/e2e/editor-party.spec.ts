@@ -238,7 +238,7 @@ test('the add panel puts students in by keyboard, and stays under the party on a
   await signUp(page, MEMBER_SUBJECT, '작성자');
   const publicId = await createTactic(context, page, {
     document: {
-      schemaVersion: 1,
+      schemaVersion: 2,
       parties: [
         {
           members: [{ slot: 'special2', studentId: 20041, assist: false }],
