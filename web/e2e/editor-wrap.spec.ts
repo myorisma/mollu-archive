@@ -67,11 +67,11 @@ test('a long student name breaks at its spaces and before the variant at 320px',
 }) => {
   await signUp(page, MEMBER_SUBJECT, '작성자');
   const empty = await createTactic(context, page, {
-    document: { schemaVersion: 1, parties: [] },
+    document: { schemaVersion: 2, parties: [] },
   });
   await page.setViewportSize({ width: 320, height: 800 });
   await openEditor(page, empty);
-  const compose = page.getByRole('dialog', { name: '파티1 편성' });
+  const compose = page.locator('.party-panel:not([hidden])');
   await compose.getByRole('button', { name: 'EMPTY, 스트라이커 1번 빈 자리 고르기' }).click();
   const picker = addPanel(compose);
 
@@ -100,8 +100,6 @@ test('a long student name breaks at its spaces and before the variant at 320px',
   expect(await seriousViolations(page)).toEqual([]);
 });
 
-const START_HP_UNITS = ['만', '줄'];
-
 /** The names Chromium's own accessibility tree gives the elements of [role]. */
 async function chromiumNames(page: Page, role: string): Promise<string[]> {
   const cdp = await page.context().newCDPSession(page);
@@ -109,13 +107,9 @@ async function chromiumNames(page: Page, role: string): Promise<string[]> {
     nodes: { ignored?: boolean; role?: { value?: string }; name?: { value?: string } }[];
   };
   await cdp.detach();
-  return (
-    nodes
-      .filter((node) => !node.ignored && node.role?.value === role)
-      .map((node) => String(node.name?.value ?? ''))
-      // The start health unit's choices ("만", "줄") are in the composition window with the panel.
-      .filter((name) => role !== 'option' || !START_HP_UNITS.includes(name))
-  );
+  return nodes
+    .filter((node) => !node.ignored && node.role?.value === role)
+    .map((node) => String(node.name?.value ?? ''));
 }
 
 // What a screen reader hears, from Chromium's own tree: Playwright's ariaSnapshot and jsdom compute
@@ -129,10 +123,10 @@ test('the student picker rows are named without stray spaces', async ({
   test.skip(browserName !== 'chromium', 'the accessibility tree is read over CDP');
   await signUp(page, MEMBER_SUBJECT, '작성자');
   const empty = await createTactic(context, page, {
-    document: { schemaVersion: 1, parties: [] },
+    document: { schemaVersion: 2, parties: [] },
   });
   await openEditor(page, empty);
-  const compose = page.getByRole('dialog', { name: '파티1 편성' });
+  const compose = page.locator('.party-panel:not([hidden])');
   await compose.getByRole('button', { name: 'EMPTY, 스트라이커 1번 빈 자리 고르기' }).click();
   const picker = addPanel(compose);
 

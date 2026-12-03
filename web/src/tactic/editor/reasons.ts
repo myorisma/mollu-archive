@@ -80,14 +80,7 @@ export function reasonText(reason: string): string {
 export type EditorField =
   | {
       area: 'cover';
-      field:
-        | 'title'
-        | 'description'
-        | 'originalAuthor'
-        | 'videoUrl'
-        | 'score'
-        | 'clearTimeMs'
-        | 'seasonId';
+      field: 'title' | 'description' | 'videoUrl' | 'score' | 'clearTime' | 'seasonId';
     }
   | { area: 'boss'; field: 'bossKey' | 'content' | 'terrain' | 'armorType' | 'difficulty' }
   /** The document as a whole: its size or version. */
@@ -122,10 +115,9 @@ export type EditorField =
 const COVER_FIELDS = new Set([
   'title',
   'description',
-  'originalAuthor',
   'videoUrl',
   'score',
-  'clearTimeMs',
+  'clearTime',
   'seasonId',
 ]);
 const BOSS_FIELDS = new Set(['bossKey', 'content', 'terrain', 'armorType', 'difficulty']);
@@ -166,7 +158,7 @@ function specPath(rest: readonly string[]): SpecPath | undefined {
 /**
  * The editor field that the server's pointer [path] points at (plan 4.5), in the content [sent]
  * that the refused save sent. The pointers start at the save body ("/tactic/document/parties/0/
- * members/1/studentId"); deeper parts go to the field they are in ("/startHp/value" is the start
+ * members/1/studentId"); deeper parts go to the field they are in ("/startHp/bars" is the start
  * health, "/blocks/0/target/studentId" the block's target). Null for a pointer the editor has no
  * field for, or that points past what [sent] has: the error panel lists it alone.
  */

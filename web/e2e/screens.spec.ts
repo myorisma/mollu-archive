@@ -167,6 +167,7 @@ async function eachPage(
 
 const VISITOR_SCREENS = [
   ['home', '/'],
+  ['raids', '/raids'],
   ['login', '/login'],
   ['signup', '/signup'],
   ['me', '/me'],
@@ -365,10 +366,13 @@ test("a member's screens", async ({ context }, testInfo) => {
     await eachPage(pages, async (page, variant) => {
       await page.goto('/');
       await waitForScreen(page, 'member');
-      await expect(
-        page.getByRole('region', { name: '보스별로 보기' }).getByRole('link').first(),
-      ).toBeVisible();
       await shoot(page, variant, 'member-home', testInfo);
+      // The list's 작성, a member's only (direction.md 5.9). Its count is a status, so the
+      // screen is ready once the count is there.
+      await page.goto('/tactics');
+      await expect(page.getByRole('main').getByRole('link', { name: '작성' })).toBeVisible();
+      await expect(page.locator('.list-count')).toHaveText(/개$/);
+      await shoot(page, variant, 'member-tactics', testInfo);
       await page.goto('/me');
       await waitForScreen(page, 'member');
       await shoot(page, variant, 'member-me', testInfo);
@@ -451,7 +455,7 @@ test("the editor's screens", async ({ context }, testInfo) => {
       await shoot(page, variant, 'member-my-tactics-empty', testInfo);
       await page.goto('/tactics/new');
       await waitForScreen(page, 'member');
-      await expect(page.getByRole('button', { name: '만들기' })).toBeVisible();
+      await expect(page.getByRole('button', { name: '파티 편성으로' })).toBeVisible();
       await shoot(page, variant, 'member-new-tactic', testInfo);
       await pickBoss(page, READ_BOSS.name);
       await shoot(page, variant, 'member-new-tactic-boss', testInfo);
@@ -462,7 +466,7 @@ test("the editor's screens", async ({ context }, testInfo) => {
     }
     const empty = await createTactic(context, first, {
       title: '',
-      document: { schemaVersion: 1, parties: [] },
+      document: { schemaVersion: 2, parties: [] },
     });
     const publicId = await createTactic(context, first, BUSY_TACTIC);
 
@@ -472,10 +476,12 @@ test("the editor's screens", async ({ context }, testInfo) => {
       await expect(page.locator('.mine-item')).toHaveCount(10);
       await shoot(page, variant, 'member-my-tactics', testInfo);
 
-      // The composition window of a tactic with no student: the window only.
+      // A tactic with no student: nothing opens by itself; the 학생 편성 panel from a slot.
       await openEditor(page, empty);
-      await expect(page.getByRole('dialog', { name: '파티1 편성' })).toBeVisible();
-      await shoot(page, variant, 'member-editor-compose', testInfo, false);
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await page.getByRole('button', { name: 'EMPTY, 스트라이커 1번 빈 자리 고르기' }).click();
+      await expect(page.getByRole('region', { name: '학생 편성' })).toBeVisible();
+      await shoot(page, variant, 'member-editor-add-panel', testInfo, false);
 
       await openEditor(page, publicId);
       await waitForScreen(page, 'member');

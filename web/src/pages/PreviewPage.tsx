@@ -59,7 +59,7 @@ export function PreviewPage({ channel }: { channel: string }) {
 }
 
 const NO_CONTENT = {
-  noChannel: '이 창은 편집기의 "미리보기" 단추로 엽니다. 편집기에서 열어 주세요.',
+  noChannel: '이 창은 편집기의 "미리보기" 버튼으로 엽니다. 편집기에서 열어 주세요.',
   closed: '편집기가 닫혔습니다. 편집기를 열고 "미리보기"를 다시 눌러 주세요.',
   noAnswer:
     '편집기에서 답이 없습니다. 편집기가 열려 있는지 확인하고 "미리보기"를 다시 눌러 주세요.',

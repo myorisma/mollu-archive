@@ -29,6 +29,7 @@ import {
   setMember,
   setMemberSpec,
   setMemo,
+  setPerfect,
   setSpec,
   setSpecValues,
   setStartHp,
@@ -52,9 +53,8 @@ function content(changes: Partial<TacticContent> = {}): TacticContent {
     difficulty: 'insane',
     seasonId: null,
     videoUrl: null,
-    originalAuthor: null,
     score: null,
-    clearTimeMs: null,
+    clearTime: null,
     document: structuredClone(EXAMPLE),
     ...changes,
   };
@@ -375,9 +375,9 @@ describe('members', () => {
   it('give the party a start health or none', () => {
     const none = setStartHp(content(), 0, null);
     expect('startHp' in firstParty(none)).toBe(false);
-    expect(firstParty(setStartHp(none, 0, { value: 12.5, unit: 'bar' })).startHp).toEqual({
-      value: 12.5,
-      unit: 'bar',
+    expect(firstParty(setStartHp(none, 0, { bars: 12.5, man: 1000 })).startHp).toEqual({
+      bars: 12.5,
+      man: 1000,
     });
   });
 });
@@ -415,7 +415,7 @@ describe('steps', () => {
 
   it('stop at the limit of a party', () => {
     let full = content({
-      document: { schemaVersion: 1, parties: [{ members: [], startSkills: [], steps: [] }] },
+      document: { schemaVersion: 2, parties: [{ members: [], startSkills: [], steps: [] }] },
     });
     for (let at = 0; at < TACTIC_LIMITS.STEPS_PER_PARTY; at += 1) full = addCard(full, 0, null);
     expect(addCard(full, 0, null)).toBe(full);
@@ -546,7 +546,7 @@ describe('the cover', () => {
 
   it('changes a field', () => {
     expect(setCover(content(), 'title', '새 제목').title).toBe('새 제목');
-    expect(setCover(content({ score: 10 }), 'score', null).score).toBeNull();
+    expect(setCover(content({ score: '4006+' }), 'score', null).score).toBeNull();
   });
 
   it('keeps a season that still fits', () => {
@@ -690,6 +690,33 @@ describe('a whole spec', () => {
     expect(special(setMemberSpec(before, 0, 'special1', { level: 1 })).spec).toEqual({ level: 1 });
     expect('spec' in firstParty(setMemberSpec(before, 0, 'striker1', {})).members[0]).toBe(false);
     expect('spec' in firstParty(setMemberSpec(before, 0, 'striker1', null)).members[0]).toBe(false);
+  });
+});
+
+// direction.md 27, spec 6.3 `perfect`.
+describe('퍼펙트 적용', () => {
+  const special = (edited: TacticContent) => firstParty(edited).members[1];
+
+  it('writes the 퍼펙트 values and marks the member, off keeps the values', () => {
+    const on = setPerfect(content(), 0, 'special1', true, false);
+    expect(special(on).perfect).toBe(true);
+    expect(special(on).spec).toMatchObject({ level: 90, star: 5, weaponStar: 4, weaponLevel: 60 });
+    expect(special(on).spec).not.toHaveProperty('uniqueItemTier');
+    expect(special(setPerfect(content(), 0, 'special1', true, true)).spec?.uniqueItemTier).toBe(2);
+
+    const off = setPerfect(on, 0, 'special1', false, false);
+    expect('perfect' in special(off)).toBe(false);
+    expect(special(off).spec).toEqual(special(on).spec);
+    // Off on a member that is not on changes nothing; the same content comes back.
+    const before = content();
+    expect(setPerfect(before, 0, 'special1', false, false)).toBe(before);
+    expect(setPerfect(before, 0, 'striker2', true, true)).toBe(before);
+  });
+
+  it('keeps the mark through a form switch and loses it with the student', () => {
+    const on = setPerfect(content(), 0, 'special1', true, false);
+    expect(special(switchForm(on, 0, 'special1', 20002)).perfect).toBe(true);
+    expect('perfect' in special(setMember(on, 0, 'special1', 20003))).toBe(false);
   });
 });
 

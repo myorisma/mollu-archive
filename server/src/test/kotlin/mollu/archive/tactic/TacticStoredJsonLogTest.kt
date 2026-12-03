@@ -199,7 +199,7 @@ class TacticStoredJsonLogTest : GoogleLoginTest() {
         /** Fails at the first member's slot, a code nobody wrote; the steps read (jsonb puts them first). */
         val SLOT_DOCUMENT =
             """
-            {"schemaVersion":1,"parties":[{"members":[{"slot":"$SLOT_MARKER","studentId":10001,"assist":false}],
+            {"schemaVersion":2,"parties":[{"members":[{"slot":"$SLOT_MARKER","studentId":10001,"assist":false}],
              "startSkills":[],"steps":[{"kind":"card","id":"s1","timing":{"type":"none"},"blocks":[],
              "memo":"$MEMO_MARKER"}]}]}
             """.trimIndent()
@@ -207,7 +207,7 @@ class TacticStoredJsonLogTest : GoogleLoginTest() {
         /** A valid save of an empty document: the stored one fails when the row is loaded, first. */
         const val SAVE_BODY =
             """{"revision":0,"tactic":{"title":"","description":"","bossKey":"alpha","content":"total_assault",""" +
-                """"terrain":"outdoor","armorType":"heavy","difficulty":"insane","document":{"schemaVersion":1,""" +
+                """"terrain":"outdoor","armorType":"heavy","difficulty":"insane","document":{"schemaVersion":2,""" +
                 """"parties":[]}}}"""
 
         /** Where [BROKEN_DOCUMENT] fails: the unknown name is masked. */
@@ -215,7 +215,7 @@ class TacticStoredJsonLogTest : GoogleLoginTest() {
 
         val BROKEN_DOCUMENT =
             """
-            {"schemaVersion":1,"parties":[{"members":[{"slot":"striker1","studentId":10001,"assist":false}],
+            {"schemaVersion":2,"parties":[{"members":[{"slot":"striker1","studentId":10001,"assist":false}],
              "startSkills":[],"steps":[
               {"kind":"divider","id":"s1","label":"시작"},
               {"kind":"card","id":"s2","timing":{"type":"none"},"blocks":[],"memo":"$MEMO_MARKER",

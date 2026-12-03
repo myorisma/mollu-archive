@@ -122,7 +122,7 @@ describe('the move of a drop', () => {
   const content = (): TacticContent =>
     ({
       document: {
-        schemaVersion: 1,
+        schemaVersion: 2,
         parties: [{ members: [], startSkills: [], steps: structuredClone(STEPS) }],
       },
     }) as unknown as TacticContent;

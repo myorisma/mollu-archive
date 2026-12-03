@@ -122,7 +122,7 @@ test('a visitor reads a link-shared tactic', async ({ page }) => {
   const facts = page.getByRole('region', { name: '택틱 정보' });
   await expect(facts.locator('dt')).toHaveText(['점수', '클리어 타임', '참고 영상', '고친 날']);
   await expect(facts.locator('dd')).toHaveText([
-    '41,235,120',
+    '4006+',
     '03:05.250',
     // The link and, for a YouTube address, step 11's player button beside it (direction.md 5.10).
     'youtube.com (새 탭에서 열림)여기서 재생',
@@ -141,15 +141,15 @@ test('a visitor reads a link-shared tactic', async ({ page }) => {
   await expect(specials.locator('.fcard-label')).toHaveText([student(20001).name]);
   await expect(specials.getByRole('img', { name: '조력자' })).toBeVisible();
   await expect(panel.getByRole('button', { name: /빼기$/ })).toHaveCount(0);
-  // The "선택된 스킬 카드" row, not dragged here.
-  const skills = panel.getByRole('list', { name: '선택된 스킬 카드 · 2/5' });
+  // The "시작 스킬 순서" row, not dragged here.
+  const skills = panel.getByRole('list', { name: '시작 스킬 순서 · 2/5' });
   await expect(skills.locator('.visually-hidden')).toHaveText([
     `1번 ${student(10001).name}`,
     `2번 ${student(20001).name}`,
     ...Array(3).fill('시작 스킬 빈 자리'),
   ]);
   await expect(skills.locator('[aria-roledescription], button')).toHaveCount(0);
-  await expect(panel.locator('.start-hp')).toHaveText('시작 체력 6,000만');
+  await expect(panel.locator('.start-hp')).toHaveText('시작 체력 111줄/1000만');
 
   await expect(panel.locator('li.tactic-card')).toHaveCount(3);
   // Each band's name holds the letters it shows (WCAG 2.5.3), said once.
@@ -204,9 +204,8 @@ async function saveExampleThroughApi(context: BrowserContext, page: Page): Promi
         description: '',
         seasonId: null,
         videoUrl: null,
-        originalAuthor: null,
         score: null,
-        clearTimeMs: null,
+        clearTime: null,
         document: JSON.parse(EXAMPLE_DOCUMENT),
       },
     },
@@ -619,7 +618,7 @@ test("the read screen draws step 8's timings, arrows and form numbers", async ({
   await expect(ex.locator('.block-spoken')).toHaveText(`EX ${student(10004).name} 폼 1`);
 
   // The five start skills in the row, the three in hand glowing yellow and the rest sky.
-  const skills = panel.getByRole('list', { name: '선택된 스킬 카드 · 5/5' });
+  const skills = panel.getByRole('list', { name: '시작 스킬 순서 · 5/5' });
   await expect(skills.locator('.visually-hidden')).toHaveText([
     `1번 ${student(10004).name} 폼 1`,
     `2번 ${student(10001).name}`,

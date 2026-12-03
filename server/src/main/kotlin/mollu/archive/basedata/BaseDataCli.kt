@@ -1,6 +1,8 @@
 package mollu.archive.basedata
 
 import mollu.archive.MolluArchiveApplication
+import mollu.archive.assets.ClassImageUpload
+import mollu.archive.assets.UiIconKind
 import mollu.archive.basedata.images.BossBannerFiller
 import mollu.archive.basedata.images.ClassImageFiller
 import mollu.archive.basedata.images.StudentArtCopier
@@ -34,6 +36,12 @@ enum class BaseDataCommand(
      * (step 11d, spec 11.1). Sends no request.
      */
     FILL_CLASS_IMAGES("fill-class-images"),
+
+    /**
+     * Records the game UI pictures of the formation card and the undo buttons that a person uploaded
+     * from a local folder into `ui_icons` (spec 11.1, direction.md 27). Sends no request.
+     */
+    FILL_UI_SPRITES("fill-ui-sprites"),
 
     /**
      * Records the boss banners that a person uploaded from a local folder into `bosses` (step
@@ -88,6 +96,13 @@ object BaseDataCli {
 
                 BaseDataCommand.FILL_CLASS_IMAGES -> {
                     it.getBean(ClassImageFiller::class.java).run().exitCode
+                }
+
+                BaseDataCommand.FILL_UI_SPRITES -> {
+                    it
+                        .getBean(ClassImageFiller::class.java)
+                        .run(pictures = ClassImageUpload.SPRITES, kind = UiIconKind.SPRITE)
+                        .exitCode
                 }
 
                 BaseDataCommand.FILL_BOSS_BANNERS -> {

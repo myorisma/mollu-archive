@@ -9,11 +9,11 @@ import {
   SMALL_DOCUMENT,
   type TacticFields,
 } from './editor';
-import { READ_BOSS, readPath } from './tactics';
+import { READ_BOSS } from './tactics';
 import { applyDarkTheme } from './theme-attribute';
 
 // Step 11's list screens in the browser (plan step 11; direction.md 5.1a, 5.7, 5.9): the
-// home's newest public tactics and bosses, the list with its conditions in the address, and the
+// home's short guide, the list with its conditions in the address and its 작성, and the
 // bookmark screen. Each test makes its own public tactics as its member, which resetAccounts()
 // takes away with them; the seeded tactics are link-shared and not in the list.
 
@@ -41,7 +41,7 @@ const SECOND_FIELDS = {
   title: SECOND,
   difficulty: 'hardcore',
   document: {
-    schemaVersion: 1,
+    schemaVersion: 2,
     parties: [
       {
         members: [
@@ -106,42 +106,46 @@ async function pressByKeyboard(page: Page, button: Locator): Promise<void> {
   await page.keyboard.press('Enter');
 }
 
-test('the home shows the newest public tactics, the way to write and the bosses', async ({
+test('writing starts from the 작성 of the list, for a member only; the home is a short guide', async ({
   page,
-  context,
   browser,
 }) => {
   await signUp(page, MEMBER_SUBJECT, '작성자');
-  const [first] = await twoPublic(context, page);
-  await createTactic(context, page, { title: '비공개 택틱' });
 
+  // The home (direction.md 5.7): its guide alone, with no way to write and no tactics.
   await page.goto('/');
-  const recent = page.getByRole('region', { name: '최근 공개 택틱' });
-  // Newest first; the private one is not there.
-  await expect(recent.getByRole('heading', { level: 3 })).toHaveText([SECOND, FIRST]);
-  await expect(recent.getByRole('link', { name: FIRST })).toHaveAttribute('href', readPath(first));
-  await expect(page.getByRole('link', { name: '택틱 쓰기' })).toHaveAttribute(
-    'href',
-    '/tactics/new',
-  );
-  await expect(page.getByTestId('health')).toHaveCount(0);
-  const boss = page
-    .getByRole('region', { name: '보스별로 보기' })
-    .getByRole('link', { name: READ_BOSS.name });
-  await expect(boss).toHaveAttribute('href', `/tactics?boss=${READ_BOSS.key}`);
-  await boss.click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('택틱 목록');
-  await expect(page.getByRole('combobox', { name: '보스' })).toContainText(READ_BOSS.name);
-  await expectTitles(page, [SECOND, FIRST]);
+  const home = page.getByRole('main');
+  await expect(home.getByRole('heading', { level: 1 })).toHaveText('몰루 아카이브');
+  await expect(home.getByText(/비공식 팬 사이트입니다/)).toBeVisible();
+  await expect(home.getByRole('link')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: '최근 공개 택틱' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: '택틱 쓰기' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: '새 택틱' })).toHaveCount(0);
 
-  // A visitor is not offered "택틱 쓰기", nor "새 택틱" and 내 집무실, only the list (5.1a).
+  // The sidebar's 택틱 leads to the list, whose 작성 leads to the 보스 정보 screen (5.9).
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.locator('nav.sidebar').getByRole('link', { name: '택틱', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('택틱 목록');
+  const write = page.getByRole('main').getByRole('link', { name: '작성' });
+  await expect(write).toHaveAttribute('href', '/tactics/new');
+  // On the h1's line, at its end.
+  const [heading, button] = await Promise.all([
+    page.getByRole('heading', { level: 1 }).boundingBox(),
+    write.boundingBox(),
+  ]);
+  if (!heading || !button) throw new Error('the header row is not drawn');
+  expect(button.x).toBeGreaterThan(heading.x + heading.width);
+  expect(button.height).toBeGreaterThanOrEqual(44);
+  await write.click();
+  await expect(page).toHaveURL('/tactics/new');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+
+  // A visitor sees the list but no 작성, nor 내 집무실 (5.1a, 5.9).
   const visitor = await browser.newPage();
-  await visitor.goto('/');
+  await visitor.goto('/tactics');
   await expect(visitor.getByRole('link', { name: '로그인' }).first()).toBeVisible();
-  await expect(visitor.getByRole('link', { name: '택틱 쓰기' })).toHaveCount(0);
-  await expect(
-    visitor.getByRole('main').getByRole('link', { name: '택틱 목록 보기' }),
-  ).toHaveAttribute('href', '/tactics');
+  await expect(visitor.getByRole('heading', { level: 1 })).toHaveText('택틱 목록');
+  await expect(visitor.getByRole('link', { name: '작성' })).toHaveCount(0);
   for (const name of ['새 택틱', '내 택틱', '북마크', '내 정보']) {
     await expect(visitor.getByRole('link', { name, exact: true })).toHaveCount(0);
   }
@@ -335,15 +339,19 @@ test('a visitor has the list in the sidebar and is asked to log in for the bookm
   ).toBeVisible();
   await expect(main.getByRole('link', { name: '로그인' })).toHaveAttribute('href', '/login');
   const sidebar = page.locator('nav.sidebar');
-  await expect(sidebar.getByRole('link', { name: '택틱 목록' })).toHaveAttribute(
+  await expect(sidebar.getByRole('link', { name: '택틱', exact: true })).toHaveAttribute(
     'href',
     '/tactics',
+  );
+  await expect(sidebar.getByRole('link', { name: '총력전·대결전' })).toHaveAttribute(
+    'href',
+    '/raids',
   );
   await expect(sidebar.getByRole('link', { name: '북마크' })).toHaveCount(0);
   await expectFits(page, 1280, 'the bookmarks of a visitor');
 });
 
-test('the home, the list and the bookmarks fit 1280, 1024 and 390px in both themes', async ({
+test('the home, the 총력전·대결전 screen, the list and the bookmarks fit 1280, 1024 and 390px in both themes', async ({
   page,
   context,
 }) => {
@@ -363,10 +371,14 @@ test('the home, the list and the bookmarks fit 1280, 1024 and 390px in both them
       await each.setViewportSize({ width, height: 900 });
 
       await each.goto('/');
-      await expect(each.locator('.summary-list .summary-card')).toHaveCount(2);
-      await expect(each.locator('.boss-links a').first()).toBeVisible();
+      await expect(each.locator('.home-notice')).toBeVisible();
       await expectFits(each, width, `the home, ${at}`);
       await shot(each, `${theme}-home-${width}`);
+
+      await each.goto('/raids');
+      await expect(each.getByRole('heading', { level: 1 })).toHaveText('총력전·대결전');
+      await expectFits(each, width, `the 총력전·대결전 screen, ${at}`);
+      await shot(each, `${theme}-raids-${width}`);
 
       await each.goto(`/tactics?boss=${READ_BOSS.key}&include=20001&sort=likes`);
       await expectTitles(each, [FIRST]);

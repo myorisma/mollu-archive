@@ -213,10 +213,10 @@ async function seedReadData(client: pg.Client): Promise<void> {
     await client.query(
       `insert into ${table('tactics')}
          (public_id, author_id, title, description, boss_key, content, terrain, armor_type,
-          difficulty, visibility, is_fork, video_url, original_author, score, clear_time_ms,
+          difficulty, visibility, is_fork, video_url, score, clear_time,
           document, document_schema_version, revision, created_at, updated_at, published_at)
-       values ($1, $2, $3, $4, $5, 'total_assault', $6, $7, 'insane', 'link', false, $8, $9,
-         $10, $11, $12::jsonb, 1, 0, $13, $13, $13)`,
+       values ($1, $2, $3, $4, $5, 'total_assault', $6, $7, 'insane', 'link', false, $8,
+         $9, $10, $11::jsonb, 2, 0, $12, $12, $12)`,
       [
         tactic.publicId,
         author.rows[0].id,
@@ -226,9 +226,8 @@ async function seedReadData(client: pg.Client): Promise<void> {
         READ_BOSS.terrain,
         READ_BOSS.armorType,
         tactic.videoUrl,
-        tactic.originalAuthor,
         tactic.score,
-        tactic.clearTimeMs,
+        tactic.clearTime,
         tactic.document,
         SEEDED_AT,
       ],

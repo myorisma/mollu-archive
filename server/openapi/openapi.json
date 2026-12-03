@@ -1495,6 +1495,20 @@
         },
         "required" : [ "kind" ]
       },
+      "CardIcons" : {
+        "type" : "object",
+        "properties" : {
+          "assist" : {
+            "type" : [ "string", "null" ]
+          },
+          "digits" : {
+            "type" : [ "string", "null" ]
+          },
+          "roleTab" : {
+            "type" : [ "string", "null" ]
+          }
+        }
+      },
       "CardStep" : {
         "type" : "object",
         "properties" : {
@@ -1529,6 +1543,14 @@
           }
         },
         "required" : [ "visibility" ]
+      },
+      "CommonIcons" : {
+        "type" : "object",
+        "properties" : {
+          "undo" : {
+            "type" : [ "string", "null" ]
+          }
+        }
       },
       "CopyBlock" : {
         "type" : "object",
@@ -1588,6 +1610,9 @@
           "terrain" : {
             "type" : "string",
             "enum" : [ "street", "outdoor", "indoor" ]
+          },
+          "title" : {
+            "type" : [ "string", "null" ]
           }
         },
         "required" : [ "armorType", "bossKey", "content", "difficulty", "terrain" ]
@@ -1772,6 +1797,12 @@
       "IconsResponse" : {
         "type" : "object",
         "properties" : {
+          "card" : {
+            "$ref" : "#/components/schemas/CardIcons"
+          },
+          "common" : {
+            "$ref" : "#/components/schemas/CommonIcons"
+          },
           "role" : {
             "$ref" : "#/components/schemas/RoleIcons"
           },
@@ -1781,6 +1812,9 @@
           "startSkill" : {
             "$ref" : "#/components/schemas/StartSkillIcons"
           },
+          "tacticRole" : {
+            "$ref" : "#/components/schemas/TacticRoleIcons"
+          },
           "terrain" : {
             "$ref" : "#/components/schemas/TerrainIcons"
           },
@@ -1788,7 +1822,7 @@
             "$ref" : "#/components/schemas/TypeIcons"
           }
         },
-        "required" : [ "role", "spec", "startSkill", "terrain", "type" ]
+        "required" : [ "card", "common", "role", "spec", "startSkill", "tacticRole", "terrain", "type" ]
       },
       "IdentityResponse" : {
         "type" : "object",
@@ -1855,6 +1889,9 @@
         "properties" : {
           "assist" : {
             "type" : "boolean"
+          },
+          "perfect" : {
+            "type" : [ "boolean", "null" ]
           },
           "slot" : {
             "type" : "string",
@@ -2328,15 +2365,13 @@
       "StartHp" : {
         "type" : "object",
         "properties" : {
-          "unit" : {
-            "type" : "string",
-            "enum" : [ "man", "bar" ]
+          "bars" : {
+            "type" : [ "number", "null" ]
           },
-          "value" : {
-            "type" : "number"
+          "man" : {
+            "type" : [ "number", "null" ]
           }
-        },
-        "required" : [ "unit", "value" ]
+        }
       },
       "StartSkillIcons" : {
         "type" : "object",
@@ -2521,9 +2556,8 @@
           "bossKey" : {
             "type" : "string"
           },
-          "clearTimeMs" : {
-            "type" : [ "integer", "null" ],
-            "format" : "int32"
+          "clearTime" : {
+            "type" : [ "string", "null" ]
           },
           "content" : {
             "type" : "string",
@@ -2539,12 +2573,8 @@
           "document" : {
             "$ref" : "#/components/schemas/TacticDocument"
           },
-          "originalAuthor" : {
-            "type" : [ "string", "null" ]
-          },
           "score" : {
-            "type" : [ "integer", "null" ],
-            "format" : "int64"
+            "type" : [ "string", "null" ]
           },
           "seasonId" : {
             "type" : [ "integer", "null" ],
@@ -2908,6 +2938,26 @@
           }
         },
         "required" : [ "author", "bookmarked", "boss", "createdAt", "exTags", "gimmicks", "hidden", "isFork", "likeCount", "liked", "mine", "publicId", "students", "tactic", "updatedAt", "visibility" ]
+      },
+      "TacticRoleIcons" : {
+        "type" : "object",
+        "properties" : {
+          "dealer" : {
+            "type" : [ "string", "null" ]
+          },
+          "healer" : {
+            "type" : [ "string", "null" ]
+          },
+          "supporter" : {
+            "type" : [ "string", "null" ]
+          },
+          "tanker" : {
+            "type" : [ "string", "null" ]
+          },
+          "vehicle" : {
+            "type" : [ "string", "null" ]
+          }
+        }
       },
       "TacticSeason" : {
         "type" : "object",

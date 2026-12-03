@@ -163,7 +163,7 @@ describe('PreviewPage', () => {
     await deliver();
 
     expect(screen.getByRole('status').textContent).toBe(
-      '이 창은 편집기의 "미리보기" 단추로 엽니다. 편집기에서 열어 주세요.',
+      '이 창은 편집기의 "미리보기" 버튼으로 엽니다. 편집기에서 열어 주세요.',
     );
     expect(document.title).toBe('미리보기 · 몰루 아카이브');
     expect(server.sent).toEqual([]);

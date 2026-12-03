@@ -94,11 +94,25 @@ async function makeOnNewScreen(page: Page, videoUrl?: string): Promise<string> {
   await pick('지형', '시가지');
   await pick('난이도', '인세인');
   if (videoUrl) await page.getByRole('textbox', { name: /참고 영상/ }).fill(videoUrl);
-  await page.getByRole('button', { name: '만들기' }).click();
+  await page.getByRole('button', { name: '파티 편성으로' }).click();
   await expect(titleBox(page)).toBeVisible();
   const match = /^\/tactics\/([A-Za-z0-9_-]{22})\/edit$/.exec(new URL(page.url()).pathname);
   if (!match) throw new Error(`not an editor address: ${page.url()}`);
   return match[1];
+}
+
+/**
+ * The one way into writing (direction.md 5.9): the sidebar's 택틱, then the list's 작성, which
+ * opens the 보스 정보 screen.
+ */
+async function startWriting(page: Page): Promise<void> {
+  await page
+    .getByRole('navigation', { name: '사이트' })
+    .getByRole('link', { name: '택틱', exact: true })
+    .click();
+  await expect(page).toHaveURL('/tactics');
+  await page.getByRole('main').getByRole('link', { name: '작성' }).click();
+  await expect(page).toHaveURL('/tactics/new');
 }
 
 // Test 12: a tactic written from nothing, saved, read, edited again and deleted. It also takes
@@ -107,15 +121,14 @@ async function makeOnNewScreen(page: Page, videoUrl?: string): Promise<string> {
 test('a tactic is written, saved, read, edited again and deleted', async ({ page }) => {
   test.setTimeout(90_000);
   await signUp(page, MEMBER_SUBJECT, '작성자');
-  await page
-    .getByRole('navigation', { name: '사이트' })
-    .getByRole('link', { name: '새 택틱' })
-    .click();
+  await startWriting(page);
   const publicId = await makeOnNewScreen(page, 'https://www.youtube.com/watch?v=e2e-written');
 
-  // The composition window of the first party opens by itself: the tactic has no student.
-  const compose = page.getByRole('dialog', { name: '파티1 편성' });
-  await expect(compose).toBeVisible();
+  // Nothing opens by itself, though the tactic has no student (direction.md 27): the party board.
+  const compose = page.locator('.party-panel:not([hidden])');
+  await expect(compose.getByRole('button', { name: '시작 스킬 고르기' })).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(addPanel(page)).toHaveCount(0);
 
   const firstSlot = compose.getByRole('button', { name: 'EMPTY, 스트라이커 1번 빈 자리 고르기' });
   await firstSlot.click();
@@ -124,11 +137,10 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
   await expect(pickerSearch(picker)).toBeFocused();
   await expect(picker.getByRole('option')).toHaveCount(0);
   // Esc closes it and gives the focus back to the slot, in WebKit too, where the click did not
-  // focus it; the composition window stays.
+  // focus it.
   await page.keyboard.press('Escape');
   await expect(picker).toHaveCount(0);
   await expect(firstSlot).toBeFocused();
-  await expect(compose).toBeVisible();
   await firstSlot.click();
   // Without an image the row is the name alone: no image element, broken or not.
   const namedRow = await findStudent(picker, NAMED);
@@ -168,8 +180,6 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
   }
   await startToggle.click();
   await expect(compose.getByRole('button', { name: `${DRAWN} 빼기` })).toBeVisible();
-  await compose.getByRole('button', { name: '다 넣었습니다' }).click();
-  await expect(compose).toHaveCount(0);
 
   // A card: its timing, three blocks, a target and a memo.
   await page.getByRole('button', { name: '+ 카드 더하기' }).click();
@@ -198,7 +208,7 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
   await titleBox(page).fill('브라우저에서 쓴 택틱');
   await page.locator('details.cover > summary').click();
   await page.getByRole('textbox', { name: '설명' }).fill('끝까지 브라우저에서 썼습니다.');
-  await page.getByRole('textbox', { name: '점수' }).fill('41235120');
+  await page.getByRole('textbox', { name: '점수' }).fill('4006+');
   await page.getByRole('textbox', { name: '클리어 타임' }).fill('03:05.250');
   await save(page);
 
@@ -213,7 +223,7 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
   await expect(page.locator('.read-meta')).toContainText(READ_BOSS.name);
   await expect(page.locator('.read-byline')).toHaveText('글쓴이 작성자 선생님');
   const facts = page.getByRole('region', { name: '택틱 정보' });
-  await expect(facts.locator('dd')).toContainText(['41,235,120', '03:05.250', 'youtube.com']);
+  await expect(facts.locator('dd')).toContainText(['4006+', '03:05.250', 'youtube.com']);
   await expect(facts.locator('p.read-description')).toHaveText('끝까지 브라우저에서 썼습니다.');
   const panel = page.getByRole('tabpanel');
   const strikers = panel.getByRole('list', { name: '스트라이커' }).getByRole('listitem');
@@ -472,11 +482,13 @@ test('the window title, the fold and the preview line up', async ({ page, contex
   // A field beside one with a hint keeps its input's own height.
   await page.locator('details.cover > summary').click();
   const cover = page.locator('details.cover');
-  for (const name of ['참고 영상', '원작자', '점수', '클리어 타임', '시즌']) {
+  for (const name of ['참고 영상', '점수', '클리어 타임']) {
     const field = cover.getByLabel(name, { exact: true });
     // Firefox gives 43.99997.
     expect((await boxOf(field)).height, name).toBeCloseTo(44, 1);
   }
+  // The season picker is the boss picker's box at the row height of its own (direction.md 27).
+  expect((await boxOf(cover.getByRole('combobox', { name: '시즌' }))).height).toBeCloseTo(56, 0);
 
   // The preview's notice is as wide as what it stands over.
   const preview = await openPreview(page);
@@ -508,19 +520,27 @@ const leaveByScript = (page: Page, how: 'reload' | 'back') => () =>
 // move inside one page load is the router's (`useBlocker`, the site's own window); a link of the
 // sidebar, the header or the footer, a reload, and back to another page load are the browser's
 // (`beforeunload`).
+test('the 보스 정보 screen saves the tactic under the typed name', async ({ page }) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  await startWriting(page);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('택틱');
+  await expect(page.getByRole('heading', { level: 2, name: '보스 정보' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: '보스' })).toContainText('보스 선택');
+  const create = page.getByRole('button', { name: '파티 편성으로' });
+  await expect(create).toHaveAccessibleDescription(/택틱이 비공개로 바로 저장됩니다/);
+
+  await page.getByRole('textbox', { name: /택틱 이름/ }).fill('비나 4006+ 택틱');
+  const publicId = await makeOnNewScreen(page);
+  await expect(titleBox(page)).toHaveValue('비나 4006+ 택틱');
+  expect((await storedTactic(publicId)).title).toBe('비나 4006+ 택틱');
+});
+
 test('leaving with edits not saved asks first', async ({ page }) => {
   test.setTimeout(90_000);
   await signUp(page, MEMBER_SUBJECT, '작성자');
-  await page
-    .getByRole('navigation', { name: '사이트' })
-    .getByRole('link', { name: '새 택틱' })
-    .click();
+  await startWriting(page);
   const publicId = await makeOnNewScreen(page);
   const editor = editPath(publicId);
-  await page
-    .getByRole('dialog', { name: '파티1 편성' })
-    .getByRole('button', { name: '다 넣었습니다' })
-    .click();
   await titleBox(page).fill('나가기 전 편집');
   await expect(page.getByText('저장하지 않은 편집이 있습니다')).toBeVisible();
 
@@ -563,23 +583,20 @@ test('leaving with edits not saved asks first', async ({ page }) => {
     await expect(appQuestion, `no site window for ${what}`).toHaveCount(0);
   }
 
-  // Leaving by the site's window goes; the edit is in the draft, not in the saved tactic.
+  // Leaving by the site's window goes; the edit is in the draft, and the saved tactic keeps the name
+  // it was made with, after its boss.
   await leaveByScript(page, 'back')();
   await expect(appQuestion).toContainText(/임시저장본\(\d\d:\d\d\)은 남아/);
   await appQuestion.getByRole('button', { name: '떠나기' }).click();
   await expect(page).toHaveURL('/tactics/new');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('새 택틱');
-  expect((await storedTactic(publicId)).title).toBe('');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('택틱');
+  expect((await storedTactic(publicId)).title).toBe('시험 보스 택틱');
 
   // An editor opened by its address opens the draft: there are edits not saved, and back goes to
   // another page load, so the browser asks.
   await page.goto('/me');
   await openEditor(page, publicId);
   await expect(titleBox(page)).toHaveValue('나가기 전 편집');
-  await page
-    .getByRole('dialog', { name: '파티1 편성' })
-    .getByRole('button', { name: '다 넣었습니다' })
-    .click();
   await titleBox(page).focus();
   await page.keyboard.press('End');
   await page.keyboard.type('!');
@@ -597,10 +614,6 @@ test('leaving with edits not saved asks first', async ({ page }) => {
   await expect(titleBox(page)).toHaveValue('나가기 전 편집!');
 
   // Once saved, nothing asks.
-  await page
-    .getByRole('dialog', { name: '파티1 편성' })
-    .getByRole('button', { name: '다 넣었습니다' })
-    .click();
   await titleBox(page).fill('저장한 편집');
   await save(page);
   browserAsked.length = 0;
@@ -722,7 +735,7 @@ for (const theme of ['light', 'dark'] as const) {
     for (const width of widths) await expectFits(page, width, 'my tactics');
 
     await page.goto('/tactics/new');
-    await expect(page.getByRole('button', { name: '만들기' })).toBeVisible();
+    await expect(page.getByRole('button', { name: '파티 편성으로' })).toBeVisible();
     await pickBoss(page, READ_BOSS.name);
     await opensIn(page);
     for (const width of widths) await expectFits(page, width, 'new tactic');

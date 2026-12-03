@@ -34,11 +34,10 @@ const MEMBER_NAME = '시험회원';
 
 /** What the open menu holds, one a line: group names, links, the name and logout (5.1a). */
 const ITEMS: Record<Who, string[]> = {
-  visitor: ['택틱', '택틱 목록', '로그인'],
+  visitor: ['총력전·대결전', '택틱', '로그인'],
   member: [
+    '총력전·대결전',
     '택틱',
-    '택틱 목록',
-    '새 택틱',
     '내 집무실',
     '내 택틱',
     '북마크',
@@ -49,7 +48,7 @@ const ITEMS: Record<Who, string[]> = {
 };
 
 /** Of [ITEMS], what is text and not a target. */
-const TEXT_ONLY = ['택틱', '내 집무실', `${MEMBER_NAME} 선생님`];
+const TEXT_ONLY = ['내 집무실', `${MEMBER_NAME} 선생님`];
 
 /** The rows of the folded menu. */
 const ROWS = '.site-nav-label, a, .account-name, button';
@@ -196,7 +195,7 @@ async function checkHeader(
   });
   for (const [index, item] of items.entries()) {
     // A group's name is a small label, not a row to press.
-    if (!['택틱', '내 집무실'].includes(item.text ?? '')) {
+    if (item.text !== '내 집무실') {
       expect(item.height, `${at}: ${item.text}`).toBeGreaterThanOrEqual(44);
     }
     expect(Math.abs(item.textLeft - frameLeft), `${at}: ${item.text}`).toBeLessThanOrEqual(1);
@@ -266,11 +265,16 @@ test('the keyboard opens the menu, reaches its item and closes it again', async 
   // Closed, the menu's item is not a stop: the next one is the page's.
   await page.keyboard.press('Enter');
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  // The visitor's item first (5.1a), then the account's.
+  // The visitor's items first (5.1a), then the account's.
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('banner').getByRole('link', { name: '택틱 목록' })).toBeFocused();
+  await expect(page.getByRole('banner').getByRole('link', { name: '총력전·대결전' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(
+    page.getByRole('banner').getByRole('link', { name: '택틱', exact: true }),
+  ).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(menu.getByRole('link', { name: '로그인' })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Space');
@@ -377,7 +381,7 @@ test("a member's phone header, and a failed logout leaves the menu open", async 
     const { header, toggle, menu } = parts(page);
     await toggle.click();
     // The items are in the folded menu, and each is read once: the sidebar's copy is not shown.
-    for (const name of ['택틱 목록', '새 택틱', '내 택틱', '북마크', '내 정보']) {
+    for (const name of ['총력전·대결전', '택틱', '내 택틱', '북마크', '내 정보']) {
       await expect(page.getByRole('link', { name, exact: true }), name).toHaveCount(1);
     }
     await expect(page.getByRole('navigation', { name: '사이트' })).toHaveCount(1);

@@ -103,10 +103,9 @@ export function stillRefused(error: FieldError, sent: TacticContent, now: Tactic
 const COVER_NAMES: Record<Extract<EditorField, { area: 'cover' }>['field'], string> = {
   title: '제목',
   description: '설명',
-  originalAuthor: '원작자',
   videoUrl: '참고 영상',
   score: '점수',
-  clearTimeMs: '클리어 타임',
+  clearTime: '클리어 타임',
   seasonId: '시즌',
 };
 

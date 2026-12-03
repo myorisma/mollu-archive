@@ -27,9 +27,12 @@ test('the icons api names every picture, and a picture is served as png', async 
       striker: `/images/${uiIconKey('class', 'striker')}`,
       special: `/images/${uiIconKey('class', 'special')}`,
     },
-    // No picture yet for the star, the weapon star and the start skill (plan 3.2b, 3.4b).
+    // The run uploads no card or undo picture (direction.md 27), and the start skill has none yet.
     spec: { star: null, weaponStar: null },
     startSkill: { button: null, frameHand: null, frameNext: null },
+    tacticRole: { dealer: null, tanker: null, healer: null, supporter: null, vehicle: null },
+    card: { roleTab: null, assist: null, digits: null },
+    common: { undo: null },
   });
 
   const picture = await request.get(`/images/${uiIconKey('terrain', 'street')}`);
@@ -61,6 +64,30 @@ test('the read screen draws the terrain, type and class pictures as masks', asyn
   await expect(panel.getByRole('img', { name: '스트라이커' })).toBeVisible();
   await expect(panel.getByRole('img', { name: '스페셜' })).toBeVisible();
   await expect(panel.getByRole('list', { name: '스트라이커' })).toBeVisible();
+});
+
+test('with no card pictures a formation card draws its CSS star, text digit, letters and "A" box', async ({
+  page,
+}) => {
+  await page.goto(readPath(READ_EXAMPLE_ID));
+  const panel = page.getByRole('tabpanel');
+  await expect(panel.locator('.fcard').first()).toBeVisible();
+
+  await expect(
+    panel.locator(
+      '.fcard-stars.has-sprite, .fcard-digit-img, .fcard-role.has-tab, .fcard-role-icon, .fcard-assist.is-sprite',
+    ),
+  ).toHaveCount(0);
+  // 5성, 전무 3성: the one star is the weapon's, with its digit in text.
+  const star = panel.locator('.fcard-star.is-weapon').first();
+  await expect(star.locator('.fcard-digit')).toHaveText('3');
+  await expect(star.locator('.fcard-digit')).toBeVisible();
+  const role = panel.locator('.fcard-role').first();
+  await expect(role).toHaveText(/^(딜|탱|힐|서|TS)$/);
+  await expect(role).toBeVisible();
+  const assist = panel.getByRole('img', { name: '조력자' });
+  await expect(assist).toHaveText('A');
+  await expect(assist).toBeVisible();
 });
 
 test('a picture whose file is gone gives way to the name', async ({ page }) => {

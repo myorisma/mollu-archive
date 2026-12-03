@@ -138,7 +138,7 @@
    * weights only, 500 for running text and 700 for everything else. Not --text-*, which would read
    * as the text color.
    */
-  --size-2xs: 0.75rem; /* 12px: only the names under faces and their name bubble, a chip name's variant in brackets, the form badge, my tactics' tags, the editor's small notes, the sidebar's group names and the video player's note (direction.md 3.3, 5.1a, 5.8, 5.10) */
+  --size-2xs: 0.75rem; /* 12px: only the names under faces and their name bubble, a chip name's variant in brackets, the form badge, my tactics' tags, the editor's small notes, the sidebar's group names and the rail's top-level items, and the video player's note (direction.md 3.3, 5.1a, 5.8, 5.10) */
   --size-xs: 0.875rem; /* 14px */
   --size-sm: 1rem; /* 16px */
   --size-md: 1.125rem; /* 18px */
@@ -948,11 +948,12 @@ input {
   list-style: none;
 }
 
-/* A card's size: 118 by 110 (direction.md 5.8). On a phone four fit in a line. */
+/* A card's size: 94 by 88, 80% of the first card (direction.md 5.8, 27 "편성 card at 80%"). On a
+   phone four fit in a line. */
 .fcard,
 .fcard-empty {
-  --fc-w: 7.375rem;
-  --fc-h: 6.875rem;
+  --fc-w: 5.9rem;
+  --fc-h: 5.5rem;
   --fc-band: #8a97a8;
   --fc-tint: #dbe9f5;
 }
@@ -1025,9 +1026,9 @@ input {
    sits; the frame's color shows under it as the band, about 10% of the card. */
 .fcard-win {
   position: absolute;
-  inset: 2px 2px calc(10% - 0.6px);
+  inset: 1.7cqw 1.7cqw calc(10% - 0.6px);
   overflow: hidden;
-  border-radius: 9px 8px 1px 12px;
+  border-radius: 7.6cqw 6.8cqw 0.85cqw 10.2cqw;
   background: var(--fc-tint);
 }
 
@@ -1121,12 +1122,12 @@ input {
   --digit: #6a3315;
 
   position: relative;
-  top: 2px;
+  top: 1.8cqh;
   z-index: 1;
   background: linear-gradient(var(--digit), color-mix(in srgb, var(--digit) 70%, #000000));
   background-clip: text;
   color: transparent;
-  font-size: var(--size-sm);
+  font-size: 16.8cqh;
   font-weight: 700;
   line-height: 1;
   filter: drop-shadow(1px 0 0 #ffffff) drop-shadow(-1px 0 0 #ffffff) drop-shadow(0 1px 0 #ffffff)
@@ -1155,16 +1156,29 @@ input {
   transform: skewX(10deg);
 }
 
-/* Top right: the assist's "A", a blue box with a white letter, 17.6% by 27% of the card. */
+/* A layer over the card, leaning and sized like it but not clipped, for what hangs over its edge. */
+.fcard-over {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  border: 1.5px solid transparent;
+  pointer-events: none;
+  transform: skewX(-10deg);
+  container-type: size;
+  forced-color-adjust: none;
+}
+
+/* Top right: the assist's "A", a blue box with a white letter, hung from the card: it pokes a
+   little above the card top (direction.md 27 "Hanging 조력자 badge"). */
 .fcard-assist {
   position: absolute;
-  top: 3px;
-  right: 7cqw;
+  top: -1.9cqh;
+  right: 11cqw;
   display: grid;
   place-items: center;
   box-sizing: border-box;
-  width: 17.6cqw;
-  height: 27cqh;
+  width: 20.4cqw;
+  height: 27.9cqh;
   border: 1.5px solid #e6f4ff;
   border-radius: var(--radius-s);
   background: linear-gradient(#5db4f6, #2a7ad6);
@@ -1174,6 +1188,91 @@ input {
   font-weight: 700;
   line-height: 1;
   transform: skewX(10deg);
+}
+
+/* The game UI pictures of the card (direction.md 27, from GET /icons into --icon). Each replaces the
+   CSS stand-in above only while its address is there and loads (FormationCard.tsx). The card keeps
+   its own colors in forced colors (forced-color-adjust: none on .fcard-card and .fcard-over), so the
+   pictures do too. */
+
+/* The star: the gold or sky sprite, upright, 24.8cqw by 25.5cqh at the bottom left. The CSS star's
+   two layers step aside. */
+.fcard-stars.has-sprite {
+  width: 24.8cqw;
+  height: 25.5cqh;
+}
+
+.fcard-star.is-sprite {
+  background: var(--icon) center / 100% 100% no-repeat;
+}
+
+.fcard-star.is-sprite::before,
+.fcard-star.is-sprite::after {
+  content: none;
+}
+
+/* The digit, cut from the digit sheet: the box is one cell (the sheet's cells are 4:5), and the
+   sheet is a mask 500% by 200% of it, so a percentage position (--digit-x, --digit-y from digitCell)
+   moves it by whole cells. Filled with the in-game number color, darker by 0.7 at the bottom. The
+   1px white edge is drop shadows on this wrapper: on the masked box itself the mask would cut it off. */
+.fcard-digit-img {
+  --digit: #6a3315;
+
+  position: relative;
+  top: 1cqh;
+  display: block;
+  height: 11.5cqh;
+  aspect-ratio: 4 / 5;
+  filter: drop-shadow(1px 0 0 #ffffff) drop-shadow(-1px 0 0 #ffffff) drop-shadow(0 1px 0 #ffffff)
+    drop-shadow(0 -1px 0 #ffffff);
+}
+
+.fcard-star.is-weapon .fcard-digit-img {
+  --digit: #284169;
+}
+
+.fcard-digit-glyph {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(var(--digit), color-mix(in srgb, var(--digit) 70%, #000000));
+  mask-image: var(--icon);
+  mask-position: var(--digit-x) var(--digit-y);
+  mask-repeat: no-repeat;
+  mask-size: 500% 200%;
+}
+
+/* The role tab: the game's tab shape as a white mask in the role box's place (stretched to the
+   box's 20.7% by 24.3%), with the role icon in #2d4664 at 72% of the tab. */
+.fcard-role.has-tab {
+  border-top-left-radius: 0;
+  background: none;
+}
+
+.fcard-role.has-tab::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #ffffff;
+  mask: var(--icon) center / 100% 100% no-repeat;
+}
+
+.fcard-role-icon {
+  position: relative;
+  width: 72%;
+  height: 72%;
+  background-color: #2d4664;
+  mask-image: var(--icon);
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+}
+
+/* The assist badge: the game's badge in the same place and size, not tinted. */
+.fcard-assist.is-sprite {
+  border: none;
+  border-radius: 0;
+  background: var(--icon) center / 100% 100% no-repeat;
+  box-shadow: none;
 }
 
 /* A small card of the selected skill row has a thinner rim. Its width is given: a size container
@@ -1373,7 +1472,7 @@ input {
     0 0 14px 5px rgb(61 169 245 / 0.55);
 }
 
-/* "선택된 스킬 카드" (plan 3.4b, 3.5): the band, the toggle at its left in the editor, then the row. */
+/* "시작 스킬 순서" (plan 3.4b, 3.5): the band, the toggle at its left in the editor, then the row. */
 .skill-area {
   display: grid;
   gap: var(--space-2);
@@ -1404,7 +1503,36 @@ input {
   transform: skewX(10deg);
 }
 
-/* The start-skill mode's square toggle: pressed in when on, the band then reads "고르는 중". */
+/* The editor's band takes the toggle's height, left-aligned: first the tag that points at the
+   toggle, then the label (direction.md 27 "시작 스킬 band and hint"). */
+.skill-band-row:has(> .skill-toggle) {
+  align-items: stretch;
+}
+
+.skill-toggle + .skill-band {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 2px 10px;
+  box-sizing: border-box;
+  min-height: 3rem;
+  padding-block: 4px;
+  padding-inline: 8px 16px;
+  text-align: start;
+}
+
+.skill-band-tag {
+  padding: 1px 6px;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-s);
+  font-size: var(--size-xs);
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+/* The start-skill mode's square toggle: pressed in when on, the band then reads "지정 중". */
 .skill-toggle {
   display: grid;
   flex: none;
@@ -1499,7 +1627,7 @@ input {
   transform: skewX(-10deg);
 }
 
-/* The editor's small cards are buttons; a dragged one leaves a faint place. */
+/* The editor's small cards are buttons (a press takes one out); a dragged one leaves a faint place. */
 .skill-card {
   display: block;
   padding: 0;
@@ -1509,15 +1637,11 @@ input {
   touch-action: manipulation;
 }
 
-.skill-card[aria-pressed="true"] {
-  translate: 0 -4px;
-}
-
 .skill-item.is-dragging {
   opacity: 0.4;
 }
 
-/* The cards' focus ring (and a lifted small card's) stands off the leaning card, never along its
+/* The cards' focus ring stands off the leaning card, never along its
    edge. */
 .fcard-hit:focus-visible,
 .skill-card:focus-visible {
@@ -1525,28 +1649,9 @@ input {
 }
 
 .fcard-hit:focus-visible + .fcard-card,
-.skill-card:focus-visible .fcard-card,
-.skill-card[aria-pressed="true"] .fcard-card {
+.skill-card:focus-visible .fcard-card {
   outline: 2px solid var(--focus);
   outline-offset: 3px;
-}
-
-/* The press-only way to move a lifted card (WCAG 2.5.7). */
-.skill-move {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-m);
-  background: var(--fog);
-}
-
-.skill-move-what {
-  margin-inline-end: auto;
-  color: var(--ink);
-  font-weight: 700;
 }
 
 /* The party's spoken line, seen too: what a card press did, and "되돌리기" after a removal. */
@@ -1563,7 +1668,7 @@ input {
 
   .fcard,
   .fcard-empty {
-    --fc-w: clamp(3.75rem, calc((100vw - 6.5rem) / 4), 7.375rem);
+    --fc-w: clamp(3.75rem, calc((100vw - 6.5rem) / 4), 5.9rem);
     --fc-h: calc(var(--fc-w) * 0.93);
   }
 
@@ -1576,7 +1681,6 @@ input {
     gap: 6px;
   }
 
-  .fcard-digit,
   .fcard-assist,
   .fcard-base,
   .fcard-noface,
@@ -1597,6 +1701,10 @@ input {
   .skill-toggle {
     width: 2.75rem;
     height: 2.75rem;
+  }
+
+  .skill-toggle + .skill-band {
+    min-height: 2.75rem;
   }
 }
 
@@ -2533,7 +2641,8 @@ a.primary-button:hover {
   gap: var(--space-1);
 }
 
-.field label {
+.field label,
+.field .field-label {
   color: var(--ink);
   font-size: var(--size-xs);
   font-weight: 700;
@@ -3050,6 +3159,11 @@ a.primary-button:hover {
   }
 }
 
+/* The pictures of the top-level items show in the editor's narrow rail only (below). */
+.rail-icon {
+  display: none;
+}
+
 /*
  * The editor between 64rem and 80rem: the sidebar folds into a 4.5rem rail, 1.5rem from the page,
  * one button a group, and the group's items in a 12rem panel at its right. No scroll box here,
@@ -3098,6 +3212,37 @@ a.primary-button:hover {
 
   .is-editor .sidebar [data-open] > ul {
     display: block;
+  }
+
+  /* A top-level item is a link of its own, as tall as a group button: its picture over its words
+     (direction.md 5.1a: a one-item entry "goes there directly without a panel"). */
+  .is-editor .sidebar .is-top ul {
+    position: static;
+    display: block;
+    width: auto;
+    padding: 0;
+    border: none;
+    background: none;
+    box-shadow: none;
+  }
+
+  .is-editor .sidebar .is-top a {
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    box-sizing: border-box;
+    height: 3.75rem;
+    padding: 0;
+    font-size: var(--size-2xs);
+    /* "총력전·대결전" takes two lines in the 4.5rem rail and still fits the 60px of a button. */
+    line-height: 1.1;
+    text-align: center;
+    word-break: keep-all;
+  }
+
+  .is-editor .rail-icon {
+    display: block;
+    flex: none;
   }
 }
 
@@ -4031,14 +4176,11 @@ a.primary-button:hover {
   gap: var(--space-4);
 }
 
-.compose {
-  width: min(52rem, calc(100vw - 2rem));
-}
-
 /*
- * The growth table under a party's slots (direction.md 5.8 "성장 표"): a row for each member, the
- * column groups parted by a 2px --line-strong line. Only the table scrolls sideways, in a box that
- * takes the focus, and the student column stays at the left while it does.
+ * The "학생 상세 스펙" table under a party's slots (direction.md 5.8 "성장 표", 27): a row for each
+ * member, the column groups parted by a 2px --line-strong line. Only the table scrolls sideways, in
+ * a box that takes the focus, and the student and "퍼펙트 적용" columns stay at the left while it
+ * does: the student column has a set width so the switch column knows where to stay.
  */
 .growth {
   min-width: 0;
@@ -4048,9 +4190,40 @@ a.primary-button:hover {
 .growth-title {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   gap: var(--space-1) var(--space-3);
   margin: 0 0 var(--space-2);
+}
+
+.growth.is-folded .growth-title {
+  margin-bottom: 0;
+}
+
+/* "접기" / "펼치기": a small text button at the title row's right end, a round rect (4.1), its
+   hit area 44px tall. */
+.growth-fold {
+  position: relative;
+  min-height: 2rem;
+  margin-left: auto;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--ink);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--size-xs);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.growth-fold::after {
+  content: "";
+  position: absolute;
+  inset: -6px 0;
+}
+
+.growth-fold:hover {
+  background: var(--fog);
 }
 
 .growth-title h3 {
@@ -4079,6 +4252,7 @@ a.primary-button:hover {
 }
 
 .growth-table {
+  --growth-who: 10rem;
   min-width: 100%;
   border-collapse: separate;
   border-spacing: 0;
@@ -4122,15 +4296,28 @@ a.primary-button:hover {
   border-left: 2px solid var(--line-strong);
 }
 
-/* The student column stays at the left while the table scrolls. */
+/* The student column and the switch column stay at the left while the table scrolls. A normal
+   line parts them and the 2px --line-strong line is right of the switch (direction.md 27). */
 .growth-table .growth-who {
   position: sticky;
   left: 0;
   z-index: 1;
-  padding: 0 var(--space-3) 0 var(--space-2);
+  box-sizing: border-box;
+  width: var(--growth-who);
+  min-width: var(--growth-who);
+  max-width: var(--growth-who);
+  padding: 0 var(--space-2);
   border-left: 0;
-  box-shadow: 2px 0 0 var(--line-strong);
   text-align: start;
+  white-space: normal;
+}
+
+.growth-table .growth-perfect-cell {
+  position: sticky;
+  left: var(--growth-who);
+  z-index: 1;
+  padding: 0 var(--space-2);
+  box-shadow: 2px 0 0 var(--line-strong);
 }
 
 .growth-who-in {
@@ -4186,6 +4373,16 @@ a.primary-button:hover {
   border: 2px solid var(--error);
 }
 
+/* A cell "퍼펙트 적용" keeps (direction.md 27): fog, muted words, no edge; still focusable. Over
+   the off cell's dashes below, which a shut input also has as aria-disabled. */
+.growth-input.is-locked[aria-disabled="true"],
+.growth-star.is-locked {
+  border-color: transparent;
+  background-color: var(--fog);
+  color: var(--ink-muted);
+  cursor: not-allowed;
+}
+
 /* An off cell (5성부터, no unique item, equipment from the front): dashed, still focusable. */
 .growth-input[aria-disabled="true"] {
   border: 1.5px dashed var(--line-off);
@@ -4198,6 +4395,15 @@ a.primary-button:hover {
   border-color: var(--error);
 }
 
+/* No unique item: the dashed off cell with light hatching, so it reads "not there" (27). */
+.is-none .growth-input[aria-disabled="true"] {
+  background: repeating-linear-gradient(
+    135deg,
+    transparent 0 5px,
+    color-mix(in srgb, var(--line-off) 35%, transparent) 5px 6px
+  );
+}
+
 .growth-error {
   display: block;
   max-width: 7rem;
@@ -4207,25 +4413,54 @@ a.primary-button:hover {
   white-space: normal;
 }
 
-/* "퍼펙트": a small tool at the row's end, a round rect (direction.md 4.1). */
-.growth-table .growth-end {
-  padding: 0 var(--space-2);
-}
-
-.growth-perfect {
-  min-height: 2rem;
-  padding: 0 var(--space-3);
+/* "퍼펙트 적용" (direction.md 27): a round rect with a square knob, not a pill (4.1). On: ink fill,
+   "ON", the knob right. Off: outlined, the knob left, "OFF". The hit area is the row's 44px. */
+.growth-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  width: 4.5rem;
+  height: 2rem;
+  padding: 0 3px 0 var(--space-2);
   border: 1px solid var(--ink);
   border-radius: var(--radius-s);
-  background: var(--paper);
-  color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
   font: inherit;
   font-size: var(--size-xs);
   font-weight: 700;
   cursor: pointer;
 }
 
-.growth-perfect:hover {
+.growth-switch::after {
+  content: "";
+  position: absolute;
+  inset: -6px -4px;
+}
+
+.growth-switch-knob {
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 3px;
+  background: var(--paper);
+}
+
+.growth-switch[aria-checked="false"] {
+  flex-direction: row-reverse;
+  padding: 0 var(--space-2) 0 3px;
+  border-color: var(--line-strong);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.growth-switch[aria-checked="false"] .growth-switch-knob {
+  background: var(--line-strong);
+}
+
+.growth-switch[aria-checked="false"]:hover {
   background: var(--fog);
 }
 
@@ -4252,9 +4487,30 @@ a.primary-button:hover {
 }
 
 @media (forced-colors: active) {
-  .growth-input[aria-disabled="true"] {
+  .growth-input[aria-disabled="true"],
+  .growth-input.is-locked,
+  .growth-star.is-locked {
     border-color: GrayText;
     color: GrayText;
+  }
+
+  .growth-switch {
+    border-color: ButtonText;
+  }
+
+  .growth-switch-knob {
+    forced-color-adjust: none;
+    background: ButtonText;
+  }
+
+  .growth-switch[aria-checked="true"] .growth-switch-knob {
+    background: Highlight;
+  }
+}
+
+@media (width < 48rem) {
+  .growth-table {
+    --growth-who: 8.5rem;
   }
 }
 
@@ -5230,12 +5486,6 @@ a.primary-button:hover {
   border-bottom: 2px dotted var(--line);
 }
 
-.compose .party-setup {
-  margin-bottom: 0;
-  padding-bottom: 0;
-  border-bottom: none;
-}
-
 .party-setup-row {
   display: flex;
   flex-wrap: wrap;
@@ -5250,22 +5500,35 @@ a.primary-button:hover {
   gap: var(--space-4);
 }
 
+/* The two starting HP fields under one name: a fieldset without the browser's frame. */
+.start-hp-field {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.start-hp-field > legend {
+  margin-bottom: var(--space-1);
+  padding: 0;
+}
+
 .start-hp-inputs {
   display: flex;
+  align-items: center;
   gap: var(--space-2);
 }
 
-.start-hp-input {
-  width: 9rem;
+/* Narrower than the other fields so both fit with their units on a phone. */
+.start-hp-inputs .start-hp-input {
+  flex: 0 1 7rem;
+  min-width: 0;
 }
 
-.start-hp-inputs select {
-  min-height: 2.75rem;
-  padding: 0 0.5rem;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-s);
-  background: var(--paper);
-  color: var(--text);
+/* The units after the two fields read as words, not as field titles. */
+.start-hp-inputs label {
+  font-size: var(--size-sm);
+  font-weight: 500;
 }
 
 /* The chosen card: the read screen's pressed card opened for edits. Its band is pressed alone
@@ -5734,8 +5997,28 @@ li[data-dnd-dragging] > .drag-handle {
   }
 }
 
-.new-lead {
-  margin-top: calc(-1 * var(--space-3));
+/* The 보스 정보 screen's head (direction.md 5.8, 27): the h1 "택틱" and, right under it, the subtitle
+   "보스 정보" as an h2 one size step down (lg 21px) in --ink-muted, so it reads as the step's name
+   and not as a second title. The pair keeps the h1's own space below. */
+.page .new-head {
+  margin-bottom: var(--space-5);
+}
+
+.page .new-head h1 {
+  margin: 0;
+}
+
+.page .new-head .new-subtitle {
+  margin: var(--space-1) 0 0;
+  color: var(--ink-muted);
+  font-size: var(--size-lg);
+}
+
+/* "파티 편성으로" with the note under it that the tactic is saved right away. */
+.new-submit {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
 }
 
 .cover > summary .summary-hint {
@@ -5773,15 +6056,15 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 /*
- * My tactics (plan step 8, section 4.11; direction.md 5.8 "내 택틱"): the h1 with "새 택틱" at the
- * end of its line, the count, a card for each tactic and the pages under them. 48rem, not the text
- * column.
+ * My tactics (plan step 8, section 4.11; direction.md 5.8 "내 택틱"): the h1, the count, a card for
+ * each tactic and the pages under them. 48rem, not the text column.
  */
 .page > .mine {
   max-width: 48rem;
 }
 
-.mine-head {
+/* A header row: the h1 and, on the tactic list, the member's "작성" at the end of its line (5.9). */
+.page-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -5790,7 +6073,7 @@ li[data-dnd-dragging] > .drag-handle {
   margin-bottom: var(--space-2);
 }
 
-.page .mine-head h1 {
+.page .page-head h1 {
   margin: 0;
 }
 
@@ -5942,43 +6225,27 @@ a.tool-button {
 }
 
 /*
- * Step 11's list, bookmarks and home (direction.md 5.5 "요약 카드", 5.7 "홈", 5.9). They take the
- * page's whole frame (64rem), not the text column; the home keeps its words in the column.
+ * Step 11's list and bookmarks (direction.md 5.5 "요약 카드", 5.9). They take the page's whole
+ * frame (64rem), not the text column.
  */
-.page > .list-page,
-.page > .home {
+.page > .list-page {
   max-width: none;
 }
 
-.home-lead,
-.home-empty {
-  max-width: 40rem;
+/* The list's header row keeps the h1's own space above the panel, with or without "작성". */
+.list-head {
+  margin-bottom: var(--space-5);
 }
 
+/* The home (direction.md 5.7): a short guide in the text column, the notice in the footer's look. */
 .home-lead {
-  margin: 0 0 var(--space-5);
+  margin: 0 0 var(--space-4);
 }
 
-.home-more {
-  margin: var(--space-4) 0 0;
-}
-
-/* "보스별로 보기": the bosses' names as 44px links in a wrapping row. */
-.boss-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
+.home-notice {
   margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.boss-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.75rem;
-  color: var(--link);
-  font-weight: 700;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
 }
 
 /* The summary cards: two a row, one below 48rem, 12px apart (5.9). */
@@ -6450,6 +6717,15 @@ a.tool-button {
   margin-right: 0;
 }
 
+/* The terrain icons of the 보스 정보 pick buttons are 32px (direction.md 27). The pictures have empty
+   space on both sides of the drawing, so a negative inline margin evens out the button's sides
+   (about 15px each) and leaves about 8px to the word. The button keeps its 44px height. */
+.choice .terrain-icon.is-xl {
+  width: 2rem;
+  height: 2rem;
+  margin-inline: -0.3rem -0.15rem;
+}
+
 .terrain-icon {
   background-color: var(--ink);
 }
@@ -6514,6 +6790,34 @@ a.tool-button {
   }
 }
 
+/* The undo icon before the words of the two undo buttons (direction.md 27 "Undo icon"): a mask in
+   the text color, as tall as the text, the picture's 44:39. A 0.3em gap before the words; in a tool
+   button its 6px gap does that. */
+.undo-icon {
+  display: inline-block;
+  flex: none;
+  width: calc(1em * 44 / 39);
+  height: 1em;
+  margin-right: 0.3em;
+  vertical-align: -0.125em;
+  background-color: currentColor;
+  mask-image: var(--icon);
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+}
+
+.tool-button .undo-icon {
+  margin-right: 0;
+}
+
+/* The button's forced text color (ButtonText, or GrayText when disabled) paints the icon. */
+@media (forced-colors: active) {
+  .undo-icon {
+    forced-color-adjust: none;
+  }
+}
+
 /* The boss picker (step 11e, direction.md 20): a box and a list whose rows are boss banners. A row
    is the name (16px Bold --ink) with the contents under it (14px --ink-muted), on a paper-to-mist
    gradient (paper to 30%), and the banner at the right end, as tall as the row and cut at the row's
@@ -6559,7 +6863,7 @@ a.tool-button {
 /* A long name takes two lines and the box grows with it (direction.md 20 "이름 줄"). */
 .boss-picker-box {
   min-height: 4rem;
-  padding: var(--space-1) 0 var(--space-1) var(--space-3);
+  padding: var(--space-1) 2rem var(--space-1) var(--space-3);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-s);
 }
@@ -6582,16 +6886,18 @@ a.tool-button {
   outline-offset: 1px;
 }
 
+/* The caret sits on the banner's faded end with no box of its own (direction.md 20, 27 option B):
+   the banner shows to the box's edge and the ▾ stays --ink in both themes. The box's right padding
+   keeps the name and "보스 선택" out from under it. */
 .boss-picker-caret {
-  position: relative;
+  position: absolute;
   z-index: 1;
-  flex: none;
-  align-self: stretch;
+  inset-block: 0;
+  right: 0;
   display: grid;
   place-items: center;
   width: 2rem;
-  margin-left: auto;
-  background: var(--paper);
+  background: none;
   color: var(--ink);
 }
 
@@ -6693,9 +6999,52 @@ a.tool-button {
   pointer-events: none;
 }
 
+/* In the box the banner runs to the right edge and fades out under the caret (direction.md 27). */
 .boss-picker-box .boss-row-banner {
-  right: 2rem;
-  max-width: calc(60% - 2.5rem);
+  right: 0;
+  max-width: 60%;
+  mask-image: linear-gradient(to left, transparent 1.25rem, #000 3.5rem);
+}
+
+/* The season picker (direction.md 27): the boss picker's box and list, each row the season number
+   large in --link italic, then the boss name and the small line (Japanese number, days). No banner,
+   so the rows are lower: 56px, the closed box too. The number takes .slant for its italic. */
+.season-picker .boss-picker-box,
+.season-picker .boss-option {
+  gap: var(--space-3);
+  min-height: 3.5rem;
+}
+
+.season-number {
+  flex: 0 0 3.75rem;
+  color: var(--link);
+  font-size: var(--size-lg);
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.season-text {
+  display: grid;
+  min-width: 0;
+}
+
+.season-picker .boss-row-tags {
+  font-variant-numeric: tabular-nums;
+}
+
+.season-unfit {
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+
+.season-picker .boss-picker-empty,
+.season-none {
+  color: var(--ink-muted);
+}
+
+.season-chevron {
+  display: block;
 }
 
 /* A phone's filter puts the box over the whole row. */
@@ -6726,7 +7075,7 @@ a.tool-button {
   }
 
   .boss-picker-box .boss-row-banner {
-    max-width: calc(50% - 2.5rem);
+    max-width: 50%;
   }
 }
 

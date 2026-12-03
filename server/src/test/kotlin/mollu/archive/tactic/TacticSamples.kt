@@ -36,9 +36,8 @@ object TacticSamples {
         difficulty: Difficulty = Difficulty.INSANE,
         seasonId: Long? = null,
         videoUrl: String? = null,
-        originalAuthor: String? = null,
-        score: Long? = null,
-        clearTimeMs: Int? = null,
+        score: String? = null,
+        clearTime: String? = null,
         document: TacticDocument = document(),
     ): TacticContent =
         TacticContent(
@@ -51,9 +50,8 @@ object TacticSamples {
             difficulty,
             seasonId,
             videoUrl,
-            originalAuthor,
             score,
-            clearTimeMs,
+            clearTime,
             document,
         )
 
@@ -81,7 +79,8 @@ object TacticSamples {
         studentId: Int,
         assist: Boolean = false,
         spec: MemberSpec? = null,
-    ): Member = Member(slot, studentId, assist, spec)
+        perfect: Boolean? = null,
+    ): Member = Member(slot, studentId, assist, spec, perfect)
 
     fun spec(
         level: Int? = null,

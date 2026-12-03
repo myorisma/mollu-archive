@@ -19,7 +19,7 @@ const CONDITIONS = {
 
 /** One party with a striker who has a face, one without, and a special; no card. */
 export const SMALL_DOCUMENT = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   parties: [
     {
       members: [
@@ -42,10 +42,10 @@ export const BUSY_TACTIC = {
   title: LONG_TITLE,
   description: LONG_DESCRIPTION,
   videoUrl: 'https://www.youtube.com/watch?v=e2e-editor',
-  score: 41_235_120,
-  clearTimeMs: 185_250,
+  score: '4006+',
+  clearTime: '03:05.250',
   document: {
-    schemaVersion: 1,
+    schemaVersion: 2,
     parties: [
       ...JSON.parse(EDITOR_BASICS_DOCUMENT).parties,
       {
@@ -57,7 +57,7 @@ export const BUSY_TACTIC = {
           { slot: 'special1', studentId: 20002, assist: false },
         ],
         startSkills: [10002],
-        startHp: { unit: 'man', value: 6000 },
+        startHp: { bars: 111, man: 6000 },
         steps: [
           {
             kind: 'card',
@@ -92,11 +92,11 @@ export const BUSY_TACTIC = {
 
 /** The fields of a saved tactic that [createTactic] takes. */
 export type TacticFields = Partial<
-  Omit<typeof BUSY_TACTIC, 'document' | 'videoUrl' | 'score' | 'clearTimeMs'>
+  Omit<typeof BUSY_TACTIC, 'document' | 'videoUrl' | 'score' | 'clearTime'>
 > & {
   videoUrl?: string | null;
-  score?: number | null;
-  clearTimeMs?: number | null;
+  score?: string | null;
+  clearTime?: string | null;
   document?: unknown;
 };
 
@@ -123,9 +123,8 @@ export async function createTactic(
         description: '',
         seasonId: null,
         videoUrl: null,
-        originalAuthor: null,
         score: null,
-        clearTimeMs: null,
+        clearTime: null,
         document: SMALL_DOCUMENT,
         ...fields,
       },
@@ -173,7 +172,7 @@ export async function showNames(page: Page): Promise<void> {
 }
 
 /** The student add panel of the party board (plan 3.2c) inside [root]. */
-export const addPanel = (root: Page | Locator) => root.getByRole('region', { name: '학생 넣기' });
+export const addPanel = (root: Page | Locator) => root.getByRole('region', { name: '학생 편성' });
 
 /** The search box of a student picker (direction.md 5.8 "학생 고르기 창(검색)"). */
 export const pickerSearch = (picker: Locator) =>

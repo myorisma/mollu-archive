@@ -61,9 +61,13 @@ fun publishConditionErrors(
 class TacticValidator(
     private val references: TacticReferences,
 ) {
-    /** `POST /tactics`: the boss conditions at the root of the body (6.5-4, 6.5-5). */
+    /**
+     * `POST /tactics`: the boss conditions at the root of the body (6.5-4, 6.5-5) and the optional
+     * title, with the save's title rules.
+     */
     fun validateCreate(request: CreateTacticRequest): List<TacticError> {
         val errors = Errors()
+        request.title?.let { text(it, "/title", TacticLimits.TITLE, multiline = false, errors) }
         checkBoss(
             BossConditions(request.bossKey, request.content, request.terrain, request.armorType, request.difficulty),
             "",
@@ -87,16 +91,10 @@ class TacticValidator(
 
         text(tactic.title, "$root/title", TacticLimits.TITLE, multiline = false, errors)
         text(tactic.description, "$root/description", TacticLimits.DESCRIPTION, multiline = true, errors)
-        tactic.originalAuthor?.let {
-            text(it, "$root/originalAuthor", TacticLimits.ORIGINAL_AUTHOR, multiline = false, errors)
-        }
         tactic.videoUrl?.let { videoUrl(it, "$root/videoUrl", errors) }
-        tactic.score?.let {
-            if (it !in 0..TacticLimits.MAX_SCORE) errors.add(TacticReason.NUMBER_OUT_OF_RANGE, "$root/score")
-        }
-        tactic.clearTimeMs?.let {
-            if (it < 0) errors.add(TacticReason.NUMBER_OUT_OF_RANGE, "$root/clearTimeMs")
-        }
+        // Free text ("4006+", spec 6.5): shown as written, with no range.
+        tactic.score?.let { text(it, "$root/score", TacticLimits.SCORE, multiline = false, errors) }
+        tactic.clearTime?.let { text(it, "$root/clearTime", TacticLimits.CLEAR_TIME, multiline = false, errors) }
 
         checkBoss(conditions, root, errors)
         tactic.seasonId?.let { checkSeason(it, conditions, root, errors) }
@@ -221,7 +219,10 @@ class TacticValidator(
             party.startSkills.forEachIndexed { s, studentId ->
                 if (studentId !in memberIds) errors.add(TacticReason.START_SKILL_NOT_MEMBER, "$path/startSkills/$s")
             }
-            party.startHp?.let { decimal(it.value, null, "$path/startHp/value") }
+            party.startHp?.let { hp ->
+                hp.bars?.let { decimal(it, null, "$path/startHp/bars") }
+                hp.man?.let { decimal(it, null, "$path/startHp/man") }
+            }
 
             count(party.steps.size, TacticLimits.STEPS_PER_PARTY, "$path/steps")
             party.steps.forEachIndexed { s, step -> step(step, "$path/steps/$s") }

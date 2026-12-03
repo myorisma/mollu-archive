@@ -31,7 +31,7 @@ class StoredTacticJsonTest {
 
     @Test
     fun `an unknown name at the top is masked as the whole path`() {
-        val error = refusal("""{"schemaVersion":1,"parties":[],"secretName":1}""")
+        val error = refusal("""{"schemaVersion":2,"parties":[],"secretName":1}""")
 
         assertEquals("*", StoredTacticJson.schemaPath(error))
     }
@@ -127,7 +127,7 @@ class StoredTacticJsonTest {
         member: String? = null,
         step: String = card(""),
     ): String =
-        """{"schemaVersion":1,"parties":[{"members":[${member.orEmpty()}],"startSkills":[],"steps":[""" +
+        """{"schemaVersion":2,"parties":[{"members":[${member.orEmpty()}],"startSkills":[],"steps":[""" +
             """{"kind":"divider","id":"s1","label":"시작"},$step]}]}"""
 
     private fun card(extra: String): String =

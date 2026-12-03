@@ -116,7 +116,7 @@ describe('TacticView', () => {
 
   it('names a switched-off gimmick, tags one the player does, and stands in for an unknown one', () => {
     const document: TacticDocument = {
-      schemaVersion: 1,
+      schemaVersion: 2,
       parties: [
         {
           members: [],
@@ -171,8 +171,8 @@ describe('TacticView', () => {
       ['mystic', 'fcard is-hand'],
     ]);
 
-    // The "선택된 스킬 카드" row: the order, then the empty places.
-    const row = screen.getByRole('list', { name: '선택된 스킬 카드 · 2/5' });
+    // The "시작 스킬 순서" row: the order, then the empty places.
+    const row = screen.getByRole('list', { name: '시작 스킬 순서 · 2/5' });
     expect(within(row).getAllByRole('listitem').map(heard)).toEqual([
       '1번 시험학생일',
       '2번 시험학생이(수영복)',
@@ -181,7 +181,7 @@ describe('TacticView', () => {
       '시작 스킬 빈 자리',
     ]);
     expect(row.querySelector('[draggable], button')).toBeNull();
-    expect(screen.getByText(/^시작 체력/).textContent).toBe('시작 체력 6,000만');
+    expect(screen.getByText(/^시작 체력/).textContent).toBe('시작 체력 111줄/1000만');
   });
 
   it('gives every unstyled list its list role, for WebKit', () => {
@@ -208,7 +208,7 @@ describe('TacticView', () => {
   });
 
   it('shows "파티가 없습니다." without tabs for a document with no party', () => {
-    render(<View document={{ schemaVersion: 1, parties: [] }} />);
+    render(<View document={{ schemaVersion: 2, parties: [] }} />);
 
     expect(screen.getByText('파티가 없습니다.')).toBeTruthy();
     expect(screen.queryByRole('tablist')).toBeNull();
@@ -371,6 +371,19 @@ describe('the members’ specs', () => {
     ]);
   });
 
+  it('tags a member with 퍼펙트 적용 "퍼펙트" in the table, in the tag look of the read screen', () => {
+    const document = structuredClone(EXAMPLE);
+    document.parties[0].members[0].perfect = true;
+    const { container } = render(<View document={document} />);
+
+    const rows = [...container.querySelectorAll('.spec-details tbody tr')];
+    const tag = rows[0].querySelector('th .tag');
+    expect(tag?.textContent).toBe('퍼펙트');
+    expect(tag?.className).toBe('tag slant spec-perfect');
+    expect(rows[0].querySelector('th')?.textContent).toBe('시험학생일 퍼펙트');
+    expect(rows[1].querySelector('.tag')).toBeNull();
+  });
+
   it('draws neither for a party with nothing written', () => {
     const document = structuredClone(EXAMPLE);
     document.parties[0].members[0].spec = { skills: {} };
@@ -403,7 +416,7 @@ describe("step 8's additions", () => {
   ];
   const names = new TacticNames(STEP8_STUDENTS, STEP8_GIMMICKS);
   const DOCUMENT: TacticDocument = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     parties: [
       {
         members: [
@@ -530,7 +543,7 @@ describe("step 8's additions", () => {
       'next',
       'next',
     ]);
-    const row = screen.getByRole('list', { name: '선택된 스킬 카드 · 5/5' });
+    const row = screen.getByRole('list', { name: '시작 스킬 순서 · 5/5' });
     expect(glow(row.querySelectorAll('.fcard-mini'))).toEqual([
       'hand',
       'hand',

@@ -288,6 +288,31 @@ tasks.register<BootRun>("fillClassImages") {
     args("fill-class-images")
 }
 
+// `mollu ui-sprites <folder> [store]`: uploads the game UI pictures of the formation card and the
+// undo buttons from a local folder (a <code>.png per picture at its top) into ui/sprite/ of the asset
+// store (spec 11.1, direction.md 27), as uploadClassImages. -PuiSpritesFolder=<folder> is required.
+tasks.register<JavaExec>("uploadUiSprites") {
+    description = "Uploads the formation card and undo pictures from a local folder (-PuiSpritesFolder=<folder>)."
+    group = "application"
+    mainClass = "mollu.archive.assets.ClassImageUploadKt"
+    classpath = sourceSets.main.get().runtimeClasspath
+    workingDir = repoRoot.asFile
+    args("--kind=sprite")
+    providers.gradleProperty("uiSpritesFolder").orNull?.let { args("--folder=$it") }
+    providers.gradleProperty("uiSpritesStore").orNull?.let { args("--store=$it") }
+}
+
+// `mollu ui-sprites-fill`: records the uploaded UI sprites in the development database
+// (fill-ui-sprites; production runs the unit mollu-fill-ui-sprites).
+tasks.register<BootRun>("fillUiSprites") {
+    description = "Records the uploaded formation card and undo pictures in ui_icons."
+    group = "application"
+    mainClass = "mollu.archive.MolluArchiveApplicationKt"
+    classpath = sourceSets.main.get().runtimeClasspath
+    workingDir = repoRoot.asFile
+    args("fill-ui-sprites")
+}
+
 // `mollu boss-banners <folder> [store]`: uploads the boss banners from a local folder
 // (a <boss key>.png per banner at its top) into the asset store (step 11e, spec 11.1), storage/assets/ by
 // default or s3://<bucket>/. No Spring context and no database.

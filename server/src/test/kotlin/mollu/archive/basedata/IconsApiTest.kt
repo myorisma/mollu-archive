@@ -34,15 +34,42 @@ class IconsApiTest : BaseDataDbTest() {
             jsonPath("$.type.defense") { value("/images/ui/type/defense-0123456789ab.png") }
             jsonPath("$.role.striker") { value("/images/ui/class/striker-0123456789ab.png") }
             jsonPath("$.role.special") { value("/images/ui/class/special-0123456789ab.png") }
+            jsonPath("$.spec.star") { value("/images/ui/sprite/card-star-0123456789ab.png") }
+            jsonPath("$.spec.weaponStar") { value("/images/ui/sprite/card-weapon-star-0123456789ab.png") }
+            jsonPath("$.tacticRole.dealer") { value("/images/ui/sprite/role-dealer-0123456789ab.png") }
+            jsonPath("$.tacticRole.tanker") { value("/images/ui/sprite/role-tanker-0123456789ab.png") }
+            jsonPath("$.tacticRole.healer") { value("/images/ui/sprite/role-healer-0123456789ab.png") }
+            jsonPath("$.tacticRole.supporter") { value("/images/ui/sprite/role-supporter-0123456789ab.png") }
+            jsonPath("$.tacticRole.vehicle") { value("/images/ui/sprite/role-vehicle-0123456789ab.png") }
+            jsonPath("$.card.roleTab") { value("/images/ui/sprite/card-role-tab-0123456789ab.png") }
+            jsonPath("$.card.assist") { value("/images/ui/sprite/card-assist-0123456789ab.png") }
+            jsonPath("$.card.digits") { value("/images/ui/sprite/card-digits-0123456789ab.png") }
+            jsonPath("$.common.undo") { value("/images/ui/sprite/undo-0123456789ab.png") }
         }
     }
 
     @Test
-    fun `the member card and start skill pictures have their places, empty for now`() {
+    fun `the sprites are null until uploaded and filled, one by one`() {
+        dsl.execute("update ui_icons set storage_key = null where kind = 'sprite' and code <> 'card-assist'")
+
         mockMvc.get("/api/v1/icons").andExpect {
             status { isOk() }
             jsonPath("$.spec.star") { value(null as Any?) }
             jsonPath("$.spec.weaponStar") { value(null as Any?) }
+            jsonPath("$.tacticRole.dealer") { value(null as Any?) }
+            jsonPath("$.tacticRole.vehicle") { value(null as Any?) }
+            jsonPath("$.card.roleTab") { value(null as Any?) }
+            jsonPath("$.card.digits") { value(null as Any?) }
+            jsonPath("$.card.assist") { value("/images/ui/sprite/card-assist-0123456789ab.png") }
+            jsonPath("$.common.undo") { value(null as Any?) }
+            jsonPath("$.terrain.street") { value("/images/ui/terrain/street-0123456789ab.png") }
+        }
+    }
+
+    @Test
+    fun `the start skill pictures have their places, empty for now`() {
+        mockMvc.get("/api/v1/icons").andExpect {
+            status { isOk() }
             jsonPath("$.startSkill.button") { value(null as Any?) }
             jsonPath("$.startSkill.frameHand") { value(null as Any?) }
             jsonPath("$.startSkill.frameNext") { value(null as Any?) }
@@ -53,6 +80,7 @@ class IconsApiTest : BaseDataDbTest() {
     fun `no key, a taken down row and a taken down prefix give null`() {
         dsl.execute("update ui_icons set storage_key = null where code = 'street'")
         dsl.execute("update ui_icons set taken_down = true where code = 'attack'")
+        dsl.execute("update ui_icons set taken_down = true where code = 'undo'")
         dsl.execute(
             "insert into operation_flags (flag, scope, note, set_at) values ('assets_taken_down', 'ui/class/', 'test', now())",
         )
@@ -65,6 +93,19 @@ class IconsApiTest : BaseDataDbTest() {
             jsonPath("$.type.defense") { value("/images/ui/type/defense-0123456789ab.png") }
             jsonPath("$.role.striker") { value(null as Any?) }
             jsonPath("$.role.special") { value(null as Any?) }
+            jsonPath("$.common.undo") { value(null as Any?) }
+            jsonPath("$.card.assist") { value("/images/ui/sprite/card-assist-0123456789ab.png") }
+        }
+
+        // A takedown of the whole sprite prefix empties every sprite slot.
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) values ('assets_taken_down', 'ui/sprite/', 'test', now())",
+        )
+        mockMvc.get("/api/v1/icons").andExpect {
+            jsonPath("$.card.assist") { value(null as Any?) }
+            jsonPath("$.spec.star") { value(null as Any?) }
+            jsonPath("$.tacticRole.healer") { value(null as Any?) }
+            jsonPath("$.terrain.outdoor") { value("/images/ui/terrain/outdoor-0123456789ab.png") }
         }
     }
 }

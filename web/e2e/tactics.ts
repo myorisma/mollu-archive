@@ -151,7 +151,7 @@ export const V6_COMMON_BLOCKS = [
  * document: it points at V6's common blocks, which the server tests empty (TacticDbTest).
  */
 export const EDITOR_BASICS_DOCUMENT = JSON.stringify({
-  schemaVersion: 1,
+  schemaVersion: 2,
   parties: [
     {
       name: '1파티',
@@ -206,8 +206,6 @@ export const EDITOR_BASICS_DOCUMENT = JSON.stringify({
 export const LONG_TITLE = '띄어쓰기없이백자를꽉채운아주긴택틱제목'.repeat(6).slice(0, 100);
 /** Longer than 160 letters, so it folds into "설명 보기" (plan step 7, section 4.1). */
 export const LONG_DESCRIPTION = `${'설명이 길면 폰에서는 접어서 보여 준다. '.repeat(12)}\n\n${'두 번째 문단도 있다. '.repeat(10)}`;
-/** [TacticLimits.ORIGINAL_AUTHOR] letters with no space. */
-export const LONG_ORIGINAL_AUTHOR = '원작자이름이오십자까지'.repeat(5).slice(0, 50);
 
 /** The seeded tactics' author, a member made in SQL: the longest display name, for the byline. */
 export const READ_AUTHOR_NAME = LONG_NAME;
@@ -221,9 +219,8 @@ export type ReadTactic = {
   title: string;
   description: string;
   document: string;
-  originalAuthor: string | null;
-  score: number | null;
-  clearTimeMs: number | null;
+  score: string | null;
+  clearTime: string | null;
   videoUrl: string | null;
 };
 
@@ -238,9 +235,8 @@ export const READ_TACTICS: ReadTactic[] = [
     title: '시험 택틱',
     description: '명세서 6.3의 예시 문서를 담은 택틱입니다.',
     document: EXAMPLE_DOCUMENT,
-    originalAuthor: null,
-    score: 41_235_120,
-    clearTimeMs: 185_250,
+    score: '4006+',
+    clearTime: '03:05.250',
     videoUrl: 'https://www.youtube.com/watch?v=e2e-example',
   },
   {
@@ -248,9 +244,8 @@ export const READ_TACTICS: ReadTactic[] = [
     title: '두 파티 택틱',
     description: '',
     document: testDocument('read-two-parties.json'),
-    originalAuthor: null,
     score: null,
-    clearTimeMs: null,
+    clearTime: null,
     videoUrl: null,
   },
   {
@@ -258,9 +253,8 @@ export const READ_TACTICS: ReadTactic[] = [
     title: LONG_TITLE,
     description: LONG_DESCRIPTION,
     document: testDocument('read-long-text.json'),
-    originalAuthor: LONG_ORIGINAL_AUTHOR,
-    score: 9_007_199_254_740_991,
-    clearTimeMs: 4_502_100,
+    score: '가'.repeat(30),
+    clearTime: '나'.repeat(30),
     videoUrl: 'https://www.youtube.com/watch?v=e2e-long-text',
   },
   {
@@ -268,9 +262,8 @@ export const READ_TACTICS: ReadTactic[] = [
     title: '편집기 기본 택틱',
     description: '',
     document: EDITOR_BASICS_DOCUMENT,
-    originalAuthor: null,
     score: null,
-    clearTimeMs: null,
+    clearTime: null,
     videoUrl: null,
   },
 ];

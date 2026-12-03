@@ -127,19 +127,18 @@ describe('EditorPage', () => {
     expect(await screen.findByRole('link', { name: '로그인 화면으로 가기' })).toBeTruthy();
   });
 
-  it('opens a tactic with no student at the first party composition, not dirty', async () => {
+  it('opens a tactic with no student on the party board, no window or panel open, not dirty', async () => {
     editServer();
     await openEditor();
 
-    // The window opens in an effect, which may run after the title box is there.
-    const dialog = await screen.findByRole('dialog', { name: '파티1 편성' });
+    // direction.md 27: nothing opens by itself on first entry.
     expect(
-      within(dialog).getByRole('button', { name: 'EMPTY, 스트라이커 1번 빈 자리 고르기' }),
+      screen.getByRole('button', { name: 'EMPTY, 스트라이커 1번 빈 자리 고르기' }),
     ).toBeTruthy();
+    await act(() => settle());
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('region', { name: '학생 편성' })).toBeNull();
     expect(screen.queryByText('저장하지 않은 편집이 있습니다')).toBeNull();
-
-    fireEvent.click(within(dialog).getByRole('button', { name: '다 넣었습니다' }));
-    expect(screen.queryByRole('dialog', { name: '파티1 편성' })).toBeNull();
   });
 
   it('opens a tactic with students on its cards', async () => {
@@ -354,7 +353,7 @@ describe('EditorPage', () => {
     expect(s1.kind === 'card' && s1.blocks.some((block) => block.type === 'copy')).toBe(true);
 
     fireEvent.click(screen.getByRole('button', { name: 'EMPTY, 스페셜 2번 빈 자리 고르기' }));
-    const panel = screen.getByRole('region', { name: '학생 넣기' });
+    const panel = screen.getByRole('region', { name: '학생 편성' });
     fireEvent.change(within(panel).getByRole('combobox', { name: '이름으로 찾기' }), {
       target: { value: '시험리오' },
     });
@@ -467,6 +466,50 @@ describe('EditorPage', () => {
     const body = puts(server.sent)[0].body as { revision: number; tactic: { title: string } };
     expect(body.revision).toBe(3);
     expect(body.tactic.title).toBe('새 제목');
+  });
+
+  // Spec 6.3 "Starting HP", 6.5: two optional numbers, and the score and clear time as text.
+  it('saves the starting HP as bars and ten thousands, and the score and clear time as text', async () => {
+    const server = serveExample({
+      [PUT]: () => Response.json({ revision: 4, updatedAt: '2026-11-28T02:00:00Z' }),
+    });
+    await openEditor();
+
+    const bars = screen.getByRole('textbox', { name: '줄' }) as HTMLInputElement;
+    const man = screen.getByRole('textbox', { name: '만' }) as HTMLInputElement;
+    expect([bars.value, man.value]).toEqual(['111', '1000']);
+    fireEvent.change(bars, { target: { value: '' } });
+    fireEvent.change(man, { target: { value: '3800.5' } });
+    expect(screen.queryByRole('textbox', { name: '원작자' })).toBeNull();
+    fireEvent.change(screen.getByRole('textbox', { name: '점수' }), { target: { value: '4006+' } });
+    fireEvent.change(screen.getByRole('textbox', { name: '클리어 타임' }), {
+      target: { value: '약 3분' },
+    });
+    fireEvent.click(saveButton());
+    expect(await screen.findByText('저장했습니다.')).toBeTruthy();
+
+    const sent = puts(server.sent)[0].body as {
+      tactic: { document: TacticDocument } & Record<string, unknown>;
+    };
+    expect(sent.tactic.document.schemaVersion).toBe(2);
+    expect(sent.tactic.document.parties[0].startHp).toEqual({ man: 3800.5 });
+    expect(sent.tactic.score).toBe('4006+');
+    expect(sent.tactic.clearTime).toBe('약 3분');
+    expect(sent.tactic).not.toHaveProperty('originalAuthor');
+  });
+
+  it('takes the starting HP away when both fields are emptied', async () => {
+    const server = serveExample({
+      [PUT]: () => Response.json({ revision: 4, updatedAt: '2026-11-28T02:00:00Z' }),
+    });
+    await openEditor();
+
+    fireEvent.change(screen.getByRole('textbox', { name: '줄' }), { target: { value: '' } });
+    fireEvent.change(screen.getByRole('textbox', { name: '만' }), { target: { value: ' ' } });
+    fireEvent.click(saveButton());
+    expect(await screen.findByText('저장했습니다.')).toBeTruthy();
+    const sent = puts(server.sent)[0].body as { tactic: { document: TacticDocument } };
+    expect(sent.tactic.document.parties[0]).not.toHaveProperty('startHp');
   });
 
   it('lists what the server refused', async () => {
@@ -1169,7 +1212,37 @@ describe('EditorPage: the growth table', () => {
     serveExample();
     await openEditor();
 
-    const table = screen.getByRole('group', { name: '1파티 성장' });
+    expect(screen.getByRole('heading', { name: '1파티 학생 상세 스펙' })).toBeTruthy();
+    const table = screen.getByRole('group', { name: '1파티 학생 상세 스펙' });
+    // 학생 | 퍼펙트 적용 | groups, 애용품 the last column of 장비 (direction.md 27).
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map((head) => head.textContent),
+    ).toEqual([
+      '학생',
+      '퍼펙트 적용',
+      '기본 정보',
+      '인연',
+      '스킬',
+      '장비',
+      '능력 개방',
+      '성급',
+      'Lv',
+      '고유무기',
+      '랭크',
+      'EX',
+      '기본',
+      '강화',
+      '서브',
+      '1',
+      '2',
+      '3',
+      '애용품',
+      '체력',
+      '공격력',
+      '치유력',
+    ]);
     const heads = within(table)
       .getAllByRole('rowheader')
       .map((head) => head.textContent);
@@ -1178,7 +1251,10 @@ describe('EditorPage: the growth table', () => {
     expect(cell(`${ME} EX 스킬 1~5`).value).toBe('5');
     expect(cell(`${ME} 강화 스킬 1~10`).value).toBe('');
     expect(cell(`${ME} 레벨 1~90`).value).toBe('');
-    expect(screen.getByRole('button', { name: `${ME} 퍼펙트 넣기` }).textContent).toBe('퍼펙트');
+    const perfect = screen.getByRole('switch', { name: `${ME} 퍼펙트 적용` });
+    expect(perfect.getAttribute('aria-checked')).toBe('false');
+    expect(perfect.textContent).toBe('OFF');
+    expect(screen.queryByRole('button', { name: /퍼펙트 넣기/ })).toBeNull();
     // No way to a spec window is left.
     expect(screen.queryByRole('button', { name: /스펙 고치기/ })).toBeNull();
     expect(screen.queryByText('저장하지 않은 편집이 있습니다')).toBeNull();
@@ -1230,17 +1306,50 @@ describe('EditorPage: the growth table', () => {
     expect(sentMember(sent)?.spec).toEqual({ star: 3, skills: { ex: 5, basic: 10 } });
   });
 
-  it('writes the highest values with 퍼펙트, the unique item only for a student with one, and takes it back', async () => {
+  it('turns 퍼펙트 적용 on: the highest values, the unique item only for a student with one, the cells shut, and takes it back', async () => {
     const { sent } = serveExample({}, assistWith({ bondRank: 20, potential: { attack: 4 } }));
     await openEditor();
+    const perfect = (who: string) => screen.getByRole('switch', { name: `${who} 퍼펙트 적용` });
 
-    fireEvent.click(screen.getByRole('button', { name: `${ME} 퍼펙트 넣기` }));
-    expect(screen.getByText(`${ME}에 퍼펙트 값을 넣었습니다.`)).toBeTruthy();
+    fireEvent.click(perfect(ME));
+    expect(screen.getByText(`${ME}에 퍼펙트를 적용했습니다.`)).toBeTruthy();
+    expect(perfect(ME).getAttribute('aria-checked')).toBe('true');
+    expect(perfect(ME).textContent).toBe('ON');
     expect(star().value).toBe('w4');
     expect(cell(`${ME} 레벨 1~90`).value).toBe('90');
     expect(cell(`${ME} 애용품 티어 1~2`).value).toBe('2');
-    fireEvent.click(screen.getByRole('button', { name: `${ASSIST} 퍼펙트 넣기` }));
-    expect(screen.getByText(`${ASSIST}에 퍼펙트 값을 넣었습니다.`)).toBeTruthy();
+    // The cells it writes are shut, the bond and the potential stay open (direction.md 27).
+    for (const name of [
+      '레벨 1~90',
+      '고유무기 레벨 1~60',
+      'EX 스킬 1~5',
+      '기본 스킬 1~10',
+      '강화 스킬 1~10',
+      '서브 스킬 1~10',
+      '장비 1칸 티어 1~10',
+      '장비 2칸 티어 1~10',
+      '장비 3칸 티어 1~10',
+      '애용품 티어 1~2',
+    ]) {
+      const shut = cell(`${ME} ${name}`);
+      expect(shut.getAttribute('aria-disabled'), name).toBe('true');
+      expect(shut.readOnly, name).toBe(true);
+      expect(shut.className, name).toContain('is-locked');
+      expect(described(shut), name).toContain('퍼펙트 적용 중입니다. 끄면 고칠 수 있습니다.');
+    }
+    expect(star().getAttribute('aria-disabled')).toBe('true');
+    fireEvent.change(star(), { target: { value: '3' } });
+    expect(star().value).toBe('w4');
+    for (const name of ['인연 랭크 1~100', '능력 개방 체력 0~25', '능력 개방 공격력 0~25']) {
+      expect(cell(`${ME} ${name}`).getAttribute('aria-disabled'), name).toBeNull();
+    }
+
+    fireEvent.click(perfect(ASSIST));
+    expect(screen.getByText(`${ASSIST}에 퍼펙트를 적용했습니다.`)).toBeTruthy();
+    // No unique item: the cell stays the hatched "not there" cell, not a shut one.
+    const item = cell(`${ASSIST} 애용품 티어 1~2`);
+    expect(item.className).not.toContain('is-locked');
+    expect(item.closest('td')?.className).toContain('is-none');
     await save();
 
     const full = {
@@ -1252,26 +1361,106 @@ describe('EditorPage: the growth table', () => {
       equipmentTiers: [10, 10, 10],
     };
     expect(sentMember(sent)?.spec).toEqual({ ...full, uniqueItemTier: 2 });
+    expect(sentMember(sent)?.perfect).toBe(true);
     // The bond and the potential stay, and a student with no unique item gets none.
     expect(sentMember(sent, 'special1')?.spec).toEqual({
       ...full,
       bondRank: 20,
       potential: { attack: 4 },
     });
+    expect(sentMember(sent, 'special1')?.perfect).toBe(true);
 
-    // "되돌리기" brings the row back as it was before, and the focus to its "퍼펙트".
+    // "되돌리기" brings the row back as it was before, switch off, and the focus to the switch.
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: '되돌리기' }));
       await settle();
     });
-    expect(screen.getByText(`${ASSIST}의 퍼펙트를 되돌렸습니다.`)).toBeTruthy();
+    expect(screen.getByText(`${ASSIST}의 퍼펙트 적용을 되돌렸습니다.`)).toBeTruthy();
     expect(screen.queryByRole('button', { name: '되돌리기' })).toBeNull();
-    expect(document.activeElement).toBe(
-      screen.getByRole('button', { name: `${ASSIST} 퍼펙트 넣기` }),
-    );
+    expect(document.activeElement).toBe(perfect(ASSIST));
+    expect(perfect(ASSIST).getAttribute('aria-checked')).toBe('false');
     expect(cell(`${ASSIST} 레벨 1~90`).value).toBe('');
+    expect(cell(`${ASSIST} 레벨 1~90`).getAttribute('aria-disabled')).toBeNull();
     expect(cell(`${ASSIST} 인연 랭크 1~100`).value).toBe('20');
     expect(cell(`${ME} 레벨 1~90`).value).toBe('90');
+  });
+
+  it('opens a saved 퍼펙트 적용 on, and turning it off keeps the values and opens the cells', async () => {
+    const saved = structuredClone(EXAMPLE);
+    saved.parties[0].members[0] = {
+      ...saved.parties[0].members[0],
+      spec: { level: 90, star: 5, weaponStar: 4, weaponLevel: 60, skills: { ex: 5 } },
+      perfect: true,
+    };
+    const { sent } = serveExample({}, saved);
+    await openEditor();
+    const perfect = screen.getByRole('switch', { name: `${ME} 퍼펙트 적용` });
+    expect(perfect.getAttribute('aria-checked')).toBe('true');
+    expect(cell(`${ME} 레벨 1~90`).getAttribute('aria-disabled')).toBe('true');
+
+    fireEvent.click(perfect);
+    expect(
+      screen.getByText(`${ME}의 퍼펙트 적용을 껐습니다. 값은 그대로 두었습니다.`),
+    ).toBeTruthy();
+    expect(perfect.getAttribute('aria-checked')).toBe('false');
+    expect(perfect.textContent).toBe('OFF');
+    // No "되돌리기" for turning it off: nothing was overwritten.
+    expect(screen.queryByRole('button', { name: '되돌리기' })).toBeNull();
+    const level = cell(`${ME} 레벨 1~90`);
+    expect(level.getAttribute('aria-disabled')).toBeNull();
+    expect(level.value).toBe('90');
+    expect(star().getAttribute('aria-disabled')).toBeNull();
+    enter(`${ME} 레벨 1~90`, '85');
+    await save();
+    expect(sentMember(sent)).not.toHaveProperty('perfect');
+    expect(sentMember(sent)?.spec).toEqual({
+      level: 85,
+      star: 5,
+      weaponStar: 4,
+      weaponLevel: 60,
+      skills: { ex: 5 },
+    });
+  });
+
+  it('folds and unfolds the table, keeps the fold per party, and opens it for "고칠 곳"', async () => {
+    serveExample();
+    await openEditor();
+    const fold = screen.getByRole('button', { name: '접기' });
+    expect(fold.getAttribute('aria-expanded')).toBe('true');
+    const body = document.getElementById(fold.getAttribute('aria-controls') ?? '');
+    expect(body?.contains(screen.getByRole('group', { name: '1파티 학생 상세 스펙' }))).toBe(true);
+
+    fireEvent.click(fold);
+    expect(fold.textContent).toBe('펼치기');
+    expect(fold.getAttribute('aria-expanded')).toBe('false');
+    expect(body?.hidden).toBe(true);
+    expect(screen.queryByRole('group', { name: '1파티 학생 상세 스펙' })).toBeNull();
+    // The title row stays.
+    expect(screen.getByRole('heading', { name: '1파티 학생 상세 스펙' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: '펼치기' }));
+    expect(body?.hidden).toBe(false);
+
+    // A wrong value in a folded table: "고칠 곳" opens it and goes to the cell.
+    enter(`${ME} 레벨 1~90`, '91');
+    fireEvent.click(screen.getByRole('button', { name: '접기' }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: '고칠 곳 1곳' }));
+      await settle();
+    });
+    expect(body?.hidden).toBe(false);
+    expect(document.activeElement).toBe(cell(`${ME} 레벨 1~90`));
+  });
+
+  it('puts 시작 체력 below the table, as 줄 and 만', async () => {
+    serveExample();
+    await openEditor();
+    const table = screen.getByRole('group', { name: '1파티 학생 상세 스펙' });
+    const hp = screen.getByRole('group', { name: '시작 체력' });
+    expect(table.compareDocumentPosition(hp) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(hp).getByRole('textbox', { name: '줄' })).toBeTruthy();
+    expect(within(hp).getByRole('textbox', { name: '만' })).toBeTruthy();
+    expect(within(hp).getByText('둘 다 적습니다. 나중에 보스와 난이도로 채워집니다.')).toBeTruthy();
   });
 
   it('turns the unique item off for a student with none, and counts a tier left there', async () => {
@@ -1377,15 +1566,14 @@ describe('EditorPage: the growth table', () => {
 });
 
 // Plan 3.2d: the parties' default names.
-// Plan 3.2b, 3.4b: the formation cards, the start-skill mode and the "선택된 스킬 카드" row.
+// Plan 3.2b, 3.4b: the formation cards, the start-skill mode and the "시작 스킬 순서" row.
 describe('EditorPage: the formation cards', () => {
   const button = (name: string) => screen.getByRole('button', { name });
   const described = (element: HTMLElement) =>
     (element.getAttribute('aria-describedby') ?? '')
       .split(' ')
       .map((id) => document.getElementById(id)?.textContent);
-  const skillRow = () =>
-    screen.getByRole('list', { name: /^(선택된 스킬 카드|시작 스킬 고르는 중)/ });
+  const skillRow = () => screen.getByRole('list', { name: /^시작 스킬 순서/ });
   const skillNames = () =>
     within(skillRow())
       .queryAllByRole('button')
@@ -1445,7 +1633,8 @@ describe('EditorPage: the formation cards', () => {
     expect(toggle.getAttribute('aria-pressed')).toBe('false');
     fireEvent.click(toggle);
     expect(toggle.getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByText('시작 스킬 고르는 중 · 0/5')).toBeTruthy();
+    expect(screen.getByText('시작 스킬 순서 지정 중 · 0/5')).toBeTruthy();
+    expect(screen.getByText('← 시작 스킬 편집 모드 이탈').getAttribute('aria-hidden')).toBe('true');
 
     for (const name of ['시험학생일', '시험학생사', '시험학생오', '시험학생육', '시험학생삼']) {
       fireEvent.click(button(`${name} 시작 스킬`));
@@ -1477,13 +1666,13 @@ describe('EditorPage: the formation cards', () => {
     fireEvent.keyDown(assist, { key: 'Escape' });
     expect(toggle.getAttribute('aria-pressed')).toBe('false');
     expect(button('시험학생일 빼기')).toBeTruthy();
-    expect(screen.getByText('선택된 스킬 카드 · 5/5')).toBeTruthy();
+    expect(screen.getByText('시작 스킬 순서 · 5/5')).toBeTruthy();
+    expect(screen.getByText('← 시작 스킬 편집 모드 진입')).toBeTruthy();
   });
 
   it('turns the mode off with no member', async () => {
     editServer({}, editResponse(EMPTY_DOCUMENT));
     await openEditor();
-    fireEvent.click(button('다 넣었습니다'));
 
     const toggle = button('시작 스킬 고르기');
     expect(isOff(toggle)).toBe(true);
@@ -1492,32 +1681,36 @@ describe('EditorPage: the formation cards', () => {
     expect(within(skillRow()).getAllByText('시작 스킬 빈 자리')).toHaveLength(5);
   });
 
-  it('moves a start skill with ←→, and with a press and the buttons, and Esc puts it back', async () => {
+  it('takes a start skill out on a press or Enter, with no lift and no ←→', async () => {
     serveExample();
     await openEditor();
 
+    // ←→ do nothing now (direction.md 27 "Start order row").
     const first = button('시작 스킬 1번 시험학생일');
     first.focus();
     fireEvent.keyDown(first, { key: 'ArrowRight' });
-    expect(skillNames()).toEqual(['시작 스킬 1번 시험학생이(수영복)', '시작 스킬 2번 시험학생일']);
-    expect(status()).toBe('시험학생일을 2번으로 옮겼습니다.');
-    await waitFor(() => expect(document.activeElement).toBe(button('시작 스킬 2번 시험학생일')));
-
-    // Without dragging: a press lifts it, "← 앞으로" moves it, "다 옮김" sets it down.
-    fireEvent.click(button('시작 스킬 2번 시험학생일'));
-    expect(button('시작 스킬 2번 시험학생일').getAttribute('aria-pressed')).toBe('true');
-    const tools = screen.getByRole('group', { name: '시험학생일 옮기기' });
-    fireEvent.click(within(tools).getByRole('button', { name: '앞으로' }));
     expect(skillNames()).toEqual(['시작 스킬 1번 시험학생일', '시작 스킬 2번 시험학생이(수영복)']);
-    fireEvent.click(within(tools).getByRole('button', { name: '다 옮김' }));
-    expect(screen.queryByRole('group', { name: '시험학생일 옮기기' })).toBeNull();
+    expect(first.hasAttribute('aria-pressed')).toBe(false);
+    expect(
+      document.querySelector('.skill-row')?.parentElement?.querySelector('.skill-hint'),
+    ).toBeNull();
 
-    // Esc on a lifted card puts it back where it was lifted.
-    fireEvent.click(button('시작 스킬 1번 시험학생일'));
-    fireEvent.click(screen.getByRole('button', { name: '뒤로' }));
-    expect(skillNames()[1]).toBe('시작 스킬 2번 시험학생일');
-    fireEvent.keyDown(button('시작 스킬 2번 시험학생일'), { key: 'Escape' });
-    expect(skillNames()).toEqual(['시작 스킬 1번 시험학생일', '시작 스킬 2번 시험학생이(수영복)']);
+    // A press takes it out; the focus goes to the card now in its place.
+    fireEvent.click(first);
+    expect(skillNames()).toEqual(['시작 스킬 1번 시험학생이(수영복)']);
+    expect(status()).toBe('시험학생일을 시작 스킬에서 뺐습니다.');
+    expect(screen.queryByRole('group', { name: /옮기기$/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: '앞으로' })).toBeNull();
+    const second = button('시작 스킬 1번 시험학생이(수영복)');
+    await waitFor(() => expect(document.activeElement).toBe(second));
+    // The member stays on the board.
+    expect(button('시험학생일 빼기')).toBeTruthy();
+
+    // The last one out: the focus goes to the mode's toggle.
+    fireEvent.click(second);
+    expect(skillNames()).toEqual([]);
+    expect(screen.getByText('시작 스킬 순서 · 0/5')).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(button('시작 스킬 고르기')));
   });
 
   it('switches the form in place, its start skill too, and keeps the spec', async () => {
@@ -1566,7 +1759,6 @@ describe('EditorPage: the party names', () => {
   it('names an added party "파티N", shows it for an emptied name and renumbers the untouched', async () => {
     editServer({}, editResponse(EMPTY_DOCUMENT));
     await openEditor();
-    fireEvent.click(screen.getByRole('button', { name: '다 넣었습니다' }));
     fireEvent.click(screen.getByRole('button', { name: '+ 파티 더하기' }));
     fireEvent.click(screen.getByRole('button', { name: '+ 파티 더하기' }));
     expect(tabs()).toEqual(['파티1', '파티2', '파티3']);

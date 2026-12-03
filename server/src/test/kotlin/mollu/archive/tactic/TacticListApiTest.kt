@@ -457,7 +457,7 @@ class TacticListApiTest : TacticDbTest() {
         val broken = tactic()
         dsl
             .update(TACTICS)
-            .set(TACTICS.DOCUMENT, JSON.valueOf("""{"schemaVersion":1,"parties":[],"leakedField":"leaked-text"}"""))
+            .set(TACTICS.DOCUMENT, JSON.valueOf("""{"schemaVersion":2,"parties":[],"leakedField":"leaked-text"}"""))
             .where(TACTICS.PUBLIC_ID.eq(broken))
             .execute()
 

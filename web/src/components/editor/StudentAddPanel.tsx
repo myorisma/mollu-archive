@@ -20,7 +20,7 @@ import { usePicture } from '../StudentFace';
 import { useEditor } from './EditorContext';
 import { type PickChoice, StudentSearch } from './StudentPicker';
 
-// The student add panel of the editor's party board (plan 3.2c; direction.md 5.8 "학생 넣기 판"):
+// The student add panel of the editor's party board (plan 3.2c; direction.md 5.8 "학생 편성"):
 // not a window but a region under the party row, so the target slot and the cards it fills stay
 // in sight; a bottom sheet on a phone. One opening adds student after student.
 
@@ -213,11 +213,11 @@ export function StudentAddPanel({
 
   const filled = party?.members.length ?? 0;
   return (
-    // A named section is a region (plan 3.2c: role="region", name "학생 넣기").
-    <section ref={ref} className="add-panel" aria-label="학생 넣기" onKeyDown={panelKeys}>
+    // A named section is a region (plan 3.2c: role="region", name "학생 편성").
+    <section ref={ref} className="add-panel" aria-label="학생 편성" onKeyDown={panelKeys}>
       <div className="add-head">
         <p className="add-title">
-          학생 넣기<span aria-hidden="true"> · </span>
+          학생 편성<span aria-hidden="true"> · </span>
           <span className="add-where">
             지금 자리 <TargetWords slot={target} />
           </span>

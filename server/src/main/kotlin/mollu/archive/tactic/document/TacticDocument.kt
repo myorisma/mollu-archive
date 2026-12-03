@@ -16,8 +16,11 @@ import java.math.BigDecimal
 //   sealed interface the annotation reaches its subtypes.
 // - Subtypes share simple names (Block.Gimmick and Target.Gimmick), so each has a schema name.
 
-/** Raising it takes a migration that moves the stored documents and changes the column check. */
-const val CURRENT_SCHEMA_VERSION = 1
+/**
+ * Raising it takes a migration that moves the stored documents and changes the column check. 2:
+ * the starting HP became `{ bars, man }` (spec 6.3, V17); the server reads only version 2.
+ */
+const val CURRENT_SCHEMA_VERSION = 2
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class TacticDocument(
@@ -41,6 +44,11 @@ data class Member(
     val studentId: Int,
     val assist: Boolean,
     val spec: MemberSpec?,
+    /**
+     * 퍼펙트 적용 is on for this member (spec 6.3). Missing means off. The server does not check
+     * that the spec values are the 퍼펙트 ones.
+     */
+    val perfect: Boolean?,
 )
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -78,10 +86,14 @@ data class Potential(
     val healing: Int?,
 )
 
+/**
+ * The boss's HP when the party goes in (spec 6.3): the number of HP bars (줄) and the HP in ten
+ * thousands (만). Either may be empty; the screen shows them together as "111줄/1000만".
+ */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class StartHp(
-    val value: BigDecimal,
-    val unit: HpUnit,
+    val bars: BigDecimal?,
+    val man: BigDecimal?,
 )
 
 enum class Slot(
@@ -93,14 +105,6 @@ enum class Slot(
     STRIKER4("striker4"),
     SPECIAL1("special1"),
     SPECIAL2("special2"),
-}
-
-/** The unit of the starting HP: 만 (`man`) or 줄 (`bar`). */
-enum class HpUnit(
-    override val code: String,
-) : CodeValue {
-    MAN("man"),
-    BAR("bar"),
 }
 
 @JsonInclude(JsonInclude.Include.NON_NULL)

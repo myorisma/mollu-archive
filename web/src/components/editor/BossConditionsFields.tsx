@@ -18,7 +18,7 @@ import { BossType, BossTypeIcon, TerrainIcon } from '../GameIcons';
 import { Choices } from './Choices';
 
 /**
- * The five boss conditions (plan step 8, section 4.2; direction.md 5.8 "새 택틱"): the content,
+ * The five boss conditions (plan step 8, section 4.2; direction.md 5.8 "보스 정보"): the content,
  * the boss, the terrain, the difficulty and, in a grand assault, the type. A total assault takes
  * the boss's type, shown in words. "타입" is the armor type, shown as the attack type that works
  * on it (spec 5 "타입", step 11d); the terrains and the types have their icons. The boss is
@@ -61,7 +61,7 @@ export function BossConditionsFields({
         bosses={bosses}
         value={draft.bossKey ?? null}
         onChange={(key) => change({ bossKey: key ?? undefined })}
-        empty="보스 고르기"
+        empty="보스 선택"
         off={(each) =>
           highestDifficulty(each, draft.content) === null
             ? '아직 나오지 않음'
@@ -76,7 +76,7 @@ export function BossConditionsFields({
         choices={TERRAINS.map((value) => ({
           value,
           label: TERRAIN_LABELS[value],
-          icon: <TerrainIcon terrain={value} size={20} />,
+          icon: <TerrainIcon terrain={value} size={32} />,
           off: boss !== undefined && !boss.terrains.includes(value),
         }))}
         value={draft.terrain ?? null}

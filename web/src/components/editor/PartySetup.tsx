@@ -15,14 +15,15 @@ import type { EditorField } from '../../tactic/editor/reasons';
 import { defaultPartyName } from '../../tactic/format';
 import { TACTIC_LIMITS } from '../../tactic/limits';
 import { objectOf, towards } from '../../tactic/particles';
-import { RoleName } from '../GameIcons';
+import { RoleName, UndoIcon } from '../GameIcons';
 import { FormationCard, FormPlate, pickText } from '../tactic/FormationCard';
 import { errorsAt, FieldErrors, useEditor } from './EditorContext';
 import { GrowthTable, UNDO_MS } from './GrowthTable';
-import { SkillRow } from './SkillRow';
+import { SkillRow, skillToggleFocus } from './SkillRow';
 import {
   addSearchFocus,
   nextEmpty,
+  SLOTS,
   SPECIALS,
   STRIKERS,
   StudentAddPanel,
@@ -37,9 +38,6 @@ export const slotFocus = (party: number, slot: Slot) => `slot-${party}-${slot}`;
 /** The data-focus key of a member's form button. */
 export const formFocus = (party: number, slot: Slot) => `form-${party}-${slot}`;
 
-/** The data-focus key of the start-skill mode's toggle. */
-export const skillToggleFocus = (party: number) => `skill-toggle-${party}`;
-
 /**
  * The student add panel while it is open (plan 3.2c): the [target] slot, the slot it was opened
  * from, the last slot a student went in, and its status line.
@@ -51,14 +49,15 @@ type Removed = { member: Member; startSkills: readonly number[]; label: string }
 
 /**
  * One party's setup (plan 3.2b, 3.2c, 3.4b; direction.md 5.8 "파티 판", "편성 카드"): its name,
- * the striker and special lines of formation cards, the student add panel under them, the
- * "선택된 스킬 카드" row with the start-skill mode's toggle, and the start health. An empty slot
- * ("EMPTY") opens the add panel with that slot as its target; the panel puts students in one after
+ * the striker and special lines of formation cards, the "학생 편성" panel under them, the
+ * "시작 스킬 순서" row with the start-skill mode's toggle, and the start health. An empty slot
+ * ("EMPTY") opens the panel with that slot as its target; the panel puts students in one after
  * another, the assist too (Shift+Enter), and leaves out the students the rules would refuse there.
+ * It never opens by itself, and it closes whenever every slot is filled (direction.md 27).
  * Pressing a card takes the student out, with "되돌리기" for a while; with the mode on it picks the
  * student for the start skills instead. A broken rule shows under its line. With [growth], the
- * party's growth table comes last (direction.md 5.8 "성장 표"), where the specs are typed and their
- * errors show. The panel closes when the party is not [shown] (another party's tab).
+ * party's "학생 상세 스펙" table follows (direction.md 5.8 "성장 표", 27), where the specs are typed
+ * and their errors show, and the start HP comes last. The panel closes when the party is not [shown] (another party's tab).
  */
 export function PartySetup({
   index,
@@ -94,6 +93,9 @@ export function PartySetup({
 
   if (party === undefined) return null;
   const noMembers = party.members.length === 0;
+  const full = SLOTS.every((slot) => party.members.some((member) => member.slot === slot));
+  // Every slot filled, by a pick or by "되돌리기": the panel closes (direction.md 27).
+  if (full && adding !== null) setAdding(null);
 
   const errorsOf = (matches: (field: EditorField) => boolean) => errorsAt(errors, matches);
   const inLine = (field: EditorField, slots: readonly Slot[]) =>
@@ -185,7 +187,10 @@ export function PartySetup({
     const { member, startSkills, label } = removed;
     edit((now) => restoreMember(now, index, member, startSkills));
     setRemoved(null);
-    setSaid(`${objectOf(label)} 되돌렸습니다.`);
+    const filled = party?.members.length ?? 0;
+    // The panel, if open, closes on the render after this one; the focus goes to the card.
+    const all = adding !== null && filled + 1 >= SLOTS.length ? ' 여섯 자리가 다 찼습니다.' : '';
+    setSaid(`${objectOf(label)} 되돌렸습니다.${all}`);
     focusLater(slotFocus(index, member.slot));
   }
 
@@ -393,7 +398,8 @@ export function PartySetup({
         {removed && (
           <>
             {' '}
-            <button type="button" className="tool-button" onClick={takeBack}>
+            <button type="button" className="tool-button has-undo-icon" onClick={takeBack}>
+              <UndoIcon />
               되돌리기
             </button>
           </>
@@ -413,12 +419,16 @@ export function PartySetup({
           >
             <StartSkillIcon />
           </button>
-          <p id={bandId} className="skill-band">
-            <span>
-              {picks ? '시작 스킬 고르는 중' : '선택된 스킬 카드'} · {party.startSkills.length}/
+          <div className="skill-band">
+            {/* A pointer at the toggle; its name and pressed state already say this (H1). */}
+            <span className="skill-band-tag" aria-hidden="true">
+              ← 시작 스킬 편집 모드 {picks ? '이탈' : '진입'}
+            </span>
+            <span id={bandId} className="skill-band-label">
+              {picks ? '시작 스킬 순서 지정 중' : '시작 스킬 순서'} · {party.startSkills.length}/
               {TACTIC_LIMITS.START_SKILLS}
             </span>
-          </p>
+          </div>
         </div>
         {noMembers ? (
           <p id={noMembersId} className="choice-why start-why">
@@ -427,15 +437,15 @@ export function PartySetup({
         ) : (
           picks && (
             <p className="skill-hint">
-              위 카드를 누르면 시작 스킬로 고르고, 다시 누르면 뺍니다. Esc나 단추로 끕니다.
+              위 카드를 누르면 시작 스킬로 고르고, 다시 누르면 뺍니다. Esc나 버튼으로 끕니다.
             </p>
           )
         )}
         <SkillRow index={index} labelledBy={bandId} onSay={say} />
         <FieldErrors texts={startErrors} />
       </div>
-      <StartHpField index={index} party={party} />
       {growth && <GrowthTable index={index} />}
+      <StartHpField index={index} party={party} />
     </div>
   );
 }
@@ -483,67 +493,79 @@ function StartSkillIcon() {
   );
 }
 
-/** The boss's health when the party goes in. */
+/**
+ * The boss's HP when the party goes in (spec 6.3): the number of HP bars (줄) and the HP in ten
+ * thousands (만), both optional, below the "학생 상세 스펙" table (direction.md 27): "[111] 줄 /
+ * [1000] 만".
+ */
 function StartHpField({ index, party }: { index: number; party: Party }) {
   const { edit, errors } = useEditor();
-  const hpId = useId();
-  const hpHintId = useId();
-  const unitId = useId();
-  const [hpText, setHpText] = useState(() => (party.startHp ? String(party.startHp.value) : ''));
-  const [unit, setUnit] = useState<StartHp['unit']>(party.startHp?.unit ?? 'man');
-  const hpWrong = readStartHp(hpText) === undefined;
+  const barsId = useId();
+  const manId = useId();
+  const hintId = useId();
+  const [barsText, setBarsText] = useState(() => numberText(party.startHp?.bars));
+  const [manText, setManText] = useState(() => numberText(party.startHp?.man));
+  const wrong = readStartHp(barsText) === undefined || readStartHp(manText) === undefined;
   const hpErrors = errorsAt(
     errors,
     (field) => field.area === 'party' && field.party === index && field.field === 'startHp',
   );
 
-  function storeHp(text: string, nextUnit: StartHp['unit']) {
-    const value = readStartHp(text);
-    if (value === undefined) return;
-    edit((now) => setStartHp(now, index, value === null ? null : { unit: nextUnit, value }));
+  function store(nextBars: string, nextMan: string) {
+    const bars = readStartHp(nextBars);
+    const man = readStartHp(nextMan);
+    if (bars === undefined || man === undefined) return;
+    const startHp: StartHp = {};
+    if (bars !== null) startHp.bars = bars;
+    if (man !== null) startHp.man = man;
+    edit((now) => setStartHp(now, index, bars === null && man === null ? null : startHp));
   }
 
   return (
     <div className="start-order">
-      <div className="field start-hp">
-        <label htmlFor={hpId}>시작 체력</label>
+      <fieldset className="field start-hp start-hp-field">
+        <legend className="field-label">시작 체력</legend>
         <span className="start-hp-inputs">
           <input
             className="start-hp-input"
-            id={hpId}
+            id={barsId}
             inputMode="decimal"
-            value={hpText}
-            placeholder="예: 3800"
-            aria-invalid={hpWrong || hpErrors.length > 0 || undefined}
-            aria-describedby={hpHintId}
+            value={barsText}
+            aria-invalid={readStartHp(barsText) === undefined || hpErrors.length > 0 || undefined}
+            aria-describedby={hintId}
             onChange={(event) => {
-              setHpText(event.target.value);
-              storeHp(event.target.value, unit);
+              setBarsText(event.target.value);
+              store(event.target.value, manText);
             }}
           />
-          <label htmlFor={unitId} className="visually-hidden">
-            시작 체력 단위
-          </label>
-          <select
-            id={unitId}
-            value={unit}
+          <label htmlFor={barsId}>줄</label>
+          <span aria-hidden="true">/</span>
+          <input
+            className="start-hp-input"
+            id={manId}
+            inputMode="decimal"
+            value={manText}
+            aria-invalid={readStartHp(manText) === undefined || hpErrors.length > 0 || undefined}
+            aria-describedby={hintId}
             onChange={(event) => {
-              const next = event.target.value as StartHp['unit'];
-              setUnit(next);
-              storeHp(hpText, next);
+              setManText(event.target.value);
+              store(barsText, event.target.value);
             }}
-          >
-            <option value="man">만</option>
-            <option value="bar">줄</option>
-          </select>
+          />
+          <label htmlFor={manId}>만</label>
         </span>
-        <p id={hpHintId} className={hpWrong ? 'hint error' : 'hint'}>
-          {hpWrong
+        <p id={hintId} className={wrong ? 'hint error' : 'hint'}>
+          {wrong
             ? '0 이상의 숫자를 적어 주세요. 소수점 아래는 세 자리까지입니다.'
-            : '비워 두면 적지 않습니다.'}
+            : '둘 다 적습니다. 나중에 보스와 난이도로 채워집니다.'}
         </p>
         <FieldErrors texts={hpErrors} />
-      </div>
+      </fieldset>
     </div>
   );
+}
+
+/** A stored number as the field shows it, or an empty field. */
+function numberText(value: number | null | undefined): string {
+  return value == null ? '' : String(value);
 }

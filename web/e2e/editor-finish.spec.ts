@@ -244,19 +244,19 @@ for (const theme of ['light', 'dark'] as const) {
 
     await page.close();
 
-    // A tactic with no student opens the composition window.
+    // A tactic with no student: nothing opens by itself; the 학생 편성 panel opened from a slot.
     const composer = await context.newPage();
     const empty = await createTactic(context, composer, {
-      document: { schemaVersion: 1, parties: [] },
+      document: { schemaVersion: 2, parties: [] },
     });
     if (theme === 'dark') await applyDarkTheme(composer);
     await composer.setViewportSize({ width: 1280, height: 800 });
     await openEditor(composer, empty);
-    const compose = composer.getByRole('dialog', { name: '파티1 편성' });
+    const compose = composer.locator('.party-panel:not([hidden])');
     await compose.getByRole('button', { name: 'EMPTY, 스트라이커 1번 빈 자리 고르기' }).click();
     await pickStudent(addPanel(compose), '학생10001');
     await expect(compose.getByRole('button', { name: '학생10001 빼기' })).toBeVisible();
-    await look(composer, 'composition window with a student');
+    await look(composer, 'party board with the student panel');
 
     // The longest the editor bar gets: the draft opened, its notice, the failed draft and "고칠 곳".
     // In a page of its own, the last one. Firefox once crashed in axe here: hideAriaReflection in

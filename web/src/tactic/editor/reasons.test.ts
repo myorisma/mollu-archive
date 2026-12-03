@@ -95,10 +95,9 @@ describe('pathToField', () => {
   it.each<[string, string, EditorField]>([
     ['tooLong', '/tactic/title', { area: 'cover', field: 'title' }],
     ['invalidText', '/tactic/description', { area: 'cover', field: 'description' }],
-    ['tooLong', '/tactic/originalAuthor', { area: 'cover', field: 'originalAuthor' }],
     ['invalidVideoUrl', '/tactic/videoUrl', { area: 'cover', field: 'videoUrl' }],
-    ['numberOutOfRange', '/tactic/score', { area: 'cover', field: 'score' }],
-    ['numberOutOfRange', '/tactic/clearTimeMs', { area: 'cover', field: 'clearTimeMs' }],
+    ['tooLong', '/tactic/score', { area: 'cover', field: 'score' }],
+    ['tooLong', '/tactic/clearTime', { area: 'cover', field: 'clearTime' }],
     ['seasonMismatch', '/tactic/seasonId', { area: 'cover', field: 'seasonId' }],
     ['seasonNotRepresentative', '/tactic/seasonId', { area: 'cover', field: 'seasonId' }],
     ['unknownBoss', '/tactic/bossKey', { area: 'boss', field: 'bossKey' }],
@@ -113,7 +112,7 @@ describe('pathToField', () => {
     ['tooMany', '/tactic/document/parties/0/steps', { area: 'party', party: 0, field: 'steps' }],
     [
       'numberOutOfRange',
-      '/tactic/document/parties/0/startHp/value',
+      '/tactic/document/parties/0/startHp/bars',
       { area: 'party', party: 0, field: 'startHp' },
     ],
     [

@@ -89,7 +89,6 @@ class TacticForkApiTest : TacticDbTest() {
                 TACTICS.DIFFICULTY,
                 TACTICS.SEASON_ID,
                 TACTICS.VIDEO_URL,
-                TACTICS.ORIGINAL_AUTHOR,
                 TACTICS.DOCUMENT_SCHEMA_VERSION,
             )
         for (column in copied) {
@@ -99,7 +98,7 @@ class TacticForkApiTest : TacticDbTest() {
         assertEquals(document(before), document(fork))
         // Not copied, and a new tactic's own values.
         assertNull(fork.score)
-        assertNull(fork.clearTimeMs)
+        assertNull(fork.clearTime)
         assertNull(fork.draft)
         assertNull(fork.draftSavedAt)
         assertNull(fork.hiddenAt)
@@ -134,6 +133,9 @@ class TacticForkApiTest : TacticDbTest() {
             read["forkedFrom"],
         )
         assertTrue(read["tactic"]["score"].isNull)
+        // Nothing is added to the copy: no 원작자 field and the description as it was (spec 11.1).
+        assertFalse(read["tactic"].has("originalAuthor"))
+        assertEquals("설명", read["tactic"]["description"].asString())
         // The editor opens it: revision 0, no draft.
         mockMvc.get("/api/v1/tactics/$forkId/edit") { with(member(other)) }.andExpect {
             status { isOk() }
@@ -369,9 +371,8 @@ class TacticForkApiTest : TacticDbTest() {
                     description = "설명",
                     seasonId = seasons.jpTotalAssault,
                     videoUrl = "https://www.youtube.com/watch?v=abcdefghijk",
-                    originalAuthor = "원작자",
-                    score = 123_456_789,
-                    clearTimeMs = 180_000,
+                    score = "4006+",
+                    clearTime = "03:00.000",
                     document = document,
                 )
             } else {

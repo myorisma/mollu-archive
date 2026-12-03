@@ -19,7 +19,7 @@ import type {
 } from '../../api';
 import { defaultPartyName } from '../format';
 import { TACTIC_LIMITS } from '../limits';
-import { readSpec, type SpecPath } from '../spec';
+import { perfectSpec, readSpec, type SpecPath } from '../spec';
 
 // The editor's actions as pure functions over the content being edited (plan step 8, section 4.3).
 // Each takes a content and gives a new one; the one it was given is never changed, so the editor's
@@ -334,6 +334,24 @@ export function setMemberSpec(
     return spec == null || Object.keys(spec).length === 0
       ? without(member, 'spec')
       : { ...member, spec };
+  });
+}
+
+/**
+ * A member's "퍼펙트 적용" (direction.md 27, spec 6.3 `perfect`). On writes the 퍼펙트 values over
+ * the spec ([perfectSpec]: the unique item only for a student who has one) and marks the member;
+ * off takes the mark away and keeps the values, which can be typed over again.
+ */
+export function setPerfect(
+  content: TacticContent,
+  index: number,
+  slot: Slot,
+  perfect: boolean,
+  hasUniqueItem: boolean,
+): TacticContent {
+  return updateMember(content, index, slot, (member) => {
+    if (!perfect) return 'perfect' in member ? without(member, 'perfect') : member;
+    return { ...member, spec: perfectSpec(member.spec, hasUniqueItem), perfect: true };
   });
 }
 
@@ -678,14 +696,7 @@ export function setCustomLabel(
 // ---- the cover ----
 
 /** The cover's fields that nothing else depends on (plan decision 1). */
-export type CoverField =
-  | 'title'
-  | 'description'
-  | 'originalAuthor'
-  | 'videoUrl'
-  | 'score'
-  | 'clearTimeMs'
-  | 'seasonId';
+export type CoverField = 'title' | 'description' | 'videoUrl' | 'score' | 'clearTime' | 'seasonId';
 
 /** A cover field; null clears an optional one. */
 export function setCover<K extends CoverField>(

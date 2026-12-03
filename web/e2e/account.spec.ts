@@ -468,7 +468,7 @@ test('a member with a 16-letter name fits a 320px wide screen', async ({ page })
   // The menu is folded behind the menu button there (direction.md 5.1 "폰 헤더").
   await page.getByRole('banner').getByRole('button', { name: '메뉴' }).click();
   await expect(accountMenu(page).getByText(`${LONG_NAME} 선생님`, { exact: true })).toBeVisible();
-  await expect(page.getByRole('region', { name: '최근 공개 택틱' })).toBeVisible();
+  await expect(page.getByRole('main').locator('.home-notice')).toBeVisible();
   let widths = await widthsOf(page);
   expect(widths.scrollWidth, 'home').toBeLessThanOrEqual(widths.innerWidth);
 

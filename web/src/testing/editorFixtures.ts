@@ -85,7 +85,7 @@ export const COMMON_GIMMICKS: Gimmick[] = [
 ];
 export const BOSS_GIMMICKS: Gimmick[] = [gimmick(32, '시험 부위', false)];
 
-export const EMPTY_DOCUMENT: TacticDocument = { schemaVersion: 1, parties: [] };
+export const EMPTY_DOCUMENT: TacticDocument = { schemaVersion: 2, parties: [] };
 
 /** The author's tactic T1 as `GET /tactics/T1/edit` answers it. */
 export function editResponse(
@@ -110,9 +110,8 @@ export function editResponse(
       difficulty: 'insane',
       seasonId: null,
       videoUrl: null,
-      originalAuthor: null,
       score: null,
-      clearTimeMs: null,
+      clearTime: null,
       document,
     },
     ...changes,

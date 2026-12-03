@@ -48,13 +48,24 @@ export function maskStyle(url: string): CSSProperties {
   return { '--icon': `url(${JSON.stringify(url)})` } as CSSProperties;
 }
 
-/** A terrain's icon in --ink, or nothing. [size] 16 in text, 20 in a choice button. */
-export function TerrainIcon({ terrain, size = 16 }: { terrain: Terrain; size?: 16 | 20 }) {
+/**
+ * A terrain's icon in --ink, or nothing. [size] 16 in text, 20 in a list filter, 32 on the 보스 정보
+ * pick buttons (direction.md 27).
+ */
+export function TerrainIcon({
+  terrain,
+  size = 16,
+}: {
+  terrain: Terrain;
+  /** 32 is the 보스 정보 pick buttons' size (direction.md 27). */
+  size?: 16 | 20 | 32;
+}) {
   const url = usePicture(useIcons()?.terrain[terrain]);
   if (!url) return null;
+  const sizeClass = size === 32 ? ' is-large is-xl' : size === 20 ? ' is-large' : '';
   return (
     <span
-      className={size === 20 ? 'game-icon is-large terrain-icon' : 'game-icon terrain-icon'}
+      className={`game-icon${sizeClass} terrain-icon`}
       style={maskStyle(url)}
       aria-hidden="true"
     />
@@ -134,4 +145,15 @@ export function RoleName({ role }: { role: Student['role'] }) {
       aria-label={ROLE_LABELS[role]}
     />
   );
+}
+
+/**
+ * The undo icon before the words of an undo button (direction.md 27 "Undo icon"): a mask in the
+ * text color, so it follows the button in light, dark and forced colors. Decorative; the button's
+ * name stays its words. Nothing without the picture, and the button shows the words alone.
+ */
+export function UndoIcon() {
+  const url = usePicture(useIcons()?.common?.undo);
+  if (!url) return null;
+  return <span className="undo-icon" style={maskStyle(url)} aria-hidden="true" />;
 }

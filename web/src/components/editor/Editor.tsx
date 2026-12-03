@@ -35,8 +35,8 @@ import { WriteQueue } from '../../tactic/editor/writeQueue';
 import { clockText, defaultPartyName, partyName } from '../../tactic/format';
 import { TACTIC_LIMITS } from '../../tactic/limits';
 import { TacticNames } from '../../tactic/names';
-import { ConfirmDialog, Dialog } from '../Dialog';
-import { useIcons } from '../GameIcons';
+import { ConfirmDialog } from '../Dialog';
+import { UndoIcon, useIcons } from '../GameIcons';
 import { NewWindowIcon, ShareIcon } from '../icons';
 import { ShareDialog } from '../ShareDialog';
 import { PartyTabs, partyPanelId, partyTabId } from '../tactic/PartyTabs';
@@ -71,11 +71,6 @@ type SaveResult =
   | { kind: 'conflict'; reloadError?: string; deleting?: boolean }
   | { kind: 'failed' }
   | null;
-
-/** Whether no party has a student: the editor then opens the first party's composition (4.12-6). */
-function noStudents(content: TacticContent): boolean {
-  return content.document.parties.every((party) => party.members.length === 0);
-}
 
 const byName = (a: Student, b: Student) => a.name.localeCompare(b.name, 'ko') || a.id - b.id;
 
@@ -147,7 +142,6 @@ export function Editor({
   const [seasonCleared, setSeasonCleared] = useState(false);
   const [announcement, setAnnouncement] = useState('');
   const [focusKey, setFocusKey] = useState<string | null>(null);
-  const [composing, setComposing] = useState(() => noStudents(opening.edited));
   const [confirming, setConfirming] = useState<
     | { kind: 'reload' }
     | { kind: 'revert' }
@@ -366,6 +360,17 @@ export function Editor({
   );
   const announce = useCallback((text: string) => setAnnouncement(text), []);
   const focusLater = useCallback((key: string) => setFocusKey(key), []);
+  const [foldedSpecs, setFoldedSpecs] = useState<ReadonlySet<number>>(() => new Set());
+  const specFolded = useCallback((at: number) => foldedSpecs.has(at), [foldedSpecs]);
+  const setSpecFolded = useCallback((at: number, folded: boolean) => {
+    setFoldedSpecs((now) => {
+      if (now.has(at) === folded) return now;
+      const next = new Set(now);
+      if (folded) next.add(at);
+      else next.delete(at);
+      return next;
+    });
+  }, []);
 
   // Until the new boss's list is there, the one held is the boss before's.
   const bossGimmicksState =
@@ -384,6 +389,8 @@ export function Editor({
     errors,
     announce,
     focusLater,
+    specFolded,
+    setSpecFolded,
   };
 
   const parties = edited.document.parties;
@@ -559,6 +566,7 @@ export function Editor({
     const { field } = first;
     // A spec value's field is its cell in the growth table (direction.md 5.8 "성장 표").
     if (field?.area === 'member' && field.field === 'spec') {
+      setSpecFolded(field.party, false);
       focusLater(cellFocus(field.party, field.slot, field.spec));
     } else focusLater(FIRST_ERROR);
   }
@@ -653,12 +661,13 @@ export function Editor({
                 {notice.savedAt && `(${clockText(notice.savedAt)})`}. 저장된 내용과 다릅니다.{' '}
                 <button
                   type="button"
-                  className="notice-link"
+                  className="notice-link has-undo-icon"
                   aria-disabled={saving || undefined}
                   onClick={() => {
                     if (!saving) setConfirming({ kind: 'revert' });
                   }}
                 >
+                  <UndoIcon />
                   저장된 내용으로 되돌리기
                 </button>
               </>
@@ -716,7 +725,7 @@ export function Editor({
             {parties.map((_, index) => (
               <div
                 // biome-ignore lint/suspicious/noArrayIndexKey: a party's place is its identity
-                key={`${generation}-${index}-${composing}`}
+                key={`${generation}-${index}`}
                 id={partyPanelId(index)}
                 className="party-panel"
                 role="tabpanel"
@@ -764,25 +773,6 @@ export function Editor({
         <p className="visually-hidden" aria-live="polite">
           {announcement}
         </p>
-        {composing && parties.length > 0 && (
-          <Dialog
-            title={`${partyName(parties[0], 0)} 편성`}
-            onClose={() => setComposing(false)}
-            className="compose"
-            initialFocus=".fcard-empty"
-          >
-            <p className="hint">
-              학생을 자리마다 고르고, 조력자와 시작 스킬을 넣습니다. 닫으면 빈 편집기로 돌아가고,
-              나중에 파티 판에서 고칠 수 있습니다.
-            </p>
-            <PartySetup index={0} />
-            <p className="dialog-actions">
-              <button type="button" className="button" onClick={() => setComposing(false)}>
-                다 넣었습니다
-              </button>
-            </p>
-          </Dialog>
-        )}
         {confirming?.kind === 'reload' && (
           <ConfirmDialog
             title="다시 불러오기"

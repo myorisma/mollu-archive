@@ -78,7 +78,7 @@ describe('when a draft is sent', () => {
     await wait(1);
     expect(store.writes()).toEqual(['draft 가 @3']);
     expect(state()).toEqual({ kind: 'kept' });
-    expect(store.row.draft).toEqual({ v: 1, tactic: expect.objectContaining({ title: '가' }) });
+    expect(store.row.draft).toEqual({ v: 2, tactic: expect.objectContaining({ title: '가' }) });
   });
 
   it('sends 10 seconds after the first change not sent, however long the editing goes on', async () => {
@@ -270,7 +270,7 @@ describe('when a draft fails', () => {
     await wait(2_000);
 
     expect(store.row.draft).toEqual({
-      v: 1,
+      v: 2,
       tactic: expect.objectContaining({ title: '시험 택틱' }),
     });
     expect(state()).toEqual({ kind: 'kept' });
