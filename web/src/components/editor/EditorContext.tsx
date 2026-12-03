@@ -30,6 +30,12 @@ export type EditorApi = {
   announce: (text: string) => void;
   /** Moves the focus, after the next render, to the element with data-focus=[key]. */
   focusLater: (key: string) => void;
+  /**
+   * Whether a party's "학생 상세 스펙" table is folded (direction.md 27). Kept per party for as long
+   * as the editor is open, so that a party tab keeps its own; a new visit opens them all again.
+   */
+  specFolded: (party: number) => boolean;
+  setSpecFolded: (party: number, folded: boolean) => void;
 };
 
 export const EditorContext = createContext<EditorApi | null>(null);

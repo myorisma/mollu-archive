@@ -17,8 +17,9 @@ const COLUMNS: readonly { key: keyof SpecRow; head: string; order?: string }[] =
 
 /**
  * "구성원 스펙 자세히" (direction.md 5.7): every member of a party with all their spec values, folded
- * at first. The caller draws it only for a party with something written. The table scrolls sideways
- * on a narrow screen, so its box takes the focus for the arrow keys.
+ * at first. A member with 퍼펙트 적용 has the tag "퍼펙트" after the name (direction.md 27). The
+ * caller draws it only for a party with something written. The table scrolls sideways on a narrow
+ * screen, so its box takes the focus for the arrow keys.
  */
 export function SpecDetails({
   members,
@@ -69,6 +70,13 @@ export function SpecDetails({
                         formNo={student.formNo}
                       />
                     </span>
+                    {/* 퍼펙트 적용 in the editor (spec 6.3 `perfect`): the read screen's tag look. */}
+                    {member.perfect && (
+                      <>
+                        {' '}
+                        <span className="tag slant spec-perfect">퍼펙트</span>
+                      </>
+                    )}
                   </th>
                   {COLUMNS.map((column) => (
                     <td key={column.key}>

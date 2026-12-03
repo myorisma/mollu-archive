@@ -29,6 +29,7 @@ import {
   setMember,
   setMemberSpec,
   setMemo,
+  setPerfect,
   setSpec,
   setSpecValues,
   setStartHp,
@@ -689,6 +690,33 @@ describe('a whole spec', () => {
     expect(special(setMemberSpec(before, 0, 'special1', { level: 1 })).spec).toEqual({ level: 1 });
     expect('spec' in firstParty(setMemberSpec(before, 0, 'striker1', {})).members[0]).toBe(false);
     expect('spec' in firstParty(setMemberSpec(before, 0, 'striker1', null)).members[0]).toBe(false);
+  });
+});
+
+// direction.md 27, spec 6.3 `perfect`.
+describe('퍼펙트 적용', () => {
+  const special = (edited: TacticContent) => firstParty(edited).members[1];
+
+  it('writes the 퍼펙트 values and marks the member, off keeps the values', () => {
+    const on = setPerfect(content(), 0, 'special1', true, false);
+    expect(special(on).perfect).toBe(true);
+    expect(special(on).spec).toMatchObject({ level: 90, star: 5, weaponStar: 4, weaponLevel: 60 });
+    expect(special(on).spec).not.toHaveProperty('uniqueItemTier');
+    expect(special(setPerfect(content(), 0, 'special1', true, true)).spec?.uniqueItemTier).toBe(2);
+
+    const off = setPerfect(on, 0, 'special1', false, false);
+    expect('perfect' in special(off)).toBe(false);
+    expect(special(off).spec).toEqual(special(on).spec);
+    // Off on a member that is not on changes nothing; the same content comes back.
+    const before = content();
+    expect(setPerfect(before, 0, 'special1', false, false)).toBe(before);
+    expect(setPerfect(before, 0, 'striker2', true, true)).toBe(before);
+  });
+
+  it('keeps the mark through a form switch and loses it with the student', () => {
+    const on = setPerfect(content(), 0, 'special1', true, false);
+    expect(special(switchForm(on, 0, 'special1', 20002)).perfect).toBe(true);
+    expect('perfect' in special(setMember(on, 0, 'special1', 20003))).toBe(false);
   });
 });
 

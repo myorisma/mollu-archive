@@ -1,10 +1,10 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import type { Member, MemberSpec, Slot } from '../../api';
-import { SLOTS, setMemberSpec, setSpec, setSpecValues } from '../../tactic/editor/edit';
+import { SLOTS, setMemberSpec, setPerfect, setSpec, setSpecValues } from '../../tactic/editor/edit';
 import { SPEC_RANGES } from '../../tactic/editor/specRules';
 import { partyName } from '../../tactic/format';
 import { TACTIC_LIMITS } from '../../tactic/limits';
-import { EQUIPMENT_PATHS, perfectSpec, readSpec, type SpecPath } from '../../tactic/spec';
+import { EQUIPMENT_PATHS, readSpec, type SpecPath } from '../../tactic/spec';
 import { UndoIcon } from '../GameIcons';
 import { StudentFace, useFace } from '../StudentFace';
 import { StudentName } from '../StudentName';
@@ -17,7 +17,7 @@ import { useEditor } from './EditorContext';
 export const cellFocus = (party: number, slot: Slot, path: SpecPath = 'star') =>
   `spec-${party}-${slot}-${path === 'weaponStar' ? 'star' : path}`;
 
-/** How long "되돌리기" stays after "퍼펙트" (plan 3.4). */
+/** How long "되돌리기" stays after turning "퍼펙트 적용" on (plan 3.4, direction.md 27). */
 export const UNDO_MS = 10_000;
 
 type Column = { path: SpecPath; head: string; name: string };
@@ -25,7 +25,10 @@ type Group = { head: string; columns: readonly Column[] };
 
 const EQUIPMENT: readonly SpecPath[] = EQUIPMENT_PATHS;
 
-/** The column groups in order (plan 3.3): the star cell first, then the typed numbers. */
+/**
+ * The column groups in order (plan 3.3, direction.md 27): the star cell first, then the typed
+ * numbers; 애용품 is the last column of 장비.
+ */
 const GROUPS: readonly Group[] = [
   {
     head: '기본 정보',
@@ -46,14 +49,16 @@ const GROUPS: readonly Group[] = [
     ],
   },
   {
-    head: '장비 티어',
-    columns: EQUIPMENT.map((path, at) => ({
-      path,
-      head: String(at + 1),
-      name: `장비 ${at + 1}칸 티어`,
-    })),
+    head: '장비',
+    columns: [
+      ...EQUIPMENT.map((path, at) => ({
+        path,
+        head: String(at + 1),
+        name: `장비 ${at + 1}칸 티어`,
+      })),
+      { path: 'uniqueItemTier', head: '애용품', name: '애용품 티어' },
+    ],
   },
-  { head: '애용품', columns: [{ path: 'uniqueItemTier', head: '티어', name: '애용품 티어' }] },
   {
     head: '능력 개방',
     columns: [
@@ -72,7 +77,21 @@ const FROM_FIVE: readonly SpecPath[] = [
   'potential.healing',
 ];
 
+/** The cells "퍼펙트 적용" writes and keeps while it is on (direction.md 27). */
+const LOCKED: readonly SpecPath[] = [
+  'star',
+  'level',
+  'weaponLevel',
+  'skills.ex',
+  'skills.basic',
+  'skills.enhanced',
+  'skills.sub',
+  ...EQUIPMENT,
+  'uniqueItemTier',
+];
+
 const STAR_REASON = '5성부터 적을 수 있습니다.';
+const LOCKED_REASON = '퍼펙트 적용 중입니다. 끄면 고칠 수 있습니다.';
 const NO_ITEM_REASON = '애용품이 없는 학생입니다.';
 
 /** The star cell's choices: "" none, "1" to "5" the star, "w1" to "w4" five stars and the weapon. */
@@ -111,19 +130,31 @@ function ordered(members: readonly Member[]): Member[] {
   return [...members].sort((a, b) => SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot));
 }
 
-type Undo = { slot: Slot; studentId: number; before: MemberSpec | null; label: string };
+type Undo = {
+  slot: Slot;
+  studentId: number;
+  before: MemberSpec | null;
+  label: string;
+};
 
 /**
- * One party's growth table (plan 3.3, 3.4; direction.md 5.8 "성장 표"): a row for each member,
- * the assist too, where every spec value is typed at once. Each value goes into the tactic as it is
- * picked or typed; one out of its range goes in too and says why at its cell, as the editor's other
- * live rules do, and the server refuses the save. A row's "퍼펙트" writes the highest values, and
- * "되돌리기" brings the row's spec back for a short while.
+ * One party's "학생 상세 스펙" table (plan 3.3, 3.4; direction.md 5.8 "성장 표", 27): a row for each
+ * member, the assist too, where every spec value is typed at once. Each value goes into the tactic
+ * as it is picked or typed; one out of its range goes in too and says why at its cell, as the
+ * editor's other live rules do, and the server refuses the save.
+ *
+ * The title row has "접기" / "펼치기": open at first, folded only the title row stays, and each
+ * party keeps its own while the editor is open (the editor holds it, so "고칠 곳" can open it).
+ * Each row has the "퍼펙트 적용" switch right after the student: on writes the 퍼펙트 values, marks
+ * the member `perfect` (spec 6.3) and keeps those cells shut; "되돌리기" brings the row back for a
+ * short while. Off keeps the values and opens the cells. The student and the switch stay at the
+ * left while the table scrolls sideways.
  */
 export function GrowthTable({ index }: { index: number }) {
-  const { content, edit, names, students, focusLater } = useEditor();
+  const { content, edit, names, students, focusLater, specFolded, setSpecFolded } = useEditor();
   const party = content.document.parties[index];
   const headId = useId();
+  const bodyId = useId();
   const reasonIds = useId();
   const [undo, setUndo] = useState<Undo | null>(null);
   const [said, setSaid] = useState('');
@@ -140,16 +171,25 @@ export function GrowthTable({ index }: { index: number }) {
 
   if (party === undefined || party.members.length === 0) return null;
   const name = partyName(party, index);
+  const folded = specFolded(index);
   // A student the editor does not know is taken to have a unique item: the server judges it.
   const hasItem = (studentId: number) => items.get(studentId) ?? true;
 
-  function perfect(member: Member) {
+  function switchPerfect(member: Member, on: boolean) {
     const label = names.student(member.studentId).label;
-    edit((now) =>
-      setMemberSpec(now, index, member.slot, perfectSpec(member.spec, hasItem(member.studentId))),
-    );
-    setUndo({ slot: member.slot, studentId: member.studentId, before: member.spec ?? null, label });
-    setSaid(`${label}에 퍼펙트 값을 넣었습니다.`);
+    edit((now) => setPerfect(now, index, member.slot, on, hasItem(member.studentId)));
+    if (on) {
+      setUndo({
+        slot: member.slot,
+        studentId: member.studentId,
+        before: member.spec ?? null,
+        label,
+      });
+      setSaid(`${label}에 퍼펙트를 적용했습니다.`);
+    } else {
+      setUndo(null);
+      setSaid(`${label}의 퍼펙트 적용을 껐습니다. 값은 그대로 두었습니다.`);
+    }
   }
 
   function takeBack() {
@@ -157,121 +197,142 @@ export function GrowthTable({ index }: { index: number }) {
     const { slot, studentId, before, label } = undo;
     edit((now) => {
       const there = now.document.parties[index]?.members.find((each) => each.slot === slot);
-      return there?.studentId === studentId ? setMemberSpec(now, index, slot, before) : now;
+      if (there?.studentId !== studentId) return now;
+      return setPerfect(setMemberSpec(now, index, slot, before), index, slot, false, true);
     });
     setUndo(null);
-    setSaid(`${label}의 퍼펙트를 되돌렸습니다.`);
+    setSaid(`${label}의 퍼펙트 적용을 되돌렸습니다.`);
     focusLater(perfectFocus(index, slot));
   }
 
   const reasons = {
     star: `${reasonIds}-star`,
     item: `${reasonIds}-item`,
+    locked: `${reasonIds}-locked`,
     equipment: (at: number) => `${reasonIds}-equipment-${at}`,
   };
 
   return (
-    <div className="growth">
+    <div className={folded ? 'growth is-folded' : 'growth'}>
       <div className="growth-title">
-        <h3 id={headId}>{name} 성장</h3>
-        <p className="growth-hint">빈칸은 적지 않은 값입니다.</p>
-      </div>
-      {/* biome-ignore lint/a11y/useSemanticElements: a fieldset would name every cell by its legend */}
-      <div
-        className="growth-scroll"
-        role="group"
-        aria-labelledby={headId}
-        // biome-ignore lint/a11y/noNoninteractiveTabindex: the keyboard's way to scroll the table
-        tabIndex={0}
-      >
-        <table className="growth-table">
-          <thead>
-            <tr>
-              <th scope="col" rowSpan={2} className="growth-who">
-                학생
-              </th>
-              {GROUPS.map((group) => (
-                <th
-                  key={group.head}
-                  scope="colgroup"
-                  colSpan={group.columns.length}
-                  className="growth-group"
-                >
-                  {group.head}
-                </th>
-              ))}
-              <th scope="col" rowSpan={2} className="growth-end">
-                한 번에
-              </th>
-            </tr>
-            <tr>
-              {GROUPS.flatMap((group) =>
-                group.columns.map((column, at) => (
-                  <th
-                    key={column.path}
-                    scope="col"
-                    className={at === 0 ? 'growth-group' : undefined}
-                  >
-                    {column.head}
-                  </th>
-                )),
-              )}
-            </tr>
-          </thead>
-          <tbody>
-            {ordered(party.members).map((member) => (
-              <GrowthRow
-                key={`${member.slot}-${member.studentId}`}
-                party={index}
-                member={member}
-                hasItem={hasItem(member.studentId)}
-                reasons={reasons}
-                onPerfect={() => perfect(member)}
-                onSay={(text) => {
-                  setSaid(text);
-                  setUndo(null);
-                }}
-              />
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {/* The reasons of the cells that are off, which the cells point at. */}
-      <span id={reasons.star} hidden>
-        {STAR_REASON}
-      </span>
-      <span id={reasons.item} hidden>
-        {NO_ITEM_REASON}
-      </span>
-      {EQUIPMENT.slice(1).map((_, at) => (
-        <span key={EQUIPMENT[at]} id={reasons.equipment(at + 1)} hidden>
-          {at + 1}칸을 먼저 적으세요.
-        </span>
-      ))}
-      <p className="growth-note">
-        점선 칸은 막힌 칸입니다. 고유무기와 능력 개방은 5성부터, 장비는 앞 칸부터 적습니다.
-      </p>
-      {/* A polite live region, not role="status": it stays on the page, empty until "퍼펙트". */}
-      <p className={said ? 'growth-status' : 'growth-status is-empty'} aria-live="polite">
-        {said}
-        {undo && (
-          <>
-            {' '}
-            <button type="button" className="tool-button has-undo-icon" onClick={takeBack}>
-              <UndoIcon />
-              되돌리기
-            </button>
-          </>
+        <h3 id={headId}>{name} 학생 상세 스펙</h3>
+        {!folded && (
+          <p className="growth-hint">
+            퍼펙트 적용을 켜면 성급·레벨·고유무기·스킬·장비·애용품이 최고값으로 잠깁니다.
+          </p>
         )}
-      </p>
+        <button
+          type="button"
+          className="growth-fold"
+          aria-expanded={!folded}
+          aria-controls={bodyId}
+          onClick={() => setSpecFolded(index, !folded)}
+        >
+          {folded ? '펼치기' : '접기'}
+        </button>
+      </div>
+      <div id={bodyId} className="growth-body" hidden={folded}>
+        {/* biome-ignore lint/a11y/useSemanticElements: a fieldset would name every cell by its legend */}
+        <div
+          className="growth-scroll"
+          role="group"
+          aria-labelledby={headId}
+          // biome-ignore lint/a11y/noNoninteractiveTabindex: the keyboard's way to scroll the table
+          tabIndex={0}
+        >
+          <table className="growth-table">
+            <thead>
+              <tr>
+                <th scope="col" rowSpan={2} className="growth-who">
+                  학생
+                </th>
+                <th scope="col" rowSpan={2} className="growth-perfect-cell">
+                  퍼펙트 적용
+                </th>
+                {GROUPS.map((group) => (
+                  <th
+                    key={group.head}
+                    scope="colgroup"
+                    colSpan={group.columns.length}
+                    className="growth-group"
+                  >
+                    {group.head}
+                  </th>
+                ))}
+              </tr>
+              <tr>
+                {GROUPS.flatMap((group) =>
+                  group.columns.map((column, at) => (
+                    <th
+                      key={column.path}
+                      scope="col"
+                      className={at === 0 ? 'growth-group' : undefined}
+                    >
+                      {column.head}
+                    </th>
+                  )),
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {ordered(party.members).map((member) => (
+                <GrowthRow
+                  key={`${member.slot}-${member.studentId}`}
+                  party={index}
+                  member={member}
+                  hasItem={hasItem(member.studentId)}
+                  reasons={reasons}
+                  onPerfect={(on) => switchPerfect(member, on)}
+                  onSay={(text) => {
+                    setSaid(text);
+                    setUndo(null);
+                  }}
+                />
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {/* The reasons of the cells that are off, which the cells point at. */}
+        <span id={reasons.star} hidden>
+          {STAR_REASON}
+        </span>
+        <span id={reasons.item} hidden>
+          {NO_ITEM_REASON}
+        </span>
+        <span id={reasons.locked} hidden>
+          {LOCKED_REASON}
+        </span>
+        {EQUIPMENT.slice(1).map((_, at) => (
+          <span key={EQUIPMENT[at]} id={reasons.equipment(at + 1)} hidden>
+            {at + 1}칸을 먼저 적으세요.
+          </span>
+        ))}
+        <p className="growth-note">
+          점선 칸은 막힌 칸입니다. 고유무기와 능력 개방은 5성부터, 장비는 앞 칸부터 적습니다. 빗금
+          칸은 애용품이 없는 학생입니다.
+        </p>
+        {/* A polite live region, not role="status": it stays on the page, empty until a switch. */}
+        <p className={said ? 'growth-status' : 'growth-status is-empty'} aria-live="polite">
+          {said}
+          {undo && (
+            <>
+              {' '}
+              <button type="button" className="tool-button has-undo-icon" onClick={takeBack}>
+                <UndoIcon />
+                되돌리기
+              </button>
+            </>
+          )}
+        </p>
+      </div>
     </div>
   );
 }
 
-/** The data-focus key of a row's "퍼펙트". */
+/** The data-focus key of a row's "퍼펙트 적용" switch. */
 const perfectFocus = (party: number, slot: Slot) => `perfect-${party}-${slot}`;
 
-type Reasons = { star: string; item: string; equipment: (at: number) => string };
+type Reasons = { star: string; item: string; locked: string; equipment: (at: number) => string };
 
 /**
  * One member's row. A typed text that is no whole number stays in its cell alone; so does an
@@ -290,7 +351,7 @@ function GrowthRow({
   member: Member;
   hasItem: boolean;
   reasons: Reasons;
-  onPerfect: () => void;
+  onPerfect: (on: boolean) => void;
   onSay: (text: string) => void;
 }) {
   const { edit, names, errors } = useEditor();
@@ -300,6 +361,9 @@ function GrowthRow({
   // The texts typed that are not the value held: an emptied cell or one that is no number.
   const [drafts, setDrafts] = useState<Partial<Record<SpecPath, string>>>({});
   const { slot, spec } = member;
+  const perfect = member.perfect === true;
+  const locked = (path: SpecPath) =>
+    perfect && LOCKED.includes(path) && (path !== 'uniqueItemTier' || hasItem);
 
   const value = (path: SpecPath) => readSpec(spec, path);
   const text = (path: SpecPath) => drafts[path] ?? String(value(path) ?? '');
@@ -400,16 +464,22 @@ function GrowthRow({
     const className = first ? 'growth-group' : undefined;
     if (path === 'star') {
       const wrong = starErrors.length > 0 ? `${starId}-error` : undefined;
+      const shut = locked('star');
       return (
         <td key={path} className={className}>
           <select
-            className="growth-star"
+            className={shut ? 'growth-star is-locked' : 'growth-star'}
             data-focus={cellFocus(party, slot, 'star')}
             aria-label={`${student.label} ${column.name}`}
             aria-invalid={wrong ? true : undefined}
-            aria-describedby={wrong}
+            aria-disabled={shut || undefined}
+            aria-describedby={
+              [wrong, shut ? reasons.locked : undefined].filter(Boolean).join(' ') || undefined
+            }
             value={starChoice(spec)}
-            onChange={(event) => pickStar(event.target.value)}
+            onChange={(event) => {
+              if (!shut) pickStar(event.target.value);
+            }}
           >
             {STAR_CHOICES.map((choice) => (
               <option key={choice.value} value={choice.value}>
@@ -429,10 +499,13 @@ function GrowthRow({
     const typed = text(path);
     const at = EQUIPMENT.indexOf(path);
     const front = at > 0 ? EQUIPMENT[at - 1] : undefined;
-    const why =
-      low && FROM_FIVE.includes(path)
+    const none = path === 'uniqueItemTier' && !hasItem;
+    const shut = locked(path);
+    const why = shut
+      ? reasons.locked
+      : low && FROM_FIVE.includes(path)
         ? reasons.star
-        : path === 'uniqueItemTier' && !hasItem
+        : none
           ? reasons.item
           : front !== undefined && (value(front) === undefined || drafts[front] === '')
             ? reasons.equipment(at)
@@ -444,16 +517,20 @@ function GrowthRow({
     return (
       <td
         key={path}
-        className={[className, off && 'is-off'].filter(Boolean).join(' ') || undefined}
+        className={
+          [className, off && !shut && 'is-off', none && 'is-none'].filter(Boolean).join(' ') ||
+          undefined
+        }
       >
         <input
           id={id}
-          className="growth-input"
+          className={shut ? 'growth-input is-locked' : 'growth-input'}
           data-focus={cellFocus(party, slot, path)}
           inputMode="numeric"
           autoComplete="off"
           maxLength={3}
-          placeholder="–"
+          // A student without a unique item has an empty cell, not an unwritten one.
+          placeholder={none ? undefined : '–'}
           aria-label={`${student.label} ${column.name} ${min}~${max}`}
           value={typed}
           readOnly={off}
@@ -475,7 +552,7 @@ function GrowthRow({
   };
 
   return (
-    <tr>
+    <tr className={perfect ? 'is-perfect' : undefined}>
       <th scope="row" className="growth-who">
         <span className="growth-who-in">
           <StudentFace face={face} size={28} className="spec-face" formNo={student.formNo} />
@@ -488,21 +565,27 @@ function GrowthRow({
           {member.assist && <span className="growth-assist">조력자</span>}
         </span>
       </th>
-      {GROUPS.flatMap((group) => group.columns.map((column, at) => cell(column, at === 0)))}
-      <td className="growth-end">
+      <td className="growth-perfect-cell">
+        {/* role="switch" with aria-checked: a two-state control whose words are ON and OFF. */}
         <button
           type="button"
-          className="growth-perfect"
+          role="switch"
+          aria-checked={perfect}
+          className="growth-switch"
           data-focus={perfectFocus(party, slot)}
-          aria-label={`${student.label} 퍼펙트 넣기`}
+          aria-label={`${student.label} 퍼펙트 적용`}
           onClick={() => {
-            forget(Object.keys(drafts) as SpecPath[]);
-            onPerfect();
+            if (!perfect) forget(LOCKED);
+            onPerfect(!perfect);
           }}
         >
-          퍼펙트
+          <span className="growth-switch-text" aria-hidden="true">
+            {perfect ? 'ON' : 'OFF'}
+          </span>
+          <span className="growth-switch-knob" aria-hidden="true" />
         </button>
       </td>
+      {GROUPS.flatMap((group) => group.columns.map((column, at) => cell(column, at === 0)))}
     </tr>
   );
 }

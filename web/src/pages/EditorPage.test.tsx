@@ -1212,7 +1212,37 @@ describe('EditorPage: the growth table', () => {
     serveExample();
     await openEditor();
 
-    const table = screen.getByRole('group', { name: '1파티 성장' });
+    expect(screen.getByRole('heading', { name: '1파티 학생 상세 스펙' })).toBeTruthy();
+    const table = screen.getByRole('group', { name: '1파티 학생 상세 스펙' });
+    // 학생 | 퍼펙트 적용 | groups, 애용품 the last column of 장비 (direction.md 27).
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map((head) => head.textContent),
+    ).toEqual([
+      '학생',
+      '퍼펙트 적용',
+      '기본 정보',
+      '인연',
+      '스킬',
+      '장비',
+      '능력 개방',
+      '성급',
+      'Lv',
+      '고유무기',
+      '랭크',
+      'EX',
+      '기본',
+      '강화',
+      '서브',
+      '1',
+      '2',
+      '3',
+      '애용품',
+      '체력',
+      '공격력',
+      '치유력',
+    ]);
     const heads = within(table)
       .getAllByRole('rowheader')
       .map((head) => head.textContent);
@@ -1221,7 +1251,10 @@ describe('EditorPage: the growth table', () => {
     expect(cell(`${ME} EX 스킬 1~5`).value).toBe('5');
     expect(cell(`${ME} 강화 스킬 1~10`).value).toBe('');
     expect(cell(`${ME} 레벨 1~90`).value).toBe('');
-    expect(screen.getByRole('button', { name: `${ME} 퍼펙트 넣기` }).textContent).toBe('퍼펙트');
+    const perfect = screen.getByRole('switch', { name: `${ME} 퍼펙트 적용` });
+    expect(perfect.getAttribute('aria-checked')).toBe('false');
+    expect(perfect.textContent).toBe('OFF');
+    expect(screen.queryByRole('button', { name: /퍼펙트 넣기/ })).toBeNull();
     // No way to a spec window is left.
     expect(screen.queryByRole('button', { name: /스펙 고치기/ })).toBeNull();
     expect(screen.queryByText('저장하지 않은 편집이 있습니다')).toBeNull();
@@ -1273,17 +1306,50 @@ describe('EditorPage: the growth table', () => {
     expect(sentMember(sent)?.spec).toEqual({ star: 3, skills: { ex: 5, basic: 10 } });
   });
 
-  it('writes the highest values with 퍼펙트, the unique item only for a student with one, and takes it back', async () => {
+  it('turns 퍼펙트 적용 on: the highest values, the unique item only for a student with one, the cells shut, and takes it back', async () => {
     const { sent } = serveExample({}, assistWith({ bondRank: 20, potential: { attack: 4 } }));
     await openEditor();
+    const perfect = (who: string) => screen.getByRole('switch', { name: `${who} 퍼펙트 적용` });
 
-    fireEvent.click(screen.getByRole('button', { name: `${ME} 퍼펙트 넣기` }));
-    expect(screen.getByText(`${ME}에 퍼펙트 값을 넣었습니다.`)).toBeTruthy();
+    fireEvent.click(perfect(ME));
+    expect(screen.getByText(`${ME}에 퍼펙트를 적용했습니다.`)).toBeTruthy();
+    expect(perfect(ME).getAttribute('aria-checked')).toBe('true');
+    expect(perfect(ME).textContent).toBe('ON');
     expect(star().value).toBe('w4');
     expect(cell(`${ME} 레벨 1~90`).value).toBe('90');
     expect(cell(`${ME} 애용품 티어 1~2`).value).toBe('2');
-    fireEvent.click(screen.getByRole('button', { name: `${ASSIST} 퍼펙트 넣기` }));
-    expect(screen.getByText(`${ASSIST}에 퍼펙트 값을 넣었습니다.`)).toBeTruthy();
+    // The cells it writes are shut, the bond and the potential stay open (direction.md 27).
+    for (const name of [
+      '레벨 1~90',
+      '고유무기 레벨 1~60',
+      'EX 스킬 1~5',
+      '기본 스킬 1~10',
+      '강화 스킬 1~10',
+      '서브 스킬 1~10',
+      '장비 1칸 티어 1~10',
+      '장비 2칸 티어 1~10',
+      '장비 3칸 티어 1~10',
+      '애용품 티어 1~2',
+    ]) {
+      const shut = cell(`${ME} ${name}`);
+      expect(shut.getAttribute('aria-disabled'), name).toBe('true');
+      expect(shut.readOnly, name).toBe(true);
+      expect(shut.className, name).toContain('is-locked');
+      expect(described(shut), name).toContain('퍼펙트 적용 중입니다. 끄면 고칠 수 있습니다.');
+    }
+    expect(star().getAttribute('aria-disabled')).toBe('true');
+    fireEvent.change(star(), { target: { value: '3' } });
+    expect(star().value).toBe('w4');
+    for (const name of ['인연 랭크 1~100', '능력 개방 체력 0~25', '능력 개방 공격력 0~25']) {
+      expect(cell(`${ME} ${name}`).getAttribute('aria-disabled'), name).toBeNull();
+    }
+
+    fireEvent.click(perfect(ASSIST));
+    expect(screen.getByText(`${ASSIST}에 퍼펙트를 적용했습니다.`)).toBeTruthy();
+    // No unique item: the cell stays the hatched "not there" cell, not a shut one.
+    const item = cell(`${ASSIST} 애용품 티어 1~2`);
+    expect(item.className).not.toContain('is-locked');
+    expect(item.closest('td')?.className).toContain('is-none');
     await save();
 
     const full = {
@@ -1295,26 +1361,106 @@ describe('EditorPage: the growth table', () => {
       equipmentTiers: [10, 10, 10],
     };
     expect(sentMember(sent)?.spec).toEqual({ ...full, uniqueItemTier: 2 });
+    expect(sentMember(sent)?.perfect).toBe(true);
     // The bond and the potential stay, and a student with no unique item gets none.
     expect(sentMember(sent, 'special1')?.spec).toEqual({
       ...full,
       bondRank: 20,
       potential: { attack: 4 },
     });
+    expect(sentMember(sent, 'special1')?.perfect).toBe(true);
 
-    // "되돌리기" brings the row back as it was before, and the focus to its "퍼펙트".
+    // "되돌리기" brings the row back as it was before, switch off, and the focus to the switch.
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: '되돌리기' }));
       await settle();
     });
-    expect(screen.getByText(`${ASSIST}의 퍼펙트를 되돌렸습니다.`)).toBeTruthy();
+    expect(screen.getByText(`${ASSIST}의 퍼펙트 적용을 되돌렸습니다.`)).toBeTruthy();
     expect(screen.queryByRole('button', { name: '되돌리기' })).toBeNull();
-    expect(document.activeElement).toBe(
-      screen.getByRole('button', { name: `${ASSIST} 퍼펙트 넣기` }),
-    );
+    expect(document.activeElement).toBe(perfect(ASSIST));
+    expect(perfect(ASSIST).getAttribute('aria-checked')).toBe('false');
     expect(cell(`${ASSIST} 레벨 1~90`).value).toBe('');
+    expect(cell(`${ASSIST} 레벨 1~90`).getAttribute('aria-disabled')).toBeNull();
     expect(cell(`${ASSIST} 인연 랭크 1~100`).value).toBe('20');
     expect(cell(`${ME} 레벨 1~90`).value).toBe('90');
+  });
+
+  it('opens a saved 퍼펙트 적용 on, and turning it off keeps the values and opens the cells', async () => {
+    const saved = structuredClone(EXAMPLE);
+    saved.parties[0].members[0] = {
+      ...saved.parties[0].members[0],
+      spec: { level: 90, star: 5, weaponStar: 4, weaponLevel: 60, skills: { ex: 5 } },
+      perfect: true,
+    };
+    const { sent } = serveExample({}, saved);
+    await openEditor();
+    const perfect = screen.getByRole('switch', { name: `${ME} 퍼펙트 적용` });
+    expect(perfect.getAttribute('aria-checked')).toBe('true');
+    expect(cell(`${ME} 레벨 1~90`).getAttribute('aria-disabled')).toBe('true');
+
+    fireEvent.click(perfect);
+    expect(
+      screen.getByText(`${ME}의 퍼펙트 적용을 껐습니다. 값은 그대로 두었습니다.`),
+    ).toBeTruthy();
+    expect(perfect.getAttribute('aria-checked')).toBe('false');
+    expect(perfect.textContent).toBe('OFF');
+    // No "되돌리기" for turning it off: nothing was overwritten.
+    expect(screen.queryByRole('button', { name: '되돌리기' })).toBeNull();
+    const level = cell(`${ME} 레벨 1~90`);
+    expect(level.getAttribute('aria-disabled')).toBeNull();
+    expect(level.value).toBe('90');
+    expect(star().getAttribute('aria-disabled')).toBeNull();
+    enter(`${ME} 레벨 1~90`, '85');
+    await save();
+    expect(sentMember(sent)).not.toHaveProperty('perfect');
+    expect(sentMember(sent)?.spec).toEqual({
+      level: 85,
+      star: 5,
+      weaponStar: 4,
+      weaponLevel: 60,
+      skills: { ex: 5 },
+    });
+  });
+
+  it('folds and unfolds the table, keeps the fold per party, and opens it for "고칠 곳"', async () => {
+    serveExample();
+    await openEditor();
+    const fold = screen.getByRole('button', { name: '접기' });
+    expect(fold.getAttribute('aria-expanded')).toBe('true');
+    const body = document.getElementById(fold.getAttribute('aria-controls') ?? '');
+    expect(body?.contains(screen.getByRole('group', { name: '1파티 학생 상세 스펙' }))).toBe(true);
+
+    fireEvent.click(fold);
+    expect(fold.textContent).toBe('펼치기');
+    expect(fold.getAttribute('aria-expanded')).toBe('false');
+    expect(body?.hidden).toBe(true);
+    expect(screen.queryByRole('group', { name: '1파티 학생 상세 스펙' })).toBeNull();
+    // The title row stays.
+    expect(screen.getByRole('heading', { name: '1파티 학생 상세 스펙' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: '펼치기' }));
+    expect(body?.hidden).toBe(false);
+
+    // A wrong value in a folded table: "고칠 곳" opens it and goes to the cell.
+    enter(`${ME} 레벨 1~90`, '91');
+    fireEvent.click(screen.getByRole('button', { name: '접기' }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: '고칠 곳 1곳' }));
+      await settle();
+    });
+    expect(body?.hidden).toBe(false);
+    expect(document.activeElement).toBe(cell(`${ME} 레벨 1~90`));
+  });
+
+  it('puts 시작 체력 below the table, as 줄 and 만', async () => {
+    serveExample();
+    await openEditor();
+    const table = screen.getByRole('group', { name: '1파티 학생 상세 스펙' });
+    const hp = screen.getByRole('group', { name: '시작 체력' });
+    expect(table.compareDocumentPosition(hp) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(hp).getByRole('textbox', { name: '줄' })).toBeTruthy();
+    expect(within(hp).getByRole('textbox', { name: '만' })).toBeTruthy();
+    expect(within(hp).getByText('둘 다 적습니다. 나중에 보스와 난이도로 채워집니다.')).toBeTruthy();
   });
 
   it('turns the unique item off for a student with none, and counts a tier left there', async () => {

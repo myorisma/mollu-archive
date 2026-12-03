@@ -141,8 +141,8 @@ test('a visitor reads a link-shared tactic', async ({ page }) => {
   await expect(specials.locator('.fcard-label')).toHaveText([student(20001).name]);
   await expect(specials.getByRole('img', { name: '조력자' })).toBeVisible();
   await expect(panel.getByRole('button', { name: /빼기$/ })).toHaveCount(0);
-  // The "선택된 스킬 카드" row, not dragged here.
-  const skills = panel.getByRole('list', { name: '선택된 스킬 카드 · 2/5' });
+  // The "시작 스킬 순서" row, not dragged here.
+  const skills = panel.getByRole('list', { name: '시작 스킬 순서 · 2/5' });
   await expect(skills.locator('.visually-hidden')).toHaveText([
     `1번 ${student(10001).name}`,
     `2번 ${student(20001).name}`,
@@ -618,7 +618,7 @@ test("the read screen draws step 8's timings, arrows and form numbers", async ({
   await expect(ex.locator('.block-spoken')).toHaveText(`EX ${student(10004).name} 폼 1`);
 
   // The five start skills in the row, the three in hand glowing yellow and the rest sky.
-  const skills = panel.getByRole('list', { name: '선택된 스킬 카드 · 5/5' });
+  const skills = panel.getByRole('list', { name: '시작 스킬 순서 · 5/5' });
   await expect(skills.locator('.visually-hidden')).toHaveText([
     `1번 ${student(10004).name} 폼 1`,
     `2번 ${student(10001).name}`,

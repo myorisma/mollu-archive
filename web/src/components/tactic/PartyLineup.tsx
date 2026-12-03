@@ -15,7 +15,7 @@ function inSlots(members: readonly Member[], slots: readonly Member['slot'][]): 
 
 /**
  * A party's members as formation cards (plan 3.2b, 3.5; direction.md 5.7, 5.8): strikers and
- * specials in their groups under the class lettering, then the "선택된 스킬 카드" row, the start
+ * specials in their groups under the class lettering, then the "시작 스킬 순서" row, the start
  * health, and all the specs in a folded table at the end (5.7). A borrowed student's card has the
  * "A" badge, and a student with two forms the form mark beside the name. [index] numbers the
  * lines' ids, one party a panel.

@@ -108,6 +108,54 @@ export function seasonLabel(season: SeasonNumbers): string {
   return `${seasonNumber(global)} (일본 ${seasonNumber(jp)})`;
 }
 
+const SEOUL_DAY = new Intl.DateTimeFormat('en-US', {
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  timeZone: 'Asia/Seoul',
+});
+
+function seoulDay(iso: string): { year: string; month: string; day: string } {
+  const parts = Object.fromEntries(
+    SEOUL_DAY.formatToParts(new Date(iso)).map((each) => [each.type, each.value]),
+  );
+  return { year: parts.year, month: parts.month, day: parts.day };
+}
+
+/**
+ * A season run's days in Korea's time (direction.md 27 "Season picker"): "2026.06.30 ~ 07.07",
+ * the end with its year only when the year changes, "2024.12.31 ~ 2025.01.07".
+ */
+export function seasonDates(run: { startsAt: string; endsAt: string }): string {
+  const start = seoulDay(run.startsAt);
+  const end = seoulDay(run.endsAt);
+  const endYear = end.year === start.year ? '' : `${end.year}.`;
+  return `${start.year}.${start.month}.${start.day} ~ ${endYear}${end.month}.${end.day}`;
+}
+
+/**
+ * A season of the season list as the season picker shows it (direction.md 27): the large number
+ * ("S83", the global one Korea plays first) and the small line under it, the Japanese number and
+ * the days of the run the large number names, "일본 S86 · 2026.06.30 ~ 07.07". The same number
+ * twice gives the days only. A season not yet in the global schedule names its Japanese run: "S94"
+ * with "일본 시즌 · …" (AI proposal).
+ */
+export function seasonPickParts(season: Pick<Season, 'jp' | 'global'>): {
+  number: string;
+  line: string;
+} {
+  const { jp, global } = season;
+  const run = global ?? jp;
+  if (!run) return { number: '', line: '' };
+  const first = !global
+    ? '일본 시즌'
+    : jp && jp.display !== global.display
+      ? `일본 ${seasonNumber(jp.display)}`
+      : null;
+  const days = seasonDates(run);
+  return { number: seasonNumber(run.display), line: first ? `${first} · ${days}` : days };
+}
+
 /** The season with its boss, as the editor's season field and the read screen show it: "S91 (일본 S94) 비나". */
 export function seasonBossLabel(season: SeasonNumbers, bossName: string | undefined): string {
   return bossName ? `${seasonLabel(season)} ${bossName}` : seasonLabel(season);
