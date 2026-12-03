@@ -114,6 +114,7 @@ class TacticOpenApiTest {
                 "maxParties",
                 "sort",
                 "page",
+                "bookmarked",
             ),
             parameters.keys,
         )
@@ -165,15 +166,16 @@ class TacticOpenApiTest {
             assertEquals("LikeResponse", answer("/api/v1/tactics/{publicId}/like", method, "200"))
             assertEquals("BookmarkResponse", answer("/api/v1/tactics/{publicId}/bookmark", method, "200"))
         }
-        assertEquals("TacticListResponse", answer("/api/v1/me/bookmarks", "get", "200"))
-        assertEquals(
-            listOf("page"),
-            paths
-                .path("/api/v1/me/bookmarks")
-                .path("get")
-                .path("parameters")
-                .values()
-                .map { it.path("name").asString() },
+        // The bookmarks are a filter of the list since 2026-12-04 (spec 8); their own path is gone.
+        assertTrue(paths.path("/api/v1/me/bookmarks").isMissingNode)
+        assertTrue(
+            "bookmarked" in
+                paths
+                    .path("/api/v1/tactics")
+                    .path("get")
+                    .path("parameters")
+                    .values()
+                    .map { it.path("name").asString() },
         )
         assertEquals(setOf("liked", "likeCount"), names(schemas.path("LikeResponse").path("required")))
         assertEquals(setOf("bookmarked"), names(schemas.path("BookmarkResponse").path("required")))

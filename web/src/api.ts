@@ -405,12 +405,13 @@ export function fetchPublicTactics(query: string, signal?: AbortSignal): Promise
 }
 
 /**
- * One page of 10 of the member's bookmarks that they may read now, newest bookmark first.
+ * One page of 10 of the member's bookmarks that they may read now, newest public first
+ * (`GET /tactics?bookmarked=true`).
  *
  * @throws ApiError 400 `invalidPage`, 401 `unauthenticated`.
  */
 export function fetchMyBookmarks(page = 1, signal?: AbortSignal): Promise<TacticList> {
-  return getJson<TacticList>(`/api/v1/me/bookmarks?page=${page}`, signal);
+  return getJson<TacticList>(`/api/v1/tactics?bookmarked=true&page=${page}`, signal);
 }
 
 // Sharing, forks, likes and bookmarks (plan step 11, sections 3 and 6). None of them changes the

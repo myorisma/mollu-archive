@@ -86,7 +86,7 @@ export function member(changes: Partial<Me> = {}): Me {
 }
 
 export function signupStatus(changes: Partial<SignupStatus> = {}): SignupStatus {
-  return { signupOpen: false, termsVersion: 1, pending: null, ...changes };
+  return { signupOpen: false, termsVersion: 1, pending: null, providers: ['google'], ...changes };
 }
 
 /** What the server's `Set-Cookie: XSRF-TOKEN=...; Path=/` leaves in the browser. */

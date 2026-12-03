@@ -7,6 +7,8 @@ import io.swagger.v3.oas.annotations.media.ArraySchema
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import jakarta.servlet.http.HttpServletRequest
+import mollu.archive.account.AccountError
+import mollu.archive.account.AccountException
 import mollu.archive.assets.AssetsProperties
 import mollu.archive.basedata.ArmorType
 import mollu.archive.basedata.Content
@@ -15,10 +17,13 @@ import mollu.archive.basedata.StudentExTag
 import mollu.archive.basedata.Terrain
 import mollu.archive.jooq.tables.references.BOSSES
 import mollu.archive.jooq.tables.references.TACTICS
+import mollu.archive.jooq.tables.references.TACTIC_BOOKMARKS
 import mollu.archive.jooq.tables.references.TACTIC_LIKES
 import mollu.archive.jooq.tables.references.TACTIC_PARTIES
 import mollu.archive.jooq.tables.references.TACTIC_PARTY_MEMBERS
 import mollu.archive.jooq.tables.references.USERS
+import mollu.archive.security.CurrentMember
+import mollu.archive.security.Viewer
 import mollu.archive.tactic.document.Block
 import mollu.archive.tactic.document.Slot
 import mollu.archive.tactic.document.Step
@@ -34,6 +39,7 @@ import org.jooq.impl.DSL
 import org.slf4j.LoggerFactory
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication
 import org.springframework.http.MediaType
+import org.springframework.http.ProblemDetail
 import org.springframework.http.ResponseEntity
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
@@ -46,11 +52,11 @@ import java.time.Instant
 import io.swagger.v3.oas.annotations.media.Content as MediaContent
 
 /**
- * `GET /tactics`: one page of the public tactics (plan step 11, section 4). `GET /me/bookmarks`
- * answers the same shape ([MyBookmarkService]).
+ * `GET /tactics`: one page of the public tactics (plan step 11, section 4), or with `bookmarked=true`
+ * of the member's bookmarks (spec 8, 2026-12-04).
  */
 data class TacticListResponse(
-    /** In the order asked for (`sort`; the bookmarks: newest bookmark first). Empty past the last page. */
+    /** In the order asked for (`sort`). Empty past the last page. */
     val items: List<TacticListItem>,
     /** The page asked for, from 1. */
     val page: Int,
@@ -75,8 +81,8 @@ data class TacticListItem(
     val author: TacticAuthor,
     val likeCount: Int,
     /**
-     * The first time the tactic was public. Always set in the public list; null in the bookmarks
-     * for a tactic shared by link only, or private and the viewer's own, that never was public.
+     * The first time the tactic was public. Always set in the public list; null under the bookmark
+     * filter for a tactic shared by link only, or private and the viewer's own, that never was public.
      */
     val publishedAt: Instant?,
     val members: List<TacticListMember>,
@@ -110,8 +116,8 @@ data class TacticListCard(
 )
 
 /**
- * How a [TacticListItem] is read, for the public list ([TacticListService]) and the bookmarks
- * ([MyBookmarkService]), so that both cards are one shape from one query: the columns, the likes
+ * How a [TacticListItem] is read, for the public list and its bookmark filter ([TacticListService]),
+ * so that every card is one shape from one query: the columns, the likes
  * counted for each row, and the card preview cut from the stored document.
  */
 object TacticListItems {
@@ -172,7 +178,7 @@ object TacticListItems {
 
         init {
             // A shared tactic has a party with a student (6.5); empty parties before it are passed.
-            // A private one in the bookmarks may have none: then both stay empty.
+            // A private one under the bookmark filter may have none: then both stay empty.
             val party = readDocument(record)?.parties?.firstOrNull { it.members.isNotEmpty() }
             members = party?.members.orEmpty().map { TacticListMember(it.slot, it.studentId, it.assist) }
             card =
@@ -252,12 +258,20 @@ class TacticListService(
     private val references: TacticReferences,
     private val assets: AssetsProperties,
 ) {
+    /**
+     * [viewer] matters only to the bookmark filter, which a visitor may not use (401
+     * `unauthenticated`, the same answer as a member path).
+     */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    fun page(query: TacticListQuery): TacticListResponse {
+    fun page(
+        query: TacticListQuery,
+        viewer: Viewer?,
+    ): TacticListResponse {
+        val bookmarksOf = if (query.bookmarked) viewer ?: throw AccountException(AccountError.NOT_A_MEMBER) else null
         requireKnown(query)
-        val total = countQuery(dsl, query).fetchSingle().value1()!!
+        val total = countQuery(dsl, query, bookmarksOf).fetchSingle().value1()!!
         return TacticListResponse(
-            items = TacticListItems.of(dsl, assets, pageQuery(dsl, query).fetch()),
+            items = TacticListItems.of(dsl, assets, pageQuery(dsl, query, bookmarksOf).fetch()),
             page = query.page,
             totalPages = (total + PAGE_SIZE - 1) / PAGE_SIZE,
             totalCount = total,
@@ -276,18 +290,23 @@ class TacticListService(
         /** As `GET /me/tactics`. */
         const val PAGE_SIZE = 10
 
-        /** How many tactics match. */
+        /** How many tactics match. [bookmarksOf]: the bookmark filter's member, or null for the public set. */
         fun countQuery(
             dsl: DSLContext,
             query: TacticListQuery,
-        ) = dsl.selectCount().from(TACTICS).where(conditionOf(query))
+            bookmarksOf: Viewer?,
+        ) = dsl.selectCount().from(TACTICS).where(conditionOf(query, bookmarksOf))
 
         /** The page's rows, under the same condition as [countQuery]. */
         fun pageQuery(
             dsl: DSLContext,
             query: TacticListQuery,
+            bookmarksOf: Viewer?,
         ): Select<out Record> {
-            val newest = listOf(TACTICS.PUBLISHED_AT.desc(), TACTICS.ID.desc())
+            // Only the bookmarks hold tactics that never were public; they come last (spec 8).
+            // The public set has no null, so it keeps the plain order its index serves.
+            val published = TACTICS.PUBLISHED_AT.desc().let { if (bookmarksOf != null) it.nullsLast() else it }
+            val newest = listOf(published, TACTICS.ID.desc())
             val order =
                 when (query.sort) {
                     TacticSort.RECENT -> newest
@@ -295,16 +314,39 @@ class TacticListService(
                 }
             return TacticListItems
                 .select(dsl)
-                .where(conditionOf(query))
+                .where(conditionOf(query, bookmarksOf))
                 .orderBy(order)
                 .limit(PAGE_SIZE)
                 // A Long: a large page number must not overflow into an earlier page.
                 .offset((query.page - 1).toLong() * PAGE_SIZE)
         }
 
-        /** The list's read rule and every filter given, all at once. */
-        private fun conditionOf(query: TacticListQuery): Condition {
-            val conditions = mutableListOf(TacticRules.listed)
+        /**
+         * The list's read rule and every filter given, all at once. With the bookmark filter the
+         * set is the member's bookmarks they may read now (spec 3.3), link-shared ones and their own
+         * private ones included, instead of the public tactics.
+         */
+        private fun conditionOf(
+            query: TacticListQuery,
+            bookmarksOf: Viewer?,
+        ): Condition {
+            val conditions =
+                if (bookmarksOf == null) {
+                    mutableListOf(TacticRules.listed)
+                } else {
+                    mutableListOf(
+                        TacticRules.readableBy(bookmarksOf),
+                        DSL.exists(
+                            DSL
+                                .selectOne()
+                                .from(TACTIC_BOOKMARKS)
+                                .where(
+                                    TACTIC_BOOKMARKS.TACTIC_ID.eq(TACTICS.ID),
+                                    TACTIC_BOOKMARKS.USER_ID.eq(bookmarksOf.memberId),
+                                ),
+                        ),
+                    )
+                }
             query.bossKey?.let { conditions += TACTICS.BOSS_KEY.eq(it) }
             query.content?.let { conditions += TACTICS.CONTENT.eq(it.code) }
             query.terrain?.let { conditions += TACTICS.TERRAIN.eq(it.code) }
@@ -367,12 +409,16 @@ class TacticListService(
     }
 }
 
-/** Anyone (SecurityConfig). The writes of the same path are [TacticController]'s. */
+/**
+ * Anyone (SecurityConfig); the bookmark filter members only, checked here. The writes of the same
+ * path are [TacticController]'s.
+ */
 @RestController
 @RequestMapping("/api/v1/tactics")
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 class TacticListController(
     private val service: TacticListService,
+    private val current: CurrentMember,
 ) {
     // The parameters are read raw (TacticListQuery.parse), so they are described here.
     @GetMapping
@@ -458,11 +504,32 @@ class TacticListController(
             description = "From 1.",
             schema = Schema(type = "integer", minimum = "1", defaultValue = "1"),
         ),
+        Parameter(
+            name = "bookmarked",
+            `in` = ParameterIn.QUERY,
+            description =
+                "Members only. `true`: the member's bookmarks they may read now (link-shared and their " +
+                    "own private ones included) instead of the public tactics; the other filters and the " +
+                    "sort still apply, and a tactic never public comes last under `recent`.",
+            schema = Schema(type = "boolean", defaultValue = "false"),
+        ),
     )
     @ApiResponse(
         responseCode = "200",
-        description = "One page of ${TacticListService.PAGE_SIZE} public tactics that match every filter given.",
+        description =
+            "One page of ${TacticListService.PAGE_SIZE} public tactics (or, with `bookmarked=true`, " +
+                "bookmarked ones) that match every filter given.",
         content = [MediaContent(schema = Schema(implementation = TacticListResponse::class))],
+    )
+    @ApiResponse(
+        responseCode = "401",
+        description = "`code`: `unauthenticated`. `bookmarked=true` without a member login.",
+        content = [
+            MediaContent(
+                mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                schema = Schema(implementation = ProblemDetail::class),
+            ),
+        ],
     )
     @ApiResponse(
         responseCode = "400",
@@ -477,7 +544,7 @@ class TacticListController(
         ],
     )
     fun publicTactics(request: HttpServletRequest): TacticListResponse =
-        service.page(TacticListQuery.parse(request.parameterMap))
+        service.page(TacticListQuery.parse(request.parameterMap), current.viewer())
 
     @ExceptionHandler(TacticException::class)
     fun tacticProblem(error: TacticException): ResponseEntity<TacticProblem> {

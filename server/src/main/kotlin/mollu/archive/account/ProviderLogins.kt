@@ -22,6 +22,23 @@ sealed interface ProviderLogin {
     data object Closed : ProviderLogin
 }
 
+/** What a passkey's login comes to (spec 3.1, 3.2): the same rules, without sign-up. */
+sealed interface PasskeyLogin {
+    /** A member on the current terms: logged in as [memberId] with [role]. */
+    data class Member(
+        val memberId: Long,
+        val role: Role,
+    ) : PasskeyLogin
+
+    /**
+     * A member on older terms: not logged in, the login waits for agreeing again, under the
+     * member's oldest social login ([identity]), which is what agreeing again looks up.
+     */
+    data class Reconsent(
+        val identity: PendingIdentity,
+    ) : PasskeyLogin
+}
+
 /**
  * The database part of a provider's login. The success handler (web app only) reads the
  * provider's answer and acts on the result in the session.
@@ -59,6 +76,24 @@ class ProviderLogins(
                 ProviderLogin.Pending(PendingReason.SIGNUP)
             } else {
                 ProviderLogin.Closed
+            }
+        }
+
+    /**
+     * Decides about a passkey's login of [memberId]: null when there is no such member, or none
+     * with a social login (a passkey that outlived its member). A passkey never makes a member
+     * (spec 3.1).
+     */
+    fun decidePasskey(memberId: Long): PasskeyLogin? =
+        transactions.execute {
+            val user = users.findById(memberId).orElse(null) ?: return@execute null
+            if (user.termsVersion < clock.termsVersion()) {
+                identities
+                    .findByUserIdOrderByCreatedAtAscIdAsc(memberId)
+                    .firstOrNull()
+                    ?.let { PasskeyLogin.Reconsent(PendingIdentity(it.provider, it.subject, PendingReason.RECONSENT)) }
+            } else {
+                PasskeyLogin.Member(user.id!!, roles.reconcile(user))
             }
         }
 }

@@ -264,7 +264,7 @@ test('the bookmark screen takes a bookmark back and gives it again in place', as
   await send(context, page, 'PUT', `/api/v1/tactics/${first}/bookmark`);
   const count = async () =>
     (
-      (await (await page.request.get('/api/v1/me/bookmarks?page=1')).json()) as {
+      (await (await page.request.get('/api/v1/tactics?bookmarked=true&page=1')).json()) as {
         totalCount: number;
       }
     ).totalCount;

@@ -32,7 +32,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * Step 11, test 5: likes, bookmarks and the member's bookmarks (plan section 6.3), through
+ * Step 11, test 5: likes, bookmarks and the list's bookmark filter (plan section 6.3; spec 8), through
  * MockMvc, the security filters and the database.
  */
 class TacticReactionApiTest : TacticDbTest() {
@@ -207,24 +207,26 @@ class TacticReactionApiTest : TacticDbTest() {
         assertEquals(1, read(kept, null)["likeCount"].asInt())
     }
 
-    // ---- the member's bookmarks ----
+    // ---- the bookmark filter of the list ----
 
     @Test
-    fun `the bookmarks are the tactics readable now, newest bookmark first, ten a page`() {
+    fun `the bookmark filter is the member's bookmarks, newest public first, ten a page`() {
         clock.freeze()
-        // Twelve public tactics bookmarked one minute apart, in the order made.
-        val made = (1..12).map { savedTactic(Visibility.PUBLIC) }
-        made.forEachIndexed { i, publicId ->
-            clock.offset = Duration.ofMinutes(i.toLong())
+        // Twelve public tactics, published one minute apart, bookmarked in the opposite order.
+        val made =
+            (1..12).map { i ->
+                clock.offset = Duration.ofMinutes(i.toLong())
+                savedTactic(Visibility.PUBLIC)
+            }
+        made.reversed().forEachIndexed { i, publicId ->
+            clock.offset = Duration.ofHours(1).plusMinutes(i.toLong())
             send(HttpMethod.PUT, publicId, "bookmark", member(other)).andExpect { status { isOk() } }
         }
-        // Bookmarking one again keeps its place.
-        clock.offset = Duration.ofHours(1)
-        send(HttpMethod.PUT, made[0], "bookmark", member(other)).andExpect { status { isOk() } }
-        // Another member's bookmark is not ours.
+        // Another member's bookmark is not ours, and a public tactic nobody bookmarked is not either.
         val othersOnly = savedTactic(Visibility.PUBLIC)
         send(HttpMethod.PUT, othersOnly, "bookmark", member(third)).andExpect { status { isOk() } }
 
+        // The list's sort, not the bookmark time (spec 14 item 70).
         val first = bookmarks(member(other))
         assertEquals(made.reversed().take(10), ids(first))
         assertEquals(1, first["page"].asInt())
@@ -233,6 +235,37 @@ class TacticReactionApiTest : TacticDbTest() {
         val second = bookmarks(member(other), "2")
         assertEquals(made.reversed().drop(10), ids(second))
         assertEquals(emptyList(), ids(bookmarks(member(other), "3")))
+        // `false` is the public list.
+        assertEquals(13, answer(mockMvc.get("/api/v1/tactics?bookmarked=false"))["totalCount"].asInt())
+    }
+
+    @Test
+    fun `the other filters and the likes sort still apply under the bookmark filter`() {
+        val liked = savedTactic(Visibility.PUBLIC)
+        val plain = savedTactic(Visibility.PUBLIC)
+        for (publicId in listOf(liked, plain)) {
+            send(HttpMethod.PUT, publicId, "bookmark", member(other)).andExpect { status { isOk() } }
+        }
+        send(HttpMethod.PUT, liked, "like", member(third)).andExpect { status { isOk() } }
+
+        val byLikes =
+            answer(
+                mockMvc.get("/api/v1/tactics") {
+                    with(member(other))
+                    param("bookmarked", "true")
+                    param("sort", "likes")
+                },
+            )
+        assertEquals(listOf(liked, plain), ids(byLikes))
+        val noneOfThem =
+            answer(
+                mockMvc.get("/api/v1/tactics") {
+                    with(member(other))
+                    param("bookmarked", "true")
+                    param("exclude", TacticTestData.STRIKER_10001.toString())
+                },
+            )
+        assertEquals(0, noneOfThem["totalCount"].asInt())
     }
 
     @Test
@@ -265,7 +298,7 @@ class TacticReactionApiTest : TacticDbTest() {
     }
 
     @Test
-    fun `a bookmark item is the public list's item, with no publish time for a tactic never public`() {
+    fun `a bookmark item is the public list's item, and one never public comes last`() {
         val public = savedTactic(Visibility.PUBLIC)
         val link = savedTactic(Visibility.LINK)
         send(HttpMethod.PUT, public, "like", member(third)).andExpect { status { isOk() } }
@@ -273,7 +306,10 @@ class TacticReactionApiTest : TacticDbTest() {
             send(HttpMethod.PUT, publicId, "bookmark", member(other)).andExpect { status { isOk() } }
         }
 
-        val items = bookmarks(member(other))["items"].values().associateBy { it["publicId"].asString() }
+        val page = bookmarks(member(other))
+        // Made after the public one, yet last: it has no publish time.
+        assertEquals(listOf(public, link), ids(page))
+        val items = page["items"].values().associateBy { it["publicId"].asString() }
         val listed = list()["items"].values().single()
         assertEquals(listed, items.getValue(public))
         assertEquals(1, items.getValue(public)["likeCount"].asInt())
@@ -285,17 +321,35 @@ class TacticReactionApiTest : TacticDbTest() {
     }
 
     @Test
-    fun `the bookmarks take the page as my tactics do`() {
+    fun `the bookmark filter is a member's, takes the page as the list does, and only true or false`() {
         for (page in listOf("0", "-1", "abc", "1e2", " 1", "99999999999")) {
             mockMvc
-                .get("/api/v1/me/bookmarks") {
+                .get("/api/v1/tactics") {
                     with(member(other))
+                    param("bookmarked", "true")
                     param("page", page)
                 }.andExpect { problem(400, "invalidPage") }
         }
+        for (value in listOf("", "yes", "1", "TRUE")) {
+            mockMvc
+                .get("/api/v1/tactics") {
+                    with(member(other))
+                    param("bookmarked", value)
+                }.andExpect { problem(400, "invalidFilter") }
+        }
+        mockMvc
+            .get("/api/v1/tactics") {
+                with(member(other))
+                param("bookmarked", "true", "true")
+            }.andExpect { problem(400, "invalidFilter") }
         assertEquals(0, bookmarks(member(other))["totalCount"].asInt())
         assertEquals(0, bookmarks(member(other))["totalPages"].asInt())
-        mockMvc.get("/api/v1/me/bookmarks").andExpect { problem(401, SecurityProblems.UNAUTHENTICATED) }
+        // A visitor: the 401 of a member path, and no list.
+        mockMvc.get("/api/v1/tactics?bookmarked=true").andExpect { problem(401, SecurityProblems.UNAUTHENTICATED) }
+        // The old path is gone: closed like any unlisted API path.
+        mockMvc
+            .get("/api/v1/me/bookmarks") { with(member(other)) }
+            .andExpect { problem(403, SecurityProblems.FORBIDDEN) }
     }
 
     // ---- helpers ----
@@ -386,8 +440,9 @@ class TacticReactionApiTest : TacticDbTest() {
         page: String? = null,
     ): JsonNode =
         answer(
-            mockMvc.get("/api/v1/me/bookmarks") {
+            mockMvc.get("/api/v1/tactics") {
                 with(who)
+                param("bookmarked", "true")
                 page?.let { param("page", it) }
             },
         )

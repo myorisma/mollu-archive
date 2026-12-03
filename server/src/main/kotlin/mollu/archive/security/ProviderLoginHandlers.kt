@@ -31,10 +31,16 @@ import org.springframework.stereotype.Component
  * repository kept out of the session ([MemberSessionContextRepository]). Here the provider's login
  * becomes one of four things:
  *
- * - a member on the current terms: the member's login (number and role) and 14 days, then `/`
- * - a member on older terms: not logged in, the login waits for agreeing again (30 minutes), `/signup`
- * - someone new, sign-up open or the admin: not logged in, the login waits for sign-up, `/signup`
- * - someone new, sign-up closed: the session is deleted, `/signup` (which then says it is closed)
+ * - a member on the current terms: the member's login (number and role) and 14 days
+ * - a member on older terms: not logged in, the login waits for agreeing again (30 minutes),
+ *   `?login=consent`
+ * - someone new, sign-up open or the admin: not logged in, the login waits for sign-up,
+ *   `?login=signup`
+ * - someone new, sign-up closed: the session is deleted, `?login=signup` (the popup then finds no
+ *   pending login and sign-up closed, and shows the closed notice)
+ *
+ * Each goes back to the page that opened the login popup ([ReturnAddress], spec 8), with the flag
+ * of spec 14 item 70.
  *
  * The log gets one line with the kind only: no subject, no claim, no session or member number.
  */
@@ -56,12 +62,14 @@ class ProviderLoginSuccessHandler(
     ) {
         // First, before the database is asked.
         val (provider, subject) = identityOf(authentication)
+        // Read before anything changes the session: the closed case deletes it.
+        val back = ReturnAddress.take(request)
         when (val login = logins.decide(provider, subject)) {
             is ProviderLogin.Member -> {
                 pendings.clear(request)
                 memberLogin.logIn(request, response, login.memberId, login.role)
                 log.info("Login with {}: member", provider.code)
-                response.sendRedirect("/")
+                response.sendRedirect(ReturnAddress.withFlag(back, null))
             }
 
             is ProviderLogin.Pending -> {
@@ -69,7 +77,8 @@ class ProviderLoginSuccessHandler(
                 pendings.put(request, PendingIdentity(provider, subject, login.reason))
                 val kind = if (login.reason == PendingReason.SIGNUP) "pending" else "reconsent"
                 log.info("Login with {}: {}", provider.code, kind)
-                response.sendRedirect("/signup")
+                val flag = if (login.reason == PendingReason.SIGNUP) LoginFlag.SIGNUP else LoginFlag.CONSENT
+                response.sendRedirect(ReturnAddress.withFlag(back, flag))
             }
 
             ProviderLogin.Closed -> {
@@ -83,7 +92,7 @@ class ProviderLoginSuccessHandler(
                 requested?.let(sessions::deleteById)
                 SecurityContextHolder.getContextHolderStrategy().clearContext()
                 log.info("Login with {}: closed", provider.code)
-                response.sendRedirect("/signup")
+                response.sendRedirect(ReturnAddress.withFlag(back, LoginFlag.SIGNUP))
             }
         }
     }
@@ -108,7 +117,9 @@ class ProviderLoginSuccessHandler(
         val provider =
             Provider.fromCode(login.authorizedClientRegistrationId)
                 ?: throw OAuth2AuthenticationException(OAuth2Error(UNSUPPORTED_PROVIDER))
-        val subject = (login.principal as? OidcUser)?.subject
+        // Google: the ID token's `sub`. Discord: the user's `id`, the login's name (DiscordSignIn).
+        val principal = login.principal
+        val subject = if (principal is OidcUser) principal.subject else principal?.name
         if (subject.isNullOrEmpty() || subject.length > UserIdentity.MAX_SUBJECT_LENGTH) {
             throw OAuth2AuthenticationException(OAuth2Error(INVALID_SUBJECT))
         }
@@ -139,13 +150,19 @@ class ProviderLoginFailureHandler : AuthenticationFailureHandler {
         response: HttpServletResponse,
         exception: AuthenticationException,
     ) {
-        log.warn("Login failed: {}", codeOf(exception))
-        response.sendRedirect("/login?error")
+        val code = codeOf(exception)
+        log.warn("Login failed: {}", code)
+        // Back to the page that opened the popup, which says why in one line (spec 14 item 70).
+        val flag = if (code == ACCESS_DENIED) LoginFlag.CANCELLED else LoginFlag.ERROR
+        response.sendRedirect(ReturnAddress.withFlag(ReturnAddress.take(request), flag))
     }
 
     companion object {
         /** What the log says for an error code that is not shaped like one. */
         const val OTHER = "other"
+
+        /** The provider's answer when the person said no on its consent screen (RFC 6749 4.1.2.1). */
+        const val ACCESS_DENIED = "access_denied"
 
         /**
          * The shape of every OAuth2 and OpenID Connect error code: lowercase words joined by `_`.

@@ -57,9 +57,11 @@ class SpaFallbackTest {
 
     @Test
     fun `the start of a social login is never the screen`() {
-        // The test settings have no Google values, so no login filter answers here.
+        // The test settings have no Google values: the start of a provider that is off goes back
+        // home with the error flag (DisabledProviderStartFilter), never to the screen's page.
         mockMvc.get("/oauth2/authorization/google").andExpect {
-            status { isNotFound() }
+            status { isFound() }
+            redirectedUrl("/?login=error")
             content { string(not(containsString("test index"))) }
         }
         assertFalse(SpaFallbackResolver.isScreenPath("oauth2/authorization/google"))

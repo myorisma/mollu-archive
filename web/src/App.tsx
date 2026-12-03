@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   createBrowserRouter,
   type DataRouter,
+  Navigate,
   Outlet,
   type RouteObject,
   useLocation,
@@ -38,7 +39,10 @@ import { REFERENCES_PATH } from './references';
  * (plan step 7, section 6).
  */
 function Layout() {
-  const path = tidyPath(useLocation().pathname);
+  const location = useLocation();
+  const path = tidyPath(location.pathname);
+  const flagged = loginFlagTarget(location.search);
+  if (flagged !== null) return <Navigate to={flagged} replace />;
   return (
     <AccountProvider>
       <IconsProvider>
@@ -50,8 +54,20 @@ function Layout() {
   );
 }
 
+/**
+ * The server ends a sign-in on the screen's address with a one-time `login` flag. Until the login
+ * popup reads it, the sign-up and login pages stand in: the sign-up and re-consent steps go to
+ * /signup, a failed or cancelled sign-in to /login?error.
+ */
+function loginFlagTarget(search: string): string | null {
+  const flag = new URLSearchParams(search).get('login');
+  if (flag === 'signup' || flag === 'consent') return '/signup';
+  if (flag === 'error' || flag === 'cancelled') return '/login?error';
+  return null;
+}
+
 function LoginRoute() {
-  // The server's login failure handler sends the browser to /login?error.
+  // A failed sign-in comes here from its `login` flag (loginFlagTarget).
   return <LoginPage failed={new URLSearchParams(useLocation().search).has('error')} />;
 }
 

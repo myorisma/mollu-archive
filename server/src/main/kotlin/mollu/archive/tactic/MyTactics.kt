@@ -365,7 +365,7 @@ class MyTacticController(
 private val PAGE = Regex("^[0-9]{1,10}$")
 
 /**
- * The `page` parameter of the member's lists (`GET /me/tactics`, `GET /me/bookmarks`), read as
+ * The `page` parameter of the member's lists (`GET /me/tactics`), read as
  * text: Spring's own conversion would answer a non-number without our code. 1 when it is not
  * given; anything but a whole number of at least 1 is `invalidPage`.
  */

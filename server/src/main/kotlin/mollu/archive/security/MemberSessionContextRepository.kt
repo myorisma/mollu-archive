@@ -11,6 +11,7 @@ import org.springframework.security.web.context.HttpRequestResponseHolder
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository
 import org.springframework.security.web.context.RequestAttributeSecurityContextRepository
 import org.springframework.security.web.context.SecurityContextRepository
+import org.springframework.security.web.webauthn.authentication.WebAuthnAuthentication
 
 /**
  * The app's one [SecurityContextRepository] (a bean): the filter chain loads and saves through it,
@@ -24,6 +25,9 @@ import org.springframework.security.web.context.SecurityContextRepository
  * drops an earlier login of the same session. So even when the handler fails halfway, nothing of
  * the provider's answer reaches spring_session. The member login the handler then makes (the
  * member's number and role) goes to the request and the session as usual.
+ *
+ * A passkey's login is kept out the same way: the framework's [WebAuthnAuthentication] holds the
+ * passkey's user entity, and the passkey's success handler puts the member's login in its place.
  */
 class MemberSessionContextRepository : SecurityContextRepository {
     private val inRequest = RequestAttributeSecurityContextRepository()
@@ -43,7 +47,8 @@ class MemberSessionContextRepository : SecurityContextRepository {
         request: HttpServletRequest,
         response: HttpServletResponse,
     ) {
-        if (context.authentication is OAuth2AuthenticationToken) {
+        val authentication = context.authentication
+        if (authentication is OAuth2AuthenticationToken || authentication is WebAuthnAuthentication) {
             inRequest.saveContext(context, request, response)
             // An empty login removes the session's login, if there is a session. It never makes one.
             inSession.saveContext(SecurityContextImpl(), request, response)

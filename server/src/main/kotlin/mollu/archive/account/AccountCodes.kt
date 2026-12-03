@@ -28,7 +28,7 @@ enum class Role(
     }
 }
 
-/** `user_identities.provider`: where a member logs in. Only Google signs in for now (step 5). */
+/** `user_identities.provider`: where a member logs in: Google or Discord. A passkey is no provider. */
 enum class Provider(
     override val code: String,
 ) : AccountCode {

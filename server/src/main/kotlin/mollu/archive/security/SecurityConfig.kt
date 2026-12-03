@@ -1,16 +1,18 @@
 package mollu.archive.security
 
 import jakarta.servlet.DispatcherType
-import org.slf4j.LoggerFactory
+import mollu.archive.account.UserAccountRepository
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.http.HttpMethod
 import org.springframework.http.HttpStatus
+import org.springframework.security.config.ObjectPostProcessor
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity
 import org.springframework.security.config.annotation.web.invoke
+import org.springframework.security.core.userdetails.UserDetailsService
 import org.springframework.security.oauth2.client.registration.InMemoryClientRegistrationRepository
 import org.springframework.security.web.SecurityFilterChain
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler
@@ -19,6 +21,7 @@ import org.springframework.security.web.context.SecurityContextRepository
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository
 import org.springframework.security.web.savedrequest.NullRequestCache
 import org.springframework.security.web.util.matcher.DispatcherTypeRequestMatcher
+import org.springframework.security.web.webauthn.authentication.WebAuthnAuthenticationFilter
 import org.springframework.session.jdbc.PostgreSqlJdbcIndexedSessionRepositoryCustomizer
 
 /**
@@ -33,9 +36,11 @@ import org.springframework.session.jdbc.PostgreSqlJdbcIndexedSessionRepositoryCu
  * An anonymous visit never makes a session (spec 10, step 5, caution 5): there is no saved request
  * before a 401, and the CSRF token lives in a cookie, not in the session.
  *
- * Google sign-in is on when its client is set ([GoogleSignIn]); without it the app starts with
- * everything else. A provider's own login never reaches the session; the success handler turns it
- * into a member's login or a login that waits for sign-up ([ProviderLoginSuccessHandler]).
+ * Google and Discord sign-in are each on when their client is set ([SignInProviders]); without
+ * them the app starts with everything else. A provider's own login never reaches the session; the
+ * success handler turns it into a member's login or a login that waits for sign-up
+ * ([ProviderLoginSuccessHandler]), and sends the browser back to the page that opened the login
+ * popup ([ReturnAddress]). Passkeys sign in and register at the framework's paths ([Passkeys]).
  *
  * A member session ends 14 days after its login however busy it is ([MemberSessionLimitFilter]).
  * The admin API is checked a second time by method security (`@PreAuthorize`).
@@ -49,8 +54,6 @@ import org.springframework.session.jdbc.PostgreSqlJdbcIndexedSessionRepositoryCu
 @EnableMethodSecurity
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 class SecurityConfig {
-    private val log = LoggerFactory.getLogger(javaClass)
-
     @Bean
     fun securityFilterChain(
         http: HttpSecurity,
@@ -60,11 +63,12 @@ class SecurityConfig {
         auth: AuthProperties,
         loginSuccess: ProviderLoginSuccessHandler,
         loginFailure: ProviderLoginFailureHandler,
+        providers: SignInProviders,
+        passkeySuccess: PasskeyLoginSuccessHandler,
+        passkeyFailure: PasskeyLoginFailureHandler,
+        users: UserAccountRepository,
     ): SecurityFilterChain {
-        val google = GoogleSignIn.registration(auth.google)
-        if (google == null) {
-            log.info("Google sign-in is off: GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are not both set")
-        }
+        val registrations = providers.registrations
         http {
             // The first rule that matches wins.
             authorizeHttpRequests {
@@ -76,6 +80,8 @@ class SecurityConfig {
                 // session holds a provider's identity that waits for it.
                 authorize(HttpMethod.GET, "/api/v1/signup", permitAll)
                 authorize(HttpMethod.POST, "/api/v1/signup", permitAll)
+                // The popup's 취소 drops the waiting login (spec 14 item 70), with the CSRF token.
+                authorize(HttpMethod.DELETE, "/api/v1/signup", permitAll)
                 // The palette's lists (plan step 8, section 3.3): gimmick names are public, like
                 // the base data.
                 authorize(HttpMethod.GET, "/api/v1/bosses/*/gimmicks", permitAll)
@@ -83,12 +89,15 @@ class SecurityConfig {
                 authorize(HttpMethod.GET, "/api/v1/me", hasRole(MEMBER))
                 // The member's own tactics (plan step 8, section 3.2).
                 authorize(HttpMethod.GET, "/api/v1/me/tactics", hasRole(MEMBER))
-                // The member's bookmarks (plan step 11, section 6.3).
-                authorize(HttpMethod.GET, "/api/v1/me/bookmarks", hasRole(MEMBER))
                 authorize(HttpMethod.PATCH, "/api/v1/me", hasRole(MEMBER))
+                // The member's passkeys (spec 8): the list and deleting one.
+                authorize(HttpMethod.GET, "/api/v1/me/passkeys", hasRole(MEMBER))
+                authorize(HttpMethod.DELETE, "/api/v1/me/passkeys/*", hasRole(MEMBER))
                 // Tactics (plan step 6, section 7). Reading one is open: the service applies the
                 // read rule. The author check of the writes is the service's too.
-                // The public list (plan step 11, section 4): public, not hidden tactics only.
+                // The public list (plan step 11, section 4): public, not hidden tactics only. Its
+                // bookmark filter (`bookmarked=true`, spec 8) is a member's: the controller answers
+                // a visitor 401 itself.
                 authorize(HttpMethod.GET, "/api/v1/tactics", permitAll)
                 authorize(HttpMethod.GET, "/api/v1/tactics/*/edit", hasRole(MEMBER))
                 authorize(HttpMethod.GET, "/api/v1/tactics/*", permitAll)
@@ -113,6 +122,14 @@ class SecurityConfig {
                 // The framework's login start and the provider's callback.
                 authorize("/oauth2/**", permitAll)
                 authorize("/login/oauth2/**", permitAll)
+                // Passkeys at the framework's paths (spec 8). Sign-in starts anonymous; registering
+                // and deleting one is a member's. Nothing else under /webauthn is open.
+                authorize(HttpMethod.POST, "/webauthn/authenticate/options", permitAll)
+                authorize(HttpMethod.POST, "/login/webauthn", permitAll)
+                authorize(HttpMethod.POST, "/webauthn/register/options", hasRole(MEMBER))
+                authorize(HttpMethod.POST, "/webauthn/register", hasRole(MEMBER))
+                authorize(HttpMethod.DELETE, "/webauthn/register/*", hasRole(MEMBER))
+                authorize("/webauthn/**", denyAll)
                 authorize(anyRequest, permitAll)
             }
             exceptionHandling {
@@ -124,28 +141,40 @@ class SecurityConfig {
             securityContext { securityContextRepository = logins }
             // POST only, with the CSRF token. It deletes the session and the token cookie.
             logout { logoutSuccessHandler = HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT) }
-            if (google != null) {
-                // GET /oauth2/authorization/google starts the login; Google comes back to
-                // /login/oauth2/code/google. The framework checks the ID token (signature, iss,
-                // aud, exp, nonce) and the state, with PKCE; the handlers do the rest.
+            if (registrations.isNotEmpty()) {
+                // GET /oauth2/authorization/{google|discord}?return=/path starts the login; the
+                // provider comes back to /login/oauth2/code/{google|discord}. The framework checks
+                // the state, with PKCE, and Google's ID token (signature, iss, aud, exp, nonce);
+                // the handlers do the rest, and send the browser back to the return address.
+                val clients = InMemoryClientRegistrationRepository(registrations)
                 oauth2Login {
-                    clientRegistrationRepository = InMemoryClientRegistrationRepository(google)
+                    clientRegistrationRepository = clients
+                    authorizationEndpoint {
+                        authorizationRequestResolver = ReturnAddressAuthorizationRequestResolver(clients)
+                    }
                     // The access token is not kept anywhere.
                     authorizedClientRepository = NoAuthorizedClients
-                    // The screen's address. The framework's own login and logout pages stay away
-                    // for two reasons, each enough by itself (spring-security-config 7.2.0): with
-                    // a login page of its own, oauth2Login does not turn the generated login page
-                    // on; and DefaultLoginPageConfigurer adds the generated login and logout pages
-                    // only when no entry point is set, and the global one above is. The flow test
-                    // checks the outcome (`/login` and `/logout` are the screen's), so it fails
-                    // only when both reasons are gone. The global entry point also answers the
-                    // API with 401 instead of a redirect to Google.
-                    loginPage = "/login"
-                    userInfoEndpoint { oidcUserService = GoogleSignIn.idTokenOnly() }
+                    // There is no login page since the login popup (spec 7): home. The framework's
+                    // own login and logout pages stay away for two reasons, each enough by itself
+                    // (spring-security-config 7.2.0): with a login page of its own, oauth2Login does
+                    // not turn the generated login page on; and DefaultLoginPageConfigurer adds the
+                    // generated login and logout pages only when no entry point is set, and the
+                    // global one above is. The flow test checks the outcome (`/login` and `/logout`
+                    // are the screen's), so it fails only when both reasons are gone. The global
+                    // entry point also answers the API with 401 instead of a redirect to a provider.
+                    loginPage = ReturnAddress.HOME
+                    userInfoEndpoint {
+                        oidcUserService = GoogleSignIn.idTokenOnly()
+                        userService = DiscordSignIn.idOnly()
+                    }
                     authenticationSuccessHandler = loginSuccess
                     authenticationFailureHandler = loginFailure
                 }
             }
+            // The start of a provider that is off goes back with ?login=error.
+            addFilterBefore<SecurityContextHolderFilter>(
+                DisabledProviderStartFilter(registrations.map { it.registrationId }.toSet()),
+            )
             // Before the login is loaded: a member session past its absolute limit is deleted
             // first, and the request goes on as a visitor's.
             addFilterBefore<SecurityContextHolderFilter>(MemberSessionLimitFilter(clock, auth.memberSessionTimeout))
@@ -155,6 +184,28 @@ class SecurityConfig {
         // part is Java configuration: the Kotlin DSL's csrf { } has no spa(), and spa()'s request
         // handler is package-private. Our repository comes after spa(), so it is the one used.
         http.csrf { it.spa().csrfTokenRepository(csrfTokens) }
+        // Passkeys (Passkeys.kt). Java configuration too: the Kotlin DSL's webAuthn { } cannot
+        // reach the sign-in filter, whose login must stay out of the session and whose end is ours.
+        // The relying party is the bean of PasskeyConfiguration; the user details are shared here,
+        // not a bean.
+        http.setSharedObject(UserDetailsService::class.java, PasskeyConfiguration.memberDetails(users))
+        http.webAuthn { webAuthn ->
+            webAuthn
+                .rpId(auth.passkey.rpId)
+                .rpName(auth.passkey.rpName)
+                .allowedOrigins(auth.passkey.allowedOrigins)
+                .disableDefaultRegistrationPage(true)
+                .withObjectPostProcessor(
+                    object : ObjectPostProcessor<WebAuthnAuthenticationFilter> {
+                        override fun <O : WebAuthnAuthenticationFilter> postProcess(filter: O): O {
+                            filter.setSecurityContextRepository(logins)
+                            filter.setAuthenticationSuccessHandler(passkeySuccess)
+                            filter.setAuthenticationFailureHandler(passkeyFailure)
+                            return filter
+                        }
+                    },
+                )
+        }
         return http.build()
     }
 

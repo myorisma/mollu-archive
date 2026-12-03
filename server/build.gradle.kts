@@ -44,6 +44,9 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-security")
     implementation("org.springframework.boot:spring-boot-starter-security-oauth2-client")
     implementation("org.springframework.boot:spring-boot-starter-session-jdbc")
+    // Passkeys (spec 9.1): Spring Security's WebAuthn support with webauthn4j. No Boot starter
+    // pulls it in; the Boot 4.2.0 BOM manages its version (7.2.0, with webauthn4j-core 0.31.11).
+    implementation("org.springframework.security:spring-security-webauthn")
     implementation("org.flywaydb:flyway-database-postgresql")
     implementation("org.jetbrains.kotlin:kotlin-reflect")
     implementation("tools.jackson.module:jackson-module-kotlin")
@@ -73,6 +76,9 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-starter-security-oauth2-client-test")
     testImplementation("org.springframework.boot:spring-boot-starter-session-jdbc-test")
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
+    // A software authenticator for the passkey tests, the same version as the webauthn4j-core
+    // that spring-security-webauthn 7.2.0 uses (the BOM does not manage this module).
+    testImplementation("com.webauthn4j:webauthn4j-test:0.31.11.RELEASE")
     // Compile scope: TestDatabase implements LauncherSessionListener.
     testImplementation("org.junit.platform:junit-platform-launcher")
     testImplementation("org.postgresql:postgresql")
