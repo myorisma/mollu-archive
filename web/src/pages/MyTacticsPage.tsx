@@ -165,13 +165,11 @@ function MyTactics() {
   return (
     <div className="mine">
       <title>{documentTitle(page)}</title>
-      <div className="mine-head">
+      {/* No write button: writing starts from the tactic list's 작성 (direction.md 5.8, 5.9). */}
+      <div className="page-head">
         <h1 ref={heading} tabIndex={-1}>
           내 택틱
         </h1>
-        <a className="primary-button" href="/tactics/new">
-          새 택틱
-        </a>
       </div>
       {deleted && (
         <p ref={deletedNotice} role="status" tabIndex={-1} className="done">
@@ -189,8 +187,8 @@ function MyTactics() {
           <div className="mine-empty">
             <p>아직 쓴 택틱이 없습니다.</p>
             <p>
-              <a className="standalone-link" href="/tactics/new">
-                새 택틱 쓰기
+              <a className="standalone-link" href="/tactics">
+                택틱 목록 보기
               </a>
             </p>
           </div>

@@ -167,6 +167,7 @@ async function eachPage(
 
 const VISITOR_SCREENS = [
   ['home', '/'],
+  ['raids', '/raids'],
   ['login', '/login'],
   ['signup', '/signup'],
   ['me', '/me'],
@@ -365,10 +366,13 @@ test("a member's screens", async ({ context }, testInfo) => {
     await eachPage(pages, async (page, variant) => {
       await page.goto('/');
       await waitForScreen(page, 'member');
-      await expect(
-        page.getByRole('region', { name: '보스별로 보기' }).getByRole('link').first(),
-      ).toBeVisible();
       await shoot(page, variant, 'member-home', testInfo);
+      // The list's 작성, a member's only (direction.md 5.9). Its count is a status, so the
+      // screen is ready once the count is there.
+      await page.goto('/tactics');
+      await expect(page.getByRole('main').getByRole('link', { name: '작성' })).toBeVisible();
+      await expect(page.locator('.list-count')).toHaveText(/개$/);
+      await shoot(page, variant, 'member-tactics', testInfo);
       await page.goto('/me');
       await waitForScreen(page, 'member');
       await shoot(page, variant, 'member-me', testInfo);

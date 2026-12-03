@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router';
+import { useAccount } from '../account';
 import {
   fetchBosses,
   fetchPublicTactics,
@@ -74,7 +75,8 @@ type Answer = { query: string } & (
 
 /**
  * `/tactics` (plan step 11, sections 4, 5 and 8; direction.md 5.9): the public tactics, newest
- * first or by likes, with the conditions in the address under the API's names. Anyone may use it.
+ * first or by likes, with the conditions in the address under the API's names. Anyone may use it;
+ * a member also has "작성", the one way into writing a tactic.
  */
 export function TacticListPage() {
   const location = useLocation();
@@ -86,6 +88,7 @@ export function TacticListPage() {
   const query = listQuery(location.search, page);
   const narrow = useNarrow();
   const heading = useRef<HTMLHeadingElement>(null);
+  const member = useAccount().account.status === 'member';
 
   // What the panel shows: the address's conditions, and a change that waits its 0.5s.
   const [draft, setDraft] = useState(applied);
@@ -214,9 +217,17 @@ export function TacticListPage() {
   return (
     <div className="list-page">
       <title>{documentTitle(page)}</title>
-      <h1 ref={heading} tabIndex={-1}>
-        택틱 목록
-      </h1>
+      <div className="page-head list-head">
+        <h1 ref={heading} tabIndex={-1}>
+          택틱 목록
+        </h1>
+        {/* The one way into writing, a member's only (direction.md 5.2, 5.9). */}
+        {member && (
+          <a className="primary-button" href="/tactics/new">
+            작성
+          </a>
+        )}
+      </div>
       {data.status === 'loading' && <p role="status">조건을 불러오는 중입니다.</p>}
       {data.status === 'failed' && (
         <p role="alert" className="error">
