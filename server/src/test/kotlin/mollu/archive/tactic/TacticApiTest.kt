@@ -946,14 +946,119 @@ class TacticApiTest : TacticDbTest() {
     }
 
     @Test
-    fun `a tactic shared by link or in public keeps its title`() {
+    fun `a tactic shared by link or in public keeps a title - an emptied one gets the temporary name`() {
         for (visibility in listOf(Visibility.LINK, Visibility.PUBLIC)) {
             val publicId = create()
             setVisibility(publicId, visibility)
 
-            refused(publicId, saveBody(0, title = "")).assertOne("publishConditionUnmet", "/tactic/title")
-            save(publicId, saveBody(0)).andExpect { status { isOk() } }
+            save(publicId, saveBody(0, title = "")).andExpect {
+                status { isOk() }
+                jsonPath("$.title") { value("보스 alpha 택틱") }
+            }
+            assertEquals("보스 alpha 택틱", read(publicId, member(author))["tactic"]["title"].asString())
+            assertEquals(
+                visibility.code,
+                dsl
+                    .select(
+                        TACTICS.VISIBILITY,
+                    ).from(TACTICS)
+                    .where(TACTICS.PUBLIC_ID.eq(publicId))
+                    .fetchSingle()
+                    .value1(),
+            )
         }
+    }
+
+    @Test
+    fun `a save keeps a written title and names an emptied one after its boss`() {
+        val publicId = create()
+        var revision = 0L
+
+        fun savedTitle(request: (Long) -> String): String {
+            val answer =
+                body(
+                    save(publicId, request(revision))
+                        .andExpect { status { isOk() } }
+                        .andReturn()
+                        .response,
+                )
+            revision = answer["revision"].asLong()
+            val stored = edit(publicId)["tactic"]["title"].asString()
+            assertEquals(stored, answer["title"].asString(), "the answer's title is the stored one")
+            return stored
+        }
+
+        assertEquals("보스 alpha 택틱", savedTitle { saveBody(it, title = "") })
+        assertEquals("보스 alpha 택틱", savedTitle { saveBody(it, title = " 　\t ") })
+        val empty = """{"schemaVersion":2,"parties":[]}"""
+        // A written title is kept as written, spaces around it included.
+        assertEquals("  비나 공략 ", savedTitle { saveBody(it, title = "  비나 공략 ") })
+        // The boss changed in the same save: the name is the new boss's.
+        assertEquals(
+            "보스 bravo 택틱",
+            savedTitle {
+                saveBody(it, document = empty, title = "")
+                    .replace("\"alpha\"", "\"bravo\"")
+                    .replace("\"outdoor\"", "\"indoor\"")
+                    .replace("\"heavy\"", "\"light\"")
+            },
+        )
+        // An unknown boss leaves the title empty and is refused for the boss only.
+        refused(publicId, saveBody(revision, document = empty, title = "").replace("\"alpha\"", "\"zulu\""))
+            .assertOne("unknownBoss", "/tactic/bossKey")
+        assertEquals("보스 bravo 택틱", edit(publicId)["tactic"]["title"].asString())
+    }
+
+    @Test
+    fun `a boss change renames the old boss's temporary name and keeps any other title`() {
+        val empty = """{"schemaVersion":2,"parties":[]}"""
+
+        fun toBravo(body: String) =
+            body
+                .replace("\"alpha\"", "\"bravo\"")
+                .replace("\"outdoor\"", "\"indoor\"")
+                .replace("\"heavy\"", "\"light\"")
+
+        /** A new tactic of boss alpha saved once with [title], then [second] as the next save. */
+        fun titleAfter(
+            title: String,
+            second: (Long) -> String,
+        ): String {
+            val publicId = create()
+            save(publicId, saveBody(0, document = empty, title = title)).andExpect { status { isOk() } }
+            val answer =
+                body(
+                    save(publicId, second(1))
+                        .andExpect { status { isOk() } }
+                        .andReturn()
+                        .response,
+                )
+            val stored = edit(publicId)["tactic"]["title"].asString()
+            assertEquals(stored, answer["title"].asString(), "the answer's title is the stored one")
+            return stored
+        }
+
+        // The old boss's temporary name, as create gave it, becomes the new boss's.
+        assertEquals("보스 bravo 택틱", titleAfter("보스 alpha 택틱") { toBravo(saveBody(it, empty, "보스 alpha 택틱")) })
+        // The author's own titles stay, one that holds the old name inside a longer text too, and
+        // one that differs only by spaces around it: the compare is on the title as sent.
+        for (own in listOf("내 공략", "보스 alpha 택틱 4006+", "내 보스 alpha 택틱", " 보스 alpha 택틱")) {
+            assertEquals(own, titleAfter(own) { toBravo(saveBody(it, empty, own)) }, own)
+        }
+        // Emptied in the same save that changes the boss: the new boss's name.
+        assertEquals("보스 bravo 택틱", titleAfter("보스 alpha 택틱") { toBravo(saveBody(it, empty, "")) })
+        // The same boss: the temporary name is a title like any other.
+        assertEquals("보스 alpha 택틱", titleAfter("보스 alpha 택틱") { saveBody(it, empty, "보스 alpha 택틱") })
+    }
+
+    @Test
+    fun `a draft keeps an empty title as sent - only a save fills it`() {
+        val publicId = create()
+        draft(publicId, """{"revision":0,"draft":{"tactic":{"title":""}}}""").andExpect { status { isOk() } }
+
+        val edit = edit(publicId)
+        assertEquals("", edit["draft"]["tactic"]["title"].asString())
+        assertEquals("보스 alpha 택틱", edit["tactic"]["title"].asString())
     }
 
     @Test

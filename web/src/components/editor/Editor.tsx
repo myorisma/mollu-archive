@@ -63,6 +63,16 @@ export type EditorData = {
   bossGimmicks: readonly Gimmick[];
 };
 
+/**
+ * The title field's hint: a title left empty is saved as "{boss name} 택틱" (spec 8), the boss
+ * being the one in the editor at the save.
+ */
+export function untitledHint(bossName: string | undefined): string {
+  return bossName === undefined
+    ? "비우면 '보스 이름 택틱'으로 저장됩니다."
+    : `비우면 '${bossName} 택틱'으로 저장됩니다.`;
+}
+
 /** Why the editor is gone: the tactic was deleted here, or the server says it is not ours or gone. */
 export type EditorGone = 'deleted' | 'notAuthor' | 'notFound';
 
@@ -440,12 +450,21 @@ export function Editor({
     const stillWaiting =
       at === null || at === document.body || at.getAttribute('data-focus') === 'save';
     switch (outcome.kind) {
-      case 'saved':
-        setSaved(outcome.content);
+      case 'saved': {
+        const { content: stored, sent } = outcome;
+        setSaved(stored);
+        // An emptied title came back as "{boss name} 택틱" (spec 8): the field shows it, unless the
+        // person has typed in it while the save was on its way.
+        if (stored.title !== sent.title) {
+          setEdited((now) =>
+            now.title === sent.title ? setCover(now, 'title', stored.title) : now,
+          );
+        }
         setSavedAt(outcome.updatedAt);
         setNotice(null);
         setResult({ kind: 'saved' });
         break;
+      }
       case 'conflict':
         setResult({ kind: 'conflict' });
         // The panel is at the top and "저장" in the sticky bar: pressed further down, nothing
@@ -612,7 +631,9 @@ export function Editor({
               className="editor-title-input"
               aria-label="택틱 제목"
               value={edited.title}
-              placeholder="제목 없음 (공개하려면 제목을 쓰세요)"
+              placeholder={untitledHint(
+                data.bosses.find((each) => each.key === edited.bossKey)?.name,
+              )}
               aria-invalid={
                 errorsAt(errors, (field) => field.area === 'cover' && field.field === 'title')
                   .length > 0 || undefined

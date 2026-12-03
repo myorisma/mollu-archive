@@ -677,6 +677,7 @@ export interface components {
         SaveTacticResponse: {
             /** Format: int64 */
             revision: number;
+            title: string;
             /** Format: date-time */
             updatedAt: string;
         };
