@@ -2,7 +2,6 @@ import { useState } from 'react';
 import {
   createBrowserRouter,
   type DataRouter,
-  Navigate,
   Outlet,
   type RouteObject,
   useLocation,
@@ -37,10 +36,7 @@ import { comingSoonScreens } from './siteNav';
  * step 7, section 6). The login popup opens over any of these screens (direction.md 5.10a).
  */
 function Layout() {
-  const location = useLocation();
-  const path = tidyPath(location.pathname);
-  const flagged = loginFlagTarget(location.search);
-  if (flagged !== null) return <Navigate to={flagged} replace />;
+  const path = tidyPath(useLocation().pathname);
   return (
     <AccountProvider>
       <IconsProvider>
