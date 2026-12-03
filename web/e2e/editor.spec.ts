@@ -217,7 +217,13 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
     .getByRole('navigation', { name: '사이트' })
     .getByRole('link', { name: '내 택틱' })
     .click();
-  await page.getByRole('link', { name: '읽기: 브라우저에서 쓴 택틱' }).click();
+  // The card is one link to the read page; the popup button sits beside it (direction.md 5.8).
+  const listed = page.locator('.mine-item', { hasText: '브라우저에서 쓴 택틱' });
+  await expect(
+    listed.getByRole('button', { name: '팝업 창으로 보기: 브라우저에서 쓴 택틱 (새 창에서 열림)' }),
+  ).toBeVisible();
+  await expect(listed.locator('.ig-score')).toHaveText('점수 4006+');
+  await listed.getByRole('link').click();
   await expect(page).toHaveURL(`/tactics/${publicId}`);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('브라우저에서 쓴 택틱');
   await expect(page.locator('.read-meta')).toContainText(READ_BOSS.name);
@@ -248,12 +254,9 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
   await expect(read.locator('li.block').nth(2)).toHaveText('직접 입력, 왼쪽 부위 먼저');
   await expect(read.locator('.step-memo')).toHaveText('치명타가 안 뜨면 다시 시작');
 
-  // Edited again, from the list: what was saved is there, and no window opens by itself.
-  await page
-    .getByRole('navigation', { name: '사이트' })
-    .getByRole('link', { name: '내 택틱' })
-    .click();
-  await page.getByRole('link', { name: '고치기: 브라우저에서 쓴 택틱' }).click();
+  // Edited again, from the read screen's 편집: what was saved is there, and no window opens by
+  // itself.
+  await page.getByRole('link', { name: '편집', exact: true }).click();
   await expect(titleBox(page)).toHaveValue('브라우저에서 쓴 택틱');
   await expect(cardOf(page, '코스트 6.5').locator('li.block')).toHaveCount(3);
   await expect(page.getByRole('dialog')).toHaveCount(0);

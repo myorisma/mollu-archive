@@ -143,6 +143,7 @@ test('the author shares from the editor by keyboard, and a visitor reads the lin
   await openTactic(page, publicId);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('공유할 택틱');
   await expect(page.getByText('내가 쓴 택틱')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: '편집', exact: true })).toHaveCount(0);
   await likeButton(page).click();
   const login = page.getByRole('dialog', { name: '로그인이 필요합니다' });
   await expect(login.getByText('로그인하면 좋아요를 누를 수 있습니다.')).toBeVisible();
@@ -218,6 +219,13 @@ test('a member likes, bookmarks, opens the popup and forks a public tactic', asy
     readPath(original),
   );
   await expect(page.getByText('내가 쓴 택틱')).toBeVisible();
+  // The author's 편집: the white secondary button, 44px high, to the editor (direction.md 5.10).
+  const edit = page.getByRole('link', { name: '편집', exact: true });
+  await expect(edit).toHaveClass(/(^| )ig-sub( |$)/);
+  await expect(edit).toHaveAttribute('href', `/tactics/${fork}/edit`);
+  expect((await edit.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  const popupButton = page.getByRole('button', { name: /^팝업 창으로 보기/ });
+  expect((await popupButton.boundingBox())?.height).toBeGreaterThanOrEqual(44);
 });
 
 test('the video player comes only after the press, and nothing goes to YouTube before', async ({
