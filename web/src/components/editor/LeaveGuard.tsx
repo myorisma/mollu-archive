@@ -1,13 +1,15 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useBlocker } from 'react-router';
+import { useAccount } from '../../account';
 import { clockText } from '../../tactic/format';
 import { Dialog } from '../Dialog';
 
 /**
  * Leaving with edits not saved (plan step 8, section 4.7): a move by the router to another
- * address (a menu item included) is held by `useBlocker` and asks first; a reload, a closed tab,
- * the logo or a footer link (an `<a href>`, a whole new page) is held by the browser's own `beforeunload` question. A move
- * inside the same address (a hash, a search) is not held.
+ * address (a menu item included) is held by `useBlocker` and asks first; so does 로그아웃 (the
+ * account's `mayLogOut`), after which the editor would be gone. A reload, a closed tab, the logo
+ * or a footer link (an `<a href>`, a whole new page) is held by the browser's own `beforeunload`
+ * question. A move inside the same address (a hash, a search) is not held.
  *
  * The site's own window says what becomes of the edits (direction.md 5.8 "떠나기 확인"): whether
  * the server's draft holds them. [onAsk] sends the draft as the window opens.
@@ -26,7 +28,11 @@ export function LeaveGuard({
     ({ currentLocation, nextLocation }) =>
       dirty && currentLocation.pathname !== nextLocation.pathname,
   );
+  const { setLogoutQuestion } = useAccount();
+  // A logout that waits for the answer: called with true to go on with it.
+  const [logout, setLogout] = useState<((leave: boolean) => void) | null>(null);
   const blocked = blocker.state === 'blocked';
+  const asking = blocked || logout !== null;
 
   useEffect(() => {
     if (!dirty) return;
@@ -37,18 +43,42 @@ export function LeaveGuard({
     return () => window.removeEventListener('beforeunload', hold);
   }, [dirty]);
 
+  useEffect(() => {
+    if (!dirty) return;
+    setLogoutQuestion(() => new Promise<boolean>((resolve) => setLogout(() => resolve)));
+    return () => setLogoutQuestion(null);
+  }, [dirty, setLogoutQuestion]);
+
   const ask = useRef(onAsk);
   ask.current = onAsk;
   useEffect(() => {
-    if (blocked) ask.current();
-  }, [blocked]);
+    if (asking) ask.current();
+  }, [asking]);
 
-  // Saved meanwhile (or the edits went back): a held move goes on by itself.
+  // Saved meanwhile (or the edits went back): a held move or logout goes on by itself.
   useEffect(() => {
     if (blocker.state === 'blocked' && !dirty) blocker.proceed();
   }, [blocker, dirty]);
+  useEffect(() => {
+    if (logout && !dirty) {
+      logout(true);
+      setLogout(null);
+    }
+  }, [logout, dirty]);
+  // An editor that goes away while a logout waits (the page behind the window is inert, so hardly
+  // ever) lets that logout go: there are no edits left to keep.
+  const waiting = useRef(logout);
+  waiting.current = logout;
+  useEffect(() => () => waiting.current?.(true), []);
 
-  if (blocker.state !== 'blocked') return null;
+  if (!asking) return null;
+  const answer = (leave: boolean) => {
+    if (logout) {
+      logout(leave);
+      setLogout(null);
+    } else if (leave) blocker.proceed?.();
+    else blocker.reset?.();
+  };
   const kept = keptAt !== null;
   // Keys, so that the button with the focus stays the same element when the two change places.
   const stay = (
@@ -56,7 +86,7 @@ export function LeaveGuard({
       key="stay"
       type="button"
       className={`${kept ? 'tool-button' : 'primary-button'} dialog-cancel`}
-      onClick={() => blocker.reset()}
+      onClick={() => answer(false)}
     >
       계속 편집
     </button>
@@ -66,17 +96,13 @@ export function LeaveGuard({
       key="leave"
       type="button"
       className={kept ? 'primary-button' : 'tool-button danger'}
-      onClick={() => blocker.proceed()}
+      onClick={() => answer(true)}
     >
       떠나기
     </button>
   );
   return (
-    <Dialog
-      title="편집기를 떠날까요?"
-      onClose={() => blocker.reset()}
-      initialFocus=".dialog-cancel"
-    >
+    <Dialog title="편집기를 떠날까요?" onClose={() => answer(false)} initialFocus=".dialog-cancel">
       <div className="dialog-body">
         <p>
           저장하지 않은 편집이 있습니다.{' '}

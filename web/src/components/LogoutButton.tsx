@@ -13,11 +13,13 @@ type Props = {
 };
 
 /**
- * Logs out and leaves the person on the same screen, now as a visitor. While the request is out
- * the button is `aria-disabled`, not `disabled`, so that a failure leaves the focus on it.
+ * Logs out and leaves the person on the same screen, now as a visitor. The screen may ask first
+ * (`mayLogOut`: the editor with edits not saved asks whether to leave them), and "no" leaves
+ * everything as it was. While the request is out the button is `aria-disabled`, not `disabled`, so
+ * that a failure leaves the focus on it.
  */
 export function LogoutButton({ className, onError }: Props) {
-  const { logOut } = useAccount();
+  const { logOut, mayLogOut } = useAccount();
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // With onError the text is the caller's to show, and this one stays null.
@@ -25,6 +27,8 @@ export function LogoutButton({ className, onError }: Props) {
 
   async function onClick() {
     if (sending) return;
+    const may = mayLogOut();
+    if (may !== true && !(await may)) return;
     setSending(true);
     report(null);
     try {

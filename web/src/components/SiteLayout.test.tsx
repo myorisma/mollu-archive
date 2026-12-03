@@ -6,10 +6,18 @@ import {
   screen,
   within,
 } from '@testing-library/react';
-import type { ReactElement } from 'react';
-import { MemoryRouter } from 'react-router';
+import { type ReactElement, useRef } from 'react';
+import {
+  createMemoryRouter,
+  MemoryRouter,
+  Navigate,
+  Outlet,
+  RouterProvider,
+  useLocation,
+} from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AccountProvider, useAccount } from '../account';
+import { tidyPath } from '../navigation';
 import {
   clearCsrfCookie,
   fakeServer,
@@ -20,6 +28,7 @@ import {
   problem,
   setCsrfCookie,
 } from '../testing/fakeServer';
+import { useArrivalFocus } from '../useArrivalFocus';
 import { LogoutButton } from './LogoutButton';
 import { SiteLayout } from './SiteLayout';
 import { GUEST_HINT } from './SiteNav';
@@ -195,6 +204,28 @@ function renderVisitor(path = '/terms') {
   );
 }
 
+/** A page that takes the focus to its h1 as the real ones do (useArrivalFocus). */
+function Page({ name }: { name: string }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useArrivalFocus(heading);
+  return (
+    <h1 ref={heading} tabIndex={-1}>
+      {name}
+    </h1>
+  );
+}
+
+/** The frame of the app's routes (App.tsx Layout) without the providers the test needs not. */
+function Frame() {
+  return (
+    <AccountProvider>
+      <SiteLayout path={tidyPath(useLocation().pathname)}>
+        <Outlet />
+      </SiteLayout>
+    </AccountProvider>
+  );
+}
+
 describe('the menu button', () => {
   it('is a closed "메뉴" that controls the menu, which holds the site menu alone', async () => {
     renderVisitor();
@@ -297,6 +328,53 @@ describe('the menu button', () => {
       fireEvent.click(within(menu).getByRole('link', { name }));
       expectOpen(false);
     }
+  });
+
+  it('gives the focus to the menu button when an item closes it, and a new screen takes it on', async () => {
+    fakeServer({ 'GET /api/v1/me': () => Response.json(member()) });
+    // /me/tactics stands for a member's page that a guard sends home in place of its entry.
+    const router = createMemoryRouter(
+      [
+        {
+          element: <Frame />,
+          children: [
+            { index: true, element: <Page name="홈" /> },
+            { path: 'students', element: <Page name="학생부" /> },
+            { path: 'me/tactics', element: <Navigate to="/" replace /> },
+          ],
+        },
+      ],
+      { initialEntries: ['/'] },
+    );
+    renderBare(<RouterProvider router={router} />);
+    const { toggle, menu } = menuParts();
+    await within(menu).findByRole('button', { name: '로그아웃' });
+    const pressItem = async (name: string) => {
+      fireEvent.click(toggle);
+      expectOpen(true);
+      const item = within(menu).getByRole('link', { name });
+      item.focus();
+      await act(async () => {
+        fireEvent.click(item);
+      });
+      expectOpen(false);
+    };
+
+    // The current page's item: a replace, which brings no h1 focus.
+    await pressItem('홈');
+    expect(router.state.historyAction).toBe('REPLACE');
+    expect(document.activeElement).toBe(toggle);
+
+    // A guard's redirect: home again, in place of the entry.
+    await pressItem('내 택틱');
+    expect(router.state.location.pathname).toBe('/');
+    expect(router.state.historyAction).toBe('REPLACE');
+    expect(document.activeElement).toBe(toggle);
+
+    // A new screen (a PUSH) takes the focus on to its h1.
+    await pressItem('학생부');
+    expect(router.state.historyAction).toBe('PUSH');
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: '학생부' }));
   });
 
   it('stays open after a failed logout, with the band under the header band', async () => {
