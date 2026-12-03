@@ -1,13 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router';
 import { useAccount } from '../account';
-import { fetchMyTactics, type MyTacticItem, type MyTacticList } from '../api';
-import { BossType, TerrainName } from '../components/GameIcons';
+import { fetchMyTactics, type MyTacticList } from '../api';
+import { MyTacticCard } from '../components/MyTacticCard';
 import { Pager } from '../components/Pager';
-import { shownTitle } from '../components/tactic/TacticHead';
 import { codeMessage, errorMessage, hasCode } from '../errorMessages';
-import { CONTENT_LABELS, DIFFICULTY_LABELS, VISIBILITY_LABELS } from '../labels';
-import { dateText } from '../tactic/format';
 
 const SITE = '몰루 아카이브';
 const PATH = '/me/tactics';
@@ -36,7 +33,7 @@ function documentTitle(page: number): string {
 
 /**
  * `/me/tactics?page=N` (plan step 8, section 4.11; direction.md 5.8 "내 택틱"): the member's own
- * tactics, last changed first, 10 a page. The list is a part of its own that only a member has,
+ * tactics, newest created first, 10 a page, each as the game's difficulty card (v7). The list is a part of its own that only a member has,
  * so it goes with its state when the member logs out or the session ends.
  */
 export function MyTacticsPage() {
@@ -194,10 +191,10 @@ function MyTactics() {
           </div>
         ) : (
           <>
-            <p className="mine-count">{list.totalCount}개 · 최근에 고친 순서</p>
+            <p className="mine-count">{list.totalCount}개 · 최근 작성 순</p>
             <ul className="mine-list">
               {list.items.map((item) => (
-                <TacticItem key={item.publicId} item={item} />
+                <MyTacticCard key={item.publicId} item={item} />
               ))}
             </ul>
             {list.totalPages > 1 && (
@@ -210,38 +207,5 @@ function MyTactics() {
         {paged && list && list.totalPages > 1 ? `${list.totalPages}쪽 가운데 ${page}쪽입니다.` : ''}
       </p>
     </div>
-  );
-}
-
-/** One tactic: title, boss line, tags, and the ways to edit and to read it. */
-function TacticItem({ item }: { item: MyTacticItem }) {
-  const title = shownTitle(item.title);
-  const address = `/tactics/${encodeURIComponent(item.publicId)}`;
-  return (
-    <li className="mine-item">
-      <div className="mine-text">
-        <h2 className={item.title.trim() === '' ? 'mine-title is-empty' : 'mine-title'}>{title}</h2>
-        <p className="mine-meta">
-          {item.boss.name} · {CONTENT_LABELS[item.content]} · {DIFFICULTY_LABELS[item.difficulty]} ·{' '}
-          <TerrainName terrain={item.terrain} /> · <BossType armorType={item.armorType} /> · 고친 날{' '}
-          <time dateTime={item.updatedAt}>{dateText(item.updatedAt)}</time>
-        </p>
-        <ul className="mine-tags" aria-label="상태">
-          <li className="mine-tag">{VISIBILITY_LABELS[item.visibility]}</li>
-          {item.hidden && <li className="mine-tag is-hidden">숨김</li>}
-          {item.hasDraft && <li className="mine-tag is-draft">임시저장본 있음</li>}
-        </ul>
-      </div>
-      <div className="mine-actions">
-        {/* The same words on every item: the title in the name tells the links apart. A label,
-            not hidden text, so the name has no stray space. */}
-        <a className="tool-button" href={`${address}/edit`} aria-label={`고치기: ${title}`}>
-          고치기
-        </a>
-        <a className="standalone-link" href={address} aria-label={`읽기: ${title}`}>
-          읽기
-        </a>
-      </div>
-    </li>
   );
 }

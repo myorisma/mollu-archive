@@ -263,16 +263,56 @@ describe('the read screen’s button row', () => {
     );
   });
 
-  it('gives the author a second line with 공유 and 고치기', async () => {
+  it('gives the author a second line with 공유 and 편집', async () => {
     await openRead({ mine: true, visibility: 'private' });
 
     const own = document.querySelector('.read-actions-own') as HTMLElement;
     expect(within(own).getByText('내가 쓴 택틱')).toBeTruthy();
-    expect(within(own).getByRole('link', { name: '고치기' }).getAttribute('href')).toBe(
-      `/tactics/${ID}/edit`,
-    );
+    // 편집 is the white secondary button (direction.md 5.2, 5.10); with no pattern picture the
+    // CSS facet draws it.
+    const edit = within(own).getByRole('link', { name: '편집' });
+    expect(edit.getAttribute('href')).toBe(`/tactics/${ID}/edit`);
+    expect(edit.className).toBe('ig-sub is-small');
+    expect(screen.queryByRole('link', { name: '고치기' })).toBeNull();
     const share = within(own).getByRole('button', { name: '공유' });
     expect(share.getAttribute('aria-haspopup')).toBe('dialog');
+  });
+
+  it('lays the game pattern on 편집 when /icons has it', async () => {
+    const pattern = '/assets/ui/button/btn-sub-pattern.png';
+    await openRead(
+      { mine: true },
+      {
+        'GET /api/v1/icons': () =>
+          Response.json({
+            terrain: {},
+            type: {},
+            role: {},
+            spec: {},
+            startSkill: {},
+            tacticRole: {},
+            card: {},
+            common: {},
+            button: { subPattern: pattern },
+          }),
+      },
+    );
+    const edit = screen.getByRole('link', { name: '편집' });
+    expect(edit.className).toBe('ig-sub is-small has-art');
+    expect(edit.style.getPropertyValue('--icon')).toBe(`url("${pattern}")`);
+  });
+
+  it('shows 편집 to the author only', async () => {
+    await openRead({ mine: false });
+    expect(screen.getByRole('button', { name: '복제해서 쓰기' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: '편집' })).toBeNull();
+    expect(document.querySelector('.read-actions-own')).toBeNull();
+  });
+
+  it('shows 편집 to no visitor', async () => {
+    await openRead({ mine: false }, {}, notLoggedIn);
+    expect(screen.getByRole('button', { name: '복제해서 쓰기' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: '편집' })).toBeNull();
   });
 
   it('shares from the read screen, and the private notice goes', async () => {

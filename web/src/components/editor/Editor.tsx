@@ -39,7 +39,8 @@ import { TacticNames } from '../../tactic/names';
 import { objectOf } from '../../tactic/particles';
 import { ConfirmDialog } from '../Dialog';
 import { UndoIcon, useIcons } from '../GameIcons';
-import { NewWindowIcon, ShareIcon } from '../icons';
+import { ShareIcon } from '../icons';
+import { PopupButton } from '../PopupButton';
 import { ShareDialog } from '../ShareDialog';
 import { PartyTabs, partyPanelId, partyTabId } from '../tactic/PartyTabs';
 import { BossLine } from './BossLine';
@@ -660,10 +661,7 @@ export function Editor({
               <ShareIcon />
               공유
             </button>
-            <button type="button" className="tool-button" onClick={openPreview}>
-              <NewWindowIcon />
-              미리보기<span className="visually-hidden"> (새 창에서 열림)</span>
-            </button>
+            <PopupButton word="미리보기" onClick={openPreview} />
             <button
               type="button"
               className="primary-button"

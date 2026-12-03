@@ -9,11 +9,38 @@ const LINE = {
   strokeLinejoin: 'round',
 } as const;
 
-/** The new window picture before "미리보기" and "팝업 창으로 보기". */
-export function NewWindowIcon() {
+/**
+ * The popup button's picture (direction.md 5.2 "Popup button"): two windows, 20 by 20, stroke 1.8,
+ * the front one with a filled title bar. Its inside takes the plate's color (--popup-fill), so it
+ * covers the back window.
+ */
+export function PopupWindowIcon() {
   return (
-    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" className="tool-icon">
-      <path d="M5.5 3H3v8h8V8.5M8 3h3v3M11 3 6.5 7.5" {...LINE} strokeWidth={1.6} />
+    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" className="popup-icon">
+      <rect
+        x="6.5"
+        y="2.5"
+        width="11"
+        height="9"
+        rx="1.8"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+      />
+      <rect
+        x="2.5"
+        y="7.5"
+        width="11"
+        height="10"
+        rx="1.8"
+        className="popup-icon-front"
+        stroke="currentColor"
+        strokeWidth="1.8"
+      />
+      <path
+        d="M2.5 9.3a1.8 1.8 0 0 1 1.8-1.8h7.4a1.8 1.8 0 0 1 1.8 1.8v1.7h-11z"
+        fill="currentColor"
+      />
     </svg>
   );
 }
@@ -23,15 +50,6 @@ export function ShareIcon() {
   return (
     <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" className="tool-icon">
       <path d="M8 10V2.5 M5 5.5l3-3 3 3 M3 9v4.5h10V9" {...LINE} />
-    </svg>
-  );
-}
-
-/** The pen before "고치기". */
-export function PenIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" className="tool-icon">
-      <path d="M3 13l1-3.5L10.5 3l2.5 2.5L6.5 12Z" {...LINE} />
     </svg>
   );
 }

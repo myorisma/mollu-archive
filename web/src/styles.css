@@ -125,6 +125,36 @@
   --skill-empty-ink: light-dark(#5a6e82, #a0a9ba);
   --slot-empty-ink: rgb(255 255 255 / 0.7);
 
+  /* The My tactics card (direction.md 5.8 "내 택틱" v7): its ground behind the pictures, the
+     gradient under the words (1280 stops; the 390 middle and end), and the party plate, its edge,
+     its words and the empty box's dashes. */
+  --mine-ground: light-dark(#3f5675, #1c2a40);
+  --mine-scrim-start: light-dark(rgb(16 34 62 / 0.8), rgb(5 11 24 / 0.86));
+  --mine-scrim-mid: light-dark(rgb(16 34 62 / 0.62), rgb(5 11 24 / 0.7));
+  --mine-scrim-phone-mid: light-dark(rgb(16 34 62 / 0.45), rgb(5 11 24 / 0.55));
+  --mine-scrim-phone-end: light-dark(rgb(16 34 62 / 0.3), rgb(5 11 24 / 0.4));
+  --mine-plate: light-dark(rgb(255 255 255 / 0.62), rgb(18 30 50 / 0.62));
+  --mine-plate-edge: light-dark(rgb(255 255 255 / 0.7), rgb(255 255 255 / 0.14));
+  --mine-plate-ink: light-dark(#2d4664, #eef6ff);
+  --mine-plate-dash: light-dark(#2d4664, rgb(255 255 255 / 0.6));
+
+  /* The popup button's q1 plate (direction.md 5.2 "Popup button"): white in light, navy in dark,
+     the word and picture at least 7.9:1 in light and 5.6:1 in dark on every stop of the plate,
+     hover too; then the drop band under it. The white secondary button (ig-sub) is bright in
+     both themes: #2d4664 on #f4f8fc is 9.1:1; only its drop follows the theme. */
+  --popup-top: light-dark(#ffffff, #2a5088);
+  --popup-bottom: light-dark(#eaf1f8, #1a3558);
+  --popup-top-hover: light-dark(#f7fbff, #3360a0);
+  --popup-bottom-hover: light-dark(#dfeaf6, #20406c);
+  --popup-edge: light-dark(#b9cbe0, #4c78ab);
+  --popup-ink: light-dark(#2d4664, #e8f4ff);
+  --popup-fill: light-dark(#ffffff, #1d3b61);
+  --button-drop: light-dark(rgb(45 70 100 / 0.25), rgb(0 0 0 / 0.6));
+  --sub-plate: #f4f8fc;
+  --sub-edge: #b9cbe0;
+  --sub-ink: #2d4664;
+  --sub-drop: light-dark(rgb(45 70 100 / 0.25), rgb(0 0 0 / 0.55));
+
   /*
    * direction.md 3.1: GyeonggiTitle for every letter (the @font-face rules above), Pretendard for
    * a glyph it lacks (self-hosted, main.tsx), and the device's fonts last.
@@ -138,7 +168,7 @@
    * weights only, 500 for running text and 700 for everything else. Not --text-*, which would read
    * as the text color.
    */
-  --size-2xs: 0.75rem; /* 12px: only the names under faces and their name bubble, a chip name's variant in brackets, the form badge, my tactics' tags, the editor's small notes, the sidebar's group names and the rail's top-level items, and the video player's note (direction.md 3.3, 5.1a, 5.8, 5.10) */
+  --size-2xs: 0.75rem; /* 12px: only the names under faces and their name bubble, a chip name's variant in brackets, the form badge, the editor's small notes, the sidebar's group names and the rail's top-level items, and the video player's note (direction.md 3.3, 5.1a, 5.8, 5.10) */
   --size-xs: 0.875rem; /* 14px */
   --size-sm: 1rem; /* 16px */
   --size-md: 1.125rem; /* 18px */
@@ -228,6 +258,24 @@
     --slot-empty-edge: transparent;
     --skill-empty-edge: #b6bbc2;
     --skill-empty-ink: #5a6e82;
+    --mine-ground: #3f5675;
+    --mine-scrim-start: rgb(16 34 62 / 0.8);
+    --mine-scrim-mid: rgb(16 34 62 / 0.62);
+    --mine-scrim-phone-mid: rgb(16 34 62 / 0.45);
+    --mine-scrim-phone-end: rgb(16 34 62 / 0.3);
+    --mine-plate: rgb(255 255 255 / 0.62);
+    --mine-plate-edge: rgb(255 255 255 / 0.7);
+    --mine-plate-ink: #2d4664;
+    --mine-plate-dash: #2d4664;
+    --popup-top: #ffffff;
+    --popup-bottom: #eaf1f8;
+    --popup-top-hover: #f7fbff;
+    --popup-bottom-hover: #dfeaf6;
+    --popup-edge: #b9cbe0;
+    --popup-ink: #2d4664;
+    --popup-fill: #ffffff;
+    --button-drop: rgb(45 70 100 / 0.25);
+    --sub-drop: rgb(45 70 100 / 0.25);
   }
 }
 
@@ -4005,6 +4053,191 @@ a.primary-button:hover {
   color: var(--error);
 }
 
+/*
+ * The popup button (direction.md 5.2 "Popup button", the q1 plate): opens a page in a new window.
+ * Only the plate (::before) leans 10°, 6px round; the picture and the word stay upright and the
+ * press area is the upright box, 44px high. White in light, navy in dark.
+ */
+.popup-button {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-sizing: border-box;
+  min-height: 2.75rem;
+  padding: 0 1.1rem;
+  border: 0;
+  background: none;
+  color: var(--popup-ink);
+  font-size: var(--size-sm);
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.popup-button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 6px;
+  background: linear-gradient(to bottom, var(--popup-top), var(--popup-bottom));
+  box-shadow:
+    inset 0 0 0 1px var(--popup-edge),
+    0 3px 0 var(--button-drop);
+  transform: skewX(-10deg);
+}
+
+.popup-button:hover::before {
+  background: linear-gradient(to bottom, var(--popup-top-hover), var(--popup-bottom-hover));
+}
+
+.popup-button:active {
+  transform: translateY(1px);
+}
+
+/* The ring is drawn on the leaned plate, outside a --paper gap. */
+.popup-button:focus-visible {
+  outline: none;
+}
+
+.popup-button:focus-visible::before {
+  box-shadow:
+    inset 0 0 0 1px var(--popup-edge),
+    0 3px 0 var(--button-drop),
+    0 0 0 2px var(--paper),
+    0 0 0 4px var(--focus);
+}
+
+.popup-button.is-icon-only {
+  width: 2.75rem;
+  padding: 0;
+}
+
+.popup-icon {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.popup-icon-front {
+  fill: var(--popup-fill);
+}
+
+/*
+ * The game's white secondary button (direction.md 5.2 "White secondary button", `ig-sub`): an
+ * action that opens a tool and confirms nothing, the read screen's "편집". Bright in both themes.
+ * The game's pattern lies over the plate's right part (.has-art, its address in --icon); without it
+ * one deeper CSS facet does.
+ */
+.ig-sub {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 8rem;
+  min-height: 3rem;
+  padding: 0 2rem;
+  color: var(--sub-ink);
+  font-size: var(--size-md);
+  font-weight: 700;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.ig-sub.is-small {
+  min-height: 2.75rem;
+}
+
+.ig-sub:hover {
+  color: var(--sub-ink);
+  text-decoration: none;
+}
+
+.ig-sub::before,
+.ig-sub::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+  transform: skewX(-10deg);
+}
+
+.ig-sub::before {
+  z-index: -2;
+  background: var(--sub-plate);
+  box-shadow:
+    inset 0 0 0 1px var(--sub-edge),
+    0 3px 0 var(--sub-drop);
+}
+
+.ig-sub::after {
+  z-index: -1;
+  background: linear-gradient(
+    118deg,
+    transparent 58%,
+    rgb(185 203 224 / 0.45) 58% 74%,
+    rgb(185 203 224 / 0.25) 74%
+  );
+}
+
+/* The pattern picture is leaned already: it is laid upright, flush with the plate's right. */
+.ig-sub.has-art::after {
+  right: -1px;
+  border-radius: 0;
+  background: var(--icon) right center / auto 100% no-repeat;
+  opacity: 0.75;
+  transform: none;
+}
+
+.ig-sub:hover::before {
+  filter: brightness(1.04);
+}
+
+.ig-sub:active {
+  transform: translateY(1px);
+}
+
+.ig-sub:focus-visible {
+  outline: none;
+}
+
+.ig-sub:focus-visible::before {
+  box-shadow:
+    inset 0 0 0 1px var(--sub-edge),
+    0 3px 0 var(--sub-drop),
+    0 0 0 2px var(--paper),
+    0 0 0 4px var(--focus);
+}
+
+/* Forced colors drop the plates' colors and shadows: a system edge and the outline come back. */
+@media (forced-colors: active) {
+  .popup-button::before,
+  .ig-sub::before {
+    border: 1px solid ButtonText;
+  }
+
+  .ig-sub::after {
+    display: none;
+  }
+
+  .popup-icon-front {
+    fill: Canvas;
+  }
+
+  .popup-button:focus-visible,
+  .ig-sub:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+
 /* A choice box: the picked chip's grammar, --mist, 2px --ink, a check. The radio is hidden. */
 .choices {
   display: flex;
@@ -6116,80 +6349,6 @@ li[data-dnd-dragging] > .drag-handle {
   list-style: none;
 }
 
-.mine-item {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3) var(--space-4);
-  padding: var(--space-4);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-m);
-}
-
-/* The text takes the room; below 16rem of it the two links go to a line of their own. */
-.mine-text {
-  flex: 1 1 16rem;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-/* (0,2,0) beats .page h2. */
-.page .mine-title {
-  margin: 0;
-  font-size: var(--size-md);
-}
-
-.page .mine-title.is-empty {
-  color: var(--ink-muted);
-}
-
-.mine-meta {
-  margin: var(--space-1) 0 0;
-  color: var(--ink-muted);
-  font-size: var(--size-xs);
-  line-height: 1.6;
-}
-
-.mine-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin: var(--space-2) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.mine-tag {
-  padding: 2px var(--space-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-s);
-  color: var(--ink);
-  font-size: var(--size-2xs);
-  font-weight: 700;
-  line-height: 1.4;
-}
-
-.mine-tag.is-hidden {
-  border-color: var(--error-edge);
-  color: var(--error);
-}
-
-.mine-tag.is-draft {
-  border-style: dashed;
-}
-
-.mine-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  margin-inline-start: auto;
-}
-
-a.tool-button {
-  color: var(--ink);
-  text-decoration: none;
-}
-
 .mine-empty {
   padding: var(--space-4);
   border: 2px dotted var(--line);
@@ -7128,5 +7287,496 @@ a.tool-button {
 
   .boss-option.is-active {
     outline-style: dotted;
+  }
+}
+
+/*
+ * A My tactics item is the game's difficulty card (direction.md 5.8 "내 택틱" v7): one link to the
+ * read page, 14rem high, and the popup button over its top right corner beside it. Under the words,
+ * the terrain's lobby background, the boss's picture placed by its face point, and a gradient that
+ * fades out before the face (every face lands 13rem from the right edge). The pictures, the
+ * gradient and the words are the same in both themes; the card ground and the party plate follow
+ * the theme.
+ */
+.mine-item {
+  --card-h: 14rem;
+  position: relative;
+}
+
+.mine-link {
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  height: var(--card-h);
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--mine-ground);
+  color: #fff;
+  text-decoration: none;
+}
+
+.mine-link:hover {
+  border-color: var(--line-strong);
+  color: #fff;
+  text-decoration: none;
+}
+
+.mine-link:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* The lobby background of the tactic's terrain; it fades out to the right, where the ground shows. */
+.ig-bg {
+  position: absolute;
+  inset: 0;
+  background-position: left center;
+  background-repeat: no-repeat;
+  background-size: auto 100%;
+}
+
+/* Without the picture: a gradient per terrain and one faint facet (design session note v6). */
+.ig-bg.is-outdoor {
+  background-image: linear-gradient(
+    to right,
+    #8a4a26,
+    #c98a4a 35%,
+    rgb(230 200 160 / 0.5) 62%,
+    transparent 85%
+  );
+}
+
+.ig-bg.is-street {
+  background-image: linear-gradient(
+    to right,
+    #3f5675,
+    #6f87a6 35%,
+    rgb(170 190 215 / 0.5) 62%,
+    transparent 85%
+  );
+}
+
+.ig-bg.is-indoor {
+  background-image: linear-gradient(
+    to right,
+    #2d2f6e,
+    #4b4fa0 35%,
+    rgb(150 155 220 / 0.5) 62%,
+    transparent 85%
+  );
+}
+
+.ig-bg.is-fallback::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    120deg,
+    transparent 0 30%,
+    rgb(255 255 255 / 0.06) 30% 48%,
+    transparent 48%
+  );
+}
+
+/* The boss: as high as the card, 3.25 times as wide, its face point (--fx, --fy in % of the
+   picture) 13rem from the card's right edge, between the words and the popup button. */
+.ig-art {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.ig-boss {
+  position: absolute;
+  top: 0;
+  left: calc(100% - 13rem - var(--fx) * 3.25 * var(--card-h) / 100);
+  width: auto;
+  max-width: none;
+  height: 100%;
+  mask-image: linear-gradient(to right, transparent, #000 10%);
+}
+
+/* Without the picture: the boss name, large, faint and leaned (the font has no italic). */
+.ig-none {
+  position: absolute;
+  right: 5.5rem;
+  bottom: 0.5rem;
+  color: rgb(255 255 255 / 0.22);
+  font-size: 2.25rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  transform: skewX(-10deg);
+}
+
+.ig-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to right,
+    var(--mine-scrim-start) 0,
+    var(--mine-scrim-mid) 34%,
+    transparent calc(100% - 17.5rem)
+  );
+}
+
+/* The three lines, clear of the popup button. */
+.ig-text {
+  position: absolute;
+  top: var(--space-3);
+  right: 7rem;
+  left: var(--space-5);
+  z-index: 1;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.5);
+}
+
+/* Line 1: the boss, the difficulty and the party count on one baseline. The small top offsets are
+   optical: each part's drawn bottom meets the boss name's (measured on 경기천년제목, design session
+   note v7 batch 13; measure again if the font or the sizes change). */
+.ig-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--space-3);
+  margin: 0;
+}
+
+.ig-boss-name {
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.ig-diff {
+  position: relative;
+  top: 0.07em;
+  display: inline-block;
+  color: #c4ecff;
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  transform: skewX(-10deg);
+}
+
+/* The party count: a leaned sky tick, the number, "파티". It wraps as one. */
+.pc {
+  position: relative;
+  top: 0.125rem;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  margin-inline-start: var(--space-1);
+  padding-inline-start: 0.75rem;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.pc::before {
+  content: "";
+  position: absolute;
+  top: 0.28rem;
+  bottom: 0.5625rem;
+  left: 0;
+  width: 0.3rem;
+  border-radius: 2px;
+  background: #7fdcff;
+  transform: skewX(-10deg);
+}
+
+.pc b {
+  font-size: var(--size-xl);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.pc small {
+  position: relative;
+  top: -0.0625rem;
+  font-size: var(--size-sm);
+  font-weight: 700;
+}
+
+/* A hidden tactic keeps its mark (spec 14): rose, light enough for the dark gradient. */
+.ig-hidden {
+  align-self: center;
+  padding: 0 var(--space-2);
+  border: 1px solid #ff9db0;
+  border-radius: var(--radius-s);
+  color: #ffc2cd;
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+/* Line 2: the title, one line. (0,2,0) beats .page h2. */
+.mine-link .ig-title {
+  margin: 4px 0 0;
+  overflow: hidden;
+  color: #fff;
+  font-size: var(--size-xl);
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.mine-link:hover .ig-title {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+/* Line 3: the type in its color on art, the terrain, and the score after a thin rule. */
+.ig-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.875rem;
+  margin: 6px 0 0;
+  color: rgb(255 255 255 / 0.94);
+  font-size: var(--size-sm);
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.ig-meta .icon-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+  white-space: nowrap;
+}
+
+.ig-meta .game-icon.terrain-icon.is-large {
+  margin-inline: -0.35rem -0.25rem;
+  background-color: #fff;
+}
+
+.ig-type.is-red {
+  color: #ffa08a;
+}
+
+.ig-type.is-amber {
+  color: #ffc766;
+}
+
+.ig-type.is-blue {
+  color: #a9b2ff;
+}
+
+.ig-type.is-purple {
+  color: #e5b3f7;
+}
+
+.ig-type.is-gray {
+  color: #d3dbe6;
+}
+
+.ig-type .game-icon.type-icon {
+  background-color: currentColor;
+}
+
+.ig-score {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.375rem;
+  padding-inline-start: 0.875rem;
+  border-inline-start: 1px solid rgb(255 255 255 / 0.35);
+  line-height: 1.25;
+}
+
+.ig-score-label {
+  color: rgb(255 255 255 / 0.85);
+}
+
+.ig-score-value {
+  color: #ffe57a;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Party 1 at the bottom left: the read screen's board at 60%, on a pale plate. */
+.ig-party {
+  position: absolute;
+  bottom: var(--space-3);
+  left: var(--space-4);
+  z-index: 1;
+}
+
+.mine-party {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+  padding: 0.375rem 0.625rem 0.5rem;
+  border-radius: var(--radius-s);
+  background: var(--mine-plate);
+  box-shadow: inset 0 0 0 1px var(--mine-plate-edge);
+  color: var(--mine-plate-ink);
+  text-shadow: none;
+  backdrop-filter: blur(6px);
+}
+
+.mine-party .fboard {
+  margin: 0;
+  zoom: 0.6;
+}
+
+/* The card's own size, as on a wide screen: the zoom makes it small. */
+.mine-party .fcard {
+  --fc-w: 5.9rem;
+  --fc-h: 5.5rem;
+}
+
+.more-parties {
+  padding-bottom: 0.35rem;
+  color: var(--mine-plate-ink);
+  font-size: var(--size-md);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.party-none {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1.5px dashed var(--mine-plate-dash);
+  border-radius: var(--radius-s);
+  color: var(--mine-plate-ink);
+  font-size: var(--size-xs);
+}
+
+.mine-item > .mine-popup {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-4);
+  z-index: 2;
+}
+
+.mine-popup-blocked {
+  margin: var(--space-2) 0 0;
+  color: var(--ink);
+  font-size: var(--size-xs);
+}
+
+/* 390: the boss gets a strip of its own on top (a full party leaves no room beside the words),
+   and the words and the party follow in the flow. */
+@media (width < 40rem) {
+  .mine-item {
+    --card-h: auto;
+  }
+
+  .mine-link {
+    min-height: 12rem;
+    padding: calc(6.5rem + var(--space-3)) var(--space-3) var(--space-3) var(--space-4);
+  }
+
+  .ig-art {
+    bottom: auto;
+    height: 6.5rem;
+    mask-image: linear-gradient(to bottom, #000 70%, transparent);
+  }
+
+  .ig-boss {
+    top: clamp(-2.5rem, 3.25rem - var(--fy) * 9rem / 100, 0rem);
+    left: max(100% - 29.25rem, 50% - var(--fx) * 29.25rem / 100);
+    height: 9rem;
+  }
+
+  .ig-none {
+    top: calc(var(--space-3) + 3rem);
+    right: var(--space-3);
+    bottom: auto;
+    font-size: var(--size-xl);
+  }
+
+  .ig-scrim {
+    background: linear-gradient(
+      to right,
+      var(--mine-scrim-start),
+      var(--mine-scrim-phone-mid) 75%,
+      var(--mine-scrim-phone-end)
+    );
+    mask-image: linear-gradient(to bottom, transparent 5.5rem, #000 7.5rem);
+  }
+
+  .ig-text {
+    position: relative;
+    inset: auto;
+  }
+
+  .ig-top {
+    gap: 0 var(--space-2);
+  }
+
+  .ig-boss-name,
+  .ig-diff {
+    font-size: 1.375rem;
+  }
+
+  .ig-diff {
+    top: 0.1em;
+  }
+
+  .pc b {
+    font-size: 1.25rem;
+  }
+
+  .pc small {
+    font-size: var(--size-xs);
+  }
+
+  .pc::before {
+    top: 0.3125rem;
+    bottom: 0.4375rem;
+  }
+
+  .mine-link .ig-title {
+    display: -webkit-box;
+    font-size: var(--size-md);
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+
+  .ig-meta {
+    gap: 2px 0.75rem;
+    font-size: var(--size-xs);
+  }
+
+  .ig-meta .game-icon.is-large {
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+
+  .ig-meta .game-icon.terrain-icon.is-large {
+    width: 1.9rem;
+    mask-size: 2rem;
+  }
+
+  .ig-score {
+    padding-inline-start: 0.75rem;
+  }
+
+  .ig-party {
+    position: relative;
+    inset: auto;
+    display: flex;
+    margin-top: var(--space-3);
+  }
+
+  .mine-party .fboard {
+    zoom: 0.42;
+  }
+
+  .mine-item > .mine-popup {
+    right: var(--space-3);
+  }
+}
+
+@media (forced-colors: active) {
+  .mine-link {
+    border-color: CanvasText;
   }
 }
