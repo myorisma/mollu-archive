@@ -7827,10 +7827,18 @@ li[data-dnd-dragging] > .drag-handle {
   margin: 0;
 }
 
+/* A name longer than the line breaks between its words. */
 .ig-boss-name {
   font-size: 1.75rem;
   font-weight: 700;
   line-height: 1.15;
+}
+
+/* The difficulty and the party count: one unit that wraps whole, with line 1's gap between. */
+.ig-rank {
+  display: inline-flex;
+  align-items: baseline;
+  gap: inherit;
   white-space: nowrap;
 }
 
