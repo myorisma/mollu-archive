@@ -657,6 +657,60 @@ test('leaving with edits not saved asks first', async ({ page }) => {
   expect(browserAsked, 'nothing asks after a save').toEqual([]);
 });
 
+// The narrow menu and 로그아웃 ask too (direction.md 5.8 "떠나기 확인"), and a menu that an item
+// closed leaves the focus on the menu button whenever no new screen takes it (5.1 "폰 헤더").
+test('the narrow menu and 로그아웃 ask before leaving edits not saved', async ({ page }) => {
+  test.setTimeout(90_000);
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  await startWriting(page);
+  const publicId = await makeOnNewScreen(page);
+  await titleBox(page).fill('나가기 전 편집');
+  await expect(page.getByText('저장하지 않은 편집이 있습니다')).toBeVisible();
+  const appQuestion = page.getByRole('dialog', { name: '편집기를 떠날까요?' });
+  const header = page.getByRole('banner');
+  const toggle = header.getByRole('button', { name: '메뉴' });
+  const menu = header.getByRole('navigation', { name: '사이트' });
+
+  // At 390px: a menu item, then 계속 편집. The menu closed on the press, and the focus is back on
+  // its button.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await toggle.click();
+  await menu.getByRole('link', { name: '내 택틱' }).click();
+  await expect(appQuestion).toBeVisible();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await appQuestion.getByRole('button', { name: '계속 편집' }).click();
+  await expect(appQuestion).toHaveCount(0);
+  await expect(page).toHaveURL(editPath(publicId));
+  await expect(toggle).toBeFocused();
+
+  // 로그아웃 of the menu, then 계속 편집: still a member in the editor, the focus on 로그아웃.
+  await toggle.click();
+  const menuLogout = menu.getByRole('button', { name: '로그아웃' });
+  await menuLogout.focus();
+  await page.keyboard.press('Enter');
+  await expect(appQuestion).toContainText(/임시저장본\(\d\d:\d\d\)은 남아/);
+  await appQuestion.getByRole('button', { name: '계속 편집' }).click();
+  await expect(appQuestion).toHaveCount(0);
+  await expect(menuLogout).toBeFocused();
+  await expect(titleBox(page)).toHaveValue('나가기 전 편집');
+
+  // At 1280px the sidebar's 로그아웃 asks the same; 떠나기 logs out and the visitor goes home.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const sidebar = page.getByRole('navigation', { name: '사이트' });
+  await sidebar.getByRole('button', { name: '로그아웃' }).click();
+  await expect(appQuestion).toBeVisible();
+  await appQuestion.getByRole('button', { name: '떠나기' }).click();
+  await expect(page).toHaveURL('/');
+  await expect(sidebar.getByRole('button', { name: '로그인' })).toBeVisible();
+
+  // The current page's item at 390px moves nowhere new: the focus stays on the menu button.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await toggle.click();
+  await menu.getByRole('link', { name: '홈' }).click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(toggle).toBeFocused();
+});
+
 /** Presses Tab (or Shift+Tab) until [target] has the focus: the keyboard can get there. */
 async function tabTo(page: Page, target: Locator, key: 'Tab' | 'Shift+Tab' = 'Tab') {
   await expect(target).toBeVisible();
