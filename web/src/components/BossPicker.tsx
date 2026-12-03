@@ -23,7 +23,7 @@ const TYPE_AHEAD_MS = 500;
  * picked. Used by the new tactic screen, the editor's boss conditions, the list filter and, later,
  * the statistics filter.
  *
- * [empty] is the words of no pick: "보스 고르기" before a pick, or "전체" in a filter. With
+ * [empty] is the words of no pick: "보스 선택" before a pick, or "전체" in a filter. With
  * [emptyOption] the empty pick is a row of the list too (a filter's "전체"), picked with null.
  */
 export function BossPicker({

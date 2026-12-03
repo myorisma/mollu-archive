@@ -46,7 +46,7 @@ function Picker({
         bosses={BOSSES}
         value={value}
         onChange={setValue}
-        empty={emptyOption ? '전체' : '보스 고르기'}
+        empty={emptyOption ? '전체' : '보스 선택'}
         emptyOption={emptyOption}
         off={off}
       />
@@ -60,9 +60,9 @@ const picked = () => screen.getByRole('status').textContent;
 const key = (name: string) => fireEvent.keyDown(box(), { key: name });
 
 describe('BossPicker', () => {
-  it('shows "보스 고르기" with no pick and no list until it opens', () => {
+  it('shows "보스 선택" with no pick and no list until it opens', () => {
     render(<Picker />);
-    expect(box().textContent).toContain('보스 고르기');
+    expect(box().textContent).toContain('보스 선택');
     expect(box().getAttribute('aria-expanded')).toBe('false');
     expect(screen.queryAllByRole('option')).toEqual([]);
   });

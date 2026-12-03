@@ -5784,8 +5784,28 @@ li[data-dnd-dragging] > .drag-handle {
   }
 }
 
-.new-lead {
-  margin-top: calc(-1 * var(--space-3));
+/* The 보스 정보 screen's head (direction.md 5.8, 27): the h1 "택틱" and, right under it, the subtitle
+   "보스 정보" as an h2 one size step down (lg 21px) in --ink-muted, so it reads as the step's name
+   and not as a second title. The pair keeps the h1's own space below. */
+.page .new-head {
+  margin-bottom: var(--space-5);
+}
+
+.page .new-head h1 {
+  margin: 0;
+}
+
+.page .new-head .new-subtitle {
+  margin: var(--space-1) 0 0;
+  color: var(--ink-muted);
+  font-size: var(--size-lg);
+}
+
+/* "파티 편성으로" with the note under it that the tactic is saved right away. */
+.new-submit {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
 }
 
 .cover > summary .summary-hint {
@@ -6484,6 +6504,15 @@ a.tool-button {
   margin-right: 0;
 }
 
+/* The terrain icons of the 보스 정보 pick buttons are 32px (direction.md 27). The pictures have empty
+   space on both sides of the drawing, so a negative inline margin evens out the button's sides
+   (about 15px each) and leaves about 8px to the word. The button keeps its 44px height. */
+.choice .terrain-icon.is-xl {
+  width: 2rem;
+  height: 2rem;
+  margin-inline: -0.3rem -0.15rem;
+}
+
 .terrain-icon {
   background-color: var(--ink);
 }
@@ -6593,7 +6622,7 @@ a.tool-button {
 /* A long name takes two lines and the box grows with it (direction.md 20 "이름 줄"). */
 .boss-picker-box {
   min-height: 4rem;
-  padding: var(--space-1) 0 var(--space-1) var(--space-3);
+  padding: var(--space-1) 2rem var(--space-1) var(--space-3);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-s);
 }
@@ -6616,16 +6645,18 @@ a.tool-button {
   outline-offset: 1px;
 }
 
+/* The caret sits on the banner's faded end with no box of its own (direction.md 20, 27 option B):
+   the banner shows to the box's edge and the ▾ stays --ink in both themes. The box's right padding
+   keeps the name and "보스 선택" out from under it. */
 .boss-picker-caret {
-  position: relative;
+  position: absolute;
   z-index: 1;
-  flex: none;
-  align-self: stretch;
+  inset-block: 0;
+  right: 0;
   display: grid;
   place-items: center;
   width: 2rem;
-  margin-left: auto;
-  background: var(--paper);
+  background: none;
   color: var(--ink);
 }
 
@@ -6727,9 +6758,11 @@ a.tool-button {
   pointer-events: none;
 }
 
+/* In the box the banner runs to the right edge and fades out under the caret (direction.md 27). */
 .boss-picker-box .boss-row-banner {
-  right: 2rem;
-  max-width: calc(60% - 2.5rem);
+  right: 0;
+  max-width: 60%;
+  mask-image: linear-gradient(to left, transparent 1.25rem, #000 3.5rem);
 }
 
 /* A phone's filter puts the box over the whole row. */
@@ -6760,7 +6793,7 @@ a.tool-button {
   }
 
   .boss-picker-box .boss-row-banner {
-    max-width: calc(50% - 2.5rem);
+    max-width: 50%;
   }
 }
 

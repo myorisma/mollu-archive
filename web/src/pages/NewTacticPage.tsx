@@ -8,6 +8,7 @@ import { codeMessage, errorMessage, hasCode } from '../errorMessages';
 import { type ConditionsDraft, completeConditions } from '../tactic/editor/conditions';
 import { readVideoUrl } from '../tactic/editor/cover';
 import { reasonText } from '../tactic/editor/reasons';
+import { TACTIC_LIMITS, textLength } from '../tactic/limits';
 
 const SITE = '몰루 아카이브';
 
@@ -19,16 +20,22 @@ const SITE = '몰루 아카이브';
 export type NewTacticState = { videoUrl?: string };
 
 /**
- * `/tactics/new` (plan step 8, section 4.2; direction.md 5.8 "새 택틱"): the five boss conditions
- * and, if one likes, the reference video. "만들기" makes a private tactic and opens the editor by
- * the router, with no new page load.
+ * `/tactics/new`, the 보스 정보 screen (plan step 8, section 4.2; direction.md 5.8, 27; spec 4.1):
+ * the tactic's name if one likes, the five boss conditions and, if one likes, the reference video.
+ * "파티 편성으로" makes a private tactic right away (so the editor's drafts save by themselves) and
+ * opens the editor by the router, with no new page load. An empty name is left to the server, which
+ * names the tactic after the boss ("비나 택틱", spec 8).
  */
 export function NewTacticPage() {
   const { account } = useAccount();
   return (
     <>
-      <title>{`새 택틱 · ${SITE}`}</title>
-      <h1>새 택틱</h1>
+      <title>{`택틱 · 보스 정보 · ${SITE}`}</title>
+      {/* The subtitle names the step: an h2 under the h1, in the muted ink (direction.md 5.8). */}
+      <div className="new-head">
+        <h1>택틱</h1>
+        <h2 className="new-subtitle">보스 정보</h2>
+      </div>
       {account.status === 'loading' && <p role="status">불러오는 중입니다.</p>}
       {account.status === 'failed' && (
         <p role="alert" className="error">
@@ -69,10 +76,14 @@ function NewTacticForm() {
   const { setSessionEnded } = useAccount();
   const navigate = useNavigate();
   const hintId = useId();
+  const saveNoteId = useId();
+  const nameId = useId();
+  const nameHintId = useId();
   const videoId = useId();
   const videoHintId = useId();
   const [bosses, setBosses] = useState<Bosses>({ status: 'loading' });
   const [draft, setDraft] = useState<ConditionsDraft>({});
+  const [name, setName] = useState('');
   const [video, setVideo] = useState('');
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<string[] | null>(null);
@@ -90,7 +101,13 @@ function NewTacticForm() {
   const conditions = completeConditions(draft);
   const videoUrl = readVideoUrl(video);
   const videoWrong = videoUrl === undefined;
-  const ready = !sending && conditions !== null && !videoWrong;
+  const title = name.trim();
+  const nameWrong = textLength(title) > TACTIC_LIMITS.TITLE;
+  const ready = !sending && conditions !== null && !videoWrong && !nameWrong;
+  const bossName =
+    bosses.status === 'loaded'
+      ? bosses.bosses.find((each) => each.key === draft.bossKey)?.name
+      : undefined;
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -98,7 +115,8 @@ function NewTacticForm() {
     setSending(true);
     setFailure(null);
     try {
-      const made = await createTactic(conditions);
+      // An empty name is left out: the server names the tactic after the boss (spec 8).
+      const made = await createTactic(title === '' ? conditions : { ...conditions, title });
       const state: NewTacticState = videoUrl ? { videoUrl } : {};
       navigate(`/tactics/${encodeURIComponent(made.publicId)}/edit`, { state });
     } catch (error: unknown) {
@@ -111,7 +129,7 @@ function NewTacticForm() {
         setFailure([errorMessage(error), ...error.errors.map((each) => reasonText(each.reason))]);
         return;
       }
-      setFailure([errorMessage(error, '택틱을 만들지 못했습니다.')]);
+      setFailure([errorMessage(error, '택틱을 저장하지 못했습니다.')]);
     }
   }
 
@@ -126,7 +144,28 @@ function NewTacticForm() {
 
   return (
     <form className="form new-form" onSubmit={onSubmit} noValidate>
-      <p className="hint new-lead">보스 조건은 나중에 편집기에서도 바꿀 수 있습니다.</p>
+      <div className="field">
+        <label htmlFor={nameId}>
+          택틱 이름 <span className="optional">(선택)</span>
+        </label>
+        <input
+          id={nameId}
+          type="text"
+          autoComplete="off"
+          value={name}
+          aria-invalid={nameWrong || undefined}
+          aria-describedby={nameHintId}
+          onChange={(event) => setName(event.target.value)}
+        />
+        <p id={nameHintId} className={nameWrong ? 'hint error' : 'hint'}>
+          {nameWrong
+            ? `택틱 이름은 ${TACTIC_LIMITS.TITLE}자까지입니다.`
+            : bossName
+              ? `비우면 '${bossName} 택틱'으로 저장됩니다. 나중에 편집기에서 바꿀 수 있습니다.`
+              : "비우면 '비나 택틱'처럼 보스 이름으로 저장됩니다. 나중에 편집기에서 바꿀 수 있습니다."}
+        </p>
+      </div>
+      <p className="hint">보스 조건은 나중에 편집기에서도 바꿀 수 있습니다.</p>
       <BossConditionsFields bosses={bosses.bosses} draft={draft} onChange={setDraft} />
       <div className="field">
         <label htmlFor={videoId}>
@@ -149,17 +188,20 @@ function NewTacticForm() {
         </p>
       </div>
       <p id={hintId} className="hint">
-        콘텐츠, 보스, 지형, 난이도{draft.content === 'grand_assault' ? ', 타입' : ''}을 고르면 만들
-        수 있습니다.
+        콘텐츠, 보스, 지형, 난이도{draft.content === 'grand_assault' ? ', 타입' : ''}을 고르면 파티
+        편성으로 넘어갈 수 있습니다.
       </p>
-      <p>
-        <SubmitButton ready={ready} describedBy={hintId}>
-          만들기
+      <div className="new-submit">
+        <SubmitButton ready={ready} describedBy={`${hintId} ${saveNoteId}`}>
+          파티 편성으로
         </SubmitButton>
-      </p>
+        <p id={saveNoteId} className="hint">
+          누르면 택틱이 비공개로 바로 저장됩니다. 이후 편집 내용은 자동으로 임시 저장됩니다.
+        </p>
+      </div>
       {sending && (
         <p role="status" className="hint">
-          만드는 중입니다.
+          저장하는 중입니다.
         </p>
       )}
       {failure && (
