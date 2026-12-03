@@ -178,7 +178,7 @@ describe('the menu button', () => {
     expect(folded.contains(menu)).toBe(true);
     expect(toggle.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
     expectOpen(false);
-    // A visitor's one item, the list, in the menu and beside the page; and the account menu is
+    // A visitor's top-level items, in the menu and beside the page; and the account menu is
     // one for every width, its links never drawn twice.
     const sites = screen.getAllByRole('navigation', { name: '사이트' });
     expect(sites).toHaveLength(2);
@@ -187,7 +187,7 @@ describe('the menu button', () => {
         within(site)
           .getAllByRole('link')
           .map((link) => link.textContent),
-      ).toEqual(['택틱 목록']);
+      ).toEqual(['총력전·대결전', '택틱']);
     }
     expect(within(header).getAllByRole('navigation')).toHaveLength(2);
     expect(within(header).getAllByRole('navigation', { name: '계정' })).toHaveLength(1);
@@ -294,19 +294,20 @@ const items = (nav: HTMLElement) =>
   within(nav)
     .getAllByRole('list')
     .map((list) => [
-      document.getElementById(list.getAttribute('aria-labelledby') ?? '')?.textContent,
+      // The top-level items' list has no name (5.1a).
+      document.getElementById(list.getAttribute('aria-labelledby') ?? '')?.textContent ?? null,
       ...within(list)
         .getAllByRole('link')
         .map((link) => `${link.textContent} ${link.getAttribute('href')}`),
     ]);
 
 const ITEMS = [
-  ['택틱', '택틱 목록 /tactics', '새 택틱 /tactics/new'],
+  [null, '총력전·대결전 /raids', '택틱 /tactics'],
   ['내 집무실', '내 택틱 /me/tactics', '북마크 /bookmarks', '내 정보 /me'],
 ];
 
 describe('the sidebar', () => {
-  it('is a "사이트" navigation of labelled lists, between the header and the page', async () => {
+  it('is a "사이트" navigation of the top-level items and labelled lists, between the header and the page', async () => {
     const { sidebar, inMenu } = await renderMemberAt('/terms');
 
     expect(sidebar.getAttribute('aria-label')).toBe('사이트');
@@ -329,7 +330,10 @@ describe('the sidebar', () => {
 
   it.each([
     ['/me/tactics', '내 택틱'],
-    ['/tactics/new', '새 택틱'],
+    ['/raids', '총력전·대결전'],
+    ['/tactics', '택틱'],
+    // Writing starts from the list's 작성, so the list's item stays current (5.1a).
+    ['/tactics/new', '택틱'],
     ['/me', '내 정보'],
   ])('marks the item of %s as the current page, and nothing else', async (path, name) => {
     const { sidebar, inMenu } = await renderMemberAt(path);
@@ -348,27 +352,40 @@ describe('the sidebar', () => {
     expect(inMenu.querySelectorAll('[aria-current]')).toHaveLength(0);
   });
 
-  it('has group buttons on the editor only, and never in the menu', async () => {
+  it('has group buttons and item pictures on the editor only, and never in the menu', async () => {
     const { sidebar } = await renderMemberAt('/tactics/new');
     expect(within(sidebar).queryAllByRole('button')).toHaveLength(0);
+    expect(sidebar.querySelectorAll('svg')).toHaveLength(0);
     cleanup();
 
     const editor = await renderMemberAt('/tactics/abc/edit');
+    // The named group alone: a top-level item is a link of its own in the rail.
     expect(
       within(editor.sidebar)
         .getAllByRole('button')
         .map((button) => button.textContent),
-    ).toEqual(['택틱', '내 집무실']);
+    ).toEqual(['내 집무실']);
     expect(within(editor.inMenu).queryAllByRole('button')).toHaveLength(0);
+    expect(editor.inMenu.querySelectorAll('svg')).toHaveLength(0);
+  });
+
+  it('gives the top-level items of the rail a picture that says nothing', async () => {
+    const { sidebar } = await renderMemberAt('/tactics/abc/edit');
+
+    for (const name of ['총력전·대결전', '택틱']) {
+      const link = within(sidebar).getByRole('link', { name });
+      const picture = link.querySelector('svg');
+      expect(picture?.getAttribute('aria-hidden')).toBe('true');
+      expect(link.closest('[aria-expanded]')).toBeNull();
+    }
   });
 });
 
 describe('the rail of the editor', () => {
   async function renderRail() {
     const { sidebar } = await renderMemberAt('/tactics/abc/edit');
-    const tactics = within(sidebar).getByRole('button', { name: '택틱' });
     const office = within(sidebar).getByRole('button', { name: '내 집무실' });
-    return { sidebar, tactics, office };
+    return { sidebar, office };
   }
 
   /** Which buttons say their panel is open; the group's data-open, which styles.css reads, agrees. */
@@ -381,9 +398,9 @@ describe('the rail of the editor', () => {
   }
 
   it('controls the list of its group, closed at first', async () => {
-    const { tactics, office } = await renderRail();
+    const { office } = await renderRail();
 
-    expect(openOf(tactics, office)).toEqual([false, false]);
+    expect(openOf(office)).toEqual([false]);
     const panel = document.getElementById(office.getAttribute('aria-controls') ?? '');
     expect([...(panel?.querySelectorAll('a') ?? [])].map((a) => a.textContent)).toEqual([
       '내 택틱',
@@ -394,17 +411,16 @@ describe('the rail of the editor', () => {
     expect(office.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
   });
 
-  it('opens on a press and closes on the next; another button takes over', async () => {
-    const { tactics, office } = await renderRail();
+  it('opens on a press and closes on the next, and on a press of a top-level item', async () => {
+    const { sidebar, office } = await renderRail();
 
-    fireEvent.click(tactics);
-    expect(openOf(tactics, office)).toEqual([true, false]);
-    fireEvent.click(tactics);
-    expect(openOf(tactics, office)).toEqual([false, false]);
-    fireEvent.click(tactics);
-    fireEvent.pointerDown(office);
     fireEvent.click(office);
-    expect(openOf(tactics, office)).toEqual([false, true]);
+    expect(openOf(office)).toEqual([true]);
+    fireEvent.click(office);
+    expect(openOf(office)).toEqual([false]);
+    fireEvent.click(office);
+    fireEvent.pointerDown(within(sidebar).getByRole('link', { name: '택틱' }));
+    expect(openOf(office)).toEqual([false]);
   });
 
   it('closes on Esc and gives the focus back to its button', async () => {

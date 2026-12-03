@@ -361,7 +361,8 @@ test('the header band and its menu take the band colors, and the focus ring its 
   await expect(login).toHaveCSS('color', colors.onBand);
 
   // The skip link first, in sight while it has the focus, then three stops in the band, the
-  // sidebar's one item for a visitor ("택틱 목록", 5.1a; the page is 1280px wide) and the page.
+  // sidebar's two items for a visitor ("총력전·대결전" and "택틱", 5.1a; the page is 1280px wide)
+  // and the page.
   const skip = page.getByRole('link', { name: '본문으로 건너뛰기' });
   await page.keyboard.press('Tab');
   await expect(skip).toBeFocused();
@@ -379,13 +380,16 @@ test('the header band and its menu take the band colors, and the focus ring its 
   await expect(login).toBeFocused();
   await expect(login).toHaveCSS('outline-color', colors.focusOnBand);
   // The sidebar is on the paper, so its ring is --focus, not the band's.
-  const list = page
-    .getByRole('navigation', { name: '사이트' })
-    .getByRole('link', { name: '택틱 목록' });
-  await page.keyboard.press('Tab');
-  await expect(list).toBeFocused();
-  await expect(list).toHaveCSS('outline-style', 'solid');
-  await expect(list).toHaveCSS('outline-color', colors.focus);
+  const site = page.getByRole('navigation', { name: '사이트' });
+  for (const item of [
+    site.getByRole('link', { name: '총력전·대결전' }),
+    site.getByRole('link', { name: '택틱', exact: true }),
+  ]) {
+    await page.keyboard.press('Tab');
+    await expect(item).toBeFocused();
+    await expect(item).toHaveCSS('outline-style', 'solid');
+    await expect(item).toHaveCSS('outline-color', colors.focus);
+  }
   const google = page.getByRole('main').getByRole('link', { name: 'Google로 로그인' });
   await page.keyboard.press('Tab');
   await expect(google).toBeFocused();
@@ -967,6 +971,7 @@ test('the font license is served as a text file beside the site', async ({ reque
  */
 const VISITOR_PATHS = [
   '/',
+  '/raids',
   '/login',
   '/signup',
   '/me',
@@ -1044,13 +1049,15 @@ test('in forced colors the secondary button keeps its border and the focus its r
     'the border of the secondary button',
   ).toBeGreaterThan(0);
 
-  // At 1280px a visitor's sidebar has "택틱 목록" between the header and the page (5.1a).
+  // At 1280px a visitor's sidebar has "총력전·대결전" and "택틱" between the header and the page
+  // (5.1a).
   const stops = [
     'the skip link',
     "the site's name",
     'the theme button',
     'the menu login',
-    'the sidebar list item',
+    'the sidebar 총력전·대결전 item',
+    'the sidebar 택틱 item',
   ];
   for (const stop of [...stops, 'Google로 로그인']) {
     await page.keyboard.press('Tab');

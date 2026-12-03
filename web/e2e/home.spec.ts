@@ -5,19 +5,20 @@ test('the screen comes up with the home and the notices', async ({ page }) => {
   await page.goto('/');
 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('몰루 아카이브');
-  // At the bottom of every screen, and only there.
+  // At the bottom of every screen, and on the home as its guide (direction.md 5.7); never on top.
   await expect(page.getByRole('banner').getByText('비공식 팬 사이트')).toHaveCount(0);
   await expect(page.getByRole('contentinfo').getByText('비공식 팬 사이트')).toBeVisible();
+  await expect(page.getByRole('main').getByText('비공식 팬 사이트')).toBeVisible();
   await expect(
     page.getByRole('contentinfo').getByRole('link', { name: '참고 자료' }),
   ).toHaveAttribute('href', '/references');
   await expect(page.getByRole('contentinfo').getByText('SchaleDB')).toHaveCount(0);
 
-  // The home of step 11 (direction.md 5.7): no server status any more. Its parts are checked in
-  // e2e/list.spec.ts.
+  // The home is a short guide for now (direction.md 5.7, spec 14 item 68): no server status, no
+  // write button, no recent tactics and no bosses (e2e/list.spec.ts).
   await expect(page.getByTestId('health')).toHaveCount(0);
-  await expect(page.getByRole('region', { name: '최근 공개 택틱' })).toBeVisible();
-  await expect(page.getByRole('region', { name: '보스별로 보기' })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('link')).toHaveCount(0);
+  await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveCount(0);
 
   // The real 401 of GET /api/v1/me makes the account menu offer the login.
   const menu = page.getByRole('navigation', { name: '계정' });

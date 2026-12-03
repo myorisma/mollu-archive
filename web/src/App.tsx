@@ -22,6 +22,7 @@ import { NewTacticPage } from './pages/NewTacticPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { PreviewPage } from './pages/PreviewPage';
 import { PrivacyPage } from './pages/PrivacyPage';
+import { RaidsPage } from './pages/RaidsPage';
 import { ReferencesPage } from './pages/ReferencesPage';
 import { SignupPage } from './pages/SignupPage';
 import { TacticListPage } from './pages/TacticListPage';
@@ -106,6 +107,7 @@ export const routes: RouteObject[] = [
       { path: 'terms', caseSensitive: true, element: <TermsPage /> },
       { path: 'privacy', caseSensitive: true, element: <PrivacyPage /> },
       { path: REFERENCES_PATH.slice(1), caseSensitive: true, element: <ReferencesPage /> },
+      { path: 'raids', caseSensitive: true, element: <RaidsPage /> },
       { path: 'tactics', caseSensitive: true, element: <TacticListPage /> },
       { path: 'bookmarks', caseSensitive: true, element: <BookmarksPage /> },
       { path: 'tactics/new', caseSensitive: true, element: <NewTacticPage /> },

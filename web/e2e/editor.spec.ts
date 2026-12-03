@@ -101,16 +101,27 @@ async function makeOnNewScreen(page: Page, videoUrl?: string): Promise<string> {
   return match[1];
 }
 
+/**
+ * The one way into writing (direction.md 5.9): the sidebar's 택틱, then the list's 작성, which
+ * opens the 보스 정보 screen.
+ */
+async function startWriting(page: Page): Promise<void> {
+  await page
+    .getByRole('navigation', { name: '사이트' })
+    .getByRole('link', { name: '택틱', exact: true })
+    .click();
+  await expect(page).toHaveURL('/tactics');
+  await page.getByRole('main').getByRole('link', { name: '작성' }).click();
+  await expect(page).toHaveURL('/tactics/new');
+}
+
 // Test 12: a tactic written from nothing, saved, read, edited again and deleted. It also takes
 // over what the home screen's student list checked (spec 10, step 3): an icon is really drawn,
 // and a student without one shows by name.
 test('a tactic is written, saved, read, edited again and deleted', async ({ page }) => {
   test.setTimeout(90_000);
   await signUp(page, MEMBER_SUBJECT, '작성자');
-  await page
-    .getByRole('navigation', { name: '사이트' })
-    .getByRole('link', { name: '새 택틱' })
-    .click();
+  await startWriting(page);
   const publicId = await makeOnNewScreen(page, 'https://www.youtube.com/watch?v=e2e-written');
 
   // The composition window of the first party opens by itself: the tactic has no student.
@@ -511,10 +522,7 @@ const leaveByScript = (page: Page, how: 'reload' | 'back') => () =>
 test('leaving with edits not saved asks first', async ({ page }) => {
   test.setTimeout(90_000);
   await signUp(page, MEMBER_SUBJECT, '작성자');
-  await page
-    .getByRole('navigation', { name: '사이트' })
-    .getByRole('link', { name: '새 택틱' })
-    .click();
+  await startWriting(page);
   const publicId = await makeOnNewScreen(page);
   const editor = editPath(publicId);
   await page

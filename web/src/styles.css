@@ -138,7 +138,7 @@
    * weights only, 500 for running text and 700 for everything else. Not --text-*, which would read
    * as the text color.
    */
-  --size-2xs: 0.75rem; /* 12px: only the names under faces and their name bubble, a chip name's variant in brackets, the form badge, my tactics' tags, the editor's small notes, the sidebar's group names and the video player's note (direction.md 3.3, 5.1a, 5.8, 5.10) */
+  --size-2xs: 0.75rem; /* 12px: only the names under faces and their name bubble, a chip name's variant in brackets, the form badge, my tactics' tags, the editor's small notes, the sidebar's group names and the rail's top-level items, and the video player's note (direction.md 3.3, 5.1a, 5.8, 5.10) */
   --size-xs: 0.875rem; /* 14px */
   --size-sm: 1rem; /* 16px */
   --size-md: 1.125rem; /* 18px */
@@ -3051,6 +3051,11 @@ a.primary-button:hover {
   }
 }
 
+/* The pictures of the top-level items show in the editor's narrow rail only (below). */
+.rail-icon {
+  display: none;
+}
+
 /*
  * The editor between 64rem and 80rem: the sidebar folds into a 4.5rem rail, 1.5rem from the page,
  * one button a group, and the group's items in a 12rem panel at its right. No scroll box here,
@@ -3099,6 +3104,37 @@ a.primary-button:hover {
 
   .is-editor .sidebar [data-open] > ul {
     display: block;
+  }
+
+  /* A top-level item is a link of its own, as tall as a group button: its picture over its words
+     (direction.md 5.1a: a one-item entry "goes there directly without a panel"). */
+  .is-editor .sidebar .is-top ul {
+    position: static;
+    display: block;
+    width: auto;
+    padding: 0;
+    border: none;
+    background: none;
+    box-shadow: none;
+  }
+
+  .is-editor .sidebar .is-top a {
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    box-sizing: border-box;
+    height: 3.75rem;
+    padding: 0;
+    font-size: var(--size-2xs);
+    /* "총력전·대결전" takes two lines in the 4.5rem rail and still fits the 60px of a button. */
+    line-height: 1.1;
+    text-align: center;
+    word-break: keep-all;
+  }
+
+  .is-editor .rail-icon {
+    display: block;
+    flex: none;
   }
 }
 
@@ -5787,15 +5823,15 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 /*
- * My tactics (plan step 8, section 4.11; direction.md 5.8 "내 택틱"): the h1 with "새 택틱" at the
- * end of its line, the count, a card for each tactic and the pages under them. 48rem, not the text
- * column.
+ * My tactics (plan step 8, section 4.11; direction.md 5.8 "내 택틱"): the h1, the count, a card for
+ * each tactic and the pages under them. 48rem, not the text column.
  */
 .page > .mine {
   max-width: 48rem;
 }
 
-.mine-head {
+/* A header row: the h1 and, on the tactic list, the member's "작성" at the end of its line (5.9). */
+.page-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -5804,7 +5840,7 @@ li[data-dnd-dragging] > .drag-handle {
   margin-bottom: var(--space-2);
 }
 
-.page .mine-head h1 {
+.page .page-head h1 {
   margin: 0;
 }
 
@@ -5956,43 +5992,27 @@ a.tool-button {
 }
 
 /*
- * Step 11's list, bookmarks and home (direction.md 5.5 "요약 카드", 5.7 "홈", 5.9). They take the
- * page's whole frame (64rem), not the text column; the home keeps its words in the column.
+ * Step 11's list and bookmarks (direction.md 5.5 "요약 카드", 5.9). They take the page's whole
+ * frame (64rem), not the text column.
  */
-.page > .list-page,
-.page > .home {
+.page > .list-page {
   max-width: none;
 }
 
-.home-lead,
-.home-empty {
-  max-width: 40rem;
+/* The list's header row keeps the h1's own space above the panel, with or without "작성". */
+.list-head {
+  margin-bottom: var(--space-5);
 }
 
+/* The home (direction.md 5.7): a short guide in the text column, the notice in the footer's look. */
 .home-lead {
-  margin: 0 0 var(--space-5);
+  margin: 0 0 var(--space-4);
 }
 
-.home-more {
-  margin: var(--space-4) 0 0;
-}
-
-/* "보스별로 보기": the bosses' names as 44px links in a wrapping row. */
-.boss-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
+.home-notice {
   margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.boss-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.75rem;
-  color: var(--link);
-  font-weight: 700;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
 }
 
 /* The summary cards: two a row, one below 48rem, 12px apart (5.9). */

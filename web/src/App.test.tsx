@@ -3,7 +3,7 @@ import { createMemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App, routes } from './App';
 import { member, notLoggedIn, openAt, problem, signupStatus } from './testing/fakeServer';
-import { listItem, listPage } from './testing/listFixtures';
+import { listPage } from './testing/listFixtures';
 import { tacticResponse } from './testing/tacticFixtures';
 
 type Answer = () => Response | Error;
@@ -12,7 +12,7 @@ const baseAnswers: Record<string, Answer> = {
   // The account menu on every screen asks who is looking: a visitor here.
   '/api/v1/me': notLoggedIn,
   '/api/v1/signup': () => Response.json(signupStatus()),
-  // The home's recent tactics and bosses, and the list's base data.
+  // The list's tactics and base data.
   '/api/v1/tactics': () => Response.json(listPage([])),
   '/api/v1/bosses': () => Response.json({ bosses: [] }),
   '/api/v1/students': () => Response.json({ students: [] }),
@@ -45,11 +45,12 @@ describe('App', () => {
     render(<App />);
 
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('몰루 아카이브');
-    // In one place only: the footer, not the header.
+    // In the footer, and on the home as its guide (direction.md 5.7); never in the header.
     expect(within(screen.getByRole('banner')).queryByText(/비공식 팬 사이트/)).toBeNull();
     expect(within(screen.getByRole('contentinfo')).getAllByText(/비공식 팬 사이트/)).toHaveLength(
       1,
     );
+    expect(within(screen.getByRole('main')).getAllByText(/비공식 팬 사이트/)).toHaveLength(1);
   });
 
   it('shows the logo as the home link, named by its label (direction.md 5.1)', () => {
@@ -87,66 +88,59 @@ describe('App', () => {
     ).toBeNull();
   });
 
-  it('opens the home with its line, the write button, the recent tactics and the bosses', async () => {
-    const recent = Array.from({ length: 8 }, (_, at) =>
-      listItem({ publicId: `L${at}`, title: `공개 택틱 ${at}` }),
-    );
-    stubFetch({
-      '/api/v1/tactics': () => Response.json(listPage(recent, 1, 23)),
-      '/api/v1/bosses': () => Response.json({ bosses: [{ key: 'binah', name: '비나' }] }),
-    });
+  it('opens the home with a short guide alone: no write button, no tactics, no bosses (5.7)', async () => {
+    const fetchMock = stubFetch({ '/api/v1/me': () => Response.json(member()) });
+    render(<App />);
+    await within(screen.getByRole('banner')).findByRole('button', { name: '로그아웃' });
+
+    const main = screen.getByRole('main');
+    expect([...main.querySelectorAll('p')].map((line) => line.textContent)).toEqual([
+      '몰루 아카이브는 블루 아카이브 게임 정보를 모아 두는 비공식 팬 아카이브입니다. 지금은 총력전·대결전 택틱을 쓰고 나눌 수 있습니다.',
+      '몰루 아카이브는 블루 아카이브의 비공식 팬 사이트입니다. 넥슨, 넥슨게임즈, Yostar와 관련이 없고 상업적으로 운영하지 않습니다.',
+    ]);
+    expect(within(main).queryAllByRole('link')).toHaveLength(0);
+    expect(within(main).queryAllByRole('heading', { level: 2 })).toHaveLength(0);
+    // No tactics and no bosses asked for: only the frame's own requests (the account, the icons).
+    const asked = fetchMock.mock.calls.map(([input]) => String(input));
+    expect(asked.filter((address) => /tactics|bosses/.test(address))).toEqual([]);
+  });
+});
+
+describe('the tactic list', () => {
+  it('gives a member "작성", the one way into writing', async () => {
+    openAt('/tactics');
+    stubFetch({ '/api/v1/me': () => Response.json(member()) });
     render(<App />);
 
-    expect(
-      screen.getByText(
-        '몰루 아카이브는 블루 아카이브 게임 정보를 모아 두는 비공식 팬 아카이브입니다. 지금은 총력전·대결전 택틱을 쓰고 나눌 수 있습니다.',
-      ),
-    ).toBeTruthy();
-    const recentPart = screen.getByRole('region', { name: '최근 공개 택틱' });
-    // Six of the newest, each a summary card whose title is its link.
-    const titles = await within(recentPart).findAllByRole('heading', { level: 3 });
-    expect(titles.map((title) => title.textContent)).toEqual(
-      recent.slice(0, 6).map((item) => item.title),
-    );
-    expect(within(titles[0]).getByRole('link').getAttribute('href')).toBe('/tactics/L0');
-    const bosses = screen.getByRole('region', { name: '보스별로 보기' });
-    expect((await within(bosses).findByRole('link', { name: '비나' })).getAttribute('href')).toBe(
-      '/tactics?boss=binah',
-    );
+    const write = await within(screen.getByRole('main')).findByRole('link', { name: '작성' });
+    expect(write.getAttribute('href')).toBe('/tactics/new');
+    expect(write.className).toBe('primary-button');
   });
 
-  it('offers a visitor the list instead of "택틱 쓰기", and a member a new tactic', async () => {
+  it('gives a visitor no "작성"', async () => {
+    openAt('/tactics');
     stubFetch({});
     render(<App />);
     await within(screen.getByRole('banner')).findByRole('link', { name: '로그인' });
-    expect(screen.queryByRole('link', { name: '택틱 쓰기' })).toBeNull();
-    const main = screen.getByRole('main');
-    expect(within(main).getAllByRole('link', { name: '택틱 목록 보기' })).toHaveLength(1);
-    expect(within(main).getByRole('link', { name: '택틱 목록 보기' }).getAttribute('href')).toBe(
-      '/tactics',
-    );
-    cleanup();
 
-    stubFetch({ '/api/v1/me': () => Response.json(member()) });
-    render(<App />);
-    await within(screen.getByRole('banner')).findByRole('button', { name: '로그아웃' });
-    expect(screen.getByRole('link', { name: '택틱 쓰기' }).getAttribute('href')).toBe(
-      '/tactics/new',
-    );
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('택틱 목록');
+    expect(within(screen.getByRole('main')).queryByRole('link', { name: '작성' })).toBeNull();
   });
+});
 
-  it('says so on the home when there is no public tactic, and when the list fails', async () => {
+describe('the 총력전·대결전 screen', () => {
+  it('is a placeholder with its title and one line, for anyone', async () => {
+    openAt('/raids');
     stubFetch({});
     render(<App />);
-    expect(await screen.findByText('아직 전체 공개한 택틱이 없습니다.')).toBeTruthy();
-    cleanup();
+    await within(screen.getByRole('banner')).findByRole('link', { name: '로그인' });
 
-    stubFetch({ '/api/v1/tactics': () => new Response('', { status: 502 }) });
-    render(<App />);
-    const recentPart = screen.getByRole('region', { name: '최근 공개 택틱' });
-    expect((await within(recentPart).findByRole('alert')).textContent).toBe(
-      '최근 공개 택틱을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요. (HTTP 502)',
-    );
+    const main = screen.getByRole('main');
+    expect(within(main).getByRole('heading', { level: 1 }).textContent).toBe('총력전·대결전');
+    expect([...main.querySelectorAll('p')].map((line) => line.textContent)).toEqual([
+      '시즌 정보와 보스 스펙, 스킬을 볼 수 있는 화면을 준비하고 있습니다.',
+    ]);
+    expect(document.title).toBe('총력전·대결전 · 몰루 아카이브');
   });
 });
 
@@ -164,6 +158,8 @@ describe('App by address', () => {
     ['/references', '참고 자료'],
     ['/References', '없는 화면입니다'],
     ['/tactics', '택틱 목록'],
+    ['/raids', '총력전·대결전'],
+    ['/Raids', '없는 화면입니다'],
     ['/bookmarks', '북마크'],
     ['/tactics/abc/edit/more', '없는 화면입니다'],
     ['/login/oauth2', '없는 화면입니다'],

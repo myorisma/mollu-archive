@@ -130,9 +130,8 @@ describe('MyTacticsPage', () => {
 
     expect(document.title).toBe('내 택틱 · 몰루 아카이브');
     expect(screen.getByText('2개 · 최근에 고친 순서')).toBeTruthy();
-    expect(within(main()).getByRole('link', { name: '새 택틱' }).getAttribute('href')).toBe(
-      '/tactics/new',
-    );
+    // No write button: writing starts from the tactic list's 작성 (direction.md 5.8).
+    expect(main().querySelector('a[href="/tactics/new"]')).toBeNull();
     expect(titles()).toEqual(['내 시험 택틱 1', '(제목 없음)']);
     const [first, second] = within(main())
       .getAllByRole('heading', { level: 2 })
@@ -155,14 +154,15 @@ describe('MyTacticsPage', () => {
     expect(screen.queryByRole('navigation', { name: '쪽 넘기기' })).toBeNull();
   });
 
-  it('says so when there is no tactic, with the way to a new one', async () => {
+  it('says so when there is no tactic, with the way to the tactic list', async () => {
     serve({}, 0);
     await open();
 
     expect(screen.getByText('아직 쓴 택틱이 없습니다.')).toBeTruthy();
-    expect(screen.getByRole('link', { name: '새 택틱 쓰기' }).getAttribute('href')).toBe(
-      '/tactics/new',
+    expect(screen.getByRole('link', { name: '택틱 목록 보기' }).getAttribute('href')).toBe(
+      '/tactics',
     );
+    expect(main().querySelector('a[href="/tactics/new"]')).toBeNull();
     expect(screen.queryByText(/최근에 고친 순서/)).toBeNull();
     expect(screen.queryByRole('navigation', { name: '쪽 넘기기' })).toBeNull();
   });

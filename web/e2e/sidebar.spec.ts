@@ -16,7 +16,7 @@ const SIDEBAR = 192;
 const GAP = 32;
 const PAGE_LEFT = GUTTER + SIDEBAR + GAP;
 
-const LINKS = ['택틱 목록', '새 택틱', '내 택틱', '북마크', '내 정보'];
+const LINKS = ['총력전·대결전', '택틱', '내 택틱', '북마크', '내 정보'];
 
 test.beforeEach(async () => {
   await resetAccounts();
@@ -118,10 +118,11 @@ test('from 64rem the sidebar stands left of the page, under the header', async (
     expect((await boxOf(page, '.site-name')).x).toBe(frameLeft - 4.5);
     expect((await boxOf(page, 'main')).width).toBe(64 * 16);
 
-    // The new tactic screen is not the editor: not folded, and it marks its own item.
+    // The new tactic screen is not the editor: not folded, and it marks the list's item, whose
+    // 작성 leads there (5.1a).
     await page.setViewportSize({ width: 1024, height: 800 });
     await page.goto('/tactics/new');
-    await expect(sidebarOf(page).locator('[aria-current="page"]')).toHaveText('새 택틱');
+    await expect(sidebarOf(page).locator('[aria-current="page"]')).toHaveText('택틱');
     await expect(sidebarOf(page).getByRole('button')).toHaveCount(0);
     expect((await boxOf(page, 'main')).x).toBe(PAGE_LEFT);
   }
@@ -139,8 +140,9 @@ test('the editor folds the sidebar into a rail below 80rem', async ({ context },
     await page.setViewportSize({ width: 1280, height: 800 });
     await openEditor(page, publicId);
     const sidebar = sidebarOf(page);
-    const tactics = sidebar.getByRole('button', { name: '택틱', exact: true });
     const office = sidebar.getByRole('button', { name: '내 집무실' });
+    const raids = sidebar.getByRole('link', { name: '총력전·대결전' });
+    const tactics = sidebar.getByRole('link', { name: '택틱', exact: true });
 
     // 80rem: unfolded, with no current item on the editor.
     await expect(sidebar.getByRole('link', { name: '내 택틱' })).toBeVisible();
@@ -151,15 +153,30 @@ test('the editor folds the sidebar into a rail below 80rem', async ({ context },
     await expectFits(page, 1280, `editor, ${theme}`);
     await shoot(page, testInfo, `${theme}-editor-1280`);
 
-    // 1024px: a 4.5rem rail, 1.5rem from the page, one button a group.
+    // 1024px: a 4.5rem rail, 1.5rem from the page: the top-level items as links of their own,
+    // each a picture over its words, then one button for 내 집무실.
     await page.setViewportSize({ width: 1024, height: 800 });
     await expect(office).toBeVisible();
-    await expect(tactics).toHaveAttribute('aria-expanded', 'false');
-    await expect(sidebar.getByRole('link')).toHaveCount(0);
+    await expect(office).toHaveAttribute('aria-expanded', 'false');
+    await expect(sidebar.getByRole('button')).toHaveCount(1);
+    await expect(sidebar.getByRole('link').filter({ visible: true })).toHaveText([
+      '총력전·대결전',
+      '택틱',
+    ]);
     const rail = await boxOf(page, 'nav.sidebar');
     expect([rail.x + 4, rail.width - 8]).toEqual([GUTTER, 72]);
     expect((await boxOf(page, 'main')).x).toBe(GUTTER + 72 + 24);
-    expect((await tactics.boundingBox())?.height).toBe(60);
+    expect((await office.boundingBox())?.height).toBe(60);
+    for (const link of [raids, tactics]) {
+      const box = await link.boundingBox();
+      expect(box?.height).toBe(60);
+      expect(box?.width).toBe(72);
+      await expect(link.locator('svg')).toBeVisible();
+      // Its picture and its words (two lines for 총력전·대결전) fit the 60px.
+      expect(await link.evaluate((element) => element.scrollHeight <= element.clientHeight)).toBe(
+        true,
+      );
+    }
     columns['1024'] = (await boxOf(page, '.party-area')).width;
     await expectFits(page, 1024, `editor rail, ${theme}`);
     await shoot(page, testInfo, `${theme}-editor-1024`);
@@ -194,14 +211,11 @@ test('the editor folds the sidebar into a rail below 80rem', async ({ context },
     await expect(panel).toBeHidden();
     await expect(office).toBeFocused();
 
-    // Another button takes over; a press outside closes; so does Tab past the last item.
+    // A press outside closes; so does Tab past the last item.
     await office.click();
-    await tactics.click();
-    await expect(office).toHaveAttribute('aria-expanded', 'false');
-    await expect(tactics).toHaveAttribute('aria-expanded', 'true');
-    await expect(sidebar.getByRole('link', { name: '새 택틱' })).toBeVisible();
+    await expect(office).toHaveAttribute('aria-expanded', 'true');
     await titleBox(page).click();
-    await expect(tactics).toHaveAttribute('aria-expanded', 'false');
+    await expect(office).toHaveAttribute('aria-expanded', 'false');
     await office.focus();
     await page.keyboard.press('Space');
     // 내 택틱, 북마크: still inside; 내 정보 is the last.
@@ -237,7 +251,9 @@ test('below 64rem the items are in the header menu', async ({ context }, testInf
       await page.getByRole('button', { name: '메뉴' }).click();
       const items = page.getByRole('banner').getByRole('navigation', { name: '사이트' });
       await expect(page.getByRole('navigation', { name: '사이트' }), at).toHaveCount(1);
-      await expect(items.getByRole('list', { name: '택틱' }), at).toBeVisible();
+      // The top-level items have no group name; 내 집무실 has its own (5.1a).
+      await expect(items.getByRole('list'), at).toHaveCount(2);
+      await expect(items.locator('.site-nav-label'), at).toHaveText(['내 집무실']);
       await expect(items.getByRole('list', { name: '내 집무실' }), at).toBeVisible();
       for (const name of LINKS) {
         await expect(
@@ -298,13 +314,13 @@ test('the skip link goes to the page and the editor asks nothing', async ({ cont
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
-// A visitor has the list alone (5.1a), and so has everybody before GET /api/v1/me answers. The
-// column stays, so the page does not move when the member's items arrive.
+// A visitor has the top-level items alone (5.1a), and so has everybody before GET /api/v1/me
+// answers. The column stays, so the page does not move when the member's items arrive.
 test('the column is kept while there is no item, so the page does not move', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/terms');
   await expect(page.getByRole('banner').getByRole('link', { name: '로그인' })).toBeVisible();
-  await expect(sidebarOf(page).getByRole('link')).toHaveText(['택틱 목록']);
+  await expect(sidebarOf(page).getByRole('link')).toHaveText(['총력전·대결전', '택틱']);
   expect((await boxOf(page, 'main h1')).x).toBe(PAGE_LEFT);
 
   await signUp(page, MEMBER_SUBJECT, '시험회원');
@@ -318,7 +334,7 @@ test('the column is kept while there is no item, so the page does not move', asy
   });
   await page.goto('/terms');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  await expect(sidebarOf(page).getByRole('link')).toHaveText(['택틱 목록']);
+  await expect(sidebarOf(page).getByRole('link')).toHaveText(['총력전·대결전', '택틱']);
   const before = await boxOf(page, 'main h1');
   release();
   await expect(sidebarOf(page).getByRole('link', { name: '내 정보' })).toBeVisible();

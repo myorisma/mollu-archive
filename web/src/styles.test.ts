@@ -334,6 +334,8 @@ describe('the type', () => {
       '.student-figure: var(--size-2xs)',
       // The editor's copy warning under a card's memo (direction.md 5.8).
       '.copy-warning: var(--size-2xs)',
+      // The top-level items of the editor's rail, as tall as its buttons (direction.md 5.1a).
+      '@media (64rem <= width < 80rem) .is-editor .sidebar .is-top a: var(--size-2xs)',
       '.site-nav-label: var(--size-2xs)',
       '.rail-button: var(--size-2xs)',
       '.video-note: var(--size-2xs)',
