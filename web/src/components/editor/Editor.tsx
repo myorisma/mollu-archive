@@ -67,7 +67,7 @@ export type EditorData = {
  */
 export function untitledHint(bossName: string | undefined): string {
   return bossName === undefined
-    ? '비우면 보스 이름으로 저장됩니다.'
+    ? "비우면 '보스 이름 택틱'으로 저장됩니다."
     : `비우면 '${bossName} 택틱'으로 저장됩니다.`;
 }
 
