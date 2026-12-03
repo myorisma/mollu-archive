@@ -92,7 +92,12 @@ class IconsController(
                     ground = url(UiIconKind.SPRITE, "card-ground"),
                 ),
             common = CommonIcons(undo = url(UiIconKind.SPRITE, "undo")),
-            button = ButtonIcons(subPattern = url(UiIconKind.SPRITE, "btn-sub-pattern")),
+            button =
+                ButtonIcons(
+                    subPattern = url(UiIconKind.SPRITE, "btn-sub-pattern"),
+                    okPattern = url(UiIconKind.SPRITE, "btn-ok-pattern"),
+                    finalPattern = url(UiIconKind.SPRITE, "btn-fin-pattern"),
+                ),
         )
     }
 }
@@ -114,7 +119,7 @@ data class IconsResponse(
     val card: CardIcons,
     /** Pictures used across screens: the undo icon. */
     val common: CommonIcons,
-    /** The parts of the in-game buttons: the pattern of the white secondary button. */
+    /** The parts of the in-game buttons: the patterns of the white, blue and yellow buttons. */
     val button: ButtonIcons,
 )
 
@@ -178,4 +183,8 @@ data class CommonIcons(
 data class ButtonIcons(
     /** The pattern laid over the white secondary button (the read screen's 편집). */
     val subPattern: String?,
+    /** The pattern laid over the blue confirm button (the login popup's 로그인 and 동의하고 로그인). */
+    val okPattern: String?,
+    /** The pattern laid over the yellow final button (the sign-up's 가입하기). */
+    val finalPattern: String?,
 )
