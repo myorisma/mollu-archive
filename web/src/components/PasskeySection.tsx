@@ -121,10 +121,14 @@ export function PasskeySection() {
           {passkeys.map((passkey) => (
             <li key={passkey.id}>
               <span className="passkey-label">{passkey.label}</span>
-              <span className="passkey-date">
-                <time dateTime={passkey.createdAt}>{day.format(new Date(passkey.createdAt))}</time>{' '}
-                등록
-              </span>
+              {passkey.createdAt && (
+                <span className="passkey-date">
+                  <time dateTime={passkey.createdAt}>
+                    {day.format(new Date(passkey.createdAt))}
+                  </time>{' '}
+                  등록
+                </span>
+              )}
               <button
                 type="button"
                 className="tool-button danger"
