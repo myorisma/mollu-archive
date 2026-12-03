@@ -31,6 +31,7 @@ import {
   previewWindowName,
 } from '../../tactic/editor/preview';
 import { sameStudentOf } from '../../tactic/editor/rules';
+import { fitPartyKeys, removePartyKey } from '../../tactic/editor/partyKeys';
 import { WriteQueue } from '../../tactic/editor/writeQueue';
 import { clockText, defaultPartyName, partyName } from '../../tactic/format';
 import { TACTIC_LIMITS } from '../../tactic/limits';
@@ -361,17 +362,35 @@ export function Editor({
   );
   const announce = useCallback((text: string) => setAnnouncement(text), []);
   const focusLater = useCallback((key: string) => setFocusKey(key), []);
-  const [foldedSpecs, setFoldedSpecs] = useState<ReadonlySet<number>>(() => new Set());
-  const specFolded = useCallback((at: number) => foldedSpecs.has(at), [foldedSpecs]);
-  const setSpecFolded = useCallback((at: number, folded: boolean) => {
-    setFoldedSpecs((now) => {
-      if (now.has(at) === folded) return now;
-      const next = new Set(now);
-      if (folded) next.add(at);
-      else next.delete(at);
-      return next;
-    });
-  }, []);
+  // Each party's key while the editor is open (partyKeys.ts): a count that changed some other way
+  // (a reload, a draft) keeps the keys from the front and mints the rest.
+  const mintedKeys = useRef(0);
+  const mintKey = () => `party-${++mintedKeys.current}`;
+  const [heldKeys, setPartyKeys] = useState(() =>
+    fitPartyKeys([], edited.document.parties.length, mintKey),
+  );
+  const partyKeys = fitPartyKeys(heldKeys, edited.document.parties.length, mintKey);
+  if (partyKeys !== heldKeys) setPartyKeys(partyKeys);
+  // The folded "학생 상세 스펙" tables, by party key: a removed party's neighbour keeps its own.
+  const [foldedSpecs, setFoldedSpecs] = useState<ReadonlySet<string>>(() => new Set());
+  const specFolded = useCallback(
+    (at: number) => foldedSpecs.has(partyKeys[at] ?? ''),
+    [foldedSpecs, partyKeys],
+  );
+  const setSpecFolded = useCallback(
+    (at: number, folded: boolean) => {
+      const key = partyKeys[at];
+      if (key === undefined) return;
+      setFoldedSpecs((now) => {
+        if (now.has(key) === folded) return now;
+        const next = new Set(now);
+        if (folded) next.add(key);
+        else next.delete(key);
+        return next;
+      });
+    },
+    [partyKeys],
+  );
 
   // Until the new boss's list is there, the one held is the boss before's.
   const bossGimmicksState =
@@ -552,6 +571,7 @@ export function Editor({
     setConfirming(null);
     const name = partyName(parties[index] ?? {}, index);
     edit((now) => removeParty(now, index));
+    setPartyKeys(removePartyKey(partyKeys, index));
     setChosen(new Map());
     setChosenBlock(null);
     setParty(Math.max(0, index - 1));
@@ -725,8 +745,7 @@ export function Editor({
             )}
             {parties.map((_, index) => (
               <div
-                // biome-ignore lint/suspicious/noArrayIndexKey: a party's place is its identity
-                key={`${generation}-${index}`}
+                key={`${generation}-${partyKeys[index]}`}
                 id={partyPanelId(index)}
                 className="party-panel"
                 role="tabpanel"

@@ -1452,6 +1452,34 @@ describe('EditorPage: the growth table', () => {
     expect(document.activeElement).toBe(cell(`${ME} 레벨 1~90`));
   });
 
+  it('keeps each fold with its party when a party before it is removed', async () => {
+    const three = structuredClone(EXAMPLE);
+    const [first] = three.parties;
+    three.parties = ['가', '나', '다'].map((name) => ({ ...structuredClone(first), name }));
+    serveExample({}, three);
+    await openEditor();
+    const tab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
+    const foldOf = (name: string) =>
+      within(
+        screen.getByRole('heading', { name: `${name} 학생 상세 스펙` }).parentElement as HTMLElement,
+      ).getByRole('button');
+
+    fireEvent.click(foldOf('가'));
+    tab('다');
+    fireEvent.click(foldOf('다'));
+    tab('가');
+    fireEvent.click(screen.getByRole('button', { name: '파티 지우기' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: '파티 지우기' }),
+    );
+
+    // 나 is now the first party and stays open; 다 moved up and stays folded.
+    expect(screen.getAllByRole('tab').map((each) => each.textContent)).toEqual(['나', '다']);
+    expect(foldOf('나').textContent).toBe('접기');
+    tab('다');
+    expect(foldOf('다').textContent).toBe('펼치기');
+  });
+
   it('puts 시작 체력 below the table, as 줄 and 만', async () => {
     serveExample();
     await openEditor();

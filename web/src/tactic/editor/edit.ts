@@ -66,7 +66,7 @@ function updateParty(
 }
 
 /** [list] with the item at [from] moved to [to], or [list] itself when either is out of range. */
-function moved<T>(list: readonly T[], from: number, to: number): readonly T[] {
+export function moved<T>(list: readonly T[], from: number, to: number): readonly T[] {
   if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length) return list;
   const copy = [...list];
   const [item] = copy.splice(from, 1);
