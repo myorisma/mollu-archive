@@ -68,17 +68,17 @@ export function TacticPage({ publicId, popup = false }: { publicId: string; popu
         </>
       );
     case 'notFound':
-      // A tactic that is not there and one the viewer may not read look the same (spec 3.3).
+      // A tactic that is not there and one the viewer may not read look the same (spec 3.3), and
+      // stay at their address with a short line, not sent home (spec 7, 2026-12-04).
       return (
         <>
           <title>{`없는 택틱 · ${SITE}`}</title>
           <h1 ref={heading} tabIndex={-1}>
-            없는 택틱입니다
+            없거나 볼 수 없는 택틱이에요
           </h1>
-          <p>주소를 다시 확인해 주세요. 비공개 택틱은 글쓴이만 볼 수 있습니다.</p>
           <p>
-            <a className="standalone-link" href="/">
-              홈으로 가기
+            <a className="standalone-link" href="/tactics">
+              택틱 목록으로 가기
             </a>
           </p>
         </>

@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router';
 import { useAccount } from '../account';
 import { fetchMyTactics, type MyTacticList } from '../api';
+import { VisitorGuide } from '../components/Guards';
 import { MyTacticCard } from '../components/MyTacticCard';
 import { Pager } from '../components/Pager';
-import { codeMessage, errorMessage, hasCode } from '../errorMessages';
+import { errorMessage, hasCode } from '../errorMessages';
 
 const SITE = '몰루 아카이브';
 const PATH = '/me/tactics';
@@ -50,21 +51,7 @@ export function MyTacticsPage() {
           {errorMessage(account.error, '로그인 상태를 확인하지 못했습니다.')}
         </p>
       )}
-      {account.status === 'visitor' && (
-        <>
-          {account.sessionEnded && (
-            <p role="alert" className="error">
-              {codeMessage('unauthenticated')}
-            </p>
-          )}
-          <p>로그인하지 않았습니다. 로그인하면 내 택틱을 볼 수 있습니다.</p>
-          <p>
-            <a className="standalone-link" href="/login">
-              로그인 화면으로 가기
-            </a>
-          </p>
-        </>
-      )}
+      {account.status === 'visitor' && <VisitorGuide account={account} />}
     </>
   );
 }

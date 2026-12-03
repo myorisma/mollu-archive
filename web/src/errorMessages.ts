@@ -26,6 +26,10 @@ const MESSAGES: Record<ErrorCode, string> = {
   invalidFilter: '받을 수 없는 조건이 있습니다. 조건을 다시 골라 주세요.',
   // The fork of a hidden tactic (direction.md 5.10 "숨긴 택틱의 복제").
   tacticHidden: '숨긴 택틱은 복제할 수 없습니다.',
+  // The passkeys' (spec 8): the login refused the passkey, or the one to delete is gone.
+  passkeyNotAccepted:
+    '이 패스키로는 로그인할 수 없어요. 구글이나 디스코드로 로그인한 뒤 내 정보에서 다시 등록하세요.',
+  passkeyNotFound: '이미 지운 패스키예요.',
 };
 
 function isErrorCode(code: string): code is ErrorCode {

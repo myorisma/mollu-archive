@@ -8,13 +8,17 @@ import {
   useState,
 } from 'react';
 import { fetchMe, logout, type Me } from './api';
+import type { Viewer } from './siteNav';
 
 /** Who is looking at the screen, from `GET /api/v1/me`. */
 export type Account =
   | { status: 'loading' }
   | { status: 'member'; me: Me }
-  /** `sessionEnded`: a member a moment ago, until the server said 401. */
-  | { status: 'visitor'; sessionEnded?: true }
+  /**
+   * `sessionEnded`: a member a moment ago, until the server said 401. `loggedOut`: a member a
+   * moment ago, who pressed 로그아웃 on this page.
+   */
+  | { status: 'visitor'; sessionEnded?: true; loggedOut?: true }
   | { status: 'failed'; error: unknown };
 
 type AccountValue = {
@@ -62,7 +66,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   );
   const logOut = useCallback(async () => {
     await logout();
-    setAccount({ status: 'visitor' });
+    setAccount({ status: 'visitor', loggedOut: true });
   }, []);
 
   const value = useMemo(
@@ -70,6 +74,13 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     [account, setMe, setSessionEnded, logOut],
   );
   return <AccountContext value={value}>{children}</AccountContext>;
+}
+
+/** The account as the menu and the page guards see it (siteNav.ts): a failed /me is a guest. */
+export function viewerOf(account: Account): Viewer {
+  if (account.status === 'loading') return 'loading';
+  if (account.status !== 'member') return 'guest';
+  return account.me.role === 'admin' ? 'admin' : 'member';
 }
 
 export function useAccount(): AccountValue {

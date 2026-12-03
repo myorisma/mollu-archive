@@ -221,13 +221,13 @@ describe('ShareDialog', () => {
     fireEvent.click(radio(/^전체 공개/));
     fireEvent.click(change());
     const alert = await within(dialog()).findByRole('alert');
-    // As the read row's login window (5.10), with the way to the login screen in the line.
+    // As the read row's login (5.10), with 로그인 in the line that opens the login popup.
     expect(alert.textContent).toBe(
-      '로그인이 끝났습니다. 다시 로그인하면 공개 범위를 바꿀 수 있습니다. 로그인 화면으로 가기',
+      '로그인이 끝났습니다. 다시 로그인하면 공개 범위를 바꿀 수 있습니다. 로그인',
     );
-    expect(
-      within(alert).getByRole('link', { name: '로그인 화면으로 가기' }).getAttribute('href'),
-    ).toBe('/login');
+    const login = within(alert).getByRole('button', { name: '로그인' });
+    expect(login.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(within(alert).queryByRole('link')).toBeNull();
     expect(ended).toHaveBeenCalledOnce();
   });
 

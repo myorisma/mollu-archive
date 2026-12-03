@@ -27,6 +27,7 @@ import type { TacticNames } from '../../tactic/names';
 import { BossPicker } from '../BossPicker';
 import { StudentPicker } from '../editor/StudentPicker';
 import { BossTypeIcon, TerrainIcon } from '../GameIcons';
+import { BookmarkIcon } from '../icons';
 import { StudentChip } from '../StudentChip';
 
 /** What the panel picks from: the base data, the students sorted by name. */
@@ -78,10 +79,13 @@ export function FilterPanel({
   filter,
   data,
   change,
+  member = false,
 }: {
   filter: ListFilter;
   data: FilterData;
   change: FilterChange;
+  /** A member also has "북마크만 보기" (direction.md 5.9 "북마크 filter"). */
+  member?: boolean;
 }) {
   const headId = useId();
   return (
@@ -90,7 +94,7 @@ export function FilterPanel({
         <h2 id={headId}>조건</h2>
         <ClearButton filter={filter} change={change} />
       </div>
-      <BossConditions filter={filter} data={data} change={change} />
+      <BossConditions filter={filter} data={data} change={change} member={member} />
       <hr className="filter-sep" />
       <StudentRow kind="include" filter={filter} data={data} change={change} />
       <StudentRow kind="exclude" filter={filter} data={data} change={change} />
@@ -196,10 +200,12 @@ function BossConditions({
   filter,
   data,
   change,
+  member,
 }: {
   filter: ListFilter;
   data: FilterData;
   change: FilterChange;
+  member: boolean;
 }) {
   const set = (part: Partial<ListFilter>) => change.later({ ...filter, ...part });
   return (
@@ -251,6 +257,26 @@ function BossConditions({
         ]}
         onChange={(value) => set({ armorType: value === 'all' ? null : value })}
       />
+      {member && (
+        // One cell of the segmented look that turns on and off (aria-pressed, AI proposal). It
+        // waits its 0.5s as the segmented choices do.
+        <span className="segment-field">
+          <span className="filter-label">북마크</span>
+          <span className="segments">
+            <button
+              type="button"
+              className={
+                filter.bookmarked ? 'segment bookmark-toggle is-on' : 'segment bookmark-toggle'
+              }
+              aria-pressed={filter.bookmarked}
+              onClick={() => set({ bookmarked: !filter.bookmarked })}
+            >
+              <BookmarkIcon on={filter.bookmarked} />
+              북마크만 보기
+            </button>
+          </span>
+        </span>
+      )}
     </div>
   );
 }
@@ -478,10 +504,12 @@ export function FoldedPanel({
   filter,
   data,
   change,
+  member = false,
 }: {
   filter: ListFilter;
   data: FilterData;
   change: FilterChange;
+  member?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const summaryRef = useRef<HTMLElement>(null);
@@ -498,7 +526,7 @@ export function FoldedPanel({
           조건 고르기
           {count > 0 && <span className="filter-fold-count"> · {count}개 고름</span>}
         </summary>
-        <FilterPanel filter={filter} data={data} change={change} />
+        <FilterPanel filter={filter} data={data} change={change} member={member} />
       </details>
       {!open && chips.length > 0 && (
         // biome-ignore lint/a11y/noRedundantRoles: WebKit drops the list role without it

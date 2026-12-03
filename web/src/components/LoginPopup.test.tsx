@@ -1,0 +1,370 @@
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { createMemoryRouter } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { App, routes } from '../App';
+import type { SignupStatus } from '../api';
+import {
+  clearCsrfCookie,
+  fakeServer,
+  member,
+  notLoggedIn,
+  problem,
+  setCsrfCookie,
+  settle,
+  signupStatus,
+} from '../testing/fakeServer';
+
+const goTo = vi.hoisted(() => vi.fn());
+vi.mock('../navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../navigation')>()),
+  goTo,
+}));
+
+beforeEach(() => setCsrfCookie('popup-token'));
+
+afterEach(() => {
+  cleanup();
+  clearCsrfCookie();
+  vi.unstubAllGlobals();
+  goTo.mockReset();
+  Reflect.deleteProperty(navigator, 'credentials');
+});
+
+const pending = (reason: 'signup' | 'reconsent', changes: Partial<SignupStatus> = {}) =>
+  signupStatus({ signupOpen: true, pending: { provider: 'discord', reason }, ...changes });
+
+/** The list at [entry] for a guest (or [me]), with `GET /signup` answering [status]. */
+async function open(
+  entry: string,
+  {
+    status = signupStatus(),
+    me = notLoggedIn,
+    answers = {},
+  }: {
+    status?: SignupStatus;
+    me?: () => Response;
+    answers?: Record<string, () => Response | Promise<Response>>;
+  } = {},
+) {
+  const server = fakeServer({
+    'GET /api/v1/me': me,
+    'GET /api/v1/signup': () => Response.json(status),
+    'DELETE /api/v1/signup': () => new Response(null, { status: 204 }),
+    ...answers,
+  });
+  const router = createMemoryRouter(routes, { initialEntries: [entry] });
+  render(<App router={router} />);
+  await act(() => settle());
+  return { server, router };
+}
+
+const address = (router: ReturnType<typeof createMemoryRouter>) =>
+  `${router.state.location.pathname}${router.state.location.search}`;
+const sidebar = () => document.querySelector('nav.sidebar') as HTMLElement;
+const popup = (name = '로그인') => screen.getByRole('dialog', { name });
+
+describe('step 1 (direction.md 5.10a)', () => {
+  it("opens over the page from the sidebar's 로그인, with the ways to log in and the way back", async () => {
+    await open('/terms');
+    const login = within(sidebar()).getByRole('button', { name: '로그인' });
+    login.focus();
+
+    fireEvent.click(login);
+    await act(() => settle());
+
+    const dialog = popup();
+    const google = within(dialog).getByRole('link', { name: 'Google 계정으로 계속하기' });
+    expect(google.getAttribute('href')).toBe('/oauth2/authorization/google?return=%2Fterms');
+    expect(
+      within(dialog).getByRole('link', { name: 'Discord 계정으로 계속하기' }).getAttribute('href'),
+    ).toBe('/oauth2/authorization/discord?return=%2Fterms');
+    const passkey = within(dialog).getByRole('button', { name: '패스키로 로그인' });
+    expect(passkey.getAttribute('aria-describedby')).not.toBeNull();
+    expect(document.activeElement).toBe(google);
+    expect(within(dialog).queryByRole('alert')).toBeNull();
+
+    // The x closes it and gives the focus back.
+    fireEvent.click(within(dialog).getByRole('button', { name: '닫기' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(login);
+  });
+
+  it('offers no Discord when the server has it off', async () => {
+    await open('/terms', { status: signupStatus({ providers: ['google'] }) });
+
+    fireEvent.click(within(sidebar()).getByRole('button', { name: '로그인' }));
+    await act(() => settle());
+
+    expect(within(popup()).queryByRole('link', { name: /Discord/ })).toBeNull();
+    expect(within(popup()).getByRole('link', { name: /Google/ })).toBeTruthy();
+  });
+
+  it('comes back to the page with its conditions', async () => {
+    await open('/tactics?boss=binah', {
+      answers: { 'GET /api/v1/tactics?boss=binah': () => Response.json({ items: [] }) },
+    });
+
+    fireEvent.click(within(sidebar()).getByRole('button', { name: '로그인' }));
+
+    expect(
+      within(popup())
+        .getByRole('link', { name: /Google/ })
+        .getAttribute('href'),
+    ).toBe('/oauth2/authorization/google?return=%2Ftactics%3Fboss%3Dbinah');
+  });
+});
+
+describe('the ?login= flag (spec 14 item 70)', () => {
+  it.each([
+    ['error', '로그인하지 못했어요. 다시 시도해 주세요.'],
+    ['cancelled', '로그인을 취소했어요.'],
+  ])('opens step 1 with the line for %s and takes the flag off the address', async (flag, line) => {
+    const { router } = await open(`/terms?login=${flag}`);
+
+    expect(within(popup()).getByRole('alert').textContent).toBe(line);
+    expect(address(router)).toBe('/terms');
+    // The way back leaves the flag out.
+    expect(
+      within(popup())
+        .getByRole('link', { name: /Google/ })
+        .getAttribute('href'),
+    ).toBe('/oauth2/authorization/google?return=%2Fterms');
+  });
+
+  it('ignores a value it does not know, and leaves it in the address', async () => {
+    const { router } = await open('/terms?login=other');
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(address(router)).toBe('/terms?login=other');
+  });
+
+  it('opens nothing for a member, and still takes the flag off', async () => {
+    const { router, server } = await open('/terms?login=signup', {
+      me: () => Response.json(member()),
+    });
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(address(router)).toBe('/terms');
+    expect(server.requests()).not.toContain('GET /api/v1/signup');
+  });
+
+  it('shows the closed notice for `signup` with no waiting login while sign-up is closed', async () => {
+    await open('/terms?login=signup', { status: signupStatus({ signupOpen: false }) });
+
+    const dialog = popup('가입');
+    expect(
+      within(dialog).getByText('지금은 가입을 받지 않아요. 이미 가입한 분은 로그인할 수 있어요.'),
+    ).toBeTruthy();
+    // The x and the step's own 닫기 both close it.
+    const closes = within(dialog).getAllByRole('button', { name: '닫기' });
+    expect(closes).toHaveLength(2);
+    fireEvent.click(closes[1]);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('opens nothing when the waiting login ran out while sign-up is open', async () => {
+    await open('/terms?login=signup', { status: signupStatus({ signupOpen: true }) });
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('step 2: 가입', () => {
+  it('signs up with the name and the two checks, then loads the page it started on', async () => {
+    const { server } = await open('/terms?login=signup', {
+      status: pending('signup'),
+      answers: { 'POST /api/v1/signup': () => Response.json(member()) },
+    });
+    const dialog = popup('가입');
+    expect(within(dialog).getByText(/Discord 계정으로 처음 오셨어요/)).toBeTruthy();
+    const submit = within(dialog).getByRole('button', { name: '가입하기' });
+    expect(submit.getAttribute('aria-disabled')).toBe('true');
+    expect(submit.className).toContain('ig-final');
+
+    fireEvent.change(within(dialog).getByRole('textbox', { name: '표시 이름' }), {
+      target: { value: '새선생' },
+    });
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: /이용약관.*동의합니다/ }));
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: '만 14세 이상입니다' }));
+    expect(submit.getAttribute('aria-disabled')).toBe('false');
+    fireEvent.click(submit);
+    await act(() => settle());
+
+    const sent = server.sent.find((request) => request.method === 'POST');
+    expect(sent?.body).toEqual({ termsVersion: 1, ageConfirmed: true, displayName: '새선생' });
+    expect(sent?.headers.get('X-XSRF-TOKEN')).toBe('popup-token');
+    expect(goTo).toHaveBeenCalledWith('/terms');
+  });
+
+  it('drops the waiting login on 취소 and stays a guest on the page', async () => {
+    const { server, router } = await open('/terms?login=signup', { status: pending('signup') });
+
+    fireEvent.click(within(popup('가입')).getByRole('button', { name: '취소' }));
+    await act(() => settle());
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(server.requests()).toContain('DELETE /api/v1/signup');
+    expect(address(router)).toBe('/terms');
+  });
+
+  it('says a refused name in the popup and keeps the step', async () => {
+    await open('/terms?login=signup', {
+      status: pending('signup'),
+      answers: { 'POST /api/v1/signup': () => problem(400, 'invalidDisplayName') },
+    });
+    const dialog = popup('가입');
+    fireEvent.change(within(dialog).getByRole('textbox', { name: '표시 이름' }), {
+      target: { value: 'admin' },
+    });
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: /이용약관.*동의합니다/ }));
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: '만 14세 이상입니다' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: '가입하기' }));
+
+    expect((await within(dialog).findByRole('alert')).textContent).toMatch(
+      /^쓸 수 없는 표시 이름입니다/,
+    );
+    expect(popup('가입')).toBe(dialog);
+    expect(goTo).not.toHaveBeenCalled();
+  });
+});
+
+describe('step 2: 약관 동의', () => {
+  it('sends the version alone and logs in', async () => {
+    const { server } = await open('/terms?login=consent', {
+      status: pending('reconsent'),
+      answers: { 'POST /api/v1/signup': () => Response.json(member()) },
+    });
+    const dialog = popup('약관 동의');
+    expect(within(dialog).queryByRole('textbox')).toBeNull();
+    const submit = within(dialog).getByRole('button', { name: '동의하고 로그인' });
+    expect(submit.className).toContain('ig-ok');
+
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: /바뀐 이용약관.*동의합니다/ }));
+    fireEvent.click(submit);
+    await act(() => settle());
+
+    expect(server.sent.find((request) => request.method === 'POST')?.body).toEqual({
+      termsVersion: 1,
+    });
+    expect(goTo).toHaveBeenCalledWith('/terms');
+  });
+});
+
+/** A browser with passkeys whose `get` does [get]. */
+function passkeyBrowser(get: () => Promise<unknown>) {
+  class FakeCredential {
+    id = 'cred';
+    type = 'public-key';
+    rawId = new Uint8Array([1, 2, 3]).buffer;
+    authenticatorAttachment = 'platform';
+    response = {
+      authenticatorData: new Uint8Array([4]).buffer,
+      clientDataJSON: new Uint8Array([5]).buffer,
+      signature: new Uint8Array([6]).buffer,
+      userHandle: null,
+    };
+    getClientExtensionResults() {
+      return {};
+    }
+  }
+  vi.stubGlobal('PublicKeyCredential', FakeCredential);
+  Object.defineProperty(navigator, 'credentials', {
+    configurable: true,
+    value: { get: vi.fn(async () => get().then(() => new FakeCredential())) },
+  });
+}
+
+const OPTIONS = {
+  'POST /webauthn/authenticate/options': () =>
+    Response.json({ challenge: 'AQID', allowCredentials: [], rpId: 'localhost' }),
+};
+
+async function pressPasskey(answers: Record<string, () => Response> = {}, status = signupStatus()) {
+  const opened = await open('/terms', { answers: { ...OPTIONS, ...answers }, status });
+  fireEvent.click(within(sidebar()).getByRole('button', { name: '로그인' }));
+  await act(() => settle());
+  fireEvent.click(within(popup()).getByRole('button', { name: '패스키로 로그인' }));
+  await act(() => settle());
+  return opened;
+}
+
+describe('the passkey', () => {
+  it('says so in a browser without passkeys', async () => {
+    await pressPasskey();
+
+    expect(within(popup()).getByRole('alert').textContent).toBe(
+      '이 브라우저에서는 패스키를 쓸 수 없어요.',
+    );
+  });
+
+  it('says there is no passkey when the browser gives none, and asks the server nothing more', async () => {
+    passkeyBrowser(() => Promise.reject(new DOMException('no', 'NotAllowedError')));
+    const { server } = await pressPasskey();
+
+    expect(within(popup()).getByRole('alert').textContent).toBe(
+      '등록한 패스키가 없어요. 구글이나 디스코드로 로그인한 뒤 내 정보에서 등록하세요',
+    );
+    expect(server.requests()).not.toContain('POST /login/webauthn');
+  });
+
+  it('signs in and loads the page again', async () => {
+    passkeyBrowser(() => Promise.resolve());
+    const { server } = await pressPasskey({
+      'POST /login/webauthn': () => Response.json({ authenticated: true }),
+    });
+
+    const login = server.sent.find((request) => request.url === '/login/webauthn');
+    expect(login?.body).toMatchObject({ id: 'cred', rawId: 'AQID', type: 'public-key' });
+    expect(login?.headers.get('X-XSRF-TOKEN')).toBe('popup-token');
+    expect(goTo).toHaveBeenCalledWith('/terms');
+  });
+
+  it('goes on to 약관 동의 for a member on older terms', async () => {
+    passkeyBrowser(() => Promise.resolve());
+    let asked = 0;
+    await open('/terms', {
+      answers: {
+        ...OPTIONS,
+        'POST /login/webauthn': () => Response.json({ authenticated: false, step: 'consent' }),
+        'GET /api/v1/signup': () =>
+          Response.json(asked++ === 0 ? signupStatus() : pending('reconsent')),
+      },
+    });
+    fireEvent.click(within(sidebar()).getByRole('button', { name: '로그인' }));
+    await act(() => settle());
+    fireEvent.click(within(popup()).getByRole('button', { name: '패스키로 로그인' }));
+
+    await waitFor(() => expect(popup('약관 동의')).toBeTruthy());
+    expect(goTo).not.toHaveBeenCalled();
+  });
+
+  it('says a passkey the server did not take', async () => {
+    passkeyBrowser(() => Promise.resolve());
+    await pressPasskey({ 'POST /login/webauthn': () => problem(401, 'passkeyNotAccepted') });
+
+    expect(within(popup()).getByRole('alert').textContent).toBe(
+      '이 패스키로는 로그인할 수 없어요. 구글이나 디스코드로 로그인한 뒤 내 정보에서 다시 등록하세요.',
+    );
+    expect(goTo).not.toHaveBeenCalled();
+  });
+});
+
+describe('Esc', () => {
+  it('closes the popup alone, leaving the menu it was opened from open', async () => {
+    await open('/terms');
+    const header = screen.getByRole('banner');
+    const toggle = within(header).getByRole('button', { name: '메뉴' });
+    fireEvent.click(toggle);
+    const login = within(header.querySelector('.header-menu') as HTMLElement).getByRole('button', {
+      name: '로그인',
+    });
+    fireEvent.click(login);
+    await act(() => settle());
+    const google = within(popup()).getByRole('link', { name: /Google/ });
+
+    fireEvent.keyDown(google, { key: 'Escape' });
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(document.activeElement).not.toBe(toggle);
+  });
+});

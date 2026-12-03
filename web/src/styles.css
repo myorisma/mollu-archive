@@ -155,6 +155,12 @@
   --sub-ink: #2d4664;
   --sub-drop: light-dark(rgb(45 70 100 / 0.25), rgb(0 0 0 / 0.55));
 
+  /* The login popup's head (direction.md 5.10a): a pale sky band in light, a navy one in dark, and
+     the navy × plate (its white mark 9.7:1 in light, 14:1 on the darker navy in dark). */
+  --login-head-top: light-dark(#cdeeff, #24497a);
+  --login-head-bottom: light-dark(#eef9ff, #1a3558);
+  --login-close: light-dark(#2d4664, #0b1a2e);
+
   /*
    * direction.md 3.1: GyeonggiTitle for every letter (the @font-face rules above), Pretendard for
    * a glyph it lacks (self-hosted, main.tsx), and the device's fonts last.
@@ -276,6 +282,9 @@
     --popup-fill: #ffffff;
     --button-drop: rgb(45 70 100 / 0.25);
     --sub-drop: rgb(45 70 100 / 0.25);
+    --login-head-top: #cdeeff;
+    --login-head-bottom: #eef9ff;
+    --login-close: #2d4664;
   }
 }
 
@@ -2578,8 +2587,8 @@ a.primary-button:hover {
   }
 }
 
-/* A button drawn as bare text: the logout of the account menu, which the frame gives the menu
-   item's look (.account-menu .link-button, direction.md 5.1). */
+/* A button drawn as bare text: the logout of the account place, which the sidebar gives its items'
+   look (.site-nav .link-button, direction.md 5.1a), and the share window's 로그인. */
 .link-button {
   border: none;
   background: none;
@@ -2966,10 +2975,9 @@ a.primary-button:hover {
   margin-inline-start: auto;
 }
 
-/* The menu at the band's end: from 64rem the account's alone; below it the sidebar's items over
-   the account's, folded under the first line (the narrow rules below). */
-.header-menu,
-.account-menu {
+/* The narrow menu: below 64rem the sidebar's items with the account place, folded under the first
+   line (the narrow rules below). From 64rem it is not shown: the sidebar has them. */
+.header-menu {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -3047,50 +3055,13 @@ a.primary-button:hover {
 }
 
 /* "{name} 선생님" is text, not an item: the items' size, set apart by its Medium weight
-   (direction.md 5.1). It may wrap, so it keeps the xs line height of running text. (.account-name
-   also breaks a long name anywhere.) */
+   (direction.md 5.1, 5.1a). It may wrap, so it keeps the xs line height of running text.
+   (.account-name also breaks a long name anywhere.) */
 .account-name {
   font-size: var(--size-xs);
   font-weight: 500;
   line-height: 1.6;
   letter-spacing: var(--tracking-text);
-}
-
-/* The menu's items: its links and the logout button. */
-.account-menu :is(a, .link-button) {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.75rem;
-  padding: 0 0.625rem;
-  border-radius: var(--radius-s);
-  font-size: var(--size-xs);
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: var(--tracking-text);
-}
-
-.account-menu :is(a, .link-button):hover {
-  background: var(--band-hover);
-}
-
-/* The item of the screen it is on. */
-.account-menu [aria-current="page"] {
-  text-decoration: underline 3px;
-  text-underline-offset: 6px;
-}
-
-/* Sending the logout. A dimmed item would read as another kind of item (direction.md 5.1), so the
-   color stays and a dashed underline, the "not yet" of direction.md 2.1, shows it, on touch screens
-   too. */
-.account-menu .link-button[aria-disabled="true"] {
-  text-decoration: underline 1.5px dashed var(--on-band);
-  text-underline-offset: 6px;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .account-menu :is(a, .link-button) {
-    transition: background-color 120ms;
-  }
 }
 
 /*
@@ -3137,25 +3108,8 @@ a.primary-button:hover {
     display: none;
   }
 
-  /* Another 1px dotted line parts the sidebar's items from the account's. */
-  .menu-nav {
-    border-block-end: 1px dotted var(--line);
-  }
-
   .menu-nav .site-nav-label {
     padding-inline: 0;
-  }
-
-  .account-menu {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0;
-  }
-
-  .account-name {
-    display: flex;
-    align-items: center;
-    min-height: 2.75rem;
   }
 
   /* Each link and the logout fill their row: the frame's width and 10px into the gutter on both
@@ -3166,9 +3120,14 @@ a.primary-button:hover {
     margin-inline: -0.625rem;
   }
 
-  .account-menu :is(a, .link-button) {
-    align-self: stretch;
-    margin-inline: -0.625rem;
+  /* The guest's hint and 로그인 keep to the frame: the button is as wide as the frame there. */
+  .menu-nav .site-nav-hint {
+    padding-inline: 0;
+  }
+
+  .menu-nav .site-nav-account {
+    margin-inline-end: -0.625rem;
+    padding-inline-start: 0;
   }
 }
 
@@ -3311,6 +3270,22 @@ a.primary-button:hover {
   .is-editor .rail-icon {
     display: block;
     flex: none;
+  }
+
+  /* A guest's account place is the door alone in the rail: it opens the login popup. */
+  .is-editor .sidebar .site-nav-guest {
+    display: none;
+  }
+
+  .is-editor .sidebar .rail-login {
+    display: flex;
+  }
+
+  /* The member's name and 로그아웃 end the 나의 집무실 panel, one under the other. */
+  .is-editor .sidebar .site-nav-account {
+    flex-direction: column;
+    align-items: stretch;
+    padding-inline-start: 0.625rem;
   }
 }
 
@@ -3462,6 +3437,67 @@ a.primary-button:hover {
   text-underline-offset: 6px;
 }
 
+/*
+ * The account place (direction.md 5.1a, from 2026-12-04). A member's last row: "{name} 선생님" and
+ * 로그아웃 under a 1px dotted line, the logout an item in look (the old header menu's). A guest: the
+ * hint and the blue 로그인 at the column's full width.
+ */
+.site-nav-account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: var(--space-2);
+  margin-block-start: var(--space-1);
+  padding-inline-start: 0.625rem;
+  border-block-start: 1px dotted var(--line);
+}
+
+.site-nav .link-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 0.625rem;
+  border-radius: var(--radius-s);
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: var(--tracking-text);
+}
+
+.site-nav .link-button:hover {
+  background: var(--band-hover);
+}
+
+/* Sending the logout: the color stays, a dashed underline says "not yet" (direction.md 2.1, 5.1). */
+.site-nav .link-button[aria-disabled="true"] {
+  text-decoration: underline 1.5px dashed var(--ink);
+  text-underline-offset: 6px;
+}
+
+.site-nav-hint {
+  margin: 0 0 var(--space-2);
+  padding-inline: 0.625rem;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 500;
+  line-height: 1.6;
+  letter-spacing: var(--tracking-body);
+}
+
+.site-nav-login {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  font-size: var(--size-sm);
+}
+
+/* The guest's door in the editor's rail: shown there only (the rail rules). */
+.rail-login {
+  display: none;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .site-nav a {
     transition: background-color 120ms;
@@ -3503,6 +3539,79 @@ a.primary-button:hover {
 
 /* The home title (.home-title, HomePage) has no rule of its own: h1 sets it. It differs from the
    other screens' h1 by its place, not its size (direction.md 3.3); the class stays as a hook. */
+
+/* Home's notice for an address the site does not serve (spec 7): a mist panel, its line and, for a
+   member's page, 로그인. */
+.home-alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  margin-block-end: var(--space-5);
+  padding: calc(var(--space-2) - 1px) calc(var(--space-4) - 1px);
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  background: var(--mist);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.home-alert-line {
+  margin: 0;
+}
+
+/* The share window's 로그인 after a session ended: a body link in look, a button in kind. */
+.link-button.text-link {
+  padding: 0;
+  color: var(--link);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* 내 정보's passkeys: a row each, the name, the day and 지우기. */
+.passkey-list {
+  margin: var(--space-3) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.passkey-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding-block: var(--space-1);
+  border-block-end: 1px dotted var(--line);
+}
+
+.passkey-label {
+  font-weight: 700;
+}
+
+.passkey-date {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+/* The new passkey's name before 패스키 등록 (AI proposal). */
+.passkey-new {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.passkey-name-label {
+  flex-basis: 100%;
+  font-weight: 700;
+}
+
+.passkey-name {
+  flex: 1 1 12rem;
+  max-width: 20rem;
+}
 
 /* My info's logout, apart from the rename form above it (direction.md 4.8). */
 .me-logout {
@@ -4128,12 +4237,20 @@ a.primary-button:hover {
 }
 
 /*
- * The game's white secondary button (direction.md 5.2 "White secondary button", `ig-sub`): an
- * action that opens a tool and confirms nothing, the read screen's "편집". Bright in both themes.
- * The game's pattern lies over the plate's right part (.has-art, its address in --icon); without it
- * one deeper CSS facet does.
+ * The game's button family (direction.md 5.2): the white secondary `ig-sub` (an action that opens a
+ * tool and confirms nothing, the read screen's "편집"), the blue confirm `ig-ok` (a yes inside a
+ * dialog or a step in a flow: 로그인, 동의하고 로그인) and the yellow final `ig-final` (the last step
+ * of a flow: 가입하기). All three plates are bright in both themes and take the same navy word; only
+ * the drop band follows the theme. The game's pattern lies over the plate's right part (.has-art,
+ * its address in --icon); without it one deeper CSS facet does.
  */
-.ig-sub {
+.ig-sub,
+.ig-ok,
+.ig-final {
+  --ig-plate: var(--sub-plate);
+  --ig-edge: var(--sub-edge);
+  --ig-facet: rgb(185 203 224 / 0.45);
+  --ig-facet-far: rgb(185 203 224 / 0.25);
   position: relative;
   isolation: isolate;
   display: inline-flex;
@@ -4143,25 +4260,43 @@ a.primary-button:hover {
   min-width: 8rem;
   min-height: 3rem;
   padding: 0 2rem;
+  border: none;
+  background: none;
   color: var(--sub-ink);
+  font: inherit;
   font-size: var(--size-md);
   font-weight: 700;
   line-height: 1.2;
+  letter-spacing: var(--tracking-text);
   text-decoration: none;
   cursor: pointer;
 }
 
-.ig-sub.is-small {
+.ig-ok {
+  --ig-plate: #74dbff;
+  --ig-edge: #3aa9dc;
+  --ig-facet: rgb(58 169 220 / 0.45);
+  --ig-facet-far: rgb(58 169 220 / 0.25);
+}
+
+.ig-final {
+  --ig-plate: #fdea4b;
+  --ig-edge: #e6c100;
+  --ig-facet: rgb(230 193 0 / 0.5);
+  --ig-facet-far: rgb(230 193 0 / 0.28);
+}
+
+:is(.ig-sub, .ig-ok, .ig-final).is-small {
   min-height: 2.75rem;
 }
 
-.ig-sub:hover {
+:is(.ig-sub, .ig-ok, .ig-final):hover {
   color: var(--sub-ink);
   text-decoration: none;
 }
 
-.ig-sub::before,
-.ig-sub::after {
+:is(.ig-sub, .ig-ok, .ig-final)::before,
+:is(.ig-sub, .ig-ok, .ig-final)::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -4169,26 +4304,26 @@ a.primary-button:hover {
   transform: skewX(-10deg);
 }
 
-.ig-sub::before {
+:is(.ig-sub, .ig-ok, .ig-final)::before {
   z-index: -2;
-  background: var(--sub-plate);
+  background: var(--ig-plate);
   box-shadow:
-    inset 0 0 0 1px var(--sub-edge),
+    inset 0 0 0 1px var(--ig-edge),
     0 3px 0 var(--sub-drop);
 }
 
-.ig-sub::after {
+:is(.ig-sub, .ig-ok, .ig-final)::after {
   z-index: -1;
   background: linear-gradient(
     118deg,
     transparent 58%,
-    rgb(185 203 224 / 0.45) 58% 74%,
-    rgb(185 203 224 / 0.25) 74%
+    var(--ig-facet) 58% 74%,
+    var(--ig-facet-far) 74%
   );
 }
 
 /* The pattern picture is leaned already: it is laid upright, flush with the plate's right. */
-.ig-sub.has-art::after {
+:is(.ig-sub, .ig-ok, .ig-final).has-art::after {
   right: -1px;
   border-radius: 0;
   background: var(--icon) right center / auto 100% no-repeat;
@@ -4196,34 +4331,58 @@ a.primary-button:hover {
   transform: none;
 }
 
-.ig-sub:hover::before {
+:is(.ig-sub, .ig-ok, .ig-final):hover::before {
   filter: brightness(1.04);
 }
 
-.ig-sub:active {
+:is(.ig-sub, .ig-ok, .ig-final):not([aria-disabled="true"]):active {
   transform: translateY(1px);
 }
 
-.ig-sub:focus-visible {
+:is(.ig-sub, .ig-ok, .ig-final):focus-visible {
   outline: none;
 }
 
-.ig-sub:focus-visible::before {
+:is(.ig-sub, .ig-ok, .ig-final):focus-visible::before {
   box-shadow:
-    inset 0 0 0 1px var(--sub-edge),
+    inset 0 0 0 1px var(--ig-edge),
     0 3px 0 var(--sub-drop),
     0 0 0 2px var(--paper),
     0 0 0 4px var(--focus);
 }
 
+/* Off (aria-disabled, direction.md 5.2): a dashed plate with no fill, the word muted. */
+:is(.ig-sub, .ig-ok, .ig-final)[aria-disabled="true"] {
+  color: var(--ink-muted);
+  cursor: not-allowed;
+}
+
+:is(.ig-sub, .ig-ok, .ig-final)[aria-disabled="true"]::before {
+  background: none;
+  box-shadow: none;
+  outline: 1.5px dashed var(--line-off);
+  outline-offset: -1.5px;
+  filter: none;
+}
+
+:is(.ig-sub, .ig-ok, .ig-final)[aria-disabled="true"]:focus-visible::before {
+  box-shadow:
+    0 0 0 2px var(--paper),
+    0 0 0 4px var(--focus);
+}
+
+:is(.ig-sub, .ig-ok, .ig-final)[aria-disabled="true"]::after {
+  display: none;
+}
+
 /* Forced colors drop the plates' colors and shadows: a system edge and the outline come back. */
 @media (forced-colors: active) {
   .popup-button::before,
-  .ig-sub::before {
+  :is(.ig-sub, .ig-ok, .ig-final)::before {
     border: 1px solid ButtonText;
   }
 
-  .ig-sub::after {
+  :is(.ig-sub, .ig-ok, .ig-final)::after {
     display: none;
   }
 
@@ -4232,7 +4391,7 @@ a.primary-button:hover {
   }
 
   .popup-button:focus-visible,
-  .ig-sub:focus-visible {
+  :is(.ig-sub, .ig-ok, .ig-final):focus-visible {
     outline: 2px solid Highlight;
     outline-offset: 2px;
   }
@@ -4427,6 +4586,232 @@ a.primary-button:hover {
 .dialog-form {
   display: grid;
   gap: var(--space-4);
+}
+
+/*
+ * The login popup (direction.md 5.10a): narrow, about 22rem (the screen's width less the gutters on
+ * a phone), with a head band that reaches its edges: the title after a short sky bar, and a navy ×.
+ */
+.dialog.login-popup {
+  width: min(22rem, calc(100vw - 2rem));
+  padding: 0;
+}
+
+.dialog-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-5);
+  border-block-end: 1px solid var(--line);
+  background: linear-gradient(180deg, var(--login-head-top), var(--login-head-bottom));
+}
+
+.dialog .dialog-head .dialog-title {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.dialog-head .dialog-title::before {
+  content: "";
+  flex: none;
+  width: 4px;
+  height: 1.1em;
+  border-radius: 2px;
+  background: var(--sky);
+}
+
+/* A 44px box with a smaller leaned navy plate in it (the game's close). */
+.dialog-close {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: none;
+  background: none;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.dialog-close::before {
+  content: "";
+  position: absolute;
+  inset: 0.375rem;
+  z-index: -1;
+  border-radius: 6px;
+  background: var(--login-close);
+  transform: skewX(-10deg);
+}
+
+.dialog-close:hover::before {
+  filter: brightness(1.25);
+}
+
+.dialog-close:focus-visible {
+  outline: none;
+}
+
+.dialog-close:focus-visible::before {
+  box-shadow:
+    0 0 0 2px var(--paper),
+    0 0 0 4px var(--focus);
+}
+
+@media (forced-colors: active) {
+  .dialog-close::before {
+    border: 1px solid ButtonText;
+  }
+
+  .dialog-close:focus-visible {
+    outline: 2px solid Highlight;
+  }
+}
+
+.login-body {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5) var(--space-5);
+}
+
+.login-body
+  :is(.login-lead, .login-hint, .login-failure, .login-notice, .login-note, .login-or, .hint) {
+  margin: 0;
+}
+
+.login-lead,
+.login-hint {
+  font-size: var(--size-xs);
+  line-height: 1.6;
+  letter-spacing: var(--tracking-body);
+}
+
+.login-hint {
+  font-weight: 700;
+}
+
+/* One rose line above the buttons (direction.md 5.10a "Failure"). */
+.login-failure {
+  color: var(--error);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1.6;
+}
+
+/* The new terms' notice: a pale sky note with a sky bar on its left. */
+.login-notice {
+  padding: var(--space-3) var(--space-4);
+  border-inline-start: 3px solid var(--sky);
+  border-radius: var(--radius-s);
+  background: var(--fog);
+  font-size: var(--size-xs);
+  line-height: 1.6;
+  letter-spacing: var(--tracking-body);
+}
+
+.login-methods {
+  display: grid;
+  gap: var(--space-2);
+}
+
+/* The sign-in buttons: straight rectangles in each provider's colors (their guidelines), a mark
+   before the words. Google is white in both themes, Discord its blurple (white 5.0:1). */
+.login-provider {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  box-sizing: border-box;
+  min-height: 2.75rem;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--fog);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--size-sm);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: var(--tracking-text);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.login-provider:hover {
+  text-decoration: none;
+  filter: brightness(0.97);
+}
+
+.login-provider.is-google,
+.login-provider.is-google:hover {
+  border-color: #747775;
+  background: #ffffff;
+  color: #1f1f1f;
+}
+
+.login-provider.is-discord,
+.login-provider.is-discord:hover {
+  border-color: #5865f2;
+  background: #5865f2;
+  color: #ffffff;
+}
+
+.login-provider[aria-disabled="true"] {
+  border-style: dashed;
+  color: var(--ink-muted);
+  cursor: not-allowed;
+}
+
+.login-provider:not([aria-disabled="true"]):active {
+  transform: translateY(1px);
+}
+
+.login-mark {
+  flex: none;
+}
+
+/* "또는" on a dotted rule, between the providers and the passkey. */
+.login-or {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 500;
+}
+
+.login-or::before,
+.login-or::after {
+  content: "";
+  flex: 1;
+  border-block-start: 1px dotted var(--line);
+}
+
+.login-note {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  line-height: 1.6;
+}
+
+.login-form {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.login-body .dialog-actions {
+  margin: var(--space-2) 0 0;
+  gap: var(--space-3);
+}
+
+.login-body .dialog-actions :is(.ig-sub, .ig-ok, .ig-final) {
+  min-width: 6.5rem;
+  padding: 0 var(--space-5);
+  font-size: var(--size-sm);
 }
 
 /*
@@ -5914,6 +6299,20 @@ a.primary-button:hover {
   box-shadow: inset 0 -3px 0 var(--ink);
 }
 
+/* The list's "북마크만 보기": one cell of the segmented look, a button that turns on and off. */
+.bookmark-toggle {
+  border: none;
+  font: inherit;
+  font-size: var(--size-xs);
+  font-weight: 700;
+  letter-spacing: var(--tracking-text);
+}
+
+.bookmark-toggle:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
 .segment:has(:focus-visible) {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
@@ -6854,21 +7253,6 @@ li[data-dnd-dragging] > .drag-handle {
 .cond button:hover {
   background: var(--fog);
   color: var(--ink);
-}
-
-/* The narrow menu's account rows while the account is asked for (5.1a, AccountMenu). */
-.account-loading {
-  display: none;
-}
-
-@media (width < 64rem) {
-  .account-loading {
-    display: flex;
-    align-items: center;
-    min-height: 2.75rem;
-    font-size: var(--size-xs);
-    font-weight: 500;
-  }
 }
 
 /* Game icons (step 11d, direction.md 2.5) ------------------------------------------------------- */

@@ -134,7 +134,9 @@ describe('EditorPage', () => {
     const router = createMemoryRouter(routes, { initialEntries: ['/tactics/T1/edit'] });
     render(<App router={router} />);
 
-    expect(await screen.findByRole('link', { name: '로그인 화면으로 가기' })).toBeTruthy();
+    // A member's page sends a guest home with the notice (spec 7, 2026-12-04).
+    expect(await screen.findByText('로그인하면 볼 수 있는 페이지예요')).toBeTruthy();
+    expect(router.state.location.pathname).toBe('/');
   });
 
   it('opens a tactic with no student on the party board, no window or panel open, not dirty', async () => {
@@ -635,7 +637,9 @@ describe('EditorPage', () => {
 
     typeTitle('새 제목');
     fireEvent.click(saveButton());
-    expect(await screen.findByRole('link', { name: '로그인 화면으로 가기' })).toBeTruthy();
+    // The session ended on the page: it stays, with 로그인 opening the popup.
+    const login = await within(screen.getByRole('main')).findByRole('button', { name: '로그인' });
+    expect(login.getAttribute('aria-haspopup')).toBe('dialog');
   });
 
   it('leaves the editor when the tactic is no longer the author’s', async () => {
