@@ -16,10 +16,12 @@ import io.swagger.v3.oas.annotations.media.Content as MediaContent
 
 /**
  * The addresses of the UI pictures (step 11d, spec 7 `GET /icons`): the terrain icons, the
- * attack and defense type icons and the class lettering; the member card marks and the start skill
- * pictures have their places but are always null until those pictures are stored. Made like a student's `imageUrl`; null
- * when the picture is not in the store yet or taken down (the row's flag, or a takedown flag on its
- * prefix). The screen then shows the name alone. Anyone may read it.
+ * attack and defense type icons and the class lettering, and the game UI pictures of the formation
+ * card and the undo buttons (the `sprite` rows, spec 11.1, direction.md 27); the start skill
+ * pictures have their places but are always null until those pictures are stored. Made like a
+ * student's `imageUrl`; null when the picture is not in the store yet or taken down (the row's
+ * flag, or a takedown flag on its prefix). The screen then draws its stand-in or shows the name
+ * alone. Anyone may read it.
  */
 @RestController
 @RequestMapping("/api/v1")
@@ -67,9 +69,28 @@ class IconsController(
                     striker = url(UiIconKind.CLASS, "striker"),
                     special = url(UiIconKind.CLASS, "special"),
                 ),
-            // No picture is in the store yet: the screen draws text badges and number boxes.
-            spec = SpecIcons(star = null, weaponStar = null),
+            spec =
+                SpecIcons(
+                    star = url(UiIconKind.SPRITE, "card-star"),
+                    weaponStar = url(UiIconKind.SPRITE, "card-weapon-star"),
+                ),
+            // No picture is in the store yet: the screen draws the toggle's icon and number boxes.
             startSkill = StartSkillIcons(button = null, frameHand = null, frameNext = null),
+            tacticRole =
+                TacticRoleIcons(
+                    dealer = url(UiIconKind.SPRITE, "role-dealer"),
+                    tanker = url(UiIconKind.SPRITE, "role-tanker"),
+                    healer = url(UiIconKind.SPRITE, "role-healer"),
+                    supporter = url(UiIconKind.SPRITE, "role-supporter"),
+                    vehicle = url(UiIconKind.SPRITE, "role-vehicle"),
+                ),
+            card =
+                CardIcons(
+                    roleTab = url(UiIconKind.SPRITE, "card-role-tab"),
+                    assist = url(UiIconKind.SPRITE, "card-assist"),
+                    digits = url(UiIconKind.SPRITE, "card-digits"),
+                ),
+            common = CommonIcons(undo = url(UiIconKind.SPRITE, "undo")),
         )
     }
 }
@@ -85,6 +106,12 @@ data class IconsResponse(
     val spec: SpecIcons,
     /** The start skill picker: its button and the number frames of the order. */
     val startSkill: StartSkillIcons,
+    /** The role icons of a formation card's role tab, by the student `tacticRole` code. */
+    val tacticRole: TacticRoleIcons,
+    /** The other parts of a formation card: the role tab shape, the assist badge, the digits. */
+    val card: CardIcons,
+    /** Pictures used across screens: the undo icon. */
+    val common: CommonIcons,
 )
 
 data class TerrainIcons(
@@ -104,9 +131,9 @@ data class RoleIcons(
 )
 
 data class SpecIcons(
-    /** The star of the student's star grade (yellow). */
+    /** The star of the student's star grade (gold). */
     val star: String?,
-    /** The star of the unique weapon's grade (blue). */
+    /** The star of the unique weapon's grade (sky). */
     val weaponStar: String?,
 )
 
@@ -117,4 +144,27 @@ data class StartSkillIcons(
     val frameHand: String?,
     /** The frame of an order number that comes in after (4 and 5). */
     val frameNext: String?,
+)
+
+data class TacticRoleIcons(
+    val dealer: String?,
+    val tanker: String?,
+    val healer: String?,
+    val supporter: String?,
+    /** Vehicle, the tactical support role. */
+    val vehicle: String?,
+)
+
+data class CardIcons(
+    /** The white role tab at the card's bottom right; the role icon goes inside it. */
+    val roleTab: String?,
+    /** The assist badge that hangs from the card's top. */
+    val assist: String?,
+    /** The digit sheet of the star's number: 0 to 4 on the top row, 5 to 9 below, in equal cells. */
+    val digits: String?,
+)
+
+data class CommonIcons(
+    /** The undo icon before the words of an undo button. */
+    val undo: String?,
 )

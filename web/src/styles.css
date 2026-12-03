@@ -1190,6 +1190,91 @@ input {
   transform: skewX(10deg);
 }
 
+/* The game UI pictures of the card (direction.md 27, from GET /icons into --icon). Each replaces the
+   CSS stand-in above only while its address is there and loads (FormationCard.tsx). The card keeps
+   its own colors in forced colors (forced-color-adjust: none on .fcard-card and .fcard-over), so the
+   pictures do too. */
+
+/* The star: the gold or sky sprite, upright, 24.8cqw by 25.5cqh at the bottom left. The CSS star's
+   two layers step aside. */
+.fcard-stars.has-sprite {
+  width: 24.8cqw;
+  height: 25.5cqh;
+}
+
+.fcard-star.is-sprite {
+  background: var(--icon) center / 100% 100% no-repeat;
+}
+
+.fcard-star.is-sprite::before,
+.fcard-star.is-sprite::after {
+  content: none;
+}
+
+/* The digit, cut from the digit sheet: the box is one cell (the sheet's cells are 4:5), and the
+   sheet is a mask 500% by 200% of it, so a percentage position (--digit-x, --digit-y from digitCell)
+   moves it by whole cells. Filled with the in-game number color, darker by 0.7 at the bottom. The
+   1px white edge is drop shadows on this wrapper: on the masked box itself the mask would cut it off. */
+.fcard-digit-img {
+  --digit: #6a3315;
+
+  position: relative;
+  top: 1cqh;
+  display: block;
+  height: 11.5cqh;
+  aspect-ratio: 4 / 5;
+  filter: drop-shadow(1px 0 0 #ffffff) drop-shadow(-1px 0 0 #ffffff) drop-shadow(0 1px 0 #ffffff)
+    drop-shadow(0 -1px 0 #ffffff);
+}
+
+.fcard-star.is-weapon .fcard-digit-img {
+  --digit: #284169;
+}
+
+.fcard-digit-glyph {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(var(--digit), color-mix(in srgb, var(--digit) 70%, #000000));
+  mask-image: var(--icon);
+  mask-position: var(--digit-x) var(--digit-y);
+  mask-repeat: no-repeat;
+  mask-size: 500% 200%;
+}
+
+/* The role tab: the game's tab shape as a white mask in the role box's place (stretched to the
+   box's 20.7% by 24.3%), with the role icon in #2d4664 at 72% of the tab. */
+.fcard-role.has-tab {
+  border-top-left-radius: 0;
+  background: none;
+}
+
+.fcard-role.has-tab::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #ffffff;
+  mask: var(--icon) center / 100% 100% no-repeat;
+}
+
+.fcard-role-icon {
+  position: relative;
+  width: 72%;
+  height: 72%;
+  background-color: #2d4664;
+  mask-image: var(--icon);
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+}
+
+/* The assist badge: the game's badge in the same place and size, not tinted. */
+.fcard-assist.is-sprite {
+  border: none;
+  border-radius: 0;
+  background: var(--icon) center / 100% 100% no-repeat;
+  box-shadow: none;
+}
+
 /* A small card of the selected skill row has a thinner rim. Its width is given: a size container
    has none of its own. */
 .fcard-mini .fcard-card {
@@ -6587,6 +6672,34 @@ a.tool-button {
   .role-letters.role-special {
     forced-color-adjust: none;
     background-color: CanvasText;
+  }
+}
+
+/* The undo icon before the words of the two undo buttons (direction.md 27 "Undo icon"): a mask in
+   the text color, as tall as the text, the picture's 44:39. A 0.3em gap before the words; in a tool
+   button its 6px gap does that. */
+.undo-icon {
+  display: inline-block;
+  flex: none;
+  width: calc(1em * 44 / 39);
+  height: 1em;
+  margin-right: 0.3em;
+  vertical-align: -0.125em;
+  background-color: currentColor;
+  mask-image: var(--icon);
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+}
+
+.tool-button .undo-icon {
+  margin-right: 0;
+}
+
+/* The button's forced text color (ButtonText, or GrayText when disabled) paints the icon. */
+@media (forced-colors: active) {
+  .undo-icon {
+    forced-color-adjust: none;
   }
 }
 

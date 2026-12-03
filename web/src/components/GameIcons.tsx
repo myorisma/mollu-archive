@@ -146,3 +146,14 @@ export function RoleName({ role }: { role: Student['role'] }) {
     />
   );
 }
+
+/**
+ * The undo icon before the words of an undo button (direction.md 27 "Undo icon"): a mask in the
+ * text color, so it follows the button in light, dark and forced colors. Decorative; the button's
+ * name stays its words. Nothing without the picture, and the button shows the words alone.
+ */
+export function UndoIcon() {
+  const url = usePicture(useIcons()?.common?.undo);
+  if (!url) return null;
+  return <span className="undo-icon" style={maskStyle(url)} aria-hidden="true" />;
+}

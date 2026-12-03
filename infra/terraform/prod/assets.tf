@@ -1,6 +1,6 @@
 # Asset CDN: one private bucket for every kind of asset, served at assets.<domain>. Kinds are split
 # by key prefix (students/icon/, students/collection/, students/portrait/, ui/terrain/, ui/type/,
-# ui/class/, bosses/banner/), and only the prefixes the screen uses are served
+# ui/class/, ui/sprite/, bosses/banner/), and only the prefixes the screen uses are served
 # (local.asset_served_prefixes). Every key carries a content hash and is never rewritten, so objects
 # are cached for a year.
 #
@@ -42,9 +42,11 @@ locals {
   ]
 
   # Prefixes the server may only read and list (iam.tf): a person uploads these from a local
-  # folder, and the server only records what it finds (fill-class-images, fill-boss-banners).
+  # folder, and the server only records what it finds (fill-class-images, fill-ui-sprites,
+  # fill-boss-banners).
   asset_read_only_prefixes = [
     "ui/class/",
+    "ui/sprite/",
     "bosses/banner/",
   ]
 
@@ -58,6 +60,7 @@ locals {
     "ui/terrain/",
     "ui/type/",
     "ui/class/",
+    "ui/sprite/",
     "bosses/banner/",
     "errors/",
   ]
@@ -184,7 +187,7 @@ data "aws_cloudfront_cache_policy" "caching_optimized" {
 #   and scripts ignore the header: the asset alarms in monitoring.tf watch for that. Without a
 #   domain the app loads assets from the *.cloudfront.net name, another site, which it would block.
 # - CORS for the site's own origin only (GET, HEAD, no credentials). The UI pictures (ui/terrain/,
-#   ui/type/, ui/class/) are CSS masks, and browsers fetch mask-image in CORS mode: without
+#   ui/type/, ui/class/, ui/sprite/) are CSS masks, and browsers fetch mask-image in CORS mode: without
 #   Access-Control-Allow-Origin they draw nothing. CloudFront adds the header at the edge, after
 #   the cache, to an answer whose request has a matching Origin. So the cached object holds no
 #   origin's header and the cache key stays the path; origin_override wins over S3 (it sends none).

@@ -2,7 +2,9 @@ package mollu.archive.basedata
 
 import mollu.archive.assets.AssetKeys
 import mollu.archive.assets.AssetPrefixes
+import mollu.archive.assets.SpriteImage
 import mollu.archive.assets.TestPng
+import mollu.archive.assets.UiIconKind
 import mollu.archive.basedata.images.ImageFormat
 import mollu.archive.basedata.images.StudentIconFailureReason
 import org.junit.jupiter.api.Test
@@ -15,6 +17,7 @@ class IconCommandsTest {
     @Test
     fun `fill-class-images is a command and the icon copy keeps the worse exit code`() {
         assertEquals(BaseDataCommand.FILL_CLASS_IMAGES, BaseDataCli.parse(arrayOf("fill-class-images")))
+        assertEquals(BaseDataCommand.FILL_UI_SPRITES, BaseDataCli.parse(arrayOf("fill-ui-sprites")))
         assertEquals(0, BaseDataCli.worse(0, 0))
         assertEquals(2, BaseDataCli.worse(0, 2))
         assertEquals(2, BaseDataCli.worse(2, 0))
@@ -35,6 +38,29 @@ class IconCommandsTest {
         assertFalse(AssetKeys.isUiIconFile(AssetPrefixes.UI_TERRAIN, "street", "ui/terrain/_probe-0011"))
         assertTrue(AssetKeys.matchesContent(key, bytes))
         assertFalse(AssetKeys.matchesContent(key, TestPng.bytes(2)))
+    }
+
+    @Test
+    fun `a sprite code with dashes reads back whole, and a longer code does not match a shorter one`() {
+        val bytes = TestPng.bytes(4)
+        val key = AssetKeys.uiIcon(AssetPrefixes.UI_SPRITE, "card-weapon-star", bytes)
+
+        assertTrue(Regex("^ui/sprite/card-weapon-star-[0-9a-f]{12}\\.png$").matches(key), key)
+        assertTrue(AssetKeys.isValidKey(key))
+        assertTrue(AssetKeys.isUiIconFile(AssetPrefixes.UI_SPRITE, "card-weapon-star", key))
+        assertFalse(AssetKeys.isUiIconFile(AssetPrefixes.UI_SPRITE, "card-weapon", key))
+        assertFalse(AssetKeys.isUiIconFile(AssetPrefixes.UI_SPRITE, "weapon-star", key))
+        assertFalse(AssetKeys.isUiIconFile(AssetPrefixes.UI_CLASS, "card-weapon-star", key))
+        // Every sprite code fits the code column (16) and has its own picture hash.
+        assertTrue(SpriteImage.entries.all { it.code.length <= 16 && Regex("^[a-z-]+$").matches(it.code) })
+        assertEquals(
+            SpriteImage.entries.size,
+            SpriteImage.entries
+                .map { it.sha256 }
+                .toSet()
+                .size,
+        )
+        assertEquals(SpriteImage.entries.map { it.code }, UiIconKind.SPRITE.codes)
     }
 
     @Test

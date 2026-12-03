@@ -33,6 +33,13 @@ object AssetPrefixes {
     const val UI_CLASS = "ui/class/"
 
     /**
+     * The game UI pictures of the formation card and the undo buttons (spec 11.1, direction.md 27).
+     * PNG. Written only by the upload a person runs ([ClassImageUpload] with the sprite kind); the
+     * server role may only read and list it (Terraform's `local.asset_read_only_prefixes`).
+     */
+    const val UI_SPRITE = "ui/sprite/"
+
+    /**
      * The boss banners (step 11e, spec 11.1). PNG. Written only by the upload a person runs
      * ([BossBannerUpload]); the server role may only read and list it (Terraform's
      * `local.asset_read_only_prefixes`).
@@ -52,6 +59,7 @@ object AssetPrefixes {
             UI_TERRAIN to setOf("image/png"),
             UI_TYPE to setOf("image/png"),
             UI_CLASS to setOf("image/png"),
+            UI_SPRITE to setOf("image/png"),
             BOSS_BANNER to setOf("image/png"),
         )
 

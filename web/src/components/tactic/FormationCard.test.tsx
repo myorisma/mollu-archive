@@ -1,7 +1,16 @@
-import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Icons, MemberSpec } from '../../api';
 import { TacticNames } from '../../tactic/names';
-import { FormationCard, FormMark, pickText, shownStar, starsText } from './FormationCard';
+import { IconsGiven } from '../GameIcons';
+import {
+  digitCell,
+  FormationCard,
+  FormMark,
+  pickText,
+  shownStar,
+  starsText,
+} from './FormationCard';
 
 afterEach(() => {
   cleanup();
@@ -114,5 +123,188 @@ describe('FormationCard', () => {
     expect(screen.queryByRole('button')).toBeNull();
     expect(screen.getByRole('img', { name: '조력자' })).toBeTruthy();
     expect(screen.getByText(', 폼 2번').className).toBe('visually-hidden');
+  });
+});
+
+// The game UI pictures of direction.md 27. jsdom loads no image, so a stand-in Image keeps each one
+// the card asks for; failing it is what a browser does for a file that is gone.
+describe('the card pictures', () => {
+  let loaded: { src: string; crossOrigin: string | null; onerror: (() => void) | null }[] = [];
+
+  class FakeImage {
+    onerror: (() => void) | null = null;
+    crossOrigin: string | null = null;
+    src = '';
+    constructor() {
+      loaded.push(this);
+    }
+  }
+
+  beforeEach(() => {
+    loaded = [];
+    vi.stubGlobal('Image', FakeImage);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const NONE: Icons = {
+    terrain: { street: null, outdoor: null, indoor: null },
+    type: { attack: null, defense: null },
+    role: { striker: null, special: null },
+    spec: { star: null, weaponStar: null },
+    startSkill: { button: null, frameHand: null, frameNext: null },
+    tacticRole: { dealer: null, tanker: null, healer: null, supporter: null, vehicle: null },
+    card: { roleTab: null, assist: null, digits: null },
+    common: { undo: null },
+  };
+
+  const ALL: Icons = {
+    ...NONE,
+    spec: { star: '/images/s/star.png', weaponStar: '/images/s/weapon-star.png' },
+    tacticRole: {
+      dealer: '/images/s/dealer.png',
+      tanker: '/images/s/tanker.png',
+      healer: '/images/s/healer.png',
+      supporter: '/images/s/supporter.png',
+      vehicle: '/images/s/vehicle.png',
+    },
+    card: {
+      roleTab: '/images/s/role-tab.png',
+      assist: '/images/s/assist.png',
+      digits: '/images/s/digits.png',
+    },
+  };
+
+  function card(icons: Icons, spec: MemberSpec, read = true) {
+    return render(
+      <IconsGiven icons={icons}>
+        <FormationCard
+          student={STUDENT}
+          spec={spec}
+          assist
+          pick={null}
+          press={
+            read ? undefined : { label: '시험호시노 빼기', focusKey: 'k', onPress: () => undefined }
+          }
+        />
+      </IconsGiven>,
+    );
+  }
+
+  const maskOf = (element: Element | null) =>
+    (element as HTMLElement | null)?.style.getPropertyValue('--icon');
+
+  function fail(url: string) {
+    act(() => {
+      for (const image of loaded) if (image.src === url) image.onerror?.();
+    });
+  }
+
+  it('cuts one digit from the sheet: columns by 25%, the second row for 5 to 9', () => {
+    expect(digitCell(0)).toEqual({ x: '0%', y: '0%' });
+    expect(digitCell(4)).toEqual({ x: '100%', y: '0%' });
+    expect(digitCell(5)).toEqual({ x: '0%', y: '100%' });
+    expect(digitCell(7)).toEqual({ x: '50%', y: '100%' });
+    expect(digitCell(9)).toEqual({ x: '100%', y: '100%' });
+    expect(digitCell(10)).toBeNull();
+    expect(digitCell(-1)).toBeNull();
+    expect(digitCell(2.5)).toBeNull();
+  });
+
+  it('draws the sky star and the digit sprite for a unique weapon grade, the value hidden', () => {
+    const { container } = card(ALL, SPEC);
+
+    const star = container.querySelector('.fcard-star');
+    expect(star?.className).toBe('fcard-star is-weapon is-sprite');
+    expect(maskOf(star)).toBe('url("/images/s/weapon-star.png")');
+    expect(container.querySelector('.fcard-stars')?.className).toBe('fcard-stars has-sprite');
+    const glyph = container.querySelector<HTMLElement>('.fcard-digit-glyph');
+    expect(maskOf(glyph)).toBe('url("/images/s/digits.png")');
+    expect(glyph?.style.getPropertyValue('--digit-x')).toBe('50%');
+    expect(glyph?.style.getPropertyValue('--digit-y')).toBe('0%');
+    expect(container.querySelector('.fcard-digit')).toBeNull();
+    expect(container.querySelector('.fcard-digit-img .visually-hidden')?.textContent).toBe('2');
+  });
+
+  it('draws the gold star for a star grade, and the second row for 5', () => {
+    const { container } = card(ALL, { star: 5 });
+
+    expect(maskOf(container.querySelector('.fcard-star.is-star.is-sprite'))).toBe(
+      'url("/images/s/star.png")',
+    );
+    const glyph = container.querySelector<HTMLElement>('.fcard-digit-glyph');
+    expect(glyph?.style.getPropertyValue('--digit-x')).toBe('0%');
+    expect(glyph?.style.getPropertyValue('--digit-y')).toBe('100%');
+  });
+
+  it('draws the role tab and icon, with the letters only as hidden text', () => {
+    const { container } = card(ALL, SPEC);
+
+    const role = container.querySelector('.fcard-role');
+    expect(role?.className).toBe('fcard-role has-tab has-icon');
+    expect(maskOf(role)).toBe('url("/images/s/role-tab.png")');
+    expect(maskOf(role?.querySelector('.fcard-role-icon') ?? null)).toBe(
+      'url("/images/s/tanker.png")',
+    );
+    expect(role?.querySelector('.visually-hidden')?.textContent).toBe('탱');
+    expect(role?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('draws the assist sprite in place of the "A" box, named on the read screen', () => {
+    card(ALL, SPEC);
+
+    const badge = screen.getByRole('img', { name: '조력자' });
+    expect(badge.className).toBe('fcard-assist is-sprite');
+    expect(maskOf(badge)).toBe('url("/images/s/assist.png")');
+    expect(badge.textContent).toBe('');
+
+    cleanup();
+    const editor = card(ALL, SPEC, false);
+    const hidden = editor.container.querySelector('.fcard-assist');
+    expect(hidden?.className).toBe('fcard-assist is-sprite');
+    expect(hidden?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('keeps the CSS star, the text digit, the white box with letters and the "A" box when null', () => {
+    const { container } = card(NONE, SPEC);
+
+    expect(digits(container)).toEqual([['fcard-star is-weapon', '2']]);
+    expect(container.querySelector('.fcard-stars')?.className).toBe('fcard-stars');
+    expect(container.querySelector('.fcard-digit-img')).toBeNull();
+    const role = container.querySelector('.fcard-role');
+    expect(role?.className).toBe('fcard-role');
+    expect(role?.textContent).toBe('탱');
+    expect(role?.querySelector('.fcard-role-icon')).toBeNull();
+    const badge = screen.getByRole('img', { name: '조력자' });
+    expect(badge.className).toBe('fcard-assist');
+    expect(badge.textContent).toBe('A');
+  });
+
+  it('falls back part by part when a picture fails to load', () => {
+    const { container } = card(ALL, SPEC);
+
+    fail('/images/s/digits.png');
+    expect(container.querySelector('.fcard-digit')?.textContent).toBe('2');
+    expect(container.querySelector('.fcard-star')?.className).toBe(
+      'fcard-star is-weapon is-sprite',
+    );
+
+    fail('/images/s/weapon-star.png');
+    expect(digits(container)).toEqual([['fcard-star is-weapon', '2']]);
+
+    fail('/images/s/tanker.png');
+    const role = container.querySelector('.fcard-role');
+    expect(role?.className).toBe('fcard-role has-tab');
+    expect(role?.textContent).toBe('탱');
+
+    fail('/images/s/role-tab.png');
+    expect(container.querySelector('.fcard-role')?.className).toBe('fcard-role');
+
+    fail('/images/s/assist.png');
+    expect(screen.getByRole('img', { name: '조력자' }).textContent).toBe('A');
+    // Each picture is checked in CORS mode, as the mask asks for it.
+    expect(loaded.every((image) => image.crossOrigin === 'anonymous')).toBe(true);
   });
 });

@@ -380,6 +380,11 @@ export interface components {
              */
             kind: "boss";
         };
+        CardIcons: {
+            assist?: string | null;
+            digits?: string | null;
+            roleTab?: string | null;
+        };
         CardStep: {
             blocks: components["schemas"]["Block"][];
             id: string;
@@ -394,6 +399,9 @@ export interface components {
         ChangeVisibilityRequest: {
             /** @enum {string} */
             visibility: "private" | "link" | "public";
+        };
+        CommonIcons: {
+            undo?: string | null;
         };
         CopyBlock: {
             id: string;
@@ -511,9 +519,12 @@ export interface components {
             migrationVersion?: string | null;
         };
         IconsResponse: {
+            card: components["schemas"]["CardIcons"];
+            common: components["schemas"]["CommonIcons"];
             role: components["schemas"]["RoleIcons"];
             spec: components["schemas"]["SpecIcons"];
             startSkill: components["schemas"]["StartSkillIcons"];
+            tacticRole: components["schemas"]["TacticRoleIcons"];
             terrain: components["schemas"]["TerrainIcons"];
             type: components["schemas"]["TypeIcons"];
         };
@@ -924,6 +935,13 @@ export interface components {
             updatedAt: string;
             /** @enum {string} */
             visibility: "private" | "link" | "public";
+        };
+        TacticRoleIcons: {
+            dealer?: string | null;
+            healer?: string | null;
+            supporter?: string | null;
+            tanker?: string | null;
+            vehicle?: string | null;
         };
         TacticSeason: {
             globalDisplay?: string | null;
