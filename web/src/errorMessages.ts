@@ -29,7 +29,10 @@ const MESSAGES: Record<ErrorCode, string> = {
   // The passkeys' (spec 8): the login refused the passkey, or the one to delete is gone.
   passkeyNotAccepted:
     '이 패스키로는 로그인할 수 없어요. 구글이나 디스코드로 로그인한 뒤 내 정보에서 다시 등록하세요.',
-  passkeyNotFound: '이미 지운 패스키예요.',
+  passkeyNotFound: '이미 지운 패스키입니다.',
+  // A name the registration refused (PasskeyLabelFilter): the field's own rule, sent around it.
+  invalidPasskeyLabel:
+    '쓸 수 없는 패스키 이름입니다. 앞뒤 공백을 뺀 1~40자로, 줄 바꿈 같은 제어 문자 없이 적어 주세요.',
 };
 
 function isErrorCode(code: string): code is ErrorCode {

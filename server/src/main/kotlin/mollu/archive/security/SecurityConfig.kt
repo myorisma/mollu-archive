@@ -15,6 +15,7 @@ import org.springframework.security.config.annotation.web.invoke
 import org.springframework.security.core.userdetails.UserDetailsService
 import org.springframework.security.oauth2.client.registration.InMemoryClientRegistrationRepository
 import org.springframework.security.web.SecurityFilterChain
+import org.springframework.security.web.access.intercept.AuthorizationFilter
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler
 import org.springframework.security.web.context.SecurityContextHolderFilter
 import org.springframework.security.web.context.SecurityContextRepository
@@ -33,8 +34,11 @@ import org.springframework.session.jdbc.PostgreSqlJdbcIndexedSessionRepositoryCu
  * holds no data, the API guards it. Every 401 and 403 of the filters is problem+json with a `code`
  * ([SecurityProblems]).
  *
- * An anonymous visit never makes a session (spec 10, step 5, caution 5): there is no saved request
- * before a 401, and the CSRF token lives in a cookie, not in the session.
+ * Looking around never makes a session (spec 10, step 5, caution 5): there is no saved request
+ * before a 401, and the CSRF token lives in a cookie, not in the session. Starting a sign-in does:
+ * the provider start keeps its authorization request and return address there, and the passkey
+ * start (`POST /webauthn/authenticate/options`) keeps its request options, whose one-time challenge
+ * `POST /login/webauthn` must find again on the server. The framework's only store for them is the session.
  *
  * Google and Discord sign-in are each on when their client is set ([SignInProviders]); without
  * them the app starts with everything else. A provider's own login never reaches the session; the
@@ -206,6 +210,10 @@ class SecurityConfig {
                     },
                 )
         }
+        // The passkey's name, before the registration stores it (PasskeyLabelFilter). The framework
+        // adds its registration filter after the rules as well, but while the chain is built, so
+        // this one, added first, runs first: after the member check, before the registration.
+        http.addFilterAfter(PasskeyLabelFilter(), AuthorizationFilter::class.java)
         return http.build()
     }
 

@@ -91,7 +91,7 @@ type Problem = components['schemas']['ProblemDetail'] & {
  * filters' three (`SecurityProblems`), the account API's (`AccountError`), the tactic read's
  * `tacticNotFound` (plan step 7, section 3.3), and the tactic writes' and the tactic list's
  * (`TacticErrors`, plan step 8, section 4.5), with step 11's `invalidFilter` of the public list and
- * `tacticHidden` of the fork (plan step 11, sections 4 and 6.1), and the passkeys' two (spec 8).
+ * `tacticHidden` of the fork (plan step 11, sections 4 and 6.1), and the passkeys' three (spec 8).
  */
 export type ErrorCode =
   | 'unauthenticated'
@@ -112,7 +112,8 @@ export type ErrorCode =
   | 'invalidFilter'
   | 'tacticHidden'
   | 'passkeyNotAccepted'
-  | 'passkeyNotFound';
+  | 'passkeyNotFound'
+  | 'invalidPasskeyLabel';
 
 /** What a tactic write's refusal carries beside its code (TacticProblem). */
 export type TacticRefusal = {

@@ -23,6 +23,7 @@ const CODES: Record<ErrorCode, true> = {
   tacticHidden: true,
   passkeyNotAccepted: true,
   passkeyNotFound: true,
+  invalidPasskeyLabel: true,
 };
 const codes = Object.keys(CODES) as ErrorCode[];
 

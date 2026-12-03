@@ -20,6 +20,7 @@ import mollu.archive.security.GoogleLoginFlowTest.Companion.MEMBER_LOGIN_ATTRIBU
 import mollu.archive.security.GoogleLoginFlowTest.Companion.PENDING_ATTRIBUTES
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import tools.jackson.databind.json.JsonMapper
 import java.util.Base64
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -64,6 +65,18 @@ class PasskeyLoginTest : GoogleLoginTest() {
         label: String,
         expectName: String? = null,
     ): String {
+        val (registered, id) = sendRegistration(browser, device, label, expectName)
+        assertEquals(200, registered.status, registered.toString())
+        return id
+    }
+
+    /** The registration's two requests, with [label] as the name. Returns the answer and the credential id. */
+    private fun sendRegistration(
+        browser: TestBrowser,
+        device: ClientPlatform,
+        label: String,
+        expectName: String? = null,
+    ): Pair<Reply, String> {
         val reply = browser.send("POST", "/webauthn/register/options")
         assertEquals(200, reply.status, reply.toString())
         val o = reply.json
@@ -100,10 +113,10 @@ class PasskeyLoginTest : GoogleLoginTest() {
             """{"publicKey":{"credential":{"id":"$id","rawId":"$id","type":"public-key",""" +
                 """"response":{"attestationObject":"${encode(credential.response!!.attestationObject)}",""" +
                 """"clientDataJSON":"${encode(credential.response!!.clientDataJSON)}","transports":["internal"]},""" +
-                """"clientExtensionResults":{},"authenticatorAttachment":"platform"},"label":"$label"}}"""
-        val registered = browser.send("POST", "/webauthn/register", body)
-        assertEquals(200, registered.status, registered.toString())
-        return id
+                """"clientExtensionResults":{},"authenticatorAttachment":"platform"},"label":${json.writeValueAsString(
+                    label,
+                )}}}"""
+        return browser.send("POST", "/webauthn/register", body) to id
     }
 
     /** What the login popup's "패스키로 로그인" does: no user name anywhere. */
@@ -134,6 +147,8 @@ class PasskeyLoginTest : GoogleLoginTest() {
                 """"clientExtensionResults":{},"authenticatorAttachment":"platform"}"""
         return browser.send("POST", "/login/webauthn", body)
     }
+
+    private val json: JsonMapper = JsonMapper.builder().build()
 
     private fun credentialCount(): Int = dsl.fetchCount(dsl.selectFrom("user_credentials"))
 
@@ -250,6 +265,82 @@ class PasskeyLoginTest : GoogleLoginTest() {
         val login = logIn(browser(), device)
         assertEquals(401, login.status, login.toString())
         assertEquals(PasskeyLoginFailureHandler.CODE, login.json.get("code").asString())
+    }
+
+    @Test
+    fun `the passkey name follows the screen's rule, and the server stores it trimmed`() {
+        val (owner, _) = member("labels")
+        val refused =
+            listOf(
+                "",
+                "   ",
+                "가".repeat(41),
+                "a".repeat(100_000),
+                "줄\n바꿈",
+                "탭\t이름",
+                "널\u0000",
+                "\u007f",
+            )
+        refused.forEach { label ->
+            val (reply, _) = sendRegistration(owner, device(), label)
+            assertEquals(400, reply.status, "${label.take(20)}: $reply")
+            assertEquals("application/problem+json", reply.headers.firstValue("Content-Type").orElse(null))
+            assertEquals(PasskeyLabelFilter.CODE, reply.json.get("code").asString())
+        }
+        assertEquals(0, credentialCount())
+
+        // A missing name is refused as well; a body the framework cannot read is its own 400.
+        val noLabel = owner.send("POST", "/webauthn/register", """{"publicKey":{"credential":{}}}""")
+        assertEquals(400, noLabel.status, noLabel.toString())
+        assertEquals(PasskeyLabelFilter.CODE, noLabel.json.get("code").asString())
+        assertEquals(400, owner.send("POST", "/webauthn/register", "not json").status)
+        // Without the CSRF token the token check answers first.
+        val noToken = owner.send("POST", "/webauthn/register", """{"publicKey":{"label":""}}""", csrf = false)
+        assertEquals(403, noToken.status, noToken.toString())
+        assertEquals(SecurityProblems.CSRF, noToken.json.get("code").asString())
+
+        // 40 characters fit, counted as the screen counts them; the ends' white space is dropped.
+        register(owner, device(), "가".repeat(40))
+        register(owner, device(), "  내 노트북  ")
+        val list = owner.get("/api/v1/me/passkeys").json
+        val labels = (0 until list.size()).map { list.get(it).get("label").asString() }
+        assertEquals(listOf("가".repeat(40), "내 노트북"), labels)
+    }
+
+    @Test
+    fun `a passkey whose member is gone signs nobody in`() {
+        val (owner, ownerId) = member("gone")
+        val device = device()
+        register(owner, device, "남은 패스키")
+        dsl.execute("delete from users where id = ?", ownerId)
+        // V23 has no key to users, so the passkey stays behind.
+        assertEquals(1, credentialCount())
+
+        val fresh = browser()
+        val login = logIn(fresh, device)
+        assertEquals(401, login.status, login.toString())
+        assertEquals(PasskeyLoginFailureHandler.CODE, login.json.get("code").asString())
+        assertNull(sessionOf(fresh)?.second)
+        assertEquals(401, fresh.get("/api/v1/me").status)
+    }
+
+    @Test
+    fun `a member on older terms with no social login left is not signed in either`() {
+        // The success handler's "no member" branch: the passkey checks out and the member row is
+        // there, but there is no social login to agree again with.
+        val (owner, ownerId) = member("no-identity")
+        val device = device()
+        register(owner, device, "기기")
+        dsl.execute("delete from user_identities where user_id = ?", ownerId)
+        clock.termsVersionOverride = 2
+
+        val fresh = browser()
+        val login = logIn(fresh, device)
+        assertEquals(401, login.status, login.toString())
+        assertEquals(PasskeyLoginFailureHandler.CODE, login.json.get("code").asString())
+        assertTrue(sessionAttributesOf(fresh).intersect(MEMBER_LOGIN_ATTRIBUTES + PENDING_ATTRIBUTES).isEmpty())
+        assertNull(pendingOf(fresh))
+        assertEquals(401, fresh.get("/api/v1/me").status)
     }
 
     @Test
