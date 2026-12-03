@@ -82,6 +82,30 @@ test('퍼펙트 적용 fills and shuts a row, is saved, and is shown in the prev
   }
   await expect(shutStar).toHaveValue('w4');
   await expect(shutStar).toBeFocused();
+  if (process.env.MOLLU_SCREENSHOTS) {
+    // The shut row and the 시작 체력 fields, for the review by eye.
+    const growth = page.locator('.party-panel:not([hidden]) .growth');
+    const hpField = page.locator('.party-panel:not([hidden]) .start-hp-field');
+    await page.getByLabel('줄', { exact: true }).fill('111');
+    await page.getByLabel('만', { exact: true }).fill('1000');
+    await shutStar.focus();
+    for (const dark of [false, true]) {
+      await page.evaluate((on) => {
+        if (on) document.documentElement.setAttribute('data-theme', 'dark');
+        else document.documentElement.removeAttribute('data-theme');
+      }, dark);
+      for (const width of [1280, 390]) {
+        await page.setViewportSize({ width, height: 900 });
+        const name = `${testInfo.project.name}-${dark ? 'dark' : 'light'}`;
+        await growth.screenshot({ path: testInfo.outputPath(`${name}-growth-shut-${width}.png`) });
+        await hpField.screenshot({ path: testInfo.outputPath(`${name}-start-hp-${width}.png`) });
+      }
+    }
+    await page.evaluate(() => document.documentElement.removeAttribute('data-theme'));
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.getByLabel('줄', { exact: true }).fill('');
+    await page.getByLabel('만', { exact: true }).fill('');
+  }
   await expect(cell(page, '학생10001 레벨 1~90')).toHaveValue('90');
   await expect(cell(page, '학생10001 레벨 1~90')).toHaveAttribute('aria-disabled', 'true');
   await expect(cell(page, '학생10001 애용품 티어 1~2')).toHaveValue('2');
