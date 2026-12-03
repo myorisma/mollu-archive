@@ -76,6 +76,8 @@ class PasskeyLoginTest : GoogleLoginTest() {
         device: ClientPlatform,
         label: String,
         expectName: String? = null,
+        path: String = "/webauthn/register",
+        contentType: String = "application/json",
     ): Pair<Reply, String> {
         val reply = browser.send("POST", "/webauthn/register/options")
         assertEquals(200, reply.status, reply.toString())
@@ -116,7 +118,7 @@ class PasskeyLoginTest : GoogleLoginTest() {
                 """"clientExtensionResults":{},"authenticatorAttachment":"platform"},"label":${json.writeValueAsString(
                     label,
                 )}}}"""
-        return browser.send("POST", "/webauthn/register", body) to id
+        return browser.send("POST", path, body, contentType = contentType) to id
     }
 
     /** What the login popup's "패스키로 로그인" does: no user name anywhere. */
@@ -305,6 +307,40 @@ class PasskeyLoginTest : GoogleLoginTest() {
         val list = owner.get("/api/v1/me/passkeys").json
         val labels = (0 until list.size()).map { list.get(it).get("label").asString() }
         assertEquals(listOf("가".repeat(40), "내 노트북"), labels)
+    }
+
+    @Test
+    fun `the name is checked on the registration's encoded path too`() {
+        val (owner, _) = member("encoded-path")
+        listOf("가".repeat(41), "a".repeat(2000)).forEach { label ->
+            val (reply, _) = sendRegistration(owner, device(), label, path = "/webauthn/regist%65r")
+            assertEquals(400, reply.status, reply.toString())
+            assertEquals(PasskeyLabelFilter.CODE, reply.json.get("code").asString())
+        }
+        assertEquals(0, credentialCount())
+        // A good name on the same address is the framework's registration, as before.
+        register(owner, device(), "기기")
+        assertEquals(1, credentialCount())
+    }
+
+    @Test
+    fun `the framework reads the name that was checked, whatever charset the request names`() {
+        val (owner, _) = member("charset")
+        val latin1 = "application/json;charset=ISO-8859-1"
+        // UTF-8 bytes under a Latin-1 header: a C1 control character is refused.
+        val (c1, _) = sendRegistration(owner, device(), "이름\u0085", contentType = latin1)
+        assertEquals(400, c1.status, c1.toString())
+        assertEquals(PasskeyLabelFilter.CODE, c1.json.get("code").asString())
+        val (long, _) = sendRegistration(owner, device(), "가".repeat(41), contentType = latin1)
+        assertEquals(400, long.status, long.toString())
+        assertEquals(0, credentialCount())
+
+        // 40 Korean characters stay 40: the framework reads them as UTF-8, as they were checked.
+        val (fits, _) = sendRegistration(owner, device(), "가".repeat(40), contentType = latin1)
+        assertEquals(200, fits.status, fits.toString())
+        val list = owner.get("/api/v1/me/passkeys").json
+        assertEquals(1, list.size())
+        assertEquals("가".repeat(40), list.get(0).get("label").asString())
     }
 
     @Test

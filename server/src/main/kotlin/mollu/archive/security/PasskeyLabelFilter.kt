@@ -6,8 +6,11 @@ import jakarta.servlet.ServletInputStream
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletRequestWrapper
 import jakarta.servlet.http.HttpServletResponse
+import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpMethod
 import org.springframework.http.HttpStatus
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher
+import org.springframework.security.web.util.matcher.RequestMatcher
 import org.springframework.web.filter.OncePerRequestFilter
 import tools.jackson.core.JacksonException
 import tools.jackson.databind.json.JsonMapper
@@ -15,6 +18,8 @@ import tools.jackson.databind.node.ObjectNode
 import java.io.BufferedReader
 import java.io.ByteArrayInputStream
 import java.io.InputStreamReader
+import java.util.Collections
+import java.util.Enumeration
 
 /**
  * The passkey's name (spec 8), checked before the framework's `POST /webauthn/register` stores it:
@@ -22,13 +27,23 @@ import java.io.InputStreamReader
  * space at both ends dropped, then 1 to [MAX_LENGTH] characters, and no control character. A name
  * that breaks it is 400 problem+json [CODE]; a good one goes on trimmed.
  *
- * A body that is not a JSON object with a `publicKey` object goes on as it is: the framework
- * refuses it with its own 400. It runs after the CSRF filter and the rules, so a request without the
- * token is still 403 `csrf`, and a visitor's is still turned away first. Not a `@Component`: Boot would register it a second time as a servlet filter.
+ * The framework must read exactly what was checked:
+ *
+ * - the request is matched as the rules and the registration filter match it (the decoded path),
+ *   so `/webauthn/regist%65r` is checked too;
+ * - the body goes on as UTF-8 JSON, and the request says so (`Content-Type`, the character
+ *   encoding, the length), whatever charset the sender named: the framework's converter follows the
+ *   header's charset, and would otherwise read other characters than the ones checked here.
+ *
+ * A body that is not a JSON object with a `publicKey` object goes on as it is, now said to be UTF-8:
+ * the framework refuses it with its own 400. It runs after the CSRF filter and the rules, so a
+ * request without the token is still 403 `csrf`, and a visitor's is still turned away first. Not a
+ * `@Component`: Boot would register it a second time as a servlet filter.
  */
 class PasskeyLabelFilter : OncePerRequestFilter() {
-    override fun shouldNotFilter(request: HttpServletRequest): Boolean =
-        request.method != HttpMethod.POST.name() || request.requestURI.removePrefix(request.contextPath) != PATH
+    private val registration: RequestMatcher = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, PATH)
+
+    override fun shouldNotFilter(request: HttpServletRequest): Boolean = !registration.matches(request)
 
     override fun doFilterInternal(
         request: HttpServletRequest,
@@ -44,7 +59,7 @@ class PasskeyLabelFilter : OncePerRequestFilter() {
             }
         val publicKey = tree?.get("publicKey") as? ObjectNode
         if (publicKey == null) {
-            filterChain.doFilter(CachedBodyRequest(request, body), response)
+            filterChain.doFilter(Utf8JsonRequest(request, body), response)
             return
         }
         val label =
@@ -58,17 +73,51 @@ class PasskeyLabelFilter : OncePerRequestFilter() {
             return
         }
         publicKey.put("label", label)
-        filterChain.doFilter(CachedBodyRequest(request, json.writeValueAsBytes(tree)), response)
+        filterChain.doFilter(Utf8JsonRequest(request, json.writeValueAsBytes(tree)), response)
     }
 
-    /** The body read once, handed on to the framework's filter. */
-    private class CachedBodyRequest(
+    /** The body read once, handed on to the framework's filter as UTF-8 JSON. */
+    private class Utf8JsonRequest(
         request: HttpServletRequest,
         private val body: ByteArray,
     ) : HttpServletRequestWrapper(request) {
+        override fun getContentType(): String = CONTENT_TYPE
+
+        override fun getCharacterEncoding(): String = Charsets.UTF_8.name()
+
+        override fun setCharacterEncoding(encoding: String?) = Unit
+
         override fun getContentLength(): Int = body.size
 
         override fun getContentLengthLong(): Long = body.size.toLong()
+
+        override fun getHeader(name: String): String? =
+            when {
+                name.equals(HttpHeaders.CONTENT_TYPE, ignoreCase = true) -> CONTENT_TYPE
+                name.equals(HttpHeaders.CONTENT_LENGTH, ignoreCase = true) -> body.size.toString()
+                else -> super.getHeader(name)
+            }
+
+        override fun getHeaders(name: String): Enumeration<String> =
+            when {
+                name.equals(HttpHeaders.CONTENT_TYPE, ignoreCase = true) ||
+                    name.equals(HttpHeaders.CONTENT_LENGTH, ignoreCase = true) -> {
+                    Collections.enumeration(listOf(getHeader(name)))
+                }
+
+                else -> {
+                    super.getHeaders(name)
+                }
+            }
+
+        override fun getHeaderNames(): Enumeration<String> {
+            val names =
+                Collections.list(super.getHeaderNames()).filterNot {
+                    it.equals(HttpHeaders.CONTENT_TYPE, ignoreCase = true) ||
+                        it.equals(HttpHeaders.CONTENT_LENGTH, ignoreCase = true)
+                }
+            return Collections.enumeration(names + listOf(HttpHeaders.CONTENT_TYPE, HttpHeaders.CONTENT_LENGTH))
+        }
 
         override fun getInputStream(): ServletInputStream {
             val bytes = ByteArrayInputStream(body)
@@ -90,6 +139,10 @@ class PasskeyLabelFilter : OncePerRequestFilter() {
         }
 
         override fun getReader(): BufferedReader = BufferedReader(InputStreamReader(inputStream, Charsets.UTF_8))
+
+        private companion object {
+            const val CONTENT_TYPE = "application/json;charset=UTF-8"
+        }
     }
 
     companion object {
