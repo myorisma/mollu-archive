@@ -30,6 +30,7 @@ import {
 import { timingText } from '../../tactic/format';
 import { TACTIC_LIMITS } from '../../tactic/limits';
 import type { TacticNames } from '../../tactic/names';
+import { objectOf } from '../../tactic/particles';
 import { BlockList } from '../tactic/BlockList';
 import { type CardDrag, cardItem, TacticCard, TimingButton } from '../tactic/TacticCard';
 import { CopyWarning } from './CopyWarning';
@@ -44,14 +45,6 @@ export const stepFocus = (id: string) => `step-${id}`;
 const blockFocus = (id: string) => `block-${id}`;
 const handleFocus = (id: string) => `drag-${id}`;
 const ADD_CARD = 'add-card';
-
-/** [word] with its object particle: "카드를", "구분선을". */
-export function withObject(word: string): string {
-  const last = word.charCodeAt(word.length - 1);
-  const hangul = last >= 0xac00 && last <= 0xd7a3;
-  const final = hangul && (last - 0xac00) % 28 !== 0;
-  return `${word}${final ? '을' : '를'}`;
-}
 
 /**
  * What a block is called in the tools and the announcements: "EX 시로코", "사본 시로코*테러",
@@ -192,7 +185,7 @@ export function StepsEditor({
       if (at < 0 || to < 0 || to >= steps.length) return;
       const what = steps[at].kind === 'card' ? '카드' : '구분선';
       edit((now) => moveStep(now, party, at, to));
-      announce(`${at + 1}번 ${withObject(what)} ${by < 0 ? '위로' : '아래로'} 옮겼습니다.`);
+      announce(`${at + 1}번 ${objectOf(what)} ${by < 0 ? '위로' : '아래로'} 옮겼습니다.`);
       focusLater(focusKey);
     },
     remove(stepId) {
@@ -204,7 +197,7 @@ export function StepsEditor({
       edit((now) => removeStep(now, party, step.id));
       onChoose(null);
       onChooseBlock(null);
-      announce(`${withObject(what)} 지웠습니다.`);
+      announce(`${objectOf(what)} 지웠습니다.`);
       focusLater(next ? stepFocus(next.id) : ADD_CARD);
     },
     open: (stepId) => onChoose(stepId),
@@ -506,7 +499,7 @@ const ARROWS = {
   right: 'M3 7h8M7.5 3.5 11 7l-3.5 3.5',
 };
 
-/** A 14px line arrow before a tool's words (direction.md 5.8 "도구 단추"). */
+/** A 14px line arrow before a tool's words (direction.md 5.8 "도구 버튼"). */
 export function Arrow({ direction }: { direction: keyof typeof ARROWS }) {
   return (
     <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" className="tool-icon">

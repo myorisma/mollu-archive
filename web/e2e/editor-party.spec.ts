@@ -197,6 +197,18 @@ test('the mode picks three, the row reorders by drag, and a press takes one out'
   const band = await board(page).locator('.skill-band').boundingBox();
   const square = await toggle.boundingBox();
   expect(band?.height).toBeCloseTo(square?.height ?? 0, 0);
+  // On a phone the tag and the label wrap to two lines and still fit the toggle, in both modes.
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const pressed of ['false', 'true']) {
+    if ((await toggle.getAttribute('aria-pressed')) !== pressed) await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', pressed);
+    const phoneBand = await board(page).locator('.skill-band').boundingBox();
+    const phoneSquare = await toggle.boundingBox();
+    expect(phoneBand?.height).toBeCloseTo(phoneSquare?.height ?? 0, 0);
+  }
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await page.setViewportSize({ width: 1280, height: 800 });
 
   const order = () =>
     skillNames(page).evaluateAll((cards) => cards.map((card) => card.getAttribute('aria-label')));

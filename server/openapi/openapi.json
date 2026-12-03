@@ -2203,12 +2203,15 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "title" : {
+            "type" : "string"
+          },
           "updatedAt" : {
             "type" : "string",
             "format" : "date-time"
           }
         },
-        "required" : [ "revision", "updatedAt" ]
+        "required" : [ "revision", "title", "updatedAt" ]
       },
       "SeasonArmorTypeResponse" : {
         "type" : "object",

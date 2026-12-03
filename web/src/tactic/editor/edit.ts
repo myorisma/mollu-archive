@@ -19,7 +19,7 @@ import type {
 } from '../../api';
 import { defaultPartyName } from '../format';
 import { TACTIC_LIMITS } from '../limits';
-import { perfectSpec, readSpec, type SpecPath } from '../spec';
+import { perfectSpec, readSpec, SPEC_PATHS, type SpecPath } from '../spec';
 
 // The editor's actions as pure functions over the content being edited (plan step 8, section 4.3).
 // Each takes a content and gives a new one; the one it was given is never changed, so the editor's
@@ -66,7 +66,7 @@ function updateParty(
 }
 
 /** [list] with the item at [from] moved to [to], or [list] itself when either is out of range. */
-function moved<T>(list: readonly T[], from: number, to: number): readonly T[] {
+export function moved<T>(list: readonly T[], from: number, to: number): readonly T[] {
   if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length) return list;
   const copy = [...list];
   const [item] = copy.splice(from, 1);
@@ -320,8 +320,8 @@ export function setSpecValues(
 }
 
 /**
- * A member's whole spec at once, or none for null: the growth table's one-row change, which
- * "퍼펙트" and its undo use (plan 3.4, 3.6). An empty spec is left out, as [setSpec] does.
+ * A member's whole spec at once, or none for null (plan 3.4, 3.6). An empty spec is left out, as
+ * [setSpec] does.
  */
 export function setMemberSpec(
   content: TacticContent,
@@ -355,6 +355,32 @@ export function setPerfect(
   });
 }
 
+/**
+ * Takes "퍼펙트 적용" back (its "되돌리기"): only the values it wrote go back to [before], and the
+ * mark goes. The values it does not write (인연, 능력 개방) stay as they are now, and so does one it
+ * wrote that has changed since. Equipment goes back from the last slot, so that no slot is written
+ * behind an empty one.
+ */
+export function undoPerfect(
+  content: TacticContent,
+  index: number,
+  slot: Slot,
+  before: MemberSpec | null,
+  hasUniqueItem: boolean,
+): TacticContent {
+  const top = perfectSpec(null, hasUniqueItem);
+  const written = SPEC_PATHS.filter((path) => readSpec(top, path) !== undefined).reverse();
+  return updateMember(content, index, slot, (member) => {
+    let spec = member.spec ?? {};
+    for (const path of written) {
+      if (readSpec(spec, path) !== readSpec(top, path)) continue;
+      spec = changedSpec(spec, path, readSpec(before, path) ?? null);
+    }
+    const unmarked = without(member, 'perfect');
+    return Object.keys(spec).length === 0 ? without(unmarked, 'spec') : { ...unmarked, spec };
+  });
+}
+
 /** The start order, no more than [TACTIC_LIMITS.START_SKILLS] (plan 3.4b). */
 export function setStartSkills(
   content: TacticContent,
@@ -368,9 +394,11 @@ export function setStartSkills(
 }
 
 /**
- * Puts [member] back in its slot with the start order [startSkills] it had: the undo of a removal
- * (plan 3.2b 되돌리기), spec values and all. A slot filled since stays as it is. The order keeps
- * only the students who are members then (spec 6.5-3).
+ * Puts [member] back in its slot: the undo of a removal (plan 3.2b 되돌리기), spec values and all.
+ * Only what the removal changed comes back: the member, and its start skill at its place in the
+ * order [startSkills] it left, before the first one that came after it and is still there. Other
+ * changes to the order since then stay. A slot filled since stays as it is, and a full order
+ * takes no more (spec 6.5-3).
  */
 export function restoreMember(
   content: TacticContent,
@@ -380,10 +408,18 @@ export function restoreMember(
 ): TacticContent {
   return updateParty(content, index, (party) => {
     if (party.members.some((each) => each.slot === member.slot)) return party;
+    const id = member.studentId;
+    const back = { ...party, members: bySlot([...party.members, member]) };
+    const was = startSkills.indexOf(id);
+    const order = party.startSkills;
+    if (was < 0 || order.includes(id) || order.length >= TACTIC_LIMITS.START_SKILLS) {
+      return startSkillsOfMembers(back);
+    }
+    const after = startSkills.slice(was + 1).find((each) => order.includes(each));
+    const at = after === undefined ? order.length : order.indexOf(after);
     return startSkillsOfMembers({
-      ...party,
-      members: bySlot([...party.members, member]),
-      startSkills: startSkills.slice(0, TACTIC_LIMITS.START_SKILLS),
+      ...back,
+      startSkills: [...order.slice(0, at), id, ...order.slice(at)],
     });
   });
 }

@@ -78,7 +78,9 @@ export const ROLE_LABELS: Record<Student['role'], string> = {
   special: '스페셜',
 };
 
-/** A season as the season list (`jp`, `global`) or a tactic's season tag (the two numbers) gives it. */
+/**
+ * A season as the season list (`jp`, `global`) or a tactic's season tag (the two numbers) gives it.
+ */
 export type SeasonNumbers =
   | Pick<TacticSeason, 'jpDisplay' | 'globalDisplay'>
   | Pick<Season, 'jp' | 'global'>;
@@ -156,7 +158,10 @@ export function seasonPickParts(season: Pick<Season, 'jp' | 'global'>): {
   return { number: seasonNumber(run.display), line: first ? `${first} · ${days}` : days };
 }
 
-/** The season with its boss, as the editor's season field and the read screen show it: "S91 (일본 S94) 비나". */
+/**
+ * The season with its boss, as the editor's season field and the read screen show it:
+ * "S91 (일본 S94) 비나".
+ */
 export function seasonBossLabel(season: SeasonNumbers, bossName: string | undefined): string {
   return bossName ? `${seasonLabel(season)} ${bossName}` : seasonLabel(season);
 }

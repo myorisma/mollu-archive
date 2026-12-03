@@ -62,7 +62,12 @@ data class CreateTacticResponse(
     val revision: Long,
 ) : TacticJsonBody
 
-/** The whole content again; a save never reads the stored draft and empties it. */
+/**
+ * The whole content again; a save never reads the stored draft and empties it. An empty or
+ * whitespace-only title is stored as "{boss name} 택틱" of the boss in this same body, and a save
+ * that changes the boss renames the old boss's temporary name to the new boss's (spec 8). Any
+ * other title is stored as sent. A draft is the screen's own and is kept as sent.
+ */
 data class SaveTacticRequest(
     /** The revision the screen read. Another one is a 409. */
     val revision: Long,
@@ -72,6 +77,12 @@ data class SaveTacticRequest(
 data class SaveTacticResponse(
     val revision: Long,
     val updatedAt: Instant,
+    /**
+     * The title as stored, so the screen can show what was saved: the one sent, or the temporary
+     * name "{boss name} 택틱" of this save's boss when the one sent was empty, only whitespace, or
+     * the old boss's temporary name in a save that changed the boss (spec 8).
+     */
+    val title: String,
 ) : TacticJsonBody
 
 /** The draft is the screen's to shape (step 9); the server keeps it as a JSON object. */

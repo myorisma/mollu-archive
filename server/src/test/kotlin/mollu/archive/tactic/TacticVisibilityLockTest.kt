@@ -43,14 +43,20 @@ class TacticVisibilityLockTest : TacticWrappedBeansTest() {
     }
 
     @Test
-    fun `a visibility change during a save that clears the title waits and is refused`() {
+    fun `a visibility change during a save that clears the title waits and sees the temporary name`() {
         val publicId = savedTactic()
 
         references.alongsideNextLookup { change(publicId, Visibility.PUBLIC) }
         save(publicId, 1, TacticSamples.content(title = ""))
 
-        assertRefusedAfterWaiting("/tactic/title")
-        assertPrivate(publicId, title = "")
+        // The save stored "{boss name} 택틱" (spec 8), so the change that waited for it may share.
+        val other = assertNotNull(references.other)
+        assertTrue(other.waited, "the visibility change did not wait for the save")
+        other.result().getOrThrow()
+        val row = row(publicId)
+        assertEquals(Visibility.PUBLIC.code, row.visibility)
+        assertEquals("보스 alpha 택틱", row.title)
+        assertEquals(2L, row.revision)
     }
 
     @Test
@@ -66,7 +72,7 @@ class TacticVisibilityLockTest : TacticWrappedBeansTest() {
     }
 
     @Test
-    fun `a save that clears the title during a visibility change waits and is refused`() {
+    fun `a save that clears the title during a visibility change waits and stores the temporary name`() {
         for (visibility in listOf(Visibility.LINK, Visibility.PUBLIC)) {
             val publicId = savedTactic()
 
@@ -80,15 +86,12 @@ class TacticVisibilityLockTest : TacticWrappedBeansTest() {
                 }
 
             assertTrue(save.waited, "the save did not wait for the visibility change")
-            val outcome = save.result()
-            // The invariant first: what is left in the database.
+            save.result().getOrThrow()
+            // The invariant: a shared tactic is never left without a title (spec 8 fills it).
             val row = row(publicId)
             assertEquals(visibility.code, row.visibility)
-            assertEquals("제목", row.title, "a $visibility tactic was left without a title")
-            val error = assertIs<TacticException>(outcome.exceptionOrNull())
-            assertEquals(TacticProblemCode.TACTIC_REJECTED, error.code)
-            assertEquals(listOf(unmet("/tactic/title")), error.errors)
-            assertEquals(1L, row.revision)
+            assertEquals("보스 alpha 택틱", row.title, "a $visibility tactic was left without a title")
+            assertEquals(2L, row.revision)
         }
     }
 

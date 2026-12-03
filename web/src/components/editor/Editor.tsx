@@ -24,6 +24,7 @@ import {
   serverErrors,
   stillRefused,
 } from '../../tactic/editor/fieldErrors';
+import { fitPartyKeys, removePartyKey } from '../../tactic/editor/partyKeys';
 import {
   PREVIEW_WINDOW,
   type PreviewData,
@@ -35,6 +36,7 @@ import { WriteQueue } from '../../tactic/editor/writeQueue';
 import { clockText, defaultPartyName, partyName } from '../../tactic/format';
 import { TACTIC_LIMITS } from '../../tactic/limits';
 import { TacticNames } from '../../tactic/names';
+import { objectOf } from '../../tactic/particles';
 import { ConfirmDialog } from '../Dialog';
 import { UndoIcon, useIcons } from '../GameIcons';
 import { NewWindowIcon, ShareIcon } from '../icons';
@@ -60,6 +62,16 @@ export type EditorData = {
   commonGimmicks: readonly Gimmick[];
   bossGimmicks: readonly Gimmick[];
 };
+
+/**
+ * The title field's hint: a title left empty is saved as "{boss name} 택틱" (spec 8), the boss
+ * being the one in the editor at the save.
+ */
+export function untitledHint(bossName: string | undefined): string {
+  return bossName === undefined
+    ? "비우면 '보스 이름 택틱'으로 저장됩니다."
+    : `비우면 '${bossName} 택틱'으로 저장됩니다.`;
+}
 
 /** Why the editor is gone: the tactic was deleted here, or the server says it is not ours or gone. */
 export type EditorGone = 'deleted' | 'notAuthor' | 'notFound';
@@ -360,17 +372,35 @@ export function Editor({
   );
   const announce = useCallback((text: string) => setAnnouncement(text), []);
   const focusLater = useCallback((key: string) => setFocusKey(key), []);
-  const [foldedSpecs, setFoldedSpecs] = useState<ReadonlySet<number>>(() => new Set());
-  const specFolded = useCallback((at: number) => foldedSpecs.has(at), [foldedSpecs]);
-  const setSpecFolded = useCallback((at: number, folded: boolean) => {
-    setFoldedSpecs((now) => {
-      if (now.has(at) === folded) return now;
-      const next = new Set(now);
-      if (folded) next.add(at);
-      else next.delete(at);
-      return next;
-    });
-  }, []);
+  // Each party's key while the editor is open (partyKeys.ts): a count that changed some other way
+  // (a reload, a draft) keeps the keys from the front and mints the rest.
+  const mintedKeys = useRef(0);
+  const mintKey = () => `party-${++mintedKeys.current}`;
+  const [heldKeys, setPartyKeys] = useState(() =>
+    fitPartyKeys([], edited.document.parties.length, mintKey),
+  );
+  const partyKeys = fitPartyKeys(heldKeys, edited.document.parties.length, mintKey);
+  if (partyKeys !== heldKeys) setPartyKeys(partyKeys);
+  // The folded "학생 상세 스펙" tables, by party key: a removed party's neighbour keeps its own.
+  const [foldedSpecs, setFoldedSpecs] = useState<ReadonlySet<string>>(() => new Set());
+  const specFolded = useCallback(
+    (at: number) => foldedSpecs.has(partyKeys[at] ?? ''),
+    [foldedSpecs, partyKeys],
+  );
+  const setSpecFolded = useCallback(
+    (at: number, folded: boolean) => {
+      const key = partyKeys[at];
+      if (key === undefined) return;
+      setFoldedSpecs((now) => {
+        if (now.has(key) === folded) return now;
+        const next = new Set(now);
+        if (folded) next.add(key);
+        else next.delete(key);
+        return next;
+      });
+    },
+    [partyKeys],
+  );
 
   // Until the new boss's list is there, the one held is the boss before's.
   const bossGimmicksState =
@@ -420,12 +450,21 @@ export function Editor({
     const stillWaiting =
       at === null || at === document.body || at.getAttribute('data-focus') === 'save';
     switch (outcome.kind) {
-      case 'saved':
-        setSaved(outcome.content);
+      case 'saved': {
+        const { content: stored, sent } = outcome;
+        setSaved(stored);
+        // An emptied title came back as "{boss name} 택틱" (spec 8): the field shows it, unless the
+        // person has typed in it while the save was on its way.
+        if (stored.title !== sent.title) {
+          setEdited((now) =>
+            now.title === sent.title ? setCover(now, 'title', stored.title) : now,
+          );
+        }
         setSavedAt(outcome.updatedAt);
         setNotice(null);
         setResult({ kind: 'saved' });
         break;
+      }
       case 'conflict':
         setResult({ kind: 'conflict' });
         // The panel is at the top and "저장" in the sticky bar: pressed further down, nothing
@@ -543,7 +582,7 @@ export function Editor({
     edit(addParty);
     setParty(parties.length);
     setChosenBlock(null);
-    announce(`${defaultPartyName(parties.length)}를 더했습니다.`);
+    announce(`${objectOf(defaultPartyName(parties.length))} 더했습니다.`);
     focusLater(`tab-${parties.length}`);
   }
 
@@ -551,10 +590,11 @@ export function Editor({
     setConfirming(null);
     const name = partyName(parties[index] ?? {}, index);
     edit((now) => removeParty(now, index));
+    setPartyKeys(removePartyKey(partyKeys, index));
     setChosen(new Map());
     setChosenBlock(null);
     setParty(Math.max(0, index - 1));
-    announce(`${name}를 지웠습니다.`);
+    announce(`${objectOf(name)} 지웠습니다.`);
     focusLater(index > 0 ? `tab-${index - 1}` : 'add-party');
   }
 
@@ -591,7 +631,9 @@ export function Editor({
               className="editor-title-input"
               aria-label="택틱 제목"
               value={edited.title}
-              placeholder="제목 없음 (공개하려면 제목을 쓰세요)"
+              placeholder={untitledHint(
+                data.bosses.find((each) => each.key === edited.bossKey)?.name,
+              )}
               aria-invalid={
                 errorsAt(errors, (field) => field.area === 'cover' && field.field === 'title')
                   .length > 0 || undefined
@@ -724,8 +766,7 @@ export function Editor({
             )}
             {parties.map((_, index) => (
               <div
-                // biome-ignore lint/suspicious/noArrayIndexKey: a party's place is its identity
-                key={`${generation}-${index}`}
+                key={`${generation}-${partyKeys[index]}`}
                 id={partyPanelId(index)}
                 className="party-panel"
                 role="tabpanel"

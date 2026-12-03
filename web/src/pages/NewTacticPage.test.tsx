@@ -45,6 +45,20 @@ describe('NewTacticPage', () => {
     expect(screen.queryByRole('button', { name: '파티 편성으로' })).toBeNull();
   });
 
+  it('joins the hint particle to the last condition as it is read', async () => {
+    fakeServer({
+      'GET /api/v1/me': () => Response.json(member()),
+      'GET /api/v1/bosses': () => Response.json({ bosses: [ALPHA] }),
+    });
+    openNew();
+
+    await screen.findByRole('group', { name: '콘텐츠' });
+    pick('콘텐츠', '총력전');
+    expect(screen.getByText(/콘텐츠, 보스, 지형, 난이도를 고르면 파티/)).toBeTruthy();
+    pick('콘텐츠', '대결전');
+    expect(screen.getByText(/콘텐츠, 보스, 지형, 난이도, 타입을 고르면 파티/)).toBeTruthy();
+  });
+
   it('keeps 파티 편성으로 off until the conditions are there, and off for a wrong video', async () => {
     fakeServer({
       'GET /api/v1/me': () => Response.json(member()),

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TacticContent } from '../../api';
 import { editResponse } from '../../testing/editorFixtures';
 import { clearCsrfCookie, setCsrfCookie } from '../../testing/fakeServer';
-import { STORED_AT, tacticStore } from '../../testing/tacticStore';
+import { STORE_BOSS_NAME, STORED_AT, tacticStore } from '../../testing/tacticStore';
 import { Autosave } from './autosave';
 import { draftOf, openingState } from './draftReader';
 import { WriteQueue } from './writeQueue';
@@ -348,6 +348,37 @@ describe('after a 409', () => {
     expect(store.reads()).toBe(1);
     expect(told.conflicts).toBe(0);
     expect(told.synced.map((each) => each.title)).toEqual(['잃은 저장']);
+    await wait(2_000);
+    expect(store.writes().at(-1)).toBe('draft 그 뒤 @4');
+  });
+
+  it('gives back the title the server stored for an emptied one, and drafts no more for it', async () => {
+    const { store, type, autosave } = setUp();
+    type('  ');
+    const outcome = await autosave.save();
+    expect(outcome).toMatchObject({
+      kind: 'saved',
+      content: { title: `${STORE_BOSS_NAME} 택틱` },
+      sent: { title: '  ' },
+    });
+    // The editor's field then shows the stored title: nothing is left to send.
+    type(`${STORE_BOSS_NAME} 택틱`);
+    await wait(10_000);
+    expect(store.writes()).toEqual(['save    @3']);
+    expect(autosave.getSnapshot().draft).toEqual({ kind: 'kept' });
+  });
+
+  it('takes a lost save with an emptied title as ours, though the server named it', async () => {
+    const { store, type, autosave, told } = setUp();
+    store.troubles.push('lost');
+    type('');
+    expect((await autosave.save()).kind).toBe('failed');
+    expect(store.row.tactic.title).toBe(`${STORE_BOSS_NAME} 택틱`);
+
+    type('그 뒤');
+    await wait(2_000);
+    expect(told.conflicts).toBe(0);
+    expect(told.synced.map((each) => each.title)).toEqual([`${STORE_BOSS_NAME} 택틱`]);
     await wait(2_000);
     expect(store.writes().at(-1)).toBe('draft 그 뒤 @4');
   });

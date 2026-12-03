@@ -64,6 +64,16 @@ const typeTitle = (title: string) =>
   });
 const puts = (sent: Sent[]) => sent.filter((request) => request.method === 'PUT');
 
+/** A save's answer: the title as stored, "{boss name} 택틱" for an empty one (spec 8). */
+const savedAnswer = (revision: number) => (request: Sent) => {
+  const { title } = (request.body as { tactic: { title: string } }).tactic;
+  return Response.json({
+    revision,
+    updatedAt: '2026-11-28T02:00:00Z',
+    title: title.trim() === '' ? `${EDIT_BOSS.name} 택틱` : title,
+  });
+};
+
 /**
  * The example with a copy block of 10001 at the end of card s1 (the one with a memo), and the
  * copier in the party's second special slot when [copier]: as the party's own student, or as the
@@ -172,7 +182,7 @@ describe('EditorPage', () => {
     ).toBe(true);
   });
 
-  // direction.md 5.8 "팔레트 단추": one frame for every skill chip, the kind on the face's corner.
+  // direction.md 5.8 "팔레트 버튼": one frame for every skill chip, the kind on the face's corner.
   it('draws the skill chips in one frame, with the turning arrow on the basic skills only', async () => {
     serveExample();
     await openEditor();
@@ -204,7 +214,7 @@ describe('EditorPage', () => {
     expect(basic.map((chip) => chip.textContent)).toEqual(ex.map((chip) => chip.textContent));
   });
 
-  // direction.md 5.8 "EX 단계 태그 단추": only for a student of the party.
+  // direction.md 5.8 "EX 단계 태그 버튼": only for a student of the party.
   it('offers no EX step tag of a student who is not in the party', async () => {
     serveExample();
     await openEditor();
@@ -237,10 +247,7 @@ describe('EditorPage', () => {
   });
 
   it('puts an EX block with the tag in, and saves it', async () => {
-    const server = serveExample(
-      { [PUT]: () => Response.json({ revision: 4, updatedAt: '2026-11-28T02:00:00Z' }) },
-      taggedDocument(),
-    );
+    const server = serveExample({ [PUT]: savedAnswer(4) }, taggedDocument());
     await openEditor();
 
     fireEvent.click(screen.getByRole('button', { name: '코스트 6.5' }));
@@ -327,10 +334,7 @@ describe('EditorPage', () => {
   });
 
   it('warns once the copier is taken out, stops when it is back, and saves either way', async () => {
-    const server = serveExample(
-      { [PUT]: () => Response.json({ revision: 4, updatedAt: '2026-11-28T02:00:00Z' }) },
-      copyDocument(true),
-    );
+    const server = serveExample({ [PUT]: savedAnswer(4) }, copyDocument(true));
     await openEditor();
     expect(screen.queryByText(COPY_WARNING)).toBeNull();
 
@@ -455,7 +459,7 @@ describe('EditorPage', () => {
 
   it('saves, and says so', async () => {
     const server = serveExample({
-      [PUT]: () => Response.json({ revision: 4, updatedAt: '2026-11-28T02:00:00Z' }),
+      [PUT]: savedAnswer(4),
     });
     await openEditor();
 
@@ -468,10 +472,49 @@ describe('EditorPage', () => {
     expect(body.tactic.title).toBe('새 제목');
   });
 
+  // Spec 8: an emptied title is saved as "{boss name} 택틱", and the field shows what was saved.
+  it.each(['', '   '])('shows the temporary name after saving the title %j', async (empty) => {
+    serveExample({ [PUT]: savedAnswer(4) });
+    await openEditor();
+    const field = screen.getByRole<HTMLInputElement>('textbox', { name: '택틱 제목' });
+    expect(field.placeholder).toBe(`비우면 '${EDIT_BOSS.name} 택틱'으로 저장됩니다.`);
+
+    typeTitle(empty);
+    expect(screen.getByText('저장하지 않은 편집이 있습니다')).toBeTruthy();
+    fireEvent.click(saveButton());
+    expect(await screen.findByText('저장했습니다.')).toBeTruthy();
+    expect(field.value).toBe(`${EDIT_BOSS.name} 택틱`);
+    expect(document.title).toBe(`${EDIT_BOSS.name} 택틱 편집 · 몰루 아카이브`);
+    expect(screen.queryByText('저장하지 않은 편집이 있습니다')).toBeNull();
+  });
+
+  it('keeps a title typed while the save of the emptied one was on its way', async () => {
+    const save = heldAnswer();
+    const server = serveExample({ [PUT]: save.answer });
+    await openEditor();
+
+    typeTitle('');
+    fireEvent.click(saveButton());
+    // Typed once the save is on its way with the empty title.
+    await act(() => settle());
+    expect((puts(server.sent)[0].body as { tactic: { title: string } }).tactic.title).toBe('');
+    typeTitle('그사이 쓴 제목');
+    await act(async () => {
+      save.release(
+        Response.json({ revision: 4, updatedAt: '2026-11-28T02:00:00Z', title: '시험 보스 택틱' }),
+      );
+      await settle();
+    });
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: '택틱 제목' }).value).toBe(
+      '그사이 쓴 제목',
+    );
+    expect(await screen.findByText('저장하지 않은 편집이 있습니다')).toBeTruthy();
+  });
+
   // Spec 6.3 "Starting HP", 6.5: two optional numbers, and the score and clear time as text.
   it('saves the starting HP as bars and ten thousands, and the score and clear time as text', async () => {
     const server = serveExample({
-      [PUT]: () => Response.json({ revision: 4, updatedAt: '2026-11-28T02:00:00Z' }),
+      [PUT]: savedAnswer(4),
     });
     await openEditor();
 
@@ -500,7 +543,7 @@ describe('EditorPage', () => {
 
   it('takes the starting HP away when both fields are emptied', async () => {
     const server = serveExample({
-      [PUT]: () => Response.json({ revision: 4, updatedAt: '2026-11-28T02:00:00Z' }),
+      [PUT]: savedAnswer(4),
     });
     await openEditor();
 
@@ -561,10 +604,10 @@ describe('EditorPage', () => {
     // The first load has revision 3; the reload after the conflict has 5.
     const loads = () => server.requests().filter((each) => each.endsWith('/T1/edit')).length;
     const server = serveExample({
-      [PUT]: () =>
+      [PUT]: (request) =>
         puts(server.sent).length === 1
           ? rejection(409, { code: 'revisionConflict', currentRevision: 5 })
-          : Response.json({ revision: 6, updatedAt: '2026-11-28T02:00:00Z' }),
+          : savedAnswer(6)(request),
       'GET /api/v1/tactics/T1/edit': () =>
         Response.json(editResponse(EXAMPLE, { revision: loads() === 1 ? 3 : 5 })),
     });
@@ -934,6 +977,43 @@ describe('EditorPage palette: the boss gimmicks', () => {
     const chips = within(group('보스 기믹')).getAllByRole('button');
     expect(chips.map((chip) => chip.textContent)).toEqual(['다른 보스 장치']);
     expect(note()).toBeNull();
+  });
+
+  // Spec 8: a boss change renames the old boss's temporary name; the field shows the new one.
+  it('shows the new boss’s temporary name after the boss change is saved', async () => {
+    const base = editResponse(EXAMPLE);
+    const server = editServer(
+      {
+        [BOSS_URL]: listOf(OF_THE_BOSS),
+        'GET /api/v1/bosses': () => Response.json({ bosses: [EDIT_BOSS, OTHER_BOSS] }),
+        [OTHER_URL]: listOf([]),
+        [PUT]: (request) => {
+          const sent = (request.body as { tactic: { title: string; bossKey: string } }).tactic;
+          const renamed =
+            sent.bossKey === OTHER_BOSS.key && sent.title === `${EDIT_BOSS.name} 택틱`
+              ? `${OTHER_BOSS.name} 택틱`
+              : sent.title;
+          return Response.json({ revision: 4, updatedAt: '2026-11-28T02:00:00Z', title: renamed });
+        },
+      },
+      { ...base, tactic: { ...base.tactic, title: `${EDIT_BOSS.name} 택틱` } },
+    );
+    await openEditor();
+
+    fireEvent.click(screen.getByRole('button', { name: '보스 조건 바꾸기' }));
+    const dialog = screen.getByRole('dialog', { name: '보스 조건 바꾸기' });
+    pickBoss(dialog, '다른 보스');
+    fireEvent.click(within(dialog).getByRole('button', { name: '바꾸기' }));
+    await act(() => settle());
+    fireEvent.click(saveButton());
+
+    expect(await screen.findByText('저장했습니다.')).toBeTruthy();
+    const sent = puts(server.sent)[0].body as { tactic: { title: string; bossKey: string } };
+    expect(sent.tactic).toMatchObject({ title: '시험 보스 택틱', bossKey: 'other-boss' });
+    const field = screen.getByRole<HTMLInputElement>('textbox', { name: '택틱 제목' });
+    expect(field.value).toBe('다른 보스 택틱');
+    expect(field.placeholder).toBe("비우면 '다른 보스 택틱'으로 저장됩니다.");
+    expect(screen.queryByText('저장하지 않은 편집이 있습니다')).toBeNull();
   });
 });
 
@@ -1338,8 +1418,19 @@ describe('EditorPage: the growth table', () => {
       expect(described(shut), name).toContain('퍼펙트 적용 중입니다. 끄면 고칠 수 있습니다.');
     }
     expect(star().getAttribute('aria-disabled')).toBe('true');
+    expect(described(star())).toContain('퍼펙트 적용 중입니다. 끄면 고칠 수 있습니다.');
     fireEvent.change(star(), { target: { value: '3' } });
     expect(star().value).toBe('w4');
+    // It holds only its choice and does not open: the press and the opening keys are stopped,
+    // Tab goes on, and the press still puts the focus on it.
+    expect([...star().options].map((option) => option.text)).toEqual(['전무 4']);
+    expect(fireEvent.mouseDown(star())).toBe(false);
+    expect(document.activeElement).toBe(star());
+    for (const key of [' ', 'Enter', 'ArrowDown', 'F4', '3']) {
+      expect(fireEvent.keyDown(star(), { key }), key).toBe(false);
+    }
+    expect(fireEvent.keyDown(star(), { key: 'ArrowDown', altKey: true })).toBe(false);
+    expect(fireEvent.keyDown(star(), { key: 'Tab' })).toBe(true);
     for (const name of ['인연 랭크 1~100', '능력 개방 체력 0~25', '능력 개방 공격력 0~25']) {
       expect(cell(`${ME} ${name}`).getAttribute('aria-disabled'), name).toBeNull();
     }
@@ -1370,7 +1461,10 @@ describe('EditorPage: the growth table', () => {
     });
     expect(sentMember(sent, 'special1')?.perfect).toBe(true);
 
-    // "되돌리기" brings the row back as it was before, switch off, and the focus to the switch.
+    // 인연 and 능력 개방 typed after the switch are not what it wrote: they stay after the undo.
+    enter(`${ASSIST} 인연 랭크 1~100`, '30');
+    enter(`${ASSIST} 능력 개방 치유력 0~25`, '5');
+    // "되돌리기" brings back what 퍼펙트 wrote, switch off, and the focus to the switch.
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: '되돌리기' }));
       await settle();
@@ -1381,7 +1475,9 @@ describe('EditorPage: the growth table', () => {
     expect(perfect(ASSIST).getAttribute('aria-checked')).toBe('false');
     expect(cell(`${ASSIST} 레벨 1~90`).value).toBe('');
     expect(cell(`${ASSIST} 레벨 1~90`).getAttribute('aria-disabled')).toBeNull();
-    expect(cell(`${ASSIST} 인연 랭크 1~100`).value).toBe('20');
+    expect(cell(`${ASSIST} 인연 랭크 1~100`).value).toBe('30');
+    expect(cell(`${ASSIST} 능력 개방 치유력 0~25`).value).toBe('5');
+    expect(cell(`${ASSIST} 능력 개방 공격력 0~25`).value).toBe('4');
     expect(cell(`${ME} 레벨 1~90`).value).toBe('90');
   });
 
@@ -1410,6 +1506,8 @@ describe('EditorPage: the growth table', () => {
     expect(level.getAttribute('aria-disabled')).toBeNull();
     expect(level.value).toBe('90');
     expect(star().getAttribute('aria-disabled')).toBeNull();
+    expect(star().options).toHaveLength(10);
+    expect(fireEvent.mouseDown(star())).toBe(true);
     enter(`${ME} 레벨 1~90`, '85');
     await save();
     expect(sentMember(sent)).not.toHaveProperty('perfect');
@@ -1450,6 +1548,35 @@ describe('EditorPage: the growth table', () => {
     });
     expect(body?.hidden).toBe(false);
     expect(document.activeElement).toBe(cell(`${ME} 레벨 1~90`));
+  });
+
+  it('keeps each fold with its party when a party before it is removed', async () => {
+    const three = structuredClone(EXAMPLE);
+    const [first] = three.parties;
+    three.parties = ['가', '나', '다'].map((name) => ({ ...structuredClone(first), name }));
+    serveExample({}, three);
+    await openEditor();
+    const tab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
+    const foldOf = (name: string) =>
+      within(
+        screen.getByRole('heading', { name: `${name} 학생 상세 스펙` })
+          .parentElement as HTMLElement,
+      ).getByRole('button');
+
+    fireEvent.click(foldOf('가'));
+    tab('다');
+    fireEvent.click(foldOf('다'));
+    tab('가');
+    fireEvent.click(screen.getByRole('button', { name: '파티 지우기' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: '파티 지우기' }),
+    );
+
+    // 나 is now the first party and stays open; 다 moved up and stays folded.
+    expect(screen.getAllByRole('tab').map((each) => each.textContent)).toEqual(['나', '다']);
+    expect(foldOf('나').textContent).toBe('접기');
+    tab('다');
+    expect(foldOf('다').textContent).toBe('펼치기');
   });
 
   it('puts 시작 체력 below the table, as 줄 and 만', async () => {
@@ -1625,6 +1752,22 @@ describe('EditorPage: the formation cards', () => {
     expect(described(button('시험학생일 빼기'))).toEqual(['5성, 전무 3성']);
   });
 
+  it('drops 되돌리기 for a taken-out student once another fills the slot', async () => {
+    serveExample();
+    await openEditor();
+    fireEvent.click(button('시험학생일 빼기'));
+    expect(button('되돌리기')).toBeTruthy();
+
+    fireEvent.click(button('EMPTY, 스트라이커 1번 빈 자리 고르기'));
+    const panel = screen.getByRole('region', { name: '학생 편성' });
+    fireEvent.change(within(panel).getByRole('combobox', { name: '이름으로 찾기' }), {
+      target: { value: '시험학생사' },
+    });
+    fireEvent.click(within(panel).getByRole('option', { name: /^시험학생사/ }));
+    expect(screen.queryByRole('button', { name: '되돌리기' })).toBeNull();
+    expect(button('시험학생사 빼기')).toBeTruthy();
+  });
+
   it('picks the start skills in the mode, takes one out, stops at five and ends on Esc', async () => {
     serveExample({}, fullDocument());
     await openEditor();
@@ -1759,8 +1902,12 @@ describe('EditorPage: the party names', () => {
   it('names an added party "파티N", shows it for an emptied name and renumbers the untouched', async () => {
     editServer({}, editResponse(EMPTY_DOCUMENT));
     await openEditor();
+    const said = () => document.querySelector('[aria-live="polite"].visually-hidden')?.textContent;
     fireEvent.click(screen.getByRole('button', { name: '+ 파티 더하기' }));
+    expect(said()).toBe('파티2를 더했습니다.');
     fireEvent.click(screen.getByRole('button', { name: '+ 파티 더하기' }));
+    // The particle follows the number as it is read: 삼 takes 을.
+    expect(said()).toBe('파티3을 더했습니다.');
     expect(tabs()).toEqual(['파티1', '파티2', '파티3']);
     expect(nameField(1).value).toBe('파티2');
 
@@ -1777,6 +1924,7 @@ describe('EditorPage: the party names', () => {
     );
     expect(tabs()).toEqual(['보스 앞', '파티2']);
     expect(nameField(1).value).toBe('파티2');
+    expect(said()).toBe('파티2를 지웠습니다.');
   });
 });
 
@@ -1841,7 +1989,9 @@ describe('EditorPage: the share window', () => {
     expect(server.requests()).not.toContain(PATCH);
 
     await act(async () => {
-      save.release(Response.json({ revision: 4, updatedAt: '2026-11-28T02:00:00Z' }));
+      save.release(
+        Response.json({ revision: 4, updatedAt: '2026-11-28T02:00:00Z', title: '새 제목' }),
+      );
       await settle();
     });
     const writes = server.requests().filter((each) => !each.startsWith('GET'));

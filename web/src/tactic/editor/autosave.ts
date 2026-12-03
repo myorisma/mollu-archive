@@ -55,7 +55,11 @@ export type AutosaveSnapshot = {
 };
 
 export type SaveOutcome =
-  | { kind: 'saved'; content: TacticContent; updatedAt: string }
+  /**
+   * [content] is what the server holds now: [sent], with the title the server stored. An empty
+   * title is stored as "{boss name} 택틱" (spec 8), so the two can differ in the title only.
+   */
+  | { kind: 'saved'; content: TacticContent; sent: TacticContent; updatedAt: string }
   | { kind: 'rejected'; content: TacticContent; errors: readonly TacticError[] }
   | { kind: 'conflict' }
   | { kind: 'failed' }
@@ -370,11 +374,13 @@ export class Autosave {
       const content = this.content;
       try {
         const answer = await this.options.queue.enqueue(saveJob(this.options.publicId, content));
-        this.serverSaved = content;
-        this.target = draftOf(content);
+        const stored =
+          answer.title === content.title ? content : { ...content, title: answer.title };
+        this.serverSaved = stored;
+        this.target = draftOf(stored);
         this.targetAt = null;
         this.rejected = null;
-        return { kind: 'saved', content, updatedAt: answer.updatedAt };
+        return { kind: 'saved', content: stored, sent: content, updatedAt: answer.updatedAt };
       } catch (error: unknown) {
         const stale = error instanceof StaleRevisionError;
         if (stale || (error instanceof ApiError && error.status === 409)) {
@@ -463,8 +469,14 @@ export class Autosave {
     const drafts = sent.flatMap((each) => (each.kind === 'draft' ? [each.draft] : []));
     const saves = sent.flatMap((each) => (each.kind === 'save' ? [each.content] : []));
     const draft = fresh.draft ?? null;
-    // sameContent takes a null item and a missing one as the same: the server writes no nulls.
-    const isSentSave = saves.some((each) => sameContent(fresh.tactic, each));
+    // sameContent takes a null item and a missing one as the same: the server writes no nulls. A
+    // save sent with an empty title landed with the name the server gave it (spec 8).
+    const isSentSave = saves.some((each) =>
+      sameContent(
+        fresh.tactic,
+        each.title.trim() === '' ? { ...each, title: fresh.tactic.title } : each,
+      ),
+    );
     const draftIsOurs =
       draft === null ? isSentSave : drafts.some((each) => sameContent(draft, each));
     const savedIsOurs = isSentSave || sameContent(fresh.tactic, this.serverSaved);
