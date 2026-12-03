@@ -1,5 +1,10 @@
 import { Fragment, useEffect, useId, useRef, useState } from 'react';
-import { isCurrentItem, type SiteNavGroup } from '../siteNav';
+import { useAccount } from '../account';
+import { teacherName } from '../displayName';
+import { isCurrentItem, LOGIN_ICON, type SiteNavGroup } from '../siteNav';
+import { useGameButton } from './GameButton';
+import { useLoginPopup } from './LoginPopup';
+import { LogoutButton } from './LogoutButton';
 
 type Props = {
   className: string;
@@ -14,7 +19,12 @@ type Props = {
    * are not shown and the items are listed as on every screen.
    */
   rail?: boolean;
+  /** A failed logout's text, and `null` when logout is pressed again (SiteLayout's band). */
+  onLogoutError: (message: string | null) => void;
 };
+
+/** The guest's hint in the account place (direction.md 5.1a "Account place"). */
+export const GUEST_HINT = '로그인하면 내 택틱과 내 기록을 모아 볼 수 있어요.';
 
 /**
  * The words of an item, free to break after a middle dot only: the narrow rail puts
@@ -57,14 +67,57 @@ function NavIcon({ d, className }: { d: string; className?: string }) {
 }
 
 /**
- * `<nav aria-label="사이트">` (docs/design/direction.md 5.1a): the top-level items as a list
- * without a name, then the groups as labelled lists. In the editor's rail a top-level item is a
- * link of its own (no panel), and a group is a button with its items in a panel. It is
- * drawn twice on a page, as the sidebar and inside the header menu, and styles.css shows one of
- * the two by the width, so an item is never read twice.
+ * The guest's account place (direction.md 5.1a): the hint and the blue in-game 로그인, which opens
+ * the login popup over the page. In the editor's rail a door button in their place opens it too.
  */
-export function SiteNav({ className, groups, path, rail = false }: Props) {
+function GuestPlace({ rail }: { rail: boolean }) {
+  const openLogin = useLoginPopup();
+  const look = useGameButton('ok', { className: 'site-nav-login' });
+  const button = useRef<HTMLButtonElement>(null);
+  const railButton = useRef<HTMLButtonElement>(null);
+  return (
+    <>
+      <div className="site-nav-guest">
+        <p className="site-nav-hint">{GUEST_HINT}</p>
+        <button
+          ref={button}
+          type="button"
+          className={look.className}
+          style={look.style}
+          aria-haspopup="dialog"
+          onClick={() => openLogin({ returnFocus: button })}
+        >
+          로그인
+        </button>
+      </div>
+      {rail && (
+        <button
+          ref={railButton}
+          type="button"
+          className="rail-button rail-login"
+          aria-haspopup="dialog"
+          onClick={() => openLogin({ returnFocus: railButton })}
+        >
+          <NavIcon d={LOGIN_ICON} />
+          <span>로그인</span>
+        </button>
+      )}
+    </>
+  );
+}
+
+/**
+ * `<nav aria-label="사이트">` (docs/design/direction.md 5.1a): the top-level items as a list
+ * without a name, then the groups as labelled lists, with the account place in 나의 집무실: a
+ * member's items end with "{이름} 선생님" and 로그아웃, a guest has the hint and 로그인 instead, and
+ * while the account loads the group is not drawn (siteNavFor). In the editor's rail a top-level
+ * item is a link of its own (no panel), and a group is a button with its items in a panel. It is
+ * drawn twice on a page, as the sidebar and inside the header menu, and styles.css shows one of the
+ * two by the width, so an item is never read twice.
+ */
+export function SiteNav({ className, groups, path, rail = false, onLogoutError }: Props) {
   const id = useId();
+  const { account } = useAccount();
   // The group whose panel is open in the rail.
   const [openId, setOpenId] = useState<string | null>(null);
   const openRef = useRef<HTMLDivElement>(null);
@@ -77,6 +130,8 @@ export function SiteNav({ className, groups, path, rail = false }: Props) {
     if (openId === null || !group) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
+      // Esc in a dialog over the page (the login popup) closes that dialog alone.
+      if ((event.target as Element | null)?.closest?.('dialog')) return;
       group.querySelector('button')?.focus();
       setOpenId(null);
     };
@@ -107,14 +162,18 @@ export function SiteNav({ className, groups, path, rail = false }: Props) {
         const labelId = `${id}${group.id}-label`;
         const listId = `${id}${group.id}-list`;
         const named = group.label !== undefined;
+        const guest = group.id === 'office' && account.status !== 'member';
+        const groupClass = ['site-nav-group', named ? '' : 'is-top', guest ? 'is-guest' : '']
+          .filter(Boolean)
+          .join(' ');
         return (
           <div
             key={group.id}
             ref={open ? openRef : undefined}
-            className={named ? 'site-nav-group' : 'site-nav-group is-top'}
+            className={groupClass}
             data-open={open || undefined}
           >
-            {rail && named && (
+            {rail && named && !guest && (
               <button
                 type="button"
                 className="rail-button"
@@ -131,16 +190,32 @@ export function SiteNav({ className, groups, path, rail = false }: Props) {
                 {group.label}
               </p>
             )}
-            <ul id={listId} aria-labelledby={named ? labelId : undefined}>
-              {group.items.map((item) => (
-                <li key={item.href}>
-                  <a href={item.href} aria-current={isCurrentItem(item, path) ? 'page' : undefined}>
-                    {rail && !named && item.icon && <NavIcon className="rail-icon" d={item.icon} />}
-                    <span>{breakAfterDots(item.label)}</span>
-                  </a>
-                </li>
-              ))}
-            </ul>
+            {guest ? (
+              <GuestPlace rail={rail} />
+            ) : (
+              <ul id={listId} aria-labelledby={named ? labelId : undefined}>
+                {group.items.map((item) => (
+                  <li key={item.href}>
+                    <a
+                      href={item.href}
+                      aria-current={isCurrentItem(item, path) ? 'page' : undefined}
+                    >
+                      {rail && !named && item.icon && (
+                        <NavIcon className="rail-icon" d={item.icon} />
+                      )}
+                      <span>{breakAfterDots(item.label)}</span>
+                    </a>
+                  </li>
+                ))}
+                {group.id === 'office' && account.status === 'member' && (
+                  // The member's last row: the name is text, not a link (5.1a "Account place").
+                  <li className="site-nav-account">
+                    <span className="account-name">{teacherName(account.me)}</span>
+                    <LogoutButton className="link-button" onError={onLogoutError} />
+                  </li>
+                )}
+              </ul>
+            )}
           </div>
         );
       })}

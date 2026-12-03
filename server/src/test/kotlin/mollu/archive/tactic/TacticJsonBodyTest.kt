@@ -63,13 +63,12 @@ class TacticJsonBodyTest {
                 TacticController::class.java,
                 MyTacticController::class.java,
                 TacticListController::class.java,
-                MyBookmarkController::class.java,
             ),
             controllers.toSet(),
         )
 
         val handlers = controllers.flatMap { handlers(it) }
-        assertEquals(15, handlers.size, handlers.toString())
+        assertEquals(14, handlers.size, handlers.toString())
         for (handler in handlers) {
             assertFalse(handler.isAnnotationPresent(ExceptionHandler::class.java), handler.name)
             handler.parameters

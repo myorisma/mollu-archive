@@ -17,7 +17,13 @@ export function Dialog({
   className,
   initialFocus,
   returnFocus,
+  closeButton = false,
 }: {
+  /**
+   * A head band with the title and a × "닫기" that calls [onClose] (the login popup,
+   * direction.md 5.10a).
+   */
+  closeButton?: boolean;
   title: ReactNode;
   onClose: () => void;
   children: ReactNode;
@@ -69,9 +75,33 @@ export function Dialog({
       className={className ? `dialog ${className}` : 'dialog'}
       aria-labelledby={titleId}
     >
-      <h2 id={titleId} className="dialog-title">
-        {title}
-      </h2>
+      {closeButton ? (
+        <div className="dialog-head">
+          <h2 id={titleId} className="dialog-title">
+            {title}
+          </h2>
+          <button
+            type="button"
+            className="dialog-close"
+            aria-label="닫기"
+            onClick={() => close.current()}
+          >
+            <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false">
+              <path
+                d="M2.5 2.5l7 7M9.5 2.5l-7 7"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+              />
+            </svg>
+          </button>
+        </div>
+      ) : (
+        <h2 id={titleId} className="dialog-title">
+          {title}
+        </h2>
+      )}
       {children}
     </dialog>
   );

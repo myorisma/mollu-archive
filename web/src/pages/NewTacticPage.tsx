@@ -3,8 +3,9 @@ import { useNavigate } from 'react-router';
 import { useAccount } from '../account';
 import { ApiError, type Boss, createTactic, fetchBosses } from '../api';
 import { BossConditionsFields } from '../components/editor/BossConditionsFields';
+import { VisitorGuide } from '../components/Guards';
 import { SubmitButton } from '../components/SubmitButton';
-import { codeMessage, errorMessage, hasCode } from '../errorMessages';
+import { errorMessage, hasCode } from '../errorMessages';
 import { type ConditionsDraft, completeConditions } from '../tactic/editor/conditions';
 import { readVideoUrl } from '../tactic/editor/cover';
 import { reasonText } from '../tactic/editor/reasons';
@@ -43,27 +44,8 @@ export function NewTacticPage() {
           {errorMessage(account.error, '로그인 상태를 확인하지 못했습니다.')}
         </p>
       )}
-      {account.status === 'visitor' && <LoginGuide sessionEnded={account.sessionEnded} />}
+      {account.status === 'visitor' && <VisitorGuide account={account} />}
       {account.status === 'member' && <NewTacticForm />}
-    </>
-  );
-}
-
-/** A visitor's way on: the login (plan 4.1, as MePage). */
-export function LoginGuide({ sessionEnded }: { sessionEnded?: boolean }) {
-  return (
-    <>
-      {sessionEnded && (
-        <p role="alert" className="error">
-          {codeMessage('unauthenticated')}
-        </p>
-      )}
-      <p>로그인하면 택틱을 쓸 수 있습니다.</p>
-      <p>
-        <a className="standalone-link" href="/login">
-          로그인 화면으로 가기
-        </a>
-      </p>
     </>
   );
 }

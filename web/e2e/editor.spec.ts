@@ -283,7 +283,7 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
   await expect(page.getByText('택틱을 지웠습니다.')).toBeVisible();
   await expect(page.getByText('아직 쓴 택틱이 없습니다.')).toBeVisible();
   await page.goto(`/tactics/${publicId}`);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('없는 택틱입니다');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('없거나 볼 수 없는 택틱이에요');
 });
 
 // Test 13: the preview window follows edits that are not saved, and sends the server nothing.

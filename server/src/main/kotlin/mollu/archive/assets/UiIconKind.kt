@@ -51,7 +51,7 @@ enum class ClassImage(
 }
 
 /**
- * The game UI pictures of the formation card, the undo buttons and the white secondary button (spec
+ * The game UI pictures of the formation card, the undo buttons and the in-game button patterns (spec
  * 11.1, direction.md 27): the code and the SHA-256 of each file, as [ClassImage]. Uploaded with the sprite kind of
  * [ClassImageUpload]; the pictures themselves are never in the repository.
  */
@@ -90,4 +90,10 @@ enum class SpriteImage(
 
     /** The pattern of the white secondary button (the read screen's 편집), `button.subPattern`. */
     BUTTON_SUB_PATTERN("btn-sub-pattern", "c7c1e164bb2740fab1f07d7ebddebac62df3688c81216b3d4d76c25aeef1f2b4"),
+
+    /** The pattern of the blue confirm button (the login popup's 로그인), `button.okPattern`. */
+    BUTTON_OK_PATTERN("btn-ok-pattern", "0c9b24ce08d8affdfb128b9622c852f9d219791dc18db09d8336fd6b6117fc18"),
+
+    /** The pattern of the yellow final button (the sign-up's 가입하기), `button.finalPattern`. */
+    BUTTON_FINAL_PATTERN("btn-fin-pattern", "c40d5213f1ed5d79d0bc04ea4f9c80e053b600256500a7b677c3800268cc443c"),
 }

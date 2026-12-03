@@ -32,6 +32,7 @@ function serveMember(me: Me, patch?: () => Response | Promise<Response>) {
     'GET /api/v1/me': () => Response.json(me),
     'PATCH /api/v1/me': patch ?? (() => Response.json(member({ displayName: '새이름' }))),
     'POST /logout': () => new Response(null, { status: 204 }),
+    'GET /api/v1/me/passkeys': () => Response.json({ passkeys: [] }),
   });
 }
 
@@ -48,8 +49,16 @@ function renameButton(): HTMLButtonElement {
   return screen.getByRole('button', { name: '바꾸기' }) as HTMLButtonElement;
 }
 
-function accountMenu(): HTMLElement {
-  return screen.getByRole('navigation', { name: '계정' });
+/** The sidebar, whose 나의 집무실 ends with the account row (direction.md 5.1a). */
+function accountPlace(): HTMLElement {
+  return document.querySelector('nav.sidebar') as HTMLElement;
+}
+
+/** Home, where a logout on a member's page lands, with no notice (spec 7). */
+async function landedHome() {
+  await screen.findByRole('heading', { level: 1, name: '몰루 아카이브' });
+  expect(window.location.pathname).toBe('/');
+  expect(screen.queryByText('로그인하면 볼 수 있는 페이지예요')).toBeNull();
 }
 
 describe('MePage', () => {
@@ -94,8 +103,8 @@ describe('MePage', () => {
     expect((await screen.findByRole('status')).textContent).toBe('표시 이름을 바꿨습니다.');
     expect(details().textContent).toContain('새이름 선생님');
     expect(nameInput().value).toBe('새이름');
-    // The account menu shows the new name at once.
-    expect(within(accountMenu()).getByText('새이름 선생님')).toBeTruthy();
+    // The account place shows the new name at once.
+    expect(within(accountPlace()).getByText('새이름 선생님')).toBeTruthy();
 
     const patch = server.sent.find((request) => request.method === 'PATCH');
     expect(patch?.url).toBe('/api/v1/me');
@@ -172,12 +181,16 @@ describe('MePage', () => {
     fireEvent.change(nameInput(), { target: { value: 'admin' } });
     fireEvent.click(renameButton());
 
-    expect((await screen.findByRole('alert')).textContent).toContain('쓸 수 없는 표시 이름입니다');
+    expect(
+      (
+        await within(screen.getByRole('main')).findByText(/쓸 수 없는 표시 이름입니다/)
+      ).getAttribute('role'),
+    ).toBe('alert');
     expect(details().textContent).toContain('테스트선생 선생님');
     expect(isOff(renameButton())).toBe(false);
   });
 
-  it('says the login ended and turns into the login guide when the session ended meanwhile', async () => {
+  it('goes home with the login notice when the session ended meanwhile', async () => {
     serveMember(member(), notLoggedIn);
     render(<App />);
     await screen.findByRole('textbox', { name: '새 표시 이름' });
@@ -185,10 +198,14 @@ describe('MePage', () => {
     fireEvent.change(nameInput(), { target: { value: '새이름' } });
     fireEvent.click(renameButton());
 
-    expect((await screen.findByRole('alert')).textContent).toBe(
-      '로그인이 풀렸습니다. 다시 로그인해 주세요.',
+    // As a guest who opened the page (spec 7): home, with the notice and 로그인 opening the popup.
+    const main = screen.getByRole('main');
+    expect((await within(main).findByRole('status')).textContent).toBe(
+      '로그인하면 볼 수 있는 페이지예요',
     );
-    expect(screen.getByText(/로그인하지 않았습니다/)).toBeTruthy();
+    const login = within(main).getByRole('button', { name: '로그인' });
+    expect(login.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(screen.getByRole('heading', { level: 1, name: '몰루 아카이브' })).toBeTruthy();
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 
@@ -200,7 +217,7 @@ describe('MePage', () => {
     const main = screen.getByRole('main');
     fireEvent.click(within(main).getByRole('button', { name: '로그아웃' }));
 
-    expect(await screen.findByText(/로그인하지 않았습니다/)).toBeTruthy();
+    await landedHome();
     // Logging out is no surprise: no alert.
     expect(screen.queryByRole('alert')).toBeNull();
     expect(server.requests()).toContain('POST /logout');
@@ -215,29 +232,26 @@ describe('MePage', () => {
     fireEvent.change(nameInput(), { target: { value: '새이름' } });
     fireEvent.click(renameButton());
     fireEvent.click(within(screen.getByRole('main')).getByRole('button', { name: '로그아웃' }));
-    expect(await screen.findByText(/로그인하지 않았습니다/)).toBeTruthy();
+    await landedHome();
 
     await act(async () => {
       held.release(Response.json(member({ displayName: '새이름' })));
       await settle();
     });
 
-    expect(screen.getByText(/로그인하지 않았습니다/)).toBeTruthy();
-    expect(within(accountMenu()).getByRole('link', { name: '로그인' })).toBeTruthy();
-    expect(within(accountMenu()).queryByText('새이름 선생님')).toBeNull();
+    expect(window.location.pathname).toBe('/');
+    expect(within(accountPlace()).getByRole('button', { name: '로그인' })).toBeTruthy();
+    expect(within(accountPlace()).queryByText('새이름 선생님')).toBeNull();
   });
 
   it('asks a visitor to log in (401)', async () => {
     fakeServer({ 'GET /api/v1/me': notLoggedIn });
     render(<App />);
 
-    expect(await screen.findByText(/로그인하지 않았습니다/)).toBeTruthy();
-    const main = screen.getByRole('main');
-    expect(
-      within(main).getByRole('link', { name: '로그인 화면으로 가기' }).getAttribute('href'),
-    ).toBe('/login');
+    // A member's page sends a guest home with the notice (spec 7, 2026-12-04).
+    expect(await screen.findByText('로그인하면 볼 수 있는 페이지예요')).toBeTruthy();
+    expect(window.location.pathname).toBe('/');
     expect(screen.queryByRole('textbox')).toBeNull();
-    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('says so when the server could not say who it is, and not that nobody is logged in', async () => {

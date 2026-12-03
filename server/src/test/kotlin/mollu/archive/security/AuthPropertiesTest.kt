@@ -25,6 +25,9 @@ class AuthPropertiesTest {
 
     private val google = AuthProperties.Google("secret-client-id", "secret-client-secret")
     private val admin = AuthProperties.Admin("google", "secret-subject")
+    private val discord = AuthProperties.Discord("secret-client-id", "secret-client-secret")
+    private val prodPasskey =
+        AuthProperties.Passkey("mollu.example", "몰루 아카이브", setOf("https://mollu.example"))
 
     private fun assertNoValue(message: String) {
         for (value in listOf("secret-client-id", "secret-client-secret", "secret-subject", "secret-address")) {
@@ -86,7 +89,11 @@ class AuthPropertiesTest {
 
     @Test
     fun `production needs the Google client and the admin, and names the missing keys only`() {
-        AuthProperties(required = true, google = google, admin = admin)
+        AuthProperties(required = true, google = google, admin = admin, passkey = prodPasskey)
+        // Discord stays optional in production: the user sets its app up later (operations 9a).
+        assertFalse(
+            AuthProperties(required = true, google = google, admin = admin, passkey = prodPasskey).discord.enabled,
+        )
 
         val nothing = refused { AuthProperties(required = true) }
         for (key in listOf("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "ADMIN_PROVIDER", "ADMIN_SUBJECT")) {
@@ -95,13 +102,18 @@ class AuthPropertiesTest {
 
         val noSecret =
             refused {
-                AuthProperties(required = true, google = google.copy(clientSecret = " "), admin = admin)
+                AuthProperties(
+                    required = true,
+                    google = google.copy(clientSecret = " "),
+                    admin = admin,
+                    passkey = prodPasskey,
+                )
             }
         assertTrue("mollu.auth.google.client-secret (GOOGLE_CLIENT_SECRET)" in noSecret, noSecret)
         assertFalse("GOOGLE_CLIENT_ID" in noSecret || "ADMIN_" in noSecret, noSecret)
         assertNoValue(noSecret)
 
-        val noAdmin = refused { AuthProperties(required = true, google = google) }
+        val noAdmin = refused { AuthProperties(required = true, google = google, passkey = prodPasskey) }
         assertTrue("ADMIN_PROVIDER" in noAdmin && "ADMIN_SUBJECT" in noAdmin, noAdmin)
         assertFalse("GOOGLE_" in noAdmin, noAdmin)
         assertNoValue(noAdmin)
@@ -118,7 +130,15 @@ class AuthPropertiesTest {
             )
         for ((key, withAddress) in addresses) {
             for (value in listOf("http://secret-address/", "")) {
-                val message = refused { AuthProperties(required = true, google = withAddress(value), admin = admin) }
+                val message =
+                    refused {
+                        AuthProperties(
+                            required = true,
+                            google = withAddress(value),
+                            admin = admin,
+                            passkey = prodPasskey,
+                        )
+                    }
                 assertTrue(key in message, message)
                 assertEquals(listOf(key), withAddress(value).testOnlyKeys)
                 assertNoValue(message)
@@ -126,6 +146,37 @@ class AuthPropertiesTest {
             // Outside production a test may point Google sign-in to a fake provider.
             AuthProperties(google = withAddress("http://localhost/"), admin = admin)
         }
+    }
+
+    @Test
+    fun `Discord sign-in is on only with both values, and its test-only addresses are refused in production`() {
+        assertTrue(discord.enabled)
+        assertFalse(AuthProperties().discord.enabled)
+        assertFalse(AuthProperties.Discord(clientId = "an-id").enabled)
+        assertFalse(AuthProperties.Discord(" ", "a-secret").enabled)
+        assertNoValue(discord.toString())
+        val message =
+            refused {
+                AuthProperties(
+                    required = true,
+                    google = google,
+                    discord = discord.copy(tokenUri = "http://secret-address/"),
+                    admin = admin,
+                    passkey = prodPasskey,
+                )
+            }
+        assertTrue("mollu.auth.discord.token-uri" in message, message)
+        assertNoValue(message)
+    }
+
+    @Test
+    fun `production needs the passkey relying party of its own https domain`() {
+        val local = refused { AuthProperties(required = true, google = google, admin = admin) }
+        assertTrue("mollu.auth.passkey.rp-id" in local, local)
+        val http = prodPasskey.copy(allowedOrigins = setOf("https://mollu.example", "http://mollu.example"))
+        refused { AuthProperties(required = true, google = google, admin = admin, passkey = http) }
+        refused { AuthProperties(passkey = prodPasskey.copy(rpId = " ")) }
+        refused { AuthProperties(passkey = prodPasskey.copy(allowedOrigins = emptySet())) }
     }
 
     @Test

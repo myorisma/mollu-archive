@@ -42,11 +42,21 @@ class ProdProfileTest {
                 .getObject()!!
         for (properties in listOf(prod, base)) {
             val testOnly =
-                properties.stringPropertyNames().filter { it.startsWith("mollu.auth.google.") && it.endsWith("-uri") }
+                properties.stringPropertyNames().filter {
+                    (it.startsWith("mollu.auth.google.") || it.startsWith("mollu.auth.discord.")) && it.endsWith("-uri")
+                }
             assertEquals(emptyList(), testOnly)
         }
         assertEquals("\${GOOGLE_CLIENT_ID:}", base.getProperty("mollu.auth.google.client-id"))
         assertEquals("\${GOOGLE_CLIENT_SECRET:}", base.getProperty("mollu.auth.google.client-secret"))
+        assertEquals("\${DISCORD_CLIENT_ID:}", base.getProperty("mollu.auth.discord.client-id"))
+        assertEquals("\${DISCORD_CLIENT_SECRET:}", base.getProperty("mollu.auth.discord.client-secret"))
+    }
+
+    @Test
+    fun `production's passkeys belong to the production domain`() {
+        assertEquals("mollu-archive.app", prod.getProperty("mollu.auth.passkey.rp-id"))
+        assertEquals("https://mollu-archive.app", prod.getProperty("mollu.auth.passkey.allowed-origins"))
     }
 }
 

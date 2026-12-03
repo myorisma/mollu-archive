@@ -10,6 +10,7 @@ import {
   hasConditions,
   type ListFilter,
   listQuery,
+  onlyBookmarked,
   parseFilter,
   pickOff,
   togglePick,
@@ -47,8 +48,31 @@ describe('the address of the conditions', () => {
       gradeMatch: 'atLeast',
       minParties: 1,
       maxParties: 3,
+      bookmarked: false,
       sort: 'likes',
     });
+  });
+
+  it('reads the bookmark filter for a member only, and asks with it for a member only (5.9)', () => {
+    expect(parseFilter('?bookmarked=true', true).bookmarked).toBe(true);
+    expect(parseFilter('?bookmarked=true', false).bookmarked).toBe(false);
+    expect(parseFilter('?bookmarked=yes', true).bookmarked).toBe(false);
+    expect(listQuery('?bookmarked=true&sort=likes', 1, true)).toBe('bookmarked=true&sort=likes');
+    expect(listQuery('?bookmarked=true&sort=likes', 1, false)).toBe('sort=likes');
+    expect(filterQuery(filter({ bookmarked: true, boss: 'binah' }))).toBe(
+      'boss=binah&bookmarked=true',
+    );
+  });
+
+  it('counts the bookmark filter as a condition, with its chip and its own empty case', () => {
+    const only = filter({ bookmarked: true });
+    expect(hasConditions(only)).toBe(true);
+    expect(onlyBookmarked(only)).toBe(true);
+    expect(onlyBookmarked(filter({ bookmarked: true, boss: 'binah' }))).toBe(false);
+    expect(onlyBookmarked(filter({}))).toBe(false);
+    expect(conditionChips(only, NAMES).map((chip) => chip.text)).toEqual(['북마크만']);
+    expect(conditionChips(only, NAMES)[0].without.bookmarked).toBe(false);
+    expect(clearConditions(only).bookmarked).toBe(false);
   });
 
   it('writes them back in one order, the defaults left out', () => {

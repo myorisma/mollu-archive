@@ -1,6 +1,7 @@
 import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Icons, Student } from '../api';
+import { type GameButtonKind, useGameButton } from './GameButton';
 import { IconsGiven, RoleName, TerrainName, UndoIcon } from './GameIcons';
 
 // jsdom loads no image, so a stand-in Image keeps each one the components make; the test fires
@@ -171,5 +172,59 @@ describe('UndoIcon', () => {
     failLoading('/images/ui/sprite/undo.png');
     expect(failing.container.querySelector('.undo-icon')).toBeNull();
     expect(failing.container.textContent).toBe('되돌리기');
+  });
+});
+
+/** One button of the family, as a screen draws it. */
+function Probe({ kind, small }: { kind: GameButtonKind; small?: boolean }) {
+  const look = useGameButton(kind, { small, className: 'extra' });
+  return (
+    <button type="button" className={look.className} style={look.style}>
+      버튼
+    </button>
+  );
+}
+
+describe('useGameButton (direction.md 5.2)', () => {
+  const PATTERNS = {
+    subPattern: '/images/ui/button/sub.png',
+    okPattern: '/images/ui/button/ok.png',
+    finalPattern: '/images/ui/button/final.png',
+  };
+
+  it.each([
+    ['sub', PATTERNS.subPattern],
+    ['ok', PATTERNS.okPattern],
+    ['final', PATTERNS.finalPattern],
+  ] as const)('lays the %s pattern of /icons over the plate', (kind, url) => {
+    const { container } = render(
+      <IconsGiven icons={{ ...ICONS, button: PATTERNS }}>
+        <Probe kind={kind} small />
+      </IconsGiven>,
+    );
+    const button = container.querySelector('button') as HTMLButtonElement;
+
+    expect(button.className).toBe(`ig-${kind} is-small has-art extra`);
+    expect(button.style.getPropertyValue('--icon')).toBe(`url("${url}")`);
+  });
+
+  it('falls back to the CSS facet with no picture, or one that fails to load', () => {
+    const empty = render(
+      <IconsGiven icons={ICONS}>
+        <Probe kind="ok" />
+      </IconsGiven>,
+    );
+    expect(empty.container.querySelector('button')?.className).toBe('ig-ok extra');
+    cleanup();
+
+    const failing = render(
+      <IconsGiven icons={{ ...ICONS, button: PATTERNS }}>
+        <Probe kind="final" />
+      </IconsGiven>,
+    );
+    failLoading(PATTERNS.finalPattern);
+    const button = failing.container.querySelector('button') as HTMLButtonElement;
+    expect(button.className).toBe('ig-final extra');
+    expect(button.style.getPropertyValue('--icon')).toBe('');
   });
 });

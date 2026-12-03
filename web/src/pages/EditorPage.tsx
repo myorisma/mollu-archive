@@ -11,9 +11,10 @@ import {
   fetchTacticForEdit,
 } from '../api';
 import { Editor, type EditorData, type EditorGone } from '../components/editor/Editor';
+import { VisitorGuide } from '../components/Guards';
 import { errorMessage } from '../errorMessages';
 import type { MyTacticsState } from './MyTacticsPage';
-import { LoginGuide, type NewTacticState } from './NewTacticPage';
+import type { NewTacticState } from './NewTacticPage';
 
 const SITE = '몰루 아카이브';
 
@@ -41,7 +42,7 @@ export function EditorPage({ publicId }: { publicId: string }) {
           {errorMessage(account.error, '로그인 상태를 확인하지 못했습니다.')}
         </p>
       )}
-      {account.status === 'visitor' && <LoginGuide sessionEnded={account.sessionEnded} />}
+      {account.status === 'visitor' && <VisitorGuide account={account} />}
     </>
   );
 }

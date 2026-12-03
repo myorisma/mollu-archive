@@ -60,6 +60,12 @@ object FakeOidcProvider {
     @Volatile
     var next: Answer? = null
 
+    /** The Discord id `/discord/users/@me` answers with; null makes the token request fail. */
+    @Volatile
+    var discordId: String? = null
+
+    val discordUserRequests = AtomicInteger()
+
     val tokenRequests = AtomicInteger()
     val userInfoRequests = AtomicInteger()
 
@@ -77,11 +83,36 @@ object FakeOidcProvider {
             userInfoRequests.incrementAndGet()
             respond(exchange, 200, """{"sub":"userinfo-sub","email":"$LEAK_EMAIL","name":"$LEAK_NAME"}""")
         }
+        // Discord (plain OAuth2): a token with no ID token, and the user with more than the id.
+        server.createContext("/discord/token") { exchange ->
+            tokenRequests.incrementAndGet()
+            exchange.requestBody.readAllBytes()
+            if (discordId == null) {
+                respond(exchange, 400, """{"error":"invalid_grant"}""")
+            } else {
+                respond(
+                    exchange,
+                    200,
+                    """{"access_token":"$FAKE_ACCESS_TOKEN","token_type":"Bearer","expires_in":3600,"scope":"identify"}""",
+                )
+            }
+        }
+        server.createContext("/discord/users/@me") { exchange ->
+            discordUserRequests.incrementAndGet()
+            respond(
+                exchange,
+                200,
+                """{"id":"$discordId","username":"$LEAK_NAME","global_name":"$LEAK_NAME",""" +
+                    """"avatar":"leak-avatar-hash","email":"$LEAK_EMAIL","locale":"ko"}""",
+            )
+        }
         server.start()
     }
 
     fun reset() {
         next = null
+        discordId = null
+        discordUserRequests.set(0)
         tokenRequests.set(0)
         userInfoRequests.set(0)
         lastCodeVerifier = null

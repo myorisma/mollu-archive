@@ -2,10 +2,12 @@ import { type FormEvent, useId, useState } from 'react';
 import { useAccount } from '../account';
 import { type Me, type Provider, updateMe } from '../api';
 import { DisplayNameField } from '../components/DisplayNameField';
+import { VisitorGuide } from '../components/Guards';
 import { LogoutButton } from '../components/LogoutButton';
+import { PasskeySection } from '../components/PasskeySection';
 import { SubmitButton } from '../components/SubmitButton';
 import { DISPLAY_NAME_MAX_LENGTH, hasDisplayNameLength, teacherName } from '../displayName';
-import { codeMessage, errorMessage, hasCode } from '../errorMessages';
+import { errorMessage, hasCode } from '../errorMessages';
 
 /** Spec 7: a linked login is shown by its provider's name. */
 const PROVIDER_NAMES: Record<Provider, string> = { google: 'Google', discord: 'Discord' };
@@ -31,21 +33,7 @@ export function MePage() {
           {errorMessage(account.error, '내 정보를 불러오지 못했습니다.')}
         </p>
       )}
-      {account.status === 'visitor' && (
-        <>
-          {account.sessionEnded && (
-            <p role="alert" className="error">
-              {codeMessage('unauthenticated')}
-            </p>
-          )}
-          <p>로그인하지 않았습니다. 로그인하면 내 정보를 볼 수 있습니다.</p>
-          <p>
-            <a className="standalone-link" href="/login">
-              로그인 화면으로 가기
-            </a>
-          </p>
-        </>
-      )}
+      {account.status === 'visitor' && <VisitorGuide account={account} />}
     </>
   );
 }
@@ -134,6 +122,7 @@ function MemberInfo({ me }: { me: Me }) {
           )}
         </form>
       </section>
+      <PasskeySection />
       <p className="me-logout">
         <LogoutButton className="button" />
       </p>

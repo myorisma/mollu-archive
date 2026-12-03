@@ -109,9 +109,12 @@ secret_lines=""
 # turns the app's check off and then lets a test-only address through, DB_PASSWORD or
 # MOLLU_ASSETS_STORE replaces a value written here, and JAVA_OPTS, JDK_JAVA_OPTIONS or
 # JAVA_TOOL_OPTIONS passes -D flags to the JVM. A new secret is added to this list on purpose.
+# app_secret_keys must be set; optional_secret_keys may be missing (Discord sign-in is off without
+# its client, operations guide 9a) and go to the app when they are there.
 app_secret_keys=(GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET ADMIN_PROVIDER ADMIN_SUBJECT)
+optional_secret_keys=(DISCORD_CLIENT_ID DISCORD_CLIENT_SECRET)
 declare -A is_app_secret=()
-for k in "${app_secret_keys[@]}"; do is_app_secret[$k]=1; done
+for k in "${app_secret_keys[@]}" "${optional_secret_keys[@]}"; do is_app_secret[$k]=1; done
 # For the accounts check below: which secret/ keys have a value (the last one wins, as in the
 # env file), the admin's provider, and the secret/ keys that are not in the list.
 declare -A secret_filled=()
@@ -224,7 +227,7 @@ fi
 # Any other secret/ key could override a setting of production (see app_secret_keys above). Both
 # lists are printed, so a misspelt key shows up next to the one it was meant to be.
 if [ ${#unknown_secrets[@]} -gt 0 ]; then
-  echo "Remove from Parameter Store ${PARAM_PATH}secret/ (only ${app_secret_keys[*]} go to the app):" >&2
+  echo "Remove from Parameter Store ${PARAM_PATH}secret/ (only ${app_secret_keys[*]} ${optional_secret_keys[*]} go to the app):" >&2
   printf '  %s\n' "${unknown_secrets[@]}" >&2
 fi
 if [ ${#missing_secrets[@]} -gt 0 ] || [ ${#unknown_secrets[@]} -gt 0 ]; then exit 1; fi

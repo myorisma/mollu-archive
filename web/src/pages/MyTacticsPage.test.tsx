@@ -64,7 +64,7 @@ async function open(...entries: string[]) {
     initialIndex: Math.max(entries.length - 1, 0),
   });
   render(<App router={router} />);
-  await screen.findByRole('heading', { level: 1, name: '내 택틱' });
+  await screen.findByRole('heading', { level: 1 });
   await act(() => settle());
   return router;
 }
@@ -94,10 +94,8 @@ describe('MyTacticsPage', () => {
     const server = serve({ 'GET /api/v1/me': notLoggedIn });
     await open();
 
-    expect(screen.getByText('로그인하지 않았습니다. 로그인하면 내 택틱을 볼 수 있습니다.'));
-    expect(screen.getByRole('link', { name: '로그인 화면으로 가기' }).getAttribute('href')).toBe(
-      '/login',
-    );
+    // A member's page sends a guest home with the notice (spec 7, 2026-12-04).
+    expect(await screen.findByText('로그인하면 볼 수 있는 페이지예요')).toBeTruthy();
     expect(listRequests(server.requests())).toEqual([]);
   });
 
@@ -274,14 +272,13 @@ describe('MyTacticsPage', () => {
     expect(titles()).toEqual(titlesOf(21, 23));
   });
 
-  it('turns to the visitor screen when the session ended (401)', async () => {
+  it('goes home with the login notice when the session ended (401)', async () => {
     serve({ [GET(1)]: notLoggedIn });
-    await open();
+    const router = await open();
 
-    expect(screen.getByRole('alert').textContent).toBe(
-      '로그인이 풀렸습니다. 다시 로그인해 주세요.',
-    );
-    expect(screen.getByRole('link', { name: '로그인 화면으로 가기' })).toBeTruthy();
+    expect(address(router)).toBe('/');
+    expect(within(main()).getByRole('status').textContent).toBe('로그인하면 볼 수 있는 페이지예요');
+    expect(within(main()).getByRole('button', { name: '로그인' })).toBeTruthy();
   });
 
   it('says that the list did not load', async () => {
@@ -300,9 +297,15 @@ describe('MyTacticsPage', () => {
     await open();
     expect(titles()).toEqual(titlesOf(1, 10));
 
-    await click(screen.getByRole('button', { name: '로그아웃' }));
+    await click(
+      within(document.querySelector('nav.sidebar') as HTMLElement).getByRole('button', {
+        name: '로그아웃',
+      }),
+    );
 
-    expect(screen.getByRole('link', { name: '로그인 화면으로 가기' })).toBeTruthy();
+    // Home, with no notice: logging out is no surprise.
+    expect(await screen.findByRole('heading', { level: 1, name: '몰루 아카이브' })).toBeTruthy();
+    expect(screen.queryByText('로그인하면 볼 수 있는 페이지예요')).toBeNull();
     expect(titles()).toEqual([]);
     expect(screen.queryByText(/최근에 고친 순서/)).toBeNull();
   });
@@ -327,6 +330,6 @@ describe('MyTacticsPage', () => {
       await settle();
     });
     expect(titles()).toEqual([]);
-    expect(screen.getByRole('link', { name: '로그인 화면으로 가기' })).toBeTruthy();
+    expect(within(main()).getByRole('button', { name: '로그인' })).toBeTruthy();
   });
 });

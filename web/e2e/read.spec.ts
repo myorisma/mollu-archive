@@ -104,8 +104,8 @@ function cardOf(page: Page, name: string): Locator {
 
 async function expectNotFound(page: Page, publicId: string): Promise<void> {
   await page.goto(readPath(publicId));
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('없는 택틱입니다');
-  await expect(page).toHaveTitle('없는 택틱 · 몰루 아카이브');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('없거나 볼 수 없는 택틱이에요');
+  await expect(page).toHaveTitle('없거나 볼 수 없는 택틱이에요 · 몰루 아카이브');
 }
 
 test('a visitor reads a link-shared tactic', async ({ page }) => {
@@ -214,10 +214,11 @@ async function saveExampleThroughApi(context: BrowserContext, page: Page): Promi
   return publicId;
 }
 
+/** Logs out from the sidebar's account place (direction.md 5.1a). */
 async function logOut(page: Page): Promise<void> {
-  const menu = page.getByRole('navigation', { name: '계정' });
-  await menu.getByRole('button', { name: '로그아웃' }).click();
-  await expect(menu.getByRole('link', { name: '로그인' })).toBeVisible();
+  const sidebar = page.locator('nav.sidebar');
+  await sidebar.getByRole('button', { name: '로그아웃' }).click();
+  await expect(sidebar.getByRole('button', { name: '로그인' })).toBeVisible();
 }
 
 function setTactic(publicId: string, set: string): Promise<void> {

@@ -2,14 +2,14 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { createMemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App, routes } from './App';
-import { member, notLoggedIn, openAt, problem, signupStatus } from './testing/fakeServer';
+import { member, notLoggedIn, openAt, problem, settle, signupStatus } from './testing/fakeServer';
 import { listPage } from './testing/listFixtures';
 import { tacticResponse } from './testing/tacticFixtures';
 
 type Answer = () => Response | Error;
 
 const baseAnswers: Record<string, Answer> = {
-  // The account menu on every screen asks who is looking: a visitor here.
+  // The account place on every screen asks who is looking: a visitor here.
   '/api/v1/me': notLoggedIn,
   '/api/v1/signup': () => Response.json(signupStatus()),
   // The list's tactics and base data.
@@ -121,19 +121,22 @@ describe('the tactic list', () => {
     openAt('/tactics');
     stubFetch({});
     render(<App />);
-    await within(screen.getByRole('banner')).findByRole('link', { name: '로그인' });
+    await within(sidebar()).findByRole('button', { name: '로그인' });
 
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('택틱 목록');
     expect(within(screen.getByRole('main')).queryByRole('link', { name: '작성' })).toBeNull();
   });
 });
 
+/** The sidebar, whose 나의 집무실 holds the account place (direction.md 5.1a). */
+const sidebar = () => document.querySelector('nav.sidebar') as HTMLElement;
+
 describe('the 총력전·대결전 screen', () => {
   it('is a placeholder with its title and one line, for anyone', async () => {
     openAt('/raids');
     stubFetch({});
     render(<App />);
-    await within(screen.getByRole('banner')).findByRole('link', { name: '로그인' });
+    await within(sidebar()).findByRole('button', { name: '로그인' });
 
     const main = screen.getByRole('main');
     expect(within(main).getByRole('heading', { level: 1 }).textContent).toBe('총력전·대결전');
@@ -149,7 +152,7 @@ describe('the 총력전·대결전 screen', () => {
     stubFetch({});
     const router = createMemoryRouter(routes, { initialEntries: ['/'] });
     render(<App router={router} />);
-    await within(screen.getByRole('banner')).findByRole('link', { name: '로그인' });
+    await within(sidebar()).findByRole('button', { name: '로그인' });
 
     await act(() => router.navigate('/raids'));
     const heading = screen.getByRole('heading', { level: 1, name: '총력전·대결전' });
@@ -163,35 +166,163 @@ describe('the 총력전·대결전 screen', () => {
   });
 });
 
+describe('the 준비 중 pages and the guards (spec 7)', () => {
+  const MISSING = '없는 주소라 홈으로 왔어요';
+  const LOGIN = '로그인하면 볼 수 있는 페이지예요';
+
+  it.each([
+    ['/future', '미래시'],
+    ['/students', '학생부'],
+    ['/stories/main', '메인 스토리'],
+    ['/stories/events', '이벤트 스토리'],
+    ['/coupons', '쿠폰'],
+  ])('opens %s as the 준비 중 page of %s, for anyone', async (path, label) => {
+    openAt(path);
+    stubFetch({});
+    render(<App />);
+
+    const main = screen.getByRole('main');
+    expect((await within(main).findByRole('heading', { level: 1 })).textContent).toBe(label);
+    expect([...main.querySelectorAll('p')].map((line) => line.textContent)).toEqual([
+      '이 화면은 준비 중입니다.',
+    ]);
+    expect(document.title).toBe(`${label} · 몰루 아카이브`);
+  });
+
+  it("opens a member's 준비 중 page for a member, and sends a guest home with the login notice", async () => {
+    openAt('/me/students');
+    stubFetch({ '/api/v1/me': () => Response.json(member()) });
+    render(<App />);
+    expect(await screen.findByRole('heading', { level: 1, name: '내 학생' })).toBeTruthy();
+    cleanup();
+
+    openAt('/me/students');
+    stubFetch({});
+    render(<App />);
+    const notice = await screen.findByText(LOGIN);
+    expect(notice.getAttribute('role')).toBe('status');
+    expect(window.location.pathname).toBe('/');
+    // With 로그인 beside it, which opens the popup.
+    const login = within(notice.parentElement as HTMLElement).getByRole('button', {
+      name: '로그인',
+    });
+    fireEvent.click(login);
+    expect(screen.getByRole('dialog', { name: '로그인' })).toBeTruthy();
+  });
+
+  it('opens an admin page for the admin alone; anyone else goes home as for an address not served', async () => {
+    openAt('/admin/settings');
+    stubFetch({ '/api/v1/me': () => Response.json(member({ role: 'admin' })) });
+    render(<App />);
+    expect(await screen.findByRole('heading', { level: 1, name: '설정' })).toBeTruthy();
+    cleanup();
+
+    for (const me of [() => Response.json(member()), notLoggedIn]) {
+      openAt('/admin/settings');
+      stubFetch({ '/api/v1/me': me });
+      render(<App />);
+      expect(await screen.findByText(MISSING)).toBeTruthy();
+      expect(window.location.pathname).toBe('/');
+      expect(screen.queryByRole('heading', { name: '설정' })).toBeNull();
+      cleanup();
+    }
+  });
+
+  it("waits for the account before it judges a member's page", () => {
+    openAt('/me/students');
+    stubFetch({ '/api/v1/me': () => new Promise<Response>(() => {}) as unknown as Response });
+    render(<App />);
+
+    expect(screen.getByRole('status').textContent).toBe('불러오는 중입니다.');
+    expect(window.location.pathname).toBe('/me/students');
+  });
+
+  it('drops the home notice from the page when the viewer is a member', async () => {
+    openAt('/');
+    window.history.replaceState({ usr: { homeNotice: 'login' }, key: 'x', idx: 0 }, '', '/');
+    stubFetch({ '/api/v1/me': () => Response.json(member()) });
+    render(<App />);
+    await within(sidebar()).findByRole('button', { name: '로그아웃' });
+
+    expect(screen.queryByText(LOGIN)).toBeNull();
+  });
+});
+
 describe('App by address', () => {
   const heading = () => screen.getByRole('heading', { level: 1 }).textContent;
 
   it.each([
     ['/', '몰루 아카이브'],
-    ['/login', '로그인'],
-    ['/signup', '가입'],
-    ['/me', '내 정보'],
-    ['/me/', '내 정보'],
     ['/terms', '이용약관'],
     ['/privacy', '개인정보처리방침'],
     ['/references', '참고 자료'],
-    ['/References', '없는 화면입니다'],
     ['/tactics', '택틱 목록'],
     ['/raids', '총력전·대결전'],
-    ['/Raids', '없는 화면입니다'],
-    ['/bookmarks', '북마크'],
-    ['/tactics/abc/edit/more', '없는 화면입니다'],
-    ['/login/oauth2', '없는 화면입니다'],
-    // The routes are case sensitive: without `caseSensitive` this would be the member screen.
-    ['/ME', '없는 화면입니다'],
-    // Without it this would be the read screen asking the server for the tactic "abc".
-    ['/Tactics/abc', '없는 화면입니다'],
   ])('%s shows %s', (path, title) => {
     openAt(path);
     stubFetch({});
     render(<App />);
 
     expect(heading()).toBe(title);
+  });
+
+  it.each([
+    // The old screens are gone: the login is a popup, the bookmarks a filter of the list.
+    '/login',
+    '/login?error',
+    '/signup',
+    '/bookmarks',
+    '/References',
+    '/Raids',
+    '/tactics/abc/edit/more',
+    '/login/oauth2',
+    // The routes are case sensitive: without `caseSensitive` this would be the member screen.
+    '/ME',
+    // Without it this would be the read screen asking the server for the tactic "abc".
+    '/Tactics/abc',
+  ])('sends %s home with "없는 주소라 홈으로 왔어요"', async (path) => {
+    openAt(path);
+    stubFetch({});
+    render(<App />);
+
+    const notice = await screen.findByText('없는 주소라 홈으로 왔어요');
+    expect(notice.getAttribute('role')).toBe('status');
+    expect(heading()).toBe('몰루 아카이브');
+    expect(window.location.pathname).toBe('/');
+    // In place of the entry: back does not come here again.
+    expect(window.history.length).toBe(1);
+  });
+
+  it.each(['/me', '/me/', '/me/tactics', '/tactics/new', '/tactics/abc/edit'])(
+    'sends a guest from %s home with "로그인하면 볼 수 있는 페이지예요"',
+    async (path) => {
+      openAt(path);
+      stubFetch({});
+      render(<App />);
+
+      expect(await screen.findByText('로그인하면 볼 수 있는 페이지예요')).toBeTruthy();
+      expect(window.location.pathname).toBe('/');
+    },
+  );
+
+  it('shows the home notice once: it leaves the history entry, so a refresh does not bring it back', async () => {
+    openAt('/me');
+    stubFetch({});
+    render(<App />);
+    expect(await screen.findByText('로그인하면 볼 수 있는 페이지예요')).toBeTruthy();
+    await act(() => settle());
+
+    // Still on screen, but no longer in the entry.
+    expect(screen.getByText('로그인하면 볼 수 있는 페이지예요')).toBeTruthy();
+    expect(JSON.stringify(window.history.state ?? null)).not.toContain('homeNotice');
+    expect(window.history.length).toBe(1);
+
+    // The refresh: the same entry, a new page.
+    cleanup();
+    render(<App />);
+    await act(() => settle());
+    expect(heading()).toBe('몰루 아카이브');
+    expect(screen.queryByText('로그인하면 볼 수 있는 페이지예요')).toBeNull();
   });
 
   it('drops a waiting change of the list panel when the address changes from outside', async () => {
@@ -234,21 +365,22 @@ describe('App by address', () => {
     openAt('/tactics/abc');
     stubFetch({ '/api/v1/tactics/abc': () => problem(404, 'tacticNotFound') });
     render(<App />);
+    // In place, at its own address (spec 7).
     expect(
-      (await screen.findByRole('heading', { level: 1, name: '없는 택틱입니다' })).textContent,
-    ).toBe('없는 택틱입니다');
+      await screen.findByRole('heading', { level: 1, name: '없거나 볼 수 없는 택틱이에요' }),
+    ).toBeTruthy();
+    expect(window.location.pathname).toBe('/tactics/abc');
   });
 
-  it('puts the account menu on top and the notice with the legal links below, everywhere', async () => {
-    for (const path of ['/', '/login', '/terms', '/tactics/abc']) {
+  it('puts the account place in the menu and the notice with the legal links below, everywhere', async () => {
+    for (const path of ['/', '/terms', '/tactics/abc']) {
       openAt(path);
       stubFetch({
         '/api/v1/tactics/abc': () => problem(404, 'tacticNotFound'),
       });
       render(<App />);
 
-      const menu = screen.getByRole('navigation', { name: '계정' });
-      expect(await within(menu).findByRole('link', { name: '로그인' })).toBeTruthy();
+      expect(await within(sidebar()).findByRole('button', { name: '로그인' })).toBeTruthy();
       expect(within(screen.getByRole('banner')).queryByText(/비공식 팬 사이트/)).toBeNull();
       const footer = screen.getByRole('contentinfo');
       expect(within(footer).getAllByText(/비공식 팬 사이트/)).toHaveLength(1);
@@ -295,7 +427,7 @@ describe('App by address', () => {
     render(<App />);
 
     const header = screen.getByRole('banner');
-    await within(header).findByRole('button', { name: '로그아웃' });
+    await within(sidebar()).findByRole('button', { name: '로그아웃' });
     const footer = screen.getByRole('contentinfo');
     for (const part of [header, footer]) {
       // A separator hidden from screen readers would be text with aria-hidden. The theme button's
@@ -306,24 +438,13 @@ describe('App by address', () => {
     }
   });
 
-  it('marks the menu item of /login as the current page', async () => {
-    openAt('/login');
-    stubFetch({ '/api/v1/me': notLoggedIn });
-    render(<App />);
-
-    const menu = screen.getByRole('navigation', { name: '계정' });
-    const link = await within(menu).findByRole('link', { name: '로그인' });
-    expect(link.getAttribute('aria-current')).toBe('page');
-    expect(menu.querySelectorAll('[aria-current]')).toHaveLength(1);
-  });
-
   // The router's path is tidied, so "/me/" marks the item of "/me".
   it('marks the sidebar item of /me/ as the current page', async () => {
     openAt('/me/');
     stubFetch({ '/api/v1/me': () => Response.json(member()) });
     render(<App />);
 
-    await within(screen.getByRole('banner')).findByRole('button', { name: '로그아웃' });
+    await within(sidebar()).findByRole('button', { name: '로그아웃' });
     const marked = [...document.querySelectorAll('nav.sidebar [aria-current]')];
     expect(marked.map((link) => link.textContent)).toEqual(['내 정보']);
   });
@@ -333,39 +454,29 @@ describe('App by address', () => {
     stubFetch({ '/api/v1/me': () => Response.json(member()) });
     render(<App />);
 
-    await within(screen.getByRole('banner')).findByRole('button', { name: '로그아웃' });
+    await within(sidebar()).findByRole('button', { name: '로그아웃' });
     expect(document.querySelector('nav.sidebar')).not.toBeNull();
     expect(document.querySelectorAll('[aria-current]')).toHaveLength(0);
   });
 
-  it('shows a member in the account menu on any screen', async () => {
+  it('shows a member in the account place on any screen', async () => {
     openAt('/terms');
     stubFetch({ '/api/v1/me': () => Response.json(member()) });
     render(<App />);
 
-    const menu = screen.getByRole('navigation', { name: '계정' });
-    expect(await within(menu).findByText('테스트선생 선생님')).toBeTruthy();
+    expect(await within(sidebar()).findByText('테스트선생 선생님')).toBeTruthy();
   });
 
-  it('starts the Google login from /login', () => {
-    openAt('/login');
+  it('opens the login popup with the failure line for ?login=error, and takes the flag off the address', async () => {
+    openAt('/tactics?login=error');
     stubFetch({});
     render(<App />);
 
-    const google = screen.getByRole('link', { name: 'Google로 로그인' });
-    expect(google.getAttribute('href')).toBe('/oauth2/authorization/google');
-    expect(screen.queryByRole('alert')).toBeNull();
-  });
-
-  it('says the login failed on /login?error', () => {
-    openAt('/login?error');
-    stubFetch({});
-    render(<App />);
-
-    expect(screen.getByRole('alert').textContent).toBe(
-      '로그인하지 못했습니다. 다시 시도해 주세요.',
+    const dialog = await screen.findByRole('dialog', { name: '로그인' });
+    expect(within(dialog).getByRole('alert').textContent).toBe(
+      '로그인하지 못했어요. 다시 시도해 주세요.',
     );
-    expect(screen.getByRole('link', { name: 'Google로 로그인' })).toBeTruthy();
+    expect(window.location.pathname + window.location.search).toBe('/tactics');
   });
 
   it('marks the terms and the privacy policy as a draft of edition 1', () => {

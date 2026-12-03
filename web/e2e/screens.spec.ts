@@ -18,6 +18,7 @@ import {
   setSignupOpen,
   signUp,
   signUpOnScreen,
+  signupDialog,
 } from './accounts';
 import {
   BUSY_TACTIC,
@@ -86,21 +87,19 @@ async function openPages(context: BrowserContext): Promise<Map<Variant, Page>> {
   return pages;
 }
 
-/** The screen's heading, the account menu as [menuItem] shows it, and no loading text. */
+/** The screen's heading, the account place as [menuItem] shows it, and no loading text. */
 async function waitForScreen(page: Page, menuItem: 'visitor' | 'member'): Promise<void> {
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  const menu = page.getByRole('navigation', { name: '계정', includeHidden: true });
   await expect(
-    menuItem === 'visitor'
-      ? menu.getByRole('link', { name: '로그인', includeHidden: true })
-      : menu.getByRole('button', { name: '로그아웃', includeHidden: true }),
-    // Attached: below 40rem the menu is folded behind the menu button.
+    page.locator(menuItem === 'visitor' ? '.site-nav-login' : '.site-nav-account').first(),
+    // Attached: below 64rem the sidebar's copy is folded behind the menu button.
   ).toBeAttached();
-  // Not the editor's drag library's own live regions, which stay on the page, empty.
+  // Not the editor's drag library's own live regions, which stay on the page, empty, nor home's
+  // notice for an address it sends home (spec 7), which stays with the screen.
   await expect(
     page
       .getByRole('status')
-      .and(page.locator(':not([id^="dnd-kit-"])'))
+      .and(page.locator(':not([id^="dnd-kit-"]):not(.home-alert-line)'))
       .filter({ hasNotText: '표시 이름을 바꿨습니다.' }),
   ).toHaveCount(0);
 }
@@ -168,8 +167,8 @@ async function eachPage(
 const VISITOR_SCREENS = [
   ['home', '/'],
   ['raids', '/raids'],
-  ['login', '/login'],
-  ['signup', '/signup'],
+  ['coming-soon', '/coupons'],
+  // A member's page and an address not served: home with their notices (spec 7).
   ['me', '/me'],
   ['terms', '/terms'],
   ['privacy', '/privacy'],
@@ -186,6 +185,11 @@ test("a visitor's screens", async ({ context }, testInfo) => {
       await waitForScreen(page, 'visitor');
       await shoot(page, variant, `visitor-${name}`, testInfo);
     }
+    // The login popup over the home, step 1 (direction.md 5.10a), and its failure line.
+    await page.goto('/?login=error');
+    await waitForScreen(page, 'visitor');
+    await expect(page.getByRole('dialog', { name: '로그인' }).getByRole('alert')).toBeVisible();
+    await shoot(page, variant, 'visitor-login-popup', testInfo);
   });
 });
 
@@ -288,17 +292,26 @@ async function tabTo(page: Page, target: Locator): Promise<void> {
 }
 
 /**
+ * The popup's sign-up step over the home: the flag the server puts on the return address opens it
+ * for the login that waits in the session (spec 14 item 70).
+ */
+async function openSignUp(page: Page): Promise<void> {
+  await page.goto('/?login=signup');
+  await waitForScreen(page, 'visitor');
+  await expect(signupDialog(page)).toBeVisible();
+}
+
+/**
  * The sign-up form's states on [page]: a check box with the keyboard focus, then the button on
  * with the mouse over it, held down, with the keyboard focus, and while the form is sent. The
  * sign-up request is held and then aborted, so it never reaches the server.
  */
 async function shootSignUpStates(page: Page, variant: Variant, testInfo: TestInfo) {
-  await page.goto('/signup');
-  await waitForScreen(page, 'visitor');
-  const button = page.getByRole('button', { name: '가입하기' });
+  await openSignUp(page);
+  const button = signupDialog(page).getByRole('button', { name: '가입하기' });
   await tabTo(
     page,
-    page.getByRole('checkbox', { name: '이용약관과 개인정보처리방침에 동의합니다' }),
+    signupDialog(page).getByRole('checkbox', { name: '이용약관과 개인정보처리방침에 동의합니다' }),
   );
   await shoot(page, variant, 'member-signup-focus-check', testInfo, false);
 
@@ -339,12 +352,11 @@ test("a member's screens", async ({ context }, testInfo) => {
     if (first === undefined) throw new Error('no light page');
     // A login that waits for sign-up: the session holds it until the form is sent.
     await logInWithGoogle(first, MEMBER_SUBJECT);
-    await expect(first).toHaveURL('/signup');
+    await expect(signupDialog(first)).toBeVisible();
 
     // Right before sign-up: the form as it opens (the primary button off) and filled in (on).
     await eachPage(pages, async (page, variant) => {
-      await page.goto('/signup');
-      await waitForScreen(page, 'visitor');
+      await openSignUp(page);
       await shoot(page, variant, 'member-signup-empty', testInfo);
       await fillSignUpForm(page, LONG_NAME);
       await shoot(page, variant, 'member-signup-filled', testInfo);
@@ -360,7 +372,7 @@ test("a member's screens", async ({ context }, testInfo) => {
       }
     }
 
-    await first.goto('/signup');
+    await openSignUp(first);
     await signUpOnScreen(first, LONG_NAME);
 
     await eachPage(pages, async (page, variant) => {
@@ -391,7 +403,7 @@ test("a member's screens", async ({ context }, testInfo) => {
       await shoot(page, variant, 'member-renamed', testInfo);
     });
 
-    // The menu's logout fails: the band under the header band. The request never reaches the server,
+    // The account place's logout fails: the band under the header band. The request never reaches the server,
     // so the member stays logged in.
     await eachPage(pages, async (page, variant) => {
       await page.route('**/logout', (route) =>
@@ -403,7 +415,8 @@ test("a member's screens", async ({ context }, testInfo) => {
       const menuButton = page.getByRole('banner').getByRole('button', { name: '메뉴' });
       if (await menuButton.isVisible()) await menuButton.click();
       await page
-        .getByRole('navigation', { name: '계정' })
+        .locator('.site-nav-account')
+        .filter({ visible: true })
         .getByRole('button', { name: '로그아웃' })
         .click();
       await expect(page.getByRole('banner').getByRole('alert')).toBeVisible();

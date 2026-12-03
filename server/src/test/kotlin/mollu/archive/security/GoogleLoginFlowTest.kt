@@ -67,7 +67,7 @@ class GoogleLoginFlowTest : GoogleLoginTest() {
                 FakeOidcProvider.Answer("${FAKE_SUBJECT_PREFIX}first", start["nonce"]),
             )
         assertEquals(302, login.status, login.toString())
-        assertEquals("/signup", login.redirect)
+        assertEquals("/?login=signup", login.redirect)
         // A login changes the session id. The waiting login lasts 30 minutes and is no login.
         assertNotEquals(startSession, browser.sessionId())
         assertEquals(1800 to null, sessionOf(browser))
@@ -170,7 +170,7 @@ class GoogleLoginFlowTest : GoogleLoginTest() {
     ) {
         val browser = browser()
         val login = browser.logInWithGoogle("${FAKE_SUBJECT_PREFIX}stranger")
-        assertEquals("/signup", login.redirect)
+        assertEquals("/?login=signup", login.redirect)
         assertTrue(logOfThisTest(output).lines().any { it.endsWith("Login with google: closed") })
         assertEquals(0, sessionRows())
         assertTrue(login.expiresCookie("SESSION"), login.setCookie("SESSION"))
@@ -191,11 +191,11 @@ class GoogleLoginFlowTest : GoogleLoginTest() {
     fun `closed sign-up also deletes a session that waited for an earlier sign-up`() {
         setSignupOpen(true)
         val browser = browser()
-        assertEquals("/signup", browser.logInWithGoogle("${FAKE_SUBJECT_PREFIX}first-try").redirect)
+        assertEquals("/?login=signup", browser.logInWithGoogle("${FAKE_SUBJECT_PREFIX}first-try").redirect)
         assertEquals(1, sessionRows())
 
         setSignupOpen(false)
-        assertEquals("/signup", browser.logInWithGoogle("${FAKE_SUBJECT_PREFIX}second-try").redirect)
+        assertEquals("/?login=signup", browser.logInWithGoogle("${FAKE_SUBJECT_PREFIX}second-try").redirect)
         assertEquals(0, sessionRows())
         assertNull(pendingOf(browser))
     }
@@ -207,7 +207,7 @@ class GoogleLoginFlowTest : GoogleLoginTest() {
         assertEquals("/", browser.logInWithGoogle("${FAKE_SUBJECT_PREFIX}member").redirect)
         assertEquals(1, sessionRows())
 
-        assertEquals("/signup", browser.logInWithGoogle("${FAKE_SUBJECT_PREFIX}not-a-member").redirect)
+        assertEquals("/?login=signup", browser.logInWithGoogle("${FAKE_SUBJECT_PREFIX}not-a-member").redirect)
         assertEquals(0, sessionRows())
         assertEquals(401, browser.get("/api/v1/me").status)
     }
@@ -215,7 +215,7 @@ class GoogleLoginFlowTest : GoogleLoginTest() {
     @Test
     fun `the admin signs up while sign-up is closed and gets the admin API`() {
         val browser = browser()
-        assertEquals("/signup", browser.logInWithGoogle(TEST_ADMIN_SUBJECT).redirect)
+        assertEquals("/?login=signup", browser.logInWithGoogle(TEST_ADMIN_SUBJECT).redirect)
         val signUp = signUp(browser, displayName = "관리하는 사람")
         assertEquals(200, signUp.status, signUp.toString())
         assertEquals("admin", signUp.json.get("role").asString())
@@ -259,7 +259,7 @@ class GoogleLoginFlowTest : GoogleLoginTest() {
         setSignupOpen(true)
         insertMember("${FAKE_SUBJECT_PREFIX}member")
         val browser = browser()
-        assertEquals("/signup", browser.logInWithGoogle("${FAKE_SUBJECT_PREFIX}waiting").redirect)
+        assertEquals("/?login=signup", browser.logInWithGoogle("${FAKE_SUBJECT_PREFIX}waiting").redirect)
         assertNotNull(pendingOf(browser))
 
         // The same browser, now as a member: the other login's subject goes.
@@ -288,7 +288,7 @@ class GoogleLoginFlowTest : GoogleLoginTest() {
 
         // New terms, and the member logs in again from the same session.
         clock.termsVersionOverride = 2
-        assertEquals("/signup", browser.logInWithGoogle("${FAKE_SUBJECT_PREFIX}agrees-later").redirect)
+        assertEquals("/?login=consent", browser.logInWithGoogle("${FAKE_SUBJECT_PREFIX}agrees-later").redirect)
         assertEquals(PENDING_ATTRIBUTES, sessionAttributesOf(browser))
         assertEquals(1800 to null, sessionOf(browser))
         assertEquals(401, browser.get("/api/v1/me").status)
@@ -324,7 +324,7 @@ class GoogleLoginFlowTest : GoogleLoginTest() {
         val memberId = insertMember("${FAKE_SUBJECT_PREFIX}older-terms", termsVersion = 1)
         clock.termsVersionOverride = 2
         val browser = browser()
-        assertEquals("/signup", browser.logInWithGoogle("${FAKE_SUBJECT_PREFIX}older-terms").redirect)
+        assertEquals("/?login=consent", browser.logInWithGoogle("${FAKE_SUBJECT_PREFIX}older-terms").redirect)
         assertEquals(1800 to null, sessionOf(browser))
         val state = browser.get("/api/v1/signup").json
         assertEquals("reconsent", state.get("pending").get("reason").asString())

@@ -176,29 +176,34 @@ describe('the read screen’s button row', () => {
     ['좋아요', '로그인하면 좋아요를 누를 수 있습니다.'],
     ['북마크', '로그인하면 북마크할 수 있습니다.'],
     ['복제해서 쓰기', '로그인하면 복제해서 쓸 수 있습니다.'],
-  ])('opens the login window for a visitor who presses %s', async (name, text) => {
+  ])('opens the login popup for a visitor who presses %s', async (name, text) => {
     const { server } = await openRead({}, {}, notLoggedIn);
+    const pressed = name === '좋아요' ? likeButton() : button(name);
 
-    fireEvent.click(name === '좋아요' ? likeButton() : button(name));
-    const dialog = screen.getByRole('dialog', { name: '로그인이 필요합니다' });
+    fireEvent.click(pressed);
+    const dialog = screen.getByRole('dialog', { name: '로그인' });
+    // The press's line over the ways to log in (5.10), the way back to this tactic in each.
     expect(within(dialog).getByText(text)).toBeTruthy();
     expect(
-      within(dialog).getByRole('link', { name: '로그인 화면으로 가기' }).getAttribute('href'),
-    ).toBe('/login');
+      within(dialog).getByRole('link', { name: 'Google 계정으로 계속하기' }).getAttribute('href'),
+    ).toBe(`/oauth2/authorization/google?return=${encodeURIComponent(`/tactics/${ID}`)}`);
+    await act(() => settle());
+    // Nothing is sent for the press; the popup asks only whether Discord is offered.
     expect(server.requests().toSorted()).toEqual(
-      [TACTIC, 'GET /api/v1/me', 'GET /api/v1/icons'].toSorted(),
+      [TACTIC, 'GET /api/v1/me', 'GET /api/v1/icons', 'GET /api/v1/signup'].toSorted(),
     );
     expect(likeButton().getAttribute('aria-pressed')).toBe('false');
 
     fireEvent.click(within(dialog).getByRole('button', { name: '닫기' }));
     expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(pressed);
   });
 
   it('opens the login window, not the line, when the session ended', async () => {
     await openRead({ likeCount: 1 }, { [`PUT ${LIKE}`]: notLoggedIn });
 
     fireEvent.click(likeButton());
-    const dialog = await screen.findByRole('dialog', { name: '로그인이 필요합니다' });
+    const dialog = await screen.findByRole('dialog', { name: '로그인' });
     expect(
       within(dialog).getByText('로그인이 끝났습니다. 로그인하면 좋아요를 누를 수 있습니다.'),
     ).toBeTruthy();
@@ -488,7 +493,9 @@ describe('the popup window', () => {
   it('says when the tactic is not there', async () => {
     fakeServer({ [TACTIC]: () => problem(404, 'tacticNotFound') });
     openAt(`/tactics/${ID}/popup`);
-    expect(await screen.findByRole('heading', { name: '없는 택틱입니다' })).toBeTruthy();
+    expect(
+      await screen.findByRole('heading', { name: '없거나 볼 수 없는 택틱이에요' }),
+    ).toBeTruthy();
   });
 });
 

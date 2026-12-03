@@ -249,40 +249,22 @@
         "tags" : [ "me-controller" ]
       }
     },
-    "/api/v1/me/bookmarks" : {
+    "/api/v1/me/passkeys" : {
       "get" : {
-        "operationId" : "myBookmarks",
-        "parameters" : [ {
-          "description" : "From 1.",
-          "in" : "query",
-          "name" : "page",
-          "required" : false,
-          "schema" : {
-            "type" : "integer",
-            "default" : 1,
-            "minimum" : 1
-          }
-        } ],
+        "operationId" : "passkeys",
         "responses" : {
           "200" : {
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/TacticListResponse"
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/PasskeyResponse"
+                  }
                 }
               }
             },
-            "description" : "One page of 10 of the member's bookmarks that they may read now, newest bookmark first, shaped as the public list."
-          },
-          "400" : {
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/TacticProblem"
-                }
-              }
-            },
-            "description" : "`code`: `invalidPage`. The page is not a whole number of at least 1."
+            "description" : "The member's passkeys, oldest first."
           },
           "401" : {
             "content" : {
@@ -295,7 +277,56 @@
             "description" : "`code`: `unauthenticated`. Not logged in as a member."
           }
         },
-        "tags" : [ "my-bookmark-controller" ]
+        "tags" : [ "passkey-controller" ]
+      }
+    },
+    "/api/v1/me/passkeys/{id}" : {
+      "delete" : {
+        "operationId" : "deletePasskey",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "The passkey is deleted; it signs in no more."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`. Not logged in as a member."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `csrf`."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `passkeyNotFound`. The member has no passkey with this id (another member's included)."
+          }
+        },
+        "tags" : [ "passkey-controller" ]
       }
     },
     "/api/v1/me/tactics" : {
@@ -393,6 +424,25 @@
       }
     },
     "/api/v1/signup" : {
+      "delete" : {
+        "operationId" : "cancelSignup",
+        "responses" : {
+          "204" : {
+            "description" : "No login waits in this session any more."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `csrf`."
+          }
+        },
+        "tags" : [ "signup-controller" ]
+      },
       "get" : {
         "operationId" : "signupStatus",
         "responses" : {
@@ -605,6 +655,14 @@
             "default" : 1,
             "minimum" : 1
           }
+        }, {
+          "description" : "Members only. `true`: the member's bookmarks they may read now (link-shared and their own private ones included) instead of the public tactics; the other filters and the sort still apply, and a tactic never public comes last under `recent`.",
+          "in" : "query",
+          "name" : "bookmarked",
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
         } ],
         "responses" : {
           "200" : {
@@ -615,7 +673,7 @@
                 }
               }
             },
-            "description" : "One page of 10 public tactics that match every filter given."
+            "description" : "One page of 10 public tactics (or, with `bookmarked=true`, bookmarked ones) that match every filter given."
           },
           "400" : {
             "content" : {
@@ -626,6 +684,16 @@
               }
             },
             "description" : "`code`: `invalidPage` (the page is not a whole number of at least 1) or `invalidFilter` (another parameter is not valid, or names a student or boss that does not exist)."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`. `bookmarked=true` without a member login."
           }
         },
         "tags" : [ "tactic-list-controller" ]
@@ -1498,6 +1566,12 @@
       "ButtonIcons" : {
         "type" : "object",
         "properties" : {
+          "finalPattern" : {
+            "type" : [ "string", "null" ]
+          },
+          "okPattern" : {
+            "type" : [ "string", "null" ]
+          },
           "subPattern" : {
             "type" : [ "string", "null" ]
           }
@@ -2166,6 +2240,26 @@
         },
         "required" : [ "members", "startSkills", "steps" ]
       },
+      "PasskeyResponse" : {
+        "type" : "object",
+        "properties" : {
+          "createdAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "lastUsedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "id", "label" ]
+      },
       "PendingIdentityResponse" : {
         "type" : "object",
         "properties" : {
@@ -2416,6 +2510,13 @@
               "type" : "null"
             } ]
           },
+          "providers" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "google", "discord" ]
+            }
+          },
           "signupOpen" : {
             "type" : "boolean"
           },
@@ -2424,7 +2525,7 @@
             "format" : "int32"
           }
         },
-        "required" : [ "signupOpen", "termsVersion" ]
+        "required" : [ "providers", "signupOpen", "termsVersion" ]
       },
       "SkillLevels" : {
         "type" : "object",

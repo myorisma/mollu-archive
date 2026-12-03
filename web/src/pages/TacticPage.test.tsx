@@ -82,7 +82,7 @@ describe('TacticPage', () => {
     });
     openAt('/tactics/a%3Fb');
 
-    await screen.findByRole('heading', { name: '없는 택틱입니다' });
+    await screen.findByRole('heading', { name: '없거나 볼 수 없는 택틱이에요' });
     expect(server.requests()).toContain('GET /api/v1/tactics/a%3Fb');
   });
 
@@ -143,14 +143,17 @@ describe('TacticPage', () => {
     ).toEqual(['H1 시험 택틱', 'H2 택틱 정보', 'H2 파티']);
   });
 
-  it('shows a 404 as the tactic that is not there, also under the title', async () => {
+  it('shows a 404 in place as the tactic that is not there, also under the title (spec 7)', async () => {
     serve(() => problem(404, 'tacticNotFound'));
     openAt();
 
-    expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('없는 택틱입니다');
-    expect(screen.getByText(/비공개 택틱은 글쓴이만 볼 수 있습니다/)).toBeTruthy();
-    expect(screen.getByRole('link', { name: '홈으로 가기' }).getAttribute('href')).toBe('/');
-    expect(document.title).toBe('없는 택틱 · 몰루 아카이브');
+    expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe(
+      '없거나 볼 수 없는 택틱이에요',
+    );
+    expect(screen.getByRole('link', { name: '택틱 목록으로 가기' }).getAttribute('href')).toBe(
+      '/tactics',
+    );
+    expect(document.title).toBe('없거나 볼 수 없는 택틱이에요 · 몰루 아카이브');
   });
 
   it('says a failed load, and loads again on the button, which stays while it loads', async () => {

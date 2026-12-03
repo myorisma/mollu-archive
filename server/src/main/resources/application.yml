@@ -90,6 +90,18 @@ mollu:
     google:
       client-id: ${GOOGLE_CLIENT_ID:}
       client-secret: ${GOOGLE_CLIENT_SECRET:}
+    # Discord sign-in (scope identify only; operations guide 9a). Both empty: the app starts
+    # without it, production too, and GET /api/v1/signup leaves it out of providers. From .env or,
+    # in production, Parameter Store.
+    discord:
+      client-id: ${DISCORD_CLIENT_ID:}
+      client-secret: ${DISCORD_CLIENT_SECRET:}
+    # Passkeys (spec 3.2): the relying party. Development uses localhost and both dev servers;
+    # production sets its domain (application-prod.yml).
+    passkey:
+      rp-id: localhost
+      rp-name: 몰루 아카이브
+      allowed-origins: http://localhost:8080,http://localhost:5173
     # The admin (spec 3.1): the member whose logins include this provider and subject. Both or
     # neither; the provider is google. From .env or, in production, Parameter Store.
     admin:

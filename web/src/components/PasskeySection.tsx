@@ -1,0 +1,192 @@
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useAccount } from '../account';
+import { deletePasskey, fetchMyPasskeys, type Passkey } from '../api';
+import { errorMessage, hasCode } from '../errorMessages';
+import { isUnauthenticated, registerPasskey } from '../passkey';
+import { ConfirmDialog } from './Dialog';
+
+const day = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'long', timeZone: 'Asia/Seoul' });
+
+/** The longest name the field takes (AI proposal: the list row stays one line). */
+export const PASSKEY_LABEL_MAX = 40;
+
+type Result = { kind: 'done'; text: string } | { kind: 'failed'; text: string } | null;
+
+/**
+ * 내 정보's passkeys (spec 3.2, 7: registration is built with the login popup, 2026-12-04): the
+ * list, "패스키 등록", and a delete for each. A passkey registered here signs in from the login
+ * popup next time. The look follows the screen's other sections (AI proposal).
+ */
+export function PasskeySection() {
+  const { setSessionEnded } = useAccount();
+  const titleId = useId();
+  const hintId = useId();
+  const labelId = useId();
+  const [label, setLabel] = useState('');
+  const [passkeys, setPasskeys] = useState<Passkey[] | null>(null);
+  const [listFailed, setListFailed] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<Result>(null);
+  const [deleting, setDeleting] = useState<Passkey | null>(null);
+  const registerButton = useRef<HTMLButtonElement>(null);
+
+  const ended = useCallback(
+    (error: unknown) => {
+      if (!isUnauthenticated(error) && !hasCode(error, 'unauthenticated')) return false;
+      setSessionEnded();
+      return true;
+    },
+    [setSessionEnded],
+  );
+
+  const load = useCallback(
+    (signal?: AbortSignal) => {
+      fetchMyPasskeys(signal)
+        .then((list) => {
+          setPasskeys(list);
+          setListFailed(null);
+        })
+        .catch((error: unknown) => {
+          if (signal?.aborted || ended(error)) return;
+          setListFailed(errorMessage(error, '패스키 목록을 불러오지 못했습니다.'));
+        });
+    },
+    [ended],
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    load(controller.signal);
+    return () => controller.abort();
+  }, [load]);
+
+  async function register() {
+    if (busy) return;
+    setBusy(true);
+    setResult(null);
+    const outcome = await registerPasskey(label.trim() || defaultLabel);
+    setBusy(false);
+    if (outcome.kind === 'done') {
+      setLabel('');
+      setResult({ kind: 'done', text: '패스키를 등록했습니다.' });
+      load();
+    } else if (outcome.kind === 'none') {
+      setResult({
+        kind: 'failed',
+        text: '패스키를 등록하지 않았습니다. 다시 누르면 등록할 수 있습니다.',
+      });
+    } else if (outcome.kind === 'unsupported') {
+      setResult({ kind: 'failed', text: '이 브라우저에서는 패스키를 쓸 수 없습니다.' });
+    } else if (outcome.kind === 'failed' && !ended(outcome.error)) {
+      setResult({
+        kind: 'failed',
+        text: errorMessage(outcome.error, '패스키를 등록하지 못했습니다.'),
+      });
+    }
+  }
+
+  // An empty name gets the next number, as the placeholder shows.
+  const defaultLabel = `패스키 ${(passkeys?.length ?? 0) + 1}`;
+
+  async function remove(passkey: Passkey) {
+    setDeleting(null);
+    setResult(null);
+    try {
+      await deletePasskey(passkey.id);
+      setResult({ kind: 'done', text: '패스키를 지웠습니다.' });
+      load();
+    } catch (error: unknown) {
+      if (!ended(error)) {
+        setResult({ kind: 'failed', text: errorMessage(error, '패스키를 지우지 못했습니다.') });
+      }
+    }
+    registerButton.current?.focus();
+  }
+
+  return (
+    <section aria-labelledby={titleId} className="passkeys">
+      <h2 id={titleId}>패스키</h2>
+      <p id={hintId} className="hint">
+        패스키를 등록하면 다음부터 로그인 창의 "패스키로 로그인"으로 로그인할 수 있습니다. 이름은
+        목록에서 알아보는 데 씁니다.
+      </p>
+      {listFailed && (
+        <p role="alert" className="error">
+          {listFailed}
+        </p>
+      )}
+      {passkeys && passkeys.length > 0 && (
+        // biome-ignore lint/a11y/noRedundantRoles: WebKit drops the list role without it
+        <ul className="passkey-list" role="list">
+          {passkeys.map((passkey) => (
+            <li key={passkey.id}>
+              <span className="passkey-label">{passkey.label}</span>
+              {passkey.createdAt && (
+                <span className="passkey-date">
+                  <time dateTime={passkey.createdAt}>
+                    {day.format(new Date(passkey.createdAt))}
+                  </time>{' '}
+                  등록
+                </span>
+              )}
+              <button
+                type="button"
+                className="tool-button danger"
+                aria-label={`지우기: ${passkey.label}`}
+                onClick={() => setDeleting(passkey)}
+              >
+                지우기
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="passkey-new">
+        <label className="passkey-name-label" htmlFor={labelId}>
+          패스키 이름
+        </label>
+        <input
+          id={labelId}
+          className="passkey-name"
+          type="text"
+          value={label}
+          placeholder={defaultLabel}
+          maxLength={PASSKEY_LABEL_MAX}
+          readOnly={busy}
+          onChange={(event) => setLabel(event.target.value)}
+        />
+        <button
+          ref={registerButton}
+          type="button"
+          className="button"
+          aria-disabled={busy || undefined}
+          aria-describedby={hintId}
+          onClick={register}
+        >
+          패스키 등록
+        </button>
+      </p>
+      {result?.kind === 'done' && (
+        <p role="status" className="done">
+          {result.text}
+        </p>
+      )}
+      {result?.kind === 'failed' && (
+        <p role="alert" className="error">
+          {result.text}
+        </p>
+      )}
+      {deleting && (
+        <ConfirmDialog
+          title="패스키 지우기"
+          confirm="지우기"
+          danger
+          onConfirm={() => remove(deleting)}
+          onCancel={() => setDeleting(null)}
+        >
+          {`${deleting.label}: 지우면 이 패스키로는 더 로그인할 수 없습니다.`}
+        </ConfirmDialog>
+      )}
+    </section>
+  );
+}
