@@ -31,7 +31,7 @@ test('the icons api names every picture, and a picture is served as png', async 
     spec: { star: null, weaponStar: null },
     startSkill: { button: null, frameHand: null, frameNext: null },
     tacticRole: { dealer: null, tanker: null, healer: null, supporter: null, vehicle: null },
-    card: { roleTab: null, assist: null, digits: null },
+    card: { roleTab: null, assist: null, digits: null, ground: null },
     common: { undo: null },
   });
 

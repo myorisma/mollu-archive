@@ -7,6 +7,7 @@ import {
   digitCell,
   FormationCard,
   FormMark,
+  MiniCard,
   pickText,
   shownStar,
   starsText,
@@ -156,7 +157,7 @@ describe('the card pictures', () => {
     spec: { star: null, weaponStar: null },
     startSkill: { button: null, frameHand: null, frameNext: null },
     tacticRole: { dealer: null, tanker: null, healer: null, supporter: null, vehicle: null },
-    card: { roleTab: null, assist: null, digits: null },
+    card: { roleTab: null, assist: null, digits: null, ground: null },
     common: { undo: null },
   };
 
@@ -174,6 +175,7 @@ describe('the card pictures', () => {
       roleTab: '/images/s/role-tab.png',
       assist: '/images/s/assist.png',
       digits: '/images/s/digits.png',
+      ground: '/images/s/ground.png',
     },
   };
 
@@ -265,6 +267,32 @@ describe('the card pictures', () => {
     const hidden = editor.container.querySelector('.fcard-assist');
     expect(hidden?.className).toBe('fcard-assist is-sprite');
     expect(hidden?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('lays the ground picture in the window, the same for every attack type, or the CSS ground', () => {
+    const { container } = card(ALL, SPEC);
+    const win = container.querySelector<HTMLElement>('.fcard-win');
+    expect(win?.className).toBe('fcard-win has-ground');
+    expect(win?.style.getPropertyValue('--ground')).toBe('url("/images/s/ground.png")');
+
+    fail('/images/s/ground.png');
+    expect(win?.className).toBe('fcard-win');
+    expect(win?.style.getPropertyValue('--ground')).toBe('');
+
+    cleanup();
+    const none = card(NONE, SPEC).container.querySelector<HTMLElement>('.fcard-win');
+    expect(none?.className).toBe('fcard-win');
+  });
+
+  it('lays the same ground under a start skill row card', () => {
+    const { container } = render(
+      <IconsGiven icons={ALL}>
+        <MiniCard student={STUDENT} pick={0} />
+      </IconsGiven>,
+    );
+    expect(container.querySelector('.fcard-mini .fcard-win')?.className).toBe(
+      'fcard-win has-ground',
+    );
   });
 
   it('keeps the CSS star, the text digit, the white box with letters and the "A" box when null', () => {

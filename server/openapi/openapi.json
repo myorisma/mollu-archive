@@ -1504,6 +1504,9 @@
           "digits" : {
             "type" : [ "string", "null" ]
           },
+          "ground" : {
+            "type" : [ "string", "null" ]
+          },
           "roleTab" : {
             "type" : [ "string", "null" ]
           }

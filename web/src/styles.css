@@ -955,27 +955,22 @@ input {
   --fc-w: 5.9rem;
   --fc-h: 5.5rem;
   --fc-band: #8a97a8;
-  --fc-tint: #dbe9f5;
 }
 
 .fcard[data-type="explosion"] {
   --fc-band: #a3302a;
-  --fc-tint: #f4cfca;
 }
 
 .fcard[data-type="pierce"] {
   --fc-band: #c49a2a;
-  --fc-tint: #f5e6b8;
 }
 
 .fcard[data-type="mystic"] {
   --fc-band: #3b78b0;
-  --fc-tint: #cde0f2;
 }
 
 .fcard[data-type="sonic"] {
   --fc-band: #7b45a8;
-  --fc-tint: #e2d2f0;
 }
 
 .fcard {
@@ -1023,22 +1018,37 @@ input {
 }
 
 /* The portrait window: round at the bottom left, square at the bottom right where the role box
-   sits; the frame's color shows under it as the band, about 10% of the card. */
+   sits; the frame's color shows under it as the band, about 10% of the card. Its ground is the
+   game's one pale sky plate with sky triangles, the same for every attack type and in both themes
+   (the type shows only in the frame and the band). This is the CSS stand-in; the
+   ground picture replaces it below. */
 .fcard-win {
   position: absolute;
   inset: 1.7cqw 1.7cqw calc(10% - 0.6px);
   overflow: hidden;
   border-radius: 7.6cqw 6.8cqw 0.85cqw 10.2cqw;
-  background: var(--fc-tint);
+  background:
+    linear-gradient(to bottom, transparent 45%, #f7fcfe 88%),
+    conic-gradient(from 150deg at 26% -2%, rgb(140 220 250 / 0.75) 0 60deg, transparent 0),
+    conic-gradient(from 150deg at 66% -2%, rgb(150 222 248 / 0.45) 0 60deg, transparent 0),
+    conic-gradient(from 150deg at 46% 40%, rgb(190 232 248 / 0.35) 0 60deg, transparent 0),
+    linear-gradient(#cdeefa, #e4f5fb 55%, #fbfeff);
 }
 
-/* The ground: a diamond of the attack type's color, leaning with the card. */
-.fcard-win::before {
+/* The ground picture (card.ground, from GET /icons into --ground), while its address is there and
+   loads. The picture already leans like the card, so its layer is turned back by the card's lean,
+   and drawn a little larger so that its own rounded rim stays outside the window. The plain plate
+   stays under it for the window's corners. */
+.fcard-win.has-ground {
+  background: linear-gradient(#cdeefa, #e4f5fb 55%, #fbfeff);
+}
+
+.fcard-win.has-ground::before {
   content: "";
   position: absolute;
-  inset: -6% 4%;
-  background: color-mix(in srgb, var(--fc-band) 30%, var(--fc-tint));
-  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  inset: -9% -16%;
+  background: var(--ground) center / 100% 100% no-repeat;
+  transform: skewX(10deg);
 }
 
 .fcard-face {

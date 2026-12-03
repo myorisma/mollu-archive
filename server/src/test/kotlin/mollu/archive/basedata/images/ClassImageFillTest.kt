@@ -176,7 +176,8 @@ class ClassImageFillTest : BaseDataDbTest() {
     @Test
     fun `the UI sprites take the same two steps under ui-sprite, and the class rows stay`() {
         dsl.execute(
-            "update ui_icons set storage_key = null, copied_from = null, source_url = null where kind = 'sprite'",
+            "update ui_icons set storage_key = null, copied_from = null, source_url = null, taken_down = false " +
+                "where kind = 'sprite'",
         )
         val codes = UiIconKind.SPRITE.codes
         val pictures = folder(*codes.toTypedArray())

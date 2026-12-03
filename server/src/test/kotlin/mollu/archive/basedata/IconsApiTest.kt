@@ -44,6 +44,7 @@ class IconsApiTest : BaseDataDbTest() {
             jsonPath("$.card.roleTab") { value("/images/ui/sprite/card-role-tab-0123456789ab.png") }
             jsonPath("$.card.assist") { value("/images/ui/sprite/card-assist-0123456789ab.png") }
             jsonPath("$.card.digits") { value("/images/ui/sprite/card-digits-0123456789ab.png") }
+            jsonPath("$.card.ground") { value("/images/ui/sprite/card-ground-0123456789ab.png") }
             jsonPath("$.common.undo") { value("/images/ui/sprite/undo-0123456789ab.png") }
         }
     }
@@ -60,9 +61,22 @@ class IconsApiTest : BaseDataDbTest() {
             jsonPath("$.tacticRole.vehicle") { value(null as Any?) }
             jsonPath("$.card.roleTab") { value(null as Any?) }
             jsonPath("$.card.digits") { value(null as Any?) }
+            jsonPath("$.card.ground") { value(null as Any?) }
             jsonPath("$.card.assist") { value("/images/ui/sprite/card-assist-0123456789ab.png") }
             jsonPath("$.common.undo") { value(null as Any?) }
             jsonPath("$.terrain.street") { value("/images/ui/terrain/street-0123456789ab.png") }
+        }
+    }
+
+    @Test
+    fun `the card ground is a sprite of its own, taken down alone`() {
+        dsl.execute("update ui_icons set taken_down = true where kind = 'sprite' and code = 'card-ground'")
+
+        mockMvc.get("/api/v1/icons").andExpect {
+            status { isOk() }
+            jsonPath("$.card.ground") { value(null as Any?) }
+            jsonPath("$.card.roleTab") { value("/images/ui/sprite/card-role-tab-0123456789ab.png") }
+            jsonPath("$.card.assist") { value("/images/ui/sprite/card-assist-0123456789ab.png") }
         }
     }
 
@@ -103,6 +117,7 @@ class IconsApiTest : BaseDataDbTest() {
         )
         mockMvc.get("/api/v1/icons").andExpect {
             jsonPath("$.card.assist") { value(null as Any?) }
+            jsonPath("$.card.ground") { value(null as Any?) }
             jsonPath("$.spec.star") { value(null as Any?) }
             jsonPath("$.tacticRole.healer") { value(null as Any?) }
             jsonPath("$.terrain.outdoor") { value("/images/ui/terrain/outdoor-0123456789ab.png") }
