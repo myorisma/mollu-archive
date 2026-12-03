@@ -178,7 +178,7 @@ describe('the ?login= flag (spec 14 item 70)', () => {
     await open('/terms?login=signup', { status: signupStatus({ signupOpen: false }) });
 
     const dialog = popup('가입');
-    expect(within(dialog).getByText('지금은 가입을 받지 않습니다.')).toBeTruthy();
+    expect(within(dialog).getByText('지금은 가입을 받지 않아요.')).toBeTruthy();
     // The x and the step's own 닫기 both close it.
     const closes = within(dialog).getAllByRole('button', { name: '닫기' });
     expect(closes).toHaveLength(2);

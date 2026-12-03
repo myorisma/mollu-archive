@@ -403,7 +403,7 @@ function SignupStep({
     return (
       <>
         <p role="alert" className="login-failure">
-          이 화면의 약관과 서버의 약관 판이 다릅니다. 화면을 새로 고친 뒤 다시 시도해 주세요.
+          이 화면의 약관과 서버의 약관 판이 달라요. 화면을 새로 고친 뒤 다시 시도해 주세요.
         </p>
         <p className="dialog-actions">
           <button
@@ -461,8 +461,8 @@ function SignupStep({
       )}
       <p id={hintId} className="hint">
         {signup
-          ? '표시 이름을 적고 두 항목에 체크하면 가입할 수 있습니다.'
-          : '동의에 체크하면 로그인할 수 있습니다.'}
+          ? '표시 이름을 적고 두 항목에 체크하면 가입할 수 있어요.'
+          : '동의에 체크하면 로그인할 수 있어요.'}
       </p>
       <p className="dialog-actions">
         <button type="button" className={cancel.className} style={cancel.style} onClick={onCancel}>
@@ -487,7 +487,7 @@ function ClosedStep({ onClose }: { onClose: () => void }) {
   const close = useGameButton('sub', { small: true });
   return (
     <>
-      <p className="login-lead">지금은 가입을 받지 않습니다.</p>
+      <p className="login-lead">지금은 가입을 받지 않아요.</p>
       <p className="dialog-actions">
         <button
           type="button"
@@ -569,7 +569,7 @@ function TermsAgreement({
         </span>
       </Check>
       <p id={newTabHint} className="hint">
-        두 글은 새 탭에서 열립니다.
+        두 글은 새 탭에서 열려요.
       </p>
     </div>
   );

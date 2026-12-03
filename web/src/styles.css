@@ -2771,7 +2771,7 @@ a.primary-button:hover {
   min-height: 2.75rem;
 }
 
-/* "두 글은 새 탭에서 열립니다." starts where the agreement's text does: the box and the gap. */
+/* "두 글은 새 탭에서 열려요." starts where the agreement's text does: the box and the gap. */
 .agreement .hint {
   padding-inline-start: 2rem;
 }
