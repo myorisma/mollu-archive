@@ -56,8 +56,8 @@ type Removed = { member: Member; startSkills: readonly number[]; label: string }
  * It never opens by itself, and it closes whenever every slot is filled (direction.md 27).
  * Pressing a card takes the student out, with "되돌리기" for a while; with the mode on it picks the
  * student for the start skills instead. A broken rule shows under its line. With [growth], the
- * party's growth table comes last (direction.md 5.8 "성장 표"), where the specs are typed and their
- * errors show. The panel closes when the party is not [shown] (another party's tab).
+ * party's "학생 상세 스펙" table follows (direction.md 5.8 "성장 표", 27), where the specs are typed
+ * and their errors show, and the start HP comes last. The panel closes when the party is not [shown] (another party's tab).
  */
 export function PartySetup({
   index,
@@ -443,8 +443,8 @@ export function PartySetup({
         <SkillRow index={index} labelledBy={bandId} onSay={say} />
         <FieldErrors texts={startErrors} />
       </div>
-      <StartHpField index={index} party={party} />
       {growth && <GrowthTable index={index} />}
+      <StartHpField index={index} party={party} />
     </div>
   );
 }
@@ -494,8 +494,8 @@ function StartSkillIcon() {
 
 /**
  * The boss's HP when the party goes in (spec 6.3): the number of HP bars (줄) and the HP in ten
- * thousands (만), both optional. A plain pair of fields for now; direction.md 27 moves it below
- * the spec table.
+ * thousands (만), both optional, below the "학생 상세 스펙" table (direction.md 27): "[111] 줄 /
+ * [1000] 만".
  */
 function StartHpField({ index, party }: { index: number; party: Party }) {
   const { edit, errors } = useEditor();

@@ -245,7 +245,7 @@ export function SkillEmpty() {
 }
 
 /**
- * The read screen's "선택된 스킬 카드" row (plan 3.5): the start order from the left, then its empty
+ * The read screen's "시작 스킬 순서" row (plan 3.5, named as the editor's, direction.md 27): the start order from the left, then its empty
  * places, and "n/5" in the band. Not dragged here.
  */
 export function SkillRowRead({
@@ -262,7 +262,7 @@ export function SkillRowRead({
       <div className="skill-band-row">
         <p id={headId} className="skill-band">
           <span>
-            선택된 스킬 카드 · {startSkills.length}/{TACTIC_LIMITS.START_SKILLS}
+            시작 스킬 순서 · {startSkills.length}/{TACTIC_LIMITS.START_SKILLS}
           </span>
         </p>
       </div>

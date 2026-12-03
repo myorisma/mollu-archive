@@ -482,11 +482,13 @@ test('the window title, the fold and the preview line up', async ({ page, contex
   // A field beside one with a hint keeps its input's own height.
   await page.locator('details.cover > summary').click();
   const cover = page.locator('details.cover');
-  for (const name of ['참고 영상', '점수', '클리어 타임', '시즌']) {
+  for (const name of ['참고 영상', '점수', '클리어 타임']) {
     const field = cover.getByLabel(name, { exact: true });
     // Firefox gives 43.99997.
     expect((await boxOf(field)).height, name).toBeCloseTo(44, 1);
   }
+  // The season picker is the boss picker's box at the row height of its own (direction.md 27).
+  expect((await boxOf(cover.getByRole('combobox', { name: '시즌' }))).height).toBeCloseTo(56, 0);
 
   // The preview's notice is as wide as what it stands over.
   const preview = await openPreview(page);

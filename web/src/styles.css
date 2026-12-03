@@ -4092,9 +4092,10 @@ a.primary-button:hover {
 }
 
 /*
- * The growth table under a party's slots (direction.md 5.8 "성장 표"): a row for each member, the
- * column groups parted by a 2px --line-strong line. Only the table scrolls sideways, in a box that
- * takes the focus, and the student column stays at the left while it does.
+ * The "학생 상세 스펙" table under a party's slots (direction.md 5.8 "성장 표", 27): a row for each
+ * member, the column groups parted by a 2px --line-strong line. Only the table scrolls sideways, in
+ * a box that takes the focus, and the student and "퍼펙트 적용" columns stay at the left while it
+ * does: the student column has a set width so the switch column knows where to stay.
  */
 .growth {
   min-width: 0;
@@ -4104,9 +4105,40 @@ a.primary-button:hover {
 .growth-title {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   gap: var(--space-1) var(--space-3);
   margin: 0 0 var(--space-2);
+}
+
+.growth.is-folded .growth-title {
+  margin-bottom: 0;
+}
+
+/* "접기" / "펼치기": a small text button at the title row's right end, a round rect (4.1), its
+   hit area 44px tall. */
+.growth-fold {
+  position: relative;
+  min-height: 2rem;
+  margin-left: auto;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--ink);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--size-xs);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.growth-fold::after {
+  content: "";
+  position: absolute;
+  inset: -6px 0;
+}
+
+.growth-fold:hover {
+  background: var(--fog);
 }
 
 .growth-title h3 {
@@ -4135,6 +4167,7 @@ a.primary-button:hover {
 }
 
 .growth-table {
+  --growth-who: 10rem;
   min-width: 100%;
   border-collapse: separate;
   border-spacing: 0;
@@ -4178,15 +4211,28 @@ a.primary-button:hover {
   border-left: 2px solid var(--line-strong);
 }
 
-/* The student column stays at the left while the table scrolls. */
+/* The student column and the switch column stay at the left while the table scrolls. A normal
+   line parts them and the 2px --line-strong line is right of the switch (direction.md 27). */
 .growth-table .growth-who {
   position: sticky;
   left: 0;
   z-index: 1;
-  padding: 0 var(--space-3) 0 var(--space-2);
+  box-sizing: border-box;
+  width: var(--growth-who);
+  min-width: var(--growth-who);
+  max-width: var(--growth-who);
+  padding: 0 var(--space-2);
   border-left: 0;
-  box-shadow: 2px 0 0 var(--line-strong);
   text-align: start;
+  white-space: normal;
+}
+
+.growth-table .growth-perfect-cell {
+  position: sticky;
+  left: var(--growth-who);
+  z-index: 1;
+  padding: 0 var(--space-2);
+  box-shadow: 2px 0 0 var(--line-strong);
 }
 
 .growth-who-in {
@@ -4242,6 +4288,16 @@ a.primary-button:hover {
   border: 2px solid var(--error);
 }
 
+/* A cell "퍼펙트 적용" keeps (direction.md 27): fog, muted words, no edge; still focusable. Over
+   the off cell's dashes below, which a shut input also has as aria-disabled. */
+.growth-input.is-locked[aria-disabled="true"],
+.growth-star.is-locked {
+  border-color: transparent;
+  background-color: var(--fog);
+  color: var(--ink-muted);
+  cursor: not-allowed;
+}
+
 /* An off cell (5성부터, no unique item, equipment from the front): dashed, still focusable. */
 .growth-input[aria-disabled="true"] {
   border: 1.5px dashed var(--line-off);
@@ -4254,6 +4310,15 @@ a.primary-button:hover {
   border-color: var(--error);
 }
 
+/* No unique item: the dashed off cell with light hatching, so it reads "not there" (27). */
+.is-none .growth-input[aria-disabled="true"] {
+  background: repeating-linear-gradient(
+    135deg,
+    transparent 0 5px,
+    color-mix(in srgb, var(--line-off) 35%, transparent) 5px 6px
+  );
+}
+
 .growth-error {
   display: block;
   max-width: 7rem;
@@ -4263,25 +4328,54 @@ a.primary-button:hover {
   white-space: normal;
 }
 
-/* "퍼펙트": a small tool at the row's end, a round rect (direction.md 4.1). */
-.growth-table .growth-end {
-  padding: 0 var(--space-2);
-}
-
-.growth-perfect {
-  min-height: 2rem;
-  padding: 0 var(--space-3);
+/* "퍼펙트 적용" (direction.md 27): a round rect with a square knob, not a pill (4.1). On: ink fill,
+   "ON", the knob right. Off: outlined, the knob left, "OFF". The hit area is the row's 44px. */
+.growth-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  width: 4.5rem;
+  height: 2rem;
+  padding: 0 3px 0 var(--space-2);
   border: 1px solid var(--ink);
   border-radius: var(--radius-s);
-  background: var(--paper);
-  color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
   font: inherit;
   font-size: var(--size-xs);
   font-weight: 700;
   cursor: pointer;
 }
 
-.growth-perfect:hover {
+.growth-switch::after {
+  content: "";
+  position: absolute;
+  inset: -6px -4px;
+}
+
+.growth-switch-knob {
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 3px;
+  background: var(--paper);
+}
+
+.growth-switch[aria-checked="false"] {
+  flex-direction: row-reverse;
+  padding: 0 var(--space-2) 0 3px;
+  border-color: var(--line-strong);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.growth-switch[aria-checked="false"] .growth-switch-knob {
+  background: var(--line-strong);
+}
+
+.growth-switch[aria-checked="false"]:hover {
   background: var(--fog);
 }
 
@@ -4308,9 +4402,30 @@ a.primary-button:hover {
 }
 
 @media (forced-colors: active) {
-  .growth-input[aria-disabled="true"] {
+  .growth-input[aria-disabled="true"],
+  .growth-input.is-locked,
+  .growth-star.is-locked {
     border-color: GrayText;
     color: GrayText;
+  }
+
+  .growth-switch {
+    border-color: ButtonText;
+  }
+
+  .growth-switch-knob {
+    forced-color-adjust: none;
+    background: ButtonText;
+  }
+
+  .growth-switch[aria-checked="true"] .growth-switch-knob {
+    background: Highlight;
+  }
+}
+
+@media (width < 48rem) {
+  .growth-table {
+    --growth-who: 8.5rem;
   }
 }
 
@@ -6776,6 +6891,47 @@ a.tool-button {
   right: 0;
   max-width: 60%;
   mask-image: linear-gradient(to left, transparent 1.25rem, #000 3.5rem);
+}
+
+/* The season picker (direction.md 27): the boss picker's box and list, each row the season number
+   large in --link italic, then the boss name and the small line (Japanese number, days). No banner,
+   so the rows are lower: 56px, the closed box too. The number takes .slant for its italic. */
+.season-picker .boss-picker-box,
+.season-picker .boss-option {
+  gap: var(--space-3);
+  min-height: 3.5rem;
+}
+
+.season-number {
+  flex: 0 0 3.75rem;
+  color: var(--link);
+  font-size: var(--size-lg);
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.season-text {
+  display: grid;
+  min-width: 0;
+}
+
+.season-picker .boss-row-tags {
+  font-variant-numeric: tabular-nums;
+}
+
+.season-unfit {
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+
+.season-picker .boss-picker-empty,
+.season-none {
+  color: var(--ink-muted);
+}
+
+.season-chevron {
+  display: block;
 }
 
 /* A phone's filter puts the box over the whole row. */
