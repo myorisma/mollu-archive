@@ -3,7 +3,7 @@ import { useLocation, useNavigate, useNavigationType } from 'react-router';
 import { useAccount } from '../account';
 import { LoginButton } from '../components/Guards';
 import { UNOFFICIAL_NOTICE } from '../components/SiteNotices';
-import { HOME_NOTICES, homeNoticeOf } from '../login';
+import { HOME_NOTICES, homeNoticeBackOf, homeNoticeOf } from '../login';
 import { useArrivalFocus } from '../useArrivalFocus';
 
 /**
@@ -20,6 +20,9 @@ export function HomePage() {
   const navigationType = useNavigationType();
   const navigate = useNavigate();
   const [notice, setNotice] = useState(() => homeNoticeOf(location.state));
+  // The member page the 로그인 notice came from: signing in from it returns there (spec 7,
+  // 2026-12-04). It leaves the entry with the notice, so after a refresh 로그인 returns home.
+  const [back, setBack] = useState(() => homeNoticeBackOf(location.state));
   // A guard's way here replaces the entry: the notice is read as a status, the focus stays.
   const heading = useRef<HTMLHeadingElement>(null);
   useArrivalFocus(heading);
@@ -31,12 +34,14 @@ export function HomePage() {
     const incoming = homeNoticeOf(location.state);
     if (incoming !== null) {
       setNotice(incoming);
+      setBack(homeNoticeBackOf(location.state));
       navigate(
         { pathname: location.pathname, search: location.search, hash: location.hash },
         { replace: true, state: null },
       );
     } else if (navigationType !== 'REPLACE') {
       setNotice(null);
+      setBack(null);
     }
   }, [location, navigationType, navigate]);
 
@@ -51,7 +56,7 @@ export function HomePage() {
           <p role="status" className="home-alert-line">
             {HOME_NOTICES[shown]}
           </p>
-          {shown === 'login' && <LoginButton />}
+          {shown === 'login' && <LoginButton back={back ?? undefined} />}
         </div>
       )}
       <h1 ref={heading} tabIndex={-1} className="home-title">

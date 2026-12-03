@@ -373,6 +373,114 @@ describe('the passkey', () => {
   });
 });
 
+/** The 로그인 of the home notice "로그인하면 볼 수 있는 페이지예요" (spec 7, 2026-12-04). */
+const noticeLogin = () =>
+  within(document.querySelector('.home-alert') as HTMLElement).getByRole('button', {
+    name: '로그인',
+  });
+const googleHref = () =>
+  within(popup())
+    .getByRole('link', { name: /Google/ })
+    .getAttribute('href');
+
+describe("the home notice's 로그인 (spec 7)", () => {
+  it('returns to the member page the guest tried to open, by Google and Discord', async () => {
+    const { router } = await open('/me/tactics');
+    expect(address(router)).toBe('/');
+    // The target left the entry with the notice: a refresh has neither.
+    expect(router.state.location.state).toBeNull();
+
+    fireEvent.click(noticeLogin());
+    await act(() => settle());
+
+    expect(googleHref()).toBe('/oauth2/authorization/google?return=%2Fme%2Ftactics');
+    expect(
+      within(popup())
+        .getByRole('link', { name: /Discord/ })
+        .getAttribute('href'),
+    ).toBe('/oauth2/authorization/discord?return=%2Fme%2Ftactics');
+  });
+
+  it('returns there by passkey too', async () => {
+    passkeyBrowser(() => Promise.resolve());
+    await open('/tactics/new', {
+      answers: { ...OPTIONS, 'POST /login/webauthn': () => Response.json({ authenticated: true }) },
+    });
+    fireEvent.click(noticeLogin());
+    await act(() => settle());
+    fireEvent.click(within(popup()).getByRole('button', { name: '패스키로 로그인' }));
+    await act(() => settle());
+
+    expect(goTo).toHaveBeenCalledWith('/tactics/new');
+  });
+
+  it("leaves the sidebar's 로그인 on home returning home", async () => {
+    await open('/me');
+    fireEvent.click(within(sidebar()).getByRole('button', { name: '로그인' }));
+    await act(() => settle());
+
+    expect(googleHref()).toBe('/oauth2/authorization/google?return=%2F');
+  });
+
+  it.each([
+    ['an admin page', '/admin/settings'],
+    ['the admin root', '/admin'],
+    ['another site', '//evil.example/me'],
+    ['an address with a host', 'https://evil.example/me'],
+    ['no path', 'me/tactics'],
+    ['no string', 42],
+  ])('drops %s from the entry and returns home', async (_, back) => {
+    fakeServer({
+      'GET /api/v1/me': notLoggedIn,
+      'GET /api/v1/signup': () => Response.json(signupStatus()),
+    });
+    const router = createMemoryRouter(routes, {
+      initialEntries: [{ pathname: '/', state: { homeNotice: 'login', back } }],
+    });
+    render(<App router={router} />);
+    await act(() => settle());
+
+    fireEvent.click(noticeLogin());
+    await act(() => settle());
+
+    expect(googleHref()).toBe('/oauth2/authorization/google?return=%2F');
+  });
+
+  it('keeps the member page when the provider comes back to it with a flag', async () => {
+    const { router } = await open('/me/tactics?login=error');
+
+    expect(address(router)).toBe('/');
+    expect(within(popup()).getByRole('alert').textContent).toBe(
+      '로그인하지 못했어요. 다시 시도해 주세요.',
+    );
+    expect(googleHref()).toBe('/oauth2/authorization/google?return=%2Fme%2Ftactics');
+
+    // The notice's own 로그인 carries the page without the flag as well.
+    fireEvent.click(within(popup()).getByRole('button', { name: '닫기' }));
+    fireEvent.click(noticeLogin());
+    await act(() => settle());
+    expect(googleHref()).toBe('/oauth2/authorization/google?return=%2Fme%2Ftactics');
+  });
+
+  it('signs up and loads the member page the provider came back to', async () => {
+    const { router } = await open('/me/tactics?login=signup', {
+      status: pending('signup'),
+      answers: { 'POST /api/v1/signup': () => Response.json(member()) },
+    });
+    expect(address(router)).toBe('/');
+    const dialog = popup('가입');
+    fireEvent.change(within(dialog).getByRole('textbox', { name: '표시 이름' }), {
+      target: { value: '새선생' },
+    });
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: /이용약관.*동의합니다/ }));
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: '만 14세 이상입니다' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: '가입하기' }));
+    await act(() => settle());
+
+    expect(goTo).toHaveBeenCalledWith('/me/tactics');
+  });
+});
+
 describe('Esc', () => {
   it('closes the popup alone, leaving the menu it was opened from open', async () => {
     await open('/terms');
