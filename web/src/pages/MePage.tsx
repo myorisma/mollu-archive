@@ -1,4 +1,4 @@
-import { type FormEvent, useId, useState } from 'react';
+import { type FormEvent, useId, useRef, useState } from 'react';
 import { useAccount } from '../account';
 import { type Me, type Provider, updateMe } from '../api';
 import { DisplayNameField } from '../components/DisplayNameField';
@@ -8,6 +8,7 @@ import { PasskeySection } from '../components/PasskeySection';
 import { SubmitButton } from '../components/SubmitButton';
 import { DISPLAY_NAME_MAX_LENGTH, hasDisplayNameLength, teacherName } from '../displayName';
 import { errorMessage, hasCode } from '../errorMessages';
+import { useArrivalFocus } from '../useArrivalFocus';
 
 /** Spec 7: a linked login is shown by its provider's name. */
 const PROVIDER_NAMES: Record<Provider, string> = { google: 'Google', discord: 'Discord' };
@@ -44,6 +45,9 @@ function MemberInfo({ me }: { me: Me }) {
   const { setMe, setSessionEnded } = useAccount();
   const renameTitle = useId();
   const renameHint = useId();
+  // A menu item here takes the focus to the heading (a member's: the menu shows the item to one).
+  const heading = useRef<HTMLHeadingElement>(null);
+  useArrivalFocus(heading);
   const [draft, setDraft] = useState(me.displayName);
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<Result>(null);
@@ -76,7 +80,9 @@ function MemberInfo({ me }: { me: Me }) {
 
   return (
     <>
-      <h1>내 정보</h1>
+      <h1 ref={heading} tabIndex={-1}>
+        내 정보
+      </h1>
       <dl className="details">
         <dt>표시 이름</dt>
         <dd>{teacherName(me)}</dd>

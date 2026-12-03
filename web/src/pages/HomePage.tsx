@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router';
 import { useAccount } from '../account';
 import { LoginButton } from '../components/Guards';
 import { UNOFFICIAL_NOTICE } from '../components/SiteNotices';
 import { HOME_NOTICES, homeNoticeOf } from '../login';
+import { useArrivalFocus } from '../useArrivalFocus';
 
 /**
  * `/` (direction.md 5.7 "홈", spec 7): a short guide for now, what the site is and the unofficial
@@ -19,6 +20,9 @@ export function HomePage() {
   const navigationType = useNavigationType();
   const navigate = useNavigate();
   const [notice, setNotice] = useState(() => homeNoticeOf(location.state));
+  // A guard's way here replaces the entry: the notice is read as a status, the focus stays.
+  const heading = useRef<HTMLHeadingElement>(null);
+  useArrivalFocus(heading);
 
   // Shown once: the notice leaves the history entry at once, as the `?login` flag leaves the
   // address, so a refresh or coming back does not show it again. Replacing the entry keeps the
@@ -50,7 +54,9 @@ export function HomePage() {
           {shown === 'login' && <LoginButton />}
         </div>
       )}
-      <h1 className="home-title">몰루 아카이브</h1>
+      <h1 ref={heading} tabIndex={-1} className="home-title">
+        몰루 아카이브
+      </h1>
       <p className="home-lead">
         몰루 아카이브는 블루 아카이브 게임 정보를 모아 두는 비공식 팬 아카이브입니다. 지금은
         총력전·대결전 택틱을 쓰고 나눌 수 있습니다.

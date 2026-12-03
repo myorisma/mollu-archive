@@ -43,6 +43,13 @@ describe('MyTacticCard', () => {
     expect(within(top).getByText('토먼트').className).toBe('visually-hidden');
     // The party count is one unit: the tick, the number, "파티".
     expect(top.querySelector('.pc')?.textContent).toBe('2 파티');
+    // The difficulty and the count wrap together, after the boss name.
+    const rank = top.querySelector('.ig-rank') as HTMLElement;
+    expect([...rank.children].map((part) => part.className)).toEqual([
+      'ig-diff',
+      'visually-hidden',
+      'pc',
+    ]);
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('내 시험 택틱 1');
     const meta = document.querySelector('.ig-meta') as HTMLElement;
     expect(meta.querySelector('.ig-type')?.textContent).toBe('신비');

@@ -5,8 +5,8 @@ import { Dialog } from '../Dialog';
 
 /**
  * Leaving with edits not saved (plan step 8, section 4.7): a move by the router to another
- * address is held by `useBlocker` and asks first; a reload, a closed tab or a header link (an
- * `<a href>`, a whole new page) is held by the browser's own `beforeunload` question. A move
+ * address (a menu item included) is held by `useBlocker` and asks first; a reload, a closed tab,
+ * the logo or a footer link (an `<a href>`, a whole new page) is held by the browser's own `beforeunload` question. A move
  * inside the same address (a hash, a search) is not held.
  *
  * The site's own window says what becomes of the edits (direction.md 5.8 "떠나기 확인"): whether

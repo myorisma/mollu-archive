@@ -75,6 +75,8 @@ export function PasskeySection() {
         kind: 'failed',
         text: '패스키를 등록하지 않았습니다. 다시 누르면 등록할 수 있습니다.',
       });
+    } else if (outcome.kind === 'exists') {
+      setResult({ kind: 'failed', text: '이 기기에는 이미 등록한 패스키가 있습니다.' });
     } else if (outcome.kind === 'unsupported') {
       setResult({ kind: 'failed', text: '이 브라우저에서는 패스키를 쓸 수 없습니다.' });
     } else if (outcome.kind === 'failed' && !ended(outcome.error)) {

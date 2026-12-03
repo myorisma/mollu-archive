@@ -1,4 +1,13 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render as renderBare,
+  screen,
+  within,
+} from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AccountProvider, useAccount } from '../account';
 import {
@@ -20,6 +29,9 @@ afterEach(() => {
   clearCsrfCookie();
   vi.unstubAllGlobals();
 });
+
+/** The menu's items are the router's links: every frame here sits in a router. */
+const render = (ui: ReactElement) => renderBare(ui, { wrapper: MemoryRouter });
 
 const FAILED = '로그아웃하지 못했습니다. 잠시 뒤 다시 시도해 주세요. (HTTP 500)';
 
@@ -273,6 +285,18 @@ describe('the menu button', () => {
     );
 
     expectOpen(false);
+  });
+
+  it('closes on a press of one of its items, the current page included', async () => {
+    renderVisitor('/terms');
+    const { toggle, menu } = menuParts();
+    await within(menu).findByRole('button', { name: '로그인' });
+    for (const name of ['학생부', '홈']) {
+      fireEvent.click(toggle);
+      expectOpen(true);
+      fireEvent.click(within(menu).getByRole('link', { name }));
+      expectOpen(false);
+    }
   });
 
   it('stays open after a failed logout, with the band under the header band', async () => {

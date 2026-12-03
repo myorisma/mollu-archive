@@ -318,8 +318,9 @@ class PasskeyLoginTest : GoogleLoginTest() {
             assertEquals(PasskeyLabelFilter.CODE, reply.json.get("code").asString())
         }
         assertEquals(0, credentialCount())
-        // A good name on the same address is the framework's registration, as before.
-        register(owner, device(), "기기")
+        // A good name on the same encoded address is the framework's registration, as before.
+        val (good, _) = sendRegistration(owner, device(), "기기", path = "/webauthn/regist%65r")
+        assertEquals(200, good.status, good.toString())
         assertEquals(1, credentialCount())
     }
 

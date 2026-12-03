@@ -6,6 +6,7 @@ import { VisitorGuide } from '../components/Guards';
 import { MyTacticCard } from '../components/MyTacticCard';
 import { Pager } from '../components/Pager';
 import { errorMessage, hasCode } from '../errorMessages';
+import { useArrivalFocus } from '../useArrivalFocus';
 
 const SITE = '몰루 아카이브';
 const PATH = '/me/tactics';
@@ -70,6 +71,7 @@ function MyTactics() {
   const asked = askedPage(location.search);
   const page = asked ?? 1;
   const heading = useRef<HTMLHeadingElement>(null);
+  useArrivalFocus(heading);
   const deletedNotice = useRef<HTMLParagraphElement>(null);
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [reloads, setReloads] = useState(0);

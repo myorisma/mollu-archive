@@ -36,6 +36,7 @@ import {
 } from '../tactic/listFilter';
 import { TacticNames } from '../tactic/names';
 import { loginText } from '../tactic/reactions';
+import { useArrivalFocus } from '../useArrivalFocus';
 
 const SITE = '몰루 아카이브';
 const PATH = '/tactics';
@@ -100,6 +101,7 @@ export function TacticListPage() {
     new URLSearchParams(location.search).get('bookmarked') === 'true';
   const narrow = useNarrow();
   const heading = useRef<HTMLHeadingElement>(null);
+  useArrivalFocus(heading);
 
   // What the panel shows: the address's conditions, and a change that waits its 0.5s.
   const [draft, setDraft] = useState(applied);

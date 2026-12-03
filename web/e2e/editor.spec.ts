@@ -578,18 +578,10 @@ test('leaving with edits not saved asks first', async ({ page }) => {
     await expect(titleBox(page)).toHaveValue('나가기 전 편집');
   };
 
-  // Back to the new tactic screen, which the router came from: the site asks, the browser not.
-  await leaveByScript(page, 'back')();
-  // The draft is sent as the window opens, and the window says that it stays.
-  await expect(appQuestion).toContainText(/임시저장본\(\d\d:\d\d\)은 남아/);
-  await appQuestion.getByRole('button', { name: '계속 편집' }).click();
-  await expect(appQuestion).toHaveCount(0);
-  await stillHere();
-  expect(browserAsked, 'the browser asked nothing for a router move').toEqual([]);
-
-  // A reload, a sidebar link and a footer link load a new page: the browser asks, the site not.
-  const ways: [string, () => Promise<unknown>][] = [
-    ['a reload', leaveByScript(page, 'reload')],
+  // Back to the new tactic screen, which the router came from, and a sidebar link (the router's
+  // too): the site asks, the browser not.
+  const routerWays: [string, () => Promise<unknown>][] = [
+    ['back', leaveByScript(page, 'back')],
     [
       'the sidebar link',
       () =>
@@ -598,6 +590,20 @@ test('leaving with edits not saved asks first', async ({ page }) => {
           .getByRole('link', { name: '내 택틱' })
           .click(),
     ],
+  ];
+  for (const [what, leave] of routerWays) {
+    await leave();
+    // The draft is sent as the window opens, and the window says that it stays.
+    await expect(appQuestion, what).toContainText(/임시저장본\(\d\d:\d\d\)은 남아/);
+    await appQuestion.getByRole('button', { name: '계속 편집' }).click();
+    await expect(appQuestion).toHaveCount(0);
+    await stillHere();
+    expect(browserAsked, `the browser asked nothing for ${what}`).toEqual([]);
+  }
+
+  // A reload, the logo and a footer link load a new page: the browser asks, the site not.
+  const ways: [string, () => Promise<unknown>][] = [
+    ['a reload', leaveByScript(page, 'reload')],
     ['the logo', () => page.getByRole('link', { name: '몰루 아카이브' }).click()],
     ['a footer link', () => page.getByRole('link', { name: '이용약관' }).click()],
   ];

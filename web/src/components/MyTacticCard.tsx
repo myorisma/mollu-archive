@@ -81,12 +81,16 @@ export function MyTacticCard({ item }: { item: MyTacticItem }) {
         <div className="ig-text">
           <p className="ig-top">
             <span className="ig-boss-name">{item.boss.name}</span>{' '}
-            <span className="ig-diff" lang="en" aria-hidden="true">
-              {DIFFICULTY_GAME_WORDS[item.difficulty]}
-            </span>
-            <span className="visually-hidden">{DIFFICULTY_LABELS[item.difficulty]}</span>{' '}
-            <span className="pc">
-              <b>{item.partyCount}</b> <small>파티</small>
+            {/* The difficulty and the party count wrap as one: a long boss name goes on a line
+                of its own instead of leaving the count alone on the next (direction.md 5.8). */}
+            <span className="ig-rank">
+              <span className="ig-diff" lang="en" aria-hidden="true">
+                {DIFFICULTY_GAME_WORDS[item.difficulty]}
+              </span>
+              <span className="visually-hidden">{DIFFICULTY_LABELS[item.difficulty]}</span>{' '}
+              <span className="pc">
+                <b>{item.partyCount}</b> <small>파티</small>
+              </span>
             </span>
             {item.hidden && (
               <>

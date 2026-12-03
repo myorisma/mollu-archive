@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useId, useRef, useState } from 'react';
+import { Link } from 'react-router';
 import { useAccount } from '../account';
 import { teacherName } from '../displayName';
 import { isCurrentItem, LOGIN_ICON, type SiteNavGroup } from '../siteNav';
@@ -21,6 +22,8 @@ type Props = {
   rail?: boolean;
   /** A failed logout's text, and `null` when logout is pressed again (SiteLayout's band). */
   onLogoutError: (message: string | null) => void;
+  /** A press on an item: the header's menu closes, its own item included. */
+  onNavigate?: () => void;
 };
 
 /** The guest's hint in the account place (direction.md 5.1a "Account place"). */
@@ -115,7 +118,14 @@ function GuestPlace({ rail }: { rail: boolean }) {
  * drawn twice on a page, as the sidebar and inside the header menu, and styles.css shows one of the
  * two by the width, so an item is never read twice.
  */
-export function SiteNav({ className, groups, path, rail = false, onLogoutError }: Props) {
+export function SiteNav({
+  className,
+  groups,
+  path,
+  rail = false,
+  onLogoutError,
+  onNavigate,
+}: Props) {
   const id = useId();
   const { account } = useAccount();
   // The group whose panel is open in the rail.
@@ -196,15 +206,18 @@ export function SiteNav({ className, groups, path, rail = false, onLogoutError }
               <ul id={listId} aria-labelledby={named ? labelId : undefined}>
                 {group.items.map((item) => (
                   <li key={item.href}>
-                    <a
-                      href={item.href}
+                    {/* The router's link: a move inside the app, so the new screen takes the
+                        focus to its h1 (a PUSH), and the editor asks before leaving its edits. */}
+                    <Link
+                      to={item.href}
                       aria-current={isCurrentItem(item, path) ? 'page' : undefined}
+                      onClick={onNavigate}
                     >
                       {rail && !named && item.icon && (
                         <NavIcon className="rail-icon" d={item.icon} />
                       )}
                       <span>{breakAfterDots(item.label)}</span>
-                    </a>
+                    </Link>
                   </li>
                 ))}
                 {group.id === 'office' && account.status === 'member' && (

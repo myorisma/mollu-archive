@@ -166,6 +166,68 @@ describe('the 총력전·대결전 screen', () => {
   });
 });
 
+describe('the menu items', () => {
+  /** A press on the sidebar's item, as a person makes it: the router's link takes it. */
+  async function press(name: string) {
+    const link = within(sidebar()).getByRole('link', { name });
+    await act(async () => {
+      fireEvent.click(link);
+    });
+  }
+
+  it("move inside the app and take the focus to the new screen's h1", async () => {
+    stubFetch({});
+    const router = createMemoryRouter(routes, { initialEntries: ['/'] });
+    render(<App router={router} />);
+    await within(sidebar()).findByRole('button', { name: '로그인' });
+    const main = screen.getByRole('main');
+
+    // One 준비 중 page after another: the router keeps the component, the focus still moves.
+    for (const [name, path] of [
+      ['학생부', '/students'],
+      ['쿠폰', '/coupons'],
+      ['택틱', '/tactics'],
+      ['홈', '/'],
+    ] as const) {
+      await press(name);
+      expect(router.state.location.pathname).toBe(path);
+      expect(router.state.historyAction).toBe('PUSH');
+      const heading = await within(main).findByRole('heading', { level: 1 });
+      expect(document.activeElement, name).toBe(heading);
+      expect(heading.tabIndex).toBe(-1);
+    }
+
+    // Back leaves the focus alone.
+    (document.activeElement as HTMLElement).blur();
+    await act(() => router.navigate(-1));
+    expect(router.state.location.pathname).toBe('/tactics');
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("take a member's focus to the h1 of 내 정보 and 내 택틱", async () => {
+    stubFetch({
+      '/api/v1/me': () => Response.json(member()),
+      '/api/v1/me/passkeys': () => Response.json({ passkeys: [] }),
+      '/api/v1/me/tactics?page=1': () => Response.json({ items: [], page: 1, totalPages: 0 }),
+    });
+    const router = createMemoryRouter(routes, { initialEntries: ['/'] });
+    render(<App router={router} />);
+    await within(sidebar()).findByRole('button', { name: '로그아웃' });
+    const main = screen.getByRole('main');
+
+    for (const [name, path] of [
+      ['내 정보', '/me'],
+      ['내 택틱', '/me/tactics'],
+    ] as const) {
+      await press(name);
+      expect(router.state.location.pathname).toBe(path);
+      expect(document.activeElement, name).toBe(
+        within(main).getByRole('heading', { level: 1, name }),
+      );
+    }
+  });
+});
+
 describe('the 준비 중 pages and the guards (spec 7)', () => {
   const MISSING = '없는 주소라 홈으로 왔어요';
   const LOGIN = '로그인하면 볼 수 있는 페이지예요';

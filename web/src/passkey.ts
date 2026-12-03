@@ -120,6 +120,8 @@ export type PasskeyOutcome =
   | { kind: 'refused' }
   /** The browser gave no passkey: none registered, or cancelled; the site cannot tell (spec 14). */
   | { kind: 'none' }
+  /** Registration only: this authenticator already holds one of the member's passkeys. */
+  | { kind: 'exists' }
   /** The browser cannot use passkeys. */
   | { kind: 'unsupported' }
   | { kind: 'failed'; error: unknown };
@@ -179,6 +181,11 @@ export async function registerPasskey(label: string): Promise<PasskeyOutcome> {
       credential = await navigator.credentials.create({ publicKey: creationOptions(options) });
     } catch (error: unknown) {
       if (isNotAllowed(error)) return { kind: 'none' };
+      // The options list the member's passkeys (excludeCredentials), and the authenticator holds
+      // one of them: WebAuthn's InvalidStateError.
+      if (error instanceof DOMException && error.name === 'InvalidStateError') {
+        return { kind: 'exists' };
+      }
       throw error;
     }
     if (!(credential instanceof PublicKeyCredential)) return { kind: 'none' };

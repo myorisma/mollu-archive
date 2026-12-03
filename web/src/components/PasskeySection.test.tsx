@@ -207,6 +207,18 @@ describe('PasskeySection (내 정보)', () => {
     );
   });
 
+  it('says this device already has a passkey when the browser refuses a second one', async () => {
+    passkeyBrowser(() => Promise.reject(new DOMException('excluded', 'InvalidStateError')));
+    const server = await openMe(undefined, REGISTER_OPTIONS);
+    fireEvent.click(within(section()).getByRole('button', { name: '패스키 등록' }));
+    await act(() => settle());
+
+    expect(within(section()).getByRole('alert').textContent).toBe(
+      '이 기기에는 이미 등록한 패스키가 있습니다.',
+    );
+    expect(server.sent.some((request) => request.url === '/webauthn/register')).toBe(false);
+  });
+
   it('ends the session on a 401 of the list: home, with the login notice (spec 7)', async () => {
     await openMe(notLoggedIn);
 
