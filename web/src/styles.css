@@ -4825,9 +4825,11 @@ a.primary-button:hover {
   margin: var(--space-4) 0 0;
 }
 
+/* The title, the hint and the fold button. The button keeps its place on the title row whether the
+   table is open or folded (folding hides the hint), so it does not jump away from the pointer. */
 .growth-title {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-1) var(--space-3);
   margin: 0 0 var(--space-2);
@@ -4838,11 +4840,13 @@ a.primary-button:hover {
 }
 
 /* "접기" / "펼치기": a small text button at the title row's right end, a round rect (4.1), its
-   hit area 44px tall. */
+   hit area 44px tall. Wide enough for the longer word, so its left edge stays put too. */
 .growth-fold {
   position: relative;
+  grid-column: 3;
+  grid-row: 1;
+  min-width: calc(3em + 2 * var(--space-3) + 2px);
   min-height: 2rem;
-  margin-left: auto;
   padding: 0 var(--space-3);
   border: 1px solid var(--ink);
   border-radius: var(--radius-s);
@@ -5149,6 +5153,12 @@ a.primary-button:hover {
 @media (width < 48rem) {
   .growth-table {
     --growth-who: 8.5rem;
+  }
+
+  /* No room beside the title: the hint takes the row under it, the button stays on the title row. */
+  .growth-hint {
+    grid-column: 1 / -1;
+    grid-row: 2;
   }
 }
 

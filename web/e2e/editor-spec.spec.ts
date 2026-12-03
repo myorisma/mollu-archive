@@ -298,14 +298,23 @@ for (const theme of ['light', 'dark'] as const) {
       await hp.scrollIntoViewIfNeeded();
       await shoot(`start-hp-${at}`);
 
-      // Folded, only the title row stays; open again.
+      // Folded, only the title row stays; open again. The button keeps its place beside the
+      // title (measured from the title, as the page may scroll when it gets shorter).
+      const heading = growth.getByRole('heading', { name: '파티1 학생 상세 스펙' });
+      const foldButton = growth.locator('.growth-fold');
+      const fromTitle = async () => {
+        const [title, button] = [await heading.boundingBox(), await foldButton.boundingBox()];
+        return { x: (button?.x ?? 0) - (title?.x ?? 0), y: (button?.y ?? 0) - (title?.y ?? 0) };
+      };
+      const openPlace = await fromTitle();
       await growth.getByRole('button', { name: '접기' }).click();
       await expect(table(page)).toBeHidden();
-      await expect(growth.getByRole('heading', { name: '파티1 학생 상세 스펙' })).toBeVisible();
+      await expect(heading).toBeVisible();
       await expect(growth.getByRole('button', { name: '펼치기' })).toHaveAttribute(
         'aria-expanded',
         'false',
       );
+      expect(await fromTitle()).toEqual(openPlace);
       await growth.scrollIntoViewIfNeeded();
       await shoot(`spec-folded-${at}`);
       await growth.getByRole('button', { name: '펼치기' }).click();
