@@ -172,7 +172,7 @@ describe('EditorPage', () => {
     ).toBe(true);
   });
 
-  // direction.md 5.8 "팔레트 단추": one frame for every skill chip, the kind on the face's corner.
+  // direction.md 5.8 "팔레트 버튼": one frame for every skill chip, the kind on the face's corner.
   it('draws the skill chips in one frame, with the turning arrow on the basic skills only', async () => {
     serveExample();
     await openEditor();
@@ -204,7 +204,7 @@ describe('EditorPage', () => {
     expect(basic.map((chip) => chip.textContent)).toEqual(ex.map((chip) => chip.textContent));
   });
 
-  // direction.md 5.8 "EX 단계 태그 단추": only for a student of the party.
+  // direction.md 5.8 "EX 단계 태그 버튼": only for a student of the party.
   it('offers no EX step tag of a student who is not in the party', async () => {
     serveExample();
     await openEditor();
@@ -1338,8 +1338,19 @@ describe('EditorPage: the growth table', () => {
       expect(described(shut), name).toContain('퍼펙트 적용 중입니다. 끄면 고칠 수 있습니다.');
     }
     expect(star().getAttribute('aria-disabled')).toBe('true');
+    expect(described(star())).toContain('퍼펙트 적용 중입니다. 끄면 고칠 수 있습니다.');
     fireEvent.change(star(), { target: { value: '3' } });
     expect(star().value).toBe('w4');
+    // It holds only its choice and does not open: the press and the opening keys are stopped,
+    // Tab goes on, and the press still puts the focus on it.
+    expect([...star().options].map((option) => option.text)).toEqual(['전무 4']);
+    expect(fireEvent.mouseDown(star())).toBe(false);
+    expect(document.activeElement).toBe(star());
+    for (const key of [' ', 'Enter', 'ArrowDown', 'F4', '3']) {
+      expect(fireEvent.keyDown(star(), { key }), key).toBe(false);
+    }
+    expect(fireEvent.keyDown(star(), { key: 'ArrowDown', altKey: true })).toBe(false);
+    expect(fireEvent.keyDown(star(), { key: 'Tab' })).toBe(true);
     for (const name of ['인연 랭크 1~100', '능력 개방 체력 0~25', '능력 개방 공격력 0~25']) {
       expect(cell(`${ME} ${name}`).getAttribute('aria-disabled'), name).toBeNull();
     }
@@ -1370,7 +1381,10 @@ describe('EditorPage: the growth table', () => {
     });
     expect(sentMember(sent, 'special1')?.perfect).toBe(true);
 
-    // "되돌리기" brings the row back as it was before, switch off, and the focus to the switch.
+    // 인연 and 능력 개방 typed after the switch are not what it wrote: they stay after the undo.
+    enter(`${ASSIST} 인연 랭크 1~100`, '30');
+    enter(`${ASSIST} 능력 개방 치유력 0~25`, '5');
+    // "되돌리기" brings back what 퍼펙트 wrote, switch off, and the focus to the switch.
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: '되돌리기' }));
       await settle();
@@ -1381,7 +1395,9 @@ describe('EditorPage: the growth table', () => {
     expect(perfect(ASSIST).getAttribute('aria-checked')).toBe('false');
     expect(cell(`${ASSIST} 레벨 1~90`).value).toBe('');
     expect(cell(`${ASSIST} 레벨 1~90`).getAttribute('aria-disabled')).toBeNull();
-    expect(cell(`${ASSIST} 인연 랭크 1~100`).value).toBe('20');
+    expect(cell(`${ASSIST} 인연 랭크 1~100`).value).toBe('30');
+    expect(cell(`${ASSIST} 능력 개방 치유력 0~25`).value).toBe('5');
+    expect(cell(`${ASSIST} 능력 개방 공격력 0~25`).value).toBe('4');
     expect(cell(`${ME} 레벨 1~90`).value).toBe('90');
   });
 
@@ -1410,6 +1426,8 @@ describe('EditorPage: the growth table', () => {
     expect(level.getAttribute('aria-disabled')).toBeNull();
     expect(level.value).toBe('90');
     expect(star().getAttribute('aria-disabled')).toBeNull();
+    expect(star().options).toHaveLength(10);
+    expect(fireEvent.mouseDown(star())).toBe(true);
     enter(`${ME} 레벨 1~90`, '85');
     await save();
     expect(sentMember(sent)).not.toHaveProperty('perfect');
@@ -1450,6 +1468,35 @@ describe('EditorPage: the growth table', () => {
     });
     expect(body?.hidden).toBe(false);
     expect(document.activeElement).toBe(cell(`${ME} 레벨 1~90`));
+  });
+
+  it('keeps each fold with its party when a party before it is removed', async () => {
+    const three = structuredClone(EXAMPLE);
+    const [first] = three.parties;
+    three.parties = ['가', '나', '다'].map((name) => ({ ...structuredClone(first), name }));
+    serveExample({}, three);
+    await openEditor();
+    const tab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
+    const foldOf = (name: string) =>
+      within(
+        screen.getByRole('heading', { name: `${name} 학생 상세 스펙` })
+          .parentElement as HTMLElement,
+      ).getByRole('button');
+
+    fireEvent.click(foldOf('가'));
+    tab('다');
+    fireEvent.click(foldOf('다'));
+    tab('가');
+    fireEvent.click(screen.getByRole('button', { name: '파티 지우기' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: '파티 지우기' }),
+    );
+
+    // 나 is now the first party and stays open; 다 moved up and stays folded.
+    expect(screen.getAllByRole('tab').map((each) => each.textContent)).toEqual(['나', '다']);
+    expect(foldOf('나').textContent).toBe('접기');
+    tab('다');
+    expect(foldOf('다').textContent).toBe('펼치기');
   });
 
   it('puts 시작 체력 below the table, as 줄 and 만', async () => {
@@ -1625,6 +1672,22 @@ describe('EditorPage: the formation cards', () => {
     expect(described(button('시험학생일 빼기'))).toEqual(['5성, 전무 3성']);
   });
 
+  it('drops 되돌리기 for a taken-out student once another fills the slot', async () => {
+    serveExample();
+    await openEditor();
+    fireEvent.click(button('시험학생일 빼기'));
+    expect(button('되돌리기')).toBeTruthy();
+
+    fireEvent.click(button('EMPTY, 스트라이커 1번 빈 자리 고르기'));
+    const panel = screen.getByRole('region', { name: '학생 편성' });
+    fireEvent.change(within(panel).getByRole('combobox', { name: '이름으로 찾기' }), {
+      target: { value: '시험학생사' },
+    });
+    fireEvent.click(within(panel).getByRole('option', { name: /^시험학생사/ }));
+    expect(screen.queryByRole('button', { name: '되돌리기' })).toBeNull();
+    expect(button('시험학생사 빼기')).toBeTruthy();
+  });
+
   it('picks the start skills in the mode, takes one out, stops at five and ends on Esc', async () => {
     serveExample({}, fullDocument());
     await openEditor();
@@ -1759,8 +1822,12 @@ describe('EditorPage: the party names', () => {
   it('names an added party "파티N", shows it for an emptied name and renumbers the untouched', async () => {
     editServer({}, editResponse(EMPTY_DOCUMENT));
     await openEditor();
+    const said = () => document.querySelector('[aria-live="polite"].visually-hidden')?.textContent;
     fireEvent.click(screen.getByRole('button', { name: '+ 파티 더하기' }));
+    expect(said()).toBe('파티2를 더했습니다.');
     fireEvent.click(screen.getByRole('button', { name: '+ 파티 더하기' }));
+    // The particle follows the number as it is read: 삼 takes 을.
+    expect(said()).toBe('파티3을 더했습니다.');
     expect(tabs()).toEqual(['파티1', '파티2', '파티3']);
     expect(nameField(1).value).toBe('파티2');
 
@@ -1777,6 +1844,7 @@ describe('EditorPage: the party names', () => {
     );
     expect(tabs()).toEqual(['보스 앞', '파티2']);
     expect(nameField(1).value).toBe('파티2');
+    expect(said()).toBe('파티2를 지웠습니다.');
   });
 });
 

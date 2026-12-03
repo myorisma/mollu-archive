@@ -9,6 +9,7 @@ import { type ConditionsDraft, completeConditions } from '../tactic/editor/condi
 import { readVideoUrl } from '../tactic/editor/cover';
 import { reasonText } from '../tactic/editor/reasons';
 import { TACTIC_LIMITS, textLength } from '../tactic/limits';
+import { objectOf } from '../tactic/particles';
 
 const SITE = '몰루 아카이브';
 
@@ -188,8 +189,8 @@ function NewTacticForm() {
         </p>
       </div>
       <p id={hintId} className="hint">
-        콘텐츠, 보스, 지형, 난이도{draft.content === 'grand_assault' ? ', 타입' : ''}을 고르면 파티
-        편성으로 넘어갈 수 있습니다.
+        {objectOf(`콘텐츠, 보스, 지형, 난이도${draft.content === 'grand_assault' ? ', 타입' : ''}`)}{' '}
+        고르면 파티 편성으로 넘어갈 수 있습니다.
       </p>
       <div className="new-submit">
         <SubmitButton ready={ready} describedBy={`${hintId} ${saveNoteId}`}>

@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import type { Member, MemberSpec, Slot } from '../../api';
-import { SLOTS, setMemberSpec, setPerfect, setSpec, setSpecValues } from '../../tactic/editor/edit';
+import { SLOTS, setPerfect, setSpec, setSpecValues, undoPerfect } from '../../tactic/editor/edit';
 import { SPEC_RANGES } from '../../tactic/editor/specRules';
 import { partyName } from '../../tactic/format';
 import { TACTIC_LIMITS } from '../../tactic/limits';
@@ -94,7 +94,9 @@ const STAR_REASON = '5성부터 적을 수 있습니다.';
 const LOCKED_REASON = '퍼펙트 적용 중입니다. 끄면 고칠 수 있습니다.';
 const NO_ITEM_REASON = '애용품이 없는 학생입니다.';
 
-/** The star cell's choices: "" none, "1" to "5" the star, "w1" to "w4" five stars and the weapon. */
+/**
+ * The star cell's choices: "" none, "1" to "5" the star, "w1" to "w4" five stars and the weapon.
+ */
 const STAR_CHOICES: readonly { value: string; label: string }[] = [
   { value: '', label: '고르지 않음' },
   ...Array.from({ length: TACTIC_LIMITS.STAR_MAX - TACTIC_LIMITS.STAR_MIN + 1 }, (_, at) => {
@@ -134,6 +136,7 @@ type Undo = {
   slot: Slot;
   studentId: number;
   before: MemberSpec | null;
+  hasItem: boolean;
   label: string;
 };
 
@@ -177,12 +180,14 @@ export function GrowthTable({ index }: { index: number }) {
 
   function switchPerfect(member: Member, on: boolean) {
     const label = names.student(member.studentId).label;
-    edit((now) => setPerfect(now, index, member.slot, on, hasItem(member.studentId)));
+    const item = hasItem(member.studentId);
+    edit((now) => setPerfect(now, index, member.slot, on, item));
     if (on) {
       setUndo({
         slot: member.slot,
         studentId: member.studentId,
         before: member.spec ?? null,
+        hasItem: item,
         label,
       });
       setSaid(`${label}에 퍼펙트를 적용했습니다.`);
@@ -194,11 +199,12 @@ export function GrowthTable({ index }: { index: number }) {
 
   function takeBack() {
     if (undo === null) return;
-    const { slot, studentId, before, label } = undo;
+    const { slot, studentId, before, hasItem: item, label } = undo;
     edit((now) => {
       const there = now.document.parties[index]?.members.find((each) => each.slot === slot);
       if (there?.studentId !== studentId) return now;
-      return setPerfect(setMemberSpec(now, index, slot, before), index, slot, false, true);
+      // Only what 퍼펙트 wrote goes back: 인연 and 능력 개방 typed since stay.
+      return undoPerfect(now, index, slot, before, item);
     });
     setUndo(null);
     setSaid(`${label}의 퍼펙트 적용을 되돌렸습니다.`);
@@ -232,7 +238,7 @@ export function GrowthTable({ index }: { index: number }) {
         </button>
       </div>
       <div id={bodyId} className="growth-body" hidden={folded}>
-        {/* biome-ignore lint/a11y/useSemanticElements: a fieldset would name every cell by its legend */}
+        {/* biome-ignore lint/a11y/useSemanticElements: a fieldset names each cell by its legend */}
         <div
           className="growth-scroll"
           role="group"
@@ -465,6 +471,13 @@ function GrowthRow({
     if (path === 'star') {
       const wrong = starErrors.length > 0 ? `${starId}-error` : undefined;
       const shut = locked('star');
+      const chosen = starChoice(spec);
+      // A shut star cell stays focusable and described, like the shut inputs, but cannot change
+      // and does not open: it holds only the chosen choice, and the press and the keys that open
+      // a list are stopped (Chromium, Firefox and WebKit open a select on these).
+      const choices = shut
+        ? STAR_CHOICES.filter((choice) => choice.value === chosen)
+        : STAR_CHOICES;
       return (
         <td key={path} className={className}>
           <select
@@ -476,12 +489,28 @@ function GrowthRow({
             aria-describedby={
               [wrong, shut ? reasons.locked : undefined].filter(Boolean).join(' ') || undefined
             }
-            value={starChoice(spec)}
+            value={chosen}
             onChange={(event) => {
               if (!shut) pickStar(event.target.value);
             }}
+            onMouseDown={
+              shut
+                ? (event) => {
+                    event.preventDefault();
+                    event.currentTarget.focus();
+                  }
+                : undefined
+            }
+            onKeyDown={
+              shut
+                ? (event) => {
+                    if (event.key === 'Tab' || event.ctrlKey || event.metaKey) return;
+                    event.preventDefault();
+                  }
+                : undefined
+            }
           >
-            {STAR_CHOICES.map((choice) => (
+            {choices.map((choice) => (
               <option key={choice.value} value={choice.value}>
                 {choice.label}
               </option>

@@ -22,7 +22,7 @@ const SKILL_WORDS: Record<SkillKind, string> = { ex: 'EX', basic: '기본 스킬
  * its copies (only when the party has the copier, direction.md 5.8 "사본 묶음"), the boss's
  * gimmicks, the common blocks (gimmicks of no boss) and a written-in one; of the gimmicks only
  * those that are on. Under a member's EX chip come the student's EX step tags, one chip each in
- * the order the admin set (direction.md 5.8 "EX 단계 태그 단추"); the server lists only the tags
+ * the order the admin set (direction.md 5.8 "EX 단계 태그 버튼"); the server lists only the tags
  * that are on. With no chosen card every chip and the written-in field are
  * off, and the sentence that says why is joined to each; the faces keep their colors
  * (direction.md 5.8, 8 question 8).
@@ -271,7 +271,7 @@ function GimmickButton({
 }
 
 /**
- * A skill's chip (direction.md 5.8 "팔레트 단추"): one frame for every kind, the student's 32px
+ * A skill's chip (direction.md 5.8 "팔레트 버튼"): one frame for every kind, the student's 32px
  * face with the block's own corner mark (none for an EX, the turning arrow for a basic skill, the
  * two sheets for a copy), then the name on one line. Its name is the student's, under the group's
  * label ("EX 스킬").
@@ -313,7 +313,7 @@ function StudentChipButton({
 }
 
 /**
- * An EX step tag's chip under its student's EX chip (direction.md 5.8 "EX 단계 태그 단추"): 20px
+ * An EX step tag's chip under its student's EX chip (direction.md 5.8 "EX 단계 태그 버튼"): 20px
  * in, after a --line-strong L that hangs from the chip above (styles.css), the same 32px face with
  * the block's badge on its bottom right corner, then the name and the tag's full name: "아리스
  * (무장) 1충전", on two lines when it is long. Its name says the same.

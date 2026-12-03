@@ -37,6 +37,7 @@ import {
   setTarget,
   setTiming,
   switchForm,
+  undoPerfect,
 } from './edit';
 
 // Plan step 8, section 7, test 7: each action of the editor, as a pure function.
@@ -345,6 +346,24 @@ describe('members', () => {
     // A slot filled meanwhile is not taken.
     const taken = setMember(cleared, 0, 'striker1', 9001);
     expect(restoreMember(taken, 0, gone, [10001, 20001])).toBe(taken);
+  });
+
+  it('come back with only their own start skill, other changes to the order kept', () => {
+    const before = content();
+    const [gone] = firstParty(before).members;
+    const cleared = clearMember(before, 0, 'striker1');
+    // Meanwhile 9001 joins and starts first: 10001 goes back before 20001, after 9001.
+    const joined = setStartSkills(setMember(cleared, 0, 'striker2', 9001), 0, [9001, 20001]);
+    expect(firstParty(restoreMember(joined, 0, gone, [10001, 20001])).startSkills).toEqual([
+      9001, 10001, 20001,
+    ]);
+    // The ones after it all gone: it goes at the end.
+    const alone = setStartSkills(joined, 0, [9001]);
+    expect(firstParty(restoreMember(alone, 0, gone, [10001, 20001])).startSkills).toEqual([
+      9001, 10001,
+    ]);
+    // It was no start skill: the order stays as it is now.
+    expect(firstParty(restoreMember(joined, 0, gone, [20001])).startSkills).toEqual([9001, 20001]);
   });
 
   it('turn into their other form in place, the spec, the assist and the start skill kept', () => {
@@ -711,6 +730,48 @@ describe('퍼펙트 적용', () => {
     const before = content();
     expect(setPerfect(before, 0, 'special1', false, false)).toBe(before);
     expect(setPerfect(before, 0, 'striker2', true, true)).toBe(before);
+  });
+
+  it('takes back only what it wrote: 인연 and 능력 개방 typed since stay', () => {
+    const before = setSpecValues(content(), 0, 'special1', [
+      ['star', 3],
+      ['level', 50],
+      ['equipmentTiers.0', 6],
+      ['equipmentTiers.1', 5],
+      ['bondRank', 10],
+    ]);
+    const was = special(before).spec ?? null;
+    let edited = setPerfect(before, 0, 'special1', true, true);
+    edited = setSpec(edited, 0, 'special1', 'bondRank', 30);
+    edited = setSpec(edited, 0, 'special1', 'potential.attack', 7);
+    const back = undoPerfect(edited, 0, 'special1', was, true);
+    expect('perfect' in special(back)).toBe(false);
+    expect(special(back).spec).toEqual({
+      star: 3,
+      level: 50,
+      equipmentTiers: [6, 5],
+      bondRank: 30,
+      potential: { attack: 7 },
+    });
+    // Nothing before and nothing typed since: no spec at all.
+    const bare = setPerfect(content(), 0, 'special1', true, false);
+    expect('spec' in special(undoPerfect(bare, 0, 'special1', null, false))).toBe(false);
+  });
+
+  it('keeps a value it wrote that has changed since, and the unique item it did not write', () => {
+    const before = setSpecValues(content(), 0, 'special1', [
+      ['level', 50],
+      ['uniqueItemTier', 1],
+    ]);
+    const was = special(before).spec ?? null;
+    // No unique item to write: 퍼펙트 leaves the tier, and the undo does too.
+    let edited = setPerfect(before, 0, 'special1', true, false);
+    edited = setSpec(edited, 0, 'special1', 'level', 88);
+    edited = setSpec(edited, 0, 'special1', 'uniqueItemTier', 2);
+    const back = special(undoPerfect(edited, 0, 'special1', was, false)).spec;
+    expect(back?.level).toBe(88);
+    expect(back?.uniqueItemTier).toBe(2);
+    expect(back?.star).toBeUndefined();
   });
 
   it('keeps the mark through a form switch and loses it with the student', () => {

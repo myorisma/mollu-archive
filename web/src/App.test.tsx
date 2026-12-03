@@ -141,6 +141,25 @@ describe('the 총력전·대결전 screen', () => {
       '시즌 정보와 보스 스펙, 스킬을 볼 수 있는 화면을 준비하고 있습니다.',
     ]);
     expect(document.title).toBe('총력전·대결전 · 몰루 아카이브');
+    // Opened by its address: the focus stays where the browser put it.
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('takes the focus to its heading on a move inside the app, as the list screens do', async () => {
+    stubFetch({});
+    const router = createMemoryRouter(routes, { initialEntries: ['/'] });
+    render(<App router={router} />);
+    await within(screen.getByRole('banner')).findByRole('link', { name: '로그인' });
+
+    await act(() => router.navigate('/raids'));
+    const heading = screen.getByRole('heading', { level: 1, name: '총력전·대결전' });
+    expect(heading.tabIndex).toBe(-1);
+    expect(document.activeElement).toBe(heading);
+    // Back and forward leave the focus alone.
+    (document.activeElement as HTMLElement).blur();
+    await act(() => router.navigate(-1));
+    await act(() => router.navigate(1));
+    expect(document.activeElement).toBe(document.body);
   });
 });
 

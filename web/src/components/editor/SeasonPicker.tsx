@@ -98,7 +98,7 @@ export function SeasonPicker({
         >
           {open
             ? rows.map((row, index) => (
-                // biome-ignore lint/a11y/useKeyWithClickEvents: the keys are the combobox's (aria-activedescendant), the focus never leaves it
+                // biome-ignore lint/a11y/useKeyWithClickEvents: the combobox takes the keys
                 <div
                   key={row?.id ?? 'none'}
                   id={optionId(index)}

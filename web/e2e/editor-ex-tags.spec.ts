@@ -11,7 +11,7 @@ import { createTactic, openEditor, seriousViolations, showNames } from './editor
 import { readPath } from './tactics';
 
 // EX step tags on the screen (plan 2026-12-01 skill block revamp, 4.4; direction.md 4.2 "EX 단계
-// 태그 표시", 5.8 "EX 단계 태그 단추"). A student of this test's own, with the test icon of 10001,
+// 태그 표시", 5.8 "EX 단계 태그 버튼"). A student of this test's own, with the test icon of 10001,
 // gets three switched-on tags and one switched-off one; both go again at the test's end.
 
 const TAGGED = { id: 9801, name: '태그학생(무장)' } as const;

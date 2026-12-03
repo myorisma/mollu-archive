@@ -197,9 +197,9 @@ export type CardPress = {
 /**
  * A member's formation card. In the editor one button covers the picture ([press]: remove, or
  * pick for the start skills); the name lines under it are not part of it, so the form button
- * ([form]) is never inside it. On the read screen nothing is pressed and [form] is the form mark. [pick] is
- * the member's place in the start order, which gives the glow (1 to 3 yellow, 4 and 5 sky).
- * [target] marks the slot the editor's add panel puts the next student in (plan 3.2c).
+ * ([form]) is never inside it. On the read screen nothing is pressed and [form] is the form mark.
+ * [pick] is the member's place in the start order, which gives the glow (1 to 3 yellow, 4 and 5
+ * sky). [target] marks the slot the editor's add panel puts the next student in (plan 3.2c).
  */
 export function FormationCard({
   student,
@@ -318,8 +318,8 @@ export function SkillEmpty() {
 }
 
 /**
- * The read screen's "시작 스킬 순서" row (plan 3.5, named as the editor's, direction.md 27): the start order from the left, then its empty
- * places, and "n/5" in the band. Not dragged here.
+ * The read screen's "시작 스킬 순서" row (plan 3.5, named as the editor's, direction.md 27): the
+ * start order from the left, then its empty places, and "n/5" in the band. Not dragged here.
  */
 export function SkillRowRead({
   startSkills,

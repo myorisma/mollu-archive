@@ -57,7 +57,8 @@ type Removed = { member: Member; startSkills: readonly number[]; label: string }
  * Pressing a card takes the student out, with "되돌리기" for a while; with the mode on it picks the
  * student for the start skills instead. A broken rule shows under its line. With [growth], the
  * party's "학생 상세 스펙" table follows (direction.md 5.8 "성장 표", 27), where the specs are typed
- * and their errors show, and the start HP comes last. The panel closes when the party is not [shown] (another party's tab).
+ * and their errors show, and the start HP comes last. The panel closes when the party is not
+ * [shown] (another party's tab).
  */
 export function PartySetup({
   index,
@@ -145,6 +146,8 @@ export function PartySetup({
     edit((now) =>
       assist ? setAssist(now, index, slot, student.id) : setMember(now, index, slot, student.id),
     );
+    // The slot of the student taken out is filled: its "되돌리기" would do nothing now.
+    if (removed?.member.slot === slot) setRemoved(null);
     const out = before ? `${objectOf(names.student(before.studentId).label)} 뺐습니다. ` : '';
     const text = `${out}${objectOf(names.student(student.id).label)} ${slotWords(slot)}에 ${
       assist ? '조력자로 ' : ''
@@ -392,7 +395,7 @@ export function PartySetup({
         />
       )}
       <FieldErrors texts={partyErrors('members')} />
-      {/* A polite live region, not role="status": it stays on the page, empty until a card is pressed. */}
+      {/* A polite live region, not role="status": on the page, empty until a card is pressed. */}
       <div className="party-status" aria-live="polite">
         {said}
         {removed && (
