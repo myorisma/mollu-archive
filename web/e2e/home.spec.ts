@@ -20,9 +20,11 @@ test('the screen comes up with the home and the notices', async ({ page }) => {
   await expect(page.getByRole('main').getByRole('link')).toHaveCount(0);
   await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveCount(0);
 
-  // The real 401 of GET /api/v1/me makes the account menu offer the login.
-  const menu = page.getByRole('navigation', { name: '계정' });
-  await expect(menu.getByRole('link', { name: '로그인' })).toHaveAttribute('href', '/login');
+  // The real 401 of GET /api/v1/me makes the account place offer the login popup (5.1a).
+  const login = page.locator('nav.sidebar').getByRole('button', { name: '로그인' });
+  await expect(login).toHaveAttribute('aria-haspopup', 'dialog');
+  await login.click();
+  await expect(page.getByRole('dialog', { name: '로그인' })).toBeVisible();
 });
 
 test('the references page names the data source and links the font license', async ({ page }) => {
@@ -97,14 +99,40 @@ test('the base data apis answer as json', async ({ request }) => {
   expect(bad.headers()['content-type']).toContain('application/problem+json');
 });
 
-// The server answers the screen for any screen address; the screen itself says it has no such page.
-// (/tactics/abc is the read screen and /tactics/abc/edit the editor: this address is neither.)
-test('a screen address opened directly still shows the screen', async ({ page }) => {
-  const response = await page.goto('/tactics/abc/edit/more');
+// The server answers the screen for any screen address; the screen sends one it does not serve
+// home with a notice (spec 7). (/tactics/abc is the read screen and /tactics/abc/edit the editor:
+// this address is neither.) The old /login, /signup and /bookmarks go the same way.
+for (const path of ['/tactics/abc/edit/more', '/login', '/signup', '/bookmarks']) {
+  test(`${path} opened directly goes home with "없는 주소라 홈으로 왔어요"`, async ({ page }) => {
+    const response = await page.goto(path);
 
-  expect(response?.status()).toBe(200);
-  await expect(page.getByRole('link', { name: '몰루 아카이브' })).toBeVisible();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('없는 화면입니다');
+    expect(response?.status()).toBe(200);
+    await expect(page).toHaveURL('/');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('몰루 아카이브');
+    await expect(
+      page.getByRole('status').filter({ hasText: '없는 주소라 홈으로 왔어요' }),
+    ).toBeVisible();
+  });
+}
+
+test('a member page opened by a guest goes home with "로그인하면 볼 수 있는 페이지예요"', async ({
+  page,
+}) => {
+  await page.goto('/me/tactics');
+
+  await expect(page).toHaveURL('/');
+  const notice = page.locator('.home-alert');
+  await expect(notice).toContainText('로그인하면 볼 수 있는 페이지예요');
+  await notice.getByRole('button', { name: '로그인' }).click();
+  await expect(page.getByRole('dialog', { name: '로그인' })).toBeVisible();
+});
+
+test('a 준비 중 page shows its name and one line at its own address', async ({ page }) => {
+  await page.goto('/coupons');
+
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('쿠폰');
+  await expect(page.getByRole('main').getByText('이 화면은 준비 중입니다.')).toBeVisible();
+  await expect(page).toHaveTitle('쿠폰 · 몰루 아카이브');
 });
 
 // The API is an allow-list: an address that is not on it is closed (401 for a visitor).

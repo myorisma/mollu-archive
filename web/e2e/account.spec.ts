@@ -10,6 +10,7 @@ import {
   resetAccounts,
   setSignupOpen,
   signUpOnScreen,
+  signupDialog,
   table,
   withDatabase,
 } from './accounts';
@@ -141,8 +142,9 @@ async function newTableLeaks(): Promise<string[]> {
   return (await tableLeaks()).filter((leak) => !leaksAtStart.has(leak));
 }
 
+/** The sidebar, whose 나의 집무실 holds the account place (direction.md 5.1a). */
 function accountMenu(page: Page) {
-  return page.getByRole('navigation', { name: '계정' });
+  return page.locator('nav.sidebar');
 }
 
 /** The value next to a term of the my-info list (the `dl.details` of MePage.tsx). */
@@ -160,10 +162,8 @@ function statusOf(page: Page, path: string): Promise<number> {
 // The look of the account screens, as the JAR serves it (docs/design/direction.md). The browser
 // opens them in light here; e2e/theme.spec.ts looks at both themes on the screens of a visitor.
 
-/** --sky, --sky-press and the light --on-sky (direction.md 2.1), as getComputedStyle gives them. */
-const SKY = 'rgb(91, 187, 255)';
+/** --sky-press (direction.md 2.1), as getComputedStyle gives it. */
 const SKY_PRESS = 'rgb(61, 169, 245)';
-const ON_SKY = 'rgb(21, 55, 87)';
 /** How the computed style writes `transparent`. */
 const TRANSPARENT = 'rgba(0, 0, 0, 0)';
 
@@ -173,6 +173,21 @@ const TARGET_HEIGHT = 44;
 function heightOf(target: Locator): Promise<number> {
   return target.evaluate((element) => element.getBoundingClientRect().height);
 }
+
+/** The ::before of an in-game button: its plate (direction.md 5.2). */
+function plateOf(button: Locator) {
+  return button.evaluate((element) => {
+    const style = getComputedStyle(element, '::before');
+    return {
+      background: style.backgroundColor,
+      outline: style.outlineStyle,
+      border: style.borderTopStyle,
+    };
+  });
+}
+
+/** The yellow plate of ig-final (direction.md 5.2). */
+const FINAL_PLATE = 'rgb(253, 234, 75)';
 
 /** The ::before of a primary button: the sky start band, cut at its right end (direction.md 4.4). */
 function startBandOf(button: Locator) {
@@ -209,9 +224,10 @@ test('the admin signs up while sign-up is closed, renames, logs out and logs in 
 
   await test.step('the first login waits for sign-up, not logged in yet', async () => {
     await logInWithGoogle(page, E2E_ADMIN_SUBJECT);
-    await expect(page).toHaveURL('/signup');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('가입');
-    await expect(accountMenu(page).getByRole('link', { name: '로그인' })).toBeVisible();
+    // Back where it started, with the popup's sign-up step; the flag is gone from the address.
+    await expect(signupDialog(page)).toBeVisible();
+    await expect(page).toHaveURL('/');
+    await expect(accountMenu(page).getByRole('button', { name: '로그인' })).toBeVisible();
     expect(await statusOf(page, '/api/v1/me')).toBe(401);
     // The session now holds the waiting login: only the provider, the subject, the reason and
     // the time limit (A4).
@@ -219,17 +235,19 @@ test('the admin signs up while sign-up is closed, renames, logs out and logs in 
   });
 
   await test.step('sign-up logs in, and the menu shows the name', async () => {
-    const signUp = page.getByRole('button', { name: '가입하기' });
-    // Off before the name: a straight dashed box with no start band (V10).
+    const dialog = signupDialog(page);
+    const signUp = dialog.getByRole('button', { name: '가입하기' });
+    // Off before the name: a dashed plate with no fill (direction.md 5.2).
     await expect(signUp).toHaveAttribute('aria-disabled', 'true');
-    await expect(signUp).toHaveCSS('border-top-style', 'dashed');
-    expect((await startBandOf(signUp)).content, 'the off button has no ::before').toBe('none');
+    const off = await plateOf(signUp);
+    expect(off.outline, 'the off plate').toBe('dashed');
+    expect(off.background, 'the off plate').toBe(TRANSPARENT);
     // What is pressed here is 44px high or more (V14). The two links in the agreement's sentence
     // are the one exception, so the rows are measured, not the links.
-    const checkRows = page.locator('label.check');
+    const checkRows = dialog.locator('label.check');
     await expect(checkRows).toHaveCount(2);
     const targets = [
-      ['the display name', page.getByRole('textbox', { name: '표시 이름', exact: true })],
+      ['the display name', dialog.getByRole('textbox', { name: '표시 이름', exact: true })],
       ['the agreement row', checkRows.nth(0)],
       ['the age row', checkRows.nth(1)],
       ['가입하기', signUp],
@@ -239,46 +257,27 @@ test('the admin signs up while sign-up is closed, renames, logs out and logs in 
     }
 
     await fillSignUpForm(page, ADMIN_NAME);
-    // On: navy text on the sky start band, cut at its right end (V10).
-    await expect(signUp).toHaveCSS('color', ON_SKY);
-    await expect(signUp).toHaveCSS('border-top-style', 'solid');
-    const band = await startBandOf(signUp);
-    expect(band.background, 'the start band').toBe(SKY);
-    expect(band.clipPath, 'the cut of the start band').not.toBe('none');
+    // On: the yellow final plate (direction.md 5.2 ig-final).
+    const on = await plateOf(signUp);
+    expect(on.background, 'the final plate').toBe(FINAL_PLATE);
+    expect(on.outline, 'the final plate').toBe('none');
 
-    // In forced colors the system draws: the start band goes and a ButtonText border stays, and
-    // the check boxes are the browser's own again (V12; direction.md 4.4, 5.3, 7.3).
+    // In forced colors the system draws: the plate gets a ButtonText edge, and the check boxes are
+    // the browser's own again (V12; direction.md 5.2, 5.3, 7.3).
     await page.emulateMedia({ forcedColors: 'active' });
-    expect((await startBandOf(signUp)).content, 'the start band in forced colors').toBe('none');
-    expect(
-      await signUp.evaluate((element) =>
-        Number.parseFloat(getComputedStyle(element).borderTopWidth),
-      ),
-      'the border of the primary button in forced colors',
-    ).toBeGreaterThan(0);
-    // The border is there in every mode but transparent outside forced colors. In forced colors it
-    // takes a system color, so the edge is seen. Chromium gives it one even without the site's
-    // ButtonText rule (tried by taking the rule out), so this does not guard that rule; it fails
-    // if the button opts out (forced-color-adjust: none) or loses its border.
-    expect(
-      await signUp.evaluate((element) => getComputedStyle(element).borderTopColor),
-      'the border color of the primary button in forced colors',
-    ).not.toBe(TRANSPARENT);
+    expect((await plateOf(signUp)).border, 'the plate edge in forced colors').toBe('solid');
     await expect(
-      page.getByRole('checkbox', { name: '이용약관과 개인정보처리방침에 동의합니다' }),
+      dialog.getByRole('checkbox', { name: '이용약관과 개인정보처리방침에 동의합니다' }),
     ).toHaveCSS('appearance', 'auto');
-    await expect(page.getByRole('checkbox', { name: '만 14세 이상입니다' })).toHaveCSS(
+    await expect(dialog.getByRole('checkbox', { name: '만 14세 이상입니다' })).toHaveCSS(
       'appearance',
       'auto',
     );
     await page.emulateMedia({ forcedColors: 'none' });
-    expect((await startBandOf(signUp)).content, 'the start band again').not.toBe('none');
-    expect(
-      await signUp.evaluate((element) => getComputedStyle(element).borderTopColor),
-      'the border color of the primary button again',
-    ).toBe(TRANSPARENT);
+    expect((await plateOf(signUp)).border, 'no plate edge again').toBe('none');
 
     await signUp.click();
+    await expect(signupDialog(page)).toHaveCount(0);
     await expect(page).toHaveURL('/');
     await expect(
       accountMenu(page).getByText(`${ADMIN_NAME} 선생님`, { exact: true }),
@@ -379,9 +378,10 @@ test('the admin signs up while sign-up is closed, renames, logs out and logs in 
     expect(await sessionRowExists(sessionId), 'the session row while logged in').toBe(true);
 
     await accountMenu(page).getByRole('button', { name: '로그아웃' }).click();
-    await expect(accountMenu(page).getByRole('link', { name: '로그인' })).toBeVisible();
-    // The my-info screen turned into the login guide.
-    await expect(page.getByText('로그인하지 않았습니다.')).toBeVisible();
+    await expect(accountMenu(page).getByRole('button', { name: '로그인' })).toBeVisible();
+    // A member's page goes home at logout, with no notice (spec 7).
+    await expect(page).toHaveURL('/');
+    await expect(page.getByText('로그인하면 볼 수 있는 페이지예요')).toHaveCount(0);
     expect(await statusOf(page, '/api/v1/me')).toBe(401);
     // The cookie is gone, and so is the row: looked up by the id, not by the cookie.
     expect(await sessionIdOf(context), 'the SESSION cookie after logging out').toBeNull();
@@ -405,15 +405,14 @@ test('a first login while sign-up is closed only shows the notice and keeps noth
   const rowsBefore = await sessionRows();
 
   await logInWithGoogle(page, CLOSED_SUBJECT);
-  await expect(page).toHaveURL('/signup');
+  // The popup's step 2 shows the closed notice (spec 7), and the guest stays one.
+  const closed = signupDialog(page);
   await expect(
-    page.getByText('지금은 가입을 받지 않습니다. 이미 가입한 분은 로그인하면 됩니다.'),
+    closed.getByText('지금은 가입을 받지 않아요. 이미 가입한 분은 로그인할 수 있어요.'),
   ).toBeVisible();
-  await expect(page.getByRole('link', { name: '로그인 화면으로 가기' })).toHaveAttribute(
-    'href',
-    '/login',
-  );
-  await expect(accountMenu(page).getByRole('link', { name: '로그인' })).toBeVisible();
+  await expect(page).toHaveURL('/');
+  await closed.locator('.dialog-actions').getByRole('button', { name: '닫기' }).click();
+  await expect(accountMenu(page).getByRole('button', { name: '로그인' })).toBeVisible();
 
   expect(await memberCount(), 'members after a closed login').toBe(membersBefore);
   expect(await identityCount(CLOSED_SUBJECT), 'logins of the closed subject').toBe(0);
@@ -429,13 +428,19 @@ test('with sign-up open someone else signs up as a member, without the admin api
 }) => {
   await setSignupOpen(true);
 
-  // Open, and no login waits yet.
+  // The old sign-up page is gone: home, with the notice (spec 7).
   await page.goto('/signup');
-  await expect(page.getByText('먼저 Google로 로그인해 주세요.')).toBeVisible();
+  await expect(page).toHaveURL('/');
+  await expect(page.getByText('없는 주소라 홈으로 왔어요')).toBeVisible();
 
-  await logInWithGoogle(page, MEMBER_SUBJECT);
-  await expect(page).toHaveURL('/signup');
-  await signUpOnScreen(page, MEMBER_NAME);
+  // The login comes back to the page it started on.
+  await logInWithGoogle(page, MEMBER_SUBJECT, '/terms');
+  await expect(signupDialog(page)).toBeVisible();
+  await expect(page).toHaveURL('/terms');
+  await expect(
+    signupDialog(page).getByText('Google 계정으로 처음 오셨어요.', { exact: false }),
+  ).toBeVisible();
+  await signUpOnScreen(page, MEMBER_NAME, '/terms');
   await expect(accountMenu(page).getByText(`${MEMBER_NAME} 선생님`, { exact: true })).toBeVisible();
 
   await page.goto('/me');
@@ -460,14 +465,16 @@ test('a member with a 16-letter name fits a 320px wide screen', async ({ page })
   expect([...LONG_NAME].length).toBe(16);
   await setSignupOpen(true);
   await logInWithGoogle(page, MEMBER_SUBJECT);
-  await expect(page).toHaveURL('/signup');
+  await expect(signupDialog(page)).toBeVisible();
   await signUpOnScreen(page, LONG_NAME);
 
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto('/');
   // The menu is folded behind the menu button there (direction.md 5.1 "폰 헤더").
   await page.getByRole('banner').getByRole('button', { name: '메뉴' }).click();
-  await expect(accountMenu(page).getByText(`${LONG_NAME} 선생님`, { exact: true })).toBeVisible();
+  await expect(
+    page.locator('.header-menu').getByText(`${LONG_NAME} 선생님`, { exact: true }),
+  ).toBeVisible();
   await expect(page.getByRole('main').locator('.home-notice')).toBeVisible();
   let widths = await widthsOf(page);
   expect(widths.scrollWidth, 'home').toBeLessThanOrEqual(widths.innerWidth);

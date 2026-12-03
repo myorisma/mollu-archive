@@ -6,6 +6,7 @@ import {
   setSignupOpen,
   signUp,
   signUpOnScreen,
+  signupDialog,
 } from './accounts';
 import { addPanel, createTactic, openEditor, pickBoss, pickStudent } from './editor';
 import { READ_BOSS, readPath } from './tactics';
@@ -27,7 +28,7 @@ test('puts a boss gimmick from the palette into a card, by mouse and by keyboard
   page,
 }) => {
   await logInWithGoogle(page, MEMBER_SUBJECT);
-  await expect(page).toHaveURL('/signup');
+  await expect(signupDialog(page)).toBeVisible();
   await signUpOnScreen(page, '작성자');
 
   await page.goto('/tactics/new');
