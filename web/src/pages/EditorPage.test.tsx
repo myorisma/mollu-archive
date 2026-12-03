@@ -1759,8 +1759,12 @@ describe('EditorPage: the party names', () => {
   it('names an added party "파티N", shows it for an emptied name and renumbers the untouched', async () => {
     editServer({}, editResponse(EMPTY_DOCUMENT));
     await openEditor();
+    const said = () => document.querySelector('[aria-live="polite"].visually-hidden')?.textContent;
     fireEvent.click(screen.getByRole('button', { name: '+ 파티 더하기' }));
+    expect(said()).toBe('파티2를 더했습니다.');
     fireEvent.click(screen.getByRole('button', { name: '+ 파티 더하기' }));
+    // The particle follows the number as it is read: 삼 takes 을.
+    expect(said()).toBe('파티3을 더했습니다.');
     expect(tabs()).toEqual(['파티1', '파티2', '파티3']);
     expect(nameField(1).value).toBe('파티2');
 
@@ -1777,6 +1781,7 @@ describe('EditorPage: the party names', () => {
     );
     expect(tabs()).toEqual(['보스 앞', '파티2']);
     expect(nameField(1).value).toBe('파티2');
+    expect(said()).toBe('파티2를 지웠습니다.');
   });
 });
 

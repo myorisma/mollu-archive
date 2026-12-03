@@ -35,6 +35,7 @@ import { WriteQueue } from '../../tactic/editor/writeQueue';
 import { clockText, defaultPartyName, partyName } from '../../tactic/format';
 import { TACTIC_LIMITS } from '../../tactic/limits';
 import { TacticNames } from '../../tactic/names';
+import { objectOf } from '../../tactic/particles';
 import { ConfirmDialog } from '../Dialog';
 import { UndoIcon, useIcons } from '../GameIcons';
 import { NewWindowIcon, ShareIcon } from '../icons';
@@ -543,7 +544,7 @@ export function Editor({
     edit(addParty);
     setParty(parties.length);
     setChosenBlock(null);
-    announce(`${defaultPartyName(parties.length)}를 더했습니다.`);
+    announce(`${objectOf(defaultPartyName(parties.length))} 더했습니다.`);
     focusLater(`tab-${parties.length}`);
   }
 
@@ -554,7 +555,7 @@ export function Editor({
     setChosen(new Map());
     setChosenBlock(null);
     setParty(Math.max(0, index - 1));
-    announce(`${name}를 지웠습니다.`);
+    announce(`${objectOf(name)} 지웠습니다.`);
     focusLater(index > 0 ? `tab-${index - 1}` : 'add-party');
   }
 
