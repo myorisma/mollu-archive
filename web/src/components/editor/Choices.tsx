@@ -10,9 +10,10 @@ export type Choice<T extends string> = {
 };
 
 /**
- * A row of choice boxes for one value (direction.md 5.8 "새 택틱"): radio buttons drawn as 44px
- * boxes, the picked one in the picked chip's look. One that cannot be picked is not left out: it is
- * off (`aria-disabled`, dashed), a press does nothing, and [why] under the row says why.
+ * A row of choice boxes for one value (direction.md 5.8, the "보스 정보" screen): radio buttons
+ * drawn as 44px boxes, the picked one in the picked chip's look. One that cannot be picked is not
+ * left out: it is off (`aria-disabled`, dashed), a press does nothing, and [why] under the row says
+ * why.
  */
 export function Choices<T extends string>({
   legend,
