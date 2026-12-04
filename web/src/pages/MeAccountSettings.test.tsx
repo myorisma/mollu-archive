@@ -68,6 +68,15 @@ function row(name: string): HTMLElement {
   return found;
 }
 
+/**
+ * The button [label] in the social row of [name], waited for: the rows and their buttons render
+ * after the providers answer and change name while a link starts, so a query right after
+ * [settled] or after a click can run before the button is there under that name.
+ */
+async function rowButton(name: string, label: string): Promise<HTMLElement> {
+  return waitFor(() => within(row(name)).getByRole('button', { name: label }));
+}
+
 async function settled(): Promise<void> {
   await screen.findByRole('heading', { level: 2, name: '로그인 방법' });
   // The providers' answer.
@@ -130,7 +139,7 @@ describe('내 정보 account settings', () => {
     const discord = row('Discord');
     expect(within(discord).getByText('지금은 연결할 수 없습니다.')).toBeTruthy();
     expect(within(discord).queryByRole('button')).toBeNull();
-    const unlink = within(row('Google')).getByRole('button', { name: '연결 끊기' });
+    const unlink = await rowButton('Google', '연결 끊기');
     expect(
       document.getElementById(unlink.getAttribute('aria-describedby') ?? '')?.textContent,
     ).toBe('Google이나 Discord 가운데 하나는 남아 있어야 해서 끊을 수 없습니다.');
@@ -142,7 +151,7 @@ describe('내 정보 account settings', () => {
     render(<App />);
     await settled();
 
-    const unlink = within(row('Discord')).getByRole('button', { name: '연결 끊기' });
+    const unlink = await rowButton('Discord', '연결 끊기');
     expect(isOff(unlink)).toBe(false);
     expect(screen.queryByText(/둘 다 연결해 두면/)).toBeNull();
   });
@@ -157,7 +166,7 @@ describe('내 정보 account settings', () => {
     render(<App />);
     await settled();
 
-    const button = within(row('Discord')).getByRole('button', { name: '연결하기' });
+    const button = await rowButton('Discord', '연결하기');
     fireEvent.click(button);
     expect(button.textContent).toBe('연결하는 중');
     expect(isOff(button)).toBe(true);
@@ -198,7 +207,7 @@ describe('내 정보 account settings', () => {
     render(<App />);
     await settled();
 
-    fireEvent.click(within(row('Discord')).getByRole('button', { name: '연결하기' }));
+    fireEvent.click(await rowButton('Discord', '연결하기'));
     const line = await within(main()).findByRole('alert');
     expect(line.textContent).toBe('이미 연결한 로그인 방법입니다.');
     await waitFor(() => expect(within(row('Discord')).getByText('연결됨')).toBeTruthy());
@@ -222,7 +231,7 @@ describe('내 정보 account settings', () => {
     render(<App />);
     await settled();
 
-    fireEvent.click(within(row('Discord')).getByRole('button', { name: '연결하기' }));
+    fireEvent.click(await rowButton('Discord', '연결하기'));
     const line = await within(main()).findByRole('alert');
     expect(line.textContent).toBe('지금은 연결할 수 없는 로그인 방법입니다.');
     expect(document.activeElement).toBe(line);
@@ -235,13 +244,13 @@ describe('내 정보 account settings', () => {
     render(<App />);
     await settled();
 
-    fireEvent.click(within(row('Discord')).getByRole('button', { name: '연결하기' }));
+    fireEvent.click(await rowButton('Discord', '연결하기'));
     expect((await within(main()).findByRole('alert')).textContent).toBe(
       'Discord 연결을 시작하지 못했습니다. 다시 시도해 주세요.',
     );
 
     answer = notLoggedIn;
-    fireEvent.click(within(row('Discord')).getByRole('button', { name: '연결하기' }));
+    fireEvent.click(await rowButton('Discord', '연결하기'));
     expect(await screen.findByText('로그인하면 볼 수 있는 페이지예요')).toBeTruthy();
     expect(window.location.pathname).toBe('/');
   });
@@ -313,7 +322,7 @@ describe('내 정보 account settings', () => {
     render(<App />);
     await settled();
 
-    fireEvent.click(within(row('Google')).getByRole('button', { name: '연결 끊기' }));
+    fireEvent.click(await rowButton('Google', '연결 끊기'));
     const dialog = screen.getByRole('dialog', { name: 'Google 연결 끊기' });
     expect(
       within(dialog).getByText(/끊으면 Google로는 이 계정에 로그인할 수 없습니다/),
@@ -325,12 +334,12 @@ describe('내 정보 account settings', () => {
     expect(line.textContent).toBe('Google 연결을 끊었습니다.');
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(within(row('Google')).getByText('연결 안 됨')).toBeTruthy();
-    const relink = within(row('Google')).getByRole('button', { name: '연결하기' });
+    const relink = await rowButton('Google', '연결하기');
     await waitFor(() => expect(document.activeElement).toBe(relink));
     const request = server.sent.find((each) => each.method === 'DELETE');
     expect(request?.headers.get('X-XSRF-TOKEN')).toBe('settings-token');
     // The other account is the last one now.
-    expect(isOff(within(row('Discord')).getByRole('button', { name: '연결 끊기' }))).toBe(true);
+    expect(isOff(await rowButton('Discord', '연결 끊기'))).toBe(true);
 
     // The next press in the section takes the line away.
     fireEvent.click(relink);
@@ -351,7 +360,7 @@ describe('내 정보 account settings', () => {
     render(<App />);
     await settled();
 
-    fireEvent.click(within(row('Google')).getByRole('button', { name: '연결 끊기' }));
+    fireEvent.click(await rowButton('Google', '연결 끊기'));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '연결 끊기' }));
     const line = await within(main()).findByRole('alert');
     expect(line.textContent).toBe(
@@ -368,7 +377,7 @@ describe('내 정보 account settings', () => {
     render(<App />);
     await settled();
 
-    const unlink = within(row('Google')).getByRole('button', { name: '연결 끊기' });
+    const unlink = await rowButton('Google', '연결 끊기');
     expect(isOff(unlink)).toBe(true);
     expect(unlink.getAttribute('aria-haspopup')).toBeNull();
     expect(
@@ -377,7 +386,7 @@ describe('내 정보 account settings', () => {
     fireEvent.click(unlink);
     expect(screen.queryByRole('dialog')).toBeNull();
     // The admin's other login can go.
-    const other = within(row('Discord')).getByRole('button', { name: '연결 끊기' });
+    const other = await rowButton('Discord', '연결 끊기');
     expect(isOff(other)).toBe(false);
     expect(other.getAttribute('aria-describedby')).toBeNull();
 
@@ -386,7 +395,7 @@ describe('내 정보 account settings', () => {
     serve(member({ role: 'admin', identities: [{ provider: 'google' }], adminProvider: 'google' }));
     render(<App />);
     await settled();
-    const alone = within(row('Google')).getByRole('button', { name: '연결 끊기' });
+    const alone = await rowButton('Google', '연결 끊기');
     expect(document.getElementById(alone.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
       '관리자로 지정된 계정이라 끊을 수 없습니다.',
     );
@@ -406,7 +415,7 @@ describe('내 정보 account settings', () => {
     render(<App />);
     await settled();
 
-    fireEvent.click(within(row('Google')).getByRole('button', { name: '연결 끊기' }));
+    fireEvent.click(await rowButton('Google', '연결 끊기'));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '연결 끊기' }));
     const line = await within(main()).findByRole('alert');
     expect(line.textContent).toBe('관리자로 지정된 로그인 방법은 끊을 수 없습니다.');
@@ -425,7 +434,7 @@ describe('내 정보 account settings', () => {
     render(<App />);
     await settled();
 
-    fireEvent.click(within(row('Discord')).getByRole('button', { name: '연결 끊기' }));
+    fireEvent.click(await rowButton('Discord', '연결 끊기'));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '연결 끊기' }));
     expect((await within(main()).findByRole('status')).textContent).toBe('이미 끊은 연결입니다.');
   });
@@ -438,7 +447,7 @@ describe('내 정보 account settings', () => {
     render(<App />);
     await settled();
 
-    fireEvent.click(within(row('Discord')).getByRole('button', { name: '연결 끊기' }));
+    fireEvent.click(await rowButton('Discord', '연결 끊기'));
     const dialog = screen.getByRole('dialog');
     const confirm = within(dialog).getByRole('button', { name: '연결 끊기' });
     fireEvent.click(confirm);
