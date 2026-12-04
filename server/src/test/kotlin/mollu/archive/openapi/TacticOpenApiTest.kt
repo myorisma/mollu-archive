@@ -114,7 +114,7 @@ class TacticOpenApiTest {
                 "maxParties",
                 "sort",
                 "page",
-                "bookmarked",
+                "liked",
             ),
             parameters.keys,
         )
@@ -136,7 +136,7 @@ class TacticOpenApiTest {
     }
 
     @Test
-    fun `the fork, the reactions and the bookmarks are described with their answers`() {
+    fun `the fork and the likes are described with their answers, and the bookmarks are gone`() {
         val paths =
             JsonMapper
                 .builder()
@@ -164,12 +164,14 @@ class TacticOpenApiTest {
         assertEquals("CreateTacticResponse", answer("/api/v1/tactics/{publicId}/fork", "post", "201"))
         for (method in listOf("put", "delete")) {
             assertEquals("LikeResponse", answer("/api/v1/tactics/{publicId}/like", method, "200"))
-            assertEquals("BookmarkResponse", answer("/api/v1/tactics/{publicId}/bookmark", method, "200"))
         }
-        // The bookmarks are a filter of the list since 2026-12-04 (spec 8); their own path is gone.
+        // Bookmarks were merged into likes on 2026-12-05 (spec 14 item 74): their paths are gone,
+        // and the list's filter is `liked`.
         assertTrue(paths.path("/api/v1/me/bookmarks").isMissingNode)
+        assertTrue(paths.path("/api/v1/tactics/{publicId}/bookmark").isMissingNode)
+        assertTrue(schemas.path("BookmarkResponse").isMissingNode)
         assertTrue(
-            "bookmarked" in
+            "liked" in
                 paths
                     .path("/api/v1/tactics")
                     .path("get")
@@ -178,15 +180,21 @@ class TacticOpenApiTest {
                     .map { it.path("name").asString() },
         )
         assertEquals(setOf("liked", "likeCount"), names(schemas.path("LikeResponse").path("required")))
-        assertEquals(setOf("bookmarked"), names(schemas.path("BookmarkResponse").path("required")))
 
         // The read: the reactions are always there; the original only for a fork, and its ID and
         // title only when available.
         val read = names(schemas.path("TacticResponse").path("required"))
-        assertTrue(read.containsAll(setOf("likeCount", "liked", "bookmarked")), read.toString())
+        assertTrue(read.containsAll(setOf("likeCount", "liked")), read.toString())
+        assertTrue(
+            schemas
+                .path("TacticResponse")
+                .path("properties")
+                .path("bookmarked")
+                .isMissingNode,
+        )
         assertFalse("forkedFrom" in read)
         assertEquals(setOf("available"), names(schemas.path("TacticForkedFrom").path("required")))
-        // The bookmarks' items may have no publish time.
+        // The liked filter's items may have no publish time.
         assertFalse("publishedAt" in names(schemas.path("TacticListItem").path("required")))
 
         val types = Files.readString(apiTypesFile()).replace("\r\n", "\n")

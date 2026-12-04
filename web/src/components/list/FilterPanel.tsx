@@ -27,7 +27,7 @@ import type { TacticNames } from '../../tactic/names';
 import { BossPicker } from '../BossPicker';
 import { StudentPicker } from '../editor/StudentPicker';
 import { BossTypeIcon, TerrainIcon } from '../GameIcons';
-import { BookmarkIcon } from '../icons';
+import { HeartIcon } from '../icons';
 import { StudentChip } from '../StudentChip';
 
 /** What the panel picks from: the base data, the students sorted by name. */
@@ -84,7 +84,7 @@ export function FilterPanel({
   filter: ListFilter;
   data: FilterData;
   change: FilterChange;
-  /** A member also has "북마크만 보기" (direction.md 5.9 "북마크 filter"). */
+  /** A member also has "좋아요한 택틱" (direction.md 5.9 "좋아요한 택틱 filter"). */
   member?: boolean;
 }) {
   const headId = useId();
@@ -261,18 +261,16 @@ function BossConditions({
         // One cell of the segmented look that turns on and off (aria-pressed, AI proposal). It
         // waits its 0.5s as the segmented choices do.
         <span className="segment-field">
-          <span className="filter-label">북마크</span>
+          <span className="filter-label">좋아요</span>
           <span className="segments">
             <button
               type="button"
-              className={
-                filter.bookmarked ? 'segment bookmark-toggle is-on' : 'segment bookmark-toggle'
-              }
-              aria-pressed={filter.bookmarked}
-              onClick={() => set({ bookmarked: !filter.bookmarked })}
+              className={filter.liked ? 'segment liked-toggle is-on' : 'segment liked-toggle'}
+              aria-pressed={filter.liked}
+              onClick={() => set({ liked: !filter.liked })}
             >
-              <BookmarkIcon on={filter.bookmarked} />
-              북마크만 보기
+              <HeartIcon on={filter.liked} />
+              좋아요한 택틱
             </button>
           </span>
         </span>

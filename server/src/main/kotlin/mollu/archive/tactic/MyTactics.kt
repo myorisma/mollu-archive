@@ -5,8 +5,6 @@ import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import mollu.archive.account.AccountError
 import mollu.archive.account.AccountException
-import mollu.archive.assets.AssetPrefixes
-import mollu.archive.assets.AssetTakedown
 import mollu.archive.assets.AssetsProperties
 import mollu.archive.basedata.ArmorType
 import mollu.archive.basedata.Content
@@ -32,7 +30,6 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
-import java.math.BigDecimal
 import java.time.Instant
 import io.swagger.v3.oas.annotations.media.Content as MediaContent
 
@@ -167,36 +164,22 @@ class MyTacticService(
                         TACTICS.ARMOR_TYPE,
                         TACTICS.SCORE,
                         TACTICS.DOCUMENT,
-                        BOSSES.BANNER_KEY,
-                        BOSSES.BANNER_TAKEN_DOWN,
-                        BOSSES.BANNER_FACE_X,
-                        BOSSES.BANNER_FACE_Y,
-                        BOSSES.INSANE_KEY,
-                        BOSSES.INSANE_TAKEN_DOWN,
-                        BOSSES.INSANE_FACE_X,
-                        BOSSES.INSANE_FACE_Y,
-                        BOSSES.INSANE_SCALE,
-                        BOSSES.BANNER_SCALE,
-                        BOSS_LOBBY_BACKGROUNDS.STORAGE_KEY,
-                        BOSS_LOBBY_BACKGROUNDS.TAKEN_DOWN,
-                    ),
+                    ) + TacticCards.pictureColumns,
                 ).from(TACTICS)
                 // tactics.boss_key references bosses: there is always one.
                 .join(BOSSES)
                 .on(BOSSES.KEY.eq(TACTICS.BOSS_KEY))
                 .leftJoin(BOSS_LOBBY_BACKGROUNDS)
-                .on(BOSS_LOBBY_BACKGROUNDS.BOSS_KEY.eq(TACTICS.BOSS_KEY))
-                .and(BOSS_LOBBY_BACKGROUNDS.TERRAIN.eq(TACTICS.TERRAIN))
+                .on(TacticCards.lobbyBackground)
                 .where(mine)
                 .orderBy(TACTICS.CREATED_AT.desc(), TACTICS.ID.desc())
                 .limit(PAGE_SIZE)
                 // A Long: a large page number must not overflow into an earlier page.
                 .offset((page - 1).toLong() * PAGE_SIZE)
                 .fetch()
-        // A takedown flag on a prefix hides every picture under it, as GET /bosses does for the banners.
-        val takenDown = if (records.isEmpty()) emptySet() else AssetTakedown.takenDownOf(dsl, PICTURE_PREFIXES)
+        val takenDown = TacticCards.takenDown(dsl, records)
         val documents = records.map { readDocument(it) }
-        val previews = documents.map { previewOf(it) }
+        val previews = documents.map { TacticCards.previewOf(it) }
         val students = dsl.tacticStudents(previews.flatMap { p -> p.members.map { it.studentId } }.toSet(), assets)
         val items =
             records.mapIndexed { index, r ->
@@ -206,7 +189,7 @@ class MyTacticService(
                 MyTacticItem(
                     publicId = r.get(TACTICS.PUBLIC_ID)!!,
                     title = r.get(TACTICS.TITLE)!!,
-                    boss = bossOf(r, difficulty, takenDown),
+                    boss = TacticCards.bossOf(r, difficulty, takenDown, assets),
                     content = code(r.get(TACTICS.CONTENT), { Content.fromCode(it) }),
                     difficulty = difficulty,
                     terrain = code(r.get(TACTICS.TERRAIN), { Terrain.fromCode(it) }),
@@ -217,7 +200,7 @@ class MyTacticService(
                     hasDraft = r.get(TACTICS.DRAFT_SAVED_AT) != null,
                     createdAt = r.get(TACTICS.CREATED_AT)!!.toInstant(),
                     updatedAt = r.get(TACTICS.UPDATED_AT)!!.toInstant(),
-                    partyCount = documents[index]?.parties?.size ?: 0,
+                    partyCount = TacticCards.partyCountOf(documents[index]),
                     score = r.get(TACTICS.SCORE),
                     preview = preview,
                     students = students.filter { it.id in ownStudents },
@@ -228,67 +211,6 @@ class MyTacticService(
             page = page,
             totalPages = (total + PAGE_SIZE - 1) / PAGE_SIZE,
             totalCount = total,
-        )
-    }
-
-    /**
-     * The boss with the card's pictures: the Insane illustration for the top three difficulties when
-     * the boss has one that is shown, else the banner; the lobby background of the tactic's terrain.
-     * A picture is shown when it has a key and neither its row nor its prefix is taken down.
-     */
-    private fun bossOf(
-        r: Record,
-        difficulty: Difficulty,
-        takenDown: Set<String>,
-    ): MyTacticBoss {
-        fun shown(
-            key: String?,
-            rowTakenDown: Boolean?,
-            prefix: String,
-        ): String? = if (rowTakenDown == true || prefix in takenDown) null else assets.urlOf(key)
-
-        fun face(
-            x: Short?,
-            y: Short?,
-            scale: BigDecimal?,
-        ): PortraitFace =
-            if (x == null || y == null) {
-                PortraitFace.CENTER
-            } else {
-                PortraitFace(x.toInt(), y.toInt(), scale?.toDouble() ?: 1.0)
-            }
-
-        val insane =
-            shown(r.get(BOSSES.INSANE_KEY), r.get(BOSSES.INSANE_TAKEN_DOWN), AssetPrefixes.BOSS_INSANE)
-                ?.takeIf { difficulty in INSANE_ART_DIFFICULTIES }
-        val banner = shown(r.get(BOSSES.BANNER_KEY), r.get(BOSSES.BANNER_TAKEN_DOWN), AssetPrefixes.BOSS_BANNER)
-        val (portrait, portraitFace) =
-            when {
-                insane != null -> {
-                    insane to
-                        face(r.get(BOSSES.INSANE_FACE_X), r.get(BOSSES.INSANE_FACE_Y), r.get(BOSSES.INSANE_SCALE))
-                }
-
-                banner != null -> {
-                    banner to
-                        face(r.get(BOSSES.BANNER_FACE_X), r.get(BOSSES.BANNER_FACE_Y), r.get(BOSSES.BANNER_SCALE))
-                }
-
-                else -> {
-                    null to PortraitFace.CENTER
-                }
-            }
-        return MyTacticBoss(
-            key = r.get(TACTICS.BOSS_KEY)!!,
-            name = r.get(BOSSES.NAME)!!,
-            portraitUrl = portrait,
-            lobbyBgUrl =
-                shown(
-                    r.get(BOSS_LOBBY_BACKGROUNDS.STORAGE_KEY),
-                    r.get(BOSS_LOBBY_BACKGROUNDS.TAKEN_DOWN),
-                    AssetPrefixes.BOSS_LOBBY_BG,
-                ),
-            portraitFace = portraitFace,
         )
     }
 
@@ -304,18 +226,6 @@ class MyTacticService(
             null
         }
 
-    /** Party 1's filled slots in slot order and its start skill order; empty without a party. */
-    private fun previewOf(document: TacticDocument?): MyTacticPreview {
-        val party = document?.parties?.firstOrNull() ?: return MyTacticPreview(emptyList(), emptyList())
-        return MyTacticPreview(
-            members =
-                party.members
-                    .sortedBy { it.slot.ordinal }
-                    .map { MyTacticPreviewMember(it.slot.ordinal + 1, it.studentId, it.assist) },
-            startSkills = party.startSkills,
-        )
-    }
-
     /** The column checks allow only known codes, so an unknown one is a broken database. */
     private fun <T> code(
         value: String?,
@@ -325,12 +235,6 @@ class MyTacticService(
     companion object {
         /** Fixed (decision 7). */
         const val PAGE_SIZE = 10
-
-        /** The difficulties whose card shows the Insane illustration (spec 11.1; LUNATIC assumed, 14). */
-        val INSANE_ART_DIFFICULTIES = setOf(Difficulty.INSANE, Difficulty.TORMENT, Difficulty.LUNATIC)
-
-        private val PICTURE_PREFIXES =
-            listOf(AssetPrefixes.BOSS_BANNER, AssetPrefixes.BOSS_INSANE, AssetPrefixes.BOSS_LOBBY_BG)
     }
 }
 

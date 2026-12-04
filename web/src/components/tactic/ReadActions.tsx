@@ -1,21 +1,20 @@
 import { useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useAccount } from '../../account';
-import { forkTactic, setBookmark, setLike, type TacticResponse, type Visibility } from '../../api';
+import { forkTactic, setLike, type TacticResponse, type Visibility } from '../../api';
 import {
-  bookmarkReverted,
   failureOf,
   HIDDEN_FORK,
   type LOGIN_FOR,
   likeAnswered,
   likeReverted,
   loginText,
-  pressBookmark,
   pressLike,
   type Reactions,
 } from '../../tactic/reactions';
 import { useGameButton } from '../GameButton';
-import { BookmarkIcon, HeartIcon, ShareIcon } from '../icons';
+import { LikeHeart } from '../GameIcons';
+import { HeartIcon, ShareIcon } from '../icons';
 import { useLoginPopup } from '../LoginPopup';
 import { PopupButton } from '../PopupButton';
 import { ShareDialog } from '../ShareDialog';
@@ -48,10 +47,11 @@ type Press = keyof typeof LOGIN_FOR;
 
 /**
  * The read screen's button row (direction.md 5.10 "읽기 화면 버튼 줄"; plan step 11, section 6):
- * "복제해서 쓰기", the bookmark, the like with its count and the popup window, and for the author a
- * second line with "공유" and "편집". The like and the bookmark change at the press and go back
- * when it fails. A visitor's press, and a press after the session ended, open the login popup with
- * a line of what logging in gives (direction.md 5.10, 5.10a).
+ * "복제해서 쓰기", the like with its count and the popup window, and for the author a second line
+ * with "공유" and "편집". The like changes at the press and goes back when it fails; it also keeps
+ * the tactic in the member's liked list (5.9; bookmarks were merged into likes on 2026-12-05). A
+ * visitor's press, and a press after the session ended, open the login popup with a line of what
+ * logging in gives (direction.md 5.10, 5.10a).
  */
 export function ReadActions({
   read,
@@ -69,10 +69,9 @@ export function ReadActions({
   const [reactions, setReactions] = useState<Reactions>({
     liked: read.liked,
     likeCount: read.likeCount,
-    bookmarked: read.bookmarked,
   });
   // A press that waits for its answer: another press of the same button is let go (5.10).
-  const waiting = useRef({ like: false, bookmark: false });
+  const waiting = useRef({ like: false });
   const [forking, setForking] = useState(false);
   /** The server said the tactic is hidden now, after the screen opened (403 `tacticHidden`). */
   const [hiddenSince, setHiddenSince] = useState(false);
@@ -83,10 +82,9 @@ export function ReadActions({
   const popup = useRef<Window | null>(null);
   // The buttons that open a window, which take the focus back when it closes.
   const forkButton = useRef<HTMLButtonElement>(null);
-  const bookmarkButton = useRef<HTMLButtonElement>(null);
   const likeButton = useRef<HTMLButtonElement>(null);
   const shareButton = useRef<HTMLButtonElement>(null);
-  const pressButtons = { fork: forkButton, bookmark: bookmarkButton, like: likeButton };
+  const pressButtons = { fork: forkButton, like: likeButton };
 
   // The screen knows a hidden tactic from the read (direction.md 5.10): its fork is off for its
   // author and for an admin alike.
@@ -150,23 +148,6 @@ export function ReadActions({
     }
   }
 
-  async function bookmark() {
-    setFailure(null);
-    if (waiting.current.bookmark || asksLogin('bookmark')) return;
-    waiting.current.bookmark = true;
-    const before = reactions;
-    setReactions(pressBookmark);
-    try {
-      const answer = await setBookmark(publicId, !before.bookmarked);
-      setReactions((now) => ({ ...now, bookmarked: answer.bookmarked }));
-    } catch (error: unknown) {
-      setReactions((now) => bookmarkReverted(now, before));
-      failed(error, 'bookmark');
-    } finally {
-      waiting.current.bookmark = false;
-    }
-  }
-
   function openPopup() {
     setFailure(null);
     // Opening the same name again would load the window anew: one still open comes to the front.
@@ -180,7 +161,7 @@ export function ReadActions({
     setPopupBlocked(!opened);
   }
 
-  const { liked, likeCount, bookmarked } = reactions;
+  const { liked, likeCount } = reactions;
 
   return (
     <div className="read-actions">
@@ -196,16 +177,6 @@ export function ReadActions({
           복제해서 쓰기
         </button>
         <button
-          ref={bookmarkButton}
-          type="button"
-          className="react-button"
-          aria-pressed={bookmarked}
-          onClick={bookmark}
-        >
-          <BookmarkIcon on={bookmarked} />
-          북마크
-        </button>
-        <button
           type="button"
           ref={likeButton}
           className="react-button"
@@ -215,7 +186,8 @@ export function ReadActions({
           aria-label={`좋아요, ${likeCount} 개`}
           onClick={like}
         >
-          <HeartIcon on={liked} />
+          {/* On, the game's heart (drawn filled without it); off, the drawn outline (5.10). */}
+          {liked ? <LikeHeart /> : <HeartIcon on={false} />}
           좋아요 <span className="react-count">{likeCount}</span>
         </button>
         <PopupButton word="팝업 창으로 보기" onClick={openPopup} />

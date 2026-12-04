@@ -53,10 +53,11 @@ data class TacticListQuery(
     /** From 1. */
     val page: Int,
     /**
-     * The bookmark filter (spec 8, 2026-12-04): only the viewer's bookmarks they may read now, in
-     * place of the public set. Members only; the service refuses a visitor.
+     * The liked filter (spec 8, 2026-12-05; the bookmark filter until bookmarks were merged into
+     * likes): only the tactics the viewer liked and may read now, in place of the public set.
+     * Members only; the service refuses a visitor.
      */
-    val bookmarked: Boolean = false,
+    val liked: Boolean = false,
 ) {
     /** Every student the filters name: each must be a student of the base data. */
     val studentIds: Set<Int>
@@ -152,8 +153,8 @@ data class TacticListQuery(
                 maxParties = maxParties,
                 sort = code("sort") { codeValueOf<TacticSort>(it) } ?: TacticSort.RECENT,
                 page = page,
-                bookmarked =
-                    when (single("bookmarked")) {
+                liked =
+                    when (single("liked")) {
                         null, "false" -> false
                         "true" -> true
                         else -> throw invalid()

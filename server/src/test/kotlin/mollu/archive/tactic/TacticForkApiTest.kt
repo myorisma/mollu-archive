@@ -2,7 +2,6 @@ package mollu.archive.tactic
 
 import mollu.archive.jooq.tables.records.TacticsRecord
 import mollu.archive.jooq.tables.references.TACTICS
-import mollu.archive.jooq.tables.references.TACTIC_BOOKMARKS
 import mollu.archive.jooq.tables.references.TACTIC_LIKES
 import mollu.archive.jooq.tables.references.TACTIC_PARTIES
 import mollu.archive.jooq.tables.references.TACTIC_PARTY_MEMBERS
@@ -111,7 +110,6 @@ class TacticForkApiTest : TacticDbTest() {
         assertEquals(at, fork.createdAt!!.toInstant())
         assertEquals(at, fork.updatedAt!!.toInstant())
         assertEquals(0, dsl.fetchCount(TACTIC_LIKES, TACTIC_LIKES.TACTIC_ID.eq(fork.id)))
-        assertEquals(0, dsl.fetchCount(TACTIC_BOOKMARKS, TACTIC_BOOKMARKS.TACTIC_ID.eq(fork.id)))
         // The party summary, as a save of the same document writes it.
         assertEquals(summary(before.id!!), summary(fork.id!!))
         assertTrue(summary(fork.id!!).isNotEmpty())
@@ -127,7 +125,7 @@ class TacticForkApiTest : TacticDbTest() {
         assertEquals("private", read["visibility"].asString())
         assertEquals(0, read["likeCount"].asInt())
         assertFalse(read["liked"].asBoolean())
-        assertFalse(read["bookmarked"].asBoolean())
+        assertFalse(read.has("bookmarked"))
         assertEquals(
             json.readTree("""{"available":true,"publicId":"$source","title":"제목"}"""),
             read["forkedFrom"],
@@ -409,7 +407,7 @@ class TacticForkApiTest : TacticDbTest() {
             }.andExpect { status { isOk() } }
     }
 
-    /** Likes and bookmarks of [members], in SQL. */
+    /** Likes of [members], in SQL. */
     private fun react(
         publicId: String,
         members: List<Long>,
@@ -422,12 +420,6 @@ class TacticForkApiTest : TacticDbTest() {
                 .set(TACTIC_LIKES.USER_ID, memberId)
                 .set(TACTIC_LIKES.TACTIC_ID, id)
                 .set(TACTIC_LIKES.CREATED_AT, at)
-                .execute()
-            dsl
-                .insertInto(TACTIC_BOOKMARKS)
-                .set(TACTIC_BOOKMARKS.USER_ID, memberId)
-                .set(TACTIC_BOOKMARKS.TACTIC_ID, id)
-                .set(TACTIC_BOOKMARKS.CREATED_AT, at)
                 .execute()
         }
     }

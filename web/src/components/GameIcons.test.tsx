@@ -2,7 +2,7 @@ import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Icons, Student } from '../api';
 import { type GameButtonKind, useGameButton } from './GameButton';
-import { IconsGiven, RoleName, TerrainName, UndoIcon } from './GameIcons';
+import { IconsGiven, LikeHeart, RoleName, TerrainName, UndoIcon } from './GameIcons';
 
 // jsdom loads no image, so a stand-in Image keeps each one the components make; the test fires
 // its error as a browser would for a key whose file is gone (404).
@@ -172,6 +172,46 @@ describe('UndoIcon', () => {
     failLoading('/images/ui/sprite/undo.png');
     expect(failing.container.querySelector('.undo-icon')).toBeNull();
     expect(failing.container.textContent).toBe('되돌리기');
+  });
+});
+
+describe('LikeHeart (direction.md 5.9 "Like heart")', () => {
+  const HEART = '/images/ui/sprite/heart.png';
+
+  function heart(icons: Icons) {
+    return render(
+      <IconsGiven icons={icons}>
+        <span>
+          <LikeHeart />
+          좋아요
+        </span>
+      </IconsGiven>,
+    );
+  }
+
+  it('draws the game heart as a hidden background in its own colors', () => {
+    const { container } = heart({ ...ICONS, common: { undo: null, heart: HEART } });
+
+    const picture = container.querySelector<HTMLElement>('.like-heart');
+    expect(picture?.getAttribute('aria-hidden')).toBe('true');
+    expect(picture?.style.backgroundImage).toBe(`url("${HEART}")`);
+    expect(container.querySelector('svg')).toBeNull();
+    expect(container.textContent).toBe('좋아요');
+  });
+
+  it('draws the filled heart without the picture, or when it fails to load', () => {
+    const filled = (container: HTMLElement) =>
+      container.querySelector('svg.react-icon path')?.getAttribute('fill');
+    const none = heart({ ...ICONS, common: { undo: null, heart: null } });
+    expect(none.container.querySelector('.like-heart')).toBeNull();
+    expect(filled(none.container)).toBe('currentColor');
+
+    cleanup();
+    const failing = heart({ ...ICONS, common: { undo: null, heart: HEART } });
+    failLoading(HEART);
+    expect(failing.container.querySelector('.like-heart')).toBeNull();
+    expect(filled(failing.container)).toBe('currentColor');
+    expect(failing.container.textContent).toBe('좋아요');
   });
 });
 

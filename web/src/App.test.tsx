@@ -328,7 +328,7 @@ describe('App by address', () => {
   });
 
   it.each([
-    // The old screens are gone: the login is a popup, the bookmarks a filter of the list.
+    // The old screens are gone: the login is a popup, the bookmarks a filter of the list (likes now).
     '/login',
     '/login?error',
     '/signup',

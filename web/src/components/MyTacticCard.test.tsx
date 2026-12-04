@@ -241,4 +241,35 @@ describe('MyTacticCard', () => {
     expect(tab.getAttribute('href')).toBe('/tactics/M1/popup');
     expect(tab.getAttribute('target')).toBe('_blank');
   });
+
+  it('with likes, has the like mark after the party preview, inside the link (5.9)', () => {
+    render(
+      <ul>
+        <MyTacticCard item={myTacticItem()} likes={128} />
+      </ul>,
+    );
+    const item = screen.getByRole('listitem');
+    expect(within(item).queryByRole('button')).toBeNull();
+    const mark = item.querySelector('.mine-likes') as HTMLElement;
+    expect(mark.textContent).toBe('좋아요 128');
+    expect(within(mark).getByText('좋아요', { exact: false }).className).toBe('visually-hidden');
+    expect(link().contains(mark)).toBe(true);
+    // Right of the preview plate on its row (the stylesheet moves it to the corner when narrow).
+    expect(mark.parentElement?.className).toBe('ig-party');
+    expect(mark.previousElementSibling?.className).toBe('mine-party');
+    // Without the game heart, the drawn filled heart.
+    expect(mark.querySelector('svg.react-icon path')?.getAttribute('fill')).toBe('currentColor');
+  });
+
+  it('shows no like mark without likes, and 0 likes as 0', () => {
+    draw();
+    expect(document.querySelector('.mine-likes')).toBeNull();
+    cleanup();
+    render(
+      <ul>
+        <MyTacticCard item={myTacticItem()} likes={0} />
+      </ul>,
+    );
+    expect(document.querySelector('.mine-likes')?.textContent).toBe('좋아요 0');
+  });
 });

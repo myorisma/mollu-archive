@@ -51,7 +51,7 @@ enum class ClassImage(
 }
 
 /**
- * The game UI pictures of the formation card, the undo buttons and the in-game button patterns (spec
+ * The game UI pictures of the formation card, the undo buttons, the in-game button patterns and the like heart (spec
  * 11.1, direction.md 27): the code and the SHA-256 of each file, as [ClassImage]. Uploaded with the sprite kind of
  * [ClassImageUpload]; the pictures themselves are never in the repository.
  */
@@ -96,4 +96,7 @@ enum class SpriteImage(
 
     /** The pattern of the yellow final button (the sign-up's 가입하기), `button.finalPattern`. */
     BUTTON_FINAL_PATTERN("btn-fin-pattern", "c40d5213f1ed5d79d0bc04ea4f9c80e053b600256500a7b677c3800268cc443c"),
+
+    /** The like heart (the pressed like button and the tactic list card's like mark), `common.heart`. */
+    HEART("heart", "91a1e3ac900c9da7b206acb5f928723442c65b5368a2bb4f9b6c548995352624"),
 }

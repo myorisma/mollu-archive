@@ -105,4 +105,13 @@ class BossArtSchemaTest : BaseDataDbTest() {
         )
         refused("insert into ui_icons (kind, code, source_url) values ('sprite', 'btn-x-pattern', null)")
     }
+
+    @Test
+    fun `the like heart is a sprite row without a key`() {
+        assertEquals(
+            listOf<Any?>(null),
+            dsl.fetchValues("select storage_key from ui_icons where kind = 'sprite' and code = 'heart'"),
+        )
+        refused("insert into ui_icons (kind, code, source_url) values ('sprite', 'hearts', null)")
+    }
 }

@@ -154,8 +154,8 @@ class AccountSettings(
 
     /**
      * Leaves the service (spec 6.6): the member row goes, and with it, by the foreign keys, the
-     * social logins, the member's tactics (their parties, likes, bookmarks; forks of them by others
-     * lose only their source), and the member's own likes and bookmarks. The passkey tables have no
+     * social logins, the member's tactics (their parties and likes; forks of them by others
+     * lose only their source), and the member's own likes. The passkey tables have no
      * foreign key to the member, so their rows are deleted here. The sessions are the caller's.
      *
      * @throws AccountException [AccountError.ADMIN_CANNOT_WITHDRAW] for the admin,

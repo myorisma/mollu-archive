@@ -10,7 +10,6 @@ import mollu.archive.basedata.Terrain
 import mollu.archive.jooq.tables.references.BOSSES
 import mollu.archive.jooq.tables.references.SEASONS
 import mollu.archive.jooq.tables.references.TACTICS
-import mollu.archive.jooq.tables.references.TACTIC_BOOKMARKS
 import mollu.archive.jooq.tables.references.TACTIC_LIKES
 import mollu.archive.jooq.tables.references.TACTIC_PARTIES
 import mollu.archive.jooq.tables.references.USERS
@@ -161,13 +160,10 @@ class TacticService(
         viewer: Viewer?,
     ): TacticResponse {
         if (!isPublicId(publicId)) throw notFound()
-        // The likes are counted, and the viewer's own like and bookmark looked up, in the same
-        // statement (plan step 11, section 6.3). A visitor has neither, without a query.
-        // Each one named, so that the two booleans cannot be taken for each other.
+        // The likes are counted, and the viewer's own like looked up, in the same statement (plan
+        // step 11, section 6.3). A visitor has none, without a query.
         val likeCount = TacticListItems.likeCount
         val liked = reactedBy(viewer, TACTIC_LIKES, TACTIC_LIKES.USER_ID, TACTIC_LIKES.TACTIC_ID).`as`("liked")
-        val bookmarked =
-            reactedBy(viewer, TACTIC_BOOKMARKS, TACTIC_BOOKMARKS.USER_ID, TACTIC_BOOKMARKS.TACTIC_ID).`as`("bookmarked")
         val row =
             dsl
                 .select(
@@ -188,7 +184,6 @@ class TacticService(
                         ORIGINAL.HIDDEN_AT,
                         likeCount,
                         liked,
-                        bookmarked,
                     ),
                 ).from(TACTICS)
                 .join(USERS)
@@ -235,7 +230,6 @@ class TacticService(
             forkedFrom = forkedFromOf(row, viewer),
             likeCount = row.get(likeCount)!!,
             liked = row.get(liked)!!,
-            bookmarked = row.get(bookmarked)!!,
             tactic = content,
             gimmicks = gimmicksOf(document),
             exTags = exTagsOf(document),
@@ -269,7 +263,7 @@ class TacticService(
      *
      * Copied: the title, the description, the document, the five boss conditions, the season tag,
      * and the video. Nothing is added to the copy (spec 11.1). Not copied: the score, the clear time, the
-     * draft, and so neither the likes nor the bookmarks, which belong to the source's row.
+     * draft, and so not the likes, which belong to the source's row.
      *
      * The stored document is copied as stored, not checked again: an old one that the validator of
      * today would refuse forks too, and the fork's next save checks it (plan section 6.1). It is
@@ -616,7 +610,7 @@ class TacticService(
     }
 
     /**
-     * Whether [viewer] has a row in [table] (likes or bookmarks) for the tactic of the query, as a
+     * Whether [viewer] has a row in [table] (the likes) for the tactic of the query, as a
      * field. A visitor has none: false, written into the SQL.
      */
     private fun reactedBy(
