@@ -1,0 +1,257 @@
+package mollu.archive.schedule
+
+import com.fasterxml.jackson.annotation.JsonTypeInfo
+import com.fasterxml.jackson.annotation.JsonTypeName
+import io.swagger.v3.oas.annotations.media.Schema
+import mollu.archive.basedata.ArmorType
+import mollu.archive.basedata.BaseDataCode
+import mollu.archive.basedata.Terrain
+import mollu.archive.basedata.codeOf
+
+// The draft of one notice's entries, as docs/operations/schedule-entry.md writes it (plan 5): the
+// common fields and the kind's fields side by side in one entry. The server stores the kind's
+// fields as the row's `details` (ScheduleDetails). The same shape describes the stored entries in
+// the answers, so the screen reads one shape.
+//
+// Like the details, no Kotlin default values: a missing non-null field is refused and a missing
+// nullable one reads as null. Times and dates are text, checked by ScheduleDraftCheck, so that a
+// number or another spelling is refused rather than taken loosely.
+
+/**
+ * Marks the bodies the strict [ScheduleDraftJson.mapper] reads over HTTP (ScheduleJsonHttpConfig),
+ * as TacticJsonBody does for the tactic API. Requests only: the answers and the error body keep
+ * Boot's mapper.
+ */
+interface ScheduleJsonBody
+
+/** `schedule_entries.region`: a Korean notice (confirmed) or a Japanese one (a forecast's basis). */
+enum class ScheduleRegion(
+    override val code: String,
+) : BaseDataCode {
+    KR("kr"),
+    JP("jp"),
+    ;
+
+    companion object {
+        fun fromCode(code: String): ScheduleRegion? = codeOf<ScheduleRegion>(code)
+    }
+}
+
+/** The body of the preview and the save: one notice and its entries. */
+data class ScheduleDraft(
+    /** The notice that was read (the address prefix depends on [region]). */
+    val sourceUrl: String,
+    /** The day the notice was posted, `YYYY-MM-DD`. */
+    @field:Schema(format = "date", example = "2026-01-01")
+    val noticeDate: String,
+    /** Null or missing: `kr`. */
+    val region: ScheduleRegion?,
+    val entries: List<ScheduleEntryInput>,
+) : ScheduleJsonBody
+
+/** One entry: the common fields, and the kind's fields by its `kind`. */
+@JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.PROPERTY, property = "kind")
+sealed interface ScheduleEntryInput {
+    /** Korean time with its offset, `2026-01-02T15:00+09:00`. */
+    @get:Schema(format = "date-time", example = "2026-01-02T15:00+09:00")
+    val startsAt: String
+
+    /** As [startsAt]; null only for what has no end (a main story chapter, an event made permanent). */
+    @get:Schema(format = "date-time")
+    val endsAt: String?
+
+    /** True when it starts as the maintenance ends; [startsAt] is then the planned end. Null: false. */
+    val afterMaintenance: Boolean?
+
+    @JsonTypeName("main_story")
+    @Schema(name = "MainStoryEntry")
+    data class MainStory(
+        override val startsAt: String,
+        override val endsAt: String?,
+        override val afterMaintenance: Boolean?,
+        val volume: Int,
+        val chapter: Int,
+    ) : ScheduleEntryInput
+
+    @JsonTypeName("event")
+    @Schema(name = "EventEntry")
+    data class Event(
+        override val startsAt: String,
+        override val endsAt: String?,
+        override val afterMaintenance: Boolean?,
+        /** SchaleDB event ID; null when it cannot be told. */
+        val eventId: Int?,
+        val runType: EventRunType,
+    ) : ScheduleEntryInput
+
+    @JsonTypeName("time_attack")
+    @Schema(name = "TimeAttackEntry")
+    data class TimeAttack(
+        override val startsAt: String,
+        override val endsAt: String?,
+        override val afterMaintenance: Boolean?,
+        /** SchaleDB time attack ID; null when it cannot be told. */
+        val timeAttackId: Int?,
+        val dungeonType: DungeonType,
+        val terrain: Terrain,
+        /** Exactly one. */
+        val armorTypes: List<ArmorType>,
+    ) : ScheduleEntryInput
+
+    @JsonTypeName("total_assault")
+    @Schema(name = "TotalAssaultEntry")
+    data class TotalAssault(
+        override val startsAt: String,
+        override val endsAt: String?,
+        override val afterMaintenance: Boolean?,
+        val bossKey: String,
+        val terrain: Terrain,
+    ) : ScheduleEntryInput
+
+    @JsonTypeName("grand_assault")
+    @Schema(name = "GrandAssaultEntry")
+    data class GrandAssault(
+        override val startsAt: String,
+        override val endsAt: String?,
+        override val afterMaintenance: Boolean?,
+        val bossKey: String,
+        val terrain: Terrain,
+        /** The armor types that open: one or more, distinct. */
+        val armorTypes: List<ArmorType>,
+    ) : ScheduleEntryInput
+
+    @JsonTypeName("multi_floor_raid")
+    @Schema(name = "MultiFloorRaidEntry")
+    data class MultiFloorRaid(
+        override val startsAt: String,
+        override val endsAt: String?,
+        override val afterMaintenance: Boolean?,
+        /** SchaleDB multi floor raid ID; null when it cannot be told. */
+        val multiFloorRaidId: Int?,
+        val terrain: Terrain,
+        /** Exactly one. */
+        val armorTypes: List<ArmorType>,
+    ) : ScheduleEntryInput
+
+    @JsonTypeName("pickup")
+    @Schema(name = "PickupEntry")
+    data class Pickup(
+        override val startsAt: String,
+        override val endsAt: String?,
+        override val afterMaintenance: Boolean?,
+        /** One or more, distinct. */
+        val studentIds: List<Int>,
+        val runType: PickupRunType,
+        /**
+         * Optional (plan 4.6): true puts it in the row of the event entry of this notice that
+         * starts at the same time, false makes it its own row, null leaves it to the rule.
+         */
+        val eventBound: Boolean?,
+    ) : ScheduleEntryInput
+
+    @JsonTypeName("other")
+    @Schema(name = "OtherEntry")
+    data class Other(
+        override val startsAt: String,
+        override val endsAt: String?,
+        override val afterMaintenance: Boolean?,
+        /** A short name of our own, 40 characters or fewer, never the notice's wording. */
+        val label: String,
+    ) : ScheduleEntryInput
+
+    companion object {
+        /** An entry as the answers show it, from a stored row. */
+        fun of(
+            startsAt: String,
+            endsAt: String?,
+            afterMaintenance: Boolean,
+            details: ScheduleDetails,
+        ): ScheduleEntryInput =
+            when (details) {
+                is MainStoryDetails -> {
+                    MainStory(startsAt, endsAt, afterMaintenance, details.volume, details.chapter)
+                }
+
+                is EventDetails -> {
+                    Event(startsAt, endsAt, afterMaintenance, details.eventId, details.runType)
+                }
+
+                is TimeAttackDetails -> {
+                    TimeAttack(
+                        startsAt,
+                        endsAt,
+                        afterMaintenance,
+                        details.timeAttackId,
+                        details.dungeonType,
+                        details.terrain,
+                        details.armorTypes,
+                    )
+                }
+
+                is TotalAssaultDetails -> {
+                    TotalAssault(startsAt, endsAt, afterMaintenance, details.bossKey, details.terrain)
+                }
+
+                is GrandAssaultDetails -> {
+                    GrandAssault(
+                        startsAt,
+                        endsAt,
+                        afterMaintenance,
+                        details.bossKey,
+                        details.terrain,
+                        details.armorTypes,
+                    )
+                }
+
+                is MultiFloorRaidDetails -> {
+                    MultiFloorRaid(
+                        startsAt,
+                        endsAt,
+                        afterMaintenance,
+                        details.multiFloorRaidId,
+                        details.terrain,
+                        details.armorTypes,
+                    )
+                }
+
+                is PickupDetails -> {
+                    Pickup(
+                        startsAt,
+                        endsAt,
+                        afterMaintenance,
+                        details.studentIds,
+                        details.runType,
+                        details.eventBound,
+                    )
+                }
+
+                is OtherDetails -> {
+                    Other(startsAt, endsAt, afterMaintenance, details.label)
+                }
+            }
+    }
+}
+
+/** The kind of [this] entry. */
+val ScheduleEntryInput.kind: ScheduleKind
+    get() =
+        when (this) {
+            is ScheduleEntryInput.MainStory -> ScheduleKind.MAIN_STORY
+            is ScheduleEntryInput.Event -> ScheduleKind.EVENT
+            is ScheduleEntryInput.TimeAttack -> ScheduleKind.TIME_ATTACK
+            is ScheduleEntryInput.TotalAssault -> ScheduleKind.TOTAL_ASSAULT
+            is ScheduleEntryInput.GrandAssault -> ScheduleKind.GRAND_ASSAULT
+            is ScheduleEntryInput.MultiFloorRaid -> ScheduleKind.MULTI_FLOOR_RAID
+            is ScheduleEntryInput.Pickup -> ScheduleKind.PICKUP
+            is ScheduleEntryInput.Other -> ScheduleKind.OTHER
+        }
+
+/** The Japan base dates (plan 5): a date `YYYY-MM-DD` or null for each kind forecast from the record. */
+data class BaselinesRequest(
+    @field:Schema(format = "date")
+    val timeAttack: String?,
+    @field:Schema(format = "date")
+    val multiFloorRaid: String?,
+    @field:Schema(format = "date")
+    val pickup: String?,
+) : ScheduleJsonBody

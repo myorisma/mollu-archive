@@ -40,6 +40,11 @@ const MESSAGES: Record<ErrorCode, string> = {
   providerOff: '지금은 연결할 수 없는 로그인 방법입니다.',
   adminCannotWithdraw: '관리자 계정은 탈퇴할 수 없습니다.',
   adminIdentity: '관리자로 지정된 로그인 방법은 끊을 수 없습니다.',
+  // The confirmed schedule admin screen's (plan 2026-11-29-future-schedule, section 5). A refused
+  // draft or date shows its fields beside this one.
+  scheduleRejected: '초안에 고칠 곳이 있습니다.',
+  baselinesRejected: '일본 기준일에 고칠 곳이 있습니다.',
+  scheduleNoticeNotFound: '이미 지운 공지입니다.',
 };
 
 function isErrorCode(code: string): code is ErrorCode {

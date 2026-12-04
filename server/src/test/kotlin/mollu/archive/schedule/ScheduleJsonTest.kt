@@ -94,13 +94,85 @@ class ScheduleJsonTest {
     }
 
     @Test
-    fun `kinds without details in this table have no details type`() {
+    fun `every kind has a details type, and the record holds three`() {
+        for (kind in ScheduleKind.entries) {
+            assertEquals(kind, ScheduleJson.kindOf(ScheduleJson.read(kind, sample(kind))))
+        }
         assertEquals(
             setOf(ScheduleKind.PICKUP, ScheduleKind.TIME_ATTACK, ScheduleKind.MULTI_FLOOR_RAID),
-            ScheduleKind.entries.filter { ScheduleJson.detailsType(it) != null }.toSet(),
+            ScheduleJson.RECORDED_KINDS,
         )
-        assertThrows<IllegalArgumentException> { ScheduleJson.read(ScheduleKind.OTHER, "{}") }
         assertEquals(ScheduleKind.MULTI_FLOOR_RAID, ScheduleKind.fromCode("multi_floor_raid"))
         assertNull(ScheduleKind.fromCode("future_kind"))
     }
+
+    @Test
+    fun `the confirmed schedule's kinds read their fields strictly`() {
+        assertEquals(
+            PickupDetails(listOf(1), PickupRunType.RERUN, eventBound = true),
+            ScheduleJson.read(ScheduleKind.PICKUP, """{"studentIds": [1], "runType": "rerun", "eventBound": true}"""),
+        )
+        // eventBound is optional and not written when null, so the record's rows keep their shape.
+        val unbound = ScheduleJson.read(ScheduleKind.PICKUP, """{"studentIds": [1], "runType": "first"}""")
+        assertNull((unbound as PickupDetails).eventBound)
+        assertEquals(
+            EventDetails(10844, EventRunType.RERUN),
+            ScheduleJson.read(ScheduleKind.EVENT, """{"eventId": 10844, "runType": "rerun"}"""),
+        )
+        assertEquals(
+            GrandAssaultDetails("binah", Terrain.STREET, listOf(ArmorType.LIGHT, ArmorType.HEAVY)),
+            ScheduleJson.read(
+                ScheduleKind.GRAND_ASSAULT,
+                """{"bossKey": "binah", "terrain": "street", "armorTypes": ["light", "heavy"]}""",
+            ),
+        )
+        val rejected =
+            listOf(
+                ScheduleKind.MAIN_STORY to """{"volume": 0, "chapter": 1}""",
+                ScheduleKind.MAIN_STORY to """{"volume": 1}""",
+                ScheduleKind.EVENT to """{"eventId": 1, "runType": "later"}""",
+                ScheduleKind.TOTAL_ASSAULT to """{"bossKey": " ", "terrain": "street"}""",
+                ScheduleKind.GRAND_ASSAULT to """{"bossKey": "binah", "terrain": "street", "armorTypes": []}""",
+                ScheduleKind.OTHER to """{"label": "${"가".repeat(41)}"}""",
+                ScheduleKind.PICKUP to """{"studentIds": [1], "runType": "first", "eventBound": "yes"}""",
+            )
+        for ((kind, json) in rejected) {
+            assertThrows<UnreadableDetailsException>(json) { ScheduleJson.read(kind, json) }
+        }
+    }
+
+    private fun sample(kind: ScheduleKind): String =
+        when (kind) {
+            ScheduleKind.MAIN_STORY -> {
+                """{"volume": 9, "chapter": 1}"""
+            }
+
+            ScheduleKind.EVENT -> {
+                """{"eventId": null, "runType": "first"}"""
+            }
+
+            ScheduleKind.TIME_ATTACK -> {
+                """{"timeAttackId": 1, "dungeonType": "escort", "terrain": "indoor", "armorTypes": ["heavy"]}"""
+            }
+
+            ScheduleKind.TOTAL_ASSAULT -> {
+                """{"bossKey": "binah", "terrain": "outdoor"}"""
+            }
+
+            ScheduleKind.GRAND_ASSAULT -> {
+                """{"bossKey": "binah", "terrain": "outdoor", "armorTypes": ["light"]}"""
+            }
+
+            ScheduleKind.MULTI_FLOOR_RAID -> {
+                """{"multiFloorRaidId": 1, "terrain": "street", "armorTypes": ["light"]}"""
+            }
+
+            ScheduleKind.PICKUP -> {
+                """{"studentIds": [1], "runType": "first"}"""
+            }
+
+            ScheduleKind.OTHER -> {
+                """{"label": "출석 이벤트"}"""
+            }
+        }
 }

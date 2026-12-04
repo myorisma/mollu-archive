@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { type ReactNode, useRef } from 'react';
 import { Navigate, useLocation } from 'react-router';
 import { type Account, useAccount, viewerOf } from '../account';
 import {
@@ -101,4 +101,17 @@ export function ComingSoonRoute({ screen }: { screen: ComingSoon }) {
     return <GoHome notice="login" />;
   }
   return <ComingSoonPage label={screen.item.label} line={screen.line} />;
+}
+
+/**
+ * An admin screen (spec 7 "관리"): the admin sees it; anyone else goes home as for an address the
+ * site does not serve, the same as an admin 준비 중 page (ComingSoonRoute), so it reveals nothing.
+ */
+export function AdminRoute({ children }: { children: ReactNode }) {
+  const { account } = useAccount();
+  const viewer = viewerOf(account);
+  if (viewer === 'admin') return children;
+  if (viewer === 'loading') return <p role="status">불러오는 중입니다.</p>;
+  if (account.status === 'visitor' && (account.loggedOut || account.withdrawn)) return <GoHome />;
+  return <GoHome notice="missing" />;
 }

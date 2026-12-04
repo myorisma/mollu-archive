@@ -1,0 +1,300 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { App } from '../App';
+import type { Baselines, ScheduleList, ScheduleNotice, SchedulePreview } from '../api';
+import {
+  clearCsrfCookie,
+  fakeServer,
+  isOff,
+  member,
+  openAt,
+  problem,
+  type Sent,
+  setCsrfCookie,
+} from '../testing/fakeServer';
+
+const URL_1 = 'https://forum.nexon.com/bluearchive/board_view?board=1076&thread=1';
+
+const NOTICE: ScheduleNotice = {
+  sourceUrl: URL_1,
+  noticeDate: '2026-01-01',
+  region: 'kr',
+  savedAt: null,
+  entries: [
+    {
+      kind: 'pickup',
+      startsAt: '2026-01-02T15:00+09:00',
+      endsAt: '2026-01-16T10:59+09:00',
+      afterMaintenance: true,
+      studentIds: [10001],
+      runType: 'rerun',
+      eventBound: null,
+    },
+    {
+      kind: 'total_assault',
+      startsAt: '2026-01-09T11:00+09:00',
+      endsAt: '2026-01-16T03:59+09:00',
+      afterMaintenance: false,
+      bossKey: 'binah',
+      terrain: 'outdoor',
+    },
+  ],
+};
+
+const NAMES = {
+  students: [{ id: 10001, name: '시로코' }],
+  bosses: [{ key: 'binah', name: '비나' }],
+  events: [],
+  multiFloorRaids: [],
+};
+
+const PREVIEW: SchedulePreview = { notice: NOTICE, names: NAMES };
+
+const DRAFT = JSON.stringify({ sourceUrl: URL_1, noticeDate: '2026-01-01', entries: [] });
+
+const EMPTY_LIST: ScheduleList = {
+  notices: [],
+  names: { students: [], bosses: [], events: [], multiFloorRaids: [] },
+  unreadable: 0,
+};
+
+const BASELINES: Baselines = {
+  firstRecordedDay: '2026-03-10',
+  kinds: [
+    { kind: 'time_attack', jpBackfillFrom: null, backfilledCount: 0, ignored: false },
+    { kind: 'multi_floor_raid', jpBackfillFrom: '2026-02-01', backfilledCount: 2, ignored: false },
+    { kind: 'pickup', jpBackfillFrom: '2026-01-20', backfilledCount: 0, ignored: true },
+  ],
+};
+
+type Answer = (request: Sent) => Response | Promise<Response>;
+
+function serve(routes: Record<string, Answer> = {}, list: () => ScheduleList = () => EMPTY_LIST) {
+  return fakeServer({
+    'GET /api/v1/me': () => Response.json(member({ role: 'admin' })),
+    'GET /api/v1/icons': () => problem(404),
+    'GET /api/v1/admin/schedule': () => Response.json(list()),
+    'GET /api/v1/admin/schedule/baselines': () => Response.json(BASELINES),
+    ...routes,
+  });
+}
+
+function draftField(): HTMLTextAreaElement {
+  return screen.getByRole('textbox', { name: '초안(JSON)' }) as HTMLTextAreaElement;
+}
+
+function button(name: string): HTMLElement {
+  return screen.getByRole('button', { name });
+}
+
+beforeEach(() => {
+  openAt('/admin/schedule');
+  setCsrfCookie('schedule-token');
+});
+
+afterEach(() => {
+  cleanup();
+  clearCsrfCookie();
+  vi.unstubAllGlobals();
+  openAt('/');
+});
+
+describe('AdminSchedulePage', () => {
+  it('shows the admin the three parts, with the saved entries and the base dates', async () => {
+    serve();
+    render(<App />);
+
+    expect(await screen.findByRole('heading', { level: 1, name: '확정 일정' })).toBeTruthy();
+    expect(await screen.findByText('저장한 일정이 없습니다.')).toBeTruthy();
+    expect(await screen.findByText('기록 첫날 2026-03-10')).toBeTruthy();
+    const rows = screen
+      .getAllByRole('listitem')
+      .filter((item) => item.className === 'baseline-row');
+    expect(rows).toHaveLength(3);
+    expect(rows[0].textContent).toContain('기록 첫날 2026-03-10 · 메운 일본 항목 0개');
+    expect(rows[1].textContent).toContain('지금 2026-02-01 · 메운 일본 항목 2개');
+    expect(rows[2].textContent).toContain('메운 항목이 없어 기록 첫날을 씁니다');
+  });
+
+  it('saves only the draft the preview showed, as the text it is', async () => {
+    let saved = false;
+    const server = serve(
+      {
+        'POST /api/v1/admin/schedule/preview': () => Response.json(PREVIEW),
+        'PUT /api/v1/admin/schedule': () => {
+          saved = true;
+          return Response.json({ ...PREVIEW, replaced: 3 });
+        },
+      },
+      () =>
+        saved
+          ? {
+              notices: [{ ...NOTICE, savedAt: '2026-01-01T00:00:00Z' }],
+              names: NAMES,
+              unreadable: 0,
+            }
+          : EMPTY_LIST,
+    );
+    render(<App />);
+    await screen.findByRole('heading', { level: 1, name: '확정 일정' });
+
+    expect(isOff(button('미리 보기'))).toBe(true);
+    fireEvent.change(draftField(), { target: { value: DRAFT } });
+    expect(isOff(button('저장'))).toBe(true);
+    fireEvent.click(button('미리 보기'));
+
+    const table = await screen.findByRole('table', { name: /미리 보기/ });
+    const cells = within(table)
+      .getAllByRole('row')
+      .slice(1)
+      .map((row) =>
+        within(row)
+          .getAllByRole('cell')
+          .map((cell) => cell.textContent),
+      );
+    expect(cells).toEqual([
+      ['점검 후 2026년 1월 2일 (금) 15:00 ~ 2026년 1월 16일 (금) 10:59', '픽업', '시로코 · 복각'],
+      ['2026년 1월 9일 (금) 11:00 ~ 2026년 1월 16일 (금) 03:59', '총력전', '비나 · 야외'],
+    ]);
+    expect(within(table).getByText('한국 공지 · 확정')).toBeTruthy();
+    expect(isOff(button('저장'))).toBe(false);
+
+    // An edit after the preview asks for a new one.
+    fireEvent.change(draftField(), { target: { value: `${DRAFT} ` } });
+    expect(isOff(button('저장'))).toBe(true);
+    fireEvent.change(draftField(), { target: { value: DRAFT } });
+    fireEvent.click(button('미리 보기'));
+    await waitFor(() => expect(isOff(button('저장'))).toBe(false));
+
+    fireEvent.click(button('저장'));
+    expect(
+      await screen.findByText('저장했습니다. 이 공지의 항목 3개를 새 항목 2개로 바꿨습니다.'),
+    ).toBeTruthy();
+    const put = server.sent.find((request) => request.method === 'PUT');
+    expect(put?.body).toEqual(JSON.parse(DRAFT));
+    expect(put?.headers.get('X-XSRF-TOKEN')).toBe('schedule-token');
+    expect(draftField().value).toBe('');
+    expect(await screen.findByRole('table', { name: /저장한 공지/ })).toBeTruthy();
+  });
+
+  it('lists every refused field of a draft', async () => {
+    serve({
+      'POST /api/v1/admin/schedule/preview': () =>
+        Response.json(
+          {
+            title: 'Bad Request',
+            status: 400,
+            detail: 'The draft breaks the rules.',
+            code: 'scheduleRejected',
+            errors: [
+              { reason: 'invalidSourceUrl', path: '/sourceUrl' },
+              { reason: 'unknownStudent', path: '/entries/0/studentIds/1' },
+            ],
+          },
+          { status: 400, headers: { 'Content-Type': 'application/problem+json' } },
+        ),
+    });
+    render(<App />);
+    await screen.findByRole('heading', { level: 1, name: '확정 일정' });
+    fireEvent.change(draftField(), { target: { value: DRAFT } });
+    fireEvent.click(button('미리 보기'));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('미리 보지 못했습니다. 초안에 고칠 곳이 있습니다.');
+    expect(
+      within(alert)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([
+      'sourceUrl: 공지 주소가 그 지역의 공식 공지 주소로 시작하지 않습니다.',
+      '항목 1 · studentIds[1]: 없는 학생입니다.',
+    ]);
+    expect(draftField().getAttribute('aria-invalid')).toBe('true');
+    expect(isOff(button('저장'))).toBe(true);
+  });
+
+  it('deletes a notice after asking', async () => {
+    let deleted = false;
+    const server = serve(
+      {
+        [`DELETE /api/v1/admin/schedule?${new URLSearchParams({ sourceUrl: URL_1 })}`]: () => {
+          deleted = true;
+          return new Response(null, { status: 204 });
+        },
+      },
+      () => (deleted ? EMPTY_LIST : { notices: [NOTICE], names: NAMES, unreadable: 0 }),
+    );
+    render(<App />);
+
+    fireEvent.click(await screen.findByRole('button', { name: '이 공지 삭제' }));
+    const dialog = screen.getByRole('dialog', { name: '이 공지의 일정을 지울까요?' });
+    expect(dialog.textContent).toContain('항목 2개가 지워지고 되돌릴 수 없습니다');
+    fireEvent.click(within(dialog).getByRole('button', { name: '지우기' }));
+
+    expect(await screen.findByText('공지 2026-01-01의 항목 2개를 지웠습니다.')).toBeTruthy();
+    expect(await screen.findByText('저장한 일정이 없습니다.')).toBeTruthy();
+    expect(server.requests()).toContain(
+      `DELETE /api/v1/admin/schedule?${new URLSearchParams({ sourceUrl: URL_1 })}`,
+    );
+  });
+
+  it('sends the three base dates with one changed, and clears one', async () => {
+    const server = serve({
+      'PUT /api/v1/admin/schedule/baselines': () => Response.json(BASELINES),
+    });
+    render(<App />);
+    await screen.findByText('기록 첫날 2026-03-10');
+
+    const field = screen.getByLabelText('종합전술시험') as HTMLInputElement;
+    fireEvent.change(field, { target: { value: '2026-01-05' } });
+    fireEvent.click(button('종합전술시험 기준일 저장'));
+    await screen.findByText('저장했습니다.');
+    // The time attack row has nothing to clear.
+    const clears = screen.getAllByRole('button', { name: '비우기' });
+    expect(isOff(clears[0])).toBe(true);
+    fireEvent.click(clears[2]);
+    await screen.findByText('비웠습니다.');
+
+    const puts = server.sent
+      .filter((request) => request.method === 'PUT')
+      .map((request) => request.body);
+    expect(puts).toEqual([
+      { timeAttack: '2026-01-05', multiFloorRaid: '2026-02-01', pickup: '2026-01-20' },
+      { timeAttack: null, multiFloorRaid: '2026-02-01', pickup: null },
+    ]);
+  });
+
+  it('says why a base date was refused', async () => {
+    serve({
+      'PUT /api/v1/admin/schedule/baselines': () =>
+        Response.json(
+          {
+            title: 'Bad Request',
+            status: 400,
+            detail: 'A Japan base date breaks the rules.',
+            code: 'baselinesRejected',
+            errors: [{ reason: 'notBeforeFirstRecordedDay', path: '/timeAttack' }],
+          },
+          { status: 400, headers: { 'Content-Type': 'application/problem+json' } },
+        ),
+    });
+    render(<App />);
+    await screen.findByText('기록 첫날 2026-03-10');
+    fireEvent.change(screen.getByLabelText('종합전술시험'), { target: { value: '2026-03-11' } });
+    fireEvent.click(button('종합전술시험 기준일 저장'));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      '기록 첫날보다 이른 날이어야 합니다.',
+    );
+  });
+
+  it('sends anyone but the admin home, as for an address not served', async () => {
+    fakeServer({
+      'GET /api/v1/me': () => Response.json(member()),
+      'GET /api/v1/icons': () => problem(404),
+    });
+    render(<App />);
+    expect(await screen.findByText('없는 주소라 홈으로 왔어요')).toBeTruthy();
+    expect(window.location.pathname).toBe('/');
+  });
+});
