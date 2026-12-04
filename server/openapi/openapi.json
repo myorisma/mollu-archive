@@ -3669,7 +3669,7 @@
             "type" : "string"
           },
           "endsAt" : {
-            "type" : "string",
+            "type" : [ "string", "null" ],
             "format" : "date-time"
           },
           "startsAt" : {
@@ -3677,7 +3677,7 @@
             "format" : "date-time"
           }
         },
-        "required" : [ "display", "endsAt", "startsAt" ]
+        "required" : [ "display", "startsAt" ]
       },
       "SignUpRequest" : {
         "type" : "object",

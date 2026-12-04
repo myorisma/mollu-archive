@@ -154,10 +154,12 @@ function seoulDay(iso: string): { year: string; month: string; day: string } {
 
 /**
  * A season run's days in Korea's time (direction.md 27 "Season picker"): "2026.06.30 ~ 07.07",
- * the end with its year only when the year changes, "2024.12.31 ~ 2025.01.07".
+ * the end with its year only when the year changes, "2024.12.31 ~ 2025.01.07". A run without an end
+ * yet (null) shows the start only, "2026.06.30 ~".
  */
-export function seasonDates(run: { startsAt: string; endsAt: string }): string {
+export function seasonDates(run: { startsAt: string; endsAt?: string | null }): string {
   const start = seoulDay(run.startsAt);
+  if (!run.endsAt) return `${start.year}.${start.month}.${start.day} ~`;
   const end = seoulDay(run.endsAt);
   const endYear = end.year === start.year ? '' : `${end.year}.`;
   return `${start.year}.${start.month}.${start.day} ~ ${endYear}${end.month}.${end.day}`;

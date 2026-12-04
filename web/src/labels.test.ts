@@ -41,6 +41,7 @@ describe('the labels', () => {
     expect(seasonDates({ startsAt: '2024-12-31T02:00:00Z', endsAt: '2025-01-06T15:00:00Z' })).toBe(
       '2024.12.31 ~ 2025.01.07',
     );
+    expect(seasonDates({ startsAt: '2026-06-29T15:00:00Z', endsAt: null })).toBe('2026.06.30 ~');
     const at = (display: string) => ({
       display,
       startsAt: '2026-06-30T02:00:00Z',
