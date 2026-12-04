@@ -464,9 +464,13 @@ function BaselineRow({
   const [problem, setProblem] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
 
-  useEffect(() => {
+  // A new stored date replaces the field, set while rendering: an effect would also run once
+  // after the first render, in a later task, and wipe a date typed before it.
+  const [stored, setStored] = useState(row.jpBackfillFrom);
+  if (stored !== row.jpBackfillFrom) {
+    setStored(row.jpBackfillFrom);
     setValue(row.jpBackfillFrom ?? '');
-  }, [row.jpBackfillFrom]);
+  }
 
   /** The three dates as stored, with this kind's replaced: the others stay as they are. */
   async function send(date: string | null) {

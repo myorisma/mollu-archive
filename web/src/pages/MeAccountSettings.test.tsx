@@ -79,10 +79,16 @@ async function rowButton(name: string, label: string): Promise<HTMLElement> {
 
 async function settled(): Promise<void> {
   await screen.findByRole('heading', { level: 2, name: '로그인 방법' });
-  // The providers' answer.
-  await waitFor(() =>
-    expect(document.querySelector('.account-row button, .account-off')).toBeTruthy(),
-  );
+  // The providers' answer: every row not linked then has 연결하기 or the off line. A linked row's
+  // 연결 끊기 comes from `me` alone, before that answer, so it is no sign of it.
+  await waitFor(() => {
+    const rows = Array.from(document.querySelectorAll('.account-row'));
+    expect(rows).not.toHaveLength(0);
+    for (const each of rows) {
+      if (each.querySelector('.account-state')?.textContent !== '연결 안 됨') continue;
+      expect(each.querySelector('button, .account-off')).toBeTruthy();
+    }
+  });
 }
 
 describe('내 정보 account settings', () => {
@@ -234,7 +240,9 @@ describe('내 정보 account settings', () => {
     fireEvent.click(await rowButton('Discord', '연결하기'));
     const line = await within(main()).findByRole('alert');
     expect(line.textContent).toBe('지금은 연결할 수 없는 로그인 방법입니다.');
-    expect(document.activeElement).toBe(line);
+    // The line is in the DOM at the commit, but the focus moves in the effect after it: the
+    // failure came in a promise, not an event, so React runs that effect in a later task.
+    await waitFor(() => expect(document.activeElement).toBe(line));
     await within(row('Discord')).findByText('지금은 연결할 수 없습니다.');
   });
 
@@ -506,7 +514,9 @@ describe('내 정보 account settings', () => {
     expect(window.location.pathname).toBe('/');
     expect(within(main()).getByRole('status').textContent).toBe('탈퇴했습니다.');
     expect(screen.queryByText('로그인하면 볼 수 있는 페이지예요')).toBeNull();
-    expect(window.history.state?.usr ?? null).toBeNull();
+    // Home draws the line from the entry at once and takes it off the entry in its effect, a
+    // later task: wait for that.
+    await waitFor(() => expect(window.history.state?.usr ?? null).toBeNull());
     const request = server.sent.find((each) => each.method === 'DELETE');
     expect(request?.headers.get('X-XSRF-TOKEN')).toBe('settings-token');
 
