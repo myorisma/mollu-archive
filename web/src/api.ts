@@ -67,6 +67,14 @@ export type GimmickList = components['schemas']['GimmickListResponse'];
 /** A palette entry: a gimmick of the list, switched-off ones too (spec 8). */
 export type Gimmick = components['schemas']['GimmickResponse'];
 
+// The 미래시 (spec 7, 8 `GET /forecast`; plan section 5).
+export type Forecast = components['schemas']['ForecastResponse'];
+export type ForecastItem = components['schemas']['ForecastItemResponse'];
+export type ForecastPickup = components['schemas']['ForecastPickupResponse'];
+export type ForecastStudent = components['schemas']['ForecastStudentResponse'];
+export type ScheduleKind = ForecastItem['kind'];
+export type DungeonType = components['schemas']['ForecastTimeAttackResponse']['dungeonType'];
+
 export type Me = components['schemas']['MeResponse'];
 export type Provider = components['schemas']['IdentityResponse']['provider'];
 export type SignupStatus = components['schemas']['SignupStatusResponse'];
@@ -231,6 +239,11 @@ export function fetchBosses(signal?: AbortSignal): Promise<BossList> {
 
 export function fetchIcons(signal?: AbortSignal): Promise<Icons> {
   return getJson<Icons>('/api/v1/icons', signal);
+}
+
+/** What is open in Korea now and what comes next, in three groups (spec 8 `GET /forecast`). */
+export function fetchForecast(signal?: AbortSignal): Promise<Forecast> {
+  return getJson<Forecast>('/api/v1/forecast', signal);
 }
 
 /** Seasons, newest first. Filters that are left out are not sent. */

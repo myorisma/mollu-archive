@@ -8274,6 +8274,491 @@ li[data-dnd-dragging] > .drag-handle {
   }
 }
 
+/* Student portrait (direction.md 5.15) ------------------------------------------------------------ */
+
+/*
+ * The shared student portrait: the upper-body picture (200 by 226) on top and the name plate under
+ * it, one box with 8px corners and the faces' 2px --line-strong edge. The card's width is its size;
+ * the picture's height follows its ratio. The fallbacks (the face icon at 62% in a sky wash, then
+ * a head and shoulders in CSS) keep the same box, so a row never moves.
+ */
+.portraits {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: var(--space-3);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.portrait {
+  --portrait-width: 6rem;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: var(--portrait-width);
+}
+
+.portrait-large {
+  --portrait-width: 7rem;
+}
+
+.portrait-small {
+  --portrait-width: 5rem;
+}
+
+.portrait-pic {
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  aspect-ratio: 200 / 226;
+  overflow: hidden;
+  border: 2px solid var(--line-strong);
+  border-bottom: 0;
+  border-radius: var(--radius-m) var(--radius-m) 0 0;
+  background: var(--face-ground);
+}
+
+.portrait-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* No upper-body picture: the face icon, centered on the face ground with a faint sky wash. */
+.portrait-pic.is-face {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--sky) 22%, var(--face-ground)),
+    var(--face-ground)
+  );
+}
+
+.portrait-face {
+  width: 62%;
+  border-radius: 6px;
+}
+
+/* No picture at all: a head and shoulders drawn in --line-strong on the face ground. */
+.portrait-shape {
+  position: absolute;
+  inset: 0;
+}
+
+.portrait-shape::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 24%;
+  width: 34%;
+  aspect-ratio: 1;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: var(--line-strong);
+}
+
+.portrait-shape > span {
+  position: absolute;
+  left: 50%;
+  bottom: -12%;
+  width: 78%;
+  height: 42%;
+  transform: translateX(-50%);
+  border-radius: 50% 50% 0 0;
+  background: var(--line-strong);
+}
+
+/* The name plate: the card's paper foot, with a 3px sky bar on its left like the game's plates.
+   A long name wraps at word breaks and stops at two lines with "…"; the whole name stays in the
+   DOM. Plates of one row stretch to the same height. */
+.portrait-name {
+  position: relative;
+  flex: 1 0 auto;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  box-sizing: border-box;
+  min-height: 1.75rem;
+  overflow: hidden;
+  padding: 0.3125rem 0.375rem 0.3125rem 0.625rem;
+  border: 2px solid var(--line-strong);
+  border-top: 0;
+  border-radius: 0 0 var(--radius-m) var(--radius-m);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1.25;
+  word-break: keep-all;
+  overflow-wrap: normal;
+}
+
+.portrait-name::before {
+  content: "";
+  position: absolute;
+  left: 0.25rem;
+  top: 0.375rem;
+  width: 3px;
+  height: calc(100% - 0.75rem);
+  border-radius: 2px;
+  background: var(--sky);
+}
+
+.portrait-small .portrait-name {
+  min-height: 1.5rem;
+  font-size: var(--size-2xs);
+}
+
+/* 복각: a small dark tag over the picture's top left, after the name in the DOM. White on the
+   navy plate is 12.4:1 in both themes. */
+.portrait-badge {
+  position: absolute;
+  top: 0.25rem;
+  left: 0.25rem;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--slot-empty-ground);
+  color: #ffffff;
+  font-size: var(--size-2xs);
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+/* The 미래시's portraits: 6rem, and 5rem under 48rem. */
+@media (width < 48rem) {
+  .portrait-list {
+    --portrait-width: 5rem;
+  }
+
+  .portrait-list .portrait-name {
+    min-height: 1.5rem;
+    font-size: var(--size-2xs);
+  }
+}
+
+@media (forced-colors: active) {
+  .portrait-name::before,
+  .portrait-shape::before,
+  .portrait-shape > span {
+    background: CanvasText;
+  }
+}
+
+/* 미래시 (direction.md 5.14, mockup B4 가) ------------------------------------------------------- */
+
+.future {
+  max-width: 48rem;
+}
+
+.page .future > h1 {
+  margin-bottom: var(--space-2);
+}
+
+.future-intro {
+  margin: 0 0 var(--space-1);
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.future-status,
+.future-note {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.future-group {
+  margin-top: var(--space-6);
+}
+
+.page .future-group-title {
+  margin: 0 0 var(--space-1);
+}
+
+.future-note {
+  margin-bottom: var(--space-1);
+}
+
+.future-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.future-item {
+  padding-block: var(--space-3);
+}
+
+.future-item + .future-item {
+  border-top: 2px dotted var(--line);
+}
+
+/* A row: the date cell (8rem), the content, the state tag at the right end of its first line,
+   and under the content an event's pickups or a pickup's hint. */
+.future-row {
+  display: grid;
+  grid-template-columns: 8rem minmax(0, 1fr) auto;
+  column-gap: var(--space-4);
+  align-items: start;
+}
+
+.future-date {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+
+.future-date b {
+  display: block;
+  font-weight: 700;
+}
+
+.future-date small {
+  display: block;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.future-head {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+}
+
+.future-state {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+  padding: 2px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.future-state.is-forecast {
+  border-style: dashed;
+  color: var(--ink-muted);
+}
+
+.future-tail {
+  grid-column: 2 / span 2;
+  grid-row: 2;
+  min-width: 0;
+}
+
+/* The kind tag on a line of its own, the name line under it. */
+.future-line > .tag {
+  display: block;
+}
+
+.future-name {
+  display: block;
+  margin-top: 0.125rem;
+  color: var(--ink);
+  font-size: var(--size-md);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.future-boss {
+  margin-right: var(--space-2);
+}
+
+/* Terrain and defense types after the boss: xs --ink-muted, with the site's mask icons. */
+.future-meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 500;
+}
+
+.future-meta .terrain-icon {
+  background-color: var(--ink-muted);
+}
+
+.future-hint {
+  margin: 0.375rem 0 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.future-pending {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+/* An event's pickup: a sub-row indented by --space-4, on a 2px --line-strong rail. */
+.future-sub {
+  margin: 1.25rem 0 0 var(--space-4);
+  padding: 0.125rem 0 0.125rem var(--space-3);
+  border-left: 2px solid var(--line-strong);
+}
+
+.future-sub-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  margin: 0;
+}
+
+.future-with {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.future-sub .portraits {
+  margin-top: 0.375rem;
+}
+
+/* An event's pictures: the banner whole in a box of the ratio 612:288, 28rem wide, and the round
+   picture on its lower left corner, hanging past it. The kind tag starts below the round one. */
+.future-art {
+  position: relative;
+  width: min(28rem, 100%);
+  aspect-ratio: 612 / 288;
+}
+
+.future-art + .future-line {
+  margin-top: 1.25rem;
+}
+
+.future-banner {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* No banner: a rounded card where the banner's card sits, sky to fog, the event name in it. */
+.future-banner-fallback {
+  position: absolute;
+  inset: 21% 2% 2% 5%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--space-3) 0 4.5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: linear-gradient(115deg, color-mix(in srgb, var(--sky) 30%, var(--fog)), var(--fog));
+  color: var(--ink);
+  font-size: var(--size-md);
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+}
+
+.future-banner-fallback > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.future-round {
+  position: absolute;
+  left: -0.625rem;
+  bottom: -0.875rem;
+  width: 5.5rem;
+  height: auto;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.3));
+}
+
+/* No round picture: a sky circle with a 2px paper ring, in the same corner. */
+.future-round-fallback {
+  position: absolute;
+  left: -0.375rem;
+  bottom: -0.5rem;
+  box-sizing: border-box;
+  width: 4rem;
+  height: 4rem;
+  border: 2px solid var(--paper);
+  border-radius: 50%;
+  background: var(--sky);
+}
+
+/* Under 48rem the date cell is one line with the state tag at its right; the content goes below,
+   the banner as wide as the content. A row with no date (the Japan-only students) draws no date
+   line, and its state tag sits at the right of the tag line. */
+@media (width < 48rem) {
+  .future-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: var(--space-1);
+  }
+
+  .future-date {
+    grid-column: 1;
+    grid-row: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--space-2);
+  }
+
+  .future-state {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .future-head {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .future-tail {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+
+  .future-row.no-date > .future-date {
+    display: none;
+  }
+
+  .future-row.no-date > .future-head {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .future-art {
+    width: 100%;
+  }
+
+  .future-round {
+    width: 4.5rem;
+  }
+
+  .future-round-fallback {
+    width: 3.25rem;
+    height: 3.25rem;
+  }
+
+  .future-banner-fallback {
+    padding-left: 3.75rem;
+    font-size: var(--size-sm);
+  }
+}
+
+@media (forced-colors: active) {
+  .future-round-fallback {
+    border-color: CanvasText;
+  }
+}
+
 /*
  * The confirmed schedule admin screen (/admin/schedule; plan 2026-11-29-future-schedule, section
  * 5). A tool for the admin: the site's fields, buttons and notices, a plain table that reads in
