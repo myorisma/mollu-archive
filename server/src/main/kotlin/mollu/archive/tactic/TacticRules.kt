@@ -16,7 +16,7 @@ data class TacticAccess(
 /**
  * Who may read a tactic (spec 3.3, 11.4; plan step 6, section 8). The one place of the rule, in
  * Kotlin for a row already read ([canRead]: the writes' 403 or 404, the fork) and as a jOOQ
- * condition for a query ([readableBy]: the read of one tactic, the likes and bookmarks, step 11's
+ * condition for a query ([readableBy]: the read of one tactic, the likes, step 11's
  * lists). Test 7 holds both to one table.
  *
  * - The author reads their own tactic always, hidden or not.

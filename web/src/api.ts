@@ -42,7 +42,6 @@ export type Visibility = TacticResponse['visibility'];
 export type TacticForkedFrom = components['schemas']['TacticForkedFrom'];
 export type VisibilityResponse = components['schemas']['VisibilityResponse'];
 export type LikeResponse = components['schemas']['LikeResponse'];
-export type BookmarkResponse = components['schemas']['BookmarkResponse'];
 
 // The editor's API (plan step 8, sections 3.2, 3.3 and 4.3 to 4.5).
 export type CreateTacticRequest = components['schemas']['CreateTacticRequest'];
@@ -58,8 +57,6 @@ export type TacticError = components['schemas']['TacticError'];
 export type TacticReason = TacticError['reason'];
 export type TacticList = components['schemas']['TacticListResponse'];
 export type TacticListItem = components['schemas']['TacticListItem'];
-export type TacticListCard = components['schemas']['TacticListCard'];
-export type TacticListMember = components['schemas']['TacticListMember'];
 export type MyTacticList = components['schemas']['MyTacticListResponse'];
 export type MyTacticItem = components['schemas']['MyTacticItem'];
 export type MyTacticPreview = components['schemas']['MyTacticPreview'];
@@ -448,15 +445,15 @@ export function fetchMyTactics(page = 1, signal?: AbortSignal): Promise<MyTactic
 /**
  * One page of 10 public tactics. [query] is the list's query string without "?", in the names of
  * the API, which the screen's address uses too (plan step 11, section 4): page among them. With
- * `bookmarked=true` (a member's only, spec 8) it is the member's bookmarks they may read now.
+ * `liked=true` (a member's only, spec 8) it is the tactics the member liked and may read now.
  *
- * @throws ApiError 400 `invalidPage` or `invalidFilter`, 401 for `bookmarked` without a login.
+ * @throws ApiError 400 `invalidPage` or `invalidFilter`, 401 for `liked` without a login.
  */
 export function fetchPublicTactics(query: string, signal?: AbortSignal): Promise<TacticList> {
   return getJson<TacticList>(`/api/v1/tactics${query ? `?${query}` : ''}`, signal);
 }
 
-// Sharing, forks, likes and bookmarks (plan step 11, sections 3 and 6). None of them changes the
+// Sharing, forks and likes (plan step 11, sections 3 and 6). None of them changes the
 // revision, so the editor sends its share outside the write queue.
 
 /**
@@ -491,7 +488,7 @@ export function forkTactic(publicId: string): Promise<CreateTacticResponse> {
 
 /**
  * Likes the tactic ([liked]) or takes the like back; either holds also when it did already. The
- * answer has the count after it.
+ * answer has the count after it. A like also keeps the tactic in the member's liked list (spec 8).
  *
  * @throws ApiError 401, 404 for a tactic the member may not read.
  */
@@ -499,18 +496,6 @@ export function setLike(publicId: string, liked: boolean): Promise<LikeResponse>
   return sendJson<LikeResponse>(
     liked ? 'PUT' : 'DELETE',
     `/api/v1/tactics/${encodeURIComponent(publicId)}/like`,
-  );
-}
-
-/**
- * Bookmarks the tactic ([bookmarked]) or takes the bookmark back.
- *
- * @throws ApiError 401, 404 for a tactic the member may not read.
- */
-export function setBookmark(publicId: string, bookmarked: boolean): Promise<BookmarkResponse> {
-  return sendJson<BookmarkResponse>(
-    bookmarked ? 'PUT' : 'DELETE',
-    `/api/v1/tactics/${encodeURIComponent(publicId)}/bookmark`,
   );
 }
 

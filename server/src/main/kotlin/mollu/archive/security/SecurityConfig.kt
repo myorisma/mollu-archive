@@ -104,7 +104,7 @@ class SecurityConfig {
                 // Tactics (plan step 6, section 7). Reading one is open: the service applies the
                 // read rule. The author check of the writes is the service's too.
                 // The public list (plan step 11, section 4): public, not hidden tactics only. Its
-                // bookmark filter (`bookmarked=true`, spec 8) is a member's: the controller answers
+                // liked filter (`liked=true`, spec 8) is a member's: the controller answers
                 // a visitor 401 itself.
                 authorize(HttpMethod.GET, "/api/v1/tactics", permitAll)
                 authorize(HttpMethod.GET, "/api/v1/tactics/*/edit", hasRole(MEMBER))
@@ -115,13 +115,11 @@ class SecurityConfig {
                 // The author changes who may read it (plan step 11, section 3).
                 authorize(HttpMethod.PATCH, "/api/v1/tactics/*/visibility", hasRole(MEMBER))
                 authorize(HttpMethod.DELETE, "/api/v1/tactics/*", hasRole(MEMBER))
-                // Fork, like and bookmark (plan step 11, section 6): members, on a tactic they may
-                // read (the service's check).
+                // Fork and like (plan step 11, section 6): members, on a tactic they may read (the
+                // service's check). The bookmark paths are gone with bookmarks (spec 14 item 74).
                 authorize(HttpMethod.POST, "/api/v1/tactics/*/fork", hasRole(MEMBER))
                 authorize(HttpMethod.PUT, "/api/v1/tactics/*/like", hasRole(MEMBER))
                 authorize(HttpMethod.DELETE, "/api/v1/tactics/*/like", hasRole(MEMBER))
-                authorize(HttpMethod.PUT, "/api/v1/tactics/*/bookmark", hasRole(MEMBER))
-                authorize(HttpMethod.DELETE, "/api/v1/tactics/*/bookmark", hasRole(MEMBER))
                 authorize("/api/v1/admin/**", hasRole(ADMIN))
                 authorize("/api/**", denyAll)
                 // springdoc closes the document in production (404).

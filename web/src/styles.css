@@ -3915,7 +3915,7 @@ a.primary-button:hover {
   font-weight: 700;
 }
 
-/* The like and the bookmark: the secondary button's size with a 16px picture, pressed as a picked
+/* The like: the secondary button's size with a 16px picture, pressed as a picked
    chip (2px --ink, --mist), the picture then filled. */
 .react-button {
   display: inline-flex;
@@ -6400,8 +6400,8 @@ a.primary-button:hover {
   box-shadow: inset 0 -3px 0 var(--ink);
 }
 
-/* The list's "북마크만 보기": one cell of the segmented look, a button that turns on and off. */
-.bookmark-toggle {
+/* The list's "좋아요한 택틱": one cell of the segmented look, a button that turns on and off. */
+.liked-toggle {
   border: none;
   font: inherit;
   font-size: var(--size-xs);
@@ -6409,7 +6409,7 @@ a.primary-button:hover {
   letter-spacing: var(--tracking-text);
 }
 
-.bookmark-toggle:focus-visible {
+.liked-toggle:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
@@ -6907,7 +6907,7 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 /*
- * Step 11's list and bookmarks (direction.md 5.5 "요약 카드", 5.9). They take the page's whole
+ * Step 11's list (direction.md 5.5 "요약 카드", 5.9). They take the page's whole
  * frame (64rem), not the text column.
  */
 .page > .list-page {
@@ -6936,116 +6936,6 @@ li[data-dnd-dragging] > .drag-handle {
   margin-top: var(--space-3);
 }
 
-/* The bookmark filter's summary cards: two a row, one below 48rem, 12px apart (5.9). */
-.summary-list {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-  margin: var(--space-3) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-@media (width < 48rem) {
-  .summary-list {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-/* 1px --line, 8px round, 16px inside, 8px between the lines (5.5). */
-.summary-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  min-width: 0;
-  padding: var(--space-4);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-m);
-  background: var(--paper);
-  overflow-wrap: anywhere;
-}
-
-.summary-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-/* (0,2,0) beats .page h2. */
-.page .summary-title {
-  margin: 0;
-  font-size: var(--size-md);
-  line-height: 1.35;
-}
-
-.summary-title-link {
-  color: var(--ink);
-}
-
-/* The heart's 16px and the count, not a button (likes are pressed on the read screen). */
-.summary-likes {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 4px;
-  min-height: 1.5rem;
-  color: var(--ink-muted);
-  font-size: var(--size-xs);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.summary-meta,
-.summary-nopreview {
-  margin: 0;
-  color: var(--ink-muted);
-  font-size: var(--size-xs);
-  line-height: 1.6;
-}
-
-.summary-person {
-  color: var(--ink);
-  font-weight: 700;
-}
-
-.page .summary-members {
-  margin: 0;
-}
-
-/* The first card under a 2px dotted line, as the read screen draws it, not pressed. */
-.summary-step {
-  margin-top: var(--space-1);
-  padding-top: var(--space-3);
-  border-top: 2px dotted var(--line);
-}
-
-.summary-step .step-list {
-  margin: 0;
-}
-
-.summary-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-  margin-top: var(--space-1);
-}
-
-.summary-status {
-  color: var(--ink-muted);
-  font-size: var(--size-xs);
-}
-
-/* A press that failed: the inline error's rose Bold (5.4, 5.10). */
-.summary-failure {
-  flex-basis: 100%;
-  margin: 0;
-  color: var(--error);
-  font-size: var(--size-xs);
-  font-weight: 700;
-}
-
 /* The count and the order under the panel (5.9). */
 .list-bar {
   display: flex;
@@ -7068,7 +6958,7 @@ li[data-dnd-dragging] > .drag-handle {
   margin-top: var(--space-3);
 }
 
-/* No result, and no bookmark yet: the 2px dotted box of my tactics' empty list (5.8, 5.9). */
+/* No result, and no liked tactic yet: the 2px dotted box of my tactics' empty list (5.8, 5.9). */
 .list-empty {
   margin-top: var(--space-3);
   padding: var(--space-6) var(--space-4);

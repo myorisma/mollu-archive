@@ -1,10 +1,10 @@
-// Test support for the unit tests: items of the public list and the bookmarks, as the server
+// Test support for the unit tests: items of the public list and its liked filter, as the server
 // answers them (plan step 11, sections 4 and 6.3). Nothing outside *.test.* files imports it.
 import type { TacticList, TacticListItem } from '../api';
 
 /**
- * A public tactic with a first party of two (one borrowed) and a first card: the My tactics card's
- * fields (spec 8, 2026-12-05) and the summary card's, which the bookmark filter still draws.
+ * A public tactic with a party 1 of two (one borrowed): the My tactics card's fields (spec 8,
+ * 2026-12-05).
  */
 export function listItem(changes: Partial<TacticListItem> = {}): TacticListItem {
   return {
@@ -33,20 +33,10 @@ export function listItem(changes: Partial<TacticListItem> = {}): TacticListItem 
       ],
       startSkills: [20001],
     },
-    members: [
-      { slot: 'special1', studentId: 20001, assist: false },
-      { slot: 'striker1', studentId: 10001, assist: true },
-    ],
-    firstCard: {
-      timing: { type: 'cost', value: 6.5 },
-      blocks: [{ type: 'ex', id: 'b1', studentId: 10001, target: { kind: 'boss' } }],
-    },
     students: [
       { id: 10001, name: '학생10001', imageUrl: null, attackType: 'explosion' },
       { id: 20001, name: '학생20001', imageUrl: null, attackType: 'explosion' },
     ],
-    gimmicks: [],
-    exTags: [],
     ...changes,
   };
 }

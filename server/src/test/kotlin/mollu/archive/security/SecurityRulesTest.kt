@@ -170,8 +170,6 @@ class SecurityRulesTest {
                 HttpMethod.POST to "/api/v1/tactics/x/fork",
                 HttpMethod.PUT to "/api/v1/tactics/x/like",
                 HttpMethod.DELETE to "/api/v1/tactics/x/like",
-                HttpMethod.PUT to "/api/v1/tactics/x/bookmark",
-                HttpMethod.DELETE to "/api/v1/tactics/x/bookmark",
             )
         for ((method, path) in writes) {
             mockMvc
@@ -191,15 +189,13 @@ class SecurityRulesTest {
     }
 
     @Test
-    fun `fork, like and bookmark are opened for their methods only, and a member reaches the service`() {
+    fun `fork and like are opened for their methods only, and a member reaches the service`() {
         val member = user("1").roles(SecurityConfig.MEMBER)
         val opened =
             listOf(
                 HttpMethod.POST to "/api/v1/tactics/x/fork",
                 HttpMethod.PUT to "/api/v1/tactics/x/like",
                 HttpMethod.DELETE to "/api/v1/tactics/x/like",
-                HttpMethod.PUT to "/api/v1/tactics/x/bookmark",
-                HttpMethod.DELETE to "/api/v1/tactics/x/bookmark",
             )
         for ((method, path) in opened) {
             // Past the filters: the tactic API's own 404 (a public ID of another form, no query).
@@ -214,8 +210,6 @@ class SecurityRulesTest {
                 HttpMethod.PUT to "/api/v1/tactics/x/fork",
                 HttpMethod.GET to "/api/v1/tactics/x/like",
                 HttpMethod.POST to "/api/v1/tactics/x/like",
-                HttpMethod.GET to "/api/v1/tactics/x/bookmark",
-                HttpMethod.PATCH to "/api/v1/tactics/x/bookmark",
                 HttpMethod.PUT to "/api/v1/tactics/x/like/y",
                 HttpMethod.POST to "/api/v1/tactics/fork",
             )
@@ -228,15 +222,26 @@ class SecurityRulesTest {
     }
 
     @Test
-    fun `the old bookmarks path is closed, and the list's bookmark filter is a member's`() {
+    fun `the old bookmark paths are closed, and the list's liked filter is a member's`() {
         val member = user("1").roles(SecurityConfig.MEMBER)
         // Removed (spec 8, 2026-12-04): closed as any path without a rule.
         mockMvc.get("/api/v1/me/bookmarks").andExpect { problem(401, SecurityProblems.UNAUTHENTICATED) }
         mockMvc.get("/api/v1/me/bookmarks") { with(member) }.andExpect { problem(403, SecurityProblems.FORBIDDEN) }
+        // Removed with bookmarks (spec 14 item 74, 2026-12-05): the same.
+        for (method in listOf(HttpMethod.PUT, HttpMethod.DELETE)) {
+            mockMvc
+                .perform(request(method, "/api/v1/tactics/x/bookmark").with(mockMvc.withCsrf()))
+                .andExpect(status().isUnauthorized)
+                .andExpect(jsonPath("$.code").value(SecurityProblems.UNAUTHENTICATED))
+            mockMvc
+                .perform(request(method, "/api/v1/tactics/x/bookmark").with(member).with(mockMvc.withCsrf()))
+                .andExpect(status().isForbidden)
+                .andExpect(jsonPath("$.code").value(SecurityProblems.FORBIDDEN))
+        }
         // The filter passes the security filters for anyone; the list itself answers a visitor 401.
-        mockMvc.get("/api/v1/tactics?bookmarked=true").andExpect { problem(401, SecurityProblems.UNAUTHENTICATED) }
+        mockMvc.get("/api/v1/tactics?liked=true").andExpect { problem(401, SecurityProblems.UNAUTHENTICATED) }
         mockMvc
-            .get("/api/v1/tactics?bookmarked=true&page=0") { with(member) }
+            .get("/api/v1/tactics?liked=true&page=0") { with(member) }
             .andExpect { problem(400, "invalidPage") }
     }
 

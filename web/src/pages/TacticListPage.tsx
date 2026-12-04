@@ -9,8 +9,6 @@ import {
   type Student,
   type TacticList,
 } from '../api';
-import { useLoginPopup } from '../components/LoginPopup';
-import { BookmarkCard } from '../components/list/BookmarkCard';
 import {
   ClearButton,
   type FilterChange,
@@ -30,12 +28,11 @@ import {
   type ListFilter,
   type ListSort,
   listQuery,
-  onlyBookmarked,
+  onlyLiked,
   parseFilter,
   SORT_LABELS,
 } from '../tactic/listFilter';
 import { TacticNames } from '../tactic/names';
-import { loginText } from '../tactic/reactions';
 import { useArrivalFocus } from '../useArrivalFocus';
 
 const SITE = '몰루 아카이브';
@@ -92,13 +89,11 @@ export function TacticListPage() {
   const page = asked ?? 1;
   const { account, setSessionEnded } = useAccount();
   const member = account.status === 'member';
-  const openLogin = useLoginPopup();
   const applied = useMemo(() => parseFilter(location.search, member), [location.search, member]);
   const query = listQuery(location.search, page, member);
-  // A link with the bookmark filter waits for the account: a member's list, not the public one first.
+  // A link with the liked filter waits for the account: a member's list, not the public one first.
   const waitAccount =
-    account.status === 'loading' &&
-    new URLSearchParams(location.search).get('bookmarked') === 'true';
+    account.status === 'loading' && new URLSearchParams(location.search).get('liked') === 'true';
   const narrow = useNarrow();
   const heading = useRef<HTMLHeadingElement>(null);
   useArrivalFocus(heading);
@@ -184,7 +179,7 @@ export function TacticListPage() {
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
-        // The bookmark filter of a session that ended: a guest now, whose list is the public one.
+        // The liked filter of a session that ended: a guest now, whose list is the public one.
         if (error instanceof ApiError && error.status === 401) setSessionEnded();
         else setAnswer({ query, status: 'failed', error });
       });
@@ -299,10 +294,10 @@ export function TacticListPage() {
       {list &&
         (list.totalCount === 0 ? (
           <div className="list-empty">
-            {onlyBookmarked(applied) ? (
+            {onlyLiked(applied) ? (
               <>
-                <p className="list-empty-title">아직 북마크한 택틱이 없습니다.</p>
-                <p className="list-empty-hint">읽기 화면의 "북마크"를 누르면 여기에 모입니다.</p>
+                <p className="list-empty-title">아직 좋아요한 택틱이 없습니다.</p>
+                <p className="list-empty-hint">읽기 화면의 "좋아요"를 누르면 여기에 모입니다.</p>
               </>
             ) : hasConditions(applied) ? (
               <>
@@ -320,31 +315,18 @@ export function TacticListPage() {
           </div>
         ) : (
           <>
-            {/* The My tactics card with the like mark (5.9); the bookmark filter keeps the summary
-                card (5.5) until its own change. */}
+            {/* The My tactics card with the like mark (5.9). The liked filter draws the same card,
+                with no remove button: unliking is done on the read screen, and the card leaves the
+                filter at the next fetch (spec 14 item 74). */}
             <ul
-              className={applied.bookmarked ? 'summary-list' : 'mine-list board-list'}
+              className="mine-list board-list"
               // biome-ignore lint/a11y/noRedundantRoles: WebKit drops the list role without it
               role="list"
               aria-busy={current === null || undefined}
             >
-              {list.items.map((item) =>
-                applied.bookmarked ? (
-                  <BookmarkCard
-                    key={item.publicId}
-                    item={item}
-                    onSessionEnded={(button) => {
-                      openLogin({
-                        hint: loginText('bookmark', true),
-                        returnFocus: { current: button },
-                      });
-                      setSessionEnded();
-                    }}
-                  />
-                ) : (
-                  <MyTacticCard key={item.publicId} item={item} likes={item.likeCount} />
-                ),
-              )}
+              {list.items.map((item) => (
+                <MyTacticCard key={item.publicId} item={item} likes={item.likeCount} />
+              ))}
             </ul>
             {list.totalPages > 1 && (
               <Pager

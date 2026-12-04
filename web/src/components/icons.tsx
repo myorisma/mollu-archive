@@ -1,5 +1,5 @@
 // The small line pictures before the words of a tool button (14px) and of the read screen's like
-// and bookmark (16px, filled when on), in the text's color (direction.md 5.8 "Tool buttons", 5.10).
+// (16px, filled when on), in the text's color (direction.md 5.8 "Tool buttons", 5.10).
 
 const LINE = {
   fill: 'none',
@@ -68,15 +68,6 @@ export function CopyIcon() {
   return (
     <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" className="tool-icon">
       <path d="M5.5 5.5h7v8h-7z M3.5 10.5v-8h7" {...LINE} />
-    </svg>
-  );
-}
-
-/** The bookmark, filled when [on]. */
-export function BookmarkIcon({ on }: { on: boolean }) {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" className="react-icon">
-      <path d="M4 2.5h8v11L8 10.5l-4 3Z" {...LINE} fill={on ? 'currentColor' : 'none'} />
     </svg>
   );
 }

@@ -22,7 +22,6 @@ import { tacticResponse } from '../testing/tacticFixtures';
 const ID = 'e2eReadExample00000001';
 const TACTIC = `GET /api/v1/tactics/${ID}`;
 const LIKE = `/api/v1/tactics/${ID}/like`;
-const BOOKMARK = `/api/v1/tactics/${ID}/bookmark`;
 const FORK = `POST /api/v1/tactics/${ID}/fork`;
 const VIDEO = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=1m5s';
 
@@ -62,7 +61,7 @@ const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const likeButton = () => screen.getByRole('button', { name: /^좋아요, / });
 
 describe('the read screen’s button row', () => {
-  it('has the fork, the bookmark, the like with its count and the popup, in that order', async () => {
+  it('has the fork, the like with its count and the popup, in that order, and no bookmark', async () => {
     await openRead({ likeCount: 128, liked: true });
 
     const row = document.querySelector('.read-actions-row') as HTMLElement;
@@ -70,9 +69,10 @@ describe('the read screen’s button row', () => {
       within(row)
         .getAllByRole('button')
         .map((each) => each.getAttribute('aria-label') ?? each.textContent),
-    ).toEqual(['복제해서 쓰기', '북마크', '좋아요, 128 개', '팝업 창으로 보기 (새 창에서 열림)']);
+    ).toEqual(['복제해서 쓰기', '좋아요, 128 개', '팝업 창으로 보기 (새 창에서 열림)']);
     expect(button('복제해서 쓰기').className).toBe('primary-button');
-    expect(button('북마크').getAttribute('aria-pressed')).toBe('false');
+    // Bookmarks were merged into likes (5.10, 2026-12-05).
+    expect(screen.queryByRole('button', { name: /북마크/ })).toBeNull();
     expect(likeButton().getAttribute('aria-pressed')).toBe('true');
     // After the facts, before the party tabs.
     const actions = document.querySelector('.read-actions') as HTMLElement;
@@ -119,11 +119,14 @@ describe('the read screen’s button row', () => {
   });
 
   it('goes back and says why when the like fails, until the next press', async () => {
+    let presses = 0;
     await openRead(
       { likeCount: 4 },
       {
-        [`PUT ${LIKE}`]: () => problem(404, 'tacticNotFound'),
-        [`PUT ${BOOKMARK}`]: () => Response.json({ bookmarked: true }),
+        [`PUT ${LIKE}`]: () =>
+          ++presses === 1
+            ? problem(404, 'tacticNotFound')
+            : Response.json({ liked: true, likeCount: 5 }),
       },
     );
 
@@ -134,10 +137,10 @@ describe('the read screen’s button row', () => {
     expect(likeButton().getAttribute('aria-pressed')).toBe('false');
     expect(likeButton().getAttribute('aria-label')).toBe('좋아요, 4 개');
 
-    fireEvent.click(button('북마크'));
+    fireEvent.click(likeButton());
     expect(screen.queryByRole('alert')).toBeNull();
     await act(() => settle());
-    expect(button('북마크').getAttribute('aria-pressed')).toBe('true');
+    expect(likeButton().getAttribute('aria-pressed')).toBe('true');
   });
 
   it.each([
@@ -149,32 +152,28 @@ describe('the read screen’s button row', () => {
       () => new Response('', { status: 502 }),
       '요청을 처리하지 못했습니다. 잠시 뒤 다시 시도해 주세요. (HTTP 502)',
     ],
-  ])('says a failed bookmark in the common sentence (%#)', async (answer, text) => {
-    await openRead(
-      {},
-      { [`PUT ${BOOKMARK}`]: answer, 'GET /api/v1/signup': () => Response.json({}) },
-    );
+  ])('says a failed like in the common sentence (%#)', async (answer, text) => {
+    await openRead({}, { [`PUT ${LIKE}`]: answer, 'GET /api/v1/signup': () => Response.json({}) });
 
-    fireEvent.click(button('북마크'));
-    expect(button('북마크').getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(likeButton());
+    expect(likeButton().getAttribute('aria-pressed')).toBe('true');
     expect((await screen.findByRole('alert')).textContent).toBe(text);
-    expect(button('북마크').getAttribute('aria-pressed')).toBe('false');
+    expect(likeButton().getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('says a bookmark that got no answer', async () => {
-    // No route for the bookmark: the fake fails it as a network error would.
+  it('says a like that got no answer', async () => {
+    // No route for the like: the fake fails it as a network error would.
     await openRead();
 
-    fireEvent.click(button('북마크'));
+    fireEvent.click(likeButton());
     expect((await screen.findByRole('alert')).textContent).toBe(
       '서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.',
     );
-    expect(button('북마크').getAttribute('aria-pressed')).toBe('false');
+    expect(likeButton().getAttribute('aria-pressed')).toBe('false');
   });
 
   it.each([
     ['좋아요', '로그인하면 좋아요를 누를 수 있습니다.'],
-    ['북마크', '로그인하면 북마크할 수 있습니다.'],
     ['복제해서 쓰기', '로그인하면 복제해서 쓸 수 있습니다.'],
   ])('opens the login popup for a visitor who presses %s', async (name, text) => {
     const { server } = await openRead({}, {}, notLoggedIn);

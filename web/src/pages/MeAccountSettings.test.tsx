@@ -493,7 +493,7 @@ describe('내 정보 account settings', () => {
         .map((item) => item.textContent),
     ).toEqual([
       '내가 쓴 택틱 모두(비공개·링크 공유·공개, 임시저장본 포함)',
-      '내 좋아요와 북마크',
+      '내 좋아요',
       '연결한 로그인 방법과 패스키',
     ]);
     const leave = within(dialog).getByRole('button', { name: '탈퇴하기' });

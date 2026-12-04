@@ -1,11 +1,12 @@
 import { ApiError, type LikeResponse } from '../api';
 import { errorMessage } from '../errorMessages';
 
-// The read screen's button row (direction.md 5.10 "읽기 화면 버튼 줄"): the like and the bookmark
-// change at the press, before the answer, and go back when the server says no.
+// The read screen's button row (direction.md 5.10 "읽기 화면 버튼 줄"): the like changes at the
+// press, before the answer, and goes back when the server says no. It also keeps the tactic in the
+// member's liked list (the list's "좋아요한 택틱", 5.9; bookmarks were merged into likes).
 
-/** What the row shows of the viewer's like and bookmark. */
-export type Reactions = { liked: boolean; likeCount: number; bookmarked: boolean };
+/** What the row shows of the viewer's like. */
+export type Reactions = { liked: boolean; likeCount: number };
 
 /** The like as it is the moment it is pressed: the other way, the count one more or one less. */
 export function pressLike(now: Reactions): Reactions {
@@ -16,23 +17,14 @@ export function pressLike(now: Reactions): Reactions {
   };
 }
 
-export function pressBookmark(now: Reactions): Reactions {
-  return { ...now, bookmarked: !now.bookmarked };
-}
-
 /** The server's answer: its count, not the one counted at the press (5.10). */
 export function likeAnswered(now: Reactions, answer: LikeResponse): Reactions {
   return { ...now, liked: answer.liked, likeCount: answer.likeCount };
 }
 
-/** The like as it was before the press, after a failure; the bookmark is left as it is. */
+/** The like as it was before the press, after a failure. */
 export function likeReverted(now: Reactions, before: Reactions): Reactions {
   return { ...now, liked: before.liked, likeCount: before.likeCount };
-}
-
-/** The bookmark as it was before the press; the like is left as it is. */
-export function bookmarkReverted(now: Reactions, before: Reactions): Reactions {
-  return { ...now, bookmarked: before.bookmarked };
 }
 
 /** The 404's sentence: the tactic went away, or out of the viewer's reach, after it was opened. */
@@ -49,11 +41,11 @@ export type Failure =
   | { kind: 'line'; text: string; hidden?: true };
 
 /**
- * The failure of a like, a bookmark or a fork (direction.md 5.10): 401 is the login window, 404 the
+ * The failure of a like or a fork (direction.md 5.10): 401 is the login window, 404 the
  * row's own sentence, the fork's 403 `tacticHidden` the hidden one, and anything else (another 403
  * such as `csrf`, no answer, 5xx) the common sentence of the error list.
  */
-export function failureOf(error: unknown, press: 'like' | 'bookmark' | 'fork'): Failure {
+export function failureOf(error: unknown, press: 'like' | 'fork'): Failure {
   if (error instanceof ApiError) {
     if (error.status === 401) return { kind: 'login' };
     if (error.status === 404) return { kind: 'line', text: GONE };
@@ -67,7 +59,6 @@ export function failureOf(error: unknown, press: 'like' | 'bookmark' | 'fork'): 
 /** What the login window says logging in gives, by the button pressed (5.10). */
 export const LOGIN_FOR = {
   like: '좋아요를 누를 수 있습니다.',
-  bookmark: '북마크할 수 있습니다.',
   fork: '복제해서 쓸 수 있습니다.',
 } as const;
 

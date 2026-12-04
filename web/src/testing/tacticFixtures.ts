@@ -86,7 +86,6 @@ export function tacticResponse(changes: Partial<TacticResponse> = {}): TacticRes
     forkedFrom: null,
     likeCount: 0,
     liked: false,
-    bookmarked: false,
     tactic: {
       title: '시험 택틱',
       description: '',

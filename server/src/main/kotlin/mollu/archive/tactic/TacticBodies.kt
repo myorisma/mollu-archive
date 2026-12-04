@@ -123,12 +123,10 @@ data class TacticResponse(
      * and title only when the viewer may follow it (plan step 11, section 6.2).
      */
     val forkedFrom: TacticForkedFrom?,
-    /** Counted when read (plan step 11, section 6.3). The bookmarks are not counted for anyone. */
+    /** Counted when read (plan step 11, section 6.3). */
     val likeCount: Int,
     /** The viewer likes it. Always false for a visitor. */
     val liked: Boolean,
-    /** The viewer bookmarked it. Always false for a visitor. */
-    val bookmarked: Boolean,
     val tactic: TacticContent,
     /** The gimmicks the document points at, switched off ones included. */
     val gimmicks: List<TacticGimmick>,
@@ -168,11 +166,6 @@ data class TacticForkedFrom(
 data class LikeResponse(
     val liked: Boolean,
     val likeCount: Int,
-) : TacticJsonBody
-
-/** `PUT` and `DELETE /tactics/{publicId}/bookmark`. No count: bookmarks are not shown (decision 4). */
-data class BookmarkResponse(
-    val bookmarked: Boolean,
 ) : TacticJsonBody
 
 /** `GET /tactics/{publicId}/edit`, for the author: revision, content and draft from one row. */

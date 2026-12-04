@@ -1061,9 +1061,9 @@
             "minimum" : 1
           }
         }, {
-          "description" : "Members only. `true`: the member's bookmarks they may read now (link-shared and their own private ones included) instead of the public tactics; the other filters and the sort still apply, and a tactic never public comes last under `recent`.",
+          "description" : "Members only. `true`: the tactics the member liked and may read now (link-shared and their own private ones included) instead of the public tactics; the other filters and the sort still apply, and a tactic never public comes last under `recent`.",
           "in" : "query",
-          "name" : "bookmarked",
+          "name" : "liked",
           "schema" : {
             "type" : "boolean",
             "default" : false
@@ -1078,7 +1078,7 @@
                 }
               }
             },
-            "description" : "One page of 10 public tactics (or, with `bookmarked=true`, bookmarked ones) that match every filter given."
+            "description" : "One page of 10 public tactics (or, with `liked=true`, liked ones) that match every filter given."
           },
           "400" : {
             "content" : {
@@ -1098,7 +1098,7 @@
                 }
               }
             },
-            "description" : "`code`: `unauthenticated`. `bookmarked=true` without a member login."
+            "description" : "`code`: `unauthenticated`. `liked=true` without a member login."
           }
         },
         "tags" : [ "tactic-list-controller" ]
@@ -1322,116 +1322,6 @@
               }
             },
             "description" : "`code`: `revisionConflict`, with `currentRevision` when it is known. Read the tactic again."
-          }
-        },
-        "tags" : [ "tactic-controller" ]
-      }
-    },
-    "/api/v1/tactics/{publicId}/bookmark" : {
-      "delete" : {
-        "operationId" : "unbookmarkTactic",
-        "parameters" : [ {
-          "in" : "path",
-          "name" : "publicId",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/BookmarkResponse"
-                }
-              }
-            },
-            "description" : "The member's bookmark is gone, also when there was none."
-          },
-          "401" : {
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description" : "`code`: `unauthenticated`. Not logged in as a member."
-          },
-          "403" : {
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description" : "`code`: `csrf`."
-          },
-          "404" : {
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/TacticProblem"
-                }
-              }
-            },
-            "description" : "`code`: `tacticNotFound`. No such tactic, or one the viewer may not read."
-          }
-        },
-        "tags" : [ "tactic-controller" ]
-      },
-      "put" : {
-        "operationId" : "bookmarkTactic",
-        "parameters" : [ {
-          "in" : "path",
-          "name" : "publicId",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/BookmarkResponse"
-                }
-              }
-            },
-            "description" : "The member bookmarked it, also when they did already (the first time is kept)."
-          },
-          "401" : {
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description" : "`code`: `unauthenticated`. Not logged in as a member."
-          },
-          "403" : {
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description" : "`code`: `csrf`."
-          },
-          "404" : {
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/TacticProblem"
-                }
-              }
-            },
-            "description" : "`code`: `tacticNotFound`. No such tactic, or one the viewer may not read."
           }
         },
         "tags" : [ "tactic-controller" ]
@@ -1944,15 +1834,6 @@
         }, {
           "$ref" : "#/components/schemas/GimmickBlock"
         } ]
-      },
-      "BookmarkResponse" : {
-        "type" : "object",
-        "properties" : {
-          "bookmarked" : {
-            "type" : "boolean"
-          }
-        },
-        "required" : [ "bookmarked" ]
       },
       "BossListResponse" : {
         "type" : "object",
@@ -4088,21 +3969,6 @@
         },
         "required" : [ "arrowBefore", "id", "name", "playerAction" ]
       },
-      "TacticListCard" : {
-        "type" : "object",
-        "properties" : {
-          "blocks" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/Block"
-            }
-          },
-          "timing" : {
-            "$ref" : "#/components/schemas/Timing"
-          }
-        },
-        "required" : [ "blocks", "timing" ]
-      },
       "TacticListItem" : {
         "type" : "object",
         "properties" : {
@@ -4124,34 +3990,9 @@
             "type" : "string",
             "enum" : [ "normal", "hard", "very_hard", "hardcore", "extreme", "insane", "torment", "lunatic" ]
           },
-          "exTags" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/StudentExTag"
-            }
-          },
-          "firstCard" : {
-            "oneOf" : [ {
-              "$ref" : "#/components/schemas/TacticListCard"
-            }, {
-              "type" : "null"
-            } ]
-          },
-          "gimmicks" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/TacticGimmick"
-            }
-          },
           "likeCount" : {
             "type" : "integer",
             "format" : "int32"
-          },
-          "members" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/TacticListMember"
-            }
           },
           "partyCount" : {
             "type" : "integer",
@@ -4184,24 +4025,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "armorType", "author", "boss", "content", "difficulty", "exTags", "gimmicks", "likeCount", "members", "partyCount", "preview", "publicId", "students", "terrain", "title" ]
-      },
-      "TacticListMember" : {
-        "type" : "object",
-        "properties" : {
-          "assist" : {
-            "type" : "boolean"
-          },
-          "slot" : {
-            "type" : "string",
-            "enum" : [ "striker1", "striker2", "striker3", "striker4", "special1", "special2" ]
-          },
-          "studentId" : {
-            "type" : "integer",
-            "format" : "int32"
-          }
-        },
-        "required" : [ "assist", "slot", "studentId" ]
+        "required" : [ "armorType", "author", "boss", "content", "difficulty", "likeCount", "partyCount", "preview", "publicId", "students", "terrain", "title" ]
       },
       "TacticListResponse" : {
         "type" : "object",
@@ -4261,9 +4085,6 @@
         "properties" : {
           "author" : {
             "$ref" : "#/components/schemas/TacticAuthor"
-          },
-          "bookmarked" : {
-            "type" : "boolean"
           },
           "boss" : {
             "$ref" : "#/components/schemas/TacticBoss"
@@ -4339,7 +4160,7 @@
             "enum" : [ "private", "link", "public" ]
           }
         },
-        "required" : [ "author", "bookmarked", "boss", "createdAt", "exTags", "gimmicks", "hidden", "isFork", "likeCount", "liked", "mine", "publicId", "students", "tactic", "updatedAt", "visibility" ]
+        "required" : [ "author", "boss", "createdAt", "exTags", "gimmicks", "hidden", "isFork", "likeCount", "liked", "mine", "publicId", "students", "tactic", "updatedAt", "visibility" ]
       },
       "TacticRoleIcons" : {
         "type" : "object",

@@ -34,7 +34,6 @@ import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 
 /**
  * Step 11, test 3: `GET /tactics`, the public list with its filters and sorting (plan sections 4
@@ -277,7 +276,7 @@ class TacticListApiTest : TacticDbTest() {
     // ---- what an item holds ----
 
     @Test
-    fun `an item has the card's values from the first party with a student, and no document`() {
+    fun `an item has the card's values from party 1, and no document`() {
         val gimmick = TacticSamples.gimmick("b1", TacticTestData.ALPHA_GIMMICK)
         val skill = TacticSamples.ex("b2", studentId = B, variant = "변형", target = Target.Student(C))
         val firstCard = TacticSamples.card("s2", TacticSamples.cost("6.5"), listOf(gimmick, skill), memo = "메모")
@@ -312,11 +311,7 @@ class TacticListApiTest : TacticDbTest() {
                 "partyCount",
                 "score",
                 "preview",
-                "members",
-                "firstCard",
                 "students",
-                "gimmicks",
-                "exTags",
             ),
             item.properties().map { it.key }.toSet(),
         )
@@ -340,31 +335,12 @@ class TacticListApiTest : TacticDbTest() {
         assertEquals(3, item["partyCount"].intValue())
         assertTrue(item["score"].isNull)
         assertEquals(json.readTree("""{"members":[],"startSkills":[]}"""), item["preview"])
-        assertEquals(
-            json.readTree(
-                """[{"slot":"striker1","studentId":$A,"assist":false},{"slot":"striker2","studentId":$D,"assist":true}]""",
-            ),
-            item["members"],
-        )
-        // The document's shapes, without the memo; the divider before the card is passed.
-        assertEquals(
-            json.readTree(
-                """
-                {"timing":{"type":"cost","value":6.5},
-                 "blocks":[{"type":"gimmick","id":"b1","gimmickId":32},
-                   {"type":"ex","id":"b2","studentId":$B,"variant":"변형","target":{"kind":"student","studentId":$C}}]}
-                """,
-            ),
-            item["firstCard"],
-        )
-        // The members, the blocks' students and targets; nothing of the later card or party.
-        assertEquals(listOf(A, B, C, D).sorted(), item["students"].values().map { it["id"].intValue() })
-        assertEquals(listOf(32L), item["gimmicks"].values().map { it["id"].longValue() })
-        assertEquals("기믹32", item["gimmicks"][0]["name"].stringValue())
+        // Only the preview's students: nothing of the later parties or of any card (spec 14 item 74).
+        assertEquals(0, item["students"].size())
     }
 
     @Test
-    fun `each item names its own students and gimmicks, and a party without a card has none`() {
+    fun `each item names its own preview's students`() {
         val withCard =
             tactic(
                 document =
@@ -385,13 +361,8 @@ class TacticListApiTest : TacticDbTest() {
         val withoutCard = tactic(parties = listOf(listOf(own(B))))
 
         val items = list()["items"].values().associateBy { it["publicId"].stringValue() }
-        val card = items.getValue(withCard)
-        assertEquals(listOf(A), card["students"].values().map { it["id"].intValue() })
-        assertEquals(listOf(31L), card["gimmicks"].values().map { it["id"].longValue() })
-        val bare = items.getValue(withoutCard)
-        assertEquals(listOf(B), bare["students"].values().map { it["id"].intValue() })
-        assertEquals(0, bare["gimmicks"].size())
-        assertNull(bare["firstCard"].takeUnless { it.isNull })
+        assertEquals(listOf(A), items.getValue(withCard)["students"].values().map { it["id"].intValue() })
+        assertEquals(listOf(B), items.getValue(withoutCard)["students"].values().map { it["id"].intValue() })
     }
 
     @Test
@@ -549,11 +520,9 @@ class TacticListApiTest : TacticDbTest() {
         assertEquals(2, answer["totalCount"].intValue())
         val (emptied, kept) = answer["items"].values().toList()
         assertEquals("제목", emptied["title"].stringValue())
-        assertEquals(0, emptied["members"].size())
-        assertTrue(emptied["firstCard"].isNull)
+        assertEquals(0, emptied["preview"]["members"].size())
         assertEquals(0, emptied["students"].size())
-        assertEquals(0, emptied["gimmicks"].size())
-        assertEquals(1, kept["members"].size())
+        assertEquals(1, kept["preview"]["members"].size())
         val warnings = output.all.lines().filter { "Unreadable document" in it }
         assertEquals(1, warnings.size)
         assertTrue("$broken: UnrecognizedPropertyException at *;" in warnings.single(), warnings.single())

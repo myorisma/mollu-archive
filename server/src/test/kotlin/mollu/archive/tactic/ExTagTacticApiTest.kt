@@ -17,6 +17,7 @@ import org.springframework.test.web.servlet.get
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 
 /**
  * The EX step tags a tactic's `ex` blocks name (spec 6.2 "EX 단계 태그", 8): the read of one
@@ -115,7 +116,7 @@ class ExTagTacticApiTest : TacticDbTest() {
     }
 
     @Test
-    fun `a list item carries the tags of its first card only, and a tactic without tags has none`() {
+    fun `a list item carries no tags, as its card draws no blocks`() {
         val tagged = save(document())
         val plain =
             TacticSamples.document(
@@ -134,10 +135,9 @@ class ExTagTacticApiTest : TacticDbTest() {
 
         val items = get("/api/v1/tactics")["items"].values().associateBy { it["publicId"].stringValue() }
 
-        assertEquals(
-            mapOf(tagged to listOf(41L, 42L), untagged to emptyList()),
-            items.mapValues { ids(it.value["exTags"]) },
-        )
+        // The list's card is the My tactics card from 2026-12-05 (spec 14 items 73, 74).
+        assertEquals(setOf(tagged, untagged), items.keys)
+        items.values.forEach { assertFalse(it.has("exTags"), it.toString()) }
     }
 
     // ---- helpers ----
