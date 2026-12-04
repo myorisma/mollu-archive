@@ -475,6 +475,42 @@ class ForecastCalculatorTest {
     }
 
     @Test
+    fun `a pickup dropped by a broken order that opened in Japan before the base date logs nothing`(
+        output: CapturedOutput,
+    ) {
+        val result =
+            calculate(
+                now = kst("2027-03-26T12:00"),
+                events = borrowedLag100(),
+                firstRecordDay = LocalDate.parse("2026-12-01"),
+                jpObservations =
+                    listOf(
+                        // Before the base date 12-01; 10-01 → 03-15 is 165 days, too far to pair.
+                        observation(Region.JP, pickup(PickupRunType.RERUN, 402), "2026-10-01T11:00", days = 14),
+                        observation(Region.JP, pickup(PickupRunType.RERUN, 401, 402), "2026-12-05T11:00", days = 14),
+                        observation(Region.JP, pickup(PickupRunType.RERUN, 401, 402), "2027-01-20T11:00", days = 14),
+                    ),
+                globalObservations =
+                    listOf(
+                        observation(
+                            Region.GLOBAL,
+                            pickup(PickupRunType.RERUN, 401, 402),
+                            "2027-03-15T11:00",
+                            days = 14,
+                        ),
+                        observation(Region.GLOBAL, pickup(PickupRunType.RERUN, 402), "2027-03-25T11:00", days = 7),
+                    ),
+            )
+
+        // 402 is left out as before, and its 10-01 pickup with it, but that one opened before 12-01.
+        assertEquals(
+            listOf(kst("2027-04-30T11:00") to listOf(PickupStudent(401, PickupRunType.RERUN))),
+            result.items.filter { it.state == ForecastState.FORECAST }.map { it.span!!.start to it.students },
+        )
+        assertEquals(emptyList(), output.all.lines().filter { "Pickup forecast dropped" in it })
+    }
+
+    @Test
     fun `without any lag a Japan-only student shows in one undated row only`() {
         val result =
             calculate(

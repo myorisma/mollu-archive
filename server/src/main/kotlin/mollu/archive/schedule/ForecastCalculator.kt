@@ -257,9 +257,10 @@ class ForecastCalculator(
             students.forEach { korea += KRound(it to details.runType, span.start, details, null, Mode.ORDER) }
         }
 
-        val pairing = pairKind(kind, japan, korea, { _, _ -> true }, RecordRules(baseStart(kind)), wholeKind = false)
+        val base = baseStart(kind)
+        val pairing = pairKind(kind, japan, korea, { _, _ -> true }, RecordRules(base), wholeKind = false)
         if (pairing == null) return
-        logDroppedPickups(japan, pairing)
+        logDroppedPickups(japan, pairing, base)
         val lag = lagOf(kind)
         val japanRuns = input.events.filter { it.jp != null }
         for (rounds in pairing.upcoming.groupBy { it.source }.values) {
@@ -280,15 +281,19 @@ class ForecastCalculator(
 
     /**
      * One INFO line per Japan pickup that makes no forecast row because every student of it was left
-     * out by a broken order (pairKind with wholeKind false): each of its rounds is one left out.
+     * out by a broken order (pairKind with wholeKind false): each of its rounds is one left out. Only
+     * a pickup that opened in Japan from the base date [base] on (the date pairKind dates forecasts
+     * from) is logged; an older one logs nothing. Without a base date every one is logged.
      */
     private fun logDroppedPickups(
         japan: List<JRound>,
         pairing: Pairing,
+        base: Instant?,
     ) {
         val leftOut = pairing.leftOut.toSet()
         for ((source, rounds) in japan.groupBy { it.source }) {
             if (!rounds.all { it in leftOut }) continue
+            if (base != null && rounds.first().span.start < base) continue
             val details = rounds.first().details as PickupDetails
             log.info(
                 "Pickup forecast dropped: Japan {} starting {} ({}) has no student left; " +
