@@ -13,7 +13,7 @@ export function ReferencesPage() {
       <h1>{REFERENCES_TITLE}</h1>
       <ul className="references">
         <li>
-          학생·보스·시즌 정보와 학생 아이콘, 지형·타입 아이콘:{' '}
+          학생·보스·시즌·일정 정보와 학생 아이콘·상반신 그림, 지형·타입 아이콘:{' '}
           <a href="https://schaledb.com/">SchaleDB</a>
         </li>
         <li>

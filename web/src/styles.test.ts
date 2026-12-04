@@ -367,6 +367,10 @@ describe('the type', () => {
       '.filter-note: var(--size-2xs)',
       '.grade-select: var(--size-2xs)',
       '.cond: var(--size-2xs)',
+      // The student portrait's name plate at 5rem and its 복각 tag (direction.md 5.15).
+      '.portrait-small .portrait-name: var(--size-2xs)',
+      '.portrait-badge: var(--size-2xs)',
+      '@media (width < 48rem) .portrait-list .portrait-name: var(--size-2xs)',
     ]);
     // The shorthand would set a size and a weight past the two checks above; controls only take
     // the text's font.
@@ -519,7 +523,16 @@ describe('the 시작 스킬 band on a phone (direction.md 27)', () => {
 
 describe('the rounding (direction.md 4.1)', () => {
   // Buttons and chips are round rects, never pills. Only marks and dots may be fully round.
-  const MARKS = ['.skill-symbol', '.copy-warning-mark', '.visibility-dot'];
+  // The 미래시's round event picture fallback and the portrait's drawn head and shoulders are
+  // marks too (direction.md 5.14, 5.15).
+  const MARKS = [
+    '.skill-symbol',
+    '.copy-warning-mark',
+    '.visibility-dot',
+    '.future-round-fallback',
+    '.portrait-shape::before',
+    '.portrait-shape > span',
+  ];
 
   it('draws no pill and no circle except the marks', () => {
     const round = (value: string) =>
