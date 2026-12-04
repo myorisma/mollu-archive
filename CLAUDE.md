@@ -54,7 +54,7 @@ Run from the repository root as `.\mollu <command>` (`mollu.cmd` calls `server\g
 ## Branches
 
 - `develop` is the default branch. Create work branches (`feat/*`, `fix/*`, `docs/*`) from `develop`, and open PRs against `develop`.
-- `main` is production. Merging into it deploys right away, so open a `develop` → `main` PR only when releasing to production, and only when the user asks.
+- `main` is production. Merging into it deploys right away, so open a `develop` → `main` PR only when releasing to production. It is merged once `.mollu check` (CI) is green. The user decides when to release.
 - For an urgent production fix, create `hotfix/*` from `main`, merge it into `main`, and merge it into `develop` as well.
 - Merge PRs with a regular merge (no squash).
 - When PRs are stacked, change the target branch of the upper PR before merging the lower PR. If the target branch is deleted, GitHub closes the upper PR.
