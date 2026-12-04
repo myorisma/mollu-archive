@@ -6,16 +6,21 @@ import mollu.archive.basedata.Terrain
 import mollu.archive.schedule.DungeonType
 import mollu.archive.schedule.EventRunType
 import mollu.archive.schedule.MultiFloorRaidDetails
+import mollu.archive.schedule.SCHALEDB_NO_END
 import mollu.archive.schedule.ScheduleDetails
 import mollu.archive.schedule.TimeAttackDetails
+import mollu.archive.schedule.openEnd
 import tools.jackson.core.JacksonException
 import tools.jackson.databind.JsonNode
 import java.time.Instant
 
-/** A start and an end, start before end. */
+/**
+ * A start and an end, start before end. The end is null for no end: SchaleDB writes that as a close
+ * on or after 2100-01-01 ([SCHALEDB_NO_END]).
+ */
 data class Period(
     val startsAt: Instant,
-    val endsAt: Instant,
+    val endsAt: Instant?,
 )
 
 /** `event/runType`, the key of a `game_events` row. */
@@ -199,9 +204,10 @@ internal object SchaleDbScheduleParser {
         val close = get(closeName)?.takeUnless { it.isNull }
         if (open == null && close == null) return null
         if (open == null || close == null) throw EntryException("$run has only one of $openName and $closeName")
-        val period = Period(instant(open, "$run.$openName"), instant(close, "$run.$closeName"))
-        if (!period.startsAt.isBefore(period.endsAt)) throw EntryException("$run.$openName is not before $closeName")
-        return period
+        val start = instant(open, "$run.$openName")
+        val end = instant(close, "$run.$closeName")
+        if (!start.isBefore(end)) throw EntryException("$run.$openName is not before $closeName")
+        return Period(start, openEnd(end))
     }
 
     private fun parseNames(
@@ -365,7 +371,7 @@ internal object SchaleDbScheduleParser {
         val start = instant(get("start") ?: throw EntryException("start is missing"), "start")
         val end = instant(get("end") ?: throw EntryException("end is missing"), "end")
         if (!start.isBefore(end)) throw EntryException("start is not before end")
-        return Period(start, end)
+        return Period(start, openEnd(end))
     }
 
     /**

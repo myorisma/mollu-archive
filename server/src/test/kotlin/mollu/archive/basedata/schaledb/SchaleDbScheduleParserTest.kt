@@ -206,6 +206,39 @@ class SchaleDbScheduleParserTest {
     }
 
     @Test
+    fun `a close on or after 2100-01-01 is no end`() {
+        val events =
+            SchaleDbFixtures.text(
+                """{"Events": [
+                | {"Id": 854, "Original": {"EventOpenJp": 1700000000, "EventCloseJp": 4102444800,
+                |  "EventOpenGlobal": 1709000000, "EventCloseGlobal": 4102444801}},
+                | {"Id": 855, "Original": {"EventOpenJp": 1700000000, "EventCloseJp": 4102444799}}]}
+                """.trimMargin(),
+            )
+        val files =
+            config {
+                it.replace(
+                    """"start": 1799000000, "end": 1800000000}""",
+                    """"start": 1799000000, "end": 4102444800}""",
+                )
+            }.copy(events = events)
+
+        val schedule = parse(files)
+
+        assertEquals(emptyList(), schedule.problems)
+        val (conquest, other) = schedule.events!!.items
+        assertEquals(Period(Instant.ofEpochSecond(1700000000), null), conquest.jp)
+        assertEquals(Period(Instant.ofEpochSecond(1709000000), null), conquest.global)
+        // One second before is still an end.
+        assertEquals(Instant.ofEpochSecond(4102444799), other.jp!!.endsAt)
+        assertNull(
+            schedule.pickups
+                .single { it.region == Region.GLOBAL }
+                .period.endsAt,
+        )
+    }
+
+    @Test
     fun `the time attacks made public only in Japan are listed`() {
         // Id 1 is out in all three regions; Id 2 only in Japan.
         assertEquals(

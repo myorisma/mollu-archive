@@ -12,6 +12,7 @@ import java.time.Instant
 import java.time.LocalDateTime
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * `GET /api/v1/forecast` against the test database (spec 8): what it reads, the names and picture
@@ -144,6 +145,24 @@ class ForecastApiTest {
         assertEquals("/images/events/banner/844-0123456789ab.png", rerun.event!!.bannerUrl)
         // Only event 845's forecast is left beside it: no second rerun row and no rerun forecast.
         assertEquals(listOf(845), events.filter { it !== rerun }.map { it.event!!.eventId })
+    }
+
+    @Test
+    fun `a stored close of 2100 reads as no end`() {
+        // As an import before the no-end rule wrote it.
+        dsl.execute(
+            "update game_events set global_starts_at = $T, " +
+                "global_ends_at = cast('2100-01-01T00:00:00Z' as timestamptz) " +
+                "where event_id = 845 and run_type = 'first'",
+            ts("2027-01-01T11:00"),
+        )
+
+        val item = forecasts.forecast(now).items.single { it.event?.eventId == 845 }
+
+        assertEquals(ForecastGroup.ONGOING, item.group)
+        assertNull(item.endsAt)
+        // 01-01 + 14 days.
+        assertTrue(forecasts.forecast(kst("2027-01-15T11:00")).items.none { it.event?.eventId == 845 })
     }
 
     @Test
