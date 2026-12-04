@@ -16,7 +16,7 @@ import java.time.Instant
 
 /**
  * A start and an end, start before end. The end is null for no end: SchaleDB writes that as a close
- * on or after 2100-01-01 ([SCHALEDB_NO_END]).
+ * on or after 2099-01-01 00:00 UTC ([SCHALEDB_NO_END]).
  */
 data class Period(
     val startsAt: Instant,

@@ -206,31 +206,34 @@ class SchaleDbScheduleParserTest {
     }
 
     @Test
-    fun `a close on or after 2100-01-01 is no end`() {
+    fun `a close on or after 2099-01-01 is no end`() {
         val events =
             SchaleDbFixtures.text(
                 """{"Events": [
-                | {"Id": 854, "Original": {"EventOpenJp": 1700000000, "EventCloseJp": 4102444800,
-                |  "EventOpenGlobal": 1709000000, "EventCloseGlobal": 4102444801}},
-                | {"Id": 855, "Original": {"EventOpenJp": 1700000000, "EventCloseJp": 4102444799}}]}
+                | {"Id": 854, "Original": {"EventOpenJp": 1700000000, "EventCloseJp": 4102412400,
+                |  "EventOpenGlobal": 1709000000, "EventCloseGlobal": 4102412400}},
+                | {"Id": 855, "Original": {"EventOpenJp": 1700000000, "EventCloseJp": 4070908799}},
+                | {"Id": 856, "Original": {"EventOpenJp": 1700000000, "EventCloseJp": 4070908800}}]}
                 """.trimMargin(),
             )
         val files =
             config {
                 it.replace(
                     """"start": 1799000000, "end": 1800000000}""",
-                    """"start": 1799000000, "end": 4102444800}""",
+                    """"start": 1799000000, "end": 4102412400}""",
                 )
             }.copy(events = events)
 
         val schedule = parse(files)
 
         assertEquals(emptyList(), schedule.problems)
-        val (conquest, other) = schedule.events!!.items
+        val (conquest, before, threshold) = schedule.events!!.items
         assertEquals(Period(Instant.ofEpochSecond(1700000000), null), conquest.jp)
         assertEquals(Period(Instant.ofEpochSecond(1709000000), null), conquest.global)
-        // One second before is still an end.
-        assertEquals(Instant.ofEpochSecond(4102444799), other.jp!!.endsAt)
+        // 2098-12-31T23:59:59Z is still an end; 2099-01-01T00:00:00Z is not.
+        assertEquals(Instant.parse("2098-12-31T23:59:59Z"), before.jp!!.endsAt)
+        assertEquals(Instant.ofEpochSecond(4070908799), before.jp.endsAt)
+        assertEquals(Period(Instant.ofEpochSecond(1700000000), null), threshold.jp)
         assertNull(
             schedule.pickups
                 .single { it.region == Region.GLOBAL }

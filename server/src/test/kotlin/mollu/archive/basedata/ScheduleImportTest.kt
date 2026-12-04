@@ -443,11 +443,11 @@ class ScheduleImportTest : BaseDataDbTest() {
     }
 
     @Test
-    fun `a close of 2100 is stored as no end, also over a row an earlier import wrote`() {
+    fun `SchaleDB's no-end close is stored as no end, also over a row an earlier import wrote`() {
         importerWith().run(ImportTrigger.COMMAND)
         // As an import before this rule wrote SchaleDB's "no end".
         dsl.execute(
-            "update game_events set global_ends_at = cast('2100-01-01T00:00:00Z' as timestamptz) " +
+            "update game_events set global_ends_at = cast('2099-12-31T15:00:00Z' as timestamptz) " +
                 "where event_id = 901 and run_type = 'first'",
         )
         dsl.execute("truncate table schedule_observations")
@@ -462,14 +462,14 @@ class ScheduleImportTest : BaseDataDbTest() {
                             events
                                 .replace(
                                     """"EventCloseGlobal": 1710000000""",
-                                    """"EventCloseGlobal": 4102444800""",
+                                    """"EventCloseGlobal": 4102412400""",
                                 ).toByteArray(),
                         ),
                     config =
                         config
                             .replace(
                                 """"start": 1799000000, "end": 1800000000}""",
-                                """"start": 1799000000, "end": 4102444800}""",
+                                """"start": 1799000000, "end": 4102412400}""",
                             ).toByteArray(),
                 )
             }
