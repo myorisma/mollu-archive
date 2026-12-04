@@ -264,6 +264,47 @@ describe('AdminSchedulePage', () => {
     ]);
   });
 
+  it('shows the stored date the server answers, after a save and after a clear', async () => {
+    serve({
+      'PUT /api/v1/admin/schedule/baselines': (request) => {
+        const body = request.body as { timeAttack: string | null; multiFloorRaid: string | null };
+        return Response.json({
+          ...BASELINES,
+          kinds: [
+            // The server stores another day than the one sent.
+            {
+              kind: 'time_attack',
+              jpBackfillFrom: body.timeAttack === null ? null : '2026-01-04',
+              backfilledCount: 0,
+              ignored: false,
+            },
+            {
+              kind: 'multi_floor_raid',
+              jpBackfillFrom: body.multiFloorRaid,
+              backfilledCount: 2,
+              ignored: false,
+            },
+            BASELINES.kinds[2],
+          ],
+        } satisfies Baselines);
+      },
+    });
+    render(<App />);
+    await screen.findByText('기록 첫날 2026-03-10');
+
+    const timeAttack = screen.getByLabelText('종합전술시험') as HTMLInputElement;
+    fireEvent.change(timeAttack, { target: { value: '2026-01-05' } });
+    fireEvent.click(button('종합전술시험 기준일 저장'));
+    await screen.findByText('저장했습니다.');
+    await waitFor(() => expect(timeAttack.value).toBe('2026-01-04'));
+
+    const raid = screen.getByLabelText('제약해제결전') as HTMLInputElement;
+    expect(raid.value).toBe('2026-02-01');
+    fireEvent.click(screen.getAllByRole('button', { name: '비우기' })[1]);
+    await screen.findByText('비웠습니다.');
+    await waitFor(() => expect(raid.value).toBe(''));
+  });
+
   it('says why a base date was refused', async () => {
     serve({
       'PUT /api/v1/admin/schedule/baselines': () =>
