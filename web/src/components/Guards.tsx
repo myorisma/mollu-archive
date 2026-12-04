@@ -1,7 +1,13 @@
 import { useRef } from 'react';
-import { Navigate } from 'react-router';
+import { Navigate, useLocation } from 'react-router';
 import { type Account, useAccount, viewerOf } from '../account';
-import type { HomeNotice } from '../login';
+import {
+  type HomeNotice,
+  type HomeNoticeState,
+  noticeBack,
+  readLoginFlag,
+  WITHDRAWN_STATE,
+} from '../login';
 import { type ComingSoon, reaches } from '../siteNav';
 import { useArrivalFocus } from '../useArrivalFocus';
 import { useGameButton } from './GameButton';
@@ -9,14 +15,27 @@ import { useLoginPopup } from './LoginPopup';
 
 /**
  * To home, in place of this entry (spec 7 "Addresses the site does not serve"), with one of the two
- * notices for home to show, or none.
+ * notices for home to show, or none. With "로그인하면 볼 수 있는 페이지예요" it also carries this
+ * page, where the notice's 로그인 returns (spec 7, 2026-12-04); an admin page is never carried.
  */
 export function GoHome({ notice }: { notice?: HomeNotice }) {
-  return <Navigate to="/" replace state={notice ? { homeNotice: notice } : null} />;
+  const location = useLocation();
+  // The one-time `?login=` flag is no part of the page (LoginPopupProvider removes it too).
+  const here = `${location.pathname}${readLoginFlag(location.search).rest}`;
+  const back = notice === 'login' ? noticeBack(here) : null;
+  const state: HomeNoticeState | null = notice
+    ? back
+      ? { homeNotice: notice, back }
+      : { homeNotice: notice }
+    : null;
+  return <Navigate to="/" replace state={state} />;
 }
 
-/** "로그인" in the blue in-game look (direction.md 5.2 `ig-ok`), opening the login popup. */
-export function LoginButton({ hint }: { hint?: string }) {
+/**
+ * "로그인" in the blue in-game look (direction.md 5.2 `ig-ok`), opening the login popup. [back] is
+ * where signing in returns instead of this page (the home notice's member page).
+ */
+export function LoginButton({ hint, back }: { hint?: string; back?: string }) {
   const openLogin = useLoginPopup();
   const look = useGameButton('ok', { small: true });
   const button = useRef<HTMLButtonElement>(null);
@@ -27,7 +46,7 @@ export function LoginButton({ hint }: { hint?: string }) {
       className={look.className}
       style={look.style}
       aria-haspopup="dialog"
-      onClick={() => openLogin({ hint, returnFocus: button })}
+      onClick={() => openLogin({ hint, back, returnFocus: button })}
     >
       로그인
     </button>
@@ -42,6 +61,8 @@ type Visitor = Extract<Account, { status: 'visitor' }>;
  * on it alike. One who just logged out here goes home with no notice.
  */
 export function VisitorGuide({ account }: { account: Visitor }) {
+  // One who just left the service: home with "탈퇴했습니다." instead (direction.md 5.10b).
+  if (account.withdrawn) return <Navigate to="/" replace state={WITHDRAWN_STATE} />;
   return <GoHome notice={account.loggedOut ? undefined : 'login'} />;
 }
 
@@ -75,7 +96,7 @@ export function ComingSoonRoute({ screen }: { screen: ComingSoon }) {
   const viewer = viewerOf(account);
   if (!reaches(viewer, screen.audience)) {
     if (viewer === 'loading') return <p role="status">불러오는 중입니다.</p>;
-    if (account.status === 'visitor' && account.loggedOut) return <GoHome />;
+    if (account.status === 'visitor' && (account.loggedOut || account.withdrawn)) return <GoHome />;
     if (screen.audience === 'admin') return <GoHome notice="missing" />;
     return <GoHome notice="login" />;
   }

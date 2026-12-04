@@ -33,6 +33,7 @@ class MemberLogin(
         response: HttpServletResponse,
         memberId: Long,
         role: Role,
+        loginAt: Long? = null,
     ) {
         val holder = SecurityContextHolder.getContextHolderStrategy()
         val context = holder.createEmptyContext()
@@ -43,8 +44,11 @@ class MemberLogin(
         logins.saveContext(context, request, response)
 
         val session = request.getSession(true)
+        // A login ends any link the session had started (LinkIntent): the link handler takes it first.
+        LinkIntent.clear(session)
         // MemberSessionLimitFilter ends the session this long after the login, however busy it is.
-        session.setAttribute(LOGIN_AT, clock.now().toEpochMilli())
+        // A link puts the member back with the login time it had, so the limit does not move.
+        session.setAttribute(LOGIN_AT, loginAt ?: clock.now().toEpochMilli())
         // The idle limit of a member (decision 2), longer than the 10 minutes of a started login.
         session.maxInactiveInterval = Math.toIntExact(properties.memberSessionTimeout.toSeconds())
     }

@@ -36,9 +36,9 @@ function serveMember(me: Me, patch?: () => Response | Promise<Response>) {
   });
 }
 
+/** 프로필's definition list (direction.md 5.10b). */
 function details(): HTMLElement {
-  return screen.getByRole('heading', { level: 1, name: '내 정보' })
-    .nextElementSibling as HTMLElement;
+  return document.querySelector('dl.details') as HTMLElement;
 }
 
 function nameInput(): HTMLInputElement {
@@ -62,7 +62,7 @@ async function landedHome() {
 }
 
 describe('MePage', () => {
-  it("shows the member's name, role, linked login and join date", async () => {
+  it("shows the member's name, role and join date under 프로필", async () => {
     serveMember(member());
     render(<App />);
 
@@ -70,7 +70,9 @@ describe('MePage', () => {
     const list = details();
     expect(list.textContent).toContain('표시 이름테스트선생 선생님');
     expect(list.textContent).toContain('역할회원');
-    expect(list.textContent).toContain('연결된 로그인Google');
+    // The linked logins are the rows of 로그인 방법 now.
+    expect(list.textContent).not.toContain('연결된 로그인');
+    expect(screen.getByRole('heading', { level: 2, name: '프로필' })).toBeTruthy();
     // 01:00 UTC is 10:00 in Korea, the same day.
     expect(list.textContent).toContain('가입일2026년 11월 27일');
   });

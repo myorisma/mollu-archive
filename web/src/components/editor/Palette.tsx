@@ -271,7 +271,7 @@ function GimmickButton({
 }
 
 /**
- * A skill's chip (direction.md 5.8 "팔레트 버튼"): one frame for every kind, the student's 32px
+ * A skill's chip (direction.md 5.8 "Palette buttons"): one frame for every kind, the student's 32px
  * face with the block's own corner mark (none for an EX, the turning arrow for a basic skill, the
  * two sheets for a copy), then the name on one line. Its name is the student's, under the group's
  * label ("EX 스킬").

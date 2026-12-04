@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { offeredProviders } from './api';
 import {
   HOME_NOTICES,
+  homeNoticeBackOf,
   homeNoticeOf,
   isSameOriginPath,
   loginStart,
+  noticeBack,
   pendingStep,
   readLoginFlag,
   returnPath,
@@ -104,6 +106,40 @@ describe('the home notices (spec 7)', () => {
       login: '로그인하면 볼 수 있는 페이지예요',
       missing: '없는 주소라 홈으로 왔어요',
     });
+  });
+});
+
+describe("the home notice's member page (spec 7, 2026-12-04)", () => {
+  it('carries a same-origin path with the 로그인 notice', () => {
+    expect(homeNoticeBackOf({ homeNotice: 'login', back: '/me/tactics' })).toBe('/me/tactics');
+    expect(homeNoticeBackOf({ homeNotice: 'login', back: '/me?tab=a' })).toBe('/me?tab=a');
+  });
+
+  it('drops it with the other notice, or none', () => {
+    expect(homeNoticeBackOf({ homeNotice: 'missing', back: '/me' })).toBeNull();
+    expect(homeNoticeBackOf({ back: '/me' })).toBeNull();
+    expect(homeNoticeBackOf(null)).toBeNull();
+    expect(homeNoticeBackOf({ homeNotice: 'login' })).toBeNull();
+  });
+
+  it.each([
+    '/admin',
+    '/admin/settings',
+    '/admin?x=1',
+    '//evil.example',
+    '/\\evil.example',
+    'https://evil.example/me',
+    'me',
+    '',
+    '/me\tx',
+  ])('drops %j', (back) => {
+    expect(noticeBack(back)).toBeNull();
+    expect(homeNoticeBackOf({ homeNotice: 'login', back })).toBeNull();
+  });
+
+  it('keeps a page whose name only starts like the admin one', () => {
+    expect(noticeBack('/administrators')).toBe('/administrators');
+    expect(noticeBack(42)).toBeNull();
   });
 });
 

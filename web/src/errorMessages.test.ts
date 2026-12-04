@@ -24,6 +24,12 @@ const CODES: Record<ErrorCode, true> = {
   passkeyNotAccepted: true,
   passkeyNotFound: true,
   invalidPasskeyLabel: true,
+  lastSocialAccount: true,
+  identityNotFound: true,
+  providerAlreadyLinked: true,
+  providerOff: true,
+  adminCannotWithdraw: true,
+  adminIdentity: true,
 };
 const codes = Object.keys(CODES) as ErrorCode[];
 

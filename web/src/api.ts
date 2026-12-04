@@ -74,6 +74,7 @@ export type PendingIdentity = components['schemas']['PendingIdentityResponse'];
 export type SignUpRequest = components['schemas']['SignUpRequest'];
 export type UpdateMeRequest = components['schemas']['UpdateMeRequest'];
 export type Passkey = components['schemas']['PasskeyResponse'];
+export type LinkStart = components['schemas']['LinkStartResponse'];
 export type PasskeyList = Passkey[];
 
 /**
@@ -91,7 +92,7 @@ type Problem = components['schemas']['ProblemDetail'] & {
  * filters' three (`SecurityProblems`), the account API's (`AccountError`), the tactic read's
  * `tacticNotFound` (plan step 7, section 3.3), and the tactic writes' and the tactic list's
  * (`TacticErrors`, plan step 8, section 4.5), with step 11's `invalidFilter` of the public list and
- * `tacticHidden` of the fork (plan step 11, sections 4 and 6.1), and the passkeys' three (spec 8).
+ * `tacticHidden` of the fork (plan step 11, sections 4 and 6.1), the passkeys' three (spec 8), and the account settings' five (spec 8, step 13).
  */
 export type ErrorCode =
   | 'unauthenticated'
@@ -113,7 +114,13 @@ export type ErrorCode =
   | 'tacticHidden'
   | 'passkeyNotAccepted'
   | 'passkeyNotFound'
-  | 'invalidPasskeyLabel';
+  | 'invalidPasskeyLabel'
+  | 'lastSocialAccount'
+  | 'identityNotFound'
+  | 'providerAlreadyLinked'
+  | 'providerOff'
+  | 'adminCannotWithdraw'
+  | 'adminIdentity';
 
 /** What a tactic write's refusal carries beside its code (TacticProblem). */
 export type TacticRefusal = {
@@ -517,6 +524,35 @@ export async function deletePasskey(id: string): Promise<void> {
 
 export function updateMe(request: UpdateMeRequest): Promise<Me> {
   return sendJson<Me>('PATCH', '/api/v1/me', request);
+}
+
+/**
+ * Starts linking a social account (spec 8): the server records the link intent and answers the
+ * start address, which the screen opens in the same tab. A POST with the CSRF header, never a GET.
+ *
+ * @throws ApiError 409 `providerAlreadyLinked`, 400 `providerOff`, 401.
+ */
+export function startLink(provider: Provider): Promise<LinkStart> {
+  return sendJson<LinkStart>('POST', `/api/v1/me/identities/${provider}/link`);
+}
+
+/**
+ * Unlinks a social account (204). The session stays.
+ *
+ * @throws ApiError 409 `lastSocialAccount`, 404 `identityNotFound`, 401.
+ */
+export async function unlinkProvider(provider: Provider): Promise<void> {
+  await send('DELETE', `/api/v1/me/identities/${provider}`);
+}
+
+/**
+ * Leaves the service (spec 6.6; 204): the member's data and every session of the member go, and
+ * the CSRF cookie with them.
+ *
+ * @throws ApiError 403 `adminCannotWithdraw`, 401.
+ */
+export async function withdraw(): Promise<void> {
+  await send('DELETE', '/api/v1/me');
 }
 
 /** The framework's logout (204). It deletes the session and the CSRF cookie. */

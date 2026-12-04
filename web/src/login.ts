@@ -73,11 +73,53 @@ export const HOME_NOTICES: Record<HomeNotice, string> = {
   missing: '없는 주소라 홈으로 왔어요',
 };
 
+/**
+ * After leaving the service, home's completion announcement (direction.md 5.10b). It names no
+ * address, so it is no third address notice; it is shown once in the same way.
+ */
+export const WITHDRAWN_NOTICE = '탈퇴했습니다.';
+
+/** The history state that carries [WITHDRAWN_NOTICE] to home. */
+export const WITHDRAWN_STATE = { withdrawn: true } as const;
+
+/** Whether a history entry carries [WITHDRAWN_NOTICE]. */
+export function withdrawnOf(state: unknown): boolean {
+  return (
+    typeof state === 'object' &&
+    state !== null &&
+    (state as { withdrawn?: unknown }).withdrawn === true
+  );
+}
+
 /** The notice a history entry carries to home (GoHome), or null. */
 export function homeNoticeOf(state: unknown): HomeNotice | null {
   if (typeof state !== 'object' || state === null) return null;
   const notice = (state as { homeNotice?: unknown }).homeNotice;
   return notice === 'login' || notice === 'missing' ? notice : null;
+}
+
+/**
+ * The history state GoHome leaves for home: the notice, and with "로그인하면 볼 수 있는 페이지예요"
+ * the member page the person tried to open, where its 로그인 returns (spec 7, 2026-12-04 user
+ * decision "가").
+ */
+export type HomeNoticeState = { homeNotice: HomeNotice; back?: string };
+
+/**
+ * [value] as the page the notice's 로그인 returns to, or null: a same-origin path (spec 8) that is
+ * no admin page. Admin pages get the other notice, and are never a return target from this one.
+ */
+export function noticeBack(value: unknown): string | null {
+  if (typeof value !== 'string' || !isSameOriginPath(value)) return null;
+  const { pathname } = new URL(value, 'https://check.invalid');
+  if (pathname === '/admin' || pathname.startsWith('/admin/')) return null;
+  return value;
+}
+
+/** The member page a history entry carries with the 로그인 notice, checked, or null. */
+export function homeNoticeBackOf(state: unknown): string | null {
+  if (homeNoticeOf(state) !== 'login') return null;
+  return noticeBack((state as { back?: unknown }).back);
 }
 
 /** A step of the popup after the provider's round trip. */

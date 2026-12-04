@@ -33,6 +33,13 @@ const MESSAGES: Record<ErrorCode, string> = {
   // A name the registration refused (PasskeyLabelFilter): the field's own rule, sent around it.
   invalidPasskeyLabel:
     '쓸 수 없는 패스키 이름입니다. 앞뒤 공백을 뺀 1~40자로, 줄 바꿈 같은 제어 문자 없이 적어 주세요.',
+  // The account settings' (direction.md 5.10b "Codes"): none of them names a provider.
+  lastSocialAccount: 'Google이나 Discord 가운데 하나는 남아 있어야 해서 끊을 수 없습니다.',
+  identityNotFound: '이미 끊은 연결입니다.',
+  providerAlreadyLinked: '이미 연결한 로그인 방법입니다.',
+  providerOff: '지금은 연결할 수 없는 로그인 방법입니다.',
+  adminCannotWithdraw: '관리자 계정은 탈퇴할 수 없습니다.',
+  adminIdentity: '관리자로 지정된 로그인 방법은 끊을 수 없습니다.',
 };
 
 function isErrorCode(code: string): code is ErrorCode {

@@ -17,7 +17,9 @@ type Result = { kind: 'done'; text: string } | { kind: 'failed'; text: string } 
  * list, "패스키 등록", and a delete for each. A passkey registered here signs in from the login
  * popup next time. The look follows the screen's other sections (AI proposal).
  */
-export function PasskeySection() {
+export function PasskeySection({ level = 2 }: { level?: 2 | 3 } = {}) {
+  // Under the "로그인 방법" section of 내 정보 it is an h3 (direction.md 5.10b).
+  const Heading = level === 3 ? 'h3' : 'h2';
   const { setSessionEnded } = useAccount();
   const titleId = useId();
   const hintId = useId();
@@ -107,7 +109,7 @@ export function PasskeySection() {
 
   return (
     <section aria-labelledby={titleId} className="passkeys">
-      <h2 id={titleId}>패스키</h2>
+      <Heading id={titleId}>패스키</Heading>
       <p id={hintId} className="hint">
         패스키를 등록하면 다음부터 로그인 창의 "패스키로 로그인"으로 로그인할 수 있습니다. 이름은
         목록에서 알아보는 데 씁니다.

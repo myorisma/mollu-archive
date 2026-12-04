@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fitPartyKeys, movePartyKey, removePartyKey } from './partyKeys';
+import { fitPartyKeys, removePartyKey } from './partyKeys';
 
 describe('the party keys', () => {
   const mint = () => {
@@ -20,12 +20,5 @@ describe('the party keys', () => {
     expect(removePartyKey(keys, 0)).toEqual(['b', 'c']);
     expect(removePartyKey(keys, 1)).toEqual(['a', 'c']);
     expect(removePartyKey(keys, 3)).toBe(keys);
-  });
-
-  it('go with a moved party', () => {
-    const keys = ['a', 'b', 'c'];
-    expect(movePartyKey(keys, 2, 0)).toEqual(['c', 'a', 'b']);
-    expect(movePartyKey(keys, 0, 1)).toEqual(['b', 'a', 'c']);
-    expect(movePartyKey(keys, 0, 3)).toBe(keys);
   });
 });

@@ -184,7 +184,8 @@ describe('EditorPage', () => {
     ).toBe(true);
   });
 
-  // direction.md 5.8 "팔레트 버튼": one frame for every skill chip, the kind on the face's corner.
+  // direction.md 5.8 "Palette buttons": one frame for every skill chip, the kind on the face's
+  // corner.
   it('draws the skill chips in one frame, with the turning arrow on the basic skills only', async () => {
     serveExample();
     await openEditor();

@@ -5,9 +5,6 @@ import mollu.archive.security.GoogleLoginFlowTest.Companion.MEMBER_LOGIN_ATTRIBU
 import mollu.archive.security.GoogleLoginFlowTest.Companion.PENDING_ATTRIBUTES
 import org.junit.jupiter.api.Test
 import org.springframework.boot.test.system.CapturedOutput
-import org.springframework.test.context.DynamicPropertyRegistry
-import org.springframework.test.context.DynamicPropertySource
-import org.springframework.test.context.TestPropertySource
 import java.net.URI
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
@@ -17,38 +14,10 @@ import kotlin.test.assertTrue
 
 /**
  * Discord sign-in with a fake Discord (spec 3, 11.3): plain OAuth2 with scope `identify`, the id
- * from `/users/@me`, and nothing else of that answer kept anywhere. Discord's client is set here,
- * so this class has a context of its own.
+ * from `/users/@me`, and nothing else of that answer kept anywhere. Discord's client is set by
+ * the base class, whose context the account link tests share.
  */
-@TestPropertySource(
-    properties = [
-        "mollu.auth.discord.client-id=fake-discord-client",
-        "mollu.auth.discord.client-secret=fake-discord-secret",
-    ],
-)
-class DiscordLoginTest : GoogleLoginTest() {
-    private fun TestBrowser.startDiscord(back: String? = null): Map<String, String> {
-        val start =
-            get(
-                "/oauth2/authorization/discord" +
-                    (back?.let { "?return=" + URLEncoder.encode(it, StandardCharsets.UTF_8) } ?: ""),
-            )
-        assertEquals(302, start.status, start.toString())
-        assertEquals("/discord/authorize", URI(start.headers.firstValue("Location").get()).path)
-        return start.redirectQuery
-    }
-
-    private fun TestBrowser.finishDiscord(
-        start: Map<String, String>,
-        id: String?,
-    ): Reply {
-        FakeOidcProvider.discordId = id
-        val callback = URI(start.getValue("redirect_uri")).path
-        return get(
-            "$callback?code=fake-code&state=${URLEncoder.encode(start.getValue("state"), StandardCharsets.UTF_8)}",
-        )
-    }
-
+class DiscordLoginTest : BothProvidersLoginTest() {
     @Test
     fun `the start asks Discord for identify alone, with state and PKCE`() {
         val start = browser().startDiscord()
@@ -127,15 +96,5 @@ class DiscordLoginTest : GoogleLoginTest() {
     fun `the sign-up state names both providers`() {
         val providers = browser().get("/api/v1/signup").json.get("providers")
         assertEquals(listOf("google", "discord"), (0 until providers.size()).map { providers.get(it).asString() })
-    }
-
-    companion object {
-        @JvmStatic
-        @DynamicPropertySource
-        fun fakeDiscord(registry: DynamicPropertyRegistry) {
-            registry.add("mollu.auth.discord.authorization-uri") { FakeOidcProvider.baseUrl + "/discord/authorize" }
-            registry.add("mollu.auth.discord.token-uri") { FakeOidcProvider.baseUrl + "/discord/token" }
-            registry.add("mollu.auth.discord.user-info-uri") { FakeOidcProvider.baseUrl + "/discord/users/@me" }
-        }
     }
 }
