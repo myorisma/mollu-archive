@@ -1,27 +1,10 @@
-import type {
-  ApiError,
-  ScheduleEntry,
-  ScheduleError,
-  ScheduleKind,
-  ScheduleNames,
-  ScheduleReason,
-} from './api';
+import type { ApiError, ScheduleEntry, ScheduleError, ScheduleNames, ScheduleReason } from './api';
 import { ARMOR_TYPE_LABELS, TERRAIN_LABELS } from './labels';
 
 // The words of the confirmed schedule admin screen (plan 2026-11-29-future-schedule, section 5):
-// the kinds as the 미래시 screen names them (direction.md 5.14), an entry as one readable line,
-// and why a draft or a date was refused. Each table takes its keys from the generated types.
-
-export const KIND_LABELS: Record<ScheduleKind, string> = {
-  main_story: '메인 스토리',
-  event: '이벤트',
-  time_attack: '종합전술시험',
-  total_assault: '총력전',
-  grand_assault: '대결전',
-  multi_floor_raid: '제약해제결전',
-  pickup: '픽업',
-  other: '기타',
-};
+// an entry as one readable line, and why a draft or a date was refused. The kind tags are
+// KIND_LABELS in labels.ts, shared with the 미래시 screen. Each table takes its keys from the
+// generated types.
 
 type TimeAttackEntry = Extract<ScheduleEntry, { kind: 'time_attack' }>;
 
