@@ -41,8 +41,9 @@ class ForecastApiTest {
         )
         // Japan 08-01 → Korea 11-10: 101 days.
         event(844, "first", "2026-08-01T11:00", "2026-11-10T11:00", "테스트 이벤트")
-        // The rerun has its own ID (10000 + 844) and no name: 10-01 + 101 days = 01-10, late.
-        event(10844, "rerun", "2026-10-01T11:00", null, null)
+        // The rerun as the import stores it (event 844, run "rerun"), without a name of its own:
+        // 10-01 + 101 days = 01-10, late.
+        event(844, "rerun", "2026-10-01T11:00", null, null)
         // 10-20 + 101 days = 01-29; no pictures.
         event(845, "first", "2026-10-20T11:00", null, null)
         picture(844, "banner")
@@ -65,7 +66,7 @@ class ForecastApiTest {
     }
 
     @Test
-    fun `events carry their pictures, a rerun's through its event ID, and pickups their portraits`() {
+    fun `events carry their pictures and name, a rerun its event's, and pickups their portraits`() {
         val response = forecasts.forecast(now)
 
         assertEquals(kst("2027-01-10T06:10"), response.lastImportAt)
@@ -76,7 +77,7 @@ class ForecastApiTest {
         assertEquals(kst("2027-01-10T11:00"), rerun.startsAt)
         assertEquals(
             ForecastEventResponse(
-                10844,
+                844,
                 EventRunType.RERUN,
                 "테스트 이벤트",
                 "/images/events/banner/844-0123456789ab.png",
@@ -104,6 +105,24 @@ class ForecastApiTest {
         assertEquals(ForecastGroup.UNDATED, undated.group)
         assertEquals(listOf(10003), undated.students.map { it.id })
         assertEquals(3, response.items.size)
+    }
+
+    @Test
+    fun `a confirmed entry naming a rerun by its own ID (10000 + the event ID) gets the event's pictures`() {
+        entry("event", """{"eventId": 10844, "runType": "rerun"}""")
+
+        val confirmed = forecasts.forecast(now).items.single { it.state == ForecastState.CONFIRMED }
+
+        assertEquals(
+            ForecastEventResponse(
+                10844,
+                EventRunType.RERUN,
+                "테스트 이벤트",
+                "/images/events/banner/844-0123456789ab.png",
+                "/images/events/enter/844-0123456789ab.png",
+            ),
+            confirmed.event,
+        )
     }
 
     @Test

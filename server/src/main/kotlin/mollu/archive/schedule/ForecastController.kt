@@ -189,7 +189,12 @@ class ForecastService(
         private const val BANNER = "banner"
         private const val ENTER = "enter"
 
-        /** A rerun's own ID is 10000 + the event ID (plan section 5); its pictures are the event's. */
+        /**
+         * A rerun's own ID is 10000 + the event ID (plan section 5); its pictures are the event's.
+         * The import never stores such an ID (`game_events` keeps a rerun as the event ID with run
+         * type `rerun`). It reaches us only through a confirmed entry's `eventId`, written from
+         * SchaleDB's list of open events, which names a rerun this way (10844 for event 844).
+         */
         private const val RERUN_ID_OFFSET = 10000
 
         /** The event ID `event_pictures` keeps [eventId]'s pictures under: 10844 → 844. */

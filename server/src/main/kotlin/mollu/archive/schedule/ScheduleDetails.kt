@@ -89,7 +89,10 @@ data class MainStoryDetails(
 
 /** `event` (이벤트 스토리): one run of one event. */
 data class EventDetails(
-    /** SchaleDB event ID (a rerun may have its own, 10000 + the event ID); null when it cannot be told. */
+    /**
+     * SchaleDB event ID; null when it cannot be told. SchaleDB's list of open events names a rerun
+     * 10000 + the event ID, so an entry may carry that form.
+     */
     val eventId: Int?,
     val runType: EventRunType,
 ) : ScheduleDetails {
