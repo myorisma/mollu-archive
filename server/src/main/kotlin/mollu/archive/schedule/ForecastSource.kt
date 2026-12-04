@@ -186,14 +186,15 @@ class ForecastSource(
      * from SchaleDB's list of open events, which names a rerun this way. Once normalized here, the
      * entry merges with that run's global record, pairs with its Japan dates, and finds the
      * event's name and pictures. Such an ID is a rerun whatever the entry's `runType` says, so
-     * another run type is corrected to `rerun` with a WARN.
+     * another run type is corrected to `rerun` with a WARN. Only 10001 to 19999 is this form; any
+     * other ID (60000, say) is kept as it is and finds no run, so it shows as its own confirmed row.
      */
     private fun normalized(
         details: ScheduleDetails,
         entryId: Long,
     ): ScheduleDetails {
         val id = (details as? EventDetails)?.eventId ?: return details
-        if (id <= RERUN_ID_OFFSET) return details
+        if (id !in RERUN_IDS) return details
         if (details.runType != EventRunType.RERUN) {
             log.warn(
                 "Schedule entry {} names the rerun ID {} with the run type \"{}\"; read as a rerun",
@@ -231,5 +232,8 @@ class ForecastSource(
 
         /** SchaleDB names a rerun 10000 + the event ID (plan section 5). */
         const val RERUN_ID_OFFSET = 10000
+
+        /** The rerun IDs: 10000 + an event ID of 1 to 9999 (`event_pictures` takes the same range). */
+        val RERUN_IDS = RERUN_ID_OFFSET + 1..<2 * RERUN_ID_OFFSET
     }
 }

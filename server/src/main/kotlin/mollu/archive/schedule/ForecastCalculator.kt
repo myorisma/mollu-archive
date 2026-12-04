@@ -255,7 +255,7 @@ class ForecastCalculator(
             students.forEach { korea += KRound(it to details.runType, span.start, details, null, Mode.ORDER) }
         }
 
-        val pairing = pairKind(kind, japan, korea, { _, _ -> true }, RecordRules(baseStart(kind)))
+        val pairing = pairKind(kind, japan, korea, { _, _ -> true }, RecordRules(baseStart(kind)), wholeKind = false)
         if (pairing == null) return
         val lag = lagOf(kind)
         val japanRuns = input.events.filter { it.jp != null }
@@ -296,12 +296,17 @@ class ForecastCalculator(
             .forEach { undated += Row(ForecastState.FORECAST, kind, null, false, null, it) }
     }
 
-    /** The one 픽업 row of the Japan-only students that got no date (4.1, design standard 5.14). */
+    /**
+     * The one 픽업 row of the Japan-only students that got no date (4.1, design standard 5.14). A
+     * student already in a pickup row is left out: a dated one, or one undated with its Japan
+     * start because no lag is known yet, so that a student shows in one row only.
+     */
     private fun japanOnlyStudents() {
         val dated =
-            rows
-                .filter { it.kind == ScheduleKind.PICKUP && place(it) }
-                .flatMap { r -> r.students.map { it.studentId } }
+            (
+                rows.filter { it.kind == ScheduleKind.PICKUP && place(it) } +
+                    undated.filter { it.kind == ScheduleKind.PICKUP }
+            ).flatMap { r -> r.students.map { it.studentId } }
                 .toSet()
         val students = input.japanOnlyStudents.filterNot { it in dated }.map { PickupStudent(it, PickupRunType.FIRST) }
         if (students.isNotEmpty()) undated += Row.pickup(ForecastState.FORECAST, null, null, students, Binding.None)
@@ -314,6 +319,10 @@ class ForecastCalculator(
     /**
      * Pairs [korea] with [japan], each [JRound.group] apart, in Korea's start order. Null when the
      * kind is hidden (4.5); otherwise the Japan rounds to forecast and those without a date.
+     *
+     * A broken order hides the whole kind, unless [wholeKind] is false (pickups, paired per student
+     * and run type): then only that group's rounds are left out, the kind is not in [hidden], and a
+     * forecast row whose every student is left out has no students and is not made.
      */
     private fun pairKind(
         kind: ScheduleKind,
@@ -321,6 +330,7 @@ class ForecastCalculator(
         korea: List<KRound>,
         sameCells: (ScheduleDetails, ScheduleDetails) -> Boolean,
         rules: RecordRules?,
+        wholeKind: Boolean = true,
     ): Pairing? {
         val japanByGroup = japan.sortedBy { it.span.start }.groupBy { it.group }
         val states = mutableMapOf<Any, GroupState>()
@@ -379,7 +389,7 @@ class ForecastCalculator(
             }
         }
         ownLag?.let { ownLags[kind] = it }
-        if (states.values.any { it.hidden }) {
+        if (wholeKind && states.values.any { it.hidden }) {
             hidden += kind
             return null
         }
@@ -387,6 +397,7 @@ class ForecastCalculator(
         val noDate = mutableListOf<JRound>()
         for ((group, rounds) in japanByGroup) {
             val state = states[group]
+            if (state != null && state.hidden) continue
             if (state != null && state.last >= 0) {
                 upcoming += rounds.drop(state.last + 1).filterNot { it in paired }
             } else {

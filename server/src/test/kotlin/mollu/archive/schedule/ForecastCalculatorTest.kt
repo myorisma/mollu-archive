@@ -399,6 +399,61 @@ class ForecastCalculatorTest {
     }
 
     @Test
+    fun `a student whose order breaks is left out of the pickup forecasts, and the kind stays shown`() {
+        val result =
+            calculate(
+                now = kst("2027-03-26T12:00"),
+                events = borrowedLag100(),
+                firstRecordDay = LocalDate.parse("2026-12-01"),
+                jpObservations =
+                    listOf(
+                        observation(Region.JP, pickup(PickupRunType.RERUN, 401, 402), "2026-12-05T11:00", days = 14),
+                        observation(Region.JP, pickup(PickupRunType.RERUN, 401, 402), "2027-01-20T11:00", days = 14),
+                        observation(Region.JP, pickup(PickupRunType.RERUN, 402), "2027-02-01T11:00", days = 14),
+                    ),
+                globalObservations =
+                    listOf(
+                        // 12-05 → 03-15: 100 days for both.
+                        observation(
+                            Region.GLOBAL,
+                            pickup(PickupRunType.RERUN, 401, 402),
+                            "2027-03-15T11:00",
+                            days = 14,
+                        ),
+                        // 402's next Japan pickup is 01-20: 01-20 → 03-25 is 64 days, 36 off 100.
+                        observation(Region.GLOBAL, pickup(PickupRunType.RERUN, 402), "2027-03-25T11:00", days = 7),
+                    ),
+            )
+
+        assertEquals(emptyList(), result.hiddenKinds, "only the student is hidden, not the kind")
+        // 01-20 + 100 days = 04-30, without 402; the 02-01 pickup had only 402, so no row.
+        assertEquals(
+            listOf(kst("2027-04-30T11:00") to listOf(PickupStudent(401, PickupRunType.RERUN))),
+            result.items.filter { it.state == ForecastState.FORECAST }.map { it.span!!.start to it.students },
+        )
+    }
+
+    @Test
+    fun `without any lag a Japan-only student shows in one undated row only`() {
+        val result =
+            calculate(
+                now = kst("2027-01-10T12:00"),
+                firstRecordDay = LocalDate.parse("2026-12-01"),
+                jpObservations =
+                    listOf(observation(Region.JP, pickup(PickupRunType.FIRST, 201), "2026-12-10T11:00", days = 14)),
+                japanOnlyStudents = listOf(201, 203),
+            )
+
+        // No event pair, so no lag: 201's pickup is undated with its Japan start, and the
+        // Japan-only students' row keeps only 203.
+        assertEquals(
+            listOf(kst("2026-12-10T11:00") to listOf(201), null to listOf(203)),
+            result.items.map { item -> item.jpStart to item.students.map { it.studentId } },
+        )
+        assertTrue(result.items.all { it.group == ForecastGroup.UNDATED })
+    }
+
+    @Test
     fun `a forecast pickup goes into its event's row, and Japan-only students without a date stay undated`() {
         val events =
             borrowedLag100() +
@@ -510,6 +565,47 @@ class ForecastCalculatorTest {
         assertNull(late.span!!.end)
         assertTrue(late.late)
         assertTrue(at("2027-01-23T11:00").none { it.state == ForecastState.FORECAST })
+    }
+
+    @Test
+    fun `main story pairs by volume and chapter, borrowing the event lag until it has its own`() {
+        val japan =
+            listOf(
+                entry(MainStoryDetails(9, 1), "2026-08-01T11:00", null, region = EntryRegion.JP),
+                entry(MainStoryDetails(9, 2), "2026-09-01T11:00", null, region = EntryRegion.JP),
+            )
+        val notice = other("점검 보상", "2026-12-05T11:00", "2026-12-06T11:00")
+
+        fun at(
+            now: String,
+            vararg korea: StoredEntry,
+        ) = calculate(now = kst(now), events = borrowedLag101(), entries = japan + notice + korea)
+            .items
+            .filter { it.kind == ScheduleKind.MAIN_STORY || it.kind == ScheduleKind.OTHER }
+            .map { item ->
+                val chapter = (item.details as? MainStoryDetails)?.let { "${it.volume}-${it.chapter}" } ?: "other"
+                listOf(chapter, item.state, item.span?.start, item.span?.end)
+            }
+
+        // No Korean chapter yet: the borrowed 101 days. 08-01 + 101 = 11-10, 09-01 + 101 = 12-11.
+        assertEquals(
+            listOf(
+                listOf("9-1", ForecastState.FORECAST, kst("2026-11-10T11:00"), null),
+                listOf("other", ForecastState.CONFIRMED, kst("2026-12-05T11:00"), kst("2026-12-06T11:00")),
+                listOf("9-2", ForecastState.FORECAST, kst("2026-12-11T11:00"), null),
+            ),
+            at("2026-11-01T12:00"),
+        )
+        // 9-1 opens in Korea on 11-12: 08-01 → 11-12 is 103 days, its own lag. 09-01 + 103 = 12-13.
+        // The other entry is shown as it is and forecasts nothing.
+        assertEquals(
+            listOf(
+                listOf("9-1", ForecastState.CONFIRMED, kst("2026-11-12T11:00"), null),
+                listOf("other", ForecastState.CONFIRMED, kst("2026-12-05T11:00"), kst("2026-12-06T11:00")),
+                listOf("9-2", ForecastState.FORECAST, kst("2026-12-13T11:00"), null),
+            ),
+            at("2026-11-20T12:00", entry(MainStoryDetails(9, 1), "2026-11-12T11:00", null)),
+        )
     }
 
     // -----------------------------------------------------------------------------------------

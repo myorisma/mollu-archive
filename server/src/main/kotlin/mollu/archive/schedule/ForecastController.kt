@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse
 import mollu.archive.assets.AssetPrefixes
 import mollu.archive.assets.AssetTakedown
 import mollu.archive.assets.AssetsProperties
+import mollu.archive.assets.EventPictureKind
 import mollu.archive.jooq.tables.references.BOSSES
 import mollu.archive.jooq.tables.references.EVENT_PICTURES
 import mollu.archive.jooq.tables.references.STUDENTS
@@ -61,7 +62,8 @@ class ForecastService(
         private val takenDown =
             AssetTakedown.takenDownOf(
                 dsl,
-                listOf(AssetPrefixes.STUDENT_ICON, AssetPrefixes.STUDENT_COLLECTION, EVENT_BANNER, EVENT_ENTER),
+                listOf(AssetPrefixes.STUDENT_ICON, AssetPrefixes.STUDENT_COLLECTION) +
+                    EventPictureKind.entries.map { it.prefix },
             )
 
         private val students =
@@ -157,16 +159,15 @@ class ForecastService(
                 eventId = id,
                 runType = details.runType,
                 name = id?.let { eventNames[it] },
-                bannerUrl = id?.let { picture(it, BANNER, EVENT_BANNER) },
-                enterUrl = id?.let { picture(it, ENTER, EVENT_ENTER) },
+                bannerUrl = id?.let { picture(it, EventPictureKind.BANNER) },
+                enterUrl = id?.let { picture(it, EventPictureKind.ENTER) },
             )
         }
 
         private fun picture(
             eventId: Int,
-            kind: String,
-            prefix: String,
-        ): String? = if (prefix in takenDown) null else assets.urlOf(eventPictures[eventId to kind])
+            kind: EventPictureKind,
+        ): String? = if (kind.prefix in takenDown) null else assets.urlOf(eventPictures[eventId to kind.value])
 
         private fun student(student: PickupStudent): ForecastStudentResponse {
             val row = students[student.studentId]
@@ -179,15 +180,5 @@ class ForecastService(
                 imageUrl = if (AssetPrefixes.STUDENT_ICON in takenDown) null else assets.urlOf(row?.value3()),
             )
         }
-    }
-
-    companion object {
-        /** The event picture prefixes (spec 11.1 "미래시 event pictures"). */
-        const val EVENT_BANNER = "events/banner/"
-        const val EVENT_ENTER = "events/enter/"
-
-        /** `event_pictures.kind`. */
-        private const val BANNER = "banner"
-        private const val ENTER = "enter"
     }
 }

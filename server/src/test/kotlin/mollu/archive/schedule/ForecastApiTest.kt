@@ -147,6 +147,20 @@ class ForecastApiTest {
     }
 
     @Test
+    fun `an event ID outside 10001 to 19999 is kept as it is`() {
+        entry("event", """{"eventId": 60000, "runType": "first"}""")
+        entry("event", """{"eventId": 20000, "runType": "rerun"}""")
+
+        val confirmed = forecasts.forecast(now).items.filter { it.state == ForecastState.CONFIRMED }
+
+        assertEquals(
+            listOf(60000 to EventRunType.FIRST, 20000 to EventRunType.RERUN).sortedBy { it.first },
+            confirmed.map { it.event!!.eventId!! to it.event.runType }.sortedBy { it.first },
+        )
+        assertEquals(listOf(null, null), confirmed.map { it.event!!.bannerUrl })
+    }
+
+    @Test
     fun `a stored Japan-only time attack is undated, without a Japan date, before the students`() {
         dsl.execute(
             "insert into jp_only_time_attacks (time_attack_id, details, created_at, updated_at) " +
