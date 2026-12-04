@@ -4126,7 +4126,7 @@ a.primary-button:hover {
   max-width: none;
 }
 
-/* A tool (direction.md 5.8 "도구 버튼"): 44px, 10px at the sides, xs Bold. */
+/* A tool (direction.md 5.8 "Tool buttons"): 44px, 10px at the sides, xs Bold. */
 .tool-button {
   display: inline-flex;
   align-items: center;
@@ -4825,10 +4825,14 @@ a.primary-button:hover {
   margin: var(--space-4) 0 0;
 }
 
+/* The title, the hint and the fold button. The button keeps its place on the title row whether the
+   table is open or folded (folding hides the hint), so it does not jump away from the pointer. The
+   row lines up on the first lines' baseline, not the middle: a hint that wraps to two lines makes
+   the row taller below the button, and the button, the tallest above the baseline, stays at the top. */
 .growth-title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  display: grid;
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr) auto;
+  align-items: first baseline;
   gap: var(--space-1) var(--space-3);
   margin: 0 0 var(--space-2);
 }
@@ -4838,11 +4842,13 @@ a.primary-button:hover {
 }
 
 /* "접기" / "펼치기": a small text button at the title row's right end, a round rect (4.1), its
-   hit area 44px tall. */
+   hit area 44px tall. Wide enough for the longer word, so its left edge stays put too. */
 .growth-fold {
   position: relative;
+  grid-column: 3;
+  grid-row: 1;
+  min-width: calc(3em + 2 * var(--space-3) + 2px);
   min-height: 2rem;
-  margin-left: auto;
   padding: 0 var(--space-3);
   border: 1px solid var(--ink);
   border-radius: var(--radius-s);
@@ -5149,6 +5155,12 @@ a.primary-button:hover {
 @media (width < 48rem) {
   .growth-table {
     --growth-who: 8.5rem;
+  }
+
+  /* No room beside the title: the hint takes the row under it, the button stays on the title row. */
+  .growth-hint {
+    grid-column: 1 / -1;
+    grid-row: 2;
   }
 }
 
@@ -5973,9 +5985,9 @@ a.primary-button:hover {
 }
 
 /*
- * A skill's chip (direction.md 5.8 "팔레트 버튼"): one frame for every kind, 1px --line-strong on
- * paper. The kind is the block's own mark on the 32px face (.skill-symbol): none for an EX, the
- * turning arrow for a basic skill.
+ * A skill's chip (direction.md 5.8 "Palette buttons"): one frame for every kind, 1px
+ * --line-strong on paper. The kind is the block's own mark on the 32px face (.skill-symbol): none
+ * for an EX, the turning arrow for a basic skill.
  */
 .pal-skill {
   border: 1px solid var(--line-strong);
