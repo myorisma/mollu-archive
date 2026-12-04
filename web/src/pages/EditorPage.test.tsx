@@ -1514,6 +1514,9 @@ describe('EditorPage: the growth table', () => {
     }
     expect(fireEvent.keyDown(star(), { key: 'ArrowDown', altKey: true })).toBe(false);
     expect(fireEvent.keyDown(star(), { key: 'Tab' })).toBe(true);
+    // A phone opens its picker from the tap, not from the press made after it: the tap's end is
+    // stopped too.
+    expect(fireEvent.touchEnd(star())).toBe(false);
     for (const name of ['인연 랭크 1~100', '능력 개방 체력 0~25', '능력 개방 공격력 0~25']) {
       expect(cell(`${ME} ${name}`).getAttribute('aria-disabled'), name).toBeNull();
     }
