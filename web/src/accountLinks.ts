@@ -1,5 +1,6 @@
 // 내 정보's account settings that need no screen (direction.md 5.10b; spec 8): the one-time
-// `?link=` flag a link's round trip comes back with, and the texts of the social rows.
+// `?link=` flag a link's round trip comes back with, the texts of the "로그인 방법" rows (link
+// results, hints, unlinking), and the withdrawal texts.
 
 import type { Provider } from './api';
 import { PROVIDER_NAMES } from './login';
@@ -91,13 +92,13 @@ export function linkStartFailed(provider: Provider): string {
   return `${PROVIDER_NAMES[provider]} 연결을 시작하지 못했습니다. 다시 시도해 주세요.`;
 }
 
-/** The unlink confirm's line; both names take 로 (direction.md 5.10b). */
 /**
  * The hint under the row of the provider that designates the admin (direction.md 5.10b): its
  * 연결 끊기 is off. It takes the place of the last-account hint.
  */
 export const ADMIN_IDENTITY_HINT = '관리자로 지정된 계정이라 끊을 수 없습니다.';
 
+/** The unlink confirm's line; both names take 로 (direction.md 5.10b). */
 export function unlinkQuestion(provider: Provider): string {
   const name = PROVIDER_NAMES[provider];
   return `끊으면 ${name}로는 이 계정에 로그인할 수 없습니다. 나중에 다시 연결할 수 있습니다.`;

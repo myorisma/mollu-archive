@@ -475,6 +475,11 @@ function GrowthRow({
       // A shut star cell stays focusable and described, like the shut inputs, but cannot change
       // and does not open: it holds only the chosen choice, and the press and the keys that open
       // a list are stopped (Chromium, Firefox and WebKit open a select on these).
+      // A tap is stopped at its end, before the press the browser makes from it: a phone opens its
+      // picker from the tap itself (iOS on the focus the tap gives), which stopping the press does
+      // not reach. So a tap gives no focus either; the keyboard still reaches the cell. React adds
+      // the touch end listener as not passive, so the stop holds. A swipe that scrolls the table
+      // ends with a touch end that cannot be stopped, so scrolling is untouched.
       const choices = shut
         ? STAR_CHOICES.filter((choice) => choice.value === chosen)
         : STAR_CHOICES;
@@ -501,6 +506,7 @@ function GrowthRow({
                   }
                 : undefined
             }
+            onTouchEnd={shut ? (event) => event.preventDefault() : undefined}
             onKeyDown={
               shut
                 ? (event) => {

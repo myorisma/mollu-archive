@@ -1,20 +1,9 @@
-import type { DungeonType, Forecast, ForecastItem, ForecastPickup, ScheduleKind } from './api';
+import type { DungeonType, Forecast, ForecastItem, ForecastPickup } from './api';
+import { KIND_LABELS } from './labels';
 
 // The words and the dates of the 미래시 screen (docs/design/direction.md 5.14; plan section 5).
 // The server decides the groups, the order and the states; this file only writes them. Every date
 // is Korea's (KST), whatever the device's time zone.
-
-/** The short kind tags (direction.md 5.14 "Content"). */
-export const KIND_LABELS: Record<ScheduleKind, string> = {
-  main_story: '메인 스토리',
-  event: '이벤트',
-  time_attack: '종합전술시험',
-  total_assault: '총력전',
-  grand_assault: '대결전',
-  multi_floor_raid: '제약해제결전',
-  pickup: '픽업',
-  other: '기타',
-};
 
 /** A Joint Firing Drill's kind, in Korean (AI decision: the drill kinds of spec 4.1). */
 export const DUNGEON_LABELS: Record<DungeonType, string> = {

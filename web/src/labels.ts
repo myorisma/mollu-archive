@@ -1,5 +1,6 @@
 import type {
   ArmorType,
+  ScheduleKind,
   Season,
   Student,
   TacticContent,
@@ -49,6 +50,18 @@ export const VISIBILITY_LABELS: Record<Visibility, string> = {
   private: '비공개',
   link: '링크 공유',
   public: '전체 공개',
+};
+
+/** The short schedule kind tags of the 미래시 and admin schedule screens (direction.md 5.14). */
+export const KIND_LABELS: Record<ScheduleKind, string> = {
+  main_story: '메인 스토리',
+  event: '이벤트',
+  time_attack: '종합전술시험',
+  total_assault: '총력전',
+  grand_assault: '대결전',
+  multi_floor_raid: '제약해제결전',
+  pickup: '픽업',
+  other: '기타',
 };
 
 export const TERRAIN_LABELS: Record<TacticContent['terrain'], string> = {
@@ -141,10 +154,12 @@ function seoulDay(iso: string): { year: string; month: string; day: string } {
 
 /**
  * A season run's days in Korea's time (direction.md 27 "Season picker"): "2026.06.30 ~ 07.07",
- * the end with its year only when the year changes, "2024.12.31 ~ 2025.01.07".
+ * the end with its year only when the year changes, "2024.12.31 ~ 2025.01.07". A run without an end
+ * yet (null) shows the start only, "2026.06.30 ~".
  */
-export function seasonDates(run: { startsAt: string; endsAt: string }): string {
+export function seasonDates(run: { startsAt: string; endsAt?: string | null }): string {
   const start = seoulDay(run.startsAt);
+  if (!run.endsAt) return `${start.year}.${start.month}.${start.day} ~`;
   const end = seoulDay(run.endsAt);
   const endYear = end.year === start.year ? '' : `${end.year}.`;
   return `${start.year}.${start.month}.${start.day} ~ ${endYear}${end.month}.${end.day}`;

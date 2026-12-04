@@ -187,6 +187,51 @@ test('퍼펙트 적용 fills and shuts a row, is saved, and is shown in the prev
   ]);
 });
 
+// A phone opens a select's picker from the tap, before the press the browser makes from it, so
+// stopping the press is not enough there. Touch input is made in Chromium only (as editor-dnd).
+test('a tap on a shut star cell on a phone is stopped before it can open the picker', async ({
+  browser,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'touch input is checked in Chromium');
+  const context = await browser.newContext({
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 390, height: 844 },
+  });
+  const page = await context.newPage();
+  await open(page, context);
+  await perfect(page, '학생10001').tap();
+  const shutStar = star(page, '학생10001');
+  await expect(shutStar).toHaveAttribute('aria-disabled', 'true');
+  await shutStar.scrollIntoViewIfNeeded();
+  // On the window, so that the screen's own handlers have run when an event is seen.
+  await shutStar.evaluate((element) => {
+    const seen: string[] = [];
+    (window as unknown as { seen?: string[] }).seen = seen;
+    for (const type of ['touchend', 'mousedown', 'click']) {
+      window.addEventListener(type, (event) => {
+        if (event.target === element) {
+          seen.push(`${type}${event.defaultPrevented ? ' stopped' : ''}`);
+        }
+      });
+    }
+  });
+  // force: Playwright counts an aria-disabled control as off and would not tap it.
+  await shutStar.tap({ force: true });
+  // The tap's end is stopped, so no press and no click follow, and the cell takes no focus.
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { seen?: string[] }).seen))
+    .toEqual(['touchend stopped']);
+  await expect(shutStar).not.toBeFocused();
+  await expect(shutStar).toHaveValue('w4');
+  // An open star cell still takes the tap as a phone does.
+  const openStar = table(page).getByRole('combobox').nth(1);
+  await openStar.tap();
+  await expect(openStar).toBeFocused();
+  await context.close();
+});
+
 test('the table scrolls alone on a phone, the student and 퍼펙트 적용 columns staying', async ({
   page,
   context,

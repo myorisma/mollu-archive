@@ -57,9 +57,9 @@ locals {
 
   # Prefixes CloudFront may read (the bucket policy below), that is, what has a public address.
   # Not the list above: students/portrait/ is only kept (spec 11.1), so its keys answer 404 at the
-  # CDN. students/collection/ is served for the shared student portrait (spec 11.1). errors/ holds the CDN's own 404 body and must stay. A kind
-  # the screen is to use gets a line here, after the spec says so, and in $servedPrefixes of
-  # infra/scripts/takedown-assets.ps1.
+  # CDN. students/collection/ is served for the shared student portrait (spec 11.1). errors/ holds
+  # the CDN's own 404 body and must stay. A kind the screen is to use gets a line here, after the
+  # spec says so, and in $servedPrefixes of infra/scripts/takedown-assets.ps1.
   asset_served_prefixes = [
     "students/icon/",
     "students/collection/",

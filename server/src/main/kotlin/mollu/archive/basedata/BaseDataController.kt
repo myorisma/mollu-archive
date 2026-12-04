@@ -13,6 +13,7 @@ import mollu.archive.jooq.tables.references.SEASON_ARMOR_TYPES
 import mollu.archive.jooq.tables.references.STUDENTS
 import mollu.archive.jooq.tables.references.STUDENT_ALIASES
 import mollu.archive.jooq.tables.references.STUDENT_EX_TAGS
+import mollu.archive.schedule.openEnd
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.impl.DSL
@@ -171,13 +172,14 @@ class BaseDataController(
                 .fetch()
                 .map { row ->
                     val r = row.into(SEASONS)
-                    val own = SeasonRunResponse(r.seasonDisplay!!, r.startsAt!!.toInstant(), r.endsAt!!.toInstant())
+                    val own =
+                        SeasonRunResponse(r.seasonDisplay!!, r.startsAt!!.toInstant(), openEnd(r.endsAt!!.toInstant()))
                     val partner =
                         row.get(GLOBAL_PARTNER.SEASON_DISPLAY)?.let {
                             SeasonRunResponse(
                                 it,
                                 row.get(GLOBAL_PARTNER.STARTS_AT)!!.toInstant(),
-                                row.get(GLOBAL_PARTNER.ENDS_AT)!!.toInstant(),
+                                openEnd(row.get(GLOBAL_PARTNER.ENDS_AT)!!.toInstant()),
                             )
                         }
                     val japanese = code<Region>(r.region) == Region.JP

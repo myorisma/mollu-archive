@@ -4,6 +4,9 @@ import mollu.archive.basedata.ArmorType
 import mollu.archive.basedata.Region
 import mollu.archive.basedata.Terrain
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -19,6 +22,7 @@ import kotlin.test.assertTrue
  * forecasts, the empty period and the event pickups. Times are KST; day counts are written out in
  * the comments.
  */
+@ExtendWith(OutputCaptureExtension::class)
 class ForecastCalculatorTest {
     // -----------------------------------------------------------------------------------------
     // Events and the lag
@@ -428,7 +432,9 @@ class ForecastCalculatorTest {
     }
 
     @Test
-    fun `a student whose order breaks is left out of the pickup forecasts, and the kind stays shown`() {
+    fun `a student whose order breaks is left out of the pickup forecasts, and the kind stays shown`(
+        output: CapturedOutput,
+    ) {
         val result =
             calculate(
                 now = kst("2027-03-26T12:00"),
@@ -460,6 +466,48 @@ class ForecastCalculatorTest {
             listOf(kst("2027-04-30T11:00") to listOf(PickupStudent(401, PickupRunType.RERUN))),
             result.items.filter { it.state == ForecastState.FORECAST }.map { it.span!!.start to it.students },
         )
+        // One INFO line for the dropped 02-01 pickup, none for the 01-20 one that keeps 401.
+        val dropped = output.all.lines().filter { "Pickup forecast dropped" in it }
+        assertEquals(1, dropped.size, "$dropped")
+        val line = dropped.single()
+        assertTrue("INFO" in line && "starting 2027-02-01T02:00:00Z (rerun)" in line, line)
+        assertTrue("every one (402) is hidden" in line, line)
+    }
+
+    @Test
+    fun `a pickup dropped by a broken order that opened in Japan before the base date logs nothing`(
+        output: CapturedOutput,
+    ) {
+        val result =
+            calculate(
+                now = kst("2027-03-26T12:00"),
+                events = borrowedLag100(),
+                firstRecordDay = LocalDate.parse("2026-12-01"),
+                jpObservations =
+                    listOf(
+                        // Before the base date 12-01; 10-01 → 03-15 is 165 days, too far to pair.
+                        observation(Region.JP, pickup(PickupRunType.RERUN, 402), "2026-10-01T11:00", days = 14),
+                        observation(Region.JP, pickup(PickupRunType.RERUN, 401, 402), "2026-12-05T11:00", days = 14),
+                        observation(Region.JP, pickup(PickupRunType.RERUN, 401, 402), "2027-01-20T11:00", days = 14),
+                    ),
+                globalObservations =
+                    listOf(
+                        observation(
+                            Region.GLOBAL,
+                            pickup(PickupRunType.RERUN, 401, 402),
+                            "2027-03-15T11:00",
+                            days = 14,
+                        ),
+                        observation(Region.GLOBAL, pickup(PickupRunType.RERUN, 402), "2027-03-25T11:00", days = 7),
+                    ),
+            )
+
+        // 402 is left out as before, and its 10-01 pickup with it, but that one opened before 12-01.
+        assertEquals(
+            listOf(kst("2027-04-30T11:00") to listOf(PickupStudent(401, PickupRunType.RERUN))),
+            result.items.filter { it.state == ForecastState.FORECAST }.map { it.span!!.start to it.students },
+        )
+        assertEquals(emptyList(), output.all.lines().filter { "Pickup forecast dropped" in it })
     }
 
     @Test

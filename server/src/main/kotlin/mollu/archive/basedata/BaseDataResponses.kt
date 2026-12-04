@@ -102,7 +102,8 @@ data class SeasonRunResponse(
     /** The season number as the game shows it: "94" or "BETA". Not unique. */
     val display: String,
     val startsAt: Instant,
-    val endsAt: Instant,
+    /** Null when the source has no end yet (SchaleDB's "no end" close, as in the forecast). */
+    val endsAt: Instant?,
 )
 
 data class SeasonArmorTypeResponse(
