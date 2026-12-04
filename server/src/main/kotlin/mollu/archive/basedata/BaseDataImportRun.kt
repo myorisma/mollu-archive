@@ -200,8 +200,8 @@ internal class BaseDataImportRun(
     }
 
     /**
-     * The face points of the boss pictures from [BossArtFile] (spec 6.2, 11.1), after the bosses
-     * they point at. The file wins: a boss without an entry for a picture gets null there. A point
+     * The face points and scales of the boss pictures from [BossArtFile] (spec 6.2, 11.1), after the
+     * bosses they point at. The file wins: a boss without an entry for a picture gets null there. A point
      * for a boss that does not exist stops the whole import, as a gimmick's does.
      */
     private fun importBossArt() {
@@ -215,7 +215,15 @@ internal class BaseDataImportRun(
             val points = byBoss[bossKey].orEmpty()
             val banner = points.firstOrNull { it.variant == BossArtVariant.NORMAL }
             val insane = points.firstOrNull { it.variant == BossArtVariant.INSANE }
-            val wanted = BossFacePoints(banner?.faceX, banner?.faceY, insane?.faceX, insane?.faceY)
+            val wanted =
+                BossFacePoints(
+                    banner?.faceX,
+                    banner?.faceY,
+                    insane?.faceX,
+                    insane?.faceY,
+                    bannerScale = banner?.scale,
+                    insaneScale = insane?.scale,
+                )
             counts =
                 if (wanted == current) {
                     counts.copy(unchanged = counts.unchanged + 1)

@@ -328,14 +328,15 @@ describe('the type', () => {
       '.ex-tag-badge: 10px',
       '.pal-tile > .ex-tag-badge: 9px',
       '.fcard-digit: 16.8cqh',
-      // The My tactics card's display words, the game's difficulty card sizes (direction.md 5.8
-      // "내 택틱" v7): the faint boss name, the boss and the difficulty, and on a phone both words
-      // and the party count's number.
+      // The My tactics card's display words, the game's difficulty card at size 작게 2 (direction.md
+      // 5.8 "내 택틱"): the faint boss name, the boss and the difficulty, the party count's number,
+      // and on a phone both words and line 3.
       '.ig-none: 2.25rem',
-      '.ig-boss-name: 1.75rem',
-      '.ig-diff: 1.75rem',
-      '@media (width < 40rem) .ig-boss-name, .ig-diff: 1.375rem',
-      '@media (width < 40rem) .pc b: 1.25rem',
+      '.ig-boss-name: 1.375rem',
+      '.ig-diff: 1.375rem',
+      '.pc b: 1.25rem',
+      '@media (width < 40rem) .ig-boss-name, .ig-diff: 1.125rem',
+      '@media (width < 40rem) .ig-meta: 0.8125rem',
     ]);
     // The 12px is for the faces' names and their bubble, a chip name's bracket, the form badge, the
     // palette's note on the boss's gimmicks, the editor's copy warning, the

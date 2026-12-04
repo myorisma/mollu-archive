@@ -1,5 +1,5 @@
 {
-  "_comment": "Face points of the My tactics card's boss pictures (spec 6.2 bosses, 11.1): where the boss's face is, in percent of the picture's width and height, so that the card keeps it visible with a full party 1. variant normal is the boss banner, insane the Insane illustration. Read by the import, which writes them to the boss rows; a picture without an entry uses 50, 50. A new boss takes one line per picture it has.",
+  "_comment": "Face points of the My tactics card's boss pictures (spec 6.2 bosses, 11.1): where the boss's face is, in percent of the picture's width and height, so that the card keeps it visible with a full party 1. variant normal is the boss banner, insane the Insane illustration. Read by the import, which writes them to the boss rows; a picture without an entry uses 50, 50. scale (optional, 0.5 to 1.5, two decimals at most) is how high the card draws the picture, as a share of its height; without it 1. A close-up picture is drawn smaller and then sits on the card's bottom edge. A new boss takes one line per picture it has.",
   "points": [
     {"boss": "binah", "variant": "normal", "faceX": 25, "faceY": 60},
     {"boss": "binah", "variant": "insane", "faceX": 27, "faceY": 60},
@@ -11,8 +11,8 @@
     {"boss": "hieronymus", "variant": "insane", "faceX": 45, "faceY": 55},
     {"boss": "kaiten", "variant": "normal", "faceX": 54, "faceY": 25},
     {"boss": "kaiten", "variant": "insane", "faceX": 59, "faceY": 25},
-    {"boss": "perorodzilla", "variant": "normal", "faceX": 40, "faceY": 60},
-    {"boss": "perorodzilla", "variant": "insane", "faceX": 45, "faceY": 62},
+    {"boss": "perorodzilla", "variant": "normal", "faceX": 34, "faceY": 45},
+    {"boss": "perorodzilla", "variant": "insane", "faceX": 36, "faceY": 45},
     {"boss": "hod", "variant": "normal", "faceX": 33, "faceY": 50},
     {"boss": "hod", "variant": "insane", "faceX": 39, "faceY": 52},
     {"boss": "goz", "variant": "normal", "faceX": 50, "faceY": 50},

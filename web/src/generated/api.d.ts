@@ -832,6 +832,8 @@ export interface components {
             reason: "signup" | "reconsent";
         };
         PortraitFace: {
+            /** Format: double */
+            scale: number;
             /** Format: int32 */
             x: number;
             /** Format: int32 */

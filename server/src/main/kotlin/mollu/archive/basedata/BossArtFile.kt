@@ -8,6 +8,8 @@ import tools.jackson.databind.DeserializationFeature
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 import java.io.IOException
+import java.math.BigDecimal
+import java.math.RoundingMode
 
 /** Which boss picture a face point belongs to (spec 6.2 `bosses`, 11.1). */
 enum class BossArtVariant(
@@ -32,6 +34,11 @@ data class FileBossFacePoint(
     val variant: BossArtVariant,
     val faceX: Int,
     val faceY: Int,
+    /**
+     * How high the card draws the picture, as a share of its height ([BossArtFile.SCALES], two
+     * decimals); null without one, which the card reads as 1.
+     */
+    val scale: BigDecimal? = null,
 )
 
 /**
@@ -42,19 +49,24 @@ data class FileBossFacePoint(
  * {
  *   "_comment": "...",
  *   "points": [
- *     {"boss": "binah", "variant": "insane", "faceX": 27, "faceY": 60}
+ *     {"boss": "binah", "variant": "insane", "faceX": 27, "faceY": 60},
+ *     {"boss": "example", "variant": "insane", "faceX": 36, "faceY": 62, "scale": 0.75}
  *   ]
  * }
  * ```
  *
- * Strict, as [GimmickFile]: an unknown property, a missing one, a wrong type, a point outside 0 to
- * 100 or a boss and variant twice makes the whole file fail with [BossArtFileException].
+ * `scale` is optional. Strict, as [GimmickFile]: an unknown property, a missing one, a wrong type, a
+ * point outside 0 to 100, a scale outside [SCALES] or with more than two decimals, or a boss and
+ * variant twice makes the whole file fail with [BossArtFileException].
  */
 object BossArtFile {
     const val DEFAULT_LOCATION = "classpath:base-data/boss-art.json"
 
     private const val MAX_BOSS_KEY = 32
     private val PERCENT = 0..100
+
+    /** The scales a picture may have, as `bosses.banner_scale` and `insane_scale` allow (V27). */
+    val SCALES = BigDecimal("0.50")..BigDecimal("1.50")
 
     /** [location] is a Spring resource location: `classpath:…` or `file:…`. */
     fun read(location: String): List<FileBossFacePoint> = read(DefaultResourceLoader().getResource(location))
@@ -127,7 +139,22 @@ object BossArtFile {
             variant = variant,
             faceX = node.requirePercent("faceX", label),
             faceY = node.requirePercent("faceY", label),
+            scale = node.optionalScale(label),
         )
+    }
+
+    /** A number in [SCALES] with at most two decimals, kept with exactly two; null when absent. */
+    private fun JsonNode.optionalScale(label: String): BigDecimal? {
+        val node = get("scale") ?: return null
+        if (!node.isNumber) throw BossArtFileException("$label: scale is not a number")
+        val value = node.decimalValue()
+        if (value.stripTrailingZeros().scale() > 2) {
+            throw BossArtFileException("$label: scale $value has more than two decimals")
+        }
+        if (value !in SCALES) {
+            throw BossArtFileException("$label: scale $value is outside ${SCALES.start}..${SCALES.endInclusive}")
+        }
+        return value.setScale(2, RoundingMode.UNNECESSARY)
     }
 
     /** A whole number from 0 to 100; `1.0` and `"1"` are not. */
@@ -147,7 +174,7 @@ object BossArtFile {
     private const val COMMENT = "_comment"
     private const val POINTS = "points"
     private val ROOT_PROPERTIES = setOf(COMMENT, POINTS)
-    private val ENTRY_PROPERTIES = setOf("boss", "variant", "faceX", "faceY")
+    private val ENTRY_PROPERTIES = setOf("boss", "variant", "faceX", "faceY", "scale")
 
     /** Reads trees only. Duplicate properties are an error, so that no value is silently lost. */
     private val mapper: JsonMapper =
@@ -164,10 +191,15 @@ class BossArtFileException(
     cause: Throwable? = null,
 ) : RuntimeException(message, cause)
 
-/** One boss row's face points, as the import compares and writes them (each null without one). */
+/**
+ * One boss row's face points and picture scales, as the import compares and writes them (each null
+ * without one). The scales have two decimals, as the column keeps them.
+ */
 data class BossFacePoints(
     val bannerX: Int?,
     val bannerY: Int?,
     val insaneX: Int?,
     val insaneY: Int?,
+    val bannerScale: BigDecimal? = null,
+    val insaneScale: BigDecimal? = null,
 )

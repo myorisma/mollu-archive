@@ -27,7 +27,8 @@ export function shownScore(score: string | null | undefined): string | null {
  * it (a link cannot hold a button). Line 1 is the boss, the difficulty and the party count, line 2
  * the title, line 3 the type, the terrain and the score. Behind them, the boss's picture for the
  * difficulty on the terrain's lobby background, each with a CSS stand-in while it is missing or
- * fails to load; at the bottom left, party 1.
+ * fails to load (the picture in its own box right of the words, placed by its face point and
+ * drawn at its scale); at the bottom left, party 1.
  */
 export function MyTacticCard({ item }: { item: MyTacticItem }) {
   const title = shownTitle(item.title);
@@ -51,9 +52,11 @@ export function MyTacticCard({ item }: { item: MyTacticItem }) {
     setBlocked(!opened);
   }
 
+  // The face point places the picture in the art box; the scale sets its height (direction.md 5.8).
   const face = {
     '--fx': item.boss.portraitFace.x,
     '--fy': item.boss.portraitFace.y,
+    '--s': item.boss.portraitFace.scale,
   } as CSSProperties;
 
   return (
