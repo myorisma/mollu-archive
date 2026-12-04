@@ -82,7 +82,8 @@ export function LoginPopupProvider({ children }: { children: ReactNode }) {
   const location = useLocation();
   const navigate = useNavigate();
   const [request, setRequest] = useState<Request | null>(null);
-  // The flag, and the page it came back to (without the flag).
+  // The flag, and the page signing in returns to: the page the flag came back to, without the
+  // flag or the hash, through the return address check ("/" when it fails, spec 8).
   const [flag, setFlag] = useState<{ flag: LoginFlag; back: string } | null>(null);
 
   useEffect(() => {
@@ -99,7 +100,8 @@ export function LoginPopupProvider({ children }: { children: ReactNode }) {
     if (flag === null || account.status === 'loading') return;
     setFlag(null);
     if (account.status === 'member') return;
-    // A member page sends a guest home (Guards) while the popup opens: it still returns there.
+    // A guard may send the guest home from that page while the popup opens (a member page with
+    // the login notice, an admin page with the other): signing in still returns to it.
     const { back } = flag;
     if (flag.flag === 'error' || flag.flag === 'cancelled') {
       setRequest({ step: 'login', failure: flag.flag, back });

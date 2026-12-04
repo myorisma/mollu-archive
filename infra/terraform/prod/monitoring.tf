@@ -72,11 +72,14 @@ resource "aws_cloudwatch_metric_alarm" "app_errors" {
 }
 
 # The daily import (mollu-import-daily.timer, 06:00 KST) has not succeeded for 60 hours: ten
-# six-hour periods in a row without a success line. That is two missed daily runs, and the alarm
-# fires about 12 hours after the second, so a late run never races it. It also catches a timer that
-# does not run and a run that ends without an ERROR line (future schedule plan, Q10). Missing data
-# is breaching, so right after the apply that creates it the alarm fires once until the first
-# success; start mollu-import-daily once after that apply (the private operations guide).
+# six-hour periods in a row without a success line. The periods are aligned to UTC (they start at
+# 03:00, 09:00, 15:00 and 21:00 KST), and a run starts between 06:00 and 06:20 KST, inside the
+# 03:00-09:00 period. After the last success the ten empty periods run from 09:00 that day to
+# 21:00 KST two days later: two missed daily runs, and the alarm fires about 15 hours after the
+# second (about 63 hours after the last success), so a late run never races it. It also catches a
+# timer that does not run and a run that ends without an ERROR line (future schedule plan, Q10).
+# Missing data is breaching, so right after the apply that creates it the alarm fires once until
+# the first success; start mollu-import-daily once after that apply (the private operations guide).
 resource "aws_cloudwatch_metric_alarm" "import_stale" {
   alarm_name          = "${local.name}-import-stale"
   alarm_description   = "No base data import succeeded (exit 0 or 2) for 60 hours. Look at stream <instance_id>/import of /mollu/prod/app and at mollu-import-daily.timer."

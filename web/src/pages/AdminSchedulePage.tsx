@@ -19,10 +19,10 @@ import {
 import { Dialog } from '../components/Dialog';
 import { SubmitButton } from '../components/SubmitButton';
 import { errorMessage } from '../errorMessages';
+import { KIND_LABELS } from '../labels';
 import {
   entryText,
   errorLine,
-  KIND_LABELS,
   periodText,
   REASON_MESSAGES,
   regionText,
