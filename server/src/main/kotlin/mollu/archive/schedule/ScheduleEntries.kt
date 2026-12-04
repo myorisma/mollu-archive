@@ -197,14 +197,22 @@ class ScheduleEntries(
             if (eventIds.isEmpty()) {
                 emptyList()
             } else {
-                // One name per event, the same in every run row (plan 3.4).
-                dsl
-                    .selectDistinct(GAME_EVENTS.EVENT_ID, GAME_EVENTS.NAME)
-                    .from(GAME_EVENTS)
-                    .where(GAME_EVENTS.EVENT_ID.`in`(eventIds))
-                    .orderBy(GAME_EVENTS.EVENT_ID)
-                    .fetch { ScheduleEventName(it.value1()!!, it.value2()?.takeIf(String::isNotEmpty)) }
-                    .distinctBy { it.id }
+                // One name per event, the same in every run row (plan 3.4). A rerun's own ID
+                // (10844) is answered under that ID with its event's name (844's).
+                val found =
+                    dsl
+                        .selectDistinct(GAME_EVENTS.EVENT_ID, GAME_EVENTS.NAME)
+                        .from(GAME_EVENTS)
+                        .where(GAME_EVENTS.EVENT_ID.`in`(eventIds.map(EventIds::eventIdOf)))
+                        .fetch()
+                        .groupBy({ it.value1()!! }, { it.value2()?.takeIf(String::isNotEmpty) })
+                        .mapValues { (_, names) -> names.firstOrNull { it != null } }
+                eventIds
+                    .sorted()
+                    .mapNotNull { id ->
+                        val event = EventIds.eventIdOf(id)
+                        if (event in found) ScheduleEventName(id, found[event]) else null
+                    }
             }
         val raids =
             details

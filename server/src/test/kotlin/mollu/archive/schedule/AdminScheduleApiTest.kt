@@ -264,7 +264,33 @@ class AdminScheduleApiTest : TacticDbTest() {
             ),
             refusals(preview(draft(KR_URL, entries = entries))),
         )
-        preview(draft(KR_URL, entries = entries.take(2))).andExpect { status { isOk() } }
+
+        // A rerun's own ID is shown with its event's name, in the preview and in the saved list.
+        val named = listOf(event(10844, "rerun"))
+
+        fun eventNames(response: MockHttpServletResponse) =
+            body(response)["names"]["events"].items().map { "${it["id"].asInt()} ${it["name"].asString()}" }
+        assertEquals(
+            listOf("10844 테스트 이벤트"),
+            eventNames(preview(draft(KR_URL, entries = named)).andExpect { status { isOk() } }.andReturn().response),
+        )
+        save(draft(KR_URL, entries = named)).andExpect { status { isOk() } }
+        assertEquals(
+            listOf("10844 테스트 이벤트"),
+            eventNames(
+                mockMvc
+                    .get(SCHEDULE) { with(admin()) }
+                    .andExpect { status { isOk() } }
+                    .andReturn()
+                    .response,
+            ),
+        )
+        assertEquals(
+            10844,
+            body(
+                mockMvc.get(SCHEDULE) { with(admin()) }.andReturn().response,
+            )["notices"][0]["entries"][0]["eventId"].asInt(),
+        )
     }
 
     @Test

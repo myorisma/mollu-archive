@@ -125,14 +125,14 @@ class ScheduleDraftCheck(
 
             is ScheduleEntryInput.Event -> {
                 val id = entry.eventId
-                if (id != null && id !in EVENT_IDS && id !in RERUN_IDS) {
+                if (id != null && id !in EventIds.EVENT_IDS && id !in EventIds.RERUN_IDS) {
                     refuse(ScheduleReason.NUMBER_OUT_OF_RANGE, "$at/eventId")
                 } else if (id != null) {
                     // A rerun's own ID (10000 + the event ID) names a rerun only.
-                    if (id in RERUN_IDS && entry.runType != EventRunType.RERUN) {
+                    if (id in EventIds.RERUN_IDS && entry.runType != EventRunType.RERUN) {
                         refuse(ScheduleReason.RERUN_ID_NOT_RERUN, "$at/runType")
                     }
-                    if (eventIdOf(id) !in known.events) refuse(ScheduleReason.UNKNOWN_EVENT, "$at/eventId")
+                    if (EventIds.eventIdOf(id) !in known.events) refuse(ScheduleReason.UNKNOWN_EVENT, "$at/eventId")
                 }
             }
 
@@ -316,8 +316,8 @@ class ScheduleDraftCheck(
             entries
                 .filterIsInstance<ScheduleEntryInput.Event>()
                 .mapNotNull { it.eventId }
-                .filter { it in EVENT_IDS || it in RERUN_IDS }
-                .map(::eventIdOf)
+                .filter { it in EventIds.EVENT_IDS || it in EventIds.RERUN_IDS }
+                .map(EventIds::eventIdOf)
                 .toSet()
         val timeAttackIds = entries.filterIsInstance<ScheduleEntryInput.TimeAttack>().mapNotNull { it.timeAttackId }
         val raidIds = entries.filterIsInstance<ScheduleEntryInput.MultiFloorRaid>().mapNotNull { it.multiFloorRaidId }
@@ -398,19 +398,6 @@ class ScheduleDraftCheck(
     companion object {
         /** A notice's entries; a notice has 4 to 8 (plan 3.2), a Japan backfill some dozens. */
         const val MAX_ENTRIES = 200
-
-        /** SchaleDB event IDs; game_events and event_pictures hold these. */
-        val EVENT_IDS = 1..9999
-
-        /**
-         * SchaleDB names a rerun 10000 + the event ID; a confirmed entry may carry that form
-         * (ForecastSource reads it as the event ID with run type rerun).
-         */
-        const val RERUN_ID_OFFSET = 10000
-        val RERUN_IDS = (RERUN_ID_OFFSET + 1)..(RERUN_ID_OFFSET + EVENT_IDS.last)
-
-        /** The event ID of [id], a rerun's own ID made the event's. */
-        fun eventIdOf(id: Int): Int = if (id in RERUN_IDS) id - RERUN_ID_OFFSET else id
 
         /** A main story volume or chapter number. */
         const val MAX_CHAPTER_NUMBER = 999

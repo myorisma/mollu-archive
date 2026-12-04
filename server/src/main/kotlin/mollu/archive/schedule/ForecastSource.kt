@@ -194,7 +194,7 @@ class ForecastSource(
         entryId: Long,
     ): ScheduleDetails {
         val id = (details as? EventDetails)?.eventId ?: return details
-        if (id !in RERUN_IDS) return details
+        if (id !in EventIds.RERUN_IDS) return details
         if (details.runType != EventRunType.RERUN) {
             log.warn(
                 "Schedule entry {} names the rerun ID {} with the run type \"{}\"; read as a rerun",
@@ -203,7 +203,7 @@ class ForecastSource(
                 details.runType.code,
             )
         }
-        return EventDetails(id - RERUN_ID_OFFSET, EventRunType.RERUN)
+        return EventDetails(EventIds.eventIdOf(id), EventRunType.RERUN)
     }
 
     private fun backfillFrom(): Map<ScheduleKind, LocalDate> =
@@ -229,11 +229,5 @@ class ForecastSource(
 
     private companion object {
         const val MAX_QUOTED = 40
-
-        /** SchaleDB names a rerun 10000 + the event ID (plan section 5). */
-        const val RERUN_ID_OFFSET = 10000
-
-        /** The rerun IDs: 10000 + an event ID of 1 to 9999 (`event_pictures` takes the same range). */
-        val RERUN_IDS = RERUN_ID_OFFSET + 1..<2 * RERUN_ID_OFFSET
     }
 }
