@@ -39,6 +39,9 @@ enum class AccountError(
     PROVIDER_ALREADY_LINKED(HttpStatus.CONFLICT, "providerAlreadyLinked", "The member has this provider already."),
     PROVIDER_OFF(HttpStatus.BAD_REQUEST, "providerOff", "This provider is not on."),
 
+    /** Spec 3.1: the login the settings name as the admin's keeps the admin account the admin. */
+    ADMIN_IDENTITY(HttpStatus.CONFLICT, "adminIdentity", "The login that makes the admin cannot be unlinked."),
+
     /** Spec 3.1 and 6.6: the admin's account stays. */
     ADMIN_CANNOT_WITHDRAW(HttpStatus.FORBIDDEN, "adminCannotWithdraw", "The admin account cannot leave."),
 }

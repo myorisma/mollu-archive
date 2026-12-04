@@ -331,7 +331,7 @@
                 }
               }
             },
-            "description" : "`code`: `lastSocialAccount`. The last social login stays (passkeys do not count)."
+            "description" : "`code`: `lastSocialAccount`, the last social login stays (passkeys do not count); `adminIdentity`, the login that makes the admin stays."
           }
         },
         "tags" : [ "me-controller" ]
@@ -2069,12 +2069,15 @@
       "IdentityResponse" : {
         "type" : "object",
         "properties" : {
+          "adminIdentity" : {
+            "type" : "boolean"
+          },
           "provider" : {
             "type" : "string",
             "enum" : [ "google", "discord" ]
           }
         },
-        "required" : [ "provider" ]
+        "required" : [ "adminIdentity", "provider" ]
       },
       "ImmediateTiming" : {
         "type" : "object",

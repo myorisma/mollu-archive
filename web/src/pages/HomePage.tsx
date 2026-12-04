@@ -32,6 +32,7 @@ export function HomePage() {
   // After leaving the service on 내 정보: "탈퇴했습니다." in place of the notices (direction.md
   // 5.10b), shown once in the same way.
   const [withdrawn, setWithdrawn] = useState(() => withdrawnOf(location.state));
+  const { account, setWithdrawnShown } = useAccount();
   // A guard's way here replaces the entry: the notice is read as a status, the focus stays.
   const heading = useRef<HTMLHeadingElement>(null);
   useArrivalFocus(heading);
@@ -46,6 +47,8 @@ export function HomePage() {
       setNotice(incoming);
       setBack(homeNoticeBackOf(location.state));
       setWithdrawn(left);
+      // Once is once: back to a member page later goes home without it.
+      if (left) setWithdrawnShown();
       navigate(
         { pathname: location.pathname, search: location.search, hash: location.hash },
         { replace: true, state: null },
@@ -55,9 +58,9 @@ export function HomePage() {
       setBack(null);
       setWithdrawn(false);
     }
-  }, [location, navigationType, navigate]);
+  }, [location, navigationType, navigate, setWithdrawnShown]);
 
-  const member = useAccount().account.status === 'member';
+  const member = account.status === 'member';
   const shown = notice === 'login' && member ? null : notice;
 
   return (

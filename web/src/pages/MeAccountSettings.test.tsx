@@ -36,7 +36,10 @@ afterEach(() => {
   openAt('/');
 });
 
-const BOTH: Me['identities'] = [{ provider: 'google' }, { provider: 'discord' }];
+const BOTH: Me['identities'] = [
+  { provider: 'google', adminIdentity: false },
+  { provider: 'discord', adminIdentity: false },
+];
 
 type Answer = (request: Sent) => Response | Promise<Response>;
 
@@ -170,6 +173,18 @@ describe('내 정보 account settings', () => {
       held.release(Response.json({ location: '/oauth2/authorization/discord?return=/me' })),
     );
     expect(goTo).toHaveBeenCalledWith('/oauth2/authorization/discord?return=/me');
+    expect(button.textContent).toBe('연결하는 중');
+
+    // Back from the provider through the back-forward cache: the start is over.
+    act(() => {
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: false }));
+    });
+    expect(button.textContent).toBe('연결하는 중');
+    act(() => {
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    });
+    expect(button.textContent).toBe('연결하기');
+    expect(isOff(button)).toBe(false);
   });
 
   it('reloads me when the provider is linked already', async () => {
@@ -190,6 +205,8 @@ describe('내 정보 account settings', () => {
     const line = await within(main()).findByRole('alert');
     expect(line.textContent).toBe('이미 연결한 로그인 방법입니다.');
     await waitFor(() => expect(within(row('Discord')).getByText('연결됨')).toBeTruthy());
+    // The button became 연결 끊기: the focus is on the line, not lost to the body.
+    await waitFor(() => expect(document.activeElement).toBe(line));
     expect(server.requests().filter((each) => each === 'GET /api/v1/me')).toHaveLength(2);
     expect(goTo).not.toHaveBeenCalled();
   });
@@ -329,7 +346,7 @@ describe('내 정보 account settings', () => {
       routes: {
         'GET /api/v1/me': () => Response.json(me),
         'DELETE /api/v1/me/identities/google': () => {
-          me = member({ identities: [{ provider: 'google' }] });
+          me = member({ identities: [{ provider: 'google', adminIdentity: false }] });
           return problem(409, 'lastSocialAccount');
         },
       },
@@ -346,6 +363,68 @@ describe('내 정보 account settings', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     await waitFor(() => expect(document.activeElement).toBe(line));
     await waitFor(() => expect(within(row('Discord')).getByText('연결 안 됨')).toBeTruthy());
+    expect(server.requests().filter((each) => each === 'GET /api/v1/me')).toHaveLength(2);
+  });
+
+  it('keeps the login that makes the admin, with its own hint', async () => {
+    const adminRows: Me['identities'] = [
+      { provider: 'google', adminIdentity: true },
+      { provider: 'discord', adminIdentity: false },
+    ];
+    serve(member({ role: 'admin', identities: adminRows }));
+    render(<App />);
+    await settled();
+
+    const unlink = within(row('Google')).getByRole('button', { name: '연결 끊기' });
+    expect(isOff(unlink)).toBe(true);
+    expect(unlink.getAttribute('aria-haspopup')).toBeNull();
+    expect(
+      document.getElementById(unlink.getAttribute('aria-describedby') ?? '')?.textContent,
+    ).toBe('관리자 계정을 정하는 로그인 방법이라 끊을 수 없습니다.');
+    fireEvent.click(unlink);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    // The admin's other login can go.
+    const other = within(row('Discord')).getByRole('button', { name: '연결 끊기' });
+    expect(isOff(other)).toBe(false);
+    expect(other.getAttribute('aria-describedby')).toBeNull();
+
+    // Alone, it still says the admin's reason: linking another does not lift it.
+    cleanup();
+    serve(member({ role: 'admin', identities: [adminRows[0]] }));
+    render(<App />);
+    await settled();
+    const alone = within(row('Google')).getByRole('button', { name: '연결 끊기' });
+    expect(document.getElementById(alone.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
+      '관리자 계정을 정하는 로그인 방법이라 끊을 수 없습니다.',
+    );
+  });
+
+  it('closes on adminIdentity, reloads me and focuses the line', async () => {
+    let me = member({ identities: BOTH });
+    const server = serve(me, {
+      routes: {
+        'GET /api/v1/me': () => Response.json(me),
+        'DELETE /api/v1/me/identities/google': () => {
+          me = member({
+            role: 'admin',
+            identities: [{ provider: 'google', adminIdentity: true }, BOTH[1]],
+          });
+          return problem(409, 'adminIdentity');
+        },
+      },
+    });
+    render(<App />);
+    await settled();
+
+    fireEvent.click(within(row('Google')).getByRole('button', { name: '연결 끊기' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '연결 끊기' }));
+    const line = await within(main()).findByRole('alert');
+    expect(line.textContent).toBe('관리자 계정을 정하는 로그인 방법이라 끊을 수 없습니다.');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(line));
+    await waitFor(() =>
+      expect(isOff(within(row('Google')).getByRole('button', { name: '연결 끊기' }))).toBe(true),
+    );
     expect(server.requests().filter((each) => each === 'GET /api/v1/me')).toHaveLength(2);
   });
 
@@ -431,6 +510,16 @@ describe('내 정보 account settings', () => {
     expect(window.history.state?.usr ?? null).toBeNull();
     const request = server.sent.find((each) => each.method === 'DELETE');
     expect(request?.headers.get('X-XSRF-TOKEN')).toBe('settings-token');
+
+    // Once is once: a member page reached again (back) goes home without it.
+    act(() => {
+      window.history.pushState(null, '', '/me');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    await waitFor(() => expect(window.location.pathname).toBe('/'));
+    await screen.findByRole('heading', { level: 1, name: '몰루 아카이브' });
+    expect(within(main()).queryByText('탈퇴했습니다.')).toBeNull();
+    expect(screen.queryByText('로그인하면 볼 수 있는 페이지예요')).toBeNull();
   });
 
   it('keeps the dialog with the error line when leaving fails', async () => {

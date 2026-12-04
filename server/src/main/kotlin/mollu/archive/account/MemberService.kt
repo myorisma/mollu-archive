@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional
 class MemberService(
     private val users: UserAccountRepository,
     private val identities: UserIdentityRepository,
+    private val roles: MemberRoles,
 ) {
     /** Null when there is no such member. */
     @Transactional(readOnly = true)
@@ -34,7 +35,7 @@ class MemberService(
             displayName = user.displayName,
             role = user.role,
             joinedAt = user.createdAt,
-            identities = linked.map { IdentityResponse(it.provider) },
+            identities = linked.map { IdentityResponse(it.provider, roles.isAdmin(it.provider, it.subject)) },
         )
     }
 }

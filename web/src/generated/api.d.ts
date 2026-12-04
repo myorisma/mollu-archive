@@ -584,6 +584,7 @@ export interface components {
             type: components["schemas"]["TypeIcons"];
         };
         IdentityResponse: {
+            adminIdentity: boolean;
             /** @enum {string} */
             provider: "google" | "discord";
         };
@@ -1416,7 +1417,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description `code`: `lastSocialAccount`. The last social login stays (passkeys do not count). */
+            /** @description `code`: `lastSocialAccount`, the last social login stays (passkeys do not count); `adminIdentity`, the login that makes the admin stays. */
             409: {
                 headers: {
                     [name: string]: unknown;

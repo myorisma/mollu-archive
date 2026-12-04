@@ -199,7 +199,9 @@ class MeController(
     )
     @ApiResponse(
         responseCode = "409",
-        description = "`code`: `lastSocialAccount`. The last social login stays (passkeys do not count).",
+        description =
+            "`code`: `lastSocialAccount`, the last social login stays (passkeys do not count); " +
+                "`adminIdentity`, the login that makes the admin stays.",
         content = [
             Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,

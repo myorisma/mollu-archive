@@ -119,7 +119,8 @@ export type ErrorCode =
   | 'identityNotFound'
   | 'providerAlreadyLinked'
   | 'providerOff'
-  | 'adminCannotWithdraw';
+  | 'adminCannotWithdraw'
+  | 'adminIdentity';
 
 /** What a tactic write's refusal carries beside its code (TacticProblem). */
 export type TacticRefusal = {

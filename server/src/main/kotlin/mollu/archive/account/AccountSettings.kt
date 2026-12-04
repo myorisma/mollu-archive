@@ -45,6 +45,7 @@ class AccountSettings(
     private val users: UserAccountRepository,
     private val identities: UserIdentityRepository,
     private val providers: SignInProviders,
+    private val roles: MemberRoles,
     private val dsl: DSLContext,
     transactionManager: PlatformTransactionManager,
 ) {
@@ -142,6 +143,9 @@ class AccountSettings(
             val linked = identities.findByUserIdOrderByCreatedAtAscIdAsc(memberId)
             val target =
                 linked.firstOrNull { it.provider == chosen } ?: throw AccountException(AccountError.IDENTITY_NOT_FOUND)
+            // Without it the next role check would make the member an ordinary one, and that login
+            // alone would sign up a second admin account, even with sign-up closed.
+            if (roles.isAdmin(target.provider, target.subject)) throw AccountException(AccountError.ADMIN_IDENTITY)
             // Passkeys do not count (spec 3.2): no email is stored, so a social login is the way back.
             if (linked.size <= 1) throw AccountException(AccountError.LAST_SOCIAL_ACCOUNT)
             identities.delete(target)

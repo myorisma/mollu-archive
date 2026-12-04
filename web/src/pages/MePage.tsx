@@ -11,6 +11,7 @@ import { useLocation, useNavigate } from 'react-router';
 import { useAccount } from '../account';
 import {
   ADMIN_CANNOT_WITHDRAW_LINE,
+  ADMIN_IDENTITY_LINE,
   BOTH_ACCOUNTS_LINE,
   type LinkLine,
   lastAccountHint,
@@ -262,7 +263,20 @@ function LoginMethods({ me }: { me: Me }) {
   }, [setMe, setSessionEnded]);
 
   const linked = new Set(me.identities.map((identity) => identity.provider));
+  // The login that makes the admin stays (spec 3.1).
+  const adminLogins = new Set(
+    me.identities.filter((identity) => identity.adminIdentity).map((identity) => identity.provider),
+  );
   const isOn = (provider: Provider) => offered?.includes(provider) ?? false;
+
+  // Back from the provider's page through the back-forward cache: the start is over.
+  useEffect(() => {
+    const restored = (event: PageTransitionEvent) => {
+      if (event.persisted) setStarting(null);
+    };
+    window.addEventListener('pageshow', restored);
+    return () => window.removeEventListener('pageshow', restored);
+  }, []);
 
   async function link(provider: Provider) {
     if (starting !== null) return;
@@ -277,6 +291,8 @@ function LoginMethods({ me }: { me: Me }) {
         setSessionEnded();
       } else if (hasCode(error, 'providerAlreadyLinked')) {
         setLine({ kind: 'failed', text: codeMessage('providerAlreadyLinked') });
+        // The row's button turns into 연결 끊기, another element: the focus goes to the line.
+        setFocus({ to: 'line' });
         await reloadMe();
       } else if (hasCode(error, 'providerOff')) {
         setLine({ kind: 'failed', text: codeMessage('providerOff') });
@@ -303,14 +319,20 @@ function LoginMethods({ me }: { me: Me }) {
       if (hasCode(error, 'unauthenticated')) {
         setUnlinking(null);
         setSessionEnded();
-      } else if (hasCode(error, 'lastSocialAccount') || hasCode(error, 'identityNotFound')) {
-        // Another tab was first: what was asked is refused (409) or already true (404).
+      } else if (
+        hasCode(error, 'lastSocialAccount') ||
+        hasCode(error, 'adminIdentity') ||
+        hasCode(error, 'identityNotFound')
+      ) {
+        // Another tab was first, or the settings changed: what was asked is refused (409) or
+        // already true (404).
         setUnlinking(null);
-        const refused = hasCode(error, 'lastSocialAccount');
-        setLine({
-          kind: refused ? 'failed' : 'done',
-          text: codeMessage(refused ? 'lastSocialAccount' : 'identityNotFound'),
-        });
+        const code = hasCode(error, 'lastSocialAccount')
+          ? 'lastSocialAccount'
+          : hasCode(error, 'adminIdentity')
+            ? 'adminIdentity'
+            : 'identityNotFound';
+        setLine({ kind: code === 'identityNotFound' ? 'done' : 'failed', text: codeMessage(code) });
         setFocus({ to: 'line' });
         await reloadMe();
       } else {
@@ -345,6 +367,15 @@ function LoginMethods({ me }: { me: Me }) {
         {SOCIAL.map((provider) => {
           const isLinked = linked.has(provider);
           const last = isLinked && linkedCount === 1;
+          const admin = isLinked && adminLogins.has(provider);
+          // The admin's reason first: linking another login does not lift it (AI proposal).
+          const hint = admin
+            ? ADMIN_IDENTITY_LINE
+            : last
+              ? lastAccountHint(offered === null || isOn(otherProvider(provider)))
+              : null;
+          const kept = hint !== null;
+          const rowHintId = `${hintId}-${provider}`;
           return (
             <li key={provider} className="account-row">
               <span className={`account-mark account-mark-${provider}`}>
@@ -358,11 +389,11 @@ function LoginMethods({ me }: { me: Me }) {
                 <button
                   type="button"
                   className="button account-action"
-                  aria-disabled={last || undefined}
-                  aria-describedby={last ? hintId : undefined}
-                  aria-haspopup={last ? undefined : 'dialog'}
+                  aria-disabled={kept || undefined}
+                  aria-describedby={kept ? rowHintId : undefined}
+                  aria-haspopup={kept ? undefined : 'dialog'}
                   onClick={() => {
-                    if (last) return;
+                    if (kept) return;
                     setUnlinkError(null);
                     setUnlinking(provider);
                   }}
@@ -387,9 +418,9 @@ function LoginMethods({ me }: { me: Me }) {
                   {starting === provider ? '연결하는 중' : '연결하기'}
                 </button>
               )}
-              {last && (
-                <p id={hintId} className="hint account-hint">
-                  {lastAccountHint(offered === null || isOn(otherProvider(provider)))}
+              {kept && (
+                <p id={rowHintId} className="hint account-hint">
+                  {hint}
                 </p>
               )}
             </li>

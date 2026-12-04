@@ -49,6 +49,8 @@ data class MeResponse(
 
 data class IdentityResponse(
     val provider: Provider,
+    /** Whether this is the login the settings name as the admin's: it cannot be unlinked. */
+    val adminIdentity: Boolean,
 )
 
 /** One of the member's passkeys (`GET /me/passkeys`). */

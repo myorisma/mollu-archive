@@ -1,5 +1,6 @@
 package mollu.archive.security
 
+import mollu.archive.account.TEST_ADMIN_SUBJECT
 import mollu.archive.jooq.tables.references.USERS
 import mollu.archive.jooq.tables.references.USER_IDENTITIES
 import mollu.archive.security.GoogleLoginFlowTest.Companion.MEMBER_LOGIN_ATTRIBUTES
@@ -209,6 +210,26 @@ class AccountLinkTest : BothProvidersLoginTest() {
         assertEquals(listOf("google"), providersOf(memberId))
     }
 
+    @Test
+    fun `another member's Google sign-in during a link ends the link as an error, and attaches nothing`() {
+        val other = insertMember("${FAKE_SUBJECT_PREFIX}other")
+        val (memberId, browser) = googleMember()
+        val start = browser.toDiscord()
+
+        // Another member's Google sign-in on the same browser comes back while the intent waits:
+        // it is the link's end with the wrong provider, so nobody else is signed in.
+        assertEquals("/me?link=error&provider=discord", browser.logInWithGoogle("${FAKE_SUBJECT_PREFIX}other").redirect)
+        assertEquals(memberId.toString(), sessionOf(browser)!!.second)
+        assertEquals(MEMBER_LOGIN_ATTRIBUTES, sessionAttributesOf(browser))
+
+        // The intent was used up: the Discord answer that follows links nothing.
+        val back = browser.finishDiscord(start, discordId)
+        assertTrue(back.redirect?.startsWith("/me?link=") != true, back.toString())
+        assertEquals(listOf("google"), providersOf(memberId))
+        assertEquals(listOf("google"), providersOf(other))
+        assertEquals(0, dsl.fetchCount(USER_IDENTITIES, USER_IDENTITIES.SUBJECT.eq(discordId)))
+    }
+
     // ---- the start's refusals ----
 
     @Test
@@ -296,6 +317,31 @@ class AccountLinkTest : BothProvidersLoginTest() {
         } finally {
             dsl.execute("truncate user_entities, user_credentials cascade")
         }
+        assertEquals(1, dsl.fetchCount(USERS))
+    }
+
+    @Test
+    fun `the login that makes the admin cannot be unlinked, the admin's other one can`() {
+        val admin = insertMember(TEST_ADMIN_SUBJECT, role = "admin")
+        insertIdentity(admin, "discord", discordId)
+        val browser = browser()
+        assertEquals("/", browser.logInWithGoogle(TEST_ADMIN_SUBJECT).redirect)
+
+        val identities = browser.get("/api/v1/me").json.get("identities")
+        assertEquals(
+            listOf("google" to true, "discord" to false),
+            (0 until identities.size()).map {
+                identities.get(it).get("provider").asString() to identities.get(it).get("adminIdentity").asBoolean()
+            },
+        )
+        browser.send("DELETE", "/api/v1/me/identities/google").let {
+            assertEquals(409, it.status, it.toString())
+            assertEquals("adminIdentity", it.json.get("code").asString())
+        }
+        assertEquals(listOf("google", "discord"), providersOf(admin))
+
+        assertEquals(204, browser.send("DELETE", "/api/v1/me/identities/discord").status)
+        assertEquals(listOf("google"), providersOf(admin))
         assertEquals(1, dsl.fetchCount(USERS))
     }
 }

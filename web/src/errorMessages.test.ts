@@ -29,6 +29,7 @@ const CODES: Record<ErrorCode, true> = {
   providerAlreadyLinked: true,
   providerOff: true,
   adminCannotWithdraw: true,
+  adminIdentity: true,
 };
 const codes = Object.keys(CODES) as ErrorCode[];
 
