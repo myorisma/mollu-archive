@@ -12,7 +12,6 @@ import {
   eventTitle,
   groupForecast,
   INTRO,
-  KIND_LABELS,
   kindOnly,
   pickupHeadLine,
   STATE_LABELS,
@@ -21,6 +20,7 @@ import {
   studentName,
   UNDATED_NOTE,
 } from '../forecast';
+import { KIND_LABELS } from '../labels';
 import { useArrivalFocus } from '../useArrivalFocus';
 
 type Answer = { status: 'loaded'; forecast: Forecast } | { status: 'failed' };
