@@ -340,22 +340,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/tactics/{publicId}/bookmark": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: operations["bookmarkTactic"];
-        post?: never;
-        delete: operations["unbookmarkTactic"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/tactics/{publicId}/draft": {
         parameters: {
             query?: never;
@@ -483,9 +467,6 @@ export interface components {
             variant?: string | null;
         };
         Block: components["schemas"]["BasicBlock"] | components["schemas"]["CopyBlock"] | components["schemas"]["CustomBlock"] | components["schemas"]["ExBlock"] | components["schemas"]["GimmickBlock"];
-        BookmarkResponse: {
-            bookmarked: boolean;
-        };
         BossListResponse: {
             bosses: components["schemas"]["BossResponse"][];
         };
@@ -1379,7 +1360,6 @@ export interface components {
         };
         TacticResponse: {
             author: components["schemas"]["TacticAuthor"];
-            bookmarked: boolean;
             boss: components["schemas"]["TacticBoss"];
             /** Format: date-time */
             createdAt: string;
@@ -2436,8 +2416,8 @@ export interface operations {
                 sort?: "recent" | "likes";
                 /** @description From 1. */
                 page?: number;
-                /** @description Members only. `true`: the member's bookmarks they may read now (link-shared and their own private ones included) instead of the public tactics; the other filters and the sort still apply, and a tactic never public comes last under `recent`. */
-                bookmarked?: boolean;
+                /** @description Members only. `true`: the tactics the member liked and may read now (link-shared and their own private ones included) instead of the public tactics; the other filters and the sort still apply, and a tactic never public comes last under `recent`. */
+                liked?: boolean;
             };
             header?: never;
             path?: never;
@@ -2445,7 +2425,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description One page of 10 public tactics (or, with `bookmarked=true`, bookmarked ones) that match every filter given. */
+            /** @description One page of 10 public tactics (or, with `liked=true`, liked ones) that match every filter given. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2463,7 +2443,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["TacticProblem"];
                 };
             };
-            /** @description `code`: `unauthenticated`. `bookmarked=true` without a member login. */
+            /** @description `code`: `unauthenticated`. `liked=true` without a member login. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -2664,104 +2644,6 @@ export interface operations {
                 };
             };
             /** @description `code`: `tacticNotFound`. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["TacticProblem"];
-                };
-            };
-        };
-    };
-    bookmarkTactic: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                publicId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The member bookmarked it, also when they did already (the first time is kept). */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BookmarkResponse"];
-                };
-            };
-            /** @description `code`: `unauthenticated`. Not logged in as a member. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description `code`: `csrf`. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description `code`: `tacticNotFound`. No such tactic, or one the viewer may not read. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["TacticProblem"];
-                };
-            };
-        };
-    };
-    unbookmarkTactic: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                publicId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The member's bookmark is gone, also when there was none. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BookmarkResponse"];
-                };
-            };
-            /** @description `code`: `unauthenticated`. Not logged in as a member. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description `code`: `csrf`. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description `code`: `tacticNotFound`. No such tactic, or one the viewer may not read. */
             404: {
                 headers: {
                     [name: string]: unknown;

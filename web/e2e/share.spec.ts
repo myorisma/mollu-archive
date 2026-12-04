@@ -15,7 +15,7 @@ import { readPath } from './tactics';
 import { applyDarkTheme } from './theme-attribute';
 
 // Step 11's read screen in the browser (plan step 11, section 10, test 7; direction.md 5.10): the
-// share window, the button row (fork, bookmark, like, popup), the original of a fork, the popup
+// share window, the button row (fork, like, popup), the original of a fork, the popup
 // window and the reference video's player. Each test saves its own tactics as its members, which
 // resetAccounts() takes away with them; the seeded tactics are not touched.
 
@@ -159,7 +159,7 @@ test('the author shares from the editor by keyboard, and a visitor reads the lin
   await expect(likeButton(page)).toHaveAttribute('aria-pressed', 'false');
 });
 
-test('a member likes, bookmarks, opens the popup and forks a public tactic', async ({
+test('a member likes, finds it in the liked filter, opens the popup and forks a public tactic', async ({
   page,
   context,
 }) => {
@@ -175,18 +175,16 @@ test('a member likes, bookmarks, opens the popup and forks a public tactic', asy
   await likeButton(page).click();
   await expect(likeButton(page)).toHaveAttribute('aria-pressed', 'true');
   await expect(likeButton(page)).toHaveAccessibleName('좋아요, 1 개');
-  const bookmark = page.getByRole('button', { name: '북마크' });
-  await bookmark.click();
-  await expect(bookmark).toHaveAttribute('aria-pressed', 'true');
-  // Both reached the server: a new load shows them.
+  // Bookmarks were merged into likes (5.10, 2026-12-05): the like is the one button.
+  await expect(page.getByRole('button', { name: /북마크/ })).toHaveCount(0);
+  // It reached the server: a new load shows it, and the liked filter of the list holds it.
   await expect.poll(() => likesOf(original)).toBe(1);
   await page.reload();
   await expect(likeButton(page)).toHaveAttribute('aria-pressed', 'true');
   await expect(likeButton(page)).toHaveAccessibleName('좋아요, 1 개');
-  await expect(page.getByRole('button', { name: '북마크' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  await page.goto('/tactics?liked=true');
+  await expect(page.getByRole('link', { name: /원본 택틱/ })).toBeVisible();
+  await openTactic(page, original);
   await likeButton(page).click();
   await expect(likeButton(page)).toHaveAccessibleName('좋아요, 0 개');
   await expect.poll(() => likesOf(original)).toBe(0);

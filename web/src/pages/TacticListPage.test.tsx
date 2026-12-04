@@ -22,7 +22,7 @@ afterEach(() => {
 });
 
 const PUBLIC = 'GET /api/v1/tactics';
-const BOOKMARKED = 'GET /api/v1/tactics?bookmarked=true';
+const LIKED = 'GET /api/v1/tactics?liked=true';
 
 /** The list at [entry] for [me], with the list answers given. */
 async function open(
@@ -48,39 +48,39 @@ const address = (router: ReturnType<typeof createMemoryRouter>) =>
 const main = () => screen.getByRole('main');
 const lists = (requests: string[]) => requests.filter((each) => each.startsWith(PUBLIC));
 
-describe('the bookmark filter of the list (direction.md 5.9; spec 7)', () => {
-  it("is a member's toggle that asks the list with bookmarked=true", async () => {
+describe('the liked filter of the list (direction.md 5.9; spec 7)', () => {
+  it("is a member's toggle that asks the list with liked=true", async () => {
     const { server, router } = await open('/tactics', () => Response.json(member()), {
-      [BOOKMARKED]: () =>
-        Response.json(listPage([listItem({ publicId: 'B1', title: '북마크한 택틱' })])),
+      [LIKED]: () =>
+        Response.json(listPage([listItem({ publicId: 'B1', title: '좋아한 택틱 하나' })])),
     });
-    const toggle = within(main()).getByRole('button', { name: '북마크만 보기' });
+    const toggle = within(main()).getByRole('button', { name: '좋아요한 택틱' });
     expect(toggle.getAttribute('aria-pressed')).toBe('false');
 
     fireEvent.click(toggle);
-    await waitFor(() => expect(address(router)).toBe('/tactics?bookmarked=true'));
+    await waitFor(() => expect(address(router)).toBe('/tactics?liked=true'));
     await act(() => settle());
 
     expect(
-      within(main()).getByRole('button', { name: '북마크만 보기' }).getAttribute('aria-pressed'),
+      within(main()).getByRole('button', { name: '좋아요한 택틱' }).getAttribute('aria-pressed'),
     ).toBe('true');
-    expect(lists(server.requests())).toEqual([PUBLIC, BOOKMARKED]);
-    // Each card can drop its bookmark in place.
-    expect(within(main()).getByRole('button', { name: '북마크 빼기: 북마크한 택틱' })).toBeTruthy();
+    expect(lists(server.requests())).toEqual([PUBLIC, LIKED]);
+    // The list's card, with no remove button: unliking is done on the read screen (5.9).
+    expect(within(main()).getByRole('link', { name: /좋아한 택틱 하나/ })).toBeTruthy();
+    expect(within(main()).queryByRole('button', { name: /빼기/ })).toBeNull();
   });
 
-  it('gives a guest no toggle, and drops bookmarked=true from the request', async () => {
-    const { server } = await open('/tactics?bookmarked=true', notLoggedIn);
+  it('gives a guest no toggle, and drops liked=true from the request', async () => {
+    const { server } = await open('/tactics?liked=true', notLoggedIn);
 
-    expect(within(main()).queryByRole('button', { name: '북마크만 보기' })).toBeNull();
+    expect(within(main()).queryByRole('button', { name: '좋아요한 택틱' })).toBeNull();
     expect(lists(server.requests())).toEqual([PUBLIC]);
-    expect(within(main()).queryByRole('button', { name: /북마크 빼기/ })).toBeNull();
   });
 
-  it('waits for the account before it asks a bookmarked link, so a member gets no public list first', async () => {
+  it('waits for the account before it asks a liked link, so a member gets no public list first', async () => {
     const held = heldAnswer();
-    const { server } = await open('/tactics?bookmarked=true', held.answer, {
-      [BOOKMARKED]: () => Response.json(listPage([])),
+    const { server } = await open('/tactics?liked=true', held.answer, {
+      [LIKED]: () => Response.json(listPage([])),
     });
     expect(lists(server.requests())).toEqual([]);
 
@@ -89,35 +89,18 @@ describe('the bookmark filter of the list (direction.md 5.9; spec 7)', () => {
       await settle();
     });
 
-    expect(lists(server.requests())).toEqual([BOOKMARKED]);
-    expect(within(main()).getByText('아직 북마크한 택틱이 없습니다.')).toBeTruthy();
-    expect(within(main()).getByText('읽기 화면의 "북마크"를 누르면 여기에 모입니다.')).toBeTruthy();
+    expect(lists(server.requests())).toEqual([LIKED]);
+    expect(within(main()).getByText('아직 좋아요한 택틱이 없습니다.')).toBeTruthy();
+    expect(within(main()).getByText('읽기 화면의 "좋아요"를 누르면 여기에 모입니다.')).toBeTruthy();
   });
 
   it('turns to the public list when the session ended (401)', async () => {
-    const { server } = await open('/tactics?bookmarked=true', () => Response.json(member()), {
-      [BOOKMARKED]: notLoggedIn,
+    const { server } = await open('/tactics?liked=true', () => Response.json(member()), {
+      [LIKED]: notLoggedIn,
     });
 
-    expect(lists(server.requests())).toEqual([BOOKMARKED, PUBLIC]);
-    expect(within(main()).queryByRole('button', { name: '북마크만 보기' })).toBeNull();
+    expect(lists(server.requests())).toEqual([LIKED, PUBLIC]);
+    expect(within(main()).queryByRole('button', { name: '좋아요한 택틱' })).toBeNull();
     expect(within(main()).getByRole('heading', { level: 2, name: '공개 택틱' })).toBeTruthy();
-  });
-
-  it("opens the login popup when a card's bookmark finds the session ended", async () => {
-    await open('/tactics?bookmarked=true', () => Response.json(member()), {
-      [BOOKMARKED]: () => Response.json(listPage([listItem({ title: '북마크한 택틱' })])),
-      'DELETE /api/v1/tactics/L1/bookmark': notLoggedIn,
-      'GET /api/v1/signup': () =>
-        Response.json({ signupOpen: false, termsVersion: 1, providers: [] }),
-    });
-
-    fireEvent.click(within(main()).getByRole('button', { name: '북마크 빼기: 북마크한 택틱' }));
-    await act(() => settle());
-
-    const dialog = screen.getByRole('dialog', { name: '로그인' });
-    expect(
-      within(dialog).getByText('로그인이 끝났습니다. 로그인하면 북마크할 수 있습니다.'),
-    ).toBeTruthy();
   });
 });

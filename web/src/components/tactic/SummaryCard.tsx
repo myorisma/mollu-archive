@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import type { TacticListItem } from '../../api';
 import { CONTENT_LABELS, DIFFICULTY_LABELS } from '../../labels';
 import { timingLabel, timingText } from '../../tactic/format';
@@ -12,13 +11,13 @@ import { shownTitle } from './TacticHead';
 export const readPath = (publicId: string) => `/tactics/${encodeURIComponent(publicId)}`;
 
 /**
- * A tactic of the list and the bookmarks (direction.md 5.5 "요약 카드"): the title as
+ * A tactic of the list (direction.md 5.5 "요약 카드"): the title as
  * its link and the like count, the boss line with the author and the day it went public, then the
  * first party's chips and its first card under a dotted line. The card is not pressed here: its
  * band is a plain `<span>`. An item without members has one line in their place; one without a
- * first card has the chips alone. [children] go at the bottom (the bookmark screen's button).
+ * first card has the chips alone.
  */
-export function SummaryCard({ item, children }: { item: TacticListItem; children?: ReactNode }) {
+export function SummaryCard({ item }: { item: TacticListItem }) {
   const preview = summaryPreview(item);
   const names = itemNames(item);
   const title = shownTitle(item.title);
@@ -96,7 +95,6 @@ export function SummaryCard({ item, children }: { item: TacticListItem; children
           )}
         </>
       )}
-      {children}
     </li>
   );
 }

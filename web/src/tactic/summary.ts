@@ -1,7 +1,7 @@
 import type { TacticListCard, TacticListItem, TacticListMember } from '../api';
 import { TacticNames } from './names';
 
-// The summary card of the list, the bookmarks and the home (direction.md 5.5 "요약 카드").
+// The summary card of the list and the home (direction.md 5.5 "요약 카드").
 
 /** What the card draws under its meta line, by the item's fields (5.5 "빈 칸"). */
 export type SummaryPreview =

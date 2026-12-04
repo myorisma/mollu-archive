@@ -1,4 +1,4 @@
-// Test support for the unit tests: items of the public list and the bookmarks, as the server
+// Test support for the unit tests: items of the public list and its liked filter, as the server
 // answers them (plan step 11, sections 4 and 6.3). Nothing outside *.test.* files imports it.
 import type { TacticList, TacticListItem } from '../api';
 

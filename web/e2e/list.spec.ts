@@ -13,8 +13,8 @@ import { READ_BOSS } from './tactics';
 import { applyDarkTheme } from './theme-attribute';
 
 // Step 11's list screens in the browser (plan step 11; direction.md 5.1a, 5.7, 5.9): the
-// home's short guide, the list with its conditions in the address and its 작성, and the
-// bookmark screen. Each test makes its own public tactics as its member, which resetAccounts()
+// home's short guide, the list with its conditions in the address and its 작성, and its
+// "좋아요한 택틱" filter. Each test makes its own public tactics as its member, which resetAccounts()
 // takes away with them; the seeded tactics are link-shared and not in the list.
 
 test.beforeEach(async () => {
@@ -68,7 +68,7 @@ async function shot(page: Page, name: string): Promise<void> {
 async function send(
   context: BrowserContext,
   page: Page,
-  method: 'PUT' | 'PATCH',
+  method: 'PUT' | 'PATCH' | 'DELETE',
   path: string,
   data?: unknown,
 ): Promise<void> {
@@ -148,7 +148,7 @@ test('writing starts from the 작성 of the list, for a member only; the home is
   ).toBeVisible();
   await expect(visitor.getByRole('heading', { level: 1 })).toHaveText('택틱 목록');
   await expect(visitor.getByRole('link', { name: '작성' })).toHaveCount(0);
-  await expect(visitor.getByRole('button', { name: '북마크만 보기' })).toHaveCount(0);
+  await expect(visitor.getByRole('button', { name: '좋아요한 택틱' })).toHaveCount(0);
   for (const name of ['새 택틱', '내 택틱', '내 정보']) {
     await expect(visitor.getByRole('link', { name, exact: true })).toHaveCount(0);
   }
@@ -257,97 +257,50 @@ test('a condition the server does not take says so, with the way back', async ({
   await expect(page.locator('.list-empty')).toContainText('아직 전체 공개한 택틱이 없습니다.');
 });
 
-test('the bookmark filter takes a bookmark back and gives it again in place', async ({
+test('the liked filter holds the liked tactics, with no remove button on the cards', async ({
   page,
   context,
 }) => {
   test.setTimeout(2 * 60_000);
   await signUp(page, MEMBER_SUBJECT, '작성자');
   const [first] = await twoPublic(context, page);
-  await send(context, page, 'PUT', `/api/v1/tactics/${first}/bookmark`);
-  const count = async () =>
-    (
-      (await (await page.request.get('/api/v1/tactics?bookmarked=true')).json()) as {
-        totalCount: number;
-      }
-    ).totalCount;
+  await send(context, page, 'PUT', `/api/v1/tactics/${first}/like`);
 
-  // The list's toggle, under its conditions (direction.md 5.9 "북마크 filter").
+  // The list's toggle, under its conditions (direction.md 5.9 "좋아요한 택틱 filter").
   await page.goto('/tactics');
-  const toggle = page.getByRole('button', { name: '북마크만 보기' });
+  const toggle = page.getByRole('button', { name: '좋아요한 택틱' });
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await toggle.click();
-  await expect(page).toHaveURL('/tactics?bookmarked=true');
+  await expect(page).toHaveURL('/tactics?liked=true');
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   await expectTitles(page, [FIRST]);
+  // Unliking is done on the read screen: the card has no button of its own (spec 14 item 74).
   const card = page.locator('.summary-card', { hasText: FIRST });
-  await pressByKeyboard(page, card.getByRole('button', { name: `북마크 빼기: ${FIRST}` }));
-  await expect(card.getByRole('status')).toHaveText(
-    '북마크에서 뺐습니다. 새로 고치면 목록에서 사라집니다.',
-  );
-  const again = card.getByRole('button', { name: `다시 북마크: ${FIRST}` });
-  await expect(again).toBeFocused();
-  await expect.poll(count).toBe(0);
-  await again.click();
-  await expect(card.getByRole('button', { name: `북마크 빼기: ${FIRST}` })).toBeVisible();
-  await expect(card.getByRole('status')).toHaveText('');
-  await expect.poll(count).toBe(1);
+  await expect(card.getByRole('button')).toHaveCount(0);
 
-  // A failure: the name comes back and the card says why.
-  await page.route(`**/api/v1/tactics/${first}/bookmark`, (route) =>
-    route.fulfill({
-      status: 404,
-      contentType: 'application/problem+json',
-      body: JSON.stringify({ status: 404, code: 'tacticNotFound' }),
-    }),
-  );
-  await card.getByRole('button', { name: `북마크 빼기: ${FIRST}` }).click();
-  await expect(card.getByRole('alert')).toHaveText(
-    '이 택틱을 더 볼 수 없습니다. 화면을 새로 고쳐 주세요.',
-  );
-  await expect(card.getByRole('button', { name: `북마크 빼기: ${FIRST}` })).toBeVisible();
-  await page.unroute(`**/api/v1/tactics/${first}/bookmark`);
-
-  // A session that ended: the login popup, as on the read screen.
-  await page.route(`**/api/v1/tactics/${first}/bookmark`, (route) =>
-    route.fulfill({
-      status: 401,
-      contentType: 'application/problem+json',
-      body: JSON.stringify({ status: 401, code: 'unauthenticated' }),
-    }),
-  );
-  await card.getByRole('button', { name: `북마크 빼기: ${FIRST}` }).click();
-  const login = page.getByRole('dialog', { name: '로그인' });
-  await expect(login).toBeVisible();
-  await expect(
-    login.getByText('로그인이 끝났습니다. 로그인하면 북마크할 수 있습니다.'),
-  ).toBeVisible();
-  await expect(login.getByRole('link', { name: 'Google 계정으로 계속하기' })).toHaveAttribute(
-    'href',
-    '/oauth2/authorization/google?return=%2Ftactics%3Fbookmarked%3Dtrue',
-  );
-  await login.getByRole('button', { name: '닫기' }).click();
-  await expect(login).toHaveCount(0);
-  await page.unroute(`**/api/v1/tactics/${first}/bookmark`);
-
-  // Taken back for good: gone after a new load, with the empty list. (The 401 above made this
-  // page a guest's; the new load asks again.)
+  // An old bookmark link is the public list now: `bookmarked` is no condition any more.
   await page.goto('/tactics?bookmarked=true');
-  await card.getByRole('button', { name: `북마크 빼기: ${FIRST}` }).click();
-  await expect.poll(count).toBe(0);
-  await page.reload();
-  await expect(page.getByText('아직 북마크한 택틱이 없습니다.')).toBeVisible();
-  await expect(page.getByText('읽기 화면의 "북마크"를 누르면 여기에 모입니다.')).toBeVisible();
+  await expectTitles(page, [SECOND, FIRST]);
+  await expect(page.getByRole('button', { name: '좋아요한 택틱' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+
+  // Unliked: gone at the next fetch, with the filter's own empty lines.
+  await send(context, page, 'DELETE', `/api/v1/tactics/${first}/like`);
+  await page.goto('/tactics?liked=true');
+  await expect(page.getByText('아직 좋아요한 택틱이 없습니다.')).toBeVisible();
+  await expect(page.getByText('읽기 화면의 "좋아요"를 누르면 여기에 모입니다.')).toBeVisible();
 });
 
-test("a visitor gets the public list for a bookmark link, and the sidebar's 로그인", async ({
+test("a visitor gets the public list for a liked link, and the sidebar's 로그인", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('/tactics?bookmarked=true');
+  await page.goto('/tactics?liked=true');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('택틱 목록');
   const main = page.getByRole('main');
-  await expect(main.getByRole('button', { name: '북마크만 보기' })).toHaveCount(0);
+  await expect(main.getByRole('button', { name: '좋아요한 택틱' })).toHaveCount(0);
   await expect(main.locator('.list-empty')).toContainText('아직 전체 공개한 택틱이 없습니다.');
   const sidebar = page.locator('nav.sidebar');
   await expect(sidebar.getByRole('button', { name: '로그인' })).toBeVisible();
@@ -360,17 +313,17 @@ test("a visitor gets the public list for a bookmark link, and the sidebar's 로�
     '/raids',
   );
   await expect(sidebar.getByRole('link', { name: '북마크' })).toHaveCount(0);
-  await expectFits(page, 1280, 'the bookmark link of a visitor');
+  await expectFits(page, 1280, 'the liked link of a visitor');
 });
 
-test('the home, the 총력전·대결전 screen, the list and the bookmarks fit 1280, 1024 and 390px in both themes', async ({
+test('the home, the 총력전·대결전 screen, the list and the liked filter fit 1280, 1024 and 390px in both themes', async ({
   page,
   context,
 }) => {
   test.setTimeout(4 * 60_000);
   await signUp(page, MEMBER_SUBJECT, '작성자');
   const [first] = await twoPublic(context, page);
-  await send(context, page, 'PUT', `/api/v1/tactics/${first}/bookmark`);
+  await send(context, page, 'PUT', `/api/v1/tactics/${first}/like`);
   const dark = await context.newPage();
   await applyDarkTheme(dark);
 
@@ -419,10 +372,10 @@ test('the home, the 총력전·대결전 screen, the list and the bookmarks fit 
       await expectFits(each, width, `the list, ${at}`);
       await shot(each, `${theme}-list-${width}`);
 
-      await each.goto('/tactics?bookmarked=true');
+      await each.goto('/tactics?liked=true');
       await expect(each.locator('.summary-card')).toHaveCount(1);
-      await expectFits(each, width, `the bookmarks, ${at}`);
-      await shot(each, `${theme}-bookmarks-${width}`);
+      await expectFits(each, width, `the liked filter, ${at}`);
+      await shot(each, `${theme}-liked-${width}`);
     }
   }
 });

@@ -3915,7 +3915,7 @@ a.primary-button:hover {
   font-weight: 700;
 }
 
-/* The like and the bookmark: the secondary button's size with a 16px picture, pressed as a picked
+/* The like: the secondary button's size with a 16px picture, pressed as a picked
    chip (2px --ink, --mist), the picture then filled. */
 .react-button {
   display: inline-flex;
@@ -6400,8 +6400,8 @@ a.primary-button:hover {
   box-shadow: inset 0 -3px 0 var(--ink);
 }
 
-/* The list's "북마크만 보기": one cell of the segmented look, a button that turns on and off. */
-.bookmark-toggle {
+/* The list's "좋아요한 택틱": one cell of the segmented look, a button that turns on and off. */
+.liked-toggle {
   border: none;
   font: inherit;
   font-size: var(--size-xs);
@@ -6409,7 +6409,7 @@ a.primary-button:hover {
   letter-spacing: var(--tracking-text);
 }
 
-.bookmark-toggle:focus-visible {
+.liked-toggle:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
@@ -6907,7 +6907,7 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 /*
- * Step 11's list and bookmarks (direction.md 5.5 "요약 카드", 5.9). They take the page's whole
+ * Step 11's list (direction.md 5.5 "요약 카드", 5.9). They take the page's whole
  * frame (64rem), not the text column.
  */
 .page > .list-page {
@@ -7018,28 +7018,6 @@ li[data-dnd-dragging] > .drag-handle {
   margin: 0;
 }
 
-.summary-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-  margin-top: var(--space-1);
-}
-
-.summary-status {
-  color: var(--ink-muted);
-  font-size: var(--size-xs);
-}
-
-/* A press that failed: the inline error's rose Bold (5.4, 5.10). */
-.summary-failure {
-  flex-basis: 100%;
-  margin: 0;
-  color: var(--error);
-  font-size: var(--size-xs);
-  font-weight: 700;
-}
-
 /* The count and the order under the panel (5.9). */
 .list-bar {
   display: flex;
@@ -7062,7 +7040,7 @@ li[data-dnd-dragging] > .drag-handle {
   margin-top: var(--space-3);
 }
 
-/* No result, and no bookmark yet: the 2px dotted box of my tactics' empty list (5.8, 5.9). */
+/* No result, and no liked tactic yet: the 2px dotted box of my tactics' empty list (5.8, 5.9). */
 .list-empty {
   margin-top: var(--space-3);
   padding: var(--space-6) var(--space-4);
