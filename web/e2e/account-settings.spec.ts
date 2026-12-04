@@ -1,0 +1,244 @@
+import { expect, type Page, type TestInfo, test } from '@playwright/test';
+import { resetAccounts, setSignupOpen, signUp, table, withDatabase } from './accounts';
+import { fakeOidcUrl } from './fake-oidc';
+
+// 내 정보's account settings against the real JAR (step 13; spec 3.2, 6.6, 8; direction.md
+// 5.10b), with e2e/fake-oidc.ts in Google's place. Discord is off in this run, so its row shows
+// that it cannot be linked now, and a second social login is written in SQL where a test needs one.
+// The link round trip goes through the fake Google: start, provider, and back to /me?link=...
+
+const SUBJECT = 'e2e-settings';
+const OTHER_SUBJECT = 'e2e-settings-other';
+const DISCORD_SUBJECT = 'e2e-settings-discord';
+const SUBJECTS = [SUBJECT, OTHER_SUBJECT, DISCORD_SUBJECT];
+const NAME = '설정회원';
+
+/** The members of this file's subjects, whichever provider they hold, and their sessions. */
+async function removeMembers(): Promise<void> {
+  await resetAccounts();
+  await withDatabase(async (db) => {
+    await db.query(
+      `delete from ${table('users')} where id in
+        (select user_id from ${table('user_identities')} where subject = any($1::text[]))`,
+      [SUBJECTS],
+    );
+  });
+}
+
+test.beforeEach(async () => {
+  await removeMembers();
+  await setSignupOpen(true);
+});
+
+test.afterEach(async () => {
+  await setSignupOpen(false);
+  await removeMembers();
+});
+
+function memberIdOf(subject: string): Promise<number | null> {
+  return withDatabase(async (db) => {
+    const result = await db.query<{ user_id: string }>(
+      `select user_id from ${table('user_identities')} where subject = $1`,
+      [subject],
+    );
+    return result.rows.length === 0 ? null : Number(result.rows[0].user_id);
+  });
+}
+
+function providersOf(memberId: number): Promise<string[]> {
+  return withDatabase(async (db) => {
+    const result = await db.query<{ provider: string }>(
+      `select provider from ${table('user_identities')} where user_id = $1 order by id`,
+      [memberId],
+    );
+    return result.rows.map((row) => row.provider);
+  });
+}
+
+/** A social login written in SQL: Discord is off in this run. */
+function addIdentity(memberId: number, provider: string, subject: string): Promise<void> {
+  return withDatabase(async (db) => {
+    await db.query(
+      `insert into ${table('user_identities')} (user_id, provider, subject, created_at)
+        values ($1, $2, $3, now())`,
+      [memberId, provider, subject],
+    );
+  });
+}
+
+/** A member with a Google login only, written in SQL. */
+function insertMember(subject: string, name: string): Promise<number> {
+  return withDatabase(async (db) => {
+    const user = await db.query<{ id: string }>(
+      `insert into ${table('users')} (display_name, role, created_at, terms_version, terms_agreed_at)
+        values ($1, 'member', now(), 1, now()) returning id`,
+      [name],
+    );
+    const id = Number(user.rows[0].id);
+    await db.query(
+      `insert into ${table('user_identities')} (user_id, provider, subject, created_at)
+        values ($1, 'google', $2, now())`,
+      [id, subject],
+    );
+    return id;
+  });
+}
+
+/** Tells the fake provider who the next Google login is. */
+async function nextSubject(subject: string): Promise<void> {
+  const response = await fetch(`${fakeOidcUrl()}/control/next-subject`, {
+    method: 'POST',
+    body: subject,
+  });
+  expect(response.status, 'the fake provider took the subject').toBe(204);
+}
+
+function row(page: Page, name: string) {
+  return page.locator('.account-row', { has: page.locator('.account-name', { hasText: name }) });
+}
+
+/** Signs up as [SUBJECT] and opens 내 정보. Returns the member's number. */
+async function signUpAndOpen(page: Page): Promise<number> {
+  await signUp(page, SUBJECT, NAME);
+  await page.goto('/me');
+  await expect(page.getByRole('heading', { level: 2, name: '로그인 방법' })).toBeVisible();
+  const id = await memberIdOf(SUBJECT);
+  if (id === null) throw new Error('no member after the sign-up');
+  return id;
+}
+
+async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
+  if (!process.env.MOLLU_SCREENSHOTS) return;
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.screenshot({ path: testInfo.outputPath(`${name}-${width}.png`), fullPage: true });
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
+}
+
+test('a new member sees the rows, the kept last account and the withdrawal section', async ({
+  page,
+}, testInfo) => {
+  await signUpAndOpen(page);
+
+  const google = row(page, 'Google');
+  await expect(google).toContainText('연결됨');
+  const unlink = google.getByRole('button', { name: '연결 끊기' });
+  await expect(unlink).toHaveAttribute('aria-disabled', 'true');
+  // Discord is off here: no "연결하기", so the hint keeps its first sentence.
+  await expect(unlink).toHaveAccessibleDescription(
+    'Google이나 Discord 가운데 하나는 남아 있어야 해서 끊을 수 없습니다.',
+  );
+  await expect(row(page, 'Discord')).toContainText('지금은 연결할 수 없습니다.');
+  await expect(row(page, 'Discord').getByRole('button')).toHaveCount(0);
+  await expect(page.getByText(/둘 다 연결해 두면/)).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 3, name: '패스키' })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('button', { name: '탈퇴하기' })).toBeVisible();
+
+  // Every row is 56px or more, its button 44px.
+  const rowBox = await google.boundingBox();
+  expect(rowBox?.height ?? 0).toBeGreaterThanOrEqual(56);
+  const buttonBox = await unlink.boundingBox();
+  expect(buttonBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await shot(page, testInfo, 'me-settings');
+});
+
+test('unlinking Google and linking it again goes through the provider and back to 내 정보', async ({
+  page,
+}, testInfo) => {
+  const memberId = await signUpAndOpen(page);
+  await addIdentity(memberId, 'discord', DISCORD_SUBJECT);
+  await page.reload();
+
+  // Unlink: the confirm, then the row and the line.
+  await row(page, 'Google').getByRole('button', { name: '연결 끊기' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Google 연결 끊기' });
+  await expect(dialog).toContainText(
+    '끊으면 Google로는 이 계정에 로그인할 수 없습니다. 나중에 다시 연결할 수 있습니다.',
+  );
+  await expect(dialog.getByRole('button', { name: '취소' })).toBeFocused();
+  await shot(page, testInfo, 'me-unlink-dialog');
+  await dialog.getByRole('button', { name: '연결 끊기' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Google 연결을 끊었습니다.' }),
+  ).toBeVisible();
+  await expect(row(page, 'Google')).toContainText('연결 안 됨');
+  const link = row(page, 'Google').getByRole('button', { name: '연결하기' });
+  await expect(link).toBeFocused();
+  expect(await providersOf(memberId)).toEqual(['discord']);
+  // Unlinking the login of this session does not end it.
+  await expect(page.locator('nav.sidebar').getByText(`${NAME} 선생님`)).toBeVisible();
+
+  // Link it again: POST, the fake provider, and back with ?link=done, which leaves the address.
+  await nextSubject(SUBJECT);
+  const toFake = page.waitForRequest((request) =>
+    request.url().startsWith(`${fakeOidcUrl()}/authorize?`),
+  );
+  await link.click();
+  await toFake;
+  const line = page.getByRole('status').filter({ hasText: 'Google 계정을 연결했습니다.' });
+  await expect(line).toBeVisible();
+  await expect(line).toBeFocused();
+  await expect(page).toHaveURL('/me');
+  await expect(row(page, 'Google')).toContainText('연결됨');
+  await expect(page.locator('nav.sidebar').getByText(`${NAME} 선생님`)).toBeVisible();
+  expect(await providersOf(memberId)).toEqual(['discord', 'google']);
+});
+
+test('a Google account of another member is refused, and the member stays who they were', async ({
+  page,
+}) => {
+  const memberId = await signUpAndOpen(page);
+  await insertMember(OTHER_SUBJECT, '다른회원');
+  await addIdentity(memberId, 'discord', DISCORD_SUBJECT);
+  await page.reload();
+  await row(page, 'Google').getByRole('button', { name: '연결 끊기' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: '연결 끊기' }).click();
+  await expect(row(page, 'Google')).toContainText('연결 안 됨');
+
+  await nextSubject(OTHER_SUBJECT);
+  await row(page, 'Google').getByRole('button', { name: '연결하기' }).click();
+  const refusal = page.getByRole('alert').filter({ hasText: '이미 다른 회원과 연결되어 있어' });
+  await expect(refusal).toHaveText(
+    '이 Google 계정은 이미 다른 회원과 연결되어 있어 연결할 수 없습니다. 계정은 합칠 수 없습니다.',
+  );
+  await expect(page).toHaveURL('/me');
+  await expect(page.locator('nav.sidebar').getByText(`${NAME} 선생님`)).toBeVisible();
+  expect(await providersOf(memberId)).toEqual(['discord']);
+});
+
+test('leaving deletes the account and lands home with "탈퇴했습니다." once', async ({
+  page,
+}, testInfo) => {
+  const memberId = await signUpAndOpen(page);
+
+  await page.getByRole('main').getByRole('button', { name: '탈퇴하기' }).click();
+  const dialog = page.getByRole('dialog', { name: '탈퇴할까요?' });
+  await expect(dialog.getByRole('button', { name: '취소' })).toBeFocused();
+  const leave = dialog.getByRole('button', { name: '탈퇴하기' });
+  await expect(leave).toHaveAttribute('aria-disabled', 'true');
+  await dialog.getByRole('checkbox', { name: '되돌릴 수 없다는 것을 확인했습니다' }).check();
+  await expect(leave).not.toHaveAttribute('aria-disabled', 'true');
+  await shot(page, testInfo, 'me-withdraw-dialog');
+  await leave.click();
+
+  await expect(page).toHaveURL('/');
+  await expect(page.getByRole('main').getByRole('status')).toHaveText('탈퇴했습니다.');
+  await expect(page.getByText('로그인하면 볼 수 있는 페이지예요')).toHaveCount(0);
+  await expect(page.locator('nav.sidebar').getByRole('button', { name: '로그인' })).toBeVisible();
+  await shot(page, testInfo, 'home-withdrawn');
+  expect(await providersOf(memberId)).toEqual([]);
+  expect(
+    await withDatabase(
+      async (db) =>
+        (await db.query(`select 1 from ${table('users')} where id = $1`, [memberId])).rowCount,
+    ),
+  ).toBe(0);
+
+  // Shown once: a refresh shows nothing, and the API sees a guest.
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1, name: '몰루 아카이브' })).toBeVisible();
+  await expect(page.getByText('탈퇴했습니다.')).toHaveCount(0);
+  expect(await page.evaluate(async () => (await fetch('/api/v1/me')).status)).toBe(401);
+});

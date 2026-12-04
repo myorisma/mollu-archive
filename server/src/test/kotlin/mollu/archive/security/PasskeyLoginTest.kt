@@ -392,4 +392,35 @@ class PasskeyLoginTest : GoogleLoginTest() {
         assertTrue(visitor.get("/webauthn/register").status in listOf(401, 403, 404))
         assertNull(dsl.resultQuery("select name from user_entities").fetchOne())
     }
+
+    @Test
+    fun `another member's passkey sign-in during a link drops the intent, and attaches nothing to either`() {
+        val device = device()
+        val (owner, ownerId) = member("passkey-owner")
+        register(owner, device, "주인 패스키")
+        // A member with no social login left, linking Google.
+        val (browser, linkerId) = member("linker")
+        dsl.execute("delete from user_identities where user_id = $linkerId")
+        val start = browser.send("POST", "/api/v1/me/identities/google/link")
+        assertEquals(200, start.status, start.toString())
+        val toProvider = browser.get(start.json.get("location").asString())
+        assertEquals(302, toProvider.status, toProvider.toString())
+
+        // The passkey's member signs in on the same browser before Google answers.
+        assertEquals(200, logIn(browser, device).status)
+        assertEquals(ownerId.toString(), sessionOf(browser)!!.second)
+        // The intent went with the new login; the provider's round trip itself is still there.
+        assertTrue(sessionAttributesOf(browser).none { it.startsWith("mollu.link.") })
+
+        val newcomer = "${FAKE_SUBJECT_PREFIX}newcomer"
+        val back =
+            browser.finishGoogleLogin(
+                toProvider.redirectQuery,
+                FakeOidcProvider.Answer(newcomer, toProvider.redirectQuery["nonce"]),
+            )
+        assertTrue(back.redirect?.startsWith("/me?link=") != true, back.toString())
+        assertEquals(0, dsl.fetchCount(dsl.selectFrom("user_identities").where("subject = ?", newcomer)))
+        assertEquals(0, dsl.fetchCount(dsl.selectFrom("user_identities").where("user_id = ?", linkerId)))
+        assertEquals(1, dsl.fetchCount(dsl.selectFrom("user_identities").where("user_id = ?", ownerId)))
+    }
 }

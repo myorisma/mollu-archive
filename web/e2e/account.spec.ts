@@ -154,6 +154,11 @@ function detail(page: Page, term: string) {
     .locator('xpath=following-sibling::dd[1]');
 }
 
+/** A social row of 내 정보's "로그인 방법" (direction.md 5.10b). */
+function linkedRow(page: Page, name: string) {
+  return page.locator('.account-row', { has: page.locator('.account-name', { hasText: name }) });
+}
+
 /** The status of a GET made by the screen itself, with its cookies. */
 function statusOf(page: Page, path: string): Promise<number> {
   return page.evaluate(async (url) => (await fetch(url)).status, path);
@@ -295,7 +300,7 @@ test('the admin signs up while sign-up is closed, renames, logs out and logs in 
     await expect(page).toHaveURL('/me');
     await expect(detail(page, '표시 이름')).toHaveText(`${ADMIN_NAME} 선생님`);
     await expect(detail(page, '역할')).toHaveText('관리자');
-    await expect(detail(page, '연결된 로그인')).toHaveText('Google');
+    await expect(linkedRow(page, 'Google')).toContainText('연결됨');
     expect(await statusOf(page, '/api/v1/admin/settings')).toBe(200);
 
     // What is pressed here is 44px high or more (V14).
@@ -443,7 +448,7 @@ test('with sign-up open someone else signs up as a member, without the admin api
 
   await page.goto('/me');
   await expect(detail(page, '역할')).toHaveText('회원');
-  await expect(detail(page, '연결된 로그인')).toHaveText('Google');
+  await expect(linkedRow(page, 'Google')).toContainText('연결됨');
   expect(await statusOf(page, '/api/v1/admin/settings')).toBe(403);
   expect(await identityCount(MEMBER_SUBJECT), 'logins of the member subject').toBe(1);
 });

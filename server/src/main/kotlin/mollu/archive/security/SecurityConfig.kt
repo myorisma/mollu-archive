@@ -94,6 +94,10 @@ class SecurityConfig {
                 // The member's own tactics (plan step 8, section 3.2).
                 authorize(HttpMethod.GET, "/api/v1/me/tactics", hasRole(MEMBER))
                 authorize(HttpMethod.PATCH, "/api/v1/me", hasRole(MEMBER))
+                // Leaving the service, and linking and unlinking a social login (spec 8, step 13).
+                authorize(HttpMethod.DELETE, "/api/v1/me", hasRole(MEMBER))
+                authorize(HttpMethod.POST, "/api/v1/me/identities/*/link", hasRole(MEMBER))
+                authorize(HttpMethod.DELETE, "/api/v1/me/identities/*", hasRole(MEMBER))
                 // The member's passkeys (spec 8): the list and deleting one.
                 authorize(HttpMethod.GET, "/api/v1/me/passkeys", hasRole(MEMBER))
                 authorize(HttpMethod.DELETE, "/api/v1/me/passkeys/*", hasRole(MEMBER))

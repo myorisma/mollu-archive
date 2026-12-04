@@ -17,9 +17,10 @@ export type Account =
   | { status: 'member'; me: Me }
   /**
    * `sessionEnded`: a member a moment ago, until the server said 401. `loggedOut`: a member a
-   * moment ago, who pressed 로그아웃 on this page.
+   * moment ago, who pressed 로그아웃 on this page. `withdrawn`: a member a moment ago, who left the
+   * service on 내 정보 (direction.md 5.10b).
    */
-  | { status: 'visitor'; sessionEnded?: true; loggedOut?: true }
+  | { status: 'visitor'; sessionEnded?: true; loggedOut?: true; withdrawn?: true }
   | { status: 'failed'; error: unknown };
 
 type AccountValue = {
@@ -28,6 +29,13 @@ type AccountValue = {
   setMe: (me: Me) => void;
   /** After the server said 401 to a member's request: the session ended. */
   setSessionEnded: () => void;
+  /** After `DELETE /me` answered 204: a visitor, who left the service. */
+  setWithdrawn: () => void;
+  /**
+   * After home showed "탈퇴했습니다.": a visitor like one who logged out, so a member page reached
+   * again (back) goes home without the notice.
+   */
+  setWithdrawnShown: () => void;
   /** `POST /logout`, then a visitor. Throws when the server did not log out. */
   logOut: () => Promise<void>;
   /**
@@ -73,6 +81,14 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       ),
     [],
   );
+  const setWithdrawn = useCallback(() => setAccount({ status: 'visitor', withdrawn: true }), []);
+  const setWithdrawnShown = useCallback(
+    () =>
+      setAccount((now) =>
+        now.status === 'visitor' && now.withdrawn ? { status: 'visitor', loggedOut: true } : now,
+      ),
+    [],
+  );
   const logOut = useCallback(async () => {
     await logout();
     setAccount({ status: 'visitor', loggedOut: true });
@@ -86,8 +102,26 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ account, setMe, setSessionEnded, logOut, mayLogOut, setLogoutQuestion }),
-    [account, setMe, setSessionEnded, logOut, mayLogOut, setLogoutQuestion],
+    () => ({
+      account,
+      setMe,
+      setSessionEnded,
+      setWithdrawn,
+      setWithdrawnShown,
+      logOut,
+      mayLogOut,
+      setLogoutQuestion,
+    }),
+    [
+      account,
+      setMe,
+      setSessionEnded,
+      setWithdrawn,
+      setWithdrawnShown,
+      logOut,
+      mayLogOut,
+      setLogoutQuestion,
+    ],
   );
   return <AccountContext value={value}>{children}</AccountContext>;
 }
