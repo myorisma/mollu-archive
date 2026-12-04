@@ -8335,13 +8335,17 @@ li[data-dnd-dragging] > .drag-handle {
   line-height: 1.5;
 }
 
+/* The caption stays a table caption (above the header row); the line inside it is the flex box. */
 .schedule-table caption {
+  padding-bottom: var(--space-2);
+  text-align: start;
+}
+
+.schedule-caption {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-2);
   align-items: center;
-  padding-bottom: var(--space-2);
-  text-align: start;
 }
 
 .schedule-caption-title {

@@ -226,16 +226,18 @@ function NoticeTable({
     <div className="schedule-table-wrap">
       <table className="schedule-table">
         <caption>
-          <span className="schedule-caption-title">{caption}</span>
-          <span className={notice.region === 'kr' ? 'schedule-tag' : 'schedule-tag is-jp'}>
-            {regionText(notice.region)}
-          </span>
-          <span className="schedule-source">
-            공지 {notice.noticeDate} ·{' '}
-            <a href={notice.sourceUrl} target="_blank" rel="noreferrer noopener">
-              {notice.sourceUrl}
-            </a>
-          </span>
+          <div className="schedule-caption">
+            <span className="schedule-caption-title">{caption}</span>
+            <span className={notice.region === 'kr' ? 'schedule-tag' : 'schedule-tag is-jp'}>
+              {regionText(notice.region)}
+            </span>
+            <span className="schedule-source">
+              공지 {notice.noticeDate} ·{' '}
+              <a href={notice.sourceUrl} target="_blank" rel="noreferrer noopener">
+                {notice.sourceUrl}
+              </a>
+            </span>
+          </div>
         </caption>
         <thead>
           <tr>
