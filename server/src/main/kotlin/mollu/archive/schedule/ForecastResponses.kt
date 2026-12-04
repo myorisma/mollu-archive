@@ -63,7 +63,10 @@ data class ForecastItemResponse(
 )
 
 data class ForecastEventResponse(
-    /** SchaleDB event ID (a rerun may have its own, 10000 + the event ID); null when a confirmed entry cannot tell. */
+    /**
+     * SchaleDB event ID, the same for every run of the event (a confirmed entry's rerun ID, 10000 +
+     * the event ID, is read as this ID with `runType` `rerun`); null when a confirmed entry cannot tell.
+     */
     val eventId: Int?,
     val runType: EventRunType,
     /** The SchaleDB Korean name; null when there is none (the screen shows "이벤트 {번호}"). */

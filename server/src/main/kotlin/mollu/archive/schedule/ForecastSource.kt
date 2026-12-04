@@ -151,7 +151,7 @@ class ForecastSource(
                     } catch (e: UnreadableDetailsException) {
                         log.error("Schedule entry {} skipped: {}", r.id, e.message)
                         return@mapNotNull null
-                    }
+                    }.let { normalized(it, r.id!!) }
                 StoredEntry(
                     id = r.id!!,
                     sourceUrl = r.sourceUrl!!,
@@ -161,6 +161,32 @@ class ForecastSource(
                     details = details,
                 )
             }
+
+    /**
+     * An event entry that names a rerun by the rerun's own ID, 10000 + the event ID, as the event
+     * run `game_events` keeps: the event ID with run type `rerun` (10844 → 844). The import never
+     * stores the 10000 + form; it reaches us only through a confirmed entry's `eventId`, written
+     * from SchaleDB's list of open events, which names a rerun this way. Once normalized here, the
+     * entry merges with that run's global record, pairs with its Japan dates, and finds the
+     * event's name and pictures. Such an ID is a rerun whatever the entry's `runType` says, so
+     * another run type is corrected to `rerun` with a WARN.
+     */
+    private fun normalized(
+        details: ScheduleDetails,
+        entryId: Long,
+    ): ScheduleDetails {
+        val id = (details as? EventDetails)?.eventId ?: return details
+        if (id <= RERUN_ID_OFFSET) return details
+        if (details.runType != EventRunType.RERUN) {
+            log.warn(
+                "Schedule entry {} names the rerun ID {} with the run type \"{}\"; read as a rerun",
+                entryId,
+                id,
+                details.runType.code,
+            )
+        }
+        return EventDetails(id - RERUN_ID_OFFSET, EventRunType.RERUN)
+    }
 
     private fun backfillFrom(): Map<ScheduleKind, LocalDate> =
         dsl
@@ -185,5 +211,8 @@ class ForecastSource(
 
     private companion object {
         const val MAX_QUOTED = 40
+
+        /** SchaleDB names a rerun 10000 + the event ID (plan section 5). */
+        const val RERUN_ID_OFFSET = 10000
     }
 }

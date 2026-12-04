@@ -150,14 +150,15 @@ class ForecastService(
         }
 
         private fun event(details: EventDetails): ForecastEventResponse {
+            // A rerun's own ID (10000 + the event ID) was turned into the event ID when read
+            // (ForecastSource), so the ID here is the one game_events and event_pictures use.
             val id = details.eventId
-            val pictureId = id?.let { pictureEventId(it) }
             return ForecastEventResponse(
                 eventId = id,
                 runType = details.runType,
-                name = id?.let { eventNames[it] ?: eventNames[pictureId] },
-                bannerUrl = pictureId?.let { picture(it, BANNER, EVENT_BANNER) },
-                enterUrl = pictureId?.let { picture(it, ENTER, EVENT_ENTER) },
+                name = id?.let { eventNames[it] },
+                bannerUrl = id?.let { picture(it, BANNER, EVENT_BANNER) },
+                enterUrl = id?.let { picture(it, ENTER, EVENT_ENTER) },
             )
         }
 
@@ -188,16 +189,5 @@ class ForecastService(
         /** `event_pictures.kind`. */
         private const val BANNER = "banner"
         private const val ENTER = "enter"
-
-        /**
-         * A rerun's own ID is 10000 + the event ID (plan section 5); its pictures are the event's.
-         * The import never stores such an ID (`game_events` keeps a rerun as the event ID with run
-         * type `rerun`). It reaches us only through a confirmed entry's `eventId`, written from
-         * SchaleDB's list of open events, which names a rerun this way (10844 for event 844).
-         */
-        private const val RERUN_ID_OFFSET = 10000
-
-        /** The event ID `event_pictures` keeps [eventId]'s pictures under: 10844 → 844. */
-        fun pictureEventId(eventId: Int): Int = if (eventId > RERUN_ID_OFFSET) eventId - RERUN_ID_OFFSET else eventId
     }
 }

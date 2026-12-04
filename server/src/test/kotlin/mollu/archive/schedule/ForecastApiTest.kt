@@ -108,14 +108,14 @@ class ForecastApiTest {
     }
 
     @Test
-    fun `a confirmed entry naming a rerun by its own ID (10000 + the event ID) gets the event's pictures`() {
+    fun `a confirmed entry naming a rerun by its own ID (10000 + the event ID) is that rerun`() {
         entry("event", """{"eventId": 10844, "runType": "rerun"}""")
 
         val confirmed = forecasts.forecast(now).items.single { it.state == ForecastState.CONFIRMED }
 
         assertEquals(
             ForecastEventResponse(
-                10844,
+                844,
                 EventRunType.RERUN,
                 "테스트 이벤트",
                 "/images/events/banner/844-0123456789ab.png",
@@ -123,6 +123,27 @@ class ForecastApiTest {
             ),
             confirmed.event,
         )
+    }
+
+    @Test
+    fun `a confirmed rerun named 10844 and the global record of (844, rerun) are one row`() {
+        dsl.execute(
+            "update game_events set global_starts_at = $T, global_ends_at = $T " +
+                "where event_id = 844 and run_type = 'rerun'",
+            ts("2027-01-12T11:00"),
+            ts("2027-01-20T11:00"),
+        )
+        // The rerun ID with another run type is still the rerun (logged).
+        entry("event", """{"eventId": 10844, "runType": "first"}""")
+
+        val events = forecasts.forecast(now).items.filter { it.kind == ScheduleKind.EVENT }
+
+        val rerun = events.single { it.event!!.eventId == 844 && it.event.runType == EventRunType.RERUN }
+        assertEquals(ForecastState.CONFIRMED, rerun.state)
+        assertEquals(kst("2027-01-12T11:00"), rerun.startsAt)
+        assertEquals("/images/events/banner/844-0123456789ab.png", rerun.event!!.bannerUrl)
+        // Only event 845's forecast is left beside it: no second rerun row and no rerun forecast.
+        assertEquals(listOf(845), events.filter { it !== rerun }.map { it.event!!.eventId })
     }
 
     @Test
