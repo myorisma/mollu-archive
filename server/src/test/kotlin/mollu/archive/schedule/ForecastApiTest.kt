@@ -148,11 +148,11 @@ class ForecastApiTest {
     }
 
     @Test
-    fun `a stored close of 2100 reads as no end`() {
+    fun `a stored no-end close reads as no end`() {
         // As an import before the no-end rule wrote it.
         dsl.execute(
             "update game_events set global_starts_at = $T, " +
-                "global_ends_at = cast('2100-01-01T00:00:00Z' as timestamptz) " +
+                "global_ends_at = cast('2099-12-31T15:00:00Z' as timestamptz) " +
                 "where event_id = 845 and run_type = 'first'",
             ts("2027-01-01T11:00"),
         )
@@ -163,6 +163,42 @@ class ForecastApiTest {
         assertNull(item.endsAt)
         // 01-01 + 14 days.
         assertTrue(forecasts.forecast(kst("2027-01-15T11:00")).items.none { it.event?.eventId == 845 })
+    }
+
+    @Test
+    fun `a stored no-end close of a record or a season reads as no end`() {
+        dsl.execute(
+            "insert into schedule_observations (region, kind, source_id, starts_at, ends_at, details, observed_at) " +
+                "values ('global', 'time_attack', '7', $T, cast('2099-12-31T15:00:00Z' as timestamptz), " +
+                "cast(? as jsonb), now())",
+            ts("2027-01-05T11:00"),
+            """{"timeAttackId": 7, "dungeonType": "escort", "terrain": "indoor", "armorTypes": ["heavy"]}""",
+        )
+        dsl.execute(
+            "insert into bosses (key, external_id, origin, name, supports_total_assault, supports_grand_assault, " +
+                "armor_type, created_at, updated_at) " +
+                "values ('noend', null, 'manual', '테스트보스', true, false, 'heavy', now(), now())",
+        )
+        dsl.execute(
+            "insert into seasons (region, content, external_id, season_display, boss_key, terrain, starts_at, " +
+                "ends_at, origin, created_at, updated_at) " +
+                "values ('global', 'total_assault', null, 'T1', 'noend', 'indoor', $T, " +
+                "cast('2099-12-31T15:00:00Z' as timestamptz), 'manual', now(), now())",
+            ts("2027-01-06T11:00"),
+        )
+        try {
+            val items = forecasts.forecast(now).items
+
+            val drill = items.single { it.kind == ScheduleKind.TIME_ATTACK }
+            val season = items.single { it.kind == ScheduleKind.TOTAL_ASSAULT }
+            for (item in listOf(drill, season)) {
+                assertEquals(ForecastGroup.ONGOING, item.group, item.kind.code)
+                assertNull(item.endsAt, item.kind.code)
+            }
+        } finally {
+            dsl.execute("delete from seasons where boss_key = 'noend'")
+            dsl.execute("delete from bosses where key = 'noend'")
+        }
     }
 
     @Test

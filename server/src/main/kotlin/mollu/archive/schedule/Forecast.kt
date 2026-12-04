@@ -26,10 +26,12 @@ data class Span(
 }
 
 /**
- * SchaleDB writes "no end" as a close of 2100-01-01 00:00 UTC (an event made a conquest without a
- * close, for one). A close on or after it is no end.
+ * SchaleDB writes "no end" as a far-off close: 2100-01-01 00:00 KST, which is 2099-12-31 15:00 UTC
+ * (4102412400; event 854, a conquest event, for one). Any close on or after 2099-01-01 00:00 UTC is
+ * read as no end, so the exact value and its time zone do not matter. The import stores such a
+ * close as null, and the reader ([openEnd]) treats one already stored the same way.
  */
-val SCHALEDB_NO_END: Instant = Instant.parse("2100-01-01T00:00:00Z")
+val SCHALEDB_NO_END: Instant = Instant.parse("2099-01-01T00:00:00Z")
 
 /** [end], or null when it is SchaleDB's "no end" ([SCHALEDB_NO_END]). */
 fun openEnd(end: Instant?): Instant? = end?.takeIf { it < SCHALEDB_NO_END }
