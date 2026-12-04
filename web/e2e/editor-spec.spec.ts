@@ -271,7 +271,7 @@ for (const theme of ['light', 'dark'] as const) {
     const shoot = shooter(page, testInfo);
     const growth = page.locator('.party-panel:not([hidden]) .growth');
 
-    for (const width of [1280, 390]) {
+    for (const width of [1280, 1024, 390]) {
       await page.setViewportSize({ width, height: 1000 });
       const at = `${theme}-${width}`;
 
@@ -298,15 +298,21 @@ for (const theme of ['light', 'dark'] as const) {
       await hp.scrollIntoViewIfNeeded();
       await shoot(`start-hp-${at}`);
 
-      // Folded, only the title row stays; open again. The button keeps its place beside the
-      // title (measured from the title, as the page may scroll when it gets shorter).
+      // Folded, only the title row stays; open again. The button keeps its place in the table's
+      // box whatever the hint's height (measured from the box, as the page may scroll when it
+      // gets shorter). At 1024 the hint takes two lines beside the title.
       const heading = growth.getByRole('heading', { name: '파티1 학생 상세 스펙' });
       const foldButton = growth.locator('.growth-fold');
-      const fromTitle = async () => {
-        const [title, button] = [await heading.boundingBox(), await foldButton.boundingBox()];
-        return { x: (button?.x ?? 0) - (title?.x ?? 0), y: (button?.y ?? 0) - (title?.y ?? 0) };
+      const fromBox = async () => {
+        const [box, button] = [await growth.boundingBox(), await foldButton.boundingBox()];
+        return { x: (button?.x ?? 0) - (box?.x ?? 0), y: (button?.y ?? 0) - (box?.y ?? 0) };
       };
-      const openPlace = await fromTitle();
+      if (width === 1024) {
+        const hint = await growth.locator('.growth-hint').boundingBox();
+        const title = await heading.boundingBox();
+        expect(hint?.height ?? 0).toBeGreaterThan((title?.height ?? 0) * 1.5);
+      }
+      const openPlace = await fromBox();
       await growth.getByRole('button', { name: '접기' }).click();
       await expect(table(page)).toBeHidden();
       await expect(heading).toBeVisible();
@@ -314,11 +320,12 @@ for (const theme of ['light', 'dark'] as const) {
         'aria-expanded',
         'false',
       );
-      expect(await fromTitle()).toEqual(openPlace);
+      expect(await fromBox()).toEqual(openPlace);
       await growth.scrollIntoViewIfNeeded();
       await shoot(`spec-folded-${at}`);
       await growth.getByRole('button', { name: '펼치기' }).click();
       await expect(table(page)).toBeVisible();
+      expect(await fromBox()).toEqual(openPlace);
     }
 
     // The season picker (direction.md 27), in the boss picker's language.

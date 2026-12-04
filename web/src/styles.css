@@ -4826,11 +4826,13 @@ a.primary-button:hover {
 }
 
 /* The title, the hint and the fold button. The button keeps its place on the title row whether the
-   table is open or folded (folding hides the hint), so it does not jump away from the pointer. */
+   table is open or folded (folding hides the hint), so it does not jump away from the pointer. The
+   row lines up on the first lines' baseline, not the middle: a hint that wraps to two lines makes
+   the row taller below the button, and the button, the tallest above the baseline, stays at the top. */
 .growth-title {
   display: grid;
   grid-template-columns: minmax(0, max-content) minmax(0, 1fr) auto;
-  align-items: center;
+  align-items: first baseline;
   gap: var(--space-1) var(--space-3);
   margin: 0 0 var(--space-2);
 }
