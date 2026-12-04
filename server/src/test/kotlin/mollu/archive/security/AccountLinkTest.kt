@@ -9,6 +9,7 @@ import org.springframework.boot.test.system.CapturedOutput
 import java.time.Duration
 import java.time.ZoneOffset
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
@@ -327,13 +328,10 @@ class AccountLinkTest : BothProvidersLoginTest() {
         val browser = browser()
         assertEquals("/", browser.logInWithGoogle(TEST_ADMIN_SUBJECT).redirect)
 
-        val identities = browser.get("/api/v1/me").json.get("identities")
-        assertEquals(
-            listOf("google" to true, "discord" to false),
-            (0 until identities.size()).map {
-                identities.get(it).get("provider").asString() to identities.get(it).get("adminIdentity").asBoolean()
-            },
-        )
+        // The admin's 내 정보 names the provider that designates the admin, and only that.
+        val me = browser.get("/api/v1/me").json
+        assertEquals("google", me.get("adminProvider").asString())
+        assertFalse(me.toString().contains(TEST_ADMIN_SUBJECT))
         browser.send("DELETE", "/api/v1/me/identities/google").let {
             assertEquals(409, it.status, it.toString())
             assertEquals("adminIdentity", it.json.get("code").asString())

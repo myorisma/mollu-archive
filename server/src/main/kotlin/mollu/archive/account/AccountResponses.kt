@@ -1,5 +1,6 @@
 package mollu.archive.account
 
+import com.fasterxml.jackson.annotation.JsonInclude
 import java.time.Instant
 
 // Request and response types of the account API (plan step 5, section 6). Neither a member's
@@ -38,6 +39,7 @@ data class UpdateMeRequest(
     val displayName: String,
 )
 
+@JsonInclude(JsonInclude.Include.NON_NULL)
 data class MeResponse(
     /** As stored: without the screen's " 선생님". */
     val displayName: String,
@@ -45,12 +47,15 @@ data class MeResponse(
     val joinedAt: Instant,
     /** The logins linked to the account, oldest first, by provider only. */
     val identities: List<IdentityResponse>,
+    /**
+     * For the admin only: which linked provider designates the admin (spec 3.1, 8). That login
+     * cannot be unlinked. Left out for a member; the subject is never in it.
+     */
+    val adminProvider: Provider? = null,
 )
 
 data class IdentityResponse(
     val provider: Provider,
-    /** Whether this is the login the settings name as the admin's: it cannot be unlinked. */
-    val adminIdentity: Boolean,
 )
 
 /** One of the member's passkeys (`GET /me/passkeys`). */

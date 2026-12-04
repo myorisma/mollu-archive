@@ -1,4 +1,3 @@
-import { ADMIN_IDENTITY_LINE } from './accountLinks';
 import { ApiError, type ErrorCode } from './api';
 
 /** What the screen says for each problem+json `code` of the server. */
@@ -40,7 +39,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   providerAlreadyLinked: '이미 연결한 로그인 방법입니다.',
   providerOff: '지금은 연결할 수 없는 로그인 방법입니다.',
   adminCannotWithdraw: '관리자 계정은 탈퇴할 수 없습니다.',
-  adminIdentity: ADMIN_IDENTITY_LINE,
+  adminIdentity: '관리자로 지정된 로그인 방법은 끊을 수 없습니다.',
 };
 
 function isErrorCode(code: string): code is ErrorCode {

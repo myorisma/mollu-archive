@@ -93,10 +93,10 @@ export function linkStartFailed(provider: Provider): string {
 
 /** The unlink confirm's line; both names take 로 (direction.md 5.10b). */
 /**
- * Why the login that makes the admin has no unlink (spec 3.1): the row's hint and the
- * `adminIdentity` refusal. Provisional wording until direction.md 5.10b names it.
+ * The hint under the row of the provider that designates the admin (direction.md 5.10b): its
+ * 연결 끊기 is off. It takes the place of the last-account hint.
  */
-export const ADMIN_IDENTITY_LINE = '관리자 계정을 정하는 로그인 방법이라 끊을 수 없습니다.';
+export const ADMIN_IDENTITY_HINT = '관리자로 지정된 계정이라 끊을 수 없습니다.';
 
 export function unlinkQuestion(provider: Provider): string {
   const name = PROVIDER_NAMES[provider];

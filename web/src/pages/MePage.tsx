@@ -11,7 +11,7 @@ import { useLocation, useNavigate } from 'react-router';
 import { useAccount } from '../account';
 import {
   ADMIN_CANNOT_WITHDRAW_LINE,
-  ADMIN_IDENTITY_LINE,
+  ADMIN_IDENTITY_HINT,
   BOTH_ACCOUNTS_LINE,
   type LinkLine,
   lastAccountHint,
@@ -263,10 +263,8 @@ function LoginMethods({ me }: { me: Me }) {
   }, [setMe, setSessionEnded]);
 
   const linked = new Set(me.identities.map((identity) => identity.provider));
-  // The login that makes the admin stays (spec 3.1).
-  const adminLogins = new Set(
-    me.identities.filter((identity) => identity.adminIdentity).map((identity) => identity.provider),
-  );
+  // The provider that designates the admin stays (spec 3.1, 8); absent for a member.
+  const adminProvider = me.adminProvider ?? null;
   const isOn = (provider: Provider) => offered?.includes(provider) ?? false;
 
   // Back from the provider's page through the back-forward cache: the start is over.
@@ -367,10 +365,10 @@ function LoginMethods({ me }: { me: Me }) {
         {SOCIAL.map((provider) => {
           const isLinked = linked.has(provider);
           const last = isLinked && linkedCount === 1;
-          const admin = isLinked && adminLogins.has(provider);
+          const admin = isLinked && provider === adminProvider;
           // The admin's reason first: linking another login does not lift it (AI proposal).
           const hint = admin
-            ? ADMIN_IDENTITY_LINE
+            ? ADMIN_IDENTITY_HINT
             : last
               ? lastAccountHint(offered === null || isOn(otherProvider(provider)))
               : null;

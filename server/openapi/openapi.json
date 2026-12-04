@@ -2069,15 +2069,12 @@
       "IdentityResponse" : {
         "type" : "object",
         "properties" : {
-          "adminIdentity" : {
-            "type" : "boolean"
-          },
           "provider" : {
             "type" : "string",
             "enum" : [ "google", "discord" ]
           }
         },
-        "required" : [ "adminIdentity", "provider" ]
+        "required" : [ "provider" ]
       },
       "ImmediateTiming" : {
         "type" : "object",
@@ -2118,6 +2115,10 @@
       "MeResponse" : {
         "type" : "object",
         "properties" : {
+          "adminProvider" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "google", "discord", null ]
+          },
           "displayName" : {
             "type" : "string"
           },

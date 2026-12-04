@@ -36,10 +36,7 @@ afterEach(() => {
   openAt('/');
 });
 
-const BOTH: Me['identities'] = [
-  { provider: 'google', adminIdentity: false },
-  { provider: 'discord', adminIdentity: false },
-];
+const BOTH: Me['identities'] = [{ provider: 'google' }, { provider: 'discord' }];
 
 type Answer = (request: Sent) => Response | Promise<Response>;
 
@@ -346,7 +343,7 @@ describe('내 정보 account settings', () => {
       routes: {
         'GET /api/v1/me': () => Response.json(me),
         'DELETE /api/v1/me/identities/google': () => {
-          me = member({ identities: [{ provider: 'google', adminIdentity: false }] });
+          me = member({ identities: [{ provider: 'google' }] });
           return problem(409, 'lastSocialAccount');
         },
       },
@@ -366,12 +363,8 @@ describe('내 정보 account settings', () => {
     expect(server.requests().filter((each) => each === 'GET /api/v1/me')).toHaveLength(2);
   });
 
-  it('keeps the login that makes the admin, with its own hint', async () => {
-    const adminRows: Me['identities'] = [
-      { provider: 'google', adminIdentity: true },
-      { provider: 'discord', adminIdentity: false },
-    ];
-    serve(member({ role: 'admin', identities: adminRows }));
+  it('keeps the provider that designates the admin, with its own hint', async () => {
+    serve(member({ role: 'admin', identities: BOTH, adminProvider: 'google' }));
     render(<App />);
     await settled();
 
@@ -380,7 +373,7 @@ describe('내 정보 account settings', () => {
     expect(unlink.getAttribute('aria-haspopup')).toBeNull();
     expect(
       document.getElementById(unlink.getAttribute('aria-describedby') ?? '')?.textContent,
-    ).toBe('관리자 계정을 정하는 로그인 방법이라 끊을 수 없습니다.');
+    ).toBe('관리자로 지정된 계정이라 끊을 수 없습니다.');
     fireEvent.click(unlink);
     expect(screen.queryByRole('dialog')).toBeNull();
     // The admin's other login can go.
@@ -390,12 +383,12 @@ describe('내 정보 account settings', () => {
 
     // Alone, it still says the admin's reason: linking another does not lift it.
     cleanup();
-    serve(member({ role: 'admin', identities: [adminRows[0]] }));
+    serve(member({ role: 'admin', identities: [{ provider: 'google' }], adminProvider: 'google' }));
     render(<App />);
     await settled();
     const alone = within(row('Google')).getByRole('button', { name: '연결 끊기' });
     expect(document.getElementById(alone.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
-      '관리자 계정을 정하는 로그인 방법이라 끊을 수 없습니다.',
+      '관리자로 지정된 계정이라 끊을 수 없습니다.',
     );
   });
 
@@ -405,10 +398,7 @@ describe('내 정보 account settings', () => {
       routes: {
         'GET /api/v1/me': () => Response.json(me),
         'DELETE /api/v1/me/identities/google': () => {
-          me = member({
-            role: 'admin',
-            identities: [{ provider: 'google', adminIdentity: true }, BOTH[1]],
-          });
+          me = member({ role: 'admin', identities: BOTH, adminProvider: 'google' });
           return problem(409, 'adminIdentity');
         },
       },
@@ -419,7 +409,7 @@ describe('내 정보 account settings', () => {
     fireEvent.click(within(row('Google')).getByRole('button', { name: '연결 끊기' }));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '연결 끊기' }));
     const line = await within(main()).findByRole('alert');
-    expect(line.textContent).toBe('관리자 계정을 정하는 로그인 방법이라 끊을 수 없습니다.');
+    expect(line.textContent).toBe('관리자로 지정된 로그인 방법은 끊을 수 없습니다.');
     expect(screen.queryByRole('dialog')).toBeNull();
     await waitFor(() => expect(document.activeElement).toBe(line));
     await waitFor(() =>

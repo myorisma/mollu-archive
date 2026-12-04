@@ -35,7 +35,8 @@ class MemberService(
             displayName = user.displayName,
             role = user.role,
             joinedAt = user.createdAt,
-            identities = linked.map { IdentityResponse(it.provider, roles.isAdmin(it.provider, it.subject)) },
+            identities = linked.map { IdentityResponse(it.provider) },
+            adminProvider = linked.firstOrNull { roles.isAdmin(it.provider, it.subject) }?.provider,
         )
     }
 }

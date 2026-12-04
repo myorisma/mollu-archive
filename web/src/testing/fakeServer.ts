@@ -80,7 +80,7 @@ export function member(changes: Partial<Me> = {}): Me {
     displayName: '테스트선생',
     role: 'member',
     joinedAt: '2026-11-27T01:00:00Z',
-    identities: [{ provider: 'google', adminIdentity: false }],
+    identities: [{ provider: 'google' }],
     ...changes,
   };
 }

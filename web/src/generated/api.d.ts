@@ -584,7 +584,6 @@ export interface components {
             type: components["schemas"]["TypeIcons"];
         };
         IdentityResponse: {
-            adminIdentity: boolean;
             /** @enum {string} */
             provider: "google" | "discord";
         };
@@ -607,6 +606,8 @@ export interface components {
             location: string;
         };
         MeResponse: {
+            /** @enum {string|null} */
+            adminProvider?: "google" | "discord" | null;
             displayName: string;
             identities: components["schemas"]["IdentityResponse"][];
             /** Format: date-time */

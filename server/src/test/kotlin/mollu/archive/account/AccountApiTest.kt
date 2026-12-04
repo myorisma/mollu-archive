@@ -68,9 +68,8 @@ class AccountApiTest : AccountDbTest() {
         assertEquals("member", me["role"].asString())
         assertEquals(joined, Instant.parse(me["joinedAt"].asString()))
         assertEquals(1, me["identities"].size())
-        assertEquals(setOf("provider", "adminIdentity"), me["identities"][0].propertyNames().toSet())
+        assertEquals(setOf("provider"), me["identities"][0].propertyNames().toSet())
         assertEquals("google", me["identities"][0]["provider"].asString())
-        assertEquals(false, me["identities"][0]["adminIdentity"].asBoolean())
         // Neither the subject nor the member's number anywhere in the answer.
         val text = response.getContentAsString(Charsets.UTF_8)
         assertTrue("me-subject" !in text, text)
