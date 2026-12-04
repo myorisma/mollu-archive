@@ -79,7 +79,7 @@ describe('App', () => {
     const source = screen.getByRole('link', { name: 'SchaleDB' });
     expect(source.getAttribute('href')).toBe('https://schaledb.com/');
     expect(source.closest('li')?.textContent).toBe(
-      '학생·보스·시즌·일정 정보와 학생 아이콘, 지형·타입 아이콘: SchaleDB',
+      '학생·보스·시즌·일정 정보와 학생 아이콘·상반신 그림, 지형·타입 아이콘: SchaleDB',
     );
     // On the references page, no longer in the footer.
     expect(screen.getByRole('main').contains(source)).toBe(true);
