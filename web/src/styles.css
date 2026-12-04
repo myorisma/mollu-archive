@@ -8643,8 +8643,8 @@ li[data-dnd-dragging] > .drag-handle {
   margin-top: 0.375rem;
 }
 
-/* An event's pictures: the banner whole in a box of the ratio 612:288, 28rem wide, and the round
-   picture on its lower left corner, hanging past it. The kind tag starts below the round one. */
+/* An event's pictures: the banner alone, whole in a box of the ratio 612:288, 28rem wide. With no
+   banner, a card in the box, with the round picture inside it when there is one. */
 .future-art {
   position: relative;
   width: min(28rem, 100%);
@@ -8652,7 +8652,7 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 .future-art + .future-line {
-  margin-top: 1.25rem;
+  margin-top: var(--space-2);
 }
 
 .future-banner {
@@ -8669,7 +8669,7 @@ li[data-dnd-dragging] > .drag-handle {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 0 var(--space-3) 0 4.5rem;
+  padding: 0 var(--space-3);
   border: 1px solid var(--line);
   border-radius: var(--radius-m);
   background: linear-gradient(115deg, color-mix(in srgb, var(--sky) 30%, var(--fog)), var(--fog));
@@ -8680,7 +8680,14 @@ li[data-dnd-dragging] > .drag-handle {
   text-align: center;
 }
 
+/* With the round picture: the picture inside the card on its left, the name beside it. */
+.future-banner-fallback.has-round {
+  gap: var(--space-3);
+}
+
 .future-banner-fallback > span {
+  flex: 1 1 auto;
+  min-width: 0;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -8688,25 +8695,11 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 .future-round {
-  position: absolute;
-  left: -0.625rem;
-  bottom: -0.875rem;
+  flex: none;
   width: 5.5rem;
-  height: auto;
+  max-height: 100%;
+  object-fit: contain;
   filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.3));
-}
-
-/* No round picture: a sky circle with a 2px paper ring, in the same corner. */
-.future-round-fallback {
-  position: absolute;
-  left: -0.375rem;
-  bottom: -0.5rem;
-  box-sizing: border-box;
-  width: 4rem;
-  height: 4rem;
-  border: 2px solid var(--paper);
-  border-radius: 50%;
-  background: var(--sky);
 }
 
 /* Under 48rem the date cell is one line with the state tag at its right; the content goes below,
@@ -8759,20 +8752,8 @@ li[data-dnd-dragging] > .drag-handle {
     width: 4.5rem;
   }
 
-  .future-round-fallback {
-    width: 3.25rem;
-    height: 3.25rem;
-  }
-
   .future-banner-fallback {
-    padding-left: 3.75rem;
     font-size: var(--size-sm);
-  }
-}
-
-@media (forced-colors: active) {
-  .future-round-fallback {
-    border-color: CanvasText;
   }
 }
 
