@@ -377,6 +377,40 @@ tasks.register<BootRun>("fillBossArt") {
     args("fill-boss-$kind")
 }
 
+// `mollu event-pictures <banner|enter> <folder> [store]`: uploads the 미래시 event pictures of one kind
+// from a local folder (spec 11.1) into the asset store, storage/assets/ by default or s3://<bucket>/.
+// No Spring context and no database. -PeventPictureKind and -PeventPictureSource are required.
+tasks.register<JavaExec>("uploadEventPictures") {
+    description =
+        "Uploads the event banners or round event pictures from a local folder (-PeventPictureKind, -PeventPictureSource)."
+    group = "application"
+    mainClass = "mollu.archive.assets.EventPictureUploadKt"
+    classpath = sourceSets.main.get().runtimeClasspath
+    workingDir = repoRoot.asFile
+    providers.gradleProperty("eventPictureKind").orNull?.let { args("--kind=$it") }
+    providers.gradleProperty("eventPictureSource").orNull?.let { args("--source=$it") }
+    providers.gradleProperty("eventPictureStore").orNull?.let { args("--store=$it") }
+}
+
+// `mollu event-pictures-fill <banner|enter>` (and `mollu event-pictures` without a store, after the
+// upload): records the uploaded event pictures in the development database (fill-event-banners or
+// fill-event-enter; production runs the units mollu-fill-event-banners and mollu-fill-event-enter).
+tasks.register<BootRun>("fillEventPictures") {
+    description = "Records the uploaded event banners or round event pictures (-PeventPictureKind)."
+    group = "application"
+    mainClass = "mollu.archive.MolluArchiveApplicationKt"
+    classpath = sourceSets.main.get().runtimeClasspath
+    workingDir = repoRoot.asFile
+    mustRunAfter("uploadEventPictures")
+    val kind = providers.gradleProperty("eventPictureKind").orNull
+    val command = mapOf("banner" to "fill-event-banners", "enter" to "fill-event-enter")[kind]
+    // Without a known kind there is no command, and the app would start as the web server.
+    doFirst {
+        require(command != null) { "-PeventPictureKind must be banner or enter: $kind" }
+    }
+    command?.let { args(it) }
+}
+
 tasks.bootJar {
     archiveFileName = "mollu-archive.jar"
 }

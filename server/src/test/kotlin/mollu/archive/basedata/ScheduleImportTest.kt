@@ -325,6 +325,30 @@ class ScheduleImportTest : BaseDataDbTest() {
         }
     }
 
+    /**
+     * The no-success alarm (plan Q10) counts the line `Base data import succeeded` through a log
+     * metric filter in infra/terraform/prod/monitoring.tf. A run that applied data (exit 0 or 2)
+     * writes it once; a failed run (exit 1) never does.
+     */
+    @Test
+    fun `the success line the no-success alarm counts comes on exit 0 and 2, not on 1`(output: CapturedOutput) {
+        fun successLines() = output.all.lines().count { it.contains(SUCCESS_LINE) }
+
+        val ok = importerWith().run(ImportTrigger.COMMAND)
+        assertEquals(ImportResult.EXIT_OK, ok.exitCode)
+        assertEquals(1, successLines())
+
+        val attention =
+            importerWith().run(ImportTrigger.COMMAND, variant(events = SchaleDbFixtures.text("""{"Events": "gone"}""")))
+        assertEquals(ImportResult.EXIT_ATTENTION, attention.exitCode)
+        assertEquals(2, successLines())
+
+        val failed =
+            importerWith().run(ImportTrigger.COMMAND, variant(students = "students-mostly-missing.min.json"))
+        assertEquals(ImportResult.EXIT_FAILED, failed.exitCode)
+        assertEquals(2, successLines(), "a failed run writes no success line")
+    }
+
     @Test
     fun `unreadable events are an ERROR line, and everything else is applied`(output: CapturedOutput) {
         val result =
@@ -600,3 +624,6 @@ class ScheduleImportTest : BaseDataDbTest() {
             .fetch()
             .map { it.intoMap().minus("details") + ("details" to it.details!!.data()) }
 }
+
+/** The start of the success summary line, as the alarm's log metric filter matches it. */
+private const val SUCCESS_LINE = "Base data import succeeded (run "
