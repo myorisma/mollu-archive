@@ -8331,18 +8331,15 @@ li[data-dnd-dragging] > .drag-handle {
   background: var(--face-ground);
 }
 
-/* The upper body a little larger than the box, laid from the top and cut at the bottom; the face
-   stays whole. */
+/* The upper body fills the box itself: the whole height of the art shows, the sides cut evenly. */
 .portrait-image {
   position: absolute;
-  top: 0;
-  left: 0;
+  inset: 0;
   display: block;
   width: 100%;
-  height: auto;
-  aspect-ratio: 64 / 112;
+  height: 100%;
   object-fit: cover;
-  object-position: 50% 12%;
+  object-position: 50% 0;
 }
 
 /* No upper-body picture: the face icon, centered on the face ground with a faint sky wash. */
