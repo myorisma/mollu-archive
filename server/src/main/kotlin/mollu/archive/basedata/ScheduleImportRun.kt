@@ -7,22 +7,30 @@ import mollu.archive.basedata.schaledb.SchaleDbEventRun
 import mollu.archive.basedata.schaledb.SchaleDbPickup
 import mollu.archive.basedata.schaledb.ScheduleProblem
 import mollu.archive.jooq.tables.references.GAME_EVENTS
+import mollu.archive.jooq.tables.references.JP_ONLY_TIME_ATTACKS
 import mollu.archive.jooq.tables.references.STUDENTS
 import mollu.archive.schedule.EventRunType
 import mollu.archive.schedule.NewObservation
 import mollu.archive.schedule.PickupDetails
 import mollu.archive.schedule.PickupRunType
+import mollu.archive.schedule.ScheduleDetails
+import mollu.archive.schedule.ScheduleJson
+import mollu.archive.schedule.ScheduleKind
 import mollu.archive.schedule.ScheduleObservations
 import mollu.archive.schedule.StoredObservation
+import mollu.archive.schedule.UnreadableDetailsException
 import org.jooq.DSLContext
+import org.jooq.JSON
 import java.time.OffsetDateTime
 
-/** Added, changed, unchanged and failed rows of one schedule table. */
+/** Added, changed, unchanged, failed and removed rows of one schedule table. */
 data class ScheduleCounts(
     val added: Int = 0,
     val changed: Int = 0,
     val unchanged: Int = 0,
     val failed: Int = 0,
+    /** Only `jp_only_time_attacks` removes rows: a drill that left SchaleDB's Japan-only list. */
+    val removed: Int = 0,
 )
 
 /** One schedule item not written; its row keeps its previous state. */
@@ -42,6 +50,8 @@ data class ScheduleFailure(
 data class ScheduleImportDetails(
     val gameEvents: ScheduleCounts,
     val observations: ScheduleCounts,
+    /** `jp_only_time_attacks`; all zero when the list could not be read. */
+    val jpOnlyTimeAttacks: ScheduleCounts,
     val failures: List<ScheduleFailure>,
     /** Parts that could not be read at all: each is also an ERROR line (plan Q10). */
     val problems: List<ScheduleProblem>,
@@ -50,14 +60,15 @@ data class ScheduleImportDetails(
     val needsAttention: Boolean get() = failures.isNotEmpty() || problems.isNotEmpty()
 
     companion object {
-        val NONE = ScheduleImportDetails(ScheduleCounts(), ScheduleCounts(), emptyList(), emptyList())
+        val NONE =
+            ScheduleImportDetails(ScheduleCounts(), ScheduleCounts(), ScheduleCounts(), emptyList(), emptyList())
     }
 }
 
 /**
  * The future schedule's part of the import (plan 2026-11-29-future-schedule, 3.3):
- * `game_events` follows the events file, and what is open now is added to
- * `schedule_observations`. It runs in its own transaction (T3) after the base data (T2), so the
+ * `game_events` follows the events file, what is open now is added to
+ * `schedule_observations`, and `jp_only_time_attacks` follows SchaleDB's Japan-only drills. It runs in its own transaction (T3) after the base data (T2), so the
  * record is kept on a day the base data is thrown away.
  * It never throws for bad source data, which the [SchaleDbData.schedule] problems and failures
  * report instead.
@@ -96,7 +107,7 @@ internal class ScheduleImportRun(
                             region,
                             it.sourceId.toString(),
                             it.period.startsAt.utc(),
-                            it.period.endsAt.utc(),
+                            it.period.endsAt?.utc(),
                             it.details,
                         )
                     }
@@ -107,6 +118,7 @@ internal class ScheduleImportRun(
         return ScheduleImportDetails(
             gameEvents = gameEvents,
             observations = ScheduleCounts(added = added, unchanged = unchanged),
+            jpOnlyTimeAttacks = importJpOnlyTimeAttacks(),
             failures = failures.take(ImportReport.MAX_LIST),
             problems = schedule.problems.take(ImportReport.MAX_LIST),
         )
@@ -213,6 +225,65 @@ internal class ScheduleImportRun(
     }
 
     // -----------------------------------------------------------------------------------------
+    // jp_only_time_attacks
+    // -----------------------------------------------------------------------------------------
+
+    /**
+     * Makes the stored set the list SchaleDB gives (plan 4.1, 4.3): new drills are added, changed
+     * facts are written, and a drill no longer Japan-only (out on Global, or gone) is removed.
+     * Without a readable list the rows stay as they are.
+     */
+    private fun importJpOnlyTimeAttacks(): ScheduleCounts {
+        val list = data.schedule.jpOnlyTimeAttacks ?: return ScheduleCounts()
+        val stored = dsl.selectFrom(JP_ONLY_TIME_ATTACKS).fetch().associateBy { it.timeAttackId!! }
+        var counts = ScheduleCounts()
+        for (drill in list) {
+            val id = drill.timeAttackId!!
+            val row = stored[id]
+            val json = JSON.valueOf(ScheduleJson.write(drill))
+            when {
+                row == null -> {
+                    dsl
+                        .insertInto(JP_ONLY_TIME_ATTACKS)
+                        .set(JP_ONLY_TIME_ATTACKS.TIME_ATTACK_ID, id)
+                        .set(JP_ONLY_TIME_ATTACKS.DETAILS, json)
+                        .set(JP_ONLY_TIME_ATTACKS.CREATED_AT, now)
+                        .set(JP_ONLY_TIME_ATTACKS.UPDATED_AT, now)
+                        .execute()
+                    counts = counts.copy(added = counts.added + 1)
+                }
+
+                storedDetails(row.details!!.data()) != drill -> {
+                    dsl
+                        .update(JP_ONLY_TIME_ATTACKS)
+                        .set(JP_ONLY_TIME_ATTACKS.DETAILS, json)
+                        .set(JP_ONLY_TIME_ATTACKS.UPDATED_AT, now)
+                        .where(JP_ONLY_TIME_ATTACKS.TIME_ATTACK_ID.eq(id))
+                        .execute()
+                    counts = counts.copy(changed = counts.changed + 1)
+                }
+
+                else -> {
+                    counts = counts.copy(unchanged = counts.unchanged + 1)
+                }
+            }
+        }
+        val gone = stored.keys - list.map { it.timeAttackId!! }.toSet()
+        if (gone.isNotEmpty()) {
+            dsl.deleteFrom(JP_ONLY_TIME_ATTACKS).where(JP_ONLY_TIME_ATTACKS.TIME_ATTACK_ID.`in`(gone)).execute()
+        }
+        return counts.copy(removed = gone.size)
+    }
+
+    /** A stored row's details, or null when they do not read (the row is then written again). */
+    private fun storedDetails(json: String): ScheduleDetails? =
+        try {
+            ScheduleJson.read(ScheduleKind.TIME_ATTACK, json)
+        } catch (_: UnreadableDetailsException) {
+            null
+        }
+
+    // -----------------------------------------------------------------------------------------
     // Pickups
     // -----------------------------------------------------------------------------------------
 
@@ -270,7 +341,7 @@ internal class ScheduleImportRun(
         region = region,
         sourceId = students.sorted().joinToString("-"),
         startsAt = period.startsAt.utc(),
-        endsAt = period.endsAt.utc(),
+        endsAt = period.endsAt?.utc(),
         details = PickupDetails(students, runType),
     )
 

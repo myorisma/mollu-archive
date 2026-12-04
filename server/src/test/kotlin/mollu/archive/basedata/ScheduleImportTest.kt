@@ -7,13 +7,17 @@ import mollu.archive.basedata.schaledb.copy
 import mollu.archive.jooq.tables.records.GameEventsRecord
 import mollu.archive.jooq.tables.references.GAME_EVENTS
 import mollu.archive.jooq.tables.references.IMPORT_RUNS
+import mollu.archive.jooq.tables.references.JP_ONLY_TIME_ATTACKS
 import mollu.archive.jooq.tables.references.SCHEDULE_OBSERVATIONS
 import mollu.archive.jooq.tables.references.STUDENTS
+import mollu.archive.schedule.DungeonType
 import mollu.archive.schedule.MultiFloorRaidDetails
 import mollu.archive.schedule.PickupDetails
 import mollu.archive.schedule.PickupRunType
+import mollu.archive.schedule.ScheduleJson
 import mollu.archive.schedule.ScheduleKind
 import mollu.archive.schedule.ScheduleObservations
+import mollu.archive.schedule.TimeAttackDetails
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.boot.test.system.CapturedOutput
@@ -321,6 +325,30 @@ class ScheduleImportTest : BaseDataDbTest() {
         }
     }
 
+    /**
+     * The no-success alarm (plan Q10) counts the line `Base data import succeeded` through a log
+     * metric filter in infra/terraform/prod/monitoring.tf. A run that applied data (exit 0 or 2)
+     * writes it once; a failed run (exit 1) never does.
+     */
+    @Test
+    fun `the success line the no-success alarm counts comes on exit 0 and 2, not on 1`(output: CapturedOutput) {
+        fun successLines() = output.all.lines().count { it.contains(SUCCESS_LINE) }
+
+        val ok = importerWith().run(ImportTrigger.COMMAND)
+        assertEquals(ImportResult.EXIT_OK, ok.exitCode)
+        assertEquals(1, successLines())
+
+        val attention =
+            importerWith().run(ImportTrigger.COMMAND, variant(events = SchaleDbFixtures.text("""{"Events": "gone"}""")))
+        assertEquals(ImportResult.EXIT_ATTENTION, attention.exitCode)
+        assertEquals(2, successLines())
+
+        val failed =
+            importerWith().run(ImportTrigger.COMMAND, variant(students = "students-mostly-missing.min.json"))
+        assertEquals(ImportResult.EXIT_FAILED, failed.exitCode)
+        assertEquals(2, successLines(), "a failed run writes no success line")
+    }
+
     @Test
     fun `unreadable events are an ERROR line, and everything else is applied`(output: CapturedOutput) {
         val result =
@@ -413,6 +441,135 @@ class ScheduleImportTest : BaseDataDbTest() {
         assertEquals(Instant.ofEpochSecond(1809000000), gameEvent(902, "first").globalStartsAt!!.toInstant())
         assertEquals(4, dsl.fetchCount(GAME_EVENTS))
     }
+
+    @Test
+    fun `SchaleDB's no-end close is stored as no end, also over a row an earlier import wrote`() {
+        importerWith().run(ImportTrigger.COMMAND)
+        // As an import before this rule wrote SchaleDB's "no end".
+        dsl.execute(
+            "update game_events set global_ends_at = cast('2099-12-31T15:00:00Z' as timestamptz) " +
+                "where event_id = 901 and run_type = 'first'",
+        )
+        dsl.execute("truncate table schedule_observations")
+        val open =
+            SchaleDbSource {
+                val files = SchaleDbFixtures.files()
+                val events = String((files.events as OptionalFile.Read).bytes)
+                val config = String(files.config)
+                files.copy(
+                    events =
+                        OptionalFile.Read(
+                            events
+                                .replace(
+                                    """"EventCloseGlobal": 1710000000""",
+                                    """"EventCloseGlobal": 4102412400""",
+                                ).toByteArray(),
+                        ),
+                    config =
+                        config
+                            .replace(
+                                """"start": 1799000000, "end": 1800000000}""",
+                                """"start": 1799000000, "end": 4102412400}""",
+                            ).toByteArray(),
+                )
+            }
+
+        val result = importerWith().run(ImportTrigger.COMMAND, open)
+
+        assertEquals(ImportResult.EXIT_OK, result.exitCode)
+        assertEquals(ScheduleCounts(changed = 1, unchanged = 3), result.details!!.schedule.gameEvents)
+        assertNull(gameEvent(901, "first").globalEndsAt)
+        val pickup = ScheduleObservations(dsl).read(Region.GLOBAL).single { it.kind == ScheduleKind.PICKUP }
+        assertNull(pickup.endsAt)
+    }
+
+    @Test
+    fun `the Japan-only time attacks follow SchaleDB's list`() {
+        val first = importerWith().run(ImportTrigger.COMMAND)
+        val second = importerWith().run(ImportTrigger.COMMAND)
+
+        assertEquals(ImportResult.EXIT_OK, first.exitCode)
+        assertEquals(ScheduleCounts(added = 1), first.details!!.schedule.jpOnlyTimeAttacks)
+        assertEquals(ScheduleCounts(unchanged = 1), second.details!!.schedule.jpOnlyTimeAttacks)
+        assertEquals(
+            listOf(2 to TimeAttackDetails(2, DungeonType.ESCORT, Terrain.INDOOR, listOf(ArmorType.HEAVY))),
+            jpOnlyRows(),
+        )
+
+        // Drill 2 comes out on Global and drill 1 is (as if) Japan-only now, with other facts.
+        val later =
+            raidsChanged {
+                it
+                    .replace(
+                        """"Id": 2, "IsReleased": [true, false, false]""",
+                        """"Id": 2, "IsReleased": [true, true, false]""",
+                    ).replace(
+                        """"Id": 1, "IsReleased": [true, true, true]""",
+                        """"Id": 1, "IsReleased": [true, false, true]""",
+                    )
+            }
+        val third = importerWith().run(ImportTrigger.COMMAND, laterAnd(later))
+
+        assertEquals(ImportResult.EXIT_OK, third.exitCode)
+        assertEquals(ScheduleCounts(added = 1, removed = 1), third.details!!.schedule.jpOnlyTimeAttacks)
+        assertEquals(listOf(1), jpOnlyRows().map { it.first })
+
+        val shooting = raidsChanged { it.replace(""""DungeonType": "Shooting"""", """"DungeonType": "Defense"""") }
+        val fourth = importerWith().run(ImportTrigger.COMMAND, laterAnd(later, shooting))
+        assertEquals(ScheduleCounts(changed = 1), fourth.details!!.schedule.jpOnlyTimeAttacks)
+        assertEquals(DungeonType.DEFENSE, (jpOnlyRows().single().second as TimeAttackDetails).dungeonType)
+    }
+
+    @Test
+    fun `an unreadable Japan-only list is an ERROR line, keeps the stored rows, and the rest is applied`(
+        output: CapturedOutput,
+    ) {
+        importerWith().run(ImportTrigger.COMMAND)
+        dsl.execute("truncate table schedule_observations, game_events")
+        val broken =
+            raidsChanged {
+                it.replace(""""Id": 1, "IsReleased": [true, true, true]""", """"Id": 1, "IsReleased": "all"""")
+            }
+
+        val result = importerWith().run(ImportTrigger.COMMAND, laterAnd(broken))
+
+        assertEquals(ImportResult.EXIT_ATTENTION, result.exitCode)
+        assertEquals(ImportStatus.SUCCEEDED, result.status)
+        assertEquals(
+            listOf("time_attack/jp_only"),
+            result.details!!
+                .schedule.problems
+                .map { it.source },
+        )
+        assertEquals(ScheduleCounts(), result.details.schedule.jpOnlyTimeAttacks)
+        assertEquals(listOf(2), jpOnlyRows().map { it.first }, "the stored set is kept")
+        assertEquals(4, dsl.fetchCount(GAME_EVENTS), "the events are applied")
+        assertEquals(6, dsl.fetchCount(SCHEDULE_OBSERVATIONS), "the observations are recorded")
+        assertEquals(20, dsl.fetchCount(STUDENTS), "the base data is applied")
+        assertErrorLine(output, "schedule data time_attack/jp_only could not be read, the rest was applied")
+    }
+
+    /** The fixture files with the raids file changed by [change]. */
+    private fun raidsChanged(change: (String) -> String): (ByteArray) -> ByteArray =
+        { raids ->
+            val text = String(raids)
+            val changed = change(text)
+            check(changed != text) { "the raids fixture changed" }
+            changed.toByteArray()
+        }
+
+    private fun laterAnd(vararg changes: (ByteArray) -> ByteArray): SchaleDbSource =
+        SchaleDbSource {
+            val files = SchaleDbFixtures.files()
+            files.copy(raids = changes.fold(files.raids) { raids, change -> change(raids) })
+        }
+
+    private fun jpOnlyRows() =
+        dsl
+            .selectFrom(JP_ONLY_TIME_ATTACKS)
+            .orderBy(JP_ONLY_TIME_ATTACKS.TIME_ATTACK_ID)
+            .fetch()
+            .map { it.timeAttackId!! to ScheduleJson.read(ScheduleKind.TIME_ATTACK, it.details!!.data()) }
 
     @Test
     fun `observation rows of a kind the app does not know are skipped with a WARN`(output: CapturedOutput) {
@@ -508,3 +665,6 @@ class ScheduleImportTest : BaseDataDbTest() {
             .fetch()
             .map { it.intoMap().minus("details") + ("details" to it.details!!.data()) }
 }
+
+/** The start of the success summary line, as the alarm's log metric filter matches it. */
+private const val SUCCESS_LINE = "Base data import succeeded (run "

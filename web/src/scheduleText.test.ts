@@ -1,0 +1,124 @@
+import { describe, expect, it } from 'vitest';
+import type { ScheduleEntry, ScheduleNames } from './api';
+import { entryText, errorLine, periodText, placeOf, timeText } from './scheduleText';
+
+const NAMES: ScheduleNames = {
+  students: [{ id: 10001, name: '시로코' }],
+  bosses: [{ key: 'binah', name: '비나' }],
+  events: [
+    { id: 844, name: '테스트 이벤트' },
+    { id: 845, name: null },
+  ],
+  multiFloorRaids: [{ id: 3, bossName: '층보스' }],
+};
+
+const START = '2026-01-02T15:00+09:00';
+const END = '2026-01-16T10:59+09:00';
+
+describe('placeOf', () => {
+  it.each([
+    ['', '초안 전체'],
+    ['/sourceUrl', 'sourceUrl'],
+    ['/entries', 'entries'],
+    ['/entries/0', '항목 1'],
+    ['/entries/2/studentIds/1', '항목 3 · studentIds[1]'],
+    ['/entries/4/eventBound', '항목 5 · eventBound'],
+  ])('%j reads as %s', (path, words) => {
+    expect(placeOf(path)).toBe(words);
+  });
+});
+
+describe('errorLine', () => {
+  it('says where and why', () => {
+    expect(errorLine({ reason: 'unknownStudent', path: '/entries/0/studentIds/0' })).toBe(
+      '항목 1 · studentIds[0]: 없는 학생입니다.',
+    );
+  });
+});
+
+describe('timeText and periodText', () => {
+  it('writes the Korean day from the text itself, with the weekday', () => {
+    expect(timeText(START)).toBe('2026년 1월 2일 (금) 15:00');
+    expect(timeText('2026-01-02T15:00:30+09:00')).toBe('2026년 1월 2일 (금) 15:00');
+  });
+
+  it('says "점검 후" and an open end', () => {
+    const story: ScheduleEntry = {
+      kind: 'main_story',
+      startsAt: START,
+      afterMaintenance: true,
+      volume: 9,
+      chapter: 1,
+    };
+    expect(periodText(story)).toBe('점검 후 2026년 1월 2일 (금) 15:00 ~ (끝 없음)');
+    expect(periodText({ kind: 'other', startsAt: START, endsAt: END, label: 'x' })).toBe(
+      '2026년 1월 2일 (금) 15:00 ~ 2026년 1월 16일 (금) 10:59',
+    );
+  });
+});
+
+describe('entryText', () => {
+  it.each<[ScheduleEntry, string]>([
+    [{ kind: 'main_story', startsAt: START, volume: 9, chapter: 1 }, 'Vol.9 1장'],
+    [
+      { kind: 'event', startsAt: START, endsAt: END, eventId: 844, runType: 'rerun' },
+      '테스트 이벤트 (844) · 복각',
+    ],
+    [
+      { kind: 'event', startsAt: START, endsAt: END, eventId: 845, runType: 'first' },
+      '이벤트 845 (845)',
+    ],
+    [{ kind: 'event', startsAt: START, runType: 'permanent' }, '(이벤트 번호 없음) · 상시 개방'],
+    [
+      { kind: 'total_assault', startsAt: START, endsAt: END, bossKey: 'binah', terrain: 'outdoor' },
+      '비나 · 야외',
+    ],
+    [
+      {
+        kind: 'grand_assault',
+        startsAt: START,
+        endsAt: END,
+        bossKey: 'unknown',
+        terrain: 'street',
+        armorTypes: ['light', 'heavy'],
+      },
+      'unknown · 시가지 · 경장갑, 중장갑',
+    ],
+    [
+      {
+        kind: 'time_attack',
+        startsAt: START,
+        endsAt: END,
+        dungeonType: 'escort',
+        terrain: 'indoor',
+        armorTypes: ['special'],
+      },
+      '호위 · 실내 · 특수장갑 · 번호 없음',
+    ],
+    [
+      {
+        kind: 'multi_floor_raid',
+        startsAt: START,
+        endsAt: END,
+        multiFloorRaidId: 3,
+        terrain: 'outdoor',
+        armorTypes: ['heavy'],
+      },
+      '층보스 · 야외 · 중장갑 · 번호 3',
+    ],
+    [
+      {
+        kind: 'pickup',
+        startsAt: START,
+        endsAt: END,
+        studentIds: [10001, 99999],
+        runType: 'rerun',
+        eventBound: true,
+      },
+      '시로코, 학생 99999 · 복각 · 이벤트와 같이',
+    ],
+    [{ kind: 'other', startsAt: START, endsAt: END, label: '출석 이벤트' }, '출석 이벤트'],
+  ])('%j', (entry, words) => {
+    expect(entryText(entry, NAMES)).toBe(words);
+  });
+});

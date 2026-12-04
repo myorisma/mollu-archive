@@ -11,9 +11,10 @@ class MolluArchiveApplication
 /**
  * A first argument that names a base data command (`import-base-data`, `copy-student-icons`,
  * `copy-student-art`, `fill-class-images`, `fill-ui-sprites`, `fill-boss-banners`, `fill-boss-insane`,
- * `fill-boss-lobby-bg`; see [mollu.archive.basedata.BaseDataCommand]) runs that command and exits with
- * its code. Anything else starts the web app, which must not call `exitProcess`: `runApplication`
- * returns right after start-up and the JVM would end with the server.
+ * `fill-boss-lobby-bg`, `fill-event-banners`, `fill-event-enter`; see
+ * [mollu.archive.basedata.BaseDataCommand]) runs that command and exits with its code. Anything else
+ * starts the web app, which must not call `exitProcess`: `runApplication` returns right after
+ * start-up and the JVM would end with the server.
  */
 fun main(args: Array<String>) {
     val command = BaseDataCli.parse(args)

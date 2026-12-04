@@ -157,3 +157,23 @@ export function UndoIcon() {
   if (!url) return null;
   return <span className="undo-icon" style={maskStyle(url)} aria-hidden="true" />;
 }
+
+/**
+ * An enemy's defense type as the 미래시 rows write it (direction.md 2.5, 5.14): the defense type
+ * icon in the type's color and the name, "경장갑". Without the picture, the name alone.
+ */
+export function ArmorTypeName({ armorType }: { armorType: ArmorType }) {
+  const url = usePicture(useIcons()?.type.defense);
+  return (
+    <span className="icon-name">
+      {url && (
+        <span
+          className={`game-icon type-icon type-${TYPE_COLORS[armorType]}`}
+          style={maskStyle(url)}
+          aria-hidden="true"
+        />
+      )}
+      {ARMOR_TYPE_LABELS[armorType]}
+    </span>
+  );
+}

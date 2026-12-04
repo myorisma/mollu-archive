@@ -1,6 +1,7 @@
 # Managed by infra/server/install.sh. Imports students, bosses and seasons from SchaleDB once
 # (plan step 3, section 5). Not enabled and no timer: a person starts it, and "systemctl start"
-# waits until the run ends (the private operations guide).
+# waits until the run ends (the private operations guide). The daily automatic run is
+# mollu-import-daily.service, which does not read /etc/mollu/import.env; a run from files stays here.
 #
 # Exit codes: 0 done, 2 the data was written but there are failed items or warnings to look at,
 # 1 the run failed and the data is as it was. There is no SuccessExitStatus, so 2 also shows as a

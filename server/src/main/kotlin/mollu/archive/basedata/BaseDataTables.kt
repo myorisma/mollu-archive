@@ -437,11 +437,21 @@ internal class BaseDataTables(
             .fetch()
             .associate { it.value1()!! to it.value2()!! }
 
-    /** The face points of every boss row (spec 6.2, 11.1): banner x, y, then Insane x, y, each null without one. */
+    /**
+     * The face points and picture scales of every boss row (spec 6.2, 11.1): banner x, y, then
+     * Insane x, y, then the two scales, each null without one.
+     */
     fun bossFacePoints(): Map<String, BossFacePoints> =
         dsl
-            .select(BOSSES.KEY, BOSSES.BANNER_FACE_X, BOSSES.BANNER_FACE_Y, BOSSES.INSANE_FACE_X, BOSSES.INSANE_FACE_Y)
-            .from(BOSSES)
+            .select(
+                BOSSES.KEY,
+                BOSSES.BANNER_FACE_X,
+                BOSSES.BANNER_FACE_Y,
+                BOSSES.INSANE_FACE_X,
+                BOSSES.INSANE_FACE_Y,
+                BOSSES.BANNER_SCALE,
+                BOSSES.INSANE_SCALE,
+            ).from(BOSSES)
             .fetch()
             .associate { r ->
                 r.value1()!! to
@@ -450,10 +460,12 @@ internal class BaseDataTables(
                         r.value3()?.toInt(),
                         r.value4()?.toInt(),
                         r.value5()?.toInt(),
+                        r.value6(),
+                        r.value7(),
                     )
             }
 
-    /** Writes one boss row's face points. Not `updated_at`: they are not data of the source. */
+    /** Writes one boss row's face points and scales. Not `updated_at`: they are not data of the source. */
     fun setBossFacePoints(
         bossKey: String,
         points: BossFacePoints,
@@ -464,6 +476,8 @@ internal class BaseDataTables(
             .set(BOSSES.BANNER_FACE_Y, points.bannerY?.toShort())
             .set(BOSSES.INSANE_FACE_X, points.insaneX?.toShort())
             .set(BOSSES.INSANE_FACE_Y, points.insaneY?.toShort())
+            .set(BOSSES.BANNER_SCALE, points.bannerScale)
+            .set(BOSSES.INSANE_SCALE, points.insaneScale)
             .where(BOSSES.KEY.eq(bossKey))
             .execute()
     }

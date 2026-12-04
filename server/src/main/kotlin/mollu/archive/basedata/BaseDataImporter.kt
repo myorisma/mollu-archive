@@ -341,6 +341,8 @@ class BaseDataImporter(
             log.warn("Base data import: warning {} for {} {}: {}", it.type, it.entity, it.key, it.message)
         }
         val counts = result.counts
+        // The no-success alarm counts this line (exit 0 or 2): a log metric filter in
+        // infra/terraform/prod/monitoring.tf matches its first words. Keep them as they are.
         log.info(
             "Base data import succeeded (run {}, source version {}, exit code {}): " +
                 "added {}, changed {}, unchanged {}, missing {}, failed {}, warnings {}",
@@ -378,7 +380,7 @@ class BaseDataImporter(
         }
         log.info(
             "Base data import schedule (run {}): events added {}, changed {}, unchanged {}, failed {}; " +
-                "observations added {}, unchanged {}",
+                "observations added {}, unchanged {}; Japan-only time attacks added {}, changed {}, removed {}",
             runId,
             schedule.gameEvents.added,
             schedule.gameEvents.changed,
@@ -386,6 +388,9 @@ class BaseDataImporter(
             schedule.gameEvents.failed,
             schedule.observations.added,
             schedule.observations.unchanged,
+            schedule.jpOnlyTimeAttacks.added,
+            schedule.jpOnlyTimeAttacks.changed,
+            schedule.jpOnlyTimeAttacks.removed,
         )
     }
 

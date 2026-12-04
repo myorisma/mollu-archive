@@ -14,7 +14,8 @@ data class StoredObservation(
     val kind: ScheduleKind,
     val sourceId: String,
     val startsAt: OffsetDateTime,
-    val endsAt: OffsetDateTime,
+    /** Null for no end. */
+    val endsAt: OffsetDateTime?,
     val details: ScheduleDetails,
     val observedAt: OffsetDateTime,
 )
@@ -24,7 +25,8 @@ data class NewObservation(
     val region: Region,
     val sourceId: String,
     val startsAt: OffsetDateTime,
-    val endsAt: OffsetDateTime,
+    /** Null for no end. */
+    val endsAt: OffsetDateTime?,
     val details: ScheduleDetails,
 ) {
     val kind: ScheduleKind get() = ScheduleJson.kindOf(details)
@@ -35,7 +37,7 @@ data class NewObservation(
  * never changed or deleted: a period missed cannot be had again.
  *
  * Reading skips the rows this app cannot use (plan 3.2): a kind it does not know (left by a newer
- * app that was rolled back, for example) or one without a details type here is a WARN; details that
+ * app that was rolled back, for example) or one the record does not hold is a WARN; details that
  * do not read as their kind are an ERROR, because the app and the rows disagree.
  */
 class ScheduleObservations(
@@ -51,7 +53,7 @@ class ScheduleObservations(
             .orderBy(SCHEDULE_OBSERVATIONS.STARTS_AT, SCHEDULE_OBSERVATIONS.ID)
             .fetch()
             .mapNotNull { row ->
-                val kind = ScheduleKind.fromCode(row.kind!!)?.takeIf { ScheduleJson.detailsType(it) != null }
+                val kind = ScheduleKind.fromCode(row.kind!!)?.takeIf { it in ScheduleJson.RECORDED_KINDS }
                 if (kind == null) {
                     log.warn(
                         "Schedule observation {} has the kind \"{}\", which this app does not record; skipped",
@@ -73,7 +75,7 @@ class ScheduleObservations(
                     kind = kind,
                     sourceId = row.sourceId!!,
                     startsAt = row.startsAt!!,
-                    endsAt = row.endsAt!!,
+                    endsAt = row.endsAt,
                     details = details,
                     observedAt = row.observedAt!!,
                 )

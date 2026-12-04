@@ -107,7 +107,8 @@ describe('comingSoonScreens', () => {
     const screens = comingSoonScreens().map(
       (screen) => `${screen.item.href} ${screen.audience} ${screen.line}`,
     );
-    expect(screens).toContain('/future everyone 이 화면은 준비 중입니다.');
+    // 미래시 has its screen (Step 11b, direction.md 5.14).
+    expect(screens.some((each) => each.startsWith('/future '))).toBe(false);
     expect(screens).toContain(
       '/raids everyone 시즌 정보와 보스 스펙, 스킬을 볼 수 있는 화면을 준비하고 있습니다.',
     );
@@ -115,7 +116,8 @@ describe('comingSoonScreens', () => {
     expect(screens).toContain('/admin/settings admin 이 화면은 준비 중입니다.');
     expect(screens.some((line) => line.startsWith('/tactics '))).toBe(false);
     expect(screens.some((line) => line.startsWith('/me '))).toBe(false);
-    expect(screens).toHaveLength(15);
+    expect(screens.some((line) => line.startsWith('/admin/schedule '))).toBe(false);
+    expect(screens).toHaveLength(13);
   });
 });
 

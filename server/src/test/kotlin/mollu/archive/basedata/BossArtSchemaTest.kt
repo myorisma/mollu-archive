@@ -8,8 +8,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * The columns and checks of V20 (the My tactics card's boss pictures) and V21 (the white secondary
- * button's sprite row), against the made-up bosses of the test import.
+ * The columns and checks of V20 and V27 (the My tactics card's boss pictures and their scales) and
+ * V21 (the white secondary button's sprite row), against the made-up bosses of the test import.
  */
 class BossArtSchemaTest : BaseDataDbTest() {
     @BeforeEach
@@ -31,12 +31,26 @@ class BossArtSchemaTest : BaseDataDbTest() {
     @Test
     fun `a face point is both numbers or neither, each from 0 to 100`() {
         dsl.execute(
-            "update bosses set banner_face_x = 0, banner_face_y = 100, insane_face_x = null, insane_face_y = null",
+            "update bosses set banner_face_x = 0, banner_face_y = 100, insane_face_x = null, insane_face_y = null, " +
+                "insane_scale = null",
         )
         refused("update bosses set banner_face_x = 10, banner_face_y = null where key = 'alpha'")
         refused("update bosses set insane_face_x = null, insane_face_y = 10 where key = 'alpha'")
         refused("update bosses set banner_face_x = 101, banner_face_y = 50 where key = 'alpha'")
         refused("update bosses set insane_face_x = 50, insane_face_y = -1 where key = 'alpha'")
+    }
+
+    @Test
+    fun `a picture's scale is from 0_5 to 1_5, and only with its face point`() {
+        dsl.execute(
+            "update bosses set banner_face_x = 10, banner_face_y = 20, banner_scale = 0.5, " +
+                "insane_face_x = 30, insane_face_y = 40, insane_scale = 1.5 where key = 'alpha'",
+        )
+        dsl.execute("update bosses set banner_scale = null where key = 'alpha'")
+        refused("update bosses set banner_scale = 0.49 where key = 'alpha'")
+        refused("update bosses set insane_scale = 1.51 where key = 'alpha'")
+        refused("update bosses set banner_face_x = null, banner_face_y = null, banner_scale = 1 where key = 'alpha'")
+        refused("update bosses set insane_face_x = null, insane_face_y = null where key = 'alpha'")
     }
 
     @Test

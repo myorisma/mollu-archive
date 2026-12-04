@@ -67,6 +67,14 @@ export type GimmickList = components['schemas']['GimmickListResponse'];
 /** A palette entry: a gimmick of the list, switched-off ones too (spec 8). */
 export type Gimmick = components['schemas']['GimmickResponse'];
 
+// The 미래시 (spec 7, 8 `GET /forecast`; plan section 5).
+export type Forecast = components['schemas']['ForecastResponse'];
+export type ForecastItem = components['schemas']['ForecastItemResponse'];
+export type ForecastPickup = components['schemas']['ForecastPickupResponse'];
+export type ForecastStudent = components['schemas']['ForecastStudentResponse'];
+export type ScheduleKind = ForecastItem['kind'];
+export type DungeonType = components['schemas']['ForecastTimeAttackResponse']['dungeonType'];
+
 export type Me = components['schemas']['MeResponse'];
 export type Provider = components['schemas']['IdentityResponse']['provider'];
 export type SignupStatus = components['schemas']['SignupStatusResponse'];
@@ -76,6 +84,19 @@ export type UpdateMeRequest = components['schemas']['UpdateMeRequest'];
 export type Passkey = components['schemas']['PasskeyResponse'];
 export type LinkStart = components['schemas']['LinkStartResponse'];
 export type PasskeyList = Passkey[];
+
+// The confirmed schedule admin screen (plan 2026-11-29-future-schedule, section 5).
+export type ScheduleNotice = components['schemas']['ScheduleNotice'];
+export type ScheduleEntry = components['schemas']['ScheduleEntryInput'];
+export type ScheduleNames = components['schemas']['ScheduleNames'];
+export type SchedulePreview = components['schemas']['SchedulePreviewResponse'];
+export type ScheduleSaved = components['schemas']['ScheduleSaveResponse'];
+export type ScheduleList = components['schemas']['ScheduleListResponse'];
+export type ScheduleError = components['schemas']['ScheduleError'];
+export type ScheduleReason = ScheduleError['reason'];
+export type Baselines = components['schemas']['BaselinesResponse'];
+export type Baseline = components['schemas']['BaselineView'];
+export type BaselinesRequest = components['schemas']['BaselinesRequest'];
 
 /**
  * problem+json as the server writes it: MVC's members, the `code` the screen switches on, and a
@@ -92,7 +113,7 @@ type Problem = components['schemas']['ProblemDetail'] & {
  * filters' three (`SecurityProblems`), the account API's (`AccountError`), the tactic read's
  * `tacticNotFound` (plan step 7, section 3.3), and the tactic writes' and the tactic list's
  * (`TacticErrors`, plan step 8, section 4.5), with step 11's `invalidFilter` of the public list and
- * `tacticHidden` of the fork (plan step 11, sections 4 and 6.1), the passkeys' three (spec 8), and the account settings' five (spec 8, step 13).
+ * `tacticHidden` of the fork (plan step 11, sections 4 and 6.1), the passkeys' three (spec 8), the account settings' five (spec 8, step 13), and the confirmed schedule admin API's three.
  */
 export type ErrorCode =
   | 'unauthenticated'
@@ -120,7 +141,10 @@ export type ErrorCode =
   | 'providerAlreadyLinked'
   | 'providerOff'
   | 'adminCannotWithdraw'
-  | 'adminIdentity';
+  | 'adminIdentity'
+  | 'scheduleRejected'
+  | 'baselinesRejected'
+  | 'scheduleNoticeNotFound';
 
 /** What a tactic write's refusal carries beside its code (TacticProblem). */
 export type TacticRefusal = {
@@ -216,6 +240,11 @@ export function fetchIcons(signal?: AbortSignal): Promise<Icons> {
   return getJson<Icons>('/api/v1/icons', signal);
 }
 
+/** What is open in Korea now and what comes next, in three groups (spec 8 `GET /forecast`). */
+export function fetchForecast(signal?: AbortSignal): Promise<Forecast> {
+  return getJson<Forecast>('/api/v1/forecast', signal);
+}
+
 /** Seasons, newest first. Filters that are left out are not sent. */
 export function fetchSeasons(filter: SeasonFilter = {}, signal?: AbortSignal): Promise<SeasonList> {
   const query = new URLSearchParams();
@@ -263,6 +292,15 @@ function dropCsrfToken(): void {
   document.cookie = `${CSRF_COOKIE}=; Max-Age=0; Path=/`;
 }
 
+/** A body sent as the text it is: a draft pasted on the admin screen, which the server reads. */
+export class RawJson {
+  readonly text: string;
+
+  constructor(text: string) {
+    this.text = text;
+  }
+}
+
 function write(
   method: string,
   url: string,
@@ -275,7 +313,8 @@ function write(
   return fetch(url, {
     method,
     headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body:
+      body === undefined ? undefined : body instanceof RawJson ? body.text : JSON.stringify(body),
   });
 }
 
@@ -558,4 +597,54 @@ export async function withdraw(): Promise<void> {
 /** The framework's logout (204). It deletes the session and the CSRF cookie. */
 export async function logout(): Promise<void> {
   await send('POST', '/logout');
+}
+
+// The confirmed schedule admin API (plan 2026-11-29-future-schedule, section 5). Admins only.
+
+const SCHEDULE = '/api/v1/admin/schedule';
+
+/**
+ * Checks a pasted draft and answers it as it would be stored, with the names it points at. The
+ * text goes as it is: the server reads it strictly and stores nothing.
+ *
+ * @throws ApiError 400 `scheduleRejected` with its `errors`, 403.
+ */
+export function previewSchedule(draft: string): Promise<SchedulePreview> {
+  return sendJson<SchedulePreview>('POST', `${SCHEDULE}/preview`, new RawJson(draft));
+}
+
+/**
+ * Saves a draft: every saved entry of its notice address is replaced.
+ *
+ * @throws ApiError 400 `scheduleRejected` with its `errors`, 403.
+ */
+export function saveSchedule(draft: string): Promise<ScheduleSaved> {
+  return sendJson<ScheduleSaved>('PUT', SCHEDULE, new RawJson(draft));
+}
+
+/** Every saved entry, by notice. */
+export function fetchSchedule(signal?: AbortSignal): Promise<ScheduleList> {
+  return getJson<ScheduleList>(SCHEDULE, signal);
+}
+
+/**
+ * Deletes the saved entries of one notice (204).
+ *
+ * @throws ApiError 404 `scheduleNoticeNotFound`.
+ */
+export async function deleteScheduleNotice(sourceUrl: string): Promise<void> {
+  await send('DELETE', `${SCHEDULE}?${new URLSearchParams({ sourceUrl })}`);
+}
+
+export function fetchBaselines(signal?: AbortSignal): Promise<Baselines> {
+  return getJson<Baselines>(`${SCHEDULE}/baselines`, signal);
+}
+
+/**
+ * Sets the three Japan base dates at once; null clears one.
+ *
+ * @throws ApiError 400 `baselinesRejected` with its `errors`.
+ */
+export function saveBaselines(request: BaselinesRequest): Promise<Baselines> {
+  return sendJson<Baselines>('PUT', `${SCHEDULE}/baselines`, request);
 }

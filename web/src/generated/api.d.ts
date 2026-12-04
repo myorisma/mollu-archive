@@ -4,6 +4,54 @@
  */
 
 export interface paths {
+    "/api/v1/admin/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listSchedule"];
+        put: operations["saveSchedule"];
+        post?: never;
+        delete: operations["deleteSchedule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/schedule/baselines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["scheduleBaselines"];
+        put: operations["saveScheduleBaselines"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/schedule/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["previewSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/settings": {
         parameters: {
             query?: never;
@@ -44,6 +92,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["bossGimmicks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/forecast": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["forecast"];
         put?: never;
         post?: never;
         delete?: never;
@@ -386,6 +450,26 @@ export interface components {
              */
             type: "auto";
         };
+        BaselineView: {
+            /** Format: int32 */
+            backfilledCount: number;
+            ignored: boolean;
+            jpBackfillFrom?: string | null;
+            /** @enum {string} */
+            kind: "main_story" | "event" | "time_attack" | "total_assault" | "grand_assault" | "multi_floor_raid" | "pickup" | "other";
+        };
+        BaselinesRequest: {
+            /** Format: date */
+            multiFloorRaid?: string | null;
+            /** Format: date */
+            pickup?: string | null;
+            /** Format: date */
+            timeAttack?: string | null;
+        };
+        BaselinesResponse: {
+            firstRecordedDay?: string | null;
+            kinds: components["schemas"]["BaselineView"][];
+        };
         BasicBlock: {
             id: string;
             /** Format: int32 */
@@ -519,6 +603,25 @@ export interface components {
             kind: "divider";
             label: string;
         };
+        EventEntry: {
+            afterMaintenance?: boolean | null;
+            /** Format: date-time */
+            endsAt?: string | null;
+            /** Format: int32 */
+            eventId?: number | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "event";
+            /** @enum {string} */
+            runType: "first" | "rerun" | "permanent";
+            /**
+             * Format: date-time
+             * @example 2026-01-02T15:00+09:00
+             */
+            startsAt: string;
+        };
         ExBlock: {
             /** Format: int64 */
             exTagId?: number | null;
@@ -532,6 +635,99 @@ export interface components {
              */
             type: "ex";
             variant?: string | null;
+        };
+        ForecastAssaultResponse: {
+            armorTypes: ("light" | "heavy" | "special" | "elastic" | "composite")[];
+            bossKey: string;
+            bossName?: string | null;
+            /** @enum {string} */
+            terrain: "street" | "outdoor" | "indoor";
+        };
+        ForecastEventResponse: {
+            bannerUrl?: string | null;
+            enterUrl?: string | null;
+            /** Format: int32 */
+            eventId?: number | null;
+            name?: string | null;
+            /** @enum {string} */
+            runType: "first" | "rerun" | "permanent";
+        };
+        ForecastItemResponse: {
+            afterMaintenance: boolean;
+            assault?: components["schemas"]["ForecastAssaultResponse"] | null;
+            /** Format: date-time */
+            endsAt?: string | null;
+            event?: components["schemas"]["ForecastEventResponse"] | null;
+            /** @enum {string} */
+            group: "ongoing" | "upcoming" | "undated";
+            /** Format: date-time */
+            jpStartsAt?: string | null;
+            /** @enum {string} */
+            kind: "main_story" | "event" | "time_attack" | "total_assault" | "grand_assault" | "multi_floor_raid" | "pickup" | "other";
+            label?: string | null;
+            late: boolean;
+            mainStory?: components["schemas"]["ForecastMainStoryResponse"] | null;
+            multiFloorRaid?: components["schemas"]["ForecastMultiFloorRaidResponse"] | null;
+            pickups: components["schemas"]["ForecastPickupResponse"][];
+            /** Format: date-time */
+            startsAt?: string | null;
+            /** @enum {string} */
+            state: "confirmed" | "forecast";
+            students: components["schemas"]["ForecastStudentResponse"][];
+            timeAttack?: components["schemas"]["ForecastTimeAttackResponse"] | null;
+        };
+        ForecastMainStoryResponse: {
+            /** Format: int32 */
+            chapter: number;
+            /** Format: int32 */
+            volume: number;
+        };
+        ForecastMultiFloorRaidResponse: {
+            armorTypes: ("light" | "heavy" | "special" | "elastic" | "composite")[];
+            bossName?: string | null;
+            /** Format: int32 */
+            multiFloorRaidId?: number | null;
+            /** @enum {string} */
+            terrain: "street" | "outdoor" | "indoor";
+        };
+        ForecastPickupResponse: {
+            afterMaintenance: boolean;
+            /** Format: date-time */
+            endsAt?: string | null;
+            /** Format: date-time */
+            jpStartsAt?: string | null;
+            late: boolean;
+            /** Format: date-time */
+            startsAt: string;
+            /** @enum {string} */
+            state: "confirmed" | "forecast";
+            students: components["schemas"]["ForecastStudentResponse"][];
+        };
+        ForecastResponse: {
+            /** Format: date */
+            collectingSince?: string | null;
+            hiddenKinds: ("main_story" | "event" | "time_attack" | "total_assault" | "grand_assault" | "multi_floor_raid" | "pickup" | "other")[];
+            items: components["schemas"]["ForecastItemResponse"][];
+            /** Format: date-time */
+            lastImportAt?: string | null;
+        };
+        ForecastStudentResponse: {
+            collectionUrl?: string | null;
+            /** Format: int32 */
+            id: number;
+            imageUrl?: string | null;
+            name?: string | null;
+            /** @enum {string} */
+            runType: "first" | "rerun";
+        };
+        ForecastTimeAttackResponse: {
+            armorTypes: ("light" | "heavy" | "special" | "elastic" | "composite")[];
+            /** @enum {string} */
+            dungeonType: "shooting" | "defense" | "destruction" | "escort";
+            /** @enum {string} */
+            terrain: "street" | "outdoor" | "indoor";
+            /** Format: int32 */
+            timeAttackId?: number | null;
         };
         GimmickBlock: {
             /** Format: int64 */
@@ -566,6 +762,25 @@ export interface components {
              * @enum {string}
              */
             kind: "gimmick";
+        };
+        GrandAssaultEntry: {
+            afterMaintenance?: boolean | null;
+            armorTypes: ("light" | "heavy" | "special" | "elastic" | "composite")[];
+            bossKey: string;
+            /** Format: date-time */
+            endsAt?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "grand_assault";
+            /**
+             * Format: date-time
+             * @example 2026-01-02T15:00+09:00
+             */
+            startsAt: string;
+            /** @enum {string} */
+            terrain: "street" | "outdoor" | "indoor";
         };
         HealthResponse: {
             app: string;
@@ -605,6 +820,25 @@ export interface components {
         LinkStartResponse: {
             location: string;
         };
+        MainStoryEntry: {
+            afterMaintenance?: boolean | null;
+            /** Format: int32 */
+            chapter: number;
+            /** Format: date-time */
+            endsAt?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "main_story";
+            /**
+             * Format: date-time
+             * @example 2026-01-02T15:00+09:00
+             */
+            startsAt: string;
+            /** Format: int32 */
+            volume: number;
+        };
         MeResponse: {
             /** @enum {string|null} */
             adminProvider?: "google" | "discord" | null;
@@ -640,6 +874,26 @@ export interface components {
             weaponLevel?: number | null;
             /** Format: int32 */
             weaponStar?: number | null;
+        };
+        MultiFloorRaidEntry: {
+            afterMaintenance?: boolean | null;
+            armorTypes: ("light" | "heavy" | "special" | "elastic" | "composite")[];
+            /** Format: date-time */
+            endsAt?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "multi_floor_raid";
+            /** Format: int32 */
+            multiFloorRaidId?: number | null;
+            /**
+             * Format: date-time
+             * @example 2026-01-02T15:00+09:00
+             */
+            startsAt: string;
+            /** @enum {string} */
+            terrain: "street" | "outdoor" | "indoor";
         };
         MyTacticBoss: {
             key: string;
@@ -701,6 +955,22 @@ export interface components {
              */
             type: "none";
         };
+        OtherEntry: {
+            afterMaintenance?: boolean | null;
+            /** Format: date-time */
+            endsAt?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "other";
+            label: string;
+            /**
+             * Format: date-time
+             * @example 2026-01-02T15:00+09:00
+             */
+            startsAt: string;
+        };
         Party: {
             members: components["schemas"]["Member"][];
             name?: string | null;
@@ -722,7 +992,28 @@ export interface components {
             /** @enum {string} */
             reason: "signup" | "reconsent";
         };
+        PickupEntry: {
+            afterMaintenance?: boolean | null;
+            /** Format: date-time */
+            endsAt?: string | null;
+            eventBound?: boolean | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "pickup";
+            /** @enum {string} */
+            runType: "first" | "rerun";
+            /**
+             * Format: date-time
+             * @example 2026-01-02T15:00+09:00
+             */
+            startsAt: string;
+            studentIds: number[];
+        };
         PortraitFace: {
+            /** Format: double */
+            scale: number;
             /** Format: int32 */
             x: number;
             /** Format: int32 */
@@ -775,6 +1066,81 @@ export interface components {
             title: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        ScheduleAdminProblem: {
+            code: string;
+            detail: string;
+            errors?: components["schemas"]["ScheduleError"][] | null;
+            /** Format: int32 */
+            status: number;
+            title: string;
+        };
+        ScheduleBossName: {
+            key: string;
+            name: string;
+        };
+        ScheduleDraft: {
+            entries: components["schemas"]["ScheduleEntryInput"][];
+            /**
+             * Format: date
+             * @example 2026-01-01
+             */
+            noticeDate: string;
+            /** @enum {string|null} */
+            region?: "kr" | "jp" | null;
+            sourceUrl: string;
+        };
+        ScheduleEntryInput: components["schemas"]["EventEntry"] | components["schemas"]["GrandAssaultEntry"] | components["schemas"]["MainStoryEntry"] | components["schemas"]["MultiFloorRaidEntry"] | components["schemas"]["OtherEntry"] | components["schemas"]["PickupEntry"] | components["schemas"]["TimeAttackEntry"] | components["schemas"]["TotalAssaultEntry"];
+        ScheduleError: {
+            path: string;
+            /** @enum {string} */
+            reason: "malformedJson" | "tooLarge" | "unknownProperty" | "duplicateProperty" | "invalidValue" | "unknownKind" | "invalidSourceUrl" | "invalidDate" | "noEntries" | "tooMany" | "kindNotForRegion" | "invalidTime" | "endNotAfterStart" | "endRequired" | "numberOutOfRange" | "duplicateId" | "invalidText" | "unknownStudent" | "unknownBoss" | "contentNotForBoss" | "unknownEvent" | "rerunIdNotRerun" | "detailsMismatch" | "noEventToBind" | "noRecords" | "notBeforeFirstRecordedDay" | "noBackfilledEntries";
+        };
+        ScheduleEventName: {
+            /** Format: int32 */
+            id: number;
+            name?: string | null;
+        };
+        ScheduleListResponse: {
+            names: components["schemas"]["ScheduleNames"];
+            notices: components["schemas"]["ScheduleNotice"][];
+            /** Format: int32 */
+            unreadable: number;
+        };
+        ScheduleNames: {
+            bosses: components["schemas"]["ScheduleBossName"][];
+            events: components["schemas"]["ScheduleEventName"][];
+            multiFloorRaids: components["schemas"]["ScheduleRaidName"][];
+            students: components["schemas"]["ScheduleStudentName"][];
+        };
+        ScheduleNotice: {
+            entries: components["schemas"]["ScheduleEntryInput"][];
+            noticeDate: string;
+            /** @enum {string} */
+            region: "kr" | "jp";
+            /** Format: date-time */
+            savedAt?: string | null;
+            sourceUrl: string;
+        };
+        SchedulePreviewResponse: {
+            names: components["schemas"]["ScheduleNames"];
+            notice: components["schemas"]["ScheduleNotice"];
+        };
+        ScheduleRaidName: {
+            bossName: string;
+            /** Format: int32 */
+            id: number;
+        };
+        ScheduleSaveResponse: {
+            names: components["schemas"]["ScheduleNames"];
+            notice: components["schemas"]["ScheduleNotice"];
+            /** Format: int32 */
+            replaced: number;
+        };
+        ScheduleStudentName: {
+            /** Format: int32 */
+            id: number;
+            name: string;
         };
         SeasonArmorTypeResponse: {
             /** @enum {string} */
@@ -1068,6 +1434,28 @@ export interface components {
             outdoor?: string | null;
             street?: string | null;
         };
+        TimeAttackEntry: {
+            afterMaintenance?: boolean | null;
+            armorTypes: ("light" | "heavy" | "special" | "elastic" | "composite")[];
+            /** @enum {string} */
+            dungeonType: "shooting" | "defense" | "destruction" | "escort";
+            /** Format: date-time */
+            endsAt?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "time_attack";
+            /**
+             * Format: date-time
+             * @example 2026-01-02T15:00+09:00
+             */
+            startsAt: string;
+            /** @enum {string} */
+            terrain: "street" | "outdoor" | "indoor";
+            /** Format: int32 */
+            timeAttackId?: number | null;
+        };
         TimeRemainingTiming: {
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -1077,6 +1465,24 @@ export interface components {
             value: string;
         };
         Timing: components["schemas"]["AutoTiming"] | components["schemas"]["CostTiming"] | components["schemas"]["ImmediateTiming"] | components["schemas"]["NoneTiming"] | components["schemas"]["TimeRemainingTiming"];
+        TotalAssaultEntry: {
+            afterMaintenance?: boolean | null;
+            bossKey: string;
+            /** Format: date-time */
+            endsAt?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "total_assault";
+            /**
+             * Format: date-time
+             * @example 2026-01-02T15:00+09:00
+             */
+            startsAt: string;
+            /** @enum {string} */
+            terrain: "street" | "outdoor" | "indoor";
+        };
         TypeIcons: {
             attack?: string | null;
             defense?: string | null;
@@ -1099,6 +1505,228 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    listSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every saved entry, by notice. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleListResponse"];
+                };
+            };
+            /** @description `code`: `forbidden`. Not the admin. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    saveSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduleDraft"];
+            };
+        };
+        responses: {
+            /** @description Saved: every entry of the same `sourceUrl` was replaced by the draft's. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleSaveResponse"];
+                };
+            };
+            /** @description `code`: `scheduleRejected`, with `errors`. Nothing changed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ScheduleAdminProblem"];
+                };
+            };
+            /** @description `code`: `forbidden` (not the admin) or `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    deleteSchedule: {
+        parameters: {
+            query: {
+                sourceUrl: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The notice's entries are deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `code`: `forbidden` (not the admin) or `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `scheduleNoticeNotFound`. No entry has that `sourceUrl`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ScheduleAdminProblem"];
+                };
+            };
+        };
+    };
+    scheduleBaselines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Japan base dates of the three kinds forecast from the record. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BaselinesResponse"];
+                };
+            };
+            /** @description `code`: `forbidden`. Not the admin. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    saveScheduleBaselines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BaselinesRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved; the base dates as they are now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BaselinesResponse"];
+                };
+            };
+            /** @description `code`: `baselinesRejected`, with `errors`. Nothing changed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ScheduleAdminProblem"];
+                };
+            };
+            /** @description `code`: `forbidden` (not the admin) or `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    previewSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduleDraft"];
+            };
+        };
+        responses: {
+            /** @description The draft as it would be stored, with the names it points at. Nothing is stored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchedulePreviewResponse"];
+                };
+            };
+            /** @description `code`: `scheduleRejected`, with `errors`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ScheduleAdminProblem"];
+                };
+            };
+            /** @description `code`: `forbidden` (not the admin) or `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     adminSettings: {
         parameters: {
             query?: never;
@@ -1184,6 +1812,26 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    forecast: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What is open in Korea now and what comes next, grouped at request time in KST. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForecastResponse"];
                 };
             };
         };

@@ -1,0 +1,563 @@
+import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from 'react';
+import {
+  ApiError,
+  type Baseline,
+  type Baselines,
+  type BaselinesRequest,
+  deleteScheduleNotice,
+  fetchBaselines,
+  fetchSchedule,
+  previewSchedule,
+  type ScheduleError,
+  type ScheduleList,
+  type ScheduleNames,
+  type ScheduleNotice,
+  type SchedulePreview,
+  saveBaselines,
+  saveSchedule,
+} from '../api';
+import { Dialog } from '../components/Dialog';
+import { SubmitButton } from '../components/SubmitButton';
+import { errorMessage } from '../errorMessages';
+import {
+  entryText,
+  errorLine,
+  KIND_LABELS,
+  periodText,
+  REASON_MESSAGES,
+  regionText,
+  scheduleErrors,
+} from '../scheduleText';
+import { useArrivalFocus } from '../useArrivalFocus';
+
+/** A refusal or a failure to show: the sentence, and the refused fields of a 400. */
+type Problem = { message: string; errors: ScheduleError[] };
+
+function problemOf(error: unknown, failed: string): Problem {
+  return {
+    message: errorMessage(error, failed),
+    errors: error instanceof ApiError && error.status === 400 ? scheduleErrors(error) : [],
+  };
+}
+
+/**
+ * `/admin/schedule`, 확정 일정 (spec 7; plan 2026-11-29-future-schedule, section 5): the admin pastes
+ * the draft Claude made from one notice, checks it in a table a person reads, and saves it; the
+ * saved entries are listed and deleted by notice; and below, the Japan base dates of the three
+ * kinds forecast from the record. There is no form to edit a cell: a wrong draft is fixed and
+ * pasted again. App.tsx lets only the admin reach it.
+ */
+export function AdminSchedulePage() {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useArrivalFocus(heading);
+  const [list, setList] = useState<ScheduleList | null>(null);
+  const [listError, setListError] = useState<string | null>(null);
+  const [baselines, setBaselines] = useState<Baselines | null>(null);
+  const [baselinesError, setBaselinesError] = useState<string | null>(null);
+
+  const reload = useCallback(async () => {
+    try {
+      setList(await fetchSchedule());
+      setListError(null);
+    } catch (error) {
+      setListError(errorMessage(error, '저장한 일정을 불러오지 못했습니다.'));
+    }
+    try {
+      setBaselines(await fetchBaselines());
+      setBaselinesError(null);
+    } catch (error) {
+      setBaselinesError(errorMessage(error, '일본 기준일을 불러오지 못했습니다.'));
+    }
+  }, []);
+
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+
+  return (
+    <div className="admin-schedule">
+      <title>확정 일정 · 몰루 아카이브</title>
+      <h1 ref={heading} tabIndex={-1}>
+        확정 일정
+      </h1>
+      <p className="hint">
+        공지에서 옮긴 초안(JSON)을 붙여 넣고 미리 보기로 확인한 뒤 저장합니다. 같은 공지 주소로
+        저장한 항목은 새 초안으로 모두 바뀝니다.
+      </p>
+      <DraftSection onSaved={reload} />
+      <SavedSection list={list} error={listError} onChanged={reload} />
+      <BaselinesSection baselines={baselines} error={baselinesError} onSaved={setBaselines} />
+    </div>
+  );
+}
+
+function DraftSection({ onSaved }: { onSaved: () => Promise<void> }) {
+  const titleId = useId();
+  const fieldId = useId();
+  const saveHint = useId();
+  const [text, setText] = useState('');
+  const [preview, setPreview] = useState<{ text: string; answer: SchedulePreview } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  // Only the text the table shows may be saved: an edit after the preview asks for a new one.
+  const ready = !busy && preview !== null && preview.text === text;
+
+  async function onPreview() {
+    if (busy) return;
+    setBusy(true);
+    setProblem(null);
+    setDone(null);
+    try {
+      setPreview({ text, answer: await previewSchedule(text) });
+    } catch (error) {
+      setPreview(null);
+      setProblem(problemOf(error, '미리 보지 못했습니다.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!ready) return;
+    setBusy(true);
+    setProblem(null);
+    try {
+      const saved = await saveSchedule(text);
+      const count = saved.notice.entries.length;
+      setDone(
+        saved.replaced > 0
+          ? `저장했습니다. 이 공지의 항목 ${saved.replaced}개를 새 항목 ${count}개로 바꿨습니다.`
+          : `저장했습니다. 새 공지의 항목 ${count}개입니다.`,
+      );
+      setText('');
+      setPreview(null);
+      await onSaved();
+    } catch (error) {
+      setProblem(problemOf(error, '저장하지 못했습니다.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section aria-labelledby={titleId} className="admin-section">
+      <h2 id={titleId}>초안 넣기</h2>
+      <form className="form" onSubmit={onSubmit} noValidate>
+        <div className="field">
+          <label htmlFor={fieldId}>초안(JSON)</label>
+          <textarea
+            id={fieldId}
+            className="schedule-draft"
+            value={text}
+            readOnly={busy}
+            spellCheck={false}
+            autoComplete="off"
+            aria-invalid={problem !== null && problem.errors.length > 0 ? true : undefined}
+            onChange={(event) => {
+              setText(event.target.value);
+              setDone(null);
+            }}
+          />
+        </div>
+        <p className="admin-actions">
+          <button
+            type="button"
+            className="button"
+            aria-disabled={busy || text.trim() === '' ? true : undefined}
+            onClick={() => {
+              if (text.trim() !== '') void onPreview();
+            }}
+          >
+            미리 보기
+          </button>
+          <SubmitButton ready={ready} describedBy={saveHint}>
+            저장
+          </SubmitButton>
+        </p>
+        <p id={saveHint} className="hint">
+          미리 보기로 확인한 초안만 저장할 수 있습니다. 미리 본 뒤 고치면 다시 미리 봐 주세요.
+        </p>
+      </form>
+      {problem && <ProblemPanel problem={problem} />}
+      {done && (
+        <p role="status" className="done">
+          {done}
+        </p>
+      )}
+      {preview && (
+        <NoticeTable
+          notice={preview.answer.notice}
+          names={preview.answer.names}
+          caption="미리 보기"
+        />
+      )}
+    </section>
+  );
+}
+
+function ProblemPanel({ problem }: { problem: Problem }) {
+  return (
+    <div role="alert" className="error schedule-problem">
+      <p>{problem.message}</p>
+      {problem.errors.length > 0 && (
+        <ul>
+          {problem.errors.map((error) => (
+            <li key={`${error.path} ${error.reason}`}>{errorLine(error)}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** One notice's entries as a table: period, kind, and what it is with its names. */
+function NoticeTable({
+  notice,
+  names,
+  caption,
+}: {
+  notice: ScheduleNotice;
+  names: ScheduleNames;
+  caption: string;
+}) {
+  return (
+    <div className="schedule-table-wrap">
+      <table className="schedule-table">
+        <caption>
+          <div className="schedule-caption">
+            <span className="schedule-caption-title">{caption}</span>
+            <span className={notice.region === 'kr' ? 'schedule-tag' : 'schedule-tag is-jp'}>
+              {regionText(notice.region)}
+            </span>
+            <span className="schedule-source">
+              공지 {notice.noticeDate} ·{' '}
+              <a href={notice.sourceUrl} target="_blank" rel="noreferrer noopener">
+                {notice.sourceUrl}
+              </a>
+            </span>
+          </div>
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">기간</th>
+            <th scope="col">종류</th>
+            <th scope="col">내용</th>
+          </tr>
+        </thead>
+        <tbody>
+          {notice.entries.map((entry, index) => (
+            // The entries of a notice have no ID of their own: their place is their key.
+            // biome-ignore lint/suspicious/noArrayIndexKey: the list is redrawn whole
+            <tr key={index}>
+              <td>{periodText(entry)}</td>
+              <td>{KIND_LABELS[entry.kind]}</td>
+              <td>{entryText(entry, names)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function SavedSection({
+  list,
+  error,
+  onChanged,
+}: {
+  list: ScheduleList | null;
+  error: string | null;
+  onChanged: () => Promise<void>;
+}) {
+  const titleId = useId();
+  const [deleting, setDeleting] = useState<ScheduleNotice | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+
+  return (
+    <section aria-labelledby={titleId} className="admin-section">
+      <h2 id={titleId}>저장한 일정</h2>
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
+      {!error && list === null && <p role="status">불러오는 중입니다.</p>}
+      {list && list.unreadable > 0 && (
+        <p role="alert" className="error">
+          이 화면이 읽지 못한 항목이 {list.unreadable}개 있습니다. 운영 기록을 확인해 주세요.
+        </p>
+      )}
+      {done && (
+        <p role="status" className="done">
+          {done}
+        </p>
+      )}
+      {list && list.notices.length === 0 && (
+        <p className="schedule-empty">저장한 일정이 없습니다.</p>
+      )}
+      {list?.notices.map((notice) => (
+        <div key={notice.sourceUrl} className="schedule-notice">
+          <NoticeTable notice={notice} names={list.names} caption="저장한 공지" />
+          <p className="admin-actions">
+            <button
+              type="button"
+              className="tool-button danger"
+              onClick={() => {
+                setDone(null);
+                setDeleting(notice);
+              }}
+            >
+              이 공지 삭제
+            </button>
+          </p>
+        </div>
+      ))}
+      {deleting && (
+        <DeleteDialog
+          notice={deleting}
+          onCancel={() => setDeleting(null)}
+          onDeleted={async (message) => {
+            setDeleting(null);
+            setDone(message);
+            await onChanged();
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+function DeleteDialog({
+  notice,
+  onCancel,
+  onDeleted,
+}: {
+  notice: ScheduleNotice;
+  onCancel: () => void;
+  onDeleted: (message: string) => Promise<void>;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function onConfirm() {
+    setBusy(true);
+    setError(null);
+    try {
+      await deleteScheduleNotice(notice.sourceUrl);
+      await onDeleted(`공지 ${notice.noticeDate}의 항목 ${notice.entries.length}개를 지웠습니다.`);
+    } catch (failure) {
+      if (failure instanceof ApiError && failure.code === 'scheduleNoticeNotFound') {
+        await onDeleted(errorMessage(failure));
+        return;
+      }
+      setError(errorMessage(failure, '지우지 못했습니다.'));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog title="이 공지의 일정을 지울까요?" onClose={onCancel} initialFocus=".dialog-cancel">
+      <div className="dialog-body">
+        <p>
+          공지 {notice.noticeDate}에서 옮긴 항목 {notice.entries.length}개가 지워지고 되돌릴 수
+          없습니다. 다시 넣으려면 초안을 다시 저장해야 합니다.
+        </p>
+        <p className="schedule-source">{notice.sourceUrl}</p>
+      </div>
+      {error && (
+        <p role="alert" className="error dialog-error">
+          {error}
+        </p>
+      )}
+      <p className="dialog-actions">
+        <button
+          type="button"
+          className="tool-button danger"
+          aria-disabled={busy || undefined}
+          onClick={() => {
+            if (!busy) void onConfirm();
+          }}
+        >
+          {busy ? '지우는 중' : '지우기'}
+        </button>
+        <button type="button" className="button dialog-cancel" onClick={onCancel}>
+          취소
+        </button>
+      </p>
+    </Dialog>
+  );
+}
+
+/** The request field of each kind of the Japan base dates. */
+const BASELINE_FIELDS = {
+  time_attack: 'timeAttack',
+  multi_floor_raid: 'multiFloorRaid',
+  pickup: 'pickup',
+} as const satisfies Partial<Record<Baseline['kind'], keyof BaselinesRequest>>;
+
+type BaselineKind = keyof typeof BASELINE_FIELDS;
+
+function isBaselineKind(kind: Baseline['kind']): kind is BaselineKind {
+  return Object.hasOwn(BASELINE_FIELDS, kind);
+}
+
+function isBaselineRow(row: Baseline): row is Baseline & { kind: BaselineKind } {
+  return isBaselineKind(row.kind);
+}
+
+function BaselinesSection({
+  baselines,
+  error,
+  onSaved,
+}: {
+  baselines: Baselines | null;
+  error: string | null;
+  onSaved: (baselines: Baselines) => void;
+}) {
+  const titleId = useId();
+  return (
+    <section aria-labelledby={titleId} className="admin-section">
+      <h2 id={titleId}>일본 기준일</h2>
+      <p className="hint">
+        일본 공지로 기록 첫날 앞을 빠짐없이 메웠다면, 메운 첫날을 종류마다 정합니다. 비우면 기록
+        첫날을 씁니다.
+      </p>
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
+      {!error && baselines === null && <p role="status">불러오는 중입니다.</p>}
+      {baselines && (
+        <>
+          <p className="baseline-first">
+            {baselines.firstRecordedDay
+              ? `기록 첫날 ${baselines.firstRecordedDay}`
+              : '아직 일본 기록이 없습니다.'}
+          </p>
+          <ul className="baseline-list">
+            {baselines.kinds.filter(isBaselineRow).map((row) => (
+              <BaselineRow key={row.kind} row={row} all={baselines} onSaved={onSaved} />
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+}
+
+function BaselineRow({
+  row,
+  all,
+  onSaved,
+}: {
+  row: Baseline & { kind: BaselineKind };
+  all: Baselines;
+  onSaved: (baselines: Baselines) => void;
+}) {
+  const fieldId = useId();
+  const stateId = useId();
+  const [value, setValue] = useState(row.jpBackfillFrom ?? '');
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+
+  useEffect(() => {
+    setValue(row.jpBackfillFrom ?? '');
+  }, [row.jpBackfillFrom]);
+
+  /** The three dates as stored, with this kind's replaced: the others stay as they are. */
+  async function send(date: string | null) {
+    if (busy) return;
+    setBusy(true);
+    setProblem(null);
+    setDone(null);
+    const request: BaselinesRequest = { timeAttack: null, multiFloorRaid: null, pickup: null };
+    for (const kind of all.kinds) {
+      if (isBaselineKind(kind.kind))
+        request[BASELINE_FIELDS[kind.kind]] = kind.jpBackfillFrom ?? null;
+    }
+    request[BASELINE_FIELDS[row.kind]] = date;
+    try {
+      onSaved(await saveBaselines(request));
+      setDone(date === null ? '비웠습니다.' : '저장했습니다.');
+    } catch (error) {
+      const refused =
+        error instanceof ApiError && error.status === 400
+          ? scheduleErrors(error).map((entry) => REASON_MESSAGES[entry.reason])
+          : [];
+      setProblem(
+        refused.length > 0 ? refused.join(' ') : errorMessage(error, '저장하지 못했습니다.'),
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const label = KIND_LABELS[row.kind];
+  const current = row.jpBackfillFrom
+    ? `지금 ${row.jpBackfillFrom}`
+    : all.firstRecordedDay
+      ? `기록 첫날 ${all.firstRecordedDay}`
+      : '기록 첫날(아직 기록 없음)';
+
+  return (
+    <li className="baseline-row">
+      <div className="field">
+        <label htmlFor={fieldId}>{label}</label>
+        <input
+          id={fieldId}
+          type="date"
+          value={value}
+          readOnly={busy}
+          aria-describedby={stateId}
+          aria-invalid={problem ? true : undefined}
+          onChange={(event) => {
+            setValue(event.target.value);
+            setDone(null);
+          }}
+        />
+      </div>
+      <p id={stateId} className="hint">
+        {current} · 메운 일본 항목 {row.backfilledCount}개
+        {row.ignored && (
+          <span className="baseline-ignored"> · 메운 항목이 없어 기록 첫날을 씁니다</span>
+        )}
+      </p>
+      <p className="admin-actions">
+        <button
+          type="button"
+          className="button"
+          aria-disabled={busy || value === '' ? true : undefined}
+          onClick={() => {
+            if (value !== '') void send(value);
+          }}
+        >
+          {label} 기준일 저장
+        </button>
+        <button
+          type="button"
+          className="button"
+          aria-disabled={busy || row.jpBackfillFrom == null ? true : undefined}
+          onClick={() => {
+            if (row.jpBackfillFrom != null) void send(null);
+          }}
+        >
+          비우기
+        </button>
+      </p>
+      {problem && (
+        <p role="alert" className="hint error">
+          {problem}
+        </p>
+      )}
+      {done && (
+        <p role="status" className="hint">
+          {done}
+        </p>
+      )}
+    </li>
+  );
+}

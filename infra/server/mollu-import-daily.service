@@ -1,0 +1,39 @@
+# Managed by infra/server/install.sh. The daily automatic import (future schedule plan, Q7):
+# mollu-import-daily.timer starts it once a day. It runs the same import-base-data command as
+# mollu-import.service, with two differences:
+#
+# - It never reads /etc/mollu/import.env (plan Q10). A file source or setting left there for a
+#   manual run must not steer the unattended run; the manual path stays in mollu-import.service.
+# - A person does not start it. To stop the daily runs (for example when SchaleDB asks us to stop),
+#   mask the timer ("systemctl mask --now mollu-import-daily.timer"); install.sh leaves a masked
+#   timer masked.
+#
+# Exit codes as in mollu-import.service: 0 done, 2 applied with something to look at, 1 failed.
+# A failed run writes an ERROR line (the ERROR alarm mail), and the no-success alarm in
+# infra/terraform/prod/monitoring.tf mails when no run has succeeded (0 or 2) for about 60 hours.
+# Both units take the import's database lock, so a manual run at the same moment makes one of them
+# fail with exit 1.
+[Unit]
+Description=mollu-archive daily base data import
+After=network-online.target postgresql.service
+Wants=network-online.target postgresql.service
+
+[Service]
+Type=oneshot
+User=mollu
+Group=mollu
+WorkingDirectory=/opt/mollu
+EnvironmentFile=/etc/mollu/mollu.env
+# Runs next to the server (heap 384 MB), so the heap is smaller; the pool is two connections.
+Environment="JAVA_OPTS=-Xms64m -Xmx256m -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError"
+# The same log file as mollu-import.service (CloudWatch stream <instance_id>/import).
+Environment=LOGGING_FILE_NAME=/var/log/mollu/import.log
+ExecStart=/usr/bin/java $JAVA_OPTS -jar /opt/mollu/current.jar import-base-data
+TimeoutStartSec=15min
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/log/mollu
+# As in mollu-import.service: the import needs no AWS access.
+IPAddressDeny=169.254.169.254 fd00:ec2::254

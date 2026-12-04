@@ -57,42 +57,52 @@ object ScheduleJson {
                 it.setCoercion(CoercionInputShape.Boolean, CoercionAction.Fail)
             }.build()
 
-    /** The details type of [kind], or null for a kind whose rows are not recorded yet. */
-    fun detailsType(kind: ScheduleKind): Class<out ScheduleDetails>? =
+    /** The kinds the daily record holds (`schedule_observations`, plan 3.3). */
+    val RECORDED_KINDS: Set<ScheduleKind> =
+        setOf(ScheduleKind.PICKUP, ScheduleKind.TIME_ATTACK, ScheduleKind.MULTI_FLOOR_RAID)
+
+    /** The details type of [kind]. */
+    fun detailsType(kind: ScheduleKind): Class<out ScheduleDetails> =
         when (kind) {
-            ScheduleKind.PICKUP -> PickupDetails::class.java
+            ScheduleKind.MAIN_STORY -> MainStoryDetails::class.java
+            ScheduleKind.EVENT -> EventDetails::class.java
             ScheduleKind.TIME_ATTACK -> TimeAttackDetails::class.java
+            ScheduleKind.TOTAL_ASSAULT -> TotalAssaultDetails::class.java
+            ScheduleKind.GRAND_ASSAULT -> GrandAssaultDetails::class.java
             ScheduleKind.MULTI_FLOOR_RAID -> MultiFloorRaidDetails::class.java
-            else -> null
+            ScheduleKind.PICKUP -> PickupDetails::class.java
+            ScheduleKind.OTHER -> OtherDetails::class.java
         }
 
     /** The kind whose details [details] are. */
     fun kindOf(details: ScheduleDetails): ScheduleKind =
         when (details) {
-            is PickupDetails -> ScheduleKind.PICKUP
+            is MainStoryDetails -> ScheduleKind.MAIN_STORY
+            is EventDetails -> ScheduleKind.EVENT
             is TimeAttackDetails -> ScheduleKind.TIME_ATTACK
+            is TotalAssaultDetails -> ScheduleKind.TOTAL_ASSAULT
+            is GrandAssaultDetails -> ScheduleKind.GRAND_ASSAULT
             is MultiFloorRaidDetails -> ScheduleKind.MULTI_FLOOR_RAID
+            is PickupDetails -> ScheduleKind.PICKUP
+            is OtherDetails -> ScheduleKind.OTHER
         }
 
     /**
      * Reads the details of a [kind] row. Throws [UnreadableDetailsException] when [json] does not
-     * have that kind's shape or breaks one of its rules, and [IllegalArgumentException] for a kind
-     * without details.
+     * have that kind's shape or breaks one of its rules.
      */
     fun read(
         kind: ScheduleKind,
         json: String,
-    ): ScheduleDetails {
-        val type = requireNotNull(detailsType(kind)) { "no details type for kind ${kind.code}" }
-        return try {
-            mapper.readValue(json, type)
+    ): ScheduleDetails =
+        try {
+            mapper.readValue(json, detailsType(kind))
         } catch (e: JacksonException) {
             throw UnreadableDetailsException(kind, e)
         } catch (e: IllegalArgumentException) {
             // A rule of the details type's init block, when Jackson does not wrap it.
             throw UnreadableDetailsException(kind, e)
         }
-    }
 
     fun write(details: ScheduleDetails): String = mapper.writeValueAsString(details)
 }

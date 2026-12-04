@@ -54,7 +54,6 @@ export const SITE_NAV: readonly SiteNavGroup[] = [
         label: '미래시',
         // A calendar page.
         icon: 'M3.5 5h13v11.5h-13z M3.5 8.5h13 M7 3v4 M13 3v4 M7 12h2 M11 12h2',
-        comingSoon: true,
       },
       {
         href: '/raids',
@@ -122,7 +121,7 @@ export const SITE_NAV: readonly SiteNavGroup[] = [
     audience: 'admin',
     items: [
       { href: '/admin/base-data', label: '기초 데이터', comingSoon: true },
-      { href: '/admin/schedule', label: '확정 일정', comingSoon: true },
+      { href: '/admin/schedule', label: '확정 일정' },
       { href: '/admin/gimmicks', label: '기믹 목록', comingSoon: true },
       { href: '/admin/gimmick-proposals', label: '기믹 제안', comingSoon: true },
       { href: '/admin/reports', label: '신고', comingSoon: true },

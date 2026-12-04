@@ -6,16 +6,21 @@ import mollu.archive.basedata.Terrain
 import mollu.archive.schedule.DungeonType
 import mollu.archive.schedule.EventRunType
 import mollu.archive.schedule.MultiFloorRaidDetails
+import mollu.archive.schedule.SCHALEDB_NO_END
 import mollu.archive.schedule.ScheduleDetails
 import mollu.archive.schedule.TimeAttackDetails
+import mollu.archive.schedule.openEnd
 import tools.jackson.core.JacksonException
 import tools.jackson.databind.JsonNode
 import java.time.Instant
 
-/** A start and an end, start before end. */
+/**
+ * A start and an end, start before end. The end is null for no end: SchaleDB writes that as a close
+ * on or after 2099-01-01 00:00 UTC ([SCHALEDB_NO_END]).
+ */
 data class Period(
     val startsAt: Instant,
-    val endsAt: Instant,
+    val endsAt: Instant?,
 )
 
 /** `event/runType`, the key of a `game_events` row. */
@@ -79,6 +84,11 @@ data class SchaleDbSchedule(
     val eventNames: EventNames?,
     val pickups: List<SchaleDbPickup>,
     val openRaids: List<SchaleDbOpenRaid>,
+    /**
+     * The time attacks SchaleDB has made public only in Japan, by ID (plan 4.1, 4.3). Null when the
+     * list could not be read (a [problems] entry says why); then the stored set is kept.
+     */
+    val jpOnlyTimeAttacks: List<TimeAttackDetails>?,
     val problems: List<ScheduleProblem>,
 )
 
@@ -92,6 +102,8 @@ data class SchaleDbSchedule(
  *   do.
  * - The current pickups of a region must not be empty (there is always one open; none means the
  *   shape changed). No open time attack or multi floor raid is normal.
+ * - The Japan-only time attacks are all or nothing: one entry that cannot be read makes the whole
+ *   list a problem, so that a drill is never dropped from the stored set by a misread.
  */
 internal object SchaleDbScheduleParser {
     private const val MAX_EVENT_NAME = 100
@@ -122,7 +134,8 @@ internal object SchaleDbScheduleParser {
             pickups += parsePickups(region, slot, problems)
             openRaids += parseOpenRaids(region, slot, lookups, problems)
         }
-        return SchaleDbSchedule(parsedEvents, names, pickups, openRaids, problems)
+        val jpOnly = parseJpOnlyTimeAttacks(raids, lookups, problems)
+        return SchaleDbSchedule(parsedEvents, names, pickups, openRaids, jpOnly, problems)
     }
 
     // -----------------------------------------------------------------------------------------
@@ -191,9 +204,10 @@ internal object SchaleDbScheduleParser {
         val close = get(closeName)?.takeUnless { it.isNull }
         if (open == null && close == null) return null
         if (open == null || close == null) throw EntryException("$run has only one of $openName and $closeName")
-        val period = Period(instant(open, "$run.$openName"), instant(close, "$run.$closeName"))
-        if (!period.startsAt.isBefore(period.endsAt)) throw EntryException("$run.$openName is not before $closeName")
-        return period
+        val start = instant(open, "$run.$openName")
+        val end = instant(close, "$run.$closeName")
+        if (!start.isBefore(end)) throw EntryException("$run.$openName is not before $closeName")
+        return Period(start, openEnd(end))
     }
 
     private fun parseNames(
@@ -304,12 +318,60 @@ internal object SchaleDbScheduleParser {
         }
     }
 
+    /**
+     * The `TimeAttack` entries of `raids.min.json` whose `IsReleased` says Japan and not Global
+     * (plan 4.1, 4.3), by ID. Every entry's `Id` and `IsReleased` must read; null otherwise.
+     */
+    private fun parseJpOnlyTimeAttacks(
+        raids: JsonNode,
+        lookups: RaidLookups,
+        problems: MutableList<ScheduleProblem>,
+    ): List<TimeAttackDetails>? {
+        val label = "raids: TimeAttack"
+        val list = raids.get("TimeAttack")?.takeIf { it.isArray }
+        if (list == null) {
+            problems += ScheduleProblem(JP_ONLY_TIME_ATTACK, "$label is missing or not a list")
+            return null
+        }
+        val found = linkedMapOf<Int, TimeAttackDetails>()
+        val seen = mutableSetOf<Int>()
+        list.forEachIndexed { index, entry ->
+            try {
+                if (!entry.isObject) throw EntryException("not an object")
+                val id =
+                    entry
+                        .get("Id")
+                        ?.takeIf(::isInt)
+                        ?.intValue()
+                        ?.takeIf { it > 0 }
+                        ?: throw EntryException("Id is not a positive whole number")
+                if (!seen.add(id)) throw EntryException("Id $id is given twice")
+                val released =
+                    entry.get("IsReleased")?.takeIf { it.isArray }
+                        ?: throw EntryException("IsReleased is missing or not a list")
+
+                fun slot(region: Region): Boolean {
+                    val node = released.get(region.schaleDbIndex)
+                    if (node == null || !node.isBoolean) {
+                        throw EntryException("IsReleased[${region.schaleDbIndex}] is not true or false")
+                    }
+                    return node.booleanValue()
+                }
+                if (slot(Region.JP) && !slot(Region.GLOBAL)) found[id] = lookups.timeAttack(id)
+            } catch (e: EntryException) {
+                problems += ScheduleProblem(JP_ONLY_TIME_ATTACK, "$label[$index]: ${e.message}")
+                return null
+            }
+        }
+        return found.values.sortedBy { it.timeAttackId }
+    }
+
     /** `start` and `end` of a `Current*` entry. */
     private fun JsonNode.openPeriod(): Period {
         val start = instant(get("start") ?: throw EntryException("start is missing"), "start")
         val end = instant(get("end") ?: throw EntryException("end is missing"), "end")
         if (!start.isBefore(end)) throw EntryException("start is not before end")
-        return Period(start, end)
+        return Period(start, openEnd(end))
     }
 
     /**
@@ -435,6 +497,7 @@ internal object SchaleDbScheduleParser {
 
     const val EVENTS = "events"
     const val EVENT_NAMES = "eventNames"
+    const val JP_ONLY_TIME_ATTACK = "time_attack/jp_only"
     private const val TIME_ATTACK = "time_attack"
     private const val MULTI_FLOOR_RAID = "multi_floor_raid"
 }
