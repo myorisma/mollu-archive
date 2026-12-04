@@ -100,6 +100,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/forecast": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["forecast"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/gimmicks/common": {
         parameters: {
             query?: never;
@@ -619,6 +635,99 @@ export interface components {
              */
             type: "ex";
             variant?: string | null;
+        };
+        ForecastAssaultResponse: {
+            armorTypes: ("light" | "heavy" | "special" | "elastic" | "composite")[];
+            bossKey: string;
+            bossName?: string | null;
+            /** @enum {string} */
+            terrain: "street" | "outdoor" | "indoor";
+        };
+        ForecastEventResponse: {
+            bannerUrl?: string | null;
+            enterUrl?: string | null;
+            /** Format: int32 */
+            eventId?: number | null;
+            name?: string | null;
+            /** @enum {string} */
+            runType: "first" | "rerun" | "permanent";
+        };
+        ForecastItemResponse: {
+            afterMaintenance: boolean;
+            assault?: components["schemas"]["ForecastAssaultResponse"] | null;
+            /** Format: date-time */
+            endsAt?: string | null;
+            event?: components["schemas"]["ForecastEventResponse"] | null;
+            /** @enum {string} */
+            group: "ongoing" | "upcoming" | "undated";
+            /** Format: date-time */
+            jpStartsAt?: string | null;
+            /** @enum {string} */
+            kind: "main_story" | "event" | "time_attack" | "total_assault" | "grand_assault" | "multi_floor_raid" | "pickup" | "other";
+            label?: string | null;
+            late: boolean;
+            mainStory?: components["schemas"]["ForecastMainStoryResponse"] | null;
+            multiFloorRaid?: components["schemas"]["ForecastMultiFloorRaidResponse"] | null;
+            pickups: components["schemas"]["ForecastPickupResponse"][];
+            /** Format: date-time */
+            startsAt?: string | null;
+            /** @enum {string} */
+            state: "confirmed" | "forecast";
+            students: components["schemas"]["ForecastStudentResponse"][];
+            timeAttack?: components["schemas"]["ForecastTimeAttackResponse"] | null;
+        };
+        ForecastMainStoryResponse: {
+            /** Format: int32 */
+            chapter: number;
+            /** Format: int32 */
+            volume: number;
+        };
+        ForecastMultiFloorRaidResponse: {
+            armorTypes: ("light" | "heavy" | "special" | "elastic" | "composite")[];
+            bossName?: string | null;
+            /** Format: int32 */
+            multiFloorRaidId?: number | null;
+            /** @enum {string} */
+            terrain: "street" | "outdoor" | "indoor";
+        };
+        ForecastPickupResponse: {
+            afterMaintenance: boolean;
+            /** Format: date-time */
+            endsAt?: string | null;
+            /** Format: date-time */
+            jpStartsAt?: string | null;
+            late: boolean;
+            /** Format: date-time */
+            startsAt: string;
+            /** @enum {string} */
+            state: "confirmed" | "forecast";
+            students: components["schemas"]["ForecastStudentResponse"][];
+        };
+        ForecastResponse: {
+            /** Format: date */
+            collectingSince?: string | null;
+            hiddenKinds: ("main_story" | "event" | "time_attack" | "total_assault" | "grand_assault" | "multi_floor_raid" | "pickup" | "other")[];
+            items: components["schemas"]["ForecastItemResponse"][];
+            /** Format: date-time */
+            lastImportAt?: string | null;
+        };
+        ForecastStudentResponse: {
+            collectionUrl?: string | null;
+            /** Format: int32 */
+            id: number;
+            imageUrl?: string | null;
+            name?: string | null;
+            /** @enum {string} */
+            runType: "first" | "rerun";
+        };
+        ForecastTimeAttackResponse: {
+            armorTypes: ("light" | "heavy" | "special" | "elastic" | "composite")[];
+            /** @enum {string} */
+            dungeonType: "shooting" | "defense" | "destruction" | "escort";
+            /** @enum {string} */
+            terrain: "street" | "outdoor" | "indoor";
+            /** Format: int32 */
+            timeAttackId?: number | null;
         };
         GimmickBlock: {
             /** Format: int64 */
@@ -1701,6 +1810,26 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    forecast: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What is open in Korea now and what comes next, grouped at request time in KST. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForecastResponse"];
                 };
             };
         };

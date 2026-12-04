@@ -1,0 +1,284 @@
+package mollu.archive.schedule
+
+import org.jooq.DSLContext
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.get
+import java.time.Instant
+import java.time.LocalDateTime
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+/**
+ * `GET /api/v1/forecast` against the test database (spec 8): what it reads, the names and picture
+ * addresses it adds (null when missing or taken down; a rerun's own event ID finds the event's
+ * pictures), the last applied import, and that anyone may call it. The calculation itself is
+ * [ForecastCalculatorTest].
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+class ForecastApiTest {
+    @Autowired
+    lateinit var dsl: DSLContext
+
+    @Autowired
+    lateinit var forecasts: ForecastService
+
+    @Autowired
+    lateinit var mockMvc: MockMvc
+
+    private val now = kst("2027-01-10T12:00")
+
+    @BeforeEach
+    fun data() {
+        dsl.execute(
+            "truncate table game_events, schedule_observations, schedule_entries, forecast_baselines, " +
+                "event_pictures, import_runs, operation_flags, students restart identity cascade",
+        )
+        // Japan 08-01 → Korea 11-10: 101 days.
+        event(844, "first", "2026-08-01T11:00", "2026-11-10T11:00", "테스트 이벤트")
+        // The rerun as the import stores it (event 844, run "rerun"), without a name of its own:
+        // 10-01 + 101 days = 01-10, late.
+        event(844, "rerun", "2026-10-01T11:00", null, null)
+        // 10-20 + 101 days = 01-29; no pictures.
+        event(845, "first", "2026-10-20T11:00", null, null)
+        picture(844, "banner")
+        picture(844, "enter")
+        student(10001, keys = true)
+        student(10002, keys = false)
+        student(10003, keys = false)
+        // The rerun's pickup starts with it in Japan, so it is drawn in the rerun's row.
+        dsl.execute(
+            "insert into schedule_observations (region, kind, source_id, starts_at, ends_at, details, observed_at) " +
+                "values ('jp', 'pickup', '10001-10002', $T, $T, cast(? as jsonb), $T)",
+            ts("2026-10-01T11:00"),
+            ts("2026-10-15T11:00"),
+            """{"studentIds": [10001, 10002], "runType": "first"}""",
+            ts("2026-10-01T12:00"),
+        )
+        importRun("2027-01-10T06:10", """{"schedule": {"problems": [{"source": "events", "message": "x"}]}}""")
+        // Later, but its schedule record was not saved: not the last applied one.
+        importRun("2027-01-10T07:00", """{"schedule": {"problems": [{"source": "record", "message": "x"}]}}""")
+    }
+
+    @Test
+    fun `events carry their pictures and name, a rerun its event's, and pickups their portraits`() {
+        val response = forecasts.forecast(now)
+
+        assertEquals(kst("2027-01-10T06:10"), response.lastImportAt)
+        assertEquals(emptyList(), response.hiddenKinds)
+        val rerun = response.items[0]
+        assertEquals(ForecastGroup.UPCOMING, rerun.group)
+        assertEquals(true, rerun.late)
+        assertEquals(kst("2027-01-10T11:00"), rerun.startsAt)
+        assertEquals(
+            ForecastEventResponse(
+                844,
+                EventRunType.RERUN,
+                "테스트 이벤트",
+                "/images/events/banner/844-0123456789ab.png",
+                "/images/events/enter/844-0123456789ab.png",
+            ),
+            rerun.event,
+        )
+        assertEquals(
+            listOf(
+                ForecastStudentResponse(
+                    10001,
+                    "학생10001",
+                    PickupRunType.FIRST,
+                    "/images/students/collection/10001-0123456789ab.webp",
+                    "/images/students/icon/10001-0123456789ab.webp",
+                ),
+                ForecastStudentResponse(10002, "학생10002", PickupRunType.FIRST, null, null),
+            ),
+            rerun.pickups.single().students,
+        )
+        val other = response.items[1]
+        assertEquals(ForecastEventResponse(845, EventRunType.FIRST, null, null, null), other.event)
+        assertEquals(kst("2027-01-29T11:00"), other.startsAt)
+        val undated = response.items[2]
+        assertEquals(ForecastGroup.UNDATED, undated.group)
+        assertEquals(listOf(10003), undated.students.map { it.id })
+        assertEquals(3, response.items.size)
+    }
+
+    @Test
+    fun `a confirmed entry naming a rerun by its own ID (10000 + the event ID) is that rerun`() {
+        entry("event", """{"eventId": 10844, "runType": "rerun"}""")
+
+        val confirmed = forecasts.forecast(now).items.single { it.state == ForecastState.CONFIRMED }
+
+        assertEquals(
+            ForecastEventResponse(
+                844,
+                EventRunType.RERUN,
+                "테스트 이벤트",
+                "/images/events/banner/844-0123456789ab.png",
+                "/images/events/enter/844-0123456789ab.png",
+            ),
+            confirmed.event,
+        )
+    }
+
+    @Test
+    fun `a confirmed rerun named 10844 and the global record of (844, rerun) are one row`() {
+        dsl.execute(
+            "update game_events set global_starts_at = $T, global_ends_at = $T " +
+                "where event_id = 844 and run_type = 'rerun'",
+            ts("2027-01-12T11:00"),
+            ts("2027-01-20T11:00"),
+        )
+        // The rerun ID with another run type is still the rerun (logged).
+        entry("event", """{"eventId": 10844, "runType": "first"}""")
+
+        val events = forecasts.forecast(now).items.filter { it.kind == ScheduleKind.EVENT }
+
+        val rerun = events.single { it.event!!.eventId == 844 && it.event.runType == EventRunType.RERUN }
+        assertEquals(ForecastState.CONFIRMED, rerun.state)
+        assertEquals(kst("2027-01-12T11:00"), rerun.startsAt)
+        assertEquals("/images/events/banner/844-0123456789ab.png", rerun.event!!.bannerUrl)
+        // Only event 845's forecast is left beside it: no second rerun row and no rerun forecast.
+        assertEquals(listOf(845), events.filter { it !== rerun }.map { it.event!!.eventId })
+    }
+
+    @Test
+    fun `a taken down picture or prefix gives null`() {
+        dsl.execute("update event_pictures set taken_down = true where kind = 'enter'")
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) values " +
+                "('assets_taken_down', 'events/banner/', 'test', now()), " +
+                "('assets_taken_down', 'students/collection/', 'test', now())",
+        )
+
+        val rerun = forecasts.forecast(now).items[0]
+
+        assertNull(rerun.event!!.bannerUrl)
+        assertNull(rerun.event.enterUrl)
+        val student = rerun.pickups.single().students[0]
+        assertNull(student.collectionUrl)
+        assertEquals("/images/students/icon/10001-0123456789ab.webp", student.imageUrl)
+    }
+
+    @Test
+    fun `entries of an unknown kind or unreadable details are skipped, and readable ones show`() {
+        entry("future_kind", """{}""")
+        entry("other", """{"label": 1}""")
+        entry("other", """{"label": "출석 이벤트"}""")
+
+        val labels = forecasts.forecast(now).items.mapNotNull { it.label }
+
+        assertEquals(listOf("출석 이벤트"), labels)
+    }
+
+    @Test
+    fun `anyone may read it`() {
+        dsl.execute("truncate table import_runs")
+
+        mockMvc.get("/api/v1/forecast").andExpect {
+            status { isOk() }
+            jsonPath("$.lastImportAt") { value(null as Any?) }
+            jsonPath("$.hiddenKinds") { isArray() }
+            jsonPath("$.items") { isArray() }
+        }
+    }
+
+    private fun event(
+        id: Int,
+        runType: String,
+        jp: String,
+        global: String?,
+        name: String?,
+    ) {
+        dsl.execute(
+            "insert into game_events (event_id, run_type, jp_starts_at, jp_ends_at, " +
+                "global_starts_at, global_ends_at, name, created_at, updated_at) values (?, ?, $T, $T, $T, $T, ?, now(), now())",
+            id,
+            runType,
+            ts(jp),
+            ts(jp, 14),
+            global?.let { ts(it) },
+            global?.let { ts(it, 14) },
+            name,
+        )
+    }
+
+    private fun picture(
+        id: Int,
+        kind: String,
+    ) {
+        dsl.execute(
+            "insert into event_pictures (event_id, kind, storage_key, source_url, copied_from, " +
+                "created_at, updated_at) values (?, ?, ?, 'upload', 'upload', now(), now())",
+            id,
+            kind,
+            "events/$kind/$id-0123456789ab.png",
+        )
+    }
+
+    private fun student(
+        id: Int,
+        keys: Boolean,
+    ) {
+        dsl.execute(
+            "insert into students (id, origin, name, role, attack_type, defense_type, released_jp, released_global, " +
+                "image_key, collection_key, created_at, updated_at) " +
+                "values (?, 'schaledb', ?, 'striker', 'explosion', 'light', true, false, ?, ?, now(), now())",
+            id,
+            "학생$id",
+            if (keys) "students/icon/$id-0123456789ab.webp" else null,
+            if (keys) "students/collection/$id-0123456789ab.webp" else null,
+        )
+    }
+
+    private fun importRun(
+        finished: String,
+        details: String,
+    ) {
+        dsl.execute(
+            "insert into import_runs (source, triggered_by, status, started_at, finished_at, added_count, " +
+                "changed_count, unchanged_count, missing_count, failed_count, details) " +
+                "values ('schaledb', 'command', 'succeeded', $T, $T, 0, 0, 0, 0, 0, cast(? as jsonb))",
+            ts(finished),
+            ts(finished),
+            details,
+        )
+    }
+
+    private fun entry(
+        kind: String,
+        details: String,
+    ) {
+        dsl.execute(
+            "insert into schedule_entries (source_url, notice_date, region, kind, starts_at, ends_at, " +
+                "after_maintenance, details, created_at) values " +
+                "('https://forum.nexon.com/bluearchive/board_view?board=1076&thread=1', date '2027-01-05', 'kr', ?, " +
+                "$T, $T, false, cast(? as jsonb), now())",
+            kind,
+            ts("2027-01-12T11:00"),
+            ts("2027-01-20T11:00"),
+            details,
+        )
+    }
+
+    /** ISO text for a `$T` placeholder: plain SQL binds a time as text. */
+    private fun ts(
+        local: String,
+        plusDays: Long = 0,
+    ): String =
+        LocalDateTime
+            .parse(local)
+            .atOffset(KST)
+            .plusDays(plusDays)
+            .toString()
+
+    private fun kst(local: String): Instant = LocalDateTime.parse(local).atOffset(KST).toInstant()
+
+    private companion object {
+        const val T = "cast(? as timestamptz)"
+    }
+}

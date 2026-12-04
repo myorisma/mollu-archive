@@ -7,6 +7,8 @@ import mollu.archive.jooq.tables.references.SEASONS
 import mollu.archive.jooq.tables.references.STUDENTS
 import mollu.archive.schedule.DungeonType
 import mollu.archive.schedule.EventRunType
+import mollu.archive.schedule.ForecastGroup
+import mollu.archive.schedule.ForecastState
 import mollu.archive.schedule.PickupRunType
 import mollu.archive.schedule.ScheduleKind
 import mollu.archive.schedule.ScheduleReason
@@ -409,8 +411,11 @@ class BaseDataApiTest : BaseDataDbTest() {
                 listOf(GimmickCategory.entries.map { it.code }) +
                 // The EX step tags' badges and mode states (spec 6.2 "EX 단계 태그").
                 listOf(ExTagMark.entries, ExTagModeState.entries).map { entries -> entries.map { it.code } } +
-                // The confirmed schedule admin API (plan 2026-11-29-future-schedule, section 5).
+                // The 미래시 codes (spec 8 `GET /forecast`) and the confirmed schedule admin API's
+                // (plan 2026-11-29-future-schedule, section 5).
                 listOf(
+                    ForecastGroup.entries,
+                    ForecastState.entries,
                     ScheduleKind.entries,
                     ScheduleRegion.entries,
                     EventRunType.entries,

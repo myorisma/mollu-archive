@@ -1,0 +1,133 @@
+package mollu.archive.schedule
+
+import mollu.archive.basedata.ArmorType
+import mollu.archive.basedata.Terrain
+import java.time.Instant
+import java.time.LocalDate
+
+// Response types of `GET /api/v1/forecast` (spec 8, plan section 5). Code values are written as
+// their lowercase `code` (BaseDataCode).
+
+data class ForecastResponse(
+    /**
+     * The end of the last import whose schedule part was applied; null before any (the screen then
+     * hides its status line).
+     */
+    val lastImportAt: Instant?,
+    /**
+     * The first day of the Japan record (KST) while the empty period lasts (plan 4.3): the screen
+     * says "일본 기록을 모으는 중". Null once it has ended, or before any record.
+     */
+    val collectingSince: LocalDate?,
+    /** The kinds whose forecast is hidden (plan 4.5): "{종류}: 일정 확인 중" at the end of 다가오는 일정. */
+    val hiddenKinds: List<ScheduleKind>,
+    /**
+     * The rows: `ongoing` (with an end, ending soonest first; then without one, newest first),
+     * `upcoming` (late forecasts first, oldest first; then by start) and `undated` (by Japan start;
+     * the Japan-only students' row last). Nothing that has ended.
+     */
+    val items: List<ForecastItemResponse>,
+)
+
+data class ForecastItemResponse(
+    val group: ForecastGroup,
+    /** `ongoing` items are always `confirmed`; `undated` ones `forecast`. */
+    val state: ForecastState,
+    val kind: ScheduleKind,
+    /** KST is how the screen shows it. Null for an `undated` item. */
+    val startsAt: Instant?,
+    /** Null for an item without an end (a main story chapter, an event made permanent) and an `undated` one. */
+    val endsAt: Instant?,
+    /** The confirmed start is the end of the maintenance ("점검 후"). */
+    val afterMaintenance: Boolean,
+    /** A forecast's Japan start it was worked out from; an undated drill's Japan start. Null when confirmed. */
+    val jpStartsAt: Instant?,
+    /** A forecast whose estimated start has passed and that has not opened in Korea. */
+    val late: Boolean,
+    /** `event` only. */
+    val event: ForecastEventResponse?,
+    /** `total_assault` and `grand_assault` only. */
+    val assault: ForecastAssaultResponse?,
+    /** `time_attack` only. */
+    val timeAttack: ForecastTimeAttackResponse?,
+    /** `multi_floor_raid` only. */
+    val multiFloorRaid: ForecastMultiFloorRaidResponse?,
+    /** `main_story` only. */
+    val mainStory: ForecastMainStoryResponse?,
+    /** `other` only: the service's short name. */
+    val label: String?,
+    /** A `pickup` row's students; empty otherwise. */
+    val students: List<ForecastStudentResponse>,
+    /** An `event` row's pickups (plan 4.6), drawn inside the row; empty otherwise. */
+    val pickups: List<ForecastPickupResponse>,
+)
+
+data class ForecastEventResponse(
+    /**
+     * SchaleDB event ID, the same for every run of the event (a confirmed entry's rerun ID, 10000 +
+     * the event ID, is read as this ID with `runType` `rerun`); null when a confirmed entry cannot tell.
+     */
+    val eventId: Int?,
+    val runType: EventRunType,
+    /** The SchaleDB Korean name; null when there is none (the screen shows "이벤트 {번호}"). */
+    val name: String?,
+    /** The in-game event banner; null when missing or taken down (spec 11.1). */
+    val bannerUrl: String?,
+    /** The round event picture; null when missing or taken down (spec 11.1). */
+    val enterUrl: String?,
+)
+
+data class ForecastAssaultResponse(
+    val bossKey: String,
+    /** Null when the boss is not in the base data. */
+    val bossName: String?,
+    val terrain: Terrain,
+    /** A grand assault's armor types that open; empty for a total assault. */
+    val armorTypes: List<ArmorType>,
+)
+
+data class ForecastTimeAttackResponse(
+    /** Null when it cannot be told. */
+    val timeAttackId: Int?,
+    val dungeonType: DungeonType,
+    val terrain: Terrain,
+    /** One. */
+    val armorTypes: List<ArmorType>,
+)
+
+data class ForecastMultiFloorRaidResponse(
+    /** Null when it cannot be told. */
+    val multiFloorRaidId: Int?,
+    /** Null when the source has none: the screen shows the kind alone. */
+    val bossName: String?,
+    val terrain: Terrain,
+    /** One. */
+    val armorTypes: List<ArmorType>,
+)
+
+data class ForecastMainStoryResponse(
+    val volume: Int,
+    val chapter: Int,
+)
+
+data class ForecastStudentResponse(
+    val id: Int,
+    /** Null when the student is not in the base data. */
+    val name: String?,
+    val runType: PickupRunType,
+    /** The upper-body picture (design standard 5.15); null when missing or taken down. */
+    val collectionUrl: String?,
+    /** The face icon, the portrait's fallback; null when missing or taken down. */
+    val imageUrl: String?,
+)
+
+/** A pickup inside an event row. Its dates and state may differ from the event's (design standard 5.14). */
+data class ForecastPickupResponse(
+    val state: ForecastState,
+    val startsAt: Instant,
+    val endsAt: Instant?,
+    val afterMaintenance: Boolean,
+    val jpStartsAt: Instant?,
+    val late: Boolean,
+    val students: List<ForecastStudentResponse>,
+)

@@ -253,6 +253,14 @@ class SecurityConfig {
 
         /** The base data and the health check: anyone may read them. */
         val PUBLIC_READS =
-            listOf("/api/v1/health", "/api/v1/students", "/api/v1/bosses", "/api/v1/seasons", "/api/v1/icons")
+            listOf(
+                "/api/v1/health",
+                "/api/v1/students",
+                "/api/v1/bosses",
+                "/api/v1/seasons",
+                "/api/v1/icons",
+                // The 미래시 (spec 8): everyone sees it, signed in or not.
+                "/api/v1/forecast",
+            )
     }
 }

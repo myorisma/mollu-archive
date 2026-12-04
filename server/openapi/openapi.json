@@ -334,6 +334,24 @@
         "tags" : [ "gimmick-controller" ]
       }
     },
+    "/api/v1/forecast" : {
+      "get" : {
+        "operationId" : "forecast",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ForecastResponse"
+                }
+              }
+            },
+            "description" : "What is open in Korea now and what comes next, grouped at request time in KST."
+          }
+        },
+        "tags" : [ "forecast-controller" ]
+      }
+    },
     "/api/v1/gimmicks/common" : {
       "get" : {
         "operationId" : "commonGimmicks",
@@ -2259,6 +2277,285 @@
           }
         },
         "required" : [ "id", "studentId", "type" ]
+      },
+      "ForecastAssaultResponse" : {
+        "type" : "object",
+        "properties" : {
+          "armorTypes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "light", "heavy", "special", "elastic", "composite" ]
+            }
+          },
+          "bossKey" : {
+            "type" : "string"
+          },
+          "bossName" : {
+            "type" : [ "string", "null" ]
+          },
+          "terrain" : {
+            "type" : "string",
+            "enum" : [ "street", "outdoor", "indoor" ]
+          }
+        },
+        "required" : [ "armorTypes", "bossKey", "terrain" ]
+      },
+      "ForecastEventResponse" : {
+        "type" : "object",
+        "properties" : {
+          "bannerUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "enterUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "eventId" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "name" : {
+            "type" : [ "string", "null" ]
+          },
+          "runType" : {
+            "type" : "string",
+            "enum" : [ "first", "rerun", "permanent" ]
+          }
+        },
+        "required" : [ "runType" ]
+      },
+      "ForecastItemResponse" : {
+        "type" : "object",
+        "properties" : {
+          "afterMaintenance" : {
+            "type" : "boolean"
+          },
+          "assault" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/ForecastAssaultResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "endsAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "event" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/ForecastEventResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "group" : {
+            "type" : "string",
+            "enum" : [ "ongoing", "upcoming", "undated" ]
+          },
+          "jpStartsAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "main_story", "event", "time_attack", "total_assault", "grand_assault", "multi_floor_raid", "pickup", "other" ]
+          },
+          "label" : {
+            "type" : [ "string", "null" ]
+          },
+          "late" : {
+            "type" : "boolean"
+          },
+          "mainStory" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/ForecastMainStoryResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "multiFloorRaid" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/ForecastMultiFloorRaidResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "pickups" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ForecastPickupResponse"
+            }
+          },
+          "startsAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "confirmed", "forecast" ]
+          },
+          "students" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ForecastStudentResponse"
+            }
+          },
+          "timeAttack" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/ForecastTimeAttackResponse"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        },
+        "required" : [ "afterMaintenance", "group", "kind", "late", "pickups", "state", "students" ]
+      },
+      "ForecastMainStoryResponse" : {
+        "type" : "object",
+        "properties" : {
+          "chapter" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "volume" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "chapter", "volume" ]
+      },
+      "ForecastMultiFloorRaidResponse" : {
+        "type" : "object",
+        "properties" : {
+          "armorTypes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "light", "heavy", "special", "elastic", "composite" ]
+            }
+          },
+          "bossName" : {
+            "type" : [ "string", "null" ]
+          },
+          "multiFloorRaidId" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "terrain" : {
+            "type" : "string",
+            "enum" : [ "street", "outdoor", "indoor" ]
+          }
+        },
+        "required" : [ "armorTypes", "terrain" ]
+      },
+      "ForecastPickupResponse" : {
+        "type" : "object",
+        "properties" : {
+          "afterMaintenance" : {
+            "type" : "boolean"
+          },
+          "endsAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "jpStartsAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "late" : {
+            "type" : "boolean"
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "confirmed", "forecast" ]
+          },
+          "students" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ForecastStudentResponse"
+            }
+          }
+        },
+        "required" : [ "afterMaintenance", "late", "startsAt", "state", "students" ]
+      },
+      "ForecastResponse" : {
+        "type" : "object",
+        "properties" : {
+          "collectingSince" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "hiddenKinds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "main_story", "event", "time_attack", "total_assault", "grand_assault", "multi_floor_raid", "pickup", "other" ]
+            }
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ForecastItemResponse"
+            }
+          },
+          "lastImportAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "hiddenKinds", "items" ]
+      },
+      "ForecastStudentResponse" : {
+        "type" : "object",
+        "properties" : {
+          "collectionUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "imageUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "name" : {
+            "type" : [ "string", "null" ]
+          },
+          "runType" : {
+            "type" : "string",
+            "enum" : [ "first", "rerun" ]
+          }
+        },
+        "required" : [ "id", "runType" ]
+      },
+      "ForecastTimeAttackResponse" : {
+        "type" : "object",
+        "properties" : {
+          "armorTypes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "light", "heavy", "special", "elastic", "composite" ]
+            }
+          },
+          "dungeonType" : {
+            "type" : "string",
+            "enum" : [ "shooting", "defense", "destruction", "escort" ]
+          },
+          "terrain" : {
+            "type" : "string",
+            "enum" : [ "street", "outdoor", "indoor" ]
+          },
+          "timeAttackId" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          }
+        },
+        "required" : [ "armorTypes", "dungeonType", "terrain" ]
       },
       "GimmickBlock" : {
         "type" : "object",
