@@ -1,7 +1,7 @@
 # Asset CDN: one private bucket for every kind of asset, served at assets.<domain>. Kinds are split
 # by key prefix (students/icon/, students/collection/, students/portrait/, ui/terrain/, ui/type/,
-# ui/class/, ui/sprite/, bosses/banner/, bosses/banner-insane/, bosses/lobby-bg/), and only the
-# prefixes the screen uses are served
+# ui/class/, ui/sprite/, bosses/banner/, bosses/banner-insane/, bosses/lobby-bg/, events/banner/,
+# events/enter/), and only the prefixes the screen uses are served
 # (local.asset_served_prefixes). Every key carries a content hash and is never rewritten, so objects
 # are cached for a year.
 #
@@ -44,22 +44,25 @@ locals {
 
   # Prefixes the server may only read and list (iam.tf): a person uploads these from a local
   # folder, and the server only records what it finds (fill-class-images, fill-ui-sprites,
-  # fill-boss-banners, fill-boss-insane, fill-boss-lobby-bg).
+  # fill-boss-banners, fill-boss-insane, fill-boss-lobby-bg, fill-event-banners, fill-event-enter).
   asset_read_only_prefixes = [
     "ui/class/",
     "ui/sprite/",
     "bosses/banner/",
     "bosses/banner-insane/",
     "bosses/lobby-bg/",
+    "events/banner/",
+    "events/enter/",
   ]
 
   # Prefixes CloudFront may read (the bucket policy below), that is, what has a public address.
-  # Not the list above: students/collection/ and students/portrait/ are only kept (spec 11.1), so
-  # their keys answer 404 at the CDN. errors/ holds the CDN's own 404 body and must stay. A kind
+  # Not the list above: students/portrait/ is only kept (spec 11.1), so its keys answer 404 at the
+  # CDN. students/collection/ is served for the shared student portrait (spec 11.1). errors/ holds the CDN's own 404 body and must stay. A kind
   # the screen is to use gets a line here, after the spec says so, and in $servedPrefixes of
   # infra/scripts/takedown-assets.ps1.
   asset_served_prefixes = [
     "students/icon/",
+    "students/collection/",
     "ui/terrain/",
     "ui/type/",
     "ui/class/",
@@ -67,6 +70,8 @@ locals {
     "bosses/banner/",
     "bosses/banner-insane/",
     "bosses/lobby-bg/",
+    "events/banner/",
+    "events/enter/",
     "errors/",
   ]
 

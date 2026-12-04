@@ -3,10 +3,12 @@ package mollu.archive.basedata
 import mollu.archive.MolluArchiveApplication
 import mollu.archive.assets.BossArtKind
 import mollu.archive.assets.ClassImageUpload
+import mollu.archive.assets.EventPictureKind
 import mollu.archive.assets.UiIconKind
 import mollu.archive.basedata.images.BossArtFiller
 import mollu.archive.basedata.images.BossBannerFiller
 import mollu.archive.basedata.images.ClassImageFiller
+import mollu.archive.basedata.images.EventPictureFiller
 import mollu.archive.basedata.images.StudentArtCopier
 import mollu.archive.basedata.images.UiIconCopier
 import org.slf4j.LoggerFactory
@@ -63,6 +65,18 @@ enum class BaseDataCommand(
      * import.
      */
     FILL_BOSS_LOBBY_BG("fill-boss-lobby-bg"),
+
+    /**
+     * Records the 미래시 event banners that a person uploaded from a local folder into
+     * event_pictures (spec 6.2, 11.1). Sends no request.
+     */
+    FILL_EVENT_BANNERS("fill-event-banners"),
+
+    /**
+     * Records the 미래시 round event pictures that a person uploaded from a local folder into
+     * event_pictures (spec 6.2, 11.1). Sends no request.
+     */
+    FILL_EVENT_ENTER("fill-event-enter"),
 }
 
 /**
@@ -130,6 +144,14 @@ object BaseDataCli {
 
                 BaseDataCommand.FILL_BOSS_LOBBY_BG -> {
                     it.getBean(BossArtFiller::class.java).run(BossArtKind.LOBBY_BG).exitCode
+                }
+
+                BaseDataCommand.FILL_EVENT_BANNERS -> {
+                    it.getBean(EventPictureFiller::class.java).run(EventPictureKind.BANNER).exitCode
+                }
+
+                BaseDataCommand.FILL_EVENT_ENTER -> {
+                    it.getBean(EventPictureFiller::class.java).run(EventPictureKind.ENTER).exitCode
                 }
             }
         }

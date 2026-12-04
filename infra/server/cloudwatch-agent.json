@@ -89,6 +89,16 @@
             "log_stream_name": "{instance_id}/boss-lobby-bg"
           },
           {
+            "file_path": "/var/log/mollu-copy/event-banners.log",
+            "log_group_name": "/mollu/prod/app",
+            "log_stream_name": "{instance_id}/event-banners"
+          },
+          {
+            "file_path": "/var/log/mollu-copy/event-enter.log",
+            "log_group_name": "/mollu/prod/app",
+            "log_stream_name": "{instance_id}/event-enter"
+          },
+          {
             "file_path": "/var/log/mollu-mirror/mirror.log",
             "log_group_name": "/mollu/prod/app",
             "log_stream_name": "{instance_id}/assets-mirror"

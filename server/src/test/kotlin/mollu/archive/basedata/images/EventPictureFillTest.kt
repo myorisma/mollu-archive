@@ -1,0 +1,270 @@
+package mollu.archive.basedata.images
+
+import mollu.archive.assets.AssetKeys
+import mollu.archive.assets.AssetPrefixes
+import mollu.archive.assets.ClassImageUpload
+import mollu.archive.assets.EventPicture
+import mollu.archive.assets.EventPictureHashes
+import mollu.archive.assets.EventPictureKind
+import mollu.archive.assets.EventPictureUpload
+import mollu.archive.assets.LocalFolderAssetStore
+import mollu.archive.assets.TestPng
+import mollu.archive.basedata.BaseDataCli
+import mollu.archive.basedata.BaseDataCommand
+import mollu.archive.basedata.BaseDataDbTest
+import mollu.archive.jooq.tables.records.EventPicturesRecord
+import mollu.archive.jooq.tables.references.EVENT_PICTURES
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import org.springframework.beans.factory.annotation.Autowired
+import java.nio.file.Path
+import java.security.MessageDigest
+import java.util.HexFormat
+import kotlin.io.path.deleteExisting
+import kotlin.io.path.writeBytes
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/**
+ * The 미래시 event pictures in two steps (spec 6.2 `event_pictures`, 11.1): the upload from a
+ * made-up local folder (tiny PNG files, no game image) into a temporary local folder store, then the
+ * server fill against the test database. The event IDs are made up too; the rows need no
+ * `game_events` row.
+ */
+class EventPictureFillTest : BaseDataDbTest() {
+    @Autowired
+    lateinit var filler: EventPictureFiller
+
+    @TempDir
+    lateinit var root: Path
+
+    @TempDir
+    lateinit var folder: Path
+
+    lateinit var store: LocalFolderAssetStore
+
+    private val lines = mutableListOf<String>()
+
+    @BeforeEach
+    fun emptyTable() {
+        store = LocalFolderAssetStore(root)
+        lines.clear()
+        dsl.execute("truncate table event_pictures")
+    }
+
+    /** The made-up folder: each picture as `<event ID>.png` (with one unrelated file), and the pictures. */
+    private fun folder(
+        kind: EventPictureKind,
+        vararg eventIds: Int,
+    ): List<EventPicture> {
+        folder.resolve("other.png").writeBytes(TestPng.bytes(9))
+        return eventIds.mapIndexed { index, eventId ->
+            val bytes = TestPng.bytes(index + 20)
+            val picture = EventPicture(kind, eventId, sha256(bytes))
+            folder.resolve(picture.fileName).writeBytes(bytes)
+            picture
+        }
+    }
+
+    private fun sha256(bytes: ByteArray) = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes))
+
+    private fun upload(
+        kind: EventPictureKind,
+        pictures: List<EventPicture>,
+    ) = EventPictureUpload.run(kind, folder, store, { lines += it }, pictures)
+
+    private fun row(
+        eventId: Int,
+        kind: EventPictureKind,
+    ): EventPicturesRecord? =
+        dsl
+            .selectFrom(EVENT_PICTURES)
+            .where(EVENT_PICTURES.EVENT_ID.eq(eventId), EVENT_PICTURES.KIND.eq(kind.value))
+            .fetchOne()
+
+    @Test
+    fun `a banner goes under events-banner and the fill makes the event's banner row`() {
+        val pictures = folder(EventPictureKind.BANNER, 801, 844)
+        assertEquals(0, upload(EventPictureKind.BANNER, pictures), lines.toString())
+        val keys = store.list(AssetPrefixes.EVENT_BANNER).sorted()
+        assertEquals(listOf("events/banner/801-", "events/banner/844-"), keys.map { it.substringBeforeLast('-') + "-" })
+        assertTrue(keys.all { AssetKeys.matchesContent(it, store.read(it)!!) }, keys.toString())
+        assertEquals(emptyMap(), store.metadata(keys[0]))
+        assertEquals(emptyList(), store.list(AssetPrefixes.EVENT_ENTER))
+
+        val result = filler.run(EventPictureKind.BANNER, store, pictures)
+
+        assertEquals(listOf(0, 2, 0), listOf(result.exitCode, result.filled, result.noSource), result.toString())
+        for (eventId in listOf(801, 844)) {
+            val row = assertNotNull(row(eventId, EventPictureKind.BANNER))
+            assertTrue(row.storageKey!!.startsWith("events/banner/$eventId-"), row.storageKey)
+            assertEquals(ClassImageUpload.RECORDED_SOURCE, row.sourceUrl)
+            assertEquals(ClassImageUpload.RECORDED_SOURCE, row.copiedFrom)
+            assertFalse(row.takenDown!!)
+            assertNotNull(row.createdAt)
+            assertNull(row(eventId, EventPictureKind.ENTER), "the round picture is another row")
+        }
+        assertEquals(2, filler.run(EventPictureKind.BANNER, store, pictures).unchanged)
+
+        // Uploading the same files again writes nothing new.
+        lines.clear()
+        assertEquals(0, upload(EventPictureKind.BANNER, pictures))
+        assertEquals(2, lines.count { "already in" in it }, lines.toString())
+    }
+
+    @Test
+    fun `a round picture goes under events-enter, and an event the code knows without an object is left alone`() {
+        val pictures = folder(EventPictureKind.ENTER, 701, 862)
+        assertEquals(0, upload(EventPictureKind.ENTER, pictures.take(1)), lines.toString())
+        assertEquals(
+            listOf("events/enter/701"),
+            store.list(AssetPrefixes.EVENT_ENTER).map { it.substringBeforeLast('-') },
+        )
+
+        val result = filler.run(EventPictureKind.ENTER, store, pictures)
+
+        assertEquals(listOf(0, 1, 1), listOf(result.exitCode, result.filled, result.noSource), result.toString())
+        assertTrue(row(701, EventPictureKind.ENTER)!!.storageKey!!.startsWith("events/enter/701-"))
+        assertNull(row(862, EventPictureKind.ENTER))
+        assertNull(row(701, EventPictureKind.BANNER))
+    }
+
+    @Test
+    fun `the upload refuses a changed, too large or missing file and writes nothing`() {
+        val pictures = folder(EventPictureKind.BANNER, 801, 802)
+        folder.resolve("802.png").writeBytes(TestPng.bytes(3))
+
+        assertEquals(1, upload(EventPictureKind.BANNER, pictures))
+        assertTrue(lines.single().contains("802.png was changed"), lines.toString())
+        assertEquals(emptyList(), store.list(AssetPrefixes.EVENT_BANNER))
+
+        folder.resolve("801.png").writeBytes(ByteArray(EventPictureKind.MAX_BYTES.toBytes().toInt() + 1))
+        lines.clear()
+        assertEquals(1, upload(EventPictureKind.BANNER, pictures))
+        assertTrue(lines.single().contains("larger than"), lines.toString())
+
+        folder.resolve("801.png").deleteExisting()
+        lines.clear()
+        assertEquals(1, upload(EventPictureKind.BANNER, pictures))
+        assertTrue(lines.single().contains("801.png is missing"), lines.toString())
+
+        // A PNG with a text chunk is refused too.
+        val chunked = TestPng.bytes(4, listOf("tEXt" to "a\u0000b".toByteArray()))
+        folder.resolve("801.png").writeBytes(chunked)
+        lines.clear()
+        assertEquals(
+            1,
+            upload(EventPictureKind.BANNER, listOf(EventPicture(EventPictureKind.BANNER, 801, sha256(chunked)))),
+        )
+        assertTrue(lines.single().contains("tEXt"), lines.toString())
+        assertEquals(emptyList(), store.list(AssetPrefixes.EVENT_BANNER))
+    }
+
+    @Test
+    fun `a wrong object, two objects or an event the code does not know are not recorded`() {
+        val pictures = folder(EventPictureKind.BANNER, 801, 802)
+        upload(EventPictureKind.BANNER, pictures.take(1))
+        store.put("events/banner/802-000000000000.png", TestPng.bytes(3), "image/png")
+        store.put(AssetKeys.uiIcon(AssetPrefixes.EVENT_BANNER, "803", TestPng.bytes(4)), TestPng.bytes(4), "image/png")
+        store.put(AssetKeys.uiIcon(AssetPrefixes.EVENT_BANNER, "801", TestPng.bytes(5)), TestPng.bytes(5), "image/png")
+        // Not an event picture's name: ignored.
+        store.put(
+            AssetKeys.uiIcon(AssetPrefixes.EVENT_BANNER, "event", TestPng.bytes(6)),
+            TestPng.bytes(6),
+            "image/png",
+        )
+        store.put(
+            AssetKeys.uiIcon(AssetPrefixes.EVENT_BANNER, "60000", TestPng.bytes(7)),
+            TestPng.bytes(7),
+            "image/png",
+        )
+
+        val result = filler.run(EventPictureKind.BANNER, store, pictures)
+
+        assertEquals(2, result.exitCode, result.toString())
+        assertEquals(
+            mapOf(
+                801 to StudentIconFailureReason.AMBIGUOUS_FILE,
+                802 to StudentIconFailureReason.CONTENT_MISMATCH,
+                803 to StudentIconFailureReason.SOURCE_NOT_ALLOWED,
+            ),
+            result.failures.associate { it.eventId to it.reason },
+        )
+        assertEquals(0, dsl.fetchCount(EVENT_PICTURES))
+    }
+
+    @Test
+    fun `a takedown stops the fill, and a taken down row is never written`() {
+        val banners = folder(EventPictureKind.BANNER, 801, 802)
+        upload(EventPictureKind.BANNER, banners)
+        // Taken down before it was ever filled: a row without a key.
+        dsl.execute(
+            "insert into event_pictures (event_id, kind, taken_down, created_at, updated_at) " +
+                "values (802, 'banner', true, now(), now())",
+        )
+
+        val result = filler.run(EventPictureKind.BANNER, store, banners)
+        assertEquals(listOf(0, 1, 1), listOf(result.exitCode, result.filled, result.takenDown), result.toString())
+        assertNull(row(802, EventPictureKind.BANNER)!!.storageKey)
+
+        // A flag on the banner prefix stops that fill only; the round pictures' prefix is another one.
+        val enter = folder(EventPictureKind.ENTER, 801)
+        upload(EventPictureKind.ENTER, enter)
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) " +
+                "values ('assets_taken_down', 'events/banner/', 'test', now())",
+        )
+        val stopped = filler.run(EventPictureKind.BANNER, store, banners)
+        assertEquals(1, stopped.exitCode)
+        assertTrue("taken down" in stopped.error!!, stopped.error)
+        assertEquals(0, filler.run(EventPictureKind.ENTER, store, enter).exitCode)
+
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) values ('assets_taken_down', 'events/', 'test', now())",
+        )
+        assertEquals(1, filler.run(EventPictureKind.ENTER, store, enter).exitCode)
+    }
+
+    @Test
+    fun `the two fills are commands, and the keys keep the kinds and events apart`() {
+        assertEquals(BaseDataCommand.FILL_EVENT_BANNERS, BaseDataCli.parse(arrayOf("fill-event-banners")))
+        assertEquals(BaseDataCommand.FILL_EVENT_ENTER, BaseDataCli.parse(arrayOf("fill-event-enter")))
+        assertEquals(setOf("image/png"), AssetPrefixes.contentTypes[AssetPrefixes.EVENT_BANNER])
+        assertEquals(setOf("image/png"), AssetPrefixes.contentTypes[AssetPrefixes.EVENT_ENTER])
+        assertEquals(AssetPrefixes.EVENT_ENTER, AssetPrefixes.prefixOf("events/enter/861-0123456789ab.png"))
+        assertNull(AssetPrefixes.prefixOf("events/logo/861-0123456789ab.png"))
+        assertEquals(EventPictureKind.BANNER, EventPictureKind.of("banner"))
+        assertNull(EventPictureKind.of("logo"))
+
+        val banner = EventPicture(EventPictureKind.BANNER, 861, "0".repeat(64))
+        val key = banner.key(TestPng.bytes(1))
+        assertTrue(Regex("^events/banner/861-[0-9a-f]{12}\\.png$").matches(key), key)
+        assertTrue(banner.isFile(key))
+        assertFalse(banner.isFile(key.replace("/861-", "/8610-")))
+        assertFalse(banner.isFile(key.replace("events/banner/", "events/enter/")))
+        assertEquals(861, EventPicture.eventIdOf(EventPictureKind.BANNER, key))
+        assertNull(EventPicture.eventIdOf(EventPictureKind.ENTER, key))
+        assertNull(EventPicture.eventIdOf(EventPictureKind.BANNER, "events/banner/0861-0123456789ab.png"))
+        assertNull(EventPicture.eventIdOf(EventPictureKind.BANNER, "events/banner/10861-0123456789ab.png"))
+        assertEquals("861.png", banner.fileName)
+    }
+
+    @Test
+    fun `every pinned picture is a distinct event and file`() {
+        val banners = EventPictureHashes.BANNERS
+        val enter = EventPictureHashes.ENTER
+        assertEquals(61, banners.size)
+        assertEquals(60, enter.size)
+        val ids = banners.keys + enter.keys
+        assertTrue(ids.all { it in EventPicture.EVENT_IDS }, ids.toString())
+        val hashes = banners.values + enter.values
+        assertEquals(hashes.size, hashes.toSet().size)
+        assertTrue(hashes.all { it.matches(Regex("[0-9a-f]{64}")) })
+        assertEquals(banners.size, EventPictureKind.BANNER.pictures.size)
+        assertEquals(enter.size, EventPictureKind.ENTER.pictures.size)
+    }
+}

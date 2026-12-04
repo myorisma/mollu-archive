@@ -172,13 +172,14 @@ case "$assets_served_by" in
     IFS=',' read -r -a served_prefixes <<< "$assets_served_prefixes"
     for p in "${served_prefixes[@]}"; do
       # The prefixes become a regular expression in the Caddyfile and paths on disk, so only plain
-      # key prefixes. Collection and portrait pictures are only kept, never served (spec 11.1).
+      # key prefixes. Full-body (portrait) pictures are only kept, never served (spec 11.1); the
+      # upper-body (collection) pictures are served for the shared student portrait.
       if [[ ! "$p" =~ ^[a-z0-9]+(/[a-z0-9_-]+)*/$ ]]; then
         echo "ASSETS_SERVED_PREFIXES has an entry that is not a key prefix ending with /: $p" >&2
         exit 1
       fi
       case "$p" in
-        students/collection/* | students/portrait/*)
+        students/portrait/*)
           echo "ASSETS_SERVED_PREFIXES must not hold $p: those pictures are not served" >&2
           exit 1
           ;;
@@ -360,7 +361,7 @@ write_if_changed /usr/local/bin/mollu-backup 755 root:root < "$HERE/mollu-backup
 # would fail next to a unit file there. The link wins over the file, so writing it here keeps a
 # masked unit masked.
 install -d -m 755 -o root -g root /usr/local/lib/systemd/system
-copy_units=(mollu-copy-student-icons.service mollu-copy-student-collection.service mollu-copy-student-portrait.service mollu-fill-class-images.service mollu-fill-ui-sprites.service mollu-fill-boss-banners.service mollu-fill-boss-insane.service mollu-fill-boss-lobby-bg.service)
+copy_units=(mollu-copy-student-icons.service mollu-copy-student-collection.service mollu-copy-student-portrait.service mollu-fill-class-images.service mollu-fill-ui-sprites.service mollu-fill-boss-banners.service mollu-fill-boss-insane.service mollu-fill-boss-lobby-bg.service mollu-fill-event-banners.service mollu-fill-event-enter.service)
 copy_units_changed=""
 for unit in "${copy_units[@]}"; do
   copy_units_changed+="$(write_if_changed "/usr/local/lib/systemd/system/$unit" 644 root:root < "$HERE/$unit")"
