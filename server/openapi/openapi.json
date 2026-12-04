@@ -4088,18 +4088,6 @@
         },
         "required" : [ "arrowBefore", "id", "name", "playerAction" ]
       },
-      "TacticListBoss" : {
-        "type" : "object",
-        "properties" : {
-          "key" : {
-            "type" : "string"
-          },
-          "name" : {
-            "type" : "string"
-          }
-        },
-        "required" : [ "key", "name" ]
-      },
       "TacticListCard" : {
         "type" : "object",
         "properties" : {
@@ -4126,7 +4114,7 @@
             "$ref" : "#/components/schemas/TacticAuthor"
           },
           "boss" : {
-            "$ref" : "#/components/schemas/TacticListBoss"
+            "$ref" : "#/components/schemas/MyTacticBoss"
           },
           "content" : {
             "type" : "string",
@@ -4165,12 +4153,22 @@
               "$ref" : "#/components/schemas/TacticListMember"
             }
           },
+          "partyCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "preview" : {
+            "$ref" : "#/components/schemas/MyTacticPreview"
+          },
           "publicId" : {
             "type" : "string"
           },
           "publishedAt" : {
             "type" : [ "string", "null" ],
             "format" : "date-time"
+          },
+          "score" : {
+            "type" : [ "string", "null" ]
           },
           "students" : {
             "type" : "array",
@@ -4186,7 +4184,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "armorType", "author", "boss", "content", "difficulty", "exTags", "gimmicks", "likeCount", "members", "publicId", "students", "terrain", "title" ]
+        "required" : [ "armorType", "author", "boss", "content", "difficulty", "exTags", "gimmicks", "likeCount", "members", "partyCount", "preview", "publicId", "students", "terrain", "title" ]
       },
       "TacticListMember" : {
         "type" : "object",

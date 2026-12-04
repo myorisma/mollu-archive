@@ -16,6 +16,7 @@ import mollu.archive.basedata.Difficulty
 import mollu.archive.basedata.StudentExTag
 import mollu.archive.basedata.Terrain
 import mollu.archive.jooq.tables.references.BOSSES
+import mollu.archive.jooq.tables.references.BOSS_LOBBY_BACKGROUNDS
 import mollu.archive.jooq.tables.references.TACTICS
 import mollu.archive.jooq.tables.references.TACTIC_BOOKMARKS
 import mollu.archive.jooq.tables.references.TACTIC_LIKES
@@ -66,14 +67,18 @@ data class TacticListResponse(
 ) : TacticJsonBody
 
 /**
- * What the summary card draws (direction.md 5.7), not the document: the members of the first party
- * that has a student, and that party's first card. Both are empty when the stored document no
+ * What the list's card draws, not the document. From 2026-12-05 that is the My tactics card
+ * (spec 8 `GET /tactics`, direction.md 5.9): the boss with its pictures, the party count, the score
+ * and the party 1 preview, with the same names and rules as a [MyTacticItem], and the like count.
+ * The bookmark filter still draws the summary card (direction.md 5.5), which reads [members],
+ * [firstCard], [gimmicks] and [exTags]: the members of the first party that has a student and
+ * that party's first card. The preview and the summary are empty when the stored document no
  * longer reads back.
  */
 data class TacticListItem(
     val publicId: String,
     val title: String,
-    val boss: TacticListBoss,
+    val boss: MyTacticBoss,
     val content: Content,
     val difficulty: Difficulty,
     val terrain: Terrain,
@@ -85,21 +90,22 @@ data class TacticListItem(
      * filter for a tactic shared by link only, or private and the viewer's own, that never was public.
      */
     val publishedAt: Instant?,
+    /** The parties of the published document, empty ones too; 0 when there is none. */
+    val partyCount: Int,
+    /** As written: free text, null or empty when there is none (spec 6.5). */
+    val score: String?,
+    /** Party 1 of the published document. */
+    val preview: MyTacticPreview,
+    /** The bookmark filter's summary card: the members of the first party with a student. */
     val members: List<TacticListMember>,
-    /** Null when that party has no card. */
+    /** The bookmark filter's summary card: that party's first card. Null when it has none. */
     val firstCard: TacticListCard?,
-    /** The students [members] and [firstCard] point at, in id order, each once. */
+    /** The students [preview], [members] and [firstCard] point at, in id order, each once. */
     val students: List<TacticStudent>,
     /** The gimmicks [firstCard] points at, switched-off ones included. */
     val gimmicks: List<TacticGimmick>,
     /** The EX step tags [firstCard]'s `ex` blocks name, switched-off ones included. */
     val exTags: List<StudentExTag>,
-)
-
-/** The tactic's boss on a summary card: the key and the name only. */
-data class TacticListBoss(
-    val key: String,
-    val name: String,
 )
 
 /** A party member without the spec, which the card does not draw. */
@@ -131,7 +137,10 @@ object TacticListItems {
             .field(DSL.selectCount().from(TACTIC_LIKES).where(TACTIC_LIKES.TACTIC_ID.eq(TACTICS.ID)))
             .`as`(LIKE_COUNT)
 
-    /** What an item needs, from the tactics with their author and boss. The caller adds the rest. */
+    /**
+     * What an item needs, from the tactics with their author, boss and the boss's lobby background
+     * for the terrain. The caller adds the rest.
+     */
     fun select(dsl: DSLContext): SelectOnConditionStep<Record> =
         dsl
             .select(
@@ -147,14 +156,17 @@ object TacticListItems {
                     USERS.DISPLAY_NAME,
                     likeCount,
                     TACTICS.PUBLISHED_AT,
+                    TACTICS.SCORE,
                     TACTICS.DOCUMENT,
-                ),
+                ) + TacticCards.pictureColumns,
             ).from(TACTICS)
             // Both are foreign keys: there is always one.
             .join(USERS)
             .on(USERS.ID.eq(TACTICS.AUTHOR_ID))
             .join(BOSSES)
             .on(BOSSES.KEY.eq(TACTICS.BOSS_KEY))
+            .leftJoin(BOSS_LOBBY_BACKGROUNDS)
+            .on(TacticCards.lobbyBackground)
 
     /** The items of [records] from [select], in their order. The names are read once for all. */
     fun of(
@@ -163,23 +175,26 @@ object TacticListItems {
         records: List<Record>,
     ): List<TacticListItem> {
         val rows = records.map { Row(it) }
+        val takenDown = TacticCards.takenDown(dsl, records)
         val students = dsl.tacticStudents(rows.flatMap { it.studentIds }.toSet(), assets)
         val gimmicks = dsl.tacticGimmicks(rows.flatMap { gimmickIdsOf(it.blocks) }.toSet())
         val exTags = dsl.tacticExTags(rows.flatMap { exTagIdsOf(it.blocks) }.toSet())
-        return rows.map { it.item(students, gimmicks, exTags) }
+        return rows.map { it.item(students, gimmicks, exTags, takenDown, assets) }
     }
 
     /** One row with what its card shows. */
     private class Row(
         private val record: Record,
     ) {
+        private val document = readDocument(record)
+        private val preview = TacticCards.previewOf(document)
         private val members: List<TacticListMember>
         private val card: TacticListCard?
 
         init {
             // A shared tactic has a party with a student (6.5); empty parties before it are passed.
             // A private one under the bookmark filter may have none: then both stay empty.
-            val party = readDocument(record)?.parties?.firstOrNull { it.members.isNotEmpty() }
+            val party = document?.parties?.firstOrNull { it.members.isNotEmpty() }
             members = party?.members.orEmpty().map { TacticListMember(it.slot, it.studentId, it.assist) }
             card =
                 party
@@ -203,28 +218,35 @@ object TacticListItems {
                 null
             }
 
-        val studentIds: Set<Int> get() = (members.map { it.studentId } + studentIdsOf(blocks)).toSet()
+        val studentIds: Set<Int>
+            get() = (preview.members.map { it.studentId } + members.map { it.studentId } + studentIdsOf(blocks)).toSet()
 
         fun item(
             students: List<TacticStudent>,
             gimmicks: List<TacticGimmick>,
             exTags: List<StudentExTag>,
+            takenDown: Set<String>,
+            assets: AssetsProperties,
         ): TacticListItem {
             val ownStudents = studentIds
             val ownGimmicks = gimmickIdsOf(blocks).toSet()
             val ownExTags = exTagIdsOf(blocks).toSet()
+            val difficulty = code(record.get(TACTICS.DIFFICULTY)) { Difficulty.fromCode(it) }
             return TacticListItem(
                 publicId = record.get(TACTICS.PUBLIC_ID)!!,
                 title = record.get(TACTICS.TITLE)!!,
-                boss = TacticListBoss(record.get(TACTICS.BOSS_KEY)!!, record.get(BOSSES.NAME)!!),
+                boss = TacticCards.bossOf(record, difficulty, takenDown, assets),
                 content = code(record.get(TACTICS.CONTENT)) { Content.fromCode(it) },
-                difficulty = code(record.get(TACTICS.DIFFICULTY)) { Difficulty.fromCode(it) },
+                difficulty = difficulty,
                 terrain = code(record.get(TACTICS.TERRAIN)) { Terrain.fromCode(it) },
                 armorType = code(record.get(TACTICS.ARMOR_TYPE)) { ArmorType.fromCode(it) },
                 author = TacticAuthor(record.get(USERS.DISPLAY_NAME)!!),
                 likeCount = record.get(LIKE_COUNT, Int::class.java),
                 // tactics_published_check: a public tactic has one.
                 publishedAt = record.get(TACTICS.PUBLISHED_AT)?.toInstant(),
+                partyCount = TacticCards.partyCountOf(document),
+                score = record.get(TACTICS.SCORE),
+                preview = preview,
                 members = members,
                 firstCard = card,
                 students = students.filter { it.id in ownStudents },
