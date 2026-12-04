@@ -119,7 +119,7 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     );
   });
 
-  it('draws event pictures, with the CSS fallbacks when one is missing or fails', async () => {
+  it('draws the banner alone, and the round picture only in the card of a missing banner', async () => {
     stubFetch(json(sampleForecast()));
     const { container } = render(<App />);
     await screen.findByRole('region', { name: '진행 중' });
@@ -128,18 +128,38 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     // Only event rows carry pictures, and the event of no ID none.
     expect(arts).toHaveLength(3);
     const [first, second, third] = arts;
+    // A banner: the banner alone, no round picture over it, no circle.
     expect(first.querySelector('.future-banner')?.getAttribute('src')).toBe(
       '/images/events/banner/9001.webp',
     );
-    expect(first.querySelector('.future-round')?.getAttribute('alt')).toBe('');
+    expect(first.querySelector('.future-round')).toBeNull();
+    expect(first.querySelector('.future-banner-fallback')).toBeNull();
+    // Neither picture: the card alone, no circle of any kind.
     expect(second.querySelector('.future-banner-fallback')?.textContent).toBe('시험 이벤트 둘');
-    expect(second.querySelector('.future-round-fallback')).toBeTruthy();
-    expect(third.querySelector('.future-banner-fallback')?.textContent).toBe('이벤트 9003');
-    expect(third.querySelector('.future-round')).toBeTruthy();
+    expect(second.querySelector('.future-banner-fallback.has-round')).toBeNull();
+    expect(second.querySelector('.future-round')).toBeNull();
+    expect(second.querySelectorAll('.future-art > *')).toHaveLength(1);
+    // No banner, a round picture: the round picture inside the card.
+    const card = third.querySelector('.future-banner-fallback.has-round');
+    expect(card?.textContent).toBe('이벤트 9003');
+    expect(card?.querySelector('.future-round')?.getAttribute('src')).toBe(
+      '/images/events/enter/9003.webp',
+    );
+    expect(card?.querySelector('.future-round')?.getAttribute('alt')).toBe('');
 
+    // A banner that fails: the card, with the event's round picture in it.
     fireEvent.error(first.querySelector('.future-banner') as HTMLImageElement);
     expect(first.querySelector('.future-banner')).toBeNull();
     expect(first.querySelector('.future-banner-fallback')?.textContent).toBe('시험 이벤트 하나');
+    expect(first.querySelector('.future-banner-fallback .future-round')?.getAttribute('src')).toBe(
+      '/images/events/enter/9001.webp',
+    );
+
+    // A round picture that fails: the card alone, as with neither picture.
+    fireEvent.error(third.querySelector('.future-round') as HTMLImageElement);
+    expect(third.querySelector('.future-round')).toBeNull();
+    expect(third.querySelector('.future-banner-fallback.has-round')).toBeNull();
+    expect(third.querySelector('.future-banner-fallback')?.textContent).toBe('이벤트 9003');
   });
 
   it("marks the Japan-only students' row as one with no date", async () => {
