@@ -27,12 +27,12 @@ test('the icons api names every picture, and a picture is served as png', async 
       striker: `/images/${uiIconKey('class', 'striker')}`,
       special: `/images/${uiIconKey('class', 'special')}`,
     },
-    // The run uploads no card or undo picture (direction.md 27), and the start skill has none yet.
+    // The run uploads no card, undo or heart picture (direction.md 27), and the start skill has none yet.
     spec: { star: null, weaponStar: null },
     startSkill: { button: null, frameHand: null, frameNext: null },
     tacticRole: { dealer: null, tanker: null, healer: null, supporter: null, vehicle: null },
     card: { roleTab: null, assist: null, digits: null, ground: null },
-    common: { undo: null },
+    common: { undo: null, heart: null },
     button: { subPattern: null, okPattern: null, finalPattern: null },
   });
 

@@ -7,6 +7,7 @@ import {
   TERRAIN_LABELS,
   TYPE_COLORS,
 } from '../labels';
+import { HeartIcon } from './icons';
 import { usePicture } from './StudentFace';
 
 // The UI pictures (step 11d, direction.md 2.5): the terrain icons, the type icons and the
@@ -156,6 +157,24 @@ export function UndoIcon() {
   const url = usePicture(useIcons()?.common?.undo);
   if (!url) return null;
   return <span className="undo-icon" style={maskStyle(url)} aria-hidden="true" />;
+}
+
+/**
+ * The filled like heart (direction.md 5.9 "Like heart", 5.10; spec 11.1): the game's heart at 16px
+ * (`GET /icons` common.heart) on the pressed like button and the tactic list card's like mark. It
+ * keeps its own colors, so it is a background, not a mask. Without the picture (not uploaded, taken
+ * down, or it fails to load) the drawn filled heart stands in. Decorative: the names stay the words.
+ */
+export function LikeHeart() {
+  const url = usePicture(useIcons()?.common?.heart);
+  if (!url) return <HeartIcon on />;
+  return (
+    <span
+      className="like-heart"
+      style={{ backgroundImage: `url(${JSON.stringify(url)})` }}
+      aria-hidden="true"
+    />
+  );
 }
 
 /**

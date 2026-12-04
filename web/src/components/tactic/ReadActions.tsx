@@ -13,6 +13,7 @@ import {
   type Reactions,
 } from '../../tactic/reactions';
 import { useGameButton } from '../GameButton';
+import { LikeHeart } from '../GameIcons';
 import { HeartIcon, ShareIcon } from '../icons';
 import { useLoginPopup } from '../LoginPopup';
 import { PopupButton } from '../PopupButton';
@@ -185,7 +186,8 @@ export function ReadActions({
           aria-label={`좋아요, ${likeCount} 개`}
           onClick={like}
         >
-          <HeartIcon on={liked} />
+          {/* On, the game's heart (drawn filled without it); off, the drawn outline (5.10). */}
+          {liked ? <LikeHeart /> : <HeartIcon on={false} />}
           좋아요 <span className="react-count">{likeCount}</span>
         </button>
         <PopupButton word="팝업 창으로 보기" onClick={openPopup} />

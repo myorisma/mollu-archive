@@ -1970,6 +1970,9 @@
       "CommonIcons" : {
         "type" : "object",
         "properties" : {
+          "heart" : {
+            "type" : [ "string", "null" ]
+          },
           "undo" : {
             "type" : [ "string", "null" ]
           }
