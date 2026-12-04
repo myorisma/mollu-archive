@@ -8,8 +8,7 @@ import {
   TYPE_COLORS,
 } from '../labels';
 import { TacticNames } from '../tactic/names';
-import { BossTypeIcon, TerrainIcon } from './GameIcons';
-import { HeartIcon } from './icons';
+import { BossTypeIcon, LikeHeart, TerrainIcon } from './GameIcons';
 import { NEW_WINDOW, PopupButton } from './PopupButton';
 import { useFace, usePicture } from './StudentFace';
 import { PartyPreview } from './tactic/PartyPreview';
@@ -49,8 +48,10 @@ export type TacticCardItem = Pick<
  * fails to load (the picture in its own box right of the words, placed by its face point and
  * drawn at its scale); at the bottom left, party 1.
  *
- * With [likes] it is the tactic list's card (direction.md 5.9, 2026-12-05): the like mark, "♡" and
- * the count, takes the popup button's corner. The mark is text inside the link, not a button.
+ * With [likes] it is the tactic list's card (direction.md 5.9, 2026-12-05): no popup button, and the
+ * like mark, the heart and the count on a small plate of its own, right of the party 1 preview on its
+ * row; on a card too narrow for both it goes back to the top right corner (the stylesheet decides
+ * with a container query). The mark is text inside the link, not a button.
  */
 export function MyTacticCard({ item, likes }: { item: TacticCardItem; likes?: number }) {
   const title = shownTitle(item.title);
@@ -147,15 +148,15 @@ export function MyTacticCard({ item, likes }: { item: TacticCardItem; likes?: nu
         </div>
         <div className="ig-party">
           <PartyPreview preview={item.preview} partyCount={item.partyCount} names={names} />
+          {likes !== undefined && (
+            <span className="mine-likes">
+              <LikeHeart />
+              {/* Read as "좋아요 128"; the picture says nothing. */}
+              <span className="visually-hidden">좋아요 </span>
+              {likes}
+            </span>
+          )}
         </div>
-        {likes !== undefined && (
-          <span className="mine-likes">
-            <HeartIcon on={false} />
-            {/* Read as "좋아요 128"; the picture says nothing. */}
-            <span className="visually-hidden">좋아요 </span>
-            {likes}
-          </span>
-        )}
       </a>
       {likes === undefined && (
         <PopupButton

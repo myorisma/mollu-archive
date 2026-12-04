@@ -520,6 +520,7 @@ export interface components {
             visibility: "private" | "link" | "public";
         };
         CommonIcons: {
+            heart?: string | null;
             undo?: string | null;
         };
         CopyBlock: {

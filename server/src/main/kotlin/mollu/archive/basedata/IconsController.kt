@@ -91,7 +91,11 @@ class IconsController(
                     digits = url(UiIconKind.SPRITE, "card-digits"),
                     ground = url(UiIconKind.SPRITE, "card-ground"),
                 ),
-            common = CommonIcons(undo = url(UiIconKind.SPRITE, "undo")),
+            common =
+                CommonIcons(
+                    undo = url(UiIconKind.SPRITE, "undo"),
+                    heart = url(UiIconKind.SPRITE, "heart"),
+                ),
             button =
                 ButtonIcons(
                     subPattern = url(UiIconKind.SPRITE, "btn-sub-pattern"),
@@ -117,7 +121,7 @@ data class IconsResponse(
     val tacticRole: TacticRoleIcons,
     /** The other parts of a formation card: the role tab shape, the assist badge, the digits, the ground. */
     val card: CardIcons,
-    /** Pictures used across screens: the undo icon. */
+    /** Pictures used across screens: the undo icon and the like heart. */
     val common: CommonIcons,
     /** The parts of the in-game buttons: the patterns of the white, blue and yellow buttons. */
     val button: ButtonIcons,
@@ -178,6 +182,11 @@ data class CardIcons(
 data class CommonIcons(
     /** The undo icon before the words of an undo button. */
     val undo: String?,
+    /**
+     * The like heart: the pressed like button of the read screen and the like mark of the tactic
+     * list card (spec 11.1). The screen draws a filled heart when it is null or fails to load.
+     */
+    val heart: String?,
 )
 
 data class ButtonIcons(

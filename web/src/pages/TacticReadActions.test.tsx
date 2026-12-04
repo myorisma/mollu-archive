@@ -84,6 +84,36 @@ describe('the read screen’s button row', () => {
     expect(screen.queryByText('내가 쓴 택틱')).toBeNull();
   });
 
+  const HEART = '/images/ui/sprite/heart-0123456789ab.png';
+  const heartIcons = () =>
+    Response.json({
+      terrain: { street: null, outdoor: null, indoor: null },
+      type: { attack: null, defense: null },
+      role: { striker: null, special: null },
+      spec: { star: null, weaponStar: null },
+      startSkill: { button: null, frameHand: null, frameNext: null },
+      tacticRole: { dealer: null, tanker: null, healer: null, supporter: null, vehicle: null },
+      card: { roleTab: null, assist: null, digits: null, ground: null },
+      common: { undo: null, heart: HEART },
+      button: { subPattern: null, okPattern: null, finalPattern: null },
+    });
+
+  it('draws the game heart when the like is on (5.10)', async () => {
+    await openRead({ likeCount: 3, liked: true }, { 'GET /api/v1/icons': heartIcons });
+
+    const on = likeButton().querySelector<HTMLElement>('.like-heart');
+    expect(on?.style.backgroundImage).toBe(`url("${HEART}")`);
+    expect(on?.getAttribute('aria-hidden')).toBe('true');
+    expect(likeButton().querySelector('svg')).toBeNull();
+    expect(likeButton().getAttribute('aria-label')).toBe('좋아요, 3 개');
+  });
+
+  it('keeps the drawn outline heart when the like is off, even with the game heart (5.10)', async () => {
+    await openRead({ likeCount: 3, liked: false }, { 'GET /api/v1/icons': heartIcons });
+    expect(likeButton().querySelector('.like-heart')).toBeNull();
+    expect(likeButton().querySelector('svg.react-icon path')?.getAttribute('fill')).toBe('none');
+  });
+
   it('likes at once, then takes the count of the answer', async () => {
     const held = heldAnswer();
     const { server } = await openRead({ likeCount: 4 }, { [`PUT ${LIKE}`]: held.answer });
