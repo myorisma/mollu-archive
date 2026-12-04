@@ -107,7 +107,7 @@ internal class ScheduleImportRun(
                             region,
                             it.sourceId.toString(),
                             it.period.startsAt.utc(),
-                            it.period.endsAt.utc(),
+                            it.period.endsAt?.utc(),
                             it.details,
                         )
                     }
@@ -341,7 +341,7 @@ internal class ScheduleImportRun(
         region = region,
         sourceId = students.sorted().joinToString("-"),
         startsAt = period.startsAt.utc(),
-        endsAt = period.endsAt.utc(),
+        endsAt = period.endsAt?.utc(),
         details = PickupDetails(students, runType),
     )
 

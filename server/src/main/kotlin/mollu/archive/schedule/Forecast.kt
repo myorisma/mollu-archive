@@ -25,8 +25,17 @@ data class Span(
     fun shifted(lag: Duration): Span = Span(start + lag, end?.plus(lag))
 }
 
-/** The period of a recorded round. */
-val StoredObservation.span: Span get() = Span(startsAt.toInstant(), endsAt.toInstant())
+/**
+ * SchaleDB writes "no end" as a close of 2100-01-01 00:00 UTC (an event made a conquest without a
+ * close, for one). A close on or after it is no end.
+ */
+val SCHALEDB_NO_END: Instant = Instant.parse("2100-01-01T00:00:00Z")
+
+/** [end], or null when it is SchaleDB's "no end" ([SCHALEDB_NO_END]). */
+fun openEnd(end: Instant?): Instant? = end?.takeIf { it < SCHALEDB_NO_END }
+
+/** The period of a recorded round; a stored "no end" close reads as no end. */
+val StoredObservation.span: Span get() = Span(startsAt.toInstant(), openEnd(endsAt?.toInstant()))
 
 /** `schedule_entries.region`: a Korean confirmation, or a Japan item copied from a Japan notice. */
 enum class EntryRegion(

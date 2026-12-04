@@ -101,8 +101,9 @@ class ForecastSource(
             EventRun(
                 eventId = r.eventId!!,
                 runType = runType,
-                jp = r.jpStartsAt?.let { Span(it.toInstant(), r.jpEndsAt!!.toInstant()) },
-                global = r.globalStartsAt?.let { Span(it.toInstant(), r.globalEndsAt!!.toInstant()) },
+                // A row an earlier import wrote with SchaleDB's "no end" close reads as no end too.
+                jp = r.jpStartsAt?.let { Span(it.toInstant(), openEnd(r.jpEndsAt?.toInstant())) },
+                global = r.globalStartsAt?.let { Span(it.toInstant(), openEnd(r.globalEndsAt?.toInstant())) },
             )
         }
 
@@ -135,7 +136,7 @@ class ForecastSource(
                 id = r.id!!,
                 japanese = r.region == Region.JP.code,
                 details = details,
-                span = Span(r.startsAt!!.toInstant(), r.endsAt!!.toInstant()),
+                span = Span(r.startsAt!!.toInstant(), openEnd(r.endsAt!!.toInstant())),
                 jpSeasonId = r.jpSeasonId,
             )
         }

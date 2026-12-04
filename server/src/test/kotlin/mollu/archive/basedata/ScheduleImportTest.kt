@@ -443,6 +443,47 @@ class ScheduleImportTest : BaseDataDbTest() {
     }
 
     @Test
+    fun `a close of 2100 is stored as no end, also over a row an earlier import wrote`() {
+        importerWith().run(ImportTrigger.COMMAND)
+        // As an import before this rule wrote SchaleDB's "no end".
+        dsl.execute(
+            "update game_events set global_ends_at = cast('2100-01-01T00:00:00Z' as timestamptz) " +
+                "where event_id = 901 and run_type = 'first'",
+        )
+        dsl.execute("truncate table schedule_observations")
+        val open =
+            SchaleDbSource {
+                val files = SchaleDbFixtures.files()
+                val events = String((files.events as OptionalFile.Read).bytes)
+                val config = String(files.config)
+                files.copy(
+                    events =
+                        OptionalFile.Read(
+                            events
+                                .replace(
+                                    """"EventCloseGlobal": 1710000000""",
+                                    """"EventCloseGlobal": 4102444800""",
+                                ).toByteArray(),
+                        ),
+                    config =
+                        config
+                            .replace(
+                                """"start": 1799000000, "end": 1800000000}""",
+                                """"start": 1799000000, "end": 4102444800}""",
+                            ).toByteArray(),
+                )
+            }
+
+        val result = importerWith().run(ImportTrigger.COMMAND, open)
+
+        assertEquals(ImportResult.EXIT_OK, result.exitCode)
+        assertEquals(ScheduleCounts(changed = 1, unchanged = 3), result.details!!.schedule.gameEvents)
+        assertNull(gameEvent(901, "first").globalEndsAt)
+        val pickup = ScheduleObservations(dsl).read(Region.GLOBAL).single { it.kind == ScheduleKind.PICKUP }
+        assertNull(pickup.endsAt)
+    }
+
+    @Test
     fun `the Japan-only time attacks follow SchaleDB's list`() {
         val first = importerWith().run(ImportTrigger.COMMAND)
         val second = importerWith().run(ImportTrigger.COMMAND)

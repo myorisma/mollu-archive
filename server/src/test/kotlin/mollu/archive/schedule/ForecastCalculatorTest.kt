@@ -65,6 +65,35 @@ class ForecastCalculatorTest {
     }
 
     @Test
+    fun `an event without an end stays 14 days in Korea, and its Japan forecast has no end`() {
+        val events =
+            listOf(
+                // A conquest event SchaleDB gives no end: Japan 09-10 → Korea 12-20, 101 days.
+                EventRun(
+                    854,
+                    EventRunType.FIRST,
+                    Span(kst("2026-09-10T11:00"), null),
+                    Span(kst("2026-12-20T11:00"), null),
+                ),
+                // Japan only, no end: 10-01 + 101 days = 01-10, still without an end.
+                EventRun(855, EventRunType.FIRST, Span(kst("2026-10-01T11:00"), null), null),
+            )
+
+        fun at(now: String) = calculate(now = kst(now), events = events).items
+
+        val open = at("2027-01-03T10:59")
+        assertEquals(
+            listOf(
+                Triple(ForecastGroup.ONGOING, kst("2026-12-20T11:00"), null),
+                Triple(ForecastGroup.UPCOMING, kst("2027-01-10T11:00"), null),
+            ),
+            open.map { Triple(it.group, it.span!!.start, it.span!!.end) },
+        )
+        // 12-20 + 14 days: it has left 진행 중.
+        assertEquals(listOf(855), at("2027-01-03T11:00").map { (it.details as EventDetails).eventId })
+    }
+
+    @Test
     fun `a run's confirmed entry shows instead of its record, and an unnamed one hides overlapping forecasts`() {
         val events =
             listOf(

@@ -14,7 +14,8 @@ data class StoredObservation(
     val kind: ScheduleKind,
     val sourceId: String,
     val startsAt: OffsetDateTime,
-    val endsAt: OffsetDateTime,
+    /** Null for no end. */
+    val endsAt: OffsetDateTime?,
     val details: ScheduleDetails,
     val observedAt: OffsetDateTime,
 )
@@ -24,7 +25,8 @@ data class NewObservation(
     val region: Region,
     val sourceId: String,
     val startsAt: OffsetDateTime,
-    val endsAt: OffsetDateTime,
+    /** Null for no end. */
+    val endsAt: OffsetDateTime?,
     val details: ScheduleDetails,
 ) {
     val kind: ScheduleKind get() = ScheduleJson.kindOf(details)
@@ -73,7 +75,7 @@ class ScheduleObservations(
                     kind = kind,
                     sourceId = row.sourceId!!,
                     startsAt = row.startsAt!!,
-                    endsAt = row.endsAt!!,
+                    endsAt = row.endsAt,
                     details = details,
                     observedAt = row.observedAt!!,
                 )
