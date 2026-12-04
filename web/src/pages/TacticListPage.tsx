@@ -19,8 +19,8 @@ import {
   FoldedPanel,
   Segments,
 } from '../components/list/FilterPanel';
+import { MyTacticCard } from '../components/MyTacticCard';
 import { Pager } from '../components/Pager';
-import { SummaryCard } from '../components/tactic/SummaryCard';
 import { errorMessage, hasCode } from '../errorMessages';
 import {
   askedPage,
@@ -320,8 +320,14 @@ export function TacticListPage() {
           </div>
         ) : (
           <>
-            {/* biome-ignore lint/a11y/noRedundantRoles: WebKit drops the list role without it */}
-            <ul className="summary-list" role="list" aria-busy={current === null || undefined}>
+            {/* The My tactics card with the like mark (5.9); the bookmark filter keeps the summary
+                card (5.5) until its own change. */}
+            <ul
+              className={applied.bookmarked ? 'summary-list' : 'mine-list board-list'}
+              // biome-ignore lint/a11y/noRedundantRoles: WebKit drops the list role without it
+              role="list"
+              aria-busy={current === null || undefined}
+            >
               {list.items.map((item) =>
                 applied.bookmarked ? (
                   <BookmarkCard
@@ -336,7 +342,7 @@ export function TacticListPage() {
                     }}
                   />
                 ) : (
-                  <SummaryCard key={item.publicId} item={item} />
+                  <MyTacticCard key={item.publicId} item={item} likes={item.likeCount} />
                 ),
               )}
             </ul>

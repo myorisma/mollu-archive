@@ -6930,7 +6930,13 @@ li[data-dnd-dragging] > .drag-handle {
   font-size: var(--size-xs);
 }
 
-/* The summary cards: two a row, one below 48rem, 12px apart (5.9). */
+/* The list's My tactics cards (5.9, 2026-12-05): one a row, as wide as the My tactics list. */
+.board-list {
+  max-width: 48rem;
+  margin-top: var(--space-3);
+}
+
+/* The bookmark filter's summary cards: two a row, one below 48rem, 12px apart (5.9). */
 .summary-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -8169,6 +8175,29 @@ li[data-dnd-dragging] > .drag-handle {
   z-index: 2;
 }
 
+/* The tactic list's card (direction.md 5.9, 2026-12-05): the like mark in the popup button's corner,
+   white over the art in both themes like the card's words; text, not a button. */
+.mine-likes {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-4);
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 2.75rem;
+  color: #fff;
+  font-size: var(--size-sm);
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.55);
+}
+
+.mine-likes svg {
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.55));
+}
+
 .mine-popup-blocked {
   margin: var(--space-2) 0 0;
   color: var(--ink);
@@ -8280,8 +8309,14 @@ li[data-dnd-dragging] > .drag-handle {
     zoom: 0.4;
   }
 
-  .mine-item > .mine-popup {
+  .mine-item > .mine-popup,
+  .mine-likes {
     right: var(--space-3);
+  }
+
+  /* The like mark is wider than the popup button (up to five digits): the name keeps clear of it. */
+  .has-likes .ig-none {
+    right: 6rem;
   }
 }
 

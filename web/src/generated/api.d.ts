@@ -1320,10 +1320,6 @@ export interface components {
             name: string;
             playerAction: boolean;
         };
-        TacticListBoss: {
-            key: string;
-            name: string;
-        };
         TacticListCard: {
             blocks: components["schemas"]["Block"][];
             timing: components["schemas"]["Timing"];
@@ -1332,7 +1328,7 @@ export interface components {
             /** @enum {string} */
             armorType: "light" | "heavy" | "special" | "elastic" | "composite";
             author: components["schemas"]["TacticAuthor"];
-            boss: components["schemas"]["TacticListBoss"];
+            boss: components["schemas"]["MyTacticBoss"];
             /** @enum {string} */
             content: "total_assault" | "grand_assault";
             /** @enum {string} */
@@ -1343,9 +1339,13 @@ export interface components {
             /** Format: int32 */
             likeCount: number;
             members: components["schemas"]["TacticListMember"][];
+            /** Format: int32 */
+            partyCount: number;
+            preview: components["schemas"]["MyTacticPreview"];
             publicId: string;
             /** Format: date-time */
             publishedAt?: string | null;
+            score?: string | null;
             students: components["schemas"]["TacticStudent"][];
             /** @enum {string} */
             terrain: "street" | "outdoor" | "indoor";
