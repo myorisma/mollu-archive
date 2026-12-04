@@ -44,7 +44,8 @@ abstract class BaseDataDbTest {
         // operation_flags too: a takedown flag left by one test must not stop the copy in another.
         dsl.execute(
             "truncate table season_armor_types, seasons, boss_terrains, bosses, students, " +
-                "base_data_corrections, import_runs, operation_flags, game_events, schedule_observations " +
+                "base_data_corrections, import_runs, operation_flags, game_events, schedule_observations, " +
+                "jp_only_time_attacks " +
                 "restart identity cascade",
         )
     }

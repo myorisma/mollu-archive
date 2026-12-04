@@ -47,6 +47,7 @@ class ForecastCalculator(
         pickups()
         kr.filter { it.kind == ScheduleKind.OTHER }.forEach { rows += Row.confirmed(it) }
         hideUnderUnnamedEntries()
+        japanOnlyTimeAttacks()
         japanOnlyStudents()
         return ForecastResult(collectingSince(), hidden.toList(), arrange())
     }
@@ -272,6 +273,27 @@ class ForecastCalculator(
                 rows += Row.pickup(ForecastState.FORECAST, span.shifted(lag), span.start, students, binding)
             }
         }
+    }
+
+    /**
+     * The time attacks SchaleDB has made public only in Japan (4.1 table, 4.3): each one in 날짜
+     * 예상 전 without a date, from the first day, judged by SchaleDB's list and not by the record.
+     * One leaves once anything of ours names it: a Japan or global record, or a confirmed or Japan
+     * entry with its ID. A recorded one is the record's to show (forecast or undated with its Japan
+     * date); a confirmed or global one is Korea's. They are shown when the kind is hidden too: they
+     * claim no date and no order. After the recorded undated drills, by ID.
+     */
+    private fun japanOnlyTimeAttacks() {
+        val kind = ScheduleKind.TIME_ATTACK
+        val known =
+            (input.jpObservations + input.globalObservations)
+                .filter { it.kind == kind }
+                .map { it.details } + input.entries.filter { it.kind == kind }.map { it.details }
+        val named = known.mapNotNull { raidId(it) }.toSet()
+        input.japanOnlyTimeAttacks
+            .filter { it.timeAttackId !in named }
+            .sortedBy { it.timeAttackId }
+            .forEach { undated += Row(ForecastState.FORECAST, kind, null, false, null, it) }
     }
 
     /** The one 픽업 row of the Japan-only students that got no date (4.1, design standard 5.14). */

@@ -40,7 +40,10 @@ data class ForecastItemResponse(
     val endsAt: Instant?,
     /** The confirmed start is the end of the maintenance ("점검 후"). */
     val afterMaintenance: Boolean,
-    /** A forecast's Japan start it was worked out from; an undated drill's Japan start. Null when confirmed. */
+    /**
+     * A forecast's Japan start it was worked out from; a recorded undated drill's Japan start. Null
+     * when confirmed, and for a Japan-only drill without a record (its Japan date is not known).
+     */
     val jpStartsAt: Instant?,
     /** A forecast whose estimated start has passed and that has not opened in Korea. */
     val late: Boolean,

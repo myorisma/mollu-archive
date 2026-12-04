@@ -92,6 +92,8 @@ data class ForecastInput(
     val firstRecordDay: LocalDate?,
     /** Students out in Japan and not on the global server, by ID. */
     val japanOnlyStudents: List<Int>,
+    /** The time attacks SchaleDB has made public only in Japan (`jp_only_time_attacks`), by ID. */
+    val japanOnlyTimeAttacks: List<TimeAttackDetails> = emptyList(),
 )
 
 /** The three groups of the screen (plan section 5). */
@@ -140,7 +142,10 @@ data class ForecastItem(
     /** Null for an undated item. */
     val span: Span?,
     val afterMaintenance: Boolean,
-    /** A forecast's Japan start; an undated drill's Japan start. Null for a confirmed item. */
+    /**
+     * A forecast's Japan start; a recorded undated drill's Japan start. Null for a confirmed item
+     * and for a drill known only from SchaleDB's Japan-only list.
+     */
     val jpStart: Instant?,
     /** A forecast whose estimated start has passed. */
     val late: Boolean,

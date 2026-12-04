@@ -378,7 +378,7 @@ class BaseDataImporter(
         }
         log.info(
             "Base data import schedule (run {}): events added {}, changed {}, unchanged {}, failed {}; " +
-                "observations added {}, unchanged {}",
+                "observations added {}, unchanged {}; Japan-only time attacks added {}, changed {}, removed {}",
             runId,
             schedule.gameEvents.added,
             schedule.gameEvents.changed,
@@ -386,6 +386,9 @@ class BaseDataImporter(
             schedule.gameEvents.failed,
             schedule.observations.added,
             schedule.observations.unchanged,
+            schedule.jpOnlyTimeAttacks.added,
+            schedule.jpOnlyTimeAttacks.changed,
+            schedule.jpOnlyTimeAttacks.removed,
         )
     }
 

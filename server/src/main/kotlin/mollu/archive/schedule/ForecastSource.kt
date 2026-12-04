@@ -7,6 +7,7 @@ import mollu.archive.basedata.codeOf
 import mollu.archive.jooq.tables.references.FORECAST_BASELINES
 import mollu.archive.jooq.tables.references.GAME_EVENTS
 import mollu.archive.jooq.tables.references.IMPORT_RUNS
+import mollu.archive.jooq.tables.references.JP_ONLY_TIME_ATTACKS
 import mollu.archive.jooq.tables.references.SCHEDULE_ENTRIES
 import mollu.archive.jooq.tables.references.SCHEDULE_OBSERVATIONS
 import mollu.archive.jooq.tables.references.SEASONS
@@ -45,8 +46,24 @@ class ForecastSource(
                     .where(STUDENTS.RELEASED_JP.isTrue.and(STUDENTS.RELEASED_GLOBAL.isFalse))
                     .orderBy(STUDENTS.ID)
                     .fetch { it.value1()!! },
+            japanOnlyTimeAttacks = japanOnlyTimeAttacks(),
         )
     }
+
+    /** `jp_only_time_attacks` by ID; a row whose details do not read is skipped with an ERROR. */
+    private fun japanOnlyTimeAttacks(): List<TimeAttackDetails> =
+        dsl
+            .selectFrom(JP_ONLY_TIME_ATTACKS)
+            .orderBy(JP_ONLY_TIME_ATTACKS.TIME_ATTACK_ID)
+            .fetch()
+            .mapNotNull { r ->
+                try {
+                    ScheduleJson.read(ScheduleKind.TIME_ATTACK, r.details!!.data()) as TimeAttackDetails
+                } catch (e: UnreadableDetailsException) {
+                    log.error("Japan-only time attack {} skipped: {}", r.timeAttackId, e.message)
+                    null
+                }
+            }
 
     /** The event names by event ID; null for an event without one. */
     fun eventNames(): Map<Int, String?> =

@@ -312,6 +312,57 @@ class ForecastCalculatorTest {
         assertEquals(unset.items, unbacked.items)
     }
 
+    @Test
+    fun `Japan-only time attacks are undated from SchaleDB's list until something of ours names them`() {
+        val result =
+            calculate(
+                now = kst("2027-01-10T12:00"),
+                events = borrowedLag101(),
+                firstRecordDay = LocalDate.parse("2026-12-01"),
+                // Open in Japan before the first day of the record: the record's undated row.
+                jpObservations =
+                    listOf(
+                        observation(Region.JP, timeAttack(12, DungeonType.SHOOTING), "2026-11-28T11:00", days = 7),
+                    ),
+                // Open on Global: Korea's.
+                globalObservations =
+                    listOf(
+                        observation(Region.GLOBAL, timeAttack(13, DungeonType.DEFENSE), "2027-01-08T11:00", days = 7),
+                    ),
+                entries =
+                    listOf(
+                        // Confirmed for Korea.
+                        entry(timeAttack(14, DungeonType.ESCORT), "2027-01-12T11:00", "2027-01-19T11:00"),
+                        // Copied from a Japan notice: forecast from it (12-20 + 101 days = 03-31).
+                        entry(
+                            timeAttack(15, DungeonType.ESCORT),
+                            "2026-12-20T11:00",
+                            "2026-12-27T11:00",
+                            region = EntryRegion.JP,
+                        ),
+                    ),
+                japanOnlyStudents = listOf(201),
+                japanOnlyTimeAttacks = (11..15).map { timeAttack(it, DungeonType.ESCORT) },
+            )
+
+        val undated = result.items.filter { it.group == ForecastGroup.UNDATED }
+        // Drill 11 only from the list: no Japan date, after the recorded one, before the students.
+        assertEquals(
+            listOf(12 to kst("2026-11-28T11:00"), 11 to null),
+            undated.filter { it.kind == ScheduleKind.TIME_ATTACK }.map {
+                (it.details as TimeAttackDetails).timeAttackId to
+                    it.jpStart
+            },
+        )
+        assertEquals(ScheduleKind.PICKUP, undated.last().kind)
+        assertEquals(
+            listOf(13 to ForecastState.CONFIRMED, 14 to ForecastState.CONFIRMED, 15 to ForecastState.FORECAST),
+            result.items
+                .filter { it.kind == ScheduleKind.TIME_ATTACK && it.group != ForecastGroup.UNDATED }
+                .map { (it.details as TimeAttackDetails).timeAttackId to it.state },
+        )
+    }
+
     // -----------------------------------------------------------------------------------------
     // Pickups
     // -----------------------------------------------------------------------------------------
@@ -491,6 +542,7 @@ class ForecastCalculatorTest {
         backfillFrom: Map<ScheduleKind, LocalDate> = emptyMap(),
         firstRecordDay: LocalDate? = null,
         japanOnlyStudents: List<Int> = emptyList(),
+        japanOnlyTimeAttacks: List<TimeAttackDetails> = emptyList(),
     ): ForecastResult =
         ForecastCalculator(
             ForecastInput(
@@ -503,6 +555,7 @@ class ForecastCalculatorTest {
                 backfillFrom,
                 firstRecordDay,
                 japanOnlyStudents,
+                japanOnlyTimeAttacks,
             ),
         ).calculate()
 
