@@ -32,6 +32,15 @@ enum class AccountError(
     SIGNUP_CLOSED(HttpStatus.FORBIDDEN, "signupClosed", "Sign-up is closed."),
     ALREADY_REGISTERED(HttpStatus.CONFLICT, "alreadyRegistered", "This login belongs to a member already."),
     PASSKEY_NOT_FOUND(HttpStatus.NOT_FOUND, "passkeyNotFound", "The member has no such passkey."),
+
+    /** Spec 3.2: the last of Google and Discord stays; passkeys do not count. */
+    LAST_SOCIAL_ACCOUNT(HttpStatus.CONFLICT, "lastSocialAccount", "The last social login cannot be unlinked."),
+    IDENTITY_NOT_FOUND(HttpStatus.NOT_FOUND, "identityNotFound", "The member has no login of this provider."),
+    PROVIDER_ALREADY_LINKED(HttpStatus.CONFLICT, "providerAlreadyLinked", "The member has this provider already."),
+    PROVIDER_OFF(HttpStatus.BAD_REQUEST, "providerOff", "This provider is not on."),
+
+    /** Spec 3.1 and 6.6: the admin's account stays. */
+    ADMIN_CANNOT_WITHDRAW(HttpStatus.FORBIDDEN, "adminCannotWithdraw", "The admin account cannot leave."),
 }
 
 /**

@@ -3,7 +3,13 @@ import { useLocation, useNavigate, useNavigationType } from 'react-router';
 import { useAccount } from '../account';
 import { LoginButton } from '../components/Guards';
 import { UNOFFICIAL_NOTICE } from '../components/SiteNotices';
-import { HOME_NOTICES, homeNoticeBackOf, homeNoticeOf } from '../login';
+import {
+  HOME_NOTICES,
+  homeNoticeBackOf,
+  homeNoticeOf,
+  WITHDRAWN_NOTICE,
+  withdrawnOf,
+} from '../login';
 import { useArrivalFocus } from '../useArrivalFocus';
 
 /**
@@ -23,6 +29,9 @@ export function HomePage() {
   // The member page the 로그인 notice came from: signing in from it returns there (spec 7,
   // 2026-12-04). It leaves the entry with the notice, so after a refresh 로그인 returns home.
   const [back, setBack] = useState(() => homeNoticeBackOf(location.state));
+  // After leaving the service on 내 정보: "탈퇴했습니다." in place of the notices (direction.md
+  // 5.10b), shown once in the same way.
+  const [withdrawn, setWithdrawn] = useState(() => withdrawnOf(location.state));
   // A guard's way here replaces the entry: the notice is read as a status, the focus stays.
   const heading = useRef<HTMLHeadingElement>(null);
   useArrivalFocus(heading);
@@ -32,9 +41,11 @@ export function HomePage() {
   // notice on screen; going anywhere else (a link, back or forward) drops it.
   useEffect(() => {
     const incoming = homeNoticeOf(location.state);
-    if (incoming !== null) {
+    const left = withdrawnOf(location.state);
+    if (incoming !== null || left) {
       setNotice(incoming);
       setBack(homeNoticeBackOf(location.state));
+      setWithdrawn(left);
       navigate(
         { pathname: location.pathname, search: location.search, hash: location.hash },
         { replace: true, state: null },
@@ -42,6 +53,7 @@ export function HomePage() {
     } else if (navigationType !== 'REPLACE') {
       setNotice(null);
       setBack(null);
+      setWithdrawn(false);
     }
   }, [location, navigationType, navigate]);
 
@@ -51,6 +63,11 @@ export function HomePage() {
   return (
     <div className="home">
       <title>몰루 아카이브</title>
+      {withdrawn && (
+        <p role="status" className="done home-done">
+          {WITHDRAWN_NOTICE}
+        </p>
+      )}
       {shown && (
         <div className="home-alert">
           <p role="status" className="home-alert-line">

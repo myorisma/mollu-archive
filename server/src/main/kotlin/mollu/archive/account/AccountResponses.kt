@@ -61,3 +61,9 @@ data class PasskeyResponse(
     /** Null until it is first used to sign in. */
     val lastUsedAt: Instant?,
 )
+
+/** Where the screen sends the browser to link a social account (`POST /me/identities/{provider}/link`). */
+data class LinkStartResponse(
+    /** The provider's start address with `?return=/me`, opened in the same tab. */
+    val location: String,
+)

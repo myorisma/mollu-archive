@@ -166,6 +166,35 @@
       }
     },
     "/api/v1/me" : {
+      "delete" : {
+        "operationId" : "withdraw",
+        "responses" : {
+          "204" : {
+            "description" : "The member and their data are deleted; the session ends."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`. Not logged in as a member."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `adminCannotWithdraw` (the admin's account stays), or `csrf`."
+          }
+        },
+        "tags" : [ "me-controller" ]
+      },
       "get" : {
         "operationId" : "me",
         "responses" : {
@@ -244,6 +273,131 @@
               }
             },
             "description" : "`code`: `csrf`."
+          }
+        },
+        "tags" : [ "me-controller" ]
+      }
+    },
+    "/api/v1/me/identities/{provider}" : {
+      "delete" : {
+        "operationId" : "unlink",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "provider",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "The login is unlinked. The session stays."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`. Not logged in as a member."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `csrf`."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `identityNotFound`. The member has no login of this provider."
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `lastSocialAccount`. The last social login stays (passkeys do not count)."
+          }
+        },
+        "tags" : [ "me-controller" ]
+      }
+    },
+    "/api/v1/me/identities/{provider}/link" : {
+      "post" : {
+        "operationId" : "startLink",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "provider",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LinkStartResponse"
+                }
+              }
+            },
+            "description" : "The link intent is recorded (10 minutes, one use); `location` starts it."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `providerOff`. The provider is not on (or is no provider)."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`. Not logged in as a member."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `csrf`."
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `providerAlreadyLinked`. The member has a login of this provider already."
           }
         },
         "tags" : [ "me-controller" ]
@@ -1948,6 +2102,15 @@
           }
         },
         "required" : [ "likeCount", "liked" ]
+      },
+      "LinkStartResponse" : {
+        "type" : "object",
+        "properties" : {
+          "location" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "location" ]
       },
       "MeResponse" : {
         "type" : "object",

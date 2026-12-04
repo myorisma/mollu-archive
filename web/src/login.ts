@@ -73,6 +73,24 @@ export const HOME_NOTICES: Record<HomeNotice, string> = {
   missing: '없는 주소라 홈으로 왔어요',
 };
 
+/**
+ * After leaving the service, home's completion announcement (direction.md 5.10b). It names no
+ * address, so it is no third address notice; it is shown once in the same way.
+ */
+export const WITHDRAWN_NOTICE = '탈퇴했습니다.';
+
+/** The history state that carries [WITHDRAWN_NOTICE] to home. */
+export const WITHDRAWN_STATE = { withdrawn: true } as const;
+
+/** Whether a history entry carries [WITHDRAWN_NOTICE]. */
+export function withdrawnOf(state: unknown): boolean {
+  return (
+    typeof state === 'object' &&
+    state !== null &&
+    (state as { withdrawn?: unknown }).withdrawn === true
+  );
+}
+
 /** The notice a history entry carries to home (GoHome), or null. */
 export function homeNoticeOf(state: unknown): HomeNotice | null {
   if (typeof state !== 'object' || state === null) return null;

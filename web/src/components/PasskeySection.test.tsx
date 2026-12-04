@@ -40,13 +40,13 @@ async function openMe(
     ...answers,
   });
   render(<App router={createMemoryRouter(routes, { initialEntries: ['/me'] })} />);
-  await screen.findByRole('heading', { level: 2, name: '패스키' });
+  await screen.findByRole('heading', { level: 3, name: '패스키' });
   await act(() => settle());
   return server;
 }
 
 const section = () =>
-  screen.getByRole('heading', { level: 2, name: '패스키' }).closest('section') as HTMLElement;
+  screen.getByRole('heading', { level: 3, name: '패스키' }).closest('section') as HTMLElement;
 
 /** A browser with passkeys whose `create` does [create]. */
 function passkeyBrowser(create: () => Promise<unknown>) {

@@ -2,6 +2,8 @@ package mollu.archive.security
 
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
+import mollu.archive.account.AccountSettings
+import mollu.archive.account.LinkResult
 import mollu.archive.account.PendingIdentities
 import mollu.archive.account.PendingIdentity
 import mollu.archive.account.PendingReason
@@ -42,6 +44,10 @@ import org.springframework.stereotype.Component
  * Each goes back to the page that opened the login popup ([ReturnAddress], spec 8), with the flag
  * of spec 14 item 70.
  *
+ * A session with a link intent ([LinkIntent], spec 8) is no sign-in: the provider account is
+ * attached to the member who started the link, that member's login is put back (the framework
+ * emptied it), and the browser goes to 내 정보 with the `link` flag ([linkReturn]).
+ *
  * The log gets one line with the kind only: no subject, no claim, no session or member number.
  */
 @Component
@@ -52,6 +58,8 @@ class ProviderLoginSuccessHandler(
     private val memberLogin: MemberLogin,
     private val contexts: SecurityContextRepository,
     private val sessions: SessionRepository<*>,
+    private val settings: AccountSettings,
+    private val clock: AuthClock,
 ) : AuthenticationSuccessHandler {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -64,6 +72,11 @@ class ProviderLoginSuccessHandler(
         val (provider, subject) = identityOf(authentication)
         // Read before anything changes the session: the closed case deletes it.
         val back = ReturnAddress.take(request)
+        val link = LinkIntent.take(request, clock.now())
+        if (link != null) {
+            finishLink(request, response, link, provider, subject)
+            return
+        }
         when (val login = logins.decide(provider, subject)) {
             is ProviderLogin.Member -> {
                 pendings.clear(request)
@@ -97,6 +110,37 @@ class ProviderLoginSuccessHandler(
         }
     }
 
+    /**
+     * The end of a link's round trip. The member stays who they were whatever happens (an expired
+     * intent included, direction.md 5.10b): never the provider account's member.
+     */
+    private fun finishLink(
+        request: HttpServletRequest,
+        response: HttpServletResponse,
+        link: LinkIntent,
+        provider: Provider,
+        subject: String,
+    ) {
+        val loginAt = request.getSession(false)?.getAttribute(MemberLogin.LOGIN_AT) as? Long
+        val outcome =
+            if (link.expired || link.provider != provider) {
+                null
+            } else {
+                settings.link(link.memberId, provider, subject, clock.now())
+            }
+        val result = outcome?.result ?: LinkResult.ERROR
+        val role = if (outcome != null) outcome.role else settings.roleOf(link.memberId)
+        pendings.clear(request)
+        if (role != null) {
+            memberLogin.logIn(request, response, link.memberId, role, loginAt)
+        } else {
+            // The member is gone (left in another tab): nobody is signed in.
+            notLoggedIn(request, response)
+        }
+        log.info("Link with {}: {}", provider.code, result.code)
+        response.sendRedirect(linkReturn(result, link.provider))
+    }
+
     /** The empty login, in the request and the session, and no login time of an earlier member login. */
     private fun notLoggedIn(
         request: HttpServletRequest,
@@ -127,6 +171,12 @@ class ProviderLoginSuccessHandler(
     }
 
     companion object {
+        /** 내 정보 with the one-time `link` flag (spec 8). */
+        fun linkReturn(
+            result: LinkResult,
+            provider: Provider,
+        ): String = "/me?link=${result.code}&provider=${provider.code}"
+
         /** The login's subject is empty or longer than the table takes. */
         const val INVALID_SUBJECT = "invalid_subject"
 
@@ -142,7 +192,9 @@ class ProviderLoginSuccessHandler(
  */
 @Component
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
-class ProviderLoginFailureHandler : AuthenticationFailureHandler {
+class ProviderLoginFailureHandler(
+    private val clock: AuthClock,
+) : AuthenticationFailureHandler {
     private val log = LoggerFactory.getLogger(javaClass)
 
     override fun onAuthenticationFailure(
@@ -152,9 +204,19 @@ class ProviderLoginFailureHandler : AuthenticationFailureHandler {
     ) {
         val code = codeOf(exception)
         log.warn("Login failed: {}", code)
+        val back = ReturnAddress.take(request)
+        // A link that failed: the member's login was never touched (the framework changes the
+        // session only on success), so only the flag goes back, to 내 정보 (spec 8).
+        val link = LinkIntent.take(request, clock.now())
+        if (link != null) {
+            val result = if (code == ACCESS_DENIED) LinkResult.CANCELLED else LinkResult.ERROR
+            log.info("Link with {}: {}", link.provider.code, result.code)
+            response.sendRedirect(ProviderLoginSuccessHandler.linkReturn(result, link.provider))
+            return
+        }
         // Back to the page that opened the popup, which says why in one line (spec 14 item 70).
         val flag = if (code == ACCESS_DENIED) LoginFlag.CANCELLED else LoginFlag.ERROR
-        response.sendRedirect(ReturnAddress.withFlag(ReturnAddress.take(request), flag))
+        response.sendRedirect(ReturnAddress.withFlag(back, flag))
     }
 
     companion object {

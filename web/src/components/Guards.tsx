@@ -1,7 +1,13 @@
 import { useRef } from 'react';
 import { Navigate, useLocation } from 'react-router';
 import { type Account, useAccount, viewerOf } from '../account';
-import { type HomeNotice, type HomeNoticeState, noticeBack, readLoginFlag } from '../login';
+import {
+  type HomeNotice,
+  type HomeNoticeState,
+  noticeBack,
+  readLoginFlag,
+  WITHDRAWN_STATE,
+} from '../login';
 import { type ComingSoon, reaches } from '../siteNav';
 import { useArrivalFocus } from '../useArrivalFocus';
 import { useGameButton } from './GameButton';
@@ -55,6 +61,8 @@ type Visitor = Extract<Account, { status: 'visitor' }>;
  * on it alike. One who just logged out here goes home with no notice.
  */
 export function VisitorGuide({ account }: { account: Visitor }) {
+  // One who just left the service: home with "탈퇴했습니다." instead (direction.md 5.10b).
+  if (account.withdrawn) return <Navigate to="/" replace state={WITHDRAWN_STATE} />;
   return <GoHome notice={account.loggedOut ? undefined : 'login'} />;
 }
 
@@ -88,7 +96,7 @@ export function ComingSoonRoute({ screen }: { screen: ComingSoon }) {
   const viewer = viewerOf(account);
   if (!reaches(viewer, screen.audience)) {
     if (viewer === 'loading') return <p role="status">불러오는 중입니다.</p>;
-    if (account.status === 'visitor' && account.loggedOut) return <GoHome />;
+    if (account.status === 'visitor' && (account.loggedOut || account.withdrawn)) return <GoHome />;
     if (screen.audience === 'admin') return <GoHome notice="missing" />;
     return <GoHome notice="login" />;
   }
