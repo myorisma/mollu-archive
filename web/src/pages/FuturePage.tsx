@@ -299,17 +299,18 @@ function NameLine({ item }: { item: ForecastItem }) {
 }
 
 /**
- * An event row's pictures (direction.md 5.14 "Pictures", spec 11.1): the in-game banner, whole in a
- * box of its ratio, and the round picture on its lower left corner. A missing or failed picture
- * falls back to CSS alone: a sky-to-fog card with the event's name in the banner's place, a sky
- * circle in the round one. Both pictures are alt=""; the name under them says what they show.
+ * An event row's pictures (direction.md 5.14 "Pictures", spec 11.1). With a banner, the in-game
+ * banner alone, whole in a box of its ratio; the round picture is not drawn over it. With no banner
+ * (missing or failed), a sky-to-fog card with the event's name in the banner's place, with the round
+ * picture inside it on its left when there is one; with neither picture, the card alone. The
+ * pictures are alt=""; the name under them says what they show.
  */
 function EventPictures({ event }: { event: NonNullable<ForecastItem['event']> }) {
   const banner = useFace(event.bannerUrl);
-  const round = useFace(event.enterUrl);
-  return (
-    <div className="future-art">
-      {banner.src !== null ? (
+  const round = useFace(banner.src === null ? event.enterUrl : null);
+  if (banner.src !== null) {
+    return (
+      <div className="future-art">
         <img
           className="future-banner"
           src={banner.src}
@@ -317,16 +318,28 @@ function EventPictures({ event }: { event: NonNullable<ForecastItem['event']> })
           loading="lazy"
           onError={banner.fail}
         />
-      ) : (
-        <span className="future-banner-fallback" aria-hidden="true">
-          <span>{eventTitle(event)}</span>
-        </span>
-      )}
-      {round.src !== null ? (
-        <img className="future-round" src={round.src} alt="" loading="lazy" onError={round.fail} />
-      ) : (
-        <span className="future-round-fallback" aria-hidden="true" />
-      )}
+      </div>
+    );
+  }
+  return (
+    <div className="future-art">
+      <span
+        className={
+          round.src !== null ? 'future-banner-fallback has-round' : 'future-banner-fallback'
+        }
+        aria-hidden="true"
+      >
+        {round.src !== null ? (
+          <img
+            className="future-round"
+            src={round.src}
+            alt=""
+            loading="lazy"
+            onError={round.fail}
+          />
+        ) : null}
+        <span>{eventTitle(event)}</span>
+      </span>
     </div>
   );
 }

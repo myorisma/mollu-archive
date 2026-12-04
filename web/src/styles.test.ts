@@ -524,13 +524,11 @@ describe('the 시작 스킬 band on a phone (direction.md 27)', () => {
 
 describe('the rounding (direction.md 4.1)', () => {
   // Buttons and chips are round rects, never pills. Only marks and dots may be fully round.
-  // The 미래시's round event picture fallback and the portrait's drawn head and shoulders are
-  // marks too (direction.md 5.14, 5.15).
+  // The portrait's drawn head and shoulders are marks too (direction.md 5.15).
   const MARKS = [
     '.skill-symbol',
     '.copy-warning-mark',
     '.visibility-dot',
-    '.future-round-fallback',
     '.portrait-shape::before',
     '.portrait-shape > span',
   ];

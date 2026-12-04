@@ -144,6 +144,34 @@ test('at 1280 a row is the 8rem date cell, the content and the state tag at its 
   }
   await expect(arts.nth(1).locator('.future-banner-fallback')).toBeVisible();
 
+  // A banner is drawn alone: no round picture over it, and the kind tag right under its box.
+  await expect(arts.nth(0).locator('.future-banner')).toBeVisible();
+  await expect(arts.nth(0).locator('.future-round')).toHaveCount(0);
+  const bannerBox = await arts.nth(0).boundingBox();
+  const bannerTag = await arts
+    .nth(0)
+    .locator('xpath=following-sibling::*[1]')
+    .locator('.tag')
+    .first()
+    .boundingBox();
+  if (!bannerBox || !bannerTag) throw new Error('the banner row is not drawn');
+  const gap = bannerTag.y - (bannerBox.y + bannerBox.height);
+  expect(gap).toBeGreaterThanOrEqual(0);
+  expect(gap).toBeLessThanOrEqual(8);
+  // Neither picture: the card alone, nothing else in the box.
+  await expect(arts.nth(1).locator('> *')).toHaveCount(1);
+  await expect(arts.nth(1).locator('.future-round')).toHaveCount(0);
+  // No banner, a round picture: the round picture inside the card, at its left.
+  const card = arts.nth(2).locator('.future-banner-fallback.has-round');
+  const cardBox = await card.boundingBox();
+  const roundBox = await card.locator('.future-round').boundingBox();
+  const nameBox = await card.locator('> span').boundingBox();
+  if (!cardBox || !roundBox || !nameBox) throw new Error('the card is not drawn');
+  expect(roundBox.x).toBeGreaterThanOrEqual(cardBox.x);
+  expect(roundBox.y).toBeGreaterThanOrEqual(cardBox.y - 0.5);
+  expect(roundBox.y + roundBox.height).toBeLessThanOrEqual(cardBox.y + cardBox.height + 0.5);
+  expect(nameBox.x).toBeGreaterThanOrEqual(roundBox.x + roundBox.width);
+
   // The portraits are 6rem.
   const portrait = await page.locator('.portrait').first().boundingBox();
   expect(Math.round(portrait?.width ?? 0)).toBe(96);
