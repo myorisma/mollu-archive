@@ -8775,3 +8775,167 @@ li[data-dnd-dragging] > .drag-handle {
     border-color: CanvasText;
   }
 }
+
+/*
+ * The confirmed schedule admin screen (/admin/schedule; plan 2026-11-29-future-schedule, section
+ * 5). A tool for the admin: the site's fields, buttons and notices, a plain table that reads in
+ * order, and tags as round rects (direction.md 4.1), the state tag of the 미래시 screen (5.14):
+ * solid for a Korean notice (확정), dashed for a Japanese one (the basis of a forecast).
+ */
+.admin-schedule {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.admin-section {
+  display: grid;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 2px dotted var(--line);
+}
+
+.admin-schedule .admin-section h2 {
+  margin: 0;
+}
+
+.admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  margin: 0;
+}
+
+.field textarea.schedule-draft {
+  max-width: none;
+  min-height: 14rem;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: var(--size-xs);
+  white-space: pre;
+  overflow-wrap: normal;
+}
+
+.admin-schedule .schedule-problem p {
+  margin: 0;
+}
+
+.schedule-problem ul {
+  margin: var(--space-2) 0 0;
+  padding-inline-start: 1.25rem;
+}
+
+/* Only the table scrolls sideways where the column is too narrow for it. */
+.schedule-table-wrap {
+  overflow-x: auto;
+}
+
+.schedule-table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--text);
+  font-size: var(--size-xs);
+  line-height: 1.5;
+}
+
+/* The caption stays a table caption (above the header row); the line inside it is the flex box. */
+.schedule-table caption {
+  padding-bottom: var(--space-2);
+  text-align: start;
+}
+
+.schedule-caption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  align-items: center;
+}
+
+.schedule-caption-title {
+  color: var(--ink);
+  font-size: var(--size-sm);
+  font-weight: 700;
+}
+
+.schedule-source {
+  overflow-wrap: anywhere;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.admin-schedule .schedule-table th,
+.admin-schedule .schedule-table td {
+  padding: 6px;
+  border-bottom: 1px solid var(--line);
+  text-align: start;
+  vertical-align: top;
+}
+
+.admin-schedule .schedule-table thead th {
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+/* The period and the kind stay on their lines on a wide screen. */
+.admin-schedule .schedule-table td:nth-child(-n + 2) {
+  min-width: 7rem;
+}
+
+.schedule-tag {
+  padding: 2px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.schedule-tag.is-jp {
+  border-style: dashed;
+  color: var(--ink-muted);
+}
+
+.schedule-notice {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.schedule-notice + .schedule-notice {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+
+.schedule-empty {
+  margin: 0;
+  padding: var(--space-4);
+  border: 2px dotted var(--line-strong);
+  border-radius: var(--radius-m);
+  color: var(--ink-muted);
+}
+
+.baseline-first {
+  margin: 0;
+  font-weight: 700;
+}
+
+.baseline-list {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.baseline-row {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.baseline-row .field input {
+  max-width: 12rem;
+}
+
+.baseline-ignored {
+  color: var(--error);
+  font-weight: 700;
+}

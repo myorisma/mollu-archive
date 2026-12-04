@@ -11,6 +11,8 @@ import mollu.archive.schedule.ForecastGroup
 import mollu.archive.schedule.ForecastState
 import mollu.archive.schedule.PickupRunType
 import mollu.archive.schedule.ScheduleKind
+import mollu.archive.schedule.ScheduleReason
+import mollu.archive.schedule.ScheduleRegion
 import mollu.archive.tactic.GradeMatch
 import mollu.archive.tactic.TacticReason
 import mollu.archive.tactic.TacticSort
@@ -409,15 +411,18 @@ class BaseDataApiTest : BaseDataDbTest() {
                 listOf(GimmickCategory.entries.map { it.code }) +
                 // The EX step tags' badges and mode states (spec 6.2 "EX 단계 태그").
                 listOf(ExTagMark.entries, ExTagModeState.entries).map { entries -> entries.map { it.code } } +
-                // The 미래시 codes (spec 8 `GET /forecast`).
+                // The 미래시 codes (spec 8 `GET /forecast`) and the confirmed schedule admin API's
+                // (plan 2026-11-29-future-schedule, section 5).
                 listOf(
                     ForecastGroup.entries,
                     ForecastState.entries,
                     ScheduleKind.entries,
+                    ScheduleRegion.entries,
                     EventRunType.entries,
                     PickupRunType.entries,
                     DungeonType.entries,
-                ).map { entries -> entries.map { it.code } }
+                ).map { entries -> entries.map { it.code } } +
+                listOf(ScheduleReason.entries.map { it.code })
         val enums = enums(document)
         assertTrue(enums.isNotEmpty())
         enums.forEach { assertTrue(it.filterNotNull() in codeLists, "not a list of codes: $it") }

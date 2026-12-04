@@ -30,6 +30,9 @@ const CODES: Record<ErrorCode, true> = {
   providerOff: true,
   adminCannotWithdraw: true,
   adminIdentity: true,
+  scheduleRejected: true,
+  baselinesRejected: true,
+  scheduleNoticeNotFound: true,
 };
 const codes = Object.keys(CODES) as ErrorCode[];
 

@@ -10,10 +10,11 @@ import {
 import { RouterProvider } from 'react-router/dom';
 import { AccountProvider } from './account';
 import { IconsProvider } from './components/GameIcons';
-import { ComingSoonRoute, GoHome } from './components/Guards';
+import { AdminRoute, ComingSoonRoute, GoHome } from './components/Guards';
 import { LoginPopupProvider } from './components/LoginPopup';
 import { SiteLayout } from './components/SiteLayout';
 import { tidyPath } from './navigation';
+import { AdminSchedulePage } from './pages/AdminSchedulePage';
 import { EditorPage } from './pages/EditorPage';
 import { FuturePage } from './pages/FuturePage';
 import { HomePage } from './pages/HomePage';
@@ -108,6 +109,15 @@ export const routes: RouteObject[] = [
       { path: 'tactics/new', caseSensitive: true, element: <NewTacticPage /> },
       { path: 'tactics/:publicId', caseSensitive: true, element: <TacticRoute /> },
       { path: 'tactics/:publicId/edit', caseSensitive: true, element: <EditorRoute /> },
+      {
+        path: 'admin/schedule',
+        caseSensitive: true,
+        element: (
+          <AdminRoute>
+            <AdminSchedulePage />
+          </AdminRoute>
+        ),
+      },
       ...comingSoonScreens().map((screen) => ({
         path: screen.item.href.slice(1),
         caseSensitive: true,
