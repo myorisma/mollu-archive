@@ -2,6 +2,7 @@ package mollu.archive
 
 import org.junit.jupiter.api.Test
 import java.sql.Connection
+import java.time.Duration
 import java.time.LocalDateTime
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -41,12 +42,29 @@ class TestDatabaseTest {
                     assertFalse(name in TestDatabase.dropDeadSchemas(cleanup, LocalDateTime.now()))
                     assertEquals(listOf(name), schemaNamed(cleanup, name))
                 }
-                // The owner's connection is closed, as when its JVM is killed.
-                assertTrue(name in TestDatabase.dropDeadSchemas(cleanup, LocalDateTime.now()))
+                // The owner's connection is closed, as when its JVM is killed. The server lets go of
+                // a session lock only when that backend has finished exiting, a moment after the
+                // client closes, so a run may need to try again; a real run would just leave it to
+                // the next run.
+                assertTrue(dropsWithin(cleanup, name, Duration.ofSeconds(5)))
                 assertEquals(emptyList(), schemaNamed(cleanup, name))
             } finally {
                 cleanup.createStatement().use { it.execute("drop schema if exists \"$name\" cascade") }
             }
+        }
+    }
+
+    /** Runs [TestDatabase.dropDeadSchemas] until it drops [name], for at most [limit]. */
+    private fun dropsWithin(
+        connection: Connection,
+        name: String,
+        limit: Duration,
+    ): Boolean {
+        val deadline = System.nanoTime() + limit.toNanos()
+        while (true) {
+            if (name in TestDatabase.dropDeadSchemas(connection, LocalDateTime.now())) return true
+            if (System.nanoTime() >= deadline) return false
+            Thread.sleep(50)
         }
     }
 
