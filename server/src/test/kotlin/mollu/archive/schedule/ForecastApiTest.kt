@@ -37,7 +37,7 @@ class ForecastApiTest {
     fun data() {
         dsl.execute(
             "truncate table game_events, schedule_observations, schedule_entries, forecast_baselines, " +
-                "event_pictures, import_runs, operation_flags, students restart identity cascade",
+                "event_pictures, import_runs, operation_flags, students, jp_only_time_attacks restart identity cascade",
         )
         // Japan 08-01 → Korea 11-10: 101 days.
         event(844, "first", "2026-08-01T11:00", "2026-11-10T11:00", "테스트 이벤트")
@@ -144,6 +144,39 @@ class ForecastApiTest {
         assertEquals("/images/events/banner/844-0123456789ab.png", rerun.event!!.bannerUrl)
         // Only event 845's forecast is left beside it: no second rerun row and no rerun forecast.
         assertEquals(listOf(845), events.filter { it !== rerun }.map { it.event!!.eventId })
+    }
+
+    @Test
+    fun `an event ID outside 10001 to 19999 is kept as it is`() {
+        entry("event", """{"eventId": 60000, "runType": "first"}""")
+        entry("event", """{"eventId": 20000, "runType": "rerun"}""")
+
+        val confirmed = forecasts.forecast(now).items.filter { it.state == ForecastState.CONFIRMED }
+
+        assertEquals(
+            listOf(60000 to EventRunType.FIRST, 20000 to EventRunType.RERUN).sortedBy { it.first },
+            confirmed.map { it.event!!.eventId!! to it.event.runType }.sortedBy { it.first },
+        )
+        assertEquals(listOf(null, null), confirmed.map { it.event!!.bannerUrl })
+    }
+
+    @Test
+    fun `a stored Japan-only time attack is undated, without a Japan date, before the students`() {
+        dsl.execute(
+            "insert into jp_only_time_attacks (time_attack_id, details, created_at, updated_at) " +
+                "values (7, cast(? as jsonb), now(), now())",
+            """{"timeAttackId": 7, "dungeonType": "escort", "terrain": "indoor", "armorTypes": ["heavy"]}""",
+        )
+
+        val undated = forecasts.forecast(now).items.filter { it.group == ForecastGroup.UNDATED }
+
+        val drill = undated.single { it.kind == ScheduleKind.TIME_ATTACK }
+        assertEquals(ForecastState.FORECAST, drill.state)
+        assertNull(drill.startsAt)
+        assertNull(drill.jpStartsAt)
+        assertEquals(7, drill.timeAttack!!.timeAttackId)
+        assertEquals(DungeonType.ESCORT, drill.timeAttack.dungeonType)
+        assertEquals(ScheduleKind.PICKUP, undated.last().kind, "the Japan-only students' row stays last")
     }
 
     @Test

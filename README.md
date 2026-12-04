@@ -77,6 +77,7 @@ Gradle is not installed separately: `server\gradlew.bat` fetches it.
 | `mollu import [source]` | Imports students, bosses and seasons from SchaleDB into the development database |
 | `mollu student-icons [all\|source]` | Copies student icons into the local asset store (`storage/assets/`, ignored by Git). Run after `mollu import` |
 | `mollu boss-art <insane\|lobby-bg> <source> [store]` | Uploads the My tactics card's boss pictures (the Insane illustrations, or the lobby backgrounds by terrain) from a local folder (`file:<folder>`) into the local asset store and records them in the development database. Run after `mollu import`. With `s3://<bucket>/` as the store it only uploads, and the server records them; `mollu boss-art-fill <insane\|lobby-bg>` records them again |
+| `mollu event-pictures <banner\|enter> <folder> [store]` | Uploads the 미래시 event pictures (the event banners, or the round event pictures) from a local folder (`<event ID>.png` each) into the local asset store and records them in the development database. With `s3://<bucket>/` as the store it only uploads, and the server records them; `mollu event-pictures-fill <banner\|enter>` records them again |
 
 Web packages are installed with `npm ci`, and new ones are added with an exact version.
 

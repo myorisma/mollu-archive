@@ -195,13 +195,76 @@ class SchaleDbScheduleParserTest {
 
         val noLists = parse(SchaleDbFixtures.files().copy(raids = withoutRaidLists()))
         assertEquals(
-            listOf("multi_floor_raid/jp", "time_attack/global", "multi_floor_raid/global"),
+            listOf("multi_floor_raid/jp", "time_attack/global", "multi_floor_raid/global", "time_attack/jp_only"),
             noLists.problems.map { it.source },
         )
+        assertNull(noLists.jpOnlyTimeAttacks)
 
         val none = parse(config { it.replace(Regex(""""CurrentRaid": \[[^\]]*]"""), """"CurrentRaid": []""") })
         assertEquals(emptyList(), none.problems)
         assertEquals(emptyList(), none.openRaids)
+    }
+
+    @Test
+    fun `the time attacks made public only in Japan are listed`() {
+        // Id 1 is out in all three regions; Id 2 only in Japan.
+        assertEquals(
+            listOf(TimeAttackDetails(2, DungeonType.ESCORT, Terrain.INDOOR, listOf(ArmorType.HEAVY))),
+            parse().jpOnlyTimeAttacks,
+        )
+
+        val released =
+            parse(
+                raids {
+                    it.replace(
+                        """"Id": 2, "IsReleased": [true, false, false]""",
+                        """"Id": 2, "IsReleased": [true, true, false]""",
+                    )
+                },
+            )
+        assertEquals(emptyList(), released.problems)
+        assertEquals(emptyList(), released.jpOnlyTimeAttacks, "out on Global: not Japan-only")
+    }
+
+    @Test
+    fun `one unreadable time attack makes the Japan-only list a problem, and the rest is read`() {
+        val first = """"Id": 1, "IsReleased": [true, true, true], "DungeonType""""
+        val second = """"Id": 2, "IsReleased": [true, false, false]"""
+        val cases =
+            listOf(
+                Triple(
+                    first,
+                    """"Id": 1, "IsReleased": [true, "yes", true], "DungeonType"""",
+                    "[0]: IsReleased[1] is not",
+                ),
+                Triple(
+                    first,
+                    """"Id": 1, "IsReleased": [true], "DungeonType"""",
+                    "[0]: IsReleased[1] is not true or false",
+                ),
+                Triple(first, """"Id": 1, "Gone": [true, true, true], "DungeonType"""", "[0]: IsReleased is missing"),
+                Triple(second, """"Id": 1, "IsReleased": [true, false, false]""", "[1]: Id 1 is given twice"),
+            )
+        for ((from, replacement, message) in cases) {
+            val schedule = parse(raids { it.replace(from, replacement) })
+
+            assertNull(schedule.jpOnlyTimeAttacks, replacement)
+            assertEquals(listOf("time_attack/jp_only"), schedule.problems.map { it.source }, replacement)
+            assertTrue(message in schedule.problems.single().message, schedule.problems.single().message)
+            assertNotNull(schedule.events, "the events are still read")
+            assertEquals(3, schedule.openRaids.size, "the open raids are still read")
+        }
+
+        val badFacts = parse(raids { it.replace(""""DungeonType": "Escort"""", """"DungeonType": "Racing"""") })
+        assertNull(badFacts.jpOnlyTimeAttacks)
+        assertTrue("TimeAttack 2: unknown DungeonType" in badFacts.problems.single().message)
+    }
+
+    private fun raids(change: (String) -> String): SchaleDbFiles {
+        val text = String(SchaleDbFixtures.read("raids.min.json"))
+        val changed = change(text)
+        check(changed != text) { "the raids fixture changed" }
+        return SchaleDbFixtures.files().copy(raids = changed.toByteArray())
     }
 
     /** The fixture raids without the TimeAttack and MultiFloorRaid lists. */

@@ -1,0 +1,45 @@
+# Managed by infra/server/install.sh. Records the event banners of the future schedule (events/banner/,
+# spec 6.2 event_pictures, 11.1) in event_pictures. It downloads nothing: a person uploads the PNG
+# files from a local folder first (mollu event-pictures banner <folder> s3://<bucket>/, the private
+# operations guide), and this unit lists events/banner/ in the asset bucket, checks each object and
+# writes the event's banner row. It needs no other row, so it may run before or after mollu-import.
+# Not enabled and no timer: a person starts it after the upload.
+#
+# Installed to /usr/local/lib/systemd/system/ like the copy units, so that a takedown can mask it.
+#
+# Exit codes: 0 done (an event without a picture is left as it is), 2 some picture was wrong (two
+# objects for one event, an event not in the code, not a PNG, the key or the SHA-256 does not match
+# the content), 1 the run failed (taken down, the store cannot be read).
+[Unit]
+Description=mollu-archive event banner fill
+After=network-online.target postgresql.service
+Wants=network-online.target postgresql.service
+
+[Service]
+Type=oneshot
+# Its own user: the web user (mollu) cannot ptrace this JVM or read its /proc, where the instance
+# role's credentials are. The primary group mollu gives the log folder its group, which the
+# CloudWatch agent reads through.
+User=mollu-copy
+Group=mollu
+WorkingDirectory=/opt/mollu
+# MOLLU_ASSETS_STORE (s3://<bucket>/) and MOLLU_ASSETS_BASEURL come from Parameter Store through
+# install.sh, so the web and the fill always agree on them.
+EnvironmentFile=/etc/mollu/mollu.env
+# Runs next to the server (heap 384 MB), so the heap is smaller; the pool is two connections.
+Environment="JAVA_OPTS=-Xms64m -Xmx256m -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError"
+# /var/log/mollu is the web user's (mollu:mollu 750), so this unit gets its own folder:
+# /var/log/mollu-copy, mollu-copy:mollu 750. systemd makes it and keeps it writable under
+# ProtectSystem=strict.
+LogsDirectory=mollu-copy
+LogsDirectoryMode=0750
+Environment=LOGGING_FILE_NAME=/var/log/mollu-copy/event-banners.log
+ExecStart=/usr/bin/java $JAVA_OPTS -jar /opt/mollu/current.jar fill-event-banners
+# A list and one read per event picture (about 60) of the bucket.
+TimeoutStartSec=5min
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+# No IPAddressDeny for the instance metadata address: like the copy units, it reads the asset bucket
+# with the instance role. Nothing is written to the disk but the log.

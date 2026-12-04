@@ -52,7 +52,7 @@ $batchSize = 1000
 # The asset prefixes the CDN serves, in step with local.asset_served_prefixes (assets.tf), which is
 # also ASSETS_SERVED_PREFIXES in Parameter Store (what the instance mirrors and serves). Under any
 # other prefix every key already answers 404.
-$servedPrefixes = @("students/icon/", "ui/terrain/", "ui/type/", "ui/class/", "ui/sprite/", "bosses/banner/", "bosses/banner-insane/", "bosses/lobby-bg/")
+$servedPrefixes = @("students/icon/", "students/collection/", "ui/terrain/", "ui/type/", "ui/class/", "ui/sprite/", "bosses/banner/", "bosses/banner-insane/", "bosses/lobby-bg/", "events/banner/", "events/enter/")
 
 function Invoke-Native([string]$Exe, [string[]]$Arguments) {
     $output = & $Exe @Arguments
@@ -134,8 +134,8 @@ if ($Prefix) { $scope = $Prefix } else { $scope = "(every asset but $keptPrefix)
 $found = Get-Versions
 $keys = @($found.Versions + $found.Markers | ForEach-Object { $_.Key } | Sort-Object -CaseSensitive -Unique)
 # Keys the CDN may have served come first, for the examples and the 404 check at the end: those
-# under a served prefix ($servedPrefixes). The sort above would otherwise put students/collection/
-# before students/icon/, and _ names first. A name that starts with _ is a write probe
+# under a served prefix ($servedPrefixes). The sort above would otherwise mix in keys under a
+# prefix that is only kept (students/portrait/), and put _ names first. A name that starts with _ is a write probe
 # (S3AssetStore.checkWritable: <prefix>_probe-<hex>), left only as an old version and never served.
 # A 404 for a key the CDN never served proves nothing.
 $servedKeys = @($keys | Where-Object {

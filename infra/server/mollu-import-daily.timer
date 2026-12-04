@@ -1,0 +1,20 @@
+# Managed by infra/server/install.sh. Starts mollu-import-daily.service every day at 06:00 Korean
+# time, up to 20 minutes later at random.
+#
+# Why 06:00 KST: new pickups, Joint Firing Drills and multi floor raids open with the Japan and
+# Global maintenances around midday Korean time, and SchaleDB follows some hours later (how long is
+# not measured).
+# Running in the early morning leaves the most time after those updates, keeps clear of the
+# 04:00 backup, and runs before the day's visitors. Every kind the run records stays open for days,
+# so one run a day sees each of them. The random delay keeps us off the exact hour on SchaleDB.
+# Persistent: a run missed while the instance was stopped runs once when it starts again.
+[Unit]
+Description=Daily mollu-archive base data import
+
+[Timer]
+OnCalendar=*-*-* 06:00:00 Asia/Seoul
+RandomizedDelaySec=20min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

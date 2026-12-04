@@ -60,8 +60,22 @@ object AssetPrefixes {
     const val BOSS_LOBBY_BG = "bosses/lobby-bg/"
 
     /**
+     * The 미래시 event banners (spec 6.2 `event_pictures`, 11.1), one per SchaleDB event ID. PNG.
+     * Written only by the upload a person runs ([EventPictureUpload]); the server role may only read
+     * and list it.
+     */
+    const val EVENT_BANNER = "events/banner/"
+
+    /**
+     * The 미래시 round event pictures (spec 6.2 `event_pictures`, 11.1), one per SchaleDB event ID.
+     * PNG. Written only by the upload a person runs ([EventPictureUpload]); the server role may only
+     * read and list it.
+     */
+    const val EVENT_ENTER = "events/enter/"
+
+    /**
      * Allowed types per prefix: the student pictures are WebP, the UI pictures (step 11d) and
-     * the boss pictures (step 11e, spec 11.1) PNG. Only images that cannot run code: no HTML, no SVG. Revisit this list together with the
+     * the boss pictures (step 11e, spec 11.1) and the 미래시 event pictures PNG. Only images that cannot run code: no HTML, no SVG. Revisit this list together with the
      * CDN's Content-Security-Policy before adding a type such as SVG.
      */
     val contentTypes: Map<String, Set<String>> =
@@ -76,6 +90,8 @@ object AssetPrefixes {
             BOSS_BANNER to setOf("image/png"),
             BOSS_INSANE to setOf("image/png"),
             BOSS_LOBBY_BG to setOf("image/png"),
+            EVENT_BANNER to setOf("image/png"),
+            EVENT_ENTER to setOf("image/png"),
         )
 
     /** The writable prefix [key] falls under, or null. */
