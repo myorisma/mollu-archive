@@ -35,7 +35,7 @@ test('the references page names the data source and links the font license', asy
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('참고 자료');
   const main = page.getByRole('main');
   await expect(
-    main.getByText('학생·보스·시즌 정보와 학생 아이콘, 지형·타입 아이콘: SchaleDB'),
+    main.getByText('학생·보스·시즌·일정 정보와 학생 아이콘, 지형·타입 아이콘: SchaleDB'),
   ).toBeVisible();
   await expect(main.getByRole('link', { name: 'SchaleDB' })).toHaveAttribute(
     'href',

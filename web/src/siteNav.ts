@@ -54,7 +54,6 @@ export const SITE_NAV: readonly SiteNavGroup[] = [
         label: '미래시',
         // A calendar page.
         icon: 'M3.5 5h13v11.5h-13z M3.5 8.5h13 M7 3v4 M13 3v4 M7 12h2 M11 12h2',
-        comingSoon: true,
       },
       {
         href: '/raids',

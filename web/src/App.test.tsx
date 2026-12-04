@@ -79,7 +79,7 @@ describe('App', () => {
     const source = screen.getByRole('link', { name: 'SchaleDB' });
     expect(source.getAttribute('href')).toBe('https://schaledb.com/');
     expect(source.closest('li')?.textContent).toBe(
-      '학생·보스·시즌 정보와 학생 아이콘, 지형·타입 아이콘: SchaleDB',
+      '학생·보스·시즌·일정 정보와 학생 아이콘, 지형·타입 아이콘: SchaleDB',
     );
     // On the references page, no longer in the footer.
     expect(screen.getByRole('main').contains(source)).toBe(true);
@@ -233,7 +233,6 @@ describe('the 준비 중 pages and the guards (spec 7)', () => {
   const LOGIN = '로그인하면 볼 수 있는 페이지예요';
 
   it.each([
-    ['/future', '미래시'],
     ['/students', '학생부'],
     ['/stories/main', '메인 스토리'],
     ['/stories/events', '이벤트 스토리'],

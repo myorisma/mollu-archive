@@ -15,6 +15,7 @@ import { LoginPopupProvider } from './components/LoginPopup';
 import { SiteLayout } from './components/SiteLayout';
 import { tidyPath } from './navigation';
 import { EditorPage } from './pages/EditorPage';
+import { FuturePage } from './pages/FuturePage';
 import { HomePage } from './pages/HomePage';
 import { MePage } from './pages/MePage';
 import { MyTacticsPage } from './pages/MyTacticsPage';
@@ -97,6 +98,7 @@ export const routes: RouteObject[] = [
     element: <Layout />,
     children: [
       { index: true, element: <HomePage /> },
+      { path: 'future', caseSensitive: true, element: <FuturePage /> },
       { path: 'me', caseSensitive: true, element: <MePage /> },
       { path: 'me/tactics', caseSensitive: true, element: <MyTacticsPage /> },
       { path: 'terms', caseSensitive: true, element: <TermsPage /> },
