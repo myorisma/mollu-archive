@@ -6,9 +6,9 @@
 # as root through SSM Run Command. The bundle holds mollu-archive.jar and this folder.
 #
 # Steps: packages, users and folders, settings from Parameter Store, PostgreSQL, Caddy, the
-# systemd units (with the backup timer and the one-shot import and picture copies), the asset
-# mirror (only while the instance serves the assets), the CloudWatch agent, then the new JAR. If
-# the new JAR does not answer the health check, the previous JAR is put back.
+# systemd units (with the backup timer, the daily import timer and the one-shot import and picture
+# copies), the asset mirror (only while the instance serves the assets), the CloudWatch agent, then
+# the new JAR. If the new JAR does not answer the health check, the previous JAR is put back.
 set -euo pipefail
 # Without this, a failure inside "$(...)" would not stop the script.
 shopt -s inherit_errexit
@@ -371,6 +371,22 @@ for unit in "${copy_units[@]}"; do
     log "$unit is masked (an asset takedown); leaving it so"
   fi
 done
+# The daily automatic import (mollu-import-daily.timer and .service; the future schedule plan, Q7).
+# Also in /usr/local/lib/systemd/system/: stopping the daily runs (for example when SchaleDB asks us
+# to stop) masks the timer, and a masked timer stays masked and off here. Otherwise it is enabled
+# and started; enabling it the first time runs nothing until 06:00.
+daily_import_changed=""
+for unit in mollu-import-daily.service mollu-import-daily.timer; do
+  daily_import_changed+="$(write_if_changed "/usr/local/lib/systemd/system/$unit" 644 root:root < "$HERE/$unit")"
+done
+if [ -n "$daily_import_changed" ]; then systemctl daemon-reload; fi
+if [ "$(systemctl is-enabled mollu-import-daily.timer 2> /dev/null || true)" = "masked" ]; then
+  log "mollu-import-daily.timer is masked (the daily import is stopped); leaving it so"
+else
+  systemctl enable --now mollu-import-daily.timer
+  # A changed schedule takes effect from the next start of the timer.
+  if [ -n "$daily_import_changed" ]; then systemctl restart mollu-import-daily.timer; fi
+fi
 systemctl enable --now caddy mollu-backup.timer
 # A new binary or unit needs a restart; a new Caddyfile only a reload.
 if [ -n "$caddy_installed" ] || [ -n "$units_changed" ]; then

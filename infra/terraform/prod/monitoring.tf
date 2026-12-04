@@ -36,6 +36,22 @@ resource "aws_cloudwatch_log_metric_filter" "errors" {
   }
 }
 
+# One data point per import run that applied data (exit 0 or 2): the summary line
+# "Base data import succeeded (run ..., exit code ...)" in the import log (stream <instance_id>/import).
+# A manual mollu-import run counts too. No default value: hours without the line have no data,
+# which the alarm below treats as breaching. The server test that pins the line is
+# ScheduleImportTest ("the success line the no-success alarm counts").
+resource "aws_cloudwatch_log_metric_filter" "import_succeeded" {
+  name           = "${local.name}-import-succeeded"
+  log_group_name = aws_cloudwatch_log_group.app.name
+  pattern        = "\"Base data import succeeded\""
+  metric_transformation {
+    name      = "ImportSucceeded"
+    namespace = "Mollu"
+    value     = "1"
+  }
+}
+
 locals {
   alarm_actions = [aws_sns_topic.alerts.arn]
   instance_dim  = { InstanceId = aws_instance.app.id }
@@ -43,7 +59,7 @@ locals {
 
 resource "aws_cloudwatch_metric_alarm" "app_errors" {
   alarm_name          = "${local.name}-app-errors"
-  alarm_description   = "ERROR lines in the app or backup log. Look in log group /mollu/prod/app."
+  alarm_description   = "ERROR lines in the app, import or backup log. Look in log group /mollu/prod/app."
   namespace           = "Mollu"
   metric_name         = "AppErrors"
   statistic           = "Sum"
@@ -52,6 +68,27 @@ resource "aws_cloudwatch_metric_alarm" "app_errors" {
   threshold           = 1
   comparison_operator = "GreaterThanOrEqualToThreshold"
   treat_missing_data  = "notBreaching"
+  alarm_actions       = local.alarm_actions
+}
+
+# The daily import (mollu-import-daily.timer, 06:00 KST) has not succeeded for 60 hours: ten
+# six-hour periods in a row without a success line. That is two missed daily runs, and the alarm
+# fires about 12 hours after the second, so a late run never races it. It also catches a timer that
+# does not run and a run that ends without an ERROR line (future schedule plan, Q10). Missing data
+# is breaching, so right after the apply that creates it the alarm fires once until the first
+# success; start mollu-import-daily once after that apply (the private operations guide).
+resource "aws_cloudwatch_metric_alarm" "import_stale" {
+  alarm_name          = "${local.name}-import-stale"
+  alarm_description   = "No base data import succeeded (exit 0 or 2) for 60 hours. Look at stream <instance_id>/import of /mollu/prod/app and at mollu-import-daily.timer."
+  namespace           = "Mollu"
+  metric_name         = "ImportSucceeded"
+  statistic           = "Sum"
+  period              = 21600
+  evaluation_periods  = 10
+  datapoints_to_alarm = 10
+  threshold           = 1
+  comparison_operator = "LessThanThreshold"
+  treat_missing_data  = "breaching"
   alarm_actions       = local.alarm_actions
 }
 
@@ -166,8 +203,9 @@ resource "aws_budgets_budget" "monthly" {
 
 # Hotlinking and cost abuse of the asset CDN (assets.tf). CloudFront publishes its metrics only in
 # us-east-1, so the alarms live there. Their topic too: AWS does not document an alarm sending to
-# a topic in another Region. The metrics are the distribution's free default ones. With the six
-# alarms above these two stay within the 10 free alarms.
+# a topic in another Region. The metrics are the distribution's free default ones. With the seven
+# alarms above (eight with server_egress below, while assets_origin is both) these two stay within
+# the 10 free alarms.
 resource "aws_sns_topic" "assets_alerts" {
   provider = aws.us_east_1
   name     = "${local.name}-assets-alerts"
