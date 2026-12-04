@@ -9,6 +9,7 @@ import {
 } from '../labels';
 import { TacticNames } from '../tactic/names';
 import { BossTypeIcon, TerrainIcon } from './GameIcons';
+import { HeartIcon } from './icons';
 import { NEW_WINDOW, PopupButton } from './PopupButton';
 import { useFace, usePicture } from './StudentFace';
 import { PartyPreview } from './tactic/PartyPreview';
@@ -22,6 +23,24 @@ export function shownScore(score: string | null | undefined): string | null {
 }
 
 /**
+ * What the card draws: a My tactics item, or a tactic list item (spec 8 `GET /tactics`, the same
+ * names and rules). Only My tactics knows the hidden mark.
+ */
+export type TacticCardItem = Pick<
+  MyTacticItem,
+  | 'publicId'
+  | 'title'
+  | 'boss'
+  | 'difficulty'
+  | 'terrain'
+  | 'armorType'
+  | 'partyCount'
+  | 'score'
+  | 'preview'
+  | 'students'
+> & { hidden?: boolean };
+
+/**
  * One My tactics item, the game's difficulty card (direction.md 5.8 "내 택틱" v7; spec 7): the whole
  * card is one link to the read page, and the popup button sits over its top right corner beside
  * it (a link cannot hold a button). Line 1 is the boss, the difficulty and the party count, line 2
@@ -29,8 +48,11 @@ export function shownScore(score: string | null | undefined): string | null {
  * difficulty on the terrain's lobby background, each with a CSS stand-in while it is missing or
  * fails to load (the picture in its own box right of the words, placed by its face point and
  * drawn at its scale); at the bottom left, party 1.
+ *
+ * With [likes] it is the tactic list's card (direction.md 5.9, 2026-12-05): the like mark, "♡" and
+ * the count, takes the popup button's corner. The mark is text inside the link, not a button.
  */
-export function MyTacticCard({ item }: { item: MyTacticItem }) {
+export function MyTacticCard({ item, likes }: { item: TacticCardItem; likes?: number }) {
   const title = shownTitle(item.title);
   const address = `/tactics/${encodeURIComponent(item.publicId)}`;
   const names = useMemo(() => new TacticNames(item.students, []), [item.students]);
@@ -60,7 +82,7 @@ export function MyTacticCard({ item }: { item: MyTacticItem }) {
   } as CSSProperties;
 
   return (
-    <li className="mine-item">
+    <li className={likes === undefined ? 'mine-item' : 'mine-item has-likes'}>
       <a className="mine-link" href={address}>
         <span
           className={background ? 'ig-bg' : `ig-bg is-fallback is-${item.terrain}`}
@@ -126,12 +148,22 @@ export function MyTacticCard({ item }: { item: MyTacticItem }) {
         <div className="ig-party">
           <PartyPreview preview={item.preview} partyCount={item.partyCount} names={names} />
         </div>
+        {likes !== undefined && (
+          <span className="mine-likes">
+            <HeartIcon on={false} />
+            {/* Read as "좋아요 128"; the picture says nothing. */}
+            <span className="visually-hidden">좋아요 </span>
+            {likes}
+          </span>
+        )}
       </a>
-      <PopupButton
-        className="mine-popup"
-        label={`팝업 창으로 보기: ${title} ${NEW_WINDOW}`}
-        onClick={openPopup}
-      />
+      {likes === undefined && (
+        <PopupButton
+          className="mine-popup"
+          label={`팝업 창으로 보기: ${title} ${NEW_WINDOW}`}
+          onClick={openPopup}
+        />
+      )}
       {blocked && (
         <p role="alert" className="mine-popup-blocked">
           브라우저가 팝업 창을 막았습니다.{' '}

@@ -48,6 +48,36 @@ const address = (router: ReturnType<typeof createMemoryRouter>) =>
 const main = () => screen.getByRole('main');
 const lists = (requests: string[]) => requests.filter((each) => each.startsWith(PUBLIC));
 
+describe('the cards of the list (direction.md 5.9, 2026-12-05; spec 8)', () => {
+  it('draws each tactic as the My tactics card with the like mark, no author and no date', async () => {
+    await open('/tactics', notLoggedIn, {
+      [PUBLIC]: () =>
+        Response.json(
+          listPage([
+            listItem({ score: '12,345,678' }),
+            listItem({ publicId: 'L2', title: '둘째', likeCount: 0 }),
+          ]),
+        ),
+    });
+    const list = within(main())
+      .getAllByRole('list')
+      .find((each) => each.classList.contains('board-list'));
+    if (!list) throw new Error('no card list');
+    expect(list.className).toBe('mine-list board-list');
+    const [first, second] = [...list.querySelectorAll<HTMLElement>(':scope > li.mine-item')];
+    const link = within(first).getByRole('link', { name: /공개 택틱/ });
+    expect(link.getAttribute('href')).toBe('/tactics/L1');
+    expect(within(first).getByRole('heading', { level: 2 }).textContent).toBe('공개 택틱');
+    expect(first.querySelector('.ig-score-value')?.textContent).toBe('12,345,678');
+    expect(first.querySelector('.mine-likes')?.textContent).toBe('좋아요 3');
+    expect(second.querySelector('.mine-likes')?.textContent).toBe('좋아요 0');
+    // No author, no date, and no button: liking stays on the read screen.
+    expect(within(list).queryByText(/작성자/)).toBeNull();
+    expect(list.querySelector('time')).toBeNull();
+    expect(within(list).queryByRole('button')).toBeNull();
+  });
+});
+
 describe('the liked filter of the list (direction.md 5.9; spec 7)', () => {
   it("is a member's toggle that asks the list with liked=true", async () => {
     const { server, router } = await open('/tactics', () => Response.json(member()), {

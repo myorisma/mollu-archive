@@ -241,4 +241,30 @@ describe('MyTacticCard', () => {
     expect(tab.getAttribute('href')).toBe('/tactics/M1/popup');
     expect(tab.getAttribute('target')).toBe('_blank');
   });
+
+  it('with likes, has the like mark in the popup button corner, inside the link (5.9)', () => {
+    render(
+      <ul>
+        <MyTacticCard item={myTacticItem()} likes={128} />
+      </ul>,
+    );
+    const item = screen.getByRole('listitem');
+    expect(within(item).queryByRole('button')).toBeNull();
+    const mark = item.querySelector('.mine-likes') as HTMLElement;
+    expect(mark.textContent).toBe('좋아요 128');
+    expect(within(mark).getByText('좋아요', { exact: false }).className).toBe('visually-hidden');
+    expect(link().contains(mark)).toBe(true);
+  });
+
+  it('shows no like mark without likes, and 0 likes as 0', () => {
+    draw();
+    expect(document.querySelector('.mine-likes')).toBeNull();
+    cleanup();
+    render(
+      <ul>
+        <MyTacticCard item={myTacticItem()} likes={0} />
+      </ul>,
+    );
+    expect(document.querySelector('.mine-likes')?.textContent).toBe('좋아요 0');
+  });
 });

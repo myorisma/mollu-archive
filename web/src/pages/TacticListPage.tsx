@@ -17,8 +17,8 @@ import {
   FoldedPanel,
   Segments,
 } from '../components/list/FilterPanel';
+import { MyTacticCard } from '../components/MyTacticCard';
 import { Pager } from '../components/Pager';
-import { SummaryCard } from '../components/tactic/SummaryCard';
 import { errorMessage, hasCode } from '../errorMessages';
 import {
   askedPage,
@@ -315,12 +315,17 @@ export function TacticListPage() {
           </div>
         ) : (
           <>
-            {/* biome-ignore lint/a11y/noRedundantRoles: WebKit drops the list role without it */}
-            <ul className="summary-list" role="list" aria-busy={current === null || undefined}>
-              {/* The liked filter's cards are the same, with no remove button: unliking is done
-                  on the read screen, and the card leaves the filter at the next fetch (5.9). */}
+            {/* The My tactics card with the like mark (5.9). The liked filter draws the same card,
+                with no remove button: unliking is done on the read screen, and the card leaves the
+                filter at the next fetch (spec 14 item 74). */}
+            <ul
+              className="mine-list board-list"
+              // biome-ignore lint/a11y/noRedundantRoles: WebKit drops the list role without it
+              role="list"
+              aria-busy={current === null || undefined}
+            >
               {list.items.map((item) => (
-                <SummaryCard key={item.publicId} item={item} />
+                <MyTacticCard key={item.publicId} item={item} likes={item.likeCount} />
               ))}
             </ul>
             {list.totalPages > 1 && (

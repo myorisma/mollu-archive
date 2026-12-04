@@ -34,7 +34,6 @@ import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 
 /**
  * Step 11, test 3: `GET /tactics`, the public list with its filters and sorting (plan sections 4
@@ -277,7 +276,7 @@ class TacticListApiTest : TacticDbTest() {
     // ---- what an item holds ----
 
     @Test
-    fun `an item has the card's values from the first party with a student, and no document`() {
+    fun `an item has the card's values from party 1, and no document`() {
         val gimmick = TacticSamples.gimmick("b1", TacticTestData.ALPHA_GIMMICK)
         val skill = TacticSamples.ex("b2", studentId = B, variant = "변형", target = Target.Student(C))
         val firstCard = TacticSamples.card("s2", TacticSamples.cost("6.5"), listOf(gimmick, skill), memo = "메모")
@@ -309,17 +308,22 @@ class TacticListApiTest : TacticDbTest() {
                 "author",
                 "likeCount",
                 "publishedAt",
-                "members",
-                "firstCard",
+                "partyCount",
+                "score",
+                "preview",
                 "students",
-                "gimmicks",
-                "exTags",
             ),
             item.properties().map { it.key }.toSet(),
         )
         assertEquals(publicId, item["publicId"].stringValue())
         assertEquals("보이는 제목", item["title"].stringValue())
-        assertEquals(json.readTree("""{"key":"alpha","name":"보스 alpha"}"""), item["boss"])
+        assertEquals(
+            json.readTree(
+                """{"key":"alpha","name":"보스 alpha","portraitUrl":null,"lobbyBgUrl":null,
+                   "portraitFace":{"x":50,"y":50,"scale":1.0}}""",
+            ),
+            item["boss"],
+        )
         assertEquals("total_assault", item["content"].stringValue())
         assertEquals("insane", item["difficulty"].stringValue())
         assertEquals("outdoor", item["terrain"].stringValue())
@@ -327,31 +331,16 @@ class TacticListApiTest : TacticDbTest() {
         assertEquals("테스트회원", item["author"]["displayName"].stringValue())
         assertEquals(0, item["likeCount"].intValue())
         assertEquals(BASE.plusMinutes(1).toInstant(), Instant.parse(item["publishedAt"].stringValue()))
-        assertEquals(
-            json.readTree(
-                """[{"slot":"striker1","studentId":$A,"assist":false},{"slot":"striker2","studentId":$D,"assist":true}]""",
-            ),
-            item["members"],
-        )
-        // The document's shapes, without the memo; the divider before the card is passed.
-        assertEquals(
-            json.readTree(
-                """
-                {"timing":{"type":"cost","value":6.5},
-                 "blocks":[{"type":"gimmick","id":"b1","gimmickId":32},
-                   {"type":"ex","id":"b2","studentId":$B,"variant":"변형","target":{"kind":"student","studentId":$C}}]}
-                """,
-            ),
-            item["firstCard"],
-        )
-        // The members, the blocks' students and targets; nothing of the later card or party.
-        assertEquals(listOf(A, B, C, D).sorted(), item["students"].values().map { it["id"].intValue() })
-        assertEquals(listOf(32L), item["gimmicks"].values().map { it["id"].longValue() })
-        assertEquals("기믹32", item["gimmicks"][0]["name"].stringValue())
+        // The My tactics card: party 1 as it is (empty here), every party counted, no score.
+        assertEquals(3, item["partyCount"].intValue())
+        assertTrue(item["score"].isNull)
+        assertEquals(json.readTree("""{"members":[],"startSkills":[]}"""), item["preview"])
+        // Only the preview's students: nothing of the later parties or of any card (spec 14 item 74).
+        assertEquals(0, item["students"].size())
     }
 
     @Test
-    fun `each item names its own students and gimmicks, and a party without a card has none`() {
+    fun `each item names its own preview's students`() {
         val withCard =
             tactic(
                 document =
@@ -372,13 +361,77 @@ class TacticListApiTest : TacticDbTest() {
         val withoutCard = tactic(parties = listOf(listOf(own(B))))
 
         val items = list()["items"].values().associateBy { it["publicId"].stringValue() }
-        val card = items.getValue(withCard)
-        assertEquals(listOf(A), card["students"].values().map { it["id"].intValue() })
-        assertEquals(listOf(31L), card["gimmicks"].values().map { it["id"].longValue() })
-        val bare = items.getValue(withoutCard)
-        assertEquals(listOf(B), bare["students"].values().map { it["id"].intValue() })
-        assertEquals(0, bare["gimmicks"].size())
-        assertNull(bare["firstCard"].takeUnless { it.isNull })
+        assertEquals(listOf(A), items.getValue(withCard)["students"].values().map { it["id"].intValue() })
+        assertEquals(listOf(B), items.getValue(withoutCard)["students"].values().map { it["id"].intValue() })
+    }
+
+    @Test
+    fun `an item has the My tactics card's preview, score and boss pictures, as a My tactics item`() {
+        dsl.execute(
+            "update bosses set banner_key = 'bosses/banner/alpha-0123456789ab.png', banner_face_x = 25, " +
+                "banner_face_y = 60, insane_key = 'bosses/banner-insane/alpha-0123456789ab.png', " +
+                "insane_face_x = 27, insane_face_y = 55, insane_scale = 0.75 where key = 'alpha'",
+        )
+        dsl.execute(
+            "insert into boss_lobby_backgrounds (boss_key, terrain, storage_key, source_url, copied_from) values " +
+                "('alpha', 'outdoor', 'bosses/lobby-bg/alpha/outdoor-0123456789ab.png', 'upload', 'upload')",
+        )
+        val first =
+            TacticSamples.party(
+                members =
+                    listOf(
+                        TacticSamples.member(Slot.SPECIAL1, E),
+                        TacticSamples.member(Slot.STRIKER1, A),
+                        TacticSamples.member(Slot.STRIKER2, D, assist = true),
+                    ),
+                startSkills = listOf(E, A),
+            )
+        val second = TacticSamples.party(members = listOf(TacticSamples.member(Slot.STRIKER1, B)))
+        val insane = tactic(document = TacticSamples.document(listOf(first, second))) { it.score = "4,321만" }
+        val hard =
+            tactic {
+                it.difficulty = Difficulty.HARD
+                it.terrain = Terrain.STREET
+            }
+
+        val items = byId(list())
+
+        val item = items.getValue(insane)
+        assertEquals(2, item["partyCount"].intValue())
+        assertEquals("4,321만", item["score"].stringValue())
+        // Party 1's filled slots in slot order, numbered 1 to 6, and its start skills as written.
+        assertEquals(
+            json.readTree(
+                """
+                {"members":[{"slot":1,"studentId":$A,"assist":false},{"slot":2,"studentId":$D,"assist":true},
+                  {"slot":5,"studentId":$E,"assist":false}],
+                 "startSkills":[$E,$A]}
+                """,
+            ),
+            item["preview"],
+        )
+        // The Insane art from INSANE up, and the lobby background of the tactic's terrain.
+        assertEquals(
+            json.readTree(
+                """{"key":"alpha","name":"보스 alpha",
+                   "portraitUrl":"/images/bosses/banner-insane/alpha-0123456789ab.png",
+                   "lobbyBgUrl":"/images/bosses/lobby-bg/alpha/outdoor-0123456789ab.png",
+                   "portraitFace":{"x":27,"y":55,"scale":0.75}}""",
+            ),
+            item["boss"],
+        )
+        // The banner below INSANE; no lobby background for the street.
+        val hardBoss = items.getValue(hard)["boss"]
+        assertEquals("/images/bosses/banner/alpha-0123456789ab.png", hardBoss["portraitUrl"].stringValue())
+        assertEquals(json.readTree("""{"x":25,"y":60,"scale":1.0}"""), hardBoss["portraitFace"])
+        assertTrue(hardBoss["lobbyBgUrl"].isNull)
+
+        // A takedown flag on a prefix hides its pictures here too.
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) " +
+                "values ('assets_taken_down', 'bosses/lobby-bg/', 'test', now())",
+        )
+        assertTrue(byId(list()).getValue(insane)["boss"]["lobbyBgUrl"].isNull)
     }
 
     // ---- refusals ----
@@ -467,11 +520,9 @@ class TacticListApiTest : TacticDbTest() {
         assertEquals(2, answer["totalCount"].intValue())
         val (emptied, kept) = answer["items"].values().toList()
         assertEquals("제목", emptied["title"].stringValue())
-        assertEquals(0, emptied["members"].size())
-        assertTrue(emptied["firstCard"].isNull)
+        assertEquals(0, emptied["preview"]["members"].size())
         assertEquals(0, emptied["students"].size())
-        assertEquals(0, emptied["gimmicks"].size())
-        assertEquals(1, kept["members"].size())
+        assertEquals(1, kept["preview"]["members"].size())
         val warnings = output.all.lines().filter { "Unreadable document" in it }
         assertEquals(1, warnings.size)
         assertTrue("$broken: UnrecognizedPropertyException at *;" in warnings.single(), warnings.single())
@@ -597,6 +648,9 @@ class TacticListApiTest : TacticDbTest() {
         )
 
     private fun ids(page: JsonNode): List<String> = page["items"].values().map { it["publicId"].stringValue() }
+
+    private fun byId(page: JsonNode): Map<String, JsonNode> =
+        page["items"].values().associateBy { it["publicId"].stringValue() }
 
     /** The list under [parameters] holds exactly [expected] (fewer than a page), and counts them. */
     private fun assertListed(

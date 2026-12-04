@@ -1301,43 +1301,28 @@ export interface components {
             name: string;
             playerAction: boolean;
         };
-        TacticListBoss: {
-            key: string;
-            name: string;
-        };
-        TacticListCard: {
-            blocks: components["schemas"]["Block"][];
-            timing: components["schemas"]["Timing"];
-        };
         TacticListItem: {
             /** @enum {string} */
             armorType: "light" | "heavy" | "special" | "elastic" | "composite";
             author: components["schemas"]["TacticAuthor"];
-            boss: components["schemas"]["TacticListBoss"];
+            boss: components["schemas"]["MyTacticBoss"];
             /** @enum {string} */
             content: "total_assault" | "grand_assault";
             /** @enum {string} */
             difficulty: "normal" | "hard" | "very_hard" | "hardcore" | "extreme" | "insane" | "torment" | "lunatic";
-            exTags: components["schemas"]["StudentExTag"][];
-            firstCard?: components["schemas"]["TacticListCard"] | null;
-            gimmicks: components["schemas"]["TacticGimmick"][];
             /** Format: int32 */
             likeCount: number;
-            members: components["schemas"]["TacticListMember"][];
+            /** Format: int32 */
+            partyCount: number;
+            preview: components["schemas"]["MyTacticPreview"];
             publicId: string;
             /** Format: date-time */
             publishedAt?: string | null;
+            score?: string | null;
             students: components["schemas"]["TacticStudent"][];
             /** @enum {string} */
             terrain: "street" | "outdoor" | "indoor";
             title: string;
-        };
-        TacticListMember: {
-            assist: boolean;
-            /** @enum {string} */
-            slot: "striker1" | "striker2" | "striker3" | "striker4" | "special1" | "special2";
-            /** Format: int32 */
-            studentId: number;
         };
         TacticListResponse: {
             items: components["schemas"]["TacticListItem"][];

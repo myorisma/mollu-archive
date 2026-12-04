@@ -93,7 +93,8 @@ async function twoPublic(context: BrowserContext, page: Page): Promise<[string, 
   return [first, second];
 }
 
-const listOf = (page: Page) => page.locator('main .summary-list');
+/** The list's My tactics cards (5.9), the liked filter's too. */
+const listOf = (page: Page) => page.locator('main .board-list');
 
 async function expectTitles(page: Page, titles: string[]): Promise<void> {
   await expect(listOf(page)).not.toHaveAttribute('aria-busy', 'true');
@@ -167,6 +168,16 @@ test('the list filters and sorts by keyboard, the conditions in the address', as
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('택틱 목록');
   await expect(page.locator('.list-count')).toHaveText('2개');
   await expectTitles(page, [SECOND, FIRST]);
+  // The My tactics card (5.9): the like mark where My tactics has the popup button, no author
+  // and no date, and the boss line, the party count and party 1 as on My tactics.
+  const cards = page.locator('main .board-list > li.mine-item');
+  await expect(cards.locator('.mine-likes')).toHaveText(['좋아요 0', '좋아요 1']);
+  await expect(cards.getByRole('button')).toHaveCount(0);
+  await expect(listOf(page)).not.toContainText('작성자');
+  await expect(cards.locator('time')).toHaveCount(0);
+  await expect(cards.nth(1).locator('.ig-top .pc')).toHaveText('1 파티');
+  await expect(cards.nth(1).locator('.ig-party .fboard')).toBeVisible();
+  await expect(cards.first().getByRole('link')).toHaveAttribute('href', /^\/tactics\/[^/]+$/);
 
   // The order: a radio group, the arrows move and pick; the address follows after a pause.
   await page.getByRole('radio', { name: '최신 공개순' }).focus();
@@ -264,7 +275,7 @@ test('the liked filter holds the liked tactics, with no remove button on the car
   test.setTimeout(2 * 60_000);
   await signUp(page, MEMBER_SUBJECT, '작성자');
   const [first] = await twoPublic(context, page);
-  await send(context, page, 'PUT', `/api/v1/tactics/${first}/like`);
+  // twoPublic() liked the first one as this member.
 
   // The list's toggle, under its conditions (direction.md 5.9 "좋아요한 택틱 filter").
   await page.goto('/tactics');
@@ -274,8 +285,10 @@ test('the liked filter holds the liked tactics, with no remove button on the car
   await expect(page).toHaveURL('/tactics?liked=true');
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   await expectTitles(page, [FIRST]);
-  // Unliking is done on the read screen: the card has no button of its own (spec 14 item 74).
-  const card = page.locator('.summary-card', { hasText: FIRST });
+  // The board card with its ♡ count; unliking is done on the read screen, so the card has no
+  // button of its own (spec 14 item 74).
+  const card = listOf(page).locator('li.mine-item', { hasText: FIRST });
+  await expect(card.locator('.mine-likes')).toHaveText('좋아요 1');
   await expect(card.getByRole('button')).toHaveCount(0);
 
   // An old bookmark link is the public list now: `bookmarked` is no condition any more.
@@ -373,7 +386,7 @@ test('the home, the 총력전·대결전 screen, the list and the liked filter f
       await shot(each, `${theme}-list-${width}`);
 
       await each.goto('/tactics?liked=true');
-      await expect(each.locator('.summary-card')).toHaveCount(1);
+      await expect(each.locator('main .board-list > li.mine-item')).toHaveCount(1);
       await expectFits(each, width, `the liked filter, ${at}`);
       await shot(each, `${theme}-liked-${width}`);
     }

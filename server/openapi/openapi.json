@@ -3969,33 +3969,6 @@
         },
         "required" : [ "arrowBefore", "id", "name", "playerAction" ]
       },
-      "TacticListBoss" : {
-        "type" : "object",
-        "properties" : {
-          "key" : {
-            "type" : "string"
-          },
-          "name" : {
-            "type" : "string"
-          }
-        },
-        "required" : [ "key", "name" ]
-      },
-      "TacticListCard" : {
-        "type" : "object",
-        "properties" : {
-          "blocks" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/Block"
-            }
-          },
-          "timing" : {
-            "$ref" : "#/components/schemas/Timing"
-          }
-        },
-        "required" : [ "blocks", "timing" ]
-      },
       "TacticListItem" : {
         "type" : "object",
         "properties" : {
@@ -4007,7 +3980,7 @@
             "$ref" : "#/components/schemas/TacticAuthor"
           },
           "boss" : {
-            "$ref" : "#/components/schemas/TacticListBoss"
+            "$ref" : "#/components/schemas/MyTacticBoss"
           },
           "content" : {
             "type" : "string",
@@ -4017,34 +3990,16 @@
             "type" : "string",
             "enum" : [ "normal", "hard", "very_hard", "hardcore", "extreme", "insane", "torment", "lunatic" ]
           },
-          "exTags" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/StudentExTag"
-            }
-          },
-          "firstCard" : {
-            "oneOf" : [ {
-              "$ref" : "#/components/schemas/TacticListCard"
-            }, {
-              "type" : "null"
-            } ]
-          },
-          "gimmicks" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/TacticGimmick"
-            }
-          },
           "likeCount" : {
             "type" : "integer",
             "format" : "int32"
           },
-          "members" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/TacticListMember"
-            }
+          "partyCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "preview" : {
+            "$ref" : "#/components/schemas/MyTacticPreview"
           },
           "publicId" : {
             "type" : "string"
@@ -4052,6 +4007,9 @@
           "publishedAt" : {
             "type" : [ "string", "null" ],
             "format" : "date-time"
+          },
+          "score" : {
+            "type" : [ "string", "null" ]
           },
           "students" : {
             "type" : "array",
@@ -4067,24 +4025,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "armorType", "author", "boss", "content", "difficulty", "exTags", "gimmicks", "likeCount", "members", "publicId", "students", "terrain", "title" ]
-      },
-      "TacticListMember" : {
-        "type" : "object",
-        "properties" : {
-          "assist" : {
-            "type" : "boolean"
-          },
-          "slot" : {
-            "type" : "string",
-            "enum" : [ "striker1", "striker2", "striker3", "striker4", "special1", "special2" ]
-          },
-          "studentId" : {
-            "type" : "integer",
-            "format" : "int32"
-          }
-        },
-        "required" : [ "assist", "slot", "studentId" ]
+        "required" : [ "armorType", "author", "boss", "content", "difficulty", "likeCount", "partyCount", "preview", "publicId", "students", "terrain", "title" ]
       },
       "TacticListResponse" : {
         "type" : "object",

@@ -24,9 +24,10 @@ abstract class TacticDbTest : AccountDbTest() {
 
     @BeforeEach
     fun clearTactics() {
+        // operation_flags too: a takedown flag left by one test must not hide another's pictures.
         dsl.execute(
             "truncate tactics, tactic_parties, tactic_party_members, gimmicks, season_armor_types, seasons, " +
-                "boss_terrains, bosses, students restart identity cascade",
+                "boss_terrains, bosses, students, operation_flags restart identity cascade",
         )
         seasons = TacticTestData.insert(dsl)
     }
