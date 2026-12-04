@@ -499,7 +499,7 @@ const ARROWS = {
   right: 'M3 7h8M7.5 3.5 11 7l-3.5 3.5',
 };
 
-/** A 14px line arrow before a tool's words (direction.md 5.8 "도구 버튼"). */
+/** A 14px line arrow before a tool's words (direction.md 5.8 "Tool buttons"). */
 export function Arrow({ direction }: { direction: keyof typeof ARROWS }) {
   return (
     <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" className="tool-icon">

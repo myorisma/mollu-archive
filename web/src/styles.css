@@ -4126,7 +4126,7 @@ a.primary-button:hover {
   max-width: none;
 }
 
-/* A tool (direction.md 5.8 "도구 버튼"): 44px, 10px at the sides, xs Bold. */
+/* A tool (direction.md 5.8 "Tool buttons"): 44px, 10px at the sides, xs Bold. */
 .tool-button {
   display: inline-flex;
   align-items: center;
@@ -5983,9 +5983,9 @@ a.primary-button:hover {
 }
 
 /*
- * A skill's chip (direction.md 5.8 "팔레트 버튼"): one frame for every kind, 1px --line-strong on
- * paper. The kind is the block's own mark on the 32px face (.skill-symbol): none for an EX, the
- * turning arrow for a basic skill.
+ * A skill's chip (direction.md 5.8 "Palette buttons"): one frame for every kind, 1px
+ * --line-strong on paper. The kind is the block's own mark on the 32px face (.skill-symbol): none
+ * for an EX, the turning arrow for a basic skill.
  */
 .pal-skill {
   border: 1px solid var(--line-strong);
