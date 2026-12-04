@@ -88,7 +88,6 @@ export type PasskeyList = Passkey[];
 // The confirmed schedule admin screen (plan 2026-11-29-future-schedule, section 5).
 export type ScheduleNotice = components['schemas']['ScheduleNotice'];
 export type ScheduleEntry = components['schemas']['ScheduleEntryInput'];
-export type ScheduleKind = ScheduleEntry['kind'];
 export type ScheduleNames = components['schemas']['ScheduleNames'];
 export type SchedulePreview = components['schemas']['SchedulePreviewResponse'];
 export type ScheduleSaved = components['schemas']['ScheduleSaveResponse'];
