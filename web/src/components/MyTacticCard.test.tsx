@@ -110,6 +110,7 @@ describe('MyTacticCard', () => {
     expect(boss.getAttribute('alt')).toBe('');
     expect(boss.style.getPropertyValue('--fx')).toBe('25');
     expect(boss.style.getPropertyValue('--fy')).toBe('60');
+    expect(boss.style.getPropertyValue('--s')).toBe('1');
     expect(document.querySelector('.ig-none')).toBeNull();
     const background = document.querySelector('.ig-bg') as HTMLElement;
     expect(background.className).toBe('ig-bg');
@@ -118,9 +119,21 @@ describe('MyTacticCard', () => {
     );
   });
 
+  it('draws a close-up picture at its own scale', () => {
+    draw({
+      boss: {
+        ...myTacticItem().boss,
+        portraitFace: { x: 36, y: 62, scale: 0.75 },
+      },
+    });
+    const boss = document.querySelector('img.ig-boss') as HTMLImageElement;
+    expect(boss.style.getPropertyValue('--fx')).toBe('36');
+    expect(boss.style.getPropertyValue('--s')).toBe('0.75');
+  });
+
   it('draws the CSS stand-ins when the pictures have no address', () => {
     draw({
-      boss: { key: 'e2e-boss', name: '시험 보스', portraitFace: { x: 50, y: 50 } },
+      boss: { key: 'e2e-boss', name: '시험 보스', portraitFace: { x: 50, y: 50, scale: 1 } },
       terrain: 'outdoor',
     });
     expect(document.querySelector('img.ig-boss')).toBeNull();

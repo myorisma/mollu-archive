@@ -32,6 +32,7 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
+import java.math.BigDecimal
 import java.time.Instant
 import io.swagger.v3.oas.annotations.media.Content as MediaContent
 
@@ -88,17 +89,25 @@ data class MyTacticBoss(
     val portraitUrl: String?,
     /** The boss's lobby background for the tactic's terrain; null when there is none. */
     val lobbyBgUrl: String?,
-    /** The face point of [portraitUrl]'s picture; 50, 50 when it has none or there is no picture. */
+    /**
+     * The face point and scale of [portraitUrl]'s picture; 50, 50 and 1 when it has none or there is
+     * no picture.
+     */
     val portraitFace: PortraitFace,
 )
 
-/** A point of a picture, in percent of its width ([x]) and height ([y]), 0 to 100. */
+/**
+ * Where the boss's face is in a picture, in percent of its width ([x]) and height ([y]), 0 to 100,
+ * and how high the card draws the picture ([scale], a share of the card's height, 0.5 to 1.5; 1
+ * when the picture has none).
+ */
 data class PortraitFace(
     val x: Int,
     val y: Int,
+    val scale: Double,
 ) {
     companion object {
-        val CENTER = PortraitFace(50, 50)
+        val CENTER = PortraitFace(50, 50, 1.0)
     }
 }
 
@@ -166,6 +175,8 @@ class MyTacticService(
                         BOSSES.INSANE_TAKEN_DOWN,
                         BOSSES.INSANE_FACE_X,
                         BOSSES.INSANE_FACE_Y,
+                        BOSSES.INSANE_SCALE,
+                        BOSSES.BANNER_SCALE,
                         BOSS_LOBBY_BACKGROUNDS.STORAGE_KEY,
                         BOSS_LOBBY_BACKGROUNDS.TAKEN_DOWN,
                     ),
@@ -239,7 +250,13 @@ class MyTacticService(
         fun face(
             x: Short?,
             y: Short?,
-        ): PortraitFace = if (x == null || y == null) PortraitFace.CENTER else PortraitFace(x.toInt(), y.toInt())
+            scale: BigDecimal?,
+        ): PortraitFace =
+            if (x == null || y == null) {
+                PortraitFace.CENTER
+            } else {
+                PortraitFace(x.toInt(), y.toInt(), scale?.toDouble() ?: 1.0)
+            }
 
         val insane =
             shown(r.get(BOSSES.INSANE_KEY), r.get(BOSSES.INSANE_TAKEN_DOWN), AssetPrefixes.BOSS_INSANE)
@@ -247,9 +264,19 @@ class MyTacticService(
         val banner = shown(r.get(BOSSES.BANNER_KEY), r.get(BOSSES.BANNER_TAKEN_DOWN), AssetPrefixes.BOSS_BANNER)
         val (portrait, portraitFace) =
             when {
-                insane != null -> insane to face(r.get(BOSSES.INSANE_FACE_X), r.get(BOSSES.INSANE_FACE_Y))
-                banner != null -> banner to face(r.get(BOSSES.BANNER_FACE_X), r.get(BOSSES.BANNER_FACE_Y))
-                else -> null to PortraitFace.CENTER
+                insane != null -> {
+                    insane to
+                        face(r.get(BOSSES.INSANE_FACE_X), r.get(BOSSES.INSANE_FACE_Y), r.get(BOSSES.INSANE_SCALE))
+                }
+
+                banner != null -> {
+                    banner to
+                        face(r.get(BOSSES.BANNER_FACE_X), r.get(BOSSES.BANNER_FACE_Y), r.get(BOSSES.BANNER_SCALE))
+                }
+
+                else -> {
+                    null to PortraitFace.CENTER
+                }
             }
         return MyTacticBoss(
             key = r.get(TACTICS.BOSS_KEY)!!,

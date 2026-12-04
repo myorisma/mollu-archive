@@ -3,6 +3,7 @@ package mollu.archive.basedata
 import mollu.archive.assets.BossInsaneArt
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import java.math.BigDecimal
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 
@@ -31,6 +32,50 @@ class BossArtFileTest {
         }
         assertEquals(FileBossFacePoint("binah", BossArtVariant.INSANE, 27, 60), points[1])
         assertEquals(FileBossFacePoint("drumbarka", BossArtVariant.NORMAL, 43, 55), points[26])
+        // Only Perorodzilla's close-up pictures are drawn smaller than the card.
+        assertEquals(
+            listOf(
+                FileBossFacePoint("perorodzilla", BossArtVariant.NORMAL, 34, 60, BigDecimal("0.80")),
+                FileBossFacePoint("perorodzilla", BossArtVariant.INSANE, 36, 62, BigDecimal("0.75")),
+            ),
+            points.filter { it.scale != null },
+        )
+    }
+
+    @Test
+    fun `a scale is optional, a number from 0_5 to 1_5 kept with two decimals`() {
+        assertEquals(
+            listOf(BigDecimal("0.75"), BigDecimal("1.00"), BigDecimal("0.50"), BigDecimal("1.50"), null),
+            parse(
+                file(
+                    """{"boss": "alpha", "variant": "normal", "faceX": 1, "faceY": 2, "scale": 0.75}""",
+                    """{"boss": "bravo", "variant": "normal", "faceX": 1, "faceY": 2, "scale": 1}""",
+                    """{"boss": "charlie", "variant": "normal", "faceX": 1, "faceY": 2, "scale": 0.5}""",
+                    """{"boss": "delta", "variant": "normal", "faceX": 1, "faceY": 2, "scale": 1.50}""",
+                    """{"boss": "echo", "variant": "normal", "faceX": 1, "faceY": 2}""",
+                ),
+            ).map { it.scale },
+        )
+        fails(
+            file("""{"boss": "alpha", "variant": "normal", "faceX": 1, "faceY": 2, "scale": "0.75"}"""),
+            "scale is not a number",
+        )
+        fails(
+            file("""{"boss": "alpha", "variant": "normal", "faceX": 1, "faceY": 2, "scale": null}"""),
+            "scale is not a number",
+        )
+        fails(
+            file("""{"boss": "alpha", "variant": "normal", "faceX": 1, "faceY": 2, "scale": 0.49}"""),
+            "scale 0.49 is outside 0.50..1.50",
+        )
+        fails(
+            file("""{"boss": "alpha", "variant": "normal", "faceX": 1, "faceY": 2, "scale": 2}"""),
+            "scale 2 is outside 0.50..1.50",
+        )
+        fails(
+            file("""{"boss": "alpha", "variant": "normal", "faceX": 1, "faceY": 2, "scale": 0.755}"""),
+            "scale 0.755 has more than two decimals",
+        )
     }
 
     @Test

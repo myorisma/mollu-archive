@@ -135,11 +135,11 @@ class MyTacticApiTest : TacticDbTest() {
         )
         assertEquals(publicId, item["publicId"].stringValue())
         assertEquals("보이는 제목", item["title"].stringValue())
-        // No picture is stored for alpha: no addresses, and the middle of the picture as the face.
+        // No picture is stored for alpha: no addresses, the middle of the picture as the face, and scale 1.
         assertEquals(
             json.readTree(
                 """{"key":"alpha","name":"보스 alpha","portraitUrl":null,"lobbyBgUrl":null,""" +
-                    """"portraitFace":{"x":50,"y":50}}""",
+                    """"portraitFace":{"x":50,"y":50,"scale":1.0}}""",
             ),
             item["boss"],
         )
@@ -257,11 +257,11 @@ class MyTacticApiTest : TacticDbTest() {
     }
 
     @Test
-    fun `the portrait is the Insane art for the top three difficulties when there is one, else the banner`() {
+    fun `the portrait with its point and scale is the Insane art from INSANE up when there is one, else the banner`() {
         dsl.execute(
             "update bosses set banner_key = 'bosses/banner/alpha-0123456789ab.png', banner_face_x = 25, " +
                 "banner_face_y = 60, insane_key = 'bosses/banner-insane/alpha-0123456789ab.png', " +
-                "insane_face_x = 27, insane_face_y = 55 where key = 'alpha'",
+                "insane_face_x = 27, insane_face_y = 55, insane_scale = 0.75 where key = 'alpha'",
         )
         dsl.execute("update bosses set banner_key = 'bosses/banner/bravo-0123456789ab.png' where key = 'bravo'")
         val byDifficulty = Difficulty.entries.associateWith { insert(author, difficulty = it) }
@@ -274,22 +274,22 @@ class MyTacticApiTest : TacticDbTest() {
             val boss = bosses.getValue(publicId)
             if (difficulty in setOf(Difficulty.INSANE, Difficulty.TORMENT, Difficulty.LUNATIC)) {
                 assertEquals("/images/bosses/banner-insane/alpha-0123456789ab.png", boss["portraitUrl"].stringValue())
-                assertEquals(json.readTree("""{"x":27,"y":55}"""), boss["portraitFace"], difficulty.code)
+                assertEquals(json.readTree("""{"x":27,"y":55,"scale":0.75}"""), boss["portraitFace"], difficulty.code)
             } else {
                 assertEquals("/images/bosses/banner/alpha-0123456789ab.png", boss["portraitUrl"].stringValue())
-                assertEquals(json.readTree("""{"x":25,"y":60}"""), boss["portraitFace"], difficulty.code)
+                assertEquals(json.readTree("""{"x":25,"y":60,"scale":1.0}"""), boss["portraitFace"], difficulty.code)
             }
         }
         // bravo has no Insane art and no face point: the banner, and the middle.
         val bravoBoss = bosses.getValue(bravo)
         assertEquals("/images/bosses/banner/bravo-0123456789ab.png", bravoBoss["portraitUrl"].stringValue())
-        assertEquals(json.readTree("""{"x":50,"y":50}"""), bravoBoss["portraitFace"])
+        assertEquals(json.readTree("""{"x":50,"y":50,"scale":1.0}"""), bravoBoss["portraitFace"])
 
-        // A taken down Insane art gives way to the banner, with the banner's point.
-        dsl.execute("update bosses set insane_taken_down = true where key = 'alpha'")
+        // A taken down Insane art gives way to the banner, with the banner's point and scale.
+        dsl.execute("update bosses set insane_taken_down = true, banner_scale = 0.8 where key = 'alpha'")
         val insane = bosses().getValue(byDifficulty.getValue(Difficulty.INSANE))
         assertEquals("/images/bosses/banner/alpha-0123456789ab.png", insane["portraitUrl"].stringValue())
-        assertEquals(json.readTree("""{"x":25,"y":60}"""), insane["portraitFace"])
+        assertEquals(json.readTree("""{"x":25,"y":60,"scale":0.8}"""), insane["portraitFace"])
 
         // A takedown flag on the banners' prefix leaves no picture at all.
         dsl.execute(
@@ -298,7 +298,7 @@ class MyTacticApiTest : TacticDbTest() {
         )
         val none = bosses().getValue(byDifficulty.getValue(Difficulty.INSANE))
         assertTrue(none["portraitUrl"].isNull)
-        assertEquals(json.readTree("""{"x":50,"y":50}"""), none["portraitFace"])
+        assertEquals(json.readTree("""{"x":50,"y":50,"scale":1.0}"""), none["portraitFace"])
     }
 
     @Test

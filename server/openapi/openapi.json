@@ -2741,6 +2741,10 @@
       "PortraitFace" : {
         "type" : "object",
         "properties" : {
+          "scale" : {
+            "type" : "number",
+            "format" : "double"
+          },
           "x" : {
             "type" : "integer",
             "format" : "int32"
@@ -2750,7 +2754,7 @@
             "format" : "int32"
           }
         },
-        "required" : [ "x", "y" ]
+        "required" : [ "scale", "x", "y" ]
       },
       "Potential" : {
         "type" : "object",

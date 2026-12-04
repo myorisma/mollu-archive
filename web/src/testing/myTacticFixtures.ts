@@ -12,7 +12,7 @@ export function myTacticItem(changes: Partial<MyTacticItem> = {}): MyTacticItem 
       name: '시험 보스',
       portraitUrl: '/assets/bosses/banner-insane/e2e-boss.png',
       lobbyBgUrl: '/assets/bosses/lobby-bg/e2e-boss/street.png',
-      portraitFace: { x: 25, y: 60 },
+      portraitFace: { x: 25, y: 60, scale: 1 },
     },
     content: 'total_assault',
     difficulty: 'torment',
