@@ -64,7 +64,7 @@ describe('StudentPortrait', () => {
     expect(card.textContent).toBe('시험학생가');
   });
 
-  it('reads "{이름}, 복각" for a rerun: the tag comes after the name', () => {
+  it('reads "{이름}, 복각" for a rerun: the strip comes after the name', () => {
     const { card } = renderOne({ name: '시험학생가', rerun: true, size: 'list' });
 
     expect([...card.children].map((child) => child.className)).toEqual([
@@ -72,7 +72,52 @@ describe('StudentPortrait', () => {
       'portrait-name',
       'portrait-badge',
     ]);
+    expect(card.querySelector('.portrait-badge')?.textContent).toBe('복각');
     expect(card.textContent).toBe('시험학생가복각');
     expect(card.className).toBe('portrait portrait-list');
+  });
+
+  it('draws no 복각 strip for a first run', () => {
+    const { card } = renderOne({ name: '시험학생가', size: 'list' });
+
+    expect(card.querySelector('.portrait-badge')).toBeNull();
+  });
+
+  it('keeps a name without a costume on the first line alone', () => {
+    const { card } = renderOne({ name: '시험학생가', size: 'list' });
+
+    const name = card.querySelector('.portrait-name') as HTMLElement;
+    expect(name.className).toBe('portrait-name');
+    expect([...name.children].map((child) => child.className)).toEqual(['portrait-base']);
+    expect(name.querySelector('.portrait-base')?.textContent).toBe('시험학생가');
+  });
+
+  it('puts a costume on the second line without brackets, and reads the whole name once', () => {
+    const { card } = renderOne({ name: '주리(아르바이트)', rerun: true, size: 'list' });
+
+    const name = card.querySelector('.portrait-name') as HTMLElement;
+    expect(name.className).toBe('portrait-name has-costume');
+    expect([...name.children].map((child) => child.className)).toEqual([
+      'visually-hidden',
+      'portrait-base',
+      'portrait-costume',
+    ]);
+    // Drawn: "주리" over "아르바이트", both hidden from screen readers.
+    const base = name.querySelector('.portrait-base') as HTMLElement;
+    const costume = name.querySelector('.portrait-costume') as HTMLElement;
+    expect(base.textContent).toBe('주리');
+    expect(costume.textContent).toBe('아르바이트');
+    expect(base.getAttribute('aria-hidden')).toBe('true');
+    expect(costume.getAttribute('aria-hidden')).toBe('true');
+    // Read: the whole name once, then the 복각 strip.
+    expect(name.querySelector('.visually-hidden')?.textContent).toBe('주리(아르바이트)');
+    expect(card.querySelector('.portrait-badge')?.textContent).toBe('복각');
+  });
+
+  it('splits only a trailing costume', () => {
+    const { card } = renderOne({ name: '미사카 미코토', size: 'list' });
+
+    expect(card.querySelector('.portrait-costume')).toBeNull();
+    expect(card.querySelector('.portrait-base')?.textContent).toBe('미사카 미코토');
   });
 });

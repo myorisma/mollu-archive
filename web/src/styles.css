@@ -8294,16 +8294,18 @@ li[data-dnd-dragging] > .drag-handle {
 /* Student portrait (direction.md 5.15) ------------------------------------------------------------ */
 
 /*
- * The shared student portrait: the upper-body picture (200 by 226) on top and the name plate under
- * it, one box with 8px corners and the faces' 2px --line-strong edge. The card's width is its size;
- * the picture's height follows its ratio. The fallbacks (the face icon at 62% in a sky wash, then
- * a head and shoulders in CSS) keep the same box, so a row never moves.
+ * The shared student portrait: the upper-body picture (200 by 226) in a box of 68:92 with 8px
+ * corners and the faces' 2px --line-strong edge, and the name under it on two fixed lines, outside
+ * the box. The card's width is its size; the picture's height follows its ratio and the name block
+ * is a fixed 2.125rem, so the list card is 68 by 126 with or without a costume. The fallbacks (the
+ * face icon at 62% in a sky wash, then a head and shoulders in CSS) keep the same box, so a row
+ * never moves.
  */
 .portraits {
   display: flex;
   flex-wrap: wrap;
-  align-items: stretch;
-  gap: var(--space-3);
+  align-items: flex-start;
+  gap: var(--space-2);
   margin: var(--space-2) 0 0;
   padding: 0;
   list-style: none;
@@ -8325,24 +8327,36 @@ li[data-dnd-dragging] > .drag-handle {
   --portrait-width: 5rem;
 }
 
+/* The 미래시's portraits: 4.25rem (68px) at every width, four to a row at 390. */
+.portrait-list {
+  --portrait-width: 4.25rem;
+}
+
 .portrait-pic {
   position: relative;
   display: block;
+  flex: none;
   box-sizing: border-box;
   width: 100%;
-  aspect-ratio: 200 / 226;
+  aspect-ratio: 68 / 92;
   overflow: hidden;
   border: 2px solid var(--line-strong);
-  border-bottom: 0;
-  border-radius: var(--radius-m) var(--radius-m) 0 0;
+  border-radius: var(--radius-m);
   background: var(--face-ground);
 }
 
+/* The upper body a little larger than the box, laid from the top and cut at the bottom; the face
+   stays whole. */
 .portrait-image {
+  position: absolute;
+  top: 0;
+  left: 0;
   display: block;
   width: 100%;
-  height: 100%;
+  height: auto;
+  aspect-ratio: 64 / 112;
   object-fit: cover;
+  object-position: 50% 12%;
 }
 
 /* No upper-body picture: the face icon, centered on the face ground with a faint sky wash. */
@@ -8391,76 +8405,70 @@ li[data-dnd-dragging] > .drag-handle {
   background: var(--line-strong);
 }
 
-/* The name plate: the card's paper foot, with a 3px sky bar on its left like the game's plates.
-   A long name wraps at word breaks and stops at two lines with "…"; the whole name stays in the
-   DOM. Plates of one row stretch to the same height. */
+/* The name under the picture: no plate, centered, a fixed two lines so a row ends on one line.
+   The base name is bold and takes up to two lines, wrapping at its space; with a costume it takes
+   one, and the costume the second, muted, cut with "…". The whole name stays in the DOM. */
 .portrait-name {
-  position: relative;
-  flex: 1 0 auto;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+  height: 2.125rem;
+  overflow: hidden;
+  padding: 0.25rem 0 0;
+  color: var(--ink);
+  font-size: var(--size-2xs);
+  line-height: 1.25;
+  text-align: center;
+}
+
+.portrait-base {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  box-sizing: border-box;
-  min-height: 1.75rem;
+  max-width: 100%;
   overflow: hidden;
-  padding: 0.3125rem 0.375rem 0.3125rem 0.625rem;
-  border: 2px solid var(--line-strong);
-  border-top: 0;
-  border-radius: 0 0 var(--radius-m) var(--radius-m);
-  background: var(--paper);
-  color: var(--ink);
-  font-size: var(--size-xs);
   font-weight: 700;
-  line-height: 1.25;
   word-break: keep-all;
-  overflow-wrap: normal;
+  overflow-wrap: anywhere;
 }
 
-.portrait-name::before {
-  content: "";
-  position: absolute;
-  left: 0.25rem;
-  top: 0.375rem;
-  width: 3px;
-  height: calc(100% - 0.75rem);
-  border-radius: 2px;
-  background: var(--sky);
+.portrait-name.has-costume .portrait-base {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
-.portrait-small .portrait-name {
-  min-height: 1.5rem;
-  font-size: var(--size-2xs);
+.portrait-costume {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--ink-muted);
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
-/* 복각: a small dark tag over the picture's top left, after the name in the DOM. White on the
-   navy plate is 12.4:1 in both themes. */
+/* 복각: a full-width navy strip on the picture's foot, inside its 2px edge. It comes after the name
+   in the DOM, so it is placed from the card's bottom past the fixed name block; its lower corners
+   follow the box's inner 6px curve. White on the navy is 12.4:1 in both themes. */
 .portrait-badge {
   position: absolute;
-  top: 0.25rem;
-  left: 0.25rem;
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: var(--slot-empty-ground);
+  right: 2px;
+  bottom: calc(2.125rem + 2px);
+  left: 2px;
+  padding: 1px 0 2px;
+  border-radius: 0 0 6px 6px;
+  background: rgb(21 55 87 / 0.9);
   color: #ffffff;
   font-size: var(--size-2xs);
   font-weight: 700;
-  line-height: 1.4;
-}
-
-/* The 미래시's portraits: 6rem, and 5rem under 48rem. */
-@media (width < 48rem) {
-  .portrait-list {
-    --portrait-width: 5rem;
-  }
-
-  .portrait-list .portrait-name {
-    min-height: 1.5rem;
-    font-size: var(--size-2xs);
-  }
+  line-height: 1.25;
+  text-align: center;
 }
 
 @media (forced-colors: active) {
-  .portrait-name::before,
   .portrait-shape::before,
   .portrait-shape > span {
     background: CanvasText;

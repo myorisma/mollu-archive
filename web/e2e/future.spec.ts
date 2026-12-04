@@ -1,5 +1,5 @@
 import { expect, type Page, type TestInfo, test } from '@playwright/test';
-import { sampleForecast } from '../src/testing/forecastFixtures';
+import { sampleForecast, student } from '../src/testing/forecastFixtures';
 import { expectFits } from './editor';
 import { applyDarkTheme } from './theme-attribute';
 
@@ -172,9 +172,9 @@ test('at 1280 a row is the 8rem date cell, the content and the state tag at its 
   expect(roundBox.y + roundBox.height).toBeLessThanOrEqual(cardBox.y + cardBox.height + 0.5);
   expect(nameBox.x).toBeGreaterThanOrEqual(roundBox.x + roundBox.width);
 
-  // The portraits are 6rem.
+  // The portraits are 4.25rem.
   const portrait = await page.locator('.portrait').first().boundingBox();
-  expect(Math.round(portrait?.width ?? 0)).toBe(96);
+  expect(Math.round(portrait?.width ?? 0)).toBe(68);
 });
 
 test('at 390 the date is one line with the state tag at its right, and the content below', async ({
@@ -207,10 +207,103 @@ test('at 390 the date is one line with the state tag at its right, and the conte
   const studentsState = await students.locator('.future-state').boundingBox();
   expect(Math.abs((tag?.y ?? 0) - (studentsState?.y ?? 100))).toBeLessThan(6);
 
-  // The portraits are 5rem.
+  // The portraits are 4.25rem here too.
   const portrait = await page.locator('.portrait').first().boundingBox();
-  expect(Math.round(portrait?.width ?? 0)).toBe(80);
+  expect(Math.round(portrait?.width ?? 0)).toBe(68);
 });
+
+for (const width of [1280, 390]) {
+  test(`at ${width} every portrait is 68 by 126, the name on two fixed lines under the picture`, async ({
+    page,
+  }) => {
+    const forecast = sampleForecast();
+    const picture = (id: number) => ({ collectionUrl: `/images/students/collection/${id}.webp` });
+    // A rerun with a costume, a plain name, a long name with a space, a long costume, and a name
+    // with no space too long for one line, in one row.
+    forecast.items[0].pickups[0].students = [
+      student(91011, '시험(아르바이트)', { runType: 'rerun', ...picture(91011) }),
+      student(91012, '시험', picture(91012)),
+      student(91013, '시험학생 긴이름이다', picture(91013)),
+      student(91014, '시험(아주아주긴의상이름)', picture(91014)),
+      student(91015, '시험학생아주아주긴이름입니다', picture(91015)),
+    ];
+    await serveForecast(page);
+    await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/future');
+    await waitForRows(page);
+
+    const cards = page.locator('.portraits').first().locator('.portrait');
+    await expect(cards).toHaveCount(5);
+    for (let index = 0; index < 5; index++) {
+      const card = cards.nth(index);
+      const box = await card.boundingBox();
+      const pic = await card.locator('.portrait-pic').boundingBox();
+      const name = await card.locator('.portrait-name').boundingBox();
+      if (!box || !pic || !name) throw new Error('the card is not drawn');
+      // The same size with a costume or without one.
+      expect(Math.round(box.width)).toBe(68);
+      expect(Math.round(box.height)).toBe(126);
+      expect(Math.round(pic.height)).toBe(92);
+      expect(Math.round(name.height)).toBe(34);
+      // The name is under the picture, outside it.
+      expect(name.y).toBeGreaterThanOrEqual(pic.y + pic.height - 0.5);
+    }
+    // Four cards to a row at 390 as at 1280: the fifth wraps only past four.
+    const tops = await Promise.all([0, 3].map((index) => cards.nth(index).boundingBox()));
+    expect(Math.round(tops[1]?.y ?? 0)).toBe(Math.round(tops[0]?.y ?? 1));
+
+    // The costume is the second line, centered, drawn without its brackets.
+    const costumeCard = cards.nth(0);
+    await expect(costumeCard.locator('.portrait-base')).toHaveText('시험');
+    const base = await costumeCard.locator('.portrait-base').boundingBox();
+    const costume = await costumeCard.locator('.portrait-costume').boundingBox();
+    if (!base || !costume) throw new Error('the name is not drawn');
+    expect(costume.y).toBeGreaterThanOrEqual(base.y + base.height - 0.5);
+    expect(Math.abs(costume.x + costume.width / 2 - (base.x + base.width / 2))).toBeLessThan(1);
+    await expect(costumeCard.locator('.portrait-costume')).toHaveText('아르바이트');
+    // Read as the whole name once, then 복각.
+    expect(await costumeCard.ariaSnapshot()).toBe('- listitem: 시험(아르바이트) 복각');
+
+    // The 복각 strip spans the picture's foot, inside its edge.
+    const pic = await costumeCard.locator('.portrait-pic').boundingBox();
+    const strip = await costumeCard.locator('.portrait-badge').boundingBox();
+    if (!pic || !strip) throw new Error('the strip is not drawn');
+    expect(Math.round(strip.width)).toBe(Math.round(pic.width) - 4);
+    expect(Math.round(strip.y + strip.height)).toBe(Math.round(pic.y + pic.height) - 2);
+    await expect(cards.nth(1).locator('.portrait-badge')).toHaveCount(0);
+
+    // A plain name is one line and leaves the second empty.
+    const plain = await cards.nth(1).locator('.portrait-base').boundingBox();
+    expect(Math.round(plain?.height ?? 0)).toBe(15);
+    // A long name wraps at its space to two lines.
+    const long = await cards.nth(2).locator('.portrait-base').boundingBox();
+    expect(Math.round(long?.height ?? 0)).toBe(30);
+    // A long costume and an over-long name are cut with "…", not spilled.
+    for (const [index, part] of [
+      [3, '.portrait-costume'],
+      [4, '.portrait-base'],
+    ] as const) {
+      const cut = await cards
+        .nth(index)
+        .locator(part)
+        .evaluate(
+          (element) =>
+            element.scrollWidth > element.clientWidth ||
+            element.scrollHeight > element.clientHeight,
+        );
+      expect(cut).toBe(true);
+      const box = await cards.nth(index).locator(part).boundingBox();
+      expect(box?.width ?? 999).toBeLessThanOrEqual(68.5);
+    }
+    expect(
+      await cards
+        .nth(3)
+        .locator('.portrait-costume')
+        .evaluate((element) => getComputedStyle(element).textOverflow),
+    ).toBe('ellipsis');
+  });
+}
 
 test('a picture that fails falls back to CSS, and the row keeps its height', async ({ page }) => {
   await serveForecast(page);
