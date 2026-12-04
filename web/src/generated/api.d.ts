@@ -1166,7 +1166,7 @@ export interface components {
         SeasonRunResponse: {
             display: string;
             /** Format: date-time */
-            endsAt: string;
+            endsAt?: string | null;
             /** Format: date-time */
             startsAt: string;
         };

@@ -316,6 +316,40 @@ class BaseDataApiTest : BaseDataDbTest() {
     }
 
     @Test
+    fun `C4 - a season end stored as SchaleDB's no end reads as no end, on both sides of a merged season`() {
+        // SchaleDB writes 4102412400 (2099-12-31T15:00Z) for a season whose end is not known yet.
+        val noEnd = Instant.ofEpochSecond(4102412400)
+        assertEquals(Instant.parse("2099-12-31T15:00:00Z"), noEnd)
+        val updated =
+            dsl
+                .update(SEASONS)
+                .set(SEASONS.ENDS_AT, noEnd.utc())
+                .where(
+                    SEASONS.ID.`in`(
+                        seasonId("jp", "total_assault", 4),
+                        seasonId("global", "total_assault", 3),
+                        seasonId("global", "total_assault", 1),
+                    ),
+                ).execute()
+        assertEquals(3, updated)
+
+        val seasons = getJson("/api/v1/seasons").get("seasons").values()
+        val merged = seasons.single { it.get("id").asLong() == seasonId("jp", "total_assault", 4) }
+        assertTrue(merged.at("/jp/endsAt").isNull, "the representing row: $merged")
+        assertTrue(merged.at("/global/endsAt").isNull, "the global partner: $merged")
+        assertEquals(Instant.ofEpochSecond(1603000000).toString(), merged.at("/jp/startsAt").stringValue())
+        val globalOnly = seasons.single { it.get("id").asLong() == seasonId("global", "total_assault", 1) }
+        assertTrue(globalOnly.at("/global/endsAt").isNull, "a global-only season: $globalOnly")
+        val other =
+            seasons.single {
+                it.get("content").stringValue() == "grand_assault" &&
+                    !it.get("jp").isNull &&
+                    it.at("/jp/display").stringValue() == "1"
+            }
+        assertEquals(Instant.ofEpochSecond(1605500000).toString(), other.at("/jp/endsAt").stringValue())
+    }
+
+    @Test
     fun `C4 - a season carries its times and, for grand assault only, the armor types`() {
         val seasons = getJson("/api/v1/seasons").get("seasons").values()
         val grand =

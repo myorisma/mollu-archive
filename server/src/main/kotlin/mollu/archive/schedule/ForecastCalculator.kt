@@ -1,5 +1,6 @@
 package mollu.archive.schedule
 
+import org.slf4j.LoggerFactory
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -24,6 +25,7 @@ import java.time.LocalDate
 class ForecastCalculator(
     private val input: ForecastInput,
 ) {
+    private val log = LoggerFactory.getLogger(javaClass)
     private val now = input.now
     private val today: LocalDate = now.atOffset(KST).toLocalDate()
     private val hidden = sortedSetOf<ScheduleKind>()
@@ -257,6 +259,7 @@ class ForecastCalculator(
 
         val pairing = pairKind(kind, japan, korea, { _, _ -> true }, RecordRules(baseStart(kind)), wholeKind = false)
         if (pairing == null) return
+        logDroppedPickups(japan, pairing)
         val lag = lagOf(kind)
         val japanRuns = input.events.filter { it.jp != null }
         for (rounds in pairing.upcoming.groupBy { it.source }.values) {
@@ -272,6 +275,33 @@ class ForecastCalculator(
             } else {
                 rows += Row.pickup(ForecastState.FORECAST, span.shifted(lag), span.start, students, binding)
             }
+        }
+    }
+
+    /**
+     * One INFO line per Japan pickup that makes no forecast row because every student of it was left
+     * out by a broken order (pairKind with wholeKind false): each of its rounds is one left out.
+     */
+    private fun logDroppedPickups(
+        japan: List<JRound>,
+        pairing: Pairing,
+    ) {
+        val leftOut = pairing.leftOut.toSet()
+        for ((source, rounds) in japan.groupBy { it.source }) {
+            if (!rounds.all { it in leftOut }) continue
+            val details = rounds.first().details as PickupDetails
+            log.info(
+                "Pickup forecast dropped: Japan {} starting {} ({}) has no student left; " +
+                    "every one ({}) is hidden by a broken pickup order",
+                when (source) {
+                    is StoredObservation -> "record ${source.id}"
+                    is StoredEntry -> "entry ${source.id}"
+                    else -> "pickup"
+                },
+                rounds.first().span.start,
+                details.runType.code,
+                rounds.joinToString(",") { (it.group as Pair<*, *>).first.toString() },
+            )
         }
     }
 
@@ -395,9 +425,13 @@ class ForecastCalculator(
         }
         val upcoming = mutableListOf<JRound>()
         val noDate = mutableListOf<JRound>()
+        val leftOut = mutableListOf<JRound>()
         for ((group, rounds) in japanByGroup) {
             val state = states[group]
-            if (state != null && state.hidden) continue
+            if (state != null && state.hidden) {
+                leftOut += rounds.filterNot { it in paired }
+                continue
+            }
             if (state != null && state.last >= 0) {
                 upcoming += rounds.drop(state.last + 1).filterNot { it in paired }
             } else {
@@ -409,7 +443,7 @@ class ForecastCalculator(
                 }
             }
         }
-        return Pairing(upcoming, noDate)
+        return Pairing(upcoming, noDate, leftOut)
     }
 
     /** Adds [kind]'s forecasts, or its rounds without a date when it has no lag to use. */
@@ -640,6 +674,8 @@ class ForecastCalculator(
     private class Pairing(
         val upcoming: List<JRound>,
         val noDate: List<JRound>,
+        /** The unpaired rounds of the groups whose order broke ([wholeKind] false only). */
+        val leftOut: List<JRound> = emptyList(),
     )
 
     /** How a pickup row finds the event row it belongs to (4.6). */
