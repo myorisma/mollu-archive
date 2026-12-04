@@ -273,6 +273,17 @@ for (const width of [1280, 390]) {
     expect(Math.round(strip.y + strip.height)).toBe(Math.round(pic.y + pic.height) - 2);
     await expect(cards.nth(1).locator('.portrait-badge')).toHaveCount(0);
 
+    // The upper-body picture fills the box inside its edge, laid from the top: the whole art
+    // height shows and the sides are cut evenly.
+    const image = costumeCard.locator('.portrait-image');
+    const imageBox = await image.boundingBox();
+    if (!imageBox) throw new Error('the picture is not drawn');
+    expect(Math.round(imageBox.width)).toBe(Math.round(pic.width) - 4);
+    expect(Math.round(imageBox.height)).toBe(Math.round(pic.height) - 4);
+    expect(await image.evaluate((element) => getComputedStyle(element).objectPosition)).toBe(
+      '50% 0px',
+    );
+
     // A plain name is one line and leaves the second empty.
     const plain = await cards.nth(1).locator('.portrait-base').boundingBox();
     expect(Math.round(plain?.height ?? 0)).toBe(15);
