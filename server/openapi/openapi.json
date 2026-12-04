@@ -3444,7 +3444,7 @@
           },
           "reason" : {
             "type" : "string",
-            "enum" : [ "malformedJson", "tooLarge", "unknownProperty", "duplicateProperty", "invalidValue", "unknownKind", "invalidSourceUrl", "invalidDate", "noEntries", "tooMany", "kindNotForRegion", "invalidTime", "endNotAfterStart", "endRequired", "numberOutOfRange", "duplicateId", "invalidText", "unknownStudent", "unknownBoss", "contentNotForBoss", "unknownEvent", "detailsMismatch", "noEventToBind", "noRecords", "notBeforeFirstRecordedDay", "noBackfilledEntries" ]
+            "enum" : [ "malformedJson", "tooLarge", "unknownProperty", "duplicateProperty", "invalidValue", "unknownKind", "invalidSourceUrl", "invalidDate", "noEntries", "tooMany", "kindNotForRegion", "invalidTime", "endNotAfterStart", "endRequired", "numberOutOfRange", "duplicateId", "invalidText", "unknownStudent", "unknownBoss", "contentNotForBoss", "unknownEvent", "rerunIdNotRerun", "detailsMismatch", "noEventToBind", "noRecords", "notBeforeFirstRecordedDay", "noBackfilledEntries" ]
           }
         },
         "required" : [ "path", "reason" ]

@@ -8,15 +8,8 @@ import mollu.archive.jooq.tables.references.STUDENTS
 import org.jooq.DSLContext
 import java.time.LocalDate
 import java.time.OffsetDateTime
-import java.time.ZoneId
-import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
-
-/** Korean time: the notices' times, and the day of a time (plan 5, the base dates). */
-val KST: ZoneId = ZoneId.of("Asia/Seoul")
-
-private val KST_OFFSET: ZoneOffset = ZoneOffset.ofHours(9)
 
 private val MINUTES: DateTimeFormatter = DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mmxxx")
 
@@ -461,7 +454,7 @@ class ScheduleDraftCheck(
         /** An ISO time with the offset `+09:00`; null for any other text or offset. */
         fun parseTime(text: String): OffsetDateTime? =
             try {
-                OffsetDateTime.parse(text, DateTimeFormatter.ISO_OFFSET_DATE_TIME).takeIf { it.offset == KST_OFFSET }
+                OffsetDateTime.parse(text, DateTimeFormatter.ISO_OFFSET_DATE_TIME).takeIf { it.offset == KST }
             } catch (_: DateTimeParseException) {
                 null
             }
