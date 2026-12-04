@@ -28,6 +28,7 @@ import {
   type LoginFlag,
   loginStart,
   NO_PASSKEY,
+  noticeBack,
   type PendingStep,
   PROVIDER_NAMES,
   pendingStep,
@@ -41,8 +42,13 @@ import { DisplayNameField } from './DisplayNameField';
 import { useGameButton } from './GameButton';
 import { DiscordMark, GoogleMark, KeyMark } from './LoginMarks';
 
-/** What opens the popup: step 1 from a 로그인 button, or a step after the provider came back. */
-type Request =
+/**
+ * What opens the popup: step 1 from a 로그인 button, or a step after the provider came back.
+ * [back] is where signing in returns when it is not the page under the popup: the member page of
+ * the home notice (spec 7, 2026-12-04), or the page the provider came back to before a guard sent
+ * the person home from it.
+ */
+type Request = (
   | {
       step: 'login';
       /** The flag of a failed or cancelled round trip: the line above the buttons. */
@@ -51,10 +57,13 @@ type Request =
       hint?: string;
       returnFocus?: RefObject<HTMLElement | null>;
     }
-  | { step: PendingStep; status: SignupStatus };
+  | { step: PendingStep; status: SignupStatus }
+) & { back?: string };
 
 export type OpenLogin = (options?: {
   hint?: string;
+  /** The home notice's member page; anything but a same-origin non-admin path is dropped. */
+  back?: string;
   returnFocus?: RefObject<HTMLElement | null>;
 }) => void;
 
@@ -73,12 +82,13 @@ export function LoginPopupProvider({ children }: { children: ReactNode }) {
   const location = useLocation();
   const navigate = useNavigate();
   const [request, setRequest] = useState<Request | null>(null);
-  const [flag, setFlag] = useState<LoginFlag | null>(null);
+  // The flag, and the page it came back to (without the flag).
+  const [flag, setFlag] = useState<{ flag: LoginFlag; back: string } | null>(null);
 
   useEffect(() => {
     const read = readLoginFlag(location.search);
     if (read.flag === null) return;
-    setFlag(read.flag);
+    setFlag({ flag: read.flag, back: returnPath(`${location.pathname}${read.rest}`) });
     navigate(
       { pathname: location.pathname, search: read.rest, hash: location.hash },
       { replace: true, state: location.state },
@@ -89,14 +99,17 @@ export function LoginPopupProvider({ children }: { children: ReactNode }) {
     if (flag === null || account.status === 'loading') return;
     setFlag(null);
     if (account.status === 'member') return;
-    if (flag === 'error' || flag === 'cancelled') {
-      setRequest({ step: 'login', failure: flag });
+    // A member page sends a guest home (Guards) while the popup opens: it still returns there.
+    const { back } = flag;
+    if (flag.flag === 'error' || flag.flag === 'cancelled') {
+      setRequest({ step: 'login', failure: flag.flag, back });
       return;
     }
+    const kind = flag.flag;
     fetchSignupStatus()
       .then((status) => {
-        const step = pendingStep(status, flag);
-        if (step) setRequest({ step, status });
+        const step = pendingStep(status, kind);
+        if (step) setRequest({ step, status, back });
       })
       .catch(() => {
         // Nothing to show: the guest presses 로그인 again.
@@ -104,12 +117,14 @@ export function LoginPopupProvider({ children }: { children: ReactNode }) {
   }, [flag, account.status]);
 
   const open = useCallback<OpenLogin>(
-    (options = {}) => setRequest({ step: 'login', ...options }),
+    ({ back, ...options } = {}) =>
+      setRequest({ step: 'login', ...options, back: noticeBack(back) ?? undefined }),
     [],
   );
 
-  // The page to come back to: this one, as the address shows it now (the flag is gone).
-  const back = returnPath(`${location.pathname}${location.search}`);
+  // The page to come back to: the request's, or this one as the address shows it now (the flag
+  // is gone). Checked again here, where it is used (spec 8).
+  const back = returnPath(request?.back ?? `${location.pathname}${location.search}`);
 
   return (
     <LoginPopupContext value={open}>
