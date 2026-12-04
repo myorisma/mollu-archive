@@ -28,7 +28,7 @@ import io.swagger.v3.oas.annotations.media.Content as MediaContent
 /**
  * The tactic API (plan step 6, section 7). Reading is open to anyone under the read rule of spec
  * 3.3; the rest is for members, with the CSRF token (SecurityConfig), and the author check is the
- * service's. The fork, the likes and the bookmarks (plan step 11, section 6) are members' writes
+ * service's. The fork and the likes (plan step 11, section 6) are members' writes
  * too, on a tactic they may read; they take no body.
  *
  * The bodies are read and written by the strict mapper ([TacticJsonBody], [TacticJsonHttpConfig]).
@@ -328,56 +328,6 @@ class TacticController(
     fun unlikeTactic(
         @PathVariable publicId: String,
     ): LikeResponse = reactions.like(publicId, viewer(), liked = false)
-
-    @PutMapping("/{publicId}/bookmark")
-    @ApiResponse(
-        responseCode = "200",
-        description = "The member bookmarked it, also when they did already (the first time is kept).",
-        content = [MediaContent(schema = Schema(implementation = BookmarkResponse::class))],
-    )
-    @ApiResponse(
-        responseCode = "401",
-        description = "`code`: `unauthenticated`. Not logged in as a member.",
-        content = [MediaContent(mediaType = PROBLEM_JSON, schema = Schema(implementation = ProblemDetail::class))],
-    )
-    @ApiResponse(
-        responseCode = "403",
-        description = "`code`: `csrf`.",
-        content = [MediaContent(mediaType = PROBLEM_JSON, schema = Schema(implementation = ProblemDetail::class))],
-    )
-    @ApiResponse(
-        responseCode = "404",
-        description = "`code`: `tacticNotFound`. No such tactic, or one the viewer may not read.",
-        content = [MediaContent(mediaType = PROBLEM_JSON, schema = Schema(implementation = TacticProblem::class))],
-    )
-    fun bookmarkTactic(
-        @PathVariable publicId: String,
-    ): BookmarkResponse = reactions.bookmark(publicId, viewer(), bookmarked = true)
-
-    @DeleteMapping("/{publicId}/bookmark")
-    @ApiResponse(
-        responseCode = "200",
-        description = "The member's bookmark is gone, also when there was none.",
-        content = [MediaContent(schema = Schema(implementation = BookmarkResponse::class))],
-    )
-    @ApiResponse(
-        responseCode = "401",
-        description = "`code`: `unauthenticated`. Not logged in as a member.",
-        content = [MediaContent(mediaType = PROBLEM_JSON, schema = Schema(implementation = ProblemDetail::class))],
-    )
-    @ApiResponse(
-        responseCode = "403",
-        description = "`code`: `csrf`.",
-        content = [MediaContent(mediaType = PROBLEM_JSON, schema = Schema(implementation = ProblemDetail::class))],
-    )
-    @ApiResponse(
-        responseCode = "404",
-        description = "`code`: `tacticNotFound`. No such tactic, or one the viewer may not read.",
-        content = [MediaContent(mediaType = PROBLEM_JSON, schema = Schema(implementation = TacticProblem::class))],
-    )
-    fun unbookmarkTactic(
-        @PathVariable publicId: String,
-    ): BookmarkResponse = reactions.bookmark(publicId, viewer(), bookmarked = false)
 
     @ExceptionHandler(TacticException::class)
     fun tacticProblem(error: TacticException): ResponseEntity<TacticProblem> =

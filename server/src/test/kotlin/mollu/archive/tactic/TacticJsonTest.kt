@@ -765,7 +765,6 @@ class TacticJsonTest {
                 forkedFrom = TacticForkedFrom(false, null, null),
                 likeCount = 2,
                 liked = true,
-                bookmarked = false,
                 tactic = content(),
                 gimmicks = listOf(TacticGimmick(31, "그로기", false, arrowBefore = true)),
                 exTags = emptyList(),
@@ -787,7 +786,7 @@ class TacticJsonTest {
         assertEquals(mapper.readTree("""{"available":false}"""), tree["forkedFrom"])
         assertEquals(2, tree["likeCount"].intValue())
         assertTrue(tree["liked"].booleanValue())
-        assertFalse(tree["bookmarked"].booleanValue())
+        assertFalse(tree.has("bookmarked"))
         assertFalse(tree["mine"].booleanValue())
         assertFalse(tree["hidden"].booleanValue())
         assertEquals("2026-11-27T01:00:00Z", tree["updatedAt"].stringValue())

@@ -3,7 +3,6 @@ package mollu.archive.account
 import jakarta.servlet.http.Cookie
 import mollu.archive.jooq.tables.references.SPRING_SESSION
 import mollu.archive.jooq.tables.references.TACTICS
-import mollu.archive.jooq.tables.references.TACTIC_BOOKMARKS
 import mollu.archive.jooq.tables.references.TACTIC_LIKES
 import mollu.archive.jooq.tables.references.TACTIC_PARTIES
 import mollu.archive.jooq.tables.references.TACTIC_PARTY_MEMBERS
@@ -50,12 +49,6 @@ class WithdrawalTest : TacticDbTest() {
             .set(TACTIC_LIKES.TACTIC_ID, tacticId)
             .set(TACTIC_LIKES.CREATED_AT, at)
             .execute()
-        dsl
-            .insertInto(TACTIC_BOOKMARKS)
-            .set(TACTIC_BOOKMARKS.USER_ID, memberId)
-            .set(TACTIC_BOOKMARKS.TACTIC_ID, tacticId)
-            .set(TACTIC_BOOKMARKS.CREATED_AT, at)
-            .execute()
     }
 
     private fun insertPasskey(
@@ -95,7 +88,7 @@ class WithdrawalTest : TacticDbTest() {
             .set(USER_IDENTITIES.CREATED_AT, clock.now().atOffset(ZoneOffset.UTC))
             .execute()
 
-        // The leaver's tactic with a party summary, liked and bookmarked by both.
+        // The leaver's tactic with a party summary, liked by both.
         val own = tactic(leaver)
         dsl
             .insertInto(TACTIC_PARTIES)
@@ -145,13 +138,6 @@ class WithdrawalTest : TacticDbTest() {
         assertEquals(
             0,
             dsl.fetchCount(TACTIC_LIKES, TACTIC_LIKES.TACTIC_ID.eq(own).or(TACTIC_LIKES.USER_ID.eq(leaver))),
-        )
-        assertEquals(
-            0,
-            dsl.fetchCount(
-                TACTIC_BOOKMARKS,
-                TACTIC_BOOKMARKS.TACTIC_ID.eq(own).or(TACTIC_BOOKMARKS.USER_ID.eq(leaver)),
-            ),
         )
         assertEquals(0, passkeyRows(leaver))
         assertEquals(0, dsl.fetchCount(dsl.selectFrom("user_entities").where("name = ?", leaver.toString())))

@@ -17,7 +17,6 @@ import mollu.archive.basedata.StudentExTag
 import mollu.archive.basedata.Terrain
 import mollu.archive.jooq.tables.references.BOSSES
 import mollu.archive.jooq.tables.references.TACTICS
-import mollu.archive.jooq.tables.references.TACTIC_BOOKMARKS
 import mollu.archive.jooq.tables.references.TACTIC_LIKES
 import mollu.archive.jooq.tables.references.TACTIC_PARTIES
 import mollu.archive.jooq.tables.references.TACTIC_PARTY_MEMBERS
@@ -52,8 +51,8 @@ import java.time.Instant
 import io.swagger.v3.oas.annotations.media.Content as MediaContent
 
 /**
- * `GET /tactics`: one page of the public tactics (plan step 11, section 4), or with `bookmarked=true`
- * of the member's bookmarks (spec 8, 2026-12-04).
+ * `GET /tactics`: one page of the public tactics (plan step 11, section 4), or with `liked=true` of
+ * the tactics the member liked (spec 8, 2026-12-05).
  */
 data class TacticListResponse(
     /** In the order asked for (`sort`). Empty past the last page. */
@@ -81,7 +80,7 @@ data class TacticListItem(
     val author: TacticAuthor,
     val likeCount: Int,
     /**
-     * The first time the tactic was public. Always set in the public list; null under the bookmark
+     * The first time the tactic was public. Always set in the public list; null under the liked
      * filter for a tactic shared by link only, or private and the viewer's own, that never was public.
      */
     val publishedAt: Instant?,
@@ -116,7 +115,7 @@ data class TacticListCard(
 )
 
 /**
- * How a [TacticListItem] is read, for the public list and its bookmark filter ([TacticListService]),
+ * How a [TacticListItem] is read, for the public list and its liked filter ([TacticListService]),
  * so that every card is one shape from one query: the columns, the likes
  * counted for each row, and the card preview cut from the stored document.
  */
@@ -178,7 +177,7 @@ object TacticListItems {
 
         init {
             // A shared tactic has a party with a student (6.5); empty parties before it are passed.
-            // A private one under the bookmark filter may have none: then both stay empty.
+            // A private one under the liked filter may have none: then both stay empty.
             val party = readDocument(record)?.parties?.firstOrNull { it.members.isNotEmpty() }
             members = party?.members.orEmpty().map { TacticListMember(it.slot, it.studentId, it.assist) }
             card =
@@ -259,7 +258,7 @@ class TacticListService(
     private val assets: AssetsProperties,
 ) {
     /**
-     * [viewer] matters only to the bookmark filter, which a visitor may not use (401
+     * [viewer] matters only to the liked filter, which a visitor may not use (401
      * `unauthenticated`, the same answer as a member path).
      */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -267,11 +266,11 @@ class TacticListService(
         query: TacticListQuery,
         viewer: Viewer?,
     ): TacticListResponse {
-        val bookmarksOf = if (query.bookmarked) viewer ?: throw AccountException(AccountError.NOT_A_MEMBER) else null
+        val likesOf = if (query.liked) viewer ?: throw AccountException(AccountError.NOT_A_MEMBER) else null
         requireKnown(query)
-        val total = countQuery(dsl, query, bookmarksOf).fetchSingle().value1()!!
+        val total = countQuery(dsl, query, likesOf).fetchSingle().value1()!!
         return TacticListResponse(
-            items = TacticListItems.of(dsl, assets, pageQuery(dsl, query, bookmarksOf).fetch()),
+            items = TacticListItems.of(dsl, assets, pageQuery(dsl, query, likesOf).fetch()),
             page = query.page,
             totalPages = (total + PAGE_SIZE - 1) / PAGE_SIZE,
             totalCount = total,
@@ -290,22 +289,22 @@ class TacticListService(
         /** As `GET /me/tactics`. */
         const val PAGE_SIZE = 10
 
-        /** How many tactics match. [bookmarksOf]: the bookmark filter's member, or null for the public set. */
+        /** How many tactics match. [likesOf]: the liked filter's member, or null for the public set. */
         fun countQuery(
             dsl: DSLContext,
             query: TacticListQuery,
-            bookmarksOf: Viewer?,
-        ) = dsl.selectCount().from(TACTICS).where(conditionOf(query, bookmarksOf))
+            likesOf: Viewer?,
+        ) = dsl.selectCount().from(TACTICS).where(conditionOf(query, likesOf))
 
         /** The page's rows, under the same condition as [countQuery]. */
         fun pageQuery(
             dsl: DSLContext,
             query: TacticListQuery,
-            bookmarksOf: Viewer?,
+            likesOf: Viewer?,
         ): Select<out Record> {
-            // Only the bookmarks hold tactics that never were public; they come last (spec 8).
+            // Only the liked filter holds tactics that never were public; they come last (spec 8).
             // The public set has no null, so it keeps the plain order its index serves.
-            val published = TACTICS.PUBLISHED_AT.desc().let { if (bookmarksOf != null) it.nullsLast() else it }
+            val published = TACTICS.PUBLISHED_AT.desc().let { if (likesOf != null) it.nullsLast() else it }
             val newest = listOf(published, TACTICS.ID.desc())
             val order =
                 when (query.sort) {
@@ -314,7 +313,7 @@ class TacticListService(
                 }
             return TacticListItems
                 .select(dsl)
-                .where(conditionOf(query, bookmarksOf))
+                .where(conditionOf(query, likesOf))
                 .orderBy(order)
                 .limit(PAGE_SIZE)
                 // A Long: a large page number must not overflow into an earlier page.
@@ -322,27 +321,27 @@ class TacticListService(
         }
 
         /**
-         * The list's read rule and every filter given, all at once. With the bookmark filter the
-         * set is the member's bookmarks they may read now (spec 3.3), link-shared ones and their own
+         * The list's read rule and every filter given, all at once. With the liked filter the set
+         * is the tactics the member liked and may read now (spec 3.3), link-shared ones and their own
          * private ones included, instead of the public tactics.
          */
         private fun conditionOf(
             query: TacticListQuery,
-            bookmarksOf: Viewer?,
+            likesOf: Viewer?,
         ): Condition {
             val conditions =
-                if (bookmarksOf == null) {
+                if (likesOf == null) {
                     mutableListOf(TacticRules.listed)
                 } else {
                     mutableListOf(
-                        TacticRules.readableBy(bookmarksOf),
+                        TacticRules.readableBy(likesOf),
                         DSL.exists(
                             DSL
                                 .selectOne()
-                                .from(TACTIC_BOOKMARKS)
+                                .from(TACTIC_LIKES)
                                 .where(
-                                    TACTIC_BOOKMARKS.TACTIC_ID.eq(TACTICS.ID),
-                                    TACTIC_BOOKMARKS.USER_ID.eq(bookmarksOf.memberId),
+                                    TACTIC_LIKES.TACTIC_ID.eq(TACTICS.ID),
+                                    TACTIC_LIKES.USER_ID.eq(likesOf.memberId),
                                 ),
                         ),
                     )
@@ -410,7 +409,7 @@ class TacticListService(
 }
 
 /**
- * Anyone (SecurityConfig); the bookmark filter members only, checked here. The writes of the same
+ * Anyone (SecurityConfig); the liked filter members only, checked here. The writes of the same
  * path are [TacticController]'s.
  */
 @RestController
@@ -505,11 +504,11 @@ class TacticListController(
             schema = Schema(type = "integer", minimum = "1", defaultValue = "1"),
         ),
         Parameter(
-            name = "bookmarked",
+            name = "liked",
             `in` = ParameterIn.QUERY,
             description =
-                "Members only. `true`: the member's bookmarks they may read now (link-shared and their " +
-                    "own private ones included) instead of the public tactics; the other filters and the " +
+                "Members only. `true`: the tactics the member liked and may read now (link-shared and " +
+                    "their own private ones included) instead of the public tactics; the other filters and the " +
                     "sort still apply, and a tactic never public comes last under `recent`.",
             schema = Schema(type = "boolean", defaultValue = "false"),
         ),
@@ -517,13 +516,13 @@ class TacticListController(
     @ApiResponse(
         responseCode = "200",
         description =
-            "One page of ${TacticListService.PAGE_SIZE} public tactics (or, with `bookmarked=true`, " +
-                "bookmarked ones) that match every filter given.",
+            "One page of ${TacticListService.PAGE_SIZE} public tactics (or, with `liked=true`, " +
+                "liked ones) that match every filter given.",
         content = [MediaContent(schema = Schema(implementation = TacticListResponse::class))],
     )
     @ApiResponse(
         responseCode = "401",
-        description = "`code`: `unauthenticated`. `bookmarked=true` without a member login.",
+        description = "`code`: `unauthenticated`. `liked=true` without a member login.",
         content = [
             MediaContent(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,

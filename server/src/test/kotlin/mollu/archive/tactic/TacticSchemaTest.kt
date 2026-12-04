@@ -166,10 +166,10 @@ class TacticSchemaTest : TacticDbTest() {
     }
 
     @Test
-    fun `likes and bookmarks are one per member and tactic, and go with either`() {
+    fun `likes are one per member and tactic, and go with either`() {
         val reader = insertMember("schema-reader")
         val kept = insertTactic()
-        for (table in listOf("tactic_likes", "tactic_bookmarks")) {
+        for (table in listOf("tactic_likes")) {
             val doomed = insertTactic()
 
             fun mark(
@@ -188,7 +188,8 @@ class TacticSchemaTest : TacticDbTest() {
         }
         dsl.deleteFrom(USERS).where(USERS.ID.eq(reader)).execute()
         assertEquals(1, dsl.fetchValue("select count(*)::int from tactic_likes"))
-        assertEquals(1, dsl.fetchValue("select count(*)::int from tactic_bookmarks"))
+        // Merged into the likes (V28, spec 14 item 74).
+        assertEquals(null, dsl.fetchValue("select to_regclass('tactic_bookmarks')::text"))
     }
 
     @Test
