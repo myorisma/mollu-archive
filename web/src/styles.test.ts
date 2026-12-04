@@ -368,10 +368,9 @@ describe('the type', () => {
       '.filter-note: var(--size-2xs)',
       '.grade-select: var(--size-2xs)',
       '.cond: var(--size-2xs)',
-      // The student portrait's name plate at 5rem and its 복각 tag (direction.md 5.15).
-      '.portrait-small .portrait-name: var(--size-2xs)',
+      // The student portrait's name block and its 복각 strip (direction.md 5.15).
+      '.portrait-name: var(--size-2xs)',
       '.portrait-badge: var(--size-2xs)',
-      '@media (width < 48rem) .portrait-list .portrait-name: var(--size-2xs)',
     ]);
     // The shorthand would set a size and a weight past the two checks above; controls only take
     // the text's font.
