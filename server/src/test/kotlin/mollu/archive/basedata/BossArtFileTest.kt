@@ -32,14 +32,16 @@ class BossArtFileTest {
         }
         assertEquals(FileBossFacePoint("binah", BossArtVariant.INSANE, 27, 60), points[1])
         assertEquals(FileBossFacePoint("drumbarka", BossArtVariant.NORMAL, 43, 55), points[26])
-        // Only Perorodzilla's close-up pictures are drawn smaller than the card.
+        // Every picture is drawn at its full size; Perorodzilla's close-ups are placed by their
+        // face point alone (direction.md 5.8).
         assertEquals(
             listOf(
-                FileBossFacePoint("perorodzilla", BossArtVariant.NORMAL, 34, 60, BigDecimal("0.80")),
-                FileBossFacePoint("perorodzilla", BossArtVariant.INSANE, 36, 62, BigDecimal("0.75")),
+                FileBossFacePoint("perorodzilla", BossArtVariant.NORMAL, 34, 45),
+                FileBossFacePoint("perorodzilla", BossArtVariant.INSANE, 36, 45),
             ),
-            points.filter { it.scale != null },
+            points.filter { it.boss == "perorodzilla" },
         )
+        assertEquals(emptyList(), points.filter { it.scale != null })
     }
 
     @Test

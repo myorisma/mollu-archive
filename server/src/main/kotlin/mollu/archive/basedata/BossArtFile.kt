@@ -50,7 +50,7 @@ data class FileBossFacePoint(
  *   "_comment": "...",
  *   "points": [
  *     {"boss": "binah", "variant": "insane", "faceX": 27, "faceY": 60},
- *     {"boss": "perorodzilla", "variant": "insane", "faceX": 36, "faceY": 62, "scale": 0.75}
+ *     {"boss": "example", "variant": "insane", "faceX": 36, "faceY": 62, "scale": 0.75}
  *   ]
  * }
  * ```
