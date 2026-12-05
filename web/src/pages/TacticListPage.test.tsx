@@ -26,7 +26,7 @@ const LIKED = 'GET /api/v1/tactics?liked=true';
 
 /** The list at [entry] for [me], with the list answers given. */
 async function open(
-  entry: string,
+  entry: string | string[],
   me: () => Response | Promise<Response>,
   answers: Record<string, () => Response | Promise<Response>> = {},
 ) {
@@ -37,7 +37,11 @@ async function open(
     [PUBLIC]: () => Response.json(listPage([listItem()])),
     ...answers,
   });
-  const router = createMemoryRouter(routes, { initialEntries: [entry] });
+  const entries = typeof entry === 'string' ? [entry] : entry;
+  const router = createMemoryRouter(routes, {
+    initialEntries: entries,
+    initialIndex: entries.length - 1,
+  });
   render(<App router={router} />);
   await act(() => settle());
   return { server, router };
@@ -313,11 +317,10 @@ describe('the detail fold of the panel (direction.md 5.9 "Detail fold"; spec 14 
   });
 
   it('opens on a back pressed at once after "조건 모두 지우기", before the cleared list is drawn', async () => {
-    const { router } = await open('/tactics', notLoggedIn, answers);
-    await act(async () => {
-      await router.navigate('/tactics?minParties=2');
-      await settle();
-    });
+    // Loaded on the address, as a browser does: back to it later restores the same key and the
+    // same POP, so the router hands the screen nothing new if the cleared address was never drawn.
+    const { router } = await open('/tactics?minParties=2', notLoggedIn, answers);
+    expect(toggle().getAttribute('aria-expanded')).toBe('true');
     fireEvent.click(toggle());
     expect(toggle().getAttribute('aria-expanded')).toBe('false');
 

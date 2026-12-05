@@ -92,10 +92,7 @@ export function TacticListPage() {
   const page = asked ?? 1;
   const { account, setSessionEnded } = useAccount();
   const member = account.status === 'member';
-  // Each move of the router (a new location object) reads the address again, even back to an
-  // address with the same key: a panel move overtaken by a quick back is never drawn, so the screen
-  // sees the same key again, and its panel must still drop the draft of the move it never drew.
-  const applied = useMemo(() => parseFilter(location.search, member), [location, member]);
+  const applied = useMemo(() => parseFilter(location.search, member), [location.search, member]);
   const query = listQuery(location.search, page, member);
   // A link with the liked filter waits for the account: a member's list, not the public one first.
   const waitAccount =
@@ -120,11 +117,11 @@ export function TacticListPage() {
   // panel's own moves clear the timer before they navigate, so one left here was overtaken by a
   // move from outside the panel (back, the sidebar's "택틱 목록", a boss link), and applying it
   // after would drag the viewer back.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs on each move, by the location
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs on each new address, by its key
   useEffect(() => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
-  }, [location]);
+  }, [location.key]);
 
   useEffect(
     () => () => {
@@ -140,8 +137,12 @@ export function TacticListPage() {
       fromPanel.current = true;
       // The fold reads a move to these details as the panel's own, drawn or not.
       knownDetail.current = detailQuery(next);
-      // The first page, as a new history entry: back goes to the conditions before.
-      navigate(address(filterQuery(next)));
+      // The first page, as a new history entry: back goes to the conditions before. Drawn at once
+      // (flushSync), not in a transition: a back pressed right after would otherwise overtake it,
+      // and the router, back on the address the screen still shows (same key, same POP), would
+      // hand the screen nothing new, leaving the panel's draft and the fold on the move never
+      // drawn.
+      navigate(address(filterQuery(next)), { flushSync: true });
     };
     return {
       later: (next) => {
@@ -215,27 +216,25 @@ export function TacticListPage() {
   // first load, or a move from outside the panel (back, a link) that brings other ones. The screen
   // knows the ones last drawn and, from the moment the panel applies a change, the panel's, so its
   // own moves, a pager link and the page's own replace of a page number leave the fold as it is.
-  // This holds when a move is never drawn (a panel move overtaken by a quick back). Nothing closes
-  // it but its own button.
+  // Nothing closes it but its own button.
   const [detailOpen, setDetailOpen] = useState(false);
   const detail = useMemo<DetailFold>(
     () => ({ open: detailOpen, setOpen: setDetailOpen }),
     [detailOpen],
   );
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs on each move, by the location
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs on each new address, by its key
   useEffect(() => {
     const now = detailQuery(applied);
     const before = knownDetail.current;
     knownDetail.current = now;
     if (before !== now && detailCount(applied) > 0) setDetailOpen(true);
-  }, [location]);
+  }, [location.key]);
 
   // A pager link (PUSH) takes the focus to the heading and says the page; back and forward and the
   // panel's own moves leave the focus alone.
   const [paged, setPaged] = useState(false);
   const shownPage = useRef(page);
-  // Every move (each location, also one never drawn in between) uses up the panel's mark, also
-  // one that stays on the same page.
+  // Every move (the key) uses up the panel's mark, also one that stays on the same page.
   // biome-ignore lint/correctness/useExhaustiveDependencies: see above
   useEffect(() => {
     const panel = fromPanel.current;
@@ -244,7 +243,7 @@ export function TacticListPage() {
     shownPage.current = page;
     setPaged(!panel);
     if (navigationType === 'PUSH' && !panel) heading.current?.focus();
-  }, [location, page, navigationType]);
+  }, [location.key, page, navigationType]);
 
   // The list on screen: this query's, or the one before while this one loads.
   const list =
