@@ -405,3 +405,34 @@ export function conditionCount(filter: ListFilter): number {
   const names: ConditionNames = { boss: String, student: String };
   return conditionChips(filter, names).length;
 }
+
+/**
+ * The detailed rows with a value of their own, for the fold's "상세 조건 · n개 고름" (direction.md
+ * 5.9 "Detail fold"): each of 포함 학생, 제외 학생 and 조력자 with a student, 등급 맞추기 other than
+ * 이하, and 파티 수 with a bound.
+ */
+export function detailCount(filter: ListFilter): number {
+  return [
+    filter.include.length > 0,
+    filter.exclude.length > 0,
+    filter.assist !== null,
+    filter.gradeMatch !== 'atMost',
+    filter.minParties !== null || filter.maxParties !== null,
+  ].filter(Boolean).length;
+}
+
+/**
+ * The detailed conditions alone, as the address writes them: two addresses with the same detailed
+ * conditions give the same text, whatever their page, order or first group.
+ */
+export function detailQuery(filter: ListFilter): string {
+  return filterQuery({
+    ...EMPTY_FILTER,
+    include: filter.include,
+    exclude: filter.exclude,
+    assist: filter.assist,
+    gradeMatch: filter.gradeMatch,
+    minParties: filter.minParties,
+    maxParties: filter.maxParties,
+  });
+}

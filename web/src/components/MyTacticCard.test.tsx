@@ -58,7 +58,7 @@ describe('MyTacticCard', () => {
     expect(meta.querySelector('.ig-score')?.textContent).toBe('점수 47,316,210');
   });
 
-  it('is one link to the read page, named by its text, with the popup button beside it', () => {
+  it('is one link to the read page, named by its text, and has no other control', () => {
     const item = draw();
     expect(link().getAttribute('href')).toBe('/tactics/M1');
     expect(link().className).toBe('mine-link');
@@ -66,20 +66,16 @@ describe('MyTacticCard', () => {
     expect(screen.getByRole('link', { name: /^시험 보스 토먼트 2 파티 내 시험 택틱 1/ })).toBe(
       link(),
     );
-    const popup = within(item).getByRole('button', {
-      name: '팝업 창으로 보기: 내 시험 택틱 1 (새 창에서 열림)',
-    });
-    expect(link().contains(popup)).toBe(false);
-    expect(popup.parentElement).toBe(item);
-    expect(popup.className).toBe('popup-button is-icon-only mine-popup');
+    // The popup button is gone (2026-12-05): the card is the tactic list's card.
+    expect(within(item).queryByRole('button')).toBeNull();
+    expect([...item.children]).toEqual([link()]);
+    expect(item.className).toBe('mine-item');
   });
 
   it('names an untitled card by "(제목 없음)"', () => {
     draw({ title: '  ' });
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('(제목 없음)');
-    expect(
-      screen.getByRole('button', { name: '팝업 창으로 보기: (제목 없음) (새 창에서 열림)' }),
-    ).toBeTruthy();
+    expect(screen.getByRole('link', { name: /\(제목 없음\)/ })).toBe(link());
   });
 
   it('shows the score as written, and leaves it out when there is none', () => {
@@ -210,46 +206,8 @@ describe('MyTacticCard', () => {
     expect([0, 7, 1.5, -1].map(slotIndex)).toEqual([-1, -1, -1, -1]);
   });
 
-  it('opens the popup window of the read page, and the same window again', () => {
-    const window1 = { closed: false, focus: vi.fn() };
-    const open = vi.fn(() => window1);
-    vi.stubGlobal('open', open);
-    draw();
-    const popup = screen.getByRole('button', { name: /^팝업 창으로 보기/ });
-    fireEvent.click(popup);
-    fireEvent.click(popup);
-    expect(open).toHaveBeenCalledTimes(1);
-    expect(open).toHaveBeenCalledWith(
-      '/tactics/M1/popup',
-      'tactic-M1',
-      'popup,width=520,height=800',
-    );
-    expect(window1.focus).toHaveBeenCalledTimes(2);
-    expect(screen.queryByRole('alert')).toBeNull();
-  });
-
-  it('offers a new tab when the browser blocks the window', () => {
-    vi.stubGlobal(
-      'open',
-      vi.fn(() => null),
-    );
-    draw();
-    fireEvent.click(screen.getByRole('button', { name: /^팝업 창으로 보기/ }));
-    const alert = screen.getByRole('alert');
-    expect(alert.textContent).toBe('브라우저가 팝업 창을 막았습니다. 새 탭에서 팝업 창 열기');
-    const tab = within(alert).getByRole('link', { name: '새 탭에서 팝업 창 열기' });
-    expect(tab.getAttribute('href')).toBe('/tactics/M1/popup');
-    expect(tab.getAttribute('target')).toBe('_blank');
-  });
-
-  it('with likes, has the like mark after the party preview, inside the link (5.9)', () => {
-    render(
-      <ul>
-        <MyTacticCard item={myTacticItem()} likes={128} />
-      </ul>,
-    );
-    const item = screen.getByRole('listitem');
-    expect(within(item).queryByRole('button')).toBeNull();
+  it('has the like mark after the party preview, inside the link (5.8, 5.9)', () => {
+    const item = draw({ likeCount: 128 });
     const mark = item.querySelector('.mine-likes') as HTMLElement;
     expect(mark.textContent).toBe('좋아요 128');
     expect(within(mark).getByText('좋아요', { exact: false }).className).toBe('visually-hidden');
@@ -257,19 +215,22 @@ describe('MyTacticCard', () => {
     // Right of the preview plate on its row (the stylesheet moves it to the corner when narrow).
     expect(mark.parentElement?.className).toBe('ig-party');
     expect(mark.previousElementSibling?.className).toBe('mine-party');
-    // Without the game heart, the drawn filled heart.
+    // Without the game heart, the drawn filled heart; not liked, so the stylesheet grays it.
+    expect(mark.className).toBe('mine-likes');
     expect(mark.querySelector('svg.react-icon path')?.getAttribute('fill')).toBe('currentColor');
   });
 
-  it('shows no like mark without likes, and 0 likes as 0', () => {
-    draw();
-    expect(document.querySelector('.mine-likes')).toBeNull();
-    cleanup();
-    render(
-      <ul>
-        <MyTacticCard item={myTacticItem()} likes={0} />
-      </ul>,
-    );
-    expect(document.querySelector('.mine-likes')?.textContent).toBe('좋아요 0');
+  it('marks a heart the viewer liked, and says so after the count', () => {
+    const item = draw({ likeCount: 3, liked: true });
+    const mark = item.querySelector('.mine-likes') as HTMLElement;
+    expect(mark.className).toBe('mine-likes is-liked');
+    expect(mark.textContent).toBe('좋아요 3, 내가 누름');
+    expect(within(mark).getByText(', 내가 누름').className).toBe('visually-hidden');
+    expect(screen.getByRole('link', { name: /파티 1개 더 좋아요 3, 내가 누름$/ })).toBe(link());
+  });
+
+  it('shows 0 likes as 0', () => {
+    const item = draw({ likeCount: 0 });
+    expect(item.querySelector('.mine-likes')?.textContent).toBe('좋아요 0');
   });
 });

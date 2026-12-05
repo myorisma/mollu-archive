@@ -222,6 +222,41 @@ class TacticListApiTest : TacticDbTest() {
         assertListed(emptySet(), "minParties" to "4")
     }
 
+    @Test
+    fun `liked is the viewer's own like, and false for every item a visitor sees`() {
+        val liker = insertMember("list-liker")
+        val other = insertMember("list-other")
+        val likedOne = tactic()
+        val otherOne = tactic()
+        val nobodys = tactic()
+        like(likedOne, listOf(liker, other))
+        like(otherOne, listOf(other))
+
+        fun likedOf(page: JsonNode) = byId(page).mapValues { it.value["liked"].booleanValue() }
+
+        val session = memberSessionCookie(liker, Role.MEMBER)
+        assertEquals(
+            mapOf(likedOne to true, otherOne to false, nobodys to false),
+            likedOf(list(session = session)),
+        )
+        // The likes sort and a filter read the same flag.
+        assertEquals(
+            mapOf(likedOne to true, otherOne to false, nobodys to false),
+            likedOf(list("sort" to "likes", "include" to "$A", session = session)),
+        )
+        assertEquals(
+            mapOf(likedOne to true, otherOne to true, nobodys to false),
+            likedOf(list(session = memberSessionCookie(other, Role.MEMBER))),
+        )
+        // A visitor: always present, always false; the counts are everyone's.
+        val seen = list()
+        assertEquals(mapOf(likedOne to false, otherOne to false, nobodys to false), likedOf(seen))
+        assertEquals(
+            mapOf(likedOne to 2, otherOne to 1, nobodys to 0),
+            byId(seen).mapValues { it.value["likeCount"].intValue() },
+        )
+    }
+
     // ---- the order and the pages ----
 
     @Test
@@ -307,6 +342,7 @@ class TacticListApiTest : TacticDbTest() {
                 "armorType",
                 "author",
                 "likeCount",
+                "liked",
                 "publishedAt",
                 "partyCount",
                 "score",
@@ -330,6 +366,7 @@ class TacticListApiTest : TacticDbTest() {
         assertEquals("heavy", item["armorType"].stringValue())
         assertEquals("테스트회원", item["author"]["displayName"].stringValue())
         assertEquals(0, item["likeCount"].intValue())
+        assertFalse(item["liked"].booleanValue())
         assertEquals(BASE.plusMinutes(1).toInstant(), Instant.parse(item["publishedAt"].stringValue()))
         // The My tactics card: party 1 as it is (empty here), every party counted, no score.
         assertEquals(3, item["partyCount"].intValue())

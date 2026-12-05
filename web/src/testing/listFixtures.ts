@@ -23,6 +23,7 @@ export function listItem(changes: Partial<TacticListItem> = {}): TacticListItem 
     armorType: 'special',
     author: { displayName: '작성자' },
     likeCount: 3,
+    liked: false,
     publishedAt: '2026-11-29T03:00:00Z',
     partyCount: 1,
     score: null,

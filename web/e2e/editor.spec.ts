@@ -217,11 +217,11 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
     .getByRole('navigation', { name: '사이트' })
     .getByRole('link', { name: '내 택틱' })
     .click();
-  // The card is one link to the read page; the popup button sits beside it (direction.md 5.8).
+  // The card is one link to the read page with the like mark inside, and no other control
+  // (direction.md 5.8, 2026-12-05).
   const listed = page.locator('.mine-item', { hasText: '브라우저에서 쓴 택틱' });
-  await expect(
-    listed.getByRole('button', { name: '팝업 창으로 보기: 브라우저에서 쓴 택틱 (새 창에서 열림)' }),
-  ).toBeVisible();
+  await expect(listed.getByRole('button')).toHaveCount(0);
+  await expect(listed.getByRole('link').locator('.mine-likes')).toHaveText('좋아요 0');
   await expect(listed.locator('.ig-score')).toHaveText('점수 4006+');
   await listed.getByRole('link').click();
   await expect(page).toHaveURL(`/tactics/${publicId}`);

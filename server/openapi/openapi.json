@@ -2864,6 +2864,13 @@
           "hidden" : {
             "type" : "boolean"
           },
+          "likeCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "liked" : {
+            "type" : "boolean"
+          },
           "partyCount" : {
             "type" : "integer",
             "format" : "int32"
@@ -2899,7 +2906,7 @@
             "enum" : [ "private", "link", "public" ]
           }
         },
-        "required" : [ "armorType", "boss", "content", "createdAt", "difficulty", "hasDraft", "hidden", "partyCount", "preview", "publicId", "students", "terrain", "title", "updatedAt", "visibility" ]
+        "required" : [ "armorType", "boss", "content", "createdAt", "difficulty", "hasDraft", "hidden", "likeCount", "liked", "partyCount", "preview", "publicId", "students", "terrain", "title", "updatedAt", "visibility" ]
       },
       "MyTacticListResponse" : {
         "type" : "object",
@@ -3997,6 +4004,9 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "liked" : {
+            "type" : "boolean"
+          },
           "partyCount" : {
             "type" : "integer",
             "format" : "int32"
@@ -4028,7 +4038,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "armorType", "author", "boss", "content", "difficulty", "likeCount", "partyCount", "preview", "publicId", "students", "terrain", "title" ]
+        "required" : [ "armorType", "author", "boss", "content", "difficulty", "likeCount", "liked", "partyCount", "preview", "publicId", "students", "terrain", "title" ]
       },
       "TacticListResponse" : {
         "type" : "object",

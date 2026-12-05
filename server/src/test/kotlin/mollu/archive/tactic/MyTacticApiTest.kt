@@ -3,6 +3,7 @@ package mollu.archive.tactic
 import mollu.archive.basedata.Difficulty
 import mollu.archive.basedata.Terrain
 import mollu.archive.jooq.tables.references.TACTICS
+import mollu.archive.jooq.tables.references.TACTIC_LIKES
 import mollu.archive.security.SecurityConfig
 import mollu.archive.security.SecurityProblems
 import mollu.archive.security.problem
@@ -130,6 +131,8 @@ class MyTacticApiTest : TacticDbTest() {
                 "score",
                 "preview",
                 "students",
+                "likeCount",
+                "liked",
             ),
             item.properties().map { it.key }.toSet(),
         )
@@ -148,6 +151,8 @@ class MyTacticApiTest : TacticDbTest() {
         assertTrue(item["score"].isNull)
         assertEquals(json.readTree("""{"members":[],"startSkills":[]}"""), item["preview"])
         assertEquals(json.readTree("[]"), item["students"])
+        assertEquals(0, item["likeCount"].intValue())
+        assertFalse(item["liked"].booleanValue())
         assertEquals("total_assault", item["content"].stringValue())
         assertEquals("insane", item["difficulty"].stringValue())
         assertEquals("link", item["visibility"].stringValue())
@@ -160,6 +165,28 @@ class MyTacticApiTest : TacticDbTest() {
         assertFalse(plainItem["hidden"].booleanValue())
         assertFalse(plainItem["hasDraft"].booleanValue())
         assertEquals("private", plainItem["visibility"].stringValue())
+    }
+
+    @Test
+    fun `an item counts every like, of a private tactic too, and says whether the member liked it`() {
+        val third = insertMember("my-tactics-third")
+        val liked = insert(author)
+        val notLiked = insert(author)
+        val nobodys = insert(author)
+        setVisibility(notLiked, Visibility.LINK)
+        // The author liked their own private tactic, with another member; others liked the link one.
+        like(liked, listOf(author, other))
+        like(notLiked, listOf(other, third))
+
+        val items = page(null)["items"].values().associateBy { it["publicId"].stringValue() }
+        assertEquals(
+            mapOf(liked to 2, notLiked to 2, nobodys to 0),
+            items.mapValues { it.value["likeCount"].intValue() },
+        )
+        assertEquals(
+            mapOf(liked to true, notLiked to false, nobodys to false),
+            items.mapValues { it.value["liked"].booleanValue() },
+        )
     }
 
     @Test
@@ -414,6 +441,21 @@ class MyTacticApiTest : TacticDbTest() {
         tactic.bossKey = bossKey
         tactic.terrain = terrain
         return tactics.saveAndFlush(tactic).publicId
+    }
+
+    private fun like(
+        publicId: String,
+        members: List<Long>,
+    ) {
+        val id = dsl.fetchValue(TACTICS.ID, TACTICS.PUBLIC_ID.eq(publicId))!!
+        members.forEach {
+            dsl
+                .insertInto(TACTIC_LIKES)
+                .set(TACTIC_LIKES.USER_ID, it)
+                .set(TACTIC_LIKES.TACTIC_ID, id)
+                .set(TACTIC_LIKES.CREATED_AT, OffsetDateTime.of(2026, 3, 1, 0, 0, 0, 0, ZoneOffset.UTC))
+                .execute()
+        }
     }
 
     private fun setCreatedAt(

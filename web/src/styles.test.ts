@@ -447,7 +447,11 @@ describe('the student faces', () => {
   });
 
   it('are never drawn in gray', () => {
-    expect(declarationsNamed('filter', (value) => value.includes('grayscale'))).toEqual([]);
+    // Only the board card's like heart is grayed, when the viewer did not like the tactic
+    // (direction.md 5.9 "Liked and not liked"); nothing else, and no face.
+    expect(declarationsNamed('filter', (value) => value.includes('grayscale'))).toEqual([
+      '.mine-likes:not(.is-liked) .like-heart: grayscale(1) brightness(0.8)',
+    ]);
   });
 });
 

@@ -168,11 +168,45 @@ test('the list filters and sorts by keyboard, the conditions in the address', as
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('택틱 목록');
   await expect(page.locator('.list-count')).toHaveText('2개');
   await expectTitles(page, [SECOND, FIRST]);
-  // The My tactics card (5.9): the like mark where My tactics has the popup button, no author
-  // and no date, and the boss line, the party count and party 1 as on My tactics.
+  // The My tactics card (5.8, 5.9): the like mark, no author and no date, and the boss line, the
+  // party count and party 1 as on My tactics. The member liked the first one: its heart is in
+  // color and the mark says so; the other's heart is gray (5.9 "Liked and not liked").
   const cards = page.locator('main .board-list > li.mine-item');
-  await expect(cards.locator('.mine-likes')).toHaveText(['좋아요 0', '좋아요 1']);
+  await expect(cards.locator('.mine-likes')).toHaveText(['좋아요 0', '좋아요 1, 내가 누름']);
+  await expect(cards.locator('.mine-likes.is-liked')).toHaveText(['좋아요 1, 내가 누름']);
   await expect(cards.getByRole('button')).toHaveCount(0);
+  // The run has no heart picture: the drawn heart, pink when liked, gray when not; the count
+  // keeps the plate's ink in both.
+  const heartColor = (index: number) =>
+    cards
+      .nth(index)
+      .locator('.mine-likes .react-icon')
+      .evaluate((icon) => getComputedStyle(icon).color);
+  expect(await heartColor(0)).not.toBe(await heartColor(1));
+  const inkOf = (index: number) =>
+    cards
+      .nth(index)
+      .locator('.mine-likes')
+      .evaluate((mark) => getComputedStyle(mark).color);
+  expect(await inkOf(0)).toBe(await inkOf(1));
+  // The mark sits right of the preview plate, its bottom edge on the plate's (5.9 "Like mark place").
+  const plate = await cards.nth(1).locator('.mine-party').boundingBox();
+  const mark = await cards.nth(1).locator('.mine-likes').boundingBox();
+  expect(plate && mark).toBeTruthy();
+  if (plate && mark) {
+    expect(Math.abs(plate.y + plate.height - (mark.y + mark.height))).toBeLessThan(0.5);
+    expect(mark.x).toBeGreaterThan(plate.x + plate.width);
+  }
+  // A visitor sees every heart gray, and no "내가 누름".
+  const visitor = await context.browser()?.newPage();
+  if (!visitor) throw new Error('no browser');
+  await visitor.goto('/tactics');
+  await expect(visitor.locator('main .board-list .mine-likes')).toHaveText([
+    '좋아요 0',
+    '좋아요 1',
+  ]);
+  await expect(visitor.locator('.mine-likes.is-liked')).toHaveCount(0);
+  await visitor.close();
   await expect(listOf(page)).not.toContainText('작성자');
   await expect(cards.locator('time')).toHaveCount(0);
   await expect(cards.nth(1).locator('.ig-top .pc')).toHaveText('1 파티');
@@ -200,6 +234,15 @@ test('the list filters and sorts by keyboard, the conditions in the address', as
   await expect(page).toHaveURL('/tactics?sort=likes');
   await expectTitles(page, [FIRST, SECOND]);
 
+  // The detailed rows are folded (5.9 "Detail fold"): the toggle opens them by the keyboard.
+  const detail = page.getByRole('button', { name: /^상세 조건/ });
+  await expect(detail).toHaveText('▸상세 조건');
+  await expect(detail).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByRole('button', { name: '포함 학생 고르기' })).toHaveCount(0);
+  await pressByKeyboard(page, detail);
+  await expect(detail).toHaveAttribute('aria-expanded', 'true');
+  await expect(detail).toHaveText('▾상세 조건');
+
   // A student to include, picked in the window by the keyboard: at once, no pause.
   const add = page.getByRole('button', { name: '포함 학생 고르기' });
   await pressByKeyboard(page, add);
@@ -219,6 +262,7 @@ test('the list filters and sorts by keyboard, the conditions in the address', as
   await expect(add).toBeFocused();
   await expectTitles(page, [FIRST]);
   await expect(page.getByRole('combobox', { name: '학생20001 등급' })).toHaveValue('');
+  await expect(detail).toHaveText('▾상세 조건 · 1개 고름');
   await expectFits(page, 1280, 'the list with a student picked');
 
   // Its "×" takes it out and gives the focus to the add button.
@@ -249,6 +293,31 @@ test('the list filters and sorts by keyboard, the conditions in the address', as
   await page.getByRole('combobox', { name: '난이도' }).selectOption('hardcore');
   await expect(page).toHaveURL('/tactics?difficulty=hardcore&sort=likes');
   await expectTitles(page, [SECOND]);
+
+  // The fold never closes on its own: the student taken out, it stays open.
+  await expect(detail).toHaveAttribute('aria-expanded', 'true');
+
+  // A load with a detailed condition opens the fold on its own.
+  await page.goto('/tactics?minParties=2&sort=likes');
+  await expect(detail).toHaveAttribute('aria-expanded', 'true');
+  await expect(detail).toHaveText('▾상세 조건 · 1개 고름');
+  await expect(page.getByRole('combobox', { name: '파티 수 최소' })).toHaveValue('2');
+  // Closed by the viewer, cleared: it stays as it is.
+  await detail.click();
+  await expect(detail).toHaveAttribute('aria-expanded', 'false');
+  await expect(detail).toHaveText('▸상세 조건 · 1개 고름');
+  await page
+    .locator('.filter-head')
+    .getByRole('button', { name: /조건 모두 지우기/ })
+    .click();
+  await expect(page).toHaveURL('/tactics?sort=likes');
+  await expect(detail).toHaveText('▸상세 조건');
+  // Back, from outside the panel, to the address with the condition: open again.
+  await page.goBack();
+  await expect(page).toHaveURL('/tactics?minParties=2&sort=likes');
+  await expect(detail).toHaveAttribute('aria-expanded', 'true');
+  await page.goto('/tactics?difficulty=hardcore&sort=likes');
+  await expect(detail).toHaveAttribute('aria-expanded', 'false');
 
   // The address alone opens the same: a new load reads it back into the panel.
   await page.reload();
@@ -288,7 +357,7 @@ test('the liked filter holds the liked tactics, with no remove button on the car
   // The board card with its ♡ count; unliking is done on the read screen, so the card has no
   // button of its own (spec 14 item 74).
   const card = listOf(page).locator('li.mine-item', { hasText: FIRST });
-  await expect(card.locator('.mine-likes')).toHaveText('좋아요 1');
+  await expect(card.locator('.mine-likes.is-liked')).toHaveText('좋아요 1, 내가 누름');
   await expect(card.getByRole('button')).toHaveCount(0);
 
   // An old bookmark link is the public list now: `bookmarked` is no condition any more.
@@ -371,6 +440,18 @@ test('the home, the 총력전·대결전 screen, the list and the liked filter f
         await shot(each, `${theme}-list-${width}-folded`);
         await fold.locator('summary').click();
         await expect(each.getByRole('combobox', { name: '보스' })).toBeVisible();
+        // The detail fold inside it, opened on arrival by the student condition.
+        const detail = fold.getByRole('button', { name: /^상세 조건/ });
+        await expect(detail).toHaveAttribute('aria-expanded', 'true');
+        await expect(detail).toHaveText('▾상세 조건 · 1개 고름');
+        await expect(fold.getByRole('button', { name: '포함 학생 고르기' })).toBeVisible();
+        await expectFits(each, width, `the list, opened, ${at}`);
+        await shot(each, `${theme}-list-${width}-opened`);
+        await detail.click();
+        await expect(detail).toHaveText('▸상세 조건 · 1개 고름');
+        await expect(fold.getByRole('button', { name: '포함 학생 고르기' })).toBeHidden();
+        await shot(each, `${theme}-list-${width}-opened-detail-closed`);
+        await detail.click();
         // A row of boxes wraps instead of running under its own clipped edge.
         const cut = await each.locator('.filter-fold .segments').evaluateAll((rows) =>
           rows.flatMap((row) => {
@@ -384,6 +465,14 @@ test('the home, the 총력전·대결전 screen, the list and the liked filter f
       }
       await expectFits(each, width, `the list, ${at}`);
       await shot(each, `${theme}-list-${width}`);
+      if (width >= 768) {
+        const detail = each.getByRole('button', { name: /^상세 조건/ });
+        await expect(detail).toHaveText('▾상세 조건 · 1개 고름');
+        await detail.click();
+        await expect(detail).toHaveText('▸상세 조건 · 1개 고름');
+        await expectFits(each, width, `the list, detail fold closed, ${at}`);
+        await shot(each, `${theme}-list-${width}-detail-closed`);
+      }
 
       await each.goto('/tactics?liked=true');
       await expect(each.locator('main .board-list > li.mine-item')).toHaveCount(1);
