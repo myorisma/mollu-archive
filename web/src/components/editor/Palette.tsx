@@ -151,12 +151,12 @@ export function Palette({ party, card }: { party: number; card: CardStep | null 
     ) : bossGimmicksState === 'failed' ? (
       <p className="palette-note">
         보스 기믹을 불러오지 못했습니다. <span className="palette-nowrap">{toCustom}으로</span>{' '}
-        적거나, 저장한 뒤 화면을 새로 고쳐 주세요.
+        추가하거나, 저장한 뒤 화면을 새로 고쳐 주세요.
       </p>
     ) : boss.length === 0 ? (
       <p className="palette-note">
-        이 보스의 기믹은 아직 없습니다. <span className="palette-nowrap">{toCustom}으로</span> 적어
-        주세요.
+        이 보스의 기믹은 아직 없습니다. <span className="palette-nowrap">{toCustom}으로</span>{' '}
+        추가해 주세요.
       </p>
     ) : null;
 
