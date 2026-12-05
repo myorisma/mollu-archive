@@ -540,6 +540,27 @@ test('the 보스 정보 screen saves the tactic under the typed name', async ({ 
   expect((await storedTactic(publicId)).title).toBe('비나 4006+ 택틱');
 });
 
+// A member who is not the author meets the server's 403 `notAuthor`: the editor says so.
+test("the editor of another member's tactic says only the author edits it", async ({ page }) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = 'AAAAAAAAAAAAAAAAAAAAAA';
+  await page.route(`**/api/v1/tactics/${publicId}/edit`, (route) =>
+    route.fulfill({
+      status: 403,
+      contentType: 'application/problem+json',
+      body: JSON.stringify({ status: 403, code: 'notAuthor' }),
+    }),
+  );
+  await page.goto(editPath(publicId));
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('이 택틱을 수정할 수 없습니다');
+  await expect(page).toHaveTitle('수정할 수 없는 택틱 · 몰루 아카이브');
+  await expect(page.getByText('작성자만 수정할 수 있습니다.')).toBeVisible();
+  await expect(page.getByRole('link', { name: '택틱 페이지로 가기' })).toHaveAttribute(
+    'href',
+    `/tactics/${publicId}`,
+  );
+});
+
 // Spec 8: an emptied title is saved as "{boss name} 택틱", and the editor shows what was saved.
 test('a title emptied in the editor is saved as the temporary name', async ({ page, context }) => {
   await signUp(page, MEMBER_SUBJECT, '작성자');
