@@ -1,5 +1,5 @@
 import { expect, type Page, type TestInfo, test } from '@playwright/test';
-import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
+import { csrfToken, MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
 import {
   addPanel,
   createTactic,
@@ -7,6 +7,7 @@ import {
   pickerSearch,
   SMALL_DOCUMENT,
   seriousViolations,
+  showNames,
 } from './editor';
 import { READ_EDITOR_BASICS_ID, READ_STUDENTS, readPath } from './tactics';
 
@@ -473,4 +474,216 @@ test('the cards are at 80%, the assist badge hangs, and a full party closes the 
   await expect(addPanel(page)).toHaveCount(0);
   await expect(status(page)).toHaveText(`${name(9001)}을 되돌렸습니다. 여섯 자리가 다 찼습니다.`);
   await expect(page.getByRole('button', { name: `${name(9001)} 빼기` })).toBeFocused();
+});
+
+/**
+ * The bar under each group's class lettering, in the page's CSS px: where its ends are against
+ * the lines of the group's outer card edges (direction.md 5.8 "Group head rule length"). A card
+ * leans 10° about its middle, so its left edge line runs through its slot's left side at the
+ * card's middle height and leans 10°; so does the right one. The slot is used, not the card, so an
+ * EMPTY cell counts as a card. offLeft and offRight are the bar's ends minus those lines at the
+ * bar's middle height; corner is how far right of the first card's top left corner the bar
+ * starts, and room is the space left before the next group's bar on the same line.
+ */
+async function groupBars(page: Page, scope: string) {
+  return page.evaluate((selector) => {
+    const tan = Math.tan((10 * Math.PI) / 180);
+    const px = (value: string) => Number.parseFloat(value) || 0;
+    const bars = [...document.querySelectorAll(`${selector} .fgroup`)]
+      .filter((group) => group.getClientRects().length > 0)
+      .map((group) => {
+        const row = group.querySelector('.fcards') as HTMLElement;
+        const box = row.getBoundingClientRect();
+        const style = getComputedStyle(row);
+        // The board may be zoomed: the computed lengths are before the zoom, the box after it.
+        const zoom = box.width / px(style.width);
+        const bar = getComputedStyle(row, '::before');
+        const width = px(bar.width);
+        const height = px(bar.height);
+        const middleX = px(bar.left) + width / 2;
+        const middleY = px(bar.top) + height / 2;
+        const lean = new DOMMatrix(bar.transform);
+        const at = (x: number, y: number) => ({
+          x: box.left + zoom * (middleX + lean.a * x + lean.c * y + lean.e),
+          y: box.top + zoom * (middleY + lean.b * x + lean.d * y + lean.f),
+        });
+        const left = at(-width / 2, 0);
+        const right = at(width / 2, 0);
+        const slots = [...row.children].map((slot) => slot.getBoundingClientRect());
+        const first = slots[0];
+        const last = slots[slots.length - 1];
+        const card = row.querySelector('.fcard-card, .fcard-empty') as HTMLElement;
+        const cardBox = card.getBoundingClientRect();
+        const cardMiddle = cardBox.top + cardBox.height / 2;
+        const firstCard = row.firstElementChild?.querySelector('.fcard-card');
+        const firstTop = firstCard?.getBoundingClientRect();
+        return {
+          role: group.className,
+          slots: slots.length,
+          offLeft: left.x - (first.left + (cardMiddle - left.y) * tan),
+          offRight: right.x - (last.right + (cardMiddle - right.y) * tan),
+          corner: firstTop
+            ? at(-width / 2, -height / 2).x - (firstTop.left + firstTop.height * tan)
+            : null,
+          gap: cardBox.top - at(0, height / 2).y,
+          start: at(-width / 2, -height / 2).x,
+          end: Math.max(at(width / 2, -height / 2).x, right.x),
+          top: Math.round(left.y),
+        };
+      });
+    return bars.map((bar, index) => {
+      const next = bars[index + 1];
+      return { ...bar, room: next && next.top === bar.top ? next.start - bar.end : null };
+    });
+  }, scope);
+}
+
+async function expectBarsOnTheEdges(page: Page, scope: string, where: string) {
+  const bars = await groupBars(page, scope);
+  expect(bars.length, `groups in ${where}`).toBeGreaterThan(0);
+  const width = await page.evaluate(() => document.documentElement.clientWidth);
+  for (const bar of bars) {
+    const name = `${where}, ${bar.role} of ${bar.slots}`;
+    expect(Math.abs(bar.offLeft), `${name}: left end off the first card's edge line`).toBeLessThan(
+      1,
+    );
+    expect(Math.abs(bar.offRight), `${name}: right end off the last card's edge line`).toBeLessThan(
+      1,
+    );
+    // Above the cards, with a gap, so the ends sit right of the cards' top corners.
+    expect(bar.gap, `${name}: gap to the cards`).toBeGreaterThan(4);
+    if (bar.corner !== null) expect(bar.corner, `${name}: right of the corner`).toBeGreaterThan(0);
+    if (bar.room !== null) expect(bar.room, `${name}: room to the next bar`).toBeGreaterThan(4);
+    expect(bar.end, `${name}: inside the window`).toBeLessThan(width);
+  }
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+    ),
+    `${where}: no sideways scroll`,
+  ).toBe(true);
+}
+
+// direction.md 5.8 "Group head rule length": the bar spans the cards' top edge, its ends on the
+// slanted outer edges of the first and last card, in the editor (an EMPTY last slot in both
+// groups), on the read screen and in its popup, at both widths, names shown or not.
+test('the group bar ends on the outer card edges, EMPTY slots counted', async ({
+  page,
+  context,
+}) => {
+  // Eleven page loads: more than the usual time.
+  test.slow();
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page, { document: SMALL_DOCUMENT });
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await openEditor(page, publicId);
+    await expect(board(page).locator('.fcard-empty')).toHaveCount(3);
+    await expectBarsOnTheEdges(page, '.party-panel:not([hidden]) .party-setup', `editor ${width}`);
+  }
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const path of [
+      readPath(READ_EDITOR_BASICS_ID),
+      readPath(publicId),
+      `${readPath(publicId)}/popup`,
+    ]) {
+      await page.goto(path);
+      await expect(page.locator('.party-panel:not([hidden]) .fcard-card').first()).toBeVisible();
+      await expectBarsOnTheEdges(page, '.party-panel:not([hidden])', `${path} ${width}`);
+    }
+    await page.goto(readPath(publicId));
+    await expect(page.locator('.party-panel:not([hidden]) .fcard-card').first()).toBeVisible();
+    await showNames(page);
+    await expectBarsOnTheEdges(page, '.party-panel:not([hidden])', `${publicId} names ${width}`);
+  }
+});
+
+/**
+ * The board card's party 1 preview (direction.md 5.8, 5.9): per card, how far the bars' right ends
+ * stay inside the pale plate, inside every box on the way up that clips, and clear of the like
+ * mark; in the page's CSS px.
+ */
+async function previewRoom(page: Page) {
+  return page.evaluate(() =>
+    [...document.querySelectorAll('.mine-item')].map((item) => {
+      const plate = item.querySelector('.mine-party') as HTMLElement;
+      const plateBox = plate.getBoundingClientRect();
+      const ends = [...plate.querySelectorAll('.fcards')].map((row) => {
+        const box = row.getBoundingClientRect();
+        const zoom = box.width / Number.parseFloat(getComputedStyle(row).width);
+        const bar = getComputedStyle(row, '::before');
+        const width = Number.parseFloat(bar.width);
+        const height = Number.parseFloat(bar.height);
+        const lean = new DOMMatrix(bar.transform);
+        const x = (dx: number, dy: number) =>
+          box.left +
+          zoom * (Number.parseFloat(bar.left) + width / 2 + lean.a * dx + lean.c * dy + lean.e);
+        const top = box.top + zoom * Number.parseFloat(bar.top);
+        return {
+          right: Math.max(x(width / 2, -height / 2), x(width / 2, height / 2)),
+          top,
+          bottom: top + zoom * height,
+        };
+      });
+      const right = Math.max(...ends.map((end) => end.right));
+      // Every box from the plate up to the card that clips what overflows it.
+      let clip = Number.POSITIVE_INFINITY;
+      for (let at: Element | null = plate; at && at !== item.parentElement; at = at.parentElement) {
+        const style = getComputedStyle(at);
+        if (style.overflowX !== 'visible' || style.overflowY !== 'visible') {
+          clip = Math.min(clip, at.getBoundingClientRect().right);
+        }
+      }
+      const mark = (item.querySelector('.mine-likes') as HTMLElement).getBoundingClientRect();
+      const touchesMark = ends.some(
+        (end) => end.right > mark.left && end.top < mark.bottom && end.bottom > mark.top,
+      );
+      return {
+        groups: ends.length,
+        plate: plateBox.right - 1 - right,
+        clip: clip - right,
+        card: item.getBoundingClientRect().right - right,
+        touchesMark,
+      };
+    }),
+  );
+}
+
+// The same bar on the board card's party 1 preview, the list's and My tactics', at 45% and 40%: a
+// full party, so the special group's bar, about 10px past its row before the zoom, is the last
+// thing on the plate's right.
+test('the group bar of the board card preview ends on the card edges, inside its plate', async ({
+  page,
+  context,
+}) => {
+  test.slow();
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page, { document: FULL });
+  const headers = { 'X-XSRF-TOKEN': await csrfToken(context, page) };
+  const shared = await page.request.patch(`/api/v1/tactics/${publicId}/visibility`, {
+    headers,
+    data: { visibility: 'public' },
+  });
+  expect(shared.status(), await shared.text()).toBe(200);
+  for (const [path, where] of [
+    ['/tactics', 'list'],
+    ['/me/tactics', 'My tactics'],
+  ]) {
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(path);
+      await expect(page.locator('.mine-item .mine-party .fcard-card')).toHaveCount(6);
+      await expectBarsOnTheEdges(page, '.mine-item .mine-party', `${where} ${width}`);
+      const rooms = await previewRoom(page);
+      expect(rooms, `${where} ${width}`).toHaveLength(1);
+      for (const room of rooms) {
+        expect(room.groups, `${where} ${width}: groups`).toBe(2);
+        expect(room.plate, `${where} ${width}: room inside the plate`).toBeGreaterThan(0);
+        expect(room.clip, `${where} ${width}: room inside what clips`).toBeGreaterThan(0);
+        expect(room.card, `${where} ${width}: room inside the card`).toBeGreaterThan(0);
+        expect(room.touchesMark, `${where} ${width}: the like mark`).toBe(false);
+      }
+    }
+  }
 });

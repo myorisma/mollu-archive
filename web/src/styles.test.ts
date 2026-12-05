@@ -456,7 +456,7 @@ describe('the student faces', () => {
 
 describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
   it('is 80% of the first card, its fixed parts now shares of the card', () => {
-    const card = onlyRule('.fcard, .fcard-empty');
+    const card = onlyRule('.fgroup, .fcard, .fcard-empty');
     expect(card.get('--fc-w')).toBe('5.9rem');
     expect(card.get('--fc-h')).toBe('5.5rem');
     const digit = onlyRule('.fcard-digit');
@@ -466,10 +466,25 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
     expect(win.get('border-radius')).toBe('7.6cqw 6.8cqw 0.85cqw 10.2cqw');
     expect(win.get('inset')).toBe('1.7cqw 1.7cqw calc(10% - 0.6px)');
     // A phone never makes it bigger than that; the small cards keep their size.
-    expect(onlyRule('.fcard, .fcard-empty', ['@media (width < 48rem)']).get('--fc-w')).toBe(
-      'clamp(3.75rem, calc((100vw - 6.5rem) / 4), 5.9rem)',
-    );
+    expect(
+      onlyRule('.fgroup, .fcard, .fcard-empty', ['@media (width < 48rem)']).get('--fc-w'),
+    ).toBe('clamp(3.75rem, calc((100vw - 6.5rem) / 4), 5.9rem)');
     expect(onlyRule('.fcard-mini').get('--fc-w')).toBe('4.5rem');
+  });
+
+  it("puts the group bar's ends on the outer card edges (direction.md 5.8)", () => {
+    // The bar is the card row's, so it is as long as the slots, whatever the lettering's width.
+    // The group gives it the card height, also where the board is scaled.
+    expect(RULES.filter((rule) => rule.selector === '.fgroup-head::after')).toEqual([]);
+    expect(onlyRule('.mine-party .fgroup, .mine-party .fcard').get('--fc-h')).toBe('5.5rem');
+    const bar = onlyRule('.fcards::before');
+    expect(bar.get('inset-inline')).toBe('0');
+    expect(bar.get('bottom')).toBe('calc(100% + var(--space-3))');
+    // Moved right by the height from the cards' middle to its own, times tan 10°, then leaned.
+    expect(bar.get('transform')).toBe(
+      'translatex(calc((var(--fg-rule) / 2 + var(--space-3) + var(--fc-h) / 2) * tan(10deg))) skewx(-10deg)',
+    );
+    expect(onlyRule('.fcard-card').get('transform')).toBe('skewx(-10deg)');
   });
 
   it('lays one sky ground under every attack type, the picture turned back by the lean', () => {
