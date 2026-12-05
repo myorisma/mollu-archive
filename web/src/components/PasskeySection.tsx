@@ -97,11 +97,11 @@ export function PasskeySection({ level = 2 }: { level?: 2 | 3 } = {}) {
     setResult(null);
     try {
       await deletePasskey(passkey.id);
-      setResult({ kind: 'done', text: '패스키를 지웠습니다.' });
+      setResult({ kind: 'done', text: '패스키를 삭제했습니다.' });
       load();
     } catch (error: unknown) {
       if (!ended(error)) {
-        setResult({ kind: 'failed', text: errorMessage(error, '패스키를 지우지 못했습니다.') });
+        setResult({ kind: 'failed', text: errorMessage(error, '패스키를 삭제하지 못했습니다.') });
       }
     }
     registerButton.current?.focus();
@@ -111,7 +111,7 @@ export function PasskeySection({ level = 2 }: { level?: 2 | 3 } = {}) {
     <section aria-labelledby={titleId} className="passkeys">
       <Heading id={titleId}>패스키</Heading>
       <p id={hintId} className="hint">
-        패스키를 등록하면 다음부터 로그인 창의 "패스키로 로그인"으로 로그인할 수 있습니다. 이름은
+        패스키를 등록하면 다음부터 로그인 팝업의 "패스키로 로그인"으로 로그인할 수 있습니다. 이름은
         목록에서 알아보는 데 씁니다.
       </p>
       {listFailed && (
@@ -136,10 +136,10 @@ export function PasskeySection({ level = 2 }: { level?: 2 | 3 } = {}) {
               <button
                 type="button"
                 className="tool-button danger"
-                aria-label={`지우기: ${passkey.label}`}
+                aria-label={`삭제: ${passkey.label}`}
                 onClick={() => setDeleting(passkey)}
               >
-                지우기
+                삭제
               </button>
             </li>
           ))}
@@ -182,13 +182,13 @@ export function PasskeySection({ level = 2 }: { level?: 2 | 3 } = {}) {
       )}
       {deleting && (
         <ConfirmDialog
-          title="패스키 지우기"
-          confirm="지우기"
+          title="패스키 삭제"
+          confirm="삭제"
           danger
           onConfirm={() => remove(deleting)}
           onCancel={() => setDeleting(null)}
         >
-          {`${deleting.label}: 지우면 이 패스키로는 더 로그인할 수 없습니다.`}
+          {`${deleting.label}: 삭제하면 이 패스키로는 더 로그인할 수 없습니다.`}
         </ConfirmDialog>
       )}
     </section>

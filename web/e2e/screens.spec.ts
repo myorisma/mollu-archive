@@ -100,7 +100,7 @@ async function waitForScreen(page: Page, menuItem: 'visitor' | 'member'): Promis
     page
       .getByRole('status')
       .and(page.locator(':not([id^="dnd-kit-"]):not(.home-alert-line)'))
-      .filter({ hasNotText: '표시 이름을 바꿨습니다.' }),
+      .filter({ hasNotText: '닉네임을 바꿨습니다.' }),
   ).toHaveCount(0);
 }
 
@@ -234,7 +234,7 @@ test('the read screen', async ({ context }, testInfo) => {
     await page.goto(readPath(READ_EXAMPLE_ID));
     await waitForScreen(page, 'visitor');
     await page.mouse.move(0, 0);
-    // The stop before the first card is the spec table's "구성원 스펙 자세히" (closed); Tab from
+    // The stop before the first card is the spec table's "학생 상세 스펙" (closed); Tab from
     // there, so :focus-visible holds.
     await page.locator('.party-panel:not([hidden]) .spec-details summary').focus();
     await page.keyboard.press('Tab');
@@ -397,9 +397,9 @@ test("a member's screens", async ({ context }, testInfo) => {
       renames += 1;
       await page.goto('/me');
       await waitForScreen(page, 'member');
-      await page.getByRole('textbox', { name: '새 표시 이름' }).fill(`바뀐이름${renames}`);
+      await page.getByRole('textbox', { name: '새 닉네임' }).fill(`바뀐이름${renames}`);
       await page.getByRole('button', { name: '바꾸기' }).click();
-      await expect(page.getByText('표시 이름을 바꿨습니다.')).toBeVisible();
+      await expect(page.getByText('닉네임을 바꿨습니다.')).toBeVisible();
       await shoot(page, variant, 'member-renamed', testInfo);
     });
 
@@ -492,7 +492,7 @@ test("the editor's screens", async ({ context }, testInfo) => {
       // A tactic with no student: nothing opens by itself; the 학생 편성 panel from a slot.
       await openEditor(page, empty);
       await expect(page.getByRole('dialog')).toHaveCount(0);
-      await page.getByRole('button', { name: 'EMPTY, 스트라이커 1번 빈 자리 고르기' }).click();
+      await page.getByRole('button', { name: 'EMPTY, 스트라이커 1번 빈 자리 선택' }).click();
       await expect(page.getByRole('region', { name: '학생 편성' })).toBeVisible();
       await shoot(page, variant, 'member-editor-add-panel', testInfo, false);
 
@@ -504,7 +504,7 @@ test("the editor's screens", async ({ context }, testInfo) => {
       const panel = page.getByRole('tabpanel');
       await panel.locator('.card-toggle').nth(1).click();
       await panel.locator('.block-press').first().click();
-      await expect(page.getByRole('group', { name: '고른 블록 도구' })).toBeVisible();
+      await expect(page.getByRole('group', { name: '선택한 블록 도구' })).toBeVisible();
       await titleBox(page).blur();
       // The presses scrolled the page; at the top the sticky bar and palette are in their places.
       await page.evaluate(() => window.scrollTo(0, 0));

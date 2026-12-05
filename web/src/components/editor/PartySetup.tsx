@@ -250,8 +250,8 @@ export function PartySetup({
     setRemoved(null);
     setSaid(
       picks
-        ? '시작 스킬 고르기를 껐습니다. 카드를 누르면 편성에서 뺍니다.'
-        : '시작 스킬 고르기를 켰습니다. 카드를 누르면 시작 스킬로 고릅니다.',
+        ? '시작 스킬 편집 모드를 껐습니다. 카드를 누르면 편성에서 뺍니다.'
+        : '시작 스킬 편집 모드를 켰습니다. 카드를 누르면 시작 스킬로 고릅니다.',
     );
   }
 
@@ -261,7 +261,7 @@ export function PartySetup({
     event.preventDefault();
     event.stopPropagation();
     setPicks(false);
-    setSaid('시작 스킬 고르기를 껐습니다. 카드를 누르면 편성에서 뺍니다.');
+    setSaid('시작 스킬 편집 모드를 껐습니다. 카드를 누르면 편성에서 뺍니다.');
   }
 
   const card = (member: Member) => {
@@ -338,7 +338,7 @@ export function PartySetup({
                     className={adding?.target === slot ? 'fcard-empty is-target' : 'fcard-empty'}
                     data-focus={slotFocus(index, slot)}
                     // The name starts with what the slot shows (WCAG 2.5.3) and says which it is.
-                    aria-label={`EMPTY, ${ROLE_WORDS[role]} ${at + 1}번 빈 자리 고르기`}
+                    aria-label={`EMPTY, ${ROLE_WORDS[role]} ${at + 1}번 빈 자리 선택`}
                     onClick={() => openAdd(slot)}
                   >
                     <span className="fcard-empty-box" aria-hidden="true">
@@ -375,7 +375,7 @@ export function PartySetup({
         </div>
         {onRemove && (
           <button type="button" className="tool-button danger party-remove" onClick={onRemove}>
-            <span aria-hidden="true">×</span> 파티 지우기
+            <span aria-hidden="true">×</span> 파티 삭제
           </button>
         )}
       </div>
@@ -416,7 +416,7 @@ export function PartySetup({
             type="button"
             className="skill-toggle"
             data-focus={skillToggleFocus(index)}
-            aria-label="시작 스킬 고르기"
+            aria-label="시작 스킬 편집 모드"
             aria-pressed={picks}
             aria-disabled={noMembers || undefined}
             aria-describedby={noMembers ? noMembersId : undefined}
@@ -437,7 +437,7 @@ export function PartySetup({
         </div>
         {noMembers ? (
           <p id={noMembersId} className="choice-why start-why">
-            구성원을 넣으면 시작 스킬을 고를 수 있습니다.
+            학생을 편성하면 시작 스킬을 고를 수 있습니다.
           </p>
         ) : (
           picks && (
@@ -561,8 +561,8 @@ function StartHpField({ index, party }: { index: number; party: Party }) {
         </span>
         <p id={hintId} className={wrong ? 'hint error' : 'hint'}>
           {wrong
-            ? '0 이상의 숫자를 적어 주세요. 소수점 아래는 세 자리까지입니다.'
-            : '둘 다 적습니다. 나중에 보스와 난이도로 채워집니다.'}
+            ? '0 이상의 숫자를 입력해 주세요. 소수점 아래는 세 자리까지입니다.'
+            : '줄과 만을 둘 다 입력합니다. 나중에 보스와 난이도로 채워집니다.'}
         </p>
         <FieldErrors texts={hpErrors} />
       </fieldset>

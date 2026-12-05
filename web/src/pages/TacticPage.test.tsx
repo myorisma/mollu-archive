@@ -82,7 +82,7 @@ describe('TacticPage', () => {
     });
     openAt('/tactics/a%3Fb');
 
-    await screen.findByRole('heading', { name: '없거나 볼 수 없는 택틱이에요' });
+    await screen.findByRole('heading', { name: '없거나 볼 수 없는 택틱입니다' });
     expect(server.requests()).toContain('GET /api/v1/tactics/a%3Fb');
   });
 
@@ -148,12 +148,12 @@ describe('TacticPage', () => {
     openAt();
 
     expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe(
-      '없거나 볼 수 없는 택틱이에요',
+      '없거나 볼 수 없는 택틱입니다',
     );
     expect(screen.getByRole('link', { name: '택틱 목록으로 가기' }).getAttribute('href')).toBe(
       '/tactics',
     );
-    expect(document.title).toBe('없거나 볼 수 없는 택틱이에요 · 몰루 아카이브');
+    expect(document.title).toBe('없거나 볼 수 없는 택틱 · 몰루 아카이브');
   });
 
   it('says a failed load, and loads again on the button, which stays while it loads', async () => {

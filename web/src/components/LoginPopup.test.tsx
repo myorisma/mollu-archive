@@ -205,7 +205,7 @@ describe('step 2: 가입', () => {
     expect(submit.getAttribute('aria-disabled')).toBe('true');
     expect(submit.className).toContain('ig-final');
 
-    fireEvent.change(within(dialog).getByRole('textbox', { name: '표시 이름' }), {
+    fireEvent.change(within(dialog).getByRole('textbox', { name: '닉네임' }), {
       target: { value: '새선생' },
     });
     fireEvent.click(within(dialog).getByRole('checkbox', { name: /이용약관.*동의합니다/ }));
@@ -237,7 +237,7 @@ describe('step 2: 가입', () => {
       answers: { 'POST /api/v1/signup': () => problem(400, 'invalidDisplayName') },
     });
     const dialog = popup('가입');
-    fireEvent.change(within(dialog).getByRole('textbox', { name: '표시 이름' }), {
+    fireEvent.change(within(dialog).getByRole('textbox', { name: '닉네임' }), {
       target: { value: 'admin' },
     });
     fireEvent.click(within(dialog).getByRole('checkbox', { name: /이용약관.*동의합니다/ }));
@@ -245,7 +245,7 @@ describe('step 2: 가입', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: '가입하기' }));
 
     expect((await within(dialog).findByRole('alert')).textContent).toMatch(
-      /^쓸 수 없는 표시 이름입니다/,
+      /^쓸 수 없는 닉네임입니다/,
     );
     expect(popup('가입')).toBe(dialog);
     expect(goTo).not.toHaveBeenCalled();
@@ -469,7 +469,7 @@ describe("the home notice's 로그인 (spec 7)", () => {
     });
     expect(address(router)).toBe('/');
     const dialog = popup('가입');
-    fireEvent.change(within(dialog).getByRole('textbox', { name: '표시 이름' }), {
+    fireEvent.change(within(dialog).getByRole('textbox', { name: '닉네임' }), {
       target: { value: '새선생' },
     });
     fireEvent.click(within(dialog).getByRole('checkbox', { name: /이용약관.*동의합니다/ }));

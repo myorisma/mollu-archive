@@ -23,7 +23,7 @@ export const INTRO =
 export const UNDATED_NOTE =
   '일본에만 나온 것이라 한국 날짜를 아직 계산하지 못했습니다. 순서는 알 수 없습니다.';
 export const LATE_LINE = '예상보다 늦어지고 있습니다';
-export const BUNDLE_HINT = '한국 묶음은 다를 수 있습니다.';
+export const BUNDLE_HINT = '한국 서버의 픽업 구성은 다를 수 있습니다.';
 export const JP_ONLY_LINE = '일본에만 공개';
 export const WITH_EVENT = '이벤트와 같이 시작';
 

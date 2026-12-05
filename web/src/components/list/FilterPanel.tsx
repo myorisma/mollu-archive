@@ -66,7 +66,7 @@ export function ClearButton({ filter, change }: { filter: ListFilter; change: Fi
       }}
     >
       <span aria-hidden="true">×</span>
-      조건 모두 지우기
+      조건 초기화
     </button>
   );
 }
@@ -122,7 +122,7 @@ export function FilterPanel({
             {detail.open ? '▾' : '▸'}
           </span>
           상세 조건
-          {count > 0 && <span className="filter-detail-count"> · {count}개 고름</span>}
+          {count > 0 && <span className="filter-detail-count"> · {count}개 선택</span>}
         </button>
         <hr className="filter-sep" />
       </div>
@@ -317,22 +317,22 @@ const ROWS: Record<
 > = {
   include: {
     label: '포함 학생',
-    add: '학생 고르기',
-    title: '포함 학생 고르기',
+    add: '학생 선택',
+    title: '포함 학생 선택',
     note: `모두 들어 있는 택틱입니다. 조력자로만 쓴 택틱은 세지 않습니다. 최대 ${INCLUDE_LIMIT}명`,
     limit: INCLUDE_LIMIT,
   },
   exclude: {
     label: '제외 학생',
-    add: '학생 고르기',
-    title: '제외 학생 고르기',
+    add: '학생 선택',
+    title: '제외 학생 선택',
     note: `한 명이라도 들어간 택틱(조력자 포함)을 뺍니다. 최대 ${EXCLUDE_LIMIT}명`,
     limit: EXCLUDE_LIMIT,
   },
   assist: {
     label: '조력자',
-    add: '조력자 고르기',
-    title: '조력자 고르기',
+    add: '조력자 선택',
+    title: '조력자 선택',
     note: '이 학생을 조력자로 쓴 택틱입니다.',
     limit: null,
   },
@@ -456,7 +456,7 @@ function StudentRow({
           toNamed={(student) => data.names.student(student.id)}
           onPick={(student) => change.now(togglePick(filter, kind, student.id))}
           onClose={() => setPicking(false)}
-          done="다 골랐습니다"
+          done="선택 완료"
           many={kind !== 'assist'}
           pickedWord={kind === 'assist' ? '조력자' : undefined}
           returnFocus={addRef}
@@ -471,11 +471,11 @@ function GradeMatchRow({ filter, change }: { filter: ListFilter; change: FilterC
   return (
     <div className="filter-section">
       <span className="filter-label" aria-hidden="true">
-        등급 맞추기
+        등급 기준
       </span>
       <div>
         <Segments<GradeMatch>
-          label="등급 맞추기"
+          label="등급 기준"
           labelHidden
           value={filter.gradeMatch}
           options={entries(GRADE_MATCH_LABELS)}
@@ -483,7 +483,7 @@ function GradeMatchRow({ filter, change }: { filter: ListFilter; change: FilterC
           describedBy={noteId}
         />
         <p id={noteId} className="filter-note">
-          등급을 고른 학생 모두에 적용합니다. 성급을 적지 않은 택틱은 빠집니다.
+          등급을 고른 학생 모두에 적용합니다. 성급을 입력하지 않은 택틱은 빠집니다.
         </p>
       </div>
     </div>
@@ -556,20 +556,20 @@ export function FoldedPanel({
         onToggle={(event) => setOpen(event.currentTarget.open)}
       >
         <summary ref={summaryRef}>
-          조건 고르기
-          {count > 0 && <span className="filter-fold-count"> · {count}개 고름</span>}
+          조건 선택
+          {count > 0 && <span className="filter-fold-count"> · {count}개 선택</span>}
         </summary>
         <FilterPanel filter={filter} data={data} change={change} detail={detail} member={member} />
       </details>
       {!open && chips.length > 0 && (
         // biome-ignore lint/a11y/noRedundantRoles: WebKit drops the list role without it
-        <ul className="filter-summary" role="list" aria-label="고른 조건">
+        <ul className="filter-summary" role="list" aria-label="선택한 조건">
           {chips.map((chip) => (
             <li key={chip.key} className="cond">
               {chip.text}
               <button
                 type="button"
-                aria-label={`${chip.text} 지우기`}
+                aria-label={`${chip.text} 빼기`}
                 onClick={() => {
                   change.now(chip.without);
                   summaryRef.current?.focus();

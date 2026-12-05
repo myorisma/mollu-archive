@@ -34,6 +34,8 @@ describe('Pager', () => {
       null,
     ]);
     // The box is the link: the number moves inside it, the link keeps its name.
-    expect(screen.getByRole('link', { name: '2 쪽' }).getAttribute('aria-current')).toBe('page');
+    expect(screen.getByRole('link', { name: '2 페이지' }).getAttribute('aria-current')).toBe(
+      'page',
+    );
   });
 });

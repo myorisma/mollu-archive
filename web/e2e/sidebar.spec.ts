@@ -322,7 +322,7 @@ test('the skip link goes to the page and the editor asks nothing', async ({ cont
   await page.setViewportSize({ width: 1280, height: 800 });
   await openEditor(page, publicId);
   await titleBox(page).fill('저장하지 않은 제목');
-  await expect(page.getByText('저장하지 않은 편집이 있습니다')).toBeVisible();
+  await expect(page.getByText('저장하지 않은 편집 내용이 있습니다')).toBeVisible();
   await skipOf(page).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('main')).toBeFocused();

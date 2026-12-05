@@ -55,7 +55,7 @@ async function serveForecast(page: Page): Promise<void> {
 
 /** Waits for the rows and for every picture to have loaded or failed. */
 async function waitForRows(page: Page): Promise<void> {
-  await expect(page.getByRole('heading', { level: 2, name: '날짜 예상 전' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: '날짜 미정' })).toBeVisible();
   await page.evaluate(() =>
     Promise.all(
       [...document.images].map(
@@ -96,7 +96,7 @@ test('the menu item opens the 미래시 and takes the focus to its heading', asy
   await expect(page.getByRole('heading', { level: 2 })).toHaveText([
     '진행 중',
     '다가오는 일정',
-    '날짜 예상 전',
+    '날짜 미정',
   ]);
   await expect(page.getByText('종합전술시험: 일정 확인 중')).toBeVisible();
 });

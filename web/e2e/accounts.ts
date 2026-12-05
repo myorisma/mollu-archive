@@ -123,7 +123,7 @@ export async function fillSignUpForm(page: Page, name: string): Promise<void> {
   const dialog = signupDialog(page);
   const button = dialog.getByRole('button', { name: '가입하기' });
   await expect(button).toHaveAttribute('aria-disabled', 'true');
-  await dialog.getByRole('textbox', { name: '표시 이름', exact: true }).fill(name);
+  await dialog.getByRole('textbox', { name: '닉네임', exact: true }).fill(name);
   await dialog.getByRole('checkbox', { name: '이용약관과 개인정보처리방침에 동의합니다' }).check();
   await expect(button).toHaveAttribute('aria-disabled', 'true');
   await dialog.getByRole('checkbox', { name: '만 14세 이상입니다' }).check();

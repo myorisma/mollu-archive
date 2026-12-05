@@ -67,7 +67,7 @@ async function open(page: Page, context: Parameters<typeof createTactic>[0]) {
   const publicId = await createTactic(context, page, { document: DOCUMENT });
   const drafts = watchDrafts(page);
   await openEditor(page, publicId);
-  await expect(handle(page, 'Auto 카드 끌기, 1번째')).toBeVisible();
+  await expect(handle(page, 'Auto 카드 드래그, 1번째')).toBeVisible();
   return drafts;
 }
 
@@ -131,7 +131,7 @@ async function dropped(page: Page): Promise<void> {
 
 /** Waits for the draft of an edit and gives every draft sent until then. */
 async function draftKept(page: Page): Promise<void> {
-  await expect(page.locator('.draft-note')).toHaveText(/^임시저장함 \d\d:\d\d$/);
+  await expect(page.locator('.draft-note')).toHaveText(/^임시저장됨 \d\d:\d\d$/);
 }
 
 // A tall window: no drag has to scroll, nor comes near enough to an edge for the page to scroll
@@ -142,20 +142,20 @@ test('the mouse drags a card by its handle, and one draft follows', async ({ pag
   const drafts = await open(page, context);
   const first = await center(card(page, 's1'));
 
-  await carry(page, handle(page, '즉시 카드 끌기, 2번째'), { x: first.x - 300, y: first.y - 20 });
+  await carry(page, handle(page, '즉시 카드 드래그, 2번째'), { x: first.x - 300, y: first.y - 20 });
   await expectShown(page, ['s2:d', 's1:a,b,c', 's3:', 's4:']);
   await page.mouse.up();
 
   await expect(announced(page, '즉시 카드를 1번째에 놓았습니다.')).toHaveCount(1);
   await expectShown(page, ['s2:d', 's1:a,b,c', 's3:', 's4:']);
-  await expect(handle(page, '즉시 카드 끌기, 1번째')).toBeVisible();
+  await expect(handle(page, '즉시 카드 드래그, 1번째')).toBeVisible();
   await draftKept(page);
   expect(drafts).toEqual([['s2:d', 's1:a,b,c', 's3:', 's4:']]);
 });
 
 test('the keyboard drags cards and a divider by the handle', async ({ page, context }) => {
   const drafts = await open(page, context);
-  const moving = handle(page, 'Auto 카드 끌기, 1번째');
+  const moving = handle(page, 'Auto 카드 드래그, 1번째');
   await moving.focus();
   const rest = await card(page, 's1').boundingBox();
   if (!rest) throw new Error('not drawn');
@@ -178,9 +178,9 @@ test('the keyboard drags cards and a divider by the handle', async ({ page, cont
   await expect(announced(page, 'Auto 카드를 3번째에 놓았습니다.')).toHaveCount(1);
   await expectShown(page, ['s2:d', 's3:', 's1:a,b,c', 's4:']);
   await dropped(page);
-  await expect(handle(page, 'Auto 카드 끌기, 3번째')).toBeFocused();
+  await expect(handle(page, 'Auto 카드 드래그, 3번째')).toBeFocused();
 
-  const divider = handle(page, '2페이즈 구분선 끌기, 2번째');
+  const divider = handle(page, '2페이즈 구분선 드래그, 2번째');
   await divider.focus();
   await page.keyboard.press('Space');
   await expect(page.locator('li.step-divider-edit[data-dnd-dragging]')).toHaveCount(1);
@@ -188,7 +188,7 @@ test('the keyboard drags cards and a divider by the handle', async ({ page, cont
   await expectShown(page, ['s3:', 's2:d', 's1:a,b,c', 's4:']);
   await page.keyboard.press('Space');
   await dropped(page);
-  await expect(handle(page, '2페이즈 구분선 끌기, 1번째')).toBeFocused();
+  await expect(handle(page, '2페이즈 구분선 드래그, 1번째')).toBeFocused();
 
   await draftKept(page);
   expect(drafts.at(-1)).toEqual(['s3:', 's2:d', 's1:a,b,c', 's4:']);
@@ -245,7 +245,7 @@ test('the mouse drags a block in its card and to another card', async ({ page, c
 test('Esc leaves a card and a block where they were', async ({ page, context }) => {
   const drafts = await open(page, context);
 
-  await handle(page, 'Auto 카드 끌기, 1번째').focus();
+  await handle(page, 'Auto 카드 드래그, 1번째').focus();
   await page.keyboard.press('Space');
   await expect(page.locator('li.tactic-card[data-dnd-dragging]')).toHaveCount(1);
   await page.keyboard.press('ArrowDown');
@@ -254,7 +254,7 @@ test('Esc leaves a card and a block where they were', async ({ page, context }) 
   await dropped(page);
   await expectShown(page, UNCHANGED);
   await expect(
-    announced(page, '끌기를 그만두었습니다. Auto 카드는 그대로 1번째입니다.'),
+    announced(page, '드래그를 취소했습니다. Auto 카드는 그대로 1번째입니다.'),
   ).toHaveCount(1);
 
   await chooseFirstCard(page);
@@ -266,7 +266,7 @@ test('Esc leaves a card and a block where they were', async ({ page, context }) 
   await expectShown(page, UNCHANGED);
   await expect(page.locator('.block-slot')).toHaveCount(0);
 
-  await expect(page.getByText('저장하지 않은 편집이 있습니다')).toHaveCount(0);
+  await expect(page.getByText('저장하지 않은 편집 내용이 있습니다')).toHaveCount(0);
   // The next edit's draft is the first one sent, and holds the order of before.
   await titleBox(page).fill('끌기 뒤의 제목');
   await draftKept(page);
@@ -277,7 +277,7 @@ test('"앞으로" and "뒤로" carry a block across cards', async ({ page, conte
   await open(page, context);
   await chooseFirstCard(page);
   await blockButton(page, 'c').click();
-  const tools = page.getByRole('group', { name: '고른 블록 도구' });
+  const tools = page.getByRole('group', { name: '선택한 블록 도구' });
   const later = tools.getByRole('button', { name: '뒤로' });
   await expect(later).toHaveAccessibleDescription('다음 카드(즉시)의 처음으로 갑니다.');
 
@@ -320,7 +320,7 @@ test('a finger held on a handle or a block drags it', async ({ browser, browserN
   };
 
   const first = await center(card(page, 's1'));
-  const moving = handle(page, '즉시 카드 끌기, 2번째');
+  const moving = handle(page, '즉시 카드 드래그, 2번째');
   await holdAndMove(moving, page.locator('li.tactic-card[data-dnd-dragging]'), {
     x: (await center(moving)).x,
     y: first.y - 20,

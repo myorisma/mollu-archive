@@ -576,7 +576,7 @@ export function Editor({
       closeDelete();
       if (hasCode(error, 'unauthenticated')) setSessionEnded();
       else if (error instanceof ApiError && error.status === 404) onGone('notFound');
-      else setDeleteError(errorMessage(error, '택틱을 지우지 못했습니다.'));
+      else setDeleteError(errorMessage(error, '택틱을 삭제하지 못했습니다.'));
     } finally {
       deleting.current = false;
     }
@@ -587,7 +587,7 @@ export function Editor({
     edit(addParty);
     setParty(parties.length);
     setChosenBlock(null);
-    announce(`${objectOf(defaultPartyName(parties.length))} 더했습니다.`);
+    announce(`${objectOf(defaultPartyName(parties.length))} 추가했습니다.`);
     focusLater(`tab-${parties.length}`);
   }
 
@@ -599,7 +599,7 @@ export function Editor({
     setChosen(new Map());
     setChosenBlock(null);
     setParty(Math.max(0, index - 1));
-    announce(`${objectOf(name)} 지웠습니다.`);
+    announce(`${objectOf(name)} 삭제했습니다.`);
     focusLater(index > 0 ? `tab-${index - 1}` : 'add-party');
   }
 
@@ -698,7 +698,7 @@ export function Editor({
         {notice && (
           <p role="status" className="read-notice editor-notice draft-notice">
             {notice.kind === 'unreadable' ? (
-              '임시저장본을 열 수 없어 저장된 내용을 열었습니다. 임시저장본은 다음 임시저장 때 덮입니다.'
+              '임시저장본을 열 수 없어 저장된 내용을 열었습니다. 임시저장본은 다음 임시저장 때 덮어씁니다.'
             ) : (
               <>
                 임시저장본을 열었습니다
@@ -754,7 +754,7 @@ export function Editor({
                 aria-disabled={parties.length >= TACTIC_LIMITS.PARTIES || undefined}
                 onClick={addNewParty}
               >
-                + 파티 더하기
+                + 파티 추가
               </button>
             </div>
             <FieldErrors
@@ -764,7 +764,7 @@ export function Editor({
               )}
             />
             {parties.length === 0 && (
-              <p className="party-empty">파티가 없습니다. 파티를 더하세요.</p>
+              <p className="party-empty">파티가 없습니다. 파티를 추가하세요.</p>
             )}
             {parties.map((_, index) => (
               <div
@@ -793,8 +793,10 @@ export function Editor({
           </section>
         </div>
         <section className="editor-danger" aria-labelledby="editor-delete">
-          <h2 id="editor-delete">택틱 지우기</h2>
-          <p className="hint">지우면 내 택틱과 읽기 주소에서 사라지고 되돌릴 수 없습니다.</p>
+          <h2 id="editor-delete">택틱 삭제</h2>
+          <p className="hint">
+            삭제하면 내 택틱에서 사라지고 링크로도 볼 수 없습니다. 되돌릴 수 없습니다.
+          </p>
           <p>
             <button
               type="button"
@@ -804,7 +806,7 @@ export function Editor({
                 if (!busy) setConfirming({ kind: 'delete' });
               }}
             >
-              <span aria-hidden="true">×</span> 이 택틱 지우기
+              <span aria-hidden="true">×</span> 이 택틱 삭제
             </button>
             {deleteError && (
               <span role="alert" className="inline-error">
@@ -825,15 +827,15 @@ export function Editor({
             onCancel={() => setConfirming(null)}
           >
             <p>
-              지금 편집을 버리고, 다른 곳에서 저장한 내용을 불러옵니다. 버린 편집은 되돌릴 수
+              지금 편집 내용을 버리고, 다른 곳에서 저장한 내용을 불러옵니다. 버린 내용은 되돌릴 수
               없습니다.
             </p>
           </ConfirmDialog>
         )}
         {confirming?.kind === 'removeParty' && (
           <ConfirmDialog
-            title="파티 지우기"
-            confirm="파티 지우기"
+            title="파티 삭제"
+            confirm="파티 삭제"
             danger
             onConfirm={() => removeShownParty(confirming.index)}
             onCancel={() => setConfirming(null)}
@@ -842,7 +844,7 @@ export function Editor({
               {parties[confirming.index]
                 ? partyName(parties[confirming.index], confirming.index)
                 : ''}
-              의 학생과 카드를 모두 지웁니다. 저장하기 전에는 다시 불러와 되돌릴 수 있습니다.
+              의 학생과 카드를 모두 삭제합니다. 저장하기 전에는 다시 불러와 되돌릴 수 있습니다.
             </p>
           </ConfirmDialog>
         )}
@@ -854,21 +856,26 @@ export function Editor({
             onConfirm={revert}
             onCancel={() => setConfirming(null)}
           >
-            <p>임시저장본의 편집이 사라집니다. 되돌린 뒤에는 저장된 내용이 임시저장본이 됩니다.</p>
+            <p>
+              임시저장본의 편집 내용이 사라집니다. 되돌린 뒤에는 저장된 내용이 임시저장본이 됩니다.
+            </p>
           </ConfirmDialog>
         )}
         {confirming?.kind === 'delete' && (
           <ConfirmDialog
-            title="택틱 지우기"
-            confirm="지우기"
+            title="택틱 삭제"
+            confirm="삭제"
             danger
             onConfirm={deleteTactic}
             onCancel={closeDelete}
           >
-            <p>이 택틱을 지웁니다. 내 택틱과 읽기 주소에서 사라지고 되돌릴 수 없습니다.</p>
+            <p>
+              이 택틱을 삭제합니다. 내 택틱에서 사라지고 링크로도 볼 수 없습니다. 되돌릴 수
+              없습니다.
+            </p>
             {deleteOverlap && (
               <p role="alert" className="hint error">
-                다른 쓰기와 겹쳐 지우지 못했습니다. 다시 눌러 주세요.
+                다른 저장과 겹쳐 삭제하지 못했습니다. 다시 눌러 주세요.
               </p>
             )}
           </ConfirmDialog>
@@ -959,8 +966,8 @@ function SaveResultView({
           <p className="panel-title">다른 곳에서 먼저 저장했습니다.</p>
           <p>
             {result.deleting
-              ? '다른 탭이나 기기에서 이 택틱을 먼저 저장해서 지우지 않았습니다. 다른 곳의 내용을 다시 불러온 뒤 지울 수 있습니다. 내 편집을 남겨 두고 옮겨 적을 수도 있습니다.'
-              : '다른 탭이나 기기에서 이 택틱을 먼저 저장했습니다. 덮어쓰지 않았습니다. 다른 곳의 내용을 불러오거나, 내 편집을 남겨 두고 옮겨 적을 수 있습니다.'}
+              ? '다른 탭이나 기기에서 이 택틱을 먼저 저장해서 삭제하지 않았습니다. 다른 곳의 내용을 다시 불러온 뒤 삭제할 수 있습니다. 내 편집 내용을 남겨 두고 옮겨 적을 수도 있습니다.'
+              : '다른 탭이나 기기에서 이 택틱을 먼저 저장했습니다. 덮어쓰지 않았습니다. 다른 곳의 내용을 불러오거나, 내 편집 내용을 남겨 두고 옮겨 적을 수 있습니다.'}
           </p>
           {result.reloadError && <p className="field-error">{result.reloadError}</p>}
           <p className="panel-actions">
@@ -973,7 +980,7 @@ function SaveResultView({
               다시 불러오기
             </button>
             <button type="button" className="button" onClick={onKeep}>
-              내 편집 남기기
+              내 편집 내용 남기기
             </button>
           </p>
         </div>
@@ -982,7 +989,7 @@ function SaveResultView({
       return (
         <div role="alert" className="error editor-panel" tabIndex={-1} data-focus={REJECTED_PANEL}>
           <p className="panel-title">
-            고칠 곳이 있어 저장하지 못했습니다. {result.errors.length}곳
+            수정할 곳이 있어 저장하지 못했습니다. {result.errors.length}곳
           </p>
           <ul className="panel-list">
             {result.errors.map((error, at) => (

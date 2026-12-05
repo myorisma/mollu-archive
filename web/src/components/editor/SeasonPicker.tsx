@@ -3,7 +3,7 @@ import type { Season } from '../../api';
 import { seasonPickParts } from '../../labels';
 import { useSelectOnly } from '../useSelectOnly';
 
-const NONE = '고르지 않음';
+const NONE = '선택 안 함';
 
 /**
  * The season tag's picker (direction.md 27 "Season picker"), in the boss picker's language

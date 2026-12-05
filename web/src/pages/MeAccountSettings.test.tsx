@@ -481,7 +481,7 @@ describe('내 정보 account settings', () => {
 
     expect(
       within(main()).getByText(
-        '탈퇴하면 내 택틱과 로그인 방법이 모두 지워지고 되돌릴 수 없습니다.',
+        '탈퇴하면 내 택틱과 로그인 방법이 모두 삭제되고 되돌릴 수 없습니다.',
       ),
     ).toBeTruthy();
     fireEvent.click(within(main()).getByRole('button', { name: '탈퇴하기' }));
@@ -492,7 +492,7 @@ describe('내 정보 account settings', () => {
         .getAllByRole('listitem')
         .map((item) => item.textContent),
     ).toEqual([
-      '내가 쓴 택틱 모두(비공개·링크 공유·공개, 임시저장본 포함)',
+      '내가 쓴 택틱 모두(비공개·링크 공유·전체 공개, 임시저장본 포함)',
       '내 좋아요',
       '연결한 로그인 방법과 패스키',
     ]);

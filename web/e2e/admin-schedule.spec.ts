@@ -85,9 +85,9 @@ test('the admin previews a draft, saves it and deletes the notice', async ({ pag
   await page.getByRole('textbox', { name: '초안(JSON)' }).fill(DRAFT);
   const save = page.getByRole('button', { name: '저장', exact: true });
   await expect(save).toBeDisabled();
-  await page.getByRole('button', { name: '미리 보기', exact: true }).click();
+  await page.getByRole('button', { name: '미리보기', exact: true }).click();
 
-  const preview = page.getByRole('table', { name: /미리 보기/ });
+  const preview = page.getByRole('table', { name: /미리보기/ });
   await expect(preview).toBeVisible();
   await expect(preview.getByRole('row')).toHaveCount(3);
   await expect(preview).toContainText(STUDENT.name);
@@ -111,9 +111,9 @@ test('the admin previews a draft, saves it and deletes the notice', async ({ pag
   expect(rows.rows.map((row) => row.kind)).toEqual(['pickup', 'total_assault']);
 
   await page.getByRole('button', { name: '이 공지 삭제' }).click();
-  const dialog = page.getByRole('dialog', { name: '이 공지의 일정을 지울까요?' });
-  await dialog.getByRole('button', { name: '지우기' }).click();
-  await expect(page.getByText('공지 2026-01-01의 항목 2개를 지웠습니다.')).toBeVisible();
+  const dialog = page.getByRole('dialog', { name: '이 공지의 일정을 삭제할까요?' });
+  await dialog.getByRole('button', { name: '삭제' }).click();
+  await expect(page.getByText('공지 2026-01-01의 항목 2개를 삭제했습니다.')).toBeVisible();
   await expect(page.getByText('저장한 일정이 없습니다.')).toBeVisible();
 });
 
@@ -122,10 +122,10 @@ test('a refused draft lists where and why', async ({ page }) => {
   await page.goto('/admin/schedule');
   const draft = draftText('https://example.com/notice', 99999999);
   await page.getByRole('textbox', { name: '초안(JSON)' }).fill(draft);
-  await page.getByRole('button', { name: '미리 보기', exact: true }).click();
+  await page.getByRole('button', { name: '미리보기', exact: true }).click();
 
   const alert = page.getByRole('alert');
-  await expect(alert).toContainText('미리 보지 못했습니다.');
+  await expect(alert).toContainText('미리보기를 불러오지 못했습니다.');
   await expect(alert.getByRole('listitem')).toHaveText([
     'sourceUrl: 공지 주소가 그 지역의 공식 공지 주소로 시작하지 않습니다.',
     '항목 1 · studentIds[0]: 없는 학생입니다.',

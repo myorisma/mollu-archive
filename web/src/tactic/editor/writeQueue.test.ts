@@ -144,7 +144,7 @@ describe('WriteQueue', () => {
     expect(queued.sentWith).toEqual([]);
     expect(queue.revision).toBeNull();
 
-    // A new write too ("내 편집 남기기" then 저장), until the editor reads the tactic again.
+    // A new write too ("내 편집 내용 남기기" then 저장), until the editor reads the tactic again.
     const later = heldJob('c');
     await expect(queue.enqueue(later.job)).rejects.toBeInstanceOf(StaleRevisionError);
     expect(later.sentWith).toEqual([]);

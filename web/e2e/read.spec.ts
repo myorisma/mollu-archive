@@ -104,8 +104,8 @@ function cardOf(page: Page, name: string): Locator {
 
 async function expectNotFound(page: Page, publicId: string): Promise<void> {
   await page.goto(readPath(publicId));
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('없거나 볼 수 없는 택틱이에요');
-  await expect(page).toHaveTitle('없거나 볼 수 없는 택틱이에요 · 몰루 아카이브');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('없거나 볼 수 없는 택틱입니다');
+  await expect(page).toHaveTitle('없거나 볼 수 없는 택틱 · 몰루 아카이브');
 }
 
 test('a visitor reads a link-shared tactic', async ({ page }) => {
@@ -666,7 +666,7 @@ test('the title sits 8px above the boss line', async ({ page }) => {
 
 test('the card ring is an outline on the card', async ({ page }) => {
   await openTactic(page, READ_EXAMPLE_ID);
-  // The stop before the first card is the spec table's "구성원 스펙 자세히" (closed); Tab from
+  // The stop before the first card is the spec table's "학생 상세 스펙" (closed); Tab from
   // there, so :focus-visible holds.
   await shownPanel(page).locator('.spec-details summary').focus();
   await page.keyboard.press('Tab');

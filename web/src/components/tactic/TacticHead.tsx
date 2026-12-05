@@ -247,7 +247,7 @@ function VideoPlayer({
       </div>
       <div className="video-bar">
         <button type="button" className="tool-button" onClick={onClose}>
-          <span aria-hidden="true">×</span> 재생 창 닫기
+          <span aria-hidden="true">×</span> 영상 닫기
         </button>
       </div>
     </div>

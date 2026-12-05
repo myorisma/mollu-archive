@@ -272,7 +272,7 @@ describe('the picked conditions', () => {
     ]);
   });
 
-  it('all go by "조건 모두 지우기", the order stays', () => {
+  it('all go by "조건 초기화", the order stays', () => {
     expect(clearConditions(picked)).toEqual(filter({ sort: 'likes' }));
     expect(hasConditions(picked)).toBe(true);
     expect(hasConditions(filter({ sort: 'likes' }))).toBe(false);

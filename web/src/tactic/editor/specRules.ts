@@ -44,7 +44,7 @@ export const SPEC_RANGES: Record<SpecPath, { min: number; max: number; subject: 
 /** What is wrong with [value] at [path], or null when the server takes it. */
 export function specProblem(path: SpecPath, value: number): string | null {
   const { min, max, subject } = SPEC_RANGES[path];
-  if (!Number.isInteger(value)) return `${subject} 정수로 적습니다.`;
+  if (!Number.isInteger(value)) return `${subject} 정수로 입력해 주세요.`;
   if (value < min) return `${subject} ${min}부터입니다.`;
   if (value > max) return `${subject} ${max}까지입니다.`;
   return null;

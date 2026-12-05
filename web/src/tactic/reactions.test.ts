@@ -90,7 +90,7 @@ describe('loginText', () => {
 
   it('says first that the session ended', () => {
     expect(loginText('like', true)).toBe(
-      '로그인이 끝났습니다. 로그인하면 좋아요를 누를 수 있습니다.',
+      '로그인이 만료되었습니다. 로그인하면 좋아요를 누를 수 있습니다.',
     );
   });
 });

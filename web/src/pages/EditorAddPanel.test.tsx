@@ -87,7 +87,7 @@ describe('the student add panel', () => {
     expect(screen.queryByRole('region', { name: '학생 편성' })).toBeNull();
     const dialog = document.querySelector<HTMLElement>('.party-panel:not([hidden])') as HTMLElement;
     fireEvent.click(
-      within(dialog).getByRole('button', { name: 'EMPTY, 스트라이커 1번 빈 자리 고르기' }),
+      within(dialog).getByRole('button', { name: 'EMPTY, 스트라이커 1번 빈 자리 선택' }),
     );
     const region = panel(within(dialog));
     // Not a window: nothing is darkened, the slots stay in sight; the focus goes to the box.
@@ -96,7 +96,7 @@ describe('the student add panel', () => {
     expect(where(region)).toBe('스트라이커 1번');
     expect(region.querySelector('.add-title')?.textContent).toContain('학생 편성 · 지금 자리');
     expect(dialog.querySelector('.fcard-empty.is-target')?.getAttribute('aria-label')).toBe(
-      'EMPTY, 스트라이커 1번 빈 자리 고르기',
+      'EMPTY, 스트라이커 1번 빈 자리 선택',
     );
 
     type(region, '시험학생일');
@@ -143,7 +143,7 @@ describe('the student add panel', () => {
   it('puts the assist in by Shift+Enter or its button', async () => {
     serve(noAssist());
     await openEditor();
-    fireEvent.click(shownParty().getByRole('button', { name: 'EMPTY, 스페셜 2번 빈 자리 고르기' }));
+    fireEvent.click(shownParty().getByRole('button', { name: 'EMPTY, 스페셜 2번 빈 자리 선택' }));
     const region = panel();
     type(region, '시험학생삼');
     press(region, 'Enter', { shiftKey: true });
@@ -169,7 +169,7 @@ describe('the student add panel', () => {
     serve(withSecondParty(EXAMPLE));
     await openEditor();
     fireEvent.click(screen.getByRole('tab', { name: '파티2' }));
-    fireEvent.click(shownParty().getByRole('button', { name: 'EMPTY, 스페셜 1번 빈 자리 고르기' }));
+    fireEvent.click(shownParty().getByRole('button', { name: 'EMPTY, 스페셜 1번 빈 자리 선택' }));
     const region = panel();
     const why = '조력자는 택틱에 한 명입니다(시험학생이(수영복)).';
     expect(within(region).getByText(why)).toBeTruthy();
@@ -189,7 +189,7 @@ describe('the student add panel', () => {
     serve(withSecondParty(noAssist()));
     await openEditor();
     fireEvent.click(screen.getByRole('tab', { name: '파티2' }));
-    fireEvent.click(shownParty().getByRole('button', { name: 'EMPTY, 스페셜 1번 빈 자리 고르기' }));
+    fireEvent.click(shownParty().getByRole('button', { name: 'EMPTY, 스페셜 1번 빈 자리 선택' }));
     const region = panel();
     type(region, '시험학생이');
     // On, with the reason "편성" is off.
@@ -212,7 +212,7 @@ describe('the student add panel', () => {
     serve();
     await openEditor();
     fireEvent.click(
-      shownParty().getByRole('button', { name: 'EMPTY, 스트라이커 2번 빈 자리 고르기' }),
+      shownParty().getByRole('button', { name: 'EMPTY, 스트라이커 2번 빈 자리 선택' }),
     );
     const region = panel();
     press(region, 'ArrowRight');
@@ -239,7 +239,7 @@ describe('the student add panel', () => {
     expect(where(region)).toBe('스트라이커 2번');
     // Another empty slot pressed moves the target there.
     fireEvent.click(
-      shownParty().getByRole('button', { name: 'EMPTY, 스트라이커 4번 빈 자리 고르기' }),
+      shownParty().getByRole('button', { name: 'EMPTY, 스트라이커 4번 빈 자리 선택' }),
     );
     expect(where(region)).toBe('스트라이커 4번');
   });
@@ -249,7 +249,7 @@ describe('the student add panel', () => {
     await openEditor();
     expect(document.querySelectorAll('#card-s1 .block-ex')).toHaveLength(2);
     fireEvent.click(
-      shownParty().getByRole('button', { name: 'EMPTY, 스트라이커 2번 빈 자리 고르기' }),
+      shownParty().getByRole('button', { name: 'EMPTY, 스트라이커 2번 빈 자리 선택' }),
     );
     const region = panel();
     press(region, 'ArrowLeft');
@@ -272,7 +272,7 @@ describe('the student add panel', () => {
     serve();
     await openEditor();
     const empty = shownParty().getByRole('button', {
-      name: 'EMPTY, 스트라이커 2번 빈 자리 고르기',
+      name: 'EMPTY, 스트라이커 2번 빈 자리 선택',
     });
     fireEvent.click(empty);
     fireEvent.keyDown(box(panel()), { key: 'Escape' });
@@ -303,7 +303,7 @@ describe('the student add panel', () => {
     await openEditor();
     fireEvent.click(shownParty().getByRole('button', { name: '시험학생사 빼기' }));
     fireEvent.click(
-      shownParty().getByRole('button', { name: 'EMPTY, 스트라이커 2번 빈 자리 고르기' }),
+      shownParty().getByRole('button', { name: 'EMPTY, 스트라이커 2번 빈 자리 선택' }),
     );
     expect(where(panel())).toBe('스트라이커 2번');
 
@@ -324,12 +324,12 @@ describe('the student add panel', () => {
     await openEditor();
     const open = () =>
       fireEvent.click(
-        shownParty().getByRole('button', { name: 'EMPTY, 스트라이커 2번 빈 자리 고르기' }),
+        shownParty().getByRole('button', { name: 'EMPTY, 스트라이커 2번 빈 자리 선택' }),
       );
     open();
-    fireEvent.click(shownParty().getByRole('button', { name: '시작 스킬 고르기' }));
+    fireEvent.click(shownParty().getByRole('button', { name: '시작 스킬 편집 모드' }));
     expect(document.querySelector('.add-panel')).toBeNull();
-    fireEvent.click(shownParty().getByRole('button', { name: '시작 스킬 고르기' }));
+    fireEvent.click(shownParty().getByRole('button', { name: '시작 스킬 편집 모드' }));
     open();
     expect(document.querySelector('.add-panel')).not.toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: '파티2' }));
@@ -350,7 +350,7 @@ describe('the student add panel', () => {
     });
     await openEditor();
     fireEvent.click(
-      shownParty().getByRole('button', { name: 'EMPTY, 스트라이커 2번 빈 자리 고르기' }),
+      shownParty().getByRole('button', { name: 'EMPTY, 스트라이커 2번 빈 자리 선택' }),
     );
     type(panel(), '시험학생일');
     expect(row(panel(), 10009).getAttribute('aria-disabled')).toBe('true');
@@ -366,7 +366,7 @@ describe('the student add panel', () => {
     fireEvent.keyDown(box(panel()), { key: 'Escape' });
     fireEvent.click(screen.getByRole('tab', { name: '파티2' }));
     fireEvent.click(
-      shownParty().getByRole('button', { name: 'EMPTY, 스트라이커 2번 빈 자리 고르기' }),
+      shownParty().getByRole('button', { name: 'EMPTY, 스트라이커 2번 빈 자리 선택' }),
     );
     type(panel(), '시험학생일');
     expect(row(panel(), 10009).getAttribute('aria-disabled')).toBe('true');

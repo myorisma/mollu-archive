@@ -77,8 +77,8 @@ export function TargetPicker({
   };
 
   return (
-    <Dialog title="대상 고르기" onClose={onClose} className="picker">
-      <p className="hint">이 파티의 스트라이커와 보스, 보스의 기믹을 고르거나 직접 적습니다.</p>
+    <Dialog title="대상 선택" onClose={onClose} className="picker">
+      <p className="hint">이 파티의 스트라이커와 보스, 보스의 기믹을 고르거나 직접 입력합니다.</p>
       {outside && current && (
         <p className="target-outside">
           지금 대상: <strong>{targetWords(current, names)}</strong> (목록 밖이지만 그대로 둡니다)
@@ -106,7 +106,7 @@ export function TargetPicker({
               className="tool-button"
               aria-disabled={custom.trim() === '' || tooLong || undefined}
             >
-              넣기
+              적용
             </button>
           </span>
           {tooLong && <p className="hint error">{TACTIC_LIMITS.LABEL}자까지 쓸 수 있습니다.</p>}

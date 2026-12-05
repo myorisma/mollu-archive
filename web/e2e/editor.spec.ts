@@ -70,7 +70,7 @@ const saveButton = (page: Page) => page.getByRole('button', { name: '저장', ex
 async function save(page: Page): Promise<void> {
   await saveButton(page).click();
   await expect(page.getByText('저장했습니다.')).toBeVisible();
-  await expect(page.getByText('저장하지 않은 편집이 있습니다')).toHaveCount(0);
+  await expect(page.getByText('저장하지 않은 편집 내용이 있습니다')).toHaveCount(0);
 }
 
 /** The card (li.tactic-card) whose band button is [name]. */
@@ -78,7 +78,7 @@ function cardOf(page: Page, name: string | RegExp): Locator {
   return page.locator('li.tactic-card').filter({ has: page.getByRole('button', { name }) });
 }
 
-const palette = (page: Page) => page.getByRole('complementary', { name: '블록 넣기' });
+const palette = (page: Page) => page.getByRole('complementary', { name: '블록 추가' });
 const paletteGroup = (page: Page, name: string) => palette(page).getByRole('group', { name });
 
 /** Picks the five boss conditions on the new tactic screen and makes the tactic. */
@@ -126,14 +126,14 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
 
   // Nothing opens by itself, though the tactic has no student (direction.md 27): the party board.
   const compose = page.locator('.party-panel:not([hidden])');
-  await expect(compose.getByRole('button', { name: '시작 스킬 고르기' })).toBeVisible();
+  await expect(compose.getByRole('button', { name: '시작 스킬 편집 모드' })).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(addPanel(page)).toHaveCount(0);
 
-  const firstSlot = compose.getByRole('button', { name: 'EMPTY, 스트라이커 1번 빈 자리 고르기' });
+  const firstSlot = compose.getByRole('button', { name: 'EMPTY, 스트라이커 1번 빈 자리 선택' });
   await firstSlot.click();
   const picker = addPanel(compose);
-  // The panel lists no one until a name is typed (direction.md 5.8 "학생 고르기 창(검색)").
+  // The panel lists no one until a name is typed (direction.md 5.8 "학생 선택 창(검색)").
   await expect(pickerSearch(picker)).toBeFocused();
   await expect(picker.getByRole('option')).toHaveCount(0);
   // Esc closes it and gives the focus back to the slot, in WebKit too, where the click did not
@@ -168,11 +168,11 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
   await expect(namedSlot.locator('img')).toHaveCount(0);
 
   // Another empty slot pressed moves the target there.
-  await compose.getByRole('button', { name: 'EMPTY, 스페셜 1번 빈 자리 고르기' }).click();
+  await compose.getByRole('button', { name: 'EMPTY, 스페셜 1번 빈 자리 선택' }).click();
   await pickStudent(picker, SPECIAL);
 
   // The start skills: the mode on, the cards pressed in order, the mode off.
-  const startToggle = compose.getByRole('button', { name: '시작 스킬 고르기' });
+  const startToggle = compose.getByRole('button', { name: '시작 스킬 편집 모드' });
   await startToggle.click();
   await expect(startToggle).toHaveAttribute('aria-pressed', 'true');
   for (const name of [DRAWN, SPECIAL]) {
@@ -182,7 +182,7 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
   await expect(compose.getByRole('button', { name: `${DRAWN} 빼기` })).toBeVisible();
 
   // A card: its timing, three blocks, a target and a memo.
-  await page.getByRole('button', { name: '+ 카드 더하기' }).click();
+  await page.getByRole('button', { name: '+ 카드 추가' }).click();
   await page
     .getByRole('radiogroup', { name: '시점 종류' })
     .getByText('코스트', { exact: true })
@@ -191,15 +191,15 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
   await expect(page.getByRole('button', { name: '코스트 6.5' })).toBeVisible();
   await paletteGroup(page, 'EX 스킬').getByRole('button', { name: DRAWN }).click();
   await paletteGroup(page, '공용 블록').getByRole('button', { name: '퍼즈컨' }).click();
-  await palette(page).getByRole('textbox', { name: '직접 입력 블록 글' }).fill('왼쪽 부위 먼저');
-  await palette(page).getByRole('button', { name: '넣기' }).click();
+  await palette(page).getByRole('textbox', { name: '직접 입력 블록 내용' }).fill('왼쪽 부위 먼저');
+  await palette(page).getByRole('button', { name: '추가' }).click();
   const card = cardOf(page, '코스트 6.5');
   await expect(card.locator('li.block')).toHaveCount(3);
   await expectDrawn(card.locator('li.block-ex img').first());
   await card.getByRole('button', { name: `EX ${DRAWN}` }).click();
   await page.getByRole('button', { name: '대상 바꾸기' }).click();
   await page
-    .getByRole('dialog', { name: '대상 고르기' })
+    .getByRole('dialog', { name: '대상 선택' })
     .getByRole('button', { name: '보스' })
     .click();
   await page.getByRole('textbox', { name: '메모' }).fill('치명타가 안 뜨면 다시 시작');
@@ -260,7 +260,7 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
   await expect(titleBox(page)).toHaveValue('브라우저에서 쓴 택틱');
   await expect(cardOf(page, '코스트 6.5').locator('li.block')).toHaveCount(3);
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.getByText('저장하지 않은 편집이 있습니다')).toHaveCount(0);
+  await expect(page.getByText('저장하지 않은 편집 내용이 있습니다')).toHaveCount(0);
   await titleBox(page).fill('다시 고친 택틱');
   await page.getByRole('button', { name: '코스트 6.5' }).click();
   await paletteGroup(page, '기본 스킬').getByRole('button', { name: NAMED }).click();
@@ -274,16 +274,16 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
 
   // Deleted: gone from the list and from its address.
   await openEditor(page, publicId);
-  await page.getByRole('button', { name: '이 택틱 지우기' }).click();
+  await page.getByRole('button', { name: '이 택틱 삭제' }).click();
   await page
-    .getByRole('dialog', { name: '택틱 지우기' })
-    .getByRole('button', { name: '지우기' })
+    .getByRole('dialog', { name: '택틱 삭제' })
+    .getByRole('button', { name: '삭제' })
     .click();
   await expect(page).toHaveURL('/me/tactics');
-  await expect(page.getByText('택틱을 지웠습니다.')).toBeVisible();
+  await expect(page.getByText('택틱을 삭제했습니다.')).toBeVisible();
   await expect(page.getByText('아직 쓴 택틱이 없습니다.')).toBeVisible();
   await page.goto(`/tactics/${publicId}`);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('없거나 볼 수 없는 택틱이에요');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('없거나 볼 수 없는 택틱입니다');
 });
 
 // Test 13: the preview window follows edits that are not saved, and sends the server nothing.
@@ -307,7 +307,9 @@ test('the preview window follows the unsaved edits', async ({ page, context }) =
   const preview = await openPreview(page);
   await expect(preview).toHaveURL(new RegExp(`/tactics/${publicId}/preview\\?channel=`));
   await expect(preview.getByRole('heading', { level: 1 })).toHaveText('편집할 택틱');
-  await expect(preview.getByText('미리보기입니다. 저장하지 않은 편집도 보입니다.')).toBeVisible();
+  await expect(
+    preview.getByText('미리보기입니다. 저장하지 않은 편집 내용도 보입니다.'),
+  ).toBeVisible();
   await expect(preview.locator('li.tactic-card')).toHaveCount(0);
   await expectDrawn(
     preview.getByRole('list', { name: '스트라이커' }).getByRole('listitem').first().locator('img'),
@@ -316,7 +318,7 @@ test('the preview window follows the unsaved edits', async ({ page, context }) =
   await titleBox(page).fill('저장 전 제목');
   await expect(preview.getByRole('heading', { level: 1 })).toHaveText('저장 전 제목');
   await expect(preview).toHaveTitle('저장 전 제목 미리보기 · 몰루 아카이브');
-  await page.getByRole('button', { name: '+ 카드 더하기' }).click();
+  await page.getByRole('button', { name: '+ 카드 추가' }).click();
   await expect(preview.locator('li.tactic-card')).toHaveCount(1);
   await paletteGroup(page, '공용 블록').getByRole('button', { name: '오토' }).click();
   await expect(preview.locator('li.tactic-card li.block')).toHaveText([/오토/]);
@@ -374,24 +376,24 @@ test('the later of two tabs meets the conflict and reads again', async ({ page, 
 
   // The delete is at the bottom, far from the panel: it is not sent, and the focus goes to the
   // panel's "다시 불러오기", which scrolls it into sight. With the panel open, then after
-  // "내 편집 남기기".
+  // "내 편집 내용 남기기".
   const reload = panel.getByRole('button', { name: '다시 불러오기' });
   for (const keepFirst of [false, true]) {
     if (keepFirst) {
-      await panel.getByRole('button', { name: '내 편집 남기기' }).click();
+      await panel.getByRole('button', { name: '내 편집 내용 남기기' }).click();
       await expect(panel).toHaveCount(0);
     }
-    const remove = page.getByRole('button', { name: '이 택틱 지우기' });
+    const remove = page.getByRole('button', { name: '이 택틱 삭제' });
     await remove.scrollIntoViewIfNeeded();
-    await expect(page.getByRole('heading', { level: 2, name: '택틱 지우기' })).toBeInViewport();
+    await expect(page.getByRole('heading', { level: 2, name: '택틱 삭제' })).toBeInViewport();
     await remove.click();
     await page
-      .getByRole('dialog', { name: '택틱 지우기' })
-      .getByRole('button', { name: '지우기' })
+      .getByRole('dialog', { name: '택틱 삭제' })
+      .getByRole('button', { name: '삭제' })
       .click();
     await expect(reload).toBeFocused();
     await expectSeen(reload);
-    await expect(panel.getByText(/먼저 저장해서 지우지 않았습니다/)).toBeVisible();
+    await expect(panel.getByText(/먼저 저장해서 삭제하지 않았습니다/)).toBeVisible();
   }
   expect((await storedTactic(publicId)).title, 'not deleted').toBe('먼저 저장한 탭');
   await expect(titleBox(page)).toHaveValue('늦게 저장하는 탭');
@@ -404,7 +406,7 @@ test('the later of two tabs meets the conflict and reads again', async ({ page, 
     .click();
   await expect(titleBox(page)).toHaveValue('먼저 저장한 탭');
   await expect(panel).toHaveCount(0);
-  await expect(page.getByText('저장하지 않은 편집이 있습니다')).toHaveCount(0);
+  await expect(page.getByText('저장하지 않은 편집 내용이 있습니다')).toHaveCount(0);
 
   await titleBox(page).fill('다시 불러온 뒤 저장');
   await save(page);
@@ -454,7 +456,7 @@ test('a save refused further down shows its panel', async ({ page, context }) =>
 
   // 409: another tab saved first. "다시 불러오기" takes the focus.
   await titleBox(page).fill('늦게 저장하는 탭');
-  await expect(page.locator('.draft-note')).toHaveText(/^임시저장함 /);
+  await expect(page.locator('.draft-note')).toHaveText(/^임시저장됨 /);
   const other = await context.newPage();
   await openEditor(other, publicId);
   await titleBox(other).fill('먼저 저장한 탭');
@@ -476,8 +478,8 @@ test('the window title, the fold and the preview line up', async ({ page, contex
   await openEditor(page, publicId);
 
   // A window's title starts at the window's padding (24px and the 1px edge): no h2 margin.
-  await page.getByRole('button', { name: '이 택틱 지우기' }).click();
-  const dialog = page.getByRole('dialog', { name: '택틱 지우기' });
+  await page.getByRole('button', { name: '이 택틱 삭제' }).click();
+  const dialog = page.getByRole('dialog', { name: '택틱 삭제' });
   const title = dialog.getByRole('heading', { level: 2 });
   expect((await boxOf(title)).y - (await boxOf(dialog)).y).toBeCloseTo(25, 0);
   await dialog.getByRole('button', { name: '취소' }).click();
@@ -532,10 +534,31 @@ test('the 보스 정보 screen saves the tactic under the typed name', async ({ 
   const create = page.getByRole('button', { name: '파티 편성으로' });
   await expect(create).toHaveAccessibleDescription(/택틱이 비공개로 바로 저장됩니다/);
 
-  await page.getByRole('textbox', { name: /택틱 이름/ }).fill('비나 4006+ 택틱');
+  await page.getByRole('textbox', { name: /택틱 제목/ }).fill('비나 4006+ 택틱');
   const publicId = await makeOnNewScreen(page);
   await expect(titleBox(page)).toHaveValue('비나 4006+ 택틱');
   expect((await storedTactic(publicId)).title).toBe('비나 4006+ 택틱');
+});
+
+// A member who is not the author meets the server's 403 `notAuthor`: the editor says so.
+test("the editor of another member's tactic says only the author edits it", async ({ page }) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = 'AAAAAAAAAAAAAAAAAAAAAA';
+  await page.route(`**/api/v1/tactics/${publicId}/edit`, (route) =>
+    route.fulfill({
+      status: 403,
+      contentType: 'application/problem+json',
+      body: JSON.stringify({ status: 403, code: 'notAuthor' }),
+    }),
+  );
+  await page.goto(editPath(publicId));
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('이 택틱을 수정할 수 없습니다');
+  await expect(page).toHaveTitle('수정할 수 없는 택틱 · 몰루 아카이브');
+  await expect(page.getByText('작성자만 수정할 수 있습니다.')).toBeVisible();
+  await expect(page.getByRole('link', { name: '택틱 페이지로 가기' })).toHaveAttribute(
+    'href',
+    `/tactics/${publicId}`,
+  );
 });
 
 // Spec 8: an emptied title is saved as "{boss name} 택틱", and the editor shows what was saved.
@@ -568,9 +591,9 @@ test('leaving with edits not saved asks first', async ({ page }) => {
   const publicId = await makeOnNewScreen(page);
   const editor = editPath(publicId);
   await titleBox(page).fill('나가기 전 편집');
-  await expect(page.getByText('저장하지 않은 편집이 있습니다')).toBeVisible();
+  await expect(page.getByText('저장하지 않은 편집 내용이 있습니다')).toBeVisible();
 
-  const appQuestion = page.getByRole('dialog', { name: '편집기를 떠날까요?' });
+  const appQuestion = page.getByRole('dialog', { name: '편집기에서 나갈까요?' });
   const browserAsked: string[] = [];
   page.on('dialog', (dialog) => browserAsked.push(dialog.type()));
   const stillHere = async () => {
@@ -619,7 +642,7 @@ test('leaving with edits not saved asks first', async ({ page }) => {
   // it was made with, after its boss.
   await leaveByScript(page, 'back')();
   await expect(appQuestion).toContainText(/임시저장본\(\d\d:\d\d\)은 남아/);
-  await appQuestion.getByRole('button', { name: '떠나기' }).click();
+  await appQuestion.getByRole('button', { name: '나가기' }).click();
   await expect(page).toHaveURL('/tactics/new');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('택틱');
   expect((await storedTactic(publicId)).title).toBe('시험 보스 택틱');
@@ -632,7 +655,7 @@ test('leaving with edits not saved asks first', async ({ page }) => {
   await titleBox(page).focus();
   await page.keyboard.press('End');
   await page.keyboard.type('!');
-  await expect(page.locator('.draft-note')).toHaveText(/^임시저장함 /);
+  await expect(page.locator('.draft-note')).toHaveText(/^임시저장됨 /);
   const back = await browserQuestion(page, leaveByScript(page, 'back'));
   expect(back.type(), 'back to another page load').toBe('beforeunload');
   await back.dismiss();
@@ -665,8 +688,8 @@ test('the narrow menu and 로그아웃 ask before leaving edits not saved', asyn
   await startWriting(page);
   const publicId = await makeOnNewScreen(page);
   await titleBox(page).fill('나가기 전 편집');
-  await expect(page.getByText('저장하지 않은 편집이 있습니다')).toBeVisible();
-  const appQuestion = page.getByRole('dialog', { name: '편집기를 떠날까요?' });
+  await expect(page.getByText('저장하지 않은 편집 내용이 있습니다')).toBeVisible();
+  const appQuestion = page.getByRole('dialog', { name: '편집기에서 나갈까요?' });
   const header = page.getByRole('banner');
   const toggle = header.getByRole('button', { name: '메뉴' });
   const menu = header.getByRole('navigation', { name: '사이트' });
@@ -699,7 +722,7 @@ test('the narrow menu and 로그아웃 ask before leaving edits not saved', asyn
   const sidebar = page.getByRole('navigation', { name: '사이트' });
   await sidebar.getByRole('button', { name: '로그아웃' }).click();
   await expect(appQuestion).toBeVisible();
-  await appQuestion.getByRole('button', { name: '떠나기' }).click();
+  await appQuestion.getByRole('button', { name: '나가기' }).click();
   await expect(page).toHaveURL('/');
   await expect(sidebar.getByRole('button', { name: '로그인' })).toBeVisible();
 
@@ -735,7 +758,7 @@ test('the keyboard alone makes a card and works on its blocks', async ({ page, c
   await signUp(page, MEMBER_SUBJECT, '작성자');
   const publicId = await createTactic(context, page);
   await openEditor(page, publicId);
-  await expect(page.getByRole('button', { name: '+ 카드 더하기' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '+ 카드 추가' })).toBeVisible();
 
   const press = async (target: Locator, key?: 'Tab' | 'Shift+Tab') => {
     await tabTo(page, target, key);
@@ -753,7 +776,7 @@ test('the keyboard alone makes a card and works on its blocks', async ({ page, c
     }
   };
 
-  await press(page.getByRole('button', { name: '+ 카드 더하기' }));
+  await press(page.getByRole('button', { name: '+ 카드 추가' }));
   await expect(band).toBeFocused();
   await expect(band).toHaveAttribute('aria-pressed', 'true');
 
@@ -764,7 +787,7 @@ test('the keyboard alone makes a card and works on its blocks', async ({ page, c
 
   await press(ex);
   await expect(ex).toHaveAttribute('aria-pressed', 'true');
-  const tools = page.getByRole('group', { name: '고른 블록 도구' });
+  const tools = page.getByRole('group', { name: '선택한 블록 도구' });
   const later = tools.getByRole('button', { name: '뒤로' });
   const earlier = tools.getByRole('button', { name: '앞으로' });
   await press(later);
@@ -778,7 +801,7 @@ test('the keyboard alone makes a card and works on its blocks', async ({ page, c
   await expect(earlier).toBeFocused();
 
   // The removal takes the focus to the next block, then to the card's band.
-  const remove = tools.getByRole('button', { name: '블록 지우기' });
+  const remove = tools.getByRole('button', { name: '블록 삭제' });
   await press(remove);
   await expectOrder(/오토/);
   await expect(auto).toBeFocused();
@@ -787,7 +810,7 @@ test('the keyboard alone makes a card and works on its blocks', async ({ page, c
   await press(remove);
   await expectOrder();
   await expect(band).toBeFocused();
-  await expect(page.getByText(/블록을 지웠습니다\./)).toHaveCount(1);
+  await expect(page.getByText(/블록을 삭제했습니다\./)).toHaveCount(1);
 
   // Saved with the keyboard too; the bar is before everything else.
   await press(paletteGroup(page, '공용 블록').getByRole('button', { name: '그로기' }), 'Shift+Tab');
@@ -816,7 +839,7 @@ for (const theme of ['light', 'dark'] as const) {
     const publicId = await createTactic(context, page, BUSY_TACTIC);
     await page.goto('/me/tactics');
     await expect(page.locator('.mine-item')).toHaveCount(10);
-    await expect(page.getByRole('navigation', { name: '쪽 넘기기' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: '페이지 이동' })).toBeVisible();
     await opensIn(page);
     for (const width of widths) await expectFits(page, width, 'my tactics');
 
@@ -838,7 +861,7 @@ for (const theme of ['light', 'dark'] as const) {
       const panel = page.getByRole('tabpanel');
       await panel.locator('.card-toggle').first().click();
       await panel.locator('.block-press').first().click();
-      await expect(page.getByRole('group', { name: '고른 블록 도구' })).toBeVisible();
+      await expect(page.getByRole('group', { name: '선택한 블록 도구' })).toBeVisible();
       for (const width of widths) {
         await expectFits(page, width, `editor, party ${party + 1} with a chosen card`);
       }

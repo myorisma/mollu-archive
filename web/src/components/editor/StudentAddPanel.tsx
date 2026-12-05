@@ -267,7 +267,7 @@ export function StudentAddPanel({
             <kbd>↑</kbd>
             <kbd>↓</kbd>
           </span>
-          결과 고르기
+          결과 선택
         </span>
         <span>
           <kbd>Enter</kbd>편성

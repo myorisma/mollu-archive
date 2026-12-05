@@ -127,7 +127,7 @@ export function fieldPlace(field: EditorField | null, content: TacticContent): s
     case 'party':
       return field.field === 'startHp' ? `${party(field.party)} · 시작 체력` : party(field.party);
     case 'member':
-      return `${party(field.party)} · 구성원${field.field === 'spec' ? ' 스펙' : ''}`;
+      return `${party(field.party)} · 학생${field.field === 'spec' ? ' 스펙' : ''}`;
     case 'startSkills':
       return `${party(field.party)} · 시작 스킬`;
     case 'step':

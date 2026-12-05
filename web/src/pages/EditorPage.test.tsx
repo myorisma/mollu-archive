@@ -118,13 +118,13 @@ function taggedDocument(): TacticDocument {
 }
 
 const exGroup = () =>
-  within(screen.getByRole('complementary', { name: '블록 넣기' })).getByRole('group', {
+  within(screen.getByRole('complementary', { name: '블록 추가' })).getByRole('group', {
     name: 'EX 스킬',
   });
 
 const COPY_WARNING = '이 파티에 리오가 없어 사본을 쓸 수 없습니다.';
 const copyGroup = () =>
-  within(screen.getByRole('complementary', { name: '블록 넣기' })).queryByRole('group', {
+  within(screen.getByRole('complementary', { name: '블록 추가' })).queryByRole('group', {
     name: '사본',
   });
 
@@ -144,13 +144,13 @@ describe('EditorPage', () => {
     await openEditor();
 
     // direction.md 27: nothing opens by itself on first entry.
-    const empty = screen.getByRole('button', { name: 'EMPTY, 스트라이커 1번 빈 자리 고르기' });
+    const empty = screen.getByRole('button', { name: 'EMPTY, 스트라이커 1번 빈 자리 선택' });
     // "EMPTY" alone in its box drops to the middle (direction.md 3.4).
     expect(empty.querySelector('.fcard-empty-box .num')?.textContent).toBe('EMPTY');
     await act(() => settle());
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByRole('region', { name: '학생 편성' })).toBeNull();
-    expect(screen.queryByText('저장하지 않은 편집이 있습니다')).toBeNull();
+    expect(screen.queryByText('저장하지 않은 편집 내용이 있습니다')).toBeNull();
   });
 
   it('opens a tactic with students on its cards', async () => {
@@ -165,8 +165,8 @@ describe('EditorPage', () => {
     serveExample();
     await openEditor();
 
-    const palette = screen.getByRole('complementary', { name: '블록 넣기' });
-    expect(within(palette).getByText('카드를 고르면 블록을 넣을 수 있습니다.')).toBeTruthy();
+    const palette = screen.getByRole('complementary', { name: '블록 추가' });
+    expect(within(palette).getByText('카드를 고르면 블록을 추가할 수 있습니다.')).toBeTruthy();
     // All but the empty boss group's "직접 입력", which only moves the focus.
     const buttons = within(palette)
       .getAllByRole('button')
@@ -175,7 +175,7 @@ describe('EditorPage', () => {
     expect(buttons.every(isOff)).toBe(true);
 
     fireEvent.click(screen.getByRole('button', { name: '코스트 6.5' }));
-    expect(within(palette).getByText(/넣을 곳:/)).toBeTruthy();
+    expect(within(palette).getByText(/추가할 곳:/)).toBeTruthy();
     const ex = within(palette).getByRole('group', { name: 'EX 스킬' });
     expect(
       within(ex)
@@ -190,7 +190,7 @@ describe('EditorPage', () => {
     serveExample();
     await openEditor();
 
-    const palette = screen.getByRole('complementary', { name: '블록 넣기' });
+    const palette = screen.getByRole('complementary', { name: '블록 추가' });
     const ex = within(within(palette).getByRole('group', { name: 'EX 스킬' })).getAllByRole(
       'button',
     );
@@ -255,7 +255,7 @@ describe('EditorPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '코스트 6.5' }));
     fireEvent.click(within(exGroup()).getByRole('button', { name: '시험학생사 1충전' }));
-    expect(screen.getByText('EX 1충전 시험학생사 블록을 넣었습니다.')).toBeTruthy();
+    expect(screen.getByText('EX 1충전 시험학생사 블록을 추가했습니다.')).toBeTruthy();
     const card = screen.getByRole('button', { name: '코스트 6.5' }).closest('li') as HTMLElement;
     const added = card.querySelectorAll('li.block-ex');
     const last = added[added.length - 1];
@@ -302,7 +302,7 @@ describe('EditorPage', () => {
       '사본 시험학생일',
       '사본 시험학생이(수영복)',
     ]);
-    expect(screen.getByText('사본 시험학생이(수영복) 블록을 넣었습니다.')).toBeTruthy();
+    expect(screen.getByText('사본 시험학생이(수영복) 블록을 추가했습니다.')).toBeTruthy();
   });
 
   // The copier counts as a member when it is the assist, too (spec 6.3 "사본 블록").
@@ -359,7 +359,7 @@ describe('EditorPage', () => {
     const s1 = sent.tactic.document.parties[0].steps[0];
     expect(s1.kind === 'card' && s1.blocks.some((block) => block.type === 'copy')).toBe(true);
 
-    fireEvent.click(screen.getByRole('button', { name: 'EMPTY, 스페셜 2번 빈 자리 고르기' }));
+    fireEvent.click(screen.getByRole('button', { name: 'EMPTY, 스페셜 2번 빈 자리 선택' }));
     const panel = screen.getByRole('region', { name: '학생 편성' });
     fireEvent.change(within(panel).getByRole('combobox', { name: '이름으로 찾기' }), {
       target: { value: '시험리오' },
@@ -379,7 +379,7 @@ describe('EditorPage', () => {
 
     // Gimmick 31 is off now: the card keeps it, with the mark, and the palette does not offer it.
     expect(screen.getByText('시험 공용 블록 (사용 안 함)')).toBeTruthy();
-    const palette = screen.getByRole('complementary', { name: '블록 넣기' });
+    const palette = screen.getByRole('complementary', { name: '블록 추가' });
     expect(within(palette).queryByText(/시험 공용 블록/)).toBeNull();
   });
 
@@ -390,7 +390,7 @@ describe('EditorPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '코스트 6.5' }));
     const value = screen.getByLabelText('코스트 값');
     fireEvent.change(value, { target: { value: 'abc' } });
-    expect(screen.getByText('6.5처럼 숫자로 적어 주세요.')).toBeTruthy();
+    expect(screen.getByText('6.5처럼 숫자로 입력해 주세요.')).toBeTruthy();
     expect(screen.getByRole('button', { name: '코스트 6.5' })).toBeTruthy();
 
     fireEvent.change(value, { target: { value: '7' } });
@@ -406,12 +406,12 @@ describe('EditorPage', () => {
     fireEvent.click(within(kinds).getByRole('radio', { name: 'Auto' }));
     expect(screen.getByRole('button', { name: /^Auto,/ })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: '시점 지우기' }));
+    fireEvent.click(screen.getByRole('button', { name: '시점 초기화' }));
     expect(screen.queryByRole('button', { name: /^Auto,/ })).toBeNull();
 
     fireEvent.click(within(kinds).getByRole('radio', { name: '즉시' }));
     expect(screen.getByRole('button', { name: /^즉시,/ })).toBeTruthy();
-    expect(screen.getByText('저장하지 않은 편집이 있습니다')).toBeTruthy();
+    expect(screen.getByText('저장하지 않은 편집 내용이 있습니다')).toBeTruthy();
   });
 
   it('offers the strikers, the boss and the gimmicks as targets', async () => {
@@ -457,7 +457,7 @@ describe('EditorPage', () => {
 
     expect(screen.getByText(/목록 밖이지만 그대로 둡니다/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '닫기' }));
-    expect(screen.queryByText('저장하지 않은 편집이 있습니다')).toBeNull();
+    expect(screen.queryByText('저장하지 않은 편집 내용이 있습니다')).toBeNull();
   });
 
   it('saves, and says so', async () => {
@@ -469,7 +469,7 @@ describe('EditorPage', () => {
     typeTitle('새 제목');
     fireEvent.click(saveButton());
     expect(await screen.findByText('저장했습니다.')).toBeTruthy();
-    expect(screen.queryByText('저장하지 않은 편집이 있습니다')).toBeNull();
+    expect(screen.queryByText('저장하지 않은 편집 내용이 있습니다')).toBeNull();
     const body = puts(server.sent)[0].body as { revision: number; tactic: { title: string } };
     expect(body.revision).toBe(3);
     expect(body.tactic.title).toBe('새 제목');
@@ -483,12 +483,12 @@ describe('EditorPage', () => {
     expect(field.placeholder).toBe(`비우면 '${EDIT_BOSS.name} 택틱'으로 저장됩니다.`);
 
     typeTitle(empty);
-    expect(screen.getByText('저장하지 않은 편집이 있습니다')).toBeTruthy();
+    expect(screen.getByText('저장하지 않은 편집 내용이 있습니다')).toBeTruthy();
     fireEvent.click(saveButton());
     expect(await screen.findByText('저장했습니다.')).toBeTruthy();
     expect(field.value).toBe(`${EDIT_BOSS.name} 택틱`);
     expect(document.title).toBe(`${EDIT_BOSS.name} 택틱 편집 · 몰루 아카이브`);
-    expect(screen.queryByText('저장하지 않은 편집이 있습니다')).toBeNull();
+    expect(screen.queryByText('저장하지 않은 편집 내용이 있습니다')).toBeNull();
   });
 
   it('keeps a title typed while the save of the emptied one was on its way', async () => {
@@ -511,7 +511,7 @@ describe('EditorPage', () => {
     expect(screen.getByRole<HTMLInputElement>('textbox', { name: '택틱 제목' }).value).toBe(
       '그사이 쓴 제목',
     );
-    expect(await screen.findByText('저장하지 않은 편집이 있습니다')).toBeTruthy();
+    expect(await screen.findByText('저장하지 않은 편집 내용이 있습니다')).toBeTruthy();
   });
 
   // Spec 6.3 "Starting HP", 6.5: two optional numbers, and the score and clear time as text.
@@ -570,14 +570,14 @@ describe('EditorPage', () => {
 
     typeTitle('새 제목');
     fireEvent.click(saveButton());
-    expect(await screen.findByText('고칠 곳이 있어 저장하지 못했습니다. 1곳')).toBeTruthy();
+    expect(await screen.findByText('수정할 곳이 있어 저장하지 못했습니다. 1곳')).toBeTruthy();
     expect(screen.getByRole('alert').querySelectorAll('li').length).toBe(1);
     // The panel is far above a scrolled "저장": the focus goes to it.
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('alert')));
-    expect(screen.getByText('저장하지 않은 편집이 있습니다')).toBeTruthy();
+    expect(screen.getByText('저장하지 않은 편집 내용이 있습니다')).toBeTruthy();
   });
 
-  it('shows the conflict after a 409, and again on the next save after 내 편집 남기기', async () => {
+  it('shows the conflict after a 409, and again on the next save after 내 편집 내용 남기기', async () => {
     const server = serveExample({
       [PUT]: () => rejection(409, { code: 'revisionConflict', currentRevision: 5 }),
     });
@@ -588,7 +588,7 @@ describe('EditorPage', () => {
     const reload = await screen.findByRole('button', { name: '다시 불러오기' });
     await waitFor(() => expect(document.activeElement).toBe(reload));
 
-    fireEvent.click(screen.getByRole('button', { name: '내 편집 남기기' }));
+    fireEvent.click(screen.getByRole('button', { name: '내 편집 내용 남기기' }));
     expect(screen.queryByRole('button', { name: '다시 불러오기' })).toBeNull();
     expect((screen.getByRole('textbox', { name: '택틱 제목' }) as HTMLInputElement).value).toBe(
       '새 제목',
@@ -650,7 +650,9 @@ describe('EditorPage', () => {
 
     typeTitle('새 제목');
     fireEvent.click(saveButton());
-    expect(await screen.findByRole('heading', { name: '이 택틱을 고칠 수 없습니다' })).toBeTruthy();
+    expect(
+      await screen.findByRole('heading', { name: '이 택틱을 수정할 수 없습니다' }),
+    ).toBeTruthy();
   });
 
   it('says that the tactic is gone on a 404', async () => {
@@ -673,21 +675,21 @@ describe('EditorPage', () => {
     const panel = screen.getByText('저장하지 못했습니다. 잠시 뒤 다시 저장해 주세요.');
     // The panel is far above a scrolled "저장": the focus goes to it.
     await waitFor(() => expect(document.activeElement).toBe(panel));
-    expect(screen.getByText('저장하지 않은 편집이 있습니다')).toBeTruthy();
+    expect(screen.getByText('저장하지 않은 편집 내용이 있습니다')).toBeTruthy();
   });
 
   it('asks before it deletes', async () => {
     const server = serveExample(DELETED);
     await openEditor();
 
-    fireEvent.click(screen.getByRole('button', { name: '이 택틱 지우기' }));
-    let dialog = screen.getByRole('dialog', { name: '택틱 지우기' });
+    fireEvent.click(screen.getByRole('button', { name: '이 택틱 삭제' }));
+    let dialog = screen.getByRole('dialog', { name: '택틱 삭제' });
     fireEvent.click(within(dialog).getByRole('button', { name: '취소' }));
     expect(server.requests()).not.toContain('DELETE /api/v1/tactics/T1');
 
-    fireEvent.click(screen.getByRole('button', { name: '이 택틱 지우기' }));
-    dialog = screen.getByRole('dialog', { name: '택틱 지우기' });
-    fireEvent.click(within(dialog).getByRole('button', { name: '지우기' }));
+    fireEvent.click(screen.getByRole('button', { name: '이 택틱 삭제' }));
+    dialog = screen.getByRole('dialog', { name: '택틱 삭제' });
+    fireEvent.click(within(dialog).getByRole('button', { name: '삭제' }));
     expect(await screen.findByRole('heading', { level: 1, name: '내 택틱' })).toBeTruthy();
     expect(server.requests()).toContain('DELETE /api/v1/tactics/T1');
   });
@@ -704,16 +706,16 @@ describe('EditorPage', () => {
 
     // Edits not saved go with the tactic: deleting them is not leaving them.
     typeTitle('지우기 전 편집');
-    fireEvent.click(screen.getByRole('button', { name: '이 택틱 지우기' }));
-    const dialog = screen.getByRole('dialog', { name: '택틱 지우기' });
+    fireEvent.click(screen.getByRole('button', { name: '이 택틱 삭제' }));
+    const dialog = screen.getByRole('dialog', { name: '택틱 삭제' });
     await act(async () => {
-      fireEvent.click(within(dialog).getByRole('button', { name: '지우기' }));
+      fireEvent.click(within(dialog).getByRole('button', { name: '삭제' }));
       await settle();
     });
 
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(router.state.location.pathname).toBe('/me/tactics');
-    const notice = screen.getByText('택틱을 지웠습니다.');
+    const notice = screen.getByText('택틱을 삭제했습니다.');
     expect(notice.getAttribute('role')).toBe('status');
     expect(document.activeElement).toBe(notice);
     // The hand over is used up: a reload would not say it again.
@@ -731,7 +733,7 @@ describe('EditorPage', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('shows the conflict, not a failed read, when deleting after a 409 and 내 편집 남기기', async () => {
+  it('shows the conflict, not a failed read, when deleting after a 409 and 내 편집 내용 남기기', async () => {
     const server = serveExample({
       [PUT]: () => rejection(409, { code: 'revisionConflict', currentRevision: 5 }),
       'DELETE /api/v1/tactics/T1': () => new Response(null, { status: 204 }),
@@ -740,14 +742,14 @@ describe('EditorPage', () => {
 
     typeTitle('새 제목');
     fireEvent.click(saveButton());
-    fireEvent.click(await screen.findByRole('button', { name: '내 편집 남기기' }));
+    fireEvent.click(await screen.findByRole('button', { name: '내 편집 내용 남기기' }));
 
-    fireEvent.click(screen.getByRole('button', { name: '이 택틱 지우기' }));
-    const dialog = screen.getByRole('dialog', { name: '택틱 지우기' });
-    fireEvent.click(within(dialog).getByRole('button', { name: '지우기' }));
+    fireEvent.click(screen.getByRole('button', { name: '이 택틱 삭제' }));
+    const dialog = screen.getByRole('dialog', { name: '택틱 삭제' });
+    fireEvent.click(within(dialog).getByRole('button', { name: '삭제' }));
 
     expect(await screen.findByRole('button', { name: '다시 불러오기' })).toBeTruthy();
-    expect(screen.getByText(/먼저 저장해서 지우지 않았습니다/)).toBeTruthy();
+    expect(screen.getByText(/먼저 저장해서 삭제하지 않았습니다/)).toBeTruthy();
     expect(screen.queryByText(/응답을 읽지 못했습니다/)).toBeNull();
     expect(server.requests()).not.toContain('DELETE /api/v1/tactics/T1');
     expect((screen.getByRole('textbox', { name: '택틱 제목' }) as HTMLInputElement).value).toBe(
@@ -764,14 +766,14 @@ describe('EditorPage', () => {
     fireEvent.click(saveButton());
     await screen.findByRole('button', { name: '다시 불러오기' });
 
-    // With the panel still open, and again after "내 편집 남기기" closed it.
+    // With the panel still open, and again after "내 편집 내용 남기기" closed it.
     for (const closeFirst of [false, true]) {
-      if (closeFirst) fireEvent.click(screen.getByRole('button', { name: '내 편집 남기기' }));
-      const remove = screen.getByRole('button', { name: '이 택틱 지우기' });
+      if (closeFirst) fireEvent.click(screen.getByRole('button', { name: '내 편집 내용 남기기' }));
+      const remove = screen.getByRole('button', { name: '이 택틱 삭제' });
       remove.focus();
       fireEvent.click(remove);
-      const dialog = screen.getByRole('dialog', { name: '택틱 지우기' });
-      fireEvent.click(within(dialog).getByRole('button', { name: '지우기' }));
+      const dialog = screen.getByRole('dialog', { name: '택틱 삭제' });
+      fireEvent.click(within(dialog).getByRole('button', { name: '삭제' }));
       await act(() => settle());
 
       expect(document.activeElement).toBe(screen.getByRole('button', { name: '다시 불러오기' }));
@@ -790,14 +792,14 @@ describe('EditorPage', () => {
 
     typeTitle('새 제목');
     await act(() => router.navigate('/'));
-    const dialog = screen.getByRole('dialog', { name: '편집기를 떠날까요?' });
+    const dialog = screen.getByRole('dialog', { name: '편집기에서 나갈까요?' });
     fireEvent.click(within(dialog).getByRole('button', { name: '계속 편집' }));
     expect(router.state.location.pathname).toBe('/tactics/T1/edit');
 
     await act(() => router.navigate('/'));
     fireEvent.click(
-      within(screen.getByRole('dialog', { name: '편집기를 떠날까요?' })).getByRole('button', {
-        name: '떠나기',
+      within(screen.getByRole('dialog', { name: '편집기에서 나갈까요?' })).getByRole('button', {
+        name: '나가기',
       }),
     );
     await settle();
@@ -817,7 +819,7 @@ describe('EditorPage', () => {
     await act(async () => {
       fireEvent.click(item);
     });
-    const dialog = screen.getByRole('dialog', { name: '편집기를 떠날까요?' });
+    const dialog = screen.getByRole('dialog', { name: '편집기에서 나갈까요?' });
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(within(dialog).getByRole('button', { name: '계속 편집' }));
 
@@ -841,8 +843,8 @@ describe('EditorPage', () => {
     await act(async () => {
       fireEvent.click(logout());
     });
-    let dialog = screen.getByRole('dialog', { name: '편집기를 떠날까요?' });
-    expect(within(dialog).getByText(/저장하지 않은 편집이 있습니다./)).toBeTruthy();
+    let dialog = screen.getByRole('dialog', { name: '편집기에서 나갈까요?' });
+    expect(within(dialog).getByText(/저장하지 않은 편집 내용이 있습니다./)).toBeTruthy();
     fireEvent.click(within(dialog).getByRole('button', { name: '계속 편집' }));
     await act(() => settle());
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -856,9 +858,9 @@ describe('EditorPage', () => {
     await act(async () => {
       fireEvent.click(logout());
     });
-    dialog = screen.getByRole('dialog', { name: '편집기를 떠날까요?' });
+    dialog = screen.getByRole('dialog', { name: '편집기에서 나갈까요?' });
     await act(async () => {
-      fireEvent.click(within(dialog).getByRole('button', { name: '떠나기' }));
+      fireEvent.click(within(dialog).getByRole('button', { name: '나가기' }));
       await settle();
     });
     expect(logouts()).toHaveLength(1);
@@ -921,10 +923,10 @@ describe('EditorPage palette: the boss gimmicks', () => {
     gimmick(104, '시험 바람'),
   ];
   const listOf = (gimmicks: Gimmick[]) => () => Response.json({ gimmicks });
-  const palette = () => screen.getByRole('complementary', { name: '블록 넣기' });
+  const palette = () => screen.getByRole('complementary', { name: '블록 추가' });
   const group = (name: string) => within(palette()).getByRole('group', { name });
   const customInput = () =>
-    within(palette()).getByRole('textbox', { name: '직접 입력 블록 글' }) as HTMLInputElement;
+    within(palette()).getByRole('textbox', { name: '직접 입력 블록 내용' }) as HTMLInputElement;
   const note = () => group('보스 기믹').querySelector('.palette-note')?.textContent ?? null;
 
   it('puts the boss’s gimmicks that are on before the common blocks', async () => {
@@ -984,7 +986,7 @@ describe('EditorPage palette: the boss gimmicks', () => {
     serveExample({ [BOSS_URL]: listOf(OF_THE_BOSS) });
     await openEditor();
 
-    const why = within(palette()).getByText('카드를 고르면 블록을 넣을 수 있습니다.');
+    const why = within(palette()).getByText('카드를 고르면 블록을 추가할 수 있습니다.');
     const chips = within(group('보스 기믹')).getAllByRole('button');
     for (const control of [...chips, customInput()]) {
       expect(isOff(control)).toBe(true);
@@ -1005,7 +1007,7 @@ describe('EditorPage palette: the boss gimmicks', () => {
     serveExample({ [BOSS_URL]: listOf(list) });
     await openEditor();
 
-    expect(note()).toBe('이 보스의 기믹은 아직 없습니다. 직접 입력으로 적어 주세요.');
+    expect(note()).toBe('이 보스의 기믹은 아직 없습니다. 직접 입력으로 추가해 주세요.');
     // On without a chosen card too: the off field says why.
     const link = within(group('보스 기믹')).getByRole('button', { name: '직접 입력' });
     expect(isOff(link)).toBe(false);
@@ -1035,7 +1037,7 @@ describe('EditorPage palette: the boss gimmicks', () => {
       await settle();
     });
     expect(note()).toBe(
-      '보스 기믹을 불러오지 못했습니다. 직접 입력으로 적거나, 저장한 뒤 화면을 새로 고쳐 주세요.',
+      '보스 기믹을 불러오지 못했습니다. 직접 입력으로 추가하거나, 저장한 뒤 화면을 새로 고쳐 주세요.',
     );
   });
 
@@ -1096,7 +1098,7 @@ describe('EditorPage palette: the boss gimmicks', () => {
     const field = screen.getByRole<HTMLInputElement>('textbox', { name: '택틱 제목' });
     expect(field.value).toBe('다른 보스 택틱');
     expect(field.placeholder).toBe("비우면 '다른 보스 택틱'으로 저장됩니다.");
-    expect(screen.queryByText('저장하지 않은 편집이 있습니다')).toBeNull();
+    expect(screen.queryByText('저장하지 않은 편집 내용이 있습니다')).toBeNull();
   });
 });
 
@@ -1160,23 +1162,23 @@ describe('EditorPage with the automatic draft', () => {
 
     holdClock();
     typeTitle('새 제목');
-    expect(lines()).toEqual(['저장하지 않은 편집이 있습니다', '임시저장 전']);
+    expect(lines()).toEqual(['저장하지 않은 편집 내용이 있습니다', '임시저장 전']);
     store.hold();
     await wait(2_000);
-    expect(lines()).toEqual(['저장하지 않은 편집이 있습니다', '임시저장하는 중']);
+    expect(lines()).toEqual(['저장하지 않은 편집 내용이 있습니다', '임시저장하는 중']);
     expect(isOff(saveButton())).toBe(false);
     store.release();
     await wait(0);
-    expect(lines()[1]).toMatch(/^임시저장함 .*14:05$/);
+    expect(lines()[1]).toMatch(/^임시저장됨 .*14:05$/);
     expect(store.writes()).toEqual(['draft 새 제목 @3']);
 
     fireEvent.click(saveButton());
     await wait(0);
     expect(lines()).toHaveLength(1);
-    expect(lines()[0]).toMatch(/^저장함 .*14:05$/);
+    expect(lines()[0]).toMatch(/^저장됨 .*14:05$/);
     // Until the next edit.
     typeTitle('또');
-    expect(lines()).toEqual(['저장하지 않은 편집이 있습니다', '임시저장 전']);
+    expect(lines()).toEqual(['저장하지 않은 편집 내용이 있습니다', '임시저장 전']);
   });
 
   it('tells a failed draft in a live region of its own', async () => {
@@ -1197,8 +1199,8 @@ describe('EditorPage with the automatic draft', () => {
     await openEditor();
     const title = () => screen.getByRole('textbox', { name: '택틱 제목' }) as HTMLInputElement;
     expect(title().value).toBe('초안 제목');
-    expect(lines()[0]).toBe('저장하지 않은 편집이 있습니다');
-    expect(lines()[1]).toMatch(/^임시저장함 .*14:05$/);
+    expect(lines()[0]).toBe('저장하지 않은 편집 내용이 있습니다');
+    expect(lines()[1]).toMatch(/^임시저장됨 .*14:05$/);
     expect(screen.getByText(/임시저장본을 열었습니다/).textContent).toMatch(
       /^임시저장본을 열었습니다\(.*14:05\)\. 저장된 내용과 다릅니다\./,
     );
@@ -1284,18 +1286,18 @@ describe('EditorPage with the automatic draft', () => {
     typeTitle('다음');
     store.readTroubles.push('offline');
     await wait(10_000);
-    expect(screen.getByText(/서버와 맞추지 못했습니다/)).toBeTruthy();
+    expect(screen.getByText(/서버와 동기화하지 못했습니다/)).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: '이 택틱 지우기' }));
-    const dialog = screen.getByRole('dialog', { name: '택틱 지우기' });
+    fireEvent.click(screen.getByRole('button', { name: '이 택틱 삭제' }));
+    const dialog = screen.getByRole('dialog', { name: '택틱 삭제' });
     store.hold();
     await act(async () => {
-      fireEvent.click(within(dialog).getByRole('button', { name: '지우기' }));
+      fireEvent.click(within(dialog).getByRole('button', { name: '삭제' }));
     });
     await wait(0);
 
     expect(within(dialog).getByRole('alert').textContent).toBe(
-      '다른 쓰기와 겹쳐 지우지 못했습니다. 다시 눌러 주세요.',
+      '다른 저장과 겹쳐 삭제하지 못했습니다. 다시 눌러 주세요.',
     );
     expect(store.writes()).not.toContain('delete');
     expect(store.row.deleted).toBe(false);
@@ -1306,14 +1308,14 @@ describe('EditorPage with the automatic draft', () => {
     const router = await openEditor();
     await act(() => router.navigate('/'));
 
-    const dialog = screen.getByRole('dialog', { name: '편집기를 떠날까요?' });
+    const dialog = screen.getByRole('dialog', { name: '편집기에서 나갈까요?' });
     expect(dialog.querySelector('.dialog-body')?.textContent).toMatch(
-      /^저장하지 않은 편집이 있습니다\. 임시저장본\(.*14:05\)은 남아, 다음에 열면 이어서 고칠 수 있습니다\. 읽기 화면에는 저장해야 보입니다\.$/,
+      /^저장하지 않은 편집 내용이 있습니다\. 임시저장본\(.*14:05\)은 남아, 다음에 열면 이어서 편집할 수 있습니다\. 택틱 페이지에는 저장해야 보입니다\.$/,
     );
     const buttons = within(dialog).getAllByRole('button');
     expect(buttons.map((each) => [each.textContent, each.className])).toEqual([
       ['계속 편집', 'tool-button dialog-cancel'],
-      ['떠나기', 'primary-button'],
+      ['나가기', 'primary-button'],
     ]);
     expect(document.activeElement).toBe(buttons[0]);
   });
@@ -1329,11 +1331,11 @@ describe('EditorPage with the automatic draft', () => {
     });
 
     expect(store.writes()).toEqual(['draft 새 제목 @3']);
-    const dialog = screen.getByRole('dialog', { name: '편집기를 떠날까요?' });
-    expect(within(dialog).getByText(/임시저장하지 못한 편집은 사라집니다/)).toBeTruthy();
+    const dialog = screen.getByRole('dialog', { name: '편집기에서 나갈까요?' });
+    expect(within(dialog).getByText(/임시저장하지 못한 편집 내용은 사라집니다/)).toBeTruthy();
     const buttons = within(dialog).getAllByRole('button');
     expect(buttons.map((each) => [each.textContent, each.className])).toEqual([
-      ['떠나기', 'tool-button danger'],
+      ['나가기', 'tool-button danger'],
       ['계속 편집', 'primary-button dialog-cancel'],
     ]);
     expect(document.activeElement).toBe(buttons[1]);
@@ -1392,7 +1394,7 @@ describe('EditorPage: the growth table', () => {
       '능력 개방',
       '성급',
       'Lv',
-      '고유무기',
+      '전용무기',
       '랭크',
       'EX',
       '기본',
@@ -1427,7 +1429,7 @@ describe('EditorPage: the growth table', () => {
     expect(screen.queryByRole('button', { name: /퍼펙트 넣기/ })).toBeNull();
     // No way to a spec window is left.
     expect(screen.queryByRole('button', { name: /스펙 고치기/ })).toBeNull();
-    expect(screen.queryByText('저장하지 않은 편집이 있습니다')).toBeNull();
+    expect(screen.queryByText('저장하지 않은 편집 내용이 있습니다')).toBeNull();
   });
 
   it('picks the star and the weapon in one cell, and sends what is typed', async () => {
@@ -1435,10 +1437,10 @@ describe('EditorPage: the growth table', () => {
     await openEditor();
     fireEvent.change(star(), { target: { value: 'w4' } });
     enter(`${ME} 레벨 1~90`, '88');
-    enter(`${ME} 고유무기 레벨 1~60`, '60');
+    enter(`${ME} 전용무기 레벨 1~60`, '60');
     enter(`${ME} EX 스킬 1~5`, '');
     enter(`${ME} 능력 개방 체력 0~25`, '0');
-    expect(screen.getByText('저장하지 않은 편집이 있습니다')).toBeTruthy();
+    expect(screen.getByText('저장하지 않은 편집 내용이 있습니다')).toBeTruthy();
     await save();
 
     expect(sentMember(sent)?.spec).toEqual({
@@ -1454,23 +1456,23 @@ describe('EditorPage: the growth table', () => {
   it('clears the weapon level and the potential when the star goes under 5, and turns them off', async () => {
     const { sent } = serveExample();
     await openEditor();
-    enter(`${ME} 고유무기 레벨 1~60`, '50');
+    enter(`${ME} 전용무기 레벨 1~60`, '50');
     enter(`${ME} 능력 개방 공격력 0~25`, '3');
     fireEvent.change(star(), { target: { value: '4' } });
 
     expect(
-      screen.getByText(`${ME}: 5성 아래라 고유무기 레벨과 능력 개방 값을 비웠습니다.`),
+      screen.getByText(`${ME}: 5성 아래라 전용무기 레벨과 능력 개방 값을 비웠습니다.`),
     ).toBeTruthy();
-    for (const name of ['고유무기 레벨 1~60', '능력 개방 공격력 0~25', '능력 개방 치유력 0~25']) {
+    for (const name of ['전용무기 레벨 1~60', '능력 개방 공격력 0~25', '능력 개방 치유력 0~25']) {
       const off = cell(`${ME} ${name}`);
       expect(off.value).toBe('');
       expect(off.getAttribute('aria-disabled')).toBe('true');
       expect(off.readOnly).toBe(true);
-      expect(described(off)).toContain('5성부터 적을 수 있습니다.');
+      expect(described(off)).toContain('5성부터 입력할 수 있습니다.');
     }
     // An empty star turns nothing off.
     fireEvent.change(star(), { target: { value: '' } });
-    expect(cell(`${ME} 고유무기 레벨 1~60`).getAttribute('aria-disabled')).toBeNull();
+    expect(cell(`${ME} 전용무기 레벨 1~60`).getAttribute('aria-disabled')).toBeNull();
     fireEvent.change(star(), { target: { value: '3' } });
     await save();
     expect(sentMember(sent)?.spec).toEqual({ star: 3, skills: { ex: 5, basic: 10 } });
@@ -1491,7 +1493,7 @@ describe('EditorPage: the growth table', () => {
     // The cells it writes are shut, the bond and the potential stay open (direction.md 27).
     for (const name of [
       '레벨 1~90',
-      '고유무기 레벨 1~60',
+      '전용무기 레벨 1~60',
       'EX 스킬 1~5',
       '기본 스킬 1~10',
       '강화 스킬 1~10',
@@ -1505,10 +1507,10 @@ describe('EditorPage: the growth table', () => {
       expect(shut.getAttribute('aria-disabled'), name).toBe('true');
       expect(shut.readOnly, name).toBe(true);
       expect(shut.className, name).toContain('is-locked');
-      expect(described(shut), name).toContain('퍼펙트 적용 중입니다. 끄면 고칠 수 있습니다.');
+      expect(described(shut), name).toContain('퍼펙트 적용 중입니다. 끄면 수정할 수 있습니다.');
     }
     expect(star().getAttribute('aria-disabled')).toBe('true');
-    expect(described(star())).toContain('퍼펙트 적용 중입니다. 끄면 고칠 수 있습니다.');
+    expect(described(star())).toContain('퍼펙트 적용 중입니다. 끄면 수정할 수 있습니다.');
     fireEvent.change(star(), { target: { value: '3' } });
     expect(star().value).toBe('w4');
     // It holds only its choice and does not open: the press and the opening keys are stopped,
@@ -1613,7 +1615,7 @@ describe('EditorPage: the growth table', () => {
     });
   });
 
-  it('folds and unfolds the table, keeps the fold per party, and opens it for "고칠 곳"', async () => {
+  it('folds and unfolds the table, keeps the fold per party, and opens it for "수정할 곳"', async () => {
     serveExample();
     await openEditor();
     const fold = screen.getByRole('button', { name: '접기' });
@@ -1632,11 +1634,11 @@ describe('EditorPage: the growth table', () => {
     fireEvent.click(screen.getByRole('button', { name: '펼치기' }));
     expect(body?.hidden).toBe(false);
 
-    // A wrong value in a folded table: "고칠 곳" opens it and goes to the cell.
+    // A wrong value in a folded table: "수정할 곳" opens it and goes to the cell.
     enter(`${ME} 레벨 1~90`, '91');
     fireEvent.click(screen.getByRole('button', { name: '접기' }));
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: '고칠 곳 1곳' }));
+      fireEvent.click(screen.getByRole('button', { name: '수정할 곳 1곳' }));
       await settle();
     });
     expect(body?.hidden).toBe(false);
@@ -1660,10 +1662,8 @@ describe('EditorPage: the growth table', () => {
     tab('다');
     fireEvent.click(foldOf('다'));
     tab('가');
-    fireEvent.click(screen.getByRole('button', { name: '파티 지우기' }));
-    fireEvent.click(
-      within(screen.getByRole('dialog')).getByRole('button', { name: '파티 지우기' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: '파티 삭제' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '파티 삭제' }));
 
     // 나 is now the first party and stays open; 다 moved up and stays folded.
     expect(screen.getAllByRole('tab').map((each) => each.textContent)).toEqual(['나', '다']);
@@ -1680,7 +1680,9 @@ describe('EditorPage: the growth table', () => {
     expect(table.compareDocumentPosition(hp) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(hp).getByRole('textbox', { name: '줄' })).toBeTruthy();
     expect(within(hp).getByRole('textbox', { name: '만' })).toBeTruthy();
-    expect(within(hp).getByText('둘 다 적습니다. 나중에 보스와 난이도로 채워집니다.')).toBeTruthy();
+    expect(
+      within(hp).getByText('줄과 만을 둘 다 입력합니다. 나중에 보스와 난이도로 채워집니다.'),
+    ).toBeTruthy();
   });
 
   it('turns the unique item off for a student with none, and counts a tier left there', async () => {
@@ -1697,7 +1699,7 @@ describe('EditorPage: the growth table', () => {
       '애용품이 없는 학생입니다.',
     ]);
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: '고칠 곳 1곳' }));
+      fireEvent.click(screen.getByRole('button', { name: '수정할 곳 1곳' }));
       await settle();
     });
     expect(document.activeElement).toBe(item);
@@ -1711,16 +1713,16 @@ describe('EditorPage: the growth table', () => {
     expect(level.getAttribute('aria-invalid')).toBe('true');
     expect(described(level)).toEqual(['레벨은 90까지입니다.']);
     enter(`${ME} 기본 스킬 1~10`, 'ten');
-    expect(screen.getByText('숫자만 적어 주세요.')).toBeTruthy();
+    expect(screen.getByText('숫자만 입력해 주세요.')).toBeTruthy();
     enter(`${ME} 기본 스킬 1~10`, '10');
 
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: '고칠 곳 1곳' }));
+      fireEvent.click(screen.getByRole('button', { name: '수정할 곳 1곳' }));
       await settle();
     });
     expect(document.activeElement).toBe(level);
     enter(`${ME} 레벨 1~90`, '90');
-    expect(screen.queryByRole('button', { name: /^고칠 곳/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^수정할 곳/ })).toBeNull();
   });
 
   it('writes the equipment from the front, and keeps the rest while a number is retyped', async () => {
@@ -1729,7 +1731,7 @@ describe('EditorPage: the growth table', () => {
     const slot = (at: number) => cell(`${ME} 장비 ${at}칸 티어 1~10`);
     expect(slot(2).getAttribute('aria-disabled')).toBe('true');
     expect(slot(2).readOnly).toBe(true);
-    expect(described(slot(2))).toEqual(['1칸을 먼저 적으세요.']);
+    expect(described(slot(2))).toEqual(['1칸을 먼저 입력하세요.']);
     enter(`${ME} 장비 1칸 티어 1~10`, '9');
     enter(`${ME} 장비 2칸 티어 1~10`, '8');
     enter(`${ME} 장비 3칸 티어 1~10`, '7');
@@ -1754,7 +1756,7 @@ describe('EditorPage: the growth table', () => {
   });
 
   it.each([
-    ['level', '레벨 1~90', 'numberOutOfRange', '받을 수 없는 숫자입니다.'],
+    ['level', '레벨 1~90', 'numberOutOfRange', '올바르지 않은 숫자입니다.'],
     ['uniqueItemTier', '애용품 티어 1~2', 'noUniqueItem', '애용품이 없는 학생입니다.'],
   ])(
     'goes to the cell of a %s the server refused, until it is changed',
@@ -1770,17 +1772,17 @@ describe('EditorPage: the growth table', () => {
       // In range here, refused there: as a server with a lower ceiling would.
       enter(`${ME} ${name}`, '2');
       await save();
-      expect(screen.getByText(/1파티 · 구성원 스펙:/).textContent).toContain(text);
+      expect(screen.getByText(/1파티 · 학생 스펙:/).textContent).toContain(text);
 
       await act(async () => {
-        fireEvent.click(screen.getByRole('button', { name: '고칠 곳 1곳' }));
+        fireEvent.click(screen.getByRole('button', { name: '수정할 곳 1곳' }));
         await settle();
       });
       expect(document.activeElement).toBe(cell(`${ME} ${name}`));
       expect(cell(`${ME} ${name}`).getAttribute('aria-invalid')).toBe('true');
       enter(`${ME} ${name}`, '1');
       expect(cell(`${ME} ${name}`).getAttribute('aria-invalid')).toBeNull();
-      expect(screen.queryByRole('button', { name: /^고칠 곳/ })).toBeNull();
+      expect(screen.queryByRole('button', { name: /^수정할 곳/ })).toBeNull();
     },
   );
 });
@@ -1831,7 +1833,7 @@ describe('EditorPage: the formation cards', () => {
 
     fireEvent.click(button('시험학생일 빼기'));
     expect(status()).toBe('시험학생일을 뺐습니다. 되돌리기');
-    const empty = button('EMPTY, 스트라이커 1번 빈 자리 고르기');
+    const empty = button('EMPTY, 스트라이커 1번 빈 자리 선택');
     await waitFor(() => expect(document.activeElement).toBe(empty));
     expect(skillNames()).toEqual(['시작 스킬 1번 시험학생이(수영복)']);
     // Its blocks stay on the cards.
@@ -1851,7 +1853,7 @@ describe('EditorPage: the formation cards', () => {
     fireEvent.click(button('시험학생일 빼기'));
     expect(button('되돌리기')).toBeTruthy();
 
-    fireEvent.click(button('EMPTY, 스트라이커 1번 빈 자리 고르기'));
+    fireEvent.click(button('EMPTY, 스트라이커 1번 빈 자리 선택'));
     const panel = screen.getByRole('region', { name: '학생 편성' });
     fireEvent.change(within(panel).getByRole('combobox', { name: '이름으로 찾기' }), {
       target: { value: '시험학생사' },
@@ -1865,7 +1867,7 @@ describe('EditorPage: the formation cards', () => {
     serveExample({}, fullDocument());
     await openEditor();
 
-    const toggle = button('시작 스킬 고르기');
+    const toggle = button('시작 스킬 편집 모드');
     expect(toggle.getAttribute('aria-pressed')).toBe('false');
     fireEvent.click(toggle);
     expect(toggle.getAttribute('aria-pressed')).toBe('true');
@@ -1910,7 +1912,7 @@ describe('EditorPage: the formation cards', () => {
     editServer({}, editResponse(EMPTY_DOCUMENT));
     await openEditor();
 
-    const toggle = button('시작 스킬 고르기');
+    const toggle = button('시작 스킬 편집 모드');
     expect(isOff(toggle)).toBe(true);
     fireEvent.click(toggle);
     expect(toggle.getAttribute('aria-pressed')).toBe('false');
@@ -1946,7 +1948,7 @@ describe('EditorPage: the formation cards', () => {
     fireEvent.click(second);
     expect(skillNames()).toEqual([]);
     expect(screen.getByText('시작 스킬 순서 · 0/5')).toBeTruthy();
-    await waitFor(() => expect(document.activeElement).toBe(button('시작 스킬 고르기')));
+    await waitFor(() => expect(document.activeElement).toBe(button('시작 스킬 편집 모드')));
   });
 
   it('switches the form in place, its start skill too, and keeps the spec', async () => {
@@ -1966,7 +1968,7 @@ describe('EditorPage: the formation cards', () => {
     expect(described(button('시험학생일 폼 2 빼기'))).toEqual(['5성, 전무 3성']);
 
     // In the mode too.
-    fireEvent.click(button('시작 스킬 고르기'));
+    fireEvent.click(button('시작 스킬 편집 모드'));
     fireEvent.click(now);
     expect(status()).toBe('시험학생일 폼 1로 바꿨습니다.');
     expect(button('시험학생일 폼 1 시작 스킬').getAttribute('aria-pressed')).toBe('true');
@@ -1996,11 +1998,11 @@ describe('EditorPage: the party names', () => {
     editServer({}, editResponse(EMPTY_DOCUMENT));
     await openEditor();
     const said = () => document.querySelector('[aria-live="polite"].visually-hidden')?.textContent;
-    fireEvent.click(screen.getByRole('button', { name: '+ 파티 더하기' }));
-    expect(said()).toBe('파티2를 더했습니다.');
-    fireEvent.click(screen.getByRole('button', { name: '+ 파티 더하기' }));
+    fireEvent.click(screen.getByRole('button', { name: '+ 파티 추가' }));
+    expect(said()).toBe('파티2를 추가했습니다.');
+    fireEvent.click(screen.getByRole('button', { name: '+ 파티 추가' }));
     // The particle follows the number as it is read: 삼 takes 을.
-    expect(said()).toBe('파티3을 더했습니다.');
+    expect(said()).toBe('파티3을 추가했습니다.');
     expect(tabs()).toEqual(['파티1', '파티2', '파티3']);
     expect(nameField(1).value).toBe('파티2');
 
@@ -2011,13 +2013,11 @@ describe('EditorPage: the party names', () => {
 
     // The middle one goes: the untouched "파티3" becomes "파티2", the changed name stays.
     fireEvent.click(screen.getByRole('tab', { name: '파티2' }));
-    fireEvent.click(screen.getByRole('button', { name: '파티 지우기' }));
-    fireEvent.click(
-      within(screen.getByRole('dialog')).getByRole('button', { name: '파티 지우기' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: '파티 삭제' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '파티 삭제' }));
     expect(tabs()).toEqual(['보스 앞', '파티2']);
     expect(nameField(1).value).toBe('파티2');
-    expect(said()).toBe('파티2를 지웠습니다.');
+    expect(said()).toBe('파티2를 삭제했습니다.');
   });
 });
 
@@ -2039,7 +2039,7 @@ describe('EditorPage: the share window', () => {
     expect(
       (within(dialog).getByRole('radio', { name: /^비공개/ }) as HTMLInputElement).checked,
     ).toBe(true);
-    expect(within(dialog).queryByText(/저장하지 않은 편집이 있습니다/)).toBeNull();
+    expect(within(dialog).queryByText(/저장하지 않은 편집 내용이 있습니다/)).toBeNull();
 
     fireEvent.click(within(dialog).getByRole('radio', { name: /^전체 공개/ }));
     fireEvent.click(within(dialog).getByRole('button', { name: '바꾸기' }));
@@ -2054,7 +2054,7 @@ describe('EditorPage: the share window', () => {
     fireEvent.click(screen.getByRole('button', { name: '공유' }));
     const dialog = screen.getByRole('dialog', { name: '공유' });
     expect(
-      within(dialog).getByText('저장하지 않은 편집이 있습니다. 저장된 내용이 공개됩니다.'),
+      within(dialog).getByText('저장하지 않은 편집 내용이 있습니다. 저장된 내용이 공개됩니다.'),
     ).toBeTruthy();
     // The saved title is there: the server would let it go public.
     expect(

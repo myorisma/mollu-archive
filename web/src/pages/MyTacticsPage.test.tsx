@@ -72,7 +72,7 @@ async function open(...entries: string[]) {
 const address = (router: ReturnType<typeof createMemoryRouter>) =>
   `${router.state.location.pathname}${router.state.location.search}`;
 const main = () => screen.getByRole('main');
-const pager = () => screen.getByRole('navigation', { name: '쪽 넘기기' });
+const pager = () => screen.getByRole('navigation', { name: '페이지 이동' });
 const pageLink = (name: string) => within(pager()).getByRole('link', { name });
 const titles = () =>
   within(main())
@@ -138,7 +138,7 @@ describe('MyTacticsPage', () => {
     expect(within(first).getByText('숨김')).toBeTruthy();
     expect(within(second).queryByText('숨김')).toBeNull();
     // One page: no pager.
-    expect(screen.queryByRole('navigation', { name: '쪽 넘기기' })).toBeNull();
+    expect(screen.queryByRole('navigation', { name: '페이지 이동' })).toBeNull();
   });
 
   it('says so when there is no tactic, with the way to the tactic list', async () => {
@@ -151,7 +151,7 @@ describe('MyTacticsPage', () => {
     );
     expect(main().querySelector('a[href="/tactics/new"]')).toBeNull();
     expect(screen.queryByText(/최근 작성 순/)).toBeNull();
-    expect(screen.queryByRole('navigation', { name: '쪽 넘기기' })).toBeNull();
+    expect(screen.queryByRole('navigation', { name: '페이지 이동' })).toBeNull();
   });
 
   it('pages by links that keep the page in the address, off at both ends', async () => {
@@ -159,9 +159,9 @@ describe('MyTacticsPage', () => {
     const router = await open();
 
     expect(titles()).toEqual(titlesOf(1, 10));
-    expect(pageLink('1 쪽').getAttribute('aria-current')).toBe('page');
-    expect(pageLink('2 쪽').hasAttribute('aria-current')).toBe(false);
-    expect(pageLink('2 쪽').getAttribute('href')).toBe('/me/tactics?page=2');
+    expect(pageLink('1 페이지').getAttribute('aria-current')).toBe('page');
+    expect(pageLink('2 페이지').hasAttribute('aria-current')).toBe(false);
+    expect(pageLink('2 페이지').getAttribute('href')).toBe('/me/tactics?page=2');
     // Off, not gone: still a link and a tab stop, with nowhere to go.
     expect(isOff(pageLink('이전'))).toBe(true);
     expect(pageLink('이전').getAttribute('tabindex')).toBe('0');
@@ -173,13 +173,13 @@ describe('MyTacticsPage', () => {
     await click(pageLink('다음'));
     expect(address(router)).toBe('/me/tactics?page=2');
     expect(titles()).toEqual(titlesOf(11, 20));
-    expect(pageLink('2 쪽').getAttribute('aria-current')).toBe('page');
+    expect(pageLink('2 페이지').getAttribute('aria-current')).toBe('page');
     expect(pageLink('이전').getAttribute('href')).toBe('/me/tactics');
-    expect(document.title).toBe('내 택틱 2쪽 · 몰루 아카이브');
+    expect(document.title).toBe('내 택틱 2페이지 · 몰루 아카이브');
     expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
-    expect(screen.getByText('3쪽 가운데 2쪽입니다.')).toBeTruthy();
+    expect(screen.getByText('3페이지 가운데 2페이지입니다.')).toBeTruthy();
 
-    await click(pageLink('3 쪽'));
+    await click(pageLink('3 페이지'));
     expect(titles()).toEqual(titlesOf(21, 23));
     expect(isOff(pageLink('다음'))).toBe(true);
     expect(pageLink('다음').hasAttribute('href')).toBe(false);
@@ -244,7 +244,7 @@ describe('MyTacticsPage', () => {
     serve({ [GET(2)]: second.answer });
     await open();
 
-    await click(pageLink('2 쪽'));
+    await click(pageLink('2 페이지'));
     // Page 2 is still out: page 1 is not drawn under its address.
     expect(titles()).toEqual([]);
     expect(within(main()).getByText('불러오는 중입니다.')).toBeTruthy();
@@ -260,7 +260,7 @@ describe('MyTacticsPage', () => {
     const second = heldAnswer();
     serve({ [GET(2)]: second.answer });
     const router = await open();
-    await click(pageLink('2 쪽'));
+    await click(pageLink('2 페이지'));
     await act(async () => {
       await router.navigate('/me/tactics?page=3');
       await settle();

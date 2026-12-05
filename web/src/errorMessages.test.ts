@@ -52,7 +52,7 @@ describe('errorMessage', () => {
   it.each([
     ['noPendingIdentity', '로그인한 지 30분이 지났거나'],
     ['alreadyRegistered', '이미 가입한 계정입니다'],
-    ['unauthenticated', '로그인이 풀렸습니다'],
+    ['unauthenticated', '로그인이 만료되었습니다'],
     ['signupClosed', '가입하는 사이에 가입이 닫혔습니다'],
     ['tacticNotFound', '없거나 볼 수 없는 택틱입니다'],
   ] as const)('says what %s means', (code, words) => {

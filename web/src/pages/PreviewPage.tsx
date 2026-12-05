@@ -62,7 +62,7 @@ const NO_CONTENT = {
   noChannel: '이 창은 편집기의 "미리보기" 버튼으로 엽니다. 편집기에서 열어 주세요.',
   closed: '편집기가 닫혔습니다. 편집기를 열고 "미리보기"를 다시 눌러 주세요.',
   noAnswer:
-    '편집기에서 답이 없습니다. 편집기가 열려 있는지 확인하고 "미리보기"를 다시 눌러 주세요.',
+    '편집기에서 응답이 없습니다. 편집기가 열려 있는지 확인하고 "미리보기"를 다시 눌러 주세요.',
 };
 
 /** The window before any content: waiting, or why none comes. */
@@ -94,7 +94,7 @@ function Preview({ data, closed }: { data: PreviewData; closed: boolean }) {
       <p role="status" className={closed ? 'read-notice preview-closed' : 'read-notice'}>
         {closed
           ? '편집기가 닫혔습니다. 마지막으로 받은 내용입니다.'
-          : '미리보기입니다. 저장하지 않은 편집도 보입니다.'}
+          : '미리보기입니다. 저장하지 않은 편집 내용도 보입니다.'}
       </p>
       <TacticHead
         tactic={content}

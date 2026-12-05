@@ -147,7 +147,7 @@ describe('TacticView', () => {
     // The hand in place of the tag "조작", hidden: the words before it say it.
     expect(blocks[0].querySelector('.block-tag')).toBeNull();
     expect(blocks[0].querySelector('.player-hand')?.getAttribute('aria-hidden')).toBe('true');
-    expect(screen.getByText('구성원이 없습니다.')).toBeTruthy();
+    expect(screen.getByText('학생이 없습니다.')).toBeTruthy();
   });
 
   it('shows the members by slot with the borrowed one marked, the start skills and health', () => {
@@ -354,7 +354,7 @@ describe('the members’ specs', () => {
 
     const details = container.querySelector('details.spec-details') as HTMLDetailsElement;
     expect(details.open).toBe(false);
-    expect(details.querySelector('summary')?.textContent).toBe('구성원 스펙 자세히');
+    expect(details.querySelector('summary')?.textContent).toBe('학생 상세 스펙');
     const rows = [...details.querySelectorAll('tr')].map((row) =>
       [...row.children].map((cell) => cell.textContent),
     );

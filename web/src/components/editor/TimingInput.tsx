@@ -69,13 +69,13 @@ export function TimingInput({
   const pending = needsValue && (text === '' || wrong) && timing.type !== kind;
 
   let hint: string;
-  if (kind === null) hint = "고르지 않으면 '없음'(빈 띠)입니다.";
+  if (kind === null) hint = "고르지 않으면 '없음'(빈 밴드)입니다.";
   else if (kind === 'cost')
-    hint = wrong ? '6.5처럼 숫자로 적어 주세요.' : '코스트를 숫자로 적습니다. 예: 6.5';
+    hint = wrong ? '6.5처럼 숫자로 입력해 주세요.' : '코스트를 숫자로 입력합니다. 예: 6.5';
   else if (kind === 'timeRemaining')
     hint = wrong
-      ? '03:30.000처럼 분:초.밀리초로 적어 주세요.'
-      : '남은 시간을 분:초.밀리초로 적습니다. 예: 03:30.000';
+      ? '03:30.000처럼 분:초.밀리초로 입력해 주세요.'
+      : '남은 시간을 분:초.밀리초로 입력합니다. 예: 03:30.000';
   else if (kind === 'auto') hint = '자동 전투에 맡기는 때입니다.';
   else hint = '앞 카드 바로 뒤입니다.';
 
@@ -126,12 +126,12 @@ export function TimingInput({
             onChange({ type: 'none' });
           }}
         >
-          시점 지우기
+          시점 초기화
         </button>
       )}
       <p id={hintId} className={wrong ? 'hint error timing-hint' : 'hint timing-hint'}>
         {hint}
-        {pending && !wrong ? ' 값을 적으면 띠에 들어갑니다.' : ''}
+        {pending && !wrong ? ' 값을 입력하면 밴드에 들어갑니다.' : ''}
       </p>
     </fieldset>
   );

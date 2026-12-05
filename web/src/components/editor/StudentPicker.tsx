@@ -35,7 +35,7 @@ function statusText(query: string, found: number): string {
   if (searchText(query) === '') return SEARCH_HINT;
   if (found === 0) return `‘${query.trim()}’에 맞는 학생이 없습니다.`;
   if (found > SEARCH_LIMIT) {
-    return `${found}명 가운데 ${SEARCH_LIMIT}명을 보입니다. 더 적어 좁혀 보세요.`;
+    return `${found}명 가운데 ${SEARCH_LIMIT}명만 보여 줍니다. 검색어를 더 입력해 좁혀 보세요.`;
   }
   return `${found}명`;
 }
@@ -62,7 +62,7 @@ export function StudentSearch<C extends PickChoice>({
   onPress,
   onKeys,
   many = false,
-  pickedWord = '고름',
+  pickedWord = '선택됨',
   rowEnd,
   optionHint,
   focusKey,
@@ -203,7 +203,7 @@ export function StudentPicker({
   onClose,
   done,
   many = false,
-  pickedWord = '고름',
+  pickedWord = '선택됨',
   returnFocus,
 }: {
   title: string;
@@ -233,7 +233,7 @@ export function StudentPicker({
       {picked.length > 0 && (
         <div className="picker-picked">
           <p id={pickedLabelId} className="picker-picked-label">
-            고른 학생
+            선택한 학생
           </p>
           {/* biome-ignore lint/a11y/noRedundantRoles: WebKit drops the list role without it */}
           <ul className="picker-picked-list" role="list" aria-labelledby={pickedLabelId}>
@@ -267,7 +267,7 @@ export function StudentPicker({
             ? undefined
             : (choice) => (
                 <span className="picker-row-state" aria-hidden="true">
-                  {choice.pressed ? `✓ ${pickedWord}` : '고르기'}
+                  {choice.pressed ? `✓ ${pickedWord}` : '선택'}
                 </span>
               )
         }

@@ -31,12 +31,12 @@ export function SpecDetails({
 }) {
   return (
     <details className="spec-details">
-      <summary>구성원 스펙 자세히</summary>
+      <summary>학생 상세 스펙</summary>
       {/* biome-ignore lint/a11y/useSemanticElements: a fieldset is for form controls */}
       <div
         className="spec-table-wrap"
         role="group"
-        aria-label="구성원 스펙 표"
+        aria-label="학생 상세 스펙 표"
         // biome-ignore lint/a11y/noNoninteractiveTabindex: the keyboard's way to scroll the table
         tabIndex={0}
       >

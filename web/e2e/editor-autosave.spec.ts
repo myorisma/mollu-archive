@@ -28,7 +28,7 @@ const heading = (page: Page) => page.getByRole('heading', { level: 1 });
 /** Types a new title and waits until the server holds it as the draft. */
 async function editAndKeep(page: Page, title: string): Promise<void> {
   await titleBox(page).fill(title);
-  await expect(draftLine(page)).toHaveText(/^임시저장함 \d\d:\d\d$/);
+  await expect(draftLine(page)).toHaveText(/^임시저장됨 \d\d:\d\d$/);
 }
 
 /** Reloads an editor with edits not saved: the browser asks, and the person leaves. */
@@ -51,8 +51,8 @@ test('a draft is kept, opened again and read only once saved', async ({ page, co
   await expect(notice(page)).toHaveText(
     /^임시저장본을 열었습니다\(\d\d:\d\d\)\. 저장된 내용과 다릅니다\./,
   );
-  await expect(page.getByText('저장하지 않은 편집이 있습니다')).toBeVisible();
-  await expect(draftLine(page)).toHaveText(/^임시저장함 /);
+  await expect(page.getByText('저장하지 않은 편집 내용이 있습니다')).toBeVisible();
+  await expect(draftLine(page)).toHaveText(/^임시저장됨 /);
 
   const reader = await context.newPage();
   await reader.goto(`/tactics/${publicId}`);
@@ -60,7 +60,7 @@ test('a draft is kept, opened again and read only once saved', async ({ page, co
 
   await saveButton(page).click();
   await expect(page.getByText('저장했습니다.')).toBeVisible();
-  await expect(page.locator('.editor-state .saved')).toHaveText(/^저장함 \d\d:\d\d$/);
+  await expect(page.locator('.editor-state .saved')).toHaveText(/^저장됨 \d\d:\d\d$/);
   await expect(notice(page)).toHaveCount(0);
   await reader.reload();
   await expect(heading(reader)).toHaveText('임시로 둔 제목');
@@ -93,7 +93,7 @@ test('a draft is reverted to the saved content', async ({ page, context }) => {
   await page.reload();
   await expect(titleBox(page)).toHaveValue(SAVED);
   await expect(notice(page)).toHaveCount(0);
-  await expect(page.getByText('저장하지 않은 편집이 있습니다')).toHaveCount(0);
+  await expect(page.getByText('저장하지 않은 편집 내용이 있습니다')).toHaveCount(0);
 });
 
 // Test 14: "저장" while a draft's answer is still on its way: the save waits for it and goes with

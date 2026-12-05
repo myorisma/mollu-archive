@@ -252,7 +252,7 @@ test('the admin signs up while sign-up is closed, renames, logs out and logs in 
     const checkRows = dialog.locator('label.check');
     await expect(checkRows).toHaveCount(2);
     const targets = [
-      ['the display name', dialog.getByRole('textbox', { name: '표시 이름', exact: true })],
+      ['the display name', dialog.getByRole('textbox', { name: '닉네임', exact: true })],
       ['the agreement row', checkRows.nth(0)],
       ['the age row', checkRows.nth(1)],
       ['가입하기', signUp],
@@ -298,14 +298,14 @@ test('the admin signs up while sign-up is closed, renames, logs out and logs in 
       .getByRole('link', { name: '내 정보' })
       .click();
     await expect(page).toHaveURL('/me');
-    await expect(detail(page, '표시 이름')).toHaveText(`${ADMIN_NAME} 선생님`);
+    await expect(detail(page, '닉네임')).toHaveText(`${ADMIN_NAME} 선생님`);
     await expect(detail(page, '역할')).toHaveText('관리자');
     await expect(linkedRow(page, 'Google')).toContainText('연결됨');
     expect(await statusOf(page, '/api/v1/admin/settings')).toBe(200);
 
     // What is pressed here is 44px high or more (V14).
     const targets = [
-      ['the new display name', page.getByRole('textbox', { name: '새 표시 이름' })],
+      ['the new display name', page.getByRole('textbox', { name: '새 닉네임' })],
       ['바꾸기', page.getByRole('button', { name: '바꾸기' })],
       ["the page's logout", page.getByRole('main').getByRole('button', { name: '로그아웃' })],
     ] as const;
@@ -318,7 +318,7 @@ test('the admin signs up while sign-up is closed, renames, logs out and logs in 
     const patch = page.waitForRequest(
       (request) => request.method() === 'PATCH' && new URL(request.url()).pathname === '/api/v1/me',
     );
-    await page.getByRole('textbox', { name: '새 표시 이름' }).fill(NEW_ADMIN_NAME);
+    await page.getByRole('textbox', { name: '새 닉네임' }).fill(NEW_ADMIN_NAME);
     const rename = page.getByRole('button', { name: '바꾸기' });
     await expect(rename).toHaveAttribute('aria-disabled', 'false');
 
@@ -342,10 +342,10 @@ test('the admin signs up while sign-up is closed, renames, logs out and logs in 
     await letGoAway(page, rename);
     // Let go away from it, neither press sent the form: the button is still on.
     await expect(rename).toHaveAttribute('aria-disabled', 'false');
-    await expect(page.getByText('표시 이름을 바꿨습니다.')).toHaveCount(0);
+    await expect(page.getByText('닉네임을 바꿨습니다.')).toHaveCount(0);
 
     await rename.click();
-    const done = page.getByText('표시 이름을 바꿨습니다.');
+    const done = page.getByText('닉네임을 바꿨습니다.');
     await expect(done).toBeVisible();
     // It pops once as it comes, but not for those who asked for less motion (V15).
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -365,13 +365,13 @@ test('the admin signs up while sign-up is closed, renames, logs out and logs in 
     const token = (await context.cookies()).find((c) => c.name === 'XSRF-TOKEN')?.value;
     expect(token).toBeTruthy();
     expect(await (await patch).headerValue('x-xsrf-token')).toBe(token);
-    await expect(detail(page, '표시 이름')).toHaveText(`${NEW_ADMIN_NAME} 선생님`);
+    await expect(detail(page, '닉네임')).toHaveText(`${NEW_ADMIN_NAME} 선생님`);
     await expect(
       accountMenu(page).getByText(`${NEW_ADMIN_NAME} 선생님`, { exact: true }),
     ).toBeVisible();
 
     await page.reload();
-    await expect(detail(page, '표시 이름')).toHaveText(`${NEW_ADMIN_NAME} 선생님`);
+    await expect(detail(page, '닉네임')).toHaveText(`${NEW_ADMIN_NAME} 선생님`);
     await expect(
       accountMenu(page).getByText(`${NEW_ADMIN_NAME} 선생님`, { exact: true }),
     ).toBeVisible();
@@ -483,9 +483,9 @@ test('a member with a 16-letter name fits a 320px wide screen', async ({ page })
   expect(widths.scrollWidth, 'home').toBeLessThanOrEqual(widths.innerWidth);
 
   await page.goto('/me');
-  await expect(detail(page, '표시 이름')).toHaveText(`${LONG_NAME} 선생님`);
+  await expect(detail(page, '닉네임')).toHaveText(`${LONG_NAME} 선생님`);
   // The rename form, with another name of the same length in it.
-  const newName = page.getByRole('textbox', { name: '새 표시 이름' });
+  const newName = page.getByRole('textbox', { name: '새 닉네임' });
   const otherLongName = '다른'.repeat(8);
   expect([...otherLongName].length).toBe(16);
   await newName.fill(otherLongName);

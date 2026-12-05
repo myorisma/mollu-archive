@@ -185,7 +185,7 @@ export function ShareDialog({
       </fieldset>
       {unsaved && (
         <p role="note" className="read-notice share-unsaved">
-          저장하지 않은 편집이 있습니다. 저장된 내용이 공개됩니다.
+          저장하지 않은 편집 내용이 있습니다. 저장된 내용이 공개됩니다.
         </p>
       )}
       {shared && (
@@ -210,7 +210,7 @@ export function ShareDialog({
             {copied === 'copied'
               ? '링크를 복사했습니다.'
               : copied === 'blocked'
-                ? '주소를 직접 복사해 주세요.'
+                ? '링크를 직접 복사해 주세요.'
                 : ''}
           </p>
         </div>

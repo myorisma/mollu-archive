@@ -35,7 +35,7 @@ export function TacticPopupPage({ publicId }: { publicId: string }) {
           target="_blank"
           rel="noopener"
         >
-          읽기 화면에서 열기<span className="visually-hidden"> (새 탭에서 열림)</span>
+          택틱 페이지에서 열기<span className="visually-hidden"> (새 탭에서 열림)</span>
         </a>
       </header>
       <main className="page">
