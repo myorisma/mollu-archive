@@ -429,7 +429,7 @@ describe('the reference video’s player', () => {
     expect(screen.queryByRole('button', { name: '여기서 재생' })).toBeNull();
     // The bar holds the close button alone: the note about YouTube left (2026-12-05).
     const bar = document.querySelector('.video-bar') as HTMLElement;
-    expect(bar.textContent).toBe('× 재생 창 닫기');
+    expect(bar.textContent).toBe('× 영상 닫기');
     expect(screen.queryByText(/YouTube가 띄웁니다/)).toBeNull();
     // Under the facts' list, before the description.
     const list = document.querySelector('.tactic-facts') as HTMLElement;
