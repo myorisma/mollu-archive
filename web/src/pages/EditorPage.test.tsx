@@ -1005,7 +1005,7 @@ describe('EditorPage palette: the boss gimmicks', () => {
     serveExample({ [BOSS_URL]: listOf(list) });
     await openEditor();
 
-    expect(note()).toBe('이 보스의 기믹은 아직 없습니다. 직접 입력으로 적어 주세요.');
+    expect(note()).toBe('이 보스의 기믹은 아직 없습니다. 직접 입력으로 추가해 주세요.');
     // On without a chosen card too: the off field says why.
     const link = within(group('보스 기믹')).getByRole('button', { name: '직접 입력' });
     expect(isOff(link)).toBe(false);
@@ -1035,7 +1035,7 @@ describe('EditorPage palette: the boss gimmicks', () => {
       await settle();
     });
     expect(note()).toBe(
-      '보스 기믹을 불러오지 못했습니다. 직접 입력으로 적거나, 저장한 뒤 화면을 새로 고쳐 주세요.',
+      '보스 기믹을 불러오지 못했습니다. 직접 입력으로 추가하거나, 저장한 뒤 화면을 새로 고쳐 주세요.',
     );
   });
 
