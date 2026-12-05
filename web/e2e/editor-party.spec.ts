@@ -326,6 +326,9 @@ test('the add panel puts students in by keyboard, and stays under the party on a
   await expect(panel.getByRole('option').first()).toContainText(name(20001));
   await expect(board(page).locator('.fcard-empty.is-target')).toHaveCount(1);
 
+  // From the top, so the sticky editor bar does not sit over the party row by chance of the
+  // scroll (Firefox: axe target-size "partially obscured" on "× 파티 삭제").
+  await page.evaluate(() => window.scrollTo(0, 0));
   expect(await seriousViolations(page), 'the open panel').toEqual([]);
   await shoot(page, testInfo, 'add-panel');
   if (SHOTS) {
