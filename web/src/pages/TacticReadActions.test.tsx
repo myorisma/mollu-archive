@@ -108,6 +108,14 @@ describe('the read screen’s button row', () => {
     expect(likeButton().getAttribute('aria-label')).toBe('좋아요, 3 개');
   });
 
+  it('drops the count to the heart’s middle with .num, the word 좋아요 not (3.4)', async () => {
+    await openRead({ likeCount: 3, liked: true }, { 'GET /api/v1/icons': heartIcons });
+    expect(likeButton().querySelector('.react-count')?.className).toBe('react-count num');
+    expect([...likeButton().querySelectorAll('.num')].map((each) => each.textContent)).toEqual([
+      '3',
+    ]);
+  });
+
   it('keeps the drawn outline heart when the like is off, even with the game heart (5.10)', async () => {
     await openRead({ likeCount: 3, liked: false }, { 'GET /api/v1/icons': heartIcons });
     expect(likeButton().querySelector('.like-heart')).toBeNull();

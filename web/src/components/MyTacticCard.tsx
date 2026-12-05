@@ -129,14 +129,15 @@ export function MyTacticCard({ item }: { item: TacticCardItem }) {
                 {' '}
                 <span className="ig-score">
                   <span className="ig-score-label">점수</span>{' '}
-                  <span className="ig-score-value">{score}</span>
+                  <span className="ig-score-value num">{score}</span>
                 </span>
               </>
             )}{' '}
             <span className={item.liked ? 'mine-likes is-liked' : 'mine-likes'}>
               <LikeHeart />
               {/* Read as "좋아요 128", or "좋아요 128, 내가 누름"; the picture says nothing. */}
-              <span className="visually-hidden">좋아요</span> {item.likeCount}
+              <span className="visually-hidden">좋아요</span>{' '}
+              <span className="num">{item.likeCount}</span>
               {item.liked && <span className="visually-hidden">, 내가 누름</span>}
             </span>
           </p>

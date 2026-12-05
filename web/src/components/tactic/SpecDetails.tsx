@@ -1,6 +1,7 @@
 import type { Member } from '../../api';
 import type { TacticNames } from '../../tactic/names';
 import { type SpecRow, specRow } from '../../tactic/spec';
+import { NumText } from '../NumText';
 import { StudentName } from '../StudentName';
 
 /** The columns after the student's, in order; [order] names the parts of a joined one. */
@@ -78,16 +79,22 @@ export function SpecDetails({
                       </>
                     )}
                   </th>
-                  {COLUMNS.map((column) => (
-                    <td key={column.key}>
-                      {row[column.key] ?? (
-                        <span className="spec-none">
-                          <span aria-hidden="true">—</span>
-                          <span className="visually-hidden">없음</span>
-                        </span>
-                      )}
-                    </td>
-                  ))}
+                  {COLUMNS.map((column) => {
+                    const value = row[column.key];
+                    return (
+                      <td key={column.key}>
+                        {/* A value of digits alone ("90", "T9 T8", "5/10/10/10") takes .num. */}
+                        {value !== null ? (
+                          <NumText text={value} />
+                        ) : (
+                          <span className="spec-none">
+                            <span aria-hidden="true">—</span>
+                            <span className="visually-hidden">없음</span>
+                          </span>
+                        )}
+                      </td>
+                    );
+                  })}
                 </tr>
               );
             })}

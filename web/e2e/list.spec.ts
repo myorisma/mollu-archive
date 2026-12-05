@@ -9,6 +9,7 @@ import {
   SMALL_DOCUMENT,
   type TacticFields,
 } from './editor';
+import { inkAbove } from './ink';
 import { READ_BOSS } from './tactics';
 import { applyDarkTheme } from './theme-attribute';
 
@@ -206,6 +207,12 @@ test('the list filters and sorts by keyboard, the conditions in the address', as
       await meta.locator('.mine-likes').evaluate((mark) => getComputedStyle(mark).backgroundColor),
     ).toBe('rgba(0, 0, 0, 0)');
     await expect(cards.nth(index).locator('.mine-party')).not.toContainText('+');
+    // The count's ink and the heart's share one middle (direction.md 3.4): .num drops the digits
+    // the font draws high, and the mark's line is as tall as the heart.
+    const likes = meta.locator('.mine-likes');
+    expect(
+      Math.abs(await inkAbove(page, likes, likes.locator('.num'), likes.locator('.react-icon'))),
+    ).toBeLessThanOrEqual(0.5);
   }
   // A visitor sees every heart gray, and no "내가 누름".
   const visitor = await context.browser()?.newPage();

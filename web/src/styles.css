@@ -385,6 +385,22 @@ input {
 }
 
 /*
+ * Digits and Latin capitals set on their own (direction.md 3.4 "Vertical place of digits and Latin
+ * capitals"): the score, the like counts, EMPTY, the page numbers, the table numbers.
+ * GyeonggiTitle draws them about 0.055em above the middle of its box, where Hangul sits centred,
+ * so they read about 1px high next to an icon or in a box. A relative top moves only the ink:
+ * nothing around it moves. round() keeps the move a whole pixel (1px at 12-24px, 2px at 30px); a
+ * browser without stepped round() (Chromium before 125) drops the line, and the text stays where
+ * it was. No plain em fallback: it would be a duplicate declaration for that short gap. Not on a digit or Latin word that shares a baseline with Hangul (a count with "개", the card's
+ * party count and difficulty), text mixed with Hangul, inputs or the EX tag badges.
+ */
+.num {
+  position: relative;
+  top: round(0.055em, 1px);
+  font-variant-numeric: tabular-nums;
+}
+
+/*
  * Definition lists as notebook rows (direction.md 5.5, 4.8): the home screen's two lists, my info
  * and the privacy page's cookies. Two columns written straight on the paper, no card: the name
  * (dt) in small muted bold, the value (dd) in the running text's color, a 2px dotted line between
@@ -3922,7 +3938,10 @@ a.primary-button:hover {
 }
 
 /* The like: the secondary button's size with a 16px picture, pressed as a picked
-   chip (2px --ink, --mist), the picture then filled. */
+   chip (2px --ink, --mist), the picture then filled. The line is as tall as the heart (16px), so
+   the words and the heart are centred on the same box and the count's ink meets the heart's
+   middle wherever the button lands on the pixel grid (direction.md 3.4); the button keeps its
+   2.75rem height. */
 .react-button {
   display: inline-flex;
   align-items: center;
@@ -3936,7 +3955,7 @@ a.primary-button:hover {
   color: var(--ink);
   font-size: var(--size-xs);
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 16px;
   cursor: pointer;
 }
 
@@ -8056,6 +8075,16 @@ li[data-dnd-dragging] > .drag-handle {
   mask-size: 2rem;
 }
 
+/* The terrain pictures are bottom-heavy (their ink weighs about 0.55 of the height down), so next
+   to the words they read low: the picture is lifted 1px inside its box (direction.md 3.4). The box,
+   the line and the words do not move. Only on the board card's line 3 and in the list filter's
+   terrain segments: the 보스 정보 pick buttons, TerrainName (the read screen head, the editor's boss
+   line) and 미래시 stay as they are until they are measured. Measure again if the pictures change. */
+.ig-meta .ig-terrain .game-icon.terrain-icon,
+.filter .segments .game-icon.terrain-icon {
+  mask-position: center calc(50% - 1px);
+}
+
 .ig-type.is-red {
   color: #ffa08a;
 }
@@ -8158,7 +8187,11 @@ li[data-dnd-dragging] > .drag-handle {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  line-height: 1.25;
+  /* The line as tall as the heart, as on the read screen's like button: the count and the heart
+     share one box, so their middles meet at every sub-pixel place (direction.md 3.4). The padding
+     gives back the row's 1.25 line, so the mark and its rule keep their height. */
+  padding-block: calc((1.25em - 16px) / 2);
+  line-height: 16px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }

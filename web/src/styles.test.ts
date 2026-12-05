@@ -620,3 +620,82 @@ describe('the board card like mark (direction.md 5.8 "Line 3", 5.9 "Like mark pl
     expect(SOURCE).not.toContain('@container mine-card');
   });
 });
+
+describe('the vertical place of digits and Latin capitals (direction.md 3.4)', () => {
+  it('drops .num a whole pixel by its 0.055em, moving only the ink, with tabular figures', () => {
+    const num = onlyRule('.num');
+    expect(Object.fromEntries(num)).toEqual({
+      position: 'relative',
+      top: 'round(0.055em, 1px)',
+      'font-variant-numeric': 'tabular-nums',
+    });
+  });
+
+  it('is the only place of that drop, and nothing else sets the place of .num', () => {
+    const others = RULES.filter(
+      (rule) => rule.selector !== '.num' && /\.num\b/.test(rule.selector),
+    );
+    expect(others.map((rule) => rule.selector)).toEqual([]);
+    expect(
+      RULES.filter((rule) => rule.declarations.get('top') === 'round(0.055em, 1px)'),
+    ).toHaveLength(1);
+  });
+
+  it('gives no margin, padding or line height to .num, so nothing around it moves', () => {
+    for (const property of ['margin', 'padding', 'line-height', 'display', 'transform']) {
+      expect(onlyRule('.num').has(property)).toBe(false);
+    }
+  });
+});
+
+describe('the like heart and its count (direction.md 3.4, 5.9, 5.10)', () => {
+  it('give the count a line as tall as the 16px heart, so their middles meet', () => {
+    const heart = onlyRule('.like-heart');
+    expect([heart.get('width'), heart.get('height')]).toEqual(['16px', '16px']);
+    for (const selector of ['.react-button', '.mine-likes']) {
+      const mark = onlyRule(selector);
+      expect(mark.get('display')).toBe('inline-flex');
+      expect(mark.get('align-items')).toBe('center');
+      expect(mark.get('line-height')).toBe('16px');
+    }
+  });
+
+  it('keep the card mark as tall as the row’s 1.25 line, so its rule does not shrink', () => {
+    expect(onlyRule('.mine-likes').get('padding-block')).toBe('calc((1.25em - 16px) / 2)');
+  });
+
+  it('keep the heart picture in the middle of its own box', () => {
+    const heart = onlyRule('.like-heart');
+    expect(heart.get('background-position')).toBe('center');
+    expect(heart.get('background-size')).toBe('contain');
+    expect(heart.has('top')).toBe(false);
+  });
+});
+
+describe('the terrain pictures beside words (direction.md 3.4)', () => {
+  const LIFT = 'center calc(50% - 1px)';
+
+  it('lift the bottom-heavy picture 1px inside its box on the card line 3 and the filter segments', () => {
+    const lift = onlyRule(
+      '.ig-meta .ig-terrain .game-icon.terrain-icon, .filter .segments .game-icon.terrain-icon',
+    );
+    expect(Object.fromEntries(lift)).toEqual({ 'mask-position': LIFT });
+  });
+
+  it('lift it nowhere else: not 미래시, the pick buttons, TerrainName, the type icons or the hearts', () => {
+    const lifted = RULES.filter((rule) => rule.declarations.get('mask-position') === LIFT);
+    expect(lifted.map((rule) => rule.selector)).toEqual([
+      '.ig-meta .ig-terrain .game-icon.terrain-icon, .filter .segments .game-icon.terrain-icon',
+    ]);
+    expect(onlyRule('.game-icon').get('mask-position')).toBe('center');
+    for (const rule of RULES.filter((each) =>
+      /future|type-icon|heart|choice|icon-name/.test(each.selector),
+    )) {
+      expect(rule.declarations.has('mask-position')).toBe(false);
+    }
+    // Scoped by its places, never a bare terrain rule.
+    for (const rule of RULES.filter((each) => each.declarations.has('mask-position'))) {
+      expect(rule.selector).not.toMatch(/(^|,\s*)\.(game-icon\.)?terrain-icon\b/);
+    }
+  });
+});
