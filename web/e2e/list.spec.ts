@@ -168,11 +168,45 @@ test('the list filters and sorts by keyboard, the conditions in the address', as
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('택틱 목록');
   await expect(page.locator('.list-count')).toHaveText('2개');
   await expectTitles(page, [SECOND, FIRST]);
-  // The My tactics card (5.9): the like mark where My tactics has the popup button, no author
-  // and no date, and the boss line, the party count and party 1 as on My tactics.
+  // The My tactics card (5.8, 5.9): the like mark, no author and no date, and the boss line, the
+  // party count and party 1 as on My tactics. The member liked the first one: its heart is in
+  // color and the mark says so; the other's heart is gray (5.9 "Liked and not liked").
   const cards = page.locator('main .board-list > li.mine-item');
-  await expect(cards.locator('.mine-likes')).toHaveText(['좋아요 0', '좋아요 1']);
+  await expect(cards.locator('.mine-likes')).toHaveText(['좋아요 0', '좋아요 1, 내가 누름']);
+  await expect(cards.locator('.mine-likes.is-liked')).toHaveText(['좋아요 1, 내가 누름']);
   await expect(cards.getByRole('button')).toHaveCount(0);
+  // The run has no heart picture: the drawn heart, pink when liked, gray when not; the count
+  // keeps the plate's ink in both.
+  const heartColor = (index: number) =>
+    cards
+      .nth(index)
+      .locator('.mine-likes .react-icon')
+      .evaluate((icon) => getComputedStyle(icon).color);
+  expect(await heartColor(0)).not.toBe(await heartColor(1));
+  const inkOf = (index: number) =>
+    cards
+      .nth(index)
+      .locator('.mine-likes')
+      .evaluate((mark) => getComputedStyle(mark).color);
+  expect(await inkOf(0)).toBe(await inkOf(1));
+  // The mark sits right of the preview plate, its bottom edge on the plate's (5.9 "Like mark place").
+  const plate = await cards.nth(1).locator('.mine-party').boundingBox();
+  const mark = await cards.nth(1).locator('.mine-likes').boundingBox();
+  expect(plate && mark).toBeTruthy();
+  if (plate && mark) {
+    expect(Math.abs(plate.y + plate.height - (mark.y + mark.height))).toBeLessThan(0.5);
+    expect(mark.x).toBeGreaterThan(plate.x + plate.width);
+  }
+  // A visitor sees every heart gray, and no "내가 누름".
+  const visitor = await context.browser()?.newPage();
+  if (!visitor) throw new Error('no browser');
+  await visitor.goto('/tactics');
+  await expect(visitor.locator('main .board-list .mine-likes')).toHaveText([
+    '좋아요 0',
+    '좋아요 1',
+  ]);
+  await expect(visitor.locator('.mine-likes.is-liked')).toHaveCount(0);
+  await visitor.close();
   await expect(listOf(page)).not.toContainText('작성자');
   await expect(cards.locator('time')).toHaveCount(0);
   await expect(cards.nth(1).locator('.ig-top .pc')).toHaveText('1 파티');
@@ -288,7 +322,7 @@ test('the liked filter holds the liked tactics, with no remove button on the car
   // The board card with its ♡ count; unliking is done on the read screen, so the card has no
   // button of its own (spec 14 item 74).
   const card = listOf(page).locator('li.mine-item', { hasText: FIRST });
-  await expect(card.locator('.mine-likes')).toHaveText('좋아요 1');
+  await expect(card.locator('.mine-likes.is-liked')).toHaveText('좋아요 1, 내가 누름');
   await expect(card.getByRole('button')).toHaveCount(0);
 
   // An old bookmark link is the public list now: `bookmarked` is no condition any more.

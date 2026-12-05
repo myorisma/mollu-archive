@@ -325,7 +325,7 @@ export function TacticListPage() {
               aria-busy={current === null || undefined}
             >
               {list.items.map((item) => (
-                <MyTacticCard key={item.publicId} item={item} likes={item.likeCount} />
+                <MyTacticCard key={item.publicId} item={item} />
               ))}
             </ul>
             {list.totalPages > 1 && (

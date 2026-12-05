@@ -122,13 +122,14 @@ describe('MyTacticsPage', () => {
     const [first, second] = within(main())
       .getAllByRole('heading', { level: 2 })
       .map((heading) => heading.closest('li') as HTMLElement);
-    // The card is the link; its only other control is the popup button, beside it.
+    // The card is the link and has no other control: the tactic list's card, with the like mark
+    // inside the link (direction.md 5.8, 2026-12-05).
     const link = within(first).getByRole('link');
     expect(link.getAttribute('href')).toBe('/tactics/M1');
     expect(link.textContent).toContain('시험 보스');
     expect(within(first).getAllByRole('link')).toHaveLength(1);
-    expect(within(first).getAllByRole('button')).toHaveLength(1);
-    expect(link.contains(within(first).getByRole('button'))).toBe(false);
+    expect(within(first).queryByRole('button')).toBeNull();
+    expect(link.querySelector('.mine-likes')?.textContent).toBe('좋아요 0');
     // No edit or read links, no visibility, draft or content words: the card left them (v7).
     expect(within(main()).queryByRole('link', { name: /^(고치기|편집|읽기|미리보기)/ })).toBeNull();
     expect(first.textContent).not.toMatch(/전체 공개|임시저장본|총력전|고친 날/);
