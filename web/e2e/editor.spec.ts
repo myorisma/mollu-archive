@@ -459,6 +459,8 @@ test('a save refused further down shows its panel', async ({ page, context }) =>
   await expect(page.locator('.draft-note')).toHaveText(/^임시저장됨 /);
   const other = await context.newPage();
   await openEditor(other, publicId);
+  // The first tab's draft waits there, so the second tab opens on the offer (direction.md 5.8).
+  await other.getByRole('button', { name: '이어서 편집' }).click();
   await titleBox(other).fill('먼저 저장한 탭');
   await save(other);
   await other.close();
