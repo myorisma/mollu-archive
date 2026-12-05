@@ -1,5 +1,5 @@
 import { expect, type Page, type TestInfo, test } from '@playwright/test';
-import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
+import { csrfToken, MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
 import {
   addPanel,
   createTactic,
@@ -596,5 +596,94 @@ test('the group bar ends on the outer card edges, EMPTY slots counted', async ({
     await expect(page.locator('.party-panel:not([hidden]) .fcard-card').first()).toBeVisible();
     await showNames(page);
     await expectBarsOnTheEdges(page, '.party-panel:not([hidden])', `${publicId} names ${width}`);
+  }
+});
+
+/**
+ * The board card's party 1 preview (direction.md 5.8, 5.9): per card, how far the bars' right ends
+ * stay inside the pale plate, inside every box on the way up that clips, and clear of the like
+ * mark; in the page's CSS px.
+ */
+async function previewRoom(page: Page) {
+  return page.evaluate(() =>
+    [...document.querySelectorAll('.mine-item')].map((item) => {
+      const plate = item.querySelector('.mine-party') as HTMLElement;
+      const plateBox = plate.getBoundingClientRect();
+      const ends = [...plate.querySelectorAll('.fcards')].map((row) => {
+        const box = row.getBoundingClientRect();
+        const zoom = box.width / Number.parseFloat(getComputedStyle(row).width);
+        const bar = getComputedStyle(row, '::before');
+        const width = Number.parseFloat(bar.width);
+        const height = Number.parseFloat(bar.height);
+        const lean = new DOMMatrix(bar.transform);
+        const x = (dx: number, dy: number) =>
+          box.left +
+          zoom * (Number.parseFloat(bar.left) + width / 2 + lean.a * dx + lean.c * dy + lean.e);
+        const top = box.top + zoom * Number.parseFloat(bar.top);
+        return {
+          right: Math.max(x(width / 2, -height / 2), x(width / 2, height / 2)),
+          top,
+          bottom: top + zoom * height,
+        };
+      });
+      const right = Math.max(...ends.map((end) => end.right));
+      // Every box from the plate up to the card that clips what overflows it.
+      let clip = Number.POSITIVE_INFINITY;
+      for (let at: Element | null = plate; at && at !== item.parentElement; at = at.parentElement) {
+        const style = getComputedStyle(at);
+        if (style.overflowX !== 'visible' || style.overflowY !== 'visible') {
+          clip = Math.min(clip, at.getBoundingClientRect().right);
+        }
+      }
+      const mark = (item.querySelector('.mine-likes') as HTMLElement).getBoundingClientRect();
+      const touchesMark = ends.some(
+        (end) => end.right > mark.left && end.top < mark.bottom && end.bottom > mark.top,
+      );
+      return {
+        groups: ends.length,
+        plate: plateBox.right - 1 - right,
+        clip: clip - right,
+        card: item.getBoundingClientRect().right - right,
+        touchesMark,
+      };
+    }),
+  );
+}
+
+// The same bar on the board card's party 1 preview, the list's and My tactics', at 45% and 40%: a
+// full party, so the special group's bar, about 10px past its row before the zoom, is the last
+// thing on the plate's right.
+test('the group bar of the board card preview ends on the card edges, inside its plate', async ({
+  page,
+  context,
+}) => {
+  test.slow();
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page, { document: FULL });
+  const headers = { 'X-XSRF-TOKEN': await csrfToken(context, page) };
+  const shared = await page.request.patch(`/api/v1/tactics/${publicId}/visibility`, {
+    headers,
+    data: { visibility: 'public' },
+  });
+  expect(shared.status(), await shared.text()).toBe(200);
+  for (const [path, where] of [
+    ['/tactics', 'list'],
+    ['/me/tactics', 'My tactics'],
+  ]) {
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(path);
+      await expect(page.locator('.mine-item .mine-party .fcard-card')).toHaveCount(6);
+      await expectBarsOnTheEdges(page, '.mine-item .mine-party', `${where} ${width}`);
+      const rooms = await previewRoom(page);
+      expect(rooms, `${where} ${width}`).toHaveLength(1);
+      for (const room of rooms) {
+        expect(room.groups, `${where} ${width}: groups`).toBe(2);
+        expect(room.plate, `${where} ${width}: room inside the plate`).toBeGreaterThan(0);
+        expect(room.clip, `${where} ${width}: room inside what clips`).toBeGreaterThan(0);
+        expect(room.card, `${where} ${width}: room inside the card`).toBeGreaterThan(0);
+        expect(room.touchesMark, `${where} ${width}: the like mark`).toBe(false);
+      }
+    }
   }
 });
