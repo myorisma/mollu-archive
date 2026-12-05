@@ -255,6 +255,10 @@ export function Editor({
         name: boss?.name ?? '알 수 없는 보스',
         armorType: boss?.armorType ?? edited.armorType,
         subArmorType: boss?.subArmorType,
+        // The preview asks the server nothing and draws the head without boss pictures (spec 8).
+        portraitUrl: null,
+        lobbyBgUrl: null,
+        portraitFace: { x: 50, y: 50, scale: 1 },
       },
       season: season
         ? {
