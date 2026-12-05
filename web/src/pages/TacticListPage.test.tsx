@@ -134,3 +134,123 @@ describe('the liked filter of the list (direction.md 5.9; spec 7)', () => {
     expect(within(main()).getByRole('heading', { level: 2, name: '공개 택틱' })).toBeTruthy();
   });
 });
+
+describe('the detail fold of the panel (direction.md 5.9 "Detail fold"; spec 14 item 76)', () => {
+  const answers = Object.fromEntries(
+    [
+      'gradeMatch=exact',
+      'minParties=2',
+      'content=total_assault',
+      'content=total_assault&gradeMatch=exact',
+    ].map((query) => [`${PUBLIC}?${query}`, () => Response.json(listPage([listItem()]))]),
+  );
+  const toggle = () => within(main()).getByRole('button', { name: /^상세 조건/ });
+  const rows = () => {
+    const id = toggle().getAttribute('aria-controls');
+    const rows = id ? document.getElementById(id) : null;
+    if (!rows) throw new Error('no rows for the toggle');
+    return rows;
+  };
+
+  it('starts closed, a button with aria-expanded and aria-controls over the detailed rows', async () => {
+    await open('/tactics', notLoggedIn, answers);
+    expect(toggle().tagName).toBe('BUTTON');
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+    expect(toggle().textContent).toBe('▸상세 조건');
+    expect(rows().hidden).toBe(true);
+    // The first group stays open; the student rows are out of sight.
+    expect(within(main()).getByRole('radiogroup', { name: '콘텐츠' })).toBeTruthy();
+    expect(within(main()).queryByRole('button', { name: '포함 학생 고르기' })).toBeNull();
+
+    fireEvent.click(toggle());
+
+    expect(toggle().getAttribute('aria-expanded')).toBe('true');
+    expect(toggle().textContent).toBe('▾상세 조건');
+    expect(rows().hidden).toBe(false);
+    expect(within(rows()).getByRole('button', { name: '포함 학생 고르기' })).toBeTruthy();
+    expect(within(rows()).getByRole('group', { name: '파티 수' })).toBeTruthy();
+  });
+
+  it('opens on its own when the page loads with a detailed condition, and counts the rows', async () => {
+    await open('/tactics?gradeMatch=exact', notLoggedIn, answers);
+    expect(toggle().getAttribute('aria-expanded')).toBe('true');
+    expect(toggle().textContent).toBe('▾상세 조건 · 1개 고름');
+    expect(rows().hidden).toBe(false);
+  });
+
+  it('stays closed for a first-group condition alone', async () => {
+    await open('/tactics?content=total_assault', notLoggedIn, answers);
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+    expect(toggle().textContent).toBe('▸상세 조건');
+  });
+
+  it('never closes on its own; an address from outside the panel opens it again', async () => {
+    const { router } = await open('/tactics?gradeMatch=exact', notLoggedIn, answers);
+    fireEvent.click(toggle());
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+    // Closed with a condition set: the count keeps it in sight.
+    expect(toggle().textContent).toBe('▸상세 조건 · 1개 고름');
+
+    // A change in the panel leaves it closed.
+    fireEvent.click(
+      within(within(main()).getByRole('radiogroup', { name: '콘텐츠' })).getByRole('radio', {
+        name: '총력전',
+      }),
+    );
+    await waitFor(() =>
+      expect(address(router)).toBe('/tactics?content=total_assault&gradeMatch=exact'),
+    );
+    await act(() => settle());
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+
+    // Back, from outside the panel, to an address with a detailed condition: open.
+    await act(async () => {
+      await router.navigate(-1);
+      await settle();
+    });
+    expect(address(router)).toBe('/tactics?gradeMatch=exact');
+    expect(toggle().getAttribute('aria-expanded')).toBe('true');
+
+    // A link to a plain address leaves it open.
+    await act(async () => {
+      await router.navigate('/tactics');
+      await settle();
+    });
+    expect(toggle().getAttribute('aria-expanded')).toBe('true');
+    expect(toggle().textContent).toBe('▾상세 조건');
+  });
+
+  it('a link with a detailed condition opens a closed fold', async () => {
+    const { router } = await open('/tactics', notLoggedIn, answers);
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+    await act(async () => {
+      await router.navigate('/tactics?minParties=2');
+      await settle();
+    });
+    expect(toggle().getAttribute('aria-expanded')).toBe('true');
+    expect(toggle().textContent).toBe('▾상세 조건 · 1개 고름');
+  });
+
+  it('"조건 모두 지우기" clears the conditions and leaves the fold as it is', async () => {
+    const { router } = await open('/tactics?gradeMatch=exact', notLoggedIn, answers);
+    const clear = () => within(main()).getAllByRole('button', { name: /조건 모두 지우기/ })[0];
+    fireEvent.click(clear());
+    await waitFor(() => expect(address(router)).toBe('/tactics'));
+    await act(() => settle());
+    expect(toggle().getAttribute('aria-expanded')).toBe('true');
+    expect(toggle().textContent).toBe('▾상세 조건');
+
+    // Closed with a condition, cleared: still closed.
+    await act(async () => {
+      await router.navigate('/tactics?minParties=2');
+      await settle();
+    });
+    fireEvent.click(toggle());
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(clear());
+    await waitFor(() => expect(address(router)).toBe('/tactics'));
+    await act(() => settle());
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+    expect(toggle().textContent).toBe('▸상세 조건');
+  });
+});

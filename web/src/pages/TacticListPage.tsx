@@ -11,6 +11,7 @@ import {
 } from '../api';
 import {
   ClearButton,
+  type DetailFold,
   type FilterChange,
   type FilterData,
   FilterPanel,
@@ -23,6 +24,7 @@ import { errorMessage, hasCode } from '../errorMessages';
 import {
   askedPage,
   clearConditions,
+  detailCount,
   filterQuery,
   hasConditions,
   type ListFilter,
@@ -200,6 +202,20 @@ export function TacticListPage() {
     }
   }, [page, last, navigate, location.search]);
 
+  // The detail fold (direction.md 5.9 "Detail fold"): closed at first; an address from outside
+  // the panel (the first load, back, a link) with a detailed condition opens it, so a condition is
+  // never hidden on arrival. Nothing closes it but its own button. It comes before the effect
+  // below, which uses up the panel's mark.
+  const [detailOpen, setDetailOpen] = useState(false);
+  const detail = useMemo<DetailFold>(
+    () => ({ open: detailOpen, setOpen: setDetailOpen }),
+    [detailOpen],
+  );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs on each new address, by its key
+  useEffect(() => {
+    if (!fromPanel.current && detailCount(applied) > 0) setDetailOpen(true);
+  }, [location.key]);
+
   // A pager link (PUSH) takes the focus to the heading and says the page; back and forward and the
   // panel's own moves leave the focus alone.
   const [paged, setPaged] = useState(false);
@@ -247,9 +263,21 @@ export function TacticListPage() {
       )}
       {data.status === 'loaded' &&
         (narrow ? (
-          <FoldedPanel filter={draft} data={data.data} change={change} member={member} />
+          <FoldedPanel
+            filter={draft}
+            data={data.data}
+            change={change}
+            detail={detail}
+            member={member}
+          />
         ) : (
-          <FilterPanel filter={draft} data={data.data} change={change} member={member} />
+          <FilterPanel
+            filter={draft}
+            data={data.data}
+            change={change}
+            detail={detail}
+            member={member}
+          />
         ))}
       <div className="list-bar">
         <p className="list-count" role="status">

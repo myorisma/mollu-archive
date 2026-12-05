@@ -6,6 +6,7 @@ import {
   clearConditions,
   conditionChips,
   conditionCount,
+  detailCount,
   EXCLUDE_LIMIT,
   GRADE_MATCH_LABELS,
   GRADES,
@@ -71,23 +72,35 @@ export function ClearButton({ filter, change }: { filter: ListFilter; change: Fi
 }
 
 /**
+ * Whether the detailed rows are open (direction.md 5.9 "Detail fold"). The page keeps it, so it
+ * lives on when the panel changes between the wide and the phone form, and the page opens it when
+ * an address from outside the panel has a detailed condition.
+ */
+export type DetailFold = { open: boolean; setOpen: (open: boolean) => void };
+
+/**
  * The list's panel of conditions (direction.md 5.9 "필터 판"): the boss conditions, then under a
- * dotted line the students to include, to leave out and to borrow, the grade rule and the party
- * count. [filter] is what the panel shows, which may be ahead of the address by 0.5s.
+ * dotted line, folded behind "상세 조건", the students to include, to leave out and to borrow, the
+ * grade rule and the party count. [filter] is what the panel shows, which may be ahead of the
+ * address by 0.5s.
  */
 export function FilterPanel({
   filter,
   data,
   change,
+  detail,
   member = false,
 }: {
   filter: ListFilter;
   data: FilterData;
   change: FilterChange;
+  detail: DetailFold;
   /** A member also has "좋아요한 택틱" (direction.md 5.9 "좋아요한 택틱 filter"). */
   member?: boolean;
 }) {
   const headId = useId();
+  const detailId = useId();
+  const count = detailCount(filter);
   return (
     <section className="filter" aria-labelledby={headId}>
       <div className="filter-head">
@@ -95,12 +108,31 @@ export function FilterPanel({
         <ClearButton filter={filter} change={change} />
       </div>
       <BossConditions filter={filter} data={data} change={change} member={member} />
-      <hr className="filter-sep" />
-      <StudentRow kind="include" filter={filter} data={data} change={change} />
-      <StudentRow kind="exclude" filter={filter} data={data} change={change} />
-      <StudentRow kind="assist" filter={filter} data={data} change={change} />
-      <GradeMatchRow filter={filter} change={change} />
-      <PartiesRow filter={filter} change={change} />
+      {/* The toggle at the start of the dotted line: a button, not <details>, so the page can
+          open it (direction.md 5.9 "Detail fold"). */}
+      <div className="filter-detail-bar">
+        <button
+          type="button"
+          className="tool-button filter-detail-toggle"
+          aria-expanded={detail.open}
+          aria-controls={detailId}
+          onClick={() => detail.setOpen(!detail.open)}
+        >
+          <span className="filter-detail-chevron" aria-hidden="true">
+            {detail.open ? '▾' : '▸'}
+          </span>
+          상세 조건
+          {count > 0 && <span className="filter-detail-count"> · {count}개 고름</span>}
+        </button>
+        <hr className="filter-sep" />
+      </div>
+      <div id={detailId} className="filter-detail" hidden={!detail.open}>
+        <StudentRow kind="include" filter={filter} data={data} change={change} />
+        <StudentRow kind="exclude" filter={filter} data={data} change={change} />
+        <StudentRow kind="assist" filter={filter} data={data} change={change} />
+        <GradeMatchRow filter={filter} change={change} />
+        <PartiesRow filter={filter} change={change} />
+      </div>
     </section>
   );
 }
@@ -496,17 +528,20 @@ function PartiesRow({ filter, change }: { filter: ListFilter; change: FilterChan
 
 /**
  * Below 48rem the panel folds (direction.md 5.9 "폰"): "조건 고르기 · 8개 고름", closed at first,
- * and while it is closed the picked conditions as pills under it, each with its "×".
+ * and while it is closed the picked conditions as pills under it, each with its "×", the detailed
+ * ones too. The detail fold sits inside it, as on the wide panel.
  */
 export function FoldedPanel({
   filter,
   data,
   change,
+  detail,
   member = false,
 }: {
   filter: ListFilter;
   data: FilterData;
   change: FilterChange;
+  detail: DetailFold;
   member?: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -524,7 +559,7 @@ export function FoldedPanel({
           조건 고르기
           {count > 0 && <span className="filter-fold-count"> · {count}개 고름</span>}
         </summary>
-        <FilterPanel filter={filter} data={data} change={change} member={member} />
+        <FilterPanel filter={filter} data={data} change={change} detail={detail} member={member} />
       </details>
       {!open && chips.length > 0 && (
         // biome-ignore lint/a11y/noRedundantRoles: WebKit drops the list role without it
