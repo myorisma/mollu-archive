@@ -177,28 +177,31 @@ describe('MyTacticCard', () => {
     expect(party.textContent).toContain('파티1 학생10001, 학생10002(조력자), 학생20001');
   });
 
-  it('adds "+N" for the other parties', () => {
+  it('gives the other parties no mark beside the preview: line 1 has the count', () => {
     draw({ partyCount: 4 });
-    const more = document.querySelector('.more-parties') as HTMLElement;
-    expect(more.textContent).toBe('+3파티 3개 더');
-    expect(within(more).getByText('+3').getAttribute('aria-hidden')).toBe('true');
+    const party = document.querySelector('.mine-party') as HTMLElement;
+    expect(party.querySelector('.fboard')).toBeTruthy();
+    expect(party.textContent).not.toContain('+');
+    expect(party.textContent).not.toContain('더');
+    expect(document.querySelector('.pc')?.textContent).toBe('4 파티');
+    expect(
+      screen.getByRole('link', { name: /^시험 보스 토먼트 4 파티 .* 파티1 학생[^더]*$/ }),
+    ).toBe(link());
     cleanup();
     draw({ partyCount: 1 });
-    expect(document.querySelector('.more-parties')).toBeNull();
     expect(document.querySelector('.pc')?.textContent).toBe('1 파티');
   });
 
-  it('says so in a box when party 1 has nobody, the "+N" after it', () => {
+  it('says so in a box when party 1 has nobody, and nothing after it', () => {
     draw({ preview: { members: [], startSkills: [] }, partyCount: 3 });
     const party = document.querySelector('.mine-party') as HTMLElement;
     expect(party.querySelector('.fboard')).toBeNull();
     expect(within(party).getByText('파티1에 아직 학생이 없습니다.').className).toBe('party-none');
-    expect(party.querySelector('.more-parties')?.textContent).toBe('+2파티 2개 더');
+    expect(party.textContent).toBe('파티1에 아직 학생이 없습니다.');
     cleanup();
     draw({ preview: { members: [], startSkills: [] }, partyCount: 0 });
     expect(document.querySelector('.pc')?.textContent).toBe('0 파티');
     expect(screen.getByText('파티1에 아직 학생이 없습니다.')).toBeTruthy();
-    expect(document.querySelector('.more-parties')).toBeNull();
   });
 
   it('reads the slots numbered from 1, strikers 1 to 4 and specials 5 and 6', () => {
@@ -206,15 +209,21 @@ describe('MyTacticCard', () => {
     expect([0, 7, 1.5, -1].map(slotIndex)).toEqual([-1, -1, -1, -1]);
   });
 
-  it('has the like mark after the party preview, inside the link (5.8, 5.9)', () => {
+  it('ends line 3 with the like mark, after the score, inside the link (5.8, 5.9)', () => {
     const item = draw({ likeCount: 128 });
     const mark = item.querySelector('.mine-likes') as HTMLElement;
     expect(mark.textContent).toBe('좋아요 128');
     expect(within(mark).getByText('좋아요', { exact: false }).className).toBe('visually-hidden');
     expect(link().contains(mark)).toBe(true);
-    // Right of the preview plate on its row (the stylesheet moves it to the corner when narrow).
-    expect(mark.parentElement?.className).toBe('ig-party');
-    expect(mark.previousElementSibling?.className).toBe('mine-party');
+    // The last part of the meta row, after the score; the type and the terrain are one unit.
+    const meta = item.querySelector('.ig-meta') as HTMLElement;
+    expect(mark.parentElement).toBe(meta);
+    expect([...meta.children].map((part) => part.className)).toEqual([
+      'ig-where',
+      'ig-score',
+      'mine-likes',
+    ]);
+    expect(item.querySelector('.ig-party .mine-likes')).toBeNull();
     // Without the game heart, the drawn filled heart; not liked, so the stylesheet grays it.
     expect(mark.className).toBe('mine-likes');
     expect(mark.querySelector('svg.react-icon path')?.getAttribute('fill')).toBe('currentColor');
@@ -226,11 +235,18 @@ describe('MyTacticCard', () => {
     expect(mark.className).toBe('mine-likes is-liked');
     expect(mark.textContent).toBe('좋아요 3, 내가 누름');
     expect(within(mark).getByText(', 내가 누름').className).toBe('visually-hidden');
-    expect(screen.getByRole('link', { name: /파티 1개 더 좋아요 3, 내가 누름$/ })).toBe(link());
+    expect(screen.getByRole('link', { name: /점수 .+ 좋아요 3, 내가 누름 파티1 / })).toBe(link());
   });
 
   it('shows 0 likes as 0', () => {
     const item = draw({ likeCount: 0 });
     expect(item.querySelector('.mine-likes')?.textContent).toBe('좋아요 0');
+  });
+
+  it('puts the like mark right after the terrain when there is no score', () => {
+    const item = draw({ score: '  ', likeCount: 7 });
+    const meta = item.querySelector('.ig-meta') as HTMLElement;
+    expect([...meta.children].map((part) => part.className)).toEqual(['ig-where', 'mine-likes']);
+    expect(meta.textContent).toMatch(/좋아요 7$/);
   });
 });

@@ -42,16 +42,16 @@ export type TacticCardItem = Pick<
 /**
  * The board card of the tactic list and My tactics, one card for both (direction.md 5.8 "내 택틱"
  * v7, 5.9; spec 7, 2026-12-05): the whole card is one link to the read page. Line 1 is the boss,
- * the difficulty and the party count, line 2 the title, line 3 the type, the terrain and the score.
- * Behind them, the boss's picture for the difficulty on the terrain's lobby background, each with a
- * CSS stand-in while it is missing or fails to load (the picture in its own box right of the words,
- * placed by its face point and drawn at its scale); at the bottom left, party 1.
+ * the difficulty and the party count, line 2 the title, line 3 the type, the terrain, the score and
+ * the like mark. Behind them, the boss's picture for the difficulty on the terrain's lobby
+ * background, each with a CSS stand-in while it is missing or fails to load (the picture in its own
+ * box right of the words, placed by its face point and drawn at its scale); at the bottom left,
+ * party 1.
  *
- * The like mark, the heart and the count on a small plate of its own, sits right of the party 1
- * preview, bottom-aligned with it; on a card too narrow for both it goes to the top right corner
- * (the stylesheet decides with a container query). The heart is in color only on a tactic the
- * viewer liked, gray otherwise (5.9 "Liked and not liked"). The mark is text inside the link, not a
- * button: liking stays on the read screen.
+ * The like mark, the heart and the count, ends line 3 after its own rule, at every width (5.9 "Like
+ * mark place", option A). The heart is in color only on a tactic the viewer liked, gray otherwise
+ * (5.9 "Liked and not liked"). The mark is text inside the link, not a button: liking stays on the
+ * read screen.
  */
 export function MyTacticCard({ item }: { item: TacticCardItem }) {
   const title = shownTitle(item.title);
@@ -113,13 +113,16 @@ export function MyTacticCard({ item }: { item: TacticCardItem }) {
           </p>
           <h2 className={item.title.trim() === '' ? 'ig-title is-empty' : 'ig-title'}>{title}</h2>
           <p className="ig-meta">
-            <span className={`icon-name ig-type is-${TYPE_COLORS[item.armorType]}`}>
-              <BossTypeIcon armorType={item.armorType} size={20} />
-              {BOSS_TYPE_LABELS[item.armorType]}
-            </span>{' '}
-            <span className="icon-name ig-terrain">
-              <TerrainIcon terrain={item.terrain} size={20} />
-              {TERRAIN_LABELS[item.terrain]}
+            {/* The type and the terrain wrap as one: the row breaks only before a ruled part. */}
+            <span className="ig-where">
+              <span className={`icon-name ig-type is-${TYPE_COLORS[item.armorType]}`}>
+                <BossTypeIcon armorType={item.armorType} size={20} />
+                {BOSS_TYPE_LABELS[item.armorType]}
+              </span>{' '}
+              <span className="icon-name ig-terrain">
+                <TerrainIcon terrain={item.terrain} size={20} />
+                {TERRAIN_LABELS[item.terrain]}
+              </span>
             </span>
             {score && (
               <>
@@ -129,17 +132,17 @@ export function MyTacticCard({ item }: { item: TacticCardItem }) {
                   <span className="ig-score-value">{score}</span>
                 </span>
               </>
-            )}
+            )}{' '}
+            <span className={item.liked ? 'mine-likes is-liked' : 'mine-likes'}>
+              <LikeHeart />
+              {/* Read as "좋아요 128", or "좋아요 128, 내가 누름"; the picture says nothing. */}
+              <span className="visually-hidden">좋아요</span> {item.likeCount}
+              {item.liked && <span className="visually-hidden">, 내가 누름</span>}
+            </span>
           </p>
         </div>
         <div className="ig-party">
-          <PartyPreview preview={item.preview} partyCount={item.partyCount} names={names} />
-          <span className={item.liked ? 'mine-likes is-liked' : 'mine-likes'}>
-            <LikeHeart />
-            {/* Read as "좋아요 128", or "좋아요 128, 내가 누름"; the picture says nothing. */}
-            <span className="visually-hidden">좋아요</span> {item.likeCount}
-            {item.liked && <span className="visually-hidden">, 내가 누름</span>}
-          </span>
+          <PartyPreview preview={item.preview} names={names} />
         </div>
       </a>
     </li>
