@@ -10,6 +10,7 @@ import { sameContent } from './edit';
 import {
   DroppedDraftError,
   deleteJob,
+  discardJob,
   draftJob,
   StaleRevisionError,
   saveJob,
@@ -20,6 +21,11 @@ import {
 // when the draft is sent, what a failure does, and, after a 409, the check whether the other write
 // was the editor's own ("이어 가기"). It knows nothing of the screen: the editor gives it the
 // content at every change and reads its snapshot.
+//
+// From 2026-12-06 (spec 6.1, 6.5, 14 item 79) the editor opens the saved content and offers the
+// server's draft. While the offer is unanswered the draft is held: nothing is sent at all.
+// "이어서 편집" ([continueWith]) sends nothing either; "버리기" ([discard]) empties the server's
+// draft and counts as done only when the server surely holds none.
 
 /** Sent when the content has not changed for this long. */
 export const IDLE_MS = 2_000;
@@ -50,6 +56,8 @@ export type AutosaveSnapshot = {
   draft: DraftState;
   /** A pressed save is on its way (not while it waits to read the tactic again). */
   saving: boolean;
+  /** A draft discard ("버리기") is on its way, its check after a 409 included. */
+  discarding: boolean;
   /** When the server's draft was written, or null when the server has none. */
   keptAt: string | null;
 };
@@ -72,6 +80,20 @@ export type SaveOutcome =
  */
 export type DeleteOutcome = 'deleted' | 'conflict' | 'overlap';
 
+/**
+ * How a draft discard went (14 item 79):
+ * - `discarded`: the server holds no draft. [saved] is the saved content it holds, which the editor
+ *   now shows; [earlierSave] says a save of this editor had landed unanswered and changed it;
+ * - `conflict`: someone else wrote the tactic, and nothing was discarded;
+ * - `failed`: no answer, a server error, a refusal or a write in the way: nothing changed.
+ */
+export type DiscardOutcome =
+  | { kind: 'discarded'; saved: TacticContent; earlierSave: boolean }
+  | { kind: 'conflict' }
+  | { kind: 'failed' }
+  | { kind: 'ended' }
+  | { kind: 'gone'; why: 'notAuthor' | 'notFound' };
+
 /** What the check after a 409 found. */
 type Verdict = 'mine' | 'foreign' | 'unmatched' | 'ended' | 'notAuthor' | 'notFound';
 
@@ -82,6 +104,8 @@ export type AutosaveOptions = {
   response: TacticEditResponse;
   /** The content the editor opens with. */
   content: TacticContent;
+  /** Whether the editor opens with the draft offered and nothing may be sent (spec 6.1). */
+  held?: boolean;
   /** A save of ours had landed without an answer: [saved] is what the server holds now. */
   onSynced: (saved: TacticContent) => void;
   /** Someone else wrote the tactic. */
@@ -98,11 +122,16 @@ export class Autosave {
   /** The server's draft, or, without one, the draft the saved content would be. */
   private target: unknown;
   private targetAt: string | null = null;
+  /** Whether the server holds a draft, as far as the editor knows. */
+  private serverHasDraft = false;
 
   private phase: 'open' | 'resuming' | 'unmatched' | 'foreign' | 'stopped' = 'open';
   private running = false;
   private dragging = false;
   private deleting = false;
+  /** The draft offer is unanswered: nothing is sent. */
+  private held: boolean;
+  private discardFlow: Promise<DiscardOutcome> | null = null;
   /** The timer of the next draft, and when the first change it will carry came. */
   private timer: ReturnType<typeof setTimeout> | null = null;
   private firstChangeAt: number | null = null;
@@ -126,6 +155,7 @@ export class Autosave {
   constructor(options: AutosaveOptions) {
     this.options = options;
     this.content = options.content;
+    this.held = options.held ?? false;
     this.adopt(options.response);
     this.snapshot = this.look();
   }
@@ -167,7 +197,7 @@ export class Autosave {
     this.schedule();
   }
 
-  /** Sends the content now, if the server does not hold it: "되돌리기" and leaving the editor. */
+  /** Sends the content now, if the server does not hold it: leaving the editor. */
   flush(): void {
     this.wake?.();
     if (this.retry) this.clearRetry();
@@ -212,11 +242,52 @@ export class Autosave {
     }
   }
 
+  /**
+   * "이어서 편집", or a draft opened directly: [draft], the server's draft as the editor read it,
+   * is the content now. Nothing is sent until it changes: the server holds it already.
+   */
+  continueWith(draft: TacticContent): void {
+    this.held = false;
+    this.content = draft;
+    this.target = draftOf(draft);
+    this.firstChangeAt = null;
+    this.schedule();
+  }
+
+  /** "저장된 내용 보기": back to the offer, before any edit. Nothing is sent from now on. */
+  hold(): void {
+    this.held = true;
+    this.clearTimers();
+    this.firstChangeAt = null;
+    this.update();
+  }
+
+  /**
+   * "버리기": empties the server's draft (spec 8 `DELETE /tactics/{publicId}/draft`). Nothing else
+   * is sent or flushed until it ends; a draft not sent yet is dropped. It counts as done only when
+   * the server holds no draft: after a 409 that proves to be this editor's own write it looks at
+   * the tactic read again and, if the draft is still there, sends again with the new revision.
+   */
+  discard(): Promise<DiscardOutcome> {
+    this.wake?.();
+    if (this.discardFlow) return this.discardFlow;
+    this.clearTimers();
+    this.firstChangeAt = null;
+    const flow = this.runDiscard().finally(() => {
+      this.discardFlow = null;
+      this.schedule();
+    });
+    this.discardFlow = flow;
+    this.update();
+    return flow;
+  }
+
   /** The editor read the tactic again ("다시 불러오기") and now holds [content]. */
-  reloaded(response: TacticEditResponse, content: TacticContent): void {
+  reloaded(response: TacticEditResponse, content: TacticContent, held = false): void {
     this.options.queue.reset(response.revision);
     this.adopt(response);
     this.content = content;
+    this.held = held;
     this.phase = 'open';
     this.rejected = null;
     this.gaveUp = false;
@@ -231,6 +302,7 @@ export class Autosave {
     const draft = response.draft ?? null;
     this.target = draft ?? draftOf(startingContent(response.tactic));
     this.targetAt = draft === null ? null : (response.draftSavedAt ?? null);
+    this.serverHasDraft = draft !== null;
   }
 
   /** Whether there is nothing a draft would add. */
@@ -254,6 +326,8 @@ export class Autosave {
       this.running &&
       this.phase === 'open' &&
       this.saveFlow === null &&
+      this.discardFlow === null &&
+      !this.held &&
       !this.deleting &&
       !this.dragging
     );
@@ -338,7 +412,12 @@ export class Autosave {
     } else if (status === 404 || (error instanceof ApiError && error.code === 'notAuthor')) {
       // The screen stays, with the edits on it: "저장" says what became of the tactic.
       this.phase = 'stopped';
-    } else if (this.running && this.saveFlow === null && !this.deleting) {
+    } else if (
+      this.running &&
+      this.saveFlow === null &&
+      this.discardFlow === null &&
+      !this.deleting
+    ) {
       // Also the wait an earlier draft's failure set: there is only ever one.
       this.clearTimers();
       if (this.failures < RETRY_MS.length) {
@@ -379,6 +458,7 @@ export class Autosave {
         this.serverSaved = stored;
         this.target = draftOf(stored);
         this.targetAt = null;
+        this.serverHasDraft = false;
         this.rejected = null;
         return { kind: 'saved', content: stored, sent: content, updatedAt: answer.updatedAt };
       } catch (error: unknown) {
@@ -403,6 +483,74 @@ export class Autosave {
       }
     }
     return { kind: 'failed' };
+  }
+
+  private async runDiscard(): Promise<DiscardOutcome> {
+    // Let discard() keep this flow before anything below looks for it.
+    await Promise.resolve();
+    const savedBefore = this.serverSaved;
+    const settled = (): DiscardOutcome | null => {
+      if (this.serverHasDraft) return null;
+      return this.discarded(!sameContent(this.serverSaved, savedBefore));
+    };
+    // Bounded as the save is: a server that keeps answering 409 cannot hold the screen in a circle.
+    for (let turn = 0; turn < 3; turn += 1) {
+      if (this.phase === 'resuming' || this.phase === 'unmatched') {
+        const verdict = await this.resume();
+        if (verdict !== 'mine') return discardOutcomeOf(verdict);
+        const done = settled();
+        if (done) return done;
+      }
+      const closed = this.closedOutcome();
+      if (closed) return closed;
+      try {
+        await this.options.queue.enqueue(discardJob(this.options.publicId));
+        this.serverHasDraft = false;
+        return this.discarded(!sameContent(this.serverSaved, savedBefore));
+      } catch (error: unknown) {
+        const stale = error instanceof StaleRevisionError;
+        if (stale || (error instanceof ApiError && error.status === 409)) {
+          if (this.phase === 'foreign') return { kind: 'conflict' };
+          // Queued before the check set the line again: send it once more.
+          if (stale && this.phase === 'open' && this.options.queue.revision !== null) continue;
+          const verdict = await this.resume();
+          if (verdict !== 'mine') return discardOutcomeOf(verdict);
+          const done = settled();
+          if (done) return done;
+        } else if (error instanceof ApiError && error.status === 401) {
+          return { kind: 'ended' };
+        } else if (error instanceof ApiError && error.code === 'notAuthor') {
+          return { kind: 'gone', why: 'notAuthor' };
+        } else if (error instanceof ApiError && error.status === 404) {
+          return { kind: 'gone', why: 'notFound' };
+        } else {
+          // No answer, a server error, a refusal, or a write dropped: nothing changed on screen.
+          return { kind: 'failed' };
+        }
+      }
+    }
+    return { kind: 'failed' };
+  }
+
+  /** Why nothing can be written now, or null when the line is open. */
+  private closedOutcome(): DiscardOutcome | null {
+    if (this.phase === 'open') return null;
+    return { kind: this.phase === 'foreign' ? 'conflict' : 'failed' };
+  }
+
+  /** The server holds no draft: the saved content is the content, and nothing is held. */
+  private discarded(earlierSave: boolean): DiscardOutcome {
+    const saved = startingContent(this.serverSaved);
+    this.held = false;
+    this.content = saved;
+    this.target = draftOf(saved);
+    this.targetAt = null;
+    this.serverHasDraft = false;
+    this.rejected = null;
+    this.failures = 0;
+    this.gaveUp = false;
+    this.clearRetry();
+    return { kind: 'discarded', saved, earlierSave };
   }
 
   /** "이어 가기": one at a time, shared by whoever met the 409. */
@@ -477,8 +625,10 @@ export class Autosave {
         each.title.trim() === '' ? { ...each, title: fresh.tactic.title } : each,
       ),
     );
+    // A discard of ours that landed leaves no draft (from 2026-12-06).
+    const sentDiscard = sent.some((each) => each.kind === 'discard');
     const draftIsOurs =
-      draft === null ? isSentSave : drafts.some((each) => sameContent(draft, each));
+      draft === null ? isSentSave || sentDiscard : drafts.some((each) => sameContent(draft, each));
     const savedIsOurs = isSentSave || sameContent(fresh.tactic, this.serverSaved);
     if (!draftIsOurs || !savedIsOurs) {
       this.options.queue.forget();
@@ -499,6 +649,7 @@ export class Autosave {
     return {
       draft: this.state(),
       saving: this.saveFlow !== null && this.wake === null,
+      discarding: this.discardFlow !== null,
       keptAt: this.targetAt,
     };
   }
@@ -522,6 +673,7 @@ export class Autosave {
     const now = this.snapshot;
     if (
       next.saving === now.saving &&
+      next.discarding === now.discarding &&
       next.keptAt === now.keptAt &&
       sameContent(next.draft, now.draft)
     ) {
@@ -530,6 +682,13 @@ export class Autosave {
     this.snapshot = next;
     for (const listener of this.listeners) listener();
   }
+}
+
+function discardOutcomeOf(verdict: Exclude<Verdict, 'mine'>): DiscardOutcome {
+  const outcome = outcomeOf(verdict);
+  return outcome.kind === 'conflict' || outcome.kind === 'ended' || outcome.kind === 'gone'
+    ? outcome
+    : { kind: 'failed' };
 }
 
 function outcomeOf(verdict: Exclude<Verdict, 'mine'>): SaveOutcome {

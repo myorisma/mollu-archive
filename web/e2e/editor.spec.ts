@@ -647,11 +647,13 @@ test('leaving with edits not saved asks first', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('택틱');
   expect((await storedTactic(publicId)).title).toBe('시험 보스 택틱');
 
-  // An editor opened by its address opens the draft: there are edits not saved, and back goes to
-  // another page load, so the browser asks.
+  // An editor opened by its address: the tactic was never saved with a party, so its saved 편성 is
+  // empty and the draft opens directly (spec 14 item 79). There are edits not saved, and back goes
+  // to another page load, so the browser asks.
   await page.goto('/me');
   await openEditor(page, publicId);
   await expect(titleBox(page)).toHaveValue('나가기 전 편집');
+  await expect(page.locator('.draft-notice')).toContainText('저장된 편성은 아직 비어 있습니다.');
   await titleBox(page).focus();
   await page.keyboard.press('End');
   await page.keyboard.type('!');
@@ -665,7 +667,7 @@ test('leaving with edits not saved asks first', async ({ page }) => {
   // Firefox does not go on with a script's reload after the question is accepted.)
   page.once('dialog', (dialog) => void dialog.accept());
   await page.reload();
-  await expect(page.getByText(/임시저장본을 열었습니다/)).toBeVisible();
+  await expect(page.locator('.draft-notice')).toContainText(/을 이어서 편집하고 있습니다\./);
   await expect(titleBox(page)).toHaveValue('나가기 전 편집!');
 
   // Once saved, nothing asks.

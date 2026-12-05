@@ -14,10 +14,11 @@ import { readPath } from './tactics';
 import { applyDarkTheme } from './theme-attribute';
 
 // The screens step 9 adds, in both themes at 1280 and 1024 px: no horizontal overflow and axe, in
-// all three browsers (plan step 9, section 6, test 16): the editor with a draft opened, with a
-// draft that failed and a value to fix, its windows (revert, spec, composition), the preview and
-// the read screen with specs. The screens in the middle of a drag are not checked (test 16 leaves
-// them out). Nothing waits for a fixed time: every step waits for what it shows.
+// all three browsers (plan step 9, section 6, test 16): the editor with a draft offered and
+// continued, with a draft that failed and a value to fix, its windows (discard, spec,
+// composition), the preview and the read screen with specs. The screens in the middle of a drag
+// are not checked (test 16 leaves them out). Nothing waits for a fixed time: every step waits for
+// what it shows.
 //
 // With MOLLU_SCREENSHOTS=1, as e2e/screens.spec.ts, every screen is also taken for the review by
 // eye, the two drags too. The files land in this test's folder under test-results/:
@@ -202,21 +203,25 @@ for (const theme of ['light', 'dark'] as const) {
     await expectTheme(page, theme);
     if (SHOTS) await shootDrags(page, testInfo, theme);
 
-    // An edit kept as a draft, then the editor opened again: the draft's notice and state line.
+    // An edit kept as a draft, then the editor opened again: the saved tactic with the draft
+    // offered, locked (spec 6.1, from 2026-12-06), its discard window, and the draft continued.
     await titleBox(page).fill('임시로 둔 제목');
     await expect(draftLine(page)).toHaveText(/^임시저장됨 /);
     page.once('dialog', (dialog) => void dialog.accept());
     await page.reload();
-    await expect(page.locator('.draft-notice')).toContainText('저장된 내용과 다릅니다.');
-    await expect(draftLine(page)).toHaveText(/^임시저장됨 /);
-    await look(page, 'editor with a draft opened');
+    await expect(page.locator('.draft-notice')).toContainText('아래는 저장된 내용입니다.');
+    await look(page, 'editor with a draft offered');
 
-    await page.getByRole('button', { name: '저장된 내용으로 되돌리기' }).click();
-    const revert = page.getByRole('dialog', { name: '저장된 내용으로 되돌릴까요?' });
-    await expect(revert).toBeVisible();
-    await look(page, 'revert window');
-    await revert.getByRole('button', { name: '취소' }).click();
-    await expect(revert).toBeHidden();
+    await page.locator('.draft-notice').getByRole('button', { name: '버리기' }).click();
+    const discard = page.getByRole('dialog', { name: '임시저장본을 버릴까요?' });
+    await expect(discard).toBeVisible();
+    await look(page, 'discard window');
+    await discard.getByRole('button', { name: '취소' }).click();
+    await expect(discard).toBeHidden();
+
+    await page.locator('.draft-notice').getByRole('button', { name: '이어서 편집' }).click();
+    await expect(draftLine(page)).toHaveText(/^임시저장됨 /);
+    await look(page, 'editor continuing a draft');
 
     // The growth table with every value written. The first striker: a long name with its form
     // number.
@@ -258,14 +263,15 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(compose.getByRole('button', { name: '학생10001 빼기' })).toBeVisible();
     await look(composer, 'party board with the student panel');
 
-    // The longest the editor bar gets: the draft opened, its notice, the failed draft and "수정할 곳".
+    // The longest the editor bar gets: the draft continued, its notice, the failed draft and "수정할 곳".
     // In a page of its own, the last one. Firefox once crashed in axe here: hideAriaReflection in
     // e2e/editor.ts keeps it alive (Mozilla bug 2090055).
     const failing = await context.newPage();
     if (theme === 'dark') await applyDarkTheme(failing);
     await failing.setViewportSize({ width: 1280, height: 800 });
     await openEditor(failing, publicId);
-    await expect(failing.locator('.draft-notice')).toContainText('저장된 내용과 다릅니다.');
+    await expect(failing.locator('.draft-notice')).toContainText('아래는 저장된 내용입니다.');
+    await failing.locator('.draft-notice').getByRole('button', { name: '이어서 편집' }).click();
     await failing.route('**/api/v1/tactics/*/draft', (route) =>
       route.fulfill({ status: 500, contentType: 'application/problem+json', body: '{}' }),
     );

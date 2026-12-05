@@ -155,7 +155,8 @@ type Undo = {
  * left while the table scrolls sideways.
  */
 export function GrowthTable({ index }: { index: number }) {
-  const { content, edit, names, students, focusLater, specFolded, setSpecFolded } = useEditor();
+  const { content, edit, names, students, focusLater, specFolded, setSpecFolded, locked } =
+    useEditor();
   const party = content.document.parties[index];
   const headId = useId();
   const bodyId = useId();
@@ -221,7 +222,7 @@ export function GrowthTable({ index }: { index: number }) {
 
   return (
     <div className={folded ? 'growth is-folded' : 'growth'}>
-      <div className="growth-title">
+      <div className="growth-title" inert={locked || undefined}>
         <h3 id={headId}>{name} 학생 상세 스펙</h3>
         {!folded && (
           <p className="growth-hint">
@@ -247,7 +248,8 @@ export function GrowthTable({ index }: { index: number }) {
           // biome-ignore lint/a11y/noNoninteractiveTabindex: the keyboard's way to scroll the table
           tabIndex={0}
         >
-          <table className="growth-table">
+          {/* Locked inside the scroller, so the table still scrolls sideways (14 item 79). */}
+          <table className="growth-table" inert={locked || undefined}>
             <thead>
               <tr>
                 <th scope="col" rowSpan={2} className="growth-who">

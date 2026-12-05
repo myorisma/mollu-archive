@@ -71,7 +71,7 @@ export function PartySetup({
   growth?: boolean;
   shown?: boolean;
 }) {
-  const { content, edit, names, students, errors, focusLater } = useEditor();
+  const { content, edit, names, students, errors, focusLater, locked } = useEditor();
   const party = content.document.parties[index];
   const [adding, setAdding] = useState<Adding | null>(null);
   const [picks, setPicks] = useState(false);
@@ -360,97 +360,102 @@ export function PartySetup({
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: Esc from the cards inside ends the mode
     <div className={adding ? 'party-setup is-adding' : 'party-setup'} onKeyDown={keyDown}>
-      <div className="party-setup-row">
-        <div className="field party-name">
-          <label htmlFor={nameId}>파티 이름</label>
-          <input
-            className="party-name-input"
-            id={nameId}
-            value={party.name ?? ''}
-            placeholder={defaultPartyName(index)}
-            maxLength={TACTIC_LIMITS.PARTY_NAME * 2}
-            onChange={(event) => edit((now) => renameParty(now, index, event.target.value))}
-          />
-          <FieldErrors texts={partyErrors('name')} />
-        </div>
-        {onRemove && (
-          <button type="button" className="tool-button danger party-remove" onClick={onRemove}>
-            <span aria-hidden="true">×</span> 파티 삭제
-          </button>
-        )}
-      </div>
-      <div className={picks ? 'fboard is-picking' : 'fboard'}>
-        {line('striker', STRIKERS)}
-        {line('special', SPECIALS)}
-      </div>
-      {adding && (
-        <StudentAddPanel
-          index={index}
-          target={adding.target}
-          said={adding.said}
-          onPlace={place}
-          onMove={(slot) =>
-            setAdding({ ...adding, target: slot, said: `지금 자리 ${slotWords(slot)}.` })
-          }
-          onSay={(text) => setAdding({ ...adding, said: text })}
-          onClose={closeAdd}
-        />
-      )}
-      <FieldErrors texts={partyErrors('members')} />
-      {/* A polite live region, not role="status": on the page, empty until a card is pressed. */}
-      <div className="party-status" aria-live="polite">
-        {said}
-        {removed && (
-          <>
-            {' '}
-            <button type="button" className="tool-button has-undo-icon" onClick={takeBack}>
-              <UndoIcon />
-              되돌리기
-            </button>
-          </>
-        )}
-      </div>
-      <div className="skill-area">
-        <div className="skill-band-row">
-          <button
-            type="button"
-            className="skill-toggle"
-            data-focus={skillToggleFocus(index)}
-            aria-label="시작 스킬 편집 모드"
-            aria-pressed={picks}
-            aria-disabled={noMembers || undefined}
-            aria-describedby={noMembers ? noMembersId : undefined}
-            onClick={toggleMode}
-          >
-            <StartSkillIcon />
-          </button>
-          <div className="skill-band">
-            {/* A pointer at the toggle; its name and pressed state already say this (H1). */}
-            <span className="skill-band-tag" aria-hidden="true">
-              ← 시작 스킬 편집 모드 {picks ? '이탈' : '진입'}
-            </span>
-            <span id={bandId} className="skill-band-label">
-              {picks ? '시작 스킬 순서 지정 중' : '시작 스킬 순서'} · {party.startSkills.length}/
-              {TACTIC_LIMITS.START_SKILLS}
-            </span>
+      {/* Locked around the growth table, which keeps its scroller (spec 14 item 79). */}
+      <div className="lock-part" inert={locked || undefined}>
+        <div className="party-setup-row">
+          <div className="field party-name">
+            <label htmlFor={nameId}>파티 이름</label>
+            <input
+              className="party-name-input"
+              id={nameId}
+              value={party.name ?? ''}
+              placeholder={defaultPartyName(index)}
+              maxLength={TACTIC_LIMITS.PARTY_NAME * 2}
+              onChange={(event) => edit((now) => renameParty(now, index, event.target.value))}
+            />
+            <FieldErrors texts={partyErrors('name')} />
           </div>
+          {onRemove && (
+            <button type="button" className="tool-button danger party-remove" onClick={onRemove}>
+              <span aria-hidden="true">×</span> 파티 삭제
+            </button>
+          )}
         </div>
-        {noMembers ? (
-          <p id={noMembersId} className="choice-why start-why">
-            학생을 편성하면 시작 스킬을 고를 수 있습니다.
-          </p>
-        ) : (
-          picks && (
-            <p className="skill-hint">
-              위 카드를 누르면 시작 스킬로 고르고, 다시 누르면 뺍니다. Esc나 버튼으로 끕니다.
-            </p>
-          )
+        <div className={picks ? 'fboard is-picking' : 'fboard'}>
+          {line('striker', STRIKERS)}
+          {line('special', SPECIALS)}
+        </div>
+        {adding && (
+          <StudentAddPanel
+            index={index}
+            target={adding.target}
+            said={adding.said}
+            onPlace={place}
+            onMove={(slot) =>
+              setAdding({ ...adding, target: slot, said: `지금 자리 ${slotWords(slot)}.` })
+            }
+            onSay={(text) => setAdding({ ...adding, said: text })}
+            onClose={closeAdd}
+          />
         )}
-        <SkillRow index={index} labelledBy={bandId} onSay={say} />
-        <FieldErrors texts={startErrors} />
+        <FieldErrors texts={partyErrors('members')} />
+        {/* A polite live region, not role="status": on the page, empty until a card is pressed. */}
+        <div className="party-status" aria-live="polite">
+          {said}
+          {removed && (
+            <>
+              {' '}
+              <button type="button" className="tool-button has-undo-icon" onClick={takeBack}>
+                <UndoIcon />
+                되돌리기
+              </button>
+            </>
+          )}
+        </div>
+        <div className="skill-area">
+          <div className="skill-band-row">
+            <button
+              type="button"
+              className="skill-toggle"
+              data-focus={skillToggleFocus(index)}
+              aria-label="시작 스킬 편집 모드"
+              aria-pressed={picks}
+              aria-disabled={noMembers || undefined}
+              aria-describedby={noMembers ? noMembersId : undefined}
+              onClick={toggleMode}
+            >
+              <StartSkillIcon />
+            </button>
+            <div className="skill-band">
+              {/* A pointer at the toggle; its name and pressed state already say this (H1). */}
+              <span className="skill-band-tag" aria-hidden="true">
+                ← 시작 스킬 편집 모드 {picks ? '이탈' : '진입'}
+              </span>
+              <span id={bandId} className="skill-band-label">
+                {picks ? '시작 스킬 순서 지정 중' : '시작 스킬 순서'} · {party.startSkills.length}/
+                {TACTIC_LIMITS.START_SKILLS}
+              </span>
+            </div>
+          </div>
+          {noMembers ? (
+            <p id={noMembersId} className="choice-why start-why">
+              학생을 편성하면 시작 스킬을 고를 수 있습니다.
+            </p>
+          ) : (
+            picks && (
+              <p className="skill-hint">
+                위 카드를 누르면 시작 스킬로 고르고, 다시 누르면 뺍니다. Esc나 버튼으로 끕니다.
+              </p>
+            )
+          )}
+          <SkillRow index={index} labelledBy={bandId} onSay={say} />
+          <FieldErrors texts={startErrors} />
+        </div>
       </div>
       {growth && <GrowthTable index={index} />}
-      <StartHpField index={index} party={party} />
+      <div className="lock-part" inert={locked || undefined}>
+        <StartHpField index={index} party={party} />
+      </div>
     </div>
   );
 }

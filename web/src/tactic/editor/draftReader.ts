@@ -275,18 +275,54 @@ export function readDraft(stored: unknown): TacticContent | null {
   return read;
 }
 
-/** What the editor says above itself about the draft it found. */
+/**
+ * What the editor says above itself about the server's draft (direction.md 5.8 "Draft notice"):
+ * - `offer`: a readable draft that differs from the saved content, which is shown, locked, until
+ *   "이어서 편집" or "버리기" is pressed;
+ * - `unreadable`: a draft whose shape the screen cannot read, shown the same way with "버리기" only;
+ * - `continuing`: the draft is the edited content, after "이어서 편집" or, with `direct`, because
+ *   the saved 편성 was empty when the editor opened (spec 14 item 79).
+ * [savedAt] is when the server wrote the draft, or null when it does not say.
+ */
 export type DraftNotice =
-  | { kind: 'opened'; savedAt: string | null }
-  | { kind: 'unreadable' }
+  | { kind: 'offer'; savedAt: string | null; draft: TacticContent }
+  | { kind: 'unreadable'; savedAt: string | null }
+  | { kind: 'continuing'; savedAt: string | null; draft: TacticContent; direct: boolean }
   | null;
 
+/** Whether the notice locks the editor until it is answered (spec 6.1). */
+export function locks(notice: DraftNotice): boolean {
+  return notice?.kind === 'offer' || notice?.kind === 'unreadable';
+}
+
 /**
- * What the editor opens with (plan step 9, 4.4): the draft when there is one and it reads, else
- * the saved content. `saved` is what "바뀜" is compared with. A draft that holds the same as the
- * saved content (after "되돌리기") is opened without a word: there is nothing to tell.
+ * The switch of the empty-saved-편성 rule (spec 14 item 79, awaiting the user's confirmation):
+ * true opens a readable draft over an empty saved 편성 directly, unlocked; false offers it like
+ * any other draft, with the sentence "저장된 편성은 아직 비어 있습니다." (the documented fallback).
  */
-export function openingState(response: TacticEditResponse): {
+export const OPEN_DRAFT_OVER_EMPTY_SAVED = true;
+
+/**
+ * Whether no party of [content] has a member or a step. A proxy for "never saved": it is also true
+ * of a private tactic saved with no student (spec 6.1), so the words say what is shown.
+ */
+export function formationEmpty(content: TacticContent): boolean {
+  return content.document.parties.every(
+    (party) => party.members.length === 0 && party.steps.length === 0,
+  );
+}
+
+/**
+ * What the editor opens with (spec 6.1, from 2026-12-06): always the saved content. A draft that
+ * differs is offered, one that cannot be read is said; a draft equal to the saved content (a row
+ * left by the revert before 2026-12-06) opens without a word. The one exception: over an empty
+ * saved 편성 a readable draft opens directly ([OPEN_DRAFT_OVER_EMPTY_SAVED]). `saved` is what
+ * "바뀜" is compared with.
+ */
+export function openingState(
+  response: TacticEditResponse,
+  openOverEmpty: boolean = OPEN_DRAFT_OVER_EMPTY_SAVED,
+): {
   saved: TacticContent;
   edited: TacticContent;
   notice: DraftNotice;
@@ -295,9 +331,13 @@ export function openingState(response: TacticEditResponse): {
   if (response.draft === null || response.draft === undefined) {
     return { saved, edited: saved, notice: null };
   }
+  const savedAt = response.draftSavedAt ?? null;
   const read = readDraft(response.draft);
-  if (read === null) return { saved, edited: saved, notice: { kind: 'unreadable' } };
-  const edited = startingContent(read);
-  if (sameContent(saved, edited)) return { saved, edited: saved, notice: null };
-  return { saved, edited, notice: { kind: 'opened', savedAt: response.draftSavedAt ?? null } };
+  if (read === null) return { saved, edited: saved, notice: { kind: 'unreadable', savedAt } };
+  const draft = startingContent(read);
+  if (sameContent(saved, draft)) return { saved, edited: saved, notice: null };
+  if (openOverEmpty && formationEmpty(saved)) {
+    return { saved, edited: draft, notice: { kind: 'continuing', savedAt, draft, direct: true } };
+  }
+  return { saved, edited: saved, notice: { kind: 'offer', savedAt, draft } };
 }

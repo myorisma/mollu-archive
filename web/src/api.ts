@@ -51,6 +51,8 @@ export type SaveTacticRequest = components['schemas']['SaveTacticRequest'];
 export type SaveTacticResponse = components['schemas']['SaveTacticResponse'];
 export type SaveDraftRequest = components['schemas']['SaveDraftRequest'];
 export type SaveDraftResponse = components['schemas']['SaveDraftResponse'];
+/** The answer of a draft discard (spec 8 `DELETE /tactics/{publicId}/draft`): the new revision. */
+export type DiscardDraftResponse = { revision: number };
 export type TacticProblem = components['schemas']['TacticProblem'];
 export type TacticError = components['schemas']['TacticError'];
 /** Why the server refused a field of a tactic (spec 6.5), the `reason` of [TacticError]. */
@@ -303,6 +305,7 @@ function write(
   url: string,
   body: unknown,
   token: string | null,
+  signal?: AbortSignal,
 ): Promise<Response> {
   const headers: Record<string, string> = { ...ACCEPT };
   if (token !== null) headers[CSRF_HEADER] = token;
@@ -312,6 +315,7 @@ function write(
     headers,
     body:
       body === undefined ? undefined : body instanceof RawJson ? body.text : JSON.stringify(body),
+    signal,
   });
 }
 
@@ -322,14 +326,19 @@ function write(
  *
  * @throws ApiError when the answer is not 2xx.
  */
-async function send(method: string, url: string, body?: unknown): Promise<Response> {
-  const first = await write(method, url, body, csrfToken() ?? (await fetchCsrfToken()));
+async function send(
+  method: string,
+  url: string,
+  body?: unknown,
+  signal?: AbortSignal,
+): Promise<Response> {
+  const first = await write(method, url, body, csrfToken() ?? (await fetchCsrfToken()), signal);
   if (first.ok) return first;
   const error = await toApiError(first);
   if (error.status !== 403 || error.code !== 'csrf') throw error;
 
   dropCsrfToken();
-  const second = await write(method, url, body, await fetchCsrfToken());
+  const second = await write(method, url, body, await fetchCsrfToken(), signal);
   if (second.ok) return second;
   throw await toApiError(second);
 }
@@ -421,6 +430,28 @@ export function saveTacticDraft(
     `/api/v1/tactics/${encodeURIComponent(publicId)}/draft`,
     request,
   );
+}
+
+/**
+ * Empties the draft and its time over [revision] (the editor's "버리기", spec 8); the answer has
+ * the new revision. With no draft it changes nothing and answers the revision as it is. The saved
+ * content does not change. [signal] ends the request unanswered.
+ *
+ * @throws ApiError 409 `revisionConflict` (also when the draft is already empty), 403 `notAuthor`,
+ *   404 `tacticNotFound`.
+ */
+export async function discardTacticDraft(
+  publicId: string,
+  revision: number,
+  signal?: AbortSignal,
+): Promise<DiscardDraftResponse> {
+  const response = await send(
+    'DELETE',
+    `/api/v1/tactics/${encodeURIComponent(publicId)}/draft?revision=${revision}`,
+    undefined,
+    signal,
+  );
+  return (await response.json()) as DiscardDraftResponse;
 }
 
 /**
