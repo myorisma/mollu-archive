@@ -79,7 +79,7 @@ describe('PreviewPage', () => {
     expect(screen.getByRole('tab', { name: '1파티' })).toBeTruthy();
     expect(screen.getByRole('button', { name: '코스트 6.5' })).toBeTruthy();
     // Unsaved content has no day it changed.
-    expect(screen.queryByText('고친 날')).toBeNull();
+    expect(screen.queryByText('수정일')).toBeNull();
     // The footer's notices are there, the account menu is not.
     expect(screen.getByText(/비공식 팬 사이트/)).toBeTruthy();
     expect(screen.queryByRole('banner')).toBeNull();

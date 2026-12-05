@@ -427,11 +427,10 @@ describe('the reference video’s player', () => {
     );
     expect(document.activeElement).toBe(frame);
     expect(screen.queryByRole('button', { name: '여기서 재생' })).toBeNull();
-    expect(
-      screen.getByText(
-        '재생 창은 YouTube가 띄웁니다. 누르기 전에는 YouTube로 아무것도 보내지 않습니다.',
-      ),
-    ).toBeTruthy();
+    // The bar holds the close button alone: the note about YouTube left (2026-12-05).
+    const bar = document.querySelector('.video-bar') as HTMLElement;
+    expect(bar.textContent).toBe('× 재생 창 닫기');
+    expect(screen.queryByText(/YouTube가 띄웁니다/)).toBeNull();
     // Under the facts' list, before the description.
     const list = document.querySelector('.tactic-facts') as HTMLElement;
     expect(list.nextElementSibling?.className).toBe('video-frame');

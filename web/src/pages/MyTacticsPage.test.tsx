@@ -132,7 +132,7 @@ describe('MyTacticsPage', () => {
     expect(link.querySelector('.mine-likes')?.textContent).toBe('좋아요 0');
     // No edit or read links, no visibility, draft or content words: the card left them (v7).
     expect(within(main()).queryByRole('link', { name: /^(고치기|편집|읽기|미리보기)/ })).toBeNull();
-    expect(first.textContent).not.toMatch(/전체 공개|임시저장본|총력전|고친 날/);
+    expect(first.textContent).not.toMatch(/전체 공개|임시저장본|총력전|수정일/);
     expect(second.textContent).not.toMatch(/링크 공유|대결전/);
     // A hidden tactic keeps its mark (spec 14).
     expect(within(first).getByText('숨김')).toBeTruthy();

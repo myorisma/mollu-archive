@@ -340,8 +340,8 @@ describe('the type', () => {
     ]);
     // The 12px is for the faces' names and their bubble, a chip name's bracket, the form badge, the
     // palette's note on the boss's gimmicks, the editor's copy warning, the
-    // specs' small lines and the sidebar's group names, the labels, the editor's rail buttons and
-    // the video player's note, only (direction.md 3.3, 4.2, 5.1a, 5.5, 5.8, 5.10).
+    // specs' small lines and the sidebar's group names, the labels and the editor's rail buttons,
+    // only (direction.md 3.3, 4.2, 5.1a, 5.5, 5.8).
     expect(declarationsNamed('font-size', (value) => value === 'var(--size-2xs)')).toEqual([
       '.student-chip .student-name-variant: var(--size-2xs)',
       '.form-badge: var(--size-2xs)',
@@ -360,7 +360,6 @@ describe('the type', () => {
       '@media (64rem <= width < 80rem) .is-editor .sidebar .is-top a: var(--size-2xs)',
       '.site-nav-label: var(--size-2xs)',
       '.rail-button: var(--size-2xs)',
-      '.video-note: var(--size-2xs)',
       '.growth-error: var(--size-2xs)',
       '.palette-note: var(--size-2xs)',
       // The list's notes under its rows, the grade box in a pill and a phone's picked conditions

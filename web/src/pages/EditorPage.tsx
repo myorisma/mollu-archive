@@ -144,7 +144,7 @@ function Gone({ publicId, why }: { publicId: string; why: Exclude<EditorGone, 'd
       <>
         <title>{`고칠 수 없는 택틱 · ${SITE}`}</title>
         <h1>이 택틱을 고칠 수 없습니다</h1>
-        <p>글쓴이만 고칠 수 있습니다.</p>
+        <p>작성자만 수정할 수 있습니다.</p>
         <p>
           <a className="standalone-link" href={`/tactics/${encodeURIComponent(publicId)}`}>
             읽기 화면으로 가기
