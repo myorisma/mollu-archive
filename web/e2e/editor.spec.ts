@@ -227,7 +227,7 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
   await expect(page).toHaveURL(`/tactics/${publicId}`);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('브라우저에서 쓴 택틱');
   await expect(page.locator('.read-meta')).toContainText(READ_BOSS.name);
-  await expect(page.locator('.read-byline')).toHaveText('글쓴이 작성자 선생님');
+  await expect(page.locator('.read-byline')).toHaveText('작성자 작성자 선생님');
   const facts = page.getByRole('region', { name: '택틱 정보' });
   await expect(facts.locator('dd')).toContainText(['4006+', '03:05.250', 'youtube.com']);
   await expect(facts.locator('p.read-description')).toHaveText('끝까지 브라우저에서 썼습니다.');

@@ -49,7 +49,7 @@ export function TacticHead({
         <BossType armorType={tactic.armorType} boss={boss} />
       </p>
       <p className="read-byline">
-        글쓴이 <span className="read-person">{authorName}</span> 선생님
+        작성자 <span className="read-person">{authorName}</span> 선생님
       </p>
       {forkedFrom && <ForkLine original={forkedFrom} />}
       <TacticFacts tactic={tactic} bossName={boss.name} season={season} updatedAt={updatedAt} />
@@ -171,7 +171,7 @@ function TacticFacts({
         )}
         {updatedAt !== undefined && (
           <>
-            <dt>고친 날</dt>
+            <dt>수정일</dt>
             <dd>{dateText(updatedAt)}</dd>
           </>
         )}
@@ -222,7 +222,7 @@ function usePlayer() {
   };
 }
 
-/** The player under the facts, 16:9 in the text column, with its note and "× 재생 창 닫기". */
+/** The player under the facts, 16:9 in the text column, with "× 재생 창 닫기" at the bar's right end. */
 function VideoPlayer({
   video,
   frame,
@@ -246,9 +246,6 @@ function VideoPlayer({
         />
       </div>
       <div className="video-bar">
-        <p className="video-note">
-          재생 창은 YouTube가 띄웁니다. 누르기 전에는 YouTube로 아무것도 보내지 않습니다.
-        </p>
         <button type="button" className="tool-button" onClick={onClose}>
           <span aria-hidden="true">×</span> 영상 닫기
         </button>

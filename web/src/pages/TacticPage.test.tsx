@@ -94,9 +94,9 @@ describe('TacticPage', () => {
     expect(document.querySelector('.read-meta')?.textContent).toBe(
       '시험 보스 총력전, 인세인, 시가지, 신비(특수장갑 보스)(부 폭발(경장갑))',
     );
-    expect(document.querySelector('.read-byline')?.textContent).toBe('글쓴이 시험선생 선생님');
+    expect(document.querySelector('.read-byline')?.textContent).toBe('작성자 시험선생 선생님');
     const facts = screen.getByRole('region', { name: '택틱 정보' });
-    expect([...facts.querySelectorAll('dt')].map((name) => name.textContent)).toEqual(['고친 날']);
+    expect([...facts.querySelectorAll('dt')].map((name) => name.textContent)).toEqual(['수정일']);
     expect(facts.querySelector('dd')?.textContent).toBe('2026년 11월 28일');
   });
 
@@ -124,13 +124,13 @@ describe('TacticPage', () => {
       '클리어 타임 03:29.500',
       '참고 영상 youtube.com (새 탭에서 열림)',
       '시즌 S91 (일본 S94) 시험 보스',
-      '고친 날 2026년 11월 28일',
+      '수정일 2026년 11월 28일',
     ]);
     const video = within(facts).getByRole('link', { name: /youtube\.com/ });
     expect(video.getAttribute('href')).toBe('https://www.youtube.com/watch?v=abc');
     expect(video.getAttribute('target')).toBe('_blank');
     expect(video.getAttribute('rel')).toBe('noopener noreferrer nofollow ugc');
-    expect(document.querySelector('.read-byline')?.textContent).toBe('글쓴이 시험선생 선생님');
+    expect(document.querySelector('.read-byline')?.textContent).toBe('작성자 시험선생 선생님');
   });
 
   it('keeps the headings in the order of the screen', async () => {
