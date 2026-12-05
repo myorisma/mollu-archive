@@ -252,7 +252,7 @@ describe('the detail fold of the panel (direction.md 5.9 "Detail fold"; spec 14 
     fireEvent.click(toggle());
     expect(toggle().getAttribute('aria-expanded')).toBe('false');
 
-    fireEvent.click(within(main()).getByRole('link', { name: '2페이지' }));
+    fireEvent.click(within(main()).getByRole('link', { name: '2 페이지' }));
     await waitFor(() => expect(address(router)).toBe('/tactics?gradeMatch=exact&page=2'));
     await act(() => settle());
 

@@ -64,7 +64,7 @@ test('puts a boss gimmick from the palette into a card, by mouse and by keyboard
   await page.keyboard.press('Space');
   await expect(blocks).toHaveCount(3);
 
-  await page.getByRole('textbox', { name: '택틱 제목' }).fill('보스 기믹 택틱');
+  await page.getByRole('textbox', { name: '택틱 제목', exact: true }).fill('보스 기믹 택틱');
   await page.getByRole('button', { name: '저장', exact: true }).click();
   await expect(page.getByText('저장했습니다.')).toBeVisible();
 

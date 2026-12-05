@@ -37,7 +37,7 @@ export function Pager({
               className="pager-item"
               to={addressOf(number)}
               // With a space, so the number shown is a word of the name (WCAG 2.5.3).
-              aria-label={`${number}페이지`}
+              aria-label={`${number} 페이지`}
               aria-current={number === page ? 'page' : undefined}
             >
               {number}
