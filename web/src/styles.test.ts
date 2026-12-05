@@ -581,3 +581,42 @@ describe('the terrain icons', () => {
     ]);
   });
 });
+
+describe('the board card like mark (direction.md 5.8 "Line 3", 5.9 "Like mark place")', () => {
+  it('is a part of line 3 with no plate of its own', () => {
+    const mark = onlyRule('.mine-likes');
+    for (const name of ['background', 'box-shadow', 'backdrop-filter', 'border-radius', 'color']) {
+      expect(mark.has(name)).toBe(false);
+    }
+    expect(mark.get('gap')).toBe('0.25rem');
+    expect(mark.get('font-variant-numeric')).toBe('tabular-nums');
+    expect(mark.get('white-space')).toBe('nowrap');
+  });
+
+  it('draws the same rule as the score, in the gap before it', () => {
+    const rule = onlyRule('.ig-score::before, .mine-likes::before');
+    expect(rule.get('background')).toBe('rgb(255 255 255 / 0.35)');
+    expect(rule.get('left')).toBe('calc(-1 * var(--meta-gap) - 1px)');
+    const meta = onlyRule('.ig-meta');
+    expect(meta.get('gap')).toBe('2px calc(2 * var(--meta-gap) + 1px)');
+    // A part that wraps to the start of a line shows no rule: the row clips its left edge.
+    expect(meta.get('clip-path')).toBe('inset(-1rem -4rem -1rem -2px)');
+    expect(onlyRule('.ig-where').get('white-space')).toBe('nowrap');
+  });
+
+  it('lays a band of the card gradient behind the row, on the wide card only', () => {
+    const band = onlyRule('.ig-meta::after');
+    expect(band.get('z-index')).toBe('-1');
+    expect(band.get('background')).toContain('var(--mine-scrim-mid)');
+    expect(onlyRule('.ig-meta').get('width')).toBe('fit-content');
+    expect(onlyRule('.ig-meta::after', ['@media (width < 40rem)']).get('content')).toBe('none');
+  });
+
+  it('stays in the row at every width: no rule moves it', () => {
+    const moved = RULES.filter(
+      (rule) => rule.selector.includes('.mine-likes') && rule.within.length > 0,
+    ).map((rule) => `${rule.within.join(' ')} ${rule.selector}`);
+    expect(moved).toEqual([]);
+    expect(SOURCE).not.toContain('@container mine-card');
+  });
+});
