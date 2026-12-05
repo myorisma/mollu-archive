@@ -391,8 +391,9 @@ input {
  * so they read about 1px high next to an icon or in a box. A relative top moves only the ink:
  * nothing around it moves. round() keeps the move a whole pixel (1px at 12-24px, 2px at 30px); a
  * browser without stepped round() (Chromium before 125) drops the line, and the text stays where
- * it was. No plain em fallback: it would be a duplicate declaration for that short gap. Not on a digit or Latin word that shares a baseline with Hangul (a count with "개", the card's
- * party count and difficulty), text mixed with Hangul, inputs or the EX tag badges.
+ * it was. No plain em fallback: it would be a duplicate declaration for that short gap.
+ * Not on a digit or Latin word that shares a baseline with Hangul (a count with "개", the
+ * card's party count and difficulty), text mixed with Hangul, inputs or the EX tag badges.
  */
 .num {
   position: relative;
