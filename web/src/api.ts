@@ -51,8 +51,7 @@ export type SaveTacticRequest = components['schemas']['SaveTacticRequest'];
 export type SaveTacticResponse = components['schemas']['SaveTacticResponse'];
 export type SaveDraftRequest = components['schemas']['SaveDraftRequest'];
 export type SaveDraftResponse = components['schemas']['SaveDraftResponse'];
-/** The answer of a draft discard (spec 8 `DELETE /tactics/{publicId}/draft`): the new revision. */
-export type DiscardDraftResponse = { revision: number };
+export type DiscardDraftResponse = components['schemas']['DiscardDraftResponse'];
 export type TacticProblem = components['schemas']['TacticProblem'];
 export type TacticError = components['schemas']['TacticError'];
 /** Why the server refused a field of a tactic (spec 6.5), the `reason` of [TacticError]. */
