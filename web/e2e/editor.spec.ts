@@ -505,8 +505,8 @@ test('the window title, the fold and the preview line up', async ({ page, contex
   await preview.setViewportSize({ width: 1280, height: 800 });
   await expect(preview.locator('li.tactic-card').first()).toBeVisible();
   const notice = await boxOf(preview.locator('.read-notice'));
-  const facts = await boxOf(preview.locator('.read-facts'));
-  expect([notice.x, notice.width]).toEqual([facts.x, facts.width]);
+  const band = await boxOf(preview.locator('header.read-band'));
+  expect([notice.x, notice.width]).toEqual([band.x, band.width]);
 });
 
 /**

@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { type BrowserContext, expect, type Page, test } from '@playwright/test';
+import { type BrowserContext, expect, type Locator, type Page, test } from '@playwright/test';
 import {
   csrfToken,
   MEMBER_SUBJECT,
@@ -288,7 +288,7 @@ test('a hidden tactic cannot be forked, and says why', async ({ page, context })
   });
   await openTactic(page, publicId);
   // The notice goes above the head band (5.10c).
-  const notice = page.locator('.read-notice');
+  const notice = page.locator('.read-notice').filter({ hasText: '관리자가' });
   await expect(notice).toHaveText('관리자가 숨긴 택틱입니다. 다른 사람에게는 보이지 않습니다.');
   expect(
     await notice.evaluate((element) => {
@@ -416,7 +416,8 @@ test('the player docks when scrolled away on a phone, keeps playing, and closes 
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(readPath(READ_EXAMPLE_ID));
-  await page.waitForLoadState('networkidle');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await page.waitForLoadState('load');
   expect(requested, 'requests to YouTube before the press').toEqual([]);
   expect(seen).toEqual([]);
 
@@ -440,6 +441,8 @@ test('the player docks when scrolled away on a phone, keeps playing, and closes 
   await expect(player).toHaveClass('read-player is-mini is-dock');
   // The same iframe: never moved, so the video keeps playing.
   await expect(frame).toHaveAttribute('data-kept', 'yes');
+  // Measured once its entry animation (a short slide) is over.
+  await settled(player);
   const dock = await player.boundingBox();
   if (dock === null) throw new Error('no dock');
   expect(dock.width).toBeCloseTo(234, 0);
@@ -494,6 +497,13 @@ test('beside a wide page the mini player sits in the margin and covers nothing',
   await expect(page.locator('html')).not.toHaveClass(/has-video-dock/);
 });
 
+/** Waits for the element's animations (the mini player's entry) to end. */
+async function settled(element: Locator) {
+  await element.evaluate((node) =>
+    Promise.all(node.getAnimations().map((animation) => animation.finished)),
+  );
+}
+
 // WCAG 2.4.11: while docked, the scroll padding keeps a focused element above the dock.
 test('a Tab move never leaves the focus under the dock', async ({ page }) => {
   await watchYouTube(page);
@@ -504,6 +514,7 @@ test('a Tab move never leaves the focus under the dock', async ({ page }) => {
   await tab.evaluate((element) => element.scrollIntoView({ block: 'start' }));
   const player = page.locator('.read-player');
   await expect(player).toHaveClass('read-player is-mini is-dock');
+  await settled(player);
   await tab.focus();
   let cards = 0;
   for (let step = 0; step < 14; step++) {
@@ -511,8 +522,11 @@ test('a Tab move never leaves the focus under the dock', async ({ page }) => {
     const where = await page.evaluate(() => {
       const focused = document.activeElement;
       const dock = document.querySelector('.read-player.is-dock');
-      if (!focused || !dock || dock.contains(focused)) return null;
+      // The body: the focus has left the page for the browser's own controls.
+      if (!focused || focused === document.body || !dock || dock.contains(focused)) return null;
       return {
+        what: `${focused.tagName}.${focused.className} ${focused.textContent?.slice(0, 30)}`,
+        height: focused.getBoundingClientRect().height,
         card: focused.classList.contains('card-toggle'),
         bottom: focused.getBoundingClientRect().bottom,
         top: dock.getBoundingClientRect().top,
@@ -520,7 +534,10 @@ test('a Tab move never leaves the focus under the dock', async ({ page }) => {
     });
     if (where === null) continue;
     if (where.card) cards++;
-    expect(where.bottom, `focus stop ${step}`).toBeLessThanOrEqual(where.top + 1);
+    expect(
+      where.bottom,
+      `focus stop ${step}: ${where.what} (${where.height}px)`,
+    ).toBeLessThanOrEqual(where.top + 1);
   }
   expect(cards, 'the step cards were passed').toBeGreaterThan(0);
 });
@@ -530,11 +547,17 @@ test('the clear time closes the tactic body, the same on every party tab', async
   context,
 }) => {
   await signUp(page, MEMBER_SUBJECT, '작성자');
-  const party = SMALL_DOCUMENT.parties[0];
+  const [party] = SMALL_DOCUMENT.parties;
+  // A student may stand in one party only: the second party has another striker.
+  const second = {
+    members: [{ slot: 'striker1', studentId: 10002, assist: false }],
+    startSkills: [],
+    steps: [],
+  };
   const publicId = await createTactic(context, page, {
     title: '두 파티',
     clearTime: '03:12.345',
-    document: { schemaVersion: 2, parties: [party, party] },
+    document: { schemaVersion: 2, parties: [party, second] },
   });
   await openTactic(page, publicId);
   const line = page.locator('.read-clear-time');
