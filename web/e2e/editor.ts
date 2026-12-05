@@ -146,7 +146,8 @@ export async function pickBoss(scope: Page | Locator, name: string): Promise<voi
 
 export const editPath = (publicId: string) => `/tactics/${publicId}/edit`;
 
-export const titleBox = (page: Page) => page.getByRole('textbox', { name: '택틱 제목', exact: true });
+export const titleBox = (page: Page) =>
+  page.getByRole('textbox', { name: '택틱 제목', exact: true });
 
 /** Opens the editor of a tactic and waits until it is there. */
 export async function openEditor(page: Page, publicId: string): Promise<void> {
