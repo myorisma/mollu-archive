@@ -7,14 +7,29 @@ import { PlayIcon } from '../icons';
  * shared by the strip's "▶ 참고 영상" and the player under the band. Nothing of YouTube is made
  * before the press (spec 11.1, 13). The press moves the focus into the player; the close moves it
  * back to the button without scrolling, so a close from the mini player leaves the page where it is.
+ * The player's place goes with it: when that place is above the view, the content on the screen
+ * would move up by its height where the browser has no scroll anchoring (Safari), so the close
+ * scrolls back by what the content moved, and by nothing where the browser already held it.
  */
 export function useVideo() {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
+  const slot = useRef<HTMLDivElement>(null);
   const playerId = useId();
   // Set by a press, so the first render does not take the focus.
   const moved = useRef(false);
+  // The content after the player's place and where it was on the screen, taken at the close.
+  const kept = useRef<Kept | null>(null);
+
+  useLayoutEffect(() => {
+    if (open || !kept.current) return;
+    const { anchor, top } = kept.current;
+    kept.current = null;
+    if (!anchor.isConnected) return;
+    const shift = anchor.getBoundingClientRect().top - top;
+    if (Math.abs(shift) >= 1) window.scrollBy({ top: shift, behavior: 'instant' });
+  }, [open]);
 
   useEffect(() => {
     if (!moved.current) return;
@@ -23,20 +38,41 @@ export function useVideo() {
     else button.current?.focus({ preventScroll: true });
   }, [open]);
 
+  const close = () => {
+    moved.current = true;
+    kept.current = keptPlace(slot.current);
+    setOpen(false);
+  };
   return {
     open,
     button,
     frame,
+    slot,
     playerId,
     toggle: () => {
+      if (open) {
+        close();
+        return;
+      }
       moved.current = true;
-      setOpen((now) => !now);
+      setOpen(true);
     },
-    close: () => {
-      moved.current = true;
-      setOpen(false);
-    },
+    close,
   };
+}
+
+type Kept = { anchor: Element; top: number };
+
+/**
+ * The first element after the player's place and its top on the screen, when the place is above
+ * the view; null when it is not, as then the content on the screen does not move.
+ */
+function keptPlace(slot: HTMLElement | null): Kept | null {
+  if (!slot || slot.getBoundingClientRect().bottom > 0) return null;
+  let node: Element | null = slot;
+  while (node && !node.nextElementSibling) node = node.parentElement;
+  const anchor = node?.nextElementSibling;
+  return anchor ? { anchor, top: anchor.getBoundingClientRect().top } : null;
 }
 
 export type Video = ReturnType<typeof useVideo>;
@@ -88,6 +124,8 @@ const DOCKED = 'has-video-dock';
 const DOCK_PAD = '--video-dock-pad';
 /** The room kept under the dock, past its own height. */
 const DOCK_ROOM = 24;
+/** The gap kept between a focused element and the dock: the room less the dock's 12px offset. */
+const DOCK_GAP = 12;
 
 /**
  * Side mode when the viewport is at least 40rem wide and the margin right of the content column
@@ -119,7 +157,7 @@ export function VideoPlayer({
   url: string;
   video: Video;
 }) {
-  const slot = useRef<HTMLDivElement>(null);
+  const slot = video.slot;
   const box = useRef<HTMLDivElement>(null);
   const [mini, setMini] = useState<Mini | null>(null);
   const [held, setHeld] = useState<number | null>(null);
@@ -202,22 +240,89 @@ function useMiniPlayer(
     return () => window.removeEventListener('resize', resized);
   }, [shown, slot, setMini]);
 
-  // The dock's room at the page's end and in its scroll padding: its height and 24px.
+  // The dock's room at the page's end and in its scroll padding: its height and 24px. A jump to the
+  // end docks the player on the way, or once there; either way the scroll would stop at the old end,
+  // with the page's last lines under the dock. So a page at its old end when the dock comes, or when
+  // the scroll under way settles, is scrolled by the added room.
   const docked = mini?.mode === 'dock';
   useLayoutEffect(() => {
     if (!docked) return;
     const root = document.documentElement;
-    const pad = () => {
-      const height = box.current?.offsetHeight ?? 0;
-      root.style.setProperty(DOCK_PAD, `${height + DOCK_ROOM}px`);
-    };
+    const room = () => (box.current?.offsetHeight ?? 0) + DOCK_ROOM;
+    const pad = () => root.style.setProperty(DOCK_PAD, `${room()}px`);
+    const page = document.scrollingElement ?? root;
+    const oldEnd = page.scrollHeight - window.innerHeight;
+    const atOldEnd = () => oldEnd > 0 && window.scrollY >= oldEnd - 1;
+    const end = atOldEnd();
     pad();
     root.classList.add(DOCKED);
+    if (end) window.scrollBy({ top: room(), behavior: 'instant' });
+    const stopWatch = end
+      ? () => {}
+      : onScrollSettled(() => {
+          if (atOldEnd() && window.scrollY < page.scrollHeight - window.innerHeight - 1) {
+            window.scrollBy({ top: room(), behavior: 'instant' });
+          }
+        });
     window.addEventListener('resize', pad);
+    // Safari does not keep a focused element out of the scroll padding: where the focus lands
+    // under the dock, it is scrolled clear. Checked at once and after the browser's own scroll.
+    const clear = (event: FocusEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element) || box.current?.contains(target)) return;
+      keepClear(target, box.current);
+      requestAnimationFrame(() => {
+        if (document.activeElement === target) keepClear(target, box.current);
+      });
+    };
+    document.addEventListener('focusin', clear);
     return () => {
+      stopWatch();
       window.removeEventListener('resize', pad);
+      document.removeEventListener('focusin', clear);
       root.classList.remove(DOCKED);
       root.style.removeProperty(DOCK_PAD);
     };
   }, [docked, box]);
+}
+
+/** How long a scroll goes without a step before it counts as settled, where scrollend is missing. */
+const SETTLE_MS = 150;
+
+/**
+ * Calls back once, when the scroll under way (a smooth one, as of the End key) comes to rest: at
+ * its scrollend, or after a pause in its steps. Returns the stop. A page that does not scroll never
+ * calls back.
+ */
+function onScrollSettled(settled: () => void): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const stop = () => {
+    clearTimeout(timer);
+    window.removeEventListener('scroll', step);
+    window.removeEventListener('scrollend', done);
+  };
+  const done = () => {
+    stop();
+    settled();
+  };
+  const step = () => {
+    clearTimeout(timer);
+    timer = setTimeout(done, SETTLE_MS);
+  };
+  window.addEventListener('scroll', step, { passive: true });
+  window.addEventListener('scrollend', done);
+  return stop;
+}
+
+/**
+ * Scrolls an element that sits under the dock up until it ends 12px above it, as the scroll
+ * padding would; never so far that its top leaves the view. An element clear of the dock is left.
+ */
+function keepClear(element: Element, dock: Element | null) {
+  if (!dock) return;
+  const rect = element.getBoundingClientRect();
+  const top = dock.getBoundingClientRect().top;
+  if (rect.bottom <= top || rect.top >= window.innerHeight) return;
+  const shift = Math.min(rect.bottom - (top - DOCK_GAP), Math.max(rect.top, 0));
+  if (shift >= 1) window.scrollBy({ top: shift, behavior: 'instant' });
 }

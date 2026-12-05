@@ -39,6 +39,7 @@ function Player() {
     <>
       <VideoControl url={URL} youTube={VIDEO} video={video} />
       {video.open && <VideoPlayer youTube={VIDEO} url={URL} video={video} />}
+      <p className="after">작성자</p>
     </>
   );
 }
@@ -133,6 +134,136 @@ describe('the mini player', () => {
     expect(document.querySelector('iframe')).toBeNull();
     expect(root.classList.contains('has-video-dock')).toBe(false);
     expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+  });
+
+  it('closes from above the view and scrolls back by what the content moved', () => {
+    setUp(390);
+    const scrollBy = vi.fn();
+    vi.stubGlobal('scrollBy', scrollBy);
+    // The place is above the view; the line after it is at 100px, and at -88px once the place
+    // (188px) has gone, as in a browser without scroll anchoring.
+    let after = 100;
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
+    ) {
+      if (this.classList.contains('read-player-slot')) return { bottom: -20 } as DOMRect;
+      if (this.classList.contains('after')) return { top: after } as DOMRect;
+      return {} as DOMRect;
+    });
+    render(<Player />);
+    fireEvent.click(screen.getByRole('button', { name: '참고 영상' }));
+    scrolled(true);
+    const close = screen.getByRole('button', { name: '영상 닫기' });
+    after = -88;
+    // The rect is read at the press, before the place goes; the change stands for its removal.
+    const read = vi.mocked(Element.prototype.getBoundingClientRect);
+    read.mockImplementationOnce(() => ({ bottom: -20 }) as DOMRect);
+    read.mockImplementationOnce(() => ({ top: 100 }) as DOMRect);
+    fireEvent.click(close);
+    expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ top: -188, behavior: 'instant' });
+  });
+
+  it('closes from above the view without a scroll where the browser held the content', () => {
+    setUp(390);
+    const scrollBy = vi.fn();
+    vi.stubGlobal('scrollBy', scrollBy);
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
+    ) {
+      if (this.classList.contains('read-player-slot')) return { bottom: -20 } as DOMRect;
+      if (this.classList.contains('after')) return { top: 100 } as DOMRect;
+      return {} as DOMRect;
+    });
+    render(<Player />);
+    fireEvent.click(screen.getByRole('button', { name: '참고 영상' }));
+    scrolled(true);
+    fireEvent.click(screen.getByRole('button', { name: '영상 닫기' }));
+    expect(scrollBy).not.toHaveBeenCalled();
+  });
+
+  it('scrolls by the dock’s room when the dock comes with the page at its end', () => {
+    setUp(390);
+    const scrollBy = vi.fn();
+    vi.stubGlobal('scrollBy', scrollBy);
+    vi.stubGlobal('innerHeight', 844);
+    vi.stubGlobal('scrollY', 2000 - 844);
+    vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(2000);
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(188);
+    render(<Player />);
+    fireEvent.click(screen.getByRole('button', { name: '참고 영상' }));
+    scrolled(true);
+    expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ top: 212, behavior: 'instant' });
+  });
+
+  it('scrolls by the dock’s room when a smooth scroll under way stops at the old end', () => {
+    setUp(390);
+    const scrollBy = vi.fn();
+    vi.stubGlobal('scrollBy', scrollBy);
+    vi.stubGlobal('innerHeight', 844);
+    vi.stubGlobal('scrollY', 900);
+    let height = 2000;
+    vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(() => height);
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(188);
+    render(<Player />);
+    fireEvent.click(screen.getByRole('button', { name: '참고 영상' }));
+    scrolled(true);
+    expect(scrollBy).not.toHaveBeenCalled();
+    // The dock's room makes the page longer; the scroll still ends at the old end.
+    height = 2212;
+    vi.stubGlobal('scrollY', 2000 - 844);
+    fireEvent.scroll(window);
+    fireEvent(window, new Event('scrollend'));
+    expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ top: 212, behavior: 'instant' });
+    // Once only.
+    fireEvent(window, new Event('scrollend'));
+    expect(scrollBy).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not scroll when the dock comes before the page’s end', () => {
+    setUp(390);
+    const scrollBy = vi.fn();
+    vi.stubGlobal('scrollBy', scrollBy);
+    vi.stubGlobal('innerHeight', 844);
+    vi.stubGlobal('scrollY', 900);
+    vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(2000);
+    render(<Player />);
+    fireEvent.click(screen.getByRole('button', { name: '참고 영상' }));
+    scrolled(true);
+    // A scroll that stops short of the end is left where it stops.
+    vi.stubGlobal('scrollY', 1000);
+    fireEvent(window, new Event('scrollend'));
+    expect(scrollBy).not.toHaveBeenCalled();
+  });
+
+  it('scrolls a focused element out from under the dock, and leaves one clear of it', () => {
+    setUp(390);
+    const scrollBy = vi.fn();
+    vi.stubGlobal('scrollBy', scrollBy);
+    vi.stubGlobal('innerHeight', 844);
+    vi.stubGlobal('requestAnimationFrame', vi.fn());
+    let bottom = 716;
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
+    ) {
+      if (this.classList.contains('read-player')) return { top: 647 } as DOMRect;
+      if (this.classList.contains('after')) return { top: bottom - 42, bottom } as DOMRect;
+      return {} as DOMRect;
+    });
+    render(<Player />);
+    fireEvent.click(screen.getByRole('button', { name: '참고 영상' }));
+    scrolled(true);
+    const after = document.querySelector('.after') as HTMLElement;
+
+    fireEvent.focusIn(after);
+    // 716 - (647 - 12)
+    expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ top: 81, behavior: 'instant' });
+
+    scrollBy.mockClear();
+    bottom = 600;
+    fireEvent.focusIn(after);
+    // Inside the dock: its own controls are never moved.
+    fireEvent.focusIn(screen.getByRole('button', { name: '영상 닫기' }));
+    expect(scrollBy).not.toHaveBeenCalled();
   });
 
   it('does not close on Esc: the close button is the one way', () => {

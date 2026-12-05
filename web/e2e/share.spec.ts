@@ -504,7 +504,8 @@ async function settled(element: Locator) {
   );
 }
 
-// WCAG 2.4.11: while docked, the scroll padding keeps a focused element above the dock.
+// WCAG 2.4.11: while docked, the scroll padding keeps a focused element above the dock. Safari does
+// not honour it for the focus, so the page scrolls such an element clear itself.
 test('a Tab move never leaves the focus under the dock', async ({ page }) => {
   await watchYouTube(page);
   await page.setViewportSize({ width: 390, height: 844 });
@@ -519,7 +520,9 @@ test('a Tab move never leaves the focus under the dock', async ({ page }) => {
   let cards = 0;
   for (let step = 0; step < 14; step++) {
     await page.keyboard.press('Tab');
-    const where = await page.evaluate(() => {
+    const where = await page.evaluate(async () => {
+      // Measured as the visitor sees it: after the browser's own scroll and the page's.
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
       const focused = document.activeElement;
       const dock = document.querySelector('.read-player.is-dock');
       // The body: the focus has left the page for the browser's own controls.
@@ -541,6 +544,68 @@ test('a Tab move never leaves the focus under the dock', async ({ page }) => {
   }
   expect(cards, 'the step cards were passed').toBeGreaterThan(0);
 });
+
+// Closing from the dock removes the player's place above the view. Chromium and Firefox hold the
+// content by scroll anchoring; Safari has none, so the page makes up for it, and only for what moved.
+for (const width of [1024, 390]) {
+  test(`closing the dock at ${width}px leaves the content on the screen where it was`, async ({
+    page,
+  }) => {
+    await watchYouTube(page);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(readPath(READ_EXAMPLE_ID));
+    await page.locator('.read-strip').getByRole('button', { name: '참고 영상' }).click();
+    const tab = page.getByRole('tab').first();
+    // The player's place 100px above the view.
+    await page.evaluate(() => {
+      const slot = document.querySelector('.read-player-slot');
+      if (slot) window.scrollBy(0, slot.getBoundingClientRect().bottom + 100);
+    });
+    const player = page.locator('.read-player');
+    await expect(player).toHaveClass('read-player is-mini is-dock');
+    await settled(player);
+    const before = await tab.evaluate((element) => element.getBoundingClientRect().top);
+
+    await player.getByRole('button', { name: '영상 닫기' }).click();
+    await expect(page.locator('iframe[title="참고 영상"]')).toHaveCount(0);
+    const after = await tab.evaluate(async (element) => {
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      return element.getBoundingClientRect().top;
+    });
+    expect(Math.abs(after - before), `the tab moved from ${before} to ${after}`).toBeLessThan(2);
+  });
+}
+
+// A jump to the end with the player still in the body docks it after the scroll: the page then
+// scrolls by the dock's room, so the footer's last line is not left under the dock.
+for (const width of [390, 320, 1024]) {
+  test(`a jump to the end at ${width}px leaves the footer clear of the dock`, async ({ page }) => {
+    await watchYouTube(page);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(readPath(READ_EXAMPLE_ID));
+    await page.locator('.read-strip').getByRole('button', { name: '참고 영상' }).click();
+    await expect(page.locator('iframe[title="참고 영상"]')).toBeFocused();
+    // The keys go to the page, not into the player.
+    await page.getByRole('heading', { level: 1 }).focus();
+    await page.keyboard.press('End');
+    const player = page.locator('.read-player');
+    await expect(player).toHaveClass('read-player is-mini is-dock');
+    await settled(player);
+    const dock = await player.boundingBox();
+    if (dock === null) throw new Error('no dock');
+    await expect
+      .poll(async () => {
+        const footer = await page.getByRole('contentinfo').boundingBox();
+        return footer === null ? Number.POSITIVE_INFINITY : footer.y + footer.height;
+      })
+      .toBeLessThanOrEqual(dock.y);
+    for (const name of ['이용약관', '개인정보처리방침']) {
+      const link = await page.getByRole('contentinfo').getByRole('link', { name }).boundingBox();
+      if (link === null) throw new Error(`no ${name}`);
+      expect(link.y + link.height, name).toBeLessThanOrEqual(dock.y);
+    }
+  });
+}
 
 test('the clear time closes the tactic body, the same on every party tab', async ({
   page,
