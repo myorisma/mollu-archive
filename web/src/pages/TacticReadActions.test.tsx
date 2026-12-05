@@ -16,8 +16,9 @@ import {
 } from '../testing/fakeServer';
 import { tacticResponse } from '../testing/tacticFixtures';
 
-// The read screen's step 11 parts (direction.md 5.10; plan step 11, sections 6 and 7): the button
-// row, the original of a fork, the reference video's player and the popup window.
+// The read screen's step 11 parts (direction.md 5.10, 5.10c; plan step 11, sections 6 and 7): the
+// like on the head's strip, the button row, the original of a fork, the reference video's player
+// and the popup window.
 
 const ID = 'e2eReadExample00000001';
 const TACTIC = `GET /api/v1/tactics/${ID}`;
@@ -61,7 +62,7 @@ const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const likeButton = () => screen.getByRole('button', { name: /^좋아요, / });
 
 describe('the read screen’s button row', () => {
-  it('has the fork, the like with its count and the popup, in that order, and no bookmark', async () => {
+  it('has a quiet fork and the popup, and the like on the head band, for a member', async () => {
     await openRead({ likeCount: 128, liked: true });
 
     const row = document.querySelector('.read-actions-row') as HTMLElement;
@@ -69,19 +70,23 @@ describe('the read screen’s button row', () => {
       within(row)
         .getAllByRole('button')
         .map((each) => each.getAttribute('aria-label') ?? each.textContent),
-    ).toEqual(['복제해서 쓰기', '좋아요, 128 개', '팝업 창으로 보기 (새 창에서 열림)']);
-    expect(button('복제해서 쓰기').className).toBe('primary-button');
+    ).toEqual(['복제해서 쓰기', '팝업 창으로 보기 (새 창에서 열림)']);
+    expect(button('복제해서 쓰기').className).toBe('quiet-button');
+    expect(row.querySelector('.read-utilities .popup-button')).toBeTruthy();
     // Bookmarks were merged into likes (5.10, 2026-12-05).
     expect(screen.queryByRole('button', { name: /북마크/ })).toBeNull();
+    // The like is on the band (5.10c), not in the row.
+    expect(likeButton().closest('header.read-band')).toBeTruthy();
     expect(likeButton().getAttribute('aria-pressed')).toBe('true');
-    // After the facts, before the party tabs.
+    // After the byline, before the party tabs.
     const actions = document.querySelector('.read-actions') as HTMLElement;
-    const facts = screen.getByRole('region', { name: '택틱 정보' });
+    const byline = document.querySelector('.read-byline') as HTMLElement;
     const tabs = screen.getByRole('tablist', { name: '파티' });
-    expect(facts.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(byline.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(actions.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // Not the author's: no second line.
+    // The label and the rule of the author's old second line are gone (5.10c).
     expect(screen.queryByText('내가 쓴 택틱')).toBeNull();
+    expect(screen.queryByRole('link', { name: '편집' })).toBeNull();
   });
 
   const HEART = '/images/ui/sprite/heart-0123456789ab.png';
@@ -140,7 +145,8 @@ describe('the read screen’s button row', () => {
       await settle();
     });
     expect(likeButton().getAttribute('aria-label')).toBe('좋아요, 9 개');
-    expect(likeButton().textContent).toBe('좋아요 9');
+    // The word is in the name only; the button shows the count (5.10c).
+    expect(likeButton().textContent).toBe('9');
   });
 
   it('takes a like back with DELETE', async () => {
@@ -305,18 +311,27 @@ describe('the read screen’s button row', () => {
     );
   });
 
-  it('gives the author a second line with 공유 and 편집', async () => {
+  it('gives the author 편집 first, then the fork, then 공유 and the popup at the end', async () => {
     await openRead({ mine: true, visibility: 'private' });
 
-    const own = document.querySelector('.read-actions-own') as HTMLElement;
-    expect(within(own).getByText('내가 쓴 택틱')).toBeTruthy();
+    const row = document.querySelector('.read-actions-row') as HTMLElement;
+    expect(
+      [...row.querySelectorAll('a, button')].map((each) =>
+        each.textContent?.replace(/\s*\(.*\)$/, ''),
+      ),
+    ).toEqual(['편집', '복제해서 쓰기', '공유', '팝업 창으로 보기']);
+    expect(
+      [...row.querySelectorAll('.read-utilities > *')].map((each) => each.textContent),
+    ).toEqual(['공유', '팝업 창으로 보기 (새 창에서 열림)']);
+    expect(button('복제해서 쓰기').className).toBe('quiet-button');
+    expect(screen.queryByText('내가 쓴 택틱')).toBeNull();
     // 편집 is the white secondary button (direction.md 5.2, 5.10); with no pattern picture the
     // CSS facet draws it.
-    const edit = within(own).getByRole('link', { name: '편집' });
+    const edit = within(row).getByRole('link', { name: '편집' });
     expect(edit.getAttribute('href')).toBe(`/tactics/${ID}/edit`);
     expect(edit.className).toBe('ig-sub is-small');
     expect(screen.queryByRole('link', { name: '고치기' })).toBeNull();
-    const share = within(own).getByRole('button', { name: '공유' });
+    const share = within(row).getByRole('button', { name: '공유' });
     expect(share.getAttribute('aria-haspopup')).toBe('dialog');
   });
 
@@ -416,11 +431,14 @@ describe('the reference video’s player', () => {
     tactic: { ...tacticResponse().tactic, videoUrl },
   });
 
-  it('makes no player before the press, then plays where the address said', async () => {
+  it('makes no player before the press, then plays under the band where the address said', async () => {
     await openRead(withVideo(VIDEO));
 
     expect(document.querySelector('iframe')).toBeNull();
-    const play = button('여기서 재생');
+    const play = button('참고 영상');
+    expect(play.closest('.read-strip')).toBeTruthy();
+    expect(play.getAttribute('aria-expanded')).toBe('false');
+    expect(play.getAttribute('aria-controls')).toBeNull();
     play.focus();
     fireEvent.click(play);
 
@@ -434,24 +452,45 @@ describe('the reference video’s player', () => {
       'autoplay; encrypted-media; picture-in-picture; fullscreen',
     );
     expect(document.activeElement).toBe(frame);
-    expect(screen.queryByRole('button', { name: '여기서 재생' })).toBeNull();
-    // The bar holds the close button alone: the note about YouTube left (2026-12-05).
+    // The button stays, as a toggle that names the player.
+    expect(play.getAttribute('aria-expanded')).toBe('true');
+    const player = document.getElementById(play.getAttribute('aria-controls') ?? '');
+    expect(player?.contains(frame)).toBe(true);
+    // Under the band, before the byline.
+    const slot = player?.parentElement as HTMLElement;
+    expect(slot.previousElementSibling?.tagName).toBe('HEADER');
+    expect(slot.nextElementSibling?.className).toBe('read-byline');
+    // The bar: the address in a new tab, and the close.
     const bar = document.querySelector('.video-bar') as HTMLElement;
-    expect(bar.textContent).toBe('× 재생 창 닫기');
-    expect(screen.queryByText(/YouTube가 띄웁니다/)).toBeNull();
-    // Under the facts' list, before the description.
-    const list = document.querySelector('.tactic-facts') as HTMLElement;
-    expect(list.nextElementSibling?.className).toBe('video-frame');
+    expect(bar.textContent).toBe('YouTube에서 보기 ↗ (새 탭에서 열림)× 영상 닫기');
+    const watch = within(bar).getByRole('link', { name: 'YouTube에서 보기 (새 탭에서 열림)' });
+    expect(watch.getAttribute('href')).toBe(VIDEO);
+    expect(watch.getAttribute('target')).toBe('_blank');
+    expect(watch.getAttribute('rel')).toBe('noopener noreferrer nofollow ugc');
 
+    const focus = vi.spyOn(play, 'focus');
     fireEvent.click(button('영상 닫기'));
     expect(document.querySelector('iframe')).toBeNull();
-    expect(document.activeElement).toBe(button('여기서 재생'));
+    expect(play.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(play);
+    // The way back does not scroll: a close from the mini player leaves the page where it is.
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
   });
 
-  it('offers no player for an address that is not YouTube’s', async () => {
+  it('closes the player at a second press of 참고 영상', async () => {
+    await openRead(withVideo(VIDEO));
+    fireEvent.click(button('참고 영상'));
+    expect(document.querySelector('iframe')).toBeTruthy();
+    fireEvent.click(button('참고 영상'));
+    expect(document.querySelector('iframe')).toBeNull();
+  });
+
+  it('links an address that is not YouTube’s, with no player', async () => {
     await openRead(withVideo('https://example.com/watch?v=dQw4w9WgXcQ'));
-    expect(screen.queryByRole('button', { name: '여기서 재생' })).toBeNull();
-    expect(screen.getByRole('link', { name: /example\.com/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '참고 영상' })).toBeNull();
+    const link = screen.getByRole('link', { name: '참고 영상 (새 탭에서 열림)' });
+    expect(link.closest('.read-strip')).toBeTruthy();
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer nofollow ugc');
   });
 });
 
@@ -514,7 +553,10 @@ describe('the popup window', () => {
     expect(back.getAttribute('href')).toBe(`/tactics/${ID}`);
     expect(back.getAttribute('target')).toBe('_blank');
     // The player is the same there.
-    expect(screen.getByRole('button', { name: '여기서 재생' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '참고 영상' })).toBeTruthy();
+    // The like is the card's text mark, not a button (5.10c "Popup").
+    expect(screen.queryByRole('button', { name: /좋아요/ })).toBeNull();
+    expect(document.querySelector('.read-strip .read-like-mark')?.textContent).toBe('좋아요 0');
     // The footer's notices and the references page in a new tab; no data source and no terms.
     const footer = screen.getByRole('contentinfo');
     expect(within(footer).getByText(/비공식 팬 사이트입니다/)).toBeTruthy();

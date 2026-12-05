@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MyTacticItem } from '../api';
 import { myTacticItem } from '../testing/myTacticFixtures';
-import { MyTacticCard, shownScore } from './MyTacticCard';
+import { MyTacticCard } from './MyTacticCard';
 import { slotIndex } from './tactic/PartyPreview';
 
 // The My tactics card v7 (direction.md 5.8 "내 택틱"; spec 7, 14 item 69).
@@ -82,13 +82,16 @@ describe('MyTacticCard', () => {
     draw({ score: '4006+' });
     expect(document.querySelector('.ig-score')?.textContent).toBe('점수 4006+');
     cleanup();
+    // Digits alone get the separators, from the one formatter of the cards and the head (5.10c).
+    draw({ score: '39528000' });
+    expect(document.querySelector('.ig-score-value .num')?.textContent).toBe('39,528,000');
+    cleanup();
     draw({ score: null });
     expect(document.querySelector('.ig-score')).toBeNull();
     expect(screen.queryByText('점수')).toBeNull();
     cleanup();
     draw({ score: ' ' });
     expect(document.querySelector('.ig-score')).toBeNull();
-    expect(shownScore(undefined)).toBeNull();
   });
 
   it('marks a hidden tactic, and no other', () => {
@@ -245,14 +248,14 @@ describe('MyTacticCard', () => {
 
   it('drops the score and the like count to the middle with .num, and nothing else on the card (3.4)', () => {
     const item = draw({ score: '39528000', likeCount: 128, partyCount: 3 });
-    expect(item.querySelector('.ig-score-value > .num')?.textContent).toBe('39528000');
+    expect(item.querySelector('.ig-score-value > .num')?.textContent).toBe('39,528,000');
     const count = item.querySelector('.mine-likes .num');
     expect(count?.textContent).toBe('128');
     // The hidden words stay outside the number.
     expect(count?.querySelector('.visually-hidden')).toBeNull();
     // Line 1 shares a baseline with the boss name and "파티": no .num there, nor on the Hangul.
     expect([...item.querySelectorAll('.num')].map((each) => each.textContent)).toEqual([
-      '39528000',
+      '39,528,000',
       '128',
     ]);
   });

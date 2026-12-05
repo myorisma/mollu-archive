@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError, fetchTactic, type TacticResponse, type Visibility } from '../api';
-import { ReadActions } from '../components/tactic/ReadActions';
+import { LikeMark, useReadActions } from '../components/tactic/ReadActions';
 import { shownTitle, TacticHead } from '../components/tactic/TacticHead';
 import { type PressedCards, pressCard, TacticView } from '../components/tactic/TacticView';
 import { errorMessage } from '../errorMessages';
@@ -116,8 +116,9 @@ export function TacticPage({ publicId, popup = false }: { publicId: string; popu
 }
 
 /**
- * The loaded tactic: notices, title, boss line, byline, the original of a fork, facts, the button
- * row, parties and cards. The popup has neither the row nor the original's line (direction.md 5.10).
+ * The loaded tactic: the notices, the head (direction.md 5.10c) with the button row, the parties
+ * and cards, and the clear time. The popup has neither the row nor the original's line, and its
+ * like is a text mark (direction.md 5.10 "팝업 창", 5.10c "Popup").
  */
 function TacticRead({
   tactic: read,
@@ -150,17 +151,23 @@ function TacticRead({
           비공개 택틱입니다. 나만 볼 수 있습니다.
         </p>
       )}
-      <TacticHead
-        tactic={tactic}
-        boss={read.boss}
-        authorName={read.author.displayName}
-        season={read.season}
-        updatedAt={read.updatedAt}
-        heading={heading}
-        forkedFrom={popup ? null : read.forkedFrom}
-      />
-      {!popup && (
-        <ReadActions read={read} visibility={visibility} onVisibilityChanged={setVisibility} />
+      {popup ? (
+        <TacticHead
+          tactic={tactic}
+          boss={read.boss}
+          authorName={read.author.displayName}
+          season={read.season}
+          updatedAt={read.updatedAt}
+          heading={heading}
+          like={<LikeMark liked={read.liked} count={read.likeCount} />}
+        />
+      ) : (
+        <ReadHead
+          read={read}
+          heading={heading}
+          visibility={visibility}
+          onVisibilityChanged={setVisibility}
+        />
       )}
       <TacticView
         document={tactic.document}
@@ -169,7 +176,36 @@ function TacticRead({
         onPartyChange={setParty}
         pressed={pressed}
         onPress={(index, stepId) => setPressed((now) => pressCard(now, index, stepId))}
+        clearTime={tactic.clearTime}
       />
     </>
+  );
+}
+
+/** The read screen's head with its like button and its button row (direction.md 5.10c). */
+function ReadHead({
+  read,
+  heading,
+  visibility,
+  onVisibilityChanged,
+}: {
+  read: TacticResponse;
+  heading: React.RefObject<HTMLHeadingElement | null>;
+  visibility: Visibility;
+  onVisibilityChanged: (visibility: Visibility) => void;
+}) {
+  const { like, row } = useReadActions({ read, visibility, onVisibilityChanged });
+  return (
+    <TacticHead
+      tactic={read.tactic}
+      boss={read.boss}
+      authorName={read.author.displayName}
+      season={read.season}
+      updatedAt={read.updatedAt}
+      heading={heading}
+      forkedFrom={read.forkedFrom}
+      like={like}
+      actions={row}
+    />
   );
 }

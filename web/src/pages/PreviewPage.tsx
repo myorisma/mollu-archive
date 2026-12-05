@@ -101,6 +101,7 @@ function Preview({ data, closed }: { data: PreviewData; closed: boolean }) {
         boss={data.boss}
         authorName={data.authorName}
         season={data.season}
+        pictures={false}
       />
       <TacticView
         document={content.document}
@@ -109,6 +110,7 @@ function Preview({ data, closed }: { data: PreviewData; closed: boolean }) {
         onPartyChange={setParty}
         pressed={pressed}
         onPress={(index, stepId) => setPressed((now) => pressCard(now, index, stepId))}
+        clearTime={content.clearTime}
       />
     </IconsGiven>
   );

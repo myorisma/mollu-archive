@@ -3,6 +3,7 @@ import type { TacticDocument } from '../../api';
 import { storedNamesShown, storeNamesShown } from '../../nameVisibility';
 import { partyName } from '../../tactic/format';
 import type { TacticNames } from '../../tactic/names';
+import { NumText } from '../NumText';
 import { NameToggle } from './NameToggle';
 import { PartyLineup } from './PartyLineup';
 import { PartyTabs, partyPanelId, partyTabId } from './PartyTabs';
@@ -39,6 +40,7 @@ export function TacticView({
   onPartyChange,
   pressed,
   onPress,
+  clearTime,
 }: {
   document: TacticDocument;
   names: TacticNames;
@@ -46,6 +48,8 @@ export function TacticView({
   onPartyChange: (party: number) => void;
   pressed: PressedCards;
   onPress: (party: number, stepId: string) => void;
+  /** The tactic's clear time, one for the whole tactic: its closing line when set. */
+  clearTime?: string | null;
 }) {
   const [namesShown, setNamesShown] = useState(storedNamesShown);
   const { parties } = document;
@@ -107,6 +111,25 @@ export function TacticView({
           })}
         </>
       )}
+      <ClearTimeLine clearTime={clearTime} />
     </section>
+  );
+}
+
+/**
+ * "클리어 타임 03:12.345 ┄┄" (direction.md 5.10c "Clear time"): one closing line under the party
+ * panels, outside them, the same whichever tab is open, since the time is the whole tactic's and
+ * not one party's. It takes the step divider's grammar (the label, then a dotted rule to the end)
+ * and is drawn only when set.
+ */
+export function ClearTimeLine({ clearTime }: { clearTime?: string | null }) {
+  const time = clearTime?.trim() ?? '';
+  if (time === '') return null;
+  return (
+    <p className="step-divider read-clear-time">
+      <span className="step-divider-label">
+        클리어 타임 <NumText text={time} />
+      </span>
+    </p>
   );
 }
