@@ -115,12 +115,12 @@ test('a visitor reads a link-shared tactic', async ({ page }) => {
   await expect(page).toHaveTitle(`${seeded.title} · 몰루 아카이브`);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(seeded.title);
   await expect(page.locator('.read-meta')).toHaveText(META);
-  await expect(page.locator('.read-byline')).toHaveText(`글쓴이 ${READ_AUTHOR_NAME} 선생님`);
+  await expect(page.locator('.read-byline')).toHaveText(`작성자 ${READ_AUTHOR_NAME} 선생님`);
   // Neither notice: a visitor, and not hidden.
   await expect(page.locator('.read-notice')).toHaveCount(0);
 
   const facts = page.getByRole('region', { name: '택틱 정보' });
-  await expect(facts.locator('dt')).toHaveText(['점수', '클리어 타임', '참고 영상', '고친 날']);
+  await expect(facts.locator('dt')).toHaveText(['점수', '클리어 타임', '참고 영상', '수정일']);
   await expect(facts.locator('dd')).toHaveText([
     '4006+',
     '03:05.250',
@@ -242,7 +242,7 @@ test('the tactic saved through the API reads back on the screen', async ({ page,
   await expect(page.locator('.read-notice')).toHaveText(PRIVATE_NOTICE);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('저장한 택틱');
   await expect(page.locator('.read-meta')).toHaveText(META);
-  await expect(page.locator('.read-byline')).toHaveText('글쓴이 작성자 선생님');
+  await expect(page.locator('.read-byline')).toHaveText('작성자 작성자 선생님');
   await expect(shownPanel(page).locator('li.tactic-card')).toHaveCount(3);
   await expect(shownPanel(page).locator('li.step-divider')).toHaveText('2페이즈');
 
