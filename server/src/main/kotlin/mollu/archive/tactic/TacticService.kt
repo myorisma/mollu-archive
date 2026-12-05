@@ -421,6 +421,30 @@ class TacticService(
     }
 
     /**
+     * `DELETE /tactics/{publicId}/draft` (spec 8, the editor's 버리기): the draft and its time
+     * become null together (tactics_draft_pair_check) and the revision goes up by one, so a late
+     * draft save of another tab cannot bring the draft back. The revision the screen read is
+     * compared first, also when there is no draft. With no draft nothing is written and the
+     * current revision is the answer. The content, `updated_at` and the summary stay. No lock,
+     * as for the draft save.
+     */
+    @Transactional
+    fun discardDraft(
+        publicId: String,
+        viewer: Viewer,
+        revision: Long,
+    ): DiscardDraftResponse {
+        val tactic = authorsTactic(publicId, viewer)
+        requireRevision(tactic, revision)
+        if (tactic.draft == null && tactic.draftSavedAt == null) return DiscardDraftResponse(tactic.revision)
+
+        tactic.draft = null
+        tactic.draftSavedAt = null
+        flush(tactic)
+        return DiscardDraftResponse(tactic.revision)
+    }
+
+    /**
      * `PATCH /tactics/{publicId}/visibility` (plan step 11, section 3). The row is locked first
      * (`for no key update`, so that a like's foreign key check does not wait), then the stored
      * content is checked: a title, and a party with a student (a row of the party summary). The

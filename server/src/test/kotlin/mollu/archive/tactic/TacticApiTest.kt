@@ -615,6 +615,106 @@ class TacticApiTest : TacticDbTest() {
         assertEquals(0, edit(publicId)["revision"].asLong())
     }
 
+    // ---- the draft discard (spec 8, 2026-12-06) ----
+
+    @Test
+    fun `the author discards the draft - both columns empty and the revision raised, the content untouched`() {
+        val publicId = create()
+        save(publicId, saveBody(0)).andExpect { status { isOk() } }
+        val before = edit(publicId)
+        val updatedAt = dsl.fetchValue(TACTICS.UPDATED_AT, TACTICS.PUBLIC_ID.eq(publicId))
+        draft(publicId, """{"revision":1,"draft":{"title":"덜 쓴 제목"}}""").andExpect { status { isOk() } }
+
+        discard(publicId, "2").andExpect {
+            status { isOk() }
+            jsonPath("$.revision") { value(3) }
+        }
+        val after = edit(publicId)
+        assertEquals(3, after["revision"].asLong())
+        assertTrue(after["draft"].isNull)
+        assertTrue(after["draftSavedAt"].isNull)
+        assertEquals(before["tactic"], after["tactic"])
+        assertEquals(updatedAt, dsl.fetchValue(TACTICS.UPDATED_AT, TACTICS.PUBLIC_ID.eq(publicId)))
+        assertEquals(0, dsl.fetchCount(TACTICS, TACTICS.DRAFT_SAVED_AT.isNotNull))
+        // The next draft save goes on from the discard's revision.
+        draft(publicId, """{"revision":3,"draft":{}}""").andExpect { jsonPath("$.revision") { value(4) } }
+    }
+
+    @Test
+    fun `a discard with no draft changes nothing and answers the current revision`() {
+        val publicId = create()
+        save(publicId, saveBody(0)).andExpect { status { isOk() } }
+
+        discard(publicId, "1").andExpect {
+            status { isOk() }
+            jsonPath("$.revision") { value(1) }
+        }
+        // Twice in a row: the second finds no draft either.
+        discard(publicId, "1").andExpect { jsonPath("$.revision") { value(1) } }
+        assertEquals(1L, dsl.fetchValue(TACTICS.REVISION, TACTICS.PUBLIC_ID.eq(publicId)))
+    }
+
+    @Test
+    fun `a discard with an old revision is a conflict, with a draft and without one`() {
+        val publicId = create()
+        draft(publicId, """{"revision":0,"draft":{"title":"x"}}""").andExpect { status { isOk() } }
+
+        discard(publicId, "0").andExpect {
+            problem(409, "revisionConflict")
+            jsonPath("$.currentRevision") { value(1) }
+        }
+        assertFalse(edit(publicId)["draft"].isNull)
+
+        discard(publicId, "1").andExpect { jsonPath("$.revision") { value(2) } }
+        // No draft now, and still the revision is compared.
+        discard(publicId, "1").andExpect {
+            problem(409, "revisionConflict")
+            jsonPath("$.currentRevision") { value(2) }
+        }
+        discard(publicId, "3").andExpect { problem(409, "revisionConflict") }
+        assertEquals(2L, dsl.fetchValue(TACTICS.REVISION, TACTICS.PUBLIC_ID.eq(publicId)))
+    }
+
+    @Test
+    fun `a discard without a readable revision is refused`() {
+        val publicId = create()
+        draft(publicId, """{"revision":0,"draft":{"title":"x"}}""").andExpect { status { isOk() } }
+
+        for (revision in listOf(null, "", "-1", "1.0", "x", "+1", "99999999999999999999")) {
+            discard(publicId, revision).andExpect {
+                problem(400, "tacticRejected")
+                jsonPath("$.errors[0].reason") { value("invalidValue") }
+                jsonPath("$.errors[0].path") { value("/revision") }
+            }
+        }
+        assertFalse(edit(publicId)["draft"].isNull)
+        assertEquals(1L, dsl.fetchValue(TACTICS.REVISION, TACTICS.PUBLIC_ID.eq(publicId)))
+    }
+
+    @Test
+    fun `a discard is the author's - another member gets 404 or 403, a guest 401, a missing tactic 404`() {
+        val publicId = create()
+        draft(publicId, """{"revision":0,"draft":{"title":"x"}}""").andExpect { status { isOk() } }
+
+        discard(publicId, "1", member(other)).andExpect { problem(404, "tacticNotFound") }
+        setVisibility(publicId, Visibility.LINK)
+        discard(publicId, "1", member(other)).andExpect { problem(403, "notAuthor") }
+        mockMvc
+            .delete("/api/v1/tactics/$publicId/draft?revision=1") { with(mockMvc.withCsrf()) }
+            .andExpect { problem(401, SecurityProblems.UNAUTHENTICATED) }
+        mockMvc
+            .delete("/api/v1/tactics/$publicId/draft?revision=1") { with(member(author)) }
+            .andExpect { problem(403, SecurityProblems.CSRF) }
+        discard("AAAAAAAAAAAAAAAAAAAAAA", "0").andExpect { problem(404, "tacticNotFound") }
+        discard("x", "0").andExpect { problem(404, "tacticNotFound") }
+
+        assertFalse(edit(publicId)["draft"].isNull)
+        assertEquals(1L, dsl.fetchValue(TACTICS.REVISION, TACTICS.PUBLIC_ID.eq(publicId)))
+        // The author discards a hidden tactic's draft too.
+        hide(publicId)
+        discard(publicId, "1").andExpect { jsonPath("$.revision") { value(2) } }
+    }
+
     // ---- who may write ----
 
     @Test
@@ -1154,6 +1254,18 @@ class TacticApiTest : TacticDbTest() {
             with(mockMvc.withCsrf())
             contentType = MediaType.APPLICATION_JSON
             content = body
+        }
+
+    /** `DELETE /tactics/{publicId}/draft`, with [revision] as the query parameter (left out when null). */
+    private fun discard(
+        publicId: String,
+        revision: String?,
+        who: RequestPostProcessor = member(author),
+    ): ResultActionsDsl =
+        mockMvc.delete("/api/v1/tactics/$publicId/draft") {
+            with(who)
+            with(mockMvc.withCsrf())
+            if (revision != null) param("revision", revision)
         }
 
     private class Refusal(
