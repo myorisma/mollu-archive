@@ -7030,6 +7030,44 @@ li[data-dnd-dragging] > .drag-handle {
   border-top: 2px dotted var(--line);
 }
 
+/* The detail fold (5.9 "Detail fold"): the toggle at the start of the dotted line. */
+.filter-detail-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.filter-detail-bar > .filter-sep {
+  flex: 1;
+  min-width: var(--space-4);
+  margin: 0;
+}
+
+.filter-detail-toggle {
+  flex: none;
+}
+
+.filter-detail-chevron {
+  display: inline-block;
+  width: 1em;
+  text-align: center;
+}
+
+.filter-detail-count {
+  color: var(--ink-muted);
+  font-weight: 500;
+  white-space: pre;
+}
+
+.filter-detail {
+  margin-top: var(--space-4);
+}
+
+.filter-detail[hidden] {
+  display: none;
+}
+
 /* A box's name over it, xs Bold --ink (5.9). */
 .mini-field,
 .segment-field {

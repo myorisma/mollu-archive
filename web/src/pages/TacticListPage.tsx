@@ -11,6 +11,7 @@ import {
 } from '../api';
 import {
   ClearButton,
+  type DetailFold,
   type FilterChange,
   type FilterData,
   FilterPanel,
@@ -23,6 +24,8 @@ import { errorMessage, hasCode } from '../errorMessages';
 import {
   askedPage,
   clearConditions,
+  detailCount,
+  detailQuery,
   filterQuery,
   hasConditions,
   type ListFilter,
@@ -103,6 +106,8 @@ export function TacticListPage() {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // A move of the panel's: the focus stays where it is, even when the page goes back to 1.
   const fromPanel = useRef(false);
+  // The detailed conditions the fold knows (detailQuery), null before the first draw.
+  const knownDetail = useRef<string | null>(null);
 
   useEffect(() => {
     setDraft(applied);
@@ -130,8 +135,14 @@ export function TacticListPage() {
       if (timer.current) clearTimeout(timer.current);
       timer.current = null;
       fromPanel.current = true;
-      // The first page, as a new history entry: back goes to the conditions before.
-      navigate(address(filterQuery(next)));
+      // The fold reads a move to these details as the panel's own, drawn or not.
+      knownDetail.current = detailQuery(next);
+      // The first page, as a new history entry: back goes to the conditions before. Drawn at once
+      // (flushSync), not in a transition: a back pressed right after would otherwise overtake it,
+      // and the router, back on the address the screen still shows (same key, same POP), would
+      // hand the screen nothing new, leaving the panel's draft and the fold on the move never
+      // drawn.
+      navigate(address(filterQuery(next)), { flushSync: true });
     };
     return {
       later: (next) => {
@@ -200,6 +211,25 @@ export function TacticListPage() {
     }
   }, [page, last, navigate, location.search]);
 
+  // The detail fold (direction.md 5.9 "Detail fold"): closed at first. It opens when a detailed
+  // condition is set and the address's detailed conditions are not the ones the screen knows: the
+  // first load, or a move from outside the panel (back, a link) that brings other ones. The screen
+  // knows the ones last drawn and, from the moment the panel applies a change, the panel's, so its
+  // own moves, a pager link and the page's own replace of a page number leave the fold as it is.
+  // Nothing closes it but its own button.
+  const [detailOpen, setDetailOpen] = useState(false);
+  const detail = useMemo<DetailFold>(
+    () => ({ open: detailOpen, setOpen: setDetailOpen }),
+    [detailOpen],
+  );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs on each new address, by its key
+  useEffect(() => {
+    const now = detailQuery(applied);
+    const before = knownDetail.current;
+    knownDetail.current = now;
+    if (before !== now && detailCount(applied) > 0) setDetailOpen(true);
+  }, [location.key]);
+
   // A pager link (PUSH) takes the focus to the heading and says the page; back and forward and the
   // panel's own moves leave the focus alone.
   const [paged, setPaged] = useState(false);
@@ -247,9 +277,21 @@ export function TacticListPage() {
       )}
       {data.status === 'loaded' &&
         (narrow ? (
-          <FoldedPanel filter={draft} data={data.data} change={change} member={member} />
+          <FoldedPanel
+            filter={draft}
+            data={data.data}
+            change={change}
+            detail={detail}
+            member={member}
+          />
         ) : (
-          <FilterPanel filter={draft} data={data.data} change={change} member={member} />
+          <FilterPanel
+            filter={draft}
+            data={data.data}
+            change={change}
+            detail={detail}
+            member={member}
+          />
         ))}
       <div className="list-bar">
         <p className="list-count" role="status">

@@ -4,6 +4,8 @@ import {
   clearConditions,
   conditionChips,
   conditionCount,
+  detailCount,
+  detailQuery,
   EMPTY_FILTER,
   filterQuery,
   gradeLabel,
@@ -276,5 +278,53 @@ describe('the picked conditions', () => {
     expect(hasConditions(filter({ sort: 'likes' }))).toBe(false);
     // The grade rule alone is something to take back, though no chip shows it.
     expect(hasConditions(filter({ gradeMatch: 'exact' }))).toBe(true);
+  });
+});
+
+describe('the detail fold count (direction.md 5.9 "Detail fold")', () => {
+  it('counts the detailed rows with a value of their own, not the students in them', () => {
+    expect(detailCount(EMPTY_FILTER)).toBe(0);
+    // The first group and the order are no detailed rows.
+    expect(
+      detailCount(filter({ boss: 'binah', content: 'total_assault', liked: true, sort: 'likes' })),
+    ).toBe(0);
+    expect(
+      detailCount(
+        filter({
+          include: [
+            { id: 1, grade: null },
+            { id: 2, grade: 5 },
+          ],
+        }),
+      ),
+    ).toBe(1);
+    expect(detailCount(filter({ exclude: [3, 4] }))).toBe(1);
+    expect(detailCount(filter({ assist: { id: 4, grade: null } }))).toBe(1);
+    expect(detailCount(filter({ gradeMatch: 'atLeast' }))).toBe(1);
+    expect(detailCount(filter({ minParties: 2 }))).toBe(1);
+    expect(detailCount(filter({ minParties: 1, maxParties: 3 }))).toBe(1);
+    expect(
+      detailCount(
+        filter({
+          include: [{ id: 1, grade: null }],
+          exclude: [3],
+          assist: { id: 4, grade: 7 },
+          gradeMatch: 'exact',
+          maxParties: 3,
+        }),
+      ),
+    ).toBe(5);
+  });
+});
+
+describe('the detailed conditions alone (direction.md 5.9 "Detail fold")', () => {
+  it('leave out the page, the order and the first group', () => {
+    const detailed = filter({ include: [{ id: 1, grade: 5 }], gradeMatch: 'exact', maxParties: 3 });
+    expect(detailQuery(detailed)).toBe('include=1%3A5&gradeMatch=exact&maxParties=3');
+    expect(detailQuery({ ...detailed, boss: 'binah', liked: true, sort: 'likes' })).toBe(
+      detailQuery(detailed),
+    );
+    expect(detailQuery(filter({ boss: 'binah' }))).toBe('');
+    expect(detailQuery(filter({ exclude: [3] }))).not.toBe(detailQuery(filter({ exclude: [4] })));
   });
 });

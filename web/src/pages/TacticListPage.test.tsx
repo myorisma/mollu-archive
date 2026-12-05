@@ -26,7 +26,7 @@ const LIKED = 'GET /api/v1/tactics?liked=true';
 
 /** The list at [entry] for [me], with the list answers given. */
 async function open(
-  entry: string,
+  entry: string | string[],
   me: () => Response | Promise<Response>,
   answers: Record<string, () => Response | Promise<Response>> = {},
 ) {
@@ -37,7 +37,11 @@ async function open(
     [PUBLIC]: () => Response.json(listPage([listItem()])),
     ...answers,
   });
-  const router = createMemoryRouter(routes, { initialEntries: [entry] });
+  const entries = typeof entry === 'string' ? [entry] : entry;
+  const router = createMemoryRouter(routes, {
+    initialEntries: entries,
+    initialIndex: entries.length - 1,
+  });
   render(<App router={router} />);
   await act(() => settle());
   return { server, router };
@@ -132,5 +136,212 @@ describe('the liked filter of the list (direction.md 5.9; spec 7)', () => {
     expect(lists(server.requests())).toEqual([LIKED, PUBLIC]);
     expect(within(main()).queryByRole('button', { name: '좋아요한 택틱' })).toBeNull();
     expect(within(main()).getByRole('heading', { level: 2, name: '공개 택틱' })).toBeTruthy();
+  });
+});
+
+describe('the detail fold of the panel (direction.md 5.9 "Detail fold"; spec 14 item 76)', () => {
+  const answers = Object.fromEntries(
+    [
+      'gradeMatch=exact',
+      'minParties=2',
+      'content=total_assault',
+      'content=total_assault&gradeMatch=exact',
+    ].map((query) => [`${PUBLIC}?${query}`, () => Response.json(listPage([listItem()]))]),
+  );
+  const toggle = () => within(main()).getByRole('button', { name: /^상세 조건/ });
+  const rows = () => {
+    const id = toggle().getAttribute('aria-controls');
+    const rows = id ? document.getElementById(id) : null;
+    if (!rows) throw new Error('no rows for the toggle');
+    return rows;
+  };
+
+  it('starts closed, a button with aria-expanded and aria-controls over the detailed rows', async () => {
+    await open('/tactics', notLoggedIn, answers);
+    expect(toggle().tagName).toBe('BUTTON');
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+    expect(toggle().textContent).toBe('▸상세 조건');
+    expect(rows().hidden).toBe(true);
+    // The first group stays open; the student rows are out of sight.
+    expect(within(main()).getByRole('radiogroup', { name: '콘텐츠' })).toBeTruthy();
+    expect(within(main()).queryByRole('button', { name: '포함 학생 고르기' })).toBeNull();
+
+    fireEvent.click(toggle());
+
+    expect(toggle().getAttribute('aria-expanded')).toBe('true');
+    expect(toggle().textContent).toBe('▾상세 조건');
+    expect(rows().hidden).toBe(false);
+    expect(within(rows()).getByRole('button', { name: '포함 학생 고르기' })).toBeTruthy();
+    expect(within(rows()).getByRole('group', { name: '파티 수' })).toBeTruthy();
+  });
+
+  it('opens on its own when the page loads with a detailed condition, and counts the rows', async () => {
+    await open('/tactics?gradeMatch=exact', notLoggedIn, answers);
+    expect(toggle().getAttribute('aria-expanded')).toBe('true');
+    expect(toggle().textContent).toBe('▾상세 조건 · 1개 고름');
+    expect(rows().hidden).toBe(false);
+  });
+
+  it('stays closed for a first-group condition alone', async () => {
+    await open('/tactics?content=total_assault', notLoggedIn, answers);
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+    expect(toggle().textContent).toBe('▸상세 조건');
+  });
+
+  it('never closes on its own; an address from outside the panel opens it again', async () => {
+    const { router } = await open('/tactics?gradeMatch=exact', notLoggedIn, answers);
+    fireEvent.click(toggle());
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+    // Closed with a condition set: the count keeps it in sight.
+    expect(toggle().textContent).toBe('▸상세 조건 · 1개 고름');
+
+    // A change in the panel leaves it closed.
+    fireEvent.click(
+      within(within(main()).getByRole('radiogroup', { name: '콘텐츠' })).getByRole('radio', {
+        name: '총력전',
+      }),
+    );
+    await waitFor(() =>
+      expect(address(router)).toBe('/tactics?content=total_assault&gradeMatch=exact'),
+    );
+    await act(() => settle());
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+
+    // Back, from outside the panel, to the same detailed conditions: still closed.
+    await act(async () => {
+      await router.navigate(-1);
+      await settle();
+    });
+    expect(address(router)).toBe('/tactics?gradeMatch=exact');
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+
+    // A link that brings other detailed conditions: open.
+    await act(async () => {
+      await router.navigate('/tactics?minParties=2');
+      await settle();
+    });
+    expect(toggle().getAttribute('aria-expanded')).toBe('true');
+
+    // A link to a plain address leaves it open.
+    await act(async () => {
+      await router.navigate('/tactics');
+      await settle();
+    });
+    expect(toggle().getAttribute('aria-expanded')).toBe('true');
+    expect(toggle().textContent).toBe('▾상세 조건');
+  });
+
+  it('a link with a detailed condition opens a closed fold', async () => {
+    const { router } = await open('/tactics', notLoggedIn, answers);
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+    await act(async () => {
+      await router.navigate('/tactics?minParties=2');
+      await settle();
+    });
+    expect(toggle().getAttribute('aria-expanded')).toBe('true');
+    expect(toggle().textContent).toBe('▾상세 조건 · 1개 고름');
+  });
+
+  it('stays closed when a pager link keeps the detailed conditions', async () => {
+    const { router } = await open('/tactics?gradeMatch=exact', notLoggedIn, {
+      [`${PUBLIC}?gradeMatch=exact`]: () => Response.json(listPage([listItem()], 1, 25)),
+      [`${PUBLIC}?gradeMatch=exact&page=2`]: () => Response.json(listPage([listItem()], 2, 25)),
+    });
+    fireEvent.click(toggle());
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+
+    fireEvent.click(within(main()).getByRole('link', { name: '2 쪽' }));
+    await waitFor(() => expect(address(router)).toBe('/tactics?gradeMatch=exact&page=2'));
+    await act(() => settle());
+
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+    expect(toggle().textContent).toBe('▸상세 조건 · 1개 고름');
+  });
+
+  it('stays closed when the page replaces a page past the last one', async () => {
+    const { router } = await open('/tactics?gradeMatch=exact', notLoggedIn, {
+      ...answers,
+      [`${PUBLIC}?gradeMatch=exact&page=9`]: () => Response.json(listPage([], 9, 1)),
+    });
+    fireEvent.click(toggle());
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+
+    // A link to page 9 of one page: the page goes to the first page, in place of the entry.
+    await act(async () => {
+      await router.navigate('/tactics?gradeMatch=exact&page=9');
+      await settle();
+    });
+    await waitFor(() => expect(address(router)).toBe('/tactics?gradeMatch=exact'));
+    await act(() => settle());
+
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('opens again when back brings other detailed conditions, though they were set before', async () => {
+    const { router } = await open('/tactics?gradeMatch=exact', notLoggedIn, answers);
+    await act(async () => {
+      await router.navigate('/tactics?minParties=2');
+      await settle();
+    });
+    fireEvent.click(toggle());
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+    await act(async () => {
+      await router.navigate(-1);
+      await settle();
+    });
+    expect(address(router)).toBe('/tactics?gradeMatch=exact');
+    expect(toggle().getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('"조건 모두 지우기" clears the conditions and leaves the fold as it is', async () => {
+    const { router } = await open('/tactics?gradeMatch=exact', notLoggedIn, answers);
+    const clear = () => within(main()).getAllByRole('button', { name: /조건 모두 지우기/ })[0];
+    fireEvent.click(clear());
+    await waitFor(() => expect(address(router)).toBe('/tactics'));
+    await act(() => settle());
+    expect(toggle().getAttribute('aria-expanded')).toBe('true');
+    expect(toggle().textContent).toBe('▾상세 조건');
+
+    // Closed with a condition, cleared: still closed.
+    await act(async () => {
+      await router.navigate('/tactics?minParties=2');
+      await settle();
+    });
+    fireEvent.click(toggle());
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(clear());
+    await waitFor(() => expect(address(router)).toBe('/tactics'));
+    await act(() => settle());
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+    expect(toggle().textContent).toBe('▸상세 조건');
+  });
+
+  it('opens on a back pressed at once after "조건 모두 지우기", before the cleared list is drawn', async () => {
+    // Loaded on the address, as a browser does: back to it later restores the same key and the
+    // same POP, so the router hands the screen nothing new if the cleared address was never drawn.
+    const { router } = await open('/tactics?minParties=2', notLoggedIn, answers);
+    expect(toggle().getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(toggle());
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+
+    // One act: the router takes the cleared address and then goes back before React draws the
+    // cleared address, so the screen never runs an effect for it.
+    await act(async () => {
+      fireEvent.click(within(main()).getAllByRole('button', { name: /조건 모두 지우기/ })[0]);
+      for (let tries = 0; address(router) !== '/tactics' && tries < 50; tries++) {
+        await Promise.resolve();
+      }
+      expect(address(router)).toBe('/tactics');
+      await router.navigate(-1);
+    });
+    await act(() => settle());
+
+    expect(address(router)).toBe('/tactics?minParties=2');
+    expect(toggle().getAttribute('aria-expanded')).toBe('true');
+    expect(toggle().textContent).toBe('▾상세 조건 · 1개 고름');
+    // The panel shows the address again, not the cleared draft of the move never drawn.
+    expect(
+      (within(main()).getByRole('combobox', { name: '파티 수 최소' }) as HTMLSelectElement).value,
+    ).toBe('2');
   });
 });
