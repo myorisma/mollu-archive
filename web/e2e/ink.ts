@@ -63,14 +63,15 @@ async function inkMiddle(
     },
     [shown.toString('base64'), hidden.toString('base64')] as const,
   );
-  if (rows.top < 0) throw new Error('the part drew nothing');
+  if (rows.top < 0) return Number.NaN;
   const scale = rows.scale / clip.height;
   return (rows.top + rows.bottom + 1) / 2 / scale;
 }
 
 /**
  * How far the ink of [text] sits above the ink of [icon], both inside [box], in CSS px. Positive is
- * higher. The text is made transparent and the icon hidden in turn; nothing moves.
+ * higher, NaN when a part drew nothing there. The text is made transparent and the icon hidden in
+ * turn; nothing moves.
  */
 export async function inkAbove(
   page: Page,
@@ -86,4 +87,62 @@ export async function inkAbove(
     element.style.setProperty('visibility', 'hidden', 'important');
   });
   return iconMiddle - textMiddle;
+}
+
+/**
+ * [part]'s box once the page stops moving it: the same box over 500ms of frames. Late answers
+ * (the filter's lists, the pictures) can still push the cards down by a fraction of a pixel.
+ */
+async function settledBox(part: Locator): Promise<{ x: number; y: number }> {
+  let last = await part.boundingBox();
+  let since = Date.now();
+  const deadline = Date.now() + 10_000;
+  while (Date.now() < deadline) {
+    await part.page().waitForTimeout(100);
+    const now = await part.boundingBox();
+    if (!now || !last || now.y !== last.y || now.x !== last.x) {
+      last = now;
+      since = Date.now();
+    } else if (Date.now() - since >= 500) {
+      return now;
+    }
+  }
+  throw new Error('the part kept moving');
+}
+
+/**
+ * Moves [shifted] (a positioned box, by a relative top, so nothing else moves) until [part]'s top
+ * falls on a whole CSS pixel. Ink measured after it no longer depends on the sub-pixel place the
+ * layout gave, which the engines round each in their own way: one place, one answer.
+ */
+export async function onWholePixel(shifted: Locator, part: Locator): Promise<void> {
+  await shifted.evaluate((element) => element.style.removeProperty('top'));
+  const box = await settledBox(part);
+  const fraction = box.y - Math.floor(box.y);
+  await shifted.evaluate((element, by) => {
+    element.style.setProperty('top', `${-by}px`);
+  }, fraction);
+}
+
+/**
+ * [inkAbove] with [icon] first put on a whole pixel by moving [shifted] ([onWholePixel]). If the
+ * page moved the icon while it was measured (a late answer above it), it measures again, up to
+ * three times, so a moving page gives no number at all instead of a wrong one.
+ */
+export async function inkAboveOnWholePixel(
+  page: Page,
+  shifted: Locator,
+  box: Locator,
+  text: Locator,
+  icon: Locator,
+): Promise<number> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await onWholePixel(shifted, icon);
+    const before = await icon.boundingBox();
+    const above = await inkAbove(page, box, text, icon);
+    const after = await icon.boundingBox();
+    const still = before && after && before.y === after.y && after.y === Math.round(after.y);
+    if (still && !Number.isNaN(above)) return above;
+  }
+  throw new Error('the page kept moving the icon while it was measured');
 }

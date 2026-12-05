@@ -467,6 +467,8 @@ val webBuild =
             webDir.file("tsconfig.json"),
             webDir.file("vite.config.ts"),
             webDir.file("playwright.config.ts"),
+            // Run after the build, on its output (direction.md 3.4).
+            webDir.file("check-built-css.mjs"),
         )
         outputs.dir(webDir.dir("dist"))
     }

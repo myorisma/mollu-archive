@@ -9,7 +9,7 @@ afterEach(() => {
 // direction.md 3.4 "Vertical place of digits and Latin capitals".
 describe('number text', () => {
   it('is digits, Latin capitals and signs alone', () => {
-    for (const text of ['90', 'EX', '1', 'T9 T8 T7', '5/10/—/10', '4006+', 'EMPTY']) {
+    for (const text of ['90', 'EX', '1', 'T9 T8 T7', '5/10/—/10', '4006+', 'EMPTY', '12,345,678']) {
       expect(isNumText(text)).toBe(true);
     }
   });

@@ -9,6 +9,7 @@ import {
 } from '../labels';
 import { TacticNames } from '../tactic/names';
 import { BossTypeIcon, LikeHeart, TerrainIcon } from './GameIcons';
+import { NumText } from './NumText';
 import { useFace, usePicture } from './StudentFace';
 import { PartyPreview } from './tactic/PartyPreview';
 import { shownTitle } from './tactic/TacticHead';
@@ -129,7 +130,10 @@ export function MyTacticCard({ item }: { item: TacticCardItem }) {
                 {' '}
                 <span className="ig-score">
                   <span className="ig-score-label">점수</span>{' '}
-                  <span className="ig-score-value num">{score}</span>
+                  {/* Free text: .num only when it is digits, capitals and signs alone (3.4). */}
+                  <span className="ig-score-value">
+                    <NumText text={score} />
+                  </span>
                 </span>
               </>
             )}{' '}

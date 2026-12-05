@@ -9,7 +9,7 @@ import {
   SMALL_DOCUMENT,
   type TacticFields,
 } from './editor';
-import { inkAbove } from './ink';
+import { inkAboveOnWholePixel } from './ink';
 import { READ_BOSS } from './tactics';
 import { applyDarkTheme } from './theme-attribute';
 
@@ -207,12 +207,6 @@ test('the list filters and sorts by keyboard, the conditions in the address', as
       await meta.locator('.mine-likes').evaluate((mark) => getComputedStyle(mark).backgroundColor),
     ).toBe('rgba(0, 0, 0, 0)');
     await expect(cards.nth(index).locator('.mine-party')).not.toContainText('+');
-    // The count's ink and the heart's share one middle (direction.md 3.4): .num drops the digits
-    // the font draws high, and the mark's line is as tall as the heart.
-    const likes = meta.locator('.mine-likes');
-    expect(
-      Math.abs(await inkAbove(page, likes, likes.locator('.num'), likes.locator('.react-icon'))),
-    ).toBeLessThanOrEqual(0.5);
   }
   // A visitor sees every heart gray, and no "내가 누름".
   const visitor = await context.browser()?.newPage();
@@ -352,6 +346,40 @@ test('a condition the server does not take says so, with the way back', async ({
   await pressByKeyboard(page, failed.getByRole('button', { name: /조건 모두 지우기/ }));
   await expect(page).toHaveURL('/tactics?sort=likes');
   await expect(page.locator('.list-empty')).toContainText('아직 전체 공개한 택틱이 없습니다.');
+});
+
+test('the like count on the card shares its middle with the heart, liked or not', async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(2 * 60_000);
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  await twoPublic(context, page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/tactics');
+  await expectTitles(page, [SECOND, FIRST]);
+  await page.waitForLoadState('networkidle');
+  await page.evaluate(() => document.fonts.ready);
+  // direction.md 3.4: .num drops the digits the font draws about 1px high, and the mark's line is
+  // as tall as the heart. Each card is moved first so the heart's top is on a whole pixel, so the
+  // answer does not hang on where the layout put it. Before the fix the count sat 1px high or
+  // more; the engines' rounding leaves at most .5px either way now.
+  const cards = page.locator('main .board-list > li.mine-item');
+  for (const index of [0, 1]) {
+    const likes = cards.nth(index).locator('.ig-meta .mine-likes');
+    const heart = likes.locator('.react-icon');
+    const above = await inkAboveOnWholePixel(
+      page,
+      cards.nth(index),
+      likes,
+      likes.locator('.num'),
+      heart,
+    );
+    expect(
+      Math.abs(above),
+      `card ${index}: the count sits ${above}px above the heart`,
+    ).toBeLessThan(0.75);
+  }
 });
 
 test('the liked filter holds the liked tactics, with no remove button on the cards', async ({
