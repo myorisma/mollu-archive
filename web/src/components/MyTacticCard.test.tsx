@@ -243,6 +243,36 @@ describe('MyTacticCard', () => {
     expect(item.querySelector('.mine-likes')?.textContent).toBe('좋아요 0');
   });
 
+  it('drops the score and the like count to the middle with .num, and nothing else on the card (3.4)', () => {
+    const item = draw({ score: '39528000', likeCount: 128, partyCount: 3 });
+    expect(item.querySelector('.ig-score-value > .num')?.textContent).toBe('39528000');
+    const count = item.querySelector('.mine-likes .num');
+    expect(count?.textContent).toBe('128');
+    // The hidden words stay outside the number.
+    expect(count?.querySelector('.visually-hidden')).toBeNull();
+    // Line 1 shares a baseline with the boss name and "파티": no .num there, nor on the Hangul.
+    expect([...item.querySelectorAll('.num')].map((each) => each.textContent)).toEqual([
+      '39528000',
+      '128',
+    ]);
+  });
+
+  it('gives a written score .num only when it is digits, capitals and signs alone (3.4)', () => {
+    for (const score of ['4006+', '12,345,678']) {
+      draw({ score });
+      expect(document.querySelector('.ig-score-value > .num')?.textContent).toBe(score);
+      cleanup();
+    }
+    // A score with Hangul shares the baseline of "점수": it stays where it is.
+    for (const score of ['약 3천만', '클리어']) {
+      draw({ score });
+      const value = document.querySelector('.ig-score-value');
+      expect(value?.textContent).toBe(score);
+      expect(value?.querySelector('.num')).toBeNull();
+      cleanup();
+    }
+  });
+
   it('puts the like mark right after the terrain when there is no score', () => {
     const item = draw({ score: '  ', likeCount: 7 });
     const meta = item.querySelector('.ig-meta') as HTMLElement;

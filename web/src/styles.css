@@ -385,6 +385,23 @@ input {
 }
 
 /*
+ * Digits and Latin capitals set on their own (direction.md 3.4 "Vertical place of digits and Latin
+ * capitals"): the score, the like counts, EMPTY, the page numbers, the table numbers.
+ * GyeonggiTitle draws them about 0.055em above the middle of its box, where Hangul sits centred,
+ * so they read about 1px high next to an icon or in a box. A relative top moves only the ink:
+ * nothing around it moves. round() keeps the move a whole pixel (1px at 12-24px, 2px at 30px); a
+ * browser without stepped round() (Chromium before 125) drops the line, and the text stays where
+ * it was. No plain em fallback: it would be a duplicate declaration for that short gap.
+ * Not on a digit or Latin word that shares a baseline with Hangul (a count with "개", the
+ * card's party count and difficulty), text mixed with Hangul, inputs or the EX tag badges.
+ */
+.num {
+  position: relative;
+  top: round(0.055em, 1px);
+  font-variant-numeric: tabular-nums;
+}
+
+/*
  * Definition lists as notebook rows (direction.md 5.5, 4.8): the home screen's two lists, my info
  * and the privacy page's cookies. Two columns written straight on the paper, no card: the name
  * (dt) in small muted bold, the value (dd) in the running text's color, a 2px dotted line between
@@ -977,11 +994,15 @@ input {
   min-width: 0;
 }
 
-/* The class lettering over a red (striker) or blue (special) bar. */
+/* The class lettering over a red (striker) or blue (special) bar. The bar is the card row's (below),
+   so the lettering never makes it longer than the cards. */
+.fgroup {
+  --fg-rule: 6px;
+}
+
 .fgroup-head {
   display: grid;
-  gap: var(--space-1);
-  margin: 0;
+  margin: 0 0 calc(var(--space-1) + var(--fg-rule) + var(--space-3));
   padding-inline-start: 6px;
   color: var(--class-striker);
   font-size: var(--size-sm);
@@ -989,21 +1010,11 @@ input {
   line-height: 1.2;
 }
 
-.fgroup-head::after {
-  content: "";
-  height: 6px;
-  margin: 0 4px var(--space-3) 0;
-  border-radius: 3px;
-  background: currentColor;
-  transform: skewX(-10deg);
-}
-
-.fgroup.is-special .fgroup-head {
-  color: var(--class-special);
-}
-
+/* As wide as its slots, never stretched to the lettering: the bar is drawn on it. */
 .fcards {
+  position: relative;
   display: flex;
+  justify-self: start;
   align-items: flex-start;
   gap: var(--space-2);
   margin: 0;
@@ -1011,8 +1022,33 @@ input {
   list-style: none;
 }
 
+/* The bar (direction.md 5.8 "Group head rule length"): it spans the slots, leaning 10° like the
+   cards, and is moved right by the height from the cards' lean center (their middle) up to its own,
+   times tan 10°. So its ends lie on the lines of the first card's left edge and the last card's
+   right edge, for any slot count and card size; an empty slot is a card's size, so it does not
+   move them. */
+.fcards::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: calc(100% + var(--space-3));
+  height: var(--fg-rule);
+  border-radius: calc(var(--fg-rule) / 2);
+  color: var(--class-striker);
+  background: currentColor;
+  transform: translateX(calc((var(--fg-rule) / 2 + var(--space-3) + var(--fc-h) / 2) * tan(10deg)))
+    skewX(-10deg);
+  pointer-events: none;
+}
+
+.fgroup.is-special .fgroup-head,
+.fgroup.is-special .fcards::before {
+  color: var(--class-special);
+}
+
 /* A card's size: 94 by 88, 80% of the first card (direction.md 5.8, 27 "편성 card at 80%"). On a
    phone four fit in a line. */
+.fgroup,
 .fcard,
 .fcard-empty {
   --fc-w: 5.9rem;
@@ -1739,6 +1775,7 @@ input {
     gap: var(--space-4) 0.875rem;
   }
 
+  .fgroup,
   .fcard,
   .fcard-empty {
     --fc-w: clamp(3.75rem, calc((100vw - 6.5rem) / 4), 5.9rem);
@@ -3922,7 +3959,10 @@ a.primary-button:hover {
 }
 
 /* The like: the secondary button's size with a 16px picture, pressed as a picked
-   chip (2px --ink, --mist), the picture then filled. */
+   chip (2px --ink, --mist), the picture then filled. The line is as tall as the heart (16px), so
+   the words and the heart are centred on the same box and the count's ink meets the heart's
+   middle wherever the button lands on the pixel grid (direction.md 3.4); the button keeps its
+   2.75rem height. */
 .react-button {
   display: inline-flex;
   align-items: center;
@@ -3936,7 +3976,7 @@ a.primary-button:hover {
   color: var(--ink);
   font-size: var(--size-xs);
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 16px;
   cursor: pointer;
 }
 
@@ -8049,6 +8089,16 @@ li[data-dnd-dragging] > .drag-handle {
   mask-size: 2rem;
 }
 
+/* The terrain pictures are bottom-heavy (their ink weighs about 0.55 of the height down), so next
+   to the words they read low: the picture is lifted 1px inside its box (direction.md 3.4). The box,
+   the line and the words do not move. Only on the board card's line 3 and in the list filter's
+   terrain segments: the 보스 정보 pick buttons, TerrainName (the read screen head, the editor's boss
+   line) and 미래시 stay as they are until they are measured. Measure again if the pictures change. */
+.ig-meta .ig-terrain .game-icon.terrain-icon,
+.filter .segments .game-icon.terrain-icon {
+  mask-position: center calc(50% - 1px);
+}
+
 .ig-type.is-red {
   color: #ffa08a;
 }
@@ -8126,6 +8176,7 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 /* The card's own size, as on a wide screen: the zoom makes it small. */
+.mine-party .fgroup,
 .mine-party .fcard {
   --fc-w: 5.9rem;
   --fc-h: 5.5rem;
@@ -8151,7 +8202,11 @@ li[data-dnd-dragging] > .drag-handle {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  line-height: 1.25;
+  /* The line as tall as the heart, as on the read screen's like button: the count and the heart
+     share one box, so their middles meet at every sub-pixel place (direction.md 3.4). The padding
+     gives back the row's 1.25 line, so the mark and its rule keep their height. */
+  padding-block: calc((1.25em - 16px) / 2);
+  line-height: 16px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }

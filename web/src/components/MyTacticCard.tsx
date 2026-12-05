@@ -9,6 +9,7 @@ import {
 } from '../labels';
 import { TacticNames } from '../tactic/names';
 import { BossTypeIcon, LikeHeart, TerrainIcon } from './GameIcons';
+import { NumText } from './NumText';
 import { useFace, usePicture } from './StudentFace';
 import { PartyPreview } from './tactic/PartyPreview';
 import { shownTitle } from './tactic/TacticHead';
@@ -129,14 +130,18 @@ export function MyTacticCard({ item }: { item: TacticCardItem }) {
                 {' '}
                 <span className="ig-score">
                   <span className="ig-score-label">점수</span>{' '}
-                  <span className="ig-score-value">{score}</span>
+                  {/* Free text: .num only when it is digits, capitals and signs alone (3.4). */}
+                  <span className="ig-score-value">
+                    <NumText text={score} />
+                  </span>
                 </span>
               </>
             )}{' '}
             <span className={item.liked ? 'mine-likes is-liked' : 'mine-likes'}>
               <LikeHeart />
               {/* Read as "좋아요 128", or "좋아요 128, 내가 누름"; the picture says nothing. */}
-              <span className="visually-hidden">좋아요</span> {item.likeCount}
+              <span className="visually-hidden">좋아요</span>{' '}
+              <span className="num">{item.likeCount}</span>
               {item.liked && <span className="visually-hidden">, 내가 누름</span>}
             </span>
           </p>
