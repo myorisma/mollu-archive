@@ -9153,7 +9153,8 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 /* Under the band: the byline with 수정일, the fork line and the description. Each byline item
-   keeps to one line, so a narrow screen wraps between them. */
+   keeps to one line, so a narrow screen wraps between them; the dot stays with 수정일, so a wrap
+   never leaves it at a line's end. */
 .read-byline {
   margin: var(--space-3) 0 0;
   color: var(--ink-muted);
@@ -9163,7 +9164,7 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 .read-by,
-.read-changed {
+.read-when {
   white-space: nowrap;
 }
 

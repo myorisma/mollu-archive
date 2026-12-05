@@ -686,11 +686,13 @@ test('a 100-letter title is never cut, and the band grows with it', async ({ pag
     expect(box.y + box.height, `inside the band at ${width}px`).toBeLessThanOrEqual(
       band.y + band.height,
     );
-    // The picture formulas follow the band's measured height.
+    // The picture formulas follow the band's measured height, inside its border (the padding
+    // box, which the picture fills).
     const measured = await page
       .locator('header.read-band')
-      .evaluate((element) => element.style.getPropertyValue('--band-h'));
-    expect(Number.parseFloat(measured)).toBeCloseTo(band.height, 0);
+      .evaluate((element) => [element.style.getPropertyValue('--band-h'), element.clientHeight]);
+    expect(measured[0]).toBe(`${measured[1]}px`);
+    expect(Number(measured[1])).toBeLessThan(band.height);
     const widths = await page.evaluate(() => ({
       scroll: document.documentElement.scrollWidth,
       client: document.documentElement.clientWidth,

@@ -126,11 +126,14 @@ export function TacticHead({
         {updatedAt !== undefined && (
           <>
             {' '}
-            <span className="read-dot" aria-hidden="true">
-              ·
-            </span>{' '}
-            <span className="read-changed">
-              수정일 <time dateTime={updatedAt}>{dateText(updatedAt)}</time>
+            {/* One unit with its dot, so a narrow line breaks before the dot, not after it. */}
+            <span className="read-when">
+              <span className="read-dot" aria-hidden="true">
+                ·
+              </span>{' '}
+              <span className="read-changed">
+                수정일 <time dateTime={updatedAt}>{dateText(updatedAt)}</time>
+              </span>
             </span>
           </>
         )}
@@ -153,7 +156,8 @@ function useBandHeight() {
     const element = band.current;
     if (!element || typeof ResizeObserver !== 'function') return;
     const observer = new ResizeObserver(() => {
-      element.style.setProperty('--band-h', `${element.offsetHeight}px`);
+      // The padding box, which .ig-art fills: the band's border is not the picture's.
+      element.style.setProperty('--band-h', `${element.clientHeight}px`);
     });
     observer.observe(element);
     return () => observer.disconnect();
