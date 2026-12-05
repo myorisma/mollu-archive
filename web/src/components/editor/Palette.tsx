@@ -162,7 +162,12 @@ export function Palette({ party, card }: { party: number; card: CardStep | null 
     ) : null;
 
   return (
-    <aside className={off ? 'palette is-off' : 'palette'} aria-labelledby={headingId}>
+    <aside
+      className={off ? 'palette is-off' : 'palette'}
+      aria-labelledby={headingId}
+      // Locked, nothing inside takes the focus: the keyboard's way to scroll it (14 item 79).
+      tabIndex={locked ? 0 : undefined}
+    >
       <h2 id={headingId}>블록 추가</h2>
       {/* Locked inside the scroller, so the palette still scrolls (spec 14 item 79). */}
       <div className="palette-content" inert={locked || undefined}>

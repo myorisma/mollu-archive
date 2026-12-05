@@ -167,7 +167,7 @@ test('a press while locked changes nothing, moves the focus to the notice and sh
 
   // 저장 too.
   await page.getByRole('tab').first().focus();
-  await saveButton(page).click();
+  await saveButton(page).click({ force: true });
   await expect(notice(page)).toBeFocused();
   await expect(titleBox(page)).toHaveValue(SAVED);
   expect(writes).toEqual([]);
@@ -248,7 +248,7 @@ test('an unreadable draft is said, locks the editor, and only 버리기 frees it
   );
   expect(await rowOf(page)).toEqual(['버리기']);
   await expect(notice(page)).toBeFocused();
-  await saveButton(page).click();
+  await saveButton(page).click({ force: true });
   await expect(notice(page).locator('.draft-hint')).toHaveText(
     '임시저장본을 버려야 편집할 수 있습니다. 저장된 내용은 미리보기로 볼 수 있습니다.',
   );
@@ -332,12 +332,15 @@ test('the keyboard goes from the notice to its buttons, and Enter twice publishe
   await expect(notice(page)).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(noticeButton(page, '이어서 편집')).toBeFocused();
-  await page.keyboard.press('Shift+Tab');
-  await expect(notice(page)).toBeFocused();
-  await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await expect(noticeButton(page, '버리기')).toBeFocused();
-  await page.keyboard.press('Shift+Tab');
+  // On from the notice, the keyboard skips the locked content: never into an inert part.
+  for (let step = 0; step < 4; step += 1) {
+    await page.keyboard.press('Tab');
+    const inside = await page.evaluate(() => document.activeElement?.closest('[inert]') != null);
+    expect(inside, 'the focus stays out of the locked content').toBe(false);
+  }
+  await noticeButton(page, '이어서 편집').focus();
 
   // Enter on 이어서 편집, and Enter again: the focus is on the notice, not on 저장.
   await page.keyboard.press('Enter');
@@ -379,7 +382,7 @@ for (const theme of ['light', 'dark'] as const) {
     await page.setViewportSize({ width: 1280, height: 800 });
 
     // The hint after a press on the locked area.
-    await saveButton(page).click();
+    await saveButton(page).click({ force: true });
     await expect(notice(page).locator('.draft-hint')).toHaveText(HINT);
     await look('the locked hint', 'locked-hint');
 
