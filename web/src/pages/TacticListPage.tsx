@@ -25,6 +25,7 @@ import {
   askedPage,
   clearConditions,
   detailCount,
+  detailQuery,
   filterQuery,
   hasConditions,
   type ListFilter,
@@ -202,18 +203,25 @@ export function TacticListPage() {
     }
   }, [page, last, navigate, location.search]);
 
-  // The detail fold (direction.md 5.9 "Detail fold"): closed at first; an address from outside
-  // the panel (the first load, back, a link) with a detailed condition opens it, so a condition is
-  // never hidden on arrival. Nothing closes it but its own button. It comes before the effect
-  // below, which uses up the panel's mark.
+  // The detail fold (direction.md 5.9 "Detail fold"): closed at first; the first load, or an
+  // address from outside the panel (back, a link) that brings other detailed conditions, opens it
+  // when one is set, so a condition is never hidden on arrival. A move that keeps the detailed
+  // conditions (a pager link, the page's own replace of a page number) leaves it as it is. Nothing
+  // closes it but its own button. It comes before the effect below, which uses up the panel's
+  // mark.
   const [detailOpen, setDetailOpen] = useState(false);
   const detail = useMemo<DetailFold>(
     () => ({ open: detailOpen, setOpen: setDetailOpen }),
     [detailOpen],
   );
+  const shownDetail = useRef<string | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs on each new address, by its key
   useEffect(() => {
-    if (!fromPanel.current && detailCount(applied) > 0) setDetailOpen(true);
+    const now = detailQuery(applied);
+    const before = shownDetail.current;
+    shownDetail.current = now;
+    const arrived = before === null || (before !== now && !fromPanel.current);
+    if (arrived && detailCount(applied) > 0) setDetailOpen(true);
   }, [location.key]);
 
   // A pager link (PUSH) takes the focus to the heading and says the page; back and forward and the

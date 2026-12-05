@@ -420,3 +420,19 @@ export function detailCount(filter: ListFilter): number {
     filter.minParties !== null || filter.maxParties !== null,
   ].filter(Boolean).length;
 }
+
+/**
+ * The detailed conditions alone, as the address writes them: two addresses with the same detailed
+ * conditions give the same text, whatever their page, order or first group.
+ */
+export function detailQuery(filter: ListFilter): string {
+  return filterQuery({
+    ...EMPTY_FILTER,
+    include: filter.include,
+    exclude: filter.exclude,
+    assist: filter.assist,
+    gradeMatch: filter.gradeMatch,
+    minParties: filter.minParties,
+    maxParties: filter.maxParties,
+  });
+}

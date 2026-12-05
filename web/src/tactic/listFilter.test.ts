@@ -5,6 +5,7 @@ import {
   conditionChips,
   conditionCount,
   detailCount,
+  detailQuery,
   EMPTY_FILTER,
   filterQuery,
   gradeLabel,
@@ -313,5 +314,17 @@ describe('the detail fold count (direction.md 5.9 "Detail fold")', () => {
         }),
       ),
     ).toBe(5);
+  });
+});
+
+describe('the detailed conditions alone (direction.md 5.9 "Detail fold")', () => {
+  it('leave out the page, the order and the first group', () => {
+    const detailed = filter({ include: [{ id: 1, grade: 5 }], gradeMatch: 'exact', maxParties: 3 });
+    expect(detailQuery(detailed)).toBe('include=1%3A5&gradeMatch=exact&maxParties=3');
+    expect(detailQuery({ ...detailed, boss: 'binah', liked: true, sort: 'likes' })).toBe(
+      detailQuery(detailed),
+    );
+    expect(detailQuery(filter({ boss: 'binah' }))).toBe('');
+    expect(detailQuery(filter({ exclude: [3] }))).not.toBe(detailQuery(filter({ exclude: [4] })));
   });
 });

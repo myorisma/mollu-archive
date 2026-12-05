@@ -203,12 +203,19 @@ describe('the detail fold of the panel (direction.md 5.9 "Detail fold"; spec 14 
     await act(() => settle());
     expect(toggle().getAttribute('aria-expanded')).toBe('false');
 
-    // Back, from outside the panel, to an address with a detailed condition: open.
+    // Back, from outside the panel, to the same detailed conditions: still closed.
     await act(async () => {
       await router.navigate(-1);
       await settle();
     });
     expect(address(router)).toBe('/tactics?gradeMatch=exact');
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+
+    // A link that brings other detailed conditions: open.
+    await act(async () => {
+      await router.navigate('/tactics?minParties=2');
+      await settle();
+    });
     expect(toggle().getAttribute('aria-expanded')).toBe('true');
 
     // A link to a plain address leaves it open.
@@ -229,6 +236,57 @@ describe('the detail fold of the panel (direction.md 5.9 "Detail fold"; spec 14 
     });
     expect(toggle().getAttribute('aria-expanded')).toBe('true');
     expect(toggle().textContent).toBe('▾상세 조건 · 1개 고름');
+  });
+
+  it('stays closed when a pager link keeps the detailed conditions', async () => {
+    const { router } = await open('/tactics?gradeMatch=exact', notLoggedIn, {
+      [`${PUBLIC}?gradeMatch=exact`]: () => Response.json(listPage([listItem()], 1, 25)),
+      [`${PUBLIC}?gradeMatch=exact&page=2`]: () => Response.json(listPage([listItem()], 2, 25)),
+    });
+    fireEvent.click(toggle());
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+
+    fireEvent.click(within(main()).getByRole('link', { name: '2 쪽' }));
+    await waitFor(() => expect(address(router)).toBe('/tactics?gradeMatch=exact&page=2'));
+    await act(() => settle());
+
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+    expect(toggle().textContent).toBe('▸상세 조건 · 1개 고름');
+  });
+
+  it('stays closed when the page replaces a page past the last one', async () => {
+    const { router } = await open('/tactics?gradeMatch=exact', notLoggedIn, {
+      ...answers,
+      [`${PUBLIC}?gradeMatch=exact&page=9`]: () => Response.json(listPage([], 9, 1)),
+    });
+    fireEvent.click(toggle());
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+
+    // A link to page 9 of one page: the page goes to the first page, in place of the entry.
+    await act(async () => {
+      await router.navigate('/tactics?gradeMatch=exact&page=9');
+      await settle();
+    });
+    await waitFor(() => expect(address(router)).toBe('/tactics?gradeMatch=exact'));
+    await act(() => settle());
+
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('opens again when back brings other detailed conditions, though they were set before', async () => {
+    const { router } = await open('/tactics?gradeMatch=exact', notLoggedIn, answers);
+    await act(async () => {
+      await router.navigate('/tactics?minParties=2');
+      await settle();
+    });
+    fireEvent.click(toggle());
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+    await act(async () => {
+      await router.navigate(-1);
+      await settle();
+    });
+    expect(address(router)).toBe('/tactics?gradeMatch=exact');
+    expect(toggle().getAttribute('aria-expanded')).toBe('true');
   });
 
   it('"조건 모두 지우기" clears the conditions and leaves the fold as it is', async () => {
