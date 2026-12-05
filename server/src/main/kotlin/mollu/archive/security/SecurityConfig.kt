@@ -112,6 +112,8 @@ class SecurityConfig {
                 authorize(HttpMethod.POST, "/api/v1/tactics", hasRole(MEMBER))
                 authorize(HttpMethod.PUT, "/api/v1/tactics/*", hasRole(MEMBER))
                 authorize(HttpMethod.PUT, "/api/v1/tactics/*/draft", hasRole(MEMBER))
+                // The editor's 버리기 clears the draft (spec 8, 2026-12-06).
+                authorize(HttpMethod.DELETE, "/api/v1/tactics/*/draft", hasRole(MEMBER))
                 // The author changes who may read it (plan step 11, section 3).
                 authorize(HttpMethod.PATCH, "/api/v1/tactics/*/visibility", hasRole(MEMBER))
                 authorize(HttpMethod.DELETE, "/api/v1/tactics/*", hasRole(MEMBER))
