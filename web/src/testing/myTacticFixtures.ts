@@ -38,6 +38,8 @@ export function myTacticItem(changes: Partial<MyTacticItem> = {}): MyTacticItem 
       { id: 10002, name: '학생10002', imageUrl: null, attackType: 'pierce' },
       { id: 20001, name: '학생20001', imageUrl: null, attackType: 'mystic' },
     ],
+    likeCount: 0,
+    liked: false,
     ...changes,
   };
 }
