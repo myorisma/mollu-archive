@@ -48,7 +48,7 @@ const NARROW = '(width < 48rem)';
 const byName = (a: Student, b: Student) => a.name.localeCompare(b.name, 'ko') || a.id - b.id;
 
 function documentTitle(page: number): string {
-  return page === 1 ? `택틱 목록 · ${SITE}` : `택틱 목록 ${page}쪽 · ${SITE}`;
+  return page === 1 ? `택틱 목록 · ${SITE}` : `택틱 목록 ${page}페이지 · ${SITE}`;
 }
 
 function address(query: string): string {
@@ -272,7 +272,7 @@ export function TacticListPage() {
       {data.status === 'loading' && <p role="status">조건을 불러오는 중입니다.</p>}
       {data.status === 'failed' && (
         <p role="alert" className="error">
-          {errorMessage(data.error, '조건을 고를 목록을 불러오지 못했습니다.')}
+          {errorMessage(data.error, '조건 목록을 불러오지 못했습니다.')}
         </p>
       )}
       {data.status === 'loaded' &&
@@ -327,7 +327,7 @@ export function TacticListPage() {
                 onClick={() => change.now(clearConditions(draft))}
               >
                 <span aria-hidden="true">×</span>
-                조건 모두 지우기
+                조건 초기화
               </button>
             </p>
           )}
@@ -339,13 +339,14 @@ export function TacticListPage() {
             {onlyLiked(applied) ? (
               <>
                 <p className="list-empty-title">아직 좋아요한 택틱이 없습니다.</p>
-                <p className="list-empty-hint">읽기 화면의 "좋아요"를 누르면 여기에 모입니다.</p>
+                <p className="list-empty-hint">택틱 페이지의 "좋아요"를 누르면 여기에 모입니다.</p>
               </>
             ) : hasConditions(applied) ? (
               <>
                 <p className="list-empty-title">조건에 맞는 택틱이 없습니다.</p>
                 <p className="list-empty-hint">
-                  조건을 줄이거나 지워 보세요. 등급 조건을 걸면 성급을 적지 않은 택틱은 빠집니다.
+                  조건을 줄이거나 초기화해 보세요. 등급 조건을 걸면 성급을 입력하지 않은 택틱은
+                  빠집니다.
                 </p>
                 <p>
                   <ClearButton filter={draft} change={change} />
@@ -381,7 +382,9 @@ export function TacticListPage() {
         ))}
       {/* Says which page came after a pager move; always here, so a screen reader hears it. */}
       <p className="visually-hidden" aria-live="polite">
-        {paged && list && list.totalPages > 1 ? `${list.totalPages}쪽 가운데 ${page}쪽입니다.` : ''}
+        {paged && list && list.totalPages > 1
+          ? `${list.totalPages}페이지 가운데 ${page}페이지입니다.`
+          : ''}
       </p>
     </div>
   );

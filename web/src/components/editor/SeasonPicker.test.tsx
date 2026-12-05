@@ -59,15 +59,15 @@ const picked = () => screen.getByRole('status').textContent;
 const key = (name: string) => fireEvent.keyDown(box(), { key: name });
 
 describe('SeasonPicker (direction.md 27)', () => {
-  it('shows "고르지 않음" closed, and the list with it first', () => {
+  it('shows "선택 안 함" closed, and the list with it first', () => {
     render(<Picker />);
-    expect(box().textContent).toBe('고르지 않음');
+    expect(box().textContent).toBe('선택 안 함');
     expect(box().getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(box());
     expect(box().getAttribute('aria-expanded')).toBe('true');
     const options = screen.getAllByRole('option');
     expect(options.map((each) => each.textContent)).toEqual([
-      '고르지 않음',
+      '선택 안 함',
       'S83 비나 일본 S86 · 2026.06.30 ~ 07.07',
       'S64 비나 일본 S67 · 2024.12.31 ~ 2025.01.07',
       'S39 비나 (맞지 않음) 2023.05.01 ~ 05.08',
@@ -105,7 +105,7 @@ describe('SeasonPicker (direction.md 27)', () => {
     expect(picked()).toBe('64');
     key('Home');
     expect(box().getAttribute('aria-activedescendant')).toBe(
-      screen.getByRole('option', { name: '고르지 않음' }).id,
+      screen.getByRole('option', { name: '선택 안 함' }).id,
     );
     key('End');
     key('Escape');

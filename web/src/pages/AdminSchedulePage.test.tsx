@@ -106,14 +106,14 @@ describe('AdminSchedulePage', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: '확정 일정' })).toBeTruthy();
     expect(await screen.findByText('저장한 일정이 없습니다.')).toBeTruthy();
-    expect(await screen.findByText('기록 첫날 2026-03-10')).toBeTruthy();
+    expect(await screen.findByText('기록 시작일 2026-03-10')).toBeTruthy();
     const rows = screen
       .getAllByRole('listitem')
       .filter((item) => item.className === 'baseline-row');
     expect(rows).toHaveLength(3);
-    expect(rows[0].textContent).toContain('기록 첫날 2026-03-10 · 메운 일본 항목 0개');
-    expect(rows[1].textContent).toContain('지금 2026-02-01 · 메운 일본 항목 2개');
-    expect(rows[2].textContent).toContain('메운 항목이 없어 기록 첫날을 씁니다');
+    expect(rows[0].textContent).toContain('기록 시작일 2026-03-10 · 채운 일본 항목 0개');
+    expect(rows[1].textContent).toContain('지금 2026-02-01 · 채운 일본 항목 2개');
+    expect(rows[2].textContent).toContain('채운 항목이 없어 기록 시작일을 씁니다');
   });
 
   it('saves only the draft the preview showed, as the text it is', async () => {
@@ -138,12 +138,12 @@ describe('AdminSchedulePage', () => {
     render(<App />);
     await screen.findByRole('heading', { level: 1, name: '확정 일정' });
 
-    expect(isOff(button('미리 보기'))).toBe(true);
+    expect(isOff(button('미리보기'))).toBe(true);
     fireEvent.change(draftField(), { target: { value: DRAFT } });
     expect(isOff(button('저장'))).toBe(true);
-    fireEvent.click(button('미리 보기'));
+    fireEvent.click(button('미리보기'));
 
-    const table = await screen.findByRole('table', { name: /미리 보기/ });
+    const table = await screen.findByRole('table', { name: /미리보기/ });
     const cells = within(table)
       .getAllByRole('row')
       .slice(1)
@@ -163,7 +163,7 @@ describe('AdminSchedulePage', () => {
     fireEvent.change(draftField(), { target: { value: `${DRAFT} ` } });
     expect(isOff(button('저장'))).toBe(true);
     fireEvent.change(draftField(), { target: { value: DRAFT } });
-    fireEvent.click(button('미리 보기'));
+    fireEvent.click(button('미리보기'));
     await waitFor(() => expect(isOff(button('저장'))).toBe(false));
 
     fireEvent.click(button('저장'));
@@ -197,10 +197,12 @@ describe('AdminSchedulePage', () => {
     render(<App />);
     await screen.findByRole('heading', { level: 1, name: '확정 일정' });
     fireEvent.change(draftField(), { target: { value: DRAFT } });
-    fireEvent.click(button('미리 보기'));
+    fireEvent.click(button('미리보기'));
 
     const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toContain('미리 보지 못했습니다. 초안에 고칠 곳이 있습니다.');
+    expect(alert.textContent).toContain(
+      '미리보기를 불러오지 못했습니다. 초안에 수정할 곳이 있습니다.',
+    );
     expect(
       within(alert)
         .getAllByRole('listitem')
@@ -227,11 +229,11 @@ describe('AdminSchedulePage', () => {
     render(<App />);
 
     fireEvent.click(await screen.findByRole('button', { name: '이 공지 삭제' }));
-    const dialog = screen.getByRole('dialog', { name: '이 공지의 일정을 지울까요?' });
-    expect(dialog.textContent).toContain('항목 2개가 지워지고 되돌릴 수 없습니다');
-    fireEvent.click(within(dialog).getByRole('button', { name: '지우기' }));
+    const dialog = screen.getByRole('dialog', { name: '이 공지의 일정을 삭제할까요?' });
+    expect(dialog.textContent).toContain('항목 2개가 삭제되고 되돌릴 수 없습니다');
+    fireEvent.click(within(dialog).getByRole('button', { name: '삭제' }));
 
-    expect(await screen.findByText('공지 2026-01-01의 항목 2개를 지웠습니다.')).toBeTruthy();
+    expect(await screen.findByText('공지 2026-01-01의 항목 2개를 삭제했습니다.')).toBeTruthy();
     expect(await screen.findByText('저장한 일정이 없습니다.')).toBeTruthy();
     expect(server.requests()).toContain(
       `DELETE /api/v1/admin/schedule?${new URLSearchParams({ sourceUrl: URL_1 })}`,
@@ -243,7 +245,7 @@ describe('AdminSchedulePage', () => {
       'PUT /api/v1/admin/schedule/baselines': () => Response.json(BASELINES),
     });
     render(<App />);
-    await screen.findByText('기록 첫날 2026-03-10');
+    await screen.findByText('기록 시작일 2026-03-10');
 
     const field = screen.getByLabelText('종합전술시험') as HTMLInputElement;
     fireEvent.change(field, { target: { value: '2026-01-05' } });
@@ -290,7 +292,7 @@ describe('AdminSchedulePage', () => {
       },
     });
     render(<App />);
-    await screen.findByText('기록 첫날 2026-03-10');
+    await screen.findByText('기록 시작일 2026-03-10');
 
     const timeAttack = screen.getByLabelText('종합전술시험') as HTMLInputElement;
     fireEvent.change(timeAttack, { target: { value: '2026-01-05' } });
@@ -320,12 +322,12 @@ describe('AdminSchedulePage', () => {
         ),
     });
     render(<App />);
-    await screen.findByText('기록 첫날 2026-03-10');
+    await screen.findByText('기록 시작일 2026-03-10');
     fireEvent.change(screen.getByLabelText('종합전술시험'), { target: { value: '2026-03-11' } });
     fireEvent.click(button('종합전술시험 기준일 저장'));
 
     expect((await screen.findByRole('alert')).textContent).toBe(
-      '기록 첫날보다 이른 날이어야 합니다.',
+      '기록 시작일보다 이른 날이어야 합니다.',
     );
   });
 

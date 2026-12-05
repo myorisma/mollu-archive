@@ -8,7 +8,7 @@ import { blockPlace, type Dragged, type DragPreview } from './drop';
 
 /** What the drag handle's description says. */
 export const DRAG_INSTRUCTIONS =
-  'Space를 눌러 들고 위·아래 화살표로 옮깁니다. Space를 다시 눌러 놓고, Esc를 누르면 그만둡니다.';
+  'Space를 눌러 들고 위·아래 화살표로 옮깁니다. Space를 다시 눌러 놓고, Esc를 누르면 취소합니다.';
 
 /** A card's or a divider's words: "6.5 카드", "시점 없는 카드", "2페이즈 구분선". */
 export function stepWord(step: Step): string {
@@ -58,7 +58,7 @@ export function cardInBrackets(steps: readonly Step[], stepId: string): string {
 
 /** The drag handle's name: "6.5 카드 끌기, 1번째". The place keeps two names apart. */
 export function handleName(step: Step, at: number): string {
-  return `${stepWord(step)} 끌기, ${at + 1}번째`;
+  return `${stepWord(step)} 드래그, ${at + 1}번째`;
 }
 
 /** A block by the names the cards draw: "호시노 EX 스킬 블록". */
@@ -134,9 +134,9 @@ export function canceledText(
     const place = blockPlace(steps, dragged.blockId);
     if (!block || !place) return undefined;
     const card = cardCalled(steps, place.stepId);
-    return `끌기를 그만두었습니다. ${blockCalled(block, names)}은 그대로 ${card}의 ${place.index + 1}번째입니다.`;
+    return `드래그를 취소했습니다. ${blockCalled(block, names)}은 그대로 ${card}의 ${place.index + 1}번째입니다.`;
   }
   const at = steps.findIndex((step) => step.id === dragged.stepId);
   const step = steps[at];
-  return step ? `끌기를 그만두었습니다. ${asTopic(step)} 그대로 ${at + 1}번째입니다.` : undefined;
+  return step ? `드래그를 취소했습니다. ${asTopic(step)} 그대로 ${at + 1}번째입니다.` : undefined;
 }

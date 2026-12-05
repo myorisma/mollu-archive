@@ -168,7 +168,7 @@ export function StepsEditor({
     );
     onChoose(id);
     onChooseBlock(null);
-    announce(kind === 'card' ? '카드를 더했습니다.' : '구분선을 더했습니다.');
+    announce(kind === 'card' ? '카드를 추가했습니다.' : '구분선을 추가했습니다.');
     focusLater(stepFocus(id));
   }
 
@@ -197,7 +197,7 @@ export function StepsEditor({
       edit((now) => removeStep(now, party, step.id));
       onChoose(null);
       onChooseBlock(null);
-      announce(`${objectOf(what)} 지웠습니다.`);
+      announce(`${objectOf(what)} 삭제했습니다.`);
       focusLater(next ? stepFocus(next.id) : ADD_CARD);
     },
     open: (stepId) => onChoose(stepId),
@@ -216,7 +216,7 @@ export function StepsEditor({
   return (
     <>
       {steps.length === 0 ? (
-        <p className="party-empty">카드가 없습니다. 아래에서 카드를 더하세요.</p>
+        <p className="party-empty">카드가 없습니다. 아래에서 카드를 추가하세요.</p>
       ) : (
         <DragDropProvider plugins={plugins} {...handlers}>
           <ol
@@ -264,7 +264,7 @@ export function StepsEditor({
           aria-describedby={hintId}
           onClick={() => add('card')}
         >
-          + 카드 더하기
+          + 카드 추가
         </button>
         <button
           type="button"
@@ -273,7 +273,7 @@ export function StepsEditor({
           aria-describedby={hintId}
           onClick={() => add('divider')}
         >
-          + 구분선 더하기
+          + 구분선 추가
         </button>
         <span id={hintId} className="choice-why">
           {full
@@ -356,7 +356,7 @@ const StepItem = memo(function StepItem({
         className="drag-handle"
         data-focus={handleFocus(step.id)}
         aria-label={handleName(step, at)}
-        aria-roledescription="끌기 손잡이"
+        aria-roledescription="드래그 핸들"
       >
         <Dots />
       </button>
@@ -559,7 +559,7 @@ function ChosenCard({
     const next = step.blocks[at + 1] ?? step.blocks[at - 1];
     edit((now) => removeBlock(now, party, step.id, block.id));
     onChooseBlock(null);
-    announce(`${blockWords(block, names)} 블록을 지웠습니다.`);
+    announce(`${blockWords(block, names)} 블록을 삭제했습니다.`);
     focusLater(next ? blockFocus(next.id) : stepFocus(step.id));
   }
 
@@ -573,7 +573,7 @@ function ChosenCard({
       {drag.handle}
       <TimingButton step={step} pressed onPress={onChoose} focusKey={stepFocus(step.id)} />
       {step.blocks.length === 0 ? (
-        <p className="card-hint">아직 블록이 없습니다. 왼쪽 팔레트에서 넣습니다.</p>
+        <p className="card-hint">아직 블록이 없습니다. 왼쪽 팔레트에서 추가합니다.</p>
       ) : (
         <BlockList
           blocks={step.blocks}
@@ -607,8 +607,8 @@ function ChosenCard({
         />
         {block ? (
           // biome-ignore lint/a11y/useSemanticElements: a group of tools, not a form's fieldset
-          <div className="block-tools" role="group" aria-label="고른 블록 도구">
-            <span className="which">고른 블록: {blockWords(block, names)}</span>
+          <div className="block-tools" role="group" aria-label="선택한 블록 도구">
+            <span className="which">선택한 블록: {blockWords(block, names)}</span>
             <BlockMoves
               party={party}
               steps={content.document.parties[party]?.steps ?? NO_STEPS}
@@ -631,17 +631,17 @@ function ChosenCard({
                 className="tool-button"
                 onClick={() => setTool({ kind: 'label' })}
               >
-                글 고치기
+                내용 수정
               </button>
             )}
             <button type="button" className="tool-button danger" onClick={removeChosen}>
-              <span aria-hidden="true">×</span> 블록 지우기
+              <span aria-hidden="true">×</span> 블록 삭제
             </button>
           </div>
         ) : (
           <p className="card-hint">
-            블록을 누르면 옮기기·대상·지우기 도구가 이 자리에 나옵니다. 블록은 왼쪽 팔레트로
-            넣습니다.
+            블록을 누르면 옮기기·대상·삭제 도구가 이 자리에 나옵니다. 블록은 왼쪽 팔레트에서
+            추가합니다.
           </p>
         )}
         <div className="field memo-edit">
@@ -654,7 +654,7 @@ function ChosenCard({
           />
         </div>
         {copyWarning && <CopyWarning />}
-        <StepToolRow id={step.id} tools={tools} removeLabel="카드 지우기" onRemove={onRemove} />
+        <StepToolRow id={step.id} tools={tools} removeLabel="카드 삭제" onRemove={onRemove} />
       </div>
       {tool?.kind === 'target' && skill && (
         <TargetPicker
@@ -670,8 +670,8 @@ function ChosenCard({
       )}
       {tool?.kind === 'label' && block?.type === 'custom' && (
         <TextDialog
-          title="직접 입력 블록 글"
-          label="블록 글"
+          title="직접 입력 블록 내용"
+          label="블록 내용"
           initial={block.label}
           limit={TACTIC_LIMITS.LABEL}
           allowEmpty={false}
@@ -818,7 +818,7 @@ function DividerItem({
               }
             />
           </div>
-          <StepToolRow id={step.id} tools={tools} removeLabel="구분선 지우기" onRemove={onRemove} />
+          <StepToolRow id={step.id} tools={tools} removeLabel="구분선 삭제" onRemove={onRemove} />
         </div>
       )}
     </li>

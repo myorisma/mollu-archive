@@ -18,21 +18,21 @@ export const DUNGEON_LABELS: Record<TimeAttackEntry['dungeonType'], string> = {
 export const REASON_MESSAGES: Record<ScheduleReason, string> = {
   malformedJson: 'JSON으로 읽을 수 없습니다. 괄호와 쉼표를 확인해 주세요.',
   tooLarge: '초안이 너무 큽니다.',
-  unknownProperty: '모르는 칸입니다.',
-  duplicateProperty: '같은 칸이 두 번 있습니다.',
+  unknownProperty: '알 수 없는 항목입니다.',
+  duplicateProperty: '같은 항목이 두 번 있습니다.',
   invalidValue: '값의 형식이 맞지 않거나 빠졌습니다.',
-  unknownKind: '모르는 종류(kind)입니다.',
+  unknownKind: '알 수 없는 종류(kind)입니다.',
   invalidSourceUrl: '공지 주소가 그 지역의 공식 공지 주소로 시작하지 않습니다.',
-  invalidDate: '날짜는 YYYY-MM-DD 형식의 있는 날이어야 합니다.',
+  invalidDate: '날짜는 YYYY-MM-DD 형식의 실제 날짜여야 합니다.',
   noEntries: '항목이 하나도 없습니다.',
   tooMany: '개수가 너무 많습니다.',
   kindNotForRegion: '일본 공지에서는 메인 스토리, 종합전술시험, 제약해제결전, 픽업만 옮깁니다.',
   invalidTime: '시각은 +09:00이 붙은 한국 시각(예: 2026-01-02T15:00+09:00)이어야 합니다.',
-  endNotAfterStart: '끝이 시작보다 늦어야 합니다.',
-  endRequired: '이 종류는 끝 시각이 있어야 합니다.',
+  endNotAfterStart: '종료 시각이 시작 시각보다 늦어야 합니다.',
+  endRequired: '이 종류는 종료 시각이 있어야 합니다.',
   numberOutOfRange: '숫자가 범위를 벗어났습니다.',
   duplicateId: '같은 값이 두 번 있습니다.',
-  invalidText: '이름은 앞뒤 공백 없이 1~40자로 적어 주세요.',
+  invalidText: '이름은 앞뒤 공백 없이 1~40자로 입력해 주세요.',
   unknownStudent: '없는 학생입니다.',
   unknownBoss: '없는 보스입니다.',
   contentNotForBoss: '이 보스에는 그 콘텐츠가 없습니다.',
@@ -41,8 +41,8 @@ export const REASON_MESSAGES: Record<ScheduleReason, string> = {
   detailsMismatch: '기록에 있는 같은 번호와 종류·지형·장갑이 다릅니다.',
   noEventToBind: '같은 시각에 시작하는 이벤트 항목이 꼭 하나 있어야 합니다.',
   noRecords: '아직 일본 기록이 없어 기준일을 정할 수 없습니다.',
-  notBeforeFirstRecordedDay: '기록 첫날보다 이른 날이어야 합니다.',
-  noBackfilledEntries: '이 날부터 기록 첫날 사이에 메운 일본 항목이 없습니다.',
+  notBeforeFirstRecordedDay: '기록 시작일보다 이른 날이어야 합니다.',
+  noBackfilledEntries: '이 날부터 기록 시작일 사이에 채운 일본 항목이 없습니다.',
 };
 
 /** The refused fields that came with a 400 (`errors`, the same shape as a tactic's). */
@@ -96,7 +96,7 @@ export function timeText(time: string): string {
 /** The period of an entry: "시작 ~ 끝", "점검 후" first when it starts after the maintenance. */
 export function periodText(entry: ScheduleEntry): string {
   const start = `${entry.afterMaintenance ? '점검 후 ' : ''}${timeText(entry.startsAt)}`;
-  return entry.endsAt ? `${start} ~ ${timeText(entry.endsAt)}` : `${start} ~ (끝 없음)`;
+  return entry.endsAt ? `${start} ~ ${timeText(entry.endsAt)}` : `${start} ~ (종료 없음)`;
 }
 
 function studentName(names: ScheduleNames, id: number): string {
@@ -167,5 +167,5 @@ export function entryText(entry: ScheduleEntry, names: ScheduleNames): string {
 
 /** The region of a notice, as its tag says it. */
 export function regionText(region: 'kr' | 'jp'): string {
-  return region === 'kr' ? '한국 공지 · 확정' : '일본 공지 · 예상의 바탕';
+  return region === 'kr' ? '한국 공지 · 확정' : '일본 공지 · 예상 기준';
 }

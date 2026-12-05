@@ -131,7 +131,7 @@ function ForecastGroupsView({ forecast, year }: { forecast: Forecast; year: numb
       {groups.undated.length > 0 && (
         <section className="future-group" aria-labelledby="future-undated">
           <h2 id="future-undated" className="future-group-title">
-            날짜 예상 전
+            날짜 미정
           </h2>
           <p className="future-note">{UNDATED_NOTE}</p>
           <ul className="future-list">

@@ -250,7 +250,7 @@ function VideoPlayer({
           재생 창은 YouTube가 띄웁니다. 누르기 전에는 YouTube로 아무것도 보내지 않습니다.
         </p>
         <button type="button" className="tool-button" onClick={onClose}>
-          <span aria-hidden="true">×</span> 재생 창 닫기
+          <span aria-hidden="true">×</span> 영상 닫기
         </button>
       </div>
     </div>

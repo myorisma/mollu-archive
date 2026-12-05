@@ -309,7 +309,7 @@ function LoginStep({
     <>
       {hint && <p className="login-hint">{hint}</p>}
       <p className="login-lead">
-        쓰던 계정으로 로그인하세요. 처음이면 표시 이름과 약관 동의를 거쳐 가입돼요.
+        쓰던 계정으로 로그인하세요. 처음이면 닉네임과 약관 동의를 거쳐 가입돼요.
       </p>
       {line && (
         <p role="alert" className="login-failure">
@@ -420,7 +420,7 @@ function SignupStep({
     return (
       <>
         <p role="alert" className="login-failure">
-          이 화면의 약관과 서버의 약관 판이 달라요. 화면을 새로 고친 뒤 다시 시도해 주세요.
+          이 화면의 약관과 서버의 약관 버전이 달라요. 화면을 새로 고친 뒤 다시 시도해 주세요.
         </p>
         <p className="dialog-actions">
           <button
@@ -441,7 +441,7 @@ function SignupStep({
     <form className="login-form" onSubmit={onSubmit}>
       {signup ? (
         <p className="login-lead">
-          {provider ? `${provider} 계정으로 처음 오셨어요. ` : ''}표시 이름을 정하고 약관에 동의하면
+          {provider ? `${provider} 계정으로 처음 오셨어요. ` : ''}닉네임을 정하고 약관에 동의하면
           가입돼요.
         </p>
       ) : (
@@ -457,7 +457,7 @@ function SignupStep({
       )}
       {signup && (
         <DisplayNameField
-          label="표시 이름"
+          label="닉네임"
           value={name}
           onChange={setName}
           readOnly={sending}
@@ -478,7 +478,7 @@ function SignupStep({
       )}
       <p id={hintId} className="hint">
         {signup
-          ? '표시 이름을 적고 두 항목에 체크하면 가입할 수 있어요.'
+          ? '닉네임을 입력하고 두 항목에 체크하면 가입할 수 있어요.'
           : '동의에 체크하면 로그인할 수 있어요.'}
       </p>
       <p className="dialog-actions">
@@ -586,7 +586,7 @@ function TermsAgreement({
         </span>
       </Check>
       <p id={newTabHint} className="hint">
-        두 글은 새 탭에서 열려요.
+        두 문서는 새 탭에서 열려요.
       </p>
     </div>
   );

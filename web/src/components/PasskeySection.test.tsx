@@ -90,8 +90,8 @@ describe('PasskeySection (내 정보)', () => {
     await openMe();
 
     const rows = within(section()).getAllByRole('listitem');
-    expect(rows.map((row) => row.textContent)).toEqual(['휴대폰2026년 12월 1일 등록지우기']);
-    expect(within(rows[0]).getByRole('button', { name: '지우기: 휴대폰' })).toBeTruthy();
+    expect(rows.map((row) => row.textContent)).toEqual(['휴대폰2026년 12월 1일 등록삭제']);
+    expect(within(rows[0]).getByRole('button', { name: '삭제: 휴대폰' })).toBeTruthy();
   });
 
   it('draws no list with no passkey', async () => {
@@ -107,14 +107,16 @@ describe('PasskeySection (내 정보)', () => {
       [`DELETE /api/v1/me/passkeys/${KEY.id}`]: () => new Response(null, { status: 204 }),
     });
 
-    fireEvent.click(within(section()).getByRole('button', { name: '지우기: 휴대폰' }));
-    const confirm = screen.getByRole('dialog', { name: '패스키 지우기' });
-    expect(confirm.textContent).toContain('휴대폰: 지우면 이 패스키로는 더 로그인할 수 없습니다.');
-    fireEvent.click(within(confirm).getByRole('button', { name: '지우기' }));
+    fireEvent.click(within(section()).getByRole('button', { name: '삭제: 휴대폰' }));
+    const confirm = screen.getByRole('dialog', { name: '패스키 삭제' });
+    expect(confirm.textContent).toContain(
+      '휴대폰: 삭제하면 이 패스키로는 더 로그인할 수 없습니다.',
+    );
+    fireEvent.click(within(confirm).getByRole('button', { name: '삭제' }));
     await act(() => settle());
 
     expect(server.requests()).toContain(`DELETE /api/v1/me/passkeys/${KEY.id}`);
-    expect(within(section()).getByRole('status').textContent).toBe('패스키를 지웠습니다.');
+    expect(within(section()).getByRole('status').textContent).toBe('패스키를 삭제했습니다.');
     expect(within(section()).queryByRole('list')).toBeNull();
   });
 
@@ -123,16 +125,16 @@ describe('PasskeySection (내 정보)', () => {
       [`DELETE /api/v1/me/passkeys/${KEY.id}`]: () => problem(404, 'passkeyNotFound'),
     });
 
-    fireEvent.click(within(section()).getByRole('button', { name: '지우기: 휴대폰' }));
+    fireEvent.click(within(section()).getByRole('button', { name: '삭제: 휴대폰' }));
     fireEvent.click(
-      within(screen.getByRole('dialog', { name: '패스키 지우기' })).getByRole('button', {
-        name: '지우기',
+      within(screen.getByRole('dialog', { name: '패스키 삭제' })).getByRole('button', {
+        name: '삭제',
       }),
     );
     await act(() => settle());
 
     expect(within(section()).getByRole('alert').textContent).toBe(
-      '패스키를 지우지 못했습니다. 이미 지운 패스키입니다.',
+      '패스키를 삭제하지 못했습니다. 이미 삭제한 패스키입니다.',
     );
   });
 

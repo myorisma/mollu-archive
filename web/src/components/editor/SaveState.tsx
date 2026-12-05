@@ -5,13 +5,13 @@ import { clockText } from '../../tactic/format';
 function failureText(draft: DraftState): string | null {
   switch (draft.kind) {
     case 'rejected':
-      return draft.tooLarge ? '임시저장하지 못했습니다(너무 큼)' : '임시저장하지 못했습니다';
+      return draft.tooLarge ? '임시저장하지 못했습니다(용량 초과)' : '임시저장하지 못했습니다';
     case 'retrying':
       return `임시저장하지 못했습니다. ${draft.seconds}초 뒤 다시 합니다`;
     case 'gaveUp':
       return '임시저장하지 못했습니다. 잠시 뒤 다시 저장해 주세요';
     case 'unmatched':
-      return '서버와 맞추지 못했습니다. 저장을 누르면 다시 확인합니다';
+      return '서버와 동기화하지 못했습니다. 저장을 누르면 다시 확인합니다';
     case 'stopped':
       return '임시저장을 멈췄습니다';
     default:
@@ -26,7 +26,7 @@ function draftText({ draft, keptAt }: AutosaveSnapshot): string | null {
     case 'sending':
       return '임시저장하는 중';
     case 'kept':
-      return keptAt === null ? null : `임시저장함 ${clockText(keptAt)}`;
+      return keptAt === null ? null : `임시저장됨 ${clockText(keptAt)}`;
     default:
       return null;
   }
@@ -62,9 +62,9 @@ export function SaveState({
         {saving ? (
           <span className="saving">저장하는 중</span>
         ) : dirty ? (
-          <span className="dirty">저장하지 않은 편집이 있습니다</span>
+          <span className="dirty">저장하지 않은 편집 내용이 있습니다</span>
         ) : (
-          savedAt !== null && <span className="saved">저장함 {clockText(savedAt)}</span>
+          savedAt !== null && <span className="saved">저장됨 {clockText(savedAt)}</span>
         )}
       </span>
       {note !== null && <span className="draft-note">{note}</span>}
@@ -73,7 +73,7 @@ export function SaveState({
       </span>
       {problems > 0 && (
         <button type="button" className="problems" onClick={onProblems}>
-          고칠 곳 {problems}곳
+          수정할 곳 {problems}곳
         </button>
       )}
     </div>

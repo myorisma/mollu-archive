@@ -86,8 +86,8 @@ function BossDialog({
       <form className="form dialog-form" onSubmit={onSubmit}>
         <BossConditionsFields bosses={bosses} draft={draft} onChange={setDraft} />
         <p className="hint">
-          보스를 바꾸면 그 보스와 맞지 않는 시즌 태그는 지워지고, 다른 보스의 기믹 블록은 저장할 때
-          거절됩니다.
+          보스를 바꾸면 그 보스와 맞지 않는 시즌 태그는 해제되고, 다른 보스의 기믹 블록이 남아
+          있으면 저장할 수 없습니다.
         </p>
         <p className="dialog-actions">
           <button type="submit" className="button" aria-disabled={complete === null || undefined}>

@@ -234,7 +234,7 @@ describe('the read screen’s button row', () => {
     fireEvent.click(likeButton());
     const dialog = await screen.findByRole('dialog', { name: '로그인' });
     expect(
-      within(dialog).getByText('로그인이 끝났습니다. 로그인하면 좋아요를 누를 수 있습니다.'),
+      within(dialog).getByText('로그인이 만료되었습니다. 로그인하면 좋아요를 누를 수 있습니다.'),
     ).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(likeButton().getAttribute('aria-label')).toBe('좋아요, 1 개');
@@ -436,7 +436,7 @@ describe('the reference video’s player', () => {
     const list = document.querySelector('.tactic-facts') as HTMLElement;
     expect(list.nextElementSibling?.className).toBe('video-frame');
 
-    fireEvent.click(button('재생 창 닫기'));
+    fireEvent.click(button('영상 닫기'));
     expect(document.querySelector('iframe')).toBeNull();
     expect(document.activeElement).toBe(button('여기서 재생'));
   });
@@ -503,7 +503,7 @@ describe('the popup window', () => {
     expect(document.querySelector('.read-fork')).toBeNull();
     expect(screen.getAllByRole('img', { name: '몰루 아카이브' })).toHaveLength(2);
     expect(screen.queryByRole('link', { name: '몰루 아카이브' })).toBeNull();
-    const back = screen.getByRole('link', { name: /^읽기 화면에서 열기/ });
+    const back = screen.getByRole('link', { name: /^택틱 페이지에서 열기/ });
     expect(back.getAttribute('href')).toBe(`/tactics/${ID}`);
     expect(back.getAttribute('target')).toBe('_blank');
     // The player is the same there.
@@ -523,7 +523,7 @@ describe('the popup window', () => {
     fakeServer({ [TACTIC]: () => problem(404, 'tacticNotFound') });
     openAt(`/tactics/${ID}/popup`);
     expect(
-      await screen.findByRole('heading', { name: '없거나 볼 수 없는 택틱이에요' }),
+      await screen.findByRole('heading', { name: '없거나 볼 수 없는 택틱입니다' }),
     ).toBeTruthy();
   });
 });

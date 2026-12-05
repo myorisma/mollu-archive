@@ -81,7 +81,7 @@ export function AdminSchedulePage() {
         확정 일정
       </h1>
       <p className="hint">
-        공지에서 옮긴 초안(JSON)을 붙여 넣고 미리 보기로 확인한 뒤 저장합니다. 같은 공지 주소로
+        공지에서 옮긴 초안(JSON)을 붙여 넣고 미리보기로 확인한 뒤 저장합니다. 같은 공지 주소로
         저장한 항목은 새 초안으로 모두 바뀝니다.
       </p>
       <DraftSection onSaved={reload} />
@@ -112,7 +112,7 @@ function DraftSection({ onSaved }: { onSaved: () => Promise<void> }) {
       setPreview({ text, answer: await previewSchedule(text) });
     } catch (error) {
       setPreview(null);
-      setProblem(problemOf(error, '미리 보지 못했습니다.'));
+      setProblem(problemOf(error, '미리보기를 불러오지 못했습니다.'));
     } finally {
       setBusy(false);
     }
@@ -143,7 +143,7 @@ function DraftSection({ onSaved }: { onSaved: () => Promise<void> }) {
 
   return (
     <section aria-labelledby={titleId} className="admin-section">
-      <h2 id={titleId}>초안 넣기</h2>
+      <h2 id={titleId}>초안 입력</h2>
       <form className="form" onSubmit={onSubmit} noValidate>
         <div className="field">
           <label htmlFor={fieldId}>초안(JSON)</label>
@@ -170,14 +170,15 @@ function DraftSection({ onSaved }: { onSaved: () => Promise<void> }) {
               if (text.trim() !== '') void onPreview();
             }}
           >
-            미리 보기
+            미리보기
           </button>
           <SubmitButton ready={ready} describedBy={saveHint}>
             저장
           </SubmitButton>
         </p>
         <p id={saveHint} className="hint">
-          미리 보기로 확인한 초안만 저장할 수 있습니다. 미리 본 뒤 고치면 다시 미리 봐 주세요.
+          미리보기로 확인한 초안만 저장할 수 있습니다. 미리보기 뒤에 초안을 수정하면 다시 미리보기를
+          눌러 주세요.
         </p>
       </form>
       {problem && <ProblemPanel problem={problem} />}
@@ -190,7 +191,7 @@ function DraftSection({ onSaved }: { onSaved: () => Promise<void> }) {
         <NoticeTable
           notice={preview.answer.notice}
           names={preview.answer.names}
-          caption="미리 보기"
+          caption="미리보기"
         />
       )}
     </section>
@@ -286,7 +287,7 @@ function SavedSection({
       {!error && list === null && <p role="status">불러오는 중입니다.</p>}
       {list && list.unreadable > 0 && (
         <p role="alert" className="error">
-          이 화면이 읽지 못한 항목이 {list.unreadable}개 있습니다. 운영 기록을 확인해 주세요.
+          이 화면이 읽지 못한 항목이 {list.unreadable}개 있습니다. 서버 로그를 확인해 주세요.
         </p>
       )}
       {done && (
@@ -346,22 +347,24 @@ function DeleteDialog({
     setError(null);
     try {
       await deleteScheduleNotice(notice.sourceUrl);
-      await onDeleted(`공지 ${notice.noticeDate}의 항목 ${notice.entries.length}개를 지웠습니다.`);
+      await onDeleted(
+        `공지 ${notice.noticeDate}의 항목 ${notice.entries.length}개를 삭제했습니다.`,
+      );
     } catch (failure) {
       if (failure instanceof ApiError && failure.code === 'scheduleNoticeNotFound') {
         await onDeleted(errorMessage(failure));
         return;
       }
-      setError(errorMessage(failure, '지우지 못했습니다.'));
+      setError(errorMessage(failure, '삭제하지 못했습니다.'));
       setBusy(false);
     }
   }
 
   return (
-    <Dialog title="이 공지의 일정을 지울까요?" onClose={onCancel} initialFocus=".dialog-cancel">
+    <Dialog title="이 공지의 일정을 삭제할까요?" onClose={onCancel} initialFocus=".dialog-cancel">
       <div className="dialog-body">
         <p>
-          공지 {notice.noticeDate}에서 옮긴 항목 {notice.entries.length}개가 지워지고 되돌릴 수
+          공지 {notice.noticeDate}에서 옮긴 항목 {notice.entries.length}개가 삭제되고 되돌릴 수
           없습니다. 다시 넣으려면 초안을 다시 저장해야 합니다.
         </p>
         <p className="schedule-source">{notice.sourceUrl}</p>
@@ -380,7 +383,7 @@ function DeleteDialog({
             if (!busy) void onConfirm();
           }}
         >
-          {busy ? '지우는 중' : '지우기'}
+          {busy ? '삭제하는 중' : '삭제'}
         </button>
         <button type="button" className="button dialog-cancel" onClick={onCancel}>
           취소
@@ -421,8 +424,8 @@ function BaselinesSection({
     <section aria-labelledby={titleId} className="admin-section">
       <h2 id={titleId}>일본 기준일</h2>
       <p className="hint">
-        일본 공지로 기록 첫날 앞을 빠짐없이 메웠다면, 메운 첫날을 종류마다 정합니다. 비우면 기록
-        첫날을 씁니다.
+        일본 공지로 기록 시작일 이전을 빠짐없이 채웠다면, 채운 기간의 시작일을 종류마다 정합니다.
+        비우면 기록 시작일을 씁니다.
       </p>
       {error && (
         <p role="alert" className="error">
@@ -434,7 +437,7 @@ function BaselinesSection({
         <>
           <p className="baseline-first">
             {baselines.firstRecordedDay
-              ? `기록 첫날 ${baselines.firstRecordedDay}`
+              ? `기록 시작일 ${baselines.firstRecordedDay}`
               : '아직 일본 기록이 없습니다.'}
           </p>
           <ul className="baseline-list">
@@ -504,8 +507,8 @@ function BaselineRow({
   const current = row.jpBackfillFrom
     ? `지금 ${row.jpBackfillFrom}`
     : all.firstRecordedDay
-      ? `기록 첫날 ${all.firstRecordedDay}`
-      : '기록 첫날(아직 기록 없음)';
+      ? `기록 시작일 ${all.firstRecordedDay}`
+      : '기록 시작일(아직 기록 없음)';
 
   return (
     <li className="baseline-row">
@@ -525,9 +528,9 @@ function BaselineRow({
         />
       </div>
       <p id={stateId} className="hint">
-        {current} · 메운 일본 항목 {row.backfilledCount}개
+        {current} · 채운 일본 항목 {row.backfilledCount}개
         {row.ignored && (
-          <span className="baseline-ignored"> · 메운 항목이 없어 기록 첫날을 씁니다</span>
+          <span className="baseline-ignored"> · 채운 항목이 없어 기록 시작일을 씁니다</span>
         )}
       </p>
       <p className="admin-actions">

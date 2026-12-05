@@ -71,13 +71,13 @@ describe('blockedReason', () => {
 
   it('says what is missing for each range', () => {
     expect(blockedReason('public', { title: true, students: true })).toBe(
-      '전체 공개하려면 제목을 쓰고 학생을 한 명 이상 넣어 저장하세요.',
+      '전체 공개하려면 제목을 쓰고 학생을 한 명 이상 편성해 저장하세요.',
     );
     expect(blockedReason('link', { title: true, students: false })).toBe(
       '링크로 공유하려면 제목을 써서 저장하세요.',
     );
     expect(blockedReason('public', { title: false, students: true })).toBe(
-      '전체 공개하려면 학생을 한 명 이상 넣어 저장하세요.',
+      '전체 공개하려면 학생을 한 명 이상 편성해 저장하세요.',
     );
   });
 });
