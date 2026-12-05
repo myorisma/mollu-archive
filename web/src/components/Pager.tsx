@@ -40,7 +40,7 @@ export function Pager({
               aria-label={`${number} 페이지`}
               aria-current={number === page ? 'page' : undefined}
             >
-              {number}
+              <span className="num">{number}</span>
             </Link>
           </li>
         ))}

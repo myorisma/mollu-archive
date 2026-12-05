@@ -181,6 +181,10 @@ describe('TacticView', () => {
       '시작 스킬 빈 자리',
     ]);
     expect(row.querySelector('[draggable], button')).toBeNull();
+    // Each empty place's "EMPTY" drops to the middle of its box (direction.md 3.4).
+    expect(
+      [...row.querySelectorAll('.skill-empty-box > .num')].map((each) => each.textContent),
+    ).toEqual(['EMPTY', 'EMPTY', 'EMPTY']);
     expect(screen.getByText(/^시작 체력/).textContent).toBe('시작 체력 111줄/1000만');
   });
 
@@ -368,6 +372,21 @@ describe('the members’ specs', () => {
       ],
       ['시험학생일', '—없음', '5성', '3성', '5/10/—/—', '—없음', '—없음', '—없음', '—없음'],
       ['시험학생이(수영복)', ...Array(8).fill('—없음')],
+    ]);
+  });
+
+  it('gives .num to the table values of digits alone, not to "5성" or the dashes (3.4)', () => {
+    const { container } = render(<View document={EXAMPLE} />);
+    const cells = [...container.querySelectorAll('.spec-details tbody tr:first-child td')];
+    expect(cells.map((cell) => cell.querySelector('.num')?.textContent ?? null)).toEqual([
+      null,
+      null,
+      null,
+      '5/10/—/—',
+      null,
+      null,
+      null,
+      null,
     ]);
   });
 

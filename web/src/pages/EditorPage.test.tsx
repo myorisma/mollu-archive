@@ -144,7 +144,9 @@ describe('EditorPage', () => {
     await openEditor();
 
     // direction.md 27: nothing opens by itself on first entry.
-    expect(screen.getByRole('button', { name: 'EMPTY, 스트라이커 1번 빈 자리 선택' })).toBeTruthy();
+    const empty = screen.getByRole('button', { name: 'EMPTY, 스트라이커 1번 빈 자리 선택' });
+    // "EMPTY" alone in its box drops to the middle (direction.md 3.4).
+    expect(empty.querySelector('.fcard-empty-box .num')?.textContent).toBe('EMPTY');
     await act(() => settle());
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByRole('region', { name: '학생 편성' })).toBeNull();
@@ -1405,6 +1407,13 @@ describe('EditorPage: the growth table', () => {
       '체력',
       '공격력',
       '치유력',
+    ]);
+    // The heads of digits or Latin capitals alone take .num (direction.md 3.4); "Lv" does not.
+    expect([...table.querySelectorAll('thead .num')].map((head) => head.textContent)).toEqual([
+      'EX',
+      '1',
+      '2',
+      '3',
     ]);
     const heads = within(table)
       .getAllByRole('rowheader')
