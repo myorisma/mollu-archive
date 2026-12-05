@@ -92,7 +92,10 @@ export function TacticListPage() {
   const page = asked ?? 1;
   const { account, setSessionEnded } = useAccount();
   const member = account.status === 'member';
-  const applied = useMemo(() => parseFilter(location.search, member), [location.search, member]);
+  // Each move of the router (a new location object) reads the address again, even back to an
+  // address with the same key: a panel move overtaken by a quick back is never drawn, so the screen
+  // sees the same key again, and its panel must still drop the draft of the move it never drew.
+  const applied = useMemo(() => parseFilter(location.search, member), [location, member]);
   const query = listQuery(location.search, page, member);
   // A link with the liked filter waits for the account: a member's list, not the public one first.
   const waitAccount =
@@ -106,6 +109,8 @@ export function TacticListPage() {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // A move of the panel's: the focus stays where it is, even when the page goes back to 1.
   const fromPanel = useRef(false);
+  // The detailed conditions the fold knows (detailQuery), null before the first draw.
+  const knownDetail = useRef<string | null>(null);
 
   useEffect(() => {
     setDraft(applied);
@@ -115,11 +120,11 @@ export function TacticListPage() {
   // panel's own moves clear the timer before they navigate, so one left here was overtaken by a
   // move from outside the panel (back, the sidebar's "택틱 목록", a boss link), and applying it
   // after would drag the viewer back.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs on each new address, by its key
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs on each move, by the location
   useEffect(() => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
-  }, [location.key]);
+  }, [location]);
 
   useEffect(
     () => () => {
@@ -133,6 +138,8 @@ export function TacticListPage() {
       if (timer.current) clearTimeout(timer.current);
       timer.current = null;
       fromPanel.current = true;
+      // The fold reads a move to these details as the panel's own, drawn or not.
+      knownDetail.current = detailQuery(next);
       // The first page, as a new history entry: back goes to the conditions before.
       navigate(address(filterQuery(next)));
     };
@@ -203,32 +210,32 @@ export function TacticListPage() {
     }
   }, [page, last, navigate, location.search]);
 
-  // The detail fold (direction.md 5.9 "Detail fold"): closed at first; the first load, or an
-  // address from outside the panel (back, a link) that brings other detailed conditions, opens it
-  // when one is set, so a condition is never hidden on arrival. A move that keeps the detailed
-  // conditions (a pager link, the page's own replace of a page number) leaves it as it is. Nothing
-  // closes it but its own button. It comes before the effect below, which uses up the panel's
-  // mark.
+  // The detail fold (direction.md 5.9 "Detail fold"): closed at first. It opens when a detailed
+  // condition is set and the address's detailed conditions are not the ones the screen knows: the
+  // first load, or a move from outside the panel (back, a link) that brings other ones. The screen
+  // knows the ones last drawn and, from the moment the panel applies a change, the panel's, so its
+  // own moves, a pager link and the page's own replace of a page number leave the fold as it is.
+  // This holds when a move is never drawn (a panel move overtaken by a quick back). Nothing closes
+  // it but its own button.
   const [detailOpen, setDetailOpen] = useState(false);
   const detail = useMemo<DetailFold>(
     () => ({ open: detailOpen, setOpen: setDetailOpen }),
     [detailOpen],
   );
-  const shownDetail = useRef<string | null>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs on each new address, by its key
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs on each move, by the location
   useEffect(() => {
     const now = detailQuery(applied);
-    const before = shownDetail.current;
-    shownDetail.current = now;
-    const arrived = before === null || (before !== now && !fromPanel.current);
-    if (arrived && detailCount(applied) > 0) setDetailOpen(true);
-  }, [location.key]);
+    const before = knownDetail.current;
+    knownDetail.current = now;
+    if (before !== now && detailCount(applied) > 0) setDetailOpen(true);
+  }, [location]);
 
   // A pager link (PUSH) takes the focus to the heading and says the page; back and forward and the
   // panel's own moves leave the focus alone.
   const [paged, setPaged] = useState(false);
   const shownPage = useRef(page);
-  // Every move (the key) uses up the panel's mark, also one that stays on the same page.
+  // Every move (each location, also one never drawn in between) uses up the panel's mark, also
+  // one that stays on the same page.
   // biome-ignore lint/correctness/useExhaustiveDependencies: see above
   useEffect(() => {
     const panel = fromPanel.current;
@@ -237,7 +244,7 @@ export function TacticListPage() {
     shownPage.current = page;
     setPaged(!panel);
     if (navigationType === 'PUSH' && !panel) heading.current?.focus();
-  }, [location.key, page, navigationType]);
+  }, [location, page, navigationType]);
 
   // The list on screen: this query's, or the one before while this one loads.
   const list =

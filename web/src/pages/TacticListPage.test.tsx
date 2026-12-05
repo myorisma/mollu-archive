@@ -311,4 +311,34 @@ describe('the detail fold of the panel (direction.md 5.9 "Detail fold"; spec 14 
     expect(toggle().getAttribute('aria-expanded')).toBe('false');
     expect(toggle().textContent).toBe('▸상세 조건');
   });
+
+  it('opens on a back pressed at once after "조건 모두 지우기", before the cleared list is drawn', async () => {
+    const { router } = await open('/tactics', notLoggedIn, answers);
+    await act(async () => {
+      await router.navigate('/tactics?minParties=2');
+      await settle();
+    });
+    fireEvent.click(toggle());
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+
+    // One act: the router takes the cleared address and then goes back before React draws the
+    // cleared address, so the screen never runs an effect for it.
+    await act(async () => {
+      fireEvent.click(within(main()).getAllByRole('button', { name: /조건 모두 지우기/ })[0]);
+      for (let tries = 0; address(router) !== '/tactics' && tries < 50; tries++) {
+        await Promise.resolve();
+      }
+      expect(address(router)).toBe('/tactics');
+      await router.navigate(-1);
+    });
+    await act(() => settle());
+
+    expect(address(router)).toBe('/tactics?minParties=2');
+    expect(toggle().getAttribute('aria-expanded')).toBe('true');
+    expect(toggle().textContent).toBe('▾상세 조건 · 1개 고름');
+    // The panel shows the address again, not the cleared draft of the move never drawn.
+    expect(
+      (within(main()).getByRole('combobox', { name: '파티 수 최소' }) as HTMLSelectElement).value,
+    ).toBe('2');
+  });
 });
