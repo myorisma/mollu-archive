@@ -3819,15 +3819,24 @@
           "key" : {
             "type" : "string"
           },
+          "lobbyBgUrl" : {
+            "type" : [ "string", "null" ]
+          },
           "name" : {
             "type" : "string"
+          },
+          "portraitFace" : {
+            "$ref" : "#/components/schemas/PortraitFace"
+          },
+          "portraitUrl" : {
+            "type" : [ "string", "null" ]
           },
           "subArmorType" : {
             "type" : [ "string", "null" ],
             "enum" : [ "light", "heavy", "special", "elastic", "composite", null ]
           }
         },
-        "required" : [ "armorType", "key", "name" ]
+        "required" : [ "armorType", "key", "name", "portraitFace" ]
       },
       "TacticContent" : {
         "type" : "object",

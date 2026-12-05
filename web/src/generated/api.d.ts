@@ -1247,7 +1247,10 @@ export interface components {
             /** @enum {string} */
             armorType: "light" | "heavy" | "special" | "elastic" | "composite";
             key: string;
+            lobbyBgUrl?: string | null;
             name: string;
+            portraitFace: components["schemas"]["PortraitFace"];
+            portraitUrl?: string | null;
             /** @enum {string|null} */
             subArmorType?: "light" | "heavy" | "special" | "elastic" | "composite" | null;
         };

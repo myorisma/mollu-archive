@@ -52,7 +52,7 @@ function previewData(changes: Partial<PreviewData['content']> = {}): PreviewData
     content: { ...tacticResponse().tactic, ...changes },
     students: STUDENTS,
     gimmicks: GIMMICKS,
-    boss: { key: 'e2e-boss', name: '시험 보스', armorType: 'special', subArmorType: 'light' },
+    boss: tacticResponse().boss,
     season: { id: 1, jpDisplay: '94', globalDisplay: '91' },
     authorName: '테스트선생',
   };
@@ -244,6 +244,9 @@ describe('the editor and its preview', () => {
       name: '시험 보스',
       armorType: 'special',
       subArmorType: 'light',
+      portraitUrl: null,
+      lobbyBgUrl: null,
+      portraitFace: { x: 50, y: 50, scale: 1 },
     });
     expect(preview.last()?.authorName).toBe('테스트선생');
     expect(preview.last()?.students.map((each) => each.id)).toEqual(

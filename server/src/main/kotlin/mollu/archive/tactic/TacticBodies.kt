@@ -198,12 +198,22 @@ data class TacticGimmick(
     val arrowBefore: Boolean,
 )
 
-/** The boss row of `tactics.boss_key`. */
+/**
+ * The boss row of `tactics.boss_key`, with the board card's pictures for the read screen head's art
+ * band (spec 8, 2026-12-06, direction.md 5.10c): the same three fields, by the same rules, as the
+ * boss of a list item ([MyTacticBoss], [TacticCards.bossOf]).
+ */
 data class TacticBoss(
     val key: String,
     val name: String,
     val armorType: ArmorType,
     val subArmorType: ArmorType?,
+    /** As [MyTacticBoss.portraitUrl]: the picture for the tactic's difficulty; null without one. */
+    val portraitUrl: String?,
+    /** As [MyTacticBoss.lobbyBgUrl]: the lobby background of the tactic's terrain; null without one. */
+    val lobbyBgUrl: String?,
+    /** As [MyTacticBoss.portraitFace]: 50, 50 and 1 when the picture has none or there is none. */
+    val portraitFace: PortraitFace,
 )
 
 /** The merged season of `tactics.season_id` (spec 5 "시즌"). The screen shows "S91 (일본 S94)". */
