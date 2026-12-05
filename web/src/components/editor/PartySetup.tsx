@@ -342,7 +342,9 @@ export function PartySetup({
                     onClick={() => openAdd(slot)}
                   >
                     <span className="fcard-empty-box" aria-hidden="true">
-                      <span lang="en">EMPTY</span>
+                      <span className="num" lang="en">
+                        EMPTY
+                      </span>
                     </span>
                   </button>
                 )}

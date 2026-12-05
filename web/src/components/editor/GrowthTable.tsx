@@ -6,6 +6,7 @@ import { partyName } from '../../tactic/format';
 import { TACTIC_LIMITS } from '../../tactic/limits';
 import { EQUIPMENT_PATHS, readSpec, type SpecPath } from '../../tactic/spec';
 import { UndoIcon } from '../GameIcons';
+import { NumText } from '../NumText';
 import { StudentFace, useFace } from '../StudentFace';
 import { StudentName } from '../StudentName';
 import { useEditor } from './EditorContext';
@@ -274,7 +275,7 @@ export function GrowthTable({ index }: { index: number }) {
                       scope="col"
                       className={at === 0 ? 'growth-group' : undefined}
                     >
-                      {column.head}
+                      <NumText text={column.head} />
                     </th>
                   )),
                 )}

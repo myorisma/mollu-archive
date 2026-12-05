@@ -188,7 +188,7 @@ export function ReadActions({
         >
           {/* On, the game's heart (drawn filled without it); off, the drawn outline (5.10). */}
           {liked ? <LikeHeart /> : <HeartIcon on={false} />}
-          좋아요 <span className="react-count">{likeCount}</span>
+          좋아요 <span className="react-count num">{likeCount}</span>
         </button>
         <PopupButton word="팝업 창으로 보기" onClick={openPopup} />
       </div>
