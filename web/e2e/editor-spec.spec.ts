@@ -48,7 +48,7 @@ test('퍼펙트 적용 fills and shuts a row, is saved, and is shown in the prev
   const publicId = await open(page, context);
   const preview = await openPreview(page);
   await expect(preview.getByRole('tabpanel')).toContainText('학생10001');
-  await expect(preview.getByText('구성원 스펙 자세히')).toHaveCount(0);
+  await expect(preview.getByText('학생 상세 스펙')).toHaveCount(0);
 
   await expect(table(page).getByRole('rowheader')).toHaveCount(3);
   await expect(perfect(page, '학생10001')).toHaveAttribute('aria-checked', 'false');
@@ -113,19 +113,19 @@ test('퍼펙트 적용 fills and shuts a row, is saved, and is shown in the prev
   await cell(page, '학생10001 인연 랭크 1~100').fill('50');
   await cell(page, '학생10001 능력 개방 치유력 0~25').fill('0');
 
-  // A value out of range says why at its cell, and "고칠 곳" goes back to it.
+  // A value out of range says why at its cell, and "수정할 곳" goes back to it.
   const hp = cell(page, '학생10001 능력 개방 체력 0~25');
   await hp.fill('26');
   await expect(hp).toHaveAttribute('aria-invalid', 'true');
   await expect(hp).toHaveAccessibleDescription(/25까지입니다/);
-  await page.getByRole('button', { name: '고칠 곳 1곳' }).click();
+  await page.getByRole('button', { name: '수정할 곳 1곳' }).click();
   await expect(hp).toBeFocused();
   await hp.fill('');
   await expect(page.locator('.editor-state .problems')).toHaveCount(0);
 
   // The preview draws the edits before the save.
   await expect(preview.locator('.fcard-label > .visually-hidden')).toHaveText([', 5성, 전무 4성']);
-  await preview.getByText('구성원 스펙 자세히').click();
+  await preview.getByText('학생 상세 스펙').click();
   await expect(preview.locator('.spec-table tbody tr').first()).toContainText('4성 Lv60');
   await preview.close();
 
@@ -145,7 +145,7 @@ test('퍼펙트 적용 fills and shuts a row, is saved, and is shown in the prev
   await expect(chipLines(page)).toHaveText([', 5성, 전무 4성']);
   const details = page.locator('.party-panel:not([hidden]) .spec-details');
   await expect(details).not.toHaveAttribute('open');
-  await details.getByText('구성원 스펙 자세히').click();
+  await details.getByText('학생 상세 스펙').click();
   await expect(details.locator('thead th')).toHaveText([
     '학생',
     'Lv',
@@ -383,13 +383,13 @@ for (const theme of ['light', 'dark'] as const) {
       await box.scrollIntoViewIfNeeded();
       if (width === 1280) {
         expect((await box.boundingBox())?.width).toBeCloseTo(384, 0);
-        await expect(box).toHaveText('고르지 않음');
+        await expect(box).toHaveText('선택 안 함');
       }
       await box.click();
       const list = cover.getByRole('listbox', { name: '시즌' });
       await expect(list).toBeVisible();
       await expect(list.getByRole('option')).toHaveText([
-        '고르지 않음',
+        '선택 안 함',
         /^S83 시험 보스 일본 S86 · 2026.06.30 ~ 07.07$/,
         /^S64/,
         /^S39/,
@@ -411,7 +411,7 @@ for (const theme of ['light', 'dark'] as const) {
       await page.mouse.move(0, 0);
       await box.press('Home');
       await box.press('Enter');
-      await expect(box).toHaveText('고르지 않음');
+      await expect(box).toHaveText('선택 안 함');
     }
   });
 }
@@ -423,7 +423,7 @@ test('an emptied equipment slot takes those behind it when it is left', async ({
   await open(page, context);
   const one = cell(page, '학생10001 장비 1칸 티어 1~10');
   const two = cell(page, '학생10001 장비 2칸 티어 1~10');
-  await expect(two).toHaveAccessibleDescription('1칸을 먼저 적으세요.');
+  await expect(two).toHaveAccessibleDescription('1칸을 먼저 입력하세요.');
   await one.fill('9');
   await two.fill('8');
 

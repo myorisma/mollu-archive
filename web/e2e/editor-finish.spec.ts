@@ -122,12 +122,12 @@ async function shootDrags(page: Page, testInfo: TestInfo, theme: string): Promis
   const settled = () =>
     expect(page.locator('[data-dnd-dragging], [data-dnd-placeholder], .drag-copy')).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Auto 카드 끌기, 1번째', exact: true }).focus();
+  await page.getByRole('button', { name: 'Auto 카드 드래그, 1번째', exact: true }).focus();
   await page.keyboard.press('Space');
   await expect(page.locator('li.tactic-card[data-dnd-dragging]')).toHaveCount(1);
   await page.keyboard.press('ArrowDown');
   await expect(
-    page.getByRole('button', { name: 'Auto 카드 끌기, 2번째', exact: true }),
+    page.getByRole('button', { name: 'Auto 카드 드래그, 2번째', exact: true }),
   ).toHaveCount(1);
   await take('dragging-a-card');
   await page.keyboard.press('Escape');
@@ -204,11 +204,11 @@ for (const theme of ['light', 'dark'] as const) {
 
     // An edit kept as a draft, then the editor opened again: the draft's notice and state line.
     await titleBox(page).fill('임시로 둔 제목');
-    await expect(draftLine(page)).toHaveText(/^임시저장함 /);
+    await expect(draftLine(page)).toHaveText(/^임시저장됨 /);
     page.once('dialog', (dialog) => void dialog.accept());
     await page.reload();
     await expect(page.locator('.draft-notice')).toContainText('저장된 내용과 다릅니다.');
-    await expect(draftLine(page)).toHaveText(/^임시저장함 /);
+    await expect(draftLine(page)).toHaveText(/^임시저장됨 /);
     await look(page, 'editor with a draft opened');
 
     await page.getByRole('button', { name: '저장된 내용으로 되돌리기' }).click();
@@ -235,7 +235,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(ex).toHaveAttribute('aria-invalid', 'true');
     await expect(
       table.getByRole('textbox', { name: '학생9001 장비 2칸 티어 1~10' }),
-    ).toHaveAccessibleDescription('1칸을 먼저 적으세요.');
+    ).toHaveAccessibleDescription('1칸을 먼저 입력하세요.');
     await look(page, 'growth table with a value to fix');
     await kept;
 
@@ -253,12 +253,12 @@ for (const theme of ['light', 'dark'] as const) {
     await composer.setViewportSize({ width: 1280, height: 800 });
     await openEditor(composer, empty);
     const compose = composer.locator('.party-panel:not([hidden])');
-    await compose.getByRole('button', { name: 'EMPTY, 스트라이커 1번 빈 자리 고르기' }).click();
+    await compose.getByRole('button', { name: 'EMPTY, 스트라이커 1번 빈 자리 선택' }).click();
     await pickStudent(addPanel(compose), '학생10001');
     await expect(compose.getByRole('button', { name: '학생10001 빼기' })).toBeVisible();
     await look(composer, 'party board with the student panel');
 
-    // The longest the editor bar gets: the draft opened, its notice, the failed draft and "고칠 곳".
+    // The longest the editor bar gets: the draft opened, its notice, the failed draft and "수정할 곳".
     // In a page of its own, the last one. Firefox once crashed in axe here: hideAriaReflection in
     // e2e/editor.ts keeps it alive (Mozilla bug 2090055).
     const failing = await context.newPage();
@@ -271,7 +271,7 @@ for (const theme of ['light', 'dark'] as const) {
     );
     await titleBox(failing).fill('임시저장이 실패한 제목');
     await expect(failing.locator('.draft-failed')).toContainText('뒤 다시 합니다');
-    await expect(failing.getByRole('button', { name: '고칠 곳 1곳' })).toBeVisible();
+    await expect(failing.getByRole('button', { name: '수정할 곳 1곳' })).toBeVisible();
     await look(failing, 'editor with a failed draft');
   });
 }

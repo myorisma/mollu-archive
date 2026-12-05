@@ -98,7 +98,7 @@ test('puts an EX step tag in from the palette, and the read screen draws its bad
   await openEditor(page, publicId);
 
   // Under the student's EX chip, one chip for each switched-on tag, in the admin's order.
-  const ex = page.getByRole('complementary', { name: '블록 넣기' }).getByRole('group', {
+  const ex = page.getByRole('complementary', { name: '블록 추가' }).getByRole('group', {
     name: 'EX 스킬',
   });
   const tagChips = ex.locator('.pal-ex-tag');
@@ -110,7 +110,7 @@ test('puts an EX step tag in from the palette, and the read screen draws its bad
   await expect(tagChips.nth(0).locator('.ex-tag-badge')).toHaveText('충전1');
   await expect(tagChips.nth(0).locator('.ex-tag-badge')).toHaveAttribute('aria-hidden', 'true');
 
-  await page.getByRole('button', { name: '+ 카드 더하기' }).click();
+  await page.getByRole('button', { name: '+ 카드 추가' }).click();
   await ex.getByRole('button', { name: `${TAGGED.name} 1충전`, exact: true }).click();
   const blocks = page.locator('.party-panel:not([hidden]) li.block-ex');
   // The tag's block alone: no plain EX comes after it by itself (spec 6.3).

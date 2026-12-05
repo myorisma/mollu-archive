@@ -153,7 +153,7 @@ test('a pressed card leaves with its start skill and comes back', async ({ page,
   await page.getByRole('button', { name: `${name(10001)} 빼기` }).click();
   await expect(status(page)).toHaveText(`${name(10001)}을 뺐습니다. 되돌리기`);
   await expect(
-    page.getByRole('button', { name: 'EMPTY, 스트라이커 1번 빈 자리 고르기' }),
+    page.getByRole('button', { name: 'EMPTY, 스트라이커 1번 빈 자리 선택' }),
   ).toBeFocused();
   await expect(skillNames(page)).toHaveCount(1);
 
@@ -173,7 +173,7 @@ test('the mode picks three, the row reorders by drag, and a press takes one out'
   expect(await seriousViolations(page), 'the editor, the mode off').toEqual([]);
   await shoot(page, testInfo, 'party-board-mode-off');
 
-  const toggle = page.getByRole('button', { name: '시작 스킬 고르기' });
+  const toggle = page.getByRole('button', { name: '시작 스킬 편집 모드' });
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   for (const id of [10001, 9001, 20001]) {
@@ -289,7 +289,7 @@ test('the add panel puts students in by keyboard, and stays under the party on a
   await openEditor(page, publicId);
 
   // An empty slot by keyboard: the panel opens under the party row, the focus in its box.
-  const first = board(page).getByRole('button', { name: 'EMPTY, 스트라이커 1번 빈 자리 고르기' });
+  const first = board(page).getByRole('button', { name: 'EMPTY, 스트라이커 1번 빈 자리 선택' });
   await first.focus();
   await page.keyboard.press('Enter');
   const panel = addPanel(board(page));
@@ -354,7 +354,7 @@ test('the add panel puts students in by keyboard, and stays under the party on a
 
   // A phone: a bottom sheet, and the party row above it, the target in sight.
   await page.setViewportSize({ width: 390, height: 844 });
-  await board(page).getByRole('button', { name: 'EMPTY, 스트라이커 4번 빈 자리 고르기' }).click();
+  await board(page).getByRole('button', { name: 'EMPTY, 스트라이커 4번 빈 자리 선택' }).click();
   await expect(pickerSearch(panel)).toBeFocused();
   await box.fill(name(20001));
   const sheet = await panel.boundingBox();
@@ -466,7 +466,7 @@ test('the cards are at 80%, the assist badge hangs, and a full party closes the 
 
   // Out, the panel opened on its slot, then "되돌리기": the panel closes, the focus on the card.
   await page.getByRole('button', { name: `${name(9001)} 빼기` }).click();
-  await board(page).getByRole('button', { name: 'EMPTY, 스트라이커 2번 빈 자리 고르기' }).click();
+  await board(page).getByRole('button', { name: 'EMPTY, 스트라이커 2번 빈 자리 선택' }).click();
   await expect(addPanel(page)).toBeVisible();
   await expect(addPanel(page).locator('.add-title')).toContainText('학생 편성 · 지금 자리');
   await board(page).getByRole('button', { name: '되돌리기' }).click();

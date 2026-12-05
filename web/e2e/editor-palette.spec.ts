@@ -40,7 +40,7 @@ test('puts a boss gimmick from the palette into a card, by mouse and by keyboard
   await expect(page).toHaveURL(/\/tactics\/[^/]+\/edit$/);
   const editPath = new URL(page.url()).pathname;
 
-  const palette = page.getByRole('complementary', { name: '블록 넣기' });
+  const palette = page.getByRole('complementary', { name: '블록 추가' });
   const chips = palette.getByRole('group', { name: '보스 기믹' }).getByRole('button');
   await expect(chips).toHaveCount(1);
   await expect(chips).toHaveAccessibleName('플레이어 조작, 시험 장치');
@@ -48,12 +48,12 @@ test('puts a boss gimmick from the palette into a card, by mouse and by keyboard
   await expect(chips.locator('.player-hand')).toHaveCount(1);
   await expect(chips.locator('.player-hand')).toHaveAttribute('aria-hidden', 'true');
   // No card yet: the chip and the written-in field are off.
-  const written = palette.getByRole('textbox', { name: '직접 입력 블록 글' });
+  const written = palette.getByRole('textbox', { name: '직접 입력 블록 내용' });
   await expect(chips).toHaveAttribute('aria-disabled', 'true');
   await expect(written).toHaveAttribute('aria-disabled', 'true');
-  await expect(written).toHaveAccessibleDescription('카드를 고르면 블록을 넣을 수 있습니다.');
+  await expect(written).toHaveAccessibleDescription('카드를 고르면 블록을 추가할 수 있습니다.');
 
-  await page.getByRole('button', { name: '+ 카드 더하기' }).click();
+  await page.getByRole('button', { name: '+ 카드 추가' }).click();
   await expect(chips).not.toHaveAttribute('aria-disabled');
   const blocks = page.locator('.party-panel:not([hidden]) .block-gimmick.has-arrow');
   await chips.click();
@@ -90,11 +90,11 @@ test('puts a copy in a party with the copier, and warns once the copier is out',
   const publicId = await createTactic(context, page, { title: '사본 택틱' });
   await openEditor(page, publicId);
 
-  const palette = page.getByRole('complementary', { name: '블록 넣기' });
+  const palette = page.getByRole('complementary', { name: '블록 추가' });
   const copies = palette.getByRole('group', { name: '사본' });
   await expect(copies).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'EMPTY, 스페셜 2번 빈 자리 고르기' }).click();
+  await page.getByRole('button', { name: 'EMPTY, 스페셜 2번 빈 자리 선택' }).click();
   await pickStudent(addPanel(page), '학생20041');
   await expect(copies).toBeVisible();
   // One chip for each member but the copier, each with the two sheets for the eye only.
@@ -106,7 +106,7 @@ test('puts a copy in a party with the copier, and warns once the copier is out',
     'true',
   );
 
-  await page.getByRole('button', { name: '+ 카드 더하기' }).click();
+  await page.getByRole('button', { name: '+ 카드 추가' }).click();
   await copies.getByRole('button', { name: '학생10001' }).click();
   const block = page.locator('.party-panel:not([hidden]) li.block-copy');
   await expect(block).toHaveCount(1);
