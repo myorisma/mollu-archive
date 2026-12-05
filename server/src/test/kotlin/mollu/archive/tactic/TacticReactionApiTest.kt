@@ -25,6 +25,7 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPat
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
+import tools.jackson.databind.node.ObjectNode
 import java.time.Duration
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -304,13 +305,18 @@ class TacticReactionApiTest : TacticDbTest() {
         assertEquals(listOf(public, link), ids(page))
         val items = page["items"].values().associateBy { it["publicId"].asString() }
         val listed = list()["items"].values().single()
-        assertEquals(listed, items.getValue(public))
-        assertEquals(1, items.getValue(public)["likeCount"].asInt())
+        // The same item, but the member's own like shows: the visitor's list has it false.
+        val likedPublic = items.getValue(public)
+        assertEquals(listed.deepCopy().also { (it as ObjectNode).put("liked", true) }, likedPublic)
+        assertFalse(listed["liked"].asBoolean())
+        assertEquals(1, likedPublic["likeCount"].asInt())
 
         val linkItem = items.getValue(link)
         assertTrue(linkItem.has("publishedAt") && linkItem["publishedAt"].isNull)
         assertEquals(listed.propertyNames().toSet(), linkItem.propertyNames().toSet())
         assertEquals(1, linkItem["likeCount"].asInt())
+        // Under the liked filter every item is the member's like.
+        assertTrue(linkItem["liked"].asBoolean())
     }
 
     @Test

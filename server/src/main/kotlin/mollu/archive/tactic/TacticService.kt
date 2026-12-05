@@ -162,7 +162,7 @@ class TacticService(
         if (!isPublicId(publicId)) throw notFound()
         // The likes are counted, and the viewer's own like looked up, in the same statement (plan
         // step 11, section 6.3). A visitor has none, without a query.
-        val likeCount = TacticListItems.likeCount
+        val likeCount = TacticCards.likeCount
         val liked = reactedBy(viewer, TACTIC_LIKES, TACTIC_LIKES.USER_ID, TACTIC_LIKES.TACTIC_ID).`as`("liked")
         val row =
             dsl

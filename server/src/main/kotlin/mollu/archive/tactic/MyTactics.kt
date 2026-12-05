@@ -73,6 +73,12 @@ data class MyTacticItem(
     val preview: MyTacticPreview,
     /** The students [preview] points at, in id order, each once (as in the read response). */
     val students: List<TacticStudent>,
+    /**
+     * As in `GET /tactics`, for the like mark of the same card (2026-12-05): the tactic's likes,
+     * private and link-shared ones too, and whether the member liked their own tactic.
+     */
+    val likeCount: Int,
+    val liked: Boolean,
 )
 
 /** The tactic's boss and the two pictures of the card (spec 11.1 "My tactics card boss pictures"). */
@@ -124,9 +130,9 @@ data class MyTacticPreviewMember(
 )
 
 /**
- * Reads the member's tactics with jOOQ. The count, the page (with its boss pictures in the same
- * query), the takedown flags and the page's students are four statements under one snapshot, so a
- * save that commits in between cannot make them disagree. Read-only REPEATABLE READ never fails to
+ * Reads the member's tactics with jOOQ. The count, the page (with its boss pictures and its likes
+ * in the same query), the takedown flags and the page's students are four statements under one
+ * snapshot, so a save that commits in between cannot make them disagree. Read-only REPEATABLE READ never fails to
  * serialize. Only the page's documents are read, with the strict mapper; one that no longer reads
  * back costs its own item the preview and is logged, not the page.
  */
@@ -164,6 +170,8 @@ class MyTacticService(
                         TACTICS.ARMOR_TYPE,
                         TACTICS.SCORE,
                         TACTICS.DOCUMENT,
+                        TacticCards.likeCount,
+                        TacticCards.likedBy(memberId),
                     ) + TacticCards.pictureColumns,
                 ).from(TACTICS)
                 // tactics.boss_key references bosses: there is always one.
@@ -204,6 +212,8 @@ class MyTacticService(
                     score = r.get(TACTICS.SCORE),
                     preview = preview,
                     students = students.filter { it.id in ownStudents },
+                    likeCount = TacticCards.likeCountOf(r),
+                    liked = TacticCards.likedOf(r),
                 )
             }
         return MyTacticListResponse(

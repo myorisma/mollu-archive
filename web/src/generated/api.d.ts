@@ -897,6 +897,9 @@ export interface components {
             hasDraft: boolean;
             hidden: boolean;
             /** Format: int32 */
+            likeCount: number;
+            liked: boolean;
+            /** Format: int32 */
             partyCount: number;
             preview: components["schemas"]["MyTacticPreview"];
             publicId: string;
@@ -1313,6 +1316,7 @@ export interface components {
             difficulty: "normal" | "hard" | "very_hard" | "hardcore" | "extreme" | "insane" | "torment" | "lunatic";
             /** Format: int32 */
             likeCount: number;
+            liked: boolean;
             /** Format: int32 */
             partyCount: number;
             preview: components["schemas"]["MyTacticPreview"];

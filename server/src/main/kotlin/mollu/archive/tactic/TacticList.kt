@@ -26,7 +26,6 @@ import mollu.archive.security.Viewer
 import mollu.archive.tactic.document.TacticDocument
 import org.jooq.Condition
 import org.jooq.DSLContext
-import org.jooq.Field
 import org.jooq.Record
 import org.jooq.Select
 import org.jooq.SelectOnConditionStep
@@ -63,7 +62,8 @@ data class TacticListResponse(
 /**
  * What the list's card draws, not the document. From 2026-12-05 that is the My tactics card
  * (spec 8 `GET /tactics`, direction.md 5.9): the boss with its pictures, the party count, the score
- * and the party 1 preview, with the same names and rules as a [MyTacticItem], and the like count.
+ * and the party 1 preview, with the same names and rules as a [MyTacticItem], and the like mark:
+ * the count and whether the viewer liked it.
  * The liked filter draws the same card (spec 14 item 74). The preview is empty when the stored
  * document no longer reads back.
  */
@@ -77,6 +77,8 @@ data class TacticListItem(
     val armorType: ArmorType,
     val author: TacticAuthor,
     val likeCount: Int,
+    /** The viewer liked the tactic; always false for a visitor (spec 8, 2026-12-05). */
+    val liked: Boolean,
     /**
      * The first time the tactic was public. Always set in the public list; null under the liked
      * filter for a tactic shared by link only, or private and the viewer's own, that never was public.
@@ -98,21 +100,16 @@ data class TacticListItem(
  * counted for each row, and the party 1 preview cut from the stored document.
  */
 object TacticListItems {
-    private const val LIKE_COUNT = "like_count"
-
     private val log = LoggerFactory.getLogger(TacticListItems::class.java)
-
-    /** The tactic's likes, counted for each row (plan step 11, section 6.3). */
-    val likeCount: Field<Int?> =
-        DSL
-            .field(DSL.selectCount().from(TACTIC_LIKES).where(TACTIC_LIKES.TACTIC_ID.eq(TACTICS.ID)))
-            .`as`(LIKE_COUNT)
 
     /**
      * What an item needs, from the tactics with their author, boss and the boss's lobby background
-     * for the terrain. The caller adds the rest.
+     * for the terrain, with [viewerId]'s likes (null: a visitor). The caller adds the rest.
      */
-    fun select(dsl: DSLContext): SelectOnConditionStep<Record> =
+    fun select(
+        dsl: DSLContext,
+        viewerId: Long?,
+    ): SelectOnConditionStep<Record> =
         dsl
             .select(
                 listOf(
@@ -125,7 +122,8 @@ object TacticListItems {
                     TACTICS.TERRAIN,
                     TACTICS.ARMOR_TYPE,
                     USERS.DISPLAY_NAME,
-                    likeCount,
+                    TacticCards.likeCount,
+                    TacticCards.likedBy(viewerId),
                     TACTICS.PUBLISHED_AT,
                     TACTICS.SCORE,
                     TACTICS.DOCUMENT,
@@ -189,7 +187,8 @@ object TacticListItems {
                 terrain = code(record.get(TACTICS.TERRAIN)) { Terrain.fromCode(it) },
                 armorType = code(record.get(TACTICS.ARMOR_TYPE)) { ArmorType.fromCode(it) },
                 author = TacticAuthor(record.get(USERS.DISPLAY_NAME)!!),
-                likeCount = record.get(LIKE_COUNT, Int::class.java),
+                likeCount = TacticCards.likeCountOf(record),
+                liked = TacticCards.likedOf(record),
                 // tactics_published_check: a public tactic has one.
                 publishedAt = record.get(TACTICS.PUBLISHED_AT)?.toInstant(),
                 partyCount = TacticCards.partyCountOf(document),
@@ -237,7 +236,7 @@ class TacticListService(
         requireKnown(query)
         val total = countQuery(dsl, query, likesOf).fetchSingle().value1()!!
         return TacticListResponse(
-            items = TacticListItems.of(dsl, assets, pageQuery(dsl, query, likesOf).fetch()),
+            items = TacticListItems.of(dsl, assets, pageQuery(dsl, query, likesOf, viewer).fetch()),
             page = query.page,
             totalPages = (total + PAGE_SIZE - 1) / PAGE_SIZE,
             totalCount = total,
@@ -263,11 +262,12 @@ class TacticListService(
             likesOf: Viewer?,
         ) = dsl.selectCount().from(TACTICS).where(conditionOf(query, likesOf))
 
-        /** The page's rows, under the same condition as [countQuery]. */
+        /** The page's rows, under the same condition as [countQuery], each with whether [viewer] liked it. */
         fun pageQuery(
             dsl: DSLContext,
             query: TacticListQuery,
             likesOf: Viewer?,
+            viewer: Viewer?,
         ): Select<out Record> {
             // Only the liked filter holds tactics that never were public; they come last (spec 8).
             // The public set has no null, so it keeps the plain order its index serves.
@@ -276,10 +276,10 @@ class TacticListService(
             val order =
                 when (query.sort) {
                     TacticSort.RECENT -> newest
-                    TacticSort.LIKES -> listOf(TacticListItems.likeCount.desc()) + newest
+                    TacticSort.LIKES -> listOf(TacticCards.likeCount.desc()) + newest
                 }
             return TacticListItems
-                .select(dsl)
+                .select(dsl, viewer?.memberId)
                 .where(conditionOf(query, likesOf))
                 .orderBy(order)
                 .limit(PAGE_SIZE)

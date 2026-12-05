@@ -7,18 +7,22 @@ import mollu.archive.basedata.Difficulty
 import mollu.archive.jooq.tables.references.BOSSES
 import mollu.archive.jooq.tables.references.BOSS_LOBBY_BACKGROUNDS
 import mollu.archive.jooq.tables.references.TACTICS
+import mollu.archive.jooq.tables.references.TACTIC_LIKES
 import mollu.archive.tactic.document.TacticDocument
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.Field
 import org.jooq.Record
+import org.jooq.impl.DSL
 import java.math.BigDecimal
 
 /**
  * What the in-game difficulty card (spec 7, direction.md 5.8 "내 택틱" v7) reads besides the
  * tactic's own columns, shared by My tactics ([MyTacticService]) and the tactic list
  * ([TacticListItems], 2026-12-05, direction.md 5.9): the boss pictures for the difficulty and the
- * terrain, and the party 1 preview of the saved document.
+ * terrain, the party 1 preview of the saved document, and the like mark's count and whether the
+ * viewer liked the tactic (2026-12-05, direction.md 5.8, 5.9). Each is a column of the page's one
+ * query, not a query per card.
  */
 object TacticCards {
     /** The difficulties whose card shows the Insane illustration (spec 11.1; LUNATIC assumed, 14). */
@@ -43,6 +47,42 @@ object TacticCards {
             BOSS_LOBBY_BACKGROUNDS.STORAGE_KEY,
             BOSS_LOBBY_BACKGROUNDS.TAKEN_DOWN,
         )
+
+    private const val LIKE_COUNT = "like_count"
+    private const val LIKED = "liked"
+
+    /**
+     * The tactic's likes, counted for each row (plan step 11, section 6.3), on the cards and the
+     * read response.
+     */
+    val likeCount: Field<Int?> =
+        DSL
+            .field(DSL.selectCount().from(TACTIC_LIKES).where(TACTIC_LIKES.TACTIC_ID.eq(TACTICS.ID)))
+            .`as`(LIKE_COUNT)
+
+    /**
+     * Whether the member [memberId] liked the row's tactic, for the card's heart (spec 8, 2026-12-05).
+     * A visitor (null) liked none: false, written into the SQL, so no lookup is made.
+     */
+    fun likedBy(memberId: Long?): Field<Boolean> =
+        if (memberId == null) {
+            DSL.inline(false).`as`(LIKED)
+        } else {
+            DSL
+                .field(
+                    DSL.exists(
+                        DSL
+                            .selectOne()
+                            .from(TACTIC_LIKES)
+                            .where(TACTIC_LIKES.TACTIC_ID.eq(TACTICS.ID), TACTIC_LIKES.USER_ID.eq(memberId)),
+                    ),
+                ).`as`(LIKED)
+        }
+
+    /** The values of [likeCount] and [likedBy] in a row that selected them. */
+    fun likeCountOf(r: Record): Int = r.get(LIKE_COUNT, Int::class.java)
+
+    fun likedOf(r: Record): Boolean = r.get(LIKED, Boolean::class.java)
 
     /** The condition of the left join of [BOSS_LOBBY_BACKGROUNDS]: the tactic's boss on its terrain. */
     val lobbyBackground: Condition =
