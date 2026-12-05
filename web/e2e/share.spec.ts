@@ -545,6 +545,51 @@ test('a Tab move never leaves the focus under the dock', async ({ page }) => {
   expect(cards, 'the step cards were passed').toBeGreaterThan(0);
 });
 
+// The share window is above the dock (the top layer): a focus in it is never covered, so the page
+// behind it is never scrolled for it.
+test('a Tab move in the share window leaves the page behind it where it is', async ({
+  page,
+  context,
+}) => {
+  await watchYouTube(page);
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page, { title: '영상 택틱', videoUrl: VIDEO });
+  await page.setViewportSize({ width: 390, height: 600 });
+  await openTactic(page, publicId);
+  await page.locator('.read-strip').getByRole('button', { name: '참고 영상' }).click();
+  await page.evaluate(() => {
+    const slot = document.querySelector('.read-player-slot');
+    if (slot) window.scrollBy(0, slot.getBoundingClientRect().bottom + 50);
+  });
+  const player = page.locator('.read-player');
+  await expect(player).toHaveClass('read-player is-mini is-dock');
+  await settled(player);
+  const before = await page.evaluate(() => window.scrollY);
+  // Pressed where it is, above the view: a click would scroll to it and bring the player back.
+  await page
+    .locator('.read-actions-row')
+    .getByRole('button', { name: '공유' })
+    .evaluate((button: HTMLElement) => button.click());
+  const dialog = page.getByRole('dialog', { name: '공유' });
+  await expect(dialog).toBeVisible();
+  const dock = await player.boundingBox();
+  if (dock === null) throw new Error('no dock');
+  let lowStops = 0;
+  for (let step = 0; step < 6; step++) {
+    await page.keyboard.press('Tab');
+    const where = await page.evaluate(async () => {
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      return {
+        bottom: document.activeElement?.getBoundingClientRect().bottom ?? 0,
+        scrollY: window.scrollY,
+      };
+    });
+    if (where.bottom > dock.y) lowStops++;
+    expect(where.scrollY, `Tab ${step}`).toBe(before);
+  }
+  expect(lowStops, 'a stop in the window below the dock top').toBeGreaterThan(0);
+});
+
 // Closing from the dock removes the player's place above the view. Chromium and Firefox hold the
 // content by scroll anchoring; Safari has none, so the page makes up for it, and only for what moved.
 for (const width of [1024, 390]) {

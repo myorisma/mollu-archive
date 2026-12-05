@@ -267,9 +267,12 @@ function useMiniPlayer(
     window.addEventListener('resize', pad);
     // Safari does not keep a focused element out of the scroll padding: where the focus lands
     // under the dock, it is scrolled clear. Checked at once and after the browser's own scroll.
+    // An open dialog is above the dock (the top layer), and a fixed box does not move with the
+    // page, so a focus in either is never scrolled for.
     const clear = (event: FocusEvent) => {
       const target = event.target;
       if (!(target instanceof Element) || box.current?.contains(target)) return;
+      if (target.closest('dialog[open]') || inFixedBox(target)) return;
       keepClear(target, box.current);
       requestAnimationFrame(() => {
         if (document.activeElement === target) keepClear(target, box.current);
@@ -314,15 +317,25 @@ function onScrollSettled(settled: () => void): () => void {
   return stop;
 }
 
+/** Whether the element or one of its ancestors is position: fixed. */
+function inFixedBox(element: Element): boolean {
+  for (let node: Element | null = element; node; node = node.parentElement) {
+    if (getComputedStyle(node).position === 'fixed') return true;
+  }
+  return false;
+}
+
 /**
- * Scrolls an element that sits under the dock up until it ends 12px above it, as the scroll
- * padding would; never so far that its top leaves the view. An element clear of the dock is left.
+ * Scrolls an element that the dock covers up until it ends 12px above the dock, as the scroll
+ * padding would; never so far that its top leaves the view. An element that does not meet the
+ * dock's box (above it, below the view, or beside it) is left.
  */
 function keepClear(element: Element, dock: Element | null) {
   if (!dock) return;
   const rect = element.getBoundingClientRect();
-  const top = dock.getBoundingClientRect().top;
+  const { top, left, right } = dock.getBoundingClientRect();
   if (rect.bottom <= top || rect.top >= window.innerHeight) return;
+  if (rect.right <= left || rect.left >= right) return;
   const shift = Math.min(rect.bottom - (top - DOCK_GAP), Math.max(rect.top, 0));
   if (shift >= 1) window.scrollBy({ top: shift, behavior: 'instant' });
 }

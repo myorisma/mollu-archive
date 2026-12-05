@@ -245,8 +245,12 @@ describe('the mini player', () => {
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
       this: Element,
     ) {
-      if (this.classList.contains('read-player')) return { top: 647 } as DOMRect;
-      if (this.classList.contains('after')) return { top: bottom - 42, bottom } as DOMRect;
+      if (this.classList.contains('read-player')) {
+        return { top: 647, left: 144, right: 378 } as DOMRect;
+      }
+      if (this.classList.contains('after')) {
+        return { top: bottom - 42, bottom, left: 16, right: 374 } as DOMRect;
+      }
       return {} as DOMRect;
     });
     render(<Player />);
@@ -264,6 +268,49 @@ describe('the mini player', () => {
     // Inside the dock: its own controls are never moved.
     fireEvent.focusIn(screen.getByRole('button', { name: '영상 닫기' }));
     expect(scrollBy).not.toHaveBeenCalled();
+  });
+
+  it('leaves a focus in an open dialog, in a fixed box, or beside the dock', () => {
+    setUp(390);
+    const scrollBy = vi.fn();
+    vi.stubGlobal('scrollBy', scrollBy);
+    vi.stubGlobal('innerHeight', 844);
+    vi.stubGlobal('requestAnimationFrame', vi.fn());
+    // Every element but the dock sits across the dock's top, on its side of the page.
+    let left = 16;
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
+    ) {
+      if (this.classList.contains('read-player')) {
+        return { top: 647, left: 144, right: 378 } as DOMRect;
+      }
+      return { top: 674, bottom: 716, left, right: left + 120 } as DOMRect;
+    });
+    render(<Player />);
+    fireEvent.click(screen.getByRole('button', { name: '참고 영상' }));
+    scrolled(true);
+
+    const dialog = document.createElement('dialog');
+    dialog.setAttribute('open', '');
+    const inDialog = document.createElement('button');
+    dialog.append(inDialog);
+    const fixed = document.createElement('div');
+    fixed.style.position = 'fixed';
+    const inFixed = document.createElement('button');
+    fixed.append(inFixed);
+    document.body.append(dialog, fixed);
+    fireEvent.focusIn(inDialog);
+    fireEvent.focusIn(inFixed);
+    // Left of the dock (16 to 136, the dock from 144): not covered.
+    fireEvent.focusIn(document.querySelector('.after') as HTMLElement);
+    expect(scrollBy).not.toHaveBeenCalled();
+
+    // The same line under the dock is scrolled clear: 716 - (647 - 12).
+    left = 200;
+    fireEvent.focusIn(document.querySelector('.after') as HTMLElement);
+    expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ top: 81, behavior: 'instant' });
+    dialog.remove();
+    fixed.remove();
   });
 
   it('does not close on Esc: the close button is the one way', () => {
