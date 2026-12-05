@@ -35,21 +35,13 @@ export function previewLines(members: readonly PreviewMember[]): {
 /**
  * The My tactics card's party 1 preview (direction.md 5.8 "Party 1 preview"): the read screen's
  * board of party 1 (only its filled slots) on a pale plate, the faces with their start skill glow
- * and the 조력자 badge, then "+N" for the other parties. With nobody in party 1, a box says so.
+ * and the 조력자 badge. The other parties have no mark of their own: the card's line 1 gives the
+ * party count. With nobody in party 1, a box says so.
  * It sits inside the card's link, so the board is a picture only (no ids, no names of its own),
  * and one hidden line says who is in it.
  */
-export function PartyPreview({
-  preview,
-  partyCount,
-  names,
-}: {
-  preview: MyTacticPreview;
-  partyCount: number;
-  names: TacticNames;
-}) {
+export function PartyPreview({ preview, names }: { preview: MyTacticPreview; names: TacticNames }) {
   const { strikers, specials } = previewLines(preview.members);
-  const more = Math.max(0, partyCount - 1);
   const lines = [
     { role: 'striker' as const, members: strikers },
     { role: 'special' as const, members: specials },
@@ -92,12 +84,6 @@ export function PartyPreview({
           </div>
           <span className="visually-hidden">파티1 {spoken}</span>
         </>
-      )}
-      {more > 0 && (
-        <span className="more-parties">
-          <span aria-hidden="true">+{more}</span>
-          <span className="visually-hidden">파티 {more}개 더</span>
-        </span>
       )}
     </div>
   );

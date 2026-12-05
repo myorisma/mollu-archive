@@ -176,7 +176,7 @@ test('the list filters and sorts by keyboard, the conditions in the address', as
   await expect(cards.locator('.mine-likes.is-liked')).toHaveText(['좋아요 1, 내가 누름']);
   await expect(cards.getByRole('button')).toHaveCount(0);
   // The run has no heart picture: the drawn heart, pink when liked, gray when not; the count
-  // keeps the plate's ink in both.
+  // keeps the row's white in both.
   const heartColor = (index: number) =>
     cards
       .nth(index)
@@ -189,13 +189,23 @@ test('the list filters and sorts by keyboard, the conditions in the address', as
       .locator('.mine-likes')
       .evaluate((mark) => getComputedStyle(mark).color);
   expect(await inkOf(0)).toBe(await inkOf(1));
-  // The mark sits right of the preview plate, its bottom edge on the plate's (5.9 "Like mark place").
-  const plate = await cards.nth(1).locator('.mine-party').boundingBox();
-  const mark = await cards.nth(1).locator('.mine-likes').boundingBox();
-  expect(plate && mark).toBeTruthy();
-  if (plate && mark) {
-    expect(Math.abs(plate.y + plate.height - (mark.y + mark.height))).toBeLessThan(0.5);
-    expect(mark.x).toBeGreaterThan(plate.x + plate.width);
+  // The mark ends line 3, after the terrain or the score, on the row's line, with no plate (5.9
+  // "Like mark place", option A); the party 1 preview has no "+N" beside it.
+  for (const index of [0, 1]) {
+    const meta = cards.nth(index).locator('.ig-meta');
+    await expect(meta.locator(':scope > *').last()).toHaveClass(/mine-likes/);
+    await expect(cards.nth(index).locator('.ig-party .mine-likes')).toHaveCount(0);
+    const where = await meta.locator('.ig-where').boundingBox();
+    const mark = await meta.locator('.mine-likes').boundingBox();
+    expect(where && mark).toBeTruthy();
+    if (where && mark) {
+      expect(Math.abs(where.y + where.height / 2 - (mark.y + mark.height / 2))).toBeLessThan(2);
+      expect(mark.x).toBeGreaterThan(where.x + where.width);
+    }
+    expect(
+      await meta.locator('.mine-likes').evaluate((mark) => getComputedStyle(mark).backgroundColor),
+    ).toBe('rgba(0, 0, 0, 0)');
+    await expect(cards.nth(index).locator('.mine-party')).not.toContainText('+');
   }
   // A visitor sees every heart gray, and no "내가 누름".
   const visitor = await context.browser()?.newPage();

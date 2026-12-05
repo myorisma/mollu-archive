@@ -221,7 +221,7 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
   // (direction.md 5.8, 2026-12-05).
   const listed = page.locator('.mine-item', { hasText: '브라우저에서 쓴 택틱' });
   await expect(listed.getByRole('button')).toHaveCount(0);
-  await expect(listed.getByRole('link').locator('.mine-likes')).toHaveText('좋아요 0');
+  await expect(listed.getByRole('link').locator('.ig-meta .mine-likes')).toHaveText('좋아요 0');
   await expect(listed.locator('.ig-score')).toHaveText('점수 4006+');
   await listed.getByRole('link').click();
   await expect(page).toHaveURL(`/tactics/${publicId}`);
