@@ -80,8 +80,9 @@ import { cellFocus } from './GrowthTable';
 import { LeaveGuard } from './LeaveGuard';
 import { Palette } from './Palette';
 import { PartySetup } from './PartySetup';
+import { revealStep } from './revealStep';
 import { SaveState } from './SaveState';
-import { cardWords, revealStep, StepsEditor } from './StepsEditor';
+import { cardWords, StepsEditor } from './StepsEditor';
 import { usePreviewSender } from './usePreviewSender';
 
 /** What the editor needs from the server before it opens (plan step 8, sections 4.8 and 4.9). */

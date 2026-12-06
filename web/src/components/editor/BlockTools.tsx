@@ -13,7 +13,7 @@ import type { TacticNames } from '../../tactic/names';
 import type { BlockPress } from '../tactic/BlockPress';
 import { PlusMark } from '../tactic/BlockTarget';
 import { useEditor } from './EditorContext';
-import { revealStep } from './StepsEditor';
+import { revealStep } from './revealStep';
 import { useStepsStatus } from './stepsStatus';
 
 /** The data-focus keys of a block and its tools. */
