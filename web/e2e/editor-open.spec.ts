@@ -377,7 +377,8 @@ for (const theme of ['light', 'dark'] as const) {
     await page.setViewportSize({ width: 390, height: 844 });
     for (const name of ['이어서 편집', '버리기']) {
       const box = await noticeButton(page, name).boundingBox();
-      expect(box?.height, `${name} is 44px high`).toBeGreaterThanOrEqual(44);
+      // Firefox gives 43.99997 when the box starts at a fractional y (the bar's saved line).
+      expect(box?.height, `${name} is 44px high`).toBeGreaterThanOrEqual(43.99);
       // The compact size (direction.md 29.1): a 34px drawn plate inside the 44px press box.
       const plate = await noticeButton(page, name).evaluate(
         (button) => getComputedStyle(button, '::before').height,

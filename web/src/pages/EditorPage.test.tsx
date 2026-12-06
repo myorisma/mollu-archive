@@ -1098,6 +1098,8 @@ describe('EditorPage with the automatic draft', () => {
     [...document.querySelectorAll('.editor-state > span')]
       .map((each) => each.textContent)
       .filter((text) => text !== '');
+  /** The quiet line of the saved content, saved 2026-11-27 14:07 in Seoul (direction.md 5.8). */
+  const OPENED_LINE = expect.stringMatching(/^저장됨 .*11월 27일 14:07$/);
   const DRAFT_AT = '2026-11-28T05:05:00Z';
   const DRAFTED = {
     draft: draftOf({ ...editResponse(EXAMPLE).tactic, title: '초안 제목' }) as never,
@@ -1107,7 +1109,7 @@ describe('EditorPage with the automatic draft', () => {
   it('says nothing at first, then waits, sends and says when it kept the draft', async () => {
     const store = serveStore();
     await openEditor();
-    expect(lines()).toEqual([]);
+    expect(lines()).toEqual([OPENED_LINE]);
 
     holdClock();
     typeTitle('새 제목');
@@ -1190,7 +1192,7 @@ describe('EditorPage with the automatic draft', () => {
     );
     // The focus starts on the notice itself, not on a button.
     expect(document.activeElement).toBe(notice());
-    expect(lines()).toEqual([]);
+    expect(lines()).toEqual([OPENED_LINE]);
 
     // The editing regions are inert; the party tabs, 미리보기 and 공유 are not.
     expect(titleBox().hasAttribute('inert')).toBe(true);
@@ -1230,7 +1232,7 @@ describe('EditorPage with the automatic draft', () => {
     expect(screen.getAllByRole('tab')).toHaveLength(1);
     await wait(60_000);
     expect(store.writes()).toEqual([]);
-    expect(lines()).toEqual([]);
+    expect(lines()).toEqual([OPENED_LINE]);
   });
 
   // direction.md 5.8 "Locked editor", variant E (2026-12-06).
@@ -1323,7 +1325,7 @@ describe('EditorPage with the automatic draft', () => {
     expect(titleBox().value).toBe('시험 택틱');
     expect(noticeText()).toMatch(OFFER);
     expect(document.activeElement).toBe(notice());
-    expect(lines()).toEqual([]);
+    expect(lines()).toEqual([OPENED_LINE]);
     await wait(60_000);
     expect(store.writes()).toEqual([]);
   });
@@ -1358,7 +1360,7 @@ describe('EditorPage with the automatic draft', () => {
     expect(notice()).toBeNull();
     expect(screen.getByText('임시저장본을 버렸습니다.')).toBeTruthy();
     expect(titleBox().hasAttribute('inert')).toBe(false);
-    expect(lines()).toEqual([]);
+    expect(lines()).toEqual([OPENED_LINE]);
     expect(document.activeElement).toBe(saveButton());
   });
 

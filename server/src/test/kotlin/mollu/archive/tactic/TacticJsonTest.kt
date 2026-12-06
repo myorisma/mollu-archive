@@ -735,6 +735,7 @@ class TacticJsonTest {
                 visibility = Visibility.PRIVATE,
                 hidden = false,
                 tactic = content(),
+                updatedAt = Instant.parse("2026-11-27T01:00:00Z"),
                 exTags = emptyList(),
                 draft = null,
                 draftSavedAt = null,

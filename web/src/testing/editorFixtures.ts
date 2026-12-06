@@ -99,6 +99,7 @@ export function editResponse(
     hidden: false,
     draft: null,
     draftSavedAt: null,
+    updatedAt: '2026-11-27T05:07:00Z',
     exTags: [],
     tactic: {
       title: '시험 택틱',

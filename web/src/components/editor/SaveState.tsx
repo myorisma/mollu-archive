@@ -35,8 +35,11 @@ function draftText({ draft, keptAt }: AutosaveSnapshot): string | null {
 /**
  * The state lines of the editor bar (direction.md 5.8 "편집 줄" and "자동 임시저장과 초안"): the
  * save's, then the automatic draft's, then the problems. A screen reader hears the first line and
- * the draft's failures, not its ordinary words, which change every few seconds. While the draft
- * offer locks the editor the lines are empty: nothing is unsaved (from 2026-12-06).
+ * the draft's failures, not its ordinary words, which change every few seconds. Whenever nothing is
+ * unsaved, the first line is the saved content's time, "저장됨 14:07" ("Saved time when clean", from
+ * 2026-12-07), locked by the draft offer included. It sits outside the live region: it is the bar's
+ * text, not news, so opening the editor or an undo back to the saved content says nothing. A save
+ * is told by its own notice, "저장했습니다".
  */
 export function SaveState({
   locked = false,
@@ -50,7 +53,7 @@ export function SaveState({
   locked?: boolean;
   saving: boolean;
   dirty: boolean;
-  /** When "저장" last succeeded, until the next edit. */
+  /** When the saved content was saved, or null when the server did not say. */
   savedAt: string | null;
   autosave: AutosaveSnapshot;
   problems: number;
@@ -59,17 +62,17 @@ export function SaveState({
   // A save takes the place of the drafts: its line says nothing about them.
   const failure = saving || locked ? null : failureText(autosave.draft);
   const note = !saving && dirty ? draftText(autosave) : null;
+  const clean = !saving && !dirty && savedAt !== null;
   return (
     <div className="editor-state">
       <span aria-live="polite">
         {saving ? (
           <span className="saving">저장하는 중</span>
-        ) : dirty ? (
-          <span className="dirty">저장하지 않은 편집 내용이 있습니다</span>
         ) : (
-          savedAt !== null && <span className="saved">저장됨 {clockText(savedAt)}</span>
+          dirty && <span className="dirty">저장하지 않은 편집 내용이 있습니다</span>
         )}
       </span>
+      {clean && <span className="saved">저장됨 {clockText(savedAt)}</span>}
       {note !== null && <span className="draft-note">{note}</span>}
       <span className="draft-failed" aria-live="polite">
         {failure}

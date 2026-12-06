@@ -30,6 +30,7 @@ export function tacticStore(tactic: TacticContent, path = '/api/v1/tactics/T1') 
     tactic: structuredClone(tactic),
     draft: null as unknown,
     draftSavedAt: null as string | null,
+    updatedAt: '2026-11-27T05:07:00Z',
     deleted: false,
   };
   /** What the next writes meet, first first. */
@@ -66,6 +67,7 @@ export function tacticStore(tactic: TacticContent, path = '/api/v1/tactics/T1') 
     hidden: false,
     draft: row.draft as TacticEditResponse['draft'],
     draftSavedAt: row.draftSavedAt,
+    updatedAt: row.updatedAt,
     exTags: [],
     tactic: structuredClone(row.tactic),
   });
@@ -94,6 +96,7 @@ export function tacticStore(tactic: TacticContent, path = '/api/v1/tactics/T1') 
         row.tactic = { ...body.tactic, title };
         row.draft = null;
         row.draftSavedAt = null;
+        row.updatedAt = STORED_AT;
         row.revision += 1;
         return Response.json({ revision: row.revision, updatedAt: STORED_AT, title });
       });
