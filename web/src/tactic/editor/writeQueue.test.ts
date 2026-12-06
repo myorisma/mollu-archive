@@ -4,7 +4,6 @@ import { clearCsrfCookie, fakeServer, setCsrfCookie } from '../../testing/fakeSe
 import { EXAMPLE } from '../../testing/tacticFixtures';
 import {
   DroppedDraftError,
-  deleteJob,
   discardJob,
   StaleRevisionError,
   saveJob,
@@ -18,7 +17,7 @@ import {
 /** A write the test answers by hand: what it was sent with, and its answer to give. */
 function heldJob<T>(result: T) {
   const sentWith: number[] = [];
-  let answer: (revision: number | null) => void = () => {};
+  let answer: (revision: number) => void = () => {};
   let fail: (error: unknown) => void = () => {};
   const job: WriteJob<T> = (revision) => {
     sentWith.push(revision);
@@ -30,7 +29,7 @@ function heldJob<T>(result: T) {
   return {
     job,
     sentWith,
-    answer: (next: number | null) => answer(next),
+    answer: (next: number) => answer(next),
     fail: (error: unknown) => fail(error),
   };
 }
@@ -183,14 +182,6 @@ describe('WriteQueue', () => {
     await expect(two).rejects.toBeInstanceOf(StaleRevisionError);
     expect(waiting.sentWith).toEqual([]);
   });
-
-  it('sends nothing after a delete', async () => {
-    const queue = new WriteQueue(1);
-    await queue.enqueue(async () => ({ result: undefined, revision: null }));
-    const after = heldJob('a');
-    await expect(queue.enqueue(after.job)).rejects.toBeInstanceOf(StaleRevisionError);
-    expect(after.sentWith).toEqual([]);
-  });
 });
 
 // Plan step 9, section 6, test 3: the drafts in the line.
@@ -240,22 +231,6 @@ describe('WriteQueue with drafts', () => {
     expect(saving.sentWith).toEqual([2]);
     saving.answer(3);
     await three;
-  });
-
-  it('drops a waiting draft for a delete', async () => {
-    const queue = new WriteQueue(1);
-    const [out, waiting] = [draft('a'), draft('b')];
-    const one = queue.enqueue(out.job);
-    await settle();
-    const two = queue.enqueue(waiting.job);
-    const gone = queue.enqueue(
-      Object.assign(async () => ({ result: 'gone', revision: null }), { deletes: true }),
-    );
-    out.answer(2);
-    await one;
-    await expect(two).rejects.toBeInstanceOf(DroppedDraftError);
-    expect(await gone).toBe('gone');
-    expect(waiting.sentWith).toEqual([]);
   });
 
   it('drops a waiting draft for a discard, and never drops or replaces the discard', async () => {
@@ -362,16 +337,5 @@ describe('the jobs', () => {
     expect(server.sent[0].body).toBeUndefined();
     expect(server.sent[0].headers.get('X-XSRF-TOKEN')).toBe('token-1');
     expect(queue.revision).toBe(5);
-  });
-
-  it('delete the tactic and end the line', async () => {
-    setCsrfCookie('token-1');
-    const server = fakeServer({
-      'DELETE /api/v1/tactics/abc': () => new Response(null, { status: 204 }),
-    });
-    const queue = new WriteQueue(4);
-    await queue.enqueue(deleteJob('abc'));
-    expect(server.requests()).toEqual(['DELETE /api/v1/tactics/abc']);
-    expect(queue.revision).toBeNull();
   });
 });

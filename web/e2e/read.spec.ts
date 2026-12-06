@@ -10,7 +10,7 @@ import {
   table,
   withDatabase,
 } from './accounts';
-import { hideAriaReflection, showNames } from './editor';
+import { hideAriaReflection } from './editor';
 import { E2E_ADMIN_SUBJECT } from './fake-oidc';
 import {
   EXAMPLE_DOCUMENT,
@@ -478,22 +478,23 @@ test('a student without an image shows the name', async ({ page }) => {
   await expect(specials.locator('.fcard-noface')).toHaveText(student(20001).name);
   await expect(specials.locator('.fcard-noface')).toBeVisible();
 
-  // In a block (20001's EX on 10001) no name is drawn under a face (direction.md 29.5): the name
-  // of the student without a face stands in its place, and the other one's is never drawn.
+  // In a block (20001's EX on 10001) no name is drawn under a face (direction.md 29.5, and
+  // "이름 보기" was removed, 29.7): the name of the student without a face stands in its place, and
+  // the other one's is never drawn.
   const block = cardOf(page, '코스트 6.5').locator('.block').first();
   const user = block.locator('.student-figure').first();
   const target = block.locator('.block-target .student-figure');
   await expect(user.locator('img')).toHaveCount(0);
   await expect(target.locator('img')).toHaveCount(1);
-  await expect(page.getByRole('button', { name: '이름 보기' })).toHaveAttribute(
-    'aria-pressed',
-    'false',
-  );
+  await expect(page.getByRole('button', { name: '이름 보기' })).toHaveCount(0);
   await expect(user.getByText(student(20001).name)).toBeVisible();
   await expect(target.locator('.student-name')).toHaveCount(0);
   await expect(specials.locator('.fcard-noface')).toBeVisible();
 
-  await showNames(page);
+  // A choice a browser stored before the removal is not read any more.
+  await page.evaluate(() => window.localStorage.setItem('mollu-archive.names', 'shown'));
+  await page.reload();
+  await expect(cardOf(page, '코스트 6.5')).toBeVisible();
   await expect(target.locator('.student-name')).toHaveCount(0);
   await expect(user.getByText(student(20001).name)).toBeVisible();
 });

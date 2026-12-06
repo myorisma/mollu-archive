@@ -19,12 +19,14 @@ export function shownTitle(title: string): string {
 /**
  * The read screen head (direction.md 5.10c, user decision "a2l1", 2026-12-06): the board card's art
  * band (shared with the card, ArtBand.tsx) with the boss, the difficulty and the content, the h1,
- * and the type, terrain and season; at its foot a strip with the score, [like] and "▶ 참고 영상".
+ * and the type, terrain and season; at its foot a strip with the score and [like] at the left, and
+ * "▶ 참고 영상" and [edit], the author's "편집" (29.7, head C), at the right end.
  * Under the band the player when it is open, the byline with 수정일, the original of a fork, the
  * description and [actions], the button row.
  *
  * The read screen passes the like button, the popup its text mark, and the preview nothing. With
- * neither a score nor a video there is no strip, and the like ends line 3. The preview draws no
+ * neither a score, a video nor [edit] there is no strip, and the like ends line 3. The popup has no
+ * [edit]. The preview draws no
  * pictures ([pictures] false: it asks the server nothing) and has no [updatedAt].
  */
 export function TacticHead({
@@ -37,6 +39,7 @@ export function TacticHead({
   forkedFrom,
   pictures = true,
   like,
+  edit,
   actions,
 }: {
   tactic: TacticContent;
@@ -48,6 +51,8 @@ export function TacticHead({
   forkedFrom?: TacticForkedFrom | null;
   pictures?: boolean;
   like?: ReactNode;
+  /** The author's "편집", at the strip's right end. */
+  edit?: ReactNode;
   actions?: ReactNode;
 }) {
   const score = shownScore(tactic.score);
@@ -55,7 +60,7 @@ export function TacticHead({
   const youTube = url ? youTubeVideo(url) : null;
   const video = useVideo();
   const band = useBandHeight();
-  const strip = score !== null || url !== null;
+  const strip = score !== null || url !== null || Boolean(edit);
   const description = tactic.description.trim();
 
   return (
@@ -114,7 +119,12 @@ export function TacticHead({
                 {like}
               </div>
             )}
-            {url && <VideoControl url={url} youTube={youTube} video={video} />}
+            {(url || edit) && (
+              <div className="read-strip-end">
+                {url && <VideoControl url={url} youTube={youTube} video={video} />}
+                {edit}
+              </div>
+            )}
           </div>
         )}
       </header>
