@@ -76,12 +76,13 @@ export type SaveOutcome =
 /**
  * How a draft discard went (14 item 79):
  * - `discarded`: the server holds no draft. [saved] is the saved content it holds, which the editor
- *   now shows; [earlierSave] says a save of this editor had landed unanswered and changed it;
+ *   now shows, and [savedAt] when it was saved; [earlierSave] says a save of this editor had landed
+ *   unanswered and changed it;
  * - `conflict`: someone else wrote the tactic, and nothing was discarded;
  * - `failed`: no answer, a server error, a refusal or a write in the way: nothing changed.
  */
 export type DiscardOutcome =
-  | { kind: 'discarded'; saved: TacticContent; earlierSave: boolean }
+  | { kind: 'discarded'; saved: TacticContent; savedAt: string; earlierSave: boolean }
   | { kind: 'conflict' }
   | { kind: 'failed' }
   | { kind: 'ended' }
@@ -99,8 +100,11 @@ export type AutosaveOptions = {
   content: TacticContent;
   /** Whether the editor opens with the draft offered and nothing may be sent (spec 6.1). */
   held?: boolean;
-  /** A save of ours had landed without an answer: [saved] is what the server holds now. */
-  onSynced: (saved: TacticContent) => void;
+  /**
+   * A save of ours had landed without an answer: [saved] is what the server holds now, saved at
+   * [savedAt].
+   */
+  onSynced: (saved: TacticContent, savedAt: string) => void;
   /** Someone else wrote the tactic. */
   onConflict: () => void;
   /** The server said 401. */
@@ -112,6 +116,8 @@ export class Autosave {
   private content: TacticContent;
   /** The saved content as the server holds it, as far as the editor knows. */
   private serverSaved!: TacticContent;
+  /** When the server saved [serverSaved]. */
+  private serverSavedAt!: string;
   /** The server's draft, or, without one, the draft the saved content would be. */
   private target: unknown;
   private targetAt: string | null = null;
@@ -270,6 +276,7 @@ export class Autosave {
 
   private adopt(response: TacticEditResponse): void {
     this.serverSaved = response.tactic;
+    this.serverSavedAt = response.updatedAt;
     const draft = response.draft ?? null;
     this.target = draft ?? draftOf(startingContent(response.tactic));
     this.targetAt = draft === null ? null : (response.draftSavedAt ?? null);
@@ -422,6 +429,7 @@ export class Autosave {
         const stored =
           answer.title === content.title ? content : { ...content, title: answer.title };
         this.serverSaved = stored;
+        this.serverSavedAt = answer.updatedAt;
         this.target = draftOf(stored);
         this.targetAt = null;
         this.serverHasDraft = false;
@@ -516,7 +524,7 @@ export class Autosave {
     this.failures = 0;
     this.gaveUp = false;
     this.clearRetry();
-    return { kind: 'discarded', saved, earlierSave };
+    return { kind: 'discarded', saved, savedAt: this.serverSavedAt, earlierSave };
   }
 
   /** "이어 가기": one at a time, shared by whoever met the 409. */
@@ -607,7 +615,7 @@ export class Autosave {
     this.options.queue.reset(fresh.revision);
     this.phase = 'open';
     this.failures = 0;
-    if (savedChanged) this.options.onSynced(startingContent(fresh.tactic));
+    if (savedChanged) this.options.onSynced(startingContent(fresh.tactic), fresh.updatedAt);
     return 'mine';
   }
 

@@ -218,7 +218,8 @@ export function Editor({
   const [discardError, setDiscardError] = useState(false);
   /** The read after another writer's write failed: the notice offers only "다시 불러오기". */
   const [rereadError, setRereadError] = useState<string | null>(null);
-  const [savedAt, setSavedAt] = useState<string | null>(null);
+  /** When the saved content was saved: the bar shows it while nothing is unsaved (5.8). */
+  const [savedAt, setSavedAt] = useState<string | null>(data.tactic.updatedAt);
   const [generation, setGeneration] = useState(0);
   const [party, setParty] = useState(0);
   const [chosen, setChosen] = useState<ReadonlyMap<number, string>>(() => new Map());
@@ -244,10 +245,11 @@ export function Editor({
       response: data.tactic,
       content: opening.edited,
       held: locks(opening.notice),
-      onSynced: (content) => {
+      onSynced: (content, at) => {
         // A discard shows what it found itself.
         if (discarding.current) return;
         setSaved(content);
+        setSavedAt(at);
         setNotice(null);
       },
       // While locked only a discard writes: it reads the tactic again instead of the panel.
@@ -480,7 +482,6 @@ export function Editor({
       if (after === before) return;
       latestEdited.current = after;
       setEdited(after);
-      setSavedAt(null);
       setStatus(null);
       setResult((now) =>
         now?.kind === 'saved' || now?.kind === 'discarded' || now?.kind === 'reread' ? null : now,
@@ -603,7 +604,6 @@ export function Editor({
     const content = way === 'undo' ? entry.before : entry.after;
     latestEdited.current = content;
     setEdited(content);
-    setSavedAt(null);
     setResult((now) =>
       now?.kind === 'saved' || now?.kind === 'discarded' || now?.kind === 'reread' ? null : now,
     );
@@ -795,7 +795,7 @@ export function Editor({
     setSaved(next.saved);
     replaceEdited(next.edited);
     setNotice(next.notice);
-    setSavedAt(null);
+    setSavedAt(fresh.updatedAt);
     setHint(false);
     setDiscardError(false);
     setRereadError(null);
@@ -901,7 +901,7 @@ export function Editor({
           setSaved(outcome.saved);
           replaceEdited(outcome.saved);
           setNotice(null);
-          setSavedAt(null);
+          setSavedAt(outcome.savedAt);
           startOver();
           setResult({ kind: 'discarded', earlierSave: outcome.earlierSave });
           focusLater('save');

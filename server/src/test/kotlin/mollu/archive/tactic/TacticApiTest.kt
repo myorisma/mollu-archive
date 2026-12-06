@@ -99,6 +99,7 @@ class TacticApiTest : TacticDbTest() {
 
         val edit = edit(publicId)
         assertEquals(0, edit["revision"].asLong())
+        assertEquals(at, Instant.parse(edit["updatedAt"].asString()))
         assertTrue(edit["draft"].isNull)
         assertTrue(edit["draftSavedAt"].isNull)
     }

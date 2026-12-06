@@ -543,6 +543,12 @@ test('the edit bar joins 공유 설정 and 미리보기, and 저장 waits for an
     'rgb(94, 134, 179) 0px 0px 0px 1px inset',
   );
 
+  // Nothing unsaved: the first state line is the quiet saved time, outside the live region (5.8
+  // "Saved time when clean").
+  const savedLine = page.locator('.editor-state .saved');
+  await expect(savedLine).toHaveText(/^저장됨 \d\d:\d\d$/);
+  expect(await savedLine.evaluate((line) => line.closest('[aria-live]'))).toBeNull();
+
   // Nothing unsaved: 저장 is off, says why, and a press sends nothing.
   await expect(save).toHaveClass(/(^| )ig-final( |$)/);
   await expect(save).toHaveAttribute('aria-disabled', 'true');
@@ -569,12 +575,22 @@ test('the edit bar joins 공유 설정 and 미리보기, and 저장 waits for an
   const narrowSave = await boxOf(save);
   expect(narrowSave.y).toBeCloseTo(narrowPlate.y, 0);
   expect(narrowSave.x + narrowSave.width).toBeLessThanOrEqual(390);
-  // The state lines have a row of their own there, kept at two lines: an edit does not move the
+  // The state lines have a row of their own there, kept at two lines, the first holding the saved
+  // time while nothing is unsaved: an edit, or a return to the saved content, does not move the
   // page under the bar.
   const bar = page.locator('.editor-bar');
+  await expect(savedLine).toHaveText(/^저장됨 \d\d:\d\d$/);
+  const state = await boxOf(page.locator('.editor-state'));
+  const savedBox = await boxOf(savedLine);
+  expect(savedBox.x).toBeCloseTo(state.x, 0);
+  expect(savedBox.y).toBeCloseTo(state.y, 0);
   const savedHeight = (await boxOf(bar)).height;
   await titleBox(page).fill('다시 고친 제목');
   await expect(page.getByText('저장하지 않은 편집 내용이 있습니다')).toBeVisible();
+  await expect(savedLine).toHaveCount(0);
+  expect((await boxOf(bar)).height).toBeCloseTo(savedHeight, 0);
+  await titleBox(page).fill('고친 제목');
+  await expect(savedLine).toHaveText(/^저장됨 \d\d:\d\d$/);
   expect((await boxOf(bar)).height).toBeCloseTo(savedHeight, 0);
 
   // 360 and 320: tighter padding keeps the plate and 저장 on one row, 44px high, inside the

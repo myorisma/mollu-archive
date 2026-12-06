@@ -179,6 +179,24 @@ describe('실행 취소 and 다시 실행', () => {
     expect(blocksOf('s1')).toBe(3);
   });
 
+  it('bring back the quiet saved time when the undo reaches the saved content (5.8)', async () => {
+    editServer({}, editResponse());
+    await openEditor();
+    const state = () => document.querySelector('.editor-state') as HTMLElement;
+    const saved = () => state().querySelector('.saved');
+    expect(saved()?.textContent).toMatch(/^저장됨 .*11월 27일 14:07$/);
+    expect(saved()?.closest('[aria-live]')).toBeNull();
+
+    chooseFirstCard();
+    keyInBox('1');
+    expect(saved()).toBeNull();
+    expect(state().textContent).toContain('저장하지 않은 편집 내용이 있습니다');
+
+    fireEvent.click(undoButton());
+    expect(saved()?.textContent).toMatch(/^저장됨 .*11월 27일 14:07$/);
+    expect(state().querySelector('[aria-live]')?.textContent).toBe('');
+  });
+
   it('leave Ctrl+Z to the browser in a text field', async () => {
     editServer({}, editResponse());
     await openEditor();

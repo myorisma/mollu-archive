@@ -353,6 +353,7 @@ class TacticService(
             visibility = tactic.visibility,
             hidden = tactic.hiddenAt != null,
             tactic = content,
+            updatedAt = tactic.updatedAt,
             exTags = exTagsOf(content.document),
             draft = tactic.draft,
             draftSavedAt = tactic.draftSavedAt,
