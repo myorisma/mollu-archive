@@ -1,24 +1,12 @@
-import { type CSSProperties, useMemo } from 'react';
+import { useMemo } from 'react';
 import type { MyTacticItem } from '../api';
-import {
-  BOSS_TYPE_LABELS,
-  DIFFICULTY_GAME_WORDS,
-  DIFFICULTY_LABELS,
-  TERRAIN_LABELS,
-  TYPE_COLORS,
-} from '../labels';
 import { TacticNames } from '../tactic/names';
-import { BossTypeIcon, LikeHeart, TerrainIcon } from './GameIcons';
+import { shownScore } from '../tactic/score';
+import { LikeHeart } from './GameIcons';
 import { NumText } from './NumText';
-import { useFace, usePicture } from './StudentFace';
+import { BandArt, BandDifficulty, BandWhere } from './tactic/ArtBand';
 import { PartyPreview } from './tactic/PartyPreview';
 import { shownTitle } from './tactic/TacticHead';
-
-/** The score as written (spec 6.5, 14: free text), or null when there is none. */
-export function shownScore(score: string | null | undefined): string | null {
-  const written = score?.trim() ?? '';
-  return written === '' ? null : written;
-}
 
 /**
  * What the card draws: a My tactics item, or a tactic list item (spec 8 `GET /tactics`, the same
@@ -58,49 +46,19 @@ export function MyTacticCard({ item }: { item: TacticCardItem }) {
   const title = shownTitle(item.title);
   const address = `/tactics/${encodeURIComponent(item.publicId)}`;
   const names = useMemo(() => new TacticNames(item.students, []), [item.students]);
-  const background = usePicture(item.boss.lobbyBgUrl);
-  const portrait = useFace(item.boss.portraitUrl);
   const score = shownScore(item.score);
-
-  // The face point places the picture in the art box; the scale sets its height (direction.md 5.8).
-  const face = {
-    '--fx': item.boss.portraitFace.x,
-    '--fy': item.boss.portraitFace.y,
-    '--s': item.boss.portraitFace.scale,
-  } as CSSProperties;
 
   return (
     <li className="mine-item">
       <a className="mine-link" href={address}>
-        <span
-          className={background ? 'ig-bg' : `ig-bg is-fallback is-${item.terrain}`}
-          style={background ? { backgroundImage: `url(${JSON.stringify(background)})` } : undefined}
-          aria-hidden="true"
-        />
-        <span className="ig-art" aria-hidden="true">
-          {portrait.src ? (
-            <img
-              className="ig-boss"
-              src={portrait.src}
-              alt=""
-              style={face}
-              onError={portrait.fail}
-            />
-          ) : (
-            <span className="ig-none">{item.boss.name}</span>
-          )}
-        </span>
-        <span className="ig-scrim" aria-hidden="true" />
+        <BandArt boss={item.boss} terrain={item.terrain} />
         <div className="ig-text">
           <p className="ig-top">
             <span className="ig-boss-name">{item.boss.name}</span>{' '}
             {/* The difficulty and the party count wrap as one: a long boss name goes on a line
                 of its own instead of leaving the count alone on the next (direction.md 5.8). */}
             <span className="ig-rank">
-              <span className="ig-diff" lang="en" aria-hidden="true">
-                {DIFFICULTY_GAME_WORDS[item.difficulty]}
-              </span>
-              <span className="visually-hidden">{DIFFICULTY_LABELS[item.difficulty]}</span>{' '}
+              <BandDifficulty difficulty={item.difficulty} />{' '}
               <span className="pc">
                 <b>{item.partyCount}</b> <small>파티</small>
               </span>
@@ -115,16 +73,7 @@ export function MyTacticCard({ item }: { item: TacticCardItem }) {
           <h2 className={item.title.trim() === '' ? 'ig-title is-empty' : 'ig-title'}>{title}</h2>
           <p className="ig-meta">
             {/* The type and the terrain wrap as one: the row breaks only before a ruled part. */}
-            <span className="ig-where">
-              <span className={`icon-name ig-type is-${TYPE_COLORS[item.armorType]}`}>
-                <BossTypeIcon armorType={item.armorType} size={20} />
-                {BOSS_TYPE_LABELS[item.armorType]}
-              </span>{' '}
-              <span className="icon-name ig-terrain">
-                <TerrainIcon terrain={item.terrain} size={20} />
-                {TERRAIN_LABELS[item.terrain]}
-              </span>
-            </span>
+            <BandWhere armorType={item.armorType} terrain={item.terrain} />
             {score && (
               <>
                 {' '}

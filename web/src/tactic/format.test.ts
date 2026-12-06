@@ -7,7 +7,6 @@ import {
   startHpText,
   timingLabel,
   timingText,
-  videoHost,
 } from './format';
 
 describe('the timing band', () => {
@@ -79,14 +78,8 @@ describe('the tactic facts', () => {
 
   it("writes a day as Korea's calendar has it", () => {
     // 2026-11-28 15:30 UTC is already the 29th in Seoul.
-    expect(dateText('2026-11-28T15:30:00Z')).toBe('2026년 11월 29일');
-    expect(dateText('2026-11-28T01:00:00Z')).toBe('2026년 11월 28일');
-  });
-
-  it("names a video link by its address's host", () => {
-    expect(videoHost('https://www.youtube.com/watch?v=abc')).toBe('youtube.com');
-    expect(videoHost('https://youtu.be/abc')).toBe('youtu.be');
-    expect(videoHost('not an address')).toBe('not an address');
+    expect(dateText('2026-11-28T15:30:00Z')).toBe('2026.11.29');
+    expect(dateText('2026-11-28T01:00:00Z')).toBe('2026.11.28');
   });
 });
 

@@ -1,5 +1,5 @@
 // The reference video's player (plan step 11, section 7.2; direction.md 5.10 "참고 영상 재생 창").
-// Only an address read as YouTube's gets "여기서 재생", and the player is youtube-nocookie's, made
+// Only an address read as YouTube's gets "참고 영상" (the read screen head), and the player is youtube-nocookie's, made
 // only after the press: before it nothing goes to YouTube.
 
 /** A YouTube video the player can show: its id and where it starts, in seconds (0: the start). */

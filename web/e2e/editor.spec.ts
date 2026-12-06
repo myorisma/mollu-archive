@@ -226,11 +226,16 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
   await listed.getByRole('link').click();
   await expect(page).toHaveURL(`/tactics/${publicId}`);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('브라우저에서 쓴 택틱');
-  await expect(page.locator('.read-meta')).toContainText(READ_BOSS.name);
-  await expect(page.locator('.read-byline')).toHaveText('작성자 작성자 선생님');
-  const facts = page.getByRole('region', { name: '택틱 정보' });
-  await expect(facts.locator('dd')).toContainText(['4006+', '03:05.250', 'youtube.com']);
-  await expect(facts.locator('p.read-description')).toHaveText('끝까지 브라우저에서 썼습니다.');
+  // The head band (direction.md 5.10c): the score and the video on its strip, the clear time at
+  // the bottom of the tactic body.
+  await expect(page.locator('.read-band .ig-top')).toContainText(READ_BOSS.name);
+  await expect(page.locator('.read-byline')).toContainText('작성자 작성자 선생님 · 수정일 ');
+  await expect(page.locator('.read-strip .read-score')).toHaveText('점수 4006+');
+  await expect(
+    page.locator('.read-strip').getByRole('button', { name: '참고 영상' }),
+  ).toBeVisible();
+  await expect(page.locator('.read-clear-time')).toHaveText('클리어 타임 03:05.250');
+  await expect(page.locator('p.read-description')).toHaveText('끝까지 브라우저에서 썼습니다.');
   const panel = page.getByRole('tabpanel');
   const strikers = panel.getByRole('list', { name: '스트라이커' }).getByRole('listitem');
   await expect(strikers.locator('.fcard-base')).toHaveText([DRAWN, NAMED]);
@@ -502,8 +507,8 @@ test('the window title, the fold and the preview line up', async ({ page, contex
   await preview.setViewportSize({ width: 1280, height: 800 });
   await expect(preview.locator('li.tactic-card').first()).toBeVisible();
   const notice = await boxOf(preview.locator('.read-notice'));
-  const facts = await boxOf(preview.locator('.read-facts'));
-  expect([notice.x, notice.width]).toEqual([facts.x, facts.width]);
+  const band = await boxOf(preview.locator('header.read-band'));
+  expect([notice.x, notice.width]).toEqual([band.x, band.width]);
 });
 
 /**
