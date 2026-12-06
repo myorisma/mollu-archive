@@ -6,6 +6,7 @@ import { partyName } from '../../tactic/format';
 import { TACTIC_LIMITS } from '../../tactic/limits';
 import { EQUIPMENT_PATHS, readSpec, type SpecPath } from '../../tactic/spec';
 import { UndoIcon } from '../GameIcons';
+import { NumText } from '../NumText';
 import { StudentFace, useFace } from '../StudentFace';
 import { StudentName } from '../StudentName';
 import { useEditor } from './EditorContext';
@@ -35,7 +36,7 @@ const GROUPS: readonly Group[] = [
     columns: [
       { path: 'star', head: '성급', name: '성급' },
       { path: 'level', head: 'Lv', name: '레벨' },
-      { path: 'weaponLevel', head: '고유무기', name: '고유무기 레벨' },
+      { path: 'weaponLevel', head: '전용무기', name: '전용무기 레벨' },
     ],
   },
   { head: '인연', columns: [{ path: 'bondRank', head: '랭크', name: '인연 랭크' }] },
@@ -90,15 +91,15 @@ const LOCKED: readonly SpecPath[] = [
   'uniqueItemTier',
 ];
 
-const STAR_REASON = '5성부터 적을 수 있습니다.';
-const LOCKED_REASON = '퍼펙트 적용 중입니다. 끄면 고칠 수 있습니다.';
+const STAR_REASON = '5성부터 입력할 수 있습니다.';
+const LOCKED_REASON = '퍼펙트 적용 중입니다. 끄면 수정할 수 있습니다.';
 const NO_ITEM_REASON = '애용품이 없는 학생입니다.';
 
 /**
  * The star cell's choices: "" none, "1" to "5" the star, "w1" to "w4" five stars and the weapon.
  */
 const STAR_CHOICES: readonly { value: string; label: string }[] = [
-  { value: '', label: '고르지 않음' },
+  { value: '', label: '선택 안 함' },
   ...Array.from({ length: TACTIC_LIMITS.STAR_MAX - TACTIC_LIMITS.STAR_MIN + 1 }, (_, at) => {
     const star = TACTIC_LIMITS.STAR_MIN + at;
     return { value: String(star), label: `${star}성` };
@@ -154,7 +155,8 @@ type Undo = {
  * left while the table scrolls sideways.
  */
 export function GrowthTable({ index }: { index: number }) {
-  const { content, edit, names, students, focusLater, specFolded, setSpecFolded } = useEditor();
+  const { content, edit, names, students, focusLater, specFolded, setSpecFolded, locked } =
+    useEditor();
   const party = content.document.parties[index];
   const headId = useId();
   const bodyId = useId();
@@ -220,11 +222,11 @@ export function GrowthTable({ index }: { index: number }) {
 
   return (
     <div className={folded ? 'growth is-folded' : 'growth'}>
-      <div className="growth-title">
+      <div className="growth-title" inert={locked || undefined}>
         <h3 id={headId}>{name} 학생 상세 스펙</h3>
         {!folded && (
           <p className="growth-hint">
-            퍼펙트 적용을 켜면 성급·레벨·고유무기·스킬·장비·애용품이 최고값으로 잠깁니다.
+            퍼펙트 적용을 켜면 성급·레벨·전용무기·스킬·장비·애용품이 최고값으로 잠깁니다.
           </p>
         )}
         <button
@@ -246,7 +248,8 @@ export function GrowthTable({ index }: { index: number }) {
           // biome-ignore lint/a11y/noNoninteractiveTabindex: the keyboard's way to scroll the table
           tabIndex={0}
         >
-          <table className="growth-table">
+          {/* Locked inside the scroller, so the table still scrolls sideways (14 item 79). */}
+          <table className="growth-table" inert={locked || undefined}>
             <thead>
               <tr>
                 <th scope="col" rowSpan={2} className="growth-who">
@@ -274,7 +277,7 @@ export function GrowthTable({ index }: { index: number }) {
                       scope="col"
                       className={at === 0 ? 'growth-group' : undefined}
                     >
-                      {column.head}
+                      <NumText text={column.head} />
                     </th>
                   )),
                 )}
@@ -310,11 +313,11 @@ export function GrowthTable({ index }: { index: number }) {
         </span>
         {EQUIPMENT.slice(1).map((_, at) => (
           <span key={EQUIPMENT[at]} id={reasons.equipment(at + 1)} hidden>
-            {at + 1}칸을 먼저 적으세요.
+            {at + 1}칸을 먼저 입력하세요.
           </span>
         ))}
         <p className="growth-note">
-          점선 칸은 막힌 칸입니다. 고유무기와 능력 개방은 5성부터, 장비는 앞 칸부터 적습니다. 빗금
+          점선 칸은 막힌 칸입니다. 전용무기와 능력 개방은 5성부터, 장비는 앞 칸부터 입력합니다. 빗금
           칸은 애용품이 없는 학생입니다.
         </p>
         {/* A polite live region, not role="status": it stays on the page, empty until a switch. */}
@@ -457,7 +460,7 @@ function GrowthRow({
     );
     if (low) forget(FROM_FIVE);
     if (cleared.length > 0) {
-      onSay(`${student.label}: 5성 아래라 고유무기 레벨과 능력 개방 값을 비웠습니다.`);
+      onSay(`${student.label}: 5성 아래라 전용무기 레벨과 능력 개방 값을 비웠습니다.`);
     }
   }
 
@@ -545,7 +548,8 @@ function GrowthRow({
           : front !== undefined && (value(front) === undefined || drafts[front] === '')
             ? reasons.equipment(at)
             : undefined;
-    const problems = typed !== '' && !isNumber(typed) ? ['숫자만 적어 주세요.'] : errorsOf([path]);
+    const problems =
+      typed !== '' && !isNumber(typed) ? ['숫자만 입력해 주세요.'] : errorsOf([path]);
     const id = `${ids}-${path}`;
     const wrong = problems.length > 0 ? `${id}-error` : undefined;
     const off = why !== undefined;

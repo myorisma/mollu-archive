@@ -8,6 +8,7 @@ import mollu.archive.basedata.Region
 import mollu.archive.basedata.StudentExTag
 import mollu.archive.basedata.Terrain
 import mollu.archive.jooq.tables.references.BOSSES
+import mollu.archive.jooq.tables.references.BOSS_LOBBY_BACKGROUNDS
 import mollu.archive.jooq.tables.references.SEASONS
 import mollu.archive.jooq.tables.references.TACTICS
 import mollu.archive.jooq.tables.references.TACTIC_LIKES
@@ -147,12 +148,14 @@ class TacticService(
      * `GET /tactics/{publicId}`: one jOOQ query under [TacticRules.readableBy]. A tactic the viewer
      * may not read is not found, the same as one that does not exist. The stored document is read
      * with the strict mapper: one that no longer reads back fails loudly instead of losing parts.
-     * The boss and the season come with the row; the students, the gimmicks and the EX step tags
-     * the document points at are one query each.
+     * The boss (with the card's pictures, spec 8, 2026-12-06) and the season come with the row; the
+     * takedown flags of the picture prefixes are one query, as on the cards; the students, the
+     * gimmicks and the EX step tags the document points at are one query each.
      *
-     * Four statements (the row, its gimmicks, its EX step tags, its students) under one snapshot,
-     * so a base data import that commits in between cannot mix two versions in one answer, as in
-     * BaseDataController. Read-only REPEATABLE READ never fails to serialize.
+     * Five statements (the row, the picture takedowns, its gimmicks, its EX step tags, its
+     * students) under one snapshot, so a base data import that commits in between cannot mix two
+     * versions in one answer, as in BaseDataController. Read-only REPEATABLE READ never fails to
+     * serialize.
      */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun read(
@@ -173,6 +176,7 @@ class TacticService(
                         BOSSES.NAME,
                         BOSSES.ARMOR_TYPE,
                         BOSSES.SUB_ARMOR_TYPE,
+                        *TacticCards.pictureColumns.toTypedArray(),
                         SEASONS.ID,
                         SEASONS.REGION,
                         SEASONS.SEASON_DISPLAY,
@@ -191,6 +195,9 @@ class TacticService(
                 // tactics.boss_key references bosses: there is always one.
                 .join(BOSSES)
                 .on(BOSSES.KEY.eq(TACTICS.BOSS_KEY))
+                // The boss's lobby background of the tactic's terrain, as on the cards; often none.
+                .leftJoin(BOSS_LOBBY_BACKGROUNDS)
+                .on(TacticCards.lobbyBackground)
                 // Most tactics have no season tag.
                 .leftJoin(SEASONS)
                 .on(SEASONS.ID.eq(TACTICS.SEASON_ID))
@@ -220,6 +227,8 @@ class TacticService(
                 clearTime = row.get(TACTICS.CLEAR_TIME),
                 document = document,
             )
+        // The card's pictures, by the card's rules (spec 8, 2026-12-06, direction.md 5.10c).
+        val pictures = TacticCards.bossOf(row, content.difficulty, TacticCards.takenDown(dsl, listOf(row)), assets)
         return TacticResponse(
             publicId = publicId,
             author = TacticAuthor(row.get(USERS.DISPLAY_NAME)!!),
@@ -239,6 +248,9 @@ class TacticService(
                     name = row.get(BOSSES.NAME)!!,
                     armorType = code(row.get(BOSSES.ARMOR_TYPE), { ArmorType.fromCode(it) }),
                     subArmorType = row.get(BOSSES.SUB_ARMOR_TYPE)?.let { code(it, { c -> ArmorType.fromCode(c) }) },
+                    portraitUrl = pictures.portraitUrl,
+                    lobbyBgUrl = pictures.lobbyBgUrl,
+                    portraitFace = pictures.portraitFace,
                 ),
             season =
                 row.get(SEASONS.ID)?.let { id ->
@@ -418,6 +430,30 @@ class TacticService(
         tactic.draftSavedAt = now
         flush(tactic)
         return SaveDraftResponse(tactic.revision, now)
+    }
+
+    /**
+     * `DELETE /tactics/{publicId}/draft` (spec 8, the editor's 버리기): the draft and its time
+     * become null together (tactics_draft_pair_check) and the revision goes up by one, so a late
+     * draft save of another tab cannot bring the draft back. The revision the screen read is
+     * compared first, also when there is no draft. With no draft nothing is written and the
+     * current revision is the answer. The content, `updated_at` and the summary stay. No lock,
+     * as for the draft save.
+     */
+    @Transactional
+    fun discardDraft(
+        publicId: String,
+        viewer: Viewer,
+        revision: Long,
+    ): DiscardDraftResponse {
+        val tactic = authorsTactic(publicId, viewer)
+        requireRevision(tactic, revision)
+        if (tactic.draft == null && tactic.draftSavedAt == null) return DiscardDraftResponse(tactic.revision)
+
+        tactic.draft = null
+        tactic.draftSavedAt = null
+        flush(tactic)
+        return DiscardDraftResponse(tactic.revision)
     }
 
     /**

@@ -169,10 +169,10 @@ describe('the ranges', () => {
       ],
     ]);
     // The example's party has the old-style name "1파티", which stays.
-    expect(fieldPlace(errors[0].field, content(null))).toBe('1파티 · 구성원 스펙');
+    expect(fieldPlace(errors[0].field, content(null))).toBe('1파티 · 학생 스펙');
     const unnamed = content(null);
     delete unnamed.document.parties[0].name;
-    expect(fieldPlace(errors[0].field, unnamed)).toBe('파티1 · 구성원 스펙');
+    expect(fieldPlace(errors[0].field, unnamed)).toBe('파티1 · 학생 스펙');
   });
 
   it('take the level from 1 to 90', () => {

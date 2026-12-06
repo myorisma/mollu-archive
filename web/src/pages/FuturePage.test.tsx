@@ -90,11 +90,11 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
       '12월 8일 (화)점검 후~12월 22일이벤트시험 이벤트 둘확정픽업~12월 15일시험학생다학생 91004',
       '12월 8일 (화)점검 후~12월 22일픽업시험학생라복각확정',
       '12월 10일 (목)점검 후~12월 24일대결전시험보스다시가지경장갑중장갑확정',
-      '12월 18일~2027년 1월 1일일본 9월 23일이벤트이벤트 9003예상픽업이벤트와 같이 시작시험학생마한국 묶음은 다를 수 있습니다.',
-      '2027년 1월 5일~2027년 1월 19일일본 9월 30일픽업시험학생바예상한국 묶음은 다를 수 있습니다.',
+      '12월 18일~2027년 1월 1일일본 9월 23일이벤트이벤트 9003예상픽업이벤트와 같이 시작시험학생마한국 서버의 픽업 구성은 다를 수 있습니다.',
+      '2027년 1월 5일~2027년 1월 19일일본 9월 30일픽업시험학생바예상한국 서버의 픽업 구성은 다를 수 있습니다.',
       '종합전술시험: 일정 확인 중',
     ]);
-    expect(rows('날짜 예상 전')).toEqual([
+    expect(rows('날짜 미정')).toEqual([
       '일본 11월 12일종합전술시험호위실내특수장갑예상',
       '일본에만 공개종합전술시험사격야외중장갑예상',
       '픽업시험학생사시험학생아예상',
@@ -165,7 +165,7 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
   it("marks the Japan-only students' row as one with no date", async () => {
     stubFetch(json(sampleForecast()));
     const { container } = render(<App />);
-    await screen.findByRole('region', { name: '날짜 예상 전' });
+    await screen.findByRole('region', { name: '날짜 미정' });
 
     const noDate = [...container.querySelectorAll('.future-row.no-date')];
     expect(noDate).toHaveLength(1);

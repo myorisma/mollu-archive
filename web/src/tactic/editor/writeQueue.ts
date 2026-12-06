@@ -1,6 +1,8 @@
 import {
   ApiError,
+  type DiscardDraftResponse,
   deleteTactic,
+  discardTacticDraft,
   type SaveDraftResponse,
   type SaveTacticResponse,
   saveTactic,
@@ -10,14 +12,17 @@ import {
 
 // The tactic's writes in a line (plan step 8, section 4.4; spec 6.5 "쓰기 요청"): one at a time,
 // each with the revision the answer before it gave. The save, the delete and (step 9, plan 4.3)
-// the automatic draft go through the same line. At most one draft waits; a newer draft, a save or
-// a delete drops it. The line also remembers the writes it sent without hearing that they landed,
+// the automatic draft go through the same line, and so does the draft discard ("버리기", from
+// 2026-12-06). At most one draft waits; a newer draft, a save, a delete or a discard drops it. A
+// discard is never dropped or replaced: it waits only behind the writes queued before it (spec 6.5). The line also remembers the writes it sent without hearing that they landed,
 // which tells after a 409 whether the other write was the editor's own (autosave.ts).
 
 /** A write the line remembers until an answer says what the server holds. */
 export type SentWrite =
   | { kind: 'save'; content: TacticContent }
-  | { kind: 'draft'; draft: unknown };
+  | { kind: 'draft'; draft: unknown }
+  /** A draft discard: what it leaves on the server is no draft. */
+  | { kind: 'discard' };
 
 /**
  * One write: sends with [revision] and gives its result and the revision after it. A revision of
@@ -207,6 +212,46 @@ export function draftJob(
     return { result: kept, revision: kept.revision };
   };
   job.write = { kind: 'draft', draft };
+  return job;
+}
+
+/** How long a draft discard waits for its answer before it counts as unanswered (14 item 79). */
+export const DISCARD_TIMEOUT_MS = 15_000;
+
+/** The discard's own error when its answer did not come in time. It may still land. */
+export class NoAnswerError extends Error {
+  constructor() {
+    super('The draft discard got no answer in time.');
+    this.name = 'NoAnswerError';
+  }
+}
+
+/**
+ * Empties the server's draft (`DELETE /tactics/{publicId}/draft`, spec 8). An answer that does
+ * not come within [DISCARD_TIMEOUT_MS] ends the request with [NoAnswerError], so that the line
+ * goes on; the line keeps it among the writes that may have landed.
+ */
+export function discardJob(publicId: string): WriteJob<DiscardDraftResponse> {
+  const job: WriteJob<DiscardDraftResponse> = async (revision) => {
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        controller.abort();
+        reject(new NoAnswerError());
+      }, DISCARD_TIMEOUT_MS);
+    });
+    try {
+      const answer = await Promise.race([
+        discardTacticDraft(publicId, revision, controller.signal),
+        late,
+      ]);
+      return { result: answer, revision: answer.revision };
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  job.write = { kind: 'discard' };
   return job;
 }
 

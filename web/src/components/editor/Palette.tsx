@@ -37,6 +37,7 @@ export function Palette({ party, card }: { party: number; card: CardStep | null 
     bossGimmicks,
     bossGimmicksState,
     announce,
+    locked,
   } = useEditor();
   const customInput = useRef<HTMLInputElement>(null);
   const headingId = useId();
@@ -55,7 +56,7 @@ export function Palette({ party, card }: { party: number; card: CardStep | null 
   function put(block: NewBlock, words: string) {
     if (card === null || full) return;
     edit((now) => addBlock(now, party, card.id, block));
-    announce(`${words} 블록을 넣었습니다.`);
+    announce(`${words} 블록을 추가했습니다.`);
   }
 
   function onCustom(event: FormEvent<HTMLFormElement>) {
@@ -70,7 +71,7 @@ export function Palette({ party, card }: { party: number; card: CardStep | null 
     label: string,
     type: SkillKind,
     shown: readonly Member[] = members,
-    empty = '파티에 학생을 넣으면 나옵니다.',
+    empty = '파티에 학생을 편성하면 나옵니다.',
   ) => (
     <PaletteGroup label={label}>
       {shown.length === 0 ? (
@@ -151,74 +152,84 @@ export function Palette({ party, card }: { party: number; card: CardStep | null 
     ) : bossGimmicksState === 'failed' ? (
       <p className="palette-note">
         보스 기믹을 불러오지 못했습니다. <span className="palette-nowrap">{toCustom}으로</span>{' '}
-        적거나, 저장한 뒤 화면을 새로 고쳐 주세요.
+        추가하거나, 저장한 뒤 화면을 새로 고쳐 주세요.
       </p>
     ) : boss.length === 0 ? (
       <p className="palette-note">
-        이 보스의 기믹은 아직 없습니다. <span className="palette-nowrap">{toCustom}으로</span> 적어
-        주세요.
+        이 보스의 기믹은 아직 없습니다. <span className="palette-nowrap">{toCustom}으로</span>{' '}
+        추가해 주세요.
       </p>
     ) : null;
 
   return (
-    <aside className={off ? 'palette is-off' : 'palette'} aria-labelledby={headingId}>
-      <h2 id={headingId}>블록 넣기</h2>
-      <p id={whyId} className="palette-target">
-        {card === null ? (
-          '카드를 고르면 블록을 넣을 수 있습니다.'
-        ) : full ? (
-          `한 카드의 블록은 ${TACTIC_LIMITS.BLOCKS_PER_CARD}개까지입니다.`
-        ) : (
-          <>
-            넣을 곳:{' '}
-            <strong>
-              {thisParty ? partyName(thisParty, party) : ''}, {cardWords(card)}
-            </strong>
-            의 끝
-          </>
-        )}
-      </p>
-      {studentGroup('EX 스킬', 'ex')}
-      {studentGroup('기본 스킬', 'basic')}
-      {hasCopier(thisParty) &&
-        studentGroup('사본', 'copy', copied, '파티에 다른 학생을 넣으면 나옵니다.')}
-      <PaletteGroup label="보스 기믹">{bossNote ?? boss.map(gimmickButton)}</PaletteGroup>
-      <PaletteGroup label="공용 블록">
-        {common.length === 0 ? (
-          <p className="hint">공용 블록이 없습니다.</p>
-        ) : (
-          common.map(gimmickButton)
-        )}
-      </PaletteGroup>
-      <PaletteGroup label="직접 입력">
-        <form className="palette-custom" onSubmit={onCustom}>
-          <label htmlFor={customId} className="visually-hidden">
-            직접 입력 블록 글
-          </label>
-          {/* Off as the chips are: it keeps the focus, says why, and takes no letters. */}
-          <input
-            ref={customInput}
-            className="palette-custom-input"
-            id={customId}
-            value={custom}
-            readOnly={off}
-            {...offProps}
-            placeholder="블록 글"
-            aria-invalid={customTooLong || undefined}
-            onChange={(event) => setCustom(event.target.value)}
-          />
-          <button
-            type="submit"
-            className="tool-button"
-            {...(off || custom.trim() === '' || customTooLong
-              ? { 'aria-disabled': true, 'aria-describedby': whyId }
-              : {})}
-          >
-            넣기
-          </button>
-        </form>
-        {customTooLong && <p className="hint error">{TACTIC_LIMITS.LABEL}자까지 쓸 수 있습니다.</p>}
-      </PaletteGroup>
+    <aside
+      className={off ? 'palette is-off' : 'palette'}
+      aria-labelledby={headingId}
+      // Locked, nothing inside takes the focus: the keyboard's way to scroll it (14 item 79).
+      tabIndex={locked ? 0 : undefined}
+    >
+      <h2 id={headingId}>블록 추가</h2>
+      {/* Locked inside the scroller, so the palette still scrolls (spec 14 item 79). */}
+      <div className="palette-content" inert={locked || undefined}>
+        <p id={whyId} className="palette-target">
+          {card === null ? (
+            '카드를 고르면 블록을 추가할 수 있습니다.'
+          ) : full ? (
+            `한 카드의 블록은 ${TACTIC_LIMITS.BLOCKS_PER_CARD}개까지입니다.`
+          ) : (
+            <>
+              추가할 곳:{' '}
+              <strong>
+                {thisParty ? partyName(thisParty, party) : ''}, {cardWords(card)}
+              </strong>
+              의 끝
+            </>
+          )}
+        </p>
+        {studentGroup('EX 스킬', 'ex')}
+        {studentGroup('기본 스킬', 'basic')}
+        {hasCopier(thisParty) &&
+          studentGroup('사본', 'copy', copied, '파티에 다른 학생을 편성하면 나옵니다.')}
+        <PaletteGroup label="보스 기믹">{bossNote ?? boss.map(gimmickButton)}</PaletteGroup>
+        <PaletteGroup label="공용 블록">
+          {common.length === 0 ? (
+            <p className="hint">공용 블록이 없습니다.</p>
+          ) : (
+            common.map(gimmickButton)
+          )}
+        </PaletteGroup>
+        <PaletteGroup label="직접 입력">
+          <form className="palette-custom" onSubmit={onCustom}>
+            <label htmlFor={customId} className="visually-hidden">
+              직접 입력 블록 내용
+            </label>
+            {/* Off as the chips are: it keeps the focus, says why, and takes no letters. */}
+            <input
+              ref={customInput}
+              className="palette-custom-input"
+              id={customId}
+              value={custom}
+              readOnly={off}
+              {...offProps}
+              placeholder="블록 내용"
+              aria-invalid={customTooLong || undefined}
+              onChange={(event) => setCustom(event.target.value)}
+            />
+            <button
+              type="submit"
+              className="tool-button"
+              {...(off || custom.trim() === '' || customTooLong
+                ? { 'aria-disabled': true, 'aria-describedby': whyId }
+                : {})}
+            >
+              추가
+            </button>
+          </form>
+          {customTooLong && (
+            <p className="hint error">{TACTIC_LIMITS.LABEL}자까지 쓸 수 있습니다.</p>
+          )}
+        </PaletteGroup>
+      </div>
     </aside>
   );
 }

@@ -64,9 +64,9 @@ export const LOGIN_FOR = {
 
 /** The share window's failure line when the session ended (401; 5.10), before the login link. */
 export const SHARE_SESSION_ENDED =
-  '로그인이 끝났습니다. 다시 로그인하면 공개 범위를 바꿀 수 있습니다.';
+  '로그인이 만료되었습니다. 다시 로그인하면 공개 범위를 바꿀 수 있습니다.';
 
 /** The login window's words. A session that ended says so first (5.10). */
 export function loginText(press: keyof typeof LOGIN_FOR, ended: boolean): string {
-  return `${ended ? '로그인이 끝났습니다. ' : ''}로그인하면 ${LOGIN_FOR[press]}`;
+  return `${ended ? '로그인이 만료되었습니다. ' : ''}로그인하면 ${LOGIN_FOR[press]}`;
 }

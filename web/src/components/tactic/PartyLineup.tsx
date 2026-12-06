@@ -46,7 +46,7 @@ export function PartyLineup({
   return (
     <div className="party-lineup">
       {lines.length === 0 ? (
-        <p className="party-empty">구성원이 없습니다.</p>
+        <p className="party-empty">학생이 없습니다.</p>
       ) : (
         <>
           <div className="fboard">

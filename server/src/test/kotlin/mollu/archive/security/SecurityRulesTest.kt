@@ -165,6 +165,7 @@ class SecurityRulesTest {
                 HttpMethod.POST to "/api/v1/tactics",
                 HttpMethod.PUT to "/api/v1/tactics/x",
                 HttpMethod.PUT to "/api/v1/tactics/x/draft",
+                HttpMethod.DELETE to "/api/v1/tactics/x/draft?revision=0",
                 HttpMethod.DELETE to "/api/v1/tactics/x",
                 HttpMethod.PATCH to "/api/v1/tactics/x/visibility",
                 HttpMethod.POST to "/api/v1/tactics/x/fork",
@@ -186,6 +187,24 @@ class SecurityRulesTest {
         mockMvc
             .get("/api/v1/tactics/x/edit") { with(user("1").roles(SecurityConfig.MEMBER)) }
             .andExpect { problem(404, "tacticNotFound") }
+        // The draft discard has its own rule before the `/api/**` deny (spec 8, 2026-12-06): a
+        // member with the token reaches the tactic API, and only by DELETE (and PUT, the draft save).
+        mockMvc
+            .perform(
+                request(HttpMethod.DELETE, "/api/v1/tactics/x/draft?revision=0")
+                    .with(user("1").roles(SecurityConfig.MEMBER))
+                    .with(mockMvc.withCsrf()),
+            ).andExpect(status().isNotFound)
+            .andExpect(jsonPath("$.code").value("tacticNotFound"))
+        for (method in listOf(HttpMethod.POST, HttpMethod.PATCH)) {
+            mockMvc
+                .perform(
+                    request(method, "/api/v1/tactics/x/draft")
+                        .with(user("1").roles(SecurityConfig.MEMBER))
+                        .with(mockMvc.withCsrf()),
+                ).andExpect(status().isForbidden)
+                .andExpect(jsonPath("$.code").value(SecurityProblems.FORBIDDEN))
+        }
     }
 
     @Test

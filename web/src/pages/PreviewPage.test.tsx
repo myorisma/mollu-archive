@@ -52,7 +52,7 @@ function previewData(changes: Partial<PreviewData['content']> = {}): PreviewData
     content: { ...tacticResponse().tactic, ...changes },
     students: STUDENTS,
     gimmicks: GIMMICKS,
-    boss: { key: 'e2e-boss', name: '시험 보스', armorType: 'special', subArmorType: 'light' },
+    boss: tacticResponse().boss,
     season: { id: 1, jpDisplay: '94', globalDisplay: '91' },
     authorName: '테스트선생',
   };
@@ -73,13 +73,13 @@ describe('PreviewPage', () => {
     await deliver();
     expect(title()).toBe('시험 택틱');
     expect(document.title).toBe('시험 택틱 미리보기 · 몰루 아카이브');
-    expect(screen.getByText('미리보기입니다. 저장하지 않은 편집도 보입니다.')).toBeTruthy();
+    expect(screen.getByText('미리보기입니다. 저장하지 않은 편집 내용도 보입니다.')).toBeTruthy();
     expect(screen.getByText('테스트선생')).toBeTruthy();
     expect(screen.getByText('S91 (일본 S94) 시험 보스')).toBeTruthy();
     expect(screen.getByRole('tab', { name: '1파티' })).toBeTruthy();
     expect(screen.getByRole('button', { name: '코스트 6.5' })).toBeTruthy();
     // Unsaved content has no day it changed.
-    expect(screen.queryByText('고친 날')).toBeNull();
+    expect(screen.queryByText('수정일')).toBeNull();
     // The footer's notices are there, the account menu is not.
     expect(screen.getByText(/비공식 팬 사이트/)).toBeTruthy();
     expect(screen.queryByRole('banner')).toBeNull();
@@ -89,7 +89,7 @@ describe('PreviewPage', () => {
     expect(references.getAttribute('target')).toBe('_blank');
     expect(references.getAttribute('href')).toBe('/references');
     expect(screen.queryByRole('link', { name: /SchaleDB/ })).toBeNull();
-    expect(screen.queryByRole('link', { name: /글꼴 라이선스/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /폰트 라이선스/ })).toBeNull();
 
     editor.send({ type: 'content', data: previewData({ title: '' }) });
     await deliver();
@@ -175,7 +175,7 @@ describe('PreviewPage', () => {
     act(() => vi.advanceTimersByTime(PREVIEW_ANSWER_MS - 1));
     expect(screen.getByRole('status').textContent).toBe('편집기의 내용을 기다리는 중입니다.');
     act(() => vi.advanceTimersByTime(1));
-    expect(screen.getByRole('status').textContent).toMatch(/^편집기에서 답이 없습니다/);
+    expect(screen.getByRole('status').textContent).toMatch(/^편집기에서 응답이 없습니다/);
 
     vi.useRealTimers();
     end('c1').send({ type: 'content', data: previewData() });
@@ -244,6 +244,9 @@ describe('the editor and its preview', () => {
       name: '시험 보스',
       armorType: 'special',
       subArmorType: 'light',
+      portraitUrl: null,
+      lobbyBgUrl: null,
+      portraitFace: { x: 50, y: 50, scale: 1 },
     });
     expect(preview.last()?.authorName).toBe('테스트선생');
     expect(preview.last()?.students.map((each) => each.id)).toEqual(

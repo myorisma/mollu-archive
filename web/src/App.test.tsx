@@ -79,7 +79,7 @@ describe('App', () => {
     const source = screen.getByRole('link', { name: 'SchaleDB' });
     expect(source.getAttribute('href')).toBe('https://schaledb.com/');
     expect(source.closest('li')?.textContent).toBe(
-      '학생·보스·시즌·일정 정보와 학생 아이콘·상반신 그림, 지형·타입 아이콘: SchaleDB',
+      '학생·보스·시즌·일정 정보와 학생 아이콘·상반신 이미지, 지형·타입 아이콘: SchaleDB',
     );
     // On the references page, no longer in the footer.
     expect(screen.getByRole('main').contains(source)).toBe(true);
@@ -95,7 +95,7 @@ describe('App', () => {
 
     const main = screen.getByRole('main');
     expect([...main.querySelectorAll('p')].map((line) => line.textContent)).toEqual([
-      '몰루 아카이브는 블루 아카이브 게임 정보를 모아 두는 비공식 팬 아카이브입니다. 지금은 총력전·대결전 택틱을 쓰고 나눌 수 있습니다.',
+      '몰루 아카이브는 블루 아카이브 게임 정보를 모아 두는 비공식 팬 아카이브입니다. 지금은 총력전·대결전 택틱을 쓰고 공유할 수 있습니다.',
       '몰루 아카이브는 블루 아카이브의 비공식 팬 사이트입니다. 넥슨, 넥슨게임즈, Yostar와 관련이 없고 상업적으로 운영하지 않습니다.',
     ]);
     expect(within(main).queryAllByRole('link')).toHaveLength(0);
@@ -428,7 +428,7 @@ describe('App by address', () => {
     render(<App />);
     // In place, at its own address (spec 7).
     expect(
-      await screen.findByRole('heading', { level: 1, name: '없거나 볼 수 없는 택틱이에요' }),
+      await screen.findByRole('heading', { level: 1, name: '없거나 볼 수 없는 택틱입니다' }),
     ).toBeTruthy();
     expect(window.location.pathname).toBe('/tactics/abc');
   });
@@ -546,7 +546,7 @@ describe('App by address', () => {
       stubFetch({});
       render(<App />);
 
-      expect(screen.getByText('임시본(판 1). 공개 전에 바뀝니다.')).toBeTruthy();
+      expect(screen.getByText('임시본(버전 1). 공개 전에 바뀝니다.')).toBeTruthy();
       cleanup();
     }
   });
@@ -559,7 +559,7 @@ describe('App by address', () => {
     const page = screen.getByRole('article');
     // The license text carries the credit of GyeonggiTitle's rights holder, Gyeonggi Province, as
     // the KOGL type 1 mark on the official page asks, and the OFL 1.1 text for Pretendard.
-    expect(within(page).getByRole('link', { name: '글꼴 라이선스' }).getAttribute('href')).toBe(
+    expect(within(page).getByRole('link', { name: '폰트 라이선스' }).getAttribute('href')).toBe(
       '/licenses/fonts.txt',
     );
     expect(within(page).getByRole('link', { name: 'SchaleDB' }).getAttribute('href')).toBe(
@@ -581,7 +581,7 @@ describe('App by address', () => {
     expect(within(policy).getByText('SESSION')).toBeTruthy();
     expect(within(policy).getByText('XSRF-TOKEN')).toBeTruthy();
     expect(policy.textContent).toContain('이 백업에는 세션을 넣지 않습니다');
-    expect(policy.textContent).toContain('스냅숏에는 세션이 최대 7일 남습니다');
-    expect(policy.textContent).toContain('이메일, 실명, Google 프로필의 이름과 사진은 받지도');
+    expect(policy.textContent).toContain('스냅샷에는 세션이 최대 7일 남습니다');
+    expect(policy.textContent).toContain('이메일, 실명, Google 프로필의 이름과 사진은 수집하지도');
   });
 });

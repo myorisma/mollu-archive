@@ -347,7 +347,7 @@ export function SkillEmpty() {
   return (
     <span className="fcard-mini skill-empty">
       <span className="skill-empty-box" aria-hidden="true" lang="en">
-        EMPTY
+        <span className="num">EMPTY</span>
       </span>
       <span className="visually-hidden">시작 스킬 빈 자리</span>
     </span>

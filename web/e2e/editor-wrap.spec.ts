@@ -72,7 +72,7 @@ test('a long student name breaks at its spaces and before the variant at 320px',
   await page.setViewportSize({ width: 320, height: 800 });
   await openEditor(page, empty);
   const compose = page.locator('.party-panel:not([hidden])');
-  await compose.getByRole('button', { name: 'EMPTY, 스트라이커 1번 빈 자리 고르기' }).click();
+  await compose.getByRole('button', { name: 'EMPTY, 스트라이커 1번 빈 자리 선택' }).click();
   const picker = addPanel(compose);
 
   const spaced = (await findStudent(picker, SPACED.name)).locator('.student-name');
@@ -127,7 +127,7 @@ test('the student picker rows are named without stray spaces', async ({
   });
   await openEditor(page, empty);
   const compose = page.locator('.party-panel:not([hidden])');
-  await compose.getByRole('button', { name: 'EMPTY, 스트라이커 1번 빈 자리 고르기' }).click();
+  await compose.getByRole('button', { name: 'EMPTY, 스트라이커 1번 빈 자리 선택' }).click();
   const picker = addPanel(compose);
 
   await findStudent(picker, ALIAS);

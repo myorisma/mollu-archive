@@ -28,7 +28,7 @@ export function Pager({
     );
 
   return (
-    <nav className="pager" aria-label="쪽 넘기기">
+    <nav className="pager" aria-label="페이지 이동">
       <ul>
         <li>{step('이전', page - 1)}</li>
         {Array.from({ length: totalPages }, (_, index) => index + 1).map((number) => (
@@ -37,10 +37,10 @@ export function Pager({
               className="pager-item"
               to={addressOf(number)}
               // With a space, so the number shown is a word of the name (WCAG 2.5.3).
-              aria-label={`${number} 쪽`}
+              aria-label={`${number} 페이지`}
               aria-current={number === page ? 'page' : undefined}
             >
-              {number}
+              <span className="num">{number}</span>
             </Link>
           </li>
         ))}

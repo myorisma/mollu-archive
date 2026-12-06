@@ -4,8 +4,8 @@ import { editResponse } from '../../testing/editorFixtures';
 import { clearCsrfCookie, setCsrfCookie } from '../../testing/fakeServer';
 import { STORE_BOSS_NAME, STORED_AT, tacticStore } from '../../testing/tacticStore';
 import { Autosave } from './autosave';
-import { draftOf, openingState } from './draftReader';
-import { WriteQueue } from './writeQueue';
+import { DRAFT_VERSION, draftOf, locks, openingState } from './draftReader';
+import { DISCARD_TIMEOUT_MS, WriteQueue } from './writeQueue';
 
 // Plan step 9, section 6, tests 3 and 4: when the automatic draft is sent, what each failure does,
 // and the check after a 409. The clock is faked; the server is testing/tacticStore.ts.
@@ -34,9 +34,20 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** An editor's writes over a store of one tactic, as the editor sets them up. */
-function setUp() {
+/** When the server's draft in these tests was written. */
+const DRAFT_AT = '2026-12-03T10:33:00Z';
+
+/**
+ * An editor's writes over a store of one tactic, as the editor sets them up. With [draft], the
+ * server holds it (stored as it is, so a non-draft makes an unreadable one) and the editor opens
+ * as spec 6.1 says: on the saved content, held while the offer is unanswered.
+ */
+function setUp(draft?: unknown) {
   const store = tacticStore(editResponse().tactic);
+  if (draft !== undefined) {
+    store.row.draft = structuredClone(draft);
+    store.row.draftSavedAt = DRAFT_AT;
+  }
   const response = store.edit();
   const opening = openingState(response);
   const queue = new WriteQueue(response.revision);
@@ -46,6 +57,7 @@ function setUp() {
     queue,
     response,
     content: opening.edited,
+    held: locks(opening.notice),
     onSynced: (saved) => told.synced.push(saved),
     onConflict: () => {
       told.conflicts += 1;
@@ -62,8 +74,27 @@ function setUp() {
     autosave.changed(content);
   };
   const state = () => autosave.getSnapshot().draft;
-  return { store, autosave, queue, told, type, state, content: () => content };
+  /** "이어서 편집": the offered draft becomes the content. */
+  const continueDraft = () => {
+    if (opening.notice?.kind !== 'offer') throw new Error('No offer to continue');
+    content = opening.notice.draft;
+    autosave.continueWith(content);
+  };
+  return {
+    store,
+    autosave,
+    queue,
+    told,
+    type,
+    state,
+    opening,
+    continueDraft,
+    content: () => content,
+  };
 }
+
+/** The editor's own draft of the example with [title]. */
+const draftTitled = (title: string) => draftOf({ ...editResponse().tactic, title });
 
 describe('when a draft is sent', () => {
   it('waits 2 seconds after the last change', async () => {
@@ -560,5 +591,264 @@ describe('after a 409', () => {
     expect(autosave.getSnapshot().keptAt).toBe(STORED_AT);
     await autosave.save();
     expect(autosave.getSnapshot().keptAt).toBeNull();
+  });
+});
+
+// Spec 6.1, 6.5 and 14 item 79 (2026-12-06): the editor opens the saved content and offers the
+// server's draft. Each hole the design review found is a case of its own.
+describe('while the draft offer is unanswered', () => {
+  it('sends nothing: no edit, drag, flush, retry or start sends the held content', async () => {
+    const { store, autosave, type, opening } = setUp(draftTitled('초안'));
+    expect(opening.notice?.kind).toBe('offer');
+    expect(opening.edited.title).toBe('시험 택틱');
+    await wait(60_000);
+    // The backstop is the editor's; the hold still sends nothing if a change slips through.
+    type('잠긴 채 바뀜');
+    autosave.setDragging(true);
+    autosave.setDragging(false);
+    autosave.flush();
+    await wait(60_000);
+    expect(store.writes()).toEqual([]);
+    expect(store.row.draft).toEqual(draftTitled('초안'));
+  });
+
+  it('keeps an unreadable draft: it is not overwritten at the next autosave', async () => {
+    const unreadable = { v: DRAFT_VERSION + 1, tactic: { title: '새 판' } };
+    const { store, autosave, opening } = setUp(unreadable);
+    expect(opening.notice?.kind).toBe('unreadable');
+    autosave.setDragging(true);
+    autosave.setDragging(false);
+    await wait(60_000);
+    expect(store.writes()).toEqual([]);
+    expect(store.row.draft).toEqual(unreadable);
+  });
+
+  it('holds again when read again with the offer, and sends when read again without one', async () => {
+    const { store, autosave, type } = setUp(draftTitled('초안'));
+    autosave.reloaded(store.edit(), editResponse().tactic, true);
+    type('여전히 잠김');
+    await wait(10_000);
+    expect(store.writes()).toEqual([]);
+
+    autosave.reloaded(store.edit(), editResponse().tactic, false);
+    type('풀림');
+    await wait(2_000);
+    expect(store.writes()).toEqual(['draft 풀림 @3']);
+  });
+});
+
+describe('"이어서 편집"', () => {
+  it('sends nothing and keeps the draft’s time, until the first edit', async () => {
+    const { store, autosave, continueDraft, type, state } = setUp(draftTitled('초안'));
+    continueDraft();
+    await wait(60_000);
+    expect(store.writes()).toEqual([]);
+    expect(state()).toEqual({ kind: 'kept' });
+    expect(autosave.getSnapshot().keptAt).toBe(DRAFT_AT);
+
+    type('초안 고침');
+    await wait(2_000);
+    expect(store.writes()).toEqual(['draft 초안 고침 @3']);
+  });
+
+  it('sends nothing for an old draft read in its new shape (a v1 envelope)', async () => {
+    const old = { v: 1, tactic: { ...editResponse().tactic, title: '옛 초안' } };
+    const { store, continueDraft, autosave } = setUp(old);
+    continueDraft();
+    await wait(60_000);
+    expect(store.writes()).toEqual([]);
+    expect(autosave.getSnapshot().keptAt).toBe(DRAFT_AT);
+  });
+
+  it('"저장된 내용 보기" holds again and sends nothing', async () => {
+    const { store, autosave, continueDraft } = setUp(draftTitled('초안'));
+    continueDraft();
+    autosave.hold();
+    autosave.changed(editResponse().tactic);
+    await wait(60_000);
+    expect(store.writes()).toEqual([]);
+  });
+});
+
+describe('"버리기"', () => {
+  it('sends one discard with the revision while held, and the hold goes', async () => {
+    const { store, autosave, type } = setUp(draftTitled('초안'));
+    const outcome = await autosave.discard();
+    expect(outcome).toMatchObject({ kind: 'discarded', earlierSave: false });
+    expect(outcome.kind === 'discarded' && outcome.saved.title).toBe('시험 택틱');
+    expect(store.writes()).toEqual(['discard @3']);
+    expect(store.row.draft).toBeNull();
+    expect(store.row.draftSavedAt).toBeNull();
+
+    // Unlocked: the next edit is drafted over the discard's revision.
+    type('새로 씀');
+    await wait(2_000);
+    expect(store.writes()).toEqual(['discard @3', 'draft 새로 씀 @4']);
+  });
+
+  it('is on its way as a flag of its own, and the save waits for it', async () => {
+    const { store, autosave } = setUp(draftTitled('초안'));
+    store.hold();
+    const outcome = autosave.discard();
+    await settle();
+    expect(autosave.getSnapshot().discarding).toBe(true);
+    store.release();
+    await outcome;
+    expect(autosave.getSnapshot().discarding).toBe(false);
+  });
+
+  it('drops a draft waiting in the line, and the discard itself is never dropped', async () => {
+    const { store, autosave, continueDraft, type } = setUp(draftTitled('초안'));
+    continueDraft();
+    store.hold();
+    type('앞');
+    await wait(2_000);
+    type('뒤');
+    await wait(2_000);
+    const outcome = autosave.discard();
+    // A flush, as the leave window does, comes after the discard and sends nothing.
+    autosave.flush();
+    await settle();
+    store.release();
+    expect((await outcome).kind).toBe('discarded');
+    await wait(60_000);
+    expect(store.writes()).toEqual(['draft 앞 @3', 'discard @4']);
+    expect(store.row.draft).toBeNull();
+  });
+
+  it('sends no draft while it is on its way, though a draft before it lands and edits go on', async () => {
+    const { store, autosave, continueDraft, type } = setUp(draftTitled('초안'));
+    continueDraft();
+    store.hold();
+    type('앞');
+    await wait(2_000);
+    const outcome = autosave.discard();
+    type('버릴 편집');
+    await wait(5_000);
+    autosave.flush();
+    store.release();
+    expect((await outcome).kind).toBe('discarded');
+    await wait(60_000);
+    expect(store.writes()).toEqual(['draft 앞 @3', 'discard @4']);
+    expect(store.row.draft).toBeNull();
+  });
+
+  it('ends as failed after about 15 seconds without an answer: nothing changed, still held', async () => {
+    const { store, autosave, type } = setUp(draftTitled('초안'));
+    store.hold();
+    const outcome = autosave.discard();
+    await wait(DISCARD_TIMEOUT_MS - 1);
+    expect(autosave.getSnapshot().discarding).toBe(true);
+    await wait(1);
+    expect(await outcome).toEqual({ kind: 'failed' });
+    expect(autosave.getSnapshot().discarding).toBe(false);
+    type('여전히 잠김');
+    await wait(120_000);
+    expect(store.writes()).toEqual(['discard @3']);
+  });
+
+  it('ends as failed on a server error, with no retry', async () => {
+    const { store, autosave } = setUp(draftTitled('초안'));
+    store.troubles.push(500);
+    expect(await autosave.discard()).toEqual({ kind: 'failed' });
+    await wait(120_000);
+    expect(store.writes()).toEqual(['discard @3']);
+    expect(store.row.draft).toEqual(draftTitled('초안'));
+  });
+
+  it('after one that landed unanswered, judges the 409 its own and is done with no third send', async () => {
+    const { store, autosave } = setUp(draftTitled('초안'));
+    store.troubles.push('lost');
+    expect(await autosave.discard()).toEqual({ kind: 'failed' });
+    expect(store.row.draft).toBeNull();
+
+    const outcome = await autosave.discard();
+    expect(outcome).toMatchObject({ kind: 'discarded', earlierSave: false });
+    expect(store.writes()).toEqual(['discard @3', 'discard @3']);
+    expect(store.reads()).toBe(1);
+  });
+
+  it('after a draft of its own landed unanswered, sends the discard again with the new revision', async () => {
+    const { store, autosave, continueDraft, type } = setUp(draftTitled('초안'));
+    continueDraft();
+    store.troubles.push('lost');
+    type('잃은 답');
+    await wait(2_000);
+    expect(store.row.draft).toEqual(draftTitled('잃은 답'));
+
+    const outcome = await autosave.discard();
+    expect(outcome).toMatchObject({ kind: 'discarded', earlierSave: false });
+    expect(store.writes()).toEqual(['draft 잃은 답 @3', 'discard @3', 'discard @4']);
+    expect(store.row.draft).toBeNull();
+    // The 10 seconds' retry of the lost draft is gone with it.
+    await wait(60_000);
+    expect(store.writes()).toHaveLength(3);
+  });
+
+  it('after a save of its own landed unanswered, says so and gives the new saved content', async () => {
+    const { store, autosave, continueDraft, type, told } = setUp(draftTitled('초안'));
+    continueDraft();
+    type('저장한 글');
+    store.troubles.push('lost');
+    expect((await autosave.save()).kind).toBe('failed');
+
+    const outcome = await autosave.discard();
+    expect(outcome).toMatchObject({ kind: 'discarded', earlierSave: true });
+    expect(outcome.kind === 'discarded' && outcome.saved.title).toBe('저장한 글');
+    expect(store.writes()).toEqual(['save 저장한 글 @3', 'discard @3']);
+    expect(told.synced).toHaveLength(1);
+  });
+
+  it('runs the check first when the check after a 409 had not read the tactic', async () => {
+    const { store, autosave, continueDraft, type, state } = setUp(draftTitled('초안'));
+    continueDraft();
+    store.troubles.push('lost');
+    type('잃은 답');
+    await wait(2_000);
+    // The retry meets the 409, and the check cannot read the tactic.
+    store.readTroubles.push('offline', 'offline', 'offline', 'offline');
+    await wait(10_000 + 10_000 + 30_000 + 60_000);
+    expect(state()).toEqual({ kind: 'unmatched' });
+
+    const outcome = await autosave.discard();
+    expect(outcome.kind).toBe('discarded');
+    expect(store.writes()).toEqual(['draft 잃은 답 @3', 'draft 잃은 답 @3', 'discard @4']);
+    expect(store.row.draft).toBeNull();
+  });
+
+  it('after someone else’s write, says conflict and leaves the server’s draft alone', async () => {
+    const { store, autosave, told } = setUp(draftTitled('초안'));
+    store.row.draft = draftTitled('다른 탭');
+    store.row.revision = 5;
+    expect(await autosave.discard()).toEqual({ kind: 'conflict' });
+    expect(told.conflicts).toBe(1);
+    expect(store.row.draft).toEqual(draftTitled('다른 탭'));
+    expect(store.writes()).toEqual(['discard @3']);
+  });
+
+  it('ends the session on a 401, the draft untouched', async () => {
+    const { store, autosave } = setUp(draftTitled('초안'));
+    store.troubles.push({ status: 401, code: 'unauthenticated' });
+    expect(await autosave.discard()).toEqual({ kind: 'ended' });
+    expect(store.row.draft).toEqual(draftTitled('초안'));
+  });
+
+  it.each([
+    [{ status: 404, code: 'tacticNotFound' }, 'notFound'],
+    [{ status: 403, code: 'notAuthor' }, 'notAuthor'],
+  ])('says the tactic is gone on %o', async (trouble, why) => {
+    const { store, autosave } = setUp(draftTitled('초안'));
+    store.troubles.push(trouble);
+    expect(await autosave.discard()).toEqual({ kind: 'gone', why });
+  });
+
+  it('is one flow for presses while it is on its way', async () => {
+    const { store, autosave } = setUp(draftTitled('초안'));
+    store.hold();
+    const one = autosave.discard();
+    const two = autosave.discard();
+    store.release();
+    expect(await one).toBe(await two);
+    expect(store.writes()).toEqual(['discard @3']);
   });
 });

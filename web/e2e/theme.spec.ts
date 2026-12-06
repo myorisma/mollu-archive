@@ -619,7 +619,7 @@ test('what a visitor presses is at least 44px high', async ({ page }, testInfo) 
   for (const [path, name] of [
     ['/tactics/nothing', '택틱 목록으로 가기'],
     ['/references', 'SchaleDB'],
-    ['/references', '글꼴 라이선스'],
+    ['/references', '폰트 라이선스'],
   ]) {
     await page.goto(path);
     const link = page.getByRole('main').getByRole('link', { name });
@@ -636,7 +636,7 @@ test('the references links are 44px high and 8px from their neighbours', async (
   for (const [path, part, name] of [
     ['/terms', 'contentinfo', '참고 자료'],
     ['/references', 'main', 'SchaleDB'],
-    ['/references', 'main', '글꼴 라이선스'],
+    ['/references', 'main', '폰트 라이선스'],
   ] as const) {
     for (const width of [320, 360, 1280]) {
       await measure(path, part, name, width);

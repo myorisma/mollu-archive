@@ -13,14 +13,14 @@ import { SPEC_PATHS, type SpecPath } from '../spec';
  */
 const REASONS: Record<TacticReason, string> = {
   // The document's kinds and version: an old screen or a hand-written body.
-  unknownKind: '이 화면이 모르는 종류입니다. 화면을 새로 고친 뒤 다시 저장해 주세요.',
+  unknownKind: '이 화면에서 지원하지 않는 종류입니다. 화면을 새로 고친 뒤 다시 저장해 주세요.',
   unsupportedSchemaVersion:
-    '이 화면이 모르는 문서 판입니다. 화면을 새로 고친 뒤 다시 저장해 주세요.',
+    '이 화면에서 지원하지 않는 문서 버전입니다. 화면을 새로 고친 뒤 다시 저장해 주세요.',
   // What the document points at.
   unknownStudent: '없는 학생입니다. 다른 학생을 골라 주세요.',
-  unknownGimmick: '없는 기믹입니다. 블록을 지우거나 다른 기믹을 골라 주세요.',
-  unknownExTag: '이 학생의 EX 단계 태그가 아닙니다. 블록을 지우거나 다른 태그를 골라 주세요.',
-  gimmickOfOtherBoss: '다른 보스의 기믹입니다. 블록을 지우거나 이 보스의 기믹을 골라 주세요.',
+  unknownGimmick: '없는 기믹입니다. 블록을 삭제하거나 다른 기믹을 골라 주세요.',
+  unknownExTag: '이 학생의 EX 단계 태그가 아닙니다. 블록을 삭제하거나 다른 태그를 골라 주세요.',
+  gimmickOfOtherBoss: '다른 보스의 기믹입니다. 블록을 삭제하거나 이 보스의 기믹을 골라 주세요.',
   // The composition rules (spec 6.5; plan 3.5).
   startSkillNotMember: '파티에 없는 학생이 시작 스킬에 있습니다. 시작 스킬에서 빼 주세요.',
   multipleAssists: `조력자는 택틱 전체에 ${TACTIC_LIMITS.ASSISTS_PER_TACTIC}명입니다. 다른 조력자를 빼 주세요.`,
@@ -49,18 +49,19 @@ const REASONS: Record<TacticReason, string> = {
   invalidVideoUrl: 'YouTube 링크만 받습니다. 링크를 확인해 주세요.',
   invalidText: '쓸 수 없는 글자가 있습니다. 보이지 않는 글자나 줄바꿈을 지워 주세요.',
   numberOutOfRange:
-    '받을 수 없는 숫자입니다. 0 이상인지, 소수점 아래가 세 자리 이하인지 확인해 주세요.',
+    '올바르지 않은 숫자입니다. 0 이상인지, 소수점 아래가 세 자리 이하인지 확인해 주세요.',
   noUniqueItem: '애용품이 없는 학생입니다. 애용품 칸을 비워 주세요.',
   // Ids and the body's shape: the editor makes these, so a refusal means a screen that is out of date.
   invalidId: '카드나 블록의 ID가 잘못됐습니다. 화면을 새로 고친 뒤 다시 저장해 주세요.',
   duplicateId: '같은 ID가 두 번 있습니다. 화면을 새로 고친 뒤 다시 저장해 주세요.',
-  unknownProperty: '이 화면이 모르는 칸이 있습니다. 화면을 새로 고친 뒤 다시 저장해 주세요.',
-  invalidValue: '받을 수 없는 값입니다. 값을 다시 골라 주세요.',
-  duplicateProperty: '같은 칸이 두 번 있습니다. 화면을 새로 고친 뒤 다시 저장해 주세요.',
+  unknownProperty:
+    '이 화면에서 지원하지 않는 항목이 있습니다. 화면을 새로 고친 뒤 다시 저장해 주세요.',
+  invalidValue: '올바르지 않은 값입니다. 값을 다시 골라 주세요.',
+  duplicateProperty: '같은 항목이 두 번 있습니다. 화면을 새로 고친 뒤 다시 저장해 주세요.',
   duplicateSlot: '한 자리에 학생이 둘 있습니다. 한 명을 빼 주세요.',
-  invalidTimeRemaining: '남은 시간은 03:30.000처럼 분:초.밀리초로 적어 주세요.',
+  invalidTimeRemaining: '남은 시간은 03:30.000처럼 분:초.밀리초로 입력해 주세요.',
   publishConditionUnmet:
-    '공개하려면 제목이 있고, 학생이 한 명 이상 있는 파티가 있어야 합니다. 제목이나 학생을 넣어 주세요.',
+    '공개하려면 제목이 있고, 학생이 한 명 이상 있는 파티가 있어야 합니다. 제목을 쓰거나 학생을 편성해 주세요.',
   malformedJson: '보낸 내용을 서버가 읽지 못했습니다. 화면을 새로 고친 뒤 다시 저장해 주세요.',
 };
 

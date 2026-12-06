@@ -63,12 +63,12 @@ describe('cards are called by their timing, with their place when that is not en
 
   it('on the handles, which always say the place', () => {
     expect(STEPS.map(handleName)).toEqual([
-      '6.5 카드 끌기, 1번째',
-      'Auto 카드 끌기, 2번째',
-      '6.5 카드 끌기, 3번째',
-      '2페이즈 구분선 끌기, 4번째',
-      '시점 없는 카드 끌기, 5번째',
-      '구분선 끌기, 6번째',
+      '6.5 카드 드래그, 1번째',
+      'Auto 카드 드래그, 2번째',
+      '6.5 카드 드래그, 3번째',
+      '2페이즈 구분선 드래그, 4번째',
+      '시점 없는 카드 드래그, 5번째',
+      '구분선 드래그, 6번째',
     ]);
   });
 });
@@ -83,13 +83,13 @@ describe('a dragged card or divider', () => {
       '6.5 카드를 2번째에 놓았습니다.',
     );
     expect(canceledText(STEPS, step('k1'), names)).toBe(
-      '끌기를 그만두었습니다. 6.5 카드는 그대로 1번째입니다.',
+      '드래그를 취소했습니다. 6.5 카드는 그대로 1번째입니다.',
     );
     expect(droppedText(STEPS, { kind: 'step', stepId: 'k4', to: 0 }, names)).toBe(
       '2페이즈 구분선을 1번째에 놓았습니다.',
     );
     expect(canceledText(STEPS, step('k4'), names)).toBe(
-      '끌기를 그만두었습니다. 2페이즈 구분선은 그대로 4번째입니다.',
+      '드래그를 취소했습니다. 2페이즈 구분선은 그대로 4번째입니다.',
     );
   });
 });
@@ -112,7 +112,7 @@ describe('a dragged block', () => {
       droppedText(STEPS, { kind: 'block', blockId: 'x1', to: { stepId: 'k5', index: 0 } }, names),
     ).toBe('호시노 EX 스킬 블록을 시점 없는 카드(5번째)의 1번째에 놓았습니다.');
     expect(canceledText(STEPS, inK1('x2'), names)).toBe(
-      '끌기를 그만두었습니다. 호시노 기본 스킬 블록은 그대로 6.5 카드(1번째)의 2번째입니다.',
+      '드래그를 취소했습니다. 호시노 기본 스킬 블록은 그대로 6.5 카드(1번째)의 2번째입니다.',
     );
   });
 

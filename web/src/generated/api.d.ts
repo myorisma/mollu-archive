@@ -350,7 +350,7 @@ export interface paths {
         get?: never;
         put: operations["saveTacticDraft"];
         post?: never;
-        delete?: never;
+        delete: operations["discardTacticDraft"];
         options?: never;
         head?: never;
         patch?: never;
@@ -575,6 +575,10 @@ export interface components {
              */
             kind: "custom";
             label: string;
+        };
+        DiscardDraftResponse: {
+            /** Format: int64 */
+            revision: number;
         };
         DividerStep: {
             id: string;
@@ -1247,7 +1251,10 @@ export interface components {
             /** @enum {string} */
             armorType: "light" | "heavy" | "special" | "elastic" | "composite";
             key: string;
+            lobbyBgUrl?: string | null;
             name: string;
+            portraitFace: components["schemas"]["PortraitFace"];
+            portraitUrl?: string | null;
             /** @enum {string|null} */
             subArmorType?: "light" | "heavy" | "special" | "elastic" | "composite" | null;
         };
@@ -2705,6 +2712,76 @@ export interface operations {
                 };
             };
             /** @description `code`: `revisionConflict`, with `currentRevision` when it is known. Read the tactic again. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["TacticProblem"];
+                };
+            };
+        };
+    };
+    discardTacticDraft: {
+        parameters: {
+            query: {
+                /** @description The revision the screen read. */
+                revision: number;
+            };
+            header?: never;
+            path: {
+                publicId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The draft is gone. The revision is raised when there was a draft; with none, nothing changed and it is the current one. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscardDraftResponse"];
+                };
+            };
+            /** @description `code`: `tacticRejected`, with `errors`: `invalidValue` at `/revision` when it is missing or not a whole number of at least 0. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["TacticProblem"];
+                };
+            };
+            /** @description `code`: `unauthenticated`. Not logged in as a member. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `notAuthor` (the viewer may read the tactic but did not write it) or `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["TacticProblem"];
+                };
+            };
+            /** @description `code`: `tacticNotFound`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["TacticProblem"];
+                };
+            };
+            /** @description `code`: `revisionConflict`, with `currentRevision` when it is known, also when there is no draft. Read the tactic again. */
             409: {
                 headers: {
                     [name: string]: unknown;

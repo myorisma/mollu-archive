@@ -129,7 +129,7 @@ function NewTacticForm() {
     <form className="form new-form" onSubmit={onSubmit} noValidate>
       <div className="field">
         <label htmlFor={nameId}>
-          택틱 이름 <span className="optional">(선택)</span>
+          택틱 제목 <span className="optional">(선택)</span>
         </label>
         <input
           id={nameId}
@@ -142,7 +142,7 @@ function NewTacticForm() {
         />
         <p id={nameHintId} className={nameWrong ? 'hint error' : 'hint'}>
           {nameWrong
-            ? `택틱 이름은 ${TACTIC_LIMITS.TITLE}자까지입니다.`
+            ? `택틱 제목은 ${TACTIC_LIMITS.TITLE}자까지입니다.`
             : bossName
               ? `비우면 '${bossName} 택틱'으로 저장됩니다. 나중에 편집기에서 바꿀 수 있습니다.`
               : "비우면 '비나 택틱'처럼 보스 이름으로 저장됩니다. 나중에 편집기에서 바꿀 수 있습니다."}
@@ -166,8 +166,8 @@ function NewTacticForm() {
         />
         <p id={videoHintId} className={videoWrong ? 'hint error' : 'hint'}>
           {videoWrong
-            ? 'http나 https로 시작하는 링크를 적어 주세요.'
-            : 'YouTube 링크만 받습니다. 나중에 택틱 정보에서 고칠 수 있습니다.'}
+            ? 'http나 https로 시작하는 링크를 입력해 주세요.'
+            : 'YouTube 링크만 받습니다. 나중에 택틱 정보에서 수정할 수 있습니다.'}
         </p>
       </div>
       <p id={hintId} className="hint">
@@ -179,7 +179,7 @@ function NewTacticForm() {
           파티 편성으로
         </SubmitButton>
         <p id={saveNoteId} className="hint">
-          누르면 택틱이 비공개로 바로 저장됩니다. 이후 편집 내용은 자동으로 임시 저장됩니다.
+          누르면 택틱이 비공개로 바로 저장됩니다. 이후 편집 내용은 자동으로 임시저장됩니다.
         </p>
       </div>
       {sending && (

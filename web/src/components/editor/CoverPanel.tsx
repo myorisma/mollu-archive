@@ -78,7 +78,9 @@ export function CoverPanel({
               if (value !== undefined) edit((now) => setCover(now, 'videoUrl', value));
             }}
           />
-          {videoWrong && <p className="hint error">http나 https로 시작하는 링크를 적어 주세요.</p>}
+          {videoWrong && (
+            <p className="hint error">http나 https로 시작하는 링크를 입력해 주세요.</p>
+          )}
           <FieldErrors texts={at('videoUrl')} />
         </div>
         <div className="field">
@@ -91,7 +93,7 @@ export function CoverPanel({
               edit((now) => setCover(now, 'score', freeText(event.target.value)))
             }
           />
-          <p className="hint">글로 적습니다. 예: 4006+, 약 3800만</p>
+          <p className="hint">자유롭게 입력합니다. 예: 4006+, 약 3800만</p>
           <FieldErrors texts={at('score')} />
         </div>
         <div className="field">
@@ -104,7 +106,7 @@ export function CoverPanel({
               edit((now) => setCover(now, 'clearTime', freeText(event.target.value)))
             }
           />
-          <p className="hint">글로 적습니다. 예: 02:41.500, 약 3분</p>
+          <p className="hint">자유롭게 입력합니다. 예: 02:41.500, 약 3분</p>
           <FieldErrors texts={at('clearTime')} />
         </div>
         <div className="field season-field">
@@ -126,7 +128,7 @@ export function CoverPanel({
             role={seasonCleared ? 'status' : undefined}
           >
             {seasonCleared
-              ? '보스 조건과 맞지 않게 된 시즌 태그를 지웠습니다. 다시 골라 주세요.'
+              ? '보스 조건과 맞지 않게 된 시즌 태그를 해제했습니다. 다시 골라 주세요.'
               : fitting.length === 0
                 ? '이 보스 조건에 맞는 시즌이 없습니다.'
                 : '보스 조건에 맞는 시즌만 나옵니다.'}

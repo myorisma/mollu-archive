@@ -96,7 +96,7 @@ function MemberInfo({ me }: { me: Me }) {
       <section aria-labelledby={profileTitle}>
         <h2 id={profileTitle}>프로필</h2>
         <dl className="details">
-          <dt>표시 이름</dt>
+          <dt>닉네임</dt>
           <dd>{teacherName(me)}</dd>
           <dt>역할</dt>
           <dd>{me.role === 'admin' ? '관리자' : '회원'}</dd>
@@ -158,7 +158,7 @@ function RenameForm({ me }: { me: Me }) {
   return (
     <form className="form" onSubmit={onSubmit}>
       <DisplayNameField
-        label="새 표시 이름"
+        label="새 닉네임"
         value={draft}
         readOnly={sending}
         onChange={(value) => {
@@ -168,7 +168,7 @@ function RenameForm({ me }: { me: Me }) {
       />
       {/* Why the button may be off: a screen reader hears it with the button. */}
       <p id={renameHint} className="hint">
-        {`지금 표시 이름과 다른 1~${DISPLAY_NAME_MAX_LENGTH}자 이름을 적으면 바꿀 수 있습니다.`}
+        {`지금 닉네임과 다른 1~${DISPLAY_NAME_MAX_LENGTH}자 이름을 입력하면 바꿀 수 있습니다.`}
       </p>
       <p>
         <SubmitButton ready={ready} describedBy={renameHint}>
@@ -177,7 +177,7 @@ function RenameForm({ me }: { me: Me }) {
       </p>
       {result?.kind === 'renamed' && (
         <p role="status" className="done">
-          표시 이름을 바꿨습니다.
+          닉네임을 바꿨습니다.
         </p>
       )}
       {result?.kind === 'failed' && (
@@ -573,9 +573,9 @@ function WithdrawDialog({
       className="withdraw-dialog"
     >
       <div className="dialog-body">
-        <p>탈퇴하면 아래 내용이 바로 지워지고 되돌릴 수 없습니다.</p>
+        <p>탈퇴하면 아래 내용이 바로 삭제되고 되돌릴 수 없습니다.</p>
         <ul>
-          <li>내가 쓴 택틱 모두(비공개·링크 공유·공개, 임시저장본 포함)</li>
+          <li>내가 쓴 택틱 모두(비공개·링크 공유·전체 공개, 임시저장본 포함)</li>
           <li>내 좋아요</li>
           <li>연결한 로그인 방법과 패스키</li>
         </ul>

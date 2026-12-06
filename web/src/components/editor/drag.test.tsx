@@ -158,7 +158,7 @@ describe('dragging a card', () => {
     });
     await wait(0);
     expect(shown()).toEqual(['s2:x,x', 's1:x,x', 's3:', 's4:x,x']);
-    expect(document.activeElement?.getAttribute('aria-label')).toBe('6.5 카드 끌기, 2번째');
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('6.5 카드 드래그, 2번째');
     await wait(2_000);
     // One draft, of the content after the drop: the one from before was not sent.
     expect(store.writes()).toEqual(['draft 끌기 전 제목 @3']);
@@ -172,7 +172,7 @@ describe('dragging a card', () => {
     await drop(STEP, true, true);
 
     expect(shown()).toEqual(AS_IT_IS);
-    expect(screen.queryByText('저장하지 않은 편집이 있습니다')).toBeNull();
+    expect(screen.queryByText('저장하지 않은 편집 내용이 있습니다')).toBeNull();
     await wait(60_000);
     expect(store.writes()).toEqual([]);
   });

@@ -73,7 +73,7 @@ describe('dateCell', () => {
     expect(cellText(item({ startsAt: '2027-01-05T02:00:00Z' }))).toBe('2027년 1월 5일 (화)');
   });
 
-  it('in 날짜 예상 전: the Japan start, "일본에만 공개", or nothing for the students', () => {
+  it('in 날짜 미정: the Japan start, "일본에만 공개", or nothing for the students', () => {
     const [recorded, never, students] = groupForecast(sampleForecast()).undated;
     expect(cellText(recorded)).toBe('일본 11월 12일');
     expect(cellText(never)).toBe('(none)|일본에만 공개');

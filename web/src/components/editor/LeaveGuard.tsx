@@ -98,18 +98,22 @@ export function LeaveGuard({
       className={kept ? 'primary-button' : 'tool-button danger'}
       onClick={() => answer(true)}
     >
-      떠나기
+      나가기
     </button>
   );
   return (
-    <Dialog title="편집기를 떠날까요?" onClose={() => answer(false)} initialFocus=".dialog-cancel">
+    <Dialog
+      title="편집기에서 나갈까요?"
+      onClose={() => answer(false)}
+      initialFocus=".dialog-cancel"
+    >
       <div className="dialog-body">
         <p>
-          저장하지 않은 편집이 있습니다.{' '}
+          저장하지 않은 편집 내용이 있습니다.{' '}
           {keptAt === null
-            ? '임시저장하지 못한 편집은 사라집니다.'
-            : `임시저장본(${clockText(keptAt)})은 남아, 다음에 열면 이어서 고칠 수 있습니다.`}{' '}
-          읽기 화면에는 저장해야 보입니다.
+            ? '임시저장하지 못한 편집 내용은 사라집니다.'
+            : `임시저장본(${clockText(keptAt)})은 남아, 다음에 열면 이어서 편집할 수 있습니다.`}{' '}
+          택틱 페이지에는 저장해야 보입니다.
         </p>
       </div>
       <p className="dialog-actions">{kept ? [stay, leave] : [leave, stay]}</p>

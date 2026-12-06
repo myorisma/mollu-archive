@@ -50,7 +50,7 @@ describe('timeText and periodText', () => {
       volume: 9,
       chapter: 1,
     };
-    expect(periodText(story)).toBe('점검 후 2026년 1월 2일 (금) 15:00 ~ (끝 없음)');
+    expect(periodText(story)).toBe('점검 후 2026년 1월 2일 (금) 15:00 ~ (종료 없음)');
     expect(periodText({ kind: 'other', startsAt: START, endsAt: END, label: 'x' })).toBe(
       '2026년 1월 2일 (금) 15:00 ~ 2026년 1월 16일 (금) 10:59',
     );

@@ -78,7 +78,7 @@ function Many({ limit = 10 }: { limit?: number }) {
   const [picked, setPicked] = useState<number[]>([]);
   return (
     <StudentPicker
-      title="포함 학생 고르기"
+      title="포함 학생 선택"
       choices={STUDENTS.map((each) => ({
         student: each,
         pressed: picked.includes(each.id),
@@ -94,7 +94,7 @@ function Many({ limit = 10 }: { limit?: number }) {
         )
       }
       onClose={() => {}}
-      done="다 골랐습니다"
+      done="선택 완료"
       many
     />
   );
@@ -146,14 +146,14 @@ describe('StudentPicker', () => {
   it('shows the matching students as rows, with how many', () => {
     single();
     type('ㅅㄹㅋ');
-    expect(optionNames()).toEqual(['시로코고르기', '시로코(수영복)고르기']);
+    expect(optionNames()).toEqual(['시로코선택', '시로코(수영복)선택']);
     expect(status()).toBe('2명');
   });
 
   it('finds a student by an alias and says which one in the row and its name', () => {
     single(vi.fn(), WITH_ALIAS);
     type('수시');
-    expect(optionNames()).toEqual(['호시노(수영복)별칭 수시노고르기']);
+    expect(optionNames()).toEqual(['호시노(수영복)별칭 수시노선택']);
     // Named by its own words, not an aria-label. jsdom runs the boxes together;
     // Chromium's own name, with its space, is checked by e2e/editor-wrap.spec.ts.
     expect(options()[0].hasAttribute('aria-label')).toBe(false);
@@ -165,7 +165,7 @@ describe('StudentPicker', () => {
   it('shows no alias on a row the name found', () => {
     single(vi.fn(), WITH_ALIAS);
     type('수영복 호시');
-    expect(optionNames()).toEqual(['호시노(수영복)고르기']);
+    expect(optionNames()).toEqual(['호시노(수영복)선택']);
     expect(screen.getByRole('option', { name: '호시노(수영복)' })).toBeTruthy();
     expect(document.querySelector('.picker-row-alias')).toBeNull();
   });
@@ -195,20 +195,20 @@ describe('StudentPicker', () => {
     single(vi.fn(), many);
     type('수영복');
     expect(options()).toHaveLength(20);
-    expect(status()).toBe('51명 가운데 20명을 보입니다. 더 적어 좁혀 보세요.');
+    expect(status()).toBe('51명 가운데 20명만 보여 줍니다. 검색어를 더 입력해 좁혀 보세요.');
   });
 
   it('makes the first row active and moves with the arrows, stopping at the ends', () => {
     single();
     type('ㅎ');
-    expect(optionNames()).toEqual(['하나코고르기', '히나고르기']);
-    expect(activeOption()?.textContent).toBe('하나코고르기');
+    expect(optionNames()).toEqual(['하나코선택', '히나선택']);
+    expect(activeOption()?.textContent).toBe('하나코선택');
     fireEvent.keyDown(box(), { key: 'ArrowUp' });
-    expect(activeOption()?.textContent).toBe('하나코고르기');
+    expect(activeOption()?.textContent).toBe('하나코선택');
     fireEvent.keyDown(box(), { key: 'ArrowDown' });
-    expect(activeOption()?.textContent).toBe('히나고르기');
+    expect(activeOption()?.textContent).toBe('히나선택');
     fireEvent.keyDown(box(), { key: 'ArrowDown' });
-    expect(activeOption()?.textContent).toBe('히나고르기');
+    expect(activeOption()?.textContent).toBe('히나선택');
     expect(activeOption()?.classList.contains('is-active')).toBe(true);
   });
 
@@ -217,7 +217,7 @@ describe('StudentPicker', () => {
     type('ㅎ');
     fireEvent.keyDown(box(), { key: 'ArrowDown' });
     type('ㅎㄴ');
-    expect(activeOption()?.textContent).toBe('하나코고르기');
+    expect(activeOption()?.textContent).toBe('하나코선택');
   });
 
   it('presses the active row on Enter', () => {
@@ -271,7 +271,7 @@ describe('StudentPicker', () => {
     expect(optionNames()).toEqual([
       '시로코이 파티에 있습니다.',
       '시로코(수영복)파티2에 있습니다.',
-      '하나코고르기',
+      '하나코선택',
     ]);
     expect(activeOption()?.getAttribute('aria-disabled')).toBe('true');
     fireEvent.keyDown(box(), { key: 'Enter' });
@@ -286,18 +286,18 @@ describe('StudentPicker', () => {
 
   it('keeps the query and the window in a list picker, and shows the picked ones', () => {
     render(<Many />);
-    expect(screen.queryByText('고른 학생')).toBeNull();
+    expect(screen.queryByText('선택한 학생')).toBeNull();
     type('시로');
     expect(screen.getByRole('listbox').getAttribute('aria-multiselectable')).toBe('true');
     expect(optionNames()).toEqual(['시로코편성', '시로코(수영복)편성']);
     fireEvent.keyDown(box(), { key: 'Enter' });
     const first = screen.getByRole('option', { name: '시로코' });
     expect(first.getAttribute('aria-selected')).toBe('true');
-    expect(first.textContent).toBe('시로코✓ 고름');
+    expect(first.textContent).toBe('시로코✓ 선택됨');
     expect((box() as HTMLInputElement).value).toBe('시로');
     fireEvent.keyDown(box(), { key: 'ArrowDown' });
     fireEvent.keyDown(box(), { key: 'Enter' });
-    const picked = within(screen.getByRole('list', { name: '고른 학생' }));
+    const picked = within(screen.getByRole('list', { name: '선택한 학생' }));
     expect(picked.getAllByRole('button').map((each) => each.getAttribute('aria-label'))).toEqual([
       '시로코 빼기',
       '시로코(수영복) 빼기',
@@ -306,7 +306,7 @@ describe('StudentPicker', () => {
     expect(screen.getByRole('option', { name: '시로코' }).getAttribute('aria-selected')).toBe(
       'false',
     );
-    expect(screen.getByRole('button', { name: '다 골랐습니다' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '선택 완료' })).toBeTruthy();
   });
 
   it('turns the rest off at the limit', () => {
@@ -323,16 +323,16 @@ describe('StudentPicker', () => {
   it('says the assist picker pick with its own word', () => {
     render(
       <StudentPicker
-        title="조력자 고르기"
+        title="조력자 선택"
         choices={[{ student: STUDENTS[2], pressed: true }]}
         toNamed={toNamed}
         onPick={() => {}}
         onClose={() => {}}
-        done="다 골랐습니다"
+        done="선택 완료"
         pickedWord="조력자"
       />,
     );
-    expect(screen.queryByText('고른 학생')).toBeNull();
+    expect(screen.queryByText('선택한 학생')).toBeNull();
     type('히나');
     expect(optionNames()).toEqual(['히나✓ 조력자']);
   });

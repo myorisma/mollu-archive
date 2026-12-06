@@ -82,7 +82,7 @@ describe('TacticPage', () => {
     });
     openAt('/tactics/a%3Fb');
 
-    await screen.findByRole('heading', { name: '없거나 볼 수 없는 택틱이에요' });
+    await screen.findByRole('heading', { name: '없거나 볼 수 없는 택틱입니다' });
     expect(server.requests()).toContain('GET /api/v1/tactics/a%3Fb');
   });
 
@@ -94,9 +94,9 @@ describe('TacticPage', () => {
     expect(document.querySelector('.read-meta')?.textContent).toBe(
       '시험 보스 총력전, 인세인, 시가지, 신비(특수장갑 보스)(부 폭발(경장갑))',
     );
-    expect(document.querySelector('.read-byline')?.textContent).toBe('글쓴이 시험선생 선생님');
+    expect(document.querySelector('.read-byline')?.textContent).toBe('작성자 시험선생 선생님');
     const facts = screen.getByRole('region', { name: '택틱 정보' });
-    expect([...facts.querySelectorAll('dt')].map((name) => name.textContent)).toEqual(['고친 날']);
+    expect([...facts.querySelectorAll('dt')].map((name) => name.textContent)).toEqual(['수정일']);
     expect(facts.querySelector('dd')?.textContent).toBe('2026년 11월 28일');
   });
 
@@ -124,13 +124,13 @@ describe('TacticPage', () => {
       '클리어 타임 03:29.500',
       '참고 영상 youtube.com (새 탭에서 열림)',
       '시즌 S91 (일본 S94) 시험 보스',
-      '고친 날 2026년 11월 28일',
+      '수정일 2026년 11월 28일',
     ]);
     const video = within(facts).getByRole('link', { name: /youtube\.com/ });
     expect(video.getAttribute('href')).toBe('https://www.youtube.com/watch?v=abc');
     expect(video.getAttribute('target')).toBe('_blank');
     expect(video.getAttribute('rel')).toBe('noopener noreferrer nofollow ugc');
-    expect(document.querySelector('.read-byline')?.textContent).toBe('글쓴이 시험선생 선생님');
+    expect(document.querySelector('.read-byline')?.textContent).toBe('작성자 시험선생 선생님');
   });
 
   it('keeps the headings in the order of the screen', async () => {
@@ -148,12 +148,12 @@ describe('TacticPage', () => {
     openAt();
 
     expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe(
-      '없거나 볼 수 없는 택틱이에요',
+      '없거나 볼 수 없는 택틱입니다',
     );
     expect(screen.getByRole('link', { name: '택틱 목록으로 가기' }).getAttribute('href')).toBe(
       '/tactics',
     );
-    expect(document.title).toBe('없거나 볼 수 없는 택틱이에요 · 몰루 아카이브');
+    expect(document.title).toBe('없거나 볼 수 없는 택틱 · 몰루 아카이브');
   });
 
   it('says a failed load, and loads again on the button, which stays while it loads', async () => {

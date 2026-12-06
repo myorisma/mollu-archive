@@ -471,6 +471,63 @@ class TacticListApiTest : TacticDbTest() {
         assertTrue(byId(list()).getValue(insane)["boss"]["lobbyBgUrl"].isNull)
     }
 
+    @Test
+    fun `the read response's boss carries the card's three picture fields, the same as the item's`() {
+        dsl.execute(
+            "update bosses set banner_key = 'bosses/banner/alpha-0123456789ab.png', banner_face_x = 25, " +
+                "banner_face_y = 60, insane_key = 'bosses/banner-insane/alpha-0123456789ab.png', " +
+                "insane_face_x = 27, insane_face_y = 55, insane_scale = 0.75 where key = 'alpha'",
+        )
+        dsl.execute(
+            "insert into boss_lobby_backgrounds (boss_key, terrain, storage_key, source_url, copied_from) values " +
+                "('alpha', 'outdoor', 'bosses/lobby-bg/alpha/outdoor-0123456789ab.png', 'upload', 'upload')",
+        )
+        val insane = tactic()
+        val hard =
+            tactic {
+                it.difficulty = Difficulty.HARD
+                it.terrain = Terrain.STREET
+            }
+        val bare = tactic { it.bossKey = TacticTestData.BRAVO }
+        val fields = listOf("portraitUrl", "lobbyBgUrl", "portraitFace")
+
+        fun assertSameAsCard(publicId: String) {
+            val card = byId(list()).getValue(publicId)["boss"]
+            val boss = read(publicId)["boss"]
+            fields.forEach { assertTrue(boss.has(it), "$publicId $it") }
+            assertEquals(fields.map { card[it] }, fields.map { boss[it] }, publicId)
+        }
+
+        // The Insane art and the lobby background of the tactic's terrain.
+        val insaneBoss = read(insane)["boss"]
+        assertEquals("/images/bosses/banner-insane/alpha-0123456789ab.png", insaneBoss["portraitUrl"].stringValue())
+        assertEquals("/images/bosses/lobby-bg/alpha/outdoor-0123456789ab.png", insaneBoss["lobbyBgUrl"].stringValue())
+        assertEquals(json.readTree("""{"x":27,"y":55,"scale":0.75}"""), insaneBoss["portraitFace"])
+        // The other boss fields stay.
+        assertEquals("alpha", insaneBoss["key"].stringValue())
+        assertTrue(insaneBoss.has("armorType") && insaneBoss.has("subArmorType"))
+        // The banner below INSANE; no lobby background for the street.
+        val hardBoss = read(hard)["boss"]
+        assertEquals("/images/bosses/banner/alpha-0123456789ab.png", hardBoss["portraitUrl"].stringValue())
+        assertTrue(hardBoss["lobbyBgUrl"].isNull)
+        // A boss without pictures: both null, kept in the body, and the face at the center.
+        val bareBoss = read(bare)["boss"]
+        assertTrue(bareBoss["portraitUrl"].isNull)
+        assertTrue(bareBoss["lobbyBgUrl"].isNull)
+        assertEquals(json.readTree("""{"x":50,"y":50,"scale":1.0}"""), bareBoss["portraitFace"])
+        listOf(insane, hard, bare).forEach { assertSameAsCard(it) }
+
+        // A takedown flag on a prefix hides its pictures here too, as on the card.
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) " +
+                "values ('assets_taken_down', 'bosses/banner-insane/', 'test', now())",
+        )
+        val takenDown = read(insane)["boss"]
+        assertEquals("/images/bosses/banner/alpha-0123456789ab.png", takenDown["portraitUrl"].stringValue())
+        assertEquals(json.readTree("""{"x":25,"y":60,"scale":1.0}"""), takenDown["portraitFace"])
+        assertSameAsCard(insane)
+    }
+
     // ---- refusals ----
 
     @Test
@@ -679,6 +736,17 @@ class TacticListApiTest : TacticDbTest() {
                     parameters.forEach { (name, value) -> param(name, value) }
                     session?.let { cookie(it) }
                 }.andExpect { status { isOk() } }
+                .andReturn()
+                .response
+                .getContentAsString(Charsets.UTF_8),
+        )
+
+    /** `GET /tactics/{publicId}` as a visitor: the tactics here are public. */
+    private fun read(publicId: String): JsonNode =
+        json.readTree(
+            mockMvc
+                .get("/api/v1/tactics/$publicId")
+                .andExpect { status { isOk() } }
                 .andReturn()
                 .response
                 .getContentAsString(Charsets.UTF_8),

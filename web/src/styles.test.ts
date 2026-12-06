@@ -340,8 +340,8 @@ describe('the type', () => {
     ]);
     // The 12px is for the faces' names and their bubble, a chip name's bracket, the form badge, the
     // palette's note on the boss's gimmicks, the editor's copy warning, the
-    // specs' small lines and the sidebar's group names, the labels, the editor's rail buttons and
-    // the video player's note, only (direction.md 3.3, 4.2, 5.1a, 5.5, 5.8, 5.10).
+    // specs' small lines and the sidebar's group names, the labels and the editor's rail buttons,
+    // only (direction.md 3.3, 4.2, 5.1a, 5.5, 5.8).
     expect(declarationsNamed('font-size', (value) => value === 'var(--size-2xs)')).toEqual([
       '.student-chip .student-name-variant: var(--size-2xs)',
       '.form-badge: var(--size-2xs)',
@@ -360,7 +360,6 @@ describe('the type', () => {
       '@media (64rem <= width < 80rem) .is-editor .sidebar .is-top a: var(--size-2xs)',
       '.site-nav-label: var(--size-2xs)',
       '.rail-button: var(--size-2xs)',
-      '.video-note: var(--size-2xs)',
       '.growth-error: var(--size-2xs)',
       '.palette-note: var(--size-2xs)',
       // The list's notes under its rows, the grade box in a pill and a phone's picked conditions
@@ -457,7 +456,7 @@ describe('the student faces', () => {
 
 describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
   it('is 80% of the first card, its fixed parts now shares of the card', () => {
-    const card = onlyRule('.fcard, .fcard-empty');
+    const card = onlyRule('.fgroup, .fcard, .fcard-empty');
     expect(card.get('--fc-w')).toBe('5.9rem');
     expect(card.get('--fc-h')).toBe('5.5rem');
     const digit = onlyRule('.fcard-digit');
@@ -467,10 +466,25 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
     expect(win.get('border-radius')).toBe('7.6cqw 6.8cqw 0.85cqw 10.2cqw');
     expect(win.get('inset')).toBe('1.7cqw 1.7cqw calc(10% - 0.6px)');
     // A phone never makes it bigger than that; the small cards keep their size.
-    expect(onlyRule('.fcard, .fcard-empty', ['@media (width < 48rem)']).get('--fc-w')).toBe(
-      'clamp(3.75rem, calc((100vw - 6.5rem) / 4), 5.9rem)',
-    );
+    expect(
+      onlyRule('.fgroup, .fcard, .fcard-empty', ['@media (width < 48rem)']).get('--fc-w'),
+    ).toBe('clamp(3.75rem, calc((100vw - 6.5rem) / 4), 5.9rem)');
     expect(onlyRule('.fcard-mini').get('--fc-w')).toBe('4.5rem');
+  });
+
+  it("puts the group bar's ends on the outer card edges (direction.md 5.8)", () => {
+    // The bar is the card row's, so it is as long as the slots, whatever the lettering's width.
+    // The group gives it the card height, also where the board is scaled.
+    expect(RULES.filter((rule) => rule.selector === '.fgroup-head::after')).toEqual([]);
+    expect(onlyRule('.mine-party .fgroup, .mine-party .fcard').get('--fc-h')).toBe('5.5rem');
+    const bar = onlyRule('.fcards::before');
+    expect(bar.get('inset-inline')).toBe('0');
+    expect(bar.get('bottom')).toBe('calc(100% + var(--space-3))');
+    // Moved right by the height from the cards' middle to its own, times tan 10°, then leaned.
+    expect(bar.get('transform')).toBe(
+      'translatex(calc((var(--fg-rule) / 2 + var(--space-3) + var(--fc-h) / 2) * tan(10deg))) skewx(-10deg)',
+    );
+    expect(onlyRule('.fcard-card').get('transform')).toBe('skewx(-10deg)');
   });
 
   it('lays one sky ground under every attack type, the picture turned back by the lean', () => {
@@ -618,5 +632,84 @@ describe('the board card like mark (direction.md 5.8 "Line 3", 5.9 "Like mark pl
     ).map((rule) => `${rule.within.join(' ')} ${rule.selector}`);
     expect(moved).toEqual([]);
     expect(SOURCE).not.toContain('@container mine-card');
+  });
+});
+
+describe('the vertical place of digits and Latin capitals (direction.md 3.4)', () => {
+  it('drops .num a whole pixel by its 0.055em, moving only the ink, with tabular figures', () => {
+    const num = onlyRule('.num');
+    expect(Object.fromEntries(num)).toEqual({
+      position: 'relative',
+      top: 'round(0.055em, 1px)',
+      'font-variant-numeric': 'tabular-nums',
+    });
+  });
+
+  it('is the only place of that drop, and nothing else sets the place of .num', () => {
+    const others = RULES.filter(
+      (rule) => rule.selector !== '.num' && /\.num\b/.test(rule.selector),
+    );
+    expect(others.map((rule) => rule.selector)).toEqual([]);
+    expect(
+      RULES.filter((rule) => rule.declarations.get('top') === 'round(0.055em, 1px)'),
+    ).toHaveLength(1);
+  });
+
+  it('gives no margin, padding or line height to .num, so nothing around it moves', () => {
+    for (const property of ['margin', 'padding', 'line-height', 'display', 'transform']) {
+      expect(onlyRule('.num').has(property)).toBe(false);
+    }
+  });
+});
+
+describe('the like heart and its count (direction.md 3.4, 5.9, 5.10)', () => {
+  it('give the count a line as tall as the 16px heart, so their middles meet', () => {
+    const heart = onlyRule('.like-heart');
+    expect([heart.get('width'), heart.get('height')]).toEqual(['16px', '16px']);
+    for (const selector of ['.react-button', '.mine-likes']) {
+      const mark = onlyRule(selector);
+      expect(mark.get('display')).toBe('inline-flex');
+      expect(mark.get('align-items')).toBe('center');
+      expect(mark.get('line-height')).toBe('16px');
+    }
+  });
+
+  it('keep the card mark as tall as the row’s 1.25 line, so its rule does not shrink', () => {
+    expect(onlyRule('.mine-likes').get('padding-block')).toBe('calc((1.25em - 16px) / 2)');
+  });
+
+  it('keep the heart picture in the middle of its own box', () => {
+    const heart = onlyRule('.like-heart');
+    expect(heart.get('background-position')).toBe('center');
+    expect(heart.get('background-size')).toBe('contain');
+    expect(heart.has('top')).toBe(false);
+  });
+});
+
+describe('the terrain pictures beside words (direction.md 3.4)', () => {
+  const LIFT = 'center calc(50% - 1px)';
+
+  it('lift the bottom-heavy picture 1px inside its box on the card line 3 and the filter segments', () => {
+    const lift = onlyRule(
+      '.ig-meta .ig-terrain .game-icon.terrain-icon, .filter .segments .game-icon.terrain-icon',
+    );
+    expect(Object.fromEntries(lift)).toEqual({ 'mask-position': LIFT });
+  });
+
+  it('lift it nowhere else: not 미래시, the pick buttons, TerrainName, the type icons or the hearts', () => {
+    const lifted = RULES.filter((rule) => rule.declarations.get('mask-position') === LIFT);
+    expect(lifted.map((rule) => rule.selector)).toEqual([
+      '.ig-meta .ig-terrain .game-icon.terrain-icon, .filter .segments .game-icon.terrain-icon',
+    ]);
+    expect(onlyRule('.game-icon').get('mask-position')).toBe('center');
+    for (const rule of RULES.filter((each) =>
+      /future|type-icon|heart|choice|icon-name/.test(each.selector),
+    )) {
+      expect(rule.declarations.has('mask-position')).toBe(false);
+    }
+    // Scoped by its places, never a bare terrain rule.
+    for (const rule of RULES.filter((each) => each.declarations.has('mask-position'))) {
+      expect(rule.selector).not.toMatch(/(^|,\s*)\.(game-icon\.)?terrain-icon\b/);
+    }
   });
 });

@@ -768,7 +768,7 @@ class TacticJsonTest {
                 tactic = content(),
                 gimmicks = listOf(TacticGimmick(31, "그로기", false, arrowBefore = true)),
                 exTags = emptyList(),
-                boss = TacticBoss("binah", "비나", ArmorType.HEAVY, null),
+                boss = TacticBoss("binah", "비나", ArmorType.HEAVY, null, null, null, PortraitFace.CENTER),
                 season = null,
                 students =
                     listOf(
@@ -797,6 +797,8 @@ class TacticJsonTest {
         // Null fields stay in the body, so the screen can tell "no season" from a missing field.
         assertTrue(tree.has("season") && tree["season"].isNull)
         assertTrue(tree["boss"].has("subArmorType") && tree["boss"]["subArmorType"].isNull)
+        assertTrue(tree["boss"].has("portraitUrl") && tree["boss"]["portraitUrl"].isNull)
+        assertTrue(tree["boss"].has("lobbyBgUrl") && tree["boss"]["lobbyBgUrl"].isNull)
         assertEquals("heavy", tree["boss"]["armorType"].stringValue())
         assertTrue(tree["students"][0]["imageUrl"].isNull)
         // Null without a form number, like imageUrl (plan step 8, section 3.6).

@@ -28,7 +28,7 @@ const heading = (page: Page) => page.getByRole('heading', { level: 1 });
 /** Types a new title and waits until the server holds it as the draft. */
 async function editAndKeep(page: Page, title: string): Promise<void> {
   await titleBox(page).fill(title);
-  await expect(draftLine(page)).toHaveText(/^임시저장함 \d\d:\d\d$/);
+  await expect(draftLine(page)).toHaveText(/^임시저장됨 \d\d:\d\d$/);
 }
 
 /** Reloads an editor with edits not saved: the browser asks, and the person leaves. */
@@ -38,8 +38,10 @@ async function reload(page: Page): Promise<void> {
   await expect(titleBox(page)).toBeVisible();
 }
 
-// Test 13: a draft stays through a reload, the read screen does not show it until it is saved.
-test('a draft is kept, opened again and read only once saved', async ({ page, context }) => {
+// Test 13: a draft stays through a reload and is offered over the saved tactic (spec 6.1, from
+// 2026-12-06); the read screen does not show it until it is saved. "버리기" and the rest of the
+// offer are in e2e/editor-open.spec.ts.
+test('a draft is kept, offered again, and read only once saved', async ({ page, context }) => {
   await signUp(page, MEMBER_SUBJECT, '작성자');
   const publicId = await createTactic(context, page);
   await openEditor(page, publicId);
@@ -47,12 +49,19 @@ test('a draft is kept, opened again and read only once saved', async ({ page, co
 
   await editAndKeep(page, '임시로 둔 제목');
   await reload(page);
-  await expect(titleBox(page)).toHaveValue('임시로 둔 제목');
-  await expect(notice(page)).toHaveText(
-    /^임시저장본을 열었습니다\(\d\d:\d\d\)\. 저장된 내용과 다릅니다\./,
+  // The saved tactic, with the draft offered above it.
+  await expect(titleBox(page)).toHaveValue(SAVED);
+  await expect(notice(page)).toContainText(
+    /^오늘 \d\d:\d\d에 저장하지 않은 편집 내용이 있습니다\./,
   );
-  await expect(page.getByText('저장하지 않은 편집이 있습니다')).toBeVisible();
-  await expect(draftLine(page)).toHaveText(/^임시저장함 /);
+  await expect(page.getByText('저장하지 않은 편집 내용이 있습니다', { exact: true })).toHaveCount(
+    0,
+  );
+
+  await notice(page).getByRole('button', { name: '이어서 편집' }).click();
+  await expect(titleBox(page)).toHaveValue('임시로 둔 제목');
+  await expect(page.getByText('저장하지 않은 편집 내용이 있습니다', { exact: true })).toBeVisible();
+  await expect(draftLine(page)).toHaveText(/^임시저장됨 /);
 
   const reader = await context.newPage();
   await reader.goto(`/tactics/${publicId}`);
@@ -60,40 +69,10 @@ test('a draft is kept, opened again and read only once saved', async ({ page, co
 
   await saveButton(page).click();
   await expect(page.getByText('저장했습니다.')).toBeVisible();
-  await expect(page.locator('.editor-state .saved')).toHaveText(/^저장함 \d\d:\d\d$/);
+  await expect(page.locator('.editor-state .saved')).toHaveText(/^저장됨 \d\d:\d\d$/);
   await expect(notice(page)).toHaveCount(0);
   await reader.reload();
   await expect(heading(reader)).toHaveText('임시로 둔 제목');
-});
-
-// Test 13, the other way: back from a draft to the saved content, which a reload then opens.
-test('a draft is reverted to the saved content', async ({ page, context }) => {
-  await signUp(page, MEMBER_SUBJECT, '작성자');
-  const publicId = await createTactic(context, page);
-  await openEditor(page, publicId);
-  await editAndKeep(page, '버릴 제목');
-  await reload(page);
-  await expect(titleBox(page)).toHaveValue('버릴 제목');
-
-  await page.getByRole('button', { name: '저장된 내용으로 되돌리기' }).click();
-  const kept = page.waitForResponse(
-    (response) => response.url().endsWith('/draft') && response.status() === 200,
-  );
-  await page
-    .getByRole('dialog', { name: '저장된 내용으로 되돌릴까요?' })
-    .getByRole('button', { name: '되돌리기' })
-    .click();
-  await expect(page.getByText('저장된 내용으로 되돌렸습니다.')).toBeVisible();
-  await expect(titleBox(page)).toHaveValue(SAVED);
-  await expect(notice(page)).toHaveCount(0);
-  await expect(saveButton(page)).toBeFocused();
-  await kept;
-
-  // Nothing is unsaved now, so nothing asks.
-  await page.reload();
-  await expect(titleBox(page)).toHaveValue(SAVED);
-  await expect(notice(page)).toHaveCount(0);
-  await expect(page.getByText('저장하지 않은 편집이 있습니다')).toHaveCount(0);
 });
 
 // Test 14: "저장" while a draft's answer is still on its way: the save waits for it and goes with

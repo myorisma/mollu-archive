@@ -42,7 +42,7 @@ function details(): HTMLElement {
 }
 
 function nameInput(): HTMLInputElement {
-  return screen.getByRole('textbox', { name: '새 표시 이름' }) as HTMLInputElement;
+  return screen.getByRole('textbox', { name: '새 닉네임' }) as HTMLInputElement;
 }
 
 function renameButton(): HTMLButtonElement {
@@ -66,9 +66,9 @@ describe('MePage', () => {
     serveMember(member());
     render(<App />);
 
-    await screen.findByRole('textbox', { name: '새 표시 이름' });
+    await screen.findByRole('textbox', { name: '새 닉네임' });
     const list = details();
-    expect(list.textContent).toContain('표시 이름테스트선생 선생님');
+    expect(list.textContent).toContain('닉네임테스트선생 선생님');
     expect(list.textContent).toContain('역할회원');
     // The linked logins are the rows of 로그인 방법 now.
     expect(list.textContent).not.toContain('연결된 로그인');
@@ -82,7 +82,7 @@ describe('MePage', () => {
     serveMember(member({ joinedAt: '2026-11-26T15:30:00Z' }));
     render(<App />);
 
-    await screen.findByRole('textbox', { name: '새 표시 이름' });
+    await screen.findByRole('textbox', { name: '새 닉네임' });
     expect(details().textContent).toContain('가입일2026년 11월 27일');
   });
 
@@ -90,19 +90,19 @@ describe('MePage', () => {
     serveMember(member({ role: 'admin' }));
     render(<App />);
 
-    await screen.findByRole('textbox', { name: '새 표시 이름' });
+    await screen.findByRole('textbox', { name: '새 닉네임' });
     expect(details().textContent).toContain('역할관리자');
   });
 
   it('sends the new name with the CSRF token and shows what the server stored', async () => {
     const server = serveMember(member());
     render(<App />);
-    await screen.findByRole('textbox', { name: '새 표시 이름' });
+    await screen.findByRole('textbox', { name: '새 닉네임' });
 
     fireEvent.change(nameInput(), { target: { value: '  새이름 ' } });
     fireEvent.click(renameButton());
 
-    expect((await screen.findByRole('status')).textContent).toBe('표시 이름을 바꿨습니다.');
+    expect((await screen.findByRole('status')).textContent).toBe('닉네임을 바꿨습니다.');
     expect(details().textContent).toContain('새이름 선생님');
     expect(nameInput().value).toBe('새이름');
     // The account place shows the new name at once.
@@ -118,7 +118,7 @@ describe('MePage', () => {
     const held = heldAnswer();
     const server = serveMember(member(), held.answer);
     render(<App />);
-    await screen.findByRole('textbox', { name: '새 표시 이름' });
+    await screen.findByRole('textbox', { name: '새 닉네임' });
     fireEvent.change(nameInput(), { target: { value: '새이름' } });
 
     const send = renameButton();
@@ -134,7 +134,7 @@ describe('MePage', () => {
     expect(server.requests().filter((request) => request === 'PATCH /api/v1/me')).toHaveLength(1);
 
     await act(async () => held.release(Response.json(member({ displayName: '새이름' }))));
-    expect((await screen.findByRole('status')).textContent).toBe('표시 이름을 바꿨습니다.');
+    expect((await screen.findByRole('status')).textContent).toBe('닉네임을 바꿨습니다.');
     // The same name again is no change: the button is off, but still not `disabled`.
     expect(isOff(renameButton())).toBe(true);
     expect(renameButton().disabled).toBe(false);
@@ -144,7 +144,7 @@ describe('MePage', () => {
   it('keeps the button off for the same name, an empty one and one too long', async () => {
     const server = serveMember(member());
     render(<App />);
-    await screen.findByRole('textbox', { name: '새 표시 이름' });
+    await screen.findByRole('textbox', { name: '새 닉네임' });
 
     expect(isOff(renameButton())).toBe(true);
     fireEvent.change(nameInput(), { target: { value: ' 테스트선생 ' } });
@@ -165,28 +165,28 @@ describe('MePage', () => {
   it('says what turns the button on', async () => {
     serveMember(member());
     render(<App />);
-    await screen.findByRole('textbox', { name: '새 표시 이름' });
+    await screen.findByRole('textbox', { name: '새 닉네임' });
 
     // Off at first: without the hint a screen reader says only that it cannot be used.
     expect(isOff(renameButton())).toBe(true);
     const hintId = renameButton().getAttribute('aria-describedby') ?? '';
     expect(document.getElementById(hintId)?.textContent).toBe(
-      '지금 표시 이름과 다른 1~16자 이름을 적으면 바꿀 수 있습니다.',
+      '지금 닉네임과 다른 1~16자 이름을 입력하면 바꿀 수 있습니다.',
     );
   });
 
   it("shows the server's reason when the name is refused, and keeps the old one", async () => {
     serveMember(member(), () => problem(400, 'invalidDisplayName'));
     render(<App />);
-    await screen.findByRole('textbox', { name: '새 표시 이름' });
+    await screen.findByRole('textbox', { name: '새 닉네임' });
 
     fireEvent.change(nameInput(), { target: { value: 'admin' } });
     fireEvent.click(renameButton());
 
     expect(
-      (
-        await within(screen.getByRole('main')).findByText(/쓸 수 없는 표시 이름입니다/)
-      ).getAttribute('role'),
+      (await within(screen.getByRole('main')).findByText(/쓸 수 없는 닉네임입니다/)).getAttribute(
+        'role',
+      ),
     ).toBe('alert');
     expect(details().textContent).toContain('테스트선생 선생님');
     expect(isOff(renameButton())).toBe(false);
@@ -195,7 +195,7 @@ describe('MePage', () => {
   it('goes home with the login notice when the session ended meanwhile', async () => {
     serveMember(member(), notLoggedIn);
     render(<App />);
-    await screen.findByRole('textbox', { name: '새 표시 이름' });
+    await screen.findByRole('textbox', { name: '새 닉네임' });
 
     fireEvent.change(nameInput(), { target: { value: '새이름' } });
     fireEvent.click(renameButton());
@@ -214,7 +214,7 @@ describe('MePage', () => {
   it('logs out from the page', async () => {
     const server = serveMember(member());
     render(<App />);
-    await screen.findByRole('textbox', { name: '새 표시 이름' });
+    await screen.findByRole('textbox', { name: '새 닉네임' });
 
     const main = screen.getByRole('main');
     fireEvent.click(within(main).getByRole('button', { name: '로그아웃' }));
@@ -229,7 +229,7 @@ describe('MePage', () => {
     const held = heldAnswer();
     serveMember(member(), held.answer);
     render(<App />);
-    await screen.findByRole('textbox', { name: '새 표시 이름' });
+    await screen.findByRole('textbox', { name: '새 닉네임' });
 
     fireEvent.change(nameInput(), { target: { value: '새이름' } });
     fireEvent.click(renameButton());

@@ -5,6 +5,7 @@ import { EXAMPLE } from '../../testing/tacticFixtures';
 import {
   DroppedDraftError,
   deleteJob,
+  discardJob,
   StaleRevisionError,
   saveJob,
   type WriteJob,
@@ -144,7 +145,7 @@ describe('WriteQueue', () => {
     expect(queued.sentWith).toEqual([]);
     expect(queue.revision).toBeNull();
 
-    // A new write too ("내 편집 남기기" then 저장), until the editor reads the tactic again.
+    // A new write too ("내 편집 내용 남기기" then 저장), until the editor reads the tactic again.
     const later = heldJob('c');
     await expect(queue.enqueue(later.job)).rejects.toBeInstanceOf(StaleRevisionError);
     expect(later.sentWith).toEqual([]);
@@ -257,10 +258,39 @@ describe('WriteQueue with drafts', () => {
     expect(waiting.sentWith).toEqual([]);
   });
 
+  it('drops a waiting draft for a discard, and never drops or replaces the discard', async () => {
+    const queue = new WriteQueue(1);
+    const [out, waiting, later] = [draft('a'), draft('b'), draft('c')];
+    const discard = heldJob('discarded');
+    discard.job.write = { kind: 'discard' };
+    const one = queue.enqueue(out.job);
+    await settle();
+    const two = queue.enqueue(waiting.job);
+    const three = queue.enqueue(discard.job);
+    // A draft after the discard waits behind it and takes nothing's place.
+    const four = queue.enqueue(later.job);
+    expect(queue.busy, '"저장" waits while a discard is out').toBe(true);
+    out.answer(2);
+    await one;
+    await expect(two).rejects.toBeInstanceOf(DroppedDraftError);
+    await settle();
+    expect(waiting.sentWith).toEqual([]);
+    expect(discard.sentWith).toEqual([2]);
+    expect(later.sentWith).toEqual([]);
+    discard.answer(3);
+    expect(await three).toBe('discarded');
+    await settle();
+    expect(later.sentWith).toEqual([3]);
+    later.answer(4);
+    await four;
+  });
+
   it('remembers the writes it has no answer for, until one with a new revision', async () => {
     const queue = new WriteQueue(1);
     const bodies = () =>
-      queue.unacknowledged.map((each) => (each.kind === 'draft' ? each.draft : each.content.title));
+      queue.unacknowledged.map((each) =>
+        each.kind === 'draft' ? each.draft : each.kind === 'save' ? each.content.title : each.kind,
+      );
     async function fail(held: ReturnType<typeof heldJob<string>>, error: unknown) {
       const done = queue.enqueue(held.job);
       await settle();
@@ -319,6 +349,19 @@ describe('the jobs', () => {
       { revision: 5, tactic: content },
     ]);
     expect(queue.revision).toBe(6);
+  });
+
+  it('discard the draft with the revision in the query and go on with the answer', async () => {
+    setCsrfCookie('token-1');
+    const server = fakeServer({
+      'DELETE /api/v1/tactics/abc/draft?revision=4': () => Response.json({ revision: 5 }),
+    });
+    const queue = new WriteQueue(4);
+    expect(await queue.enqueue(discardJob('abc'))).toEqual({ revision: 5 });
+    expect(server.requests()).toEqual(['DELETE /api/v1/tactics/abc/draft?revision=4']);
+    expect(server.sent[0].body).toBeUndefined();
+    expect(server.sent[0].headers.get('X-XSRF-TOKEN')).toBe('token-1');
+    expect(queue.revision).toBe(5);
   });
 
   it('delete the tactic and end the line', async () => {

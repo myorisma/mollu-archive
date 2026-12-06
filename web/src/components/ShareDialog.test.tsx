@@ -134,7 +134,7 @@ describe('ShareDialog', () => {
     render(<Opened start="public" />);
 
     fireEvent.click(within(dialog()).getByRole('button', { name: '링크 복사' }));
-    expect(await within(dialog()).findByText('주소를 직접 복사해 주세요.')).toBeTruthy();
+    expect(await within(dialog()).findByText('링크를 직접 복사해 주세요.')).toBeTruthy();
     const box = within(dialog()).getByRole('textbox', { name: '링크' }) as HTMLInputElement;
     expect(document.activeElement).toBe(box);
     expect([box.selectionStart, box.selectionEnd]).toEqual([0, box.value.length]);
@@ -187,7 +187,7 @@ describe('ShareDialog', () => {
     fireEvent.click(radio(/^링크 공유/));
     fireEvent.click(change());
 
-    const why = '링크로 공유하려면 학생을 한 명 이상 넣어 저장하세요.';
+    const why = '링크로 공유하려면 학생을 한 명 이상 편성해 저장하세요.';
     expect((await within(dialog()).findByRole('alert')).textContent).toBe(why);
     expect(radio(/^링크 공유/).getAttribute('aria-disabled')).toBe('true');
     expect(radio(/^전체 공개/).getAttribute('aria-disabled')).toBe('true');
@@ -196,7 +196,7 @@ describe('ShareDialog', () => {
 
   it.each([
     [problem(404, 'tacticNotFound'), '이 택틱을 더 볼 수 없습니다. 화면을 새로 고쳐 주세요.'],
-    [problem(403, 'notAuthor'), '공개 범위를 바꾸지 못했습니다. 이 택틱을 고칠 수 없습니다.'],
+    [problem(403, 'notAuthor'), '공개 범위를 바꾸지 못했습니다. 이 택틱을 수정할 수 없습니다.'],
     [
       new Response('oops', { status: 500 }),
       '공개 범위를 바꾸지 못했습니다. 잠시 뒤 다시 시도해 주세요. (HTTP 500)',
@@ -223,7 +223,7 @@ describe('ShareDialog', () => {
     const alert = await within(dialog()).findByRole('alert');
     // As the read row's login (5.10), with 로그인 in the line that opens the login popup.
     expect(alert.textContent).toBe(
-      '로그인이 끝났습니다. 다시 로그인하면 공개 범위를 바꿀 수 있습니다. 로그인',
+      '로그인이 만료되었습니다. 다시 로그인하면 공개 범위를 바꿀 수 있습니다. 로그인',
     );
     const login = within(alert).getByRole('button', { name: '로그인' });
     expect(login.getAttribute('aria-haspopup')).toBe('dialog');
@@ -235,7 +235,7 @@ describe('ShareDialog', () => {
     fakeServer({});
     render(<Opened unsaved />);
     expect(
-      within(dialog()).getByText('저장하지 않은 편집이 있습니다. 저장된 내용이 공개됩니다.'),
+      within(dialog()).getByText('저장하지 않은 편집 내용이 있습니다. 저장된 내용이 공개됩니다.'),
     ).toBeTruthy();
   });
 

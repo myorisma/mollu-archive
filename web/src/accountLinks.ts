@@ -105,6 +105,6 @@ export function unlinkQuestion(provider: Provider): string {
 }
 
 /** The withdrawal texts (direction.md 5.10b "Withdrawal"). */
-export const WITHDRAW_TEXT = '탈퇴하면 내 택틱과 로그인 방법이 모두 지워지고 되돌릴 수 없습니다.';
+export const WITHDRAW_TEXT = '탈퇴하면 내 택틱과 로그인 방법이 모두 삭제되고 되돌릴 수 없습니다.';
 export const ADMIN_CANNOT_WITHDRAW_LINE = '관리자 계정은 탈퇴할 수 없습니다.';
 export const WITHDRAW_FAILED = '탈퇴하지 못했습니다. 다시 시도해 주세요.';

@@ -122,7 +122,7 @@ test('the author shares from the editor by keyboard, and a visitor reads the lin
   await dialog.getByRole('button', { name: '링크 복사' }).click();
   // Chromium may refuse the clipboard to a page that was not granted it: the address is then chosen.
   await expect(dialog.locator('.share-copied')).toHaveText(
-    /^(링크를 복사했습니다\.|주소를 직접 복사해 주세요\.)$/,
+    /^(링크를 복사했습니다\.|링크를 직접 복사해 주세요\.)$/,
   );
   for (const width of [1280, 1024]) await expectFits(page, width, 'the share window in the editor');
   await shot(page, 'share-editor-1280');
@@ -193,7 +193,7 @@ test('a member likes, finds it in the liked filter, opens the popup and forks a 
   await page.getByRole('button', { name: /^팝업 창으로 보기/ }).click();
   const popup = await opening;
   await expect(popup.getByRole('heading', { level: 1 })).toHaveText('원본 택틱');
-  await expect(popup.getByRole('link', { name: /^읽기 화면에서 열기/ })).toHaveAttribute(
+  await expect(popup.getByRole('link', { name: /^택틱 페이지에서 열기/ })).toHaveAttribute(
     'href',
     readPath(original),
   );
@@ -250,7 +250,7 @@ test('the video player comes only after the press, and nothing goes to YouTube b
   await expect(play).toHaveCount(0);
   await expect.poll(() => seen).toEqual([PLAYER]);
 
-  await page.getByRole('button', { name: '재생 창 닫기' }).click();
+  await page.getByRole('button', { name: '영상 닫기' }).click();
   await expect(frame).toHaveCount(0);
   await expect(page.getByRole('button', { name: '여기서 재생' })).toBeFocused();
 });
@@ -305,7 +305,7 @@ for (const theme of ['light', 'dark'] as const) {
     for (const width of [1280, 1024, 390]) await expectFits(page, width, `player (${theme})`);
     await page.setViewportSize({ width: 1280, height: 800 });
     await shot(page, `read-player-1280-${theme}`);
-    await page.getByRole('button', { name: '재생 창 닫기' }).click();
+    await page.getByRole('button', { name: '영상 닫기' }).click();
 
     await page.getByRole('button', { name: '공유' }).click();
     const dialog = page.getByRole('dialog', { name: '공유' });

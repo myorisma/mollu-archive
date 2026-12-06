@@ -9,6 +9,7 @@ import {
   SMALL_DOCUMENT,
   type TacticFields,
 } from './editor';
+import { inkAboveOnWholePixel } from './ink';
 import { READ_BOSS } from './tactics';
 import { applyDarkTheme } from './theme-attribute';
 
@@ -231,7 +232,7 @@ test('the list filters and sorts by keyboard, the conditions in the address', as
   await expectTitles(page, [FIRST, SECOND]);
   await expect(page.getByRole('radio', { name: '좋아요순' })).toBeFocused();
 
-  // The content: 대결전 has none; "조건 모두 지우기" takes it back and keeps the order.
+  // The content: 대결전 has none; "조건 초기화" takes it back and keeps the order.
   const content = page.getByRole('radiogroup', { name: '콘텐츠' });
   await content.getByRole('radio', { name: '전체' }).focus();
   await page.keyboard.press('ArrowRight');
@@ -240,7 +241,7 @@ test('the list filters and sorts by keyboard, the conditions in the address', as
   await expect(page).toHaveURL('/tactics?content=grand_assault&sort=likes');
   const empty = page.locator('.list-empty');
   await expect(empty).toContainText('조건에 맞는 택틱이 없습니다.');
-  await pressByKeyboard(page, empty.getByRole('button', { name: /조건 모두 지우기/ }));
+  await pressByKeyboard(page, empty.getByRole('button', { name: /조건 초기화/ }));
   await expect(page).toHaveURL('/tactics?sort=likes');
   await expectTitles(page, [FIRST, SECOND]);
 
@@ -248,15 +249,15 @@ test('the list filters and sorts by keyboard, the conditions in the address', as
   const detail = page.getByRole('button', { name: /^상세 조건/ });
   await expect(detail).toHaveText('▸상세 조건');
   await expect(detail).toHaveAttribute('aria-expanded', 'false');
-  await expect(page.getByRole('button', { name: '포함 학생 고르기' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '포함 학생 선택' })).toHaveCount(0);
   await pressByKeyboard(page, detail);
   await expect(detail).toHaveAttribute('aria-expanded', 'true');
   await expect(detail).toHaveText('▾상세 조건');
 
   // A student to include, picked in the window by the keyboard: at once, no pause.
-  const add = page.getByRole('button', { name: '포함 학생 고르기' });
+  const add = page.getByRole('button', { name: '포함 학생 선택' });
   await pressByKeyboard(page, add);
-  const picker = page.getByRole('dialog', { name: '포함 학생 고르기' });
+  const picker = page.getByRole('dialog', { name: '포함 학생 선택' });
   await expect(picker).toBeVisible();
   // No one is listed until a name is typed; Enter presses the first found row (direction.md 5.8).
   await expect(pickerSearch(picker)).toBeFocused();
@@ -267,12 +268,12 @@ test('the list filters and sorts by keyboard, the conditions in the address', as
   await expect(picker.getByRole('button', { name: '학생20001 빼기' })).toBeVisible();
   await expect(pickerSearch(picker)).toHaveValue('학생20001');
   await expect(page).toHaveURL('/tactics?include=20001&sort=likes');
-  await pressByKeyboard(page, picker.getByRole('button', { name: '다 골랐습니다' }));
+  await pressByKeyboard(page, picker.getByRole('button', { name: '선택 완료' }));
   await expect(picker).toHaveCount(0);
   await expect(add).toBeFocused();
   await expectTitles(page, [FIRST]);
   await expect(page.getByRole('combobox', { name: '학생20001 등급' })).toHaveValue('');
-  await expect(detail).toHaveText('▾상세 조건 · 1개 고름');
+  await expect(detail).toHaveText('▾상세 조건 · 1개 선택');
   await expectFits(page, 1280, 'the list with a student picked');
 
   // Its "×" takes it out and gives the focus to the add button.
@@ -284,9 +285,9 @@ test('the list filters and sorts by keyboard, the conditions in the address', as
   // The assist, opened by the mouse: one student, and a press on it again takes it out, as in the
   // other rows. Esc gives the focus back to the button, in WebKit too, where a click does not focus
   // it.
-  const assistAdd = page.getByRole('button', { name: '조력자 고르기', exact: true });
+  const assistAdd = page.getByRole('button', { name: '조력자 선택', exact: true });
   await assistAdd.click();
-  const assistPicker = page.getByRole('dialog', { name: '조력자 고르기' });
+  const assistPicker = page.getByRole('dialog', { name: '조력자 선택' });
   await expect(assistPicker).toBeVisible();
   const assist = await findStudent(assistPicker, '학생20001');
   await assist.click();
@@ -310,15 +311,15 @@ test('the list filters and sorts by keyboard, the conditions in the address', as
   // A load with a detailed condition opens the fold on its own.
   await page.goto('/tactics?minParties=2&sort=likes');
   await expect(detail).toHaveAttribute('aria-expanded', 'true');
-  await expect(detail).toHaveText('▾상세 조건 · 1개 고름');
+  await expect(detail).toHaveText('▾상세 조건 · 1개 선택');
   await expect(page.getByRole('combobox', { name: '파티 수 최소' })).toHaveValue('2');
   // Closed by the viewer, cleared: it stays as it is.
   await detail.click();
   await expect(detail).toHaveAttribute('aria-expanded', 'false');
-  await expect(detail).toHaveText('▸상세 조건 · 1개 고름');
+  await expect(detail).toHaveText('▸상세 조건 · 1개 선택');
   await page
     .locator('.filter-head')
-    .getByRole('button', { name: /조건 모두 지우기/ })
+    .getByRole('button', { name: /조건 초기화/ })
     .click();
   await expect(page).toHaveURL('/tactics?sort=likes');
   await expect(detail).toHaveText('▸상세 조건');
@@ -340,11 +341,45 @@ test('a condition the server does not take says so, with the way back', async ({
   await page.goto('/tactics?difficulty=nope&sort=likes');
   const failed = page.locator('.list-failed');
   await expect(failed.getByRole('alert')).toHaveText(
-    '받을 수 없는 조건이 있습니다. 조건을 다시 골라 주세요.',
+    '사용할 수 없는 조건이 있습니다. 조건을 다시 골라 주세요.',
   );
-  await pressByKeyboard(page, failed.getByRole('button', { name: /조건 모두 지우기/ }));
+  await pressByKeyboard(page, failed.getByRole('button', { name: /조건 초기화/ }));
   await expect(page).toHaveURL('/tactics?sort=likes');
   await expect(page.locator('.list-empty')).toContainText('아직 전체 공개한 택틱이 없습니다.');
+});
+
+test('the like count on the card shares its middle with the heart, liked or not', async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(2 * 60_000);
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  await twoPublic(context, page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/tactics');
+  await expectTitles(page, [SECOND, FIRST]);
+  await page.waitForLoadState('networkidle');
+  await page.evaluate(() => document.fonts.ready);
+  // direction.md 3.4: .num drops the digits the font draws about 1px high, and the mark's line is
+  // as tall as the heart. Each card is moved first so the heart's top is on a whole pixel, so the
+  // answer does not hang on where the layout put it. Before the fix the count sat 1px high or
+  // more; the engines' rounding leaves at most .5px either way now.
+  const cards = page.locator('main .board-list > li.mine-item');
+  for (const index of [0, 1]) {
+    const likes = cards.nth(index).locator('.ig-meta .mine-likes');
+    const heart = likes.locator('.react-icon');
+    const above = await inkAboveOnWholePixel(
+      page,
+      cards.nth(index),
+      likes,
+      likes.locator('.num'),
+      heart,
+    );
+    expect(
+      Math.abs(above),
+      `card ${index}: the count sits ${above}px above the heart`,
+    ).toBeLessThan(0.75);
+  }
 });
 
 test('the liked filter holds the liked tactics, with no remove button on the cards', async ({
@@ -382,7 +417,7 @@ test('the liked filter holds the liked tactics, with no remove button on the car
   await send(context, page, 'DELETE', `/api/v1/tactics/${first}/like`);
   await page.goto('/tactics?liked=true');
   await expect(page.getByText('아직 좋아요한 택틱이 없습니다.')).toBeVisible();
-  await expect(page.getByText('읽기 화면의 "좋아요"를 누르면 여기에 모입니다.')).toBeVisible();
+  await expect(page.getByText('택틱 페이지의 "좋아요"를 누르면 여기에 모입니다.')).toBeVisible();
 });
 
 test("a visitor gets the public list for a liked link, and the sidebar's 로그인", async ({
@@ -442,9 +477,9 @@ test('the home, the 총력전·대결전 screen, the list and the liked filter f
       if (width < 768) {
         // Folded on a phone: the count in the summary, the picked conditions under it.
         const fold = each.locator('details.filter-fold');
-        await expect(fold.locator('summary')).toHaveText('조건 고르기 · 2개 고름');
+        await expect(fold.locator('summary')).toHaveText('조건 선택 · 2개 선택');
         await expect(
-          each.getByRole('list', { name: '고른 조건' }).getByRole('listitem'),
+          each.getByRole('list', { name: '선택한 조건' }).getByRole('listitem'),
         ).toHaveCount(2);
         await expectFits(each, width, `the list, folded, ${at}`);
         await shot(each, `${theme}-list-${width}-folded`);
@@ -453,13 +488,13 @@ test('the home, the 총력전·대결전 screen, the list and the liked filter f
         // The detail fold inside it, opened on arrival by the student condition.
         const detail = fold.getByRole('button', { name: /^상세 조건/ });
         await expect(detail).toHaveAttribute('aria-expanded', 'true');
-        await expect(detail).toHaveText('▾상세 조건 · 1개 고름');
-        await expect(fold.getByRole('button', { name: '포함 학생 고르기' })).toBeVisible();
+        await expect(detail).toHaveText('▾상세 조건 · 1개 선택');
+        await expect(fold.getByRole('button', { name: '포함 학생 선택' })).toBeVisible();
         await expectFits(each, width, `the list, opened, ${at}`);
         await shot(each, `${theme}-list-${width}-opened`);
         await detail.click();
-        await expect(detail).toHaveText('▸상세 조건 · 1개 고름');
-        await expect(fold.getByRole('button', { name: '포함 학생 고르기' })).toBeHidden();
+        await expect(detail).toHaveText('▸상세 조건 · 1개 선택');
+        await expect(fold.getByRole('button', { name: '포함 학생 선택' })).toBeHidden();
         await shot(each, `${theme}-list-${width}-opened-detail-closed`);
         await detail.click();
         // A row of boxes wraps instead of running under its own clipped edge.
@@ -477,9 +512,9 @@ test('the home, the 총력전·대결전 screen, the list and the liked filter f
       await shot(each, `${theme}-list-${width}`);
       if (width >= 768) {
         const detail = each.getByRole('button', { name: /^상세 조건/ });
-        await expect(detail).toHaveText('▾상세 조건 · 1개 고름');
+        await expect(detail).toHaveText('▾상세 조건 · 1개 선택');
         await detail.click();
-        await expect(detail).toHaveText('▸상세 조건 · 1개 고름');
+        await expect(detail).toHaveText('▸상세 조건 · 1개 선택');
         await expectFits(each, width, `the list, detail fold closed, ${at}`);
         await shot(each, `${theme}-list-${width}-detail-closed`);
       }

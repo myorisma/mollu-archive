@@ -359,7 +359,7 @@ describe('the editor API', () => {
     expect(await createTactic(conditions)).toEqual({ publicId: 'abc', revision: 0 });
     expect(server.sent[0].body).toEqual(conditions);
     const notAuthor = await fetchTacticForEdit('abc').catch((e: unknown) => e);
-    expect(errorMessage(notAuthor)).toBe('이 택틱을 고칠 수 없습니다.');
+    expect(errorMessage(notAuthor)).toBe('이 택틱을 수정할 수 없습니다.');
     await deleteTactic('abc');
     expect(await fetchMyTactics(2)).toEqual(list);
     expect(await fetchBossGimmicks('a/b')).toEqual({ gimmicks: [] });

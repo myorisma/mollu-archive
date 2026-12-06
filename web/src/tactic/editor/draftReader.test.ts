@@ -2,7 +2,15 @@ import { describe, expect, it } from 'vitest';
 import type { TacticContent } from '../../api';
 import { editResponse } from '../../testing/editorFixtures';
 import { EXAMPLE } from '../../testing/tacticFixtures';
-import { draftOf, openingState, readDraft, startingContent, upgradeDraft } from './draftReader';
+import {
+  draftOf,
+  formationEmpty,
+  OPEN_DRAFT_OVER_EMPTY_SAVED,
+  openingState,
+  readDraft,
+  startingContent,
+  upgradeDraft,
+} from './draftReader';
 
 // Plan step 9, section 6, test 5: which drafts the editor opens.
 
@@ -248,20 +256,73 @@ describe('openingState', () => {
     expect(state.notice).toBeNull();
   });
 
-  it('opens a draft that reads, and keeps the saved content beside it', () => {
+  it('always opens the saved content and offers a draft that reads and differs', () => {
     const state = open(stored(draftOf(content({ title: '초안' }))));
-    expect(state.edited.title).toBe('초안');
+    expect(state.edited).toBe(state.saved);
     expect(state.saved.title).toBe('시험 택틱');
-    expect(state.notice).toEqual({ kind: 'opened', savedAt: '2026-11-28T05:05:00Z' });
+    expect(state.notice?.kind).toBe('offer');
+    expect(state.notice).toMatchObject({ savedAt: '2026-11-28T05:05:00Z' });
+    expect(state.notice?.kind === 'offer' && state.notice.draft.title).toBe('초안');
   });
 
-  it('opens the saved content and says so when the draft does not read', () => {
-    const state = open({ v: 3, tactic: content({ title: '새 판' }) });
+  it('offers an old draft upgraded: a v1 envelope, old fields', () => {
+    const old = { v: 1, tactic: { ...content({ title: '옛 초안' }), clearTimeMs: 1000 } };
+    const state = open(stored(old));
+    expect(state.edited).toBe(state.saved);
+    expect(state.notice?.kind).toBe('offer');
+    expect(state.notice?.kind === 'offer' && state.notice.draft.title).toBe('옛 초안');
+  });
+
+  it.each([
+    ['another version', { v: 3, tactic: content({ title: '새 판' }) }],
+    ['a broken shape', { v: 2, tactic: { title: 1 } }],
+  ])('opens the saved content and says so when the draft is of %s', (_, draft) => {
+    const state = open(draft);
+    expect(state.edited).toBe(state.saved);
     expect(state.edited.title).toBe('시험 택틱');
-    expect(state.notice).toEqual({ kind: 'unreadable' });
+    expect(state.notice).toEqual({ kind: 'unreadable', savedAt: '2026-11-28T05:05:00Z' });
   });
 
-  it('says nothing about a draft that holds the saved content', () => {
-    expect(open(stored(draftOf(content()))).notice).toBeNull();
+  describe('over an empty saved 편성 (14 item 79)', () => {
+    const openOver = (draft: unknown, direct?: boolean) =>
+      openingState(
+        editResponse(
+          { schemaVersion: 2, parties: [] },
+          { draft: draft as never, draftSavedAt: '2026-11-28T05:05:00Z' },
+        ),
+        direct,
+      );
+
+    it('opens a readable draft directly, unlocked, by default', () => {
+      expect(OPEN_DRAFT_OVER_EMPTY_SAVED).toBe(true);
+      const state = openOver(stored(draftOf(content({ title: '초안' }))));
+      expect(formationEmpty(state.saved)).toBe(true);
+      expect(state.edited.title).toBe('초안');
+      expect(state.notice).toMatchObject({ kind: 'continuing', direct: true });
+      expect(state.notice?.kind === 'continuing' && state.notice.draft).toBe(state.edited);
+    });
+
+    it('offers it like any draft with the switch off (the documented fallback)', () => {
+      const state = openOver(stored(draftOf(content({ title: '초안' }))), false);
+      expect(state.edited).toBe(state.saved);
+      expect(state.notice?.kind).toBe('offer');
+    });
+
+    it('says an unreadable draft and locks, as anywhere else', () => {
+      expect(openOver({ v: 3 }).notice?.kind).toBe('unreadable');
+    });
+  });
+
+  it('takes a party with members or steps as not empty', () => {
+    expect(formationEmpty(content())).toBe(false);
+    expect(
+      formationEmpty(startingContent(content({ document: { schemaVersion: 2, parties: [] } }))),
+    ).toBe(true);
+  });
+
+  it('says nothing about a draft that holds the saved content (a row the old revert left)', () => {
+    const state = open(stored(draftOf(content())));
+    expect(state.notice).toBeNull();
+    expect(state.edited).toBe(state.saved);
   });
 });

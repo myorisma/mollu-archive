@@ -30,7 +30,7 @@ function pageAddress(page: number): string {
 }
 
 function documentTitle(page: number): string {
-  return page === 1 ? `내 택틱 · ${SITE}` : `내 택틱 ${page}쪽 · ${SITE}`;
+  return page === 1 ? `내 택틱 · ${SITE}` : `내 택틱 ${page}페이지 · ${SITE}`;
 }
 
 /**
@@ -159,7 +159,7 @@ function MyTactics() {
       </div>
       {deleted && (
         <p ref={deletedNotice} role="status" tabIndex={-1} className="done">
-          택틱을 지웠습니다.
+          택틱을 삭제했습니다.
         </p>
       )}
       {(current === null || beyond) && <p role="status">불러오는 중입니다.</p>}
@@ -193,7 +193,9 @@ function MyTactics() {
         ))}
       {/* Says which page came after a move; always here, so a screen reader hears the change. */}
       <p className="visually-hidden" aria-live="polite">
-        {paged && list && list.totalPages > 1 ? `${list.totalPages}쪽 가운데 ${page}쪽입니다.` : ''}
+        {paged && list && list.totalPages > 1
+          ? `${list.totalPages}페이지 가운데 ${page}페이지입니다.`
+          : ''}
       </p>
     </div>
   );

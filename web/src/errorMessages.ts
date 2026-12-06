@@ -2,37 +2,37 @@ import { ApiError, type ErrorCode } from './api';
 
 /** What the screen says for each problem+json `code` of the server. */
 const MESSAGES: Record<ErrorCode, string> = {
-  unauthenticated: '로그인이 풀렸습니다. 다시 로그인해 주세요.',
+  unauthenticated: '로그인이 만료되었습니다. 다시 로그인해 주세요.',
   forbidden: '권한이 없습니다.',
   csrf: '요청을 확인하지 못했습니다. 화면을 새로 고친 뒤 다시 시도해 주세요.',
   noPendingIdentity: '로그인한 지 30분이 지났거나 로그인 정보가 없습니다. 다시 로그인해 주세요.',
   termsVersionChanged: '약관이 바뀌었습니다. 바뀐 약관을 읽고 다시 동의해 주세요.',
   ageNotConfirmed: '만 14세 이상인지 확인해 주세요.',
   invalidDisplayName:
-    '쓸 수 없는 표시 이름입니다. 보이지 않는 글자, 여러 이모지를 이어 붙인 이모지, 운영자로 보일 수 있는 이름(관리자, admin 등)은 쓸 수 없습니다.',
+    '쓸 수 없는 닉네임입니다. 보이지 않는 글자, 여러 이모지를 이어 붙인 이모지, 운영자로 보일 수 있는 이름(관리자, admin 등)은 쓸 수 없습니다.',
   // Only a sign-up meets it: the server keeps a waiting login only while sign-up is open, and the
   // sign-up screen then says that it is closed now.
   signupClosed: '가입하는 사이에 가입이 닫혔습니다.',
   alreadyRegistered: '이미 가입한 계정입니다. 다시 로그인해 주세요.',
   tacticNotFound: '없거나 볼 수 없는 택틱입니다.',
   // The editor's (plan step 8, section 4.5). A refused save shows its fields beside this one.
-  tacticRejected: '고칠 곳이 있어 저장하지 못했습니다.',
+  tacticRejected: '수정할 곳이 있어 저장하지 못했습니다.',
   // The automatic draft's refusal; the editor bar has its own words for it (direction.md 5.8).
   draftRejected: '임시저장하지 못했습니다.',
   revisionConflict: '다른 곳에서 먼저 저장했습니다.',
-  notAuthor: '이 택틱을 고칠 수 없습니다.',
-  invalidPage: '없는 쪽 번호입니다.',
+  notAuthor: '이 택틱을 수정할 수 없습니다.',
+  invalidPage: '없는 페이지 번호입니다.',
   // The public list's (plan step 11, section 4): a filter of the address that the server refuses.
-  invalidFilter: '받을 수 없는 조건이 있습니다. 조건을 다시 골라 주세요.',
+  invalidFilter: '사용할 수 없는 조건이 있습니다. 조건을 다시 골라 주세요.',
   // The fork of a hidden tactic (direction.md 5.10 "숨긴 택틱의 복제").
   tacticHidden: '숨긴 택틱은 복제할 수 없습니다.',
   // The passkeys' (spec 8): the login refused the passkey, or the one to delete is gone.
   passkeyNotAccepted:
     '이 패스키로는 로그인할 수 없어요. 구글이나 디스코드로 로그인한 뒤 내 정보에서 다시 등록하세요.',
-  passkeyNotFound: '이미 지운 패스키입니다.',
+  passkeyNotFound: '이미 삭제한 패스키입니다.',
   // A name the registration refused (PasskeyLabelFilter): the field's own rule, sent around it.
   invalidPasskeyLabel:
-    '쓸 수 없는 패스키 이름입니다. 앞뒤 공백을 뺀 1~40자로, 줄 바꿈 같은 제어 문자 없이 적어 주세요.',
+    '쓸 수 없는 패스키 이름입니다. 앞뒤 공백을 뺀 1~40자로, 줄바꿈 같은 제어 문자 없이 입력해 주세요.',
   // The account settings' (direction.md 5.10b "Codes"): none of them names a provider.
   lastSocialAccount: 'Google이나 Discord 가운데 하나는 남아 있어야 해서 끊을 수 없습니다.',
   identityNotFound: '이미 끊은 연결입니다.',
@@ -42,9 +42,9 @@ const MESSAGES: Record<ErrorCode, string> = {
   adminIdentity: '관리자로 지정된 로그인 방법은 끊을 수 없습니다.',
   // The confirmed schedule admin screen's (plan 2026-11-29-future-schedule, section 5). A refused
   // draft or date shows its fields beside this one.
-  scheduleRejected: '초안에 고칠 곳이 있습니다.',
-  baselinesRejected: '일본 기준일에 고칠 곳이 있습니다.',
-  scheduleNoticeNotFound: '이미 지운 공지입니다.',
+  scheduleRejected: '초안에 수정할 곳이 있습니다.',
+  baselinesRejected: '일본 기준일에 수정할 곳이 있습니다.',
+  scheduleNoticeNotFound: '이미 삭제한 공지입니다.',
 };
 
 function isErrorCode(code: string): code is ErrorCode {

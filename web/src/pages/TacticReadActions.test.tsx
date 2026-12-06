@@ -108,6 +108,14 @@ describe('the read screen’s button row', () => {
     expect(likeButton().getAttribute('aria-label')).toBe('좋아요, 3 개');
   });
 
+  it('drops the count to the heart’s middle with .num, the word 좋아요 not (3.4)', async () => {
+    await openRead({ likeCount: 3, liked: true }, { 'GET /api/v1/icons': heartIcons });
+    expect(likeButton().querySelector('.react-count')?.className).toBe('react-count num');
+    expect([...likeButton().querySelectorAll('.num')].map((each) => each.textContent)).toEqual([
+      '3',
+    ]);
+  });
+
   it('keeps the drawn outline heart when the like is off, even with the game heart (5.10)', async () => {
     await openRead({ likeCount: 3, liked: false }, { 'GET /api/v1/icons': heartIcons });
     expect(likeButton().querySelector('.like-heart')).toBeNull();
@@ -234,7 +242,7 @@ describe('the read screen’s button row', () => {
     fireEvent.click(likeButton());
     const dialog = await screen.findByRole('dialog', { name: '로그인' });
     expect(
-      within(dialog).getByText('로그인이 끝났습니다. 로그인하면 좋아요를 누를 수 있습니다.'),
+      within(dialog).getByText('로그인이 만료되었습니다. 로그인하면 좋아요를 누를 수 있습니다.'),
     ).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(likeButton().getAttribute('aria-label')).toBe('좋아요, 1 개');
@@ -427,16 +435,15 @@ describe('the reference video’s player', () => {
     );
     expect(document.activeElement).toBe(frame);
     expect(screen.queryByRole('button', { name: '여기서 재생' })).toBeNull();
-    expect(
-      screen.getByText(
-        '재생 창은 YouTube가 띄웁니다. 누르기 전에는 YouTube로 아무것도 보내지 않습니다.',
-      ),
-    ).toBeTruthy();
+    // The bar holds the close button alone: the note about YouTube left (2026-12-05).
+    const bar = document.querySelector('.video-bar') as HTMLElement;
+    expect(bar.textContent).toBe('× 영상 닫기');
+    expect(screen.queryByText(/YouTube가 띄웁니다/)).toBeNull();
     // Under the facts' list, before the description.
     const list = document.querySelector('.tactic-facts') as HTMLElement;
     expect(list.nextElementSibling?.className).toBe('video-frame');
 
-    fireEvent.click(button('재생 창 닫기'));
+    fireEvent.click(button('영상 닫기'));
     expect(document.querySelector('iframe')).toBeNull();
     expect(document.activeElement).toBe(button('여기서 재생'));
   });
@@ -503,7 +510,7 @@ describe('the popup window', () => {
     expect(document.querySelector('.read-fork')).toBeNull();
     expect(screen.getAllByRole('img', { name: '몰루 아카이브' })).toHaveLength(2);
     expect(screen.queryByRole('link', { name: '몰루 아카이브' })).toBeNull();
-    const back = screen.getByRole('link', { name: /^읽기 화면에서 열기/ });
+    const back = screen.getByRole('link', { name: /^택틱 페이지에서 열기/ });
     expect(back.getAttribute('href')).toBe(`/tactics/${ID}`);
     expect(back.getAttribute('target')).toBe('_blank');
     // The player is the same there.
@@ -523,7 +530,7 @@ describe('the popup window', () => {
     fakeServer({ [TACTIC]: () => problem(404, 'tacticNotFound') });
     openAt(`/tactics/${ID}/popup`);
     expect(
-      await screen.findByRole('heading', { name: '없거나 볼 수 없는 택틱이에요' }),
+      await screen.findByRole('heading', { name: '없거나 볼 수 없는 택틱입니다' }),
     ).toBeTruthy();
   });
 });

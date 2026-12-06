@@ -73,11 +73,11 @@ export function blockedReason(
   if (visibility === 'private') return null;
   const needs =
     blockers.title && blockers.students
-      ? '제목을 쓰고 학생을 한 명 이상 넣어'
+      ? '제목을 쓰고 학생을 한 명 이상 편성해'
       : blockers.title
         ? '제목을 써서'
         : blockers.students
-          ? '학생을 한 명 이상 넣어'
+          ? '학생을 한 명 이상 편성해'
           : null;
   return needs ? `${SCOPE[visibility]} ${needs} 저장하세요.` : null;
 }

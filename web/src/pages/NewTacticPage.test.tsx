@@ -90,7 +90,7 @@ describe('NewTacticPage', () => {
 
     fireEvent.change(screen.getByLabelText(/참고 영상/), { target: { value: 'youtube' } });
     expect(isOff(create())).toBe(true);
-    expect(screen.getByText('http나 https로 시작하는 링크를 적어 주세요.')).toBeTruthy();
+    expect(screen.getByText('http나 https로 시작하는 링크를 입력해 주세요.')).toBeTruthy();
   });
 
   it('shows the h1 "택틱" with the subtitle "보스 정보" and the document title', async () => {
@@ -117,7 +117,7 @@ describe('NewTacticPage', () => {
     await screen.findByRole('group', { name: '콘텐츠' });
     expect(screen.queryByRole('button', { name: '만들기' })).toBeNull();
     const note = screen.getByText(/누르면 택틱이 비공개로 바로 저장됩니다/);
-    expect(note.textContent).toContain('자동으로 임시 저장됩니다');
+    expect(note.textContent).toContain('자동으로 임시저장됩니다');
     expect(create().getAttribute('aria-describedby')?.split(' ')).toContain(note.id);
   });
 
@@ -145,7 +145,7 @@ describe('NewTacticPage', () => {
     openNew();
 
     await screen.findByRole('group', { name: '콘텐츠' });
-    const name = screen.getByRole('textbox', { name: /택틱 이름/ });
+    const name = screen.getByRole('textbox', { name: /택틱 제목/ });
     expect(
       document.getElementById(name.getAttribute('aria-describedby') as string)?.textContent,
     ).toContain("'비나 택틱'처럼 보스 이름으로 저장됩니다");
@@ -159,7 +159,7 @@ describe('NewTacticPage', () => {
     fireEvent.change(name, { target: { value: '가'.repeat(101) } });
     expect(isOff(create())).toBe(true);
     expect(name.getAttribute('aria-invalid')).toBe('true');
-    expect(screen.getByText('택틱 이름은 100자까지입니다.')).toBeTruthy();
+    expect(screen.getByText('택틱 제목은 100자까지입니다.')).toBeTruthy();
 
     fireEvent.change(name, { target: { value: '  알파 4006+ 택틱 ' } });
     expect(isOff(create())).toBe(false);
@@ -185,7 +185,7 @@ describe('NewTacticPage', () => {
     openNew();
 
     await screen.findByRole('group', { name: '콘텐츠' });
-    fireEvent.change(screen.getByRole('textbox', { name: /택틱 이름/ }), {
+    fireEvent.change(screen.getByRole('textbox', { name: /택틱 제목/ }), {
       target: { value: '   ' },
     });
     pick('콘텐츠', '총력전');
@@ -245,7 +245,7 @@ describe('NewTacticPage', () => {
       difficulty: 'extreme',
     });
     // The video is an edit not saved yet: the editor says so and the cover holds it.
-    expect(screen.getByText('저장하지 않은 편집이 있습니다')).toBeTruthy();
+    expect(screen.getByText('저장하지 않은 편집 내용이 있습니다')).toBeTruthy();
     expect(
       (screen.getByLabelText('참고 영상', { selector: 'input' }) as HTMLInputElement).value,
     ).toBe('https://www.youtube.com/watch?v=abc');
@@ -284,6 +284,6 @@ describe('NewTacticPage', () => {
 
     const alert = screen.getByRole('alert');
     expect(alert.querySelectorAll('.error-line').length).toBe(2);
-    expect(alert.textContent).toContain('고칠 곳이 있어');
+    expect(alert.textContent).toContain('수정할 곳이 있어');
   });
 });
