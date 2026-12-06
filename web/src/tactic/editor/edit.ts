@@ -19,7 +19,7 @@ import type {
 } from '../../api';
 import { defaultPartyName } from '../format';
 import { TACTIC_LIMITS } from '../limits';
-import { perfectSpec, readSpec, SPEC_PATHS, type SpecPath } from '../spec';
+import { perfectSpec, readSpec, type SpecPath } from '../spec';
 
 // The editor's actions as pure functions over the content being edited (plan step 8, section 4.3).
 // Each takes a content and gives a new one; the one it was given is never changed, so the editor's
@@ -352,32 +352,6 @@ export function setPerfect(
   return updateMember(content, index, slot, (member) => {
     if (!perfect) return 'perfect' in member ? without(member, 'perfect') : member;
     return { ...member, spec: perfectSpec(member.spec, hasUniqueItem), perfect: true };
-  });
-}
-
-/**
- * Takes "퍼펙트 적용" back (its "되돌리기"): only the values it wrote go back to [before], and the
- * mark goes. The values it does not write (인연, 능력 개방) stay as they are now, and so does one it
- * wrote that has changed since. Equipment goes back from the last slot, so that no slot is written
- * behind an empty one.
- */
-export function undoPerfect(
-  content: TacticContent,
-  index: number,
-  slot: Slot,
-  before: MemberSpec | null,
-  hasUniqueItem: boolean,
-): TacticContent {
-  const top = perfectSpec(null, hasUniqueItem);
-  const written = SPEC_PATHS.filter((path) => readSpec(top, path) !== undefined).reverse();
-  return updateMember(content, index, slot, (member) => {
-    let spec = member.spec ?? {};
-    for (const path of written) {
-      if (readSpec(spec, path) !== readSpec(top, path)) continue;
-      spec = changedSpec(spec, path, readSpec(before, path) ?? null);
-    }
-    const unmarked = without(member, 'perfect');
-    return Object.keys(spec).length === 0 ? without(unmarked, 'spec') : { ...unmarked, spec };
   });
 }
 

@@ -73,6 +73,31 @@ async function shoot(page: Page, testInfo: TestInfo, what: string) {
   await page.setViewportSize({ width: 1280, height: 800 });
 }
 
+/** The board and its notice alone, at 1280 and 390, light, dark and forced colors. */
+async function shootNotice(page: Page, testInfo: TestInfo, what: string) {
+  await page.mouse.move(0, 0);
+  for (const look of ['light', 'dark', 'forced'] as const) {
+    await setTheme(page, look === 'dark');
+    await page.emulateMedia({ forcedColors: look === 'forced' ? 'active' : 'none' });
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await board(page).locator('.fboard').scrollIntoViewIfNeeded();
+      const [top, end] = [
+        await board(page).locator('.fboard').boundingBox(),
+        await status(page).boundingBox(),
+      ];
+      if (!top || !end) continue;
+      await page.screenshot({
+        path: testInfo.outputPath(`${testInfo.project.name}-${what}-${look}-${width}.png`),
+        clip: { x: 0, y: top.y - 8, width, height: end.y + end.height - top.y + 16 },
+        animations: 'disabled',
+      });
+    }
+  }
+  await setTheme(page, false);
+  await page.emulateMedia({ forcedColors: 'none' });
+}
+
 async function setTheme(page: Page, dark: boolean) {
   await page.evaluate((on) => {
     if (on) document.documentElement.setAttribute('data-theme', 'dark');
@@ -144,7 +169,10 @@ async function drag(page: Page, from: number, to: number) {
   await page.mouse.up();
 }
 
-test('a pressed card leaves with its start skill and comes back', async ({ page, context }) => {
+test('a pressed card leaves with its start skill and comes back', async ({
+  page,
+  context,
+}, testInfo) => {
   await signUp(page, MEMBER_SUBJECT, '작성자');
   const publicId = await createTactic(context, page);
   await openEditor(page, publicId);
@@ -156,6 +184,26 @@ test('a pressed card leaves with its start skill and comes back', async ({ page,
     page.getByRole('button', { name: 'EMPTY, 스트라이커 1번 빈 자리 선택' }),
   ).toBeFocused();
   await expect(skillNames(page)).toHaveCount(1);
+
+  // The notice box (direction.md 29.4): a 4px bar, and "되돌리기" a 44px press box pinned at its
+  // right end, at 1280 and at 390 where the sentence wraps on its left.
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const look = await status(page).evaluate((box) => {
+      const button = box.querySelector('button') as HTMLElement;
+      const [outer, inner] = [box.getBoundingClientRect(), button.getBoundingClientRect()];
+      const style = getComputedStyle(box);
+      return {
+        bar: style.borderLeftWidth,
+        right: Math.round(outer.right - Number.parseFloat(style.paddingRight) - inner.right),
+        height: Math.round(inner.height),
+      };
+    });
+    expect(look, `${width}`).toEqual({ bar: '4px', right: 0, height: 44 });
+  }
+  if (SHOTS && testInfo.project.name === 'chromium')
+    await shootNotice(page, testInfo, 'party-notice');
+  await page.setViewportSize({ width: 1280, height: 720 });
 
   await page.getByRole('button', { name: '되돌리기' }).click();
   await expect(page.getByRole('button', { name: `${name(10001)} 빼기` })).toBeFocused();
