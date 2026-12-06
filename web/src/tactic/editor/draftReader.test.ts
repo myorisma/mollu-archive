@@ -5,7 +5,7 @@ import { EXAMPLE } from '../../testing/tacticFixtures';
 import {
   draftOf,
   formationEmpty,
-  OPEN_DRAFT_OVER_EMPTY_SAVED,
+  locks,
   openingState,
   readDraft,
   startingContent,
@@ -284,17 +284,15 @@ describe('openingState', () => {
   });
 
   describe('over an empty saved 편성 (14 item 79)', () => {
-    const openOver = (draft: unknown, direct?: boolean) =>
+    const openOver = (draft: unknown) =>
       openingState(
         editResponse(
           { schemaVersion: 2, parties: [] },
           { draft: draft as never, draftSavedAt: '2026-11-28T05:05:00Z' },
         ),
-        direct,
       );
 
-    it('opens a readable draft directly, unlocked, by default', () => {
-      expect(OPEN_DRAFT_OVER_EMPTY_SAVED).toBe(true);
+    it('opens a readable draft directly, unlocked', () => {
       const state = openOver(stored(draftOf(content({ title: '초안' }))));
       expect(formationEmpty(state.saved)).toBe(true);
       expect(state.edited.title).toBe('초안');
@@ -302,14 +300,11 @@ describe('openingState', () => {
       expect(state.notice?.kind === 'continuing' && state.notice.draft).toBe(state.edited);
     });
 
-    it('offers it like any draft with the switch off (the documented fallback)', () => {
-      const state = openOver(stored(draftOf(content({ title: '초안' }))), false);
-      expect(state.edited).toBe(state.saved);
-      expect(state.notice?.kind).toBe('offer');
-    });
-
     it('says an unreadable draft and locks, as anywhere else', () => {
-      expect(openOver({ v: 3 }).notice?.kind).toBe('unreadable');
+      const state = openOver({ v: 3 });
+      expect(state.notice).toEqual({ kind: 'unreadable', savedAt: '2026-11-28T05:05:00Z' });
+      expect(locks(state.notice)).toBe(true);
+      expect(state.edited).toBe(state.saved);
     });
   });
 

@@ -14,8 +14,9 @@ import {
 // each with the revision the answer before it gave. The save, the delete and (step 9, plan 4.3)
 // the automatic draft go through the same line, and so does the draft discard ("버리기", from
 // 2026-12-06). At most one draft waits; a newer draft, a save, a delete or a discard drops it. A
-// discard is never dropped or replaced: it waits only behind the writes queued before it (spec 6.5). The line also remembers the writes it sent without hearing that they landed,
-// which tells after a 409 whether the other write was the editor's own (autosave.ts).
+// discard is never dropped or replaced: it waits only behind the writes queued before it (spec
+// 6.5). The line also remembers the writes it sent without hearing that they landed, which tells
+// after a 409 whether the other write was the editor's own (autosave.ts).
 
 /** A write the line remembers until an answer says what the server holds. */
 export type SentWrite =
