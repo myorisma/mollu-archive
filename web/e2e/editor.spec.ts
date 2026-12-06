@@ -843,7 +843,11 @@ test('the keyboard alone makes a card and works on its blocks', async ({ page, c
   await page.keyboard.press('Delete');
   await expectOrder();
   await expect(band).toBeFocused();
-  await expect(page.getByText('블록을 삭제했습니다.')).toHaveCount(1);
+  // Shown once in the steps header's status line, and said once in the live region (29.8, C13).
+  await expect(page.locator('.steps-status')).toHaveText('블록을 삭제했습니다.');
+  await expect(page.locator('p.visually-hidden[aria-live="polite"]')).toHaveText(
+    '블록을 삭제했습니다.',
+  );
 
   // Saved with the keyboard too; the bar is before everything else.
   await press(paletteGroup(page, '공용 블록').getByRole('button', { name: '그로기' }), 'Shift+Tab');
