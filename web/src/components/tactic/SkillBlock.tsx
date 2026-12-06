@@ -1,4 +1,5 @@
 import type { Block } from '../../api';
+import { COPIER_STUDENT_ID } from '../../tactic/copy';
 import type { TacticNames } from '../../tactic/names';
 import { ExTagBadge } from '../ExTagBadge';
 import { SkillSymbol } from '../SkillSymbol';
@@ -9,7 +10,7 @@ import {
   blockClass,
   dragAttributes,
 } from './BlockPress';
-import { BlockTarget } from './BlockTarget';
+import { BlockTarget, BlockTargetSlot, TargetSpoken } from './BlockTarget';
 import { StudentFigure } from './StudentFigure';
 
 /** The blocks drawn as a student's face: an EX, a basic skill and a copy (spec 6.3). */
@@ -23,14 +24,17 @@ const SPOKEN: Record<SkillBlockData['type'], string> = {
 };
 
 /**
- * An EX skill, a basic skill or a copy as one layer (direction.md 4.2 "한 겹 블록"): the student's
- * 44px face tile is the block, with no box of its own, and the name under it. An EX has no mark; a
- * basic skill has the turning arrow on the tile's corner and a copy the two overlapping sheets
- * (SkillSymbol). A copy's face is the student whose skill was copied (spec 6.3 "사본 블록"). The
- * target follows after a chevron. No letters say the kind. A screen reader hears it from one hidden
- * text: "EX 시로코", "기본 스킬 아코, 대상 보스", "사본 시로코*테러, 대상 보스". A card variant
- * stored in the document ([block.variant], spec 6.3) is kept but neither drawn nor read
- * (direction.md 4.2 "스킬 이름(변형)").
+ * An EX skill, a basic skill or a copy (direction.md 4.2 "한 겹 블록", 29.5): the student's 44px
+ * face tile, with no name under it. A block with a target is one framed plate, [face › target]
+ * (is-framed: 2px --line-strong, 10px round, the F1b padding of 4.2 "Frame spacing"); a block
+ * without one stays a bare face, except in the card being edited, where it keeps a pale frame
+ * round its face and the "+" of [press.addTarget] (is-pale, direction.md 29.6 "Fd").
+ *
+ * An EX has no mark; a basic skill has the turning arrow on the tile's corner and a copy 리오's
+ * face (SkillSymbol). A copy's face is the student whose skill was copied (spec 6.3 "사본 블록").
+ * No letters say the kind. A screen reader hears it from one hidden text: "EX 시로코", "기본 스킬
+ * 아코, 대상 보스", "사본 시로코*테러, 대상 보스". A card variant stored in the document
+ * ([block.variant], spec 6.3) is kept but neither drawn nor read (direction.md 4.2 "스킬 이름(변형)").
  *
  * An EX that points at an EX step tag (spec 6.2) has the tag's badge on the same corner instead
  * (ExTagBadge), and the tag's full name in its hidden text and its name bubble: "EX 1충전
@@ -49,14 +53,27 @@ export function SkillBlock({
 }) {
   const student = names.student(block.studentId);
   const tag = names.exTag(block);
+  const target = block.target ?? null;
+  const slot = target === null ? press?.addTarget : undefined;
+  let kind = `block block-${block.type}`;
+  if (target !== null) kind += ' is-framed';
+  else if (slot) kind += ' is-framed is-pale';
+  const symbol = tag ? (
+    <ExTagBadge tag={tag} />
+  ) : (
+    <SkillSymbol
+      kind={block.type}
+      copierImageUrl={block.type === 'copy' ? names.student(COPIER_STUDENT_ID).imageUrl : undefined}
+    />
+  );
   return (
-    <li className={blockClass(`block block-${block.type}`, press)} {...dragAttributes(drag)}>
+    <li className={blockClass(kind, press)} {...dragAttributes(drag)}>
       <BlockContent press={press}>
         <StudentFigure
           student={student}
           size={44}
           main
-          symbol={tag ? <ExTagBadge tag={tag} /> : <SkillSymbol kind={block.type} />}
+          symbol={symbol}
           bubble={tag ? `${student.label} ${tag.name}` : undefined}
         />
         <span className="visually-hidden block-spoken">
@@ -64,8 +81,13 @@ export function SkillBlock({
             ? `${SPOKEN[block.type]} ${tag.name} ${student.label}`
             : `${SPOKEN[block.type]} ${student.label}`}
         </span>
-        {block.target && <BlockTarget target={block.target} names={names} />}
+        {target !== null && <TargetSpoken target={target} names={names} />}
       </BlockContent>
+      {target !== null && (
+        <BlockTarget target={target} names={names} control={press?.removeTarget} />
+      )}
+      {slot && <BlockTargetSlot control={slot} />}
+      {press?.tools}
       {drag?.extra}
     </li>
   );

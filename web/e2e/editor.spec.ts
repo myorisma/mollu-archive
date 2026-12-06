@@ -196,8 +196,8 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
   const card = cardOf(page, '코스트 6.5');
   await expect(card.locator('li.block')).toHaveCount(3);
   await expectDrawn(card.locator('li.block-ex img').first());
-  await card.getByRole('button', { name: `EX ${DRAWN}` }).click();
-  await page.getByRole('button', { name: '대상 바꾸기' }).click();
+  // A new block has no target: its "+" opens the picker (direction.md 29.6).
+  await card.getByRole('button', { name: `EX ${DRAWN} 대상 고르기` }).click();
   await page
     .getByRole('dialog', { name: '대상 선택' })
     .getByRole('button', { name: '보스' })
@@ -776,8 +776,8 @@ test('the keyboard alone makes a card and works on its blocks', async ({ page, c
   const card = page.locator('li.tactic-card');
   const band = card.locator('.card-toggle');
   const blocks = card.locator('.block-press');
-  const ex = card.getByRole('button', { name: `EX ${DRAWN}` });
-  const auto = card.getByRole('button', { name: /오토/ });
+  const ex = card.getByRole('button', { name: `EX ${DRAWN}`, exact: true });
+  const auto = blocks.filter({ hasText: '오토' });
   const expectOrder = async (...names: (string | RegExp)[]) => {
     await expect(blocks).toHaveCount(names.length);
     for (const [at, name] of names.entries()) {
@@ -796,30 +796,37 @@ test('the keyboard alone makes a card and works on its blocks', async ({ page, c
 
   await press(ex);
   await expect(ex).toHaveAttribute('aria-pressed', 'true');
-  const tools = page.getByRole('group', { name: '선택한 블록 도구' });
-  const later = tools.getByRole('button', { name: '뒤로' });
-  const earlier = tools.getByRole('button', { name: '앞으로' });
+  // The chosen block's ‹ › (direction.md 29.6).
+  const later = card.getByRole('button', { name: '뒤로', exact: true });
+  const earlier = card.getByRole('button', { name: '앞으로', exact: true });
   await press(later);
   await expectOrder(/오토/, `EX ${DRAWN}`);
-  await expect(later, 'the focus stays on the button pressed').toBeFocused();
+  // At the party's end › is off: the focus goes to the block button (direction.md 29.6).
   await expect(later).toHaveAttribute('aria-disabled', 'true');
+  await expect(ex, 'the focus goes to the block once › is off').toBeFocused();
   await expect(page.getByText('2번째로 옮겼습니다.')).toHaveCount(1);
 
-  await press(earlier, 'Shift+Tab');
+  await press(earlier);
   await expectOrder(`EX ${DRAWN}`, /오토/);
-  await expect(earlier).toBeFocused();
+  await expect(ex).toBeFocused();
 
-  // The removal takes the focus to the next block, then to the card's band.
-  const remove = tools.getByRole('button', { name: '블록 삭제' });
-  await press(remove);
+  // Alt+→ moves the block with the focus kept on it.
+  await tabTo(page, ex, 'Shift+Tab');
+  await page.keyboard.press('Alt+ArrowRight');
+  await expectOrder(/오토/, `EX ${DRAWN}`);
+  await expect(ex).toBeFocused();
+  await page.keyboard.press('Alt+ArrowLeft');
+  await expectOrder(`EX ${DRAWN}`, /오토/);
+  await expect(ex).toBeFocused();
+
+  // The red × takes the focus to the next block, then Delete to the card's band.
+  await press(card.getByRole('button', { name: `EX ${DRAWN} 블록 삭제` }));
   await expectOrder(/오토/);
   await expect(auto).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(auto).toHaveAttribute('aria-pressed', 'true');
-  await press(remove);
+  await page.keyboard.press('Delete');
   await expectOrder();
   await expect(band).toBeFocused();
-  await expect(page.getByText(/블록을 삭제했습니다\./)).toHaveCount(1);
+  await expect(page.getByText('블록을 삭제했습니다.')).toHaveCount(1);
 
   // Saved with the keyboard too; the bar is before everything else.
   await press(paletteGroup(page, '공용 블록').getByRole('button', { name: '그로기' }), 'Shift+Tab');
@@ -870,7 +877,7 @@ for (const theme of ['light', 'dark'] as const) {
       const panel = page.getByRole('tabpanel');
       await panel.locator('.card-toggle').first().click();
       await panel.locator('.block-press').first().click();
-      await expect(page.getByRole('group', { name: '선택한 블록 도구' })).toBeVisible();
+      await expect(panel.locator('.block.is-chosen .block-move')).toHaveCount(2);
       for (const width of widths) {
         await expectFits(page, width, `editor, party ${party + 1} with a chosen card`);
       }

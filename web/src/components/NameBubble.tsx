@@ -136,6 +136,14 @@ export function FaceTile({
   function onClick(event: MouseEvent<HTMLSpanElement>) {
     // Inside the editor's block button the click goes on to it by itself.
     if (event.currentTarget.closest('button')) return;
+    // A target's face sits beside the editor's block button (BlockPress.tsx): it presses that.
+    const block = event.currentTarget
+      .closest('.block')
+      ?.querySelector<HTMLButtonElement>(':scope > .block-press');
+    if (block) {
+      block.click();
+      return;
+    }
     event.currentTarget
       .closest('.tactic-card')
       ?.querySelector<HTMLButtonElement>(':scope > .card-toggle')

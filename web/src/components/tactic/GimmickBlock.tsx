@@ -46,6 +46,7 @@ export function GimmickBlock({
         )}
         <span className="block-name">{gimmick.name}</span>
       </BlockContent>
+      {press?.tools}
       {drag?.extra}
     </li>
   );

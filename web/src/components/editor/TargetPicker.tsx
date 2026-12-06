@@ -22,18 +22,20 @@ function targetWords(target: Target, names: ReturnType<typeof useEditor>['names'
 
 /**
  * Whom the chosen skill block is used on (plan step 8, 4.12 detail 5): this party's strikers, the
- * boss, the boss's gimmicks (targets.ts), or a written-in one, and "대상 없음". The current target
- * is pressed; one saved before that is not among them shows first and stays until another is
+ * boss, the boss's gimmicks (targets.ts), or a written-in one, and "대상 없음" unless [allowNone] is
+ * false: the step block's "+" opens it without (direction.md 29.6). The current target is pressed; one saved before that is not among them shows first and stays until another is
  * picked.
  */
 export function TargetPicker({
   party,
   current,
+  allowNone = true,
   onPick,
   onClose,
 }: {
   party: number;
   current: Target | null;
+  allowNone?: boolean;
   onPick: (target: Target | null) => void;
   onClose: () => void;
 }) {
@@ -113,14 +115,16 @@ export function TargetPicker({
         </div>
       </form>
       <p className="dialog-actions">
-        <button
-          type="button"
-          className="button"
-          aria-pressed={current === null}
-          onClick={() => onPick(null)}
-        >
-          대상 없음
-        </button>
+        {allowNone && (
+          <button
+            type="button"
+            className="button"
+            aria-pressed={current === null}
+            onClick={() => onPick(null)}
+          >
+            대상 없음
+          </button>
+        )}
         <button type="button" className="button" onClick={onClose}>
           닫기
         </button>
