@@ -1618,14 +1618,20 @@ input {
   align-items: stretch;
 }
 
+/* The lean (skewX about the middle) moves the top edge right of the box by half the height ×
+   tan 10°. The band fills the row to the column's edge, so that much is kept free at its end:
+   otherwise the top right corner pokes out of the column and past the sticky bar above it. The
+   start needs nothing: the corner there falls in the gap after the toggle. */
 .skill-toggle + .skill-band {
+  --skill-band-height: 3rem;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-start;
   gap: 2px 10px;
   box-sizing: border-box;
-  min-height: 3rem;
+  min-height: var(--skill-band-height);
+  margin-inline-end: calc(var(--skill-band-height) / 2 * tan(10deg));
   padding-block: 4px;
   padding-inline: 8px 16px;
   text-align: start;
@@ -1816,7 +1822,7 @@ input {
   /* The tag and the label take two lines on a phone: tighter lines keep both inside the toggle's
      height (direction.md 27 "시작 스킬 band and hint"). */
   .skill-toggle + .skill-band {
-    min-height: 2.75rem;
+    --skill-band-height: 2.75rem;
     padding-block: 2px;
     row-gap: 0;
     line-height: 1.2;
@@ -5126,6 +5132,14 @@ a.primary-button:hover {
 .growth-input::placeholder {
   color: var(--ink-muted);
   opacity: 1;
+}
+
+/* The "–" says "empty" only while nobody is in the cell: a cell that takes typing drops it with
+   the focus, so the caret stands alone, and shows it again on leaving if still empty. Only its
+   color goes: the placeholder stays, so assistive tech still hears the cell as empty. A readonly
+   (off) cell keeps it: nothing is typed there. */
+.growth-input:not([readonly]):focus::placeholder {
+  color: transparent;
 }
 
 .growth-input[aria-invalid="true"],

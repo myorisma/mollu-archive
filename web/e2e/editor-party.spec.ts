@@ -253,6 +253,41 @@ test('the mode picks three, the row reorders by drag, and a press takes one out'
   await expect(page.getByRole('button', { name: '앞으로' })).toHaveCount(0);
 });
 
+test('the leaned 시작 스킬 band stays inside the column at every width, in both modes', async ({
+  page,
+  context,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page);
+  await openEditor(page, publicId);
+  const toggle = page.getByRole('button', { name: '시작 스킬 편집 모드' });
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const pressed of ['false', 'true']) {
+      if ((await toggle.getAttribute('aria-pressed')) !== pressed) await toggle.click();
+      await expect(toggle).toHaveAttribute('aria-pressed', pressed);
+      // The drawn (leaned) box, against the party's column and the sticky bar above it.
+      const edges = await board(page).evaluate((setup) => {
+        const band = setup.querySelector('.skill-band')?.getBoundingClientRect();
+        const square = setup.querySelector('.skill-toggle')?.getBoundingClientRect();
+        const bar = document.querySelector('.editor-bar')?.getBoundingClientRect();
+        if (!band || !square || !bar) throw new Error('no band, toggle or bar');
+        return {
+          overColumn: band.right - setup.getBoundingClientRect().right,
+          overBar: band.right - bar.right,
+          intoToggle: square.right - band.left,
+          scroll: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        };
+      });
+      const what = `${width}px, mode ${pressed === 'true' ? 'on' : 'off'}`;
+      expect.soft(edges.overColumn, `${what}: past the column`).toBeLessThanOrEqual(0.5);
+      expect.soft(edges.overBar, `${what}: past the bar`).toBeLessThanOrEqual(0.5);
+      expect.soft(edges.intoToggle, `${what}: onto the toggle`).toBeLessThanOrEqual(0);
+      expect.soft(edges.scroll, `${what}: page overflow`).toBeLessThanOrEqual(0);
+    }
+  }
+});
+
 test('the read screen draws the cards, the form mark and the selected skill row', async ({
   page,
 }, testInfo) => {

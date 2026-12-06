@@ -534,11 +534,29 @@ describe('the 시작 스킬 band on a phone (direction.md 27)', () => {
     const phone = ['@media (width < 48rem)'];
     expect(onlyRule('.skill-toggle', phone).get('height')).toBe('2.75rem');
     const band = onlyRule('.skill-toggle + .skill-band', phone);
-    expect(band.get('min-height')).toBe('2.75rem');
+    expect(band.get('--skill-band-height')).toBe('2.75rem');
     expect(band.get('line-height')).toBe('1.2');
     expect(
       onlyRule('.skill-toggle + .skill-band .skill-band-tag', phone).get('padding-block'),
     ).toBe('0');
+  });
+});
+
+describe('the editor 시작 스킬 band (direction.md 27)', () => {
+  it('keeps the lean of its top right corner inside the column, at its own height', () => {
+    const band = onlyRule('.skill-toggle + .skill-band');
+    expect(onlyRule('.skill-band').get('transform')).toBe('skewx(-10deg)');
+    expect(band.get('--skill-band-height')).toBe('3rem');
+    expect(band.get('min-height')).toBe('var(--skill-band-height)');
+    expect(band.get('margin-inline-end')).toBe('calc(var(--skill-band-height) / 2 * tan(10deg))');
+  });
+});
+
+describe('the 성장 표 cells (direction.md 5.8 "성장 표")', () => {
+  it('hide the empty "–" while a cell that takes typing has the focus, and only its color', () => {
+    expect(onlyRule('.growth-input::placeholder').get('color')).toBe('var(--ink-muted)');
+    const focused = onlyRule('.growth-input:not([readonly]):focus::placeholder');
+    expect([...focused]).toEqual([['color', 'transparent']]);
   });
 });
 
