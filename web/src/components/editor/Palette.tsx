@@ -283,8 +283,8 @@ function GimmickButton({
 
 /**
  * A skill's chip (direction.md 5.8 "Palette buttons"): one frame for every kind, the student's 32px
- * face with the block's own corner mark (none for an EX, the turning arrow for a basic skill, the
- * two sheets for a copy), then the name on one line. Its name is the student's, under the group's
+ * face with the block's own corner mark (none for an EX, the turning arrow for a basic skill, 리오's
+ * face for a copy), then the name on one line. Its name is the student's, under the group's
  * label ("EX 스킬").
  */
 function StudentChipButton({
@@ -301,16 +301,18 @@ function StudentChipButton({
   const { names } = useEditor();
   const student = names.student(member.studentId);
   const face = useFace(student.imageUrl);
+  // A copy's mark is the copier's face (direction.md 29.5), 18px here.
+  const copier = type === 'copy' ? names.student(COPIER_STUDENT_ID).imageUrl : null;
   return (
     <button type="button" className={`pal pal-skill pal-${type}`} {...offProps} onClick={onPut}>
       {face.src !== null && (
         <span className="pal-tile">
           <StudentFace face={face} size={32} className="pal-face" formNo={student.formNo} />
-          <SkillSymbol kind={type} />
+          <SkillSymbol kind={type} copierImageUrl={copier} />
         </span>
       )}
       <StudentName name={student.name} role={student.role} formNo={student.formNo} />
-      {face.src === null && <SkillSymbol kind={type} />}
+      {face.src === null && <SkillSymbol kind={type} copierImageUrl={copier} />}
       {member.assist && (
         <>
           <span className="visually-hidden">, 조력자</span>

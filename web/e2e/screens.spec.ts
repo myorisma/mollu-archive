@@ -468,7 +468,7 @@ test("the editor's screens", async ({ context }, testInfo) => {
       const panel = page.getByRole('tabpanel');
       await panel.locator('.card-toggle').nth(1).click();
       await panel.locator('.block-press').first().click();
-      await expect(page.getByRole('group', { name: '선택한 블록 도구' })).toBeVisible();
+      await expect(panel.locator('.block.is-chosen .block-move')).toHaveCount(2);
       await titleBox(page).blur();
       // The presses scrolled the page; at the top the sticky bar and palette are in their places.
       await page.evaluate(() => window.scrollTo(0, 0));

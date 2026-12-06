@@ -1,7 +1,21 @@
-import type { ReactNode } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 
-/** How the editor presses a block of the chosen card (direction.md 5.8 "블록"). */
-export type BlockPress = { pressed: boolean; onPress: () => void; focusKey: string };
+/**
+ * How the editor presses a block of the chosen card (direction.md 5.8 "블록"), and the block's own
+ * tools there (direction.md 29.6): [onKeyDown] takes the block button's keys (Alt+←/→, Delete),
+ * [tools] are drawn as the block's own buttons beside its button (a button holds no button), and
+ * a skill block draws [removeTarget] on its target's top left, or, with no target, [addTarget]
+ * after the chevron inside a pale frame (Fd). The block draws them; the editor makes them.
+ */
+export type BlockPress = {
+  pressed: boolean;
+  onPress: () => void;
+  focusKey: string;
+  onKeyDown?: (event: KeyboardEvent<HTMLButtonElement>) => void;
+  tools?: ReactNode;
+  removeTarget?: ReactNode;
+  addTarget?: ReactNode;
+};
 
 /**
  * What dragging adds to a block's item in the editor (direction.md 5.8 "끄는 중 모양과 놓일 자리"):
@@ -29,7 +43,8 @@ export function dragAttributes(drag?: BlockDrag) {
  * A block's content, as it is on the read screen, or inside a button when the editor presses it:
  * the button's ::after covers the whole block (styles.css, .block-press), and the hidden texts
  * make its name ("EX 시로코, 대상 보스"). A button holds phrasing content only, which the
- * blocks are made of.
+ * blocks are made of. A skill block's drawn target sits beside the button, under its cover, so
+ * that the target's "−" can be a button of its own (direction.md 29.6).
  */
 export function BlockContent({ press, children }: { press?: BlockPress; children: ReactNode }) {
   if (!press) return <>{children}</>;
@@ -40,13 +55,20 @@ export function BlockContent({ press, children }: { press?: BlockPress; children
       aria-pressed={press.pressed}
       data-focus={press.focusKey}
       onClick={press.onPress}
+      onKeyDown={press.onKeyDown}
     >
       {children}
     </button>
   );
 }
 
-/** The class of a block's item: its kind, and the editor's outline when it is the chosen one. */
+/**
+ * The class of a block's item: its kind, the editor's outline when it is the chosen one, and
+ * has-tools in the card being edited, whose blocks lift and show their tools (direction.md 29.6).
+ */
 export function blockClass(base: string, press?: BlockPress): string {
-  return press?.pressed ? `${base} is-chosen` : base;
+  const classes = [base];
+  if (press?.tools) classes.push('has-tools');
+  if (press?.pressed) classes.push('is-chosen');
+  return classes.join(' ');
 }
