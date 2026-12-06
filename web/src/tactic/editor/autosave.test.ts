@@ -456,9 +456,7 @@ describe('after a 409', () => {
     await wait(60_000);
     expect(store.writes()).toEqual(['draft 내 글 @3']);
     expect((await autosave.save()).kind).toBe('conflict');
-    expect(await autosave.remove()).toBe('conflict');
     expect(store.writes()).toHaveLength(1);
-    expect(store.row.deleted).toBe(false);
   });
 
   it('takes a draft that lost its turn to the check as no failure, and sends the content later', async () => {
@@ -544,43 +542,6 @@ describe('after a 409', () => {
     await wait(10_000);
     expect(told.ended).toBe(1);
     expect(store.reads()).toBe(1);
-  });
-
-  it('does not send a delete again by itself', async () => {
-    const { store, type, autosave } = setUp();
-    store.troubles.push('lost');
-    type('잃은 초안');
-    await wait(2_000);
-    // A delete behind the draft that gets the 409.
-    store.hold();
-    await wait(10_000);
-    const removed = autosave.remove();
-    store.release();
-    expect(await removed).toBe('overlap');
-    await wait(60_000);
-    expect(store.writes()).not.toContain('delete');
-    expect(store.row.deleted).toBe(false);
-    // Pressed again once the line is set.
-    expect(await autosave.remove()).toBe('deleted');
-    expect(store.row.deleted).toBe(true);
-  });
-
-  it('says to press again for a delete the check stands in the way of', async () => {
-    const { store, type, autosave } = setUp();
-    store.troubles.push('lost');
-    type('잃은 초안');
-    await wait(2_000);
-    type('다음');
-    store.readTroubles.push('offline');
-    await wait(10_000);
-    expect(autosave.getSnapshot().draft).toEqual({ kind: 'unmatched' });
-
-    expect(await autosave.remove()).toBe('overlap');
-    await settle();
-    expect(store.row.deleted).toBe(false);
-    expect(store.writes()).not.toContain('delete');
-    // Pressed again once the line is set.
-    expect(await autosave.remove()).toBe('deleted');
   });
 
   it('keeps the time of the server’s draft', async () => {

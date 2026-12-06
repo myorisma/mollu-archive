@@ -20,15 +20,7 @@ import {
   signUpOnScreen,
   signupDialog,
 } from './accounts';
-import {
-  BUSY_TACTIC,
-  createTactic,
-  openEditor,
-  openPreview,
-  pickBoss,
-  showNames,
-  titleBox,
-} from './editor';
+import { BUSY_TACTIC, createTactic, openEditor, openPreview, pickBoss, titleBox } from './editor';
 import {
   READ_BOSS,
   READ_EDITOR_BASICS_ID,
@@ -207,9 +199,8 @@ const READ_SCREENS = [
 // The read screen (plan step 7, section 8, test 7): what the user looks at by eye are the slant of
 // the tags and numbers, a phone's first screen, the faces with their name lines (decision 12), the
 // roles after a shared name, and the focus ring round a card. Each tactic as it opens, then with a
-// card pressed, then the example with the focus on its first card (the window only), all with the
-// names off as they start (direction.md 4.2), and last with the names turned on. That choice is
-// kept in the context's storage, so it comes last and is turned off again at the end.
+// card pressed, then the example with the focus on its first card (the window only). The faces in
+// the cards never show their names (direction.md 29.7).
 test('the read screen', async ({ context }, testInfo) => {
   test.setTimeout(15 * 60_000);
   const pages = await openPages(context);
@@ -241,33 +232,6 @@ test('the read screen', async ({ context }, testInfo) => {
     await expect(page.locator('.card-toggle').first()).toBeFocused();
     await shoot(page, variant, 'visitor-read-example-focus', testInfo, false);
   });
-
-  const light = pages.get('light');
-  if (light === undefined) throw new Error('no light page');
-  await light.goto(readPath(READ_EXAMPLE_ID));
-  await waitForScreen(light, 'visitor');
-  await showNames(light);
-  try {
-    await each(async (page, variant) => {
-      for (const [name, publicId] of READ_SCREENS.slice(0, 2)) {
-        await page.goto(readPath(publicId));
-        await waitForScreen(page, 'visitor');
-        await expect(page.getByRole('button', { name: '이름 보기' })).toHaveAttribute(
-          'aria-pressed',
-          'true',
-        );
-        await shoot(page, variant, `visitor-${name}-names-on`, testInfo);
-      }
-    });
-  } finally {
-    await light.goto(readPath(READ_EXAMPLE_ID));
-    await waitForScreen(light, 'visitor');
-    await light.getByRole('button', { name: '이름 보기' }).click();
-    await expect(light.getByRole('button', { name: '이름 보기' })).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    );
-  }
 });
 
 /**

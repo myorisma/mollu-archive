@@ -14,7 +14,7 @@ import {
 } from '../../tactic/reactions';
 import { useGameButton } from '../GameButton';
 import { LikeHeart } from '../GameIcons';
-import { HeartIcon, ShareIcon } from '../icons';
+import { ForkIcon, HeartIcon, ShareIcon } from '../icons';
 import { useLoginPopup } from '../LoginPopup';
 import { PopupButton } from '../PopupButton';
 import { ShareDialog } from '../ShareDialog';
@@ -47,11 +47,11 @@ type Press = keyof typeof LOGIN_FOR;
 
 /**
  * The read screen's reactions (direction.md 5.10c, user decision "a2l1", 2026-12-06; the behaviour
- * of 5.10): [like], the like button for the head's strip, and [row], the button row under the
- * description. A member or a visitor gets a quiet "복제해서 쓰기" and "팝업 창으로 보기" at the end;
- * the author gets "편집" first (the white `ig-sub`), then "복제해서 쓰기", then "공유" and the popup
- * as quiet utilities at the end. The failure line, the popup-blocked line and the hidden note stay
- * under the row.
+ * of 5.10; head C of the editor batch, 29.7): [like], the like button for the head's strip, [edit],
+ * the author's "편집" for the strip's right end (null for anyone else), and [row], the button row
+ * under the description. The row holds quiet utilities only: the author's "공유 설정", then
+ * "복제해서 쓰기" with its copy picture, then "팝업 창으로 보기". The failure line, the popup-blocked
+ * line and the hidden note stay under the row.
  *
  * The like changes at the press and goes back when it fails; it also keeps the tactic in the
  * member's liked list (5.9; bookmarks were merged into likes on 2026-12-05). A visitor's press, and
@@ -66,7 +66,7 @@ export function useReadActions({
   read: TacticResponse;
   visibility: Visibility;
   onVisibilityChanged: (visibility: Visibility) => void;
-}): { like: ReactNode; row: ReactNode } {
+}): { like: ReactNode; edit: ReactNode; row: ReactNode } {
   const { account, setSessionEnded } = useAccount();
   const navigate = useNavigate();
   const ids = useId();
@@ -187,36 +187,34 @@ export function useReadActions({
 
   const row = (
     <div className="read-actions">
-      <div className="read-actions-row">
-        {read.mine && <EditLink publicId={publicId} />}
+      <div className="read-actions-row read-utilities">
+        {read.mine && (
+          <button
+            type="button"
+            ref={shareButton}
+            className="tool-button"
+            aria-haspopup="dialog"
+            onClick={() => {
+              setFailure(null);
+              setSharing(true);
+            }}
+          >
+            <ShareIcon />
+            공유 설정
+          </button>
+        )}
         <button
           type="button"
           ref={forkButton}
-          className="quiet-button"
+          className="tool-button"
           aria-disabled={forkOff || undefined}
           aria-describedby={forkHidden ? (noteShown ? noteId : failureId) : undefined}
           onClick={fork}
         >
+          <ForkIcon />
           복제해서 쓰기
         </button>
-        <span className="read-utilities">
-          {read.mine && (
-            <button
-              type="button"
-              ref={shareButton}
-              className="tool-button"
-              aria-haspopup="dialog"
-              onClick={() => {
-                setFailure(null);
-                setSharing(true);
-              }}
-            >
-              <ShareIcon />
-              공유
-            </button>
-          )}
-          <PopupButton word="팝업 창으로 보기" onClick={openPopup} />
-        </span>
+        <PopupButton word="팝업 창으로 보기" onClick={openPopup} />
       </div>
       {failure && (
         <p role="alert" id={failureId} className="read-actions-failure">
@@ -250,7 +248,9 @@ export function useReadActions({
     </div>
   );
 
-  return { like: likeControl, row };
+  const edit = read.mine ? <EditLink publicId={publicId} /> : null;
+
+  return { like: likeControl, edit, row };
 }
 
 /**

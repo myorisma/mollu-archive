@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError, fetchTactic, type TacticResponse, type Visibility } from '../api';
 import { LikeMark, useReadActions } from '../components/tactic/ReadActions';
+import { TacticDelete } from '../components/tactic/TacticDelete';
 import { shownTitle, TacticHead } from '../components/tactic/TacticHead';
 import { type PressedCards, pressCard, TacticView } from '../components/tactic/TacticView';
 import { errorMessage } from '../errorMessages';
@@ -117,8 +118,9 @@ export function TacticPage({ publicId, popup = false }: { publicId: string; popu
 
 /**
  * The loaded tactic: the notices, the head (direction.md 5.10c) with the button row, the parties
- * and cards, and the clear time. The popup has neither the row nor the original's line, and its
- * like is a text mark (direction.md 5.10 "팝업 창", 5.10c "Popup").
+ * and cards, the clear time, and for the author "택틱 삭제" at the very end (29.7). The popup has
+ * neither the row, the original's line, 편집 nor the delete, and its like is a text mark
+ * (direction.md 5.10 "팝업 창", 5.10c "Popup").
  */
 function TacticRead({
   tactic: read,
@@ -178,6 +180,7 @@ function TacticRead({
         onPress={(index, stepId) => setPressed((now) => pressCard(now, index, stepId))}
         clearTime={tactic.clearTime}
       />
+      {!popup && read.mine && <TacticDelete publicId={read.publicId} title={tactic.title} />}
     </>
   );
 }
@@ -194,7 +197,7 @@ function ReadHead({
   visibility: Visibility;
   onVisibilityChanged: (visibility: Visibility) => void;
 }) {
-  const { like, row } = useReadActions({ read, visibility, onVisibilityChanged });
+  const { like, edit, row } = useReadActions({ read, visibility, onVisibilityChanged });
   return (
     <TacticHead
       tactic={read.tactic}
@@ -205,6 +208,7 @@ function ReadHead({
       heading={heading}
       forkedFrom={read.forkedFrom}
       like={like}
+      edit={edit}
       actions={row}
     />
   );
