@@ -1,6 +1,7 @@
 import { createContext, use } from 'react';
 import type { Gimmick, Student, TacticContent } from '../../api';
 import type { FieldError } from '../../tactic/editor/fieldErrors';
+import type { EditPlace } from '../../tactic/editor/history';
 import type { EditorField } from '../../tactic/editor/reasons';
 import type { TacticNames } from '../../tactic/names';
 
@@ -8,8 +9,18 @@ import type { TacticNames } from '../../tactic/names';
 export type EditorApi = {
   /** The content being edited. */
   content: TacticContent;
-  /** Applies one of edit.ts's actions to the content. */
-  edit: (change: (content: TacticContent) => TacticContent) => void;
+  /**
+   * Applies one of edit.ts's actions to the content, as one entry of the undo history (direction.md
+   * 29.8). Without [entry] the history names the edit from what changed ("EX 에이미 추가 (03:10.000
+   * 카드)") and finds its party and step itself; [entry.label] names it instead, for an edit that
+   * reads better by what was pressed ("되돌리기: 아루 빼기", 29.4), and [entry.place] says where
+   * the undo goes back to. Typing in one text field joins one entry per visit or until a 1s pause
+   * (a 성장 표 field: until it is left). It also clears the steps header's status line.
+   */
+  edit: (
+    change: (content: TacticContent) => TacticContent,
+    entry?: { label?: string; place?: EditPlace },
+  ) => void;
   /** A card or a block is picked up: no draft is sent until [finishDrag] (step 9, 4.3). */
   startDrag: () => void;
   /** The drag is over; [change] is its one move, or null when nothing moves. */
@@ -28,6 +39,17 @@ export type EditorApi = {
   errors: readonly FieldError[];
   /** One line for the screen reader, "2번 카드를 위로 옮겼습니다" (plan 6). */
   announce: (text: string) => void;
+  /**
+   * Writes one line in the steps header's status line (direction.md 29.8). It is not a live
+   * region: call [announce] too when a screen reader should hear it, once. 'done' draws a check
+   * mark, 'error' the line in --error. The line stays until the next edit, card pick, party switch
+   * or line; call it after [edit], which clears it.
+   */
+  showStatus: (text: string, tone?: StatusTone) => void;
+  /** The steps header's status line now, or null for its standing hint. */
+  status: StepsStatus | null;
+  /** 실행 취소 and 다시 실행 of the document (direction.md 29.8). */
+  history: { canUndo: boolean; canRedo: boolean; undo: () => void; redo: () => void };
   /** Moves the focus, after the next render, to the element with data-focus=[key]. */
   focusLater: (key: string) => void;
   /**
@@ -42,6 +64,10 @@ export type EditorApi = {
    */
   locked?: boolean;
 };
+
+/** How the steps header's status line looks: plain, with a check mark, or in --error. */
+export type StatusTone = 'plain' | 'done' | 'error';
+export type StepsStatus = { text: string; tone: StatusTone };
 
 export const EditorContext = createContext<EditorApi | null>(null);
 

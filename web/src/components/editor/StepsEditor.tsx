@@ -31,6 +31,7 @@ import { timingText } from '../../tactic/format';
 import { TACTIC_LIMITS } from '../../tactic/limits';
 import type { TacticNames } from '../../tactic/names';
 import { objectOf } from '../../tactic/particles';
+import { UndoIcon } from '../GameIcons';
 import { BlockList } from '../tactic/BlockList';
 import { type CardDrag, cardItem, TacticCard, TimingButton } from '../tactic/TacticCard';
 import { CopyWarning } from './CopyWarning';
@@ -101,10 +102,22 @@ export function StepsEditor({
   chosenBlock: string | null;
   onChooseBlock: (blockId: string | null) => void;
 }) {
-  const { content, edit, startDrag, finishDrag, names, errors, announce, focusLater } = useEditor();
+  const {
+    content,
+    edit,
+    startDrag,
+    finishDrag,
+    names,
+    errors,
+    announce,
+    focusLater,
+    status,
+    history,
+  } = useEditor();
   const thisParty = content.document.parties[party];
   const steps = thisParty?.steps ?? NO_STEPS;
   const hintId = useId();
+  const titleId = useId();
   const full = steps.length >= TACTIC_LIMITS.STEPS_PER_PARTY;
   const list = useRef<HTMLOListElement>(null);
   /** The block just dropped, which settles in. */
@@ -213,77 +226,140 @@ export function StepsEditor({
     chooseBlock: (blockId) => actions.current.chooseBlock(blockId),
   }));
 
+  const hint = full
+    ? `한 파티의 카드와 구분선은 ${TACTIC_LIMITS.STEPS_PER_PARTY}개까지입니다.`
+    : chosen
+      ? '고른 카드 바로 뒤에 들어갑니다.'
+      : '맨 끝에 들어갑니다. 카드를 고르면 그 바로 뒤에 들어갑니다.';
+  const off = (on: boolean) => (on ? undefined : true);
+
   return (
-    <>
-      {steps.length === 0 ? (
-        <p className="party-empty">카드가 없습니다. 아래에서 카드를 추가하세요.</p>
-      ) : (
-        <DragDropProvider plugins={plugins} {...handlers}>
-          <ol
-            ref={list}
-            className="step-list edit-steps"
-            // biome-ignore lint/a11y/noRedundantRoles: WebKit drops the list role without it
-            role="list"
-            onAnimationEnd={() => setSettled(null)}
+    <section className="steps-box" aria-labelledby={titleId}>
+      {/* The fixed header (direction.md 29.8): the title with the count, the adders, 실행 취소 and
+          다시 실행, and one status line under them. */}
+      <div className="steps-head">
+        <div className="steps-head-row">
+          <h3 id={titleId} className="steps-title">
+            택틱 수정{' '}
+            <span className="steps-count num">
+              <span className="visually-hidden">, 카드와 구분선 </span>
+              {steps.length}/{TACTIC_LIMITS.STEPS_PER_PARTY}
+            </span>
+          </h3>
+          <button
+            type="button"
+            className="tool-button"
+            data-focus={ADD_CARD}
+            aria-disabled={full || undefined}
+            aria-describedby={hintId}
+            onClick={() => add('card')}
           >
-            {shown.map((step, at) => {
-              const isChosen = step.id === chosen;
-              const slot = slotAt(steps, preview, step.id);
-              return (
-                <StepItem
-                  key={step.id}
-                  step={step}
-                  at={at}
-                  last={at === shown.length - 1}
-                  party={party}
-                  names={names}
-                  chosen={isChosen}
-                  chosenBlock={isChosen ? chosenBlock : null}
-                  errors={errorsByStep.get(step.id) ?? NO_ERRORS}
-                  copyWarning={step.kind === 'card' && copyWithoutCopier(thisParty, step)}
-                  slot={slot}
-                  size={slot === null ? null : (view?.size ?? null)}
-                  over={target === step.id}
-                  carried={isChosen ? carriedBlock : null}
-                  away={isChosen && away}
-                  settled={isChosen ? settled : null}
-                  act={act}
-                />
-              );
-            })}
-          </ol>
-          <BlockDragCopy steps={steps} names={names} />
-        </DragDropProvider>
-      )}
-      <div className="step-adders">
-        <button
-          type="button"
-          className="tool-button"
-          data-focus={ADD_CARD}
-          aria-disabled={full || undefined}
-          aria-describedby={hintId}
-          onClick={() => add('card')}
-        >
-          + 카드 추가
-        </button>
-        <button
-          type="button"
-          className="tool-button"
-          aria-disabled={full || undefined}
-          aria-describedby={hintId}
-          onClick={() => add('divider')}
-        >
-          + 구분선 추가
-        </button>
-        <span id={hintId} className="choice-why">
-          {full
-            ? `한 파티의 카드와 구분선은 ${TACTIC_LIMITS.STEPS_PER_PARTY}개까지입니다.`
-            : chosen
-              ? '고른 카드 바로 뒤에 들어갑니다.'
-              : '맨 끝에 들어갑니다. 카드를 고르면 그 바로 뒤에 들어갑니다.'}
-        </span>
+            + 카드 추가
+          </button>
+          <button
+            type="button"
+            className="tool-button"
+            aria-disabled={full || undefined}
+            aria-describedby={hintId}
+            onClick={() => add('divider')}
+          >
+            + 구분선 추가
+          </button>
+          <span className="steps-head-push" />
+          <button
+            type="button"
+            className="tool-button steps-history"
+            aria-label="실행 취소"
+            aria-keyshortcuts="Control+Z"
+            aria-disabled={off(history.canUndo)}
+            title="실행 취소 (Ctrl+Z)"
+            onClick={history.undo}
+          >
+            <UndoIcon drawn />
+            <span className="steps-history-word" aria-hidden="true">
+              실행 취소
+            </span>
+          </button>
+          <button
+            type="button"
+            className="tool-button steps-history"
+            aria-label="다시 실행"
+            aria-keyshortcuts="Control+Shift+Z Control+Y"
+            aria-disabled={off(history.canRedo)}
+            title="다시 실행 (Ctrl+Shift+Z)"
+            onClick={history.redo}
+          >
+            <UndoIcon drawn redo />
+            <span className="steps-history-word" aria-hidden="true">
+              다시 실행
+            </span>
+          </button>
+        </div>
+        <p className={status === null ? 'steps-status' : `steps-status is-${status.tone}`}>
+          {status === null ? (
+            <>
+              <span id={hintId}>{hint}</span>
+              <span className="steps-key-hint" aria-hidden="true">
+                {' · '}
+                <kbd>1</kbd>–<kbd>6</kbd> 고른 카드에 EX
+              </span>
+            </>
+          ) : (
+            <>
+              {status.tone === 'done' && <span className="steps-check" aria-hidden="true" />}
+              {status.text}
+            </>
+          )}
+        </p>
+        {status !== null && (
+          <span id={hintId} hidden>
+            {hint}
+          </span>
+        )}
       </div>
-    </>
+      <div className="steps-scroll">
+        {steps.length === 0 ? (
+          <p className="party-empty">카드가 없습니다. 위에서 카드를 추가하세요.</p>
+        ) : (
+          <DragDropProvider plugins={plugins} {...handlers}>
+            <ol
+              ref={list}
+              className="step-list edit-steps"
+              // biome-ignore lint/a11y/noRedundantRoles: WebKit drops the list role without it
+              role="list"
+              onAnimationEnd={() => setSettled(null)}
+            >
+              {shown.map((step, at) => {
+                const isChosen = step.id === chosen;
+                const slot = slotAt(steps, preview, step.id);
+                return (
+                  <StepItem
+                    key={step.id}
+                    step={step}
+                    at={at}
+                    last={at === shown.length - 1}
+                    party={party}
+                    names={names}
+                    chosen={isChosen}
+                    chosenBlock={isChosen ? chosenBlock : null}
+                    errors={errorsByStep.get(step.id) ?? NO_ERRORS}
+                    copyWarning={step.kind === 'card' && copyWithoutCopier(thisParty, step)}
+                    slot={slot}
+                    size={slot === null ? null : (view?.size ?? null)}
+                    over={target === step.id}
+                    carried={isChosen ? carriedBlock : null}
+                    away={isChosen && away}
+                    settled={isChosen ? settled : null}
+                    act={act}
+                  />
+                );
+              })}
+            </ol>
+            <BlockDragCopy steps={steps} names={names} />
+          </DragDropProvider>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -761,11 +837,21 @@ function BlockMoves({
 function showCard(stepId: string) {
   requestAnimationFrame(() => {
     const card = document.getElementById(`card-${stepId}`);
-    if (!card) return;
-    const { top } = card.getBoundingClientRect();
-    const margin = Number.parseFloat(getComputedStyle(card).scrollMarginTop) || 0;
-    if (top < margin || top > window.innerHeight - 48) card.scrollIntoView?.({ block: 'start' });
+    if (card) revealStep(card);
   });
+}
+
+/**
+ * Brings the top of a step into view when it is not on the screen: inside the steps box when the
+ * box scrolls on its own (direction.md 29.8), else in the page under the sticky bar.
+ */
+export function revealStep(step: HTMLElement) {
+  const scroller = step.closest<HTMLElement>('.steps-scroll');
+  const own = scroller !== null && scroller.scrollHeight > scroller.clientHeight + 1;
+  const view = own ? scroller.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
+  const { top } = step.getBoundingClientRect();
+  const margin = Number.parseFloat(getComputedStyle(step).scrollMarginTop) || 0;
+  if (top < view.top + margin || top > view.bottom - 48) step.scrollIntoView?.({ block: 'start' });
 }
 
 function DividerItem({
