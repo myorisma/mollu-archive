@@ -71,8 +71,11 @@ describe('the read screen’s button row', () => {
         .getAllByRole('button')
         .map((each) => each.getAttribute('aria-label') ?? each.textContent),
     ).toEqual(['복제해서 쓰기', '팝업 창으로 보기 (새 창에서 열림)']);
-    expect(button('복제해서 쓰기').className).toBe('quiet-button');
-    expect(row.querySelector('.read-utilities .popup-button')).toBeTruthy();
+    // The fork is a quiet utility with its copy picture (direction.md 29.7).
+    expect(button('복제해서 쓰기').className).toBe('tool-button');
+    expect(button('복제해서 쓰기').querySelector('svg.tool-icon rect')).toBeTruthy();
+    expect(row.classList.contains('read-utilities')).toBe(true);
+    expect(row.querySelector('.popup-button')).toBeTruthy();
     // Bookmarks were merged into likes (5.10, 2026-12-05).
     expect(screen.queryByRole('button', { name: /북마크/ })).toBeNull();
     // The like is on the band (5.10c), not in the row.
@@ -311,7 +314,7 @@ describe('the read screen’s button row', () => {
     );
   });
 
-  it('gives the author 편집 first, then the fork, then 공유 and the popup at the end', async () => {
+  it('puts the author’s 편집 on the head’s strip, and 공유 설정, the fork and the popup in the row', async () => {
     await openRead({ mine: true, visibility: 'private' });
 
     const row = document.querySelector('.read-actions-row') as HTMLElement;
@@ -319,20 +322,27 @@ describe('the read screen’s button row', () => {
       [...row.querySelectorAll('a, button')].map((each) =>
         each.textContent?.replace(/\s*\(.*\)$/, ''),
       ),
-    ).toEqual(['편집', '복제해서 쓰기', '공유', '팝업 창으로 보기']);
-    expect(
-      [...row.querySelectorAll('.read-utilities > *')].map((each) => each.textContent),
-    ).toEqual(['공유', '팝업 창으로 보기 (새 창에서 열림)']);
-    expect(button('복제해서 쓰기').className).toBe('quiet-button');
+    ).toEqual(['공유 설정', '복제해서 쓰기', '팝업 창으로 보기']);
+    expect(button('복제해서 쓰기').className).toBe('tool-button');
     expect(screen.queryByText('내가 쓴 택틱')).toBeNull();
-    // 편집 is the white secondary button (direction.md 5.2, 5.10); with no pattern picture the
-    // CSS facet draws it.
-    const edit = within(row).getByRole('link', { name: '편집' });
+    // 편집 is the white secondary button (direction.md 5.2, 5.10) at the strip's right end (29.7,
+    // head C); with no pattern picture the CSS facet draws it.
+    const edit = screen.getByRole('link', { name: '편집' });
+    expect(edit.closest('.read-strip .read-strip-end')).toBeTruthy();
+    expect(row.contains(edit)).toBe(false);
     expect(edit.getAttribute('href')).toBe(`/tactics/${ID}/edit`);
     expect(edit.className).toBe('ig-sub is-small');
     expect(screen.queryByRole('link', { name: '고치기' })).toBeNull();
-    const share = within(row).getByRole('button', { name: '공유' });
+    const share = within(row).getByRole('button', { name: '공유 설정' });
     expect(share.getAttribute('aria-haspopup')).toBe('dialog');
+  });
+
+  it('draws the strip for the author’s 편집 even with no score and no video', async () => {
+    // The fixture has neither a score nor a video.
+    await openRead({ mine: true });
+    const strip = document.querySelector('.read-strip') as HTMLElement;
+    expect(within(strip).getByRole('link', { name: '편집' })).toBeTruthy();
+    expect(strip.contains(likeButton())).toBe(true);
   });
 
   it('lays the game pattern on 편집 when /icons has it', async () => {
@@ -382,8 +392,8 @@ describe('the read screen’s button row', () => {
     );
     expect(screen.getByText('비공개 택틱입니다. 나만 볼 수 있습니다.')).toBeTruthy();
 
-    button('공유').focus();
-    fireEvent.click(button('공유'));
+    button('공유 설정').focus();
+    fireEvent.click(button('공유 설정'));
     const dialog = screen.getByRole('dialog', { name: '공유 설정' });
     fireEvent.click(within(dialog).getByRole('radio', { name: /^링크 공유/ }));
     fireEvent.click(within(dialog).getByRole('button', { name: '바꾸기' }));
@@ -392,7 +402,183 @@ describe('the read screen’s button row', () => {
     expect(within(dialog).getByRole('textbox', { name: '링크' })).toBeTruthy();
 
     fireEvent.click(within(dialog).getByRole('button', { name: '닫기' }));
-    expect(document.activeElement).toBe(button('공유'));
+    expect(document.activeElement).toBe(button('공유 설정'));
+  });
+});
+
+// direction.md 29.7: "택틱 삭제" at the very end of the read screen, author only, not in the popup.
+describe('the tactic delete', () => {
+  const DELETE = `DELETE /api/v1/tactics/${ID}`;
+  const MY_TACTICS = {
+    'GET /api/v1/me/tactics?page=1': () =>
+      Response.json({ items: [], page: 1, totalPages: 0, totalCount: 0 }),
+  };
+  const removeButton = () => button('이 택틱 삭제');
+
+  it('is the last section of the author’s read screen, after a rule', async () => {
+    await openRead({ mine: true });
+    const section = screen.getByRole('region', { name: '택틱 삭제' });
+    expect(section.className).toBe('read-delete');
+    expect(section.textContent).toContain(
+      '삭제하면 내 택틱에서 사라지고 링크로도 볼 수 없습니다. 되돌릴 수 없습니다.',
+    );
+    expect(removeButton().className).toBe('tool-button danger');
+    // After the parties and the clear time: nothing of the tactic follows it.
+    const view = document.querySelector('.tactic-view') as HTMLElement;
+    expect(view.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(section.nextElementSibling).toBeNull();
+  });
+
+  it('is not there for anyone else', async () => {
+    await openRead({ mine: false });
+    expect(screen.queryByRole('region', { name: '택틱 삭제' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '이 택틱 삭제' })).toBeNull();
+  });
+
+  it('is not in the popup, and neither is 편집', async () => {
+    fakeServer({
+      'GET /api/v1/me': () => Response.json(member()),
+      [TACTIC]: () => Response.json(tacticResponse({ mine: true, ...withVideoTactic() })),
+    });
+    openAt(`/tactics/${ID}/popup`);
+    await screen.findByRole('heading', { level: 1 });
+    await act(() => settle());
+    expect(screen.queryByRole('button', { name: '이 택틱 삭제' })).toBeNull();
+    expect(screen.queryByRole('link', { name: '편집' })).toBeNull();
+  });
+
+  it('asks with the tactic’s title, 취소 first, and sends nothing on 취소', async () => {
+    const { server } = await openRead(
+      { mine: true },
+      { [DELETE]: () => new Response(null, { status: 204 }) },
+    );
+    removeButton().focus();
+    fireEvent.click(removeButton());
+    const dialog = screen.getByRole('dialog', { name: '택틱을 삭제할까요?' });
+    expect(dialog.className).toBe('dialog delete-dialog');
+    const title = within(dialog).getByText('시험 택틱');
+    expect(title.className).toBe('delete-dialog-title');
+    expect(dialog.textContent).toContain(
+      '삭제하면 내 택틱에서 사라지고 링크로도 볼 수 없습니다. 되돌릴 수 없습니다.',
+    );
+    expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: '취소' }));
+
+    fireEvent.click(within(dialog).getByRole('button', { name: '취소' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(server.requests()).not.toContain(DELETE);
+    expect(document.activeElement).toBe(removeButton());
+  });
+
+  it('opens My tactics with the notice in place of the read screen after the delete', async () => {
+    setCsrfCookie('token-1');
+    const server = fakeServer({
+      'GET /api/v1/me': () => Response.json(member()),
+      [TACTIC]: () => Response.json(tacticResponse({ mine: true })),
+      [DELETE]: () => new Response(null, { status: 204 }),
+      ...MY_TACTICS,
+    });
+    const router = createMemoryRouter(routes, {
+      initialEntries: ['/terms', `/tactics/${ID}`],
+      initialIndex: 1,
+    });
+    render(<App router={router} />);
+    await screen.findByRole('heading', { level: 1 });
+    await act(() => settle());
+
+    fireEvent.click(removeButton());
+    const dialog = screen.getByRole('dialog', { name: '택틱을 삭제할까요?' });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole('button', { name: '삭제' }));
+      await settle();
+    });
+
+    expect(server.requests()).toContain(DELETE);
+    expect(router.state.location.pathname).toBe('/me/tactics');
+    const notice = await screen.findByText('택틱을 삭제했습니다.');
+    expect(notice.getAttribute('role')).toBe('status');
+    // In place of the read screen: back goes to the screen before it.
+    await act(async () => {
+      await router.navigate(-1);
+      await settle();
+    });
+    expect(router.state.location.pathname).toBe('/terms');
+  });
+
+  it('takes a 404 as deleted', async () => {
+    const { router } = await openRead(
+      { mine: true },
+      { [DELETE]: () => problem(404, 'tacticNotFound'), ...MY_TACTICS },
+    );
+    fireEvent.click(removeButton());
+    await act(async () => {
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '삭제' }));
+      await settle();
+    });
+    expect(router.state.location.pathname).toBe('/me/tactics');
+    expect(await screen.findByText('택틱을 삭제했습니다.')).toBeTruthy();
+  });
+
+  it('opens the login popup when the session ended', async () => {
+    const { router } = await openRead(
+      { mine: true },
+      { [DELETE]: () => problem(401, 'unauthenticated') },
+    );
+    fireEvent.click(removeButton());
+    await act(async () => {
+      fireEvent.click(
+        within(screen.getByRole('dialog', { name: '택틱을 삭제할까요?' })).getByRole('button', {
+          name: '삭제',
+        }),
+      );
+      await settle();
+    });
+    expect(router.state.location.pathname).toBe(`/tactics/${ID}`);
+    const login = await screen.findByRole('dialog', { name: '로그인' });
+    expect(login.textContent).toContain('로그인하면 택틱을 삭제할 수 있습니다.');
+  });
+
+  it('sends no second DELETE after a 401: the next press opens the login popup again', async () => {
+    const { server } = await openRead(
+      { mine: true },
+      { [DELETE]: () => problem(401, 'unauthenticated') },
+    );
+    fireEvent.click(removeButton());
+    await act(async () => {
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '삭제' }));
+      await settle();
+    });
+    const login = await screen.findByRole('dialog', { name: '로그인' });
+    fireEvent.click(within(login).getByRole('button', { name: '닫기' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    fireEvent.click(removeButton());
+    expect(screen.queryByRole('dialog', { name: '택틱을 삭제할까요?' })).toBeNull();
+    const again = screen.getByRole('dialog', { name: '로그인' });
+    expect(again.textContent).toContain(
+      '로그인이 만료되었습니다. 로그인하면 택틱을 삭제할 수 있습니다.',
+    );
+    await act(() => settle());
+    expect(server.requests().filter((each) => each === DELETE)).toHaveLength(1);
+  });
+
+  it('says it failed under the button for anything else', async () => {
+    const { router } = await openRead(
+      { mine: true },
+      { [DELETE]: () => problem(500, 'internalError') },
+    );
+    fireEvent.click(removeButton());
+    await act(async () => {
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '삭제' }));
+      await settle();
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(router.state.location.pathname).toBe(`/tactics/${ID}`);
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toBe('택틱을 삭제하지 못했습니다.');
+    expect(screen.getByRole('region', { name: '택틱 삭제' }).contains(alert)).toBe(true);
+    // The next press takes the line away.
+    fireEvent.click(removeButton());
+    expect(screen.queryByText('택틱을 삭제하지 못했습니다.')).toBeNull();
   });
 });
 

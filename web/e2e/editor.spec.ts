@@ -196,8 +196,8 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
   const card = cardOf(page, '코스트 6.5');
   await expect(card.locator('li.block')).toHaveCount(3);
   await expectDrawn(card.locator('li.block-ex img').first());
-  await card.getByRole('button', { name: `EX ${DRAWN}` }).click();
-  await page.getByRole('button', { name: '대상 바꾸기' }).click();
+  // A new block has no target: its "+" opens the picker (direction.md 29.6).
+  await card.getByRole('button', { name: `EX ${DRAWN} 대상 고르기` }).click();
   await page
     .getByRole('dialog', { name: '대상 선택' })
     .getByRole('button', { name: '보스' })
@@ -277,12 +277,12 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
     `기본 스킬 ${NAMED}`,
   );
 
-  // Deleted: gone from the list and from its address.
-  await openEditor(page, publicId);
+  // Deleted from the end of the read screen (direction.md 29.7): gone from the list and from its
+  // address.
   await page.getByRole('button', { name: '이 택틱 삭제' }).click();
   await page
-    .getByRole('dialog', { name: '택틱 삭제' })
-    .getByRole('button', { name: '삭제' })
+    .getByRole('dialog', { name: '택틱을 삭제할까요?' })
+    .getByRole('button', { name: '삭제', exact: true })
     .click();
   await expect(page).toHaveURL('/me/tactics');
   await expect(page.getByText('택틱을 삭제했습니다.')).toBeVisible();
@@ -361,8 +361,8 @@ async function expectSeen(target: Locator): Promise<void> {
     .toBe(true);
 }
 
-// Test 14: two tabs of one tactic. The second save is refused, nothing is written over, a delete
-// is refused too and takes the person to the panel, and "다시 불러오기" brings the other save.
+// Test 14: two tabs of one tactic. The second save is refused, nothing is written over, and
+// "다시 불러오기" brings the other save.
 test('the later of two tabs meets the conflict and reads again', async ({ page, context }) => {
   await signUp(page, MEMBER_SUBJECT, '작성자');
   const publicId = await createTactic(context, page);
@@ -379,28 +379,8 @@ test('the later of two tabs meets the conflict and reads again', async ({ page, 
   await expect(panel.getByText('다른 곳에서 먼저 저장했습니다.')).toBeVisible();
   expect((await storedTactic(publicId)).title).toBe('먼저 저장한 탭');
 
-  // The delete is at the bottom, far from the panel: it is not sent, and the focus goes to the
-  // panel's "다시 불러오기", which scrolls it into sight. With the panel open, then after
-  // "내 편집 내용 남기기".
   const reload = panel.getByRole('button', { name: '다시 불러오기' });
-  for (const keepFirst of [false, true]) {
-    if (keepFirst) {
-      await panel.getByRole('button', { name: '내 편집 내용 남기기' }).click();
-      await expect(panel).toHaveCount(0);
-    }
-    const remove = page.getByRole('button', { name: '이 택틱 삭제' });
-    await remove.scrollIntoViewIfNeeded();
-    await expect(page.getByRole('heading', { level: 2, name: '택틱 삭제' })).toBeInViewport();
-    await remove.click();
-    await page
-      .getByRole('dialog', { name: '택틱 삭제' })
-      .getByRole('button', { name: '삭제' })
-      .click();
-    await expect(reload).toBeFocused();
-    await expectSeen(reload);
-    await expect(panel.getByText(/먼저 저장해서 삭제하지 않았습니다/)).toBeVisible();
-  }
-  expect((await storedTactic(publicId)).title, 'not deleted').toBe('먼저 저장한 탭');
+  await reload.focus();
   await expect(titleBox(page)).toHaveValue('늦게 저장하는 탭');
 
   // Enter on the focused button: it asks, then reads the other tab's save.
@@ -485,22 +465,39 @@ test('the window title, the fold and the preview line up', async ({ page, contex
   await openEditor(page, publicId);
 
   // A window's title starts at the window's padding (24px and the 1px edge): no h2 margin.
-  await page.getByRole('button', { name: '이 택틱 삭제' }).click();
-  const dialog = page.getByRole('dialog', { name: '택틱 삭제' });
+  await page.getByRole('button', { name: '파티 삭제' }).first().click();
+  const dialog = page.getByRole('dialog', { name: '파티 삭제' });
   const title = dialog.getByRole('heading', { level: 2 });
   expect((await boxOf(title)).y - (await boxOf(dialog)).y).toBeCloseTo(25, 0);
   await dialog.getByRole('button', { name: '취소' }).click();
 
+  // The fold's drawn chevron, 16px from the summary's right end, turns over when it opens
+  // (direction.md 29.2).
+  const summary = page.locator('details.cover > summary');
+  const chevron = () =>
+    summary.evaluate((node) => {
+      const mark = getComputedStyle(node, '::after');
+      return [mark.width, mark.height, mark.right, mark.rotate];
+    });
+  expect(await chevron()).toEqual(['16px', '16px', '16px', 'none']);
+  await summary.click();
+  await expect.poll(chevron).toEqual(['16px', '16px', '16px', '180deg']);
+
   // A field beside one with a hint keeps its input's own height.
-  await page.locator('details.cover > summary').click();
   const cover = page.locator('details.cover');
   for (const name of ['참고 영상', '점수', '클리어 타임']) {
     const field = cover.getByLabel(name, { exact: true });
     // Firefox gives 43.99997.
     expect((await boxOf(field)).height, name).toBeCloseTo(44, 1);
   }
-  // The season picker is the boss picker's box at the row height of its own (direction.md 27).
-  expect((await boxOf(cover.getByRole('combobox', { name: '시즌' }))).height).toBeCloseTo(56, 0);
+  // The season box is a field like them: 44px high and as wide as its row neighbour, 클리어 타임
+  // (direction.md 29.2).
+  const season = await boxOf(cover.getByRole('combobox', { name: '시즌' }));
+  expect(season.height).toBeCloseTo(44, 0);
+  expect(season.width).toBeCloseTo(
+    (await boxOf(cover.getByLabel('클리어 타임', { exact: true }))).width,
+    0,
+  );
 
   // The preview's notice is as wide as what it stands over.
   const preview = await openPreview(page);
@@ -839,8 +836,8 @@ test('the keyboard alone makes a card and works on its blocks', async ({ page, c
   const card = page.locator('li.tactic-card');
   const band = card.locator('.card-toggle');
   const blocks = card.locator('.block-press');
-  const ex = card.getByRole('button', { name: `EX ${DRAWN}` });
-  const auto = card.getByRole('button', { name: /오토/ });
+  const ex = card.getByRole('button', { name: `EX ${DRAWN}`, exact: true });
+  const auto = blocks.filter({ hasText: '오토' });
   const expectOrder = async (...names: (string | RegExp)[]) => {
     await expect(blocks).toHaveCount(names.length);
     for (const [at, name] of names.entries()) {
@@ -859,30 +856,37 @@ test('the keyboard alone makes a card and works on its blocks', async ({ page, c
 
   await press(ex);
   await expect(ex).toHaveAttribute('aria-pressed', 'true');
-  const tools = page.getByRole('group', { name: '선택한 블록 도구' });
-  const later = tools.getByRole('button', { name: '뒤로' });
-  const earlier = tools.getByRole('button', { name: '앞으로' });
+  // The chosen block's ‹ › (direction.md 29.6).
+  const later = card.getByRole('button', { name: '뒤로', exact: true });
+  const earlier = card.getByRole('button', { name: '앞으로', exact: true });
   await press(later);
   await expectOrder(/오토/, `EX ${DRAWN}`);
-  await expect(later, 'the focus stays on the button pressed').toBeFocused();
+  // At the party's end › is off: the focus goes to the block button (direction.md 29.6).
   await expect(later).toHaveAttribute('aria-disabled', 'true');
+  await expect(ex, 'the focus goes to the block once › is off').toBeFocused();
   await expect(page.getByText('2번째로 옮겼습니다.')).toHaveCount(1);
 
-  await press(earlier, 'Shift+Tab');
+  await press(earlier);
   await expectOrder(`EX ${DRAWN}`, /오토/);
-  await expect(earlier).toBeFocused();
+  await expect(ex).toBeFocused();
 
-  // The removal takes the focus to the next block, then to the card's band.
-  const remove = tools.getByRole('button', { name: '블록 삭제' });
-  await press(remove);
+  // Alt+→ moves the block with the focus kept on it.
+  await tabTo(page, ex, 'Shift+Tab');
+  await page.keyboard.press('Alt+ArrowRight');
+  await expectOrder(/오토/, `EX ${DRAWN}`);
+  await expect(ex).toBeFocused();
+  await page.keyboard.press('Alt+ArrowLeft');
+  await expectOrder(`EX ${DRAWN}`, /오토/);
+  await expect(ex).toBeFocused();
+
+  // The red × takes the focus to the next block, then Delete to the card's band.
+  await press(card.getByRole('button', { name: `EX ${DRAWN} 블록 삭제` }));
   await expectOrder(/오토/);
   await expect(auto).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(auto).toHaveAttribute('aria-pressed', 'true');
-  await press(remove);
+  await page.keyboard.press('Delete');
   await expectOrder();
   await expect(band).toBeFocused();
-  await expect(page.getByText(/블록을 삭제했습니다\./)).toHaveCount(1);
+  await expect(page.getByText('블록을 삭제했습니다.')).toHaveCount(1);
 
   // Saved with the keyboard too; the bar is before everything else.
   await press(paletteGroup(page, '공용 블록').getByRole('button', { name: '그로기' }), 'Shift+Tab');
@@ -933,7 +937,7 @@ for (const theme of ['light', 'dark'] as const) {
       const panel = page.getByRole('tabpanel');
       await panel.locator('.card-toggle').first().click();
       await panel.locator('.block-press').first().click();
-      await expect(page.getByRole('group', { name: '선택한 블록 도구' })).toBeVisible();
+      await expect(panel.locator('.block.is-chosen .block-move')).toHaveCount(2);
       for (const width of widths) {
         await expectFits(page, width, `editor, party ${party + 1} with a chosen card`);
       }

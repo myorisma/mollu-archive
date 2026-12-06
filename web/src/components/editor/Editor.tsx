@@ -88,8 +88,8 @@ export function untitledHint(bossName: string | undefined): string {
     : `비우면 '${bossName} 택틱'으로 저장됩니다.`;
 }
 
-/** Why the editor is gone: the tactic was deleted here, or the server says it is not ours or gone. */
-export type EditorGone = 'deleted' | 'notAuthor' | 'notFound';
+/** Why the editor is gone: the server says the tactic is not ours or gone. */
+export type EditorGone = 'notAuthor' | 'notFound';
 
 type SaveResult =
   | { kind: 'saved' }
@@ -98,7 +98,7 @@ type SaveResult =
   /** "버리기" met someone else's write while the offer was open: the tactic was read again. */
   | { kind: 'reread' }
   | { kind: 'rejected'; errors: FieldError[]; sent: TacticContent }
-  | { kind: 'conflict'; reloadError?: string; deleting?: boolean }
+  | { kind: 'conflict'; reloadError?: string }
   | { kind: 'failed' }
   | null;
 
@@ -140,11 +140,12 @@ function firstShownError(selector: string): HTMLElement | undefined {
 
 /**
  * The tactic editor (plan step 8, section 4; direction.md 5.8): the bar with the title and the save,
- * the boss line, the cover, the palette beside the party's setup and cards, and the deletion at the
- * bottom. It holds the saved content and the edited one; "바뀜" is the two compared as trees. The
- * writes go through the automatic draft (plan step 9, 4.3), one at a time, and the save's answer
- * shows as plan step 8, 4.5 says. It always opens the saved content; a draft that differs is
- * offered above it, and until the author answers the editor is locked (spec 6.1, 14 item 79).
+ * the boss line, the cover, and the palette beside the party's setup and cards (the delete is at the
+ * read screen's end, direction.md 29.7). It holds the saved content and the edited one; "바뀜" is
+ * the two compared as trees. The writes go through the automatic draft (plan step 9, 4.3), one at a
+ * time, and the save's answer shows as plan step 8, 4.5 says. It always opens the saved content; a
+ * draft that differs is offered above it, and until the author answers the editor is locked (spec
+ * 6.1, 14 item 79).
  */
 export function Editor({
   data,
@@ -193,20 +194,12 @@ export function Editor({
   const [announcement, setAnnouncement] = useState('');
   const [focusKey, setFocusKey] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<
-    | { kind: 'reload' }
-    | { kind: 'discard' }
-    | { kind: 'removeParty'; index: number }
-    | { kind: 'delete' }
-    | null
+    { kind: 'reload' } | { kind: 'discard' } | { kind: 'removeParty'; index: number } | null
   >(null);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
   /** Who may read the tactic, which the share window changes (plan step 11, section 3.4). */
   const [visibility, setVisibility] = useState<Visibility>(data.tactic.visibility);
   const [sharing, setSharing] = useState(false);
   const shareButton = useRef<HTMLButtonElement>(null);
-  /** The delete was not sent because another write was in the way: said in its window. */
-  const [deleteOverlap, setDeleteOverlap] = useState(false);
-  const deleting = useRef(false);
 
   // The automatic draft. Its callbacks change the screen and never move the focus: they may come
   // while the person types.
@@ -239,7 +232,7 @@ export function Editor({
   }, [autosave]);
   useEffect(() => autosave.changed(edited), [autosave, edited]);
   const saving = busy || draft.saving;
-  /** The notice's buttons wait while a save, a discard or a delete is on its way. */
+  /** The notice's buttons wait while a save or a discard is on its way. */
   const noticeBusy = saving || draft.discarding;
   // The share goes after a write on its way, a save above all, so that what was just saved is
   // what goes public (plan step 11, 3.4). It changes no revision and so is not in the queue.
@@ -608,12 +601,7 @@ export function Editor({
       if (lockedRef.current) {
         setRereadError(reloadError);
         focusLater(DRAFT_NOTICE);
-      } else
-        setResult((now) => ({
-          kind: 'conflict',
-          deleting: now?.kind === 'conflict' ? now.deleting : undefined,
-          reloadError,
-        }));
+      } else setResult({ kind: 'conflict', reloadError });
     }
   }
 
@@ -719,39 +707,6 @@ export function Editor({
     focusedOnOpen.current = true;
     if (lockedRef.current) noticeRef.current?.focus();
   }, []);
-
-  function closeDelete() {
-    setConfirming(null);
-    setDeleteOverlap(false);
-  }
-
-  async function deleteTactic() {
-    if (deleting.current) return;
-    deleting.current = true;
-    setDeleteError(null);
-    setDeleteOverlap(false);
-    try {
-      const outcome = await autosave.remove();
-      if (outcome === 'deleted') onGone('deleted');
-      else if (outcome === 'overlap') setDeleteOverlap(true);
-      else {
-        // After someone else's write the delete is refused without being sent. Show the conflict
-        // panel again: deleting before seeing the other write is what the panel guards against.
-        closeDelete();
-        setResult({ kind: 'conflict', deleting: true });
-        // The panel is under the bar, far above the delete button: without the move nothing
-        // seems to happen where the button was pressed (plan step 8, 4.5).
-        focusLater(CONFLICT_RELOAD);
-      }
-    } catch (error: unknown) {
-      closeDelete();
-      if (hasCode(error, 'unauthenticated')) setSessionEnded();
-      else if (error instanceof ApiError && error.status === 404) onGone('notFound');
-      else setDeleteError(errorMessage(error, '택틱을 삭제하지 못했습니다.'));
-    } finally {
-      deleting.current = false;
-    }
-  }
 
   function addNewParty() {
     if (parties.length >= TACTIC_LIMITS.PARTIES) return;
@@ -1000,29 +955,6 @@ export function Editor({
             </section>
           </div>
         </div>
-        <section className="editor-danger" aria-labelledby="editor-delete">
-          <h2 id="editor-delete">택틱 삭제</h2>
-          <p className="hint">
-            삭제하면 내 택틱에서 사라지고 링크로도 볼 수 없습니다. 되돌릴 수 없습니다.
-          </p>
-          <p>
-            <button
-              type="button"
-              className="tool-button danger"
-              aria-disabled={busy || undefined}
-              onClick={() => {
-                if (!busy) setConfirming({ kind: 'delete' });
-              }}
-            >
-              <span aria-hidden="true">×</span> 이 택틱 삭제
-            </button>
-            {deleteError && (
-              <span role="alert" className="inline-error">
-                {deleteError}
-              </span>
-            )}
-          </p>
-        </section>
         <p className="visually-hidden" aria-live="polite">
           {announcement}
         </p>
@@ -1069,25 +1001,6 @@ export function Editor({
                 ? '저장된 편성은 비어 있습니다. 버리면 저장하지 않은 편집 내용이 모두 사라지고, 되돌릴 수 없습니다.'
                 : '저장하지 않은 편집 내용이 사라지고, 되돌릴 수 없습니다. 저장된 내용은 바뀌지 않습니다.'}
             </p>
-          </ConfirmDialog>
-        )}
-        {confirming?.kind === 'delete' && (
-          <ConfirmDialog
-            title="택틱 삭제"
-            confirm="삭제"
-            danger
-            onConfirm={deleteTactic}
-            onCancel={closeDelete}
-          >
-            <p>
-              이 택틱을 삭제합니다. 내 택틱에서 사라지고 링크로도 볼 수 없습니다. 되돌릴 수
-              없습니다.
-            </p>
-            {deleteOverlap && (
-              <p role="alert" className="hint error">
-                다른 저장과 겹쳐 삭제하지 못했습니다. 다시 눌러 주세요.
-              </p>
-            )}
           </ConfirmDialog>
         )}
         {sharing && (
@@ -1202,9 +1115,8 @@ function SaveResultView({
         <div role="alert" className="error editor-panel conflict-panel">
           <p className="panel-title">다른 곳에서 먼저 저장했습니다.</p>
           <p>
-            {result.deleting
-              ? '다른 탭이나 기기에서 이 택틱을 먼저 저장해서 삭제하지 않았습니다. 다른 곳의 내용을 다시 불러온 뒤 삭제할 수 있습니다. 내 편집 내용을 남겨 두고 옮겨 적을 수도 있습니다.'
-              : '다른 탭이나 기기에서 이 택틱을 먼저 저장했습니다. 덮어쓰지 않았습니다. 다른 곳의 내용을 불러오거나, 내 편집 내용을 남겨 두고 옮겨 적을 수 있습니다.'}
+            다른 탭이나 기기에서 이 택틱을 먼저 저장했습니다. 덮어쓰지 않았습니다. 다른 곳의 내용을
+            불러오거나, 내 편집 내용을 남겨 두고 옮겨 적을 수 있습니다.
           </p>
           {result.reloadError && <p className="field-error">{result.reloadError}</p>}
           <p className="panel-actions">

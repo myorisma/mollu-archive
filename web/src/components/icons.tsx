@@ -63,6 +63,16 @@ export function PlayIcon() {
   );
 }
 
+/** Two rounded squares before the read screen's "복제해서 쓰기" (direction.md 29.7). */
+export function ForkIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" className="tool-icon">
+      <rect x="5.5" y="5.5" width="8" height="8" rx="1.5" {...LINE} />
+      <path d="M10.5 3.5V3a.9.9 0 0 0-1-1H3a1 1 0 0 0-1 1v6.5a1 1 0 0 0 1 1h.5" {...LINE} />
+    </svg>
+  );
+}
+
 /** Two sheets before "링크 복사". */
 export function CopyIcon() {
   return (

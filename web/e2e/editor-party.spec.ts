@@ -7,7 +7,6 @@ import {
   pickerSearch,
   SMALL_DOCUMENT,
   seriousViolations,
-  showNames,
 } from './editor';
 import { READ_EDITOR_BASICS_ID, READ_STUDENTS, readPath } from './tactics';
 
@@ -629,12 +628,12 @@ async function expectBarsOnTheEdges(page: Page, scope: string, where: string) {
 
 // direction.md 5.8 "Group head rule length": the bar spans the cards' top edge, its ends on the
 // slanted outer edges of the first and last card, in the editor (an EMPTY last slot in both
-// groups), on the read screen and in its popup, at both widths, names shown or not.
+// groups), on the read screen and in its popup, at both widths.
 test('the group bar ends on the outer card edges, EMPTY slots counted', async ({
   page,
   context,
 }) => {
-  // Eleven page loads: more than the usual time.
+  // Nine page loads: more than the usual time.
   test.slow();
   await signUp(page, MEMBER_SUBJECT, '작성자');
   const publicId = await createTactic(context, page, { document: SMALL_DOCUMENT });
@@ -655,10 +654,6 @@ test('the group bar ends on the outer card edges, EMPTY slots counted', async ({
       await expect(page.locator('.party-panel:not([hidden]) .fcard-card').first()).toBeVisible();
       await expectBarsOnTheEdges(page, '.party-panel:not([hidden])', `${path} ${width}`);
     }
-    await page.goto(readPath(publicId));
-    await expect(page.locator('.party-panel:not([hidden]) .fcard-card').first()).toBeVisible();
-    await showNames(page);
-    await expectBarsOnTheEdges(page, '.party-panel:not([hidden])', `${publicId} names ${width}`);
   }
 });
 

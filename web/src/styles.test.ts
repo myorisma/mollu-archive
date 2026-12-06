@@ -369,6 +369,8 @@ describe('the type', () => {
       '.filter-note: var(--size-2xs)',
       '.grade-select: var(--size-2xs)',
       '.cond: var(--size-2xs)',
+      // The closed season box's small line (direction.md 29.2).
+      '.season-picker .boss-picker-box .boss-row-tags: var(--size-2xs)',
       // The student portrait's name block and its 복각 strip (direction.md 5.15).
       '.portrait-name: var(--size-2xs)',
       '.portrait-badge: var(--size-2xs)',
@@ -468,7 +470,6 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
     expect(card.get('--fc-h')).toBe('5.5rem');
     const digit = onlyRule('.fcard-digit');
     expect(digit.get('font-size')).toBe('16.8cqh');
-    expect(digit.get('top')).toBe('1.8cqh');
     const win = onlyRule('.fcard-win');
     expect(win.get('border-radius')).toBe('7.6cqw 6.8cqw 0.85cqw 10.2cqw');
     expect(win.get('inset')).toBe('1.7cqw 1.7cqw calc(10% - 0.6px)');
@@ -508,6 +509,28 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
     expect(picture.get('background')).toBe('var(--ground) center / 100% 100% no-repeat');
     expect(picture.get('transform')).toBe('skewx(10deg)');
     expect(picture.get('inset')).toBe('-9% -16%');
+  });
+
+  it('places the star digit like the game and keeps the star 20px high (direction.md 29.3)', () => {
+    const stars = onlyRule('.fcard-stars.has-sprite');
+    expect(stars.get('width')).toBe('max(24.8cqw, 21.2px)');
+    expect(stars.get('height')).toBe('max(25.5cqh, 20px)');
+    expect(onlyRule('.fcard-star.is-sprite').get('place-items')).toBe('start');
+    const rim = [
+      'drop-shadow(max(0.27cqh, 0.6px) 0 0 #ffffff)',
+      'drop-shadow(calc(-1 * max(0.27cqh, 0.6px)) 0 0 #ffffff)',
+      'drop-shadow(0 max(0.27cqh, 0.6px) 0 #ffffff)',
+      'drop-shadow(0 calc(-1 * max(0.27cqh, 0.6px)) 0 #ffffff)',
+    ].join(' ');
+    // The picture digit and its text stand-in share the place and the edge.
+    for (const selector of ['.fcard-digit-img', '.fcard-digit']) {
+      const digit = onlyRule(selector);
+      expect(
+        ['position', 'top', 'left', 'transform', 'filter'].map((name) => digit.get(name)),
+      ).toEqual(['absolute', '52%', '49%', 'translate(-50%, -50%)', rim]);
+    }
+    // The picture digit takes half the star's height, not a share of the card.
+    expect(onlyRule('.fcard-digit-img').get('height')).toBe('50%');
   });
 
   it('hangs the assist badge a little above the card top, on a layer that is not clipped', () => {
@@ -764,5 +787,84 @@ describe('the terrain pictures beside words (direction.md 3.4)', () => {
     for (const rule of RULES.filter((each) => each.declarations.has('mask-position'))) {
       expect(rule.selector).not.toMatch(/(^|,\s*)\.(game-icon\.)?terrain-icon\b/);
     }
+  });
+});
+
+describe('the copy mark in the palette (direction.md 29.5)', () => {
+  it('stays 18px on the face and, without a face picture, after the name', () => {
+    const mark = onlyRule(
+      '.pal-tile > .skill-symbol.is-copier, .pal-skill > .skill-symbol.is-copier',
+    );
+    expect(mark.get('width')).toBe('18px');
+    expect(mark.get('height')).toBe('18px');
+  });
+});
+
+describe('the folds and the season box (direction.md 29.2)', () => {
+  it('gives the three fold summaries one drawn chevron at the right end', () => {
+    const summary = onlyRule('.fold-summary');
+    expect(summary.get('padding-right')).toBe('3.5rem');
+    expect(summary.get('list-style')).toBe('none');
+    const mark = onlyRule('.fold-summary::after');
+    expect(['width', 'height', 'right', 'top', 'translate'].map((name) => mark.get(name))).toEqual([
+      '16px',
+      '16px',
+      'var(--space-4)',
+      '50%',
+      '0 -50%',
+    ]);
+    expect(mark.get('background-color')).toBe('var(--ink)');
+    expect(mark.get('mask-image')).toBe('url("./assets/fold-chevron.svg")');
+    expect(onlyRule('details[open] > .fold-summary::after').get('rotate')).toBe('180deg');
+    // The turn moves only for those who allow motion; the hover only where there is one.
+    expect(
+      onlyRule('.fold-summary::after', ['@media (prefers-reduced-motion: no-preference)']).get(
+        'transition',
+      ),
+    ).toBe('rotate 0.2s ease');
+    expect(onlyRule('.fold-summary:hover', ['@media (hover: hover)']).get('background')).toBe(
+      'var(--fog)',
+    );
+    expect(onlyRule('.fold-summary:focus-visible').get('outline-offset')).toBe('-2px');
+    expect(
+      onlyRule('.fold-summary::after', ['@media (forced-colors: active)']).get('background-color'),
+    ).toBe('canvastext');
+    // 상세 조건 keeps the same drawing at its start, turned over when open.
+    expect(onlyRule('.filter-detail-chevron').get('mask-image')).toBe(
+      'url("./assets/fold-chevron.svg")',
+    );
+    expect(
+      onlyRule('.filter-detail-toggle[aria-expanded="true"] .filter-detail-chevron').get('rotate'),
+    ).toBe('180deg');
+    // In forced colors it is painted in the system's button text, not the author's ink.
+    expect(
+      onlyRule('.filter-detail-chevron', ['@media (forced-colors: active)']).get(
+        'background-color',
+      ),
+    ).toBe('buttontext');
+  });
+
+  it('makes the closed season box a 44px field the width of its cell, on paper', () => {
+    expect(onlyRule('.season-picker .boss-picker-anchor').get('width')).toBe('100%');
+    const box = onlyRule('.season-picker .boss-picker-box');
+    expect(['min-height', 'padding', 'background'].map((name) => box.get(name))).toEqual([
+      '2.75rem',
+      '0 2.5rem 0 0.75rem',
+      'var(--paper)',
+    ]);
+    expect(onlyRule('.season-picker .boss-picker-caret').get('width')).toBe('2.5rem');
+    expect(onlyRule('.season-picker .boss-picker-box .season-number').get('font-size')).toBe(
+      'var(--size-md)',
+    );
+    const name = onlyRule('.season-picker .boss-picker-box .boss-row-name');
+    expect([name.get('font-size'), onlyRule('.boss-row-name').get('font-weight')]).toEqual([
+      'var(--size-xs)',
+      '700',
+    ]);
+    expect(onlyRule('.season-picker .boss-picker-box .boss-row-tags').get('font-size')).toBe(
+      'var(--size-2xs)',
+    );
+    // The open list keeps its 56px rows.
+    expect(onlyRule('.season-picker .boss-option').get('min-height')).toBe('3.5rem');
   });
 });

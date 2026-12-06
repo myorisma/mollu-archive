@@ -9,7 +9,6 @@ import { draftOf, startingContent } from './draftReader';
 import { sameContent } from './edit';
 import {
   DroppedDraftError,
-  deleteJob,
   discardJob,
   draftJob,
   StaleRevisionError,
@@ -75,12 +74,6 @@ export type SaveOutcome =
   | { kind: 'gone'; why: 'notAuthor' | 'notFound' };
 
 /**
- * How a delete went: 'overlap' when it was not sent because another write of this editor had not
- * been sorted out yet, 'conflict' after someone else's write.
- */
-export type DeleteOutcome = 'deleted' | 'conflict' | 'overlap';
-
-/**
  * How a draft discard went (14 item 79):
  * - `discarded`: the server holds no draft. [saved] is the saved content it holds, which the editor
  *   now shows; [earlierSave] says a save of this editor had landed unanswered and changed it;
@@ -128,7 +121,6 @@ export class Autosave {
   private phase: 'open' | 'resuming' | 'unmatched' | 'foreign' | 'stopped' = 'open';
   private running = false;
   private dragging = false;
-  private deleting = false;
   /** The draft offer is unanswered: nothing is sent. */
   private held: boolean;
   private discardFlow: Promise<DiscardOutcome> | null = null;
@@ -221,27 +213,6 @@ export class Autosave {
     return flow;
   }
 
-  /** Deletes the tactic. A draft not sent yet is dropped. Throws when the server refuses. */
-  async remove(): Promise<DeleteOutcome> {
-    this.deleting = true;
-    this.clearTimers();
-    try {
-      await this.options.queue.enqueue(deleteJob(this.options.publicId));
-      this.phase = 'stopped';
-      return 'deleted';
-    } catch (error) {
-      if (!(error instanceof StaleRevisionError)) throw error;
-      if (this.phase === 'foreign') return 'conflict';
-      // Not sent again by itself: it went through a window that asks (plan step 9, 4.3).
-      this.wake?.();
-      if (this.phase === 'unmatched') void this.resume();
-      return 'overlap';
-    } finally {
-      this.deleting = false;
-      this.schedule();
-    }
-  }
-
   /**
    * "이어서 편집", or a draft opened directly: [draft], the server's draft as the editor read it,
    * is the content now. Nothing is sent until it changes: the server holds it already.
@@ -328,7 +299,6 @@ export class Autosave {
       this.saveFlow === null &&
       this.discardFlow === null &&
       !this.held &&
-      !this.deleting &&
       !this.dragging
     );
   }
@@ -413,12 +383,7 @@ export class Autosave {
     } else if (status === 404 || (error instanceof ApiError && error.code === 'notAuthor')) {
       // The screen stays, with the edits on it: "저장" says what became of the tactic.
       this.phase = 'stopped';
-    } else if (
-      this.running &&
-      this.saveFlow === null &&
-      this.discardFlow === null &&
-      !this.deleting
-    ) {
+    } else if (this.running && this.saveFlow === null && this.discardFlow === null) {
       // Also the wait an earlier draft's failure set: there is only ever one.
       this.clearTimers();
       if (this.failures < RETRY_MS.length) {

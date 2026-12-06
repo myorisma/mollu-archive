@@ -11,7 +11,7 @@ import { useArrivalFocus } from '../useArrivalFocus';
 const SITE = '몰루 아카이브';
 const PATH = '/me/tactics';
 
-/** What the editor hands over in the router's state after it deleted a tactic. */
+/** What the read screen hands over in the router's state after it deleted a tactic (29.7). */
 export type MyTacticsState = { deleted?: true };
 
 /** A page number as the screen writes one: digits from 1, small enough for the server's Int. */

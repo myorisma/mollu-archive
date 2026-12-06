@@ -43,13 +43,6 @@ function serveExample(
   return editServer(routes, editResponse(document));
 }
 
-/** The delete's answer, and the list the editor then goes to. */
-const DELETED = {
-  'DELETE /api/v1/tactics/T1': () => new Response(null, { status: 204 }),
-  'GET /api/v1/me/tactics?page=1': () =>
-    Response.json({ items: [], page: 1, totalPages: 0, totalCount: 0 }),
-};
-
 function rejection(status: number, body: Record<string, unknown>): Response {
   return new Response(JSON.stringify({ status, detail: 'A fixed English text.', ...body }), {
     status,
@@ -419,10 +412,15 @@ describe('EditorPage', () => {
     await openEditor();
 
     fireEvent.click(screen.getByRole('button', { name: '코스트 6.5' }));
-    // The first block (20001's EX on 10001) of the chosen card.
+    // The first block (20001's EX on 10001) of the chosen card: its target goes with "−", and
+    // its "+" opens the picker (direction.md 29.6).
     const card = document.getElementById('card-s1') as HTMLElement;
-    fireEvent.click(within(card).getAllByRole('button', { pressed: false })[0]);
-    fireEvent.click(screen.getByRole('button', { name: '대상 바꾸기' }));
+    fireEvent.click(
+      within(card).getByRole('button', { name: 'EX 시험학생이(수영복) 대상 시험학생일 빼기' }),
+    );
+    fireEvent.click(
+      within(card).getByRole('button', { name: 'EX 시험학생이(수영복) 대상 고르기' }),
+    );
 
     const list = screen.getByRole('list', { name: '대상 후보' });
     const offered = within(list)
@@ -430,34 +428,42 @@ describe('EditorPage', () => {
       .map((button) => button.textContent);
     // 10001 the striker; not 20001, a special. Gimmick 32 is off, but the document uses it.
     expect(offered).toEqual(['시험학생일', '보스', '시험 부위 (사용 안 함) (기믹)']);
+    // The "+" opens it without "대상 없음".
+    expect(screen.queryByRole('button', { name: '대상 없음' })).toBeNull();
   });
 
-  it('keeps a saved target that is not among the candidates', async () => {
-    const [first] = EXAMPLE.parties;
-    const [card] = first.steps;
-    if (card.kind !== 'card') throw new Error('The example starts with a card');
-    const special = {
-      ...card,
-      blocks: card.blocks.map((block, at) =>
-        at === 0 && block.type === 'ex'
-          ? { ...block, target: { kind: 'student' as const, studentId: 20001 } }
-          : block,
-      ),
-    };
-    serveExample(
-      {},
-      { ...EXAMPLE, parties: [{ ...first, steps: [special, ...first.steps.slice(1)] }] },
-    );
+  // direction.md 29.6: no menu on a target; "−" takes it out and "+" picks one again.
+  it('takes a target out with "−" and picks one again with "+"', async () => {
+    serveExample();
     await openEditor();
 
     fireEvent.click(screen.getByRole('button', { name: '코스트 6.5' }));
-    const cardElement = document.getElementById('card-s1') as HTMLElement;
-    fireEvent.click(within(cardElement).getAllByRole('button', { pressed: false })[0]);
-    fireEvent.click(screen.getByRole('button', { name: '대상 바꾸기' }));
+    const card = document.getElementById('card-s1') as HTMLElement;
+    expect(within(card).queryByRole('button', { name: /대상 바꾸기|▾/ })).toBeNull();
+    const button = () => card.querySelector('[data-focus="block-b1"]') as HTMLElement;
+    expect(button().closest('li')?.classList.contains('is-framed')).toBe(true);
 
-    expect(screen.getByText(/목록 밖이지만 그대로 둡니다/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: '닫기' }));
-    expect(screen.queryByText('저장하지 않은 편집 내용이 있습니다')).toBeNull();
+    await act(async () => {
+      fireEvent.click(
+        within(card).getByRole('button', { name: 'EX 시험학생이(수영복) 대상 시험학생일 빼기' }),
+      );
+    });
+    const add = within(card).getByRole('button', { name: 'EX 시험학생이(수영복) 대상 고르기' });
+    expect(add.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(document.activeElement).toBe(add);
+    expect(screen.getByText('대상을 뺐습니다.')).toBeTruthy();
+    // The pale frame stays round the face and the "+" (Fd).
+    expect(add.closest('li')?.className).toContain('is-framed is-pale');
+
+    fireEvent.click(add);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: '보스' }));
+    });
+    expect(button().textContent).toContain('EX 시험학생이(수영복), 대상 보스');
+    expect(document.activeElement).toBe(button());
+    expect(
+      within(card).queryByRole('button', { name: 'EX 시험학생이(수영복) 대상 고르기' }),
+    ).toBeNull();
   });
 
   it('saves, and says so', async () => {
@@ -712,106 +718,11 @@ describe('EditorPage', () => {
     expect(screen.getByText('저장하지 않은 편집 내용이 있습니다')).toBeTruthy();
   });
 
-  it('asks before it deletes', async () => {
-    const server = serveExample(DELETED);
+  it('has no delete: it is at the end of the read screen (direction.md 29.7)', async () => {
+    serveExample();
     await openEditor();
-
-    fireEvent.click(screen.getByRole('button', { name: '이 택틱 삭제' }));
-    let dialog = screen.getByRole('dialog', { name: '택틱 삭제' });
-    fireEvent.click(within(dialog).getByRole('button', { name: '취소' }));
-    expect(server.requests()).not.toContain('DELETE /api/v1/tactics/T1');
-
-    fireEvent.click(screen.getByRole('button', { name: '이 택틱 삭제' }));
-    dialog = screen.getByRole('dialog', { name: '택틱 삭제' });
-    fireEvent.click(within(dialog).getByRole('button', { name: '삭제' }));
-    expect(await screen.findByRole('heading', { level: 1, name: '내 택틱' })).toBeTruthy();
-    expect(server.requests()).toContain('DELETE /api/v1/tactics/T1');
-  });
-
-  it('goes on to my tactics after a delete, with no leave question and no way back', async () => {
-    serveExample(DELETED);
-    const router = createMemoryRouter(routes, {
-      initialEntries: ['/terms', '/tactics/T1/edit'],
-      initialIndex: 1,
-    });
-    render(<App router={router} />);
-    await screen.findByRole('textbox', { name: '택틱 제목' });
-    await act(() => settle());
-
-    // Edits not saved go with the tactic: deleting them is not leaving them.
-    typeTitle('지우기 전 편집');
-    fireEvent.click(screen.getByRole('button', { name: '이 택틱 삭제' }));
-    const dialog = screen.getByRole('dialog', { name: '택틱 삭제' });
-    await act(async () => {
-      fireEvent.click(within(dialog).getByRole('button', { name: '삭제' }));
-      await settle();
-    });
-
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(router.state.location.pathname).toBe('/me/tactics');
-    const notice = screen.getByText('택틱을 삭제했습니다.');
-    expect(notice.getAttribute('role')).toBe('status');
-    expect(document.activeElement).toBe(notice);
-    // The hand over is used up: a reload would not say it again.
-    expect(router.state.location.state).toBeNull();
-    const reload = new Event('beforeunload', { cancelable: true });
-    window.dispatchEvent(reload);
-    expect(reload.defaultPrevented).toBe(false);
-
-    // In place of the editor: back goes to the screen before it, and asks nothing.
-    await act(async () => {
-      await router.navigate(-1);
-      await settle();
-    });
-    expect(router.state.location.pathname).toBe('/terms');
-    expect(screen.queryByRole('dialog')).toBeNull();
-  });
-
-  it('shows the conflict, not a failed read, when deleting after a 409 and 내 편집 내용 남기기', async () => {
-    const server = serveExample({
-      [PUT]: () => rejection(409, { code: 'revisionConflict', currentRevision: 5 }),
-      'DELETE /api/v1/tactics/T1': () => new Response(null, { status: 204 }),
-    });
-    await openEditor();
-
-    typeTitle('새 제목');
-    fireEvent.click(saveButton());
-    fireEvent.click(await screen.findByRole('button', { name: '내 편집 내용 남기기' }));
-
-    fireEvent.click(screen.getByRole('button', { name: '이 택틱 삭제' }));
-    const dialog = screen.getByRole('dialog', { name: '택틱 삭제' });
-    fireEvent.click(within(dialog).getByRole('button', { name: '삭제' }));
-
-    expect(await screen.findByRole('button', { name: '다시 불러오기' })).toBeTruthy();
-    expect(screen.getByText(/먼저 저장해서 삭제하지 않았습니다/)).toBeTruthy();
-    expect(screen.queryByText(/응답을 읽지 못했습니다/)).toBeNull();
-    expect(server.requests()).not.toContain('DELETE /api/v1/tactics/T1');
-    expect((screen.getByRole('textbox', { name: '택틱 제목' }) as HTMLInputElement).value).toBe(
-      '새 제목',
-    );
-  });
-
-  it('moves the focus to 다시 불러오기 when a delete is refused after a 409', async () => {
-    serveExample({
-      [PUT]: () => rejection(409, { code: 'revisionConflict', currentRevision: 5 }),
-    });
-    await openEditor();
-    typeTitle('새 제목');
-    fireEvent.click(saveButton());
-    await screen.findByRole('button', { name: '다시 불러오기' });
-
-    // With the panel still open, and again after "내 편집 내용 남기기" closed it.
-    for (const closeFirst of [false, true]) {
-      if (closeFirst) fireEvent.click(screen.getByRole('button', { name: '내 편집 내용 남기기' }));
-      const remove = screen.getByRole('button', { name: '이 택틱 삭제' });
-      remove.focus();
-      fireEvent.click(remove);
-      const dialog = screen.getByRole('dialog', { name: '택틱 삭제' });
-      fireEvent.click(within(dialog).getByRole('button', { name: '삭제' }));
-      await act(() => settle());
-
-      expect(document.activeElement).toBe(screen.getByRole('button', { name: '다시 불러오기' }));
-    }
+    expect(screen.queryByRole('button', { name: '이 택틱 삭제' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: '택틱 삭제' })).toBeNull();
   });
 
   it('asks before a move by the router leaves edits not saved', async () => {
@@ -1344,6 +1255,7 @@ describe('EditorPage with the automatic draft', () => {
     await openEditor();
     const cover = document.querySelector<HTMLDetailsElement>('details.cover');
     const summary = cover?.querySelector('summary');
+    expect(summary?.className).toBe('fold-summary');
     expect(summary?.closest('[inert]')).toBeNull();
     expect(cover?.querySelector('.cover-grid')?.hasAttribute('inert')).toBe(true);
     expect(screen.getByLabelText('설명').closest('[inert]')).not.toBeNull();
@@ -1620,33 +1532,6 @@ describe('EditorPage with the automatic draft', () => {
     await wait(0);
     expect(store.sent.filter((each) => each.method === 'GET').length).toBeGreaterThan(reads);
     expect(screen.queryByText(/저장을 누르면 다시 확인합니다/)).toBeNull();
-  });
-
-  it('keeps the delete window and says to press again when another write is in the way', async () => {
-    const store = serveStore();
-    await openEditor();
-    holdClock();
-    store.troubles.push('lost');
-    typeTitle('잃은 초안');
-    await wait(2_000);
-    typeTitle('다음');
-    store.readTroubles.push('offline');
-    await wait(10_000);
-    expect(screen.getByText(/서버와 동기화하지 못했습니다/)).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', { name: '이 택틱 삭제' }));
-    const dialog = screen.getByRole('dialog', { name: '택틱 삭제' });
-    store.hold();
-    await act(async () => {
-      fireEvent.click(within(dialog).getByRole('button', { name: '삭제' }));
-    });
-    await wait(0);
-
-    expect(within(dialog).getByRole('alert').textContent).toBe(
-      '다른 저장과 겹쳐 삭제하지 못했습니다. 다시 눌러 주세요.',
-    );
-    expect(store.writes()).not.toContain('delete');
-    expect(store.row.deleted).toBe(false);
   });
 
   it('sends the draft as it asks to leave, and warns when it cannot be kept', async () => {
