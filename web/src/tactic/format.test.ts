@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { clockText, dateText, partyName, startHpText, timingLabel, timingText } from './format';
+import {
+  clockText,
+  dateText,
+  noticeClockText,
+  partyName,
+  startHpText,
+  timingLabel,
+  timingText,
+} from './format';
 
 describe('the timing band', () => {
   it('shows a cost as JavaScript writes the number', () => {
@@ -86,5 +94,28 @@ describe('clockText', () => {
 
   it('writes the day too for another day', () => {
     expect(clockText('2026-11-28T05:05:00Z', now)).toBe('11월 28일 14:05');
+  });
+
+  it('writes the year first for another year, by Korea’s calendar', () => {
+    expect(clockText('2025-12-03T10:33:00Z', now)).toBe('2025년 12월 3일 19:33');
+    // 23:59 on 31 December in Korea is still the year before.
+    const newYear = new Date('2027-01-01T03:00:00Z');
+    expect(clockText('2026-12-31T14:59:00Z', newYear)).toBe('2026년 12월 31일 23:59');
+    expect(clockText('2026-12-31T15:00:00Z', newYear)).toBe('00:00');
+  });
+});
+
+describe('noticeClockText', () => {
+  const now = new Date('2026-12-06T05:00:00Z');
+
+  it('says 오늘 for today and writes the day or the year as clockText does', () => {
+    expect(noticeClockText('2026-12-06T10:33:00Z', now)).toBe('오늘 19:33');
+    expect(noticeClockText('2026-12-03T10:33:00Z', now)).toBe('12월 3일 19:33');
+    expect(noticeClockText('2025-12-03T10:33:00Z', now)).toBe('2025년 12월 3일 19:33');
+  });
+
+  it('does not call a draft of 23:59 the day before, Seoul time, today', () => {
+    expect(noticeClockText('2026-12-05T14:59:00Z', now)).toBe('12월 5일 23:59');
+    expect(noticeClockText('2026-12-05T15:00:00Z', now)).toBe('오늘 00:00');
   });
 });

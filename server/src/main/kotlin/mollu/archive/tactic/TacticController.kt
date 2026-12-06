@@ -1,5 +1,6 @@
 package mollu.archive.tactic
 
+import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import mollu.archive.account.AccountError
@@ -20,6 +21,7 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.method.HandlerMethod
 import java.net.URI
@@ -190,6 +192,56 @@ class TacticController(
         @RequestBody body: SaveDraftRequest,
     ): SaveDraftResponse = service.saveDraft(publicId, viewer(), body)
 
+    @DeleteMapping("/{publicId}/draft")
+    @ApiResponse(
+        responseCode = "200",
+        description =
+            "The draft is gone. The revision is raised when there was a draft; with none, nothing " +
+                "changed and it is the current one.",
+        content = [MediaContent(schema = Schema(implementation = DiscardDraftResponse::class))],
+    )
+    @ApiResponse(
+        responseCode = "400",
+        description =
+            "`code`: `tacticRejected`, with `errors`: `invalidValue` at `/revision` when it is missing " +
+                "or not a whole number of at least 0.",
+        content = [MediaContent(mediaType = PROBLEM_JSON, schema = Schema(implementation = TacticProblem::class))],
+    )
+    @ApiResponse(
+        responseCode = "401",
+        description = "`code`: `unauthenticated`. Not logged in as a member.",
+        content = [MediaContent(mediaType = PROBLEM_JSON, schema = Schema(implementation = ProblemDetail::class))],
+    )
+    @ApiResponse(
+        responseCode = "403",
+        description = "`code`: `notAuthor` (the viewer may read the tactic but did not write it) or `csrf`.",
+        content = [MediaContent(mediaType = PROBLEM_JSON, schema = Schema(implementation = TacticProblem::class))],
+    )
+    @ApiResponse(
+        responseCode = "404",
+        description = "`code`: `tacticNotFound`.",
+        content = [MediaContent(mediaType = PROBLEM_JSON, schema = Schema(implementation = TacticProblem::class))],
+    )
+    @ApiResponse(
+        responseCode = "409",
+        description =
+            "`code`: `revisionConflict`, with `currentRevision` when it is known, also when there is no " +
+                "draft. Read the tactic again.",
+        content = [MediaContent(mediaType = PROBLEM_JSON, schema = Schema(implementation = TacticProblem::class))],
+    )
+    fun discardTacticDraft(
+        @PathVariable publicId: String,
+        // Text, read here: Spring's own conversion would answer a missing or non-number value
+        // without the tactic API's problem. A DELETE carries no body (spec 8).
+        @Parameter(
+            description = "The revision the screen read.",
+            required = true,
+            schema = Schema(type = "integer", format = "int64", minimum = "0"),
+        )
+        @RequestParam(required = false)
+        revision: String?,
+    ): DiscardDraftResponse = service.discardDraft(publicId, viewer(), revisionOf(revision))
+
     @PatchMapping("/{publicId}/visibility")
     @ApiResponse(
         responseCode = "200",
@@ -350,6 +402,14 @@ class TacticController(
             }
         return problem(TacticProblem.of(code, listOf(TacticJsonErrors.errorOf(error.cause))))
     }
+
+    /** The `revision` query parameter: a whole number of at least 0, written in plain digits. */
+    private fun revisionOf(text: String?): Long =
+        text?.takeIf { it.isNotEmpty() && it.all { c -> c in '0'..'9' } }?.toLongOrNull()
+            ?: throw TacticException(
+                TacticProblemCode.TACTIC_REJECTED,
+                listOf(TacticError(TacticReason.INVALID_VALUE, "/revision")),
+            )
 
     private fun problem(body: TacticProblem): ResponseEntity<TacticProblem> =
         ResponseEntity

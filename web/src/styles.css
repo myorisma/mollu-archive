@@ -5888,10 +5888,39 @@ a.primary-button:hover {
   position: absolute;
 }
 
-/* The draft notice: small words, and its way back a link-shaped button. */
+/* The draft notice (direction.md 5.8 "Draft notice"): small Bold words, then its buttons on a row
+   of their own that wraps at 390. The focus comes to it: the scroll stops under the sticky bar. */
 .draft-notice {
   font-size: var(--size-xs);
   line-height: 1.7;
+  scroll-margin-top: 5.5rem;
+}
+
+.draft-text {
+  margin: 0;
+}
+
+.draft-hint {
+  margin: 0;
+  color: var(--ink);
+}
+
+.draft-hint:not(:empty) {
+  margin-top: var(--space-2);
+}
+
+.draft-error {
+  margin: var(--space-2) 0 0;
+  color: var(--error);
+  font-weight: 700;
+}
+
+.draft-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin: var(--space-3) 0 0;
 }
 
 .notice-link {
@@ -5907,6 +5936,30 @@ a.primary-button:hover {
 
 .notice-link[aria-disabled="true"] {
   color: var(--ink-muted);
+  cursor: not-allowed;
+}
+
+.draft-actions .notice-link {
+  min-height: 2.75rem;
+}
+
+.draft-actions .primary-button {
+  font-size: var(--size-sm);
+}
+
+/* Parts that only carry `inert` while the editor is locked: no box of their own. */
+.lock-part,
+.palette-content {
+  display: contents;
+}
+
+/* The locked editor (direction.md 5.8 "Locked editor"): the content keeps its colors; a dashed
+   frame, the standard's "아직 누를 수 없음", runs round it, and nothing inside shows a hover. The
+   frame is an outline, so locking moves nothing; forced colors keep it. */
+.editor-lock.is-locked {
+  border-radius: var(--radius-m);
+  outline: 1.5px dashed var(--line-off);
+  outline-offset: var(--space-2);
   cursor: not-allowed;
 }
 

@@ -97,6 +97,11 @@ data class SaveDraftResponse(
     val draftSavedAt: Instant,
 ) : TacticJsonBody
 
+/** `DELETE /tactics/{publicId}/draft`: the revision after it, raised only when a draft was there. */
+data class DiscardDraftResponse(
+    val revision: Long,
+) : TacticJsonBody
+
 /** `PATCH /tactics/{publicId}/visibility`. No revision: the change neither reads nor raises it. */
 data class ChangeVisibilityRequest(
     val visibility: Visibility,

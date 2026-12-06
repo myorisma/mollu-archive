@@ -1118,8 +1118,9 @@ describe('EditorPage with the automatic draft', () => {
   function serveStore(
     changes: Partial<ReturnType<typeof editResponse>> = {},
     routes: Parameters<typeof editServer>[0] = {},
+    document: TacticDocument = EXAMPLE,
   ) {
-    const base = editResponse(EXAMPLE, changes);
+    const base = editResponse(document, changes);
     const store = tacticStore(base.tactic);
     store.row.draft = base.draft;
     store.row.draftSavedAt = base.draftSavedAt ?? null;
@@ -1194,46 +1195,280 @@ describe('EditorPage with the automatic draft', () => {
     expect(failed.className).toBe('draft-failed');
   });
 
-  it('opens the draft, says so, and goes back to the saved content, kept at once', async () => {
-    const store = serveStore(DRAFTED);
-    await openEditor();
-    const title = () => screen.getByRole('textbox', { name: '택틱 제목' }) as HTMLInputElement;
-    expect(title().value).toBe('초안 제목');
-    expect(lines()[0]).toBe('저장하지 않은 편집 내용이 있습니다');
-    expect(lines()[1]).toMatch(/^임시저장됨 .*14:05$/);
-    expect(screen.getByText(/임시저장본을 열었습니다/).textContent).toMatch(
-      /^임시저장본을 열었습니다\(.*14:05\)\. 저장된 내용과 다릅니다\./,
+  // Spec 6.1 and 14 item 79, direction.md 5.8 "Draft notice" (from 2026-12-06).
+  const titleBox = () => screen.getByRole('textbox', { name: '택틱 제목' }) as HTMLInputElement;
+  const notice = () => document.querySelector<HTMLElement>('.draft-notice');
+  const noticeText = () => notice()?.querySelector('.draft-text')?.textContent;
+  const noticeButtons = () =>
+    [...(notice()?.querySelectorAll('.draft-actions button') ?? [])].map(
+      (each) => each.textContent,
     );
-    expect(store.writes()).toEqual([]);
-
-    fireEvent.click(screen.getByRole('button', { name: '저장된 내용으로 되돌리기' }));
-    const dialog = screen.getByRole('dialog', { name: '저장된 내용으로 되돌릴까요?' });
-    await act(async () => {
-      fireEvent.click(within(dialog).getByRole('button', { name: '되돌리기' }));
-      await settle();
+  const OFFER =
+    /^11월 28일 14:05에 저장하지 않은 편집 내용이 있습니다\. 아래는 저장된 내용입니다\. 이어서 편집할지 버릴지 선택하면 편집할 수 있습니다\.$/;
+  const HINT =
+    '먼저 이어서 편집 또는 버리기를 선택해 주세요. 저장된 내용은 미리보기로 볼 수 있습니다.';
+  /** Lets the answers that are ready reach the screen, whether the clock is held or not. */
+  const flush = () =>
+    act(async () => {
+      for (let turn = 0; turn < 20; turn++) await new Promise((resolve) => setImmediate(resolve));
     });
+  const press = async (name: string) => {
+    fireEvent.click(screen.getByRole('button', { name }));
+    await flush();
+  };
+  async function confirmDiscard() {
+    await press('버리기');
+    const dialog = screen.getByRole('dialog', { name: '임시저장본을 버릴까요?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: '버리기' }));
+    await flush();
+  }
 
-    expect(title().value).toBe('시험 택틱');
-    expect(screen.getByText('저장된 내용으로 되돌렸습니다.')).toBeTruthy();
-    expect(screen.queryByText(/임시저장본을 열었습니다/)).toBeNull();
+  it('opens the saved content with the offer above it, locked, and sends nothing', async () => {
+    const store = serveStore(DRAFTED);
+    const router = await openEditor();
+    expect(titleBox().value).toBe('시험 택틱');
+    expect(noticeText()).toMatch(OFFER);
+    expect(noticeButtons()).toEqual(['이어서 편집', '버리기']);
+    expect(notice()?.tagName).toBe('SECTION');
+    expect(notice()?.getAttribute('role')).toBeNull();
+    expect(screen.getByRole('region', { name: /에 저장하지 않은 편집 내용이 있습니다\.$/ })).toBe(
+      notice(),
+    );
+    // The focus starts on the notice itself, not on a button.
+    expect(document.activeElement).toBe(notice());
     expect(lines()).toEqual([]);
-    // At once, without the 2 seconds.
-    expect(store.writes()).toEqual(['draft 시험 택틱 @3']);
-    expect(document.activeElement).toBe(saveButton());
-  });
 
-  it('opens the saved content when the draft does not read, and keeps the draft until an edit', async () => {
-    const store = serveStore({ draft: { v: 9 } as never, draftSavedAt: DRAFT_AT });
-    await openEditor();
+    // The editing regions are inert; the party tabs, 미리보기 and 공유 are not.
+    expect(titleBox().hasAttribute('inert')).toBe(true);
+    expect(document.querySelector('.palette-content')?.hasAttribute('inert')).toBe(true);
+    expect(document.querySelector('.growth-table')?.hasAttribute('inert')).toBe(true);
+    expect(document.querySelector('.growth-scroll')?.closest('[inert]')).toBeNull();
+    expect(screen.getAllByRole('tab')[0].closest('[inert]')).toBeNull();
+    expect(screen.getByRole('button', { name: '공유' }).closest('[inert]')).toBeNull();
+    expect(isOff(saveButton())).toBe(true);
+    expect(isOff(screen.getByRole('button', { name: '+ 파티 추가' }))).toBe(true);
+    expect(document.querySelector('.editor-lock.is-locked')).not.toBeNull();
 
-    expect(screen.getByText(/임시저장본을 열 수 없어 저장된 내용을 열었습니다/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: '저장된 내용으로 되돌리기' })).toBeNull();
     holdClock();
     await wait(60_000);
     expect(store.writes()).toEqual([]);
-    typeTitle('새 제목');
+    // No leave window: nothing is unsaved.
+    await act(() => router.navigate('/'));
+    expect(screen.queryByRole('dialog', { name: '편집기에서 나갈까요?' })).toBeNull();
+    expect(store.writes()).toEqual([]);
+  });
+
+  it('ignores changes and saves while locked, as a backstop, and shows the hint', async () => {
+    const store = serveStore(DRAFTED);
+    await openEditor();
+    holdClock();
+    typeTitle('잠긴 채 입력');
+    expect(titleBox().value).toBe('시험 택틱');
+    // A press inside the inert content, as jsdom does not stop it.
+    fireEvent.click(screen.getAllByRole('button', { name: /파티 삭제/ })[0]);
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    (document.activeElement as HTMLElement | null)?.blur();
+    fireEvent.click(saveButton());
+    expect(document.activeElement).toBe(notice());
+    expect(notice()?.querySelector('.draft-hint')?.textContent).toBe(HINT);
+    fireEvent.click(screen.getByRole('button', { name: '+ 파티 추가' }));
+    expect(screen.getAllByRole('tab')).toHaveLength(1);
+    await wait(60_000);
+    expect(store.writes()).toEqual([]);
+    expect(lines()).toEqual([]);
+  });
+
+  it('continues the draft with "이어서 편집", sends nothing, then drafts the first edit', async () => {
+    const store = serveStore(DRAFTED);
+    await openEditor();
+    holdClock();
+    await press('이어서 편집');
+
+    expect(titleBox().value).toBe('초안 제목');
+    expect(titleBox().hasAttribute('inert')).toBe(false);
+    expect(document.querySelector('.editor-lock.is-locked')).toBeNull();
+    expect(noticeText()).toBe(
+      '임시저장본(11월 28일 14:05)을 이어서 편집하고 있습니다. 택틱 페이지에는 저장해야 보입니다.',
+    );
+    expect(noticeButtons()).toEqual(['저장된 내용 보기', '버리기']);
+    expect(lines()[0]).toBe('저장하지 않은 편집 내용이 있습니다');
+    expect(lines()[1]).toMatch(/^임시저장됨 .*14:05$/);
+    expect(screen.getByText('임시저장본을 열었습니다.')).toBeTruthy();
+    // Never 저장: a second Enter must not publish the old draft.
+    expect(document.activeElement).toBe(notice());
+    await wait(60_000);
+    expect(store.writes()).toEqual([]);
+
+    typeTitle('초안 고침');
+    expect(noticeButtons()).toEqual(['버리기']);
     await wait(2_000);
-    expect(store.writes()).toEqual(['draft 새 제목 @3']);
+    expect(store.writes()).toEqual(['draft 초안 고침 @3']);
+
+    await act(async () => {
+      fireEvent.click(saveButton());
+      await wait(0);
+    });
+    expect(store.writes()).toEqual(['draft 초안 고침 @3', 'save 초안 고침 @4']);
+    expect(notice()).toBeNull();
+    expect(store.row.draft).toBeNull();
+  });
+
+  it('goes back to the offer with "저장된 내용 보기", before any edit, with no request', async () => {
+    const store = serveStore(DRAFTED);
+    await openEditor();
+    holdClock();
+    await press('이어서 편집');
+    await press('저장된 내용 보기');
+    expect(titleBox().value).toBe('시험 택틱');
+    expect(noticeText()).toMatch(OFFER);
+    expect(document.activeElement).toBe(notice());
+    expect(lines()).toEqual([]);
+    await wait(60_000);
+    expect(store.writes()).toEqual([]);
+  });
+
+  it('asks before "버리기", then empties the draft only once the server has answered', async () => {
+    const store = serveStore(DRAFTED);
+    await openEditor();
+    await press('버리기');
+    const dialog = screen.getByRole('dialog', { name: '임시저장본을 버릴까요?' });
+    expect(dialog.querySelector('.dialog-body')?.textContent).toBe(
+      '저장하지 않은 편집 내용이 사라지고, 되돌릴 수 없습니다. 저장된 내용은 바뀌지 않습니다.',
+    );
+    expect(document.activeElement?.textContent).toBe('취소');
+    fireEvent.click(within(dialog).getByRole('button', { name: '취소' }));
+    expect(store.writes()).toEqual([]);
+    expect(noticeText()).toMatch(OFFER);
+
+    store.hold();
+    await confirmDiscard();
+    // Not optimistic: still the offer, its buttons waiting.
+    expect(noticeText()).toMatch(OFFER);
+    expect(
+      [...(notice()?.querySelectorAll('.draft-actions button') ?? [])].every((each) =>
+        isOff(each as HTMLElement),
+      ),
+    ).toBe(true);
+    store.release();
+    await flush();
+
+    expect(store.writes()).toEqual(['discard @3']);
+    expect(store.row.draft).toBeNull();
+    expect(notice()).toBeNull();
+    expect(screen.getByText('임시저장본을 버렸습니다.')).toBeTruthy();
+    expect(titleBox().hasAttribute('inert')).toBe(false);
+    expect(lines()).toEqual([]);
+    expect(document.activeElement).toBe(saveButton());
+  });
+
+  it('says a failed "버리기" in the notice and changes nothing', async () => {
+    const store = serveStore(DRAFTED);
+    await openEditor();
+    store.troubles.push(500);
+    await confirmDiscard();
+    expect(within(notice() as HTMLElement).getByRole('alert').textContent).toBe(
+      '임시저장본을 버리지 못했습니다. 잠시 뒤 다시 눌러 주세요.',
+    );
+    expect(noticeText()).toMatch(OFFER);
+    expect(titleBox().hasAttribute('inert')).toBe(true);
+    expect(store.row.draft).toEqual(DRAFTED.draft);
+  });
+
+  it('reads the tactic again when another place wrote it while locked, with no conflict panel', async () => {
+    const store = serveStore(DRAFTED);
+    await openEditor();
+    store.row.revision = 7;
+    store.row.draft = draftOf({ ...editResponse(EXAMPLE).tactic, title: '다른 기기 초안' });
+    await confirmDiscard();
+    await flush();
+
+    expect(
+      screen.getByText(/다른 곳에서 이 택틱이 바뀌어 임시저장본을 버리지 않았습니다\./),
+    ).toBeTruthy();
+    expect(screen.queryByText('다른 곳에서 먼저 저장했습니다.')).toBeNull();
+    expect(noticeText()).toMatch(/에 저장하지 않은 편집 내용이 있습니다\./);
+    expect(document.activeElement).toBe(notice());
+    await press('이어서 편집');
+    expect(titleBox().value).toBe('다른 기기 초안');
+  });
+
+  it('offers only "다시 불러오기" when that read fails', async () => {
+    const store = serveStore(DRAFTED);
+    await openEditor();
+    store.row.revision = 7;
+    // The check after the 409 reads the tactic; the read that would show it fails.
+    store.readTroubles.push('ok', 500);
+    await confirmDiscard();
+    await flush();
+    expect(noticeButtons()).toEqual(['다시 불러오기']);
+    expect(screen.queryByText('내 편집 내용 남기기')).toBeNull();
+
+    await press('다시 불러오기');
+    await flush();
+    expect(noticeButtons()).toEqual(['이어서 편집', '버리기']);
+  });
+
+  it('says an unreadable draft, locks, keeps it, and lets 버리기 unlock', async () => {
+    const store = serveStore({ draft: { v: 9 } as never, draftSavedAt: DRAFT_AT });
+    await openEditor();
+    expect(noticeText()).toBe(
+      '임시저장본(11월 28일 14:05)을 열 수 없습니다. 아래는 저장된 내용입니다. 새로 고쳐도 열리지 않으면 임시저장본을 버려야 편집할 수 있습니다.',
+    );
+    expect(noticeButtons()).toEqual(['버리기']);
+    expect(document.activeElement).toBe(notice());
+    fireEvent.click(saveButton());
+    expect(notice()?.querySelector('.draft-hint')?.textContent).toBe(
+      '임시저장본을 버려야 편집할 수 있습니다. 저장된 내용은 미리보기로 볼 수 있습니다.',
+    );
+    holdClock();
+    typeTitle('새 제목');
+    await wait(60_000);
+    expect(store.writes()).toEqual([]);
+    expect(store.row.draft).toEqual({ v: 9 });
+
+    vi.useRealTimers();
+    await confirmDiscard();
+    expect(store.writes()).toEqual(['discard @3']);
+    expect(titleBox().hasAttribute('inert')).toBe(false);
+  });
+
+  it('opens a draft over an empty saved 편성 directly, unlocked, and says so', async () => {
+    const store = serveStore(DRAFTED, {}, EMPTY_DOCUMENT);
+    await openEditor();
+    expect(titleBox().value).toBe('초안 제목');
+    expect(titleBox().hasAttribute('inert')).toBe(false);
+    expect(noticeText()).toBe(
+      '임시저장본(11월 28일 14:05)을 이어서 편집하고 있습니다. 저장된 편성은 아직 비어 있습니다. 택틱 페이지에는 저장해야 보입니다.',
+    );
+    expect(noticeButtons()).toEqual(['버리기']);
+    holdClock();
+    await wait(60_000);
+    expect(store.writes()).toEqual([]);
+
+    await press('버리기');
+    const dialog = screen.getByRole('dialog', { name: '임시저장본을 버릴까요?' });
+    expect(dialog.querySelector('.dialog-body')?.textContent).toBe(
+      '저장된 편성은 비어 있습니다. 버리면 저장하지 않은 편집 내용이 모두 사라지고, 되돌릴 수 없습니다.',
+    );
+  });
+
+  it('asks to leave only after "이어서 편집", with the time of the draft', async () => {
+    serveStore(DRAFTED);
+    const router = await openEditor();
+    await press('이어서 편집');
+    await act(() => router.navigate('/'));
+
+    const dialog = screen.getByRole('dialog', { name: '편집기에서 나갈까요?' });
+    expect(dialog.querySelector('.dialog-body')?.textContent).toMatch(
+      /^저장하지 않은 편집 내용이 있습니다\. 임시저장본\(.*14:05\)은 남아, 다음에 열면 이어서 편집할 수 있습니다\. 택틱 페이지에는 저장해야 보입니다\.$/,
+    );
+    const buttons = within(dialog).getAllByRole('button');
+    expect(buttons.map((each) => [each.textContent, each.className])).toEqual([
+      ['계속 편집', 'tool-button dialog-cancel'],
+      ['나가기', 'primary-button'],
+    ]);
+    expect(document.activeElement).toBe(buttons[0]);
   });
 
   it('shows someone else’s write without taking the focus from the person typing', async () => {
@@ -1301,23 +1536,6 @@ describe('EditorPage with the automatic draft', () => {
     );
     expect(store.writes()).not.toContain('delete');
     expect(store.row.deleted).toBe(false);
-  });
-
-  it('asks to leave with the time of the draft that holds the edits', async () => {
-    serveStore(DRAFTED);
-    const router = await openEditor();
-    await act(() => router.navigate('/'));
-
-    const dialog = screen.getByRole('dialog', { name: '편집기에서 나갈까요?' });
-    expect(dialog.querySelector('.dialog-body')?.textContent).toMatch(
-      /^저장하지 않은 편집 내용이 있습니다\. 임시저장본\(.*14:05\)은 남아, 다음에 열면 이어서 편집할 수 있습니다\. 택틱 페이지에는 저장해야 보입니다\.$/,
-    );
-    const buttons = within(dialog).getAllByRole('button');
-    expect(buttons.map((each) => [each.textContent, each.className])).toEqual([
-      ['계속 편집', 'tool-button dialog-cancel'],
-      ['나가기', 'primary-button'],
-    ]);
-    expect(document.activeElement).toBe(buttons[0]);
   });
 
   it('sends the draft as it asks to leave, and warns when it cannot be kept', async () => {

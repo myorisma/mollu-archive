@@ -10,7 +10,8 @@ type Answer = (request: Sent) => Response | Promise<Response>;
 
 /**
  * Stands in for `fetch`: answers the routes given as `METHOD /path` (with the query), and records
- * every request in order. A request without a route fails, as a network error would.
+ * every request in order. A route that ends in `?*` answers that path with any query. A request
+ * without a route fails, as a network error would.
  */
 export function fakeServer(routes: Record<string, Answer>) {
   const sent: Sent[] = [];
@@ -20,7 +21,7 @@ export function fakeServer(routes: Record<string, Answer>) {
     const body = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
     const request: Sent = { method, url, headers: new Headers(init?.headers), body };
     sent.push(request);
-    const answer = routes[`${method} ${url}`];
+    const answer = routes[`${method} ${url}`] ?? routes[`${method} ${url.split('?')[0]}?*`];
     if (!answer) throw new TypeError(`Unexpected request: ${method} ${url}`);
     return answer(request);
   });

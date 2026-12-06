@@ -21,7 +21,8 @@ export type Trouble =
 /**
  * A server that keeps one tactic as the real one does (spec 6.5): a draft or a save goes over the
  * revision it names and raises it by one, a save empties the draft and stores an empty title as
- * "{boss name} 택틱", and another revision is 409.
+ * "{boss name} 택틱", and another revision is 409. A discard (spec 8, from 2026-12-06) empties the
+ * draft and raises the revision, or, with no draft, changes nothing; another revision is 409 too.
  */
 export function tacticStore(tactic: TacticContent, path = '/api/v1/tactics/T1') {
   const row = {
@@ -36,8 +37,8 @@ export function tacticStore(tactic: TacticContent, path = '/api/v1/tactics/T1') 
   /** Answers held back: [release] lets them go. */
   const held: (() => void)[] = [];
   let holding = false;
-  /** What the next reads of the tactic to edit answer instead of the row. */
-  const readTroubles: (number | 'offline')[] = [];
+  /** What the next reads of the tactic to edit answer instead of the row ('ok': the row). */
+  const readTroubles: (number | 'offline' | 'ok')[] = [];
 
   const problem = (status: number, code: string, errors?: object[]) =>
     new Response(JSON.stringify({ status, code, errors }), {
@@ -73,7 +74,7 @@ export function tacticStore(tactic: TacticContent, path = '/api/v1/tactics/T1') 
     [`GET ${path}/edit`]: () => {
       const trouble = readTroubles.shift();
       if (trouble === 'offline') throw new TypeError('Failed to fetch');
-      if (trouble !== undefined) return new Response('', { status: trouble });
+      if (trouble !== undefined && trouble !== 'ok') return new Response('', { status: trouble });
       return Response.json(edit());
     },
     [`PUT ${path}/draft`]: (request: Sent) => {
@@ -97,6 +98,17 @@ export function tacticStore(tactic: TacticContent, path = '/api/v1/tactics/T1') 
         return Response.json({ revision: row.revision, updatedAt: STORED_AT, title });
       });
     },
+    [`DELETE ${path}/draft?*`]: (request: Sent) => {
+      const revision = Number(new URL(request.url, 'http://test').searchParams.get('revision'));
+      return write(revision, () => {
+        if (row.draft !== null) {
+          row.draft = null;
+          row.draftSavedAt = null;
+          row.revision += 1;
+        }
+        return Response.json({ revision: row.revision });
+      });
+    },
     [`DELETE ${path}`]: () =>
       write(null, () => {
         row.deleted = true;
@@ -110,12 +122,18 @@ export function tacticStore(tactic: TacticContent, path = '/api/v1/tactics/T1') 
     troubles,
     readTroubles,
     sent: server.sent,
-    /** The writes sent so far: "draft", "save" or "delete" with the title and the revision. */
+    /**
+     * The writes sent so far: "draft" or "save" with the title and the revision, "discard" with the
+     * revision, or "delete".
+     */
     writes: () =>
       server.sent
         .filter((each) => each.method !== 'GET')
         .map((each) => {
-          if (each.method === 'DELETE') return 'delete';
+          if (each.method === 'DELETE') {
+            const discard = /\/draft\?revision=(\d+)$/.exec(each.url);
+            return discard ? `discard @${discard[1]}` : 'delete';
+          }
           const body = each.body as {
             revision: number;
             draft?: { tactic: TacticContent };

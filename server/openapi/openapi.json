@@ -1328,6 +1328,90 @@
       }
     },
     "/api/v1/tactics/{publicId}/draft" : {
+      "delete" : {
+        "operationId" : "discardTacticDraft",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "publicId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "The revision the screen read.",
+          "in" : "query",
+          "name" : "revision",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DiscardDraftResponse"
+                }
+              }
+            },
+            "description" : "The draft is gone. The revision is raised when there was a draft; with none, nothing changed and it is the current one."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TacticProblem"
+                }
+              }
+            },
+            "description" : "`code`: `tacticRejected`, with `errors`: `invalidValue` at `/revision` when it is missing or not a whole number of at least 0."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`. Not logged in as a member."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TacticProblem"
+                }
+              }
+            },
+            "description" : "`code`: `notAuthor` (the viewer may read the tactic but did not write it) or `csrf`."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TacticProblem"
+                }
+              }
+            },
+            "description" : "`code`: `tacticNotFound`."
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TacticProblem"
+                }
+              }
+            },
+            "description" : "`code`: `revisionConflict`, with `currentRevision` when it is known, also when there is no draft. Read the tactic again."
+          }
+        },
+        "tags" : [ "tactic-controller" ]
+      },
       "put" : {
         "operationId" : "saveTacticDraft",
         "parameters" : [ {
@@ -2084,6 +2168,16 @@
           }
         },
         "required" : [ "kind", "label" ]
+      },
+      "DiscardDraftResponse" : {
+        "type" : "object",
+        "properties" : {
+          "revision" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "revision" ]
       },
       "DividerStep" : {
         "type" : "object",
