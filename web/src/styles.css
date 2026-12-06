@@ -1113,7 +1113,7 @@ input {
   box-sizing: border-box;
   height: var(--fc-h);
   overflow: hidden;
-  border: 1.5px solid #ffffff;
+  border: var(--fc-rim) solid #ffffff;
   border-radius: var(--radius-m);
   background: var(--fc-band);
   box-shadow:
@@ -1124,6 +1124,18 @@ input {
   forced-color-adjust: none;
 }
 
+/* The card's parts are shares of the box inside its rim (the card is --fc-w by --fc-h, and so is
+   the layer over it): --fc-cw is a hundredth of that box's width, --fc-ch of its height. A part
+   writes calc(n * var(--fc-cw)), which is n cqw here: the box as drawn, whatever the screen does
+   to the rim's width. The board cards' party 1 preview (.mine-party) writes them out from the
+   card's size instead (below). */
+.fcard-card,
+.fcard-over {
+  --fc-rim: 1.5px;
+  --fc-cw: 1cqw;
+  --fc-ch: 1cqh;
+}
+
 /* The portrait window: round at the bottom left, square at the bottom right where the role box
    sits; the frame's color shows under it as the band, about 10% of the card. Its ground is the
    game's one pale sky plate with sky triangles, the same for every attack type and in both themes
@@ -1131,9 +1143,10 @@ input {
    ground picture replaces it below. */
 .fcard-win {
   position: absolute;
-  inset: 1.7cqw 1.7cqw calc(10% - 0.6px);
+  inset: calc(1.7 * var(--fc-cw)) calc(1.7 * var(--fc-cw)) calc(10% - 0.6px);
   overflow: hidden;
-  border-radius: 7.6cqw 6.8cqw 0.85cqw 10.2cqw;
+  border-radius: calc(7.6 * var(--fc-cw)) calc(6.8 * var(--fc-cw)) calc(0.85 * var(--fc-cw))
+    calc(10.2 * var(--fc-cw));
   background:
     linear-gradient(to bottom, transparent 45%, #f7fcfe 88%),
     conic-gradient(from 150deg at 26% -2%, rgb(140 220 250 / 0.75) 0 60deg, transparent 0),
@@ -1164,7 +1177,7 @@ input {
   left: 50%;
   width: auto;
   max-width: none;
-  height: 100cqh;
+  height: calc(100 * var(--fc-ch));
   transform: translateX(-50%) skewX(10deg);
 }
 
@@ -1188,8 +1201,8 @@ input {
   position: absolute;
   bottom: 1px;
   left: 1px;
-  width: 27cqw;
-  height: 28cqh;
+  width: calc(27 * var(--fc-cw));
+  height: calc(28 * var(--fc-ch));
   transform: skewX(10deg);
 }
 
@@ -1247,14 +1260,14 @@ input {
   background: linear-gradient(var(--digit), color-mix(in srgb, var(--digit) 70%, #000000));
   background-clip: text;
   color: transparent;
-  font-size: 16.8cqh;
+  font-size: calc(16.8 * var(--fc-ch));
   font-weight: 700;
   line-height: 1;
   transform: translate(-50%, -50%);
-  filter: drop-shadow(max(0.27cqh, 0.6px) 0 0 #ffffff)
-    drop-shadow(calc(-1 * max(0.27cqh, 0.6px)) 0 0 #ffffff)
-    drop-shadow(0 max(0.27cqh, 0.6px) 0 #ffffff)
-    drop-shadow(0 calc(-1 * max(0.27cqh, 0.6px)) 0 #ffffff);
+  filter: drop-shadow(max(0.27 * var(--fc-ch), 0.6px) 0 0 #ffffff)
+    drop-shadow(calc(-1 * max(0.27 * var(--fc-ch), 0.6px)) 0 0 #ffffff)
+    drop-shadow(0 max(0.27 * var(--fc-ch), 0.6px) 0 #ffffff)
+    drop-shadow(0 calc(-1 * max(0.27 * var(--fc-ch), 0.6px)) 0 #ffffff);
 }
 
 .fcard-star.is-weapon .fcard-digit {
@@ -1268,8 +1281,8 @@ input {
   bottom: 0;
   display: grid;
   place-items: center;
-  width: 25.6cqw;
-  height: 24.3cqh;
+  width: calc(25.6 * var(--fc-cw));
+  height: calc(24.3 * var(--fc-ch));
   border-top-left-radius: 32%;
   background: #ffffff;
   color: #2d4664;
@@ -1284,7 +1297,7 @@ input {
   position: absolute;
   inset: 0;
   box-sizing: border-box;
-  border: 1.5px solid transparent;
+  border: var(--fc-rim) solid transparent;
   pointer-events: none;
   transform: skewX(-10deg);
   container-type: size;
@@ -1295,13 +1308,13 @@ input {
    little above the card top (direction.md 27 "Hanging 조력자 badge"). */
 .fcard-assist {
   position: absolute;
-  top: -1.9cqh;
-  right: 11cqw;
+  top: calc(-1.9 * var(--fc-ch));
+  right: calc(11 * var(--fc-cw));
   display: grid;
   place-items: center;
   box-sizing: border-box;
-  width: 20.4cqw;
-  height: 27.9cqh;
+  width: calc(20.4 * var(--fc-cw));
+  height: calc(27.9 * var(--fc-ch));
   border: 1.5px solid #e6f4ff;
   border-radius: var(--radius-s);
   background: linear-gradient(#5db4f6, #2a7ad6);
@@ -1318,12 +1331,12 @@ input {
    its own colors in forced colors (forced-color-adjust: none on .fcard-card and .fcard-over), so the
    pictures do too. */
 
-/* The star: the gold or sky sprite, upright, 24.8cqw by 25.5cqh at the bottom left, and never under
-   21.2px by 20px, so its digit stays about 10px high on a phone (direction.md 29.3). The CSS star's
-   two layers step aside. */
+/* The star: the gold or sky sprite, upright, 24.8% by 25.5% of the card at the bottom left, and
+   never under 21.2px by 20px, so its digit stays about 10px high on a phone (direction.md 29.3).
+   The CSS star's two layers step aside. */
 .fcard-stars.has-sprite {
-  width: max(24.8cqw, 21.2px);
-  height: max(25.5cqh, 20px);
+  width: max(24.8 * var(--fc-cw), 21.2px);
+  height: max(25.5 * var(--fc-ch), 20px);
 }
 
 .fcard-star.is-sprite {
@@ -1355,10 +1368,10 @@ input {
   height: 50%;
   aspect-ratio: 4 / 5;
   transform: translate(-50%, -50%);
-  filter: drop-shadow(max(0.27cqh, 0.6px) 0 0 #ffffff)
-    drop-shadow(calc(-1 * max(0.27cqh, 0.6px)) 0 0 #ffffff)
-    drop-shadow(0 max(0.27cqh, 0.6px) 0 #ffffff)
-    drop-shadow(0 calc(-1 * max(0.27cqh, 0.6px)) 0 #ffffff);
+  filter: drop-shadow(max(0.27 * var(--fc-ch), 0.6px) 0 0 #ffffff)
+    drop-shadow(calc(-1 * max(0.27 * var(--fc-ch), 0.6px)) 0 0 #ffffff)
+    drop-shadow(0 max(0.27 * var(--fc-ch), 0.6px) 0 #ffffff)
+    drop-shadow(0 calc(-1 * max(0.27 * var(--fc-ch), 0.6px)) 0 #ffffff);
 }
 
 .fcard-star.is-weapon .fcard-digit-img {
@@ -1412,18 +1425,24 @@ input {
 /* A small card of the selected skill row has a thinner rim. Its width is given: a size container
    has none of its own. */
 .fcard-mini .fcard-card {
+  --fc-rim: 1px;
+
   width: var(--fc-w);
-  border-width: 1px;
 }
 
-/* Picked for the start skills: the glow outside the same card, yellow for 1 to 3, sky for 4, 5. */
+/* Picked for the start skills: the glow outside the same card, yellow for 1 to 3, sky for 4, 5,
+   on a wider rim. */
 .fcard.is-hand .fcard-card {
-  border: 3px solid #ffd83d;
+  --fc-rim: 3px;
+
+  border-color: #ffd83d;
   box-shadow: 0 0 9px rgb(255 170 60 / 0.8);
 }
 
 .fcard.is-next .fcard-card {
-  border: 3px solid #4fd0ff;
+  --fc-rim: 3px;
+
+  border-color: #4fd0ff;
   box-shadow: 0 0 9px rgb(40 170 255 / 0.8);
 }
 
@@ -9341,6 +9360,15 @@ li[data-dnd-dragging] > .drag-handle {
 .mine-party .fcard {
   --fc-w: 5.9rem;
   --fc-h: 5.5rem;
+}
+
+/* Under the zoom WebKit scales container query units twice, which shrank every part of the card,
+   the face to a small square at the top. So here the card's hundredths are written out from its
+   own size and rim, which the zoom scales once. */
+.mine-party .fcard-card,
+.mine-party .fcard-over {
+  --fc-cw: calc((var(--fc-w) - 2 * var(--fc-rim)) / 100);
+  --fc-ch: calc((var(--fc-h) - 2 * var(--fc-rim)) / 100);
 }
 
 .party-none {

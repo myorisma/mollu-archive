@@ -4,6 +4,7 @@ import { csrfToken, MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from 
 import {
   createTactic,
   expectFits,
+  expectPreviewFacesFill,
   findStudent,
   pickerSearch,
   SMALL_DOCUMENT,
@@ -335,6 +336,22 @@ test('the list filters and sorts by keyboard, the conditions in the address', as
   await expect(page.getByRole('combobox', { name: '난이도' })).toHaveValue('hardcore');
   await expect(page.getByRole('radio', { name: '좋아요순' })).toBeChecked();
   await expectTitles(page, [SECOND]);
+});
+
+// The list card's party 1 preview is the full card at 45% (40% on a phone): each face fills its
+// card's height in every engine, on a wide screen and a phone.
+test("the list card's party 1 preview draws each face as tall as its card", async ({
+  page,
+  context,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const id = await createTactic(context, page, FIRST_FIELDS);
+  await send(context, page, 'PATCH', `/api/v1/tactics/${id}/visibility`, { visibility: 'public' });
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/tactics');
+    await expectPreviewFacesFill(page, `list ${width}`);
+  }
 });
 
 // In forced colors the 상세 조건 chevron takes the button's system text color, on a dark system

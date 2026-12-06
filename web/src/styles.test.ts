@@ -328,7 +328,7 @@ describe('the type', () => {
     ).toEqual([
       '.ex-tag-badge: 10px',
       '.pal-tile > .ex-tag-badge: 9px',
-      '.fcard-digit: 16.8cqh',
+      '.fcard-digit: calc(16.8 * var(--fc-ch))',
       // The My tactics card's display words, the game's difficulty card at size 작게 2 (direction.md
       // 5.8 "내 택틱"): the faint boss name, the boss and the difficulty, the party count's number,
       // and on a phone both words and line 3.
@@ -473,10 +473,14 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
     expect(card.get('--fc-w')).toBe('5.9rem');
     expect(card.get('--fc-h')).toBe('5.5rem');
     const digit = onlyRule('.fcard-digit');
-    expect(digit.get('font-size')).toBe('16.8cqh');
+    expect(digit.get('font-size')).toBe('calc(16.8 * var(--fc-ch))');
     const win = onlyRule('.fcard-win');
-    expect(win.get('border-radius')).toBe('7.6cqw 6.8cqw 0.85cqw 10.2cqw');
-    expect(win.get('inset')).toBe('1.7cqw 1.7cqw calc(10% - 0.6px)');
+    expect(win.get('border-radius')).toBe(
+      'calc(7.6 * var(--fc-cw)) calc(6.8 * var(--fc-cw)) calc(0.85 * var(--fc-cw)) calc(10.2 * var(--fc-cw))',
+    );
+    expect(win.get('inset')).toBe(
+      'calc(1.7 * var(--fc-cw)) calc(1.7 * var(--fc-cw)) calc(10% - 0.6px)',
+    );
     // A phone never makes it bigger than that; the small cards keep their size.
     expect(
       onlyRule('.fgroup, .fcard, .fcard-empty', ['@media (width < 48rem)']).get('--fc-w'),
@@ -517,14 +521,14 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
 
   it('places the star digit like the game and keeps the star 20px high (direction.md 29.3)', () => {
     const stars = onlyRule('.fcard-stars.has-sprite');
-    expect(stars.get('width')).toBe('max(24.8cqw, 21.2px)');
-    expect(stars.get('height')).toBe('max(25.5cqh, 20px)');
+    expect(stars.get('width')).toBe('max(24.8 * var(--fc-cw), 21.2px)');
+    expect(stars.get('height')).toBe('max(25.5 * var(--fc-ch), 20px)');
     expect(onlyRule('.fcard-star.is-sprite').get('place-items')).toBe('start');
     const rim = [
-      'drop-shadow(max(0.27cqh, 0.6px) 0 0 #ffffff)',
-      'drop-shadow(calc(-1 * max(0.27cqh, 0.6px)) 0 0 #ffffff)',
-      'drop-shadow(0 max(0.27cqh, 0.6px) 0 #ffffff)',
-      'drop-shadow(0 calc(-1 * max(0.27cqh, 0.6px)) 0 #ffffff)',
+      'drop-shadow(max(0.27 * var(--fc-ch), 0.6px) 0 0 #ffffff)',
+      'drop-shadow(calc(-1 * max(0.27 * var(--fc-ch), 0.6px)) 0 0 #ffffff)',
+      'drop-shadow(0 max(0.27 * var(--fc-ch), 0.6px) 0 #ffffff)',
+      'drop-shadow(0 calc(-1 * max(0.27 * var(--fc-ch), 0.6px)) 0 #ffffff)',
     ].join(' ');
     // The picture digit and its text stand-in share the place and the edge.
     for (const selector of ['.fcard-digit-img', '.fcard-digit']) {
@@ -540,15 +544,41 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
   it('hangs the assist badge a little above the card top, on a layer that is not clipped', () => {
     const badge = onlyRule('.fcard-assist');
     expect(['width', 'height', 'right', 'top'].map((name) => badge.get(name))).toEqual([
-      '20.4cqw',
-      '27.9cqh',
-      '11cqw',
-      '-1.9cqh',
+      'calc(20.4 * var(--fc-cw))',
+      'calc(27.9 * var(--fc-ch))',
+      'calc(11 * var(--fc-cw))',
+      'calc(-1.9 * var(--fc-ch))',
     ]);
     const over = onlyRule('.fcard-over');
     expect(over.get('overflow')).toBeUndefined();
-    expect(over.get('container-type')).toBe('size');
     expect(over.get('pointer-events')).toBe('none');
+  });
+
+  it("measures the card's parts in its hundredths, written out under the preview's zoom", () => {
+    // Every share of the card goes through --fc-cw and --fc-ch: no container query unit is
+    // written anywhere else.
+    const units = RULES.flatMap((rule) =>
+      [...rule.declarations]
+        .filter(([, value]) => /\dcq(w|h|i|b|min|max)\b/.test(value))
+        .map(([name, value]) => `${rule.selector} ${name}: ${value}`),
+    );
+    expect(units).toEqual([
+      '.fcard-card, .fcard-over --fc-cw: 1cqw',
+      '.fcard-card, .fcard-over --fc-ch: 1cqh',
+    ]);
+    expect(onlyRule('.fcard-card').get('container-type')).toBe('size');
+    expect(onlyRule('.fcard-over').get('container-type')).toBe('size');
+    expect(onlyRule('.fcard-card, .fcard-over').get('--fc-rim')).toBe('1.5px');
+    // WebKit scales container query units twice under zoom: the zoomed preview writes the
+    // hundredths of the box inside the rim out from the card's own size.
+    const preview = onlyRule('.mine-party .fcard-card, .mine-party .fcard-over');
+    expect(preview.get('--fc-cw')).toBe('calc((var(--fc-w) - 2 * var(--fc-rim)) / 100)');
+    expect(preview.get('--fc-ch')).toBe('calc((var(--fc-h) - 2 * var(--fc-rim)) / 100)');
+    expect(onlyRule('.fcard-card').get('border')).toBe('var(--fc-rim) solid #ffffff');
+    expect(onlyRule('.fcard-over').get('border')).toBe('var(--fc-rim) solid transparent');
+    expect(onlyRule('.fcard-mini .fcard-card').get('--fc-rim')).toBe('1px');
+    expect(onlyRule('.fcard.is-hand .fcard-card').get('--fc-rim')).toBe('3px');
+    expect(onlyRule('.fcard.is-next .fcard-card').get('--fc-rim')).toBe('3px');
   });
 });
 
