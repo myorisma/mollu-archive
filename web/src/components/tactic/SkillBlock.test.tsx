@@ -1,7 +1,9 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Block } from '../../api';
-import { NAMES } from '../../testing/tacticFixtures';
+import { COPIER_STUDENT_ID } from '../../tactic/copy';
+import { TacticNames } from '../../tactic/names';
+import { EX_TAGS, GIMMICKS, NAMES, STUDENTS } from '../../testing/tacticFixtures';
 import { SkillBlock } from './SkillBlock';
 
 afterEach(cleanup);
@@ -137,5 +139,103 @@ describe('SkillBlock', () => {
 
     (container.querySelector('.face-tile') as HTMLElement).click();
     expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  // direction.md 29.5: 리오's face as the copy mark, the two sheets without it.
+  it('marks a copy with 리오’s face, hidden, and falls back to the two sheets', () => {
+    const withRio = new TacticNames(
+      [
+        ...STUDENTS,
+        {
+          id: COPIER_STUDENT_ID,
+          name: '리오',
+          tacticRole: 'supporter',
+          imageUrl: '/images/students/20041.webp',
+          attackType: null,
+        },
+      ],
+      GIMMICKS,
+      EX_TAGS,
+    );
+    const { container } = render(
+      <ul>
+        <SkillBlock block={{ type: 'copy', id: 'r1', studentId: 10001 }} names={withRio} />
+      </ul>,
+    );
+    const mark = container.querySelector('.skill-symbol') as HTMLElement;
+    expect(mark.className).toBe('skill-symbol is-copy is-copier');
+    expect(mark.getAttribute('aria-hidden')).toBe('true');
+    expect(mark.parentElement?.classList.contains('face-tile')).toBe(true);
+    const image = mark.querySelector('img') as HTMLImageElement;
+    expect(image.getAttribute('src')).toBe('/images/students/20041.webp');
+    expect(image.getAttribute('alt')).toBe('');
+
+    // A picture that fails, or none (리오 not in the names): the two sheets.
+    fireEvent.error(image);
+    expect(container.querySelector('.skill-symbol')?.className).toBe('skill-symbol is-copy');
+    cleanup();
+    const { container: without } = draw({ type: 'copy', id: 'r2', studentId: 10001 });
+    expect(without.querySelector('.skill-symbol')?.className).toBe('skill-symbol is-copy');
+  });
+
+  // direction.md 29.5, 29.6: a target makes one framed plate; in the card being edited a block
+  // without one keeps a pale plate and the editor's +.
+  it('frames a block with a target, and a target-less one only with the editor’s "+"', () => {
+    const { container } = draw({
+      type: 'ex',
+      id: 'p1',
+      studentId: 10001,
+      target: { kind: 'boss' },
+    });
+    expect(container.querySelector('li')?.className).toBe('block block-ex is-framed');
+    cleanup();
+    const plus = <button type="button">+</button>;
+    const { container: open } = render(
+      <ul>
+        <SkillBlock
+          block={{ type: 'ex', id: 'p2', studentId: 10001 }}
+          names={NAMES}
+          press={{
+            pressed: false,
+            onPress: () => {},
+            focusKey: 'p2',
+            addTarget: plus,
+            tools: <i />,
+          }}
+        />
+      </ul>,
+    );
+    expect(open.querySelector('li')?.className).toBe('block block-ex is-framed is-pale has-tools');
+    expect(open.querySelector('.block-target.is-empty button')?.textContent).toBe('+');
+    // The "+" is beside the block's button, never inside it.
+    expect(open.querySelector('.block-press button')).toBeNull();
+  });
+
+  // The drawn target lies beside the block's button and above its cover: a click on it chooses the
+  // block, the 보스 chip as much as a face.
+  it('chooses the block on a click of its 보스 chip', () => {
+    const onPress = vi.fn();
+    const { container } = draw(
+      { type: 'ex', id: 'p3', studentId: 10001, target: { kind: 'boss' } },
+      onPress,
+    );
+
+    (container.querySelector('.target-name.is-boss') as HTMLElement).click();
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  // The drag copy of a target-less block in the card being edited keeps its pale plate, with the
+  // "+" drawn for the eye only.
+  it('draws the pale plate and a hidden "+" for a lifted target-less block', () => {
+    const { container } = render(
+      <ul>
+        <SkillBlock block={{ type: 'ex', id: 'p4', studentId: 10001 }} names={NAMES} editing />
+      </ul>,
+    );
+    expect(container.querySelector('li')?.className).toBe('block block-ex is-framed is-pale');
+    const plus = container.querySelector('.block-target.is-empty .target-add') as HTMLElement;
+    expect(plus.tagName).toBe('SPAN');
+    expect(plus.getAttribute('aria-hidden')).toBe('true');
+    expect(container.querySelector('button')).toBeNull();
   });
 });

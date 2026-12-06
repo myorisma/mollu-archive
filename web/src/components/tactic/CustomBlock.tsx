@@ -23,6 +23,7 @@ export function CustomBlock({
         <span className="visually-hidden">직접 입력, </span>
         <span className="block-name is-written">{block.label}</span>
       </BlockContent>
+      {press?.tools}
       {drag?.extra}
     </li>
   );

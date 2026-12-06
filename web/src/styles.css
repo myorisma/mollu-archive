@@ -728,6 +728,50 @@ input {
 }
 
 /*
+ * A copy's mark is 리오's face, the copier (direction.md 29.5): a rounded square on the face
+ * ground with the same 1.5px --line-strong edge and 1.5px --paper ring, 20px on a block's 44px
+ * face (4px past the corner) and 18px on the palette's 32px face, so the copied student stays
+ * readable. Without the picture the two sheets stay (.is-copy alone).
+ */
+.skill-symbol.is-copier {
+  width: 20px;
+  height: 20px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--face-ground);
+}
+
+.skill-symbol.is-copier::before {
+  display: none;
+}
+
+.skill-symbol.is-copier > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.face-tile > .skill-symbol.is-copier {
+  top: calc(100% - 16px);
+  left: calc(100% - 16px);
+}
+
+.pal-tile > .skill-symbol.is-copier {
+  top: calc(100% - 14px);
+  left: calc(100% - 14px);
+}
+
+/* In the palette the mark is 18px, on the face or, when the student has no face picture, after
+   the name. */
+.pal-tile > .skill-symbol.is-copier,
+.pal-skill > .skill-symbol.is-copier {
+  width: 18px;
+  height: 18px;
+  border-radius: 4.5px;
+}
+
+/*
  * An EX step tag's badge (direction.md 4.2 "EX 단계 태그 표시"): 16px high, 4px round, a 1.5px
  * --line-strong edge and a 1.5px --paper ring outside it, 3px in at the sides, the mark's letters
  * in 10px --ink at -0.05em. 10px is below the steps of 3.3: only this badge has it, to fit a 44px
@@ -2095,13 +2139,15 @@ input {
   background: var(--sun);
 }
 
-/* The blocks in their order: 8px between lines, 20px between blocks with a triangle in the gap.
-   Their tops line up (direction.md 4.2 "블록 사이와 블록 안"). */
+/* The blocks in their order: 10px between lines, 20px between blocks with a triangle in the gap.
+   A row's blocks are centred on one line, so a 68px framed plate and a bare 44px face share it,
+   and an unframed face's hanging badge clears the line below (direction.md 4.2 "Frame spacing",
+   29.5). */
 .block-list {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--space-2) 1.25rem;
+  align-items: center;
+  gap: 10px 1.25rem;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -2112,12 +2158,12 @@ input {
 }
 
 /* The triangle, a mask in --line-strong, 6px from the block before it (the gap's middle), at the
-   middle of a 44px face tile or box. A block starting a line gets one too, in the card's padding:
-   it goes on from the line above. */
+   block's middle. A block starting a line gets one too, in the card's padding: it goes on from the
+   line above. */
 .block-list > li + li::before {
   content: "";
   position: absolute;
-  top: calc(1.375rem - 5px - var(--block-edge));
+  top: calc(50% - 5px);
   left: calc(-14px - var(--block-edge));
   width: 8px;
   height: 10px;
@@ -2138,7 +2184,7 @@ input {
 .block-list > li.has-arrow::before {
   content: "";
   position: absolute;
-  top: calc(1.375rem - 5px - var(--block-edge));
+  top: calc(50% - 5px);
   left: calc(-16px - var(--block-edge));
   width: 12px;
   height: 10px;
@@ -2154,11 +2200,11 @@ input {
 }
 
 /*
- * A block (direction.md 4.2): its shape says its kind, 14px Bold. A skill block is one layer: the
- * student's 44px face tile is the block, with the name under it and the target after it, and no
- * box, ground or divider of its own (.block-ex, .block-basic). A gimmick and a written-in one are
- * boxes of letters, 44px high. A block wider than the card wraps inside: the target goes to the
- * next line. --block-edge is the width of a box's edge, for the triangle before it.
+ * A block (direction.md 4.2, 29.5): its shape says its kind, 14px Bold. A skill block is the
+ * student's 44px face tile with no name under it; one with a target is one framed plate [face ›
+ * target] (.is-framed), one without is the bare face. A gimmick and a written-in one are boxes of
+ * letters, 44px high. A block wider than the card wraps inside: the target goes to the next line.
+ * --block-edge is the width of a box's edge, for the triangle before it.
  */
 .block {
   --block-edge: 0px;
@@ -2175,12 +2221,40 @@ input {
   letter-spacing: var(--tracking-text);
 }
 
-/* The editor's outline round a chosen skill block is 10px round, 3px off (direction.md 5.8). At
-   the bottom it is 7px: a name wider than the tile reaches the block's bottom corners, and a 10px
-   curve there would cross its first and last letters. */
+/* A bare face's block is the tile's 8px round, so the editor's outline 3px off it is 11px. */
 .block-ex,
-.block-basic {
-  border-radius: 7px 7px 4px 4px;
+.block-basic,
+.block-copy {
+  border-radius: var(--radius-m);
+}
+
+/*
+ * A skill block with a target is one plate (direction.md 29.5; 4.2 "Frame spacing", F1b): a 2px
+ * --line-strong frame, 10px round, on paper, 8px 8px 12px 6px inside, 68px high. The room is mostly
+ * below, where the corner badges hang (리오 4px, the reload mark 2px, an EX step tag 8px): each
+ * keeps 4px or more from the frame. Every plate has it, badge or not, so plates in a row are one
+ * height. The editor's outline round a chosen plate is 3px off, so 13px round.
+ *
+ * In the card being edited a skill block without a target keeps the same plate in --line, round
+ * its face and the "+" (.is-pale, direction.md 29.6 "Fd"): only the colour differs, so removing a
+ * target moves nothing.
+ */
+.block.is-framed {
+  --block-edge: 2px;
+  align-items: center;
+  gap: 0 var(--space-1);
+  padding: 8px 8px 12px 6px;
+  border: 2px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--paper);
+}
+
+.block.is-framed.is-pale {
+  border-color: var(--line);
+}
+
+.block.is-framed > .block-press {
+  align-items: center;
 }
 
 /* A box on paper, its name in the middle of its 44px. */
@@ -2271,8 +2345,20 @@ input {
  */
 .block-target {
   display: inline-flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--space-1);
+  min-width: 0;
+}
+
+/* Whom, with the editor's "−" on its top left (direction.md 29.6). */
+.target-who {
+  position: relative;
+  display: inline-flex;
+  min-width: 0;
+}
+
+.target-drawn {
+  display: inline-flex;
   min-width: 0;
 }
 
@@ -2281,23 +2367,11 @@ input {
   flex: none;
   width: 7px;
   height: 10px;
-  margin-top: 17px;
   background-color: var(--tag);
   mask-image: url("./assets/target-chevron.svg");
   mask-position: center;
   mask-repeat: no-repeat;
   mask-size: contain;
-}
-
-.block-target .student-figure {
-  margin-top: 6px;
-}
-
-/* A card with an EX step tag's badge: every name line under a face is 7px lower, 10px off, so
-   that the badge hanging below a tile does not touch it (direction.md 4.2 "이름 줄"). With the
-   names off there is no line to move. */
-.block-list.has-ex-tag .student-figure:has(> .face-tile) {
-  gap: 10px;
 }
 
 /* Whom in words: 32px high, its middle on the tile's. Never underlined, which would read as a
@@ -2307,7 +2381,6 @@ input {
   align-items: center;
   box-sizing: border-box;
   min-height: 2rem;
-  margin-top: 6px;
   border-radius: var(--radius-s);
   background: var(--paper);
   line-height: 1.3;
@@ -2393,16 +2466,11 @@ input {
 }
 
 /*
- * "이름 보기" off (data-names="hidden" on the view, the first state, direction.md 4.2): the faces
- * are left, each with its name bubble. A name standing for a missing face (.is-fallback) stays. In
- * a block or a target the name is drawn for the eye only and goes; in a chip it is the chip's text,
- * so it leaves the eye but not the screen reader, and the chip closes round its 32px face into a
- * 40px one.
+ * "이름 보기" off (data-names="hidden" on the view, the first state, direction.md 4.2): the chips'
+ * faces are left, each with its name bubble. A name standing for a missing face (.is-fallback)
+ * stays. In a chip the name is the chip's text, so it leaves the eye but not the screen reader, and
+ * the chip closes round its 32px face into a 40px one. Step blocks never draw names (29.5).
  */
-.tactic-view[data-names="hidden"] .student-figure .student-name:not(.is-fallback) {
-  display: none;
-}
-
 .tactic-view[data-names="hidden"] .student-chip .student-name:not(.is-fallback) {
   position: absolute;
   width: 1px;
@@ -6073,11 +6141,6 @@ a.primary-button:hover {
   cursor: not-allowed;
 }
 
-.target-outside {
-  margin: 0 0 var(--space-2);
-  font-size: var(--size-xs);
-}
-
 .target-custom {
   margin-top: var(--space-4);
 }
@@ -6834,6 +6897,164 @@ details[open] > .fold-summary::after {
   outline-offset: 3px;
 }
 
+/*
+ * The block tools of the card being edited (direction.md 29.6, T1). Hover (a mouse), the focus in
+ * the block, or being chosen (a first tap on touch) lifts the block 3px, floating, a plate as a
+ * whole, and shows its red × on the top right, which deletes the whole action, and a target's "−"
+ * on the target's top left, which takes the target out (R1). The chosen block also has ‹ › at its
+ * sides to move it. The "+" of a block without a target always shows (Fd). The block list has room
+ * round it (18px above, at least the 14px asked, as the × sits 14px over the frame and lifts 3px;
+ * 16px at the sides) so a lifted × or the ‹ of a line's first block is not cut by the steps box.
+ */
+.tactic-card.is-editing .block-list {
+  padding: 18px 16px 0;
+}
+
+.block.has-tools:is(:focus-within, .is-chosen):not([data-drag-source]) {
+  z-index: 3;
+  box-shadow: var(--shadow-float);
+  transform: translateY(-3px);
+}
+
+@media (hover: hover) {
+  .block.has-tools:hover:not([data-drag-source]) {
+    z-index: 3;
+    box-shadow: var(--shadow-float);
+    transform: translateY(-3px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .block.has-tools {
+    transition:
+      transform 0.12s,
+      box-shadow 0.12s;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .block.has-tools:is(:hover, :focus-within, .is-chosen) {
+    transform: none;
+  }
+}
+
+.block-tool {
+  position: absolute;
+  z-index: 4;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 0;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--paper);
+  box-shadow: 0 0 0 1.5px var(--paper);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.block-tool > svg {
+  display: block;
+}
+
+.block-tool:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.block.has-tools:is(:focus-within, .is-chosen) :is(.block-delete, .target-remove),
+.block.has-tools > .block-move {
+  display: inline-flex;
+}
+
+@media (hover: hover) {
+  .block.has-tools:hover :is(.block-delete, .target-remove) {
+    display: inline-flex;
+  }
+}
+
+/* The red ×: 24px, 6px round, a paper halo. 14px above the frame and 12px past its right, so it
+   keeps 6px from a "+" below it. */
+.block-delete {
+  top: calc(-14px - var(--block-edge));
+  right: calc(-12px - var(--block-edge));
+  width: 24px;
+  height: 24px;
+  border-color: var(--error-edge);
+  color: var(--error);
+}
+
+/* The target's "−": 18px, neutral, on the target's top left, diagonally from the ×; a 24px hit
+   area under a coarse pointer. */
+.target-remove {
+  top: -8px;
+  left: -8px;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  color: var(--ink-muted);
+}
+
+.target-remove:hover {
+  color: var(--ink);
+}
+
+@media (pointer: coarse) {
+  .target-remove::before {
+    content: "";
+    position: absolute;
+    inset: -4.5px;
+  }
+}
+
+/* The "+" in place of a target: a 32px dashed --line-strong slot, in the flow. */
+.target-add {
+  position: relative;
+  z-index: 4;
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  border-style: dashed;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink-muted);
+}
+
+.target-add:hover {
+  background: var(--fog);
+  color: var(--ink);
+}
+
+/* ‹ › of the chosen block, 24px, at its middle on each side, 23px past its edge: the gap between
+   blocks is 20px, so on a line with a neighbour each arrow lies 3px over that neighbour's edge, at
+   every width, drawn above it. */
+.block-move {
+  top: calc(50% - 12px);
+  width: 24px;
+  height: 24px;
+}
+
+.block-move.is-earlier {
+  left: calc(-23px - var(--block-edge));
+}
+
+.block-move.is-later {
+  right: calc(-23px - var(--block-edge));
+}
+
+.block-move[aria-disabled="true"] {
+  border-style: dashed;
+  border-color: var(--line-off);
+  color: var(--ink-muted);
+  cursor: default;
+}
+
+.block-custom-edit {
+  margin: 0;
+}
+
 .timing-editor {
   display: flex;
   flex-wrap: wrap;
@@ -6938,23 +7159,6 @@ details[open] > .fold-summary::after {
 .timing-value-input[aria-invalid="true"] {
   border-color: var(--error);
   box-shadow: inset 0 0 0 1px var(--error);
-}
-
-.block-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-s);
-  background: var(--fog);
-  font-size: var(--size-xs);
-}
-
-.block-tools .which {
-  margin-right: var(--space-2);
-  color: var(--ink);
-  font-weight: 700;
 }
 
 .card-tools {
@@ -7280,6 +7484,34 @@ li[data-dnd-dragging] > .drag-handle {
   .segment.is-on,
   .block.is-chosen {
     outline: 2px solid CanvasText;
+  }
+
+  /* The block tools keep their edges and marks as buttons; 리오's mark keeps its edge. */
+  .block-tool {
+    forced-color-adjust: none;
+    border-color: ButtonText;
+    background: ButtonFace;
+    box-shadow: none;
+    color: ButtonText;
+  }
+
+  .block-tool:hover {
+    border-color: Highlight;
+    background: ButtonFace;
+    color: ButtonText;
+  }
+
+  .block-tool:focus-visible {
+    outline-color: Highlight;
+  }
+
+  .block-tool[aria-disabled="true"] {
+    border-color: GrayText;
+    color: GrayText;
+  }
+
+  .skill-symbol.is-copier {
+    border-color: CanvasText;
   }
 
   /* Backgrounds are taken away: the bars and the target card in Highlight, what is carried with
