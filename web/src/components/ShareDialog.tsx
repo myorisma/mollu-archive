@@ -43,7 +43,7 @@ export function ShareDialog({
   onChanged: (visibility: Visibility) => void;
   onSessionEnded: () => void;
   onClose: () => void;
-  /** The "공유" button that opened the window, which takes the focus back (Dialog). */
+  /** The share button that opened the window, which takes the focus back (Dialog). */
   returnFocus?: RefObject<HTMLElement | null>;
 }) {
   const ids = useId();
@@ -131,7 +131,7 @@ export function ShareDialog({
 
   return (
     <Dialog
-      title="공유"
+      title="공유 설정"
       onClose={onClose}
       className="share-dialog"
       initialFocus="input:checked"

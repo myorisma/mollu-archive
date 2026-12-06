@@ -511,6 +511,69 @@ test('the window title, the fold and the preview line up', async ({ page, contex
   expect([notice.x, notice.width]).toEqual([band.x, band.width]);
 });
 
+// direction.md 5.8 "Edit bar buttons" (variant D2) and 29.1: 공유 설정 and 미리보기 on one joined
+// plate split by a leaned line, 저장 apart as the yellow final, off while nothing is unsaved.
+test('the edit bar joins 공유 설정 and 미리보기, and 저장 waits for an edit', async ({
+  page,
+  context,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page, { title: '버튼을 볼 택틱' });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openEditor(page, publicId);
+
+  const pair = page.locator('.editor-actions .edit-pair');
+  await expect(pair.getByRole('button')).toHaveText(['공유 설정', /^미리보기/]);
+  const preview = page.getByRole('button', { name: /^미리보기/ });
+  const save = saveButton(page);
+  for (const button of [page.getByRole('button', { name: '공유 설정' }), preview, save]) {
+    expect((await boxOf(button)).height).toBeCloseTo(44, 0);
+  }
+  // 12px between the plate and 저장, both on one row.
+  const plate = await boxOf(pair);
+  const saveBox = await boxOf(save);
+  expect(saveBox.x - (plate.x + plate.width)).toBeCloseTo(12, 0);
+  expect(saveBox.y).toBeCloseTo(plate.y, 0);
+  expect(saveBox.width).toBeGreaterThanOrEqual(104);
+  // The leaned line: a 1px border on the second half, 9px off the plate's top and bottom; the
+  // plate's edge holds 3:1 on light paper (29.1).
+  const line = await preview.evaluate((button) => {
+    const style = getComputedStyle(button, '::after');
+    return [style.borderInlineStartWidth, style.top, style.bottom, style.borderInlineStartColor];
+  });
+  expect(line).toEqual(['1px', '9px', '9px', 'rgb(94, 134, 179)']);
+  expect(await pair.evaluate((element) => getComputedStyle(element, '::after').boxShadow)).toBe(
+    'rgb(94, 134, 179) 0px 0px 0px 1px inset',
+  );
+
+  // Nothing unsaved: 저장 is off, says why, and a press sends nothing.
+  await expect(save).toHaveClass(/(^| )ig-final( |$)/);
+  await expect(save).toHaveAttribute('aria-disabled', 'true');
+  await expect(save).toHaveAccessibleDescription('저장할 편집 내용이 없습니다.');
+  let puts = 0;
+  page.on('request', (request) => {
+    if (request.method() === 'PUT' && /\/tactics\/[^/]+$/.test(request.url())) puts += 1;
+  });
+  await save.click({ force: true });
+  await expect(page.locator('.editor-done')).toHaveCount(0);
+  expect(puts).toBe(0);
+
+  await titleBox(page).fill('고친 제목');
+  await expect(save).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(save).toHaveAccessibleDescription('');
+  await save.click();
+  await expect(page.getByText('저장했습니다.')).toBeVisible();
+  expect(puts).toBe(1);
+  await expect(save).toHaveAttribute('aria-disabled', 'true');
+
+  // 390: the plate and 저장 keep one row under the title.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const narrowPlate = await boxOf(pair);
+  const narrowSave = await boxOf(save);
+  expect(narrowSave.y).toBeCloseTo(narrowPlate.y, 0);
+  expect(narrowSave.x + narrowSave.width).toBeLessThanOrEqual(390);
+});
+
 /**
  * Starts [leave] and gives the browser's own question that it raises, still open. The leave is
  * not waited for: it does not finish while the question is open.

@@ -150,14 +150,21 @@
   --popup-bottom: light-dark(#eaf1f8, #1a3558);
   --popup-top-hover: light-dark(#f7fbff, #3360a0);
   --popup-bottom-hover: light-dark(#dfeaf6, #20406c);
-  --popup-edge: light-dark(#b9cbe0, #4c78ab);
+  --popup-edge: light-dark(#5e86b3, #4c78ab);
   --popup-ink: light-dark(#2d4664, #e8f4ff);
   --popup-fill: light-dark(#ffffff, #1d3b61);
   --button-drop: light-dark(rgb(45 70 100 / 0.25), rgb(0 0 0 / 0.6));
   --sub-plate: #f4f8fc;
-  --sub-edge: #b9cbe0;
+  --sub-edge: light-dark(#5e86b3, #b9cbe0);
   --sub-ink: #2d4664;
   --sub-drop: light-dark(rgb(45 70 100 / 0.25), rgb(0 0 0 / 0.55));
+  /* The edit bar (direction.md 5.8 "Edit bar buttons"): the line between 공유 설정 and 미리보기 on
+     their joined plate (3.33:1 or more on the light plate, 3.71:1 on the dark one), a half's hover
+     fill and pressed shade, and 저장's yellow edge, 3.15:1 on light paper. */
+  --pair-divider: light-dark(#5e86b3, #8fb3dc);
+  --pair-hover: light-dark(#dce9f7, #3360a0);
+  --pair-press-shade: light-dark(rgb(30 60 100 / 0.28), rgb(0 0 0 / 0.45));
+  --final-edge: light-dark(#b38c00, #e6c100);
 
   /* The login popup's head (direction.md 5.10a): a pale sky band in light, a navy one in dark, and
      the navy × plate (its white mark 9.7:1 in light, 14:1 on the darker navy in dark). */
@@ -283,11 +290,16 @@
     --popup-bottom: #eaf1f8;
     --popup-top-hover: #f7fbff;
     --popup-bottom-hover: #dfeaf6;
-    --popup-edge: #b9cbe0;
+    --popup-edge: #5e86b3;
     --popup-ink: #2d4664;
     --popup-fill: #ffffff;
     --button-drop: rgb(45 70 100 / 0.25);
     --sub-drop: rgb(45 70 100 / 0.25);
+    --sub-edge: #5e86b3;
+    --pair-divider: #5e86b3;
+    --pair-hover: #dce9f7;
+    --pair-press-shade: rgb(30 60 100 / 0.28);
+    --final-edge: #b38c00;
     --login-head-top: #cdeeff;
     --login-head-bottom: #eef9ff;
     --login-close: #2d4664;
@@ -4522,6 +4534,37 @@ a.primary-button:hover {
     outline: 2px solid Highlight;
     outline-offset: 2px;
   }
+
+  /* Off still reads off: dashes and the word in GrayText, not a live ButtonText plate. */
+  :is(.ig-sub, .ig-ok, .ig-final)[aria-disabled="true"] {
+    color: GrayText;
+  }
+
+  :is(.ig-sub, .ig-ok, .ig-final)[aria-disabled="true"]::before {
+    border: 1px dashed GrayText;
+    outline: none;
+  }
+}
+
+/* The compact size of the family (direction.md 5.2, 29.1): a 34px drawn plate in a 44px press box,
+   for the buttons inside notices (the draft notice's 이어서 편집 and 버리기). */
+:is(.ig-sub, .ig-ok, .ig-final).is-compact {
+  min-width: 6.5rem;
+  min-height: 2.75rem;
+  padding: 0 1.25rem;
+  font-size: var(--size-sm);
+}
+
+:is(.ig-sub, .ig-ok, .ig-final).is-compact::before,
+:is(.ig-sub, .ig-ok, .ig-final).is-compact::after {
+  inset-block: 5px;
+}
+
+/* A white plate with a red word (the draft notice's 버리기): the plate stays bright in dark, where
+   --error is a pale pink, so the red is fixed: 6.10:1 on the plate, and over the pattern too. */
+.ig-sub.is-danger:not([aria-disabled="true"]),
+.ig-sub.is-danger:not([aria-disabled="true"]):hover {
+  color: #b42332;
 }
 
 /* A choice box: the picked chip's grammar, --mist, 2px --ink, a check. The radio is hidden. */
@@ -6162,6 +6205,13 @@ a.primary-button:hover {
   position: absolute;
 }
 
+/* At 390 the bar wraps: the state lines start at the left edge together (direction.md 5.8). */
+@media (max-width: 40rem) {
+  .editor-state {
+    align-items: flex-start;
+  }
+}
+
 /* The draft notice (direction.md 5.8 "Draft notice"): small Bold words, then its buttons on a row
    of their own that wraps at 390. The focus comes to it: the scroll stops under the sticky bar. */
 .draft-notice {
@@ -6215,10 +6265,6 @@ a.primary-button:hover {
 
 .draft-actions .notice-link {
   min-height: 2.75rem;
-}
-
-.draft-actions .primary-button {
-  font-size: var(--size-sm);
 }
 
 /* Parts that only carry `inert` while the editor is locked: no box of their own. */
@@ -6331,10 +6377,130 @@ a.primary-button:hover {
   cursor: pointer;
 }
 
+/* The edit bar's buttons (direction.md 5.8 "Edit bar buttons", variant D2): 공유 설정 and 미리보기
+   on one joined q1 plate, then 저장 apart as the yellow final; 12px between leaned plates. */
 .editor-actions {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 0.75rem;
+}
+
+/* The joined plate is drawn once behind both halves; its edge is drawn on top, so a half's hover
+   or pressed fill never covers it. Each half stays a button of its own. */
+.edit-pair {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+}
+
+.edit-pair::before,
+.edit-pair::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+  transform: skewX(-10deg);
+}
+
+.edit-pair::before {
+  z-index: -1;
+  background: linear-gradient(to bottom, var(--popup-top), var(--popup-bottom));
+  box-shadow: 0 3px 0 var(--button-drop);
+}
+
+.edit-pair::after {
+  z-index: 1;
+  box-shadow: inset 0 0 0 1px var(--popup-edge);
+  pointer-events: none;
+}
+
+.edit-pair > *::before {
+  background: none;
+  box-shadow: none;
+}
+
+.edit-pair > :first-child::before {
+  border-radius: 6px 0 0 6px;
+}
+
+.edit-pair > :last-child::before {
+  border-radius: 0 6px 6px 0;
+}
+
+.edit-pair > :hover::before {
+  background: var(--pair-hover);
+}
+
+/* Pressed does not move the half off the shared plate: its fill turns over and sinks instead. */
+.edit-pair > :active {
+  transform: none;
+}
+
+.edit-pair > :active::before {
+  background: linear-gradient(to bottom, var(--popup-bottom), var(--popup-top));
+  box-shadow: inset 0 2px 3px var(--pair-press-shade);
+}
+
+/* The ring goes round the focused half only, above its neighbour. */
+.edit-pair > :focus-visible {
+  z-index: 2;
+}
+
+.edit-pair > :focus-visible::before {
+  box-shadow:
+    0 0 0 2px var(--paper),
+    0 0 0 4px var(--focus);
+}
+
+/* The leaned line between the halves, 9px off the plate's top and bottom. A border, so forced
+   colors keep it. */
+.edit-pair > * + *::after {
+  content: "";
+  position: absolute;
+  top: 9px;
+  bottom: 9px;
+  left: 0;
+  z-index: 1;
+  border-inline-start: 1px solid var(--pair-divider);
+  transform: skewX(-10deg);
+  pointer-events: none;
+}
+
+/* 저장: the small yellow final, the bar's only yellow, with an edge that holds on light paper. */
+.editor-actions .editor-save {
+  --ig-edge: var(--final-edge);
+  min-width: 6.5rem;
+  padding: 0 1.5rem;
+}
+
+/* Pressed, 저장 sinks onto its drop: 2px down, the band 3px to 1px, the yellow a step deeper. */
+.editor-actions .editor-save:not([aria-disabled="true"]):active {
+  transform: translateY(2px);
+}
+
+.editor-actions .editor-save:not([aria-disabled="true"]):active::before {
+  box-shadow:
+    inset 0 0 0 1px var(--ig-edge),
+    0 1px 0 var(--sub-drop);
+  filter: brightness(0.94);
+}
+
+@media (forced-colors: active) {
+  .edit-pair::after {
+    border: 1px solid ButtonText;
+  }
+
+  .edit-pair > *::before {
+    border: 0;
+  }
+
+  .edit-pair > * + *::after {
+    border-color: ButtonText;
+  }
+
+  .edit-pair > :hover::before {
+    border: 2px solid Highlight;
+  }
 }
 
 /* The line under the bar's controls when the browser blocked the preview window. */

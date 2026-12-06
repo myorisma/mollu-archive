@@ -378,7 +378,14 @@ for (const theme of ['light', 'dark'] as const) {
     for (const name of ['이어서 편집', '버리기']) {
       const box = await noticeButton(page, name).boundingBox();
       expect(box?.height, `${name} is 44px high`).toBeGreaterThanOrEqual(44);
+      // The compact size (direction.md 29.1): a 34px drawn plate inside the 44px press box.
+      const plate = await noticeButton(page, name).evaluate(
+        (button) => getComputedStyle(button, '::before').height,
+      );
+      expect(plate, `${name} draws a 34px plate`).toBe('34px');
     }
+    // 버리기's word is the fixed red in both themes (29.1).
+    await expect(noticeButton(page, '버리기')).toHaveCSS('color', 'rgb(180, 35, 50)');
     await page.setViewportSize({ width: 1280, height: 800 });
 
     // The hint after a press on the locked area.

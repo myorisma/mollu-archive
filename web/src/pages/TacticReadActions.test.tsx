@@ -384,7 +384,7 @@ describe('the read screen’s button row', () => {
 
     button('공유').focus();
     fireEvent.click(button('공유'));
-    const dialog = screen.getByRole('dialog', { name: '공유' });
+    const dialog = screen.getByRole('dialog', { name: '공유 설정' });
     fireEvent.click(within(dialog).getByRole('radio', { name: /^링크 공유/ }));
     fireEvent.click(within(dialog).getByRole('button', { name: '바꾸기' }));
     expect(await within(dialog).findByText('링크 공유로 바꿨습니다.')).toBeTruthy();

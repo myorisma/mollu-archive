@@ -475,6 +475,40 @@ describe('EditorPage', () => {
     expect(body.tactic.title).toBe('새 제목');
   });
 
+  // direction.md 5.8 "Edit bar buttons" and 29.1: the yellow final, off while nothing is unsaved.
+  it('keeps 저장 off with its hint while nothing is unsaved, and a press then sends nothing', async () => {
+    const server = serveExample({ [PUT]: savedAnswer(4) });
+    await openEditor();
+    const hint = () => {
+      const id = saveButton().getAttribute('aria-describedby');
+      return id === null ? null : document.getElementById(id)?.textContent;
+    };
+    expect(saveButton().classList).toContain('ig-final');
+    expect(isOff(saveButton())).toBe(true);
+    expect(hint()).toBe('저장할 편집 내용이 없습니다.');
+
+    await act(async () => {
+      fireEvent.click(saveButton());
+      await settle();
+    });
+    expect(puts(server.sent)).toEqual([]);
+    expect(screen.queryByText('저장했습니다.')).toBeNull();
+
+    const original = screen.getByRole<HTMLInputElement>('textbox', { name: '택틱 제목' }).value;
+    typeTitle('새 제목');
+    expect(isOff(saveButton())).toBe(false);
+    expect(hint()).toBeNull();
+    // Typed back to the saved title: nothing to save again.
+    typeTitle(original);
+    expect(isOff(saveButton())).toBe(true);
+    typeTitle('새 제목');
+    fireEvent.click(saveButton());
+    expect(await screen.findByText('저장했습니다.')).toBeTruthy();
+    expect(puts(server.sent)).toHaveLength(1);
+    expect(isOff(saveButton())).toBe(true);
+    expect(hint()).toBe('저장할 편집 내용이 없습니다.');
+  });
+
   // Spec 8: an emptied title is saved as "{boss name} 택틱", and the field shows what was saved.
   it.each(['', '   '])('shows the temporary name after saving the title %j', async (empty) => {
     serveExample({ [PUT]: savedAnswer(4) });
@@ -1229,6 +1263,12 @@ describe('EditorPage with the automatic draft', () => {
     expect(titleBox().value).toBe('시험 택틱');
     expect(noticeText()).toMatch(OFFER);
     expect(noticeButtons()).toEqual(['이어서 편집', '버리기']);
+    // direction.md 29.1: the blue confirm and the white plate with the red word, both compact.
+    const [go, drop] = notice()?.querySelectorAll('.draft-actions button') ?? [];
+    expect([...go.classList]).toEqual(expect.arrayContaining(['ig-ok', 'is-compact']));
+    expect([...drop.classList]).toEqual(
+      expect.arrayContaining(['ig-sub', 'is-compact', 'is-danger']),
+    );
     expect(notice()?.tagName).toBe('SECTION');
     expect(notice()?.getAttribute('role')).toBeNull();
     expect(screen.getByRole('region', { name: /에 저장하지 않은 편집 내용이 있습니다\.$/ })).toBe(
@@ -1244,7 +1284,7 @@ describe('EditorPage with the automatic draft', () => {
     expect(document.querySelector('.growth-table')?.hasAttribute('inert')).toBe(true);
     expect(document.querySelector('.growth-scroll')?.closest('[inert]')).toBeNull();
     expect(screen.getAllByRole('tab')[0].closest('[inert]')).toBeNull();
-    expect(screen.getByRole('button', { name: '공유' }).closest('[inert]')).toBeNull();
+    expect(screen.getByRole('button', { name: '공유 설정' }).closest('[inert]')).toBeNull();
     expect(isOff(saveButton())).toBe(true);
     expect(isOff(screen.getByRole('button', { name: '+ 파티 추가' }))).toBe(true);
     expect(document.querySelector('.editor-lock.is-locked')).not.toBeNull();
@@ -1554,6 +1594,32 @@ describe('EditorPage with the automatic draft', () => {
 
     expect(document.querySelector('.editor-panel, .conflict-panel')).not.toBeNull();
     expect(document.activeElement).toBe(title);
+  });
+
+  // direction.md 29.1: 저장 is off with nothing to save, but not while the line asks for it.
+  it('keeps 저장 on while the line says to press it, even with the saved content back', async () => {
+    const store = serveStore();
+    await openEditor();
+    const original = titleBox().value;
+    holdClock();
+    store.troubles.push('lost');
+    typeTitle('잃은 초안');
+    await wait(2_000);
+    typeTitle('다음');
+    store.readTroubles.push('offline');
+    await wait(10_000);
+    expect(screen.getByText(/저장을 누르면 다시 확인합니다/)).toBeTruthy();
+
+    typeTitle(original);
+    expect(screen.queryByText('저장하지 않은 편집 내용이 있습니다')).toBeNull();
+    expect(isOff(saveButton())).toBe(false);
+    expect(saveButton().getAttribute('aria-describedby')).toBeNull();
+
+    const reads = store.sent.filter((each) => each.method === 'GET').length;
+    fireEvent.click(saveButton());
+    await wait(0);
+    expect(store.sent.filter((each) => each.method === 'GET').length).toBeGreaterThan(reads);
+    expect(screen.queryByText(/저장을 누르면 다시 확인합니다/)).toBeNull();
   });
 
   it('keeps the delete window and says to press again when another write is in the way', async () => {
@@ -2054,6 +2120,9 @@ describe('EditorPage: the growth table', () => {
     expect(screen.getByText(`${ME}: 2칸, 3칸도 비웠습니다.`)).toBeTruthy();
     expect(slot(2).value).toBe('');
     expect(slot(3).value).toBe('');
+    // Back to the saved content, which has no equipment: nothing to save, 저장 is off.
+    expect(saveButton().getAttribute('aria-disabled')).toBe('true');
+    enter(`${ME} 레벨 1~90`, '89');
     await save();
     expect(sentMember(sent)?.spec).not.toHaveProperty('equipmentTiers');
   });
@@ -2336,9 +2405,9 @@ describe('EditorPage: the share window', () => {
       within(actions)
         .getAllByRole('button')
         .map((each) => each.textContent),
-    ).toEqual(['공유', '미리보기 (새 창에서 열림)', '저장']);
-    fireEvent.click(screen.getByRole('button', { name: '공유' }));
-    const dialog = screen.getByRole('dialog', { name: '공유' });
+    ).toEqual(['공유 설정', '미리보기 (새 창에서 열림)', '저장']);
+    fireEvent.click(screen.getByRole('button', { name: '공유 설정' }));
+    const dialog = screen.getByRole('dialog', { name: '공유 설정' });
     expect(
       (within(dialog).getByRole('radio', { name: /^비공개/ }) as HTMLInputElement).checked,
     ).toBe(true);
@@ -2354,8 +2423,8 @@ describe('EditorPage: the share window', () => {
     await openEditor();
 
     typeTitle('');
-    fireEvent.click(screen.getByRole('button', { name: '공유' }));
-    const dialog = screen.getByRole('dialog', { name: '공유' });
+    fireEvent.click(screen.getByRole('button', { name: '공유 설정' }));
+    const dialog = screen.getByRole('dialog', { name: '공유 설정' });
     expect(
       within(dialog).getByText('저장하지 않은 편집 내용이 있습니다. 저장된 내용이 공개됩니다.'),
     ).toBeTruthy();
@@ -2377,8 +2446,8 @@ describe('EditorPage: the share window', () => {
 
     typeTitle('새 제목');
     fireEvent.click(saveButton());
-    fireEvent.click(screen.getByRole('button', { name: '공유' }));
-    const dialog = screen.getByRole('dialog', { name: '공유' });
+    fireEvent.click(screen.getByRole('button', { name: '공유 설정' }));
+    const dialog = screen.getByRole('dialog', { name: '공유 설정' });
     fireEvent.click(within(dialog).getByRole('radio', { name: /^링크 공유/ }));
     fireEvent.click(within(dialog).getByRole('button', { name: '바꾸기' }));
     await act(() => settle());
