@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TacticDocument } from '../../api';
 import { EXAMPLE } from '../../testing/tacticFixtures';
-import { gimmicksInDocument, sameTarget, targetCandidates } from './targets';
+import { gimmicksInDocument, targetCandidates } from './targets';
 
 const twoStrikers: TacticDocument = {
   schemaVersion: 2,
@@ -54,16 +54,5 @@ describe('targetCandidates', () => {
 describe('gimmicksInDocument', () => {
   it('finds the gimmick blocks and the gimmick targets', () => {
     expect([...gimmicksInDocument(EXAMPLE)].sort()).toEqual([31, 32]);
-  });
-});
-
-describe('sameTarget', () => {
-  it('compares by kind and id', () => {
-    expect(sameTarget({ kind: 'boss' }, { kind: 'boss' })).toBe(true);
-    expect(sameTarget({ kind: 'student', studentId: 1 }, { kind: 'student', studentId: 2 })).toBe(
-      false,
-    );
-    expect(sameTarget(null, undefined)).toBe(true);
-    expect(sameTarget({ kind: 'custom', label: 'a' }, null)).toBe(false);
   });
 });

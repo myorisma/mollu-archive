@@ -165,7 +165,11 @@ test('"−" takes the target out without moving the row, and the focus goes to "
 
   const add = plate.getByRole('button', { name: 'EX 학생10001 대상 고르기' });
   await expect(add).toBeFocused();
-  await expect(page.getByText('대상을 뺐습니다.', { exact: true })).toHaveCount(1);
+  // Shown once in the steps header's status line, and said once in the live region (29.8, C13).
+  await expect(page.locator('.steps-status')).toHaveText('대상을 뺐습니다.');
+  await expect(page.locator('p.visually-hidden[aria-live="polite"]')).toHaveText(
+    '대상을 뺐습니다.',
+  );
   await expect(plate).toHaveClass(/\bis-pale\b/);
   expect((await box(plate)).height).toBe(height);
   expect((await box(next)).y).toBeCloseTo(nextTop, 0);
