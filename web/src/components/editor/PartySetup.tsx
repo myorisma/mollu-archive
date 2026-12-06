@@ -1,5 +1,5 @@
-import { type KeyboardEvent, useEffect, useId, useMemo, useState } from 'react';
-import type { Member, Party, Slot, StartHp, Student } from '../../api';
+import { type KeyboardEvent, useEffect, useId, useMemo, useRef, useState } from 'react';
+import type { Member, Party, Slot, StartHp, Student, TacticContent } from '../../api';
 import { readStartHp } from '../../tactic/editor/cover';
 import {
   clearMember,
@@ -15,10 +15,11 @@ import type { EditorField } from '../../tactic/editor/reasons';
 import { defaultPartyName } from '../../tactic/format';
 import { TACTIC_LIMITS } from '../../tactic/limits';
 import { objectOf, towards } from '../../tactic/particles';
+import { useGameButton } from '../GameButton';
 import { RoleName, UndoIcon } from '../GameIcons';
 import { FormationCard, FormPlate, pickText } from '../tactic/FormationCard';
 import { errorsAt, FieldErrors, useEditor } from './EditorContext';
-import { GrowthTable, UNDO_MS } from './GrowthTable';
+import { GrowthTable } from './GrowthTable';
 import { SkillRow, skillToggleFocus } from './SkillRow';
 import {
   addSearchFocus,
@@ -48,14 +49,22 @@ type Adding = { target: Slot; from: Slot; placed: Slot | null; said: string };
 type Removed = { member: Member; startSkills: readonly number[]; label: string };
 
 /**
+ * The party notice (direction.md 29.4): its words, the removal "되돌리기" takes back if any, and
+ * the party as the notice left it. Any other change of that party is the next action, and the
+ * notice goes with it.
+ */
+type Notice = { text: string; removed: Removed | null; party: Party | undefined };
+
+/**
  * One party's setup (plan 3.2b, 3.2c, 3.4b; direction.md 5.8 "파티 판", "편성 카드"): its name,
  * the striker and special lines of formation cards, the "학생 편성" panel under them, the
  * "시작 스킬 순서" row with the start-skill mode's toggle, and the start health. An empty slot
  * ("EMPTY") opens the panel with that slot as its target; the panel puts students in one after
  * another, the assist too (Shift+Enter), and leaves out the students the rules would refuse there.
  * It never opens by itself, and it closes whenever every slot is filled (direction.md 27).
- * Pressing a card takes the student out, with "되돌리기" for a while; with the mode on it picks the
- * student for the start skills instead. A broken rule shows under its line. With [growth], the
+ * Pressing a card takes the student out, with "되돌리기" in the party notice until the next action
+ * in the party (direction.md 29.4); with the mode on it picks the student for the start skills
+ * instead. A broken rule shows under its line. With [growth], the
  * party's "학생 상세 스펙" table follows (direction.md 5.8 "성장 표", 27), where the specs are typed
  * and their errors show, and the start HP comes last. The panel closes when the party is not
  * [shown] (another party's tab).
@@ -75,22 +84,30 @@ export function PartySetup({
   const party = content.document.parties[index];
   const [adding, setAdding] = useState<Adding | null>(null);
   const [picks, setPicks] = useState(false);
-  const [removed, setRemoved] = useState<Removed | null>(null);
-  const [said, setSaid] = useState('');
+  const [notice, setNotice] = useState<Notice | null>(null);
   const nameId = useId();
   const bandId = useId();
   const orderIds = useId();
   const noMembersId = useId();
+  // The white secondary of the game's family, compact, at the notice's right end (29.4).
+  const undoLook = useGameButton('sub', { className: 'is-compact party-undo' });
+  // Whether the focus is on "되돌리기", so it is not lost to the page when the notice goes.
+  const undoFocused = useRef(false);
   const byId = useMemo(() => new Map(students.map((each) => [each.id, each])), [students]);
 
+  // "되돌리기" gone under the focus (실행 취소 by Ctrl+Z, or any next action): the focus moves to
+  // the next control, the start-skill toggle, which is always there and shows its ring.
   useEffect(() => {
-    if (removed === null) return;
-    const timer = setTimeout(() => setRemoved(null), UNDO_MS);
-    return () => clearTimeout(timer);
-  }, [removed]);
+    if (notice?.removed || !undoFocused.current) return;
+    undoFocused.current = false;
+    focusLater(skillToggleFocus(index));
+  }, [notice, focusLater, index]);
 
   // Another party's tab closes the panel (plan 3.2c).
   if (!shown && adding !== null) setAdding(null);
+  // The next action in this party, here or anywhere (a step, the growth table, 실행 취소): the
+  // notice and its "되돌리기" go; there is no timer (direction.md 29.4, WCAG 2.2.1).
+  if (notice !== null && notice.party !== party) setNotice(null);
 
   if (party === undefined) return null;
   const noMembers = party.members.length === 0;
@@ -108,16 +125,30 @@ export function PartySetup({
     errorsOf((field) => field.area === 'party' && field.party === index && field.field === which);
   const startErrors = errorsOf((field) => field.area === 'startSkills' && field.party === index);
 
-  function say(text: string) {
-    setRemoved(null);
-    setSaid(text);
+  /** Writes the party notice; [after] is the party as the action left it. */
+  function say(text: string, after: Party | undefined = party, removed: Removed | null = null) {
+    setNotice(text === '' ? null : { text, removed, party: after });
+  }
+
+  /** Applies [change] as one history entry, and returns the party as it left it. */
+  function apply(
+    change: (now: TacticContent) => TacticContent,
+    entry?: Parameters<typeof edit>[1],
+  ): Party | undefined {
+    // A holder, not a let: the edit runs [change] at once, inside the callback.
+    const out: { content?: TacticContent } = {};
+    edit((now) => {
+      out.content = change(now);
+      return out.content;
+    }, entry);
+    return out.content === undefined ? party : out.content.document.parties[index];
   }
 
   /** An empty slot pressed: the panel opens with it as the target, or the target moves to it. */
   function openAdd(slot: Slot) {
     if (picks) {
       setPicks(false);
-      setSaid('');
+      setNotice(null);
     }
     setAdding((now) =>
       now === null
@@ -143,11 +174,10 @@ export function PartySetup({
     if (party === undefined || adding === null) return;
     const slot = adding.target;
     const before = party.members.find((member) => member.slot === slot);
-    edit((now) =>
+    // A change of the party: the notice, its "되돌리기" too, goes on the next render.
+    const after = apply((now) =>
       assist ? setAssist(now, index, slot, student.id) : setMember(now, index, slot, student.id),
     );
-    // The slot of the student taken out is filled: its "되돌리기" would do nothing now.
-    if (removed?.member.slot === slot) setRemoved(null);
     const out = before ? `${objectOf(names.student(before.studentId).label)} 뺐습니다. ` : '';
     const text = `${out}${objectOf(names.student(student.id).label)} ${slotWords(slot)}에 ${
       assist ? '조력자로 ' : ''
@@ -157,7 +187,7 @@ export function PartySetup({
     const next = nextEmpty(slot, filled);
     if (next === undefined) {
       setAdding(null);
-      say(`${text} 여섯 자리가 다 찼습니다.`);
+      say(`${text} 여섯 자리가 다 찼습니다.`, after);
       focusLater(slotFocus(index, slot));
       return;
     }
@@ -176,24 +206,32 @@ export function PartySetup({
   function remove(member: Member) {
     if (party === undefined) return;
     const label = names.student(member.studentId).label;
-    edit((now) => clearMember(now, index, member.slot));
-    setRemoved({ member, startSkills: party.startSkills, label });
-    setSaid(`${objectOf(label)} 뺐습니다.`);
+    const after = apply((now) => clearMember(now, index, member.slot));
+    say(`${objectOf(label)} 뺐습니다.`, after, { member, startSkills: party.startSkills, label });
     if (adding !== null) {
       setAdding({ ...adding, target: member.slot, said: `지금 자리 ${slotWords(member.slot)}.` });
     }
     focusLater(slotFocus(index, member.slot));
   }
 
+  /**
+   * "되돌리기": the inverse of the removal as a new entry of the document history, so 실행 취소 and
+   * 다시 실행 stay in one line (direction.md 29.4, 29.8); it never takes an entry out.
+   */
   function takeBack() {
-    if (removed === null) return;
+    const removed = notice?.removed;
+    if (!removed) return;
+    // Its own press sends the focus to the card, below.
+    undoFocused.current = false;
     const { member, startSkills, label } = removed;
-    edit((now) => restoreMember(now, index, member, startSkills));
-    setRemoved(null);
+    const after = apply((now) => restoreMember(now, index, member, startSkills), {
+      label: `되돌리기: ${label} 빼기`,
+      place: { party: index, stepId: null },
+    });
     const filled = party?.members.length ?? 0;
     // The panel, if open, closes on the render after this one; the focus goes to the card.
     const all = adding !== null && filled + 1 >= SLOTS.length ? ' 여섯 자리가 다 찼습니다.' : '';
-    setSaid(`${objectOf(label)} 되돌렸습니다.${all}`);
+    say(`${objectOf(label)} 되돌렸습니다.${all}`, after);
     focusLater(slotFocus(index, member.slot));
   }
 
@@ -204,19 +242,19 @@ export function PartySetup({
     const label = names.student(id).label;
     const at = party.startSkills.indexOf(id);
     if (at >= 0) {
-      edit((now) =>
+      const after = apply((now) =>
         setStartSkills(
           now,
           index,
           party.startSkills.filter((each) => each !== id),
         ),
       );
-      say(`${objectOf(label)} 시작 스킬에서 뺐습니다.`);
+      say(`${objectOf(label)} 시작 스킬에서 뺐습니다.`, after);
     } else if (party.startSkills.length >= TACTIC_LIMITS.START_SKILLS) {
       say('다섯 명을 다 골랐습니다. 하나를 빼고 고르세요.');
     } else {
-      edit((now) => setStartSkills(now, index, [...party.startSkills, id]));
-      say(`${label}: 시작 스킬 ${party.startSkills.length + 1}번.`);
+      const after = apply((now) => setStartSkills(now, index, [...party.startSkills, id]));
+      say(`${label}: 시작 스킬 ${party.startSkills.length + 1}번.`, after);
     }
   }
 
@@ -237,8 +275,8 @@ export function PartySetup({
       say(off ?? '');
       return;
     }
-    edit((now) => switchForm(now, index, member.slot, id));
-    say(`${towards(names.student(id).label)} 바꿨습니다.`);
+    const after = apply((now) => switchForm(now, index, member.slot, id));
+    say(`${towards(names.student(id).label)} 바꿨습니다.`, after);
     focusLater(formFocus(index, member.slot));
   }
 
@@ -247,8 +285,7 @@ export function PartySetup({
     if (noMembers) return;
     if (!picks) setAdding(null);
     setPicks(!picks);
-    setRemoved(null);
-    setSaid(
+    say(
       picks
         ? '시작 스킬 편집 모드를 껐습니다. 카드를 누르면 편성에서 뺍니다.'
         : '시작 스킬 편집 모드를 켰습니다. 카드를 누르면 시작 스킬로 고릅니다.',
@@ -261,7 +298,7 @@ export function PartySetup({
     event.preventDefault();
     event.stopPropagation();
     setPicks(false);
-    setSaid('시작 스킬 편집 모드를 껐습니다. 카드를 누르면 편성에서 뺍니다.');
+    say('시작 스킬 편집 모드를 껐습니다. 카드를 누르면 편성에서 뺍니다.');
   }
 
   const card = (member: Member) => {
@@ -399,13 +436,24 @@ export function PartySetup({
           />
         )}
         <FieldErrors texts={partyErrors('members')} />
-        {/* A polite live region, not role="status": on the page, empty until a card is pressed. */}
-        <div className="party-status" aria-live="polite">
-          {said}
-          {removed && (
+        {/* A polite live region, not role="status": on the page, empty and boxless until a
+            notice (direction.md 29.4). */}
+        <div className={notice ? 'party-status' : 'party-status is-empty'} aria-live="polite">
+          {notice && <span className="party-status-text">{notice.text}</span>}
+          {notice?.removed && (
             <>
               {' '}
-              <button type="button" className="tool-button has-undo-icon" onClick={takeBack}>
+              <button
+                type="button"
+                {...undoLook}
+                onClick={takeBack}
+                onFocus={() => {
+                  undoFocused.current = true;
+                }}
+                onBlur={() => {
+                  undoFocused.current = false;
+                }}
+              >
                 <UndoIcon />
                 되돌리기
               </button>
@@ -448,7 +496,7 @@ export function PartySetup({
               </p>
             )
           )}
-          <SkillRow index={index} labelledBy={bandId} onSay={say} />
+          <SkillRow index={index} labelledBy={bandId} onSay={(text, after) => say(text, after)} />
           <FieldErrors texts={startErrors} />
         </div>
       </div>
