@@ -3706,7 +3706,7 @@ a.primary-button:hover {
 
 /* The read screen's "택틱 삭제" (direction.md 29.7): the very end, author only, the shape of 탈퇴. */
 .read-delete {
-  margin-top: var(--space-8);
+  margin-top: var(--space-6);
   padding-top: var(--space-5);
   border-top: 1px solid var(--line);
 }
@@ -9625,12 +9625,13 @@ li[data-dnd-dragging] > .drag-handle {
     margin-inline-start: 0;
   }
 
-  /* The like and the video side by side, 편집 at the right end. */
-  .read-strip-end {
+  /* The like and the video side by side, 편집 at the right end. Under .read-strip, so it wins over
+     the wide .read-strip-end rule that comes later. */
+  .read-strip .read-strip-end {
     display: contents;
   }
 
-  .read-strip-end .ig-sub {
+  .read-strip .read-strip-end .ig-sub {
     margin-inline-start: auto;
   }
 }

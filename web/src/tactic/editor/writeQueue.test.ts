@@ -17,7 +17,7 @@ import {
 /** A write the test answers by hand: what it was sent with, and its answer to give. */
 function heldJob<T>(result: T) {
   const sentWith: number[] = [];
-  let answer: (revision: number | null) => void = () => {};
+  let answer: (revision: number) => void = () => {};
   let fail: (error: unknown) => void = () => {};
   const job: WriteJob<T> = (revision) => {
     sentWith.push(revision);
@@ -29,7 +29,7 @@ function heldJob<T>(result: T) {
   return {
     job,
     sentWith,
-    answer: (next: number | null) => answer(next),
+    answer: (next: number) => answer(next),
     fail: (error: unknown) => fail(error),
   };
 }
@@ -181,14 +181,6 @@ describe('WriteQueue', () => {
     await one;
     await expect(two).rejects.toBeInstanceOf(StaleRevisionError);
     expect(waiting.sentWith).toEqual([]);
-  });
-
-  it('sends nothing after an answer with no revision', async () => {
-    const queue = new WriteQueue(1);
-    await queue.enqueue(async () => ({ result: undefined, revision: null }));
-    const after = heldJob('a');
-    await expect(queue.enqueue(after.job)).rejects.toBeInstanceOf(StaleRevisionError);
-    expect(after.sentWith).toEqual([]);
   });
 });
 

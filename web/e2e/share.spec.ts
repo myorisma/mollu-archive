@@ -442,7 +442,8 @@ test('the author deletes the tactic from the end of the read screen', async ({ p
     })),
   ).toEqual({ last: true, rule: '1px', afterView: true });
   const remove = section.getByRole('button', { name: '이 택틱 삭제' });
-  expect((await remove.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  // Firefox gives 43.9999.
+  expect((await remove.boundingBox())?.height).toBeGreaterThanOrEqual(43.99);
 
   await remove.focus();
   await page.keyboard.press('Enter');
@@ -468,6 +469,33 @@ test('the author deletes the tactic from the end of the read screen', async ({ p
   await expect(page.getByText('택틱을 삭제했습니다.')).toBeFocused();
   await page.goto(readPath(publicId));
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('없거나 볼 수 없는 택틱입니다');
+});
+
+// direction.md 5.10c: below 40rem the like and "▶ 참고 영상" sit side by side on the strip; the
+// video does not jump to the strip's right end (the phone, and the 520px popup window).
+test('below 40rem the video button sits right after the like', async ({ page }) => {
+  await watchYouTube(page);
+  const cases = [
+    { path: readPath(READ_EXAMPLE_ID), width: 390, like: '.read-strip .read-like' },
+    { path: `${readPath(READ_EXAMPLE_ID)}/popup`, width: 520, like: '.read-strip .read-like-mark' },
+  ];
+  for (const { path, width, like } of cases) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(path);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    const likeBox = await page.locator(like).boundingBox();
+    const playBox = await page
+      .locator('.read-strip')
+      .getByRole('button', { name: '참고 영상' })
+      .boundingBox();
+    if (likeBox === null || playBox === null) throw new Error(`not drawn at ${width}`);
+    const gap = playBox.x - (likeBox.x + likeBox.width);
+    expect(gap, `the gap after the like at ${width}`).toBeGreaterThanOrEqual(0);
+    expect(gap, `the gap after the like at ${width}`).toBeLessThanOrEqual(16);
+    expect(
+      Math.abs(playBox.y + playBox.height / 2 - (likeBox.y + likeBox.height / 2)),
+    ).toBeLessThan(2);
+  }
 });
 
 test('the player docks when scrolled away on a phone, keeps playing, and closes back to its button', async ({

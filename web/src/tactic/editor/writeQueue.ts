@@ -25,12 +25,11 @@ export type SentWrite =
   | { kind: 'discard' };
 
 /**
- * One write: sends with [revision] and gives its result and the revision after it. A revision of
- * null means there is none to go on with, and later writes fail. [write] is what it puts on the
- * server.
+ * One write: sends with [revision] and gives its result and the revision after it. [write] is what
+ * it puts on the server.
  */
 export type WriteJob<T> = {
-  (revision: number): Promise<{ result: T; revision: number | null }>;
+  (revision: number): Promise<{ result: T; revision: number }>;
   write?: SentWrite;
 };
 
@@ -159,7 +158,6 @@ export class WriteQueue {
       try {
         const answer = await job(revision);
         this.known = answer.revision;
-        if (answer.revision === null) this.generation += 1;
         // Only an answer with a new revision empties the list.
         this.sent = [];
         return answer.result;

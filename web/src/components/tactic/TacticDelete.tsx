@@ -14,8 +14,9 @@ export const DELETE_TEXT =
 /** The line under the button when the delete failed for any reason but 401 or 404. */
 export const DELETE_FAILED = '택틱을 삭제하지 못했습니다.';
 
-/** The login popup's words when the session ended before the delete. */
-const DELETE_LOGIN = '로그인이 만료되었습니다. 로그인하면 택틱을 삭제할 수 있습니다.';
+/** The login popup's words: after the session ended, the first line says so. */
+const deleteLogin = (ended: boolean) =>
+  `${ended ? '로그인이 만료되었습니다. ' : ''}로그인하면 택틱을 삭제할 수 있습니다.`;
 
 /**
  * "택틱 삭제" (direction.md 29.7, user decision "1 D (추천)", 2026-12-06): the author's delete, at
@@ -25,13 +26,15 @@ const DELETE_LOGIN = '로그인이 만료되었습니다. 로그인하면 택틱
  *
  * After 204, and after a 404 (it is gone already, which is what was asked), My tactics opens with
  * "택틱을 삭제했습니다." in place of this history entry, so back does not return to a page that is
- * gone. A 401 opens the login popup; anything else closes the dialog and says so under the button.
+ * gone. A 401 opens the login popup, and so does every later press while the viewer is a visitor
+ * (as the row's asksLogin): no DELETE is sent that is bound to fail. Anything else closes the
+ * dialog and says so under the button.
  * The delete takes no revision (spec 8): the read screen holds no unsaved edits.
  */
 export function TacticDelete({ publicId, title }: { publicId: string; title: string }) {
   const titleId = useId();
   const navigate = useNavigate();
-  const { setSessionEnded } = useAccount();
+  const { account, setSessionEnded } = useAccount();
   const openLogin = useLoginPopup();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -58,7 +61,7 @@ export function TacticDelete({ publicId, title }: { publicId: string; title: str
       setOpen(false);
       if (error instanceof ApiError && error.status === 401) {
         setSessionEnded();
-        openLogin({ hint: DELETE_LOGIN, returnFocus: opener });
+        openLogin({ hint: deleteLogin(true), returnFocus: opener });
         return;
       }
       setFailed(true);
@@ -81,6 +84,10 @@ export function TacticDelete({ publicId, title }: { publicId: string; title: str
           aria-haspopup="dialog"
           onClick={() => {
             setFailed(false);
+            if (account.status === 'visitor') {
+              openLogin({ hint: deleteLogin(account.sessionEnded === true), returnFocus: opener });
+              return;
+            }
             setOpen(true);
           }}
         >

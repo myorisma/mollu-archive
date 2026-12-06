@@ -537,6 +537,30 @@ describe('the tactic delete', () => {
     expect(login.textContent).toContain('로그인하면 택틱을 삭제할 수 있습니다.');
   });
 
+  it('sends no second DELETE after a 401: the next press opens the login popup again', async () => {
+    const { server } = await openRead(
+      { mine: true },
+      { [DELETE]: () => problem(401, 'unauthenticated') },
+    );
+    fireEvent.click(removeButton());
+    await act(async () => {
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '삭제' }));
+      await settle();
+    });
+    const login = await screen.findByRole('dialog', { name: '로그인' });
+    fireEvent.click(within(login).getByRole('button', { name: '닫기' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    fireEvent.click(removeButton());
+    expect(screen.queryByRole('dialog', { name: '택틱을 삭제할까요?' })).toBeNull();
+    const again = screen.getByRole('dialog', { name: '로그인' });
+    expect(again.textContent).toContain(
+      '로그인이 만료되었습니다. 로그인하면 택틱을 삭제할 수 있습니다.',
+    );
+    await act(() => settle());
+    expect(server.requests().filter((each) => each === DELETE)).toHaveLength(1);
+  });
+
   it('says it failed under the button for anything else', async () => {
     const { router } = await openRead(
       { mine: true },
