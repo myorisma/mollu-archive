@@ -13,6 +13,7 @@ import {
   VISIBILITIES,
 } from '../tactic/visibility';
 import { Dialog } from './Dialog';
+import { useGameButton } from './GameButton';
 import { CopyIcon } from './icons';
 import { useLoginPopup } from './LoginPopup';
 
@@ -53,6 +54,9 @@ export function ShareDialog({
   const [error, setError] = useState<string | null>(null);
   const openLogin = useLoginPopup();
   const loginButton = useRef<HTMLButtonElement>(null);
+  // One family per footer: 닫기 the small white ig-sub, 바꾸기 the small blue ig-ok (5.2).
+  const close = useGameButton('sub', { small: true });
+  const change = useGameButton('ok', { small: true });
   // The session ended (401): the failure line has the way to the login screen.
   const [ended, setEnded] = useState(false);
   const [copied, setCopied] = useState<'copied' | 'blocked' | null>(null);
@@ -244,12 +248,13 @@ export function ShareDialog({
         </p>
       )}
       <p className="dialog-actions">
-        <button type="button" className="button" onClick={onClose}>
+        <button type="button" className={close.className} style={close.style} onClick={onClose}>
           닫기
         </button>
         <button
           type="button"
-          className="primary-button"
+          className={change.className}
+          style={change.style}
           aria-disabled={off || undefined}
           aria-describedby={same ? sameHint : undefined}
           onClick={send}

@@ -1467,8 +1467,8 @@ describe('EditorPage with the automatic draft', () => {
     );
     const buttons = within(dialog).getAllByRole('button');
     expect(buttons.map((each) => [each.textContent, each.className])).toEqual([
-      ['계속 편집', 'tool-button dialog-cancel'],
-      ['나가기', 'primary-button'],
+      ['계속 편집', 'ig-sub is-small dialog-cancel'],
+      ['나가기', 'ig-ok is-small'],
     ]);
     expect(document.activeElement).toBe(buttons[0]);
   });
@@ -1554,8 +1554,8 @@ describe('EditorPage with the automatic draft', () => {
     expect(within(dialog).getByText(/임시저장하지 못한 편집 내용은 사라집니다/)).toBeTruthy();
     const buttons = within(dialog).getAllByRole('button');
     expect(buttons.map((each) => [each.textContent, each.className])).toEqual([
-      ['나가기', 'tool-button danger'],
-      ['계속 편집', 'primary-button dialog-cancel'],
+      ['나가기', 'ig-sub is-small is-danger'],
+      ['계속 편집', 'ig-ok is-small dialog-cancel'],
     ]);
     expect(document.activeElement).toBe(buttons[1]);
   });

@@ -17,6 +17,7 @@ import {
   searchText,
 } from '../../tactic/studentSearch';
 import { Dialog } from '../Dialog';
+import { useGameButton } from '../GameButton';
 import { StudentFace, useFace } from '../StudentFace';
 import { StudentName } from '../StudentName';
 
@@ -219,6 +220,9 @@ export function StudentPicker({
 }) {
   const [query, setQuery] = useState('');
   const pickedLabelId = useId();
+  // One footer button that changes family as you pick: 닫기 white, the done word blue (5.2).
+  const doneLook = useGameButton('ok', { small: true });
+  const closeLook = useGameButton('sub', { small: true });
   const picked = many ? choices.filter((each) => each.pressed) : [];
 
   return (
@@ -273,7 +277,12 @@ export function StudentPicker({
         }
       />
       <p className="dialog-actions">
-        <button type="button" className={done ? 'primary-button' : 'button'} onClick={onClose}>
+        <button
+          type="button"
+          className={(done ? doneLook : closeLook).className}
+          style={(done ? doneLook : closeLook).style}
+          onClick={onClose}
+        >
           {done ?? '닫기'}
         </button>
       </p>

@@ -9,6 +9,7 @@ import {
   type Student,
   type TacticList,
 } from '../api';
+import { useGameButton } from '../components/GameButton';
 import {
   ClearButton,
   type DetailFold,
@@ -92,6 +93,8 @@ export function TacticListPage() {
   const page = asked ?? 1;
   const { account, setSessionEnded } = useAccount();
   const member = account.status === 'member';
+  // 작성, the list's one primary: the small blue ig-ok (direction.md 5.2).
+  const write = useGameButton('ok', { small: true });
   const applied = useMemo(() => parseFilter(location.search, member), [location.search, member]);
   const query = listQuery(location.search, page, member);
   // A link with the liked filter waits for the account: a member's list, not the public one first.
@@ -264,7 +267,7 @@ export function TacticListPage() {
         </h1>
         {/* The one way into writing, a member's only (direction.md 5.2, 5.9). */}
         {member && (
-          <a className="primary-button" href="/tactics/new">
+          <a className={write.className} style={write.style} href="/tactics/new">
             작성
           </a>
         )}

@@ -114,7 +114,8 @@ describe('the tactic list', () => {
 
     const write = await within(screen.getByRole('main')).findByRole('link', { name: '작성' });
     expect(write.getAttribute('href')).toBe('/tactics/new');
-    expect(write.className).toBe('primary-button');
+    // The small blue ig-ok, every primary's look (direction.md 5.2).
+    expect(write.className).toBe('ig-ok is-small');
   });
 
   it('gives a visitor no "작성"', async () => {
