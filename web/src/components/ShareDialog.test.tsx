@@ -59,7 +59,7 @@ function Opened({
   );
 }
 
-const dialog = () => screen.getByRole('dialog', { name: '공유' });
+const dialog = () => screen.getByRole('dialog', { name: '공유 설정' });
 const radio = (name: RegExp) => within(dialog()).getByRole('radio', { name });
 const change = () => within(dialog()).getByRole('button', { name: '바꾸기' });
 const answered = (visibility: Visibility) => () =>

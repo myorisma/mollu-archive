@@ -60,6 +60,7 @@ import { TACTIC_LIMITS } from '../../tactic/limits';
 import { TacticNames } from '../../tactic/names';
 import { objectOf } from '../../tactic/particles';
 import { ConfirmDialog } from '../Dialog';
+import { useGameButton } from '../GameButton';
 import { useIcons } from '../GameIcons';
 import { ShareIcon } from '../icons';
 import { PopupButton } from '../PopupButton';
@@ -133,6 +134,9 @@ function gimmickName(gimmick: Gimmick) {
 
 /** The data-focus key of the draft notice (direction.md 5.8 "Draft notice"). */
 const DRAFT_NOTICE = 'draft-notice';
+
+/** The hint of an off 저장 when nothing is unsaved (direction.md 29.1). */
+export const NOTHING_TO_SAVE = '저장할 편집 내용이 없습니다.';
 
 /** The data-focus key of the conflict panel's "다시 불러오기". */
 const CONFLICT_RELOAD = 'conflict-reload';
@@ -397,6 +401,11 @@ export function Editor({
   }, [focusKey]);
 
   const dirty = !sameContent(saved, edited);
+  // Nothing to save (direction.md 29.1), unless the draft line asks for 저장 to check the server
+  // again ("저장을 누르면 다시 확인합니다"): then 저장 stays on even with the saved content.
+  const clean = !dirty && draft.draft.kind !== 'unmatched';
+  const saveHintId = useId();
+  const saveLook = useGameButton('final', { small: true, className: 'editor-save' });
   const hasUniqueItem = useMemo(() => {
     const items = new Map(data.students.map((student) => [student.id, student.hasUniqueItem]));
     return (studentId: number) => items.get(studentId) ?? true;
@@ -715,7 +724,8 @@ export function Editor({
       pressWhileLocked();
       return;
     }
-    if (saving || draft.discarding) return;
+    // Nothing to save: 저장 is off and a press does nothing (direction.md 29.1).
+    if (saving || draft.discarding || clean) return;
     autosave.changed(edited);
     setResult(null);
     const outcome = await autosave.save();
@@ -1001,26 +1011,35 @@ export function Editor({
             onProblems={goToProblems}
           />
           <div className="editor-actions">
+            {/* One joined plate behind two buttons (direction.md 5.8 "Edit bar buttons"). */}
+            <div className="edit-pair">
+              <button
+                type="button"
+                ref={shareButton}
+                className="popup-button"
+                aria-haspopup="dialog"
+                onClick={() => setSharing(true)}
+              >
+                <ShareIcon />
+                공유 설정
+              </button>
+              <PopupButton word="미리보기" onClick={openPreview} />
+            </div>
             <button
               type="button"
-              ref={shareButton}
-              className="tool-button"
-              aria-haspopup="dialog"
-              onClick={() => setSharing(true)}
-            >
-              <ShareIcon />
-              공유
-            </button>
-            <PopupButton word="미리보기" onClick={openPreview} />
-            <button
-              type="button"
-              className="primary-button"
+              {...saveLook}
               data-focus="save"
-              aria-disabled={saving || locked || draft.discarding || undefined}
+              aria-disabled={saving || locked || draft.discarding || clean || undefined}
+              aria-describedby={clean && !locked ? saveHintId : undefined}
               onClick={save}
             >
               저장
             </button>
+            {clean && !locked && (
+              <span id={saveHintId} className="visually-hidden">
+                {NOTHING_TO_SAVE}
+              </span>
+            )}
           </div>
           {/* In the bar, which stays in sight where the button was pressed. */}
           {popupBlocked && (
@@ -1424,14 +1443,12 @@ function DraftNoticePanel({
   const { first, rest } = noticeSentences(notice);
   const off = busy || undefined;
   const described = { 'aria-describedby': `${id}-text` };
+  // The notice's buttons at the compact size (direction.md 29.1): 이어서 편집 the blue confirm,
+  // 버리기 the white plate with a fixed red word.
+  const continueLook = useGameButton('ok', { className: 'is-compact' });
+  const discardLook = useGameButton('sub', { className: 'is-compact is-danger' });
   const discard = (
-    <button
-      type="button"
-      className="tool-button danger"
-      {...described}
-      aria-disabled={off}
-      onClick={onDiscard}
-    >
+    <button type="button" {...discardLook} {...described} aria-disabled={off} onClick={onDiscard}>
       버리기
     </button>
   );
@@ -1471,7 +1488,7 @@ function DraftNoticePanel({
           <>
             <button
               type="button"
-              className="primary-button"
+              {...continueLook}
               {...described}
               aria-disabled={off}
               onClick={onContinue}
