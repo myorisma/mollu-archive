@@ -148,7 +148,7 @@ describe('the keys 1–6', () => {
     keyInBox('1', { isComposing: true });
     const title = screen.getByRole('textbox', { name: '택틱 제목' });
     fireEvent.keyDown(title, { key: '1' });
-    const share = screen.getByRole('button', { name: '공유' });
+    const share = screen.getByRole('button', { name: '공유 설정' });
     share.focus();
     fireEvent.keyDown(share, { key: '1' });
     expect(blocksOf('s1')).toBe(2);
