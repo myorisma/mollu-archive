@@ -289,16 +289,20 @@ function useMiniPlayer(
   }, [docked, box]);
 }
 
-/** How long a scroll goes without a step before it counts as settled, where scrollend is missing. */
+/**
+ * How long a scroll goes without a step before it counts as settled, where scrollend is missing;
+ * also how soon a step must come for a scroll to count as under way at all.
+ */
 const SETTLE_MS = 150;
 
 /**
  * Calls back once, when the scroll under way (a smooth one, as of the End key) comes to rest: at
- * its scrollend, or after a pause in its steps. Returns the stop. A page that does not scroll never
- * calls back.
+ * its scrollend, or after a pause in its steps. Returns the stop. With no step within SETTLE_MS
+ * there was no scroll under way: it stops without a call, so a later, unrelated scroll (a focus
+ * move, say) is never taken for it.
  */
 function onScrollSettled(settled: () => void): () => void {
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined = setTimeout(() => stop(), SETTLE_MS);
   const stop = () => {
     clearTimeout(timer);
     window.removeEventListener('scroll', step);

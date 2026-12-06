@@ -219,6 +219,34 @@ describe('the mini player', () => {
     expect(scrollBy).toHaveBeenCalledTimes(1);
   });
 
+  it('does not take a later scroll for the end jump when no scroll was under way at the docking', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      setUp(390);
+      const scrollBy = vi.fn();
+      vi.stubGlobal('scrollBy', scrollBy);
+      vi.stubGlobal('innerHeight', 900);
+      vi.stubGlobal('scrollY', 1054);
+      let height = 2357;
+      vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(() => height);
+      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(161);
+      render(<Player />);
+      fireEvent.click(screen.getByRole('button', { name: '참고 영상' }));
+      scrolled(true);
+      height = 2357 + 185;
+      // No step comes within SETTLE_MS of the docking.
+      vi.advanceTimersByTime(200);
+      // A focus scroll later lands on the old end: it is left there.
+      vi.stubGlobal('scrollY', 2357 - 900);
+      fireEvent.scroll(window);
+      vi.advanceTimersByTime(200);
+      fireEvent(window, new Event('scrollend'));
+      expect(scrollBy).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('does not scroll when the dock comes before the page’s end', () => {
     setUp(390);
     const scrollBy = vi.fn();
@@ -299,14 +327,17 @@ describe('the mini player', () => {
     const inFixed = document.createElement('button');
     fixed.append(inFixed);
     document.body.append(dialog, fixed);
-    fireEvent.focusIn(inDialog);
-    fireEvent.focusIn(inFixed);
     // Left of the dock (16 to 136, the dock from 144): not covered.
     fireEvent.focusIn(document.querySelector('.after') as HTMLElement);
     expect(scrollBy).not.toHaveBeenCalled();
 
-    // The same line under the dock is scrolled clear: 716 - (647 - 12).
+    // Across the dock both ways, yet in the top layer or a fixed box: not scrolled for.
     left = 200;
+    fireEvent.focusIn(inDialog);
+    fireEvent.focusIn(inFixed);
+    expect(scrollBy).not.toHaveBeenCalled();
+
+    // The same line in the page is scrolled clear: 716 - (647 - 12).
     fireEvent.focusIn(document.querySelector('.after') as HTMLElement);
     expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ top: 81, behavior: 'instant' });
     dialog.remove();

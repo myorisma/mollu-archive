@@ -574,20 +574,25 @@ test('a Tab move in the share window leaves the page behind it where it is', asy
   await expect(dialog).toBeVisible();
   const dock = await player.boundingBox();
   if (dock === null) throw new Error('no dock');
+  // Room to scroll down, so a scroll for a stop would show.
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollHeight - window.innerHeight - window.scrollY,
+    ),
+  ).toBeGreaterThan(50);
   let lowStops = 0;
   for (let step = 0; step < 6; step++) {
     await page.keyboard.press('Tab');
     const where = await page.evaluate(async () => {
       await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-      return {
-        bottom: document.activeElement?.getBoundingClientRect().bottom ?? 0,
-        scrollY: window.scrollY,
-      };
+      const box = document.activeElement?.getBoundingClientRect();
+      return { bottom: box?.bottom ?? 0, right: box?.right ?? 0, scrollY: window.scrollY };
     });
-    if (where.bottom > dock.y) lowStops++;
+    // Across the dock both ways: only the dialog guard keeps the page still.
+    if (where.bottom > dock.y && where.right > dock.x) lowStops++;
     expect(where.scrollY, `Tab ${step}`).toBe(before);
   }
-  expect(lowStops, 'a stop in the window below the dock top').toBeGreaterThan(0);
+  expect(lowStops, 'a stop in the window across the dock').toBeGreaterThan(0);
 });
 
 // Closing from the dock removes the player's place above the view. Chromium and Firefox hold the
