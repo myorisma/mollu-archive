@@ -1753,9 +1753,8 @@ describe('EditorPage: the growth table', () => {
     enter(`${ME} 능력 개방 공격력 0~25`, '3');
     pressStar('4성');
 
-    expect(
-      screen.getByText(`${ME}: 5성 아래라 전용무기 레벨과 능력 개방 값을 비웠습니다.`),
-    ).toBeTruthy();
+    // Nothing is said under the table after an action (direction.md 29.4).
+    expect(screen.queryByText(/비웠습니다/)).toBeNull();
     for (const name of ['전용무기 레벨 1~60', '능력 개방 공격력 0~25', '능력 개방 치유력 0~25']) {
       const off = cell(`${ME} ${name}`);
       expect(off.value).toBe('');
@@ -1799,13 +1798,12 @@ describe('EditorPage: the growth table', () => {
     expect(sentMember(sent)?.spec).toEqual({ weaponLevel: 40, skills: { ex: 5, basic: 10 } });
   });
 
-  it('turns 퍼펙트 적용 on: the highest values, the unique item only for a student with one, the cells shut, and takes it back', async () => {
+  it('turns 퍼펙트 적용 on: the highest values, the unique item only for a student with one, the cells shut, and 실행 취소 takes it back', async () => {
     const { sent } = serveExample({}, assistWith({ bondRank: 20, potential: { attack: 4 } }));
     await openEditor();
     const perfect = (who: string) => screen.getByRole('switch', { name: `${who} 퍼펙트 적용` });
 
     fireEvent.click(perfect(ME));
-    expect(screen.getByText(`${ME}에 퍼펙트를 적용했습니다.`)).toBeTruthy();
     expect(perfect(ME).getAttribute('aria-checked')).toBe('true');
     expect(perfect(ME).textContent).toBe('ON');
     expect(starValue()).toBe('w4');
@@ -1852,7 +1850,9 @@ describe('EditorPage: the growth table', () => {
     }
 
     fireEvent.click(perfect(ASSIST));
-    expect(screen.getByText(`${ASSIST}에 퍼펙트를 적용했습니다.`)).toBeTruthy();
+    // No line under the table and no "되돌리기" of its own (direction.md 29.4).
+    expect(screen.queryByText(/퍼펙트를 적용했습니다/)).toBeNull();
+    expect(screen.queryByRole('button', { name: '되돌리기' })).toBeNull();
     // No unique item: the cell stays the hatched "not there" cell, not a shut one.
     const item = cell(`${ASSIST} 애용품 티어 1~2`);
     expect(item.className).not.toContain('is-locked');
@@ -1877,22 +1877,15 @@ describe('EditorPage: the growth table', () => {
     });
     expect(sentMember(sent, 'special1')?.perfect).toBe(true);
 
-    // 인연 and 능력 개방 typed after the switch are not what it wrote: they stay after the undo.
-    enter(`${ASSIST} 인연 랭크 1~100`, '30');
-    enter(`${ASSIST} 능력 개방 치유력 0~25`, '5');
-    // "되돌리기" brings back what 퍼펙트 wrote, switch off, and the focus to the switch.
+    // An accidental ON is taken back by the document's 실행 취소 (29.4, 29.8): one entry.
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: '되돌리기' }));
+      fireEvent.click(screen.getAllByRole('button', { name: '실행 취소' })[0]);
       await settle();
     });
-    expect(screen.getByText(`${ASSIST}의 퍼펙트 적용을 되돌렸습니다.`)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: '되돌리기' })).toBeNull();
-    expect(document.activeElement).toBe(perfect(ASSIST));
     expect(perfect(ASSIST).getAttribute('aria-checked')).toBe('false');
     expect(cell(`${ASSIST} 레벨 1~90`).value).toBe('');
     expect(cell(`${ASSIST} 레벨 1~90`).getAttribute('aria-disabled')).toBeNull();
-    expect(cell(`${ASSIST} 인연 랭크 1~100`).value).toBe('30');
-    expect(cell(`${ASSIST} 능력 개방 치유력 0~25`).value).toBe('5');
+    expect(cell(`${ASSIST} 인연 랭크 1~100`).value).toBe('20');
     expect(cell(`${ASSIST} 능력 개방 공격력 0~25`).value).toBe('4');
     expect(cell(`${ME} 레벨 1~90`).value).toBe('90');
   });
@@ -1911,9 +1904,7 @@ describe('EditorPage: the growth table', () => {
     expect(cell(`${ME} 레벨 1~90`).getAttribute('aria-disabled')).toBe('true');
 
     fireEvent.click(perfect);
-    expect(
-      screen.getByText(`${ME}의 퍼펙트 적용을 껐습니다. 값은 그대로 두었습니다.`),
-    ).toBeTruthy();
+    expect(screen.queryByText(/퍼펙트 적용을 껐습니다/)).toBeNull();
     expect(perfect.getAttribute('aria-checked')).toBe('false');
     expect(perfect.textContent).toBe('OFF');
     // No "되돌리기" for turning it off: nothing was overwritten.
@@ -2065,10 +2056,10 @@ describe('EditorPage: the growth table', () => {
     fireEvent.blur(slot(1));
     expect(slot(3).value).toBe('7');
 
-    // Left empty: the slots behind go, and it is said.
+    // Left empty: the slots behind go, with no line under the table (direction.md 29.4).
     enter(`${ME} 장비 1칸 티어 1~10`, '');
     fireEvent.blur(slot(1));
-    expect(screen.getByText(`${ME}: 2칸, 3칸도 비웠습니다.`)).toBeTruthy();
+    expect(screen.queryByText(/비웠습니다/)).toBeNull();
     expect(slot(2).value).toBe('');
     expect(slot(3).value).toBe('');
     await save();
@@ -2122,6 +2113,17 @@ describe('EditorPage: the formation cards', () => {
       .map((each) => each.getAttribute('aria-label'));
   const status = () => document.querySelector('.party-status')?.textContent;
 
+  /** From here the clock moves only when the test says so. */
+  const holdClock = () =>
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: false });
+
+  async function wait(ms: number) {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+      for (let turn = 0; turn < 20; turn++) await new Promise((resolve) => setImmediate(resolve));
+    });
+  }
+
   /** Six members, none of them a start skill yet. */
   function fullDocument(): TacticDocument {
     const document = structuredClone(EXAMPLE);
@@ -2165,6 +2167,73 @@ describe('EditorPage: the formation cards', () => {
     // The slot, the start order and the spec are as they were.
     expect(skillNames()).toEqual(['시작 스킬 1번 시험학생일', '시작 스킬 2번 시험학생이(수영복)']);
     expect(described(button('시험학생일 빼기'))).toEqual(['5성, 전무 3성']);
+  });
+
+  it('keeps the notice and 되돌리기 with no timer, as a box only while it is up (direction.md 29.4)', async () => {
+    serveExample();
+    await openEditor();
+    const box = () => document.querySelector('.party-status') as HTMLElement;
+    expect(box().className).toContain('is-empty');
+    holdClock();
+    fireEvent.click(button('시험학생일 빼기'));
+    expect(box().className).not.toContain('is-empty');
+    const undo = button('되돌리기');
+    // The white compact game button, pinned in the notice.
+    expect(undo.className).toContain('ig-sub');
+    expect(undo.className).toContain('is-compact');
+    await wait(60_000);
+    expect(status()).toBe('시험학생일을 뺐습니다. 되돌리기');
+    expect(button('되돌리기')).toBeTruthy();
+  });
+
+  it('drops the notice at the next action in the party', async () => {
+    serveExample();
+    await openEditor();
+    fireEvent.click(button('시험학생일 빼기'));
+    expect(button('되돌리기')).toBeTruthy();
+    fireEvent.change(screen.getByRole('textbox', { name: '파티 이름' }), {
+      target: { value: '새 이름' },
+    });
+    expect(status()).toBe('');
+    expect(document.querySelector('.party-status')?.className).toContain('is-empty');
+    expect(screen.queryByRole('button', { name: '되돌리기' })).toBeNull();
+  });
+
+  it('puts 되돌리기 in the undo history as its own entry, so 실행 취소 stays in one line', async () => {
+    serveExample();
+    await openEditor();
+    const undoAll = () => screen.getAllByRole('button', { name: '실행 취소' })[0];
+    const redoAll = () => screen.getAllByRole('button', { name: '다시 실행' })[0];
+    const steps = () => document.querySelector('.steps-status')?.textContent;
+    fireEvent.click(button('시험학생일 빼기'));
+    fireEvent.click(button('되돌리기'));
+    expect(button('시험학생일 빼기')).toBeTruthy();
+
+    // 실행 취소 takes back the 되돌리기 first: the student is out again, by its label.
+    fireEvent.click(undoAll());
+    expect(steps()).toBe('실행 취소: 되돌리기: 시험학생일 빼기');
+    expect(screen.queryByRole('button', { name: '시험학생일 빼기' })).toBeNull();
+    // Then the removal: back in, and nothing was taken out of the line.
+    fireEvent.click(undoAll());
+    expect(steps()).toBe('실행 취소: 시험학생일 빼기');
+    expect(button('시험학생일 빼기')).toBeTruthy();
+    fireEvent.click(redoAll());
+    fireEvent.click(redoAll());
+    expect(steps()).toBe('다시 실행: 되돌리기: 시험학생일 빼기');
+    expect(button('시험학생일 빼기')).toBeTruthy();
+  });
+
+  it('keeps the focus on the page when Ctrl+Z takes 되돌리기 away under it', async () => {
+    serveExample();
+    await openEditor();
+    fireEvent.click(button('시험학생일 빼기'));
+    const undo = button('되돌리기');
+    undo.focus();
+    fireEvent.keyDown(undo, { key: 'z', ctrlKey: true });
+    expect(screen.queryByRole('button', { name: '되돌리기' })).toBeNull();
+    // The next control, always there: the start-skill toggle of the same party.
+    const toggle = screen.getAllByRole('button', { name: '시작 스킬 편집 모드' })[0];
+    await vi.waitFor(() => expect(document.activeElement).toBe(toggle));
   });
 
   it('drops 되돌리기 for a taken-out student once another fills the slot', async () => {

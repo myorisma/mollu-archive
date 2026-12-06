@@ -37,7 +37,6 @@ import {
   setTarget,
   setTiming,
   switchForm,
-  undoPerfect,
 } from './edit';
 
 // Plan step 8, section 7, test 7: each action of the editor, as a pure function.
@@ -730,48 +729,6 @@ describe('퍼펙트 적용', () => {
     const before = content();
     expect(setPerfect(before, 0, 'special1', false, false)).toBe(before);
     expect(setPerfect(before, 0, 'striker2', true, true)).toBe(before);
-  });
-
-  it('takes back only what it wrote: 인연 and 능력 개방 typed since stay', () => {
-    const before = setSpecValues(content(), 0, 'special1', [
-      ['star', 3],
-      ['level', 50],
-      ['equipmentTiers.0', 6],
-      ['equipmentTiers.1', 5],
-      ['bondRank', 10],
-    ]);
-    const was = special(before).spec ?? null;
-    let edited = setPerfect(before, 0, 'special1', true, true);
-    edited = setSpec(edited, 0, 'special1', 'bondRank', 30);
-    edited = setSpec(edited, 0, 'special1', 'potential.attack', 7);
-    const back = undoPerfect(edited, 0, 'special1', was, true);
-    expect('perfect' in special(back)).toBe(false);
-    expect(special(back).spec).toEqual({
-      star: 3,
-      level: 50,
-      equipmentTiers: [6, 5],
-      bondRank: 30,
-      potential: { attack: 7 },
-    });
-    // Nothing before and nothing typed since: no spec at all.
-    const bare = setPerfect(content(), 0, 'special1', true, false);
-    expect('spec' in special(undoPerfect(bare, 0, 'special1', null, false))).toBe(false);
-  });
-
-  it('keeps a value it wrote that has changed since, and the unique item it did not write', () => {
-    const before = setSpecValues(content(), 0, 'special1', [
-      ['level', 50],
-      ['uniqueItemTier', 1],
-    ]);
-    const was = special(before).spec ?? null;
-    // No unique item to write: 퍼펙트 leaves the tier, and the undo does too.
-    let edited = setPerfect(before, 0, 'special1', true, false);
-    edited = setSpec(edited, 0, 'special1', 'level', 88);
-    edited = setSpec(edited, 0, 'special1', 'uniqueItemTier', 2);
-    const back = special(undoPerfect(edited, 0, 'special1', was, false)).spec;
-    expect(back?.level).toBe(88);
-    expect(back?.uniqueItemTier).toBe(2);
-    expect(back?.star).toBeUndefined();
   });
 
   it('keeps the mark through a form switch and loses it with the student', () => {

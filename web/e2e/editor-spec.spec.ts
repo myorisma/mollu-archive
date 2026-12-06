@@ -65,7 +65,6 @@ test('퍼펙트 적용 fills and shuts a row, is saved, and is shown in the prev
   await expect(table(page).getByRole('rowheader')).toHaveCount(3);
   await expect(perfect(page, '학생10001')).toHaveAttribute('aria-checked', 'false');
   await perfect(page, '학생10001').click();
-  await expect(page.getByText('학생10001에 퍼펙트를 적용했습니다.')).toBeVisible();
   await expect(perfect(page, '학생10001')).toHaveAttribute('aria-checked', 'true');
   await expect(perfect(page, '학생10001')).toHaveText('ON');
   await expectStar(page, '학생10001', '전무 4');
@@ -489,20 +488,23 @@ for (const theme of ['light', 'dark'] as const) {
       await hp.scrollIntoViewIfNeeded();
       await shoot(`start-hp-${at}`);
 
+      // The function guides sit together above the table, the 퍼펙트 line first (direction.md
+      // 29.4), and nothing is written under it.
+      const hintBox = await growth.locator('.growth-hint').boundingBox();
+      const noteBox = await growth.locator('.growth-note').boundingBox();
+      const scrollBox = await growth.locator('.growth-scroll').boundingBox();
+      expect((hintBox?.y ?? 0) + (hintBox?.height ?? 0)).toBeLessThanOrEqual(noteBox?.y ?? 0);
+      expect((noteBox?.y ?? 0) + (noteBox?.height ?? 0)).toBeLessThanOrEqual(scrollBox?.y ?? 0);
+      await expect(growth.locator('.growth-status')).toHaveCount(0);
+
       // Folded, only the title row stays; open again. The button keeps its place in the table's
-      // box whatever the hint's height (measured from the box, as the page may scroll when it
-      // gets shorter). At 1024 the hint takes two lines beside the title.
+      // box (measured from the box, as the page may scroll when it gets shorter).
       const heading = growth.getByRole('heading', { name: '파티1 학생 상세 스펙' });
       const foldButton = growth.locator('.growth-fold');
       const fromBox = async () => {
         const [box, button] = [await growth.boundingBox(), await foldButton.boundingBox()];
         return { x: (button?.x ?? 0) - (box?.x ?? 0), y: (button?.y ?? 0) - (box?.y ?? 0) };
       };
-      if (width === 1024) {
-        const hint = await growth.locator('.growth-hint').boundingBox();
-        const title = await heading.boundingBox();
-        expect(hint?.height ?? 0).toBeGreaterThan((title?.height ?? 0) * 1.5);
-      }
       const openPlace = await fromBox();
       await growth.getByRole('button', { name: '접기' }).click();
       await expect(table(page)).toBeHidden();
@@ -586,7 +588,8 @@ test('an emptied equipment slot takes those behind it when it is left', async ({
   await one.press('Tab');
   await expect(two).toHaveValue('');
   await expect(two).toHaveAttribute('aria-disabled', 'true');
-  await expect(page.getByText('학생10001: 2칸도 비웠습니다.')).toBeAttached();
+  // Nothing is written under the table after the action (direction.md 29.4).
+  await expect(page.getByText('학생10001: 2칸도 비웠습니다.')).toHaveCount(0);
 });
 
 test('an empty cell drops its "–" while it has the focus and shows it again when left empty', async ({
