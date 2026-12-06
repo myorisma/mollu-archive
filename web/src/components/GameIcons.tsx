@@ -153,10 +153,27 @@ export function RoleName({ role }: { role: Student['role'] }) {
  * text color, so it follows the button in light, dark and forced colors. Decorative; the button's
  * name stays its words. Nothing without the picture, and the button shows the words alone.
  */
-export function UndoIcon() {
+export function UndoIcon({ redo = false, drawn = false }: { redo?: boolean; drawn?: boolean }) {
   const url = usePicture(useIcons()?.common?.undo);
-  if (!url) return null;
-  return <span className="undo-icon" style={maskStyle(url)} aria-hidden="true" />;
+  // 다시 실행 is the same arrow turned round (direction.md 29.8).
+  const className = redo ? 'undo-icon is-redo' : 'undo-icon';
+  if (!url) {
+    // [drawn]: the button may be icon-only on a phone (29.8), so a drawn arrow stands in.
+    if (!drawn) return null;
+    return (
+      <svg className={`${className} is-drawn`} viewBox="0 0 16 14" aria-hidden="true">
+        <path
+          d="M5 1.5 1.5 5 5 8.5M1.5 5h8a4 4 0 0 1 0 8H6"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    );
+  }
+  return <span className={className} style={maskStyle(url)} aria-hidden="true" />;
 }
 
 /**
