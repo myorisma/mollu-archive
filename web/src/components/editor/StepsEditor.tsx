@@ -1,8 +1,8 @@
 import { DragDropProvider } from '@dnd-kit/react';
-import { memo, type ReactNode, useId, useMemo, useRef, useState } from 'react';
-import type { Block, CardStep, DividerStep, Step } from '../../api';
+import { memo, useId, useMemo, useRef, useState } from 'react';
+import type { CardStep, DividerStep, Step } from '../../api';
 import { copyWithoutCopier } from '../../tactic/copy';
-import { cardCalled, cardInBrackets, handleName } from '../../tactic/editor/dnd/announcements';
+import { handleName } from '../../tactic/editor/dnd/announcements';
 import {
   applyMove,
   blockPlace,
@@ -15,11 +15,7 @@ import {
 import {
   addCard,
   addDivider,
-  type BlockPlace,
-  blockNeighbour,
-  moveBlock,
   moveStep,
-  removeBlock,
   removeStep,
   setCustomLabel,
   setDividerLabel,
@@ -34,8 +30,9 @@ import { objectOf } from '../../tactic/particles';
 import { UndoIcon } from '../GameIcons';
 import { BlockList } from '../tactic/BlockList';
 import { type CardDrag, cardItem, TacticCard, TimingButton } from '../tactic/TacticCard';
+import { BLOCK_TOOLS_HINT, blockWords, FullMoveNotes, useBlockTools } from './BlockTools';
 import { CopyWarning } from './CopyWarning';
-import { errorsAt, FieldErrors, useEditor } from './EditorContext';
+import { errorsAt, FieldErrors, focusPressed, useEditor } from './EditorContext';
 import { BlockDragCopy, DraggableBlock, useStepDrag, useStepsDrag } from './stepsDrag';
 import { TargetPicker } from './TargetPicker';
 import { TextDialog } from './TextDialog';
@@ -43,32 +40,8 @@ import { TimingInput } from './TimingInput';
 
 /** The data-focus keys of the steps list. */
 export const stepFocus = (id: string) => `step-${id}`;
-const blockFocus = (id: string) => `block-${id}`;
 const handleFocus = (id: string) => `drag-${id}`;
 const ADD_CARD = 'add-card';
-
-/**
- * What a block is called in the tools and the announcements: "EX 시로코", "사본 시로코*테러",
- * "그로기", and an EX step tag's with the tag's full name: "EX 1충전 아리스(무장)". A skill block's
- * stored variant is not in it (direction.md 4.2 "스킬 이름(변형)").
- */
-export function blockWords(block: Block, names: ReturnType<typeof useEditor>['names']): string {
-  switch (block.type) {
-    case 'ex': {
-      const tag = names.exTag(block);
-      const student = names.student(block.studentId).label;
-      return tag ? `EX ${tag.name} ${student}` : `EX ${student}`;
-    }
-    case 'basic':
-      return `기본 스킬 ${names.student(block.studentId).label}`;
-    case 'copy':
-      return `사본 ${names.student(block.studentId).label}`;
-    case 'gimmick':
-      return names.gimmick(block.gimmickId).name;
-    case 'custom':
-      return block.label;
-  }
-}
 
 /** A card's words: "03:30.000 카드", "시점 없는 카드". */
 export function cardWords(step: CardStep): string {
@@ -76,7 +49,7 @@ export function cardWords(step: CardStep): string {
   return shown === null ? '시점 없는 카드' : `${shown} 카드`;
 }
 
-type Tool = { kind: 'target' } | { kind: 'label' } | null;
+type Tool = { kind: 'target'; blockId: string } | { kind: 'label' } | null;
 
 /**
  * A party's cards and dividers (direction.md 5.8 "카드", option A): the cards that are not chosen
@@ -191,6 +164,9 @@ export function StepsEditor({
     toggle(stepId) {
       onChoose(stepId === chosen ? null : stepId);
       onChooseBlock(null);
+      // The card is drawn anew open or closed: the focus follows to its new button, so it stays in
+      // the steps box and the keys 1–6 go on working (direction.md 29.8).
+      focusLater(stepFocus(stepId));
     },
     move(stepId, by, focusKey) {
       const at = steps.findIndex((step) => step.id === stepId);
@@ -234,7 +210,7 @@ export function StepsEditor({
   const off = (on: boolean) => (on ? undefined : true);
 
   return (
-    <section className="steps-box" aria-labelledby={titleId}>
+    <section className="steps-box" aria-labelledby={titleId} onClickCapture={focusPressed}>
       {/* The fixed header (direction.md 29.8): the title with the count, the adders, 실행 취소 and
           다시 실행, and one status line under them. */}
       <div className="steps-head">
@@ -624,25 +600,24 @@ function ChosenCard({
   away: boolean;
   settled: string | null;
 }) {
-  const { content, edit, names, announce, focusLater } = useEditor();
+  const { content, edit, names, announce, focusLater, locked } = useEditor();
   const memoId = useId();
   const [tool, setTool] = useState<Tool>(null);
+  const steps = content.document.parties[party]?.steps ?? NO_STEPS;
   const at = step.blocks.findIndex((block) => block.id === chosenBlock);
   const block = at < 0 ? undefined : step.blocks[at];
-
-  function removeChosen() {
-    if (!block) return;
-    const next = step.blocks[at + 1] ?? step.blocks[at - 1];
-    edit((now) => removeBlock(now, party, step.id, block.id));
-    onChooseBlock(null);
-    announce(`${blockWords(block, names)} 블록을 삭제했습니다.`);
-    focusLater(next ? blockFocus(next.id) : stepFocus(step.id));
-  }
-
-  const skill =
-    block && (block.type === 'ex' || block.type === 'basic' || block.type === 'copy')
-      ? block
-      : undefined;
+  const blockTools = useBlockTools({
+    party,
+    step,
+    steps,
+    chosenBlock,
+    onChooseBlock,
+    onCrossed: onOpenCard,
+    onAddTarget: (blockId) => setTool({ kind: 'target', blockId }),
+    cardFocus: stepFocus(step.id),
+  });
+  const picking =
+    tool?.kind === 'target' ? step.blocks.find((each) => each.id === tool.blockId) : undefined;
 
   return (
     <li {...cardItem(step.id, 'tactic-card is-pressed is-editing', drag)}>
@@ -654,11 +629,17 @@ function ChosenCard({
         <BlockList
           blocks={step.blocks}
           names={names}
-          pressOf={(each) => ({
-            pressed: each.id === chosenBlock,
-            onPress: () => onChooseBlock(each.id === chosenBlock ? null : each.id),
-            focusKey: blockFocus(each.id),
-          })}
+          // While the draft offer locks the editor no card is being edited: no tools, no pale
+          // frame and no "+" (direction.md 29.9).
+          pressOf={(each) =>
+            locked
+              ? {
+                  pressed: each.id === chosenBlock,
+                  onPress: () => onChooseBlock(each.id === chosenBlock ? null : each.id),
+                  focusKey: `block-${each.id}`,
+                }
+              : blockTools.pressOf(each)
+          }
           renderBlock={(each, press) => (
             <DraggableBlock
               key={each.id}
@@ -681,43 +662,22 @@ function ChosenCard({
           timing={step.timing}
           onChange={(timing) => edit((now) => setTiming(now, party, step.id, timing))}
         />
-        {block ? (
-          // biome-ignore lint/a11y/useSemanticElements: a group of tools, not a form's fieldset
-          <div className="block-tools" role="group" aria-label="선택한 블록 도구">
-            <span className="which">선택한 블록: {blockWords(block, names)}</span>
-            <BlockMoves
-              party={party}
-              steps={content.document.parties[party]?.steps ?? NO_STEPS}
-              from={{ stepId: step.id, index: at }}
-              onCrossed={onOpenCard}
-            />
-            {/* No "변형 이름" (direction.md 5.8, 2026-11-30): a stored variant stays as it is. */}
-            {skill && (
-              <button
-                type="button"
-                className="tool-button"
-                onClick={() => setTool({ kind: 'target' })}
-              >
-                대상 바꾸기
-              </button>
-            )}
-            {block.type === 'custom' && (
-              <button
-                type="button"
-                className="tool-button"
-                onClick={() => setTool({ kind: 'label' })}
-              >
-                내용 수정
-              </button>
-            )}
-            <button type="button" className="tool-button danger" onClick={removeChosen}>
-              <span aria-hidden="true">×</span> 블록 삭제
+        {step.blocks.length > 0 && <p className="card-hint">{BLOCK_TOOLS_HINT}</p>}
+        {block && !locked && (
+          <FullMoveNotes steps={steps} stepId={step.id} block={block} index={at} />
+        )}
+        {/* A written-in block's words are changed here; the block's own tools are on it
+            (direction.md 29.6). No "변형 이름" (5.8, 2026-11-30). */}
+        {block?.type === 'custom' && (
+          <p className="block-custom-edit">
+            <button
+              type="button"
+              className="tool-button"
+              aria-label={`${blockWords(block, names)} 내용 수정`}
+              onClick={() => setTool({ kind: 'label' })}
+            >
+              내용 수정
             </button>
-          </div>
-        ) : (
-          <p className="card-hint">
-            블록을 누르면 옮기기·대상·삭제 도구가 이 자리에 나옵니다. 블록은 왼쪽 팔레트에서
-            추가합니다.
           </p>
         )}
         <div className="field memo-edit">
@@ -732,18 +692,21 @@ function ChosenCard({
         {copyWarning && <CopyWarning />}
         <StepToolRow id={step.id} tools={tools} removeLabel="카드 삭제" onRemove={onRemove} />
       </div>
-      {tool?.kind === 'target' && skill && (
-        <TargetPicker
-          party={party}
-          current={skill.target ?? null}
-          onPick={(target) => {
-            edit((now) => setTarget(now, party, step.id, skill.id, target));
-            announce(target === null ? '대상을 뺐습니다.' : '대상을 바꿨습니다.');
-            setTool(null);
-          }}
-          onClose={() => setTool(null)}
-        />
-      )}
+      {picking &&
+        (picking.type === 'ex' || picking.type === 'basic' || picking.type === 'copy') && (
+          <TargetPicker
+            party={party}
+            onPick={(target) => {
+              edit((now) => setTarget(now, party, step.id, picking.id, target));
+              // Said only, never the steps header's status line (direction.md 29.6 names that one
+              // for deletes and removals).
+              announce('대상을 골랐습니다.');
+              setTool(null);
+              focusLater(`block-${picking.id}`);
+            }}
+            onClose={() => setTool(null)}
+          />
+        )}
       {tool?.kind === 'label' && block?.type === 'custom' && (
         <TextDialog
           title="직접 입력 블록 내용"
@@ -760,85 +723,6 @@ function ChosenCard({
       )}
     </li>
   );
-}
-
-/**
- * "앞으로" and "뒤로" of the chosen block: one place in its card, or across its card's end into the
- * card before or after (direction.md 5.8 "카드를 넘는 앞으로·뒤로"), the way to move a block
- * without dragging. The moved block stays chosen, in its new card.
- */
-function BlockMoves({
-  party,
-  steps,
-  from,
-  onCrossed,
-}: {
-  party: number;
-  steps: readonly Step[];
-  from: BlockPlace;
-  onCrossed: (stepId: string) => void;
-}) {
-  const { edit, announce, focusLater } = useEditor();
-  const id = useId();
-
-  function tool(by: -1 | 1, words: string, icon: ReactNode) {
-    const next = blockNeighbour(steps, from, by);
-    const key = by < 0 ? 'earlier' : 'later';
-    const note = next?.crossed ? `${id}-${key}` : undefined;
-    return (
-      <>
-        <button
-          type="button"
-          className="tool-button"
-          data-focus={`${key}-${from.stepId}`}
-          aria-disabled={next === null || next.full || undefined}
-          aria-describedby={note}
-          onClick={() => {
-            if (next === null || next.full) return;
-            const { to } = next;
-            edit((now) => moveBlock(now, party, from, to));
-            if (!next.crossed) {
-              announce(`${to.index + 1}번째로 옮겼습니다.`);
-              return;
-            }
-            const end = by < 0 ? '끝으로' : '처음으로';
-            announce(`${cardCalled(steps, to.stepId)}의 ${end} 옮겼습니다.`);
-            onCrossed(to.stepId);
-            focusLater(`${key}-${to.stepId}`);
-            showCard(to.stepId);
-          }}
-        >
-          {icon}
-          {words}
-        </button>
-        {next?.crossed && !next.full && (
-          <span id={note} className="visually-hidden">
-            {`${by < 0 ? '앞' : '다음'} 카드(${cardInBrackets(steps, next.to.stepId)})의 ${by < 0 ? '끝' : '처음'}으로 갑니다.`}
-          </span>
-        )}
-        {next?.full && (
-          <span id={note} className="choice-why">
-            {`${cardCalled(steps, next.to.stepId)}에 블록이 ${TACTIC_LIMITS.BLOCKS_PER_CARD}개라 옮길 수 없습니다.`}
-          </span>
-        )}
-      </>
-    );
-  }
-
-  return (
-    <>
-      {tool(-1, '앞으로', <Arrow direction="left" />)}
-      {tool(1, '뒤로', <Arrow direction="right" />)}
-    </>
-  );
-}
-
-/** Brings the top of a card into view after the next drawing, when it is not on the screen. */
-function showCard(stepId: string) {
-  requestAnimationFrame(() => {
-    const card = document.getElementById(`card-${stepId}`);
-    if (card) revealStep(card);
-  });
 }
 
 /**

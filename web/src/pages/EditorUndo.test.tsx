@@ -94,6 +94,30 @@ describe('the keys 1–6', () => {
     expect(isOff(undoButton())).toBe(false);
   });
 
+  // Safari and Firefox on macOS do not focus a clicked button, as fireEvent.click here: the editor
+  // does, so a click on a card or a chip is enough before a key.
+  it('work after a click alone, which puts the focus on the pressed card or chip', async () => {
+    editServer({}, editResponse());
+    await openEditor();
+    (document.activeElement as HTMLElement | null)?.blur();
+    const timing = screen.getByRole('button', { name: '코스트 6.5' });
+    fireEvent.click(timing);
+    // The open card has a new button: the focus is on it.
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: '코스트 6.5' }));
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: '1' });
+    expect(blocksOf('s1')).toBe(3);
+
+    (document.activeElement as HTMLElement | null)?.blur();
+    const palette = screen.getByRole('complementary', { name: '블록 추가' });
+    const chip = within(within(palette).getByRole('group', { name: 'EX 스킬' })).getAllByRole(
+      'button',
+    )[1];
+    fireEvent.click(chip);
+    expect(document.activeElement).toBe(chip);
+    fireEvent.keyDown(chip, { key: '5' });
+    expect(blocksOf('s1')).toBe(5);
+  });
+
   it('say why when a slot is empty or no card is chosen, and add nothing', async () => {
     editServer({}, editResponse());
     await openEditor();

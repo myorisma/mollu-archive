@@ -422,10 +422,15 @@ describe('EditorPage', () => {
     await openEditor();
 
     fireEvent.click(screen.getByRole('button', { name: '코스트 6.5' }));
-    // The first block (20001's EX on 10001) of the chosen card.
+    // The first block (20001's EX on 10001) of the chosen card: its target goes with "−", and
+    // its "+" opens the picker (direction.md 29.6).
     const card = document.getElementById('card-s1') as HTMLElement;
-    fireEvent.click(within(card).getAllByRole('button', { pressed: false })[0]);
-    fireEvent.click(screen.getByRole('button', { name: '대상 바꾸기' }));
+    fireEvent.click(
+      within(card).getByRole('button', { name: 'EX 시험학생이(수영복) 대상 시험학생일 빼기' }),
+    );
+    fireEvent.click(
+      within(card).getByRole('button', { name: 'EX 시험학생이(수영복) 대상 고르기' }),
+    );
 
     const list = screen.getByRole('list', { name: '대상 후보' });
     const offered = within(list)
@@ -433,34 +438,42 @@ describe('EditorPage', () => {
       .map((button) => button.textContent);
     // 10001 the striker; not 20001, a special. Gimmick 32 is off, but the document uses it.
     expect(offered).toEqual(['시험학생일', '보스', '시험 부위 (사용 안 함) (기믹)']);
+    // The "+" opens it without "대상 없음".
+    expect(screen.queryByRole('button', { name: '대상 없음' })).toBeNull();
   });
 
-  it('keeps a saved target that is not among the candidates', async () => {
-    const [first] = EXAMPLE.parties;
-    const [card] = first.steps;
-    if (card.kind !== 'card') throw new Error('The example starts with a card');
-    const special = {
-      ...card,
-      blocks: card.blocks.map((block, at) =>
-        at === 0 && block.type === 'ex'
-          ? { ...block, target: { kind: 'student' as const, studentId: 20001 } }
-          : block,
-      ),
-    };
-    serveExample(
-      {},
-      { ...EXAMPLE, parties: [{ ...first, steps: [special, ...first.steps.slice(1)] }] },
-    );
+  // direction.md 29.6: no menu on a target; "−" takes it out and "+" picks one again.
+  it('takes a target out with "−" and picks one again with "+"', async () => {
+    serveExample();
     await openEditor();
 
     fireEvent.click(screen.getByRole('button', { name: '코스트 6.5' }));
-    const cardElement = document.getElementById('card-s1') as HTMLElement;
-    fireEvent.click(within(cardElement).getAllByRole('button', { pressed: false })[0]);
-    fireEvent.click(screen.getByRole('button', { name: '대상 바꾸기' }));
+    const card = document.getElementById('card-s1') as HTMLElement;
+    expect(within(card).queryByRole('button', { name: /대상 바꾸기|▾/ })).toBeNull();
+    const button = () => card.querySelector('[data-focus="block-b1"]') as HTMLElement;
+    expect(button().closest('li')?.classList.contains('is-framed')).toBe(true);
 
-    expect(screen.getByText(/목록 밖이지만 그대로 둡니다/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: '닫기' }));
-    expect(screen.queryByText('저장하지 않은 편집 내용이 있습니다')).toBeNull();
+    await act(async () => {
+      fireEvent.click(
+        within(card).getByRole('button', { name: 'EX 시험학생이(수영복) 대상 시험학생일 빼기' }),
+      );
+    });
+    const add = within(card).getByRole('button', { name: 'EX 시험학생이(수영복) 대상 고르기' });
+    expect(add.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(document.activeElement).toBe(add);
+    expect(screen.getByText('대상을 뺐습니다.')).toBeTruthy();
+    // The pale frame stays round the face and the "+" (Fd).
+    expect(add.closest('li')?.className).toContain('is-framed is-pale');
+
+    fireEvent.click(add);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: '보스' }));
+    });
+    expect(button().textContent).toContain('EX 시험학생이(수영복), 대상 보스');
+    expect(document.activeElement).toBe(button());
+    expect(
+      within(card).queryByRole('button', { name: 'EX 시험학생이(수영복) 대상 고르기' }),
+    ).toBeNull();
   });
 
   it('saves, and says so', async () => {
@@ -1307,6 +1320,7 @@ describe('EditorPage with the automatic draft', () => {
     await openEditor();
     const cover = document.querySelector<HTMLDetailsElement>('details.cover');
     const summary = cover?.querySelector('summary');
+    expect(summary?.className).toBe('fold-summary');
     expect(summary?.closest('[inert]')).toBeNull();
     expect(cover?.querySelector('.cover-grid')?.hasAttribute('inert')).toBe(true);
     expect(screen.getByLabelText('설명').closest('[inert]')).not.toBeNull();

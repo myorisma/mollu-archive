@@ -65,6 +65,7 @@ import { ShareIcon } from '../icons';
 import { PopupButton } from '../PopupButton';
 import { ShareDialog } from '../ShareDialog';
 import { PartyTabs, partyPanelId, partyTabId } from '../tactic/PartyTabs';
+import { blockWords } from './BlockTools';
 import { BossLine } from './BossLine';
 import { CoverPanel } from './CoverPanel';
 import {
@@ -80,7 +81,7 @@ import { LeaveGuard } from './LeaveGuard';
 import { Palette } from './Palette';
 import { PartySetup } from './PartySetup';
 import { SaveState } from './SaveState';
-import { blockWords, cardWords, revealStep, StepsEditor } from './StepsEditor';
+import { cardWords, revealStep, StepsEditor } from './StepsEditor';
 import { usePreviewSender } from './usePreviewSender';
 
 /** What the editor needs from the server before it opens (plan step 8, sections 4.8 and 4.9). */

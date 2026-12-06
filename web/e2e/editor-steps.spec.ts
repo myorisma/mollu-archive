@@ -75,8 +75,7 @@ test('scrolls the steps in their own box under a fixed header, and puts an EX wi
 
   // The last card, then the key 1: striker 1's EX at its end, ringed for a moment, in sight.
   await card(page, 20).click();
-  // WebKit does not focus a pressed button: the keys work only with the focus in the box.
-  await card(page, 20).focus();
+  // A click alone: the editor puts the focus on the pressed card, also where WebKit does not.
   await page.keyboard.press('1');
   const blocks = page.locator('#card-s20 .block-list > li.block');
   await expect(blocks).toHaveCount(2);

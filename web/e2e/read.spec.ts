@@ -173,7 +173,7 @@ test('a visitor reads a link-shared tactic', async ({ page }) => {
     '치명타가 안 뜨면 다시 시작',
   );
   // The four kinds of target, each with its hidden words.
-  await expect(panel.locator('.block-target > .visually-hidden')).toHaveText([
+  await expect(panel.locator('.target-spoken')).toHaveText([
     `, 대상 ${student(10001).name}`,
     ', 대상 보스',
     `, 대상 ${gimmick(32).name}, 기믹`,
@@ -478,8 +478,8 @@ test('a student without an image shows the name', async ({ page }) => {
   await expect(specials.locator('.fcard-noface')).toHaveText(student(20001).name);
   await expect(specials.locator('.fcard-noface')).toBeVisible();
 
-  // In a block (20001's EX on 10001), the names start off (direction.md 4.2): the name of the
-  // student without a face stays, and the other one's is hidden until "이름 보기" turns it on.
+  // In a block (20001's EX on 10001) no name is drawn under a face (direction.md 29.5): the name
+  // of the student without a face stands in its place, and the other one's is never drawn.
   const block = cardOf(page, '코스트 6.5').locator('.block').first();
   const user = block.locator('.student-figure').first();
   const target = block.locator('.block-target .student-figure');
@@ -490,11 +490,11 @@ test('a student without an image shows the name', async ({ page }) => {
     'false',
   );
   await expect(user.getByText(student(20001).name)).toBeVisible();
-  await expect(target.getByText(student(10001).name)).toBeHidden();
+  await expect(target.locator('.student-name')).toHaveCount(0);
   await expect(specials.locator('.fcard-noface')).toBeVisible();
 
   await showNames(page);
-  await expect(target.getByText(student(10001).name)).toBeVisible();
+  await expect(target.locator('.student-name')).toHaveCount(0);
   await expect(user.getByText(student(20001).name)).toBeVisible();
 });
 

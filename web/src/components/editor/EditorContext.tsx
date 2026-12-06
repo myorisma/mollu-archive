@@ -77,6 +77,18 @@ export function useEditor(): EditorApi {
   return value;
 }
 
+/**
+ * Puts the focus on the button a click pressed inside the steps box or the palette. Safari, and
+ * Firefox on macOS, leave it on the page instead, and the keys 1–6 work only with the focus in
+ * there (direction.md 29.8). A script focus after a click draws no focus ring.
+ */
+export function focusPressed(event: React.MouseEvent<HTMLElement>) {
+  const target = event.target instanceof Element ? event.target : null;
+  const button = target?.closest<HTMLElement>('button');
+  if (!button || !event.currentTarget.contains(button)) return;
+  if (document.activeElement !== button) button.focus({ preventScroll: true });
+}
+
 /** The error texts at the fields [matches] picks, each once. */
 export function errorsAt(
   errors: readonly FieldError[],
