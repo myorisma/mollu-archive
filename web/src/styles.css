@@ -1247,14 +1247,14 @@ input {
   --digit: #284169;
 }
 
-/* Bottom right: the white role box, 20.7% by 24.3% of the card, its letters in #2d4664. */
+/* Bottom right: the white role box, 25.6% by 24.3% of the card, its letters in #2d4664. */
 .fcard-role {
   position: absolute;
   right: -1px;
   bottom: 0;
   display: grid;
   place-items: center;
-  width: 20.7cqw;
+  width: 25.6cqw;
   height: 24.3cqh;
   border-top-left-radius: 32%;
   background: #ffffff;
@@ -1351,7 +1351,7 @@ input {
 }
 
 /* The role tab: the game's tab shape as a white mask in the role box's place (stretched to the
-   box's 20.7% by 24.3%), with the role icon in #2d4664 at 72% of the tab. */
+   box's 25.6% by 24.3%), with the role icon in #2d4664 at 84% of the tab. */
 .fcard-role.has-tab {
   border-top-left-radius: 0;
   background: none;
@@ -1367,8 +1367,8 @@ input {
 
 .fcard-role-icon {
   position: relative;
-  width: 72%;
-  height: 72%;
+  width: 84%;
+  height: 84%;
   background-color: #2d4664;
   mask-image: var(--icon);
   mask-position: center;
