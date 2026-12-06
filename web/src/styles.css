@@ -1594,9 +1594,18 @@ input {
   gap: 10px;
 }
 
+/* The lean (skewX about the middle) moves the top edge right of the box, and the bottom edge
+   left of it, by half the height × tan 10°. The band fills its row from edge to edge, so that much
+   is kept free at each end (--skill-band-lean): otherwise the corners poke out of the column, and
+   in the editor past the sticky bar above it. The height is the band's own: one line of text and
+   the 6px above and below it here, the toggle's in the editor. */
 .skill-band {
+  --skill-band-height: calc(1.4em + 12px);
+  --skill-band-lean: calc(var(--skill-band-height) / 2 * tan(10deg));
   flex: 1;
-  margin: 0;
+  box-sizing: border-box;
+  min-height: var(--skill-band-height);
+  margin: 0 var(--skill-band-lean);
   padding: 6px var(--space-3);
   background: var(--ink);
   color: var(--paper);
@@ -1618,10 +1627,8 @@ input {
   align-items: stretch;
 }
 
-/* The lean (skewX about the middle) moves the top edge right of the box by half the height ×
-   tan 10°. The band fills the row to the column's edge, so that much is kept free at its end:
-   otherwise the top right corner pokes out of the column and past the sticky bar above it. The
-   start needs nothing: the corner there falls in the gap after the toggle. */
+/* The lean is kept free only at the end: at the start the corner falls in the gap after the
+   toggle. */
 .skill-toggle + .skill-band {
   --skill-band-height: 3rem;
   display: flex;
@@ -1629,9 +1636,7 @@ input {
   align-items: center;
   justify-content: flex-start;
   gap: 2px 10px;
-  box-sizing: border-box;
-  min-height: var(--skill-band-height);
-  margin-inline-end: calc(var(--skill-band-height) / 2 * tan(10deg));
+  margin-inline: 0 var(--skill-band-lean);
   padding-block: 4px;
   padding-inline: 8px 16px;
   text-align: start;

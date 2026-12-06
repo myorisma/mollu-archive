@@ -288,6 +288,31 @@ test('the leaned 시작 스킬 band stays inside the column at every width, in b
   }
 });
 
+test('the leaned 시작 스킬 band of the read screen stays inside its row at both ends', async ({
+  page,
+}) => {
+  await page.goto(readPath(READ_EDITOR_BASICS_ID));
+  const band = page.locator('.party-panel:not([hidden]) .skill-band');
+  await expect(band).toBeVisible();
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    // The drawn (leaned) box against its row, which spans the party's column.
+    const edges = await band.evaluate((element) => {
+      const drawn = element.getBoundingClientRect();
+      const row = element.parentElement?.getBoundingClientRect();
+      if (!row) throw new Error('no row');
+      return {
+        start: row.left - drawn.left,
+        end: drawn.right - row.right,
+        scroll: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      };
+    });
+    expect.soft(edges.start, `${width}px: past the row start`).toBeLessThanOrEqual(0.5);
+    expect.soft(edges.end, `${width}px: past the row end`).toBeLessThanOrEqual(0.5);
+    expect.soft(edges.scroll, `${width}px: page overflow`).toBeLessThanOrEqual(0);
+  }
+});
+
 test('the read screen draws the cards, the form mark and the selected skill row', async ({
   page,
 }, testInfo) => {
