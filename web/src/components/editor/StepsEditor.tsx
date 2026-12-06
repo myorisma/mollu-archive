@@ -617,11 +617,10 @@ function ChosenCard({
         (picking.type === 'ex' || picking.type === 'basic' || picking.type === 'copy') && (
           <TargetPicker
             party={party}
-            current={picking.target ?? null}
-            allowNone={false}
             onPick={(target) => {
-              if (target === null) return;
               edit((now) => setTarget(now, party, step.id, picking.id, target));
+              // Said only, never the steps header's status line (direction.md 29.6 names that one
+              // for deletes and removals).
               announce('대상을 골랐습니다.');
               setTool(null);
               focusLater(`block-${picking.id}`);

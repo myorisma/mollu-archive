@@ -1,6 +1,6 @@
 import { type FormEvent, useId, useState } from 'react';
 import type { Target } from '../../api';
-import { sameTarget, targetCandidates } from '../../tactic/editor/targets';
+import { targetCandidates } from '../../tactic/editor/targets';
 import { TACTIC_LIMITS, textLength } from '../../tactic/limits';
 import { Dialog } from '../Dialog';
 import { PickChip } from './ChipPicker';
@@ -21,29 +21,24 @@ function targetWords(target: Target, names: ReturnType<typeof useEditor>['names'
 }
 
 /**
- * Whom the chosen skill block is used on (plan step 8, 4.12 detail 5): this party's strikers, the
- * boss, the boss's gimmicks (targets.ts), or a written-in one, and "대상 없음" unless [allowNone] is
- * false: the step block's "+" opens it without (direction.md 29.6). The current target is pressed; one saved before that is not among them shows first and stays until another is
- * picked.
+ * Whom a skill block without a target is used on (plan step 8, 4.12 detail 5): this party's
+ * strikers, the boss, the boss's gimmicks (targets.ts), or a written-in one. The step block's "+"
+ * opens it (direction.md 29.6); there is no "대상 없음", since a target is taken out by its own
+ * "−", and no current target to show.
  */
 export function TargetPicker({
   party,
-  current,
-  allowNone = true,
   onPick,
   onClose,
 }: {
   party: number;
-  current: Target | null;
-  allowNone?: boolean;
-  onPick: (target: Target | null) => void;
+  onPick: (target: Target) => void;
   onClose: () => void;
 }) {
   const { content, names, bossGimmicks } = useEditor();
   const candidates = targetCandidates(content.document, party, bossGimmicks);
-  const outside = current !== null && !candidates.some((each) => sameTarget(each, current));
   const customId = useId();
-  const [custom, setCustom] = useState(current?.kind === 'custom' ? current.label : '');
+  const [custom, setCustom] = useState('');
   const tooLong = textLength(custom) > TACTIC_LIMITS.LABEL;
 
   function onCustom(event: FormEvent<HTMLFormElement>) {
@@ -54,12 +49,11 @@ export function TargetPicker({
   }
 
   const button = (target: Target) => {
-    const pressed = sameTarget(target, current);
     if (target.kind === 'student') {
       return (
         <PickChip
           student={names.student(target.studentId)}
-          pressed={pressed}
+          pressed={false}
           onPick={() => onPick(target)}
         />
       );
@@ -70,7 +64,7 @@ export function TargetPicker({
         className={
           target.kind === 'gimmick' ? 'choice target-choice is-gimmick' : 'choice target-choice'
         }
-        aria-pressed={pressed}
+        aria-pressed={false}
         onClick={() => onPick(target)}
       >
         {targetWords(target, names)}
@@ -81,11 +75,6 @@ export function TargetPicker({
   return (
     <Dialog title="대상 선택" onClose={onClose} className="picker">
       <p className="hint">이 파티의 스트라이커와 보스, 보스의 기믹을 고르거나 직접 입력합니다.</p>
-      {outside && current && (
-        <p className="target-outside">
-          지금 대상: <strong>{targetWords(current, names)}</strong> (목록 밖이지만 그대로 둡니다)
-        </p>
-      )}
       {/* biome-ignore lint/a11y/noRedundantRoles: WebKit drops the list role without it */}
       <ul className="picker-list" role="list" aria-label="대상 후보">
         {candidates.map((target) => (
@@ -115,16 +104,6 @@ export function TargetPicker({
         </div>
       </form>
       <p className="dialog-actions">
-        {allowNone && (
-          <button
-            type="button"
-            className="button"
-            aria-pressed={current === null}
-            onClick={() => onPick(null)}
-          >
-            대상 없음
-          </button>
-        )}
         <button type="button" className="button" onClick={onClose}>
           닫기
         </button>

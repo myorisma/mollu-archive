@@ -210,4 +210,32 @@ describe('SkillBlock', () => {
     // The "+" is beside the block's button, never inside it.
     expect(open.querySelector('.block-press button')).toBeNull();
   });
+
+  // The drawn target lies beside the block's button and above its cover: a click on it chooses the
+  // block, the 보스 chip as much as a face.
+  it('chooses the block on a click of its 보스 chip', () => {
+    const onPress = vi.fn();
+    const { container } = draw(
+      { type: 'ex', id: 'p3', studentId: 10001, target: { kind: 'boss' } },
+      onPress,
+    );
+
+    (container.querySelector('.target-name.is-boss') as HTMLElement).click();
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  // The drag copy of a target-less block in the card being edited keeps its pale plate, with the
+  // "+" drawn for the eye only.
+  it('draws the pale plate and a hidden "+" for a lifted target-less block', () => {
+    const { container } = render(
+      <ul>
+        <SkillBlock block={{ type: 'ex', id: 'p4', studentId: 10001 }} names={NAMES} editing />
+      </ul>,
+    );
+    expect(container.querySelector('li')?.className).toBe('block block-ex is-framed is-pale');
+    const plus = container.querySelector('.block-target.is-empty .target-add') as HTMLElement;
+    expect(plus.tagName).toBe('SPAN');
+    expect(plus.getAttribute('aria-hidden')).toBe('true');
+    expect(container.querySelector('button')).toBeNull();
+  });
 });

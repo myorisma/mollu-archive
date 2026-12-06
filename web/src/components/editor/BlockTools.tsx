@@ -11,6 +11,7 @@ import {
 import { TACTIC_LIMITS } from '../../tactic/limits';
 import type { TacticNames } from '../../tactic/names';
 import type { BlockPress } from '../tactic/BlockPress';
+import { PlusMark } from '../tactic/BlockTarget';
 import { useEditor } from './EditorContext';
 import { useStepsStatus } from './stepsStatus';
 
@@ -223,14 +224,7 @@ export function useBlockTools({
           aria-haspopup="dialog"
           onClick={() => onAddTarget(block.id)}
         >
-          <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-            <path
-              d="M6 1.5v9M1.5 6h9"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-            />
-          </svg>
+          <PlusMark />
         </button>
       ),
       tools: (

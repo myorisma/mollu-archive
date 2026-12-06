@@ -57,17 +57,20 @@ export function BlockItem({
   names,
   press,
   drag,
+  editing,
 }: {
   block: Block;
   names: TacticNames;
   press?: BlockPress;
   drag?: BlockDrag;
+  /** Drawn as in the card being edited, without a press (the copy a drag carries). */
+  editing?: boolean;
 }) {
   switch (block.type) {
     case 'ex':
     case 'basic':
     case 'copy':
-      return <SkillBlock block={block} names={names} press={press} drag={drag} />;
+      return <SkillBlock block={block} names={names} press={press} drag={drag} editing={editing} />;
     case 'gimmick':
       return <GimmickBlock block={block} names={names} press={press} drag={drag} />;
     case 'custom':

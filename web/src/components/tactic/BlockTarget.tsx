@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import type { Target } from '../../api';
 import type { TacticNames } from '../../tactic/names';
 import { StudentFigure } from './StudentFigure';
@@ -33,6 +33,10 @@ export function TargetSpoken({ target, names }: { target: Target; names: TacticN
  * a dotted box, a written-in one in a dashed box. No names under faces. Drawn for the eye only
  * (TargetSpoken says it). [control] is the editor's "−" on the target's top left (29.6), the one
  * part a keyboard reaches.
+ *
+ * In the editor the drawn target sits beside the block's button and above its cover, so a click on
+ * it (a face, the 보스 chip, a gimmick or a written-in one) is handed to that button: it chooses the
+ * block, as a click anywhere on the block does.
  */
 export function BlockTarget({
   target,
@@ -64,12 +68,29 @@ export function BlockTarget({
     <span className="block-target">
       <span className="target-chevron" aria-hidden="true" />
       <span className="target-who">
-        <span className="target-drawn" aria-hidden="true">
+        <span className="target-drawn" aria-hidden="true" onClick={pressBlock}>
           {drawn}
         </span>
         {control}
       </span>
     </span>
+  );
+}
+
+/** Hands a click on the drawn target to the editor's block button, when the block has one. */
+function pressBlock(event: MouseEvent<HTMLSpanElement>) {
+  event.currentTarget
+    .closest('.block')
+    ?.querySelector<HTMLButtonElement>(':scope > .block-press')
+    ?.click();
+}
+
+/** A 12px plus, the mark of the "+" place. */
+export function PlusMark() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+      <path d="M6 1.5v9M1.5 6h9" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    </svg>
   );
 }
 

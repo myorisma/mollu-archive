@@ -6131,11 +6131,6 @@ a.primary-button:hover {
   cursor: not-allowed;
 }
 
-.target-outside {
-  margin: 0 0 var(--space-2);
-  font-size: var(--size-xs);
-}
-
 .target-custom {
   margin-top: var(--space-4);
 }
@@ -6957,7 +6952,9 @@ a.primary-button:hover {
   color: var(--ink);
 }
 
-/* ‹ › of the chosen block, 24px, at its middle in the 20px gaps on each side. */
+/* ‹ › of the chosen block, 24px, at its middle on each side, 23px past its edge: the gap between
+   blocks is 20px, so on a line with a neighbour each arrow lies 3px over that neighbour's edge, at
+   every width, drawn above it. */
 .block-move {
   top: calc(50% - 12px);
   width: 24px;
@@ -7357,18 +7354,10 @@ li[data-dnd-dragging] > .drag-handle {
   color: var(--line-off);
 }
 
-/* The block tools take the same off look (direction.md 29.9, B7). */
-.editor-lock.is-locked .block-tool {
-  border: 1.5px dashed var(--line-off);
-  background: none;
-  box-shadow: none;
-  color: var(--ink-muted);
-}
-
 /* Forced colors keep the dashed edges (border styles survive); the verbs and the chip's edge read
    as off in GrayText. */
 @media (forced-colors: active) {
-  .editor-lock.is-locked :is(.tool-button, .growth-fold, .skill-toggle, .block-tool) {
+  .editor-lock.is-locked :is(.tool-button, .growth-fold, .skill-toggle) {
     border-color: GrayText;
     color: GrayText;
   }
@@ -7429,6 +7418,16 @@ li[data-dnd-dragging] > .drag-handle {
     background: ButtonFace;
     box-shadow: none;
     color: ButtonText;
+  }
+
+  .block-tool:hover {
+    border-color: Highlight;
+    background: ButtonFace;
+    color: ButtonText;
+  }
+
+  .block-tool:focus-visible {
+    outline-color: Highlight;
   }
 
   .block-tool[aria-disabled="true"] {
