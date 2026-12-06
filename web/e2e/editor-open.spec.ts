@@ -536,6 +536,45 @@ test('the chip covers nothing, and locking wraps the boss line no more', async (
   }
 });
 
+// The steps box's header while locked (direction.md 29.9): the page scrolls past it, and at no
+// point of the scroll does the sticky chip lie over 실행 취소, 다시 실행 or the adders.
+test('the chip never covers the steps header controls while the page scrolls', async ({
+  page,
+  context,
+}) => {
+  await openOnOffer(page, context);
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    const covered = await page.evaluate(async () => {
+      const found: string[] = [];
+      const end = document.documentElement.scrollHeight - window.innerHeight;
+      for (let y = 0; y <= end; y += 8) {
+        window.scrollTo(0, y);
+        await new Promise((done) => requestAnimationFrame(() => done(null)));
+        for (const button of document.querySelectorAll<HTMLElement>(
+          '.party-panel:not([hidden]) .steps-head button',
+        )) {
+          const rect = button.getBoundingClientRect();
+          // Each corner, 3px in, and the middle, where they are on the screen.
+          const points = [
+            [rect.left + 3, rect.top + 3],
+            [rect.right - 3, rect.top + 3],
+            [rect.left + 3, rect.bottom - 3],
+            [rect.right - 3, rect.bottom - 3],
+            [(rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2],
+          ].filter(([, top]) => top > 0 && top < window.innerHeight);
+          for (const [left, top] of points) {
+            const over = document.elementFromPoint(left, top);
+            if (over?.closest('.lock-tag')) found.push(`${y}: ${button.textContent}`);
+          }
+        }
+      }
+      return [...new Set(found)];
+    });
+    expect(covered, `${width}: header controls under the chip`).toEqual([]);
+  }
+});
+
 test('the 택틱 정보 summary opens and closes while locked; only its fields are inert', async ({
   page,
   context,

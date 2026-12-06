@@ -28,7 +28,15 @@ import {
   locks,
   openingState,
 } from '../../tactic/editor/draftReader';
-import { addParty, removeParty, sameContent, setCover } from '../../tactic/editor/edit';
+import {
+  addBlock,
+  addParty,
+  newId,
+  removeParty,
+  SLOTS,
+  sameContent,
+  setCover,
+} from '../../tactic/editor/edit';
 import {
   type FieldError,
   fieldParty,
@@ -37,6 +45,7 @@ import {
   serverErrors,
   stillRefused,
 } from '../../tactic/editor/fieldErrors';
+import { describeEdit, EditHistory, type EditPlace } from '../../tactic/editor/history';
 import { fitPartyKeys, removePartyKey } from '../../tactic/editor/partyKeys';
 import {
   PREVIEW_WINDOW,
@@ -56,15 +65,24 @@ import { ShareIcon } from '../icons';
 import { PopupButton } from '../PopupButton';
 import { ShareDialog } from '../ShareDialog';
 import { PartyTabs, partyPanelId, partyTabId } from '../tactic/PartyTabs';
+import { blockWords } from './BlockTools';
 import { BossLine } from './BossLine';
 import { CoverPanel } from './CoverPanel';
-import { type EditorApi, EditorContext, errorsAt, FieldErrors } from './EditorContext';
+import {
+  type EditorApi,
+  EditorContext,
+  errorsAt,
+  FieldErrors,
+  type StatusTone,
+  type StepsStatus,
+} from './EditorContext';
 import { cellFocus } from './GrowthTable';
 import { LeaveGuard } from './LeaveGuard';
 import { Palette } from './Palette';
 import { PartySetup } from './PartySetup';
+import { revealStep } from './revealStep';
 import { SaveState } from './SaveState';
-import { StepsEditor } from './StepsEditor';
+import { cardWords, StepsEditor } from './StepsEditor';
 import { usePreviewSender } from './usePreviewSender';
 
 /** What the editor needs from the server before it opens (plan step 8, sections 4.8 and 4.9). */
@@ -127,6 +145,22 @@ const FAILED_PANEL = 'failed-panel';
 
 /** The key that focusLater gives for "the first error shown": the problems link's target. */
 const FIRST_ERROR = '@first-error';
+
+/** How long a block put in by a digit key shows its ring (direction.md 29.8). */
+const FLASH_MS = 1200;
+
+/**
+ * A field the keys leave alone (direction.md 29.8): there the browser's own undo stays and a digit
+ * is typed. Buttons, checkboxes and the like are not text fields.
+ */
+export function isTextField(target: EventTarget | null): target is HTMLElement {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable || target instanceof HTMLTextAreaElement) return true;
+  if (!(target instanceof HTMLInputElement)) return false;
+  return !['button', 'checkbox', 'radio', 'submit', 'reset', 'range', 'color', 'file'].includes(
+    target.type,
+  );
+}
 
 /** The first error shown that is not a growth table cell's: those are gone to at their cell. */
 function firstShownError(selector: string): HTMLElement | undefined {
@@ -396,21 +430,88 @@ export function Editor({
     return [...live, ...refused.filter((each) => value(each) !== null && !said.has(value(each)))];
   }, [live, errors]);
 
-  const edit = useCallback((change: (content: TacticContent) => TacticContent) => {
-    if (lockedRef.current) return;
-    setEdited(change);
-    setSavedAt(null);
-    setResult((now) =>
-      now?.kind === 'saved' || now?.kind === 'discarded' || now?.kind === 'reread' ? null : now,
-    );
-  }, []);
-  // A drop's move is applied here, and the draft hears of it before it may send again: the
-  // content from before the drag is never sent at the drop.
+  // The content as the last edit left it, ahead of the render: each edit applies to it, so edits in
+  // one event follow each other and the history sees what each one changed.
   const latestEdited = useRef(edited);
   latestEdited.current = edited;
-  const startDrag = useCallback(() => autosave.setDragging(true), [autosave]);
+  /** The edited content replaced, outside the history (a reload, a draft, a save's title). */
+  const replaceEdited = useCallback((next: TacticContent) => {
+    latestEdited.current = next;
+    setEdited(next);
+  }, []);
+
+  // The undo history (direction.md 29.8): cleared when the content is replaced, kept on a save.
+  const [history] = useState(() => new EditHistory());
+  const [, setHistoryShown] = useState(0);
+  const historyChanged = useCallback(() => setHistoryShown((now) => now + 1), []);
+  useEffect(() => {
+    void generation;
+    history.clear();
+    historyChanged();
+  }, [generation, history, historyChanged]);
+  /** Counts the visits to text fields: typing in one visit is one entry. */
+  const typingVisit = useRef(0);
+  useEffect(() => {
+    const visited = (event: FocusEvent) => {
+      if (isTextField(event.target)) typingVisit.current += 1;
+    };
+    document.addEventListener('focusin', visited);
+    return () => document.removeEventListener('focusin', visited);
+  }, []);
+  const namesRef = useRef(names);
+  namesRef.current = names;
+  /** The steps header's status line (direction.md 29.8). */
+  const [status, setStatus] = useState<StepsStatus | null>(null);
+  const showStatus = useCallback(
+    (text: string, tone: StatusTone = 'plain') => setStatus({ text, tone }),
+    [],
+  );
+
+  const edit = useCallback(
+    (
+      change: (content: TacticContent) => TacticContent,
+      entry?: { label?: string; place?: EditPlace },
+    ) => {
+      if (lockedRef.current) return;
+      const before = latestEdited.current;
+      const after = change(before);
+      if (after === before) return;
+      latestEdited.current = after;
+      setEdited(after);
+      setSavedAt(null);
+      setStatus(null);
+      setResult((now) =>
+        now?.kind === 'saved' || now?.kind === 'discarded' || now?.kind === 'reread' ? null : now,
+      );
+      const named = namesRef.current;
+      const found = describeEdit(before, after, {
+        block: (block) => blockWords(block, named),
+        student: (id) => named.student(id).label,
+      });
+      const active = document.activeElement;
+      history.record(before, after, {
+        label: entry?.label ?? found.label,
+        party: entry?.place ? entry.place.party : found.party,
+        stepId: entry?.place ? entry.place.stepId : found.stepId,
+        typing: isTextField(active)
+          ? { visit: typingVisit.current, untilBlur: active.closest('.growth-table') !== null }
+          : null,
+        at: Date.now(),
+      });
+      historyChanged();
+    },
+    [history, historyChanged],
+  );
+  // A drop's move is applied here, and the draft hears of it before it may send again: the
+  // content from before the drag is never sent at the drop.
+  const dragging = useRef(false);
+  const startDrag = useCallback(() => {
+    dragging.current = true;
+    autosave.setDragging(true);
+  }, [autosave]);
   const finishDrag = useCallback(
     (change: ((content: TacticContent) => TacticContent) | null) => {
+      dragging.current = false;
       if (change && !lockedRef.current) {
         const next = change(latestEdited.current);
         edit(() => next);
@@ -472,6 +573,14 @@ export function Editor({
     specFolded,
     setSpecFolded,
     locked,
+    showStatus,
+    status,
+    history: {
+      canUndo: history.canUndo,
+      canRedo: history.canRedo,
+      undo: () => travel('undo'),
+      redo: () => travel('redo'),
+    },
   };
 
   const parties = edited.document.parties;
@@ -481,7 +590,125 @@ export function Editor({
     parties[shownParty]?.steps.find((step) => step.id === chosenStep && step.kind === 'card') ??
     null;
 
+  /**
+   * 실행 취소 or 다시 실행 (direction.md 29.8): the content before or after the entry, then the
+   * party it touched, its step picked and in sight, and the status line saying what was undone.
+   */
+  function travel(way: 'undo' | 'redo') {
+    if (lockedRef.current) return;
+    const entry = way === 'undo' ? history.undo() : history.redo();
+    if (!entry) return;
+    const content = way === 'undo' ? entry.before : entry.after;
+    latestEdited.current = content;
+    setEdited(content);
+    setSavedAt(null);
+    setResult((now) =>
+      now?.kind === 'saved' || now?.kind === 'discarded' || now?.kind === 'reread' ? null : now,
+    );
+    historyChanged();
+    const list = content.document.parties;
+    if (entry.party !== null && list.length > 0) {
+      const at = Math.min(entry.party, list.length - 1);
+      setParty(at);
+      setChosenBlock(null);
+      const step = list[at].steps.find((each) => each.id === entry.stepId);
+      if (step) {
+        setChosen((now) => new Map(now).set(at, step.id));
+        setReveal({ stepId: step.id });
+      }
+    }
+    const text = `${way === 'undo' ? '실행 취소' : '다시 실행'}: ${entry.label}`;
+    setStatus({ text, tone: 'done' });
+    announce(text);
+  }
+
+  /**
+   * A digit key 1–6 (direction.md 29.8): the plain EX of the student in that 편성 slot (1–4 the
+   * strikers, 5–6 the specials; an empty slot does not shift the keys) at the end of the chosen
+   * card, as its palette chip puts it.
+   */
+  function putEx(digit: number) {
+    const slot = SLOTS[digit - 1];
+    if (slot === undefined) return;
+    if (chosenCard?.kind !== 'card') {
+      showStatus('카드를 먼저 고르세요.', 'error');
+      return;
+    }
+    const member = parties[shownParty]?.members.find((each) => each.slot === slot);
+    if (!member) {
+      const kind = slot.startsWith('striker') ? '스트라이커' : '스페셜';
+      showStatus(`${kind} ${slot.at(-1)}번 자리가 비어 있습니다.`, 'error');
+      return;
+    }
+    if (chosenCard.blocks.length >= TACTIC_LIMITS.BLOCKS_PER_CARD) {
+      showStatus(`한 카드의 블록은 ${TACTIC_LIMITS.BLOCKS_PER_CARD}개까지입니다.`, 'error');
+      return;
+    }
+    const id = newId();
+    const words = `EX ${names.student(member.studentId).label}`;
+    edit((now) =>
+      addBlock(now, shownParty, chosenCard.id, { type: 'ex', studentId: member.studentId }, id),
+    );
+    announce(`${words} 블록을 추가했습니다.`);
+    showStatus(`${objectOf(words)} ${cardWords(chosenCard)} 끝에 추가했습니다.`, 'done');
+    setReveal({ stepId: chosenCard.id, blockId: id });
+  }
+
+  // The keys of the editor (direction.md 29.8): Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y anywhere in it but
+  // a text field, whose own undo stays; the digits only in the steps box and the palette (WCAG
+  // 2.1.4). Never while composing, while locked or while something is carried.
+  const root = useRef<HTMLDivElement>(null);
+  const keys = useRef<(event: KeyboardEvent) => void>(() => {});
+  keys.current = (event) => {
+    if (event.defaultPrevented || event.isComposing || event.key === 'Process') return;
+    if (lockedRef.current || dragging.current) return;
+    const target = event.target instanceof Element ? event.target : null;
+    const inEditor = target === document.body || (target && root.current?.contains(target));
+    if (!target || !inEditor || target.closest('dialog') || isTextField(target)) return;
+    const key = event.key.toLowerCase();
+    if ((event.ctrlKey || event.metaKey) && !event.altKey) {
+      const undo = key === 'z' && !event.shiftKey;
+      const redo = (key === 'z' && event.shiftKey) || (key === 'y' && !event.shiftKey);
+      if (!undo && !redo) return;
+      event.preventDefault();
+      travel(undo ? 'undo' : 'redo');
+      return;
+    }
+    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    if (!/^[1-6]$/.test(event.key) || !target.closest('.steps-box, .palette')) return;
+    // A select takes a digit to find an option.
+    if (target instanceof HTMLSelectElement) return;
+    event.preventDefault();
+    putEx(Number(event.key));
+  };
+  useEffect(() => {
+    const listener = (event: KeyboardEvent) => keys.current(event);
+    document.addEventListener('keydown', listener);
+    return () => document.removeEventListener('keydown', listener);
+  }, []);
+
+  // A step to bring into sight after the render that drew it, and a block put in by a key, which
+  // flashes the focus ring for a moment (direction.md 29.8).
+  const [reveal, setReveal] = useState<{ stepId: string; blockId?: string } | null>(null);
+  useEffect(() => {
+    if (reveal === null) return;
+    setReveal(null);
+    const step = document.querySelector<HTMLElement>(`[data-focus="step-${reveal.stepId}"]`);
+    if (reveal.blockId === undefined) {
+      if (step) revealStep(step.closest('li') ?? step);
+      return;
+    }
+    const block = document
+      .querySelector<HTMLElement>(`[data-focus="block-${reveal.blockId}"]`)
+      ?.closest<HTMLElement>('li');
+    if (!block) return;
+    block.setAttribute('data-flash', '');
+    block.scrollIntoView?.({ block: 'nearest' });
+    window.setTimeout(() => block.removeAttribute('data-flash'), FLASH_MS);
+  }, [reveal]);
+
   function choose(index: number, stepId: string | null) {
+    setStatus(null);
     setChosen((now) => {
       const next = new Map(now);
       if (stepId === null) next.delete(index);
@@ -511,9 +738,8 @@ export function Editor({
         // An emptied title came back as "{boss name} 택틱" (spec 8): the field shows it, unless the
         // person has typed in it while the save was on its way.
         if (stored.title !== sent.title) {
-          setEdited((now) =>
-            now.title === sent.title ? setCover(now, 'title', stored.title) : now,
-          );
+          const now = latestEdited.current;
+          if (now.title === sent.title) replaceEdited(setCover(now, 'title', stored.title));
         }
         setSavedAt(outcome.updatedAt);
         setNotice(null);
@@ -564,7 +790,7 @@ export function Editor({
     if (next.notice?.kind === 'continuing') autosave.continueWith(next.edited);
     setVisibility(fresh.visibility);
     setSaved(next.saved);
-    setEdited(next.edited);
+    replaceEdited(next.edited);
     setNotice(next.notice);
     setSavedAt(null);
     setHint(false);
@@ -638,7 +864,7 @@ export function Editor({
   function continueDraft() {
     if (notice?.kind !== 'offer' || noticeBusy) return;
     autosave.continueWith(notice.draft);
-    setEdited(notice.draft);
+    replaceEdited(notice.draft);
     setNotice({ kind: 'continuing', savedAt: notice.savedAt, draft: notice.draft, direct: false });
     setGeneration((now) => now + 1);
     setHint(false);
@@ -652,7 +878,7 @@ export function Editor({
   function showSaved() {
     if (notice?.kind !== 'continuing' || noticeBusy) return;
     autosave.hold();
-    setEdited(saved);
+    replaceEdited(saved);
     setNotice({ kind: 'offer', savedAt: notice.savedAt, draft: notice.draft });
     setGeneration((now) => now + 1);
     setDiscardError(false);
@@ -675,7 +901,7 @@ export function Editor({
       switch (outcome.kind) {
         case 'discarded':
           setSaved(outcome.saved);
-          setEdited(outcome.saved);
+          replaceEdited(outcome.saved);
           setNotice(null);
           setSavedAt(null);
           startOver();
@@ -782,7 +1008,7 @@ export function Editor({
 
   return (
     <EditorContext value={api}>
-      <div className="editor">
+      <div className="editor" ref={root}>
         <title>{`${edited.title.trim() || '(제목 없음)'} 편집 · 몰루 아카이브`}</title>
         <h1 className="visually-hidden">택틱 편집</h1>
         <p className="pc-notice">편집기는 PC 화면에 맞춰 만들었습니다.</p>
@@ -927,6 +1153,7 @@ export function Editor({
                     selected={shownParty}
                     onSelect={(index) => {
                       setParty(index);
+                      setStatus(null);
                       setChosenBlock(null);
                     }}
                   />

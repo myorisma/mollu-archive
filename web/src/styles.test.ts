@@ -364,6 +364,9 @@ describe('the type', () => {
       // The chip on the locked editor's frame (direction.md 5.8 "Locked editor").
       '.lock-chip: var(--size-2xs)',
       '.palette-note: var(--size-2xs)',
+      // The steps header's count and the digit keys' plates (direction.md 29.8).
+      '.steps-count: var(--size-2xs)',
+      '.steps-status kbd, .pal-key: var(--size-2xs)',
       // The list's notes under its rows, the grade box in a pill and a phone's picked conditions
       // (direction.md 5.9).
       '.filter-note: var(--size-2xs)',

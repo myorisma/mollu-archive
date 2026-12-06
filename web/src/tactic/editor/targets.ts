@@ -45,18 +45,3 @@ export function targetCandidates(
     .map((gimmick): Target => ({ kind: 'gimmick', gimmickId: gimmick.id }));
   return [...strikers, { kind: 'boss' }, ...gimmicks];
 }
-
-/** Whether two targets are the same one. */
-export function sameTarget(a: Target | null | undefined, b: Target | null | undefined): boolean {
-  if (a == null || b == null) return a == null && b == null;
-  switch (a.kind) {
-    case 'student':
-      return b.kind === 'student' && a.studentId === b.studentId;
-    case 'boss':
-      return b.kind === 'boss';
-    case 'gimmick':
-      return b.kind === 'gimmick' && a.gimmickId === b.gimmickId;
-    case 'custom':
-      return b.kind === 'custom' && a.label === b.label;
-  }
-}
