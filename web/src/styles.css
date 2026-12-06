@@ -6025,19 +6025,6 @@ a.primary-button:hover {
   background: var(--fog);
 }
 
-/* Forced colors keep the dashed edges (border styles survive); the verbs and the chip's edge read
-   as off in GrayText. */
-@media (forced-colors: active) {
-  .editor-lock.is-locked :is(.tool-button, .growth-fold, .skill-toggle) {
-    border-color: GrayText;
-    color: GrayText;
-  }
-
-  .lock-chip {
-    border-color: GrayText;
-  }
-}
-
 .editor-state .problems {
   min-height: 1.5rem;
   padding: 0;
@@ -6880,6 +6867,19 @@ li[data-dnd-dragging] > .drag-handle {
    the full width). */
 .editor-lock.is-locked .boss-line {
   padding-inline-end: var(--lock-chip-room, 0px);
+}
+
+/* Forced colors keep the dashed edges (border styles survive); the verbs and the chip's edge read
+   as off in GrayText. */
+@media (forced-colors: active) {
+  .editor-lock.is-locked :is(.tool-button, .growth-fold, .skill-toggle) {
+    border-color: GrayText;
+    color: GrayText;
+  }
+
+  .lock-chip {
+    border-color: GrayText;
+  }
 }
 
 .pc-notice {
