@@ -1799,11 +1799,56 @@ input {
   outline-offset: 3px;
 }
 
-/* The party's spoken line, seen too: what a card press did, and "되돌리기" after a removal. */
+/* The party notice (direction.md 29.4): what a card press did, and "되돌리기" after a removal, in
+   a --mist box with a 4px --sky-press bar on the left. It stays until the next action in the
+   party. The sentence wraps at the left and "되돌리기" stays pinned at the box's right end, so a
+   repeated undo is one aim. */
 .party-status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: var(--space-2) 0 0;
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  border-left: 4px solid var(--sky-press);
+  border-radius: var(--radius-s);
+  background: var(--mist);
   color: var(--ink);
-  font-size: var(--size-xs);
+  font-size: var(--size-sm);
   font-weight: 500;
+}
+
+.party-status-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-block: var(--space-1);
+}
+
+/* Kept in the page while empty, so that the first notice is heard: no box until then. */
+.party-status.is-empty {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* "되돌리기": the white ig-sub, compact (a 34px plate in a 44px press box). Inside the notice its
+   edge is --line-strong, 3.20:1 on --mist; the family's own edge would be 1.40:1. */
+.party-status .party-undo {
+  flex: none;
+  gap: 0.3em;
+  margin-left: auto;
+  --ig-edge: var(--line-strong);
+}
+
+.party-status .party-undo .undo-icon {
+  margin-right: 0;
+}
+
+/* Forced colors drop the --mist ground: a 1px CanvasText border keeps the box (the bar stays 4px). */
+@media (forced-colors: active) {
+  .party-status:not(.is-empty) {
+    border: 1px solid CanvasText;
+    border-left-width: 4px;
+  }
 }
 
 @media (width < 48rem) {
@@ -4937,10 +4982,10 @@ input {
   margin: var(--space-4) 0 0;
 }
 
-/* The title, the hint and the fold button. The button keeps its place on the title row whether the
-   table is open or folded (folding hides the hint), so it does not jump away from the pointer. The
-   row lines up on the first lines' baseline, not the middle: a hint that wraps to two lines makes
-   the row taller below the button, and the button, the tallest above the baseline, stays at the top. */
+/* The title and the fold button. The button keeps its place on the title row whether the table is
+   open or folded, so it does not jump away from the pointer. The row lines up on the first lines'
+   baseline, not the middle: a title that wraps makes the row taller below the button, and the
+   button, the tallest above the baseline, stays at the top. */
 .growth-title {
   display: grid;
   grid-template-columns: minmax(0, max-content) minmax(0, 1fr) auto;
@@ -4989,15 +5034,19 @@ input {
   font-weight: 700;
 }
 
+/* The function guides, together above the table (direction.md 29.4): the 퍼펙트 lock line, then
+   the legend of the dashed and hatched cells. Folding hides them with the table. */
+.growth-guides {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-2);
+}
+
 .growth-hint,
 .growth-note {
   margin: 0;
   color: var(--ink-muted);
   font-size: var(--size-xs);
-}
-
-.growth-note {
-  margin: var(--space-2) 0 0;
 }
 
 /* The student and the switch columns are sticky: a cell the focus scrolls to stops right of them,
@@ -5233,28 +5282,6 @@ input {
   background: var(--fog);
 }
 
-/* The status line of "퍼펙트" and the clearings, with "되돌리기" for a while. */
-.growth-status {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  margin: var(--space-2) 0 0;
-  padding: var(--space-1) var(--space-3);
-  border-left: 4px solid var(--sky-press);
-  border-radius: var(--radius-s);
-  background: var(--mist);
-  color: var(--ink);
-  font-size: var(--size-sm);
-}
-
-/* Kept in the page while empty, so that the first message is heard: no box until then. */
-.growth-status.is-empty {
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
 @media (forced-colors: active) {
   .growth-input[aria-disabled="true"],
   .growth-input.is-locked,
@@ -5280,12 +5307,6 @@ input {
 @media (width < 48rem) {
   .growth-scroll {
     --growth-who: 8.5rem;
-  }
-
-  /* No room beside the title: the hint takes the row under it, the button stays on the title row. */
-  .growth-hint {
-    grid-column: 1 / -1;
-    grid-row: 2;
   }
 }
 
@@ -7735,12 +7756,39 @@ li[data-dnd-dragging] > .drag-handle {
   color: var(--line-off);
 }
 
+/* The party notice's "되돌리기" takes the same off look (29.9): the family's dashed plate, no fill. */
+.editor-lock.is-locked .party-undo {
+  color: var(--ink-muted);
+  cursor: not-allowed;
+}
+
+.editor-lock.is-locked .party-undo::before {
+  background: none;
+  box-shadow: none;
+  outline: 1.5px dashed var(--line-off);
+  outline-offset: -1.5px;
+  filter: none;
+}
+
+.editor-lock.is-locked .party-undo::after {
+  display: none;
+}
+
 /* Forced colors keep the dashed edges (border styles survive); the verbs and the chip's edge read
    as off in GrayText. */
 @media (forced-colors: active) {
   .editor-lock.is-locked :is(.tool-button, .growth-fold, .skill-toggle) {
     border-color: GrayText;
     color: GrayText;
+  }
+
+  .editor-lock.is-locked .party-undo {
+    color: GrayText;
+  }
+
+  .editor-lock.is-locked .party-undo::before {
+    border: 1px dashed GrayText;
+    outline: none;
   }
 
   .lock-chip {

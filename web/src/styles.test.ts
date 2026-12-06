@@ -794,6 +794,42 @@ describe('the terrain pictures beside words (direction.md 3.4)', () => {
   });
 });
 
+describe('the party notice (direction.md 29.4, 29.9)', () => {
+  it('is the --mist box with a 4px --sky-press bar, and a CanvasText border in forced colors', () => {
+    const box = onlyRule('.party-status');
+    expect([
+      box.get('background'),
+      box.get('border-left'),
+      box.get('border-radius'),
+      box.get('font-size'),
+    ]).toEqual(['var(--mist)', '4px solid var(--sky-press)', 'var(--radius-s)', 'var(--size-sm)']);
+    expect(onlyRule('.party-status.is-empty').get('border')).toBe('0');
+    const forced = onlyRule('.party-status:not(.is-empty)', ['@media (forced-colors: active)']);
+    expect(forced.get('border')).toBe('1px solid canvastext');
+  });
+
+  it('pins 되돌리기 at the right end, a compact white plate with a --line-strong edge', () => {
+    const undo = onlyRule('.party-status .party-undo');
+    expect([undo.get('margin-left'), undo.get('--ig-edge')]).toEqual([
+      'auto',
+      'var(--line-strong)',
+    ]);
+    // The family's compact size: a 44px press box (2.75rem) with the plate 5px in, 34px.
+    expect(onlyRule(':is(.ig-sub, .ig-ok, .ig-final).is-compact').get('min-height')).toBe(
+      '2.75rem',
+    );
+  });
+
+  it("gives 되돌리기 the lock's off look in the locked editor", () => {
+    const off = onlyRule('.editor-lock.is-locked .party-undo::before');
+    expect([off.get('background'), off.get('outline')]).toEqual([
+      'none',
+      '1.5px dashed var(--line-off)',
+    ]);
+    expect(onlyRule('.editor-lock.is-locked .party-undo').get('color')).toBe('var(--ink-muted)');
+  });
+});
+
 describe('the copy mark in the palette (direction.md 29.5)', () => {
   it('stays 18px on the face and, without a face picture, after the name', () => {
     const mark = onlyRule(
