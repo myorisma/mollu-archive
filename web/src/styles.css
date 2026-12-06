@@ -6142,10 +6142,14 @@ input {
   position: absolute;
 }
 
-/* At 390 the bar wraps: the state lines start at the left edge together (direction.md 5.8). */
+/* At 390 the bar wraps: the state lines start at the left edge together (direction.md 5.8). They
+   take a row of their own there, so the row keeps the height of its two usual lines (unsaved and
+   the draft's) while empty: an edit or a return to the saved content does not move the page. */
 @media (max-width: 40rem) {
   .editor-state {
+    flex-basis: 100%;
     align-items: flex-start;
+    min-height: calc(2 * 1.3em + 2px);
   }
 }
 
@@ -6318,6 +6322,7 @@ input {
    on one joined q1 plate, then 저장 apart as the yellow final; 12px between leaned plates. */
 .editor-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem;
 }
@@ -6408,6 +6413,20 @@ input {
   --ig-edge: var(--final-edge);
   min-width: 6.5rem;
   padding: 0 1.5rem;
+}
+
+/* Under 375px the plate and 저장 (343px together) would push the page sideways: the halves and 저장
+   take tighter inline padding and 저장 drops its 104px floor, so the row stays one row (about 281px)
+   with its 44px heights and the 12px gap (AI pick). The wrap above is only a last resort. */
+@media (width < 23.5rem) {
+  .edit-pair > .popup-button {
+    padding-inline: 0.7rem;
+  }
+
+  .editor-actions .editor-save {
+    min-width: 0;
+    padding-inline: 1rem;
+  }
 }
 
 /* Pressed, 저장 sinks onto its drop: 2px down, the band 3px to 1px, the yellow a step deeper. */
