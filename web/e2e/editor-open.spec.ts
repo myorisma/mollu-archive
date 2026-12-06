@@ -474,37 +474,59 @@ test('the chip sits on the frame, stays under the bar at 1280 and at the top at 
   }
 });
 
-test('at 390 the chip never covers the boss line', async ({ page, context }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+test('the chip covers nothing, and locking wraps the boss line no more', async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
   await openOnOffer(page, context);
-  const covered = await page.evaluate(() => {
-    const tag = document.querySelector('.lock-chip')?.getBoundingClientRect();
-    const line = document.querySelector('.boss-line');
-    if (!tag || !line) return ['missing'];
-    return [...line.querySelectorAll('*')]
-      .filter((each) => each.children.length === 0 || each.matches('button'))
-      .map((each) => ({ text: each.textContent ?? '', rect: each.getBoundingClientRect() }))
-      .filter(
-        ({ rect }) =>
-          rect.width > 0 &&
-          rect.bottom > tag.top &&
-          rect.top < tag.bottom &&
-          rect.right > tag.left &&
-          rect.left < tag.right,
-      )
-      .map(({ text }) => text);
-  });
-  expect(covered).toEqual([]);
-  // The room kept at the line's end holds the whole chip, whatever the line holds.
-  const room = await page.evaluate(() => {
-    const tag = document.querySelector('.lock-chip')?.getBoundingClientRect();
-    const line = document.querySelector('.boss-line');
-    if (!tag || !line) return null;
-    const right = line.getBoundingClientRect().right;
-    return { chipLeft: tag.left, lineEnd: right - parseFloat(getComputedStyle(line).paddingRight) };
-  });
-  expect(room).not.toBeNull();
-  expect(room?.chipLeft).toBeGreaterThanOrEqual((room?.lineEnd ?? 0) - 0.5);
+  /** What the chip overlaps among the locked area's content, unscrolled. */
+  const covered = () =>
+    page.evaluate(() => {
+      window.scrollTo(0, 0);
+      const tag = document.querySelector('.lock-chip')?.getBoundingClientRect();
+      const lock = document.querySelector('.editor-lock');
+      if (!tag || !lock) return ['missing'];
+      return [...lock.querySelectorAll('*')]
+        .filter((each) => each.closest('.lock-tag') === null)
+        .filter(
+          (each) =>
+            each.children.length === 0 || each.matches('button, input, select, textarea, img'),
+        )
+        .map((each) => ({
+          what: `${each.tagName.toLowerCase()}.${each.className} ${each.textContent ?? ''}`.trim(),
+          rect: each.getBoundingClientRect(),
+        }))
+        .filter(
+          ({ rect }) =>
+            rect.width > 0 &&
+            rect.height > 0 &&
+            rect.bottom > tag.top + 0.5 &&
+            rect.top < tag.bottom - 0.5 &&
+            rect.right > tag.left + 0.5 &&
+            rect.left < tag.right - 0.5,
+        )
+        .map(({ what }) => what);
+    });
+  const bossLine = () =>
+    page.locator('.boss-line').evaluate((line) => line.getBoundingClientRect().height);
+
+  const locked = new Map<number, number>();
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await covered(), `${width}: nothing under the chip`).toEqual([]);
+    locked.set(width, await bossLine());
+  }
+
+  // The same widths unlocked: the boss line is no taller locked than unlocked.
+  await noticeButton(page, '이어서 편집').click();
+  await expect(chip(page)).toHaveCount(0);
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(locked.get(width), `${width}: the boss line's height locked`).toBeLessThanOrEqual(
+      (await bossLine()) + 0.5,
+    );
+  }
 });
 
 test('the 택틱 정보 summary opens and closes while locked; only its fields are inert', async ({

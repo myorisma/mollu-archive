@@ -5955,8 +5955,7 @@ a.primary-button:hover {
 
 /* The locked editor (direction.md 5.8 "Locked editor", variant E): the content keeps its colors;
    a dashed frame, the standard's "아직 누를 수 없음", runs round it, and nothing inside shows a
-   hover (the content is inert). The frame is an outline, so locking moves nothing; forced colors
-   keep it. Every control inside that cannot be pressed takes the "아직 누를 수 없음" look of
+   hover (the content is inert). The frame is an outline; forced colors keep it. Every control inside that cannot be pressed takes the "아직 누를 수 없음" look of
    .tool-button[aria-disabled], while cards, faces, steps, names and values keep full ink. The
    택틱 정보 summary and the chip's button stay live, with their own cursor and hover. */
 .editor-lock {
@@ -5964,10 +5963,13 @@ a.primary-button:hover {
      and its rule: 73px), and the chip's height. */
   --lock-chip-stop: calc(3rem + 2 * var(--space-3) + 1px);
   --lock-chip-h: 2rem;
-  --lock-chip-w: 14.5rem;
+  /* The chip sits centred on the frame's top edge, --space-2 above the box: what of it hangs
+     below the box's top is kept free above the first line, so the chip covers nothing. */
+  --lock-chip-overhang: calc(var(--lock-chip-h) / 2 - var(--space-2));
 }
 
 .editor-lock.is-locked {
+  padding-block-start: var(--lock-chip-overhang);
   border-radius: var(--radius-m);
   outline: 1.5px dashed var(--line-off);
   outline-offset: var(--space-2);
@@ -5978,20 +5980,26 @@ a.primary-button:hover {
    bar (or the top of the screen where the bar does not stick) while the page scrolls. */
 .lock-tag {
   position: sticky;
-  top: calc(var(--lock-chip-stop) + var(--space-2) + var(--lock-chip-h) / 2);
+  top: calc(
+    var(--lock-chip-stop) +
+    var(--lock-chip-overhang) +
+    var(--space-2) +
+    var(--lock-chip-h) /
+    2
+  );
   z-index: 6;
   height: 0;
 }
 
 .lock-chip {
   position: absolute;
-  top: calc(-1 * (var(--space-2) + var(--lock-chip-h) / 2));
+  /* Up from the holder, which starts below the room, to the frame's top edge. */
+  top: calc(-1 * (var(--lock-chip-overhang) + var(--space-2) + var(--lock-chip-h) / 2));
   right: var(--space-4);
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
   box-sizing: border-box;
-  min-width: var(--lock-chip-w);
   height: var(--lock-chip-h);
   margin: 0;
   padding: 0 0.1875rem 0 0.625rem;
@@ -6863,12 +6871,6 @@ li[data-dnd-dragging] > .drag-handle {
   color: var(--line-off);
 }
 
-/* Room at the boss line's end, so the chip on the frame never covers it (at 390 the line runs
-   the full width). */
-.editor-lock.is-locked .boss-line {
-  padding-inline-end: var(--lock-chip-room, 0px);
-}
-
 /* Forced colors keep the dashed edges (border styles survive); the verbs and the chip's edge read
    as off in GrayText. */
 @media (forced-colors: active) {
@@ -6913,11 +6915,9 @@ li[data-dnd-dragging] > .drag-handle {
     position: static;
   }
 
-  /* The bar does not stick here, so the chip stops --space-2 below the top of the screen; the
-     boss line, which runs the full width, keeps the chip's width free at its end. */
+  /* The bar does not stick here, so the chip stops --space-2 below the top of the screen. */
   .editor-lock {
     --lock-chip-stop: var(--space-2);
-    --lock-chip-room: calc(var(--lock-chip-w) + var(--space-4));
   }
 }
 
