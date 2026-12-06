@@ -864,7 +864,6 @@ export function Editor({
           <DraftNoticePanel
             panelRef={noticeRef}
             notice={notice}
-            emptySaved={formationEmpty(saved)}
             untouched={notice.kind === 'continuing' && edited === notice.draft}
             busy={noticeBusy}
             hint={hint}
@@ -1201,10 +1200,7 @@ function SaveResultView({
 }
 
 /** The notice's sentences: the first labels the notice (direction.md 5.8 "Draft notice"). */
-function noticeSentences(
-  notice: Exclude<DraftNotice, null>,
-  emptySaved: boolean,
-): { first: string; rest: string } {
+function noticeSentences(notice: Exclude<DraftNotice, null>): { first: string; rest: string } {
   const at = notice.savedAt === null ? null : noticeClockText(notice.savedAt);
   switch (notice.kind) {
     case 'offer':
@@ -1213,8 +1209,7 @@ function noticeSentences(
           at === null
             ? '저장하지 않은 편집 내용이 있습니다.'
             : `${at}에 저장하지 않은 편집 내용이 있습니다.`,
-        // Only with the empty-saved rule switched off does an empty saved 편성 get an offer.
-        rest: `${emptySaved ? '저장된 편성은 아직 비어 있습니다.' : '아래는 저장된 내용입니다.'} 이어서 편집할지 버릴지 선택하면 편집할 수 있습니다.`,
+        rest: '아래는 저장된 내용입니다. 이어서 편집할지 버릴지 선택하면 편집할 수 있습니다.',
       };
     case 'unreadable':
       return {
@@ -1240,7 +1235,6 @@ function noticeSentences(
 function DraftNoticePanel({
   panelRef,
   notice,
-  emptySaved,
   untouched,
   busy,
   hint,
@@ -1253,7 +1247,6 @@ function DraftNoticePanel({
 }: {
   panelRef: React.Ref<HTMLElement>;
   notice: Exclude<DraftNotice, null>;
-  emptySaved: boolean;
   /** Continuing, and nothing edited since: "저장된 내용 보기" may still go back. */
   untouched: boolean;
   busy: boolean;
@@ -1266,7 +1259,7 @@ function DraftNoticePanel({
   onReload: () => void;
 }) {
   const id = useId();
-  const { first, rest } = noticeSentences(notice, emptySaved);
+  const { first, rest } = noticeSentences(notice);
   const off = busy || undefined;
   const described = { 'aria-describedby': `${id}-text` };
   const discard = (

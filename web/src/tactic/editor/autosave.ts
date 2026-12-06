@@ -380,6 +380,7 @@ export class Autosave {
         if (this.pending === draft) this.pending = null;
         this.target = draft;
         this.targetAt = answer.draftSavedAt;
+        this.serverHasDraft = true;
         this.failures = 0;
         this.gaveUp = false;
         this.rejected = null;

@@ -842,6 +842,23 @@ describe('"버리기"', () => {
     expect(await autosave.discard()).toEqual({ kind: 'gone', why });
   });
 
+  it('sends the discard after an automatic draft of an editor opened with none', async () => {
+    const { store, autosave, type, state } = setUp();
+    type('자동 초안');
+    await wait(2_000);
+    expect(state()).toEqual({ kind: 'kept' });
+    expect(store.row.draft).toEqual(draftTitled('자동 초안'));
+    // Read by the discard only after a 409's check, which reads it from the server again: no
+    // answer of the store tells a stale flag apart today, so the flag itself is looked at.
+    // biome-ignore lint/complexity/useLiteralKeys: bracket access type-checks the private name.
+    expect(autosave['serverHasDraft']).toBe(true);
+
+    const outcome = await autosave.discard();
+    expect(outcome).toMatchObject({ kind: 'discarded', earlierSave: false });
+    expect(store.writes()).toEqual(['draft 자동 초안 @3', 'discard @4']);
+    expect(store.row.draft).toBeNull();
+  });
+
   it('is one flow for presses while it is on its way', async () => {
     const { store, autosave } = setUp(draftTitled('초안'));
     store.hold();
