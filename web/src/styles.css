@@ -3852,6 +3852,10 @@ a.primary-button:hover {
   line-height: 1.2;
   letter-spacing: var(--tracking-text);
   cursor: pointer;
+  /* The hover fill reaches --space-2 left of the words, which stay where they were. */
+  margin-inline-start: calc(-1 * var(--space-2));
+  padding-left: var(--space-2);
+  border-radius: var(--radius-s);
 }
 
 .read-description-text {
