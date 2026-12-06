@@ -1317,6 +1317,7 @@ describe('EditorPage with the automatic draft', () => {
     await openEditor();
     const cover = document.querySelector<HTMLDetailsElement>('details.cover');
     const summary = cover?.querySelector('summary');
+    expect(summary?.className).toBe('fold-summary');
     expect(summary?.closest('[inert]')).toBeNull();
     expect(cover?.querySelector('.cover-grid')?.hasAttribute('inert')).toBe(true);
     expect(screen.getByLabelText('설명').closest('[inert]')).not.toBeNull();

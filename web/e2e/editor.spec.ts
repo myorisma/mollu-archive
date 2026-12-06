@@ -491,16 +491,33 @@ test('the window title, the fold and the preview line up', async ({ page, contex
   expect((await boxOf(title)).y - (await boxOf(dialog)).y).toBeCloseTo(25, 0);
   await dialog.getByRole('button', { name: '취소' }).click();
 
+  // The fold's drawn chevron, 16px from the summary's right end, turns over when it opens
+  // (direction.md 29.2).
+  const summary = page.locator('details.cover > summary');
+  const chevron = () =>
+    summary.evaluate((node) => {
+      const mark = getComputedStyle(node, '::after');
+      return [mark.width, mark.height, mark.right, mark.rotate];
+    });
+  expect(await chevron()).toEqual(['16px', '16px', '16px', 'none']);
+  await summary.click();
+  await expect.poll(chevron).toEqual(['16px', '16px', '16px', '180deg']);
+
   // A field beside one with a hint keeps its input's own height.
-  await page.locator('details.cover > summary').click();
   const cover = page.locator('details.cover');
   for (const name of ['참고 영상', '점수', '클리어 타임']) {
     const field = cover.getByLabel(name, { exact: true });
     // Firefox gives 43.99997.
     expect((await boxOf(field)).height, name).toBeCloseTo(44, 1);
   }
-  // The season picker is the boss picker's box at the row height of its own (direction.md 27).
-  expect((await boxOf(cover.getByRole('combobox', { name: '시즌' }))).height).toBeCloseTo(56, 0);
+  // The season box is a field like them: 44px high and as wide as its row neighbour, 클리어 타임
+  // (direction.md 29.2).
+  const season = await boxOf(cover.getByRole('combobox', { name: '시즌' }));
+  expect(season.height).toBeCloseTo(44, 0);
+  expect(season.width).toBeCloseTo(
+    (await boxOf(cover.getByLabel('클리어 타임', { exact: true }))).width,
+    0,
+  );
 
   // The preview's notice is as wide as what it stands over.
   const preview = await openPreview(page);

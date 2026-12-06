@@ -162,7 +162,9 @@ describe('the detail fold of the panel (direction.md 5.9 "Detail fold"; spec 14 
     await open('/tactics', notLoggedIn, answers);
     expect(toggle().tagName).toBe('BUTTON');
     expect(toggle().getAttribute('aria-expanded')).toBe('false');
-    expect(toggle().textContent).toBe('▸상세 조건');
+    expect(toggle().textContent).toBe('상세 조건');
+    // The drawn chevron, not a ▸ or ▾ letter (direction.md 29.2).
+    expect(toggle().querySelector('.filter-detail-chevron')?.textContent).toBe('');
     expect(rows().hidden).toBe(true);
     // The first group stays open; the student rows are out of sight.
     expect(within(main()).getByRole('radiogroup', { name: '콘텐츠' })).toBeTruthy();
@@ -171,7 +173,7 @@ describe('the detail fold of the panel (direction.md 5.9 "Detail fold"; spec 14 
     fireEvent.click(toggle());
 
     expect(toggle().getAttribute('aria-expanded')).toBe('true');
-    expect(toggle().textContent).toBe('▾상세 조건');
+    expect(toggle().textContent).toBe('상세 조건');
     expect(rows().hidden).toBe(false);
     expect(within(rows()).getByRole('button', { name: '포함 학생 선택' })).toBeTruthy();
     expect(within(rows()).getByRole('group', { name: '파티 수' })).toBeTruthy();
@@ -180,14 +182,14 @@ describe('the detail fold of the panel (direction.md 5.9 "Detail fold"; spec 14 
   it('opens on its own when the page loads with a detailed condition, and counts the rows', async () => {
     await open('/tactics?gradeMatch=exact', notLoggedIn, answers);
     expect(toggle().getAttribute('aria-expanded')).toBe('true');
-    expect(toggle().textContent).toBe('▾상세 조건 · 1개 선택');
+    expect(toggle().textContent).toBe('상세 조건 · 1개 선택');
     expect(rows().hidden).toBe(false);
   });
 
   it('stays closed for a first-group condition alone', async () => {
     await open('/tactics?content=total_assault', notLoggedIn, answers);
     expect(toggle().getAttribute('aria-expanded')).toBe('false');
-    expect(toggle().textContent).toBe('▸상세 조건');
+    expect(toggle().textContent).toBe('상세 조건');
   });
 
   it('never closes on its own; an address from outside the panel opens it again', async () => {
@@ -195,7 +197,7 @@ describe('the detail fold of the panel (direction.md 5.9 "Detail fold"; spec 14 
     fireEvent.click(toggle());
     expect(toggle().getAttribute('aria-expanded')).toBe('false');
     // Closed with a condition set: the count keeps it in sight.
-    expect(toggle().textContent).toBe('▸상세 조건 · 1개 선택');
+    expect(toggle().textContent).toBe('상세 조건 · 1개 선택');
 
     // A change in the panel leaves it closed.
     fireEvent.click(
@@ -230,7 +232,7 @@ describe('the detail fold of the panel (direction.md 5.9 "Detail fold"; spec 14 
       await settle();
     });
     expect(toggle().getAttribute('aria-expanded')).toBe('true');
-    expect(toggle().textContent).toBe('▾상세 조건');
+    expect(toggle().textContent).toBe('상세 조건');
   });
 
   it('a link with a detailed condition opens a closed fold', async () => {
@@ -241,7 +243,7 @@ describe('the detail fold of the panel (direction.md 5.9 "Detail fold"; spec 14 
       await settle();
     });
     expect(toggle().getAttribute('aria-expanded')).toBe('true');
-    expect(toggle().textContent).toBe('▾상세 조건 · 1개 선택');
+    expect(toggle().textContent).toBe('상세 조건 · 1개 선택');
   });
 
   it('stays closed when a pager link keeps the detailed conditions', async () => {
@@ -257,7 +259,7 @@ describe('the detail fold of the panel (direction.md 5.9 "Detail fold"; spec 14 
     await act(() => settle());
 
     expect(toggle().getAttribute('aria-expanded')).toBe('false');
-    expect(toggle().textContent).toBe('▸상세 조건 · 1개 선택');
+    expect(toggle().textContent).toBe('상세 조건 · 1개 선택');
   });
 
   it('stays closed when the page replaces a page past the last one', async () => {
@@ -302,7 +304,7 @@ describe('the detail fold of the panel (direction.md 5.9 "Detail fold"; spec 14 
     await waitFor(() => expect(address(router)).toBe('/tactics'));
     await act(() => settle());
     expect(toggle().getAttribute('aria-expanded')).toBe('true');
-    expect(toggle().textContent).toBe('▾상세 조건');
+    expect(toggle().textContent).toBe('상세 조건');
 
     // Closed with a condition, cleared: still closed.
     await act(async () => {
@@ -315,7 +317,7 @@ describe('the detail fold of the panel (direction.md 5.9 "Detail fold"; spec 14 
     await waitFor(() => expect(address(router)).toBe('/tactics'));
     await act(() => settle());
     expect(toggle().getAttribute('aria-expanded')).toBe('false');
-    expect(toggle().textContent).toBe('▸상세 조건');
+    expect(toggle().textContent).toBe('상세 조건');
   });
 
   it('opens on a back pressed at once after "조건 초기화", before the cleared list is drawn', async () => {
@@ -340,7 +342,7 @@ describe('the detail fold of the panel (direction.md 5.9 "Detail fold"; spec 14 
 
     expect(address(router)).toBe('/tactics?minParties=2');
     expect(toggle().getAttribute('aria-expanded')).toBe('true');
-    expect(toggle().textContent).toBe('▾상세 조건 · 1개 선택');
+    expect(toggle().textContent).toBe('상세 조건 · 1개 선택');
     // The panel shows the address again, not the cleared draft of the move never drawn.
     expect(
       (within(main()).getByRole('combobox', { name: '파티 수 최소' }) as HTMLSelectElement).value,
