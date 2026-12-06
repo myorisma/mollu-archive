@@ -62,7 +62,10 @@ export function SaveState({
   // A save takes the place of the drafts: its line says nothing about them.
   const failure = saving || locked ? null : failureText(autosave.draft);
   const note = !saving && dirty ? draftText(autosave) : null;
-  const clean = !saving && !dirty && savedAt !== null;
+  // Not while the bar says the editor is out of sync with the server: it would say saved and not
+  // synced at once (direction.md 5.8, from 2026-12-07).
+  const unsynced = failure !== null && autosave.draft.kind === 'unmatched';
+  const clean = !saving && !dirty && savedAt !== null && !unsynced;
   return (
     <div className="editor-state">
       <span aria-live="polite">

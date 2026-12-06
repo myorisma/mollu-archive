@@ -22,6 +22,7 @@ function show(props: {
   saving?: boolean;
   locked?: boolean;
   savedAt?: string | null;
+  draft?: AutosaveSnapshot['draft'];
 }) {
   render(
     <SaveState
@@ -29,7 +30,10 @@ function show(props: {
       saving={props.saving ?? false}
       dirty={props.dirty ?? false}
       savedAt={props.savedAt === undefined ? '2026-12-07T05:07:00Z' : props.savedAt}
-      autosave={props.dirty ? { ...KEPT, draft: { kind: 'waiting' } } : KEPT}
+      autosave={{
+        ...KEPT,
+        draft: props.draft ?? (props.dirty ? { kind: 'waiting' } : KEPT.draft),
+      }}
       problems={0}
       onProblems={() => {}}
     />,
@@ -90,6 +94,19 @@ describe('SaveState', () => {
     const saving = show({ saving: true });
     expect(saving.saved).toBeNull();
     expect(saving.lines).toEqual(['저장하는 중']);
+  });
+
+  it('hides the saved time while the bar says the editor is out of sync', () => {
+    holdNow();
+    const out = show({ draft: { kind: 'unmatched' } });
+    expect(out.saved).toBeNull();
+    expect(out.lines).toEqual(['서버와 동기화하지 못했습니다. 저장을 누르면 다시 확인합니다']);
+    cleanup();
+    // Another failure, or none, leaves it.
+    expect(show({ draft: { kind: 'gaveUp' } }).saved?.textContent).toBe('저장됨 14:07');
+    cleanup();
+    // Locked, the out-of-sync line is not shown, so the saved time is.
+    expect(show({ draft: { kind: 'unmatched' }, locked: true }).lines).toEqual(['저장됨 14:07']);
   });
 
   it('shows the saved version’s time while the draft offer locks the editor', () => {
