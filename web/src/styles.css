@@ -7308,8 +7308,10 @@ li[data-dnd-dragging] > .drag-handle {
   }
 }
 
-/* While locked the box neither scrolls nor holds its header (29.9): the lock chip never lands on
-   실행 취소 or 다시 실행, and the page scrolls the saved content. */
+/* While locked the box does not scroll (29.9): the page scrolls the saved content. The header
+   sticks --space-2 below the lock chip's resting place, so the chip, which sticks too, never lands
+   on 실행 취소, 다시 실행 or the adders; where the box's end pushes the header up past it, the
+   header is painted over the chip, not under it. */
 .editor-lock.is-locked .steps-box {
   height: auto;
   min-height: 0;
@@ -7320,7 +7322,9 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 .editor-lock.is-locked .steps-head {
-  position: static;
+  position: sticky;
+  top: calc(var(--lock-chip-stop) + var(--lock-chip-h) + var(--space-2));
+  z-index: 7;
 }
 
 /* A block put in by a digit key (29.8): the 3px focus ring and a sky wash for about 1.2s; with
