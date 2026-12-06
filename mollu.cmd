@@ -8,6 +8,7 @@ if "%~1"=="" goto usage
 if /i "%~1"=="check"    goto gradle_checkAll
 if /i "%~1"=="test"     goto gradle_test
 if /i "%~1"=="e2e"      goto gradle_e2e
+if /i "%~1"=="e2e-release" goto gradle_e2eRelease
 if /i "%~1"=="build"    goto gradle_bootJar
 if /i "%~1"=="generate" goto gradle_generateApi
 if /i "%~1"=="format"   goto gradle_formatAll
@@ -40,6 +41,10 @@ exit /b %ERRORLEVEL%
 
 :gradle_e2e
 call "%GRADLE%" -p "%ROOT%server" --console=plain e2e
+exit /b %ERRORLEVEL%
+
+:gradle_e2eRelease
+call "%GRADLE%" -p "%ROOT%server" --console=plain e2eRelease
 exit /b %ERRORLEVEL%
 
 :gradle_bootJar
@@ -209,7 +214,8 @@ echo   server    Start the API server for development (port 8080, reads .env)
 echo   web       Start the Vite dev server (port 5173, hands /api, /images and the login paths to port 8080)
 echo   test      Server tests and web unit tests
 echo   check     The whole check: lint, tests, generated files, type check and web build
-echo   e2e       Build the JAR and run the browser test against it
+echo   e2e       Build the JAR and run the browser test against it (Chromium, WebKit)
+echo   e2e-release  The browser test with Firefox too: run once before each develop to main release
 echo   generate  Rewrite openapi.json and the TypeScript types
 echo   format    Format the server and web code
 echo   build     Build the web app into the server JAR
