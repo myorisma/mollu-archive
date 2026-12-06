@@ -118,9 +118,7 @@ export function FilterPanel({
           aria-controls={detailId}
           onClick={() => detail.setOpen(!detail.open)}
         >
-          <span className="filter-detail-chevron" aria-hidden="true">
-            {detail.open ? '▾' : '▸'}
-          </span>
+          <span className="filter-detail-chevron" aria-hidden="true" />
           상세 조건
           {count > 0 && <span className="filter-detail-count"> · {count}개 선택</span>}
         </button>
@@ -555,7 +553,7 @@ export function FoldedPanel({
         open={open}
         onToggle={(event) => setOpen(event.currentTarget.open)}
       >
-        <summary ref={summaryRef}>
+        <summary ref={summaryRef} className="fold-summary">
           조건 선택
           {count > 0 && <span className="filter-fold-count"> · {count}개 선택</span>}
         </summary>

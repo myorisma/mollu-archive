@@ -3852,6 +3852,10 @@ a.primary-button:hover {
   line-height: 1.2;
   letter-spacing: var(--tracking-text);
   cursor: pointer;
+  /* The hover fill reaches --space-2 left of the words, which stay where they were. */
+  margin-inline-start: calc(-1 * var(--space-2));
+  padding-left: var(--space-2);
+  border-radius: var(--radius-s);
 }
 
 .read-description-text {
@@ -6401,7 +6405,66 @@ a.primary-button:hover {
   font-size: var(--size-sm);
 }
 
-/* 택틱 정보: folded under the boss line. */
+/* A fold's summary (direction.md 29.2): 택틱 정보, the phone filter's "조건 선택" and the read
+   screen's "설명 보기". At its right end a thin line chevron, 16px with a 2px line, the drawing of
+   the season box's caret and in its --ink (9.67:1 on paper, 9.05:1 on --fog; 14.29:1 and 12.80:1 in
+   dark); it turns over when the fold is open. It sits 16px from the right edge, centred, so it
+   stays put when the summary wraps. The browser's own marker is gone. The focus ring sits inside,
+   so it does not cross the fold's corners. */
+.fold-summary {
+  position: relative;
+  padding-right: 3.5rem;
+  list-style: none;
+}
+
+.fold-summary::-webkit-details-marker {
+  display: none;
+}
+
+.fold-summary::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: var(--space-4);
+  width: 16px;
+  height: 16px;
+  translate: 0 -50%;
+  background-color: var(--ink);
+  mask-image: url("./assets/fold-chevron.svg");
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+}
+
+details[open] > .fold-summary::after {
+  rotate: 180deg;
+}
+
+.fold-summary:focus-visible {
+  outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fold-summary::after {
+    transition: rotate 0.2s ease;
+  }
+}
+
+@media (hover: hover) {
+  .fold-summary:hover {
+    background: var(--fog);
+  }
+}
+
+@media (forced-colors: active) {
+  .fold-summary::after {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+  }
+}
+
+/* 택틱 정보: folded under the boss line. The summary's corners follow the fold's, inside its 1px
+   edge, so the hover fill keeps to them. */
 .cover {
   margin: 0 0 var(--space-6);
   border: 1px solid var(--line);
@@ -6414,10 +6477,16 @@ a.primary-button:hover {
   align-items: center;
   gap: var(--space-2);
   min-height: 2.75rem;
-  padding: 0 var(--space-4);
+  padding-left: var(--space-4);
+  border-radius: calc(var(--radius-m) - 1px);
   color: var(--ink);
   font-weight: 700;
   cursor: pointer;
+}
+
+.cover[open] > .fold-summary {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
 }
 
 .cover-grid {
@@ -7516,10 +7585,37 @@ li[data-dnd-dragging] > .drag-handle {
   flex: none;
 }
 
+/* The fold's drawn chevron (direction.md 29.2), kept at the start of this inline toggle: it points
+   down while closed and turns over when open, as on the fold summaries. */
 .filter-detail-chevron {
   display: inline-block;
-  width: 1em;
-  text-align: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  background-color: currentColor;
+  mask-image: url("./assets/fold-chevron.svg");
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+}
+
+.filter-detail-toggle[aria-expanded="true"] .filter-detail-chevron {
+  rotate: 180deg;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .filter-detail-chevron {
+    transition: rotate 0.2s ease;
+  }
+}
+
+/* In forced colors the chevron keeps no author color: currentColor would still resolve to the
+   unforced ink here, so it is painted in ButtonText like the button's words. */
+@media (forced-colors: active) {
+  .filter-detail-chevron {
+    forced-color-adjust: none;
+    background-color: ButtonText;
+  }
 }
 
 .filter-detail-count {
@@ -7690,7 +7786,7 @@ li[data-dnd-dragging] > .drag-handle {
   display: flex;
   align-items: center;
   min-height: 2.75rem;
-  padding: 0 var(--space-4);
+  padding-left: var(--space-4);
   border-radius: var(--radius-m);
   color: var(--ink);
   font-size: var(--size-xs);
@@ -8106,8 +8202,11 @@ li[data-dnd-dragging] > .drag-handle {
 
 /* The season picker (direction.md 27): the boss picker's box and list, each row the season number
    large in --link italic, then the boss name and the small line (Japanese number, days). No banner,
-   so the rows are lower: 56px, the closed box too. The number takes .slant for its italic. */
-.season-picker .boss-picker-box,
+   so the rows are lower: 56px. The number takes .slant for its italic. */
+.season-picker {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .season-picker .boss-option {
   gap: var(--space-3);
   min-height: 3.5rem;
@@ -8143,6 +8242,45 @@ li[data-dnd-dragging] > .drag-handle {
 
 .season-chevron {
   display: block;
+}
+
+/* The closed box is a field like the others in its grid (direction.md 29.2, box C): the full cell
+   wide, 44px high, on --paper, the two lines kept but smaller (the number 18px, the name 14px Bold,
+   the line 12px), and a 2.5rem caret column. The open list keeps its 56px rows. */
+.season-picker .boss-picker-anchor {
+  width: 100%;
+}
+
+.season-picker .boss-picker-box {
+  gap: var(--space-2);
+  min-height: 2.75rem;
+  padding: 0 2.5rem 0 0.75rem;
+  background: var(--paper);
+}
+
+.season-picker .boss-picker-caret {
+  width: 2.5rem;
+}
+
+.season-picker .boss-picker-box .season-number {
+  flex: 0 0 3rem;
+  font-size: var(--size-md);
+}
+
+.season-picker .boss-picker-box .boss-row-name {
+  font-size: var(--size-xs);
+  line-height: 1.2;
+}
+
+.season-picker .boss-picker-box .boss-row-tags {
+  font-size: var(--size-2xs);
+  line-height: 1.25;
+}
+
+/* "선택 안 함" in the closed box reads like an input's words. */
+.season-picker .boss-picker-box .boss-picker-empty {
+  font-size: var(--size-sm);
+  font-weight: 500;
 }
 
 /* A phone's filter puts the box over the whole row. */

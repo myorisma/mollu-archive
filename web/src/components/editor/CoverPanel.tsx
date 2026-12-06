@@ -50,7 +50,7 @@ export function CoverPanel({
       open={open || seasonCleared || anyServerError}
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
-      <summary>
+      <summary className="fold-summary">
         택틱 정보{' '}
         <span className="summary-hint">설명, 시즌 태그, 참고 영상, 점수, 클리어 타임</span>
       </summary>

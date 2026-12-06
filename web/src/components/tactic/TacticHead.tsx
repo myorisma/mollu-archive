@@ -217,7 +217,7 @@ function LongDescription({ text }: { text: string }) {
       open={open}
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
-      <summary>설명 보기</summary>
+      <summary className="fold-summary">설명 보기</summary>
       <p className="read-description-text">{text}</p>
     </details>
   );
