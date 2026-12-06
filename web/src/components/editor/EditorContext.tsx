@@ -36,6 +36,11 @@ export type EditorApi = {
    */
   specFolded: (party: number) => boolean;
   setSpecFolded: (party: number, folded: boolean) => void;
+  /**
+   * The draft offer is unanswered (spec 6.1): the parts make their content `inert`, inside their
+   * scroll containers, so the saved tactic can still be scrolled and read.
+   */
+  locked?: boolean;
 };
 
 export const EditorContext = createContext<EditorApi | null>(null);

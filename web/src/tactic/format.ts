@@ -112,12 +112,23 @@ function seoulParts(date: Date): Record<string, string> {
 
 /**
  * A time of day as the editor writes it (direction.md 5.8): "14:05" for today, else with the day,
- * "11월 27일 14:05". Korea's clock, as [dateText].
+ * "11월 27일 14:05", and with the year first for another year, "2025년 11월 27일 14:05". Korea's
+ * clock and days, as [dateText].
  */
 export function clockText(iso: string, now: Date = new Date()): string {
   const at = seoulParts(new Date(iso));
   const today = seoulParts(now);
   const time = `${at.hour}:${at.minute}`;
-  const sameDay = at.year === today.year && at.month === today.month && at.day === today.day;
+  if (at.year !== today.year) return `${at.year}년 ${at.month}월 ${at.day}일 ${time}`;
+  const sameDay = at.month === today.month && at.day === today.day;
   return sameDay ? time : `${at.month}월 ${at.day}일 ${time}`;
+}
+
+/**
+ * The time in the editor's draft notice (direction.md 5.8 "Draft notice"): as [clockText], but
+ * today is said, "오늘 19:33".
+ */
+export function noticeClockText(iso: string, now: Date = new Date()): string {
+  const text = clockText(iso, now);
+  return text.includes('일 ') ? text : `오늘 ${text}`;
 }

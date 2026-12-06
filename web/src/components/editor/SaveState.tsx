@@ -35,9 +35,11 @@ function draftText({ draft, keptAt }: AutosaveSnapshot): string | null {
 /**
  * The state lines of the editor bar (direction.md 5.8 "편집 줄" and "자동 임시저장과 초안"): the
  * save's, then the automatic draft's, then the problems. A screen reader hears the first line and
- * the draft's failures, not its ordinary words, which change every few seconds.
+ * the draft's failures, not its ordinary words, which change every few seconds. While the draft
+ * offer locks the editor the lines are empty: nothing is unsaved (from 2026-12-06).
  */
 export function SaveState({
+  locked = false,
   saving,
   dirty,
   savedAt,
@@ -45,6 +47,7 @@ export function SaveState({
   problems,
   onProblems,
 }: {
+  locked?: boolean;
   saving: boolean;
   dirty: boolean;
   /** When "저장" last succeeded, until the next edit. */
@@ -54,7 +57,7 @@ export function SaveState({
   onProblems: () => void;
 }) {
   // A save takes the place of the drafts: its line says nothing about them.
-  const failure = saving ? null : failureText(autosave.draft);
+  const failure = saving || locked ? null : failureText(autosave.draft);
   const note = !saving && dirty ? draftText(autosave) : null;
   return (
     <div className="editor-state">
@@ -71,7 +74,7 @@ export function SaveState({
       <span className="draft-failed" aria-live="polite">
         {failure}
       </span>
-      {problems > 0 && (
+      {problems > 0 && !locked && (
         <button type="button" className="problems" onClick={onProblems}>
           수정할 곳 {problems}곳
         </button>

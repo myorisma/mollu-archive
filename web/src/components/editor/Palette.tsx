@@ -37,6 +37,7 @@ export function Palette({ party, card }: { party: number; card: CardStep | null 
     bossGimmicks,
     bossGimmicksState,
     announce,
+    locked,
   } = useEditor();
   const customInput = useRef<HTMLInputElement>(null);
   const headingId = useId();
@@ -161,64 +162,74 @@ export function Palette({ party, card }: { party: number; card: CardStep | null 
     ) : null;
 
   return (
-    <aside className={off ? 'palette is-off' : 'palette'} aria-labelledby={headingId}>
+    <aside
+      className={off ? 'palette is-off' : 'palette'}
+      aria-labelledby={headingId}
+      // Locked, nothing inside takes the focus: the keyboard's way to scroll it (14 item 79).
+      tabIndex={locked ? 0 : undefined}
+    >
       <h2 id={headingId}>블록 추가</h2>
-      <p id={whyId} className="palette-target">
-        {card === null ? (
-          '카드를 고르면 블록을 추가할 수 있습니다.'
-        ) : full ? (
-          `한 카드의 블록은 ${TACTIC_LIMITS.BLOCKS_PER_CARD}개까지입니다.`
-        ) : (
-          <>
-            추가할 곳:{' '}
-            <strong>
-              {thisParty ? partyName(thisParty, party) : ''}, {cardWords(card)}
-            </strong>
-            의 끝
-          </>
-        )}
-      </p>
-      {studentGroup('EX 스킬', 'ex')}
-      {studentGroup('기본 스킬', 'basic')}
-      {hasCopier(thisParty) &&
-        studentGroup('사본', 'copy', copied, '파티에 다른 학생을 편성하면 나옵니다.')}
-      <PaletteGroup label="보스 기믹">{bossNote ?? boss.map(gimmickButton)}</PaletteGroup>
-      <PaletteGroup label="공용 블록">
-        {common.length === 0 ? (
-          <p className="hint">공용 블록이 없습니다.</p>
-        ) : (
-          common.map(gimmickButton)
-        )}
-      </PaletteGroup>
-      <PaletteGroup label="직접 입력">
-        <form className="palette-custom" onSubmit={onCustom}>
-          <label htmlFor={customId} className="visually-hidden">
-            직접 입력 블록 내용
-          </label>
-          {/* Off as the chips are: it keeps the focus, says why, and takes no letters. */}
-          <input
-            ref={customInput}
-            className="palette-custom-input"
-            id={customId}
-            value={custom}
-            readOnly={off}
-            {...offProps}
-            placeholder="블록 내용"
-            aria-invalid={customTooLong || undefined}
-            onChange={(event) => setCustom(event.target.value)}
-          />
-          <button
-            type="submit"
-            className="tool-button"
-            {...(off || custom.trim() === '' || customTooLong
-              ? { 'aria-disabled': true, 'aria-describedby': whyId }
-              : {})}
-          >
-            추가
-          </button>
-        </form>
-        {customTooLong && <p className="hint error">{TACTIC_LIMITS.LABEL}자까지 쓸 수 있습니다.</p>}
-      </PaletteGroup>
+      {/* Locked inside the scroller, so the palette still scrolls (spec 14 item 79). */}
+      <div className="palette-content" inert={locked || undefined}>
+        <p id={whyId} className="palette-target">
+          {card === null ? (
+            '카드를 고르면 블록을 추가할 수 있습니다.'
+          ) : full ? (
+            `한 카드의 블록은 ${TACTIC_LIMITS.BLOCKS_PER_CARD}개까지입니다.`
+          ) : (
+            <>
+              추가할 곳:{' '}
+              <strong>
+                {thisParty ? partyName(thisParty, party) : ''}, {cardWords(card)}
+              </strong>
+              의 끝
+            </>
+          )}
+        </p>
+        {studentGroup('EX 스킬', 'ex')}
+        {studentGroup('기본 스킬', 'basic')}
+        {hasCopier(thisParty) &&
+          studentGroup('사본', 'copy', copied, '파티에 다른 학생을 편성하면 나옵니다.')}
+        <PaletteGroup label="보스 기믹">{bossNote ?? boss.map(gimmickButton)}</PaletteGroup>
+        <PaletteGroup label="공용 블록">
+          {common.length === 0 ? (
+            <p className="hint">공용 블록이 없습니다.</p>
+          ) : (
+            common.map(gimmickButton)
+          )}
+        </PaletteGroup>
+        <PaletteGroup label="직접 입력">
+          <form className="palette-custom" onSubmit={onCustom}>
+            <label htmlFor={customId} className="visually-hidden">
+              직접 입력 블록 내용
+            </label>
+            {/* Off as the chips are: it keeps the focus, says why, and takes no letters. */}
+            <input
+              ref={customInput}
+              className="palette-custom-input"
+              id={customId}
+              value={custom}
+              readOnly={off}
+              {...offProps}
+              placeholder="블록 내용"
+              aria-invalid={customTooLong || undefined}
+              onChange={(event) => setCustom(event.target.value)}
+            />
+            <button
+              type="submit"
+              className="tool-button"
+              {...(off || custom.trim() === '' || customTooLong
+                ? { 'aria-disabled': true, 'aria-describedby': whyId }
+                : {})}
+            >
+              추가
+            </button>
+          </form>
+          {customTooLong && (
+            <p className="hint error">{TACTIC_LIMITS.LABEL}자까지 쓸 수 있습니다.</p>
+          )}
+        </PaletteGroup>
+      </div>
     </aside>
   );
 }
