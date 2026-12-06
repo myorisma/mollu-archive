@@ -25,8 +25,20 @@ const table = (page: Page) => page.getByRole('group', { name: '파티1 학생 �
 const perfect = (page: Page, who: string) =>
   table(page).getByRole('switch', { name: `${who} 퍼펙트 적용` });
 const cell = (page: Page, name: string) => table(page).getByRole('textbox', { name });
+/** The star cell on a wide screen: 1성–5성 over 전무 1–4 (direction.md 27 "성급 star picker"). */
 const star = (page: Page, who: string) =>
-  table(page).getByRole('combobox', { name: `${who} 성급` });
+  table(page).getByRole('radiogroup', { name: `${who} 성급` });
+const starRadio = (page: Page, who: string, name: string) =>
+  star(page, who).getByRole('radio', { name, exact: true });
+/** The star the cell holds, by its radio's name; none checked when empty. */
+async function expectStar(page: Page, who: string, name: string | null) {
+  const checked = star(page, who).getByRole('radio', { checked: true });
+  if (name === null) await expect(checked).toHaveCount(0);
+  else await expect(checked).toHaveAccessibleName(name);
+}
+/** The star cell on a phone: a chip named for the student and the value. */
+const starChip = (page: Page, who: string) =>
+  table(page).getByRole('button', { name: new RegExp(`^${who} 성급`) });
 const save = (page: Page) => page.getByRole('button', { name: '저장', exact: true });
 
 /** The stars of the party shown's cards, as each card says them. */
@@ -56,31 +68,21 @@ test('퍼펙트 적용 fills and shuts a row, is saved, and is shown in the prev
   await expect(page.getByText('학생10001에 퍼펙트를 적용했습니다.')).toBeVisible();
   await expect(perfect(page, '학생10001')).toHaveAttribute('aria-checked', 'true');
   await expect(perfect(page, '학생10001')).toHaveText('ON');
-  await expect(star(page, '학생10001')).toHaveValue('w4');
+  await expectStar(page, '학생10001', '전무 4');
   await expect(star(page, '학생10001')).toHaveAttribute('aria-disabled', 'true');
-  // The shut star cell takes the focus but neither opens nor changes: it holds its one choice,
-  // and the press and the opening keys are stopped in each engine.
-  const shutStar = star(page, '학생10001');
-  await expect(shutStar.locator('option')).toHaveCount(1);
-  await page.evaluate(() =>
-    window.addEventListener(
-      'mousedown',
-      (event) => {
-        (window as unknown as { stopped?: boolean }).stopped = event.defaultPrevented;
-      },
-      { once: true },
-    ),
+  await expect(star(page, '학생10001')).toHaveAccessibleDescription(
+    '퍼펙트 적용 중입니다. 끄면 수정할 수 있습니다.',
   );
+  // The shut star cell takes the focus but does not change: a press and the keys that pick or
+  // empty do nothing in each engine.
+  const shutStar = starRadio(page, '학생10001', '3성');
   // force: Playwright counts an aria-disabled control as off and would not press it.
   await shutStar.click({ force: true });
-  expect(await page.evaluate(() => (window as unknown as { stopped?: boolean }).stopped)).toBe(
-    true,
-  );
-  await expect(shutStar).toBeFocused();
-  for (const key of ['ArrowDown', 'Space', 'Alt+ArrowDown', 'Enter', 'Home']) {
+  await shutStar.focus();
+  for (const key of ['ArrowLeft', 'Space', 'Enter', 'Home', 'Delete', 'Backspace']) {
     await page.keyboard.press(key);
   }
-  await expect(shutStar).toHaveValue('w4');
+  await expectStar(page, '학생10001', '전무 4');
   await expect(shutStar).toBeFocused();
   if (process.env.MOLLU_SCREENSHOTS) {
     // The shut row and the 시작 체력 fields, for the review by eye.
@@ -135,7 +137,7 @@ test('퍼펙트 적용 fills and shuts a row, is saved, and is shown in the prev
   // The editor opens with what was saved.
   await page.reload();
   await expect(titleBox(page)).toBeVisible();
-  await expect(star(page, '학생10001')).toHaveValue('w4');
+  await expectStar(page, '학생10001', '전무 4');
   await expect(cell(page, '학생10001 장비 3칸 티어 1~10')).toHaveValue('10');
   await expect(cell(page, '학생10001 능력 개방 치유력 0~25')).toHaveValue('0');
   await expect(perfect(page, '학생10001')).toHaveAttribute('aria-checked', 'true');
@@ -187,49 +189,193 @@ test('퍼펙트 적용 fills and shuts a row, is saved, and is shown in the prev
   ]);
 });
 
-// A phone opens a select's picker from the tap, before the press the browser makes from it, so
-// stopping the press is not enough there. Touch input is made in Chromium only (as editor-dnd).
-test('a tap on a shut star cell on a phone is stopped before it can open the picker', async ({
-  browser,
-  browserName,
+// The star cell (direction.md 27 "성급 star picker"): stars to press, no slot for none. All three
+// browsers.
+test('the star cell takes a press, a 전무 star at any star, a press again or Delete to empty, and the keys', async ({
+  page,
+  context,
 }) => {
-  test.skip(browserName !== 'chromium', 'touch input is checked in Chromium');
-  const context = await browser.newContext({
-    hasTouch: true,
-    isMobile: true,
-    viewport: { width: 390, height: 844 },
-  });
-  const page = await context.newPage();
   await open(page, context);
-  await perfect(page, '학생10001').tap();
-  const shutStar = star(page, '학생10001');
-  await expect(shutStar).toHaveAttribute('aria-disabled', 'true');
-  await shutStar.scrollIntoViewIfNeeded();
-  // On the window, so that the screen's own handlers have run when an event is seen.
-  await shutStar.evaluate((element) => {
-    const seen: string[] = [];
-    (window as unknown as { seen?: string[] }).seen = seen;
-    for (const type of ['touchend', 'mousedown', 'click']) {
-      window.addEventListener(type, (event) => {
-        if (event.target === element) {
-          seen.push(`${type}${event.defaultPrevented ? ' stopped' : ''}`);
-        }
-      });
-    }
-  });
-  // force: Playwright counts an aria-disabled control as off and would not tap it.
-  await shutStar.tap({ force: true });
-  // The tap's end is stopped, so no press and no click follow, and the cell takes no focus.
-  await expect
-    .poll(() => page.evaluate(() => (window as unknown as { seen?: string[] }).seen))
-    .toEqual(['touchend stopped']);
-  await expect(shutStar).not.toBeFocused();
-  await expect(shutStar).toHaveValue('w4');
-  // An open star cell still takes the tap as a phone does.
-  const openStar = table(page).getByRole('combobox').nth(1);
-  await openStar.tap();
-  await expect(openStar).toBeFocused();
-  await context.close();
+  const who = '학생10001';
+  const weaponLevel = cell(page, `${who} 전용무기 레벨 1~60`);
+  await expectStar(page, who, null);
+  // No value: Tab from the switch lands on 1성.
+  await perfect(page, who).focus();
+  await page.keyboard.press('Tab');
+  await expect(starRadio(page, who, '1성')).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await expectStar(page, who, '3성');
+  await expect(starRadio(page, who, '3성')).toBeFocused();
+  await expect(weaponLevel).toHaveAttribute('aria-disabled', 'true');
+
+  // The hover lights up to the pointer at half, and nothing changes until the press.
+  await starRadio(page, who, '전무 2').hover();
+  await expect(star(page, who).locator('.is-preview')).toHaveCount(4);
+  await expectStar(page, who, '3성');
+  // 전무 2 on a 3성 row is 5성 and 전무 2, and opens the cells that need 5성.
+  await starRadio(page, who, '전무 2').click();
+  await expectStar(page, who, '전무 2');
+  await expect(star(page, who).locator('.is-on')).toHaveCount(7);
+  await expect(weaponLevel).not.toHaveAttribute('aria-disabled');
+  // Pressed again, the lit last star empties the cell.
+  await starRadio(page, who, '전무 2').click();
+  await expectStar(page, who, null);
+  await expect(star(page, who).locator('.is-on')).toHaveCount(0);
+
+  // End, Home, and Delete and Backspace, the focus staying on its star.
+  await starRadio(page, who, '4성').click();
+  await starRadio(page, who, '4성').focus();
+  await page.keyboard.press('End');
+  await expectStar(page, who, '전무 4');
+  await expect(starRadio(page, who, '전무 4')).toBeFocused();
+  await page.keyboard.press('Home');
+  await expectStar(page, who, '1성');
+  await page.keyboard.press('Delete');
+  await expectStar(page, who, null);
+  await expect(starRadio(page, who, '1성')).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expectStar(page, who, '전무 4');
+  await page.keyboard.press('Backspace');
+  await expectStar(page, who, null);
+  await expect(starRadio(page, who, '전무 4')).toBeFocused();
+  // One tab stop: out and back in lands on 1성 again.
+  await page.keyboard.press('Shift+Tab');
+  await expect(perfect(page, who)).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(starRadio(page, who, '1성')).toBeFocused();
+
+  await starRadio(page, who, '전무 3').click();
+  await save(page).click();
+  await expect(page.getByText('저장했습니다.')).toBeVisible();
+  await page.reload();
+  await expect(titleBox(page)).toBeVisible();
+  await expectStar(page, who, '전무 3');
+});
+
+test('on a phone the star cell is a chip that opens the same stars in a popover', async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, context);
+  const who = '학생10001';
+  await expect(star(page, who)).toHaveCount(0);
+  const chip = starChip(page, who);
+  await expect(chip).toHaveText('–');
+  await expect(chip).toHaveAccessibleName(`${who} 성급`);
+  await chip.scrollIntoViewIfNeeded();
+
+  await chip.click();
+  const pop = page.locator('.star-pop:popover-open');
+  await expect(pop).toBeVisible();
+  const group = pop.getByRole('radiogroup', { name: `${who} 성급` });
+  const radio = (name: string) => group.getByRole('radio', { name, exact: true });
+  await expect(group.getByRole('radio')).toHaveCount(9);
+  await expect(radio('1성')).toBeFocused();
+  // Under the chip, inside the screen, out of the table scroller's clip.
+  const chipBox = await chip.boundingBox();
+  const popBox = await pop.boundingBox();
+  if (!chipBox || !popBox) throw new Error('no chip or popover');
+  expect(popBox.x).toBeGreaterThanOrEqual(0);
+  expect(popBox.x + popBox.width).toBeLessThanOrEqual(390);
+  expect(popBox.y).toBeGreaterThanOrEqual(chipBox.y + chipBox.height);
+
+  await radio('전무 2').click();
+  await expect(pop).toHaveCount(0);
+  await expect(chip).toHaveAccessibleName(`${who} 성급 5성, 전무 2`);
+  await expect(chip).toHaveText('52');
+  await expect(chip).toBeFocused();
+
+  // The keys: open, the arrows pick and keep it open, Escape closes it back to the chip.
+  await page.keyboard.press('Enter');
+  await expect(pop).toBeVisible();
+  await expect(radio('전무 2')).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(pop).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(pop).toHaveCount(0);
+  await expect(chip).toHaveAccessibleName(`${who} 성급 5성, 전무 1`);
+  await expect(chip).toBeFocused();
+
+  // A press outside closes it; pressed again, the lit last star empties.
+  await chip.click();
+  await expect(pop).toBeVisible();
+  await page.getByRole('heading', { name: '파티1 학생 상세 스펙' }).click();
+  await expect(pop).toHaveCount(0);
+  await chip.click();
+  await radio('전무 1').click();
+  await expect(chip).toHaveText('–');
+
+  // 퍼펙트 적용 shuts the chip: it shows 5 and 4 and opens nothing.
+  await perfect(page, who).click();
+  await expect(chip).toHaveAttribute('aria-disabled', 'true');
+  await expect(chip).toHaveAccessibleName(`${who} 성급 5성, 전무 4`);
+  await expect(chip).not.toHaveAttribute('aria-controls');
+  await chip.click({ force: true });
+  await expect(page.locator('.star-pop:popover-open')).toHaveCount(0);
+});
+
+// The student and 퍼펙트 적용 columns are sticky, so the scroller has a scroll padding of their
+// width: a cell the focus goes to stops right of them instead of under them.
+test('a focused cell or star stops right of the sticky columns', async ({ page, context }) => {
+  await open(page, context);
+  const who = '학생10001';
+  const box = page.locator('.party-panel:not([hidden]) .growth-scroll');
+  const pushRight = () =>
+    box.evaluate((element) => {
+      element.scrollLeft = element.scrollWidth;
+    });
+  const clear = async (what: string) => {
+    const [sticky, focused] = await page.evaluate(() => [
+      document
+        .querySelector('.party-panel:not([hidden]) tbody .growth-perfect-cell')
+        ?.getBoundingClientRect().right ?? Number.NaN,
+      document.activeElement?.getBoundingClientRect().left ?? Number.NaN,
+    ]);
+    expect(
+      focused,
+      `${what}: left edge against the sticky columns' right edge`,
+    ).toBeGreaterThanOrEqual(sticky);
+  };
+
+  // Wide: the star radios, by Tab and by the arrows.
+  await page.setViewportSize({ width: 700, height: 900 });
+  await expect.poll(() => box.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeGreaterThan(200);
+  await pushRight();
+  await perfect(page, who).focus();
+  await page.keyboard.press('Tab');
+  await expect(starRadio(page, who, '1성')).toBeFocused();
+  await clear('700, Tab to 1성');
+  await pushRight();
+  await page.keyboard.press('ArrowRight');
+  await expect(starRadio(page, who, '2성')).toBeFocused();
+  await clear('700, arrow to 2성');
+
+  // A phone: the chip and the number cells, by Tab and Shift+Tab. (At 320 the columns leave less
+  // room than the chip's width, so it cannot stand clear of them whole.)
+  {
+    const width = 390;
+    await page.setViewportSize({ width, height: 844 });
+    await pushRight();
+    await perfect(page, who).focus();
+    await page.keyboard.press('Tab');
+    await expect(starChip(page, who)).toBeFocused();
+    await clear(`${width}, Tab to the chip`);
+    await page.keyboard.press('Tab');
+    const level = cell(page, `${who} 레벨 1~90`);
+    await expect(level).toBeFocused();
+    await clear(`${width}, Tab to Lv`);
+    await page.keyboard.press('Tab');
+    await pushRight();
+    await page.keyboard.press('Shift+Tab');
+    await expect(level).toBeFocused();
+    await clear(`${width}, Shift+Tab to Lv`);
+    await pushRight();
+    await page.keyboard.press('Shift+Tab');
+    await expect(starChip(page, who)).toBeFocused();
+    await clear(`${width}, Shift+Tab to the chip`);
+  }
 });
 
 test('the table scrolls alone on a phone, the student and 퍼펙트 적용 columns staying', async ({

@@ -571,6 +571,21 @@ describe('the 성장 표 cells (direction.md 5.8 "성장 표")', () => {
     const focused = onlyRule('.growth-input:not([readonly]):focus::placeholder');
     expect([...focused]).toEqual([['color', 'transparent']]);
   });
+
+  it('scroll a focused cell clear of the sticky student and 퍼펙트 적용 columns, by their widths', () => {
+    const scroller = onlyRule('.growth-scroll');
+    expect(scroller.get('scroll-padding-inline-start')).toBe(
+      'calc(var(--growth-who) + var(--growth-perfect) + 2px)',
+    );
+    expect(scroller.get('--growth-perfect')).toBe(
+      'calc(var(--growth-switch) + 2 * var(--space-2) + 1px)',
+    );
+    const perfect = onlyRule('.growth-table .growth-perfect-cell');
+    expect(perfect.get('left')).toBe('var(--growth-who)');
+    expect(perfect.get('width')).toBe('var(--growth-perfect)');
+    expect(onlyRule('.growth-table .growth-who').get('width')).toBe('var(--growth-who)');
+    expect(onlyRule('.growth-switch').get('width')).toBe('var(--growth-switch)');
+  });
 });
 
 describe('the rounding (direction.md 4.1)', () => {
