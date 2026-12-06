@@ -44,7 +44,8 @@ test('the icons api names every picture, and a picture is served as png', async 
 
 test('the read screen draws the terrain, type and class pictures as masks', async ({ page }) => {
   await page.goto(readPath(READ_EXAMPLE_ID));
-  const meta = page.locator('.read-meta');
+  // Line 3 of the head band (direction.md 5.10c).
+  const meta = page.locator('.read-band .ig-meta');
   await expect(meta).toContainText('시가지');
   await expect(meta).toContainText('신비');
 
@@ -56,9 +57,8 @@ test('the read screen draws the terrain, type and class pictures as masks', asyn
     return style.maskImage || style.getPropertyValue('-webkit-mask-image');
   });
   expect(mask).toContain(uiIconKey('terrain', 'street'));
-  // The main type and the sub type, each in its type color.
+  // The type in its type color, as on the board card.
   await expect(meta.locator('.type-icon.type-blue')).toHaveCount(1);
-  await expect(meta.locator('.type-icon.type-red')).toHaveCount(1);
 
   // The class lettering takes the place of the striker and special words, read by its name.
   const panel = page.getByRole('tabpanel');
@@ -151,8 +151,8 @@ test.describe('pictures from another origin', () => {
     const panel = page.getByRole('tabpanel');
     await expect(panel.locator('.fgroup-head').first()).toHaveText('스트라이커');
     await expect(panel.getByRole('img', { name: '스트라이커' })).toHaveCount(0);
-    await expect(page.locator('.read-meta .terrain-icon')).toHaveCount(0);
-    await expect(page.locator('.read-meta')).toContainText('시가지');
+    await expect(page.locator('.read-band .ig-meta .terrain-icon')).toHaveCount(0);
+    await expect(page.locator('.read-band .ig-meta')).toContainText('시가지');
   });
 
   test('with cors headers the masks stay and the picture can be read', async ({ page }) => {
@@ -174,6 +174,6 @@ test.describe('pictures from another origin', () => {
     expect(loads).toBe(true);
     const panel = page.getByRole('tabpanel');
     await expect(panel.getByRole('img', { name: '스트라이커' })).toBeVisible();
-    await expect(page.locator('.read-meta .terrain-icon')).toHaveCount(1);
+    await expect(page.locator('.read-band .ig-meta .terrain-icon')).toHaveCount(1);
   });
 });

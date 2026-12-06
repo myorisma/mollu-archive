@@ -75,14 +75,15 @@ describe('PreviewPage', () => {
     expect(document.title).toBe('시험 택틱 미리보기 · 몰루 아카이브');
     expect(screen.getByText('미리보기입니다. 저장하지 않은 편집 내용도 보입니다.')).toBeTruthy();
     expect(screen.getByText('테스트선생')).toBeTruthy();
-    expect(screen.getByText('S91 (일본 S94) 시험 보스')).toBeTruthy();
+    expect(document.querySelector('.read-season')?.textContent).toBe('시즌 S91 (일본 S94)');
     expect(screen.getByRole('tab', { name: '1파티' })).toBeTruthy();
     expect(screen.getByRole('button', { name: '코스트 6.5' })).toBeTruthy();
     // Unsaved content has no day it changed.
     expect(screen.queryByText('수정일')).toBeNull();
     // The footer's notices are there, the account menu is not.
     expect(screen.getByText(/비공식 팬 사이트/)).toBeTruthy();
-    expect(screen.queryByRole('banner')).toBeNull();
+    // (The head band is a header inside main, not the page's banner.)
+    expect(document.querySelector('.site-header')).toBeNull();
     // The references page opens in a new tab: the window keeps the preview. The data source and
     // the fonts' license are there, not in the window.
     const references = screen.getByRole('link', { name: /^참고 자료/ });
@@ -98,13 +99,43 @@ describe('PreviewPage', () => {
     expect(server.sent).toEqual([]);
   });
 
-  it('draws no 택틱 정보 when the content has nothing for it', async () => {
+  it('draws the head band with no pictures, no like and no strip without score or video', async () => {
     const editor = end('c1');
     openPreview('c1');
     editor.send({ type: 'content', data: { ...previewData(), season: null } });
     await deliver();
 
     expect(screen.queryByRole('heading', { name: '택틱 정보' })).toBeNull();
+    const band = document.querySelector('header.read-band') as HTMLElement;
+    expect(band.querySelector('img')).toBeNull();
+    expect(band.querySelector('.ig-bg')?.className).toContain('is-fallback');
+    expect(band.querySelector('.ig-none')?.textContent).toBe('시험 보스');
+    expect(document.querySelector('.read-strip')).toBeNull();
+    expect(screen.queryByRole('button', { name: /좋아요/ })).toBeNull();
+  });
+
+  it('puts the score and the video on the strip, and the clear time under the parties', async () => {
+    const editor = end('c1');
+    openPreview('c1');
+    const data = previewData();
+    editor.send({
+      type: 'content',
+      data: {
+        ...data,
+        content: {
+          ...data.content,
+          score: '1234567',
+          clearTime: '02:59.000',
+          videoUrl: 'https://youtu.be/dQw4w9WgXcQ',
+        },
+      },
+    });
+    await deliver();
+
+    expect(document.querySelector('.read-strip .read-score')?.textContent).toBe('점수 1,234,567');
+    expect(screen.getByRole('button', { name: '참고 영상' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /좋아요/ })).toBeNull();
+    expect(document.querySelector('.read-clear-time')?.textContent).toBe('클리어 타임 02:59.000');
   });
 
   it('hears its own channel only', async () => {

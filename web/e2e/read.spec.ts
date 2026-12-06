@@ -82,8 +82,11 @@ const gimmick = (id: number) => {
   return found;
 };
 
-/** The meta line of every read tactic: the boss, its content and difficulty, terrain and armor. */
-const META = `${READ_BOSS.name} 총력전, 인세인, 시가지, 신비(특수장갑 보스)(부 폭발(경장갑))`;
+/** Line 1 of every read tactic's head band: the boss, the difficulty (heard in Korean), the content. */
+const TOP = `${READ_BOSS.name} INSANE인세인 총력전`;
+
+/** Line 3 of the band without a season: the type and the terrain. */
+const WHERE = '신비 시가지';
 
 /** Opens a read screen and waits until the tactic is there, not the loading line. */
 async function openTactic(page: Page, publicId: string): Promise<void> {
@@ -114,21 +117,26 @@ test('a visitor reads a link-shared tactic', async ({ page }) => {
 
   await expect(page).toHaveTitle(`${seeded.title} · 몰루 아카이브`);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(seeded.title);
-  await expect(page.locator('.read-meta')).toHaveText(META);
-  await expect(page.locator('.read-byline')).toHaveText(`작성자 ${READ_AUTHOR_NAME} 선생님`);
+  // The head band (direction.md 5.10c): the card's three lines, and the strip with the score, the
+  // like and "▶ 참고 영상".
+  const band = page.locator('header.read-band');
+  await expect(band.locator('.ig-top')).toHaveText(TOP);
+  await expect(band.locator('.ig-meta')).toHaveText(WHERE);
+  await expect(band.locator('.read-strip .read-score')).toHaveText('점수 4006+');
+  await expect(band.getByRole('button', { name: '좋아요, 0 개' })).toBeVisible();
+  await expect(band.getByRole('button', { name: '참고 영상' })).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  );
+  await expect(page.locator('.read-byline')).toHaveText(
+    `작성자 ${READ_AUTHOR_NAME} 선생님 · 수정일 2026.11.01`,
+  );
   // Neither notice: a visitor, and not hidden.
   await expect(page.locator('.read-notice')).toHaveCount(0);
-
-  const facts = page.getByRole('region', { name: '택틱 정보' });
-  await expect(facts.locator('dt')).toHaveText(['점수', '클리어 타임', '참고 영상', '수정일']);
-  await expect(facts.locator('dd')).toHaveText([
-    '4006+',
-    '03:05.250',
-    // The link and, for a YouTube address, step 11's player button beside it (direction.md 5.10).
-    'youtube.com (새 탭에서 열림)여기서 재생',
-    '2026년 11월 1일',
-  ]);
-  await expect(facts.locator('p.read-description')).toHaveText(seeded.description);
+  await expect(page.getByRole('region', { name: '택틱 정보' })).toHaveCount(0);
+  await expect(page.locator('p.read-description')).toHaveText(seeded.description);
+  // The clear time closes the tactic body, outside the party panels.
+  await expect(page.locator('.read-clear-time')).toHaveText('클리어 타임 03:05.250');
 
   const tabs = page.getByRole('tablist', { name: '파티' }).getByRole('tab');
   await expect(tabs).toHaveText(['1파티']);
@@ -241,8 +249,8 @@ test('the tactic saved through the API reads back on the screen', async ({ page,
   await openTactic(page, publicId);
   await expect(page.locator('.read-notice')).toHaveText(PRIVATE_NOTICE);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('저장한 택틱');
-  await expect(page.locator('.read-meta')).toHaveText(META);
-  await expect(page.locator('.read-byline')).toHaveText('작성자 작성자 선생님');
+  await expect(page.locator('.read-band .ig-top')).toHaveText(TOP);
+  await expect(page.locator('.read-by')).toHaveText('작성자 작성자 선생님');
   await expect(shownPanel(page).locator('li.tactic-card')).toHaveCount(3);
   await expect(shownPanel(page).locator('li.step-divider')).toHaveText('2페이즈');
 
@@ -653,14 +661,43 @@ test('there is no theme switch on the read screen and the header one turns it da
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 });
 
-test('the title sits 8px above the boss line', async ({ page }) => {
-  for (const width of [320, 1280]) {
-    await page.setViewportSize({ width, height: 800 });
-    await openTactic(page, READ_EXAMPLE_ID);
-    const title = await page.getByRole('heading', { level: 1 }).boundingBox();
-    const meta = await page.locator('.read-meta').boundingBox();
-    if (title === null || meta === null) throw new Error('not on the screen');
-    expect(meta.y - (title.y + title.height), `at ${width}px`).toBeCloseTo(8, 0);
+// The read screen is the one place where the whole title must be readable (direction.md 5.10c):
+// the h1 is never clipped, and the band grows with it.
+test('a 100-letter title is never cut, and the band grows with it', async ({ page }) => {
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    await openTactic(page, READ_LONG_TEXT_ID);
+    const title = page.getByRole('heading', { level: 1 });
+    await expect(title).toHaveText(LONG_TITLE);
+    const sizes = await title.evaluate((element) => ({
+      scroll: element.scrollHeight,
+      client: element.clientHeight,
+      wide: element.scrollWidth - element.clientWidth,
+      lines: Math.round(
+        element.clientHeight / Number.parseFloat(getComputedStyle(element).lineHeight),
+      ),
+    }));
+    expect(sizes.scroll, `no cut at ${width}px`).toBeLessThanOrEqual(sizes.client);
+    expect(sizes.wide, `no overflow at ${width}px`).toBeLessThanOrEqual(0);
+    expect(sizes.lines, `wraps at ${width}px`).toBeGreaterThan(1);
+    const band = await page.locator('header.read-band').boundingBox();
+    const box = await title.boundingBox();
+    if (band === null || box === null) throw new Error('not on the screen');
+    expect(box.y + box.height, `inside the band at ${width}px`).toBeLessThanOrEqual(
+      band.y + band.height,
+    );
+    // The picture formulas follow the band's measured height, inside its border (the padding
+    // box, which the picture fills).
+    const measured = await page
+      .locator('header.read-band')
+      .evaluate((element) => [element.style.getPropertyValue('--band-h'), element.clientHeight]);
+    expect(measured[0]).toBe(`${measured[1]}px`);
+    expect(Number(measured[1])).toBeLessThan(band.height);
+    const widths = await page.evaluate(() => ({
+      scroll: document.documentElement.scrollWidth,
+      client: document.documentElement.clientWidth,
+    }));
+    expect(widths.scroll, `no page overflow at ${width}px`).toBeLessThanOrEqual(widths.client);
   }
 });
 
@@ -680,21 +717,21 @@ test('the card ring is an outline on the card', async ({ page }) => {
   await expect(button).toHaveCSS('outline-style', 'none');
 });
 
-// A phone's first screen holds the title, the boss line, the byline and the score, the clear time
-// and the reference video (direction.md 5.7; plan section 7.3), for a tactic of usual lengths. The
-// longest one (a 100-letter title, a 50-letter original author and a 16-letter name) pushes the
-// link a few pixels below, and that is left to the screenshots; it must still fit the width. The
-// two-party tactic has neither a score nor a video, so only its width is checked (spec 10, step 7:
-// no overflow at 390px).
+// A phone's first screen holds the head band with its strip, the score and the reference video
+// (direction.md 5.10c; plan section 7.3), for a tactic of usual lengths. The longest one (a
+// 100-letter title and a 16-letter name) may push them below, and that is left to the screenshots;
+// it must still fit the width. The two-party tactic has neither a score nor a video, so only its
+// width is checked (spec 10, step 7: no overflow at 390px).
 test("the score and the reference video are on a phone's first screen", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   for (const publicId of [READ_EXAMPLE_ID, READ_LONG_TEXT_ID, READ_TWO_PARTIES_ID]) {
     const firstScreen = publicId === READ_EXAMPLE_ID;
     await openTactic(page, publicId);
     if (publicId !== READ_TWO_PARTIES_ID) {
-      const facts = page.getByRole('region', { name: '택틱 정보' });
-      const score = facts.locator('dd').first();
-      const video = facts.getByRole('link', { name: /youtube\.com/ });
+      const strip = page.locator('.read-strip');
+      const score = strip.locator('.read-score');
+      // The long tactic's address is not YouTube's: a link in the same place.
+      const video = strip.locator('.read-play');
       for (const [what, target] of [
         ['the score', score],
         ['the reference video', video],
@@ -732,10 +769,9 @@ test('the long description starts open on a wide screen and closed on a phone', 
   page,
 }) => {
   const details = page.locator('details.read-description');
-  const facts = page.getByRole('region', { name: '택틱 정보' });
   const expectScoreAndVideo = async () => {
-    await expect(facts.locator('dd').first()).toBeVisible();
-    await expect(facts.getByRole('link', { name: /youtube\.com/ })).toBeVisible();
+    await expect(page.locator('.read-strip .read-score')).toBeVisible();
+    await expect(page.locator('.read-strip .read-play')).toBeVisible();
   };
 
   await page.setViewportSize({ width: 390, height: 844 });

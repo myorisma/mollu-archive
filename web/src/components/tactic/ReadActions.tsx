@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { type ReactNode, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useAccount } from '../../account';
 import { forkTactic, setLike, type TacticResponse, type Visibility } from '../../api';
@@ -46,14 +46,19 @@ export function EditLink({ publicId }: { publicId: string }) {
 type Press = keyof typeof LOGIN_FOR;
 
 /**
- * The read screen's button row (direction.md 5.10 "읽기 화면 버튼 줄"; plan step 11, section 6):
- * "복제해서 쓰기", the like with its count and the popup window, and for the author a second line
- * with "공유" and "편집". The like changes at the press and goes back when it fails; it also keeps
- * the tactic in the member's liked list (5.9; bookmarks were merged into likes on 2026-12-05). A
- * visitor's press, and a press after the session ended, open the login popup with a line of what
- * logging in gives (direction.md 5.10, 5.10a).
+ * The read screen's reactions (direction.md 5.10c, user decision "a2l1", 2026-12-06; the behaviour
+ * of 5.10): [like], the like button for the head's strip, and [row], the button row under the
+ * description. A member or a visitor gets a quiet "복제해서 쓰기" and "팝업 창으로 보기" at the end;
+ * the author gets "편집" first (the white `ig-sub`), then "복제해서 쓰기", then "공유" and the popup
+ * as quiet utilities at the end. The failure line, the popup-blocked line and the hidden note stay
+ * under the row.
+ *
+ * The like changes at the press and goes back when it fails; it also keeps the tactic in the
+ * member's liked list (5.9; bookmarks were merged into likes on 2026-12-05). A visitor's press, and
+ * a press after the session ended, open the login popup with a line of what logging in gives
+ * (direction.md 5.10, 5.10a).
  */
-export function ReadActions({
+export function useReadActions({
   read,
   visibility,
   onVisibilityChanged,
@@ -61,7 +66,7 @@ export function ReadActions({
   read: TacticResponse;
   visibility: Visibility;
   onVisibilityChanged: (visibility: Visibility) => void;
-}) {
+}): { like: ReactNode; row: ReactNode } {
   const { account, setSessionEnded } = useAccount();
   const navigate = useNavigate();
   const ids = useId();
@@ -163,54 +168,56 @@ export function ReadActions({
 
   const { liked, likeCount } = reactions;
 
-  return (
+  const likeControl = (
+    <button
+      type="button"
+      ref={likeButton}
+      className="react-button read-like"
+      aria-pressed={liked}
+      // "128 개", spaced: the name must hold the visible "128" word for word (axe's label-in-name,
+      // WCAG 2.5.3), and "128개" would be another word. It sounds the same.
+      aria-label={`좋아요, ${likeCount} 개`}
+      onClick={like}
+    >
+      {/* On, the game's heart (drawn filled without it); off, the drawn outline (5.10). */}
+      {liked ? <LikeHeart /> : <HeartIcon on={false} />}
+      <span className="react-count num">{likeCount}</span>
+    </button>
+  );
+
+  const row = (
     <div className="read-actions">
       <div className="read-actions-row">
+        {read.mine && <EditLink publicId={publicId} />}
         <button
           type="button"
           ref={forkButton}
-          className="primary-button"
+          className="quiet-button"
           aria-disabled={forkOff || undefined}
           aria-describedby={forkHidden ? (noteShown ? noteId : failureId) : undefined}
           onClick={fork}
         >
           복제해서 쓰기
         </button>
-        <button
-          type="button"
-          ref={likeButton}
-          className="react-button"
-          aria-pressed={liked}
-          // "128 개", spaced: the name must hold the visible "좋아요 128" word for word (axe's
-          // label-in-name, WCAG 2.5.3), and "128개" would be another word. It sounds the same.
-          aria-label={`좋아요, ${likeCount} 개`}
-          onClick={like}
-        >
-          {/* On, the game's heart (drawn filled without it); off, the drawn outline (5.10). */}
-          {liked ? <LikeHeart /> : <HeartIcon on={false} />}
-          좋아요 <span className="react-count num">{likeCount}</span>
-        </button>
-        <PopupButton word="팝업 창으로 보기" onClick={openPopup} />
+        <span className="read-utilities">
+          {read.mine && (
+            <button
+              type="button"
+              ref={shareButton}
+              className="tool-button"
+              aria-haspopup="dialog"
+              onClick={() => {
+                setFailure(null);
+                setSharing(true);
+              }}
+            >
+              <ShareIcon />
+              공유
+            </button>
+          )}
+          <PopupButton word="팝업 창으로 보기" onClick={openPopup} />
+        </span>
       </div>
-      {read.mine && (
-        <div className="read-actions-own">
-          <span className="read-actions-label">내가 쓴 택틱</span>
-          <button
-            type="button"
-            ref={shareButton}
-            className="tool-button"
-            aria-haspopup="dialog"
-            onClick={() => {
-              setFailure(null);
-              setSharing(true);
-            }}
-          >
-            <ShareIcon />
-            공유
-          </button>
-          <EditLink publicId={publicId} />
-        </div>
-      )}
       {failure && (
         <p role="alert" id={failureId} className="read-actions-failure">
           {failure.text}
@@ -241,5 +248,21 @@ export function ReadActions({
         />
       )}
     </div>
+  );
+
+  return { like: likeControl, row };
+}
+
+/**
+ * The like as the popup window shows it (direction.md 5.10c "Popup"): the board card's text mark,
+ * the heart and the count, not a button, since the popup only shows.
+ */
+export function LikeMark({ liked, count }: { liked: boolean; count: number }) {
+  return (
+    <span className={liked ? 'mine-likes read-like-mark is-liked' : 'mine-likes read-like-mark'}>
+      <LikeHeart />
+      {/* Read as "좋아요 128"; the picture says nothing. */}
+      <span className="visually-hidden">좋아요</span> <span className="num">{count}</span>
+    </span>
   );
 }

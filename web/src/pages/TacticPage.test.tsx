@@ -86,51 +86,101 @@ describe('TacticPage', () => {
     expect(server.requests()).toContain('GET /api/v1/tactics/a%3Fb');
   });
 
-  it('shows the boss line, the byline and only the facts that have a value', async () => {
+  it('draws the head band: boss, difficulty and content, the title, type and terrain', async () => {
     serve(loaded());
     openAt();
 
-    await screen.findByRole('heading', { level: 1 });
-    expect(document.querySelector('.read-meta')?.textContent).toBe(
-      '시험 보스 총력전, 인세인, 시가지, 신비(특수장갑 보스)(부 폭발(경장갑))',
+    const title = await screen.findByRole('heading', { level: 1 });
+    const band = document.querySelector('header.read-band') as HTMLElement;
+    expect(band.contains(title)).toBe(true);
+    const top = band.querySelector('.ig-top') as HTMLElement;
+    expect(top.textContent).toBe('시험 보스 INSANE인세인 총력전');
+    expect(within(top).getByText('INSANE').getAttribute('aria-hidden')).toBe('true');
+    // Line 3: the type and the terrain, then the like (no score and no video: no strip).
+    expect(band.querySelector('.ig-meta')?.textContent).toBe('신비 시가지 0');
+    // The pictures are decoration.
+    for (const layer of band.querySelectorAll('.ig-bg, .ig-art, .ig-scrim')) {
+      expect(layer.getAttribute('aria-hidden')).toBe('true');
+    }
+    expect(document.querySelector('.read-byline')?.textContent).toBe(
+      '작성자 시험선생 선생님 · 수정일 2026.11.28',
     );
-    expect(document.querySelector('.read-byline')?.textContent).toBe('작성자 시험선생 선생님');
-    const facts = screen.getByRole('region', { name: '택틱 정보' });
-    expect([...facts.querySelectorAll('dt')].map((name) => name.textContent)).toEqual(['수정일']);
-    expect(facts.querySelector('dd')?.textContent).toBe('2026년 11월 28일');
+    expect(document.querySelector('.read-byline time')?.getAttribute('datetime')).toBe(
+      '2026-11-28T01:00:00Z',
+    );
+    expect(screen.queryByRole('region', { name: '택틱 정보' })).toBeNull();
   });
 
-  it('puts the score, the clear time and the video first, the video as a link', async () => {
+  it('with neither a score nor a video has no strip, and ends line 3 with the like', async () => {
+    serve(loaded({ likeCount: 5, season: { id: 7, jpDisplay: '94', globalDisplay: '91' } }));
+    openAt();
+
+    await screen.findByRole('heading', { level: 1 });
+    expect(document.querySelector('.read-strip')).toBeNull();
+    const meta = document.querySelector('.read-band .ig-meta') as HTMLElement;
+    expect([...meta.children].map((part) => part.className)).toEqual([
+      'ig-where',
+      'ig-score read-season',
+      'read-like-end',
+    ]);
+    expect(meta.querySelector('.read-season')?.textContent).toBe('시즌 S91 (일본 S94)');
+    const like = within(meta).getByRole('button', { name: '좋아요, 5 개' });
+    expect(like.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('puts the grouped score, the like and the video on the strip', async () => {
     serve(
       loaded({
-        season: { id: 7, jpDisplay: '94', globalDisplay: '91' },
+        likeCount: 128,
         tactic: {
           ...tacticResponse().tactic,
-          score: '4006+',
+          score: '39528000',
           clearTime: '03:29.500',
-          videoUrl: 'https://www.youtube.com/watch?v=abc',
+          videoUrl: 'https://www.youtube.com/watch?v=abcdefghijk',
         },
       }),
     );
     openAt();
 
-    const facts = await screen.findByRole('region', { name: '택틱 정보' });
-    expect(
-      [...facts.querySelectorAll('dt')].map(
-        (name) => `${name.textContent} ${name.nextElementSibling?.textContent}`,
-      ),
-    ).toEqual([
-      '점수 4006+',
-      '클리어 타임 03:29.500',
-      '참고 영상 youtube.com (새 탭에서 열림)',
-      '시즌 S91 (일본 S94) 시험 보스',
-      '수정일 2026년 11월 28일',
-    ]);
-    const video = within(facts).getByRole('link', { name: /youtube\.com/ });
-    expect(video.getAttribute('href')).toBe('https://www.youtube.com/watch?v=abc');
-    expect(video.getAttribute('target')).toBe('_blank');
-    expect(video.getAttribute('rel')).toBe('noopener noreferrer nofollow ugc');
-    expect(document.querySelector('.read-byline')?.textContent).toBe('작성자 시험선생 선생님');
+    await screen.findByRole('heading', { level: 1 });
+    const strip = document.querySelector('.read-band .read-strip') as HTMLElement;
+    expect(strip.querySelector('.read-score')?.textContent).toBe('점수 39,528,000');
+    expect(strip.querySelector('.read-score-value .num')?.textContent).toBe('39,528,000');
+    const like = within(strip).getByRole('button', { name: '좋아요, 128 개' });
+    // The visible text is the count alone: the word "좋아요" is in the name only.
+    expect(like.textContent).toBe('128');
+    const play = within(strip).getByRole('button', { name: '참고 영상' });
+    expect(play.getAttribute('aria-expanded')).toBe('false');
+    // Nothing of YouTube before the press.
+    expect(document.querySelector('iframe')).toBeNull();
+    // The clear time is not in the head.
+    expect(document.querySelector('.read-head')?.textContent).not.toContain('03:29.500');
+  });
+
+  it('shows the score as written when it is not a plain number, and the like at the left', async () => {
+    serve(loaded({ tactic: { ...tacticResponse().tactic, score: '4006+' } }));
+    openAt();
+
+    await screen.findByRole('heading', { level: 1 });
+    const strip = document.querySelector('.read-strip') as HTMLElement;
+    expect(strip.querySelector('.read-score')?.textContent).toBe('점수 4006+');
+    expect(strip.querySelector('.read-play')).toBeNull();
+    expect(within(strip).getByRole('button', { name: '좋아요, 0 개' })).toBeTruthy();
+  });
+
+  it("links an address that is not YouTube's from the strip, with no player", async () => {
+    serve(
+      loaded({ tactic: { ...tacticResponse().tactic, videoUrl: 'https://example.com/run.mp4' } }),
+    );
+    openAt();
+
+    await screen.findByRole('heading', { level: 1 });
+    const strip = document.querySelector('.read-strip') as HTMLElement;
+    const link = within(strip).getByRole('link', { name: '참고 영상 (새 탭에서 열림)' });
+    expect(link.getAttribute('href')).toBe('https://example.com/run.mp4');
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer nofollow ugc');
+    expect(screen.queryByRole('button', { name: '참고 영상' })).toBeNull();
   });
 
   it('keeps the headings in the order of the screen', async () => {
@@ -140,7 +190,41 @@ describe('TacticPage', () => {
     await screen.findByRole('heading', { level: 1 });
     expect(
       screen.getAllByRole('heading').map((heading) => `${heading.tagName} ${heading.textContent}`),
-    ).toEqual(['H1 시험 택틱', 'H2 택틱 정보', 'H2 파티']);
+    ).toEqual(['H1 시험 택틱', 'H2 파티']);
+  });
+
+  it('closes the tactic body with the clear time, the same on every party tab', async () => {
+    serve(
+      loaded({
+        tactic: {
+          ...tacticResponse().tactic,
+          clearTime: '03:12.345',
+          document: readFixture('read-two-parties'),
+        },
+      }),
+    );
+    openAt();
+
+    await screen.findByRole('heading', { level: 1 });
+    const line = () => document.querySelector('.read-clear-time') as HTMLElement;
+    expect(line().textContent).toBe('클리어 타임 03:12.345');
+    expect(line().querySelector('.num')?.textContent).toBe('03:12.345');
+    expect(line().closest('[role="tabpanel"]')).toBeNull();
+    const panels = document.querySelectorAll('[role="tabpanel"]');
+    expect(
+      panels[panels.length - 1].compareDocumentPosition(line()) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: '파티2' }));
+    expect(line().textContent).toBe('클리어 타임 03:12.345');
+  });
+
+  it('draws no clear time line without a clear time', async () => {
+    serve(loaded());
+    openAt();
+
+    await screen.findByRole('heading', { level: 1 });
+    expect(document.querySelector('.read-clear-time')).toBeNull();
+    expect(document.body.textContent).not.toContain('클리어 타임');
   });
 
   it('shows a 404 in place as the tactic that is not there, also under the title (spec 7)', async () => {

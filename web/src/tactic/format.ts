@@ -80,20 +80,22 @@ export function partyName(party: Pick<Party, 'name'>, index: number): string {
   return party.name || defaultPartyName(index);
 }
 
-const DATE = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'long', timeZone: 'Asia/Seoul' });
+const DATE = new Intl.DateTimeFormat('en-US', {
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  timeZone: 'Asia/Seoul',
+});
 
-/** A day as Korea reads it: "2026년 11월 28일". */
+/**
+ * A day by Korea's calendar, written with dots: "2026.11.28" (the read screen head's 수정일,
+ * direction.md 5.10c).
+ */
 export function dateText(iso: string): string {
-  return DATE.format(new Date(iso));
-}
-
-/** The host of a reference video's address without "www.", or the address when it is not one. */
-export function videoHost(url: string): string {
-  try {
-    return new URL(url).hostname.replace(/^www\./, '');
-  } catch {
-    return url;
-  }
+  const parts = Object.fromEntries(
+    DATE.formatToParts(new Date(iso)).map((part) => [part.type, part.value]),
+  );
+  return `${parts.year}.${parts.month}.${parts.day}`;
 }
 
 const SEOUL_PARTS = new Intl.DateTimeFormat('en-US', {

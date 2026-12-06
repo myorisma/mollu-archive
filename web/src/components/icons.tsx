@@ -54,11 +54,11 @@ export function ShareIcon() {
   );
 }
 
-/** The play triangle before "여기서 재생". */
+/** The filled play triangle before "참고 영상" on the read screen head (direction.md 5.10c). */
 export function PlayIcon() {
   return (
     <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" className="tool-icon">
-      <path d="M5 3.5v9l7-4.5Z" {...LINE} />
+      <path d="M4 2.5v11l9-5.5Z" fill="currentColor" />
     </svg>
   );
 }

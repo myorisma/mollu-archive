@@ -54,9 +54,9 @@ export function PrivacyPage() {
       </dl>
       {/* The player of step 11 (plan step 11, 7.2); step 14 writes this policy anew. */}
       <p>
-        택틱의 참고 영상에서 "여기서 재생"을 누르면 YouTube(youtube-nocookie.com)의 플레이어가
-        열리고, 그때부터 접속 정보(IP 주소, 브라우저 정보 등)가 YouTube로 전송됩니다. 누르기 전에는
-        YouTube로 아무것도 보내지 않습니다.
+        택틱의 "참고 영상" 버튼을 누르면 YouTube(youtube-nocookie.com)의 플레이어가 열리고, 그때부터
+        접속 정보(IP 주소, 브라우저 정보 등)가 YouTube로 전송됩니다. 누르기 전에는 YouTube로
+        아무것도 보내지 않습니다.
       </p>
 
       <h2>가입 전과 탈퇴</h2>

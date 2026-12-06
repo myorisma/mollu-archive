@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { type BrowserContext, expect, type Page, test } from '@playwright/test';
+import { type BrowserContext, expect, type Locator, type Page, test } from '@playwright/test';
 import {
   csrfToken,
   MEMBER_SUBJECT,
@@ -10,13 +10,14 @@ import {
   table,
   withDatabase,
 } from './accounts';
-import { createTactic, expectFits, openEditor, titleBox } from './editor';
-import { readPath } from './tactics';
+import { createTactic, expectFits, openEditor, SMALL_DOCUMENT, titleBox } from './editor';
+import { READ_EXAMPLE_ID, readPath } from './tactics';
 import { applyDarkTheme } from './theme-attribute';
 
-// Step 11's read screen in the browser (plan step 11, section 10, test 7; direction.md 5.10): the
-// share window, the button row (fork, like, popup), the original of a fork, the popup
-// window and the reference video's player. Each test saves its own tactics as its members, which
+// Step 11's read screen in the browser (plan step 11, section 10, test 7; direction.md 5.10, 5.10c):
+// the share window, the head's strip (score, like, "▶ 참고 영상") and the button row (편집, fork,
+// 공유, popup), the original of a fork, the popup window, and the reference video's player with its
+// mini player. Each test saves its own tactics as its members, which
 // resetAccounts() takes away with them; the seeded tactics are not touched.
 
 test.beforeEach(async () => {
@@ -172,8 +173,14 @@ test('a member likes, finds it in the liked filter, opens the popup and forks a 
   await openTactic(page, original);
 
   await expect(likeButton(page)).toHaveAccessibleName('좋아요, 0 개');
+  // The like is pressed on the head's strip (5.10c), its count the only visible text.
+  await expect(page.locator('.read-strip').getByRole('button', { name: /^좋아요, / })).toHaveCount(
+    1,
+  );
+  await expect(likeButton(page)).toHaveText('0');
   await likeButton(page).click();
   await expect(likeButton(page)).toHaveAttribute('aria-pressed', 'true');
+  await expect(likeButton(page)).toHaveText('1');
   await expect(likeButton(page)).toHaveAccessibleName('좋아요, 1 개');
   // Bookmarks were merged into likes (5.10, 2026-12-05): the like is the one button.
   await expect(page.getByRole('button', { name: /북마크/ })).toHaveCount(0);
@@ -198,6 +205,13 @@ test('a member likes, finds it in the liked filter, opens the popup and forks a 
     readPath(original),
   );
   await expect(popup.locator('.read-actions')).toHaveCount(0);
+  // The same head band; its like is the card's text mark, not a button (5.10c "Popup").
+  await expect(popup.locator('header.read-band')).toBeVisible();
+  await expect(popup.getByRole('button', { name: /좋아요/ })).toHaveCount(0);
+  await expect(popup.locator('.read-strip .read-like-mark')).toHaveText('좋아요 0');
+  await expect(
+    popup.locator('.read-strip').getByRole('button', { name: '참고 영상' }),
+  ).toBeVisible();
   await expect(popup.locator('.site-header')).toHaveCount(0);
   await expect(popup.getByRole('contentinfo').getByText(/비공식 팬 사이트입니다/)).toBeVisible();
   await expectFits(popup, 480, 'the popup window');
@@ -218,7 +232,14 @@ test('a member likes, finds it in the liked filter, opens the popup and forks a 
     'href',
     readPath(original),
   );
-  await expect(page.getByText('내가 쓴 택틱')).toBeVisible();
+  // One row: 편집 first, the quiet fork, then 공유 and the popup at the end; no label (5.10c).
+  await expect(page.getByText('내가 쓴 택틱')).toHaveCount(0);
+  await expect(page.locator('.read-actions-row').locator('a, button')).toHaveText([
+    '편집',
+    '복제해서 쓰기',
+    '공유',
+    /^팝업 창으로 보기/,
+  ]);
   // The author's 편집: the white secondary button, 44px high, to the editor (direction.md 5.10).
   const edit = page.getByRole('link', { name: '편집', exact: true });
   await expect(edit).toHaveClass(/(^| )ig-sub( |$)/);
@@ -241,18 +262,20 @@ test('the video player comes only after the press, and nothing goes to YouTube b
   await expect(page.locator('iframe')).toHaveCount(0);
   expect(seen, 'requests to YouTube before the press').toEqual([]);
 
-  const play = page.getByRole('button', { name: '여기서 재생' });
+  const play = page.getByRole('button', { name: '참고 영상' });
+  await expect(play).toHaveAttribute('aria-expanded', 'false');
   await play.click();
   const frame = page.locator('iframe[title="참고 영상"]');
   await expect(frame).toBeVisible();
   await expect(frame).toHaveAttribute('src', PLAYER);
   await expect(frame).toBeFocused();
-  await expect(play).toHaveCount(0);
+  await expect(play).toHaveAttribute('aria-expanded', 'true');
   await expect.poll(() => seen).toEqual([PLAYER]);
 
   await page.getByRole('button', { name: '영상 닫기' }).click();
   await expect(frame).toHaveCount(0);
-  await expect(page.getByRole('button', { name: '여기서 재생' })).toBeFocused();
+  await expect(play).toBeFocused();
+  await expect(play).toHaveAttribute('aria-expanded', 'false');
 });
 
 test('a hidden tactic cannot be forked, and says why', async ({ page, context }) => {
@@ -264,9 +287,22 @@ test('a hidden tactic cannot be forked, and says why', async ({ page, context })
     ]);
   });
   await openTactic(page, publicId);
+  // The notice goes above the head band (5.10c).
+  const notice = page.locator('.read-notice').filter({ hasText: '관리자가' });
+  await expect(notice).toHaveText('관리자가 숨긴 택틱입니다. 다른 사람에게는 보이지 않습니다.');
+  expect(
+    await notice.evaluate((element) => {
+      const band = document.querySelector('header.read-band');
+      return (
+        band !== null &&
+        !!(element.compareDocumentPosition(band) & Node.DOCUMENT_POSITION_FOLLOWING)
+      );
+    }),
+  ).toBe(true);
 
   const fork = page.getByRole('button', { name: '복제해서 쓰기' });
   await expect(fork).toHaveAttribute('aria-disabled', 'true');
+  await expect(fork).toHaveClass('quiet-button');
   await expect(fork).toHaveAccessibleDescription('숨긴 택틱은 복제할 수 없습니다.');
   // Playwright waits for an aria-disabled button to turn on; the press is forced to see it do nothing.
   await fork.click({ force: true });
@@ -300,7 +336,7 @@ for (const theme of ['light', 'dark'] as const) {
     await page.setViewportSize({ width: 390, height: 844 });
     await shot(page, `read-row-390-${theme}`);
 
-    await page.getByRole('button', { name: '여기서 재생' }).click();
+    await page.getByRole('button', { name: '참고 영상' }).click();
     await expect(page.locator('iframe[title="참고 영상"]')).toBeVisible();
     for (const width of [1280, 1024, 390]) await expectFits(page, width, `player (${theme})`);
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -315,6 +351,342 @@ for (const theme of ['light', 'dark'] as const) {
     await shot(page, `share-390-${theme}`);
   });
 }
+
+/** The row's buttons and links, by their visible words. */
+const rowWords = (page: Page) => page.locator('.read-actions-row').locator('a, button');
+
+test('the head and the row for the author, a member and a visitor (5.10c)', async ({
+  page,
+  context,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const full = await createTactic(context, page, {
+    title: '점수와 영상',
+    score: '39528000',
+    clearTime: '03:12.345',
+    videoUrl: VIDEO,
+  });
+  const bare = await createTactic(context, page, { title: '점수도 영상도 없음' });
+  for (const publicId of [full, bare]) await setVisibility(context, page, publicId, 'link');
+
+  // The author: 편집 first, the quiet fork, then 공유 and the popup.
+  await openTactic(page, full);
+  const strip = page.locator('header.read-band .read-strip');
+  await expect(strip.locator('.read-score')).toHaveText('점수 39,528,000');
+  await expect(strip.getByRole('button', { name: '좋아요, 0 개' })).toBeVisible();
+  await expect(strip.getByRole('button', { name: '참고 영상' })).toBeVisible();
+  await expect(page.locator('.read-head')).not.toContainText('03:12.345');
+  await expect(page.locator('.read-clear-time')).toHaveText('클리어 타임 03:12.345');
+  await expect(rowWords(page)).toHaveText(['편집', '복제해서 쓰기', '공유', /^팝업 창으로 보기/]);
+  // No strip without a score and a video: the like ends line 3.
+  await openTactic(page, bare);
+  await expect(page.locator('.read-strip')).toHaveCount(0);
+  await expect(
+    page
+      .locator('.read-band .ig-meta .read-like-end')
+      .getByRole('button', { name: '좋아요, 0 개' }),
+  ).toBeVisible();
+  await expect(page.locator('.read-clear-time')).toHaveCount(0);
+
+  // A member: the quiet fork and the popup.
+  await logOut(page);
+  await signUp(page, READER_SUBJECT, '다른회원');
+  await openTactic(page, full);
+  await expect(rowWords(page)).toHaveText(['복제해서 쓰기', /^팝업 창으로 보기/]);
+  await expect(page.locator('.read-strip .read-score')).toHaveText('점수 39,528,000');
+
+  // A visitor: the same row and strip; the like opens the login popup.
+  await logOut(page);
+  await openTactic(page, bare);
+  await expect(rowWords(page)).toHaveText(['복제해서 쓰기', /^팝업 창으로 보기/]);
+  await expect(page.locator('.read-strip')).toHaveCount(0);
+  await likeButton(page).click();
+  await expect(page.getByRole('dialog', { name: '로그인' })).toBeVisible();
+});
+
+test('the player docks when scrolled away on a phone, keeps playing, and closes back to its button', async ({
+  page,
+}) => {
+  const seen = await watchYouTube(page);
+  const requested: string[] = [];
+  page.on('request', (request) => {
+    if (/youtube|youtu\.be|ytimg/.test(new URL(request.url()).hostname)) {
+      requested.push(request.url());
+    }
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(readPath(READ_EXAMPLE_ID));
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await page.waitForLoadState('load');
+  expect(requested, 'requests to YouTube before the press').toEqual([]);
+  expect(seen).toEqual([]);
+
+  const play = page.locator('.read-strip').getByRole('button', { name: '참고 영상' });
+  await play.click();
+  const frame = page.locator('iframe[title="참고 영상"]');
+  await expect(frame).toBeFocused();
+  expect(requested.length, 'the player after the press').toBeGreaterThan(0);
+  // The box is exactly its column's width (border-box), as wide as the band.
+  const widths = await page.evaluate(() => ({
+    box: document.querySelector('.video-box')?.getBoundingClientRect().width,
+    band: document.querySelector('header.read-band')?.getBoundingClientRect().width,
+  }));
+  expect(widths.box).toBeCloseTo(widths.band ?? 0, 1);
+  await frame.evaluate((element) => {
+    element.dataset.kept = 'yes';
+  });
+
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const player = page.locator('.read-player');
+  await expect(player).toHaveClass('read-player is-mini is-dock');
+  // The same iframe: never moved, so the video keeps playing.
+  await expect(frame).toHaveAttribute('data-kept', 'yes');
+  // Measured once its entry animation (a short slide) is over.
+  await settled(player);
+  const dock = await player.boundingBox();
+  if (dock === null) throw new Error('no dock');
+  expect(dock.width).toBeCloseTo(234, 0);
+  expect(dock.x + dock.width).toBeCloseTo(390 - 12, 0);
+  expect(dock.y + dock.height).toBeLessThanOrEqual(844 - 11);
+  // Both bar controls on one line of the dock.
+  const bar = await page.evaluate(() =>
+    [...document.querySelectorAll('.read-player .video-bar > *')].map(
+      (each) => each.getBoundingClientRect().top,
+    ),
+  );
+  expect(new Set(bar.map(Math.round)).size).toBe(1);
+  // The page leaves room for the dock at its end and in its scroll padding.
+  const room = await page.evaluate(() => ({
+    body: getComputedStyle(document.body).paddingBottom,
+    scroll: getComputedStyle(document.documentElement).scrollPaddingBottom,
+  }));
+  expect(room.body).toBe(`${Math.round(dock.height) + 24}px`);
+  expect(room.scroll).toBe(room.body);
+  // The footer can be scrolled clear of the dock.
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const footer = await page.getByRole('contentinfo').boundingBox();
+  if (footer === null) throw new Error('no footer');
+  expect(footer.y + footer.height).toBeLessThanOrEqual(dock.y);
+
+  const before = await page.evaluate(() => window.scrollY);
+  await player.getByRole('button', { name: '영상 닫기' }).click();
+  await expect(frame).toHaveCount(0);
+  await expect(play).toBeFocused();
+  await expect(play).toHaveAttribute('aria-expanded', 'false');
+  // The way back does not scroll the page to the button.
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(before / 2);
+  await expect(page.locator('html')).not.toHaveClass(/has-video-dock/);
+});
+
+test('beside a wide page the mini player sits in the margin and covers nothing', async ({
+  page,
+}) => {
+  await watchYouTube(page);
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await page.goto(readPath(READ_EXAMPLE_ID));
+  await page.locator('.read-strip').getByRole('button', { name: '참고 영상' }).click();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const player = page.locator('.read-player');
+  await expect(player).toHaveClass('read-player is-mini is-side');
+  const box = await player.boundingBox();
+  const column = await page.locator('header.read-band').boundingBox();
+  if (box === null || column === null) throw new Error('not on the screen');
+  expect(box.width).toBeGreaterThanOrEqual(240);
+  expect(box.width).toBeLessThanOrEqual(352);
+  expect(box.x).toBeGreaterThanOrEqual(column.x + column.width + 16);
+  await expect(page.locator('html')).not.toHaveClass(/has-video-dock/);
+});
+
+/** Waits for the element's animations (the mini player's entry) to end. */
+async function settled(element: Locator) {
+  await element.evaluate((node) =>
+    Promise.all(node.getAnimations().map((animation) => animation.finished)),
+  );
+}
+
+// WCAG 2.4.11: while docked, the scroll padding keeps a focused element above the dock. Safari does
+// not honour it for the focus, so the page scrolls such an element clear itself.
+test('a Tab move never leaves the focus under the dock', async ({ page }) => {
+  await watchYouTube(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(readPath(READ_EXAMPLE_ID));
+  await page.locator('.read-strip').getByRole('button', { name: '참고 영상' }).click();
+  const tab = page.getByRole('tab').first();
+  await tab.evaluate((element) => element.scrollIntoView({ block: 'start' }));
+  const player = page.locator('.read-player');
+  await expect(player).toHaveClass('read-player is-mini is-dock');
+  await settled(player);
+  await tab.focus();
+  let cards = 0;
+  for (let step = 0; step < 14; step++) {
+    await page.keyboard.press('Tab');
+    const where = await page.evaluate(async () => {
+      // Measured as the visitor sees it: after the browser's own scroll and the page's.
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      const focused = document.activeElement;
+      const dock = document.querySelector('.read-player.is-dock');
+      // The body: the focus has left the page for the browser's own controls.
+      if (!focused || focused === document.body || !dock || dock.contains(focused)) return null;
+      return {
+        what: `${focused.tagName}.${focused.className} ${focused.textContent?.slice(0, 30)}`,
+        height: focused.getBoundingClientRect().height,
+        card: focused.classList.contains('card-toggle'),
+        bottom: focused.getBoundingClientRect().bottom,
+        top: dock.getBoundingClientRect().top,
+      };
+    });
+    if (where === null) continue;
+    if (where.card) cards++;
+    expect(
+      where.bottom,
+      `focus stop ${step}: ${where.what} (${where.height}px)`,
+    ).toBeLessThanOrEqual(where.top + 1);
+  }
+  expect(cards, 'the step cards were passed').toBeGreaterThan(0);
+});
+
+// The share window is above the dock (the top layer): a focus in it is never covered, so the page
+// behind it is never scrolled for it.
+test('a Tab move in the share window leaves the page behind it where it is', async ({
+  page,
+  context,
+}) => {
+  await watchYouTube(page);
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page, { title: '영상 택틱', videoUrl: VIDEO });
+  await page.setViewportSize({ width: 390, height: 600 });
+  await openTactic(page, publicId);
+  await page.locator('.read-strip').getByRole('button', { name: '참고 영상' }).click();
+  await page.evaluate(() => {
+    const slot = document.querySelector('.read-player-slot');
+    if (slot) window.scrollBy(0, slot.getBoundingClientRect().bottom + 50);
+  });
+  const player = page.locator('.read-player');
+  await expect(player).toHaveClass('read-player is-mini is-dock');
+  await settled(player);
+  const before = await page.evaluate(() => window.scrollY);
+  // Pressed where it is, above the view: a click would scroll to it and bring the player back.
+  await page
+    .locator('.read-actions-row')
+    .getByRole('button', { name: '공유' })
+    .evaluate((button: HTMLElement) => button.click());
+  const dialog = page.getByRole('dialog', { name: '공유' });
+  await expect(dialog).toBeVisible();
+  const dock = await player.boundingBox();
+  if (dock === null) throw new Error('no dock');
+  // Room to scroll down, so a scroll for a stop would show.
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollHeight - window.innerHeight - window.scrollY,
+    ),
+  ).toBeGreaterThan(50);
+  let lowStops = 0;
+  for (let step = 0; step < 6; step++) {
+    await page.keyboard.press('Tab');
+    const where = await page.evaluate(async () => {
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      const box = document.activeElement?.getBoundingClientRect();
+      return { bottom: box?.bottom ?? 0, right: box?.right ?? 0, scrollY: window.scrollY };
+    });
+    // Across the dock both ways: only the dialog guard keeps the page still.
+    if (where.bottom > dock.y && where.right > dock.x) lowStops++;
+    expect(where.scrollY, `Tab ${step}`).toBe(before);
+  }
+  expect(lowStops, 'a stop in the window across the dock').toBeGreaterThan(0);
+});
+
+// Closing from the dock removes the player's place above the view. Chromium and Firefox hold the
+// content by scroll anchoring; Safari has none, so the page makes up for it, and only for what moved.
+for (const width of [1024, 390]) {
+  test(`closing the dock at ${width}px leaves the content on the screen where it was`, async ({
+    page,
+  }) => {
+    await watchYouTube(page);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(readPath(READ_EXAMPLE_ID));
+    await page.locator('.read-strip').getByRole('button', { name: '참고 영상' }).click();
+    const tab = page.getByRole('tab').first();
+    // The player's place 100px above the view.
+    await page.evaluate(() => {
+      const slot = document.querySelector('.read-player-slot');
+      if (slot) window.scrollBy(0, slot.getBoundingClientRect().bottom + 100);
+    });
+    const player = page.locator('.read-player');
+    await expect(player).toHaveClass('read-player is-mini is-dock');
+    await settled(player);
+    const before = await tab.evaluate((element) => element.getBoundingClientRect().top);
+
+    await player.getByRole('button', { name: '영상 닫기' }).click();
+    await expect(page.locator('iframe[title="참고 영상"]')).toHaveCount(0);
+    const after = await tab.evaluate(async (element) => {
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      return element.getBoundingClientRect().top;
+    });
+    expect(Math.abs(after - before), `the tab moved from ${before} to ${after}`).toBeLessThan(2);
+  });
+}
+
+// A jump to the end with the player still in the body docks it after the scroll: the page then
+// scrolls by the dock's room, so the footer's last line is not left under the dock.
+for (const width of [390, 320, 1024]) {
+  test(`a jump to the end at ${width}px leaves the footer clear of the dock`, async ({ page }) => {
+    await watchYouTube(page);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(readPath(READ_EXAMPLE_ID));
+    await page.locator('.read-strip').getByRole('button', { name: '참고 영상' }).click();
+    await expect(page.locator('iframe[title="참고 영상"]')).toBeFocused();
+    // The keys go to the page, not into the player.
+    await page.getByRole('heading', { level: 1 }).focus();
+    await page.keyboard.press('End');
+    const player = page.locator('.read-player');
+    await expect(player).toHaveClass('read-player is-mini is-dock');
+    await settled(player);
+    const dock = await player.boundingBox();
+    if (dock === null) throw new Error('no dock');
+    await expect
+      .poll(async () => {
+        const footer = await page.getByRole('contentinfo').boundingBox();
+        return footer === null ? Number.POSITIVE_INFINITY : footer.y + footer.height;
+      })
+      .toBeLessThanOrEqual(dock.y);
+    for (const name of ['이용약관', '개인정보처리방침']) {
+      const link = await page.getByRole('contentinfo').getByRole('link', { name }).boundingBox();
+      if (link === null) throw new Error(`no ${name}`);
+      expect(link.y + link.height, name).toBeLessThanOrEqual(dock.y);
+    }
+  });
+}
+
+test('the clear time closes the tactic body, the same on every party tab', async ({
+  page,
+  context,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const [party] = SMALL_DOCUMENT.parties;
+  // A student may stand in one party only: the second party has another striker.
+  const second = {
+    members: [{ slot: 'striker1', studentId: 10002, assist: false }],
+    startSkills: [],
+    steps: [],
+  };
+  const publicId = await createTactic(context, page, {
+    title: '두 파티',
+    clearTime: '03:12.345',
+    document: { schemaVersion: 2, parties: [party, second] },
+  });
+  await openTactic(page, publicId);
+  const line = page.locator('.read-clear-time');
+  for (const name of ['파티1', '파티2', '파티1']) {
+    await page.getByRole('tab', { name }).click();
+    await expect(line).toHaveText('클리어 타임 03:12.345');
+    await expect(line).toBeVisible();
+    await expect(page.locator('[role="tabpanel"] .read-clear-time')).toHaveCount(0);
+    await expect(line.locator('.num')).toHaveText('03:12.345');
+  }
+  // The popup draws it the same.
+  await page.goto(`${readPath(publicId)}/popup`);
+  await expect(page.locator('.read-clear-time')).toHaveText('클리어 타임 03:12.345');
+});
 
 /** The tactic's like count as the database holds it. */
 function likesOf(publicId: string): Promise<number> {
