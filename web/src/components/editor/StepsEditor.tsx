@@ -35,7 +35,7 @@ import { UndoIcon } from '../GameIcons';
 import { BlockList } from '../tactic/BlockList';
 import { type CardDrag, cardItem, TacticCard, TimingButton } from '../tactic/TacticCard';
 import { CopyWarning } from './CopyWarning';
-import { errorsAt, FieldErrors, useEditor } from './EditorContext';
+import { errorsAt, FieldErrors, focusPressed, useEditor } from './EditorContext';
 import { BlockDragCopy, DraggableBlock, useStepDrag, useStepsDrag } from './stepsDrag';
 import { TargetPicker } from './TargetPicker';
 import { TextDialog } from './TextDialog';
@@ -191,6 +191,9 @@ export function StepsEditor({
     toggle(stepId) {
       onChoose(stepId === chosen ? null : stepId);
       onChooseBlock(null);
+      // The card is drawn anew open or closed: the focus follows to its new button, so it stays in
+      // the steps box and the keys 1–6 go on working (direction.md 29.8).
+      focusLater(stepFocus(stepId));
     },
     move(stepId, by, focusKey) {
       const at = steps.findIndex((step) => step.id === stepId);
@@ -234,7 +237,7 @@ export function StepsEditor({
   const off = (on: boolean) => (on ? undefined : true);
 
   return (
-    <section className="steps-box" aria-labelledby={titleId}>
+    <section className="steps-box" aria-labelledby={titleId} onClickCapture={focusPressed}>
       {/* The fixed header (direction.md 29.8): the title with the count, the adders, 실행 취소 and
           다시 실행, and one status line under them. */}
       <div className="steps-head">

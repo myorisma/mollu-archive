@@ -9,7 +9,7 @@ import { PlayerHand } from '../PlayerHand';
 import { SkillSymbol } from '../SkillSymbol';
 import { StudentFace, useFace } from '../StudentFace';
 import { StudentName } from '../StudentName';
-import { useEditor } from './EditorContext';
+import { focusPressed, useEditor } from './EditorContext';
 import { cardWords } from './StepsEditor';
 
 /** A skill chip's kind, and the words it is announced with: "EX", "기본 스킬", "사본". */
@@ -168,6 +168,8 @@ export function Palette({ party, card }: { party: number; card: CardStep | null 
       aria-labelledby={headingId}
       // Locked, nothing inside takes the focus: the keyboard's way to scroll it (14 item 79).
       tabIndex={locked ? 0 : undefined}
+      // A pressed chip keeps the focus, so the keys 1–6 work after it in every browser (29.8).
+      onClickCapture={focusPressed}
     >
       <h2 id={headingId}>블록 추가</h2>
       {/* Locked inside the scroller, so the palette still scrolls (spec 14 item 79). */}
