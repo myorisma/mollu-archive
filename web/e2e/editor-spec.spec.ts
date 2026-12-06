@@ -442,3 +442,40 @@ test('an emptied equipment slot takes those behind it when it is left', async ({
   await expect(two).toHaveAttribute('aria-disabled', 'true');
   await expect(page.getByText('학생10001: 2칸도 비웠습니다.')).toBeAttached();
 });
+
+test('an empty cell drops its "–" while it has the focus and shows it again when left empty', async ({
+  page,
+  context,
+}) => {
+  await open(page, context);
+  // The "–" is the placeholder, drawn in --ink-muted; with the focus only its color goes.
+  const dash = (field: ReturnType<typeof cell>) =>
+    field.evaluate((input) => getComputedStyle(input, '::placeholder').color);
+  const level = table(page).getByRole('textbox', { name: /^학생10001 레벨 / });
+  await expect(level).toHaveValue('');
+  await expect(level).toHaveAttribute('placeholder', '–');
+  const shown = await dash(level);
+  expect(shown).not.toBe('rgba(0, 0, 0, 0)');
+
+  await level.focus();
+  await expect.poll(() => dash(level)).toBe('rgba(0, 0, 0, 0)');
+  // Still a placeholder, so the empty cell is still an empty cell to assistive tech.
+  await expect(level).toHaveAttribute('placeholder', '–');
+
+  // Typing and clearing work as before.
+  await level.pressSequentially('70');
+  await expect(level).toHaveValue('70');
+  await level.press('ControlOrMeta+a');
+  await level.press('Backspace');
+  await expect(level).toHaveValue('');
+  await level.press('Tab');
+  await expect(level).not.toBeFocused();
+  await expect.poll(() => dash(level)).toBe(shown);
+
+  // An off cell takes no typing, so it keeps its "–" under the focus.
+  const off = cell(page, '학생10001 장비 2칸 티어 1~10');
+  await expect(off).toHaveAttribute('aria-disabled', 'true');
+  await off.focus();
+  await expect(off).toBeFocused();
+  expect(await dash(off)).not.toBe('rgba(0, 0, 0, 0)');
+});

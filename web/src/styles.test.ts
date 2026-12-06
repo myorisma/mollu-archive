@@ -534,11 +534,42 @@ describe('the 시작 스킬 band on a phone (direction.md 27)', () => {
     const phone = ['@media (width < 48rem)'];
     expect(onlyRule('.skill-toggle', phone).get('height')).toBe('2.75rem');
     const band = onlyRule('.skill-toggle + .skill-band', phone);
-    expect(band.get('min-height')).toBe('2.75rem');
+    expect(band.get('--skill-band-height')).toBe('2.75rem');
     expect(band.get('line-height')).toBe('1.2');
     expect(
       onlyRule('.skill-toggle + .skill-band .skill-band-tag', phone).get('padding-block'),
     ).toBe('0');
+  });
+});
+
+describe('the 시작 스킬 band (direction.md 27)', () => {
+  const base = onlyRule('.skill-band');
+
+  it('keeps the lean of its corners inside the column at both ends, at its own height', () => {
+    expect(base.get('transform')).toBe('skewx(-10deg)');
+    // One line of the band's text and its 6px above and below.
+    expect(base.get('padding')).toBe('6px var(--space-3)');
+    expect(base.get('line-height')).toBe('1.4');
+    expect(base.get('--skill-band-height')).toBe('calc(1.4em + 12px)');
+    expect(base.get('--skill-band-lean')).toBe('calc(var(--skill-band-height) / 2 * tan(10deg))');
+    expect(base.get('box-sizing')).toBe('border-box');
+    expect(base.get('min-height')).toBe('var(--skill-band-height)');
+    expect(base.get('margin')).toBe('0 var(--skill-band-lean)');
+  });
+
+  it('in the editor takes the toggle height, and keeps the lean free only at its end', () => {
+    const band = onlyRule('.skill-toggle + .skill-band');
+    expect(band.get('--skill-band-height')).toBe('3rem');
+    expect(band.get('margin-inline')).toBe('0 var(--skill-band-lean)');
+    expect(band.has('min-height')).toBe(false);
+  });
+});
+
+describe('the 성장 표 cells (direction.md 5.8 "성장 표")', () => {
+  it('hide the empty "–" while a cell that takes typing has the focus, and only its color', () => {
+    expect(onlyRule('.growth-input::placeholder').get('color')).toBe('var(--ink-muted)');
+    const focused = onlyRule('.growth-input:not([readonly]):focus::placeholder');
+    expect([...focused]).toEqual([['color', 'transparent']]);
   });
 });
 
