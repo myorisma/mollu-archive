@@ -3,11 +3,11 @@ import {
   type KeyboardEvent,
   type MouseEvent,
   type ToggleEvent,
-  useEffect,
   useId,
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import { TACTIC_LIMITS } from '../../tactic/limits';
 import { useIcons } from '../GameIcons';
@@ -58,18 +58,21 @@ function spoken(value: string): string {
   return weapon > 0 ? `${stars}성, 전무 ${weapon}` : `${stars}성`;
 }
 
-/** Whether the window is a phone's, kept up with as it changes. jsdom has no matchMedia. */
+/** Follows the phone query; one subscription per cell, not one per render. jsdom has no matchMedia. */
+function subscribePhone(onChange: () => void): () => void {
+  if (typeof window.matchMedia !== 'function') return () => {};
+  const media = window.matchMedia(PHONE);
+  media.addEventListener('change', onChange);
+  return () => media.removeEventListener('change', onChange);
+}
+
+function phoneNow(): boolean {
+  return typeof window.matchMedia === 'function' && window.matchMedia(PHONE).matches;
+}
+
+/** Whether the window is a phone's, kept up with as it changes. */
 function usePhone(): boolean {
-  const media = typeof window.matchMedia === 'function' ? window.matchMedia(PHONE) : null;
-  const [phone, setPhone] = useState(() => media?.matches ?? false);
-  useEffect(() => {
-    if (!media) return;
-    const onChange = () => setPhone(media.matches);
-    onChange();
-    media.addEventListener('change', onChange);
-    return () => media.removeEventListener('change', onChange);
-  }, [media]);
-  return phone;
+  return useSyncExternalStore(subscribePhone, phoneNow, () => false);
 }
 
 /** The two star sprites as custom properties, each only while its picture is there and loads. */

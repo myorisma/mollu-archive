@@ -330,4 +330,22 @@ describe('StarPicker on a phone (option S4)', () => {
     expect(group()).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^에이미 성급/ })).toBeNull();
   });
+
+  it('listens to the phone query once, not again on every render', () => {
+    const added = vi.fn();
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({
+        matches: false,
+        media: query,
+        addEventListener: added,
+        removeEventListener: () => {},
+      })),
+    );
+    render(<Held start="2" picks={[]} />);
+    press('3성');
+    press('4성');
+    press('전무 1');
+    expect(added).toHaveBeenCalledTimes(1);
+  });
 });
