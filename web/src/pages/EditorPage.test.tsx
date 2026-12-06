@@ -461,7 +461,7 @@ describe('EditorPage', () => {
     const add = within(card).getByRole('button', { name: 'EX 시험학생이(수영복) 대상 고르기' });
     expect(add.getAttribute('aria-haspopup')).toBe('dialog');
     expect(document.activeElement).toBe(add);
-    expect(screen.getByText('대상을 뺐습니다.')).toBeTruthy();
+    expect(document.querySelector('.steps-status')?.textContent).toBe('대상을 뺐습니다.');
     // The pale frame stays round the face and the "+" (Fd).
     expect(add.closest('li')?.className).toContain('is-framed is-pale');
 
