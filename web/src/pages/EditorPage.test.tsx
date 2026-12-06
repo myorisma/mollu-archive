@@ -2209,6 +2209,19 @@ describe('EditorPage: the formation cards', () => {
     expect(button('시험학생일 빼기')).toBeTruthy();
   });
 
+  it('keeps the focus on the page when Ctrl+Z takes 되돌리기 away under it', async () => {
+    serveExample();
+    await openEditor();
+    fireEvent.click(button('시험학생일 빼기'));
+    const undo = button('되돌리기');
+    undo.focus();
+    fireEvent.keyDown(undo, { key: 'z', ctrlKey: true });
+    expect(screen.queryByRole('button', { name: '되돌리기' })).toBeNull();
+    // The next control, always there: the start-skill toggle of the same party.
+    const toggle = screen.getAllByRole('button', { name: '시작 스킬 편집 모드' })[0];
+    await vi.waitFor(() => expect(document.activeElement).toBe(toggle));
+  });
+
   it('drops 되돌리기 for a taken-out student once another fills the slot', async () => {
     serveExample();
     await openEditor();

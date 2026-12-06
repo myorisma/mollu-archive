@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useId, useMemo, useState } from 'react';
+import { type KeyboardEvent, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { Member, Party, Slot, StartHp, Student, TacticContent } from '../../api';
 import { readStartHp } from '../../tactic/editor/cover';
 import {
@@ -91,7 +91,17 @@ export function PartySetup({
   const noMembersId = useId();
   // The white secondary of the game's family, compact, at the notice's right end (29.4).
   const undoLook = useGameButton('sub', { className: 'is-compact party-undo' });
+  // Whether the focus is on "되돌리기", so it is not lost to the page when the notice goes.
+  const undoFocused = useRef(false);
   const byId = useMemo(() => new Map(students.map((each) => [each.id, each])), [students]);
+
+  // "되돌리기" gone under the focus (실행 취소 by Ctrl+Z, or any next action): the focus moves to
+  // the next control, the start-skill toggle, which is always there and shows its ring.
+  useEffect(() => {
+    if (notice?.removed || !undoFocused.current) return;
+    undoFocused.current = false;
+    focusLater(skillToggleFocus(index));
+  }, [notice, focusLater, index]);
 
   // Another party's tab closes the panel (plan 3.2c).
   if (!shown && adding !== null) setAdding(null);
@@ -211,6 +221,8 @@ export function PartySetup({
   function takeBack() {
     const removed = notice?.removed;
     if (!removed) return;
+    // Its own press sends the focus to the card, below.
+    undoFocused.current = false;
     const { member, startSkills, label } = removed;
     const after = apply((now) => restoreMember(now, index, member, startSkills), {
       label: `되돌리기: ${label} 빼기`,
@@ -431,7 +443,17 @@ export function PartySetup({
           {notice?.removed && (
             <>
               {' '}
-              <button type="button" {...undoLook} onClick={takeBack}>
+              <button
+                type="button"
+                {...undoLook}
+                onClick={takeBack}
+                onFocus={() => {
+                  undoFocused.current = true;
+                }}
+                onBlur={() => {
+                  undoFocused.current = false;
+                }}
+              >
                 <UndoIcon />
                 되돌리기
               </button>
