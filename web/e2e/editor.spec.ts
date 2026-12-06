@@ -569,6 +569,26 @@ test('the edit bar joins 공유 설정 and 미리보기, and 저장 waits for an
   const narrowSave = await boxOf(save);
   expect(narrowSave.y).toBeCloseTo(narrowPlate.y, 0);
   expect(narrowSave.x + narrowSave.width).toBeLessThanOrEqual(390);
+  // The state lines have a row of their own there, kept at two lines: an edit does not move the
+  // page under the bar.
+  const bar = page.locator('.editor-bar');
+  const savedHeight = (await boxOf(bar)).height;
+  await titleBox(page).fill('다시 고친 제목');
+  await expect(page.getByText('저장하지 않은 편집 내용이 있습니다')).toBeVisible();
+  expect((await boxOf(bar)).height).toBeCloseTo(savedHeight, 0);
+
+  // 360 and 320: tighter padding keeps the plate and 저장 on one row, 44px high, inside the
+  // screen, with no sideways scroll.
+  for (const width of [360, 320]) {
+    await page.setViewportSize({ width, height: 700 });
+    const phonePlate = await boxOf(pair);
+    const phoneSave = await boxOf(save);
+    expect(phoneSave.y).toBeCloseTo(phonePlate.y, 0);
+    expect(phoneSave.height).toBeCloseTo(44, 0);
+    expect(phoneSave.x - (phonePlate.x + phonePlate.width)).toBeCloseTo(12, 0);
+    expect(phoneSave.x + phoneSave.width).toBeLessThanOrEqual(width - 16);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
 });
 
 /**
