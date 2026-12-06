@@ -90,7 +90,7 @@ const localOnly = { proxy: { server: 'http://127.0.0.1:9', bypass: 'localhost,12
  * step 11's share window, fork, like, bookmark, popup and player, and the list screens that lead
  * to the read screen (home, list, bookmarks).
  */
-const EDITOR_AND_READ = /[\\/](editor|editor-[a-z]+|read|share|list)\.spec\.ts$/;
+const EDITOR_AND_READ = /[\\/](editor|editor-[a-z-]+|read|share|list)\.spec\.ts$/;
 
 export default defineConfig({
   testDir: './e2e',

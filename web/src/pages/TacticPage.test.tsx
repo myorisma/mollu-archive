@@ -403,6 +403,8 @@ describe('a long description', () => {
     openAt();
 
     const summary = await screen.findByText('설명 보기');
+    // The folds' one summary look, with its drawn chevron (direction.md 29.2).
+    expect(summary.className).toBe('fold-summary');
     const details = summary.closest('details');
     expect(details?.open).toBe(false);
     expect(details?.textContent).toContain(long);

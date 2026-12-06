@@ -316,3 +316,107 @@ describe('"앞으로" and "뒤로" past a card', () => {
     expect(shown()[0]).toBe('s1:b1,b2');
   });
 });
+
+// direction.md 29.6: the block tools of the card being edited.
+describe('the block tools', () => {
+  const block = (id: string) =>
+    document.querySelector(`[data-focus="block-${id}"]`) as HTMLButtonElement;
+  const choose = async (id: string) => {
+    await act(async () => {
+      fireEvent.click(block(id));
+    });
+  };
+  const press = async (element: Element, init: KeyboardEventInit = {}) => {
+    await act(async () => {
+      fireEvent.keyDown(element, init);
+    });
+  };
+
+  it('deletes the whole action with the red ×, and the focus goes to the next block', async () => {
+    await openEditor();
+    await chooseFirstCard();
+    const remove = screen.getByRole('button', { name: 'EX 시험학생이(수영복) 블록 삭제' });
+    await act(async () => {
+      fireEvent.click(remove);
+    });
+
+    expect(shown()[0]).toBe('s1:b2');
+    expect(screen.getByText('블록을 삭제했습니다.')).toBeTruthy();
+    expect(document.activeElement).toBe(block('b2'));
+    // No undo notice (direction.md 29.6): the document undo covers it.
+    expect(screen.queryByRole('button', { name: '되돌리기' })).toBeNull();
+  });
+
+  it('deletes with Delete or Backspace: the one before after the last, else the card', async () => {
+    await openEditor();
+    await chooseFirstCard();
+    block('b2').focus();
+    await press(block('b2'), { key: 'Backspace' });
+    expect(shown()[0]).toBe('s1:b1');
+    expect(document.activeElement).toBe(block('b1'));
+
+    await press(block('b1'), { key: 'Delete' });
+    expect(shown()[0]).toBe('s1:');
+    expect(document.activeElement?.getAttribute('data-focus')).toBe('step-s1');
+  });
+
+  it('moves the block with Alt+←/→, the focus kept on the block button', async () => {
+    await openEditor();
+    await chooseFirstCard();
+    block('b1').focus();
+    await press(block('b1'), { key: 'ArrowRight', altKey: true });
+    expect(shown()[0]).toBe('s1:b2,b1');
+    expect(screen.getByText('2번째로 옮겼습니다.')).toBeTruthy();
+    expect(document.activeElement).toBe(block('b1'));
+
+    // Across the card's end into the next card, which becomes the chosen one.
+    await press(block('b1'), { key: 'ArrowRight', altKey: true });
+    expect(shown()).toEqual(['s1:x', 's2:b1,b3,b4', 's3:', 's4:x,x']);
+    expect(document.activeElement).toBe(block('b1'));
+    // A plain arrow does nothing.
+    await press(block('b1'), { key: 'ArrowRight' });
+    expect(shown()[1]).toBe('s2:b1,b3,b4');
+  });
+
+  it('keeps the focus on the pressed ‹, or on the block once ‹ is off', async () => {
+    await openEditor();
+    await chooseFirstCard();
+    await choose('b2');
+    const earlier = () => screen.getByRole('button', { name: '앞으로' });
+    await act(async () => {
+      fireEvent.click(earlier());
+    });
+    // At the party's first place ‹ is off: the focus goes to the block button.
+    expect(shown()[0]).toBe('s1:b2,b1');
+    expect(earlier().getAttribute('aria-disabled')).toBe('true');
+    expect(document.activeElement).toBe(block('b2'));
+
+    const later = () => screen.getByRole('button', { name: '뒤로' });
+    await act(async () => {
+      fireEvent.click(later());
+    });
+    expect(shown()[0]).toBe('s1:b1,b2');
+    expect(document.activeElement).toBe(later());
+  });
+
+  it('shows the tools in the order block, "−", ×, then ‹ › on the chosen block', async () => {
+    await openEditor();
+    await chooseFirstCard();
+    await choose('b1');
+    const item = block('b1').closest('li') as HTMLElement;
+    const order = [...item.querySelectorAll('button')].map(
+      (button) => button.getAttribute('aria-label') ?? 'block',
+    );
+    expect(order).toEqual([
+      'block',
+      'EX 시험학생이(수영복) 대상 시험학생일 빼기',
+      'EX 시험학생이(수영복) 블록 삭제',
+      '앞으로',
+      '뒤로',
+    ]);
+    expect(
+      screen.getByText('끌어서 옮기거나, 고른 블록의 ‹ › 또는 Alt+←/→로 옮깁니다.'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('group', { name: '선택한 블록 도구' })).toBeNull();
+  });
+});

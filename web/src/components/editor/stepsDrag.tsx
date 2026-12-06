@@ -69,8 +69,10 @@ const BLOCK_SENSORS = [
       event.pointerType === 'touch'
         ? [new PointerActivationConstraints.Delay({ value: 250, tolerance: 5 })]
         : [new PointerActivationConstraints.Distance({ value: 6 })],
-    // The block's own button is where the drag starts.
-    preventActivation: () => false,
+    // The block's own button is where the drag starts; a press on one of its tools (×, "−", "+",
+    // ‹ ›) stays a press (direction.md 29.6).
+    preventActivation: (event) =>
+      event.target instanceof Element && event.target.closest('.block-tool') !== null,
     activatorElements: (source) => [source.element],
   }),
 ];
@@ -320,7 +322,7 @@ export function BlockDragCopy({ steps, names }: { steps: readonly Step[]; names:
         return block ? (
           // biome-ignore lint/a11y/noRedundantRoles: WebKit drops the list role without it
           <ol className="block-list drag-copy" role="list" aria-hidden="true">
-            <BlockItem block={block} names={names} />
+            <BlockItem block={block} names={names} editing />
           </ol>
         ) : null;
       }}
