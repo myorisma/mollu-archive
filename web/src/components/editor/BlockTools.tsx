@@ -13,6 +13,7 @@ import type { TacticNames } from '../../tactic/names';
 import type { BlockPress } from '../tactic/BlockPress';
 import { PlusMark } from '../tactic/BlockTarget';
 import { useEditor } from './EditorContext';
+import { revealStep } from './revealStep';
 import { useStepsStatus } from './stepsStatus';
 
 /** The data-focus keys of a block and its tools. */
@@ -301,9 +302,7 @@ function Chevron({ by }: { by: -1 | 1 }) {
 function showCard(stepId: string) {
   requestAnimationFrame(() => {
     const card = document.getElementById(`card-${stepId}`);
-    if (!card) return;
-    const { top } = card.getBoundingClientRect();
-    const margin = Number.parseFloat(getComputedStyle(card).scrollMarginTop) || 0;
-    if (top < margin || top > window.innerHeight - 48) card.scrollIntoView?.({ block: 'start' });
+    // In the steps box's own scroll when it has one (direction.md 29.8).
+    if (card) revealStep(card);
   });
 }

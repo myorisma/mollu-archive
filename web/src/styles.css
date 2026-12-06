@@ -7324,18 +7324,6 @@ details[open] > .fold-summary::after {
   background: var(--mist);
 }
 
-.step-adders {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  margin-top: var(--space-4);
-}
-
-.step-adders .choice-why {
-  margin: 0;
-}
-
 /*
  * Dragging (direction.md 5.8 "끌기 손잡이", "끄는 중 모양과 놓일 자리"): a handle outside the left
  * of each card and divider, what is carried floating, and the place where it would land drawn as a
@@ -7515,6 +7503,280 @@ li[data-dnd-dragging] > .drag-handle {
 :root[data-theme="dark"] .drag-copy > li {
   border-color: var(--line-strong);
   background: var(--mist);
+}
+
+/*
+ * The steps box (direction.md 29.8, B): a fixed header (the title with the count, the adders,
+ * 실행 취소 and 다시 실행, one status line) over the list. At 48rem and wider, on a screen at least
+ * about 34rem tall, the list scrolls inside the box, which is as tall as the sticky palette beside
+ * it; elsewhere the page scrolls and the header sticks. No overscroll-behavior: at the list's end
+ * the wheel goes on to the page.
+ */
+.steps-box {
+  box-sizing: border-box;
+  margin-top: var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--paper);
+}
+
+.steps-head {
+  z-index: 4;
+  display: grid;
+  gap: 6px;
+  padding: 10px 14px 9px;
+  border-bottom: 1px solid var(--line);
+  border-radius: var(--radius-m) var(--radius-m) 0 0;
+  background: var(--fog);
+}
+
+.steps-head-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.steps-title {
+  margin: 0 6px 0 0;
+  color: var(--ink);
+  font-size: var(--size-sm);
+  font-weight: 700;
+}
+
+.steps-count {
+  margin-left: 6px;
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+  font-weight: 700;
+}
+
+.steps-head-push {
+  margin-left: auto;
+}
+
+.steps-history .undo-icon {
+  width: calc(1.15em * 44 / 39);
+  height: 1.15em;
+}
+
+.undo-icon.is-redo {
+  transform: scaleX(-1);
+}
+
+/* The drawn arrow without the picture: no mask, its own stroke. */
+.undo-icon.is-drawn {
+  background: none;
+  mask-image: none;
+}
+
+.steps-status {
+  min-height: 1.3em;
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.steps-status.is-done {
+  color: var(--ink);
+}
+
+.steps-status.is-error {
+  color: var(--error);
+}
+
+.steps-check {
+  display: inline-block;
+  width: 0.55em;
+  height: 0.95em;
+  margin: 0 0.45em 0 0.1em;
+  border: solid currentColor;
+  border-width: 0 2.5px 2.5px 0;
+  transform: translateY(-0.15em) rotate(45deg);
+}
+
+.steps-status kbd,
+.pal-key {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding: 0 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--size-2xs);
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The slot number at the EX chip's end (29.8), which then spans the column. */
+.palette .pal-ex:has(> .pal-key) {
+  width: 100%;
+}
+
+.palette .pal-ex > .pal-key {
+  margin-left: auto;
+}
+
+.pal-key-hint {
+  margin-left: 6px;
+  font-weight: 500;
+}
+
+.steps-scroll > .edit-steps {
+  margin: 0;
+  padding: 14px 16px 24px calc(2.25rem + 6px);
+}
+
+.steps-scroll > .party-empty {
+  padding: 14px 16px;
+}
+
+@media (width >= 48rem) and (height >= 34rem) {
+  .steps-box {
+    display: flex;
+    flex-direction: column;
+    height: calc(100dvh - 6.5rem);
+    min-height: 28rem;
+    scroll-margin-top: 5.5rem;
+  }
+
+  .steps-head {
+    flex: none;
+  }
+
+  .steps-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    scroll-padding-top: 12px;
+  }
+
+  .steps-scroll > .edit-steps > li {
+    scroll-margin-top: 12px;
+  }
+}
+
+/* Page flow: the header sticks under the editor bar (73px, as the lock chip's stop). */
+@media (width < 48rem), (height < 34rem) {
+  .steps-head {
+    position: sticky;
+    top: calc(3rem + 2 * var(--space-3) + 1px);
+  }
+
+  /* A card brought into view stops under the bar and the header. */
+  .steps-scroll > .edit-steps > li {
+    scroll-margin-top: 11rem;
+  }
+}
+
+/* A phone: the bar does not stick, so the header sticks at the top; the title is only the group's
+   name, and 실행 취소 and 다시 실행 are 44px icons with their names, so one row holds the four. */
+@media (width < 48rem) {
+  .steps-head {
+    top: 0;
+    padding: 8px 10px;
+  }
+
+  .steps-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .steps-history {
+    width: 2.75rem;
+    padding: 0;
+  }
+
+  .steps-history-word,
+  .steps-key-hint {
+    display: none;
+  }
+
+  .steps-scroll > .edit-steps {
+    padding: 12px 8px 16px calc(2.25rem + 2px);
+  }
+
+  .steps-scroll > .edit-steps > li {
+    scroll-margin-top: 7rem;
+  }
+}
+
+/* The keys need a keyboard: touch-only screens leave their hints out. */
+@media (hover: none) and (pointer: coarse) {
+  .pal-key,
+  .pal-key-hint,
+  .steps-key-hint {
+    display: none;
+  }
+}
+
+/* While locked the box does not scroll (29.9): the page scrolls the saved content. The header
+   sticks --space-2 below the lock chip's resting place, so the chip, which sticks too, never lands
+   on 실행 취소, 다시 실행 or the adders; where the box's end pushes the header up past it, the
+   header is painted over the chip, not under it. */
+.editor-lock.is-locked .steps-box {
+  height: auto;
+  min-height: 0;
+}
+
+.editor-lock.is-locked .steps-scroll {
+  overflow: visible;
+}
+
+.editor-lock.is-locked .steps-head {
+  position: sticky;
+  top: calc(var(--lock-chip-stop) + var(--lock-chip-h) + var(--space-2));
+  z-index: 7;
+}
+
+/* A block put in by a digit key (29.8): the 3px focus ring and a sky wash for about 1.2s; with
+   reduced motion, the ring alone. */
+.block[data-flash] {
+  border-radius: var(--radius-s);
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .block[data-flash] {
+    animation: block-flash 1.2s ease-out;
+  }
+}
+
+@keyframes block-flash {
+  from,
+  60% {
+    background-color: color-mix(in srgb, var(--sky) 22%, transparent);
+  }
+
+  to {
+    background-color: transparent;
+  }
+}
+
+@media (forced-colors: active) {
+  .steps-box,
+  .steps-head {
+    border-color: CanvasText;
+  }
+
+  .block[data-flash] {
+    outline-color: Highlight;
+  }
+
+  .steps-check {
+    border-color: CanvasText;
+  }
 }
 
 /* A dropped block settles into its place (direction.md 4.7). */

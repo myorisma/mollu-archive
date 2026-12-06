@@ -207,7 +207,10 @@ describe('EditorPage', () => {
       if (tile) expect(symbol?.parentElement).toBe(tile);
       else expect(symbol?.previousElementSibling?.classList.contains('student-name')).toBe(true);
     }
-    expect(basic.map((chip) => chip.textContent)).toEqual(ex.map((chip) => chip.textContent));
+    // The EX chips end with their digit key (direction.md 29.8), drawn for the eye only.
+    const withoutKey = (chip: HTMLElement) =>
+      chip.textContent?.replace(chip.querySelector('.pal-key')?.textContent ?? '', '');
+    expect(basic.map((chip) => chip.textContent)).toEqual(ex.map(withoutKey));
   });
 
   // direction.md 5.8 "EX 단계 태그 버튼": only for a student of the party.
@@ -226,7 +229,7 @@ describe('EditorPage', () => {
     const family = exGroup().querySelector('.pal-ex-family') as HTMLElement;
     const buttons = within(family).getAllByRole('button');
     expect(buttons.map((button) => button.textContent)).toEqual([
-      '시험학생사',
+      '시험학생사2',
       '시험학생사 1충전충전1',
       '시험학생사 2충전충전2',
     ]);
@@ -451,7 +454,7 @@ describe('EditorPage', () => {
     const add = within(card).getByRole('button', { name: 'EX 시험학생이(수영복) 대상 고르기' });
     expect(add.getAttribute('aria-haspopup')).toBe('dialog');
     expect(document.activeElement).toBe(add);
-    expect(screen.getByText('대상을 뺐습니다.')).toBeTruthy();
+    expect(document.querySelector('.steps-status')?.textContent).toBe('대상을 뺐습니다.');
     // The pale frame stays round the face and the "+" (Fd).
     expect(add.closest('li')?.className).toContain('is-framed is-pale');
 
@@ -881,7 +884,7 @@ describe('EditorPage palette: the boss gimmicks', () => {
     const groups = within(palette())
       .getAllByRole('group')
       .map((each) => document.getElementById(each.getAttribute('aria-labelledby') ?? ''))
-      .map((label) => label?.textContent);
+      .map((label) => label?.firstChild?.textContent);
     expect(groups).toEqual(['EX 스킬', '기본 스킬', '보스 기믹', '공용 블록', '직접 입력']);
     // The server's order; the switched-off 32 is not offered.
     const chips = within(group('보스 기믹')).getAllByRole('button');

@@ -341,7 +341,11 @@ describe('the block tools', () => {
     });
 
     expect(shown()[0]).toBe('s1:b2');
-    expect(screen.getByText('블록을 삭제했습니다.')).toBeTruthy();
+    // In the steps header's status line, and said once (direction.md 29.8, C13).
+    expect(document.querySelector('.steps-status')?.textContent).toBe('블록을 삭제했습니다.');
+    expect(document.querySelector('[aria-live="polite"].visually-hidden')?.textContent).toBe(
+      '블록을 삭제했습니다.',
+    );
     expect(document.activeElement).toBe(block('b2'));
     // No undo notice (direction.md 29.6): the document undo covers it.
     expect(screen.queryByRole('button', { name: '되돌리기' })).toBeNull();
@@ -357,6 +361,8 @@ describe('the block tools', () => {
 
     await press(block('b1'), { key: 'Delete' });
     expect(shown()[0]).toBe('s1:');
+    expect(document.querySelector('.steps-status')?.textContent).toBe('블록을 삭제했습니다.');
+    expect(document.querySelector('.steps-status')?.className).toContain('is-done');
     expect(document.activeElement?.getAttribute('data-focus')).toBe('step-s1');
   });
 
