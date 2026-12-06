@@ -528,7 +528,12 @@ for (const theme of ['light', 'dark'] as const) {
       const box = cover.getByRole('combobox', { name: '시즌' });
       await box.scrollIntoViewIfNeeded();
       if (width === 1280) {
-        expect((await box.boundingBox())?.width).toBeCloseTo(384, 0);
+        // The box fills its cell, as wide as its row neighbour 클리어 타임 (direction.md 29.2).
+        const neighbour = cover.getByLabel('클리어 타임', { exact: true });
+        expect((await box.boundingBox())?.width).toBeCloseTo(
+          (await neighbour.boundingBox())?.width ?? 0,
+          0,
+        );
         await expect(box).toHaveText('선택 안 함');
       }
       await box.click();
