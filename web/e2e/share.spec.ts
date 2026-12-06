@@ -97,10 +97,10 @@ test('the author shares from the editor by keyboard, and a visitor reads the lin
   const publicId = await createTactic(context, page, { title: '공유할 택틱' });
   await openEditor(page, publicId);
 
-  const share = page.getByRole('button', { name: '공유' });
+  const share = page.getByRole('button', { name: '공유 설정' });
   await share.focus();
   await page.keyboard.press('Enter');
-  const dialog = page.getByRole('dialog', { name: '공유' });
+  const dialog = page.getByRole('dialog', { name: '공유 설정' });
   await expect(dialog).toBeVisible();
   const privately = dialog.getByRole('radio', { name: /^비공개/ });
   await expect(privately).toBeFocused();
@@ -344,7 +344,7 @@ for (const theme of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: '영상 닫기' }).click();
 
     await page.getByRole('button', { name: '공유' }).click();
-    const dialog = page.getByRole('dialog', { name: '공유' });
+    const dialog = page.getByRole('dialog', { name: '공유 설정' });
     await expect(dialog.getByRole('radio', { name: '비공개 지금' })).toBeChecked();
     for (const width of [1280, 1024, 390]) await expectFits(page, width, `share (${theme})`);
     await page.setViewportSize({ width: 390, height: 844 });
@@ -570,7 +570,7 @@ test('a Tab move in the share window leaves the page behind it where it is', asy
     .locator('.read-actions-row')
     .getByRole('button', { name: '공유' })
     .evaluate((button: HTMLElement) => button.click());
-  const dialog = page.getByRole('dialog', { name: '공유' });
+  const dialog = page.getByRole('dialog', { name: '공유 설정' });
   await expect(dialog).toBeVisible();
   const dock = await player.boundingBox();
   if (dock === null) throw new Error('no dock');
