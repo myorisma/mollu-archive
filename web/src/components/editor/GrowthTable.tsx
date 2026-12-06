@@ -10,6 +10,7 @@ import { NumText } from '../NumText';
 import { StudentFace, useFace } from '../StudentFace';
 import { StudentName } from '../StudentName';
 import { useEditor } from './EditorContext';
+import { StarPicker } from './StarPicker';
 
 /**
  * The data-focus key of a spec value's cell in the growth table: where "고칠 곳" and a refused
@@ -95,24 +96,7 @@ const STAR_REASON = '5성부터 입력할 수 있습니다.';
 const LOCKED_REASON = '퍼펙트 적용 중입니다. 끄면 수정할 수 있습니다.';
 const NO_ITEM_REASON = '애용품이 없는 학생입니다.';
 
-/**
- * The star cell's choices: "" none, "1" to "5" the star, "w1" to "w4" five stars and the weapon.
- */
-const STAR_CHOICES: readonly { value: string; label: string }[] = [
-  { value: '', label: '선택 안 함' },
-  ...Array.from({ length: TACTIC_LIMITS.STAR_MAX - TACTIC_LIMITS.STAR_MIN + 1 }, (_, at) => {
-    const star = TACTIC_LIMITS.STAR_MIN + at;
-    return { value: String(star), label: `${star}성` };
-  }),
-  ...Array.from(
-    { length: TACTIC_LIMITS.WEAPON_STAR_MAX - TACTIC_LIMITS.WEAPON_STAR_MIN + 1 },
-    (_, at) => {
-      const weapon = TACTIC_LIMITS.WEAPON_STAR_MIN + at;
-      return { value: `w${weapon}`, label: `전무 ${weapon}` };
-    },
-  ),
-];
-
+/** The star cell's value: "" none, "1" to "5" the star, "w1" to "w4" five stars and the weapon. */
 function starChoice(spec: MemberSpec | null | undefined): string {
   const weapon = readSpec(spec, 'weaponStar');
   if (weapon !== undefined) return `w${weapon}`;
@@ -247,6 +231,7 @@ export function GrowthTable({ index }: { index: number }) {
           aria-labelledby={headId}
           // biome-ignore lint/a11y/noNoninteractiveTabindex: the keyboard's way to scroll the table
           tabIndex={0}
+          onFocus={(event) => keepClear(event.currentTarget, event.target)}
         >
           {/* Locked inside the scroller, so the table still scrolls sideways (14 item 79). */}
           <table className="growth-table" inert={locked || undefined}>
@@ -336,6 +321,23 @@ export function GrowthTable({ index }: { index: number }) {
       </div>
     </div>
   );
+}
+
+/**
+ * Scrolls a focused cell out from under the sticky student and 퍼펙트 적용 columns, or into the box
+ * when it is out of it. The scroller's scroll padding is those columns' width, so Chromium and
+ * Firefox stop a focus there by themselves; WebKit does not for a focus by Shift+Tab or by the
+ * script, so the scroll is asked here, where the padding is kept.
+ */
+function keepClear(scroller: HTMLElement, target: EventTarget) {
+  if (!(target instanceof HTMLElement) || target === scroller) return;
+  if (target.closest('.growth-who, .growth-perfect-cell')) return;
+  const sticky = scroller.querySelector('tbody .growth-perfect-cell')?.getBoundingClientRect();
+  const box = target.getBoundingClientRect();
+  const view = scroller.getBoundingClientRect();
+  if ((sticky !== undefined && box.left < sticky.right) || box.right > view.right) {
+    target.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }
 }
 
 /** The data-focus key of a row's "퍼펙트 적용" switch. */
@@ -474,57 +476,22 @@ function GrowthRow({
     if (path === 'star') {
       const wrong = starErrors.length > 0 ? `${starId}-error` : undefined;
       const shut = locked('star');
-      const chosen = starChoice(spec);
-      // A shut star cell stays focusable and described, like the shut inputs, but cannot change
-      // and does not open: it holds only the chosen choice, and the press and the keys that open
-      // a list are stopped (Chromium, Firefox and WebKit open a select on these).
-      // A tap is stopped at its end, before the press the browser makes from it: a phone opens its
-      // picker from the tap itself (iOS on the focus the tap gives), which stopping the press does
-      // not reach. So a tap gives no focus either; the keyboard still reaches the cell. React adds
-      // the touch end listener as not passive, so the stop holds. A swipe that scrolls the table
-      // ends with a touch end that cannot be stopped, so scrolling is untouched.
-      const choices = shut
-        ? STAR_CHOICES.filter((choice) => choice.value === chosen)
-        : STAR_CHOICES;
+      // A shut star cell stays focusable and described, like the shut inputs, but cannot change.
       return (
         <td key={path} className={className}>
-          <select
-            className={shut ? 'growth-star is-locked' : 'growth-star'}
-            data-focus={cellFocus(party, slot, 'star')}
-            aria-label={`${student.label} ${column.name}`}
-            aria-invalid={wrong ? true : undefined}
-            aria-disabled={shut || undefined}
-            aria-describedby={
+          <StarPicker
+            label={`${student.label} ${column.name}`}
+            value={starChoice(spec)}
+            shut={shut}
+            invalid={wrong !== undefined}
+            describedBy={
               [wrong, shut ? reasons.locked : undefined].filter(Boolean).join(' ') || undefined
             }
-            value={chosen}
-            onChange={(event) => {
-              if (!shut) pickStar(event.target.value);
+            focusKey={cellFocus(party, slot, 'star')}
+            onPick={(choice) => {
+              if (!shut) pickStar(choice);
             }}
-            onMouseDown={
-              shut
-                ? (event) => {
-                    event.preventDefault();
-                    event.currentTarget.focus();
-                  }
-                : undefined
-            }
-            onTouchEnd={shut ? (event) => event.preventDefault() : undefined}
-            onKeyDown={
-              shut
-                ? (event) => {
-                    if (event.key === 'Tab' || event.ctrlKey || event.metaKey) return;
-                    event.preventDefault();
-                  }
-                : undefined
-            }
-          >
-            {choices.map((choice) => (
-              <option key={choice.value} value={choice.value}>
-                {choice.label}
-              </option>
-            ))}
-          </select>
+          />
           {wrong && (
             <span id={wrong} className="field-error growth-error">
               {starErrors.join(' ')}

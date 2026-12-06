@@ -1565,8 +1565,21 @@ describe('EditorPage: the growth table', () => {
   const ME = '시험학생일';
   const ASSIST = '시험학생이(수영복)';
   const cell = (name: string) => screen.getByRole('textbox', { name }) as HTMLInputElement;
-  const star = (who = ME) =>
-    screen.getByRole('combobox', { name: `${who} 성급` }) as HTMLSelectElement;
+  /** The star cell: a radio group of 1성–5성 and 전무 1–4 (direction.md 27 "성급 star picker"). */
+  const star = (who = ME) => screen.getByRole('radiogroup', { name: `${who} 성급` });
+  const starRadio = (name: string, who = ME) => within(star(who)).getByRole('radio', { name });
+  /** The value the cell holds, as the select had it: '' or '1'–'5' or 'w1'–'w4'. */
+  const starValue = (who = ME) => {
+    const label = within(star(who))
+      .queryAllByRole('radio')
+      .find((each) => each.getAttribute('aria-checked') === 'true')
+      ?.getAttribute('aria-label');
+    if (label === undefined || label === null) return '';
+    return label.startsWith('전무') ? `w${label.slice(3)}` : label.replace('성', '');
+  };
+  /** A pointer's press on a star (detail 1, as a mouse gives). */
+  const pressStar = (name: string, who = ME) =>
+    fireEvent.click(starRadio(name, who), { detail: 1 });
   const enter = (name: string, value: string) =>
     fireEvent.change(cell(name), { target: { value } });
   const described = (element: HTMLElement) =>
@@ -1637,7 +1650,7 @@ describe('EditorPage: the growth table', () => {
       .getAllByRole('rowheader')
       .map((head) => head.textContent);
     expect(heads).toEqual([ME, `${ASSIST}조력자`]);
-    expect(star().value).toBe('w3');
+    expect(starValue()).toBe('w3');
     expect(cell(`${ME} EX 스킬 1~5`).value).toBe('5');
     expect(cell(`${ME} 강화 스킬 1~10`).value).toBe('');
     expect(cell(`${ME} 레벨 1~90`).value).toBe('');
@@ -1653,7 +1666,7 @@ describe('EditorPage: the growth table', () => {
   it('picks the star and the weapon in one cell, and sends what is typed', async () => {
     const { sent } = serveExample();
     await openEditor();
-    fireEvent.change(star(), { target: { value: 'w4' } });
+    pressStar('전무 4');
     enter(`${ME} 레벨 1~90`, '88');
     enter(`${ME} 전용무기 레벨 1~60`, '60');
     enter(`${ME} EX 스킬 1~5`, '');
@@ -1676,7 +1689,7 @@ describe('EditorPage: the growth table', () => {
     await openEditor();
     enter(`${ME} 전용무기 레벨 1~60`, '50');
     enter(`${ME} 능력 개방 공격력 0~25`, '3');
-    fireEvent.change(star(), { target: { value: '4' } });
+    pressStar('4성');
 
     expect(
       screen.getByText(`${ME}: 5성 아래라 전용무기 레벨과 능력 개방 값을 비웠습니다.`),
@@ -1688,12 +1701,40 @@ describe('EditorPage: the growth table', () => {
       expect(off.readOnly).toBe(true);
       expect(described(off)).toContain('5성부터 입력할 수 있습니다.');
     }
-    // An empty star turns nothing off.
-    fireEvent.change(star(), { target: { value: '' } });
+    // An empty star turns nothing off: pressed again, the lit last star empties the cell.
+    pressStar('4성');
+    expect(starValue()).toBe('');
     expect(cell(`${ME} 전용무기 레벨 1~60`).getAttribute('aria-disabled')).toBeNull();
-    fireEvent.change(star(), { target: { value: '3' } });
+    pressStar('3성');
     await save();
     expect(sentMember(sent)?.spec).toEqual({ star: 3, skills: { ex: 5, basic: 10 } });
+  });
+
+  it('takes a 전무 star on a 3성 row as 5성 and 전무 N, and empties with Delete', async () => {
+    const { sent } = serveExample();
+    await openEditor();
+    pressStar('3성');
+    expect(cell(`${ME} 전용무기 레벨 1~60`).getAttribute('aria-disabled')).toBe('true');
+    // The 전무 stars are not off on a 3성 row: one press is 5성 and 전무 2, and opens the cells.
+    expect(starRadio('전무 2').getAttribute('aria-disabled')).toBeNull();
+    pressStar('전무 2');
+    expect(starValue()).toBe('w2');
+    expect(cell(`${ME} 전용무기 레벨 1~60`).getAttribute('aria-disabled')).toBeNull();
+    enter(`${ME} 전용무기 레벨 1~60`, '40');
+    await save();
+    expect(sentMember(sent)?.spec).toEqual({
+      star: 5,
+      weaponStar: 2,
+      weaponLevel: 40,
+      skills: { ex: 5, basic: 10 },
+    });
+
+    starRadio('전무 2').focus();
+    fireEvent.keyDown(starRadio('전무 2'), { key: 'Delete' });
+    expect(starValue()).toBe('');
+    expect(document.activeElement).toBe(starRadio('전무 2'));
+    await save();
+    expect(sentMember(sent)?.spec).toEqual({ weaponLevel: 40, skills: { ex: 5, basic: 10 } });
   });
 
   it('turns 퍼펙트 적용 on: the highest values, the unique item only for a student with one, the cells shut, and takes it back', async () => {
@@ -1705,7 +1746,7 @@ describe('EditorPage: the growth table', () => {
     expect(screen.getByText(`${ME}에 퍼펙트를 적용했습니다.`)).toBeTruthy();
     expect(perfect(ME).getAttribute('aria-checked')).toBe('true');
     expect(perfect(ME).textContent).toBe('ON');
-    expect(star().value).toBe('w4');
+    expect(starValue()).toBe('w4');
     expect(cell(`${ME} 레벨 1~90`).value).toBe('90');
     expect(cell(`${ME} 애용품 티어 1~2`).value).toBe('2');
     // The cells it writes are shut, the bond and the potential stay open (direction.md 27).
@@ -1729,21 +1770,21 @@ describe('EditorPage: the growth table', () => {
     }
     expect(star().getAttribute('aria-disabled')).toBe('true');
     expect(described(star())).toContain('퍼펙트 적용 중입니다. 끄면 수정할 수 있습니다.');
-    fireEvent.change(star(), { target: { value: '3' } });
-    expect(star().value).toBe('w4');
-    // It holds only its choice and does not open: the press and the opening keys are stopped,
-    // Tab goes on, and the press still puts the focus on it.
-    expect([...star().options].map((option) => option.text)).toEqual(['전무 4']);
-    expect(fireEvent.mouseDown(star())).toBe(false);
-    expect(document.activeElement).toBe(star());
-    for (const key of [' ', 'Enter', 'ArrowDown', 'F4', '3']) {
-      expect(fireEvent.keyDown(star(), { key }), key).toBe(false);
+    // All nine lit on the fog; a press keeps the value and puts the focus there, the keys that
+    // pick or empty are stopped, and Tab goes on.
+    expect(
+      within(star())
+        .getAllByRole('radio')
+        .every((each) => each.classList.contains('is-on')),
+    ).toBe(true);
+    pressStar('3성');
+    expect(starValue()).toBe('w4');
+    expect(document.activeElement).toBe(starRadio('3성'));
+    for (const key of ['ArrowLeft', 'ArrowDown', 'Home', 'Delete', 'Backspace']) {
+      expect(fireEvent.keyDown(starRadio('3성'), { key }), key).toBe(false);
     }
-    expect(fireEvent.keyDown(star(), { key: 'ArrowDown', altKey: true })).toBe(false);
-    expect(fireEvent.keyDown(star(), { key: 'Tab' })).toBe(true);
-    // A phone opens its picker from the tap, not from the press made after it: the tap's end is
-    // stopped too.
-    expect(fireEvent.touchEnd(star())).toBe(false);
+    expect(starValue()).toBe('w4');
+    expect(fireEvent.keyDown(starRadio('3성'), { key: 'Tab' })).toBe(true);
     for (const name of ['인연 랭크 1~100', '능력 개방 체력 0~25', '능력 개방 공격력 0~25']) {
       expect(cell(`${ME} ${name}`).getAttribute('aria-disabled'), name).toBeNull();
     }
@@ -1819,8 +1860,7 @@ describe('EditorPage: the growth table', () => {
     expect(level.getAttribute('aria-disabled')).toBeNull();
     expect(level.value).toBe('90');
     expect(star().getAttribute('aria-disabled')).toBeNull();
-    expect(star().options).toHaveLength(10);
-    expect(fireEvent.mouseDown(star())).toBe(true);
+    expect(within(star()).getAllByRole('radio')).toHaveLength(9);
     enter(`${ME} 레벨 1~90`, '85');
     await save();
     expect(sentMember(sent)).not.toHaveProperty('perfect');

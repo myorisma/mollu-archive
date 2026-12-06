@@ -5010,15 +5010,21 @@ a.primary-button:hover {
   margin: var(--space-2) 0 0;
 }
 
+/* The student and the switch columns are sticky: a cell the focus scrolls to stops right of them,
+   not under them (the scroll padding is their width and the 2px line). */
 .growth-scroll {
+  --growth-who: 10rem;
+  --growth-switch: 4.5rem;
+  --growth-perfect: calc(var(--growth-switch) + 2 * var(--space-2) + 1px);
+
   position: relative;
   overflow-x: auto;
+  scroll-padding-inline-start: calc(var(--growth-who) + var(--growth-perfect) + 2px);
   border: 1px solid var(--line);
   border-radius: var(--radius-m);
 }
 
 .growth-table {
-  --growth-who: 10rem;
   min-width: 100%;
   border-collapse: separate;
   border-spacing: 0;
@@ -5082,6 +5088,10 @@ a.primary-button:hover {
   position: sticky;
   left: var(--growth-who);
   z-index: 1;
+  box-sizing: border-box;
+  width: var(--growth-perfect);
+  min-width: var(--growth-perfect);
+  max-width: var(--growth-perfect);
   padding: 0 var(--space-2);
   box-shadow: 2px 0 0 var(--line-strong);
 }
@@ -5104,9 +5114,9 @@ a.primary-button:hover {
   font-weight: 700;
 }
 
-/* A cell: a 32px number field (or the star's select) in a 44px row; empty is "not written". */
+/* A cell: a 32px number field (or the star chip) in a 44px row; empty is "not written". */
 .growth-input,
-.growth-star {
+.star-chip {
   box-sizing: border-box;
   height: 2rem;
   margin: 6px var(--space-1);
@@ -5124,11 +5134,6 @@ a.primary-button:hover {
   text-align: center;
 }
 
-.growth-star {
-  width: 7rem;
-  padding: 0 var(--space-1);
-}
-
 .growth-input::placeholder {
   color: var(--ink-muted);
   opacity: 1;
@@ -5143,14 +5148,14 @@ a.primary-button:hover {
 }
 
 .growth-input[aria-invalid="true"],
-.growth-star[aria-invalid="true"] {
+.star-chip[aria-invalid="true"] {
   border: 2px solid var(--error);
 }
 
 /* A cell "퍼펙트 적용" keeps (direction.md 27): fog, muted words, no edge; still focusable. Over
    the off cell's dashes below, which a shut input also has as aria-disabled. */
 .growth-input.is-locked[aria-disabled="true"],
-.growth-star.is-locked {
+.star-chip[aria-disabled="true"] {
   border-color: transparent;
   background-color: var(--fog);
   color: var(--ink-muted);
@@ -5196,7 +5201,7 @@ a.primary-button:hover {
   justify-content: space-between;
   gap: var(--space-2);
   box-sizing: border-box;
-  width: 4.5rem;
+  width: var(--growth-switch);
   height: 2rem;
   padding: 0 3px 0 var(--space-2);
   border: 1px solid var(--ink);
@@ -5263,7 +5268,7 @@ a.primary-button:hover {
 @media (forced-colors: active) {
   .growth-input[aria-disabled="true"],
   .growth-input.is-locked,
-  .growth-star.is-locked {
+  .star-chip[aria-disabled="true"] {
     border-color: GrayText;
     color: GrayText;
   }
@@ -5283,7 +5288,7 @@ a.primary-button:hover {
 }
 
 @media (width < 48rem) {
-  .growth-table {
+  .growth-scroll {
     --growth-who: 8.5rem;
   }
 
@@ -5291,6 +5296,256 @@ a.primary-button:hover {
   .growth-hint {
     grid-column: 1 / -1;
     grid-row: 2;
+  }
+}
+
+/* The 성급 star picker (direction.md 27 "성급 star picker"): 5 gold stars over 4 blue 전무 stars
+   (option S3), no slot for none. A lit star is the GET /icons sprite (--sp-star, --sp-weapon); an
+   unlit one is a hollow star, a 2px --line-off ring of the sprite's shape. Without a sprite a CSS
+   star (clip-path) in --sun or --sky stands in, with the same ring when unlit. */
+.star-pick {
+  --star-shape: polygon(
+    50% 0,
+    61% 35%,
+    98% 35%,
+    68% 57%,
+    79% 91%,
+    50% 70%,
+    21% 91%,
+    32% 57%,
+    2% 35%,
+    39% 35%
+  );
+
+  display: inline-grid;
+  margin: 2px var(--space-1);
+  border-radius: var(--radius-s);
+  vertical-align: middle;
+}
+
+.star-pick-line {
+  display: flex;
+}
+
+/* Each star is a 24px target (WCAG 2.2 target size); 30px high in the popover. */
+.star-pick-s {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  cursor: pointer;
+}
+
+.star-pick-s:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -1px;
+}
+
+.star-pick-s.is-star {
+  --glyph: var(--sp-star);
+  --fill: var(--sun);
+}
+
+.star-pick-s.is-weapon {
+  --glyph: var(--sp-weapon);
+  --fill: var(--sky);
+}
+
+.star-pick-s > i {
+  position: relative;
+  display: block;
+  width: 19px;
+  height: 18px;
+}
+
+.star-pick-s > i::after {
+  content: "";
+  position: absolute;
+}
+
+/* The CSS star: an edge and the fill inside it, both cut to the star. */
+.star-pick-s:not(.is-sprite) > i {
+  background: var(--line-off);
+  clip-path: var(--star-shape);
+}
+
+.star-pick-s:not(.is-sprite) > i::after {
+  inset: 2.5px;
+  background: var(--paper);
+  clip-path: var(--star-shape);
+}
+
+.star-pick-s:not(.is-sprite):is(.is-on, .is-preview) > i {
+  background: var(--sun-edge);
+}
+
+.star-pick-s:not(.is-sprite):is(.is-on, .is-preview) > i::after {
+  inset: 1.5px;
+  background: var(--fill);
+}
+
+/* Hover preview: the stars up to the pointer at half, lit ones past it faded. */
+.star-pick-s.is-preview:not(.is-on) > i {
+  opacity: 0.5;
+}
+
+.star-pick-s.is-fading.is-on > i {
+  opacity: 0.35;
+}
+
+/* The sprite: drawn when lit (and at half in the hover preview), its shape as the ring when not. */
+.star-pick-s.is-sprite:is(.is-on, .is-preview) > i {
+  background: var(--glyph) center / contain no-repeat;
+}
+
+.star-pick-s.is-sprite:not(.is-on, .is-preview) > i {
+  background-color: var(--line-off);
+  mask: var(--glyph) center / contain no-repeat;
+}
+
+.star-pick-s.is-sprite:not(.is-on, .is-preview) > i::after {
+  inset: 3px 3px 3.5px;
+  background-color: var(--paper);
+  mask: var(--glyph) center / contain no-repeat;
+}
+
+/* Kept by "퍼펙트 적용": the lit stars on the fog fill, no hover, still focusable. */
+.star-pick[aria-disabled="true"] {
+  background: var(--fog);
+}
+
+.star-pick[aria-disabled="true"] .star-pick-s {
+  cursor: not-allowed;
+}
+
+.star-pick[aria-invalid="true"] {
+  outline: 2px solid var(--error);
+  outline-offset: 1px;
+}
+
+/* The phone's chip (option S4): the value as stars and digits, "–" when empty. */
+.star-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  width: 7rem;
+  padding: 0 var(--space-2);
+  cursor: pointer;
+}
+
+.star-chip-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-weight: 700;
+}
+
+.star-chip-none {
+  color: var(--ink-muted);
+}
+
+.star-chip-i {
+  display: block;
+  width: 17px;
+  height: 16px;
+}
+
+.star-chip-i.is-star {
+  --glyph: var(--sp-star);
+  --fill: var(--sun);
+}
+
+.star-chip-i.is-weapon {
+  --glyph: var(--sp-weapon);
+  --fill: var(--sky);
+
+  margin-left: 6px;
+}
+
+.star-chip-i.is-sprite {
+  background: var(--glyph) center / contain no-repeat;
+}
+
+.star-chip-i:not(.is-sprite) {
+  background: var(--fill);
+  clip-path: polygon(
+    50% 0,
+    61% 35%,
+    98% 35%,
+    68% 57%,
+    79% 91%,
+    50% 70%,
+    21% 91%,
+    32% 57%,
+    2% 35%,
+    39% 35%
+  );
+}
+
+.star-chip-caret {
+  width: 7px;
+  height: 7px;
+  margin-left: auto;
+  border: solid currentcolor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.star-chip[aria-disabled="true"] .star-chip-caret {
+  display: none;
+}
+
+/* The popover: in the top layer, out of the scroller's clip, placed under the chip by the script. */
+.star-pop {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 2px 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  box-shadow: var(--shadow-float);
+  color: var(--ink);
+}
+
+.star-pop .star-pick .star-pick-s {
+  height: 30px;
+}
+
+/* Forced colors replace the background a mask paints with, so the ring would go: the glyphs keep
+   their own colors, GrayText for unlit, and the checked star has a Highlight outline so the value
+   does not rest on color. */
+@media (forced-colors: active) {
+  .star-pick-s > i,
+  .star-chip-i {
+    forced-color-adjust: none;
+  }
+
+  .star-pick .star-pick-s:not(.is-on, .is-preview) > i {
+    background-color: GrayText;
+  }
+
+  .star-pick .star-pick-s:not(.is-on, .is-preview) > i::after {
+    background-color: Canvas;
+  }
+
+  .star-pick-s[aria-checked="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -1px;
+  }
+
+  .star-pick[aria-disabled="true"] {
+    outline: 1px dashed GrayText;
+  }
+
+  .star-pop {
+    border-color: CanvasText;
   }
 }
 
