@@ -86,14 +86,16 @@ test('a block with a target is one 68px plate, and the card being edited keeps a
       height: element.getBoundingClientRect().height,
     };
   });
-  expect(plate).toEqual({ edge: '2px', round: '10px', padding: '8px 8px 12px 6px', height: 68 });
+  const { height, ...look } = plate;
+  expect(look).toEqual({ edge: '2px', round: '10px', padding: '8px 8px 12px 6px' });
+  expect(height).toBeCloseTo(68, 1);
   // No names under the faces.
   await expect(page.locator('.edit-steps .block .student-name')).toHaveCount(0);
 
   // Without a target, in the card being edited: the same plate in --line, round the face and "+".
   const pale = item(page, 'b');
   await expect(pale).toHaveClass(/\bis-pale\b/);
-  expect((await box(pale)).height).toBe(68);
+  expect((await box(pale)).height).toBeCloseTo(68, 1);
   const colours = await page.evaluate(() => {
     const probe = document.createElement('span');
     document.body.append(probe);

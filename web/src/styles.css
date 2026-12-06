@@ -4638,20 +4638,6 @@ a.primary-button:hover {
   color: #b42332;
 }
 
-/* The compact size of the family (direction.md 5.2, 29.1): a 34px drawn plate in a 44px press box,
-   for the buttons inside notices (the draft notice's 이어서 편집 and 버리기). */
-:is(.ig-sub, .ig-ok, .ig-final).is-compact {
-  min-width: 6.5rem;
-  min-height: 2.75rem;
-  padding: 0 1.25rem;
-  font-size: var(--size-sm);
-}
-
-:is(.ig-sub, .ig-ok, .ig-final).is-compact::before,
-:is(.ig-sub, .ig-ok, .ig-final).is-compact::after {
-  inset-block: 5px;
-}
-
 /* A choice box: the picked chip's grammar, --mist, 2px --ink, a check. The radio is hidden. */
 .choices {
   display: flex;
