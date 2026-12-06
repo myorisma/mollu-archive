@@ -82,7 +82,6 @@
   --face-ground: light-dark(#c9d8ea, #24426a);
 
   --sky: #5bbbff;
-  --sky-hover: #86ceff;
   --sky-press: #3da9f5;
   --on-sky: light-dark(#153757, #0b1a2e);
 
@@ -158,6 +157,9 @@
   --sub-edge: light-dark(#5e86b3, #b9cbe0);
   --sub-ink: #2d4664;
   --sub-drop: light-dark(rgb(45 70 100 / 0.25), rgb(0 0 0 / 0.55));
+  /* The yellow final button's word (direction.md 5.2 "Word colour"): the brown of the game's yellow
+     button, the same in both themes as the plate is; 8.22:1 or more over the plate and pattern. */
+  --final-ink: #662d16;
   /* The edit bar (direction.md 5.8 "Edit bar buttons"): the line between 공유 설정 and 미리보기 on
      their joined plate (3.33:1 or more on the light plate, 3.71:1 on the dark one), a half's hover
      fill and pressed shade, and 저장's yellow edge, 3.15:1 on light paper. */
@@ -2583,103 +2585,6 @@ input {
  * asked for less (direction.md 4.7): without it, only the colors change.
  */
 
-/*
- * The primary button, one a screen (SubmitButton): the sky start band. The box stays a straight
- * rectangle and only its ::before is cut, so the focus ring is never clipped and the text needs no
- * counter-skew. Off, the band goes and a straight dashed box of the same size is left: "not
- * started yet".
- */
-.primary-button {
-  position: relative;
-  isolation: isolate;
-  display: inline-flex;
-  align-items: center;
-  box-sizing: border-box;
-  min-height: 2.75rem;
-  /* 8px more at the right, where the band is cut. */
-  padding: 0 1.75rem 0 1.25rem;
-  /* The edge forced colors draw. As wide as the off state's dashes, so nothing moves. */
-  border: 1.5px solid transparent;
-  /* No radius while on: the box stays a square-cornered rectangle, and so does the focus ring that
-     follows it. Only the band (::before) and the off box are rounded (direction.md 4.4). */
-  background: none;
-  color: var(--on-sky);
-  /* direction.md 3.3, 5.2: one line of md Bold. The 44px box, not the line, sets the height. */
-  font-size: var(--size-md);
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: var(--tracking-short);
-  cursor: pointer;
-}
-
-.primary-button::before {
-  content: "";
-  position: absolute;
-  inset: -1.5px;
-  z-index: -1;
-  border-radius: var(--radius-s) 0 0 var(--radius-s);
-  background: var(--sky);
-  /* The right end cut by a quarter of the height: 11px of 44px, about 14 degrees. */
-  clip-path: polygon(0 0, 100% 0, calc(100% - 0.6875rem) 100%, 0 100%);
-}
-
-.primary-button:hover::before {
-  background: var(--sky-hover);
-}
-
-.primary-button:active::before {
-  background: var(--sky-press);
-}
-
-.primary-button[aria-disabled="true"] {
-  border-style: dashed;
-  border-color: var(--line-off);
-  border-radius: var(--radius-s);
-  color: var(--ink-muted);
-  cursor: not-allowed;
-}
-
-.primary-button[aria-disabled="true"]::before {
-  content: none;
-}
-
-/* A link as the primary button ("작성" on the tactic list): the button's ink, no underline. */
-a.primary-button,
-a.primary-button:hover {
-  color: var(--on-sky);
-  text-decoration: none;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .primary-button {
-    transition: transform 80ms;
-  }
-
-  .primary-button::before {
-    transition: background-color 120ms;
-  }
-
-  .primary-button:active::before {
-    transition-duration: 80ms;
-  }
-
-  /* Pressed, it goes 1px down. An off button never moves. */
-  .primary-button:not([aria-disabled="true"]):active {
-    transform: translateY(1px);
-  }
-}
-
-/* Forced colors drop the drawn band: the box's own edge is the button. */
-@media (forced-colors: active) {
-  .primary-button {
-    border-color: ButtonText;
-  }
-
-  .primary-button::before {
-    content: none;
-  }
-}
-
 /* The secondary button: a straight box on paper. The Google login is a link and my info's logout
    a button, so it is laid out for both. */
 .button {
@@ -4450,9 +4355,11 @@ a.primary-button:hover {
  * The game's button family (direction.md 5.2): the white secondary `ig-sub` (an action that opens a
  * tool and confirms nothing, the read screen's "편집"), the blue confirm `ig-ok` (a yes inside a
  * dialog or a step in a flow: 로그인, 동의하고 로그인) and the yellow final `ig-final` (the last step
- * of a flow: 가입하기). All three plates are bright in both themes and take the same navy word; only
- * the drop band follows the theme. The game's pattern lies over the plate's right part (.has-art,
- * its address in --icon); without it one deeper CSS facet does.
+ * of a flow: 가입하기, the editor's 저장). From 2026-12-06 the blue is also every primary of the site
+ * (direction.md 5.2 "In-game family as the primary"). All three plates are bright in both themes;
+ * the word follows the plate (navy on white and blue, brown on yellow), and only the white and
+ * yellow drop band follows the theme. The game's pattern lies over the plate's right part
+ * (.has-art, its address in --icon, at --ig-art); without it one deeper CSS facet does.
  */
 .ig-sub,
 .ig-ok,
@@ -4461,6 +4368,9 @@ a.primary-button:hover {
   --ig-edge: var(--sub-edge);
   --ig-facet: rgb(185 203 224 / 0.45);
   --ig-facet-far: rgb(185 203 224 / 0.25);
+  --ig-ink: var(--sub-ink);
+  --ig-drop: 0 3px 0 var(--sub-drop);
+  --ig-art: 0.6;
   position: relative;
   isolation: isolate;
   display: inline-flex;
@@ -4472,7 +4382,7 @@ a.primary-button:hover {
   padding: 0 2rem;
   border: none;
   background: none;
-  color: var(--sub-ink);
+  color: var(--ig-ink);
   font: inherit;
   font-size: var(--size-md);
   font-weight: 700;
@@ -4482,9 +4392,13 @@ a.primary-button:hover {
   cursor: pointer;
 }
 
+/* The blue drawn like the game's blue button: lighter band across the middle, a navy rim (3.88:1 or
+   more on paper and fog) and a dark foot carry the shape on light ground; in dark the plate alone
+   does (11.21:1 on night). */
 .ig-ok {
-  --ig-plate: #74dbff;
-  --ig-edge: #3aa9dc;
+  --ig-plate: linear-gradient(90deg, #6fddff 0%, #98efff 42%, #98efff 58%, #6fddff 100%);
+  --ig-edge: rgb(10 43 88 / 0.55);
+  --ig-drop: 0 1.5px 0 rgb(11 38 72 / 0.72), 0 2px 3.5px rgb(12 30 47 / 0.48);
   --ig-facet: rgb(58 169 220 / 0.45);
   --ig-facet-far: rgb(58 169 220 / 0.25);
 }
@@ -4494,6 +4408,8 @@ a.primary-button:hover {
   --ig-edge: #e6c100;
   --ig-facet: rgb(230 193 0 / 0.5);
   --ig-facet-far: rgb(230 193 0 / 0.28);
+  --ig-ink: var(--final-ink);
+  --ig-art: 0.75;
 }
 
 :is(.ig-sub, .ig-ok, .ig-final).is-small {
@@ -4501,7 +4417,7 @@ a.primary-button:hover {
 }
 
 :is(.ig-sub, .ig-ok, .ig-final):hover {
-  color: var(--sub-ink);
+  color: var(--ig-ink);
   text-decoration: none;
 }
 
@@ -4519,7 +4435,7 @@ a.primary-button:hover {
   background: var(--ig-plate);
   box-shadow:
     inset 0 0 0 1px var(--ig-edge),
-    0 3px 0 var(--sub-drop);
+    var(--ig-drop);
 }
 
 :is(.ig-sub, .ig-ok, .ig-final)::after {
@@ -4537,7 +4453,7 @@ a.primary-button:hover {
   right: -1px;
   border-radius: 0;
   background: var(--icon) right center / auto 100% no-repeat;
-  opacity: 0.75;
+  opacity: var(--ig-art);
   transform: none;
 }
 
@@ -4556,7 +4472,7 @@ a.primary-button:hover {
 :is(.ig-sub, .ig-ok, .ig-final):focus-visible::before {
   box-shadow:
     inset 0 0 0 1px var(--ig-edge),
-    0 3px 0 var(--sub-drop),
+    var(--ig-drop),
     0 0 0 2px var(--paper),
     0 0 0 4px var(--focus);
 }

@@ -284,6 +284,11 @@ describe('StudentPicker', () => {
     expect(onPick).toHaveBeenCalledExactlyOnceWith(STUDENTS[3]);
   });
 
+  it('closes at the small white 닫기 when nothing is picked (direction.md 5.2)', () => {
+    single();
+    expect(screen.getByRole('button', { name: '닫기' }).className).toBe('ig-sub is-small');
+  });
+
   it('keeps the query and the window in a list picker, and shows the picked ones', () => {
     render(<Many />);
     expect(screen.queryByText('선택한 학생')).toBeNull();
@@ -306,7 +311,7 @@ describe('StudentPicker', () => {
     expect(screen.getByRole('option', { name: '시로코' }).getAttribute('aria-selected')).toBe(
       'false',
     );
-    expect(screen.getByRole('button', { name: '선택 완료' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '선택 완료' }).className).toBe('ig-ok is-small');
   });
 
   it('turns the rest off at the limit', () => {

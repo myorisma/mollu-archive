@@ -167,8 +167,6 @@ function statusOf(page: Page, path: string): Promise<number> {
 // The look of the account screens, as the JAR serves it (docs/design/direction.md). The browser
 // opens them in light here; e2e/theme.spec.ts looks at both themes on the screens of a visitor.
 
-/** --sky-press (direction.md 2.1), as getComputedStyle gives it. */
-const SKY_PRESS = 'rgb(61, 169, 245)';
 /** How the computed style writes `transparent`. */
 const TRANSPARENT = 'rgba(0, 0, 0, 0)';
 
@@ -194,12 +192,9 @@ function plateOf(button: Locator) {
 /** The yellow plate of ig-final (direction.md 5.2). */
 const FINAL_PLATE = 'rgb(253, 234, 75)';
 
-/** The ::before of a primary button: the sky start band, cut at its right end (direction.md 4.4). */
-function startBandOf(button: Locator) {
-  return button.evaluate((element) => {
-    const style = getComputedStyle(element, '::before');
-    return { content: style.content, background: style.backgroundColor, clipPath: style.clipPath };
-  });
+/** The ::before of a primary button: the blue ig-ok plate, its band a gradient (direction.md 5.2). */
+function okPlateOf(button: Locator) {
+  return button.evaluate((element) => getComputedStyle(element, '::before').backgroundImage);
 }
 
 /** What moves on a press (direction.md 4.7). */
@@ -322,24 +317,19 @@ test('the admin signs up while sign-up is closed, renames, logs out and logs in 
     const rename = page.getByRole('button', { name: '바꾸기' });
     await expect(rename).toHaveAttribute('aria-disabled', 'false');
 
-    // Motion only for those who have not asked for less (V15): looked at before the real press, on
-    // the button once it is on, as an off button never moves. The computed values follow the
-    // emulation at once, so the name is changed only once.
+    // The primary is the small blue ig-ok (direction.md 5.2 "In-game family as the primary"): its
+    // plate is the game's band gradient. Pressed, it steps 1px down at once, with no transition, so
+    // there is no motion to ask less of (V15). Looked at before the real press, on the button once
+    // it is on, as an off button never moves.
+    expect(await okPlateOf(rename)).toContain('linear-gradient');
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await pressDown(page, rename);
-    // Pressed, as the darker sky shows, and still in its place.
-    await expect.poll(async () => (await startBandOf(rename)).background).toBe(SKY_PRESS);
-    expect(await motionOf(rename)).toEqual({ transitionDuration: '0s', transform: 'none' });
-    await letGoAway(page, rename);
-
-    await page.emulateMedia({ reducedMotion: 'no-preference' });
-    expect((await motionOf(rename)).transitionDuration).not.toBe('0s');
-    await pressDown(page, rename);
-    // 1px down while pressed, once the 80ms are over.
     await expect
       .poll(async () => (await motionOf(rename)).transform)
       .toBe('matrix(1, 0, 0, 1, 0, 1)');
+    expect((await motionOf(rename)).transitionDuration).toBe('0s');
     await letGoAway(page, rename);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
     // Let go away from it, neither press sent the form: the button is still on.
     await expect(rename).toHaveAttribute('aria-disabled', 'false');
     await expect(page.getByText('닉네임을 바꿨습니다.')).toHaveCount(0);

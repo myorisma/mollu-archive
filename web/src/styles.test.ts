@@ -166,7 +166,8 @@ const PAIRS: { foreground: string; backgrounds: string[]; minimum: number }[] = 
   { foreground: '--error', backgrounds: ['--paper', '--fog', '--error-panel'], minimum: 4.5 },
   // The menu items sit on --band-hover while the pointer is on them.
   { foreground: '--on-band', backgrounds: ['--band', '--band-hover'], minimum: 4.5 },
-  { foreground: '--on-sky', backgrounds: ['--sky', '--sky-hover', '--sky-press'], minimum: 4.5 },
+  // The selected party tab and the timing band (the sky band left the buttons, direction.md 30).
+  { foreground: '--on-sky', backgrounds: ['--sky'], minimum: 4.5 },
   { foreground: '--on-sun', backgrounds: ['--sun'], minimum: 4.5 },
   // The popup button's word on every stop of its plate, and the white secondary's on its own
   // (direction.md 5.2).
@@ -905,5 +906,59 @@ describe('the folds and the season box (direction.md 29.2)', () => {
     );
     // The open list keeps its 56px rows.
     expect(onlyRule('.season-picker .boss-option').get('min-height')).toBe('3.5rem');
+  });
+});
+
+describe('the game button family as the primary (direction.md 5.2, 30)', () => {
+  const FAMILY = '.ig-sub, .ig-ok, .ig-final';
+
+  it('retires the sky primary button and its hover token', () => {
+    expect(RULES.filter((rule) => rule.selector.includes('primary-button'))).toEqual([]);
+    expect(ROOT.has('--sky-hover')).toBe(false);
+    // Still the 넣을 자리 border and the party notice's bar.
+    expect(ROOT.has('--sky-press')).toBe(true);
+  });
+
+  it('draws the blue like the game: a lighter middle band, a navy rim and a dark foot', () => {
+    const ok = onlyRule('.ig-ok');
+    expect(['--ig-plate', '--ig-edge', '--ig-drop'].map((name) => ok.get(name))).toEqual([
+      'linear-gradient(90deg, #6fddff 0%, #98efff 42%, #98efff 58%, #6fddff 100%)',
+      'rgb(10 43 88 / 0.55)',
+      '0 1.5px 0 rgb(11 38 72 / 0.72), 0 2px 3.5px rgb(12 30 47 / 0.48)',
+    ]);
+    expect(onlyRule(`:is(${FAMILY})::before`).get('box-shadow')).toBe(
+      'inset 0 0 0 1px var(--ig-edge), var(--ig-drop)',
+    );
+  });
+
+  it('lays the pattern at .6 on the blue and white, .75 on the yellow', () => {
+    expect(onlyRule(FAMILY).get('--ig-art')).toBe('0.6');
+    expect(onlyRule('.ig-final').get('--ig-art')).toBe('0.75');
+    expect(onlyRule(`:is(${FAMILY}).has-art::after`).get('opacity')).toBe('var(--ig-art)');
+  });
+
+  it('gives the yellow its brown word, hover too, the same in both themes', () => {
+    expect(tokens('light').get('--final-ink')).toBe('#662d16');
+    expect(tokens('dark').get('--final-ink')).toBe('#662d16');
+    expect(onlyRule('.ig-final').get('--ig-ink')).toBe('var(--final-ink)');
+    expect(onlyRule(FAMILY).get('color')).toBe('var(--ig-ink)');
+    expect(onlyRule(`:is(${FAMILY}):hover`).get('color')).toBe('var(--ig-ink)');
+    expect(contrast('#662d16', '#fdea4b')).toBeGreaterThanOrEqual(4.5);
+    for (const stop of ['#6fddff', '#98efff']) {
+      expect(contrast('#2d4664', stop)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('keeps one compact size and one red-word rule for the family', () => {
+    expect(RULES.filter((rule) => rule.selector === `:is(${FAMILY}).is-compact`)).toHaveLength(1);
+    expect(RULES.filter((rule) => rule.selector.includes('.is-danger'))).toHaveLength(1);
+  });
+
+  it('dashes an off button in forced colors', () => {
+    expect(
+      onlyRule(`:is(${FAMILY})[aria-disabled="true"]::before`, [
+        '@media (forced-colors: active)',
+      ]).get('border'),
+    ).toBe('1px dashed graytext');
   });
 });
