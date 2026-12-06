@@ -3,6 +3,7 @@ import { csrfToken, MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from 
 import {
   addPanel,
   createTactic,
+  expectPreviewFacesFill,
   openEditor,
   pickerSearch,
   SMALL_DOCUMENT,
@@ -758,7 +759,7 @@ async function previewRoom(page: Page) {
 
 // The same bar on the board card's party 1 preview, the list's and My tactics', at 45% and 40%: a
 // full party, so the special group's bar, about 10px past its row before the zoom, is the last
-// thing on the plate's right.
+// thing on the plate's right. Each face there fills its card's height too.
 test('the group bar of the board card preview ends on the card edges, inside its plate', async ({
   page,
   context,
@@ -781,6 +782,7 @@ test('the group bar of the board card preview ends on the card edges, inside its
       await page.goto(path);
       await expect(page.locator('.mine-item .mine-party .fcard-card')).toHaveCount(6);
       await expectBarsOnTheEdges(page, '.mine-item .mine-party', `${where} ${width}`);
+      await expectPreviewFacesFill(page, `${where} ${width}`);
       const rooms = await previewRoom(page);
       expect(rooms, `${where} ${width}`).toHaveLength(1);
       for (const room of rooms) {

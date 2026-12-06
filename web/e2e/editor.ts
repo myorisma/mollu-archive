@@ -198,6 +198,28 @@ export async function expectDrawn(image: Locator): Promise<void> {
 }
 
 /**
+ * That every face of the board cards' party 1 preview (.mine-party, drawn at 45% or 40%) fills its
+ * card's height, as on the full-size card: a face is as tall as the box inside the card's rim.
+ * WebKit once shrank the faces a second time under the preview's zoom (they were a share of the
+ * card in container units), which left each one small at the top of its card.
+ */
+export async function expectPreviewFacesFill(page: Page, where: string): Promise<void> {
+  const faces = page.locator('.mine-item .mine-party .fcard-face');
+  await expect(faces.first(), where).toBeVisible();
+  for (const face of await faces.all()) await expectDrawn(face);
+  const shares = await faces.evaluateAll((all) =>
+    all.map((face) => {
+      const card = face.closest('.fcard-card')?.getBoundingClientRect();
+      return card ? face.getBoundingClientRect().height / card.height : 0;
+    }),
+  );
+  expect(shares.length, where).toBeGreaterThan(0);
+  for (const share of shares) {
+    expect(share, `${where}: face height over card height`).toBeGreaterThan(0.8);
+  }
+}
+
+/**
  * Where the drawn text of [element] goes on to a new line, one "before|after" per break: the
  * character before the break, with any space the line end swallowed, then the first character of
  * the new line (direction.md 3.4 "긴 글자 줄바꿈 규칙"). Text only a screen reader says
