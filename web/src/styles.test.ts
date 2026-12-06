@@ -805,6 +805,12 @@ describe('the folds and the season box (direction.md 29.2)', () => {
     expect(
       onlyRule('.filter-detail-toggle[aria-expanded="true"] .filter-detail-chevron').get('rotate'),
     ).toBe('180deg');
+    // In forced colors it is painted in the system's button text, not the author's ink.
+    expect(
+      onlyRule('.filter-detail-chevron', ['@media (forced-colors: active)']).get(
+        'background-color',
+      ),
+    ).toBe('buttontext');
   });
 
   it('makes the closed season box a 44px field the width of its cell, on paper', () => {

@@ -7609,10 +7609,12 @@ li[data-dnd-dragging] > .drag-handle {
   }
 }
 
-/* The button's forced text color paints the chevron. */
+/* In forced colors the chevron keeps no author color: currentColor would still resolve to the
+   unforced ink here, so it is painted in ButtonText like the button's words. */
 @media (forced-colors: active) {
   .filter-detail-chevron {
     forced-color-adjust: none;
+    background-color: ButtonText;
   }
 }
 
