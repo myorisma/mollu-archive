@@ -850,7 +850,8 @@ describe('"버리기"', () => {
     expect(store.row.draft).toEqual(draftTitled('자동 초안'));
     // Read by the discard only after a 409's check, which reads it from the server again: no
     // answer of the store tells a stale flag apart today, so the flag itself is looked at.
-    expect(Reflect.get(autosave, 'serverHasDraft')).toBe(true);
+    // biome-ignore lint/complexity/useLiteralKeys: bracket access type-checks the private name.
+    expect(autosave['serverHasDraft']).toBe(true);
 
     const outcome = await autosave.discard();
     expect(outcome).toMatchObject({ kind: 'discarded', earlierSave: false });
