@@ -5969,7 +5969,17 @@ a.primary-button:hover {
   --lock-chip-overhang: calc(var(--lock-chip-h) / 2 - var(--space-2));
 }
 
+/* Room above the box: the frame (--space-2 out), the chip's upper half, the draft notice's focus
+   ring (2px out, 2px wide) and --space-2 clear between them, 36px. It collapses with the notice's
+   own --space-4 below, so it is the whole gap, not added to it. */
 .editor-lock.is-locked {
+  margin-block-start: calc(
+    var(--space-2) +
+    var(--lock-chip-h) /
+    2 +
+    var(--space-1) +
+    var(--space-2)
+  );
   padding-block-start: var(--lock-chip-overhang);
   border-radius: var(--radius-m);
   outline: 1.5px dashed var(--line-off);

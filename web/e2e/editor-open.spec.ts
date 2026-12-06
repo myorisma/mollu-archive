@@ -515,6 +515,13 @@ test('the chip covers nothing, and locking wraps the boss line no more', async (
   for (const width of [1280, 390, 320]) {
     await page.setViewportSize({ width, height: 844 });
     expect(await covered(), `${width}: nothing under the chip`).toEqual([]);
+    // Above the frame, the chip clears the draft notice's focus ring (2px out, 2px wide) by 8px.
+    const above = await box(notice(page));
+    const resting = await box(chip(page));
+    expect(
+      resting.y - (above.y + above.height + 4),
+      `${width}: room between the notice's focus ring and the chip`,
+    ).toBeGreaterThanOrEqual(7.5);
     locked.set(width, await bossLine());
   }
 
