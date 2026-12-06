@@ -766,3 +766,13 @@ describe('the terrain pictures beside words (direction.md 3.4)', () => {
     }
   });
 });
+
+describe('the copy mark in the palette (direction.md 29.5)', () => {
+  it('stays 18px on the face and, without a face picture, after the name', () => {
+    const mark = onlyRule(
+      '.pal-tile > .skill-symbol.is-copier, .pal-skill > .skill-symbol.is-copier',
+    );
+    expect(mark.get('width')).toBe('18px');
+    expect(mark.get('height')).toBe('18px');
+  });
+});

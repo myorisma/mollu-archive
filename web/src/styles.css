@@ -760,6 +760,12 @@ input {
 .pal-tile > .skill-symbol.is-copier {
   top: calc(100% - 14px);
   left: calc(100% - 14px);
+}
+
+/* In the palette the mark is 18px, on the face or, when the student has no face picture, after
+   the name. */
+.pal-tile > .skill-symbol.is-copier,
+.pal-skill > .skill-symbol.is-copier {
   width: 18px;
   height: 18px;
   border-radius: 4.5px;
