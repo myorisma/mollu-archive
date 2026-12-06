@@ -374,7 +374,9 @@ export function Editor({
   }, [focusKey]);
 
   const dirty = !sameContent(saved, edited);
-  const clean = !dirty;
+  // Nothing to save (direction.md 29.1), unless the draft line asks for 저장 to check the server
+  // again ("저장을 누르면 다시 확인합니다"): then 저장 stays on even with the saved content.
+  const clean = !dirty && draft.draft.kind !== 'unmatched';
   const saveHintId = useId();
   const saveLook = useGameButton('final', { small: true, className: 'editor-save' });
   const hasUniqueItem = useMemo(() => {
@@ -503,7 +505,7 @@ export function Editor({
       return;
     }
     // Nothing to save: 저장 is off and a press does nothing (direction.md 29.1).
-    if (saving || draft.discarding || !dirty) return;
+    if (saving || draft.discarding || clean) return;
     autosave.changed(edited);
     setResult(null);
     const outcome = await autosave.save();

@@ -1596,6 +1596,32 @@ describe('EditorPage with the automatic draft', () => {
     expect(document.activeElement).toBe(title);
   });
 
+  // direction.md 29.1: 저장 is off with nothing to save, but not while the line asks for it.
+  it('keeps 저장 on while the line says to press it, even with the saved content back', async () => {
+    const store = serveStore();
+    await openEditor();
+    const original = titleBox().value;
+    holdClock();
+    store.troubles.push('lost');
+    typeTitle('잃은 초안');
+    await wait(2_000);
+    typeTitle('다음');
+    store.readTroubles.push('offline');
+    await wait(10_000);
+    expect(screen.getByText(/저장을 누르면 다시 확인합니다/)).toBeTruthy();
+
+    typeTitle(original);
+    expect(screen.queryByText('저장하지 않은 편집 내용이 있습니다')).toBeNull();
+    expect(isOff(saveButton())).toBe(false);
+    expect(saveButton().getAttribute('aria-describedby')).toBeNull();
+
+    const reads = store.sent.filter((each) => each.method === 'GET').length;
+    fireEvent.click(saveButton());
+    await wait(0);
+    expect(store.sent.filter((each) => each.method === 'GET').length).toBeGreaterThan(reads);
+    expect(screen.queryByText(/저장을 누르면 다시 확인합니다/)).toBeNull();
+  });
+
   it('keeps the delete window and says to press again when another write is in the way', async () => {
     const store = serveStore();
     await openEditor();
