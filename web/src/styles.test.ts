@@ -361,6 +361,8 @@ describe('the type', () => {
       '.site-nav-label: var(--size-2xs)',
       '.rail-button: var(--size-2xs)',
       '.growth-error: var(--size-2xs)',
+      // The chip on the locked editor's frame (direction.md 5.8 "Locked editor").
+      '.lock-chip: var(--size-2xs)',
       '.palette-note: var(--size-2xs)',
       // The list's notes under its rows, the grade box in a pill and a phone's picked conditions
       // (direction.md 5.9).
@@ -450,8 +452,10 @@ describe('the student faces', () => {
 
   it('are never drawn in gray', () => {
     // Only the board card's like heart is grayed, when the viewer did not like the tactic
-    // (direction.md 5.9 "Liked and not liked"); nothing else, and no face.
+    // (direction.md 5.9 "Liked and not liked"), and the locked editor's 퍼펙트 적용 switch, which
+    // holds no face (5.8 "Locked editor"); nothing else, and no face.
     expect(declarationsNamed('filter', (value) => value.includes('grayscale'))).toEqual([
+      '.editor-lock.is-locked .growth-switch: grayscale(1)',
       '.mine-likes:not(.is-liked) .like-heart: grayscale(1) brightness(0.8)',
     ]);
   });

@@ -419,3 +419,294 @@ for (const theme of ['light', 'dark'] as const) {
     }
   });
 }
+
+// The locked look, variant E (direction.md 5.8 "Locked editor", 2026-12-06): the controls inside
+// the frame look off while the content keeps full ink, a chip on the frame stays under the bar,
+// and the 택틱 정보 summary and the chip's button stay live.
+const chip = (page: Page) => page.locator('.lock-chip');
+const box = async (locator: ReturnType<Page['locator']>) => {
+  const found = await locator.boundingBox();
+  expect(found).not.toBeNull();
+  return found as NonNullable<typeof found>;
+};
+
+/** Scrolls the party area to the top of the window, as an author reading the saved 편성 does. */
+async function scrollToParties(page: Page) {
+  await page.evaluate(() => {
+    const area = document.querySelector('.party-area');
+    if (area) window.scrollTo(0, area.getBoundingClientRect().top + window.scrollY - 40);
+  });
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(200);
+}
+
+test('the chip sits on the frame, stays under the bar at 1280 and at the top at 390', async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openOnOffer(page, context);
+  await expect(chip(page)).toHaveText('저장된 내용 · 읽기 전용 · 선택하러 가기');
+
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    // Unscrolled: the chip's middle is on the frame's top edge (the outline, --space-2 out).
+    const lock = await box(page.locator('.editor-lock'));
+    const resting = await box(chip(page));
+    expect(
+      Math.abs(resting.y + resting.height / 2 - (lock.y - 8)),
+      `${width}: on the frame`,
+    ).toBeLessThanOrEqual(1);
+    expect(resting.x + resting.width, `${width}: on the right`).toBeLessThanOrEqual(
+      lock.x + lock.width,
+    );
+
+    // Scrolled: under the sticky bar at 1280 (73px), at the top plus --space-2 at 390.
+    await scrollToParties(page);
+    const bar = await box(page.locator('.editor-bar'));
+    const stuck = await box(chip(page));
+    const top = width === 1280 ? bar.y + bar.height : 8;
+    if (width === 1280) expect(bar.y + bar.height).toBe(73);
+    expect(Math.abs(stuck.y - top), `${width}: the chip's top when scrolled`).toBeLessThanOrEqual(
+      0.5,
+    );
+    await expect(chip(page)).toBeInViewport();
+  }
+});
+
+test('the chip covers nothing, and locking wraps the boss line no more', async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openOnOffer(page, context);
+  /** What the chip overlaps among the locked area's content, unscrolled. */
+  const covered = () =>
+    page.evaluate(() => {
+      window.scrollTo(0, 0);
+      const tag = document.querySelector('.lock-chip')?.getBoundingClientRect();
+      const lock = document.querySelector('.editor-lock');
+      if (!tag || !lock) return ['missing'];
+      return [...lock.querySelectorAll('*')]
+        .filter((each) => each.closest('.lock-tag') === null)
+        .filter(
+          (each) =>
+            each.children.length === 0 || each.matches('button, input, select, textarea, img'),
+        )
+        .map((each) => ({
+          what: `${each.tagName.toLowerCase()}.${each.className} ${each.textContent ?? ''}`.trim(),
+          rect: each.getBoundingClientRect(),
+        }))
+        .filter(
+          ({ rect }) =>
+            rect.width > 0 &&
+            rect.height > 0 &&
+            rect.bottom > tag.top + 0.5 &&
+            rect.top < tag.bottom - 0.5 &&
+            rect.right > tag.left + 0.5 &&
+            rect.left < tag.right - 0.5,
+        )
+        .map(({ what }) => what);
+    });
+  const bossLine = () =>
+    page.locator('.boss-line').evaluate((line) => line.getBoundingClientRect().height);
+
+  const locked = new Map<number, number>();
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await covered(), `${width}: nothing under the chip`).toEqual([]);
+    // Above the frame, the chip clears the draft notice's focus ring (2px out, 2px wide) by 8px.
+    const above = await box(notice(page));
+    const resting = await box(chip(page));
+    expect(
+      resting.y - (above.y + above.height + 4),
+      `${width}: room between the notice's focus ring and the chip`,
+    ).toBeGreaterThanOrEqual(7.5);
+    locked.set(width, await bossLine());
+  }
+
+  // The same widths unlocked: the boss line is no taller locked than unlocked.
+  await noticeButton(page, '이어서 편집').click();
+  await expect(chip(page)).toHaveCount(0);
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(locked.get(width), `${width}: the boss line's height locked`).toBeLessThanOrEqual(
+      (await bossLine()) + 0.5,
+    );
+  }
+});
+
+test('the 택틱 정보 summary opens and closes while locked; only its fields are inert', async ({
+  page,
+  context,
+}) => {
+  await openOnOffer(page, context);
+  const summary = page.locator('.cover > summary');
+  const description = page.getByLabel('설명', { exact: true });
+  await expect(description).toBeHidden();
+  await summary.click();
+  await expect(description).toBeVisible();
+  await expect(notice(page).locator('.draft-hint')).toHaveText('');
+  // The fields still take nothing: a press falls through to the lock.
+  await description.click({ force: true });
+  await expect(notice(page)).toBeFocused();
+  await expect(notice(page).locator('.draft-hint')).toHaveText(HINT);
+  await summary.click();
+  await expect(description).toBeHidden();
+});
+
+test('the locked controls look off, the content keeps its ink, and only the live parts point', async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openOnOffer(page, context);
+  const style = (locator: ReturnType<Page['locator']>) =>
+    locator.evaluate((element) => {
+      const css = getComputedStyle(element);
+      return {
+        borderStyle: css.borderTopStyle,
+        color: css.color,
+        opacity: css.opacity,
+        cursor: css.cursor,
+      };
+    });
+  const muted = await page.evaluate(() => {
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--ink-muted)';
+    document.body.append(probe);
+    const color = getComputedStyle(probe).color;
+    probe.remove();
+    return color;
+  });
+  for (const control of [
+    page.getByRole('button', { name: '보스 조건 바꾸기' }),
+    page.locator('.skill-toggle'),
+    page.locator('.party-remove'),
+    page.locator('.growth-fold').first(),
+  ]) {
+    expect(await style(control)).toMatchObject({ borderStyle: 'dashed', color: muted });
+  }
+  expect((await style(page.locator('.party-name-input').first())).borderStyle).toBe('dashed');
+  // The content: the 편성 cards stay as they are.
+  expect((await style(page.locator('.fcards li').first())).opacity).toBe('1');
+
+  // What the pointer meets: not-allowed on the locked content, the hand on the two live controls.
+  const cursorAt = async (locator: ReturnType<Page['locator']>) => {
+    const at = await box(locator);
+    await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+    return page.evaluate(
+      ({ x, y }) => {
+        const hit = document.elementFromPoint(x, y);
+        return hit ? getComputedStyle(hit).cursor : null;
+      },
+      { x: at.x + at.width / 2, y: at.y + at.height / 2 },
+    );
+  };
+  expect(await cursorAt(page.locator('.fcards li').first())).toBe('not-allowed');
+  expect(await cursorAt(page.getByRole('button', { name: '보스 조건 바꾸기' }))).toBe(
+    'not-allowed',
+  );
+  expect(await cursorAt(page.locator('.cover > summary'))).toBe('pointer');
+  expect(await cursorAt(page.getByRole('button', { name: '선택하러 가기' }))).toBe('pointer');
+  // No hover on the locked content.
+  await page.mouse.move(0, 0);
+  const remove = page.locator('.party-remove');
+  await remove.hover({ force: true });
+  expect(await remove.evaluate((element) => element.matches(':hover'))).toBe(false);
+
+  // The chip's button does a press while locked.
+  await page.getByRole('tab').first().focus();
+  await page.getByRole('button', { name: '선택하러 가기' }).click();
+  await expect(notice(page)).toBeFocused();
+  await expect(notice(page).locator('.draft-hint')).toHaveText(HINT);
+
+  // Gone once the author chose.
+  await noticeButton(page, '이어서 편집').click();
+  await expect(chip(page)).toHaveCount(0);
+  expect((await style(page.locator('.party-remove'))).borderStyle).not.toBe('dashed');
+});
+
+test('in forced colors the frame, the dashed controls and the chip stay', async ({
+  page,
+  context,
+}, testInfo) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  test.skip(
+    !(await page.evaluate(() => matchMedia('(forced-colors: active)').matches)),
+    `${testInfo.project.name} cannot emulate forced colors`,
+  );
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openOnOffer(page, context);
+  const grayText = await page.evaluate(() => {
+    const probe = document.createElement('span');
+    probe.style.color = 'GrayText';
+    document.body.append(probe);
+    const color = getComputedStyle(probe).color;
+    probe.remove();
+    return color;
+  });
+  await expect(chip(page)).toBeVisible();
+  const look = await page.evaluate(() => {
+    const css = (selector: string) => {
+      const element = document.querySelector(selector);
+      if (!element) return null;
+      const style = getComputedStyle(element);
+      return {
+        style: style.borderTopStyle,
+        width: style.borderTopWidth,
+        border: style.borderTopColor,
+        color: style.color,
+        outline: style.outlineStyle,
+      };
+    };
+    return {
+      lock: css('.editor-lock'),
+      chip: css('.lock-chip'),
+      control: css('.party-remove'),
+    };
+  });
+  expect(look.lock?.outline).toBe('dashed');
+  expect(look.chip).toMatchObject({ style: 'dashed', border: grayText });
+  expect(look.chip?.width).not.toBe('0px');
+  expect(look.control).toMatchObject({ style: 'dashed', border: grayText, color: grayText });
+});
+
+// The locked look's screens for the review by eye (MOLLU_SCREENSHOTS=1): 1280 and 390, light and
+// dark, unscrolled and scrolled, and one in forced colors.
+test('the locked look screens', async ({ page, context }, testInfo) => {
+  test.skip(!SHOTS, 'screens only on request');
+  test.setTimeout(3 * 60_000);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openOnOffer(page, context);
+  const take = async (name: string) => {
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      await Promise.all(
+        [...document.images].map((image) =>
+          image.complete ? null : new Promise((done) => image.addEventListener('load', done)),
+        ),
+      );
+    });
+    await page.screenshot({
+      path: testInfo.outputPath(`${testInfo.project.name}-locked-${name}.png`),
+      animations: 'disabled',
+    });
+  };
+  for (const theme of ['light', 'dark'] as const) {
+    await page.evaluate((dark) => {
+      if (dark) document.documentElement.setAttribute('data-theme', 'dark');
+    }, theme === 'dark');
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 800 });
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await take(`${theme}-${width}`);
+      await scrollToParties(page);
+      await take(`${theme}-${width}-scrolled`);
+    }
+  }
+  await page.emulateMedia({ forcedColors: 'active' });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await take('forced-1280');
+});

@@ -27,7 +27,7 @@ export function CoverPanel({
   seasonCleared: boolean;
   onSeasonCleared: (cleared: boolean) => void;
 }) {
-  const { content, edit, errors } = useEditor();
+  const { content, edit, errors, locked } = useEditor();
   const ids = {
     description: useId(),
     video: useId(),
@@ -54,7 +54,8 @@ export function CoverPanel({
         택틱 정보{' '}
         <span className="summary-hint">설명, 시즌 태그, 참고 영상, 점수, 클리어 타임</span>
       </summary>
-      <div className="cover-grid">
+      {/* Locked: the summary still opens and closes; only the fields are inert. */}
+      <div className="cover-grid" inert={locked || undefined}>
         <div className="field wide">
           <label htmlFor={ids.description}>설명</label>
           <textarea

@@ -1279,6 +1279,51 @@ describe('EditorPage with the automatic draft', () => {
     expect(lines()).toEqual([]);
   });
 
+  // direction.md 5.8 "Locked editor", variant E (2026-12-06).
+  it('puts a chip on the lock whose button does the press while locked, only while locked', async () => {
+    serveStore(DRAFTED);
+    await openEditor();
+    const chip = document.querySelector('.editor-lock.is-locked > .lock-tag .lock-chip');
+    expect(chip?.textContent).toBe('저장된 내용 · 읽기 전용 · 선택하러 가기');
+    const go = screen.getByRole('button', { name: '선택하러 가기' });
+    expect(go.closest('[inert]')).toBeNull();
+
+    (document.activeElement as HTMLElement | null)?.blur();
+    expect(notice()?.querySelector('.draft-hint')?.textContent).toBe('');
+    fireEvent.click(go);
+    expect(document.activeElement).toBe(notice());
+    expect(notice()?.querySelector('.draft-hint')?.textContent).toBe(HINT);
+
+    await press('이어서 편집');
+    expect(document.querySelector('.lock-tag')).toBeNull();
+    expect(screen.queryByRole('button', { name: '선택하러 가기' })).toBeNull();
+  });
+
+  it('lets 택틱 정보 open and close while locked, with only its fields inert', async () => {
+    serveStore(DRAFTED);
+    await openEditor();
+    const cover = document.querySelector<HTMLDetailsElement>('details.cover');
+    const summary = cover?.querySelector('summary');
+    expect(summary?.closest('[inert]')).toBeNull();
+    expect(cover?.querySelector('.cover-grid')?.hasAttribute('inert')).toBe(true);
+    expect(screen.getByLabelText('설명').closest('[inert]')).not.toBeNull();
+
+    (document.activeElement as HTMLElement | null)?.blur();
+    expect(cover?.open).toBe(false);
+    fireEvent.click(summary as HTMLElement);
+    await flush();
+    expect(cover?.open).toBe(true);
+    // Not a press on the lock: no hint, and the focus stays.
+    expect(notice()?.querySelector('.draft-hint')?.textContent).toBe('');
+    expect(document.activeElement).not.toBe(notice());
+    fireEvent.click(summary as HTMLElement);
+    await flush();
+    expect(cover?.open).toBe(false);
+
+    await press('이어서 편집');
+    expect(document.querySelector('.cover-grid')?.hasAttribute('inert')).toBe(false);
+  });
+
   it('continues the draft with "이어서 편집", sends nothing, then drafts the first edit', async () => {
     const store = serveStore(DRAFTED);
     await openEditor();
