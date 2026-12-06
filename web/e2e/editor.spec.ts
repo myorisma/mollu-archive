@@ -277,12 +277,12 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
     `기본 스킬 ${NAMED}`,
   );
 
-  // Deleted: gone from the list and from its address.
-  await openEditor(page, publicId);
+  // Deleted from the end of the read screen (direction.md 29.7): gone from the list and from its
+  // address.
   await page.getByRole('button', { name: '이 택틱 삭제' }).click();
   await page
-    .getByRole('dialog', { name: '택틱 삭제' })
-    .getByRole('button', { name: '삭제' })
+    .getByRole('dialog', { name: '택틱을 삭제할까요?' })
+    .getByRole('button', { name: '삭제', exact: true })
     .click();
   await expect(page).toHaveURL('/me/tactics');
   await expect(page.getByText('택틱을 삭제했습니다.')).toBeVisible();
@@ -361,8 +361,8 @@ async function expectSeen(target: Locator): Promise<void> {
     .toBe(true);
 }
 
-// Test 14: two tabs of one tactic. The second save is refused, nothing is written over, a delete
-// is refused too and takes the person to the panel, and "다시 불러오기" brings the other save.
+// Test 14: two tabs of one tactic. The second save is refused, nothing is written over, and
+// "다시 불러오기" brings the other save.
 test('the later of two tabs meets the conflict and reads again', async ({ page, context }) => {
   await signUp(page, MEMBER_SUBJECT, '작성자');
   const publicId = await createTactic(context, page);
@@ -379,28 +379,8 @@ test('the later of two tabs meets the conflict and reads again', async ({ page, 
   await expect(panel.getByText('다른 곳에서 먼저 저장했습니다.')).toBeVisible();
   expect((await storedTactic(publicId)).title).toBe('먼저 저장한 탭');
 
-  // The delete is at the bottom, far from the panel: it is not sent, and the focus goes to the
-  // panel's "다시 불러오기", which scrolls it into sight. With the panel open, then after
-  // "내 편집 내용 남기기".
   const reload = panel.getByRole('button', { name: '다시 불러오기' });
-  for (const keepFirst of [false, true]) {
-    if (keepFirst) {
-      await panel.getByRole('button', { name: '내 편집 내용 남기기' }).click();
-      await expect(panel).toHaveCount(0);
-    }
-    const remove = page.getByRole('button', { name: '이 택틱 삭제' });
-    await remove.scrollIntoViewIfNeeded();
-    await expect(page.getByRole('heading', { level: 2, name: '택틱 삭제' })).toBeInViewport();
-    await remove.click();
-    await page
-      .getByRole('dialog', { name: '택틱 삭제' })
-      .getByRole('button', { name: '삭제' })
-      .click();
-    await expect(reload).toBeFocused();
-    await expectSeen(reload);
-    await expect(panel.getByText(/먼저 저장해서 삭제하지 않았습니다/)).toBeVisible();
-  }
-  expect((await storedTactic(publicId)).title, 'not deleted').toBe('먼저 저장한 탭');
+  await reload.focus();
   await expect(titleBox(page)).toHaveValue('늦게 저장하는 탭');
 
   // Enter on the focused button: it asks, then reads the other tab's save.
@@ -485,8 +465,8 @@ test('the window title, the fold and the preview line up', async ({ page, contex
   await openEditor(page, publicId);
 
   // A window's title starts at the window's padding (24px and the 1px edge): no h2 margin.
-  await page.getByRole('button', { name: '이 택틱 삭제' }).click();
-  const dialog = page.getByRole('dialog', { name: '택틱 삭제' });
+  await page.getByRole('button', { name: '파티 삭제' }).first().click();
+  const dialog = page.getByRole('dialog', { name: '파티 삭제' });
   const title = dialog.getByRole('heading', { level: 2 });
   expect((await boxOf(title)).y - (await boxOf(dialog)).y).toBeCloseTo(25, 0);
   await dialog.getByRole('button', { name: '취소' }).click();

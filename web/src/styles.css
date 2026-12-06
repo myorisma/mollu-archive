@@ -847,11 +847,11 @@ input {
 }
 
 /*
- * Tactics (direction.md 4.2, 4.4, 5.5, 5.7; plan step 7, section 4.3): the party tabs, the "이름
- * 보기" button, the party's chips, the cards with their timing bands and blocks, the dividers.
+ * Tactics (direction.md 4.2, 4.4, 5.5, 5.7; plan step 7, section 4.3): the party tabs, the party's
+ * chips, the cards with their timing bands and blocks, the dividers.
  */
 
-/* The tabs and the name button on one row over a 1px --line; both wrap on a narrow screen. */
+/* The tabs on one row over a 1px --line; they wrap on a narrow screen. */
 .party-bar {
   display: flex;
   flex-wrap: wrap;
@@ -916,56 +916,6 @@ input {
   border-radius: var(--radius-s) 0 0 0;
   background: var(--sky);
   clip-path: polygon(0 0, 100% 0, calc(100% - 0.6875rem) 100%, 0 100%);
-}
-
-/* "이름 보기": a 40px round rect like a view chip in a 44px button (direction.md 4.2). Pressed, the
-   names show: --mist under it and a check mark before the words, so not by color alone. */
-.name-toggle {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.75rem;
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--ink);
-  cursor: pointer;
-}
-
-.name-toggle-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  box-sizing: border-box;
-  min-height: 2.5rem;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-m);
-  background: var(--paper);
-  font-size: var(--size-xs);
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: var(--tracking-text);
-}
-
-.name-toggle:hover .name-toggle-pill {
-  background: var(--fog);
-}
-
-.name-toggle[aria-pressed="true"] .name-toggle-pill {
-  padding-inline-start: var(--space-2);
-  background: var(--mist);
-}
-
-.name-toggle[aria-pressed="true"] .name-toggle-pill::before {
-  content: "";
-  flex: none;
-  width: 1rem;
-  height: 1rem;
-  background-color: currentColor;
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M4.5 10.5l3.5 3.5 7.5-8' fill='none' stroke='black' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  mask-position: center;
-  mask-repeat: no-repeat;
-  mask-size: contain;
 }
 
 /* A party: its formation cards, the selected skill row and start health, 16px under the tabs. */
@@ -2393,17 +2343,17 @@ input {
 }
 
 /*
- * "이름 보기" off (data-names="hidden" on the view, the first state, direction.md 4.2): the faces
+ * No names by the faces (direction.md 29.7: "이름 보기" was removed, names never show): the faces
  * are left, each with its name bubble. A name standing for a missing face (.is-fallback) stays. In
  * a block or a target the name is drawn for the eye only and goes; in a chip it is the chip's text,
  * so it leaves the eye but not the screen reader, and the chip closes round its 32px face into a
  * 40px one.
  */
-.tactic-view[data-names="hidden"] .student-figure .student-name:not(.is-fallback) {
+.tactic-view .student-figure .student-name:not(.is-fallback) {
   display: none;
 }
 
-.tactic-view[data-names="hidden"] .student-chip .student-name:not(.is-fallback) {
+.tactic-view .student-chip .student-name:not(.is-fallback) {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -2412,24 +2362,20 @@ input {
   white-space: nowrap;
 }
 
-.tactic-view[data-names="hidden"] .student-chip:has(.face-tile) {
+.tactic-view .student-chip:has(.face-tile) {
   padding-inline: 3px;
 }
 
-.tactic-view[data-names="hidden"] .student-chip:has(.face-tile) > .face-tile {
+.tactic-view .student-chip:has(.face-tile) > .face-tile {
   margin-inline-start: 0;
 }
 
-.tactic-view[data-names="hidden"] .student-chip:has(.face-tile) .student-chip-badge {
+.tactic-view .student-chip:has(.face-tile) .student-chip-badge {
   margin-inline-end: 9px;
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .timing-band::before {
-    transition: background-color 120ms;
-  }
-
-  .name-toggle-pill {
     transition: background-color 120ms;
   }
 }
@@ -2445,7 +2391,6 @@ input {
   .target-chevron,
   .block-list > li + li::before,
   .block-list > li.has-arrow::before,
-  .name-toggle[aria-pressed="true"] .name-toggle-pill::before,
   .skill-symbol::before,
   .player-hand {
     forced-color-adjust: none;
@@ -3754,8 +3699,36 @@ a.primary-button:hover {
   border-top: 1px solid var(--line);
 }
 
-.dialog.withdraw-dialog {
+.dialog.withdraw-dialog,
+.dialog.delete-dialog {
   width: min(32rem, calc(100vw - 2rem));
+}
+
+/* The read screen's "택틱 삭제" (direction.md 29.7): the very end, author only, the shape of 탈퇴. */
+.read-delete {
+  margin-top: var(--space-8);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--line);
+}
+
+.read-delete h2 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--size-md);
+}
+
+.read-delete :where(p) {
+  margin: 0 0 var(--space-3);
+}
+
+.read-delete .read-delete-failure {
+  color: var(--error);
+  font-weight: 700;
+}
+
+/* The tactic's title in the delete confirm: which one, since the read screen is reached from lists. */
+.delete-dialog-title {
+  font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
 .dialog-error {
@@ -3890,7 +3863,7 @@ a.primary-button:hover {
 }
 
 /* The button row under the description, before the party tabs; it wraps (5.10c "Button row").
-   The author's 편집 comes first; the utilities go to the right end. */
+   Quiet utilities only, from the left: the author's 편집 is on the head's strip (29.7, head C). */
 .read-actions {
   margin: var(--space-4) 0 var(--space-2);
 }
@@ -3900,42 +3873,6 @@ a.primary-button:hover {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-}
-
-/* "복제해서 쓰기", quiet for everyone (user words "복제해서쓰기 그렇게 강조안해도되고"); off for a
-   hidden tactic. */
-.quiet-button {
-  display: inline-flex;
-  align-items: center;
-  box-sizing: border-box;
-  min-height: 2.75rem;
-  padding: 0 1rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-s);
-  background: var(--paper);
-  color: var(--ink);
-  font: inherit;
-  font-size: var(--size-sm);
-  font-weight: 700;
-  line-height: 1.2;
-  cursor: pointer;
-}
-
-.quiet-button:hover {
-  background: var(--fog);
-}
-
-.quiet-button[aria-disabled="true"] {
-  border-style: dashed;
-  border-color: var(--line-off);
-  background: var(--paper);
-  color: var(--ink-muted);
-  cursor: not-allowed;
-}
-
-.quiet-button:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
 }
 
 /* A failure right under the row: the inline error's rose Bold, no panel (direction.md 5.4). */
@@ -7119,17 +7056,6 @@ li[data-dnd-dragging] > .drag-handle {
   }
 }
 
-.editor-danger {
-  margin-top: var(--space-8);
-  padding-top: var(--space-5);
-  border-top: 2px dotted var(--line);
-}
-
-.editor-danger h2 {
-  margin: 0 0 var(--space-2);
-  font-size: var(--size-md);
-}
-
 /* The locked editor's controls (direction.md 5.8 "Locked editor", variant E): after the rules
    they override. */
 .editor-lock.is-locked :is(.tool-button, .growth-fold, .skill-toggle) {
@@ -9698,6 +9624,15 @@ li[data-dnd-dragging] > .drag-handle {
   .read-play {
     margin-inline-start: 0;
   }
+
+  /* The like and the video side by side, 편집 at the right end. */
+  .read-strip-end {
+    display: contents;
+  }
+
+  .read-strip-end .ig-sub {
+    margin-inline-start: auto;
+  }
 }
 
 @media (forced-colors: active) {
@@ -9710,18 +9645,26 @@ li[data-dnd-dragging] > .drag-handle {
   }
 }
 
-/* The author's 편집 at the row's start (5.10c). */
-.read-actions-row .ig-sub {
+/* The author's 편집 at the strip's right end (29.7, head C), after "▶ 참고 영상" when there is one. */
+.read-strip-end {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
+.read-strip-end .read-play {
+  margin-inline-start: 0;
+}
+
+.read-strip .ig-sub {
   min-width: 6.5rem;
 }
 
-/* "공유" and "팝업 창으로 보기": quiet utilities at the right end, no plate until hovered. */
+/* "공유 설정", "복제해서 쓰기" and "팝업 창으로 보기": quiet utilities from the left, no plate until
+   hovered. */
 .read-utilities {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
   gap: var(--space-1);
-  margin-inline-start: auto;
 }
 
 .read-utilities :is(.tool-button, .popup-button) {
@@ -9739,6 +9682,15 @@ li[data-dnd-dragging] > .drag-handle {
   background: var(--fog);
 }
 
+/* A hidden tactic's 복제해서 쓰기 keeps the off look of a tool button (dashed --line-off). */
+.read-utilities .tool-button[aria-disabled="true"],
+.read-utilities .tool-button[aria-disabled="true"]:hover {
+  border-style: dashed;
+  border-color: var(--line-off);
+  background: none;
+  color: var(--ink-muted);
+}
+
 .read-utilities .popup-button::before {
   content: none;
 }
@@ -9753,14 +9705,8 @@ li[data-dnd-dragging] > .drag-handle {
   height: 1.125rem;
 }
 
-/* Below 40rem the utilities follow the row; below 30rem the popup goes (a phone only opens a new
-   tab), so no button falls alone onto a second line. */
-@media (width < 40rem) {
-  .read-utilities {
-    margin-inline-start: 0;
-  }
-}
-
+/* Below 30rem the popup goes (a phone only opens a new tab), so no button falls alone onto a second
+   line. */
 @media (width < 30rem) {
   .read-utilities .popup-button {
     display: none;

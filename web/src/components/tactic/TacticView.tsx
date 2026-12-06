@@ -1,10 +1,7 @@
-import { useState } from 'react';
 import type { TacticDocument } from '../../api';
-import { storedNamesShown, storeNamesShown } from '../../nameVisibility';
 import { partyName } from '../../tactic/format';
 import type { TacticNames } from '../../tactic/names';
 import { NumText } from '../NumText';
-import { NameToggle } from './NameToggle';
 import { PartyLineup } from './PartyLineup';
 import { PartyTabs, partyPanelId, partyTabId } from './PartyTabs';
 import { StepList } from './StepList';
@@ -27,11 +24,13 @@ export function pressCard(pressed: PressedCards, party: number, stepId: string):
 const HEADING_ID = 'party-heading';
 
 /**
- * A tactic's parties and cards (direction.md 5.5, 5.7): the party tabs with "이름 보기" at the
- * row's end, and each party's panel with its members and cards. It knows nothing of addresses or
- * responses: the read screen gives it the document and the names, and so will the editor's
- * preview (step 9) and the popup (step 11). The chosen party and the pressed cards are the
- * caller's state (plan step 7, section 5.3: never in the address).
+ * A tactic's parties and cards (direction.md 5.5, 5.7): the party tabs, and each party's panel with
+ * its members and cards. The faces in the cards, the party chips and the start skills never show
+ * their names (29.7, "이름 보기" removed): a face names itself in its bubble and in hidden text; the
+ * formation cards keep their names. It knows nothing of addresses or responses: the read screen
+ * gives it the document and the names, and so will the editor's preview (step 9) and the popup
+ * (step 11). The chosen party and the pressed cards are the caller's state (plan step 7, section
+ * 5.3: never in the address).
  */
 export function TacticView({
   document,
@@ -51,20 +50,10 @@ export function TacticView({
   /** The tactic's clear time, one for the whole tactic: its closing line when set. */
   clearTime?: string | null;
 }) {
-  const [namesShown, setNamesShown] = useState(storedNamesShown);
   const { parties } = document;
 
-  function changeNames(shown: boolean) {
-    setNamesShown(shown);
-    storeNamesShown(shown);
-  }
-
   return (
-    <section
-      className="tactic-view"
-      aria-labelledby={HEADING_ID}
-      data-names={namesShown ? undefined : 'hidden'}
-    >
+    <section className="tactic-view" aria-labelledby={HEADING_ID}>
       <h2 id={HEADING_ID} className="visually-hidden">
         파티
       </h2>
@@ -79,7 +68,6 @@ export function TacticView({
               onSelect={onPartyChange}
               labelledBy={HEADING_ID}
             />
-            <NameToggle shown={namesShown} onChange={changeNames} />
           </div>
           {parties.map((each, index) => {
             const hasCard = each.steps.some((step) => step.kind === 'card');

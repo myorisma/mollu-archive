@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { useAccount } from '../account';
 import {
   ApiError,
@@ -13,7 +13,6 @@ import {
 import { Editor, type EditorData, type EditorGone } from '../components/editor/Editor';
 import { VisitorGuide } from '../components/Guards';
 import { errorMessage } from '../errorMessages';
-import type { MyTacticsState } from './MyTacticsPage';
 import type { NewTacticState } from './NewTacticPage';
 
 const SITE = '몰루 아카이브';
@@ -118,13 +117,6 @@ function MemberEditor({ publicId }: { publicId: string }) {
         </>
       );
     case 'gone':
-      // Deleted: on to my tactics, which says so. In place of the editor's history entry, so back
-      // does not open the editor of a tactic that is gone. The move is made here, after the editor
-      // and its leave guard have gone, so edits not saved do not ask to stay (plan 4.7).
-      if (state.why === 'deleted') {
-        const handOver: MyTacticsState = { deleted: true };
-        return <Navigate to="/me/tactics" replace state={handOver} />;
-      }
       return <Gone publicId={publicId} why={state.why} />;
     case 'loaded':
       return (
@@ -138,7 +130,7 @@ function MemberEditor({ publicId }: { publicId: string }) {
 }
 
 /** The screens after the editor: not the author's (403 `notAuthor`), or not there. */
-function Gone({ publicId, why }: { publicId: string; why: Exclude<EditorGone, 'deleted'> }) {
+function Gone({ publicId, why }: { publicId: string; why: EditorGone }) {
   if (why === 'notAuthor') {
     return (
       <>

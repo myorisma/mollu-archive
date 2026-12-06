@@ -43,13 +43,6 @@ function serveExample(
   return editServer(routes, editResponse(document));
 }
 
-/** The delete's answer, and the list the editor then goes to. */
-const DELETED = {
-  'DELETE /api/v1/tactics/T1': () => new Response(null, { status: 204 }),
-  'GET /api/v1/me/tactics?page=1': () =>
-    Response.json({ items: [], page: 1, totalPages: 0, totalCount: 0 }),
-};
-
 function rejection(status: number, body: Record<string, unknown>): Response {
   return new Response(JSON.stringify({ status, detail: 'A fixed English text.', ...body }), {
     status,
@@ -678,106 +671,11 @@ describe('EditorPage', () => {
     expect(screen.getByText('저장하지 않은 편집 내용이 있습니다')).toBeTruthy();
   });
 
-  it('asks before it deletes', async () => {
-    const server = serveExample(DELETED);
+  it('has no delete: it is at the end of the read screen (direction.md 29.7)', async () => {
+    serveExample();
     await openEditor();
-
-    fireEvent.click(screen.getByRole('button', { name: '이 택틱 삭제' }));
-    let dialog = screen.getByRole('dialog', { name: '택틱 삭제' });
-    fireEvent.click(within(dialog).getByRole('button', { name: '취소' }));
-    expect(server.requests()).not.toContain('DELETE /api/v1/tactics/T1');
-
-    fireEvent.click(screen.getByRole('button', { name: '이 택틱 삭제' }));
-    dialog = screen.getByRole('dialog', { name: '택틱 삭제' });
-    fireEvent.click(within(dialog).getByRole('button', { name: '삭제' }));
-    expect(await screen.findByRole('heading', { level: 1, name: '내 택틱' })).toBeTruthy();
-    expect(server.requests()).toContain('DELETE /api/v1/tactics/T1');
-  });
-
-  it('goes on to my tactics after a delete, with no leave question and no way back', async () => {
-    serveExample(DELETED);
-    const router = createMemoryRouter(routes, {
-      initialEntries: ['/terms', '/tactics/T1/edit'],
-      initialIndex: 1,
-    });
-    render(<App router={router} />);
-    await screen.findByRole('textbox', { name: '택틱 제목' });
-    await act(() => settle());
-
-    // Edits not saved go with the tactic: deleting them is not leaving them.
-    typeTitle('지우기 전 편집');
-    fireEvent.click(screen.getByRole('button', { name: '이 택틱 삭제' }));
-    const dialog = screen.getByRole('dialog', { name: '택틱 삭제' });
-    await act(async () => {
-      fireEvent.click(within(dialog).getByRole('button', { name: '삭제' }));
-      await settle();
-    });
-
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(router.state.location.pathname).toBe('/me/tactics');
-    const notice = screen.getByText('택틱을 삭제했습니다.');
-    expect(notice.getAttribute('role')).toBe('status');
-    expect(document.activeElement).toBe(notice);
-    // The hand over is used up: a reload would not say it again.
-    expect(router.state.location.state).toBeNull();
-    const reload = new Event('beforeunload', { cancelable: true });
-    window.dispatchEvent(reload);
-    expect(reload.defaultPrevented).toBe(false);
-
-    // In place of the editor: back goes to the screen before it, and asks nothing.
-    await act(async () => {
-      await router.navigate(-1);
-      await settle();
-    });
-    expect(router.state.location.pathname).toBe('/terms');
-    expect(screen.queryByRole('dialog')).toBeNull();
-  });
-
-  it('shows the conflict, not a failed read, when deleting after a 409 and 내 편집 내용 남기기', async () => {
-    const server = serveExample({
-      [PUT]: () => rejection(409, { code: 'revisionConflict', currentRevision: 5 }),
-      'DELETE /api/v1/tactics/T1': () => new Response(null, { status: 204 }),
-    });
-    await openEditor();
-
-    typeTitle('새 제목');
-    fireEvent.click(saveButton());
-    fireEvent.click(await screen.findByRole('button', { name: '내 편집 내용 남기기' }));
-
-    fireEvent.click(screen.getByRole('button', { name: '이 택틱 삭제' }));
-    const dialog = screen.getByRole('dialog', { name: '택틱 삭제' });
-    fireEvent.click(within(dialog).getByRole('button', { name: '삭제' }));
-
-    expect(await screen.findByRole('button', { name: '다시 불러오기' })).toBeTruthy();
-    expect(screen.getByText(/먼저 저장해서 삭제하지 않았습니다/)).toBeTruthy();
-    expect(screen.queryByText(/응답을 읽지 못했습니다/)).toBeNull();
-    expect(server.requests()).not.toContain('DELETE /api/v1/tactics/T1');
-    expect((screen.getByRole('textbox', { name: '택틱 제목' }) as HTMLInputElement).value).toBe(
-      '새 제목',
-    );
-  });
-
-  it('moves the focus to 다시 불러오기 when a delete is refused after a 409', async () => {
-    serveExample({
-      [PUT]: () => rejection(409, { code: 'revisionConflict', currentRevision: 5 }),
-    });
-    await openEditor();
-    typeTitle('새 제목');
-    fireEvent.click(saveButton());
-    await screen.findByRole('button', { name: '다시 불러오기' });
-
-    // With the panel still open, and again after "내 편집 내용 남기기" closed it.
-    for (const closeFirst of [false, true]) {
-      if (closeFirst) fireEvent.click(screen.getByRole('button', { name: '내 편집 내용 남기기' }));
-      const remove = screen.getByRole('button', { name: '이 택틱 삭제' });
-      remove.focus();
-      fireEvent.click(remove);
-      const dialog = screen.getByRole('dialog', { name: '택틱 삭제' });
-      fireEvent.click(within(dialog).getByRole('button', { name: '삭제' }));
-      await act(() => settle());
-
-      expect(document.activeElement).toBe(screen.getByRole('button', { name: '다시 불러오기' }));
-    }
+    expect(screen.queryByRole('button', { name: '이 택틱 삭제' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: '택틱 삭제' })).toBeNull();
   });
 
   it('asks before a move by the router leaves edits not saved', async () => {
@@ -1554,33 +1452,6 @@ describe('EditorPage with the automatic draft', () => {
 
     expect(document.querySelector('.editor-panel, .conflict-panel')).not.toBeNull();
     expect(document.activeElement).toBe(title);
-  });
-
-  it('keeps the delete window and says to press again when another write is in the way', async () => {
-    const store = serveStore();
-    await openEditor();
-    holdClock();
-    store.troubles.push('lost');
-    typeTitle('잃은 초안');
-    await wait(2_000);
-    typeTitle('다음');
-    store.readTroubles.push('offline');
-    await wait(10_000);
-    expect(screen.getByText(/서버와 동기화하지 못했습니다/)).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', { name: '이 택틱 삭제' }));
-    const dialog = screen.getByRole('dialog', { name: '택틱 삭제' });
-    store.hold();
-    await act(async () => {
-      fireEvent.click(within(dialog).getByRole('button', { name: '삭제' }));
-    });
-    await wait(0);
-
-    expect(within(dialog).getByRole('alert').textContent).toBe(
-      '다른 저장과 겹쳐 삭제하지 못했습니다. 다시 눌러 주세요.',
-    );
-    expect(store.writes()).not.toContain('delete');
-    expect(store.row.deleted).toBe(false);
   });
 
   it('sends the draft as it asks to leave, and warns when it cannot be kept', async () => {

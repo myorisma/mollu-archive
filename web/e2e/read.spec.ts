@@ -10,7 +10,7 @@ import {
   table,
   withDatabase,
 } from './accounts';
-import { hideAriaReflection, showNames } from './editor';
+import { hideAriaReflection } from './editor';
 import { E2E_ADMIN_SUBJECT } from './fake-oidc';
 import {
   EXAMPLE_DOCUMENT,
@@ -478,24 +478,23 @@ test('a student without an image shows the name', async ({ page }) => {
   await expect(specials.locator('.fcard-noface')).toHaveText(student(20001).name);
   await expect(specials.locator('.fcard-noface')).toBeVisible();
 
-  // In a block (20001's EX on 10001), the names start off (direction.md 4.2): the name of the
-  // student without a face stays, and the other one's is hidden until "이름 보기" turns it on.
+  // In a block (20001's EX on 10001), the names never show (direction.md 29.7, "이름 보기" was
+  // removed): the name of the student without a face stays, and the other one's is hidden.
   const block = cardOf(page, '코스트 6.5').locator('.block').first();
   const user = block.locator('.student-figure').first();
   const target = block.locator('.block-target .student-figure');
   await expect(user.locator('img')).toHaveCount(0);
   await expect(target.locator('img')).toHaveCount(1);
-  await expect(page.getByRole('button', { name: '이름 보기' })).toHaveAttribute(
-    'aria-pressed',
-    'false',
-  );
+  await expect(page.getByRole('button', { name: '이름 보기' })).toHaveCount(0);
   await expect(user.getByText(student(20001).name)).toBeVisible();
   await expect(target.getByText(student(10001).name)).toBeHidden();
   await expect(specials.locator('.fcard-noface')).toBeVisible();
 
-  await showNames(page);
-  await expect(target.getByText(student(10001).name)).toBeVisible();
-  await expect(user.getByText(student(20001).name)).toBeVisible();
+  // A choice a browser stored before the removal is not read any more.
+  await page.evaluate(() => window.localStorage.setItem('mollu-archive.names', 'shown'));
+  await page.reload();
+  await expect(cardOf(page, '코스트 6.5')).toBeVisible();
+  await expect(target.getByText(student(10001).name)).toBeHidden();
 });
 
 // The name bubble (direction.md 4.2 "이름을 끈 채 누군지 알기"): with the names off, the mouse on a

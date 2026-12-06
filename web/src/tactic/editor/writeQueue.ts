@@ -1,7 +1,6 @@
 import {
   ApiError,
   type DiscardDraftResponse,
-  deleteTactic,
   discardTacticDraft,
   type SaveDraftResponse,
   type SaveTacticResponse,
@@ -11,9 +10,9 @@ import {
 } from '../../api';
 
 // The tactic's writes in a line (plan step 8, section 4.4; spec 6.5 "쓰기 요청"): one at a time,
-// each with the revision the answer before it gave. The save, the delete and (step 9, plan 4.3)
+// each with the revision the answer before it gave. The save and (step 9, plan 4.3)
 // the automatic draft go through the same line, and so does the draft discard ("버리기", from
-// 2026-12-06). At most one draft waits; a newer draft, a save, a delete or a discard drops it. A
+// 2026-12-06). At most one draft waits; a newer draft, a save or a discard drops it. A
 // discard is never dropped or replaced: it waits only behind the writes queued before it (spec
 // 6.5). The line also remembers the writes it sent without hearing that they landed, which tells
 // after a 409 whether the other write was the editor's own (autosave.ts).
@@ -27,19 +26,18 @@ export type SentWrite =
 
 /**
  * One write: sends with [revision] and gives its result and the revision after it. A revision of
- * null means there is none to go on with: the tactic is gone (a delete), and later writes fail.
- * [write] is what it puts on the server; [deletes] marks the delete.
+ * null means there is none to go on with, and later writes fail. [write] is what it puts on the
+ * server.
  */
 export type WriteJob<T> = {
   (revision: number): Promise<{ result: T; revision: number | null }>;
   write?: SentWrite;
-  deletes?: boolean;
 };
 
 /**
  * A write that was not sent, because the line does not know the tactic's revision any more: a
- * write before it got a conflict (409), the tactic was deleted, or the editor read the tactic again
- * after the write was queued. Sending it with the old revision would be refused at best, or write
+ * write before it got a conflict (409), or the editor read the tactic again after the write was
+ * queued. Sending it with the old revision would be refused at best, or write
  * over the content the editor read again at worst, so the line drops it.
  */
 export class StaleRevisionError extends Error {
@@ -49,7 +47,7 @@ export class StaleRevisionError extends Error {
   }
 }
 
-/** A draft that was not sent: a newer draft, a save or a delete came while it waited. */
+/** A draft that was not sent: a newer draft, a save or a discard came while it waited. */
 export class DroppedDraftError extends Error {
   constructor() {
     super('This draft was not sent.');
@@ -84,7 +82,7 @@ export class WriteQueue {
   /** Grows when the revision stops being known or is set again: writes queued before go stale. */
   private generation = 0;
   private tail: Promise<unknown> = Promise.resolve();
-  /** Saves and deletes queued or on their way. A draft does not count: "저장" stays on. */
+  /** Saves and discards queued or on their way. A draft does not count: "저장" stays on. */
   private pending = 0;
   /** The draft waiting for its turn, at most one. */
   private waitingDraft: { dropped: boolean } | null = null;
@@ -100,7 +98,7 @@ export class WriteQueue {
     return this.known;
   }
 
-  /** Whether a save or a delete is queued or on its way (the save button is off then, plan 4.4). */
+  /** Whether a save or a discard is queued or on its way (the save button is off then, plan 4.4). */
   get busy(): boolean {
     return this.pending > 0;
   }
@@ -144,7 +142,7 @@ export class WriteQueue {
     const generation = this.generation;
     const isDraft = job.write?.kind === 'draft';
     const entry = { dropped: false };
-    if (job.write || job.deletes) {
+    if (job.write) {
       if (this.waitingDraft) this.waitingDraft.dropped = true;
       this.waitingDraft = isDraft ? entry : null;
     }
@@ -253,15 +251,5 @@ export function discardJob(publicId: string): WriteJob<DiscardDraftResponse> {
     }
   };
   job.write = { kind: 'discard' };
-  return job;
-}
-
-/** Deletes the tactic. Nothing can be written after it. The delete sends no revision (spec 8). */
-export function deleteJob(publicId: string): WriteJob<void> {
-  const job: WriteJob<void> = async () => {
-    await deleteTactic(publicId);
-    return { result: undefined, revision: null };
-  };
-  job.deletes = true;
   return job;
 }

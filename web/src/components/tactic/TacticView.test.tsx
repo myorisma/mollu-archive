@@ -270,37 +270,18 @@ describe('the pressed card', () => {
   });
 });
 
-describe('the name view', () => {
-  it('starts off, and turning it on marks the view and is remembered', () => {
-    const { container } = render(<View document={EXAMPLE} />);
-    const toggle = screen.getByRole('button', { name: '이름 보기' });
-    const view = container.querySelector('.tactic-view');
-
-    expect(toggle.getAttribute('aria-pressed')).toBe('false');
-    expect(view?.getAttribute('data-names')).toBe('hidden');
-
-    fireEvent.click(toggle);
-    expect(toggle.getAttribute('aria-pressed')).toBe('true');
-    expect(view?.hasAttribute('data-names')).toBe(false);
-    expect(window.localStorage.getItem('mollu-archive.names')).toBe('shown');
-
-    fireEvent.click(toggle);
-    expect(view?.getAttribute('data-names')).toBe('hidden');
-    expect(window.localStorage.getItem('mollu-archive.names')).toBe('hidden');
-  });
-
-  it('starts on when this browser turned it on', () => {
+describe('the names by the faces', () => {
+  // direction.md 29.7: "이름 보기" was removed; the faces never show their names.
+  it('has no name button, and ignores a choice this browser stored before', () => {
     window.localStorage.setItem('mollu-archive.names', 'shown');
     const { container } = render(<View document={EXAMPLE} />);
 
-    expect(screen.getByRole('button', { name: '이름 보기' }).getAttribute('aria-pressed')).toBe(
-      'true',
-    );
+    expect(screen.queryByRole('button', { name: '이름 보기' })).toBeNull();
     expect(container.querySelector('.tactic-view')?.hasAttribute('data-names')).toBe(false);
+    expect(container.querySelector('.party-bar')?.children).toHaveLength(1);
   });
 
   it('keeps the name of a student whose face is missing or failed', () => {
-    window.localStorage.setItem('mollu-archive.names', 'hidden');
     const { container } = render(<View document={EXAMPLE} />);
 
     // 20001 has no image: its names stand where the faces would be.
@@ -308,7 +289,7 @@ describe('the name view', () => {
     expect(first?.querySelector('img')).toBeNull();
     expect(first?.querySelector('.student-name')?.classList.contains('is-fallback')).toBe(true);
 
-    // 10001 has one: its name goes with the view off, until its image fails.
+    // 10001 has one: its name goes, until its image fails.
     const target = container.querySelector('.block-target .student-figure');
     expect(target?.querySelector('.student-name')?.classList.contains('is-fallback')).toBe(false);
     const image = target?.querySelector('img');
@@ -317,7 +298,6 @@ describe('the name view', () => {
   });
 
   it('never hides what a screen reader hears', () => {
-    window.localStorage.setItem('mollu-archive.names', 'hidden');
     const names = new TacticNames(STUDENTS, GIMMICKS);
     render(<View document={EXAMPLE} names={names} />);
 
