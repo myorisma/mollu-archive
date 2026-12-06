@@ -86,11 +86,19 @@ const chromiumLocalOnly = {
 const localOnly = { proxy: { server: 'http://127.0.0.1:9', bypass: 'localhost,127.0.0.1' } };
 
 /**
- * The specs that Firefox and WebKit run too: the editor's and the read screen's (step 9, 5), with
- * step 11's share window, fork, like, bookmark, popup and player, and the list screens that lead
- * to the read screen (home, list, bookmarks).
+ * The specs that WebKit (and, in the release run, Firefox) run too: the editor's and the read
+ * screen's (step 9, 5), with step 11's share window, fork, like, bookmark, popup and player, and
+ * the list screens that lead to the read screen (home, list, bookmarks).
  */
 const EDITOR_AND_READ = /[\\/](editor|editor-[a-z-]+|read|share|list)\.spec\.ts$/;
+
+/**
+ * Firefox runs only when MOLLU_E2E_FIREFOX=1 is set: once, as a full run, before each develop →
+ * main release (`gradlew e2eRelease`, `mollu e2e-release`). The run for each pull request
+ * (`gradlew e2e`) keeps to Chromium and WebKit, so it stays shorter. The flag is inherited by the
+ * workers, which load this file again and must see the same projects.
+ */
+const withFirefox = process.env.MOLLU_E2E_FIREFOX === '1';
 
 export default defineConfig({
   testDir: './e2e',
@@ -121,11 +129,16 @@ export default defineConfig({
       testMatch: /theme\.spec\.ts/,
     },
     // The rest (accounts, legal pages, theme) runs in Chromium only, to keep the run short.
-    {
-      name: 'firefox',
-      use: { ...devices['Desktop Firefox'], ...localOnly },
-      testMatch: EDITOR_AND_READ,
-    },
+    // Firefox only in the release run (withFirefox above).
+    ...(withFirefox
+      ? [
+          {
+            name: 'firefox',
+            use: { ...devices['Desktop Firefox'], ...localOnly },
+            testMatch: EDITOR_AND_READ,
+          },
+        ]
+      : []),
     {
       name: 'webkit',
       use: { ...devices['Desktop Safari'], ...localOnly },

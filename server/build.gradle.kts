@@ -543,12 +543,14 @@ tasks.register("checkAll") {
     dependsOn(checkSteps)
 }
 
-npmTask(
-    "e2e",
-    "Starts the built JAR and runs the browser tests (Playwright: Chromium, Firefox, WebKit).",
-    "run",
-    "test:e2e",
-) {
+// Each pull request runs `e2e` (Chromium and WebKit). Firefox runs once, as a full run, before
+// each develop → main release: `e2eRelease` sets MOLLU_E2E_FIREFOX=1, which adds the Firefox
+// project in web/playwright.config.ts.
+fun e2eTask(
+    name: String,
+    text: String,
+    withFirefox: Boolean,
+) = npmTask(name, text, "run", "test:e2e") {
     group = "verification"
     dependsOn(webInstall, tasks.bootJar)
     // The JAR needs JDK 25. `java` on the PATH may be older, so hand over the toolchain's.
@@ -560,5 +562,19 @@ npmTask(
                 .get()
                 .executablePath.asFile.absolutePath,
         )
+        // Set or removed either way, so a flag left in the caller's environment does not leak in.
+        if (withFirefox) environment("MOLLU_E2E_FIREFOX", "1") else environment.remove("MOLLU_E2E_FIREFOX")
     }
 }
+
+e2eTask(
+    "e2e",
+    "Starts the built JAR and runs the browser tests (Playwright: Chromium, WebKit).",
+    withFirefox = false,
+)
+
+e2eTask(
+    "e2eRelease",
+    "Runs the browser tests with Firefox too (Playwright: Chromium, WebKit, Firefox), before a release.",
+    withFirefox = true,
+)
