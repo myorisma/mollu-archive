@@ -5953,14 +5953,89 @@ a.primary-button:hover {
   display: contents;
 }
 
-/* The locked editor (direction.md 5.8 "Locked editor"): the content keeps its colors; a dashed
-   frame, the standard's "아직 누를 수 없음", runs round it, and nothing inside shows a hover. The
-   frame is an outline, so locking moves nothing; forced colors keep it. */
+/* The locked editor (direction.md 5.8 "Locked editor", variant E): the content keeps its colors;
+   a dashed frame, the standard's "아직 누를 수 없음", runs round it, and nothing inside shows a
+   hover (the content is inert). The frame is an outline, so locking moves nothing; forced colors
+   keep it. Every control inside that cannot be pressed takes the "아직 누를 수 없음" look of
+   .tool-button[aria-disabled], while cards, faces, steps, names and values keep full ink. The
+   택틱 정보 summary and the chip's button stay live, with their own cursor and hover. */
+.editor-lock {
+  /* Where the chip stops while the page scrolls: under the sticky bar (the title box, its padding
+     and its rule: 73px), and the chip's height. */
+  --lock-chip-stop: calc(3rem + 2 * var(--space-3) + 1px);
+  --lock-chip-h: 2rem;
+  --lock-chip-w: 14.5rem;
+}
+
 .editor-lock.is-locked {
   border-radius: var(--radius-m);
   outline: 1.5px dashed var(--line-off);
   outline-offset: var(--space-2);
   cursor: not-allowed;
+}
+
+/* The chip on the frame's top edge: a zero-height holder that sticks, so the chip stays under the
+   bar (or the top of the screen where the bar does not stick) while the page scrolls. */
+.lock-tag {
+  position: sticky;
+  top: calc(var(--lock-chip-stop) + var(--space-2) + var(--lock-chip-h) / 2);
+  z-index: 6;
+  height: 0;
+}
+
+.lock-chip {
+  position: absolute;
+  top: calc(-1 * (var(--space-2) + var(--lock-chip-h) / 2));
+  right: var(--space-4);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  min-width: var(--lock-chip-w);
+  height: var(--lock-chip-h);
+  margin: 0;
+  padding: 0 0.1875rem 0 0.625rem;
+  border: 1.5px dashed var(--line-off);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: var(--size-2xs);
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.lock-chip-sub {
+  color: var(--ink-muted);
+}
+
+.lock-chip-go {
+  min-height: 1.5rem;
+  margin-inline-start: auto;
+  padding: 0 0.5rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.lock-chip-go:hover {
+  background: var(--fog);
+}
+
+/* Forced colors keep the dashed edges (border styles survive); the verbs and the chip's edge read
+   as off in GrayText. */
+@media (forced-colors: active) {
+  .editor-lock.is-locked :is(.tool-button, .growth-fold, .skill-toggle) {
+    border-color: GrayText;
+    color: GrayText;
+  }
+
+  .lock-chip {
+    border-color: GrayText;
+  }
 }
 
 .editor-state .problems {
@@ -6775,6 +6850,38 @@ li[data-dnd-dragging] > .drag-handle {
   font-size: var(--size-md);
 }
 
+/* The locked editor's controls (direction.md 5.8 "Locked editor", variant E): after the rules
+   they override. */
+.editor-lock.is-locked :is(.tool-button, .growth-fold, .skill-toggle) {
+  border: 1px dashed var(--line-off);
+  background: none;
+  box-shadow: none;
+  color: var(--ink-muted);
+}
+
+.editor-lock.is-locked :is(input, textarea, select) {
+  border-style: dashed;
+  border-color: var(--line-off);
+  background-color: transparent;
+  box-shadow: none;
+}
+
+.editor-lock.is-locked .growth-switch {
+  border-style: dashed;
+  border-color: var(--line-off);
+  filter: grayscale(1);
+}
+
+.editor-lock.is-locked .drag-handle {
+  color: var(--line-off);
+}
+
+/* Room at the boss line's end, so the chip on the frame never covers it (at 390 the line runs
+   the full width). */
+.editor-lock.is-locked .boss-line {
+  padding-inline-end: var(--lock-chip-room, 0px);
+}
+
 .pc-notice {
   display: none;
 }
@@ -6804,6 +6911,13 @@ li[data-dnd-dragging] > .drag-handle {
 
   .editor-bar {
     position: static;
+  }
+
+  /* The bar does not stick here, so the chip stops --space-2 below the top of the screen; the
+     boss line, which runs the full width, keeps the chip's width free at its end. */
+  .editor-lock {
+    --lock-chip-stop: var(--space-2);
+    --lock-chip-room: calc(var(--lock-chip-w) + var(--space-4));
   }
 }
 

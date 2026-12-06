@@ -889,26 +889,31 @@ export function Editor({
                   const target = event.target as Element;
                   const live =
                     target.closest('[inert]') === null &&
-                    target.closest('button, a[href], input, select, textarea, [role="tab"]');
+                    target.closest(
+                      'button, a[href], input, select, textarea, summary, [role="tab"]',
+                    );
                   if (!live) pressWhileLocked();
                 }
               : undefined
           }
         >
+          {locked && <LockChip onGo={pressWhileLocked} />}
           <div className="lock-part" inert={locked || undefined}>
             <BossLine
               bosses={data.bosses}
               seasons={data.seasons}
               onSeasonCleared={() => setSeasonCleared(true)}
             />
-            <CoverPanel
-              key={`cover-${generation}`}
-              seasons={data.seasons}
-              bosses={data.bosses}
-              seasonCleared={seasonCleared}
-              onSeasonCleared={setSeasonCleared}
-            />
           </div>
+          {/* Its summary stays live, so the saved description and video can be read; only the
+              fields inside are inert (direction.md 5.8 "Locked editor"). */}
+          <CoverPanel
+            key={`cover-${generation}`}
+            seasons={data.seasons}
+            bosses={data.bosses}
+            seasonCleared={seasonCleared}
+            onSeasonCleared={setSeasonCleared}
+          />
           <div className="editor-grid">
             <Palette party={shownParty} card={chosenCard?.kind === 'card' ? chosenCard : null} />
             <section className="party-area" aria-labelledby="editor-parties">
@@ -1082,6 +1087,24 @@ export function Editor({
         <LeaveGuard dirty={dirty} keptAt={draftAt} onAsk={() => autosave.flush()} />
       </div>
     </EditorContext>
+  );
+}
+
+/**
+ * The chip on the locked frame's top edge (direction.md 5.8 "Locked editor", variant E): it says
+ * the frame holds the saved content and stays under the bar while the page scrolls. Its button is
+ * outside the inert content and does what a press on the lock does.
+ */
+export function LockChip({ onGo }: { onGo: () => void }) {
+  return (
+    <div className="lock-tag">
+      <p className="lock-chip">
+        저장된 내용 <span className="lock-chip-sub">· 읽기 전용 ·</span>{' '}
+        <button type="button" className="lock-chip-go" onClick={onGo}>
+          선택하러 가기
+        </button>
+      </p>
+    </div>
   );
 }
 
