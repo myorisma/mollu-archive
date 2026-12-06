@@ -468,7 +468,6 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
     expect(card.get('--fc-h')).toBe('5.5rem');
     const digit = onlyRule('.fcard-digit');
     expect(digit.get('font-size')).toBe('16.8cqh');
-    expect(digit.get('top')).toBe('1.8cqh');
     const win = onlyRule('.fcard-win');
     expect(win.get('border-radius')).toBe('7.6cqw 6.8cqw 0.85cqw 10.2cqw');
     expect(win.get('inset')).toBe('1.7cqw 1.7cqw calc(10% - 0.6px)');
@@ -508,6 +507,28 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
     expect(picture.get('background')).toBe('var(--ground) center / 100% 100% no-repeat');
     expect(picture.get('transform')).toBe('skewx(10deg)');
     expect(picture.get('inset')).toBe('-9% -16%');
+  });
+
+  it('places the star digit like the game and keeps the star 20px high (direction.md 29.3)', () => {
+    const stars = onlyRule('.fcard-stars.has-sprite');
+    expect(stars.get('width')).toBe('max(24.8cqw, 21.2px)');
+    expect(stars.get('height')).toBe('max(25.5cqh, 20px)');
+    expect(onlyRule('.fcard-star.is-sprite').get('place-items')).toBe('start');
+    const rim = [
+      'drop-shadow(max(0.27cqh, 0.6px) 0 0 #ffffff)',
+      'drop-shadow(calc(-1 * max(0.27cqh, 0.6px)) 0 0 #ffffff)',
+      'drop-shadow(0 max(0.27cqh, 0.6px) 0 #ffffff)',
+      'drop-shadow(0 calc(-1 * max(0.27cqh, 0.6px)) 0 #ffffff)',
+    ].join(' ');
+    // The picture digit and its text stand-in share the place and the edge.
+    for (const selector of ['.fcard-digit-img', '.fcard-digit']) {
+      const digit = onlyRule(selector);
+      expect(
+        ['position', 'top', 'left', 'transform', 'filter'].map((name) => digit.get(name)),
+      ).toEqual(['absolute', '52%', '49%', 'translate(-50%, -50%)', rim]);
+    }
+    // The picture digit takes half the star's height, not a share of the card.
+    expect(onlyRule('.fcard-digit-img').get('height')).toBe('50%');
   });
 
   it('hangs the assist badge a little above the card top, on a layer that is not clipped', () => {

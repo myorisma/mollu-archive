@@ -1226,12 +1226,15 @@ input {
   background: linear-gradient(#bdeeff, #39aef0);
 }
 
-/* The digits: the in-game number colors, darker by 0.7 at the bottom, with a 1px white edge. */
+/* The digits: the in-game number colors, darker by 0.7 at the bottom, with a thin white edge. The
+   text stand-in takes the picture digit's place and edge (.fcard-digit-img below): centred 52% from
+   the star's top and 49% from its left. */
 .fcard-digit {
   --digit: #6a3315;
 
-  position: relative;
-  top: 1.8cqh;
+  position: absolute;
+  top: 52%;
+  left: 49%;
   z-index: 1;
   background: linear-gradient(var(--digit), color-mix(in srgb, var(--digit) 70%, #000000));
   background-clip: text;
@@ -1239,8 +1242,11 @@ input {
   font-size: 16.8cqh;
   font-weight: 700;
   line-height: 1;
-  filter: drop-shadow(1px 0 0 #ffffff) drop-shadow(-1px 0 0 #ffffff) drop-shadow(0 1px 0 #ffffff)
-    drop-shadow(0 -1px 0 #ffffff);
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(max(0.27cqh, 0.6px) 0 0 #ffffff)
+    drop-shadow(calc(-1 * max(0.27cqh, 0.6px)) 0 0 #ffffff)
+    drop-shadow(0 max(0.27cqh, 0.6px) 0 #ffffff)
+    drop-shadow(0 calc(-1 * max(0.27cqh, 0.6px)) 0 #ffffff);
 }
 
 .fcard-star.is-weapon .fcard-digit {
@@ -1304,14 +1310,16 @@ input {
    its own colors in forced colors (forced-color-adjust: none on .fcard-card and .fcard-over), so the
    pictures do too. */
 
-/* The star: the gold or sky sprite, upright, 24.8cqw by 25.5cqh at the bottom left. The CSS star's
+/* The star: the gold or sky sprite, upright, 24.8cqw by 25.5cqh at the bottom left, and never under
+   21.2px by 20px, so its digit stays about 10px high on a phone (direction.md 29.3). The CSS star's
    two layers step aside. */
 .fcard-stars.has-sprite {
-  width: 24.8cqw;
-  height: 25.5cqh;
+  width: max(24.8cqw, 21.2px);
+  height: max(25.5cqh, 20px);
 }
 
 .fcard-star.is-sprite {
+  place-items: start;
   background: var(--icon) center / 100% 100% no-repeat;
 }
 
@@ -1322,18 +1330,27 @@ input {
 
 /* The digit, cut from the digit sheet: the box is one cell (the sheet's cells are 4:5), and the
    sheet is a mask 500% by 200% of it, so a percentage position (--digit-x, --digit-y from digitCell)
-   moves it by whole cells. Filled with the in-game number color, darker by 0.7 at the bottom. The
-   1px white edge is drop shadows on this wrapper: on the masked box itself the mask would cut it off. */
+   moves it by whole cells. Filled with the in-game number color, darker by 0.7 at the bottom.
+   Placed and sized to the game's look (direction.md 29.3): the cell is half the star's height, its
+   centre 52% from the star's top and 49% from its left. Its size comes from the star alone, so it
+   cannot drift from it. The white edge is about 1.06% of the star, as in the game, but never under
+   0.6px so it still shows on a small star; it is drop shadows on this wrapper, as on the masked box
+   itself the mask would cut it off. Four shadows (+x, -x, +y, -y) dilate by a square, so the edge
+   goes round the corners too. */
 .fcard-digit-img {
   --digit: #6a3315;
 
-  position: relative;
-  top: 1cqh;
+  position: absolute;
+  top: 52%;
+  left: 49%;
   display: block;
-  height: 11.5cqh;
+  height: 50%;
   aspect-ratio: 4 / 5;
-  filter: drop-shadow(1px 0 0 #ffffff) drop-shadow(-1px 0 0 #ffffff) drop-shadow(0 1px 0 #ffffff)
-    drop-shadow(0 -1px 0 #ffffff);
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(max(0.27cqh, 0.6px) 0 0 #ffffff)
+    drop-shadow(calc(-1 * max(0.27cqh, 0.6px)) 0 0 #ffffff)
+    drop-shadow(0 max(0.27cqh, 0.6px) 0 #ffffff)
+    drop-shadow(0 calc(-1 * max(0.27cqh, 0.6px)) 0 #ffffff);
 }
 
 .fcard-star.is-weapon .fcard-digit-img {
