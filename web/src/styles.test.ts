@@ -408,6 +408,8 @@ describe('the type', () => {
       // The read screen head's 수정일 and the docked player's bar on a phone (direction.md 5.10c).
       '.read-changed: var(--size-2xs)',
       '@media (width < 40rem) .read-player.is-dock .video-bar: var(--size-2xs)',
+      // The rail flyout's group name (direction.md 31.2).
+      '@media (width >= 64rem) .frame-flyout-title: var(--size-2xs)',
     ]);
     // The shorthand would set a size and a weight past the two checks above; controls only take
     // the text's font.

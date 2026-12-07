@@ -1,8 +1,9 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AccountProvider } from '../account';
 import { NAV_FOLD_STORAGE_KEY, resetFoldsForTest } from '../navFold';
+import { NAV_RAIL_STORAGE_KEY, resetRailForTest } from '../navRail';
 import { readPreviewOnLoad, turnPreviewOff } from '../siteFrame';
 import {
   clearCsrfCookie,
@@ -28,6 +29,7 @@ afterEach(() => {
   turnPreviewOff();
   localStorage.clear();
   resetFoldsForTest();
+  resetRailForTest();
   window.history.replaceState(null, '', '/');
   vi.unstubAllGlobals();
 });
@@ -277,5 +279,254 @@ describe('the folding groups (direction.md 31.1)', () => {
     // Back on one of its pages it is open again.
     act(() => moveTo('/raids'));
     expect(list('총력전·대결전').hidden).toBe(false);
+  });
+});
+
+describe('the rail (direction.md 31.2)', () => {
+  /** Makes window.matchMedia answer as a window [width] px wide would (1rem = 16px). */
+  function screenIs(width: number) {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => {
+        const rule = /^\(width (<|>=) (\d+)rem\)$/.exec(query);
+        if (!rule) throw new Error(`Cannot read the media query ${query}`);
+        const edge = Number(rule[2]) * 16;
+        return {
+          matches: rule[1] === '<' ? width < edge : width >= edge,
+          media: query,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        };
+      }),
+    );
+  }
+
+  const frame = () => document.querySelector('.site-frame') as HTMLElement;
+  const collapse = (side: HTMLElement, name: string) => within(side).getByRole('button', { name });
+
+  it('collapses on the logo row button, remembered, and expands again', () => {
+    screenIs(1280);
+    fakeServer({ 'GET /api/v1/me': notLoggedIn });
+    const side = renderAt('/terms');
+    expect(side.hasAttribute('data-collapsed')).toBe(false);
+    expect(within(side).getAllByRole('link', { name: '몰루 아카이브' })).toHaveLength(1);
+
+    fireEvent.click(collapse(side, '사이드 메뉴 접기'));
+    expect(side.hasAttribute('data-collapsed')).toBe(true);
+    expect(frame().hasAttribute('data-rail')).toBe(true);
+    expect(localStorage.getItem(NAV_RAIL_STORAGE_KEY)).toBe('collapsed');
+    // The rail's own home link, the favicon mark, joins the logo (styles.css shows one).
+    expect(within(side).getAllByRole('link', { name: '몰루 아카이브' })).toHaveLength(2);
+
+    fireEvent.click(collapse(side, '사이드 메뉴 펼치기'));
+    expect(side.hasAttribute('data-collapsed')).toBe(false);
+    expect(localStorage.getItem(NAV_RAIL_STORAGE_KEY)).toBe('expanded');
+  });
+
+  it('is never the rail as the narrow drawer, whatever is stored', () => {
+    screenIs(900);
+    localStorage.setItem(NAV_RAIL_STORAGE_KEY, 'collapsed');
+    fakeServer({ 'GET /api/v1/me': notLoggedIn });
+    const side = renderAt('/tactics/new');
+    expect(side.hasAttribute('data-collapsed')).toBe(false);
+    expect(frame().hasAttribute('data-wide')).toBe(false);
+  });
+
+  it('starts the editor collapsed below 80rem without storing it, and widens it', () => {
+    screenIs(1100);
+    fakeServer({ 'GET /api/v1/me': notLoggedIn });
+    const side = renderAt('/tactics/new');
+    expect(side.hasAttribute('data-collapsed')).toBe(true);
+    expect(frame().hasAttribute('data-wide')).toBe(true);
+    expect(localStorage.getItem(NAV_RAIL_STORAGE_KEY)).toBeNull();
+  });
+
+  it('keeps the editor expanded from 80rem, and a stored expand wins below it', () => {
+    screenIs(1440);
+    fakeServer({ 'GET /api/v1/me': notLoggedIn });
+    expect(renderAt('/tactics/3/edit').hasAttribute('data-collapsed')).toBe(false);
+    cleanup();
+    screenIs(1100);
+    localStorage.setItem(NAV_RAIL_STORAGE_KEY, 'expanded');
+    resetRailForTest();
+    expect(renderAt('/tactics/3/edit').hasAttribute('data-collapsed')).toBe(false);
+  });
+
+  it('widens only the editor and the two tactic lists while collapsed', () => {
+    screenIs(1440);
+    localStorage.setItem(NAV_RAIL_STORAGE_KEY, 'collapsed');
+    fakeServer({ 'GET /api/v1/me': notLoggedIn });
+    for (const [path, wide] of [
+      ['/tactics', true],
+      ['/me/tactics', true],
+      ['/tactics/new', true],
+      ['/tactics/3', false],
+      ['/terms', false],
+    ] as const) {
+      renderAt(path);
+      expect(frame().hasAttribute('data-wide'), path).toBe(wide);
+      cleanup();
+    }
+  });
+
+  it("opens a group's items in a flyout, closed by Esc onto its icon or a press outside", () => {
+    screenIs(1280);
+    localStorage.setItem(NAV_RAIL_STORAGE_KEY, 'collapsed');
+    fakeServer({ 'GET /api/v1/me': notLoggedIn });
+    const side = renderAt('/terms');
+    const head = within(side).getByRole('button', { name: '스토리' });
+    const list = document.getElementById(head.getAttribute('aria-controls') ?? '') as HTMLElement;
+    expect(head.getAttribute('aria-expanded')).toBe('false');
+    expect(list.hidden).toBe(true);
+
+    fireEvent.click(head);
+    expect(head.getAttribute('aria-expanded')).toBe('true');
+    expect(list.hidden).toBe(false);
+    expect(list.querySelector('.frame-flyout-title')?.textContent).toBe('스토리');
+    // A flyout is not a fold: nothing is stored.
+    expect(localStorage.getItem(NAV_FOLD_STORAGE_KEY)).toBeNull();
+
+    // Another group's icon takes its place: one at a time.
+    const raids = within(side).getByRole('button', { name: '총력전·대결전' });
+    fireEvent.click(raids);
+    expect(list.hidden).toBe(true);
+    expect(raids.getAttribute('aria-expanded')).toBe('true');
+
+    within(side).getByRole('link', { name: '택틱' }).focus();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(raids.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(raids);
+
+    fireEvent.click(head);
+    fireEvent.pointerDown(screen.getByRole('main'));
+    expect(list.hidden).toBe(true);
+  });
+
+  it('leaves Esc to a field of the page, and to a handler that took it', () => {
+    screenIs(1280);
+    localStorage.setItem(NAV_RAIL_STORAGE_KEY, 'collapsed');
+    fakeServer({ 'GET /api/v1/me': notLoggedIn });
+    const side = renderAt(
+      '/terms',
+      <>
+        <h1>본문</h1>
+        <input aria-label="필드" />
+      </>,
+    );
+    const head = within(side).getByRole('button', { name: '스토리' });
+    fireEvent.click(head);
+    const field = screen.getByRole('textbox', { name: '필드' });
+    field.focus();
+    fireEvent.keyDown(field, { key: 'Escape' });
+    expect(head.getAttribute('aria-expanded')).toBe('true');
+    expect(document.activeElement).toBe(field);
+
+    // In the flyout, an Esc a handler already took is not the flyout's either.
+    const item = within(side).getByRole('link', { name: '메인 스토리' });
+    item.focus();
+    item.addEventListener('keydown', (event) => event.preventDefault(), { once: true });
+    fireEvent.keyDown(item, { key: 'Escape' });
+    expect(head.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.keyDown(item, { key: 'Escape' });
+    expect(head.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(head);
+  });
+
+  it("opens the account's flyout again when its logout fails after it closed", async () => {
+    screenIs(1280);
+    localStorage.setItem(NAV_RAIL_STORAGE_KEY, 'collapsed');
+    setCsrfCookie('frame-token');
+    fakeServer({
+      'GET /api/v1/me': () => Response.json(member()),
+      'POST /logout': () => problem(500),
+    });
+    const ui = (path: string) => (
+      <AccountProvider>
+        <SiteLayout path={path}>
+          <h1>본문</h1>
+        </SiteLayout>
+      </AccountProvider>
+    );
+    const view = render(ui('/terms'), { wrapper: MemoryRouter });
+    const side = document.querySelector('.frame-side') as HTMLElement;
+    const foot = side.querySelector('.frame-foot') as HTMLElement;
+    const person = await within(foot).findByRole('button', { name: '테스트선생 선생님' });
+    const panel = () =>
+      document.getElementById(person.getAttribute('aria-controls') ?? '') as HTMLElement;
+    fireEvent.click(person);
+    fireEvent.click(within(panel()).getByRole('button', { name: '로그아웃' }));
+    fireEvent.pointerDown(screen.getByRole('main'));
+    expect(panel().hidden).toBe(true);
+
+    // Read from outside the flyout, and shown in it again.
+    const alert = await within(foot).findByRole('alert');
+    expect(alert.textContent).toBe(
+      '로그아웃하지 못했습니다. 잠시 뒤 다시 시도해 주세요. (HTTP 500)',
+    );
+    expect(panel().contains(alert)).toBe(false);
+    await waitFor(() => expect(panel().hidden).toBe(false));
+    expect(panel().querySelector('.frame-alert')?.textContent).toBe(alert.textContent);
+
+    // Once: closed again, it stays closed on the next screens, though the band stays in it.
+    fireEvent.pointerDown(screen.getByRole('main'));
+    expect(panel().hidden).toBe(true);
+    for (const path of ['/privacy', '/future']) {
+      act(() => view.rerender(ui(path)));
+      expect(panel().hidden, path).toBe(true);
+      expect(panel().querySelector('.frame-alert')?.textContent, path).toBe(alert.textContent);
+    }
+  });
+
+  it("gives a member's account an icon whose flyout holds the name and 로그아웃", async () => {
+    screenIs(1280);
+    localStorage.setItem(NAV_RAIL_STORAGE_KEY, 'collapsed');
+    const side = memberAt('/terms');
+    const foot = side.querySelector('.frame-foot') as HTMLElement;
+    const person = await within(foot).findByRole('button', { name: '테스트선생 선생님' });
+    const panel = document.getElementById(
+      person.getAttribute('aria-controls') ?? '',
+    ) as HTMLElement;
+    expect(panel.hidden).toBe(true);
+    fireEvent.click(person);
+    expect(panel.hidden).toBe(false);
+    expect(within(panel).getByRole('button', { name: '로그아웃' })).toBeTruthy();
+    expect(within(foot).getByRole('button', { name: '다크 모드' })).toBeTruthy();
+    expect(within(foot).getByRole('button', { name: '미리 보기 끄기' })).toBeTruthy();
+  });
+
+  it('stays the 사이드 메뉴 landmark, and its 끄기 icon puts the focus on the h1', () => {
+    screenIs(1280);
+    localStorage.setItem(NAV_RAIL_STORAGE_KEY, 'collapsed');
+    fakeServer({ 'GET /api/v1/me': notLoggedIn });
+    const side = renderAt('/terms', <h1 tabIndex={-1}>본문</h1>);
+    expect(side.hasAttribute('data-collapsed')).toBe(true);
+    expect(screen.getByRole('complementary', { name: '사이드 메뉴' })).toBe(side);
+    act(() => {
+      fireEvent.click(within(side).getByRole('button', { name: '미리 보기 끄기' }));
+    });
+    expect(document.querySelector('.site-frame')).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: '본문' }));
+  });
+
+  it("keeps the current page's group head working in the rail: it opens the flyout", () => {
+    screenIs(1280);
+    localStorage.setItem(NAV_RAIL_STORAGE_KEY, 'collapsed');
+    fakeServer({ 'GET /api/v1/me': notLoggedIn });
+    const side = renderAt('/tactics');
+    const head = within(side).getByRole('button', { name: '총력전·대결전' });
+    expect(head.hasAttribute('aria-disabled')).toBe(false);
+    fireEvent.click(head);
+    expect(head.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('gives a guest a door named 로그인 that opens the login popup', async () => {
+    screenIs(1280);
+    localStorage.setItem(NAV_RAIL_STORAGE_KEY, 'collapsed');
+    fakeServer({ 'GET /api/v1/me': notLoggedIn });
+    const side = renderAt('/terms');
+    const foot = side.querySelector('.frame-foot') as HTMLElement;
+    const door = await within(foot).findByRole('button', { name: '로그인' });
+    expect(door.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(within(foot).queryByText(GUEST_HINT)).toBeNull();
   });
 });
