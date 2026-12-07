@@ -319,7 +319,9 @@ test('a group folds and opens by its head, by pointer and keyboard, and the devi
   await expect(headOf(page, '스토리')).toBeFocused();
 });
 
-test("the current page's group opens on arrival even when it was folded", async ({ page }) => {
+test("the current page's group is always open, its head inert, the stored fold kept", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: WIDTH, height: HEIGHT });
   await page.goto('/future?preview=layout');
   const raids = headOf(page, '총력전·대결전');
@@ -331,7 +333,21 @@ test("the current page's group opens on arrival even when it was folded", async 
   await expect(raids).toHaveAttribute('aria-expanded', 'true');
   await expect(sideOf(page).locator('[aria-current="page"]')).toHaveText('택틱');
   expect(await raids.evaluate((head) => getComputedStyle(head).color)).toBe('rgb(21, 97, 168)');
-  // The fold stays stored for the other pages.
+  // Its head does nothing here: aria-disabled, no chevron, a press and Enter leave it open.
+  await expect(raids).toHaveAttribute('aria-disabled', 'true');
+  await expect(raids.locator('.frame-nav-chevron')).toHaveCount(0);
+  // (force: Playwright waits for an aria-disabled control to be enabled before pressing it.)
+  await raids.click({ force: true });
+  await raids.press('Enter');
+  await expect(raids).toHaveAttribute('aria-expanded', 'true');
+  await expect(sideOf(page).getByRole('link', { name: '택틱' })).toBeVisible();
+  expect(await page.evaluate((key) => localStorage.getItem(key), FOLD_KEY)).toBe('["raids"]');
+  // The fold stays stored for the other pages, where the head folds and opens again.
   await page.goto('/future');
+  await expect(raids).toHaveAttribute('aria-expanded', 'false');
+  await expect(raids).not.toHaveAttribute('aria-disabled');
+  await raids.click();
+  await expect(raids).toHaveAttribute('aria-expanded', 'true');
+  await raids.click();
   await expect(raids).toHaveAttribute('aria-expanded', 'false');
 });

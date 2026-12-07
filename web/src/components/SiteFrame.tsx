@@ -42,30 +42,17 @@ export function SiteFrame({ path, children }: Props) {
   const alert = account.status === 'member' ? logoutError : null;
   // Look C or A on each navigation root (31.4).
   const look = navRootProps();
-  // The folds of this device, and the group of the current page, always open on arrival: a press
-  // on its head folds it for this page still (pressedOn), and the next page in it opens it again.
+  // The folds of this device. The group holding the current page is always open (31.1): its
+  // head does nothing there, and a fold stored for it is kept for its other pages' sake but not
+  // applied on these.
   const folds = useFoldedGroups();
-  const [pressedOn, setPressedOn] = useState<string | null>(null);
-  // A new screen forgets that press, so coming back to the same page opens its group again.
-  const [seenPath, setSeenPath] = useState(path);
-  if (seenPath !== path) {
-    setSeenPath(path);
-    setPressedOn(null);
-  }
   const currentGroup = groups.find((group) =>
     group.items.some((item) => isCurrentItem(item, path)),
   )?.id;
   const fold = {
-    isFolded: (id: string) => folds.includes(id) && (id !== currentGroup || pressedOn === path),
+    isFolded: (id: string) => id !== currentGroup && folds.includes(id),
     toggle: (id: string) => {
-      if (id === currentGroup) {
-        // Folding it here, or opening it again: the stored state follows what the eye sees.
-        const shownFolded = folds.includes(id) && pressedOn === path;
-        if (folds.includes(id) === shownFolded) toggleFold(id);
-        setPressedOn(shownFolded ? null : path);
-        return;
-      }
-      toggleFold(id);
+      if (id !== currentGroup) toggleFold(id);
     },
   };
 
@@ -182,6 +169,8 @@ function FrameNav({
             data-current={current || undefined}
             data-folded={folded || undefined}
           >
+            {/* The current page's group is always open: its head stays (it names the list)
+                but is aria-disabled, with no chevron, and a press does nothing. */}
             {named && (
               <button
                 id={headId}
@@ -189,11 +178,12 @@ function FrameNav({
                 className="frame-nav-head"
                 aria-expanded={!folded}
                 aria-controls={listId}
-                onClick={() => fold.toggle(group.id)}
+                aria-disabled={current || undefined}
+                onClick={current ? undefined : () => fold.toggle(group.id)}
               >
                 {group.icon && <NavIcon d={group.icon} />}
                 <span>{group.label}</span>
-                <NavIcon d={CHEVRON} className="frame-nav-chevron" />
+                {!current && <NavIcon d={CHEVRON} className="frame-nav-chevron" />}
               </button>
             )}
             <ul

@@ -4,6 +4,8 @@ import { useSyncExternalStore } from 'react';
  * Which named groups of the 3안 menu this device keeps folded (docs/design/direction.md 31.1
  * "Groups fold"): every group is open on the first visit, and a group the person folds stays
  * folded on that device, not per account. With storage blocked the choice lasts for the page.
+ * The group holding the current page is shown open whatever is stored (SiteFrame.tsx); what is
+ * stored for it still holds on the pages outside it.
  * The sidebar's copy and the narrow menu's read the same state.
  */
 

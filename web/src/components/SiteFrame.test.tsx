@@ -248,41 +248,34 @@ describe('the folding groups (direction.md 31.1)', () => {
     expect(localStorage.getItem(NAV_FOLD_STORAGE_KEY)).toBeNull();
   });
 
-  it('keeps the group of the current page open on arrival, folded or not', () => {
+  it('keeps the group of the current page open, its head inert, the stored fold kept', () => {
     localStorage.setItem(NAV_FOLD_STORAGE_KEY, JSON.stringify(['raids', 'story']));
     const { head, list, moveTo } = frameOn('/tactics');
     expect(head('총력전·대결전').getAttribute('aria-expanded')).toBe('true');
     expect(list('총력전·대결전').hidden).toBe(false);
     expect(head('스토리').getAttribute('aria-expanded')).toBe('false');
 
-    // A press folds it on this page; the stored fold stays.
+    // Its head is aria-disabled with no chevron, and a press neither folds it nor stores anything.
+    expect(head('총력전·대결전').getAttribute('aria-disabled')).toBe('true');
+    expect(head('총력전·대결전').querySelector('.frame-nav-chevron')).toBeNull();
+    expect(head('스토리').hasAttribute('aria-disabled')).toBe(false);
     fireEvent.click(head('총력전·대결전'));
-    expect(list('총력전·대결전').hidden).toBe(true);
+    expect(list('총력전·대결전').hidden).toBe(false);
     expect(JSON.parse(localStorage.getItem(NAV_FOLD_STORAGE_KEY) ?? '')).toEqual([
       'raids',
       'story',
     ]);
 
-    // Elsewhere it stays folded; the next page in it opens it again.
+    // On a page outside it the stored fold holds again, and its head folds and opens.
     act(() => moveTo('/future'));
     expect(list('총력전·대결전').hidden).toBe(true);
+    expect(head('총력전·대결전').hasAttribute('aria-disabled')).toBe(false);
+    fireEvent.click(head('총력전·대결전'));
+    expect(list('총력전·대결전').hidden).toBe(false);
+    fireEvent.click(head('총력전·대결전'));
+    expect(list('총력전·대결전').hidden).toBe(true);
+    // Back on one of its pages it is open again.
     act(() => moveTo('/raids'));
-    expect(list('총력전·대결전').hidden).toBe(false);
-    // So does coming back to the page where it was pressed.
-    fireEvent.click(head('총력전·대결전'));
-    act(() => moveTo('/future'));
-    act(() => moveTo('/raids'));
-    expect(list('총력전·대결전').hidden).toBe(false);
-  });
-
-  it('opens the current group for good when it is pressed open again', () => {
-    localStorage.setItem(NAV_FOLD_STORAGE_KEY, JSON.stringify(['raids']));
-    const { head, list, moveTo } = frameOn('/tactics');
-    fireEvent.click(head('총력전·대결전'));
-    fireEvent.click(head('총력전·대결전'));
-    expect(list('총력전·대결전').hidden).toBe(false);
-    expect(localStorage.getItem(NAV_FOLD_STORAGE_KEY)).toBeNull();
-    act(() => moveTo('/future'));
     expect(list('총력전·대결전').hidden).toBe(false);
   });
 });
