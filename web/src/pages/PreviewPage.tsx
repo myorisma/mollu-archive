@@ -14,7 +14,7 @@ export const PREVIEW_ANSWER_MS = 3000;
 /**
  * `/tactics/{publicId}/preview?channel=<id>`, the editor's preview window (plan step 8, section
  * 4.12-9): the unsaved tactic in the read screen's parts, as the editor sends it over the channel.
- * It sends the server nothing (only the icons' images load), and it stands outside the site's
+ * It sends the server nothing (only the icons' and the boss's images load), and it stands outside the site's
  * frame: no header, no account. It asks once for the content, then takes each change. When the
  * editor leaves, the last content stays and the window says so.
  */
@@ -101,7 +101,6 @@ function Preview({ data, closed }: { data: PreviewData; closed: boolean }) {
         boss={data.boss}
         authorName={data.authorName}
         season={data.season}
-        pictures={false}
       />
       <TacticView
         document={content.document}

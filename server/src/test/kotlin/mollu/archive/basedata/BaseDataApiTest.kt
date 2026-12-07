@@ -269,6 +269,69 @@ class BaseDataApiTest : BaseDataDbTest() {
         assertTrue(banners().values.all { it == null }, banners().toString())
     }
 
+    @Test
+    fun `a boss carries the read screen's pictures for the editor's preview`() {
+        dsl.execute(
+            """
+            update bosses set banner_key = 'bosses/banner/alpha-0123456789ab.png',
+              banner_face_x = 30, banner_face_y = 40, banner_scale = 0.8,
+              insane_key = 'bosses/banner-insane/alpha-0123456789ab.png', insane_face_x = 60, insane_face_y = 20,
+              insane_scale = null
+            where key = 'alpha'
+            """.trimIndent(),
+        )
+        dsl.execute(
+            "update bosses set insane_key = 'bosses/banner-insane/bravo-0123456789ab.png', insane_taken_down = true, " +
+                "insane_face_x = null, insane_face_y = null, insane_scale = null where key = 'bravo'",
+        )
+        dsl.execute(
+            """
+            insert into boss_lobby_backgrounds (boss_key, terrain, storage_key, taken_down) values
+              ('alpha', 'street', 'bosses/lobby-bg/alpha/street-0123456789ab.png', false),
+              ('alpha', 'indoor', 'bosses/lobby-bg/alpha/indoor-0123456789ab.png', true),
+              ('alpha', 'outdoor', null, false)
+            """.trimIndent(),
+        )
+
+        fun bosses() = getJson("/api/v1/bosses").get("bosses").values().associateBy { it.get("key").stringValue() }
+
+        fun face(node: JsonNode) = listOf(node.get("x").asInt(), node.get("y").asInt(), node.get("scale").asDouble())
+
+        val alpha = bosses().getValue("alpha")
+        assertEquals("/images/bosses/banner-insane/alpha-0123456789ab.png", alpha.get("insaneUrl").stringValue())
+        assertEquals(listOf(60, 20, 1.0), face(alpha.get("insaneFace")), "no scale is 1")
+        assertEquals(listOf(30, 40, 0.8), face(alpha.get("bannerFace")))
+        assertEquals(
+            listOf("street" to "/images/bosses/lobby-bg/alpha/street-0123456789ab.png"),
+            alpha
+                .get(
+                    "lobbyBackgrounds",
+                ).values()
+                .map { it.get("terrain").stringValue() to it.get("url").stringValue() },
+            "the taken-down and the unfilled rows are not sent",
+        )
+        val bravo = bosses().getValue("bravo")
+        assertTrue(bravo.get("insaneUrl").isNull, "taken down")
+        assertEquals(listOf(50, 50, 1.0), face(bravo.get("insaneFace")))
+        assertEquals(0, bravo.get("lobbyBackgrounds").size())
+
+        // A flag on bosses/lobby-bg/ hides the lobby backgrounds alone.
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) values ('assets_taken_down', 'bosses/lobby-bg/', 'test', now())",
+        )
+        val noLobby = bosses().getValue("alpha")
+        assertEquals(0, noLobby.get("lobbyBackgrounds").size())
+        assertTrue(noLobby.get("insaneUrl").isString, "the Insane illustration stays")
+
+        // A takedown flag on bosses/ covers every boss picture.
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) values ('assets_taken_down', 'bosses/', 'test', now())",
+        )
+        val hidden = bosses().getValue("alpha")
+        assertTrue(hidden.get("insaneUrl").isNull)
+        assertEquals(0, hidden.get("lobbyBackgrounds").size())
+    }
+
     // -----------------------------------------------------------------------------------------
     // Seasons
     // -----------------------------------------------------------------------------------------

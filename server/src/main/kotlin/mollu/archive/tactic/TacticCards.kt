@@ -14,7 +14,6 @@ import org.jooq.DSLContext
 import org.jooq.Field
 import org.jooq.Record
 import org.jooq.impl.DSL
-import java.math.BigDecimal
 
 /**
  * What the in-game difficulty card (spec 7, direction.md 5.8 "내 택틱" v7) reads besides the
@@ -117,17 +116,6 @@ object TacticCards {
             prefix: String,
         ): String? = if (rowTakenDown == true || prefix in takenDown) null else assets.urlOf(key)
 
-        fun face(
-            x: Short?,
-            y: Short?,
-            scale: BigDecimal?,
-        ): PortraitFace =
-            if (x == null || y == null) {
-                PortraitFace.CENTER
-            } else {
-                PortraitFace(x.toInt(), y.toInt(), scale?.toDouble() ?: 1.0)
-            }
-
         val insane =
             shown(r.get(BOSSES.INSANE_KEY), r.get(BOSSES.INSANE_TAKEN_DOWN), AssetPrefixes.BOSS_INSANE)
                 ?.takeIf { difficulty in INSANE_ART_DIFFICULTIES }
@@ -136,12 +124,20 @@ object TacticCards {
             when {
                 insane != null -> {
                     insane to
-                        face(r.get(BOSSES.INSANE_FACE_X), r.get(BOSSES.INSANE_FACE_Y), r.get(BOSSES.INSANE_SCALE))
+                        PortraitFace.of(
+                            r.get(BOSSES.INSANE_FACE_X),
+                            r.get(BOSSES.INSANE_FACE_Y),
+                            r.get(BOSSES.INSANE_SCALE),
+                        )
                 }
 
                 banner != null -> {
                     banner to
-                        face(r.get(BOSSES.BANNER_FACE_X), r.get(BOSSES.BANNER_FACE_Y), r.get(BOSSES.BANNER_SCALE))
+                        PortraitFace.of(
+                            r.get(BOSSES.BANNER_FACE_X),
+                            r.get(BOSSES.BANNER_FACE_Y),
+                            r.get(BOSSES.BANNER_SCALE),
+                        )
                 }
 
                 else -> {

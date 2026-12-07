@@ -18,6 +18,9 @@ function boss(key: string, name: string, changes: Partial<Boss> = {}): Boss {
     maxDifficultyJp: 'insane',
     maxDifficultyGlobal: 'insane',
     bannerUrl: `/images/bosses/banner/${key}-0123456789ab.png`,
+    bannerFace: { x: 50, y: 50, scale: 1 },
+    insaneFace: { x: 50, y: 50, scale: 1 },
+    lobbyBackgrounds: [],
     ...changes,
   };
 }
