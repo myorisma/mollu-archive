@@ -73,6 +73,8 @@ export type SaveOutcome =
   | { kind: 'ended' }
   | { kind: 'gone'; why: 'notAuthor' | 'notFound' };
 
+export type SavedOutcome = Extract<SaveOutcome, { kind: 'saved' }>;
+
 /**
  * How a draft discard went (14 item 79):
  * - `discarded`: the server holds no draft. [saved] is the saved content it holds, which the editor
@@ -105,6 +107,13 @@ export type AutosaveOptions = {
    * [savedAt].
    */
   onSynced: (saved: TacticContent, savedAt: string) => void;
+  /**
+   * "저장" landed. Called before the snapshot's `saving` turns false, so that the editor shows the
+   * saved content in the same render: a listener of the snapshot renders at once, before the
+   * caller of save() goes on, and would otherwise show the edits as unsaved for one render, which
+   * the bar's live region then says (direction.md 5.8).
+   */
+  onSaved?: (outcome: SavedOutcome) => void;
   /** Someone else wrote the tactic. */
   onConflict: () => void;
   /** The server said 401. */
@@ -205,15 +214,21 @@ export class Autosave {
   /**
    * "저장": the whole content, after the drafts on their way. A draft not sent yet is dropped.
    * Pressed again while one is out, it is the same save; while that one waits to read the tactic
-   * again after a 409, the read is tried at once.
+   * again after a 409, the read is tried at once. A save that landed is told to `onSaved` before
+   * the snapshot stops saying "saving".
    */
   save(): Promise<SaveOutcome> {
     this.wake?.();
     if (this.saveFlow) return this.saveFlow;
-    const flow = this.runSave().finally(() => {
-      this.saveFlow = null;
-      this.schedule();
-    });
+    const flow = this.runSave()
+      .then((outcome) => {
+        if (outcome.kind === 'saved') this.options.onSaved?.(outcome);
+        return outcome;
+      })
+      .finally(() => {
+        this.saveFlow = null;
+        this.schedule();
+      });
     this.saveFlow = flow;
     this.update();
     return flow;
