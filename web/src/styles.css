@@ -9766,6 +9766,43 @@ li[data-dnd-dragging] > .drag-handle {
   padding: var(--space-3) 0 var(--space-2) var(--space-5);
 }
 
+/* Layout O4b (user decision 2026-12-07): the whole boss in a box of the card's proportion, only
+   above the score strip (--strip-h), so the strip never covers it. Wide only: the phone keeps the
+   card's picture band on top. */
+@media (width >= 40rem) {
+  .read-band .ig-art {
+    left: calc(var(--info) - 10rem);
+    bottom: var(--strip-h, 0px);
+    mask-image: linear-gradient(to right, transparent, #000 4rem);
+  }
+
+  .read-band .ig-boss {
+    --art-h: calc(var(--band-h) - var(--strip-h, 0px));
+  }
+
+  /* The card's scrim, ending earlier as the box starts earlier. */
+  .read-band .ig-scrim {
+    background:
+      radial-gradient(
+        ellipse calc(var(--info) + 9rem) 4.5rem at 0 0,
+        var(--mine-scrim-mid) 55%,
+        transparent
+      ),
+      linear-gradient(
+        to right,
+        var(--mine-scrim-start) 0,
+        var(--mine-scrim-mid) calc(var(--info) - 7rem),
+        transparent calc(var(--info) + 1rem)
+      );
+  }
+
+  /* Room for a 144px boss above the strip. */
+  .read-band .ig-text {
+    box-sizing: border-box;
+    min-height: 9rem;
+  }
+}
+
 /* The content word in the party count's slot: the leaned sky tick, then "대결전". */
 .read-content::before {
   top: 0.3rem;

@@ -170,7 +170,7 @@ async function lookAtReaders(
   await popup.close();
   const screens = [
     // The preview also at its popup's own width.
-    { name: 'preview', path: address, widths: [...WIDTHS, 520] },
+    { name: 'preview', path: address, widths: [...WIDTHS, 720] },
     { name: 'read screen', path: readPath(publicId), widths: WIDTHS },
   ];
   // A page for each screen.

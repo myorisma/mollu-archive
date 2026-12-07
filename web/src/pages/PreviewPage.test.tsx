@@ -287,7 +287,7 @@ describe('the editor and its preview', () => {
     expect(address).toBe(`/tactics/T1/preview?channel=${channel}`);
     expect(editor.windowOpen.mock.lastCall?.slice(1)).toEqual([
       `preview-${channel}`,
-      'popup,width=520,height=800',
+      'popup,width=720,height=800',
     ]);
     expect(screen.queryByRole('link', { name: '새 탭에서 미리보기 열기' })).toBeNull();
 
