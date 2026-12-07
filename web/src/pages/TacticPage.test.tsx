@@ -36,7 +36,7 @@ const loaded =
 
 /**
  * Makes window.matchMedia answer as a window [width] px wide (1rem = 16px) would; jsdom has none.
- * It reads only the `(width < Nrem)` form and the formation cards' motion question (motion is
+ * It reads only the `(width < Nrem)` and `(width >= Nrem)` forms and the formation cards' motion question (motion is
  * fine), so a query of another form fails the test.
  */
 function screenIs(width: number) {
@@ -51,9 +51,15 @@ function screenIs(width: number) {
           removeEventListener: () => {},
         };
       }
-      const below = /^\(width < (\d+(?:\.\d+)?)rem\)$/.exec(query);
-      if (!below) throw new Error(`Cannot read the media query ${query}`);
-      return { matches: width < Number(below[1]) * 16, media: query };
+      const rule = /^\(width (<|>=) (\d+(?:\.\d+)?)rem\)$/.exec(query);
+      if (!rule) throw new Error(`Cannot read the media query ${query}`);
+      const edge = Number(rule[2]) * 16;
+      return {
+        matches: rule[1] === '<' ? width < edge : width >= edge,
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      };
     }),
   );
 }

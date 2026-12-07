@@ -142,9 +142,9 @@ async function newTableLeaks(): Promise<string[]> {
   return (await tableLeaks()).filter((leak) => !leaksAtStart.has(leak));
 }
 
-/** The sidebar, whose 나의 집무실 holds the account place (direction.md 5.1a). */
+/** The sidebar, whose foot holds the account place (direction.md 31.1). */
 function accountMenu(page: Page) {
-  return page.locator('nav.sidebar');
+  return page.locator('.frame-side');
 }
 
 /** The value next to a term of the my-info list (the `dl.details` of MePage.tsx). */
@@ -463,13 +463,15 @@ test('a member with a 16-letter name fits a 320px wide screen', async ({ page })
 
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto('/');
-  // The menu is folded behind the menu button there (direction.md 5.1 "폰 헤더").
+  // The menu is in the drawer behind the menu button there (direction.md 31.3).
   await page.getByRole('banner').getByRole('button', { name: '메뉴' }).click();
-  await expect(
-    page.locator('.header-menu').getByText(`${LONG_NAME} 선생님`, { exact: true }),
-  ).toBeVisible();
-  await expect(page.getByRole('main').locator('.home-notice')).toBeVisible();
+  const drawer = page.getByRole('dialog', { name: '메뉴' });
+  await expect(drawer.getByText(`${LONG_NAME} 선생님`, { exact: true })).toBeVisible();
   let widths = await widthsOf(page);
+  expect(widths.scrollWidth, 'drawer').toBeLessThanOrEqual(widths.innerWidth);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('main').locator('.home-notice')).toBeVisible();
+  widths = await widthsOf(page);
   expect(widths.scrollWidth, 'home').toBeLessThanOrEqual(widths.innerWidth);
 
   await page.goto('/me');

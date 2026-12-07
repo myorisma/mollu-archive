@@ -5,7 +5,7 @@ import { SiteLogoLink } from './SiteFrameParts';
 const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
- * The drawer of the new frame below 64rem (direction.md 31.3): a `<dialog>` opened with showModal
+ * The site's drawer below 64rem (direction.md 31.3): a `<dialog>` opened with showModal
  * while [open], so the page behind it is inert, over a scrim. Its head is the logo and a × "메뉴
  * 닫기"; then the menu and the foot ([children]). The focus goes to the ×, Tab and Shift+Tab go
  * round its controls (all of them, links too, in every engine), and Esc, the ×, a press on the

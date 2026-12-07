@@ -49,9 +49,9 @@ function renameButton(): HTMLButtonElement {
   return screen.getByRole('button', { name: '바꾸기' }) as HTMLButtonElement;
 }
 
-/** The sidebar, whose 나의 집무실 ends with the account row (direction.md 5.1a). */
+/** The sidebar, whose foot holds the account row (direction.md 31.1). */
 function accountPlace(): HTMLElement {
-  return document.querySelector('nav.sidebar') as HTMLElement;
+  return document.querySelector('.frame-side') as HTMLElement;
 }
 
 /** Home, where a logout on a member's page lands, with no notice (spec 7). */

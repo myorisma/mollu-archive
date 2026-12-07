@@ -127,7 +127,7 @@ test('writing starts from the 작성 of the list, for a member only; the home is
 
   // The sidebar's 택틱 leads to the list, whose 작성 leads to the 보스 정보 screen (5.9).
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.locator('nav.sidebar').getByRole('link', { name: '택틱', exact: true }).click();
+  await page.locator('.frame-side').getByRole('link', { name: '택틱', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('택틱 목록');
   const write = page.getByRole('main').getByRole('link', { name: '작성' });
   await expect(write).toHaveAttribute('href', '/tactics/new');
@@ -147,7 +147,7 @@ test('writing starts from the 작성 of the list, for a member only; the home is
   const visitor = await browser.newPage();
   await visitor.goto('/tactics');
   await expect(
-    visitor.locator('nav.sidebar').getByRole('button', { name: '로그인' }),
+    visitor.locator('.frame-side').getByRole('button', { name: '로그인' }),
   ).toBeVisible();
   await expect(visitor.getByRole('heading', { level: 1 })).toHaveText('택틱 목록');
   await expect(visitor.getByRole('link', { name: '작성' })).toHaveCount(0);
@@ -472,13 +472,13 @@ test("a visitor gets the public list for a liked link, and the sidebar's 로그�
   const main = page.getByRole('main');
   await expect(main.getByRole('button', { name: '좋아요한 택틱' })).toHaveCount(0);
   await expect(main.locator('.list-empty')).toContainText('아직 전체 공개한 택틱이 없습니다.');
-  const sidebar = page.locator('nav.sidebar');
+  const sidebar = page.locator('.frame-side');
   await expect(sidebar.getByRole('button', { name: '로그인' })).toBeVisible();
   await expect(sidebar.getByRole('link', { name: '택틱', exact: true })).toHaveAttribute(
     'href',
     '/tactics',
   );
-  await expect(sidebar.getByRole('link', { name: '총력전·대결전' })).toHaveAttribute(
+  await expect(sidebar.getByRole('link', { name: '시즌·보스 정보' })).toHaveAttribute(
     'href',
     '/raids',
   );
@@ -511,7 +511,7 @@ test('the home, the 총력전·대결전 screen, the list and the liked filter f
       await shot(each, `${theme}-home-${width}`);
 
       await each.goto('/raids');
-      await expect(each.getByRole('heading', { level: 1 })).toHaveText('총력전·대결전');
+      await expect(each.getByRole('heading', { level: 1 })).toHaveText('시즌·보스 정보');
       await expectFits(each, width, `the 총력전·대결전 screen, ${at}`);
       await shot(each, `${theme}-raids-${width}`);
 

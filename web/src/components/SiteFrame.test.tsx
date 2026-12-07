@@ -1,32 +1,37 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AccountProvider } from '../account';
+import { type ReactNode, useRef } from 'react';
+import {
+  createMemoryRouter,
+  MemoryRouter,
+  Navigate,
+  Outlet,
+  RouterProvider,
+  useLocation,
+} from 'react-router';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AccountProvider, useAccount } from '../account';
 import { NAV_FOLD_STORAGE_KEY, resetFoldsForTest } from '../navFold';
+import { tidyPath } from '../navigation';
 import { NAV_RAIL_STORAGE_KEY, resetRailForTest } from '../navRail';
-import { readPreviewOnLoad, turnPreviewOff } from '../siteFrame';
 import {
   clearCsrfCookie,
   fakeServer,
+  heldAnswer,
   member,
   notLoggedIn,
   problem,
   setCsrfCookie,
 } from '../testing/fakeServer';
+import { useArrivalFocus } from '../useArrivalFocus';
+import { LogoutButton } from './LogoutButton';
+import { SiteFrame } from './SiteFrame';
 import { GUEST_HINT } from './SiteFrameParts';
-import { SiteLayout } from './SiteLayout';
 
-// The new frame, 3안 (direction.md 31), as this device's preview draws it while the switch is off.
-
-beforeEach(() => {
-  window.history.replaceState(null, '', '/?preview=layout');
-  readPreviewOnLoad();
-});
+// The site frame, 3안 (direction.md 31).
 
 afterEach(() => {
   cleanup();
   clearCsrfCookie();
-  turnPreviewOff();
   localStorage.clear();
   resetFoldsForTest();
   resetRailForTest();
@@ -37,7 +42,7 @@ afterEach(() => {
 function renderAt(path: string, heading = <h1>본문</h1>) {
   render(
     <AccountProvider>
-      <SiteLayout path={path}>{heading}</SiteLayout>
+      <SiteFrame path={path}>{heading}</SiteFrame>
     </AccountProvider>,
     { wrapper: MemoryRouter },
   );
@@ -75,12 +80,11 @@ function memberAt(
   return renderAt(path);
 }
 
-describe('the new frame', () => {
+describe('the site frame', () => {
   it('has the sidebar between the skip link and the page, outside the footer', () => {
     fakeServer({ 'GET /api/v1/me': notLoggedIn });
     const side = renderAt('/terms');
     expect(document.querySelector('.site-frame')).not.toBeNull();
-    expect(document.querySelector('.site-framed')).toBeNull();
     const follows = (a: Node, b: Node) =>
       Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
     expect(follows(screen.getByRole('link', { name: '본문으로 건너뛰기' }), side)).toBe(true);
@@ -131,7 +135,7 @@ describe('the new frame', () => {
       within(foot)
         .getAllByRole('button')
         .map((button) => button.textContent),
-    ).toEqual(['다크 모드', '끄기']);
+    ).toEqual(['다크 모드']);
   });
 
   it('shows a failed logout in a band under the account row, in the foot', async () => {
@@ -152,32 +156,6 @@ describe('the new frame', () => {
     const current = side.querySelector('[aria-current="page"]') as HTMLElement;
     expect(current.textContent).toBe('시즌·보스 정보');
     expect(current.closest('.frame-nav-group')?.hasAttribute('data-current')).toBe(true);
-  });
-
-  it('has the preview note, whose 끄기 brings the old frame back', async () => {
-    fakeServer({ 'GET /api/v1/me': notLoggedIn });
-    const side = renderAt('/terms');
-    const note = side.querySelector('.frame-preview') as HTMLElement;
-    expect(note.textContent).toBe('미리 보기끄기');
-
-    act(() => {
-      fireEvent.click(within(note).getByRole('button', { name: '끄기' }));
-    });
-
-    expect(document.querySelector('.site-frame')).toBeNull();
-    expect(document.querySelector('.site-framed')).not.toBeNull();
-    expect(localStorage.getItem('mollu-archive.preview-layout')).toBeNull();
-    // The button is gone with the frame: the focus goes to the page, as the h1 here cannot take it.
-    expect(document.activeElement).toBe(screen.getByRole('main'));
-  });
-
-  it('gives the h1 the focus after 끄기 when it can take it', () => {
-    fakeServer({ 'GET /api/v1/me': notLoggedIn });
-    const side = renderAt('/terms', <h1 tabIndex={-1}>본문</h1>);
-    act(() => {
-      fireEvent.click(within(side).getByRole('button', { name: '끄기' }));
-    });
-    expect(document.activeElement).toBe(screen.getByRole('heading', { name: '본문' }));
   });
 
   it('is a landmark holding the logo, the menu and the foot', () => {
@@ -209,9 +187,9 @@ describe('the folding groups (direction.md 31.1)', () => {
     fakeServer({ 'GET /api/v1/me': notLoggedIn });
     const ui = (path: string) => (
       <AccountProvider>
-        <SiteLayout path={path}>
+        <SiteFrame path={path}>
           <h1>본문</h1>
-        </SiteLayout>
+        </SiteFrame>
       </AccountProvider>
     );
     const view = render(ui(first), { wrapper: MemoryRouter });
@@ -443,9 +421,9 @@ describe('the rail (direction.md 31.2)', () => {
     });
     const ui = (path: string) => (
       <AccountProvider>
-        <SiteLayout path={path}>
+        <SiteFrame path={path}>
           <h1>본문</h1>
-        </SiteLayout>
+        </SiteFrame>
       </AccountProvider>
     );
     const view = render(ui('/terms'), { wrapper: MemoryRouter });
@@ -492,21 +470,15 @@ describe('the rail (direction.md 31.2)', () => {
     expect(panel.hidden).toBe(false);
     expect(within(panel).getByRole('button', { name: '로그아웃' })).toBeTruthy();
     expect(within(foot).getByRole('button', { name: '다크 모드' })).toBeTruthy();
-    expect(within(foot).getByRole('button', { name: '미리 보기 끄기' })).toBeTruthy();
   });
 
-  it('stays the 사이드 메뉴 landmark, and its 끄기 icon puts the focus on the h1', () => {
+  it('stays the 사이드 메뉴 landmark', () => {
     screenIs(1280);
     localStorage.setItem(NAV_RAIL_STORAGE_KEY, 'collapsed');
     fakeServer({ 'GET /api/v1/me': notLoggedIn });
-    const side = renderAt('/terms', <h1 tabIndex={-1}>본문</h1>);
+    const side = renderAt('/terms');
     expect(side.hasAttribute('data-collapsed')).toBe(true);
     expect(screen.getByRole('complementary', { name: '사이드 메뉴' })).toBe(side);
-    act(() => {
-      fireEvent.click(within(side).getByRole('button', { name: '미리 보기 끄기' }));
-    });
-    expect(document.querySelector('.site-frame')).toBeNull();
-    expect(document.activeElement).toBe(screen.getByRole('heading', { name: '본문' }));
   });
 
   it("keeps the current page's group head working in the rail: it opens the flyout", () => {
@@ -673,5 +645,222 @@ describe('the top bar and the drawer (direction.md 31.3)', () => {
     const { toggle, dialog } = open();
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     expect(dialog.hasAttribute('open')).toBe(false);
+  });
+
+  /** The bar's menu button and its drawer, and whether the drawer is open. */
+  function drawerParts() {
+    const toggle = within(document.querySelector('.frame-bar') as HTMLElement).getByRole('button', {
+      name: '메뉴',
+    });
+    const dialog = document.getElementById(
+      toggle.getAttribute('aria-controls') ?? '',
+    ) as HTMLElement;
+    return { toggle, dialog };
+  }
+
+  function expectOpen(open: boolean) {
+    const { toggle, dialog } = drawerParts();
+    expect(toggle.getAttribute('aria-expanded')).toBe(String(open));
+    expect(dialog.hasAttribute('open')).toBe(open);
+  }
+
+  it('closes when the screen changes', () => {
+    fakeServer({ 'GET /api/v1/me': notLoggedIn });
+    const ui = (path: string) => (
+      <AccountProvider>
+        <SiteFrame path={path}>
+          <h1>본문</h1>
+        </SiteFrame>
+      </AccountProvider>
+    );
+    const view = render(ui('/terms'), { wrapper: MemoryRouter });
+    fireEvent.click(drawerParts().toggle);
+    expectOpen(true);
+    view.rerender(ui('/privacy'));
+    expectOpen(false);
+  });
+
+  it('gives the focus to the menu button when an item closes it, and a new screen takes it on', async () => {
+    fakeServer({ 'GET /api/v1/me': () => Response.json(member()) });
+    // /me/tactics stands for a member's page that a guard sends home in place of its entry.
+    const router = createMemoryRouter(
+      [
+        {
+          element: <Frame />,
+          children: [
+            { index: true, element: <Page name="홈" /> },
+            { path: 'students', element: <Page name="학생부" /> },
+            { path: 'me/tactics', element: <Navigate to="/" replace /> },
+          ],
+        },
+      ],
+      { initialEntries: ['/'] },
+    );
+    render(<RouterProvider router={router} />);
+    const { toggle } = drawerParts();
+    // The account has arrived (the closed drawer reads nothing; the sidebar has the same foot).
+    await within(document.querySelector('.frame-side') as HTMLElement).findByRole('button', {
+      name: '로그아웃',
+    });
+    const pressItem = async (name: string) => {
+      fireEvent.click(toggle);
+      expectOpen(true);
+      const item = within(drawerParts().dialog).getByRole('link', { name });
+      item.focus();
+      await act(async () => {
+        fireEvent.click(item);
+      });
+      expectOpen(false);
+    };
+
+    // The current page's item: a replace, which brings no h1 focus.
+    await pressItem('홈');
+    expect(router.state.historyAction).toBe('REPLACE');
+    expect(document.activeElement).toBe(toggle);
+
+    // A guard's redirect: home again, in place of the entry.
+    await pressItem('내 택틱');
+    expect(router.state.location.pathname).toBe('/');
+    expect(router.state.historyAction).toBe('REPLACE');
+    expect(document.activeElement).toBe(toggle);
+
+    // A new screen (a PUSH) takes the focus on to its h1.
+    await pressItem('학생부');
+    expect(router.state.historyAction).toBe('PUSH');
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: '학생부' }));
+  });
+
+  it('stays open after a failed logout, with the band in its foot', async () => {
+    memberAt('/terms', () => problem(500));
+    const { toggle, dialog } = drawerParts();
+    fireEvent.click(toggle);
+    expectOpen(true);
+    fireEvent.click(await within(dialog).findByRole('button', { name: '로그아웃' }));
+
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert.textContent).toBe(
+      '로그아웃하지 못했습니다. 잠시 뒤 다시 시도해 주세요. (HTTP 500)',
+    );
+    expect(alert.className).toBe('frame-alert');
+    expectOpen(true);
+  });
+});
+
+/** A page that takes the focus to its h1 as the real ones do (useArrivalFocus). */
+function Page({ name }: { name: string }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useArrivalFocus(heading);
+  return (
+    <h1 ref={heading} tabIndex={-1}>
+      {name}
+    </h1>
+  );
+}
+
+/** The frame of the app's routes (App.tsx) without the providers the test needs not. */
+function Frame() {
+  return (
+    <AccountProvider>
+      <SiteFrame path={tidyPath(useLocation().pathname)}>
+        <Outlet />
+      </SiteFrame>
+    </AccountProvider>
+  );
+}
+
+/** A screen that ends the session, as the server's 401 to a member's request does. */
+function SessionEndingScreen() {
+  const { setSessionEnded } = useAccount();
+  return (
+    <button type="button" onClick={setSessionEnded}>
+      세션 끝내기
+    </button>
+  );
+}
+
+describe('the logout failure band and the account (direction.md 31.1, 5.1)', () => {
+  function renderMember(
+    path: string,
+    page: ReactNode,
+    ...logouts: (() => Response | Promise<Response>)[]
+  ) {
+    setCsrfCookie('frame-token');
+    let presses = 0;
+    fakeServer({
+      'GET /api/v1/me': () => Response.json(member()),
+      'POST /logout': () => logouts[Math.min(presses++, logouts.length - 1)](),
+    });
+    render(
+      <AccountProvider>
+        <SiteFrame path={path}>{page}</SiteFrame>
+      </AccountProvider>,
+      { wrapper: MemoryRouter },
+    );
+    return document.querySelector('.frame-side .frame-foot') as HTMLElement;
+  }
+
+  it('drops the band when logout is pressed again, and has none after it worked', async () => {
+    const held = heldAnswer();
+    const foot = renderMember('/terms', <p>본문</p>, () => problem(500), held.answer);
+    fireEvent.click(await within(foot).findByRole('button', { name: '로그아웃' }));
+    await within(foot).findByRole('alert');
+
+    fireEvent.click(within(foot).getByRole('button', { name: '로그아웃' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    await act(async () => held.release(new Response(null, { status: 204 })));
+    expect(await within(foot).findByRole('button', { name: '로그인' })).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('drops the band when the session ends and the member is a visitor', async () => {
+    const foot = renderMember('/terms', <SessionEndingScreen />, () => problem(500));
+    fireEvent.click(await within(foot).findByRole('button', { name: '로그아웃' }));
+    await within(foot).findByRole('alert');
+
+    fireEvent.click(screen.getByRole('button', { name: '세션 끝내기' }));
+
+    expect(await within(foot).findByRole('button', { name: '로그인' })).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it("leaves a failed logout of the page right after its button, not in the foot's band", async () => {
+    // MePage's logout takes no onError: its text stays in the page (direction.md 5.1, 5.4).
+    const foot = renderMember('/me', <LogoutButton />, () => problem(500));
+    await within(foot).findByText('테스트선생 선생님');
+    const main = screen.getByRole('main');
+    const logout = within(main).getByRole('button', { name: '로그아웃' });
+
+    fireEvent.click(logout);
+
+    const alert = await within(main).findByRole('alert');
+    expect(logout.nextElementSibling).toBe(alert);
+    expect(within(foot).queryByRole('alert')).toBeNull();
+  });
+
+  it('adds 관리 for an admin, after 나의 집무실', async () => {
+    setCsrfCookie('frame-token');
+    fakeServer({ 'GET /api/v1/me': () => Response.json(member({ role: 'admin' })) });
+    const side = renderAt('/terms');
+    await within(side).findByRole('button', { name: '로그아웃' });
+    const names = lists(side).map((list) => list[0]);
+    expect(names).toEqual([null, '총력전·대결전', '스토리', '나의 집무실', '관리']);
+  });
+});
+
+describe('the skip link', () => {
+  it('moves the focus to the page, keeping the address, and lets it go once it leaves', () => {
+    fakeServer({ 'GET /api/v1/me': notLoggedIn });
+    renderAt('/terms');
+    const skip = screen.getByRole('link', { name: '본문으로 건너뛰기' });
+    const main = screen.getByRole('main');
+    expect(skip.getAttribute('href')).toBe(`#${main.id}`);
+    expect(main.hasAttribute('tabindex')).toBe(false);
+    // Not followed: fireEvent.click is false when the click's default was prevented.
+    expect(fireEvent.click(skip)).toBe(false);
+    expect(document.activeElement).toBe(main);
+
+    fireEvent.pointerDown(main);
+    expect(main.hasAttribute('tabindex')).toBe(false);
   });
 });

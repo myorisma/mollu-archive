@@ -12,7 +12,7 @@ import { AccountProvider } from './account';
 import { IconsProvider } from './components/GameIcons';
 import { AdminRoute, ComingSoonRoute, GoHome } from './components/Guards';
 import { LoginPopupProvider } from './components/LoginPopup';
-import { SiteLayout } from './components/SiteLayout';
+import { SiteFrame } from './components/SiteFrame';
 import { tidyPath } from './navigation';
 import { AdminSchedulePage } from './pages/AdminSchedulePage';
 import { EditorPage } from './pages/EditorPage';
@@ -43,9 +43,9 @@ function Layout() {
     <AccountProvider>
       <IconsProvider>
         <LoginPopupProvider>
-          <SiteLayout path={path}>
+          <SiteFrame path={path}>
             <Outlet />
-          </SiteLayout>
+          </SiteFrame>
         </LoginPopupProvider>
       </IconsProvider>
     </AccountProvider>

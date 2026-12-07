@@ -1,11 +1,10 @@
 import { reaches, SITE_NAV, type SiteNavGroup, type SiteNavItem, type Viewer } from './siteNav';
 
 /*
- * The menu of the new site frame, 3안 (docs/design/direction.md 31.1 "Menu groups"; spec 7): the
- * same items at the same addresses as siteNav.ts, regrouped. Only the new frame reads it; the old
- * frame keeps SITE_NAV's order. The items are SITE_NAV's own objects (found by address), so a
- * 준비 중 line and the routes of App.tsx stay one list. When the old frame goes (direction.md 31.5),
- * this becomes the menu and SITE_NAV keeps only the routes' list.
+ * The site's menu, 3안 (docs/design/direction.md 31.1 "Menu groups"; spec 7): the items of
+ * siteNav.ts at the same addresses, regrouped. The items are SITE_NAV's own objects (found by
+ * address; the /raids item without its drawing), so a name, a 준비 중 line and the routes of
+ * App.tsx stay one list.
  */
 
 export type FrameNavGroupId = 'top' | 'raids' | 'story' | 'office' | 'admin';
@@ -19,9 +18,6 @@ export type FrameNavGroup = {
   audience: SiteNavGroup['audience'];
   items: readonly SiteNavItem[];
 };
-
-/** "시즌·보스 정보": the item at /raids, called "총력전·대결전" until 2026-12-07 (31.1). */
-export const RAIDS_ITEM_LABEL = '시즌·보스 정보';
 
 function item(href: string): SiteNavItem {
   for (const group of SITE_NAV) {
@@ -38,7 +34,7 @@ function groupOf(id: 'office' | 'admin'): SiteNavGroup {
 }
 
 const office = groupOf('office');
-// The item at /raids, renamed; its drawing is now its group's.
+// The item at /raids; its drawing is its group's in this menu.
 const { icon: raidsIcon, ...raidsItem } = item('/raids');
 const admin = groupOf('admin');
 
@@ -54,7 +50,7 @@ export const FRAME_NAV: readonly FrameNavGroup[] = [
     // A shield with a line across (the /raids item's drawing).
     icon: raidsIcon,
     audience: 'everyone',
-    items: [{ ...raidsItem, label: frameItemLabel(raidsItem) }, item('/tactics')],
+    items: [raidsItem, item('/tactics')],
   },
   {
     id: 'story',
@@ -69,7 +65,7 @@ export const FRAME_NAV: readonly FrameNavGroup[] = [
 ];
 
 /**
- * The groups [viewer] sees in the new frame: 나의 집무실 for members only (a guest's 로그인 is in
+ * The groups [viewer] sees: 나의 집무실 for members only (a guest's 로그인 is in
  * the sidebar's foot, 31.1) and 관리 for admins. While the account loads, the groups for everyone.
  */
 export function frameNavFor(
@@ -77,11 +73,6 @@ export function frameNavFor(
   groups: readonly FrameNavGroup[] = FRAME_NAV,
 ): FrameNavGroup[] {
   return groups.filter((group) => reaches(viewer, group.audience));
-}
-
-/** An item's name in the new frame: the /raids item is "시즌·보스 정보" there (its 준비 중 h1 too). */
-export function frameItemLabel(entry: SiteNavItem): string {
-  return entry.href === '/raids' ? RAIDS_ITEM_LABEL : entry.label;
 }
 
 /**
@@ -92,8 +83,7 @@ export function frameItemLabel(entry: SiteNavItem): string {
 export const NAV_TILES = true;
 
 /**
- * The attributes of a navigation root of the new frame (the sidebar, later its rail, and the
- * narrow menu): the fixed class `panel` draws the panel ground, the rows' cut plates and the foot
+ * The attributes of a navigation root (the sidebar, which is also the rail, and the drawer): the fixed class `panel` draws the panel ground, the rows' cut plates and the foot
  * strip (look A); `data-nav="tiles"` adds the tiles (look C). A is the same markup without it.
  */
 export function navRootProps(tiles: boolean = NAV_TILES): {

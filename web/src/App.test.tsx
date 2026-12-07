@@ -91,7 +91,7 @@ describe('App', () => {
   it('opens the home with a short guide alone: no write button, no tactics, no bosses (5.7)', async () => {
     const fetchMock = stubFetch({ '/api/v1/me': () => Response.json(member()) });
     render(<App />);
-    await within(screen.getByRole('banner')).findByRole('button', { name: '로그아웃' });
+    await within(sidebar()).findByRole('button', { name: '로그아웃' });
 
     const main = screen.getByRole('main');
     expect([...main.querySelectorAll('p')].map((line) => line.textContent)).toEqual([
@@ -129,8 +129,8 @@ describe('the tactic list', () => {
   });
 });
 
-/** The sidebar, whose 나의 집무실 holds the account place (direction.md 5.1a). */
-const sidebar = () => document.querySelector('nav.sidebar') as HTMLElement;
+/** The sidebar, whose foot holds the account place (direction.md 31.1). */
+const sidebar = () => document.querySelector('.frame-side') as HTMLElement;
 
 describe('the 총력전·대결전 screen', () => {
   it('is a placeholder with its title and one line, for anyone', async () => {
@@ -140,11 +140,11 @@ describe('the 총력전·대결전 screen', () => {
     await within(sidebar()).findByRole('button', { name: '로그인' });
 
     const main = screen.getByRole('main');
-    expect(within(main).getByRole('heading', { level: 1 }).textContent).toBe('총력전·대결전');
+    expect(within(main).getByRole('heading', { level: 1 }).textContent).toBe('시즌·보스 정보');
     expect([...main.querySelectorAll('p')].map((line) => line.textContent)).toEqual([
       '시즌 정보와 보스 스펙, 스킬을 볼 수 있는 화면을 준비하고 있습니다.',
     ]);
-    expect(document.title).toBe('총력전·대결전 · 몰루 아카이브');
+    expect(document.title).toBe('시즌·보스 정보 · 몰루 아카이브');
     // Opened by its address: the focus stays where the browser put it.
     expect(document.activeElement).toBe(document.body);
   });
@@ -156,7 +156,7 @@ describe('the 총력전·대결전 screen', () => {
     await within(sidebar()).findByRole('button', { name: '로그인' });
 
     await act(() => router.navigate('/raids'));
-    const heading = screen.getByRole('heading', { level: 1, name: '총력전·대결전' });
+    const heading = screen.getByRole('heading', { level: 1, name: '시즌·보스 정보' });
     expect(heading.tabIndex).toBe(-1);
     expect(document.activeElement).toBe(heading);
     // Back and forward leave the focus alone.
@@ -319,7 +319,7 @@ describe('App by address', () => {
     ['/privacy', '개인정보처리방침'],
     ['/references', '참고 자료'],
     ['/tactics', '택틱 목록'],
-    ['/raids', '총력전·대결전'],
+    ['/raids', '시즌·보스 정보'],
   ])('%s shows %s', (path, title) => {
     openAt(path);
     stubFetch({});
@@ -507,7 +507,7 @@ describe('App by address', () => {
     render(<App />);
 
     await within(sidebar()).findByRole('button', { name: '로그아웃' });
-    const marked = [...document.querySelectorAll('nav.sidebar [aria-current]')];
+    const marked = [...document.querySelectorAll('.frame-side [aria-current]')];
     expect(marked.map((link) => link.textContent)).toEqual(['내 정보']);
   });
 
@@ -517,7 +517,7 @@ describe('App by address', () => {
     render(<App />);
 
     await within(sidebar()).findByRole('button', { name: '로그아웃' });
-    expect(document.querySelector('nav.sidebar')).not.toBeNull();
+    expect(document.querySelector('.frame-side')).not.toBeNull();
     expect(document.querySelectorAll('[aria-current]')).toHaveLength(0);
   });
 

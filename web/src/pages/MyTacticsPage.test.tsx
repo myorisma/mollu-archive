@@ -299,7 +299,7 @@ describe('MyTacticsPage', () => {
     expect(titles()).toEqual(titlesOf(1, 10));
 
     await click(
-      within(document.querySelector('nav.sidebar') as HTMLElement).getByRole('button', {
+      within(document.querySelector('.frame-side') as HTMLElement).getByRole('button', {
         name: '로그아웃',
       }),
     );

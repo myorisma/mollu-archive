@@ -83,8 +83,8 @@ async function openPages(context: BrowserContext): Promise<Map<Variant, Page>> {
 async function waitForScreen(page: Page, menuItem: 'visitor' | 'member'): Promise<void> {
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(
-    page.locator(menuItem === 'visitor' ? '.site-nav-login' : '.site-nav-account').first(),
-    // Attached: below 64rem the sidebar's copy is folded behind the menu button.
+    page.locator(menuItem === 'visitor' ? '.frame-login' : '.frame-account').first(),
+    // Attached: below 64rem the sidebar is hidden and the drawer's copy is closed.
   ).toBeAttached();
   // Not the editor's drag library's own live regions, which stay on the page, empty, nor home's
   // notice for an address it sends home (spec 7), which stays with the screen.
@@ -367,7 +367,7 @@ test("a member's screens", async ({ context }, testInfo) => {
       await shoot(page, variant, 'member-renamed', testInfo);
     });
 
-    // The account place's logout fails: the band under the header band. The request never reaches the server,
+    // The account place's logout fails: the band under the account row. The request never reaches the server,
     // so the member stays logged in.
     await eachPage(pages, async (page, variant) => {
       await page.route('**/logout', (route) =>
@@ -375,15 +375,15 @@ test("a member's screens", async ({ context }, testInfo) => {
       );
       await page.goto('/me');
       await waitForScreen(page, 'member');
-      // On a phone the logout is in the folded menu (direction.md 5.1 "폰 헤더").
+      // On a phone the logout is in the drawer (direction.md 31.3).
       const menuButton = page.getByRole('banner').getByRole('button', { name: '메뉴' });
       if (await menuButton.isVisible()) await menuButton.click();
       await page
-        .locator('.site-nav-account')
+        .locator('.frame-account')
         .filter({ visible: true })
         .getByRole('button', { name: '로그아웃' })
         .click();
-      await expect(page.getByRole('banner').getByRole('alert')).toBeVisible();
+      await expect(page.locator('.frame-alert').filter({ visible: true })).toBeVisible();
       await shoot(page, variant, 'member-logout-failed', testInfo);
       await page.unroute('**/logout');
     });
