@@ -1,4 +1,5 @@
 import { type ReactNode, useId, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Link } from 'react-router';
 import { useAccount, viewerOf } from '../account';
 import { teacherName } from '../displayName';
@@ -67,12 +68,13 @@ export function SiteFrame({ path, children }: Props) {
           </div>
         </div>
       </header>
-      {/* From 64rem: the sidebar, the height of the screen, beside the page and the footer. */}
-      <div className="frame-side">
+      {/* From 64rem: the sidebar, the height of the screen, beside the page and the footer. A
+          landmark of its own, so the logo and the foot are inside one too (axe "region"). */}
+      <aside className="frame-side" aria-label="사이드 메뉴">
         <SiteLogoLink className="site-name frame-logo" width={160} height={61} />
         <FrameNav className="frame-side-nav" groups={groups} path={path} />
         <FrameFoot alert={alert} onLogoutError={setLogoutError} />
-      </div>
+      </aside>
       <main id="main" ref={mainRef} className="page">
         {children}
       </main>
@@ -197,13 +199,34 @@ function FrameFoot({
       {preview && !NEW_SITE_FRAME && (
         <p className="frame-preview">
           <span>미리 보기</span>
-          <button type="button" className="link-button" onClick={() => turnPreviewOff()}>
+          <button type="button" className="link-button" onClick={leavePreview}>
             끄기
           </button>
         </p>
       )}
     </div>
   );
+}
+
+/**
+ * The preview note's 끄기: today's frame takes the place of this one at once, so the button that
+ * had the focus is gone. The focus goes where an arrival puts it: the page's h1, or the page.
+ */
+function leavePreview() {
+  flushSync(() => turnPreviewOff());
+  focusPageStart();
+}
+
+/** The page's h1 takes the focus; a page whose h1 cannot (no tabindex) gives it to the page. */
+function focusPageStart(doc: Document = document) {
+  const heading = doc.querySelector<HTMLElement>('main h1');
+  heading?.focus();
+  if (heading && doc.activeElement === heading) return;
+  const main = doc.querySelector<HTMLElement>('main');
+  if (!main) return;
+  main.tabIndex = -1;
+  main.addEventListener('blur', () => main.removeAttribute('tabindex'), { once: true });
+  main.focus();
 }
 
 /** The guest's place in the foot: the hint over the blue in-game 로그인 (`ig-ok`, 5.2). */
