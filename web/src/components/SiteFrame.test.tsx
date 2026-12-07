@@ -32,12 +32,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function renderAt(path: string) {
+function renderAt(path: string, heading = <h1>본문</h1>) {
   render(
     <AccountProvider>
-      <SiteLayout path={path}>
-        <h1>본문</h1>
-      </SiteLayout>
+      <SiteLayout path={path}>{heading}</SiteLayout>
     </AccountProvider>,
     { wrapper: MemoryRouter },
   );
@@ -167,6 +165,26 @@ describe('the new frame', () => {
     expect(document.querySelector('.site-frame')).toBeNull();
     expect(document.querySelector('.site-framed')).not.toBeNull();
     expect(localStorage.getItem('mollu-archive.preview-layout')).toBeNull();
+    // The button is gone with the frame: the focus goes to the page, as the h1 here cannot take it.
+    expect(document.activeElement).toBe(screen.getByRole('main'));
+  });
+
+  it('gives the h1 the focus after 끄기 when it can take it', () => {
+    fakeServer({ 'GET /api/v1/me': notLoggedIn });
+    const side = renderAt('/terms', <h1 tabIndex={-1}>본문</h1>);
+    act(() => {
+      fireEvent.click(within(side).getByRole('button', { name: '끄기' }));
+    });
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: '본문' }));
+  });
+
+  it('is a landmark holding the logo, the menu and the foot', () => {
+    fakeServer({ 'GET /api/v1/me': notLoggedIn });
+    const side = renderAt('/terms');
+    expect(screen.getByRole('complementary', { name: '사이드 메뉴' })).toBe(side);
+    expect(within(side).getByRole('link', { name: '몰루 아카이브' })).toBeDefined();
+    expect(within(side).getByRole('navigation', { name: '사이트' })).toBeDefined();
+    expect(side.querySelector('.frame-foot')).not.toBeNull();
   });
 });
 

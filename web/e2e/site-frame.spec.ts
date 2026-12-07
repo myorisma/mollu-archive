@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
 import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
 import { expectFits } from './editor';
@@ -169,9 +170,31 @@ test('the preview note turns the preview off with 끄기', async ({ page }) => {
   await note.getByRole('button', { name: '끄기' }).click();
   await expect(page.getByRole('banner')).toBeVisible();
   await expect(sideOf(page)).toHaveCount(0);
+  // The button went with the frame: the focus is on the page's h1, as after an arrival.
+  await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeFocused();
   expect(await stored(page)).toBeNull();
   await page.reload();
   await expect(page.getByRole('banner')).toBeVisible();
+});
+
+// Everything the sidebar holds is inside a landmark (axe "region"): the sidebar is an aside named
+// 사이드 메뉴 with the logo, the one "사이트" navigation and the foot.
+test('the sidebar is a landmark, so nothing of it is outside one', async ({ page }) => {
+  await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+  for (const path of ['/?preview=layout', '/terms']) {
+    await page.goto(path);
+    await expect(page.locator('.frame-login').first()).toBeAttached();
+    const side = page.getByRole('complementary', { name: '사이드 메뉴' });
+    await expect(side).toBeVisible();
+    await expect(side.getByRole('link', { name: '몰루 아카이브' })).toBeVisible();
+    await expect(side.locator('.frame-foot')).toBeVisible();
+    await expect(page.getByRole('navigation', { name: '사이트' })).toHaveCount(1);
+    const results = await new AxeBuilder({ page }).withRules(['region']).analyze();
+    expect(
+      results.violations.flatMap((rule) => rule.nodes.map((node) => node.target.join(' '))),
+      path,
+    ).toEqual([]);
+  }
 });
 
 test('the skip link is the first tab stop, before the sidebar', async ({ page }) => {
