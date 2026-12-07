@@ -1,4 +1,5 @@
 import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Link } from 'react-router';
 import { useAccount, viewerOf } from '../account';
 import { teacherName } from '../displayName';
@@ -51,30 +52,17 @@ export function SiteFrame({ path, children }: Props) {
   const alert = account.status === 'member' ? logoutError : null;
   // Look C or A on each navigation root (31.4).
   const look = navRootProps();
-  // The folds of this device, and the group of the current page, always open on arrival: a press
-  // on its head folds it for this page still (pressedOn), and the next page in it opens it again.
+  // The folds of this device. The group holding the current page is always open (31.1): its
+  // head does nothing there, and a fold stored for it is kept for its other pages' sake but not
+  // applied on these.
   const folds = useFoldedGroups();
-  const [pressedOn, setPressedOn] = useState<string | null>(null);
-  // A new screen forgets that press, so coming back to the same page opens its group again.
-  const [seenPath, setSeenPath] = useState(path);
-  if (seenPath !== path) {
-    setSeenPath(path);
-    setPressedOn(null);
-  }
   const currentGroup = groups.find((group) =>
     group.items.some((item) => isCurrentItem(item, path)),
   )?.id;
   const fold = {
-    isFolded: (id: string) => folds.includes(id) && (id !== currentGroup || pressedOn === path),
+    isFolded: (id: string) => id !== currentGroup && folds.includes(id),
     toggle: (id: string) => {
-      if (id === currentGroup) {
-        // Folding it here, or opening it again: the stored state follows what the eye sees.
-        const shownFolded = folds.includes(id) && pressedOn === path;
-        if (folds.includes(id) === shownFolded) toggleFold(id);
-        setPressedOn(shownFolded ? null : path);
-        return;
-      }
-      toggleFold(id);
+      if (id !== currentGroup) toggleFold(id);
     },
   };
 
@@ -85,7 +73,7 @@ export function SiteFrame({ path, children }: Props) {
   const narrowForEditor = useMediaQuery(EDITOR_RAIL_QUERY);
   const rail = railFor(chosenRail, path, { besidePage, narrowForEditor });
   const wide = rail && isWidePage(path);
-  const sideRef = useRef<HTMLDivElement>(null);
+  const sideRef = useRef<HTMLElement>(null);
   const flyout = useFlyout(path, rail, sideRef);
 
   return (
@@ -119,12 +107,15 @@ export function SiteFrame({ path, children }: Props) {
           </div>
         </div>
       </header>
-      {/* From 64rem: the sidebar, the height of the screen, beside the page and the footer. */}
-      <div
+      {/* From 64rem: the sidebar, the height of the screen, beside the page and the footer. A
+          landmark of its own, so the logo and the foot are inside one too (axe "region"); the
+          rail is the same landmark. */}
+      <aside
         ref={sideRef}
         className={`frame-side ${look.className}`}
         data-nav={look['data-nav']}
         data-collapsed={rail || undefined}
+        aria-label="사이드 메뉴"
       >
         {/* The logo row: the logo and the collapse button at its end; in the rail the favicon mark
             over the expand button, the same button, so the focus stays on it (31.1, 31.2). */}
@@ -166,7 +157,7 @@ export function SiteFrame({ path, children }: Props) {
           onLogoutError={setLogoutError}
           flyout={rail ? flyout : undefined}
         />
-      </div>
+      </aside>
       <main id="main" ref={mainRef} className="page">
         {children}
       </main>
@@ -197,7 +188,7 @@ type Flyout = {
  * it; Esc (the focus back to its button), a press outside it, a press on another icon, or the
  * focus leaving it closes it. Its element is the one marked `data-flyout` with its id.
  */
-function useFlyout(path: string, rail: boolean, side: RefObject<HTMLDivElement | null>): Flyout {
+function useFlyout(path: string, rail: boolean, side: RefObject<HTMLElement | null>): Flyout {
   const [openOn, setOpenOn] = useState<{ id: string; path: string } | null>(null);
   const openId = rail && openOn?.path === path ? openOn.id : null;
 
@@ -294,6 +285,9 @@ function FrameNav({
         const flying = named && flyout !== undefined;
         const open = flying && flyout.isOpen(group.id);
         const shown = flying ? open : !folded;
+        // The current page's group outside the rail: always open, its head inert. The rail's
+        // flyouts are not folds, so its heads keep working there.
+        const locked = current && !flying;
         return (
           <div
             key={group.id}
@@ -304,6 +298,8 @@ function FrameNav({
             data-flyout={flying ? group.id : undefined}
             data-open={open || undefined}
           >
+            {/* The current page's group is always open: its head stays (it names the list)
+                but is aria-disabled, with no chevron, and a press does nothing (not in the rail). */}
             {named && (
               <button
                 id={headId}
@@ -311,11 +307,18 @@ function FrameNav({
                 className="frame-nav-head"
                 aria-expanded={shown}
                 aria-controls={listId}
-                onClick={() => (flying ? flyout.toggle(group.id) : fold.toggle(group.id))}
+                aria-disabled={locked || undefined}
+                onClick={
+                  flying
+                    ? () => flyout.toggle(group.id)
+                    : locked
+                      ? undefined
+                      : () => fold.toggle(group.id)
+                }
               >
                 {group.icon && <NavIcon d={group.icon} />}
                 <span className="frame-word">{group.label}</span>
-                <NavIcon d={CHEVRON} className="frame-nav-chevron" />
+                {!locked && <NavIcon d={CHEVRON} className="frame-nav-chevron" />}
               </button>
             )}
             <ul
@@ -389,13 +392,34 @@ function FrameFoot({
       {preview && !NEW_SITE_FRAME && (
         <p className="frame-preview">
           <span>미리 보기</span>
-          <button type="button" className="link-button" onClick={() => turnPreviewOff()}>
+          <button type="button" className="link-button" onClick={leavePreview}>
             끄기
           </button>
         </p>
       )}
     </div>
   );
+}
+
+/**
+ * The preview note's 끄기: today's frame takes the place of this one at once, so the button that
+ * had the focus is gone. The focus goes where an arrival puts it: the page's h1, or the page.
+ */
+function leavePreview() {
+  flushSync(() => turnPreviewOff());
+  focusPageStart();
+}
+
+/** The page's h1 takes the focus; a page whose h1 cannot (no tabindex) gives it to the page. */
+function focusPageStart(doc: Document = document) {
+  const heading = doc.querySelector<HTMLElement>('main h1');
+  heading?.focus();
+  if (heading && doc.activeElement === heading) return;
+  const main = doc.querySelector<HTMLElement>('main');
+  if (!main) return;
+  main.tabIndex = -1;
+  main.addEventListener('blur', () => main.removeAttribute('tabindex'), { once: true });
+  main.focus();
 }
 
 /** The guest's place in the foot: the hint over the blue in-game 로그인 (`ig-ok`, 5.2). */
@@ -483,7 +507,7 @@ function RailFoot({
       )}
       <ThemeToggle />
       {preview && !NEW_SITE_FRAME && (
-        <button type="button" className="frame-rail-button" onClick={() => turnPreviewOff()}>
+        <button type="button" className="frame-rail-button" onClick={leavePreview}>
           <NavIcon d={PREVIEW_OFF} />
           <span className="rail-tip">미리 보기 끄기</span>
         </button>

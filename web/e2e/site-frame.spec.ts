@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
 import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
 import { expectFits } from './editor';
@@ -169,9 +170,48 @@ test('the preview note turns the preview off with 끄기', async ({ page }) => {
   await note.getByRole('button', { name: '끄기' }).click();
   await expect(page.getByRole('banner')).toBeVisible();
   await expect(sideOf(page)).toHaveCount(0);
+  // The button went with the frame: the focus is on the page's h1, as after an arrival.
+  await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeFocused();
   expect(await stored(page)).toBeNull();
   await page.reload();
   await expect(page.getByRole('banner')).toBeVisible();
+});
+
+// Everything the sidebar holds is inside a landmark (axe "region"): the sidebar is an aside named
+// 사이드 메뉴 with the logo, the one "사이트" navigation and the foot.
+test('the sidebar is a landmark, so nothing of it is outside one', async ({ page }) => {
+  await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+  for (const path of ['/?preview=layout', '/terms']) {
+    await page.goto(path);
+    await expect(page.locator('.frame-login').first()).toBeAttached();
+    const side = page.getByRole('complementary', { name: '사이드 메뉴' });
+    await expect(side).toBeVisible();
+    await expect(side.getByRole('link', { name: '몰루 아카이브' })).toBeVisible();
+    await expect(side.locator('.frame-foot')).toBeVisible();
+    await expect(page.getByRole('navigation', { name: '사이트' })).toHaveCount(1);
+    const results = await new AxeBuilder({ page }).withRules(['region']).analyze();
+    expect(
+      results.violations.flatMap((rule) => rule.nodes.map((node) => node.target.join(' '))),
+      path,
+    ).toEqual([]);
+  }
+  // The rail is the same landmark.
+  await sideOf(page).getByRole('button', { name: '사이드 메뉴 접기' }).click();
+  await expect(sideOf(page)).toHaveAttribute('data-collapsed');
+  await expect(page.getByRole('complementary', { name: '사이드 메뉴' })).toBeVisible();
+  const rail = await new AxeBuilder({ page }).withRules(['region']).analyze();
+  expect(
+    rail.violations.flatMap((rule) => rule.nodes.map((node) => node.target.join(' '))),
+  ).toEqual([]);
+});
+
+test("the rail's 미리 보기 끄기 puts the focus on the page's h1", async ({ page }) => {
+  await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+  await page.goto('/future?preview=layout');
+  await sideOf(page).getByRole('button', { name: '사이드 메뉴 접기' }).click();
+  await sideOf(page).getByRole('button', { name: '미리 보기 끄기' }).click();
+  await expect(sideOf(page)).toHaveCount(0);
+  await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeFocused();
 });
 
 test('the skip link is the first tab stop, before the sidebar', async ({ page, browserName }) => {
@@ -297,7 +337,9 @@ test('a group folds and opens by its head, by pointer and keyboard, and the devi
   await expect(headOf(page, '스토리')).toBeFocused();
 });
 
-test("the current page's group opens on arrival even when it was folded", async ({ page }) => {
+test("the current page's group is always open, its head inert, the stored fold kept", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: WIDTH, height: HEIGHT });
   await page.goto('/future?preview=layout');
   const raids = headOf(page, '총력전·대결전');
@@ -309,8 +351,22 @@ test("the current page's group opens on arrival even when it was folded", async 
   await expect(raids).toHaveAttribute('aria-expanded', 'true');
   await expect(sideOf(page).locator('[aria-current="page"]')).toHaveText('택틱');
   expect(await raids.evaluate((head) => getComputedStyle(head).color)).toBe('rgb(21, 97, 168)');
-  // The fold stays stored for the other pages.
+  // Its head does nothing here: aria-disabled, no chevron, a press and Enter leave it open.
+  await expect(raids).toHaveAttribute('aria-disabled', 'true');
+  await expect(raids.locator('.frame-nav-chevron')).toHaveCount(0);
+  // (force: Playwright waits for an aria-disabled control to be enabled before pressing it.)
+  await raids.click({ force: true });
+  await raids.press('Enter');
+  await expect(raids).toHaveAttribute('aria-expanded', 'true');
+  await expect(sideOf(page).getByRole('link', { name: '택틱' })).toBeVisible();
+  expect(await page.evaluate((key) => localStorage.getItem(key), FOLD_KEY)).toBe('["raids"]');
+  // The fold stays stored for the other pages, where the head folds and opens again.
   await page.goto('/future');
+  await expect(raids).toHaveAttribute('aria-expanded', 'false');
+  await expect(raids).not.toHaveAttribute('aria-disabled');
+  await raids.click();
+  await expect(raids).toHaveAttribute('aria-expanded', 'true');
+  await raids.click();
   await expect(raids).toHaveAttribute('aria-expanded', 'false');
 });
 
