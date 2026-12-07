@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AccountProvider } from '../account';
@@ -403,6 +403,60 @@ describe('the rail (direction.md 31.2)', () => {
     expect(list.hidden).toBe(true);
   });
 
+  it('leaves Esc to a field of the page, and to a handler that took it', () => {
+    screenIs(1280);
+    localStorage.setItem(NAV_RAIL_STORAGE_KEY, 'collapsed');
+    fakeServer({ 'GET /api/v1/me': notLoggedIn });
+    const side = renderAt(
+      '/terms',
+      <>
+        <h1>본문</h1>
+        <input aria-label="필드" />
+      </>,
+    );
+    const head = within(side).getByRole('button', { name: '스토리' });
+    fireEvent.click(head);
+    const field = screen.getByRole('textbox', { name: '필드' });
+    field.focus();
+    fireEvent.keyDown(field, { key: 'Escape' });
+    expect(head.getAttribute('aria-expanded')).toBe('true');
+    expect(document.activeElement).toBe(field);
+
+    // In the flyout, an Esc a handler already took is not the flyout's either.
+    const item = within(side).getByRole('link', { name: '메인 스토리' });
+    item.focus();
+    item.addEventListener('keydown', (event) => event.preventDefault(), { once: true });
+    fireEvent.keyDown(item, { key: 'Escape' });
+    expect(head.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.keyDown(item, { key: 'Escape' });
+    expect(head.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(head);
+  });
+
+  it("opens the account's flyout again when its logout fails after it closed", async () => {
+    screenIs(1280);
+    localStorage.setItem(NAV_RAIL_STORAGE_KEY, 'collapsed');
+    const side = memberAt('/terms', () => problem(500));
+    const foot = side.querySelector('.frame-foot') as HTMLElement;
+    const person = await within(foot).findByRole('button', { name: '테스트선생 선생님' });
+    const panel = document.getElementById(
+      person.getAttribute('aria-controls') ?? '',
+    ) as HTMLElement;
+    fireEvent.click(person);
+    fireEvent.click(within(panel).getByRole('button', { name: '로그아웃' }));
+    fireEvent.pointerDown(screen.getByRole('main'));
+    expect(panel.hidden).toBe(true);
+
+    // Read from outside the flyout, and shown in it again.
+    const alert = await within(foot).findByRole('alert');
+    expect(alert.textContent).toBe(
+      '로그아웃하지 못했습니다. 잠시 뒤 다시 시도해 주세요. (HTTP 500)',
+    );
+    expect(panel.contains(alert)).toBe(false);
+    await waitFor(() => expect(panel.hidden).toBe(false));
+    expect(panel.querySelector('.frame-alert')?.textContent).toBe(alert.textContent);
+  });
+
   it("gives a member's account an icon whose flyout holds the name and 로그아웃", async () => {
     screenIs(1280);
     localStorage.setItem(NAV_RAIL_STORAGE_KEY, 'collapsed');
@@ -539,6 +593,50 @@ describe('the top bar and the drawer (direction.md 31.3)', () => {
     expect(document.activeElement).toBe(last);
     fireEvent.keyDown(last, { key: 'Tab' });
     expect(document.activeElement).toBe(stops[0]);
+  });
+
+  it('closes for good when the screen widens past 64rem', () => {
+    // A window whose width the test changes, telling each query's listeners.
+    let width = 390;
+    const queries: { query: string; listeners: Set<() => void> }[] = [];
+    const matches = (query: string) => {
+      const rule = /^\(width (<|>=) (\d+)rem\)$/.exec(query);
+      if (!rule) throw new Error(`Cannot read the media query ${query}`);
+      const edge = Number(rule[2]) * 16;
+      return rule[1] === '<' ? width < edge : width >= edge;
+    };
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => {
+        const entry = { query, listeners: new Set<() => void>() };
+        queries.push(entry);
+        return {
+          get matches() {
+            return matches(query);
+          },
+          media: query,
+          addEventListener: (_: string, listener: () => void) => entry.listeners.add(listener),
+          removeEventListener: (_: string, listener: () => void) =>
+            entry.listeners.delete(listener),
+        };
+      }),
+    );
+    const resize = (to: number) =>
+      act(() => {
+        width = to;
+        for (const entry of queries) for (const listener of entry.listeners) listener();
+      });
+
+    const { toggle, dialog } = open();
+    expect(dialog.hasAttribute('open')).toBe(true);
+    resize(1280);
+    expect(dialog.hasAttribute('open')).toBe(false);
+    // Not on the body. (jsdom draws no CSS, so the menu button still takes it here; in a browser
+    // it is hidden and the sidebar's first control does: e2e/site-frame.spec.ts.)
+    expect(document.activeElement).toBe(toggle);
+    resize(390);
+    expect(dialog.hasAttribute('open')).toBe(false);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
   });
 
   it('is the sidebar, not a drawer, from 64rem', () => {

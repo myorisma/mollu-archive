@@ -1,4 +1,12 @@
-import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import { flushSync } from 'react-dom';
 import { Link } from 'react-router';
 import { useAccount, viewerOf } from '../account';
@@ -77,7 +85,15 @@ export function SiteFrame({ path, children }: Props) {
   const sideRef = useRef<HTMLElement>(null);
   const flyout = useFlyout(path, rail, sideRef);
   // The drawer is for the narrow screens: from 64rem the sidebar stands for it (5.1 "Phone header").
+  // Widening past 64rem closes it for good, so narrowing again does not open it unasked.
+  if (besidePage && menu.open) menu.close();
   const drawerOpen = menu.open && !besidePage;
+  // Where the menu button is not shown, the focus that was in the drawer goes to the sidebar's
+  // first control: the same menu, now beside the page.
+  const focusSidebar = () => {
+    const controls = sideRef.current?.querySelectorAll<HTMLElement>('a[href], button') ?? [];
+    [...controls].find((control) => control.checkVisibility?.() ?? true)?.focus();
+  };
 
   return (
     <div className="site site-frame" data-rail={rail || undefined} data-wide={wide || undefined}>
@@ -99,6 +115,7 @@ export function SiteFrame({ path, children }: Props) {
         open={drawerOpen}
         onClose={menu.closeByItem}
         returnFocus={menu.toggleRef}
+        focusElsewhere={focusSidebar}
         className={look.className}
         nav={look['data-nav']}
       >
@@ -184,25 +201,33 @@ const PREVIEW_OFF =
 type Flyout = {
   isOpen: (id: string) => boolean;
   toggle: (id: string) => void;
+  /** Opens [id] whatever is open (the account's, when its logout fails). */
+  open: (id: string) => void;
   close: () => void;
 };
 
 /**
  * One flyout open at a time, for the screen it was opened on and only in the rail. A press opens
- * it; Esc (the focus back to its button), a press outside it, a press on another icon, or the
- * focus leaving it closes it. Its element is the one marked `data-flyout` with its id.
+ * it; Esc in it or on its button (the focus back to the button), a press outside it, a press on
+ * another icon, or the focus leaving it closes it. Its element is the one marked `data-flyout` with its id.
  */
 function useFlyout(path: string, rail: boolean, side: RefObject<HTMLElement | null>): Flyout {
   const [openOn, setOpenOn] = useState<{ id: string; path: string } | null>(null);
   const openId = rail && openOn?.path === path ? openOn.id : null;
+  // Stable for a screen, so an effect can call it when something happens, not on every render.
+  const open = useCallback((id: string) => setOpenOn({ id, path }), [path]);
 
   useEffect(() => {
     const owner = openId && side.current?.querySelector<HTMLElement>(`[data-flyout="${openId}"]`);
     if (!owner) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
       // Esc in a dialog over the page (the login popup) closes that dialog alone.
       if ((event.target as Element | null)?.closest?.('dialog')) return;
+      // Only while the focus is in the flyout or on its button, or nowhere (after a mouse press
+      // that gave no focus): Esc in a field of the page is that field's.
+      const focused = document.activeElement;
+      if (focused && focused !== document.body && !owner.contains(focused)) return;
       owner.querySelector('button')?.focus();
       setOpenOn(null);
     };
@@ -227,6 +252,7 @@ function useFlyout(path: string, rail: boolean, side: RefObject<HTMLElement | nu
   return {
     isOpen: (id) => openId === id,
     toggle: (id) => setOpenOn(openId === id ? null : { id, path }),
+    open,
     close: () => setOpenOn(null),
   };
 }
@@ -470,6 +496,13 @@ function RailFoot({
   const door = useRef<HTMLButtonElement>(null);
   const panelId = useId();
   const open = flyout.isOpen('account');
+  // A failed logout is shown in the account's flyout, which may have closed while the request
+  // was out: it opens again with the band, and the failure is read from outside it, as a closed
+  // flyout reads nothing.
+  const { open: openFlyout } = flyout;
+  useEffect(() => {
+    if (alert) openFlyout('account');
+  }, [alert, openFlyout]);
   return (
     <div className="frame-foot">
       {account.status === 'member' && (
@@ -489,12 +522,11 @@ function RailFoot({
               <span className="account-name">{teacherName(account.me)}</span>
               <LogoutButton className="link-button" onError={onLogoutError} />
             </div>
-            {alert && (
-              <p role="alert" className="frame-alert">
-                {alert}
-              </p>
-            )}
+            {alert && <p className="frame-alert">{alert}</p>}
           </div>
+          <p role="alert" className="visually-hidden">
+            {alert}
+          </p>
         </div>
       )}
       {viewer === 'guest' && (

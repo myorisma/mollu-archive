@@ -10,8 +10,9 @@ const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1
  * 닫기"; then the menu and the foot ([children]). The focus goes to the ×, Tab and Shift+Tab go
  * round its controls (all of them, links too, in every engine), and Esc, the ×, a press on the
  * scrim or [onClose]'s other callers close it. Once it is closed, and so the page is no longer
- * inert, the focus goes back to [returnFocus], the menu button. While it is open the page does
- * not scroll.
+ * inert, the focus goes back to [returnFocus], the menu button, or, where that is not shown (the
+ * screen widened past 64rem), [focusElsewhere] places it. While it is open the page does not
+ * scroll.
  *
  * jsdom has no showModal: there the `open` attribute alone shows it.
  */
@@ -20,6 +21,7 @@ export function FrameDrawer({
   open,
   onClose,
   returnFocus,
+  focusElsewhere,
   className,
   nav,
   children,
@@ -28,6 +30,8 @@ export function FrameDrawer({
   open: boolean;
   onClose: () => void;
   returnFocus: RefObject<HTMLElement | null>;
+  /** Places the focus when [returnFocus] cannot take it. */
+  focusElsewhere: () => void;
   /** The navigation root's classes and look (31.4): the drawer is one of the three roots. */
   className: string;
   nav: string | undefined;
@@ -37,6 +41,8 @@ export function FrameDrawer({
   // The close handler changes with every render of the frame; the effect runs per opening.
   const close = useRef(onClose);
   close.current = onClose;
+  const elsewhere = useRef(focusElsewhere);
+  elsewhere.current = focusElsewhere;
 
   useEffect(() => {
     const dialog = ref.current;
@@ -79,7 +85,9 @@ export function FrameDrawer({
       dialog.removeEventListener('cancel', onCancel);
       if (typeof dialog.close === 'function' && dialog.open) dialog.close();
       dialog.removeAttribute('open');
-      returnFocus.current?.focus();
+      const back = returnFocus.current;
+      back?.focus();
+      if (document.activeElement !== back) elsewhere.current();
     };
   }, [open, returnFocus]);
 
