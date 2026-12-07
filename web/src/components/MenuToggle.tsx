@@ -6,6 +6,11 @@ type Props = {
   controls: string;
   expanded: boolean;
   onToggle: () => void;
+  /**
+   * The new frame's top bar (31.3): the button opens a modal drawer with its own ×, so it keeps
+   * its three lines while the drawer is open and only aria-expanded tells the state.
+   */
+  opensDrawer?: boolean;
 };
 
 /**
@@ -14,7 +19,7 @@ type Props = {
  * line and closed again. The name is hidden text, so the picture says nothing: three lines closed,
  * an x open, on --mist. The same button for a visitor and while the account is still loading.
  */
-export function MenuToggle({ ref, controls, expanded, onToggle }: Props) {
+export function MenuToggle({ ref, controls, expanded, onToggle, opensDrawer = false }: Props) {
   return (
     <button
       ref={ref}
@@ -33,7 +38,7 @@ export function MenuToggle({ ref, controls, expanded, onToggle }: Props) {
         focusable="false"
       >
         <path
-          d={expanded ? 'M3 3l10 10M13 3L3 13' : 'M2 3.5h12M2 8h12M2 12.5h12'}
+          d={expanded && !opensDrawer ? 'M3 3l10 10M13 3L3 13' : 'M2 3.5h12M2 8h12M2 12.5h12'}
           fill="none"
           stroke="currentColor"
           strokeWidth="1.5"

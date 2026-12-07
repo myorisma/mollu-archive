@@ -271,6 +271,8 @@ test('the drawer opens over the page with the menu and the foot, and holds the f
   await expect(drawer).toBeVisible();
   await expect(menuButton(page)).toHaveAttribute('aria-expanded', 'true');
   await expect(drawer.getByRole('button', { name: '메뉴 닫기' })).toBeFocused();
+  // One × only: the bar's button behind the scrim keeps its three lines.
+  await expect(menuButton(page).locator('path')).toHaveAttribute('d', 'M2 3.5h12M2 8h12M2 12.5h12');
   // A modal dialog: the page behind it is inert, and it does not scroll.
   expect(await drawer.evaluate((dialog) => dialog.matches(':modal'))).toBe(true);
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).toBe(

@@ -486,6 +486,8 @@ describe('the top bar and the drawer (direction.md 31.3)', () => {
   it('opens the drawer as a named dialog with the menu and the foot, the focus on ×', async () => {
     const { toggle, dialog } = open();
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    // The bar's button keeps its three lines: the drawer's × is the only one.
+    expect(toggle.querySelector('path')?.getAttribute('d')).toBe('M2 3.5h12M2 8h12M2 12.5h12');
     expect(dialog.tagName).toBe('DIALOG');
     expect(dialog.hasAttribute('open')).toBe(true);
     expect(dialog.getAttribute('aria-label')).toBe('메뉴');

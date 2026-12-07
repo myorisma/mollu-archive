@@ -91,6 +91,7 @@ export function SiteFrame({ path, children }: Props) {
           controls={menuId}
           expanded={drawerOpen}
           onToggle={menu.toggle}
+          opensDrawer
         />
       </header>
       <FrameDrawer
