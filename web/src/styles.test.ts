@@ -169,6 +169,33 @@ const PAIRS: { foreground: string; backgrounds: string[]; minimum: number }[] = 
   // The selected party tab and the timing band (the sky band left the buttons, direction.md 30).
   { foreground: '--on-sky', backgrounds: ['--sky'], minimum: 4.5 },
   { foreground: '--on-sun', backgrounds: ['--sun'], minimum: 4.5 },
+  // The 3안 sidebar panel (direction.md 31.4): words on every stop of its ground, on the white
+  // plates and the foot strip; the current group's head word on the ground; a tile's word on its
+  // hover ground. The triangle fields over the ground are checked by measurement in the docs.
+  {
+    foreground: '--ink',
+    backgrounds: [
+      '--panel-ground',
+      '--panel-top',
+      '--panel-bottom',
+      '--panel-plate',
+      '--panel-foot',
+      '--tile-hover',
+    ],
+    minimum: 4.5,
+  },
+  {
+    foreground: '--ink-muted',
+    backgrounds: ['--panel-ground', '--panel-top', '--panel-bottom', '--panel-foot'],
+    minimum: 4.5,
+  },
+  {
+    foreground: '--panel-head-current',
+    backgrounds: ['--panel-ground', '--panel-top', '--panel-bottom'],
+    minimum: 4.5,
+  },
+  // A tile's drawing (not a word) on its plate.
+  { foreground: '--tile-icon', backgrounds: ['--panel-plate', '--tile-hover'], minimum: 3 },
   // The popup button's word on every stop of its plate, and the white secondary's on its own
   // (direction.md 5.2).
   {

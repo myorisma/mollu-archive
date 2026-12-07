@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AccountProvider } from '../account';
+import { NAV_FOLD_STORAGE_KEY, resetFoldsForTest } from '../navFold';
 import { readPreviewOnLoad, turnPreviewOff } from '../siteFrame';
 import {
   clearCsrfCookie,
@@ -26,6 +27,7 @@ afterEach(() => {
   clearCsrfCookie();
   turnPreviewOff();
   localStorage.clear();
+  resetFoldsForTest();
   window.history.replaceState(null, '', '/');
   vi.unstubAllGlobals();
 });
@@ -183,5 +185,97 @@ describe('the new frame', () => {
     expect(within(side).getByRole('link', { name: '몰루 아카이브' })).toBeDefined();
     expect(within(side).getByRole('navigation', { name: '사이트' })).toBeDefined();
     expect(side.querySelector('.frame-foot')).not.toBeNull();
+  });
+});
+
+describe('the look (direction.md 31.4)', () => {
+  it('puts the panel class and the tiles attribute on both navigation roots', () => {
+    fakeServer({ 'GET /api/v1/me': notLoggedIn });
+    const side = renderAt('/terms');
+    const drawer = document.querySelector('.frame-drawer') as HTMLElement;
+    for (const root of [side, drawer]) {
+      expect(root.classList.contains('panel')).toBe(true);
+      expect(root.getAttribute('data-nav')).toBe('tiles');
+      expect(root.querySelector('nav')?.getAttribute('aria-label')).toBe('사이트');
+    }
+  });
+});
+
+describe('the folding groups (direction.md 31.1)', () => {
+  /** The frame on [first], and a way to move it to another path as the router would. */
+  function frameOn(first: string) {
+    fakeServer({ 'GET /api/v1/me': notLoggedIn });
+    const ui = (path: string) => (
+      <AccountProvider>
+        <SiteLayout path={path}>
+          <h1>본문</h1>
+        </SiteLayout>
+      </AccountProvider>
+    );
+    const view = render(ui(first), { wrapper: MemoryRouter });
+    const side = document.querySelector('.frame-side') as HTMLElement;
+    const head = (name: string) => within(side).getByRole('button', { name });
+    const list = (name: string) =>
+      document.getElementById(head(name).getAttribute('aria-controls') ?? '') as HTMLElement;
+    return { side, head, list, moveTo: (path: string) => view.rerender(ui(path)) };
+  }
+
+  it('makes each named group a head button that controls its list, all open at first', () => {
+    const { side, head, list } = frameOn('/terms');
+    expect(
+      within(side)
+        .getAllByRole('button', { expanded: true })
+        .map((b) => b.textContent),
+    ).toEqual(['총력전·대결전', '스토리']);
+    expect(list('스토리').getAttribute('aria-labelledby')).toBe(head('스토리').id);
+    expect(list('스토리').hidden).toBe(false);
+  });
+
+  it('folds and opens a group on a press, in both copies, and remembers it', () => {
+    const { head, list } = frameOn('/terms');
+    fireEvent.click(head('스토리'));
+    expect(head('스토리').getAttribute('aria-expanded')).toBe('false');
+    expect(list('스토리').hidden).toBe(true);
+    // The narrow menu's copy follows.
+    const drawer = document.querySelector('.frame-drawer') as HTMLElement;
+    expect(
+      within(drawer).getByRole('button', { name: '스토리' }).getAttribute('aria-expanded'),
+    ).toBe('false');
+    expect(JSON.parse(localStorage.getItem(NAV_FOLD_STORAGE_KEY) ?? '')).toEqual(['story']);
+
+    fireEvent.click(head('스토리'));
+    expect(list('스토리').hidden).toBe(false);
+    expect(localStorage.getItem(NAV_FOLD_STORAGE_KEY)).toBeNull();
+  });
+
+  it('keeps the group of the current page open, its head inert, the stored fold kept', () => {
+    localStorage.setItem(NAV_FOLD_STORAGE_KEY, JSON.stringify(['raids', 'story']));
+    const { head, list, moveTo } = frameOn('/tactics');
+    expect(head('총력전·대결전').getAttribute('aria-expanded')).toBe('true');
+    expect(list('총력전·대결전').hidden).toBe(false);
+    expect(head('스토리').getAttribute('aria-expanded')).toBe('false');
+
+    // Its head is aria-disabled with no chevron, and a press neither folds it nor stores anything.
+    expect(head('총력전·대결전').getAttribute('aria-disabled')).toBe('true');
+    expect(head('총력전·대결전').querySelector('.frame-nav-chevron')).toBeNull();
+    expect(head('스토리').hasAttribute('aria-disabled')).toBe(false);
+    fireEvent.click(head('총력전·대결전'));
+    expect(list('총력전·대결전').hidden).toBe(false);
+    expect(JSON.parse(localStorage.getItem(NAV_FOLD_STORAGE_KEY) ?? '')).toEqual([
+      'raids',
+      'story',
+    ]);
+
+    // On a page outside it the stored fold holds again, and its head folds and opens.
+    act(() => moveTo('/future'));
+    expect(list('총력전·대결전').hidden).toBe(true);
+    expect(head('총력전·대결전').hasAttribute('aria-disabled')).toBe(false);
+    fireEvent.click(head('총력전·대결전'));
+    expect(list('총력전·대결전').hidden).toBe(false);
+    fireEvent.click(head('총력전·대결전'));
+    expect(list('총력전·대결전').hidden).toBe(true);
+    // Back on one of its pages it is open again.
+    act(() => moveTo('/raids'));
+    expect(list('총력전·대결전').hidden).toBe(false);
   });
 });

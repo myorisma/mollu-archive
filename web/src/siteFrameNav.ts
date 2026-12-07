@@ -83,3 +83,22 @@ export function frameNavFor(
 export function frameItemLabel(entry: SiteNavItem): string {
   return entry.href === '/raids' ? RAIDS_ITEM_LABEL : entry.label;
 }
+
+/**
+ * The menu's look (direction.md 31.4 "A stays a switch"): true draws C, the four top items as
+ * leaned 2×2 tiles; false draws A, the same items as rows. It is the site's look, not a
+ * preference: nobody using the site switches it.
+ */
+export const NAV_TILES = true;
+
+/**
+ * The attributes of a navigation root of the new frame (the sidebar, later its rail, and the
+ * narrow menu): the fixed class `panel` draws the panel ground, the rows' cut plates and the foot
+ * strip (look A); `data-nav="tiles"` adds the tiles (look C). A is the same markup without it.
+ */
+export function navRootProps(tiles: boolean = NAV_TILES): {
+  className: string;
+  'data-nav'?: 'tiles';
+} {
+  return tiles ? { className: 'panel', 'data-nav': 'tiles' } : { className: 'panel' };
+}
