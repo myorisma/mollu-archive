@@ -101,7 +101,11 @@ export function FrameDrawer({
       id={id}
       className="frame-drawer-dialog"
       aria-label="메뉴"
+      // Mousedown too: after a native link drag WebKit sends the next press no pointerdown.
       onPointerDown={(event) => {
+        pressedScrim.current = event.target === event.currentTarget;
+      }}
+      onMouseDown={(event) => {
         pressedScrim.current = event.target === event.currentTarget;
       }}
       onClick={(event) => {
