@@ -98,6 +98,35 @@ describe('the unique item', () => {
   });
 });
 
+// Q17: both 줄 and 만, for a party with a student; the server refuses the save without them.
+describe('시작 체력', () => {
+  const withHp = (startHp: TacticContent['document']['parties'][number]['startHp']) => {
+    const edited = content(null);
+    edited.document.parties[0].startHp = startHp;
+    return edited;
+  };
+
+  it('is required, both values, for a party with a student', () => {
+    expect(ruleErrors(withHp({ bars: 111, man: 1000 }))).toEqual([]);
+    for (const hp of [undefined, {}, { bars: 111 }, { man: 1000 }]) {
+      expect(ruleErrors(withHp(hp))).toMatchObject([
+        {
+          reason: 'startHpRequired',
+          text: '시작 체력을 넣어 주세요.',
+          field: { area: 'party', party: 0, field: 'startHp' },
+        },
+      ]);
+    }
+  });
+
+  it('is not asked of a party with no student', () => {
+    const edited = withHp(undefined);
+    edited.document.parties[0].members = [];
+    edited.document.parties[0].startSkills = [];
+    expect(ruleErrors(edited)).toEqual([]);
+  });
+});
+
 describe('퍼펙트', () => {
   it('writes the highest values over the old ones, the bond and the potential left', () => {
     const before: MemberSpec = {

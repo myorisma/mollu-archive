@@ -51,6 +51,7 @@ const SECOND_FIELDS = {
           { slot: 'special1', studentId: 20002, assist: false },
         ],
         startSkills: [],
+        startHp: { bars: 111, man: 1000 },
         steps: [],
       },
     ],

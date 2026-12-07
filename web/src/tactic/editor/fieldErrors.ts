@@ -55,6 +55,19 @@ export function ruleErrors(
         source: 'rule',
       }),
     ),
+    // 시작 체력 is required, both 줄 and 만, for a party with a student (Q17); the server refuses it too.
+    ...content.document.parties.flatMap((party, p): FieldError[] =>
+      party.members.length > 0 && (party.startHp?.bars == null || party.startHp?.man == null)
+        ? [
+            {
+              field: at(`/parties/${p}/startHp`),
+              reason: 'startHpRequired',
+              text: reasonText('startHpRequired'),
+              source: 'rule',
+            },
+          ]
+        : [],
+    ),
   ];
 }
 

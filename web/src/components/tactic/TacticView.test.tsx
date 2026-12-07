@@ -224,7 +224,10 @@ describe('TacticView', () => {
 
 describe('the parties', () => {
   it('show the chosen one and hide the others, named by place when they have no name', () => {
-    const { container } = render(<View document={readFixture('read-two-parties')} />);
+    // A document saved before 시작 체력 was required still reads without it (Q17).
+    const document = readFixture('read-two-parties');
+    delete document.parties[1].startHp;
+    const { container } = render(<View document={document} />);
 
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['앞 파티', '파티2']);
     const panels = [...container.querySelectorAll('[role="tabpanel"]')];
@@ -237,7 +240,7 @@ describe('the parties', () => {
     // The second party has no start health and no start skill: those lines are left out.
     expect(panels[1].querySelector('.start-hp')).toBeNull();
     expect(panels[1].querySelector('.start-skills')).toBeNull();
-    expect(panels[0].querySelector('.start-hp')?.textContent).toBe('시작 체력 12.5줄');
+    expect(panels[0].querySelector('.start-hp')?.textContent).toBe('시작 체력 12.5줄/800만');
   });
 });
 

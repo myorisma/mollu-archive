@@ -37,6 +37,7 @@ const REASONS: Record<TacticReason, true> = {
   invalidText: true,
   numberOutOfRange: true,
   noUniqueItem: true,
+  startHpRequired: true,
   invalidId: true,
   duplicateId: true,
   unknownProperty: true,

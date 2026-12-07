@@ -51,6 +51,7 @@ const REASONS: Record<TacticReason, string> = {
   numberOutOfRange:
     '올바르지 않은 숫자입니다. 0 이상인지, 소수점 아래가 세 자리 이하인지 확인해 주세요.',
   noUniqueItem: '애용품이 없는 학생입니다. 애용품 칸을 비워 주세요.',
+  startHpRequired: '시작 체력을 넣어 주세요.',
   // Ids and the body's shape: the editor makes these, so a refusal means a screen that is out of date.
   invalidId: '카드나 블록의 ID가 잘못됐습니다. 화면을 새로 고친 뒤 다시 저장해 주세요.',
   duplicateId: '같은 ID가 두 번 있습니다. 화면을 새로 고친 뒤 다시 저장해 주세요.',

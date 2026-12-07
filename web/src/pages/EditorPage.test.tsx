@@ -2120,6 +2120,30 @@ describe('EditorPage: the growth table', () => {
     expect(hp.querySelector('.hint')).toBeNull();
   });
 
+  it('asks for both 줄 and 만 of a tactic saved without them, and the save sends them (Q17)', async () => {
+    const without = structuredClone(EXAMPLE);
+    delete without.parties[0].startHp;
+    const { sent } = serveExample({}, without);
+    await openEditor();
+    const hp = screen.getByRole('group', { name: '시작 체력' });
+    const bars = within(hp).getByRole('textbox', { name: '줄' });
+    const man = within(hp).getByRole('textbox', { name: '만' });
+    for (const input of [bars, man]) {
+      expect(input.getAttribute('aria-required')).toBe('true');
+      expect(input.getAttribute('aria-invalid')).toBe('true');
+    }
+    expect(within(hp).getByText('시작 체력을 넣어 주세요.')).toBeTruthy();
+
+    fireEvent.change(bars, { target: { value: '11' } });
+    expect(within(hp).getByText('시작 체력을 넣어 주세요.')).toBeTruthy();
+    fireEvent.change(man, { target: { value: '900' } });
+    expect(within(hp).queryByText('시작 체력을 넣어 주세요.')).toBeNull();
+    expect(bars.getAttribute('aria-invalid')).toBeNull();
+    await save();
+    const body = puts(sent).at(-1)?.body as { tactic: { document: TacticDocument } };
+    expect(body.tactic.document.parties[0].startHp).toEqual({ bars: 11, man: 900 });
+  });
+
   it('turns the unique item off for a student with none, and counts a tier left there', async () => {
     serveExample({}, assistWith({ uniqueItemTier: 1 }));
     await openEditor();
