@@ -70,11 +70,14 @@ export function TimingButton({
   pressed,
   onPress,
   focusKey,
+  keyShortcuts,
 }: {
   step: CardStep;
   pressed: boolean;
   onPress: () => void;
   focusKey?: string;
+  /** The editor's open card says that Esc closes it (T8). */
+  keyShortcuts?: string;
 }) {
   const shown = timingText(step.timing);
   return (
@@ -82,6 +85,7 @@ export function TimingButton({
       type="button"
       className="card-toggle"
       aria-pressed={pressed}
+      aria-keyshortcuts={keyShortcuts}
       data-focus={focusKey}
       onClick={onPress}
     >

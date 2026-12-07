@@ -249,6 +249,8 @@ describe('Esc and where each key works', () => {
     await openEditor();
     chooseFirstCard();
     expect(isOpen()).toBe(true);
+    // The Esc hint is for the eye: the open band says its key to a screen reader.
+    expect(band().getAttribute('aria-keyshortcuts')).toBe('Escape');
 
     const block = document.querySelector('#card-s1 .block-press') as HTMLElement;
     block.focus();
@@ -257,6 +259,7 @@ describe('Esc and where each key works', () => {
     });
     expect(isOpen()).toBe(false);
     expect(document.activeElement).toBe(band());
+    expect(band().hasAttribute('aria-keyshortcuts')).toBe(false);
     // Nothing open: Esc does nothing more.
     expect(fireEvent.keyDown(band(), { key: 'Escape' })).toBe(true);
   });
@@ -315,5 +318,45 @@ describe('Esc and where each key works', () => {
     fireEvent.keyDown(band(), { key: 'Escape' });
     expect(isOpen()).toBe(false);
     expect(panel()).not.toBeNull();
+  });
+});
+
+// Q16: no Delete key; a step's delete button, then "되돌리기" in the status line for one undo.
+describe('되돌리기 after a step is deleted', () => {
+  const takeBack = () => within(box()).queryByRole('button', { name: '되돌리기' });
+
+  it('says "카드를 지웠습니다 · 되돌리기", and 되돌리기 brings the card back as one undo', async () => {
+    editServer({}, editResponse());
+    await openEditor();
+    chooseFirstCard();
+    fireEvent.click(within(box()).getByRole('button', { name: '카드 삭제' }));
+    expect(document.getElementById('card-s1')).toBeNull();
+    expect(status().textContent).toBe('카드를 지웠습니다 · 되돌리기');
+    expect(screen.getByText('카드를 지웠습니다. 되돌리기로 되살릴 수 있습니다.')).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.click(takeBack() as HTMLElement);
+    });
+    expect(document.getElementById('card-s1')).not.toBeNull();
+    expect(status().textContent).toBe('실행 취소: 카드 삭제 (6.5 카드)');
+    expect(takeBack()).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: '코스트 6.5' }));
+    // One undo step: 다시 실행 deletes it again.
+    fireEvent.click(redoButton());
+    expect(document.getElementById('card-s1')).toBeNull();
+  });
+
+  it('goes with the next status line or edit', async () => {
+    editServer({}, editResponse());
+    await openEditor();
+    chooseFirstCard();
+    fireEvent.click(within(box()).getByRole('button', { name: '카드 삭제' }));
+    expect(takeBack()).not.toBeNull();
+    // Another status line: a digit with no card chosen.
+    const add = within(box()).getByRole('button', { name: '+ 카드 추가' });
+    add.focus();
+    fireEvent.keyDown(add, { key: '1' });
+    expect(status().textContent).toBe('카드를 먼저 고르세요.');
+    expect(takeBack()).toBeNull();
   });
 });

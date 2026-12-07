@@ -889,6 +889,11 @@ input {
   right: -2px;
 }
 
+/* In a framed plate, 10px below the face (T3), it hangs 6px so it keeps 4px from the frame (F1b). */
+.block.is-framed .face-tile > .ex-tag-badge {
+  top: calc(100% - 10px);
+}
+
 /* On a palette button's 32px face: 15px high in 9px letters (direction.md 5.8 "EX 단계 태그
    버튼"), 5px below the face so that it stays inside the button. */
 .pal-tile > .ex-tag-badge {
@@ -2319,7 +2324,8 @@ input {
  * A skill block with a target is one plate (direction.md 29.5; 4.2 "Frame spacing", F1b): a 2px
  * --line-strong frame, 10px round, on paper, 10px 8px 10px 6px inside, 68px high. The face is in the
  * frame's middle, 10px above and below (T3); the corner badges that hang below it (리오 4px, the
- * reload mark 2px, an EX step tag 8px) are left out of that and stay inside the frame. Every plate
+ * reload mark 2px, an EX step tag 6px here) are left out of that and keep 4px or more from the
+ * frame. Every plate
  * has it, badge or not, so plates in a row are one height. The editor's outline round a chosen
  * plate is 3px off, so 13px round.
  *
@@ -2553,6 +2559,16 @@ input {
   content: "";
   flex: 1 0 var(--space-6);
   border-top: 2px dotted var(--line);
+}
+
+/* No label: one unbroken line. */
+.step-divider:has(> .step-divider-label:empty) {
+  gap: 0;
+}
+
+/* The clear time keeps its label first, the rule after it (5.10c): only dividers are centred. */
+.read-clear-time::before {
+  display: none;
 }
 
 /*

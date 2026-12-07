@@ -85,6 +85,7 @@ export function StepsEditor({
     announce,
     focusLater,
     status,
+    showStatus,
     history,
   } = useEditor();
   const thisParty = content.document.parties[party];
@@ -95,6 +96,17 @@ export function StepsEditor({
   const list = useRef<HTMLOListElement>(null);
   /** The block just dropped, which settles in. */
   const [settled, setSettled] = useState<string | null>(null);
+  /**
+   * The step just deleted (Q16): "되돌리기" shows in the status line while the content is still the
+   * one the delete left, so it always undoes that delete, one step, as Ctrl+Z does.
+   */
+  const [deleted, setDeleted] = useState<{
+    stepId: string;
+    left: typeof content;
+    text: string;
+  } | null>(null);
+  // Another status line (a key's error, say) replaces it too.
+  const canTakeBack = deleted !== null && deleted.left === content && status?.text === deleted.text;
 
   const { view, handlers, plugins } = useStepsDrag({
     steps,
@@ -181,12 +193,19 @@ export function StepsEditor({
       const at = steps.findIndex((step) => step.id === stepId);
       const step = steps[at];
       if (!step) return;
-      const what = step.kind === 'card' ? cardWords(step) : '구분선';
       const next = steps[at + 1] ?? steps[at - 1];
-      edit((now) => removeStep(now, party, step.id));
+      // A holder, not a let: the edit runs the change at once, inside the callback.
+      const out: { left?: typeof content } = {};
+      edit((now) => {
+        out.left = removeStep(now, party, step.id);
+        return out.left;
+      });
       onChoose(null);
       onChooseBlock(null);
-      announce(`${objectOf(what)} 삭제했습니다.`);
+      const text = step.kind === 'card' ? '카드를 지웠습니다' : '구분선을 지웠습니다';
+      showStatus(text, 'done');
+      announce(`${text}. 되돌리기로 되살릴 수 있습니다.`);
+      if (out.left) setDeleted({ stepId: step.id, left: out.left, text });
       focusLater(next ? stepFocus(next.id) : ADD_CARD);
     },
     open: (stepId) => onChoose(stepId),
@@ -284,6 +303,22 @@ export function StepsEditor({
             <>
               {status.tone === 'done' && <span className="steps-check" aria-hidden="true" />}
               {status.text}
+              {canTakeBack && (
+                <>
+                  {' · '}
+                  <button
+                    type="button"
+                    className="tool-button steps-undo"
+                    onClick={() => {
+                      history.undo();
+                      // The undo picks the step back; the focus goes with it, as the button goes.
+                      focusLater(stepFocus(deleted.stepId));
+                    }}
+                  >
+                    되돌리기
+                  </button>
+                </>
+              )}
             </>
           )}
         </p>
@@ -622,7 +657,13 @@ function ChosenCard({
   return (
     <li {...cardItem(step.id, 'tactic-card is-pressed is-editing', drag)}>
       {drag.handle}
-      <TimingButton step={step} pressed onPress={onChoose} focusKey={stepFocus(step.id)} />
+      <TimingButton
+        step={step}
+        pressed
+        onPress={onChoose}
+        focusKey={stepFocus(step.id)}
+        keyShortcuts="Escape"
+      />
       {step.blocks.length === 0 ? (
         <p className="card-hint">아직 블록이 없습니다. 왼쪽 팔레트에서 추가합니다.</p>
       ) : (
@@ -754,6 +795,7 @@ function DividerItem({
           type="button"
           className="divider-toggle"
           aria-pressed={chosen}
+          aria-keyshortcuts={chosen ? 'Escape' : undefined}
           data-focus={stepFocus(step.id)}
           onClick={onChoose}
         >

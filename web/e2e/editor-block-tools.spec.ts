@@ -215,3 +215,73 @@ test('the chosen block has ‹ › inside the card, and the list leaves them roo
     'block-a',
   );
 });
+
+// Q16: a card goes by its delete button, never a Delete key, and "되돌리기" in the status line takes
+// it back as one undo, from the keyboard too.
+test('a deleted card comes back with 되돌리기 in the status line', async ({ page, context }) => {
+  await open(page, context);
+  await page.getByRole('button', { name: '카드 삭제' }).click();
+  await expect(page.locator('#card-s1')).toHaveCount(0);
+  const status = page.locator('.steps-status');
+  await expect(status).toHaveText('카드를 지웠습니다 · 되돌리기');
+  await expect(page.locator('p.visually-hidden[aria-live="polite"]')).toHaveText(
+    '카드를 지웠습니다. 되돌리기로 되살릴 수 있습니다.',
+  );
+  await status.getByRole('button', { name: '되돌리기' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#card-s1')).toHaveCount(1);
+  await expect(page.locator('[data-focus="step-s1"]')).toBeFocused();
+  await expect(status).toHaveText('실행 취소: 카드 삭제 (Auto 카드)');
+});
+
+// T7 and T8 in the browser: Space on the checked 시점 clears it, and Esc closes the open card, but
+// not when it cancels a drag or when a name bubble shows (that one goes first).
+test('Space clears the checked 시점, and Esc closes the open card after a drag or a bubble', async ({
+  page,
+  context,
+}) => {
+  await open(page, context);
+  const band = page.locator('[data-focus="step-s1"]');
+  await expect(band).toHaveAttribute('aria-keyshortcuts', 'Escape');
+
+  const kinds = page.getByRole('radiogroup', { name: '시점 종류' });
+  const auto = kinds.getByRole('radio', { name: 'Auto' });
+  await expect(auto).toBeChecked();
+  await auto.focus();
+  await page.keyboard.press('Space');
+  await expect(auto).not.toBeChecked();
+  await expect(page.locator('.timing-hint')).toHaveText("고르지 않으면 '없음'(빈 밴드)입니다.");
+  await page.keyboard.press('Space');
+  await expect(auto).toBeChecked();
+  await expect(page.locator('.timing-hint')).toContainText('고른 것을 다시 누르면 없음이 됩니다.');
+
+  // A mouse drag of a block cancelled by Esc leaves the card open.
+  const from = await box(page.locator('[data-focus="block-c"]'));
+  await page.mouse.move(from.x + 20, from.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 28, from.y + 28, { steps: 4 });
+  await page.mouse.move(from.x + 200, from.y + 200, { steps: 12 });
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect(band).toHaveAttribute('aria-pressed', 'true');
+
+  // A keyboard drag of a card cancelled by Esc too.
+  await page.locator('[data-focus="drag-s2"]').focus();
+  await page.keyboard.press('Space');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Escape');
+  await expect(band).toHaveAttribute('aria-pressed', 'true');
+
+  // The bubble the keyboard focus shows takes the first Esc; the next closes the card.
+  await page.mouse.move(0, 0);
+  await page.locator('[data-focus="block-a"]').focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Tab');
+  await expect(page.locator('[data-focus="block-a"]')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(band).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await expect(band).toHaveAttribute('aria-pressed', 'false');
+  await expect(band).toBeFocused();
+  await expect(band).not.toHaveAttribute('aria-keyshortcuts', 'Escape');
+});
