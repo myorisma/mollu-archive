@@ -414,25 +414,46 @@ describe('the rail (direction.md 31.2)', () => {
   it("opens the account's flyout again when its logout fails after it closed", async () => {
     screenIs(1280);
     localStorage.setItem(NAV_RAIL_STORAGE_KEY, 'collapsed');
-    const side = memberAt('/terms', () => problem(500));
+    setCsrfCookie('frame-token');
+    fakeServer({
+      'GET /api/v1/me': () => Response.json(member()),
+      'POST /logout': () => problem(500),
+    });
+    const ui = (path: string) => (
+      <AccountProvider>
+        <SiteFrame path={path}>
+          <h1>본문</h1>
+        </SiteFrame>
+      </AccountProvider>
+    );
+    const view = render(ui('/terms'), { wrapper: MemoryRouter });
+    const side = document.querySelector('.frame-side') as HTMLElement;
     const foot = side.querySelector('.frame-foot') as HTMLElement;
     const person = await within(foot).findByRole('button', { name: '테스트선생 선생님' });
-    const panel = document.getElementById(
-      person.getAttribute('aria-controls') ?? '',
-    ) as HTMLElement;
+    const panel = () =>
+      document.getElementById(person.getAttribute('aria-controls') ?? '') as HTMLElement;
     fireEvent.click(person);
-    fireEvent.click(within(panel).getByRole('button', { name: '로그아웃' }));
+    fireEvent.click(within(panel()).getByRole('button', { name: '로그아웃' }));
     fireEvent.pointerDown(screen.getByRole('main'));
-    expect(panel.hidden).toBe(true);
+    expect(panel().hidden).toBe(true);
 
     // Read from outside the flyout, and shown in it again.
     const alert = await within(foot).findByRole('alert');
     expect(alert.textContent).toBe(
       '로그아웃하지 못했습니다. 잠시 뒤 다시 시도해 주세요. (HTTP 500)',
     );
-    expect(panel.contains(alert)).toBe(false);
-    await waitFor(() => expect(panel.hidden).toBe(false));
-    expect(panel.querySelector('.frame-alert')?.textContent).toBe(alert.textContent);
+    expect(panel().contains(alert)).toBe(false);
+    await waitFor(() => expect(panel().hidden).toBe(false));
+    expect(panel().querySelector('.frame-alert')?.textContent).toBe(alert.textContent);
+
+    // Once: closed again, it stays closed on the next screens, though the band stays in it.
+    fireEvent.pointerDown(screen.getByRole('main'));
+    expect(panel().hidden).toBe(true);
+    for (const path of ['/privacy', '/future']) {
+      act(() => view.rerender(ui(path)));
+      expect(panel().hidden, path).toBe(true);
+      expect(panel().querySelector('.frame-alert')?.textContent, path).toBe(alert.textContent);
+    }
   });
 
   it("gives a member's account an icon whose flyout holds the name and 로그아웃", async () => {
