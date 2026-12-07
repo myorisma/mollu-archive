@@ -550,6 +550,39 @@ test('while collapsed the editor and the tactic lists widen to 76rem, other page
 
 // Two cards to a row only where the widened frame has about 1100px (31.2 "Caveat"): from a
 // 1236px window with the rail; at 1200 the frame is 1064px and the cards stay one to a row.
+// A failed logout from the rail opens the account's flyout again with the band, once: closed
+// again, it stays closed on the next screens.
+test("the rail's failed logout opens the account's flyout once, not on later screens", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+  await asMember(page, async () => {
+    await page.route('**/logout', (route) =>
+      route.fulfill({ status: 500, contentType: 'application/problem+json', body: '{}' }),
+    );
+    await page.goto('/terms?preview=layout');
+    await sideOf(page).getByRole('button', { name: '사이드 메뉴 접기' }).click();
+    const person = sideOf(page).getByRole('button', { name: '시험회원 선생님' });
+    const panel = sideOf(page)
+      .locator('.frame-flyout')
+      .filter({ has: page.locator('.frame-account') });
+    await person.click();
+    await panel.getByRole('button', { name: '로그아웃' }).click();
+    await expect(panel.locator('.frame-alert')).toBeVisible();
+    await page.mouse.click(800, 400);
+    await expect(panel).toBeHidden();
+    // Moves inside the app, so the band (and the failure) stays.
+    for (const [name, path] of [
+      ['홈', '/'],
+      ['미래시', '/future'],
+    ]) {
+      await sideOf(page).getByRole('link', { name, exact: true }).click();
+      await expect(page).toHaveURL(path);
+      await expect(panel, path).toBeHidden();
+    }
+  });
+});
+
 test('the cards go two to a row only with about 1100px of frame', async ({ page, context }) => {
   await page.setViewportSize({ width: 1440, height: HEIGHT });
   await asMember(page, async () => {
