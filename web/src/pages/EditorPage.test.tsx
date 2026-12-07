@@ -57,6 +57,43 @@ const typeTitle = (title: string) =>
   });
 const puts = (sent: Sent[]) => sent.filter((request) => request.method === 'PUT');
 
+/**
+ * Every text the bar's polite line (the save's, direction.md 5.8) shows from now on, in order, the
+ * one it shows now first: what a screen reader may be told. Each mutation gives the text the line
+ * had before it (React rewrites a lone text node in place, so a characterData record's old value
+ * is the line's text), and two renders in one task are two entries. Empty texts are left out.
+ */
+function recordPolite() {
+  const line = document.querySelector('.editor-state > [aria-live="polite"]:not(.draft-failed)');
+  if (line === null) throw new Error('No polite line in the edit bar');
+  const records: MutationRecord[] = [];
+  const observer = new MutationObserver((each) => records.push(...each));
+  observer.observe(line, {
+    childList: true,
+    subtree: true,
+    characterData: true,
+    characterDataOldValue: true,
+  });
+  return {
+    /** The texts so far; stops recording. */
+    stop: (): string[] => {
+      records.push(...observer.takeRecords());
+      observer.disconnect();
+      const before = records.map((record) =>
+        record.type === 'characterData'
+          ? (record.oldValue ?? '')
+          : // A removed node keeps the text it had when it went.
+            [...record.removedNodes].map((node) => node.textContent ?? '').join(''),
+      );
+      const texts: string[] = [];
+      for (const text of [...before, line.textContent ?? '']) {
+        if (text !== '' && texts.at(-1) !== text) texts.push(text);
+      }
+      return texts;
+    },
+  };
+}
+
 /** A save's answer: the title as stored, "{boss name} 택틱" for an empty one (spec 8). */
 const savedAnswer = (revision: number) => (request: Sent) => {
   const { title } = (request.body as { tactic: { title: string } }).tactic;
@@ -482,6 +519,41 @@ describe('EditorPage', () => {
     const body = puts(server.sent)[0].body as { revision: number; tactic: { title: string } };
     expect(body.revision).toBe(3);
     expect(body.tactic.title).toBe('새 제목');
+  });
+
+  // direction.md 5.8: the bar's polite line goes "저장하는 중" and then quiet. Never the unsaved
+  // line in between, or a screen reader hears it right after the save.
+  it('never says the unsaved line between 저장하는 중 and the saved notice', async () => {
+    serveExample({ [PUT]: savedAnswer(4) });
+    await openEditor();
+    typeTitle('새 제목');
+    const spoken = recordPolite();
+
+    fireEvent.click(saveButton());
+    expect(await screen.findByText('저장했습니다.')).toBeTruthy();
+    await act(() => settle());
+    // Before: the unsaved line. Then the save's line, then nothing: the notice tells the rest.
+    expect(spoken.stop()).toEqual(['저장하지 않은 편집 내용이 있습니다', '저장하는 중']);
+  });
+
+  // After a save that did not go through, the edits are still unsaved: the line says so again.
+  it.each([
+    ['refused', () => rejection(400, { code: 'tacticRejected', errors: [] })],
+    ['conflict', () => rejection(409, { code: 'revisionConflict', currentRevision: 5 })],
+    ['failed', () => new Response('', { status: 502 })],
+  ])('says the unsaved line again after a %s save', async (_, answer) => {
+    serveExample({ [PUT]: answer });
+    await openEditor();
+    typeTitle('새 제목');
+    const spoken = recordPolite();
+
+    fireEvent.click(saveButton());
+    await act(() => settle());
+    expect(spoken.stop()).toEqual([
+      '저장하지 않은 편집 내용이 있습니다',
+      '저장하는 중',
+      '저장하지 않은 편집 내용이 있습니다',
+    ]);
   });
 
   // direction.md 5.8 "Edit bar buttons" and 29.1: the yellow final, off while nothing is unsaved.

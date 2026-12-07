@@ -51,7 +51,13 @@ function setUp(draft?: unknown) {
   const response = store.edit();
   const opening = openingState(response);
   const queue = new WriteQueue(response.revision);
-  const told = { conflicts: 0, ended: 0, synced: [] as TacticContent[] };
+  const told = {
+    conflicts: 0,
+    ended: 0,
+    synced: [] as TacticContent[],
+    /** Each landed save's title, and whether the snapshot still said "saving" when it was told. */
+    saved: [] as { title: string; saving: boolean }[],
+  };
   const autosave = new Autosave({
     publicId: 'T1',
     queue,
@@ -59,6 +65,8 @@ function setUp(draft?: unknown) {
     content: opening.edited,
     held: locks(opening.notice),
     onSynced: (saved) => told.synced.push(saved),
+    onSaved: ({ content }) =>
+      told.saved.push({ title: content.title, saving: autosave.getSnapshot().saving }),
     onConflict: () => {
       told.conflicts += 1;
     },
@@ -182,6 +190,20 @@ describe('when a draft is sent', () => {
     autosave.changed({ ...content() });
     await wait(10_000);
     expect(store.writes()).toHaveLength(2);
+  });
+
+  // The editor shows the saved content in the render that ends "saving" (direction.md 5.8).
+  it('tells a landed save before the snapshot stops saying saving, and not a failed one', async () => {
+    const { store, type, autosave, told } = setUp();
+    type('저장할 글');
+    expect((await autosave.save()).kind).toBe('saved');
+    expect(told.saved).toEqual([{ title: '저장할 글', saving: true }]);
+    expect(autosave.getSnapshot().saving).toBe(false);
+
+    store.troubles.push(500);
+    type('못 갈 글');
+    expect((await autosave.save()).kind).toBe('failed');
+    expect(told.saved).toHaveLength(1);
   });
 
   it('drops a draft still waiting when "저장" comes', async () => {

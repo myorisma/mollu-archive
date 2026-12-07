@@ -595,10 +595,41 @@ test('the edit bar joins 공유 설정 and 미리보기, and 저장 waits for an
   await titleBox(page).fill('고친 제목');
   await expect(save).not.toHaveAttribute('aria-disabled', 'true');
   await expect(save).toHaveAccessibleDescription('');
+  // The save's polite line goes "저장하는 중" and then quiet: never the unsaved line again before
+  // the saved notice, which a screen reader would hear right after the save (5.8).
+  const polite = page.locator('.editor-state > [aria-live="polite"]:not(.draft-failed)');
+  await polite.evaluate((line) => {
+    const records: MutationRecord[] = [];
+    const observer = new MutationObserver((each) => records.push(...each));
+    observer.observe(line, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      characterDataOldValue: true,
+    });
+    (window as unknown as { politeTexts: () => string[] }).politeTexts = () => {
+      records.push(...observer.takeRecords());
+      observer.disconnect();
+      // Each mutation gives the text the line had before it; the line's text now ends the list.
+      const before = records.map((record) =>
+        record.type === 'characterData'
+          ? (record.oldValue ?? '')
+          : [...record.removedNodes].map((node) => node.textContent ?? '').join(''),
+      );
+      const texts: string[] = [];
+      for (const text of [...before, line.textContent ?? '']) {
+        if (text !== '' && texts.at(-1) !== text) texts.push(text);
+      }
+      return texts;
+    };
+  });
   await save.click();
   await expect(page.getByText('저장했습니다.')).toBeVisible();
   expect(puts).toBe(1);
   await expect(save).toHaveAttribute('aria-disabled', 'true');
+  expect(
+    await page.evaluate(() => (window as unknown as { politeTexts: () => string[] }).politeTexts()),
+  ).toEqual(['저장하지 않은 편집 내용이 있습니다', '저장하는 중']);
 
   // 390: the plate and 저장 keep one row under the title.
   await page.setViewportSize({ width: 390, height: 844 });

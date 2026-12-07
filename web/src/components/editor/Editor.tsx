@@ -21,7 +21,7 @@ import {
   type Visibility,
 } from '../../api';
 import { errorMessage, hasCode } from '../../errorMessages';
-import { Autosave, type ForeignWrite } from '../../tactic/editor/autosave';
+import { Autosave, type ForeignWrite, type SavedOutcome } from '../../tactic/editor/autosave';
 import {
   type DraftNotice,
   formationEmpty,
@@ -213,6 +213,8 @@ export function Editor({
   lockedRef.current = locked;
   /** A "버리기" is on its way: what a 409 check finds is the discard's to show. */
   const discarding = useRef(false);
+  /** Shows a landed save; set below, once what it uses is there. */
+  const applySaved = useRef<(outcome: SavedOutcome) => void>(() => {});
   const noticeRef = useRef<HTMLElement>(null);
   /** A press on the locked editor: the notice says what to do first. */
   const [hint, setHint] = useState(false);
@@ -253,6 +255,9 @@ export function Editor({
         setSavedAt(at);
         setNotice(null);
       },
+      // Before the snapshot stops saying "saving", so the bar never shows the saved edits as
+      // unsaved for a render in between (direction.md 5.8).
+      onSaved: (outcome) => applySaved.current(outcome),
       // While locked only a discard writes: it reads the tactic again instead of the panel.
       onConflict: (by) => {
         if (lockedRef.current) return;
@@ -449,6 +454,19 @@ export function Editor({
     latestEdited.current = next;
     setEdited(next);
   }, []);
+
+  applySaved.current = ({ content: stored, sent, updatedAt }) => {
+    setSaved(stored);
+    // An emptied title came back as "{boss name} 택틱" (spec 8): the field shows it, unless the
+    // person has typed in it while the save was on its way.
+    if (stored.title !== sent.title) {
+      const now = latestEdited.current;
+      if (now.title === sent.title) replaceEdited(setCover(now, 'title', stored.title));
+    }
+    setSavedAt(updatedAt);
+    setNotice(null);
+    setResult({ kind: 'saved' });
+  };
 
   // The undo history (direction.md 29.8): cleared when the content is replaced, kept on a save.
   const [history] = useState(() => new EditHistory());
@@ -741,20 +759,9 @@ export function Editor({
     const stillWaiting =
       at === null || at === document.body || at.getAttribute('data-focus') === 'save';
     switch (outcome.kind) {
-      case 'saved': {
-        const { content: stored, sent } = outcome;
-        setSaved(stored);
-        // An emptied title came back as "{boss name} 택틱" (spec 8): the field shows it, unless the
-        // person has typed in it while the save was on its way.
-        if (stored.title !== sent.title) {
-          const now = latestEdited.current;
-          if (now.title === sent.title) replaceEdited(setCover(now, 'title', stored.title));
-        }
-        setSavedAt(outcome.updatedAt);
-        setNotice(null);
-        setResult({ kind: 'saved' });
+      case 'saved':
+        // Shown already, by applySaved through the autosave's onSaved.
         break;
-      }
       case 'conflict':
         setResult({ kind: 'conflict', by: autosave.foreignWrite });
         // The panel is at the top and "저장" in the sticky bar: pressed further down, nothing
