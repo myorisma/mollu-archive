@@ -224,7 +224,7 @@ async function saveExampleThroughApi(context: BrowserContext, page: Page): Promi
 
 /** Logs out from the sidebar's account place (direction.md 5.1a). */
 async function logOut(page: Page): Promise<void> {
-  const sidebar = page.locator('nav.sidebar');
+  const sidebar = page.locator('.frame-side');
   await sidebar.getByRole('button', { name: '로그아웃' }).click();
   await expect(sidebar.getByRole('button', { name: '로그인' })).toBeVisible();
 }

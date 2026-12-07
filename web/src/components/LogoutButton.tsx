@@ -6,8 +6,8 @@ type Props = {
   className?: string;
   /**
    * Takes the failure's text instead of showing it next to the button, and `null` when the button
-   * is pressed again. The account menu passes it: the text goes in a band under the header band
-   * (SiteLayout), as it does not fit inside it (docs/design/direction.md 5.1).
+   * is pressed again. The site frame's foot passes it: the text goes in a band under the account
+   * row (SiteFrame), as it does not fit inside it (docs/design/direction.md 31.1).
    */
   onError?: (message: string | null) => void;
 };

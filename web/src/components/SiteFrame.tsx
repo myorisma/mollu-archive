@@ -12,7 +12,6 @@ import {
   useChosenRail,
   useMediaQuery,
 } from '../navRail';
-import { NEW_SITE_FRAME, turnPreviewOff, usePreviewLayout } from '../siteFrame';
 import { type FrameNavGroup, frameNavFor, navRootProps } from '../siteFrameNav';
 import { isCurrentItem, LOGIN_ICON } from '../siteNav';
 import { FrameDrawer } from './FrameDrawer';
@@ -24,13 +23,12 @@ import { GUEST_HINT, SiteFooter, SiteLogoLink, SkipLink, useNarrowMenu } from '.
 import { ThemeToggle } from './ThemeToggle';
 
 /*
- * The new site frame, 3안 (docs/design/direction.md 31; spec 7 "Site layout (3안)"), drawn where
- * siteFrame.ts turns it on. Its styles are the `.site-frame` block of styles.css.
+ * The site frame, 3안 (docs/design/direction.md 31; spec 7 "Site layout (3안)"), around every screen
+ * but the preview window. Its styles are the `.site-frame` block of styles.css.
  *
  * From 64rem no header; a 15rem sidebar the height of the screen that sticks, with the logo,
  * the regrouped menu (siteFrameNav.ts), whose named groups fold (navFold.ts), and a foot with the
- * account place, the logout failure band, the mode button and, during the preview, the preview
- * note; the page from the top, the footer under the page's column only. The sidebar and the
+ * account place, the logout failure band and the mode button; the page from the top, the footer under the page's column only. The sidebar and the
  * narrow menu are navigation roots with the panel look, C or A (navRootProps, 31.4). The button
  * at the logo's end collapses the sidebar into the 72px rail (navRail.ts, 31.2): icons with their
  * names on hover and focus, a flyout per group and for the account. Below 64rem a 56px top bar
@@ -114,7 +112,7 @@ export function SiteFrame({ path, children }: Props) {
         nav={look['data-nav']}
       >
         <FrameNav
-          className="menu-nav"
+          className="frame-drawer-nav"
           groups={groups}
           path={path}
           fold={fold}
@@ -184,9 +182,6 @@ const CHEVRON = 'M5 7.5l5 5 5-5';
 const PANEL = 'M3 4h14v12H3z M8 4v12';
 /** A head and shoulders: a member's account in the rail (31.2). */
 const PERSON = 'M10 9.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M4 17c.8-3 3.2-4.5 6-4.5s5.2 1.5 6 4.5';
-/** An eye struck through: the preview's 끄기 in the rail. */
-const PREVIEW_OFF =
-  'M2.5 10s2.8-5 7.5-5 7.5 5 7.5 5-2.8 5-7.5 5-7.5-5-7.5-5z M10 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z M4 16L16 4';
 
 /** The open flyout of the rail: a group's or the account's (31.2 "Flyout behaviour"). */
 type Flyout = {
@@ -355,10 +350,10 @@ function FrameNav({
 }
 
 /**
- * The sidebar's foot (31.1 "Sidebar foot"), also the narrow menu's end: a member's "{이름} 선생님"
+ * The sidebar's foot (31.1 "Sidebar foot"), also the drawer's end: a member's "{이름} 선생님"
  * and 로그아웃 with the logout failure band under them, or a guest's hint over the blue 로그인,
  * which opens the login popup (5.10a); nothing in that place while the account loads. Then the
- * mode button, and during the preview the "미리 보기" note with 끄기 (31.5 "Preview note").
+ * mode button.
  */
 function FrameFoot({
   alert,
@@ -372,7 +367,6 @@ function FrameFoot({
 }) {
   const { account } = useAccount();
   const viewer = viewerOf(account);
-  const preview = usePreviewLayout();
   if (flyout) return <RailFoot alert={alert} onLogoutError={onLogoutError} flyout={flyout} />;
   return (
     <div className="frame-foot">
@@ -389,14 +383,6 @@ function FrameFoot({
       )}
       {viewer === 'guest' && <GuestPlace />}
       <ThemeToggle />
-      {preview && !NEW_SITE_FRAME && (
-        <p className="frame-preview">
-          <span>미리 보기</span>
-          <button type="button" className="link-button" onClick={() => turnPreviewOff()}>
-            끄기
-          </button>
-        </p>
-      )}
     </div>
   );
 }
@@ -426,8 +412,7 @@ function GuestPlace() {
 /**
  * The rail's foot (31.2): a member's person icon, whose flyout holds "{이름} 선생님" and 로그아웃
  * (with the logout failure band), or a guest's door, which opens the login popup directly; then the
- * mode button's icon, and during the preview an icon for 끄기. Each icon's name shows on hover and
- * focus.
+ * mode button's icon. Each icon's name shows on hover and focus.
  */
 function RailFoot({
   alert,
@@ -440,7 +425,6 @@ function RailFoot({
 }) {
   const { account } = useAccount();
   const viewer = viewerOf(account);
-  const preview = usePreviewLayout();
   const openLogin = useLoginPopup();
   const door = useRef<HTMLButtonElement>(null);
   const panelId = useId();
@@ -485,12 +469,6 @@ function RailFoot({
         </button>
       )}
       <ThemeToggle />
-      {preview && !NEW_SITE_FRAME && (
-        <button type="button" className="frame-rail-button" onClick={() => turnPreviewOff()}>
-          <NavIcon d={PREVIEW_OFF} />
-          <span className="rail-tip">미리 보기 끄기</span>
-        </button>
-      )}
     </div>
   );
 }

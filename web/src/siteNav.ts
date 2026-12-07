@@ -1,8 +1,8 @@
 /**
- * The items of the left sidebar (docs/design/direction.md 5.1a; spec 7), which the narrow header
- * menu lists too: the eight top-level items without a group name, then 나의 집무실 for members
- * (a guest sees the login place there instead, SiteNav), then 관리 for admins. Every item is in
- * now; one whose screen is not built opens the 준비 중 page at its own address (App.tsx).
+ * The site's screens in the menu (docs/design/direction.md 5.1a; spec 7): the eight top-level
+ * items, then 나의 집무실 for members, then 관리 for admins. The menu shows them regrouped
+ * (siteFrameNav.ts, direction.md 31.1); here they are one list with the routes of App.tsx. Every
+ * item is in now; one whose screen is not built opens the 준비 중 page at its own address.
  */
 export type SiteNavItem = {
   /** The screen's path, compared with the router's tidied path to mark the current item. */
@@ -11,8 +11,8 @@ export type SiteNavItem = {
   /** Other paths that mark this item as the current page (the list's 작성 goes to /tactics/new). */
   alsoCurrentOn?: readonly string[];
   /**
-   * The 20px line drawing of a top-level item in the editor's narrow rail, where the item is a
-   * link of its own: path data in a 20×20 box, drawn by us. Items of a named group have none.
+   * The item's 20px line drawing (the menu's tiles and rows, and the rail's icons): path data
+   * in a 20×20 box, drawn by us. Items of a named group have none.
    */
   icon?: string;
   /**
@@ -27,9 +27,9 @@ export type Audience = 'everyone' | 'member' | 'admin';
 
 export type SiteNavGroup = {
   id: 'top' | 'office' | 'admin';
-  /** The group's name; the top-level items have none, and no rail button. */
+  /** The group's name; the top-level items have none. */
   label?: string;
-  /** The rail button's 20px line drawing, as an item's icon. */
+  /** The group's 20px line drawing, as an item's icon. */
   icon?: string;
   audience: Audience;
   items: readonly SiteNavItem[];
@@ -130,7 +130,7 @@ export const SITE_NAV: readonly SiteNavGroup[] = [
   },
 ];
 
-/** The door with an arrow going in: the guest's 로그인 in the editor's narrow rail (5.1a). */
+/** The door with an arrow going in: the guest's 로그인 in the rail (31.2). */
 export const LOGIN_ICON = 'M11 3h5v14h-5 M3 10h9 M9 7l3 3-3 3';
 
 /** Whether the item is the screen at `path` (the router's tidied path). */
@@ -149,22 +149,6 @@ export function reaches(viewer: Viewer, audience: Audience): boolean {
   if (audience === 'everyone') return true;
   if (audience === 'member') return viewer === 'member' || viewer === 'admin';
   return viewer === 'admin';
-}
-
-/**
- * The groups [viewer] sees. A guest keeps 나의 집무실 without its items: SiteNav draws the hint
- * and the 로그인 button in its place. While the account loads only the top items are drawn, so a
- * member never sees a 로그인 flash (5.1a "Account place").
- */
-export function siteNavFor(
-  viewer: Viewer,
-  groups: readonly SiteNavGroup[] = SITE_NAV,
-): SiteNavGroup[] {
-  return groups
-    .filter((group) =>
-      group.id === 'office' ? viewer !== 'loading' : reaches(viewer, group.audience),
-    )
-    .map((group) => (reaches(viewer, group.audience) ? group : { ...group, items: [] }));
 }
 
 /** A 준비 중 screen: its item, who may open it, and its line (App.tsx routes them). */
@@ -186,10 +170,7 @@ export function comingSoonScreens(groups: readonly SiteNavGroup[] = SITE_NAV): C
   );
 }
 
-/**
- * `/tactics/{publicId}/edit`, the one screen that folds the sidebar into a narrow rail between
- * 64rem and 80rem. Case sensitive, as the routes are (App.tsx).
- */
+/** `/tactics/{publicId}/edit`, a tactic's editor (navRail.ts). Case sensitive, as the routes are. */
 export function isEditorPath(path: string): boolean {
   return /^\/tactics\/[^/]+\/edit$/.test(path);
 }

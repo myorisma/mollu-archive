@@ -51,7 +51,7 @@ function renameButton(): HTMLButtonElement {
 
 /** The sidebar, whose 나의 집무실 ends with the account row (direction.md 5.1a). */
 function accountPlace(): HTMLElement {
-  return document.querySelector('nav.sidebar') as HTMLElement;
+  return document.querySelector('.frame-side') as HTMLElement;
 }
 
 /** Home, where a logout on a member's page lands, with no notice (spec 7). */

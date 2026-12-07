@@ -2694,8 +2694,8 @@ input {
   }
 }
 
-/* A button drawn as bare text: the logout of the account place, which the sidebar gives its items'
-   look (.site-nav .link-button, direction.md 5.1a), and the share window's 로그인. */
+/* A button drawn as bare text: the logout of the account place, which the sidebar's foot gives its
+   own look (.frame-foot .link-button, direction.md 31.1), and the share window's 로그인. */
 .link-button {
   border: none;
   background: none;
@@ -2937,12 +2937,9 @@ input {
 /* Frame ----------------------------------------------------------------------------------------- */
 
 /*
- * direction.md 4.6, 5.1, 5.1a, 5.6. The header band, the alert band under it, the page and the
- * footer reach the screen's edges; their padding keeps the content in a frame (--frame), with the
- * screen's gutter as the least. The preview window's frame is the page's 64rem. The site's own is
- * 78rem: the 12rem sidebar, 2rem and the 64rem page. Below 64rem, with no sidebar, the site's
- * name, the titles and the text start on one line at the left; from 64rem the name and the sidebar
- * start on one, the titles and the text on another.
+ * direction.md 4.6, 5.6, 31. The page and the footer reach the edges of their column; their padding
+ * keeps the content in a frame (--frame, 64rem), with the screen's gutter as the least. The
+ * sidebar, the rail, the top bar and the drawer are the .site-frame block at the end of this file.
  */
 
 /* The footer stays at the bottom of a short screen. */
@@ -2952,10 +2949,6 @@ input {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
-}
-
-.site-framed {
-  --frame: 78rem;
 }
 
 /* "본문으로 건너뛰기", before the header (direction.md 5.1a): over the header's corner, and in sight
@@ -2986,49 +2979,6 @@ input {
   border: 0;
   clip-path: inset(50%);
   white-space: nowrap;
-}
-
-/* The sidebar's column and the page. Below 64rem there is no sidebar: the header menu has its
-   items. */
-.site-body {
-  display: flex;
-  flex-direction: column;
-  flex-grow: 1;
-}
-
-.sidebar {
-  display: none;
-}
-
-/* The header itself has no background: the paper is the band's, and so is the sky line under it,
-   so the alert band comes after the line. */
-.site-band {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  /* The site's name to the menu (direction.md 4.8). */
-  column-gap: var(--space-5);
-  /* 96px: the logo's 72px box, 10px above and below, and the 4px sky line (direction.md 4.8). A
-     menu that wraps on a phone makes it taller. */
-  box-sizing: border-box;
-  min-height: 6rem;
-  padding-block: 0.625rem;
-  padding-inline: max(var(--gutter), (100% - var(--frame)) / 2);
-  border-block-end: 4px solid var(--band-edge);
-  background: var(--band);
-  color: var(--on-band);
-}
-
-/* Body links are --link and underlined; the band's links and buttons are band ink, and no
-   underline marks them as links there: the navigation says so (direction.md 5.1). */
-.site-band a,
-.site-band .link-button {
-  color: var(--on-band);
-  text-decoration: none;
-}
-
-.site-band :focus-visible {
-  outline-color: var(--focus-on-band);
 }
 
 /* The home link is the logo, the small version S4 (direction.md 5.1), in its own colors: the paper
@@ -3072,25 +3022,6 @@ input {
   }
 }
 
-/* The theme button and the account menu, at the band's end, also when they wrap to a line of their
-   own. The 12px between them is the menu's own (direction.md 5.1). */
-.site-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-  margin-inline-start: auto;
-}
-
-/* The narrow menu: below 64rem the sidebar's items with the account place, folded under the first
-   line (the narrow rules below). From 64rem it is not shown: the sidebar has them. */
-.header-menu {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-}
-
 /* "다크 모드" / "라이트 모드" (direction.md 5.1): a menu item in look, with a 16px moon or sun before
    its text, the mode a press brings. */
 .theme-toggle {
@@ -3125,8 +3056,8 @@ input {
   }
 }
 
-/* "메뉴" (direction.md 5.1 "폰 헤더", 5.1a): a 44px box with the 16px three lines, or the x when the
-   menu is open, on --mist then. Below 64rem only (the narrow rules below). */
+/* "메뉴" (direction.md 31.3): a 44px box with the 16px three lines, on --mist while the drawer is
+   open. In the top bar below 64rem only (.frame-bar). */
 .menu-toggle {
   display: none;
   align-items: center;
@@ -3171,250 +3102,6 @@ input {
   letter-spacing: var(--tracking-text);
 }
 
-/*
- * The narrow header (direction.md 5.1 "폰 헤더", 5.1a), below 64rem: the logo, the theme button and
- * the menu button in one line. The tools box steps aside (display: contents), so the two buttons
- * and the menu are the band's own items: the buttons stay in the first line and the menu, folded
- * unless open, takes a line of its own under it, still inside the band and so above its sky line.
- * It pushes the page down. No animation.
- */
-@media (width < 64rem) {
-  /* 4px between the buttons; the logo's 4px margin makes 8px or more before the first. */
-  .site-band {
-    column-gap: var(--space-1);
-  }
-
-  .site-name {
-    margin-inline-end: var(--space-1);
-  }
-
-  .site-tools {
-    display: contents;
-  }
-
-  .theme-toggle {
-    margin-inline-start: auto;
-  }
-
-  .menu-toggle {
-    display: inline-flex;
-  }
-
-  /* The sidebar's items, then the account's, one a line, under a 1px dotted line (the note's,
-     direction.md 2.1). */
-  .header-menu {
-    flex-basis: 100%;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0;
-    margin-block-start: 0.625rem;
-    border-block-start: 1px dotted var(--line);
-  }
-
-  .header-menu:not([data-open]) {
-    display: none;
-  }
-
-  /* The open menu stays above the read screen's docked video player (z-index 30, 5.10c). */
-  .header-menu[data-open] {
-    position: relative;
-    z-index: 40;
-  }
-
-  .menu-nav .site-nav-label {
-    padding-inline: 0;
-  }
-
-  /* Each link and the logout fill their row: the frame's width and 10px into the gutter on both
-     sides, the hover background too, so a right thumb can press the row's far end. The text stays
-     on the frame's left, the line of the logo and the h1, as the 10px padding sits in the gutter.
-     "{name} 선생님" is text, not a target, and keeps its own width. */
-  .menu-nav a {
-    margin-inline: -0.625rem;
-  }
-
-  /* The guest's hint and 로그인 keep to the frame: the button is as wide as the frame there. */
-  .menu-nav .site-nav-hint {
-    padding-inline: 0;
-  }
-
-  .menu-nav .site-nav-account {
-    margin-inline-end: -0.625rem;
-    padding-inline-start: 0;
-  }
-}
-
-/*
- * The phone header, below 40rem: the theme button is its picture alone, so the first line holds
- * down to 320px. 288px of frame at 320 = the logo's 184.5px (its 189px box, pulled 4.5px left) +
- * 8px + 44px + 4px + 44px = 284.5px.
- */
-@media (width < 40rem) {
-  /* The picture alone, in the middle of a 44px box. The name stays, hidden from the eye. */
-  .theme-toggle {
-    justify-content: center;
-    box-sizing: border-box;
-    width: 2.75rem;
-    padding: 0;
-  }
-
-  .theme-toggle-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-}
-
-/*
- * From 64rem the sidebar stands left of the page (direction.md 5.1a): 12rem and 2rem, the page's
- * own 64rem after them, and the menu's copy of the items is gone. It sticks 16px from the top and
- * scrolls inside when the window is lower than it; the 4px of padding, taken back by the margin,
- * keeps the focus rings from being cut by that scroll box.
- */
-@media (width >= 64rem) {
-  .menu-nav {
-    display: none;
-  }
-
-  .site-body {
-    display: grid;
-    grid-template-columns: 12rem minmax(0, 1fr);
-    column-gap: var(--space-6);
-    padding-inline: max(var(--gutter), (100% - var(--frame)) / 2);
-  }
-
-  .sidebar {
-    display: block;
-    position: sticky;
-    top: var(--space-4);
-    grid-area: 1 / 1;
-    align-self: start;
-    max-height: calc(100vh - 2rem);
-    overflow-y: auto;
-    margin: calc(var(--space-7) - 4px) -4px calc(var(--space-8) - 4px);
-    padding: 4px;
-  }
-}
-
-/* The pictures of the top-level items show in the editor's narrow rail only (below). */
-.rail-icon {
-  display: none;
-}
-
-/*
- * The editor between 64rem and 80rem: the sidebar folds into a 4.5rem rail, 1.5rem from the page,
- * one button a group, and the group's items in a 12rem panel at its right. No scroll box here,
- * which would cut the panel off; above the editor's sticky bar (z-index 5).
- */
-@media (64rem <= width < 80rem) {
-  .is-editor .site-body {
-    grid-template-columns: 4.5rem minmax(0, 1fr);
-    column-gap: var(--space-5);
-  }
-
-  .is-editor .sidebar {
-    z-index: 6;
-    max-height: none;
-    overflow: visible;
-  }
-
-  .is-editor .sidebar .site-nav-group {
-    position: relative;
-    margin: 0 0 var(--space-2);
-    padding: 0;
-    border: none;
-  }
-
-  .is-editor .rail-button {
-    display: flex;
-  }
-
-  .is-editor .sidebar .site-nav-label {
-    display: none;
-  }
-
-  .is-editor .sidebar ul {
-    position: absolute;
-    inset-block-start: 0;
-    inset-inline-start: calc(100% + var(--space-1));
-    display: none;
-    box-sizing: border-box;
-    width: 12rem;
-    padding: var(--space-1);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-m);
-    background: var(--paper);
-    box-shadow: var(--shadow-float);
-  }
-
-  .is-editor .sidebar [data-open] > ul {
-    display: block;
-  }
-
-  /* A top-level item is a link of its own, as tall as a group button: its picture over its words
-     (direction.md 5.1a: a one-item entry "goes there directly without a panel"). */
-  .is-editor .sidebar .is-top ul {
-    position: static;
-    display: block;
-    width: auto;
-    padding: 0;
-    border: none;
-    background: none;
-    box-shadow: none;
-  }
-
-  .is-editor .sidebar .is-top a {
-    flex-direction: column;
-    justify-content: center;
-    gap: 2px;
-    box-sizing: border-box;
-    height: 3.75rem;
-    padding: 0;
-    font-size: var(--size-2xs);
-    /* "총력전·대결전" takes two lines in the 4.5rem rail and still fits the 60px of a button. */
-    line-height: 1.1;
-    text-align: center;
-    word-break: keep-all;
-  }
-
-  .is-editor .rail-icon {
-    display: block;
-    flex: none;
-  }
-
-  /* A guest's account place is the door alone in the rail: it opens the login popup. */
-  .is-editor .sidebar .site-nav-guest {
-    display: none;
-  }
-
-  .is-editor .sidebar .rail-login {
-    display: flex;
-  }
-
-  /* The member's name and 로그아웃 end the 나의 집무실 panel, one under the other. */
-  .is-editor .sidebar .site-nav-account {
-    flex-direction: column;
-    align-items: stretch;
-    padding-inline-start: 0.625rem;
-  }
-}
-
-/* A failed logout of the menu, under the header band and its sky line (direction.md 5.1). It may take several lines. */
-.header-alert {
-  margin: 0;
-  padding-block: var(--space-2);
-  padding-inline: max(var(--gutter), (100% - var(--frame)) / 2);
-  border-bottom: 1px solid var(--error-edge);
-  background: var(--error-panel);
-  color: var(--text);
-  font-size: var(--size-xs);
-  line-height: 1.6;
-  letter-spacing: var(--tracking-body);
-}
-
 .page {
   flex-grow: 1;
   padding-block: var(--space-6) var(--space-7);
@@ -3429,15 +3116,6 @@ input {
 @media (min-width: 40rem) {
   .page {
     padding-block: var(--space-7) var(--space-8);
-  }
-}
-
-/* From 64rem the site's page is the second column of .site-body, which pads the frame. */
-@media (width >= 64rem) {
-  .site-body > .page {
-    grid-area: 1 / 2;
-    min-width: 0;
-    padding-inline: 0;
   }
 }
 
@@ -3498,154 +3176,6 @@ input {
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-4);
   margin-top: var(--space-3);
-}
-
-/*
- * The sidebar's items (direction.md 5.1a), in the sidebar and in the narrow header menu: each group
- * a 12px label over its list, a 2px dotted line between groups. Items are links of 44px, xs Bold in
- * ink with no underline; the screen it is on is underlined, as in the header menu.
- */
-.site-nav-group + .site-nav-group {
-  margin-block-start: var(--space-2);
-  padding-block-start: var(--space-2);
-  border-block-start: 2px dotted var(--line);
-}
-
-.site-nav-label {
-  margin: 0;
-  padding: var(--space-1) 0.625rem;
-  color: var(--ink-muted);
-  font-size: var(--size-2xs);
-  font-weight: 700;
-  line-height: 1.6;
-  letter-spacing: var(--tracking-text);
-}
-
-.site-nav ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.site-nav a {
-  display: flex;
-  align-items: center;
-  min-height: 2.75rem;
-  padding: 0 0.625rem;
-  border-radius: var(--radius-s);
-  color: var(--ink);
-  font-size: var(--size-xs);
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: var(--tracking-text);
-  text-decoration: none;
-}
-
-.site-nav a:hover {
-  background: var(--band-hover);
-}
-
-.site-nav a[aria-current="page"] {
-  text-decoration: underline 3px;
-  text-underline-offset: 6px;
-}
-
-/*
- * The account place (direction.md 5.1a, from 2026-12-04). A member's last row: "{name} 선생님" and
- * 로그아웃 under a 1px dotted line, the logout an item in look (the old header menu's). A guest: the
- * hint and the blue 로그인 at the column's full width.
- */
-.site-nav-account {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  column-gap: var(--space-2);
-  margin-block-start: var(--space-1);
-  padding-inline-start: 0.625rem;
-  border-block-start: 1px dotted var(--line);
-}
-
-.site-nav .link-button {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.75rem;
-  padding: 0 0.625rem;
-  border-radius: var(--radius-s);
-  color: var(--ink);
-  font-size: var(--size-xs);
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: var(--tracking-text);
-}
-
-.site-nav .link-button:hover {
-  background: var(--band-hover);
-}
-
-/* Sending the logout: the color stays, a dashed underline says "not yet" (direction.md 2.1, 5.1). */
-.site-nav .link-button[aria-disabled="true"] {
-  text-decoration: underline 1.5px dashed var(--ink);
-  text-underline-offset: 6px;
-}
-
-.site-nav-hint {
-  margin: 0 0 var(--space-2);
-  padding-inline: 0.625rem;
-  color: var(--ink-muted);
-  font-size: var(--size-xs);
-  font-weight: 500;
-  line-height: 1.6;
-  letter-spacing: var(--tracking-body);
-}
-
-.site-nav-login {
-  width: 100%;
-  min-width: 0;
-  min-height: 2.75rem;
-  font-size: var(--size-sm);
-}
-
-/* The guest's door in the editor's rail: shown there only (the rail rules). */
-.rail-login {
-  display: none;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .site-nav a {
-    transition: background-color 120ms;
-  }
-}
-
-/* The editor's narrow rail has a button for each group in place of its label; shown there only. */
-.rail-button {
-  display: none;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-1);
-  box-sizing: border-box;
-  width: 100%;
-  height: 3.75rem;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: var(--radius-s);
-  background: none;
-  color: var(--ink);
-  font-size: var(--size-2xs);
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: var(--tracking-text);
-  cursor: pointer;
-}
-
-.rail-button:hover {
-  background: var(--band-hover);
-}
-
-.rail-button[aria-expanded="true"] {
-  border-color: var(--line-strong);
-  background: var(--fog);
 }
 
 /* Screens --------------------------------------------------------------------------------------- */
@@ -10655,12 +10185,10 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 /*
- * ===== The new site frame, 3안 (direction.md 31; spec 7 "Site layout (3안)") =====
- * Drawn under the root class .site-frame (SiteFrame.tsx), where siteFrame.ts turns it on. When the
- * old frame goes (31.5), its rules above (.site-framed, .site-body, .sidebar, .site-nav*, the rail
- * and .header-alert) go with it, and this block stays.
+ * ===== The site frame, 3안 (direction.md 31; spec 7 "Site layout (3안)") =====
+ * Drawn under the root class .site-frame (SiteFrame.tsx).
  *
- * The navigation roots (the sidebar and the narrow menu) carry the class `panel`, the look A:
+ * The navigation roots (the sidebar, which is also the rail, and the drawer) carry the class `panel`, the look A:
  * the panel ground, rows with the party tab's cut plate, the foot strip. `data-nav="tiles"` on a
  * root adds the look C: the four top items as leaned tiles (31.4). Below 64rem a 56px top bar
  * holds the logo and the menu button, which opens the drawer, the third root (31.3).
@@ -10837,7 +10365,7 @@ li[data-dnd-dragging] > .drag-handle {
   outline-offset: 2px;
 }
 
-/* The foot (31.1): the account place, the logout failure band, the mode button, the preview note. */
+/* The foot (31.1): the account place, the logout failure band, the mode button. */
 .frame-foot {
   display: flex;
   flex-direction: column;
@@ -10915,23 +10443,6 @@ li[data-dnd-dragging] > .drag-handle {
 .frame-foot .theme-toggle {
   justify-content: flex-start;
   color: var(--ink);
-}
-
-/* "미리 보기" and 끄기 (31.5 "Preview note"): small, on a dashed edge, apart from the account. */
-.frame-preview {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  margin: 0;
-  padding-inline-start: 0.625rem;
-  border: 1px dashed var(--line);
-  border-radius: var(--radius-s);
-  color: var(--ink-muted);
-  font-size: var(--size-xs);
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: var(--tracking-text);
 }
 
 /*
@@ -11040,7 +10551,7 @@ li[data-dnd-dragging] > .drag-handle {
   background: var(--band-hover);
 }
 
-.frame-drawer .menu-nav {
+.frame-drawer-nav {
   flex: 1 0 auto;
 }
 
@@ -11053,20 +10564,12 @@ li[data-dnd-dragging] > .drag-handle {
   box-shadow: 0 -1px 0 var(--panel-foot-line);
 }
 
-/* The foot's mode button is a row with its word, as in the sidebar (the phone header's bare
-   picture is for a band). */
+/* Each item and the mode button fill their row: the drawer's width and 10px into its gutter on both
+   sides, the hover plate too, so a right thumb can press the row's far end; the words stay on the
+   line of the logo. (The tiles keep to the frame: their own rule.) */
+.frame-drawer .frame-nav a,
 .frame-drawer .theme-toggle {
-  width: auto;
-  padding: 0 0.625rem;
   margin-inline: -0.625rem;
-}
-
-.frame-drawer .theme-toggle-label {
-  position: static;
-  width: auto;
-  height: auto;
-  overflow: visible;
-  clip-path: none;
 }
 
 /*
@@ -11279,7 +10782,7 @@ li[data-dnd-dragging] > .drag-handle {
  * The rail (31.2), from 64rem while collapsed: 72px, from the top the favicon mark over the expand
  * button, the top items as 44px icons (leaned white tiles in look C, a leaned plate on hover and
  * for the current page in look A), one icon per named group (the current one on a leaned sky
- * plate), and at the foot the account's icon, the mode button's and, during the preview, 끄기's.
+ * plate), and at the foot the account's icon and the mode button's.
  * No scroll box here, which would cut the flyouts off; above the page's docked player.
  */
 @media (width >= 64rem) {

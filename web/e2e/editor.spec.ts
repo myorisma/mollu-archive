@@ -787,7 +787,7 @@ test('leaving with edits not saved asks first', async ({ page }) => {
 
 // The narrow menu and 로그아웃 ask too (direction.md 5.8 "떠나기 확인"), and a menu that an item
 // closed leaves the focus on the menu button whenever no new screen takes it (5.1 "폰 헤더").
-test('the narrow menu and 로그아웃 ask before leaving edits not saved', async ({ page }) => {
+test('the drawer and 로그아웃 ask before leaving edits not saved', async ({ page }) => {
   test.setTimeout(90_000);
   await signUp(page, MEMBER_SUBJECT, '작성자');
   await startWriting(page);
@@ -797,10 +797,10 @@ test('the narrow menu and 로그아웃 ask before leaving edits not saved', asyn
   const appQuestion = page.getByRole('dialog', { name: '편집기에서 나갈까요?' });
   const header = page.getByRole('banner');
   const toggle = header.getByRole('button', { name: '메뉴' });
-  const menu = header.getByRole('navigation', { name: '사이트' });
+  const menu = page.getByRole('dialog', { name: '메뉴' });
 
-  // At 390px: a menu item, then 계속 편집. The menu closed on the press, and the focus is back on
-  // its button.
+  // At 390px: a drawer item, then 계속 편집. The drawer closed on the press, and the focus is back on
+  // the menu button.
   await page.setViewportSize({ width: 390, height: 844 });
   await toggle.click();
   await menu.getByRole('link', { name: '내 택틱' }).click();
@@ -811,7 +811,7 @@ test('the narrow menu and 로그아웃 ask before leaving edits not saved', asyn
   await expect(page).toHaveURL(editPath(publicId));
   await expect(toggle).toBeFocused();
 
-  // 로그아웃 of the menu, then 계속 편집: still a member in the editor, the focus on 로그아웃.
+  // 로그아웃 of the drawer, then 계속 편집: still a member in the editor, the focus on 로그아웃.
   await toggle.click();
   const menuLogout = menu.getByRole('button', { name: '로그아웃' });
   await menuLogout.focus();
@@ -824,7 +824,7 @@ test('the narrow menu and 로그아웃 ask before leaving edits not saved', asyn
 
   // At 1280px the sidebar's 로그아웃 asks the same; 떠나기 logs out and the visitor goes home.
   await page.setViewportSize({ width: 1280, height: 800 });
-  const sidebar = page.getByRole('navigation', { name: '사이트' });
+  const sidebar = page.locator('.frame-side');
   await sidebar.getByRole('button', { name: '로그아웃' }).click();
   await expect(appQuestion).toBeVisible();
   await appQuestion.getByRole('button', { name: '나가기' }).click();

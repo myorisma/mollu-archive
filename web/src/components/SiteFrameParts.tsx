@@ -5,8 +5,8 @@ import { REFERENCES_PATH, REFERENCES_TITLE } from '../references';
 import { SiteNotices } from './SiteNotices';
 
 /*
- * The parts both site frames share: the old one (SiteLayout's ClassicFrame) and 3안 (SiteFrame,
- * docs/design/direction.md 31). They stay when the old frame goes.
+ * Parts of the site frame (SiteFrame, docs/design/direction.md 31) kept apart from it: the skip
+ * link, the logo link, the footer and the drawer's open state.
  */
 
 /** The guest's hint over 로그인 (direction.md 5.1a "Account place", 31.1 "Sidebar foot"). */
@@ -94,7 +94,7 @@ export function SiteFooter() {
 }
 
 /**
- * The narrow menu behind the "메뉴" button below 64rem (direction.md 5.1 "폰 헤더", 5.1a). It is
+ * The drawer behind the "메뉴" button below 64rem (direction.md 31.3, 5.1 "폰 헤더"). It is
  * open for the path it was opened on, so a new screen starts with it closed. Esc closes it and
  * gives the focus back to the button; so does a press on one of its items (`closeByItem`), the
  * current page's included: a new screen reached by the press (a PUSH) then takes the focus on to

@@ -65,21 +65,23 @@ export function resetAccounts(): Promise<void> {
 }
 
 /**
- * Opens the login popup from the account place (direction.md 5.1a, 5.10a): the sidebar's 로그인,
- * the editor rail's door, or the folded menu's on a narrow screen.
+ * Opens the login popup from the account place (direction.md 31.1, 31.2, 31.3, 5.10a): the sidebar
+ * foot's 로그인, the rail's door, or the drawer's 로그인 on a narrow screen.
  */
 export async function openLoginPopup(page: Page): Promise<Locator> {
-  const sidebar = page.locator('nav.sidebar');
-  const login = sidebar.locator('.site-nav-login');
-  const door = sidebar.locator('.rail-login');
-  const menu = page.getByRole('banner').getByRole('button', { name: '메뉴' });
-  // The account row draws nothing while the account loads: wait for one of the three places.
-  await expect(login.or(door).or(menu).first()).toBeVisible();
-  if (await login.isVisible()) await login.click();
-  else if (await door.isVisible()) await door.click();
+  const inSidebar = page
+    .locator('.frame-side')
+    .getByRole('button', { name: '로그인', exact: true });
+  const menu = page.locator('.frame-bar').getByRole('button', { name: '메뉴' });
+  // The foot draws nothing while the account loads: wait for one of the places.
+  await expect(inSidebar.or(menu).first()).toBeVisible();
+  if (await inSidebar.isVisible()) await inSidebar.click();
   else {
     await menu.click();
-    await page.locator('.header-menu').getByRole('button', { name: '로그인' }).click();
+    await page
+      .getByRole('dialog', { name: '메뉴' })
+      .getByRole('button', { name: '로그인', exact: true })
+      .click();
   }
   const dialog = page.getByRole('dialog', { name: '로그인' });
   await expect(dialog).toBeVisible();

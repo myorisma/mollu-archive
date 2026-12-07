@@ -730,7 +730,7 @@ describe('the popup window', () => {
     // The tactic, and the addresses of the UI icons (step 11d).
     expect(server.requests().toSorted()).toEqual([TACTIC, 'GET /api/v1/icons'].toSorted());
     expect(document.querySelector('.site-header')).toBeNull();
-    expect(document.querySelector('.site-nav')).toBeNull();
+    expect(document.querySelector('.frame-side')).toBeNull();
     expect(document.querySelector('.read-actions')).toBeNull();
     expect(document.querySelector('.read-fork')).toBeNull();
     expect(screen.getAllByRole('img', { name: '몰루 아카이브' })).toHaveLength(2);

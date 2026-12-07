@@ -8,7 +8,6 @@ import {
   readLoginFlag,
   WITHDRAWN_STATE,
 } from '../login';
-import { useNewSiteFrame } from '../siteFrame';
 import { frameItemLabel } from '../siteFrameNav';
 import { type ComingSoon, reaches } from '../siteNav';
 import { useArrivalFocus } from '../useArrivalFocus';
@@ -96,20 +95,13 @@ export function ComingSoonPage({ label, line }: { label: string; line: string })
 export function ComingSoonRoute({ screen }: { screen: ComingSoon }) {
   const { account } = useAccount();
   const viewer = viewerOf(account);
-  // The new frame's name of the item (direction.md 31.1); the old frame keeps siteNav.ts's.
-  const newFrame = useNewSiteFrame();
   if (!reaches(viewer, screen.audience)) {
     if (viewer === 'loading') return <p role="status">불러오는 중입니다.</p>;
     if (account.status === 'visitor' && (account.loggedOut || account.withdrawn)) return <GoHome />;
     if (screen.audience === 'admin') return <GoHome notice="missing" />;
     return <GoHome notice="login" />;
   }
-  return (
-    <ComingSoonPage
-      label={newFrame ? frameItemLabel(screen.item) : screen.item.label}
-      line={screen.line}
-    />
-  );
+  return <ComingSoonPage label={frameItemLabel(screen.item)} line={screen.line} />;
 }
 
 /**
