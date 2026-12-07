@@ -220,12 +220,20 @@ test('the chosen block has ‹ › inside the card, and the list leaves them roo
 // it back as one undo, from the keyboard too.
 test('a deleted card comes back with 되돌리기 in the status line', async ({ page, context }) => {
   await open(page, context);
+  // The status line does not grow with 되돌리기: the header keeps its height and the list its place
+  // under it (the page itself may scroll to the focused step).
+  const head = page.locator('.steps-head');
+  const list = page.locator('.steps-scroll');
+  const before = { head: await box(head), list: await box(list) };
   await page.getByRole('button', { name: '카드 삭제' }).click();
   await expect(page.locator('#card-s1')).toHaveCount(0);
+  await expect(page.locator('.steps-undo')).toBeVisible();
+  expect((await box(head)).height).toBeCloseTo(before.head.height, 1);
+  expect((await box(list)).y - (await box(head)).y).toBeCloseTo(before.list.y - before.head.y, 1);
   const status = page.locator('.steps-status');
   await expect(status).toHaveText('카드를 지웠습니다 · 되돌리기');
   await expect(page.locator('p.visually-hidden[aria-live="polite"]')).toHaveText(
-    '카드를 지웠습니다. 되돌리기로 되살릴 수 있습니다.',
+    'Auto 카드를 지웠습니다. 되돌리기로 되살릴 수 있습니다.',
   );
   await status.getByRole('button', { name: '되돌리기' }).focus();
   await page.keyboard.press('Enter');
@@ -261,9 +269,17 @@ test('Space clears the checked 시점, and Esc closes the open card after a drag
   await page.mouse.down();
   await page.mouse.move(from.x + 28, from.y + 28, { steps: 4 });
   await page.mouse.move(from.x + 200, from.y + 200, { steps: 12 });
+  // The drag is on: the block is carried.
+  await expect(page.locator('#card-s1 li.block[data-drag-source]')).toHaveCount(1);
   await page.keyboard.press('Escape');
   await page.mouse.up();
+  await expect(page.locator('li.block[data-drag-source]')).toHaveCount(0);
   await expect(band).toHaveAttribute('aria-pressed', 'true');
+  // Still the third block of the card.
+  await expect(page.locator('#card-s1 .block-press').nth(2)).toHaveAttribute(
+    'data-focus',
+    'block-c',
+  );
 
   // A keyboard drag of a card cancelled by Esc too.
   await page.locator('[data-focus="drag-s2"]').focus();
@@ -274,10 +290,14 @@ test('Space clears the checked 시점, and Esc closes the open card after a drag
 
   // The bubble the keyboard focus shows takes the first Esc; the next closes the card.
   await page.mouse.move(0, 0);
-  await page.locator('[data-focus="block-a"]').focus();
-  await page.keyboard.press('Tab');
-  await page.keyboard.press('Shift+Tab');
-  await expect(page.locator('[data-focus="block-a"]')).toBeFocused();
+  // The cancelled drag hands the focus back on its own time: tried again until the block keeps it.
+  const blockA = page.locator('[data-focus="block-a"]');
+  await expect(async () => {
+    await blockA.focus();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Shift+Tab');
+    await expect(blockA).toBeFocused({ timeout: 500 });
+  }).toPass();
   await page.keyboard.press('Escape');
   await expect(band).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Escape');

@@ -889,11 +889,6 @@ input {
   right: -2px;
 }
 
-/* In a framed plate, 10px below the face (T3), it hangs 6px so it keeps 4px from the frame (F1b). */
-.block.is-framed .face-tile > .ex-tag-badge {
-  top: calc(100% - 10px);
-}
-
 /* On a palette button's 32px face: 15px high in 9px letters (direction.md 5.8 "EX 단계 태그
    버튼"), 5px below the face so that it stays inside the button. */
 .pal-tile > .ex-tag-badge {
@@ -902,6 +897,11 @@ input {
   right: -2px;
   height: 15px;
   font-size: 9px;
+}
+
+/* In a framed plate, 10px below the face (T3), it hangs 6px so it keeps 4px from the frame (F1b). */
+.block.is-framed .face-tile > .ex-tag-badge {
+  top: calc(100% - 10px);
 }
 
 /*
@@ -2561,9 +2561,13 @@ input {
   border-top: 2px dotted var(--line);
 }
 
-/* No label: one unbroken line. */
+/* No label: one rule alone, so no seam shows where two would meet. */
 .step-divider:has(> .step-divider-label:empty) {
   gap: 0;
+}
+
+.step-divider:has(> .step-divider-label:empty)::after {
+  display: none;
 }
 
 /* The clear time keeps its label first, the rule after it (5.10c): only dividers are centred. */
@@ -7132,6 +7136,39 @@ li[data-dnd-dragging] > .drag-handle {
   color: var(--error);
 }
 
+/* "되돌리기" after a step's delete (Q16): as high as the line's key caps (1.25rem), so the
+   header never grows and the list does not move under the pointer. A touch screen gets a 44px press area that is not in the flow. */
+.steps-undo {
+  position: relative;
+  display: inline-block;
+  box-sizing: border-box;
+  height: 1.25rem;
+  /* Its line counts it 2px shorter at each end, so it never makes the line taller. */
+  margin: -2px 0;
+  padding: 0 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  line-height: calc(1.25rem - 2px);
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+.steps-undo:hover {
+  background: var(--fog);
+}
+
+@media (pointer: coarse) {
+  .steps-undo::before {
+    content: "";
+    position: absolute;
+    inset: -12px -4px;
+  }
+}
+
 .steps-check {
   display: inline-block;
   width: 0.55em;
@@ -7139,7 +7176,10 @@ li[data-dnd-dragging] > .drag-handle {
   margin: 0 0.45em 0 0.1em;
   border: solid currentColor;
   border-width: 0 2.5px 2.5px 0;
-  transform: translateY(-0.15em) rotate(45deg);
+  /* Its box sits 0.1em low so it stays inside the line (a done line is as tall as the hint line);
+     the shift puts the drawn tick back where it was. */
+  vertical-align: -0.1em;
+  transform: translateY(-0.25em) rotate(45deg);
 }
 
 .steps-status kbd,

@@ -1,5 +1,5 @@
 import { DragDropProvider } from '@dnd-kit/react';
-import { memo, useId, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { CardStep, DividerStep, Step } from '../../api';
 import { copyWithoutCopier } from '../../tactic/copy';
 import { handleName } from '../../tactic/editor/dnd/announcements';
@@ -107,6 +107,16 @@ export function StepsEditor({
   } | null>(null);
   // Another status line (a key's error, say) replaces it too.
   const canTakeBack = deleted !== null && deleted.left === content && status?.text === deleted.text;
+  // "되돌리기" gone under the focus (Ctrl+Z, a digit, any next action): the focus goes to the step
+  // it brought back, else to "+ 카드 추가", so it stays in the box and its keys go on working.
+  const undoFocused = useRef(false);
+  useEffect(() => {
+    if (canTakeBack || !undoFocused.current || deleted === null) return;
+    undoFocused.current = false;
+    focusLater(
+      steps.some((step) => step.id === deleted.stepId) ? stepFocus(deleted.stepId) : ADD_CARD,
+    );
+  }, [canTakeBack, deleted, steps, focusLater]);
 
   const { view, handlers, plugins } = useStepsDrag({
     steps,
@@ -204,7 +214,8 @@ export function StepsEditor({
       onChooseBlock(null);
       const text = step.kind === 'card' ? '카드를 지웠습니다' : '구분선을 지웠습니다';
       showStatus(text, 'done');
-      announce(`${text}. 되돌리기로 되살릴 수 있습니다.`);
+      const what = step.kind === 'card' ? cardWords(step) : '구분선';
+      announce(`${objectOf(what)} 지웠습니다. 되돌리기로 되살릴 수 있습니다.`);
       if (out.left) setDeleted({ stepId: step.id, left: out.left, text });
       focusLater(next ? stepFocus(next.id) : ADD_CARD);
     },
@@ -308,13 +319,21 @@ export function StepsEditor({
                   {' · '}
                   <button
                     type="button"
-                    className="tool-button steps-undo"
+                    className="steps-undo"
                     onClick={() => {
+                      undoFocused.current = false;
                       history.undo();
                       // The undo picks the step back; the focus goes with it, as the button goes.
                       focusLater(stepFocus(deleted.stepId));
                     }}
+                    onFocus={() => {
+                      undoFocused.current = true;
+                    }}
+                    onBlur={() => {
+                      undoFocused.current = false;
+                    }}
                   >
+                    <UndoIcon />
                     되돌리기
                   </button>
                 </>
@@ -799,7 +818,7 @@ function DividerItem({
           data-focus={stepFocus(step.id)}
           onClick={onChoose}
         >
-          <span className="step-divider-label">{step.label || '구분선'}</span>
+          <span className="step-divider-label">{step.label.trim() || '구분선'}</span>
           <span className="visually-hidden">, 구분선</span>
         </button>
       </span>

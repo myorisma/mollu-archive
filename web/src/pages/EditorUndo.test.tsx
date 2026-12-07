@@ -332,7 +332,7 @@ describe('되돌리기 after a step is deleted', () => {
     fireEvent.click(within(box()).getByRole('button', { name: '카드 삭제' }));
     expect(document.getElementById('card-s1')).toBeNull();
     expect(status().textContent).toBe('카드를 지웠습니다 · 되돌리기');
-    expect(screen.getByText('카드를 지웠습니다. 되돌리기로 되살릴 수 있습니다.')).toBeTruthy();
+    expect(screen.getByText('6.5 카드를 지웠습니다. 되돌리기로 되살릴 수 있습니다.')).toBeTruthy();
 
     await act(async () => {
       fireEvent.click(takeBack() as HTMLElement);
@@ -358,5 +358,46 @@ describe('되돌리기 after a step is deleted', () => {
     fireEvent.keyDown(add, { key: '1' });
     expect(status().textContent).toBe('카드를 먼저 고르세요.');
     expect(takeBack()).toBeNull();
+  });
+});
+
+describe('되돌리기 and the focus, and the same words said twice', () => {
+  const takeBack = () => within(box()).getByRole('button', { name: '되돌리기' });
+  const spoken = () =>
+    (document.querySelector('p.visually-hidden[aria-live="polite"]') as HTMLElement).textContent;
+
+  it('keeps the focus in the box when 되돌리기 goes under it', async () => {
+    editServer({}, editResponse());
+    await openEditor();
+    chooseFirstCard();
+    fireEvent.click(within(box()).getByRole('button', { name: '카드 삭제' }));
+    // Ctrl+Z on the focused 되돌리기: the card comes back, and so does the focus.
+    takeBack().focus();
+    await act(async () => {
+      fireEvent.keyDown(takeBack(), { key: 'z', ctrlKey: true });
+    });
+    expect(document.getElementById('card-s1')).not.toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: '코스트 6.5' }));
+
+    // A digit on it (no card is chosen): the line changes, and the focus goes to the adder.
+    // The undo picked the card again: its delete is there.
+    fireEvent.click(within(box()).getByRole('button', { name: '카드 삭제' }));
+    takeBack().focus();
+    await act(async () => {
+      fireEvent.keyDown(takeBack(), { key: '1' });
+    });
+    expect(document.activeElement).toBe(within(box()).getByRole('button', { name: '+ 카드 추가' }));
+  });
+
+  it('says the same words again when they repeat', async () => {
+    editServer({}, editResponse());
+    await openEditor();
+    chooseFirstCard();
+    keyInBox('1');
+    const first = spoken();
+    keyInBox('1');
+    const second = spoken();
+    expect(second).not.toBe(first);
+    expect(second?.trim()).toBe(first?.trim());
   });
 });

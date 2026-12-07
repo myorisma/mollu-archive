@@ -87,6 +87,9 @@ import { SaveState } from './SaveState';
 import { cardWords, StepsEditor, stepFocus } from './StepsEditor';
 import { usePreviewSender } from './usePreviewSender';
 
+/** Added to an announcement that repeats the last one, so the live region changes. */
+const NO_BREAK_SPACE = String.fromCharCode(0xa0);
+
 /** What the editor needs from the server before it opens (plan step 8, sections 4.8 and 4.9). */
 export type EditorData = {
   tactic: TacticEditResponse;
@@ -546,7 +549,11 @@ export function Editor({
     },
     [autosave, edit],
   );
-  const announce = useCallback((text: string) => setAnnouncement(text), []);
+  // The same words again are a new announcement: the region must change to be heard again.
+  const announce = useCallback(
+    (text: string) => setAnnouncement((now) => (now === text ? text + NO_BREAK_SPACE : text)),
+    [],
+  );
   const focusLater = useCallback((key: string) => setFocusKey(key), []);
   // Each party's key while the editor is open (partyKeys.ts): a count that changed some other way
   // (a reload, a draft) keeps the keys from the front and mints the rest.
