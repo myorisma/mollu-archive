@@ -41,14 +41,19 @@ export function BandArt({ boss, terrain }: { boss: BandBoss; terrain: Terrain })
 
   return (
     <>
+      {/* Keyed by address, as the boss below: a new picture never paints over the old one. */}
       <span
+        key={background ?? ''}
         className={background ? 'ig-bg' : `ig-bg is-fallback is-${terrain}`}
         style={background ? { backgroundImage: `url(${JSON.stringify(background)})` } : undefined}
         aria-hidden="true"
       />
       <span className="ig-art" aria-hidden="true">
         {portrait.src ? (
+          // A new element per address: while the next boss loads, the browser must not keep
+          // painting the boss before (a data place, spec 11.1).
           <img
+            key={portrait.src}
             className="ig-boss"
             src={portrait.src}
             alt=""
