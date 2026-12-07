@@ -1,6 +1,6 @@
 import { move } from '@dnd-kit/helpers';
 import type { DragMoveEvent, DragOverEvent } from '@dnd-kit/react';
-import { type Box, type Dragged, indexAtPoint, type Point } from './drop';
+import { type Box, type Dragged, indexAtPoint, type NewBlockPlace, type Point } from './drop';
 
 // The one place that reads the drag library's events (plan step 9, 4.1, note 2): what is dragged,
 // where a step would go, and which card and index a dragged block is over. It gives drop.ts's
@@ -59,7 +59,7 @@ export function byKeys(operation: { activatorEvent: Event | null }): boolean {
  */
 export function stepAt(list: HTMLElement, point: Point): number {
   const others = list.querySelectorAll(
-    ':scope > li:not([data-dnd-placeholder]):not([data-dnd-dragging])',
+    ':scope > li:not([data-dnd-placeholder]):not([data-dnd-dragging]):not(.step-new-slot)',
   );
   return Array.from(others, (item) => item.getBoundingClientRect()).filter(
     (box) => (box.top + box.bottom) / 2 < point.y,
@@ -104,4 +104,25 @@ export function blockAt(
   );
   const boxes = Array.from(blocks, (block) => block.getBoundingClientRect());
   return { stepId, index: indexAtPoint(boxes, point) };
+}
+
+/** How near a card's top or bottom edge a palette block makes a new card there instead. */
+const CARD_EDGE = 12;
+
+/**
+ * Where a palette block over [point] would land among the steps of [list]: in the card under it,
+ * at the index blockAt gives; else (near a card's edge, between steps, on a divider or the new
+ * card's empty place) alone in a new card at stepAt's index. Null off the list, or where something
+ * drawn over it (the steps' header) is hit.
+ */
+export function newBlockAt(list: HTMLElement, point: Point): NewBlockPlace | 'keep' | null {
+  const hit = list.ownerDocument.elementFromPoint?.(point.x, point.y);
+  if (!hit || !list.contains(hit)) return null;
+  const card = hit?.closest<HTMLElement>('[data-drop-card]');
+  const box = card?.getBoundingClientRect();
+  if (box && point.y > box.top + CARD_EDGE && point.y < box.bottom - CARD_EDGE) {
+    const over = blockAt(list, point);
+    if (over !== null) return over === 'keep' ? over : { kind: 'card', ...over };
+  }
+  return { kind: 'new', at: stepAt(list, point) };
 }

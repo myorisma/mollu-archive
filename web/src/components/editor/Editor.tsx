@@ -85,6 +85,7 @@ import { PartySetup } from './PartySetup';
 import { revealStep } from './revealStep';
 import { SaveState } from './SaveState';
 import { cardWords, StepsEditor } from './StepsEditor';
+import { PaletteDrag, type PaletteDropTarget } from './stepsDrag';
 import { usePreviewSender } from './usePreviewSender';
 
 /** What the editor needs from the server before it opens (plan step 8, sections 4.8 and 4.9). */
@@ -546,6 +547,7 @@ export function Editor({
     },
     [autosave, edit],
   );
+  const [paletteDrops] = useState(() => new Map<number, PaletteDropTarget>());
   const announce = useCallback((text: string) => setAnnouncement(text), []);
   const focusLater = useCallback((key: string) => setFocusKey(key), []);
   // Each party's key while the editor is open (partyKeys.ts): a count that changed some other way
@@ -587,6 +589,7 @@ export function Editor({
     edit,
     startDrag,
     finishDrag,
+    paletteDrops,
     names,
     students,
     commonGimmicks: data.commonGimmicks,
@@ -1133,7 +1136,10 @@ export function Editor({
             onSeasonCleared={setSeasonCleared}
           />
           <div className="editor-grid">
-            <Palette party={shownParty} card={chosenCard?.kind === 'card' ? chosenCard : null} />
+            {/* Its chips are dragged to the shown party's steps as well as pressed (T13). */}
+            <PaletteDrag target={() => paletteDrops.get(shownParty)}>
+              <Palette party={shownParty} card={chosenCard?.kind === 'card' ? chosenCard : null} />
+            </PaletteDrag>
             <section className="party-area" aria-labelledby="editor-parties">
               <h2 id="editor-parties" className="visually-hidden">
                 파티

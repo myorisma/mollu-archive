@@ -1,21 +1,22 @@
 import { DragDropProvider } from '@dnd-kit/react';
-import { memo, useId, useMemo, useRef, useState } from 'react';
+import { Fragment, memo, useId, useMemo, useRef, useState } from 'react';
 import type { CardStep, DividerStep, Step } from '../../api';
 import { copyWithoutCopier } from '../../tactic/copy';
-import { handleName } from '../../tactic/editor/dnd/announcements';
+import { cardCalled, handleName } from '../../tactic/editor/dnd/announcements';
 import {
+  addNewBlock,
   applyMove,
   blockPlace,
   type Dragged,
   type DropMove,
   dropMove,
+  type NewBlockPlace,
   previewSteps,
   slotAt,
 } from '../../tactic/editor/dnd/drop';
 import {
   addCard,
   addDivider,
-  moveStep,
   removeStep,
   setCustomLabel,
   setDividerLabel,
@@ -33,7 +34,14 @@ import { type CardDrag, cardItem, TacticCard, TimingButton } from '../tactic/Tac
 import { BLOCK_TOOLS_HINT, blockWords, FullMoveNotes, useBlockTools } from './BlockTools';
 import { CopyWarning } from './CopyWarning';
 import { errorsAt, FieldErrors, focusPressed, useEditor } from './EditorContext';
-import { BlockDragCopy, DraggableBlock, useStepDrag, useStepsDrag } from './stepsDrag';
+import {
+  BlockDragCopy,
+  DraggableBlock,
+  type PaletteItem,
+  usePaletteDrop,
+  useStepDrag,
+  useStepsDrag,
+} from './stepsDrag';
 import { TargetPicker } from './TargetPicker';
 import { TextDialog } from './TextDialog';
 import { TimingInput } from './TimingInput';
@@ -54,13 +62,14 @@ type Tool = { kind: 'target'; blockId: string } | { kind: 'label' } | null;
 /**
  * A party's cards and dividers (direction.md 5.8 "카드", option A): the cards that are not chosen
  * look as on the read screen, and the one chosen card opens below its blocks with the timing, the
- * chosen block's tools, the memo and the card's tools. A divider opens the same way. Moves keep the
- * focus on the same button, a removal sends it to the next step (or the one before, or "+ 카드
- * 더하기"), and each says what it did in one polite line (plan 6).
+ * chosen block's tools, the memo and the card's tools. A divider opens the same way. A removal sends
+ * the focus to the next step (or the one before, or "+ 카드 더하기") and says what it did in one
+ * polite line (plan 6).
  *
  * Cards and dividers are dragged by their handles, the chosen card's blocks by themselves (step 9,
- * 4.1). While something is carried the list draws where it would land and the document stays as it
- * is; the drop makes one move.
+ * 4.1); the keys move a card or a divider by its handle. A palette chip is dropped into a card or
+ * between steps as a new card (T13). While something is carried the list draws where it would land
+ * and the document stays as it is; the drop makes one change.
  */
 export function StepsEditor({
   party,
@@ -86,6 +95,7 @@ export function StepsEditor({
     focusLater,
     status,
     history,
+    paletteDrops,
   } = useEditor();
   const thisParty = content.document.parties[party];
   const steps = thisParty?.steps ?? NO_STEPS;
@@ -118,6 +128,43 @@ export function StepsEditor({
     if (blockId !== chosenBlock) onChooseBlock(null);
     setSettled(blockId);
   }
+
+  const fresh = usePaletteDrop({
+    drops: paletteDrops,
+    party,
+    steps,
+    list,
+    onStart: () => {
+      setSettled(null);
+      startDrag();
+    },
+    onEnd: droppedNew,
+  });
+
+  /** A palette chip's drop: its block where it was dropped, in the card it goes to, chosen. */
+  function droppedNew(place: NewBlockPlace | null, item: PaletteItem | null) {
+    if (place === null || item === null) {
+      finishDrag(null);
+      return;
+    }
+    const ids = { block: crypto.randomUUID(), card: crypto.randomUUID() };
+    finishDrag((now) => addNewBlock(now, party, place, item.block, ids));
+    const stepId = place.kind === 'card' ? place.stepId : ids.card;
+    if (stepId !== chosen) {
+      onChoose(stepId);
+      onChooseBlock(null);
+    }
+    setSettled(ids.block);
+    announce(
+      place.kind === 'card'
+        ? `${item.words} 블록을 ${cardCalled(steps, stepId)}의 ${place.index + 1}번째에 추가했습니다.`
+        : `${item.words} 블록을 새 카드에 담아 ${place.at + 1}번째에 추가했습니다.`,
+    );
+  }
+  const freshPlace = fresh?.place ?? null;
+  /** The card a palette chip would go into, or the index of the new card it would make. */
+  const freshCard = freshPlace?.kind === 'card' ? freshPlace.stepId : null;
+  const freshAt = freshPlace?.kind === 'new' ? freshPlace.at : null;
 
   const preview = view?.preview ?? null;
   const shown = previewSteps(steps, preview);
@@ -168,15 +215,6 @@ export function StepsEditor({
       // the steps box and the keys 1–6 go on working (direction.md 29.8).
       focusLater(stepFocus(stepId));
     },
-    move(stepId, by, focusKey) {
-      const at = steps.findIndex((step) => step.id === stepId);
-      const to = at + by;
-      if (at < 0 || to < 0 || to >= steps.length) return;
-      const what = steps[at].kind === 'card' ? '카드' : '구분선';
-      edit((now) => moveStep(now, party, at, to));
-      announce(`${at + 1}번 ${objectOf(what)} ${by < 0 ? '위로' : '아래로'} 옮겼습니다.`);
-      focusLater(focusKey);
-    },
     remove(stepId) {
       const at = steps.findIndex((step) => step.id === stepId);
       const step = steps[at];
@@ -196,7 +234,6 @@ export function StepsEditor({
   actions.current = latest;
   const [act] = useState<StepActions>(() => ({
     toggle: (stepId) => actions.current.toggle(stepId),
-    move: (stepId, by, focusKey) => actions.current.move(stepId, by, focusKey),
     remove: (stepId) => actions.current.remove(stepId),
     open: (stepId) => actions.current.open(stepId),
     chooseBlock: (blockId) => actions.current.chooseBlock(blockId),
@@ -307,29 +344,36 @@ export function StepsEditor({
             >
               {shown.map((step, at) => {
                 const isChosen = step.id === chosen;
-                const slot = slotAt(steps, preview, step.id);
+                const slot =
+                  freshPlace === null
+                    ? slotAt(steps, preview, step.id)
+                    : freshPlace.kind === 'card' && freshPlace.stepId === step.id
+                      ? freshPlace.index
+                      : null;
                 return (
-                  <StepItem
-                    key={step.id}
-                    step={step}
-                    at={at}
-                    last={at === shown.length - 1}
-                    party={party}
-                    names={names}
-                    chosen={isChosen}
-                    chosenBlock={isChosen ? chosenBlock : null}
-                    errors={errorsByStep.get(step.id) ?? NO_ERRORS}
-                    copyWarning={step.kind === 'card' && copyWithoutCopier(thisParty, step)}
-                    slot={slot}
-                    size={slot === null ? null : (view?.size ?? null)}
-                    over={target === step.id}
-                    carried={isChosen ? carriedBlock : null}
-                    away={isChosen && away}
-                    settled={isChosen ? settled : null}
-                    act={act}
-                  />
+                  <Fragment key={step.id}>
+                    {freshAt === at && NEW_CARD_SLOT}
+                    <StepItem
+                      step={step}
+                      at={at}
+                      party={party}
+                      names={names}
+                      chosen={isChosen}
+                      chosenBlock={isChosen ? chosenBlock : null}
+                      errors={errorsByStep.get(step.id) ?? NO_ERRORS}
+                      copyWarning={step.kind === 'card' && copyWithoutCopier(thisParty, step)}
+                      slot={slot}
+                      size={slot === null ? null : (fresh?.size ?? view?.size ?? null)}
+                      over={target === step.id || freshCard === step.id}
+                      carried={isChosen ? carriedBlock : null}
+                      away={isChosen && away}
+                      settled={isChosen ? settled : null}
+                      act={act}
+                    />
+                  </Fragment>
                 );
               })}
+              {freshAt === shown.length && NEW_CARD_SLOT}
             </ol>
             <BlockDragCopy steps={steps} names={names} />
           </DragDropProvider>
@@ -340,12 +384,13 @@ export function StepsEditor({
 }
 
 const NO_STEPS: Step[] = [];
+/** Where a palette chip dropped between steps would make its new card. */
+const NEW_CARD_SLOT = <li className="step-new-slot" aria-hidden="true" />;
 const NO_ERRORS: string[] = [];
 
 /** What a step's item asks the list to do. */
 type StepActions = {
   toggle: (stepId: string) => void;
-  move: (stepId: string, by: -1 | 1, focusKey: string) => void;
   remove: (stepId: string) => void;
   open: (stepId: string) => void;
   chooseBlock: (blockId: string | null) => void;
@@ -360,7 +405,6 @@ type Slot = { before: number; size: { width: number; height: number } };
 const StepItem = memo(function StepItem({
   step,
   at,
-  last,
   party,
   names,
   chosen,
@@ -377,7 +421,6 @@ const StepItem = memo(function StepItem({
 }: {
   step: Step;
   at: number;
-  last: boolean;
   party: number;
   names: TacticNames;
   chosen: boolean;
@@ -415,12 +458,6 @@ const StepItem = memo(function StepItem({
     ),
     over,
   };
-  const tools: StepTools = {
-    first: at === 0,
-    last,
-    onUp: (key) => act.move(step.id, -1, key),
-    onDown: (key) => act.move(step.id, 1, key),
-  };
   const choose = () => act.toggle(step.id);
   const place: Slot | null = slot !== null && size !== null ? { before: slot, size } : null;
 
@@ -431,7 +468,6 @@ const StepItem = memo(function StepItem({
         party={party}
         chosen={chosen}
         onChoose={choose}
-        tools={tools}
         onRemove={() => act.remove(step.id)}
         errors={errors}
         drag={drag}
@@ -462,7 +498,6 @@ const StepItem = memo(function StepItem({
       chosenBlock={chosenBlock}
       onChooseBlock={act.chooseBlock}
       onOpenCard={act.open}
-      tools={tools}
       onRemove={() => act.remove(step.id)}
       errors={errors}
       copyWarning={copyWarning}
@@ -489,81 +524,15 @@ function Dots() {
   );
 }
 
-type StepTools = {
-  first: boolean;
-  last: boolean;
-  onUp: (focusKey: string) => void;
-  onDown: (focusKey: string) => void;
-};
-
-/** "위로", "아래로" and the removal of a step, at the end of its open part. */
-function StepToolRow({
-  id,
-  tools,
-  removeLabel,
-  onRemove,
-}: {
-  id: string;
-  tools: StepTools;
-  removeLabel: string;
-  onRemove: () => void;
-}) {
-  const up = `${id}-up`;
-  const down = `${id}-down`;
+/** The removal of a step, at the end of its open part. */
+function StepToolRow({ removeLabel, onRemove }: { removeLabel: string; onRemove: () => void }) {
   return (
     <div className="card-tools">
-      <button
-        type="button"
-        className="tool-button"
-        data-focus={up}
-        aria-disabled={tools.first || undefined}
-        onClick={() => {
-          if (!tools.first) tools.onUp(up);
-        }}
-      >
-        <Arrow direction="up" />
-        위로
-      </button>
-      <button
-        type="button"
-        className="tool-button"
-        data-focus={down}
-        aria-disabled={tools.last || undefined}
-        onClick={() => {
-          if (!tools.last) tools.onDown(down);
-        }}
-      >
-        <Arrow direction="down" />
-        아래로
-      </button>
       <span className="spacer" />
       <button type="button" className="tool-button danger" onClick={onRemove}>
         <span aria-hidden="true">×</span> {removeLabel}
       </button>
     </div>
-  );
-}
-
-const ARROWS = {
-  up: 'M7 11V3M3.5 6.5 7 3l3.5 3.5',
-  down: 'M7 3v8M3.5 7.5 7 11l3.5-3.5',
-  left: 'M11 7H3M6.5 3.5 3 7l3.5 3.5',
-  right: 'M3 7h8M7.5 3.5 11 7l-3.5 3.5',
-};
-
-/** A 14px line arrow before a tool's words (direction.md 5.8 "Tool buttons"). */
-export function Arrow({ direction }: { direction: keyof typeof ARROWS }) {
-  return (
-    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" className="tool-icon">
-      <path
-        d={ARROWS[direction]}
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
   );
 }
 
@@ -574,7 +543,6 @@ function ChosenCard({
   chosenBlock,
   onChooseBlock,
   onOpenCard,
-  tools,
   onRemove,
   errors,
   copyWarning,
@@ -590,7 +558,6 @@ function ChosenCard({
   chosenBlock: string | null;
   onChooseBlock: (blockId: string | null) => void;
   onOpenCard: (stepId: string) => void;
-  tools: StepTools;
   onRemove: () => void;
   errors: string[];
   copyWarning: boolean;
@@ -690,7 +657,7 @@ function ChosenCard({
           />
         </div>
         {copyWarning && <CopyWarning />}
-        <StepToolRow id={step.id} tools={tools} removeLabel="카드 삭제" onRemove={onRemove} />
+        <StepToolRow removeLabel="카드 삭제" onRemove={onRemove} />
       </div>
       {picking &&
         (picking.type === 'ex' || picking.type === 'basic' || picking.type === 'copy') && (
@@ -730,7 +697,6 @@ function DividerItem({
   party,
   chosen,
   onChoose,
-  tools,
   onRemove,
   errors,
   drag,
@@ -739,7 +705,6 @@ function DividerItem({
   party: number;
   chosen: boolean;
   onChoose: () => void;
-  tools: StepTools;
   onRemove: () => void;
   errors: string[];
   drag: CardDrag;
@@ -775,7 +740,7 @@ function DividerItem({
               }
             />
           </div>
-          <StepToolRow id={step.id} tools={tools} removeLabel="구분선 삭제" onRemove={onRemove} />
+          <StepToolRow removeLabel="구분선 삭제" onRemove={onRemove} />
         </div>
       )}
     </li>

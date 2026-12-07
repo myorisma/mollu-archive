@@ -6951,6 +6951,28 @@ li[data-dnd-dragging] > .drag-handle {
   background: var(--ink);
 }
 
+/*
+ * Where a palette chip dropped between steps makes its new card (T13): the bar of a carried card's
+ * place, in the gap. No height, so the steps under the pointer hardly move.
+ */
+.edit-steps > li.step-new-slot::before {
+  content: "";
+  position: absolute;
+  top: -2px;
+  right: 0;
+  left: 0;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--ink);
+}
+
+@media (forced-colors: active) {
+  .edit-steps > li.step-new-slot::before {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+}
+
 /* The card a carried block would come to. The padding is 1px less so nothing inside moves. */
 .tactic-card.is-drop-card {
   padding: 0 calc(var(--space-4) - 1px) calc(var(--space-3) - 1px);

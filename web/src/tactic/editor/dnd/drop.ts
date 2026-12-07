@@ -1,6 +1,14 @@
 import type { CardStep, Step, TacticContent } from '../../../api';
 import { TACTIC_LIMITS } from '../../limits';
-import { type BlockPlace, moveBlock, moveStep } from '../edit';
+import {
+  addBlock,
+  addCardAt,
+  type BlockPlace,
+  moveBlock,
+  moveStep,
+  type NewBlock,
+  newId,
+} from '../edit';
 
 // What a drag means for the document (plan step 9, 4.1). Pure functions that know nothing of the
 // drag library: readDrop.ts reads its events into these values. While something is dragged the
@@ -134,4 +142,35 @@ export function slotAt(
   if (from === null || dropMove(steps, preview) === null) return null;
   const { index } = preview.to;
   return from.stepId === stepId && index >= from.index ? index + 1 : index;
+}
+
+/**
+ * Where a block from the palette lands: in the card [stepId] before its block [index], or alone in
+ * a new card at [at] in the party's order. A palette chip's drop gives one, and so will the empty
+ * place at the steps' end.
+ */
+export type NewBlockPlace =
+  | { kind: 'card'; stepId: string; index: number }
+  | { kind: 'new'; at: number };
+
+/** Whether [place] takes a new block: a full card does not, nor a party with the most steps. */
+export function takesNewBlock(steps: readonly Step[], place: NewBlockPlace): boolean {
+  if (place.kind === 'new') return steps.length < TACTIC_LIMITS.STEPS_PER_PARTY;
+  const card = steps.find((step) => step.id === place.stepId);
+  return card?.kind === 'card' && card.blocks.length < TACTIC_LIMITS.BLOCKS_PER_CARD;
+}
+
+/** Puts the palette's [block] at [place]; [ids] are the new block's and the new card's. */
+export function addNewBlock(
+  content: TacticContent,
+  party: number,
+  place: NewBlockPlace,
+  block: NewBlock,
+  ids: { block: string; card: string } = { block: newId(), card: newId() },
+): TacticContent {
+  if (place.kind === 'card') {
+    return addBlock(content, party, place.stepId, block, ids.block, place.index);
+  }
+  const withCard = addCardAt(content, party, place.at, ids.card);
+  return withCard === content ? content : addBlock(withCard, party, ids.card, block, ids.block);
 }

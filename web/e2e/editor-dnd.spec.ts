@@ -96,7 +96,7 @@ async function expectShown(page: Page, expected: string[]): Promise<void> {
 const handle = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const blockButton = (page: Page, id: string) =>
   page.locator('.edit-steps .block-press', { hasText: `블록 ${id}` });
-const announced = (page: Page, text: string) => page.getByText(text, { exact: true });
+const announced = (page: Page, text: string | RegExp) => page.getByText(text, { exact: true });
 
 async function center(target: Locator): Promise<{ x: number; y: number }> {
   const box = await target.boundingBox();
@@ -239,6 +239,45 @@ test('the mouse drags a block in its card and to another card', async ({ page, c
 
   await draftKept(page);
   expect(drafts.at(-1)).toEqual(['s1:c,a', 's2:d', 's3:', 's4:b']);
+});
+
+// T13: a palette chip is dragged as well as pressed: into a card where it is dropped, or between
+// steps as a new card of its own.
+test('the mouse drags a palette chip into a card and between cards', async ({ page, context }) => {
+  const drafts = await open(page, context);
+  const chip = page
+    .getByRole('complementary', { name: '블록 추가' })
+    .getByRole('group', { name: 'EX 스킬' })
+    .getByRole('button', { name: '학생10001' });
+
+  // Before the block of a card that is not chosen.
+  const d = await page.locator('#card-s2 li.block').boundingBox();
+  if (!d) throw new Error('not drawn');
+  await carry(page, chip, { x: d.x + 4, y: d.y + d.height / 2 });
+  await expect(page.locator('#card-s2.is-drop-card .block-slot')).toHaveCount(1);
+  await page.mouse.up();
+  await expect(page.locator('.block-slot, .step-new-slot')).toHaveCount(0);
+  await expect(page.locator('#card-s2 li.block').first()).toContainText('학생10001');
+  await expect(card(page, 's2')).toHaveClass(/is-editing/);
+  await expect(announced(page, /^EX .+ 블록을 즉시 카드의 1번째에 추가했습니다.$/)).toHaveCount(1);
+  await draftKept(page);
+  expect(drafts.at(-1)?.[1]).toMatch(/^s2:[^,]+,d$/);
+
+  // Between the second card and the divider: a new card at the third place.
+  const above = await card(page, 's2').boundingBox();
+  const below = await page.locator('.edit-steps > li.step-divider-edit').boundingBox();
+  if (!above || !below) throw new Error('not drawn');
+  const gap = (above.y + above.height + below.y) / 2;
+  await carry(page, chip, { x: below.x + below.width / 2, y: gap });
+  await expect(page.locator('.edit-steps > li.step-new-slot')).toHaveCount(1);
+  await page.mouse.up();
+  await expect(page.locator('.step-new-slot')).toHaveCount(0);
+  await expect(announced(page, /^EX .+ 블록을 새 카드에 담아 3번째에 추가했습니다.$/)).toHaveCount(
+    1,
+  );
+  await expect(page.locator('.edit-steps > li')).toHaveCount(5);
+  await expect(page.locator('.edit-steps > li').nth(2)).toContainText('학생10001');
+  await expect(page.locator('.edit-steps > li').nth(2)).toHaveClass(/is-editing/);
 });
 
 // Test 12: Esc leaves the document as it was, and nothing of the drag is sent.

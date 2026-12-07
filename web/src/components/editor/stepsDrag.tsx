@@ -7,6 +7,7 @@ import {
 } from '@dnd-kit/dom';
 import { SortableKeyboardPlugin } from '@dnd-kit/dom/sortable';
 import {
+  DragDropProvider,
   type DragEndEvent,
   type DragMoveEvent,
   type DragOverEvent,
@@ -14,7 +15,7 @@ import {
   useDraggable,
 } from '@dnd-kit/react';
 import { useSortable } from '@dnd-kit/react/sortable';
-import { type RefObject, useEffect, useRef, useState } from 'react';
+import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from 'react';
 import type { Block, Step } from '../../api';
 import {
   canceledText,
@@ -29,10 +30,12 @@ import {
   type DragPreview,
   type DropMove,
   dropMove,
+  type NewBlockPlace,
   type Point,
   previewSteps,
   samePreview,
   startPreview,
+  takesNewBlock,
 } from '../../tactic/editor/dnd/drop';
 import {
   blockAt,
@@ -40,12 +43,14 @@ import {
   type DragData,
   dragged,
   movePoint,
+  newBlockAt,
   overIndex,
   sourceSize,
   stepAt,
   stepDragId,
   stepTarget,
 } from '../../tactic/editor/dnd/readDrop';
+import type { NewBlock } from '../../tactic/editor/edit';
 import type { TacticNames } from '../../tactic/names';
 import { BlockItem } from '../tactic/BlockList';
 import type { BlockPress } from '../tactic/BlockPress';
@@ -328,4 +333,123 @@ export function BlockDragCopy({ steps, names }: { steps: readonly Step[]; names:
       }}
     </DragOverlay>
   );
+}
+
+/** What a palette chip carries: the block it puts in, and its words for the announcement. */
+export type PaletteItem = { block: NewBlock; words: string };
+
+type Size = { width: number; height: number };
+
+/** A party's steps as the place a palette chip is dropped on (EditorApi.paletteDrops). */
+export type PaletteDropTarget = {
+  start: (size: Size) => void;
+  move: (point: Point) => void;
+  /** [item] is null when the drag was canceled. */
+  end: (item: PaletteItem | null) => void;
+};
+
+/**
+ * The palette's own drags, apart from the steps' providers: no spoken drag texts and no roles on
+ * the chips, which stay plain buttons (the keys press them, the drop announces what it added), and
+ * no flight back to the chip after the drop. The chip's copy stays in the palette while it is carried.
+ */
+const PALETTE_PLUGINS: Configure = (defaults) =>
+  defaults
+    .filter((plugin) => plugin !== Accessibility)
+    .map((plugin) =>
+      plugin === Feedback ? Feedback.configure({ feedback: 'clone', dropAnimation: null }) : plugin,
+    );
+
+/** The palette's chips dragged to the steps [target] gives: the shown party's. */
+export function PaletteDrag({
+  target,
+  children,
+}: {
+  target: () => PaletteDropTarget | undefined;
+  children: ReactNode;
+}) {
+  return (
+    <DragDropProvider
+      plugins={PALETTE_PLUGINS}
+      onDragStart={(event) => target()?.start(sourceSize(event.operation))}
+      onDragMove={(event) => target()?.move(movePoint(event))}
+      onDragEnd={(event) =>
+        target()?.end(
+          event.canceled
+            ? null
+            : ((event.operation.source?.data as PaletteItem | undefined) ?? null),
+        )
+      }
+    >
+      {children}
+    </DragDropProvider>
+  );
+}
+
+/**
+ * A palette chip that a mouse or a finger drags as well as presses (the same sensors as a block);
+ * gives the chip's ref.
+ */
+export function usePaletteChip(item: PaletteItem) {
+  const id = useId();
+  const { ref } = useDraggable({
+    id,
+    type: 'palette',
+    data: item,
+    sensors: BLOCK_SENSORS,
+  });
+  return ref;
+}
+
+/** Where a carried palette chip would land in a party's steps, and the chip's size. */
+export type NewBlockView = { place: NewBlockPlace; size: Size };
+
+/**
+ * The steps of [party] as a palette chip's drop target, in [drops] while the list is there. Gives
+ * where the carried chip would land now; [onEnd] gets the place of the drop, or null.
+ */
+export function usePaletteDrop(options: {
+  drops: Map<number, PaletteDropTarget>;
+  party: number;
+  steps: readonly Step[];
+  list: RefObject<HTMLOListElement | null>;
+  onStart: () => void;
+  onEnd: (place: NewBlockPlace | null, item: PaletteItem | null) => void;
+}): NewBlockView | null {
+  const [view, setView] = useState<NewBlockView | null>(null);
+  const latest = useRef(options);
+  latest.current = options;
+  const { drops, party, list } = options;
+  useEffect(() => {
+    let size: Size = { width: 0, height: 0 };
+    let now: NewBlockView | null = null;
+    const show = (next: NewBlockView | null) => {
+      if (JSON.stringify(next?.place) === JSON.stringify(now?.place)) return;
+      now = next;
+      setView(next);
+    };
+    const target: PaletteDropTarget = {
+      start: (carried) => {
+        size = carried;
+        latest.current.onStart();
+      },
+      // shortcut: read at pointer moves only, not when the page scrolls under a still pointer
+      // (useStepsDrag does that); follow the scroll too if a held chip lands wrong after one.
+      move: (point) => {
+        const at = list.current && newBlockAt(list.current, point);
+        if (at === 'keep') return;
+        show(at && takesNewBlock(latest.current.steps, at) ? { place: at, size } : null);
+      },
+      end: (item) => {
+        const place = now?.place ?? null;
+        show(null);
+        latest.current.onEnd(item && place, item);
+      },
+    };
+    drops.set(party, target);
+    return () => {
+      if (drops.get(party) === target) drops.delete(party);
+    };
+  }, [drops, party, list]);
+  return view;
 }
