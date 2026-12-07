@@ -430,11 +430,14 @@ describe('the type', () => {
 
 // direction.md 3.1, plan 14.4: GyeonggiTitle's two files, whole, ahead of Pretendard.
 describe('the text font', () => {
-  it('is GyeonggiTitle in two faces, Medium at 500 and Bold at 700, shown with swap', () => {
+  it('is GyeonggiTitle in two faces, 500 and 700, with swap and the 3.5 metric overrides', () => {
     expect(FONT_FACES.map((face) => Object.fromEntries(face.declarations))).toEqual([
       {
         'font-family': '"gyeonggititle"',
         src: 'url("./fonts/gyeonggi-title/gyeonggititle-medium.woff") format("woff")',
+        'ascent-override': '83%',
+        'descent-override': '17%',
+        'line-gap-override': '0%',
         'font-weight': '500',
         'font-style': 'normal',
         'font-display': 'swap',
@@ -442,6 +445,9 @@ describe('the text font', () => {
       {
         'font-family': '"gyeonggititle"',
         src: 'url("./fonts/gyeonggi-title/gyeonggititle-bold.woff") format("woff")',
+        'ascent-override': '83%',
+        'descent-override': '17%',
+        'line-gap-override': '0%',
         'font-weight': '700',
         'font-style': 'normal',
         'font-display': 'swap',
@@ -771,11 +777,11 @@ describe('the board card like mark (direction.md 5.8 "Line 3", 5.9 "Like mark pl
 });
 
 describe('the vertical place of digits and Latin capitals (direction.md 3.4)', () => {
-  it('drops .num a whole pixel by its 0.055em, moving only the ink, with tabular figures', () => {
+  it('drops .num in half-pixel steps, moving only the ink, with tabular figures', () => {
     const num = onlyRule('.num');
     expect(Object.fromEntries(num)).toEqual({
       position: 'relative',
-      top: 'round(0.055em, 1px)',
+      top: 'round(0.075em - 0.5px, 0.5px)',
       'font-variant-numeric': 'tabular-nums',
     });
   });
@@ -786,7 +792,7 @@ describe('the vertical place of digits and Latin capitals (direction.md 3.4)', (
     );
     expect(others.map((rule) => rule.selector)).toEqual([]);
     expect(
-      RULES.filter((rule) => rule.declarations.get('top') === 'round(0.055em, 1px)'),
+      RULES.filter((rule) => rule.declarations.get('top') === 'round(0.075em - 0.5px, 0.5px)'),
     ).toHaveLength(1);
   });
 
