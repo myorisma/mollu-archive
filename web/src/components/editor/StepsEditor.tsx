@@ -1,8 +1,8 @@
 import { DragDropProvider } from '@dnd-kit/react';
-import { Fragment, memo, useId, useMemo, useRef, useState } from 'react';
+import { memo, useId, useMemo, useRef, useState } from 'react';
 import type { CardStep, DividerStep, Step } from '../../api';
 import { copyWithoutCopier } from '../../tactic/copy';
-import { cardCalled, handleName } from '../../tactic/editor/dnd/announcements';
+import { cardCalled, droppedText, handleName } from '../../tactic/editor/dnd/announcements';
 import {
   addNewBlock,
   applyMove,
@@ -13,10 +13,12 @@ import {
   type NewBlockPlace,
   previewSteps,
   slotAt,
+  takesNewBlock,
 } from '../../tactic/editor/dnd/drop';
 import {
   addCard,
   addDivider,
+  moveStep,
   removeStep,
   setCustomLabel,
   setDividerLabel,
@@ -129,10 +131,12 @@ export function StepsEditor({
     setSettled(blockId);
   }
 
+  const area = useRef<HTMLDivElement>(null);
   const fresh = usePaletteDrop({
     drops: paletteDrops,
     party,
     steps,
+    area,
     list,
     onStart: () => {
       setSettled(null);
@@ -141,14 +145,26 @@ export function StepsEditor({
     onEnd: droppedNew,
   });
 
-  /** A palette chip's drop: its block where it was dropped, in the card it goes to, chosen. */
-  function droppedNew(place: NewBlockPlace | null, item: PaletteItem | null) {
-    if (place === null || item === null) {
+  /**
+   * A palette chip's drop: its block where it was dropped, in the card it goes to, chosen. A drop
+   * on a place that takes no block ([refused]) says why.
+   */
+  function droppedNew(
+    place: NewBlockPlace | null,
+    item: PaletteItem | null,
+    refused: NewBlockPlace | null,
+  ) {
+    const why = place ?? refused;
+    if (place === null || item === null || !takesNewBlock(steps, place)) {
       finishDrag(null);
+      if (why && item) announce(`${item.words} 블록을 추가하지 못했습니다. ${fullText(why)}`);
       return;
     }
     const ids = { block: crypto.randomUUID(), card: crypto.randomUUID() };
-    finishDrag((now) => addNewBlock(now, party, place, item.block, ids));
+    finishDrag(
+      (now) => addNewBlock(now, party, place, item.block, ids),
+      place.kind === 'new' ? { label: `카드 추가: ${item.words}` } : undefined,
+    );
     const stepId = place.kind === 'card' ? place.stepId : ids.card;
     if (stepId !== chosen) {
       onChoose(stepId);
@@ -162,9 +178,8 @@ export function StepsEditor({
     );
   }
   const freshPlace = fresh?.place ?? null;
-  /** The card a palette chip would go into, or the index of the new card it would make. */
+  /** The card a palette chip would go into. */
   const freshCard = freshPlace?.kind === 'card' ? freshPlace.stepId : null;
-  const freshAt = freshPlace?.kind === 'new' ? freshPlace.at : null;
 
   const preview = view?.preview ?? null;
   const shown = previewSteps(steps, preview);
@@ -330,9 +345,11 @@ export function StepsEditor({
           </span>
         )}
       </div>
-      <div className="steps-scroll">
+      <div className="steps-scroll" ref={area}>
         {steps.length === 0 ? (
-          <p className="party-empty">카드가 없습니다. 위에서 카드를 추가하세요.</p>
+          <p className={fresh ? 'party-empty is-drop-target' : 'party-empty'}>
+            카드가 없습니다. 위에서 카드를 추가하거나, 왼쪽 팔레트의 블록을 여기로 끌어다 놓으세요.
+          </p>
         ) : (
           <DragDropProvider plugins={plugins} {...handlers}>
             <ol
@@ -351,29 +368,30 @@ export function StepsEditor({
                       ? freshPlace.index
                       : null;
                 return (
-                  <Fragment key={step.id}>
-                    {freshAt === at && NEW_CARD_SLOT}
-                    <StepItem
-                      step={step}
-                      at={at}
-                      party={party}
-                      names={names}
-                      chosen={isChosen}
-                      chosenBlock={isChosen ? chosenBlock : null}
-                      errors={errorsByStep.get(step.id) ?? NO_ERRORS}
-                      copyWarning={step.kind === 'card' && copyWithoutCopier(thisParty, step)}
-                      slot={slot}
-                      size={slot === null ? null : (fresh?.size ?? view?.size ?? null)}
-                      over={target === step.id || freshCard === step.id}
-                      carried={isChosen ? carriedBlock : null}
-                      away={isChosen && away}
-                      settled={isChosen ? settled : null}
-                      act={act}
-                    />
-                  </Fragment>
+                  <StepItem
+                    key={step.id}
+                    step={step}
+                    at={at}
+                    party={party}
+                    names={names}
+                    chosen={isChosen}
+                    chosenBlock={isChosen ? chosenBlock : null}
+                    errors={errorsByStep.get(step.id) ?? NO_ERRORS}
+                    copyWarning={step.kind === 'card' && copyWithoutCopier(thisParty, step)}
+                    slot={slot}
+                    size={slot === null ? null : (fresh?.size ?? view?.size ?? null)}
+                    over={target === step.id || freshCard === step.id}
+                    carried={isChosen ? carriedBlock : null}
+                    away={isChosen && away}
+                    settled={isChosen ? settled : null}
+                    act={act}
+                  />
                 );
               })}
-              {freshAt === shown.length && NEW_CARD_SLOT}
+              {fresh?.bar && (
+                // Out of the grid's flow, so no step moves for it.
+                <li className="step-new-slot" aria-hidden="true" style={fresh.bar} />
+              )}
             </ol>
             <BlockDragCopy steps={steps} names={names} />
           </DragDropProvider>
@@ -384,8 +402,13 @@ export function StepsEditor({
 }
 
 const NO_STEPS: Step[] = [];
-/** Where a palette chip dropped between steps would make its new card. */
-const NEW_CARD_SLOT = <li className="step-new-slot" aria-hidden="true" />;
+
+/** Why a place takes no new block: its card is full, or the party has the most steps. */
+function fullText(place: NewBlockPlace): string {
+  return place.kind === 'card'
+    ? `한 카드의 블록은 ${TACTIC_LIMITS.BLOCKS_PER_CARD}개까지입니다.`
+    : `한 파티의 카드와 구분선은 ${TACTIC_LIMITS.STEPS_PER_PARTY}개까지입니다.`;
+}
 const NO_ERRORS: string[] = [];
 
 /** What a step's item asks the list to do. */
@@ -536,6 +559,47 @@ function StepToolRow({ removeLabel, onRemove }: { removeLabel: string; onRemove:
   );
 }
 
+const moveFocus = (id: string, by: -1 | 1) => `card-${by < 0 ? 'up' : 'down'}-${id}`;
+
+/** An open card's ↑ or ↓ at its top right; off (still focusable) at the steps' ends. */
+function MoveButton({
+  stepId,
+  by,
+  off,
+  onMove,
+}: {
+  stepId: string;
+  by: -1 | 1;
+  off: boolean;
+  onMove: (by: -1 | 1) => void;
+}) {
+  const name = by < 0 ? '카드 위로' : '카드 아래로';
+  return (
+    <button
+      type="button"
+      className="card-move-button"
+      data-focus={moveFocus(stepId, by)}
+      aria-label={name}
+      title={name}
+      aria-disabled={off || undefined}
+      onClick={() => {
+        if (!off) onMove(by);
+      }}
+    >
+      <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+        <path
+          d={by < 0 ? 'M7 11V3M3.5 6.5 7 3l3.5 3.5' : 'M7 3v8M3.5 7.5 7 11l3.5-3.5'}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </button>
+  );
+}
+
 function ChosenCard({
   step,
   party,
@@ -585,11 +649,25 @@ function ChosenCard({
   });
   const picking =
     tool?.kind === 'target' ? step.blocks.find((each) => each.id === tool.blockId) : undefined;
+  const place = steps.findIndex((each) => each.id === step.id);
+
+  /** "카드 위로"/"카드 아래로" (T5 가): one place up or down, said and undone as a drag's move. */
+  function move(by: -1 | 1) {
+    const to = place + by;
+    if (place < 0 || to < 0 || to >= steps.length) return;
+    edit((now) => moveStep(now, party, place, to));
+    announce(droppedText(steps, { kind: 'step', stepId: step.id, to }, names) ?? '');
+    focusLater(moveFocus(step.id, by));
+  }
 
   return (
     <li {...cardItem(step.id, 'tactic-card is-pressed is-editing', drag)}>
       {drag.handle}
       <TimingButton step={step} pressed onPress={onChoose} focusKey={stepFocus(step.id)} />
+      <div className="card-move">
+        <MoveButton stepId={step.id} by={-1} off={place <= 0} onMove={move} />
+        <MoveButton stepId={step.id} by={1} off={place >= steps.length - 1} onMove={move} />
+      </div>
       {step.blocks.length === 0 ? (
         <p className="card-hint">아직 블록이 없습니다. 왼쪽 팔레트에서 추가합니다.</p>
       ) : (

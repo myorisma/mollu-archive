@@ -44,6 +44,7 @@ import {
   dragged,
   movePoint,
   newBlockAt,
+  newCardBar,
   overIndex,
   sourceSize,
   stepAt,
@@ -81,6 +82,18 @@ const BLOCK_SENSORS = [
     activatorElements: (source) => [source.element],
   }),
 ];
+
+/** While [on], [follow] runs again whenever the page or a box scrolls under a still pointer. */
+function useScrollFollow(on: boolean, follow: () => void) {
+  const latest = useRef(follow);
+  latest.current = follow;
+  useEffect(() => {
+    if (!on) return;
+    const scrolled = () => latest.current();
+    window.addEventListener('scroll', scrolled, true);
+    return () => window.removeEventListener('scroll', scrolled, true);
+  }, [on]);
+}
 
 export type DragView = {
   preview: DragPreview;
@@ -147,16 +160,7 @@ export function useStepsDrag(options: Options) {
     if (preview) show(preview);
   }
 
-  // The page can scroll under a pointer that holds still.
-  const follow = useRef(followPointer);
-  follow.current = followPointer;
-  const carrying = view !== null;
-  useEffect(() => {
-    if (!carrying) return;
-    const scrolled = () => follow.current();
-    window.addEventListener('scroll', scrolled, true);
-    return () => window.removeEventListener('scroll', scrolled, true);
-  }, [carrying]);
+  useScrollFollow(view !== null, followPointer);
 
   // A list that goes while something is carried gets no drag end.
   useEffect(
@@ -338,20 +342,24 @@ export function BlockDragCopy({ steps, names }: { steps: readonly Step[]; names:
 /** What a palette chip carries: the block it puts in, and its words for the announcement. */
 export type PaletteItem = { block: NewBlock; words: string };
 
+/** A chip's draggable data: its item, and its press for a held finger let go where it was. */
+type ChipData = { item: PaletteItem; tap: () => void };
+
 type Size = { width: number; height: number };
 
 /** A party's steps as the place a palette chip is dropped on (EditorApi.paletteDrops). */
 export type PaletteDropTarget = {
-  start: (size: Size) => void;
+  start: () => void;
   move: (point: Point) => void;
-  /** [item] is null when the drag was canceled. */
+  /** [item] is null when the drag was canceled or turned out a press. */
   end: (item: PaletteItem | null) => void;
 };
 
 /**
  * The palette's own drags, apart from the steps' providers: no spoken drag texts and no roles on
  * the chips, which stay plain buttons (the keys press them, the drop announces what it added), and
- * no flight back to the chip after the drop. The chip's copy stays in the palette while it is carried.
+ * no flight back to the chip after the drop. The chip's copy stays in the palette while it is
+ * carried.
  */
 const PALETTE_PLUGINS: Configure = (defaults) =>
   defaults
@@ -359,6 +367,9 @@ const PALETTE_PLUGINS: Configure = (defaults) =>
     .map((plugin) =>
       plugin === Feedback ? Feedback.configure({ feedback: 'clone', dropAnimation: null }) : plugin,
     );
+
+/** How far a held finger may slip and still be a tap: the touch sensor's tolerance. */
+const TAP_SLIP = 5;
 
 /** The palette's chips dragged to the steps [target] gives: the shown party's. */
 export function PaletteDrag({
@@ -371,85 +382,155 @@ export function PaletteDrag({
   return (
     <DragDropProvider
       plugins={PALETTE_PLUGINS}
-      onDragStart={(event) => target()?.start(sourceSize(event.operation))}
+      onDragStart={() => target()?.start()}
       onDragMove={(event) => target()?.move(movePoint(event))}
-      onDragEnd={(event) =>
-        target()?.end(
-          event.canceled
-            ? null
-            : ((event.operation.source?.data as PaletteItem | undefined) ?? null),
-        )
-      }
+      onDragEnd={(event) => {
+        const data = event.operation.source?.data as ChipData | undefined;
+        const { initial, current } = event.operation.position;
+        // A finger held past the touch delay starts a drag; let go where it was, it is the tap it
+        // was before chips were dragged.
+        const tap = Math.hypot(current.x - initial.x, current.y - initial.y) <= TAP_SLIP;
+        target()?.end(event.canceled || tap ? null : (data?.item ?? null));
+        if (!event.canceled && tap) data?.tap();
+      }}
     >
       {children}
     </DragDropProvider>
   );
 }
 
+/** How long a held tap and the click the browser may still send for it count as one press. */
+const ONE_PRESS_MS = 500;
+
 /**
  * A palette chip that a mouse or a finger drags as well as presses (the same sensors as a block);
- * gives the chip's ref.
+ * gives the chip's ref and its click handler. A held finger let go where it was presses the chip,
+ * once, whether or not the browser also sends the click.
  */
-export function usePaletteChip(item: PaletteItem) {
+export function usePaletteChip(item: PaletteItem, press: () => void) {
   const id = useId();
-  const { ref } = useDraggable({
-    id,
-    type: 'palette',
-    data: item,
-    sensors: BLOCK_SENSORS,
-  });
-  return ref;
+  const last = useRef({ tap: 0, click: 0 });
+  const tap = () => {
+    if (Date.now() - last.current.click < ONE_PRESS_MS) return;
+    last.current.tap = Date.now();
+    press();
+  };
+  const click = () => {
+    if (Date.now() - last.current.tap < ONE_PRESS_MS) return;
+    last.current.click = Date.now();
+    press();
+  };
+  const data: ChipData = { item, tap };
+  const { ref } = useDraggable({ id, type: 'palette', data, sensors: BLOCK_SENSORS });
+  return { ref, click };
 }
 
-/** Where a carried palette chip would land in a party's steps, and the chip's size. */
-export type NewBlockView = { place: NewBlockPlace; size: Size };
+/** Where a carried palette chip would land in a party's steps, with what draws it there. */
+export type NewBlockView = {
+  place: NewBlockPlace;
+  /** The size of the empty place in a card: a block of that card. */
+  size: Size;
+  /** The bar of a new card, in the list's box. */
+  bar: { top: number; left: number; width: number } | null;
+};
+
+/** The block a card's empty place takes the size of when the card has none. */
+const BLOCK_SIZE: Size = { width: 44, height: 44 };
 
 /**
- * The steps of [party] as a palette chip's drop target, in [drops] while the list is there. Gives
- * where the carried chip would land now; [onEnd] gets the place of the drop, or null.
+ * The steps of [party] as a palette chip's drop target, in [drops] while they are there. Gives
+ * where the carried chip would land now. [onEnd] gets the place of the drop, or null, and the
+ * reason a place under the pointer would not take it ([refused]).
  */
 export function usePaletteDrop(options: {
   drops: Map<number, PaletteDropTarget>;
   party: number;
   steps: readonly Step[];
+  /** The steps box, and the list in it (none in a party with no steps). */
+  area: RefObject<HTMLElement | null>;
   list: RefObject<HTMLOListElement | null>;
   onStart: () => void;
-  onEnd: (place: NewBlockPlace | null, item: PaletteItem | null) => void;
+  onEnd: (
+    place: NewBlockPlace | null,
+    item: PaletteItem | null,
+    refused: NewBlockPlace | null,
+  ) => void;
 }): NewBlockView | null {
   const [view, setView] = useState<NewBlockView | null>(null);
+  const [carrying, setCarrying] = useState(false);
   const latest = useRef(options);
   latest.current = options;
-  const { drops, party, list } = options;
+  const now = useRef<NewBlockView | null>(null);
+  const point = useRef<Point | null>(null);
+  const refused = useRef<NewBlockPlace | null>(null);
+  const started = useRef(false);
+
+  function show(next: NewBlockView | null) {
+    if (JSON.stringify(next) === JSON.stringify(now.current)) return;
+    now.current = next;
+    setView(next);
+  }
+
+  /** Reads where the chip would land: after a move, and after a scroll under a still pointer. */
+  function follow() {
+    const { area, list, steps } = latest.current;
+    if (!point.current || !area.current) return;
+    const at = newBlockAt(area.current, list.current, point.current);
+    if (at === 'keep') return;
+    const takes = at !== null && takesNewBlock(steps, at);
+    refused.current = at !== null && !takes ? at : null;
+    if (!takes || at === null) {
+      show(null);
+      return;
+    }
+    const block =
+      at.kind === 'card'
+        ? list.current?.querySelector(`#card-${CSS.escape(at.stepId)} .block-list > li.block`)
+        : null;
+    const box = block?.getBoundingClientRect();
+    show({
+      place: at,
+      size: box ? { width: box.width, height: box.height } : BLOCK_SIZE,
+      bar: at.kind === 'new' && list.current ? newCardBar(list.current, at.at) : null,
+    });
+  }
+  useScrollFollow(carrying, follow);
+
+  function finish(item: PaletteItem | null) {
+    const place = now.current?.place ?? null;
+    const why = refused.current;
+    started.current = false;
+    point.current = null;
+    refused.current = null;
+    setCarrying(false);
+    show(null);
+    latest.current.onEnd(item && place, item, item && !place ? why : null);
+  }
+  const end = useRef(finish);
+  end.current = finish;
+  const move = useRef(follow);
+  move.current = follow;
+
+  const { drops, party } = options;
   useEffect(() => {
-    let size: Size = { width: 0, height: 0 };
-    let now: NewBlockView | null = null;
-    const show = (next: NewBlockView | null) => {
-      if (JSON.stringify(next?.place) === JSON.stringify(now?.place)) return;
-      now = next;
-      setView(next);
-    };
     const target: PaletteDropTarget = {
-      start: (carried) => {
-        size = carried;
+      start: () => {
+        started.current = true;
+        setCarrying(true);
         latest.current.onStart();
       },
-      // shortcut: read at pointer moves only, not when the page scrolls under a still pointer
-      // (useStepsDrag does that); follow the scroll too if a held chip lands wrong after one.
-      move: (point) => {
-        const at = list.current && newBlockAt(list.current, point);
-        if (at === 'keep') return;
-        show(at && takesNewBlock(latest.current.steps, at) ? { place: at, size } : null);
+      move: (at) => {
+        point.current = at;
+        move.current();
       },
-      end: (item) => {
-        const place = now?.place ?? null;
-        show(null);
-        latest.current.onEnd(item && place, item);
-      },
+      end: (item) => end.current(item),
     };
     drops.set(party, target);
     return () => {
       if (drops.get(party) === target) drops.delete(party);
+      // Steps that go while a chip is carried get no drag end: the drag is over for them.
+      if (started.current) end.current(null);
     };
-  }, [drops, party, list]);
+  }, [drops, party]);
   return view;
 }

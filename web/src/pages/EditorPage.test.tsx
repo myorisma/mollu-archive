@@ -196,7 +196,11 @@ describe('EditorPage', () => {
     await openEditor();
 
     const palette = screen.getByRole('complementary', { name: '블록 추가' });
-    expect(within(palette).getByText('카드를 고르면 블록을 추가할 수 있습니다.')).toBeTruthy();
+    expect(
+      within(palette).getByText(
+        '카드를 고르면 눌러서 추가할 수 있습니다. 끌어서 카드 안이나 카드 사이에 놓을 수도 있습니다.',
+      ),
+    ).toBeTruthy();
     // All but the empty boss group's "직접 입력", which only moves the focus.
     const buttons = within(palette)
       .getAllByRole('button')
@@ -1011,7 +1015,9 @@ describe('EditorPage palette: the boss gimmicks', () => {
     serveExample({ [BOSS_URL]: listOf(OF_THE_BOSS) });
     await openEditor();
 
-    const why = within(palette()).getByText('카드를 고르면 블록을 추가할 수 있습니다.');
+    const why = within(palette()).getByText(
+      '카드를 고르면 눌러서 추가할 수 있습니다. 끌어서 카드 안이나 카드 사이에 놓을 수도 있습니다.',
+    );
     const chips = within(group('보스 기믹')).getAllByRole('button');
     for (const control of [...chips, customInput()]) {
       expect(isOff(control)).toBe(true);

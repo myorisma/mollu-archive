@@ -177,9 +177,9 @@ export function Palette({ party, card }: { party: number; card: CardStep | null 
       <div className="palette-content" inert={locked || undefined}>
         <p id={whyId} className="palette-target">
           {card === null ? (
-            '카드를 고르면 블록을 추가할 수 있습니다.'
+            '카드를 고르면 눌러서 추가할 수 있습니다. 끌어서 카드 안이나 카드 사이에 놓을 수도 있습니다.'
           ) : full ? (
-            `한 카드의 블록은 ${TACTIC_LIMITS.BLOCKS_PER_CARD}개까지입니다.`
+            `한 카드의 블록은 ${TACTIC_LIMITS.BLOCKS_PER_CARD}개까지입니다. 다른 카드나 카드 사이로는 끌어서 놓을 수 있습니다.`
           ) : (
             <>
               추가할 곳:{' '}
@@ -283,14 +283,14 @@ function GimmickButton({
   item: PaletteItem;
   onPut: (item: PaletteItem) => void;
 }) {
-  const ref = usePaletteChip(item);
+  const chip = usePaletteChip(item, () => onPut(item));
   return (
     <button
-      ref={ref}
+      ref={chip.ref}
       type="button"
       className="pal pal-gimmick"
       {...offProps}
-      onClick={() => onPut(item)}
+      onClick={chip.click}
     >
       {gimmick.arrowBefore && (
         <span className="pal-arrow" aria-hidden="true">
@@ -333,19 +333,19 @@ function StudentChipButton({
   onPut: (item: PaletteItem) => void;
 }) {
   const { names } = useEditor();
-  const ref = usePaletteChip(item);
+  const chip = usePaletteChip(item, () => onPut(item));
   const student = names.student(member.studentId);
   const face = useFace(student.imageUrl);
   // A copy's mark is the copier's face (direction.md 29.5), 18px here.
   const copier = type === 'copy' ? names.student(COPIER_STUDENT_ID).imageUrl : null;
   return (
     <button
-      ref={ref}
+      ref={chip.ref}
       type="button"
       className={`pal pal-skill pal-${type}`}
       aria-keyshortcuts={shortcut === undefined ? undefined : String(shortcut)}
       {...offProps}
-      onClick={() => onPut(item)}
+      onClick={chip.click}
     >
       {face.src !== null && (
         <span className="pal-tile">
@@ -393,16 +393,16 @@ function ExTagButton({
   onPut: (item: PaletteItem) => void;
 }) {
   const { names } = useEditor();
-  const ref = usePaletteChip(item);
+  const chip = usePaletteChip(item, () => onPut(item));
   const student = names.student(member.studentId);
   const face = useFace(student.imageUrl);
   return (
     <button
-      ref={ref}
+      ref={chip.ref}
       type="button"
       className="pal pal-skill pal-ex-tag"
       {...offProps}
-      onClick={() => onPut(item)}
+      onClick={chip.click}
     >
       {face.src !== null && (
         <span className="pal-tile">

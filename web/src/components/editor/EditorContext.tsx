@@ -24,8 +24,14 @@ export type EditorApi = {
   ) => void;
   /** A card or a block is picked up: no draft is sent until [finishDrag] (step 9, 4.3). */
   startDrag: () => void;
-  /** The drag is over; [change] is its one move, or null when nothing moves. */
-  finishDrag: (change: ((content: TacticContent) => TacticContent) | null) => void;
+  /**
+   * The drag is over; [change] is its one move, or null when nothing moves. [entry] names it in
+   * the history, as [edit]'s does.
+   */
+  finishDrag: (
+    change: ((content: TacticContent) => TacticContent) | null,
+    entry?: { label?: string },
+  ) => void;
   /** Each party's steps, by index, as the place a palette chip is dropped on (stepsDrag.tsx). */
   paletteDrops: Map<number, PaletteDropTarget>;
   names: TacticNames;

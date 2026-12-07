@@ -1,7 +1,15 @@
 // @vitest-environment jsdom
 import type { DragOverEvent } from '@dnd-kit/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { blockAt, dragged, newBlockAt, overIndex, stepDragId, stepTarget } from './readDrop';
+import {
+  blockAt,
+  dragged,
+  newBlockAt,
+  newCardBar,
+  overIndex,
+  stepDragId,
+  stepTarget,
+} from './readDrop';
 
 // Plan step 9, section 6: the one reader of the library's events, given their shapes and a screen.
 
@@ -109,18 +117,19 @@ describe('the place under a palette block', () => {
   });
 
   const place = (element: Element, top: number, bottom: number) => {
-    element.getBoundingClientRect = () => ({ left: 0, right: 300, top, bottom }) as DOMRect;
+    element.getBoundingClientRect = () =>
+      ({ left: 0, right: 300, width: 300, top, bottom }) as DOMRect;
   };
 
   /** Two cards, 100px tall with a gap of 10px, the first with two blocks on one line. */
   function screen() {
     document.body.innerHTML = `
-      <ol id="list">
+      <div id="area"><ol id="list">
         <li data-drop-card="s1" id="s1"><ol class="block-list">
           <li class="block" id="one"></li><li class="block" id="two"></li>
         </ol></li>
         <li data-drop-card="s2" id="s2"></li>
-      </ol>
+      </ol><p id="below"></p></div>
       <p id="outside"></p>`;
     const byId = (id: string) => document.getElementById(id) as HTMLElement;
     place(byId('s1'), 0, 100);
@@ -132,6 +141,7 @@ describe('the place under a palette block', () => {
     let hit = 'list';
     document.elementFromPoint = () => byId(hit);
     return {
+      area: byId('area'),
       list: byId('list'),
       over: (id: string) => {
         hit = id;
@@ -140,26 +150,49 @@ describe('the place under a palette block', () => {
   }
 
   it('goes into the card it is over, at the place among its blocks', () => {
-    const { list, over } = screen();
+    const { area, list, over } = screen();
     over('s1');
-    expect(newBlockAt(list, { x: 10, y: 50 })).toEqual({ kind: 'card', stepId: 's1', index: 0 });
-    expect(newBlockAt(list, { x: 250, y: 50 })).toEqual({ kind: 'card', stepId: 's1', index: 2 });
+    expect(newBlockAt(area, list, { x: 10, y: 50 })).toEqual({
+      kind: 'card',
+      stepId: 's1',
+      index: 0,
+    });
+    expect(newBlockAt(area, list, { x: 250, y: 50 })).toEqual({
+      kind: 'card',
+      stepId: 's1',
+      index: 2,
+    });
   });
 
   it("makes a new card near a card's edge and between cards", () => {
-    const { list, over } = screen();
+    const { area, list, over } = screen();
     over('s1');
-    expect(newBlockAt(list, { x: 10, y: 4 })).toEqual({ kind: 'new', at: 0 });
-    expect(newBlockAt(list, { x: 10, y: 96 })).toEqual({ kind: 'new', at: 1 });
+    expect(newBlockAt(area, list, { x: 10, y: 4 })).toEqual({ kind: 'new', at: 0 });
+    expect(newBlockAt(area, list, { x: 10, y: 96 })).toEqual({ kind: 'new', at: 1 });
     over('list');
-    expect(newBlockAt(list, { x: 10, y: 105 })).toEqual({ kind: 'new', at: 1 });
+    expect(newBlockAt(area, list, { x: 10, y: 105 })).toEqual({ kind: 'new', at: 1 });
     over('s2');
-    expect(newBlockAt(list, { x: 10, y: 205 })).toEqual({ kind: 'new', at: 2 });
+    expect(newBlockAt(area, list, { x: 10, y: 205 })).toEqual({ kind: 'new', at: 2 });
   });
 
-  it('is nothing off the list', () => {
-    const { list, over } = screen();
+  it('makes the last card below the steps, and the first in a party with none', () => {
+    const { area, list, over } = screen();
+    over('below');
+    expect(newBlockAt(area, list, { x: 10, y: 400 })).toEqual({ kind: 'new', at: 2 });
+    over('area');
+    expect(newBlockAt(area, null, { x: 10, y: 40 })).toEqual({ kind: 'new', at: 0 });
+  });
+
+  it("draws a new card's bar halfway between steps, or just past the last", () => {
+    const { list } = screen();
+    expect(newCardBar(list, 1)).toEqual({ top: 105, left: 0, width: 300 });
+    expect(newCardBar(list, 2)).toEqual({ top: 214, left: 0, width: 300 });
+  });
+
+  it('is nothing off the steps box', () => {
+    const { area, list, over } = screen();
     over('outside');
-    expect(newBlockAt(list, { x: 10, y: 400 })).toBeNull();
+    expect(newBlockAt(area, list, { x: 10, y: 400 })).toBeNull();
+    expect(newBlockAt(area, null, { x: 10, y: 400 })).toBeNull();
   });
 });

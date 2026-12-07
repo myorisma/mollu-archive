@@ -6367,12 +6367,13 @@ details[open] > .fold-summary::after {
   color: var(--line-strong);
 }
 
+/* Off for a press only: a chip still drags to a card or between steps (T13). */
 .palette.is-off .pal,
 .pal[aria-disabled="true"] {
   border: 1.5px dashed var(--line-off);
   background: none;
   color: var(--ink-muted);
-  cursor: not-allowed;
+  cursor: grab;
 }
 
 /* Off, the faces keep their colors (direction.md 5.8, 8 question 8) and the hand turns muted. */
@@ -6889,9 +6890,10 @@ details[open] > .fold-summary::after {
   touch-action: none;
 }
 
-/* A finger held on a handle or a block starts a drag, not a selection or a menu. */
+/* A finger held on a handle, a block or a chip starts a drag, not a selection or a menu. */
 .drag-handle,
-.edit-steps .block-press {
+.edit-steps .block-press,
+.palette .pal {
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
@@ -6953,23 +6955,67 @@ li[data-dnd-dragging] > .drag-handle {
 
 /*
  * Where a palette chip dropped between steps makes its new card (T13): the bar of a carried card's
- * place, in the gap. No height, so the steps under the pointer hardly move.
+ * place, placed by the script (top, left, width) out of the grid's flow, so no step moves for it.
+ * In a party with no steps, the empty box is outlined.
  */
-.edit-steps > li.step-new-slot::before {
-  content: "";
+.edit-steps {
+  position: relative;
+}
+
+.edit-steps > li.step-new-slot {
   position: absolute;
-  top: -2px;
-  right: 0;
-  left: 0;
   height: 4px;
+  margin-top: -2px;
   border-radius: 2px;
   background: var(--ink);
 }
 
+/* The open card's ↑ and ↓ (T5 가) at its top right; z-index 2: above the card button's cover. */
+.card-move {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+  display: flex;
+  gap: 4px;
+}
+
+.card-move-button {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.card-move-button:hover:not([aria-disabled="true"]) {
+  background: var(--fog);
+}
+
+.card-move-button[aria-disabled="true"] {
+  border: 1px dashed var(--line-off);
+  color: var(--ink-muted);
+  cursor: not-allowed;
+}
+
+.party-empty.is-drop-target {
+  border-radius: var(--radius-m);
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
 @media (forced-colors: active) {
-  .edit-steps > li.step-new-slot::before {
+  .edit-steps > li.step-new-slot {
     background: Highlight;
     forced-color-adjust: none;
+  }
+
+  .party-empty.is-drop-target {
+    outline-color: Highlight;
   }
 }
 

@@ -96,6 +96,7 @@ async function expectShown(page: Page, expected: string[]): Promise<void> {
 const handle = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const blockButton = (page: Page, id: string) =>
   page.locator('.edit-steps .block-press', { hasText: `블록 ${id}` });
+const palette = (page: Page) => page.getByRole('complementary', { name: '블록 추가' });
 const announced = (page: Page, text: string | RegExp) => page.getByText(text, { exact: true });
 
 async function center(target: Locator): Promise<{ x: number; y: number }> {
@@ -245,8 +246,7 @@ test('the mouse drags a block in its card and to another card', async ({ page, c
 // steps as a new card of its own.
 test('the mouse drags a palette chip into a card and between cards', async ({ page, context }) => {
   const drafts = await open(page, context);
-  const chip = page
-    .getByRole('complementary', { name: '블록 추가' })
+  const chip = palette(page)
     .getByRole('group', { name: 'EX 스킬' })
     .getByRole('button', { name: '학생10001' });
 
@@ -270,6 +270,8 @@ test('the mouse drags a palette chip into a card and between cards', async ({ pa
   const gap = (above.y + above.height + below.y) / 2;
   await carry(page, chip, { x: below.x + below.width / 2, y: gap });
   await expect(page.locator('.edit-steps > li.step-new-slot')).toHaveCount(1);
+  // The bar takes no room: the steps under it stay where they were.
+  expect((await page.locator('.edit-steps > li.step-divider-edit').boundingBox())?.y).toBe(below.y);
   await page.mouse.up();
   await expect(page.locator('.step-new-slot')).toHaveCount(0);
   await expect(announced(page, /^EX .+ 블록을 새 카드에 담아 3번째에 추가했습니다.$/)).toHaveCount(
@@ -278,6 +280,70 @@ test('the mouse drags a palette chip into a card and between cards', async ({ pa
   await expect(page.locator('.edit-steps > li')).toHaveCount(5);
   await expect(page.locator('.edit-steps > li').nth(2)).toContainText('학생10001');
   await expect(page.locator('.edit-steps > li').nth(2)).toHaveClass(/is-editing/);
+
+  // Below the last step, anywhere in the box: a new card at the end.
+  const last = await page.locator('.edit-steps > li').last().boundingBox();
+  if (!last) throw new Error('not drawn');
+  await carry(page, chip, { x: last.x + last.width / 2, y: last.y + last.height + 80 });
+  await expect(page.locator('.edit-steps > li.step-new-slot')).toHaveCount(1);
+  await page.mouse.up();
+  await expect(announced(page, /^EX .+ 블록을 새 카드에 담아 6번째에 추가했습니다.$/)).toHaveCount(
+    1,
+  );
+  await expect(page.locator('.edit-steps > li')).toHaveCount(6);
+  await expect(page.locator('.edit-steps > li').last()).toContainText('학생10001');
+});
+
+test('a palette chip dropped in a party with no steps makes its first card', async ({
+  page,
+  context,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page, { document: SMALL_DOCUMENT });
+  await openEditor(page, publicId);
+  const empty = page.locator('.steps-scroll > .party-empty');
+  await expect(empty).toBeVisible();
+
+  await carry(
+    page,
+    palette(page).getByRole('button', { name: '학생9001' }).first(),
+    await center(empty),
+  );
+  await expect(page.locator('.party-empty.is-drop-target')).toHaveCount(1);
+  await page.mouse.up();
+
+  await expect(page.locator('.edit-steps > li')).toHaveCount(1);
+  await expect(page.locator('.edit-steps > li').first()).toContainText('학생9001');
+  await expect(announced(page, /^EX .+ 블록을 새 카드에 담아 1번째에 추가했습니다.$/)).toHaveCount(
+    1,
+  );
+});
+
+// T5 가: the open card's ↑ and ↓ move it a place, said as a drag's move, and one undo takes it back.
+test('the open card moves with 카드 위로 and 카드 아래로', async ({ page, context }) => {
+  const drafts = await open(page, context);
+  await expect(page.getByRole('button', { name: '카드 위로' })).toHaveCount(0);
+  await chooseFirstCard(page);
+  const up = page.getByRole('button', { name: '카드 위로', exact: true });
+  const down = page.getByRole('button', { name: '카드 아래로', exact: true });
+  await expect(up).toHaveAttribute('aria-disabled', 'true');
+  await expect(down).not.toHaveAttribute('aria-disabled');
+  await expect(down).toHaveAttribute('title', '카드 아래로');
+
+  await down.click();
+  await expectShown(page, ['s2:d', 's1:a,b,c', 's3:', 's4:']);
+  await expect(announced(page, 'Auto 카드를 2번째에 놓았습니다.')).toHaveCount(1);
+  await expect(down).toBeFocused();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await expectShown(page, ['s2:d', 's3:', 's4:', 's1:a,b,c']);
+  await expect(down).toBeFocused();
+  await expect(down).toHaveAttribute('aria-disabled', 'true');
+  await draftKept(page);
+
+  await page.getByRole('button', { name: '실행 취소' }).click();
+  await expectShown(page, ['s2:d', 's3:', 's1:a,b,c', 's4:']);
+  await expect.poll(() => drafts.at(-1)).toEqual(['s2:d', 's3:', 's1:a,b,c', 's4:']);
 });
 
 // Test 12: Esc leaves the document as it was, and nothing of the drag is sent.
@@ -377,5 +443,14 @@ test('a finger held on a handle or a block drags it', async ({ browser, browserN
 
   await draftKept(page);
   expect(drafts.at(-1)).toEqual(['s2:d', 's1:b,c', 's3:', 's4:a']);
+
+  // A finger held on a palette chip and let go where it was still adds its block, as a tap does.
+  const chip = palette(page).getByRole('group', { name: '기본 스킬' }).getByRole('button').first();
+  const at = await center(chip);
+  await touch('touchStart', at);
+  await expect(page.locator('.palette [data-dnd-dragging]')).toHaveCount(1);
+  await touch('touchEnd');
+  // The card the block was dropped in is the chosen one: the chip's block goes at its end.
+  await expect(page.locator('#card-s4 li.block')).toHaveCount(2);
   await context.close();
 });

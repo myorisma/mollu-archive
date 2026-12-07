@@ -536,11 +536,11 @@ export function Editor({
     autosave.setDragging(true);
   }, [autosave]);
   const finishDrag = useCallback(
-    (change: ((content: TacticContent) => TacticContent) | null) => {
+    (change: ((content: TacticContent) => TacticContent) | null, entry?: { label?: string }) => {
       dragging.current = false;
       if (change && !lockedRef.current) {
         const next = change(latestEdited.current);
-        edit(() => next);
+        edit(() => next, entry);
         autosave.changed(next);
       }
       autosave.setDragging(false);

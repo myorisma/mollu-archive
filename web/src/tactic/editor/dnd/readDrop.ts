@@ -58,12 +58,15 @@ export function byKeys(operation: { activatorEvent: Event | null }): boolean {
  * and the card went the wrong way. Moving a card past a middle never moves that middle back.
  */
 export function stepAt(list: HTMLElement, point: Point): number {
-  const others = list.querySelectorAll(
+  return stepBoxes(list).filter((box) => (box.top + box.bottom) / 2 < point.y).length;
+}
+
+/** The boxes of [list]'s steps, but for the one carried and the places drawn for a drop. */
+function stepBoxes(list: HTMLElement): DOMRect[] {
+  const items = list.querySelectorAll(
     ':scope > li:not([data-dnd-placeholder]):not([data-dnd-dragging]):not(.step-new-slot)',
   );
-  return Array.from(others, (item) => item.getBoundingClientRect()).filter(
-    (box) => (box.top + box.bottom) / 2 < point.y,
-  ).length;
+  return Array.from(items, (item) => item.getBoundingClientRect());
 }
 
 /** Where the pointer of a move is, in the window. */
@@ -110,19 +113,53 @@ export function blockAt(
 const CARD_EDGE = 12;
 
 /**
- * Where a palette block over [point] would land among the steps of [list]: in the card under it,
- * at the index blockAt gives; else (near a card's edge, between steps, on a divider or the new
- * card's empty place) alone in a new card at stepAt's index. Null off the list, or where something
- * drawn over it (the steps' header) is hit.
+ * Where a palette block over [point] in the steps box [area] would land among the steps of [list]:
+ * in the card under it, at the index blockAt gives; else (near a card's edge, between steps, on a
+ * divider, or in the box above or below the steps) alone in a new card at stepAt's index; in a
+ * party with no steps ([list] null), the first card. Null off the box, or where something drawn
+ * over it (the steps' header) is hit.
  */
-export function newBlockAt(list: HTMLElement, point: Point): NewBlockPlace | 'keep' | null {
-  const hit = list.ownerDocument.elementFromPoint?.(point.x, point.y);
-  if (!hit || !list.contains(hit)) return null;
+export function newBlockAt(
+  area: HTMLElement,
+  list: HTMLElement | null,
+  point: Point,
+): NewBlockPlace | 'keep' | null {
+  const hit = area.ownerDocument.elementFromPoint?.(point.x, point.y);
+  if (!hit || !area.contains(hit)) return null;
+  if (list === null) return { kind: 'new', at: 0 };
   const card = hit?.closest<HTMLElement>('[data-drop-card]');
-  const box = card?.getBoundingClientRect();
+  const box = card && list.contains(card) ? card.getBoundingClientRect() : undefined;
   if (box && point.y > box.top + CARD_EDGE && point.y < box.bottom - CARD_EDGE) {
     const over = blockAt(list, point);
     if (over !== null) return over === 'keep' ? over : { kind: 'card', ...over };
   }
   return { kind: 'new', at: stepAt(list, point) };
+}
+
+/**
+ * Where the bar of a new card at [at] goes, in [list]'s box: across the steps, halfway between the
+ * step before and the one after (or just past the one there is).
+ */
+export function newCardBar(
+  list: HTMLElement,
+  at: number,
+): { top: number; left: number; width: number } {
+  const boxes = stepBoxes(list);
+  const own = list.getBoundingClientRect();
+  const before = boxes[at - 1];
+  const after = boxes[at];
+  const y =
+    before && after
+      ? (before.bottom + after.top) / 2
+      : after
+        ? after.top - 4
+        : before
+          ? before.bottom + 4
+          : own.top;
+  const across = after ?? before;
+  return {
+    top: y - own.top,
+    left: (across?.left ?? own.left) - own.left,
+    width: across?.width ?? own.width,
+  };
 }
