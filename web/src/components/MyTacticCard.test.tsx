@@ -246,17 +246,16 @@ describe('MyTacticCard', () => {
     expect(item.querySelector('.mine-likes')?.textContent).toBe('좋아요 0');
   });
 
-  it('drops the score and the like count to the middle with .num, and nothing else on the card (3.4)', () => {
+  it('drops the score to the middle with .num, and nothing else on the card (3.4)', () => {
     const item = draw({ score: '39528000', likeCount: 128, partyCount: 3 });
     expect(item.querySelector('.ig-score-value > .num')?.textContent).toBe('39,528,000');
-    const count = item.querySelector('.mine-likes .num');
+    const count = item.querySelector('.mine-likes .react-count');
     expect(count?.textContent).toBe('128');
     // The hidden words stay outside the number.
     expect(count?.querySelector('.visually-hidden')).toBeNull();
     // Line 1 shares a baseline with the boss name and "파티": no .num there, nor on the Hangul.
     expect([...item.querySelectorAll('.num')].map((each) => each.textContent)).toEqual([
       '39,528,000',
-      '128',
     ]);
   });
 

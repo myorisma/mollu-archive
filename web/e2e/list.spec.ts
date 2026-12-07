@@ -403,10 +403,10 @@ test('the like count on the card shares its middle with the heart, liked or not'
   await expectTitles(page, [SECOND, FIRST]);
   await page.waitForLoadState('networkidle');
   await page.evaluate(() => document.fonts.ready);
-  // direction.md 3.4: .num drops the digits the font draws about 1px high, and the mark's line is
-  // as tall as the heart. Each card is moved first so the heart's top is on a whole pixel, so the
-  // answer does not hang on where the layout put it. Before the fix the count sat 1px high or
-  // more; the engines' rounding leaves at most .5px either way now.
+  // direction.md 3.4, 3.5: the mark's line is as tall as the heart, and with the font's metric
+  // overrides the digits meet the heart without .num. Each card is moved first so the heart's top
+  // is on a whole pixel, so the answer does not hang on where the layout put it. Before the fix
+  // the count sat 1px high or more; the engines' rounding leaves at most .5px either way now.
   const cards = page.locator('main .board-list > li.mine-item');
   for (const index of [0, 1]) {
     const likes = cards.nth(index).locator('.ig-meta .mine-likes');
@@ -415,7 +415,7 @@ test('the like count on the card shares its middle with the heart, liked or not'
       page,
       cards.nth(index),
       likes,
-      likes.locator('.num'),
+      likes.locator('.react-count'),
       heart,
     );
     expect(

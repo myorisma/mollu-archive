@@ -449,7 +449,8 @@ input {
 
 /*
  * Digits and Latin capitals set on their own (direction.md 3.4 "Vertical place of digits and Latin
- * capitals"): the score, the like counts, EMPTY, the page numbers, the table numbers.
+ * capitals"): the score, the read screen's like count, EMPTY, the page numbers, the table numbers.
+ * Not the board card's like mark: in its heart-tall line the digits meet the heart without it.
  * With the font override (3.5) Hangul is centred and digits still sit a little high, measured
  * (2026-12-08) at about 0.5px at 14px, 1px at 18px and 2px at the 30px score. A relative top
  * moves only the ink: nothing around it moves. round() keeps the move on a half pixel (0.5px at

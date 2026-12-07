@@ -90,7 +90,8 @@ export function MyTacticCard({ item }: { item: TacticCardItem }) {
               <LikeHeart />
               {/* Read as "좋아요 128", or "좋아요 128, 내가 누름"; the picture says nothing. */}
               <span className="visually-hidden">좋아요</span>{' '}
-              <span className="num">{item.likeCount}</span>
+              {/* No .num: in the heart-tall line the digits already meet the heart (3.4, 3.5). */}
+              <span className="react-count">{item.likeCount}</span>
               {item.liked && <span className="visually-hidden">, 내가 누름</span>}
             </span>
           </p>
