@@ -454,9 +454,9 @@ input {
  * With the font override (3.5) Hangul is centred and digits still sit a little high, measured
  * (2026-12-08) at about 0.5px at 14px, 1px at 18px and 2px at the 30px score. A relative top
  * moves only the ink: nothing around it moves. round() keeps the move on a half pixel (0.5px at
- * 12-16px, 1px at 18-21px, 2px at 30px); a browser without stepped round() (Chromium before 125)
- * drops the line, and the text stays where it was. No plain em fallback: it would be a duplicate
- * declaration for that short gap.
+ * 12-16px, 1px at 18-21px, 1.5px at 24px, 2px at 30px); a browser without stepped round()
+ * (Chromium before 125) drops the line, and the text stays where it was. No plain em fallback: it
+ * would be a duplicate declaration for that short gap.
  * Not on a digit or Latin word that shares a baseline with Hangul (a count with "개", the
  * card's party count and difficulty), text mixed with Hangul, inputs or the EX tag badges.
  */
@@ -10415,7 +10415,8 @@ li[data-dnd-dragging] > .drag-handle {
   align-items: center;
   justify-content: space-between;
   column-gap: var(--space-2);
-  padding: 2px 4px 2px 12px;
+  /* 1.5px, not 2px: on the 47px plate the 14px name sits on its middle in every engine (3.5). */
+  padding: 1.5px 4px 1.5px 12px;
   border-radius: var(--radius-s);
   background: var(--panel-plate);
   box-shadow: 0 1px 0 var(--panel-plate-drop);

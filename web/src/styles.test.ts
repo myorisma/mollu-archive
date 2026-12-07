@@ -803,6 +803,35 @@ describe('the vertical place of digits and Latin capitals (direction.md 3.4)', (
   });
 });
 
+// direction.md 3.5: with the font's metric overrides the old per-place nudges are gone, and the
+// values measured again in PR 130 stay put. A nudge coming back would set the text off again.
+describe('text centring without nudges (direction.md 3.5)', () => {
+  it('keeps the party tab and the 복각 strip on equal block padding', () => {
+    expect(onlyRule('.party-tab').get('padding')).toBe('0 1.375rem 0 0.875rem');
+    // Forced colors only: the chosen tab's 2px line takes the place of this padding.
+    expect(onlyRule('.party-tab', ['@media (forced-colors: active)']).get('padding-bottom')).toBe(
+      '2px',
+    );
+    expect(onlyRule('.portrait-badge').get('padding')).toBe('1.5px 0');
+    // 1.5px, not 2px: the 14px account name sat 1px low in Chromium on a 48px plate.
+    expect(onlyRule('.frame-account').get('padding')).toBe('1.5px 4px 1.5px 12px');
+  });
+
+  it('gives the 24px editor title its 2px at the bottom (rule 4)', () => {
+    expect(onlyRule('.editor-title-input').get('padding')).toBe('0 0.75rem 2px');
+  });
+
+  it('keeps the sky ticks as tall as the text beside them', () => {
+    const tick = (rule: Map<string, string>) => [rule.get('top'), rule.get('bottom')];
+    expect(tick(onlyRule('.pc::before'))).toEqual(['0.34rem', '0.35rem']);
+    expect(tick(onlyRule('.pc::before', ['@media (width < 40rem)']))).toEqual([
+      '0.25rem',
+      '0.36rem',
+    ]);
+    expect(tick(onlyRule('.read-content::before'))).toEqual(['0.13rem', '0.25rem']);
+  });
+});
+
 describe('the like heart and its count (direction.md 3.4, 5.9, 5.10)', () => {
   it('give the count a line as tall as the 16px heart, so their middles meet', () => {
     const heart = onlyRule('.like-heart');
