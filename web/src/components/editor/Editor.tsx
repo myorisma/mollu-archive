@@ -255,7 +255,12 @@ export function Editor({
       },
       // While locked only a discard writes: it reads the tactic again instead of the panel.
       onConflict: (by) => {
-        if (!lockedRef.current) setResult({ kind: 'conflict', by });
+        if (lockedRef.current) return;
+        setResult({ kind: 'conflict', by });
+        // The continuing notice goes while the panel speaks: a focus inside it would fall to the
+        // page, so it goes to the panel's "다시 불러오기". Elsewhere the focus stays.
+        const at = document.activeElement;
+        if (at && noticeRef.current?.contains(at)) setFocusKey(CONFLICT_RELOAD);
       },
       onSessionEnded: setSessionEnded,
     });

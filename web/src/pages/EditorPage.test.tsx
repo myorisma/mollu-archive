@@ -1515,6 +1515,16 @@ describe('EditorPage with the automatic draft', () => {
         row.draftSavedAt = null;
       },
     ],
+    [
+      // Only updatedAt tells this save: the content saved is the one this tab knows.
+      'saved the same content',
+      SAVED_ELSEWHERE,
+      (row: ReturnType<typeof tacticStore>['row']) => {
+        row.draft = null;
+        row.draftSavedAt = null;
+        row.updatedAt = '2026-11-29T06:00:00Z';
+      },
+    ],
   ])(
     'says another tab %s while this one continues the draft, and hides the notice',
     async (_, texts, write) => {
@@ -1538,6 +1548,27 @@ describe('EditorPage with the automatic draft', () => {
       expect(noticeText()).toMatch(/^임시저장본\(11월 28일 14:05\)을 이어서 편집하고 있습니다\./);
     },
   );
+
+  // "저장된 내용 보기" is gone after the first edit, and only an edit sends a draft: 버리기 is the
+  // control of the notice that can hold the focus when the draft meets the conflict.
+  it('moves a focus on the hidden notice to the conflict panel, not to the page', async () => {
+    const store = serveStore(DRAFTED);
+    await openEditor();
+    holdClock();
+    await press('이어서 편집');
+    store.row.revision += 1;
+    store.row.draft = draftOf({ ...editResponse(EXAMPLE).tactic, title: '다른 탭 초안' });
+    typeTitle('초안 고침');
+    const discard = screen.getByRole('button', { name: '버리기' });
+    discard.focus();
+    expect(notice()?.contains(document.activeElement)).toBe(true);
+    await wait(2_000);
+
+    expect(notice()).toBeNull();
+    const panel = document.querySelector('.conflict-panel');
+    expect(panel?.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement?.textContent).toBe('다시 불러오기');
+  });
 
   it('says a pressed save met only another tab’s draft, and so do the reload dialog and line', async () => {
     const store = serveStore();
