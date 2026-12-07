@@ -1,7 +1,7 @@
 import type { Member, Party } from '../../api';
 import { startHpText } from '../../tactic/format';
 import type { TacticNames } from '../../tactic/names';
-import { hasSpec } from '../../tactic/spec';
+import { hasSpec, shownSpec } from '../../tactic/spec';
 import { RoleName } from '../GameIcons';
 import { FormationCard, FormMark, SkillRowRead } from './FormationCard';
 import { SpecDetails } from './SpecDetails';
@@ -65,7 +65,7 @@ export function PartyLineup({
                       <li key={member.slot}>
                         <FormationCard
                           student={student}
-                          spec={member.spec}
+                          spec={shownSpec(member, student.hasUniqueItem)}
                           assist={member.assist}
                           pick={at >= 0 ? at : null}
                           form={
@@ -85,7 +85,9 @@ export function PartyLineup({
         </>
       )}
       {hpText && <p className="start-hp">시작 체력 {hpText}</p>}
-      {party.members.some((member) => hasSpec(member.spec)) && (
+      {party.members.some((member) =>
+        hasSpec(shownSpec(member, names.student(member.studentId).hasUniqueItem)),
+      ) && (
         <SpecDetails members={inSlots(party.members, [...STRIKERS, ...SPECIALS])} names={names} />
       )}
     </div>

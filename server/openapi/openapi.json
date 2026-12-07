@@ -4357,6 +4357,9 @@
             "type" : [ "integer", "null" ],
             "format" : "int32"
           },
+          "hasUniqueItem" : {
+            "type" : "boolean"
+          },
           "id" : {
             "type" : "integer",
             "format" : "int32"
@@ -4372,7 +4375,7 @@
             "enum" : [ "dealer", "tanker", "healer", "supporter", "vehicle", null ]
           }
         },
-        "required" : [ "attackType", "id", "name" ]
+        "required" : [ "attackType", "hasUniqueItem", "id", "name" ]
       },
       "Target" : {
         "discriminator" : {

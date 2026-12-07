@@ -213,9 +213,9 @@ class TacticApiTest : TacticDbTest() {
         assertEquals(
             json.readTree(
                 """[{"id":10001,"name":"학생10001","tacticRole":"dealer","imageUrl":null,"formNo":null,""" +
-                    """"attackType":"explosion"},""" +
+                    """"attackType":"explosion","hasUniqueItem":true},""" +
                     """{"id":20001,"name":"학생20001","tacticRole":"supporter","imageUrl":null,"formNo":null,""" +
-                    """"attackType":"explosion"}]""",
+                    """"attackType":"explosion","hasUniqueItem":false}]""",
             ),
             read["students"],
         )

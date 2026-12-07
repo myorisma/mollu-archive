@@ -2,9 +2,8 @@ import { useId, useMemo, useState } from 'react';
 import type { Member, MemberSpec, Slot } from '../../api';
 import { SLOTS, setPerfect, setSpec, setSpecValues } from '../../tactic/editor/edit';
 import { SPEC_RANGES } from '../../tactic/editor/specRules';
-import { partyName } from '../../tactic/format';
 import { TACTIC_LIMITS } from '../../tactic/limits';
-import { EQUIPMENT_PATHS, readSpec, type SpecPath } from '../../tactic/spec';
+import { EQUIPMENT_PATHS, readSpec, type SpecPath, shownSpec } from '../../tactic/spec';
 import { NumText } from '../NumText';
 import { StudentFace, useFace } from '../StudentFace';
 import { StudentName } from '../StudentName';
@@ -121,9 +120,9 @@ function ordered(members: readonly Member[]): Member[] {
  *
  * The title row has "접기" / "펼치기": open at first, folded only the title row stays, and each
  * party keeps its own while the editor is open (the editor holds it, so "고칠 곳" can open it).
- * Each row has the "퍼펙트 적용" switch right after the student: on writes the 퍼펙트 values, marks
- * the member `perfect` (spec 6.3) and keeps those cells shut; an accidental ON is taken back by the
- * document's 실행 취소 (direction.md 29.4, 29.8). Off keeps the values and opens the cells. The
+ * Each row has the "퍼펙트 적용" switch right after the student: on marks the member `perfect`
+ * (spec 6.3) and shows those cells shut at the 퍼펙트 values, over the stored ones it never writes;
+ * off shows the stored values again and opens the cells (direction.md 29.4, 29.8). The
  * lines that explain the table sit together above it, and nothing is said under it after an
  * action (29.4). The student and the switch stay at the left while the table scrolls sideways.
  */
@@ -139,14 +138,12 @@ export function GrowthTable({ index }: { index: number }) {
   );
 
   if (party === undefined || party.members.length === 0) return null;
-  const name = partyName(party, index);
   const folded = specFolded(index);
   // A student the editor does not know is taken to have a unique item: the server judges it.
   const hasItem = (studentId: number) => items.get(studentId) ?? true;
 
   function switchPerfect(member: Member, on: boolean) {
-    const item = hasItem(member.studentId);
-    edit((now) => setPerfect(now, index, member.slot, on, item));
+    edit((now) => setPerfect(now, index, member.slot, on));
   }
 
   const reasons = {
@@ -159,7 +156,7 @@ export function GrowthTable({ index }: { index: number }) {
   return (
     <div className={folded ? 'growth is-folded' : 'growth'}>
       <div className="growth-title" inert={locked || undefined}>
-        <h3 id={headId}>{name} 학생 상세 스펙</h3>
+        <h3 id={headId}>학생 상세 스펙</h3>
         <button
           type="button"
           className="growth-fold"
@@ -305,7 +302,8 @@ function GrowthRow({
   const ids = useId();
   // The texts typed that are not the value held: an emptied cell or one that is no number.
   const [drafts, setDrafts] = useState<Partial<Record<SpecPath, string>>>({});
-  const { slot, spec } = member;
+  const { slot } = member;
+  const spec = shownSpec(member, hasItem);
   const perfect = member.perfect === true;
   const locked = (path: SpecPath) =>
     perfect && LOCKED.includes(path) && (path !== 'uniqueItemTier' || hasItem);

@@ -21,15 +21,26 @@ export function readFixture(name: 'read-two-parties' | 'read-long-text'): Tactic
 /** The example document of spec 6.3 as the type the views take. */
 export const EXAMPLE: TacticDocument = EXAMPLE_DOCUMENT as unknown as TacticDocument;
 
-/** Made-up students for the ids the fixtures use; 10001 has an image, the others none. */
+/**
+ * Made-up students for the ids the fixtures use; 10001 has an image and a unique item, the others
+ * neither.
+ */
 export const STUDENTS: TacticStudent[] = [
-  { id: 9001, name: '시험학생구', tacticRole: 'dealer', imageUrl: null, attackType: 'explosion' },
+  {
+    id: 9001,
+    name: '시험학생구',
+    tacticRole: 'dealer',
+    imageUrl: null,
+    attackType: 'explosion',
+    hasUniqueItem: false,
+  },
   {
     id: 10001,
     name: '시험학생일',
     tacticRole: 'dealer',
     imageUrl: '/images/students/10001.webp',
     attackType: 'explosion',
+    hasUniqueItem: true,
   },
   {
     id: 10002,
@@ -37,6 +48,7 @@ export const STUDENTS: TacticStudent[] = [
     tacticRole: 'tanker',
     imageUrl: null,
     attackType: 'pierce',
+    hasUniqueItem: false,
   },
   {
     id: 10003,
@@ -44,6 +56,7 @@ export const STUDENTS: TacticStudent[] = [
     tacticRole: 'dealer',
     imageUrl: null,
     attackType: 'pierce',
+    hasUniqueItem: false,
   },
   {
     id: 20001,
@@ -51,8 +64,16 @@ export const STUDENTS: TacticStudent[] = [
     tacticRole: 'supporter',
     imageUrl: null,
     attackType: 'mystic',
+    hasUniqueItem: false,
   },
-  { id: 20002, name: '시험학생삼', tacticRole: 'healer', imageUrl: null, attackType: 'sonic' },
+  {
+    id: 20002,
+    name: '시험학생삼',
+    tacticRole: 'healer',
+    imageUrl: null,
+    attackType: 'sonic',
+    hasUniqueItem: false,
+  },
 ];
 
 /** Gimmick 31 is common and on; 32 the boss's, done by the player, and switched off. */

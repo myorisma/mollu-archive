@@ -5,7 +5,7 @@ import { fieldPlace, ruleErrors, serverErrors, stillRefused } from './editor/fie
 import { pathToField } from './editor/reasons';
 import { specBreaks, uniqueItemBreaks } from './editor/specRules';
 import { TACTIC_LIMITS } from './limits';
-import { hasSpec, perfectSpec, SPEC_PATHS, specRow, specSummary } from './spec';
+import { hasSpec, perfectSpec, SPEC_PATHS, shownSpec, specRow, specSummary } from './spec';
 
 // Plan step 9, sections 4.5 and 4.6: how a spec is written on the screens and checked.
 
@@ -125,6 +125,13 @@ describe('퍼펙트', () => {
     expect(perfectSpec(null, false)).not.toHaveProperty('uniqueItemTier');
     expect(perfectSpec({ uniqueItemTier: 1 }, false).uniqueItemTier).toBe(1);
     expect(perfectSpec(undefined, true).uniqueItemTier).toBe(2);
+  });
+
+  it('is shown over the stored spec only while the member is marked', () => {
+    const spec: MemberSpec = { level: 10, bondRank: 20 };
+    expect(shownSpec({ spec }, true)).toBe(spec);
+    expect(shownSpec({ spec, perfect: true }, true)).toEqual(perfectSpec(spec, true));
+    expect(spec).toEqual({ level: 10, bondRank: 20 });
   });
 });
 

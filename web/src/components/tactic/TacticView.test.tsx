@@ -386,6 +386,23 @@ describe('the members’ specs', () => {
     expect(rows[1].querySelector('.tag')).toBeNull();
   });
 
+  it('shows the 퍼펙트 values of a member with 퍼펙트 적용 over its stored spec (S4)', () => {
+    const document = structuredClone(EXAMPLE);
+    document.parties[0].members[0].perfect = true;
+    // 10001 has a unique item; 20001 has none, so 퍼펙트 gives it no tier.
+    document.parties[0].members[1] = { ...document.parties[0].members[1], spec: {}, perfect: true };
+    const { container } = render(<View document={document} />);
+
+    const rows = [...container.querySelectorAll('.spec-details tbody tr')].map((row) =>
+      [...row.querySelectorAll('td')].map((cell) => cell.textContent),
+    );
+    const top = ['90', '5성', '4성 Lv60', '5/10/10/10', 'T10 T10 T10'];
+    expect(rows[0]).toEqual([...top, '2단계', '—없음', '—없음']);
+    expect(rows[1]).toEqual([...top, '—없음', '—없음', '—없음']);
+    // The cards take the 퍼펙트 star too: the weapon's 4.
+    expect(container.querySelectorAll('.fcard-stars')).toHaveLength(2);
+  });
+
   it('draws neither for a party with nothing written', () => {
     const document = structuredClone(EXAMPLE);
     document.parties[0].members[0].spec = { skills: {} };

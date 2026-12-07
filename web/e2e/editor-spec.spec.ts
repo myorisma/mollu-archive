@@ -21,7 +21,7 @@ test.afterAll(async () => {
   await resetAccounts();
 });
 
-const table = (page: Page) => page.getByRole('group', { name: '파티1 학생 상세 스펙' });
+const table = (page: Page) => page.getByRole('group', { name: '학생 상세 스펙' });
 const perfect = (page: Page, who: string) =>
   table(page).getByRole('switch', { name: `${who} 퍼펙트 적용` });
 const cell = (page: Page, name: string) => table(page).getByRole('textbox', { name });
@@ -300,7 +300,7 @@ test('on a phone the star cell is a chip that opens the same stars in a popover'
   // A press outside closes it; pressed again, the lit last star empties.
   await chip.click();
   await expect(pop).toBeVisible();
-  await page.getByRole('heading', { name: '파티1 학생 상세 스펙' }).click();
+  await page.getByRole('heading', { name: '학생 상세 스펙' }).click();
   await expect(pop).toHaveCount(0);
   await chip.click();
   await radio('전무 1').click();
@@ -499,7 +499,7 @@ for (const theme of ['light', 'dark'] as const) {
 
       // Folded, only the title row stays; open again. The button keeps its place in the table's
       // box (measured from the box, as the page may scroll when it gets shorter).
-      const heading = growth.getByRole('heading', { name: '파티1 학생 상세 스펙' });
+      const heading = growth.getByRole('heading', { name: '학생 상세 스펙' });
       const foldButton = growth.locator('.growth-fold');
       const fromBox = async () => {
         const [box, button] = [await growth.boundingBox(), await foldButton.boundingBox()];

@@ -25,6 +25,8 @@ describe('TacticNames', () => {
       imageUrl: '/images/a.webp',
       attackType: 'pierce',
       tacticRole: 'dealer',
+      // Not given: taken as having one, as the editor does.
+      hasUniqueItem: true,
     });
     expect(names.gimmick(32)).toEqual({
       id: 32,

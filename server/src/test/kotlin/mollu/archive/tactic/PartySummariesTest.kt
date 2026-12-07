@@ -112,6 +112,14 @@ class PartySummariesTest {
         assertEquals(null, PartySummaries.gradeOf(null))
     }
 
+    /** Spec 6.3 `perfect`: the mark gives the top grade, whatever the stored spec under it says. */
+    @Test
+    fun `a member with 퍼펙트 적용 has the top grade over its stored spec`() {
+        val member = member(Slot.STRIKER1, STRIKER_10001, spec = TacticSamples.spec(star = 3), perfect = true)
+        val summary = PartySummaries.from(document(listOf(party(members = listOf(member))))).single()
+        assertEquals(9, summary.members.single().grade)
+    }
+
     /** Spec 6.3 "사본 블록": a copy's student is not a member, so the summary leaves it out. */
     @Test
     fun `a copy block's student is not counted`() {

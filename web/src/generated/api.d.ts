@@ -1409,6 +1409,7 @@ export interface components {
             attackType: "explosion" | "pierce" | "mystic" | "sonic";
             /** Format: int32 */
             formNo?: number | null;
+            hasUniqueItem: boolean;
             /** Format: int32 */
             id: number;
             imageUrl?: string | null;

@@ -15,6 +15,7 @@ import type { EditorField } from '../../tactic/editor/reasons';
 import { defaultPartyName } from '../../tactic/format';
 import { TACTIC_LIMITS } from '../../tactic/limits';
 import { objectOf, towards } from '../../tactic/particles';
+import { shownSpec } from '../../tactic/spec';
 import { useGameButton } from '../GameButton';
 import { RoleName, UndoIcon } from '../GameIcons';
 import { FormationCard, FormPlate, pickText } from '../tactic/FormationCard';
@@ -324,7 +325,7 @@ export function PartySetup({
       <>
         <FormationCard
           student={student}
-          spec={member.spec}
+          spec={shownSpec(member, student.hasUniqueItem)}
           assist={member.assist}
           pick={at >= 0 ? at : null}
           form={form}
@@ -590,7 +591,7 @@ function StartHpField({ index, party }: { index: number; party: Party }) {
             inputMode="decimal"
             value={barsText}
             aria-invalid={readStartHp(barsText) === undefined || hpErrors.length > 0 || undefined}
-            aria-describedby={hintId}
+            aria-describedby={wrong ? hintId : undefined}
             onChange={(event) => {
               setBarsText(event.target.value);
               store(event.target.value, manText);
@@ -604,7 +605,7 @@ function StartHpField({ index, party }: { index: number; party: Party }) {
             inputMode="decimal"
             value={manText}
             aria-invalid={readStartHp(manText) === undefined || hpErrors.length > 0 || undefined}
-            aria-describedby={hintId}
+            aria-describedby={wrong ? hintId : undefined}
             onChange={(event) => {
               setManText(event.target.value);
               store(barsText, event.target.value);
@@ -612,11 +613,11 @@ function StartHpField({ index, party }: { index: number; party: Party }) {
           />
           <label htmlFor={manId}>만</label>
         </span>
-        <p id={hintId} className={wrong ? 'hint error' : 'hint'}>
-          {wrong
-            ? '0 이상의 숫자를 입력해 주세요. 소수점 아래는 세 자리까지입니다.'
-            : '줄과 만을 둘 다 입력합니다. 나중에 보스와 난이도로 채워집니다.'}
-        </p>
+        {wrong && (
+          <p id={hintId} className="hint error">
+            0 이상의 숫자를 입력해 주세요. 소수점 아래는 세 자리까지입니다.
+          </p>
+        )}
         <FieldErrors texts={hpErrors} />
       </fieldset>
     </div>
