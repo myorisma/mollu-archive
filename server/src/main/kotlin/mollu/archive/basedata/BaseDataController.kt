@@ -112,6 +112,7 @@ class BaseDataController(
         val lobbyBackgrounds =
             dsl
                 .selectFrom(BOSS_LOBBY_BACKGROUNDS)
+                .orderBy(BOSS_LOBBY_BACKGROUNDS.BOSS_KEY, BOSS_LOBBY_BACKGROUNDS.TERRAIN)
                 .fetch()
                 .mapNotNull { r ->
                     shown(r.storageKey, r.takenDown!!, AssetPrefixes.BOSS_LOBBY_BG)?.let {

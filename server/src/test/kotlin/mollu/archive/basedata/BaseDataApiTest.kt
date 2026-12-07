@@ -315,6 +315,14 @@ class BaseDataApiTest : BaseDataDbTest() {
         assertEquals(listOf(50, 50, 1.0), face(bravo.get("insaneFace")))
         assertEquals(0, bravo.get("lobbyBackgrounds").size())
 
+        // A flag on bosses/lobby-bg/ hides the lobby backgrounds alone.
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) values ('assets_taken_down', 'bosses/lobby-bg/', 'test', now())",
+        )
+        val noLobby = bosses().getValue("alpha")
+        assertEquals(0, noLobby.get("lobbyBackgrounds").size())
+        assertTrue(noLobby.get("insaneUrl").isString, "the Insane illustration stays")
+
         // A takedown flag on bosses/ covers every boss picture.
         dsl.execute(
             "insert into operation_flags (flag, scope, note, set_at) values ('assets_taken_down', 'bosses/', 'test', now())",
