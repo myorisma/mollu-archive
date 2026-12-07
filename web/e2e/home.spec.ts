@@ -21,7 +21,7 @@ test('the screen comes up with the home and the notices', async ({ page }) => {
   await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveCount(0);
 
   // The real 401 of GET /api/v1/me makes the account place offer the login popup (5.1a).
-  const login = page.locator('nav.sidebar').getByRole('button', { name: '로그인' });
+  const login = page.locator('.frame-side').getByRole('button', { name: '로그인' });
   await expect(login).toHaveAttribute('aria-haspopup', 'dialog');
   await login.click();
   await expect(page.getByRole('dialog', { name: '로그인' })).toBeVisible();

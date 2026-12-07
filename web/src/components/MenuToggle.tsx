@@ -2,24 +2,19 @@ import type { Ref } from 'react';
 
 type Props = {
   ref?: Ref<HTMLButtonElement>;
-  /** The id of the menu it folds. */
+  /** The id of the drawer it opens. */
   controls: string;
   expanded: boolean;
   onToggle: () => void;
-  /**
-   * The new frame's top bar (31.3): the button opens a modal drawer with its own ×, so it keeps
-   * its three lines while the drawer is open and only aria-expanded tells the state.
-   */
-  opensDrawer?: boolean;
 };
 
 /**
- * The narrow header's "메뉴" (docs/design/direction.md 5.1 "폰 헤더", 5.1a): shown below 64rem
- * only, it folds the menu (the sidebar's items and the account's) open under the header's first
- * line and closed again. The name is hidden text, so the picture says nothing: three lines closed,
- * an x open, on --mist. The same button for a visitor and while the account is still loading.
+ * The top bar's "메뉴" (docs/design/direction.md 31.3): shown below 64rem only, it opens the
+ * drawer. The name is hidden text, so the picture says nothing: three lines, also while the drawer
+ * is open (then the drawer's own × is the one to close it, and aria-expanded tells the state). The
+ * same button for a visitor and while the account is still loading.
  */
-export function MenuToggle({ ref, controls, expanded, onToggle, opensDrawer = false }: Props) {
+export function MenuToggle({ ref, controls, expanded, onToggle }: Props) {
   return (
     <button
       ref={ref}
@@ -38,7 +33,7 @@ export function MenuToggle({ ref, controls, expanded, onToggle, opensDrawer = fa
         focusable="false"
       >
         <path
-          d={expanded && !opensDrawer ? 'M3 3l10 10M13 3L3 13' : 'M2 3.5h12M2 8h12M2 12.5h12'}
+          d="M2 3.5h12M2 8h12M2 12.5h12"
           fill="none"
           stroke="currentColor"
           strokeWidth="1.5"

@@ -826,14 +826,16 @@ describe('EditorPage', () => {
     expect(router.state.location.pathname).toBe('/');
   });
 
-  it('gives the focus back to the menu button after 계속 편집 on an item of the narrow menu', async () => {
+  it('gives the focus back to the menu button after 계속 편집 on an item of the drawer', async () => {
     serveExample();
     const router = await openEditor();
     typeTitle('새 제목');
     const header = screen.getByRole('banner');
     const toggle = within(header).getByRole('button', { name: '메뉴' });
     fireEvent.click(toggle);
-    const item = within(header).getByRole('link', { name: '내 택틱' });
+    const item = within(screen.getByRole('dialog', { name: '메뉴' })).getByRole('link', {
+      name: '내 택틱',
+    });
     item.focus();
 
     await act(async () => {
@@ -849,11 +851,14 @@ describe('EditorPage', () => {
   });
 
   it.each([
-    ['the sidebar', () => document.querySelector('nav.sidebar') as HTMLElement],
-    ['the narrow menu', () => within(screen.getByRole('banner')).getByRole('navigation')],
-  ])('asks before 로그아웃 of %s leaves edits not saved', async (_, place) => {
+    ['the sidebar', false, () => document.querySelector('.frame-side') as HTMLElement],
+    ['the drawer', true, () => document.querySelector('.frame-drawer-dialog') as HTMLElement],
+  ])('asks before 로그아웃 of %s leaves edits not saved', async (_, drawer, place) => {
     const { sent } = serveExample({ 'POST /logout': () => new Response(null, { status: 204 }) });
     const router = await openEditor();
+    if (drawer) {
+      fireEvent.click(within(screen.getByRole('banner')).getByRole('button', { name: '메뉴' }));
+    }
     const logout = () => within(place()).getByRole('button', { name: '로그아웃' });
     const logouts = () => sent.filter((request) => request.url === '/logout');
     typeTitle('새 제목');
@@ -867,7 +872,7 @@ describe('EditorPage', () => {
     expect(within(dialog).getByText(/저장하지 않은 편집 내용이 있습니다./)).toBeTruthy();
     fireEvent.click(within(dialog).getByRole('button', { name: '계속 편집' }));
     await act(() => settle());
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('dialog', { name: '편집기에서 나갈까요?' })).toBeNull();
     expect(logouts()).toEqual([]);
     expect((screen.getByRole('textbox', { name: '택틱 제목' }) as HTMLInputElement).value).toBe(
       '새 제목',
@@ -884,14 +889,14 @@ describe('EditorPage', () => {
       await settle();
     });
     expect(logouts()).toHaveLength(1);
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('dialog', { name: '편집기에서 나갈까요?' })).toBeNull();
     expect(router.state.location.pathname).toBe('/');
   });
 
   it('logs out at once from the editor with nothing to lose', async () => {
     const { sent } = serveExample({ 'POST /logout': () => new Response(null, { status: 204 }) });
     const router = await openEditor();
-    const sidebar = document.querySelector('nav.sidebar') as HTMLElement;
+    const sidebar = document.querySelector('.frame-side') as HTMLElement;
 
     await act(async () => {
       fireEvent.click(within(sidebar).getByRole('button', { name: '로그아웃' }));

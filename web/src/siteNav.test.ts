@@ -6,7 +6,6 @@ import {
   reaches,
   SITE_NAV,
   type SiteNavGroup,
-  siteNavFor,
 } from './siteNav';
 
 const shape = (groups: readonly SiteNavGroup[]) =>
@@ -17,7 +16,7 @@ const TOP = [
   [
     '홈 /',
     '미래시 /future',
-    '총력전·대결전 /raids',
+    '시즌·보스 정보 /raids',
     '택틱 /tactics',
     '학생부 /students',
     '메인 스토리 /stories/main',
@@ -47,21 +46,9 @@ const ADMIN = [
   ],
 ] as const;
 
-describe('siteNavFor', () => {
-  it('gives a member the eight top items, then 나의 집무실 (5.1a, 2026-12-04)', () => {
-    expect(shape(siteNavFor('member'))).toEqual([TOP, OFFICE]);
-  });
-
-  it('gives an admin 관리 after 나의 집무실', () => {
-    expect(shape(siteNavFor('admin'))).toEqual([TOP, OFFICE, ADMIN]);
-  });
-
-  it('keeps 나의 집무실 for a guest without its items: the login place goes there', () => {
-    expect(shape(siteNavFor('guest'))).toEqual([TOP, ['나의 집무실', []]]);
-  });
-
-  it('draws only the top items while the account loads, so no 로그인 flashes', () => {
-    expect(shape(siteNavFor('loading'))).toEqual([TOP]);
+describe('SITE_NAV', () => {
+  it('has the eight top items, then 나의 집무실 and 관리', () => {
+    expect(shape(SITE_NAV)).toEqual([TOP, OFFICE, ADMIN]);
   });
 
   it('has no write item and no bookmarks item (5.9)', () => {
@@ -70,7 +57,7 @@ describe('siteNavFor', () => {
     expect(hrefs).not.toContain('/bookmarks');
   });
 
-  it('gives each top-level item a picture for the rail, and each named group one', () => {
+  it('gives each top-level item a picture, and each named group one', () => {
     for (const group of SITE_NAV) {
       if (group.label === undefined) {
         for (const item of group.items) expect(item.icon).toBeTruthy();

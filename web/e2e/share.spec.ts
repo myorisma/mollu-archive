@@ -82,7 +82,7 @@ async function openTactic(page: Page, publicId: string): Promise<void> {
 
 /** Logs out from the sidebar's account place (direction.md 5.1a). */
 async function logOut(page: Page): Promise<void> {
-  const sidebar = page.locator('nav.sidebar');
+  const sidebar = page.locator('.frame-side');
   await sidebar.getByRole('button', { name: '로그아웃' }).click();
   await expect(sidebar.getByRole('button', { name: '로그인' })).toBeVisible();
 }
@@ -212,7 +212,7 @@ test('a member likes, finds it in the liked filter, opens the popup and forks a 
   await expect(
     popup.locator('.read-strip').getByRole('button', { name: '참고 영상' }),
   ).toBeVisible();
-  await expect(popup.locator('.site-header')).toHaveCount(0);
+  await expect(popup.locator('.site-frame')).toHaveCount(0);
   await expect(popup.getByRole('contentinfo').getByText(/비공식 팬 사이트입니다/)).toBeVisible();
   await expectFits(popup, 480, 'the popup window');
   await shot(popup, 'popup-480');

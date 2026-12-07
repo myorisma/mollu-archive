@@ -168,7 +168,7 @@ test('unlinking Google and linking it again goes through the provider and back t
   await expect(link).toBeFocused();
   expect(await providersOf(memberId)).toEqual(['discord']);
   // Unlinking the login of this session does not end it.
-  await expect(page.locator('nav.sidebar').getByText(`${NAME} 선생님`)).toBeVisible();
+  await expect(page.locator('.frame-side').getByText(`${NAME} 선생님`)).toBeVisible();
 
   // Link it again: POST, the fake provider, and back with ?link=done, which leaves the address.
   await nextSubject(SUBJECT);
@@ -182,7 +182,7 @@ test('unlinking Google and linking it again goes through the provider and back t
   await expect(line).toBeFocused();
   await expect(page).toHaveURL('/me');
   await expect(row(page, 'Google')).toContainText('연결됨');
-  await expect(page.locator('nav.sidebar').getByText(`${NAME} 선생님`)).toBeVisible();
+  await expect(page.locator('.frame-side').getByText(`${NAME} 선생님`)).toBeVisible();
   expect(await providersOf(memberId)).toEqual(['discord', 'google']);
 });
 
@@ -204,7 +204,7 @@ test('a Google account of another member is refused, and the member stays who th
     '이 Google 계정은 이미 다른 회원과 연결되어 있어 연결할 수 없습니다. 계정은 합칠 수 없습니다.',
   );
   await expect(page).toHaveURL('/me');
-  await expect(page.locator('nav.sidebar').getByText(`${NAME} 선생님`)).toBeVisible();
+  await expect(page.locator('.frame-side').getByText(`${NAME} 선생님`)).toBeVisible();
   expect(await providersOf(memberId)).toEqual(['discord']);
 });
 
@@ -226,7 +226,7 @@ test('leaving deletes the account and lands home with "탈퇴했습니다." once
   await expect(page).toHaveURL('/');
   await expect(page.getByRole('main').getByRole('status')).toHaveText('탈퇴했습니다.');
   await expect(page.getByText('로그인하면 볼 수 있는 페이지예요')).toHaveCount(0);
-  await expect(page.locator('nav.sidebar').getByRole('button', { name: '로그인' })).toBeVisible();
+  await expect(page.locator('.frame-side').getByRole('button', { name: '로그인' })).toBeVisible();
   await shot(page, testInfo, 'home-withdrawn');
   expect(await providersOf(memberId)).toEqual([]);
   expect(

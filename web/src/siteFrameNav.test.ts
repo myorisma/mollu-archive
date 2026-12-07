@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   FRAME_NAV,
   type FrameNavGroup,
-  frameItemLabel,
   frameNavFor,
   NAV_TILES,
   navRootProps,
@@ -66,15 +65,6 @@ describe('FRAME_NAV', () => {
         expect(group.icon, group.label).toBeTruthy();
       }
     }
-  });
-});
-
-describe('frameItemLabel', () => {
-  it('names /raids "시즌·보스 정보" and leaves the others', () => {
-    const all = SITE_NAV.flatMap((group) => group.items);
-    expect(all.map(frameItemLabel)).toEqual(
-      all.map((item) => (item.href === '/raids' ? '시즌·보스 정보' : item.label)),
-    );
   });
 });
 

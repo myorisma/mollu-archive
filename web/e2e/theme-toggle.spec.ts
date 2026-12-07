@@ -49,10 +49,10 @@ async function expectDrawn(page: Page, theme: Theme): Promise<void> {
   );
 }
 
-/** The button as it is named while the page is drawn in [theme]. */
+/** The button as it is named while the page is drawn in [theme]: the sidebar foot's (31.1). */
 function toggleOf(page: Page, theme: Theme) {
   const name = theme === 'light' ? '다크 모드' : '라이트 모드';
-  return page.getByRole('banner').getByRole('button', { name });
+  return page.locator('.frame-side .frame-foot').getByRole('button', { name });
 }
 
 async function stored(page: Page): Promise<string | null> {
@@ -128,8 +128,8 @@ test('a stored dark is applied by the head script, before the app runs', async (
   });
   await page.reload();
 
-  // No app: the header and the button are not there.
-  await expect(page.getByRole('banner')).toHaveCount(0);
+  // No app: the frame and the button are not there.
+  await expect(page.locator('.site-frame')).toHaveCount(0);
   expect(
     await page.evaluate(() => (window as unknown as { themeAtParse: unknown }).themeAtParse),
   ).toBe('dark');

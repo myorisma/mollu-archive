@@ -208,10 +208,10 @@ test('a dark OS setting leaves the site light', async ({ page }, testInfo) => {
 });
 
 /**
- * A point left of the text column. Desktop Chrome and a context made with no viewport (Playwright's
- * default) are both 1280 wide.
+ * A point right of the text column, away from the sidebar. Desktop Chrome and a context made with
+ * no viewport (Playwright's default) are both 1280 wide.
  */
-const BACKGROUND_POINT = { x: 8, y: 360 };
+const BACKGROUND_POINT = { x: 1276, y: 360 };
 
 /**
  * The color the browser painted at [point], as "r,g,b", from a screenshot of that one pixel.
@@ -332,35 +332,32 @@ const SKY_LINE = 'rgb(91, 187, 255)';
 /** The theme button is named by the mode a press brings (direction.md 5.1). */
 const THEME_BUTTON: Record<Theme, string> = { light: '다크 모드', dark: '라이트 모드' };
 
-// The band is paper with a sky line under it (direction.md 5.1). Its links are band ink with no
-// underline, not --link, and its focus ring is --focus-on-band: the same as --focus while the band
-// is paper, but its own token.
-test('the header band takes the band colors, and the focus ring its own', async ({
+// The top bar below 64rem is the band (31.3): paper with a sky line under it (direction.md 5.1).
+// Its menu button is band ink, and the focus ring of its two stops is --focus-on-band: the same as
+// --focus while the band is paper, but its own token. From 64rem the sidebar is on the paper, so
+// its items ring in --focus.
+test('the top bar takes the band colors, and the focus ring its own', async ({
   page,
 }, testInfo) => {
   const colors = FRAME_COLORS[themeOf(testInfo)];
+  await page.setViewportSize({ width: 390, height: 800 });
   await page.goto('/terms');
   await expectThemeAttribute(page, themeOf(testInfo));
+  await waitForScreen(page);
 
-  const header = page.getByRole('banner');
-  const name = header.getByRole('link', { name: '몰루 아카이브' });
-  // The account place is the sidebar's (5.1a, 2026-12-04): the header keeps the theme button.
-  const login = page.locator('nav.sidebar').getByRole('button', { name: '로그인' });
-  const band = header.locator('.site-band');
+  const band = page.locator('.frame-bar');
+  const name = band.getByRole('link', { name: '몰루 아카이브' });
+  const menu = band.getByRole('button', { name: '메뉴' });
   await expect(band).toHaveCSS('background-color', colors.band);
   await expect(band).toHaveCSS('border-bottom-style', 'solid');
   await expect(band).toHaveCSS('border-bottom-width', '4px');
   await expect(band).toHaveCSS('border-bottom-color', SKY_LINE);
   // No line on the other sides: the sky is under the band only.
   await expect(band).toHaveCSS('border-top-width', '0px');
-  const toggle = header.getByRole('button', { name: THEME_BUTTON[themeOf(testInfo)] });
-  await expect(name).toHaveCSS('color', colors.onBand);
-  await expect(toggle).toHaveCSS('color', colors.onBand);
-  // The account place answers after GET /api/v1/me: Tab below starts once it is there.
-  await expect(login).toBeVisible();
+  // The logo is a drawing with no ink of its own; the menu button is band ink.
+  await expect(menu).toHaveCSS('color', colors.onBand);
 
-  // The skip link first, in sight while it has the focus, then two stops in the band, the
-  // sidebar's eight items and 로그인 for a visitor (5.1a; the page is 1280px wide) and the page.
+  // The skip link first, in sight while it has the focus, then the two stops in the bar.
   const skip = page.getByRole('link', { name: '본문으로 건너뛰기' });
   await page.keyboard.press('Tab');
   await expect(skip).toBeFocused();
@@ -371,34 +368,38 @@ test('the header band takes the band colors, and the focus ring its own', async 
   await expect(name).toHaveCSS('outline-style', 'solid');
   await expect(name).toHaveCSS('outline-color', colors.focusOnBand);
   await page.keyboard.press('Tab');
-  await expect(toggle).toBeFocused();
-  await expect(toggle).toHaveCSS('outline-style', 'solid');
-  await expect(toggle).toHaveCSS('outline-color', colors.focusOnBand);
-  // The sidebar is on the paper, so its ring is --focus, not the band's.
-  const site = page.getByRole('navigation', { name: '사이트' });
+  await expect(menu).toBeFocused();
+  await expect(menu).toHaveCSS('outline-style', 'solid');
+  await expect(menu).toHaveCSS('outline-color', colors.focusOnBand);
+
+  // From 64rem: the sidebar's items are on the paper and ring in --focus; a tile of look C draws
+  // the ring around its plate (::before).
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const site = page.locator('.frame-side').getByRole('navigation', { name: '사이트' });
   for (const label of TOP_ITEMS) {
     const item = site.getByRole('link', { name: label, exact: true });
-    await page.keyboard.press('Tab');
-    await expect(item).toBeFocused();
-    await expect(item).toHaveCSS('outline-style', 'solid');
-    await expect(item).toHaveCSS('outline-color', colors.focus);
+    await item.focus();
+    expect(await ringOf(item), label).toEqual({ style: 'solid', color: colors.focus });
   }
-  // 로그인 draws its ring around its leaned plate (direction.md 5.2), then the page.
-  await page.keyboard.press('Tab');
-  await expect(login).toBeFocused();
-  expect(
-    await login.evaluate((element) => getComputedStyle(element, '::before').boxShadow),
-  ).toContain(colors.focus);
-  // Past the account place: the terms have no stop of their own, so the footer's first link.
-  await page.keyboard.press('Tab');
-  await expect(page.getByRole('contentinfo').getByRole('link', { name: '이용약관' })).toBeFocused();
 });
 
-/** The sidebar's top-level items (5.1a), for everyone. */
+/** The focus ring of [target]: its own outline, or its plate's (::before) when it has none. */
+function ringOf(target: Locator): Promise<{ style: string; color: string }> {
+  return target.evaluate((element) => {
+    for (const pseudo of [null, '::before']) {
+      const style = getComputedStyle(element, pseudo);
+      if (style.outlineStyle !== 'none')
+        return { style: style.outlineStyle, color: style.outlineColor };
+    }
+    return { style: 'none', color: '' };
+  });
+}
+
+/** The links of the sidebar's menu a visitor sees, its groups open (31.1). */
 const TOP_ITEMS = [
   '홈',
   '미래시',
-  '총력전·대결전',
+  '시즌·보스 정보',
   '택틱',
   '학생부',
   '메인 스토리',
@@ -413,9 +414,11 @@ const LOGO_FILES: Record<Theme, { shown: string; hidden: string }> = {
 };
 
 // The home link is the small logo S4 (direction.md 5.1): read as "몰루 아카이브" by its label, drawn
-// with the theme's file, in a 189×72 box, and the band around it 96px high with the sky line
-// (direction.md 4.8). The logo is a hashed build file, so the server keeps it for a year.
-test('the home link is the logo of the theme, in a 96px band', async ({ page }, testInfo) => {
+// with the theme's file, at 160×61 at the sidebar's top and 105×40 in the top bar, which is 60px
+// high with the sky line (31.3). The logo is a hashed build file, so the server keeps it for a year.
+test('the home link is the logo of the theme, in the sidebar and the top bar', async ({
+  page,
+}, testInfo) => {
   const theme = themeOf(testInfo);
   await page.setViewportSize({ width: 1280, height: 800 });
   const logoResponses: { url: string; status: number; headers: Record<string, string> }[] = [];
@@ -432,28 +435,34 @@ test('the home link is the logo of the theme, in a 96px band', async ({ page }, 
   await expectThemeAttribute(page, theme);
   await waitForScreen(page);
 
-  const header = page.getByRole('banner');
-  const home = header.getByRole('link', { name: '몰루 아카이브', exact: true });
-  await expect(home).toHaveAttribute('href', '/');
-  await expect(home).toHaveAttribute('aria-label', '몰루 아카이브');
-  // alt="": the images are not read on their own; the link's label is the name.
-  await expect(home.getByRole('img')).toHaveCount(0);
+  for (const [where, width, size] of [
+    ['.frame-side', 1280, { width: 160, height: 61 }],
+    ['.frame-bar', 390, { width: 105, height: 40 }],
+  ] as const) {
+    await page.setViewportSize({ width, height: 800 });
+    const home = page.locator(where).getByRole('link', { name: '몰루 아카이브', exact: true });
+    await expect(home).toHaveAttribute('href', '/');
+    await expect(home).toHaveAttribute('aria-label', '몰루 아카이브');
+    // alt="": the images are not read on their own; the link's label is the name.
+    await expect(home.getByRole('img')).toHaveCount(0);
 
-  const { shown, hidden } = LOGO_FILES[theme];
-  const logo = home.locator(`img[src*="mollu-archive-r4b-small-${shown}"]`);
-  const other = home.locator(`img[src*="mollu-archive-r4b-small-${hidden}"]`);
-  await expect(logo).toBeVisible();
-  await expect(logo).toHaveAttribute('alt', '');
-  await expect(other).toBeHidden();
-  await expect
-    .poll(() =>
-      logo.evaluate((image: HTMLImageElement) => (image.complete ? image.naturalWidth : 0)),
-    )
-    .toBeGreaterThan(0);
-  const box = await logo.boundingBox();
-  expect(box && { width: box.width, height: box.height }).toEqual({ width: 189, height: 72 });
-  expect(await heightOf(header.locator('.site-band'))).toBe(96);
+    const { shown, hidden } = LOGO_FILES[theme];
+    const logo = home.locator(`img[src*="mollu-archive-r4b-small-${shown}"]`);
+    const other = home.locator(`img[src*="mollu-archive-r4b-small-${hidden}"]`);
+    await expect(logo).toBeVisible();
+    await expect(logo).toHaveAttribute('alt', '');
+    await expect(other).toBeHidden();
+    await expect
+      .poll(() =>
+        logo.evaluate((image: HTMLImageElement) => (image.complete ? image.naturalWidth : 0)),
+      )
+      .toBeGreaterThan(0);
+    const box = await logo.boundingBox();
+    expect(box && { width: box.width, height: box.height }, where).toEqual(size);
+  }
+  expect(await heightOf(page.locator('.frame-bar'))).toBe(60);
 
+  const { shown } = LOGO_FILES[theme];
   const response = logoResponses.find((entry) => entry.url.includes(`-${shown}`));
   expect(response, `the ${shown} logo was fetched`).toBeDefined();
   expect(response?.status).toBe(200);
@@ -467,12 +476,12 @@ test('the home link is the logo of the theme, in a 96px band', async ({ page }, 
  */
 const H1_INK_INSET = 0.5;
 
-// The logo's first ink stands on the line where the h1 starts (direction.md 4.6): the link is
-// pulled left by the logo's empty edge. From 64rem the logo stands on the sidebar's line instead,
-// and the h1 starts 12rem + 2rem to its right. The logo's ink is found by drawing the file the page shows
+// The logo's first ink stands on the line where the h1 starts (direction.md 4.6): the top bar's
+// link is pulled left by the logo's empty edge. From 64rem the logo heads the sidebar, away from
+// the page, so only the top bar's widths are measured. The logo's ink is found by drawing the file the page shows
 // into a canvas, so a new drawing with another edge fails here instead of drifting.
 test('the logo and the h1 start on one line', async ({ page }, testInfo) => {
-  for (const width of [320, 390, 1280]) {
+  for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/');
     await expectThemeAttribute(page, themeOf(testInfo));
@@ -510,9 +519,8 @@ test('the logo and the h1 start on one line', async ({ page }, testInfo) => {
         link: (image.closest('a') as HTMLElement).getBoundingClientRect(),
       };
     });
-    const sidebarColumn = width >= 1024 ? 192 + 32 : 0;
     expect(
-      Math.abs(lines.logoInk + sidebarColumn - (lines.textLeft + H1_INK_INSET)),
+      Math.abs(lines.logoInk - (lines.textLeft + H1_INK_INSET)),
       `at ${width}px`,
     ).toBeLessThanOrEqual(1);
     // Still inside the window with room for the 2px focus ring and its 2px offset, and 44px high.
@@ -541,7 +549,7 @@ test('the footer is muted ink on fog with link-colored links, as is a hint', asy
     );
   }
   // The guest's hint in the account place (5.1a).
-  await expect(page.locator('nav.sidebar .site-nav-hint')).toHaveCSS('color', colors.inkMuted);
+  await expect(page.locator('.frame-side .frame-hint')).toHaveCSS('color', colors.inkMuted);
 });
 
 /** `--ink` (direction.md 2.1, 2.2): headings, labels, buttons, the draft line. */
@@ -585,15 +593,15 @@ function heightOf(target: Locator): Promise<number> {
 // screens are measured in e2e/account.spec.ts.
 test('what a visitor presses is at least 44px high', async ({ page }, testInfo) => {
   await page.goto('/');
-  const header = page.getByRole('banner');
+  const side = page.locator('.frame-side');
   const footer = page.getByRole('contentinfo');
-  const sidebarLogin = page.locator('nav.sidebar').getByRole('button', { name: '로그인' });
+  const sidebarLogin = page.locator('.frame-side').getByRole('button', { name: '로그인' });
   // The account place answers after GET /api/v1/me.
   await expect(sidebarLogin).toBeVisible();
   const targets: [string, Locator][] = [
-    ["the site's name", header.getByRole('link', { name: '몰루 아카이브' })],
+    ["the site's name", side.getByRole('link', { name: '몰루 아카이브' })],
     ['the sidebar 로그인', sidebarLogin],
-    ['the theme button', header.getByRole('button', { name: THEME_BUTTON[themeOf(testInfo)] })],
+    ['the theme button', side.getByRole('button', { name: THEME_BUTTON[themeOf(testInfo)] })],
     ...['이용약관', '개인정보처리방침', '참고 자료'].map((name): [string, Locator] => [
       name,
       footer.getByRole('link', { name, exact: true }),
@@ -897,7 +905,7 @@ test('headings are drawn with GyeonggiTitle Bold and running text with Medium', 
   const elements: [string, string, string][] = [
     ['h1', 'main h1', GYEONGGI_BOLD],
     // The site's name is the logo, a drawing: a sidebar item is Bold.
-    ['the sidebar item', 'nav.sidebar a[href="/tactics"]', GYEONGGI_BOLD],
+    ['the sidebar item', '.frame-side a[href="/tactics"]', GYEONGGI_BOLD],
     ['running text', '[data-v18="running-text"]', GYEONGGI_MEDIUM],
   ];
   const report: Record<string, PlatformFont[]> = {};
@@ -1020,9 +1028,9 @@ const LONG_TEXT_PATH = readPath(READ_LONG_TEXT_ID);
  */
 async function waitForScreen(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  // Attached, not visible: below 64rem the sidebar's copy is folded behind the menu button
-  // (e2e/phone-header.spec.ts).
-  await expect(page.locator('.site-nav-login').first()).toBeAttached();
+  // Attached, not visible: below 64rem the sidebar is not drawn and the drawer is closed
+  // (e2e/site-frame.spec.ts).
+  await expect(page.locator('.frame-login').first()).toBeAttached();
   await expect(page.getByRole('status').and(page.locator(':not(.home-alert-line)'))).toHaveCount(0);
 }
 
@@ -1064,22 +1072,26 @@ test('in forced colors the secondary button keeps its border and the focus its r
   await waitForScreen(page);
   expect(await page.evaluate(() => matchMedia('(forced-colors: active)').matches)).toBe(true);
 
-  // At 1280px a visitor's sidebar has the eight top-level items and 로그인 between the header and
-  // the page (5.1a).
-  const stops = [
-    'the skip link',
-    "the site's name",
-    'the theme button',
-    ...TOP_ITEMS.map((item) => `the sidebar ${item} item`),
-    'the sidebar 로그인',
-  ];
-  for (const stop of stops) {
+  // At 1280px every stop from the skip link through the sidebar to its foot's 로그인 keeps a ring
+  // (5.1a, 31.1): the logo, the collapse button, the group heads, the items and the mode button.
+  const login = page.locator('.frame-side').getByRole('button', { name: '로그인', exact: true });
+  let stops = 0;
+  while (!(await login.evaluate((element) => element === document.activeElement))) {
+    expect(stops++, 'the Tab stops before 로그인').toBeLessThan(40);
     await page.keyboard.press('Tab');
-    const outline = await page.evaluate(() => {
-      const focused = document.activeElement;
-      return focused === null ? 'nothing focused' : getComputedStyle(focused).outlineStyle;
+    const focused = await page.evaluate(() => {
+      const element = document.activeElement;
+      return element === null
+        ? { name: 'nothing focused', outline: 'none' }
+        : {
+            name: element.getAttribute('aria-label') ?? element.textContent ?? element.tagName,
+            // A tile of look C draws its ring around its plate (::before).
+            outline: [getComputedStyle(element), getComputedStyle(element, '::before')]
+              .map((style) => style.outlineStyle)
+              .reduce((own, plate) => (own === 'none' ? plate : own)),
+          };
     });
-    expect(outline, `the focus ring on ${stop}`).not.toBe('none');
+    expect(focused.outline, `the focus ring on ${focused.name}`).not.toBe('none');
   }
 
   // The popup's Google is a bordered box the system keeps.

@@ -59,7 +59,7 @@ async function signInFromNotice(page: Page, path: string, subject: string): Prom
   await dialog.getByRole('link', { name: 'Google 계정으로 계속하기' }).click();
 
   await expect(page).toHaveURL(path);
-  await expect(page.locator('nav.sidebar').getByRole('button', { name: '로그아웃' })).toBeVisible();
+  await expect(page.locator('.frame-side').getByRole('button', { name: '로그아웃' })).toBeVisible();
   await expect(page.getByText('로그인하면 볼 수 있는 페이지예요')).toHaveCount(0);
 }
 
@@ -93,7 +93,7 @@ test('after a refresh the notice is gone, and the sidebar login returns home', a
   await page.reload();
 
   await expect(page.locator('.home-alert')).toHaveCount(0);
-  await page.locator('nav.sidebar').getByRole('button', { name: '로그인' }).click();
+  await page.locator('.frame-side').getByRole('button', { name: '로그인' }).click();
   await expect(
     page.getByRole('dialog', { name: '로그인' }).getByRole('link', { name: /Google/ }),
   ).toHaveAttribute('href', '/oauth2/authorization/google?return=%2F');

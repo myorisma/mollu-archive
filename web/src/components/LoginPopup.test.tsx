@@ -60,7 +60,7 @@ async function open(
 
 const address = (router: ReturnType<typeof createMemoryRouter>) =>
   `${router.state.location.pathname}${router.state.location.search}`;
-const sidebar = () => document.querySelector('nav.sidebar') as HTMLElement;
+const sidebar = () => document.querySelector('.frame-side') as HTMLElement;
 const popup = (name = '로그인') => screen.getByRole('dialog', { name });
 
 describe('step 1 (direction.md 5.10a)', () => {
@@ -482,12 +482,12 @@ describe("the home notice's 로그인 (spec 7)", () => {
 });
 
 describe('Esc', () => {
-  it('closes the popup alone, leaving the menu it was opened from open', async () => {
+  it('closes the popup alone, leaving the drawer it was opened from open', async () => {
     await open('/terms');
     const header = screen.getByRole('banner');
     const toggle = within(header).getByRole('button', { name: '메뉴' });
     fireEvent.click(toggle);
-    const login = within(header.querySelector('.header-menu') as HTMLElement).getByRole('button', {
+    const login = within(screen.getByRole('dialog', { name: '메뉴' })).getByRole('button', {
       name: '로그인',
     });
     fireEvent.click(login);

@@ -259,7 +259,7 @@ describe('the color tokens', () => {
 
 // direction.md 2.1, 2.2, 5.1 (2026-11-27): the header is the page's paper in both themes, with a
 // sky line under it. On sky the logo was lost, so the band must not drift back to it.
-describe('the header band', () => {
+describe('the top bar (direction.md 31.3)', () => {
   it.each(['light', 'dark'] as const)('%s: is paper, with a sky line', (theme) => {
     const values = tokens(theme);
     expect(values.get('--band')).toBe(values.get('--paper'));
@@ -269,8 +269,8 @@ describe('the header band', () => {
     expect(values.get('--band-edge')).toBe(values.get('--sky'));
   });
 
-  it('draws the line as the 4px bottom edge of the band', () => {
-    expect(onlyRule('.site-band').get('border-block-end')).toBe('4px solid var(--band-edge)');
+  it('draws the line as the 4px bottom edge of the bar', () => {
+    expect(onlyRule('.frame-bar').get('border-block-end')).toBe('4px solid var(--band-edge)');
   });
 });
 
@@ -368,8 +368,8 @@ describe('the type', () => {
     ]);
     // The 12px is for the faces' names and their bubble, a chip name's bracket, the form badge, the
     // palette's note on the boss's gimmicks, the editor's copy warning, the
-    // specs' small lines and the sidebar's group names, the labels and the editor's rail buttons,
-    // only (direction.md 3.3, 4.2, 5.1a, 5.5, 5.8).
+    // specs' small lines, the labels and the rail flyout's group name, only (direction.md 3.3,
+    // 4.2, 5.5, 5.8, 31.2).
     expect(declarationsNamed('font-size', (value) => value === 'var(--size-2xs)')).toEqual([
       '.student-chip .student-name-variant: var(--size-2xs)',
       '.form-badge: var(--size-2xs)',
@@ -384,10 +384,6 @@ describe('the type', () => {
       '.student-figure: var(--size-2xs)',
       // The editor's copy warning under a card's memo (direction.md 5.8).
       '.copy-warning: var(--size-2xs)',
-      // The top-level items of the editor's rail, as tall as its buttons (direction.md 5.1a).
-      '@media (64rem <= width < 80rem) .is-editor .sidebar .is-top a: var(--size-2xs)',
-      '.site-nav-label: var(--size-2xs)',
-      '.rail-button: var(--size-2xs)',
       '.growth-error: var(--size-2xs)',
       // The chip on the locked editor's frame (direction.md 5.8 "Locked editor").
       '.lock-chip: var(--size-2xs)',
