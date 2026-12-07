@@ -15,6 +15,7 @@ import {
 import { NEW_SITE_FRAME, turnPreviewOff, usePreviewLayout } from '../siteFrame';
 import { type FrameNavGroup, frameNavFor, navRootProps } from '../siteFrameNav';
 import { isCurrentItem, LOGIN_ICON } from '../siteNav';
+import { FrameDrawer } from './FrameDrawer';
 import { useGameButton } from './GameButton';
 import { useLoginPopup } from './LoginPopup';
 import { LogoutButton } from './LogoutButton';
@@ -32,9 +33,9 @@ import { ThemeToggle } from './ThemeToggle';
  * note; the page from the top, the footer under the page's column only. The sidebar and the
  * narrow menu are navigation roots with the panel look, C or A (navRootProps, 31.4). The button
  * at the logo's end collapses the sidebar into the 72px rail (navRail.ts, 31.2): icons with their
- * names on hover and focus, a flyout per group and for the account. Still to come: below 64rem
- * the 56px top bar with the drawer (31.3). Until then the narrow screens keep today's header band
- * and menu button, with this frame's menu and foot in the menu.
+ * names on hover and focus, a flyout per group and for the account. Below 64rem a 56px top bar
+ * holds the logo and the menu button, which opens the same menu and foot in a drawer
+ * (FrameDrawer.tsx, 31.3).
  */
 
 type Props = { path: string; children: ReactNode };
@@ -87,38 +88,40 @@ export function SiteFrame({ path, children }: Props) {
   const wide = rail && isWidePage(path);
   const sideRef = useRef<HTMLDivElement>(null);
   const flyout = useFlyout(path, rail, sideRef);
+  // The drawer is for the narrow screens: from 64rem the sidebar stands for it (5.1 "Phone header").
+  const drawerOpen = menu.open && !besidePage;
 
   return (
     <div className="site site-frame" data-rail={rail || undefined} data-wide={wide || undefined}>
       <SkipLink target={mainRef} />
-      {/* Below 64rem only, until the 56px top bar (31.3): today's header band, with this frame's
-          menu and foot in its menu. */}
-      <header className="site-header frame-narrow">
-        <div className="site-band">
-          <SiteLogoLink />
-          <div className="site-tools">
-            <ThemeToggle />
-            <MenuToggle
-              ref={menu.toggleRef}
-              controls={menuId}
-              expanded={menu.open}
-              onToggle={menu.toggle}
-            />
-            <div id={menuId} className="header-menu" data-open={menu.open || undefined}>
-              <div className={`frame-drawer ${look.className}`} data-nav={look['data-nav']}>
-                <FrameNav
-                  className="menu-nav"
-                  groups={groups}
-                  path={path}
-                  fold={fold}
-                  onNavigate={menu.closeByItem}
-                />
-                <FrameFoot alert={alert} onLogoutError={setLogoutError} />
-              </div>
-            </div>
-          </div>
-        </div>
+      {/* Below 64rem (31.3): the 56px top bar, the logo and the menu button, which opens the
+          drawer with this frame's menu and foot. */}
+      <header className="frame-bar frame-narrow">
+        <SiteLogoLink className="site-name frame-bar-logo" width={105} height={40} />
+        <MenuToggle
+          ref={menu.toggleRef}
+          controls={menuId}
+          expanded={drawerOpen}
+          onToggle={menu.toggle}
+        />
       </header>
+      <FrameDrawer
+        id={menuId}
+        open={drawerOpen}
+        onClose={menu.closeByItem}
+        returnFocus={menu.toggleRef}
+        className={look.className}
+        nav={look['data-nav']}
+      >
+        <FrameNav
+          className="menu-nav"
+          groups={groups}
+          path={path}
+          fold={fold}
+          onNavigate={menu.closeByItem}
+        />
+        <FrameFoot alert={alert} onLogoutError={setLogoutError} />
+      </FrameDrawer>
       {/* From 64rem: the sidebar, the height of the screen, beside the page and the footer. */}
       <div
         ref={sideRef}

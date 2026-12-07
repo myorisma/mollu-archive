@@ -185,21 +185,118 @@ test('the skip link is the first tab stop, before the sidebar', async ({ page, b
   await expect(sideOf(page).getByRole('link', { name: '몰루 아카이브' })).toBeFocused();
 });
 
-test('below 64rem the narrow menu holds the new menu and foot, with the preview note', async ({
+// Below 64rem (direction.md 31.3): the 56px top bar and the drawer.
+
+const barOf = (page: Page) => page.locator('.frame-bar');
+const drawerOf = (page: Page) => page.getByRole('dialog', { name: '메뉴' });
+const menuButton = (page: Page) => barOf(page).getByRole('button', { name: '메뉴' });
+
+test('below 64rem a 56px top bar holds the logo and the menu button, nothing else', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto('/future?preview=layout');
   await expect(sideOf(page)).toBeHidden();
-  const toggle = page.getByRole('button', { name: '메뉴' });
-  await toggle.click();
-  const menu = page.locator('.header-menu');
-  await expect(menu.getByRole('link', { name: '시즌·보스 정보' })).toBeVisible();
-  await expect(menu.getByRole('button', { name: '로그인' })).toBeVisible();
-  await expect(menu.getByRole('button', { name: '끄기' })).toBeVisible();
-  // The band keeps its own mode button, so the menu shows none.
-  await expect(menu.getByRole('button', { name: '다크 모드' })).toBeHidden();
-  await expectFits(page, 390, 'narrow menu, new frame');
+  // 56px, and the 4px sky line under it.
+  const bar = await boxOf(page, '.frame-bar');
+  expect(bar).toEqual({ x: 0, y: 0, width: 390, height: 60 });
+  const logo = await boxOf(page, '.frame-bar .site-logo-paper');
+  expect([logo.width, logo.height]).toEqual([105, 40]);
+  await expect(barOf(page).getByRole('link', { name: '몰루 아카이브' })).toBeVisible();
+  await expect(menuButton(page)).toHaveAttribute('aria-expanded', 'false');
+  await expect(barOf(page).getByRole('button')).toHaveCount(1);
+  await expect(drawerOf(page)).toBeHidden();
+  // The h1 moves up to 92px from the top (it was 128px under the 96px band).
+  expect(Math.round((await boxOf(page, 'main h1')).y)).toBe(92);
+  await expectFits(page, 390, 'top bar');
+});
+
+test('the drawer opens over the page with the menu and the foot, and holds the focus', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('/future?preview=layout');
+  await menuButton(page).click();
+  const drawer = drawerOf(page);
+  await expect(drawer).toBeVisible();
+  await expect(menuButton(page)).toHaveAttribute('aria-expanded', 'true');
+  await expect(drawer.getByRole('button', { name: '메뉴 닫기' })).toBeFocused();
+  // A modal dialog: the page behind it is inert, and it does not scroll.
+  expect(await drawer.evaluate((dialog) => dialog.matches(':modal'))).toBe(true);
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).toBe(
+    'hidden',
+  );
+  const box = await boxOf(page, '.frame-drawer-dialog');
+  expect(box).toEqual({ x: 0, y: 0, width: 360, height: 800 });
+
+  // C: the four tiles in one row, then the groups and the foot with 로그인 and the mode button.
+  const tiles = await drawer
+    .locator('[data-group="top"] a')
+    .evaluateAll((links) => links.map((link) => Math.round(link.getBoundingClientRect().y)));
+  expect(new Set(tiles).size).toBe(1);
+  for (const name of ['시즌·보스 정보', '메인 스토리']) {
+    await expect(drawer.getByRole('link', { name })).toBeVisible();
+  }
+  for (const name of ['로그인', '다크 모드', '끄기']) {
+    await expect(drawer.getByRole('button', { name })).toBeVisible();
+  }
+  await expect(drawer.getByRole('button', { name: '사이드 메뉴 접기' })).toHaveCount(0);
+  await expectFits(page, 390, 'drawer');
+
+  // Tab and Shift+Tab go round inside it.
+  for (const key of [...Array(24).fill('Tab'), ...Array(24).fill('Shift+Tab')]) {
+    await page.keyboard.press(key);
+    expect(await drawer.evaluate((dialog) => dialog.contains(document.activeElement)), key).toBe(
+      true,
+    );
+  }
+});
+
+test('the drawer closes by ×, Esc, the scrim, an item, and on a wide screen', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('/future?preview=layout');
+  const drawer = drawerOf(page);
+  const closed = async () => {
+    await expect(drawer).toBeHidden();
+    await expect(menuButton(page)).toHaveAttribute('aria-expanded', 'false');
+    await expect(menuButton(page)).toBeFocused();
+  };
+
+  await menuButton(page).click();
+  await drawer.getByRole('button', { name: '메뉴 닫기' }).click();
+  await closed();
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).not.toBe(
+    'hidden',
+  );
+
+  await menuButton(page).click();
+  await page.keyboard.press('Escape');
+  await closed();
+
+  // The scrim: beside the 360px drawer.
+  await menuButton(page).click();
+  await page.mouse.click(380, 400);
+  await closed();
+
+  await menuButton(page).click();
+  await drawer.getByRole('link', { name: '시즌·보스 정보' }).click();
+  await expect(page).toHaveURL('/raids');
+  await expect(drawer).toBeHidden();
+
+  await menuButton(page).click();
+  await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+  await expect(drawer).toBeHidden();
+  await expect(sideOf(page)).toBeVisible();
+});
+
+test('the drawer at 768, and in dark', async ({ page }) => {
+  await applyDarkTheme(page);
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.goto('/future?preview=layout');
+  await menuButton(page).click();
+  await expect(drawerOf(page)).toBeVisible();
+  expect((await boxOf(page, '.frame-drawer-dialog')).width).toBe(360);
+  await expectFits(page, 768, 'drawer, dark');
 });
 
 // The look (direction.md 31.4) and the folding groups (31.1).
