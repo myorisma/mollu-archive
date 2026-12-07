@@ -23,6 +23,7 @@ import {
   pickStudent,
   titleBox,
 } from './editor';
+import { bossBannerKey } from './global-setup';
 import { READ_BOSS, READ_STUDENTS } from './tactics';
 import { applyDarkTheme } from './theme-attribute';
 
@@ -345,6 +346,55 @@ test('the preview window follows the unsaved edits', async ({ page, context }) =
   await expect(preview.getByText('편집기가 닫혔습니다. 마지막으로 받은 내용입니다.')).toBeVisible();
   await expect(preview.getByRole('heading', { level: 1 })).toHaveText('저장 전 제목');
   await expect(preview.locator('.step-memo')).toHaveText('저장 전 메모');
+});
+
+// The preview draws the read screen's boss pictures and follows the edited difficulty and terrain.
+// The run's boss has a banner only, so the boss list is answered here with the other pictures too
+// (the run's test PNG under other queries); GET /bosses itself is the server tests'.
+test('the preview window draws the boss pictures of the edited conditions', async ({
+  page,
+  context,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page);
+  const banner = `/images/${bossBannerKey(READ_BOSS.key)}`;
+  await page.route('**/api/v1/bosses', async (route) => {
+    const response = await route.fetch();
+    const { bosses } = (await response.json()) as { bosses: { key: string }[] };
+    for (const boss of bosses.filter((each) => each.key === READ_BOSS.key)) {
+      Object.assign(boss, {
+        terrains: ['street', 'outdoor'],
+        insaneUrl: `${banner}?insane`,
+        insaneFace: { x: 60, y: 20, scale: 0.8 },
+        lobbyBackgrounds: [{ terrain: 'outdoor', url: `${banner}?outdoor` }],
+      });
+    }
+    await route.fulfill({ response, json: { bosses } });
+  });
+  await openEditor(page, publicId);
+
+  const preview = await openPreview(page);
+  const band = preview.locator('header.read-band');
+  const boss = band.locator('img.ig-boss');
+  // Insane on the street: the Insane illustration, and the street's stand-in (it has no picture).
+  await expect(boss).toHaveAttribute('src', `${banner}?insane`);
+  await expectDrawn(boss);
+  await expect(band.locator('.ig-bg')).toHaveClass(/is-fallback is-street/);
+
+  await page.getByRole('button', { name: '보스 조건 바꾸기' }).click();
+  const dialog = page.getByRole('dialog', { name: '보스 조건 바꾸기' });
+  await dialog
+    .getByRole('group', { name: '난이도' })
+    .getByText('익스트림', { exact: true })
+    .click();
+  await dialog.getByRole('group', { name: '지형' }).getByText('야외', { exact: true }).click();
+  await dialog.getByRole('button', { name: '바꾸기' }).click();
+
+  // Extreme outdoors: the banner, and the outdoor lobby background.
+  await expect(boss).toHaveAttribute('src', banner);
+  await expectDrawn(boss);
+  await expect(band.locator('.ig-bg')).not.toHaveClass(/is-fallback/);
+  await expect(band.locator('.ig-bg')).toHaveAttribute('style', /\?outdoor/);
 });
 
 /** That [target] is on the screen and nothing (the sticky bar) lies over its middle. */

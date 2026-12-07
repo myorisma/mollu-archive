@@ -7,6 +7,7 @@ import mollu.archive.assets.AssetPrefixes
 import mollu.archive.assets.AssetTakedown
 import mollu.archive.assets.AssetsProperties
 import mollu.archive.jooq.tables.references.BOSSES
+import mollu.archive.jooq.tables.references.BOSS_LOBBY_BACKGROUNDS
 import mollu.archive.jooq.tables.references.BOSS_TERRAINS
 import mollu.archive.jooq.tables.references.SEASONS
 import mollu.archive.jooq.tables.references.SEASON_ARMOR_TYPES
@@ -14,6 +15,7 @@ import mollu.archive.jooq.tables.references.STUDENTS
 import mollu.archive.jooq.tables.references.STUDENT_ALIASES
 import mollu.archive.jooq.tables.references.STUDENT_EX_TAGS
 import mollu.archive.schedule.openEnd
+import mollu.archive.tactic.PortraitFace
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.impl.DSL
@@ -85,9 +87,9 @@ class BaseDataController(
         description = "Every boss.",
         content = [MediaContent(schema = Schema(implementation = BossListResponse::class))],
     )
-    // Three statements (terrains, the takedown flag, then bosses): one snapshot, so an import that
-    // commits in between cannot pair a boss with the wrong terrains. Read-only REPEATABLE READ never
-    // fails to serialize.
+    // Four statements (terrains, the takedown flags, lobby backgrounds, then bosses): one snapshot, so
+    // an import that commits in between cannot pair a boss with the wrong terrains. Read-only
+    // REPEATABLE READ never fails to serialize.
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun bosses(): BossListResponse {
         val terrains =
@@ -95,8 +97,28 @@ class BaseDataController(
                 .selectFrom(BOSS_TERRAINS)
                 .fetch()
                 .groupBy({ it.bossKey!! }, { code<Terrain>(it.terrain) })
-        // A takedown flag on bosses/banner/ hides every banner (step 11e), as GET /icons does per kind.
-        val bannersTakenDown = AssetTakedown.isTakenDown(dsl, AssetPrefixes.BOSS_BANNER)
+        // A takedown flag on a prefix hides every picture under it (step 11e), as GET /icons does per kind.
+        val takenDown =
+            AssetTakedown.takenDownOf(
+                dsl,
+                listOf(AssetPrefixes.BOSS_BANNER, AssetPrefixes.BOSS_INSANE, AssetPrefixes.BOSS_LOBBY_BG),
+            )
+
+        fun shown(
+            key: String?,
+            rowTakenDown: Boolean,
+            prefix: String,
+        ) = if (rowTakenDown || prefix in takenDown) null else assets.urlOf(key)
+        val lobbyBackgrounds =
+            dsl
+                .selectFrom(BOSS_LOBBY_BACKGROUNDS)
+                .orderBy(BOSS_LOBBY_BACKGROUNDS.BOSS_KEY, BOSS_LOBBY_BACKGROUNDS.TERRAIN)
+                .fetch()
+                .mapNotNull { r ->
+                    shown(r.storageKey, r.takenDown!!, AssetPrefixes.BOSS_LOBBY_BG)?.let {
+                        r.bossKey!! to BossLobbyBackground(code(r.terrain), it)
+                    }
+                }.groupBy({ it.first }, { it.second })
         return BossListResponse(
             dsl
                 .selectFrom(BOSSES)
@@ -113,7 +135,11 @@ class BaseDataController(
                         terrains = terrains[r.key].orEmpty().sorted(),
                         maxDifficultyJp = r.maxDifficultyJp?.let { code<Difficulty>(it) },
                         maxDifficultyGlobal = r.maxDifficultyGlobal?.let { code<Difficulty>(it) },
-                        bannerUrl = if (bannersTakenDown || r.bannerTakenDown!!) null else assets.urlOf(r.bannerKey),
+                        bannerUrl = shown(r.bannerKey, r.bannerTakenDown!!, AssetPrefixes.BOSS_BANNER),
+                        bannerFace = PortraitFace.of(r.bannerFaceX, r.bannerFaceY, r.bannerScale),
+                        insaneUrl = shown(r.insaneKey, r.insaneTakenDown!!, AssetPrefixes.BOSS_INSANE),
+                        insaneFace = PortraitFace.of(r.insaneFaceX, r.insaneFaceY, r.insaneScale),
+                        lobbyBackgrounds = lobbyBackgrounds[r.key].orEmpty(),
                     )
                 },
         )

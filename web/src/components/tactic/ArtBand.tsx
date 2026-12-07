@@ -13,8 +13,7 @@ import { useFace, usePicture } from '../StudentFace';
 
 /**
  * The boss pictures a band draws (spec 8, 11.1): the illustration for the difficulty with its face
- * point and scale, and the lobby background for the terrain. Each may be missing; the read screen's
- * preview has none at all (direction.md 5.10c "Preview").
+ * point and scale, and the lobby background for the terrain. Each may be missing.
  */
 export type BandBoss = {
   name: string;
@@ -42,14 +41,19 @@ export function BandArt({ boss, terrain }: { boss: BandBoss; terrain: Terrain })
 
   return (
     <>
+      {/* Keyed by address, as the boss below: a new picture never paints over the old one. */}
       <span
+        key={background ?? ''}
         className={background ? 'ig-bg' : `ig-bg is-fallback is-${terrain}`}
         style={background ? { backgroundImage: `url(${JSON.stringify(background)})` } : undefined}
         aria-hidden="true"
       />
       <span className="ig-art" aria-hidden="true">
         {portrait.src ? (
+          // A new element per address: while the next boss loads, the browser must not keep
+          // painting the boss before (a data place, spec 11.1).
           <img
+            key={portrait.src}
             className="ig-boss"
             src={portrait.src}
             alt=""

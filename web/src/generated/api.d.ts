@@ -470,11 +470,20 @@ export interface components {
         BossListResponse: {
             bosses: components["schemas"]["BossResponse"][];
         };
+        BossLobbyBackground: {
+            /** @enum {string} */
+            terrain: "street" | "outdoor" | "indoor";
+            url: string;
+        };
         BossResponse: {
             /** @enum {string} */
             armorType: "light" | "heavy" | "special" | "elastic" | "composite";
+            bannerFace: components["schemas"]["PortraitFace"];
             bannerUrl?: string | null;
+            insaneFace: components["schemas"]["PortraitFace"];
+            insaneUrl?: string | null;
             key: string;
+            lobbyBackgrounds: components["schemas"]["BossLobbyBackground"][];
             /** @enum {string|null} */
             maxDifficultyGlobal?: "normal" | "hard" | "very_hard" | "hardcore" | "extreme" | "insane" | "torment" | "lunatic" | null;
             /** @enum {string|null} */

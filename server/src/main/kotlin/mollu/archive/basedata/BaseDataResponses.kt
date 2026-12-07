@@ -1,5 +1,6 @@
 package mollu.archive.basedata
 
+import mollu.archive.tactic.PortraitFace
 import java.time.Instant
 
 // Response types of the base data API (plan step 3, section 6). Code values are the Kotlin enums;
@@ -66,6 +67,22 @@ data class BossResponse(
      * `bosses/banner/`): the screen then shows the name alone.
      */
     val bannerUrl: String?,
+    /** The face point and scale of the banner (spec 11.1); 50, 50 and 1 without one. */
+    val bannerFace: PortraitFace,
+    /**
+     * The Insane illustration, drawn instead of the banner for INSANE, TORMENT and LUNATIC as on the
+     * read screen; null without one or taken down, as [bannerUrl]. With the faces and the lobby
+     * backgrounds, the editor's preview draws the read screen's band with no request of its own.
+     */
+    val insaneUrl: String?,
+    val insaneFace: PortraitFace,
+    /** The lobby backgrounds that are shown, one per terrain at most. */
+    val lobbyBackgrounds: List<BossLobbyBackground>,
+)
+
+data class BossLobbyBackground(
+    val terrain: Terrain,
+    val url: String,
 )
 
 data class SeasonListResponse(
