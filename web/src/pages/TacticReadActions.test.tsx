@@ -314,7 +314,7 @@ describe('the read screen’s button row', () => {
     );
   });
 
-  it('puts the author’s 편집 on the head’s strip, and 공유 설정, the fork and the popup in the row', async () => {
+  it('puts the author’s 편집, 공유 설정, the fork and the popup in the row', async () => {
     await openRead({ mine: true, visibility: 'private' });
 
     const row = document.querySelector('.read-actions-row') as HTMLElement;
@@ -322,51 +322,23 @@ describe('the read screen’s button row', () => {
       [...row.querySelectorAll('a, button')].map((each) =>
         each.textContent?.replace(/\s*\(.*\)$/, ''),
       ),
-    ).toEqual(['공유 설정', '복제해서 쓰기', '팝업 창으로 보기']);
+    ).toEqual(['편집', '공유 설정', '복제해서 쓰기', '팝업 창으로 보기']);
     expect(button('복제해서 쓰기').className).toBe('tool-button');
     expect(screen.queryByText('내가 쓴 택틱')).toBeNull();
-    // 편집 is the white secondary button (direction.md 5.2, 5.10) at the strip's right end (29.7,
-    // head C); with no pattern picture the CSS facet draws it.
-    const edit = screen.getByRole('link', { name: '편집' });
-    expect(edit.closest('.read-strip .read-strip-end')).toBeTruthy();
-    expect(row.contains(edit)).toBe(false);
+    // 편집 is the row's first quiet utility, as 공유 설정 (strip "s1", 2026-12-07).
+    const edit = within(row).getByRole('link', { name: '편집' });
     expect(edit.getAttribute('href')).toBe(`/tactics/${ID}/edit`);
-    expect(edit.className).toBe('ig-sub is-small');
+    expect(edit.className).toBe('tool-button');
     expect(screen.queryByRole('link', { name: '고치기' })).toBeNull();
     const share = within(row).getByRole('button', { name: '공유 설정' });
     expect(share.getAttribute('aria-haspopup')).toBe('dialog');
   });
 
-  it('draws the strip for the author’s 편집 even with no score and no video', async () => {
+  it('draws no strip for the author with no score and no video: the like ends line 3', async () => {
     // The fixture has neither a score nor a video.
     await openRead({ mine: true });
-    const strip = document.querySelector('.read-strip') as HTMLElement;
-    expect(within(strip).getByRole('link', { name: '편집' })).toBeTruthy();
-    expect(strip.contains(likeButton())).toBe(true);
-  });
-
-  it('lays the game pattern on 편집 when /icons has it', async () => {
-    const pattern = '/assets/ui/button/btn-sub-pattern.png';
-    await openRead(
-      { mine: true },
-      {
-        'GET /api/v1/icons': () =>
-          Response.json({
-            terrain: {},
-            type: {},
-            role: {},
-            spec: {},
-            startSkill: {},
-            tacticRole: {},
-            card: {},
-            common: {},
-            button: { subPattern: pattern },
-          }),
-      },
-    );
-    const edit = screen.getByRole('link', { name: '편집' });
-    expect(edit.className).toBe('ig-sub is-small has-art');
-    expect(edit.style.getPropertyValue('--icon')).toBe(`url("${pattern}")`);
+    expect(document.querySelector('.read-strip')).toBeNull();
+    expect(likeButton().closest('.read-band .ig-meta .read-like-end')).toBeTruthy();
   });
 
   it('shows 편집 to the author only', async () => {

@@ -12,9 +12,8 @@ import {
   pressLike,
   type Reactions,
 } from '../../tactic/reactions';
-import { useGameButton } from '../GameButton';
 import { LikeHeart } from '../GameIcons';
-import { ForkIcon, HeartIcon, ShareIcon } from '../icons';
+import { ForkIcon, HeartIcon, PencilIcon, ShareIcon } from '../icons';
 import { useLoginPopup } from '../LoginPopup';
 import { PopupButton } from '../PopupButton';
 import { ShareDialog } from '../ShareDialog';
@@ -26,18 +25,13 @@ export const popupPath = (publicId: string) => `/tactics/${encodeURIComponent(pu
 export const POPUP_WINDOW = 'popup,width=520,height=800';
 
 /**
- * The author's "편집" (direction.md 5.2 "White secondary button", 5.10): a link to the editor drawn
- * as the game's white secondary button, small (44px), bright in both themes. The game's pattern
- * lies over its right part (`GET /icons` button.subPattern); without it one deeper CSS facet does.
+ * The author's "편집" (strip "s1", user decision 2026-12-07): a link to the editor, the first quiet
+ * utility of the row under the description, with a pencil.
  */
-export function EditLink({ publicId }: { publicId: string }) {
-  const look = useGameButton('sub', { small: true });
+function EditLink({ publicId }: { publicId: string }) {
   return (
-    <a
-      className={look.className}
-      style={look.style}
-      href={`/tactics/${encodeURIComponent(publicId)}/edit`}
-    >
+    <a className="tool-button" href={`/tactics/${encodeURIComponent(publicId)}/edit`}>
+      <PencilIcon />
       편집
     </a>
   );
@@ -47,11 +41,11 @@ type Press = keyof typeof LOGIN_FOR;
 
 /**
  * The read screen's reactions (direction.md 5.10c, user decision "a2l1", 2026-12-06; the behaviour
- * of 5.10; head C of the editor batch, 29.7): [like], the like button for the head's strip, [edit],
- * the author's "편집" for the strip's right end (null for anyone else), and [row], the button row
- * under the description. The row holds quiet utilities only: the author's "공유 설정", then
- * "복제해서 쓰기" with its copy picture, then "팝업 창으로 보기". The failure line, the popup-blocked
- * line and the hidden note stay under the row.
+ * of 5.10; head C of the editor batch, 29.7; strip "s1", 2026-12-07): [like], the like button for
+ * the head's strip, and [row], the button row under the description. The row holds quiet utilities
+ * only: the author's "편집" and "공유 설정", then "복제해서 쓰기" with its copy picture, then
+ * "팝업 창으로 보기". The failure line, the popup-blocked line and the hidden note stay under the
+ * row.
  *
  * The like changes at the press and goes back when it fails; it also keeps the tactic in the
  * member's liked list (5.9; bookmarks were merged into likes on 2026-12-05). A visitor's press, and
@@ -66,7 +60,7 @@ export function useReadActions({
   read: TacticResponse;
   visibility: Visibility;
   onVisibilityChanged: (visibility: Visibility) => void;
-}): { like: ReactNode; edit: ReactNode; row: ReactNode } {
+}): { like: ReactNode; row: ReactNode } {
   const { account, setSessionEnded } = useAccount();
   const navigate = useNavigate();
   const ids = useId();
@@ -188,6 +182,7 @@ export function useReadActions({
   const row = (
     <div className="read-actions">
       <div className="read-actions-row read-utilities">
+        {read.mine && <EditLink publicId={publicId} />}
         {read.mine && (
           <button
             type="button"
@@ -248,9 +243,7 @@ export function useReadActions({
     </div>
   );
 
-  const edit = read.mine ? <EditLink publicId={publicId} /> : null;
-
-  return { like: likeControl, edit, row };
+  return { like: likeControl, row };
 }
 
 /**

@@ -41,7 +41,7 @@ describe('TacticHead', () => {
     const { container } = head();
     const band = container.querySelector('header.read-band') as HTMLElement;
     expect(band.style.getPropertyValue('--band-h')).toBe('200px');
-    // No score, video or 편집: no strip for the picture to stay above.
+    // No score and no video: no strip for the picture to stay above.
     expect(band.style.getPropertyValue('--strip-h')).toBe('0px');
   });
 

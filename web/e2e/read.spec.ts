@@ -738,7 +738,7 @@ test('the boss picture box sits above the score strip, and the phone keeps its b
   expect(wide.art.bottom).toBeCloseTo(wide.strip.top, 0);
   expect(wide.stripVar).toBe(`${wide.stripHeight}px`);
 
-  // No score, video or 편집: no strip, and the box reaches the band's foot.
+  // No score and no video: no strip, and the box reaches the band's foot.
   await openTactic(page, READ_TWO_PARTIES_ID);
   const bare = await bandGeometry(page);
   expect(bare.strip).toBeUndefined();
