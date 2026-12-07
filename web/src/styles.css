@@ -10727,7 +10727,8 @@ li[data-dnd-dragging] > .drag-handle {
   clip-path: polygon(0 0, 100% 0, calc(100% - 0.6875rem) 100%, 0 100%);
 }
 
-.frame-nav ul a {
+/* Only a named group's items stand under its word; the top items (look A) have no head. */
+.frame-nav-head + ul a {
   padding-inline-start: calc(0.625rem + 30px);
 }
 
@@ -10953,11 +10954,13 @@ li[data-dnd-dragging] > .drag-handle {
  * tiles stand in one row of four (31.4 "Drawer"), inside the frame (no reach into the gutter).
  */
 @media (width < 64rem) {
-  .frame-drawer .frame-nav a:hover::before,
-  .frame-drawer .frame-nav-head:hover::before {
+  .frame-drawer .frame-nav a:not([aria-current="page"]):hover::before,
+  .frame-drawer .frame-nav-head:not([aria-disabled="true"]):hover::before {
     background: var(--fog);
   }
 
+  /* A row fills its line 10px into the gutter on both sides, the item rows as the heads. */
+  .frame-drawer .frame-nav a,
   .frame-drawer .frame-nav-head {
     width: calc(100% + 1.25rem);
     margin-inline: -0.625rem;

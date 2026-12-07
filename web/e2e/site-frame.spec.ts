@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
 import { expectFits } from './editor';
 import { applyDarkTheme } from './theme-attribute';
@@ -239,6 +239,16 @@ test('below 64rem the narrow menu holds the new menu and foot, with the preview 
   await expect(menu.getByRole('button', { name: '끄기' })).toBeVisible();
   // The band keeps its own mode button, so the menu shows none.
   await expect(menu.getByRole('button', { name: '다크 모드' })).toBeHidden();
+  // Every row fills its line as the group heads do: the item rows start and end where they do.
+  const edges = (locator: Locator) =>
+    locator.evaluate((element) => {
+      const { left, right } = element.getBoundingClientRect();
+      return { left, right };
+    });
+  const head = await edges(menu.getByRole('button', { name: '스토리', exact: true }));
+  for (const name of ['시즌·보스 정보', '메인 스토리']) {
+    expect(await edges(menu.getByRole('link', { name })), name).toEqual(head);
+  }
   await expectFits(page, 390, 'narrow menu, new frame');
 });
 
@@ -289,6 +299,12 @@ test('the sidebar is the panel with look C, and A is the same markup without the
   );
   expect(rows.map((row) => row.height)).toEqual([44, 44, 44, 44]);
   expect(rows[1].y).toBe(rows[0].y + 44);
+  // The top items have no head, so they are not indented: their padding is a head's, and a named
+  // group's items stand 30px further in.
+  const paddingOf = (link: Locator) =>
+    link.evaluate((element) => getComputedStyle(element).paddingLeft);
+  expect(await paddingOf(top.first())).toBe('10px');
+  expect(await paddingOf(side.getByRole('link', { name: '메인 스토리' }))).toBe('40px');
   await expectFits(page, WIDTH, 'new frame, look A');
 });
 
