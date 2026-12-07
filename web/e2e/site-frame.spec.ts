@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
 import { expectFits } from './editor';
+import { applyDarkTheme } from './theme-attribute';
 
 // The new site frame, 3안 (docs/design/direction.md 31), while its switch is off: this device's
 // preview (`?preview=layout`, 31.5) turns it on. From 64rem: no header, a 15rem sidebar the
@@ -198,4 +199,116 @@ test('below 64rem the narrow menu holds the new menu and foot, with the preview 
   // The band keeps its own mode button, so the menu shows none.
   await expect(menu.getByRole('button', { name: '다크 모드' })).toBeHidden();
   await expectFits(page, 390, 'narrow menu, new frame');
+});
+
+// The look (direction.md 31.4) and the folding groups (31.1).
+
+const headOf = (page: Page, name: string) =>
+  sideOf(page).getByRole('button', { name, exact: true });
+const FOLD_KEY = 'mollu-archive.nav-folded';
+
+test('the sidebar is the panel with look C, and A is the same markup without the tiles', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+  await page.goto('/future?preview=layout');
+  const side = sideOf(page);
+  await expect(side).toHaveClass(/\bpanel\b/);
+  await expect(side).toHaveAttribute('data-nav', 'tiles');
+  await expect(page.locator('.frame-drawer')).toHaveAttribute('data-nav', 'tiles');
+
+  // C: the four top items are 2×2 tiles, 68px high, two in a row.
+  const top = side.locator('[data-group="top"] a');
+  await expect(top).toHaveText(['홈', '미래시', '학생부', '쿠폰']);
+  const boxes = await top.evaluateAll((links) =>
+    links.map((link) => {
+      const { x, y, height } = link.getBoundingClientRect();
+      return { x, y, height };
+    }),
+  );
+  expect(boxes.map((box) => box.height)).toEqual([68, 68, 68, 68]);
+  expect(boxes[0].y).toBe(boxes[1].y);
+  expect(boxes[2].y).toBe(boxes[0].y + 68 + 8);
+  expect(boxes[1].x).toBeGreaterThan(boxes[0].x);
+  // The current page's tile is sky.
+  const current = side.locator('[aria-current="page"]');
+  await expect(current).toHaveText('미래시');
+  expect(await current.evaluate((link) => getComputedStyle(link, '::before').backgroundColor)).toBe(
+    'rgb(91, 187, 255)',
+  );
+  await expectFits(page, WIDTH, 'new frame, look C');
+
+  // A: the same items as 44px rows, one under the other.
+  await side.evaluate((root) => root.removeAttribute('data-nav'));
+  const rows = await top.evaluateAll((links) =>
+    links.map((link) => {
+      const { y, height } = link.getBoundingClientRect();
+      return { y, height };
+    }),
+  );
+  expect(rows.map((row) => row.height)).toEqual([44, 44, 44, 44]);
+  expect(rows[1].y).toBe(rows[0].y + 44);
+  await expectFits(page, WIDTH, 'new frame, look A');
+});
+
+test('the panel holds in dark, C and A', async ({ page }) => {
+  await applyDarkTheme(page);
+  await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+  await page.goto('/tactics?preview=layout');
+  await expect(sideOf(page)).toBeVisible();
+  await expectFits(page, WIDTH, 'new frame, look C, dark');
+  await sideOf(page).evaluate((root) => root.removeAttribute('data-nav'));
+  await expectFits(page, WIDTH, 'new frame, look A, dark');
+});
+
+test('a group folds and opens by its head, by pointer and keyboard, and the device keeps it', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+  await page.goto('/future?preview=layout');
+  const story = headOf(page, '스토리');
+  const storyItem = sideOf(page).getByRole('link', { name: '메인 스토리' });
+
+  // All open on the first visit.
+  for (const name of ['총력전·대결전', '스토리']) {
+    await expect(headOf(page, name)).toHaveAttribute('aria-expanded', 'true');
+  }
+  await expect(storyItem).toBeVisible();
+
+  await story.click();
+  await expect(story).toHaveAttribute('aria-expanded', 'false');
+  await expect(storyItem).toBeHidden();
+  expect(await page.evaluate((key) => localStorage.getItem(key), FOLD_KEY)).toBe('["story"]');
+
+  // A reload and another page keep it folded.
+  await page.reload();
+  await expect(headOf(page, '스토리')).toHaveAttribute('aria-expanded', 'false');
+  await page.goto('/tactics');
+  await expect(headOf(page, '스토리')).toHaveAttribute('aria-expanded', 'false');
+
+  // The keyboard: Enter and Space on the focused head.
+  await headOf(page, '스토리').focus();
+  await page.keyboard.press('Enter');
+  await expect(headOf(page, '스토리')).toHaveAttribute('aria-expanded', 'true');
+  await expect(sideOf(page).getByRole('link', { name: '메인 스토리' })).toBeVisible();
+  await page.keyboard.press('Space');
+  await expect(headOf(page, '스토리')).toHaveAttribute('aria-expanded', 'false');
+  await expect(headOf(page, '스토리')).toBeFocused();
+});
+
+test("the current page's group opens on arrival even when it was folded", async ({ page }) => {
+  await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+  await page.goto('/future?preview=layout');
+  const raids = headOf(page, '총력전·대결전');
+  await raids.click();
+  await expect(raids).toHaveAttribute('aria-expanded', 'false');
+
+  // 택틱 is in the folded group: its page opens it, its head word deep sky.
+  await page.goto('/tactics');
+  await expect(raids).toHaveAttribute('aria-expanded', 'true');
+  await expect(sideOf(page).locator('[aria-current="page"]')).toHaveText('택틱');
+  expect(await raids.evaluate((head) => getComputedStyle(head).color)).toBe('rgb(21, 97, 168)');
+  // The fold stays stored for the other pages.
+  await page.goto('/future');
+  await expect(raids).toHaveAttribute('aria-expanded', 'false');
 });

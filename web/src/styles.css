@@ -173,6 +173,35 @@
   --login-head-top: light-dark(#cdeeff, #24497a);
   --login-head-bottom: light-dark(#eef9ff, #1a3558);
   --login-close: light-dark(#2d4664, #0b1a2e);
+  /* The 3안 sidebar panel (direction.md 31.4): its ground, a gradient over a base, with a soft
+     shadow on its right edge in place of a line; the white plate of a hovered row, the account and
+     a tile; the head word of the group holding the current page; the foot strip with its hairline;
+     the tiles' edge, drop, picture and hover. --ink is 7.35:1 or more on every panel color in
+     light and 8.55:1 in dark; the current group's head word 5.74:1 and 8.55:1 at their lowest
+     (measured over the triangles). */
+  --panel-ground: light-dark(#eef6ff, #10243d);
+  --panel-top: light-dark(#f6fbff, #12284a);
+  --panel-bottom: light-dark(#e4f1fd, #0e2038);
+  --panel-shadow:
+    4px 0 14px -6px light-dark(rgb(19 41 75 / 0.28), transparent),
+    4px 0 16px -4px light-dark(transparent, rgb(0 0 0 / 0.6));
+  --panel-plate: light-dark(#ffffff, #17304f);
+  --panel-plate-drop: light-dark(#cfe3f6, #0a1626);
+  --panel-head-current: light-dark(#1561a8, #8fd0ff);
+  --panel-foot: light-dark(#e6f2fd, #0f2139);
+  --panel-foot-line: light-dark(#cfe3f6, #1d3a5e);
+  --tile-edge: light-dark(#cfe0f1, #2b4a70);
+  --tile-drop: light-dark(#c4d8ee, #0a1626);
+  --tile-icon: light-dark(#2a72b8, #8fd0ff);
+  --tile-hover: light-dark(#eef6ff, #1c3a5e);
+  --tile-current-edge: #3aa9dc;
+  --tile-current-drop: #2f8fc4;
+  /* The panel's triangle fields (direction.md 31.4): sky triangles drawn by us as SVG, made by
+     scripts/triangle-field.mjs. A field per theme, as an image has no light-dark(). */
+  --tri-light-top: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='300' viewBox='0 0 240 300'%3E%3Cpolygon points='-32.0,0.0 32.0,0.0 0.0,55.4' fill='%23ffffff' fill-opacity='0.201'/%3E%3Cpolygon points='32.0,0.0 96.0,0.0 64.0,55.4' fill='%23ffffff' fill-opacity='0.189'/%3E%3Cpolygon points='64.0,55.4 96.0,0.0 128.0,55.4' fill='%235bbbff' fill-opacity='0.208'/%3E%3Cpolygon points='128.0,55.4 160.0,0.0 192.0,55.4' fill='%23ffffff' fill-opacity='0.223'/%3E%3Cpolygon points='160.0,0.0 224.0,0.0 192.0,55.4' fill='%235bbbff' fill-opacity='0.128'/%3E%3Cpolygon points='224.0,0.0 288.0,0.0 256.0,55.4' fill='%23ffffff' fill-opacity='0.185'/%3E%3Cpolygon points='288.0,0.0 352.0,0.0 320.0,55.4' fill='%23ffffff' fill-opacity='0.293'/%3E%3Cpolygon points='-16.0,110.8 16.0,55.4 48.0,110.8' fill='%23ffffff' fill-opacity='0.236'/%3E%3Cpolygon points='16.0,55.4 80.0,55.4 48.0,110.8' fill='%235bbbff' fill-opacity='0.162'/%3E%3Cpolygon points='112.0,110.8 144.0,55.4 176.0,110.8' fill='%23ffffff' fill-opacity='0.143'/%3E%3Cpolygon points='144.0,55.4 208.0,55.4 176.0,110.8' fill='%23ffffff' fill-opacity='0.122'/%3E%3Cpolygon points='176.0,110.8 208.0,55.4 240.0,110.8' fill='%235bbbff' fill-opacity='0.126'/%3E%3Cpolygon points='240.0,110.8 272.0,55.4 304.0,110.8' fill='%235bbbff' fill-opacity='0.105'/%3E%3Cpolygon points='272.0,55.4 336.0,55.4 304.0,110.8' fill='%235bbbff' fill-opacity='0.104'/%3E%3Cpolygon points='304.0,110.8 336.0,55.4 368.0,110.8' fill='%235bbbff' fill-opacity='0.200'/%3E%3Cpolygon points='32.0,110.8 96.0,110.8 64.0,166.3' fill='%23ffffff' fill-opacity='0.060'/%3E%3Cpolygon points='64.0,166.3 96.0,110.8 128.0,166.3' fill='%235bbbff' fill-opacity='0.144'/%3E%3Cpolygon points='96.0,110.8 160.0,110.8 128.0,166.3' fill='%235bbbff' fill-opacity='0.093'/%3E%3Cpolygon points='128.0,166.3 160.0,110.8 192.0,166.3' fill='%235bbbff' fill-opacity='0.110'/%3E%3Cpolygon points='160.0,110.8 224.0,110.8 192.0,166.3' fill='%23ffffff' fill-opacity='0.110'/%3E%3Cpolygon points='224.0,110.8 288.0,110.8 256.0,166.3' fill='%23ffffff' fill-opacity='0.066'/%3E%3Cpolygon points='256.0,166.3 288.0,110.8 320.0,166.3' fill='%235bbbff' fill-opacity='0.169'/%3E%3Cpolygon points='288.0,110.8 352.0,110.8 320.0,166.3' fill='%235bbbff' fill-opacity='0.169'/%3E%3Cpolygon points='-16.0,221.7 16.0,166.3 48.0,221.7' fill='%23ffffff' fill-opacity='0.089'/%3E%3Cpolygon points='48.0,221.7 80.0,166.3 112.0,221.7' fill='%235bbbff' fill-opacity='0.055'/%3E%3Cpolygon points='80.0,166.3 144.0,166.3 112.0,221.7' fill='%23ffffff' fill-opacity='0.107'/%3E%3Cpolygon points='112.0,221.7 144.0,166.3 176.0,221.7' fill='%235bbbff' fill-opacity='0.034'/%3E%3Cpolygon points='144.0,166.3 208.0,166.3 176.0,221.7' fill='%23ffffff' fill-opacity='0.078'/%3E%3Cpolygon points='176.0,221.7 208.0,166.3 240.0,221.7' fill='%235bbbff' fill-opacity='0.079'/%3E%3Cpolygon points='208.0,166.3 272.0,166.3 240.0,221.7' fill='%23ffffff' fill-opacity='0.080'/%3E%3Cpolygon points='240.0,221.7 272.0,166.3 304.0,221.7' fill='%23ffffff' fill-opacity='0.123'/%3E%3Cpolygon points='-32.0,221.7 32.0,221.7 0.0,277.1' fill='%235bbbff' fill-opacity='0.061'/%3E%3Cpolygon points='0.0,277.1 32.0,221.7 64.0,277.1' fill='%235bbbff' fill-opacity='0.033'/%3E%3Cpolygon points='160.0,221.7 224.0,221.7 192.0,277.1' fill='%235bbbff' fill-opacity='0.068'/%3E%3Cpolygon points='224.0,221.7 288.0,221.7 256.0,277.1' fill='%23ffffff' fill-opacity='0.023'/%3E%3Cpolygon points='256.0,277.1 288.0,221.7 320.0,277.1' fill='%235bbbff' fill-opacity='0.023'/%3E%3Cpolygon points='16.0,277.1 80.0,277.1 48.0,332.5' fill='%23ffffff' fill-opacity='0.008'/%3E%3Cpolygon points='80.0,277.1 144.0,277.1 112.0,332.5' fill='%235bbbff' fill-opacity='0.007'/%3E%3Cpolygon points='144.0,277.1 208.0,277.1 176.0,332.5' fill='%23ffffff' fill-opacity='0.013'/%3E%3Cpolygon points='176.0,332.5 208.0,277.1 240.0,332.5' fill='%235bbbff' fill-opacity='0.013'/%3E%3Cpolygon points='240.0,332.5 272.0,277.1 304.0,332.5' fill='%235bbbff' fill-opacity='0.018'/%3E%3Cpolygon points='304.0,332.5 336.0,277.1 368.0,332.5' fill='%235bbbff' fill-opacity='0.007'/%3E%3C/svg%3E");
+  --tri-light-foot: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='220' viewBox='0 0 240 220'%3E%3Cg transform='translate(0 220) scale(1 -1)'%3E%3Cpolygon points='-32.0,0.0 32.0,0.0 0.0,55.4' fill='%235bbbff' fill-opacity='0.125'/%3E%3Cpolygon points='0.0,55.4 32.0,0.0 64.0,55.4' fill='%23ffffff' fill-opacity='0.153'/%3E%3Cpolygon points='32.0,0.0 96.0,0.0 64.0,55.4' fill='%23ffffff' fill-opacity='0.075'/%3E%3Cpolygon points='128.0,55.4 160.0,0.0 192.0,55.4' fill='%235bbbff' fill-opacity='0.118'/%3E%3Cpolygon points='160.0,0.0 224.0,0.0 192.0,55.4' fill='%235bbbff' fill-opacity='0.165'/%3E%3Cpolygon points='192.0,55.4 224.0,0.0 256.0,55.4' fill='%235bbbff' fill-opacity='0.133'/%3E%3Cpolygon points='48.0,110.8 80.0,55.4 112.0,110.8' fill='%235bbbff' fill-opacity='0.122'/%3E%3Cpolygon points='80.0,55.4 144.0,55.4 112.0,110.8' fill='%23ffffff' fill-opacity='0.035'/%3E%3Cpolygon points='112.0,110.8 144.0,55.4 176.0,110.8' fill='%23ffffff' fill-opacity='0.119'/%3E%3Cpolygon points='144.0,55.4 208.0,55.4 176.0,110.8' fill='%23ffffff' fill-opacity='0.113'/%3E%3Cpolygon points='240.0,110.8 272.0,55.4 304.0,110.8' fill='%235bbbff' fill-opacity='0.094'/%3E%3Cpolygon points='272.0,55.4 336.0,55.4 304.0,110.8' fill='%235bbbff' fill-opacity='0.050'/%3E%3Cpolygon points='304.0,110.8 336.0,55.4 368.0,110.8' fill='%235bbbff' fill-opacity='0.070'/%3E%3Cpolygon points='-32.0,110.8 32.0,110.8 0.0,166.3' fill='%235bbbff' fill-opacity='0.064'/%3E%3Cpolygon points='0.0,166.3 32.0,110.8 64.0,166.3' fill='%23ffffff' fill-opacity='0.045'/%3E%3Cpolygon points='32.0,110.8 96.0,110.8 64.0,166.3' fill='%235bbbff' fill-opacity='0.086'/%3E%3Cpolygon points='64.0,166.3 96.0,110.8 128.0,166.3' fill='%23ffffff' fill-opacity='0.081'/%3E%3Cpolygon points='128.0,166.3 160.0,110.8 192.0,166.3' fill='%23ffffff' fill-opacity='0.083'/%3E%3Cpolygon points='192.0,166.3 224.0,110.8 256.0,166.3' fill='%235bbbff' fill-opacity='0.034'/%3E%3Cpolygon points='224.0,110.8 288.0,110.8 256.0,166.3' fill='%235bbbff' fill-opacity='0.071'/%3E%3Cpolygon points='-16.0,221.7 16.0,166.3 48.0,221.7' fill='%235bbbff' fill-opacity='0.028'/%3E%3Cpolygon points='48.0,221.7 80.0,166.3 112.0,221.7' fill='%235bbbff' fill-opacity='0.029'/%3E%3Cpolygon points='176.0,221.7 208.0,166.3 240.0,221.7' fill='%235bbbff' fill-opacity='0.029'/%3E%3Cpolygon points='240.0,221.7 272.0,166.3 304.0,221.7' fill='%235bbbff' fill-opacity='0.023'/%3E%3Cpolygon points='272.0,166.3 336.0,166.3 304.0,221.7' fill='%235bbbff' fill-opacity='0.015'/%3E%3C/g%3E%3C/svg%3E");
+  --tri-dark-top: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='300' viewBox='0 0 240 300'%3E%3Cpolygon points='-32.0,0.0 32.0,0.0 0.0,55.4' fill='%235bbbff' fill-opacity='0.107'/%3E%3Cpolygon points='64.0,55.4 96.0,0.0 128.0,55.4' fill='%235bbbff' fill-opacity='0.101'/%3E%3Cpolygon points='128.0,55.4 160.0,0.0 192.0,55.4' fill='%235bbbff' fill-opacity='0.111'/%3E%3Cpolygon points='160.0,0.0 224.0,0.0 192.0,55.4' fill='%235bbbff' fill-opacity='0.074'/%3E%3Cpolygon points='192.0,55.4 224.0,0.0 256.0,55.4' fill='%235bbbff' fill-opacity='0.119'/%3E%3Cpolygon points='256.0,55.4 288.0,0.0 320.0,55.4' fill='%235bbbff' fill-opacity='0.068'/%3E%3Cpolygon points='288.0,0.0 352.0,0.0 320.0,55.4' fill='%235bbbff' fill-opacity='0.059'/%3E%3Cpolygon points='-16.0,110.8 16.0,55.4 48.0,110.8' fill='%235bbbff' fill-opacity='0.080'/%3E%3Cpolygon points='80.0,55.4 144.0,55.4 112.0,110.8' fill='%235bbbff' fill-opacity='0.127'/%3E%3Cpolygon points='144.0,55.4 208.0,55.4 176.0,110.8' fill='%235bbbff' fill-opacity='0.126'/%3E%3Cpolygon points='208.0,55.4 272.0,55.4 240.0,110.8' fill='%235bbbff' fill-opacity='0.086'/%3E%3Cpolygon points='240.0,110.8 272.0,55.4 304.0,110.8' fill='%235bbbff' fill-opacity='0.060'/%3E%3Cpolygon points='304.0,110.8 336.0,55.4 368.0,110.8' fill='%235bbbff' fill-opacity='0.076'/%3E%3Cpolygon points='0.0,166.3 32.0,110.8 64.0,166.3' fill='%235bbbff' fill-opacity='0.050'/%3E%3Cpolygon points='64.0,166.3 96.0,110.8 128.0,166.3' fill='%235bbbff' fill-opacity='0.052'/%3E%3Cpolygon points='96.0,110.8 160.0,110.8 128.0,166.3' fill='%235bbbff' fill-opacity='0.031'/%3E%3Cpolygon points='128.0,166.3 160.0,110.8 192.0,166.3' fill='%235bbbff' fill-opacity='0.043'/%3E%3Cpolygon points='160.0,110.8 224.0,110.8 192.0,166.3' fill='%235bbbff' fill-opacity='0.061'/%3E%3Cpolygon points='224.0,110.8 288.0,110.8 256.0,166.3' fill='%235bbbff' fill-opacity='0.056'/%3E%3Cpolygon points='256.0,166.3 288.0,110.8 320.0,166.3' fill='%235bbbff' fill-opacity='0.075'/%3E%3Cpolygon points='16.0,166.3 80.0,166.3 48.0,221.7' fill='%235bbbff' fill-opacity='0.023'/%3E%3Cpolygon points='80.0,166.3 144.0,166.3 112.0,221.7' fill='%235bbbff' fill-opacity='0.054'/%3E%3Cpolygon points='112.0,221.7 144.0,166.3 176.0,221.7' fill='%235bbbff' fill-opacity='0.069'/%3E%3Cpolygon points='176.0,221.7 208.0,166.3 240.0,221.7' fill='%235bbbff' fill-opacity='0.044'/%3E%3Cpolygon points='208.0,166.3 272.0,166.3 240.0,221.7' fill='%235bbbff' fill-opacity='0.063'/%3E%3Cpolygon points='240.0,221.7 272.0,166.3 304.0,221.7' fill='%235bbbff' fill-opacity='0.041'/%3E%3Cpolygon points='-32.0,221.7 32.0,221.7 0.0,277.1' fill='%235bbbff' fill-opacity='0.015'/%3E%3Cpolygon points='32.0,221.7 96.0,221.7 64.0,277.1' fill='%235bbbff' fill-opacity='0.037'/%3E%3Cpolygon points='64.0,277.1 96.0,221.7 128.0,277.1' fill='%235bbbff' fill-opacity='0.039'/%3E%3Cpolygon points='96.0,221.7 160.0,221.7 128.0,277.1' fill='%235bbbff' fill-opacity='0.034'/%3E%3Cpolygon points='128.0,277.1 160.0,221.7 192.0,277.1' fill='%235bbbff' fill-opacity='0.028'/%3E%3Cpolygon points='224.0,221.7 288.0,221.7 256.0,277.1' fill='%235bbbff' fill-opacity='0.017'/%3E%3Cpolygon points='256.0,277.1 288.0,221.7 320.0,277.1' fill='%235bbbff' fill-opacity='0.032'/%3E%3Cpolygon points='288.0,221.7 352.0,221.7 320.0,277.1' fill='%235bbbff' fill-opacity='0.019'/%3E%3Cpolygon points='-16.0,332.5 16.0,277.1 48.0,332.5' fill='%235bbbff' fill-opacity='0.003'/%3E%3Cpolygon points='16.0,277.1 80.0,277.1 48.0,332.5' fill='%235bbbff' fill-opacity='0.008'/%3E%3Cpolygon points='48.0,332.5 80.0,277.1 112.0,332.5' fill='%235bbbff' fill-opacity='0.004'/%3E%3Cpolygon points='80.0,277.1 144.0,277.1 112.0,332.5' fill='%235bbbff' fill-opacity='0.007'/%3E%3Cpolygon points='112.0,332.5 144.0,277.1 176.0,332.5' fill='%235bbbff' fill-opacity='0.008'/%3E%3Cpolygon points='144.0,277.1 208.0,277.1 176.0,332.5' fill='%235bbbff' fill-opacity='0.004'/%3E%3Cpolygon points='176.0,332.5 208.0,277.1 240.0,332.5' fill='%235bbbff' fill-opacity='0.011'/%3E%3Cpolygon points='304.0,332.5 336.0,277.1 368.0,332.5' fill='%235bbbff' fill-opacity='0.009'/%3E%3C/svg%3E");
+  --tri-dark-foot: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='220' viewBox='0 0 240 220'%3E%3Cg transform='translate(0 220) scale(1 -1)'%3E%3Cpolygon points='-32.0,0.0 32.0,0.0 0.0,55.4' fill='%235bbbff' fill-opacity='0.069'/%3E%3Cpolygon points='0.0,55.4 32.0,0.0 64.0,55.4' fill='%235bbbff' fill-opacity='0.087'/%3E%3Cpolygon points='32.0,0.0 96.0,0.0 64.0,55.4' fill='%235bbbff' fill-opacity='0.045'/%3E%3Cpolygon points='64.0,55.4 96.0,0.0 128.0,55.4' fill='%235bbbff' fill-opacity='0.042'/%3E%3Cpolygon points='192.0,55.4 224.0,0.0 256.0,55.4' fill='%235bbbff' fill-opacity='0.066'/%3E%3Cpolygon points='224.0,0.0 288.0,0.0 256.0,55.4' fill='%235bbbff' fill-opacity='0.092'/%3E%3Cpolygon points='256.0,55.4 288.0,0.0 320.0,55.4' fill='%235bbbff' fill-opacity='0.099'/%3E%3Cpolygon points='288.0,0.0 352.0,0.0 320.0,55.4' fill='%235bbbff' fill-opacity='0.074'/%3E%3Cpolygon points='-16.0,110.8 16.0,55.4 48.0,110.8' fill='%235bbbff' fill-opacity='0.019'/%3E%3Cpolygon points='144.0,55.4 208.0,55.4 176.0,110.8' fill='%235bbbff' fill-opacity='0.068'/%3E%3Cpolygon points='176.0,110.8 208.0,55.4 240.0,110.8' fill='%235bbbff' fill-opacity='0.039'/%3E%3Cpolygon points='272.0,55.4 336.0,55.4 304.0,110.8' fill='%235bbbff' fill-opacity='0.066'/%3E%3Cpolygon points='-32.0,110.8 32.0,110.8 0.0,166.3' fill='%235bbbff' fill-opacity='0.042'/%3E%3Cpolygon points='96.0,110.8 160.0,110.8 128.0,166.3' fill='%235bbbff' fill-opacity='0.035'/%3E%3Cpolygon points='128.0,166.3 160.0,110.8 192.0,166.3' fill='%235bbbff' fill-opacity='0.037'/%3E%3Cpolygon points='192.0,166.3 224.0,110.8 256.0,166.3' fill='%235bbbff' fill-opacity='0.046'/%3E%3Cpolygon points='224.0,110.8 288.0,110.8 256.0,166.3' fill='%235bbbff' fill-opacity='0.049'/%3E%3Cpolygon points='256.0,166.3 288.0,110.8 320.0,166.3' fill='%235bbbff' fill-opacity='0.035'/%3E%3Cpolygon points='288.0,110.8 352.0,110.8 320.0,166.3' fill='%235bbbff' fill-opacity='0.032'/%3E%3Cpolygon points='48.0,221.7 80.0,166.3 112.0,221.7' fill='%235bbbff' fill-opacity='0.024'/%3E%3Cpolygon points='80.0,166.3 144.0,166.3 112.0,221.7' fill='%235bbbff' fill-opacity='0.021'/%3E%3Cpolygon points='112.0,221.7 144.0,166.3 176.0,221.7' fill='%235bbbff' fill-opacity='0.010'/%3E%3Cpolygon points='176.0,221.7 208.0,166.3 240.0,221.7' fill='%235bbbff' fill-opacity='0.023'/%3E%3Cpolygon points='272.0,166.3 336.0,166.3 304.0,221.7' fill='%235bbbff' fill-opacity='0.009'/%3E%3Cpolygon points='304.0,221.7 336.0,166.3 368.0,221.7' fill='%235bbbff' fill-opacity='0.015'/%3E%3C/g%3E%3C/svg%3E");
 
   /*
    * direction.md 3.1: GyeonggiTitle for every letter (the @font-face rules above), Pretendard for
@@ -305,6 +334,19 @@
     --login-head-top: #cdeeff;
     --login-head-bottom: #eef9ff;
     --login-close: #2d4664;
+    --panel-ground: #eef6ff;
+    --panel-top: #f6fbff;
+    --panel-bottom: #e4f1fd;
+    --panel-shadow: 4px 0 14px -6px rgb(19 41 75 / 0.28), 4px 0 16px -4px transparent;
+    --panel-plate: #ffffff;
+    --panel-plate-drop: #cfe3f6;
+    --panel-head-current: #1561a8;
+    --panel-foot: #e6f2fd;
+    --panel-foot-line: #cfe3f6;
+    --tile-edge: #cfe0f1;
+    --tile-drop: #c4d8ee;
+    --tile-icon: #2a72b8;
+    --tile-hover: #eef6ff;
   }
 }
 
@@ -10618,10 +10660,11 @@ li[data-dnd-dragging] > .drag-handle {
  * old frame goes (31.5), its rules above (.site-framed, .site-body, .sidebar, .site-nav*, the rail
  * and .header-alert) go with it, and this block stays.
  *
- * So far plain: the frame, the regrouped menu and the foot. The look (C, with A as a switch, 31.4),
- * folding groups (31.1), the collapse button and rail (31.2) and the 56px top bar with its drawer
- * (31.3) come next. Below 64rem the page keeps today's header band, with this frame's menu and foot
- * in its menu; the band's own mode button stands for the foot's there.
+ * The navigation roots (the sidebar and the narrow menu) carry the class `panel`, the look A:
+ * the panel ground, rows with the party tab's cut plate, the foot strip. `data-nav="tiles"` on a
+ * root adds the look C: the four top items as leaned tiles (31.4). Below 64rem the page keeps
+ * today's header band, with this frame's menu and foot in its menu (the 56px top bar and its
+ * drawer come later, 31.3); the band's own mode button stands for the foot's there.
  */
 .frame-side {
   display: none;
@@ -10637,57 +10680,68 @@ li[data-dnd-dragging] > .drag-handle {
   list-style: none;
 }
 
-/* Groups 12px apart, by space alone (31.4). */
+/* Groups 12px apart, by space alone: no lines between them (31.4). */
 .frame-nav-group + .frame-nav-group {
   margin-block-start: var(--space-3);
 }
 
-/* A group's name, with its 20px drawing; the items stand under its words (30px in). */
-.frame-nav-label {
+/*
+ * A row: an item, or a group's head (a button that folds the group). 44px, the 20px drawing 10px
+ * before the word; a group's items stand under its word, 30px in. The plate under a row is its
+ * ::before, cut at the right like the party tab (31.4 "Rows"): none at rest, white on hover, sky
+ * for the current page. The focus ring is on the row's box, which the cut does not clip.
+ */
+.frame-nav a,
+.frame-nav-head {
+  position: relative;
+  isolation: isolate;
   display: flex;
   align-items: center;
   gap: 10px;
+  box-sizing: border-box;
+  width: 100%;
   min-height: 2.75rem;
-  margin: 0;
   padding: 0 0.625rem;
-  color: var(--ink-muted);
+  border: none;
+  border-radius: var(--radius-s) 0 0 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
   font-size: var(--size-xs);
   font-weight: 700;
   line-height: 1.2;
   letter-spacing: var(--tracking-text);
-}
-
-.frame-nav-group[data-current] > .frame-nav-label {
-  color: var(--ink);
-}
-
-.frame-nav a {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 2.75rem;
-  padding: 0 0.625rem;
-  border-radius: var(--radius-s);
-  color: var(--ink);
-  font-size: var(--size-xs);
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: var(--tracking-text);
+  text-align: start;
   text-decoration: none;
+  cursor: pointer;
 }
 
-.frame-nav-label + ul a {
+.frame-nav a::before,
+.frame-nav-head::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: var(--radius-s) 0 0 0;
+  background: transparent;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 0.6875rem) 100%, 0 100%);
+}
+
+.frame-nav ul a {
   padding-inline-start: calc(0.625rem + 30px);
 }
 
-.frame-nav a:hover {
-  background: var(--band-hover);
+.frame-nav a:hover::before,
+.frame-nav-head:hover::before {
+  background: var(--panel-plate);
 }
 
-/* The current page on the sky, its word in --on-sky (31.4; the cut plate comes with the look). */
 .frame-nav a[aria-current="page"] {
-  background: var(--sky);
   color: var(--on-sky);
+}
+
+.frame-nav a[aria-current="page"]::before {
+  background: var(--sky);
 }
 
 .frame-nav-icon {
@@ -10695,15 +10749,97 @@ li[data-dnd-dragging] > .drag-handle {
   color: var(--ink-muted);
 }
 
-.frame-nav-label .frame-nav-icon,
 .frame-nav a[aria-current="page"] .frame-nav-icon {
-  color: inherit;
+  color: var(--on-sky);
+}
+
+/* The head word of the group holding the current page: deep sky (31.4). */
+.frame-nav-group[data-current] > .frame-nav-head {
+  color: var(--panel-head-current);
+}
+
+/* The chevron at the head's end: down while open, turned right while folded. */
+.frame-nav-chevron {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-inline-start: auto;
+  color: var(--ink-muted);
+}
+
+.frame-nav-group[data-folded] .frame-nav-chevron {
+  transform: rotate(-90deg);
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .frame-nav a {
+  .frame-nav a::before,
+  .frame-nav-head::before {
     transition: background-color 120ms;
   }
+
+  .frame-nav-chevron {
+    transition: transform 120ms;
+  }
+}
+
+/*
+ * Look C (data-nav="tiles", 31.4 "Tiles"): the four top items as tiles leaned -10° like the
+ * lobby's buttons, two columns in the sidebar: a 22px drawing over the 14px word, a white plate
+ * with a 1px edge and the game's 2px drop; sky for the current page. The plate is the ::before,
+ * leaned and not cut; the focus ring follows the lean on it.
+ */
+[data-nav="tiles"] .frame-nav-group[data-group="top"] ul {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 12px;
+  padding: 2px 10px 6px 6px;
+}
+
+[data-nav="tiles"] .frame-nav-group[data-group="top"] a {
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  height: 4.25rem;
+  padding: 0;
+  border-radius: var(--radius-s);
+}
+
+[data-nav="tiles"] .frame-nav-group[data-group="top"] a::before {
+  border: 1px solid var(--tile-edge);
+  border-radius: var(--radius-s);
+  background: var(--panel-plate);
+  box-shadow: 0 2px 0 var(--tile-drop);
+  clip-path: none;
+  transform: skewX(-10deg);
+}
+
+[data-nav="tiles"] .frame-nav-group[data-group="top"] .frame-nav-icon {
+  width: 22px;
+  height: 22px;
+  color: var(--tile-icon);
+}
+
+[data-nav="tiles"] .frame-nav-group[data-group="top"] a:hover::before {
+  background: var(--tile-hover);
+}
+
+[data-nav="tiles"] .frame-nav-group[data-group="top"] a[aria-current="page"]::before {
+  border-color: var(--tile-current-edge);
+  background: var(--sky);
+  box-shadow: 0 2px 0 var(--tile-current-drop);
+}
+
+[data-nav="tiles"] .frame-nav-group[data-group="top"] a[aria-current="page"] .frame-nav-icon {
+  color: var(--on-sky);
+}
+
+[data-nav="tiles"] .frame-nav-group[data-group="top"] a:focus-visible {
+  outline: none;
+}
+
+[data-nav="tiles"] .frame-nav-group[data-group="top"] a:focus-visible::before {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 /* The foot (31.1): the account place, the logout failure band, the mode button, the preview note. */
@@ -10714,13 +10850,17 @@ li[data-dnd-dragging] > .drag-handle {
   padding-block: var(--space-2) var(--space-3);
 }
 
+/* The member's name and 로그아웃 on a white plate with a 1px drop (31.4 "Foot"). */
 .frame-account {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   column-gap: var(--space-2);
-  padding-inline-start: 0.625rem;
+  padding: 2px 4px 2px 12px;
+  border-radius: var(--radius-s);
+  background: var(--panel-plate);
+  box-shadow: 0 1px 0 var(--panel-plate-drop);
 }
 
 .frame-foot .link-button {
@@ -10800,6 +10940,33 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 /*
+ * In the narrow menu, on the band's paper, a row's hover plate is --fog (31.4 "Rows") and the
+ * tiles stand in one row of four (31.4 "Drawer"), inside the frame (no reach into the gutter).
+ */
+@media (width < 64rem) {
+  .frame-drawer .frame-nav a:hover::before,
+  .frame-drawer .frame-nav-head:hover::before {
+    background: var(--fog);
+  }
+
+  .frame-drawer .frame-nav-head {
+    width: calc(100% + 1.25rem);
+    margin-inline: -0.625rem;
+  }
+
+  .frame-drawer[data-nav="tiles"] .frame-nav-group[data-group="top"] ul {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px 10px;
+    padding: 8px 4px 4px;
+  }
+
+  .frame-drawer[data-nav="tiles"] .frame-nav-group[data-group="top"] a {
+    width: auto;
+    margin-inline: 0;
+  }
+}
+
+/*
  * From 64rem (31.1): no header. The sidebar, 15rem, runs the screen's height and sticks, scrolling
  * inside when it is taller, its foot stuck to its bottom; the page starts at the top in the second
  * column (2rem at its top, a 64rem frame with a 2rem gutter at least), the footer under it alone.
@@ -10821,12 +10988,12 @@ li[data-dnd-dragging] > .drag-handle {
     grid-area: 1 / 1 / 3 / 2;
     position: sticky;
     top: 0;
+    z-index: 6;
     align-self: start;
     box-sizing: border-box;
     height: 100dvh;
     overflow-y: auto;
     padding: 14px 10px 0 12px;
-    border-inline-end: 1px solid var(--line);
     background: var(--band);
   }
 
@@ -10847,7 +11014,47 @@ li[data-dnd-dragging] > .drag-handle {
   .frame-side .frame-foot {
     position: sticky;
     bottom: 0;
+    margin-inline: -12px -10px;
+    padding-inline: 12px 10px;
     background: var(--band);
+  }
+
+  /*
+   * The panel (31.4 "Panel ground"): a pale sky gradient over its base, the triangle fields at the
+   * top right (fading down) and the bottom left (fading up), and a soft shadow on the right edge
+   * in place of a line; the sidebar sits above the page. The foot is a strip with a hairline.
+   */
+  .frame-side.panel {
+    background-color: var(--panel-ground);
+    background-image:
+      var(--tri-light-top), var(--tri-light-foot),
+      linear-gradient(to bottom, var(--panel-top), var(--panel-bottom));
+    background-repeat: no-repeat;
+    background-position:
+      top right,
+      bottom left,
+      0 0;
+    background-size:
+      240px 300px,
+      240px 220px,
+      100% 100%;
+    box-shadow: var(--panel-shadow);
+  }
+
+  :root[data-theme="dark"] .frame-side.panel {
+    background-image:
+      var(--tri-dark-top), var(--tri-dark-foot),
+      linear-gradient(to bottom, var(--panel-top), var(--panel-bottom));
+  }
+
+  .frame-side.panel .frame-foot {
+    background: var(--panel-foot);
+    box-shadow: 0 -1px 0 var(--panel-foot-line);
+  }
+
+  .frame-side.panel .frame-foot .theme-toggle:hover,
+  .frame-side.panel .frame-foot .link-button:hover {
+    background: var(--panel-plate);
   }
 
   .site-frame > .page {

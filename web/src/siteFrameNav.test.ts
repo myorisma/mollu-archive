@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { FRAME_NAV, type FrameNavGroup, frameItemLabel, frameNavFor } from './siteFrameNav';
+import {
+  FRAME_NAV,
+  type FrameNavGroup,
+  frameItemLabel,
+  frameNavFor,
+  NAV_TILES,
+  navRootProps,
+} from './siteFrameNav';
 import { comingSoonScreens, SITE_NAV } from './siteNav';
 
 const shape = (groups: readonly FrameNavGroup[]) =>
@@ -80,5 +87,16 @@ describe('frameNavFor', () => {
   it('adds 나의 집무실 for a member and 관리 for an admin', () => {
     expect(shape(frameNavFor('member'))).toEqual([TOP, RAIDS, STORY, OFFICE]);
     expect(shape(frameNavFor('admin'))).toEqual([TOP, RAIDS, STORY, OFFICE, ADMIN]);
+  });
+});
+
+describe('the look switch (direction.md 31.4)', () => {
+  it('is C now: the panel with the tiles', () => {
+    expect(NAV_TILES).toBe(true);
+    expect(navRootProps()).toEqual({ className: 'panel', 'data-nav': 'tiles' });
+  });
+
+  it('draws A as the same panel without the tiles attribute', () => {
+    expect(navRootProps(false)).toEqual({ className: 'panel' });
   });
 });
