@@ -8,7 +8,6 @@ import {
   readLoginFlag,
   WITHDRAWN_STATE,
 } from '../login';
-import { frameItemLabel } from '../siteFrameNav';
 import { type ComingSoon, reaches } from '../siteNav';
 import { useArrivalFocus } from '../useArrivalFocus';
 import { useGameButton } from './GameButton';
@@ -101,7 +100,7 @@ export function ComingSoonRoute({ screen }: { screen: ComingSoon }) {
     if (screen.audience === 'admin') return <GoHome notice="missing" />;
     return <GoHome notice="login" />;
   }
-  return <ComingSoonPage label={frameItemLabel(screen.item)} line={screen.line} />;
+  return <ComingSoonPage label={screen.item.label} line={screen.line} />;
 }
 
 /**

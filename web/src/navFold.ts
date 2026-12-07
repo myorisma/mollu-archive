@@ -6,7 +6,7 @@ import { useSyncExternalStore } from 'react';
  * folded on that device, not per account. With storage blocked the choice lasts for the page.
  * The group holding the current page is shown open whatever is stored (SiteFrame.tsx); what is
  * stored for it still holds on the pages outside it.
- * The sidebar's copy and the narrow menu's read the same state.
+ * The sidebar's copy and the drawer's read the same state.
  */
 
 /** The localStorage key: a JSON list of folded group ids. Nothing stored is "all open". */

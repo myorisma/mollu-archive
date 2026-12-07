@@ -1,4 +1,12 @@
-import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import { Link } from 'react-router';
 import { useAccount, viewerOf } from '../account';
 import { teacherName } from '../displayName';
@@ -28,8 +36,8 @@ import { ThemeToggle } from './ThemeToggle';
  *
  * From 64rem no header; a 15rem sidebar the height of the screen that sticks, with the logo,
  * the regrouped menu (siteFrameNav.ts), whose named groups fold (navFold.ts), and a foot with the
- * account place, the logout failure band and the mode button; the page from the top, the footer under the page's column only. The sidebar and the
- * narrow menu are navigation roots with the panel look, C or A (navRootProps, 31.4). The button
+ * account place, the logout failure band and the mode button; the page from the top, the footer
+ * under the page's column only. The sidebar and the drawer are navigation roots with the panel look, C or A (navRootProps, 31.4). The button
  * at the logo's end collapses the sidebar into the 72px rail (navRail.ts, 31.2): icons with their
  * names on hover and focus, a flyout per group and for the account. Below 64rem a 56px top bar
  * holds the logo and the menu button, which opens the same menu and foot in a drawer
@@ -74,7 +82,15 @@ export function SiteFrame({ path, children }: Props) {
   const sideRef = useRef<HTMLElement>(null);
   const flyout = useFlyout(path, rail, sideRef);
   // The drawer is for the narrow screens: from 64rem the sidebar stands for it (5.1 "Phone header").
+  // Widening past 64rem closes it for good, so narrowing again does not open it unasked.
+  if (besidePage && menu.open) menu.close();
   const drawerOpen = menu.open && !besidePage;
+  // Where the menu button is not shown, the focus that was in the drawer goes to the sidebar's
+  // first control: the same menu, now beside the page.
+  const focusSidebar = () => {
+    const controls = sideRef.current?.querySelectorAll<HTMLElement>('a[href], button') ?? [];
+    [...controls].find((control) => control.checkVisibility?.() ?? true)?.focus();
+  };
 
   return (
     <div className="site site-frame" data-rail={rail || undefined} data-wide={wide || undefined}>
@@ -95,6 +111,7 @@ export function SiteFrame({ path, children }: Props) {
         open={drawerOpen}
         onClose={menu.closeByItem}
         returnFocus={menu.toggleRef}
+        focusElsewhere={focusSidebar}
         className={look.className}
         nav={look['data-nav']}
       >
@@ -177,25 +194,33 @@ const PERSON = 'M10 9.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M4 17c.8-3 3.2-4.5 6-4.5s5.
 type Flyout = {
   isOpen: (id: string) => boolean;
   toggle: (id: string) => void;
+  /** Opens [id] whatever is open (the account's, when its logout fails). */
+  open: (id: string) => void;
   close: () => void;
 };
 
 /**
  * One flyout open at a time, for the screen it was opened on and only in the rail. A press opens
- * it; Esc (the focus back to its button), a press outside it, a press on another icon, or the
- * focus leaving it closes it. Its element is the one marked `data-flyout` with its id.
+ * it; Esc in it or on its button (the focus back to the button), a press outside it, a press on
+ * another icon, or the focus leaving it closes it. Its element is the one marked `data-flyout` with its id.
  */
 function useFlyout(path: string, rail: boolean, side: RefObject<HTMLElement | null>): Flyout {
   const [openOn, setOpenOn] = useState<{ id: string; path: string } | null>(null);
   const openId = rail && openOn?.path === path ? openOn.id : null;
+  // Stable for a screen, so an effect can call it when something happens, not on every render.
+  const open = useCallback((id: string) => setOpenOn({ id, path }), [path]);
 
   useEffect(() => {
     const owner = openId && side.current?.querySelector<HTMLElement>(`[data-flyout="${openId}"]`);
     if (!owner) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
       // Esc in a dialog over the page (the login popup) closes that dialog alone.
       if ((event.target as Element | null)?.closest?.('dialog')) return;
+      // Only while the focus is in the flyout or on its button, or nowhere (after a mouse press
+      // that gave no focus): Esc in a field of the page is that field's.
+      const focused = document.activeElement;
+      if (focused && focused !== document.body && !owner.contains(focused)) return;
       owner.querySelector('button')?.focus();
       setOpenOn(null);
     };
@@ -220,6 +245,7 @@ function useFlyout(path: string, rail: boolean, side: RefObject<HTMLElement | nu
   return {
     isOpen: (id) => openId === id,
     toggle: (id) => setOpenOn(openId === id ? null : { id, path }),
+    open,
     close: () => setOpenOn(null),
   };
 }
@@ -248,10 +274,10 @@ function NavIcon({ d, className = 'frame-nav-icon' }: { d: string; className?: s
 }
 
 /**
- * `<nav aria-label="사이트">` of the new frame (31.1 "Menu groups"): the four top items as a list
+ * `<nav aria-label="사이트">` (31.1 "Menu groups"): the four top items as a list
  * without a name, then each named group as a list named by its head, a button that folds and opens
  * it (`aria-expanded`, `aria-controls`; a folded list is `hidden`). It is drawn twice on a
- * page, in the sidebar and in the narrow menu, and styles.css shows one of the two by the width.
+ * page, in the sidebar and in the drawer, and styles.css shows one of the two by the width.
  */
 function FrameNav({
   className,
@@ -267,7 +293,7 @@ function FrameNav({
   fold: { isFolded: (id: string) => boolean; toggle: (id: string) => void };
   /** In the rail: a group's head opens its items in a flyout instead of folding them. */
   flyout?: Flyout;
-  /** A press on an item: the narrow menu or the flyout closes, its own item included. */
+  /** A press on an item: the drawer or the flyout closes, its own item included. */
   onNavigate?: () => void;
 }) {
   const id = useId();
@@ -431,6 +457,13 @@ function RailFoot({
   const door = useRef<HTMLButtonElement>(null);
   const panelId = useId();
   const open = flyout.isOpen('account');
+  // A failed logout is shown in the account's flyout, which may have closed while the request
+  // was out: it opens again with the band, and the failure is read from outside it, as a closed
+  // flyout reads nothing.
+  const { open: openFlyout } = flyout;
+  useEffect(() => {
+    if (alert) openFlyout('account');
+  }, [alert, openFlyout]);
   return (
     <div className="frame-foot">
       {account.status === 'member' && (
@@ -450,12 +483,11 @@ function RailFoot({
               <span className="account-name">{teacherName(account.me)}</span>
               <LogoutButton className="link-button" onError={onLogoutError} />
             </div>
-            {alert && (
-              <p role="alert" className="frame-alert">
-                {alert}
-              </p>
-            )}
+            {alert && <p className="frame-alert">{alert}</p>}
           </div>
+          <p role="alert" className="visually-hidden">
+            {alert}
+          </p>
         </div>
       )}
       {viewer === 'guest' && (

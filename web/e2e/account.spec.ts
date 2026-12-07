@@ -142,7 +142,7 @@ async function newTableLeaks(): Promise<string[]> {
   return (await tableLeaks()).filter((leak) => !leaksAtStart.has(leak));
 }
 
-/** The sidebar, whose 나의 집무실 holds the account place (direction.md 5.1a). */
+/** The sidebar, whose foot holds the account place (direction.md 31.1). */
 function accountMenu(page: Page) {
   return page.locator('.frame-side');
 }

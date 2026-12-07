@@ -216,7 +216,7 @@
    * weights only, 500 for running text and 700 for everything else. Not --text-*, which would read
    * as the text color.
    */
-  --size-2xs: 0.75rem; /* 12px: only the names under faces and their name bubble, a chip name's variant in brackets, the form badge, the editor's small notes, the sidebar's group names and the rail's top-level items, and the video player's note (direction.md 3.3, 5.1a, 5.8, 5.10) */
+  --size-2xs: 0.75rem; /* 12px: only the names under faces and their name bubble, a chip name's variant in brackets, the form badge, the editor's small notes, the title of a rail flyout, and the video player's note (direction.md 3.3, 5.8, 5.10, 31.2) */
   --size-xs: 0.875rem; /* 14px */
   --size-sm: 1rem; /* 16px */
   --size-md: 1.125rem; /* 18px */
@@ -2951,8 +2951,8 @@ input {
   min-height: 100vh;
 }
 
-/* "본문으로 건너뛰기", before the header (direction.md 5.1a): over the header's corner, and in sight
-   only while it has the focus. */
+/* "본문으로 건너뛰기", the first stop (direction.md 5.1a, 31.1): over the frame's top corner, and in
+   sight only while it has the focus. */
 .skip-link {
   position: absolute;
   inset-block-start: var(--space-2);
@@ -10250,7 +10250,8 @@ li[data-dnd-dragging] > .drag-handle {
   clip-path: polygon(0 0, 100% 0, calc(100% - 0.6875rem) 100%, 0 100%);
 }
 
-.frame-nav ul a {
+/* Only a named group's items stand under its word; the top items (look A) have no head. */
+.frame-nav-head + ul a {
   padding-inline-start: calc(0.625rem + 30px);
 }
 
@@ -10573,11 +10574,13 @@ li[data-dnd-dragging] > .drag-handle {
   box-shadow: 0 -1px 0 var(--panel-foot-line);
 }
 
-/* Each item and the mode button fill their row: the drawer's width and 10px into its gutter on both
+/* Each item, group head and the mode button fill their row: the drawer's width and 10px into its gutter on both
    sides, the hover plate too, so a right thumb can press the row's far end; the words stay on the
    line of the logo. (The tiles keep to the frame: their own rule.) */
 .frame-drawer .frame-nav a,
+.frame-drawer .frame-nav-head,
 .frame-drawer .theme-toggle {
+  width: calc(100% + 1.25rem);
   margin-inline: -0.625rem;
 }
 
@@ -10586,14 +10589,9 @@ li[data-dnd-dragging] > .drag-handle {
  * stand in one row of four (31.4 "Drawer"), inside the frame (no reach into the gutter).
  */
 @media (width < 64rem) {
-  .frame-drawer .frame-nav a:hover::before,
-  .frame-drawer .frame-nav-head:hover::before {
+  .frame-drawer .frame-nav a:not([aria-current="page"]):hover::before,
+  .frame-drawer .frame-nav-head:not([aria-disabled="true"]):hover::before {
     background: var(--fog);
-  }
-
-  .frame-drawer .frame-nav-head {
-    width: calc(100% + 1.25rem);
-    margin-inline: -0.625rem;
   }
 
   .frame-drawer[data-nav="tiles"] .frame-nav-group[data-group="top"] ul {
@@ -10788,6 +10786,18 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 /*
+ * Two tactic cards to a row only where the widened frame has about 1100px of its own (31.2
+ * "Caveat"): the 72px rail, the 2rem gutters on both sides, then 1100px. Below that one card is
+ * 48rem at most, as before; at 1024px with the rail a half would be about 438px.
+ */
+@media (width >= 77.25rem) {
+  .site-frame[data-wide] .mine-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/*
  * The rail (31.2), from 64rem while collapsed: 72px, from the top the favicon mark over the expand
  * button, the top items as 44px icons (leaned white tiles in look C, a leaned plate on hover and
  * for the current page in look A), one icon per named group (the current one on a leaned sky
@@ -10809,11 +10819,6 @@ li[data-dnd-dragging] > .drag-handle {
   .site-frame[data-wide] .page > .mine,
   .site-frame[data-wide] .board-list {
     max-width: none;
-  }
-
-  .site-frame[data-wide] .mine-list {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .site-frame > .frame-side[data-collapsed] {

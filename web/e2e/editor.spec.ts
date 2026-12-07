@@ -785,8 +785,8 @@ test('leaving with edits not saved asks first', async ({ page }) => {
   expect(browserAsked, 'nothing asks after a save').toEqual([]);
 });
 
-// The narrow menu and 로그아웃 ask too (direction.md 5.8 "떠나기 확인"), and a menu that an item
-// closed leaves the focus on the menu button whenever no new screen takes it (5.1 "폰 헤더").
+// The drawer and 로그아웃 ask too (direction.md 5.8 "떠나기 확인"), and a drawer that an item
+// closed leaves the focus on the menu button whenever no new screen takes it (31.3).
 test('the drawer and 로그아웃 ask before leaving edits not saved', async ({ page }) => {
   test.setTimeout(90_000);
   await signUp(page, MEMBER_SUBJECT, '작성자');

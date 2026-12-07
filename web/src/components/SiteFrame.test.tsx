@@ -1,9 +1,17 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import type { ReactNode } from 'react';
-import { MemoryRouter } from 'react-router';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { type ReactNode, useRef } from 'react';
+import {
+  createMemoryRouter,
+  MemoryRouter,
+  Navigate,
+  Outlet,
+  RouterProvider,
+  useLocation,
+} from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AccountProvider, useAccount } from '../account';
 import { NAV_FOLD_STORAGE_KEY, resetFoldsForTest } from '../navFold';
+import { tidyPath } from '../navigation';
 import { NAV_RAIL_STORAGE_KEY, resetRailForTest } from '../navRail';
 import {
   clearCsrfCookie,
@@ -14,6 +22,7 @@ import {
   problem,
   setCsrfCookie,
 } from '../testing/fakeServer';
+import { useArrivalFocus } from '../useArrivalFocus';
 import { LogoutButton } from './LogoutButton';
 import { SiteFrame } from './SiteFrame';
 import { GUEST_HINT } from './SiteFrameParts';
@@ -71,7 +80,7 @@ function memberAt(
   return renderAt(path);
 }
 
-describe('the new frame', () => {
+describe('the site frame', () => {
   it('has the sidebar between the skip link and the page, outside the footer', () => {
     fakeServer({ 'GET /api/v1/me': notLoggedIn });
     const side = renderAt('/terms');
@@ -372,6 +381,60 @@ describe('the rail (direction.md 31.2)', () => {
     expect(list.hidden).toBe(true);
   });
 
+  it('leaves Esc to a field of the page, and to a handler that took it', () => {
+    screenIs(1280);
+    localStorage.setItem(NAV_RAIL_STORAGE_KEY, 'collapsed');
+    fakeServer({ 'GET /api/v1/me': notLoggedIn });
+    const side = renderAt(
+      '/terms',
+      <>
+        <h1>본문</h1>
+        <input aria-label="필드" />
+      </>,
+    );
+    const head = within(side).getByRole('button', { name: '스토리' });
+    fireEvent.click(head);
+    const field = screen.getByRole('textbox', { name: '필드' });
+    field.focus();
+    fireEvent.keyDown(field, { key: 'Escape' });
+    expect(head.getAttribute('aria-expanded')).toBe('true');
+    expect(document.activeElement).toBe(field);
+
+    // In the flyout, an Esc a handler already took is not the flyout's either.
+    const item = within(side).getByRole('link', { name: '메인 스토리' });
+    item.focus();
+    item.addEventListener('keydown', (event) => event.preventDefault(), { once: true });
+    fireEvent.keyDown(item, { key: 'Escape' });
+    expect(head.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.keyDown(item, { key: 'Escape' });
+    expect(head.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(head);
+  });
+
+  it("opens the account's flyout again when its logout fails after it closed", async () => {
+    screenIs(1280);
+    localStorage.setItem(NAV_RAIL_STORAGE_KEY, 'collapsed');
+    const side = memberAt('/terms', () => problem(500));
+    const foot = side.querySelector('.frame-foot') as HTMLElement;
+    const person = await within(foot).findByRole('button', { name: '테스트선생 선생님' });
+    const panel = document.getElementById(
+      person.getAttribute('aria-controls') ?? '',
+    ) as HTMLElement;
+    fireEvent.click(person);
+    fireEvent.click(within(panel).getByRole('button', { name: '로그아웃' }));
+    fireEvent.pointerDown(screen.getByRole('main'));
+    expect(panel.hidden).toBe(true);
+
+    // Read from outside the flyout, and shown in it again.
+    const alert = await within(foot).findByRole('alert');
+    expect(alert.textContent).toBe(
+      '로그아웃하지 못했습니다. 잠시 뒤 다시 시도해 주세요. (HTTP 500)',
+    );
+    expect(panel.contains(alert)).toBe(false);
+    await waitFor(() => expect(panel.hidden).toBe(false));
+    expect(panel.querySelector('.frame-alert')?.textContent).toBe(alert.textContent);
+  });
+
   it("gives a member's account an icon whose flyout holds the name and 로그아웃", async () => {
     screenIs(1280);
     localStorage.setItem(NAV_RAIL_STORAGE_KEY, 'collapsed');
@@ -504,6 +567,50 @@ describe('the top bar and the drawer (direction.md 31.3)', () => {
     expect(document.activeElement).toBe(stops[0]);
   });
 
+  it('closes for good when the screen widens past 64rem', () => {
+    // A window whose width the test changes, telling each query's listeners.
+    let width = 390;
+    const queries: { query: string; listeners: Set<() => void> }[] = [];
+    const matches = (query: string) => {
+      const rule = /^\(width (<|>=) (\d+)rem\)$/.exec(query);
+      if (!rule) throw new Error(`Cannot read the media query ${query}`);
+      const edge = Number(rule[2]) * 16;
+      return rule[1] === '<' ? width < edge : width >= edge;
+    };
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => {
+        const entry = { query, listeners: new Set<() => void>() };
+        queries.push(entry);
+        return {
+          get matches() {
+            return matches(query);
+          },
+          media: query,
+          addEventListener: (_: string, listener: () => void) => entry.listeners.add(listener),
+          removeEventListener: (_: string, listener: () => void) =>
+            entry.listeners.delete(listener),
+        };
+      }),
+    );
+    const resize = (to: number) =>
+      act(() => {
+        width = to;
+        for (const entry of queries) for (const listener of entry.listeners) listener();
+      });
+
+    const { toggle, dialog } = open();
+    expect(dialog.hasAttribute('open')).toBe(true);
+    resize(1280);
+    expect(dialog.hasAttribute('open')).toBe(false);
+    // Not on the body. (jsdom draws no CSS, so the menu button still takes it here; in a browser
+    // it is hidden and the sidebar's first control does: e2e/site-frame.spec.ts.)
+    expect(document.activeElement).toBe(toggle);
+    resize(390);
+    expect(dialog.hasAttribute('open')).toBe(false);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  });
+
   it('is the sidebar, not a drawer, from 64rem', () => {
     vi.stubGlobal(
       'matchMedia',
@@ -518,7 +625,127 @@ describe('the top bar and the drawer (direction.md 31.3)', () => {
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     expect(dialog.hasAttribute('open')).toBe(false);
   });
+
+  /** The bar's menu button and its drawer, and whether the drawer is open. */
+  function drawerParts() {
+    const toggle = within(document.querySelector('.frame-bar') as HTMLElement).getByRole('button', {
+      name: '메뉴',
+    });
+    const dialog = document.getElementById(
+      toggle.getAttribute('aria-controls') ?? '',
+    ) as HTMLElement;
+    return { toggle, dialog };
+  }
+
+  function expectOpen(open: boolean) {
+    const { toggle, dialog } = drawerParts();
+    expect(toggle.getAttribute('aria-expanded')).toBe(String(open));
+    expect(dialog.hasAttribute('open')).toBe(open);
+  }
+
+  it('closes when the screen changes', () => {
+    fakeServer({ 'GET /api/v1/me': notLoggedIn });
+    const ui = (path: string) => (
+      <AccountProvider>
+        <SiteFrame path={path}>
+          <h1>본문</h1>
+        </SiteFrame>
+      </AccountProvider>
+    );
+    const view = render(ui('/terms'), { wrapper: MemoryRouter });
+    fireEvent.click(drawerParts().toggle);
+    expectOpen(true);
+    view.rerender(ui('/privacy'));
+    expectOpen(false);
+  });
+
+  it('gives the focus to the menu button when an item closes it, and a new screen takes it on', async () => {
+    fakeServer({ 'GET /api/v1/me': () => Response.json(member()) });
+    // /me/tactics stands for a member's page that a guard sends home in place of its entry.
+    const router = createMemoryRouter(
+      [
+        {
+          element: <Frame />,
+          children: [
+            { index: true, element: <Page name="홈" /> },
+            { path: 'students', element: <Page name="학생부" /> },
+            { path: 'me/tactics', element: <Navigate to="/" replace /> },
+          ],
+        },
+      ],
+      { initialEntries: ['/'] },
+    );
+    render(<RouterProvider router={router} />);
+    const { toggle } = drawerParts();
+    // The account has arrived (the closed drawer reads nothing; the sidebar has the same foot).
+    await within(document.querySelector('.frame-side') as HTMLElement).findByRole('button', {
+      name: '로그아웃',
+    });
+    const pressItem = async (name: string) => {
+      fireEvent.click(toggle);
+      expectOpen(true);
+      const item = within(drawerParts().dialog).getByRole('link', { name });
+      item.focus();
+      await act(async () => {
+        fireEvent.click(item);
+      });
+      expectOpen(false);
+    };
+
+    // The current page's item: a replace, which brings no h1 focus.
+    await pressItem('홈');
+    expect(router.state.historyAction).toBe('REPLACE');
+    expect(document.activeElement).toBe(toggle);
+
+    // A guard's redirect: home again, in place of the entry.
+    await pressItem('내 택틱');
+    expect(router.state.location.pathname).toBe('/');
+    expect(router.state.historyAction).toBe('REPLACE');
+    expect(document.activeElement).toBe(toggle);
+
+    // A new screen (a PUSH) takes the focus on to its h1.
+    await pressItem('학생부');
+    expect(router.state.historyAction).toBe('PUSH');
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: '학생부' }));
+  });
+
+  it('stays open after a failed logout, with the band in its foot', async () => {
+    memberAt('/terms', () => problem(500));
+    const { toggle, dialog } = drawerParts();
+    fireEvent.click(toggle);
+    expectOpen(true);
+    fireEvent.click(await within(dialog).findByRole('button', { name: '로그아웃' }));
+
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert.textContent).toBe(
+      '로그아웃하지 못했습니다. 잠시 뒤 다시 시도해 주세요. (HTTP 500)',
+    );
+    expect(alert.className).toBe('frame-alert');
+    expectOpen(true);
+  });
 });
+
+/** A page that takes the focus to its h1 as the real ones do (useArrivalFocus). */
+function Page({ name }: { name: string }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useArrivalFocus(heading);
+  return (
+    <h1 ref={heading} tabIndex={-1}>
+      {name}
+    </h1>
+  );
+}
+
+/** The frame of the app's routes (App.tsx) without the providers the test needs not. */
+function Frame() {
+  return (
+    <AccountProvider>
+      <SiteFrame path={tidyPath(useLocation().pathname)}>
+        <Outlet />
+      </SiteFrame>
+    </AccountProvider>
+  );
+}
 
 /** A screen that ends the session, as the server's 401 to a member's request does. */
 function SessionEndingScreen() {

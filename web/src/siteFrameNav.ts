@@ -3,7 +3,8 @@ import { reaches, SITE_NAV, type SiteNavGroup, type SiteNavItem, type Viewer } f
 /*
  * The site's menu, 3안 (docs/design/direction.md 31.1 "Menu groups"; spec 7): the items of
  * siteNav.ts at the same addresses, regrouped. The items are SITE_NAV's own objects (found by
- * address), so a 준비 중 line and the routes of App.tsx stay one list.
+ * address; the /raids item without its drawing), so a name, a 준비 중 line and the routes of
+ * App.tsx stay one list.
  */
 
 export type FrameNavGroupId = 'top' | 'raids' | 'story' | 'office' | 'admin';
@@ -17,9 +18,6 @@ export type FrameNavGroup = {
   audience: SiteNavGroup['audience'];
   items: readonly SiteNavItem[];
 };
-
-/** "시즌·보스 정보": the item at /raids, called "총력전·대결전" until 2026-12-07 (31.1). */
-export const RAIDS_ITEM_LABEL = '시즌·보스 정보';
 
 function item(href: string): SiteNavItem {
   for (const group of SITE_NAV) {
@@ -36,7 +34,7 @@ function groupOf(id: 'office' | 'admin'): SiteNavGroup {
 }
 
 const office = groupOf('office');
-// The item at /raids, renamed; its drawing is now its group's.
+// The item at /raids; its drawing is its group's in this menu.
 const { icon: raidsIcon, ...raidsItem } = item('/raids');
 const admin = groupOf('admin');
 
@@ -52,7 +50,7 @@ export const FRAME_NAV: readonly FrameNavGroup[] = [
     // A shield with a line across (the /raids item's drawing).
     icon: raidsIcon,
     audience: 'everyone',
-    items: [{ ...raidsItem, label: frameItemLabel(raidsItem) }, item('/tactics')],
+    items: [raidsItem, item('/tactics')],
   },
   {
     id: 'story',
@@ -75,11 +73,6 @@ export function frameNavFor(
   groups: readonly FrameNavGroup[] = FRAME_NAV,
 ): FrameNavGroup[] {
   return groups.filter((group) => reaches(viewer, group.audience));
-}
-
-/** An item's name in the menu: the /raids item is "시즌·보스 정보" there (its 준비 중 h1 too). */
-export function frameItemLabel(entry: SiteNavItem): string {
-  return entry.href === '/raids' ? RAIDS_ITEM_LABEL : entry.label;
 }
 
 /**

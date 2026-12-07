@@ -57,7 +57,8 @@ export const SITE_NAV: readonly SiteNavGroup[] = [
       },
       {
         href: '/raids',
-        label: '총력전·대결전',
+        // Called "총력전·대결전" until 2026-12-07, now its group's name (31.1).
+        label: '시즌·보스 정보',
         // A shield with a line across.
         icon: 'M10 2.5l6 2.5v4.5c0 4-2.6 6.6-6 8-3.4-1.4-6-4-6-8V5z M4.5 9.5h11',
         comingSoon: '시즌 정보와 보스 스펙, 스킬을 볼 수 있는 화면을 준비하고 있습니다.',

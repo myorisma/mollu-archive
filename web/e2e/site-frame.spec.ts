@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
 import { BUSY_TACTIC, createTactic, editPath, expectFits, openEditor, titleBox } from './editor';
 import { applyDarkTheme } from './theme-attribute';
@@ -231,6 +231,16 @@ test('the drawer opens over the page with the menu and the foot, and holds the f
   for (const name of ['시즌·보스 정보', '메인 스토리']) {
     await expect(drawer.getByRole('link', { name })).toBeVisible();
   }
+  // Every row fills its line as the group heads do: the item rows start and end where they do.
+  const edges = (locator: Locator) =>
+    locator.evaluate((element) => {
+      const { left, right } = element.getBoundingClientRect();
+      return { left, right };
+    });
+  const head = await edges(drawer.getByRole('button', { name: '스토리', exact: true }));
+  for (const name of ['시즌·보스 정보', '메인 스토리']) {
+    expect(await edges(drawer.getByRole('link', { name })), name).toEqual(head);
+  }
   for (const name of ['로그인', '다크 모드']) {
     await expect(drawer.getByRole('button', { name })).toBeVisible();
   }
@@ -281,6 +291,37 @@ test('the drawer closes by ×, Esc, the scrim, an item, and on a wide screen', a
   await page.setViewportSize({ width: WIDTH, height: HEIGHT });
   await expect(drawer).toBeHidden();
   await expect(sideOf(page)).toBeVisible();
+  // The focus that was in the drawer goes to the sidebar's first control, not to the page's body.
+  await expect(sideOf(page).getByRole('link', { name: '몰루 아카이브' })).toBeFocused();
+  // Narrowing again does not open it unasked.
+  await page.setViewportSize({ width: 390, height: 800 });
+  await expect(menuButton(page)).toBeVisible();
+  await expect(drawer).toBeHidden();
+  await expect(menuButton(page)).toHaveAttribute('aria-expanded', 'false');
+});
+
+// The logout fails (the request never reaches the server, so the member stays logged in): the
+// band shows in the drawer's foot, and the drawer stays open to press logout again.
+test('a failed logout in the drawer leaves it open, with the band in its foot', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await asMember(page, async () => {
+    await page.route('**/logout', (route) =>
+      route.fulfill({ status: 500, contentType: 'application/problem+json', body: '{}' }),
+    );
+    await page.goto('/terms');
+    await menuButton(page).click();
+    const drawer = drawerOf(page);
+    await drawer.getByRole('button', { name: '로그아웃' }).click();
+    await expect(drawer.locator('.frame-alert')).toHaveText(
+      '로그아웃하지 못했습니다. 잠시 뒤 다시 시도해 주세요. (HTTP 500)',
+    );
+    await expect(drawer).toBeVisible();
+    await expect(menuButton(page)).toHaveAttribute('aria-expanded', 'true');
+    await expect(drawer.getByRole('button', { name: '로그아웃' })).toBeEnabled();
+    await expectFits(page, 320, 'the failed logout in the drawer');
+  });
 });
 
 test('the drawer at 768, and in dark', async ({ page }) => {
@@ -340,6 +381,12 @@ test('the sidebar is the panel with look C, and A is the same markup without the
   );
   expect(rows.map((row) => row.height)).toEqual([44, 44, 44, 44]);
   expect(rows[1].y).toBe(rows[0].y + 44);
+  // The top items have no head, so they are not indented: their padding is a head's, and a named
+  // group's items stand 30px further in.
+  const paddingOf = (link: Locator) =>
+    link.evaluate((element) => getComputedStyle(element).paddingLeft);
+  expect(await paddingOf(top.first())).toBe('10px');
+  expect(await paddingOf(side.getByRole('link', { name: '메인 스토리' }))).toBe('40px');
   await expectFits(page, WIDTH, 'new frame, look A');
 });
 
@@ -640,5 +687,25 @@ test('the page does not move while the account loads', async ({ page }) => {
     release();
     await expect(sideOf(page).getByRole('link', { name: '내 정보' })).toBeVisible();
     expect(await boxOf(page, 'main h1')).toEqual(before);
+  });
+});
+
+// Two cards to a row only where the widened frame has about 1100px (31.2 "Caveat"): from a
+// 1236px window with the rail; at 1200 the frame is 1064px and the cards stay one to a row.
+test('the cards go two to a row only with about 1100px of frame', async ({ page, context }) => {
+  await page.setViewportSize({ width: 1440, height: HEIGHT });
+  await asMember(page, async () => {
+    await createTactic(context, page);
+    await page.goto('/me/tactics');
+    await sideOf(page).getByRole('button', { name: '사이드 메뉴 접기' }).click();
+    const list = page.locator('.mine-list');
+    const columns = () =>
+      list.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(' ').length);
+    await expect(list).toHaveCSS('display', 'grid');
+    expect(await columns()).toBe(2);
+    for (const width of [1236, 1235, 1024]) {
+      await page.setViewportSize({ width, height: HEIGHT });
+      await expect(list, `at ${width}`).toHaveCSS('display', width >= 1236 ? 'grid' : 'flex');
+    }
   });
 });
