@@ -702,6 +702,60 @@ test('a 100-letter title is never cut, and the band grows with it', async ({ pag
   }
 });
 
+/** The head band's picture box and strip, in page pixels, and what the picture formulas read. */
+function bandGeometry(page: Page) {
+  return page.locator('header.read-band').evaluate((band) => {
+    const rect = (selector: string) => band.querySelector(selector)?.getBoundingClientRect();
+    const art = band.querySelector('.ig-art') as HTMLElement;
+    return {
+      band: band.getBoundingClientRect(),
+      border: band.clientTop,
+      art: art.getBoundingClientRect(),
+      artPosition: getComputedStyle(art).position,
+      strip: rect('.read-strip'),
+      stripHeight: (band.querySelector('.read-strip') as HTMLElement | null)?.offsetHeight,
+      stripVar: (band as HTMLElement).style.getPropertyValue('--strip-h'),
+      textMinHeight: getComputedStyle(band.querySelector('.ig-text') as Element).minHeight,
+    };
+  });
+}
+
+// Layout O4b (direction.md 5.10c, user decision 2026-12-07): on a wide screen the boss's box starts
+// 10rem before the info column's end and ends on the score strip, so the strip never covers it.
+test('the boss picture box sits above the score strip, and the phone keeps its band', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 844 });
+  await openTactic(page, READ_EXAMPLE_ID);
+  const wide = await bandGeometry(page);
+  if (!wide.strip) throw new Error('the example has a strip');
+  expect(wide.band.width).toBe(640);
+  // The words' area is at least 9rem (a 144px boss), and the strip below it.
+  expect(wide.art.height).toBeCloseTo(144, 0);
+  expect(wide.band.height).toBeCloseTo(2 * wide.border + 144 + wide.strip.height, 0);
+  expect(wide.art.left - wide.band.left - wide.border).toBeCloseTo(13 * 16, 0);
+  expect(wide.art.right).toBeCloseTo(wide.band.right - wide.border, 0);
+  expect(wide.art.bottom).toBeCloseTo(wide.strip.top, 0);
+  expect(wide.stripVar).toBe(`${wide.stripHeight}px`);
+
+  // No score, video or 편집: no strip, and the box reaches the band's foot.
+  await openTactic(page, READ_TWO_PARTIES_ID);
+  const bare = await bandGeometry(page);
+  expect(bare.strip).toBeUndefined();
+  expect(bare.stripVar).toBe('0px');
+  expect(bare.art.bottom).toBeCloseTo(bare.band.bottom - bare.border, 0);
+
+  // 390: the card's phone layout, the picture as a band in the flow above the words, none of the
+  // wide rules.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openTactic(page, READ_EXAMPLE_ID);
+  const phone = await bandGeometry(page);
+  expect(phone.artPosition).toBe('relative');
+  expect(phone.textMinHeight).toBe('auto');
+  expect(phone.art.left).toBeCloseTo(phone.band.left + phone.border, 0);
+  expect(phone.art.top).toBeCloseTo(phone.band.top + phone.border, 0);
+});
+
 test('the card ring is an outline on the card', async ({ page }) => {
   await openTactic(page, READ_EXAMPLE_ID);
   // The stop before the first card is the spec table's "학생 상세 스펙" (closed); Tab from

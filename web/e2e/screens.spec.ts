@@ -482,7 +482,7 @@ test("the editor's screens", async ({ context }, testInfo) => {
     const popup = await openPreview(editor);
     const address = popup.url();
     await popup.close();
-    await each([{ width: 520, height: 800 }, ...EDITOR_SIZES.slice(1)], async (page, variant) => {
+    await each([{ width: 720, height: 800 }, ...EDITOR_SIZES.slice(1)], async (page, variant) => {
       await page.goto(address);
       await expect(page.locator('li.tactic-card').first()).toBeVisible();
       await shoot(page, variant, 'member-preview', testInfo);

@@ -165,6 +165,9 @@ function useBandHeight() {
     const observer = new ResizeObserver(() => {
       // The padding box, which .ig-art fills: the band's border is not the picture's.
       element.style.setProperty('--band-h', `${element.clientHeight}px`);
+      // The wide layout keeps the boss above the score strip (O4b); 0 without a strip.
+      const strip = element.querySelector<HTMLElement>('.read-strip');
+      element.style.setProperty('--strip-h', `${strip?.offsetHeight ?? 0}px`);
     });
     observer.observe(element);
     return () => observer.disconnect();
