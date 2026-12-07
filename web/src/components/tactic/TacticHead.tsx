@@ -20,13 +20,13 @@ export function shownTitle(title: string): string {
  * The read screen head (direction.md 5.10c, user decision "a2l1", 2026-12-06): the board card's art
  * band (shared with the card, ArtBand.tsx) with the boss, the difficulty and the content, the h1,
  * and the type, terrain and season; at its foot a strip with the score and [like] at the left, and
- * "▶ 참고 영상" and [edit], the author's "편집" (29.7, head C), at the right end.
+ * "▶ 참고 영상" at the right end (strip "s1", user decision 2026-12-07; 편집 is in [actions]).
  * Under the band the player when it is open, the byline with 수정일, the original of a fork, the
  * description and [actions], the button row.
  *
  * The read screen passes the like button, the popup its text mark, and the preview nothing. With
- * neither a score, a video nor [edit] there is no strip, and the like ends line 3. The popup has no
- * [edit]. The preview has no [updatedAt].
+ * neither a score nor a video there is no strip, and the like ends line 3. The preview has no
+ * [updatedAt].
  */
 export function TacticHead({
   tactic,
@@ -37,7 +37,6 @@ export function TacticHead({
   heading,
   forkedFrom,
   like,
-  edit,
   actions,
 }: {
   tactic: TacticContent;
@@ -48,8 +47,6 @@ export function TacticHead({
   heading?: Ref<HTMLHeadingElement>;
   forkedFrom?: TacticForkedFrom | null;
   like?: ReactNode;
-  /** The author's "편집", at the strip's right end. */
-  edit?: ReactNode;
   actions?: ReactNode;
 }) {
   const score = shownScore(tactic.score);
@@ -57,7 +54,7 @@ export function TacticHead({
   const youTube = url ? youTubeVideo(url) : null;
   const video = useVideo();
   const band = useBandHeight();
-  const strip = score !== null || url !== null || Boolean(edit);
+  const strip = score !== null || url !== null;
   const description = tactic.description.trim();
 
   return (
@@ -116,12 +113,7 @@ export function TacticHead({
                 {like}
               </div>
             )}
-            {(url || edit) && (
-              <div className="read-strip-end">
-                {url && <VideoControl url={url} youTube={youTube} video={video} />}
-                {edit}
-              </div>
-            )}
+            {url && <VideoControl url={url} youTube={youTube} video={video} />}
           </div>
         )}
       </header>
@@ -165,6 +157,9 @@ function useBandHeight() {
     const observer = new ResizeObserver(() => {
       // The padding box, which .ig-art fills: the band's border is not the picture's.
       element.style.setProperty('--band-h', `${element.clientHeight}px`);
+      // The wide layout keeps the boss above the score strip (O4b); 0 without a strip.
+      const strip = element.querySelector<HTMLElement>('.read-strip');
+      element.style.setProperty('--strip-h', `${strip?.offsetHeight ?? 0}px`);
     });
     observer.observe(element);
     return () => observer.disconnect();

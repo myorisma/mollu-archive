@@ -15,8 +15,8 @@ import { READ_EXAMPLE_ID, readPath } from './tactics';
 import { applyDarkTheme } from './theme-attribute';
 
 // Step 11's read screen in the browser (plan step 11, section 10, test 7; direction.md 5.10, 5.10c):
-// the share window, the head's strip (score, like, "▶ 참고 영상") and the button row (편집, fork,
-// 공유, popup), the original of a fork, the popup window, and the reference video's player with its
+// the share window, the head's strip (score, like, "▶ 참고 영상") and the button row (편집, 공유,
+// fork, popup), the original of a fork, the popup window, and the reference video's player with its
 // mini player. Each test saves its own tactics as its members, which
 // resetAccounts() takes away with them; the seeded tactics are not touched.
 
@@ -235,14 +235,14 @@ test('a member likes, finds it in the liked filter, opens the popup and forks a 
   // One row of quiet utilities: 공유 설정, the fork, the popup; no label (5.10c, 29.7).
   await expect(page.getByText('내가 쓴 택틱')).toHaveCount(0);
   await expect(page.locator('.read-actions-row').locator('a, button')).toHaveText([
+    '편집',
     '공유 설정',
     '복제해서 쓰기',
     /^팝업 창으로 보기/,
   ]);
-  // The author's 편집: the white secondary button, 44px high, to the editor, at the right end of
-  // the head's strip (direction.md 5.10, 29.7 head C).
-  const edit = page.locator('.read-strip').getByRole('link', { name: '편집', exact: true });
-  await expect(edit).toHaveClass(/(^| )ig-sub( |$)/);
+  // The author's 편집: the row's first quiet utility, 44px high, to the editor (strip "s1").
+  const edit = page.locator('.read-actions-row').getByRole('link', { name: '편집', exact: true });
+  await expect(edit).toHaveClass('tool-button');
   await expect(edit).toHaveAttribute('href', `/tactics/${fork}/edit`);
   expect((await edit.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   const popupButton = page.getByRole('button', { name: /^팝업 창으로 보기/ });
@@ -371,7 +371,8 @@ test('the head and the row for the author, a member and a visitor (5.10c)', asyn
   const bare = await createTactic(context, page, { title: '점수도 영상도 없음' });
   for (const publicId of [full, bare]) await setVisibility(context, page, publicId, 'link');
 
-  // The author: 편집 at the strip's right end; 공유 설정, the fork and the popup in the row.
+  // The author: the strip holds the score, the like and the video; 편집, 공유 설정, the fork and the
+  // popup are in the row.
   await openTactic(page, full);
   const strip = page.locator('header.read-band .read-strip');
   await expect(strip.locator('.read-score')).toHaveText('점수 39,528,000');
@@ -379,15 +380,21 @@ test('the head and the row for the author, a member and a visitor (5.10c)', asyn
   await expect(strip.getByRole('button', { name: '참고 영상' })).toBeVisible();
   await expect(page.locator('.read-head')).not.toContainText('03:12.345');
   await expect(page.locator('.read-clear-time')).toHaveText('클리어 타임 03:12.345');
-  await expect(rowWords(page)).toHaveText(['공유 설정', '복제해서 쓰기', /^팝업 창으로 보기/]);
-  await expect(strip.locator('.read-strip-end').locator('a, button')).toHaveText([
-    '참고 영상',
+  await expect(rowWords(page)).toHaveText([
     '편집',
+    '공유 설정',
+    '복제해서 쓰기',
+    /^팝업 창으로 보기/,
   ]);
-  // Without a score and a video the author's strip still holds the like and 편집.
+  await expect(strip.locator('a, button')).toHaveText(['0', '참고 영상']);
+  // Without a score and a video the author has no strip either: the like ends line 3.
   await openTactic(page, bare);
-  await expect(strip.getByRole('button', { name: '좋아요, 0 개' })).toBeVisible();
-  await expect(strip.getByRole('link', { name: '편집', exact: true })).toBeVisible();
+  await expect(page.locator('.read-strip')).toHaveCount(0);
+  await expect(
+    page
+      .locator('.read-band .ig-meta .read-like-end')
+      .getByRole('button', { name: '좋아요, 0 개' }),
+  ).toBeVisible();
   await expect(page.locator('.read-clear-time')).toHaveCount(0);
 
   // A member: the quiet fork and the popup, and no 편집.

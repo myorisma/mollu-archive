@@ -1104,6 +1104,6 @@ for (const theme of ['light', 'dark'] as const) {
     await preview.goto(address);
     await expect(preview.locator('li.tactic-card').first()).toBeVisible();
     await opensIn(preview);
-    for (const width of [...widths, 520]) await expectFits(preview, width, 'preview');
+    for (const width of [...widths, 720]) await expectFits(preview, width, 'preview');
   });
 }

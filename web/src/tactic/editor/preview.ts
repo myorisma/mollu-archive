@@ -43,7 +43,7 @@ export function previewPath(publicId: string, channel: string): string {
 }
 
 /** The window's features: a narrow popup (plan 4.12-9). */
-export const PREVIEW_WINDOW = 'popup,width=520,height=800';
+export const PREVIEW_WINDOW = 'popup,width=720,height=800';
 
 /** The window's name, so that a second press goes to the same window. */
 export const previewWindowName = (channel: string) => `preview-${channel}`;
