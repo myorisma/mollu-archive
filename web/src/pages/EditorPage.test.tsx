@@ -2132,11 +2132,26 @@ describe('EditorPage: the growth table', () => {
       expect(input.getAttribute('aria-required')).toBe('true');
       expect(input.getAttribute('aria-invalid')).toBe('true');
     }
-    expect(within(hp).getByText('시작 체력을 넣어 주세요.')).toBeTruthy();
+    const message = within(hp).getByText('시작 체력을 넣어 주세요.');
+    // Both inputs are described by it, and 고칠 곳 goes to the first empty one (PR 128 review).
+    const errorsBox = message.closest('[id]') as HTMLElement;
+    for (const input of [bars, man]) {
+      expect(input.getAttribute('aria-describedby')?.split(' ')).toContain(errorsBox.id);
+    }
+    const fix = () =>
+      act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: '수정할 곳 1곳' }));
+        await settle();
+      });
+    await fix();
+    expect(document.activeElement).toBe(bars);
 
     fireEvent.change(bars, { target: { value: '11' } });
     expect(within(hp).getByText('시작 체력을 넣어 주세요.')).toBeTruthy();
+    await fix();
+    expect(document.activeElement).toBe(man);
     fireEvent.change(man, { target: { value: '900' } });
+    expect(bars.getAttribute('aria-describedby')).toBeNull();
     expect(within(hp).queryByText('시작 체력을 넣어 주세요.')).toBeNull();
     expect(bars.getAttribute('aria-invalid')).toBeNull();
     await save();

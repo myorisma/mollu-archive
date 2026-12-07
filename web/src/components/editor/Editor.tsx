@@ -81,7 +81,7 @@ import {
 import { specFocus } from './GrowthTable';
 import { LeaveGuard } from './LeaveGuard';
 import { Palette } from './Palette';
-import { PartySetup } from './PartySetup';
+import { PartySetup, startHpFocus } from './PartySetup';
 import { revealStep } from './revealStep';
 import { SaveState } from './SaveState';
 import { cardWords, StepsEditor } from './StepsEditor';
@@ -986,6 +986,10 @@ export function Editor({
       );
       const item = member === undefined || hasUniqueItem(member.studentId);
       focusLater(specFocus(member, field.party, field.slot, field.spec ?? 'star', item));
+    } else if (field?.area === 'party' && field.field === 'startHp') {
+      // The first empty 시작 체력 input, as a spec value goes to its cell.
+      const hp = edited.document.parties[field.party]?.startHp;
+      focusLater(startHpFocus(field.party, hp?.bars != null && hp?.man == null ? 'man' : 'bars'));
     } else focusLater(FIRST_ERROR);
   }
 

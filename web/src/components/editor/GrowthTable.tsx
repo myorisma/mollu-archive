@@ -111,7 +111,7 @@ export function specFocus(
 
 /** What a shut cell says of a stored value out of its range: the way to it and the value. */
 const lockedProblem = (stored: number | undefined) =>
-  `퍼펙트 적용을 끄고 고쳐 주세요. (저장된 값: ${stored ?? ''})`;
+  `퍼펙트 적용을 끄고 고쳐 주세요.${stored === undefined ? '' : ` (저장된 값: ${stored})`}`;
 
 const STAR_REASON = '5성부터 입력할 수 있습니다.';
 const LOCKED_REASON = '퍼펙트 적용 중입니다. 끄면 수정할 수 있습니다.';
