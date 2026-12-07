@@ -10662,15 +10662,10 @@ li[data-dnd-dragging] > .drag-handle {
  *
  * The navigation roots (the sidebar and the narrow menu) carry the class `panel`, the look A:
  * the panel ground, rows with the party tab's cut plate, the foot strip. `data-nav="tiles"` on a
- * root adds the look C: the four top items as leaned tiles (31.4). Below 64rem the page keeps
- * today's header band, with this frame's menu and foot in its menu (the 56px top bar and its
- * drawer come later, 31.3); the band's own mode button stands for the foot's there.
+ * root adds the look C: the four top items as leaned tiles (31.4). Below 64rem a 56px top bar
+ * holds the logo and the menu button, which opens the drawer, the third root (31.3).
  */
 .frame-side {
-  display: none;
-}
-
-.site-frame .header-menu .frame-foot .theme-toggle {
   display: none;
 }
 
@@ -10950,8 +10945,143 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 /*
- * In the narrow menu, on the band's paper, a row's hover plate is --fog (31.4 "Rows") and the
- * tiles stand in one row of four (31.4 "Drawer"), inside the frame (no reach into the gutter).
+ * The top bar below 64rem (31.3): 56px, then the 4px sky line under it (60px in all, which puts the
+ * h1 at 92px), on the band's paper (so theme-color stays), the logo at 105×40 and the menu button
+ * at its end, nothing else.
+ */
+.frame-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  box-sizing: content-box;
+  height: 3.5rem;
+  padding-inline: max(var(--gutter), (100% - var(--frame)) / 2);
+  border-block-end: 4px solid var(--band-edge);
+  background: var(--band);
+  color: var(--on-band);
+}
+
+.frame-bar :focus-visible,
+.frame-drawer-head :focus-visible {
+  outline-color: var(--focus-on-band);
+}
+
+.frame-bar .menu-toggle {
+  display: inline-flex;
+  margin-inline-end: -0.625rem;
+}
+
+.frame-bar-logo {
+  margin-inline-start: -2.5px;
+}
+
+.frame-bar-logo .site-logo {
+  width: 105px;
+  height: 40px;
+}
+
+/*
+ * The drawer (31.3): from the left edge, the screen's height, at most 22.5rem so the scrim shows
+ * beside it, on the band's paper; its head repeats the bar (the logo, and × where the menu button
+ * was), then the menu and the foot, stuck to its bottom. While it is open the page does not scroll.
+ */
+.frame-drawer-dialog {
+  position: fixed;
+  inset: 0 auto 0 0;
+  box-sizing: border-box;
+  width: min(100%, 22.5rem);
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--ink);
+  overflow: hidden;
+}
+
+.frame-drawer-dialog::backdrop {
+  background: var(--scrim);
+}
+
+:root:has(.frame-drawer-dialog[open]) {
+  overflow: hidden;
+}
+
+.frame-drawer {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: 100%;
+  overflow-y: auto;
+  padding-inline: var(--gutter);
+  background: var(--band);
+  box-shadow: var(--panel-shadow);
+}
+
+.frame-drawer-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  height: 3.5rem;
+  margin-block-end: var(--space-2);
+}
+
+.frame-drawer-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-inline-end: -0.625rem;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-s);
+  background: var(--mist);
+  color: var(--on-band);
+  cursor: pointer;
+}
+
+.frame-drawer-close:hover {
+  background: var(--band-hover);
+}
+
+.frame-drawer .menu-nav {
+  flex: 1 0 auto;
+}
+
+.frame-drawer .frame-foot {
+  position: sticky;
+  bottom: 0;
+  margin-inline: calc(-1 * var(--gutter));
+  padding-inline: var(--gutter);
+  background: var(--panel-foot);
+  box-shadow: 0 -1px 0 var(--panel-foot-line);
+}
+
+/* The foot's mode button is a row with its word, as in the sidebar (the phone header's bare
+   picture is for a band). */
+.frame-drawer .theme-toggle {
+  width: auto;
+  padding: 0 0.625rem;
+  margin-inline: -0.625rem;
+}
+
+.frame-drawer .theme-toggle-label {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+}
+
+/*
+ * In the drawer, on the band's paper, a row's hover plate is --fog (31.4 "Rows") and the tiles
+ * stand in one row of four (31.4 "Drawer"), inside the frame (no reach into the gutter).
  */
 @media (width < 64rem) {
   .frame-drawer .frame-nav a:not([aria-current="page"]):hover::before,

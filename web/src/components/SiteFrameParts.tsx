@@ -128,5 +128,7 @@ export function useNarrowMenu(path: string) {
     toggleRef,
     toggle: () => setOpenOn(open ? null : path),
     closeByItem,
+    /** Closes it and leaves the focus alone (the drawer places it). */
+    close: () => setOpenOn(null),
   };
 }

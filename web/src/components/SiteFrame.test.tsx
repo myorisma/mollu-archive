@@ -238,14 +238,15 @@ describe('the folding groups (direction.md 31.1)', () => {
     fireEvent.click(head('스토리'));
     expect(head('스토리').getAttribute('aria-expanded')).toBe('false');
     expect(list('스토리').hidden).toBe(true);
-    // The narrow menu's copy follows.
+    // The drawer's copy follows.
+    fireEvent.click(screen.getByRole('button', { name: '메뉴' }));
     const drawer = document.querySelector('.frame-drawer') as HTMLElement;
     expect(
       within(drawer).getByRole('button', { name: '스토리' }).getAttribute('aria-expanded'),
     ).toBe('false');
     expect(JSON.parse(localStorage.getItem(NAV_FOLD_STORAGE_KEY) ?? '')).toEqual(['story']);
 
-    fireEvent.click(head('스토리'));
+    fireEvent.click(within(drawer).getByRole('button', { name: '스토리' }));
     expect(list('스토리').hidden).toBe(false);
     expect(localStorage.getItem(NAV_FOLD_STORAGE_KEY)).toBeNull();
   });
@@ -528,5 +529,149 @@ describe('the rail (direction.md 31.2)', () => {
     const door = await within(foot).findByRole('button', { name: '로그인' });
     expect(door.getAttribute('aria-haspopup')).toBe('dialog');
     expect(within(foot).queryByText(GUEST_HINT)).toBeNull();
+  });
+});
+
+describe('the top bar and the drawer (direction.md 31.3)', () => {
+  function open() {
+    fakeServer({ 'GET /api/v1/me': notLoggedIn });
+    renderAt('/terms');
+    const bar = document.querySelector('.frame-bar') as HTMLElement;
+    const toggle = within(bar).getByRole('button', { name: '메뉴' });
+    const dialog = document.getElementById(toggle.getAttribute('aria-controls') ?? '');
+    fireEvent.click(toggle);
+    return { bar, toggle, dialog: dialog as HTMLDialogElement };
+  }
+
+  it('has a bar with the logo and the menu button only, and a closed drawer', () => {
+    fakeServer({ 'GET /api/v1/me': notLoggedIn });
+    renderAt('/terms');
+    const bar = document.querySelector('.frame-bar') as HTMLElement;
+    expect(bar.tagName).toBe('HEADER');
+    expect(
+      [...bar.querySelectorAll('a, button')].map(
+        (control) => control.getAttribute('aria-label') ?? control.textContent,
+      ),
+    ).toEqual(['몰루 아카이브', '메뉴']);
+    const toggle = within(bar).getByRole('button', { name: '메뉴' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(document.querySelector('.frame-drawer-dialog')?.hasAttribute('open')).toBe(false);
+  });
+
+  it('opens the drawer as a named dialog with the menu and the foot, the focus on ×', async () => {
+    const { toggle, dialog } = open();
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    // The bar's button keeps its three lines: the drawer's × is the only one.
+    expect(toggle.querySelector('path')?.getAttribute('d')).toBe('M2 3.5h12M2 8h12M2 12.5h12');
+    expect(dialog.tagName).toBe('DIALOG');
+    expect(dialog.hasAttribute('open')).toBe(true);
+    expect(dialog.getAttribute('aria-label')).toBe('메뉴');
+    const close = within(dialog).getByRole('button', { name: '메뉴 닫기' });
+    expect(document.activeElement).toBe(close);
+    expect(within(dialog).getByRole('navigation', { name: '사이트' })).toBeTruthy();
+    expect(await within(dialog).findByRole('button', { name: '로그인' })).toBeTruthy();
+    expect(within(dialog).getByRole('button', { name: '다크 모드' })).toBeTruthy();
+  });
+
+  it('closes on ×, Esc and the scrim, the focus back on the menu button each time', () => {
+    const { toggle, dialog } = open();
+    fireEvent.click(within(dialog).getByRole('button', { name: '메뉴 닫기' }));
+    expect(dialog.hasAttribute('open')).toBe(false);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(toggle);
+
+    fireEvent.click(toggle);
+    fireEvent.keyDown(within(dialog).getByRole('link', { name: '홈' }), { key: 'Escape' });
+    expect(dialog.hasAttribute('open')).toBe(false);
+    expect(document.activeElement).toBe(toggle);
+
+    fireEvent.click(toggle);
+    // A press inside the panel keeps it; one on the dialog itself is the scrim's.
+    fireEvent.click(dialog.querySelector('.frame-drawer') as HTMLElement);
+    expect(dialog.hasAttribute('open')).toBe(true);
+    fireEvent.click(dialog);
+    expect(dialog.hasAttribute('open')).toBe(false);
+    expect(document.activeElement).toBe(toggle);
+  });
+
+  it('closes when an item is pressed', () => {
+    const { toggle, dialog } = open();
+    fireEvent.click(within(dialog).getByRole('link', { name: '미래시' }));
+    expect(dialog.hasAttribute('open')).toBe(false);
+    expect(document.activeElement).toBe(toggle);
+  });
+
+  it('keeps Tab and Shift+Tab inside, past folded items', () => {
+    const { dialog } = open();
+    const stops = [...dialog.querySelectorAll<HTMLElement>('a[href], button')].filter(
+      (element) => !element.closest('[hidden]'),
+    );
+    const last = stops[stops.length - 1];
+    // The first stop is the logo; the focus starts on × next to it.
+    expect(stops[1]?.getAttribute('aria-label')).toBe('메뉴 닫기');
+    stops[0].focus();
+    fireEvent.keyDown(stops[0], { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(last);
+    fireEvent.keyDown(last, { key: 'Tab' });
+    expect(document.activeElement).toBe(stops[0]);
+  });
+
+  it('closes for good when the screen widens past 64rem', () => {
+    // A window whose width the test changes, telling each query's listeners.
+    let width = 390;
+    const queries: { query: string; listeners: Set<() => void> }[] = [];
+    const matches = (query: string) => {
+      const rule = /^\(width (<|>=) (\d+)rem\)$/.exec(query);
+      if (!rule) throw new Error(`Cannot read the media query ${query}`);
+      const edge = Number(rule[2]) * 16;
+      return rule[1] === '<' ? width < edge : width >= edge;
+    };
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => {
+        const entry = { query, listeners: new Set<() => void>() };
+        queries.push(entry);
+        return {
+          get matches() {
+            return matches(query);
+          },
+          media: query,
+          addEventListener: (_: string, listener: () => void) => entry.listeners.add(listener),
+          removeEventListener: (_: string, listener: () => void) =>
+            entry.listeners.delete(listener),
+        };
+      }),
+    );
+    const resize = (to: number) =>
+      act(() => {
+        width = to;
+        for (const entry of queries) for (const listener of entry.listeners) listener();
+      });
+
+    const { toggle, dialog } = open();
+    expect(dialog.hasAttribute('open')).toBe(true);
+    resize(1280);
+    expect(dialog.hasAttribute('open')).toBe(false);
+    // Not on the body. (jsdom draws no CSS, so the menu button still takes it here; in a browser
+    // it is hidden and the sidebar's first control does: e2e/site-frame.spec.ts.)
+    expect(document.activeElement).toBe(toggle);
+    resize(390);
+    expect(dialog.hasAttribute('open')).toBe(false);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('is the sidebar, not a drawer, from 64rem', () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({
+        matches: query === '(width >= 64rem)',
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      })),
+    );
+    const { toggle, dialog } = open();
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(dialog.hasAttribute('open')).toBe(false);
   });
 });
