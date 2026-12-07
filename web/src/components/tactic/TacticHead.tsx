@@ -26,8 +26,7 @@ export function shownTitle(title: string): string {
  *
  * The read screen passes the like button, the popup its text mark, and the preview nothing. With
  * neither a score, a video nor [edit] there is no strip, and the like ends line 3. The popup has no
- * [edit]. The preview draws no
- * pictures ([pictures] false: it asks the server nothing) and has no [updatedAt].
+ * [edit]. The preview has no [updatedAt].
  */
 export function TacticHead({
   tactic,
@@ -37,7 +36,6 @@ export function TacticHead({
   updatedAt,
   heading,
   forkedFrom,
-  pictures = true,
   like,
   edit,
   actions,
@@ -49,7 +47,6 @@ export function TacticHead({
   updatedAt?: string;
   heading?: Ref<HTMLHeadingElement>;
   forkedFrom?: TacticForkedFrom | null;
-  pictures?: boolean;
   like?: ReactNode;
   /** The author's "편집", at the strip's right end. */
   edit?: ReactNode;
@@ -66,7 +63,7 @@ export function TacticHead({
   return (
     <div className="read-head">
       <header ref={band} className="read-band">
-        <BandArt boss={pictures ? boss : { name: boss.name }} terrain={tactic.terrain} />
+        <BandArt boss={boss} terrain={tactic.terrain} />
         <div className="ig-text">
           <p className="ig-top">
             <span className="ig-boss-name">{boss.name}</span>{' '}

@@ -13,8 +13,7 @@ import { useFace, usePicture } from '../StudentFace';
 
 /**
  * The boss pictures a band draws (spec 8, 11.1): the illustration for the difficulty with its face
- * point and scale, and the lobby background for the terrain. Each may be missing; the read screen's
- * preview has none at all (direction.md 5.10c "Preview").
+ * point and scale, and the lobby background for the terrain. Each may be missing.
  */
 export type BandBoss = {
   name: string;

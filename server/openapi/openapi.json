@@ -1931,6 +1931,19 @@
         },
         "required" : [ "bosses" ]
       },
+      "BossLobbyBackground" : {
+        "type" : "object",
+        "properties" : {
+          "terrain" : {
+            "type" : "string",
+            "enum" : [ "street", "outdoor", "indoor" ]
+          },
+          "url" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "terrain", "url" ]
+      },
       "BossResponse" : {
         "type" : "object",
         "properties" : {
@@ -1938,11 +1951,26 @@
             "type" : "string",
             "enum" : [ "light", "heavy", "special", "elastic", "composite" ]
           },
+          "bannerFace" : {
+            "$ref" : "#/components/schemas/PortraitFace"
+          },
           "bannerUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "insaneFace" : {
+            "$ref" : "#/components/schemas/PortraitFace"
+          },
+          "insaneUrl" : {
             "type" : [ "string", "null" ]
           },
           "key" : {
             "type" : "string"
+          },
+          "lobbyBackgrounds" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BossLobbyBackground"
+            }
           },
           "maxDifficultyGlobal" : {
             "type" : [ "string", "null" ],
@@ -1973,7 +2001,7 @@
             }
           }
         },
-        "required" : [ "armorType", "key", "name", "supportsGrandAssault", "supportsTotalAssault", "terrains" ]
+        "required" : [ "armorType", "bannerFace", "insaneFace", "key", "lobbyBackgrounds", "name", "supportsGrandAssault", "supportsTotalAssault", "terrains" ]
       },
       "BossTarget" : {
         "type" : "object",

@@ -3,7 +3,7 @@ import { createMemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App, routes } from '../App';
 import type { PreviewData, PreviewMessage } from '../tactic/editor/preview';
-import { EDIT_STUDENTS, editResponse, editServer } from '../testing/editorFixtures';
+import { EDIT_BOSS, EDIT_STUDENTS, editResponse, editServer } from '../testing/editorFixtures';
 import { fakeServer, settle } from '../testing/fakeServer';
 import { EXAMPLE, GIMMICKS, STUDENTS, tacticResponse } from '../testing/tacticFixtures';
 import { PREVIEW_ANSWER_MS } from './PreviewPage';
@@ -99,7 +99,7 @@ describe('PreviewPage', () => {
     expect(server.sent).toEqual([]);
   });
 
-  it('draws the head band with no pictures, no like and no strip without score or video', async () => {
+  it('draws the head band with its stand-ins without pictures, no like and no strip without score or video', async () => {
     const editor = end('c1');
     openPreview('c1');
     editor.send({ type: 'content', data: { ...previewData(), season: null } });
@@ -112,6 +112,33 @@ describe('PreviewPage', () => {
     expect(band.querySelector('.ig-none')?.textContent).toBe('시험 보스');
     expect(document.querySelector('.read-strip')).toBeNull();
     expect(screen.queryByRole('button', { name: /좋아요/ })).toBeNull();
+  });
+
+  it('draws the boss pictures it gets, placed by the face point', async () => {
+    const editor = end('c1');
+    openPreview('c1');
+    const data = previewData();
+    editor.send({
+      type: 'content',
+      data: {
+        ...data,
+        boss: {
+          ...data.boss,
+          portraitUrl: '/images/insane.png',
+          lobbyBgUrl: '/images/street.png',
+          portraitFace: { x: 60, y: 20, scale: 0.8 },
+        },
+      },
+    });
+    await deliver();
+
+    const band = document.querySelector('header.read-band') as HTMLElement;
+    const boss = band.querySelector('img.ig-boss') as HTMLImageElement;
+    expect(boss.getAttribute('src')).toBe('/images/insane.png');
+    expect(boss.style.getPropertyValue('--fx')).toBe('60');
+    expect((band.querySelector('.ig-bg') as HTMLElement).style.backgroundImage).toContain(
+      '/images/street.png',
+    );
   });
 
   it('puts the score and the video on the strip, and the clear time under the parties', async () => {
@@ -290,6 +317,55 @@ describe('the editor and its preview', () => {
     await deliver();
     expect(preview.types()).toEqual(['content', 'content']);
     expect(preview.last()?.content.title).toBe('고친 제목');
+  });
+
+  it('sends the boss pictures of the edited difficulty and terrain', async () => {
+    const boss = {
+      ...EDIT_BOSS,
+      terrains: ['street', 'outdoor'] as const,
+      bannerUrl: '/images/banner.png',
+      bannerFace: { x: 30, y: 40, scale: 1 },
+      insaneUrl: '/images/insane.png',
+      insaneFace: { x: 60, y: 20, scale: 0.8 },
+      lobbyBackgrounds: [{ terrain: 'outdoor' as const, url: '/images/outdoor.png' }],
+    };
+    editServer(
+      { 'GET /api/v1/bosses': () => Response.json({ bosses: [boss] }) },
+      editResponse(EXAMPLE),
+    );
+    const editor = await openEditor();
+    editor.press();
+    const preview = end(editor.asked().channel as string);
+    preview.send({ type: 'request' });
+    await deliver();
+    const pictures = () => {
+      const { portraitUrl, lobbyBgUrl, portraitFace } = preview.last()?.boss ?? {};
+      return { portraitUrl, lobbyBgUrl, portraitFace };
+    };
+    // Insane on the street, which has no lobby background.
+    expect(pictures()).toEqual({
+      portraitUrl: '/images/insane.png',
+      lobbyBgUrl: null,
+      portraitFace: { x: 60, y: 20, scale: 0.8 },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: '보스 조건 바꾸기' }));
+    const dialog = screen.getByRole('dialog', { name: '보스 조건 바꾸기' });
+    const pick = (legend: string, label: string) =>
+      fireEvent.click(
+        within(within(dialog).getByRole('group', { name: legend })).getByRole('radio', {
+          name: label,
+        }),
+      );
+    pick('난이도', '익스트림');
+    pick('지형', '야외');
+    fireEvent.click(within(dialog).getByRole('button', { name: '바꾸기' }));
+    await deliver();
+    expect(pictures()).toEqual({
+      portraitUrl: '/images/banner.png',
+      lobbyBgUrl: '/images/outdoor.png',
+      portraitFace: { x: 30, y: 40, scale: 1 },
+    });
   });
 
   it('brings an open window to the front instead of loading it anew', async () => {

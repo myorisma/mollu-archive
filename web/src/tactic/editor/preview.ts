@@ -1,4 +1,6 @@
 import type {
+  Boss,
+  Difficulty,
   Icons,
   StudentExTag,
   TacticBoss,
@@ -6,6 +8,7 @@ import type {
   TacticGimmick,
   TacticSeason,
   TacticStudent,
+  Terrain,
 } from '../../api';
 
 // What an editor and its preview window say to each other (plan step 8, section 4.12-9). They talk
@@ -44,3 +47,23 @@ export const PREVIEW_WINDOW = 'popup,width=520,height=800';
 
 /** The window's name, so that a second press goes to the same window. */
 export const previewWindowName = (channel: string) => `preview-${channel}`;
+
+/** The difficulties drawn with the Insane illustration, as the server's TacticCards rule (spec 11.1). */
+const INSANE_ART: ReadonlySet<Difficulty> = new Set(['insane', 'torment', 'lunatic']);
+
+/**
+ * The read response's boss pictures for [difficulty] on [terrain], made from a boss of `GET /bosses`
+ * by the server's rule: the window follows the editor's boss, difficulty and terrain with no request.
+ */
+export function bossPictures(
+  boss: Boss | undefined,
+  difficulty: Difficulty,
+  terrain: Terrain,
+): Pick<TacticBoss, 'portraitUrl' | 'lobbyBgUrl' | 'portraitFace'> {
+  const insane = boss?.insaneUrl && INSANE_ART.has(difficulty) ? boss : null;
+  return {
+    portraitUrl: insane ? insane.insaneUrl : (boss?.bannerUrl ?? null),
+    lobbyBgUrl: boss?.lobbyBackgrounds.find((each) => each.terrain === terrain)?.url ?? null,
+    portraitFace: insane ? insane.insaneFace : (boss?.bannerFace ?? { x: 50, y: 50, scale: 1 }),
+  };
+}

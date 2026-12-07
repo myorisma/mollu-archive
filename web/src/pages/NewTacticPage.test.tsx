@@ -22,6 +22,9 @@ const ALPHA: Boss = {
   terrains: ['outdoor', 'street'],
   maxDifficultyJp: 'insane',
   maxDifficultyGlobal: 'extreme',
+  bannerFace: { x: 50, y: 50, scale: 1 },
+  insaneFace: { x: 50, y: 50, scale: 1 },
+  lobbyBackgrounds: [],
 };
 
 function openNew() {

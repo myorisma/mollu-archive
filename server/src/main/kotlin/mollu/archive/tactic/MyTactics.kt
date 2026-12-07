@@ -30,6 +30,7 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
+import java.math.BigDecimal
 import java.time.Instant
 import io.swagger.v3.oas.annotations.media.Content as MediaContent
 
@@ -111,6 +112,20 @@ data class PortraitFace(
 ) {
     companion object {
         val CENTER = PortraitFace(50, 50, 1.0)
+
+        /** From a picture's face columns: [CENTER] without a face point, scale 1 without a scale. */
+        fun of(
+            x: Short?,
+            y: Short?,
+            scale: BigDecimal?,
+        ): PortraitFace =
+            if (x == null ||
+                y == null
+            ) {
+                CENTER
+            } else {
+                PortraitFace(x.toInt(), y.toInt(), scale?.toDouble() ?: 1.0)
+            }
     }
 }
 
