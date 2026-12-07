@@ -78,7 +78,7 @@ test('from 64rem there is no header: a sticky full-height sidebar, the page from
 
   // No header band, no menu button.
   await expect(page.getByRole('banner')).toBeHidden();
-  await expect(page.getByRole('button', { name: '메뉴' })).toBeHidden();
+  await expect(page.getByRole('button', { name: '메뉴', exact: true })).toBeHidden();
   // One "사이트" navigation is read: the narrow menu's copy is not shown.
   await expect(page.getByRole('navigation', { name: '사이트' })).toHaveCount(1);
 
@@ -174,7 +174,8 @@ test('the preview note turns the preview off with 끄기', async ({ page }) => {
   await expect(page.getByRole('banner')).toBeVisible();
 });
 
-test('the skip link is the first tab stop, before the sidebar', async ({ page }) => {
+test('the skip link is the first tab stop, before the sidebar', async ({ page, browserName }) => {
+  test.skip(browserName === 'webkit', "WebKit's Tab skips links by default");
   await page.setViewportSize({ width: WIDTH, height: HEIGHT });
   await page.goto('/future?preview=layout');
   await expect(sideOf(page)).toBeVisible();
@@ -311,4 +312,166 @@ test("the current page's group opens on arrival even when it was folded", async 
   // The fold stays stored for the other pages.
   await page.goto('/future');
   await expect(raids).toHaveAttribute('aria-expanded', 'false');
+});
+
+// The rail (direction.md 31.2): the collapse button, the 72px rail and its flyouts, the device's
+// memory of it, the editor's start below 80rem, and the 76rem frame of the wide pages.
+
+const RAIL_KEY = 'mollu-archive.nav-collapsed';
+const railStored = (page: Page) => page.evaluate((key) => localStorage.getItem(key), RAIL_KEY);
+
+test('the collapse button turns the sidebar into the 72px rail, and the device keeps it', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+  await page.goto('/future?preview=layout');
+  const side = sideOf(page);
+  await side.getByRole('button', { name: '사이드 메뉴 접기' }).click();
+  await expect(side).toHaveAttribute('data-collapsed');
+  expect(await railStored(page)).toBe('collapsed');
+  expect((await boxOf(page, '.frame-side')).width).toBe(72);
+  expect((await boxOf(page, 'main')).x).toBe(72);
+
+  // The mark logo and the expand button at the top; the wide logo is gone.
+  await expect(side.locator('.frame-logo')).toBeHidden();
+  await expect(side.locator('.frame-mark')).toBeVisible();
+  await expect(side.getByRole('button', { name: '사이드 메뉴 펼치기' })).toBeVisible();
+
+  // Every icon is 44px and named; the name shows beside it on hover.
+  const icons = side.locator(
+    '[data-group="top"] a, .frame-nav-head, .frame-foot button, .frame-collapse',
+  );
+  for (const box of await icons.evaluateAll((all) =>
+    all.map((icon) => icon.getBoundingClientRect().width),
+  )) {
+    expect(box).toBe(44);
+  }
+  const home = side.getByRole('link', { name: '홈' });
+  await home.hover();
+  const tip = home.locator('.frame-word');
+  await expect(tip).toBeVisible();
+  // Beside the icon, past its right edge (the icons start 14px in and are 44px wide).
+  expect((await tip.boundingBox())?.x).toBeGreaterThan(14 + 44);
+  await expect(side.getByRole('button', { name: '로그인' })).toBeVisible();
+  await expect(side.getByRole('button', { name: '다크 모드' })).toBeVisible();
+  await expectFits(page, WIDTH, 'rail');
+
+  // Another page and a reload keep it.
+  await page.goto('/raids');
+  await expect(side).toHaveAttribute('data-collapsed');
+  await side.getByRole('button', { name: '사이드 메뉴 펼치기' }).click();
+  await expect(side).not.toHaveAttribute('data-collapsed');
+  expect((await boxOf(page, '.frame-side')).width).toBe(SIDEBAR);
+  await page.reload();
+  await expect(side).not.toHaveAttribute('data-collapsed');
+  expect(await railStored(page)).toBe('expanded');
+});
+
+test("a group's icon opens its flyout, closed by Esc, a press outside, or leaving it", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+  await page.goto('/future?preview=layout');
+  await page.evaluate((key) => localStorage.setItem(key, 'collapsed'), RAIL_KEY);
+  await page.reload();
+  const raids = headOf(page, '총력전·대결전');
+  const tactics = sideOf(page).getByRole('link', { name: '택틱' });
+  await expect(tactics).toBeHidden();
+
+  await raids.click();
+  await expect(raids).toHaveAttribute('aria-expanded', 'true');
+  await expect(tactics).toBeVisible();
+  const panel = await boxOf(page, '.frame-side [data-group="raids"] > ul');
+  expect(panel.x).toBeGreaterThan(72);
+  expect(panel.width).toBeGreaterThanOrEqual(208);
+  await expectFits(page, WIDTH, 'rail flyout');
+
+  // Esc closes it and puts the focus back on its icon.
+  await tactics.focus();
+  await page.keyboard.press('Escape');
+  await expect(tactics).toBeHidden();
+  await expect(raids).toBeFocused();
+
+  // The keyboard opens it; the focus leaving it closes it. (Tab moves through links in Chromium;
+  // WebKit's Tab skips them by default, so the focus is moved here.)
+  await page.keyboard.press('Enter');
+  await expect(tactics).toBeVisible();
+  await tactics.focus();
+  await headOf(page, '스토리').focus();
+  await expect(tactics).toBeHidden();
+
+  // A press outside closes it; an item takes the person there and closes it.
+  await raids.click();
+  await page.mouse.click(900, 600);
+  await expect(tactics).toBeHidden();
+  await raids.click();
+  await tactics.click();
+  await expect(page).toHaveURL('/tactics');
+  await expect(tactics).toBeHidden();
+  await expect(sideOf(page).locator('[data-group="raids"]')).toHaveAttribute('data-current');
+});
+
+/** Signs a member up on today's frame (the shared login steps know its places): the editor and 내 택틱 are theirs. */
+async function asMember(page: Page, work: () => Promise<void>) {
+  await setSignupOpen(true);
+  try {
+    await signUp(page, MEMBER_SUBJECT, '시험회원');
+    await work();
+  } finally {
+    await setSignupOpen(false);
+  }
+}
+
+test('the editor starts as the rail below 80rem without storing it; from 80rem it does not', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1100, height: HEIGHT });
+  await asMember(page, async () => {
+    await page.goto('/tactics/new?preview=layout');
+    await expect(sideOf(page)).toHaveAttribute('data-collapsed');
+    expect(await railStored(page)).toBeNull();
+    // Not elsewhere.
+    await page.goto('/tactics');
+    await expect(sideOf(page)).not.toHaveAttribute('data-collapsed');
+
+    await page.setViewportSize({ width: 1440, height: HEIGHT });
+    await page.goto('/tactics/new');
+    await expect(sideOf(page)).not.toHaveAttribute('data-collapsed');
+
+    // A press wins: expanded at 1100 too.
+    await page.setViewportSize({ width: 1100, height: HEIGHT });
+    await expect(sideOf(page)).toHaveAttribute('data-collapsed');
+    await sideOf(page).getByRole('button', { name: '사이드 메뉴 펼치기' }).click();
+    await page.reload();
+    await expect(sideOf(page)).not.toHaveAttribute('data-collapsed');
+  });
+});
+
+test('while collapsed the editor and the tactic lists widen to 76rem, other pages keep 64rem', async ({
+  page,
+}) => {
+  const width = 1440;
+  await page.setViewportSize({ width, height: HEIGHT });
+  await asMember(page, async () => {
+    await page.goto('/tactics?preview=layout');
+    /** The page column's padding: half of what is left beside the frame. */
+    const frameWidth = async () => {
+      const main = await boxOf(page, 'main');
+      const padding = await page
+        .locator('main')
+        .evaluate((element) => Number.parseFloat(getComputedStyle(element).paddingLeft));
+      return main.width - 2 * padding;
+    };
+    expect(await frameWidth()).toBe(1024);
+    await sideOf(page).getByRole('button', { name: '사이드 메뉴 접기' }).click();
+    expect(await frameWidth()).toBe(1216);
+    for (const path of ['/me/tactics', '/tactics/new']) {
+      await page.goto(path);
+      expect(await frameWidth(), path).toBe(1216);
+    }
+    for (const path of ['/future', '/raids']) {
+      await page.goto(path);
+      expect(await frameWidth(), path).toBe(1024);
+    }
+  });
 });

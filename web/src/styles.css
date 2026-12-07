@@ -11069,3 +11069,284 @@ li[data-dnd-dragging] > .drag-handle {
     padding-inline: max(var(--space-6), (100% - var(--frame)) / 2);
   }
 }
+
+/*
+ * The logo row (31.1): the logo, then the collapse button at the row's end. The favicon mark is
+ * the rail's home link (31.2) and shows there only. The button's name is hidden text; in the rail
+ * it shows as the name label on hover and focus, as every rail icon's does.
+ */
+.frame-logo-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+}
+
+/* Below 64rem the sidebar is the drawer, which has no rail. */
+.frame-mark,
+.frame-collapse {
+  display: none;
+}
+
+@media (width >= 64rem) {
+  .frame-collapse {
+    display: inline-flex;
+  }
+}
+
+.frame-mark img {
+  display: block;
+  width: 40px;
+  height: 40px;
+}
+
+.frame-mark .frame-mark-dark,
+:root[data-theme="dark"] .frame-mark .frame-mark-light {
+  display: none;
+}
+
+:root[data-theme="dark"] .frame-mark .frame-mark-dark {
+  display: block;
+}
+
+.frame-collapse,
+.frame-rail-button {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.frame-rail-button {
+  color: var(--ink);
+}
+
+.frame-collapse:hover,
+.frame-rail-button:hover {
+  background: var(--band-hover);
+}
+
+.rail-tip {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/*
+ * The rail (31.2), from 64rem while collapsed: 72px, from the top the favicon mark over the expand
+ * button, the top items as 44px icons (leaned white tiles in look C, a leaned plate on hover and
+ * for the current page in look A), one icon per named group (the current one on a leaned sky
+ * plate), and at the foot the account's icon, the mode button's and, during the preview, 끄기's.
+ * No scroll box here, which would cut the flyouts off; above the page's docked player.
+ */
+@media (width >= 64rem) {
+  .site-frame[data-rail] {
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+  }
+
+  /* The editor and the list pages widen to 76rem while the rail is in (31.2). */
+  .site-frame[data-wide] {
+    --frame: 76rem;
+  }
+
+  /* There the tactic cards go two to a row, about 37rem each: one 48rem card would leave a third
+     of the frame empty. */
+  .site-frame[data-wide] .page > .mine,
+  .site-frame[data-wide] .board-list {
+    max-width: none;
+  }
+
+  .site-frame[data-wide] .mine-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .site-frame > .frame-side[data-collapsed] {
+    z-index: 35;
+    overflow: visible;
+    padding: 14px 14px 0;
+  }
+
+  .frame-side[data-collapsed] .frame-logo-row {
+    flex-direction: column;
+    gap: 6px;
+    margin-block-end: var(--space-3);
+  }
+
+  .frame-side[data-collapsed] .frame-logo {
+    display: none;
+  }
+
+  .frame-side[data-collapsed] .frame-mark {
+    display: block;
+    border-radius: var(--radius-s);
+  }
+
+  .frame-side[data-collapsed] .frame-nav-group {
+    position: relative;
+  }
+
+  .frame-side[data-collapsed] .frame-nav-group + .frame-nav-group {
+    margin-block-start: 6px;
+  }
+
+  .frame-side[data-collapsed] .frame-nav-group[data-group="top"] ul {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 0;
+  }
+
+  .frame-side[data-collapsed] .frame-nav-group[data-group="top"] a,
+  .frame-side[data-collapsed] .frame-nav-head {
+    flex-direction: row;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0;
+    border-radius: var(--radius-s);
+  }
+
+  .frame-side[data-collapsed] .frame-nav-group[data-group="top"] a::before,
+  .frame-side[data-collapsed] .frame-nav-head::before {
+    border-radius: var(--radius-s);
+    clip-path: none;
+    transform: skewX(-10deg);
+  }
+
+  .frame-side[data-collapsed] .frame-nav-group[data-group="top"] .frame-nav-icon {
+    width: 20px;
+    height: 20px;
+  }
+
+  .frame-side[data-collapsed] .frame-nav-chevron {
+    display: none;
+  }
+
+  .frame-side[data-collapsed] .frame-nav-group[data-current] > .frame-nav-head::before {
+    background: var(--sky);
+  }
+
+  .frame-side[data-collapsed] .frame-nav-group[data-current] > .frame-nav-head .frame-nav-icon {
+    color: var(--on-sky);
+  }
+
+  /* A word is the icon's name: hidden, and shown as an ink label beside it on hover and focus. */
+  .frame-side[data-collapsed] .frame-word,
+  .frame-side[data-collapsed] .theme-toggle-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .frame-side[data-collapsed] .theme-toggle {
+    position: relative;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+  }
+
+  /* An open flyout stands for its icon's name, which stays hidden then. */
+  .frame-side[data-collapsed]
+    :not([data-open])
+    > :is(a, button):is(:hover, :focus-visible)
+    > :is(.frame-word, .rail-tip, .theme-toggle-label) {
+    inset-block-start: 50%;
+    inset-inline-start: calc(100% + 10px);
+    z-index: 2;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    padding: 4px 8px;
+    border-radius: var(--radius-s);
+    background: var(--ink);
+    clip-path: none;
+    color: var(--paper);
+    font-size: var(--size-xs);
+    font-weight: 700;
+    line-height: 1.4;
+    letter-spacing: var(--tracking-text);
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
+
+  /*
+   * A flyout (31.2): at least 13rem, on paper with a 1px line, 8px round, floating, 12px from the
+   * rail; a 12px title, then the rows on paper (hover --fog). A group's opens at its icon's top,
+   * the account's at the foot's bottom, upward.
+   */
+  .frame-side[data-collapsed] .frame-nav-group:not([data-group="top"]) > ul:not([hidden]),
+  .frame-side[data-collapsed] .frame-flyout:not([hidden]) {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: calc(100% + 26px);
+    z-index: 3;
+    display: block;
+    box-sizing: border-box;
+    width: max-content;
+    min-width: 13rem;
+    padding: var(--space-1);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--paper);
+    box-shadow: var(--shadow-float);
+  }
+
+  .frame-side[data-collapsed] .frame-flyout:not([hidden]) {
+    inset-block: auto 0;
+  }
+
+  .frame-rail-account {
+    position: relative;
+  }
+
+  .frame-flyout-title {
+    padding: var(--space-1) 0.625rem;
+    color: var(--ink-muted);
+    font-size: var(--size-2xs);
+    font-weight: 700;
+    line-height: 1.6;
+    letter-spacing: var(--tracking-text);
+  }
+
+  .frame-side[data-collapsed] .frame-nav-group > ul a {
+    padding-inline-start: 0.625rem;
+  }
+
+  .frame-side[data-collapsed] .frame-nav-group > ul a:hover::before {
+    background: var(--fog);
+  }
+
+  .frame-side[data-collapsed] .frame-flyout .frame-account {
+    background: none;
+    box-shadow: none;
+  }
+
+  .frame-side[data-collapsed] .frame-foot {
+    align-items: center;
+    margin-inline: -14px;
+    padding-inline: 14px;
+  }
+
+  .frame-side[data-collapsed] .frame-foot .frame-flyout {
+    align-items: stretch;
+  }
+}

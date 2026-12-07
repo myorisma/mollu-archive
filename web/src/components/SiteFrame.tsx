@@ -1,11 +1,20 @@
-import { type ReactNode, useId, useRef, useState } from 'react';
+import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useAccount, viewerOf } from '../account';
 import { teacherName } from '../displayName';
 import { toggleFold, useFoldedGroups } from '../navFold';
+import {
+  chooseRail,
+  EDITOR_RAIL_QUERY,
+  isWidePage,
+  RAIL_SCREEN_QUERY,
+  railFor,
+  useChosenRail,
+  useMediaQuery,
+} from '../navRail';
 import { NEW_SITE_FRAME, turnPreviewOff, usePreviewLayout } from '../siteFrame';
 import { type FrameNavGroup, frameNavFor, navRootProps } from '../siteFrameNav';
-import { isCurrentItem } from '../siteNav';
+import { isCurrentItem, LOGIN_ICON } from '../siteNav';
 import { useGameButton } from './GameButton';
 import { useLoginPopup } from './LoginPopup';
 import { LogoutButton } from './LogoutButton';
@@ -21,10 +30,11 @@ import { ThemeToggle } from './ThemeToggle';
  * the regrouped menu (siteFrameNav.ts), whose named groups fold (navFold.ts), and a foot with the
  * account place, the logout failure band, the mode button and, during the preview, the preview
  * note; the page from the top, the footer under the page's column only. The sidebar and the
- * narrow menu are navigation roots with the panel look, C or A (navRootProps, 31.4). Still to
- * come: the collapse button and the rail (31.2), and below 64rem the 56px top bar with the drawer
- * (31.3). Until that last one, the narrow screens keep today's header band and menu button, with
- * this frame's menu and foot in the menu.
+ * narrow menu are navigation roots with the panel look, C or A (navRootProps, 31.4). The button
+ * at the logo's end collapses the sidebar into the 72px rail (navRail.ts, 31.2): icons with their
+ * names on hover and focus, a flyout per group and for the account. Still to come: below 64rem
+ * the 56px top bar with the drawer (31.3). Until then the narrow screens keep today's header band
+ * and menu button, with this frame's menu and foot in the menu.
  */
 
 type Props = { path: string; children: ReactNode };
@@ -68,8 +78,18 @@ export function SiteFrame({ path, children }: Props) {
     },
   };
 
+  // The rail (31.2): the person's choice on this device, else the editor's start below 80rem.
+  // While it is the rail, the editor and the list pages widen their frame to 76rem.
+  const chosenRail = useChosenRail();
+  const besidePage = useMediaQuery(RAIL_SCREEN_QUERY);
+  const narrowForEditor = useMediaQuery(EDITOR_RAIL_QUERY);
+  const rail = railFor(chosenRail, path, { besidePage, narrowForEditor });
+  const wide = rail && isWidePage(path);
+  const sideRef = useRef<HTMLDivElement>(null);
+  const flyout = useFlyout(path, rail, sideRef);
+
   return (
-    <div className="site site-frame">
+    <div className="site site-frame" data-rail={rail || undefined} data-wide={wide || undefined}>
       <SkipLink target={mainRef} />
       {/* Below 64rem only, until the 56px top bar (31.3): today's header band, with this frame's
           menu and foot in its menu. */}
@@ -100,10 +120,52 @@ export function SiteFrame({ path, children }: Props) {
         </div>
       </header>
       {/* From 64rem: the sidebar, the height of the screen, beside the page and the footer. */}
-      <div className={`frame-side ${look.className}`} data-nav={look['data-nav']}>
-        <SiteLogoLink className="site-name frame-logo" width={160} height={61} />
-        <FrameNav className="frame-side-nav" groups={groups} path={path} fold={fold} />
-        <FrameFoot alert={alert} onLogoutError={setLogoutError} />
+      <div
+        ref={sideRef}
+        className={`frame-side ${look.className}`}
+        data-nav={look['data-nav']}
+        data-collapsed={rail || undefined}
+      >
+        {/* The logo row: the logo and the collapse button at its end; in the rail the favicon mark
+            over the expand button, the same button, so the focus stays on it (31.1, 31.2). */}
+        <div className="frame-logo-row">
+          <SiteLogoLink className="site-name frame-logo" width={160} height={61} />
+          {rail && (
+            <a className="frame-mark" href="/" aria-label="몰루 아카이브">
+              <img
+                className="frame-mark-light"
+                src="/favicon-light.svg"
+                alt=""
+                width={40}
+                height={40}
+              />
+              <img
+                className="frame-mark-dark"
+                src="/favicon-dark.svg"
+                alt=""
+                width={40}
+                height={40}
+              />
+            </a>
+          )}
+          <button type="button" className="frame-collapse" onClick={() => chooseRail(!rail)}>
+            <NavIcon d={PANEL} />
+            <span className="rail-tip">{rail ? '사이드 메뉴 펼치기' : '사이드 메뉴 접기'}</span>
+          </button>
+        </div>
+        <FrameNav
+          className="frame-side-nav"
+          groups={groups}
+          path={path}
+          fold={fold}
+          flyout={rail ? flyout : undefined}
+          onNavigate={flyout.close}
+        />
+        <FrameFoot
+          alert={alert}
+          onLogoutError={setLogoutError}
+          flyout={rail ? flyout : undefined}
+        />
       </div>
       <main id="main" ref={mainRef} className="page">
         {children}
@@ -115,6 +177,64 @@ export function SiteFrame({ path, children }: Props) {
 
 /** The chevron of a group's head: down when open; styles.css turns it when folded. */
 const CHEVRON = 'M5 7.5l5 5 5-5';
+/** A panel with its side column: the collapse and expand button (31.1 "Logo row"). */
+const PANEL = 'M3 4h14v12H3z M8 4v12';
+/** A head and shoulders: a member's account in the rail (31.2). */
+const PERSON = 'M10 9.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M4 17c.8-3 3.2-4.5 6-4.5s5.2 1.5 6 4.5';
+/** An eye struck through: the preview's 끄기 in the rail. */
+const PREVIEW_OFF =
+  'M2.5 10s2.8-5 7.5-5 7.5 5 7.5 5-2.8 5-7.5 5-7.5-5-7.5-5z M10 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z M4 16L16 4';
+
+/** The open flyout of the rail: a group's or the account's (31.2 "Flyout behaviour"). */
+type Flyout = {
+  isOpen: (id: string) => boolean;
+  toggle: (id: string) => void;
+  close: () => void;
+};
+
+/**
+ * One flyout open at a time, for the screen it was opened on and only in the rail. A press opens
+ * it; Esc (the focus back to its button), a press outside it, a press on another icon, or the
+ * focus leaving it closes it. Its element is the one marked `data-flyout` with its id.
+ */
+function useFlyout(path: string, rail: boolean, side: RefObject<HTMLDivElement | null>): Flyout {
+  const [openOn, setOpenOn] = useState<{ id: string; path: string } | null>(null);
+  const openId = rail && openOn?.path === path ? openOn.id : null;
+
+  useEffect(() => {
+    const owner = openId && side.current?.querySelector<HTMLElement>(`[data-flyout="${openId}"]`);
+    if (!owner) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      // Esc in a dialog over the page (the login popup) closes that dialog alone.
+      if ((event.target as Element | null)?.closest?.('dialog')) return;
+      owner.querySelector('button')?.focus();
+      setOpenOn(null);
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      if (!owner.contains(event.target as Node)) setOpenOn(null);
+    };
+    // With no new target (a press on nothing that takes focus) the pointer handler decides.
+    const onFocusOut = (event: FocusEvent) => {
+      const next = event.relatedTarget as Node | null;
+      if (next && !owner.contains(next)) setOpenOn(null);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('pointerdown', onPointerDown, true);
+    owner.addEventListener('focusout', onFocusOut);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      owner.removeEventListener('focusout', onFocusOut);
+    };
+  }, [openId, side]);
+
+  return {
+    isOpen: (id) => openId === id,
+    toggle: (id) => setOpenOn(openId === id ? null : { id, path }),
+    close: () => setOpenOn(null),
+  };
+}
 
 /** A 20px line drawing of ours (siteNav.ts): it says nothing, the words beside it do. */
 function NavIcon({ d, className = 'frame-nav-icon' }: { d: string; className?: string }) {
@@ -150,13 +270,16 @@ function FrameNav({
   groups,
   path,
   fold,
+  flyout,
   onNavigate,
 }: {
   className: string;
   groups: FrameNavGroup[];
   path: string;
   fold: { isFolded: (id: string) => boolean; toggle: (id: string) => void };
-  /** A press on an item: the narrow menu closes, its own item included. */
+  /** In the rail: a group's head opens its items in a flyout instead of folding them. */
+  flyout?: Flyout;
+  /** A press on an item: the narrow menu or the flyout closes, its own item included. */
   onNavigate?: () => void;
 }) {
   const id = useId();
@@ -168,33 +291,44 @@ function FrameNav({
         const current = group.items.some((item) => isCurrentItem(item, path));
         const named = group.label !== undefined;
         const folded = named && fold.isFolded(group.id);
+        const flying = named && flyout !== undefined;
+        const open = flying && flyout.isOpen(group.id);
+        const shown = flying ? open : !folded;
         return (
           <div
             key={group.id}
             className="frame-nav-group"
             data-group={group.id}
             data-current={current || undefined}
-            data-folded={folded || undefined}
+            data-folded={(!flying && folded) || undefined}
+            data-flyout={flying ? group.id : undefined}
+            data-open={open || undefined}
           >
             {named && (
               <button
                 id={headId}
                 type="button"
                 className="frame-nav-head"
-                aria-expanded={!folded}
+                aria-expanded={shown}
                 aria-controls={listId}
-                onClick={() => fold.toggle(group.id)}
+                onClick={() => (flying ? flyout.toggle(group.id) : fold.toggle(group.id))}
               >
                 {group.icon && <NavIcon d={group.icon} />}
-                <span>{group.label}</span>
+                <span className="frame-word">{group.label}</span>
                 <NavIcon d={CHEVRON} className="frame-nav-chevron" />
               </button>
             )}
             <ul
               id={named ? listId : undefined}
               aria-labelledby={named ? headId : undefined}
-              hidden={folded}
+              hidden={named && !shown}
             >
+              {flying && (
+                // The flyout's title: its button already names the list, so it says nothing.
+                <li className="frame-flyout-title" aria-hidden="true">
+                  {group.label}
+                </li>
+              )}
               {group.items.map((item) => (
                 <li key={item.href}>
                   {/* The router's link: a move inside the app, so the new screen takes the focus
@@ -205,7 +339,7 @@ function FrameNav({
                     onClick={onNavigate}
                   >
                     {!named && item.icon && <NavIcon d={item.icon} />}
-                    <span>{item.label}</span>
+                    <span className={named ? undefined : 'frame-word'}>{item.label}</span>
                   </Link>
                 </li>
               ))}
@@ -226,13 +360,17 @@ function FrameNav({
 function FrameFoot({
   alert,
   onLogoutError,
+  flyout,
 }: {
   alert: string | null;
   onLogoutError: (message: string | null) => void;
+  /** In the rail: the foot is icons (31.2). */
+  flyout?: Flyout;
 }) {
   const { account } = useAccount();
   const viewer = viewerOf(account);
   const preview = usePreviewLayout();
+  if (flyout) return <RailFoot alert={alert} onLogoutError={onLogoutError} flyout={flyout} />;
   return (
     <div className="frame-foot">
       {account.status === 'member' && (
@@ -278,6 +416,78 @@ function GuestPlace() {
       >
         로그인
       </button>
+    </div>
+  );
+}
+
+/**
+ * The rail's foot (31.2): a member's person icon, whose flyout holds "{이름} 선생님" and 로그아웃
+ * (with the logout failure band), or a guest's door, which opens the login popup directly; then the
+ * mode button's icon, and during the preview an icon for 끄기. Each icon's name shows on hover and
+ * focus.
+ */
+function RailFoot({
+  alert,
+  onLogoutError,
+  flyout,
+}: {
+  alert: string | null;
+  onLogoutError: (message: string | null) => void;
+  flyout: Flyout;
+}) {
+  const { account } = useAccount();
+  const viewer = viewerOf(account);
+  const preview = usePreviewLayout();
+  const openLogin = useLoginPopup();
+  const door = useRef<HTMLButtonElement>(null);
+  const panelId = useId();
+  const open = flyout.isOpen('account');
+  return (
+    <div className="frame-foot">
+      {account.status === 'member' && (
+        <div className="frame-rail-account" data-flyout="account" data-open={open || undefined}>
+          <button
+            type="button"
+            className="frame-rail-button"
+            aria-expanded={open}
+            aria-controls={panelId}
+            onClick={() => flyout.toggle('account')}
+          >
+            <NavIcon d={PERSON} />
+            <span className="rail-tip">{teacherName(account.me)}</span>
+          </button>
+          <div id={panelId} className="frame-flyout" hidden={!open}>
+            <div className="frame-account">
+              <span className="account-name">{teacherName(account.me)}</span>
+              <LogoutButton className="link-button" onError={onLogoutError} />
+            </div>
+            {alert && (
+              <p role="alert" className="frame-alert">
+                {alert}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+      {viewer === 'guest' && (
+        <button
+          ref={door}
+          type="button"
+          className="frame-rail-button"
+          aria-haspopup="dialog"
+          onClick={() => openLogin({ returnFocus: door })}
+        >
+          <NavIcon d={LOGIN_ICON} />
+          <span className="rail-tip">로그인</span>
+        </button>
+      )}
+      <ThemeToggle />
+      {preview && !NEW_SITE_FRAME && (
+        <button type="button" className="frame-rail-button" onClick={() => turnPreviewOff()}>
+          <NavIcon d={PREVIEW_OFF} />
+          <span className="rail-tip">미리 보기 끄기</span>
+        </button>
+      )}
     </div>
   );
 }
