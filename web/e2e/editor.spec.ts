@@ -397,6 +397,38 @@ test('the preview window draws the boss pictures of the edited conditions', asyn
   await expect(band.locator('.ig-bg')).toHaveAttribute('style', /\?outdoor/);
 });
 
+// A press on the backdrop is "취소" (user, 2026-12-08); a drag out of the box is not.
+test('a press beside 보스 조건 바꾸기 closes it and changes nothing', async ({ page, context }) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page);
+  await openEditor(page, publicId);
+  const line = page.locator('.boss-line');
+  const before = await line.textContent();
+
+  // By keyboard, so WebKit too gives the opener the focus to take back.
+  const opener = page.getByRole('button', { name: '보스 조건 바꾸기' });
+  await opener.focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: '보스 조건 바꾸기' });
+  await dialog
+    .getByRole('group', { name: '난이도' })
+    .getByText('익스트림', { exact: true })
+    .click();
+
+  const title = await dialog.getByRole('heading', { name: '보스 조건 바꾸기' }).boundingBox();
+  if (!title) throw new Error('no title');
+  await page.mouse.move(title.x + 4, title.y + title.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(5, 5, { steps: 4 });
+  await page.mouse.up();
+  await expect(dialog).toBeVisible();
+
+  await page.mouse.click(5, 5);
+  await expect(dialog).toBeHidden();
+  await expect(line).toHaveText(before ?? '');
+  await expect(opener).toBeFocused();
+});
+
 /** That [target] is on the screen and nothing (the sticky bar) lies over its middle. */
 async function expectSeen(target: Locator): Promise<void> {
   await expect(target).toBeInViewport({ ratio: 1 });

@@ -558,9 +558,16 @@ describe('the top bar and the drawer (direction.md 31.3)', () => {
     expect(document.activeElement).toBe(toggle);
 
     fireEvent.click(toggle);
-    // A press inside the panel keeps it; one on the dialog itself is the scrim's.
-    fireEvent.click(dialog.querySelector('.frame-drawer') as HTMLElement);
+    // A press inside the panel keeps it, as does a drag from it out to the scrim; one that starts
+    // and ends on the dialog itself is the scrim's.
+    const panel = dialog.querySelector('.frame-drawer') as HTMLElement;
+    fireEvent.pointerDown(panel);
+    fireEvent.click(panel);
     expect(dialog.hasAttribute('open')).toBe(true);
+    fireEvent.pointerDown(panel);
+    fireEvent.click(dialog);
+    expect(dialog.hasAttribute('open')).toBe(true);
+    fireEvent.pointerDown(dialog);
     fireEvent.click(dialog);
     expect(dialog.hasAttribute('open')).toBe(false);
     expect(document.activeElement).toBe(toggle);

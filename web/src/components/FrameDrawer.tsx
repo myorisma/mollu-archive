@@ -43,6 +43,8 @@ export function FrameDrawer({
   close.current = onClose;
   const elsewhere = useRef(focusElsewhere);
   elsewhere.current = focusElsewhere;
+  // Only a press that starts on the scrim closes: a drag out of the panel keeps the drawer.
+  const pressedScrim = useRef(false);
 
   useEffect(() => {
     const dialog = ref.current;
@@ -99,8 +101,12 @@ export function FrameDrawer({
       id={id}
       className="frame-drawer-dialog"
       aria-label="메뉴"
+      onPointerDown={(event) => {
+        pressedScrim.current = event.target === event.currentTarget;
+      }}
       onClick={(event) => {
-        if (event.target === event.currentTarget) close.current();
+        if (pressedScrim.current && event.target === event.currentTarget) close.current();
+        pressedScrim.current = false;
       }}
     >
       <div className={`frame-drawer ${className}`} data-nav={nav}>
