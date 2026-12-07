@@ -108,6 +108,16 @@ abstract class GoogleLoginTest : AccountDbTest() {
         leaksAtStart = tableLeaks()
     }
 
+    /**
+     * [TABLE_NEEDLES], the fake provider's ID token header and every part of the ID tokens it handed
+     * out so far. Not a bare "eyJ" (the start of any base64url JSON): a callback that does not end
+     * the login leaves its stored request, whose random state, nonce and code verifier hold "eyJ"
+     * now and then, by chance, which made "a callback with another state" fail now and then.
+     */
+    private fun tableNeedles(): List<String> =
+        TABLE_NEEDLES + FakeOidcProvider.idTokenHeaderPart +
+            FakeOidcProvider.issuedIdTokens.flatMap { it.split('.') }
+
     /** "table.column: needle" for every needle found. Text by `strpos`, bytea as UTF-8 bytes. */
     private fun tableLeaks(): Set<String> {
         val columns =
@@ -131,7 +141,7 @@ abstract class GoogleLoginTest : AccountDbTest() {
                 dsl
                     .resultQuery(
                         "select n from unnest(cast({0} as text[])) as n where exists (select 1 from {1} where {2})",
-                        DSL.`val`(TABLE_NEEDLES.toTypedArray()),
+                        DSL.`val`(tableNeedles().toTypedArray()),
                         DSL.name(table),
                         contains,
                     ).fetch(0, String::class.java)
@@ -200,8 +210,7 @@ abstract class GoogleLoginTest : AccountDbTest() {
                 FAKE_ACCESS_TOKEN,
                 "OidcIdToken",
                 "OAuth2AuthenticationToken",
-                // The start of every JWT (`{"`).
-                "eyJ",
+                // The ID tokens themselves are added by tableNeedles().
                 // The caller's address, which the framework's login keeps in its details.
                 "127.0.0.1",
                 "0:0:0:0:0:0:0:1",
