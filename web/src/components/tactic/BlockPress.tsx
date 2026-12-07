@@ -1,17 +1,16 @@
-import type { KeyboardEvent, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 /**
  * How the editor presses a block of the chosen card (direction.md 5.8 "블록"), and the block's own
- * tools there (direction.md 29.6): [onKeyDown] takes the block button's keys (Alt+←/→, Delete),
- * [tools] are drawn as the block's own buttons beside its button (a button holds no button), and
- * a skill block draws [removeTarget] on its target's top left, or, with no target, [addTarget]
- * after the chevron inside a pale frame (Fd). The block draws them; the editor makes them.
+ * tools there (direction.md 29.6): [tools] are drawn as the block's own buttons beside its button
+ * (a button holds no button), and a skill block draws [removeTarget] on its target's top left, or,
+ * with no target, [addTarget] after the chevron inside a pale frame (Fd). The block draws them; the
+ * editor makes them.
  */
 export type BlockPress = {
   pressed: boolean;
   onPress: () => void;
   focusKey: string;
-  onKeyDown?: (event: KeyboardEvent<HTMLButtonElement>) => void;
   tools?: ReactNode;
   removeTarget?: ReactNode;
   addTarget?: ReactNode;
@@ -55,7 +54,6 @@ export function BlockContent({ press, children }: { press?: BlockPress; children
       aria-pressed={press.pressed}
       data-focus={press.focusKey}
       onClick={press.onPress}
-      onKeyDown={press.onKeyDown}
     >
       {children}
     </button>

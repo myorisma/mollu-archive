@@ -2317,10 +2317,11 @@ input {
 
 /*
  * A skill block with a target is one plate (direction.md 29.5; 4.2 "Frame spacing", F1b): a 2px
- * --line-strong frame, 10px round, on paper, 8px 8px 12px 6px inside, 68px high. The room is mostly
- * below, where the corner badges hang (리오 4px, the reload mark 2px, an EX step tag 8px): each
- * keeps 4px or more from the frame. Every plate has it, badge or not, so plates in a row are one
- * height. The editor's outline round a chosen plate is 3px off, so 13px round.
+ * --line-strong frame, 10px round, on paper, 10px 8px 10px 6px inside, 68px high. The face is in the
+ * frame's middle, 10px above and below (T3); the corner badges that hang below it (리오 4px, the
+ * reload mark 2px, an EX step tag 8px) are left out of that and stay inside the frame. Every plate
+ * has it, badge or not, so plates in a row are one height. The editor's outline round a chosen
+ * plate is 3px off, so 13px round.
  *
  * In the card being edited a skill block without a target keeps the same plate in --line, round
  * its face and the "+" (.is-pale, direction.md 29.6 "Fd"): only the colour differs, so removing a
@@ -2330,7 +2331,7 @@ input {
   --block-edge: 2px;
   align-items: center;
   gap: 0 var(--space-1);
-  padding: 8px 8px 12px 6px;
+  padding: 10px 8px 10px 6px;
   border: 2px solid var(--line-strong);
   border-radius: 10px;
   background: var(--paper);
@@ -2528,7 +2529,7 @@ input {
   line-height: 1;
 }
 
-/* A divider: its label, then a 2px dotted --line to the end. */
+/* A divider: its label in the middle, a 2px dotted --line on each side (T12). */
 .step-divider {
   display: flex;
   align-items: center;
@@ -2544,8 +2545,10 @@ input {
 .step-divider-label {
   min-width: 0;
   overflow-wrap: anywhere;
+  text-align: center;
 }
 
+.step-divider::before,
 .step-divider::after {
   content: "";
   flex: 1 0 var(--space-6);

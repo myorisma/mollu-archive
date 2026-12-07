@@ -22,8 +22,8 @@ function textOf(timing: Timing): string {
  * A card's timing (plan step 8, 4.12 detail 3; direction.md 5.8 "시점"), in one part so it is easy
  * to change once it has been tried: the kind first, then for the cost and the time a value
  * field. The content takes a cost or a time once its value reads; until then the kind is picked
- * here only and the field says what to write. "시점 지우기" goes back to none. The parent keys it by
- * the card, so another card starts from its own timing.
+ * here only and the field says what to write. The picked kind pressed again goes back to none
+ * (T7). The parent keys it by the card, so another card starts from its own timing.
  */
 export function TimingInput({
   timing,
@@ -51,6 +51,12 @@ export function TimingInput({
     store(next, carried);
   }
 
+  function clear() {
+    setKind(null);
+    setText('');
+    onChange({ type: 'none' });
+  }
+
   function store(at: Kind, value: string) {
     if (at === 'cost') {
       const cost = readCost(value);
@@ -69,7 +75,8 @@ export function TimingInput({
   const pending = needsValue && (text === '' || wrong) && timing.type !== kind;
 
   let hint: string;
-  if (kind === null) hint = "고르지 않으면 '없음'(빈 밴드)입니다.";
+  if (kind === null)
+    hint = "고르지 않으면 '없음'(빈 밴드)입니다. 고른 것을 다시 누르면 없음이 됩니다.";
   else if (kind === 'cost')
     hint = wrong ? '6.5처럼 숫자로 입력해 주세요.' : '코스트를 숫자로 입력합니다. 예: 6.5';
   else if (kind === 'timeRemaining')
@@ -91,6 +98,16 @@ export function TimingInput({
               name={name}
               checked={each.kind === kind}
               onChange={() => pick(each.kind)}
+              // A checked radio fires no change: its click alone tells the press again (T7), and
+              // Space on it fires not even that, so the keyboard's press again is its keydown.
+              onClick={() => {
+                if (each.kind === kind) clear();
+              }}
+              onKeyDown={(event) => {
+                if (event.key !== ' ' || each.kind !== kind) return;
+                event.preventDefault();
+                clear();
+              }}
             />
             {each.label}
           </label>
@@ -115,19 +132,6 @@ export function TimingInput({
             }}
           />
         </span>
-      )}
-      {kind !== null && (
-        <button
-          type="button"
-          className="tool-button"
-          onClick={() => {
-            setKind(null);
-            setText('');
-            onChange({ type: 'none' });
-          }}
-        >
-          시점 초기화
-        </button>
       )}
       <p id={hintId} className={wrong ? 'hint error timing-hint' : 'hint timing-hint'}>
         {hint}

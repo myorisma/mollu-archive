@@ -84,7 +84,7 @@ import { Palette } from './Palette';
 import { PartySetup } from './PartySetup';
 import { revealStep } from './revealStep';
 import { SaveState } from './SaveState';
-import { cardWords, StepsEditor } from './StepsEditor';
+import { cardWords, StepsEditor, stepFocus } from './StepsEditor';
 import { usePreviewSender } from './usePreviewSender';
 
 /** What the editor needs from the server before it opens (plan step 8, sections 4.8 and 4.9). */
@@ -678,9 +678,11 @@ export function Editor({
     setReveal({ stepId: chosenCard.id, blockId: id });
   }
 
-  // The keys of the editor (direction.md 29.8): Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y anywhere in it but
-  // a text field, whose own undo stays; the digits only in the steps box and the palette (WCAG
-  // 2.1.4). Never while composing, while locked or while something is carried.
+  // The keys of the editor (direction.md 29.8), and no others (T8): Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y
+  // anywhere in it but a text field, whose own undo stays; the digits and Esc (closes the open card
+  // or divider) only in the steps box and the palette (WCAG 2.1.4), so the party board's own keys
+  // never meet them. A dialog, or a name bubble (it takes Esc first, NameBubble.tsx), comes first.
+  // Never while composing, while locked or while something is carried.
   const root = useRef<HTMLDivElement>(null);
   const keys = useRef<(event: KeyboardEvent) => void>(() => {});
   keys.current = (event) => {
@@ -699,9 +701,18 @@ export function Editor({
       return;
     }
     if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-    if (!/^[1-6]$/.test(event.key) || !target.closest('.steps-box, .palette')) return;
-    // A select takes a digit to find an option.
-    if (target instanceof HTMLSelectElement) return;
+    // A select takes a digit to find an option, and Esc to close its list.
+    if (!target.closest('.steps-box, .palette') || target instanceof HTMLSelectElement) return;
+    if (event.key === 'Escape') {
+      if (chosenStep === null) return;
+      event.preventDefault();
+      choose(shownParty, null);
+      setChosenBlock(null);
+      // The step is drawn anew closed: the focus follows to its button, as a press on it does.
+      focusLater(stepFocus(chosenStep));
+      return;
+    }
+    if (!/^[1-6]$/.test(event.key)) return;
     event.preventDefault();
     putEx(Number(event.key));
   };

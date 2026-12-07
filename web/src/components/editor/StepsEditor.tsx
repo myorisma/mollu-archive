@@ -262,7 +262,7 @@ export function StepsEditor({
             aria-label="다시 실행"
             aria-keyshortcuts="Control+Shift+Z Control+Y"
             aria-disabled={off(history.canRedo)}
-            title="다시 실행 (Ctrl+Shift+Z)"
+            title="다시 실행 (Ctrl+Shift+Z 또는 Ctrl+Y)"
             onClick={history.redo}
           >
             <UndoIcon drawn redo />
@@ -277,7 +277,7 @@ export function StepsEditor({
               <span id={hintId}>{hint}</span>
               <span className="steps-key-hint" aria-hidden="true">
                 {' · '}
-                <kbd>1</kbd>–<kbd>6</kbd> 고른 카드에 EX
+                <kbd>1</kbd>–<kbd>6</kbd> 고른 카드에 EX · <kbd>Esc</kbd> 카드 닫기
               </span>
             </>
           ) : (

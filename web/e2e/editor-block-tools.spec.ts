@@ -87,7 +87,7 @@ test('a block with a target is one 68px plate, and the card being edited keeps a
     };
   });
   const { height, ...look } = plate;
-  expect(look).toEqual({ edge: '2px', round: '10px', padding: '8px 8px 12px 6px' });
+  expect(look).toEqual({ edge: '2px', round: '10px', padding: '10px 8px 10px 6px' });
   expect(height).toBeCloseTo(68, 1);
   // No names under the faces.
   await expect(page.locator('.edit-steps .block .student-name')).toHaveCount(0);

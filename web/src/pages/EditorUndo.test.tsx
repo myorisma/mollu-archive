@@ -237,3 +237,83 @@ describe('실행 취소 and 다시 실행', () => {
     );
   });
 });
+
+// T8: the editor keeps 1–6, the undo keys and Esc, each in its own place, so the party board's own
+// keys and the editor's never both take one press.
+describe('Esc and where each key works', () => {
+  const band = () => screen.getByRole('button', { name: '코스트 6.5' });
+  const isOpen = () => band().getAttribute('aria-pressed') === 'true';
+
+  it('closes the open card on Esc in the steps box, the focus on its band', async () => {
+    editServer({}, editResponse());
+    await openEditor();
+    chooseFirstCard();
+    expect(isOpen()).toBe(true);
+
+    const block = document.querySelector('#card-s1 .block-press') as HTMLElement;
+    block.focus();
+    await act(async () => {
+      fireEvent.keyDown(block, { key: 'Escape' });
+    });
+    expect(isOpen()).toBe(false);
+    expect(document.activeElement).toBe(band());
+    // Nothing open: Esc does nothing more.
+    expect(fireEvent.keyDown(band(), { key: 'Escape' })).toBe(true);
+  });
+
+  // A name bubble that shows takes Esc first too (NameBubble.test.tsx).
+  it('leaves Esc to a dialog over the card', async () => {
+    editServer({}, editResponse());
+    await openEditor();
+    chooseFirstCard();
+    const card = document.getElementById('card-s1') as HTMLElement;
+    fireEvent.click(
+      within(card).getByRole('button', { name: 'EX 시험학생이(수영복) 대상 시험학생일 빼기' }),
+    );
+    fireEvent.click(
+      within(card).getByRole('button', { name: 'EX 시험학생이(수영복) 대상 고르기' }),
+    );
+    const dialog = screen.getByRole('dialog', { name: '대상 선택' });
+    fireEvent.keyDown(within(dialog).getAllByRole('button')[0], { key: 'Escape' });
+    expect(isOpen()).toBe(true);
+    fireEvent.click(within(dialog).getByRole('button', { name: '닫기' }));
+    band().focus();
+    fireEvent.keyDown(band(), { key: 'Escape' });
+    expect(isOpen()).toBe(false);
+  });
+
+  it('keeps the party board and the steps box apart', async () => {
+    editServer({}, editResponse());
+    await openEditor();
+    chooseFirstCard();
+    const party = () => document.querySelector('.party-panel:not([hidden])') as HTMLElement;
+    fireEvent.click(
+      within(party()).getByRole('button', { name: 'EMPTY, 스트라이커 2번 빈 자리 선택' }),
+    );
+    const panel = () => within(party()).queryByRole('region', { name: '학생 편성' });
+    const where = () => panel()?.querySelector('.add-slot .visually-hidden')?.textContent;
+    const close = within(panel() as HTMLElement).getByRole('button', { name: '닫기' });
+
+    // On the board: a digit puts no EX, Esc closes the add panel and not the card.
+    close.focus();
+    fireEvent.keyDown(close, { key: '1' });
+    expect(blocksOf('s1')).toBe(2);
+    fireEvent.keyDown(close, { key: 'Escape' });
+    expect(panel()).toBeNull();
+    expect(isOpen()).toBe(true);
+
+    // In the steps box: the arrows do not move the board's target, Esc closes the card and not
+    // the add panel.
+    fireEvent.click(
+      within(party()).getByRole('button', { name: 'EMPTY, 스트라이커 2번 빈 자리 선택' }),
+    );
+    expect(where()).toBe('스트라이커 2번');
+    band().focus();
+    fireEvent.keyDown(band(), { key: 'ArrowRight' });
+    fireEvent.keyDown(band(), { key: 'ArrowRight', altKey: true });
+    expect(where()).toBe('스트라이커 2번');
+    fireEvent.keyDown(band(), { key: 'Escape' });
+    expect(isOpen()).toBe(false);
+    expect(panel()).not.toBeNull();
+  });
+});

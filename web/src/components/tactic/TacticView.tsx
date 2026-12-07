@@ -105,10 +105,10 @@ export function TacticView({
 }
 
 /**
- * "클리어 타임 03:12.345 ┄┄" (direction.md 5.10c "Clear time"): one closing line under the party
- * panels, outside them, the same whichever tab is open, since the time is the whole tactic's and
- * not one party's. It takes the step divider's grammar (the label, then a dotted rule to the end)
- * and is drawn only when set.
+ * "┄┄ 클리어 타임 03:12.345 ┄┄" (direction.md 5.10c "Clear time"): one closing line under the
+ * party panels, outside them, the same whichever tab is open, since the time is the whole tactic's
+ * and not one party's. It takes the step divider's grammar (the label in the middle, a dotted rule
+ * on each side) and is drawn only when set.
  */
 export function ClearTimeLine({ clearTime }: { clearTime?: string | null }) {
   const time = clearTime?.trim() ?? '';
