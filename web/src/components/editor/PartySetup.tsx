@@ -554,8 +554,8 @@ function StartSkillIcon() {
 
 /**
  * The boss's HP when the party goes in (spec 6.3): the number of HP bars (줄) and the HP in ten
- * thousands (만), both optional, below the "학생 상세 스펙" table (direction.md 27): "[111] 줄 /
- * [1000] 만".
+ * thousands (만), below the "학생 상세 스펙" table (direction.md 27): "[111] 줄 / [1000] 만". Both
+ * are required to save a party with a student (Q17).
  */
 function StartHpField({ index, party }: { index: number; party: Party }) {
   const { edit, errors } = useEditor();

@@ -119,6 +119,19 @@ describe('시작 체력', () => {
     }
   });
 
+  it('drops the server refusal once the party has both values or no student', () => {
+    const sent = withHp(undefined);
+    const [error] = serverErrors(
+      [{ path: '/tactic/document/parties/0/startHp', reason: 'startHpRequired' }],
+      sent,
+    );
+    expect(stillRefused(error, sent, withHp({ bars: 111 }))).toBe(true);
+    expect(stillRefused(error, sent, withHp({ bars: 111, man: 1000 }))).toBe(false);
+    const empty = withHp(undefined);
+    empty.document.parties[0].members = [];
+    expect(stillRefused(error, sent, empty)).toBe(false);
+  });
+
   it('is not asked of a party with no student', () => {
     const edited = withHp(undefined);
     edited.document.parties[0].members = [];

@@ -2144,6 +2144,56 @@ describe('EditorPage: the growth table', () => {
     expect(body.tactic.document.parties[0].startHp).toEqual({ bars: 11, man: 900 });
   });
 
+  it("drops the server's 시작 체력 refusal once both values are in (PR 128 review)", async () => {
+    const without = structuredClone(EXAMPLE);
+    delete without.parties[0].startHp;
+    serveExample(
+      {
+        [PUT]: () =>
+          rejection(400, {
+            code: 'tacticRejected',
+            errors: [{ path: '/tactic/document/parties/0/startHp', reason: 'startHpRequired' }],
+          }),
+      },
+      without,
+    );
+    await openEditor();
+    typeTitle('새 제목');
+    await save();
+    const hp = screen.getByRole('group', { name: '시작 체력' });
+    const bars = within(hp).getByRole('textbox', { name: '줄' });
+    expect(within(hp).getByText('시작 체력을 넣어 주세요.')).toBeTruthy();
+
+    fireEvent.change(bars, { target: { value: '11' } });
+    fireEvent.change(within(hp).getByRole('textbox', { name: '만' }), { target: { value: '900' } });
+    expect(within(hp).queryByText('시작 체력을 넣어 주세요.')).toBeNull();
+    expect(bars.getAttribute('aria-invalid')).toBeNull();
+  });
+
+  it('says how to fix a stored value out of range under 퍼펙트, and 고칠 곳 goes to the switch', async () => {
+    serveExample();
+    await openEditor();
+    enter(`${ME} 레벨 1~90`, '999');
+    const perfect = screen.getByRole('switch', { name: `${ME} 퍼펙트 적용` });
+    fireEvent.click(perfect);
+
+    const level = cell(`${ME} 레벨 1~90`);
+    expect(level.value).toBe('90');
+    expect(screen.getByText('퍼펙트 적용을 끄고 고쳐 주세요. (저장된 값: 999)')).toBeTruthy();
+    // The shut cells' reason is visible text, not only a screen reader's.
+    const reason = screen.getByText('퍼펙트 적용 중입니다. 끄면 수정할 수 있습니다.');
+    expect(reason.closest('[hidden]')).toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: '수정할 곳 1곳' }));
+      await settle();
+    });
+    expect(document.activeElement).toBe(perfect);
+
+    fireEvent.click(perfect);
+    expect(level.value).toBe('999');
+    expect(screen.queryByText(/퍼펙트 적용을 끄고 고쳐 주세요/)).toBeNull();
+  });
+
   it('turns the unique item off for a student with none, and counts a tier left there', async () => {
     serveExample({}, assistWith({ uniqueItemTier: 1 }));
     await openEditor();

@@ -1,4 +1,4 @@
-import type { TacticContent, TacticError } from '../../api';
+import type { Party, TacticContent, TacticError } from '../../api';
 import { partyName } from '../format';
 import { readSpec } from '../spec';
 import { type EditorField, pathToField, reasonText } from './reasons';
@@ -57,7 +57,7 @@ export function ruleErrors(
     ),
     // 시작 체력 is required, both 줄 and 만, for a party with a student (Q17); the server refuses it too.
     ...content.document.parties.flatMap((party, p): FieldError[] =>
-      party.members.length > 0 && (party.startHp?.bars == null || party.startHp?.man == null)
+      party.members.length > 0 && !hasStartHp(party)
         ? [
             {
               field: at(`/parties/${p}/startHp`),
@@ -84,6 +84,9 @@ export function serverErrors(errors: readonly TacticError[], sent: TacticContent
   });
 }
 
+/** Both 시작 체력 values are there (Q17). */
+const hasStartHp = (party: Party) => party.startHp?.bars != null && party.startHp?.man != null;
+
 type MemberField = Extract<EditorField, { area: 'member' }>;
 
 function memberOf(content: TacticContent, field: MemberField) {
@@ -100,10 +103,15 @@ function specText(field: EditorField | null, reason: string, sent: TacticContent
 /**
  * Whether the server's refusal [error] of [sent] still says something about [now]. A refused spec
  * value is dropped as soon as the value or the student there is another one: its cell in the growth
- * table then shows that it is put right. Other errors stay until the next save.
+ * table then shows that it is put right. So is a missing 시작 체력 once the party has both values or
+ * no student. Other errors stay until the next save.
  */
 export function stillRefused(error: FieldError, sent: TacticContent, now: TacticContent): boolean {
   const { field } = error;
+  if (error.reason === 'startHpRequired' && field?.area === 'party') {
+    const party = now.document.parties[field.party];
+    return party !== undefined && party.members.length > 0 && !hasStartHp(party);
+  }
   if (field?.area !== 'member' || !field.spec) return true;
   const before = memberOf(sent, field);
   const after = memberOf(now, field);

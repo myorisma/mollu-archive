@@ -494,6 +494,8 @@ class TacticService(
             )
         requireAuthor(access, viewer)
         if (visibility != Visibility.PRIVATE) {
+            // Only the publish condition: 시작 체력 is checked on a save (Q17), so a tactic saved
+            // before it may still change its visibility without it.
             // A statement after the lock: it sees the summary of a save that was waited for.
             val hasStudents = dsl.fetchExists(TACTIC_PARTIES, TACTIC_PARTIES.TACTIC_ID.eq(id))
             val errors = publishConditionErrors(row.get(TACTICS.TITLE)!!, hasStudents)

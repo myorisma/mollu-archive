@@ -78,7 +78,7 @@ import {
   type StatusTone,
   type StepsStatus,
 } from './EditorContext';
-import { cellFocus } from './GrowthTable';
+import { specFocus } from './GrowthTable';
 import { LeaveGuard } from './LeaveGuard';
 import { Palette } from './Palette';
 import { PartySetup } from './PartySetup';
@@ -977,10 +977,15 @@ export function Editor({
     const at = fieldParty(first.field);
     if (at !== null && at !== shownParty) setParty(at);
     const { field } = first;
-    // A spec value's field is its cell in the growth table (direction.md 5.8 "성장 표").
+    // A spec value's field is its cell in the growth table (direction.md 5.8 "성장 표"), or the
+    // row's 퍼펙트 switch while that keeps the cell shut.
     if (field?.area === 'member' && field.field === 'spec') {
       setSpecFolded(field.party, false);
-      focusLater(cellFocus(field.party, field.slot, field.spec));
+      const member = edited.document.parties[field.party]?.members.find(
+        (each) => each.slot === field.slot,
+      );
+      const item = member === undefined || hasUniqueItem(member.studentId);
+      focusLater(specFocus(member, field.party, field.slot, field.spec ?? 'star', item));
     } else focusLater(FIRST_ERROR);
   }
 

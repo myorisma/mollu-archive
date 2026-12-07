@@ -87,6 +87,32 @@ const LOCKED: readonly SpecPath[] = [
   'uniqueItemTier',
 ];
 
+/** Whether 퍼펙트 적용 keeps [path] of [member] shut; the weapon star is the star cell's. */
+function lockedBy(member: Member, path: SpecPath, hasItem: boolean): boolean {
+  const cell = path === 'weaponStar' ? 'star' : path;
+  return member.perfect === true && LOCKED.includes(cell) && (cell !== 'uniqueItemTier' || hasItem);
+}
+
+/**
+ * Where "고칠 곳" goes for a spec value: its cell, or the row's 퍼펙트 switch while that keeps the
+ * cell shut, since the value to fix is the stored one under it (PR 128 review).
+ */
+export function specFocus(
+  member: Member | undefined,
+  party: number,
+  slot: Slot,
+  path: SpecPath,
+  hasItem: boolean,
+) {
+  return member && lockedBy(member, path, hasItem)
+    ? perfectFocus(party, slot)
+    : cellFocus(party, slot, path);
+}
+
+/** What a shut cell says of a stored value out of its range: the way to it and the value. */
+const lockedProblem = (stored: number | undefined) =>
+  `퍼펙트 적용을 끄고 고쳐 주세요. (저장된 값: ${stored ?? ''})`;
+
 const STAR_REASON = '5성부터 입력할 수 있습니다.';
 const LOCKED_REASON = '퍼펙트 적용 중입니다. 끄면 수정할 수 있습니다.';
 const NO_ITEM_REASON = '애용품이 없는 학생입니다.';
@@ -172,6 +198,13 @@ export function GrowthTable({ index }: { index: number }) {
         <div className="growth-guides">
           <p className="growth-hint">
             퍼펙트 적용을 켜면 성급·레벨·전용무기·스킬·장비·애용품이 최고값으로 잠깁니다.
+            {/* Visible while a row is on, and what its shut cells point at (PR 128 review). */}
+            {party.members.some((member) => member.perfect) && (
+              <>
+                {' '}
+                <span id={reasons.locked}>{LOCKED_REASON}</span>
+              </>
+            )}
           </p>
           <p className="growth-note">
             점선 칸은 막힌 칸입니다. 전용무기와 능력 개방은 5성부터, 장비는 앞 칸부터 입력합니다.
@@ -243,9 +276,6 @@ export function GrowthTable({ index }: { index: number }) {
         <span id={reasons.item} hidden>
           {NO_ITEM_REASON}
         </span>
-        <span id={reasons.locked} hidden>
-          {LOCKED_REASON}
-        </span>
         {EQUIPMENT.slice(1).map((_, at) => (
           <span key={EQUIPMENT[at]} id={reasons.equipment(at + 1)} hidden>
             {at + 1}칸을 먼저 입력하세요.
@@ -305,8 +335,7 @@ function GrowthRow({
   const { slot } = member;
   const spec = shownSpec(member, hasItem);
   const perfect = member.perfect === true;
-  const locked = (path: SpecPath) =>
-    perfect && LOCKED.includes(path) && (path !== 'uniqueItemTier' || hasItem);
+  const locked = (path: SpecPath) => lockedBy(member, path, hasItem);
 
   const value = (path: SpecPath) => readSpec(spec, path);
   const text = (path: SpecPath) => drafts[path] ?? String(value(path) ?? '');
@@ -391,7 +420,11 @@ function GrowthRow({
   }
 
   const low = lowStar(spec);
-  const starErrors = errorsOf(['star', 'weaponStar']);
+  const starRaw = errorsOf(['star', 'weaponStar']);
+  const starErrors =
+    starRaw.length > 0 && locked('star')
+      ? [lockedProblem(readSpec(member.spec, 'weaponStar') ?? readSpec(member.spec, 'star'))]
+      : starRaw;
   const starId = `${ids}-star`;
 
   const cell = (column: Column, first: boolean) => {
@@ -439,8 +472,13 @@ function GrowthRow({
           : front !== undefined && (value(front) === undefined || drafts[front] === '')
             ? reasons.equipment(at)
             : undefined;
+    const errorsHere = errorsOf([path]);
     const problems =
-      typed !== '' && !isNumber(typed) ? ['숫자만 입력해 주세요.'] : errorsOf([path]);
+      typed !== '' && !isNumber(typed)
+        ? ['숫자만 입력해 주세요.']
+        : shut && errorsHere.length > 0
+          ? [lockedProblem(readSpec(member.spec, path))]
+          : errorsHere;
     const id = `${ids}-${path}`;
     const wrong = problems.length > 0 ? `${id}-error` : undefined;
     const off = why !== undefined;
