@@ -6,6 +6,7 @@ import { isCurrentItem, LOGIN_ICON, type SiteNavGroup } from '../siteNav';
 import { useGameButton } from './GameButton';
 import { useLoginPopup } from './LoginPopup';
 import { LogoutButton } from './LogoutButton';
+import { GUEST_HINT } from './SiteFrameParts';
 
 type Props = {
   className: string;
@@ -26,8 +27,8 @@ type Props = {
   onNavigate?: () => void;
 };
 
-/** The guest's hint in the account place (direction.md 5.1a "Account place"). */
-export const GUEST_HINT = '로그인하면 내 택틱과 내 기록을 모아 볼 수 있어요.';
+/** The guest's hint in the account place (direction.md 5.1a "Account place"), shared with 3안. */
+export { GUEST_HINT };
 
 /**
  * The words of an item, free to break after a middle dot only: the narrow rail puts

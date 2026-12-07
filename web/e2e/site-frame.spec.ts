@@ -1,0 +1,201 @@
+import { expect, type Page, test } from '@playwright/test';
+import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
+import { expectFits } from './editor';
+
+// The new site frame, 3안 (docs/design/direction.md 31), while its switch is off: this device's
+// preview (`?preview=layout`, 31.5) turns it on. From 64rem: no header, a 15rem sidebar the
+// screen's height that sticks, the page from the top, the footer under the page's column alone, and
+// the account place, the mode button and the preview note in the sidebar's foot.
+
+const WIDTH = 1280;
+const HEIGHT = 800;
+const SIDEBAR = 240;
+const STORAGE_KEY = 'mollu-archive.preview-layout';
+
+test.beforeEach(async () => {
+  await resetAccounts();
+});
+
+test.afterAll(async () => {
+  await resetAccounts();
+});
+
+const sideOf = (page: Page) => page.locator('.frame-side');
+const footOf = (page: Page) => sideOf(page).locator('.frame-foot');
+
+async function boxOf(page: Page, selector: string) {
+  return page
+    .locator(selector)
+    .first()
+    .evaluate((element) => {
+      const { x, y, width, height } = element.getBoundingClientRect();
+      return { x, y, width, height };
+    });
+}
+
+const stored = (page: Page) =>
+  page.evaluate((key) => window.localStorage.getItem(key), STORAGE_KEY);
+
+test('the preview turns the new frame on, keeps the other query keys and the hash, and lasts', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+  // Off by default: today's header.
+  await page.goto('/tactics?sort=likes');
+  await expect(page.getByRole('banner')).toBeVisible();
+  await expect(sideOf(page)).toHaveCount(0);
+
+  await page.goto('/tactics?sort=likes&preview=layout#list');
+  await expect(sideOf(page)).toBeVisible();
+  // Only the preview key leaves the address; the list's filter and the hash stay.
+  await expect(page).toHaveURL(/\/tactics\?sort=likes#list$/);
+  expect(await stored(page)).toBe('layout');
+
+  // A reload and another page keep it.
+  await page.reload();
+  await expect(sideOf(page)).toBeVisible();
+  await page.goto('/future');
+  await expect(sideOf(page)).toBeVisible();
+  await expect(page.getByRole('banner')).toBeHidden();
+
+  // ?preview=off turns it off and leaves the address too.
+  await page.goto('/future?preview=off');
+  await expect(page.getByRole('banner')).toBeVisible();
+  await expect(sideOf(page)).toHaveCount(0);
+  await expect(page).toHaveURL(/\/future$/);
+  expect(await stored(page)).toBeNull();
+  await page.reload();
+  await expect(page.getByRole('banner')).toBeVisible();
+});
+
+test('from 64rem there is no header: a sticky full-height sidebar, the page from the top', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+  await page.goto('/tactics?preview=layout');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+
+  // No header band, no menu button.
+  await expect(page.getByRole('banner')).toBeHidden();
+  await expect(page.getByRole('button', { name: '메뉴' })).toBeHidden();
+  // One "사이트" navigation is read: the narrow menu's copy is not shown.
+  await expect(page.getByRole('navigation', { name: '사이트' })).toHaveCount(1);
+
+  const side = await boxOf(page, '.frame-side');
+  expect(side).toEqual({ x: 0, y: 0, width: SIDEBAR, height: HEIGHT });
+  // The logo at 160×61.
+  const logo = await boxOf(page, '.frame-side .site-logo-paper');
+  expect([logo.width, logo.height]).toEqual([160, 61]);
+  // The page starts 2rem from the top, in a 64rem frame with 2rem gutters at least.
+  const main = await boxOf(page, 'main');
+  expect([main.x, main.y]).toEqual([SIDEBAR, 0]);
+  expect((await boxOf(page, 'main h1')).y).toBe(32);
+  expect((await boxOf(page, 'main h1')).x).toBe(SIDEBAR + 32);
+
+  // The footer is under the page's column alone.
+  const footer = await boxOf(page, '.site-footer');
+  expect([footer.x, footer.width]).toEqual([SIDEBAR, WIDTH - SIDEBAR]);
+
+  // At the page's end the sidebar still fills the screen from its top, the foot at its bottom.
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  // (A fraction of a pixel off the top at most: the page's height is not a whole number.)
+  const stuck = await boxOf(page, '.frame-side');
+  expect(Math.abs(stuck.y)).toBeLessThan(1);
+  expect([stuck.x, stuck.width, stuck.height]).toEqual([0, SIDEBAR, HEIGHT]);
+  const foot = await boxOf(page, '.frame-side .frame-foot');
+  expect(Math.round(foot.y + foot.height)).toBe(HEIGHT);
+
+  await expectFits(page, WIDTH, 'tactic list, new frame');
+});
+
+test("a guest's foot has the hint, 로그인 and the mode button; no 나의 집무실", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+  await page.goto('/?preview=layout');
+  const side = sideOf(page);
+  const foot = footOf(page);
+  await expect(foot.getByRole('button', { name: '로그인' })).toBeVisible();
+  await expect(foot.getByText('로그인하면 내 택틱과 내 기록을 모아 볼 수 있어요.')).toBeVisible();
+  await expect(side.getByText('나의 집무실')).toHaveCount(0);
+  await expect(side.getByRole('link', { name: '시즌·보스 정보' })).toBeVisible();
+
+  // 로그인 opens the login popup over the page.
+  await foot.getByRole('button', { name: '로그인' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+
+  // The mode button is the foot's: it turns the page dark and back.
+  await foot.getByRole('button', { name: '다크 모드' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await foot.getByRole('button', { name: '라이트 모드' }).click();
+  await expect(page.locator('html')).not.toHaveAttribute('data-theme', 'dark');
+});
+
+test("a member's foot has the name and 로그아웃, and 나의 집무실 is in the menu", async ({
+  page,
+}) => {
+  await setSignupOpen(true);
+  try {
+    await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+    // Signed up on today's frame (the shared login steps know its places), then the preview.
+    await signUp(page, MEMBER_SUBJECT, '시험회원');
+    await page.goto('/me/tactics?preview=layout');
+    const side = sideOf(page);
+    const foot = footOf(page);
+    await expect(foot.getByText('시험회원 선생님')).toBeVisible();
+    await expect(foot.getByRole('button', { name: '로그아웃' })).toBeVisible();
+    await expect(foot.getByRole('button', { name: '로그인' })).toHaveCount(0);
+    await expect(side.getByRole('list', { name: '나의 집무실' })).toBeVisible();
+    await expect(side.locator('[aria-current="page"]')).toHaveText('내 택틱');
+
+    // 로그아웃 leaves a guest on the same page, with 로그인 in the foot.
+    await foot.getByRole('button', { name: '로그아웃' }).click();
+    await expect(foot.getByRole('button', { name: '로그인' })).toBeVisible();
+  } finally {
+    await setSignupOpen(false);
+  }
+});
+
+test('the preview note turns the preview off with 끄기', async ({ page }) => {
+  await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+  await page.goto('/future?preview=layout');
+  const note = footOf(page).locator('.frame-preview');
+  await expect(note).toBeVisible();
+  await expect(note).toContainText('미리 보기');
+  await note.getByRole('button', { name: '끄기' }).click();
+  await expect(page.getByRole('banner')).toBeVisible();
+  await expect(sideOf(page)).toHaveCount(0);
+  expect(await stored(page)).toBeNull();
+  await page.reload();
+  await expect(page.getByRole('banner')).toBeVisible();
+});
+
+test('the skip link is the first tab stop, before the sidebar', async ({ page }) => {
+  await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+  await page.goto('/future?preview=layout');
+  await expect(sideOf(page)).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: '본문으로 건너뛰기' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(sideOf(page).getByRole('link', { name: '몰루 아카이브' })).toBeFocused();
+});
+
+test('below 64rem the narrow menu holds the new menu and foot, with the preview note', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('/future?preview=layout');
+  await expect(sideOf(page)).toBeHidden();
+  const toggle = page.getByRole('button', { name: '메뉴' });
+  await toggle.click();
+  const menu = page.locator('.header-menu');
+  await expect(menu.getByRole('link', { name: '시즌·보스 정보' })).toBeVisible();
+  await expect(menu.getByRole('button', { name: '로그인' })).toBeVisible();
+  await expect(menu.getByRole('button', { name: '끄기' })).toBeVisible();
+  // The band keeps its own mode button, so the menu shows none.
+  await expect(menu.getByRole('button', { name: '다크 모드' })).toBeHidden();
+  await expectFits(page, 390, 'narrow menu, new frame');
+});
