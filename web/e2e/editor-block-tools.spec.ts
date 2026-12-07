@@ -235,11 +235,32 @@ test('a deleted card comes back with 되돌리기 in the status line', async ({ 
   await expect(page.locator('p.visually-hidden[aria-live="polite"]')).toHaveText(
     'Auto 카드를 지웠습니다. 되돌리기로 되살릴 수 있습니다.',
   );
-  await status.getByRole('button', { name: '되돌리기' }).focus();
+  // A touch press area may reach 5px up and 10px down (styles.css): the gaps are there, so it
+  // covers neither the adders' row above nor the list below.
+  const undo = await box(page.locator('.steps-undo'));
+  const row = await box(page.locator('.steps-head-row'));
+  const headBox = await box(head);
+  expect(undo.y - 5).toBeGreaterThanOrEqual(row.y + row.height);
+  expect(undo.y + undo.height + 10).toBeLessThanOrEqual(headBox.y + headBox.height);
+  const takeBack = status.getByRole('button', { name: '되돌리기' });
+  await takeBack.focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('#card-s1')).toHaveCount(1);
   await expect(page.locator('[data-focus="step-s1"]')).toBeFocused();
   await expect(status).toHaveText('실행 취소: 카드 삭제 (Auto 카드)');
+
+  // Ctrl+Z or a digit pressed on the focused 되돌리기 takes it away: the focus goes to the card it
+  // brought back, or to "+ 카드 추가", never to the page.
+  await page.getByRole('button', { name: '카드 삭제' }).click();
+  await takeBack.focus();
+  await page.keyboard.press('Control+z');
+  await expect(page.locator('#card-s1')).toHaveCount(1);
+  await expect(page.locator('[data-focus="step-s1"]')).toBeFocused();
+  await page.getByRole('button', { name: '카드 삭제' }).click();
+  await takeBack.focus();
+  await page.keyboard.press('1');
+  await expect(takeBack).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '+ 카드 추가' })).toBeFocused();
 });
 
 // T7 and T8 in the browser: Space on the checked 시점 clears it, and Esc closes the open card, but
@@ -290,7 +311,9 @@ test('Space clears the checked 시점, and Esc closes the open card after a drag
 
   // The bubble the keyboard focus shows takes the first Esc; the next closes the card.
   await page.mouse.move(0, 0);
-  // The cancelled drag hands the focus back on its own time: tried again until the block keeps it.
+  // shortcut: the cancelled drag hands the focus back on its own time, so this is tried again until
+  // the block keeps it. It would hide that late return taking the focus from where the user went;
+  // test that return itself if a user reports the focus jumping back after Esc.
   const blockA = page.locator('[data-focus="block-a"]');
   await expect(async () => {
     await blockA.focus();

@@ -7137,7 +7137,9 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 /* "되돌리기" after a step's delete (Q16): as high as the line's key caps (1.25rem), so the
-   header never grows and the list does not move under the pointer. A touch screen gets a 44px press area that is not in the flow. */
+   header never grows and the list does not move under the pointer. A touch screen gets a larger
+   press area out of the flow, kept inside the header gaps (5px up to the adders' row, 10px down to
+   the header's end), so it takes no tap from the buttons around it. */
 .steps-undo {
   position: relative;
   display: inline-block;
@@ -7161,11 +7163,11 @@ li[data-dnd-dragging] > .drag-handle {
   background: var(--fog);
 }
 
-@media (pointer: coarse) {
+@media (any-pointer: coarse) {
   .steps-undo::before {
     content: "";
     position: absolute;
-    inset: -12px -4px;
+    inset: -5px -4px -10px;
   }
 }
 

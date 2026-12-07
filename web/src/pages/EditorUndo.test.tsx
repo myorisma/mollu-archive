@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App, routes } from '../App';
@@ -395,9 +395,10 @@ describe('되돌리기 and the focus, and the same words said twice', () => {
     chooseFirstCard();
     keyInBox('1');
     const first = spoken();
+    expect(first).not.toBe('');
+    // The region empties, and the same words come back on the next frame.
     keyInBox('1');
-    const second = spoken();
-    expect(second).not.toBe(first);
-    expect(second?.trim()).toBe(first?.trim());
+    expect(spoken()).toBe('');
+    await waitFor(() => expect(spoken()).toBe(first));
   });
 });
