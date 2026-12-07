@@ -30,12 +30,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function renderAt(path: string) {
+function renderAt(path: string, heading = <h1>본문</h1>) {
   render(
     <AccountProvider>
-      <SiteFrame path={path}>
-        <h1>본문</h1>
-      </SiteFrame>
+      <SiteFrame path={path}>{heading}</SiteFrame>
     </AccountProvider>,
     { wrapper: MemoryRouter },
   );
@@ -150,6 +148,15 @@ describe('the new frame', () => {
     expect(current.textContent).toBe('시즌·보스 정보');
     expect(current.closest('.frame-nav-group')?.hasAttribute('data-current')).toBe(true);
   });
+
+  it('is a landmark holding the logo, the menu and the foot', () => {
+    fakeServer({ 'GET /api/v1/me': notLoggedIn });
+    const side = renderAt('/terms');
+    expect(screen.getByRole('complementary', { name: '사이드 메뉴' })).toBe(side);
+    expect(within(side).getByRole('link', { name: '몰루 아카이브' })).toBeDefined();
+    expect(within(side).getByRole('navigation', { name: '사이트' })).toBeDefined();
+    expect(side.querySelector('.frame-foot')).not.toBeNull();
+  });
 });
 
 describe('the look (direction.md 31.4)', () => {
@@ -213,41 +220,34 @@ describe('the folding groups (direction.md 31.1)', () => {
     expect(localStorage.getItem(NAV_FOLD_STORAGE_KEY)).toBeNull();
   });
 
-  it('keeps the group of the current page open on arrival, folded or not', () => {
+  it('keeps the group of the current page open, its head inert, the stored fold kept', () => {
     localStorage.setItem(NAV_FOLD_STORAGE_KEY, JSON.stringify(['raids', 'story']));
     const { head, list, moveTo } = frameOn('/tactics');
     expect(head('총력전·대결전').getAttribute('aria-expanded')).toBe('true');
     expect(list('총력전·대결전').hidden).toBe(false);
     expect(head('스토리').getAttribute('aria-expanded')).toBe('false');
 
-    // A press folds it on this page; the stored fold stays.
+    // Its head is aria-disabled with no chevron, and a press neither folds it nor stores anything.
+    expect(head('총력전·대결전').getAttribute('aria-disabled')).toBe('true');
+    expect(head('총력전·대결전').querySelector('.frame-nav-chevron')).toBeNull();
+    expect(head('스토리').hasAttribute('aria-disabled')).toBe(false);
     fireEvent.click(head('총력전·대결전'));
-    expect(list('총력전·대결전').hidden).toBe(true);
+    expect(list('총력전·대결전').hidden).toBe(false);
     expect(JSON.parse(localStorage.getItem(NAV_FOLD_STORAGE_KEY) ?? '')).toEqual([
       'raids',
       'story',
     ]);
 
-    // Elsewhere it stays folded; the next page in it opens it again.
+    // On a page outside it the stored fold holds again, and its head folds and opens.
     act(() => moveTo('/future'));
     expect(list('총력전·대결전').hidden).toBe(true);
+    expect(head('총력전·대결전').hasAttribute('aria-disabled')).toBe(false);
+    fireEvent.click(head('총력전·대결전'));
+    expect(list('총력전·대결전').hidden).toBe(false);
+    fireEvent.click(head('총력전·대결전'));
+    expect(list('총력전·대결전').hidden).toBe(true);
+    // Back on one of its pages it is open again.
     act(() => moveTo('/raids'));
-    expect(list('총력전·대결전').hidden).toBe(false);
-    // So does coming back to the page where it was pressed.
-    fireEvent.click(head('총력전·대결전'));
-    act(() => moveTo('/future'));
-    act(() => moveTo('/raids'));
-    expect(list('총력전·대결전').hidden).toBe(false);
-  });
-
-  it('opens the current group for good when it is pressed open again', () => {
-    localStorage.setItem(NAV_FOLD_STORAGE_KEY, JSON.stringify(['raids']));
-    const { head, list, moveTo } = frameOn('/tactics');
-    fireEvent.click(head('총력전·대결전'));
-    fireEvent.click(head('총력전·대결전'));
-    expect(list('총력전·대결전').hidden).toBe(false);
-    expect(localStorage.getItem(NAV_FOLD_STORAGE_KEY)).toBeNull();
-    act(() => moveTo('/future'));
     expect(list('총력전·대결전').hidden).toBe(false);
   });
 });
@@ -388,6 +388,26 @@ describe('the rail (direction.md 31.2)', () => {
     expect(within(foot).getByRole('button', { name: '다크 모드' })).toBeTruthy();
   });
 
+  it('stays the 사이드 메뉴 landmark', () => {
+    screenIs(1280);
+    localStorage.setItem(NAV_RAIL_STORAGE_KEY, 'collapsed');
+    fakeServer({ 'GET /api/v1/me': notLoggedIn });
+    const side = renderAt('/terms');
+    expect(side.hasAttribute('data-collapsed')).toBe(true);
+    expect(screen.getByRole('complementary', { name: '사이드 메뉴' })).toBe(side);
+  });
+
+  it("keeps the current page's group head working in the rail: it opens the flyout", () => {
+    screenIs(1280);
+    localStorage.setItem(NAV_RAIL_STORAGE_KEY, 'collapsed');
+    fakeServer({ 'GET /api/v1/me': notLoggedIn });
+    const side = renderAt('/tactics');
+    const head = within(side).getByRole('button', { name: '총력전·대결전' });
+    expect(head.hasAttribute('aria-disabled')).toBe(false);
+    fireEvent.click(head);
+    expect(head.getAttribute('aria-expanded')).toBe('true');
+  });
+
   it('gives a guest a door named 로그인 that opens the login popup', async () => {
     screenIs(1280);
     localStorage.setItem(NAV_RAIL_STORAGE_KEY, 'collapsed');
@@ -429,6 +449,8 @@ describe('the top bar and the drawer (direction.md 31.3)', () => {
   it('opens the drawer as a named dialog with the menu and the foot, the focus on ×', async () => {
     const { toggle, dialog } = open();
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    // The bar's button keeps its three lines: the drawer's × is the only one.
+    expect(toggle.querySelector('path')?.getAttribute('d')).toBe('M2 3.5h12M2 8h12M2 12.5h12');
     expect(dialog.tagName).toBe('DIALOG');
     expect(dialog.hasAttribute('open')).toBe(true);
     expect(dialog.getAttribute('aria-label')).toBe('메뉴');
