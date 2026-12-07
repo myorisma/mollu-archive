@@ -90,6 +90,13 @@ export type DiscardOutcome =
   | { kind: 'ended' }
   | { kind: 'gone'; why: 'notAuthor' | 'notFound' };
 
+/**
+ * Whose write the editor met: `save`, someone else saved the tactic (its saved content or its
+ * `updatedAt` changed); `draft`, someone else only wrote or discarded the draft, which leaves both
+ * as they were (TacticService).
+ */
+export type ForeignWrite = 'save' | 'draft';
+
 /** What the check after a 409 found. */
 type Verdict = 'mine' | 'foreign' | 'unmatched' | 'ended' | 'notAuthor' | 'notFound';
 
@@ -114,8 +121,8 @@ export type AutosaveOptions = {
    * the bar's live region then says (direction.md 5.8).
    */
   onSaved?: (outcome: SavedOutcome) => void;
-  /** Someone else wrote the tactic. */
-  onConflict: () => void;
+  /** Someone else wrote the tactic: saved it, or only wrote or discarded its draft. */
+  onConflict: (by: ForeignWrite) => void;
   /** The server said 401. */
   onSessionEnded: () => void;
 };
@@ -132,6 +139,9 @@ export class Autosave {
   private targetAt: string | null = null;
   /** Whether the server holds a draft, as far as the editor knows. */
   private serverHasDraft = false;
+
+  /** What the last check after a 409 that found someone else's write found. */
+  private foreign: ForeignWrite = 'save';
 
   private phase: 'open' | 'resuming' | 'unmatched' | 'foreign' | 'stopped' = 'open';
   private running = false;
@@ -173,6 +183,11 @@ export class Autosave {
   };
 
   getSnapshot = (): AutosaveSnapshot => this.snapshot;
+
+  /** Whose write the last conflict met: read when a save or a draft ends in `conflict`. */
+  get foreignWrite(): ForeignWrite {
+    return this.foreign;
+  }
 
   start(): void {
     this.running = true;
@@ -622,7 +637,12 @@ export class Autosave {
     if (!draftIsOurs || !savedIsOurs) {
       this.options.queue.forget();
       this.phase = 'foreign';
-      this.options.onConflict();
+      // A draft write or discard keeps the saved content and updatedAt; a save sets updatedAt.
+      const savedByOther =
+        !savedIsOurs ||
+        (!isSentSave && Date.parse(fresh.updatedAt) !== Date.parse(this.serverSavedAt));
+      this.foreign = savedByOther ? 'save' : 'draft';
+      this.options.onConflict(this.foreign);
       return 'foreign';
     }
     const savedChanged = !sameContent(fresh.tactic, this.serverSaved);

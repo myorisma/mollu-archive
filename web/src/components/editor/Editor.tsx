@@ -21,7 +21,7 @@ import {
   type Visibility,
 } from '../../api';
 import { errorMessage, hasCode } from '../../errorMessages';
-import { Autosave, type SavedOutcome } from '../../tactic/editor/autosave';
+import { Autosave, type ForeignWrite, type SavedOutcome } from '../../tactic/editor/autosave';
 import {
   type DraftNotice,
   formationEmpty,
@@ -116,7 +116,8 @@ type SaveResult =
   /** "버리기" met someone else's write while the offer was open: the tactic was read again. */
   | { kind: 'reread' }
   | { kind: 'rejected'; errors: FieldError[]; sent: TacticContent }
-  | { kind: 'conflict'; reloadError?: string }
+  /** Someone else's write met: [by] says whether they saved or only changed the draft. */
+  | { kind: 'conflict'; by: ForeignWrite; reloadError?: string }
   | { kind: 'failed' }
   | null;
 
@@ -258,8 +259,13 @@ export function Editor({
       // unsaved for a render in between (direction.md 5.8).
       onSaved: (outcome) => applySaved.current(outcome),
       // While locked only a discard writes: it reads the tactic again instead of the panel.
-      onConflict: () => {
-        if (!lockedRef.current) setResult({ kind: 'conflict' });
+      onConflict: (by) => {
+        if (lockedRef.current) return;
+        setResult({ kind: 'conflict', by });
+        // The continuing notice goes while the panel speaks: a focus inside it would fall to the
+        // page, so it goes to the panel's "다시 불러오기". Elsewhere the focus stays.
+        const at = document.activeElement;
+        if (at && noticeRef.current?.contains(at)) setFocusKey(CONFLICT_RELOAD);
       },
       onSessionEnded: setSessionEnded,
     });
@@ -757,7 +763,7 @@ export function Editor({
         // Shown already, by applySaved through the autosave's onSaved.
         break;
       case 'conflict':
-        setResult({ kind: 'conflict' });
+        setResult({ kind: 'conflict', by: autosave.foreignWrite });
         // The panel is at the top and "저장" in the sticky bar: pressed further down, nothing
         // would seem to happen (plan 4.5). Here and not in the panel, so that only a pressed
         // save moves the focus.
@@ -822,10 +828,15 @@ export function Editor({
   /** "다시 불러오기": the tactic as it is now, opened as the editor opens one. */
   async function reload() {
     setConfirming(null);
+    const by = autosave.foreignWrite;
     try {
       const next = applyFresh(await fetchTacticForEdit(publicId));
       setResult(null);
-      announce('다른 곳에서 저장한 내용을 불러왔습니다.');
+      announce(
+        by === 'draft'
+          ? '다른 곳에서 바꾼 내용을 불러왔습니다.'
+          : '다른 곳에서 저장한 내용을 불러왔습니다.',
+      );
       // An offer brought back takes the focus as on opening (direction.md 5.8 "Focus").
       focusLater(locks(next.notice) ? DRAFT_NOTICE : 'save');
     } catch (error: unknown) {
@@ -834,7 +845,7 @@ export function Editor({
       if (lockedRef.current) {
         setRereadError(reloadError);
         focusLater(DRAFT_NOTICE);
-      } else setResult({ kind: 'conflict', reloadError });
+      } else setResult({ kind: 'conflict', by, reloadError });
     }
   }
 
@@ -1067,7 +1078,9 @@ export function Editor({
           onReload={() => setConfirming({ kind: 'reload' })}
           onKeep={() => setResult(null)}
         />
-        {notice && (
+        {/* While the conflict panel speaks, "…을 이어서 편집하고 있습니다" would say otherwise: the
+            continuing notice waits until the panel is gone (내 편집 내용 남기기) or replaced. */}
+        {notice && !(result?.kind === 'conflict' && notice.kind === 'continuing') && (
           <DraftNoticePanel
             panelRef={noticeRef}
             notice={notice}
@@ -1201,8 +1214,9 @@ export function Editor({
             onCancel={() => setConfirming(null)}
           >
             <p>
-              지금 편집 내용을 버리고, 다른 곳에서 저장한 내용을 불러옵니다. 버린 내용은 되돌릴 수
-              없습니다.
+              지금 편집 내용을 버리고, 다른 곳에서{' '}
+              {result?.kind === 'conflict' && result.by === 'draft' ? '바꾼' : '저장한'} 내용을
+              불러옵니다. 버린 내용은 되돌릴 수 없습니다.
             </p>
           </ConfirmDialog>
         )}
@@ -1347,10 +1361,18 @@ function SaveResultView({
     case 'conflict':
       return (
         <div role="alert" className="error editor-panel conflict-panel">
-          <p className="panel-title">다른 곳에서 먼저 저장했습니다.</p>
+          {/* A save of the tactic, or only its draft written or discarded (QA of PR 89). */}
+          <p className="panel-title">
+            {result.by === 'draft'
+              ? '다른 곳에서 먼저 편집했습니다.'
+              : '다른 곳에서 먼저 저장했습니다.'}
+          </p>
           <p>
-            다른 탭이나 기기에서 이 택틱을 먼저 저장했습니다. 덮어쓰지 않았습니다. 다른 곳의 내용을
-            불러오거나, 내 편집 내용을 남겨 두고 옮겨 적을 수 있습니다.
+            {result.by === 'draft'
+              ? '다른 탭이나 기기에서 이 택틱의 임시저장본을 먼저 바꿨습니다.'
+              : '다른 탭이나 기기에서 이 택틱을 먼저 저장했습니다.'}{' '}
+            덮어쓰지 않았습니다. 다른 곳의 내용을 불러오거나, 내 편집 내용을 남겨 두고 옮겨 적을 수
+            있습니다.
           </p>
           {result.reloadError && <p className="field-error">{result.reloadError}</p>}
           <p className="panel-actions">
