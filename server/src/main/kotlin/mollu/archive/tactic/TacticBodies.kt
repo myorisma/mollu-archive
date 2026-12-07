@@ -180,6 +180,8 @@ data class TacticEditResponse(
     val visibility: Visibility,
     val hidden: Boolean,
     val tactic: TacticContent,
+    /** When the content was last saved: the edit bar shows it while nothing is unsaved. */
+    val updatedAt: Instant,
     /**
      * The EX step tags the saved document's `ex` blocks name, switched-off ones included: the
      * palette (`GET /students`) has only the enabled ones. Not those of the draft.

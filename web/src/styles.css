@@ -82,7 +82,6 @@
   --face-ground: light-dark(#c9d8ea, #24426a);
 
   --sky: #5bbbff;
-  --sky-hover: #86ceff;
   --sky-press: #3da9f5;
   --on-sky: light-dark(#153757, #0b1a2e);
 
@@ -150,14 +149,24 @@
   --popup-bottom: light-dark(#eaf1f8, #1a3558);
   --popup-top-hover: light-dark(#f7fbff, #3360a0);
   --popup-bottom-hover: light-dark(#dfeaf6, #20406c);
-  --popup-edge: light-dark(#b9cbe0, #4c78ab);
+  --popup-edge: light-dark(#5e86b3, #4c78ab);
   --popup-ink: light-dark(#2d4664, #e8f4ff);
   --popup-fill: light-dark(#ffffff, #1d3b61);
   --button-drop: light-dark(rgb(45 70 100 / 0.25), rgb(0 0 0 / 0.6));
   --sub-plate: #f4f8fc;
-  --sub-edge: #b9cbe0;
+  --sub-edge: light-dark(#5e86b3, #b9cbe0);
   --sub-ink: #2d4664;
   --sub-drop: light-dark(rgb(45 70 100 / 0.25), rgb(0 0 0 / 0.55));
+  /* The yellow final button's word (direction.md 5.2 "Word colour"): the brown of the game's yellow
+     button, the same in both themes as the plate is; 8.22:1 or more over the plate and pattern. */
+  --final-ink: #662d16;
+  /* The edit bar (direction.md 5.8 "Edit bar buttons"): the line between 공유 설정 and 미리보기 on
+     their joined plate (3.33:1 or more on the light plate, 3.71:1 on the dark one), a half's hover
+     fill and pressed shade, and 저장's yellow edge, 3.15:1 on light paper. */
+  --pair-divider: light-dark(#5e86b3, #8fb3dc);
+  --pair-hover: light-dark(#dce9f7, #3360a0);
+  --pair-press-shade: light-dark(rgb(30 60 100 / 0.28), rgb(0 0 0 / 0.45));
+  --final-edge: light-dark(#b38c00, #e6c100);
 
   /* The login popup's head (direction.md 5.10a): a pale sky band in light, a navy one in dark, and
      the navy × plate (its white mark 9.7:1 in light, 14:1 on the darker navy in dark). */
@@ -283,11 +292,16 @@
     --popup-bottom: #eaf1f8;
     --popup-top-hover: #f7fbff;
     --popup-bottom-hover: #dfeaf6;
-    --popup-edge: #b9cbe0;
+    --popup-edge: #5e86b3;
     --popup-ink: #2d4664;
     --popup-fill: #ffffff;
     --button-drop: rgb(45 70 100 / 0.25);
     --sub-drop: rgb(45 70 100 / 0.25);
+    --sub-edge: #5e86b3;
+    --pair-divider: #5e86b3;
+    --pair-hover: #dce9f7;
+    --pair-press-shade: rgb(30 60 100 / 0.28);
+    --final-edge: #b38c00;
     --login-head-top: #cdeeff;
     --login-head-bottom: #eef9ff;
     --login-close: #2d4664;
@@ -728,6 +742,50 @@ input {
 }
 
 /*
+ * A copy's mark is 리오's face, the copier (direction.md 29.5): a rounded square on the face
+ * ground with the same 1.5px --line-strong edge and 1.5px --paper ring, 20px on a block's 44px
+ * face (4px past the corner) and 18px on the palette's 32px face, so the copied student stays
+ * readable. Without the picture the two sheets stay (.is-copy alone).
+ */
+.skill-symbol.is-copier {
+  width: 20px;
+  height: 20px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--face-ground);
+}
+
+.skill-symbol.is-copier::before {
+  display: none;
+}
+
+.skill-symbol.is-copier > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.face-tile > .skill-symbol.is-copier {
+  top: calc(100% - 16px);
+  left: calc(100% - 16px);
+}
+
+.pal-tile > .skill-symbol.is-copier {
+  top: calc(100% - 14px);
+  left: calc(100% - 14px);
+}
+
+/* In the palette the mark is 18px, on the face or, when the student has no face picture, after
+   the name. */
+.pal-tile > .skill-symbol.is-copier,
+.pal-skill > .skill-symbol.is-copier {
+  width: 18px;
+  height: 18px;
+  border-radius: 4.5px;
+}
+
+/*
  * An EX step tag's badge (direction.md 4.2 "EX 단계 태그 표시"): 16px high, 4px round, a 1.5px
  * --line-strong edge and a 1.5px --paper ring outside it, 3px in at the sides, the mark's letters
  * in 10px --ink at -0.05em. 10px is below the steps of 3.3: only this badge has it, to fit a 44px
@@ -847,11 +905,11 @@ input {
 }
 
 /*
- * Tactics (direction.md 4.2, 4.4, 5.5, 5.7; plan step 7, section 4.3): the party tabs, the "이름
- * 보기" button, the party's chips, the cards with their timing bands and blocks, the dividers.
+ * Tactics (direction.md 4.2, 4.4, 5.5, 5.7; plan step 7, section 4.3): the party tabs, the party's
+ * chips, the cards with their timing bands and blocks, the dividers.
  */
 
-/* The tabs and the name button on one row over a 1px --line; both wrap on a narrow screen. */
+/* The tabs on one row over a 1px --line; they wrap on a narrow screen. */
 .party-bar {
   display: flex;
   flex-wrap: wrap;
@@ -916,56 +974,6 @@ input {
   border-radius: var(--radius-s) 0 0 0;
   background: var(--sky);
   clip-path: polygon(0 0, 100% 0, calc(100% - 0.6875rem) 100%, 0 100%);
-}
-
-/* "이름 보기": a 40px round rect like a view chip in a 44px button (direction.md 4.2). Pressed, the
-   names show: --mist under it and a check mark before the words, so not by color alone. */
-.name-toggle {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.75rem;
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--ink);
-  cursor: pointer;
-}
-
-.name-toggle-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  box-sizing: border-box;
-  min-height: 2.5rem;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-m);
-  background: var(--paper);
-  font-size: var(--size-xs);
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: var(--tracking-text);
-}
-
-.name-toggle:hover .name-toggle-pill {
-  background: var(--fog);
-}
-
-.name-toggle[aria-pressed="true"] .name-toggle-pill {
-  padding-inline-start: var(--space-2);
-  background: var(--mist);
-}
-
-.name-toggle[aria-pressed="true"] .name-toggle-pill::before {
-  content: "";
-  flex: none;
-  width: 1rem;
-  height: 1rem;
-  background-color: currentColor;
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M4.5 10.5l3.5 3.5 7.5-8' fill='none' stroke='black' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  mask-position: center;
-  mask-repeat: no-repeat;
-  mask-size: contain;
 }
 
 /* A party: its formation cards, the selected skill row and start health, 16px under the tabs. */
@@ -1105,7 +1113,7 @@ input {
   box-sizing: border-box;
   height: var(--fc-h);
   overflow: hidden;
-  border: 1.5px solid #ffffff;
+  border: var(--fc-rim) solid #ffffff;
   border-radius: var(--radius-m);
   background: var(--fc-band);
   box-shadow:
@@ -1116,6 +1124,18 @@ input {
   forced-color-adjust: none;
 }
 
+/* The card's parts are shares of the box inside its rim (the card is --fc-w by --fc-h, and so is
+   the layer over it): --fc-cw is a hundredth of that box's width, --fc-ch of its height. A part
+   writes calc(n * var(--fc-cw)), which is n cqw here: the box as drawn, whatever the screen does
+   to the rim's width. The board cards' party 1 preview (.mine-party) writes them out from the
+   card's size instead (below). */
+.fcard-card,
+.fcard-over {
+  --fc-rim: 1.5px;
+  --fc-cw: 1cqw;
+  --fc-ch: 1cqh;
+}
+
 /* The portrait window: round at the bottom left, square at the bottom right where the role box
    sits; the frame's color shows under it as the band, about 10% of the card. Its ground is the
    game's one pale sky plate with sky triangles, the same for every attack type and in both themes
@@ -1123,9 +1143,10 @@ input {
    ground picture replaces it below. */
 .fcard-win {
   position: absolute;
-  inset: 1.7cqw 1.7cqw calc(10% - 0.6px);
+  inset: calc(1.7 * var(--fc-cw)) calc(1.7 * var(--fc-cw)) calc(10% - 0.6px);
   overflow: hidden;
-  border-radius: 7.6cqw 6.8cqw 0.85cqw 10.2cqw;
+  border-radius: calc(7.6 * var(--fc-cw)) calc(6.8 * var(--fc-cw)) calc(0.85 * var(--fc-cw))
+    calc(10.2 * var(--fc-cw));
   background:
     linear-gradient(to bottom, transparent 45%, #f7fcfe 88%),
     conic-gradient(from 150deg at 26% -2%, rgb(140 220 250 / 0.75) 0 60deg, transparent 0),
@@ -1156,7 +1177,7 @@ input {
   left: 50%;
   width: auto;
   max-width: none;
-  height: 100cqh;
+  height: calc(100 * var(--fc-ch));
   transform: translateX(-50%) skewX(10deg);
 }
 
@@ -1180,8 +1201,8 @@ input {
   position: absolute;
   bottom: 1px;
   left: 1px;
-  width: 27cqw;
-  height: 28cqh;
+  width: calc(27 * var(--fc-cw));
+  height: calc(28 * var(--fc-ch));
   transform: skewX(10deg);
 }
 
@@ -1226,36 +1247,42 @@ input {
   background: linear-gradient(#bdeeff, #39aef0);
 }
 
-/* The digits: the in-game number colors, darker by 0.7 at the bottom, with a 1px white edge. */
+/* The digits: the in-game number colors, darker by 0.7 at the bottom, with a thin white edge. The
+   text stand-in takes the picture digit's place and edge (.fcard-digit-img below): centred 52% from
+   the star's top and 49% from its left. */
 .fcard-digit {
   --digit: #6a3315;
 
-  position: relative;
-  top: 1.8cqh;
+  position: absolute;
+  top: 52%;
+  left: 49%;
   z-index: 1;
   background: linear-gradient(var(--digit), color-mix(in srgb, var(--digit) 70%, #000000));
   background-clip: text;
   color: transparent;
-  font-size: 16.8cqh;
+  font-size: calc(16.8 * var(--fc-ch));
   font-weight: 700;
   line-height: 1;
-  filter: drop-shadow(1px 0 0 #ffffff) drop-shadow(-1px 0 0 #ffffff) drop-shadow(0 1px 0 #ffffff)
-    drop-shadow(0 -1px 0 #ffffff);
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(max(0.27 * var(--fc-ch), 0.6px) 0 0 #ffffff)
+    drop-shadow(calc(-1 * max(0.27 * var(--fc-ch), 0.6px)) 0 0 #ffffff)
+    drop-shadow(0 max(0.27 * var(--fc-ch), 0.6px) 0 #ffffff)
+    drop-shadow(0 calc(-1 * max(0.27 * var(--fc-ch), 0.6px)) 0 #ffffff);
 }
 
 .fcard-star.is-weapon .fcard-digit {
   --digit: #284169;
 }
 
-/* Bottom right: the white role box, 20.7% by 24.3% of the card, its letters in #2d4664. */
+/* Bottom right: the white role box, 25.6% by 24.3% of the card, its letters in #2d4664. */
 .fcard-role {
   position: absolute;
   right: -1px;
   bottom: 0;
   display: grid;
   place-items: center;
-  width: 20.7cqw;
-  height: 24.3cqh;
+  width: calc(25.6 * var(--fc-cw));
+  height: calc(24.3 * var(--fc-ch));
   border-top-left-radius: 32%;
   background: #ffffff;
   color: #2d4664;
@@ -1270,7 +1297,7 @@ input {
   position: absolute;
   inset: 0;
   box-sizing: border-box;
-  border: 1.5px solid transparent;
+  border: var(--fc-rim) solid transparent;
   pointer-events: none;
   transform: skewX(-10deg);
   container-type: size;
@@ -1281,13 +1308,13 @@ input {
    little above the card top (direction.md 27 "Hanging 조력자 badge"). */
 .fcard-assist {
   position: absolute;
-  top: -1.9cqh;
-  right: 11cqw;
+  top: calc(-1.9 * var(--fc-ch));
+  right: calc(11 * var(--fc-cw));
   display: grid;
   place-items: center;
   box-sizing: border-box;
-  width: 20.4cqw;
-  height: 27.9cqh;
+  width: calc(20.4 * var(--fc-cw));
+  height: calc(27.9 * var(--fc-ch));
   border: 1.5px solid #e6f4ff;
   border-radius: var(--radius-s);
   background: linear-gradient(#5db4f6, #2a7ad6);
@@ -1304,14 +1331,16 @@ input {
    its own colors in forced colors (forced-color-adjust: none on .fcard-card and .fcard-over), so the
    pictures do too. */
 
-/* The star: the gold or sky sprite, upright, 24.8cqw by 25.5cqh at the bottom left. The CSS star's
-   two layers step aside. */
+/* The star: the gold or sky sprite, upright, 24.8% by 25.5% of the card at the bottom left, and
+   never under 21.2px by 20px, so its digit stays about 10px high on a phone (direction.md 29.3).
+   The CSS star's two layers step aside. */
 .fcard-stars.has-sprite {
-  width: 24.8cqw;
-  height: 25.5cqh;
+  width: max(24.8 * var(--fc-cw), 21.2px);
+  height: max(25.5 * var(--fc-ch), 20px);
 }
 
 .fcard-star.is-sprite {
+  place-items: start;
   background: var(--icon) center / 100% 100% no-repeat;
 }
 
@@ -1322,18 +1351,27 @@ input {
 
 /* The digit, cut from the digit sheet: the box is one cell (the sheet's cells are 4:5), and the
    sheet is a mask 500% by 200% of it, so a percentage position (--digit-x, --digit-y from digitCell)
-   moves it by whole cells. Filled with the in-game number color, darker by 0.7 at the bottom. The
-   1px white edge is drop shadows on this wrapper: on the masked box itself the mask would cut it off. */
+   moves it by whole cells. Filled with the in-game number color, darker by 0.7 at the bottom.
+   Placed and sized to the game's look (direction.md 29.3): the cell is half the star's height, its
+   centre 52% from the star's top and 49% from its left. Its size comes from the star alone, so it
+   cannot drift from it. The white edge is about 1.06% of the star, as in the game, but never under
+   0.6px so it still shows on a small star; it is drop shadows on this wrapper, as on the masked box
+   itself the mask would cut it off. Four shadows (+x, -x, +y, -y) dilate by a square, so the edge
+   goes round the corners too. */
 .fcard-digit-img {
   --digit: #6a3315;
 
-  position: relative;
-  top: 1cqh;
+  position: absolute;
+  top: 52%;
+  left: 49%;
   display: block;
-  height: 11.5cqh;
+  height: 50%;
   aspect-ratio: 4 / 5;
-  filter: drop-shadow(1px 0 0 #ffffff) drop-shadow(-1px 0 0 #ffffff) drop-shadow(0 1px 0 #ffffff)
-    drop-shadow(0 -1px 0 #ffffff);
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(max(0.27 * var(--fc-ch), 0.6px) 0 0 #ffffff)
+    drop-shadow(calc(-1 * max(0.27 * var(--fc-ch), 0.6px)) 0 0 #ffffff)
+    drop-shadow(0 max(0.27 * var(--fc-ch), 0.6px) 0 #ffffff)
+    drop-shadow(0 calc(-1 * max(0.27 * var(--fc-ch), 0.6px)) 0 #ffffff);
 }
 
 .fcard-star.is-weapon .fcard-digit-img {
@@ -1351,7 +1389,7 @@ input {
 }
 
 /* The role tab: the game's tab shape as a white mask in the role box's place (stretched to the
-   box's 20.7% by 24.3%), with the role icon in #2d4664 at 72% of the tab. */
+   box's 25.6% by 24.3%), with the role icon in #2d4664 at 84% of the tab. */
 .fcard-role.has-tab {
   border-top-left-radius: 0;
   background: none;
@@ -1367,8 +1405,8 @@ input {
 
 .fcard-role-icon {
   position: relative;
-  width: 72%;
-  height: 72%;
+  width: 84%;
+  height: 84%;
   background-color: #2d4664;
   mask-image: var(--icon);
   mask-position: center;
@@ -1387,18 +1425,24 @@ input {
 /* A small card of the selected skill row has a thinner rim. Its width is given: a size container
    has none of its own. */
 .fcard-mini .fcard-card {
+  --fc-rim: 1px;
+
   width: var(--fc-w);
-  border-width: 1px;
 }
 
-/* Picked for the start skills: the glow outside the same card, yellow for 1 to 3, sky for 4, 5. */
+/* Picked for the start skills: the glow outside the same card, yellow for 1 to 3, sky for 4, 5,
+   on a wider rim. */
 .fcard.is-hand .fcard-card {
-  border: 3px solid #ffd83d;
+  --fc-rim: 3px;
+
+  border-color: #ffd83d;
   box-shadow: 0 0 9px rgb(255 170 60 / 0.8);
 }
 
 .fcard.is-next .fcard-card {
-  border: 3px solid #4fd0ff;
+  --fc-rim: 3px;
+
+  border-color: #4fd0ff;
   box-shadow: 0 0 9px rgb(40 170 255 / 0.8);
 }
 
@@ -1594,9 +1638,18 @@ input {
   gap: 10px;
 }
 
+/* The lean (skewX about the middle) moves the top edge right of the box, and the bottom edge
+   left of it, by half the height × tan 10°. The band fills its row from edge to edge, so that much
+   is kept free at each end (--skill-band-lean): otherwise the corners poke out of the column, and
+   in the editor past the sticky bar above it. The height is the band's own: one line of text and
+   the 6px above and below it here, the toggle's in the editor. */
 .skill-band {
+  --skill-band-height: calc(1.4em + 12px);
+  --skill-band-lean: calc(var(--skill-band-height) / 2 * tan(10deg));
   flex: 1;
-  margin: 0;
+  box-sizing: border-box;
+  min-height: var(--skill-band-height);
+  margin: 0 var(--skill-band-lean);
   padding: 6px var(--space-3);
   background: var(--ink);
   color: var(--paper);
@@ -1618,14 +1671,16 @@ input {
   align-items: stretch;
 }
 
+/* The lean is kept free only at the end: at the start the corner falls in the gap after the
+   toggle. */
 .skill-toggle + .skill-band {
+  --skill-band-height: 3rem;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-start;
   gap: 2px 10px;
-  box-sizing: border-box;
-  min-height: 3rem;
+  margin-inline: 0 var(--skill-band-lean);
   padding-block: 4px;
   padding-inline: 8px 16px;
   text-align: start;
@@ -1763,11 +1818,56 @@ input {
   outline-offset: 3px;
 }
 
-/* The party's spoken line, seen too: what a card press did, and "되돌리기" after a removal. */
+/* The party notice (direction.md 29.4): what a card press did, and "되돌리기" after a removal, in
+   a --mist box with a 4px --sky-press bar on the left. It stays until the next action in the
+   party. The sentence wraps at the left and "되돌리기" stays pinned at the box's right end, so a
+   repeated undo is one aim. */
 .party-status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: var(--space-2) 0 0;
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  border-left: 4px solid var(--sky-press);
+  border-radius: var(--radius-s);
+  background: var(--mist);
   color: var(--ink);
-  font-size: var(--size-xs);
+  font-size: var(--size-sm);
   font-weight: 500;
+}
+
+.party-status-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-block: var(--space-1);
+}
+
+/* Kept in the page while empty, so that the first notice is heard: no box until then. */
+.party-status.is-empty {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* "되돌리기": the white ig-sub, compact (a 34px plate in a 44px press box). Inside the notice its
+   edge is --line-strong, 3.20:1 on --mist; the family's own edge would be 1.40:1. */
+.party-status .party-undo {
+  flex: none;
+  gap: 0.3em;
+  margin-left: auto;
+  --ig-edge: var(--line-strong);
+}
+
+.party-status .party-undo .undo-icon {
+  margin-right: 0;
+}
+
+/* Forced colors drop the --mist ground: a 1px CanvasText border keeps the box (the bar stays 4px). */
+@media (forced-colors: active) {
+  .party-status:not(.is-empty) {
+    border: 1px solid CanvasText;
+    border-left-width: 4px;
+  }
 }
 
 @media (width < 48rem) {
@@ -1816,7 +1916,7 @@ input {
   /* The tag and the label take two lines on a phone: tighter lines keep both inside the toggle's
      height (direction.md 27 "시작 스킬 band and hint"). */
   .skill-toggle + .skill-band {
-    min-height: 2.75rem;
+    --skill-band-height: 2.75rem;
     padding-block: 2px;
     row-gap: 0;
     line-height: 1.2;
@@ -2084,13 +2184,15 @@ input {
   background: var(--sun);
 }
 
-/* The blocks in their order: 8px between lines, 20px between blocks with a triangle in the gap.
-   Their tops line up (direction.md 4.2 "블록 사이와 블록 안"). */
+/* The blocks in their order: 10px between lines, 20px between blocks with a triangle in the gap.
+   A row's blocks are centred on one line, so a 68px framed plate and a bare 44px face share it,
+   and an unframed face's hanging badge clears the line below (direction.md 4.2 "Frame spacing",
+   29.5). */
 .block-list {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--space-2) 1.25rem;
+  align-items: center;
+  gap: 10px 1.25rem;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -2101,12 +2203,12 @@ input {
 }
 
 /* The triangle, a mask in --line-strong, 6px from the block before it (the gap's middle), at the
-   middle of a 44px face tile or box. A block starting a line gets one too, in the card's padding:
-   it goes on from the line above. */
+   block's middle. A block starting a line gets one too, in the card's padding: it goes on from the
+   line above. */
 .block-list > li + li::before {
   content: "";
   position: absolute;
-  top: calc(1.375rem - 5px - var(--block-edge));
+  top: calc(50% - 5px);
   left: calc(-14px - var(--block-edge));
   width: 8px;
   height: 10px;
@@ -2127,7 +2229,7 @@ input {
 .block-list > li.has-arrow::before {
   content: "";
   position: absolute;
-  top: calc(1.375rem - 5px - var(--block-edge));
+  top: calc(50% - 5px);
   left: calc(-16px - var(--block-edge));
   width: 12px;
   height: 10px;
@@ -2143,11 +2245,11 @@ input {
 }
 
 /*
- * A block (direction.md 4.2): its shape says its kind, 14px Bold. A skill block is one layer: the
- * student's 44px face tile is the block, with the name under it and the target after it, and no
- * box, ground or divider of its own (.block-ex, .block-basic). A gimmick and a written-in one are
- * boxes of letters, 44px high. A block wider than the card wraps inside: the target goes to the
- * next line. --block-edge is the width of a box's edge, for the triangle before it.
+ * A block (direction.md 4.2, 29.5): its shape says its kind, 14px Bold. A skill block is the
+ * student's 44px face tile with no name under it; one with a target is one framed plate [face ›
+ * target] (.is-framed), one without is the bare face. A gimmick and a written-in one are boxes of
+ * letters, 44px high. A block wider than the card wraps inside: the target goes to the next line.
+ * --block-edge is the width of a box's edge, for the triangle before it.
  */
 .block {
   --block-edge: 0px;
@@ -2164,12 +2266,40 @@ input {
   letter-spacing: var(--tracking-text);
 }
 
-/* The editor's outline round a chosen skill block is 10px round, 3px off (direction.md 5.8). At
-   the bottom it is 7px: a name wider than the tile reaches the block's bottom corners, and a 10px
-   curve there would cross its first and last letters. */
+/* A bare face's block is the tile's 8px round, so the editor's outline 3px off it is 11px. */
 .block-ex,
-.block-basic {
-  border-radius: 7px 7px 4px 4px;
+.block-basic,
+.block-copy {
+  border-radius: var(--radius-m);
+}
+
+/*
+ * A skill block with a target is one plate (direction.md 29.5; 4.2 "Frame spacing", F1b): a 2px
+ * --line-strong frame, 10px round, on paper, 8px 8px 12px 6px inside, 68px high. The room is mostly
+ * below, where the corner badges hang (리오 4px, the reload mark 2px, an EX step tag 8px): each
+ * keeps 4px or more from the frame. Every plate has it, badge or not, so plates in a row are one
+ * height. The editor's outline round a chosen plate is 3px off, so 13px round.
+ *
+ * In the card being edited a skill block without a target keeps the same plate in --line, round
+ * its face and the "+" (.is-pale, direction.md 29.6 "Fd"): only the colour differs, so removing a
+ * target moves nothing.
+ */
+.block.is-framed {
+  --block-edge: 2px;
+  align-items: center;
+  gap: 0 var(--space-1);
+  padding: 8px 8px 12px 6px;
+  border: 2px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--paper);
+}
+
+.block.is-framed.is-pale {
+  border-color: var(--line);
+}
+
+.block.is-framed > .block-press {
+  align-items: center;
 }
 
 /* A box on paper, its name in the middle of its 44px. */
@@ -2260,8 +2390,20 @@ input {
  */
 .block-target {
   display: inline-flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--space-1);
+  min-width: 0;
+}
+
+/* Whom, with the editor's "−" on its top left (direction.md 29.6). */
+.target-who {
+  position: relative;
+  display: inline-flex;
+  min-width: 0;
+}
+
+.target-drawn {
+  display: inline-flex;
   min-width: 0;
 }
 
@@ -2270,23 +2412,11 @@ input {
   flex: none;
   width: 7px;
   height: 10px;
-  margin-top: 17px;
   background-color: var(--tag);
   mask-image: url("./assets/target-chevron.svg");
   mask-position: center;
   mask-repeat: no-repeat;
   mask-size: contain;
-}
-
-.block-target .student-figure {
-  margin-top: 6px;
-}
-
-/* A card with an EX step tag's badge: every name line under a face is 7px lower, 10px off, so
-   that the badge hanging below a tile does not touch it (direction.md 4.2 "이름 줄"). With the
-   names off there is no line to move. */
-.block-list.has-ex-tag .student-figure:has(> .face-tile) {
-  gap: 10px;
 }
 
 /* Whom in words: 32px high, its middle on the tile's. Never underlined, which would read as a
@@ -2296,7 +2426,6 @@ input {
   align-items: center;
   box-sizing: border-box;
   min-height: 2rem;
-  margin-top: 6px;
   border-radius: var(--radius-s);
   background: var(--paper);
   line-height: 1.3;
@@ -2382,17 +2511,12 @@ input {
 }
 
 /*
- * "이름 보기" off (data-names="hidden" on the view, the first state, direction.md 4.2): the faces
- * are left, each with its name bubble. A name standing for a missing face (.is-fallback) stays. In
- * a block or a target the name is drawn for the eye only and goes; in a chip it is the chip's text,
- * so it leaves the eye but not the screen reader, and the chip closes round its 32px face into a
- * 40px one.
+ * No names by the faces (direction.md 29.7: "이름 보기" was removed, names never show): the chips'
+ * faces are left, each with its name bubble. A name standing for a missing face (.is-fallback)
+ * stays. In a chip the name is the chip's text, so it leaves the eye but not the screen reader, and
+ * the chip closes round its 32px face into a 40px one. Step blocks never draw names (29.5).
  */
-.tactic-view[data-names="hidden"] .student-figure .student-name:not(.is-fallback) {
-  display: none;
-}
-
-.tactic-view[data-names="hidden"] .student-chip .student-name:not(.is-fallback) {
+.tactic-view .student-chip .student-name:not(.is-fallback) {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -2401,24 +2525,20 @@ input {
   white-space: nowrap;
 }
 
-.tactic-view[data-names="hidden"] .student-chip:has(.face-tile) {
+.tactic-view .student-chip:has(.face-tile) {
   padding-inline: 3px;
 }
 
-.tactic-view[data-names="hidden"] .student-chip:has(.face-tile) > .face-tile {
+.tactic-view .student-chip:has(.face-tile) > .face-tile {
   margin-inline-start: 0;
 }
 
-.tactic-view[data-names="hidden"] .student-chip:has(.face-tile) .student-chip-badge {
+.tactic-view .student-chip:has(.face-tile) .student-chip-badge {
   margin-inline-end: 9px;
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .timing-band::before {
-    transition: background-color 120ms;
-  }
-
-  .name-toggle-pill {
     transition: background-color 120ms;
   }
 }
@@ -2434,7 +2554,6 @@ input {
   .target-chevron,
   .block-list > li + li::before,
   .block-list > li.has-arrow::before,
-  .name-toggle[aria-pressed="true"] .name-toggle-pill::before,
   .skill-symbol::before,
   .player-hand {
     forced-color-adjust: none;
@@ -2484,103 +2603,6 @@ input {
  * with tokens and a dashed edge, never faded with opacity. Motion is only for those who have not
  * asked for less (direction.md 4.7): without it, only the colors change.
  */
-
-/*
- * The primary button, one a screen (SubmitButton): the sky start band. The box stays a straight
- * rectangle and only its ::before is cut, so the focus ring is never clipped and the text needs no
- * counter-skew. Off, the band goes and a straight dashed box of the same size is left: "not
- * started yet".
- */
-.primary-button {
-  position: relative;
-  isolation: isolate;
-  display: inline-flex;
-  align-items: center;
-  box-sizing: border-box;
-  min-height: 2.75rem;
-  /* 8px more at the right, where the band is cut. */
-  padding: 0 1.75rem 0 1.25rem;
-  /* The edge forced colors draw. As wide as the off state's dashes, so nothing moves. */
-  border: 1.5px solid transparent;
-  /* No radius while on: the box stays a square-cornered rectangle, and so does the focus ring that
-     follows it. Only the band (::before) and the off box are rounded (direction.md 4.4). */
-  background: none;
-  color: var(--on-sky);
-  /* direction.md 3.3, 5.2: one line of md Bold. The 44px box, not the line, sets the height. */
-  font-size: var(--size-md);
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: var(--tracking-short);
-  cursor: pointer;
-}
-
-.primary-button::before {
-  content: "";
-  position: absolute;
-  inset: -1.5px;
-  z-index: -1;
-  border-radius: var(--radius-s) 0 0 var(--radius-s);
-  background: var(--sky);
-  /* The right end cut by a quarter of the height: 11px of 44px, about 14 degrees. */
-  clip-path: polygon(0 0, 100% 0, calc(100% - 0.6875rem) 100%, 0 100%);
-}
-
-.primary-button:hover::before {
-  background: var(--sky-hover);
-}
-
-.primary-button:active::before {
-  background: var(--sky-press);
-}
-
-.primary-button[aria-disabled="true"] {
-  border-style: dashed;
-  border-color: var(--line-off);
-  border-radius: var(--radius-s);
-  color: var(--ink-muted);
-  cursor: not-allowed;
-}
-
-.primary-button[aria-disabled="true"]::before {
-  content: none;
-}
-
-/* A link as the primary button ("작성" on the tactic list): the button's ink, no underline. */
-a.primary-button,
-a.primary-button:hover {
-  color: var(--on-sky);
-  text-decoration: none;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .primary-button {
-    transition: transform 80ms;
-  }
-
-  .primary-button::before {
-    transition: background-color 120ms;
-  }
-
-  .primary-button:active::before {
-    transition-duration: 80ms;
-  }
-
-  /* Pressed, it goes 1px down. An off button never moves. */
-  .primary-button:not([aria-disabled="true"]):active {
-    transform: translateY(1px);
-  }
-}
-
-/* Forced colors drop the drawn band: the box's own edge is the button. */
-@media (forced-colors: active) {
-  .primary-button {
-    border-color: ButtonText;
-  }
-
-  .primary-button::before {
-    content: none;
-  }
-}
 
 /* The secondary button: a straight box on paper. The Google login is a link and my info's logout
    a button, so it is laid out for both. */
@@ -3743,8 +3765,36 @@ a.primary-button:hover {
   border-top: 1px solid var(--line);
 }
 
-.dialog.withdraw-dialog {
+.dialog.withdraw-dialog,
+.dialog.delete-dialog {
   width: min(32rem, calc(100vw - 2rem));
+}
+
+/* The read screen's "택틱 삭제" (direction.md 29.7): the very end, author only, the shape of 탈퇴. */
+.read-delete {
+  margin-top: var(--space-6);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--line);
+}
+
+.read-delete h2 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--size-md);
+}
+
+.read-delete :where(p) {
+  margin: 0 0 var(--space-3);
+}
+
+.read-delete .read-delete-failure {
+  color: var(--error);
+  font-weight: 700;
+}
+
+/* The tactic's title in the delete confirm: which one, since the read screen is reached from lists. */
+.delete-dialog-title {
+  font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
 .dialog-error {
@@ -3841,6 +3891,10 @@ a.primary-button:hover {
   line-height: 1.2;
   letter-spacing: var(--tracking-text);
   cursor: pointer;
+  /* The hover fill reaches --space-2 left of the words, which stay where they were. */
+  margin-inline-start: calc(-1 * var(--space-2));
+  padding-left: var(--space-2);
+  border-radius: var(--radius-s);
 }
 
 .read-description-text {
@@ -3879,7 +3933,7 @@ a.primary-button:hover {
 }
 
 /* The button row under the description, before the party tabs; it wraps (5.10c "Button row").
-   The author's 편집 comes first; the utilities go to the right end. */
+   Quiet utilities only, from the left: the author's 편집 is on the head's strip (29.7, head C). */
 .read-actions {
   margin: var(--space-4) 0 var(--space-2);
 }
@@ -3889,42 +3943,6 @@ a.primary-button:hover {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-}
-
-/* "복제해서 쓰기", quiet for everyone (user words "복제해서쓰기 그렇게 강조안해도되고"); off for a
-   hidden tactic. */
-.quiet-button {
-  display: inline-flex;
-  align-items: center;
-  box-sizing: border-box;
-  min-height: 2.75rem;
-  padding: 0 1rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-s);
-  background: var(--paper);
-  color: var(--ink);
-  font: inherit;
-  font-size: var(--size-sm);
-  font-weight: 700;
-  line-height: 1.2;
-  cursor: pointer;
-}
-
-.quiet-button:hover {
-  background: var(--fog);
-}
-
-.quiet-button[aria-disabled="true"] {
-  border-style: dashed;
-  border-color: var(--line-off);
-  background: var(--paper);
-  color: var(--ink-muted);
-  cursor: not-allowed;
-}
-
-.quiet-button:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
 }
 
 /* A failure right under the row: the inline error's rose Bold, no panel (direction.md 5.4). */
@@ -4356,9 +4374,11 @@ a.primary-button:hover {
  * The game's button family (direction.md 5.2): the white secondary `ig-sub` (an action that opens a
  * tool and confirms nothing, the read screen's "편집"), the blue confirm `ig-ok` (a yes inside a
  * dialog or a step in a flow: 로그인, 동의하고 로그인) and the yellow final `ig-final` (the last step
- * of a flow: 가입하기). All three plates are bright in both themes and take the same navy word; only
- * the drop band follows the theme. The game's pattern lies over the plate's right part (.has-art,
- * its address in --icon); without it one deeper CSS facet does.
+ * of a flow: 가입하기, the editor's 저장). From 2026-12-06 the blue is also every primary of the site
+ * (direction.md 5.2 "In-game family as the primary"). All three plates are bright in both themes;
+ * the word follows the plate (navy on white and blue, brown on yellow), and only the white and
+ * yellow drop band follows the theme. The game's pattern lies over the plate's right part
+ * (.has-art, its address in --icon, at --ig-art); without it one deeper CSS facet does.
  */
 .ig-sub,
 .ig-ok,
@@ -4367,6 +4387,9 @@ a.primary-button:hover {
   --ig-edge: var(--sub-edge);
   --ig-facet: rgb(185 203 224 / 0.45);
   --ig-facet-far: rgb(185 203 224 / 0.25);
+  --ig-ink: var(--sub-ink);
+  --ig-drop: 0 3px 0 var(--sub-drop);
+  --ig-art: 0.6;
   position: relative;
   isolation: isolate;
   display: inline-flex;
@@ -4378,7 +4401,7 @@ a.primary-button:hover {
   padding: 0 2rem;
   border: none;
   background: none;
-  color: var(--sub-ink);
+  color: var(--ig-ink);
   font: inherit;
   font-size: var(--size-md);
   font-weight: 700;
@@ -4388,9 +4411,13 @@ a.primary-button:hover {
   cursor: pointer;
 }
 
+/* The blue drawn like the game's blue button: lighter band across the middle, a navy rim (3.88:1 or
+   more on paper and fog) and a dark foot carry the shape on light ground; in dark the plate alone
+   does (11.21:1 on night). */
 .ig-ok {
-  --ig-plate: #74dbff;
-  --ig-edge: #3aa9dc;
+  --ig-plate: linear-gradient(90deg, #6fddff 0%, #98efff 42%, #98efff 58%, #6fddff 100%);
+  --ig-edge: rgb(10 43 88 / 0.55);
+  --ig-drop: 0 1.5px 0 rgb(11 38 72 / 0.72), 0 2px 3.5px rgb(12 30 47 / 0.48);
   --ig-facet: rgb(58 169 220 / 0.45);
   --ig-facet-far: rgb(58 169 220 / 0.25);
 }
@@ -4400,6 +4427,8 @@ a.primary-button:hover {
   --ig-edge: #e6c100;
   --ig-facet: rgb(230 193 0 / 0.5);
   --ig-facet-far: rgb(230 193 0 / 0.28);
+  --ig-ink: var(--final-ink);
+  --ig-art: 0.75;
 }
 
 :is(.ig-sub, .ig-ok, .ig-final).is-small {
@@ -4407,7 +4436,7 @@ a.primary-button:hover {
 }
 
 :is(.ig-sub, .ig-ok, .ig-final):hover {
-  color: var(--sub-ink);
+  color: var(--ig-ink);
   text-decoration: none;
 }
 
@@ -4425,7 +4454,7 @@ a.primary-button:hover {
   background: var(--ig-plate);
   box-shadow:
     inset 0 0 0 1px var(--ig-edge),
-    0 3px 0 var(--sub-drop);
+    var(--ig-drop);
 }
 
 :is(.ig-sub, .ig-ok, .ig-final)::after {
@@ -4443,7 +4472,7 @@ a.primary-button:hover {
   right: -1px;
   border-radius: 0;
   background: var(--icon) right center / auto 100% no-repeat;
-  opacity: 0.75;
+  opacity: var(--ig-art);
   transform: none;
 }
 
@@ -4462,7 +4491,7 @@ a.primary-button:hover {
 :is(.ig-sub, .ig-ok, .ig-final):focus-visible::before {
   box-shadow:
     inset 0 0 0 1px var(--ig-edge),
-    0 3px 0 var(--sub-drop),
+    var(--ig-drop),
     0 0 0 2px var(--paper),
     0 0 0 4px var(--focus);
 }
@@ -4511,6 +4540,37 @@ a.primary-button:hover {
     outline: 2px solid Highlight;
     outline-offset: 2px;
   }
+
+  /* Off still reads off: dashes and the word in GrayText, not a live ButtonText plate. */
+  :is(.ig-sub, .ig-ok, .ig-final)[aria-disabled="true"] {
+    color: GrayText;
+  }
+
+  :is(.ig-sub, .ig-ok, .ig-final)[aria-disabled="true"]::before {
+    border: 1px dashed GrayText;
+    outline: none;
+  }
+}
+
+/* The compact size of the family (direction.md 5.2, 29.1): a 34px drawn plate in a 44px press box,
+   for the buttons inside notices (the draft notice's 이어서 편집 and 버리기). */
+:is(.ig-sub, .ig-ok, .ig-final).is-compact {
+  min-width: 6.5rem;
+  min-height: 2.75rem;
+  padding: 0 1.25rem;
+  font-size: var(--size-sm);
+}
+
+:is(.ig-sub, .ig-ok, .ig-final).is-compact::before,
+:is(.ig-sub, .ig-ok, .ig-final).is-compact::after {
+  inset-block: 5px;
+}
+
+/* A white plate with a red word (the draft notice's 버리기): the plate stays bright in dark, where
+   --error is a pale pink, so the red is fixed: 6.10:1 on the plate, and over the pattern too. */
+.ig-sub.is-danger:not([aria-disabled="true"]),
+.ig-sub.is-danger:not([aria-disabled="true"]):hover {
+  color: #b42332;
 }
 
 /* A choice box: the picked chip's grammar, --mist, 2px --ink, a check. The radio is hidden. */
@@ -4941,10 +5001,10 @@ a.primary-button:hover {
   margin: var(--space-4) 0 0;
 }
 
-/* The title, the hint and the fold button. The button keeps its place on the title row whether the
-   table is open or folded (folding hides the hint), so it does not jump away from the pointer. The
-   row lines up on the first lines' baseline, not the middle: a hint that wraps to two lines makes
-   the row taller below the button, and the button, the tallest above the baseline, stays at the top. */
+/* The title and the fold button. The button keeps its place on the title row whether the table is
+   open or folded, so it does not jump away from the pointer. The row lines up on the first lines'
+   baseline, not the middle: a title that wraps makes the row taller below the button, and the
+   button, the tallest above the baseline, stays at the top. */
 .growth-title {
   display: grid;
   grid-template-columns: minmax(0, max-content) minmax(0, 1fr) auto;
@@ -4993,6 +5053,14 @@ a.primary-button:hover {
   font-weight: 700;
 }
 
+/* The function guides, together above the table (direction.md 29.4): the 퍼펙트 lock line, then
+   the legend of the dashed and hatched cells. Folding hides them with the table. */
+.growth-guides {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-2);
+}
+
 .growth-hint,
 .growth-note {
   margin: 0;
@@ -5000,19 +5068,21 @@ a.primary-button:hover {
   font-size: var(--size-xs);
 }
 
-.growth-note {
-  margin: var(--space-2) 0 0;
-}
-
+/* The student and the switch columns are sticky: a cell the focus scrolls to stops right of them,
+   not under them (the scroll padding is their width and the 2px line). */
 .growth-scroll {
+  --growth-who: 10rem;
+  --growth-switch: 4.5rem;
+  --growth-perfect: calc(var(--growth-switch) + 2 * var(--space-2) + 1px);
+
   position: relative;
   overflow-x: auto;
+  scroll-padding-inline-start: calc(var(--growth-who) + var(--growth-perfect) + 2px);
   border: 1px solid var(--line);
   border-radius: var(--radius-m);
 }
 
 .growth-table {
-  --growth-who: 10rem;
   min-width: 100%;
   border-collapse: separate;
   border-spacing: 0;
@@ -5076,6 +5146,10 @@ a.primary-button:hover {
   position: sticky;
   left: var(--growth-who);
   z-index: 1;
+  box-sizing: border-box;
+  width: var(--growth-perfect);
+  min-width: var(--growth-perfect);
+  max-width: var(--growth-perfect);
   padding: 0 var(--space-2);
   box-shadow: 2px 0 0 var(--line-strong);
 }
@@ -5098,9 +5172,9 @@ a.primary-button:hover {
   font-weight: 700;
 }
 
-/* A cell: a 32px number field (or the star's select) in a 44px row; empty is "not written". */
+/* A cell: a 32px number field (or the star chip) in a 44px row; empty is "not written". */
 .growth-input,
-.growth-star {
+.star-chip {
   box-sizing: border-box;
   height: 2rem;
   margin: 6px var(--space-1);
@@ -5118,25 +5192,28 @@ a.primary-button:hover {
   text-align: center;
 }
 
-.growth-star {
-  width: 7rem;
-  padding: 0 var(--space-1);
-}
-
 .growth-input::placeholder {
   color: var(--ink-muted);
   opacity: 1;
 }
 
+/* The "–" says "empty" only while nobody is in the cell: a cell that takes typing drops it with
+   the focus, so the caret stands alone, and shows it again on leaving if still empty. Only its
+   color goes: the placeholder stays, so assistive tech still hears the cell as empty. A readonly
+   (off) cell keeps it: nothing is typed there. */
+.growth-input:not([readonly]):focus::placeholder {
+  color: transparent;
+}
+
 .growth-input[aria-invalid="true"],
-.growth-star[aria-invalid="true"] {
+.star-chip[aria-invalid="true"] {
   border: 2px solid var(--error);
 }
 
 /* A cell "퍼펙트 적용" keeps (direction.md 27): fog, muted words, no edge; still focusable. Over
    the off cell's dashes below, which a shut input also has as aria-disabled. */
 .growth-input.is-locked[aria-disabled="true"],
-.growth-star.is-locked {
+.star-chip[aria-disabled="true"] {
   border-color: transparent;
   background-color: var(--fog);
   color: var(--ink-muted);
@@ -5182,7 +5259,7 @@ a.primary-button:hover {
   justify-content: space-between;
   gap: var(--space-2);
   box-sizing: border-box;
-  width: 4.5rem;
+  width: var(--growth-switch);
   height: 2rem;
   padding: 0 3px 0 var(--space-2);
   border: 1px solid var(--ink);
@@ -5224,32 +5301,10 @@ a.primary-button:hover {
   background: var(--fog);
 }
 
-/* The status line of "퍼펙트" and the clearings, with "되돌리기" for a while. */
-.growth-status {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  margin: var(--space-2) 0 0;
-  padding: var(--space-1) var(--space-3);
-  border-left: 4px solid var(--sky-press);
-  border-radius: var(--radius-s);
-  background: var(--mist);
-  color: var(--ink);
-  font-size: var(--size-sm);
-}
-
-/* Kept in the page while empty, so that the first message is heard: no box until then. */
-.growth-status.is-empty {
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
 @media (forced-colors: active) {
   .growth-input[aria-disabled="true"],
   .growth-input.is-locked,
-  .growth-star.is-locked {
+  .star-chip[aria-disabled="true"] {
     border-color: GrayText;
     color: GrayText;
   }
@@ -5269,14 +5324,258 @@ a.primary-button:hover {
 }
 
 @media (width < 48rem) {
-  .growth-table {
+  .growth-scroll {
     --growth-who: 8.5rem;
   }
+}
 
-  /* No room beside the title: the hint takes the row under it, the button stays on the title row. */
-  .growth-hint {
-    grid-column: 1 / -1;
-    grid-row: 2;
+/* The 성급 star picker (direction.md 27 "성급 star picker"): 5 gold stars over 4 blue 전무 stars
+   (option S3), no slot for none. A lit star is the GET /icons sprite (--sp-star, --sp-weapon); an
+   unlit one is a hollow star, a 2px --line-off ring of the sprite's shape. Without a sprite a CSS
+   star (clip-path) in --sun or --sky stands in, with the same ring when unlit. */
+.star-pick {
+  --star-shape: polygon(
+    50% 0,
+    61% 35%,
+    98% 35%,
+    68% 57%,
+    79% 91%,
+    50% 70%,
+    21% 91%,
+    32% 57%,
+    2% 35%,
+    39% 35%
+  );
+
+  display: inline-grid;
+  margin: 2px var(--space-1);
+  border-radius: var(--radius-s);
+  vertical-align: middle;
+}
+
+.star-pick-line {
+  display: flex;
+}
+
+/* Each star is a 24px target (WCAG 2.2 target size); 30px high in the popover. */
+.star-pick-s {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  cursor: pointer;
+}
+
+.star-pick-s:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -1px;
+}
+
+.star-pick-s.is-star {
+  --glyph: var(--sp-star);
+  --fill: var(--sun);
+}
+
+.star-pick-s.is-weapon {
+  --glyph: var(--sp-weapon);
+  --fill: var(--sky);
+}
+
+.star-pick-s > i {
+  position: relative;
+  display: block;
+  width: 19px;
+  height: 18px;
+}
+
+.star-pick-s > i::after {
+  content: "";
+  position: absolute;
+}
+
+/* The CSS star: an edge and the fill inside it, both cut to the star. */
+.star-pick-s:not(.is-sprite) > i {
+  background: var(--line-off);
+  clip-path: var(--star-shape);
+}
+
+.star-pick-s:not(.is-sprite) > i::after {
+  inset: 2.5px;
+  background: var(--paper);
+  clip-path: var(--star-shape);
+}
+
+.star-pick-s:not(.is-sprite):is(.is-on, .is-preview) > i {
+  background: var(--sun-edge);
+}
+
+.star-pick-s:not(.is-sprite):is(.is-on, .is-preview) > i::after {
+  inset: 1.5px;
+  background: var(--fill);
+}
+
+/* Hover preview: the stars up to the pointer at half, lit ones past it faded. */
+.star-pick-s.is-preview:not(.is-on) > i {
+  opacity: 0.5;
+}
+
+.star-pick-s.is-fading.is-on > i {
+  opacity: 0.35;
+}
+
+/* The sprite: drawn when lit (and at half in the hover preview), its shape as the ring when not. */
+.star-pick-s.is-sprite:is(.is-on, .is-preview) > i {
+  background: var(--glyph) center / contain no-repeat;
+}
+
+.star-pick-s.is-sprite:not(.is-on, .is-preview) > i {
+  background-color: var(--line-off);
+  mask: var(--glyph) center / contain no-repeat;
+}
+
+.star-pick-s.is-sprite:not(.is-on, .is-preview) > i::after {
+  inset: 3px 3px 3.5px;
+  background-color: var(--paper);
+  mask: var(--glyph) center / contain no-repeat;
+}
+
+/* Kept by "퍼펙트 적용": the lit stars on the fog fill, no hover, still focusable. */
+.star-pick[aria-disabled="true"] {
+  background: var(--fog);
+}
+
+.star-pick[aria-disabled="true"] .star-pick-s {
+  cursor: not-allowed;
+}
+
+.star-pick[aria-invalid="true"] {
+  outline: 2px solid var(--error);
+  outline-offset: 1px;
+}
+
+/* The phone's chip (option S4): the value as stars and digits, "–" when empty. */
+.star-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  width: 7rem;
+  padding: 0 var(--space-2);
+  cursor: pointer;
+}
+
+.star-chip-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-weight: 700;
+}
+
+.star-chip-none {
+  color: var(--ink-muted);
+}
+
+.star-chip-i {
+  display: block;
+  width: 17px;
+  height: 16px;
+}
+
+.star-chip-i.is-star {
+  --glyph: var(--sp-star);
+  --fill: var(--sun);
+}
+
+.star-chip-i.is-weapon {
+  --glyph: var(--sp-weapon);
+  --fill: var(--sky);
+
+  margin-left: 6px;
+}
+
+.star-chip-i.is-sprite {
+  background: var(--glyph) center / contain no-repeat;
+}
+
+.star-chip-i:not(.is-sprite) {
+  background: var(--fill);
+  clip-path: polygon(
+    50% 0,
+    61% 35%,
+    98% 35%,
+    68% 57%,
+    79% 91%,
+    50% 70%,
+    21% 91%,
+    32% 57%,
+    2% 35%,
+    39% 35%
+  );
+}
+
+.star-chip-caret {
+  width: 7px;
+  height: 7px;
+  margin-left: auto;
+  border: solid currentcolor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.star-chip[aria-disabled="true"] .star-chip-caret {
+  display: none;
+}
+
+/* The popover: in the top layer, out of the scroller's clip, placed under the chip by the script. */
+.star-pop {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 2px 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  box-shadow: var(--shadow-float);
+  color: var(--ink);
+}
+
+.star-pop .star-pick .star-pick-s {
+  height: 30px;
+}
+
+/* Forced colors replace the background a mask paints with, so the ring would go: the glyphs keep
+   their own colors, GrayText for unlit, and the checked star has a Highlight outline so the value
+   does not rest on color. */
+@media (forced-colors: active) {
+  .star-pick-s > i,
+  .star-chip-i {
+    forced-color-adjust: none;
+  }
+
+  .star-pick .star-pick-s:not(.is-on, .is-preview) > i {
+    background-color: GrayText;
+  }
+
+  .star-pick .star-pick-s:not(.is-on, .is-preview) > i::after {
+    background-color: Canvas;
+  }
+
+  .star-pick-s[aria-checked="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -1px;
+  }
+
+  .star-pick[aria-disabled="true"] {
+    outline: 1px dashed GrayText;
+  }
+
+  .star-pop {
+    border-color: CanvasText;
   }
 }
 
@@ -5795,11 +6094,6 @@ a.primary-button:hover {
   cursor: not-allowed;
 }
 
-.target-outside {
-  margin: 0 0 var(--space-2);
-  font-size: var(--size-xs);
-}
-
 .target-custom {
   margin-top: var(--space-4);
 }
@@ -5888,6 +6182,17 @@ a.primary-button:hover {
   position: absolute;
 }
 
+/* At 390 the bar wraps: the state lines start at the left edge together (direction.md 5.8). They
+   take a row of their own there, so the row keeps the height of its two usual lines (unsaved and
+   the draft's) while empty: an edit or a return to the saved content does not move the page. */
+@media (max-width: 40rem) {
+  .editor-state {
+    flex-basis: 100%;
+    align-items: flex-start;
+    min-height: calc(2 * 1.3em + 2px);
+  }
+}
+
 /* The draft notice (direction.md 5.8 "Draft notice"): small Bold words, then its buttons on a row
    of their own that wraps at 390. The focus comes to it: the scroll stops under the sticky bar. */
 .draft-notice {
@@ -5943,24 +6248,101 @@ a.primary-button:hover {
   min-height: 2.75rem;
 }
 
-.draft-actions .primary-button {
-  font-size: var(--size-sm);
-}
-
 /* Parts that only carry `inert` while the editor is locked: no box of their own. */
 .lock-part,
 .palette-content {
   display: contents;
 }
 
-/* The locked editor (direction.md 5.8 "Locked editor"): the content keeps its colors; a dashed
-   frame, the standard's "아직 누를 수 없음", runs round it, and nothing inside shows a hover. The
-   frame is an outline, so locking moves nothing; forced colors keep it. */
+/* The locked editor (direction.md 5.8 "Locked editor", variant E): the content keeps its colors;
+   a dashed frame, the standard's "아직 누를 수 없음", runs round it, and nothing inside shows a
+   hover (the content is inert). The frame is an outline; forced colors keep it. Every control
+   inside that cannot be pressed takes the "아직 누를 수 없음" look of .tool-button[aria-disabled],
+   while cards, faces, steps, names and values keep full ink. The
+   택틱 정보 summary and the chip's button stay live, with their own cursor and hover. */
+.editor-lock {
+  /* Where the chip stops while the page scrolls: under the sticky bar (the title box, its padding
+     and its rule: 73px), and the chip's height. */
+  --lock-chip-stop: calc(3rem + 2 * var(--space-3) + 1px);
+  --lock-chip-h: 2rem;
+  /* The chip sits centred on the frame's top edge, --space-2 above the box: what of it hangs
+     below the box's top is kept free above the first line, so the chip covers nothing. */
+  --lock-chip-overhang: calc(var(--lock-chip-h) / 2 - var(--space-2));
+}
+
+/* Room above the box: the frame (--space-2 out), the chip's upper half, the draft notice's focus
+   ring (2px out, 2px wide) and --space-2 clear between them, 36px. It collapses with the notice's
+   own --space-4 below, so it is the whole gap, not added to it. */
 .editor-lock.is-locked {
+  margin-block-start: calc(
+    var(--space-2) +
+    var(--lock-chip-h) /
+    2 +
+    var(--space-1) +
+    var(--space-2)
+  );
+  padding-block-start: var(--lock-chip-overhang);
   border-radius: var(--radius-m);
   outline: 1.5px dashed var(--line-off);
   outline-offset: var(--space-2);
   cursor: not-allowed;
+}
+
+/* The chip on the frame's top edge: a zero-height holder that sticks, so the chip stays under the
+   bar (or the top of the screen where the bar does not stick) while the page scrolls. */
+.lock-tag {
+  position: sticky;
+  top: calc(
+    var(--lock-chip-stop) +
+    var(--lock-chip-overhang) +
+    var(--space-2) +
+    var(--lock-chip-h) /
+    2
+  );
+  z-index: 6;
+  height: 0;
+}
+
+.lock-chip {
+  position: absolute;
+  /* Up from the holder, which starts below the room, to the frame's top edge. */
+  top: calc(-1 * (var(--lock-chip-overhang) + var(--space-2) + var(--lock-chip-h) / 2));
+  right: var(--space-4);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  height: var(--lock-chip-h);
+  margin: 0;
+  padding: 0 0.1875rem 0 0.625rem;
+  border: 1.5px dashed var(--line-off);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: var(--size-2xs);
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.lock-chip-sub {
+  color: var(--ink-muted);
+}
+
+.lock-chip-go {
+  min-height: 1.5rem;
+  margin-inline-start: auto;
+  padding: 0 0.5rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.lock-chip-go:hover {
+  background: var(--fog);
 }
 
 .editor-state .problems {
@@ -5976,10 +6358,145 @@ a.primary-button:hover {
   cursor: pointer;
 }
 
+/* The edit bar's buttons (direction.md 5.8 "Edit bar buttons", variant D2): 공유 설정 and 미리보기
+   on one joined q1 plate, then 저장 apart as the yellow final; 12px between leaned plates. */
 .editor-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
+  gap: 0.75rem;
+}
+
+/* The joined plate is drawn once behind both halves; its edge is drawn on top, so a half's hover
+   or pressed fill never covers it. Each half stays a button of its own. */
+.edit-pair {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+}
+
+.edit-pair::before,
+.edit-pair::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+  transform: skewX(-10deg);
+}
+
+.edit-pair::before {
+  z-index: -1;
+  background: linear-gradient(to bottom, var(--popup-top), var(--popup-bottom));
+  box-shadow: 0 3px 0 var(--button-drop);
+}
+
+.edit-pair::after {
+  z-index: 1;
+  box-shadow: inset 0 0 0 1px var(--popup-edge);
+  pointer-events: none;
+}
+
+.edit-pair > *::before {
+  background: none;
+  box-shadow: none;
+}
+
+.edit-pair > :first-child::before {
+  border-radius: 6px 0 0 6px;
+}
+
+.edit-pair > :last-child::before {
+  border-radius: 0 6px 6px 0;
+}
+
+.edit-pair > :hover::before {
+  background: var(--pair-hover);
+}
+
+/* Pressed does not move the half off the shared plate: its fill turns over and sinks instead. */
+.edit-pair > :active {
+  transform: none;
+}
+
+.edit-pair > :active::before {
+  background: linear-gradient(to bottom, var(--popup-bottom), var(--popup-top));
+  box-shadow: inset 0 2px 3px var(--pair-press-shade);
+}
+
+/* The ring goes round the focused half only, above its neighbour. */
+.edit-pair > :focus-visible {
+  z-index: 2;
+}
+
+.edit-pair > :focus-visible::before {
+  box-shadow:
+    0 0 0 2px var(--paper),
+    0 0 0 4px var(--focus);
+}
+
+/* The leaned line between the halves, 9px off the plate's top and bottom. A border, so forced
+   colors keep it. */
+.edit-pair > * + *::after {
+  content: "";
+  position: absolute;
+  top: 9px;
+  bottom: 9px;
+  left: 0;
+  z-index: 1;
+  border-inline-start: 1px solid var(--pair-divider);
+  transform: skewX(-10deg);
+  pointer-events: none;
+}
+
+/* 저장: the small yellow final, the bar's only yellow, with an edge that holds on light paper. */
+.editor-actions .editor-save {
+  --ig-edge: var(--final-edge);
+  min-width: 6.5rem;
+  padding: 0 1.5rem;
+}
+
+/* Under 375px the plate and 저장 (343px together) would push the page sideways: the halves and 저장
+   take tighter inline padding and 저장 drops its 104px floor, so the row stays one row (about 281px)
+   with its 44px heights and the 12px gap (AI pick). The wrap above is only a last resort. */
+@media (width < 23.5rem) {
+  .edit-pair > .popup-button {
+    padding-inline: 0.7rem;
+  }
+
+  .editor-actions .editor-save {
+    min-width: 0;
+    padding-inline: 1rem;
+  }
+}
+
+/* Pressed, 저장 sinks onto its drop: 2px down, the band 3px to 1px, the yellow a step deeper. */
+.editor-actions .editor-save:not([aria-disabled="true"]):active {
+  transform: translateY(2px);
+}
+
+.editor-actions .editor-save:not([aria-disabled="true"]):active::before {
+  box-shadow:
+    inset 0 0 0 1px var(--ig-edge),
+    0 1px 0 var(--sub-drop);
+  filter: brightness(0.94);
+}
+
+@media (forced-colors: active) {
+  .edit-pair::after {
+    border: 1px solid ButtonText;
+  }
+
+  .edit-pair > *::before {
+    border: 0;
+  }
+
+  .edit-pair > * + *::after {
+    border-color: ButtonText;
+  }
+
+  .edit-pair > :hover::before {
+    border: 2px solid Highlight;
+  }
 }
 
 /* The line under the bar's controls when the browser blocked the preview window. */
@@ -6046,7 +6563,66 @@ a.primary-button:hover {
   font-size: var(--size-sm);
 }
 
-/* 택틱 정보: folded under the boss line. */
+/* A fold's summary (direction.md 29.2): 택틱 정보, the phone filter's "조건 선택" and the read
+   screen's "설명 보기". At its right end a thin line chevron, 16px with a 2px line, the drawing of
+   the season box's caret and in its --ink (9.67:1 on paper, 9.05:1 on --fog; 14.29:1 and 12.80:1 in
+   dark); it turns over when the fold is open. It sits 16px from the right edge, centred, so it
+   stays put when the summary wraps. The browser's own marker is gone. The focus ring sits inside,
+   so it does not cross the fold's corners. */
+.fold-summary {
+  position: relative;
+  padding-right: 3.5rem;
+  list-style: none;
+}
+
+.fold-summary::-webkit-details-marker {
+  display: none;
+}
+
+.fold-summary::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: var(--space-4);
+  width: 16px;
+  height: 16px;
+  translate: 0 -50%;
+  background-color: var(--ink);
+  mask-image: url("./assets/fold-chevron.svg");
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+}
+
+details[open] > .fold-summary::after {
+  rotate: 180deg;
+}
+
+.fold-summary:focus-visible {
+  outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fold-summary::after {
+    transition: rotate 0.2s ease;
+  }
+}
+
+@media (hover: hover) {
+  .fold-summary:hover {
+    background: var(--fog);
+  }
+}
+
+@media (forced-colors: active) {
+  .fold-summary::after {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+  }
+}
+
+/* 택틱 정보: folded under the boss line. The summary's corners follow the fold's, inside its 1px
+   edge, so the hover fill keeps to them. */
 .cover {
   margin: 0 0 var(--space-6);
   border: 1px solid var(--line);
@@ -6059,10 +6635,16 @@ a.primary-button:hover {
   align-items: center;
   gap: var(--space-2);
   min-height: 2.75rem;
-  padding: 0 var(--space-4);
+  padding-left: var(--space-4);
+  border-radius: calc(var(--radius-m) - 1px);
   color: var(--ink);
   font-weight: 700;
   cursor: pointer;
+}
+
+.cover[open] > .fold-summary {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
 }
 
 .cover-grid {
@@ -6410,6 +6992,164 @@ a.primary-button:hover {
   outline-offset: 3px;
 }
 
+/*
+ * The block tools of the card being edited (direction.md 29.6, T1). Hover (a mouse), the focus in
+ * the block, or being chosen (a first tap on touch) lifts the block 3px, floating, a plate as a
+ * whole, and shows its red × on the top right, which deletes the whole action, and a target's "−"
+ * on the target's top left, which takes the target out (R1). The chosen block also has ‹ › at its
+ * sides to move it. The "+" of a block without a target always shows (Fd). The block list has room
+ * round it (18px above, at least the 14px asked, as the × sits 14px over the frame and lifts 3px;
+ * 16px at the sides) so a lifted × or the ‹ of a line's first block is not cut by the steps box.
+ */
+.tactic-card.is-editing .block-list {
+  padding: 18px 16px 0;
+}
+
+.block.has-tools:is(:focus-within, .is-chosen):not([data-drag-source]) {
+  z-index: 3;
+  box-shadow: var(--shadow-float);
+  transform: translateY(-3px);
+}
+
+@media (hover: hover) {
+  .block.has-tools:hover:not([data-drag-source]) {
+    z-index: 3;
+    box-shadow: var(--shadow-float);
+    transform: translateY(-3px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .block.has-tools {
+    transition:
+      transform 0.12s,
+      box-shadow 0.12s;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .block.has-tools:is(:hover, :focus-within, .is-chosen) {
+    transform: none;
+  }
+}
+
+.block-tool {
+  position: absolute;
+  z-index: 4;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 0;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--paper);
+  box-shadow: 0 0 0 1.5px var(--paper);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.block-tool > svg {
+  display: block;
+}
+
+.block-tool:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.block.has-tools:is(:focus-within, .is-chosen) :is(.block-delete, .target-remove),
+.block.has-tools > .block-move {
+  display: inline-flex;
+}
+
+@media (hover: hover) {
+  .block.has-tools:hover :is(.block-delete, .target-remove) {
+    display: inline-flex;
+  }
+}
+
+/* The red ×: 24px, 6px round, a paper halo. 14px above the frame and 12px past its right, so it
+   keeps 6px from a "+" below it. */
+.block-delete {
+  top: calc(-14px - var(--block-edge));
+  right: calc(-12px - var(--block-edge));
+  width: 24px;
+  height: 24px;
+  border-color: var(--error-edge);
+  color: var(--error);
+}
+
+/* The target's "−": 18px, neutral, on the target's top left, diagonally from the ×; a 24px hit
+   area under a coarse pointer. */
+.target-remove {
+  top: -8px;
+  left: -8px;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  color: var(--ink-muted);
+}
+
+.target-remove:hover {
+  color: var(--ink);
+}
+
+@media (pointer: coarse) {
+  .target-remove::before {
+    content: "";
+    position: absolute;
+    inset: -4.5px;
+  }
+}
+
+/* The "+" in place of a target: a 32px dashed --line-strong slot, in the flow. */
+.target-add {
+  position: relative;
+  z-index: 4;
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  border-style: dashed;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink-muted);
+}
+
+.target-add:hover {
+  background: var(--fog);
+  color: var(--ink);
+}
+
+/* ‹ › of the chosen block, 24px, at its middle on each side, 23px past its edge: the gap between
+   blocks is 20px, so on a line with a neighbour each arrow lies 3px over that neighbour's edge, at
+   every width, drawn above it. */
+.block-move {
+  top: calc(50% - 12px);
+  width: 24px;
+  height: 24px;
+}
+
+.block-move.is-earlier {
+  left: calc(-23px - var(--block-edge));
+}
+
+.block-move.is-later {
+  right: calc(-23px - var(--block-edge));
+}
+
+.block-move[aria-disabled="true"] {
+  border-style: dashed;
+  border-color: var(--line-off);
+  color: var(--ink-muted);
+  cursor: default;
+}
+
+.block-custom-edit {
+  margin: 0;
+}
+
 .timing-editor {
   display: flex;
   flex-wrap: wrap;
@@ -6516,23 +7256,6 @@ a.primary-button:hover {
   box-shadow: inset 0 0 0 1px var(--error);
 }
 
-.block-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-s);
-  background: var(--fog);
-  font-size: var(--size-xs);
-}
-
-.block-tools .which {
-  margin-right: var(--space-2);
-  color: var(--ink);
-  font-weight: 700;
-}
-
 .card-tools {
   display: flex;
   flex-wrap: wrap;
@@ -6555,18 +7278,6 @@ a.primary-button:hover {
 .step-divider-edit.is-chosen .divider-toggle {
   border: 2px solid var(--ink);
   background: var(--mist);
-}
-
-.step-adders {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  margin-top: var(--space-4);
-}
-
-.step-adders .choice-why {
-  margin: 0;
 }
 
 /*
@@ -6750,6 +7461,280 @@ li[data-dnd-dragging] > .drag-handle {
   background: var(--mist);
 }
 
+/*
+ * The steps box (direction.md 29.8, B): a fixed header (the title with the count, the adders,
+ * 실행 취소 and 다시 실행, one status line) over the list. At 48rem and wider, on a screen at least
+ * about 34rem tall, the list scrolls inside the box, which is as tall as the sticky palette beside
+ * it; elsewhere the page scrolls and the header sticks. No overscroll-behavior: at the list's end
+ * the wheel goes on to the page.
+ */
+.steps-box {
+  box-sizing: border-box;
+  margin-top: var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--paper);
+}
+
+.steps-head {
+  z-index: 4;
+  display: grid;
+  gap: 6px;
+  padding: 10px 14px 9px;
+  border-bottom: 1px solid var(--line);
+  border-radius: var(--radius-m) var(--radius-m) 0 0;
+  background: var(--fog);
+}
+
+.steps-head-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.steps-title {
+  margin: 0 6px 0 0;
+  color: var(--ink);
+  font-size: var(--size-sm);
+  font-weight: 700;
+}
+
+.steps-count {
+  margin-left: 6px;
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+  font-weight: 700;
+}
+
+.steps-head-push {
+  margin-left: auto;
+}
+
+.steps-history .undo-icon {
+  width: calc(1.15em * 44 / 39);
+  height: 1.15em;
+}
+
+.undo-icon.is-redo {
+  transform: scaleX(-1);
+}
+
+/* The drawn arrow without the picture: no mask, its own stroke. */
+.undo-icon.is-drawn {
+  background: none;
+  mask-image: none;
+}
+
+.steps-status {
+  min-height: 1.3em;
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.steps-status.is-done {
+  color: var(--ink);
+}
+
+.steps-status.is-error {
+  color: var(--error);
+}
+
+.steps-check {
+  display: inline-block;
+  width: 0.55em;
+  height: 0.95em;
+  margin: 0 0.45em 0 0.1em;
+  border: solid currentColor;
+  border-width: 0 2.5px 2.5px 0;
+  transform: translateY(-0.15em) rotate(45deg);
+}
+
+.steps-status kbd,
+.pal-key {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding: 0 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--size-2xs);
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The slot number at the EX chip's end (29.8), which then spans the column. */
+.palette .pal-ex:has(> .pal-key) {
+  width: 100%;
+}
+
+.palette .pal-ex > .pal-key {
+  margin-left: auto;
+}
+
+.pal-key-hint {
+  margin-left: 6px;
+  font-weight: 500;
+}
+
+.steps-scroll > .edit-steps {
+  margin: 0;
+  padding: 14px 16px 24px calc(2.25rem + 6px);
+}
+
+.steps-scroll > .party-empty {
+  padding: 14px 16px;
+}
+
+@media (width >= 48rem) and (height >= 34rem) {
+  .steps-box {
+    display: flex;
+    flex-direction: column;
+    height: calc(100dvh - 6.5rem);
+    min-height: 28rem;
+    scroll-margin-top: 5.5rem;
+  }
+
+  .steps-head {
+    flex: none;
+  }
+
+  .steps-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    scroll-padding-top: 12px;
+  }
+
+  .steps-scroll > .edit-steps > li {
+    scroll-margin-top: 12px;
+  }
+}
+
+/* Page flow: the header sticks under the editor bar (73px, as the lock chip's stop). */
+@media (width < 48rem), (height < 34rem) {
+  .steps-head {
+    position: sticky;
+    top: calc(3rem + 2 * var(--space-3) + 1px);
+  }
+
+  /* A card brought into view stops under the bar and the header. */
+  .steps-scroll > .edit-steps > li {
+    scroll-margin-top: 11rem;
+  }
+}
+
+/* A phone: the bar does not stick, so the header sticks at the top; the title is only the group's
+   name, and 실행 취소 and 다시 실행 are 44px icons with their names, so one row holds the four. */
+@media (width < 48rem) {
+  .steps-head {
+    top: 0;
+    padding: 8px 10px;
+  }
+
+  .steps-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .steps-history {
+    width: 2.75rem;
+    padding: 0;
+  }
+
+  .steps-history-word,
+  .steps-key-hint {
+    display: none;
+  }
+
+  .steps-scroll > .edit-steps {
+    padding: 12px 8px 16px calc(2.25rem + 2px);
+  }
+
+  .steps-scroll > .edit-steps > li {
+    scroll-margin-top: 7rem;
+  }
+}
+
+/* The keys need a keyboard: touch-only screens leave their hints out. */
+@media (hover: none) and (pointer: coarse) {
+  .pal-key,
+  .pal-key-hint,
+  .steps-key-hint {
+    display: none;
+  }
+}
+
+/* While locked the box does not scroll (29.9): the page scrolls the saved content. The header
+   sticks --space-2 below the lock chip's resting place, so the chip, which sticks too, never lands
+   on 실행 취소, 다시 실행 or the adders; where the box's end pushes the header up past it, the
+   header is painted over the chip, not under it. */
+.editor-lock.is-locked .steps-box {
+  height: auto;
+  min-height: 0;
+}
+
+.editor-lock.is-locked .steps-scroll {
+  overflow: visible;
+}
+
+.editor-lock.is-locked .steps-head {
+  position: sticky;
+  top: calc(var(--lock-chip-stop) + var(--lock-chip-h) + var(--space-2));
+  z-index: 7;
+}
+
+/* A block put in by a digit key (29.8): the 3px focus ring and a sky wash for about 1.2s; with
+   reduced motion, the ring alone. */
+.block[data-flash] {
+  border-radius: var(--radius-s);
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .block[data-flash] {
+    animation: block-flash 1.2s ease-out;
+  }
+}
+
+@keyframes block-flash {
+  from,
+  60% {
+    background-color: color-mix(in srgb, var(--sky) 22%, transparent);
+  }
+
+  to {
+    background-color: transparent;
+  }
+}
+
+@media (forced-colors: active) {
+  .steps-box,
+  .steps-head {
+    border-color: CanvasText;
+  }
+
+  .block[data-flash] {
+    outline-color: Highlight;
+  }
+
+  .steps-check {
+    border-color: CanvasText;
+  }
+}
+
 /* A dropped block settles into its place (direction.md 4.7). */
 @media (prefers-reduced-motion: no-preference) {
   .block[data-settled] {
@@ -6764,15 +7749,70 @@ li[data-dnd-dragging] > .drag-handle {
   }
 }
 
-.editor-danger {
-  margin-top: var(--space-8);
-  padding-top: var(--space-5);
-  border-top: 2px dotted var(--line);
+/* The locked editor's controls (direction.md 5.8 "Locked editor", variant E): after the rules
+   they override. */
+.editor-lock.is-locked :is(.tool-button, .growth-fold, .skill-toggle) {
+  border: 1px dashed var(--line-off);
+  background: none;
+  box-shadow: none;
+  color: var(--ink-muted);
 }
 
-.editor-danger h2 {
-  margin: 0 0 var(--space-2);
-  font-size: var(--size-md);
+.editor-lock.is-locked :is(input, textarea, select) {
+  border-style: dashed;
+  border-color: var(--line-off);
+  background-color: transparent;
+  box-shadow: none;
+}
+
+.editor-lock.is-locked .growth-switch {
+  border-style: dashed;
+  border-color: var(--line-off);
+  filter: grayscale(1);
+}
+
+.editor-lock.is-locked .drag-handle {
+  color: var(--line-off);
+}
+
+/* The party notice's "되돌리기" takes the same off look (29.9): the family's dashed plate, no fill. */
+.editor-lock.is-locked .party-undo {
+  color: var(--ink-muted);
+  cursor: not-allowed;
+}
+
+.editor-lock.is-locked .party-undo::before {
+  background: none;
+  box-shadow: none;
+  outline: 1.5px dashed var(--line-off);
+  outline-offset: -1.5px;
+  filter: none;
+}
+
+.editor-lock.is-locked .party-undo::after {
+  display: none;
+}
+
+/* Forced colors keep the dashed edges (border styles survive); the verbs and the chip's edge read
+   as off in GrayText. */
+@media (forced-colors: active) {
+  .editor-lock.is-locked :is(.tool-button, .growth-fold, .skill-toggle) {
+    border-color: GrayText;
+    color: GrayText;
+  }
+
+  .editor-lock.is-locked .party-undo {
+    color: GrayText;
+  }
+
+  .editor-lock.is-locked .party-undo::before {
+    border: 1px dashed GrayText;
+    outline: none;
+  }
+
+  .lock-chip {
+    border-color: GrayText;
+  }
 }
 
 .pc-notice {
@@ -6805,6 +7845,11 @@ li[data-dnd-dragging] > .drag-handle {
   .editor-bar {
     position: static;
   }
+
+  /* The bar does not stick here, so the chip stops --space-2 below the top of the screen. */
+  .editor-lock {
+    --lock-chip-stop: var(--space-2);
+  }
 }
 
 @media (forced-colors: active) {
@@ -6812,6 +7857,34 @@ li[data-dnd-dragging] > .drag-handle {
   .segment.is-on,
   .block.is-chosen {
     outline: 2px solid CanvasText;
+  }
+
+  /* The block tools keep their edges and marks as buttons; 리오's mark keeps its edge. */
+  .block-tool {
+    forced-color-adjust: none;
+    border-color: ButtonText;
+    background: ButtonFace;
+    box-shadow: none;
+    color: ButtonText;
+  }
+
+  .block-tool:hover {
+    border-color: Highlight;
+    background: ButtonFace;
+    color: ButtonText;
+  }
+
+  .block-tool:focus-visible {
+    outline-color: Highlight;
+  }
+
+  .block-tool[aria-disabled="true"] {
+    border-color: GrayText;
+    color: GrayText;
+  }
+
+  .skill-symbol.is-copier {
+    border-color: CanvasText;
   }
 
   /* Backgrounds are taken away: the bars and the target card in Highlight, what is carried with
@@ -7117,10 +8190,37 @@ li[data-dnd-dragging] > .drag-handle {
   flex: none;
 }
 
+/* The fold's drawn chevron (direction.md 29.2), kept at the start of this inline toggle: it points
+   down while closed and turns over when open, as on the fold summaries. */
 .filter-detail-chevron {
   display: inline-block;
-  width: 1em;
-  text-align: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  background-color: currentColor;
+  mask-image: url("./assets/fold-chevron.svg");
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+}
+
+.filter-detail-toggle[aria-expanded="true"] .filter-detail-chevron {
+  rotate: 180deg;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .filter-detail-chevron {
+    transition: rotate 0.2s ease;
+  }
+}
+
+/* In forced colors the chevron keeps no author color: currentColor would still resolve to the
+   unforced ink here, so it is painted in ButtonText like the button's words. */
+@media (forced-colors: active) {
+  .filter-detail-chevron {
+    forced-color-adjust: none;
+    background-color: ButtonText;
+  }
 }
 
 .filter-detail-count {
@@ -7291,7 +8391,7 @@ li[data-dnd-dragging] > .drag-handle {
   display: flex;
   align-items: center;
   min-height: 2.75rem;
-  padding: 0 var(--space-4);
+  padding-left: var(--space-4);
   border-radius: var(--radius-m);
   color: var(--ink);
   font-size: var(--size-xs);
@@ -7707,8 +8807,11 @@ li[data-dnd-dragging] > .drag-handle {
 
 /* The season picker (direction.md 27): the boss picker's box and list, each row the season number
    large in --link italic, then the boss name and the small line (Japanese number, days). No banner,
-   so the rows are lower: 56px, the closed box too. The number takes .slant for its italic. */
-.season-picker .boss-picker-box,
+   so the rows are lower: 56px. The number takes .slant for its italic. */
+.season-picker {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .season-picker .boss-option {
   gap: var(--space-3);
   min-height: 3.5rem;
@@ -7744,6 +8847,45 @@ li[data-dnd-dragging] > .drag-handle {
 
 .season-chevron {
   display: block;
+}
+
+/* The closed box is a field like the others in its grid (direction.md 29.2, box C): the full cell
+   wide, 44px high, on --paper, the two lines kept but smaller (the number 18px, the name 14px Bold,
+   the line 12px), and a 2.5rem caret column. The open list keeps its 56px rows. */
+.season-picker .boss-picker-anchor {
+  width: 100%;
+}
+
+.season-picker .boss-picker-box {
+  gap: var(--space-2);
+  min-height: 2.75rem;
+  padding: 0 2.5rem 0 0.75rem;
+  background: var(--paper);
+}
+
+.season-picker .boss-picker-caret {
+  width: 2.5rem;
+}
+
+.season-picker .boss-picker-box .season-number {
+  flex: 0 0 3rem;
+  font-size: var(--size-md);
+}
+
+.season-picker .boss-picker-box .boss-row-name {
+  font-size: var(--size-xs);
+  line-height: 1.2;
+}
+
+.season-picker .boss-picker-box .boss-row-tags {
+  font-size: var(--size-2xs);
+  line-height: 1.25;
+}
+
+/* "선택 안 함" in the closed box reads like an input's words. */
+.season-picker .boss-picker-box .boss-picker-empty {
+  font-size: var(--size-sm);
+  font-weight: 500;
 }
 
 /* A phone's filter puts the box over the whole row. */
@@ -8218,6 +9360,15 @@ li[data-dnd-dragging] > .drag-handle {
 .mine-party .fcard {
   --fc-w: 5.9rem;
   --fc-h: 5.5rem;
+}
+
+/* Under the zoom WebKit scales container query units twice, which shrank every part of the card,
+   the face to a small square at the top. So here the card's hundredths are written out from its
+   own size and rim, which the zoom scales once. */
+.mine-party .fcard-card,
+.mine-party .fcard-over {
+  --fc-cw: calc((var(--fc-w) - 2 * var(--fc-rim)) / 100);
+  --fc-ch: calc((var(--fc-h) - 2 * var(--fc-rim)) / 100);
 }
 
 .party-none {
@@ -9299,6 +10450,16 @@ li[data-dnd-dragging] > .drag-handle {
   .read-play {
     margin-inline-start: 0;
   }
+
+  /* The like and the video side by side, 편집 at the right end. Under .read-strip, so it wins over
+     the wide .read-strip-end rule that comes later. */
+  .read-strip .read-strip-end {
+    display: contents;
+  }
+
+  .read-strip .read-strip-end .ig-sub {
+    margin-inline-start: auto;
+  }
 }
 
 @media (forced-colors: active) {
@@ -9311,18 +10472,26 @@ li[data-dnd-dragging] > .drag-handle {
   }
 }
 
-/* The author's 편집 at the row's start (5.10c). */
-.read-actions-row .ig-sub {
+/* The author's 편집 at the strip's right end (29.7, head C), after "▶ 참고 영상" when there is one. */
+.read-strip-end {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
+.read-strip-end .read-play {
+  margin-inline-start: 0;
+}
+
+.read-strip .ig-sub {
   min-width: 6.5rem;
 }
 
-/* "공유" and "팝업 창으로 보기": quiet utilities at the right end, no plate until hovered. */
+/* "공유 설정", "복제해서 쓰기" and "팝업 창으로 보기": quiet utilities from the left, no plate until
+   hovered. */
 .read-utilities {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
   gap: var(--space-1);
-  margin-inline-start: auto;
 }
 
 .read-utilities :is(.tool-button, .popup-button) {
@@ -9340,6 +10509,15 @@ li[data-dnd-dragging] > .drag-handle {
   background: var(--fog);
 }
 
+/* A hidden tactic's 복제해서 쓰기 keeps the off look of a tool button (dashed --line-off). */
+.read-utilities .tool-button[aria-disabled="true"],
+.read-utilities .tool-button[aria-disabled="true"]:hover {
+  border-style: dashed;
+  border-color: var(--line-off);
+  background: none;
+  color: var(--ink-muted);
+}
+
 .read-utilities .popup-button::before {
   content: none;
 }
@@ -9354,14 +10532,8 @@ li[data-dnd-dragging] > .drag-handle {
   height: 1.125rem;
 }
 
-/* Below 40rem the utilities follow the row; below 30rem the popup goes (a phone only opens a new
-   tab), so no button falls alone onto a second line. */
-@media (width < 40rem) {
-  .read-utilities {
-    margin-inline-start: 0;
-  }
-}
-
+/* Below 30rem the popup goes (a phone only opens a new tab), so no button falls alone onto a second
+   line. */
 @media (width < 30rem) {
   .read-utilities .popup-button {
     display: none;

@@ -162,16 +162,6 @@ export async function openPreview(page: Page): Promise<Page> {
   return popup;
 }
 
-/**
- * Turns the read screen's names on with "이름 보기" (direction.md 4.2: off at first) and waits
- * until they are. The choice is kept in the context's storage, so later pages open with it.
- */
-export async function showNames(page: Page): Promise<void> {
-  const toggle = page.getByRole('button', { name: '이름 보기' });
-  if ((await toggle.getAttribute('aria-pressed')) !== 'true') await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-}
-
 /** The student add panel of the party board (plan 3.2c) inside [root]. */
 export const addPanel = (root: Page | Locator) => root.getByRole('region', { name: '학생 편성' });
 
@@ -205,6 +195,28 @@ export async function expectDrawn(image: Locator): Promise<void> {
       image.evaluate((element: HTMLImageElement) => (element.complete ? element.naturalWidth : 0)),
     )
     .toBeGreaterThan(0);
+}
+
+/**
+ * That every face of the board cards' party 1 preview (.mine-party, drawn at 45% or 40%) fills its
+ * card's height, as on the full-size card: a face is as tall as the box inside the card's rim.
+ * WebKit once shrank the faces a second time under the preview's zoom (they were a share of the
+ * card in container units), which left each one small at the top of its card.
+ */
+export async function expectPreviewFacesFill(page: Page, where: string): Promise<void> {
+  const faces = page.locator('.mine-item .mine-party .fcard-face');
+  await expect(faces.first(), where).toBeVisible();
+  for (const face of await faces.all()) await expectDrawn(face);
+  const shares = await faces.evaluateAll((all) =>
+    all.map((face) => {
+      const card = face.closest('.fcard-card')?.getBoundingClientRect();
+      return card ? face.getBoundingClientRect().height / card.height : 0;
+    }),
+  );
+  expect(shares.length, where).toBeGreaterThan(0);
+  for (const share of shares) {
+    expect(share, `${where}: face height over card height`).toBeGreaterThan(0.8);
+  }
 }
 
 /**

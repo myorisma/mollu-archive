@@ -9,7 +9,6 @@ import { draftOf, startingContent } from './draftReader';
 import { sameContent } from './edit';
 import {
   DroppedDraftError,
-  deleteJob,
   discardJob,
   draftJob,
   StaleRevisionError,
@@ -75,20 +74,15 @@ export type SaveOutcome =
   | { kind: 'gone'; why: 'notAuthor' | 'notFound' };
 
 /**
- * How a delete went: 'overlap' when it was not sent because another write of this editor had not
- * been sorted out yet, 'conflict' after someone else's write.
- */
-export type DeleteOutcome = 'deleted' | 'conflict' | 'overlap';
-
-/**
  * How a draft discard went (14 item 79):
  * - `discarded`: the server holds no draft. [saved] is the saved content it holds, which the editor
- *   now shows; [earlierSave] says a save of this editor had landed unanswered and changed it;
+ *   now shows, and [savedAt] when it was saved; [earlierSave] says a save of this editor had landed
+ *   unanswered and changed it;
  * - `conflict`: someone else wrote the tactic, and nothing was discarded;
  * - `failed`: no answer, a server error, a refusal or a write in the way: nothing changed.
  */
 export type DiscardOutcome =
-  | { kind: 'discarded'; saved: TacticContent; earlierSave: boolean }
+  | { kind: 'discarded'; saved: TacticContent; savedAt: string; earlierSave: boolean }
   | { kind: 'conflict' }
   | { kind: 'failed' }
   | { kind: 'ended' }
@@ -106,8 +100,11 @@ export type AutosaveOptions = {
   content: TacticContent;
   /** Whether the editor opens with the draft offered and nothing may be sent (spec 6.1). */
   held?: boolean;
-  /** A save of ours had landed without an answer: [saved] is what the server holds now. */
-  onSynced: (saved: TacticContent) => void;
+  /**
+   * A save of ours had landed without an answer: [saved] is what the server holds now, saved at
+   * [savedAt].
+   */
+  onSynced: (saved: TacticContent, savedAt: string) => void;
   /** Someone else wrote the tactic. */
   onConflict: () => void;
   /** The server said 401. */
@@ -119,6 +116,8 @@ export class Autosave {
   private content: TacticContent;
   /** The saved content as the server holds it, as far as the editor knows. */
   private serverSaved!: TacticContent;
+  /** When the server saved [serverSaved]. */
+  private serverSavedAt!: string;
   /** The server's draft, or, without one, the draft the saved content would be. */
   private target: unknown;
   private targetAt: string | null = null;
@@ -128,7 +127,6 @@ export class Autosave {
   private phase: 'open' | 'resuming' | 'unmatched' | 'foreign' | 'stopped' = 'open';
   private running = false;
   private dragging = false;
-  private deleting = false;
   /** The draft offer is unanswered: nothing is sent. */
   private held: boolean;
   private discardFlow: Promise<DiscardOutcome> | null = null;
@@ -221,27 +219,6 @@ export class Autosave {
     return flow;
   }
 
-  /** Deletes the tactic. A draft not sent yet is dropped. Throws when the server refuses. */
-  async remove(): Promise<DeleteOutcome> {
-    this.deleting = true;
-    this.clearTimers();
-    try {
-      await this.options.queue.enqueue(deleteJob(this.options.publicId));
-      this.phase = 'stopped';
-      return 'deleted';
-    } catch (error) {
-      if (!(error instanceof StaleRevisionError)) throw error;
-      if (this.phase === 'foreign') return 'conflict';
-      // Not sent again by itself: it went through a window that asks (plan step 9, 4.3).
-      this.wake?.();
-      if (this.phase === 'unmatched') void this.resume();
-      return 'overlap';
-    } finally {
-      this.deleting = false;
-      this.schedule();
-    }
-  }
-
   /**
    * "이어서 편집", or a draft opened directly: [draft], the server's draft as the editor read it,
    * is the content now. Nothing is sent until it changes: the server holds it already.
@@ -299,6 +276,7 @@ export class Autosave {
 
   private adopt(response: TacticEditResponse): void {
     this.serverSaved = response.tactic;
+    this.serverSavedAt = response.updatedAt;
     const draft = response.draft ?? null;
     this.target = draft ?? draftOf(startingContent(response.tactic));
     this.targetAt = draft === null ? null : (response.draftSavedAt ?? null);
@@ -328,7 +306,6 @@ export class Autosave {
       this.saveFlow === null &&
       this.discardFlow === null &&
       !this.held &&
-      !this.deleting &&
       !this.dragging
     );
   }
@@ -380,6 +357,7 @@ export class Autosave {
         if (this.pending === draft) this.pending = null;
         this.target = draft;
         this.targetAt = answer.draftSavedAt;
+        this.serverHasDraft = true;
         this.failures = 0;
         this.gaveUp = false;
         this.rejected = null;
@@ -412,12 +390,7 @@ export class Autosave {
     } else if (status === 404 || (error instanceof ApiError && error.code === 'notAuthor')) {
       // The screen stays, with the edits on it: "저장" says what became of the tactic.
       this.phase = 'stopped';
-    } else if (
-      this.running &&
-      this.saveFlow === null &&
-      this.discardFlow === null &&
-      !this.deleting
-    ) {
+    } else if (this.running && this.saveFlow === null && this.discardFlow === null) {
       // Also the wait an earlier draft's failure set: there is only ever one.
       this.clearTimers();
       if (this.failures < RETRY_MS.length) {
@@ -456,6 +429,7 @@ export class Autosave {
         const stored =
           answer.title === content.title ? content : { ...content, title: answer.title };
         this.serverSaved = stored;
+        this.serverSavedAt = answer.updatedAt;
         this.target = draftOf(stored);
         this.targetAt = null;
         this.serverHasDraft = false;
@@ -550,7 +524,7 @@ export class Autosave {
     this.failures = 0;
     this.gaveUp = false;
     this.clearRetry();
-    return { kind: 'discarded', saved, earlierSave };
+    return { kind: 'discarded', saved, savedAt: this.serverSavedAt, earlierSave };
   }
 
   /** "이어 가기": one at a time, shared by whoever met the 409. */
@@ -641,7 +615,7 @@ export class Autosave {
     this.options.queue.reset(fresh.revision);
     this.phase = 'open';
     this.failures = 0;
-    if (savedChanged) this.options.onSynced(startingContent(fresh.tactic));
+    if (savedChanged) this.options.onSynced(startingContent(fresh.tactic), fresh.updatedAt);
     return 'mine';
   }
 

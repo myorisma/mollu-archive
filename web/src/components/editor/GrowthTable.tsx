@@ -1,15 +1,15 @@
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import type { Member, MemberSpec, Slot } from '../../api';
-import { SLOTS, setPerfect, setSpec, setSpecValues, undoPerfect } from '../../tactic/editor/edit';
+import { SLOTS, setPerfect, setSpec, setSpecValues } from '../../tactic/editor/edit';
 import { SPEC_RANGES } from '../../tactic/editor/specRules';
 import { partyName } from '../../tactic/format';
 import { TACTIC_LIMITS } from '../../tactic/limits';
 import { EQUIPMENT_PATHS, readSpec, type SpecPath } from '../../tactic/spec';
-import { UndoIcon } from '../GameIcons';
 import { NumText } from '../NumText';
 import { StudentFace, useFace } from '../StudentFace';
 import { StudentName } from '../StudentName';
 import { useEditor } from './EditorContext';
+import { StarPicker } from './StarPicker';
 
 /**
  * The data-focus key of a spec value's cell in the growth table: where "고칠 곳" and a refused
@@ -17,9 +17,6 @@ import { useEditor } from './EditorContext';
  */
 export const cellFocus = (party: number, slot: Slot, path: SpecPath = 'star') =>
   `spec-${party}-${slot}-${path === 'weaponStar' ? 'star' : path}`;
-
-/** How long "되돌리기" stays after turning "퍼펙트 적용" on (plan 3.4, direction.md 27). */
-export const UNDO_MS = 10_000;
 
 type Column = { path: SpecPath; head: string; name: string };
 type Group = { head: string; columns: readonly Column[] };
@@ -95,24 +92,7 @@ const STAR_REASON = '5성부터 입력할 수 있습니다.';
 const LOCKED_REASON = '퍼펙트 적용 중입니다. 끄면 수정할 수 있습니다.';
 const NO_ITEM_REASON = '애용품이 없는 학생입니다.';
 
-/**
- * The star cell's choices: "" none, "1" to "5" the star, "w1" to "w4" five stars and the weapon.
- */
-const STAR_CHOICES: readonly { value: string; label: string }[] = [
-  { value: '', label: '선택 안 함' },
-  ...Array.from({ length: TACTIC_LIMITS.STAR_MAX - TACTIC_LIMITS.STAR_MIN + 1 }, (_, at) => {
-    const star = TACTIC_LIMITS.STAR_MIN + at;
-    return { value: String(star), label: `${star}성` };
-  }),
-  ...Array.from(
-    { length: TACTIC_LIMITS.WEAPON_STAR_MAX - TACTIC_LIMITS.WEAPON_STAR_MIN + 1 },
-    (_, at) => {
-      const weapon = TACTIC_LIMITS.WEAPON_STAR_MIN + at;
-      return { value: `w${weapon}`, label: `전무 ${weapon}` };
-    },
-  ),
-];
-
+/** The star cell's value: "" none, "1" to "5" the star, "w1" to "w4" five stars and the weapon. */
 function starChoice(spec: MemberSpec | null | undefined): string {
   const weapon = readSpec(spec, 'weaponStar');
   if (weapon !== undefined) return `w${weapon}`;
@@ -133,14 +113,6 @@ function ordered(members: readonly Member[]): Member[] {
   return [...members].sort((a, b) => SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot));
 }
 
-type Undo = {
-  slot: Slot;
-  studentId: number;
-  before: MemberSpec | null;
-  hasItem: boolean;
-  label: string;
-};
-
 /**
  * One party's "학생 상세 스펙" table (plan 3.3, 3.4; direction.md 5.8 "성장 표", 27): a row for each
  * member, the assist too, where every spec value is typed at once. Each value goes into the tactic
@@ -150,29 +122,21 @@ type Undo = {
  * The title row has "접기" / "펼치기": open at first, folded only the title row stays, and each
  * party keeps its own while the editor is open (the editor holds it, so "고칠 곳" can open it).
  * Each row has the "퍼펙트 적용" switch right after the student: on writes the 퍼펙트 values, marks
- * the member `perfect` (spec 6.3) and keeps those cells shut; "되돌리기" brings the row back for a
- * short while. Off keeps the values and opens the cells. The student and the switch stay at the
- * left while the table scrolls sideways.
+ * the member `perfect` (spec 6.3) and keeps those cells shut; an accidental ON is taken back by the
+ * document's 실행 취소 (direction.md 29.4, 29.8). Off keeps the values and opens the cells. The
+ * lines that explain the table sit together above it, and nothing is said under it after an
+ * action (29.4). The student and the switch stay at the left while the table scrolls sideways.
  */
 export function GrowthTable({ index }: { index: number }) {
-  const { content, edit, names, students, focusLater, specFolded, setSpecFolded, locked } =
-    useEditor();
+  const { content, edit, students, specFolded, setSpecFolded, locked } = useEditor();
   const party = content.document.parties[index];
   const headId = useId();
   const bodyId = useId();
   const reasonIds = useId();
-  const [undo, setUndo] = useState<Undo | null>(null);
-  const [said, setSaid] = useState('');
   const items = useMemo(
     () => new Map(students.map((student) => [student.id, student.hasUniqueItem])),
     [students],
   );
-
-  useEffect(() => {
-    if (undo === null) return;
-    const timer = setTimeout(() => setUndo(null), UNDO_MS);
-    return () => clearTimeout(timer);
-  }, [undo]);
 
   if (party === undefined || party.members.length === 0) return null;
   const name = partyName(party, index);
@@ -181,36 +145,8 @@ export function GrowthTable({ index }: { index: number }) {
   const hasItem = (studentId: number) => items.get(studentId) ?? true;
 
   function switchPerfect(member: Member, on: boolean) {
-    const label = names.student(member.studentId).label;
     const item = hasItem(member.studentId);
     edit((now) => setPerfect(now, index, member.slot, on, item));
-    if (on) {
-      setUndo({
-        slot: member.slot,
-        studentId: member.studentId,
-        before: member.spec ?? null,
-        hasItem: item,
-        label,
-      });
-      setSaid(`${label}에 퍼펙트를 적용했습니다.`);
-    } else {
-      setUndo(null);
-      setSaid(`${label}의 퍼펙트 적용을 껐습니다. 값은 그대로 두었습니다.`);
-    }
-  }
-
-  function takeBack() {
-    if (undo === null) return;
-    const { slot, studentId, before, hasItem: item, label } = undo;
-    edit((now) => {
-      const there = now.document.parties[index]?.members.find((each) => each.slot === slot);
-      if (there?.studentId !== studentId) return now;
-      // Only what 퍼펙트 wrote goes back: 인연 and 능력 개방 typed since stay.
-      return undoPerfect(now, index, slot, before, item);
-    });
-    setUndo(null);
-    setSaid(`${label}의 퍼펙트 적용을 되돌렸습니다.`);
-    focusLater(perfectFocus(index, slot));
   }
 
   const reasons = {
@@ -224,11 +160,6 @@ export function GrowthTable({ index }: { index: number }) {
     <div className={folded ? 'growth is-folded' : 'growth'}>
       <div className="growth-title" inert={locked || undefined}>
         <h3 id={headId}>{name} 학생 상세 스펙</h3>
-        {!folded && (
-          <p className="growth-hint">
-            퍼펙트 적용을 켜면 성급·레벨·전용무기·스킬·장비·애용품이 최고값으로 잠깁니다.
-          </p>
-        )}
         <button
           type="button"
           className="growth-fold"
@@ -240,6 +171,16 @@ export function GrowthTable({ index }: { index: number }) {
         </button>
       </div>
       <div id={bodyId} className="growth-body" hidden={folded}>
+        {/* The function guides, together above the table (direction.md 29.4 "표 위로 가자"). */}
+        <div className="growth-guides">
+          <p className="growth-hint">
+            퍼펙트 적용을 켜면 성급·레벨·전용무기·스킬·장비·애용품이 최고값으로 잠깁니다.
+          </p>
+          <p className="growth-note">
+            점선 칸은 막힌 칸입니다. 전용무기와 능력 개방은 5성부터, 장비는 앞 칸부터 입력합니다.
+            빗금 칸은 애용품이 없는 학생입니다.
+          </p>
+        </div>
         {/* biome-ignore lint/a11y/useSemanticElements: a fieldset names each cell by its legend */}
         <div
           className="growth-scroll"
@@ -247,6 +188,7 @@ export function GrowthTable({ index }: { index: number }) {
           aria-labelledby={headId}
           // biome-ignore lint/a11y/noNoninteractiveTabindex: the keyboard's way to scroll the table
           tabIndex={0}
+          onFocus={(event) => keepClear(event.currentTarget, event.target)}
         >
           {/* Locked inside the scroller, so the table still scrolls sideways (14 item 79). */}
           <table className="growth-table" inert={locked || undefined}>
@@ -292,10 +234,6 @@ export function GrowthTable({ index }: { index: number }) {
                   hasItem={hasItem(member.studentId)}
                   reasons={reasons}
                   onPerfect={(on) => switchPerfect(member, on)}
-                  onSay={(text) => {
-                    setSaid(text);
-                    setUndo(null);
-                  }}
                 />
               ))}
             </tbody>
@@ -316,26 +254,26 @@ export function GrowthTable({ index }: { index: number }) {
             {at + 1}칸을 먼저 입력하세요.
           </span>
         ))}
-        <p className="growth-note">
-          점선 칸은 막힌 칸입니다. 전용무기와 능력 개방은 5성부터, 장비는 앞 칸부터 입력합니다. 빗금
-          칸은 애용품이 없는 학생입니다.
-        </p>
-        {/* A polite live region, not role="status": it stays on the page, empty until a switch. */}
-        <p className={said ? 'growth-status' : 'growth-status is-empty'} aria-live="polite">
-          {said}
-          {undo && (
-            <>
-              {' '}
-              <button type="button" className="tool-button has-undo-icon" onClick={takeBack}>
-                <UndoIcon />
-                되돌리기
-              </button>
-            </>
-          )}
-        </p>
       </div>
     </div>
   );
+}
+
+/**
+ * Scrolls a focused cell out from under the sticky student and 퍼펙트 적용 columns, or into the box
+ * when it is out of it. The scroller's scroll padding is those columns' width, so Chromium and
+ * Firefox stop a focus there by themselves; WebKit does not for a focus by Shift+Tab or by the
+ * script, so the scroll is asked here, where the padding is kept.
+ */
+function keepClear(scroller: HTMLElement, target: EventTarget) {
+  if (!(target instanceof HTMLElement) || target === scroller) return;
+  if (target.closest('.growth-who, .growth-perfect-cell')) return;
+  const sticky = scroller.querySelector('tbody .growth-perfect-cell')?.getBoundingClientRect();
+  const box = target.getBoundingClientRect();
+  const view = scroller.getBoundingClientRect();
+  if ((sticky !== undefined && box.left < sticky.right) || box.right > view.right) {
+    target.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }
 }
 
 /** The data-focus key of a row's "퍼펙트 적용" switch. */
@@ -354,14 +292,12 @@ function GrowthRow({
   hasItem,
   reasons,
   onPerfect,
-  onSay,
 }: {
   party: number;
   member: Member;
   hasItem: boolean;
   reasons: Reasons;
   onPerfect: (on: boolean) => void;
-  onSay: (text: string) => void;
 }) {
   const { edit, names, errors } = useEditor();
   const student = names.student(member.studentId);
@@ -417,15 +353,11 @@ function GrowthRow({
     } else setDrafts((now) => ({ ...now, [path]: typed }));
   }
 
-  /** Takes out an emptied equipment slot with those behind it, and says which of those went. */
+  /** Takes out an emptied equipment slot, and those behind it with it. */
   function leave(path: SpecPath) {
     if (drafts[path] !== '' || value(path) === undefined) return;
-    const gone = behind(path);
     store(path, null);
-    forget([path, ...gone]);
-    if (gone.length === 0) return;
-    const slots = gone.map((each) => `${EQUIPMENT.indexOf(each) + 1}칸`).join(', ');
-    onSay(`${student.label}: ${slots}도 비웠습니다.`);
+    forget([path, ...behind(path)]);
   }
 
   function pickStar(choice: string) {
@@ -449,8 +381,7 @@ function GrowthRow({
     }
     const star = Number(choice);
     const low = star < TACTIC_LIMITS.STAR_MAX;
-    // Lowered below 5: the values that open at 5 go, and it is said (plan 3.3, AI 판단).
-    const cleared = low ? FROM_FIVE.filter((path) => value(path) !== undefined) : [];
+    // Lowered below 5: the values that open at 5 go (plan 3.3); 실행 취소 brings them back.
     edit((now) =>
       setSpecValues(now, party, slot, [
         ['star', star],
@@ -459,9 +390,6 @@ function GrowthRow({
       ]),
     );
     if (low) forget(FROM_FIVE);
-    if (cleared.length > 0) {
-      onSay(`${student.label}: 5성 아래라 전용무기 레벨과 능력 개방 값을 비웠습니다.`);
-    }
   }
 
   const low = lowStar(spec);
@@ -474,57 +402,22 @@ function GrowthRow({
     if (path === 'star') {
       const wrong = starErrors.length > 0 ? `${starId}-error` : undefined;
       const shut = locked('star');
-      const chosen = starChoice(spec);
-      // A shut star cell stays focusable and described, like the shut inputs, but cannot change
-      // and does not open: it holds only the chosen choice, and the press and the keys that open
-      // a list are stopped (Chromium, Firefox and WebKit open a select on these).
-      // A tap is stopped at its end, before the press the browser makes from it: a phone opens its
-      // picker from the tap itself (iOS on the focus the tap gives), which stopping the press does
-      // not reach. So a tap gives no focus either; the keyboard still reaches the cell. React adds
-      // the touch end listener as not passive, so the stop holds. A swipe that scrolls the table
-      // ends with a touch end that cannot be stopped, so scrolling is untouched.
-      const choices = shut
-        ? STAR_CHOICES.filter((choice) => choice.value === chosen)
-        : STAR_CHOICES;
+      // A shut star cell stays focusable and described, like the shut inputs, but cannot change.
       return (
         <td key={path} className={className}>
-          <select
-            className={shut ? 'growth-star is-locked' : 'growth-star'}
-            data-focus={cellFocus(party, slot, 'star')}
-            aria-label={`${student.label} ${column.name}`}
-            aria-invalid={wrong ? true : undefined}
-            aria-disabled={shut || undefined}
-            aria-describedby={
+          <StarPicker
+            label={`${student.label} ${column.name}`}
+            value={starChoice(spec)}
+            shut={shut}
+            invalid={wrong !== undefined}
+            describedBy={
               [wrong, shut ? reasons.locked : undefined].filter(Boolean).join(' ') || undefined
             }
-            value={chosen}
-            onChange={(event) => {
-              if (!shut) pickStar(event.target.value);
+            focusKey={cellFocus(party, slot, 'star')}
+            onPick={(choice) => {
+              if (!shut) pickStar(choice);
             }}
-            onMouseDown={
-              shut
-                ? (event) => {
-                    event.preventDefault();
-                    event.currentTarget.focus();
-                  }
-                : undefined
-            }
-            onTouchEnd={shut ? (event) => event.preventDefault() : undefined}
-            onKeyDown={
-              shut
-                ? (event) => {
-                    if (event.key === 'Tab' || event.ctrlKey || event.metaKey) return;
-                    event.preventDefault();
-                  }
-                : undefined
-            }
-          >
-            {choices.map((choice) => (
-              <option key={choice.value} value={choice.value}>
-                {choice.label}
-              </option>
-            ))}
-          </select>
+          />
           {wrong && (
             <span id={wrong} className="field-error growth-error">
               {starErrors.join(' ')}

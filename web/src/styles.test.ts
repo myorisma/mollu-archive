@@ -166,7 +166,8 @@ const PAIRS: { foreground: string; backgrounds: string[]; minimum: number }[] = 
   { foreground: '--error', backgrounds: ['--paper', '--fog', '--error-panel'], minimum: 4.5 },
   // The menu items sit on --band-hover while the pointer is on them.
   { foreground: '--on-band', backgrounds: ['--band', '--band-hover'], minimum: 4.5 },
-  { foreground: '--on-sky', backgrounds: ['--sky', '--sky-hover', '--sky-press'], minimum: 4.5 },
+  // The selected party tab and the timing band (the sky band left the buttons, direction.md 30).
+  { foreground: '--on-sky', backgrounds: ['--sky'], minimum: 4.5 },
   { foreground: '--on-sun', backgrounds: ['--sun'], minimum: 4.5 },
   // The popup button's word on every stop of its plate, and the white secondary's on its own
   // (direction.md 5.2).
@@ -327,7 +328,7 @@ describe('the type', () => {
     ).toEqual([
       '.ex-tag-badge: 10px',
       '.pal-tile > .ex-tag-badge: 9px',
-      '.fcard-digit: 16.8cqh',
+      '.fcard-digit: calc(16.8 * var(--fc-ch))',
       // The My tactics card's display words, the game's difficulty card at size 작게 2 (direction.md
       // 5.8 "내 택틱"): the faint boss name, the boss and the difficulty, the party count's number,
       // and on a phone both words and line 3.
@@ -361,12 +362,19 @@ describe('the type', () => {
       '.site-nav-label: var(--size-2xs)',
       '.rail-button: var(--size-2xs)',
       '.growth-error: var(--size-2xs)',
+      // The chip on the locked editor's frame (direction.md 5.8 "Locked editor").
+      '.lock-chip: var(--size-2xs)',
       '.palette-note: var(--size-2xs)',
+      // The steps header's count and the digit keys' plates (direction.md 29.8).
+      '.steps-count: var(--size-2xs)',
+      '.steps-status kbd, .pal-key: var(--size-2xs)',
       // The list's notes under its rows, the grade box in a pill and a phone's picked conditions
       // (direction.md 5.9).
       '.filter-note: var(--size-2xs)',
       '.grade-select: var(--size-2xs)',
       '.cond: var(--size-2xs)',
+      // The closed season box's small line (direction.md 29.2).
+      '.season-picker .boss-picker-box .boss-row-tags: var(--size-2xs)',
       // The student portrait's name block and its 복각 strip (direction.md 5.15).
       '.portrait-name: var(--size-2xs)',
       '.portrait-badge: var(--size-2xs)',
@@ -450,8 +458,10 @@ describe('the student faces', () => {
 
   it('are never drawn in gray', () => {
     // Only the board card's like heart is grayed, when the viewer did not like the tactic
-    // (direction.md 5.9 "Liked and not liked"); nothing else, and no face.
+    // (direction.md 5.9 "Liked and not liked"), and the locked editor's 퍼펙트 적용 switch, which
+    // holds no face (5.8 "Locked editor"); nothing else, and no face.
     expect(declarationsNamed('filter', (value) => value.includes('grayscale'))).toEqual([
+      '.editor-lock.is-locked .growth-switch: grayscale(1)',
       '.mine-likes:not(.is-liked) .like-heart: grayscale(1) brightness(0.8)',
     ]);
   });
@@ -463,11 +473,14 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
     expect(card.get('--fc-w')).toBe('5.9rem');
     expect(card.get('--fc-h')).toBe('5.5rem');
     const digit = onlyRule('.fcard-digit');
-    expect(digit.get('font-size')).toBe('16.8cqh');
-    expect(digit.get('top')).toBe('1.8cqh');
+    expect(digit.get('font-size')).toBe('calc(16.8 * var(--fc-ch))');
     const win = onlyRule('.fcard-win');
-    expect(win.get('border-radius')).toBe('7.6cqw 6.8cqw 0.85cqw 10.2cqw');
-    expect(win.get('inset')).toBe('1.7cqw 1.7cqw calc(10% - 0.6px)');
+    expect(win.get('border-radius')).toBe(
+      'calc(7.6 * var(--fc-cw)) calc(6.8 * var(--fc-cw)) calc(0.85 * var(--fc-cw)) calc(10.2 * var(--fc-cw))',
+    );
+    expect(win.get('inset')).toBe(
+      'calc(1.7 * var(--fc-cw)) calc(1.7 * var(--fc-cw)) calc(10% - 0.6px)',
+    );
     // A phone never makes it bigger than that; the small cards keep their size.
     expect(
       onlyRule('.fgroup, .fcard, .fcard-empty', ['@media (width < 48rem)']).get('--fc-w'),
@@ -506,18 +519,66 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
     expect(picture.get('inset')).toBe('-9% -16%');
   });
 
+  it('places the star digit like the game and keeps the star 20px high (direction.md 29.3)', () => {
+    const stars = onlyRule('.fcard-stars.has-sprite');
+    expect(stars.get('width')).toBe('max(24.8 * var(--fc-cw), 21.2px)');
+    expect(stars.get('height')).toBe('max(25.5 * var(--fc-ch), 20px)');
+    expect(onlyRule('.fcard-star.is-sprite').get('place-items')).toBe('start');
+    const rim = [
+      'drop-shadow(max(0.27 * var(--fc-ch), 0.6px) 0 0 #ffffff)',
+      'drop-shadow(calc(-1 * max(0.27 * var(--fc-ch), 0.6px)) 0 0 #ffffff)',
+      'drop-shadow(0 max(0.27 * var(--fc-ch), 0.6px) 0 #ffffff)',
+      'drop-shadow(0 calc(-1 * max(0.27 * var(--fc-ch), 0.6px)) 0 #ffffff)',
+    ].join(' ');
+    // The picture digit and its text stand-in share the place and the edge.
+    for (const selector of ['.fcard-digit-img', '.fcard-digit']) {
+      const digit = onlyRule(selector);
+      expect(
+        ['position', 'top', 'left', 'transform', 'filter'].map((name) => digit.get(name)),
+      ).toEqual(['absolute', '52%', '49%', 'translate(-50%, -50%)', rim]);
+    }
+    // The picture digit takes half the star's height, not a share of the card.
+    expect(onlyRule('.fcard-digit-img').get('height')).toBe('50%');
+  });
+
   it('hangs the assist badge a little above the card top, on a layer that is not clipped', () => {
     const badge = onlyRule('.fcard-assist');
     expect(['width', 'height', 'right', 'top'].map((name) => badge.get(name))).toEqual([
-      '20.4cqw',
-      '27.9cqh',
-      '11cqw',
-      '-1.9cqh',
+      'calc(20.4 * var(--fc-cw))',
+      'calc(27.9 * var(--fc-ch))',
+      'calc(11 * var(--fc-cw))',
+      'calc(-1.9 * var(--fc-ch))',
     ]);
     const over = onlyRule('.fcard-over');
     expect(over.get('overflow')).toBeUndefined();
-    expect(over.get('container-type')).toBe('size');
     expect(over.get('pointer-events')).toBe('none');
+  });
+
+  it("measures the card's parts in its hundredths, written out under the preview's zoom", () => {
+    // Every share of the card goes through --fc-cw and --fc-ch: no container query unit is
+    // written anywhere else.
+    const units = RULES.flatMap((rule) =>
+      [...rule.declarations]
+        .filter(([, value]) => /\dcq(w|h|i|b|min|max)\b/.test(value))
+        .map(([name, value]) => `${rule.selector} ${name}: ${value}`),
+    );
+    expect(units).toEqual([
+      '.fcard-card, .fcard-over --fc-cw: 1cqw',
+      '.fcard-card, .fcard-over --fc-ch: 1cqh',
+    ]);
+    expect(onlyRule('.fcard-card').get('container-type')).toBe('size');
+    expect(onlyRule('.fcard-over').get('container-type')).toBe('size');
+    expect(onlyRule('.fcard-card, .fcard-over').get('--fc-rim')).toBe('1.5px');
+    // WebKit scales container query units twice under zoom: the zoomed preview writes the
+    // hundredths of the box inside the rim out from the card's own size.
+    const preview = onlyRule('.mine-party .fcard-card, .mine-party .fcard-over');
+    expect(preview.get('--fc-cw')).toBe('calc((var(--fc-w) - 2 * var(--fc-rim)) / 100)');
+    expect(preview.get('--fc-ch')).toBe('calc((var(--fc-h) - 2 * var(--fc-rim)) / 100)');
+    expect(onlyRule('.fcard-card').get('border')).toBe('var(--fc-rim) solid #ffffff');
+    expect(onlyRule('.fcard-over').get('border')).toBe('var(--fc-rim) solid transparent');
+    expect(onlyRule('.fcard-mini .fcard-card').get('--fc-rim')).toBe('1px');
+    expect(onlyRule('.fcard.is-hand .fcard-card').get('--fc-rim')).toBe('3px');
+    expect(onlyRule('.fcard.is-next .fcard-card').get('--fc-rim')).toBe('3px');
   });
 });
 
@@ -534,11 +595,57 @@ describe('the 시작 스킬 band on a phone (direction.md 27)', () => {
     const phone = ['@media (width < 48rem)'];
     expect(onlyRule('.skill-toggle', phone).get('height')).toBe('2.75rem');
     const band = onlyRule('.skill-toggle + .skill-band', phone);
-    expect(band.get('min-height')).toBe('2.75rem');
+    expect(band.get('--skill-band-height')).toBe('2.75rem');
     expect(band.get('line-height')).toBe('1.2');
     expect(
       onlyRule('.skill-toggle + .skill-band .skill-band-tag', phone).get('padding-block'),
     ).toBe('0');
+  });
+});
+
+describe('the 시작 스킬 band (direction.md 27)', () => {
+  const base = onlyRule('.skill-band');
+
+  it('keeps the lean of its corners inside the column at both ends, at its own height', () => {
+    expect(base.get('transform')).toBe('skewx(-10deg)');
+    // One line of the band's text and its 6px above and below.
+    expect(base.get('padding')).toBe('6px var(--space-3)');
+    expect(base.get('line-height')).toBe('1.4');
+    expect(base.get('--skill-band-height')).toBe('calc(1.4em + 12px)');
+    expect(base.get('--skill-band-lean')).toBe('calc(var(--skill-band-height) / 2 * tan(10deg))');
+    expect(base.get('box-sizing')).toBe('border-box');
+    expect(base.get('min-height')).toBe('var(--skill-band-height)');
+    expect(base.get('margin')).toBe('0 var(--skill-band-lean)');
+  });
+
+  it('in the editor takes the toggle height, and keeps the lean free only at its end', () => {
+    const band = onlyRule('.skill-toggle + .skill-band');
+    expect(band.get('--skill-band-height')).toBe('3rem');
+    expect(band.get('margin-inline')).toBe('0 var(--skill-band-lean)');
+    expect(band.has('min-height')).toBe(false);
+  });
+});
+
+describe('the 성장 표 cells (direction.md 5.8 "성장 표")', () => {
+  it('hide the empty "–" while a cell that takes typing has the focus, and only its color', () => {
+    expect(onlyRule('.growth-input::placeholder').get('color')).toBe('var(--ink-muted)');
+    const focused = onlyRule('.growth-input:not([readonly]):focus::placeholder');
+    expect([...focused]).toEqual([['color', 'transparent']]);
+  });
+
+  it('scroll a focused cell clear of the sticky student and 퍼펙트 적용 columns, by their widths', () => {
+    const scroller = onlyRule('.growth-scroll');
+    expect(scroller.get('scroll-padding-inline-start')).toBe(
+      'calc(var(--growth-who) + var(--growth-perfect) + 2px)',
+    );
+    expect(scroller.get('--growth-perfect')).toBe(
+      'calc(var(--growth-switch) + 2 * var(--space-2) + 1px)',
+    );
+    const perfect = onlyRule('.growth-table .growth-perfect-cell');
+    expect(perfect.get('left')).toBe('var(--growth-who)');
+    expect(perfect.get('width')).toBe('var(--growth-perfect)');
+    expect(onlyRule('.growth-table .growth-who').get('width')).toBe('var(--growth-who)');
+    expect(onlyRule('.growth-switch').get('width')).toBe('var(--growth-switch)');
   });
 });
 
@@ -714,5 +821,174 @@ describe('the terrain pictures beside words (direction.md 3.4)', () => {
     for (const rule of RULES.filter((each) => each.declarations.has('mask-position'))) {
       expect(rule.selector).not.toMatch(/(^|,\s*)\.(game-icon\.)?terrain-icon\b/);
     }
+  });
+});
+
+describe('the party notice (direction.md 29.4, 29.9)', () => {
+  it('is the --mist box with a 4px --sky-press bar, and a CanvasText border in forced colors', () => {
+    const box = onlyRule('.party-status');
+    expect([
+      box.get('background'),
+      box.get('border-left'),
+      box.get('border-radius'),
+      box.get('font-size'),
+    ]).toEqual(['var(--mist)', '4px solid var(--sky-press)', 'var(--radius-s)', 'var(--size-sm)']);
+    expect(onlyRule('.party-status.is-empty').get('border')).toBe('0');
+    const forced = onlyRule('.party-status:not(.is-empty)', ['@media (forced-colors: active)']);
+    expect(forced.get('border')).toBe('1px solid canvastext');
+  });
+
+  it('pins 되돌리기 at the right end, a compact white plate with a --line-strong edge', () => {
+    const undo = onlyRule('.party-status .party-undo');
+    expect([undo.get('margin-left'), undo.get('--ig-edge')]).toEqual([
+      'auto',
+      'var(--line-strong)',
+    ]);
+    // The family's compact size: a 44px press box (2.75rem) with the plate 5px in, 34px.
+    expect(onlyRule(':is(.ig-sub, .ig-ok, .ig-final).is-compact').get('min-height')).toBe(
+      '2.75rem',
+    );
+  });
+
+  it("gives 되돌리기 the lock's off look in the locked editor", () => {
+    const off = onlyRule('.editor-lock.is-locked .party-undo::before');
+    expect([off.get('background'), off.get('outline')]).toEqual([
+      'none',
+      '1.5px dashed var(--line-off)',
+    ]);
+    expect(onlyRule('.editor-lock.is-locked .party-undo').get('color')).toBe('var(--ink-muted)');
+  });
+});
+
+describe('the copy mark in the palette (direction.md 29.5)', () => {
+  it('stays 18px on the face and, without a face picture, after the name', () => {
+    const mark = onlyRule(
+      '.pal-tile > .skill-symbol.is-copier, .pal-skill > .skill-symbol.is-copier',
+    );
+    expect(mark.get('width')).toBe('18px');
+    expect(mark.get('height')).toBe('18px');
+  });
+});
+
+describe('the folds and the season box (direction.md 29.2)', () => {
+  it('gives the three fold summaries one drawn chevron at the right end', () => {
+    const summary = onlyRule('.fold-summary');
+    expect(summary.get('padding-right')).toBe('3.5rem');
+    expect(summary.get('list-style')).toBe('none');
+    const mark = onlyRule('.fold-summary::after');
+    expect(['width', 'height', 'right', 'top', 'translate'].map((name) => mark.get(name))).toEqual([
+      '16px',
+      '16px',
+      'var(--space-4)',
+      '50%',
+      '0 -50%',
+    ]);
+    expect(mark.get('background-color')).toBe('var(--ink)');
+    expect(mark.get('mask-image')).toBe('url("./assets/fold-chevron.svg")');
+    expect(onlyRule('details[open] > .fold-summary::after').get('rotate')).toBe('180deg');
+    // The turn moves only for those who allow motion; the hover only where there is one.
+    expect(
+      onlyRule('.fold-summary::after', ['@media (prefers-reduced-motion: no-preference)']).get(
+        'transition',
+      ),
+    ).toBe('rotate 0.2s ease');
+    expect(onlyRule('.fold-summary:hover', ['@media (hover: hover)']).get('background')).toBe(
+      'var(--fog)',
+    );
+    expect(onlyRule('.fold-summary:focus-visible').get('outline-offset')).toBe('-2px');
+    expect(
+      onlyRule('.fold-summary::after', ['@media (forced-colors: active)']).get('background-color'),
+    ).toBe('canvastext');
+    // 상세 조건 keeps the same drawing at its start, turned over when open.
+    expect(onlyRule('.filter-detail-chevron').get('mask-image')).toBe(
+      'url("./assets/fold-chevron.svg")',
+    );
+    expect(
+      onlyRule('.filter-detail-toggle[aria-expanded="true"] .filter-detail-chevron').get('rotate'),
+    ).toBe('180deg');
+    // In forced colors it is painted in the system's button text, not the author's ink.
+    expect(
+      onlyRule('.filter-detail-chevron', ['@media (forced-colors: active)']).get(
+        'background-color',
+      ),
+    ).toBe('buttontext');
+  });
+
+  it('makes the closed season box a 44px field the width of its cell, on paper', () => {
+    expect(onlyRule('.season-picker .boss-picker-anchor').get('width')).toBe('100%');
+    const box = onlyRule('.season-picker .boss-picker-box');
+    expect(['min-height', 'padding', 'background'].map((name) => box.get(name))).toEqual([
+      '2.75rem',
+      '0 2.5rem 0 0.75rem',
+      'var(--paper)',
+    ]);
+    expect(onlyRule('.season-picker .boss-picker-caret').get('width')).toBe('2.5rem');
+    expect(onlyRule('.season-picker .boss-picker-box .season-number').get('font-size')).toBe(
+      'var(--size-md)',
+    );
+    const name = onlyRule('.season-picker .boss-picker-box .boss-row-name');
+    expect([name.get('font-size'), onlyRule('.boss-row-name').get('font-weight')]).toEqual([
+      'var(--size-xs)',
+      '700',
+    ]);
+    expect(onlyRule('.season-picker .boss-picker-box .boss-row-tags').get('font-size')).toBe(
+      'var(--size-2xs)',
+    );
+    // The open list keeps its 56px rows.
+    expect(onlyRule('.season-picker .boss-option').get('min-height')).toBe('3.5rem');
+  });
+});
+
+describe('the game button family as the primary (direction.md 5.2, 30)', () => {
+  const FAMILY = '.ig-sub, .ig-ok, .ig-final';
+
+  it('retires the sky primary button and its hover token', () => {
+    expect(RULES.filter((rule) => rule.selector.includes('primary-button'))).toEqual([]);
+    expect(ROOT.has('--sky-hover')).toBe(false);
+    // Still the 넣을 자리 border and the party notice's bar.
+    expect(ROOT.has('--sky-press')).toBe(true);
+  });
+
+  it('draws the blue like the game: a lighter middle band, a navy rim and a dark foot', () => {
+    const ok = onlyRule('.ig-ok');
+    expect(['--ig-plate', '--ig-edge', '--ig-drop'].map((name) => ok.get(name))).toEqual([
+      'linear-gradient(90deg, #6fddff 0%, #98efff 42%, #98efff 58%, #6fddff 100%)',
+      'rgb(10 43 88 / 0.55)',
+      '0 1.5px 0 rgb(11 38 72 / 0.72), 0 2px 3.5px rgb(12 30 47 / 0.48)',
+    ]);
+    expect(onlyRule(`:is(${FAMILY})::before`).get('box-shadow')).toBe(
+      'inset 0 0 0 1px var(--ig-edge), var(--ig-drop)',
+    );
+  });
+
+  it('lays the pattern at .6 on the blue and white, .75 on the yellow', () => {
+    expect(onlyRule(FAMILY).get('--ig-art')).toBe('0.6');
+    expect(onlyRule('.ig-final').get('--ig-art')).toBe('0.75');
+    expect(onlyRule(`:is(${FAMILY}).has-art::after`).get('opacity')).toBe('var(--ig-art)');
+  });
+
+  it('gives the yellow its brown word, hover too, the same in both themes', () => {
+    expect(tokens('light').get('--final-ink')).toBe('#662d16');
+    expect(tokens('dark').get('--final-ink')).toBe('#662d16');
+    expect(onlyRule('.ig-final').get('--ig-ink')).toBe('var(--final-ink)');
+    expect(onlyRule(FAMILY).get('color')).toBe('var(--ig-ink)');
+    expect(onlyRule(`:is(${FAMILY}):hover`).get('color')).toBe('var(--ig-ink)');
+    expect(contrast('#662d16', '#fdea4b')).toBeGreaterThanOrEqual(4.5);
+    for (const stop of ['#6fddff', '#98efff']) {
+      expect(contrast('#2d4664', stop)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('keeps one compact size and one red-word rule for the family', () => {
+    expect(RULES.filter((rule) => rule.selector === `:is(${FAMILY}).is-compact`)).toHaveLength(1);
+    expect(RULES.filter((rule) => rule.selector.includes('.is-danger'))).toHaveLength(1);
+  });
+
+  it('dashes an off button in forced colors', () => {
+    expect(
+      onlyRule(`:is(${FAMILY})[aria-disabled="true"]::before`, [
+        '@media (forced-colors: active)',
+      ]).get('border'),
+    ).toBe('1px dashed graytext');
   });
 });

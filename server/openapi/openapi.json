@@ -4028,12 +4028,16 @@
           "tactic" : {
             "$ref" : "#/components/schemas/TacticContent"
           },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
           "visibility" : {
             "type" : "string",
             "enum" : [ "private", "link", "public" ]
           }
         },
-        "required" : [ "exTags", "hidden", "publicId", "revision", "tactic", "visibility" ]
+        "required" : [ "exTags", "hidden", "publicId", "revision", "tactic", "updatedAt", "visibility" ]
       },
       "TacticError" : {
         "type" : "object",

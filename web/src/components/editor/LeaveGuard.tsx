@@ -3,6 +3,7 @@ import { useBlocker } from 'react-router';
 import { useAccount } from '../../account';
 import { clockText } from '../../tactic/format';
 import { Dialog } from '../Dialog';
+import { useGameButton } from '../GameButton';
 
 /**
  * Leaving with edits not saved (plan step 8, section 4.7): a move by the router to another
@@ -33,6 +34,10 @@ export function LeaveGuard({
   const [logout, setLogout] = useState<((leave: boolean) => void) | null>(null);
   const blocked = blocker.state === 'blocked';
   const asking = blocked || logout !== null;
+  // The two answers are one family (direction.md 5.2 "In-game family as the primary"): the main
+  // one the small blue ig-ok, the other the small white ig-sub, red-worded when it discards edits.
+  const okLook = useGameButton('ok', { small: true });
+  const subLook = useGameButton('sub', { small: true });
 
   useEffect(() => {
     if (!dirty) return;
@@ -85,7 +90,8 @@ export function LeaveGuard({
     <button
       key="stay"
       type="button"
-      className={`${kept ? 'tool-button' : 'primary-button'} dialog-cancel`}
+      className={`${(kept ? subLook : okLook).className} dialog-cancel`}
+      style={(kept ? subLook : okLook).style}
       onClick={() => answer(false)}
     >
       계속 편집
@@ -95,7 +101,8 @@ export function LeaveGuard({
     <button
       key="leave"
       type="button"
-      className={kept ? 'primary-button' : 'tool-button danger'}
+      className={kept ? okLook.className : `${subLook.className} is-danger`}
+      style={(kept ? okLook : subLook).style}
       onClick={() => answer(true)}
     >
       나가기

@@ -9,7 +9,7 @@ import { PlayerHand } from '../PlayerHand';
 import { SkillSymbol } from '../SkillSymbol';
 import { StudentFace, useFace } from '../StudentFace';
 import { StudentName } from '../StudentName';
-import { useEditor } from './EditorContext';
+import { focusPressed, useEditor } from './EditorContext';
 import { cardWords } from './StepsEditor';
 
 /** A skill chip's kind, and the words it is announced with: "EX", "기본 스킬", "사본". */
@@ -73,7 +73,7 @@ export function Palette({ party, card }: { party: number; card: CardStep | null 
     shown: readonly Member[] = members,
     empty = '파티에 학생을 편성하면 나옵니다.',
   ) => (
-    <PaletteGroup label={label}>
+    <PaletteGroup label={label} keys={type === 'ex' && shown.length > 0}>
       {shown.length === 0 ? (
         <p className="hint">{empty}</p>
       ) : (
@@ -83,6 +83,7 @@ export function Palette({ party, card }: { party: number; card: CardStep | null 
               key={`${type}-${member.slot}`}
               member={member}
               type={type}
+              shortcut={type === 'ex' ? SLOTS.indexOf(member.slot) + 1 : undefined}
               offProps={offProps}
               onPut={() =>
                 put(
@@ -167,6 +168,8 @@ export function Palette({ party, card }: { party: number; card: CardStep | null 
       aria-labelledby={headingId}
       // Locked, nothing inside takes the focus: the keyboard's way to scroll it (14 item 79).
       tabIndex={locked ? 0 : undefined}
+      // A pressed chip keeps the focus, so the keys 1–6 work after it in every browser (29.8).
+      onClickCapture={focusPressed}
     >
       <h2 id={headingId}>블록 추가</h2>
       {/* Locked inside the scroller, so the palette still scrolls (spec 14 item 79). */}
@@ -234,13 +237,29 @@ export function Palette({ party, card }: { party: number; card: CardStep | null 
   );
 }
 
-function PaletteGroup({ label, children }: { label: string; children: React.ReactNode }) {
+function PaletteGroup({
+  label,
+  keys = false,
+  children,
+}: {
+  label: string;
+  /** The EX group: the digit keys put its chips in (direction.md 29.8). */
+  keys?: boolean;
+  children: React.ReactNode;
+}) {
   const id = useId();
   return (
     // biome-ignore lint/a11y/useSemanticElements: a group of buttons, not a form's fieldset
     <div className="palette-group" role="group" aria-labelledby={id}>
       <p id={id} className="small-label">
         {label}
+        {/* The chips say their keys (aria-keyshortcuts): the group keeps its name. */}
+        {keys && (
+          <span className="pal-key-hint" aria-hidden="true">
+            {' '}
+            숫자 키 1–6
+          </span>
+        )}
       </p>
       <div className="palette-chips">{children}</div>
     </div>
@@ -283,34 +302,45 @@ function GimmickButton({
 
 /**
  * A skill's chip (direction.md 5.8 "Palette buttons"): one frame for every kind, the student's 32px
- * face with the block's own corner mark (none for an EX, the turning arrow for a basic skill, the
- * two sheets for a copy), then the name on one line. Its name is the student's, under the group's
+ * face with the block's own corner mark (none for an EX, the turning arrow for a basic skill, 리오's
+ * face for a copy), then the name on one line. Its name is the student's, under the group's
  * label ("EX 스킬").
  */
 function StudentChipButton({
   member,
   type,
+  shortcut,
   offProps,
   onPut,
 }: {
   member: Member;
   type: SkillKind;
+  /** The digit key that puts this chip's block in: the member's slot, 1–6 (direction.md 29.8). */
+  shortcut?: number;
   offProps: Record<string, unknown>;
   onPut: () => void;
 }) {
   const { names } = useEditor();
   const student = names.student(member.studentId);
   const face = useFace(student.imageUrl);
+  // A copy's mark is the copier's face (direction.md 29.5), 18px here.
+  const copier = type === 'copy' ? names.student(COPIER_STUDENT_ID).imageUrl : null;
   return (
-    <button type="button" className={`pal pal-skill pal-${type}`} {...offProps} onClick={onPut}>
+    <button
+      type="button"
+      className={`pal pal-skill pal-${type}`}
+      aria-keyshortcuts={shortcut === undefined ? undefined : String(shortcut)}
+      {...offProps}
+      onClick={onPut}
+    >
       {face.src !== null && (
         <span className="pal-tile">
           <StudentFace face={face} size={32} className="pal-face" formNo={student.formNo} />
-          <SkillSymbol kind={type} />
+          <SkillSymbol kind={type} copierImageUrl={copier} />
         </span>
       )}
       <StudentName name={student.name} role={student.role} formNo={student.formNo} />
-      {face.src === null && <SkillSymbol kind={type} />}
+      {face.src === null && <SkillSymbol kind={type} copierImageUrl={copier} />}
       {member.assist && (
         <>
           <span className="visually-hidden">, 조력자</span>
@@ -318,6 +348,12 @@ function StudentChipButton({
             조력
           </span>
         </>
+      )}
+      {shortcut !== undefined && (
+        // biome-ignore lint/a11y/noAriaHiddenOnFocusable: a kbd is not focusable; the chip says its key in aria-keyshortcuts
+        <kbd className="pal-key" aria-hidden="true">
+          {shortcut}
+        </kbd>
       )}
     </button>
   );

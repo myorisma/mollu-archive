@@ -91,6 +91,59 @@ test('with no card pictures a formation card draws its CSS star, text digit, let
   await expect(assist).toBeVisible();
 });
 
+test('on a phone the card star stays 20px high, its digit half of it, clear of the tab and badge', async ({
+  page,
+}) => {
+  // direction.md 29.3: the run has no card pictures, so the api's card slots are given the run's
+  // striker picture (any picture that loads draws the sprites).
+  await page.setViewportSize({ width: 390, height: 844 });
+  const picture = `/images/${uiIconKey('class', 'striker')}`;
+  await page.route('**/api/v1/icons', async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    body.spec = { star: picture, weaponStar: picture };
+    body.card = { ...body.card, roleTab: picture, assist: picture, digits: picture };
+    await route.fulfill({ response, json: body });
+  });
+  await page.goto(readPath(READ_EXAMPLE_ID));
+  const panel = page.getByRole('tabpanel');
+  // The example's starred card and its assist card are two cards: each box is taken from its own
+  // card's corner, so the three can be laid on one card.
+  const starred = panel
+    .locator('.fcard')
+    .filter({ has: page.locator('.fcard-stars') })
+    .first();
+  const assisted = panel
+    .locator('.fcard')
+    .filter({ has: page.locator('.fcard-assist') })
+    .first();
+  await expect(starred.locator('.fcard-digit-img')).toBeVisible();
+  await expect(assisted.locator('.fcard-assist')).toBeVisible();
+
+  type Box = { x: number; y: number; width: number; height: number };
+  const box = async (card: typeof starred, selector: string): Promise<Box> => {
+    const corner = await card.locator('.fcard-card').boundingBox();
+    const found = await card.locator(selector).first().boundingBox();
+    if (corner === null || found === null) throw new Error(`${selector} is not drawn`);
+    return { ...found, x: found.x - corner.x, y: found.y - corner.y };
+  };
+  const star = await box(starred, '.fcard-star.is-sprite');
+  expect(star.height).toBeGreaterThanOrEqual(19.9);
+  expect(star.width).toBeGreaterThanOrEqual(21);
+  const digit = await box(starred, '.fcard-digit-img');
+  expect(digit.height).toBeCloseTo(star.height / 2, 0);
+  // The digit's centre: 52% from the star's top (the star is upright).
+  expect(digit.y + digit.height / 2 - star.y).toBeCloseTo(star.height * 0.52, 0);
+
+  const apart = (a: Box, b: Box) =>
+    a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
+  const role = await box(starred, '.fcard-role');
+  const assist = await box(assisted, '.fcard-assist');
+  expect(apart(star, role)).toBe(true);
+  expect(apart(star, assist)).toBe(true);
+  expect(apart(role, assist)).toBe(true);
+});
+
 test('a picture whose file is gone gives way to the name', async ({ page }) => {
   // The api still names the striker lettering (a key left in ui_icons), but its file answers 404,
   // as when the store lost it.

@@ -277,8 +277,7 @@ test('"앞으로" and "뒤로" carry a block across cards', async ({ page, conte
   await open(page, context);
   await chooseFirstCard(page);
   await blockButton(page, 'c').click();
-  const tools = page.getByRole('group', { name: '선택한 블록 도구' });
-  const later = tools.getByRole('button', { name: '뒤로' });
+  const later = page.getByRole('button', { name: '뒤로', exact: true });
   await expect(later).toHaveAccessibleDescription('다음 카드(즉시)의 처음으로 갑니다.');
 
   await later.click();

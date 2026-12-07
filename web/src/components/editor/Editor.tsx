@@ -28,7 +28,15 @@ import {
   locks,
   openingState,
 } from '../../tactic/editor/draftReader';
-import { addParty, removeParty, sameContent, setCover } from '../../tactic/editor/edit';
+import {
+  addBlock,
+  addParty,
+  newId,
+  removeParty,
+  SLOTS,
+  sameContent,
+  setCover,
+} from '../../tactic/editor/edit';
 import {
   type FieldError,
   fieldParty,
@@ -37,6 +45,7 @@ import {
   serverErrors,
   stillRefused,
 } from '../../tactic/editor/fieldErrors';
+import { describeEdit, EditHistory, type EditPlace } from '../../tactic/editor/history';
 import { fitPartyKeys, removePartyKey } from '../../tactic/editor/partyKeys';
 import {
   PREVIEW_WINDOW,
@@ -51,20 +60,30 @@ import { TACTIC_LIMITS } from '../../tactic/limits';
 import { TacticNames } from '../../tactic/names';
 import { objectOf } from '../../tactic/particles';
 import { ConfirmDialog } from '../Dialog';
+import { useGameButton } from '../GameButton';
 import { useIcons } from '../GameIcons';
 import { ShareIcon } from '../icons';
 import { PopupButton } from '../PopupButton';
 import { ShareDialog } from '../ShareDialog';
 import { PartyTabs, partyPanelId, partyTabId } from '../tactic/PartyTabs';
+import { blockWords } from './BlockTools';
 import { BossLine } from './BossLine';
 import { CoverPanel } from './CoverPanel';
-import { type EditorApi, EditorContext, errorsAt, FieldErrors } from './EditorContext';
+import {
+  type EditorApi,
+  EditorContext,
+  errorsAt,
+  FieldErrors,
+  type StatusTone,
+  type StepsStatus,
+} from './EditorContext';
 import { cellFocus } from './GrowthTable';
 import { LeaveGuard } from './LeaveGuard';
 import { Palette } from './Palette';
 import { PartySetup } from './PartySetup';
+import { revealStep } from './revealStep';
 import { SaveState } from './SaveState';
-import { StepsEditor } from './StepsEditor';
+import { cardWords, StepsEditor } from './StepsEditor';
 import { usePreviewSender } from './usePreviewSender';
 
 /** What the editor needs from the server before it opens (plan step 8, sections 4.8 and 4.9). */
@@ -87,8 +106,8 @@ export function untitledHint(bossName: string | undefined): string {
     : `비우면 '${bossName} 택틱'으로 저장됩니다.`;
 }
 
-/** Why the editor is gone: the tactic was deleted here, or the server says it is not ours or gone. */
-export type EditorGone = 'deleted' | 'notAuthor' | 'notFound';
+/** Why the editor is gone: the server says the tactic is not ours or gone. */
+export type EditorGone = 'notAuthor' | 'notFound';
 
 type SaveResult =
   | { kind: 'saved' }
@@ -97,7 +116,7 @@ type SaveResult =
   /** "버리기" met someone else's write while the offer was open: the tactic was read again. */
   | { kind: 'reread' }
   | { kind: 'rejected'; errors: FieldError[]; sent: TacticContent }
-  | { kind: 'conflict'; reloadError?: string; deleting?: boolean }
+  | { kind: 'conflict'; reloadError?: string }
   | { kind: 'failed' }
   | null;
 
@@ -116,6 +135,9 @@ function gimmickName(gimmick: Gimmick) {
 /** The data-focus key of the draft notice (direction.md 5.8 "Draft notice"). */
 const DRAFT_NOTICE = 'draft-notice';
 
+/** The hint of an off 저장 when nothing is unsaved (direction.md 29.1). */
+export const NOTHING_TO_SAVE = '저장할 편집 내용이 없습니다.';
+
 /** The data-focus key of the conflict panel's "다시 불러오기". */
 const CONFLICT_RELOAD = 'conflict-reload';
 
@@ -128,6 +150,22 @@ const FAILED_PANEL = 'failed-panel';
 /** The key that focusLater gives for "the first error shown": the problems link's target. */
 const FIRST_ERROR = '@first-error';
 
+/** How long a block put in by a digit key shows its ring (direction.md 29.8). */
+const FLASH_MS = 1200;
+
+/**
+ * A field the keys leave alone (direction.md 29.8): there the browser's own undo stays and a digit
+ * is typed. Buttons, checkboxes and the like are not text fields.
+ */
+export function isTextField(target: EventTarget | null): target is HTMLElement {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable || target instanceof HTMLTextAreaElement) return true;
+  if (!(target instanceof HTMLInputElement)) return false;
+  return !['button', 'checkbox', 'radio', 'submit', 'reset', 'range', 'color', 'file'].includes(
+    target.type,
+  );
+}
+
 /** The first error shown that is not a growth table cell's: those are gone to at their cell. */
 function firstShownError(selector: string): HTMLElement | undefined {
   const all = [...document.querySelectorAll<HTMLElement>(selector)];
@@ -136,11 +174,12 @@ function firstShownError(selector: string): HTMLElement | undefined {
 
 /**
  * The tactic editor (plan step 8, section 4; direction.md 5.8): the bar with the title and the save,
- * the boss line, the cover, the palette beside the party's setup and cards, and the deletion at the
- * bottom. It holds the saved content and the edited one; "바뀜" is the two compared as trees. The
- * writes go through the automatic draft (plan step 9, 4.3), one at a time, and the save's answer
- * shows as plan step 8, 4.5 says. It always opens the saved content; a draft that differs is
- * offered above it, and until the author answers the editor is locked (spec 6.1, 14 item 79).
+ * the boss line, the cover, and the palette beside the party's setup and cards (the delete is at the
+ * read screen's end, direction.md 29.7). It holds the saved content and the edited one; "바뀜" is
+ * the two compared as trees. The writes go through the automatic draft (plan step 9, 4.3), one at a
+ * time, and the save's answer shows as plan step 8, 4.5 says. It always opens the saved content; a
+ * draft that differs is offered above it, and until the author answers the editor is locked (spec
+ * 6.1, 14 item 79).
  */
 export function Editor({
   data,
@@ -179,7 +218,8 @@ export function Editor({
   const [discardError, setDiscardError] = useState(false);
   /** The read after another writer's write failed: the notice offers only "다시 불러오기". */
   const [rereadError, setRereadError] = useState<string | null>(null);
-  const [savedAt, setSavedAt] = useState<string | null>(null);
+  /** When the saved content was saved: the bar shows it while nothing is unsaved (5.8). */
+  const [savedAt, setSavedAt] = useState<string | null>(data.tactic.updatedAt);
   const [generation, setGeneration] = useState(0);
   const [party, setParty] = useState(0);
   const [chosen, setChosen] = useState<ReadonlyMap<number, string>>(() => new Map());
@@ -189,20 +229,12 @@ export function Editor({
   const [announcement, setAnnouncement] = useState('');
   const [focusKey, setFocusKey] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<
-    | { kind: 'reload' }
-    | { kind: 'discard' }
-    | { kind: 'removeParty'; index: number }
-    | { kind: 'delete' }
-    | null
+    { kind: 'reload' } | { kind: 'discard' } | { kind: 'removeParty'; index: number } | null
   >(null);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
   /** Who may read the tactic, which the share window changes (plan step 11, section 3.4). */
   const [visibility, setVisibility] = useState<Visibility>(data.tactic.visibility);
   const [sharing, setSharing] = useState(false);
   const shareButton = useRef<HTMLButtonElement>(null);
-  /** The delete was not sent because another write was in the way: said in its window. */
-  const [deleteOverlap, setDeleteOverlap] = useState(false);
-  const deleting = useRef(false);
 
   // The automatic draft. Its callbacks change the screen and never move the focus: they may come
   // while the person types.
@@ -213,10 +245,11 @@ export function Editor({
       response: data.tactic,
       content: opening.edited,
       held: locks(opening.notice),
-      onSynced: (content) => {
+      onSynced: (content, at) => {
         // A discard shows what it found itself.
         if (discarding.current) return;
         setSaved(content);
+        setSavedAt(at);
         setNotice(null);
       },
       // While locked only a discard writes: it reads the tactic again instead of the panel.
@@ -235,7 +268,7 @@ export function Editor({
   }, [autosave]);
   useEffect(() => autosave.changed(edited), [autosave, edited]);
   const saving = busy || draft.saving;
-  /** The notice's buttons wait while a save, a discard or a delete is on its way. */
+  /** The notice's buttons wait while a save or a discard is on its way. */
   const noticeBusy = saving || draft.discarding;
   // The share goes after a write on its way, a save above all, so that what was just saved is
   // what goes public (plan step 11, 3.4). It changes no revision and so is not in the queue.
@@ -370,6 +403,11 @@ export function Editor({
   }, [focusKey]);
 
   const dirty = !sameContent(saved, edited);
+  // Nothing to save (direction.md 29.1), unless the draft line asks for 저장 to check the server
+  // again ("저장을 누르면 다시 확인합니다"): then 저장 stays on even with the saved content.
+  const clean = !dirty && draft.draft.kind !== 'unmatched';
+  const saveHintId = useId();
+  const saveLook = useGameButton('final', { small: true, className: 'editor-save' });
   const hasUniqueItem = useMemo(() => {
     const items = new Map(data.students.map((student) => [student.id, student.hasUniqueItem]));
     return (studentId: number) => items.get(studentId) ?? true;
@@ -396,21 +434,87 @@ export function Editor({
     return [...live, ...refused.filter((each) => value(each) !== null && !said.has(value(each)))];
   }, [live, errors]);
 
-  const edit = useCallback((change: (content: TacticContent) => TacticContent) => {
-    if (lockedRef.current) return;
-    setEdited(change);
-    setSavedAt(null);
-    setResult((now) =>
-      now?.kind === 'saved' || now?.kind === 'discarded' || now?.kind === 'reread' ? null : now,
-    );
-  }, []);
-  // A drop's move is applied here, and the draft hears of it before it may send again: the
-  // content from before the drag is never sent at the drop.
+  // The content as the last edit left it, ahead of the render: each edit applies to it, so edits in
+  // one event follow each other and the history sees what each one changed.
   const latestEdited = useRef(edited);
   latestEdited.current = edited;
-  const startDrag = useCallback(() => autosave.setDragging(true), [autosave]);
+  /** The edited content replaced, outside the history (a reload, a draft, a save's title). */
+  const replaceEdited = useCallback((next: TacticContent) => {
+    latestEdited.current = next;
+    setEdited(next);
+  }, []);
+
+  // The undo history (direction.md 29.8): cleared when the content is replaced, kept on a save.
+  const [history] = useState(() => new EditHistory());
+  const [, setHistoryShown] = useState(0);
+  const historyChanged = useCallback(() => setHistoryShown((now) => now + 1), []);
+  useEffect(() => {
+    void generation;
+    history.clear();
+    historyChanged();
+  }, [generation, history, historyChanged]);
+  /** Counts the visits to text fields: typing in one visit is one entry. */
+  const typingVisit = useRef(0);
+  useEffect(() => {
+    const visited = (event: FocusEvent) => {
+      if (isTextField(event.target)) typingVisit.current += 1;
+    };
+    document.addEventListener('focusin', visited);
+    return () => document.removeEventListener('focusin', visited);
+  }, []);
+  const namesRef = useRef(names);
+  namesRef.current = names;
+  /** The steps header's status line (direction.md 29.8). */
+  const [status, setStatus] = useState<StepsStatus | null>(null);
+  const showStatus = useCallback(
+    (text: string, tone: StatusTone = 'plain') => setStatus({ text, tone }),
+    [],
+  );
+
+  const edit = useCallback(
+    (
+      change: (content: TacticContent) => TacticContent,
+      entry?: { label?: string; place?: EditPlace },
+    ) => {
+      if (lockedRef.current) return;
+      const before = latestEdited.current;
+      const after = change(before);
+      if (after === before) return;
+      latestEdited.current = after;
+      setEdited(after);
+      setStatus(null);
+      setResult((now) =>
+        now?.kind === 'saved' || now?.kind === 'discarded' || now?.kind === 'reread' ? null : now,
+      );
+      const named = namesRef.current;
+      const found = describeEdit(before, after, {
+        block: (block) => blockWords(block, named),
+        student: (id) => named.student(id).label,
+      });
+      const active = document.activeElement;
+      history.record(before, after, {
+        label: entry?.label ?? found.label,
+        party: entry?.place ? entry.place.party : found.party,
+        stepId: entry?.place ? entry.place.stepId : found.stepId,
+        typing: isTextField(active)
+          ? { visit: typingVisit.current, untilBlur: active.closest('.growth-table') !== null }
+          : null,
+        at: Date.now(),
+      });
+      historyChanged();
+    },
+    [history, historyChanged],
+  );
+  // A drop's move is applied here, and the draft hears of it before it may send again: the
+  // content from before the drag is never sent at the drop.
+  const dragging = useRef(false);
+  const startDrag = useCallback(() => {
+    dragging.current = true;
+    autosave.setDragging(true);
+  }, [autosave]);
   const finishDrag = useCallback(
     (change: ((content: TacticContent) => TacticContent) | null) => {
+      dragging.current = false;
       if (change && !lockedRef.current) {
         const next = change(latestEdited.current);
         edit(() => next);
@@ -472,6 +576,14 @@ export function Editor({
     specFolded,
     setSpecFolded,
     locked,
+    showStatus,
+    status,
+    history: {
+      canUndo: history.canUndo,
+      canRedo: history.canRedo,
+      undo: () => travel('undo'),
+      redo: () => travel('redo'),
+    },
   };
 
   const parties = edited.document.parties;
@@ -481,7 +593,124 @@ export function Editor({
     parties[shownParty]?.steps.find((step) => step.id === chosenStep && step.kind === 'card') ??
     null;
 
+  /**
+   * 실행 취소 or 다시 실행 (direction.md 29.8): the content before or after the entry, then the
+   * party it touched, its step picked and in sight, and the status line saying what was undone.
+   */
+  function travel(way: 'undo' | 'redo') {
+    if (lockedRef.current) return;
+    const entry = way === 'undo' ? history.undo() : history.redo();
+    if (!entry) return;
+    const content = way === 'undo' ? entry.before : entry.after;
+    latestEdited.current = content;
+    setEdited(content);
+    setResult((now) =>
+      now?.kind === 'saved' || now?.kind === 'discarded' || now?.kind === 'reread' ? null : now,
+    );
+    historyChanged();
+    const list = content.document.parties;
+    if (entry.party !== null && list.length > 0) {
+      const at = Math.min(entry.party, list.length - 1);
+      setParty(at);
+      setChosenBlock(null);
+      const step = list[at].steps.find((each) => each.id === entry.stepId);
+      if (step) {
+        setChosen((now) => new Map(now).set(at, step.id));
+        setReveal({ stepId: step.id });
+      }
+    }
+    const text = `${way === 'undo' ? '실행 취소' : '다시 실행'}: ${entry.label}`;
+    setStatus({ text, tone: 'done' });
+    announce(text);
+  }
+
+  /**
+   * A digit key 1–6 (direction.md 29.8): the plain EX of the student in that 편성 slot (1–4 the
+   * strikers, 5–6 the specials; an empty slot does not shift the keys) at the end of the chosen
+   * card, as its palette chip puts it.
+   */
+  function putEx(digit: number) {
+    const slot = SLOTS[digit - 1];
+    if (slot === undefined) return;
+    if (chosenCard?.kind !== 'card') {
+      showStatus('카드를 먼저 고르세요.', 'error');
+      return;
+    }
+    const member = parties[shownParty]?.members.find((each) => each.slot === slot);
+    if (!member) {
+      const kind = slot.startsWith('striker') ? '스트라이커' : '스페셜';
+      showStatus(`${kind} ${slot.at(-1)}번 자리가 비어 있습니다.`, 'error');
+      return;
+    }
+    if (chosenCard.blocks.length >= TACTIC_LIMITS.BLOCKS_PER_CARD) {
+      showStatus(`한 카드의 블록은 ${TACTIC_LIMITS.BLOCKS_PER_CARD}개까지입니다.`, 'error');
+      return;
+    }
+    const id = newId();
+    const words = `EX ${names.student(member.studentId).label}`;
+    edit((now) =>
+      addBlock(now, shownParty, chosenCard.id, { type: 'ex', studentId: member.studentId }, id),
+    );
+    announce(`${words} 블록을 추가했습니다.`);
+    showStatus(`${objectOf(words)} ${cardWords(chosenCard)} 끝에 추가했습니다.`, 'done');
+    setReveal({ stepId: chosenCard.id, blockId: id });
+  }
+
+  // The keys of the editor (direction.md 29.8): Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y anywhere in it but
+  // a text field, whose own undo stays; the digits only in the steps box and the palette (WCAG
+  // 2.1.4). Never while composing, while locked or while something is carried.
+  const root = useRef<HTMLDivElement>(null);
+  const keys = useRef<(event: KeyboardEvent) => void>(() => {});
+  keys.current = (event) => {
+    if (event.defaultPrevented || event.isComposing || event.key === 'Process') return;
+    if (lockedRef.current || dragging.current) return;
+    const target = event.target instanceof Element ? event.target : null;
+    const inEditor = target === document.body || (target && root.current?.contains(target));
+    if (!target || !inEditor || target.closest('dialog') || isTextField(target)) return;
+    const key = event.key.toLowerCase();
+    if ((event.ctrlKey || event.metaKey) && !event.altKey) {
+      const undo = key === 'z' && !event.shiftKey;
+      const redo = (key === 'z' && event.shiftKey) || (key === 'y' && !event.shiftKey);
+      if (!undo && !redo) return;
+      event.preventDefault();
+      travel(undo ? 'undo' : 'redo');
+      return;
+    }
+    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    if (!/^[1-6]$/.test(event.key) || !target.closest('.steps-box, .palette')) return;
+    // A select takes a digit to find an option.
+    if (target instanceof HTMLSelectElement) return;
+    event.preventDefault();
+    putEx(Number(event.key));
+  };
+  useEffect(() => {
+    const listener = (event: KeyboardEvent) => keys.current(event);
+    document.addEventListener('keydown', listener);
+    return () => document.removeEventListener('keydown', listener);
+  }, []);
+
+  // A step to bring into sight after the render that drew it, and a block put in by a key, which
+  // flashes the focus ring for a moment (direction.md 29.8).
+  const [reveal, setReveal] = useState<{ stepId: string; blockId?: string } | null>(null);
+  useEffect(() => {
+    if (reveal === null) return;
+    setReveal(null);
+    const step = document.querySelector<HTMLElement>(`[data-focus="step-${reveal.stepId}"]`);
+    if (reveal.blockId === undefined) {
+      if (step) revealStep(step.closest('li') ?? step);
+      return;
+    }
+    const block = document
+      .querySelector<HTMLElement>(`[data-focus="block-${reveal.blockId}"]`)
+      ?.closest<HTMLElement>('li');
+    if (!block) return;
+    block.setAttribute('data-flash', '');
+    block.scrollIntoView?.({ block: 'nearest' });
+    window.setTimeout(() => block.removeAttribute('data-flash'), FLASH_MS);
+  }, [reveal]);
+
   function choose(index: number, stepId: string | null) {
+    setStatus(null);
     setChosen((now) => {
       const next = new Map(now);
       if (stepId === null) next.delete(index);
@@ -495,7 +724,8 @@ export function Editor({
       pressWhileLocked();
       return;
     }
-    if (saving || draft.discarding) return;
+    // Nothing to save: 저장 is off and a press does nothing (direction.md 29.1).
+    if (saving || draft.discarding || clean) return;
     autosave.changed(edited);
     setResult(null);
     const outcome = await autosave.save();
@@ -511,9 +741,8 @@ export function Editor({
         // An emptied title came back as "{boss name} 택틱" (spec 8): the field shows it, unless the
         // person has typed in it while the save was on its way.
         if (stored.title !== sent.title) {
-          setEdited((now) =>
-            now.title === sent.title ? setCover(now, 'title', stored.title) : now,
-          );
+          const now = latestEdited.current;
+          if (now.title === sent.title) replaceEdited(setCover(now, 'title', stored.title));
         }
         setSavedAt(outcome.updatedAt);
         setNotice(null);
@@ -564,9 +793,9 @@ export function Editor({
     if (next.notice?.kind === 'continuing') autosave.continueWith(next.edited);
     setVisibility(fresh.visibility);
     setSaved(next.saved);
-    setEdited(next.edited);
+    replaceEdited(next.edited);
     setNotice(next.notice);
-    setSavedAt(null);
+    setSavedAt(fresh.updatedAt);
     setHint(false);
     setDiscardError(false);
     setRereadError(null);
@@ -598,12 +827,7 @@ export function Editor({
       if (lockedRef.current) {
         setRereadError(reloadError);
         focusLater(DRAFT_NOTICE);
-      } else
-        setResult((now) => ({
-          kind: 'conflict',
-          deleting: now?.kind === 'conflict' ? now.deleting : undefined,
-          reloadError,
-        }));
+      } else setResult({ kind: 'conflict', reloadError });
     }
   }
 
@@ -638,7 +862,7 @@ export function Editor({
   function continueDraft() {
     if (notice?.kind !== 'offer' || noticeBusy) return;
     autosave.continueWith(notice.draft);
-    setEdited(notice.draft);
+    replaceEdited(notice.draft);
     setNotice({ kind: 'continuing', savedAt: notice.savedAt, draft: notice.draft, direct: false });
     setGeneration((now) => now + 1);
     setHint(false);
@@ -652,7 +876,7 @@ export function Editor({
   function showSaved() {
     if (notice?.kind !== 'continuing' || noticeBusy) return;
     autosave.hold();
-    setEdited(saved);
+    replaceEdited(saved);
     setNotice({ kind: 'offer', savedAt: notice.savedAt, draft: notice.draft });
     setGeneration((now) => now + 1);
     setDiscardError(false);
@@ -675,9 +899,9 @@ export function Editor({
       switch (outcome.kind) {
         case 'discarded':
           setSaved(outcome.saved);
-          setEdited(outcome.saved);
+          replaceEdited(outcome.saved);
           setNotice(null);
-          setSavedAt(null);
+          setSavedAt(outcome.savedAt);
           startOver();
           setResult({ kind: 'discarded', earlierSave: outcome.earlierSave });
           focusLater('save');
@@ -709,39 +933,6 @@ export function Editor({
     focusedOnOpen.current = true;
     if (lockedRef.current) noticeRef.current?.focus();
   }, []);
-
-  function closeDelete() {
-    setConfirming(null);
-    setDeleteOverlap(false);
-  }
-
-  async function deleteTactic() {
-    if (deleting.current) return;
-    deleting.current = true;
-    setDeleteError(null);
-    setDeleteOverlap(false);
-    try {
-      const outcome = await autosave.remove();
-      if (outcome === 'deleted') onGone('deleted');
-      else if (outcome === 'overlap') setDeleteOverlap(true);
-      else {
-        // After someone else's write the delete is refused without being sent. Show the conflict
-        // panel again: deleting before seeing the other write is what the panel guards against.
-        closeDelete();
-        setResult({ kind: 'conflict', deleting: true });
-        // The panel is under the bar, far above the delete button: without the move nothing
-        // seems to happen where the button was pressed (plan step 8, 4.5).
-        focusLater(CONFLICT_RELOAD);
-      }
-    } catch (error: unknown) {
-      closeDelete();
-      if (hasCode(error, 'unauthenticated')) setSessionEnded();
-      else if (error instanceof ApiError && error.status === 404) onGone('notFound');
-      else setDeleteError(errorMessage(error, '택틱을 삭제하지 못했습니다.'));
-    } finally {
-      deleting.current = false;
-    }
-  }
 
   function addNewParty() {
     if (parties.length >= TACTIC_LIMITS.PARTIES) return;
@@ -782,7 +973,7 @@ export function Editor({
 
   return (
     <EditorContext value={api}>
-      <div className="editor">
+      <div className="editor" ref={root}>
         <title>{`${edited.title.trim() || '(제목 없음)'} 편집 · 몰루 아카이브`}</title>
         <h1 className="visually-hidden">택틱 편집</h1>
         <p className="pc-notice">편집기는 PC 화면에 맞춰 만들었습니다.</p>
@@ -820,26 +1011,35 @@ export function Editor({
             onProblems={goToProblems}
           />
           <div className="editor-actions">
+            {/* One joined plate behind two buttons (direction.md 5.8 "Edit bar buttons"). */}
+            <div className="edit-pair">
+              <button
+                type="button"
+                ref={shareButton}
+                className="popup-button"
+                aria-haspopup="dialog"
+                onClick={() => setSharing(true)}
+              >
+                <ShareIcon />
+                공유 설정
+              </button>
+              <PopupButton word="미리보기" onClick={openPreview} />
+            </div>
             <button
               type="button"
-              ref={shareButton}
-              className="tool-button"
-              aria-haspopup="dialog"
-              onClick={() => setSharing(true)}
-            >
-              <ShareIcon />
-              공유
-            </button>
-            <PopupButton word="미리보기" onClick={openPreview} />
-            <button
-              type="button"
-              className="primary-button"
+              {...saveLook}
               data-focus="save"
-              aria-disabled={saving || locked || draft.discarding || undefined}
+              aria-disabled={saving || locked || draft.discarding || clean || undefined}
+              aria-describedby={clean && !locked ? saveHintId : undefined}
               onClick={save}
             >
               저장
             </button>
+            {clean && !locked && (
+              <span id={saveHintId} className="visually-hidden">
+                {NOTHING_TO_SAVE}
+              </span>
+            )}
           </div>
           {/* In the bar, which stays in sight where the button was pressed. */}
           {popupBlocked && (
@@ -864,7 +1064,6 @@ export function Editor({
           <DraftNoticePanel
             panelRef={noticeRef}
             notice={notice}
-            emptySaved={formationEmpty(saved)}
             untouched={notice.kind === 'continuing' && edited === notice.draft}
             busy={noticeBusy}
             hint={hint}
@@ -890,26 +1089,31 @@ export function Editor({
                   const target = event.target as Element;
                   const live =
                     target.closest('[inert]') === null &&
-                    target.closest('button, a[href], input, select, textarea, [role="tab"]');
+                    target.closest(
+                      'button, a[href], input, select, textarea, summary, [role="tab"]',
+                    );
                   if (!live) pressWhileLocked();
                 }
               : undefined
           }
         >
+          {locked && <LockChip onGo={pressWhileLocked} />}
           <div className="lock-part" inert={locked || undefined}>
             <BossLine
               bosses={data.bosses}
               seasons={data.seasons}
               onSeasonCleared={() => setSeasonCleared(true)}
             />
-            <CoverPanel
-              key={`cover-${generation}`}
-              seasons={data.seasons}
-              bosses={data.bosses}
-              seasonCleared={seasonCleared}
-              onSeasonCleared={setSeasonCleared}
-            />
           </div>
+          {/* Its summary stays live, so the saved description and video can be read; only the
+              fields inside are inert (direction.md 5.8 "Locked editor"). */}
+          <CoverPanel
+            key={`cover-${generation}`}
+            seasons={data.seasons}
+            bosses={data.bosses}
+            seasonCleared={seasonCleared}
+            onSeasonCleared={setSeasonCleared}
+          />
           <div className="editor-grid">
             <Palette party={shownParty} card={chosenCard?.kind === 'card' ? chosenCard : null} />
             <section className="party-area" aria-labelledby="editor-parties">
@@ -923,6 +1127,7 @@ export function Editor({
                     selected={shownParty}
                     onSelect={(index) => {
                       setParty(index);
+                      setStatus(null);
                       setChosenBlock(null);
                     }}
                   />
@@ -977,29 +1182,6 @@ export function Editor({
             </section>
           </div>
         </div>
-        <section className="editor-danger" aria-labelledby="editor-delete">
-          <h2 id="editor-delete">택틱 삭제</h2>
-          <p className="hint">
-            삭제하면 내 택틱에서 사라지고 링크로도 볼 수 없습니다. 되돌릴 수 없습니다.
-          </p>
-          <p>
-            <button
-              type="button"
-              className="tool-button danger"
-              aria-disabled={busy || undefined}
-              onClick={() => {
-                if (!busy) setConfirming({ kind: 'delete' });
-              }}
-            >
-              <span aria-hidden="true">×</span> 이 택틱 삭제
-            </button>
-            {deleteError && (
-              <span role="alert" className="inline-error">
-                {deleteError}
-              </span>
-            )}
-          </p>
-        </section>
         <p className="visually-hidden" aria-live="polite">
           {announcement}
         </p>
@@ -1048,25 +1230,6 @@ export function Editor({
             </p>
           </ConfirmDialog>
         )}
-        {confirming?.kind === 'delete' && (
-          <ConfirmDialog
-            title="택틱 삭제"
-            confirm="삭제"
-            danger
-            onConfirm={deleteTactic}
-            onCancel={closeDelete}
-          >
-            <p>
-              이 택틱을 삭제합니다. 내 택틱에서 사라지고 링크로도 볼 수 없습니다. 되돌릴 수
-              없습니다.
-            </p>
-            {deleteOverlap && (
-              <p role="alert" className="hint error">
-                다른 저장과 겹쳐 삭제하지 못했습니다. 다시 눌러 주세요.
-              </p>
-            )}
-          </ConfirmDialog>
-        )}
         {sharing && (
           <ShareDialog
             publicId={publicId}
@@ -1083,6 +1246,24 @@ export function Editor({
         <LeaveGuard dirty={dirty} keptAt={draftAt} onAsk={() => autosave.flush()} />
       </div>
     </EditorContext>
+  );
+}
+
+/**
+ * The chip on the locked frame's top edge (direction.md 5.8 "Locked editor", variant E): it says
+ * the frame holds the saved content and stays under the bar while the page scrolls. Its button is
+ * outside the inert content and does what a press on the lock does.
+ */
+export function LockChip({ onGo }: { onGo: () => void }) {
+  return (
+    <div className="lock-tag">
+      <p className="lock-chip">
+        저장된 내용 <span className="lock-chip-sub">· 읽기 전용 ·</span>{' '}
+        <button type="button" className="lock-chip-go" onClick={onGo}>
+          선택하러 가기
+        </button>
+      </p>
+    </div>
   );
 }
 
@@ -1161,9 +1342,8 @@ function SaveResultView({
         <div role="alert" className="error editor-panel conflict-panel">
           <p className="panel-title">다른 곳에서 먼저 저장했습니다.</p>
           <p>
-            {result.deleting
-              ? '다른 탭이나 기기에서 이 택틱을 먼저 저장해서 삭제하지 않았습니다. 다른 곳의 내용을 다시 불러온 뒤 삭제할 수 있습니다. 내 편집 내용을 남겨 두고 옮겨 적을 수도 있습니다.'
-              : '다른 탭이나 기기에서 이 택틱을 먼저 저장했습니다. 덮어쓰지 않았습니다. 다른 곳의 내용을 불러오거나, 내 편집 내용을 남겨 두고 옮겨 적을 수 있습니다.'}
+            다른 탭이나 기기에서 이 택틱을 먼저 저장했습니다. 덮어쓰지 않았습니다. 다른 곳의 내용을
+            불러오거나, 내 편집 내용을 남겨 두고 옮겨 적을 수 있습니다.
           </p>
           {result.reloadError && <p className="field-error">{result.reloadError}</p>}
           <p className="panel-actions">
@@ -1201,10 +1381,7 @@ function SaveResultView({
 }
 
 /** The notice's sentences: the first labels the notice (direction.md 5.8 "Draft notice"). */
-function noticeSentences(
-  notice: Exclude<DraftNotice, null>,
-  emptySaved: boolean,
-): { first: string; rest: string } {
+function noticeSentences(notice: Exclude<DraftNotice, null>): { first: string; rest: string } {
   const at = notice.savedAt === null ? null : noticeClockText(notice.savedAt);
   switch (notice.kind) {
     case 'offer':
@@ -1213,8 +1390,7 @@ function noticeSentences(
           at === null
             ? '저장하지 않은 편집 내용이 있습니다.'
             : `${at}에 저장하지 않은 편집 내용이 있습니다.`,
-        // Only with the empty-saved rule switched off does an empty saved 편성 get an offer.
-        rest: `${emptySaved ? '저장된 편성은 아직 비어 있습니다.' : '아래는 저장된 내용입니다.'} 이어서 편집할지 버릴지 선택하면 편집할 수 있습니다.`,
+        rest: '아래는 저장된 내용입니다. 이어서 편집할지 버릴지 선택하면 편집할 수 있습니다.',
       };
     case 'unreadable':
       return {
@@ -1240,7 +1416,6 @@ function noticeSentences(
 function DraftNoticePanel({
   panelRef,
   notice,
-  emptySaved,
   untouched,
   busy,
   hint,
@@ -1253,7 +1428,6 @@ function DraftNoticePanel({
 }: {
   panelRef: React.Ref<HTMLElement>;
   notice: Exclude<DraftNotice, null>;
-  emptySaved: boolean;
   /** Continuing, and nothing edited since: "저장된 내용 보기" may still go back. */
   untouched: boolean;
   busy: boolean;
@@ -1266,17 +1440,15 @@ function DraftNoticePanel({
   onReload: () => void;
 }) {
   const id = useId();
-  const { first, rest } = noticeSentences(notice, emptySaved);
+  const { first, rest } = noticeSentences(notice);
   const off = busy || undefined;
   const described = { 'aria-describedby': `${id}-text` };
+  // The notice's buttons at the compact size (direction.md 29.1): 이어서 편집 the blue confirm,
+  // 버리기 the white plate with a fixed red word.
+  const continueLook = useGameButton('ok', { className: 'is-compact' });
+  const discardLook = useGameButton('sub', { className: 'is-compact is-danger' });
   const discard = (
-    <button
-      type="button"
-      className="tool-button danger"
-      {...described}
-      aria-disabled={off}
-      onClick={onDiscard}
-    >
+    <button type="button" {...discardLook} {...described} aria-disabled={off} onClick={onDiscard}>
       버리기
     </button>
   );
@@ -1316,7 +1488,7 @@ function DraftNoticePanel({
           <>
             <button
               type="button"
-              className="primary-button"
+              {...continueLook}
               {...described}
               aria-disabled={off}
               onClick={onContinue}

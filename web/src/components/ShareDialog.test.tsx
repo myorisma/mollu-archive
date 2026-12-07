@@ -59,7 +59,7 @@ function Opened({
   );
 }
 
-const dialog = () => screen.getByRole('dialog', { name: '공유' });
+const dialog = () => screen.getByRole('dialog', { name: '공유 설정' });
 const radio = (name: RegExp) => within(dialog()).getByRole('radio', { name });
 const change = () => within(dialog()).getByRole('button', { name: '바꾸기' });
 const answered = (visibility: Visibility) => () =>
@@ -265,6 +265,11 @@ describe('ShareDialog', () => {
   it('closes at 닫기', () => {
     fakeServer({});
     render(<Opened />);
+    // One family per footer (direction.md 5.2): 닫기 the small white, 바꾸기 the small blue.
+    expect(within(dialog()).getByRole('button', { name: '닫기' }).className).toBe(
+      'ig-sub is-small',
+    );
+    expect(change().className).toBe('ig-ok is-small');
     fireEvent.click(within(dialog()).getByRole('button', { name: '닫기' }));
     expect(screen.queryByRole('dialog')).toBeNull();
   });

@@ -1292,6 +1292,8 @@ export interface components {
             /** Format: int64 */
             revision: number;
             tactic: components["schemas"]["TacticContent"];
+            /** Format: date-time */
+            updatedAt: string;
             /** @enum {string} */
             visibility: "private" | "link" | "public";
         };

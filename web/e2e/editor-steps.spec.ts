@@ -1,0 +1,142 @@
+import { expect, type Locator, type Page, test } from '@playwright/test';
+import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
+import { createTactic, openEditor, SMALL_DOCUMENT } from './editor';
+
+// The steps box (direction.md 29.8): its own scroll beside the palette at 48rem and wider, the
+// page's scroll with a sticky header on a phone and a short screen, the keys 1–6 and the undo.
+
+test.beforeEach(async () => {
+  await resetAccounts();
+  await setSignupOpen(true);
+});
+
+test.afterEach(async () => {
+  await setSignupOpen(false);
+});
+
+test.afterAll(async () => {
+  await resetAccounts();
+});
+
+/** Twenty cards with one block each: more than one screen. Card n has the cost n / 2. */
+const LONG_DOCUMENT = {
+  schemaVersion: 2,
+  parties: [
+    {
+      ...SMALL_DOCUMENT.parties[0],
+      steps: Array.from({ length: 20 }, (_, at) => ({
+        kind: 'card',
+        id: `s${at + 1}`,
+        // Costs 0.5 to 10, the range a cost may take.
+        timing: { type: 'cost', value: (at + 1) / 2 },
+        blocks: [{ type: 'custom', id: `b${at + 1}`, label: `블록 ${at + 1}` }],
+      })),
+    },
+  ],
+};
+
+async function open(page: Page, context: Parameters<typeof createTactic>[0]) {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page, { document: LONG_DOCUMENT });
+  await openEditor(page, publicId);
+}
+
+const box = (page: Page) => page.locator('.party-panel:not([hidden]) .steps-box');
+const head = (page: Page) => box(page).locator('.steps-head');
+const scroller = (page: Page) => box(page).locator('.steps-scroll');
+const status = (page: Page) => head(page).locator('.steps-status');
+const card = (page: Page, n: number) =>
+  box(page).getByRole('button', { name: `코스트 ${n / 2}`, exact: true });
+
+/** Whether [element] scrolls on its own: overflow auto and more content than room. */
+const scrollsOnItsOwn = (element: Locator) =>
+  element.evaluate(
+    (node) => getComputedStyle(node).overflowY === 'auto' && node.scrollHeight > node.clientHeight,
+  );
+
+test('scrolls the steps in their own box under a fixed header, and puts an EX with a key', async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, context);
+
+  // As tall as the screen less 6.5rem (104px), and the list scrolls inside it.
+  expect((await box(page).boundingBox())?.height).toBeCloseTo(800 - 104, 0);
+  expect(await scrollsOnItsOwn(scroller(page))).toBe(true);
+  await expect(head(page).getByRole('heading', { level: 3 })).toContainText('택틱 수정');
+  await expect(head(page).getByRole('heading', { level: 3 })).toContainText('20/300');
+
+  // The box brought into place: the header stays where it is while the list scrolls.
+  await box(page).evaluate((node) => node.scrollIntoView({ block: 'start' }));
+  const before = (await head(page).boundingBox())?.y;
+  await scroller(page).evaluate((node) => node.scrollTo(0, node.scrollHeight));
+  expect((await head(page).boundingBox())?.y).toBe(before);
+
+  // The last card, then the key 1: striker 1's EX at its end, ringed for a moment, in sight.
+  await card(page, 20).click();
+  // A click alone: the editor puts the focus on the pressed card, also where WebKit does not.
+  await page.keyboard.press('1');
+  const blocks = page.locator('#card-s20 .block-list > li.block');
+  await expect(blocks).toHaveCount(2);
+  await expect(blocks.last()).toHaveAttribute('data-flash', '');
+  await expect(blocks.last()).toBeInViewport();
+  await expect(status(page)).toContainText('10 카드 끝에 추가했습니다.');
+  await expect(blocks.last()).not.toHaveAttribute('data-flash', '', { timeout: 3000 });
+
+  // The key 3: the slot is empty, and nothing is added.
+  await page.keyboard.press('3');
+  await expect(status(page)).toHaveText('스트라이커 3번 자리가 비어 있습니다.');
+  await expect(blocks).toHaveCount(2);
+
+  // Ctrl+Z takes it back, Ctrl+Shift+Z does it again.
+  await page.keyboard.press('Control+z');
+  await expect(blocks).toHaveCount(1);
+  await expect(status(page)).toContainText('실행 취소: EX');
+  await expect(head(page).getByRole('button', { name: '실행 취소' })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
+  await page.keyboard.press('Control+Shift+z');
+  await expect(blocks).toHaveCount(2);
+});
+
+test('lets the page scroll on a short screen, with the header stuck under the bar', async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 500 });
+  await open(page, context);
+
+  expect(await scrollsOnItsOwn(scroller(page))).toBe(false);
+  await card(page, 15).scrollIntoViewIfNeeded();
+  await page.evaluate(() => window.scrollBy(0, 400));
+  const bar = await page.locator('.editor-bar').boundingBox();
+  const stuck = await head(page).boundingBox();
+  expect(stuck?.y).toBeCloseTo((bar?.y ?? 0) + (bar?.height ?? 0), -1);
+});
+
+test('lets the page scroll on a phone, with the header at the top and icon-only history buttons', async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, context);
+
+  expect(await scrollsOnItsOwn(scroller(page))).toBe(false);
+  await card(page, 15).scrollIntoViewIfNeeded();
+  await page.evaluate(() => window.scrollBy(0, 400));
+  expect((await head(page).boundingBox())?.y).toBeCloseTo(0, 0);
+
+  for (const name of ['실행 취소', '다시 실행']) {
+    const button = head(page).getByRole('button', { name });
+    const size = await button.boundingBox();
+    expect(size?.width).toBeCloseTo(44, 0);
+    expect(size?.height).toBeGreaterThanOrEqual(44);
+  }
+  // The four buttons on one row.
+  const tops = await head(page)
+    .getByRole('button')
+    .evaluateAll((buttons) => buttons.map((each) => each.getBoundingClientRect().top));
+  expect(new Set(tops).size).toBe(1);
+});

@@ -97,10 +97,10 @@ test('the author shares from the editor by keyboard, and a visitor reads the lin
   const publicId = await createTactic(context, page, { title: '공유할 택틱' });
   await openEditor(page, publicId);
 
-  const share = page.getByRole('button', { name: '공유' });
+  const share = page.getByRole('button', { name: '공유 설정' });
   await share.focus();
   await page.keyboard.press('Enter');
-  const dialog = page.getByRole('dialog', { name: '공유' });
+  const dialog = page.getByRole('dialog', { name: '공유 설정' });
   await expect(dialog).toBeVisible();
   const privately = dialog.getByRole('radio', { name: /^비공개/ });
   await expect(privately).toBeFocused();
@@ -232,16 +232,16 @@ test('a member likes, finds it in the liked filter, opens the popup and forks a 
     'href',
     readPath(original),
   );
-  // One row: 편집 first, the quiet fork, then 공유 and the popup at the end; no label (5.10c).
+  // One row of quiet utilities: 공유 설정, the fork, the popup; no label (5.10c, 29.7).
   await expect(page.getByText('내가 쓴 택틱')).toHaveCount(0);
   await expect(page.locator('.read-actions-row').locator('a, button')).toHaveText([
-    '편집',
+    '공유 설정',
     '복제해서 쓰기',
-    '공유',
     /^팝업 창으로 보기/,
   ]);
-  // The author's 편집: the white secondary button, 44px high, to the editor (direction.md 5.10).
-  const edit = page.getByRole('link', { name: '편집', exact: true });
+  // The author's 편집: the white secondary button, 44px high, to the editor, at the right end of
+  // the head's strip (direction.md 5.10, 29.7 head C).
+  const edit = page.locator('.read-strip').getByRole('link', { name: '편집', exact: true });
   await expect(edit).toHaveClass(/(^| )ig-sub( |$)/);
   await expect(edit).toHaveAttribute('href', `/tactics/${fork}/edit`);
   expect((await edit.boundingBox())?.height).toBeGreaterThanOrEqual(44);
@@ -302,7 +302,9 @@ test('a hidden tactic cannot be forked, and says why', async ({ page, context })
 
   const fork = page.getByRole('button', { name: '복제해서 쓰기' });
   await expect(fork).toHaveAttribute('aria-disabled', 'true');
-  await expect(fork).toHaveClass('quiet-button');
+  await expect(fork).toHaveClass('tool-button');
+  // Off, it keeps the dashed edge among the borderless utilities (direction.md 29.7).
+  await expect(fork).toHaveCSS('border-top-style', 'dashed');
   await expect(fork).toHaveAccessibleDescription('숨긴 택틱은 복제할 수 없습니다.');
   // Playwright waits for an aria-disabled button to turn on; the press is forced to see it do nothing.
   await fork.click({ force: true });
@@ -344,7 +346,7 @@ for (const theme of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: '영상 닫기' }).click();
 
     await page.getByRole('button', { name: '공유' }).click();
-    const dialog = page.getByRole('dialog', { name: '공유' });
+    const dialog = page.getByRole('dialog', { name: '공유 설정' });
     await expect(dialog.getByRole('radio', { name: '비공개 지금' })).toBeChecked();
     for (const width of [1280, 1024, 390]) await expectFits(page, width, `share (${theme})`);
     await page.setViewportSize({ width: 390, height: 844 });
@@ -369,7 +371,7 @@ test('the head and the row for the author, a member and a visitor (5.10c)', asyn
   const bare = await createTactic(context, page, { title: '점수도 영상도 없음' });
   for (const publicId of [full, bare]) await setVisibility(context, page, publicId, 'link');
 
-  // The author: 편집 first, the quiet fork, then 공유 and the popup.
+  // The author: 편집 at the strip's right end; 공유 설정, the fork and the popup in the row.
   await openTactic(page, full);
   const strip = page.locator('header.read-band .read-strip');
   await expect(strip.locator('.read-score')).toHaveText('점수 39,528,000');
@@ -377,7 +379,24 @@ test('the head and the row for the author, a member and a visitor (5.10c)', asyn
   await expect(strip.getByRole('button', { name: '참고 영상' })).toBeVisible();
   await expect(page.locator('.read-head')).not.toContainText('03:12.345');
   await expect(page.locator('.read-clear-time')).toHaveText('클리어 타임 03:12.345');
-  await expect(rowWords(page)).toHaveText(['편집', '복제해서 쓰기', '공유', /^팝업 창으로 보기/]);
+  await expect(rowWords(page)).toHaveText(['공유 설정', '복제해서 쓰기', /^팝업 창으로 보기/]);
+  await expect(strip.locator('.read-strip-end').locator('a, button')).toHaveText([
+    '참고 영상',
+    '편집',
+  ]);
+  // Without a score and a video the author's strip still holds the like and 편집.
+  await openTactic(page, bare);
+  await expect(strip.getByRole('button', { name: '좋아요, 0 개' })).toBeVisible();
+  await expect(strip.getByRole('link', { name: '편집', exact: true })).toBeVisible();
+  await expect(page.locator('.read-clear-time')).toHaveCount(0);
+
+  // A member: the quiet fork and the popup, and no 편집.
+  await logOut(page);
+  await signUp(page, READER_SUBJECT, '다른회원');
+  await openTactic(page, full);
+  await expect(rowWords(page)).toHaveText(['복제해서 쓰기', /^팝업 창으로 보기/]);
+  await expect(page.locator('.read-strip .read-score')).toHaveText('점수 39,528,000');
+  await expect(page.getByRole('link', { name: '편집', exact: true })).toHaveCount(0);
   // No strip without a score and a video: the like ends line 3.
   await openTactic(page, bare);
   await expect(page.locator('.read-strip')).toHaveCount(0);
@@ -386,14 +405,6 @@ test('the head and the row for the author, a member and a visitor (5.10c)', asyn
       .locator('.read-band .ig-meta .read-like-end')
       .getByRole('button', { name: '좋아요, 0 개' }),
   ).toBeVisible();
-  await expect(page.locator('.read-clear-time')).toHaveCount(0);
-
-  // A member: the quiet fork and the popup.
-  await logOut(page);
-  await signUp(page, READER_SUBJECT, '다른회원');
-  await openTactic(page, full);
-  await expect(rowWords(page)).toHaveText(['복제해서 쓰기', /^팝업 창으로 보기/]);
-  await expect(page.locator('.read-strip .read-score')).toHaveText('점수 39,528,000');
 
   // A visitor: the same row and strip; the like opens the login popup.
   await logOut(page);
@@ -402,6 +413,89 @@ test('the head and the row for the author, a member and a visitor (5.10c)', asyn
   await expect(page.locator('.read-strip')).toHaveCount(0);
   await likeButton(page).click();
   await expect(page.getByRole('dialog', { name: '로그인' })).toBeVisible();
+});
+
+// direction.md 29.7: the delete left the editor for a "택틱 삭제" section at the very end of the
+// read screen, author only, not in the popup; its dialog is 32rem with "취소" first.
+test('the author deletes the tactic from the end of the read screen', async ({ page, context }) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page, { title: '지울 택틱' });
+
+  // Not in the popup, and the popup's head has no 편집.
+  await page.goto(`${readPath(publicId)}/popup`);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('지울 택틱');
+  await expect(page.getByRole('button', { name: '이 택틱 삭제' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: '편집', exact: true })).toHaveCount(0);
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openTactic(page, publicId);
+  const section = page.getByRole('region', { name: '택틱 삭제' });
+  // The page's last part, after a 1px rule, like 내 정보's 탈퇴.
+  expect(
+    await section.evaluate((element) => ({
+      last: element.nextElementSibling === null,
+      rule: getComputedStyle(element).borderTopWidth,
+      afterView: !!(
+        (document.querySelector('.tactic-view')?.compareDocumentPosition(element) ?? 0) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+      ),
+    })),
+  ).toEqual({ last: true, rule: '1px', afterView: true });
+  const remove = section.getByRole('button', { name: '이 택틱 삭제' });
+  // Firefox gives 43.9999.
+  expect((await remove.boundingBox())?.height).toBeGreaterThanOrEqual(43.99);
+
+  await remove.focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: '택틱을 삭제할까요?' });
+  await expect(dialog.getByRole('button', { name: '취소' })).toBeFocused();
+  await expect(dialog.getByText('지울 택틱', { exact: true })).toHaveCSS('font-weight', '700');
+  await expect(dialog).toContainText(
+    '삭제하면 내 택틱에서 사라지고 링크로도 볼 수 없습니다. 되돌릴 수 없습니다.',
+  );
+  const width = await dialog.evaluate(
+    (element) =>
+      element.getBoundingClientRect().width /
+      Number.parseFloat(getComputedStyle(document.documentElement).fontSize),
+  );
+  expect(width).toBeCloseTo(32, 1);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(remove).toBeFocused();
+
+  await remove.click();
+  await dialog.getByRole('button', { name: '삭제', exact: true }).click();
+  await expect(page).toHaveURL('/me/tactics');
+  await expect(page.getByText('택틱을 삭제했습니다.')).toBeFocused();
+  await page.goto(readPath(publicId));
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('없거나 볼 수 없는 택틱입니다');
+});
+
+// direction.md 5.10c: below 40rem the like and "▶ 참고 영상" sit side by side on the strip; the
+// video does not jump to the strip's right end (the phone, and the 520px popup window).
+test('below 40rem the video button sits right after the like', async ({ page }) => {
+  await watchYouTube(page);
+  const cases = [
+    { path: readPath(READ_EXAMPLE_ID), width: 390, like: '.read-strip .read-like' },
+    { path: `${readPath(READ_EXAMPLE_ID)}/popup`, width: 520, like: '.read-strip .read-like-mark' },
+  ];
+  for (const { path, width, like } of cases) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(path);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    const likeBox = await page.locator(like).boundingBox();
+    const playBox = await page
+      .locator('.read-strip')
+      .getByRole('button', { name: '참고 영상' })
+      .boundingBox();
+    if (likeBox === null || playBox === null) throw new Error(`not drawn at ${width}`);
+    const gap = playBox.x - (likeBox.x + likeBox.width);
+    expect(gap, `the gap after the like at ${width}`).toBeGreaterThanOrEqual(0);
+    expect(gap, `the gap after the like at ${width}`).toBeLessThanOrEqual(16);
+    expect(
+      Math.abs(playBox.y + playBox.height / 2 - (likeBox.y + likeBox.height / 2)),
+    ).toBeLessThan(2);
+  }
 });
 
 test('the player docks when scrolled away on a phone, keeps playing, and closes back to its button', async ({
@@ -570,7 +664,7 @@ test('a Tab move in the share window leaves the page behind it where it is', asy
     .locator('.read-actions-row')
     .getByRole('button', { name: '공유' })
     .evaluate((button: HTMLElement) => button.click());
-  const dialog = page.getByRole('dialog', { name: '공유' });
+  const dialog = page.getByRole('dialog', { name: '공유 설정' });
   await expect(dialog).toBeVisible();
   const dock = await player.boundingBox();
   if (dock === null) throw new Error('no dock');

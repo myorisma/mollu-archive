@@ -3,11 +3,11 @@ import { csrfToken, MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from 
 import {
   addPanel,
   createTactic,
+  expectPreviewFacesFill,
   openEditor,
   pickerSearch,
   SMALL_DOCUMENT,
   seriousViolations,
-  showNames,
 } from './editor';
 import { READ_EDITOR_BASICS_ID, READ_STUDENTS, readPath } from './tactics';
 
@@ -72,6 +72,31 @@ async function shoot(page: Page, testInfo: TestInfo, what: string) {
   }
   await page.evaluate(() => document.documentElement.removeAttribute('data-theme'));
   await page.setViewportSize({ width: 1280, height: 800 });
+}
+
+/** The board and its notice alone, at 1280 and 390, light, dark and forced colors. */
+async function shootNotice(page: Page, testInfo: TestInfo, what: string) {
+  await page.mouse.move(0, 0);
+  for (const look of ['light', 'dark', 'forced'] as const) {
+    await setTheme(page, look === 'dark');
+    await page.emulateMedia({ forcedColors: look === 'forced' ? 'active' : 'none' });
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await board(page).locator('.fboard').scrollIntoViewIfNeeded();
+      const [top, end] = [
+        await board(page).locator('.fboard').boundingBox(),
+        await status(page).boundingBox(),
+      ];
+      if (!top || !end) continue;
+      await page.screenshot({
+        path: testInfo.outputPath(`${testInfo.project.name}-${what}-${look}-${width}.png`),
+        clip: { x: 0, y: top.y - 8, width, height: end.y + end.height - top.y + 16 },
+        animations: 'disabled',
+      });
+    }
+  }
+  await setTheme(page, false);
+  await page.emulateMedia({ forcedColors: 'none' });
 }
 
 async function setTheme(page: Page, dark: boolean) {
@@ -145,7 +170,10 @@ async function drag(page: Page, from: number, to: number) {
   await page.mouse.up();
 }
 
-test('a pressed card leaves with its start skill and comes back', async ({ page, context }) => {
+test('a pressed card leaves with its start skill and comes back', async ({
+  page,
+  context,
+}, testInfo) => {
   await signUp(page, MEMBER_SUBJECT, '작성자');
   const publicId = await createTactic(context, page);
   await openEditor(page, publicId);
@@ -157,6 +185,26 @@ test('a pressed card leaves with its start skill and comes back', async ({ page,
     page.getByRole('button', { name: 'EMPTY, 스트라이커 1번 빈 자리 선택' }),
   ).toBeFocused();
   await expect(skillNames(page)).toHaveCount(1);
+
+  // The notice box (direction.md 29.4): a 4px bar, and "되돌리기" a 44px press box pinned at its
+  // right end, at 1280 and at 390 where the sentence wraps on its left.
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const look = await status(page).evaluate((box) => {
+      const button = box.querySelector('button') as HTMLElement;
+      const [outer, inner] = [box.getBoundingClientRect(), button.getBoundingClientRect()];
+      const style = getComputedStyle(box);
+      return {
+        bar: style.borderLeftWidth,
+        right: Math.round(outer.right - Number.parseFloat(style.paddingRight) - inner.right),
+        height: Math.round(inner.height),
+      };
+    });
+    expect(look, `${width}`).toEqual({ bar: '4px', right: 0, height: 44 });
+  }
+  if (SHOTS && testInfo.project.name === 'chromium')
+    await shootNotice(page, testInfo, 'party-notice');
+  await page.setViewportSize({ width: 1280, height: 720 });
 
   await page.getByRole('button', { name: '되돌리기' }).click();
   await expect(page.getByRole('button', { name: `${name(10001)} 빼기` })).toBeFocused();
@@ -251,6 +299,66 @@ test('the mode picks three, the row reorders by drag, and a press takes one out'
   await expect.poll(order).toEqual([`시작 스킬 1번 ${name(20001)}`]);
   await expect(page.getByRole('button', { name: `${name(9001)} 빼기` })).toBeVisible();
   await expect(page.getByRole('button', { name: '앞으로' })).toHaveCount(0);
+});
+
+test('the leaned 시작 스킬 band stays inside the column at every width, in both modes', async ({
+  page,
+  context,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page);
+  await openEditor(page, publicId);
+  const toggle = page.getByRole('button', { name: '시작 스킬 편집 모드' });
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const pressed of ['false', 'true']) {
+      if ((await toggle.getAttribute('aria-pressed')) !== pressed) await toggle.click();
+      await expect(toggle).toHaveAttribute('aria-pressed', pressed);
+      // The drawn (leaned) box, against the party's column and the sticky bar above it.
+      const edges = await board(page).evaluate((setup) => {
+        const band = setup.querySelector('.skill-band')?.getBoundingClientRect();
+        const square = setup.querySelector('.skill-toggle')?.getBoundingClientRect();
+        const bar = document.querySelector('.editor-bar')?.getBoundingClientRect();
+        if (!band || !square || !bar) throw new Error('no band, toggle or bar');
+        return {
+          overColumn: band.right - setup.getBoundingClientRect().right,
+          overBar: band.right - bar.right,
+          intoToggle: square.right - band.left,
+          scroll: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        };
+      });
+      const what = `${width}px, mode ${pressed === 'true' ? 'on' : 'off'}`;
+      expect.soft(edges.overColumn, `${what}: past the column`).toBeLessThanOrEqual(0.5);
+      expect.soft(edges.overBar, `${what}: past the bar`).toBeLessThanOrEqual(0.5);
+      expect.soft(edges.intoToggle, `${what}: onto the toggle`).toBeLessThanOrEqual(0);
+      expect.soft(edges.scroll, `${what}: page overflow`).toBeLessThanOrEqual(0);
+    }
+  }
+});
+
+test('the leaned 시작 스킬 band of the read screen stays inside its row at both ends', async ({
+  page,
+}) => {
+  await page.goto(readPath(READ_EDITOR_BASICS_ID));
+  const band = page.locator('.party-panel:not([hidden]) .skill-band');
+  await expect(band).toBeVisible();
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    // The drawn (leaned) box against its row, which spans the party's column.
+    const edges = await band.evaluate((element) => {
+      const drawn = element.getBoundingClientRect();
+      const row = element.parentElement?.getBoundingClientRect();
+      if (!row) throw new Error('no row');
+      return {
+        start: row.left - drawn.left,
+        end: drawn.right - row.right,
+        scroll: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      };
+    });
+    expect.soft(edges.start, `${width}px: past the row start`).toBeLessThanOrEqual(0.5);
+    expect.soft(edges.end, `${width}px: past the row end`).toBeLessThanOrEqual(0.5);
+    expect.soft(edges.scroll, `${width}px: page overflow`).toBeLessThanOrEqual(0);
+  }
 });
 
 test('the read screen draws the cards, the form mark and the selected skill row', async ({
@@ -569,12 +677,12 @@ async function expectBarsOnTheEdges(page: Page, scope: string, where: string) {
 
 // direction.md 5.8 "Group head rule length": the bar spans the cards' top edge, its ends on the
 // slanted outer edges of the first and last card, in the editor (an EMPTY last slot in both
-// groups), on the read screen and in its popup, at both widths, names shown or not.
+// groups), on the read screen and in its popup, at both widths.
 test('the group bar ends on the outer card edges, EMPTY slots counted', async ({
   page,
   context,
 }) => {
-  // Eleven page loads: more than the usual time.
+  // Nine page loads: more than the usual time.
   test.slow();
   await signUp(page, MEMBER_SUBJECT, '작성자');
   const publicId = await createTactic(context, page, { document: SMALL_DOCUMENT });
@@ -595,10 +703,6 @@ test('the group bar ends on the outer card edges, EMPTY slots counted', async ({
       await expect(page.locator('.party-panel:not([hidden]) .fcard-card').first()).toBeVisible();
       await expectBarsOnTheEdges(page, '.party-panel:not([hidden])', `${path} ${width}`);
     }
-    await page.goto(readPath(publicId));
-    await expect(page.locator('.party-panel:not([hidden]) .fcard-card').first()).toBeVisible();
-    await showNames(page);
-    await expectBarsOnTheEdges(page, '.party-panel:not([hidden])', `${publicId} names ${width}`);
   }
 });
 
@@ -655,7 +759,7 @@ async function previewRoom(page: Page) {
 
 // The same bar on the board card's party 1 preview, the list's and My tactics', at 45% and 40%: a
 // full party, so the special group's bar, about 10px past its row before the zoom, is the last
-// thing on the plate's right.
+// thing on the plate's right. Each face there fills its card's height too.
 test('the group bar of the board card preview ends on the card edges, inside its plate', async ({
   page,
   context,
@@ -678,6 +782,7 @@ test('the group bar of the board card preview ends on the card edges, inside its
       await page.goto(path);
       await expect(page.locator('.mine-item .mine-party .fcard-card')).toHaveCount(6);
       await expectBarsOnTheEdges(page, '.mine-item .mine-party', `${where} ${width}`);
+      await expectPreviewFacesFill(page, `${where} ${width}`);
       const rooms = await previewRoom(page);
       expect(rooms, `${where} ${width}`).toHaveLength(1);
       for (const room of rooms) {

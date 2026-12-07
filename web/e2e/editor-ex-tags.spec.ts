@@ -7,7 +7,7 @@ import {
   table,
   withDatabase,
 } from './accounts';
-import { createTactic, openEditor, seriousViolations, showNames } from './editor';
+import { createTactic, openEditor, seriousViolations } from './editor';
 import { readPath } from './tactics';
 
 // EX step tags on the screen (plan 2026-12-01 skill block revamp, 4.4; direction.md 4.2 "EX 단계
@@ -203,29 +203,26 @@ test('keeps a hanging badge off the next line and the names at 390px', async ({
   await expect(badges.nth(2)).toHaveText('ON');
   await expect(badges.nth(3)).toHaveText('기타');
 
-  for (const names of ['off', 'on'] as const) {
-    if (names === 'on') await showNames(page);
-    const { blocks } = await cardBoxes(page);
-    const rows = new Set(blocks.map((block) => Math.round(block.box.top)));
-    expect(rows.size, `the card wraps at 390px (names ${names})`).toBeGreaterThan(1);
-    for (const [at, block] of blocks.entries()) {
-      const badge = block.badge;
-      if (badge === null) continue;
-      const below = blocks.filter((other) => other.box.top >= block.box.bottom - 0.5);
-      for (const other of below) {
-        expect(
-          badge.bottom,
-          `block ${at + 1}'s badge stays above the next line (names ${names})`,
-        ).toBeLessThanOrEqual(other.box.top + 0.5);
-      }
-      for (const name of blocks.flatMap((each) => each.names)) {
-        const apart =
-          badge.bottom <= name.top ||
-          name.bottom <= badge.top ||
-          badge.right <= name.left ||
-          name.right <= badge.left;
-        expect(apart, `block ${at + 1}'s badge does not touch a name line`).toBe(true);
-      }
+  // The names by the faces never show (direction.md 29.7): one layout to check.
+  const { blocks } = await cardBoxes(page);
+  const rows = new Set(blocks.map((block) => Math.round(block.box.top)));
+  expect(rows.size, `the card wraps at 390px`).toBeGreaterThan(1);
+  for (const [at, block] of blocks.entries()) {
+    const badge = block.badge;
+    if (badge === null) continue;
+    const below = blocks.filter((other) => other.box.top >= block.box.bottom - 0.5);
+    for (const other of below) {
+      expect(badge.bottom, `block ${at + 1}'s badge stays above the next line`).toBeLessThanOrEqual(
+        other.box.top + 0.5,
+      );
+    }
+    for (const name of blocks.flatMap((each) => each.names)) {
+      const apart =
+        badge.bottom <= name.top ||
+        name.bottom <= badge.top ||
+        badge.right <= name.left ||
+        name.right <= badge.left;
+      expect(apart, `block ${at + 1}'s badge does not touch a name line`).toBe(true);
     }
   }
 });

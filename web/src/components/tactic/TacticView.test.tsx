@@ -85,7 +85,7 @@ describe('TacticView', () => {
   it('says whom each skill targets, with the kind for a gimmick and a written-in one', () => {
     const { container } = render(<View document={EXAMPLE} />);
 
-    const spoken = [...container.querySelectorAll('.block-target > .visually-hidden')].map(
+    const spoken = [...container.querySelectorAll('.target-spoken')].map(
       (text) => text.textContent,
     );
     expect(spoken).toEqual([
@@ -96,9 +96,8 @@ describe('TacticView', () => {
     ]);
     // The drawn target is hidden from screen readers; the text above says it.
     for (const target of container.querySelectorAll('.block-target')) {
-      for (const drawn of target.querySelectorAll(':scope > :not(.visually-hidden)')) {
-        expect(drawn.getAttribute('aria-hidden')).toBe('true');
-      }
+      expect(target.querySelector('.target-chevron')?.getAttribute('aria-hidden')).toBe('true');
+      expect(target.querySelector('.target-drawn')?.getAttribute('aria-hidden')).toBe('true');
     }
   });
 
@@ -203,12 +202,16 @@ describe('TacticView', () => {
     expect(block?.querySelector('.block-spoken')?.textContent).toBe(
       '기본 스킬 시험호시노(무장) · 탱커',
     );
-    expect(block?.querySelector('.block-target > .visually-hidden')?.textContent).toBe(
+    expect(block?.querySelector('.target-spoken')?.textContent).toBe(
       ', 대상 시험호시노(무장) · 딜러',
     );
-    expect(
-      [...(block?.querySelectorAll('.student-name-variant') ?? [])].map((line) => line.textContent),
-    ).toEqual(['(무장) · 탱커', '(무장) · 딜러']);
+    // No names under faces (direction.md 29.5): the role is in a face's name bubble, and in the
+    // name that stands for a missing face.
+    expect(block?.querySelector('.student-name:not(.is-fallback)')).toBeNull();
+    const seen = [...(block?.querySelectorAll('.face-tile, .student-name.is-fallback') ?? [])].map(
+      (each) => each.getAttribute('data-name') ?? each.textContent,
+    );
+    expect(seen).toEqual(['시험호시노(무장) · 탱커', '시험호시노(무장) · 딜러']);
   });
 
   it('shows "파티가 없습니다." without tabs for a document with no party', () => {
@@ -270,37 +273,18 @@ describe('the pressed card', () => {
   });
 });
 
-describe('the name view', () => {
-  it('starts off, and turning it on marks the view and is remembered', () => {
-    const { container } = render(<View document={EXAMPLE} />);
-    const toggle = screen.getByRole('button', { name: '이름 보기' });
-    const view = container.querySelector('.tactic-view');
-
-    expect(toggle.getAttribute('aria-pressed')).toBe('false');
-    expect(view?.getAttribute('data-names')).toBe('hidden');
-
-    fireEvent.click(toggle);
-    expect(toggle.getAttribute('aria-pressed')).toBe('true');
-    expect(view?.hasAttribute('data-names')).toBe(false);
-    expect(window.localStorage.getItem('mollu-archive.names')).toBe('shown');
-
-    fireEvent.click(toggle);
-    expect(view?.getAttribute('data-names')).toBe('hidden');
-    expect(window.localStorage.getItem('mollu-archive.names')).toBe('hidden');
-  });
-
-  it('starts on when this browser turned it on', () => {
+describe('the names by the faces', () => {
+  // direction.md 29.7: "이름 보기" was removed; the faces never show their names.
+  it('has no name button, and ignores a choice this browser stored before', () => {
     window.localStorage.setItem('mollu-archive.names', 'shown');
     const { container } = render(<View document={EXAMPLE} />);
 
-    expect(screen.getByRole('button', { name: '이름 보기' }).getAttribute('aria-pressed')).toBe(
-      'true',
-    );
+    expect(screen.queryByRole('button', { name: '이름 보기' })).toBeNull();
     expect(container.querySelector('.tactic-view')?.hasAttribute('data-names')).toBe(false);
+    expect(container.querySelector('.party-bar')?.children).toHaveLength(1);
   });
 
   it('keeps the name of a student whose face is missing or failed', () => {
-    window.localStorage.setItem('mollu-archive.names', 'hidden');
     const { container } = render(<View document={EXAMPLE} />);
 
     // 20001 has no image: its names stand where the faces would be.
@@ -308,16 +292,15 @@ describe('the name view', () => {
     expect(first?.querySelector('img')).toBeNull();
     expect(first?.querySelector('.student-name')?.classList.contains('is-fallback')).toBe(true);
 
-    // 10001 has one: its name goes with the view off, until its image fails.
+    // 10001 has one: no name is drawn under it (direction.md 29.5), until its image fails.
     const target = container.querySelector('.block-target .student-figure');
-    expect(target?.querySelector('.student-name')?.classList.contains('is-fallback')).toBe(false);
+    expect(target?.querySelector('.student-name')).toBeNull();
     const image = target?.querySelector('img');
     if (image) fireEvent.error(image);
     expect(target?.querySelector('.student-name')?.classList.contains('is-fallback')).toBe(true);
   });
 
   it('never hides what a screen reader hears', () => {
-    window.localStorage.setItem('mollu-archive.names', 'hidden');
     const names = new TacticNames(STUDENTS, GIMMICKS);
     render(<View document={EXAMPLE} names={names} />);
 
@@ -512,15 +495,15 @@ describe("step 8's additions", () => {
     expect(frame?.querySelector('img')?.getAttribute('src')).toBe('/images/1.webp');
     expect(frame?.querySelector('.form-badge')?.textContent).toBe('1');
     expect(frame?.querySelector('.form-badge')?.getAttribute('aria-hidden')).toBe('true');
-    expect(ex?.querySelector('.student-name-variant')?.textContent).toBe('(무장) 폼 11');
-    expect(ex?.querySelector('.student-name-form')?.textContent).toBe('1');
+    // No name under the face (direction.md 29.5).
+    expect(ex?.querySelector('.student-name')).toBeNull();
     expect(ex?.querySelector('.block-spoken')?.textContent).toBe('EX 시험호시노(무장) 폼 1');
 
     // Form 2 has no face: no badge, its name with the number stands in its place.
     const target = container.querySelector('#card-c2 .block-target');
     expect(target?.querySelector('.form-badge')).toBeNull();
     expect(target?.querySelector('.student-name-form')?.textContent).toBe('2');
-    expect(target?.querySelector(':scope > .visually-hidden')?.textContent).toBe(
+    expect(container.querySelector('#card-c2 .target-spoken')?.textContent).toBe(
       ', 대상 시험호시노(무장) 폼 2',
     );
 

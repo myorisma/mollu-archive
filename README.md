@@ -29,7 +29,7 @@ For takedown or rights requests, open an issue at
 | Server | Kotlin, Spring Boot 4 (Spring MVC), Spring Security (Google sign-in), Spring Data JPA, jOOQ for statistics and list filters, Flyway |
 | Database | PostgreSQL 18; tactic documents are stored as `jsonb` and read through one strict Jackson mapper |
 | API types | springdoc-openapi generates the OpenAPI document; openapi-typescript turns it into TypeScript types, which are committed and checked for staleness |
-| Tests | JUnit against a real PostgreSQL (a fresh schema per run), Vitest, Playwright (Chromium, Firefox, WebKit) with axe accessibility checks |
+| Tests | JUnit against a real PostgreSQL (a fresh schema per run), Vitest, Playwright (Chromium and WebKit for each pull request, Firefox too before each release) with axe accessibility checks |
 | Lint and format | ktlint, Biome |
 | Build | Gradle 9 with JDK 25; the web build is packed into the server JAR and served from the same origin as the API |
 
@@ -69,7 +69,8 @@ Gradle is not installed separately: `server\gradlew.bat` fetches it.
 | `mollu server` | API server on port 8080; applies migrations to the development database |
 | `mollu web` | Vite dev server on port 5173, proxying API and sign-in requests to 8080. Run it next to `mollu server` and open http://localhost:5173 |
 | `mollu test` | Server tests and web unit tests |
-| `mollu e2e` | Builds the JAR, starts it and runs the Playwright browser tests on free ports, with a schema of their own in the test database, so several checkouts can run them at once. Install the browsers once with `npx playwright install chromium firefox webkit` in `web` |
+| `mollu e2e` | Builds the JAR, starts it and runs the Playwright browser tests on free ports, with a schema of their own in the test database, so several checkouts can run them at once. Runs Chromium and WebKit. Install the browsers once with `npx playwright install chromium firefox webkit` in `web` |
+| `mollu e2e-release` | The same browser tests with Firefox too (`MOLLU_E2E_FIREFOX=1`). Run it once before each `develop` → `main` release |
 | `mollu check` | Full check: server lint and tests, generated files up to date, web lint, type check, production build and unit tests. Run it before opening a pull request |
 | `mollu generate` | Regenerates `server/openapi/openapi.json` and `web/src/generated/api.d.ts`; commit both when the API types change |
 | `mollu format` | Formats server (ktlint) and web (Biome) code |
