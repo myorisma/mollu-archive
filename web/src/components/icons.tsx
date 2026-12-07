@@ -54,6 +54,15 @@ export function ShareIcon() {
   );
 }
 
+/** A pencil before the read screen's "편집". */
+export function PencilIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" className="tool-icon">
+      <path d="M10.5 2.5l3 3-8 8h-3v-3z M9 4l3 3" {...LINE} />
+    </svg>
+  );
+}
+
 /** The filled play triangle before "참고 영상" on the read screen head (direction.md 5.10c). */
 export function PlayIcon() {
   return (

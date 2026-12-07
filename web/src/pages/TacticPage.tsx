@@ -197,7 +197,7 @@ function ReadHead({
   visibility: Visibility;
   onVisibilityChanged: (visibility: Visibility) => void;
 }) {
-  const { like, edit, row } = useReadActions({ read, visibility, onVisibilityChanged });
+  const { like, row } = useReadActions({ read, visibility, onVisibilityChanged });
   return (
     <TacticHead
       tactic={read.tactic}
@@ -208,7 +208,6 @@ function ReadHead({
       heading={heading}
       forkedFrom={read.forkedFrom}
       like={like}
-      edit={edit}
       actions={row}
     />
   );
