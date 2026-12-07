@@ -398,6 +398,37 @@ test('the later of two tabs meets the conflict and reads again', async ({ page, 
   expect((await storedTactic(publicId)).title).toBe('다시 불러온 뒤 저장');
 });
 
+// QA of PR 89, case e: the other tab only kept a draft. The panel says so, not that it saved, and
+// the draft notice under it does not say "…을 이어서 편집하고 있습니다" at the same time.
+test('a tab that meets only another tab’s draft says it was edited, not saved', async ({
+  page,
+  context,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page);
+  const other = await context.newPage();
+  await openEditor(other, publicId);
+  await titleBox(other).fill('다른 탭 초안');
+  await expect(other.locator('.draft-note')).toHaveText(/^임시저장됨 /);
+
+  await openEditor(page, publicId);
+  await page.getByRole('button', { name: '이어서 편집' }).click();
+  await expect(page.locator('.draft-notice')).toContainText(/을 이어서 편집하고 있습니다\./);
+  const kept = other.waitForResponse(
+    (answer) =>
+      answer.request().method() === 'PUT' && answer.url().endsWith('/draft') && answer.ok(),
+  );
+  await titleBox(other).fill('다른 탭 초안 2');
+  await kept;
+
+  await titleBox(page).fill('늦은 탭 초안');
+  const panel = page.locator('.conflict-panel');
+  await expect(panel.locator('.panel-title')).toHaveText('다른 곳에서 먼저 편집했습니다.');
+  await expect(panel).toContainText('다른 탭이나 기기에서 이 택틱의 임시저장본을 먼저 바꿨습니다.');
+  await expect(page.locator('.draft-notice')).toHaveCount(0);
+  expect((await storedTactic(publicId)).title).toBe('편집할 택틱');
+});
+
 /** The box of the one element [target]. */
 async function boxOf(target: Locator) {
   const box = await target.boundingBox();
