@@ -3,6 +3,7 @@ import { createMemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App, routes } from '../App';
 import type { PreviewData, PreviewMessage } from '../tactic/editor/preview';
+import { pickBoss } from '../testing/bossPicker';
 import { EDIT_BOSS, EDIT_STUDENTS, editResponse, editServer } from '../testing/editorFixtures';
 import { fakeServer, settle } from '../testing/fakeServer';
 import { EXAMPLE, GIMMICKS, STUDENTS, tacticResponse } from '../testing/tacticFixtures';
@@ -365,6 +366,64 @@ describe('the editor and its preview', () => {
       portraitUrl: '/images/banner.png',
       lobbyBgUrl: '/images/outdoor.png',
       portraitFace: { x: 30, y: 40, scale: 1 },
+    });
+  });
+
+  it('sends the new boss’s pictures after a boss change, and nulls for a boss without any', async () => {
+    const pictured = (key: string, name: string) => ({
+      ...EDIT_BOSS,
+      key,
+      name,
+      insaneUrl: `/images/${key}-insane.png`,
+      insaneFace: { x: 60, y: 20, scale: 0.8 },
+      lobbyBackgrounds: [{ terrain: 'street' as const, url: `/images/${key}-street.png` }],
+    });
+    const bosses = [
+      pictured(EDIT_BOSS.key, EDIT_BOSS.name),
+      pictured('other-boss', '다른 보스'),
+      { ...EDIT_BOSS, key: 'bare-boss', name: '그림 없는 보스' },
+    ];
+    editServer(
+      {
+        'GET /api/v1/bosses': () => Response.json({ bosses }),
+        'GET /api/v1/bosses/other-boss/gimmicks': () => Response.json({ gimmicks: [] }),
+        'GET /api/v1/bosses/bare-boss/gimmicks': () => Response.json({ gimmicks: [] }),
+      },
+      editResponse(EXAMPLE),
+    );
+    const editor = await openEditor();
+    editor.press();
+    const preview = end(editor.asked().channel as string);
+    preview.send({ type: 'request' });
+    await deliver();
+    const pictures = () => {
+      const { name, portraitUrl, lobbyBgUrl, portraitFace } = preview.last()?.boss ?? {};
+      return { name, portraitUrl, lobbyBgUrl, portraitFace };
+    };
+    const changeBoss = async (name: string) => {
+      fireEvent.click(screen.getByRole('button', { name: '보스 조건 바꾸기' }));
+      const dialog = screen.getByRole('dialog', { name: '보스 조건 바꾸기' });
+      pickBoss(dialog, name);
+      fireEvent.click(within(dialog).getByRole('button', { name: '바꾸기' }));
+      await deliver();
+    };
+    expect(pictures().portraitUrl).toBe('/images/e2e-boss-insane.png');
+
+    await changeBoss('다른 보스');
+    expect(pictures()).toEqual({
+      name: '다른 보스',
+      portraitUrl: '/images/other-boss-insane.png',
+      lobbyBgUrl: '/images/other-boss-street.png',
+      portraitFace: { x: 60, y: 20, scale: 0.8 },
+    });
+
+    // None of the boss before stays: the window draws its stand-ins.
+    await changeBoss('그림 없는 보스');
+    expect(pictures()).toEqual({
+      name: '그림 없는 보스',
+      portraitUrl: null,
+      lobbyBgUrl: null,
+      portraitFace: { x: 50, y: 50, scale: 1 },
     });
   });
 
