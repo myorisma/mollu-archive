@@ -8718,12 +8718,11 @@ li[data-dnd-dragging] > .drag-handle {
   content: "";
   position: absolute;
   top: 0.28rem;
-  bottom: 0.5625rem;
+  bottom: 0.41rem;
   left: 0;
-  width: 0.3rem;
-  border-radius: 2px;
+  width: 2px;
   background: #7fdcff;
-  transform: skewX(-10deg);
+  transform: skewX(-12deg);
 }
 
 .pc b {
@@ -9058,8 +9057,8 @@ li[data-dnd-dragging] > .drag-handle {
   }
 
   .pc::before {
-    top: 0.3125rem;
-    bottom: 0.4375rem;
+    top: 0.22rem;
+    bottom: 0.39rem;
   }
 
   .mine-link .ig-title {
@@ -9768,8 +9767,8 @@ li[data-dnd-dragging] > .drag-handle {
 
 /* The content word in the party count's slot: the leaned sky tick, then "대결전". */
 .read-content::before {
-  top: 0.3rem;
-  bottom: 0.4rem;
+  top: 0.07rem;
+  bottom: 0.25rem;
 }
 
 .read-content small {
