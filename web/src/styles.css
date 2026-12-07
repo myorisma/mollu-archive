@@ -10753,6 +10753,15 @@ li[data-dnd-dragging] > .drag-handle {
   color: var(--panel-head-current);
 }
 
+/* That group is always open (31.1): its head folds nothing there, so it takes no hover plate. */
+.frame-nav-head[aria-disabled="true"] {
+  cursor: default;
+}
+
+.frame-nav-head[aria-disabled="true"]:hover::before {
+  background: transparent;
+}
+
 /* The chevron at the head's end: down while open, turned right while folded. */
 .frame-nav-chevron {
   flex: none;
