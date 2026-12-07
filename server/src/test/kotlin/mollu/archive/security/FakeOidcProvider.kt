@@ -17,6 +17,7 @@ import java.nio.charset.StandardCharsets
 import java.time.Duration
 import java.time.Instant
 import java.util.Date
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 
 const val FAKE_CLIENT_ID = "fake-client-id"
@@ -69,6 +70,20 @@ object FakeOidcProvider {
     val tokenRequests = AtomicInteger()
     val userInfoRequests = AtomicInteger()
 
+    /** The header every ID token of this provider has: its first part, the same for all. */
+    private val idTokenHeader: JWSHeader =
+        JWSHeader
+            .Builder(JWSAlgorithm.RS256)
+            .keyID(key.keyID)
+            .type(JOSEObjectType.JWT)
+            .build()
+
+    /** That header as the ID token writes it (base64url), which no stored value may hold. */
+    val idTokenHeaderPart: String = idTokenHeader.toBase64URL().toString()
+
+    /** The ID tokens handed out since [reset], whole. */
+    val issuedIdTokens: MutableList<String> = CopyOnWriteArrayList()
+
     /** The `code_verifier` of the last token request (PKCE). */
     @Volatile
     var lastCodeVerifier: String? = null
@@ -116,6 +131,7 @@ object FakeOidcProvider {
         tokenRequests.set(0)
         userInfoRequests.set(0)
         lastCodeVerifier = null
+        issuedIdTokens.clear()
     }
 
     private fun token(exchange: HttpExchange) {
@@ -148,15 +164,9 @@ object FakeOidcProvider {
                 .claim("name", LEAK_NAME)
                 .build()
         val jwt =
-            SignedJWT(
-                JWSHeader
-                    .Builder(JWSAlgorithm.RS256)
-                    .keyID(key.keyID)
-                    .type(JOSEObjectType.JWT)
-                    .build(),
-                claims,
-            )
+            SignedJWT(idTokenHeader, claims)
         jwt.sign(RSASSASigner(if (answer.otherKey) otherKey else key))
+        issuedIdTokens.add(jwt.serialize())
         respond(
             exchange,
             200,

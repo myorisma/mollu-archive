@@ -1,0 +1,112 @@
+import { useSyncExternalStore } from 'react';
+import { isEditorPath } from './siteNav';
+
+/*
+ * The collapsed sidebar of 3안, the 72px rail (docs/design/direction.md 31.2). By default it is
+ * expanded on every screen, except the editor, which starts collapsed below 80rem. Once the person
+ * presses collapse or expand, that choice is remembered on the device (not per account) and wins
+ * at every width; the editor's own start is never stored. With storage blocked the choice lasts
+ * for the page. While collapsed, the editor and the list pages widen their frame to 76rem.
+ */
+
+/** The localStorage key: NAV_COLLAPSED or NAV_EXPANDED, or nothing (the default of the screen). */
+export const NAV_RAIL_STORAGE_KEY = 'mollu-archive.nav-collapsed';
+export const NAV_COLLAPSED = 'collapsed';
+export const NAV_EXPANDED = 'expanded';
+
+/** The width from which the sidebar stands beside the page and can be the rail; below it is a drawer. */
+export const RAIL_SCREEN_QUERY = '(width >= 64rem)';
+
+/** The width under which the editor starts collapsed (31.2 "Collapse default"). */
+export const EDITOR_RAIL_QUERY = '(width < 80rem)';
+
+/** The editor: the 보스 정보 screen that starts a tactic, and a tactic's edit screen. */
+export function isEditorScreen(path: string): boolean {
+  return path === '/tactics/new' || isEditorPath(path);
+}
+
+/**
+ * The pages whose frame widens to 76rem while the sidebar is collapsed (31.2 "Wider content when
+ * collapsed"): the editor and the two tactic lists. Reading pages keep 64rem.
+ */
+export function isWidePage(path: string): boolean {
+  return isEditorScreen(path) || path === '/tactics' || path === '/me/tactics';
+}
+
+function storage(): Storage | null {
+  try {
+    return window.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** The stored choice: true collapsed, false expanded, null none. */
+export function readStoredRail(): boolean | null {
+  try {
+    const value = storage()?.getItem(NAV_RAIL_STORAGE_KEY);
+    if (value === NAV_COLLAPSED) return true;
+    if (value === NAV_EXPANDED) return false;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+let chosen: boolean | null | undefined;
+const listeners = new Set<() => void>();
+
+function current(): boolean | null {
+  if (chosen === undefined) chosen = readStoredRail();
+  return chosen;
+}
+
+/** The person's press of collapse (true) or expand (false): remembered, and it wins from now on. */
+export function chooseRail(collapsed: boolean): void {
+  chosen = collapsed;
+  try {
+    storage()?.setItem(NAV_RAIL_STORAGE_KEY, collapsed ? NAV_COLLAPSED : NAV_EXPANDED);
+  } catch {
+    // Not remembered: the page keeps the choice until it is left.
+  }
+  for (const listener of listeners) listener();
+}
+
+/** Forgets what this page read, so the next read is the stored state again (tests). */
+export function resetRailForTest(): void {
+  chosen = undefined;
+  for (const listener of listeners) listener();
+}
+
+/** The person's choice on this device, or null when there is none. */
+export function useChosenRail(): boolean | null {
+  return useSyncExternalStore((listener) => {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  }, current);
+}
+
+/** Whether [query] matches now, following changes; false where matchMedia is missing. */
+export function useMediaQuery(query: string): boolean {
+  return useSyncExternalStore(
+    (listener) => {
+      const list = window.matchMedia?.(query);
+      list?.addEventListener('change', listener);
+      return () => list?.removeEventListener('change', listener);
+    },
+    () => window.matchMedia?.(query).matches ?? false,
+  );
+}
+
+/**
+ * Whether the sidebar is the rail on [path]: never below 64rem, where it is the drawer; else the
+ * person's choice, else the editor's start below 80rem.
+ */
+export function railFor(
+  chosenRail: boolean | null,
+  path: string,
+  screen: { besidePage: boolean; narrowForEditor: boolean },
+): boolean {
+  if (!screen.besidePage) return false;
+  return chosenRail ?? (isEditorScreen(path) && screen.narrowForEditor);
+}

@@ -73,6 +73,8 @@ export type SaveOutcome =
   | { kind: 'ended' }
   | { kind: 'gone'; why: 'notAuthor' | 'notFound' };
 
+export type SavedOutcome = Extract<SaveOutcome, { kind: 'saved' }>;
+
 /**
  * How a draft discard went (14 item 79):
  * - `discarded`: the server holds no draft. [saved] is the saved content it holds, which the editor
@@ -87,6 +89,13 @@ export type DiscardOutcome =
   | { kind: 'failed' }
   | { kind: 'ended' }
   | { kind: 'gone'; why: 'notAuthor' | 'notFound' };
+
+/**
+ * Whose write the editor met: `save`, someone else saved the tactic (its saved content or its
+ * `updatedAt` changed); `draft`, someone else only wrote or discarded the draft, which leaves both
+ * as they were (TacticService).
+ */
+export type ForeignWrite = 'save' | 'draft';
 
 /** What the check after a 409 found. */
 type Verdict = 'mine' | 'foreign' | 'unmatched' | 'ended' | 'notAuthor' | 'notFound';
@@ -105,8 +114,15 @@ export type AutosaveOptions = {
    * [savedAt].
    */
   onSynced: (saved: TacticContent, savedAt: string) => void;
-  /** Someone else wrote the tactic. */
-  onConflict: () => void;
+  /**
+   * "저장" landed. Called before the snapshot's `saving` turns false, so that the editor shows the
+   * saved content in the same render: a listener of the snapshot renders at once, before the
+   * caller of save() goes on, and would otherwise show the edits as unsaved for one render, which
+   * the bar's live region then says (direction.md 5.8).
+   */
+  onSaved?: (outcome: SavedOutcome) => void;
+  /** Someone else wrote the tactic: saved it, or only wrote or discarded its draft. */
+  onConflict: (by: ForeignWrite) => void;
   /** The server said 401. */
   onSessionEnded: () => void;
 };
@@ -123,6 +139,9 @@ export class Autosave {
   private targetAt: string | null = null;
   /** Whether the server holds a draft, as far as the editor knows. */
   private serverHasDraft = false;
+
+  /** What the last check after a 409 that found someone else's write found. */
+  private foreign: ForeignWrite = 'save';
 
   private phase: 'open' | 'resuming' | 'unmatched' | 'foreign' | 'stopped' = 'open';
   private running = false;
@@ -165,6 +184,11 @@ export class Autosave {
 
   getSnapshot = (): AutosaveSnapshot => this.snapshot;
 
+  /** Whose write the last conflict met: read when a save or a draft ends in `conflict`. */
+  get foreignWrite(): ForeignWrite {
+    return this.foreign;
+  }
+
   start(): void {
     this.running = true;
     if (this.firstChangeAt !== null) this.schedule();
@@ -205,15 +229,21 @@ export class Autosave {
   /**
    * "저장": the whole content, after the drafts on their way. A draft not sent yet is dropped.
    * Pressed again while one is out, it is the same save; while that one waits to read the tactic
-   * again after a 409, the read is tried at once.
+   * again after a 409, the read is tried at once. A save that landed is told to `onSaved` before
+   * the snapshot stops saying "saving".
    */
   save(): Promise<SaveOutcome> {
     this.wake?.();
     if (this.saveFlow) return this.saveFlow;
-    const flow = this.runSave().finally(() => {
-      this.saveFlow = null;
-      this.schedule();
-    });
+    const flow = this.runSave()
+      .then((outcome) => {
+        if (outcome.kind === 'saved') this.options.onSaved?.(outcome);
+        return outcome;
+      })
+      .finally(() => {
+        this.saveFlow = null;
+        this.schedule();
+      });
     this.saveFlow = flow;
     this.update();
     return flow;
@@ -607,7 +637,12 @@ export class Autosave {
     if (!draftIsOurs || !savedIsOurs) {
       this.options.queue.forget();
       this.phase = 'foreign';
-      this.options.onConflict();
+      // A draft write or discard keeps the saved content and updatedAt; a save sets updatedAt.
+      const savedByOther =
+        !savedIsOurs ||
+        (!isSentSave && Date.parse(fresh.updatedAt) !== Date.parse(this.serverSavedAt));
+      this.foreign = savedByOther ? 'save' : 'draft';
+      this.options.onConflict(this.foreign);
       return 'foreign';
     }
     const savedChanged = !sameContent(fresh.tactic, this.serverSaved);

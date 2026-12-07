@@ -57,6 +57,43 @@ const typeTitle = (title: string) =>
   });
 const puts = (sent: Sent[]) => sent.filter((request) => request.method === 'PUT');
 
+/**
+ * Every text the bar's polite line (the save's, direction.md 5.8) shows from now on, in order, the
+ * one it shows now first: what a screen reader may be told. Each mutation gives the text the line
+ * had before it (React rewrites a lone text node in place, so a characterData record's old value
+ * is the line's text), and two renders in one task are two entries. Empty texts are left out.
+ */
+function recordPolite() {
+  const line = document.querySelector('.editor-state > [aria-live="polite"]:not(.draft-failed)');
+  if (line === null) throw new Error('No polite line in the edit bar');
+  const records: MutationRecord[] = [];
+  const observer = new MutationObserver((each) => records.push(...each));
+  observer.observe(line, {
+    childList: true,
+    subtree: true,
+    characterData: true,
+    characterDataOldValue: true,
+  });
+  return {
+    /** The texts so far; stops recording. */
+    stop: (): string[] => {
+      records.push(...observer.takeRecords());
+      observer.disconnect();
+      const before = records.map((record) =>
+        record.type === 'characterData'
+          ? (record.oldValue ?? '')
+          : // A removed node keeps the text it had when it went.
+            [...record.removedNodes].map((node) => node.textContent ?? '').join(''),
+      );
+      const texts: string[] = [];
+      for (const text of [...before, line.textContent ?? '']) {
+        if (text !== '' && texts.at(-1) !== text) texts.push(text);
+      }
+      return texts;
+    },
+  };
+}
+
 /** A save's answer: the title as stored, "{boss name} 택틱" for an empty one (spec 8). */
 const savedAnswer = (revision: number) => (request: Sent) => {
   const { title } = (request.body as { tactic: { title: string } }).tactic;
@@ -482,6 +519,41 @@ describe('EditorPage', () => {
     const body = puts(server.sent)[0].body as { revision: number; tactic: { title: string } };
     expect(body.revision).toBe(3);
     expect(body.tactic.title).toBe('새 제목');
+  });
+
+  // direction.md 5.8: the bar's polite line goes "저장하는 중" and then quiet. Never the unsaved
+  // line in between, or a screen reader hears it right after the save.
+  it('never says the unsaved line between 저장하는 중 and the saved notice', async () => {
+    serveExample({ [PUT]: savedAnswer(4) });
+    await openEditor();
+    typeTitle('새 제목');
+    const spoken = recordPolite();
+
+    fireEvent.click(saveButton());
+    expect(await screen.findByText('저장했습니다.')).toBeTruthy();
+    await act(() => settle());
+    // Before: the unsaved line. Then the save's line, then nothing: the notice tells the rest.
+    expect(spoken.stop()).toEqual(['저장하지 않은 편집 내용이 있습니다', '저장하는 중']);
+  });
+
+  // After a save that did not go through, the edits are still unsaved: the line says so again.
+  it.each([
+    ['refused', () => rejection(400, { code: 'tacticRejected', errors: [] })],
+    ['conflict', () => rejection(409, { code: 'revisionConflict', currentRevision: 5 })],
+    ['failed', () => new Response('', { status: 502 })],
+  ])('says the unsaved line again after a %s save', async (_, answer) => {
+    serveExample({ [PUT]: answer });
+    await openEditor();
+    typeTitle('새 제목');
+    const spoken = recordPolite();
+
+    fireEvent.click(saveButton());
+    await act(() => settle());
+    expect(spoken.stop()).toEqual([
+      '저장하지 않은 편집 내용이 있습니다',
+      '저장하는 중',
+      '저장하지 않은 편집 내용이 있습니다',
+    ]);
   });
 
   // direction.md 5.8 "Edit bar buttons" and 29.1: the yellow final, off while nothing is unsaved.
@@ -1388,7 +1460,7 @@ describe('EditorPage with the automatic draft', () => {
     expect(
       screen.getByText(/다른 곳에서 이 택틱이 바뀌어 임시저장본을 버리지 않았습니다\./),
     ).toBeTruthy();
-    expect(screen.queryByText('다른 곳에서 먼저 저장했습니다.')).toBeNull();
+    expect(document.querySelector('.conflict-panel')).toBeNull();
     expect(noticeText()).toMatch(/에 저장하지 않은 편집 내용이 있습니다\./);
     expect(document.activeElement).toBe(notice());
     await press('이어서 편집');
@@ -1471,6 +1543,126 @@ describe('EditorPage with the automatic draft', () => {
       ['나가기', 'ig-ok is-small'],
     ]);
     expect(document.activeElement).toBe(buttons[0]);
+  });
+
+  // QA of PR 89: a draft written or discarded elsewhere is not a save, and the notice under the
+  // conflict panel must not say otherwise.
+  const conflictTexts = () =>
+    [...(document.querySelector('.conflict-panel')?.querySelectorAll('p') ?? [])]
+      .slice(0, 2)
+      .map((each) => each.textContent);
+  const SAVED_ELSEWHERE = [
+    '다른 곳에서 먼저 저장했습니다.',
+    '다른 탭이나 기기에서 이 택틱을 먼저 저장했습니다. 덮어쓰지 않았습니다. 다른 곳의 내용을 불러오거나, 내 편집 내용을 남겨 두고 옮겨 적을 수 있습니다.',
+  ];
+  const DRAFTED_ELSEWHERE = [
+    '다른 곳에서 먼저 편집했습니다.',
+    '다른 탭이나 기기에서 이 택틱의 임시저장본을 먼저 바꿨습니다. 덮어쓰지 않았습니다. 다른 곳의 내용을 불러오거나, 내 편집 내용을 남겨 두고 옮겨 적을 수 있습니다.',
+  ];
+
+  it.each([
+    [
+      'saved it',
+      SAVED_ELSEWHERE,
+      (row: ReturnType<typeof tacticStore>['row']) => {
+        row.tactic = { ...row.tactic, title: '다른 탭의 저장' };
+        row.draft = null;
+        row.draftSavedAt = null;
+        row.updatedAt = '2026-11-29T06:00:00Z';
+      },
+    ],
+    [
+      'wrote its draft',
+      DRAFTED_ELSEWHERE,
+      (row: ReturnType<typeof tacticStore>['row']) => {
+        row.draft = draftOf({ ...editResponse(EXAMPLE).tactic, title: '다른 탭 초안' });
+        row.draftSavedAt = '2026-11-29T06:00:00Z';
+      },
+    ],
+    [
+      'discarded its draft',
+      DRAFTED_ELSEWHERE,
+      (row: ReturnType<typeof tacticStore>['row']) => {
+        row.draft = null;
+        row.draftSavedAt = null;
+      },
+    ],
+    [
+      // Only updatedAt tells this save: the content saved is the one this tab knows.
+      'saved the same content',
+      SAVED_ELSEWHERE,
+      (row: ReturnType<typeof tacticStore>['row']) => {
+        row.draft = null;
+        row.draftSavedAt = null;
+        row.updatedAt = '2026-11-29T06:00:00Z';
+      },
+    ],
+  ])(
+    'says another tab %s while this one continues the draft, and hides the notice',
+    async (_, texts, write) => {
+      const store = serveStore(DRAFTED);
+      await openEditor();
+      holdClock();
+      await press('이어서 편집');
+      store.row.revision += 1;
+      write(store.row);
+      typeTitle('초안 고침');
+      await wait(2_000);
+
+      expect(conflictTexts()).toEqual(texts);
+      // Only the panel speaks: "…을 이어서 편집하고 있습니다" is not shown under it.
+      expect(notice()).toBeNull();
+      expect(screen.queryByText(/을 이어서 편집하고 있습니다/)).toBeNull();
+
+      // Kept: the panel goes and the notice says again what is on the screen.
+      await press('내 편집 내용 남기기');
+      expect(document.querySelector('.conflict-panel')).toBeNull();
+      expect(noticeText()).toMatch(/^임시저장본\(11월 28일 14:05\)을 이어서 편집하고 있습니다\./);
+    },
+  );
+
+  // "저장된 내용 보기" is gone after the first edit, and only an edit sends a draft: 버리기 is the
+  // control of the notice that can hold the focus when the draft meets the conflict.
+  it('moves a focus on the hidden notice to the conflict panel, not to the page', async () => {
+    const store = serveStore(DRAFTED);
+    await openEditor();
+    holdClock();
+    await press('이어서 편집');
+    store.row.revision += 1;
+    store.row.draft = draftOf({ ...editResponse(EXAMPLE).tactic, title: '다른 탭 초안' });
+    typeTitle('초안 고침');
+    const discard = screen.getByRole('button', { name: '버리기' });
+    discard.focus();
+    expect(notice()?.contains(document.activeElement)).toBe(true);
+    await wait(2_000);
+
+    expect(notice()).toBeNull();
+    const panel = document.querySelector('.conflict-panel');
+    expect(panel?.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement?.textContent).toBe('다시 불러오기');
+  });
+
+  it('says a pressed save met only another tab’s draft, and so do the reload dialog and line', async () => {
+    const store = serveStore();
+    await openEditor();
+    typeTitle('새 제목');
+    store.row.revision += 1;
+    store.row.draft = draftOf({ ...editResponse(EXAMPLE).tactic, title: '다른 탭 초안' });
+    store.row.draftSavedAt = '2026-11-29T06:00:00Z';
+    await press('저장');
+
+    expect(store.row.tactic.title).toBe('시험 택틱');
+    expect(conflictTexts()).toEqual(DRAFTED_ELSEWHERE);
+    await press('다시 불러오기');
+    const dialog = screen.getByRole('dialog', { name: '다시 불러오기' });
+    expect(dialog.querySelector('.dialog-body')?.textContent).toBe(
+      '지금 편집 내용을 버리고, 다른 곳에서 바꾼 내용을 불러옵니다. 버린 내용은 되돌릴 수 없습니다.',
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: '다시 불러오기' }));
+    await flush();
+    expect(screen.getByText('다른 곳에서 바꾼 내용을 불러왔습니다.')).toBeTruthy();
+    // The other tab's draft is offered, over the saved content.
+    expect(noticeText()).toMatch(/에 저장하지 않은 편집 내용이 있습니다\./);
   });
 
   it('shows someone else’s write without taking the focus from the person typing', async () => {

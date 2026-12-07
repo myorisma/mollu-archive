@@ -173,6 +173,35 @@
   --login-head-top: light-dark(#cdeeff, #24497a);
   --login-head-bottom: light-dark(#eef9ff, #1a3558);
   --login-close: light-dark(#2d4664, #0b1a2e);
+  /* The 3안 sidebar panel (direction.md 31.4): its ground, a gradient over a base, with a soft
+     shadow on its right edge in place of a line; the white plate of a hovered row, the account and
+     a tile; the head word of the group holding the current page; the foot strip with its hairline;
+     the tiles' edge, drop, picture and hover. --ink is 7.35:1 or more on every panel color in
+     light and 8.55:1 in dark; the current group's head word 5.74:1 and 8.55:1 at their lowest
+     (measured over the triangles). */
+  --panel-ground: light-dark(#eef6ff, #10243d);
+  --panel-top: light-dark(#f6fbff, #12284a);
+  --panel-bottom: light-dark(#e4f1fd, #0e2038);
+  --panel-shadow:
+    4px 0 14px -6px light-dark(rgb(19 41 75 / 0.28), transparent),
+    4px 0 16px -4px light-dark(transparent, rgb(0 0 0 / 0.6));
+  --panel-plate: light-dark(#ffffff, #17304f);
+  --panel-plate-drop: light-dark(#cfe3f6, #0a1626);
+  --panel-head-current: light-dark(#1561a8, #8fd0ff);
+  --panel-foot: light-dark(#e6f2fd, #0f2139);
+  --panel-foot-line: light-dark(#cfe3f6, #1d3a5e);
+  --tile-edge: light-dark(#cfe0f1, #2b4a70);
+  --tile-drop: light-dark(#c4d8ee, #0a1626);
+  --tile-icon: light-dark(#2a72b8, #8fd0ff);
+  --tile-hover: light-dark(#eef6ff, #1c3a5e);
+  --tile-current-edge: #3aa9dc;
+  --tile-current-drop: #2f8fc4;
+  /* The panel's triangle fields (direction.md 31.4): sky triangles drawn by us as SVG, made by
+     scripts/triangle-field.mjs. A field per theme, as an image has no light-dark(). */
+  --tri-light-top: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='300' viewBox='0 0 240 300'%3E%3Cpolygon points='-32.0,0.0 32.0,0.0 0.0,55.4' fill='%23ffffff' fill-opacity='0.201'/%3E%3Cpolygon points='32.0,0.0 96.0,0.0 64.0,55.4' fill='%23ffffff' fill-opacity='0.189'/%3E%3Cpolygon points='64.0,55.4 96.0,0.0 128.0,55.4' fill='%235bbbff' fill-opacity='0.208'/%3E%3Cpolygon points='128.0,55.4 160.0,0.0 192.0,55.4' fill='%23ffffff' fill-opacity='0.223'/%3E%3Cpolygon points='160.0,0.0 224.0,0.0 192.0,55.4' fill='%235bbbff' fill-opacity='0.128'/%3E%3Cpolygon points='224.0,0.0 288.0,0.0 256.0,55.4' fill='%23ffffff' fill-opacity='0.185'/%3E%3Cpolygon points='288.0,0.0 352.0,0.0 320.0,55.4' fill='%23ffffff' fill-opacity='0.293'/%3E%3Cpolygon points='-16.0,110.8 16.0,55.4 48.0,110.8' fill='%23ffffff' fill-opacity='0.236'/%3E%3Cpolygon points='16.0,55.4 80.0,55.4 48.0,110.8' fill='%235bbbff' fill-opacity='0.162'/%3E%3Cpolygon points='112.0,110.8 144.0,55.4 176.0,110.8' fill='%23ffffff' fill-opacity='0.143'/%3E%3Cpolygon points='144.0,55.4 208.0,55.4 176.0,110.8' fill='%23ffffff' fill-opacity='0.122'/%3E%3Cpolygon points='176.0,110.8 208.0,55.4 240.0,110.8' fill='%235bbbff' fill-opacity='0.126'/%3E%3Cpolygon points='240.0,110.8 272.0,55.4 304.0,110.8' fill='%235bbbff' fill-opacity='0.105'/%3E%3Cpolygon points='272.0,55.4 336.0,55.4 304.0,110.8' fill='%235bbbff' fill-opacity='0.104'/%3E%3Cpolygon points='304.0,110.8 336.0,55.4 368.0,110.8' fill='%235bbbff' fill-opacity='0.200'/%3E%3Cpolygon points='32.0,110.8 96.0,110.8 64.0,166.3' fill='%23ffffff' fill-opacity='0.060'/%3E%3Cpolygon points='64.0,166.3 96.0,110.8 128.0,166.3' fill='%235bbbff' fill-opacity='0.144'/%3E%3Cpolygon points='96.0,110.8 160.0,110.8 128.0,166.3' fill='%235bbbff' fill-opacity='0.093'/%3E%3Cpolygon points='128.0,166.3 160.0,110.8 192.0,166.3' fill='%235bbbff' fill-opacity='0.110'/%3E%3Cpolygon points='160.0,110.8 224.0,110.8 192.0,166.3' fill='%23ffffff' fill-opacity='0.110'/%3E%3Cpolygon points='224.0,110.8 288.0,110.8 256.0,166.3' fill='%23ffffff' fill-opacity='0.066'/%3E%3Cpolygon points='256.0,166.3 288.0,110.8 320.0,166.3' fill='%235bbbff' fill-opacity='0.169'/%3E%3Cpolygon points='288.0,110.8 352.0,110.8 320.0,166.3' fill='%235bbbff' fill-opacity='0.169'/%3E%3Cpolygon points='-16.0,221.7 16.0,166.3 48.0,221.7' fill='%23ffffff' fill-opacity='0.089'/%3E%3Cpolygon points='48.0,221.7 80.0,166.3 112.0,221.7' fill='%235bbbff' fill-opacity='0.055'/%3E%3Cpolygon points='80.0,166.3 144.0,166.3 112.0,221.7' fill='%23ffffff' fill-opacity='0.107'/%3E%3Cpolygon points='112.0,221.7 144.0,166.3 176.0,221.7' fill='%235bbbff' fill-opacity='0.034'/%3E%3Cpolygon points='144.0,166.3 208.0,166.3 176.0,221.7' fill='%23ffffff' fill-opacity='0.078'/%3E%3Cpolygon points='176.0,221.7 208.0,166.3 240.0,221.7' fill='%235bbbff' fill-opacity='0.079'/%3E%3Cpolygon points='208.0,166.3 272.0,166.3 240.0,221.7' fill='%23ffffff' fill-opacity='0.080'/%3E%3Cpolygon points='240.0,221.7 272.0,166.3 304.0,221.7' fill='%23ffffff' fill-opacity='0.123'/%3E%3Cpolygon points='-32.0,221.7 32.0,221.7 0.0,277.1' fill='%235bbbff' fill-opacity='0.061'/%3E%3Cpolygon points='0.0,277.1 32.0,221.7 64.0,277.1' fill='%235bbbff' fill-opacity='0.033'/%3E%3Cpolygon points='160.0,221.7 224.0,221.7 192.0,277.1' fill='%235bbbff' fill-opacity='0.068'/%3E%3Cpolygon points='224.0,221.7 288.0,221.7 256.0,277.1' fill='%23ffffff' fill-opacity='0.023'/%3E%3Cpolygon points='256.0,277.1 288.0,221.7 320.0,277.1' fill='%235bbbff' fill-opacity='0.023'/%3E%3Cpolygon points='16.0,277.1 80.0,277.1 48.0,332.5' fill='%23ffffff' fill-opacity='0.008'/%3E%3Cpolygon points='80.0,277.1 144.0,277.1 112.0,332.5' fill='%235bbbff' fill-opacity='0.007'/%3E%3Cpolygon points='144.0,277.1 208.0,277.1 176.0,332.5' fill='%23ffffff' fill-opacity='0.013'/%3E%3Cpolygon points='176.0,332.5 208.0,277.1 240.0,332.5' fill='%235bbbff' fill-opacity='0.013'/%3E%3Cpolygon points='240.0,332.5 272.0,277.1 304.0,332.5' fill='%235bbbff' fill-opacity='0.018'/%3E%3Cpolygon points='304.0,332.5 336.0,277.1 368.0,332.5' fill='%235bbbff' fill-opacity='0.007'/%3E%3C/svg%3E");
+  --tri-light-foot: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='220' viewBox='0 0 240 220'%3E%3Cg transform='translate(0 220) scale(1 -1)'%3E%3Cpolygon points='-32.0,0.0 32.0,0.0 0.0,55.4' fill='%235bbbff' fill-opacity='0.125'/%3E%3Cpolygon points='0.0,55.4 32.0,0.0 64.0,55.4' fill='%23ffffff' fill-opacity='0.153'/%3E%3Cpolygon points='32.0,0.0 96.0,0.0 64.0,55.4' fill='%23ffffff' fill-opacity='0.075'/%3E%3Cpolygon points='128.0,55.4 160.0,0.0 192.0,55.4' fill='%235bbbff' fill-opacity='0.118'/%3E%3Cpolygon points='160.0,0.0 224.0,0.0 192.0,55.4' fill='%235bbbff' fill-opacity='0.165'/%3E%3Cpolygon points='192.0,55.4 224.0,0.0 256.0,55.4' fill='%235bbbff' fill-opacity='0.133'/%3E%3Cpolygon points='48.0,110.8 80.0,55.4 112.0,110.8' fill='%235bbbff' fill-opacity='0.122'/%3E%3Cpolygon points='80.0,55.4 144.0,55.4 112.0,110.8' fill='%23ffffff' fill-opacity='0.035'/%3E%3Cpolygon points='112.0,110.8 144.0,55.4 176.0,110.8' fill='%23ffffff' fill-opacity='0.119'/%3E%3Cpolygon points='144.0,55.4 208.0,55.4 176.0,110.8' fill='%23ffffff' fill-opacity='0.113'/%3E%3Cpolygon points='240.0,110.8 272.0,55.4 304.0,110.8' fill='%235bbbff' fill-opacity='0.094'/%3E%3Cpolygon points='272.0,55.4 336.0,55.4 304.0,110.8' fill='%235bbbff' fill-opacity='0.050'/%3E%3Cpolygon points='304.0,110.8 336.0,55.4 368.0,110.8' fill='%235bbbff' fill-opacity='0.070'/%3E%3Cpolygon points='-32.0,110.8 32.0,110.8 0.0,166.3' fill='%235bbbff' fill-opacity='0.064'/%3E%3Cpolygon points='0.0,166.3 32.0,110.8 64.0,166.3' fill='%23ffffff' fill-opacity='0.045'/%3E%3Cpolygon points='32.0,110.8 96.0,110.8 64.0,166.3' fill='%235bbbff' fill-opacity='0.086'/%3E%3Cpolygon points='64.0,166.3 96.0,110.8 128.0,166.3' fill='%23ffffff' fill-opacity='0.081'/%3E%3Cpolygon points='128.0,166.3 160.0,110.8 192.0,166.3' fill='%23ffffff' fill-opacity='0.083'/%3E%3Cpolygon points='192.0,166.3 224.0,110.8 256.0,166.3' fill='%235bbbff' fill-opacity='0.034'/%3E%3Cpolygon points='224.0,110.8 288.0,110.8 256.0,166.3' fill='%235bbbff' fill-opacity='0.071'/%3E%3Cpolygon points='-16.0,221.7 16.0,166.3 48.0,221.7' fill='%235bbbff' fill-opacity='0.028'/%3E%3Cpolygon points='48.0,221.7 80.0,166.3 112.0,221.7' fill='%235bbbff' fill-opacity='0.029'/%3E%3Cpolygon points='176.0,221.7 208.0,166.3 240.0,221.7' fill='%235bbbff' fill-opacity='0.029'/%3E%3Cpolygon points='240.0,221.7 272.0,166.3 304.0,221.7' fill='%235bbbff' fill-opacity='0.023'/%3E%3Cpolygon points='272.0,166.3 336.0,166.3 304.0,221.7' fill='%235bbbff' fill-opacity='0.015'/%3E%3C/g%3E%3C/svg%3E");
+  --tri-dark-top: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='300' viewBox='0 0 240 300'%3E%3Cpolygon points='-32.0,0.0 32.0,0.0 0.0,55.4' fill='%235bbbff' fill-opacity='0.107'/%3E%3Cpolygon points='64.0,55.4 96.0,0.0 128.0,55.4' fill='%235bbbff' fill-opacity='0.101'/%3E%3Cpolygon points='128.0,55.4 160.0,0.0 192.0,55.4' fill='%235bbbff' fill-opacity='0.111'/%3E%3Cpolygon points='160.0,0.0 224.0,0.0 192.0,55.4' fill='%235bbbff' fill-opacity='0.074'/%3E%3Cpolygon points='192.0,55.4 224.0,0.0 256.0,55.4' fill='%235bbbff' fill-opacity='0.119'/%3E%3Cpolygon points='256.0,55.4 288.0,0.0 320.0,55.4' fill='%235bbbff' fill-opacity='0.068'/%3E%3Cpolygon points='288.0,0.0 352.0,0.0 320.0,55.4' fill='%235bbbff' fill-opacity='0.059'/%3E%3Cpolygon points='-16.0,110.8 16.0,55.4 48.0,110.8' fill='%235bbbff' fill-opacity='0.080'/%3E%3Cpolygon points='80.0,55.4 144.0,55.4 112.0,110.8' fill='%235bbbff' fill-opacity='0.127'/%3E%3Cpolygon points='144.0,55.4 208.0,55.4 176.0,110.8' fill='%235bbbff' fill-opacity='0.126'/%3E%3Cpolygon points='208.0,55.4 272.0,55.4 240.0,110.8' fill='%235bbbff' fill-opacity='0.086'/%3E%3Cpolygon points='240.0,110.8 272.0,55.4 304.0,110.8' fill='%235bbbff' fill-opacity='0.060'/%3E%3Cpolygon points='304.0,110.8 336.0,55.4 368.0,110.8' fill='%235bbbff' fill-opacity='0.076'/%3E%3Cpolygon points='0.0,166.3 32.0,110.8 64.0,166.3' fill='%235bbbff' fill-opacity='0.050'/%3E%3Cpolygon points='64.0,166.3 96.0,110.8 128.0,166.3' fill='%235bbbff' fill-opacity='0.052'/%3E%3Cpolygon points='96.0,110.8 160.0,110.8 128.0,166.3' fill='%235bbbff' fill-opacity='0.031'/%3E%3Cpolygon points='128.0,166.3 160.0,110.8 192.0,166.3' fill='%235bbbff' fill-opacity='0.043'/%3E%3Cpolygon points='160.0,110.8 224.0,110.8 192.0,166.3' fill='%235bbbff' fill-opacity='0.061'/%3E%3Cpolygon points='224.0,110.8 288.0,110.8 256.0,166.3' fill='%235bbbff' fill-opacity='0.056'/%3E%3Cpolygon points='256.0,166.3 288.0,110.8 320.0,166.3' fill='%235bbbff' fill-opacity='0.075'/%3E%3Cpolygon points='16.0,166.3 80.0,166.3 48.0,221.7' fill='%235bbbff' fill-opacity='0.023'/%3E%3Cpolygon points='80.0,166.3 144.0,166.3 112.0,221.7' fill='%235bbbff' fill-opacity='0.054'/%3E%3Cpolygon points='112.0,221.7 144.0,166.3 176.0,221.7' fill='%235bbbff' fill-opacity='0.069'/%3E%3Cpolygon points='176.0,221.7 208.0,166.3 240.0,221.7' fill='%235bbbff' fill-opacity='0.044'/%3E%3Cpolygon points='208.0,166.3 272.0,166.3 240.0,221.7' fill='%235bbbff' fill-opacity='0.063'/%3E%3Cpolygon points='240.0,221.7 272.0,166.3 304.0,221.7' fill='%235bbbff' fill-opacity='0.041'/%3E%3Cpolygon points='-32.0,221.7 32.0,221.7 0.0,277.1' fill='%235bbbff' fill-opacity='0.015'/%3E%3Cpolygon points='32.0,221.7 96.0,221.7 64.0,277.1' fill='%235bbbff' fill-opacity='0.037'/%3E%3Cpolygon points='64.0,277.1 96.0,221.7 128.0,277.1' fill='%235bbbff' fill-opacity='0.039'/%3E%3Cpolygon points='96.0,221.7 160.0,221.7 128.0,277.1' fill='%235bbbff' fill-opacity='0.034'/%3E%3Cpolygon points='128.0,277.1 160.0,221.7 192.0,277.1' fill='%235bbbff' fill-opacity='0.028'/%3E%3Cpolygon points='224.0,221.7 288.0,221.7 256.0,277.1' fill='%235bbbff' fill-opacity='0.017'/%3E%3Cpolygon points='256.0,277.1 288.0,221.7 320.0,277.1' fill='%235bbbff' fill-opacity='0.032'/%3E%3Cpolygon points='288.0,221.7 352.0,221.7 320.0,277.1' fill='%235bbbff' fill-opacity='0.019'/%3E%3Cpolygon points='-16.0,332.5 16.0,277.1 48.0,332.5' fill='%235bbbff' fill-opacity='0.003'/%3E%3Cpolygon points='16.0,277.1 80.0,277.1 48.0,332.5' fill='%235bbbff' fill-opacity='0.008'/%3E%3Cpolygon points='48.0,332.5 80.0,277.1 112.0,332.5' fill='%235bbbff' fill-opacity='0.004'/%3E%3Cpolygon points='80.0,277.1 144.0,277.1 112.0,332.5' fill='%235bbbff' fill-opacity='0.007'/%3E%3Cpolygon points='112.0,332.5 144.0,277.1 176.0,332.5' fill='%235bbbff' fill-opacity='0.008'/%3E%3Cpolygon points='144.0,277.1 208.0,277.1 176.0,332.5' fill='%235bbbff' fill-opacity='0.004'/%3E%3Cpolygon points='176.0,332.5 208.0,277.1 240.0,332.5' fill='%235bbbff' fill-opacity='0.011'/%3E%3Cpolygon points='304.0,332.5 336.0,277.1 368.0,332.5' fill='%235bbbff' fill-opacity='0.009'/%3E%3C/svg%3E");
+  --tri-dark-foot: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='220' viewBox='0 0 240 220'%3E%3Cg transform='translate(0 220) scale(1 -1)'%3E%3Cpolygon points='-32.0,0.0 32.0,0.0 0.0,55.4' fill='%235bbbff' fill-opacity='0.069'/%3E%3Cpolygon points='0.0,55.4 32.0,0.0 64.0,55.4' fill='%235bbbff' fill-opacity='0.087'/%3E%3Cpolygon points='32.0,0.0 96.0,0.0 64.0,55.4' fill='%235bbbff' fill-opacity='0.045'/%3E%3Cpolygon points='64.0,55.4 96.0,0.0 128.0,55.4' fill='%235bbbff' fill-opacity='0.042'/%3E%3Cpolygon points='192.0,55.4 224.0,0.0 256.0,55.4' fill='%235bbbff' fill-opacity='0.066'/%3E%3Cpolygon points='224.0,0.0 288.0,0.0 256.0,55.4' fill='%235bbbff' fill-opacity='0.092'/%3E%3Cpolygon points='256.0,55.4 288.0,0.0 320.0,55.4' fill='%235bbbff' fill-opacity='0.099'/%3E%3Cpolygon points='288.0,0.0 352.0,0.0 320.0,55.4' fill='%235bbbff' fill-opacity='0.074'/%3E%3Cpolygon points='-16.0,110.8 16.0,55.4 48.0,110.8' fill='%235bbbff' fill-opacity='0.019'/%3E%3Cpolygon points='144.0,55.4 208.0,55.4 176.0,110.8' fill='%235bbbff' fill-opacity='0.068'/%3E%3Cpolygon points='176.0,110.8 208.0,55.4 240.0,110.8' fill='%235bbbff' fill-opacity='0.039'/%3E%3Cpolygon points='272.0,55.4 336.0,55.4 304.0,110.8' fill='%235bbbff' fill-opacity='0.066'/%3E%3Cpolygon points='-32.0,110.8 32.0,110.8 0.0,166.3' fill='%235bbbff' fill-opacity='0.042'/%3E%3Cpolygon points='96.0,110.8 160.0,110.8 128.0,166.3' fill='%235bbbff' fill-opacity='0.035'/%3E%3Cpolygon points='128.0,166.3 160.0,110.8 192.0,166.3' fill='%235bbbff' fill-opacity='0.037'/%3E%3Cpolygon points='192.0,166.3 224.0,110.8 256.0,166.3' fill='%235bbbff' fill-opacity='0.046'/%3E%3Cpolygon points='224.0,110.8 288.0,110.8 256.0,166.3' fill='%235bbbff' fill-opacity='0.049'/%3E%3Cpolygon points='256.0,166.3 288.0,110.8 320.0,166.3' fill='%235bbbff' fill-opacity='0.035'/%3E%3Cpolygon points='288.0,110.8 352.0,110.8 320.0,166.3' fill='%235bbbff' fill-opacity='0.032'/%3E%3Cpolygon points='48.0,221.7 80.0,166.3 112.0,221.7' fill='%235bbbff' fill-opacity='0.024'/%3E%3Cpolygon points='80.0,166.3 144.0,166.3 112.0,221.7' fill='%235bbbff' fill-opacity='0.021'/%3E%3Cpolygon points='112.0,221.7 144.0,166.3 176.0,221.7' fill='%235bbbff' fill-opacity='0.010'/%3E%3Cpolygon points='176.0,221.7 208.0,166.3 240.0,221.7' fill='%235bbbff' fill-opacity='0.023'/%3E%3Cpolygon points='272.0,166.3 336.0,166.3 304.0,221.7' fill='%235bbbff' fill-opacity='0.009'/%3E%3Cpolygon points='304.0,221.7 336.0,166.3 368.0,221.7' fill='%235bbbff' fill-opacity='0.015'/%3E%3C/g%3E%3C/svg%3E");
 
   /*
    * direction.md 3.1: GyeonggiTitle for every letter (the @font-face rules above), Pretendard for
@@ -305,6 +334,19 @@
     --login-head-top: #cdeeff;
     --login-head-bottom: #eef9ff;
     --login-close: #2d4664;
+    --panel-ground: #eef6ff;
+    --panel-top: #f6fbff;
+    --panel-bottom: #e4f1fd;
+    --panel-shadow: 4px 0 14px -6px rgb(19 41 75 / 0.28), 4px 0 16px -4px transparent;
+    --panel-plate: #ffffff;
+    --panel-plate-drop: #cfe3f6;
+    --panel-head-current: #1561a8;
+    --panel-foot: #e6f2fd;
+    --panel-foot-line: #cfe3f6;
+    --tile-edge: #cfe0f1;
+    --tile-drop: #c4d8ee;
+    --tile-icon: #2a72b8;
+    --tile-hover: #eef6ff;
   }
 }
 
@@ -10609,5 +10651,851 @@ li[data-dnd-dragging] > .drag-handle {
   from {
     opacity: 0;
     transform: translateY(8px);
+  }
+}
+
+/*
+ * ===== The new site frame, 3안 (direction.md 31; spec 7 "Site layout (3안)") =====
+ * Drawn under the root class .site-frame (SiteFrame.tsx), where siteFrame.ts turns it on. When the
+ * old frame goes (31.5), its rules above (.site-framed, .site-body, .sidebar, .site-nav*, the rail
+ * and .header-alert) go with it, and this block stays.
+ *
+ * The navigation roots (the sidebar and the narrow menu) carry the class `panel`, the look A:
+ * the panel ground, rows with the party tab's cut plate, the foot strip. `data-nav="tiles"` on a
+ * root adds the look C: the four top items as leaned tiles (31.4). Below 64rem a 56px top bar
+ * holds the logo and the menu button, which opens the drawer, the third root (31.3).
+ */
+.frame-side {
+  display: none;
+}
+
+.frame-nav ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Groups 12px apart, by space alone: no lines between them (31.4). */
+.frame-nav-group + .frame-nav-group {
+  margin-block-start: var(--space-3);
+}
+
+/*
+ * A row: an item, or a group's head (a button that folds the group). 44px, the 20px drawing 10px
+ * before the word; a group's items stand under its word, 30px in. The plate under a row is its
+ * ::before, cut at the right like the party tab (31.4 "Rows"): none at rest, white on hover, sky
+ * for the current page. The focus ring is on the row's box, which the cut does not clip.
+ */
+.frame-nav a,
+.frame-nav-head {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0 0.625rem;
+  border: none;
+  border-radius: var(--radius-s) 0 0 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: var(--tracking-text);
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.frame-nav a::before,
+.frame-nav-head::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: var(--radius-s) 0 0 0;
+  background: transparent;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 0.6875rem) 100%, 0 100%);
+}
+
+/* Only a named group's items stand under its word; the top items (look A) have no head. */
+.frame-nav-head + ul a {
+  padding-inline-start: calc(0.625rem + 30px);
+}
+
+.frame-nav a:hover::before,
+.frame-nav-head:hover::before {
+  background: var(--panel-plate);
+}
+
+.frame-nav a[aria-current="page"] {
+  color: var(--on-sky);
+}
+
+.frame-nav a[aria-current="page"]::before {
+  background: var(--sky);
+}
+
+.frame-nav-icon {
+  flex: none;
+  color: var(--ink-muted);
+}
+
+.frame-nav a[aria-current="page"] .frame-nav-icon {
+  color: var(--on-sky);
+}
+
+/* The head word of the group holding the current page: deep sky (31.4). */
+.frame-nav-group[data-current] > .frame-nav-head {
+  color: var(--panel-head-current);
+}
+
+/* That group is always open (31.1): its head folds nothing there, so it takes no hover plate. */
+.frame-nav-head[aria-disabled="true"] {
+  cursor: default;
+}
+
+.frame-nav-head[aria-disabled="true"]:hover::before {
+  background: transparent;
+}
+
+/* The chevron at the head's end: down while open, turned right while folded. */
+.frame-nav-chevron {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-inline-start: auto;
+  color: var(--ink-muted);
+}
+
+.frame-nav-group[data-folded] .frame-nav-chevron {
+  transform: rotate(-90deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .frame-nav a::before,
+  .frame-nav-head::before {
+    transition: background-color 120ms;
+  }
+
+  .frame-nav-chevron {
+    transition: transform 120ms;
+  }
+}
+
+/*
+ * Look C (data-nav="tiles", 31.4 "Tiles"): the four top items as tiles leaned -10° like the
+ * lobby's buttons, two columns in the sidebar: a 22px drawing over the 14px word, a white plate
+ * with a 1px edge and the game's 2px drop; sky for the current page. The plate is the ::before,
+ * leaned and not cut; the focus ring follows the lean on it.
+ */
+[data-nav="tiles"] .frame-nav-group[data-group="top"] ul {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 12px;
+  padding: 2px 10px 6px 6px;
+}
+
+[data-nav="tiles"] .frame-nav-group[data-group="top"] a {
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  height: 4.25rem;
+  padding: 0;
+  border-radius: var(--radius-s);
+}
+
+[data-nav="tiles"] .frame-nav-group[data-group="top"] a::before {
+  border: 1px solid var(--tile-edge);
+  border-radius: var(--radius-s);
+  background: var(--panel-plate);
+  box-shadow: 0 2px 0 var(--tile-drop);
+  clip-path: none;
+  transform: skewX(-10deg);
+}
+
+[data-nav="tiles"] .frame-nav-group[data-group="top"] .frame-nav-icon {
+  width: 22px;
+  height: 22px;
+  color: var(--tile-icon);
+}
+
+[data-nav="tiles"] .frame-nav-group[data-group="top"] a:hover::before {
+  background: var(--tile-hover);
+}
+
+[data-nav="tiles"] .frame-nav-group[data-group="top"] a[aria-current="page"]::before {
+  border-color: var(--tile-current-edge);
+  background: var(--sky);
+  box-shadow: 0 2px 0 var(--tile-current-drop);
+}
+
+[data-nav="tiles"] .frame-nav-group[data-group="top"] a[aria-current="page"] .frame-nav-icon {
+  color: var(--on-sky);
+}
+
+[data-nav="tiles"] .frame-nav-group[data-group="top"] a:focus-visible {
+  outline: none;
+}
+
+[data-nav="tiles"] .frame-nav-group[data-group="top"] a:focus-visible::before {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* The foot (31.1): the account place, the logout failure band, the mode button, the preview note. */
+.frame-foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-block: var(--space-2) var(--space-3);
+}
+
+/* The member's name and 로그아웃 on a white plate with a 1px drop (31.4 "Foot"). */
+.frame-account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: var(--space-2);
+  padding: 2px 4px 2px 12px;
+  border-radius: var(--radius-s);
+  background: var(--panel-plate);
+  box-shadow: 0 1px 0 var(--panel-plate-drop);
+}
+
+.frame-foot .link-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 0.625rem;
+  border-radius: var(--radius-s);
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: var(--tracking-text);
+}
+
+.frame-foot .link-button:hover {
+  background: var(--band-hover);
+}
+
+/* Sending the logout: the color stays, a dashed underline says "not yet" (direction.md 2.1, 5.1). */
+.frame-foot .link-button[aria-disabled="true"] {
+  text-decoration: underline 1.5px dashed var(--ink);
+  text-underline-offset: 6px;
+}
+
+/* The rose band of a failed logout, under the account row (31.1; its text and colors of 5.1). */
+.frame-alert {
+  margin: 0;
+  padding: var(--space-2) 0.625rem;
+  border: 1px solid var(--error-edge);
+  border-radius: var(--radius-s);
+  background: var(--error-panel);
+  color: var(--text);
+  font-size: var(--size-xs);
+  line-height: 1.6;
+  letter-spacing: var(--tracking-body);
+}
+
+.frame-hint {
+  margin: 0 0 var(--space-2);
+  padding-inline: 0.625rem;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 500;
+  line-height: 1.6;
+  letter-spacing: var(--tracking-body);
+}
+
+.frame-login {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  font-size: var(--size-sm);
+}
+
+/* The mode button as a row of the foot. */
+.frame-foot .theme-toggle {
+  justify-content: flex-start;
+  color: var(--ink);
+}
+
+/* "미리 보기" and 끄기 (31.5 "Preview note"): small, on a dashed edge, apart from the account. */
+.frame-preview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0;
+  padding-inline-start: 0.625rem;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-s);
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: var(--tracking-text);
+}
+
+/*
+ * The top bar below 64rem (31.3): 56px, then the 4px sky line under it (60px in all, which puts the
+ * h1 at 92px), on the band's paper (so theme-color stays), the logo at 105×40 and the menu button
+ * at its end, nothing else.
+ */
+.frame-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  box-sizing: content-box;
+  height: 3.5rem;
+  padding-inline: max(var(--gutter), (100% - var(--frame)) / 2);
+  border-block-end: 4px solid var(--band-edge);
+  background: var(--band);
+  color: var(--on-band);
+}
+
+.frame-bar :focus-visible,
+.frame-drawer-head :focus-visible {
+  outline-color: var(--focus-on-band);
+}
+
+.frame-bar .menu-toggle {
+  display: inline-flex;
+  margin-inline-end: -0.625rem;
+}
+
+.frame-bar-logo {
+  margin-inline-start: -2.5px;
+}
+
+.frame-bar-logo .site-logo {
+  width: 105px;
+  height: 40px;
+}
+
+/*
+ * The drawer (31.3): from the left edge, the screen's height, at most 22.5rem so the scrim shows
+ * beside it, on the band's paper; its head repeats the bar (the logo, and × where the menu button
+ * was), then the menu and the foot, stuck to its bottom. While it is open the page does not scroll.
+ */
+.frame-drawer-dialog {
+  position: fixed;
+  inset: 0 auto 0 0;
+  box-sizing: border-box;
+  width: min(100%, 22.5rem);
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--ink);
+  overflow: hidden;
+}
+
+.frame-drawer-dialog::backdrop {
+  background: var(--scrim);
+}
+
+:root:has(.frame-drawer-dialog[open]) {
+  overflow: hidden;
+}
+
+.frame-drawer {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: 100%;
+  overflow-y: auto;
+  padding-inline: var(--gutter);
+  background: var(--band);
+  box-shadow: var(--panel-shadow);
+}
+
+.frame-drawer-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  height: 3.5rem;
+  margin-block-end: var(--space-2);
+}
+
+.frame-drawer-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-inline-end: -0.625rem;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-s);
+  background: var(--mist);
+  color: var(--on-band);
+  cursor: pointer;
+}
+
+.frame-drawer-close:hover {
+  background: var(--band-hover);
+}
+
+.frame-drawer .menu-nav {
+  flex: 1 0 auto;
+}
+
+.frame-drawer .frame-foot {
+  position: sticky;
+  bottom: 0;
+  margin-inline: calc(-1 * var(--gutter));
+  padding-inline: var(--gutter);
+  background: var(--panel-foot);
+  box-shadow: 0 -1px 0 var(--panel-foot-line);
+}
+
+/* The foot's mode button is a row with its word, as in the sidebar (the phone header's bare
+   picture is for a band). */
+.frame-drawer .theme-toggle {
+  width: auto;
+  padding: 0 0.625rem;
+  margin-inline: -0.625rem;
+}
+
+.frame-drawer .theme-toggle-label {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+}
+
+/*
+ * In the drawer, on the band's paper, a row's hover plate is --fog (31.4 "Rows") and the tiles
+ * stand in one row of four (31.4 "Drawer"), inside the frame (no reach into the gutter).
+ */
+@media (width < 64rem) {
+  .frame-drawer .frame-nav a:not([aria-current="page"]):hover::before,
+  .frame-drawer .frame-nav-head:not([aria-disabled="true"]):hover::before {
+    background: var(--fog);
+  }
+
+  /* A row fills its line 10px into the gutter on both sides, the item rows as the heads. */
+  .frame-drawer .frame-nav a,
+  .frame-drawer .frame-nav-head {
+    width: calc(100% + 1.25rem);
+    margin-inline: -0.625rem;
+  }
+
+  .frame-drawer[data-nav="tiles"] .frame-nav-group[data-group="top"] ul {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px 10px;
+    padding: 8px 4px 4px;
+  }
+
+  .frame-drawer[data-nav="tiles"] .frame-nav-group[data-group="top"] a {
+    width: auto;
+    margin-inline: 0;
+  }
+}
+
+/*
+ * From 64rem (31.1): no header. The sidebar, 15rem, runs the screen's height and sticks, scrolling
+ * inside when it is taller, its foot stuck to its bottom; the page starts at the top in the second
+ * column (2rem at its top, a 64rem frame with a 2rem gutter at least), the footer under it alone.
+ */
+@media (width >= 64rem) {
+  .site-frame {
+    display: grid;
+    grid-template-columns: 15rem minmax(0, 1fr);
+    grid-template-rows: 1fr auto;
+  }
+
+  .site-frame > .frame-narrow {
+    display: none;
+  }
+
+  .site-frame > .frame-side {
+    display: flex;
+    flex-direction: column;
+    grid-area: 1 / 1 / 3 / 2;
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    align-self: start;
+    box-sizing: border-box;
+    height: 100dvh;
+    overflow-y: auto;
+    padding: 14px 10px 0 12px;
+    background: var(--band);
+  }
+
+  .frame-side .frame-logo {
+    align-self: flex-start;
+    margin-block-end: var(--space-3);
+  }
+
+  .frame-side .site-logo {
+    width: 160px;
+    height: 61px;
+  }
+
+  .frame-side-nav {
+    flex: 1 0 auto;
+  }
+
+  .frame-side .frame-foot {
+    position: sticky;
+    bottom: 0;
+    margin-inline: -12px -10px;
+    padding-inline: 12px 10px;
+    background: var(--band);
+  }
+
+  /*
+   * The panel (31.4 "Panel ground"): a pale sky gradient over its base, the triangle fields at the
+   * top right (fading down) and the bottom left (fading up), and a soft shadow on the right edge
+   * in place of a line; the sidebar sits above the page. The foot is a strip with a hairline.
+   */
+  .frame-side.panel {
+    background-color: var(--panel-ground);
+    background-image:
+      var(--tri-light-top), var(--tri-light-foot),
+      linear-gradient(to bottom, var(--panel-top), var(--panel-bottom));
+    background-repeat: no-repeat;
+    background-position:
+      top right,
+      bottom left,
+      0 0;
+    background-size:
+      240px 300px,
+      240px 220px,
+      100% 100%;
+    box-shadow: var(--panel-shadow);
+  }
+
+  :root[data-theme="dark"] .frame-side.panel {
+    background-image:
+      var(--tri-dark-top), var(--tri-dark-foot),
+      linear-gradient(to bottom, var(--panel-top), var(--panel-bottom));
+  }
+
+  .frame-side.panel .frame-foot {
+    background: var(--panel-foot);
+    box-shadow: 0 -1px 0 var(--panel-foot-line);
+  }
+
+  .frame-side.panel .frame-foot .theme-toggle:hover,
+  .frame-side.panel .frame-foot .link-button:hover {
+    background: var(--panel-plate);
+  }
+
+  .site-frame > .page {
+    grid-area: 1 / 2;
+    min-width: 0;
+    padding-block: var(--space-6) var(--space-8);
+    padding-inline: max(var(--space-6), (100% - var(--frame)) / 2);
+  }
+
+  .site-frame > .site-footer {
+    grid-area: 2 / 2;
+    padding-inline: max(var(--space-6), (100% - var(--frame)) / 2);
+  }
+}
+
+/*
+ * The logo row (31.1): the logo, then the collapse button at the row's end. The favicon mark is
+ * the rail's home link (31.2) and shows there only. The button's name is hidden text; in the rail
+ * it shows as the name label on hover and focus, as every rail icon's does.
+ */
+.frame-logo-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+}
+
+/* Below 64rem the sidebar is the drawer, which has no rail. */
+.frame-mark,
+.frame-collapse {
+  display: none;
+}
+
+@media (width >= 64rem) {
+  .frame-collapse {
+    display: inline-flex;
+  }
+}
+
+.frame-mark img {
+  display: block;
+  width: 40px;
+  height: 40px;
+}
+
+.frame-mark .frame-mark-dark,
+:root[data-theme="dark"] .frame-mark .frame-mark-light {
+  display: none;
+}
+
+:root[data-theme="dark"] .frame-mark .frame-mark-dark {
+  display: block;
+}
+
+.frame-collapse,
+.frame-rail-button {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.frame-rail-button {
+  color: var(--ink);
+}
+
+.frame-collapse:hover,
+.frame-rail-button:hover {
+  background: var(--band-hover);
+}
+
+.rail-tip {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/*
+ * Two tactic cards to a row only where the widened frame has about 1100px of its own (31.2
+ * "Caveat"): the 72px rail, the 2rem gutters on both sides, then 1100px. Below that one card is
+ * 48rem at most, as before; at 1024px with the rail a half would be about 438px.
+ */
+@media (width >= 77.25rem) {
+  .site-frame[data-wide] .mine-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/*
+ * The rail (31.2), from 64rem while collapsed: 72px, from the top the favicon mark over the expand
+ * button, the top items as 44px icons (leaned white tiles in look C, a leaned plate on hover and
+ * for the current page in look A), one icon per named group (the current one on a leaned sky
+ * plate), and at the foot the account's icon, the mode button's and, during the preview, 끄기's.
+ * No scroll box here, which would cut the flyouts off; above the page's docked player.
+ */
+@media (width >= 64rem) {
+  .site-frame[data-rail] {
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+  }
+
+  /* The editor and the list pages widen to 76rem while the rail is in (31.2). */
+  .site-frame[data-wide] {
+    --frame: 76rem;
+  }
+
+  /* There the tactic cards go two to a row, about 37rem each: one 48rem card would leave a third
+     of the frame empty. */
+  .site-frame[data-wide] .page > .mine,
+  .site-frame[data-wide] .board-list {
+    max-width: none;
+  }
+
+  .site-frame > .frame-side[data-collapsed] {
+    z-index: 35;
+    overflow: visible;
+    padding: 14px 14px 0;
+  }
+
+  .frame-side[data-collapsed] .frame-logo-row {
+    flex-direction: column;
+    gap: 6px;
+    margin-block-end: var(--space-3);
+  }
+
+  .frame-side[data-collapsed] .frame-logo {
+    display: none;
+  }
+
+  .frame-side[data-collapsed] .frame-mark {
+    display: block;
+    border-radius: var(--radius-s);
+  }
+
+  .frame-side[data-collapsed] .frame-nav-group {
+    position: relative;
+  }
+
+  .frame-side[data-collapsed] .frame-nav-group + .frame-nav-group {
+    margin-block-start: 6px;
+  }
+
+  .frame-side[data-collapsed] .frame-nav-group[data-group="top"] ul {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 0;
+  }
+
+  .frame-side[data-collapsed] .frame-nav-group[data-group="top"] a,
+  .frame-side[data-collapsed] .frame-nav-head {
+    flex-direction: row;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0;
+    border-radius: var(--radius-s);
+  }
+
+  .frame-side[data-collapsed] .frame-nav-group[data-group="top"] a::before,
+  .frame-side[data-collapsed] .frame-nav-head::before {
+    border-radius: var(--radius-s);
+    clip-path: none;
+    transform: skewX(-10deg);
+  }
+
+  .frame-side[data-collapsed] .frame-nav-group[data-group="top"] .frame-nav-icon {
+    width: 20px;
+    height: 20px;
+  }
+
+  .frame-side[data-collapsed] .frame-nav-chevron {
+    display: none;
+  }
+
+  .frame-side[data-collapsed] .frame-nav-group[data-current] > .frame-nav-head::before {
+    background: var(--sky);
+  }
+
+  .frame-side[data-collapsed] .frame-nav-group[data-current] > .frame-nav-head .frame-nav-icon {
+    color: var(--on-sky);
+  }
+
+  /* A word is the icon's name: hidden, and shown as an ink label beside it on hover and focus. */
+  .frame-side[data-collapsed] .frame-word,
+  .frame-side[data-collapsed] .theme-toggle-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .frame-side[data-collapsed] .theme-toggle {
+    position: relative;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+  }
+
+  /* An open flyout stands for its icon's name, which stays hidden then. */
+  .frame-side[data-collapsed]
+    :not([data-open])
+    > :is(a, button):is(:hover, :focus-visible)
+    > :is(.frame-word, .rail-tip, .theme-toggle-label) {
+    inset-block-start: 50%;
+    inset-inline-start: calc(100% + 10px);
+    z-index: 2;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    padding: 4px 8px;
+    border-radius: var(--radius-s);
+    background: var(--ink);
+    clip-path: none;
+    color: var(--paper);
+    font-size: var(--size-xs);
+    font-weight: 700;
+    line-height: 1.4;
+    letter-spacing: var(--tracking-text);
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
+
+  /*
+   * A flyout (31.2): at least 13rem, on paper with a 1px line, 8px round, floating, 12px from the
+   * rail; a 12px title, then the rows on paper (hover --fog). A group's opens at its icon's top,
+   * the account's at the foot's bottom, upward.
+   */
+  .frame-side[data-collapsed] .frame-nav-group:not([data-group="top"]) > ul:not([hidden]),
+  .frame-side[data-collapsed] .frame-flyout:not([hidden]) {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: calc(100% + 26px);
+    z-index: 3;
+    display: block;
+    box-sizing: border-box;
+    width: max-content;
+    min-width: 13rem;
+    padding: var(--space-1);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--paper);
+    box-shadow: var(--shadow-float);
+  }
+
+  .frame-side[data-collapsed] .frame-flyout:not([hidden]) {
+    inset-block: auto 0;
+  }
+
+  .frame-rail-account {
+    position: relative;
+  }
+
+  .frame-flyout-title {
+    padding: var(--space-1) 0.625rem;
+    color: var(--ink-muted);
+    font-size: var(--size-2xs);
+    font-weight: 700;
+    line-height: 1.6;
+    letter-spacing: var(--tracking-text);
+  }
+
+  .frame-side[data-collapsed] .frame-nav-group > ul a {
+    padding-inline-start: 0.625rem;
+  }
+
+  .frame-side[data-collapsed] .frame-nav-group > ul a:hover::before {
+    background: var(--fog);
+  }
+
+  .frame-side[data-collapsed] .frame-flyout .frame-account {
+    background: none;
+    box-shadow: none;
+  }
+
+  .frame-side[data-collapsed] .frame-foot {
+    align-items: center;
+    margin-inline: -14px;
+    padding-inline: 14px;
+  }
+
+  .frame-side[data-collapsed] .frame-foot .frame-flyout {
+    align-items: stretch;
   }
 }

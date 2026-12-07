@@ -312,6 +312,10 @@ test('the skip link goes to the page and the editor asks nothing', async ({ cont
     await expect(page.getByRole('main')).toBeFocused();
     await expect(page).toHaveURL('/me/tactics');
     // The next stop is inside the page, past the header and the sidebar.
+    // My tactics has no write button since writing starts from the tactic list, so its first stop
+    // is the tactic's card, which comes with the list: wait for it, or Tab passes the loading page
+    // and goes on to the footer.
+    await expect(page.getByRole('main').getByRole('link').first()).toBeVisible();
     await page.keyboard.press('Tab');
     expect(
       await page.evaluate(() => document.querySelector('main')?.contains(document.activeElement)),
