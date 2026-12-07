@@ -10611,3 +10611,254 @@ li[data-dnd-dragging] > .drag-handle {
     transform: translateY(8px);
   }
 }
+
+/*
+ * ===== The new site frame, 3안 (direction.md 31; spec 7 "Site layout (3안)") =====
+ * Drawn under the root class .site-frame (SiteFrame.tsx), where siteFrame.ts turns it on. When the
+ * old frame goes (31.5), its rules above (.site-framed, .site-body, .sidebar, .site-nav*, the rail
+ * and .header-alert) go with it, and this block stays.
+ *
+ * So far plain: the frame, the regrouped menu and the foot. The look (C, with A as a switch, 31.4),
+ * folding groups (31.1), the collapse button and rail (31.2) and the 56px top bar with its drawer
+ * (31.3) come next. Below 64rem the page keeps today's header band, with this frame's menu and foot
+ * in its menu; the band's own mode button stands for the foot's there.
+ */
+.frame-side {
+  display: none;
+}
+
+.site-frame .header-menu .frame-foot .theme-toggle {
+  display: none;
+}
+
+.frame-nav ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Groups 12px apart, by space alone (31.4). */
+.frame-nav-group + .frame-nav-group {
+  margin-block-start: var(--space-3);
+}
+
+/* A group's name, with its 20px drawing; the items stand under its words (30px in). */
+.frame-nav-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 2.75rem;
+  margin: 0;
+  padding: 0 0.625rem;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: var(--tracking-text);
+}
+
+.frame-nav-group[data-current] > .frame-nav-label {
+  color: var(--ink);
+}
+
+.frame-nav a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 2.75rem;
+  padding: 0 0.625rem;
+  border-radius: var(--radius-s);
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: var(--tracking-text);
+  text-decoration: none;
+}
+
+.frame-nav-label + ul a {
+  padding-inline-start: calc(0.625rem + 30px);
+}
+
+.frame-nav a:hover {
+  background: var(--band-hover);
+}
+
+/* The current page on the sky, its word in --on-sky (31.4; the cut plate comes with the look). */
+.frame-nav a[aria-current="page"] {
+  background: var(--sky);
+  color: var(--on-sky);
+}
+
+.frame-nav-icon {
+  flex: none;
+  color: var(--ink-muted);
+}
+
+.frame-nav-label .frame-nav-icon,
+.frame-nav a[aria-current="page"] .frame-nav-icon {
+  color: inherit;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .frame-nav a {
+    transition: background-color 120ms;
+  }
+}
+
+/* The foot (31.1): the account place, the logout failure band, the mode button, the preview note. */
+.frame-foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-block: var(--space-2) var(--space-3);
+}
+
+.frame-account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: var(--space-2);
+  padding-inline-start: 0.625rem;
+}
+
+.frame-foot .link-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 0.625rem;
+  border-radius: var(--radius-s);
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: var(--tracking-text);
+}
+
+.frame-foot .link-button:hover {
+  background: var(--band-hover);
+}
+
+/* Sending the logout: the color stays, a dashed underline says "not yet" (direction.md 2.1, 5.1). */
+.frame-foot .link-button[aria-disabled="true"] {
+  text-decoration: underline 1.5px dashed var(--ink);
+  text-underline-offset: 6px;
+}
+
+/* The rose band of a failed logout, under the account row (31.1; its text and colors of 5.1). */
+.frame-alert {
+  margin: 0;
+  padding: var(--space-2) 0.625rem;
+  border: 1px solid var(--error-edge);
+  border-radius: var(--radius-s);
+  background: var(--error-panel);
+  color: var(--text);
+  font-size: var(--size-xs);
+  line-height: 1.6;
+  letter-spacing: var(--tracking-body);
+}
+
+.frame-hint {
+  margin: 0 0 var(--space-2);
+  padding-inline: 0.625rem;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 500;
+  line-height: 1.6;
+  letter-spacing: var(--tracking-body);
+}
+
+.frame-login {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  font-size: var(--size-sm);
+}
+
+/* The mode button as a row of the foot. */
+.frame-foot .theme-toggle {
+  justify-content: flex-start;
+  color: var(--ink);
+}
+
+/* "미리 보기" and 끄기 (31.5 "Preview note"): small, on a dashed edge, apart from the account. */
+.frame-preview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0;
+  padding-inline-start: 0.625rem;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-s);
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: var(--tracking-text);
+}
+
+/*
+ * From 64rem (31.1): no header. The sidebar, 15rem, runs the screen's height and sticks, scrolling
+ * inside when it is taller, its foot stuck to its bottom; the page starts at the top in the second
+ * column (2rem at its top, a 64rem frame with a 2rem gutter at least), the footer under it alone.
+ */
+@media (width >= 64rem) {
+  .site-frame {
+    display: grid;
+    grid-template-columns: 15rem minmax(0, 1fr);
+    grid-template-rows: 1fr auto;
+  }
+
+  .site-frame > .frame-narrow {
+    display: none;
+  }
+
+  .site-frame > .frame-side {
+    display: flex;
+    flex-direction: column;
+    grid-area: 1 / 1 / 3 / 2;
+    position: sticky;
+    top: 0;
+    align-self: start;
+    box-sizing: border-box;
+    height: 100dvh;
+    overflow-y: auto;
+    padding: 14px 10px 0 12px;
+    border-inline-end: 1px solid var(--line);
+    background: var(--band);
+  }
+
+  .frame-side .frame-logo {
+    align-self: flex-start;
+    margin-block-end: var(--space-3);
+  }
+
+  .frame-side .site-logo {
+    width: 160px;
+    height: 61px;
+  }
+
+  .frame-side-nav {
+    flex: 1 0 auto;
+  }
+
+  .frame-side .frame-foot {
+    position: sticky;
+    bottom: 0;
+    background: var(--band);
+  }
+
+  .site-frame > .page {
+    grid-area: 1 / 2;
+    min-width: 0;
+    padding-block: var(--space-6) var(--space-8);
+    padding-inline: max(var(--space-6), (100% - var(--frame)) / 2);
+  }
+
+  .site-frame > .site-footer {
+    grid-area: 2 / 2;
+    padding-inline: max(var(--space-6), (100% - var(--frame)) / 2);
+  }
+}
