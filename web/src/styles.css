@@ -11158,6 +11158,18 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 /*
+ * Two tactic cards to a row only where the widened frame has about 1100px of its own (31.2
+ * "Caveat"): the 72px rail, the 2rem gutters on both sides, then 1100px. Below that one card is
+ * 48rem at most, as before; at 1024px with the rail a half would be about 438px.
+ */
+@media (width >= 77.25rem) {
+  .site-frame[data-wide] .mine-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/*
  * The rail (31.2), from 64rem while collapsed: 72px, from the top the favicon mark over the expand
  * button, the top items as 44px icons (leaned white tiles in look C, a leaned plate on hover and
  * for the current page in look A), one icon per named group (the current one on a leaned sky
@@ -11179,11 +11191,6 @@ li[data-dnd-dragging] > .drag-handle {
   .site-frame[data-wide] .page > .mine,
   .site-frame[data-wide] .board-list {
     max-width: none;
-  }
-
-  .site-frame[data-wide] .mine-list {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .site-frame > .frame-side[data-collapsed] {

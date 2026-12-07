@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
-import { expectFits } from './editor';
+import { createTactic, expectFits } from './editor';
 import { applyDarkTheme } from './theme-attribute';
 
 // The new site frame, 3안 (docs/design/direction.md 31), while its switch is off: this device's
@@ -544,6 +544,26 @@ test('while collapsed the editor and the tactic lists widen to 76rem, other page
     for (const path of ['/future', '/raids']) {
       await page.goto(path);
       expect(await frameWidth(), path).toBe(1024);
+    }
+  });
+});
+
+// Two cards to a row only where the widened frame has about 1100px (31.2 "Caveat"): from a
+// 1236px window with the rail; at 1200 the frame is 1064px and the cards stay one to a row.
+test('the cards go two to a row only with about 1100px of frame', async ({ page, context }) => {
+  await page.setViewportSize({ width: 1440, height: HEIGHT });
+  await asMember(page, async () => {
+    await createTactic(context, page);
+    await page.goto('/me/tactics?preview=layout');
+    await sideOf(page).getByRole('button', { name: '사이드 메뉴 접기' }).click();
+    const list = page.locator('.mine-list');
+    const columns = () =>
+      list.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(' ').length);
+    await expect(list).toHaveCSS('display', 'grid');
+    expect(await columns()).toBe(2);
+    for (const width of [1236, 1235, 1024]) {
+      await page.setViewportSize({ width, height: HEIGHT });
+      await expect(list, `at ${width}`).toHaveCSS('display', width >= 1236 ? 'grid' : 'flex');
     }
   });
 });
