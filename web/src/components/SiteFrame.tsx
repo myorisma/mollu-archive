@@ -1,12 +1,4 @@
-import {
-  type ReactNode,
-  type RefObject,
-  useCallback,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from 'react';
+import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Link } from 'react-router';
 import { useAccount, viewerOf } from '../account';
@@ -214,8 +206,6 @@ type Flyout = {
 function useFlyout(path: string, rail: boolean, side: RefObject<HTMLElement | null>): Flyout {
   const [openOn, setOpenOn] = useState<{ id: string; path: string } | null>(null);
   const openId = rail && openOn?.path === path ? openOn.id : null;
-  // Stable for a screen, so an effect can call it when something happens, not on every render.
-  const open = useCallback((id: string) => setOpenOn({ id, path }), [path]);
 
   useEffect(() => {
     const owner = openId && side.current?.querySelector<HTMLElement>(`[data-flyout="${openId}"]`);
@@ -252,7 +242,7 @@ function useFlyout(path: string, rail: boolean, side: RefObject<HTMLElement | nu
   return {
     isOpen: (id) => openId === id,
     toggle: (id) => setOpenOn(openId === id ? null : { id, path }),
-    open,
+    open: (id) => setOpenOn({ id, path }),
     close: () => setOpenOn(null),
   };
 }
@@ -497,12 +487,13 @@ function RailFoot({
   const panelId = useId();
   const open = flyout.isOpen('account');
   // A failed logout is shown in the account's flyout, which may have closed while the request
-  // was out: it opens again with the band, and the failure is read from outside it, as a closed
-  // flyout reads nothing.
-  const { open: openFlyout } = flyout;
-  useEffect(() => {
-    if (alert) openFlyout('account');
-  }, [alert, openFlyout]);
+  // was out: it opens again with the band, once, when the failure comes (not on later screens,
+  // though the band stays until the next press), and the failure is read from outside it, as a
+  // closed flyout reads nothing.
+  const onError = (message: string | null) => {
+    onLogoutError(message);
+    if (message) flyout.open('account');
+  };
   return (
     <div className="frame-foot">
       {account.status === 'member' && (
@@ -520,7 +511,7 @@ function RailFoot({
           <div id={panelId} className="frame-flyout" hidden={!open}>
             <div className="frame-account">
               <span className="account-name">{teacherName(account.me)}</span>
-              <LogoutButton className="link-button" onError={onLogoutError} />
+              <LogoutButton className="link-button" onError={onError} />
             </div>
             {alert && <p className="frame-alert">{alert}</p>}
           </div>
