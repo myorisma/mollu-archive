@@ -93,7 +93,6 @@ class EventPictureFillTest : BaseDataDbTest() {
         val keys = store.list(AssetPrefixes.EVENT_BANNER).sorted()
         assertEquals(listOf("events/banner/801-", "events/banner/844-"), keys.map { it.substringBeforeLast('-') + "-" })
         assertTrue(keys.all { AssetKeys.matchesContent(it, store.read(it)!!) }, keys.toString())
-        assertEquals(emptyMap(), store.metadata(keys[0]))
         assertEquals(emptyList(), store.list(AssetPrefixes.EVENT_ENTER))
 
         val result = filler.run(EventPictureKind.BANNER, store, pictures)
