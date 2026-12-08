@@ -8728,13 +8728,19 @@ li[data-dnd-dragging] > .drag-handle {
   white-space: nowrap;
 }
 
+/* The tick is a flex item on the number's baseline, not a box set from the line's edges: the
+   glyphs keep their place on the baseline with the font's metric overrides or without them
+   (released Safari ignores them; direction.md 3.5), so the tick stays as tall as the text in
+   both. The margins put it at the padding's start, where it was. Measured 2026-12-08: its ends
+   within 0.5px of the text's in Chromium at DPR 1 and 2 and in WebKit with and without the
+   overrides. */
 .pc::before {
   content: "";
-  position: absolute;
-  top: 0.34rem;
-  bottom: 0.35rem;
-  left: 0;
+  position: relative;
+  top: 0.5px;
   width: 2px;
+  height: 15.5px;
+  margin-inline: -0.75rem calc(0.75rem - 4px);
   background: #7fdcff;
   transform: skewX(-12deg);
 }
@@ -8985,6 +8991,16 @@ li[data-dnd-dragging] > .drag-handle {
   white-space: nowrap;
 }
 
+/* The count a little lower than its box: without the font's metric overrides (released Safari,
+   direction.md 3.5) it sat 1px above the heart, with them 0 to 0.5px. A transform, not a top:
+   Chromium rounds a relative top to a whole pixel (1px below the heart at half the places) and
+   0.4px of transform to none at DPR 1 and to one device pixel at DPR 2. Measured 2026-12-08: the
+   count against the heart at four sub-pixel places, Chromium 0 (DPR 1) and +0.5 (DPR 2), WebKit
+   0, WebKit without the overrides -0.5. */
+.mine-likes .react-count {
+  transform: translateY(0.4px);
+}
+
 /* The heart is in color only on a tactic the viewer liked (5.9 "Liked and not liked"): otherwise
    the same game heart in gray. The drawn heart, when the picture is missing, is filled in the game
    heart's pink or in a gray. The count keeps the row's white either way. */
@@ -9071,8 +9087,8 @@ li[data-dnd-dragging] > .drag-handle {
   }
 
   .pc::before {
-    top: 0.25rem;
-    bottom: 0.36rem;
+    top: 1px;
+    height: 14px;
   }
 
   .mine-link .ig-title {
@@ -9283,8 +9299,18 @@ li[data-dnd-dragging] > .drag-handle {
   color: #ffffff;
   font-size: var(--size-2xs);
   font-weight: 700;
-  line-height: 1.25;
+  line-height: 16px;
   text-align: center;
+}
+
+/* The word 0.4px up, with the 16px line above: Chromium rounds the word to whole pixels and
+   moves with the line, WebKit keeps it and moves with the transform. Without the font's metric
+   overrides (released Safari, direction.md 3.5) the word sat 0.7px low; measured 2026-12-08 it is
+   within 0.5px of the strip's middle in Chromium at DPR 1 and 2 and in WebKit with and without
+   the overrides (DPR 2 and 3). */
+.portrait-badge > span {
+  display: inline-block;
+  transform: translateY(-0.4px);
 }
 
 @media (forced-colors: active) {

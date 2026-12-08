@@ -822,13 +822,25 @@ describe('text centring without nudges (direction.md 3.5)', () => {
   });
 
   it('keeps the sky ticks as tall as the text beside them', () => {
-    const tick = (rule: Map<string, string>) => [rule.get('top'), rule.get('bottom')];
-    expect(tick(onlyRule('.pc::before'))).toEqual(['0.34rem', '0.35rem']);
-    expect(tick(onlyRule('.pc::before', ['@media (width < 40rem)']))).toEqual([
-      '0.25rem',
-      '0.36rem',
+    // The card's tick stands on the number's baseline (a flex item), so it moves with the text
+    // with the font's metric overrides and without them (e2e/font-metrics.spec.ts).
+    const card = onlyRule('.pc::before');
+    expect([card.get('position'), card.get('top'), card.get('height')]).toEqual([
+      'relative',
+      '0.5px',
+      '15.5px',
     ]);
-    expect(tick(onlyRule('.read-content::before'))).toEqual(['0.13rem', '0.25rem']);
+    expect(card.has('bottom')).toBe(false);
+    const phone = onlyRule('.pc::before', ['@media (width < 40rem)']);
+    expect([phone.get('top'), phone.get('height')]).toEqual(['1px', '14px']);
+    const read = onlyRule('.read-content::before');
+    expect([read.get('top'), read.get('bottom')]).toEqual(['0.13rem', '0.25rem']);
+  });
+
+  it('moves the card like count and the 복각 word by a transform, which the engines round alike', () => {
+    expect(onlyRule('.mine-likes .react-count').get('transform')).toBe('translatey(0.4px)');
+    expect(onlyRule('.portrait-badge').get('line-height')).toBe('16px');
+    expect(onlyRule('.portrait-badge > span').get('transform')).toBe('translatey(-0.4px)');
   });
 });
 

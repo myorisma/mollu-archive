@@ -100,6 +100,13 @@ const EDITOR_AND_READ = /[\\/](editor|editor-[a-z-]+|read|share|list)\.spec\.ts$
  */
 const withFirefox = process.env.MOLLU_E2E_FIREFOX === '1';
 
+/**
+ * The places the font's metric overrides move (direction.md 3.5). Released Safari ignores the
+ * overrides (MDN browser-compat-data: Safari "preview" only), so WebKit runs them twice: as it is,
+ * and with the overrides taken out of the CSS (metadata.fontOverride, read by the spec).
+ */
+const FONT_METRICS = /[\\/]font-metrics\.spec\.ts$/;
+
 export default defineConfig({
   testDir: './e2e',
   // Browser tests only: e2e/*.test.ts are Vitest's unit tests of the helpers here.
@@ -135,14 +142,21 @@ export default defineConfig({
           {
             name: 'firefox',
             use: { ...devices['Desktop Firefox'], ...localOnly },
-            testMatch: EDITOR_AND_READ,
+            testMatch: [EDITOR_AND_READ, FONT_METRICS],
           },
         ]
       : []),
     {
       name: 'webkit',
       use: { ...devices['Desktop Safari'], ...localOnly },
-      testMatch: EDITOR_AND_READ,
+      testMatch: [EDITOR_AND_READ, FONT_METRICS],
+    },
+    {
+      // Released Safari, which ignores the font's metric overrides (FONT_METRICS above).
+      name: 'webkit-no-font-override',
+      use: { ...devices['Desktop Safari'], ...localOnly },
+      metadata: { fontOverride: 'off' },
+      testMatch: FONT_METRICS,
     },
   ],
   // Playwright stops both servers when the tests end: when they pass, fail, or on Ctrl+C in the
