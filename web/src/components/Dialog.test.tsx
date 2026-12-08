@@ -44,3 +44,104 @@ describe('Dialog', () => {
     expect(document.activeElement).toBe(opener);
   });
 });
+
+/**
+ * A window with a sentence, opened from a button; [busy] makes it refuse to close, as a save does,
+ * and [backdropClose] is passed on.
+ */
+function Window({ busy = false, backdropClose }: { busy?: boolean; backdropClose?: boolean }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}>
+        열기
+      </button>
+      {open && (
+        <Dialog
+          title="창"
+          backdropClose={backdropClose}
+          onClose={() => {
+            if (!busy) setOpen(false);
+          }}
+        >
+          <p>글</p>
+        </Dialog>
+      )}
+    </>
+  );
+}
+
+/** Opens [Window] by keyboard and gives its box a place on the screen, which jsdom has not. */
+function openWindow(busy = false, backdropClose?: boolean) {
+  render(<Window busy={busy} backdropClose={backdropClose} />);
+  const opener = screen.getByRole('button', { name: '열기' });
+  opener.focus();
+  fireEvent.click(opener);
+  const dialog = document.querySelector('dialog') as HTMLDialogElement;
+  dialog.getBoundingClientRect = () => new DOMRect(100, 100, 400, 300);
+  return { opener, dialog };
+}
+
+const OUTSIDE = { clientX: 10, clientY: 10 };
+const INSIDE = { clientX: 110, clientY: 110 };
+
+describe('Dialog on the backdrop', () => {
+  it('closes on a press on the backdrop, the focus back on the opener', () => {
+    const { opener, dialog } = openWindow();
+    fireEvent.pointerDown(dialog, OUTSIDE);
+    fireEvent.click(dialog, OUTSIDE);
+    expect(dialog.isConnected).toBe(false);
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it('stays on a press inside the box, its padding too', () => {
+    const { dialog } = openWindow();
+    const text = screen.getByText('글');
+    fireEvent.pointerDown(text, INSIDE);
+    fireEvent.click(text, INSIDE);
+    fireEvent.pointerDown(dialog, INSIDE);
+    fireEvent.click(dialog, INSIDE);
+    expect(dialog.isConnected).toBe(true);
+  });
+
+  it('stays on a drag from inside the box out to the backdrop', () => {
+    const { dialog } = openWindow();
+    fireEvent.pointerDown(screen.getByText('글'), INSIDE);
+    fireEvent.click(dialog, OUTSIDE);
+    expect(dialog.isConnected).toBe(true);
+  });
+
+  it('stays on a press that starts on the backdrop and ends on the padding', () => {
+    const { dialog } = openWindow();
+    fireEvent.pointerDown(dialog, OUTSIDE);
+    fireEvent.mouseDown(dialog, OUTSIDE);
+    fireEvent.click(dialog, INSIDE);
+    expect(dialog.isConnected).toBe(true);
+  });
+
+  // WebKit, after a native drag of a link: the next press brings a mousedown but no pointerdown.
+  it('closes on a backdrop press that brings only a mousedown', () => {
+    const { dialog } = openWindow();
+    fireEvent.mouseDown(dialog, OUTSIDE);
+    fireEvent.click(dialog, OUTSIDE);
+    expect(dialog.isConnected).toBe(false);
+  });
+
+  it('stays on the backdrop with backdropClose off, and Esc still closes', () => {
+    const { opener, dialog } = openWindow(false, false);
+    fireEvent.pointerDown(dialog, OUTSIDE);
+    fireEvent.click(dialog, OUTSIDE);
+    expect(dialog.isConnected).toBe(true);
+    fireEvent(dialog, new Event('cancel', { cancelable: true }));
+    expect(dialog.isConnected).toBe(false);
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it('stays on the backdrop as on Esc while the caller refuses to close', () => {
+    const { dialog } = openWindow(true);
+    fireEvent(dialog, new Event('cancel', { cancelable: true }));
+    fireEvent.pointerDown(dialog, OUTSIDE);
+    fireEvent.click(dialog, OUTSIDE);
+    expect(dialog.isConnected).toBe(true);
+  });
+});
