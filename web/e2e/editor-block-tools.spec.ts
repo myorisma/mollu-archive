@@ -235,8 +235,10 @@ test('a deleted card comes back with 되돌리기 in the status line', async ({ 
   await expect(page.locator('p.visually-hidden[aria-live="polite"]')).toHaveText(
     'Auto 카드를 지웠습니다. 되돌리기로 되살릴 수 있습니다.',
   );
-  // A touch press area may reach 5px up and 10px down (styles.css): the gaps are there, so it
-  // covers neither the adders' row above nor the list below.
+  // A touch press area may reach 5px up and 10px down: the gaps are there, so it covers neither the
+  // adders' row above nor the list below. The 5 and 10 are the inset of the coarse-pointer
+  // `.steps-undo::before` rule in styles.css, which these fine-pointer runs do not draw: change
+  // them together.
   const undo = await box(page.locator('.steps-undo'));
   const row = await box(page.locator('.steps-head-row'));
   const headBox = await box(head);
@@ -261,6 +263,35 @@ test('a deleted card comes back with 되돌리기 in the status line', async ({ 
   await page.keyboard.press('1');
   await expect(takeBack).toHaveCount(0);
   await expect(page.getByRole('button', { name: '+ 카드 추가' })).toBeFocused();
+});
+
+// Safari, and Firefox on macOS, leave the focus on the page on a mouse click: the next mouse action
+// after a delete, with 되돌리기 never focused, moves neither the focus nor the scroll. The test
+// engines focus a clicked button, so that press is a click event with the focus left on the page.
+test('a mouse action after a delete leaves the focus and the scroll alone', async ({
+  page,
+  context,
+}) => {
+  await open(page, context);
+  await page.getByRole('button', { name: '카드 삭제' }).click();
+  await expect(page.locator('.steps-undo')).toBeVisible();
+  const adder = page.getByRole('button', { name: '+ 카드 추가' });
+  const scrolled = () =>
+    page.evaluate(() => [window.scrollY, document.querySelector('.steps-scroll')?.scrollTop]);
+  const press = async (target: Locator) => {
+    await target.scrollIntoViewIfNeeded();
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    const before = await scrolled();
+    await target.dispatchEvent('click');
+    return before;
+  };
+  // The start-skill mode, then a pick: the content changes and nothing else takes the focus.
+  await press(page.getByRole('button', { name: '시작 스킬 편집 모드' }));
+  await expect(page.locator('.steps-undo')).toBeVisible();
+  const before = await press(page.getByRole('button', { name: / 시작 스킬$/ }).first());
+  await expect(page.locator('.steps-undo')).toHaveCount(0);
+  await expect(adder).not.toBeFocused();
+  expect(await scrolled()).toEqual(before);
 });
 
 // T7 and T8 in the browser: Space on the checked 시점 clears it, and Esc closes the open card, but

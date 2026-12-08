@@ -109,7 +109,9 @@ export function StepsEditor({
   const canTakeBack = deleted !== null && deleted.left === content && status?.text === deleted.text;
   // "되돌리기" gone under the focus (Ctrl+Z, a digit, any next action): the focus goes to the step
   // it brought back, else to "+ 카드 추가", so it stays in the box and its keys go on working.
-  // Chromium blurs a focused button as it is removed, so a focus left on nothing counts too.
+  // Chromium blurs a focused button as it is removed, with no next element: that blur keeps the
+  // flag. A mouse click in WebKit leaves the focus on the page too, but never on 되돌리기, so the
+  // focus counts as lost only when it was on it.
   const undoFocused = useRef(false);
   const undoShown = useRef(false);
   useEffect(() => {
@@ -117,9 +119,8 @@ export function StepsEditor({
     undoShown.current = canTakeBack;
     if (canTakeBack || !wasShown || deleted === null) return;
     const lost =
-      undoFocused.current ||
-      document.activeElement === null ||
-      document.activeElement === document.body;
+      undoFocused.current &&
+      (document.activeElement === null || document.activeElement === document.body);
     undoFocused.current = false;
     if (!lost) return;
     focusLater(
@@ -338,8 +339,8 @@ export function StepsEditor({
                     onFocus={() => {
                       undoFocused.current = true;
                     }}
-                    onBlur={() => {
-                      undoFocused.current = false;
+                    onBlur={(event) => {
+                      if (event.relatedTarget !== null) undoFocused.current = false;
                     }}
                   >
                     <UndoIcon />
