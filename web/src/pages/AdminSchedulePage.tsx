@@ -1,4 +1,12 @@
-import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from 'react';
+import {
+  type FormEvent,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import {
   ApiError,
   type Baseline,
@@ -275,6 +283,8 @@ function SavedSection({
   const titleId = useId();
   const [deleting, setDeleting] = useState<ScheduleNotice | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  // The 이 공지 삭제 that opened the confirm, named because WebKit does not focus a clicked button.
+  const deleteOpener = useRef<HTMLElement | null>(null);
 
   return (
     <section aria-labelledby={titleId} className="admin-section">
@@ -305,7 +315,8 @@ function SavedSection({
             <button
               type="button"
               className="tool-button danger"
-              onClick={() => {
+              onClick={(event) => {
+                deleteOpener.current = event.currentTarget;
                 setDone(null);
                 setDeleting(notice);
               }}
@@ -319,6 +330,7 @@ function SavedSection({
         <DeleteDialog
           notice={deleting}
           onCancel={() => setDeleting(null)}
+          returnFocus={deleteOpener}
           onDeleted={async (message) => {
             setDeleting(null);
             setDone(message);
@@ -333,10 +345,12 @@ function SavedSection({
 function DeleteDialog({
   notice,
   onCancel,
+  returnFocus,
   onDeleted,
 }: {
   notice: ScheduleNotice;
   onCancel: () => void;
+  returnFocus: RefObject<HTMLElement | null>;
   onDeleted: (message: string) => Promise<void>;
 }) {
   const [busy, setBusy] = useState(false);
@@ -365,7 +379,12 @@ function DeleteDialog({
   }
 
   return (
-    <Dialog title="이 공지의 일정을 삭제할까요?" onClose={close} initialFocus=".dialog-cancel">
+    <Dialog
+      title="이 공지의 일정을 삭제할까요?"
+      onClose={close}
+      initialFocus=".dialog-cancel"
+      returnFocus={returnFocus}
+    >
       <div className="dialog-body">
         <p>
           공지 {notice.noticeDate}에서 옮긴 항목 {notice.entries.length}개가 삭제되고 되돌릴 수

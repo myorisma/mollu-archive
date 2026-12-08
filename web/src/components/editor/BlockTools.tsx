@@ -95,7 +95,7 @@ export function useBlockTools({
   chosenBlock: string | null;
   onChooseBlock: (blockId: string | null) => void;
   onCrossed: (stepId: string) => void;
-  onAddTarget: (blockId: string) => void;
+  onAddTarget: (blockId: string, opener: HTMLElement) => void;
   /** The card's own focus target, for a delete that leaves it empty. */
   cardFocus: string;
 }) {
@@ -202,7 +202,7 @@ export function useBlockTools({
           data-focus={addFocus(block.id)}
           aria-label={`${words} 대상 고르기`}
           aria-haspopup="dialog"
-          onClick={() => onAddTarget(block.id)}
+          onClick={(event) => onAddTarget(block.id, event.currentTarget)}
         >
           <PlusMark />
         </button>

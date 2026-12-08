@@ -31,6 +31,8 @@ export function PasskeySection({ level = 2 }: { level?: 2 | 3 } = {}) {
   const [result, setResult] = useState<Result>(null);
   const [deleting, setDeleting] = useState<Passkey | null>(null);
   const registerButton = useRef<HTMLButtonElement>(null);
+  // The 삭제 that opened the confirm, named because WebKit does not focus a clicked button.
+  const deleteOpener = useRef<HTMLElement | null>(null);
 
   const ended = useCallback(
     (error: unknown) => {
@@ -137,7 +139,10 @@ export function PasskeySection({ level = 2 }: { level?: 2 | 3 } = {}) {
                 type="button"
                 className="tool-button danger"
                 aria-label={`삭제: ${passkey.label}`}
-                onClick={() => setDeleting(passkey)}
+                onClick={(event) => {
+                  deleteOpener.current = event.currentTarget;
+                  setDeleting(passkey);
+                }}
               >
                 삭제
               </button>
@@ -187,6 +192,7 @@ export function PasskeySection({ level = 2 }: { level?: 2 | 3 } = {}) {
           danger
           onConfirm={() => remove(deleting)}
           onCancel={() => setDeleting(null)}
+          returnFocus={deleteOpener}
         >
           {`${deleting.label}: 삭제하면 이 패스키로는 더 로그인할 수 없습니다.`}
         </ConfirmDialog>

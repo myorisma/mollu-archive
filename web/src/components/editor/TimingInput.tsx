@@ -23,13 +23,17 @@ function textOf(timing: Timing): string {
  * to change once it has been tried: the kind first, then for the cost and the time a value
  * field. The content takes a cost or a time once its value reads; until then the kind is picked
  * here only and the field says what to write. The picked kind pressed again goes back to none
- * (T7). The parent keys it by the card, so another card starts from its own timing.
+ * (T7). The parent keys it by the card, so another card starts from its own timing. [errors] are
+ * the sentences the rules or the last save say about the timing (a cost over the cap): the field
+ * says them in place of its hint.
  */
 export function TimingInput({
   timing,
+  errors,
   onChange,
 }: {
   timing: Timing;
+  errors: readonly string[];
   onChange: (timing: Timing) => void;
 }) {
   const name = useId();
@@ -84,6 +88,8 @@ export function TimingInput({
       : '남은 시간을 분:초.밀리초로 입력합니다. 예: 03:30.000';
   else if (kind === 'auto') hint = '자동 전투에 맡기는 때입니다.';
   else hint = '앞 카드 바로 뒤입니다.';
+  const invalid = wrong || errors.length > 0;
+  if (!wrong && errors.length > 0) hint = errors.join(' ');
 
   return (
     <fieldset className="timing-editor" aria-describedby={hintId}>
@@ -123,7 +129,7 @@ export function TimingInput({
             inputMode={kind === 'cost' ? 'decimal' : 'text'}
             value={text}
             placeholder={kind === 'cost' ? '6.5' : '03:30.000'}
-            aria-invalid={wrong || undefined}
+            aria-invalid={invalid || undefined}
             aria-describedby={hintId}
             onChange={(event) => {
               setText(event.target.value);
@@ -132,7 +138,7 @@ export function TimingInput({
           />
         </span>
       )}
-      <p id={hintId} className={wrong ? 'hint error timing-hint' : 'hint timing-hint'}>
+      <p id={hintId} className={invalid ? 'hint error timing-hint' : 'hint timing-hint'}>
         {hint}
         {pending && !wrong ? ' 값을 입력하면 밴드에 들어갑니다.' : ''}
         {/* How to clear, while there is something to clear (T7). */}

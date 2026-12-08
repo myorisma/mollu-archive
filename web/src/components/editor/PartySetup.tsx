@@ -77,7 +77,7 @@ export function PartySetup({
   shown = true,
 }: {
   index: number;
-  onRemove?: () => void;
+  onRemove?: (event: React.MouseEvent<HTMLButtonElement>) => void;
   growth?: boolean;
   shown?: boolean;
 }) {
