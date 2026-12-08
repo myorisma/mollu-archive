@@ -8942,6 +8942,12 @@ li[data-dnd-dragging] > .drag-handle {
   --fc-ch: calc((var(--fc-h) - 2 * var(--fc-rim)) / 100);
 }
 
+/* The plate's uneven block padding is set for the board; the empty box sits in the middle of the
+   same height. */
+.mine-party:has(> .party-none) {
+  padding-block: 0.3125rem;
+}
+
 .party-none {
   margin: 0;
   padding: var(--space-2) var(--space-3);
