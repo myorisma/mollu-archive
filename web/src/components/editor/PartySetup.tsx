@@ -109,6 +109,21 @@ export function PartySetup({
   // notice and its "되돌리기" go; there is no timer (direction.md 29.4, WCAG 2.2.1).
   if (notice !== null && notice.party !== party) setNotice(null);
 
+  // Safari leaves the focus on the page after a mouse press on the toggle or a card, so the mode's
+  // Esc comes from there too. Only that one: an Esc used already (a dialog, a name bubble) or from
+  // anywhere else is not the mode's.
+  const endFromPage = useRef<(event: globalThis.KeyboardEvent) => void>(() => {});
+  useEffect(() => {
+    if (!picks) return;
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || event.target !== document.body)
+        return;
+      endFromPage.current(event);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [picks]);
+
   if (party === undefined) return null;
   const noMembers = party.members.length === 0;
   const full = SLOTS.every((slot) => party.members.some((member) => member.slot === slot));
@@ -292,14 +307,19 @@ export function PartySetup({
     );
   }
 
-  function keyDown(event: KeyboardEvent) {
-    if (event.key !== 'Escape' || !picks) return;
+  function endMode(event: { preventDefault(): void; stopPropagation(): void }) {
     // Esc ends the mode first; a window around the board closes on the next one.
     event.preventDefault();
     event.stopPropagation();
     setPicks(false);
     say('시작 스킬 편집 모드를 껐습니다. 카드를 누르면 편성에서 뺍니다.');
   }
+
+  function keyDown(event: KeyboardEvent) {
+    if (event.key === 'Escape' && picks) endMode(event);
+  }
+
+  endFromPage.current = endMode;
 
   const card = (member: Member) => {
     const student = names.student(member.studentId);
