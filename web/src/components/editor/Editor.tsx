@@ -1397,22 +1397,24 @@ function SaveResultView({
           </p>
         </div>
       );
-    case 'rejected':
+    case 'rejected': {
+      // The items put right since go at once, by the fields' own rule; none left, no panel.
+      const left = result.errors.filter((error) => stillRefused(error, result.sent, content));
+      if (result.errors.length > 0 && left.length === 0) return null;
       return (
         <div role="alert" className="error editor-panel" tabIndex={-1} data-focus={REJECTED_PANEL}>
-          <p className="panel-title">
-            수정할 곳이 있어 저장하지 못했습니다. {result.errors.length}곳
-          </p>
+          <p className="panel-title">수정할 곳이 있어 저장하지 못했습니다. {left.length}곳</p>
           <ul className="panel-list">
-            {result.errors.map((error, at) => (
+            {left.map((error, at) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: the server's order is the key
               <li key={at}>
-                {fieldPlace(error.field, result.sent ?? content)}: {error.text}
+                {fieldPlace(error.field, result.sent)}: {error.text}
               </li>
             ))}
           </ul>
         </div>
       );
+    }
   }
 }
 

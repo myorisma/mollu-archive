@@ -2167,14 +2167,22 @@ describe('EditorPage: the growth table', () => {
         [PUT]: () =>
           rejection(400, {
             code: 'tacticRejected',
-            errors: [{ path: '/tactic/document/parties/0/startHp', reason: 'startHpRequired' }],
+            errors: [
+              { path: '/tactic/document/parties/0/startHp', reason: 'startHpRequired' },
+              {
+                path: '/tactic/document/parties/0/members/0/spec/level',
+                reason: 'numberOutOfRange',
+              },
+            ],
           }),
       },
       without,
     );
     await openEditor();
-    typeTitle('새 제목');
+    enter(`${ME} 레벨 1~90`, '99');
     await save();
+    const panel = () => document.querySelector('.error.editor-panel');
+    expect(panel()?.querySelectorAll('li')).toHaveLength(2);
     const hp = screen.getByRole('group', { name: '시작 체력' });
     const bars = within(hp).getByRole('textbox', { name: '줄' });
     expect(within(hp).getByText('시작 체력을 넣어 주세요.')).toBeTruthy();
@@ -2183,6 +2191,11 @@ describe('EditorPage: the growth table', () => {
     fireEvent.change(within(hp).getByRole('textbox', { name: '만' }), { target: { value: '900' } });
     expect(within(hp).queryByText('시작 체력을 넣어 주세요.')).toBeNull();
     expect(bars.getAttribute('aria-invalid')).toBeNull();
+    // The panel drops a met item at once, by the same rule, and goes with its last one.
+    expect(panel()?.textContent).toContain('1곳');
+    expect(panel()?.textContent).not.toContain('시작 체력');
+    enter(`${ME} 레벨 1~90`, '90');
+    expect(panel()).toBeNull();
   });
 
   it('says how to fix a stored value out of range under 퍼펙트, and 고칠 곳 goes to the switch', async () => {
