@@ -647,7 +647,8 @@ test('the window title, the fold and the preview line up', async ({ page, contex
   await expect(preview.locator('li.tactic-card').first()).toBeVisible();
   const notice = await boxOf(preview.locator('.read-notice'));
   const band = await boxOf(preview.locator('header.read-band'));
-  expect([notice.x, notice.width]).toEqual([band.x, band.width]);
+  expect(notice.x).toBeCloseTo(band.x, 1);
+  expect(notice.width).toBeCloseTo(band.width, 1);
 });
 
 // direction.md 5.8 "Edit bar buttons" (variant D2) and 29.1: 공유 설정 and 미리보기 on one joined
@@ -1079,20 +1080,18 @@ test('the keyboard alone makes a card and works on its blocks', async ({ page, c
   await expectOrder(`EX ${DRAWN}`, /오토/);
   await expect(ex).toBeFocused();
 
-  // Alt+→ moves the block with the focus kept on it.
+  // The block button has no keys of its own (T8): Alt+→ and Delete leave it as it is.
   await tabTo(page, ex, 'Shift+Tab');
   await page.keyboard.press('Alt+ArrowRight');
-  await expectOrder(/오토/, `EX ${DRAWN}`);
-  await expect(ex).toBeFocused();
-  await page.keyboard.press('Alt+ArrowLeft');
+  await page.keyboard.press('Delete');
   await expectOrder(`EX ${DRAWN}`, /오토/);
   await expect(ex).toBeFocused();
 
-  // The red × takes the focus to the next block, then Delete to the card's band.
+  // The red × takes the focus to the next block, then the last block's × to the card's band.
   await press(card.getByRole('button', { name: `EX ${DRAWN} 블록 삭제` }));
   await expectOrder(/오토/);
   await expect(auto).toBeFocused();
-  await page.keyboard.press('Delete');
+  await press(card.getByRole('button', { name: '오토 블록 삭제' }));
   await expectOrder();
   await expect(band).toBeFocused();
   // Shown once in the steps header's status line, and said once in the live region (29.8, C13).

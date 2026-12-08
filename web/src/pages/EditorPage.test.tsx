@@ -423,7 +423,9 @@ describe('EditorPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '코스트 6.5' }));
     const value = screen.getByLabelText('코스트 값');
     fireEvent.change(value, { target: { value: 'abc' } });
-    expect(screen.getByText('6.5처럼 숫자로 입력해 주세요.')).toBeTruthy();
+    expect(document.querySelector('.timing-hint')?.textContent).toContain(
+      '6.5처럼 숫자로 입력해 주세요.',
+    );
     expect(screen.getByRole('button', { name: '코스트 6.5' })).toBeTruthy();
 
     fireEvent.change(value, { target: { value: '7' } });
@@ -438,12 +440,26 @@ describe('EditorPage', () => {
 
     fireEvent.click(within(kinds).getByRole('radio', { name: 'Auto' }));
     expect(screen.getByRole('button', { name: /^Auto,/ })).toBeTruthy();
+    const hint = () => document.querySelector('.timing-hint')?.textContent;
+    // How to clear shows while there is something to clear.
+    expect(hint()).toBe('자동 전투에 맡기는 때입니다. 고른 것을 다시 누르면 없음이 됩니다.');
 
-    fireEvent.click(screen.getByRole('button', { name: '시점 초기화' }));
+    // No 시점 초기화: the picked kind pressed again goes back to none (T7).
+    expect(screen.queryByRole('button', { name: '시점 초기화' })).toBeNull();
+    fireEvent.click(within(kinds).getByRole('radio', { name: 'Auto' }));
     expect(screen.queryByRole('button', { name: /^Auto,/ })).toBeNull();
+    expect(
+      within(kinds)
+        .getAllByRole('radio')
+        .some((radio) => (radio as HTMLInputElement).checked),
+    ).toBe(false);
+    expect(hint()).toBe("고르지 않으면 '없음'(빈 밴드)입니다.");
 
     fireEvent.click(within(kinds).getByRole('radio', { name: '즉시' }));
     expect(screen.getByRole('button', { name: /^즉시,/ })).toBeTruthy();
+    // Space on the checked one, which fires no click, also goes back to none.
+    fireEvent.keyDown(within(kinds).getByRole('radio', { name: '즉시' }), { key: ' ' });
+    expect(screen.queryByRole('button', { name: /^즉시,/ })).toBeNull();
     expect(screen.getByText('저장하지 않은 편집 내용이 있습니다')).toBeTruthy();
   });
 

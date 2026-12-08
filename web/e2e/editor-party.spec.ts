@@ -241,6 +241,21 @@ test('the mode picks three, the row reorders by drag, and a press takes one out'
   await first.focus();
   await page.keyboard.press('Escape');
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  // After a mouse press on the toggle too: WebKit leaves the focus on the page, and Esc still ends it.
+  await page.mouse.move(0, 0);
+  const { x, y, width, height } = (await toggle.boundingBox()) ?? {
+    x: 0,
+    y: 0,
+    width: 0,
+    height: 0,
+  };
+  await page.mouse.click(x + width / 2, y + height / 2);
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  // Playwright's WebKit focuses the clicked toggle; Safari leaves the focus on the page, so blur.
+  await toggle.evaluate((element) => (element as HTMLElement).blur());
+  await expect(page.locator('body')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByText('시작 스킬 순서 · 3/5')).toBeVisible();
   // The band is as tall as the toggle (direction.md 27 "시작 스킬 band and hint").
   const band = await board(page).locator('.skill-band').boundingBox();

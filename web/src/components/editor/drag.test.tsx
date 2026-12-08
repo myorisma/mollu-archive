@@ -351,37 +351,21 @@ describe('the block tools', () => {
     expect(screen.queryByRole('button', { name: '되돌리기' })).toBeNull();
   });
 
-  it('deletes with Delete or Backspace: the one before after the last, else the card', async () => {
-    await openEditor();
-    await chooseFirstCard();
-    block('b2').focus();
-    await press(block('b2'), { key: 'Backspace' });
-    expect(shown()[0]).toBe('s1:b1');
-    expect(document.activeElement).toBe(block('b1'));
-
-    await press(block('b1'), { key: 'Delete' });
-    expect(shown()[0]).toBe('s1:');
-    expect(document.querySelector('.steps-status')?.textContent).toBe('블록을 삭제했습니다.');
-    expect(document.querySelector('.steps-status')?.className).toContain('is-done');
-    expect(document.activeElement?.getAttribute('data-focus')).toBe('step-s1');
-  });
-
-  it('moves the block with Alt+←/→, the focus kept on the block button', async () => {
+  // T8: the block button has no keys of its own; × and ‹ › do these, and Ctrl+Z takes them back.
+  it('does nothing on Delete, Backspace or Alt+←/→ on the block button', async () => {
     await openEditor();
     await chooseFirstCard();
     block('b1').focus();
-    await press(block('b1'), { key: 'ArrowRight', altKey: true });
-    expect(shown()[0]).toBe('s1:b2,b1');
-    expect(screen.getByText('2번째로 옮겼습니다.')).toBeTruthy();
+    for (const init of [
+      { key: 'Delete' },
+      { key: 'Backspace' },
+      { key: 'ArrowRight', altKey: true },
+      { key: 'ArrowLeft', altKey: true },
+    ]) {
+      await press(block('b1'), init);
+    }
+    expect(shown()[0]).toBe('s1:b1,b2');
     expect(document.activeElement).toBe(block('b1'));
-
-    // Across the card's end into the next card, which becomes the chosen one.
-    await press(block('b1'), { key: 'ArrowRight', altKey: true });
-    expect(shown()).toEqual(['s1:x', 's2:b1,b3,b4', 's3:', 's4:x,x']);
-    expect(document.activeElement).toBe(block('b1'));
-    // A plain arrow does nothing.
-    await press(block('b1'), { key: 'ArrowRight' });
-    expect(shown()[1]).toBe('s2:b1,b3,b4');
   });
 
   it('keeps the focus on the pressed ‹, or on the block once ‹ is off', async () => {
@@ -420,9 +404,7 @@ describe('the block tools', () => {
       '앞으로',
       '뒤로',
     ]);
-    expect(
-      screen.getByText('끌어서 옮기거나, 고른 블록의 ‹ › 또는 Alt+←/→로 옮깁니다.'),
-    ).toBeTruthy();
+    expect(screen.getByText('끌어서 옮기거나, 고른 블록의 ‹ ›로 옮깁니다.')).toBeTruthy();
     expect(screen.queryByRole('group', { name: '선택한 블록 도구' })).toBeNull();
   });
 });

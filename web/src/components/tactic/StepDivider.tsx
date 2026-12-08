@@ -4,7 +4,8 @@ import type { DividerStep } from '../../api';
 export function StepDivider({ step }: { step: DividerStep }) {
   return (
     <li className="step-divider">
-      <span className="step-divider-label">{step.label}</span>
+      {/* Spaces alone are no label: the line stays whole (styles.css). */}
+      <span className="step-divider-label">{step.label.trim()}</span>
     </li>
   );
 }

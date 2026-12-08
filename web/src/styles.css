@@ -899,6 +899,11 @@ input {
   font-size: 9px;
 }
 
+/* In a framed plate, 10px below the face (T3), it hangs 6px so it keeps 4px from the frame (F1b). */
+.block.is-framed .face-tile > .ex-tag-badge {
+  top: calc(100% - 10px);
+}
+
 /*
  * The hand before the name of a gimmick the player does by hand (direction.md 4.2, 5.8): a
  * 12×14px pointing hand, a mask in --tag, 0.25em before the name. It took the place of "조작".
@@ -2317,10 +2322,12 @@ input {
 
 /*
  * A skill block with a target is one plate (direction.md 29.5; 4.2 "Frame spacing", F1b): a 2px
- * --line-strong frame, 10px round, on paper, 8px 8px 12px 6px inside, 68px high. The room is mostly
- * below, where the corner badges hang (리오 4px, the reload mark 2px, an EX step tag 8px): each
- * keeps 4px or more from the frame. Every plate has it, badge or not, so plates in a row are one
- * height. The editor's outline round a chosen plate is 3px off, so 13px round.
+ * --line-strong frame, 10px round, on paper, 10px 8px 10px 6px inside, 68px high. The face is in the
+ * frame's middle, 10px above and below (T3); the corner badges that hang below it (리오 4px, the
+ * reload mark 2px, an EX step tag 6px here) are left out of that and keep 4px or more from the
+ * frame. Every plate
+ * has it, badge or not, so plates in a row are one height. The editor's outline round a chosen
+ * plate is 3px off, so 13px round.
  *
  * In the card being edited a skill block without a target keeps the same plate in --line, round
  * its face and the "+" (.is-pale, direction.md 29.6 "Fd"): only the colour differs, so removing a
@@ -2330,7 +2337,7 @@ input {
   --block-edge: 2px;
   align-items: center;
   gap: 0 var(--space-1);
-  padding: 8px 8px 12px 6px;
+  padding: 10px 8px 10px 6px;
   border: 2px solid var(--line-strong);
   border-radius: 10px;
   background: var(--paper);
@@ -2528,7 +2535,7 @@ input {
   line-height: 1;
 }
 
-/* A divider: its label, then a 2px dotted --line to the end. */
+/* A divider: its label in the middle, a 2px dotted --line on each side (T12). */
 .step-divider {
   display: flex;
   align-items: center;
@@ -2544,12 +2551,28 @@ input {
 .step-divider-label {
   min-width: 0;
   overflow-wrap: anywhere;
+  text-align: center;
 }
 
+.step-divider::before,
 .step-divider::after {
   content: "";
   flex: 1 0 var(--space-6);
   border-top: 2px dotted var(--line);
+}
+
+/* No label: one rule alone, so no seam shows where two would meet. */
+.step-divider:has(> .step-divider-label:empty) {
+  gap: 0;
+}
+
+.step-divider:has(> .step-divider-label:empty)::after {
+  display: none;
+}
+
+/* The clear time keeps its label first, the rule after it (5.10c): only dividers are centred. */
+.read-clear-time::before {
+  display: none;
 }
 
 /*
@@ -7113,6 +7136,41 @@ li[data-dnd-dragging] > .drag-handle {
   color: var(--error);
 }
 
+/* "되돌리기" after a step's delete (Q16): as high as the line's key caps (1.25rem), so the
+   header never grows and the list does not move under the pointer. A touch screen gets a larger
+   press area out of the flow, kept inside the header gaps (5px up to the adders' row, 10px down to
+   the header's end), so it takes no tap from the buttons around it. */
+.steps-undo {
+  position: relative;
+  display: inline-block;
+  box-sizing: border-box;
+  height: 1.25rem;
+  /* Its line counts it 2px shorter at each end, so it never makes the line taller. */
+  margin: -2px 0;
+  padding: 0 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  line-height: calc(1.25rem - 2px);
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+.steps-undo:hover {
+  background: var(--fog);
+}
+
+@media (any-pointer: coarse) {
+  .steps-undo::before {
+    content: "";
+    position: absolute;
+    inset: -5px -4px -10px;
+  }
+}
+
 .steps-check {
   display: inline-block;
   width: 0.55em;
@@ -7120,7 +7178,10 @@ li[data-dnd-dragging] > .drag-handle {
   margin: 0 0.45em 0 0.1em;
   border: solid currentColor;
   border-width: 0 2.5px 2.5px 0;
-  transform: translateY(-0.15em) rotate(45deg);
+  /* Its box sits 0.1em low so it stays inside the line (a done line is as tall as the hint line);
+     the shift puts the drawn tick back where it was. */
+  vertical-align: -0.1em;
+  transform: translateY(-0.25em) rotate(45deg);
 }
 
 .steps-status kbd,
