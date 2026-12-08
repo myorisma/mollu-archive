@@ -224,7 +224,10 @@ describe('TacticView', () => {
 
 describe('the parties', () => {
   it('show the chosen one and hide the others, named by place when they have no name', () => {
-    const { container } = render(<View document={readFixture('read-two-parties')} />);
+    // A document saved before 시작 체력 was required still reads without it (Q17).
+    const document = readFixture('read-two-parties');
+    delete document.parties[1].startHp;
+    const { container } = render(<View document={document} />);
 
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['앞 파티', '파티2']);
     const panels = [...container.querySelectorAll('[role="tabpanel"]')];
@@ -237,7 +240,7 @@ describe('the parties', () => {
     // The second party has no start health and no start skill: those lines are left out.
     expect(panels[1].querySelector('.start-hp')).toBeNull();
     expect(panels[1].querySelector('.start-skills')).toBeNull();
-    expect(panels[0].querySelector('.start-hp')?.textContent).toBe('시작 체력 12.5줄');
+    expect(panels[0].querySelector('.start-hp')?.textContent).toBe('시작 체력 12.5줄/800만');
   });
 });
 
@@ -384,6 +387,23 @@ describe('the members’ specs', () => {
     expect(tag?.className).toBe('tag slant spec-perfect');
     expect(rows[0].querySelector('th')?.textContent).toBe('시험학생일 퍼펙트');
     expect(rows[1].querySelector('.tag')).toBeNull();
+  });
+
+  it('shows the 퍼펙트 values of a member with 퍼펙트 적용 over its stored spec (S4)', () => {
+    const document = structuredClone(EXAMPLE);
+    document.parties[0].members[0].perfect = true;
+    // 10001 has a unique item; 20001 has none, so 퍼펙트 gives it no tier.
+    document.parties[0].members[1] = { ...document.parties[0].members[1], spec: {}, perfect: true };
+    const { container } = render(<View document={document} />);
+
+    const rows = [...container.querySelectorAll('.spec-details tbody tr')].map((row) =>
+      [...row.querySelectorAll('td')].map((cell) => cell.textContent),
+    );
+    const top = ['90', '5성', '4성 Lv60', '5/10/10/10', 'T10 T10 T10'];
+    expect(rows[0]).toEqual([...top, '2단계', '—없음', '—없음']);
+    expect(rows[1]).toEqual([...top, '—없음', '—없음', '—없음']);
+    // The cards take the 퍼펙트 star too: the weapon's 4.
+    expect(container.querySelectorAll('.fcard-stars')).toHaveLength(2);
   });
 
   it('draws neither for a party with nothing written', () => {

@@ -163,6 +163,7 @@ export const EDITOR_BASICS_DOCUMENT = JSON.stringify({
         { slot: 'special1', studentId: 20001, assist: false },
       ],
       startSkills: [10004, 10001, 20001, 10005, 9001],
+      startHp: { bars: 111, man: 1000 },
       steps: [
         {
           kind: 'card',

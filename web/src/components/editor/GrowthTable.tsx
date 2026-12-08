@@ -2,9 +2,8 @@ import { useId, useMemo, useState } from 'react';
 import type { Member, MemberSpec, Slot } from '../../api';
 import { SLOTS, setPerfect, setSpec, setSpecValues } from '../../tactic/editor/edit';
 import { SPEC_RANGES } from '../../tactic/editor/specRules';
-import { partyName } from '../../tactic/format';
 import { TACTIC_LIMITS } from '../../tactic/limits';
-import { EQUIPMENT_PATHS, readSpec, type SpecPath } from '../../tactic/spec';
+import { EQUIPMENT_PATHS, readSpec, type SpecPath, shownSpec } from '../../tactic/spec';
 import { NumText } from '../NumText';
 import { StudentFace, useFace } from '../StudentFace';
 import { StudentName } from '../StudentName';
@@ -88,6 +87,32 @@ const LOCKED: readonly SpecPath[] = [
   'uniqueItemTier',
 ];
 
+/** Whether 퍼펙트 적용 keeps [path] of [member] shut; the weapon star is the star cell's. */
+function lockedBy(member: Member, path: SpecPath, hasItem: boolean): boolean {
+  const cell = path === 'weaponStar' ? 'star' : path;
+  return member.perfect === true && LOCKED.includes(cell) && (cell !== 'uniqueItemTier' || hasItem);
+}
+
+/**
+ * Where "고칠 곳" goes for a spec value: its cell, or the row's 퍼펙트 switch while that keeps the
+ * cell shut, since the value to fix is the stored one under it (PR 128 review).
+ */
+export function specFocus(
+  member: Member | undefined,
+  party: number,
+  slot: Slot,
+  path: SpecPath,
+  hasItem: boolean,
+) {
+  return member && lockedBy(member, path, hasItem)
+    ? perfectFocus(party, slot)
+    : cellFocus(party, slot, path);
+}
+
+/** What a shut cell says of a stored value out of its range: the way to it and the value. */
+const lockedProblem = (stored: number | undefined) =>
+  `퍼펙트 적용을 끄고 고쳐 주세요.${stored === undefined ? '' : ` (저장된 값: ${stored})`}`;
+
 const STAR_REASON = '5성부터 입력할 수 있습니다.';
 const LOCKED_REASON = '퍼펙트 적용 중입니다. 끄면 수정할 수 있습니다.';
 const NO_ITEM_REASON = '애용품이 없는 학생입니다.';
@@ -121,9 +146,9 @@ function ordered(members: readonly Member[]): Member[] {
  *
  * The title row has "접기" / "펼치기": open at first, folded only the title row stays, and each
  * party keeps its own while the editor is open (the editor holds it, so "고칠 곳" can open it).
- * Each row has the "퍼펙트 적용" switch right after the student: on writes the 퍼펙트 values, marks
- * the member `perfect` (spec 6.3) and keeps those cells shut; an accidental ON is taken back by the
- * document's 실행 취소 (direction.md 29.4, 29.8). Off keeps the values and opens the cells. The
+ * Each row has the "퍼펙트 적용" switch right after the student: on marks the member `perfect`
+ * (spec 6.3) and shows those cells shut at the 퍼펙트 values, over the stored ones it never writes;
+ * off shows the stored values again and opens the cells (direction.md 29.4, 29.8). The
  * lines that explain the table sit together above it, and nothing is said under it after an
  * action (29.4). The student and the switch stay at the left while the table scrolls sideways.
  */
@@ -139,14 +164,12 @@ export function GrowthTable({ index }: { index: number }) {
   );
 
   if (party === undefined || party.members.length === 0) return null;
-  const name = partyName(party, index);
   const folded = specFolded(index);
   // A student the editor does not know is taken to have a unique item: the server judges it.
   const hasItem = (studentId: number) => items.get(studentId) ?? true;
 
   function switchPerfect(member: Member, on: boolean) {
-    const item = hasItem(member.studentId);
-    edit((now) => setPerfect(now, index, member.slot, on, item));
+    edit((now) => setPerfect(now, index, member.slot, on));
   }
 
   const reasons = {
@@ -159,7 +182,7 @@ export function GrowthTable({ index }: { index: number }) {
   return (
     <div className={folded ? 'growth is-folded' : 'growth'}>
       <div className="growth-title" inert={locked || undefined}>
-        <h3 id={headId}>{name} 학생 상세 스펙</h3>
+        <h3 id={headId}>학생 상세 스펙</h3>
         <button
           type="button"
           className="growth-fold"
@@ -175,6 +198,13 @@ export function GrowthTable({ index }: { index: number }) {
         <div className="growth-guides">
           <p className="growth-hint">
             퍼펙트 적용을 켜면 성급·레벨·전용무기·스킬·장비·애용품이 최고값으로 잠깁니다.
+            {/* Visible while a row is on, and what its shut cells point at (PR 128 review). */}
+            {party.members.some((member) => member.perfect) && (
+              <>
+                {' '}
+                <span id={reasons.locked}>{LOCKED_REASON}</span>
+              </>
+            )}
           </p>
           <p className="growth-note">
             점선 칸은 막힌 칸입니다. 전용무기와 능력 개방은 5성부터, 장비는 앞 칸부터 입력합니다.
@@ -246,9 +276,6 @@ export function GrowthTable({ index }: { index: number }) {
         <span id={reasons.item} hidden>
           {NO_ITEM_REASON}
         </span>
-        <span id={reasons.locked} hidden>
-          {LOCKED_REASON}
-        </span>
         {EQUIPMENT.slice(1).map((_, at) => (
           <span key={EQUIPMENT[at]} id={reasons.equipment(at + 1)} hidden>
             {at + 1}칸을 먼저 입력하세요.
@@ -305,10 +332,10 @@ function GrowthRow({
   const ids = useId();
   // The texts typed that are not the value held: an emptied cell or one that is no number.
   const [drafts, setDrafts] = useState<Partial<Record<SpecPath, string>>>({});
-  const { slot, spec } = member;
+  const { slot } = member;
+  const spec = shownSpec(member, hasItem);
   const perfect = member.perfect === true;
-  const locked = (path: SpecPath) =>
-    perfect && LOCKED.includes(path) && (path !== 'uniqueItemTier' || hasItem);
+  const locked = (path: SpecPath) => lockedBy(member, path, hasItem);
 
   const value = (path: SpecPath) => readSpec(spec, path);
   const text = (path: SpecPath) => drafts[path] ?? String(value(path) ?? '');
@@ -393,7 +420,11 @@ function GrowthRow({
   }
 
   const low = lowStar(spec);
-  const starErrors = errorsOf(['star', 'weaponStar']);
+  const starRaw = errorsOf(['star', 'weaponStar']);
+  const starErrors =
+    starRaw.length > 0 && locked('star')
+      ? [lockedProblem(readSpec(member.spec, 'weaponStar') ?? readSpec(member.spec, 'star'))]
+      : starRaw;
   const starId = `${ids}-star`;
 
   const cell = (column: Column, first: boolean) => {
@@ -441,8 +472,13 @@ function GrowthRow({
           : front !== undefined && (value(front) === undefined || drafts[front] === '')
             ? reasons.equipment(at)
             : undefined;
+    const errorsHere = errorsOf([path]);
     const problems =
-      typed !== '' && !isNumber(typed) ? ['숫자만 입력해 주세요.'] : errorsOf([path]);
+      typed !== '' && !isNumber(typed)
+        ? ['숫자만 입력해 주세요.']
+        : shut && errorsHere.length > 0
+          ? [lockedProblem(readSpec(member.spec, path))]
+          : errorsHere;
     const id = `${ids}-${path}`;
     const wrong = problems.length > 0 ? `${id}-error` : undefined;
     const off = why !== undefined;

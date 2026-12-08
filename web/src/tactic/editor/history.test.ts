@@ -175,9 +175,7 @@ describe('describeEdit', () => {
       party: 0,
       stepId: null,
     });
-    expect(of(setPerfect(CONTENT, 0, 'striker1', true, true)).label).toBe(
-      '학생10001 퍼펙트 적용 켜기',
-    );
+    expect(of(setPerfect(CONTENT, 0, 'striker1', true)).label).toBe('학생10001 퍼펙트 적용 켜기');
     expect(of(removeParty(CONTENT, 0)).label).toBe('파티 삭제 (1파티)');
   });
 

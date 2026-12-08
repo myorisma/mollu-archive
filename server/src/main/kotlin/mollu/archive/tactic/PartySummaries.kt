@@ -1,5 +1,6 @@
 package mollu.archive.tactic
 
+import mollu.archive.tactic.document.Member
 import mollu.archive.tactic.document.MemberSpec
 import mollu.archive.tactic.document.Slot
 import mollu.archive.tactic.document.TacticDocument
@@ -44,10 +45,14 @@ object PartySummaries {
                         .joinToString("-"),
                 members =
                     party.members.map {
-                        PartySummaryMember(it.slot, it.studentId, it.assist, gradeOf(it.spec))
+                        PartySummaryMember(it.slot, it.studentId, it.assist, gradeOf(it))
                     },
             )
         }
+
+    /** A member's grade: with 퍼펙트 적용 on, the top one over its stored spec (spec 6.3). */
+    fun gradeOf(member: Member): Int? =
+        if (member.perfect == true) TacticLimits.STAR_MAX + TacticLimits.WEAPON_STAR_MAX else gradeOf(member.spec)
 
     /**
      * One number for the stars and the unique weapon's stars (plan step 11, section 5): 1 to 5

@@ -181,6 +181,9 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
   }
   await startToggle.click();
   await expect(compose.getByRole('button', { name: `${DRAWN} 빼기` })).toBeVisible();
+  // 시작 체력 is required on save (Q17).
+  await page.getByLabel('줄', { exact: true }).fill('111');
+  await page.getByLabel('만', { exact: true }).fill('1000');
 
   // A card: its timing, three blocks, a target and a memo.
   await page.getByRole('button', { name: '+ 카드 추가' }).click();

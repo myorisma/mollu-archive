@@ -10,7 +10,7 @@
         { "slot": "special1", "studentId": 20001, "assist": false }
       ],
       "startSkills": [10002],
-      "startHp": { "bars": 12.5 },
+      "startHp": { "bars": 12.5, "man": 800 },
       "steps": [
         { "kind": "card", "id": "s1",
           "timing": { "type": "timeRemaining", "value": "02:59.250" },
@@ -31,6 +31,7 @@
         { "slot": "striker1", "studentId": 9001, "assist": false }
       ],
       "startSkills": [],
+      "startHp": { "bars": 3, "man": 200 },
       "steps": [
         { "kind": "card", "id": "s3",
           "timing": { "type": "none" },

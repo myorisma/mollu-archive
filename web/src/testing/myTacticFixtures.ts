@@ -34,9 +34,15 @@ export function myTacticItem(changes: Partial<MyTacticItem> = {}): MyTacticItem 
       startSkills: [10002, 20001],
     },
     students: [
-      { id: 10001, name: '학생10001', imageUrl: null, attackType: 'explosion' },
-      { id: 10002, name: '학생10002', imageUrl: null, attackType: 'pierce' },
-      { id: 20001, name: '학생20001', imageUrl: null, attackType: 'mystic' },
+      {
+        id: 10001,
+        name: '학생10001',
+        imageUrl: null,
+        attackType: 'explosion',
+        hasUniqueItem: true,
+      },
+      { id: 10002, name: '학생10002', imageUrl: null, attackType: 'pierce', hasUniqueItem: true },
+      { id: 20001, name: '학생20001', imageUrl: null, attackType: 'mystic', hasUniqueItem: true },
     ],
     likeCount: 0,
     liked: false,

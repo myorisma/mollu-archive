@@ -1,4 +1,4 @@
-import type { MemberSpec } from '../api';
+import type { Member, MemberSpec } from '../api';
 import { TACTIC_LIMITS } from './limits';
 
 // A member's spec (spec 6.3, plan step 9, sections 4.5 and 4.6): the places a value can be at, and
@@ -119,7 +119,7 @@ export function specRow(spec: MemberSpec | null | undefined): SpecRow {
 }
 
 /**
- * "퍼펙트" (plan 3.4, direction.md 5.8 "성장 표"): [spec] with the highest values written over the
+ * "퍼펙트" (plan 3.4, direction.md 5.8 "성장 표"): [spec] with the highest values shown over the
  * old ones. The bond and the potential stay as they are, and the unique item goes in only for a
  * student who has one. The values are the ceilings of limits.ts, so they follow the game's.
  */
@@ -143,4 +143,15 @@ export function perfectSpec(
   };
   if (hasUniqueItem) next.uniqueItemTier = TACTIC_LIMITS.UNIQUE_ITEM_TIER_MAX;
   return next;
+}
+
+/**
+ * The spec a member shows: the 퍼펙트 values while 퍼펙트 적용 is on (spec 6.3 `perfect`), else the
+ * stored ones. The switch never writes them, so the stored values come back when it goes off.
+ */
+export function shownSpec(
+  member: Pick<Member, 'spec' | 'perfect'>,
+  hasUniqueItem: boolean,
+): MemberSpec | null | undefined {
+  return member.perfect ? perfectSpec(member.spec, hasUniqueItem) : member.spec;
 }

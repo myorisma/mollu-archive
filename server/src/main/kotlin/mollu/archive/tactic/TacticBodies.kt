@@ -244,4 +244,6 @@ data class TacticStudent(
     val formNo: Int?,
     /** As in `GET /students`: the formation card's ground and band take its color (plan 3.2b). */
     val attackType: AttackType,
+    /** As in `GET /students`: 퍼펙트 적용 shows the unique item's tier only for a student with one. */
+    val hasUniqueItem: Boolean,
 )

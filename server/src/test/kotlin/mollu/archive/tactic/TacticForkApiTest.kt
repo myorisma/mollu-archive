@@ -192,6 +192,22 @@ class TacticForkApiTest : TacticDbTest() {
     }
 
     @Test
+    fun `a document stored without 시작 체력 is forked as stored (Q17)`() {
+        val stored = TacticSamples.document(listOf(TacticSamples.party(startHp = null)))
+        val source = savedTactic()
+        dsl
+            .update(TACTICS)
+            .set(TACTICS.DOCUMENT, JSON.valueOf(TacticJson.mapper.writeValueAsString(stored)))
+            .where(TACTICS.PUBLIC_ID.eq(source))
+            .execute()
+        setVisibility(source, Visibility.LINK)
+
+        val forkId = forked(source, member(other))
+        assertEquals(document(row(source)), document(row(forkId)))
+        assertFalse(document(row(forkId)).toString().contains("startHp"))
+    }
+
+    @Test
     fun `the fork of a fork has the fork as its original`() {
         val source = savedTactic()
         setVisibility(source, Visibility.PUBLIC)
