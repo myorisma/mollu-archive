@@ -107,10 +107,18 @@ for (const width of [1280, 390]) {
   test(`at ${width} the read head's sky tick is as tall as the content word`, async ({
     page,
   }, testInfo) => {
+    // 대결전, not the seeded 총력전: the dot of its ㅊ stands 1px above the other syllables'
+    // tops, and the tick is as tall as the word's body (measured 2026-12-08).
+    await page.route(`**/api/v1/tactics/${READ_EXAMPLE_ID}`, async (route) => {
+      const response = await route.fetch();
+      const json = await response.json();
+      json.tactic.content = 'grand_assault';
+      await route.fulfill({ response, json });
+    });
     await page.setViewportSize({ width, height: 900 });
     await page.goto(readPath(READ_EXAMPLE_ID));
     const slot = page.locator('.read-band .read-content');
-    await expect(slot).toBeVisible();
+    await expect(slot).toContainText('대결전');
     await page.evaluate(() => document.fonts.ready);
     await expectOverrides(page, testInfo.project.metadata.fontOverride !== 'off');
     await expectTickAsTallAsText(page, slot);
