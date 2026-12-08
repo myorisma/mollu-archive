@@ -414,6 +414,8 @@ class TacticApiTest : TacticDbTest() {
             .assertOne("unsupportedSchemaVersion", "/tactic/document/schemaVersion")
         refused(publicId, saveBody(0, example("\"value\": 6.5 }", "\"value\": 1e40 }")))
             .assertOne("numberOutOfRange", "/tactic/document/parties/0/steps/0/timing/value")
+        refused(publicId, saveBody(0, example("\"value\": 6.5 }", "\"value\": 11.001 }")))
+            .assertOne("numberOutOfRange", "/tactic/document/parties/0/steps/0/timing/value")
         // Score and clear time are text since 2026-12-03: an old number is refused, as an unknown 원작자 is.
         refused(publicId, saveBody(0, extra = ",\"score\":4006")).assertOne("invalidValue", "/tactic/score")
         refused(publicId, saveBody(0, extra = ",\"clearTimeMs\":185250"))

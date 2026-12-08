@@ -93,7 +93,7 @@ object TacticLimits {
     const val REQUEST_BYTES = TacticJson.MAX_REQUEST_LENGTH
 
     // Numbers of the document. Each decimal (cost, starting HP) is at least 0.
-    val MAX_COST: BigDecimal = BigDecimal.TEN
+    val MAX_COST: BigDecimal = BigDecimal(11)
     const val DECIMAL_SCALE = 3
 
     /** The decimal written without an exponent, as jsonb gives it back. */

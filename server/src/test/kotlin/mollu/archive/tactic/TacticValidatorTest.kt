@@ -374,13 +374,13 @@ class TacticValidatorTest {
     // ---- 6.5-8: numbers ----
 
     @ParameterizedTest
-    @ValueSource(strings = ["0", "10", "6.50", "6.500", "0E+40"])
+    @ValueSource(strings = ["0", "10", "10.5", "11", "11.000", "6.50", "6.500", "0E+40"])
     fun `costs in range pass`(value: String) {
         assertValid(withSteps(card("s1", timing = cost(value))))
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["10.001", "6.5000", "-1", "1e40", "1e-40", "0E-50"])
+    @ValueSource(strings = ["11.001", "11.5", "12", "6.5000", "-1", "1e40", "1e-40", "0E-50"])
     fun `costs out of range are refused`(value: String) {
         assertOnly(
             TacticReason.NUMBER_OUT_OF_RANGE,

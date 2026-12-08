@@ -386,7 +386,7 @@ class TacticValidator(
         /**
          * A cost or a starting HP: at least 0, at most 3 decimal places and 20 characters without an
          * exponent, so that jsonb's plain notation reads back under the parser's number limit
-         * (section 4 "숫자와 jsonb"). A cost is also at most 10.
+         * (section 4 "숫자와 jsonb"). A cost is also at most 11.
          */
         private fun decimal(
             value: BigDecimal,
