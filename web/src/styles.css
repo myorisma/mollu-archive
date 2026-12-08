@@ -19,6 +19,10 @@
 @font-face {
   font-family: "GyeonggiTitle";
   src: url("./fonts/gyeonggi-title/GyeonggiTitle-Medium.woff") format("woff");
+  /* Both weights: centres Hangul in its line box in every engine; the file is untouched (3.5). */
+  ascent-override: 83%;
+  descent-override: 17%;
+  line-gap-override: 0%;
   font-weight: 500;
   font-style: normal;
   font-display: swap;
@@ -27,6 +31,9 @@
 @font-face {
   font-family: "GyeonggiTitle";
   src: url("./fonts/gyeonggi-title/GyeonggiTitle-Bold.woff") format("woff");
+  ascent-override: 83%;
+  descent-override: 17%;
+  line-gap-override: 0%;
   font-weight: 700;
   font-style: normal;
   font-display: swap;
@@ -442,18 +449,20 @@ input {
 
 /*
  * Digits and Latin capitals set on their own (direction.md 3.4 "Vertical place of digits and Latin
- * capitals"): the score, the like counts, EMPTY, the page numbers, the table numbers.
- * GyeonggiTitle draws them about 0.055em above the middle of its box, where Hangul sits centred,
- * so they read about 1px high next to an icon or in a box. A relative top moves only the ink:
- * nothing around it moves. round() keeps the move a whole pixel (1px at 12-24px, 2px at 30px); a
- * browser without stepped round() (Chromium before 125) drops the line, and the text stays where
- * it was. No plain em fallback: it would be a duplicate declaration for that short gap.
+ * capitals"): the score, the read screen's like count, EMPTY, the page numbers, the table numbers.
+ * Not the board card's like mark: in its heart-tall line the digits meet the heart without it.
+ * With the font override (3.5) Hangul is centred and digits still sit a little high, measured
+ * (2026-12-08) at about 0.5px at 14px, 1px at 18px and 2px at the 30px score. A relative top
+ * moves only the ink: nothing around it moves. round() keeps the move on a half pixel (0.5px at
+ * 12-16px, 1px at 18-21px, 1.5px at 24px, 2px at 30px); a browser without stepped round()
+ * (Chromium before 125) drops the line, and the text stays where it was. No plain em fallback: it
+ * would be a duplicate declaration for that short gap.
  * Not on a digit or Latin word that shares a baseline with Hangul (a count with "개", the
  * card's party count and difficulty), text mixed with Hangul, inputs or the EX tag badges.
  */
 .num {
   position: relative;
-  top: round(0.055em, 1px);
+  top: round(0.075em - 0.5px, 0.5px);
   font-variant-numeric: tabular-nums;
 }
 
@@ -977,8 +986,8 @@ input {
  * A 44px tab of lg Bold. The chosen one is a sky start band (direction.md 4.4, 5.7) that fills the
  * tab's whole height, also when the name takes two lines. It has no line under it: the band shows
  * the choice. Forced colors drop the band, so there the chosen tab has a 2px line instead, a
- * border the system paints, in place of the 2px padding every tab has, so the names stay on one
- * line.
+ * border the system paints, in place of the 2px padding every tab has there, so the names stay on
+ * one line.
  */
 .party-tab {
   position: relative;
@@ -989,7 +998,7 @@ input {
   min-height: 2.75rem;
   max-width: 100%;
   /* 8px more at the right, where the face is cut (direction.md 4.4). */
-  padding: 0 1.375rem 2px 0.875rem;
+  padding: 0 1.375rem 0 0.875rem;
   border: none;
   background: none;
   color: var(--ink);
@@ -1007,6 +1016,10 @@ input {
 }
 
 @media (forced-colors: active) {
+  .party-tab {
+    padding-bottom: 2px;
+  }
+
   .party-tab[aria-selected="true"] {
     padding-bottom: 0;
     border-bottom: 2px solid CanvasText;
@@ -5727,7 +5740,8 @@ input {
   box-sizing: border-box;
   width: 100%;
   min-height: 3rem;
-  padding: 0 0.75rem;
+  /* 2px at the bottom: 24px text sits about 1px low with the font override (direction.md 3.5). */
+  padding: 0 0.75rem 2px;
   border: 1px solid transparent;
   border-radius: var(--radius-s);
   background: none;
@@ -7460,6 +7474,9 @@ li[data-dnd-dragging] > .drag-handle {
     border-radius: var(--radius-s);
     background: var(--mist);
     font-size: var(--size-xs);
+    /* A whole pixel, not 1.7 (23.8px): the editor below starts on a whole pixel, where Chromium
+       draws the title input's text in its middle (0.8px high on the fraction; direction.md 3.5). */
+    line-height: 24px;
   }
 
   .editor-grid {
@@ -8741,6 +8758,14 @@ li[data-dnd-dragging] > .drag-handle {
   line-height: 1.15;
 }
 
+/* A whole pixel, not 1.15 (25.3px), on the read head only: Chromium drew the 22px name 0.65px high
+   in that line and 0.15px in this one; WebKit and Firefox are within 0.5px too, with the font's
+   overrides or without (measured 2026-12-08, direction.md 3.5). The line's other parts keep its
+   baseline. On the card the taller line moved line 3 0.5px higher without the overrides. */
+.read-band .ig-boss-name {
+  line-height: 26px;
+}
+
 /* The difficulty and the party count: one unit that wraps whole, with line 1's gap between. */
 .ig-rank {
   display: inline-flex;
@@ -8775,13 +8800,19 @@ li[data-dnd-dragging] > .drag-handle {
   white-space: nowrap;
 }
 
+/* The tick is a flex item on the number's baseline, not a box set from the line's edges: the
+   glyphs keep their place on the baseline with the font's metric overrides or without them
+   (released Safari ignores them; direction.md 3.5), so the tick stays as tall as the text in
+   both. The margins put it at the padding's start, where it was. Measured 2026-12-08: its ends
+   within 0.5px of the text's in Chromium at DPR 1 and 2, Firefox, and WebKit with and without
+   the overrides. */
 .pc::before {
   content: "";
-  position: absolute;
-  top: 0.28rem;
-  bottom: 0.41rem;
-  left: 0;
+  position: relative;
+  top: 0.75px;
   width: 2px;
+  height: 15.5px;
+  margin-inline: -0.75rem calc(0.75rem - 4px);
   background: #7fdcff;
   transform: skewX(-12deg);
 }
@@ -9038,6 +9069,16 @@ li[data-dnd-dragging] > .drag-handle {
   white-space: nowrap;
 }
 
+/* The count a little lower than its box: without the font's metric overrides (released Safari,
+   direction.md 3.5) it sat 1px above the heart, with them 0 to 0.5px. A transform, not a top:
+   Chromium rounds a relative top to a whole pixel (1px below the heart at half the places) and
+   0.4px of transform to none at DPR 1 and to one device pixel at DPR 2. Measured 2026-12-08: the
+   count against the heart at four sub-pixel places, Chromium 0 (DPR 1) and +0.5 (DPR 2), WebKit
+   0, WebKit without the overrides -0.5. */
+.mine-likes .react-count {
+  transform: translateY(0.4px);
+}
+
 /* The heart is in color only on a tactic the viewer liked (5.9 "Liked and not liked"): otherwise
    the same game heart in gray. The drawn heart, when the picture is missing, is filled in the game
    heart's pink or in a gray. The count keeps the row's white either way. */
@@ -9115,6 +9156,10 @@ li[data-dnd-dragging] > .drag-handle {
     font-size: 1.125rem;
   }
 
+  .read-band .ig-boss-name {
+    line-height: 1.15;
+  }
+
   .ig-diff {
     top: 0.1em;
   }
@@ -9124,8 +9169,8 @@ li[data-dnd-dragging] > .drag-handle {
   }
 
   .pc::before {
-    top: 0.22rem;
-    bottom: 0.39rem;
+    top: 1px;
+    height: 14px;
   }
 
   .mine-link .ig-title {
@@ -9141,6 +9186,14 @@ li[data-dnd-dragging] > .drag-handle {
   .ig-meta {
     --meta-gap: 0.75rem;
     font-size: 0.8125rem;
+  }
+
+  /* A whole pixel, not 1.5 (19.5px): on the card the words, icons and the like mark sit within
+     0.5px of the line's middle in more of the engines, with the font's overrides or without
+     (measured 2026-12-08, direction.md 3.5). The read band keeps 1.5: there it put the score
+     0.5px higher in Chromium. */
+  .mine-link .ig-meta {
+    line-height: 19px;
   }
 
   /* Below the band the whole card has the gradient: the row needs no band of its own. */
@@ -9330,14 +9383,24 @@ li[data-dnd-dragging] > .drag-handle {
   right: 2px;
   bottom: calc(2.125rem + 2px);
   left: 2px;
-  padding: 1px 0 2px;
+  padding: 1.5px 0;
   border-radius: 0 0 6px 6px;
   background: rgb(21 55 87 / 0.9);
   color: #ffffff;
   font-size: var(--size-2xs);
   font-weight: 700;
-  line-height: 1.25;
+  line-height: 16px;
   text-align: center;
+}
+
+/* The word 0.4px up, with the 16px line above: Chromium rounds the word to whole pixels and
+   moves with the line, WebKit keeps it and moves with the transform. Without the font's metric
+   overrides (released Safari, direction.md 3.5) the word sat 0.7px low; measured 2026-12-08 it is
+   within 0.5px of the strip's middle in Chromium at DPR 1 and 2 and in WebKit with and without
+   the overrides (DPR 2 and 3). */
+.portrait-badge > span {
+  display: inline-block;
+  transform: translateY(-0.4px);
 }
 
 @media (forced-colors: active) {
@@ -9869,10 +9932,11 @@ li[data-dnd-dragging] > .drag-handle {
   }
 }
 
-/* The content word in the party count's slot: the leaned sky tick, then "대결전". */
+/* The content word in the party count's slot: the leaned sky tick, then "대결전". The tick is
+   .pc::before on the baseline, at the 16px word's height (measured 2026-12-08, as there). */
 .read-content::before {
-  top: 0.07rem;
-  bottom: 0.25rem;
+  top: 1.5px;
+  height: 14.5px;
 }
 
 .read-content small {
@@ -10468,7 +10532,8 @@ li[data-dnd-dragging] > .drag-handle {
   align-items: center;
   justify-content: space-between;
   column-gap: var(--space-2);
-  padding: 2px 4px 2px 12px;
+  /* 1.5px, not 2px: on the 47px plate the 14px name sits on its middle in every engine (3.5). */
+  padding: 1.5px 4px 1.5px 12px;
   border-radius: var(--radius-s);
   background: var(--panel-plate);
   box-shadow: 0 1px 0 var(--panel-plate-drop);

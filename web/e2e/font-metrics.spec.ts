@@ -1,0 +1,214 @@
+import { expect, type Locator, type Page, test } from '@playwright/test';
+import { sampleForecast } from '../src/testing/forecastFixtures';
+import { inkAbove, inkAboveOnWholePixel, inkRows } from './ink';
+import { READ_EXAMPLE_ID, readPath } from './tactics';
+
+// The places that the font's metric overrides (direction.md 3.5) would move by half a pixel or
+// more. Released Safari ignores ascent-override, descent-override and line-gap-override (MDN
+// browser-compat-data: Safari "preview" only), so each place must hold with them and without:
+// the project webkit-no-font-override runs this file with the three taken out of the CSS. The
+// answers of the list and the 미래시 are faked on their routes; the read screen is the seeded one.
+//
+// The tolerance is the standard's 0.5px (direction.md 3.5 rule 3). Ink rows are whole device
+// pixels, so at DPR 1 and 2 "< 0.75" means "<= 0.5"; a middle against a box that sits on a
+// fraction of a pixel adds that fraction, hence "< 0.6" there. The Chromium project runs at DPR 1
+// only; DPR 2 and 3 are measured outside the repository (the PR's tables).
+
+const BOSS = { key: 'binah', name: '비나', armorType: 'heavy', subArmorType: null };
+const card = (n: number, liked: boolean) => ({
+  publicId: `fontMetrics0000000000000${n}`,
+  title: '비나 토먼트 39M 3파티',
+  boss: { ...BOSS, portraitUrl: null, lobbyBgUrl: null, portraitFace: null },
+  content: 'grand_assault',
+  difficulty: 'torment',
+  terrain: 'outdoor',
+  armorType: 'heavy',
+  likeCount: 3,
+  liked,
+  partyCount: 3,
+  score: '999',
+  preview: { members: [], startSkills: [] },
+  students: [],
+  visibility: 'public',
+  hidden: false,
+  hasDraft: false,
+  author: { displayName: '테스트선생' },
+  createdAt: '2026-12-01T03:00:00Z',
+  updatedAt: '2026-12-04T03:00:00Z',
+  publishedAt: '2026-12-01T03:00:00Z',
+});
+
+test.beforeEach(async ({ page }, testInfo) => {
+  if (testInfo.project.metadata.fontOverride !== 'off') return;
+  await page.route('**/*.css', async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace(
+      /(ascent|descent|line-gap)-override:[^;}]*;?/g,
+      '',
+    );
+    await route.fulfill({ response, body });
+  });
+});
+
+const DESCRIPTORS = ['ascent-override', 'descent-override', 'line-gap-override'];
+
+/**
+ * The font the page measures is 경기천년제목, both weights loaded, its two @font-face rules with
+ * all three overrides [on] or none of them: the project's switch, checked. Without this a failed
+ * font load would let every check pass on the fallback, since each compares two parts drawn alike.
+ */
+async function expectOverrides(page: Page, on: boolean): Promise<void> {
+  const font = await page.evaluate(async (descriptors) => {
+    const loaded = await Promise.all(
+      ['500', '700'].map(async (weight) => {
+        const faces = await document.fonts.load(`${weight} 16px GyeonggiTitle`);
+        return faces.some((face) => face.weight === weight && face.status === 'loaded');
+      }),
+    );
+    const rules = [...document.styleSheets]
+      .flatMap((sheet) => [...sheet.cssRules])
+      .filter((rule) => rule instanceof CSSFontFaceRule && rule.cssText.includes('GyeonggiTitle'));
+    return {
+      loaded,
+      rules: rules.map((rule) => descriptors.filter((name) => rule.cssText.includes(name))),
+    };
+  }, DESCRIPTORS);
+  expect(font.loaded, '경기천년제목 500 and 700 loaded').toEqual([true, true]);
+  expect(font.rules, 'the overrides in its two @font-face rules').toEqual(
+    on ? [DESCRIPTORS, DESCRIPTORS] : [[], []],
+  );
+}
+
+async function openCards(page: Page, width: number): Promise<Locator> {
+  await page.route(/\/api\/v1\/tactics(\?|$)/, (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({
+          json: { items: [card(1, true), card(2, false)], page: 1, totalCount: 2, totalPages: 1 },
+        })
+      : route.continue(),
+  );
+  await page.setViewportSize({ width, height: 900 });
+  await page.goto('/tactics');
+  const cards = page.locator('main .board-list > li.mine-item');
+  await expect(cards).toHaveCount(2);
+  await page.evaluate(() => document.fonts.ready);
+  return cards;
+}
+
+const textHidden = (element: HTMLElement | SVGElement) => {
+  element.style.setProperty('color', 'transparent', 'important');
+  element.style.setProperty('-webkit-text-fill-color', 'transparent', 'important');
+};
+
+/** The sky tick's ends against the text's beside it (direction.md 3.5): within half a pixel. */
+async function expectTickAsTallAsText(page: Page, slot: Locator): Promise<void> {
+  await page.addStyleTag({ content: '.ink-no-tick::before { visibility: hidden !important; }' });
+  await slot.scrollIntoViewIfNeeded();
+  const text = await inkRows(page, slot, slot, textHidden);
+  const tick = await inkRows(page, slot, slot, (element) => element.classList.add('ink-no-tick'));
+  if (!text || !tick) throw new Error('the slot drew nothing');
+  // The tick stands on the text's baseline, so it moves with the text.
+  expect(Math.abs(tick.top - text.top), `top: tick ${tick.top}, text ${text.top}`).toBeLessThan(
+    0.75,
+  );
+  expect(
+    Math.abs(tick.bottom - text.bottom),
+    `bottom: tick ${tick.bottom}, text ${text.bottom}`,
+  ).toBeLessThan(0.75);
+}
+
+for (const width of [1280, 390]) {
+  test(`at ${width} the card's sky tick is as tall as the party count beside it`, async ({
+    page,
+  }, testInfo) => {
+    const cards = await openCards(page, width);
+    await expectOverrides(page, testInfo.project.metadata.fontOverride !== 'off');
+    await expectTickAsTallAsText(page, cards.first().locator('.pc'));
+  });
+
+  test(`at ${width} the read head's sky tick is as tall as the content word`, async ({
+    page,
+  }, testInfo) => {
+    // 대결전, not the seeded 총력전: the dot of its ㅊ stands 1px above the other syllables'
+    // tops, and the tick is as tall as the word's body (measured 2026-12-08).
+    await page.route(`**/api/v1/tactics/${READ_EXAMPLE_ID}`, async (route) => {
+      const response = await route.fetch();
+      const json = await response.json();
+      json.tactic.content = 'grand_assault';
+      await route.fulfill({ response, json });
+    });
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(readPath(READ_EXAMPLE_ID));
+    const slot = page.locator('.read-band .read-content');
+    await expect(slot).toContainText('대결전');
+    await page.evaluate(() => document.fonts.ready);
+    await expectOverrides(page, testInfo.project.metadata.fontOverride !== 'off');
+    await expectTickAsTallAsText(page, slot);
+  });
+}
+
+test("the card's like count meets the heart's middle", async ({ page }, testInfo) => {
+  const cards = await openCards(page, 1280);
+  await expectOverrides(page, testInfo.project.metadata.fontOverride !== 'off');
+  for (const index of [0, 1]) {
+    const likes = cards.nth(index).locator('.ig-meta .mine-likes');
+    const above = await inkAboveOnWholePixel(
+      page,
+      cards.nth(index),
+      likes,
+      likes.locator('.react-count'),
+      likes.locator('.react-icon'),
+    );
+    expect(
+      Math.abs(above),
+      `card ${index}: the count sits ${above}px above the heart`,
+    ).toBeLessThan(0.75);
+  }
+});
+
+test("the popup's like count meets the heart's middle", async ({ page }, testInfo) => {
+  // The popup shows the board card's mark (LikeMark): the same rules, on another screen.
+  await page.goto(`${readPath(READ_EXAMPLE_ID)}/popup`);
+  const mark = page.locator('.read-like-mark');
+  await expect(mark).toBeVisible();
+  await expectOverrides(page, testInfo.project.metadata.fontOverride !== 'off');
+  const above = await inkAbove(
+    page,
+    mark,
+    mark.locator('.react-count'),
+    mark.locator('.react-icon, .like-heart'),
+  );
+  expect(Math.abs(above), `the count sits ${above}px above the heart`).toBeLessThan(0.75);
+});
+
+test("the empty party box's words sit on its middle", async ({ page }, testInfo) => {
+  const cards = await openCards(page, 1280);
+  await expectOverrides(page, testInfo.project.metadata.fontOverride !== 'off');
+  // Without the overrides Chromium drew them 0.9 to 1.15px high (2026-12-08).
+  const box = cards.first().locator('.party-none');
+  await expect(box).toHaveText('파티1에 아직 학생이 없습니다.');
+  const rows = await inkRows(page, box, box, textHidden);
+  const area = await box.boundingBox();
+  if (!rows || !area) throw new Error('the box drew nothing');
+  const off = (rows.top + rows.bottom) / 2 - area.height / 2;
+  expect(Math.abs(off), `the words sit ${off}px below the box's middle`).toBeLessThan(0.6);
+});
+
+for (const width of [1280, 390]) {
+  test(`at ${width} the 복각 word sits on its strip's middle`, async ({ page }, testInfo) => {
+    await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: sampleForecast() }));
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/future');
+    const strip = page.locator('.portrait-badge').first();
+    await expect(strip).toHaveText('복각');
+    await page.evaluate(() => document.fonts.ready);
+    await expectOverrides(page, testInfo.project.metadata.fontOverride !== 'off');
+    await strip.scrollIntoViewIfNeeded();
+    const box = await strip.boundingBox();
+    const rows = await inkRows(page, strip, strip.locator('span'), textHidden);
+    if (!box || !rows) throw new Error('the strip drew nothing');
+    const off = (rows.top + rows.bottom) / 2 - box.height / 2;
+    // Within half a pixel; the strip's own place adds a part of a pixel to the measure.
+    expect(Math.abs(off), `the word sits ${off}px below the strip's middle`).toBeLessThan(0.6);
+  });
+}
