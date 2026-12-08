@@ -57,6 +57,7 @@ fun DSLContext.tacticStudents(
         STUDENTS.IMAGE_KEY,
         STUDENTS.FORM_NO,
         STUDENTS.ATTACK_TYPE,
+        STUDENTS.HAS_UNIQUE_ITEM,
     ).from(STUDENTS)
         .where(STUDENTS.ID.`in`(ids))
         .orderBy(STUDENTS.ID.asc())
@@ -69,6 +70,7 @@ fun DSLContext.tacticStudents(
                 imageUrl = assets.urlOf(r.value4()),
                 formNo = r.value5()?.toInt(),
                 attackType = checkNotNull(AttackType.fromCode(r.value6()!!)) { "Unknown attack type: ${r.value6()}" },
+                hasUniqueItem = r.value7()!!,
             )
         }
 }

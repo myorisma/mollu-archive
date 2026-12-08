@@ -78,6 +78,21 @@ describe('FaceTile', () => {
     expect(tile.hasAttribute('data-dismissed')).toBe(false);
   });
 
+  // T8: on top of the editor's card, the bubble takes Esc first; the editor sees it used.
+  it('marks the Escape that closes a bubble as used, and no other', () => {
+    const { container } = render(
+      <FaceTile name="시로코">
+        <span>face</span>
+      </FaceTile>,
+    );
+    const tile = tileOf(container);
+
+    expect(fireEvent.keyDown(document.body, { key: 'Escape' })).toBe(true);
+    fireEvent.pointerEnter(tile, { pointerType: 'mouse' });
+    expect(fireEvent.keyDown(document.body, { key: 'Escape' })).toBe(false);
+    expect(tile.hasAttribute('data-bubble')).toBe(false);
+  });
+
   it('leaves Escape alone when the focus is elsewhere', () => {
     const { container } = render(
       <button type="button" className="block-press">

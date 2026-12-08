@@ -78,13 +78,13 @@ import {
   type StatusTone,
   type StepsStatus,
 } from './EditorContext';
-import { cellFocus } from './GrowthTable';
+import { specFocus } from './GrowthTable';
 import { LeaveGuard } from './LeaveGuard';
 import { Palette } from './Palette';
-import { PartySetup } from './PartySetup';
+import { PartySetup, startHpFocus } from './PartySetup';
 import { revealStep } from './revealStep';
 import { SaveState } from './SaveState';
-import { cardWords, StepsEditor } from './StepsEditor';
+import { cardWords, StepsEditor, stepFocus } from './StepsEditor';
 import { PaletteDrag, type PaletteDropTarget } from './stepsDrag';
 import { usePreviewSender } from './usePreviewSender';
 
@@ -548,7 +548,21 @@ export function Editor({
     [autosave, edit],
   );
   const [paletteDrops] = useState(() => new Map<number, PaletteDropTarget>());
-  const announce = useCallback((text: string) => setAnnouncement(text), []);
+  // The same words again are a new announcement: the region is emptied and they come back on the
+  // next frame, as a screen reader may skip a string it has just said (VoiceOver does).
+  const said = useRef('');
+  const announce = useCallback((text: string) => {
+    const again = said.current === text;
+    said.current = text;
+    if (!again) {
+      setAnnouncement(text);
+      return;
+    }
+    setAnnouncement('');
+    requestAnimationFrame(() => {
+      if (said.current === text) setAnnouncement(text);
+    });
+  }, []);
   const focusLater = useCallback((key: string) => setFocusKey(key), []);
   // Each party's key while the editor is open (partyKeys.ts): a count that changed some other way
   // (a reload, a draft) keeps the keys from the front and mints the rest.
@@ -681,9 +695,11 @@ export function Editor({
     setReveal({ stepId: chosenCard.id, blockId: id });
   }
 
-  // The keys of the editor (direction.md 29.8): Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y anywhere in it but
-  // a text field, whose own undo stays; the digits only in the steps box and the palette (WCAG
-  // 2.1.4). Never while composing, while locked or while something is carried.
+  // The keys of the editor (direction.md 29.8), and no others (T8): Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y
+  // anywhere in it but a text field, whose own undo stays; the digits and Esc (closes the open card
+  // or divider) only in the steps box and the palette (WCAG 2.1.4), so the party board's own keys
+  // never meet them. A dialog, or a name bubble (it takes Esc first, NameBubble.tsx), comes first.
+  // Never while composing, while locked or while something is carried.
   const root = useRef<HTMLDivElement>(null);
   const keys = useRef<(event: KeyboardEvent) => void>(() => {});
   keys.current = (event) => {
@@ -702,9 +718,18 @@ export function Editor({
       return;
     }
     if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-    if (!/^[1-6]$/.test(event.key) || !target.closest('.steps-box, .palette')) return;
-    // A select takes a digit to find an option.
-    if (target instanceof HTMLSelectElement) return;
+    // A select takes a digit to find an option, and Esc to close its list.
+    if (!target.closest('.steps-box, .palette') || target instanceof HTMLSelectElement) return;
+    if (event.key === 'Escape') {
+      if (chosenStep === null) return;
+      event.preventDefault();
+      choose(shownParty, null);
+      setChosenBlock(null);
+      // The step is drawn anew closed: the focus follows to its button, as a press on it does.
+      focusLater(stepFocus(chosenStep));
+      return;
+    }
+    if (!/^[1-6]$/.test(event.key)) return;
     event.preventDefault();
     putEx(Number(event.key));
   };
@@ -980,10 +1005,19 @@ export function Editor({
     const at = fieldParty(first.field);
     if (at !== null && at !== shownParty) setParty(at);
     const { field } = first;
-    // A spec value's field is its cell in the growth table (direction.md 5.8 "성장 표").
+    // A spec value's field is its cell in the growth table (direction.md 5.8 "성장 표"), or the
+    // row's 퍼펙트 switch while that keeps the cell shut.
     if (field?.area === 'member' && field.field === 'spec') {
       setSpecFolded(field.party, false);
-      focusLater(cellFocus(field.party, field.slot, field.spec));
+      const member = edited.document.parties[field.party]?.members.find(
+        (each) => each.slot === field.slot,
+      );
+      const item = member === undefined || hasUniqueItem(member.studentId);
+      focusLater(specFocus(member, field.party, field.slot, field.spec ?? 'star', item));
+    } else if (field?.area === 'party' && field.field === 'startHp') {
+      // The first empty 시작 체력 input, as a spec value goes to its cell.
+      const hp = edited.document.parties[field.party]?.startHp;
+      focusLater(startHpFocus(field.party, hp?.bars != null && hp?.man == null ? 'man' : 'bars'));
     } else focusLater(FIRST_ERROR);
   }
 
@@ -1394,22 +1428,24 @@ function SaveResultView({
           </p>
         </div>
       );
-    case 'rejected':
+    case 'rejected': {
+      // The items put right since go at once, by the fields' own rule; none left, no panel.
+      const left = result.errors.filter((error) => stillRefused(error, result.sent, content));
+      if (result.errors.length > 0 && left.length === 0) return null;
       return (
         <div role="alert" className="error editor-panel" tabIndex={-1} data-focus={REJECTED_PANEL}>
-          <p className="panel-title">
-            수정할 곳이 있어 저장하지 못했습니다. {result.errors.length}곳
-          </p>
+          <p className="panel-title">수정할 곳이 있어 저장하지 못했습니다. {left.length}곳</p>
           <ul className="panel-list">
-            {result.errors.map((error, at) => (
+            {left.map((error, at) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: the server's order is the key
               <li key={at}>
-                {fieldPlace(error.field, result.sent ?? content)}: {error.text}
+                {fieldPlace(error.field, result.sent)}: {error.text}
               </li>
             ))}
           </ul>
         </div>
       );
+    }
   }
 }
 

@@ -223,6 +223,10 @@ class TacticValidator(
                 hp.bars?.let { decimal(it, null, "$path/startHp/bars") }
                 hp.man?.let { decimal(it, null, "$path/startHp/man") }
             }
+            // Required on save for a party with a student; drafts and stored documents without it still read.
+            if (party.members.isNotEmpty() && (party.startHp?.bars == null || party.startHp.man == null)) {
+                errors.add(TacticReason.START_HP_REQUIRED, "$path/startHp")
+            }
 
             count(party.steps.size, TacticLimits.STEPS_PER_PARTY, "$path/steps")
             party.steps.forEachIndexed { s, step -> step(step, "$path/steps/$s") }

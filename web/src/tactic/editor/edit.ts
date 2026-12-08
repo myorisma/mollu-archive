@@ -19,7 +19,7 @@ import type {
 } from '../../api';
 import { defaultPartyName } from '../format';
 import { TACTIC_LIMITS } from '../limits';
-import { perfectSpec, readSpec, type SpecPath } from '../spec';
+import { readSpec, type SpecPath } from '../spec';
 
 // The editor's actions as pure functions over the content being edited (plan step 8, section 4.3).
 // Each takes a content and gives a new one; the one it was given is never changed, so the editor's
@@ -338,20 +338,19 @@ export function setMemberSpec(
 }
 
 /**
- * A member's "퍼펙트 적용" (direction.md 27, spec 6.3 `perfect`). On writes the 퍼펙트 values over
- * the spec ([perfectSpec]: the unique item only for a student who has one) and marks the member;
- * off takes the mark away and keeps the values, which can be typed over again.
+ * A member's "퍼펙트 적용" (direction.md 27, spec 6.3 `perfect`): only the mark. The stored spec
+ * stays as it is under it and the screens show the 퍼펙트 values while it is on ([shownSpec]), so
+ * off brings the stored values back.
  */
 export function setPerfect(
   content: TacticContent,
   index: number,
   slot: Slot,
   perfect: boolean,
-  hasUniqueItem: boolean,
 ): TacticContent {
   return updateMember(content, index, slot, (member) => {
     if (!perfect) return 'perfect' in member ? without(member, 'perfect') : member;
-    return { ...member, spec: perfectSpec(member.spec, hasUniqueItem), perfect: true };
+    return member.perfect === true ? member : { ...member, perfect: true };
   });
 }
 

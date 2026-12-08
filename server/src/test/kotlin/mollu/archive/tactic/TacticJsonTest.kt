@@ -773,8 +773,24 @@ class TacticJsonTest {
                 season = null,
                 students =
                     listOf(
-                        TacticStudent(10001, "호시노", null, null, formNo = null, AttackType.PIERCE),
-                        TacticStudent(10002, "호시노(무장)", null, null, formNo = 2, AttackType.EXPLOSION),
+                        TacticStudent(
+                            10001,
+                            "호시노",
+                            null,
+                            null,
+                            formNo = null,
+                            AttackType.PIERCE,
+                            hasUniqueItem = true,
+                        ),
+                        TacticStudent(
+                            10002,
+                            "호시노(무장)",
+                            null,
+                            null,
+                            formNo = 2,
+                            AttackType.EXPLOSION,
+                            hasUniqueItem = false,
+                        ),
                     ),
                 createdAt = at,
                 updatedAt = at,

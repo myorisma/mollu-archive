@@ -72,6 +72,10 @@ export function ShareDialog({
   const reasonOf = (value: Visibility) =>
     value === visibility ? null : blockedReason(value, blockers);
   const same = picked === visibility;
+  // Nothing closes the window while the change is on the way.
+  const leave = () => {
+    if (!sending) onClose();
+  };
   const off = same || sending || reasonOf(picked) !== null;
   const link = tacticLink(publicId);
 
@@ -136,7 +140,7 @@ export function ShareDialog({
   return (
     <Dialog
       title="공유 설정"
-      onClose={onClose}
+      onClose={leave}
       className="share-dialog"
       initialFocus="input:checked"
       returnFocus={returnFocus}
@@ -248,7 +252,7 @@ export function ShareDialog({
         </p>
       )}
       <p className="dialog-actions">
-        <button type="button" className={close.className} style={close.style} onClick={onClose}>
+        <button type="button" className={close.className} style={close.style} onClick={leave}>
           닫기
         </button>
         <button

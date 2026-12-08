@@ -1,6 +1,6 @@
 import type { Member } from '../../api';
 import type { TacticNames } from '../../tactic/names';
-import { type SpecRow, specRow } from '../../tactic/spec';
+import { type SpecRow, shownSpec, specRow } from '../../tactic/spec';
 import { NumText } from '../NumText';
 import { StudentName } from '../StudentName';
 
@@ -60,7 +60,7 @@ export function SpecDetails({
           <tbody>
             {members.map((member) => {
               const student = names.student(member.studentId);
-              const row = specRow(member.spec);
+              const row = specRow(shownSpec(member, student.hasUniqueItem));
               return (
                 <tr key={member.slot}>
                   <th scope="row">

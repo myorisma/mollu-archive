@@ -1,5 +1,5 @@
 import { DragDropProvider } from '@dnd-kit/react';
-import { memo, useId, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { CardStep, DividerStep, Step } from '../../api';
 import { copyWithoutCopier } from '../../tactic/copy';
 import { cardCalled, droppedText, handleName } from '../../tactic/editor/dnd/announcements';
@@ -96,6 +96,7 @@ export function StepsEditor({
     announce,
     focusLater,
     status,
+    showStatus,
     history,
     paletteDrops,
   } = useEditor();
@@ -107,6 +108,37 @@ export function StepsEditor({
   const list = useRef<HTMLOListElement>(null);
   /** The block just dropped, which settles in. */
   const [settled, setSettled] = useState<string | null>(null);
+  /**
+   * The step just deleted (Q16): "되돌리기" shows in the status line while the content is still the
+   * one the delete left, so it always undoes that delete, one step, as Ctrl+Z does.
+   */
+  const [deleted, setDeleted] = useState<{
+    stepId: string;
+    left: typeof content;
+    text: string;
+  } | null>(null);
+  // Another status line (a key's error, say) replaces it too.
+  const canTakeBack = deleted !== null && deleted.left === content && status?.text === deleted.text;
+  // "되돌리기" gone under the focus (Ctrl+Z, a digit, any next action): the focus goes to the step
+  // it brought back, else to "+ 카드 추가", so it stays in the box and its keys go on working.
+  // Chromium blurs a focused button as it is removed, with no next element: that blur keeps the
+  // flag. A mouse click in WebKit leaves the focus on the page too, but never on 되돌리기, so the
+  // focus counts as lost only when it was on it.
+  const undoFocused = useRef(false);
+  const undoShown = useRef(false);
+  useEffect(() => {
+    const wasShown = undoShown.current;
+    undoShown.current = canTakeBack;
+    if (canTakeBack || !wasShown || deleted === null) return;
+    const lost =
+      undoFocused.current &&
+      (document.activeElement === null || document.activeElement === document.body);
+    undoFocused.current = false;
+    if (!lost) return;
+    focusLater(
+      steps.some((step) => step.id === deleted.stepId) ? stepFocus(deleted.stepId) : ADD_CARD,
+    );
+  }, [canTakeBack, deleted, steps, focusLater]);
 
   const { view, handlers, plugins } = useStepsDrag({
     steps,
@@ -234,12 +266,20 @@ export function StepsEditor({
       const at = steps.findIndex((step) => step.id === stepId);
       const step = steps[at];
       if (!step) return;
-      const what = step.kind === 'card' ? cardWords(step) : '구분선';
       const next = steps[at + 1] ?? steps[at - 1];
-      edit((now) => removeStep(now, party, step.id));
+      // A holder, not a let: the edit runs the change at once, inside the callback.
+      const out: { left?: typeof content } = {};
+      edit((now) => {
+        out.left = removeStep(now, party, step.id);
+        return out.left;
+      });
       onChoose(null);
       onChooseBlock(null);
-      announce(`${objectOf(what)} 삭제했습니다.`);
+      const text = step.kind === 'card' ? '카드를 지웠습니다' : '구분선을 지웠습니다';
+      showStatus(text, 'done');
+      const what = step.kind === 'card' ? cardWords(step) : '구분선';
+      announce(`${objectOf(what)} 지웠습니다. 되돌리기로 되살릴 수 있습니다.`);
+      if (out.left) setDeleted({ stepId: step.id, left: out.left, text });
       focusLater(next ? stepFocus(next.id) : ADD_CARD);
     },
     open: (stepId) => onChoose(stepId),
@@ -314,7 +354,7 @@ export function StepsEditor({
             aria-label="다시 실행"
             aria-keyshortcuts="Control+Shift+Z Control+Y"
             aria-disabled={off(history.canRedo)}
-            title="다시 실행 (Ctrl+Shift+Z)"
+            title="다시 실행 (Ctrl+Shift+Z 또는 Ctrl+Y)"
             onClick={history.redo}
           >
             <UndoIcon drawn redo />
@@ -329,13 +369,37 @@ export function StepsEditor({
               <span id={hintId}>{hint}</span>
               <span className="steps-key-hint" aria-hidden="true">
                 {' · '}
-                <kbd>1</kbd>–<kbd>6</kbd> 고른 카드에 EX
+                <kbd>1</kbd>–<kbd>6</kbd> 고른 카드에 EX · <kbd>Esc</kbd> 카드 닫기
               </span>
             </>
           ) : (
             <>
               {status.tone === 'done' && <span className="steps-check" aria-hidden="true" />}
               {status.text}
+              {canTakeBack && (
+                <>
+                  {' · '}
+                  <button
+                    type="button"
+                    className="steps-undo"
+                    onClick={() => {
+                      undoFocused.current = false;
+                      history.undo();
+                      // The undo picks the step back; the focus goes with it, as the button goes.
+                      focusLater(stepFocus(deleted.stepId));
+                    }}
+                    onFocus={() => {
+                      undoFocused.current = true;
+                    }}
+                    onBlur={(event) => {
+                      if (event.relatedTarget !== null) undoFocused.current = false;
+                    }}
+                  >
+                    <UndoIcon />
+                    되돌리기
+                  </button>
+                </>
+              )}
             </>
           )}
         </p>
@@ -663,7 +727,13 @@ function ChosenCard({
   return (
     <li {...cardItem(step.id, 'tactic-card is-pressed is-editing', drag)}>
       {drag.handle}
-      <TimingButton step={step} pressed onPress={onChoose} focusKey={stepFocus(step.id)} />
+      <TimingButton
+        step={step}
+        pressed
+        onPress={onChoose}
+        focusKey={stepFocus(step.id)}
+        keyShortcuts="Escape"
+      />
       <div className="card-move">
         <MoveButton stepId={step.id} by={-1} off={place <= 0} onMove={move} />
         <MoveButton stepId={step.id} by={1} off={place >= steps.length - 1} onMove={move} />
@@ -797,10 +867,11 @@ function DividerItem({
           type="button"
           className="divider-toggle"
           aria-pressed={chosen}
+          aria-keyshortcuts={chosen ? 'Escape' : undefined}
           data-focus={stepFocus(step.id)}
           onClick={onChoose}
         >
-          <span className="step-divider-label">{step.label || '구분선'}</span>
+          <span className="step-divider-label">{step.label.trim() || '구분선'}</span>
           <span className="visually-hidden">, 구분선</span>
         </button>
       </span>

@@ -768,6 +768,7 @@ test('the clear time closes the tactic body, the same on every party tab', async
   const second = {
     members: [{ slot: 'striker1', studentId: 10002, assist: false }],
     startSkills: [],
+    startHp: { bars: 111, man: 1000 },
     steps: [],
   };
   const publicId = await createTactic(context, page, {

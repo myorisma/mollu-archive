@@ -32,6 +32,7 @@ const toNamed = (each: Student): NamedStudent => ({
   imageUrl: null,
   attackType: each.attackType,
   tacticRole: null,
+  hasUniqueItem: each.hasUniqueItem,
 });
 
 const STUDENTS = [

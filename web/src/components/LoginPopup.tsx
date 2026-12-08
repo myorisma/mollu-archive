@@ -197,8 +197,11 @@ function LoginPopup({
   }, [step]);
 
   const pending = step === 'signup' || step === 'consent';
+  // Lifted from the sign-up step: nothing closes the popup while its answer is on the way.
+  const [sending, setSending] = useState(false);
   // Leaving sign-up or new terms ends the waiting login: the person stays a guest here (5.10a).
   const close = () => {
+    if (sending) return;
     if (pending) cancelSignup().catch(() => {});
     onClose();
   };
@@ -223,6 +226,8 @@ function LoginPopup({
       className="login-popup"
       closeButton
       onClose={close}
+      // A stray press must not drop the typed name and the ticks, nor the waiting login.
+      backdropClose={!pending}
       initialFocus="[data-autofocus]"
       returnFocus={returnFocus}
     >
@@ -244,6 +249,8 @@ function LoginPopup({
             back={back}
             line={line}
             setLine={setLine}
+            sending={sending}
+            setSending={setSending}
             onCancel={close}
             onRefused={reload}
           />
@@ -366,6 +373,8 @@ function SignupStep({
   back,
   line,
   setLine,
+  sending,
+  setSending,
   onCancel,
   onRefused,
 }: {
@@ -374,6 +383,8 @@ function SignupStep({
   back: string;
   line: string | null;
   setLine: (line: string | null) => void;
+  sending: boolean;
+  setSending: (sending: boolean) => void;
   onCancel: () => void;
   onRefused: () => Promise<void>;
 }) {
@@ -381,7 +392,6 @@ function SignupStep({
   const [name, setName] = useState('');
   const [agreed, setAgreed] = useState(false);
   const [adult, setAdult] = useState(false);
-  const [sending, setSending] = useState(false);
   const signup = kind === 'signup';
   const ready = !sending && agreed && (signup ? adult && hasDisplayNameLength(name) : true);
   const cancel = useGameButton('sub', { small: true });

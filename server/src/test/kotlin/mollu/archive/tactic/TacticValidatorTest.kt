@@ -391,9 +391,9 @@ class TacticValidatorTest {
 
     @Test
     fun `a starting HP may be 20 characters long without an exponent and not 21`() {
-        fun bars(value: String) = withParty(party(startHp = StartHp(BigDecimal(value), null)))
+        fun bars(value: String) = withParty(party(startHp = StartHp(BigDecimal(value), BigDecimal("1"))))
 
-        fun man(value: String) = withParty(party(startHp = StartHp(null, BigDecimal(value))))
+        fun man(value: String) = withParty(party(startHp = StartHp(BigDecimal("1"), BigDecimal(value))))
         for ((hp, path) in listOf(::bars to "$party0/startHp/bars", ::man to "$party0/startHp/man")) {
             assertValid(hp("12345678901234567890"))
             assertValid(hp("1234567890123456.789"))
@@ -405,11 +405,17 @@ class TacticValidatorTest {
     }
 
     @Test
-    fun `a starting HP may have both numbers, one of them or none`() {
+    fun `a party with a student needs both starting HP numbers, an empty party none`() {
         assertValid(withParty(party(startHp = StartHp(BigDecimal("111"), BigDecimal("1000")))))
-        assertValid(withParty(party(startHp = StartHp(BigDecimal("2.5"), null))))
-        assertValid(withParty(party(startHp = StartHp(null, BigDecimal("3800.125")))))
-        assertValid(withParty(party(startHp = StartHp(null, null))))
+        for (hp in listOf(
+            StartHp(BigDecimal("2.5"), null),
+            StartHp(null, BigDecimal("3800.125")),
+            StartHp(null, null),
+            null,
+        )) {
+            assertOnly(TacticReason.START_HP_REQUIRED, "$party0/startHp", withParty(party(startHp = hp)))
+        }
+        assertValid(withParty(party(members = emptyList(), startSkills = emptyList(), startHp = null)))
         val found = errors(withParty(party(startHp = StartHp(BigDecimal("-1"), BigDecimal("-2")))))
         assertEquals(
             setOf(
@@ -876,7 +882,10 @@ class TacticValidatorTest {
     @MethodSource("compositionCases")
     fun `the composition rules refuse what the shared cases refuse, in any visibility`(case: CompositionCase) {
         for (visibility in Visibility.entries) {
-            val result = validator.validateSave(content(document = case.document), visibility)
+            // The shared cases are about the composition alone: 시작 체력 is filled in (Q17).
+            val hp = StartHp(BigDecimal("111"), BigDecimal("1000"))
+            val document = case.document.copy(parties = case.document.parties.map { it.copy(startHp = hp) })
+            val result = validator.validateSave(content(document = document), visibility)
             assertEquals(case.errors.toSet(), result.errors.toSet(), "$visibility")
             assertEquals(case.errors.size, result.errors.size, "$visibility: an error came twice")
         }

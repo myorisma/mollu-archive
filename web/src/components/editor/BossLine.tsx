@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, type RefObject, useRef, useState } from 'react';
 import type { Boss, Season } from '../../api';
 import { CONTENT_LABELS, DIFFICULTY_LABELS } from '../../labels';
 import { type ConditionsDraft, completeConditions } from '../../tactic/editor/conditions';
@@ -24,6 +24,7 @@ export function BossLine({
 }) {
   const { content, edit, errors, announce } = useEditor();
   const [open, setOpen] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
   const boss = bosses.find((each) => each.key === content.bossKey);
   const texts = errorsAt(errors, (field) => field.area === 'boss');
 
@@ -35,7 +36,7 @@ export function BossLine({
         <span className="tag slant">{DIFFICULTY_LABELS[content.difficulty]}</span>{' '}
         <TerrainName terrain={content.terrain} /> ·{' '}
         <BossType armorType={content.armorType} boss={boss} />{' '}
-        <button type="button" className="tool-button" onClick={() => setOpen(true)}>
+        <button ref={opener} type="button" className="tool-button" onClick={() => setOpen(true)}>
           보스 조건 바꾸기
         </button>
       </p>
@@ -43,6 +44,7 @@ export function BossLine({
       {open && (
         <BossDialog
           bosses={bosses}
+          returnFocus={opener}
           onClose={() => setOpen(false)}
           onChange={(conditions) => {
             const fit = setBossConditions(content, conditions, seasons);
@@ -59,21 +61,28 @@ export function BossLine({
 
 function BossDialog({
   bosses,
+  returnFocus,
   onClose,
   onChange,
 }: {
   bosses: readonly Boss[];
+  returnFocus: RefObject<HTMLElement | null>;
   onClose: () => void;
   onChange: (conditions: NonNullable<ReturnType<typeof completeConditions>>) => void;
 }) {
   const { content } = useEditor();
-  const [draft, setDraft] = useState<ConditionsDraft>({
+  const [initial] = useState<ConditionsDraft>({
     bossKey: content.bossKey,
     content: content.content,
     terrain: content.terrain,
     armorType: content.armorType,
     difficulty: content.difficulty,
   });
+  const [draft, setDraft] = useState(initial);
+  // A changed draft is kept from a stray press outside: only Esc and 취소 drop it (2026-12-08).
+  const changed = (Object.keys(initial) as (keyof ConditionsDraft)[]).some(
+    (key) => draft[key] !== initial[key],
+  );
   const complete = completeConditions(draft);
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -82,7 +91,13 @@ function BossDialog({
   }
 
   return (
-    <Dialog title="보스 조건 바꾸기" onClose={onClose} className="boss-dialog">
+    <Dialog
+      title="보스 조건 바꾸기"
+      onClose={onClose}
+      className="boss-dialog"
+      returnFocus={returnFocus}
+      backdropClose={!changed}
+    >
       <form className="form dialog-form" onSubmit={onSubmit}>
         <BossConditionsFields bosses={bosses} draft={draft} onChange={setDraft} />
         <p className="hint">

@@ -1,4 +1,3 @@
-import type { KeyboardEvent } from 'react';
 import type { Block, CardStep, Step, Target } from '../../api';
 import { cardCalled, cardInBrackets } from '../../tactic/editor/dnd/announcements';
 import {
@@ -25,7 +24,7 @@ const moveFocus = (id: string, by: -1 | 1) => `block-${by < 0 ? 'earlier' : 'lat
 const fullNoteId = (id: string, by: -1 | 1) => `${moveFocus(id, by)}-full`;
 
 /** The editor hint under the chosen card's blocks (direction.md 29.6, AI wording). */
-export const BLOCK_TOOLS_HINT = '끌어서 옮기거나, 고른 블록의 ‹ › 또는 Alt+←/→로 옮깁니다.';
+export const BLOCK_TOOLS_HINT = '끌어서 옮기거나, 고른 블록의 ‹ ›로 옮깁니다.';
 
 /**
  * What a block is called in the tools and the announcements: "EX 시로코", "사본 시로코*테러",
@@ -64,7 +63,7 @@ function targetName(target: Target, names: TacticNames): string {
   }
 }
 
-/** A move of the chosen block one place, as ‹ › and Alt+←/→ do it. */
+/** A move of the chosen block one place, as ‹ › do it. */
 export type BlockMove = ReturnType<typeof blockNeighbour>;
 
 /**
@@ -72,13 +71,13 @@ export type BlockMove = ReturnType<typeof blockNeighbour>;
  * deletes the whole action, a skill block's "−" on its target that takes the target out (R1), or
  * its dashed "+" that opens the target picker when it has none (Fd), and on the chosen block ‹ ›
  * that move it as 5.8's 앞으로 and 뒤로 did (across a card's end into the next card, the 30-block
- * limit, off at the party's ends). On the block button Alt+←/→ moves it and Delete or Backspace
- * deletes it. Tab goes block button → "−" or "+" → × → ‹ ›.
+ * limit, off at the party's ends). The block button has no keys of its own (T8: the editor keeps
+ * only 1–6, the undo keys and Esc). Tab goes block button → "−" or "+" → × → ‹ ›.
  *
  * Focus: a ‹ › press keeps the focus on the pressed arrow, which moves with the block (to the block
- * button when that arrow is then off); Alt+←/→ keeps it on the block button; a delete sends it to
- * the next block, the one before after the card's last, else to the card; a target removal sends
- * it to the "+". The deletes and removals report through [useStepsStatus].
+ * button when that arrow is then off); a delete sends it to the next block, the one before after
+ * the card's last, else to the card; a target removal sends it to the "+". The deletes and
+ * removals report through [useStepsStatus].
  */
 export function useBlockTools({
   party,
@@ -122,7 +121,7 @@ export function useBlockTools({
     focusLater(addFocus(block.id));
   }
 
-  function move(block: Block, by: -1 | 1, focus: 'button' | 'arrow') {
+  function move(block: Block, by: -1 | 1) {
     const from = placeOf(block.id);
     const next = blockNeighbour(steps, from, by);
     if (next === null || next.full) return;
@@ -136,28 +135,9 @@ export function useBlockTools({
     } else {
       announce(`${to.index + 1}번째로 옮겼습니다.`);
     }
-    let key = blockFocus(block.id);
-    if (focus === 'arrow') {
-      const after = moveBlock(content, party, from, to).document.parties[party]?.steps ?? [];
-      const again = blockNeighbour(after, to, by);
-      if (again !== null && !again.full) key = moveFocus(block.id, by);
-    }
-    focusLater(key);
-  }
-
-  function onKeyDown(block: Block, event: KeyboardEvent<HTMLButtonElement>) {
-    if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
-      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-        event.preventDefault();
-        move(block, event.key === 'ArrowLeft' ? -1 : 1, 'button');
-      }
-      return;
-    }
-    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-    if (event.key === 'Delete' || event.key === 'Backspace') {
-      event.preventDefault();
-      remove(block);
-    }
+    const after = moveBlock(content, party, from, to).document.parties[party]?.steps ?? [];
+    const again = blockNeighbour(after, to, by);
+    focusLater(again !== null && !again.full ? moveFocus(block.id, by) : blockFocus(block.id));
   }
 
   function arrow(block: Block, by: -1 | 1) {
@@ -179,7 +159,7 @@ export function useBlockTools({
           aria-disabled={off || undefined}
           aria-describedby={described}
           onClick={() => {
-            if (!off) move(block, by, 'arrow');
+            if (!off) move(block, by);
           }}
         >
           <Chevron by={by} />
@@ -203,7 +183,6 @@ export function useBlockTools({
       pressed: chosen,
       onPress: () => onChooseBlock(chosen ? null : block.id),
       focusKey: blockFocus(block.id),
-      onKeyDown: (event) => onKeyDown(block, event),
       removeTarget: target && (
         <button
           type="button"

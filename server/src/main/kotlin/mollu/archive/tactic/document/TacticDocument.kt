@@ -45,8 +45,8 @@ data class Member(
     val assist: Boolean,
     val spec: MemberSpec?,
     /**
-     * 퍼펙트 적용 is on for this member (spec 6.3). Missing means off. The server does not check
-     * that the spec values are the 퍼펙트 ones.
+     * 퍼펙트 적용 is on for this member (spec 6.3). Missing means off. It only marks: [spec] keeps the
+     * values typed under it, and the screens show the 퍼펙트 ones while it is on.
      */
     val perfect: Boolean?,
 )
