@@ -181,6 +181,9 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
   }
   await startToggle.click();
   await expect(compose.getByRole('button', { name: `${DRAWN} 빼기` })).toBeVisible();
+  // 시작 체력 is required on save (Q17).
+  await page.getByLabel('줄', { exact: true }).fill('111');
+  await page.getByLabel('만', { exact: true }).fill('1000');
 
   // A card: its timing, three blocks, a target and a memo.
   await page.getByRole('button', { name: '+ 카드 추가' }).click();
@@ -395,6 +398,64 @@ test('the preview window draws the boss pictures of the edited conditions', asyn
   await expectDrawn(boss);
   await expect(band.locator('.ig-bg')).not.toHaveClass(/is-fallback/);
   await expect(band.locator('.ig-bg')).toHaveAttribute('style', /\?outdoor/);
+});
+
+// A press on the backdrop is "취소" (user, 2026-12-08); a drag out of the box is not, and a changed
+// draft ignores the backdrop: only Esc and 취소 drop it.
+test('a press beside 보스 조건 바꾸기 closes it unless the draft was changed', async ({
+  page,
+  context,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page);
+  await openEditor(page, publicId);
+  const line = page.locator('.boss-line');
+  const before = await line.textContent();
+  const opener = page.getByRole('button', { name: '보스 조건 바꾸기' });
+  const dialog = page.getByRole('dialog', { name: '보스 조건 바꾸기' });
+
+  // By the mouse: WebKit does not focus the pressed button, and the focus still comes back to it.
+  await opener.click();
+  const title = await dialog.getByRole('heading', { name: '보스 조건 바꾸기' }).boundingBox();
+  if (!title) throw new Error('no title');
+  await page.mouse.move(title.x + 4, title.y + title.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(5, 5, { steps: 4 });
+  await page.mouse.up();
+  await expect(dialog).toBeVisible();
+  await page.mouse.click(5, 5);
+  await expect(dialog).toBeHidden();
+  await expect(opener).toBeFocused();
+
+  await opener.click();
+  await dialog
+    .getByRole('group', { name: '난이도' })
+    .getByText('익스트림', { exact: true })
+    .click();
+  await page.mouse.click(5, 5);
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(line).toHaveText(before ?? '');
+  await expect(opener).toBeFocused();
+});
+
+// Here rather than in site-frame.spec, so WebKit runs it: after its native drag of a link out onto
+// the scrim, the next press brings no pointerdown, and must still close the drawer.
+test('the drawer closes on the scrim after a link was dragged out onto it', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('/future');
+  const drawer = page.getByRole('dialog', { name: '메뉴' });
+  await page.getByRole('button', { name: '메뉴', exact: true }).click();
+  const home = await drawer.getByRole('link', { name: '홈' }).boundingBox();
+  if (!home) throw new Error('no 홈');
+  await page.mouse.move(home.x + 10, home.y + home.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(380, 400, { steps: 6 });
+  await page.mouse.up();
+  await expect(drawer).toBeVisible();
+  await page.mouse.click(380, 400);
+  await expect(drawer).toBeHidden();
 });
 
 /** That [target] is on the screen and nothing (the sticky bar) lies over its middle. */

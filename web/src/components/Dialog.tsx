@@ -1,4 +1,4 @@
-import { type ReactNode, type RefObject, useEffect, useId, useRef } from 'react';
+import { type MouseEvent, type ReactNode, type RefObject, useEffect, useId, useRef } from 'react';
 
 /**
  * A modal window (direction.md 5.8 "창"): a `<dialog>` opened with showModal, so the page behind it
@@ -6,7 +6,10 @@ import { type ReactNode, type RefObject, useEffect, useId, useRef } from 'react'
  * goes (Esc, "취소", or a choice made inside). The focus goes to the element [initialFocus] finds,
  * or to the dialog's first control, and back when it closes: to [returnFocus] when the caller
  * names the button that opened it, else to the element that had the focus before. WebKit does not
- * focus a button that is clicked, so for a mouse press "before" is the body there.
+ * focus a button that is clicked, so for a mouse press "before" is the body there. A press on the
+ * backdrop calls [onClose] as Esc does, but only one that starts there too: a drag out of the box
+ * (selecting text) keeps the window, and [backdropClose] false turns the backdrop off (the person's
+ * own words typed in, user decision 2026-12-08).
  *
  * jsdom has no showModal: there the `open` attribute alone shows it.
  */
@@ -18,6 +21,7 @@ export function Dialog({
   initialFocus,
   returnFocus,
   closeButton = false,
+  backdropClose = true,
 }: {
   /**
    * A head band with the title and a × "닫기" that calls [onClose] (the login popup,
@@ -32,6 +36,8 @@ export function Dialog({
   initialFocus?: string;
   /** The button that opened the window, which takes the focus back when it closes. */
   returnFocus?: RefObject<HTMLElement | null>;
+  /** Whether a press on the backdrop closes it; Esc and "취소" close it either way. */
+  backdropClose?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -40,6 +46,7 @@ export function Dialog({
   close.current = onClose;
   const back = useRef(returnFocus);
   back.current = returnFocus;
+  const pressedOutside = useRef(false);
 
   useEffect(() => {
     const dialog = ref.current;
@@ -70,10 +77,22 @@ export function Dialog({
   }, [initialFocus]);
 
   return (
+    // biome-ignore lint/a11y/useKeyWithClickEvents: the backdrop is for the pointer; Esc closes it by keyboard.
     <dialog
       ref={ref}
       className={className ? `dialog ${className}` : 'dialog'}
       aria-labelledby={titleId}
+      // Mousedown too: after a native link drag WebKit sends the next press no pointerdown.
+      onPointerDown={(event) => {
+        pressedOutside.current = onBackdrop(event);
+      }}
+      onMouseDown={(event) => {
+        pressedOutside.current = onBackdrop(event);
+      }}
+      onClick={(event) => {
+        if (backdropClose && pressedOutside.current && onBackdrop(event)) close.current();
+        pressedOutside.current = false;
+      }}
     >
       {closeButton ? (
         <div className="dialog-head">
@@ -104,6 +123,21 @@ export function Dialog({
       )}
       {children}
     </dialog>
+  );
+}
+
+/**
+ * Whether [event] is on the backdrop: the backdrop's presses reach the dialog itself, as do those on
+ * its padding, so the point must also lie outside the box.
+ */
+function onBackdrop(event: MouseEvent<HTMLDialogElement>): boolean {
+  if (event.target !== event.currentTarget) return false;
+  const box = event.currentTarget.getBoundingClientRect();
+  return (
+    event.clientX < box.left ||
+    event.clientX > box.right ||
+    event.clientY < box.top ||
+    event.clientY > box.bottom
   );
 }
 

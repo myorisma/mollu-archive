@@ -73,7 +73,8 @@ export function TargetPicker({
   };
 
   return (
-    <Dialog title="대상 선택" onClose={onClose} className="picker">
+    // A written-in target is kept from a stray press outside (2026-12-08).
+    <Dialog title="대상 선택" onClose={onClose} className="picker" backdropClose={custom === ''}>
       <p className="hint">이 파티의 스트라이커와 보스, 보스의 기믹을 고르거나 직접 입력합니다.</p>
       {/* biome-ignore lint/a11y/noRedundantRoles: WebKit drops the list role without it */}
       <ul className="picker-list" role="list" aria-label="대상 후보">

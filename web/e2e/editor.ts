@@ -28,6 +28,7 @@ export const SMALL_DOCUMENT = {
         { slot: 'special1', studentId: 20001, assist: false },
       ],
       startSkills: [10001, 20001],
+      startHp: { bars: 111, man: 1000 },
       steps: [],
     },
   ],

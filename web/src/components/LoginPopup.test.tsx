@@ -252,6 +252,59 @@ describe('step 2: 가입', () => {
   });
 });
 
+describe('step 2 against a stray press (2026-12-08)', () => {
+  /** The popup's dialog, its box given a place on the screen, which jsdom has not. */
+  const placed = (name: string) => {
+    const dialog = popup(name) as HTMLDialogElement;
+    dialog.getBoundingClientRect = () => new DOMRect(100, 100, 300, 300);
+    return dialog;
+  };
+  const pressBackdrop = (dialog: HTMLElement) => {
+    fireEvent.pointerDown(dialog, { clientX: 10, clientY: 10 });
+    fireEvent.click(dialog, { clientX: 10, clientY: 10 });
+  };
+
+  it('keeps the name and the waiting login on a press on the backdrop', async () => {
+    const { server } = await open('/terms?login=signup', { status: pending('signup') });
+    const dialog = placed('가입');
+    const name = within(dialog).getByRole('textbox', { name: '닉네임' }) as HTMLInputElement;
+    fireEvent.change(name, { target: { value: '새선생' } });
+
+    pressBackdrop(dialog);
+    await act(() => settle());
+
+    expect(popup('가입')).toBe(dialog);
+    expect(name.value).toBe('새선생');
+    expect(server.requests()).not.toContain('DELETE /api/v1/signup');
+  });
+
+  it('closes on nothing while the sign-up is on the way, Esc and × included', async () => {
+    let answer: (response: Response) => void = () => {};
+    const { server } = await open('/terms?login=signup', {
+      status: pending('signup'),
+      answers: { 'POST /api/v1/signup': () => new Promise<Response>((done) => (answer = done)) },
+    });
+    const dialog = placed('가입');
+    fireEvent.change(within(dialog).getByRole('textbox', { name: '닉네임' }), {
+      target: { value: '새선생' },
+    });
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: /이용약관.*동의합니다/ }));
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: '만 14세 이상입니다' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: '가입하기' }));
+    await act(() => settle());
+
+    fireEvent(dialog, new Event('cancel', { cancelable: true }));
+    fireEvent.click(within(dialog).getByRole('button', { name: '닫기' }));
+    await act(() => settle());
+
+    expect(popup('가입')).toBe(dialog);
+    expect(server.requests()).not.toContain('DELETE /api/v1/signup');
+    answer(Response.json(member()));
+    await act(() => settle());
+    expect(goTo).toHaveBeenCalledWith('/terms');
+  });
+});
+
 describe('step 2: 약관 동의', () => {
   it('sends the version alone and logs in', async () => {
     const { server } = await open('/terms?login=consent', {

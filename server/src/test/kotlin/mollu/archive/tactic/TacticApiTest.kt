@@ -13,6 +13,7 @@ import mollu.archive.tactic.document.SkillLevels
 import mollu.archive.tactic.document.Slot
 import mollu.archive.tactic.document.TacticDocument
 import mollu.archive.tactic.document.TacticJson
+import org.jooq.JSON
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.http.MediaType
@@ -213,9 +214,9 @@ class TacticApiTest : TacticDbTest() {
         assertEquals(
             json.readTree(
                 """[{"id":10001,"name":"학생10001","tacticRole":"dealer","imageUrl":null,"formNo":null,""" +
-                    """"attackType":"explosion"},""" +
+                    """"attackType":"explosion","hasUniqueItem":true},""" +
                     """{"id":20001,"name":"학생20001","tacticRole":"supporter","imageUrl":null,"formNo":null,""" +
-                    """"attackType":"explosion"}]""",
+                    """"attackType":"explosion","hasUniqueItem":false}]""",
             ),
             read["students"],
         )
@@ -573,6 +574,26 @@ class TacticApiTest : TacticDbTest() {
             jsonPath("$.currentRevision") { value(2) }
         }
         save(publicId, saveBody(2)).andExpect { jsonPath("$.revision") { value(3) } }
+    }
+
+    @Test
+    fun `a tactic stored without 시작 체력 reads and takes drafts, and only a save asks for it (Q17)`() {
+        val publicId = create()
+        save(publicId, saveBody(0)).andExpect { status { isOk() } }
+        val without = example(""""startHp": { "bars": 111, "man": 1000 },""", "")
+        dsl
+            .update(TACTICS)
+            .set(TACTICS.DOCUMENT, JSON.valueOf(without))
+            .where(TACTICS.PUBLIC_ID.eq(publicId))
+            .execute()
+
+        assertFalse(read(publicId, member(author)).toString().contains("startHp"))
+        assertFalse(edit(publicId).toString().contains("startHp"))
+        draft(publicId, """{"revision":1,"draft":{"tactic":{"document":$without}}}""").andExpect {
+            status { isOk() }
+        }
+        refused(publicId, saveBody(2, without))
+            .assertOne("startHpRequired", "/tactic/document/parties/0/startHp")
     }
 
     @Test

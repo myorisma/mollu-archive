@@ -390,6 +390,7 @@ test('the add panel puts students in by keyboard, and stays under the party on a
         {
           members: [{ slot: 'special2', studentId: 20041, assist: false }],
           startSkills: [],
+          startHp: { bars: 111, man: 1000 },
           steps: [],
         },
       ],
@@ -508,6 +509,7 @@ const FULL = {
         { slot: 'special2', studentId: 20002, assist: false },
       ],
       startSkills: [10001, 20001],
+      startHp: { bars: 111, man: 1000 },
       steps: [],
     },
   ],

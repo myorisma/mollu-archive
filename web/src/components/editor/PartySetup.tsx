@@ -15,6 +15,7 @@ import type { EditorField } from '../../tactic/editor/reasons';
 import { defaultPartyName } from '../../tactic/format';
 import { TACTIC_LIMITS } from '../../tactic/limits';
 import { objectOf, towards } from '../../tactic/particles';
+import { shownSpec } from '../../tactic/spec';
 import { useGameButton } from '../GameButton';
 import { RoleName, UndoIcon } from '../GameIcons';
 import { FormationCard, FormPlate, pickText } from '../tactic/FormationCard';
@@ -324,7 +325,7 @@ export function PartySetup({
       <>
         <FormationCard
           student={student}
-          spec={member.spec}
+          spec={shownSpec(member, student.hasUniqueItem)}
           assist={member.assist}
           pick={at >= 0 ? at : null}
           form={form}
@@ -553,14 +554,18 @@ function StartSkillIcon() {
 
 /**
  * The boss's HP when the party goes in (spec 6.3): the number of HP bars (줄) and the HP in ten
- * thousands (만), both optional, below the "학생 상세 스펙" table (direction.md 27): "[111] 줄 /
- * [1000] 만".
+ * thousands (만), below the "학생 상세 스펙" table (direction.md 27): "[111] 줄 / [1000] 만". Both
+ * are required to save a party with a student (Q17).
  */
+/** The data-focus key of a 시작 체력 input: where "고칠 곳" goes for its party (PR 128 review). */
+export const startHpFocus = (party: number, part: 'bars' | 'man') => `start-hp-${party}-${part}`;
+
 function StartHpField({ index, party }: { index: number; party: Party }) {
   const { edit, errors } = useEditor();
   const barsId = useId();
   const manId = useId();
   const hintId = useId();
+  const errorsId = useId();
   const [barsText, setBarsText] = useState(() => numberText(party.startHp?.bars));
   const [manText, setManText] = useState(() => numberText(party.startHp?.man));
   const wrong = readStartHp(barsText) === undefined || readStartHp(manText) === undefined;
@@ -568,6 +573,8 @@ function StartHpField({ index, party }: { index: number; party: Party }) {
     errors,
     (field) => field.area === 'party' && field.party === index && field.field === 'startHp',
   );
+  const describedBy =
+    [wrong && hintId, hpErrors.length > 0 && errorsId].filter(Boolean).join(' ') || undefined;
 
   function store(nextBars: string, nextMan: string) {
     const bars = readStartHp(nextBars);
@@ -587,10 +594,12 @@ function StartHpField({ index, party }: { index: number; party: Party }) {
           <input
             className="start-hp-input"
             id={barsId}
+            data-focus={startHpFocus(index, 'bars')}
             inputMode="decimal"
             value={barsText}
             aria-invalid={readStartHp(barsText) === undefined || hpErrors.length > 0 || undefined}
-            aria-describedby={hintId}
+            aria-required
+            aria-describedby={describedBy}
             onChange={(event) => {
               setBarsText(event.target.value);
               store(event.target.value, manText);
@@ -601,10 +610,12 @@ function StartHpField({ index, party }: { index: number; party: Party }) {
           <input
             className="start-hp-input"
             id={manId}
+            data-focus={startHpFocus(index, 'man')}
             inputMode="decimal"
             value={manText}
             aria-invalid={readStartHp(manText) === undefined || hpErrors.length > 0 || undefined}
-            aria-describedby={hintId}
+            aria-required
+            aria-describedby={describedBy}
             onChange={(event) => {
               setManText(event.target.value);
               store(barsText, event.target.value);
@@ -612,12 +623,12 @@ function StartHpField({ index, party }: { index: number; party: Party }) {
           />
           <label htmlFor={manId}>만</label>
         </span>
-        <p id={hintId} className={wrong ? 'hint error' : 'hint'}>
-          {wrong
-            ? '0 이상의 숫자를 입력해 주세요. 소수점 아래는 세 자리까지입니다.'
-            : '줄과 만을 둘 다 입력합니다. 나중에 보스와 난이도로 채워집니다.'}
-        </p>
-        <FieldErrors texts={hpErrors} />
+        {wrong && (
+          <p id={hintId} className="hint error">
+            0 이상의 숫자를 입력해 주세요. 소수점 아래는 세 자리까지입니다.
+          </p>
+        )}
+        <FieldErrors texts={hpErrors} id={errorsId} />
       </fieldset>
     </div>
   );

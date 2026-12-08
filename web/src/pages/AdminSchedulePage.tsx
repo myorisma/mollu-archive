@@ -341,6 +341,10 @@ function DeleteDialog({
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Nothing closes the window while the deletion is on the way.
+  const close = () => {
+    if (!busy) onCancel();
+  };
 
   async function onConfirm() {
     setBusy(true);
@@ -361,7 +365,7 @@ function DeleteDialog({
   }
 
   return (
-    <Dialog title="이 공지의 일정을 삭제할까요?" onClose={onCancel} initialFocus=".dialog-cancel">
+    <Dialog title="이 공지의 일정을 삭제할까요?" onClose={close} initialFocus=".dialog-cancel">
       <div className="dialog-body">
         <p>
           공지 {notice.noticeDate}에서 옮긴 항목 {notice.entries.length}개가 삭제되고 되돌릴 수
@@ -385,7 +389,7 @@ function DeleteDialog({
         >
           {busy ? '삭제하는 중' : '삭제'}
         </button>
-        <button type="button" className="button dialog-cancel" onClick={onCancel}>
+        <button type="button" className="button dialog-cancel" onClick={close}>
           취소
         </button>
       </p>
