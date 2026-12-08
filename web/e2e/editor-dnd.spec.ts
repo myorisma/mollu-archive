@@ -115,6 +115,25 @@ async function carry(page: Page, source: Locator, to: { x: number; y: number }):
   await page.mouse.move(to.x, to.y, { steps: 12 });
 }
 
+/**
+ * Scrolls the page by [scroll] and waits until it has moved and come to rest: Firefox scrolls
+ * smoothly, so a box read at once is where it was before, and a pointer sent there can be off the
+ * window, where no release comes.
+ */
+async function scrollSettled(page: Page, scroll: () => Promise<void>): Promise<void> {
+  const start = await page.evaluate(() => window.scrollY);
+  await scroll();
+  let before = start;
+  await expect
+    .poll(async () => {
+      const now = await page.evaluate(() => window.scrollY);
+      const still = now !== start && now === before;
+      before = now;
+      return still;
+    })
+    .toBe(true);
+}
+
 const card = (page: Page, id: string) => page.locator(`#card-${id}:not([data-dnd-placeholder])`);
 
 /** Chooses the first card, whose blocks can then be dragged. */
@@ -320,12 +339,14 @@ test('a palette chip dropped under the steps box at 390 makes the last card', as
   await chip.scrollIntoViewIfNeeded();
   const from = await center(chip);
   await carry(page, chip, { x: from.x, y: from.y + 40 });
-  await page.mouse.wheel(0, 4000);
-  const last = await page.locator('.edit-steps > li').last().boundingBox();
+  await scrollSettled(page, () => page.mouse.wheel(0, 4000));
+  // The last step, not the new card's bar, which the scroll may have drawn at the list's end.
+  const last = await page.locator('.edit-steps > li:not(.step-new-slot)').last().boundingBox();
   const box = await page.locator('.steps-box').boundingBox();
   if (!last || !box) throw new Error('not drawn');
   const y = last.y + last.height + 40;
   expect(y).toBeGreaterThan(box.y + box.height);
+  expect(y).toBeLessThan(844);
   await page.mouse.move(last.x + last.width / 2, y, { steps: 8 });
   await expect(page.locator('.edit-steps > li.step-new-slot')).toHaveCount(1);
   await page.mouse.up();
