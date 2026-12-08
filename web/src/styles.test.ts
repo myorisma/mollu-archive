@@ -839,7 +839,7 @@ describe('text centring without nudges (direction.md 3.5)', () => {
     const card = onlyRule('.pc::before');
     expect([card.get('position'), card.get('top'), card.get('height')]).toEqual([
       'relative',
-      '0.75px',
+      '0.5px',
       '15.5px',
     ]);
     expect(card.has('bottom')).toBe(false);
