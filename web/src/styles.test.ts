@@ -813,12 +813,24 @@ describe('text centring without nudges (direction.md 3.5)', () => {
       '2px',
     );
     expect(onlyRule('.portrait-badge').get('padding')).toBe('1.5px 0');
-    // 1.5px, not 2px: the 14px account name sat 1px low in Chromium on a 48px plate.
+    // 1.5px, not 2px: on the old 48px plate the 14px account name sat 1px low in Chromium; the
+    // plate is 47px now.
     expect(onlyRule('.frame-account').get('padding')).toBe('1.5px 4px 1.5px 12px');
   });
 
   it('gives the 24px editor title its 2px at the bottom (rule 4)', () => {
     expect(onlyRule('.editor-title-input').get('padding')).toBe('0 0.75rem 2px');
+  });
+
+  it('keeps whole-pixel lines where a fraction put the text off its middle', () => {
+    expect(onlyRule('.pc-notice', ['@media (width < 48rem)']).get('line-height')).toBe('24px');
+    expect(onlyRule('.read-band .ig-boss-name').get('line-height')).toBe('26px');
+    expect(
+      onlyRule('.read-band .ig-boss-name', ['@media (width < 40rem)']).get('line-height'),
+    ).toBe('1.15');
+    expect(onlyRule('.mine-link .ig-meta', ['@media (width < 40rem)']).get('line-height')).toBe(
+      '19px',
+    );
   });
 
   it('keeps the sky ticks as tall as the text beside them', () => {

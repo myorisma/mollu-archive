@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { sampleForecast } from '../src/testing/forecastFixtures';
-import { inkAboveOnWholePixel, inkRows } from './ink';
+import { inkAbove, inkAboveOnWholePixel, inkRows } from './ink';
 import { READ_EXAMPLE_ID, readPath } from './tactics';
 
 // The places that the font's metric overrides (direction.md 3.5) would move by half a pixel or
@@ -8,6 +8,11 @@ import { READ_EXAMPLE_ID, readPath } from './tactics';
 // browser-compat-data: Safari "preview" only), so each place must hold with them and without:
 // the project webkit-no-font-override runs this file with the three taken out of the CSS. The
 // answers of the list and the 미래시 are faked on their routes; the read screen is the seeded one.
+//
+// The tolerance is the standard's 0.5px (direction.md 3.5 rule 3). Ink rows are whole device
+// pixels, so at DPR 1 and 2 "< 0.75" means "<= 0.5"; a middle against a box that sits on a
+// fraction of a pixel adds that fraction, hence "< 0.6" there. The Chromium project runs at DPR 1
+// only; DPR 2 and 3 are measured outside the repository (the PR's tables).
 
 const BOSS = { key: 'binah', name: '비나', armorType: 'heavy', subArmorType: null };
 const card = (n: number, liked: boolean) => ({
@@ -45,16 +50,33 @@ test.beforeEach(async ({ page }, testInfo) => {
   });
 });
 
-/** Whether the page's @font-face rules carry the overrides: the project's switch, checked. */
+const DESCRIPTORS = ['ascent-override', 'descent-override', 'line-gap-override'];
+
+/**
+ * The font the page measures is 경기천년제목, both weights loaded, its two @font-face rules with
+ * all three overrides [on] or none of them: the project's switch, checked. Without this a failed
+ * font load would let every check pass on the fallback, since each compares two parts drawn alike.
+ */
 async function expectOverrides(page: Page, on: boolean): Promise<void> {
-  const found = await page.evaluate(() =>
-    [...document.styleSheets].some((sheet) =>
-      [...sheet.cssRules].some(
-        (rule) => rule instanceof CSSFontFaceRule && rule.cssText.includes('ascent-override'),
-      ),
-    ),
+  const font = await page.evaluate(async (descriptors) => {
+    const loaded = await Promise.all(
+      ['500', '700'].map(async (weight) => {
+        const faces = await document.fonts.load(`${weight} 16px GyeonggiTitle`);
+        return faces.some((face) => face.weight === weight && face.status === 'loaded');
+      }),
+    );
+    const rules = [...document.styleSheets]
+      .flatMap((sheet) => [...sheet.cssRules])
+      .filter((rule) => rule instanceof CSSFontFaceRule && rule.cssText.includes('GyeonggiTitle'));
+    return {
+      loaded,
+      rules: rules.map((rule) => descriptors.filter((name) => rule.cssText.includes(name))),
+    };
+  }, DESCRIPTORS);
+  expect(font.loaded, '경기천년제목 500 and 700 loaded').toEqual([true, true]);
+  expect(font.rules, 'the overrides in its two @font-face rules').toEqual(
+    on ? [DESCRIPTORS, DESCRIPTORS] : [[], []],
   );
-  expect(found, 'the @font-face overrides').toBe(on);
 }
 
 async function openCards(page: Page, width: number): Promise<Locator> {
@@ -142,6 +164,21 @@ test("the card's like count meets the heart's middle", async ({ page }, testInfo
       `card ${index}: the count sits ${above}px above the heart`,
     ).toBeLessThan(0.75);
   }
+});
+
+test("the popup's like count meets the heart's middle", async ({ page }, testInfo) => {
+  // The popup shows the board card's mark (LikeMark): the same rules, on another screen.
+  await page.goto(`${readPath(READ_EXAMPLE_ID)}/popup`);
+  const mark = page.locator('.read-like-mark');
+  await expect(mark).toBeVisible();
+  await expectOverrides(page, testInfo.project.metadata.fontOverride !== 'off');
+  const above = await inkAbove(
+    page,
+    mark,
+    mark.locator('.react-count'),
+    mark.locator('.react-icon, .like-heart'),
+  );
+  expect(Math.abs(above), `the count sits ${above}px above the heart`).toBeLessThan(0.75);
 });
 
 test("the empty party box's words sit on its middle", async ({ page }, testInfo) => {
