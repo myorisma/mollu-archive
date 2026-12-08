@@ -211,7 +211,7 @@ class TacticJsonColumnTest : TacticDbTest() {
             TacticSamples.document(
                 listOf(
                     TacticSamples.party(
-                        steps = listOf(costCard("10.000")),
+                        steps = listOf(costCard("11.000")),
                         startHp = StartHp(startHp, startHp),
                     ),
                 ),
@@ -226,7 +226,7 @@ class TacticJsonColumnTest : TacticDbTest() {
         val read = saveAndReload(newTactic(author, document).withDraft(draft))
 
         val cost = ((read.document.parties[0].steps[0] as Step.Card).timing as Timing.Cost).value
-        assertEquals(BigDecimal("10.000"), cost)
+        assertEquals(BigDecimal("11.000"), cost)
         assertEquals(
             startHp,
             read.document.parties[0]
