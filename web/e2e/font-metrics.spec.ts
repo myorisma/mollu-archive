@@ -208,7 +208,12 @@ for (const width of [1280, 390]) {
     const rows = await inkRows(page, strip, strip.locator('span'), textHidden);
     if (!box || !rows) throw new Error('the strip drew nothing');
     const off = (rows.top + rows.bottom) / 2 - box.height / 2;
-    // Within half a pixel; the strip's own place adds a part of a pixel to the measure.
-    expect(Math.abs(off), `the word sits ${off}px below the strip's middle`).toBeLessThan(0.6);
+    // Within half a pixel; the strip's own place adds a part of a pixel to the measure. Firefox
+    // has the named exception 3 of direction.md 3.5: the word 0.82px high (the -0.4px transform
+    // moves it half a pixel there too). It may sit that high there, and no lower.
+    const high = testInfo.project.name === 'firefox' ? -0.83 : -0.6;
+    const message = `the word sits ${off}px below the strip's middle`;
+    expect(off, message).toBeGreaterThan(high);
+    expect(off, message).toBeLessThan(0.6);
   });
 }
