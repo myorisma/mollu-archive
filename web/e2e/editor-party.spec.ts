@@ -251,6 +251,9 @@ test('the mode picks three, the row reorders by drag, and a press takes one out'
   };
   await page.mouse.click(x + width / 2, y + height / 2);
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  // Playwright's WebKit focuses the clicked toggle; Safari leaves the focus on the page, so blur.
+  await toggle.evaluate((element) => (element as HTMLElement).blur());
+  await expect(page.locator('body')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByText('시작 스킬 순서 · 3/5')).toBeVisible();

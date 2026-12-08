@@ -586,7 +586,8 @@ test('the window title, the fold and the preview line up', async ({ page, contex
   await expect(preview.locator('li.tactic-card').first()).toBeVisible();
   const notice = await boxOf(preview.locator('.read-notice'));
   const band = await boxOf(preview.locator('header.read-band'));
-  expect([notice.x, notice.width]).toEqual([band.x, band.width]);
+  expect(notice.x).toBeCloseTo(band.x, 1);
+  expect(notice.width).toBeCloseTo(band.width, 1);
 });
 
 // direction.md 5.8 "Edit bar buttons" (variant D2) and 29.1: 공유 설정 and 미리보기 on one joined

@@ -113,9 +113,12 @@ export function useNarrowMenu(path: string) {
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
+      // An Esc used already (the 시작 스킬 mode, a bubble) is not the flyout's, as in SiteFrame.tsx.
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
       // Esc in a dialog over the page (the login popup) closes that dialog alone.
       if ((event.target as Element | null)?.closest?.('dialog')) return;
+      // Used here, so a listener after this one leaves it.
+      event.preventDefault();
       setOpenOn(null);
       toggleRef.current?.focus();
     };

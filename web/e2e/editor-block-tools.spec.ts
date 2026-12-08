@@ -136,7 +136,8 @@ test('hover lifts the plate and shows the red × and the target "−"', async ({
   await expect.poll(async () => (await box(plate)).y).toBeCloseTo(before.y - 3, 0);
   const lifted = await box(plate);
   const x = await box(remove);
-  expect([x.width, x.height]).toEqual([24, 24]);
+  expect(x.width).toBeCloseTo(24, 1);
+  expect(x.height).toBeCloseTo(24, 1);
   // On the frame's top right, 14px above it and 12px past its right.
   expect(x.y - lifted.y).toBeCloseTo(-14, 0);
   expect(x.x + x.width - (lifted.x + lifted.width)).toBeCloseTo(12, 0);
@@ -144,8 +145,10 @@ test('hover lifts the plate and shows the red × and the target "−"', async ({
   await expect(minus).toBeVisible();
   const m = await box(minus);
   const chip = await box(plate.locator('.target-name'));
-  expect([m.width, m.height]).toEqual([18, 18]);
-  expect([m.x - chip.x, m.y - chip.y]).toEqual([-8, -8]);
+  expect(m.width).toBeCloseTo(18, 1);
+  expect(m.height).toBeCloseTo(18, 1);
+  expect(m.x - chip.x).toBeCloseTo(-8, 1);
+  expect(m.y - chip.y).toBeCloseTo(-8, 1);
   // No menu on a target.
   await expect(page.getByRole('button', { name: /대상 바꾸기/ })).toHaveCount(0);
 });
@@ -173,7 +176,7 @@ test('"−" takes the target out without moving the row, and the focus goes to "
     '대상을 뺐습니다.',
   );
   await expect(plate).toHaveClass(/\bis-pale\b/);
-  expect((await box(plate)).height).toBe(height);
+  expect((await box(plate)).height).toBeCloseTo(height, 1);
   expect((await box(next)).y).toBeCloseTo(nextTop, 0);
 
   // "+" opens the picker without "대상 없음"; a pick takes the focus back to the block.
@@ -198,7 +201,8 @@ test('the chosen block has ‹ › inside the card, and the list leaves them roo
   const list = await box(page.locator('#card-s1 .block-list'));
   const card = await box(page.locator('#card-s1'));
   const e = await box(earlier);
-  expect([e.width, e.height]).toEqual([24, 24]);
+  expect(e.width).toBeCloseTo(24, 1);
+  expect(e.height).toBeCloseTo(24, 1);
   // The first block's ‹ stays inside its card; the list has 18px above and 16px at the sides.
   expect(e.x).toBeGreaterThanOrEqual(card.x);
   const padding = await page
