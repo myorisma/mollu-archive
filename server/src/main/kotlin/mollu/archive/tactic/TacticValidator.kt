@@ -223,6 +223,10 @@ class TacticValidator(
                 hp.bars?.let { decimal(it, null, "$path/startHp/bars") }
                 hp.man?.let { decimal(it, null, "$path/startHp/man") }
             }
+            // Required on save for a party with a student; drafts and stored documents without it still read.
+            if (party.members.isNotEmpty() && (party.startHp?.bars == null || party.startHp.man == null)) {
+                errors.add(TacticReason.START_HP_REQUIRED, "$path/startHp")
+            }
 
             count(party.steps.size, TacticLimits.STEPS_PER_PARTY, "$path/steps")
             party.steps.forEachIndexed { s, step -> step(step, "$path/steps/$s") }
@@ -382,7 +386,7 @@ class TacticValidator(
         /**
          * A cost or a starting HP: at least 0, at most 3 decimal places and 20 characters without an
          * exponent, so that jsonb's plain notation reads back under the parser's number limit
-         * (section 4 "숫자와 jsonb"). A cost is also at most 10.
+         * (section 4 "숫자와 jsonb"). A cost is also at most 11.
          */
         private fun decimal(
             value: BigDecimal,

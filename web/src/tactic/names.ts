@@ -23,6 +23,8 @@ export type NamedStudent = {
   attackType: TacticStudent['attackType'] | null;
   /** The tactic role the formation card's role box shows; null when not known. */
   tacticRole: NonNullable<TacticStudent['tacticRole']> | null;
+  /** Whether the student has a unique item: 퍼펙트 적용 shows its tier only then (spec 6.3). */
+  hasUniqueItem: boolean;
 };
 
 /**
@@ -62,6 +64,7 @@ export class TacticNames {
       'id' | 'name' | 'tacticRole' | 'imageUrl' | 'formNo'
     > & {
       attackType?: TacticStudent['attackType'] | null;
+      hasUniqueItem?: boolean;
     })[],
     gimmicks: readonly TacticGimmick[],
     exTags: readonly StudentExTag[] = [],
@@ -88,6 +91,8 @@ export class TacticNames {
             imageUrl: student.imageUrl ?? null,
             attackType: student.attackType ?? null,
             tacticRole: student.tacticRole ?? null,
+            // Not known is taken as having one, as the editor's table does: the server judges it.
+            hasUniqueItem: student.hasUniqueItem ?? true,
           },
         ];
       }),
@@ -106,6 +111,7 @@ export class TacticNames {
         imageUrl: null,
         attackType: null,
         tacticRole: null,
+        hasUniqueItem: true,
       }
     );
   }

@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App, routes } from '../App';
@@ -155,6 +155,102 @@ describe('the keys 1–6', () => {
   });
 });
 
+// T5 가: the open card's ↑ and ↓.
+describe("the open card's 카드 위로 and 카드 아래로", () => {
+  const order = () => [...box().querySelectorAll('.edit-steps > li')].map((item) => item.id);
+  const moveButton = (name: string) => within(box()).getByRole('button', { name });
+
+  it('are only on the open card, named and off at the ends', async () => {
+    editServer({}, editResponse());
+    await openEditor();
+    expect(within(box()).queryByRole('button', { name: '카드 위로' })).toBeNull();
+
+    chooseFirstCard();
+    expect(moveButton('카드 위로').getAttribute('title')).toBe('카드 위로');
+    expect(isOff(moveButton('카드 위로'))).toBe(true);
+    expect(isOff(moveButton('카드 아래로'))).toBe(false);
+    expect(within(box()).getAllByRole('button', { name: '카드 아래로' })).toHaveLength(1);
+  });
+
+  it('move it one place, say so, keep the focus on the button and undo in one step', async () => {
+    editServer({}, editResponse());
+    await openEditor();
+    const before = order();
+    chooseFirstCard();
+
+    fireEvent.click(moveButton('카드 아래로'));
+    await act(() => settle());
+    expect(order()).toEqual([before[1], before[0], ...before.slice(2)]);
+    expect(screen.getByText('6.5 카드를 2번째에 놓았습니다.')).toBeTruthy();
+    expect(document.activeElement).toBe(moveButton('카드 아래로'));
+    expect(isOff(moveButton('카드 위로'))).toBe(false);
+
+    // A press at the end does nothing.
+    fireEvent.click(moveButton('카드 위로'));
+    await act(() => settle());
+    expect(order()).toEqual(before);
+    expect(document.activeElement).toBe(moveButton('카드 위로'));
+    fireEvent.click(moveButton('카드 위로'));
+    expect(order()).toEqual(before);
+
+    fireEvent.click(undoButton());
+    expect(order()).toEqual([before[1], before[0], ...before.slice(2)]);
+    fireEvent.click(undoButton());
+    expect(order()).toEqual(before);
+  });
+});
+
+// Main's call on T5: an open divider moves the same way, beside 구분선 삭제.
+describe("the open divider's 구분선 위로 and 구분선 아래로", () => {
+  const order = () =>
+    [...box().querySelectorAll('.edit-steps > li')].map((item) => item.id || 'divider');
+  const button = (name: string) => within(box()).getByRole('button', { name });
+
+  it('move it a place, say so, keep the focus, undo in one step, and swap two dividers', async () => {
+    editServer({}, editResponse());
+    await openEditor();
+    expect(within(box()).queryByRole('button', { name: '구분선 위로' })).toBeNull();
+    fireEvent.click(button('2페이즈, 구분선'));
+    expect(button('구분선 아래로').getAttribute('title')).toBe('구분선 아래로');
+    // Beside the removal.
+    expect(button('구분선 위로').closest('.card-tools')).toBe(
+      button('구분선 삭제').closest('.card-tools'),
+    );
+    const before = order();
+
+    fireEvent.click(button('구분선 위로'));
+    await act(() => settle());
+    expect(order()).toEqual([before[0], before[2], before[1], before[3]]);
+    expect(screen.getByText('2페이즈 구분선을 2번째에 놓았습니다.')).toBeTruthy();
+    expect(document.activeElement).toBe(button('구분선 위로'));
+    fireEvent.click(undoButton());
+    expect(order()).toEqual(before);
+
+    // A new divider comes right after the open one; ↑ puts it before it.
+    fireEvent.click(button('2페이즈, 구분선'));
+    fireEvent.click(within(box()).getByRole('button', { name: '+ 구분선 추가' }));
+    await act(() => settle());
+    const labels = () =>
+      [...box().querySelectorAll('.step-divider-label')].map((label) => label.textContent);
+    expect(labels()).toEqual(['2페이즈', '구분선']);
+    fireEvent.click(button('구분선 위로'));
+    await act(() => settle());
+    expect(labels()).toEqual(['구분선', '2페이즈']);
+    expect(isOff(button('구분선 아래로'))).toBe(false);
+  });
+
+  it('are off at the ends', async () => {
+    editServer({}, editResponse());
+    await openEditor();
+    fireEvent.click(button('2페이즈, 구분선'));
+    fireEvent.click(button('구분선 아래로'));
+    await act(() => settle());
+    expect(isOff(button('구분선 아래로'))).toBe(true);
+    expect(isOff(button('구분선 위로'))).toBe(false);
+    expect(document.activeElement).toBe(button('구분선 아래로'));
+  });
+});
+
 describe('실행 취소 and 다시 실행', () => {
   it('take back a block put in and do it again, saying what they did', async () => {
     editServer({}, editResponse());
@@ -235,5 +331,170 @@ describe('실행 취소 and 다시 실행', () => {
     expect(screen.getByRole('button', { name: '코스트 6.5' }).getAttribute('aria-pressed')).toBe(
       'true',
     );
+  });
+});
+
+// T8: the editor keeps 1–6, the undo keys and Esc, each in its own place, so the party board's own
+// keys and the editor's never both take one press.
+describe('Esc and where each key works', () => {
+  const band = () => screen.getByRole('button', { name: '코스트 6.5' });
+  const isOpen = () => band().getAttribute('aria-pressed') === 'true';
+
+  it('closes the open card on Esc in the steps box, the focus on its band', async () => {
+    editServer({}, editResponse());
+    await openEditor();
+    chooseFirstCard();
+    expect(isOpen()).toBe(true);
+    // The Esc hint is for the eye: the open band says its key to a screen reader.
+    expect(band().getAttribute('aria-keyshortcuts')).toBe('Escape');
+
+    const block = document.querySelector('#card-s1 .block-press') as HTMLElement;
+    block.focus();
+    await act(async () => {
+      fireEvent.keyDown(block, { key: 'Escape' });
+    });
+    expect(isOpen()).toBe(false);
+    expect(document.activeElement).toBe(band());
+    expect(band().hasAttribute('aria-keyshortcuts')).toBe(false);
+    // Nothing open: Esc does nothing more.
+    expect(fireEvent.keyDown(band(), { key: 'Escape' })).toBe(true);
+  });
+
+  // A name bubble that shows takes Esc first too (NameBubble.test.tsx).
+  it('leaves Esc to a dialog over the card', async () => {
+    editServer({}, editResponse());
+    await openEditor();
+    chooseFirstCard();
+    const card = document.getElementById('card-s1') as HTMLElement;
+    fireEvent.click(
+      within(card).getByRole('button', { name: 'EX 시험학생이(수영복) 대상 시험학생일 빼기' }),
+    );
+    fireEvent.click(
+      within(card).getByRole('button', { name: 'EX 시험학생이(수영복) 대상 고르기' }),
+    );
+    const dialog = screen.getByRole('dialog', { name: '대상 선택' });
+    fireEvent.keyDown(within(dialog).getAllByRole('button')[0], { key: 'Escape' });
+    expect(isOpen()).toBe(true);
+    fireEvent.click(within(dialog).getByRole('button', { name: '닫기' }));
+    band().focus();
+    fireEvent.keyDown(band(), { key: 'Escape' });
+    expect(isOpen()).toBe(false);
+  });
+
+  it('keeps the party board and the steps box apart', async () => {
+    editServer({}, editResponse());
+    await openEditor();
+    chooseFirstCard();
+    const party = () => document.querySelector('.party-panel:not([hidden])') as HTMLElement;
+    fireEvent.click(
+      within(party()).getByRole('button', { name: 'EMPTY, 스트라이커 2번 빈 자리 선택' }),
+    );
+    const panel = () => within(party()).queryByRole('region', { name: '학생 편성' });
+    const where = () => panel()?.querySelector('.add-slot .visually-hidden')?.textContent;
+    const close = within(panel() as HTMLElement).getByRole('button', { name: '닫기' });
+
+    // On the board: a digit puts no EX, Esc closes the add panel and not the card.
+    close.focus();
+    fireEvent.keyDown(close, { key: '1' });
+    expect(blocksOf('s1')).toBe(2);
+    fireEvent.keyDown(close, { key: 'Escape' });
+    expect(panel()).toBeNull();
+    expect(isOpen()).toBe(true);
+
+    // In the steps box: the arrows do not move the board's target, Esc closes the card and not
+    // the add panel.
+    fireEvent.click(
+      within(party()).getByRole('button', { name: 'EMPTY, 스트라이커 2번 빈 자리 선택' }),
+    );
+    expect(where()).toBe('스트라이커 2번');
+    band().focus();
+    fireEvent.keyDown(band(), { key: 'ArrowRight' });
+    fireEvent.keyDown(band(), { key: 'ArrowRight', altKey: true });
+    expect(where()).toBe('스트라이커 2번');
+    fireEvent.keyDown(band(), { key: 'Escape' });
+    expect(isOpen()).toBe(false);
+    expect(panel()).not.toBeNull();
+  });
+});
+
+// Q16: no Delete key; a step's delete button, then "되돌리기" in the status line for one undo.
+describe('되돌리기 after a step is deleted', () => {
+  const takeBack = () => within(box()).queryByRole('button', { name: '되돌리기' });
+
+  it('says "카드를 지웠습니다 · 되돌리기", and 되돌리기 brings the card back as one undo', async () => {
+    editServer({}, editResponse());
+    await openEditor();
+    chooseFirstCard();
+    fireEvent.click(within(box()).getByRole('button', { name: '카드 삭제' }));
+    expect(document.getElementById('card-s1')).toBeNull();
+    expect(status().textContent).toBe('카드를 지웠습니다 · 되돌리기');
+    expect(screen.getByText('6.5 카드를 지웠습니다. 되돌리기로 되살릴 수 있습니다.')).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.click(takeBack() as HTMLElement);
+    });
+    expect(document.getElementById('card-s1')).not.toBeNull();
+    expect(status().textContent).toBe('실행 취소: 카드 삭제 (6.5 카드)');
+    expect(takeBack()).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: '코스트 6.5' }));
+    // One undo step: 다시 실행 deletes it again.
+    fireEvent.click(redoButton());
+    expect(document.getElementById('card-s1')).toBeNull();
+  });
+
+  it('goes with the next status line or edit', async () => {
+    editServer({}, editResponse());
+    await openEditor();
+    chooseFirstCard();
+    fireEvent.click(within(box()).getByRole('button', { name: '카드 삭제' }));
+    expect(takeBack()).not.toBeNull();
+    // Another status line: a digit with no card chosen.
+    const add = within(box()).getByRole('button', { name: '+ 카드 추가' });
+    add.focus();
+    fireEvent.keyDown(add, { key: '1' });
+    expect(status().textContent).toBe('카드를 먼저 고르세요.');
+    expect(takeBack()).toBeNull();
+  });
+});
+
+describe('되돌리기 and the focus, and the same words said twice', () => {
+  const takeBack = () => within(box()).getByRole('button', { name: '되돌리기' });
+  const spoken = () =>
+    (document.querySelector('p.visually-hidden[aria-live="polite"]') as HTMLElement).textContent;
+
+  it('keeps the focus in the box when 되돌리기 goes under it', async () => {
+    editServer({}, editResponse());
+    await openEditor();
+    chooseFirstCard();
+    fireEvent.click(within(box()).getByRole('button', { name: '카드 삭제' }));
+    // Ctrl+Z on the focused 되돌리기: the card comes back, and so does the focus.
+    takeBack().focus();
+    await act(async () => {
+      fireEvent.keyDown(takeBack(), { key: 'z', ctrlKey: true });
+    });
+    expect(document.getElementById('card-s1')).not.toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: '코스트 6.5' }));
+
+    // A digit on it (no card is chosen): the line changes, and the focus goes to the adder.
+    // The undo picked the card again: its delete is there.
+    fireEvent.click(within(box()).getByRole('button', { name: '카드 삭제' }));
+    takeBack().focus();
+    await act(async () => {
+      fireEvent.keyDown(takeBack(), { key: '1' });
+    });
+    expect(document.activeElement).toBe(within(box()).getByRole('button', { name: '+ 카드 추가' }));
+  });
+
+  it('says the same words again when they repeat', async () => {
+    editServer({}, editResponse());
+    await openEditor();
+    chooseFirstCard();
+    keyInBox('1');
+    const first = spoken();
+    expect(first).not.toBe('');
+    // The region empties, and the same words come back on the next frame.
+    keyInBox('1');
+    expect(spoken()).toBe('');
+    await waitFor(() => expect(spoken()).toBe(first));
   });
 });

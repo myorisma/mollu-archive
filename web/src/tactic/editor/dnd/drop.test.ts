@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CardStep, Step, TacticContent } from '../../../api';
 import { TACTIC_LIMITS } from '../../limits';
 import {
+  addNewBlock,
   applyMove,
   blockOver,
   blockPlace,
@@ -12,6 +13,7 @@ import {
   samePreview,
   slotAt,
   startPreview,
+  takesNewBlock,
 } from './drop';
 
 // Plan step 9, section 6, test 1: what a drag means, without the drag library.
@@ -179,5 +181,64 @@ describe('two previews', () => {
     expect(samePreview(blockPreview('a', 's1', 0), blockPreview('a', 's2', 0))).toBe(false);
     expect(samePreview(null, null)).toBe(true);
     expect(samePreview(step, null)).toBe(false);
+  });
+});
+
+// T13: a palette chip's drop, into a card or between steps as a new card.
+describe('a palette block', () => {
+  const content = (steps: Step[] = STEPS): TacticContent =>
+    ({
+      document: {
+        schemaVersion: 2,
+        parties: [{ members: [], startSkills: [], steps: structuredClone(steps) }],
+      },
+    }) as unknown as TacticContent;
+  const gimmick = { type: 'gimmick', gimmickId: 7 } as const;
+  const IDS = { block: 'new-block', card: 'new-card' };
+  const stepsOf = (edited: TacticContent) => edited.document.parties[0].steps;
+  const blocksOf = (edited: TacticContent, stepId: string) =>
+    (stepsOf(edited).find((step) => step.id === stepId) as CardStep).blocks.map((each) => each.id);
+
+  it('goes into a card before the block it was dropped on, or at its end', () => {
+    const before = addNewBlock(
+      content(),
+      0,
+      { kind: 'card', stepId: 's1', index: 1 },
+      gimmick,
+      IDS,
+    );
+    expect(blocksOf(before, 's1')).toEqual(['a', 'new-block', 'b', 'c']);
+    const last = addNewBlock(content(), 0, { kind: 'card', stepId: 's1', index: 3 }, gimmick, IDS);
+    expect(blocksOf(last, 's1')).toEqual(['a', 'b', 'c', 'new-block']);
+    expect(stepsOf(last)).toHaveLength(STEPS.length);
+  });
+
+  it('makes a new card of its own between steps, holding only it', () => {
+    const edited = addNewBlock(content(), 0, { kind: 'new', at: 2 }, gimmick, IDS);
+    expect(ids(stepsOf(edited))).toEqual(['s1', 's2', 'new-card', 's3', 's4', 'full']);
+    expect(stepsOf(edited)[2]).toEqual({
+      kind: 'card',
+      id: 'new-card',
+      timing: { type: 'none' },
+      blocks: [{ ...gimmick, id: 'new-block' }],
+    });
+    const first = addNewBlock(content(), 0, { kind: 'new', at: 0 }, gimmick, IDS);
+    expect(ids(stepsOf(first))[0]).toBe('new-card');
+    const end = addNewBlock(content([]), 0, { kind: 'new', at: 0 }, gimmick, IDS);
+    expect(ids(stepsOf(end))).toEqual(['new-card']);
+  });
+
+  it('is not taken by a full card nor by a party with the most steps', () => {
+    expect(takesNewBlock(STEPS, { kind: 'card', stepId: 's4', index: 0 })).toBe(true);
+    expect(takesNewBlock(STEPS, { kind: 'card', stepId: 'full', index: 0 })).toBe(false);
+    expect(takesNewBlock(STEPS, { kind: 'card', stepId: 's3', index: 0 })).toBe(false);
+    expect(takesNewBlock(STEPS, { kind: 'new', at: 0 })).toBe(true);
+    const most = Array.from({ length: TACTIC_LIMITS.STEPS_PER_PARTY }, (_, n) => card(`m${n}`));
+    expect(takesNewBlock(most, { kind: 'new', at: 0 })).toBe(false);
+    const full = content(most);
+    expect(addNewBlock(full, 0, { kind: 'new', at: 0 }, gimmick, IDS)).toBe(full);
+    const fullCard = content();
+    const kept = { kind: 'card', stepId: 'full', index: 0 } as const;
+    expect(addNewBlock(fullCard, 0, kept, gimmick, IDS)).toBe(fullCard);
   });
 });

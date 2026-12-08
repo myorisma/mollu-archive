@@ -430,11 +430,14 @@ describe('the type', () => {
 
 // direction.md 3.1, plan 14.4: GyeonggiTitle's two files, whole, ahead of Pretendard.
 describe('the text font', () => {
-  it('is GyeonggiTitle in two faces, Medium at 500 and Bold at 700, shown with swap', () => {
+  it('is GyeonggiTitle in two faces, 500 and 700, with swap and the 3.5 metric overrides', () => {
     expect(FONT_FACES.map((face) => Object.fromEntries(face.declarations))).toEqual([
       {
         'font-family': '"gyeonggititle"',
         src: 'url("./fonts/gyeonggi-title/gyeonggititle-medium.woff") format("woff")',
+        'ascent-override': '83%',
+        'descent-override': '17%',
+        'line-gap-override': '0%',
         'font-weight': '500',
         'font-style': 'normal',
         'font-display': 'swap',
@@ -442,6 +445,9 @@ describe('the text font', () => {
       {
         'font-family': '"gyeonggititle"',
         src: 'url("./fonts/gyeonggi-title/gyeonggititle-bold.woff") format("woff")',
+        'ascent-override': '83%',
+        'descent-override': '17%',
+        'line-gap-override': '0%',
         'font-weight': '700',
         'font-style': 'normal',
         'font-display': 'swap',
@@ -771,11 +777,11 @@ describe('the board card like mark (direction.md 5.8 "Line 3", 5.9 "Like mark pl
 });
 
 describe('the vertical place of digits and Latin capitals (direction.md 3.4)', () => {
-  it('drops .num a whole pixel by its 0.055em, moving only the ink, with tabular figures', () => {
+  it('drops .num in half-pixel steps, moving only the ink, with tabular figures', () => {
     const num = onlyRule('.num');
     expect(Object.fromEntries(num)).toEqual({
       position: 'relative',
-      top: 'round(0.055em, 1px)',
+      top: 'round(0.075em - 0.5px, 0.5px)',
       'font-variant-numeric': 'tabular-nums',
     });
   });
@@ -786,7 +792,7 @@ describe('the vertical place of digits and Latin capitals (direction.md 3.4)', (
     );
     expect(others.map((rule) => rule.selector)).toEqual([]);
     expect(
-      RULES.filter((rule) => rule.declarations.get('top') === 'round(0.055em, 1px)'),
+      RULES.filter((rule) => rule.declarations.get('top') === 'round(0.075em - 0.5px, 0.5px)'),
     ).toHaveLength(1);
   });
 
@@ -794,6 +800,60 @@ describe('the vertical place of digits and Latin capitals (direction.md 3.4)', (
     for (const property of ['margin', 'padding', 'line-height', 'display', 'transform']) {
       expect(onlyRule('.num').has(property)).toBe(false);
     }
+  });
+});
+
+// direction.md 3.5: with the font's metric overrides the old per-place nudges are gone, and the
+// values measured again in PR 130 stay put. A nudge coming back would set the text off again.
+describe('text centring without nudges (direction.md 3.5)', () => {
+  it('keeps the party tab and the 복각 strip on equal block padding', () => {
+    expect(onlyRule('.party-tab').get('padding')).toBe('0 1.375rem 0 0.875rem');
+    // Forced colors only: the chosen tab's 2px line takes the place of this padding.
+    expect(onlyRule('.party-tab', ['@media (forced-colors: active)']).get('padding-bottom')).toBe(
+      '2px',
+    );
+    expect(onlyRule('.portrait-badge').get('padding')).toBe('1.5px 0');
+    // 1.5px, not 2px: on the old 48px plate the 14px account name sat 1px low in Chromium; the
+    // plate is 47px now.
+    expect(onlyRule('.frame-account').get('padding')).toBe('1.5px 4px 1.5px 12px');
+  });
+
+  it('gives the 24px editor title its 2px at the bottom (rule 4)', () => {
+    expect(onlyRule('.editor-title-input').get('padding')).toBe('0 0.75rem 2px');
+  });
+
+  it('keeps whole-pixel lines where a fraction put the text off its middle', () => {
+    expect(onlyRule('.pc-notice', ['@media (width < 48rem)']).get('line-height')).toBe('24px');
+    expect(onlyRule('.read-band .ig-boss-name').get('line-height')).toBe('26px');
+    expect(
+      onlyRule('.read-band .ig-boss-name', ['@media (width < 40rem)']).get('line-height'),
+    ).toBe('1.15');
+    expect(onlyRule('.mine-link .ig-meta', ['@media (width < 40rem)']).get('line-height')).toBe(
+      '19px',
+    );
+  });
+
+  it('keeps the sky ticks as tall as the text beside them', () => {
+    // The tick stands on the text's baseline (a flex item), so it moves with the text with the
+    // font's metric overrides and without them (e2e/font-metrics.spec.ts).
+    const card = onlyRule('.pc::before');
+    expect([card.get('position'), card.get('top'), card.get('height')]).toEqual([
+      'relative',
+      '0.75px',
+      '15.5px',
+    ]);
+    expect(card.has('bottom')).toBe(false);
+    const phone = onlyRule('.pc::before', ['@media (width < 40rem)']);
+    expect([phone.get('top'), phone.get('height')]).toEqual(['1px', '14px']);
+    const read = onlyRule('.read-content::before');
+    expect([read.get('top'), read.get('height')]).toEqual(['1.5px', '14.5px']);
+    expect(read.has('bottom')).toBe(false);
+  });
+
+  it('moves the card like count and the 복각 word by a transform, not a top Chromium rounds', () => {
+    expect(onlyRule('.mine-likes .react-count').get('transform')).toBe('translatey(0.4px)');
+    expect(onlyRule('.portrait-badge').get('line-height')).toBe('16px');
+    expect(onlyRule('.portrait-badge > span').get('transform')).toBe('translatey(-0.4px)');
   });
 });
 

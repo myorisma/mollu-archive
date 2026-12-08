@@ -4075,7 +4075,7 @@
           },
           "reason" : {
             "type" : "string",
-            "enum" : [ "unknownKind", "unsupportedSchemaVersion", "unknownStudent", "unknownGimmick", "gimmickOfOtherBoss", "unknownExTag", "startSkillNotMember", "multipleAssists", "studentTwiceInParty", "studentInTwoParties", "tooManyStartSkills", "duplicateStartSkill", "unknownBoss", "contentNotForBoss", "terrainNotForBoss", "armorTypeNotBossArmor", "difficultyTooHigh", "bossNotReleased", "unknownSeason", "seasonMismatch", "seasonNotRepresentative", "tooLarge", "tooLong", "tooMany", "invalidVideoUrl", "invalidText", "numberOutOfRange", "noUniqueItem", "invalidId", "duplicateId", "unknownProperty", "invalidValue", "duplicateProperty", "duplicateSlot", "invalidTimeRemaining", "publishConditionUnmet", "malformedJson" ]
+            "enum" : [ "unknownKind", "unsupportedSchemaVersion", "unknownStudent", "unknownGimmick", "gimmickOfOtherBoss", "unknownExTag", "startSkillNotMember", "multipleAssists", "studentTwiceInParty", "studentInTwoParties", "tooManyStartSkills", "duplicateStartSkill", "unknownBoss", "contentNotForBoss", "terrainNotForBoss", "armorTypeNotBossArmor", "difficultyTooHigh", "bossNotReleased", "unknownSeason", "seasonMismatch", "seasonNotRepresentative", "tooLarge", "tooLong", "tooMany", "invalidVideoUrl", "invalidText", "numberOutOfRange", "noUniqueItem", "startHpRequired", "invalidId", "duplicateId", "unknownProperty", "invalidValue", "duplicateProperty", "duplicateSlot", "invalidTimeRemaining", "publishConditionUnmet", "malformedJson" ]
           }
         },
         "required" : [ "path", "reason" ]
@@ -4357,6 +4357,9 @@
             "type" : [ "integer", "null" ],
             "format" : "int32"
           },
+          "hasUniqueItem" : {
+            "type" : "boolean"
+          },
           "id" : {
             "type" : "integer",
             "format" : "int32"
@@ -4372,7 +4375,7 @@
             "enum" : [ "dealer", "tanker", "healer", "supporter", "vehicle", null ]
           }
         },
-        "required" : [ "attackType", "id", "name" ]
+        "required" : [ "attackType", "hasUniqueItem", "id", "name" ]
       },
       "Target" : {
         "discriminator" : {

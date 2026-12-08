@@ -80,6 +80,7 @@ function taggedDocument(steps: unknown[] = []) {
           { slot: 'striker3', studentId: 10004, assist: false },
         ],
         startSkills: [],
+        startHp: { bars: 111, man: 1000 },
         steps,
       },
     ],

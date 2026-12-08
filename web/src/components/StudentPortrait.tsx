@@ -75,7 +75,11 @@ export function StudentPortrait({
         )}
       </span>
       <PortraitName name={name} />
-      {rerun && <span className="portrait-badge">복각</span>}
+      {rerun && (
+        <span className="portrait-badge">
+          <span>복각</span>
+        </span>
+      )}
     </li>
   );
 }

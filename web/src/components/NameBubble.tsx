@@ -54,25 +54,31 @@ export function FaceTile({
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
   // WCAG 1.4.13: a bubble that hover or focus brought can be closed with Escape, without moving
-  // the mouse or the focus. Only while one shows, so Escape keeps its other uses elsewhere.
+  // the mouse or the focus. Only while one shows, so Escape keeps its other uses elsewhere. A shown
+  // bubble is on top, so it takes that Escape first: in the capture phase, marked as used, the
+  // editor's Esc (closing the open card) waits for the next one (T8).
   useEffect(() => {
     const press = tile.current?.closest<HTMLElement>('.block-press') ?? null;
     function onKeyDown(event: KeyboardEvent) {
       if (event.key !== 'Escape') return;
+      const focused = main && press !== null && press === document.activeElement;
+      const shownByFocus =
+        focused && press.matches(':focus-visible') && !tile.current?.hasAttribute('data-dismissed');
+      if (open || shownByFocus) event.preventDefault();
       if (open) {
         window.clearTimeout(timer.current);
         timer.current = undefined;
         setOpen(false);
       }
-      if (main && press !== null && press === document.activeElement) setDismissed(true);
+      if (focused) setDismissed(true);
     }
     function onFocusOut() {
       setDismissed(false);
     }
-    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('keydown', onKeyDown, true);
     press?.addEventListener('focusout', onFocusOut);
     return () => {
-      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('keydown', onKeyDown, true);
       press?.removeEventListener('focusout', onFocusOut);
     };
   }, [open, main]);

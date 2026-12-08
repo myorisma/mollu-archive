@@ -19,6 +19,10 @@
 @font-face {
   font-family: "GyeonggiTitle";
   src: url("./fonts/gyeonggi-title/GyeonggiTitle-Medium.woff") format("woff");
+  /* Both weights: centres Hangul in its line box in every engine; the file is untouched (3.5). */
+  ascent-override: 83%;
+  descent-override: 17%;
+  line-gap-override: 0%;
   font-weight: 500;
   font-style: normal;
   font-display: swap;
@@ -27,6 +31,9 @@
 @font-face {
   font-family: "GyeonggiTitle";
   src: url("./fonts/gyeonggi-title/GyeonggiTitle-Bold.woff") format("woff");
+  ascent-override: 83%;
+  descent-override: 17%;
+  line-gap-override: 0%;
   font-weight: 700;
   font-style: normal;
   font-display: swap;
@@ -442,18 +449,20 @@ input {
 
 /*
  * Digits and Latin capitals set on their own (direction.md 3.4 "Vertical place of digits and Latin
- * capitals"): the score, the like counts, EMPTY, the page numbers, the table numbers.
- * GyeonggiTitle draws them about 0.055em above the middle of its box, where Hangul sits centred,
- * so they read about 1px high next to an icon or in a box. A relative top moves only the ink:
- * nothing around it moves. round() keeps the move a whole pixel (1px at 12-24px, 2px at 30px); a
- * browser without stepped round() (Chromium before 125) drops the line, and the text stays where
- * it was. No plain em fallback: it would be a duplicate declaration for that short gap.
+ * capitals"): the score, the read screen's like count, EMPTY, the page numbers, the table numbers.
+ * Not the board card's like mark: in its heart-tall line the digits meet the heart without it.
+ * With the font override (3.5) Hangul is centred and digits still sit a little high, measured
+ * (2026-12-08) at about 0.5px at 14px, 1px at 18px and 2px at the 30px score. A relative top
+ * moves only the ink: nothing around it moves. round() keeps the move on a half pixel (0.5px at
+ * 12-16px, 1px at 18-21px, 1.5px at 24px, 2px at 30px); a browser without stepped round()
+ * (Chromium before 125) drops the line, and the text stays where it was. No plain em fallback: it
+ * would be a duplicate declaration for that short gap.
  * Not on a digit or Latin word that shares a baseline with Hangul (a count with "개", the
  * card's party count and difficulty), text mixed with Hangul, inputs or the EX tag badges.
  */
 .num {
   position: relative;
-  top: round(0.055em, 1px);
+  top: round(0.075em - 0.5px, 0.5px);
   font-variant-numeric: tabular-nums;
 }
 
@@ -899,6 +908,11 @@ input {
   font-size: 9px;
 }
 
+/* In a framed plate, 10px below the face (T3), it hangs 6px so it keeps 4px from the frame (F1b). */
+.block.is-framed .face-tile > .ex-tag-badge {
+  top: calc(100% - 10px);
+}
+
 /*
  * The hand before the name of a gimmick the player does by hand (direction.md 4.2, 5.8): a
  * 12×14px pointing hand, a mask in --tag, 0.25em before the name. It took the place of "조작".
@@ -972,8 +986,8 @@ input {
  * A 44px tab of lg Bold. The chosen one is a sky start band (direction.md 4.4, 5.7) that fills the
  * tab's whole height, also when the name takes two lines. It has no line under it: the band shows
  * the choice. Forced colors drop the band, so there the chosen tab has a 2px line instead, a
- * border the system paints, in place of the 2px padding every tab has, so the names stay on one
- * line.
+ * border the system paints, in place of the 2px padding every tab has there, so the names stay on
+ * one line.
  */
 .party-tab {
   position: relative;
@@ -984,7 +998,7 @@ input {
   min-height: 2.75rem;
   max-width: 100%;
   /* 8px more at the right, where the face is cut (direction.md 4.4). */
-  padding: 0 1.375rem 2px 0.875rem;
+  padding: 0 1.375rem 0 0.875rem;
   border: none;
   background: none;
   color: var(--ink);
@@ -1002,6 +1016,10 @@ input {
 }
 
 @media (forced-colors: active) {
+  .party-tab {
+    padding-bottom: 2px;
+  }
+
   .party-tab[aria-selected="true"] {
     padding-bottom: 0;
     border-bottom: 2px solid CanvasText;
@@ -2317,10 +2335,12 @@ input {
 
 /*
  * A skill block with a target is one plate (direction.md 29.5; 4.2 "Frame spacing", F1b): a 2px
- * --line-strong frame, 10px round, on paper, 8px 8px 12px 6px inside, 68px high. The room is mostly
- * below, where the corner badges hang (리오 4px, the reload mark 2px, an EX step tag 8px): each
- * keeps 4px or more from the frame. Every plate has it, badge or not, so plates in a row are one
- * height. The editor's outline round a chosen plate is 3px off, so 13px round.
+ * --line-strong frame, 10px round, on paper, 10px 8px 10px 6px inside, 68px high. The face is in the
+ * frame's middle, 10px above and below (T3); the corner badges that hang below it (리오 4px, the
+ * reload mark 2px, an EX step tag 6px here) are left out of that and keep 4px or more from the
+ * frame. Every plate
+ * has it, badge or not, so plates in a row are one height. The editor's outline round a chosen
+ * plate is 3px off, so 13px round.
  *
  * In the card being edited a skill block without a target keeps the same plate in --line, round
  * its face and the "+" (.is-pale, direction.md 29.6 "Fd"): only the colour differs, so removing a
@@ -2330,7 +2350,7 @@ input {
   --block-edge: 2px;
   align-items: center;
   gap: 0 var(--space-1);
-  padding: 8px 8px 12px 6px;
+  padding: 10px 8px 10px 6px;
   border: 2px solid var(--line-strong);
   border-radius: 10px;
   background: var(--paper);
@@ -2528,7 +2548,7 @@ input {
   line-height: 1;
 }
 
-/* A divider: its label, then a 2px dotted --line to the end. */
+/* A divider: its label in the middle, a 2px dotted --line on each side (T12). */
 .step-divider {
   display: flex;
   align-items: center;
@@ -2544,12 +2564,28 @@ input {
 .step-divider-label {
   min-width: 0;
   overflow-wrap: anywhere;
+  text-align: center;
 }
 
+.step-divider::before,
 .step-divider::after {
   content: "";
   flex: 1 0 var(--space-6);
   border-top: 2px dotted var(--line);
+}
+
+/* No label: one rule alone, so no seam shows where two would meet. */
+.step-divider:has(> .step-divider-label:empty) {
+  gap: 0;
+}
+
+.step-divider:has(> .step-divider-label:empty)::after {
+  display: none;
+}
+
+/* The clear time keeps its label first, the rule after it (5.10c): only dividers are centred. */
+.read-clear-time::before {
+  display: none;
 }
 
 /*
@@ -5704,7 +5740,8 @@ input {
   box-sizing: border-box;
   width: 100%;
   min-height: 3rem;
-  padding: 0 0.75rem;
+  /* 2px at the bottom: 24px text sits about 1px low with the font override (direction.md 3.5). */
+  padding: 0 0.75rem 2px;
   border: 1px solid transparent;
   border-radius: var(--radius-s);
   background: none;
@@ -6305,6 +6342,10 @@ details[open] > .fold-summary::after {
   line-height: 1.2;
   text-align: start;
   cursor: pointer;
+  /* A finger held on a chip starts a drag, not a selection or a menu (T13). */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 /*
@@ -6367,12 +6408,13 @@ details[open] > .fold-summary::after {
   color: var(--line-strong);
 }
 
+/* Off for a press only: a chip still drags to a card or between steps (T13). */
 .palette.is-off .pal,
 .pal[aria-disabled="true"] {
   border: 1.5px dashed var(--line-off);
   background: none;
   color: var(--ink-muted);
-  cursor: not-allowed;
+  cursor: grab;
 }
 
 /* Off, the faces keep their colors (direction.md 5.8, 8 question 8) and the hand turns muted. */
@@ -6951,6 +6993,93 @@ li[data-dnd-dragging] > .drag-handle {
   background: var(--ink);
 }
 
+/*
+ * Where a palette chip dropped between steps makes its new card (T13): the bar of a carried card's
+ * place, placed by the script (top, left, width) out of the grid's flow, so no step moves for it.
+ * In a party with no steps, the empty box is outlined.
+ */
+.edit-steps {
+  position: relative;
+}
+
+.edit-steps > li.step-new-slot {
+  position: absolute;
+  height: 4px;
+  margin-top: -2px;
+  border-radius: 2px;
+  background: var(--ink);
+}
+
+/* The open card's ↑ and ↓ (T5 가) at its top right; z-index 2: above the card button's cover. */
+.card-move {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+  display: flex;
+  gap: 4px;
+}
+
+/*
+ * The open card's band stops short of its ↑ and ↓: 2 × 2rem + 4px, 6px in from the card's edge.
+ * A button shrinks to fit even as a block, so the card's button takes the card's width first.
+ */
+.is-editing .card-toggle {
+  width: 100%;
+}
+
+.is-editing .timing-band {
+  max-width: calc(100% + 2 * var(--space-4) - 76px);
+}
+
+.is-editing .timing-value {
+  overflow: hidden;
+  min-width: 0;
+  /* Room for the slant's overhang, which the clip would cut. */
+  padding-inline-end: 0.15em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card-move-button {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.card-move-button:hover:not([aria-disabled="true"]) {
+  background: var(--fog);
+}
+
+.card-move-button[aria-disabled="true"] {
+  border: 1px dashed var(--line-off);
+  color: var(--ink-muted);
+  cursor: not-allowed;
+}
+
+.party-empty.is-drop-target {
+  border-radius: var(--radius-m);
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+@media (forced-colors: active) {
+  .edit-steps > li.step-new-slot {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+
+  .party-empty.is-drop-target {
+    outline-color: Highlight;
+  }
+}
+
 /* The card a carried block would come to. The padding is 1px less so nothing inside moves. */
 .tactic-card.is-drop-card {
   padding: 0 calc(var(--space-4) - 1px) calc(var(--space-3) - 1px);
@@ -7113,6 +7242,41 @@ li[data-dnd-dragging] > .drag-handle {
   color: var(--error);
 }
 
+/* "되돌리기" after a step's delete (Q16): as high as the line's key caps (1.25rem), so the
+   header never grows and the list does not move under the pointer. A touch screen gets a larger
+   press area out of the flow, kept inside the header gaps (5px up to the adders' row, 10px down to
+   the header's end), so it takes no tap from the buttons around it. */
+.steps-undo {
+  position: relative;
+  display: inline-block;
+  box-sizing: border-box;
+  height: 1.25rem;
+  /* Its line counts it 2px shorter at each end, so it never makes the line taller. */
+  margin: -2px 0;
+  padding: 0 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  line-height: calc(1.25rem - 2px);
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+.steps-undo:hover {
+  background: var(--fog);
+}
+
+@media (any-pointer: coarse) {
+  .steps-undo::before {
+    content: "";
+    position: absolute;
+    inset: -5px -4px -10px;
+  }
+}
+
 .steps-check {
   display: inline-block;
   width: 0.55em;
@@ -7120,7 +7284,10 @@ li[data-dnd-dragging] > .drag-handle {
   margin: 0 0.45em 0 0.1em;
   border: solid currentColor;
   border-width: 0 2.5px 2.5px 0;
-  transform: translateY(-0.15em) rotate(45deg);
+  /* Its box sits 0.1em low so it stays inside the line (a done line is as tall as the hint line);
+     the shift puts the drawn tick back where it was. */
+  vertical-align: -0.1em;
+  transform: translateY(-0.25em) rotate(45deg);
 }
 
 .steps-status kbd,
@@ -7399,6 +7566,9 @@ li[data-dnd-dragging] > .drag-handle {
     border-radius: var(--radius-s);
     background: var(--mist);
     font-size: var(--size-xs);
+    /* A whole pixel, not 1.7 (23.8px): the editor below starts on a whole pixel, where Chromium
+       draws the title input's text in its middle (0.8px high on the fraction; direction.md 3.5). */
+    line-height: 24px;
   }
 
   .editor-grid {
@@ -8680,6 +8850,14 @@ li[data-dnd-dragging] > .drag-handle {
   line-height: 1.15;
 }
 
+/* A whole pixel, not 1.15 (25.3px), on the read head only: Chromium drew the 22px name 0.65px high
+   in that line and 0.15px in this one; WebKit and Firefox are within 0.5px too, with the font's
+   overrides or without (measured 2026-12-08, direction.md 3.5). The line's other parts keep its
+   baseline. On the card the taller line moved line 3 0.5px higher without the overrides. */
+.read-band .ig-boss-name {
+  line-height: 26px;
+}
+
 /* The difficulty and the party count: one unit that wraps whole, with line 1's gap between. */
 .ig-rank {
   display: inline-flex;
@@ -8714,13 +8892,19 @@ li[data-dnd-dragging] > .drag-handle {
   white-space: nowrap;
 }
 
+/* The tick is a flex item on the number's baseline, not a box set from the line's edges: the
+   glyphs keep their place on the baseline with the font's metric overrides or without them
+   (released Safari ignores them; direction.md 3.5), so the tick stays as tall as the text in
+   both. The margins put it at the padding's start, where it was. Measured 2026-12-08: its ends
+   within 0.5px of the text's in Chromium at DPR 1 and 2, Firefox, and WebKit with and without
+   the overrides. */
 .pc::before {
   content: "";
-  position: absolute;
-  top: 0.28rem;
-  bottom: 0.41rem;
-  left: 0;
+  position: relative;
+  top: 0.75px;
   width: 2px;
+  height: 15.5px;
+  margin-inline: -0.75rem calc(0.75rem - 4px);
   background: #7fdcff;
   transform: skewX(-12deg);
 }
@@ -8942,6 +9126,12 @@ li[data-dnd-dragging] > .drag-handle {
   --fc-ch: calc((var(--fc-h) - 2 * var(--fc-rim)) / 100);
 }
 
+/* The plate's uneven block padding is set for the board; the empty box sits in the middle of the
+   same height. */
+.mine-party:has(> .party-none) {
+  padding-block: 0.3125rem;
+}
+
 .party-none {
   margin: 0;
   padding: var(--space-2) var(--space-3);
@@ -8969,6 +9159,16 @@ li[data-dnd-dragging] > .drag-handle {
   line-height: 16px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* The count a little lower than its box: without the font's metric overrides (released Safari,
+   direction.md 3.5) it sat 1px above the heart, with them 0 to 0.5px. A transform, not a top:
+   Chromium rounds a relative top to a whole pixel (1px below the heart at half the places) and
+   0.4px of transform to none at DPR 1 and to one device pixel at DPR 2. Measured 2026-12-08: the
+   count against the heart at four sub-pixel places, Chromium 0 (DPR 1) and +0.5 (DPR 2), WebKit
+   0, WebKit without the overrides -0.5. */
+.mine-likes .react-count {
+  transform: translateY(0.4px);
 }
 
 /* The heart is in color only on a tactic the viewer liked (5.9 "Liked and not liked"): otherwise
@@ -9048,6 +9248,10 @@ li[data-dnd-dragging] > .drag-handle {
     font-size: 1.125rem;
   }
 
+  .read-band .ig-boss-name {
+    line-height: 1.15;
+  }
+
   .ig-diff {
     top: 0.1em;
   }
@@ -9057,8 +9261,8 @@ li[data-dnd-dragging] > .drag-handle {
   }
 
   .pc::before {
-    top: 0.22rem;
-    bottom: 0.39rem;
+    top: 1px;
+    height: 14px;
   }
 
   .mine-link .ig-title {
@@ -9074,6 +9278,14 @@ li[data-dnd-dragging] > .drag-handle {
   .ig-meta {
     --meta-gap: 0.75rem;
     font-size: 0.8125rem;
+  }
+
+  /* A whole pixel, not 1.5 (19.5px): on the card the words, icons and the like mark sit within
+     0.5px of the line's middle in more of the engines, with the font's overrides or without
+     (measured 2026-12-08, direction.md 3.5). The read band keeps 1.5: there it put the score
+     0.5px higher in Chromium. */
+  .mine-link .ig-meta {
+    line-height: 19px;
   }
 
   /* Below the band the whole card has the gradient: the row needs no band of its own. */
@@ -9263,14 +9475,24 @@ li[data-dnd-dragging] > .drag-handle {
   right: 2px;
   bottom: calc(2.125rem + 2px);
   left: 2px;
-  padding: 1px 0 2px;
+  padding: 1.5px 0;
   border-radius: 0 0 6px 6px;
   background: rgb(21 55 87 / 0.9);
   color: #ffffff;
   font-size: var(--size-2xs);
   font-weight: 700;
-  line-height: 1.25;
+  line-height: 16px;
   text-align: center;
+}
+
+/* The word 0.4px up, with the 16px line above: Chromium rounds the word to whole pixels and
+   moves with the line, WebKit keeps it and moves with the transform. Without the font's metric
+   overrides (released Safari, direction.md 3.5) the word sat 0.7px low; measured 2026-12-08 it is
+   within 0.5px of the strip's middle in Chromium at DPR 1 and 2 and in WebKit with and without
+   the overrides (DPR 2 and 3). */
+.portrait-badge > span {
+  display: inline-block;
+  transform: translateY(-0.4px);
 }
 
 @media (forced-colors: active) {
@@ -9802,10 +10024,11 @@ li[data-dnd-dragging] > .drag-handle {
   }
 }
 
-/* The content word in the party count's slot: the leaned sky tick, then "대결전". */
+/* The content word in the party count's slot: the leaned sky tick, then "대결전". The tick is
+   .pc::before on the baseline, at the 16px word's height (measured 2026-12-08, as there). */
 .read-content::before {
-  top: 0.07rem;
-  bottom: 0.25rem;
+  top: 1.5px;
+  height: 14.5px;
 }
 
 .read-content small {
@@ -10401,7 +10624,8 @@ li[data-dnd-dragging] > .drag-handle {
   align-items: center;
   justify-content: space-between;
   column-gap: var(--space-2);
-  padding: 2px 4px 2px 12px;
+  /* 1.5px, not 2px: on the 47px plate the 14px name sits on its middle in every engine (3.5). */
+  padding: 1.5px 4px 1.5px 12px;
   border-radius: var(--radius-s);
   background: var(--panel-plate);
   box-shadow: 0 1px 0 var(--panel-plate-drop);

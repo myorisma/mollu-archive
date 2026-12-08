@@ -2,16 +2,17 @@ import type { Locator, Page } from '@playwright/test';
 
 /**
  * The rows a part draws inside [box]: a screenshot of the box as it is, and one with [hide] done
- * to the part, compared pixel by pixel in the page's own canvas. Returns the middle of the rows
- * that differ, in CSS px from the box's top (direction.md 3.4: where the ink of a text or an icon
- * sits, which its box does not say).
+ * to the part, compared pixel by pixel in the page's own canvas. Returns the first row that
+ * differs and the end of the last, in CSS px from the box's top, or null when none differ
+ * (direction.md 3.4: where the ink of a text or an icon sits, which its box does not say). The
+ * part's style and class are put back after.
  */
-async function inkMiddle(
+export async function inkRows(
   page: Page,
   box: Locator,
   part: Locator,
   hide: (element: HTMLElement | SVGElement) => void,
-): Promise<number> {
+): Promise<{ top: number; bottom: number } | null> {
   const area = await box.boundingBox();
   if (!area) throw new Error('the box is not on the screen');
   const clip = {
@@ -21,12 +22,17 @@ async function inkMiddle(
     height: Math.ceil(area.height) + 8,
   };
   const shown = await page.screenshot({ clip, animations: 'disabled' });
-  const before = await part.evaluate((element) => element.getAttribute('style'));
+  const before = await part.evaluate((element) =>
+    ['style', 'class'].map((name) => element.getAttribute(name)),
+  );
   await part.evaluate(hide);
   const hidden = await page.screenshot({ clip, animations: 'disabled' });
-  await part.evaluate((element, style) => {
-    if (style === null) element.removeAttribute('style');
-    else element.setAttribute('style', style);
+  await part.evaluate((element, values) => {
+    ['style', 'class'].forEach((name, index) => {
+      const value = values[index];
+      if (value === null) element.removeAttribute(name);
+      else element.setAttribute(name, value);
+    });
   }, before);
   const rows = await page.evaluate(
     async ([a, b]) => {
@@ -63,9 +69,20 @@ async function inkMiddle(
     },
     [shown.toString('base64'), hidden.toString('base64')] as const,
   );
-  if (rows.top < 0) return Number.NaN;
+  if (rows.top < 0) return null;
   const scale = rows.scale / clip.height;
-  return (rows.top + rows.bottom + 1) / 2 / scale;
+  const offset = area.y - clip.y;
+  return { top: rows.top / scale - offset, bottom: (rows.bottom + 1) / scale - offset };
+}
+
+async function inkMiddle(
+  page: Page,
+  box: Locator,
+  part: Locator,
+  hide: (element: HTMLElement | SVGElement) => void,
+): Promise<number> {
+  const rows = await inkRows(page, box, part, hide);
+  return rows ? (rows.top + rows.bottom) / 2 : Number.NaN;
 }
 
 /**

@@ -51,6 +51,7 @@ const SECOND_FIELDS = {
           { slot: 'special1', studentId: 20002, assist: false },
         ],
         startSkills: [],
+        startHp: { bars: 111, man: 1000 },
         steps: [],
       },
     ],
@@ -403,10 +404,10 @@ test('the like count on the card shares its middle with the heart, liked or not'
   await expectTitles(page, [SECOND, FIRST]);
   await page.waitForLoadState('networkidle');
   await page.evaluate(() => document.fonts.ready);
-  // direction.md 3.4: .num drops the digits the font draws about 1px high, and the mark's line is
-  // as tall as the heart. Each card is moved first so the heart's top is on a whole pixel, so the
-  // answer does not hang on where the layout put it. Before the fix the count sat 1px high or
-  // more; the engines' rounding leaves at most .5px either way now.
+  // direction.md 3.4, 3.5: the mark's line is as tall as the heart, and with the font's metric
+  // overrides the digits meet the heart without .num. Each card is moved first so the heart's top
+  // is on a whole pixel, so the answer does not hang on where the layout put it. Before the fix
+  // the count sat 1px high or more; the engines' rounding leaves at most .5px either way now.
   const cards = page.locator('main .board-list > li.mine-item');
   for (const index of [0, 1]) {
     const likes = cards.nth(index).locator('.ig-meta .mine-likes');
@@ -415,7 +416,7 @@ test('the like count on the card shares its middle with the heart, liked or not'
       page,
       cards.nth(index),
       likes,
-      likes.locator('.num'),
+      likes.locator('.react-count'),
       heart,
     );
     expect(
@@ -566,6 +567,41 @@ test('the home, the 총력전·대결전 screen, the list and the liked filter f
       await expect(each.locator('main .board-list > li.mine-item')).toHaveCount(1);
       await expectFits(each, width, `the liked filter, ${at}`);
       await shot(each, `${theme}-liked-${width}`);
+    }
+  }
+});
+
+// The empty party 1 preview: the dashed box sits in the middle of its plate, as far from the top
+// as from the bottom, at both widths and in both themes. Only My tactics shows it: a tactic with
+// nobody in party 1 cannot be made public, so it is never on the list.
+test('the empty party 1 box sits in the middle of its plate', async ({ page, context }) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  await createTactic(context, page, {
+    document: { schemaVersion: 2, parties: [{ members: [], startSkills: [], steps: [] }] },
+  });
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/me/tactics');
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate(
+        (theme) => document.documentElement.setAttribute('data-theme', theme),
+        theme,
+      );
+      const box = page.locator('.mine-item .mine-party .party-none');
+      await expect(box).toHaveText('파티1에 아직 학생이 없습니다.');
+      const gaps = await box.evaluate((box) => {
+        const inner = box.getBoundingClientRect();
+        const plate = (box.parentElement as HTMLElement).getBoundingClientRect();
+        return {
+          top: inner.top - plate.top,
+          bottom: plate.bottom - inner.bottom,
+          left: inner.left - plate.left,
+          right: plate.right - inner.right,
+        };
+      });
+      const at = `${width} ${theme}: ${JSON.stringify(gaps)}`;
+      expect.soft(Math.abs(gaps.top - gaps.bottom), at).toBeLessThanOrEqual(0.5);
+      expect.soft(Math.abs(gaps.left - gaps.right), at).toBeLessThanOrEqual(0.5);
     }
   }
 });

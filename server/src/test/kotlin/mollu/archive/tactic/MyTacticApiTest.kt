@@ -249,7 +249,7 @@ class MyTacticApiTest : TacticDbTest() {
         assertEquals(listOf(9001, 10001, 20002), item["students"].values().map { it["id"].intValue() })
         val student = item["students"][1]
         assertEquals(
-            setOf("id", "name", "tacticRole", "imageUrl", "formNo", "attackType"),
+            setOf("id", "name", "tacticRole", "imageUrl", "formNo", "attackType", "hasUniqueItem"),
             student.properties().map { it.key }.toSet(),
         )
         assertEquals("학생10001", student["name"].stringValue())

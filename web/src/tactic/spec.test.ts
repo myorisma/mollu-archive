@@ -5,7 +5,7 @@ import { fieldPlace, ruleErrors, serverErrors, stillRefused } from './editor/fie
 import { pathToField } from './editor/reasons';
 import { specBreaks, uniqueItemBreaks } from './editor/specRules';
 import { TACTIC_LIMITS } from './limits';
-import { hasSpec, perfectSpec, SPEC_PATHS, specRow, specSummary } from './spec';
+import { hasSpec, perfectSpec, SPEC_PATHS, shownSpec, specRow, specSummary } from './spec';
 
 // Plan step 9, sections 4.5 and 4.6: how a spec is written on the screens and checked.
 
@@ -98,6 +98,48 @@ describe('the unique item', () => {
   });
 });
 
+// Q17: both 줄 and 만, for a party with a student; the server refuses the save without them.
+describe('시작 체력', () => {
+  const withHp = (startHp: TacticContent['document']['parties'][number]['startHp']) => {
+    const edited = content(null);
+    edited.document.parties[0].startHp = startHp;
+    return edited;
+  };
+
+  it('is required, both values, for a party with a student', () => {
+    expect(ruleErrors(withHp({ bars: 111, man: 1000 }))).toEqual([]);
+    for (const hp of [undefined, {}, { bars: 111 }, { man: 1000 }]) {
+      expect(ruleErrors(withHp(hp))).toMatchObject([
+        {
+          reason: 'startHpRequired',
+          text: '시작 체력을 넣어 주세요.',
+          field: { area: 'party', party: 0, field: 'startHp' },
+        },
+      ]);
+    }
+  });
+
+  it('drops the server refusal once the party has both values or no student', () => {
+    const sent = withHp(undefined);
+    const [error] = serverErrors(
+      [{ path: '/tactic/document/parties/0/startHp', reason: 'startHpRequired' }],
+      sent,
+    );
+    expect(stillRefused(error, sent, withHp({ bars: 111 }))).toBe(true);
+    expect(stillRefused(error, sent, withHp({ bars: 111, man: 1000 }))).toBe(false);
+    const empty = withHp(undefined);
+    empty.document.parties[0].members = [];
+    expect(stillRefused(error, sent, empty)).toBe(false);
+  });
+
+  it('is not asked of a party with no student', () => {
+    const edited = withHp(undefined);
+    edited.document.parties[0].members = [];
+    edited.document.parties[0].startSkills = [];
+    expect(ruleErrors(edited)).toEqual([]);
+  });
+});
+
 describe('퍼펙트', () => {
   it('writes the highest values over the old ones, the bond and the potential left', () => {
     const before: MemberSpec = {
@@ -125,6 +167,13 @@ describe('퍼펙트', () => {
     expect(perfectSpec(null, false)).not.toHaveProperty('uniqueItemTier');
     expect(perfectSpec({ uniqueItemTier: 1 }, false).uniqueItemTier).toBe(1);
     expect(perfectSpec(undefined, true).uniqueItemTier).toBe(2);
+  });
+
+  it('is shown over the stored spec only while the member is marked', () => {
+    const spec: MemberSpec = { level: 10, bondRank: 20 };
+    expect(shownSpec({ spec }, true)).toBe(spec);
+    expect(shownSpec({ spec, perfect: true }, true)).toEqual(perfectSpec(spec, true));
+    expect(spec).toEqual({ level: 10, bondRank: 20 });
   });
 });
 

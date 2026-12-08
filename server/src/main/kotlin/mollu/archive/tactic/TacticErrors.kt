@@ -59,6 +59,9 @@ enum class TacticReason(
     /** A `uniqueItemTier` for a student without a unique item (spec 6.5-2). */
     NO_UNIQUE_ITEM("noUniqueItem"),
 
+    /** A party with a student and without both `startHp` values (Q17, 2026-12-08). */
+    START_HP_REQUIRED("startHpRequired"),
+
     // 6.5-9
     INVALID_ID("invalidId"),
     DUPLICATE_ID("duplicateId"),

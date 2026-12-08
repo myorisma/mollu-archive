@@ -69,7 +69,8 @@ object TacticSamples {
         startSkills: List<Int> = members.take(1).map { it.studentId },
         steps: List<Step> = listOf(card("s1", blocks = listOf(ex("b1")))),
         name: String? = null,
-        startHp: StartHp? = null,
+        // Required on save for a party with a student (Q17).
+        startHp: StartHp? = StartHp(BigDecimal("111"), BigDecimal("1000")),
     ): Party = Party(name, members, startSkills, startHp, steps)
 
     fun emptyParty(): Party = Party(null, emptyList(), emptyList(), null, emptyList())

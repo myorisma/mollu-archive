@@ -38,7 +38,8 @@ export function TextDialog({
   }
 
   return (
-    <Dialog title={title} onClose={onClose} initialFocus="input">
+    // Typed words are kept from a stray press outside: only Esc and 취소 drop them (2026-12-08).
+    <Dialog title={title} onClose={onClose} initialFocus="input" backdropClose={text === initial}>
       <form onSubmit={onSubmit} className="dialog-form">
         <div className="field">
           <label htmlFor={inputId}>{label}</label>

@@ -19,7 +19,7 @@ import type {
 } from '../../api';
 import { defaultPartyName } from '../format';
 import { TACTIC_LIMITS } from '../limits';
-import { perfectSpec, readSpec, type SpecPath } from '../spec';
+import { readSpec, type SpecPath } from '../spec';
 
 // The editor's actions as pure functions over the content being edited (plan step 8, section 4.3).
 // Each takes a content and gives a new one; the one it was given is never changed, so the editor's
@@ -338,20 +338,19 @@ export function setMemberSpec(
 }
 
 /**
- * A member's "퍼펙트 적용" (direction.md 27, spec 6.3 `perfect`). On writes the 퍼펙트 values over
- * the spec ([perfectSpec]: the unique item only for a student who has one) and marks the member;
- * off takes the mark away and keeps the values, which can be typed over again.
+ * A member's "퍼펙트 적용" (direction.md 27, spec 6.3 `perfect`): only the mark. The stored spec
+ * stays as it is under it and the screens show the 퍼펙트 values while it is on ([shownSpec]), so
+ * off brings the stored values back.
  */
 export function setPerfect(
   content: TacticContent,
   index: number,
   slot: Slot,
   perfect: boolean,
-  hasUniqueItem: boolean,
 ): TacticContent {
   return updateMember(content, index, slot, (member) => {
     if (!perfect) return 'perfect' in member ? without(member, 'perfect') : member;
-    return { ...member, spec: perfectSpec(member.spec, hasUniqueItem), perfect: true };
+    return member.perfect === true ? member : { ...member, perfect: true };
   });
 }
 
@@ -458,11 +457,22 @@ function insertStep(
   after: string | null,
   step: Step,
 ): TacticContent {
+  const steps = content.document.parties[index]?.steps ?? [];
+  const at = after === null ? -1 : steps.findIndex((each) => each.id === after);
+  return insertStepAt(content, index, at < 0 ? steps.length : at + 1, step);
+}
+
+/** [step] at [at] in the party's order. */
+function insertStepAt(
+  content: TacticContent,
+  index: number,
+  at: number,
+  step: Step,
+): TacticContent {
   return updateParty(content, index, (party) => {
     if (party.steps.length >= TACTIC_LIMITS.STEPS_PER_PARTY) return party;
-    const at = after === null ? -1 : party.steps.findIndex((each) => each.id === after);
     const steps = [...party.steps];
-    steps.splice(at < 0 ? steps.length : at + 1, 0, step);
+    steps.splice(at, 0, step);
     return { ...party, steps };
   });
 }
@@ -476,6 +486,17 @@ export function addCard(
 ): TacticContent {
   const card: CardStep = { kind: 'card', id, timing: { type: 'none' }, blocks: [] };
   return insertStep(content, index, after, card);
+}
+
+/** An empty card at [at] in the party's order: where a palette block dropped between steps goes. */
+export function addCardAt(
+  content: TacticContent,
+  index: number,
+  at: number,
+  id: string = newId(),
+): TacticContent {
+  const card: CardStep = { kind: 'card', id, timing: { type: 'none' }, blocks: [] };
+  return insertStepAt(content, index, at, card);
 }
 
 /** A divider after the step [after]. */
@@ -555,19 +576,24 @@ export type NewBlock =
   | { type: 'gimmick'; gimmickId: number }
   | { type: 'custom'; label: string };
 
-/** The palette's block at the end of the card [stepId]; nothing past [TACTIC_LIMITS.BLOCKS_PER_CARD]. */
+/**
+ * The palette's block in the card [stepId], before its block [at] (a drop) or at its end (a press);
+ * nothing past [TACTIC_LIMITS.BLOCKS_PER_CARD].
+ */
 export function addBlock(
   content: TacticContent,
   index: number,
   stepId: string,
   block: NewBlock,
   id: string = newId(),
+  at?: number,
 ): TacticContent {
-  return updateCard(content, index, stepId, (card) =>
-    card.blocks.length >= TACTIC_LIMITS.BLOCKS_PER_CARD
-      ? card
-      : { ...card, blocks: [...card.blocks, { ...block, id }] },
-  );
+  return updateCard(content, index, stepId, (card) => {
+    if (card.blocks.length >= TACTIC_LIMITS.BLOCKS_PER_CARD) return card;
+    const blocks = [...card.blocks];
+    blocks.splice(at ?? blocks.length, 0, { ...block, id });
+    return { ...card, blocks };
+  });
 }
 
 export function removeBlock(
