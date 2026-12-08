@@ -8895,13 +8895,15 @@ li[data-dnd-dragging] > .drag-handle {
 /* The tick is a flex item on the number's baseline, not a box set from the line's edges: the
    glyphs keep their place on the baseline with the font's metric overrides or without them
    (released Safari ignores them; direction.md 3.5), so the tick stays as tall as the text in
-   both. The margins put it at the padding's start, where it was. Measured 2026-12-08: its ends
-   within 0.5px of the text's in Chromium at DPR 1 and 2, Firefox, and WebKit with and without
-   the overrides. */
+   both. The margins put it at the padding's start, where it was. 0.5px, not 0.75px: Chromium and
+   Firefox round a relative top to whole pixels, and with 0.75px the tick fell 1px low at two of
+   eight sub-pixel places of the card. Measured 2026-12-08 at eight places: its ends within 0.5px
+   of the text's in Chromium at DPR 1 and 2, Firefox at DPR 1, and WebKit with and without the
+   overrides; Firefox at DPR 2 has the top 1px high at two places (direction.md 3.5 exception). */
 .pc::before {
   content: "";
   position: relative;
-  top: 0.75px;
+  top: 0.5px;
   width: 2px;
   height: 15.5px;
   margin-inline: -0.75rem calc(0.75rem - 4px);

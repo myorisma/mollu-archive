@@ -100,17 +100,20 @@ const textHidden = (element: HTMLElement | SVGElement) => {
   element.style.setProperty('-webkit-text-fill-color', 'transparent', 'important');
 };
 
-/** The sky tick's ends against the text's beside it (direction.md 3.5): within half a pixel. */
-async function expectTickAsTallAsText(page: Page, slot: Locator): Promise<void> {
+/**
+ * The sky tick's ends against the text's beside it (direction.md 3.5): within half a pixel. The
+ * tick's top may sit up to [topHigh] px above the text's, where the standard names it.
+ */
+async function expectTickAsTallAsText(page: Page, slot: Locator, topHigh = 0.5): Promise<void> {
   await page.addStyleTag({ content: '.ink-no-tick::before { visibility: hidden !important; }' });
   await slot.scrollIntoViewIfNeeded();
   const text = await inkRows(page, slot, slot, textHidden);
   const tick = await inkRows(page, slot, slot, (element) => element.classList.add('ink-no-tick'));
   if (!text || !tick) throw new Error('the slot drew nothing');
   // The tick stands on the text's baseline, so it moves with the text.
-  expect(Math.abs(tick.top - text.top), `top: tick ${tick.top}, text ${text.top}`).toBeLessThan(
-    0.75,
-  );
+  const top = `top: tick ${tick.top}, text ${text.top}`;
+  expect(tick.top - text.top, top).toBeGreaterThan(-topHigh - 0.25);
+  expect(tick.top - text.top, top).toBeLessThan(0.75);
   expect(
     Math.abs(tick.bottom - text.bottom),
     `bottom: tick ${tick.bottom}, text ${text.bottom}`,
@@ -123,7 +126,12 @@ for (const width of [1280, 390]) {
   }, testInfo) => {
     const cards = await openCards(page, width);
     await expectOverrides(page, testInfo.project.metadata.fontOverride !== 'off');
-    await expectTickAsTallAsText(page, cards.first().locator('.pc'));
+    // Design standard 3.5, the Firefox DPR 2 tick exception: at 1280 the card's tick top sits up
+    // to 1px above the text's at two of eight sub-pixel places of the card (measured 2026-12-08;
+    // its bottom stays within 0.5px). Every other engine, DPR and width keeps 0.5px.
+    const dpr = await page.evaluate(() => window.devicePixelRatio);
+    const firefoxDpr2 = testInfo.project.name === 'firefox' && dpr === 2 && width === 1280;
+    await expectTickAsTallAsText(page, cards.first().locator('.pc'), firefoxDpr2 ? 1 : 0.5);
   });
 
   test(`at ${width} the read head's sky tick is as tall as the content word`, async ({
