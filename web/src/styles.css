@@ -8899,7 +8899,7 @@ li[data-dnd-dragging] > .drag-handle {
    Firefox round a relative top to whole pixels, and with 0.75px the tick fell 1px low at two of
    eight sub-pixel places of the card. Measured 2026-12-08 at eight places: its ends within 0.5px
    of the text's in Chromium at DPR 1 and 2, Firefox at DPR 1, and WebKit with and without the
-   overrides; Firefox at DPR 2 has the top 1px high at two places (direction.md 3.5 exception). */
+   overrides; Firefox at DPR 2 has the top 1px high at two places (direction.md 3.5 exception 4). */
 .pc::before {
   content: "";
   position: relative;

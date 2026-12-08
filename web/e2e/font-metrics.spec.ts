@@ -126,7 +126,7 @@ for (const width of [1280, 390]) {
   }, testInfo) => {
     const cards = await openCards(page, width);
     await expectOverrides(page, testInfo.project.metadata.fontOverride !== 'off');
-    // Design standard 3.5, the Firefox DPR 2 tick exception: at 1280 the card's tick top sits up
+    // Design standard 3.5, exception 4 (Firefox DPR 2, the card tick): at 1280 the card's tick top sits up
     // to 1px above the text's at two of eight sub-pixel places of the card (measured 2026-12-08;
     // its bottom stays within 0.5px). Every other engine, DPR and width keeps 0.5px.
     const dpr = await page.evaluate(() => window.devicePixelRatio);
