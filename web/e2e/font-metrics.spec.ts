@@ -136,6 +136,19 @@ test("the card's like count meets the heart's middle", async ({ page }, testInfo
   }
 });
 
+test("the empty party box's words sit on its middle", async ({ page }, testInfo) => {
+  const cards = await openCards(page, 1280);
+  await expectOverrides(page, testInfo.project.metadata.fontOverride !== 'off');
+  // Without the overrides Chromium drew them 0.9 to 1.15px high (2026-12-08).
+  const box = cards.first().locator('.party-none');
+  await expect(box).toHaveText('파티1에 아직 학생이 없습니다.');
+  const rows = await inkRows(page, box, box, textHidden);
+  const area = await box.boundingBox();
+  if (!rows || !area) throw new Error('the box drew nothing');
+  const off = (rows.top + rows.bottom) / 2 - area.height / 2;
+  expect(Math.abs(off), `the words sit ${off}px below the box's middle`).toBeLessThan(0.6);
+});
+
 for (const width of [1280, 390]) {
   test(`at ${width} the 복각 word sits on its strip's middle`, async ({ page }, testInfo) => {
     await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: sampleForecast() }));

@@ -822,22 +822,23 @@ describe('text centring without nudges (direction.md 3.5)', () => {
   });
 
   it('keeps the sky ticks as tall as the text beside them', () => {
-    // The card's tick stands on the number's baseline (a flex item), so it moves with the text
-    // with the font's metric overrides and without them (e2e/font-metrics.spec.ts).
+    // The tick stands on the text's baseline (a flex item), so it moves with the text with the
+    // font's metric overrides and without them (e2e/font-metrics.spec.ts).
     const card = onlyRule('.pc::before');
     expect([card.get('position'), card.get('top'), card.get('height')]).toEqual([
       'relative',
-      '0.5px',
+      '0.75px',
       '15.5px',
     ]);
     expect(card.has('bottom')).toBe(false);
     const phone = onlyRule('.pc::before', ['@media (width < 40rem)']);
     expect([phone.get('top'), phone.get('height')]).toEqual(['1px', '14px']);
     const read = onlyRule('.read-content::before');
-    expect([read.get('top'), read.get('bottom')]).toEqual(['0.13rem', '0.25rem']);
+    expect([read.get('top'), read.get('height')]).toEqual(['1.5px', '14.5px']);
+    expect(read.has('bottom')).toBe(false);
   });
 
-  it('moves the card like count and the 복각 word by a transform, which the engines round alike', () => {
+  it('moves the card like count and the 복각 word by a transform, not a top Chromium rounds', () => {
     expect(onlyRule('.mine-likes .react-count').get('transform')).toBe('translatey(0.4px)');
     expect(onlyRule('.portrait-badge').get('line-height')).toBe('16px');
     expect(onlyRule('.portrait-badge > span').get('transform')).toBe('translatey(-0.4px)');

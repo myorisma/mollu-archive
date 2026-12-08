@@ -8732,12 +8732,12 @@ li[data-dnd-dragging] > .drag-handle {
    glyphs keep their place on the baseline with the font's metric overrides or without them
    (released Safari ignores them; direction.md 3.5), so the tick stays as tall as the text in
    both. The margins put it at the padding's start, where it was. Measured 2026-12-08: its ends
-   within 0.5px of the text's in Chromium at DPR 1 and 2 and in WebKit with and without the
-   overrides. */
+   within 0.5px of the text's in Chromium at DPR 1 and 2, Firefox, and WebKit with and without
+   the overrides. */
 .pc::before {
   content: "";
   position: relative;
-  top: 0.5px;
+  top: 0.75px;
   width: 2px;
   height: 15.5px;
   margin-inline: -0.75rem calc(0.75rem - 4px);
@@ -9848,10 +9848,11 @@ li[data-dnd-dragging] > .drag-handle {
   }
 }
 
-/* The content word in the party count's slot: the leaned sky tick, then "대결전". */
+/* The content word in the party count's slot: the leaned sky tick, then "대결전". The tick is
+   .pc::before on the baseline, at the 16px word's height (measured 2026-12-08, as there). */
 .read-content::before {
-  top: 0.13rem;
-  bottom: 0.25rem;
+  top: 1.5px;
+  height: 14.5px;
 }
 
 .read-content small {
