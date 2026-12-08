@@ -116,8 +116,9 @@ const CARD_EDGE = 12;
  * Where a palette block over [point] in the steps box [area] would land among the steps of [list]:
  * in the card under it, at the index blockAt gives; else (near a card's edge, between steps, on a
  * divider, or in the box above or below the steps) alone in a new card at stepAt's index; in a
- * party with no steps ([list] null), the first card. Null off the box, or where something drawn
- * over it (the steps' header) is hit.
+ * party with no steps ([list] null), the first card. Anywhere under the box, across its width, is
+ * below the last step too (QA 1208: the box's bottom padding is only 10px at 390). Null elsewhere
+ * off the box, or where something drawn over it (the steps' header) is hit.
  */
 export function newBlockAt(
   area: HTMLElement,
@@ -125,7 +126,12 @@ export function newBlockAt(
   point: Point,
 ): NewBlockPlace | 'keep' | null {
   const hit = area.ownerDocument.elementFromPoint?.(point.x, point.y);
-  if (!hit || !area.contains(hit)) return null;
+  if (!hit || !area.contains(hit)) {
+    const own = area.getBoundingClientRect();
+    const under = point.y >= own.bottom && point.x >= own.left && point.x <= own.right;
+    // The end, even past steps scrolled out of the box.
+    return under ? { kind: 'new', at: list === null ? 0 : stepBoxes(list).length } : null;
+  }
   if (list === null) return { kind: 'new', at: 0 };
   const card = hit?.closest<HTMLElement>('[data-drop-card]');
   const box = card && list.contains(card) ? card.getBoundingClientRect() : undefined;

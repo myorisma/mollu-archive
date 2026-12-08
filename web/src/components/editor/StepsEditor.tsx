@@ -612,10 +612,20 @@ function Dots() {
 }
 
 /** The removal of a step, at the end of its open part. */
-function StepToolRow({ removeLabel, onRemove }: { removeLabel: string; onRemove: () => void }) {
+function StepToolRow({
+  removeLabel,
+  onRemove,
+  children,
+}: {
+  removeLabel: string;
+  onRemove: () => void;
+  /** Tools before the removal: a divider's ↑ and ↓. */
+  children?: React.ReactNode;
+}) {
   return (
     <div className="card-tools">
       <span className="spacer" />
+      {children}
       <button type="button" className="tool-button danger" onClick={onRemove}>
         <span aria-hidden="true">×</span> {removeLabel}
       </button>
@@ -623,45 +633,56 @@ function StepToolRow({ removeLabel, onRemove }: { removeLabel: string; onRemove:
   );
 }
 
-const moveFocus = (id: string, by: -1 | 1) => `card-${by < 0 ? 'up' : 'down'}-${id}`;
+const moveFocus = (id: string, by: -1 | 1) => `move-${by < 0 ? 'up' : 'down'}-${id}`;
 
-/** An open card's ↑ or ↓ at its top right; off (still focusable) at the steps' ends. */
-function MoveButton({
-  stepId,
-  by,
-  off,
-  onMove,
-}: {
-  stepId: string;
-  by: -1 | 1;
-  off: boolean;
-  onMove: (by: -1 | 1) => void;
-}) {
-  const name = by < 0 ? '카드 위로' : '카드 아래로';
-  return (
-    <button
-      type="button"
-      className="card-move-button"
-      data-focus={moveFocus(stepId, by)}
-      aria-label={name}
-      title={name}
-      aria-disabled={off || undefined}
-      onClick={() => {
-        if (!off) onMove(by);
-      }}
-    >
-      <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-        <path
-          d={by < 0 ? 'M7 11V3M3.5 6.5 7 3l3.5 3.5' : 'M7 3v8M3.5 7.5 7 11l3.5-3.5'}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-    </button>
-  );
+/**
+ * An open card's or divider's ↑ and ↓ (T5 가; dividers by main's call): one place up or down,
+ * said and undone as a drag's move, the focus kept on the pressed button. Off (still focusable) at
+ * the steps' ends.
+ */
+function MoveButtons({ party, step }: { party: number; step: Step }) {
+  const { content, edit, names, announce, focusLater } = useEditor();
+  const steps = content.document.parties[party]?.steps ?? NO_STEPS;
+  const place = steps.findIndex((each) => each.id === step.id);
+  const what = step.kind === 'card' ? '카드' : '구분선';
+
+  function move(by: -1 | 1) {
+    const to = place + by;
+    if (place < 0 || to < 0 || to >= steps.length) return;
+    edit((now) => moveStep(now, party, place, to));
+    announce(droppedText(steps, { kind: 'step', stepId: step.id, to }, names) ?? '');
+    focusLater(moveFocus(step.id, by));
+  }
+
+  return ([-1, 1] as const).map((by) => {
+    const name = `${what} ${by < 0 ? '위로' : '아래로'}`;
+    const off = by < 0 ? place <= 0 : place >= steps.length - 1;
+    return (
+      <button
+        key={by}
+        type="button"
+        className="card-move-button"
+        data-focus={moveFocus(step.id, by)}
+        aria-label={name}
+        title={name}
+        aria-disabled={off || undefined}
+        onClick={() => {
+          if (!off) move(by);
+        }}
+      >
+        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+          <path
+            d={by < 0 ? 'M7 11V3M3.5 6.5 7 3l3.5 3.5' : 'M7 3v8M3.5 7.5 7 11l3.5-3.5'}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      </button>
+    );
+  });
 }
 
 function ChosenCard({
@@ -713,17 +734,6 @@ function ChosenCard({
   });
   const picking =
     tool?.kind === 'target' ? step.blocks.find((each) => each.id === tool.blockId) : undefined;
-  const place = steps.findIndex((each) => each.id === step.id);
-
-  /** "카드 위로"/"카드 아래로" (T5 가): one place up or down, said and undone as a drag's move. */
-  function move(by: -1 | 1) {
-    const to = place + by;
-    if (place < 0 || to < 0 || to >= steps.length) return;
-    edit((now) => moveStep(now, party, place, to));
-    announce(droppedText(steps, { kind: 'step', stepId: step.id, to }, names) ?? '');
-    focusLater(moveFocus(step.id, by));
-  }
-
   return (
     <li {...cardItem(step.id, 'tactic-card is-pressed is-editing', drag)}>
       {drag.handle}
@@ -735,8 +745,7 @@ function ChosenCard({
         keyShortcuts="Escape"
       />
       <div className="card-move">
-        <MoveButton stepId={step.id} by={-1} off={place <= 0} onMove={move} />
-        <MoveButton stepId={step.id} by={1} off={place >= steps.length - 1} onMove={move} />
+        <MoveButtons party={party} step={step} />
       </div>
       {step.blocks.length === 0 ? (
         <p className="card-hint">아직 블록이 없습니다. 왼쪽 팔레트에서 추가합니다.</p>
@@ -889,7 +898,9 @@ function DividerItem({
               }
             />
           </div>
-          <StepToolRow removeLabel="구분선 삭제" onRemove={onRemove} />
+          <StepToolRow removeLabel="구분선 삭제" onRemove={onRemove}>
+            <MoveButtons party={party} step={step} />
+          </StepToolRow>
         </div>
       )}
     </li>

@@ -134,6 +134,7 @@ describe('the place under a palette block', () => {
     const byId = (id: string) => document.getElementById(id) as HTMLElement;
     place(byId('s1'), 0, 100);
     place(byId('s2'), 110, 210);
+    place(byId('area'), 0, 420);
     byId('one').getBoundingClientRect = () =>
       ({ left: 0, right: 100, top: 40, bottom: 60 }) as DOMRect;
     byId('two').getBoundingClientRect = () =>
@@ -189,10 +190,19 @@ describe('the place under a palette block', () => {
     expect(newCardBar(list, 2)).toEqual({ top: 214, left: 0, width: 300 });
   });
 
-  it('is nothing off the steps box', () => {
+  it('makes the last card anywhere under the steps box, across its width (QA 1208)', () => {
+    const { area, list, over } = screen();
+    over('outside');
+    expect(newBlockAt(area, list, { x: 10, y: 460 })).toEqual({ kind: 'new', at: 2 });
+    expect(newBlockAt(area, null, { x: 10, y: 460 })).toEqual({ kind: 'new', at: 0 });
+  });
+
+  it('is nothing off the steps box, beside it or above it', () => {
     const { area, list, over } = screen();
     over('outside');
     expect(newBlockAt(area, list, { x: 10, y: 400 })).toBeNull();
     expect(newBlockAt(area, null, { x: 10, y: 400 })).toBeNull();
+    expect(newBlockAt(area, list, { x: 310, y: 460 })).toBeNull();
+    expect(newBlockAt(area, list, { x: 10, y: -10 })).toBeNull();
   });
 });

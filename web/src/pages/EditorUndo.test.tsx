@@ -200,6 +200,57 @@ describe("the open card's 카드 위로 and 카드 아래로", () => {
   });
 });
 
+// Main's call on T5: an open divider moves the same way, beside 구분선 삭제.
+describe("the open divider's 구분선 위로 and 구분선 아래로", () => {
+  const order = () =>
+    [...box().querySelectorAll('.edit-steps > li')].map((item) => item.id || 'divider');
+  const button = (name: string) => within(box()).getByRole('button', { name });
+
+  it('move it a place, say so, keep the focus, undo in one step, and swap two dividers', async () => {
+    editServer({}, editResponse());
+    await openEditor();
+    expect(within(box()).queryByRole('button', { name: '구분선 위로' })).toBeNull();
+    fireEvent.click(button('2페이즈, 구분선'));
+    expect(button('구분선 아래로').getAttribute('title')).toBe('구분선 아래로');
+    // Beside the removal.
+    expect(button('구분선 위로').closest('.card-tools')).toBe(
+      button('구분선 삭제').closest('.card-tools'),
+    );
+    const before = order();
+
+    fireEvent.click(button('구분선 위로'));
+    await act(() => settle());
+    expect(order()).toEqual([before[0], before[2], before[1], before[3]]);
+    expect(screen.getByText('2페이즈 구분선을 2번째에 놓았습니다.')).toBeTruthy();
+    expect(document.activeElement).toBe(button('구분선 위로'));
+    fireEvent.click(undoButton());
+    expect(order()).toEqual(before);
+
+    // A new divider comes right after the open one; ↑ puts it before it.
+    fireEvent.click(button('2페이즈, 구분선'));
+    fireEvent.click(within(box()).getByRole('button', { name: '+ 구분선 추가' }));
+    await act(() => settle());
+    const labels = () =>
+      [...box().querySelectorAll('.step-divider-label')].map((label) => label.textContent);
+    expect(labels()).toEqual(['2페이즈', '구분선']);
+    fireEvent.click(button('구분선 위로'));
+    await act(() => settle());
+    expect(labels()).toEqual(['구분선', '2페이즈']);
+    expect(isOff(button('구분선 아래로'))).toBe(false);
+  });
+
+  it('are off at the ends', async () => {
+    editServer({}, editResponse());
+    await openEditor();
+    fireEvent.click(button('2페이즈, 구분선'));
+    fireEvent.click(button('구분선 아래로'));
+    await act(() => settle());
+    expect(isOff(button('구분선 아래로'))).toBe(true);
+    expect(isOff(button('구분선 위로'))).toBe(false);
+    expect(document.activeElement).toBe(button('구분선 아래로'));
+  });
+});
+
 describe('실행 취소 and 다시 실행', () => {
   it('take back a block put in and do it again, saying what they did', async () => {
     editServer({}, editResponse());

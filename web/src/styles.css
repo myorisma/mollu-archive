@@ -6328,6 +6328,10 @@ details[open] > .fold-summary::after {
   line-height: 1.2;
   text-align: start;
   cursor: pointer;
+  /* A finger held on a chip starts a drag, not a selection or a menu (T13). */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 /*
@@ -6913,10 +6917,9 @@ details[open] > .fold-summary::after {
   touch-action: none;
 }
 
-/* A finger held on a handle, a block or a chip starts a drag, not a selection or a menu. */
+/* A finger held on a handle or a block starts a drag, not a selection or a menu. */
 .drag-handle,
-.edit-steps .block-press,
-.palette .pal {
+.edit-steps .block-press {
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
@@ -7001,6 +7004,27 @@ li[data-dnd-dragging] > .drag-handle {
   z-index: 2;
   display: flex;
   gap: 4px;
+}
+
+/*
+ * The open card's band stops short of its ↑ and ↓: 2 × 2rem + 4px, 6px in from the card's edge.
+ * A button shrinks to fit even as a block, so the card's button takes the card's width first.
+ */
+.is-editing .card-toggle {
+  width: 100%;
+}
+
+.is-editing .timing-band {
+  max-width: calc(100% + 2 * var(--space-4) - 76px);
+}
+
+.is-editing .timing-value {
+  overflow: hidden;
+  min-width: 0;
+  /* Room for the slant's overhang, which the clip would cut. */
+  padding-inline-end: 0.15em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .card-move-button {

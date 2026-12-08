@@ -281,6 +281,18 @@ test('the mouse drags a palette chip into a card and between cards', async ({ pa
   await expect(page.locator('.edit-steps > li').nth(2)).toContainText('학생10001');
   await expect(page.locator('.edit-steps > li').nth(2)).toHaveClass(/is-editing/);
 
+  // Esc while a chip is carried cancels the drag only: the open card stays open, nothing is added.
+  const open3 = page.locator('.edit-steps > li').nth(2);
+  const held = await card(page, 's1').boundingBox();
+  if (!held) throw new Error('not drawn');
+  await carry(page, chip, { x: held.x + held.width / 2, y: held.y + held.height / 2 });
+  await expect(page.locator('#card-s1.is-drop-card')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect(page.locator('.is-drop-card, .block-slot')).toHaveCount(0);
+  await expect(open3).toHaveClass(/is-editing/);
+  await expect(page.locator('.edit-steps > li')).toHaveCount(5);
+
   // Below the last step, anywhere in the box: a new card at the end.
   const last = await page.locator('.edit-steps > li').last().boundingBox();
   if (!last) throw new Error('not drawn');
@@ -291,6 +303,36 @@ test('the mouse drags a palette chip into a card and between cards', async ({ pa
     1,
   );
   await expect(page.locator('.edit-steps > li')).toHaveCount(6);
+  await expect(page.locator('.edit-steps > li').last()).toContainText('학생10001');
+});
+
+// QA 1208: at 390 the box's bottom padding is only 10px; the page under the box takes the drop too.
+test('a palette chip dropped under the steps box at 390 makes the last card', async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, context);
+  await chooseFirstCard(page);
+  const chip = palette(page)
+    .getByRole('group', { name: 'EX 스킬' })
+    .getByRole('button', { name: '학생10001' });
+  await chip.scrollIntoViewIfNeeded();
+  const from = await center(chip);
+  await carry(page, chip, { x: from.x, y: from.y + 40 });
+  await page.mouse.wheel(0, 4000);
+  const last = await page.locator('.edit-steps > li').last().boundingBox();
+  const box = await page.locator('.steps-box').boundingBox();
+  if (!last || !box) throw new Error('not drawn');
+  const y = last.y + last.height + 40;
+  expect(y).toBeGreaterThan(box.y + box.height);
+  await page.mouse.move(last.x + last.width / 2, y, { steps: 8 });
+  await expect(page.locator('.edit-steps > li.step-new-slot')).toHaveCount(1);
+  await page.mouse.up();
+  await expect(announced(page, /^EX .+ 블록을 새 카드에 담아 5번째에 추가했습니다.$/)).toHaveCount(
+    1,
+  );
+  await expect(page.locator('.edit-steps > li')).toHaveCount(5);
   await expect(page.locator('.edit-steps > li').last()).toContainText('학생10001');
 });
 
@@ -344,6 +386,33 @@ test('the open card moves with 카드 위로 and 카드 아래로', async ({ pag
   await page.getByRole('button', { name: '실행 취소' }).click();
   await expectShown(page, ['s2:d', 's3:', 's1:a,b,c', 's4:']);
   await expect.poll(() => drafts.at(-1)).toEqual(['s2:d', 's3:', 's1:a,b,c', 's4:']);
+});
+
+// Main's call on T5: an open divider moves with 구분선 위로 and 구분선 아래로, two dividers included.
+test('the open divider moves with 구분선 위로 and 구분선 아래로', async ({ page, context }) => {
+  await open(page, context);
+  await page.locator('.divider-toggle', { hasText: '2페이즈' }).click();
+  const up = page.getByRole('button', { name: '구분선 위로', exact: true });
+  await expect(page.getByRole('button', { name: '구분선 아래로', exact: true })).toHaveAttribute(
+    'title',
+    '구분선 아래로',
+  );
+
+  await up.click();
+  await expectShown(page, ['s1:a,b,c', 's3:', 's2:d', 's4:']);
+  await expect(announced(page, '2페이즈 구분선을 2번째에 놓았습니다.')).toHaveCount(1);
+  await expect(up).toBeFocused();
+  await page.getByRole('button', { name: '실행 취소' }).click();
+  await expectShown(page, UNCHANGED);
+
+  // A new divider right after the open one, then swapped with it.
+  await page.locator('.divider-toggle', { hasText: '2페이즈' }).click();
+  await page.getByRole('button', { name: '+ 구분선 추가' }).click();
+  const labels = page.locator('.edit-steps .step-divider-label');
+  await expect(labels).toHaveText(['2페이즈', '구분선']);
+  await up.click();
+  await expect(labels).toHaveText(['구분선', '2페이즈']);
+  await expect(up).toBeFocused();
 });
 
 // Test 12: Esc leaves the document as it was, and nothing of the drag is sent.

@@ -519,11 +519,16 @@ export function usePaletteDrop(options: {
         setCarrying(true);
         latest.current.onStart();
       },
+      // Only the steps that saw the drag start take its moves and its end (a party switched
+      // mid-drag never held the autosave).
       move: (at) => {
+        if (!started.current) return;
         point.current = at;
         move.current();
       },
-      end: (item) => end.current(item),
+      end: (item) => {
+        if (started.current) end.current(item);
+      },
     };
     drops.set(party, target);
     return () => {
