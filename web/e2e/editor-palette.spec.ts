@@ -51,7 +51,9 @@ test('puts a boss gimmick from the palette into a card, by mouse and by keyboard
   const written = palette.getByRole('textbox', { name: '직접 입력 블록 내용' });
   await expect(chips).toHaveAttribute('aria-disabled', 'true');
   await expect(written).toHaveAttribute('aria-disabled', 'true');
-  await expect(written).toHaveAccessibleDescription('카드를 고르면 블록을 추가할 수 있습니다.');
+  await expect(written).toHaveAccessibleDescription(
+    '카드를 고르면 눌러서 추가할 수 있습니다. 끌어서 카드 안이나 카드 사이에 놓을 수도 있습니다.',
+  );
 
   await page.getByRole('button', { name: '+ 카드 추가' }).click();
   await expect(chips).not.toHaveAttribute('aria-disabled');

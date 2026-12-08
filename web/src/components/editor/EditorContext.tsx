@@ -4,6 +4,7 @@ import type { FieldError } from '../../tactic/editor/fieldErrors';
 import type { EditPlace } from '../../tactic/editor/history';
 import type { EditorField } from '../../tactic/editor/reasons';
 import type { TacticNames } from '../../tactic/names';
+import type { PaletteDropTarget } from './stepsDrag';
 
 /** What the editor's parts share (plan step 8, section 4.3): the content and the ways to change it. */
 export type EditorApi = {
@@ -23,8 +24,16 @@ export type EditorApi = {
   ) => void;
   /** A card or a block is picked up: no draft is sent until [finishDrag] (step 9, 4.3). */
   startDrag: () => void;
-  /** The drag is over; [change] is its one move, or null when nothing moves. */
-  finishDrag: (change: ((content: TacticContent) => TacticContent) | null) => void;
+  /**
+   * The drag is over; [change] is its one move, or null when nothing moves. [entry] names it in
+   * the history, as [edit]'s does.
+   */
+  finishDrag: (
+    change: ((content: TacticContent) => TacticContent) | null,
+    entry?: { label?: string },
+  ) => void;
+  /** Each party's steps, by index, as the place a palette chip is dropped on (stepsDrag.tsx). */
+  paletteDrops: Map<number, PaletteDropTarget>;
   names: TacticNames;
   /** Every student, by name: the pickers' list. */
   students: readonly Student[];
@@ -37,7 +46,7 @@ export type EditorApi = {
   bossGimmicksState: 'loading' | 'ready' | 'failed';
   /** The errors at the fields: the live rules and the last save's refusal. */
   errors: readonly FieldError[];
-  /** One line for the screen reader, "2번 카드를 위로 옮겼습니다" (plan 6). */
+  /** One line for the screen reader, "카드를 추가했습니다" (plan 6). */
   announce: (text: string) => void;
   /**
    * Writes one line in the steps header's status line (direction.md 29.8). It is not a live

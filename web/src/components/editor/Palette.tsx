@@ -1,7 +1,7 @@
 import { type FormEvent, useId, useRef, useState } from 'react';
 import type { CardStep, Gimmick, Member, StudentExTag } from '../../api';
 import { COPIER_STUDENT_ID, hasCopier } from '../../tactic/copy';
-import { addBlock, type NewBlock, SLOTS } from '../../tactic/editor/edit';
+import { addBlock, SLOTS } from '../../tactic/editor/edit';
 import { partyName } from '../../tactic/format';
 import { TACTIC_LIMITS, textLength } from '../../tactic/limits';
 import { ExTagBadge } from '../ExTagBadge';
@@ -11,6 +11,7 @@ import { StudentFace, useFace } from '../StudentFace';
 import { StudentName } from '../StudentName';
 import { focusPressed, useEditor } from './EditorContext';
 import { cardWords } from './StepsEditor';
+import { type PaletteItem, usePaletteChip } from './stepsDrag';
 
 /** A skill chip's kind, and the words it is announced with: "EX", "기본 스킬", "사본". */
 type SkillKind = 'ex' | 'basic' | 'copy';
@@ -18,8 +19,9 @@ const SKILL_WORDS: Record<SkillKind, string> = { ex: 'EX', basic: '기본 스킬
 
 /**
  * "블록 넣기" (plan step 8, 4.12 detail 2; direction.md 5.8 "팔레트"): the left panel whose chips
- * put a block at the end of the chosen card. Its groups: the party's EX skills, its basic skills,
- * its copies (only when the party has the copier, direction.md 5.8 "사본 묶음"), the boss's
+ * put a block at the end of the chosen card when pressed, and where they are dropped when dragged:
+ * into a card, or between steps as a new card (T13). Its groups: the party's EX skills, its basic
+ * skills, its copies (only when the party has the copier, direction.md 5.8 "사본 묶음"), the boss's
  * gimmicks, the common blocks (gimmicks of no boss) and a written-in one; of the gimmicks only
  * those that are on. Under a member's EX chip come the student's EX step tags, one chip each in
  * the order the admin set (direction.md 5.8 "EX 단계 태그 버튼"); the server lists only the tags
@@ -53,7 +55,7 @@ export function Palette({ party, card }: { party: number; card: CardStep | null 
   const customTooLong = textLength(custom) > TACTIC_LIMITS.LABEL;
   const offProps = off ? { 'aria-disabled': true, 'aria-describedby': whyId } : {};
 
-  function put(block: NewBlock, words: string) {
+  function put({ block, words }: PaletteItem) {
     if (card === null || full) return;
     edit((now) => addBlock(now, party, card.id, block));
     announce(`${words} 블록을 추가했습니다.`);
@@ -63,7 +65,7 @@ export function Palette({ party, card }: { party: number; card: CardStep | null 
     event.preventDefault();
     const label = custom.trim();
     if (off || label === '' || customTooLong) return;
-    put({ type: 'custom', label }, label);
+    put({ block: { type: 'custom', label }, words: label });
     setCustom('');
   }
 
@@ -85,12 +87,11 @@ export function Palette({ party, card }: { party: number; card: CardStep | null 
               type={type}
               shortcut={type === 'ex' ? SLOTS.indexOf(member.slot) + 1 : undefined}
               offProps={offProps}
-              onPut={() =>
-                put(
-                  { type, studentId: member.studentId },
-                  `${SKILL_WORDS[type]} ${names.student(member.studentId).label}`,
-                )
-              }
+              item={{
+                block: { type, studentId: member.studentId },
+                words: `${SKILL_WORDS[type]} ${names.student(member.studentId).label}`,
+              }}
+              onPut={put}
             />
           );
           const tags = type === 'ex' ? exTagsOf(member.studentId) : [];
@@ -104,12 +105,11 @@ export function Palette({ party, card }: { party: number; card: CardStep | null 
                   member={member}
                   tag={tag}
                   offProps={offProps}
-                  onPut={() =>
-                    put(
-                      { type: 'ex', studentId: member.studentId, exTagId: tag.id },
-                      `EX ${tag.name} ${names.student(member.studentId).label}`,
-                    )
-                  }
+                  item={{
+                    block: { type: 'ex', studentId: member.studentId, exTagId: tag.id },
+                    words: `EX ${tag.name} ${names.student(member.studentId).label}`,
+                  }}
+                  onPut={put}
                 />
               ))}
             </div>
@@ -136,7 +136,8 @@ export function Palette({ party, card }: { party: number; card: CardStep | null 
       key={gimmick.id}
       gimmick={gimmick}
       offProps={offProps}
-      onPut={() => put({ type: 'gimmick', gimmickId: gimmick.id }, gimmick.name)}
+      item={{ block: { type: 'gimmick', gimmickId: gimmick.id }, words: gimmick.name }}
+      onPut={put}
     />
   );
 
@@ -176,9 +177,9 @@ export function Palette({ party, card }: { party: number; card: CardStep | null 
       <div className="palette-content" inert={locked || undefined}>
         <p id={whyId} className="palette-target">
           {card === null ? (
-            '카드를 고르면 블록을 추가할 수 있습니다.'
+            '카드를 고르면 눌러서 추가할 수 있습니다. 끌어서 카드 안이나 카드 사이에 놓을 수도 있습니다.'
           ) : full ? (
-            `한 카드의 블록은 ${TACTIC_LIMITS.BLOCKS_PER_CARD}개까지입니다.`
+            `한 카드의 블록은 ${TACTIC_LIMITS.BLOCKS_PER_CARD}개까지입니다. 다른 카드나 카드 사이로는 끌어서 놓을 수 있습니다.`
           ) : (
             <>
               추가할 곳:{' '}
@@ -274,14 +275,23 @@ function PaletteGroup({
 function GimmickButton({
   gimmick,
   offProps,
+  item,
   onPut,
 }: {
   gimmick: Gimmick;
   offProps: Record<string, unknown>;
-  onPut: () => void;
+  item: PaletteItem;
+  onPut: (item: PaletteItem) => void;
 }) {
+  const chip = usePaletteChip(item, () => onPut(item));
   return (
-    <button type="button" className="pal pal-gimmick" {...offProps} onClick={onPut}>
+    <button
+      ref={chip.ref}
+      type="button"
+      className="pal pal-gimmick"
+      {...offProps}
+      onClick={chip.click}
+    >
       {gimmick.arrowBefore && (
         <span className="pal-arrow" aria-hidden="true">
           →
@@ -311,6 +321,7 @@ function StudentChipButton({
   type,
   shortcut,
   offProps,
+  item,
   onPut,
 }: {
   member: Member;
@@ -318,20 +329,23 @@ function StudentChipButton({
   /** The digit key that puts this chip's block in: the member's slot, 1–6 (direction.md 29.8). */
   shortcut?: number;
   offProps: Record<string, unknown>;
-  onPut: () => void;
+  item: PaletteItem;
+  onPut: (item: PaletteItem) => void;
 }) {
   const { names } = useEditor();
+  const chip = usePaletteChip(item, () => onPut(item));
   const student = names.student(member.studentId);
   const face = useFace(student.imageUrl);
   // A copy's mark is the copier's face (direction.md 29.5), 18px here.
   const copier = type === 'copy' ? names.student(COPIER_STUDENT_ID).imageUrl : null;
   return (
     <button
+      ref={chip.ref}
       type="button"
       className={`pal pal-skill pal-${type}`}
       aria-keyshortcuts={shortcut === undefined ? undefined : String(shortcut)}
       {...offProps}
-      onClick={onPut}
+      onClick={chip.click}
     >
       {face.src !== null && (
         <span className="pal-tile">
@@ -369,18 +383,27 @@ function ExTagButton({
   member,
   tag,
   offProps,
+  item,
   onPut,
 }: {
   member: Member;
   tag: StudentExTag;
   offProps: Record<string, unknown>;
-  onPut: () => void;
+  item: PaletteItem;
+  onPut: (item: PaletteItem) => void;
 }) {
   const { names } = useEditor();
+  const chip = usePaletteChip(item, () => onPut(item));
   const student = names.student(member.studentId);
   const face = useFace(student.imageUrl);
   return (
-    <button type="button" className="pal pal-skill pal-ex-tag" {...offProps} onClick={onPut}>
+    <button
+      ref={chip.ref}
+      type="button"
+      className="pal pal-skill pal-ex-tag"
+      {...offProps}
+      onClick={chip.click}
+    >
       {face.src !== null && (
         <span className="pal-tile">
           <StudentFace face={face} size={32} className="pal-face" formNo={student.formNo} />

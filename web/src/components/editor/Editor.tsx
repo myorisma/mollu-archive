@@ -85,6 +85,7 @@ import { PartySetup, startHpFocus } from './PartySetup';
 import { revealStep } from './revealStep';
 import { SaveState } from './SaveState';
 import { cardWords, StepsEditor, stepFocus } from './StepsEditor';
+import { PaletteDrag, type PaletteDropTarget } from './stepsDrag';
 import { usePreviewSender } from './usePreviewSender';
 
 /** What the editor needs from the server before it opens (plan step 8, sections 4.8 and 4.9). */
@@ -535,17 +536,18 @@ export function Editor({
     autosave.setDragging(true);
   }, [autosave]);
   const finishDrag = useCallback(
-    (change: ((content: TacticContent) => TacticContent) | null) => {
+    (change: ((content: TacticContent) => TacticContent) | null, entry?: { label?: string }) => {
       dragging.current = false;
       if (change && !lockedRef.current) {
         const next = change(latestEdited.current);
-        edit(() => next);
+        edit(() => next, entry);
         autosave.changed(next);
       }
       autosave.setDragging(false);
     },
     [autosave, edit],
   );
+  const [paletteDrops] = useState(() => new Map<number, PaletteDropTarget>());
   // The same words again are a new announcement: the region is emptied and they come back on the
   // next frame, as a screen reader may skip a string it has just said (VoiceOver does).
   const said = useRef('');
@@ -601,6 +603,7 @@ export function Editor({
     edit,
     startDrag,
     finishDrag,
+    paletteDrops,
     names,
     students,
     commonGimmicks: data.commonGimmicks,
@@ -1167,7 +1170,10 @@ export function Editor({
             onSeasonCleared={setSeasonCleared}
           />
           <div className="editor-grid">
-            <Palette party={shownParty} card={chosenCard?.kind === 'card' ? chosenCard : null} />
+            {/* Its chips are dragged to the shown party's steps as well as pressed (T13). */}
+            <PaletteDrag target={() => paletteDrops.get(shownParty)}>
+              <Palette party={shownParty} card={chosenCard?.kind === 'card' ? chosenCard : null} />
+            </PaletteDrag>
             <section className="party-area" aria-labelledby="editor-parties">
               <h2 id="editor-parties" className="visually-hidden">
                 파티
