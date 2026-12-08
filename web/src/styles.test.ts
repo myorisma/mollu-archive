@@ -827,9 +827,7 @@ describe('text centring without nudges (direction.md 3.5)', () => {
     expect(onlyRule('.pc-notice', ['@media (width < 48rem)']).get('line-height')).toBe(
       'round(1.7em, 1px)',
     );
-    expect(onlyRule('.read-band .ig-boss-name').get('line-height')).toBe(
-      'round(up, 1.15em, 1px)',
-    );
+    expect(onlyRule('.read-band .ig-boss-name').get('line-height')).toBe('round(up, 1.15em, 1px)');
     expect(
       onlyRule('.read-band .ig-boss-name', ['@media (width < 40rem)']).get('line-height'),
     ).toBe('1.15');
