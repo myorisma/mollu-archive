@@ -8,7 +8,7 @@ import { PlayerHand } from '../PlayerHand';
 import { StudentFace, useFace } from '../StudentFace';
 import { StudentName } from '../StudentName';
 import { focusPressed, useEditor } from './EditorContext';
-import { cardWords } from './StepsEditor';
+import { cardWords, Dots } from './StepsEditor';
 import { type PaletteItem, usePaletteChip } from './stepsDrag';
 
 /** A skill chip's kind, and the words it is announced with: "EX", "기본 스킬", "사본". */
@@ -26,8 +26,8 @@ const KIND_TAG: Record<SkillKind, string> = { ex: 'EX', basic: '기본', copy: '
  * those that are on. Under a member's EX chip come the student's EX step tags, one chip each in
  * the order the admin set (direction.md 5.8 "EX 단계 태그 버튼"); the server lists only the tags
  * that are on. With no chosen card every chip and the written-in field are
- * off, and the sentence that says why is joined to each; the faces keep their colors
- * (direction.md 5.8, 8 question 8).
+ * off, and the sentence that says why is joined to each; they keep their on look (direction.md
+ * 5.8 "Palette pieces").
  */
 export function Palette({ party, card }: { party: number; card: CardStep | null }) {
   const {
@@ -165,7 +165,7 @@ export function Palette({ party, card }: { party: number; card: CardStep | null 
 
   return (
     <aside
-      className={off ? 'palette is-off' : 'palette'}
+      className="palette"
       aria-labelledby={headingId}
       // Locked, nothing inside takes the focus: the keyboard's way to scroll it (14 item 79).
       tabIndex={locked ? 0 : undefined}
@@ -268,9 +268,8 @@ function PaletteGroup({
 }
 
 /**
- * A gimmick's chip, the block it puts in small (direction.md 5.8): the arrow of one that has it,
- * then the hand on one the player does by hand, then the name. A screen reader hears what it hears
- * on the block: "플레이어 조작, {name}", and no arrow.
+ * A gimmick's chip (direction.md 5.8 "Palette pieces"): the grip, the hand on one the player does
+ * by hand, then the name. A screen reader hears what it hears on the block: "플레이어 조작, {name}".
  */
 function GimmickButton({
   gimmick,
@@ -285,18 +284,8 @@ function GimmickButton({
 }) {
   const chip = usePaletteChip(item, () => onPut(item));
   return (
-    <button
-      ref={chip.ref}
-      type="button"
-      className="pal pal-gimmick"
-      {...offProps}
-      onClick={chip.click}
-    >
-      {gimmick.arrowBefore && (
-        <span className="pal-arrow" aria-hidden="true">
-          →
-        </span>
-      )}
+    <button ref={chip.ref} type="button" className="pal" {...offProps} onClick={chip.click}>
+      <Dots />
       <span>
         {gimmick.playerAction && (
           <>
@@ -332,8 +321,8 @@ function RowEnd({ kind, shortcut }: { kind: SkillKind; shortcut?: number }) {
 }
 
 /**
- * A skill's chip (direction.md 5.8 "Palette buttons", "Palette rows"): one frame for every kind,
- * the student's 32px face with no tab, the name on one line, then the row's end (RowEnd). Its
+ * A skill's chip (direction.md 5.8 "Palette rows", "Palette pieces"): the grip, the student's
+ * 32px face with no tab, the name on one line, then the row's end (RowEnd). Its
  * name is the student's, under the group's label ("EX 스킬").
  */
 function StudentChipButton({
@@ -365,18 +354,11 @@ function StudentChipButton({
       {...offProps}
       onClick={chip.click}
     >
+      <Dots />
       {face.src !== null && (
         <StudentFace face={face} size={32} className="pal-face" formNo={student.formNo} />
       )}
       <StudentName name={student.name} role={student.role} formNo={student.formNo} />
-      {member.assist && (
-        <>
-          <span className="visually-hidden">, 조력자</span>
-          <span className="assist-mark" aria-hidden="true">
-            조력
-          </span>
-        </>
-      )}
       <RowEnd kind={type} shortcut={shortcut} />
     </button>
   );
@@ -414,6 +396,7 @@ function ExTagButton({
       {...offProps}
       onClick={chip.click}
     >
+      <Dots />
       {face.src !== null && (
         <StudentFace face={face} size={32} className="pal-face" formNo={student.formNo} />
       )}
@@ -421,14 +404,6 @@ function ExTagButton({
         <StudentName name={student.name} role={student.role} formNo={student.formNo} />{' '}
         <span className="pal-ex-tag-name">{tag.name}</span>
       </span>
-      {member.assist && (
-        <>
-          <span className="visually-hidden">, 조력자</span>
-          <span className="assist-mark" aria-hidden="true">
-            조력
-          </span>
-        </>
-      )}
       <RowEnd kind="ex" />
     </button>
   );

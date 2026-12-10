@@ -57,7 +57,7 @@ test('puts a boss gimmick from the palette into a card, by mouse and by keyboard
 
   await page.getByRole('button', { name: '+ 카드 추가' }).click();
   await expect(chips).not.toHaveAttribute('aria-disabled');
-  const blocks = page.locator('.party-panel:not([hidden]) .block-gimmick.has-arrow');
+  const blocks = page.locator('.party-panel:not([hidden]) .block-gimmick');
   await chips.click();
   await expect(blocks).toHaveCount(1);
   await chips.focus();

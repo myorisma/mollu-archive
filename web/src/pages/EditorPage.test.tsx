@@ -253,6 +253,9 @@ describe('EditorPage', () => {
     expect(basic.map(end)).toEqual(basic.map(() => [['kind-tag is-basic', '기본', 'true']]));
     const name = (chip: HTMLElement) => chip.querySelector('.student-name')?.textContent;
     expect(basic.map(name)).toEqual(ex.map(name));
+    // direction.md 5.8 "Palette pieces": no 조력자 mark in the palette, seen or heard (the example
+    // has an assist).
+    expect(palette.textContent).not.toContain('조력');
   });
 
   // direction.md 5.8 "EX 단계 태그 버튼": only for a student of the party.
@@ -421,6 +424,17 @@ describe('EditorPage', () => {
     expect(screen.getByText('시험 공용 블록 (사용 안 함)')).toBeTruthy();
     const palette = screen.getByRole('complementary', { name: '블록 추가' });
     expect(within(palette).queryByText(/시험 공용 블록/)).toBeNull();
+  });
+
+  it('says the band keeps its value while the cost field is empty', async () => {
+    serveExample();
+    await openEditor();
+
+    fireEvent.click(screen.getByRole('button', { name: '코스트 6.5' }));
+    fireEvent.change(screen.getByLabelText('코스트 값'), { target: { value: '' } });
+    expect(document.querySelector('.timing-hint')?.textContent).toContain(
+      '비워 두면 밴드의 값(6.5)은 그대로입니다.',
+    );
   });
 
   it('changes the timing only when the value reads', async () => {
@@ -1111,26 +1125,27 @@ describe('EditorPage palette: the boss gimmicks', () => {
     // The server's order; the switched-off 32 is not offered.
     const chips = within(group('보스 기믹')).getAllByRole('button');
     expect(chips.map((chip) => chip.textContent)).toEqual([
-      '→플레이어 조작, 시험 장치',
+      '플레이어 조작, 시험 장치',
       '시험 바람',
     ]);
     expect(note()).toBeNull();
   });
 
-  it('draws "→ hand name" in both groups, reads it as the block does, and puts it', async () => {
+  it('draws "grip hand name" in both groups, reads it as the block does, and puts it', async () => {
     editServer({ [BOSS_URL]: listOf(OF_THE_BOSS) }, editResponse(EXAMPLE), [
       gimmick(7, '시험 조작 공용', { playerAction: true }),
     ]);
     await openEditor();
 
     const device = within(palette()).getByRole('button', { name: /^플레이어 조작, ?시험 장치$/ });
+    // The leading arrow is off (direction.md 32.9): the grip's dots, then the hand.
     const drawn = [...device.querySelectorAll('[aria-hidden="true"]')].map((each) => [
-      each.className,
-      each.textContent,
+      each.tagName,
+      each.getAttribute('class'),
     ]);
     expect(drawn).toEqual([
-      ['pal-arrow', '→'],
-      ['player-hand', ''],
+      ['svg', null],
+      ['SPAN', 'player-hand'],
     ]);
     expect(
       within(group('공용 블록')).getByRole('button', { name: /^플레이어 조작, ?시험 조작 공용$/ }),
@@ -1148,7 +1163,7 @@ describe('EditorPage palette: the boss gimmicks', () => {
     fireEvent.click(device);
     const blocks = card.querySelectorAll('.block');
     expect(blocks.length).toBe(before + 1);
-    expect(blocks[before].className).toContain('block-gimmick has-arrow');
+    expect(blocks[before].className).not.toContain('has-arrow');
     expect(blocks[before].textContent).toContain('시험 장치');
   });
 
@@ -2008,6 +2023,16 @@ describe('EditorPage: the growth table', () => {
     expect(screen.queryByText('저장하지 않은 편집 내용이 있습니다')).toBeNull();
   });
 
+  it('shows the document again after an undo, over a text that is no number', async () => {
+    serveExample();
+    await openEditor();
+    enter(`${ME} EX 스킬 1~5`, '3');
+    enter(`${ME} EX 스킬 1~5`, '3a');
+    const box = document.querySelector('.party-panel:not([hidden]) .steps-box') as HTMLElement;
+    fireEvent.click(within(box).getByRole('button', { name: '실행 취소' }));
+    expect(cell(`${ME} EX 스킬 1~5`).value).toBe('5');
+  });
+
   it('picks the star and the weapon in one cell, and sends what is typed', async () => {
     const { sent } = serveExample();
     await openEditor();
@@ -2254,6 +2279,25 @@ describe('EditorPage: the growth table', () => {
     expect(foldOf('나').textContent).toBe('접기');
     tab('다');
     expect(foldOf('다').textContent).toBe('펼치기');
+  });
+
+  it('marks 시작 체력 required only for a party with a student (Q17)', async () => {
+    const two = structuredClone(EXAMPLE);
+    two.parties = [
+      { ...structuredClone(two.parties[0]), name: '가' },
+      { ...structuredClone(two.parties[0]), name: '나', members: [], startSkills: [] },
+    ];
+    delete two.parties[1].startHp;
+    serveExample({}, two);
+    await openEditor();
+    const required = () =>
+      ['줄', '만'].map((name) =>
+        screen.getByRole('textbox', { name }).getAttribute('aria-required'),
+      );
+
+    expect(required()).toEqual(['true', 'true']);
+    fireEvent.click(screen.getByRole('tab', { name: '나' }));
+    expect(required()).toEqual([null, null]);
   });
 
   it('puts 시작 체력 below the table, as 줄 and 만', async () => {

@@ -518,18 +518,12 @@ describe("step 8's additions", () => {
     ]);
   });
 
-  it('draws the arrow before the blocks whose gimmick has one, unread', () => {
+  it('draws no arrow before a block, even where its gimmick has one (direction.md 32.9)', () => {
     const { container } = render(<View document={DOCUMENT} names={names} />);
 
     const blocks = [...container.querySelectorAll('.block-list > li')];
-    expect(blocks.map((block) => block.classList.contains('has-arrow'))).toEqual([
-      true,
-      false,
-      false,
-      true,
-      false,
-    ]);
-    // Drawn by CSS: nothing of it is in the text a screen reader reads.
+    expect(blocks).toHaveLength(5);
+    expect(blocks.some((block) => block.classList.contains('has-arrow'))).toBe(false);
     expect(blocks[0].textContent).toBe('플레이어 조작, 퍼즈컨');
     expect(blocks[0].querySelectorAll('[aria-hidden="true"]')).toHaveLength(1);
   });
