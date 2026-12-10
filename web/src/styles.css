@@ -468,7 +468,7 @@ input {
  * (Chromium before 125) drops the line, and the text stays where it was. No plain em fallback: it
  * would be a duplicate declaration for that short gap.
  * Not on a digit or Latin word that shares a baseline with Hangul (a count with "개", the
- * card's party count and difficulty), text mixed with Hangul, inputs or the EX tag badges.
+ * card's party count and difficulty), text mixed with Hangul, inputs or the label tabs.
  */
 .num {
   position: relative;
@@ -2165,9 +2165,8 @@ input {
 }
 
 /* The blocks in their order: 10px between lines, 20px between blocks with a triangle in the gap.
-   A row's blocks are centred on one line, so a 68px framed plate and a bare 44px face share it,
-   and an unframed face's hanging badge clears the line below (direction.md 4.2 "Frame spacing",
-   29.5). */
+   A row's blocks are centred on one line, so a 68px framed plate and a bare 44px face share it
+   (direction.md 4.2 "Frame spacing", 29.5). */
 .block-list {
   display: flex;
   flex-wrap: wrap;
@@ -2231,10 +2230,8 @@ input {
 /*
  * A skill block with a target is one plate (direction.md 29.5; 4.2 "Frame spacing", F1b): a 2px
  * --line-strong frame, 10px round, on paper, 10px 8px 10px 6px inside, 68px high. The face is in the
- * frame's middle, 10px above and below (T3); the corner badges that hang below it (리오 4px, the
- * reload mark 2px, an EX step tag 6px here) are left out of that and keep 4px or more from the
- * frame. Every plate
- * has it, badge or not, so plates in a row are one height. The editor's outline round a chosen
+ * frame's middle, 10px above and below (T3); its label tab sits inside the face (4.2 "Label
+ * tabs"). Every plate has it, so plates in a row are one height. The editor's outline round a chosen
  * plate is 3px off, so 13px round.
  *
  * In the card being edited a skill block without a target keeps the same plate in --line, round
@@ -2532,8 +2529,11 @@ input {
   }
 
   /* A label tab keeps its edge on the system's canvas, over the face; its number cell and a
-     filled ON stay turned over. A palette row's kind tag keeps an edge round its word. */
-  .label-tab {
+     filled ON stay turned over; a basic skill's and a copy's lose their fill too. A palette row's
+     kind tag keeps an edge round its word. */
+  .label-tab,
+  .label-tab.is-basic,
+  .label-tab.is-copy {
     forced-color-adjust: none;
     border-color: CanvasText;
     background: Canvas;
