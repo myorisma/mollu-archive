@@ -2216,31 +2216,6 @@ input {
 }
 
 /*
- * The arrow before a block that has one (spec 6.2; direction.md 5.8 "블록 앞 화살표"): a 12×10px
- * arrow of 2px lines in the block's own --line-strong, in the triangle's place, within the 16px
- * before the block's edge and at the middle of its 44px height. A card's first block has no
- * triangle's place before it, so it moves 20px in to make one. A mask, so no font has to have it;
- * decoration that is not read.
- */
-.block-list > li.has-arrow::before {
-  content: "";
-  position: absolute;
-  top: calc(50% - 5px);
-  left: calc(-16px - var(--block-edge));
-  width: 12px;
-  height: 10px;
-  background-color: var(--line-strong);
-  mask-image: url("./assets/arrow-before.svg");
-  mask-position: center;
-  mask-repeat: no-repeat;
-  mask-size: contain;
-}
-
-.block-list > li.has-arrow:first-child {
-  margin-inline-start: 1.25rem;
-}
-
-/*
  * A block (direction.md 4.2, 29.5): its shape says its kind, 14px Bold. A skill block is the
  * student's 44px face tile with no name under it; one with a target is one framed plate [face ›
  * target] (.is-framed), one without is the bare face. A gimmick and a written-in one are boxes of
@@ -2565,7 +2540,6 @@ input {
 
   .target-chevron,
   .block-list > li + li::before,
-  .block-list > li.has-arrow::before,
   .player-hand {
     forced-color-adjust: none;
     background-color: CanvasText;
@@ -6256,35 +6230,45 @@ details[open] > .fold-summary::after {
   gap: 6px;
 }
 
+/*
+ * A palette piece (direction.md 5.8 "Palette pieces"): a small block, one per row, in one frame for
+ * every kind (2px solid --line-strong on paper, 8px), the grip's six dots at its left end. Solid,
+ * as a thing to pick up; off it looks the same, as it still drags (T13), and the hint says why a
+ * press does nothing.
+ */
 .pal {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   box-sizing: border-box;
+  width: 100%;
   min-height: 2.75rem;
-  padding: 0 0.625rem 0 4px;
-  border-radius: var(--radius-s);
+  /* Less padding than the old 1px row's (4px | 10px) and a 4px gap after the grip: the frame and
+     the grip take as little of the name's width as they can. */
+  padding: 0 6px 0 0;
+  border: 2px solid var(--line-strong);
+  border-radius: var(--radius-m);
   background: var(--paper);
   color: var(--ink);
   font-size: var(--size-xs);
   font-weight: 700;
   line-height: 1.2;
   text-align: start;
-  cursor: pointer;
+  cursor: grab;
   /* A finger held on a chip starts a drag, not a selection or a menu (T13). */
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
 }
 
-/*
- * A skill's chip (direction.md 5.8 "Palette buttons", "Palette rows"): one frame for every kind,
- * 1px --line-strong on paper, a row of its own: the 32px face with no tab, the name, and at the
- * right end an EX row's keycap and the kind tag (.pal-end).
- */
-.pal-skill {
-  width: 100%;
-  border: 1px solid var(--line-strong);
+.pal:hover {
+  background: color-mix(in srgb, var(--paper) 85%, var(--sky));
+}
+
+.pal > svg:first-child {
+  flex: none;
+  margin-inline-end: -2px;
+  color: var(--ink-muted);
 }
 
 .pal-end {
@@ -6352,11 +6336,11 @@ details[open] > .fold-summary::after {
 .pal-ex-tag::before {
   content: "";
   position: absolute;
-  top: -7px;
-  left: -15px;
+  top: -8px;
+  left: -16px;
   box-sizing: border-box;
   width: 10px;
-  height: calc(50% + 7px);
+  height: calc(50% + 8px);
   border-bottom: 1.5px solid var(--line-strong);
   border-left: 1.5px solid var(--line-strong);
   pointer-events: none;
@@ -6364,30 +6348,6 @@ details[open] > .fold-summary::after {
 
 .pal-ex-tag-words {
   min-width: 0;
-}
-
-.pal-gimmick {
-  padding: 0 0.625rem;
-  border: 2px dotted var(--line-strong);
-}
-
-.pal-arrow {
-  color: var(--line-strong);
-}
-
-/* Off for a press only: a chip still drags to a card or between steps (T13). */
-.palette.is-off .pal,
-.pal[aria-disabled="true"] {
-  border: 1.5px dashed var(--line-off);
-  background: none;
-  color: var(--ink-muted);
-  cursor: grab;
-}
-
-/* Off, the faces keep their colors (direction.md 5.8, 8 question 8) and the hand turns muted. */
-.palette.is-off .player-hand,
-.pal[aria-disabled="true"] .player-hand {
-  background-color: var(--ink-muted);
 }
 
 /* The boss group with no chip to show: a sentence, no dotted box, which would read as a chip. Its
@@ -6430,22 +6390,10 @@ details[open] > .fold-summary::after {
   min-width: 0;
   min-height: 2.75rem;
   padding: 0 0.5rem;
-  border: 1.5px dashed var(--line-strong);
+  border: 1.5px solid var(--line-strong);
   border-radius: var(--radius-s);
   background: var(--paper);
   color: var(--text);
-  font-size: var(--size-xs);
-}
-
-.palette-custom-input[aria-disabled="true"] {
-  border-color: var(--line-off);
-  background: none;
-  color: var(--ink-muted);
-  cursor: not-allowed;
-}
-
-.assist-mark {
-  color: var(--ink-muted);
   font-size: var(--size-xs);
 }
 
@@ -7102,7 +7050,7 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 /* The block after a first one that has left has nothing before it to point from. */
-.block-list > li.block[data-away]:first-child + li:not(.has-arrow)::before {
+.block-list > li.block[data-away]:first-child + li::before {
   content: none;
 }
 
@@ -7114,14 +7062,6 @@ li[data-dnd-dragging] > .drag-handle {
 
 .drag-copy > li {
   box-shadow: var(--shadow-float);
-}
-
-.drag-copy > li.has-arrow:first-child {
-  margin-inline-start: 0;
-}
-
-.drag-copy > li.has-arrow::before {
-  content: none;
 }
 
 :root[data-theme="dark"] .drag-copy > li {
