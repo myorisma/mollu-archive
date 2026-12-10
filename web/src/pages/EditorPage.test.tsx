@@ -1894,6 +1894,16 @@ describe('EditorPage: the growth table', () => {
     expect(screen.queryByText('저장하지 않은 편집 내용이 있습니다')).toBeNull();
   });
 
+  it('shows the document again after an undo, over a text that is no number', async () => {
+    serveExample();
+    await openEditor();
+    enter(`${ME} EX 스킬 1~5`, '3');
+    enter(`${ME} EX 스킬 1~5`, '3a');
+    const box = document.querySelector('.party-panel:not([hidden]) .steps-box') as HTMLElement;
+    fireEvent.click(within(box).getByRole('button', { name: '실행 취소' }));
+    expect(cell(`${ME} EX 스킬 1~5`).value).toBe('5');
+  });
+
   it('picks the star and the weapon in one cell, and sends what is typed', async () => {
     const { sent } = serveExample();
     await openEditor();
