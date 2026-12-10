@@ -297,6 +297,16 @@ describe('the default theme', () => {
     ]);
   });
 
+  it('hides the mode button where the browser cannot draw dark, after its own rule', () => {
+    const fallback = '@supports not (color: light-dark(#fff, #000))';
+    const toggles = RULES.filter((rule) => rule.selector === '.theme-toggle').map((rule) =>
+      [...rule.within, rule.declarations.get('display')].join(' '),
+    );
+    // The fallback rule must come after the one that shows it, which has the same specificity.
+    expect(toggles.indexOf(`${fallback} none`)).toBeGreaterThan(toggles.indexOf('inline-flex'));
+    expect(toggles.indexOf('inline-flex')).toBeGreaterThanOrEqual(0);
+  });
+
   it('never follows the OS setting', () => {
     // Not even in a comment, so that nobody brings back a rule for one part of the page.
     expect(SOURCE).not.toContain('prefers-color-scheme');

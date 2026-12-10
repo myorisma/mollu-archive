@@ -3092,6 +3092,14 @@ input {
   }
 }
 
+/* Browsers without light-dark() stay light (2.6), so the button would only swap the logos. After
+   the rule above, which has the same specificity. */
+@supports not (color: light-dark(#fff, #000)) {
+  .theme-toggle {
+    display: none;
+  }
+}
+
 /* "메뉴" (direction.md 31.3): a 44px box with the 16px three lines, on --mist while the drawer is
    open. In the top bar below 64rem only (.frame-bar). */
 .menu-toggle {
