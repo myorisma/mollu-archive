@@ -34,8 +34,9 @@ const SPOKEN: Record<SkillBlockData['type'], string> = {
  * An EX has no mark; a basic skill and a copy have a filled label tab, "기본" or "사본", in the
  * tile's bottom right corner (direction.md 4.2 "Label tabs"). A copy's face is the student whose
  * skill was copied (spec 6.3 "사본 블록"). The tab is aria-hidden: a screen reader hears the kind
- * from one hidden text: "EX 시로코", "기본 스킬 아코, 대상 보스", "사본 시로코*테러, 대상 보스". A card variant stored in the document
- * ([block.variant], spec 6.3) is kept but neither drawn nor read (direction.md 4.2 "스킬 이름(변형)").
+ * from one hidden text: "EX 시로코", "기본 스킬 아코, 대상 보스", "사본 시로코*테러, 대상 보스".
+ * A card variant stored in the document ([block.variant], spec 6.3) is kept but neither drawn nor
+ * read (direction.md 4.2 "스킬 이름(변형)").
  *
  * An EX that points at an EX step tag (spec 6.2) has the tag's paper tab on the same corner
  * (ExTagBadge), and the tag's full name in its hidden text and its name bubble: "EX 1충전

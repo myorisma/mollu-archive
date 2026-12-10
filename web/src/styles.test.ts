@@ -1071,3 +1071,34 @@ describe('the game button family as the primary (direction.md 5.2, 30)', () => {
     ).toBe('1px dashed graytext');
   });
 });
+
+describe('the label tabs (direction.md 4.2 "Label tabs")', () => {
+  it('draws an 18px tab in a 2px --line-strong edge, the face frame at its corner', () => {
+    const tab = onlyRule('.label-tab');
+    expect(['height', 'border', 'border-radius'].map((name) => tab.get(name))).toEqual([
+      '18px',
+      '2px solid var(--line-strong)',
+      'var(--tab-r)',
+    ]);
+    const corner = onlyRule('.face-tile > .label-tab');
+    expect(['--tab-r', 'right', 'bottom', 'border-radius'].map((name) => corner.get(name))).toEqual(
+      ['var(--radius-m)', '0', '0', '5px 0 var(--tab-r) 0'],
+    );
+  });
+
+  it('insets the number cell 1.5px from the frame, its corner R − 3.5', () => {
+    const cell = onlyRule('.label-tab-number');
+    expect([cell.get('margin'), cell.get('border-radius')]).toEqual([
+      '1.5px 1.5px 1.5px 0',
+      '2px 1px calc(var(--tab-r) - 3.5px) 2px',
+    ]);
+  });
+
+  it('takes the kind fill away in forced colors, as from the paper tabs', () => {
+    // As specific as .label-tab.is-basic and .is-copy, and later, so it wins over their fill.
+    const forced = onlyRule('.label-tab, .label-tab.is-basic, .label-tab.is-copy', [
+      '@media (forced-colors: active)',
+    ]);
+    expect([forced.get('background'), forced.get('color')]).toEqual(['canvas', 'canvastext']);
+  });
+});
