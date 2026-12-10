@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { sampleForecast } from '../src/testing/forecastFixtures';
-import { inkAbove, inkAboveOnWholePixel, inkRows } from './ink';
+import { inkAbove, inkAboveOnWholePixel, inkRows, onWholePixel } from './ink';
 import { READ_EXAMPLE_ID, readPath } from './tactics';
 
 // The places that the font's metric overrides (direction.md 3.5) would move by half a pixel or
@@ -223,5 +223,74 @@ for (const width of [1280, 390]) {
     const message = `the word sits ${off}px below the strip's middle`;
     expect(off, message).toBeGreaterThan(high);
     expect(off, message).toBeLessThan(0.6);
+  });
+}
+
+/**
+ * The read example's first card as five skill pieces of 학생10001 (the one with a face): a basic
+ * skill, a copy and three EX step tags, a number, ON and OFF (direction.md 4.2 "Label tabs").
+ */
+async function openCardOfTabs(page: Page, width: number): Promise<Locator> {
+  await page.route(`**/api/v1/tactics/${READ_EXAMPLE_ID}`, async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    const tag = (id: number, mark: string, number: number | null, modeState: string | null) => ({
+      id,
+      name: `태그${id}`,
+      mark,
+      number,
+      modeState,
+      order: id,
+    });
+    json.exTags = [
+      tag(1, 'designate', 1, null),
+      tag(2, 'mode', null, 'on'),
+      tag(3, 'mode', null, 'off'),
+    ];
+    const blocks = [
+      { type: 'basic', id: 't1', studentId: 10001 },
+      { type: 'copy', id: 't2', studentId: 10001 },
+      ...[1, 2, 3].map((exTagId) => ({
+        type: 'ex',
+        id: `t${exTagId + 2}`,
+        studentId: 10001,
+        exTagId,
+      })),
+    ];
+    json.tactic.document.parties[0].steps[0].blocks = blocks;
+    await route.fulfill({ response, json });
+  });
+  await page.setViewportSize({ width, height: 900 });
+  await page.goto(readPath(READ_EXAMPLE_ID));
+  const card = page.locator('.tactic-card').first();
+  await expect(card.locator('.label-tab')).toHaveText(['기본', '사본', '지정1', 'ON', 'OFF']);
+  await page.evaluate(() => document.fonts.ready);
+  return card;
+}
+
+for (const width of [1280, 390]) {
+  // direction.md 4.2 "Label tabs": centred by padding only (round 7 item 3, "보일 때 정렬이
+  // 되어있어야해"). Each tab is first put on a whole pixel, so the answer does not depend on the
+  // sub-pixel place the layout gave: then "< 0.75" means "<= 0.5".
+  test(`at ${width} the label tabs' words sit on their middles`, async ({ page }, testInfo) => {
+    const card = await openCardOfTabs(page, width);
+    await expectOverrides(page, testInfo.project.metadata.fontOverride !== 'off');
+    const tabs = card.locator('.label-tab');
+    for (let at = 0; at < 5; at++) {
+      const tab = tabs.nth(at);
+      await tab.scrollIntoViewIfNeeded();
+      await onWholePixel(card, tab);
+      const box = await tab.boundingBox();
+      if (!box) throw new Error('no tab');
+      // The word and, on 지정1, the digit in its cell: each part's ink against the tab's middle.
+      const parts = tab.locator('.label-tab-text, .label-tab-number');
+      for (let part = 0; part < (await parts.count()); part++) {
+        const rows = await inkRows(page, tab, parts.nth(part), textHidden);
+        if (!rows) throw new Error('the tab drew nothing');
+        const off = (rows.top + rows.bottom) / 2 - box.height / 2;
+        const text = await parts.nth(part).textContent();
+        expect(Math.abs(off), `${text} sits ${off}px below the tab's middle`).toBeLessThan(0.75);
+      }
+    }
   });
 }

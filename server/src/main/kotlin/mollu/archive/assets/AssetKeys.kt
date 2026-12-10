@@ -46,10 +46,7 @@ object AssetKeys {
         kind: StudentArtKind,
         studentId: Int,
         bytes: ByteArray,
-    ): String {
-        val hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes))
-        return "${kind.prefix}$studentId-${hash.take(STUDENT_ART_HASH_LENGTH)}.webp"
-    }
+    ): String = "${kind.prefix}$studentId-${sha256(bytes).take(STUDENT_ART_HASH_LENGTH)}.webp"
 
     /** The key of a student's face icon, [studentArt] of [StudentArtKind.ICON]. */
     fun studentIcon(
@@ -133,7 +130,8 @@ object AssetKeys {
     // and `-`. The hash is always the last `-` part, so a code with `-` still reads back whole.
     private val UI_ICON_NAME = Regex("^([a-z0-9_-]+)-([0-9a-f]{$STUDENT_ART_HASH_LENGTH})\\.png$")
 
-    private fun sha256(bytes: ByteArray): String =
+    /** The SHA-256 of [bytes] as 64 lowercase hex digits. */
+    internal fun sha256(bytes: ByteArray): String =
         HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes))
 
     private fun quote(text: String): String = text.take(MAX_QUOTED)

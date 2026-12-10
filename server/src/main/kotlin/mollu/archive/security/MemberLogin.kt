@@ -8,6 +8,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.GrantedAuthority
 import org.springframework.security.core.authority.AuthorityUtils
 import org.springframework.security.core.context.SecurityContextHolder
+import org.springframework.security.core.context.SecurityContextImpl
 import org.springframework.security.web.context.SecurityContextRepository
 import org.springframework.stereotype.Component
 
@@ -51,6 +52,19 @@ class MemberLogin(
         session.setAttribute(LOGIN_AT, loginAt ?: clock.now().toEpochMilli())
         // The idle limit of a member (decision 2), longer than the 10 minutes of a started login.
         session.maxInactiveInterval = Math.toIntExact(properties.memberSessionTimeout.toSeconds())
+    }
+
+    /**
+     * The empty login, in the request and the session, and no login time of an earlier member
+     * login. The session itself stays, with any pending identity in it.
+     */
+    fun clearLogin(
+        request: HttpServletRequest,
+        response: HttpServletResponse,
+    ) {
+        SecurityContextHolder.getContextHolderStrategy().clearContext()
+        logins.saveContext(SecurityContextImpl(), request, response)
+        request.getSession(false)?.removeAttribute(LOGIN_AT)
     }
 
     companion object {

@@ -382,8 +382,7 @@ class TacticController(
     ): LikeResponse = reactions.like(publicId, viewer(), liked = false)
 
     @ExceptionHandler(TacticException::class)
-    fun tacticProblem(error: TacticException): ResponseEntity<TacticProblem> =
-        problem(TacticProblem.of(error.code, error.errors, error.currentRevision))
+    fun tacticProblem(error: TacticException): ResponseEntity<TacticProblem> = tacticProblemResponse(error)
 
     /**
      * The strict mapper refused the body (plan step 6, section 4 "오류로 바꾸기"). The parser stops at
@@ -400,7 +399,7 @@ class TacticController(
             } else {
                 TacticProblemCode.TACTIC_REJECTED
             }
-        return problem(TacticProblem.of(code, listOf(TacticJsonErrors.errorOf(error.cause))))
+        return tacticProblemResponse(TacticProblem.of(code, listOf(TacticJsonErrors.errorOf(error.cause))))
     }
 
     /** The `revision` query parameter: a whole number of at least 0, written in plain digits. */
@@ -410,12 +409,6 @@ class TacticController(
                 TacticProblemCode.TACTIC_REJECTED,
                 listOf(TacticError(TacticReason.INVALID_VALUE, "/revision")),
             )
-
-    private fun problem(body: TacticProblem): ResponseEntity<TacticProblem> =
-        ResponseEntity
-            .status(body.status)
-            .contentType(MediaType.APPLICATION_PROBLEM_JSON)
-            .body(body)
 
     /**
      * The security rules let only members write. A member login whose number does not parse is no

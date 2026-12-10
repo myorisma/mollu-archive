@@ -18,14 +18,6 @@ import java.math.BigDecimal
 import java.net.URI
 import java.net.URISyntaxException
 
-/**
- * The outcome of checking a save: any [errors] refuse it. Nothing is saved with a warning since
- * step 8 refuses the composition rules (spec 6.5).
- */
-data class TacticValidation(
-    val errors: List<TacticError>,
-)
-
 /** The boss conditions, fixed when a tactic is made (spec 6.5, plan step 6, decision 2). */
 data class BossConditions(
     val bossKey: String,
@@ -83,7 +75,7 @@ class TacticValidator(
     fun validateSave(
         tactic: TacticContent,
         visibility: Visibility,
-    ): TacticValidation {
+    ): List<TacticError> {
         val errors = Errors()
         val root = "/tactic"
         val conditions =
@@ -104,7 +96,7 @@ class TacticValidator(
             val hasStudents = tactic.document.parties.any { it.members.isNotEmpty() }
             publishConditionErrors(tactic.title, hasStudents).forEach { errors.add(it.reason, it.path) }
         }
-        return TacticValidation(errors.result())
+        return errors.result()
     }
 
     // ---- boss and season (6.5-4 to 6.5-6) ----

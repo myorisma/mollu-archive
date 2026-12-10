@@ -4,9 +4,7 @@ import { COPIER_STUDENT_ID, hasCopier } from '../../tactic/copy';
 import { addBlock, SLOTS } from '../../tactic/editor/edit';
 import { partyName } from '../../tactic/format';
 import { TACTIC_LIMITS, textLength } from '../../tactic/limits';
-import { ExTagBadge } from '../ExTagBadge';
 import { PlayerHand } from '../PlayerHand';
-import { SkillSymbol } from '../SkillSymbol';
 import { StudentFace, useFace } from '../StudentFace';
 import { StudentName } from '../StudentName';
 import { focusPressed, useEditor } from './EditorContext';
@@ -16,6 +14,8 @@ import { type PaletteItem, usePaletteChip } from './stepsDrag';
 /** A skill chip's kind, and the words it is announced with: "EX", "기본 스킬", "사본". */
 type SkillKind = 'ex' | 'basic' | 'copy';
 const SKILL_WORDS: Record<SkillKind, string> = { ex: 'EX', basic: '기본 스킬', copy: '사본' };
+/** The kind tag's word at a skill row's right end (direction.md 5.8 "Palette rows"). */
+const KIND_TAG: Record<SkillKind, string> = { ex: 'EX', basic: '기본', copy: '사본' };
 
 /**
  * "블록 넣기" (plan step 8, 4.12 detail 2; direction.md 5.8 "팔레트"): the left panel whose chips
@@ -311,10 +311,30 @@ function GimmickButton({
 }
 
 /**
- * A skill's chip (direction.md 5.8 "Palette buttons"): one frame for every kind, the student's 32px
- * face with the block's own corner mark (none for an EX, the turning arrow for a basic skill, 리오's
- * face for a copy), then the name on one line. Its name is the student's, under the group's
- * label ("EX 스킬").
+ * A skill row's right end (direction.md 5.8 "Palette rows"): the digit's keycap on an EX row, then
+ * the kind tag, filled in the kind's colour. Both are aria-hidden: the chip says its key in
+ * aria-keyshortcuts and its kind in its group's label.
+ */
+function RowEnd({ kind, shortcut }: { kind: SkillKind; shortcut?: number }) {
+  return (
+    <span className="pal-end">
+      {shortcut !== undefined && (
+        // biome-ignore lint/a11y/noAriaHiddenOnFocusable: a kbd is not focusable; the chip says its key in aria-keyshortcuts
+        <kbd className="pal-key" aria-hidden="true">
+          {shortcut}
+        </kbd>
+      )}
+      <span className={`kind-tag is-${kind}`} aria-hidden="true">
+        {KIND_TAG[kind]}
+      </span>
+    </span>
+  );
+}
+
+/**
+ * A skill's chip (direction.md 5.8 "Palette buttons", "Palette rows"): one frame for every kind,
+ * the student's 32px face with no tab, the name on one line, then the row's end (RowEnd). Its
+ * name is the student's, under the group's label ("EX 스킬").
  */
 function StudentChipButton({
   member,
@@ -336,8 +356,6 @@ function StudentChipButton({
   const chip = usePaletteChip(item, () => onPut(item));
   const student = names.student(member.studentId);
   const face = useFace(student.imageUrl);
-  // A copy's mark is the copier's face (direction.md 29.5), 18px here.
-  const copier = type === 'copy' ? names.student(COPIER_STUDENT_ID).imageUrl : null;
   return (
     <button
       ref={chip.ref}
@@ -348,13 +366,9 @@ function StudentChipButton({
       onClick={chip.click}
     >
       {face.src !== null && (
-        <span className="pal-tile">
-          <StudentFace face={face} size={32} className="pal-face" formNo={student.formNo} />
-          <SkillSymbol kind={type} copierImageUrl={copier} />
-        </span>
+        <StudentFace face={face} size={32} className="pal-face" formNo={student.formNo} />
       )}
       <StudentName name={student.name} role={student.role} formNo={student.formNo} />
-      {face.src === null && <SkillSymbol kind={type} copierImageUrl={copier} />}
       {member.assist && (
         <>
           <span className="visually-hidden">, 조력자</span>
@@ -363,12 +377,7 @@ function StudentChipButton({
           </span>
         </>
       )}
-      {shortcut !== undefined && (
-        // biome-ignore lint/a11y/noAriaHiddenOnFocusable: a kbd is not focusable; the chip says its key in aria-keyshortcuts
-        <kbd className="pal-key" aria-hidden="true">
-          {shortcut}
-        </kbd>
-      )}
+      <RowEnd kind={type} shortcut={shortcut} />
     </button>
   );
 }
@@ -376,8 +385,9 @@ function StudentChipButton({
 /**
  * An EX step tag's chip under its student's EX chip (direction.md 5.8 "EX 단계 태그 버튼"): 20px
  * in, after a --line-strong L that hangs from the chip above (styles.css), the same 32px face with
- * the block's badge on its bottom right corner, then the name and the tag's full name: "아리스
- * (무장) 1충전", on two lines when it is long. Its name says the same.
+ * no tab, then the name and the tag's full name: "아리스 (무장) 1충전", on two lines when it is
+ * long, and the EX kind tag at the right end, with no keycap (5.8 "Palette rows"). Its name says
+ * the same.
  */
 function ExTagButton({
   member,
@@ -405,16 +415,12 @@ function ExTagButton({
       onClick={chip.click}
     >
       {face.src !== null && (
-        <span className="pal-tile">
-          <StudentFace face={face} size={32} className="pal-face" formNo={student.formNo} />
-          <ExTagBadge tag={tag} />
-        </span>
+        <StudentFace face={face} size={32} className="pal-face" formNo={student.formNo} />
       )}
       <span className="pal-ex-tag-words">
         <StudentName name={student.name} role={student.role} formNo={student.formNo} />{' '}
         <span className="pal-ex-tag-name">{tag.name}</span>
       </span>
-      {face.src === null && <ExTagBadge tag={tag} />}
       {member.assist && (
         <>
           <span className="visually-hidden">, 조력자</span>
@@ -423,6 +429,7 @@ function ExTagButton({
           </span>
         </>
       )}
+      <RowEnd kind="ex" />
     </button>
   );
 }

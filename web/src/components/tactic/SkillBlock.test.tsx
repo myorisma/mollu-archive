@@ -1,9 +1,7 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Block } from '../../api';
-import { COPIER_STUDENT_ID } from '../../tactic/copy';
-import { TacticNames } from '../../tactic/names';
-import { EX_TAGS, GIMMICKS, NAMES, STUDENTS } from '../../testing/tacticFixtures';
+import { NAMES } from '../../testing/tacticFixtures';
 import { SkillBlock } from './SkillBlock';
 
 afterEach(cleanup);
@@ -22,7 +20,8 @@ function draw(block: SkillBlockData, onPress?: () => void) {
   );
 }
 
-// direction.md 4.2 "한 겹 블록": the face tile is the block, and no letters say the kind.
+// direction.md 4.2 "한 겹 블록", "Label tabs": the face tile is the block; an EX has no mark, a
+// basic skill and a copy a hidden label tab in the face's corner.
 describe('SkillBlock', () => {
   it('draws an EX as the 44px face alone, said as "EX" with the student', () => {
     const { container } = draw({ type: 'ex', id: 'b1', studentId: 10001 });
@@ -31,48 +30,47 @@ describe('SkillBlock', () => {
     expect(
       container.querySelector('.face-tile.is-main .face-frame-44, .face-tile.is-main img'),
     ).not.toBeNull();
-    expect(container.querySelector('.skill-symbol')).toBeNull();
+    expect(container.querySelector('.label-tab')).toBeNull();
     expect(container.querySelector('.block-spoken')?.textContent).toBe('EX 시험학생일');
     // Nothing drawn says "EX".
     const drawn = container.querySelector('.student-figure')?.textContent ?? '';
     expect(drawn).not.toContain('EX');
   });
 
-  it('puts the turning arrow on a basic skill, hidden, and says it as "기본 스킬"', () => {
+  it('puts the "기본" tab on a basic skill, hidden, and says it as "기본 스킬"', () => {
     const { container } = draw({ type: 'basic', id: 'b2', studentId: 10001 });
 
-    const symbol = container.querySelector('.skill-symbol');
-    expect(symbol?.classList.contains('is-basic')).toBe(true);
-    expect(symbol?.getAttribute('aria-hidden')).toBe('true');
-    expect(symbol?.parentElement?.classList.contains('face-tile')).toBe(true);
+    const tab = container.querySelector('.label-tab');
+    expect(tab?.className).toBe('label-tab is-basic');
+    expect(tab?.textContent).toBe('기본');
+    expect(tab?.getAttribute('aria-hidden')).toBe('true');
+    expect(tab?.parentElement?.classList.contains('face-tile')).toBe(true);
     expect(container.querySelector('.block-spoken')?.textContent).toBe('기본 스킬 시험학생일');
   });
 
-  // direction.md 4.2 "사본 기호": the copied student's face with the two sheets on its corner.
-  it('puts the two sheets on a copy, hidden, and says it as "사본" with the target', () => {
+  // The copied student's face with the "사본" tab in its corner.
+  it('puts the "사본" tab on a copy, hidden, and says it as "사본" with the target', () => {
     const { container } = draw(
       { type: 'copy', id: 'b7', studentId: 10001, target: { kind: 'boss' } },
       () => {},
     );
 
     expect(container.querySelector('li')?.className).toContain('block-copy');
-    const symbol = container.querySelector('.skill-symbol');
-    expect(symbol?.classList.contains('is-copy')).toBe(true);
-    expect(symbol?.classList.contains('is-basic')).toBe(false);
-    expect(symbol?.getAttribute('aria-hidden')).toBe('true');
-    expect(symbol?.parentElement?.classList.contains('face-tile')).toBe(true);
+    const tab = container.querySelector('.label-tab');
+    expect(tab?.className).toBe('label-tab is-copy');
+    expect(tab?.textContent).toBe('사본');
+    expect(tab?.getAttribute('aria-hidden')).toBe('true');
+    expect(tab?.parentElement?.classList.contains('face-tile')).toBe(true);
     expect(container.querySelector('.block-spoken')?.textContent).toBe('사본 시험학생일');
     expect(screen.getByRole('button', { name: '사본 시험학생일, 대상 보스' })).toBeTruthy();
-    // Nothing drawn says "사본".
-    expect(container.querySelector('.student-figure')?.textContent ?? '').not.toContain('사본');
   });
 
-  it('puts the arrow after the name for a student without a face', () => {
+  it('puts the tab after the name for a student without a face', () => {
     const { container } = draw({ type: 'basic', id: 'b3', studentId: 20002 });
 
     expect(container.querySelector('.face-tile')).toBeNull();
-    const symbol = container.querySelector('.skill-symbol');
-    expect(symbol?.previousElementSibling?.classList.contains('student-name')).toBe(true);
+    const tab = container.querySelector('.label-tab');
+    expect(tab?.previousElementSibling?.classList.contains('student-name')).toBe(true);
   });
 
   it('names the editor button by the kind, the student and the target', () => {
@@ -92,19 +90,19 @@ describe('SkillBlock', () => {
     expect(screen.getByRole('button', { name: 'EX 시험학생일' })).toBeTruthy();
   });
 
-  // direction.md 4.2 "EX 단계 태그 표시": the badge where the basic skill's circle goes, and the
-  // tag's full name in the hidden text and the name bubble.
-  it('puts an EX step tag’s badge on the face and says the tag’s full name', () => {
+  // direction.md 4.2 "Label tabs": the tag's paper tab in the face's corner, and the tag's full
+  // name in the hidden text and the name bubble.
+  it('puts an EX step tag’s tab on the face and says the tag’s full name', () => {
     const { container } = draw(
       { type: 'ex', id: 'b8', studentId: 10001, exTagId: 701, target: { kind: 'boss' } },
       () => {},
     );
 
-    const badge = container.querySelector('.ex-tag-badge');
-    expect(badge?.parentElement?.classList.contains('face-tile')).toBe(true);
-    expect(badge?.getAttribute('aria-hidden')).toBe('true');
-    expect(badge?.textContent).toBe('충전1');
-    expect(container.querySelector('.skill-symbol')).toBeNull();
+    const tab = container.querySelector('.label-tab');
+    expect(tab?.className).toBe('label-tab is-tag has-number');
+    expect(tab?.parentElement?.classList.contains('face-tile')).toBe(true);
+    expect(tab?.getAttribute('aria-hidden')).toBe('true');
+    expect(tab?.textContent).toBe('충전1');
     expect(container.querySelector('.block-spoken')?.textContent).toBe('EX 1충전 시험학생일');
     expect(screen.getByRole('button', { name: 'EX 1충전 시험학생일, 대상 보스' })).toBeTruthy();
     expect(container.querySelector('.face-tile')?.getAttribute('data-name')).toBe(
@@ -114,12 +112,12 @@ describe('SkillBlock', () => {
     expect(container.querySelector('.student-figure')?.textContent ?? '').not.toContain('1충전');
   });
 
-  it('draws the badge after the name for a student without a face', () => {
+  it('draws the tab after the name for a student without a face', () => {
     const { container } = draw({ type: 'ex', id: 'b9', studentId: 20002, exTagId: 703 });
 
-    const badge = container.querySelector('.ex-tag-badge');
-    expect(badge?.classList.contains('is-filled')).toBe(true);
-    expect(badge?.previousElementSibling?.classList.contains('student-name')).toBe(true);
+    const tab = container.querySelector('.label-tab');
+    expect(tab?.classList.contains('is-filled')).toBe(true);
+    expect(tab?.previousElementSibling?.classList.contains('student-name')).toBe(true);
     expect(container.querySelector('.block-spoken')?.textContent).toBe(
       'EX 연사모드 진입 시험학생삼',
     );
@@ -128,7 +126,7 @@ describe('SkillBlock', () => {
   it('draws a tag the names lack as a plain EX', () => {
     const { container } = draw({ type: 'ex', id: 'b10', studentId: 10001, exTagId: 999 });
 
-    expect(container.querySelector('.ex-tag-badge')).toBeNull();
+    expect(container.querySelector('.label-tab')).toBeNull();
     expect(container.querySelector('.block-spoken')?.textContent).toBe('EX 시험학생일');
     expect(container.querySelector('.face-tile')?.getAttribute('data-name')).toBe('시험학생일');
   });
@@ -139,43 +137,6 @@ describe('SkillBlock', () => {
 
     (container.querySelector('.face-tile') as HTMLElement).click();
     expect(onPress).toHaveBeenCalledTimes(1);
-  });
-
-  // direction.md 29.5: 리오's face as the copy mark, the two sheets without it.
-  it('marks a copy with 리오’s face, hidden, and falls back to the two sheets', () => {
-    const withRio = new TacticNames(
-      [
-        ...STUDENTS,
-        {
-          id: COPIER_STUDENT_ID,
-          name: '리오',
-          tacticRole: 'supporter',
-          imageUrl: '/images/students/20041.webp',
-          attackType: null,
-        },
-      ],
-      GIMMICKS,
-      EX_TAGS,
-    );
-    const { container } = render(
-      <ul>
-        <SkillBlock block={{ type: 'copy', id: 'r1', studentId: 10001 }} names={withRio} />
-      </ul>,
-    );
-    const mark = container.querySelector('.skill-symbol') as HTMLElement;
-    expect(mark.className).toBe('skill-symbol is-copy is-copier');
-    expect(mark.getAttribute('aria-hidden')).toBe('true');
-    expect(mark.parentElement?.classList.contains('face-tile')).toBe(true);
-    const image = mark.querySelector('img') as HTMLImageElement;
-    expect(image.getAttribute('src')).toBe('/images/students/20041.webp');
-    expect(image.getAttribute('alt')).toBe('');
-
-    // A picture that fails, or none (리오 not in the names): the two sheets.
-    fireEvent.error(image);
-    expect(container.querySelector('.skill-symbol')?.className).toBe('skill-symbol is-copy');
-    cleanup();
-    const { container: without } = draw({ type: 'copy', id: 'r2', studentId: 10001 });
-    expect(without.querySelector('.skill-symbol')?.className).toBe('skill-symbol is-copy');
   });
 
   // direction.md 29.5, 29.6: a target makes one framed plate; in the card being edited a block

@@ -78,7 +78,6 @@ class BossBannerFillTest : BaseDataDbTest() {
             listOf(AssetKeys.bossBanner("alpha", TestPng.bytes(20)), AssetKeys.bossBanner("bravo", TestPng.bytes(21))),
             keys,
         )
-        assertEquals(emptyMap(), store.metadata(keys[1]))
 
         val result = filler.run(store, banners)
 

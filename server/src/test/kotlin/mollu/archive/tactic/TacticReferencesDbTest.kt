@@ -38,8 +38,7 @@ class TacticReferencesDbTest : TacticDbTest() {
     @Autowired
     lateinit var validator: TacticValidator
 
-    private fun errors(tactic: TacticContent): List<TacticError> =
-        validator.validateSave(tactic, Visibility.PRIVATE).errors
+    private fun errors(tactic: TacticContent): List<TacticError> = validator.validateSave(tactic, Visibility.PRIVATE)
 
     private fun only(
         reason: TacticReason,
