@@ -863,3 +863,27 @@ test('with reduced motion the band changes color at once', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   expect(await durationOf(), 'with reduced motion').toBe('0s');
 });
+
+// Wide screens (direction.md 33.2): below the full 100rem frame the cards take the frame's width
+// under the 40rem head; once the page's content is the full frame, two panes, the cards on the
+// right from the top.
+test('the cards take the frame, and beside the head once the frame is full', async ({ page }) => {
+  const box = async (selector: string) => {
+    const found = await page.locator(selector).first().boundingBox();
+    if (!found) throw new Error(`${selector} is not drawn`);
+    return found;
+  };
+  const steps = '.party-panel:not([hidden]) .step-list';
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await openTactic(page, READ_EXAMPLE_ID);
+  const head = await box('.read-head');
+  expect(head.width).toBe(640);
+  expect((await box(steps)).width).toBe(1296);
+  expect((await box(steps)).y).toBeGreaterThan(head.y + head.height);
+
+  await page.setViewportSize({ width: 1920, height: 900 });
+  const right = await box(steps);
+  expect(right.x).toBe(head.x + 640 + 32);
+  expect(right.y).toBe((await box('.read-head')).y);
+  expect((await box('.party-lineup')).width).toBe(640);
+});

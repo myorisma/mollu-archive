@@ -333,3 +333,22 @@ test('a picture that fails falls back to CSS, and the row keeps its height', asy
   await expect(portrait.locator('.portrait-shape')).toBeAttached();
   await expect(portrait.locator('.portrait-name')).toHaveText('시험학생가');
 });
+
+// Wide screens (direction.md 33.2): from 110rem "날짜 미정" stands beside the 48rem timeline, at
+// the first group's top; below it, it stays under the timeline.
+test('"날짜 미정" moves beside the timeline from 110rem', async ({ page }) => {
+  await serveForecast(page);
+  await page.setViewportSize({ width: 1760, height: 900 });
+  await page.goto('/future');
+  await waitForRows(page);
+  const undated = page.locator('.future-group').filter({ hasText: '날짜 미정' });
+  const first = await page.locator('.future-group').first().boundingBox();
+  const beside = await undated.boundingBox();
+  expect(beside?.x).toBe((first?.x ?? 0) + 768 + 32);
+  expect(beside?.y).toBe(first?.y);
+
+  await page.setViewportSize({ width: 1600, height: 900 });
+  const under = await undated.boundingBox();
+  expect(under?.x).toBe(first?.x);
+  expect(under?.y).toBeGreaterThan(first?.y ?? 0);
+});
