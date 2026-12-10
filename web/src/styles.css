@@ -2139,8 +2139,9 @@ input {
 
 /* The 성급 cell's one star (direction.md 34.1): the 편성 card's star, upright and 27 by 26px (the
    card's 24.8% by 25.5%), centred on a 32px navy box in the light theme only, where the sky star's
-   pale edge would fade on white paper. --fc-ch is the card's hundredth for a star this tall, so the
-   text digit and the digits' white edge keep the card's sizes. */
+   pale edge would fade on white paper. --fc-ch is the card's hundredth for a CSS star (28 of them)
+   26px tall, so the fallback's text digit keeps the card's 60% of the star; the sprite's digit is
+   half the box and its white edge stays at its 0.6px floor either way. */
 .spec-star {
   display: inline-grid;
   place-items: center;
@@ -2153,7 +2154,7 @@ input {
 }
 
 .spec-star .fcard-stars {
-  --fc-ch: calc(26px / 25.5);
+  --fc-ch: calc(26px / 28);
 
   position: relative;
   inset: auto;
