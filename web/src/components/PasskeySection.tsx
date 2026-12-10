@@ -25,6 +25,7 @@ export function PasskeySection({ level = 2 }: { level?: 2 | 3 } = {}) {
   const titleId = useId();
   const hintId = useId();
   const labelId = useId();
+  const tooLongId = useId();
   const [label, setLabel] = useState('');
   // Counted as the server counts it (code points), not as `maxLength` (UTF-16 units).
   const tooLong = textLength(label.trim()) > PASSKEY_LABEL_MAX;
@@ -159,6 +160,7 @@ export function PasskeySection({ level = 2 }: { level?: 2 | 3 } = {}) {
           value={label}
           placeholder={defaultLabel}
           aria-invalid={tooLong || undefined}
+          aria-describedby={tooLong ? tooLongId : undefined}
           readOnly={busy}
           onChange={(event) => setLabel(event.target.value)}
         />
@@ -174,7 +176,7 @@ export function PasskeySection({ level = 2 }: { level?: 2 | 3 } = {}) {
         </button>
       </p>
       {tooLong && (
-        <p role="alert" className="hint error">
+        <p id={tooLongId} role="alert" className="hint error">
           {`이름은 ${PASSKEY_LABEL_MAX}자까지입니다.`}
         </p>
       )}
