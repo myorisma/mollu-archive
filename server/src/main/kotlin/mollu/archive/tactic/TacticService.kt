@@ -134,6 +134,8 @@ class TacticService(
 
     /** "{boss name} 택틱", such as "비나 택틱" (spec 8), or null when there is no such boss. */
     private fun temporaryTitle(bossKey: String): String? {
+        // A key the validator refuses (U+0000) must not reach the query: PostgreSQL would fail with a 500.
+        if (!TacticText.isAllowed(bossKey, multiline = false)) return null
         val bossName =
             dsl
                 .select(BOSSES.NAME)
