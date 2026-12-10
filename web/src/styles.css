@@ -5802,7 +5802,7 @@ input {
 /* At 390 the bar wraps: the state lines start at the left edge together (direction.md 5.8). They
    take a row of their own there, so the row keeps the height of its two usual lines (unsaved and
    the draft's) while empty: an edit or a return to the saved content does not move the page. */
-@media (max-width: 40rem) {
+@media (width < 40rem) {
   .editor-state {
     flex-basis: 100%;
     align-items: flex-start;
