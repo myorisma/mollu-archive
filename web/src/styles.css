@@ -526,16 +526,6 @@ input {
   overflow-wrap: anywhere;
 }
 
-/* Read-only student chips (direction.md 5.5): the home screen's student list. */
-.student-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin: var(--space-4) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
 /*
  * A 40px round rect (8px) on paper inside a 1px --line edge (decoration, so no 3:1 is needed). The same height
  * with a face or with the name alone: a chip whose image is missing or failed looks like any other,
