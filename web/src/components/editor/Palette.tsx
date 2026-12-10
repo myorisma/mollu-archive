@@ -284,13 +284,7 @@ function GimmickButton({
 }) {
   const chip = usePaletteChip(item, () => onPut(item));
   return (
-    <button
-      ref={chip.ref}
-      type="button"
-      className="pal"
-      {...offProps}
-      onClick={chip.click}
-    >
+    <button ref={chip.ref} type="button" className="pal" {...offProps} onClick={chip.click}>
       <Dots />
       <span>
         {gimmick.playerAction && (
