@@ -149,7 +149,7 @@ class PasskeyLabelFilter : OncePerRequestFilter() {
         const val PATH = "/webauthn/register"
         const val CODE = "invalidPasskeyLabel"
 
-        /** In code points, as PostgreSQL counts a `varchar`; the screen's `maxLength` counts no fewer. */
+        /** In code points, as PostgreSQL counts a `varchar`; the screen counts the same (`textLength`). */
         const val MAX_LENGTH = 40
 
         private val json: JsonMapper = JsonMapper.builder().build()
