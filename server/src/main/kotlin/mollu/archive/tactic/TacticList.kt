@@ -23,7 +23,6 @@ import mollu.archive.jooq.tables.references.TACTIC_PARTY_MEMBERS
 import mollu.archive.jooq.tables.references.USERS
 import mollu.archive.security.CurrentMember
 import mollu.archive.security.Viewer
-import mollu.archive.tactic.document.TacticDocument
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.Record
@@ -143,66 +142,28 @@ object TacticListItems {
         assets: AssetsProperties,
         records: List<Record>,
     ): List<TacticListItem> {
-        val rows = records.map { Row(it) }
-        val takenDown = TacticCards.takenDown(dsl, records)
-        val students = dsl.tacticStudents(rows.flatMap { it.studentIds }.toSet(), assets)
-        return rows.map { it.item(students, takenDown, assets) }
-    }
-
-    /** One row with what its card shows. */
-    private class Row(
-        private val record: Record,
-    ) {
-        private val document = readDocument(record)
-        private val preview = TacticCards.previewOf(document)
-
-        /**
-         * Null when it no longer reads back. Only what [StoredTacticJson] lets out is logged: the
-         * tactic, the kind of the error and its masked path. Jackson's message quotes the document.
-         */
-        private fun readDocument(record: Record): TacticDocument? =
-            try {
-                StoredTacticJson.readDocument(record.get(TACTICS.DOCUMENT)!!.data(), record.get(TACTICS.PUBLIC_ID)!!)
-            } catch (error: UnreadableStoredJsonException) {
-                log.warn("{}; its card preview is left empty", error.message)
-                null
-            }
-
-        val studentIds: Set<Int>
-            get() = preview.members.map { it.studentId }.toSet()
-
-        fun item(
-            students: List<TacticStudent>,
-            takenDown: Set<String>,
-            assets: AssetsProperties,
-        ): TacticListItem {
-            val ownStudents = studentIds
-            val difficulty = code(record.get(TACTICS.DIFFICULTY)) { Difficulty.fromCode(it) }
-            return TacticListItem(
+        val (rows, students) = TacticCardRow.of(dsl, assets, records, log, "card preview")
+        return rows.map { row ->
+            val record = row.record
+            TacticListItem(
                 publicId = record.get(TACTICS.PUBLIC_ID)!!,
                 title = record.get(TACTICS.TITLE)!!,
-                boss = TacticCards.bossOf(record, difficulty, takenDown, assets),
-                content = code(record.get(TACTICS.CONTENT)) { Content.fromCode(it) },
-                difficulty = difficulty,
-                terrain = code(record.get(TACTICS.TERRAIN)) { Terrain.fromCode(it) },
-                armorType = code(record.get(TACTICS.ARMOR_TYPE)) { ArmorType.fromCode(it) },
+                boss = row.boss,
+                content = row.content,
+                difficulty = row.difficulty,
+                terrain = row.terrain,
+                armorType = row.armorType,
                 author = TacticAuthor(record.get(USERS.DISPLAY_NAME)!!),
-                likeCount = TacticCards.likeCountOf(record),
-                liked = TacticCards.likedOf(record),
+                likeCount = row.likeCount,
+                liked = row.liked,
                 // tactics_published_check: a public tactic has one.
                 publishedAt = record.get(TACTICS.PUBLISHED_AT)?.toInstant(),
-                partyCount = TacticCards.partyCountOf(document),
+                partyCount = row.partyCount,
                 score = record.get(TACTICS.SCORE),
-                preview = preview,
-                students = students.filter { it.id in ownStudents },
+                preview = row.preview,
+                students = row.studentsOf(students),
             )
         }
-
-        /** The column checks allow only known codes, so an unknown one is a broken database. */
-        private fun <T> code(
-            value: String?,
-            fromCode: (String) -> T?,
-        ): T = checkNotNull(value?.let(fromCode)) { "Unknown code in the tactics table: $value" }
     }
 }
 
@@ -513,11 +474,5 @@ class TacticListController(
         service.page(TacticListQuery.parse(request.parameterMap), current.viewer())
 
     @ExceptionHandler(TacticException::class)
-    fun tacticProblem(error: TacticException): ResponseEntity<TacticProblem> {
-        val body = TacticProblem.of(error.code, error.errors, error.currentRevision)
-        return ResponseEntity
-            .status(body.status)
-            .contentType(MediaType.APPLICATION_PROBLEM_JSON)
-            .body(body)
-    }
+    fun tacticProblem(error: TacticException): ResponseEntity<TacticProblem> = tacticProblemResponse(error)
 }

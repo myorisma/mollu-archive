@@ -3,6 +3,8 @@ package mollu.archive.tactic
 import com.fasterxml.jackson.annotation.JsonInclude
 import mollu.archive.tactic.document.CodeValue
 import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
+import org.springframework.http.ResponseEntity
 
 /**
  * Why a tactic or a draft was refused, or what a warning is about (plan step 6, section 7; the
@@ -153,3 +155,14 @@ data class TacticProblem(
             )
     }
 }
+
+/** The problem+json answer of [error], for the tactic controllers' exception handlers. */
+internal fun tacticProblemResponse(error: TacticException): ResponseEntity<TacticProblem> =
+    tacticProblemResponse(TacticProblem.of(error.code, error.errors, error.currentRevision))
+
+/** [body] as a problem+json answer with its status. */
+internal fun tacticProblemResponse(body: TacticProblem): ResponseEntity<TacticProblem> =
+    ResponseEntity
+        .status(body.status)
+        .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+        .body(body)

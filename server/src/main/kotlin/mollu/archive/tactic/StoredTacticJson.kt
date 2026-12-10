@@ -8,8 +8,8 @@ import java.lang.reflect.Modifier
 
 /**
  * A stored document or draft that no longer reads back with the strict [TacticJson.mapper]. It
- * carries only what [StoredTacticJson.describe] lets out: the tactic (where known), the class of
- * Jackson's exception and the masked schema path. It never has a cause: Tomcat and the log
+ * carries only the tactic (where known), the class of Jackson's exception and the masked schema
+ * path. It never has a cause: Tomcat and the log
  * frameworks print the whole cause chain, and Jackson's message quotes the stored JSON.
  */
 class UnreadableStoredJsonException(
@@ -65,12 +65,6 @@ object StoredTacticJson {
         subject: String,
         error: JacksonException,
     ): UnreadableStoredJsonException = UnreadableStoredJsonException(error.javaClass, schemaPath(error), subject)
-
-    /** `UnrecognizedPropertyException at parties[0].steps[0].*`: the class and the masked path. */
-    fun describe(
-        error: JacksonException,
-        path: String = schemaPath(error),
-    ): String = "${error.javaClass.simpleName} at ${path.ifEmpty { ROOT }}"
 
     /**
      * Where Jackson was, as property names and list indexes (`parties[0].steps[2].blocks[1].kind`),

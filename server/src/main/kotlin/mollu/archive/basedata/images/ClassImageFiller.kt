@@ -2,7 +2,6 @@ package mollu.archive.basedata.images
 
 import mollu.archive.assets.AssetKeys
 import mollu.archive.assets.AssetStore
-import mollu.archive.assets.AssetStoreException
 import mollu.archive.assets.AssetStores
 import mollu.archive.assets.AssetTakedown
 import mollu.archive.assets.AssetsProperties
@@ -12,8 +11,6 @@ import mollu.archive.jooq.tables.references.UI_ICONS
 import org.jooq.DSLContext
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
-import java.security.MessageDigest
-import java.util.HexFormat
 
 /**
  * The server half of the class lettering (step 11d, spec 11.1): the `fill-class-images` command.
@@ -50,101 +47,41 @@ class ClassImageFiller(
     ): UiIconCopyResult {
         val prefix = kind.prefix
         val label = if (kind == UiIconKind.SPRITE) SPRITE_LABEL else LABEL
-        var filled = 0
-        var unchanged = 0
-        var missing = 0
-        var takenDown = 0
-        val failures = mutableListOf<UiIconFailure>()
-        val error =
-            try {
-                if (AssetTakedown.isTakenDown(dsl, prefix)) {
-                    throw FillStopped(
-                        "${kind.value} pictures are taken down (an operation_flags ${AssetTakedown.FLAG} row covers $prefix)",
-                    )
-                }
-                val opened = store ?: AssetStores.open(assets)
-                if (opened.isStopped()) throw FillStopped("the asset store ($opened) holds a STOP file")
-                log.info("{} started (store {})", label, opened)
-                val listed = opened.list(prefix)
-                for (image in pictures) {
-                    val row =
-                        dsl
-                            .selectFrom(UI_ICONS)
-                            .where(UI_ICONS.KIND.eq(kind.value), UI_ICONS.CODE.eq(image.code))
-                            .fetchSingle()
-                    if (row.takenDown!!) {
-                        takenDown++
-                        continue
+        val run =
+            fillPictures(
+                dsl,
+                log,
+                label,
+                prefix,
+                UiIconKind.MAX_BYTES,
+                "${kind.value} pictures are taken down (an operation_flags ${AssetTakedown.FLAG} row covers $prefix)",
+                "picture",
+                "row",
+                { store ?: AssetStores.open(assets) },
+                { listed ->
+                    pictures.map { image ->
+                        val row =
+                            dsl
+                                .selectFrom(UI_ICONS)
+                                .where(UI_ICONS.KIND.eq(kind.value), UI_ICONS.CODE.eq(image.code))
+                                .fetchSingle()
+                        FillPlace(
+                            image.code,
+                            listed.filter { AssetKeys.isUiIconFile(prefix, image.code, it) },
+                            image.sha256,
+                            row.storageKey,
+                            row.sourceUrl,
+                            row.copiedFrom,
+                            row.takenDown!!,
+                            { key -> record(kind, image.code, key) },
+                            { reason, message -> UiIconFailure(kind, image.code, reason, message) },
+                        )
                     }
-                    val fail = { reason: StudentIconFailureReason, message: String ->
-                        failures += UiIconFailure(kind, image.code, reason, message)
-                        log.warn("{}: {} failed ({}): {}", label, image.code, reason.code, message)
-                    }
-                    val matches = listed.filter { AssetKeys.isUiIconFile(prefix, image.code, it) }
-                    when {
-                        matches.isEmpty() -> {
-                            missing++
-                            log.info("{}: no {}{}-<hash>.png in the store yet", label, prefix, image.code)
-                        }
-
-                        matches.size > 1 -> {
-                            fail(StudentIconFailureReason.AMBIGUOUS_FILE, "${matches.size} objects: $matches")
-                        }
-
-                        else -> {
-                            val key = matches.single()
-                            val bytes = opened.read(key)
-                            val problem =
-                                when {
-                                    bytes == null -> StudentIconFailureReason.FILE_MISSING
-                                    else -> ImageCheck.check(bytes, UiIconKind.MAX_BYTES, ImageFormat.PNG)
-                                }
-                            val current =
-                                row.storageKey == key && row.sourceUrl == SOURCE && row.copiedFrom == SOURCE
-                            when {
-                                problem != null -> {
-                                    fail(problem, "$key failed the ${problem.code} check")
-                                }
-
-                                !AssetKeys.matchesContent(key, bytes!!) -> {
-                                    fail(
-                                        StudentIconFailureReason.CONTENT_MISMATCH,
-                                        "$key does not hold the bytes its name says",
-                                    )
-                                }
-
-                                sha256(bytes) != image.sha256 -> {
-                                    fail(
-                                        StudentIconFailureReason.CONTENT_MISMATCH,
-                                        "$key is not the picture of ${image.code} (SHA-256 differs)",
-                                    )
-                                }
-
-                                current -> {
-                                    unchanged++
-                                }
-
-                                record(kind, image.code, key) -> {
-                                    filled++
-                                }
-
-                                else -> {
-                                    fail(
-                                        StudentIconFailureReason.SOURCE_CHANGED,
-                                        "the row was taken down during the run",
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-                null
-            } catch (e: FillStopped) {
-                e.message.orEmpty()
-            } catch (e: AssetStoreException) {
-                "asset store: ${e.message}"
-            }
-        val result = UiIconCopyResult(filled, unchanged, missing, takenDown, failures.toList(), 0, 0, error)
+                },
+                { log.info("{}: no {}{}-<hash>.png in the store yet", label, prefix, it.name) },
+            )
+        val result =
+            UiIconCopyResult(run.filled, run.unchanged, run.noSource, run.takenDown, run.failures, 0, 0, run.error)
         logResult(label, result, log)
         return result
     }
@@ -163,13 +100,6 @@ class ClassImageFiller(
             .and(UI_ICONS.TAKEN_DOWN.isFalse)
             .and(AssetTakedown.notTakenDown(kind.prefix))
             .execute() == 1
-
-    private fun sha256(bytes: ByteArray): String =
-        HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes))
-
-    private class FillStopped(
-        message: String,
-    ) : RuntimeException(message)
 
     companion object {
         const val LABEL = "Class image fill"
