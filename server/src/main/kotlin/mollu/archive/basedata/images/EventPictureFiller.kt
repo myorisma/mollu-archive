@@ -1,8 +1,6 @@
 package mollu.archive.basedata.images
 
-import mollu.archive.assets.AssetKeys
 import mollu.archive.assets.AssetStore
-import mollu.archive.assets.AssetStoreException
 import mollu.archive.assets.AssetStores
 import mollu.archive.assets.AssetTakedown
 import mollu.archive.assets.AssetsProperties
@@ -15,8 +13,6 @@ import org.jooq.DSLContext
 import org.jooq.impl.DSL
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
-import java.security.MessageDigest
-import java.util.HexFormat
 
 /**
  * The server half of the 미래시 event pictures (spec 6.2 `event_pictures`, 11.1): the
@@ -58,122 +54,41 @@ class EventPictureFiller(
         pictures: List<EventPicture> = kind.pictures,
     ): EventPictureFillResult {
         val label = "${kind.label} fill"
-        var filled = 0
-        var unchanged = 0
-        var missing = 0
-        var takenDown = 0
-        val failures = mutableListOf<EventPictureFailure>()
         val known = pictures.filter { it.kind == kind }.associateBy { it.eventId }
-        val error =
-            try {
-                if (AssetTakedown.isTakenDown(dsl, kind.prefix)) {
-                    throw FillStopped(
-                        "the ${kind.value} pictures are taken down (an operation_flags ${AssetTakedown.FLAG} row " +
-                            "covers ${kind.prefix})",
-                    )
-                }
-                val opened = store ?: AssetStores.open(assets)
-                if (opened.isStopped()) throw FillStopped("the asset store ($opened) holds a STOP file")
-                log.info("{} started (store {})", label, opened)
-                val listed = opened.list(kind.prefix)
-                val byEvent = listed.groupBy { EventPicture.eventIdOf(kind, it) }
-                val rows = rows(kind)
-                val eventIds = (known.keys + rows.keys + byEvent.keys.filterNotNull()).sorted()
-                for (eventId in eventIds) {
-                    val row = rows[eventId]
-                    if (row?.takenDown == true) {
-                        takenDown++
-                        continue
+        val run =
+            fillPictures(
+                dsl,
+                log,
+                label,
+                kind.prefix,
+                EventPictureKind.MAX_BYTES,
+                "the ${kind.value} pictures are taken down (an operation_flags ${AssetTakedown.FLAG} row " +
+                    "covers ${kind.prefix})",
+                "picture",
+                "picture",
+                { store ?: AssetStores.open(assets) },
+                { listed ->
+                    val byEvent = listed.groupBy { EventPicture.eventIdOf(kind, it) }
+                    val rows = rows(kind)
+                    (known.keys + rows.keys + byEvent.keys.filterNotNull()).sorted().map { eventId ->
+                        val row = rows[eventId]
+                        FillPlace(
+                            "event $eventId",
+                            byEvent[eventId].orEmpty(),
+                            known[eventId]?.sha256,
+                            row?.storageKey,
+                            row?.sourceUrl,
+                            row?.copiedFrom,
+                            row?.takenDown == true,
+                            { key -> record(kind, eventId, key) },
+                            { reason, message -> EventPictureFailure(eventId, reason, message) },
+                        )
                     }
-                    val fail = { reason: StudentIconFailureReason, message: String ->
-                        failures += EventPictureFailure(eventId, reason, message)
-                        log.warn("{}: event {} failed ({}): {}", label, eventId, reason.code, message)
-                    }
-                    val matches = byEvent[eventId].orEmpty()
-                    val sha256 = known[eventId]?.sha256
-                    when {
-                        matches.isEmpty() -> {
-                            missing++
-                            log.debug("{}: no picture of event {} in the store", label, eventId)
-                        }
-
-                        matches.size > 1 -> {
-                            fail(StudentIconFailureReason.AMBIGUOUS_FILE, "${matches.size} objects: $matches")
-                        }
-
-                        sha256 == null -> {
-                            fail(
-                                StudentIconFailureReason.SOURCE_NOT_ALLOWED,
-                                "${matches.single()} is not one of the known pictures",
-                            )
-                        }
-
-                        else -> {
-                            val key = matches.single()
-                            val bytes = opened.read(key)
-                            val problem =
-                                when {
-                                    bytes == null -> StudentIconFailureReason.FILE_MISSING
-                                    else -> ImageCheck.check(bytes, EventPictureKind.MAX_BYTES, ImageFormat.PNG)
-                                }
-                            val current =
-                                row != null &&
-                                    row.storageKey == key &&
-                                    row.sourceUrl == SOURCE &&
-                                    row.copiedFrom == SOURCE
-                            when {
-                                problem != null -> {
-                                    fail(problem, "$key failed the ${problem.code} check")
-                                }
-
-                                !AssetKeys.matchesContent(key, bytes!!) -> {
-                                    fail(
-                                        StudentIconFailureReason.CONTENT_MISMATCH,
-                                        "$key does not hold the bytes its name says",
-                                    )
-                                }
-
-                                sha256(bytes) != sha256 -> {
-                                    fail(
-                                        StudentIconFailureReason.CONTENT_MISMATCH,
-                                        "$key is not the picture of event $eventId (SHA-256 differs)",
-                                    )
-                                }
-
-                                current -> {
-                                    unchanged++
-                                }
-
-                                record(kind, eventId, key) -> {
-                                    filled++
-                                }
-
-                                else -> {
-                                    fail(
-                                        StudentIconFailureReason.SOURCE_CHANGED,
-                                        "the picture was taken down during the run",
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-                null
-            } catch (e: FillStopped) {
-                e.message.orEmpty()
-            } catch (e: AssetStoreException) {
-                "asset store: ${e.message}"
-            }
-        val result = EventPictureFillResult(filled, unchanged, missing, takenDown, failures.toList(), error)
-        val counts =
-            "filled ${result.filled}, unchanged ${result.unchanged}, noSource ${result.noSource}, " +
-                "takenDown ${result.takenDown}, failed ${result.failed}, exit code ${result.exitCode}"
-        if (result.error == null) {
-            log.info("{} finished ({})", label, counts)
-        } else {
-            log.error("{} failed: {} ({})", label, result.error, counts)
-        }
-        return result
+                },
+                { log.debug("{}: no picture of {} in the store", label, it.name) },
+            )
+        run.log(label, log)
+        return EventPictureFillResult(run.filled, run.unchanged, run.noSource, run.takenDown, run.failures, run.error)
     }
 
     /** The rows of [kind], by event ID. */
@@ -214,13 +129,6 @@ class EventPictureFiller(
             .where(t.TAKEN_DOWN.isFalse)
             .execute() == 1
     }
-
-    private fun sha256(bytes: ByteArray): String =
-        HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes))
-
-    private class FillStopped(
-        message: String,
-    ) : RuntimeException(message)
 
     companion object {
         private const val SOURCE = ClassImageUpload.RECORDED_SOURCE

@@ -1,0 +1,183 @@
+package mollu.archive.assets
+
+import org.springframework.util.unit.DataSize
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.Path
+import kotlin.io.path.isRegularFile
+import kotlin.system.exitProcess
+
+/**
+ * One picture an upload command puts: the file at the top of the folder, the SHA-256 it must have,
+ * its key, and which other keys are pictures of the same place.
+ */
+class UploadPicture(
+    /** How the lines name it (`binah`, `binah street`, `event 801`). */
+    val name: String,
+    val fileName: String,
+    val sha256: String,
+    val key: (bytes: ByteArray) -> String,
+    /** Whether a key is a picture of exactly this place, with any hash. */
+    val isFile: (key: String) -> Boolean,
+)
+
+/**
+ * The steps every upload of hand-made pictures shares (class lettering and UI sprites, boss
+ * banners, boss art, event pictures). No Spring context and no database: only the files and the
+ * store.
+ */
+object PictureUpload {
+    /**
+     * Uploads [pictures] from [folder] into [store] under [prefix] and returns the exit code: 0 done,
+     * 1 nothing or not all could be uploaded. Every line goes to [out]. Each file must be a PNG of at
+     * most [maxBytes] with the SHA-256 in the code and no chunk but the picture and its color
+     * information ([PngChunks]). A bad file stops before anything is written, so a run either
+     * uploads every picture or none. Nothing is ever removed.
+     */
+    fun run(
+        label: String,
+        prefix: String,
+        maxBytes: DataSize,
+        pictures: List<UploadPicture>,
+        folder: Path,
+        store: AssetStore,
+        out: (String) -> Unit,
+        finished: String,
+    ): Int {
+        val checked =
+            pictures.map { picture ->
+                val file = folder.resolve(picture.fileName)
+                if (!file.isRegularFile()) {
+                    out("$label failed: $file is missing (is $folder the right folder?)")
+                    return EXIT_FAILED
+                }
+                val bytes =
+                    try {
+                        if (Files.size(file) > maxBytes.toBytes()) {
+                            out("$label failed: $file is larger than $maxBytes")
+                            return EXIT_FAILED
+                        }
+                        Files.readAllBytes(file)
+                    } catch (e: IOException) {
+                        out("$label failed: $file cannot be read: ${e.message}")
+                        return EXIT_FAILED
+                    }
+                PngChunks.problem(bytes)?.let {
+                    out("$label failed: $file $it")
+                    return EXIT_FAILED
+                }
+                val hash = AssetKeys.sha256(bytes)
+                if (hash != picture.sha256) {
+                    out("$label failed: $file was changed (SHA-256 $hash, expected ${picture.sha256})")
+                    return EXIT_FAILED
+                }
+                Triple(picture, picture.key(bytes), bytes)
+            }
+        return try {
+            if (store.isStopped()) {
+                out("$label failed: the asset store ($store) holds a STOP file")
+                return EXIT_FAILED
+            }
+            store.checkWritable(prefix)
+            val listed = store.list(prefix).toSet()
+            for ((picture, key, bytes) in checked) {
+                val same = key in listed && store.read(key)?.contentEquals(bytes) == true
+                if (same) {
+                    out("${picture.name}: $key is already in $store")
+                } else {
+                    store.put(key, bytes, PNG)
+                    out("${picture.name}: uploaded $key to $store")
+                }
+                val others = listed.filter { it != key && picture.isFile(it) }
+                if (others.isNotEmpty()) out("${picture.name}: other objects stay and make the fill fail: $others")
+            }
+            out("$label finished. $finished")
+            EXIT_OK
+        } catch (e: AssetStoreException) {
+            out("$label failed: asset store: ${e.message}")
+            EXIT_FAILED
+        }
+    }
+
+    /** `--name=value` arguments by name; a bare `--name` has the value `""`. */
+    fun options(args: Array<String>): Map<String, String> =
+        args.associate { arg ->
+            val (name, value) = arg.removePrefix("--").split('=', limit = 2).let { it[0] to it.getOrElse(1) { "" } }
+            name to value
+        }
+
+    /**
+     * Opens the store of `--store` and `--region`, runs [upload] with it, closes it and ends the
+     * process with the exit code. A bad setting or a store that cannot be opened prints
+     * `<failed>: …` and ends with 1.
+     */
+    fun exit(
+        options: Map<String, String>,
+        failed: String,
+        upload: (AssetStore) -> Int,
+    ): Nothing {
+        val code =
+            try {
+                val store =
+                    openStore(
+                        options["store"]?.takeIf { it.isNotBlank() } ?: "file:storage/assets/",
+                        options["region"]?.takeIf { it.isNotBlank() } ?: "ap-northeast-2",
+                    )
+                try {
+                    upload(store)
+                } finally {
+                    (store as? AutoCloseable)?.close()
+                }
+            } catch (e: IllegalArgumentException) {
+                System.err.println("$failed: ${e.message}")
+                EXIT_FAILED
+            } catch (e: AssetStoreException) {
+                System.err.println("$failed: asset store: ${e.message}")
+                EXIT_FAILED
+            }
+        exitProcess(code)
+    }
+
+    /**
+     * The store of `--store`: `file:<folder>` (development, `storage/assets/` by default) or
+     * `s3://<bucket>/` with the SDK's default credentials. Run by a person, those are the person's: an
+     * SSO profile is not read by the SDK here, so export it first
+     * (`aws configure export-credentials --format powershell | Invoke-Expression`).
+     */
+    fun openStore(
+        location: String,
+        region: String,
+    ): AssetStore {
+        val root = if (location.endsWith("/")) location else "$location/"
+        return when {
+            root.startsWith("file:") -> {
+                LocalFolderAssetStore(AssetStores.localFolder(root))
+            }
+
+            root.startsWith("s3://") -> {
+                // The checks of mollu.assets.store; the address is not used here, but the class wants one.
+                val properties =
+                    AssetsProperties(
+                        store = root,
+                        baseUrl = "https://assets.invalid/",
+                        s3 = AssetsProperties.S3(region = region),
+                    )
+                S3AssetStore.open(properties)
+            }
+
+            else -> {
+                throw IllegalArgumentException(
+                    "--store must be file:<folder> or s3://<bucket>/: \"${location.take(MAX_QUOTED)}\"",
+                )
+            }
+        }
+    }
+
+    /** `file:<folder>` or a bare folder. */
+    fun folderOf(source: String): Path = Path.of(source.removePrefix("file:"))
+
+    const val EXIT_OK = 0
+    const val EXIT_FAILED = 1
+    private const val PNG = "image/png"
+    private const val MAX_QUOTED = 200
+}
