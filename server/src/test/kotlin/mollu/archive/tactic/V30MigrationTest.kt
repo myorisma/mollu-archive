@@ -1,6 +1,7 @@
 package mollu.archive.tactic
 
 import mollu.archive.TestDatabase
+import mollu.archive.basedata.GimmickFile
 import org.flywaydb.core.Flyway
 import org.flywaydb.core.api.FlywayException
 import org.junit.jupiter.api.AfterEach
@@ -44,16 +45,23 @@ class V30MigrationTest {
                 ),
             )
             assertEquals(8, count(c, "select count(*) from gimmicks where boss_key is null and active"))
-            assertEquals(
-                9L,
-                c
-                    .createStatement()
-                    .executeQuery(
-                        "insert into gimmicks (name, player_action, display_order, active, created_at, " +
-                            "updated_at) values ('새 행', false, 99, true, now(), now()) returning id",
-                    ).use { rs -> rs.next().let { rs.getLong(1) } },
+            assertEquals(9L, insertWithoutId(c))
+        }
+    }
+
+    @Test
+    fun `V30 leaves an identity the import moved past the boss gimmicks where it was`() {
+        val schema = schema("imported")
+        migrate(schema, target = "29")
+        // As BaseDataTables.moveGimmickSequencePast(GimmickFile.MAX_ID) does.
+        sql(schema) { c ->
+            c.createStatement().execute(
+                "select setval(pg_get_serial_sequence('gimmicks', 'id'), " +
+                    "greatest((select max(id) from gimmicks), cast(${GimmickFile.MAX_ID} as bigint)))",
             )
         }
+        migrate(schema, target = "30")
+        sql(schema) { c -> assertEquals(GimmickFile.MAX_ID + 1, insertWithoutId(c)) }
     }
 
     @Test
@@ -106,6 +114,14 @@ class V30MigrationTest {
                 c.schema = before
             }
         }
+
+    private fun insertWithoutId(c: Connection): Long =
+        c
+            .createStatement()
+            .executeQuery(
+                "insert into gimmicks (name, player_action, display_order, active, created_at, updated_at) " +
+                    "values ('새 행', false, 99, true, now(), now()) returning id",
+            ).use { rs -> rs.next().let { rs.getLong(1) } }
 
     private fun count(
         c: Connection,
