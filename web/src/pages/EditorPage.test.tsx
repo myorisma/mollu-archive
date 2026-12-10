@@ -790,6 +790,24 @@ describe('EditorPage', () => {
     ).toBeTruthy();
   });
 
+  it("shows the lists' failure over a boss gimmicks 404 that came first", async () => {
+    const students = heldAnswer();
+    serveExample({
+      'GET /api/v1/students': students.answer,
+      'GET /api/v1/bosses/e2e-boss/gimmicks': () => problem(404),
+    });
+    render(<App router={createMemoryRouter(routes, { initialEntries: ['/tactics/T1/edit'] })} />);
+    await act(() => settle());
+    await act(async () => {
+      students.release(problem(500));
+      await settle();
+    });
+
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+      '택틱을 불러오지 못했습니다',
+    );
+  });
+
   it('says that the tactic is gone on a 404', async () => {
     serveExample({ [PUT]: () => problem(404, 'tacticNotFound') });
     await openEditor();
