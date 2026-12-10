@@ -1,5 +1,6 @@
 import type {
   ArmorType,
+  DungeonType,
   ScheduleKind,
   Season,
   Student,
@@ -62,6 +63,14 @@ export const KIND_LABELS: Record<ScheduleKind, string> = {
   multi_floor_raid: '제약해제결전',
   pickup: '픽업',
   other: '기타',
+};
+
+/** A Joint Firing Drill's kind, in Korean (AI decision: the drill kinds of spec 4.1). */
+export const DUNGEON_LABELS: Record<DungeonType, string> = {
+  shooting: '사격',
+  defense: '방어',
+  destruction: '파괴',
+  escort: '호위',
 };
 
 export const TERRAIN_LABELS: Record<TacticContent['terrain'], string> = {
