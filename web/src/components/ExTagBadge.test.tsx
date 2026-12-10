@@ -19,10 +19,10 @@ function tag(changes: Partial<StudentExTag>): StudentExTag {
 
 function badge(changes: Partial<StudentExTag>) {
   const { container } = render(<ExTagBadge tag={tag(changes)} />);
-  return container.querySelector('.ex-tag-badge') as HTMLElement;
+  return container.querySelector('.label-tab') as HTMLElement;
 }
 
-// direction.md 4.2 "EX 단계 태그 표시": the mark's two letters, a number in its own cell, a mode's
+// direction.md 4.2 "Label tabs": the mark's two letters, a number in its own cell, a mode's
 // ON filled and OFF not.
 describe('ExTagBadge', () => {
   it.each<[StudentExTag['mark'], string]>([
@@ -36,9 +36,9 @@ describe('ExTagBadge', () => {
   ])('writes %s as %s, not filled and without a number', (mark, text) => {
     const drawn = badge({ mark, name: '이름 전체' });
 
-    expect(drawn.querySelector('.ex-tag-text')?.textContent).toBe(text);
-    expect(drawn.querySelector('.ex-tag-number')).toBeNull();
-    expect(drawn.className).toBe('ex-tag-badge');
+    expect(drawn.querySelector('.label-tab-text')?.textContent).toBe(text);
+    expect(drawn.querySelector('.label-tab-number')).toBeNull();
+    expect(drawn.className).toBe('label-tab is-tag');
     // The tag's full name is not drawn: only the hidden text and the bubble say it.
     expect(drawn.textContent).not.toContain('이름 전체');
   });
@@ -46,10 +46,10 @@ describe('ExTagBadge', () => {
   it('puts a number in its own cell after the letters', () => {
     const drawn = badge({ mark: 'charge', number: 2 });
 
-    expect(drawn.querySelector('.ex-tag-text')?.textContent).toBe('충전');
-    const cell = drawn.querySelector('.ex-tag-number');
+    expect(drawn.querySelector('.label-tab-text')?.textContent).toBe('충전');
+    const cell = drawn.querySelector('.label-tab-number');
     expect(cell?.textContent).toBe('2');
-    expect(cell?.previousElementSibling?.classList.contains('ex-tag-text')).toBe(true);
+    expect(cell?.previousElementSibling?.classList.contains('label-tab-text')).toBe(true);
     expect(drawn.classList.contains('has-number')).toBe(true);
   });
 
@@ -57,7 +57,9 @@ describe('ExTagBadge', () => {
     const on = badge({ mark: 'mode', modeState: 'on', number: 1 });
     expect(on.textContent).toBe('ON');
     expect(on.classList.contains('is-filled')).toBe(true);
-    expect(on.querySelector('.ex-tag-number')).toBeNull();
+    expect(on.querySelector('.label-tab-number')).toBeNull();
+    // Latin words take no optical padding (styles.css).
+    expect(on.classList.contains('is-latin')).toBe(true);
 
     const off = badge({ mark: 'mode', modeState: 'off' });
     expect(off.textContent).toBe('OFF');

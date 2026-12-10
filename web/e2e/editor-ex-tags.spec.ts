@@ -87,7 +87,7 @@ function taggedDocument(steps: unknown[] = []) {
   };
 }
 
-test('puts an EX step tag in from the palette, and the read screen draws its badge', async ({
+test('puts an EX step tag in from the palette, and the read screen draws its tab', async ({
   context,
   page,
 }) => {
@@ -108,8 +108,9 @@ test('puts an EX step tag in from the palette, and the read screen draws its bad
   await expect(tagChips.nth(1)).toHaveAccessibleName(`${TAGGED.name} 2충전`);
   await expect(tagChips.nth(2)).toHaveAccessibleName(`${TAGGED.name} 연사모드 진입`);
   await expect(ex.getByRole('button', { name: /꺼진 태그/ })).toHaveCount(0);
-  await expect(tagChips.nth(0).locator('.ex-tag-badge')).toHaveText('충전1');
-  await expect(tagChips.nth(0).locator('.ex-tag-badge')).toHaveAttribute('aria-hidden', 'true');
+  // The row ends in the EX kind tag; the class is in the name (direction.md 5.8 "Palette rows").
+  await expect(tagChips.nth(0).locator('.kind-tag')).toHaveText('EX');
+  await expect(tagChips.nth(0).locator('.kind-tag')).toHaveAttribute('aria-hidden', 'true');
 
   await page.getByRole('button', { name: '+ 카드 추가' }).click();
   await ex.getByRole('button', { name: `${TAGGED.name} 1충전`, exact: true }).click();
@@ -117,7 +118,7 @@ test('puts an EX step tag in from the palette, and the read screen draws its bad
   // The tag's block alone: no plain EX comes after it by itself (spec 6.3).
   await expect(blocks).toHaveCount(1);
   await expect(blocks.locator('.block-spoken')).toHaveText(`EX 1충전 ${TAGGED.name}`);
-  await expect(blocks.locator('.ex-tag-badge')).toHaveText('충전1');
+  await expect(blocks.locator('.label-tab')).toHaveText('충전1');
   expect(await seriousViolations(page), 'the editor').toEqual([]);
 
   await page.getByRole('button', { name: '저장', exact: true }).click();
@@ -127,45 +128,33 @@ test('puts an EX step tag in from the palette, and the read screen draws its bad
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('태그 택틱');
   const read = page.locator('li.block-ex');
   await expect(read).toHaveCount(1);
-  await expect(read.locator('.ex-tag-badge')).toHaveText('충전1');
+  await expect(read.locator('.label-tab')).toHaveText('충전1');
   await expect(read.locator('.block-spoken')).toHaveText(`EX 1충전 ${TAGGED.name}`);
   // The face's name bubble has the tag's full name too.
   await expect(read.locator('.face-tile')).toHaveAttribute('data-name', `${TAGGED.name} 1충전`);
   expect(await seriousViolations(page), 'the read screen').toEqual([]);
 });
 
-/** The boxes of the badges, the blocks and the name lines of the first card, by row. */
-async function cardBoxes(page: Page) {
+/** The boxes of the first card's face tiles and the label tabs in them. */
+async function tabBoxes(page: Page) {
   return page
     .locator('.tactic-card .block-list')
     .first()
-    .evaluate((list) => {
-      const box = (element: Element) => {
-        const { top, bottom, left, right } = element.getBoundingClientRect();
-        return { top, bottom, left, right };
-      };
-      const blocks = [...list.querySelectorAll(':scope > li.block')];
-      return {
-        blocks: blocks.map((block) => ({
-          box: box(block),
-          badge: block.querySelector('.ex-tag-badge')
-            ? box(block.querySelector('.ex-tag-badge') as Element)
-            : null,
-          names: [...block.querySelectorAll('.student-name')]
-            .filter((name) => name.getClientRects().length > 0)
-            .map(box),
-        })),
-      };
-    });
+    .evaluate((list) =>
+      [...list.querySelectorAll(':scope > li.block .face-tile.is-main')].map((tile) => {
+        const box = (element: Element) => {
+          const { top, bottom, left, right } = element.getBoundingClientRect();
+          return { top, bottom, left, right };
+        };
+        const tab = tile.querySelector(':scope > .label-tab');
+        return { face: box(tile), tab: tab ? box(tab) : null };
+      }),
+    );
 }
 
-// direction.md 4.2 "배지 자리": the 8px below a tile is within the gap between lines, so a badge
-// never touches the next line's blocks; with the names on, a tagged card's name lines go 7px
-// down, clear of the badges.
-test('keeps a hanging badge off the next line and the names at 390px', async ({
-  context,
-  page,
-}) => {
+// direction.md 4.2 "Label tabs": a tab's right and bottom edges are the face's frame, so nothing
+// hangs out of the face onto the next line or the frame of its plate.
+test('keeps every tab inside its face at 390px', async ({ context, page }) => {
   await signUp(page, MEMBER_SUBJECT, '작성자');
   const ex = (id: string, studentId: number, exTagId?: number) => ({
     type: 'ex',
@@ -199,31 +188,21 @@ test('keeps a hanging badge off the next line and the names at 390px', async ({
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto(readPath(publicId));
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('태그 줄 택틱');
-  const badges = page.locator('.tactic-card .ex-tag-badge');
+  const badges = page.locator('.tactic-card .label-tab');
   await expect(badges).toHaveCount(5);
   await expect(badges.nth(2)).toHaveText('ON');
   await expect(badges.nth(3)).toHaveText('기타');
 
-  // The names by the faces never show (direction.md 29.7): one layout to check.
-  const { blocks } = await cardBoxes(page);
-  const rows = new Set(blocks.map((block) => Math.round(block.box.top)));
-  expect(rows.size, `the card wraps at 390px`).toBeGreaterThan(1);
-  for (const [at, block] of blocks.entries()) {
-    const badge = block.badge;
-    if (badge === null) continue;
-    const below = blocks.filter((other) => other.box.top >= block.box.bottom - 0.5);
-    for (const other of below) {
-      expect(badge.bottom, `block ${at + 1}'s badge stays above the next line`).toBeLessThanOrEqual(
-        other.box.top + 0.5,
-      );
-    }
-    for (const name of blocks.flatMap((each) => each.names)) {
-      const apart =
-        badge.bottom <= name.top ||
-        name.bottom <= badge.top ||
-        badge.right <= name.left ||
-        name.right <= badge.left;
-      expect(apart, `block ${at + 1}'s badge does not touch a name line`).toBe(true);
-    }
+  const faces = await tabBoxes(page);
+  expect(faces.filter((face) => face.tab !== null)).toHaveLength(5);
+  for (const [at, { face, tab }] of faces.entries()) {
+    if (tab === null) continue;
+    const where = `block ${at + 1}'s tab`;
+    expect(Math.abs(tab.right - face.right), `${where} ends at the face's right`).toBeLessThan(0.5);
+    expect(Math.abs(tab.bottom - face.bottom), `${where} sits on the face's bottom`).toBeLessThan(
+      0.5,
+    );
+    expect(tab.left, `${where} fits in the face`).toBeGreaterThanOrEqual(face.left);
+    expect(tab.top, `${where} fits in the face`).toBeGreaterThanOrEqual(face.top);
   }
 });

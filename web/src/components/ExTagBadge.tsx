@@ -2,21 +2,21 @@ import type { StudentExTag } from '../api';
 import { exTagBadgeFace } from '../tactic/exTags';
 
 /**
- * An EX step tag's badge on a face's bottom right corner (direction.md 4.2 "EX 단계 태그 표시",
- * 5.8 "EX 단계 태그 버튼"): a 4px round box in a --line-strong edge and a --paper ring with the
- * mark's two letters, and the number in an --ink cell after them. A mode's ON is filled with
- * --ink, its OFF is not. 16px high on a block, 15px on a palette button (styles.css). Decoration:
- * the block's hidden text and the button's name say the tag's full name.
+ * An EX step tag's label tab in a face's bottom right corner (direction.md 4.2 "Label tabs"):
+ * paper with --ink letters, the mark's two letters and the number in an --ink cell after them. A
+ * mode's ON is filled with --ink, its OFF is not; these two Latin words take no optical padding
+ * (styles.css). Decoration: the block's hidden text and its name bubble say the tag's full name.
  */
 export function ExTagBadge({ tag }: { tag: StudentExTag }) {
   const face = exTagBadgeFace(tag);
-  const classes = ['ex-tag-badge'];
+  const classes = ['label-tab', 'is-tag'];
   if (face.filled) classes.push('is-filled');
   if (face.number !== null) classes.push('has-number');
+  if (tag.mark === 'mode') classes.push('is-latin');
   return (
     <span className={classes.join(' ')} aria-hidden="true">
-      <span className="ex-tag-text">{face.text}</span>
-      {face.number !== null && <span className="ex-tag-number">{face.number}</span>}
+      <span className="label-tab-text">{face.text}</span>
+      {face.number !== null && <span className="label-tab-number">{face.number}</span>}
     </span>
   );
 }

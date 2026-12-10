@@ -1,8 +1,8 @@
 import type { StudentExTag } from '../api';
 
-// The EX step tags (spec 6.2 "EX 단계 태그", direction.md 4.2 "EX 단계 태그 표시"): a block and a
-// palette button show a tag as a badge of its mark's two letters, not its full name. The full name
-// is only in the hidden text, the name bubble and the palette.
+// The EX step tags (spec 6.2 "EX 단계 태그", direction.md 4.2 "Label tabs"): a block shows a tag
+// as a label tab of its mark's two letters, not its full name. The full name is only in the hidden
+// text, the name bubble and the palette.
 
 export type ExTagMark = StudentExTag['mark'];
 

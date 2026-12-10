@@ -212,6 +212,10 @@ const PAIRS: { foreground: string; backgrounds: string[]; minimum: number }[] = 
   // The class lettering (step 11d, direction.md 2.5): letters, so 4.5:1 on paper and fog.
   { foreground: '--class-striker', backgrounds: ['--paper', '--fog'], minimum: 4.5 },
   { foreground: '--class-special', backgrounds: ['--paper', '--fog'], minimum: 4.5 },
+  // A skill piece's kind tab and tag: 12px Bold words on their fill (direction.md 2.6).
+  { foreground: '--on-kind-basic', backgrounds: ['--kind-basic'], minimum: 4.5 },
+  { foreground: '--on-kind-copy', backgrounds: ['--kind-copy'], minimum: 4.5 },
+  { foreground: '--on-kind-ex', backgrounds: ['--kind-ex'], minimum: 4.5 },
 ];
 
 const CASES = (['light', 'dark'] as const).flatMap((theme) =>
@@ -347,14 +351,12 @@ describe('the type', () => {
 
   it('sets a size only with a step', () => {
     expect(declarationsNamed('font-size').length).toBeGreaterThan(0);
-    // Below the steps, only the EX step tag's badge: 10px on a block, 9px on a palette button, to
-    // fit a face's corner (direction.md 4.2 "EX 단계 태그 표시", 5.8). Off the steps, the formation
-    // card's star digit, a share of the card's height (direction.md 27 "편성 card at 80%").
+    // Nothing below the steps: the label tabs retired the 10px and 9px badges (direction.md 4.2
+    // "Label tabs"). Off the steps, the formation card's star digit, a share of the card's height
+    // (direction.md 27 "편성 card at 80%").
     expect(
       outside('font-size', (value) => /^var\(--size-(2xs|xs|sm|md|lg|xl|2xl)\)$/.test(value)),
     ).toEqual([
-      '.ex-tag-badge: 10px',
-      '.pal-tile > .ex-tag-badge: 9px',
       '.fcard-digit: calc(16.8 * var(--fc-ch))',
       // The My tactics card's display words, the game's difficulty card at size 작게 2 (direction.md
       // 5.8 "내 택틱"): the faint boss name, the boss and the difficulty, the party count's number,
@@ -374,6 +376,8 @@ describe('the type', () => {
       '.student-chip .student-name-variant: var(--size-2xs)',
       '.form-badge: var(--size-2xs)',
       '.face-tile::after: var(--size-2xs)',
+      // The label tabs on skill pieces and a palette row's kind tag (direction.md 4.2, 5.8).
+      '.label-tab: var(--size-2xs)',
       // The formation card's variant line, its form plate, a small card's name and a phone's role box (direction.md
       // 5.8 "편성 카드").
       '.fcard-variant: var(--size-2xs)',
@@ -387,6 +391,7 @@ describe('the type', () => {
       '.growth-error: var(--size-2xs)',
       // The chip on the locked editor's frame (direction.md 5.8 "Locked editor").
       '.lock-chip: var(--size-2xs)',
+      '.kind-tag: var(--size-2xs)',
       '.palette-note: var(--size-2xs)',
       // The steps header's count and the digit keys' plates (direction.md 29.8).
       '.steps-count: var(--size-2xs)',
@@ -684,7 +689,6 @@ describe('the rounding (direction.md 4.1)', () => {
   // Buttons and chips are round rects, never pills. Only marks and dots may be fully round.
   // The portrait's drawn head and shoulders are marks too (direction.md 5.15).
   const MARKS = [
-    '.skill-symbol',
     '.copy-warning-mark',
     '.visibility-dot',
     '.portrait-shape::before',
@@ -942,16 +946,6 @@ describe('the party notice (direction.md 29.4, 29.9)', () => {
       '1.5px dashed var(--line-off)',
     ]);
     expect(onlyRule('.editor-lock.is-locked .party-undo').get('color')).toBe('var(--ink-muted)');
-  });
-});
-
-describe('the copy mark in the palette (direction.md 29.5)', () => {
-  it('stays 18px on the face and, without a face picture, after the name', () => {
-    const mark = onlyRule(
-      '.pal-tile > .skill-symbol.is-copier, .pal-skill > .skill-symbol.is-copier',
-    );
-    expect(mark.get('width')).toBe('18px');
-    expect(mark.get('height')).toBe('18px');
   });
 });
 

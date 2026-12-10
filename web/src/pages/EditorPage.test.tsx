@@ -218,9 +218,9 @@ describe('EditorPage', () => {
     ).toBe(true);
   });
 
-  // direction.md 5.8 "Palette buttons": one frame for every skill chip, the kind on the face's
-  // corner.
-  it('draws the skill chips in one frame, with the turning arrow on the basic skills only', async () => {
+  // direction.md 5.8 "Palette buttons", "Palette rows": one frame for every skill chip, the kind
+  // tag at the row's end.
+  it('draws the skill chips in one frame, each row ending in its kind tag', async () => {
     serveExample();
     await openEditor();
 
@@ -234,24 +234,24 @@ describe('EditorPage', () => {
     expect(ex.length).toBeGreaterThan(0);
     expect(ex.map((chip) => chip.className)).toEqual(ex.map(() => 'pal pal-skill pal-ex'));
     expect(basic.map((chip) => chip.className)).toEqual(basic.map(() => 'pal pal-skill pal-basic'));
-    for (const chip of ex) expect(chip.querySelector('.skill-symbol')).toBeNull();
-    for (const chip of basic) {
-      expect(chip.querySelector('.skill-symbol.is-basic')?.getAttribute('aria-hidden')).toBe(
-        'true',
-      );
-    }
-    // On the face's corner where there is a face, after the name where there is none (the
-    // example's students have no image); the chips are named by the student alone.
-    for (const chip of basic) {
-      const symbol = chip.querySelector('.skill-symbol');
-      const tile = chip.querySelector('.pal-tile');
-      if (tile) expect(symbol?.parentElement).toBe(tile);
-      else expect(symbol?.previousElementSibling?.classList.contains('student-name')).toBe(true);
-    }
-    // The EX chips end with their digit key (direction.md 29.8), drawn for the eye only.
-    const withoutKey = (chip: HTMLElement) =>
-      chip.textContent?.replace(chip.querySelector('.pal-key')?.textContent ?? '', '');
-    expect(basic.map((chip) => chip.textContent)).toEqual(ex.map(withoutKey));
+    // direction.md 5.8 "Palette rows": no tab on the face; the row ends in the EX row's digit key
+    // (29.8) and the kind tag, both drawn for the eye only, so the chips are named by the student.
+    for (const chip of [...ex, ...basic]) expect(chip.querySelector('.label-tab')).toBeNull();
+    const end = (chip: HTMLElement) =>
+      Array.from(chip.querySelectorAll('.pal-end > *'), (each) => [
+        each.className,
+        each.textContent,
+        each.getAttribute('aria-hidden'),
+      ]);
+    expect(ex.map(end)).toEqual(
+      ex.map((chip) => [
+        ['pal-key', chip.getAttribute('aria-keyshortcuts'), 'true'],
+        ['kind-tag is-ex', 'EX', 'true'],
+      ]),
+    );
+    expect(basic.map(end)).toEqual(basic.map(() => [['kind-tag is-basic', '기본', 'true']]));
+    const name = (chip: HTMLElement) => chip.querySelector('.student-name')?.textContent;
+    expect(basic.map(name)).toEqual(ex.map(name));
   });
 
   // direction.md 5.8 "EX 단계 태그 버튼": only for a student of the party.
@@ -270,18 +270,20 @@ describe('EditorPage', () => {
     const family = exGroup().querySelector('.pal-ex-family') as HTMLElement;
     const buttons = within(family).getAllByRole('button');
     expect(buttons.map((button) => button.textContent)).toEqual([
-      '시험학생사2',
-      '시험학생사 1충전충전1',
-      '시험학생사 2충전충전2',
+      '시험학생사2EX',
+      '시험학생사 1충전EX',
+      '시험학생사 2충전EX',
     ]);
     expect(buttons.map((button) => button.className)).toEqual([
       'pal pal-skill pal-ex',
       'pal pal-skill pal-ex-tag',
       'pal pal-skill pal-ex-tag',
     ]);
-    // The badge is drawn for the eye only: the chip is named by the student and the tag.
+    // The EX kind tag at the row's end, no keycap and no tab (direction.md 5.8 "Palette rows"),
+    // drawn for the eye only: the chip is named by the student and the tag.
     expect(within(family).getByRole('button', { name: '시험학생사 2충전' })).toBe(buttons[2]);
-    expect(buttons[1].querySelector('.ex-tag-badge')?.getAttribute('aria-hidden')).toBe('true');
+    expect(buttons[1].querySelector('.kind-tag.is-ex')?.getAttribute('aria-hidden')).toBe('true');
+    expect(buttons[1].querySelector('.pal-key, .label-tab')).toBeNull();
     // The other members have no tags and no family.
     expect(exGroup().querySelectorAll('.pal-ex-family')).toHaveLength(1);
   });
@@ -297,7 +299,7 @@ describe('EditorPage', () => {
     const added = card.querySelectorAll('li.block-ex');
     const last = added[added.length - 1];
     expect(last.querySelector('.block-spoken')?.textContent).toBe('EX 1충전 시험학생사');
-    expect(last.querySelector('.ex-tag-badge')?.textContent).toBe('충전1');
+    expect(last.querySelector('.label-tab')?.textContent).toBe('충전1');
     // A tag's block is one block: no plain EX comes after it by itself (spec 6.3).
     expect(added).toHaveLength(3);
 
@@ -327,7 +329,7 @@ describe('EditorPage', () => {
       '시험학생이(수영복)',
     ]);
     for (const chip of chips) {
-      expect(chip.querySelector('.skill-symbol.is-copy')?.getAttribute('aria-hidden')).toBe('true');
+      expect(chip.querySelector('.kind-tag.is-copy')?.getAttribute('aria-hidden')).toBe('true');
     }
 
     // A chip puts a copy of its student at the end of the chosen card.
