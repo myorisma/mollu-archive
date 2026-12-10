@@ -14,9 +14,7 @@ import mollu.archive.jooq.tables.references.BOSSES
 import mollu.archive.jooq.tables.references.BOSS_LOBBY_BACKGROUNDS
 import mollu.archive.jooq.tables.references.TACTICS
 import mollu.archive.security.CurrentMember
-import mollu.archive.tactic.document.TacticDocument
 import org.jooq.DSLContext
-import org.jooq.Record
 import org.slf4j.LoggerFactory
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication
 import org.springframework.http.MediaType
@@ -200,35 +198,30 @@ class MyTacticService(
                 // A Long: a large page number must not overflow into an earlier page.
                 .offset((page - 1).toLong() * PAGE_SIZE)
                 .fetch()
-        val takenDown = TacticCards.takenDown(dsl, records)
-        val documents = records.map { readDocument(it) }
-        val previews = documents.map { TacticCards.previewOf(it) }
-        val students = dsl.tacticStudents(previews.flatMap { p -> p.members.map { it.studentId } }.toSet(), assets)
+        val (rows, students) = TacticCardRow.of(dsl, assets, records, log, "My tactics preview")
         val items =
-            records.mapIndexed { index, r ->
-                val preview = previews[index]
-                val ownStudents = preview.members.map { it.studentId }.toSet()
-                val difficulty = code(r.get(TACTICS.DIFFICULTY), { Difficulty.fromCode(it) })
+            rows.map { row ->
+                val r = row.record
                 MyTacticItem(
                     publicId = r.get(TACTICS.PUBLIC_ID)!!,
                     title = r.get(TACTICS.TITLE)!!,
-                    boss = TacticCards.bossOf(r, difficulty, takenDown, assets),
-                    content = code(r.get(TACTICS.CONTENT), { Content.fromCode(it) }),
-                    difficulty = difficulty,
-                    terrain = code(r.get(TACTICS.TERRAIN), { Terrain.fromCode(it) }),
-                    armorType = code(r.get(TACTICS.ARMOR_TYPE), { ArmorType.fromCode(it) }),
-                    visibility = code(r.get(TACTICS.VISIBILITY), { Visibility.fromCode(it) }),
+                    boss = row.boss,
+                    content = row.content,
+                    difficulty = row.difficulty,
+                    terrain = row.terrain,
+                    armorType = row.armorType,
+                    visibility = tacticCode(r.get(TACTICS.VISIBILITY)) { Visibility.fromCode(it) },
                     hidden = r.get(TACTICS.HIDDEN_AT) != null,
                     // tactics_draft_pair_check: the draft and its time are set together.
                     hasDraft = r.get(TACTICS.DRAFT_SAVED_AT) != null,
                     createdAt = r.get(TACTICS.CREATED_AT)!!.toInstant(),
                     updatedAt = r.get(TACTICS.UPDATED_AT)!!.toInstant(),
-                    partyCount = TacticCards.partyCountOf(documents[index]),
+                    partyCount = row.partyCount,
                     score = r.get(TACTICS.SCORE),
-                    preview = preview,
-                    students = students.filter { it.id in ownStudents },
-                    likeCount = TacticCards.likeCountOf(r),
-                    liked = TacticCards.likedOf(r),
+                    preview = row.preview,
+                    students = row.studentsOf(students),
+                    likeCount = row.likeCount,
+                    liked = row.liked,
                 )
             }
         return MyTacticListResponse(
@@ -238,24 +231,6 @@ class MyTacticService(
             totalCount = total,
         )
     }
-
-    /**
-     * The saved document, or null when it no longer reads back. Only what [StoredTacticJson] lets
-     * out is logged: the tactic, the kind of the error and its masked path.
-     */
-    private fun readDocument(r: Record): TacticDocument? =
-        try {
-            StoredTacticJson.readDocument(r.get(TACTICS.DOCUMENT)!!.data(), r.get(TACTICS.PUBLIC_ID)!!)
-        } catch (error: UnreadableStoredJsonException) {
-            log.warn("{}; its My tactics preview is left empty", error.message)
-            null
-        }
-
-    /** The column checks allow only known codes, so an unknown one is a broken database. */
-    private fun <T> code(
-        value: String?,
-        fromCode: (String) -> T?,
-    ): T = checkNotNull(value?.let(fromCode)) { "Unknown code in the tactics table: $value" }
 
     companion object {
         /** Fixed (decision 7). */
@@ -308,13 +283,7 @@ class MyTacticController(
     }
 
     @ExceptionHandler(TacticException::class)
-    fun tacticProblem(error: TacticException): ResponseEntity<TacticProblem> {
-        val body = TacticProblem.of(error.code, error.errors, error.currentRevision)
-        return ResponseEntity
-            .status(body.status)
-            .contentType(MediaType.APPLICATION_PROBLEM_JSON)
-            .body(body)
-    }
+    fun tacticProblem(error: TacticException): ResponseEntity<TacticProblem> = tacticProblemResponse(error)
 }
 
 /** Digits only: no sign, no space, no `1e2`. */
