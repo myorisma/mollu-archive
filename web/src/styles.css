@@ -2731,17 +2731,6 @@ input {
   cursor: not-allowed;
 }
 
-/* Text a screen reader reads and the eye does not see: the name of a button drawn as a picture
-   alone (the phone header's menu button, direction.md 5.1). */
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 /*
  * Notices (direction.md 5.3, 5.4). An error never shows by its color alone: the panel has an edge,
  * and the rose text of the others is bold and says what went wrong.
