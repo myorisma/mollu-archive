@@ -1,5 +1,5 @@
 import { ApiError, type LikeResponse } from '../api';
-import { errorMessage } from '../errorMessages';
+import { codeMessage, errorMessage } from '../errorMessages';
 
 // The read screen's button row (direction.md 5.10 "읽기 화면 버튼 줄"): the like changes at the
 // press, before the answer, and goes back when the server says no. It also keeps the tactic in the
@@ -31,7 +31,7 @@ export function likeReverted(now: Reactions, before: Reactions): Reactions {
 export const GONE = '이 택틱을 더 볼 수 없습니다. 화면을 새로 고쳐 주세요.';
 
 /** Why a hidden tactic's fork is off, under the row and as a failure (5.10 "숨긴 택틱의 복제"). */
-export const HIDDEN_FORK = '숨긴 택틱은 복제할 수 없습니다.';
+export const HIDDEN_FORK = codeMessage('tacticHidden');
 
 /** What the row does when a press of it fails. */
 export type Failure =
