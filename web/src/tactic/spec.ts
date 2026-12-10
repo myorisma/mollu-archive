@@ -79,7 +79,10 @@ export function specSummary(
   return shown.length === 0 ? null : { shown: shown.join(' · '), spoken: spoken.join(', ') };
 }
 
-/** One row of the spec table: each column's words, or null for an empty one. */
+/**
+ * One row of the spec table: each column's words, or null for an empty one. The star's words say
+ * both stars, for the screen reader; the table draws one (direction.md 34.1).
+ */
 export type SpecRow = {
   level: string | null;
   star: string | null;
@@ -101,15 +104,11 @@ export function specRow(spec: MemberSpec | null | undefined): SpecRow {
   const at = (path: SpecPath) => readSpec(spec, path);
   const written = (value: number | undefined, words: (value: number) => string) =>
     value === undefined ? null : words(value);
-  const weapon = [
-    written(at('weaponStar'), (value) => `${value}성`),
-    written(at('weaponLevel'), (value) => `Lv${value}`),
-  ].filter((part) => part !== null);
   const equipment = (spec?.equipmentTiers ?? []).map((tier) => `T${tier}`);
   return {
     level: written(at('level'), String),
-    star: written(at('star'), (value) => `${value}성`),
-    weapon: weapon.length === 0 ? null : weapon.join(' '),
+    star: specSummary(spec)?.spoken ?? null,
+    weapon: written(at('weaponLevel'), (value) => `Lv${value}`),
     skills: grouped(SKILL_KEYS.map((key) => at(`skills.${key}`))),
     equipment: equipment.length === 0 ? null : equipment.join(' '),
     uniqueItem: written(at('uniqueItemTier'), (value) => `${value}단계`),

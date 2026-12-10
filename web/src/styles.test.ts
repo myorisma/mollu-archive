@@ -577,6 +577,15 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
     expect(onlyRule('.fcard-digit-img').get('height')).toBe('50%');
   });
 
+  it('draws the read table star 27 by 26px, its CSS star 26px as 28 hundredths (direction.md 34.1)', () => {
+    const star = onlyRule('.spec-star .fcard-stars');
+    expect(['width', 'height', '--fc-ch'].map((name) => star.get(name))).toEqual([
+      '27px',
+      '26px',
+      'calc(26px / 28)',
+    ]);
+  });
+
   it('hangs the assist badge a little above the card top, on a layer that is not clipped', () => {
     const badge = onlyRule('.fcard-assist');
     expect(['width', 'height', 'right', 'top'].map((name) => badge.get(name))).toEqual([

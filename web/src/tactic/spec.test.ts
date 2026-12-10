@@ -46,8 +46,8 @@ describe('the table’s row', () => {
   it('writes every value in its column', () => {
     expect(specRow(FULL)).toEqual({
       level: '87',
-      star: '5성',
-      weapon: '4성 Lv60',
+      star: '5성, 전용무기 4성',
+      weapon: 'Lv60',
       skills: '5/10/10/10',
       equipment: 'T9 T9 T8',
       uniqueItem: '2단계',
@@ -69,6 +69,8 @@ describe('the table’s row', () => {
       potential: '—/—/0',
     });
     expect(Object.values(specRow({ skills: {}, equipmentTiers: [] }))).toEqual(Array(8).fill(null));
+    // The star column says the student's star alone without a unique weapon star (34.1).
+    expect(specRow({ star: 4 }).star).toBe('4성');
   });
 
   it('knows whether anything is written, a level 0 included', () => {
