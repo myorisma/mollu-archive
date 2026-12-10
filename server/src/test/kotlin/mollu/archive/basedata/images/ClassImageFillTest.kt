@@ -80,7 +80,6 @@ class ClassImageFillTest : BaseDataDbTest() {
         assertEquals(2, keys.size)
         val special = AssetKeys.uiIcon(AssetPrefixes.UI_CLASS, "special", TestPng.bytes(11))
         assertEquals(listOf(special), keys.filter { "special" in it })
-        assertEquals(emptyMap(), store.metadata(special))
 
         val result = filler.run(store, pictures)
 

@@ -5,10 +5,8 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse
 import mollu.archive.assets.AssetTakedown
 import mollu.archive.assets.AssetsProperties
 import mollu.archive.assets.UiIconKind
-import mollu.archive.jooq.tables.references.OPERATION_FLAGS
 import mollu.archive.jooq.tables.references.UI_ICONS
 import org.jooq.DSLContext
-import org.jooq.impl.DSL
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
@@ -36,15 +34,11 @@ class IconsController(
         content = [MediaContent(schema = Schema(implementation = IconsResponse::class))],
     )
     fun icons(): IconsResponse {
-        val takenDownPrefixes =
-            UiIconKind.entries
-                .filter { kind ->
-                    dsl.fetchExists(DSL.selectOne().from(OPERATION_FLAGS).where(AssetTakedown.covers(kind.prefix)))
-                }.toSet()
+        val takenDown = AssetTakedown.takenDownOf(dsl, UiIconKind.entries.map { it.prefix })
         val urls =
             dsl.selectFrom(UI_ICONS).fetch().associate { r ->
                 val kind = UiIconKind.of(r.kind!!)
-                val shown = kind != null && kind !in takenDownPrefixes && !r.takenDown!!
+                val shown = kind != null && kind.prefix !in takenDown && !r.takenDown!!
                 (r.kind!! to r.code!!) to if (shown) assets.urlOf(r.storageKey) else null
             }
 

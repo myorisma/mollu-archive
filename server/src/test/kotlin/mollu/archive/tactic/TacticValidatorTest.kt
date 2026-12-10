@@ -63,7 +63,7 @@ class TacticValidatorTest {
     private fun errors(
         tactic: TacticContent,
         visibility: Visibility = Visibility.PRIVATE,
-    ): List<TacticError> = validator.validateSave(tactic, visibility).errors
+    ): List<TacticError> = validator.validateSave(tactic, visibility)
 
     private fun assertValid(
         tactic: TacticContent,
@@ -90,10 +90,10 @@ class TacticValidatorTest {
 
     @Test
     fun `the default sample and the spec example pass`() {
-        assertEquals(TacticValidation(emptyList()), validator.validateSave(content(), Visibility.PUBLIC))
+        assertEquals(emptyList(), validator.validateSave(content(), Visibility.PUBLIC))
         // The example points at gimmick 32, which is switched off: still accepted (6.5-2).
         assertEquals(
-            TacticValidation(emptyList()),
+            emptyList(),
             validator.validateSave(content(document = TacticExample.document()), Visibility.PRIVATE),
         )
     }
@@ -886,8 +886,8 @@ class TacticValidatorTest {
             val hp = StartHp(BigDecimal("111"), BigDecimal("1000"))
             val document = case.document.copy(parties = case.document.parties.map { it.copy(startHp = hp) })
             val result = validator.validateSave(content(document = document), visibility)
-            assertEquals(case.errors.toSet(), result.errors.toSet(), "$visibility")
-            assertEquals(case.errors.size, result.errors.size, "$visibility: an error came twice")
+            assertEquals(case.errors.toSet(), result.toSet(), "$visibility")
+            assertEquals(case.errors.size, result.size, "$visibility: an error came twice")
         }
     }
 

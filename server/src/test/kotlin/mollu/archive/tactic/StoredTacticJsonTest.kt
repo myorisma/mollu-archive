@@ -26,7 +26,10 @@ class StoredTacticJsonTest {
 
         assertTrue(error is UnrecognizedPropertyException)
         assertEquals("parties[0].steps[1].*", StoredTacticJson.schemaPath(error))
-        assertEquals("UnrecognizedPropertyException at parties[0].steps[1].*", StoredTacticJson.describe(error))
+        assertEquals(
+            "Unreadable x: UnrecognizedPropertyException at parties[0].steps[1].*",
+            StoredTacticJson.unreadable("x", error).message,
+        )
     }
 
     @Test
@@ -57,7 +60,10 @@ class StoredTacticJsonTest {
         val error = assertFailsWith<JacksonException> { TacticJson.mapper.readTree("[".repeat(40) + "]".repeat(40)) }
 
         assertTrue(error is StreamConstraintsException, error.javaClass.name)
-        assertEquals("StreamConstraintsException at ${StoredTacticJson.ROOT}", StoredTacticJson.describe(error))
+        assertEquals(
+            "Unreadable x: StreamConstraintsException at ${StoredTacticJson.ROOT}",
+            StoredTacticJson.unreadable("x", error).message,
+        )
     }
 
     @Test

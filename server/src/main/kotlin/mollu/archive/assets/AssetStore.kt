@@ -27,30 +27,14 @@ interface AssetStore {
      * Stores [bytes] under [key], with the immutable cache header. [contentType] must be one the
      * key's prefix allows ([AssetPrefixes]); anything else is refused, so that no HTML or SVG goes
      * out from the asset host. A store that sends the bytes over a network sends their SHA-256 for
-     * the far end to check; the local folder writes a temporary file and moves it into place.
+     * the far end to check; the local folder writes a temporary file and moves it into place. No
+     * object metadata is sent: CloudFront would show it to every visitor.
      */
     fun put(
         key: String,
         bytes: ByteArray,
         contentType: String,
-    ) = put(key, bytes, contentType, emptyMap())
-
-    /**
-     * [put] with [metadata]: short notes kept with the object, such as the version of the tool that
-     * wrote it (S3 user metadata, `x-amz-meta-<name>`). Names and values must pass
-     * [AssetMetadata.check]. Writing a key again replaces its metadata, so give the same notes.
-     * CloudFront may send S3 user metadata to visitors as `x-amz-meta-*` response headers, so put
-     * nothing here that should stay private.
-     */
-    fun put(
-        key: String,
-        bytes: ByteArray,
-        contentType: String,
-        metadata: Map<String, String>,
     )
-
-    /** The metadata [put] kept with [key] (empty when none), or null when there is no such object. */
-    fun metadata(key: String): Map<String, String>?
 
     /** Removes [key]. No error when there is no such object. */
     fun delete(key: String)
@@ -67,24 +51,6 @@ interface AssetStore {
      * download, so that a wrong folder, bucket or permission shows before the first request.
      */
     fun checkWritable(prefix: String)
-}
-
-/** The rules for [AssetStore.put]'s metadata, the same for every store. */
-object AssetMetadata {
-    private val NAME = Regex("[a-z][a-z0-9-]{0,39}")
-    private val VALUE = Regex("[\\x20-\\x7E]{1,500}")
-    private const val MAX_ENTRIES = 8
-
-    /** Throws [AssetStoreException] unless every name is lowercase `a-z0-9-` and every value printable ASCII. */
-    fun check(metadata: Map<String, String>) {
-        if (metadata.size > MAX_ENTRIES) throw AssetStoreException("at most $MAX_ENTRIES metadata entries")
-        for ((name, value) in metadata) {
-            if (!NAME.matches(name)) throw AssetStoreException("bad metadata name \"${name.take(NAME_QUOTED)}\"")
-            if (!VALUE.matches(value)) throw AssetStoreException("bad metadata value for $name")
-        }
-    }
-
-    private const val NAME_QUOTED = 50
 }
 
 /** The store refused a call or could not do it. A copy run that meets one fails (exit code 1). */

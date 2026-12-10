@@ -11,7 +11,6 @@ import mollu.archive.jooq.tables.references.BOSSES
 import mollu.archive.jooq.tables.references.BOSS_LOBBY_BACKGROUNDS
 import mollu.archive.jooq.tables.references.SEASONS
 import mollu.archive.jooq.tables.references.TACTICS
-import mollu.archive.jooq.tables.references.TACTIC_LIKES
 import mollu.archive.jooq.tables.references.TACTIC_PARTIES
 import mollu.archive.jooq.tables.references.USERS
 import mollu.archive.security.AuthClock
@@ -21,9 +20,7 @@ import mollu.archive.tactic.document.CURRENT_SCHEMA_VERSION
 import mollu.archive.tactic.document.Step
 import mollu.archive.tactic.document.TacticDocument
 import org.jooq.DSLContext
-import org.jooq.Field
 import org.jooq.Record
-import org.jooq.Table
 import org.jooq.impl.DSL
 import org.springframework.orm.ObjectOptimisticLockingFailureException
 import org.springframework.stereotype.Service
@@ -168,7 +165,7 @@ class TacticService(
         // The likes are counted, and the viewer's own like looked up, in the same statement (plan
         // step 11, section 6.3). A visitor has none, without a query.
         val likeCount = TacticCards.likeCount
-        val liked = reactedBy(viewer, TACTIC_LIKES, TACTIC_LIKES.USER_ID, TACTIC_LIKES.TACTIC_ID).`as`("liked")
+        val liked = TacticCards.likedBy(viewer?.memberId)
         val row =
             dsl
                 .select(
@@ -219,10 +216,10 @@ class TacticService(
                 title = row.get(TACTICS.TITLE)!!,
                 description = row.get(TACTICS.DESCRIPTION)!!,
                 bossKey = row.get(TACTICS.BOSS_KEY)!!,
-                content = code(row.get(TACTICS.CONTENT), { Content.fromCode(it) }),
-                terrain = code(row.get(TACTICS.TERRAIN), { Terrain.fromCode(it) }),
-                armorType = code(row.get(TACTICS.ARMOR_TYPE), { ArmorType.fromCode(it) }),
-                difficulty = code(row.get(TACTICS.DIFFICULTY), { Difficulty.fromCode(it) }),
+                content = tacticCode(row.get(TACTICS.CONTENT), { Content.fromCode(it) }),
+                terrain = tacticCode(row.get(TACTICS.TERRAIN), { Terrain.fromCode(it) }),
+                armorType = tacticCode(row.get(TACTICS.ARMOR_TYPE), { ArmorType.fromCode(it) }),
+                difficulty = tacticCode(row.get(TACTICS.DIFFICULTY), { Difficulty.fromCode(it) }),
                 seasonId = row.get(TACTICS.SEASON_ID),
                 videoUrl = row.get(TACTICS.VIDEO_URL),
                 score = row.get(TACTICS.SCORE),
@@ -235,7 +232,7 @@ class TacticService(
             publicId = publicId,
             author = TacticAuthor(row.get(USERS.DISPLAY_NAME)!!),
             mine = viewer?.memberId == row.get(TACTICS.AUTHOR_ID),
-            visibility = code(row.get(TACTICS.VISIBILITY), { Visibility.fromCode(it) }),
+            visibility = tacticCode(row.get(TACTICS.VISIBILITY), { Visibility.fromCode(it) }),
             hidden = row.get(TACTICS.HIDDEN_AT) != null,
             isFork = row.get(TACTICS.IS_FORK)!!,
             forkedFrom = forkedFromOf(row, viewer),
@@ -248,8 +245,12 @@ class TacticService(
                 TacticBoss(
                     key = content.bossKey,
                     name = row.get(BOSSES.NAME)!!,
-                    armorType = code(row.get(BOSSES.ARMOR_TYPE), { ArmorType.fromCode(it) }),
-                    subArmorType = row.get(BOSSES.SUB_ARMOR_TYPE)?.let { code(it, { c -> ArmorType.fromCode(c) }) },
+                    armorType = tacticCode(row.get(BOSSES.ARMOR_TYPE), { ArmorType.fromCode(it) }),
+                    subArmorType =
+                        row
+                            .get(
+                                BOSSES.SUB_ARMOR_TYPE,
+                            )?.let { tacticCode(it, { c -> ArmorType.fromCode(c) }) },
                     portraitUrl = pictures.portraitUrl,
                     lobbyBgUrl = pictures.lobbyBgUrl,
                     portraitFace = pictures.portraitFace,
@@ -257,7 +258,7 @@ class TacticService(
             season =
                 row.get(SEASONS.ID)?.let { id ->
                     val display = row.get(SEASONS.SEASON_DISPLAY)!!
-                    when (code(row.get(SEASONS.REGION), { Region.fromCode(it) })) {
+                    when (tacticCode(row.get(SEASONS.REGION), { Region.fromCode(it) })) {
                         Region.JP -> TacticSeason(id, display, row.get(GLOBAL_PARTNER.SEASON_DISPLAY))
                         Region.GLOBAL -> TacticSeason(id, null, display)
                     }
@@ -301,7 +302,7 @@ class TacticService(
         val access =
             TacticAccess(
                 authorId = source.authorId!!,
-                visibility = code(source.visibility, { Visibility.fromCode(it) }),
+                visibility = tacticCode(source.visibility, { Visibility.fromCode(it) }),
                 hiddenAt = source.hiddenAt?.toInstant(),
             )
         if (!TacticRules.canRead(access, viewer)) throw notFound()
@@ -383,9 +384,9 @@ class TacticService(
         // an unknown boss an empty title stays empty and the boss is refused.
         val content =
             request.tactic.let { it.copy(title = savedTitle(it.title, tactic.bossKey, it.bossKey) ?: it.title) }
-        val validation = validator.validateSave(content, tactic.visibility)
-        if (validation.errors.isNotEmpty()) {
-            throw TacticException(TacticProblemCode.TACTIC_REJECTED, validation.errors)
+        val errors = validator.validateSave(content, tactic.visibility)
+        if (errors.isNotEmpty()) {
+            throw TacticException(TacticProblemCode.TACTIC_REJECTED, errors)
         }
 
         tactic.title = content.title
@@ -491,7 +492,7 @@ class TacticService(
         val access =
             TacticAccess(
                 authorId = row.get(TACTICS.AUTHOR_ID)!!,
-                visibility = code(row.get(TACTICS.VISIBILITY), { Visibility.fromCode(it) }),
+                visibility = tacticCode(row.get(TACTICS.VISIBILITY), { Visibility.fromCode(it) }),
                 hiddenAt = row.get(TACTICS.HIDDEN_AT)?.toInstant(),
             )
         requireAuthor(access, viewer)
@@ -536,7 +537,7 @@ class TacticService(
         val access =
             TacticAccess(
                 authorId = row.get(TACTICS.AUTHOR_ID)!!,
-                visibility = code(row.get(TACTICS.VISIBILITY), { Visibility.fromCode(it) }),
+                visibility = tacticCode(row.get(TACTICS.VISIBILITY), { Visibility.fromCode(it) }),
                 hiddenAt = row.get(TACTICS.HIDDEN_AT)?.toInstant(),
             )
         requireAuthor(access, viewer)
@@ -650,24 +651,6 @@ class TacticService(
         return dsl.tacticStudents(ids.toSet(), assets)
     }
 
-    /**
-     * Whether [viewer] has a row in [table] (the likes) for the tactic of the query, as a
-     * field. A visitor has none: false, written into the SQL.
-     */
-    private fun reactedBy(
-        viewer: Viewer?,
-        table: Table<*>,
-        userId: Field<Long?>,
-        tacticId: Field<Long?>,
-    ): Field<Boolean> =
-        if (viewer == null) {
-            DSL.inline(false)
-        } else {
-            DSL.field(
-                DSL.exists(DSL.selectOne().from(table).where(userId.eq(viewer.memberId), tacticId.eq(TACTICS.ID))),
-            )
-        }
-
     /** The read response's [TacticForkedFrom], from the row joined with [ORIGINAL]. */
     private fun forkedFromOf(
         row: Record,
@@ -679,7 +662,7 @@ class TacticService(
         val original =
             TacticAccess(
                 authorId = row.get(ORIGINAL.AUTHOR_ID)!!,
-                visibility = code(row.get(ORIGINAL.VISIBILITY), { Visibility.fromCode(it) }),
+                visibility = tacticCode(row.get(ORIGINAL.VISIBILITY), { Visibility.fromCode(it) }),
                 hiddenAt = row.get(ORIGINAL.HIDDEN_AT)?.toInstant(),
             )
         return if (TacticRules.originalShown(original, viewer)) {
@@ -703,12 +686,6 @@ class TacticService(
     }
 
     private fun notFound() = TacticException(TacticProblemCode.TACTIC_NOT_FOUND)
-
-    /** The column checks allow only known codes, so an unknown one is a broken database. */
-    private fun <T> code(
-        value: String?,
-        fromCode: (String) -> T?,
-    ): T = checkNotNull(value?.let(fromCode)) { "Unknown code in the tactics table: $value" }
 
     companion object {
         /** A fork's original, joined to the fork in the read. */

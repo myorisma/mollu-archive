@@ -17,19 +17,17 @@ import kotlin.io.path.relativeTo
  *
  * ```
  * <root>/objects/<key>   the assets; the app serves this folder only
- * <root>/metadata/<key>  the notes put with an asset, `name=value` lines (only when it has any)
  * <root>/.tmp/           files being written, moved into place when complete
  * <root>/STOP            when present, no copy runs (the second fence, [isStopped])
  * ```
  *
- * `STOP`, `metadata/` and `.tmp/` are outside `objects/`, so none can be listed or served.
+ * `STOP` and `.tmp/` are outside `objects/`, so neither can be listed or served.
  */
 class LocalFolderAssetStore(
     root: Path,
 ) : AssetStore {
     private val root: Path = root.toAbsolutePath().normalize()
     private val objects: Path = this.root.resolve(OBJECTS)
-    private val notesRoot: Path = this.root.resolve(METADATA)
     private val tmp: Path = this.root.resolve(TMP)
     private val stop: Path = this.root.resolve(STOP)
 
@@ -64,48 +62,15 @@ class LocalFolderAssetStore(
         key: String,
         bytes: ByteArray,
         contentType: String,
-        metadata: Map<String, String>,
     ) {
         val file = file(key)
-        val notes = metadataFile(key)
         AssetPrefixes.checkContentType(key, contentType)
-        AssetMetadata.check(metadata)
-        io("put $key") {
-            // The notes first, so that an object never shows without the notes it was written with.
-            if (metadata.isEmpty()) {
-                Files.deleteIfExists(notes)
-            } else {
-                val text = metadata.toSortedMap().entries.joinToString("") { "${it.key}=${it.value}\n" }
-                write(notes, text.toByteArray(Charsets.US_ASCII))
-            }
-            write(file, bytes)
-        }
-    }
-
-    override fun metadata(key: String): Map<String, String>? {
-        val file = file(key)
-        val notes = metadataFile(key)
-        return io("read the metadata of $key") {
-            if (!file.isRegularFile()) {
-                null
-            } else if (!notes.isRegularFile()) {
-                emptyMap()
-            } else {
-                Files
-                    .readAllLines(notes, Charsets.US_ASCII)
-                    .filter { '=' in it }
-                    .associate { it.substringBefore('=') to it.substringAfter('=') }
-            }
-        }
+        io("put $key") { write(file, bytes) }
     }
 
     override fun delete(key: String) {
         val file = file(key)
-        val notes = metadataFile(key)
-        io("delete $key") {
-            Files.deleteIfExists(file)
-            Files.deleteIfExists(notes)
-        }
+        io("delete $key") { Files.deleteIfExists(file) }
     }
 
     /** Writes [bytes] to a temporary file and moves it to [target]. */
@@ -123,15 +88,6 @@ class LocalFolderAssetStore(
         } finally {
             Files.deleteIfExists(part)
         }
-    }
-
-    /** The notes file of [key] under `metadata/`, outside `objects/`. [key] is checked by [file] first. */
-    private fun metadataFile(key: String): Path {
-        val notes = notesRoot.resolve(key).normalize()
-        if (!notes.startsWith(notesRoot) || notes == notesRoot) {
-            throw AssetStoreException("asset key \"$key\" points outside $notesRoot")
-        }
-        return notes
     }
 
     override fun isStopped(): Boolean = Files.exists(stop)
@@ -181,7 +137,6 @@ class LocalFolderAssetStore(
 
     companion object {
         const val OBJECTS = "objects"
-        const val METADATA = "metadata"
         const val TMP = ".tmp"
         const val STOP = "STOP"
     }

@@ -16,13 +16,11 @@ import org.springframework.jdbc.core.JdbcOperations
 import org.springframework.security.core.Authentication
 import org.springframework.security.core.AuthenticationException
 import org.springframework.security.core.context.SecurityContextHolder
-import org.springframework.security.core.context.SecurityContextImpl
 import org.springframework.security.core.userdetails.User
 import org.springframework.security.core.userdetails.UserDetailsService
 import org.springframework.security.core.userdetails.UsernameNotFoundException
 import org.springframework.security.web.authentication.AuthenticationFailureHandler
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler
-import org.springframework.security.web.context.SecurityContextRepository
 import org.springframework.security.web.csrf.CsrfTokenRepository
 import org.springframework.security.web.webauthn.api.ImmutablePublicKeyCredentialUserEntity
 import org.springframework.security.web.webauthn.api.PublicKeyCredentialRpEntity
@@ -142,7 +140,6 @@ class PasskeyLoginSuccessHandler(
     private val logins: ProviderLogins,
     private val pendings: PendingIdentities,
     private val memberLogin: MemberLogin,
-    private val contexts: SecurityContextRepository,
     private val csrfTokens: CsrfTokenRepository,
 ) : AuthenticationSuccessHandler {
     private val log = LoggerFactory.getLogger(javaClass)
@@ -168,27 +165,18 @@ class PasskeyLoginSuccessHandler(
             }
 
             is PasskeyLogin.Reconsent -> {
-                notLoggedIn(request, response)
+                memberLogin.clearLogin(request, response)
                 pendings.put(request, decision.identity)
                 log.info("Login with passkey: reconsent")
                 write(response, """{"authenticated":false,"step":"consent"}""")
             }
 
             null -> {
-                notLoggedIn(request, response)
+                memberLogin.clearLogin(request, response)
                 log.info("Login with passkey: no member")
                 PasskeyLoginFailureHandler.refuse(response)
             }
         }
-    }
-
-    private fun notLoggedIn(
-        request: HttpServletRequest,
-        response: HttpServletResponse,
-    ) {
-        SecurityContextHolder.getContextHolderStrategy().clearContext()
-        contexts.saveContext(SecurityContextImpl(), request, response)
-        request.getSession(false)?.removeAttribute(MemberLogin.LOGIN_AT)
     }
 
     private fun write(
