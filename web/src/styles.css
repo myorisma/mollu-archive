@@ -6292,6 +6292,18 @@ details[open] > .fold-summary::after {
   align-items: start;
 }
 
+/* Once the cards stop at 64rem the palette takes 17rem, so its long names wrap less (33.2). An
+   inline-size container: a size one would contain the height too and collapse the editor. */
+.page > .editor {
+  container: editor / inline-size;
+}
+
+@container editor (inline-size >= 83rem) {
+  .editor-grid {
+    grid-template-columns: 17rem minmax(0, 1fr);
+  }
+}
+
 /* The palette: the editor's fog panel, docked, so no shadow. */
 .palette {
   position: sticky;
