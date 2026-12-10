@@ -486,7 +486,7 @@ describe('the student faces', () => {
 
   it('sit on the ground inside a 2px --line-strong edge, as round squares', () => {
     const faces = onlyRule(
-      '.student-face, .student-chip-image, .pal-face, .spec-face, .start-face, ' +
+      '.student-face, .student-chip-image, .pal-face, .spec-face, ' +
         '.picker-row-face, .picker-picked-face',
     );
     expect(faces.get('border')).toBe('2px solid var(--line-strong)');

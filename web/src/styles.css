@@ -570,7 +570,6 @@ input {
 .student-chip-image,
 .pal-face,
 .spec-face,
-.start-face,
 .picker-row-face,
 .picker-picked-face {
   display: block;
@@ -582,7 +581,7 @@ input {
   object-fit: cover;
 }
 
-/* 32px in a chip, a slot, the palette and the picker; 28px for a start skill and a spec title. */
+/* 32px in a chip, a slot, the palette and the picker; 28px for a spec title. */
 .student-chip-image,
 .pal-face,
 .picker-row-face,
@@ -591,8 +590,7 @@ input {
   height: 2rem;
 }
 
-.spec-face,
-.start-face {
+.spec-face {
   width: 1.75rem;
   height: 1.75rem;
 }
