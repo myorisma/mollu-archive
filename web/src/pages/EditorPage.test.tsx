@@ -420,6 +420,17 @@ describe('EditorPage', () => {
     expect(within(palette).queryByText(/시험 공용 블록/)).toBeNull();
   });
 
+  it('says the band keeps its value while the cost field is empty', async () => {
+    serveExample();
+    await openEditor();
+
+    fireEvent.click(screen.getByRole('button', { name: '코스트 6.5' }));
+    fireEvent.change(screen.getByLabelText('코스트 값'), { target: { value: '' } });
+    expect(document.querySelector('.timing-hint')?.textContent).toContain(
+      '비워 두면 밴드의 값(6.5)은 그대로입니다.',
+    );
+  });
+
   it('changes the timing only when the value reads', async () => {
     serveExample();
     await openEditor();

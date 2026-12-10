@@ -83,6 +83,8 @@ export function TimingInput({
     text !== '' &&
     (kind === 'cost' ? readCost(text) === undefined : readTimeRemaining(text) === undefined);
   const pending = needsValue && (text === '' || wrong) && timing.type !== kind;
+  // An emptied value is not stored: the band keeps the old one, so say so.
+  const kept = needsValue && text === '' && timing.type === kind;
 
   let hint: string;
   if (kind === null) hint = "고르지 않으면 '없음'(빈 밴드)입니다.";
@@ -144,6 +146,7 @@ export function TimingInput({
       <p id={hintId} className={wrong ? 'hint error timing-hint' : 'hint timing-hint'}>
         {hint}
         {pending && !wrong ? ' 값을 입력하면 밴드에 들어갑니다.' : ''}
+        {kept && ` 비워 두면 밴드의 값(${textOf(timing)})은 그대로입니다.`}
         {/* How to clear, while there is something to clear (T7). */}
         {kind !== null && ' 고른 것을 다시 누르면 없음이 됩니다.'}
       </p>
