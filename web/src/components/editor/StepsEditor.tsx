@@ -50,6 +50,8 @@ import { TimingInput } from './TimingInput';
 
 /** The data-focus keys of the steps list. */
 export const stepFocus = (id: string) => `step-${id}`;
+/** The open card's timing value field ("수정할 곳" for a cost over the cap). */
+export const timingFocus = (id: string) => `timing-${id}`;
 const handleFocus = (id: string) => `drag-${id}`;
 const ADD_CARD = 'add-card';
 
@@ -799,6 +801,7 @@ function ChosenCard({
           key={step.id}
           timing={step.timing}
           errors={timingErrors}
+          focusKey={timingFocus(step.id)}
           onChange={(timing) => edit((now) => setTiming(now, party, step.id, timing))}
         />
         {step.blocks.length > 0 && <p className="card-hint">{BLOCK_TOOLS_HINT}</p>}

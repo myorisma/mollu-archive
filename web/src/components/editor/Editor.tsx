@@ -84,7 +84,7 @@ import { Palette } from './Palette';
 import { PartySetup, startHpFocus } from './PartySetup';
 import { revealStep } from './revealStep';
 import { SaveState } from './SaveState';
-import { cardWords, StepsEditor, stepFocus } from './StepsEditor';
+import { cardWords, StepsEditor, stepFocus, timingFocus } from './StepsEditor';
 import { PaletteDrag, type PaletteDropTarget } from './stepsDrag';
 import { usePreviewSender } from './usePreviewSender';
 
@@ -1024,6 +1024,10 @@ export function Editor({
       // The first empty 시작 체력 input, as a spec value goes to its cell.
       const hp = edited.document.parties[field.party]?.startHp;
       focusLater(startHpFocus(field.party, hp?.bars != null && hp?.man == null ? 'man' : 'bars'));
+    } else if (field?.area === 'step' && field.field === 'timing') {
+      // The open card says it at the timing field, not in a .field-error: open it and go there.
+      choose(field.party, field.stepId);
+      focusLater(timingFocus(field.stepId));
     } else focusLater(FIRST_ERROR);
   }
 

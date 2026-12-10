@@ -499,6 +499,52 @@ describe('EditorPage', () => {
     expect(screen.queryByRole('button', { name: /^수정할 곳/ })).toBeNull();
   });
 
+  // PR 144 review: the open card says the cost error at its field, not in a .field-error.
+  it('takes "수정할 곳" to the cost field of the card, open or closed', async () => {
+    serveExample();
+    await openEditor();
+    fireEvent.click(screen.getByRole('button', { name: '코스트 6.5' }));
+    fireEvent.change(screen.getByLabelText('코스트 값'), { target: { value: '12' } });
+    const fix = () =>
+      act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: '수정할 곳 1곳' }));
+        await settle();
+      });
+
+    await fix();
+    expect(document.activeElement).toBe(screen.getByLabelText('코스트 값'));
+
+    fireEvent.click(screen.getByRole('button', { name: '코스트 12' }));
+    expect(screen.queryByLabelText('코스트 값')).toBeNull();
+    await fix();
+    expect(document.activeElement).toBe(screen.getByLabelText('코스트 값'));
+  });
+
+  it('says the range for a number the cost cannot be, and the cap only under 코스트', async () => {
+    serveExample();
+    await openEditor();
+    fireEvent.click(screen.getByRole('button', { name: '코스트 6.5' }));
+    const value = screen.getByLabelText('코스트 값');
+    const hint = () => document.querySelector('.timing-hint')?.textContent ?? '';
+    for (const typed of ['-1', '6.1234']) {
+      fireEvent.change(value, { target: { value: typed } });
+      expect(hint()).toContain(COST_RANGE_TEXT);
+      expect(value.getAttribute('aria-invalid')).toBe('true');
+    }
+    fireEvent.change(value, { target: { value: 'abc' } });
+    expect(hint()).toContain('6.5처럼 숫자로 입력해 주세요.');
+
+    // The content still holds cost 12 under 시간: the time field is not the wrong one.
+    fireEvent.change(value, { target: { value: '12' } });
+    const kinds = screen.getByRole('radiogroup', { name: '시점 종류' });
+    fireEvent.click(within(kinds).getByRole('radio', { name: '시간' }));
+    const time = screen.getByLabelText('남은 시간 값');
+    expect(hint()).not.toContain(COST_RANGE_TEXT);
+    expect(time.getAttribute('aria-invalid')).toBeNull();
+    const card = time.closest('li') as HTMLElement;
+    expect(within(card).getAllByText(COST_RANGE_TEXT, { exact: false })).toHaveLength(1);
+  });
+
   it("says the cost's cap for the server's refusal, until the timing is changed", async () => {
     serveExample({
       [PUT]: () =>
