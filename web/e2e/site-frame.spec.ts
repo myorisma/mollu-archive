@@ -717,9 +717,9 @@ test("the rail's failed logout opens the account's flyout once, not on later scr
   });
 });
 
-// The cards fill the frame in columns of at least 36rem (direction.md 33.2): one at 1280, two at
-// 1920, the sidebar open.
-test('the cards fill the frame in columns of at least 36rem', async ({ page, context }) => {
+// The cards fill the frame in columns of at least 34rem (direction.md 33.2, 35.1): one at 1280,
+// two at 1920, the sidebar open.
+test('the cards fill the frame in columns of at least 34rem', async ({ page, context }) => {
   await page.setViewportSize({ width: 1920, height: HEIGHT });
   await asMember(page, async () => {
     await createTactic(context, page);

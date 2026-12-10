@@ -7743,14 +7743,18 @@ li[data-dnd-dragging] > .drag-handle {
   font-variant-numeric: tabular-nums;
 }
 
-/* The cards fill the frame in columns of at least 36rem: one at 1280, two at 1920 (33.2). */
+/* The cards fill the frame in columns of at least 34rem, a card at most 50rem (33.2, 35.1). */
 .mine-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 36rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 34rem), 1fr));
   gap: var(--space-3) var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.mine-list > * {
+  max-width: 50rem;
 }
 
 .mine-empty {
@@ -8720,13 +8724,14 @@ li[data-dnd-dragging] > .drag-handle {
   outline-offset: 2px;
 }
 
-/* The lobby background of the tactic's terrain; it fades out to the right, where the ground shows. */
+/* The lobby background of the tactic's terrain; it fades out to the right, where the ground shows.
+   Cover, so on a card wider than the picture its fade still lands under the boss (35.2). */
 .ig-bg {
   position: absolute;
   inset: 0;
   background-position: left center;
   background-repeat: no-repeat;
-  background-size: auto 100%;
+  background-size: cover;
 }
 
 /* Without the picture: a gradient per terrain and one faint facet (design session note v6). */
@@ -8809,6 +8814,17 @@ li[data-dnd-dragging] > .drag-handle {
   line-height: 1.2;
   white-space: nowrap;
   transform: skewX(-10deg);
+}
+
+/* On a card a long name wraps, right-aligned, clear of the art box's fade and the party plate
+   (35.2). The read head's and the preview's band keep one line. */
+@media (width >= 40rem) {
+  .mine-link .ig-none {
+    left: 3.5rem;
+    line-height: 1.05;
+    text-align: right;
+    white-space: normal;
+  }
 }
 
 /* The gradient ends 1rem into the art box; a soft top-left band keeps line 1 readable where a long
