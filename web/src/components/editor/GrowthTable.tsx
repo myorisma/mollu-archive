@@ -32,7 +32,7 @@ const GROUPS: readonly Group[] = [
     columns: [
       { path: 'star', head: '성급', name: '성급' },
       { path: 'level', head: 'Lv', name: '레벨' },
-      { path: 'weaponLevel', head: '전용무기', name: '전용무기 레벨' },
+      { path: 'weaponLevel', head: '전용무기 레벨', name: '전용무기 레벨' },
     ],
   },
   { head: '인연', columns: [{ path: 'bondRank', head: '랭크', name: '인연 랭크' }] },

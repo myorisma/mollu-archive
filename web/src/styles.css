@@ -130,6 +130,8 @@
   --skill-empty-edge: light-dark(#b6bbc2, #4b5567);
   --skill-empty-ink: light-dark(#5a6e82, #a0a9ba);
   --slot-empty-ink: rgb(255 255 255 / 0.7);
+  /* The navy box under the read table's star, light only (direction.md 34.1). */
+  --spec-star-ground: light-dark(#2d4664, transparent);
 
   /* The My tactics card (direction.md 5.8 "내 택틱" v7): its ground behind the pictures, the
      gradient under the words (1280 stops; the 390 middle and end), and the party plate, its edge,
@@ -313,6 +315,7 @@
     --slot-empty-edge: transparent;
     --skill-empty-edge: #b6bbc2;
     --skill-empty-ink: #5a6e82;
+    --spec-star-ground: #2d4664;
     --mine-ground: #3f5675;
     --mine-scrim-start: rgb(16 34 62 / 0.8);
     --mine-scrim-mid: rgb(16 34 62 / 0.62);
@@ -2132,6 +2135,31 @@ input {
 
 .spec-none {
   color: var(--ink-muted);
+}
+
+/* The 성급 cell's one star (direction.md 34.1): the 편성 card's star, upright and 27 by 26px (the
+   card's 24.8% by 25.5%), centred on a 32px navy box in the light theme only, where the sky star's
+   pale edge would fade on white paper. --fc-ch is the card's hundredth for a star this tall, so the
+   text digit and the digits' white edge keep the card's sizes. */
+.spec-star {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-s);
+  background: var(--spec-star-ground);
+  vertical-align: middle;
+  forced-color-adjust: none;
+}
+
+.spec-star .fcard-stars {
+  --fc-ch: calc(26px / 25.5);
+
+  position: relative;
+  inset: auto;
+  width: 27px;
+  height: 26px;
+  transform: none;
 }
 
 /* The cards and dividers of a party, 8px apart, 16px under the party. */

@@ -127,7 +127,7 @@ test('퍼펙트 적용 fills and shuts a row, is saved, and is shown in the prev
   // The preview draws the edits before the save.
   await expect(preview.locator('.fcard-label > .visually-hidden')).toHaveText([', 5성, 전무 4성']);
   await preview.getByText('학생 상세 스펙').click();
-  await expect(preview.locator('.spec-table tbody tr').first()).toContainText('4성 Lv60');
+  await expect(preview.locator('.spec-table tbody tr').first()).toContainText('Lv60');
   await preview.close();
 
   await save(page).click();
@@ -151,7 +151,7 @@ test('퍼펙트 적용 fills and shuts a row, is saved, and is shown in the prev
     '학생',
     'Lv',
     '성급',
-    '전용무기',
+    '전용무기 레벨',
     '스킬 EX/기본/강화/서브',
     '장비',
     '애용품',
@@ -178,8 +178,8 @@ test('퍼펙트 적용 fills and shuts a row, is saved, and is shown in the prev
   }
   await expect(tableRows(page).first().locator('td')).toHaveText([
     '90',
-    '5성',
-    '4성 Lv60',
+    /5성, 전용무기 4성$/,
+    'Lv60',
     '5/10/10/10',
     'T10 T10 T10',
     '2단계',
