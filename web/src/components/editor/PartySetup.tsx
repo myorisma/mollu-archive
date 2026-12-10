@@ -631,7 +631,7 @@ function StartHpField({ index, party }: { index: number; party: Party }) {
             inputMode="decimal"
             value={barsText}
             aria-invalid={readStartHp(barsText) === undefined || hpErrors.length > 0 || undefined}
-            aria-required
+            aria-required={party.members.length > 0 || undefined}
             aria-describedby={describedBy}
             onChange={(event) => store(event.target.value, manText)}
           />
@@ -644,7 +644,7 @@ function StartHpField({ index, party }: { index: number; party: Party }) {
             inputMode="decimal"
             value={manText}
             aria-invalid={readStartHp(manText) === undefined || hpErrors.length > 0 || undefined}
-            aria-required
+            aria-required={party.members.length > 0 || undefined}
             aria-describedby={describedBy}
             onChange={(event) => store(barsText, event.target.value)}
           />

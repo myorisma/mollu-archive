@@ -2131,6 +2131,25 @@ describe('EditorPage: the growth table', () => {
     expect(foldOf('다').textContent).toBe('펼치기');
   });
 
+  it('marks 시작 체력 required only for a party with a student (Q17)', async () => {
+    const two = structuredClone(EXAMPLE);
+    two.parties = [
+      { ...structuredClone(two.parties[0]), name: '가' },
+      { ...structuredClone(two.parties[0]), name: '나', members: [], startSkills: [] },
+    ];
+    delete two.parties[1].startHp;
+    serveExample({}, two);
+    await openEditor();
+    const required = () =>
+      ['줄', '만'].map((name) =>
+        screen.getByRole('textbox', { name }).getAttribute('aria-required'),
+      );
+
+    expect(required()).toEqual(['true', 'true']);
+    fireEvent.click(screen.getByRole('tab', { name: '나' }));
+    expect(required()).toEqual([null, null]);
+  });
+
   it('puts 시작 체력 below the table, as 줄 and 만', async () => {
     serveExample();
     await openEditor();
