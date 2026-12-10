@@ -64,7 +64,7 @@ import { ConfirmDialog } from '../Dialog';
 import { useGameButton } from '../GameButton';
 import { useIcons } from '../GameIcons';
 import { ShareIcon } from '../icons';
-import { PopupButton } from '../PopupButton';
+import { PopupButton, usePopupWindow } from '../PopupButton';
 import { ShareDialog } from '../ShareDialog';
 import { PartyTabs, partyPanelId, partyTabId } from '../tactic/PartyTabs';
 import { blockWords } from './BlockTools';
@@ -358,20 +358,10 @@ export function Editor({
   }, [edited, data, seen, exTags, authorName, icons]);
   const previewChannel = usePreviewSender(preview);
   const previewAddress = previewPath(publicId, previewChannel);
-  const [popupBlocked, setPopupBlocked] = useState(false);
-  const previewWindow = useRef<Window | null>(null);
+  const { open: openWindow, blocked: popupBlocked } = usePopupWindow();
 
   function openPreview() {
-    // Opening the same name again would load the window anew and lose its party and pressed
-    // cards, so a window still open is only brought to the front.
-    if (previewWindow.current && !previewWindow.current.closed) {
-      previewWindow.current.focus();
-      return;
-    }
-    const opened = window.open(previewAddress, previewWindowName(previewChannel), PREVIEW_WINDOW);
-    previewWindow.current = opened;
-    opened?.focus();
-    setPopupBlocked(!opened);
+    openWindow(previewAddress, previewWindowName(previewChannel), PREVIEW_WINDOW);
   }
 
   // The boss's gimmicks follow the boss conditions (plan 4.9).

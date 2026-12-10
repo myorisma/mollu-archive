@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react';
 import { PopupWindowIcon } from './icons';
 
 /** Said after a popup button's name: the press opens a window (direction.md 5.2). */
@@ -18,4 +19,25 @@ export function PopupButton({ word, onClick }: { word: string; onClick: () => vo
       <span className="visually-hidden">{` ${NEW_WINDOW}`}</span>
     </button>
   );
+}
+
+/**
+ * Opens a page in a named window, or only brings that window to the front while it is still open:
+ * opening the same name again would load it anew and lose what was pressed in it. [blocked] is
+ * true when the browser refused the last window.
+ */
+export function usePopupWindow() {
+  const [blocked, setBlocked] = useState(false);
+  const shown = useRef<Window | null>(null);
+  function open(url: string, name: string, features: string) {
+    if (shown.current && !shown.current.closed) {
+      shown.current.focus();
+      return;
+    }
+    const opened = window.open(url, name, features);
+    shown.current = opened;
+    opened?.focus();
+    setBlocked(!opened);
+  }
+  return { open, blocked };
 }
