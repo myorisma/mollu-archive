@@ -140,8 +140,9 @@ function TacticRead({
   // Only a private tactic may have an empty title (TacticValidator), and only its author sees it.
   const title = shownTitle(tactic.title);
 
+  // One box, so the wide frame can lay the screen out in two panes (styles.css, 33.2).
   return (
-    <>
+    <div className="read">
       <title>{`${title} · ${SITE}`}</title>
       {read.hidden && (
         <p role="note" className="read-notice">
@@ -181,7 +182,7 @@ function TacticRead({
         clearTime={tactic.clearTime}
       />
       {!popup && read.mine && <TacticDelete publicId={read.publicId} title={tactic.title} />}
-    </>
+    </div>
   );
 }
 

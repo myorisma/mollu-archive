@@ -25,14 +25,6 @@ export function isEditorScreen(path: string): boolean {
   return path === '/tactics/new' || isEditorPath(path);
 }
 
-/**
- * The pages whose frame widens to 76rem while the sidebar is collapsed (31.2 "Wider content when
- * collapsed"): the editor and the two tactic lists. Reading pages keep 64rem.
- */
-export function isWidePage(path: string): boolean {
-  return isEditorScreen(path) || path === '/tactics' || path === '/me/tactics';
-}
-
 function storage(): Storage | null {
   try {
     return window.localStorage ?? null;

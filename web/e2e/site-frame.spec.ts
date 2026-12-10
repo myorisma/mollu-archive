@@ -469,7 +469,7 @@ test("the current page's group is always open, its head inert, the stored fold k
 });
 
 // The rail (direction.md 31.2): the collapse button, the 72px rail and its flyouts, the device's
-// memory of it, the editor's start below 80rem, and the 76rem frame of the wide pages.
+// memory of it, and the editor's start below 80rem.
 
 const RAIL_KEY = 'mollu-archive.nav-collapsed';
 const railStored = (page: Page) => page.evaluate((key) => localStorage.getItem(key), RAIL_KEY);
@@ -601,10 +601,9 @@ test('the editor starts as the rail below 80rem without storing it; from 80rem i
   });
 });
 
-test('while collapsed the editor and the tactic lists widen to 76rem, other pages keep 64rem', async ({
-  page,
-}) => {
-  const width = 1440;
+// One 100rem frame on every page, open sidebar or rail (direction.md 33.1).
+test('every page has the 100rem frame, the sidebar open or collapsed', async ({ page }) => {
+  const width = 1920;
   await page.setViewportSize({ width, height: HEIGHT });
   await asMember(page, async () => {
     await page.goto('/tactics');
@@ -616,16 +615,11 @@ test('while collapsed the editor and the tactic lists widen to 76rem, other page
         .evaluate((element) => Number.parseFloat(getComputedStyle(element).paddingLeft));
       return main.width - 2 * padding;
     };
-    expect(await frameWidth()).toBe(1024);
+    expect(await frameWidth()).toBe(1600);
     await sideOf(page).getByRole('button', { name: '사이드 메뉴 접기' }).click();
-    expect(await frameWidth()).toBe(1216);
-    for (const path of ['/me/tactics', '/tactics/new']) {
+    for (const path of ['/tactics', '/me/tactics', '/tactics/new', '/future', '/raids']) {
       await page.goto(path);
-      expect(await frameWidth(), path).toBe(1216);
-    }
-    for (const path of ['/future', '/raids']) {
-      await page.goto(path);
-      expect(await frameWidth(), path).toBe(1024);
+      expect(await frameWidth(), path).toBe(1600);
     }
   });
 });
@@ -690,8 +684,6 @@ test('the page does not move while the account loads', async ({ page }) => {
   });
 });
 
-// Two cards to a row only where the widened frame has about 1100px (31.2 "Caveat"): from a
-// 1236px window with the rail; at 1200 the frame is 1064px and the cards stay one to a row.
 // A failed logout from the rail opens the account's flyout again with the band, once: closed
 // again, it stays closed on the next screens.
 test("the rail's failed logout opens the account's flyout once, not on later screens", async ({
@@ -725,20 +717,19 @@ test("the rail's failed logout opens the account's flyout once, not on later scr
   });
 });
 
-test('the cards go two to a row only with about 1100px of frame', async ({ page, context }) => {
-  await page.setViewportSize({ width: 1440, height: HEIGHT });
+// The cards fill the frame in columns of at least 36rem (direction.md 33.2): one at 1280, two at
+// 1920, the sidebar open.
+test('the cards fill the frame in columns of at least 36rem', async ({ page, context }) => {
+  await page.setViewportSize({ width: 1920, height: HEIGHT });
   await asMember(page, async () => {
     await createTactic(context, page);
     await page.goto('/me/tactics');
-    await sideOf(page).getByRole('button', { name: '사이드 메뉴 접기' }).click();
     const list = page.locator('.mine-list');
     const columns = () =>
       list.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(' ').length);
     await expect(list).toHaveCSS('display', 'grid');
     expect(await columns()).toBe(2);
-    for (const width of [1236, 1235, 1024]) {
-      await page.setViewportSize({ width, height: HEIGHT });
-      await expect(list, `at ${width}`).toHaveCSS('display', width >= 1236 ? 'grid' : 'flex');
-    }
+    await page.setViewportSize({ width: 1280, height: HEIGHT });
+    await expect.poll(columns).toBe(1);
   });
 });

@@ -2974,7 +2974,8 @@ input {
 
 /*
  * direction.md 4.6, 5.6, 31. The page and the footer reach the edges of their column; their padding
- * keeps the content in a frame (--frame, 64rem), with the screen's gutter as the least. The
+ * keeps the content in a frame (--frame: 100rem in the site frame, 33.1; 64rem in the popup and the
+ * preview window, which have none), with the screen's gutter as the least. The
  * sidebar, the rail, the top bar and the drawer are the .site-frame block at the end of this file.
  */
 
@@ -3147,6 +3148,11 @@ input {
 /* The skip link's target: it takes the focus, and draws no ring round the whole page. */
 .page:focus {
   outline: none;
+}
+
+/* One frame on every page, open sidebar or rail (33.1). */
+.site-frame {
+  --frame: 100rem;
 }
 
 @media (min-width: 40rem) {
@@ -3868,7 +3874,7 @@ input {
 /* The editor, the new tactic screen and their windows (plan step 8, section 4; direction.md 5.8).
    The values come from the design board's editor.css. ----------------------------------------- */
 
-/* The editor takes the whole 64rem frame, not the 40rem text column. */
+/* The editor takes the whole frame, not the 40rem text column. */
 .page > .editor {
   max-width: none;
 }
@@ -7169,8 +7175,10 @@ li[data-dnd-dragging] > .drag-handle {
  * it; elsewhere the page scrolls and the header sticks. No overscroll-behavior: at the list's end
  * the wheel goes on to the page.
  */
+/* The card row stops at 64rem in the 100rem frame (33.2): a wider short card is mostly empty. */
 .steps-box {
   box-sizing: border-box;
+  max-width: 64rem;
   margin-top: var(--space-5);
   border: 1px solid var(--line);
   border-radius: var(--radius-m);
@@ -7708,10 +7716,10 @@ li[data-dnd-dragging] > .drag-handle {
 
 /*
  * My tactics (plan step 8, section 4.11; direction.md 5.8 "내 택틱"): the h1, the count, a card for
- * each tactic and the pages under them. 48rem, not the text column.
+ * each tactic and the pages under them. The whole frame, not the text column (33.2).
  */
 .page > .mine {
-  max-width: 48rem;
+  max-width: none;
 }
 
 /* A header row: the h1 and, on the tactic list, the member's "작성" at the end of its line (5.9). */
@@ -7735,10 +7743,11 @@ li[data-dnd-dragging] > .drag-handle {
   font-variant-numeric: tabular-nums;
 }
 
+/* The cards fill the frame in columns of at least 36rem: one at 1280, two at 1920 (33.2). */
 .mine-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 36rem), 1fr));
+  gap: var(--space-3) var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -7803,7 +7812,7 @@ li[data-dnd-dragging] > .drag-handle {
 
 /*
  * Step 11's list (direction.md 5.5 "요약 카드", 5.9). They take the page's whole
- * frame (64rem), not the text column.
+ * frame, not the text column.
  */
 .page > .list-page {
   max-width: none;
@@ -7825,9 +7834,8 @@ li[data-dnd-dragging] > .drag-handle {
   font-size: var(--size-xs);
 }
 
-/* The list's My tactics cards (5.9, 2026-12-05): one a row, as wide as the My tactics list. */
+/* The list's My tactics cards (5.9, 2026-12-05): the My tactics list's grid. */
 .board-list {
-  max-width: 48rem;
   margin-top: var(--space-3);
 }
 
@@ -9510,6 +9518,31 @@ li[data-dnd-dragging] > .drag-handle {
   max-width: 48rem;
 }
 
+/* From 110rem the timeline stays 48rem and "날짜 미정" stands beside it, stuck at the top (33.2). */
+@media (width >= 110rem) {
+  .future {
+    display: grid;
+    grid-template-columns: minmax(0, 48rem) minmax(0, 1fr);
+    /* The h1, the intro, the status, then the two dated groups; the undated group spans from the
+       first group's row, and a closing 1fr row takes its extra height when it is the taller. */
+    grid-template-rows: repeat(5, auto) 1fr;
+    column-gap: var(--space-6);
+    align-items: start;
+    max-width: none;
+  }
+
+  .future > * {
+    grid-column: 1;
+  }
+
+  .future > .future-group[aria-labelledby="future-undated"] {
+    grid-column: 2;
+    grid-row: 4 / -1;
+    position: sticky;
+    top: var(--space-5);
+  }
+}
+
 .page .future > h1 {
   margin-bottom: var(--space-2);
 }
@@ -10240,6 +10273,74 @@ li[data-dnd-dragging] > .drag-handle {
   margin: var(--space-5) 0 0;
 }
 
+/* The read screen in the 100rem frame (33.2): the notices, the head, the party tabs, 편성 and the
+   delete keep the text column; the cards and the clear time take the frame, so long rows wrap
+   less. The popup keeps the whole screen in the text column. */
+.site-frame .page > .read {
+  max-width: none;
+}
+
+.read > * {
+  box-sizing: border-box;
+  max-width: 40rem;
+}
+
+.read > .tactic-view {
+  max-width: none;
+}
+
+.read .party-bar,
+.read .party-lineup {
+  max-width: 40rem;
+}
+
+/* Once the page's content is the full frame, two panes: the left column as above, the cards and
+   the clear time on the right from the top. A container query, so it follows the sidebar's
+   state. The section and the shown panel give their children to the grid (display: contents);
+   a panel that takes the focus itself (no card) stays a box in the left column. */
+.site-frame > .page:has(> .read) {
+  container: page / inline-size;
+}
+
+@container page (inline-size >= 100rem) {
+  .read {
+    display: grid;
+    grid-template-columns: 40rem minmax(0, 1fr);
+    /* At most six pieces on the left (two notices, the head, the tabs, 편성, the delete). The
+       cards span them and a closing 1fr row, which takes their extra height, so the left rows
+       do not stretch. */
+    grid-template-rows: repeat(6, auto) 1fr auto;
+    column-gap: var(--space-6);
+    align-items: start;
+  }
+
+  .read > .tactic-view,
+  .read .party-panel:not([hidden], [tabindex]) {
+    display: contents;
+  }
+
+  .read > *,
+  .read .tactic-view > *,
+  .read .party-panel > * {
+    grid-column: 1;
+  }
+
+  .read .party-bar {
+    margin-top: var(--space-6);
+  }
+
+  .read .party-panel > .step-list {
+    grid-column: 2;
+    grid-row: 1 / -2;
+    margin-top: 0;
+  }
+
+  .read .tactic-view > .read-clear-time {
+    grid-column: 2;
+    grid-row: -2 / -1;
+  }
+}
+
 /* 390: the band takes the card's phone layout (the pictures as a band in the flow above the words);
    the strip runs full bleed, the score on its own line, then the like and the video side by side. */
 @media (width < 40rem) {
@@ -10846,7 +10947,7 @@ li[data-dnd-dragging] > .drag-handle {
 /*
  * From 64rem (31.1): no header. The sidebar, 15rem, runs the screen's height and sticks, scrolling
  * inside when it is taller, its foot stuck to its bottom; the page starts at the top in the second
- * column (2rem at its top, a 64rem frame with a 2rem gutter at least), the footer under it alone.
+ * column (2rem at its top, the frame with a 2rem gutter at least), the footer under it alone.
  */
 @media (width >= 64rem) {
   .site-frame {
@@ -11023,18 +11124,6 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 /*
- * Two tactic cards to a row only where the widened frame has about 1100px of its own (31.2
- * "Caveat"): the 72px rail, the 2rem gutters on both sides, then 1100px. Below that one card is
- * 48rem at most, as before; at 1024px with the rail a half would be about 438px.
- */
-@media (width >= 77.25rem) {
-  .site-frame[data-wide] .mine-list {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-/*
  * The rail (31.2), from 64rem while collapsed: 72px, from the top the favicon mark over the expand
  * button, the top items as 44px icons (leaned white tiles in look C, a leaned plate on hover and
  * for the current page in look A), one icon per named group (the current one on a leaned sky
@@ -11044,18 +11133,6 @@ li[data-dnd-dragging] > .drag-handle {
 @media (width >= 64rem) {
   .site-frame[data-rail] {
     grid-template-columns: 4.5rem minmax(0, 1fr);
-  }
-
-  /* The editor and the list pages widen to 76rem while the rail is in (31.2). */
-  .site-frame[data-wide] {
-    --frame: 76rem;
-  }
-
-  /* There the tactic cards go two to a row, about 37rem each: one 48rem card would leave a third
-     of the frame empty. */
-  .site-frame[data-wide] .page > .mine,
-  .site-frame[data-wide] .board-list {
-    max-width: none;
   }
 
   .site-frame > .frame-side[data-collapsed] {
