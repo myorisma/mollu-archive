@@ -795,6 +795,8 @@ export function setBossConditions(
  * an empty optional field as null, and the actions above drop it.
  */
 export function sameContent(a: unknown, b: unknown): boolean {
+  // Edits share every unchanged part, so the same object needs no walk.
+  if (Object.is(a, b)) return true;
   if (a == null || b == null) return a == null && b == null;
   if (Array.isArray(a) || Array.isArray(b)) {
     if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
