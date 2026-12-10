@@ -61,6 +61,8 @@ export function PartyTabs({
           role="tab"
           id={partyTabId(index)}
           className="party-tab"
+          // The editor moves the focus to a tab by this key (a new or a removed party).
+          data-focus={`tab-${index}`}
           aria-selected={index === selected}
           aria-controls={partyPanelId(index)}
           tabIndex={index === selected ? 0 : -1}

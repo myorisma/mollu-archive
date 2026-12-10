@@ -539,16 +539,6 @@ input {
   overflow-wrap: anywhere;
 }
 
-/* Read-only student chips (direction.md 5.5): the home screen's student list. */
-.student-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin: var(--space-4) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
 /*
  * A 40px round rect (8px) on paper inside a 1px --line edge (decoration, so no 3:1 is needed). The same height
  * with a face or with the name alone: a chip whose image is missing or failed looks like any other,
@@ -583,7 +573,6 @@ input {
 .student-chip-image,
 .pal-face,
 .spec-face,
-.start-face,
 .picker-row-face,
 .picker-picked-face {
   display: block;
@@ -595,7 +584,7 @@ input {
   object-fit: cover;
 }
 
-/* 32px in a chip, a slot, the palette and the picker; 28px for a start skill and a spec title. */
+/* 32px in a chip, a slot, the palette and the picker; 28px for a spec title. */
 .student-chip-image,
 .pal-face,
 .picker-row-face,
@@ -604,8 +593,7 @@ input {
   height: 2rem;
 }
 
-.spec-face,
-.start-face {
+.spec-face {
   width: 1.75rem;
   height: 1.75rem;
 }
@@ -2687,17 +2675,6 @@ input {
   cursor: not-allowed;
 }
 
-/* Text a screen reader reads and the eye does not see: the name of a button drawn as a picture
-   alone (the phone header's menu button, direction.md 5.1). */
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 /*
  * Notices (direction.md 5.3, 5.4). An error never shows by its color alone: the panel has an edge,
  * and the rose text of the others is bold and says what went wrong.
@@ -3033,6 +3010,14 @@ input {
 @media (prefers-reduced-motion: no-preference) {
   .theme-toggle {
     transition: background-color 120ms;
+  }
+}
+
+/* Browsers without light-dark() stay light (2.6), so the button would only swap the logos. After
+   the rule above, which has the same specificity. */
+@supports not (color: light-dark(#fff, #000)) {
+  .theme-toggle {
+    display: none;
   }
 }
 
@@ -3701,7 +3686,7 @@ input {
   margin-inline-start: 6px;
   padding: 1px 6px;
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: var(--radius-s);
   color: var(--ink-muted);
   font-size: var(--size-xs);
   font-weight: 700;
@@ -5738,7 +5723,7 @@ input {
 /* At 390 the bar wraps: the state lines start at the left edge together (direction.md 5.8). They
    take a row of their own there, so the row keeps the height of its two usual lines (unsaved and
    the draft's) while empty: an edit or a return to the saved content does not move the page. */
-@media (max-width: 40rem) {
+@media (width < 40rem) {
   .editor-state {
     flex-basis: 100%;
     align-items: flex-start;
@@ -7237,7 +7222,7 @@ li[data-dnd-dragging] > .drag-handle {
   margin: -2px 0;
   padding: 0 6px;
   border: 1px solid var(--line-strong);
-  border-radius: 4px;
+  border-radius: var(--radius-s);
   background: var(--paper);
   color: var(--ink);
   font: inherit;
@@ -7281,7 +7266,7 @@ li[data-dnd-dragging] > .drag-handle {
   height: 1.25rem;
   padding: 0 4px;
   border: 1px solid var(--line-strong);
-  border-radius: 4px;
+  border-radius: var(--radius-s);
   background: var(--paper);
   color: var(--ink);
   font: inherit;
@@ -9565,7 +9550,7 @@ li[data-dnd-dragging] > .drag-handle {
   justify-self: end;
   padding: 2px 8px;
   border: 1px solid var(--line-strong);
-  border-radius: 4px;
+  border-radius: var(--radius-s);
   color: var(--ink);
   font-size: var(--size-xs);
   font-weight: 700;
@@ -11161,7 +11146,7 @@ li[data-dnd-dragging] > .drag-handle {
     min-width: 13rem;
     padding: var(--space-1);
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--radius-m);
     background: var(--paper);
     box-shadow: var(--shadow-float);
   }

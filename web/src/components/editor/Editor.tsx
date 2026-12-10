@@ -64,7 +64,7 @@ import { ConfirmDialog } from '../Dialog';
 import { useGameButton } from '../GameButton';
 import { useIcons } from '../GameIcons';
 import { ShareIcon } from '../icons';
-import { PopupButton } from '../PopupButton';
+import { PopupButton, usePopupWindow } from '../PopupButton';
 import { ShareDialog } from '../ShareDialog';
 import { PartyTabs, partyPanelId, partyTabId } from '../tactic/PartyTabs';
 import { blockWords } from './BlockTools';
@@ -85,6 +85,7 @@ import { PartySetup, startHpFocus } from './PartySetup';
 import { revealStep } from './revealStep';
 import { SaveState } from './SaveState';
 import { cardWords, StepsEditor, stepFocus, timingFocus } from './StepsEditor';
+import { slotWords } from './StudentAddPanel';
 import { PaletteDrag, type PaletteDropTarget } from './stepsDrag';
 import { usePreviewSender } from './usePreviewSender';
 
@@ -364,20 +365,10 @@ export function Editor({
   }, [edited, data, seen, exTags, authorName, icons]);
   const previewChannel = usePreviewSender(preview);
   const previewAddress = previewPath(publicId, previewChannel);
-  const [popupBlocked, setPopupBlocked] = useState(false);
-  const previewWindow = useRef<Window | null>(null);
+  const { open: openWindow, blocked: popupBlocked } = usePopupWindow();
 
   function openPreview() {
-    // Opening the same name again would load the window anew and lose its party and pressed
-    // cards, so a window still open is only brought to the front.
-    if (previewWindow.current && !previewWindow.current.closed) {
-      previewWindow.current.focus();
-      return;
-    }
-    const opened = window.open(previewAddress, previewWindowName(previewChannel), PREVIEW_WINDOW);
-    previewWindow.current = opened;
-    opened?.focus();
-    setPopupBlocked(!opened);
+    openWindow(previewAddress, previewWindowName(previewChannel), PREVIEW_WINDOW);
   }
 
   // The boss's gimmicks follow the boss conditions (plan 4.9).
@@ -683,8 +674,7 @@ export function Editor({
     }
     const member = parties[shownParty]?.members.find((each) => each.slot === slot);
     if (!member) {
-      const kind = slot.startsWith('striker') ? '스트라이커' : '스페셜';
-      showStatus(`${kind} ${slot.at(-1)}번 자리가 비어 있습니다.`, 'error');
+      showStatus(`${slotWords(slot)} 자리가 비어 있습니다.`, 'error');
       return;
     }
     if (chosenCard.blocks.length >= TACTIC_LIMITS.BLOCKS_PER_CARD) {
@@ -1190,15 +1180,18 @@ export function Editor({
               </h2>
               <div className="party-bar-edit">
                 {parties.length > 0 && (
-                  <PartyTabsWithFocus
-                    names={parties.map(partyName)}
-                    selected={shownParty}
-                    onSelect={(index) => {
-                      setParty(index);
-                      setStatus(null);
-                      setChosenBlock(null);
-                    }}
-                  />
+                  <div className="party-tabs-wrap">
+                    <PartyTabs
+                      names={parties.map(partyName)}
+                      selected={shownParty}
+                      onSelect={(index) => {
+                        setParty(index);
+                        setStatus(null);
+                        setChosenBlock(null);
+                      }}
+                      labelledBy="editor-parties"
+                    />
+                  </div>
                 )}
                 <button
                   type="button"
@@ -1335,35 +1328,6 @@ export function LockChip({ onGo }: { onGo: () => void }) {
           선택하러 가기
         </button>
       </p>
-    </div>
-  );
-}
-
-/** The party tabs, each with a data-focus key for the focus moves after adding or removing. */
-function PartyTabsWithFocus({
-  names,
-  selected,
-  onSelect,
-}: {
-  names: readonly string[];
-  selected: number;
-  onSelect: (index: number) => void;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  // PartyTabs draws plain buttons; the keys go on after each render.
-  useEffect(() => {
-    ref.current?.querySelectorAll('[role="tab"]').forEach((tab, index) => {
-      tab.setAttribute('data-focus', `tab-${index}`);
-    });
-  });
-  return (
-    <div ref={ref} className="party-tabs-wrap">
-      <PartyTabs
-        names={names}
-        selected={selected}
-        onSelect={onSelect}
-        labelledBy="editor-parties"
-      />
     </div>
   );
 }
