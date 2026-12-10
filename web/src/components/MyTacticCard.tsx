@@ -44,6 +44,7 @@ export type TacticCardItem = Pick<
  */
 export function MyTacticCard({ item }: { item: TacticCardItem }) {
   const title = shownTitle(item.title);
+  const untitled = item.title.trim() === '';
   const address = `/tactics/${encodeURIComponent(item.publicId)}`;
   const names = useMemo(() => new TacticNames(item.students, []), [item.students]);
   const score = shownScore(item.score);
@@ -70,7 +71,13 @@ export function MyTacticCard({ item }: { item: TacticCardItem }) {
               </>
             )}
           </p>
-          <h2 className={item.title.trim() === '' ? 'ig-title is-empty' : 'ig-title'}>{title}</h2>
+          {/* The whole title on a pointer's hover, where the line cuts a long one (2026-12-11). */}
+          <h2
+            className={untitled ? 'ig-title is-empty' : 'ig-title'}
+            title={untitled ? undefined : item.title}
+          >
+            {title}
+          </h2>
           <p className="ig-meta">
             {/* The type and the terrain wrap as one: the row breaks only before a ruled part. */}
             <BandWhere armorType={item.armorType} terrain={item.terrain} />
