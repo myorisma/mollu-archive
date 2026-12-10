@@ -26,7 +26,7 @@ export const FAVICONS: Record<Theme, string> = {
  * The browser's localStorage, or null where reading it throws (a SecurityError when site data is
  * blocked) or it is missing.
  */
-function storage(): Storage | null {
+export function storage(): Storage | null {
   try {
     return window.localStorage ?? null;
   } catch {
