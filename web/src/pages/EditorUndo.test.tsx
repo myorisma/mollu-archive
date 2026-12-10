@@ -2,8 +2,14 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { createMemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App, routes } from '../App';
+import type { TacticDocument } from '../api';
 import { editResponse, editServer } from '../testing/editorFixtures';
 import { isOff, settle } from '../testing/fakeServer';
+import { EXAMPLE } from '../testing/tacticFixtures';
+
+const PUT = 'PUT /api/v1/tactics/T1';
+const savedAnswer = () =>
+  Response.json({ revision: 4, updatedAt: '2026-11-28T02:00:00Z', title: '시험 택틱' });
 
 // The steps box's header, the keys 1–6 and the document undo (direction.md 29.8).
 
@@ -496,5 +502,88 @@ describe('되돌리기 and the focus, and the same words said twice', () => {
     keyInBox('1');
     expect(spoken()).toBe('');
     await waitFor(() => expect(spoken()).toBe(first));
+  });
+});
+
+// Fields that keep the text being typed show the document again once an undo changes it.
+describe('a field with typed text, after 실행 취소', () => {
+  const hp = () => screen.getByRole('group', { name: '시작 체력' });
+  const hpPart = (name: '줄' | '만') =>
+    within(hp()).getByRole('textbox', { name }) as HTMLInputElement;
+
+  it('empties 시작 체력 typed into an empty field, and keeps 3.0 on the way to 3.05', async () => {
+    const without = structuredClone(EXAMPLE);
+    delete without.parties[0].startHp;
+    editServer({}, editResponse(without));
+    await openEditor();
+
+    fireEvent.change(hpPart('줄'), { target: { value: '3' } });
+    hpPart('줄').blur();
+    fireEvent.click(undoButton());
+    expect(hpPart('줄').value).toBe('');
+    fireEvent.click(redoButton());
+    expect(hpPart('줄').value).toBe('3');
+
+    for (const value of ['3.0', '3.05']) fireEvent.change(hpPart('줄'), { target: { value } });
+    expect(hpPart('줄').value).toBe('3.05');
+    for (const value of ['1,0', '1,000']) fireEvent.change(hpPart('만'), { target: { value } });
+    expect(hpPart('만').value).toBe('1,000');
+  });
+
+  it('gives a party brought back by the undo its own 시작 체력, and typing writes to it', async () => {
+    const three = structuredClone(EXAMPLE);
+    const [first] = three.parties;
+    three.parties = [1, 2, 3].map((at) => ({
+      ...structuredClone(first),
+      name: `${at}파티`,
+      startHp: { bars: at, man: at * 10 },
+    }));
+    const server = editServer({ [PUT]: savedAnswer }, editResponse(three));
+    await openEditor();
+    const tab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
+
+    tab('2파티');
+    fireEvent.click(screen.getByRole('button', { name: '파티 삭제' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '파티 삭제' }));
+    fireEvent.click(undoButton());
+    tab('2파티');
+    expect([hpPart('줄').value, hpPart('만').value]).toEqual(['2', '20']);
+
+    fireEvent.change(hpPart('만'), { target: { value: '25' } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: '저장' }));
+      await settle();
+    });
+    const body = server.sent.filter((each) => each.method === 'PUT').at(-1)?.body as {
+      tactic: { document: TacticDocument };
+    };
+    expect(body.tactic.document.parties.map((party) => party.startHp)).toEqual([
+      { bars: 1, man: 10 },
+      { bars: 2, man: 25 },
+      { bars: 3, man: 30 },
+    ]);
+  });
+
+  it("shows the card's cost again", async () => {
+    editServer({}, editResponse());
+    await openEditor();
+    chooseFirstCard();
+    const cost = () => screen.getByRole('textbox', { name: '코스트 값' }) as HTMLInputElement;
+
+    fireEvent.change(cost(), { target: { value: '7' } });
+    cost().blur();
+    fireEvent.click(undoButton());
+    expect(cost().value).toBe('6.5');
+  });
+
+  it('empties the video link', async () => {
+    editServer({}, editResponse());
+    await openEditor();
+    const video = () => screen.getByRole('textbox', { name: '참고 영상' }) as HTMLInputElement;
+
+    fireEvent.change(video(), { target: { value: 'https://example.com/v' } });
+    video().blur();
+    fireEvent.click(undoButton());
+    expect(video().value).toBe('');
   });
 });
