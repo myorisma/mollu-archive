@@ -172,7 +172,10 @@ test('the built style sheet keeps light-dark() and the fallback for browsers wit
         (value) => value.includes('light-dark('),
       ),
       fallbackTokens: tokens(fallback, () => true),
-      fallbackColorScheme: fallback.map((rule) => rule.style.getPropertyValue('color-scheme')),
+      // The :root rule; the block also hides the mode button (.theme-toggle).
+      fallbackColorScheme: fallback
+        .filter((rule) => rule.selectorText.startsWith(':root'))
+        .map((rule) => rule.style.getPropertyValue('color-scheme')),
     };
   });
   expect(parsed.rootTokens.length).toBeGreaterThan(0);
