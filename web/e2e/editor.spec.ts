@@ -259,7 +259,7 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
   await expect(read.locator('li.block').nth(0)).toContainText(`EX ${DRAWN}`);
   await expect(read.locator('li.block').nth(0)).toContainText(', 대상 보스');
   await expect(read.locator('li.block').nth(1)).toContainText('퍼즈컨');
-  await expect(read.locator('li.block').nth(1)).toHaveClass(/\bhas-arrow\b/);
+  await expect(read.locator('li.block').nth(1)).not.toHaveClass(/\bhas-arrow\b/);
   await expect(read.locator('li.block').nth(2)).toHaveText('직접 입력, 왼쪽 부위 먼저');
   await expect(read.locator('.step-memo')).toHaveText('치명타가 안 뜨면 다시 시작');
 

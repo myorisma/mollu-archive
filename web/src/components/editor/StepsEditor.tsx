@@ -597,8 +597,8 @@ const StepItem = memo(function StepItem({
   );
 });
 
-/** The six dots of the drag handle (direction.md 5.8 "끌기 손잡이"). */
-function Dots() {
+/** The six dots of the drag handle (direction.md 5.8 "끌기 손잡이") and a palette piece's grip. */
+export function Dots() {
   return (
     <svg width="10" height="16" viewBox="0 0 10 16" aria-hidden="true" fill="currentColor">
       {[3, 8, 13].map((y) => (

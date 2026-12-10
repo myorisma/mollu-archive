@@ -29,7 +29,7 @@ export type NamedStudent = {
 
 /**
  * A gimmick as the cards draw it. A switched-off one keeps its name (spec 6.2). [arrowBefore]
- * draws an arrow before its block (spec 6.2, plan 4.12-4).
+ * is kept but not drawn: the leading arrow is off (direction.md 32.9).
  */
 export type NamedGimmick = {
   id: number;

@@ -252,6 +252,9 @@ describe('EditorPage', () => {
     expect(basic.map(end)).toEqual(basic.map(() => [['kind-tag is-basic', '기본', 'true']]));
     const name = (chip: HTMLElement) => chip.querySelector('.student-name')?.textContent;
     expect(basic.map(name)).toEqual(ex.map(name));
+    // direction.md 5.8 "Palette pieces": no 조력자 mark in the palette, seen or heard (the example
+    // has an assist).
+    expect(palette.textContent).not.toContain('조력');
   });
 
   // direction.md 5.8 "EX 단계 태그 버튼": only for a student of the party.
@@ -988,26 +991,27 @@ describe('EditorPage palette: the boss gimmicks', () => {
     // The server's order; the switched-off 32 is not offered.
     const chips = within(group('보스 기믹')).getAllByRole('button');
     expect(chips.map((chip) => chip.textContent)).toEqual([
-      '→플레이어 조작, 시험 장치',
+      '플레이어 조작, 시험 장치',
       '시험 바람',
     ]);
     expect(note()).toBeNull();
   });
 
-  it('draws "→ hand name" in both groups, reads it as the block does, and puts it', async () => {
+  it('draws "grip hand name" in both groups, reads it as the block does, and puts it', async () => {
     editServer({ [BOSS_URL]: listOf(OF_THE_BOSS) }, editResponse(EXAMPLE), [
       gimmick(7, '시험 조작 공용', { playerAction: true }),
     ]);
     await openEditor();
 
     const device = within(palette()).getByRole('button', { name: /^플레이어 조작, ?시험 장치$/ });
+    // The leading arrow is off (direction.md 32.9): the grip's dots, then the hand.
     const drawn = [...device.querySelectorAll('[aria-hidden="true"]')].map((each) => [
-      each.className,
-      each.textContent,
+      each.tagName,
+      each.getAttribute('class'),
     ]);
     expect(drawn).toEqual([
-      ['pal-arrow', '→'],
-      ['player-hand', ''],
+      ['svg', null],
+      ['SPAN', 'player-hand'],
     ]);
     expect(
       within(group('공용 블록')).getByRole('button', { name: /^플레이어 조작, ?시험 조작 공용$/ }),
@@ -1025,7 +1029,7 @@ describe('EditorPage palette: the boss gimmicks', () => {
     fireEvent.click(device);
     const blocks = card.querySelectorAll('.block');
     expect(blocks.length).toBe(before + 1);
-    expect(blocks[before].className).toContain('block-gimmick has-arrow');
+    expect(blocks[before].className).not.toContain('has-arrow');
     expect(blocks[before].textContent).toContain('시험 장치');
   });
 
