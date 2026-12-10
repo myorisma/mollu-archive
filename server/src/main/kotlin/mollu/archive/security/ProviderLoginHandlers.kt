@@ -16,14 +16,12 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplicat
 import org.springframework.security.core.Authentication
 import org.springframework.security.core.AuthenticationException
 import org.springframework.security.core.context.SecurityContextHolder
-import org.springframework.security.core.context.SecurityContextImpl
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException
 import org.springframework.security.oauth2.core.OAuth2Error
 import org.springframework.security.oauth2.core.oidc.user.OidcUser
 import org.springframework.security.web.authentication.AuthenticationFailureHandler
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler
-import org.springframework.security.web.context.SecurityContextRepository
 import org.springframework.session.SessionRepository
 import org.springframework.stereotype.Component
 
@@ -56,7 +54,6 @@ class ProviderLoginSuccessHandler(
     private val logins: ProviderLogins,
     private val pendings: PendingIdentities,
     private val memberLogin: MemberLogin,
-    private val contexts: SecurityContextRepository,
     private val sessions: SessionRepository<*>,
     private val settings: AccountSettings,
     private val clock: AuthClock,
@@ -86,7 +83,7 @@ class ProviderLoginSuccessHandler(
             }
 
             is ProviderLogin.Pending -> {
-                notLoggedIn(request, response)
+                memberLogin.clearLogin(request, response)
                 pendings.put(request, PendingIdentity(provider, subject, login.reason))
                 val kind = if (login.reason == PendingReason.SIGNUP) "pending" else "reconsent"
                 log.info("Login with {}: {}", provider.code, kind)
@@ -135,21 +132,10 @@ class ProviderLoginSuccessHandler(
             memberLogin.logIn(request, response, link.memberId, role, loginAt)
         } else {
             // The member is gone (left in another tab): nobody is signed in.
-            notLoggedIn(request, response)
+            memberLogin.clearLogin(request, response)
         }
         log.info("Link with {}: {}", provider.code, result.code)
         response.sendRedirect(linkReturn(result, link.provider))
-    }
-
-    /** The empty login, in the request and the session, and no login time of an earlier member login. */
-    private fun notLoggedIn(
-        request: HttpServletRequest,
-        response: HttpServletResponse,
-    ) {
-        val holder = SecurityContextHolder.getContextHolderStrategy()
-        holder.clearContext()
-        contexts.saveContext(SecurityContextImpl(), request, response)
-        request.getSession(false)?.removeAttribute(MemberLogin.LOGIN_AT)
     }
 
     /**
