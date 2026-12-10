@@ -7,7 +7,6 @@ import type {
   TacticContent,
   TacticSeason,
   TacticStudent,
-  Visibility,
 } from './api';
 
 // The Korean words for the codes of the API (plan step 7, section 3.4). Each table takes its keys
@@ -44,13 +43,6 @@ export const DIFFICULTY_GAME_WORDS: Record<TacticContent['difficulty'], string> 
   insane: 'INSANE',
   torment: 'TORMENT',
   lunatic: 'LUNATIC',
-};
-
-/** Who may read a tactic (spec 6.6): only its writer, anyone with the link, or anyone. */
-export const VISIBILITY_LABELS: Record<Visibility, string> = {
-  private: '비공개',
-  link: '링크 공유',
-  public: '전체 공개',
 };
 
 /** The short schedule kind tags of the 미래시 and admin schedule screens (direction.md 5.14). */
