@@ -212,6 +212,10 @@ const PAIRS: { foreground: string; backgrounds: string[]; minimum: number }[] = 
   // The class lettering (step 11d, direction.md 2.5): letters, so 4.5:1 on paper and fog.
   { foreground: '--class-striker', backgrounds: ['--paper', '--fog'], minimum: 4.5 },
   { foreground: '--class-special', backgrounds: ['--paper', '--fog'], minimum: 4.5 },
+  // A skill piece's kind tab and tag: 12px Bold words on their fill (direction.md 2.6).
+  { foreground: '--on-kind-basic', backgrounds: ['--kind-basic'], minimum: 4.5 },
+  { foreground: '--on-kind-copy', backgrounds: ['--kind-copy'], minimum: 4.5 },
+  { foreground: '--on-kind-ex', backgrounds: ['--kind-ex'], minimum: 4.5 },
 ];
 
 const CASES = (['light', 'dark'] as const).flatMap((theme) =>
@@ -297,6 +301,16 @@ describe('the default theme', () => {
     ]);
   });
 
+  it('hides the mode button where the browser cannot draw dark, after its own rule', () => {
+    const fallback = '@supports not (color: light-dark(#fff, #000))';
+    const toggles = RULES.filter((rule) => rule.selector === '.theme-toggle').map((rule) =>
+      [...rule.within, rule.declarations.get('display')].join(' '),
+    );
+    // The fallback rule must come after the one that shows it, which has the same specificity.
+    expect(toggles.indexOf(`${fallback} none`)).toBeGreaterThan(toggles.indexOf('inline-flex'));
+    expect(toggles.indexOf('inline-flex')).toBeGreaterThanOrEqual(0);
+  });
+
   it('never follows the OS setting', () => {
     // Not even in a comment, so that nobody brings back a rule for one part of the page.
     expect(SOURCE).not.toContain('prefers-color-scheme');
@@ -347,14 +361,12 @@ describe('the type', () => {
 
   it('sets a size only with a step', () => {
     expect(declarationsNamed('font-size').length).toBeGreaterThan(0);
-    // Below the steps, only the EX step tag's badge: 10px on a block, 9px on a palette button, to
-    // fit a face's corner (direction.md 4.2 "EX 단계 태그 표시", 5.8). Off the steps, the formation
-    // card's star digit, a share of the card's height (direction.md 27 "편성 card at 80%").
+    // Nothing below the steps: the label tabs retired the 10px and 9px badges (direction.md 4.2
+    // "Label tabs"). Off the steps, the formation card's star digit, a share of the card's height
+    // (direction.md 27 "편성 card at 80%").
     expect(
       outside('font-size', (value) => /^var\(--size-(2xs|xs|sm|md|lg|xl|2xl)\)$/.test(value)),
     ).toEqual([
-      '.ex-tag-badge: 10px',
-      '.pal-tile > .ex-tag-badge: 9px',
       '.fcard-digit: calc(16.8 * var(--fc-ch))',
       // The My tactics card's display words, the game's difficulty card at size 작게 2 (direction.md
       // 5.8 "내 택틱"): the faint boss name, the boss and the difficulty, the party count's number,
@@ -374,6 +386,8 @@ describe('the type', () => {
       '.student-chip .student-name-variant: var(--size-2xs)',
       '.form-badge: var(--size-2xs)',
       '.face-tile::after: var(--size-2xs)',
+      // The label tabs on skill pieces and a palette row's kind tag (direction.md 4.2, 5.8).
+      '.label-tab: var(--size-2xs)',
       // The formation card's variant line, its form plate, a small card's name and a phone's role box (direction.md
       // 5.8 "편성 카드").
       '.fcard-variant: var(--size-2xs)',
@@ -387,6 +401,7 @@ describe('the type', () => {
       '.growth-error: var(--size-2xs)',
       // The chip on the locked editor's frame (direction.md 5.8 "Locked editor").
       '.lock-chip: var(--size-2xs)',
+      '.kind-tag: var(--size-2xs)',
       '.palette-note: var(--size-2xs)',
       // The steps header's count and the digit keys' plates (direction.md 29.8).
       '.steps-count: var(--size-2xs)',
@@ -476,7 +491,7 @@ describe('the student faces', () => {
 
   it('sit on the ground inside a 2px --line-strong edge, as round squares', () => {
     const faces = onlyRule(
-      '.student-face, .student-chip-image, .pal-face, .spec-face, .start-face, ' +
+      '.student-face, .student-chip-image, .pal-face, .spec-face, ' +
         '.picker-row-face, .picker-picked-face',
     );
     expect(faces.get('border')).toBe('2px solid var(--line-strong)');
@@ -572,6 +587,15 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
     expect(onlyRule('.fcard-digit-img').get('height')).toBe('50%');
   });
 
+  it('draws the read table star 27 by 26px, its CSS star 26px as 28 hundredths (direction.md 34.1)', () => {
+    const star = onlyRule('.spec-star .fcard-stars');
+    expect(['width', 'height', '--fc-ch'].map((name) => star.get(name))).toEqual([
+      '27px',
+      '26px',
+      'calc(26px / 28)',
+    ]);
+  });
+
   it('hangs the assist badge a little above the card top, on a layer that is not clipped', () => {
     const badge = onlyRule('.fcard-assist');
     expect(['width', 'height', 'right', 'top'].map((name) => badge.get(name))).toEqual([
@@ -610,6 +634,13 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
     expect(onlyRule('.fcard-mini .fcard-card').get('--fc-rim')).toBe('1px');
     expect(onlyRule('.fcard.is-hand .fcard-card').get('--fc-rim')).toBe('3px');
     expect(onlyRule('.fcard.is-next .fcard-card').get('--fc-rim')).toBe('3px');
+  });
+});
+
+describe('the sidebar "{이름} 선생님" (direction.md 5.1, 5.1a)', () => {
+  it('stays Medium: the bold of 내 정보 login names is kept to their label', () => {
+    expect(onlyRule('.account-name').get('font-weight')).toBe('500');
+    expect(onlyRule('.account-label .account-name').get('font-weight')).toBe('700');
   });
 });
 
@@ -684,7 +715,6 @@ describe('the rounding (direction.md 4.1)', () => {
   // Buttons and chips are round rects, never pills. Only marks and dots may be fully round.
   // The portrait's drawn head and shoulders are marks too (direction.md 5.15).
   const MARKS = [
-    '.skill-symbol',
     '.copy-warning-mark',
     '.visibility-dot',
     '.portrait-shape::before',
@@ -945,16 +975,6 @@ describe('the party notice (direction.md 29.4, 29.9)', () => {
   });
 });
 
-describe('the copy mark in the palette (direction.md 29.5)', () => {
-  it('stays 18px on the face and, without a face picture, after the name', () => {
-    const mark = onlyRule(
-      '.pal-tile > .skill-symbol.is-copier, .pal-skill > .skill-symbol.is-copier',
-    );
-    expect(mark.get('width')).toBe('18px');
-    expect(mark.get('height')).toBe('18px');
-  });
-});
-
 describe('the folds and the season box (direction.md 29.2)', () => {
   it('gives the three fold summaries one drawn chevron at the right end', () => {
     const summary = onlyRule('.fold-summary');
@@ -1075,5 +1095,36 @@ describe('the game button family as the primary (direction.md 5.2, 30)', () => {
         '@media (forced-colors: active)',
       ]).get('border'),
     ).toBe('1px dashed graytext');
+  });
+});
+
+describe('the label tabs (direction.md 4.2 "Label tabs")', () => {
+  it('draws an 18px tab in a 2px --line-strong edge, the face frame at its corner', () => {
+    const tab = onlyRule('.label-tab');
+    expect(['height', 'border', 'border-radius'].map((name) => tab.get(name))).toEqual([
+      '18px',
+      '2px solid var(--line-strong)',
+      'var(--tab-r)',
+    ]);
+    const corner = onlyRule('.face-tile > .label-tab');
+    expect(['--tab-r', 'right', 'bottom', 'border-radius'].map((name) => corner.get(name))).toEqual(
+      ['var(--radius-m)', '0', '0', '5px 0 var(--tab-r) 0'],
+    );
+  });
+
+  it('insets the number cell 1.5px from the frame, its corner R − 3.5', () => {
+    const cell = onlyRule('.label-tab-number');
+    expect([cell.get('margin'), cell.get('border-radius')]).toEqual([
+      '1.5px 1.5px 1.5px 0',
+      '2px 1px calc(var(--tab-r) - 3.5px) 2px',
+    ]);
+  });
+
+  it('takes the kind fill away in forced colors, as from the paper tabs', () => {
+    // As specific as .label-tab.is-basic and .is-copy, and later, so it wins over their fill.
+    const forced = onlyRule('.label-tab, .label-tab.is-basic, .label-tab.is-copy', [
+      '@media (forced-colors: active)',
+    ]);
+    expect([forced.get('background'), forced.get('color')]).toEqual(['canvas', 'canvastext']);
   });
 });

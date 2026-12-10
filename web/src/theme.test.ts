@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   applyTheme,
   currentTheme,
+  DARK_SUPPORT,
   FAVICONS,
   setTheme,
   storedTheme,
@@ -50,13 +51,22 @@ function blockStorage() {
   });
 }
 
+/** jsdom has no CSS.supports; [darkable] says whether this browser knows light-dark(). */
+function stubSupport(darkable: boolean) {
+  vi.stubGlobal('CSS', {
+    supports: (...query: string[]) => darkable && query.join() === DARK_SUPPORT.join(),
+  });
+}
+
 beforeEach(() => {
   localStorage.clear();
   loadHead();
+  stubSupport(true);
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   localStorage.clear();
 });
 
@@ -69,6 +79,12 @@ describe('storedTheme', () => {
     localStorage.setItem(THEME_STORAGE_KEY, THEME_DARK);
     expect(storedTheme()).toBe('dark');
     localStorage.setItem(THEME_STORAGE_KEY, 'light');
+    expect(storedTheme()).toBe('light');
+  });
+
+  it('is light for a stored dark where the browser cannot draw dark (no light-dark())', () => {
+    stubSupport(false);
+    localStorage.setItem(THEME_STORAGE_KEY, THEME_DARK);
     expect(storedTheme()).toBe('light');
   });
 
@@ -157,6 +173,7 @@ describe("index.html's inline script", () => {
     expect(HEAD).toContain(INLINE_SCRIPTS[0]);
     expect(INLINE_SCRIPTS[0]).toContain(`'${THEME_STORAGE_KEY}'`);
     expect(INLINE_SCRIPTS[0]).toContain(`'${THEME_DARK}'`);
+    expect(INLINE_SCRIPTS[0]).toContain(`CSS.supports('${DARK_SUPPORT[0]}', '${DARK_SUPPORT[1]}')`);
   });
 
   it('comes after the tags it changes', () => {
@@ -183,6 +200,14 @@ describe("index.html's inline script", () => {
     expect(drawn()).toEqual(light);
 
     localStorage.setItem(THEME_STORAGE_KEY, 'light');
+    runInlineScript();
+    expect(drawn()).toEqual(light);
+  });
+
+  it('leaves the page light for a stored dark where the browser cannot draw dark', () => {
+    const light = drawn();
+    stubSupport(false);
+    localStorage.setItem(THEME_STORAGE_KEY, THEME_DARK);
     runInlineScript();
     expect(drawn()).toEqual(light);
   });

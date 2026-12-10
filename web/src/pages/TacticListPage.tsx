@@ -22,6 +22,7 @@ import {
 import { MyTacticCard } from '../components/MyTacticCard';
 import { Pager } from '../components/Pager';
 import { errorMessage, hasCode } from '../errorMessages';
+import { useMediaQuery } from '../navRail';
 import {
   askedPage,
   clearConditions,
@@ -56,19 +57,6 @@ function address(query: string): string {
   return query === '' ? PATH : `${PATH}?${query}`;
 }
 
-/** Whether the window is narrower than 48rem, kept up with as it changes. jsdom has no matchMedia. */
-function useNarrow(): boolean {
-  const media = typeof window.matchMedia === 'function' ? window.matchMedia(NARROW) : null;
-  const [narrow, setNarrow] = useState(() => media?.matches ?? false);
-  useEffect(() => {
-    if (!media) return;
-    const onChange = () => setNarrow(media.matches);
-    media.addEventListener('change', onChange);
-    return () => media.removeEventListener('change', onChange);
-  }, [media]);
-  return narrow;
-}
-
 type DataState =
   | { status: 'loading' }
   | { status: 'loaded'; data: FilterData }
@@ -100,7 +88,7 @@ export function TacticListPage() {
   // A link with the liked filter waits for the account: a member's list, not the public one first.
   const waitAccount =
     account.status === 'loading' && new URLSearchParams(location.search).get('liked') === 'true';
-  const narrow = useNarrow();
+  const narrow = useMediaQuery(NARROW);
   const heading = useRef<HTMLHeadingElement>(null);
   useArrivalFocus(heading);
 

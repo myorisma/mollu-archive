@@ -586,8 +586,14 @@ function StartHpField({ index, party }: { index: number; party: Party }) {
   const manId = useId();
   const hintId = useId();
   const errorsId = useId();
-  const [barsText, setBarsText] = useState(() => numberText(party.startHp?.bars));
-  const [manText, setManText] = useState(() => numberText(party.startHp?.man));
+  // The typed text, with the value it wrote (of): an undo, or another party in this panel after
+  // one, changes the value, and the field shows the document again.
+  const [typed, setTyped] = useState<Record<'bars' | 'man', { text: string; of: number | null }>>();
+  const stored = (part: 'bars' | 'man') => party.startHp?.[part] ?? null;
+  const shown = (part: 'bars' | 'man') =>
+    typed && typed[part].of === stored(part) ? typed[part].text : numberText(stored(part));
+  const barsText = shown('bars');
+  const manText = shown('man');
   const wrong = readStartHp(barsText) === undefined || readStartHp(manText) === undefined;
   const hpErrors = errorsAt(
     errors,
@@ -599,10 +605,17 @@ function StartHpField({ index, party }: { index: number; party: Party }) {
   function store(nextBars: string, nextMan: string) {
     const bars = readStartHp(nextBars);
     const man = readStartHp(nextMan);
-    if (bars === undefined || man === undefined) return;
+    if (bars === undefined || man === undefined) {
+      setTyped({
+        bars: { text: nextBars, of: stored('bars') },
+        man: { text: nextMan, of: stored('man') },
+      });
+      return;
+    }
     const startHp: StartHp = {};
     if (bars !== null) startHp.bars = bars;
     if (man !== null) startHp.man = man;
+    setTyped({ bars: { text: nextBars, of: bars }, man: { text: nextMan, of: man } });
     edit((now) => setStartHp(now, index, bars === null && man === null ? null : startHp));
   }
 
@@ -618,12 +631,9 @@ function StartHpField({ index, party }: { index: number; party: Party }) {
             inputMode="decimal"
             value={barsText}
             aria-invalid={readStartHp(barsText) === undefined || hpErrors.length > 0 || undefined}
-            aria-required
+            aria-required={party.members.length > 0 || undefined}
             aria-describedby={describedBy}
-            onChange={(event) => {
-              setBarsText(event.target.value);
-              store(event.target.value, manText);
-            }}
+            onChange={(event) => store(event.target.value, manText)}
           />
           <label htmlFor={barsId}>줄</label>
           <span aria-hidden="true">/</span>
@@ -634,12 +644,9 @@ function StartHpField({ index, party }: { index: number; party: Party }) {
             inputMode="decimal"
             value={manText}
             aria-invalid={readStartHp(manText) === undefined || hpErrors.length > 0 || undefined}
-            aria-required
+            aria-required={party.members.length > 0 || undefined}
             aria-describedby={describedBy}
-            onChange={(event) => {
-              setManText(event.target.value);
-              store(barsText, event.target.value);
-            }}
+            onChange={(event) => store(barsText, event.target.value)}
           />
           <label htmlFor={manId}>만</label>
         </span>

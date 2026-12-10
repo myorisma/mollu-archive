@@ -57,7 +57,7 @@ test('puts a boss gimmick from the palette into a card, by mouse and by keyboard
 
   await page.getByRole('button', { name: '+ 카드 추가' }).click();
   await expect(chips).not.toHaveAttribute('aria-disabled');
-  const blocks = page.locator('.party-panel:not([hidden]) .block-gimmick.has-arrow');
+  const blocks = page.locator('.party-panel:not([hidden]) .block-gimmick');
   await chips.click();
   await expect(blocks).toHaveCount(1);
   await chips.focus();
@@ -81,7 +81,7 @@ test('puts a boss gimmick from the palette into a card, by mouse and by keyboard
 
 // Spec 6.3 "사본 블록", direction.md 5.8 "사본 묶음" and "리오를 편성에서 빼면": the copy group
 // shows once the party has the copier (20041, e2e/tactics.ts), its chip puts a copy block in, the
-// read screen draws it with the two sheets, and taking the copier out leaves the block with the
+// read screen draws it with the 사본 tab, and taking the copier out leaves the block with the
 // warning line, which does not stop the save.
 test('puts a copy in a party with the copier, and warns once the copier is out', async ({
   context,
@@ -99,14 +99,11 @@ test('puts a copy in a party with the copier, and warns once the copier is out',
   await page.getByRole('button', { name: 'EMPTY, 스페셜 2번 빈 자리 선택' }).click();
   await pickStudent(addPanel(page), '학생20041');
   await expect(copies).toBeVisible();
-  // One chip for each member but the copier, each with the two sheets for the eye only.
+  // One chip for each member but the copier, each ending in the 사본 kind tag for the eye only.
   await expect(copies.getByRole('button')).toHaveCount(3);
   await expect(copies.getByRole('button', { name: '학생20041' })).toHaveCount(0);
-  await expect(copies.locator('.skill-symbol.is-copy')).toHaveCount(3);
-  await expect(copies.locator('.skill-symbol.is-copy').first()).toHaveAttribute(
-    'aria-hidden',
-    'true',
-  );
+  await expect(copies.locator('.kind-tag.is-copy')).toHaveCount(3);
+  await expect(copies.locator('.kind-tag.is-copy').first()).toHaveAttribute('aria-hidden', 'true');
 
   await page.getByRole('button', { name: '+ 카드 추가' }).click();
   await copies.getByRole('button', { name: '학생10001' }).click();
@@ -122,7 +119,7 @@ test('puts a copy in a party with the copier, and warns once the copier is out',
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('사본 택틱');
   const read = page.locator('li.block-copy');
   await expect(read).toHaveCount(1);
-  await expect(read.locator('.skill-symbol.is-copy')).toHaveCount(1);
+  await expect(read.locator('.label-tab.is-copy')).toHaveCount(1);
   await expect(read.locator('.block-spoken')).toHaveText('사본 학생10001');
 
   await openEditor(page, publicId);
@@ -138,6 +135,6 @@ test('puts a copy in a party with the copier, and warns once the copier is out',
 
   // The read screen draws the copy as it is and has no warning.
   await page.goto(readPath(publicId));
-  await expect(read.locator('.skill-symbol.is-copy')).toHaveCount(1);
+  await expect(read.locator('.label-tab.is-copy')).toHaveCount(1);
   await expect(page.locator('.copy-warning')).toHaveCount(0);
 });

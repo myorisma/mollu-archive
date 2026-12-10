@@ -78,6 +78,16 @@ describe('MyTacticCard', () => {
     expect(screen.getByRole('link', { name: /\(제목 없음\)/ })).toBe(link());
   });
 
+  it('holds the full title on hover, and none on an untitled card', () => {
+    const long = '가'.repeat(100);
+    draw({ title: long });
+    expect(screen.getByRole('heading', { level: 2 }).getAttribute('title')).toBe(long);
+    cleanup();
+
+    draw({ title: '  ' });
+    expect(screen.getByRole('heading', { level: 2 }).hasAttribute('title')).toBe(false);
+  });
+
   it('shows the score as written, and leaves it out when there is none', () => {
     draw({ score: '4006+' });
     expect(document.querySelector('.ig-score')?.textContent).toBe('점수 4006+');

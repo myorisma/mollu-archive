@@ -15,7 +15,7 @@ import {
 import { LikeHeart } from '../GameIcons';
 import { ForkIcon, HeartIcon, PencilIcon, ShareIcon } from '../icons';
 import { useLoginPopup } from '../LoginPopup';
-import { PopupButton } from '../PopupButton';
+import { PopupButton, usePopupWindow } from '../PopupButton';
 import { ShareDialog } from '../ShareDialog';
 
 /** The popup window's address (plan step 11, section 7.1). */
@@ -77,8 +77,7 @@ export function useReadActions({
   const [failure, setFailure] = useState<{ text: string; hidden?: true } | null>(null);
   const openLogin = useLoginPopup();
   const [sharing, setSharing] = useState(false);
-  const [popupBlocked, setPopupBlocked] = useState(false);
-  const popup = useRef<Window | null>(null);
+  const { open: openWindow, blocked: popupBlocked } = usePopupWindow();
   // The buttons that open a window, which take the focus back when it closes.
   const forkButton = useRef<HTMLButtonElement>(null);
   const likeButton = useRef<HTMLButtonElement>(null);
@@ -149,15 +148,7 @@ export function useReadActions({
 
   function openPopup() {
     setFailure(null);
-    // Opening the same name again would load the window anew: one still open comes to the front.
-    if (popup.current && !popup.current.closed) {
-      popup.current.focus();
-      return;
-    }
-    const opened = window.open(popupPath(publicId), `tactic-${publicId}`, POPUP_WINDOW);
-    popup.current = opened;
-    opened?.focus();
-    setPopupBlocked(!opened);
+    openWindow(popupPath(publicId), `tactic-${publicId}`, POPUP_WINDOW);
   }
 
   const { liked, likeCount } = reactions;

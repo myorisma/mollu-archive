@@ -3,12 +3,13 @@ import type { TacticNames } from '../../tactic/names';
 import { type SpecRow, shownSpec, specRow } from '../../tactic/spec';
 import { NumText } from '../NumText';
 import { StudentName } from '../StudentName';
+import { CardStar, shownStar } from './FormationCard';
 
 /** The columns after the student's, in order; [order] names the parts of a joined one. */
 const COLUMNS: readonly { key: keyof SpecRow; head: string; order?: string }[] = [
   { key: 'level', head: 'Lv' },
   { key: 'star', head: '성급' },
-  { key: 'weapon', head: '전용무기' },
+  { key: 'weapon', head: '전용무기 레벨' },
   { key: 'skills', head: '스킬', order: 'EX/기본/강화/서브' },
   { key: 'equipment', head: '장비' },
   { key: 'uniqueItem', head: '애용품' },
@@ -60,7 +61,8 @@ export function SpecDetails({
           <tbody>
             {members.map((member) => {
               const student = names.student(member.studentId);
-              const row = specRow(shownSpec(member, student.hasUniqueItem));
+              const spec = shownSpec(member, student.hasUniqueItem);
+              const row = specRow(spec);
               return (
                 <tr key={member.slot}>
                   <th scope="row">
@@ -81,10 +83,20 @@ export function SpecDetails({
                   </th>
                   {COLUMNS.map((column) => {
                     const value = row[column.key];
+                    // The 성급 cell draws the 편성 card's one star on a box and says both stars
+                    // (direction.md 34.1).
+                    const star = column.key === 'star' && shownStar(spec) !== null;
                     return (
                       <td key={column.key}>
                         {/* A value of digits alone ("90", "T9 T8", "5/10/10/10") takes .num. */}
-                        {value !== null ? (
+                        {star ? (
+                          <>
+                            <span className="spec-star">
+                              <CardStar spec={spec} />
+                            </span>
+                            <span className="visually-hidden">{value}</span>
+                          </>
+                        ) : value !== null ? (
                           <NumText text={value} />
                         ) : (
                           <span className="spec-none">

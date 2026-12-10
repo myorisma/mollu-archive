@@ -1,12 +1,13 @@
 import { useSyncExternalStore } from 'react';
 import { isEditorPath } from './siteNav';
+import { storage } from './theme';
 
 /*
  * The collapsed sidebar of 3안, the 72px rail (docs/design/direction.md 31.2). By default it is
  * expanded on every screen, except the editor, which starts collapsed below 80rem. Once the person
  * presses collapse or expand, that choice is remembered on the device (not per account) and wins
  * at every width; the editor's own start is never stored. With storage blocked the choice lasts
- * for the page. While collapsed, the editor and the list pages widen their frame to 76rem.
+ * for the page.
  */
 
 /** The localStorage key: NAV_COLLAPSED or NAV_EXPANDED, or nothing (the default of the screen). */
@@ -23,14 +24,6 @@ export const EDITOR_RAIL_QUERY = '(width < 80rem)';
 /** The editor: the 보스 정보 screen that starts a tactic, and a tactic's edit screen. */
 export function isEditorScreen(path: string): boolean {
   return path === '/tactics/new' || isEditorPath(path);
-}
-
-function storage(): Storage | null {
-  try {
-    return window.localStorage ?? null;
-  } catch {
-    return null;
-  }
 }
 
 /** The stored choice: true collapsed, false expanded, null none. */

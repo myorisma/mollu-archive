@@ -15,6 +15,7 @@ import {
   sameStudentOf,
   tacticAssist,
 } from '../../tactic/editor/rules';
+import { SLOTS, SPECIALS, STRIKERS } from '../../tactic/slots';
 import { maskStyle, useIcons } from '../GameIcons';
 import { usePicture } from '../StudentFace';
 import { useEditor } from './EditorContext';
@@ -24,10 +25,7 @@ import { type PickChoice, StudentSearch } from './StudentPicker';
 // not a window but a region under the party row, so the target slot and the cards it fills stay
 // in sight; a bottom sheet on a phone. One opening adds student after student.
 
-export const STRIKERS: readonly Slot[] = ['striker1', 'striker2', 'striker3', 'striker4'];
-export const SPECIALS: readonly Slot[] = ['special1', 'special2'];
-/** The six slots in the order the target moves through them: the strikers, then the specials. */
-export const SLOTS: readonly Slot[] = [...STRIKERS, ...SPECIALS];
+export { SLOTS, SPECIALS, STRIKERS };
 
 export const slotRole = (slot: Slot): Student['role'] =>
   slot.startsWith('striker') ? 'striker' : 'special';

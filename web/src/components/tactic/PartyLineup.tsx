@@ -1,13 +1,11 @@
 import type { Member, Party } from '../../api';
 import { startHpText } from '../../tactic/format';
 import type { TacticNames } from '../../tactic/names';
+import { SLOTS, SPECIALS, STRIKERS } from '../../tactic/slots';
 import { hasSpec, shownSpec } from '../../tactic/spec';
 import { RoleName } from '../GameIcons';
 import { FormationCard, FormMark, SkillRowRead } from './FormationCard';
 import { SpecDetails } from './SpecDetails';
-
-const STRIKERS = ['striker1', 'striker2', 'striker3', 'striker4'] as const;
-const SPECIALS = ['special1', 'special2'] as const;
 
 function inSlots(members: readonly Member[], slots: readonly Member['slot'][]): Member[] {
   return slots.flatMap((slot) => members.filter((member) => member.slot === slot));
@@ -87,9 +85,7 @@ export function PartyLineup({
       {hpText && <p className="start-hp">시작 체력 {hpText}</p>}
       {party.members.some((member) =>
         hasSpec(shownSpec(member, names.student(member.studentId).hasUniqueItem)),
-      ) && (
-        <SpecDetails members={inSlots(party.members, [...STRIKERS, ...SPECIALS])} names={names} />
-      )}
+      ) && <SpecDetails members={inSlots(party.members, SLOTS)} names={names} />}
     </div>
   );
 }

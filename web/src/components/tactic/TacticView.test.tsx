@@ -349,16 +349,41 @@ describe('the members’ specs', () => {
         '학생',
         'Lv',
         '성급',
-        '전용무기',
+        '전용무기 레벨',
         '스킬 EX/기본/강화/서브',
         '장비',
         '애용품',
         '인연',
         '능력 개방 체력/공격/치유',
       ],
-      ['시험학생일', '—없음', '5성', '3성', '5/10/—/—', '—없음', '—없음', '—없음', '—없음'],
+      [
+        '시험학생일',
+        '—없음',
+        '35성, 전용무기 3성',
+        '—없음',
+        '5/10/—/—',
+        '—없음',
+        '—없음',
+        '—없음',
+        '—없음',
+      ],
       ['시험학생이(수영복)', ...Array(8).fill('—없음')],
     ]);
+  });
+
+  it('draws the 편성 card’s one star in the 성급 cell and says both stars (direction.md 34.1)', () => {
+    const { container } = render(<View document={EXAMPLE} />);
+    const [first, second] = [...container.querySelectorAll('.spec-details tbody tr')].map(
+      (row) => row.querySelectorAll('td')[1],
+    );
+    const star = first.querySelector('.spec-star .fcard-stars');
+    expect(star?.getAttribute('aria-hidden')).toBe('true');
+    // The unique weapon's 3 over the student's 5, as on the card.
+    expect(star?.querySelector('.fcard-star.is-weapon .fcard-digit')?.textContent).toBe('3');
+    expect(first.querySelector(':scope > .visually-hidden')?.textContent).toBe('5성, 전용무기 3성');
+    // No star grade: the dash, no box.
+    expect(second.querySelector('.spec-star')).toBeNull();
+    expect(second.textContent).toBe('—없음');
   });
 
   it('gives .num to the table values of digits alone, not to "5성" or the dashes (3.4)', () => {
@@ -399,11 +424,11 @@ describe('the members’ specs', () => {
     const rows = [...container.querySelectorAll('.spec-details tbody tr')].map((row) =>
       [...row.querySelectorAll('td')].map((cell) => cell.textContent),
     );
-    const top = ['90', '5성', '4성 Lv60', '5/10/10/10', 'T10 T10 T10'];
+    const top = ['90', '45성, 전용무기 4성', 'Lv60', '5/10/10/10', 'T10 T10 T10'];
     expect(rows[0]).toEqual([...top, '2단계', '—없음', '—없음']);
     expect(rows[1]).toEqual([...top, '—없음', '—없음', '—없음']);
     // The cards take the 퍼펙트 star too: the weapon's 4.
-    expect(container.querySelectorAll('.fcard-stars')).toHaveLength(2);
+    expect(container.querySelectorAll('.fcard .fcard-stars')).toHaveLength(2);
   });
 
   it('draws neither for a party with nothing written', () => {
@@ -490,18 +515,12 @@ describe("step 8's additions", () => {
     ]);
   });
 
-  it('draws the arrow before the blocks whose gimmick has one, unread', () => {
+  it('draws no arrow before a block, even where its gimmick has one (direction.md 32.9)', () => {
     const { container } = render(<View document={DOCUMENT} names={names} />);
 
     const blocks = [...container.querySelectorAll('.block-list > li')];
-    expect(blocks.map((block) => block.classList.contains('has-arrow'))).toEqual([
-      true,
-      false,
-      false,
-      true,
-      false,
-    ]);
-    // Drawn by CSS: nothing of it is in the text a screen reader reads.
+    expect(blocks).toHaveLength(5);
+    expect(blocks.some((block) => block.classList.contains('has-arrow'))).toBe(false);
     expect(blocks[0].textContent).toBe('플레이어 조작, 퍼즈컨');
     expect(blocks[0].querySelectorAll('[aria-hidden="true"]')).toHaveLength(1);
   });

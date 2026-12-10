@@ -6,7 +6,6 @@ import { StudentPortrait, StudentPortraits } from '../components/StudentPortrait
 import {
   BUNDLE_HINT,
   type DatePart,
-  DUNGEON_LABELS,
   dateCell,
   eventName,
   eventTitle,
@@ -20,7 +19,7 @@ import {
   studentName,
   UNDATED_NOTE,
 } from '../forecast';
-import { KIND_LABELS } from '../labels';
+import { DUNGEON_LABELS, KIND_LABELS } from '../labels';
 import { useArrivalFocus } from '../useArrivalFocus';
 
 type Answer = { status: 'loaded'; forecast: Forecast } | { status: 'failed' };
