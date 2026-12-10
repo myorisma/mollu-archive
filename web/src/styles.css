@@ -120,6 +120,16 @@
   --class-striker: light-dark(#c8381e, #ff7a5c);
   --class-special: light-dark(#1f6fc8, #6fb1ff);
 
+  /* A skill piece's kind (direction.md 2.6, 4.2 "Label tabs", 5.8 "Palette rows"): the filled
+     tabs and tags, the same in both themes as they sit on the face or their own plate. 7.2:1,
+     7.6:1 and 5.8:1. EX is only the palette's: an EX piece has no tab. */
+  --kind-basic: #f0901e;
+  --on-kind-basic: #2b1400;
+  --kind-copy: #4b5563;
+  --on-kind-copy: #ffffff;
+  --kind-ex: #1d5fd0;
+  --on-kind-ex: #ffffff;
+
   /* The formation cards' empty places (direction.md 5.8 "빈 자리"). A party slot is a solid navy
      plate (#153757) with "EMPTY" in white at 0.70 (6.84:1) in both themes; on night paper the plate
      is 1.43:1, so in dark a 1px line marks its edge (4.18:1). The selected skill row's box keeps its
@@ -458,7 +468,7 @@ input {
  * (Chromium before 125) drops the line, and the text stays where it was. No plain em fallback: it
  * would be a duplicate declaration for that short gap.
  * Not on a digit or Latin word that shares a baseline with Hangul (a count with "개", the
- * card's party count and difficulty), text mixed with Hangul, inputs or the EX tag badges.
+ * card's party count and difficulty), text mixed with Hangul, inputs or the label tabs.
  */
 .num {
   position: relative;
@@ -744,173 +754,83 @@ input {
 }
 
 /*
- * The mark of a skill block's kind on the face's bottom right corner (direction.md 4.2 "기본 스킬
- * 기호"): a 17px --paper circle in a 1.5px --line-strong ring and a 1.5px --paper ring outside it,
- * over the corner by 2px. A basic skill's has a 10px turning arrow in --ink, a mask. Without a
- * face it follows the name.
+ * A skill piece's label tab (direction.md 4.2 "Label tabs"): 18px high, 12px Bold, in a 2px
+ * --line-strong edge. In a face's bottom right corner its right and bottom edges are the face's
+ * own frame, with the face's radius, so nothing hangs out of the face; without a face it follows
+ * the name. A basic skill's and a copy's are filled in the kind's colour; an EX step tag's is
+ * paper with --ink letters, its number in an --ink cell inset 1.5px from the frame, and a mode's
+ * ON filled with --ink. The words are centred by padding only: a Hangul word sits 1px up and a
+ * digit 1px down, Latin words (ON, OFF) not at all.
  */
-.skill-symbol {
-  position: relative;
-  display: inline-block;
-  flex: none;
-  box-sizing: border-box;
-  width: 17px;
-  height: 17px;
-  border: 1.5px solid var(--line-strong);
-  border-radius: 50%;
-  background: var(--paper);
-  box-shadow: 0 0 0 1.5px var(--paper);
-  vertical-align: middle;
-}
-
-/* On a 44px tile: top 29px, 7px right of the middle; the same 15px in from the corner on 32px. */
-:is(.face-tile, .pal-tile) > .skill-symbol {
-  position: absolute;
-  top: calc(100% - 15px);
-  left: calc(100% - 15px);
-}
-
-.skill-symbol::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  width: 10px;
-  height: 10px;
-  margin: auto;
-  background-color: var(--ink);
-  mask-position: center;
-  mask-repeat: no-repeat;
-  mask-size: contain;
-}
-
-.skill-symbol.is-basic::before {
-  mask-image: url("./assets/basic-skill.svg");
-}
-
-/* The copy's two overlapping sheets (direction.md 4.2 "사본 기호"), square where the arrow is round. */
-.skill-symbol.is-copy::before {
-  mask-image: url("./assets/copy-skill.svg");
-}
-
-/*
- * A copy's mark is 리오's face, the copier (direction.md 29.5): a rounded square on the face
- * ground with the same 1.5px --line-strong edge and 1.5px --paper ring, 20px on a block's 44px
- * face (4px past the corner) and 18px on the palette's 32px face, so the copied student stays
- * readable. Without the picture the two sheets stay (.is-copy alone).
- */
-.skill-symbol.is-copier {
-  width: 20px;
-  height: 20px;
-  overflow: hidden;
-  border-radius: 5px;
-  background: var(--face-ground);
-}
-
-.skill-symbol.is-copier::before {
-  display: none;
-}
-
-.skill-symbol.is-copier > img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.face-tile > .skill-symbol.is-copier {
-  top: calc(100% - 16px);
-  left: calc(100% - 16px);
-}
-
-.pal-tile > .skill-symbol.is-copier {
-  top: calc(100% - 14px);
-  left: calc(100% - 14px);
-}
-
-/* In the palette the mark is 18px, on the face or, when the student has no face picture, after
-   the name. */
-.pal-tile > .skill-symbol.is-copier,
-.pal-skill > .skill-symbol.is-copier {
-  width: 18px;
-  height: 18px;
-  border-radius: 4.5px;
-}
-
-/*
- * An EX step tag's badge (direction.md 4.2 "EX 단계 태그 표시"): 16px high, 4px round, a 1.5px
- * --line-strong edge and a 1.5px --paper ring outside it, 3px in at the sides, the mark's letters
- * in 10px --ink at -0.05em. 10px is below the steps of 3.3: only this badge has it, to fit a 44px
- * tile's corner. The weight is 700, the font's heaviest: 4.2 asks for 800, which the font does not
- * have, and the browser would draw 700 for it. A number sits in its own --ink cell with a --paper
- * digit, at least 10px wide with 2px at its sides, to the badge's right end. A mode's ON is
- * filled with --ink.
- */
-.ex-tag-badge {
-  position: relative;
+.label-tab {
+  --tab-r: var(--radius-s);
   display: inline-flex;
   flex: none;
-  align-items: center;
+  align-items: stretch;
   box-sizing: border-box;
-  height: 16px;
-  padding: 0 3px;
+  height: 18px;
   overflow: hidden;
-  border: 1.5px solid var(--line-strong);
-  border-radius: var(--radius-s);
+  border: 2px solid var(--line-strong);
+  border-radius: var(--tab-r);
   background: var(--paper);
-  box-shadow: 0 0 0 1.5px var(--paper);
   color: var(--ink);
-  font-size: 10px;
+  font-size: var(--size-2xs);
   font-weight: 700;
   line-height: 1;
-  letter-spacing: -0.05em;
+  letter-spacing: 0;
   white-space: nowrap;
   vertical-align: middle;
 }
 
-.ex-tag-badge.has-number {
-  padding-inline-end: 0;
+.face-tile > .label-tab {
+  --tab-r: var(--radius-m);
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  border-radius: 5px 0 var(--tab-r) 0;
 }
 
-.ex-tag-badge.is-filled {
-  background: var(--ink);
-  color: var(--paper);
-}
-
-.ex-tag-number {
-  display: inline-flex;
+.label-tab-text,
+.label-tab-number {
+  display: flex;
   align-items: center;
   justify-content: center;
-  align-self: stretch;
-  box-sizing: border-box;
-  min-width: 10px;
-  margin-inline-start: 2px;
-  padding: 0 2px;
+}
+
+.label-tab-text {
+  padding: 0 4px 1px;
+}
+
+.label-tab.is-latin .label-tab-text {
+  padding-bottom: 0;
+}
+
+.label-tab.has-number .label-tab-text {
+  padding-inline: 2.5px;
+}
+
+.label-tab-number {
+  margin: 1.5px 1.5px 1.5px 0;
+  padding: 1px 1.5px 0;
+  border-radius: 2px 1px calc(var(--tab-r) - 3.5px) 2px;
   background: var(--ink);
   color: var(--paper);
-  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
 }
 
-/* On a 44px tile its top is 36px down, 8px over the face and 8px below it; its right end is the
-   basic skill circle's, 2px past the corner, and it grows to the left. */
-.face-tile > .ex-tag-badge {
-  position: absolute;
-  top: calc(100% - 8px);
-  right: -2px;
+.label-tab.is-basic {
+  background: var(--kind-basic);
+  color: var(--on-kind-basic);
 }
 
-/* On a palette button's 32px face: 15px high in 9px letters (direction.md 5.8 "EX 단계 태그
-   버튼"), 5px below the face so that it stays inside the button. */
-.pal-tile > .ex-tag-badge {
-  position: absolute;
-  top: calc(100% - 10px);
-  right: -2px;
-  height: 15px;
-  font-size: 9px;
+.label-tab.is-copy {
+  background: var(--kind-copy);
+  color: var(--on-kind-copy);
 }
 
-/* In a framed plate, 10px below the face (T3), it hangs 6px so it keeps 4px from the frame (F1b). */
-.block.is-framed .face-tile > .ex-tag-badge {
-  top: calc(100% - 10px);
+.label-tab.is-filled {
+  background: var(--ink);
+  color: var(--paper);
 }
 
 /*
@@ -2245,9 +2165,8 @@ input {
 }
 
 /* The blocks in their order: 10px between lines, 20px between blocks with a triangle in the gap.
-   A row's blocks are centred on one line, so a 68px framed plate and a bare 44px face share it,
-   and an unframed face's hanging badge clears the line below (direction.md 4.2 "Frame spacing",
-   29.5). */
+   A row's blocks are centred on one line, so a 68px framed plate and a bare 44px face share it
+   (direction.md 4.2 "Frame spacing", 29.5). */
 .block-list {
   display: flex;
   flex-wrap: wrap;
@@ -2336,10 +2255,8 @@ input {
 /*
  * A skill block with a target is one plate (direction.md 29.5; 4.2 "Frame spacing", F1b): a 2px
  * --line-strong frame, 10px round, on paper, 10px 8px 10px 6px inside, 68px high. The face is in the
- * frame's middle, 10px above and below (T3); the corner badges that hang below it (리오 4px, the
- * reload mark 2px, an EX step tag 6px here) are left out of that and keep 4px or more from the
- * frame. Every plate
- * has it, badge or not, so plates in a row are one height. The editor's outline round a chosen
+ * frame's middle, 10px above and below (T3); its label tab sits inside the face (4.2 "Label
+ * tabs"). Every plate has it, so plates in a row are one height. The editor's outline round a chosen
  * plate is 3px off, so 13px round.
  *
  * In the card being edited a skill block without a target keeps the same plate in --line, round
@@ -2632,33 +2549,31 @@ input {
   .target-chevron,
   .block-list > li + li::before,
   .block-list > li.has-arrow::before,
-  .skill-symbol::before,
   .player-hand {
     forced-color-adjust: none;
     background-color: CanvasText;
   }
 
-  /* The kind's circle keeps its ring and its ground: the system's text on its canvas. */
-  .skill-symbol {
+  /* A label tab keeps its edge on the system's canvas, over the face; its number cell and a
+     filled ON stay turned over; a basic skill's and a copy's lose their fill too. A palette row's
+     kind tag keeps an edge round its word. */
+  .label-tab,
+  .label-tab.is-basic,
+  .label-tab.is-copy {
     forced-color-adjust: none;
     border-color: CanvasText;
     background: Canvas;
-    box-shadow: 0 0 0 1.5px Canvas;
-  }
-
-  /* A tag's badge keeps its edge, and its number cell and a filled ON stay turned over. */
-  .ex-tag-badge {
-    forced-color-adjust: none;
-    border-color: CanvasText;
-    background: Canvas;
-    box-shadow: 0 0 0 1.5px Canvas;
     color: CanvasText;
   }
 
-  .ex-tag-badge.is-filled,
-  .ex-tag-number {
+  .label-tab.is-filled,
+  .label-tab-number {
     background: CanvasText;
     color: Canvas;
+  }
+
+  .kind-tag {
+    border: 1px solid CanvasText;
   }
 
   /* The bubble's tail is a clipped face, which forced colors drop: the bubble's edge stays. */
@@ -6349,17 +6264,55 @@ details[open] > .fold-summary::after {
 }
 
 /*
- * A skill's chip (direction.md 5.8 "Palette buttons"): one frame for every kind, 1px
- * --line-strong on paper. The kind is the block's own mark on the 32px face (.skill-symbol): none
- * for an EX, the turning arrow for a basic skill.
+ * A skill's chip (direction.md 5.8 "Palette buttons", "Palette rows"): one frame for every kind,
+ * 1px --line-strong on paper, a row of its own: the 32px face with no tab, the name, and at the
+ * right end an EX row's keycap and the kind tag (.pal-end).
  */
 .pal-skill {
+  width: 100%;
   border: 1px solid var(--line-strong);
 }
 
-.pal-tile {
-  position: relative;
+.pal-end {
+  display: flex;
   flex: none;
+  align-items: center;
+  gap: 6px;
+  margin-inline-start: auto;
+}
+
+/* The kind tag: an 18px round rect, 12px Bold, filled in the kind's colour; the Hangul words sit
+   1px up by padding, as on a label tab (direction.md 4.2 "Label tabs"). */
+.kind-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 2.25rem;
+  height: 18px;
+  padding: 0 5px 1px;
+  border-radius: var(--radius-s);
+  font-size: var(--size-2xs);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.kind-tag.is-ex {
+  padding-bottom: 0;
+  background: var(--kind-ex);
+  color: var(--on-kind-ex);
+}
+
+.kind-tag.is-basic {
+  background: var(--kind-basic);
+  color: var(--on-kind-basic);
+}
+
+.kind-tag.is-copy {
+  background: var(--kind-copy);
+  color: var(--on-kind-copy);
 }
 
 /*
@@ -6377,7 +6330,7 @@ details[open] > .fold-summary::after {
 
 .pal-ex-tag {
   position: relative;
-  max-width: calc(100% - 20px);
+  width: calc(100% - 20px);
   margin-inline-start: 20px;
   padding-block: 4px;
 }
@@ -7309,15 +7262,6 @@ li[data-dnd-dragging] > .drag-handle {
   font-variant-numeric: tabular-nums;
 }
 
-/* The slot number at the EX chip's end (29.8), which then spans the column. */
-.palette .pal-ex:has(> .pal-key) {
-  width: 100%;
-}
-
-.palette .pal-ex > .pal-key {
-  margin-left: auto;
-}
-
 .pal-key-hint {
   margin-left: 6px;
   font-weight: 500;
@@ -7623,10 +7567,6 @@ li[data-dnd-dragging] > .drag-handle {
   .block-tool[aria-disabled="true"] {
     border-color: GrayText;
     color: GrayText;
-  }
-
-  .skill-symbol.is-copier {
-    border-color: CanvasText;
   }
 
   /* Backgrounds are taken away: the bars and the target card in Highlight, what is carried with
