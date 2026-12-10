@@ -19,6 +19,7 @@ import type {
 } from '../../api';
 import { defaultPartyName } from '../format';
 import { TACTIC_LIMITS } from '../limits';
+import { SLOTS } from '../slots';
 import { readSpec, type SpecPath } from '../spec';
 
 // The editor's actions as pure functions over the content being edited (plan step 8, section 4.3).
@@ -34,15 +35,7 @@ export function newId(): string {
   return crypto.randomUUID();
 }
 
-/** The slots in the order the screen draws them: strikers, then specials. */
-export const SLOTS: readonly Slot[] = [
-  'striker1',
-  'striker2',
-  'striker3',
-  'striker4',
-  'special1',
-  'special2',
-];
+export { SLOTS };
 
 // ---- small helpers ----
 

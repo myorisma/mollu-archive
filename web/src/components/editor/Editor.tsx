@@ -85,6 +85,7 @@ import { PartySetup, startHpFocus } from './PartySetup';
 import { revealStep } from './revealStep';
 import { SaveState } from './SaveState';
 import { cardWords, StepsEditor, stepFocus } from './StepsEditor';
+import { slotWords } from './StudentAddPanel';
 import { PaletteDrag, type PaletteDropTarget } from './stepsDrag';
 import { usePreviewSender } from './usePreviewSender';
 
@@ -667,8 +668,7 @@ export function Editor({
     }
     const member = parties[shownParty]?.members.find((each) => each.slot === slot);
     if (!member) {
-      const kind = slot.startsWith('striker') ? '스트라이커' : '스페셜';
-      showStatus(`${kind} ${slot.at(-1)}번 자리가 비어 있습니다.`, 'error');
+      showStatus(`${slotWords(slot)} 자리가 비어 있습니다.`, 'error');
       return;
     }
     if (chosenCard.blocks.length >= TACTIC_LIMITS.BLOCKS_PER_CARD) {
