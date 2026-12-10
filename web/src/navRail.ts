@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { isEditorPath } from './siteNav';
+import { storage } from './theme';
 
 /*
  * The collapsed sidebar of 3안, the 72px rail (docs/design/direction.md 31.2). By default it is
@@ -31,14 +32,6 @@ export function isEditorScreen(path: string): boolean {
  */
 export function isWidePage(path: string): boolean {
   return isEditorScreen(path) || path === '/tactics' || path === '/me/tactics';
-}
-
-function storage(): Storage | null {
-  try {
-    return window.localStorage ?? null;
-  } catch {
-    return null;
-  }
 }
 
 /** The stored choice: true collapsed, false expanded, null none. */

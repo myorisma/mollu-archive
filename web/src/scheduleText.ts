@@ -1,19 +1,10 @@
 import type { ApiError, ScheduleEntry, ScheduleError, ScheduleNames, ScheduleReason } from './api';
-import { ARMOR_TYPE_LABELS, TERRAIN_LABELS } from './labels';
+import { ARMOR_TYPE_LABELS, DUNGEON_LABELS, TERRAIN_LABELS } from './labels';
 
 // The words of the confirmed schedule admin screen (plan 2026-11-29-future-schedule, section 5):
-// an entry as one readable line, and why a draft or a date was refused. The kind tags are
-// KIND_LABELS in labels.ts, shared with the 미래시 screen. Each table takes its keys from the
+// an entry as one readable line, and why a draft or a date was refused. The kind tags and the
+// drill kinds are in labels.ts, shared with the 미래시 screen. Each table takes its keys from the
 // generated types.
-
-type TimeAttackEntry = Extract<ScheduleEntry, { kind: 'time_attack' }>;
-
-export const DUNGEON_LABELS: Record<TimeAttackEntry['dungeonType'], string> = {
-  shooting: '사격',
-  defense: '방어',
-  destruction: '파괴',
-  escort: '호위',
-};
 
 export const REASON_MESSAGES: Record<ScheduleReason, string> = {
   malformedJson: 'JSON으로 읽을 수 없습니다. 괄호와 쉼표를 확인해 주세요.',

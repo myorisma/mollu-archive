@@ -26,7 +26,7 @@ export const FAVICONS: Record<Theme, string> = {
  * The browser's localStorage, or null where reading it throws (a SecurityError when site data is
  * blocked) or it is missing.
  */
-function storage(): Storage | null {
+export function storage(): Storage | null {
   try {
     return window.localStorage ?? null;
   } catch {
@@ -34,10 +34,18 @@ function storage(): Storage | null {
   }
 }
 
-/** The theme this browser remembers. Light when nothing is stored or storage cannot be read. */
+/** The CSS.supports query for light-dark(): without it the page stays light (styles.css). */
+export const DARK_SUPPORT = ['color', 'light-dark(#fff, #000)'] as const;
+
+/**
+ * The theme this browser remembers. Light when nothing is stored, storage cannot be read, or the
+ * browser cannot draw dark.
+ */
 export function storedTheme(): Theme {
   try {
-    return storage()?.getItem(THEME_STORAGE_KEY) === THEME_DARK ? 'dark' : 'light';
+    return CSS.supports(...DARK_SUPPORT) && storage()?.getItem(THEME_STORAGE_KEY) === THEME_DARK
+      ? 'dark'
+      : 'light';
   } catch {
     return 'light';
   }
