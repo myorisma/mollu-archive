@@ -613,6 +613,13 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
   });
 });
 
+describe('the sidebar "{이름} 선생님" (direction.md 5.1, 5.1a)', () => {
+  it('stays Medium: the bold of 내 정보 login names is kept to their label', () => {
+    expect(onlyRule('.account-name').get('font-weight')).toBe('500');
+    expect(onlyRule('.account-label .account-name').get('font-weight')).toBe('700');
+  });
+});
+
 describe('the 시작 체력 fields (direction.md 27)', () => {
   it('stand their numbers at the right, against the unit', () => {
     const field = onlyRule('.start-hp-inputs .start-hp-input');

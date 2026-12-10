@@ -3331,7 +3331,8 @@ input {
   gap: 0 var(--space-3);
 }
 
-.account-name {
+/* Only the login names of 내 정보: the sidebar name stays Medium (direction.md 5.1a). */
+.account-label .account-name {
   font-weight: 700;
 }
 
