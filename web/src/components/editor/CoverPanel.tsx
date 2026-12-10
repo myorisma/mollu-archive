@@ -36,7 +36,10 @@ export function CoverPanel({
     season: useId(),
   };
   const [open, setOpen] = useState(false);
-  const [video, setVideo] = useState(content.videoUrl ?? '');
+  // The typed link, with the link it left in the content (of): an undo shows the content again.
+  const [typed, setTyped] = useState<{ text: string; of: string | null }>();
+  const video =
+    typed && typed.of === (content.videoUrl ?? null) ? typed.text : (content.videoUrl ?? '');
   const at = (name: CoverName) =>
     errorsAt(errors, (field) => field.area === 'cover' && field.field === name);
   const fitting = seasons.filter((season) => seasonFits(content, season));
@@ -74,8 +77,11 @@ export function CoverPanel({
             placeholder="https://www.youtube.com/watch?v=…"
             aria-invalid={videoWrong || at('videoUrl').length > 0 || undefined}
             onChange={(event) => {
-              setVideo(event.target.value);
               const value = readVideoUrl(event.target.value);
+              setTyped({
+                text: event.target.value,
+                of: value === undefined ? (content.videoUrl ?? null) : value,
+              });
               if (value !== undefined) edit((now) => setCover(now, 'videoUrl', value));
             }}
           />

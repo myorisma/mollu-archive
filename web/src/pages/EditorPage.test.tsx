@@ -425,6 +425,17 @@ describe('EditorPage', () => {
     expect(within(palette).queryByText(/시험 공용 블록/)).toBeNull();
   });
 
+  it('says the band keeps its value while the cost field is empty', async () => {
+    serveExample();
+    await openEditor();
+
+    fireEvent.click(screen.getByRole('button', { name: '코스트 6.5' }));
+    fireEvent.change(screen.getByLabelText('코스트 값'), { target: { value: '' } });
+    expect(document.querySelector('.timing-hint')?.textContent).toContain(
+      '비워 두면 밴드의 값(6.5)은 그대로입니다.',
+    );
+  });
+
   it('changes the timing only when the value reads', async () => {
     serveExample();
     await openEditor();
@@ -1907,6 +1918,16 @@ describe('EditorPage: the growth table', () => {
     expect(screen.queryByText('저장하지 않은 편집 내용이 있습니다')).toBeNull();
   });
 
+  it('shows the document again after an undo, over a text that is no number', async () => {
+    serveExample();
+    await openEditor();
+    enter(`${ME} EX 스킬 1~5`, '3');
+    enter(`${ME} EX 스킬 1~5`, '3a');
+    const box = document.querySelector('.party-panel:not([hidden]) .steps-box') as HTMLElement;
+    fireEvent.click(within(box).getByRole('button', { name: '실행 취소' }));
+    expect(cell(`${ME} EX 스킬 1~5`).value).toBe('5');
+  });
+
   it('picks the star and the weapon in one cell, and sends what is typed', async () => {
     const { sent } = serveExample();
     await openEditor();
@@ -2153,6 +2174,25 @@ describe('EditorPage: the growth table', () => {
     expect(foldOf('나').textContent).toBe('접기');
     tab('다');
     expect(foldOf('다').textContent).toBe('펼치기');
+  });
+
+  it('marks 시작 체력 required only for a party with a student (Q17)', async () => {
+    const two = structuredClone(EXAMPLE);
+    two.parties = [
+      { ...structuredClone(two.parties[0]), name: '가' },
+      { ...structuredClone(two.parties[0]), name: '나', members: [], startSkills: [] },
+    ];
+    delete two.parties[1].startHp;
+    serveExample({}, two);
+    await openEditor();
+    const required = () =>
+      ['줄', '만'].map((name) =>
+        screen.getByRole('textbox', { name }).getAttribute('aria-required'),
+      );
+
+    expect(required()).toEqual(['true', 'true']);
+    fireEvent.click(screen.getByRole('tab', { name: '나' }));
+    expect(required()).toEqual([null, null]);
   });
 
   it('puts 시작 체력 below the table, as 줄 and 만', async () => {
