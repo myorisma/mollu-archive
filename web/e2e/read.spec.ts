@@ -882,8 +882,9 @@ test('the cards take the frame, and beside the head once the frame is full', asy
   expect((await box(steps)).y).toBeGreaterThan(head.y + head.height);
 
   await page.setViewportSize({ width: 1920, height: 900 });
+  const left = await box('.read-head');
   const right = await box(steps);
-  expect(right.x).toBe(head.x + 640 + 32);
-  expect(right.y).toBe((await box('.read-head')).y);
+  expect(right.x).toBe(left.x + 640 + 32);
+  expect(right.y).toBe(left.y);
   expect((await box('.party-lineup')).width).toBe(640);
 });
