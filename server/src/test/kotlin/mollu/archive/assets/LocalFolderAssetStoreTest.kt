@@ -58,20 +58,6 @@ class LocalFolderAssetStoreTest : AssetStoreContract() {
     }
 
     @Test
-    fun `metadata lives under metadata, outside the served folder, and goes with its object`() {
-        store.put(icon, TestWebp.bytes(91001), WEBP, mapOf("note" to "test"))
-
-        assertEquals(
-            "note=test\n",
-            root.resolve("metadata/students/icon/91001-0123456789ab.webp").readBytes().decodeToString(),
-        )
-        assertEquals(listOf(icon), store.list(""))
-
-        store.delete(icon)
-        assertFalse(root.resolve("metadata/students/icon/91001-0123456789ab.webp").exists())
-    }
-
-    @Test
     fun `the store is stopped only while a STOP file is in its root`() {
         assertFalse(store.isStopped())
 

@@ -3,7 +3,6 @@ package mollu.archive.basedata.images
 import mollu.archive.assets.AssetKeys
 import mollu.archive.assets.AssetPrefixes
 import mollu.archive.assets.AssetStore
-import mollu.archive.assets.AssetStoreException
 import mollu.archive.assets.AssetStores
 import mollu.archive.assets.AssetTakedown
 import mollu.archive.assets.AssetsProperties
@@ -15,8 +14,6 @@ import mollu.archive.jooq.tables.references.BOSSES
 import org.jooq.DSLContext
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
-import java.security.MessageDigest
-import java.util.HexFormat
 
 /**
  * The server half of the boss banners (step 11e, spec 11.1): the `fill-boss-banners` command. The
@@ -47,115 +44,38 @@ class BossBannerFiller(
         store: AssetStore? = null,
         banners: List<BossBannerUpload.Banner> = BossBannerUpload.BANNERS,
     ): BossBannerFillResult {
-        var filled = 0
-        var unchanged = 0
-        var missing = 0
-        var takenDown = 0
-        val failures = mutableListOf<BossBannerFailure>()
         val known = banners.associate { it.bossKey to it.sha256 }
-        val error =
-            try {
-                if (AssetTakedown.isTakenDown(dsl, PREFIX)) {
-                    throw FillStopped(
-                        "the boss banners are taken down (an operation_flags ${AssetTakedown.FLAG} row covers $PREFIX)",
-                    )
-                }
-                val opened = store ?: AssetStores.open(assets)
-                if (opened.isStopped()) throw FillStopped("the asset store ($opened) holds a STOP file")
-                log.info("{} started (store {})", LABEL, opened)
-                val listed = opened.list(PREFIX)
-                for (row in dsl.selectFrom(BOSSES).orderBy(BOSSES.KEY.asc()).fetch()) {
-                    val bossKey = row.key!!
-                    if (row.bannerTakenDown!!) {
-                        takenDown++
-                        continue
+        val run =
+            fillPictures(
+                dsl,
+                log,
+                LABEL,
+                PREFIX,
+                BossBanner.MAX_BYTES,
+                "the boss banners are taken down (an operation_flags ${AssetTakedown.FLAG} row covers $PREFIX)",
+                "banner",
+                "row",
+                { store ?: AssetStores.open(assets) },
+                { listed ->
+                    dsl.selectFrom(BOSSES).orderBy(BOSSES.KEY.asc()).fetch().map { row ->
+                        val bossKey = row.key!!
+                        FillPlace(
+                            bossKey,
+                            listed.filter { AssetKeys.isBossBannerFile(bossKey, it) },
+                            known[bossKey],
+                            row.bannerKey,
+                            row.bannerSourceUrl,
+                            row.bannerCopiedFrom,
+                            row.bannerTakenDown!!,
+                            { key -> record(bossKey, key) },
+                            { reason, message -> BossBannerFailure(bossKey, reason, message) },
+                        )
                     }
-                    val fail = { reason: StudentIconFailureReason, message: String ->
-                        failures += BossBannerFailure(bossKey, reason, message)
-                        log.warn("{}: {} failed ({}): {}", LABEL, bossKey, reason.code, message)
-                    }
-                    val matches = listed.filter { AssetKeys.isBossBannerFile(bossKey, it) }
-                    val sha256 = known[bossKey]
-                    when {
-                        matches.isEmpty() -> {
-                            missing++
-                            log.info("{}: no {}{}-<hash>.png in the store", LABEL, PREFIX, bossKey)
-                        }
-
-                        matches.size > 1 -> {
-                            fail(StudentIconFailureReason.AMBIGUOUS_FILE, "${matches.size} objects: $matches")
-                        }
-
-                        sha256 == null -> {
-                            fail(
-                                StudentIconFailureReason.SOURCE_NOT_ALLOWED,
-                                "${matches.single()} is not one of the known banners",
-                            )
-                        }
-
-                        else -> {
-                            val key = matches.single()
-                            val bytes = opened.read(key)
-                            val problem =
-                                when {
-                                    bytes == null -> StudentIconFailureReason.FILE_MISSING
-                                    else -> ImageCheck.check(bytes, BossBanner.MAX_BYTES, ImageFormat.PNG)
-                                }
-                            val current =
-                                row.bannerKey == key && row.bannerSourceUrl == SOURCE && row.bannerCopiedFrom == SOURCE
-                            when {
-                                problem != null -> {
-                                    fail(problem, "$key failed the ${problem.code} check")
-                                }
-
-                                !AssetKeys.matchesContent(key, bytes!!) -> {
-                                    fail(
-                                        StudentIconFailureReason.CONTENT_MISMATCH,
-                                        "$key does not hold the bytes its name says",
-                                    )
-                                }
-
-                                sha256(bytes) != sha256 -> {
-                                    fail(
-                                        StudentIconFailureReason.CONTENT_MISMATCH,
-                                        "$key is not the banner of $bossKey (SHA-256 differs)",
-                                    )
-                                }
-
-                                current -> {
-                                    unchanged++
-                                }
-
-                                record(bossKey, key) -> {
-                                    filled++
-                                }
-
-                                else -> {
-                                    fail(
-                                        StudentIconFailureReason.SOURCE_CHANGED,
-                                        "the row was taken down during the run",
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-                null
-            } catch (e: FillStopped) {
-                e.message.orEmpty()
-            } catch (e: AssetStoreException) {
-                "asset store: ${e.message}"
-            }
-        val result = BossBannerFillResult(filled, unchanged, missing, takenDown, failures.toList(), error)
-        val counts =
-            "filled ${result.filled}, unchanged ${result.unchanged}, noSource ${result.noSource}, " +
-                "takenDown ${result.takenDown}, failed ${result.failed}, exit code ${result.exitCode}"
-        if (result.error == null) {
-            log.info("{} finished ({})", LABEL, counts)
-        } else {
-            log.error("{} failed: {} ({})", LABEL, result.error, counts)
-        }
-        return result
+                },
+                { log.info("{}: no {}{}-<hash>.png in the store", LABEL, PREFIX, it.name) },
+            )
+        run.log(LABEL, log)
+        return BossBannerFillResult(run.filled, run.unchanged, run.noSource, run.takenDown, run.failures, run.error)
     }
 
     private fun record(
@@ -171,13 +91,6 @@ class BossBannerFiller(
             .and(BOSSES.BANNER_TAKEN_DOWN.isFalse)
             .and(AssetTakedown.notTakenDown(PREFIX))
             .execute() == 1
-
-    private fun sha256(bytes: ByteArray): String =
-        HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes))
-
-    private class FillStopped(
-        message: String,
-    ) : RuntimeException(message)
 
     companion object {
         const val LABEL = "Boss banner fill"

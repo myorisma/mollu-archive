@@ -3,7 +3,10 @@ package mollu.archive.tactic
 import mollu.archive.assets.AssetPrefixes
 import mollu.archive.assets.AssetTakedown
 import mollu.archive.assets.AssetsProperties
+import mollu.archive.basedata.ArmorType
+import mollu.archive.basedata.Content
 import mollu.archive.basedata.Difficulty
+import mollu.archive.basedata.Terrain
 import mollu.archive.jooq.tables.references.BOSSES
 import mollu.archive.jooq.tables.references.BOSS_LOBBY_BACKGROUNDS
 import mollu.archive.jooq.tables.references.TACTICS
@@ -14,6 +17,7 @@ import org.jooq.DSLContext
 import org.jooq.Field
 import org.jooq.Record
 import org.jooq.impl.DSL
+import org.slf4j.Logger
 
 /**
  * What the in-game difficulty card (spec 7, direction.md 5.8 "내 택틱" v7) reads besides the
@@ -173,3 +177,63 @@ object TacticCards {
     /** The parties of the saved document, empty ones too; 0 when it does not read back. */
     fun partyCountOf(document: TacticDocument?): Int = document?.parties?.size ?: 0
 }
+
+/**
+ * What both card lists (My tactics and the tactic list) read from one row of their query: the
+ * saved document and its party 1 preview, the codes, the boss with its pictures and the likes.
+ * Each list builds its own item from it and adds its own fields.
+ */
+class TacticCardRow(
+    val record: Record,
+    takenDown: Set<String>,
+    assets: AssetsProperties,
+    log: Logger,
+    /** What the log line says is left empty when the document no longer reads back. */
+    previewName: String,
+) {
+    /**
+     * Null when it no longer reads back. Only what [StoredTacticJson] lets out is logged: the
+     * tactic, the kind of the error and its masked path. Jackson's message quotes the document.
+     */
+    val document: TacticDocument? =
+        try {
+            StoredTacticJson.readDocument(record.get(TACTICS.DOCUMENT)!!.data(), record.get(TACTICS.PUBLIC_ID)!!)
+        } catch (error: UnreadableStoredJsonException) {
+            log.warn("{}; its {} is left empty", error.message, previewName)
+            null
+        }
+    val preview = TacticCards.previewOf(document)
+    val studentIds = preview.members.map { it.studentId }.toSet()
+    val difficulty = tacticCode(record.get(TACTICS.DIFFICULTY)) { Difficulty.fromCode(it) }
+    val content = tacticCode(record.get(TACTICS.CONTENT)) { Content.fromCode(it) }
+    val terrain = tacticCode(record.get(TACTICS.TERRAIN)) { Terrain.fromCode(it) }
+    val armorType = tacticCode(record.get(TACTICS.ARMOR_TYPE)) { ArmorType.fromCode(it) }
+    val boss = TacticCards.bossOf(record, difficulty, takenDown, assets)
+    val partyCount = TacticCards.partyCountOf(document)
+    val likeCount = TacticCards.likeCountOf(record)
+    val liked = TacticCards.likedOf(record)
+
+    /** The students of [all] that [preview] points at. */
+    fun studentsOf(all: List<TacticStudent>): List<TacticStudent> = all.filter { it.id in studentIds }
+
+    companion object {
+        /** The rows of [records], with the students of all their previews read in one query. */
+        fun of(
+            dsl: DSLContext,
+            assets: AssetsProperties,
+            records: List<Record>,
+            log: Logger,
+            previewName: String,
+        ): Pair<List<TacticCardRow>, List<TacticStudent>> {
+            val takenDown = TacticCards.takenDown(dsl, records)
+            val rows = records.map { TacticCardRow(it, takenDown, assets, log, previewName) }
+            return rows to dsl.tacticStudents(rows.flatMap { it.studentIds }.toSet(), assets)
+        }
+    }
+}
+
+/** A code column's value. The column checks allow only known codes, so an unknown one is a broken database. */
+internal fun <T> tacticCode(
+    value: String?,
+    fromCode: (String) -> T?,
+): T = checkNotNull(value?.let(fromCode)) { "Unknown code in the tactics table: $value" }

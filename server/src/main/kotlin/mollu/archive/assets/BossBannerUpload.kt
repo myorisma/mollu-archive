@@ -1,12 +1,7 @@
 package mollu.archive.assets
 
 import org.springframework.util.unit.DataSize
-import java.io.IOException
-import java.nio.file.Files
 import java.nio.file.Path
-import java.security.MessageDigest
-import java.util.HexFormat
-import kotlin.io.path.isRegularFile
 import kotlin.system.exitProcess
 
 /**
@@ -64,12 +59,6 @@ object BossBannerUpload {
 
     val BANNERS: List<Banner> = BossBanner.entries.map { Banner(it.bossKey, it.sha256) }
 
-    private class Upload(
-        val banner: Banner,
-        val key: String,
-        val bytes: ByteArray,
-    )
-
     /**
      * Uploads [banners] from [folder] into [store] and returns the exit code: 0 done, 1 nothing or
      * not all could be uploaded. Every line goes to [out]. A bad file stops before anything is
@@ -80,86 +69,36 @@ object BossBannerUpload {
         store: AssetStore,
         out: (String) -> Unit = ::println,
         banners: List<Banner> = BANNERS,
-    ): Int {
-        val prefix = AssetPrefixes.BOSS_BANNER
-        val checked =
+    ): Int =
+        PictureUpload.run(
+            LABEL,
+            AssetPrefixes.BOSS_BANNER,
+            BossBanner.MAX_BYTES,
             banners.map { banner ->
-                val file = folder.resolve(ClassImageUpload.fileName(banner.bossKey))
-                if (!file.isRegularFile()) {
-                    out("$LABEL failed: $file is missing (is $folder the right folder?)")
-                    return EXIT_FAILED
-                }
-                val bytes =
-                    try {
-                        if (Files.size(file) > BossBanner.MAX_BYTES.toBytes()) {
-                            out("$LABEL failed: $file is larger than ${BossBanner.MAX_BYTES}")
-                            return EXIT_FAILED
-                        }
-                        Files.readAllBytes(file)
-                    } catch (e: IOException) {
-                        out("$LABEL failed: $file cannot be read: ${e.message}")
-                        return EXIT_FAILED
-                    }
-                PngChunks.problem(bytes)?.let {
-                    out("$LABEL failed: $file $it")
-                    return EXIT_FAILED
-                }
-                val hash = sha256(bytes)
-                if (hash != banner.sha256) {
-                    out("$LABEL failed: $file was changed (SHA-256 $hash, expected ${banner.sha256})")
-                    return EXIT_FAILED
-                }
-                Upload(banner, AssetKeys.bossBanner(banner.bossKey, bytes), bytes)
-            }
-        return try {
-            if (store.isStopped()) {
-                out("$LABEL failed: the asset store ($store) holds a STOP file")
-                return EXIT_FAILED
-            }
-            store.checkWritable(prefix)
-            val listed = store.list(prefix).toSet()
-            for (upload in checked) {
-                val bossKey = upload.banner.bossKey
-                val same =
-                    upload.key in listed &&
-                        store.read(upload.key)?.contentEquals(upload.bytes) == true
-                if (same) {
-                    out("$bossKey: ${upload.key} is already in $store")
-                } else {
-                    store.put(upload.key, upload.bytes, PNG)
-                    out("$bossKey: uploaded ${upload.key} to $store")
-                }
-                val others = listed.filter { it != upload.key && AssetKeys.isBossBannerFile(bossKey, it) }
-                if (others.isNotEmpty()) out("$bossKey: other objects stay and make the fill fail: $others")
-            }
-            out("$LABEL finished. Now run fill-boss-banners on the server (mollu boss-banners-fill here).")
-            EXIT_OK
-        } catch (e: AssetStoreException) {
-            out("$LABEL failed: asset store: ${e.message}")
-            EXIT_FAILED
-        }
-    }
-
-    private fun sha256(bytes: ByteArray): String =
-        HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes))
+                UploadPicture(
+                    banner.bossKey,
+                    ClassImageUpload.fileName(banner.bossKey),
+                    banner.sha256,
+                    { AssetKeys.bossBanner(banner.bossKey, it) },
+                    { AssetKeys.isBossBannerFile(banner.bossKey, it) },
+                )
+            },
+            folder,
+            store,
+            out,
+            "Now run fill-boss-banners on the server (mollu boss-banners-fill here).",
+        )
 
     const val LABEL = "Boss banner upload"
-    const val EXIT_OK = 0
-    const val EXIT_FAILED = 1
-    private const val PNG = "image/png"
 }
 
 /**
  * `java -cp … mollu.archive.assets.BossBannerUploadKt --folder=<folder> [--store=<location>]
  * [--region=<region>]`, through `mollu boss-banners <folder> [store]`. The store is opened as for
- * the class lettering ([ClassImageUpload.openStore]).
+ * the class lettering ([PictureUpload.openStore]).
  */
 fun main(args: Array<String>) {
-    val options =
-        args.associate { arg ->
-            val (name, value) = arg.removePrefix("--").split('=', limit = 2).let { it[0] to it.getOrElse(1) { "" } }
-            name to value
-        }
+    val options = PictureUpload.options(args)
     val unknown = options.keys - setOf("folder", "store", "region")
     val folder = options["folder"]?.takeIf { it.isNotBlank() }
     if (unknown.isNotEmpty() || folder == null) {
@@ -167,26 +106,7 @@ fun main(args: Array<String>) {
             "Usage: --folder=<local folder with <boss key>.png files> [--store=file:storage/assets/|s3://<bucket>/] " +
                 "[--region=ap-northeast-2]",
         )
-        exitProcess(BossBannerUpload.EXIT_FAILED)
+        exitProcess(PictureUpload.EXIT_FAILED)
     }
-    val code =
-        try {
-            val store =
-                ClassImageUpload.openStore(
-                    options["store"]?.takeIf { it.isNotBlank() } ?: "file:storage/assets/",
-                    options["region"]?.takeIf { it.isNotBlank() } ?: "ap-northeast-2",
-                )
-            try {
-                BossBannerUpload.run(Path.of(folder), store)
-            } finally {
-                (store as? AutoCloseable)?.close()
-            }
-        } catch (e: IllegalArgumentException) {
-            System.err.println("${BossBannerUpload.LABEL} failed: ${e.message}")
-            BossBannerUpload.EXIT_FAILED
-        } catch (e: AssetStoreException) {
-            System.err.println("${BossBannerUpload.LABEL} failed: asset store: ${e.message}")
-            BossBannerUpload.EXIT_FAILED
-        }
-    exitProcess(code)
+    PictureUpload.exit(options, "${BossBannerUpload.LABEL} failed") { BossBannerUpload.run(Path.of(folder), it) }
 }

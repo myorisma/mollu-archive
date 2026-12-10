@@ -113,9 +113,10 @@ export function digitCell(value: number): { x: string; y: string } | null {
 /**
  * The card's one star, bottom left: the game's gold or sky star with the digit cut from the digit
  * sheet, or the CSS star and the text digit while a picture is missing. The text value is always
- * there, hidden when the picture draws it.
+ * there, hidden when the picture draws it. The read screen's spec table draws the same star in its
+ * 성급 cell (direction.md 34.1), sized by its own box.
  */
-function Stars({ spec }: { spec: MemberSpec | null | undefined }) {
+export function CardStar({ spec }: { spec: MemberSpec | null | undefined }) {
   const icons = useIcons();
   const shown = shownStar(spec);
   const star = usePicture(
@@ -242,7 +243,7 @@ export function FormationCard({
   const badge = assist && <AssistBadge named={!press} />;
   const face = (
     <CardFace student={student} over={badge || undefined}>
-      <Stars spec={spec} />
+      <CardStar spec={spec} />
       {student.tacticRole && <RoleTab role={student.tacticRole} />}
     </CardFace>
   );

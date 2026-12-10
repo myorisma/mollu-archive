@@ -1851,7 +1851,7 @@ describe('EditorPage: the growth table', () => {
       '능력 개방',
       '성급',
       'Lv',
-      '전용무기',
+      '전용무기 레벨',
       '랭크',
       'EX',
       '기본',
