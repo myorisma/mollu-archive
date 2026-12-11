@@ -42,6 +42,7 @@ const ICONS: Icons = {
   card: { roleTab: null, assist: null, digits: null, ground: null },
   common: { undo: '/images/ui/sprite/undo.png' },
   button: { subPattern: null },
+  comingSoon: {},
 };
 
 beforeEach(() => {

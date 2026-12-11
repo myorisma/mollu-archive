@@ -207,6 +207,92 @@ class ClassImageFillTest : BaseDataDbTest() {
         assertEquals(0, filler.run(store, folder("striker", "special")).exitCode)
     }
 
+    /** A made-up MP4 for tests: only an `ftyp` box, no picture and no game file. [variant] sets its bytes. */
+    private fun clip(variant: Int = 0): ByteArray =
+        byteArrayOf(0, 0, 0, 16) + "ftypisom".toByteArray(Charsets.US_ASCII) + byteArrayOf(0, 0, 2, variant.toByte())
+
+    private fun comingSoonRows() =
+        dsl.execute(
+            "update ui_icons set storage_key = null, copied_from = null, source_url = null, taken_down = false " +
+                "where kind = 'coming-soon'",
+        )
+
+    @Test
+    fun `the coming-soon clip is uploaded as an MP4 under ui-coming-soon and the sprite fill records it`() {
+        comingSoonRows()
+        val bytes = clip()
+        folder.resolve("soon-video.mp4").writeBytes(bytes)
+        val pictures = listOf(ClassImageUpload.Picture("soon-video", sha256(bytes), ImageFormat.MP4))
+
+        assertEquals(
+            0,
+            ClassImageUpload.run(folder, store, { lines += it }, pictures, UiIconKind.COMING_SOON),
+            lines.toString(),
+        )
+        assertTrue(lines.last().contains("fill-ui-sprites"), lines.toString())
+        val key = store.list(AssetPrefixes.UI_COMING_SOON).single()
+        assertTrue(Regex("^ui/coming-soon/soon-video-[0-9a-f]{12}\\.mp4$").matches(key), key)
+        assertEquals(emptyList(), store.list(AssetPrefixes.UI_SPRITE))
+
+        val result = filler.run(store, pictures, UiIconKind.COMING_SOON)
+
+        assertEquals(listOf(0, 1), listOf(result.exitCode, result.copied), result.toString())
+        val video =
+            dsl
+                .selectFrom(UI_ICONS)
+                .where(UI_ICONS.KIND.eq("coming-soon"), UI_ICONS.CODE.eq("soon-video"))
+                .fetchSingle()
+        assertEquals(key, video.storageKey)
+        assertEquals(ClassImageUpload.RECORDED_SOURCE, video.sourceUrl)
+        val poster =
+            dsl
+                .selectFrom(UI_ICONS)
+                .where(UI_ICONS.KIND.eq("coming-soon"), UI_ICONS.CODE.eq("soon-poster"))
+                .fetchSingle()
+        assertNull(poster.storageKey)
+    }
+
+    @Test
+    fun `the coming-soon upload refuses a file that is not an MP4 or is too large`() {
+        val png = TestPng.bytes(5)
+        folder.resolve("soon-video.mp4").writeBytes(png)
+        val notMp4 = listOf(ClassImageUpload.Picture("soon-video", sha256(png), ImageFormat.MP4))
+        assertEquals(1, ClassImageUpload.run(folder, store, { lines += it }, notMp4, UiIconKind.COMING_SOON))
+        assertTrue(lines.single().contains("not an MP4"), lines.toString())
+
+        val big = clip() + ByteArray(256 * 1024)
+        folder.resolve("soon-video.mp4").writeBytes(big)
+        lines.clear()
+        val tooBig = listOf(ClassImageUpload.Picture("soon-video", sha256(big), ImageFormat.MP4))
+        assertEquals(1, ClassImageUpload.run(folder, store, { lines += it }, tooBig, UiIconKind.COMING_SOON))
+        assertTrue(lines.single().contains("larger than"), lines.toString())
+        assertEquals(emptyList(), store.list(AssetPrefixes.UI_COMING_SOON))
+    }
+
+    @Test
+    fun `fill-ui-sprites also fills ui-coming-soon and keeps the worse exit code`() {
+        comingSoonRows()
+        assertEquals(0, filler.runUiSprites(store))
+
+        // A clip that is not the pinned one is a failure of the sprite command.
+        val bytes = clip(1)
+        val key = AssetKeys.uiIcon(AssetPrefixes.UI_COMING_SOON, "soon-video", bytes, ImageFormat.MP4.extension)
+        store.put(key, bytes, "video/mp4")
+        assertEquals(2, filler.runUiSprites(store))
+    }
+
+    @Test
+    fun `the coming-soon pin is the clip alone, and both rows are in the migration`() {
+        assertEquals(
+            listOf("soon-video" to "b1828cb8bba279a8b179e045fc1aa2951c49c245050d5d552b1f17f368faf86a"),
+            ClassImageUpload.picturesOf(UiIconKind.COMING_SOON).map { it.code to it.sha256 },
+        )
+        assertEquals(ImageFormat.MP4, ClassImageUpload.picturesOf(UiIconKind.COMING_SOON).single().format)
+        val rows = dsl.fetchValues("select code from ui_icons where kind = 'coming-soon'").toSet()
+        assertEquals(setOf("soon-video", "soon-poster"), rows)
+        assertEquals(rows, UiIconKind.COMING_SOON.codes.toSet())
+    }
+
     @Test
     fun `the sprite pictures the upload knows are the rows of the migration`() {
         assertEquals(UiIconKind.SPRITE.codes, ClassImageUpload.picturesOf(UiIconKind.SPRITE).map { it.code })

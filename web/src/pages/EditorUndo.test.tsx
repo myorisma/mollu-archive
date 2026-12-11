@@ -614,7 +614,7 @@ describe('a field with typed text, after 실행 취소', () => {
     const tab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
 
     tab('2파티');
-    fireEvent.click(screen.getByRole('button', { name: '파티 삭제' }));
+    fireEvent.click(screen.getByRole('button', { name: '2파티 삭제' }));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '파티 삭제' }));
     fireEvent.click(undoButton());
     tab('2파티');
