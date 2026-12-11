@@ -6240,7 +6240,7 @@ details[open] > .fold-summary::after {
 /*
  * A palette piece (direction.md 5.8 "Palette pieces"): a small block, one per row, in one frame for
  * every kind (2px solid --line-strong on paper, 8px), the grip's six dots in a 14px gutter left of
- * the frame, 4px from it (38.2); the face starts 6px inside the frame. Solid,
+ * the frame, 4px from it (38.2); the face and the row's end 4px inside the frame. Solid,
  * as a thing to pick up; off it looks the same, as it still drags (T13), and the hint says why a
  * press does nothing.
  */
@@ -6253,7 +6253,7 @@ details[open] > .fold-summary::after {
   width: calc(100% - 14px);
   min-height: 2.75rem;
   margin-inline-start: 14px;
-  padding: 0 6px;
+  padding: 0 4px;
   border: 2px solid var(--line-strong);
   border-radius: var(--radius-m);
   background: var(--paper);

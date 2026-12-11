@@ -1108,7 +1108,7 @@ describe('the palette pieces (direction.md 38.2)', () => {
     const piece = onlyRule('.pal');
     expect(
       ['position', 'width', 'margin-inline-start', 'padding'].map((name) => piece.get(name)),
-    ).toEqual(['relative', 'calc(100% - 14px)', '14px', '0 6px']);
+    ).toEqual(['relative', 'calc(100% - 14px)', '14px', '0 4px']);
     const grip = onlyRule('.pal > svg:first-child');
     expect(
       ['position', 'left', 'top', 'transform', 'margin-inline-end'].map((name) => grip.get(name)),
