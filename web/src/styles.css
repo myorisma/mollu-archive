@@ -7046,7 +7046,7 @@ li[data-dnd-dragging] > .drag-handle {
  * the card's edge; a closed card's short of its trash.
  * A button shrinks to fit even as a block, so the card's button takes the card's width first.
  */
-.is-editing .card-toggle {
+.edit-steps .card-toggle {
   width: 100%;
 }
 

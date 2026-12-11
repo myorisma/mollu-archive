@@ -1196,5 +1196,12 @@ describe('the editor card memo on a stacked card (direction.md 32.8 T4, Q23; 32.
     // The legend is a flex item of the 시점 row: its gap is the row's.
     expect(legend.get('padding')).toBe('0');
     expect(onlyRule('.timing-editor').get('gap')).toBe(row.get('column-gap'));
+describe('the editor card band beside the corner tools (T2, T6)', () => {
+  it('measures its room from the whole card, closed cards too', () => {
+    // A shrink-to-fit button would give the band a percentage of itself, and cut it to nothing.
+    expect(onlyRule('.edit-steps .card-toggle').get('width')).toBe('100%');
+    expect(
+      onlyRule('.edit-steps .tactic-card:not(.is-editing) .timing-band').get('max-width'),
+    ).toBe('calc(100% + 2 * var(--space-4) - 40px)');
   });
 });
