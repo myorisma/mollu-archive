@@ -1,5 +1,6 @@
 package mollu.archive.assets
 
+import mollu.archive.basedata.images.ImageFormat
 import java.nio.file.Path
 import kotlin.system.exitProcess
 
@@ -17,33 +18,48 @@ import kotlin.system.exitProcess
  *
  * The game UI pictures of the formation card and the undo buttons (spec 11.1, direction.md 27) go
  * the same way under `ui/sprite/` (`--kind=sprite`, `mollu ui-sprites`, [SpriteImage]); their
- * server half is `fill-ui-sprites`.
+ * server half is `fill-ui-sprites`. The 준비 중 clip (spec 11.1) goes the same way under
+ * `ui/coming-soon/` as `soon-video.mp4` (`--kind=coming-soon`, `mollu coming-soon`), filled by
+ * `fill-ui-sprites` too.
  */
 object ClassImageUpload {
     /** One picture to upload: the row's code and the SHA-256 its file must have. */
     data class Picture(
         val code: String,
         val sha256: String,
+        val format: ImageFormat = ImageFormat.PNG,
     )
 
     val PICTURES: List<Picture> = ClassImage.entries.map { Picture(it.code, it.sha256) }
 
     /** The game UI pictures of the formation card and the undo buttons ([UiIconKind.SPRITE]). */
-    val SPRITES: List<Picture> = SpriteImage.entries.map { Picture(it.code, it.sha256) }
+    val SPRITES: List<Picture> = spritesUnder(AssetPrefixes.UI_SPRITE)
+
+    /** The 준비 중 files pinned in the code ([UiIconKind.COMING_SOON]): the clip, for now. */
+    val COMING_SOON: List<Picture> = spritesUnder(AssetPrefixes.UI_COMING_SOON)
+
+    private fun spritesUnder(prefix: String): List<Picture> =
+        SpriteImage.entries.filter { it.prefix == prefix }.map { Picture(it.code, it.sha256, it.format) }
 
     /** The pictures a run of [kind] uploads: the class lettering or the UI sprites. */
     fun picturesOf(kind: UiIconKind): List<Picture> =
         when (kind) {
             UiIconKind.CLASS -> PICTURES
             UiIconKind.SPRITE -> SPRITES
+            UiIconKind.COMING_SOON -> COMING_SOON
             else -> throw IllegalArgumentException("${kind.value} pictures are copied, not uploaded")
         }
 
     /** The words that start each line of a run of [kind]. */
-    private fun labelOf(kind: UiIconKind): String = if (kind == UiIconKind.SPRITE) SPRITE_LABEL else CLASS_LABEL
+    private fun labelOf(kind: UiIconKind): String =
+        when (kind) {
+            UiIconKind.SPRITE -> SPRITE_LABEL
+            UiIconKind.COMING_SOON -> COMING_SOON_LABEL
+            else -> CLASS_LABEL
+        }
 
-    /** The server command that records what a run of [kind] uploaded. */
-    fun fillCommandOf(kind: UiIconKind): String = if (kind == UiIconKind.SPRITE) SPRITE_FILL else CLASS_FILL
+    /** The server command that records what a run of [kind] uploaded: the sprite fill also takes the clip. */
+    fun fillCommandOf(kind: UiIconKind): String = if (kind == UiIconKind.CLASS) CLASS_FILL else SPRITE_FILL
 
     /**
      * What the fills write as the source of an uploaded picture (`ui_icons.source_url` and
@@ -51,8 +67,11 @@ object ClassImageUpload {
      */
     const val RECORDED_SOURCE = "upload"
 
-    /** The file of a picture or banner in the local folder: `<name>.png` at its top. */
-    fun fileName(name: String): String = "$name.png"
+    /** The file of a picture or banner in the local folder: `<name>.png` (or the [format]'s ending) at its top. */
+    fun fileName(
+        name: String,
+        format: ImageFormat = ImageFormat.PNG,
+    ): String = "$name.${format.extension}"
 
     /**
      * Uploads [pictures] from [folder] into [store] under the prefix of [kind] and returns the exit
@@ -67,18 +86,19 @@ object ClassImageUpload {
         kind: UiIconKind = UiIconKind.CLASS,
     ): Int {
         val prefix = kind.prefix
-        val local = if (kind == UiIconKind.SPRITE) "ui-sprites-fill" else "class-images-fill"
+        val local = if (kind == UiIconKind.CLASS) "class-images-fill" else "ui-sprites-fill"
         return PictureUpload.run(
             labelOf(kind),
             prefix,
-            UiIconKind.MAX_BYTES,
+            kind.maxBytes,
             pictures.map { picture ->
                 UploadPicture(
                     picture.code,
-                    fileName(picture.code),
+                    fileName(picture.code, picture.format),
                     picture.sha256,
-                    { AssetKeys.uiIcon(prefix, picture.code, it) },
+                    { AssetKeys.uiIcon(prefix, picture.code, it, picture.format.extension) },
                     { AssetKeys.isUiIconFile(prefix, picture.code, it) },
+                    picture.format,
                 )
             },
             folder,
@@ -90,14 +110,15 @@ object ClassImageUpload {
 
     private const val CLASS_LABEL = "Class image upload"
     private const val SPRITE_LABEL = "UI sprite upload"
+    private const val COMING_SOON_LABEL = "Coming-soon clip upload"
     private const val CLASS_FILL = "fill-class-images"
     private const val SPRITE_FILL = "fill-ui-sprites"
 }
 
 /**
- * `java -cp … mollu.archive.assets.ClassImageUploadKt --folder=<folder> [--kind=class|sprite]
- * [--store=<location>] [--region=<region>]`, through `mollu class-images <folder> [store]` and
- * `mollu ui-sprites <folder> [store]`.
+ * `java -cp … mollu.archive.assets.ClassImageUploadKt --folder=<folder> [--kind=class|sprite|coming-soon]
+ * [--store=<location>] [--region=<region>]`, through `mollu class-images <folder> [store]`,
+ * `mollu ui-sprites <folder> [store]` and `mollu coming-soon <folder> [store]`.
  */
 fun main(args: Array<String>) {
     val options = PictureUpload.options(args)
@@ -107,11 +128,12 @@ fun main(args: Array<String>) {
         when (options["kind"]?.takeIf { it.isNotBlank() } ?: UiIconKind.CLASS.value) {
             UiIconKind.CLASS.value -> UiIconKind.CLASS
             UiIconKind.SPRITE.value -> UiIconKind.SPRITE
+            UiIconKind.COMING_SOON.value -> UiIconKind.COMING_SOON
             else -> null
         }
     if (unknown.isNotEmpty() || folder == null || kind == null) {
         System.err.println(
-            "Usage: --folder=<local folder with a <code>.png per picture> [--kind=class|sprite] " +
+            "Usage: --folder=<local folder with a <code>.png per picture> [--kind=class|sprite|coming-soon] " +
                 "[--store=file:storage/assets/|s3://<bucket>/] [--region=ap-northeast-2]",
         )
         exitProcess(PictureUpload.EXIT_FAILED)
