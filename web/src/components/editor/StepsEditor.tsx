@@ -60,11 +60,12 @@ const ADD_CARD = 'add-card';
 /**
  * The memo while focused (32.8). Where the browser lacks field-sizing, the stacked memo's height:
  * its text and its border, capped at 4 lines by the :focus rule's max-height (where that rule does
- * not apply, the side layout, no height is set). Then its scroll: a caret at the end shows the end,
- * as WebKit does not scroll to a caret moved by a paste (QA on PR 156); otherwise the scroll stays,
- * which the fallback's height: auto would drop.
+ * not apply, the side layout, no height is set). Then its scroll: on input, a caret at the end shows
+ * the end, as WebKit does not scroll to a caret moved by a paste (QA on PR 156); otherwise, and on
+ * focus (a click or Tab must not jump to the end left by the last edit), the scroll stays, which the
+ * fallback's height: auto would drop.
  */
-function growMemo(field: HTMLTextAreaElement) {
+function growMemo(field: HTMLTextAreaElement, followEnd: boolean) {
   const top = field.scrollTop;
   if (
     !(typeof CSS !== 'undefined' && CSS.supports?.('field-sizing', 'content')) &&
@@ -73,7 +74,8 @@ function growMemo(field: HTMLTextAreaElement) {
     field.style.height = 'auto';
     field.style.height = `${field.scrollHeight + field.offsetHeight - field.clientHeight}px`;
   }
-  field.scrollTop = field.selectionEnd === field.value.length ? field.scrollHeight : top;
+  field.scrollTop =
+    followEnd && field.selectionEnd === field.value.length ? field.scrollHeight : top;
 }
 
 /** A card's words: "03:30.000 카드", "시점 없는 카드". */
@@ -942,8 +944,8 @@ function ChosenCard({
             rows={1}
             value={step.memo ?? ''}
             onChange={(event) => edit((now) => setMemo(now, party, step.id, event.target.value))}
-            onFocus={(event) => growMemo(event.currentTarget)}
-            onInput={(event) => growMemo(event.currentTarget)}
+            onFocus={(event) => growMemo(event.currentTarget, false)}
+            onInput={(event) => growMemo(event.currentTarget, true)}
             onBlur={(event) => {
               // Back to one line, showing the first: CSS cannot reset the scroll (32.8).
               event.currentTarget.style.height = '';

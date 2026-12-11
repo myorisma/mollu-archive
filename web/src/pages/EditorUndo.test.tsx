@@ -727,6 +727,20 @@ describe('the memo field, focused and left', () => {
     expect(field.scrollTop).toBe(100);
   });
 
+  it('does not jump to the end on focus, with the caret left there by the last edit (review on 156)', async () => {
+    vi.stubGlobal('CSS', { supports: () => true });
+    editServer({}, editResponse());
+    await openEditor();
+    chooseFirstCard();
+    const field = memo();
+    laidOut(field);
+    field.setSelectionRange(field.value.length, field.value.length);
+    fireEvent.blur(field);
+    // A click on line 1, or Tab: the first line stays in view.
+    fireEvent.focus(field);
+    expect(field.scrollTop).toBe(0);
+  });
+
   it('sizes the field to its text without field-sizing, on focus and input, and clears it on blur', async () => {
     vi.stubGlobal('CSS', { supports: () => false });
     editServer({}, editResponse());
