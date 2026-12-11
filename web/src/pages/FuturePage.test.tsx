@@ -7,13 +7,17 @@ import { sampleForecast } from '../testing/forecastFixtures';
 
 type Answer = () => Response | Promise<Response>;
 
-function stubFetch(forecast: Answer) {
+function stubFetch(forecast: Answer, more: Record<string, Answer> = {}) {
   const answers: Record<string, Answer> = {
     '/api/v1/me': notLoggedIn,
     '/api/v1/forecast': forecast,
+    ...more,
   };
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const answer = answers[String(input)];
+    // The tactic counts of the assault rows: unknown unless a test gives them.
+    if (!answer && String(input).startsWith('/api/v1/tactics?'))
+      return new Response('', { status: 500 });
     if (!answer) throw new TypeError(`Unexpected fetch: ${String(input)}`);
     return answer();
   });
@@ -75,85 +79,82 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     expect(within(main).queryByText('이 화면은 준비 중입니다.')).toBeNull();
   });
 
-  it('draws the two groups, each row read as date, kind, name, state, then its pickups', async () => {
+  it('draws 진행 중 and the month heads, each row read as date, kind, state, name, pickups, note', async () => {
     stubFetch(json(sampleForecast()));
     render(<App />);
     await screen.findByRole('region', { name: '진행 중' });
 
+    expect(screen.getAllByRole('heading', { level: 2 }).map((each) => each.textContent)).toEqual([
+      '진행 중',
+      '2026년 12월',
+      '2027년 1월',
+    ]);
     expect(rows('진행 중')).toEqual([
-      '12월 8일까지이벤트시험 이벤트 하나 · 복각확정픽업이벤트와 같이 시작시험학생가복각시험학생나(아르바이트)복각',
-      '12월 8일까지제약해제결전시험보스가야외경장갑확정',
-      '11월 24일부터메인 스토리Vol.5 3장확정',
+      '11/24 ~ 12/84일 남음이벤트확정시험 이벤트 하나 · 복각시험학생가복각시험학생나(아르바이트)복각',
+      '12/1 ~ 12/84일 남음제약해제결전확정시험보스가야외경장갑',
+      '11/24부터메인 스토리확정Vol.5 3장',
     ]);
-    expect(rows('다가오는 일정')).toEqual([
-      '12월 1일예상보다 늦어지고 있습니다~12월 8일일본 9월 2일총력전시험보스나시가지예상',
-      '12월 8일 (화)점검 후~12월 22일이벤트시험 이벤트 둘확정픽업~12월 15일시험학생다학생 91004',
-      '12월 8일 (화)점검 후~12월 22일픽업시험학생라복각확정',
-      '12월 10일 (목)점검 후~12월 24일대결전시험보스다시가지경장갑중장갑확정',
-      '12월 18일~2027년 1월 1일일본 9월 23일이벤트이벤트 9003예상픽업이벤트와 같이 시작시험학생마한국 서버의 픽업 구성은 다를 수 있습니다.',
-      '2027년 1월 5일~2027년 1월 19일일본 9월 30일픽업시험학생바예상한국 서버의 픽업 구성은 다를 수 있습니다.',
-      '2027년 1월 21일까지종합전술시험호위 · 사격예상일본에만 나와 한국 날짜를 아직 계산하지 못했습니다.',
-      '2027년 1월 21일까지픽업시험학생사시험학생아예상일본에만 나와 한국 날짜를 아직 계산하지 못했습니다.',
-      '종합전술시험: 일정 확인 중',
+    expect(rows('2026년 12월')).toEqual([
+      '12/1 ~ 12/8예상보다 늦어지고 있습니다일본 9/2총력전예상시험보스나시가지',
+      '12/8 ~ 12/22D-4점검 후이벤트확정시험 이벤트 둘픽업 ~12월 15일시험학생다학생 91004',
+      '12/8 ~ 12/22D-4점검 후픽업확정시험학생라복각',
+      '12/10 ~ 12/24D-6점검 후대결전확정시험보스다시가지경장갑중장갑',
+      '12/18 ~ 1/1D-14일본 9/23이벤트예상이벤트 9003시험학생마한국 서버의 픽업 구성은 다를 수 있습니다.',
     ]);
+    expect(rows('2027년 1월')).toEqual([
+      '1/5 ~ 1/19D-32일본 9/30픽업예상시험학생바한국 서버의 픽업 구성은 다를 수 있습니다.',
+      '2027년 1월 21일까지종합전술시험예상호위 · 사격일본에만 나와 한국 날짜를 아직 계산하지 못했습니다.',
+      '2027년 1월 21일까지픽업예상시험학생사시험학생아일본에만 나와 한국 날짜를 아직 계산하지 못했습니다.',
+    ]);
+    expect(screen.getByText('종합전술시험: 일정 확인 중')).toBeTruthy();
     // No 날짜 미정 group any more (plan 4.3).
     expect(screen.queryByRole('region', { name: '날짜 미정' })).toBeNull();
   });
 
-  it('tells 확정 from 예상 in words, and writes dates as <time datetime>', async () => {
+  it('marks only confirmed rows with the 확정 badge; a forecast says 예상 in hidden text', async () => {
     stubFetch(json(sampleForecast()));
     const { container } = render(<App />);
     await screen.findByRole('region', { name: '진행 중' });
 
-    const states = [...container.querySelectorAll('.future-state')];
-    expect(states.filter((each) => each.textContent === '확정')).toHaveLength(6);
-    expect(states.filter((each) => each.classList.contains('is-forecast'))).toHaveLength(5);
+    expect(container.querySelectorAll('.future-confirmed')).toHaveLength(6);
+    const forecasts = [...container.querySelectorAll('.future-row.is-forecast')];
+    expect(forecasts).toHaveLength(5);
+    for (const row of forecasts) {
+      expect(row.querySelector('.future-kind .visually-hidden')?.textContent).toBe('예상');
+      expect(row.querySelector('.future-confirmed')).toBeNull();
+    }
     expect(container.querySelector('.future-date time')?.getAttribute('datetime')).toBe(
-      '2026-12-08T02:00:00Z',
+      '2026-11-24T02:00:00Z',
     );
   });
 
-  it('draws the banner alone, and the round picture only in the card of a missing banner', async () => {
+  it('draws a small banner only for an event that has one, and drops it when it fails', async () => {
     stubFetch(json(sampleForecast()));
     const { container } = render(<App />);
     await screen.findByRole('region', { name: '진행 중' });
 
-    const arts = [...container.querySelectorAll('.future-art')];
-    // Only event rows carry pictures, and the event of no ID none.
-    expect(arts).toHaveLength(3);
-    const [first, second, third] = arts;
-    // A banner: the banner alone, no round picture over it, no circle.
-    expect(first.querySelector('.future-banner')?.getAttribute('src')).toBe(
+    const banners = [...container.querySelectorAll('.future-banner')];
+    expect(banners.map((each) => each.getAttribute('src'))).toEqual([
       '/images/events/banner/9001.webp',
-    );
-    expect(first.querySelector('.future-round')).toBeNull();
-    expect(first.querySelector('.future-banner-fallback')).toBeNull();
-    // Neither picture: the card alone, no circle of any kind.
-    expect(second.querySelector('.future-banner-fallback')?.textContent).toBe('시험 이벤트 둘');
-    expect(second.querySelector('.future-banner-fallback.has-round')).toBeNull();
-    expect(second.querySelector('.future-round')).toBeNull();
-    expect(second.querySelectorAll('.future-art > *')).toHaveLength(1);
-    // No banner, a round picture: the round picture inside the card.
-    const card = third.querySelector('.future-banner-fallback.has-round');
-    expect(card?.textContent).toBe('이벤트 9003');
-    expect(card?.querySelector('.future-round')?.getAttribute('src')).toBe(
-      '/images/events/enter/9003.webp',
-    );
-    expect(card?.querySelector('.future-round')?.getAttribute('alt')).toBe('');
+    ]);
+    expect(banners[0].getAttribute('alt')).toBe('');
+    fireEvent.error(banners[0]);
+    expect(container.querySelector('.future-banner')).toBeNull();
+  });
 
-    // A banner that fails: the card, with the event's round picture in it.
-    fireEvent.error(first.querySelector('.future-banner') as HTMLImageElement);
-    expect(first.querySelector('.future-banner')).toBeNull();
-    expect(first.querySelector('.future-banner-fallback')?.textContent).toBe('시험 이벤트 하나');
-    expect(first.querySelector('.future-banner-fallback .future-round')?.getAttribute('src')).toBe(
-      '/images/events/enter/9001.webp',
-    );
+  it('links each assault to its boss tactics with the count, or to a first tactic', async () => {
+    stubFetch(json(sampleForecast()), {
+      '/api/v1/tactics?boss=test': () =>
+        Response.json({ items: [], page: 1, totalCount: 27, totalPages: 3 }),
+      '/api/v1/tactics?boss=test2': () =>
+        Response.json({ items: [], page: 1, totalCount: 0, totalPages: 0 }),
+    });
+    render(<App />);
 
-    // A round picture that fails: the card alone, as with neither picture.
-    fireEvent.error(third.querySelector('.future-round') as HTMLImageElement);
-    expect(third.querySelector('.future-round')).toBeNull();
-    expect(third.querySelector('.future-banner-fallback.has-round')).toBeNull();
-    expect(third.querySelector('.future-banner-fallback')?.textContent).toBe('이벤트 9003');
+    const many = await screen.findByRole('link', { name: '이 보스 택틱 27개' });
+    expect(many.getAttribute('href')).toBe('/tactics?boss=test');
+    const none = await screen.findByRole('link', { name: '아직 택틱 없음 · 첫 택틱 쓰기' });
+    expect(none.getAttribute('href')).toBe('/tactics/new');
   });
 
   it('says "아직 보여 줄 일정이 없습니다." with nothing to show, and draws no group', async () => {
@@ -164,12 +165,11 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     expect(screen.queryAllByRole('heading', { level: 2 })).toHaveLength(0);
   });
 
-  it('draws 다가오는 일정 for its hidden-kind lines alone', async () => {
+  it('draws the hidden-kind lines alone', async () => {
     stubFetch(json(sampleForecast({ items: [], lastImportAt: null })));
     render(<App />);
 
-    expect(await screen.findByRole('heading', { level: 2, name: '다가오는 일정' })).toBeTruthy();
-    expect(rows('다가오는 일정')).toEqual(['종합전술시험: 일정 확인 중']);
+    expect(await screen.findByText('종합전술시험: 일정 확인 중')).toBeTruthy();
     // No import applied the schedule yet: no status line.
     expect(screen.queryByText(/마지막 갱신/)).toBeNull();
   });

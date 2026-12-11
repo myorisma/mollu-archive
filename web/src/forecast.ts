@@ -19,8 +19,6 @@ export const LATE_LINE = '예상보다 늦어지고 있습니다';
 export const BUNDLE_HINT = '한국 서버의 픽업 구성은 다를 수 있습니다.';
 export const WITH_EVENT = '이벤트와 같이 시작';
 
-const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
-
 const SEOUL = new Intl.DateTimeFormat('en-US', {
   year: 'numeric',
   month: 'numeric',
@@ -55,20 +53,17 @@ export function seoulYear(now: Date): number {
 }
 
 /**
- * "12월 8일", with the year only when the date is not in [year] ("2027년 1월 5일"), and the
- * weekday for a confirmed start ("12월 8일 (화)"). A `date` value ("2026-11-30") is a Korean day.
+ * "12월 8일", with the year only when the date is not in [year] ("2027년 1월 5일"). A `date` value
+ * ("2026-11-30") is a Korean day.
  */
-export function dayLabel(time: string, year: number, { weekday = false } = {}): string {
+export function dayLabel(time: string, year: number): string {
   const day = /^\d{4}-\d{2}-\d{2}$/.test(time)
     ? (() => {
         const [y, m, d] = time.split('-').map(Number);
         return { year: y, month: m, day: d, hour: 0, minute: 0 };
       })()
     : seoul(time);
-  const text = `${day.year === year ? '' : `${day.year}년 `}${day.month}월 ${day.day}일`;
-  if (!weekday) return text;
-  const index = new Date(Date.UTC(day.year, day.month - 1, day.day)).getUTCDay();
-  return `${text} (${WEEKDAYS[index]})`;
+  return `${day.year === year ? '' : `${day.year}년 `}${day.month}월 ${day.day}일`;
 }
 
 /** The same Korean day, for two times or none. */
@@ -86,41 +81,83 @@ export type DatePart = {
   time?: string;
   before?: string;
   after?: string;
+  /** "N일 남음": drawn in --focus (direction.md 43.1). */
+  now?: boolean;
 };
 
 /**
- * A row's date cell (direction.md 5.14 "Date cell"): the first line, Bold (null when the cell has
- * none), then the xs `--ink-muted` lines.
+ * A row's date cell (direction.md 43.1 "Date cell"): the first line, sm Bold, its parts joined
+ * with " ~ " ("12/15 ~ 12/22"); then the 2xs lines: "D-4" before the start, "11일 남음" while open,
+ * the late line, "점검 후", and a forecast's Japan start.
  */
-export type DateCell = { main: DatePart | null; lines: DatePart[] };
+export type DateCell = { main: DatePart[]; lines: DatePart[] };
 
-export function dateCell(item: ForecastItem, year: number): DateCell {
-  const day = (time: string, weekday = false) => dayLabel(time, year, { weekday });
-  if (item.group === 'ongoing') {
-    if (item.endsAt)
-      return { main: { text: day(item.endsAt), time: item.endsAt, after: '까지' }, lines: [] };
-    if (item.startsAt)
-      return { main: { text: day(item.startsAt), time: item.startsAt, after: '부터' }, lines: [] };
-    return { main: null, lines: [] };
-  }
+/** A day count in Korea: days since 1970-01-01 of the Korean day of [time]. */
+function seoulDay(time: string | Date): number {
+  const day = seoul(time);
+  return Date.UTC(day.year, day.month - 1, day.day) / 86_400_000;
+}
+
+/** "12/15": the Korean month and day (43.1); the month heads say the year. */
+export function shortDay(time: string): string {
+  const day = seoul(time);
+  return `${day.month}/${day.day}`;
+}
+
+/** "D-4" to a start; "D-day" on its day (AI pick). */
+export function dDay(time: string, now: Date): string {
+  const days = seoulDay(time) - seoulDay(now);
+  return days > 0 ? `D-${days}` : 'D-day';
+}
+
+/** "11일 남음" to an end; "오늘까지" on its day (AI pick). */
+export function daysLeft(time: string, now: Date): string {
+  const days = seoulDay(time) - seoulDay(now);
+  return days > 0 ? `${days}일 남음` : '오늘까지';
+}
+
+export function dateCell(item: ForecastItem, now: Date): DateCell {
+  const year = seoulYear(now);
   // A fallback line (43.4): "M월 D일까지", or once passed "M월 D일" over "예상이 지났음".
   if (item.startsBy) {
-    const main = { text: day(item.startsBy), time: item.startsBy };
+    const main = { text: dayLabel(item.startsBy, year), time: item.startsBy };
     return item.late
-      ? { main, lines: [{ text: FALLBACK_LATE }] }
-      : { main: { ...main, after: '까지' }, lines: [] };
+      ? { main: [main], lines: [{ text: FALLBACK_LATE }] }
+      : { main: [{ ...main, after: '까지' }], lines: [] };
   }
-  const confirmed = item.state === 'confirmed';
-  const main: DatePart | null = item.startsAt
-    ? { text: day(item.startsAt, confirmed), time: item.startsAt }
-    : null;
+  if (!item.startsAt) return { main: [], lines: [] };
+  const main: DatePart[] = [{ text: shortDay(item.startsAt), time: item.startsAt }];
+  if (item.endsAt) main.push({ text: shortDay(item.endsAt), time: item.endsAt });
+  else main[0].after = '부터';
   const lines: DatePart[] = [];
+  if (item.group === 'ongoing') {
+    if (item.endsAt) lines.push({ text: daysLeft(item.endsAt, now), now: true });
+    return { main, lines };
+  }
   if (item.late) lines.push({ text: LATE_LINE });
-  if (confirmed && item.afterMaintenance) lines.push({ text: '점검 후' });
-  if (item.endsAt) lines.push({ text: day(item.endsAt), time: item.endsAt, before: '~' });
-  if (!confirmed && item.jpStartsAt)
-    lines.push({ text: day(item.jpStartsAt), time: item.jpStartsAt, before: '일본 ' });
+  else lines.push({ text: dDay(item.startsAt, now) });
+  if (item.state === 'confirmed' && item.afterMaintenance) lines.push({ text: '점검 후' });
+  if (item.state === 'forecast' && item.jpStartsAt)
+    lines.push({ text: shortDay(item.jpStartsAt), time: item.jpStartsAt, before: '일본 ' });
   return { main, lines };
+}
+
+/** A month head (43.1): "2026년 12월", the year always written. */
+export function monthHead(time: string): string {
+  const day = seoul(time);
+  return `${day.year}년 ${day.month}월`;
+}
+
+/** Runs of rows under one month head, by the start (a fallback line by its bound), in order. */
+export function byMonth(items: ForecastItem[]): { head: string; items: ForecastItem[] }[] {
+  const months: { head: string; items: ForecastItem[] }[] = [];
+  for (const item of items) {
+    const head = monthHead(item.startsAt ?? item.startsBy ?? '');
+    const last = months.at(-1);
+    if (last?.head === head) last.items.push(item);
+    else months.push({ head, items: [item] });
+  }
+  return months;
 }
 
 /**
@@ -214,4 +251,20 @@ export function eventTitle(event: NonNullable<ForecastItem['event']>): string {
 /** A student's name, or "학생 {번호}" when the base data has none (AI decision). */
 export function studentName(student: { id: number; name?: string | null }): string {
   return student.name?.trim() ? student.name : `학생 ${student.id}`;
+}
+
+/** The kind strip's colour (direction.md 43.1): event, total, grand, pickup, or other. */
+export function kindTone(kind: ForecastItem['kind']): string {
+  switch (kind) {
+    case 'event':
+      return 'event';
+    case 'total_assault':
+      return 'total';
+    case 'grand_assault':
+      return 'grand';
+    case 'pickup':
+      return 'pickup';
+    default:
+      return 'other';
+  }
 }

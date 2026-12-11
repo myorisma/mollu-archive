@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ForecastItem } from './api';
 import {
+  byMonth,
   dateCell,
   dayLabel,
   eventName,
@@ -13,12 +14,15 @@ import {
 } from './forecast';
 import { item, pickup, sampleForecast } from './testing/forecastFixtures';
 
-/** A date cell as text: the first line, then the small ones, "|" between. */
-function cellText(row: ForecastItem, year = 2026): string {
-  const cell = dateCell(row, year);
+/** 2026-12-04 12:00 in Korea, the "now" of the sample. */
+const NOW = new Date('2026-12-04T03:00:00Z');
+
+/** A date cell as text: the first line ("~" between its parts), then the small ones, "|" between. */
+function cellText(row: ForecastItem, now = NOW): string {
+  const cell = dateCell(row, now);
   const text = (part: { before?: string; text: string; after?: string }) =>
     `${part.before ?? ''}${part.text}${part.after ?? ''}`;
-  return [cell.main ? text(cell.main) : '(none)', ...cell.lines.map(text)].join('|');
+  return [cell.main.map(text).join(' ~ ') || '(none)', ...cell.lines.map(text)].join('|');
 }
 
 describe('dayLabel', () => {
@@ -29,8 +33,7 @@ describe('dayLabel', () => {
     expect(dayLabel('2025-12-31T02:00:00Z', 2026)).toBe('2025년 12월 31일');
   });
 
-  it('adds the weekday when asked, and reads a date as a Korean day', () => {
-    expect(dayLabel('2026-12-08T02:00:00Z', 2026, { weekday: true })).toBe('12월 8일 (화)');
+  it('reads a date as a Korean day', () => {
     expect(dayLabel('2026-11-30', 2026)).toBe('11월 30일');
     expect(dayLabel('2026-11-30', 2027)).toBe('2026년 11월 30일');
   });
@@ -40,25 +43,28 @@ describe('dayLabel', () => {
   });
 });
 
-describe('dateCell', () => {
-  it('in 진행 중: until the end, or from the start for an item with no end', () => {
+describe('dateCell (43.1)', () => {
+  it('in 진행 중: the period and the days left, or from the start for an item with no end', () => {
     const [event, , story] = groupForecast(sampleForecast()).ongoing;
-    expect(cellText(event)).toBe('12월 8일까지');
-    expect(cellText(story)).toBe('11월 24일부터');
+    expect(cellText(event)).toBe('11/24 ~ 12/8|4일 남음');
+    expect(cellText(event, new Date('2026-12-07T16:00:00Z'))).toBe('11/24 ~ 12/8|오늘까지');
+    expect(cellText(story)).toBe('11/24부터');
   });
 
-  it('a confirmed start: the weekday, 점검 후, the end', () => {
+  it('a confirmed start: the period, D-N in Korean days, 점검 후', () => {
     const row = item({
       startsAt: '2026-12-08T02:00:00Z',
       endsAt: '2026-12-22T02:00:00Z',
       afterMaintenance: true,
     });
-    expect(cellText(row)).toBe('12월 8일 (화)|점검 후|~12월 22일');
+    expect(cellText(row)).toBe('12/8 ~ 12/22|D-4|점검 후');
+    // 15:00 UTC on 12-07 is already 12-08 in Korea.
+    expect(cellText(row, new Date('2026-12-07T15:00:00Z'))).toBe('12/8 ~ 12/22|D-day|점검 후');
   });
 
-  it('a forecast: no weekday, no 점검 후, the Japan start; a late one says so first', () => {
+  it('a forecast: no 점검 후, the Japan start; a late one says so instead of D-N', () => {
     const late = groupForecast(sampleForecast()).upcoming[0];
-    expect(cellText(late)).toBe('12월 1일|예상보다 늦어지고 있습니다|~12월 8일|일본 9월 2일');
+    expect(cellText(late)).toBe('12/1 ~ 12/8|예상보다 늦어지고 있습니다|일본 9/2');
     const across = item({
       state: 'forecast',
       startsAt: '2026-12-18T02:00:00Z',
@@ -66,27 +72,34 @@ describe('dateCell', () => {
       afterMaintenance: true,
       jpStartsAt: '2026-09-23T02:00:00Z',
     });
-    expect(cellText(across)).toBe('12월 18일|~2027년 1월 1일|일본 9월 23일');
-  });
-
-  it('a main story with no end has no end line', () => {
-    expect(cellText(item({ startsAt: '2027-01-05T02:00:00Z' }))).toBe('2027년 1월 5일 (화)');
+    expect(cellText(across)).toBe('12/18 ~ 1/1|D-14|일본 9/23');
   });
 
   it('a fallback line: "M월 D일까지", or once passed the date over "예상이 지났음" (43.4)', () => {
     const line = item({ state: 'forecast', kind: 'pickup', startsBy: '2027-01-20T15:00:00Z' });
     expect(cellText(line)).toBe('2027년 1월 21일까지');
-    expect(cellText({ ...line, late: true }, 2027)).toBe('1월 21일|예상이 지났음');
-    expect(dateCell(line, 2026).main?.time).toBe('2027-01-20T15:00:00Z');
+    expect(cellText({ ...line, late: true }, new Date('2027-01-22T03:00:00Z'))).toBe(
+      '1월 21일|예상이 지났음',
+    );
+    expect(dateCell(line, NOW).main[0].time).toBe('2027-01-20T15:00:00Z');
   });
 
   it('marks every date with its time for <time datetime>', () => {
-    const cell = dateCell(groupForecast(sampleForecast()).upcoming[0], 2026);
-    expect(cell.main?.time).toBe('2026-12-01T02:00:00Z');
-    expect(cell.lines.map((part) => part.time ?? null)).toEqual([
-      null,
+    const cell = dateCell(groupForecast(sampleForecast()).upcoming[0], NOW);
+    expect(cell.main.map((part) => part.time)).toEqual([
+      '2026-12-01T02:00:00Z',
       '2026-12-08T02:00:00Z',
-      '2026-09-02T02:00:00Z',
+    ]);
+    expect(cell.lines.map((part) => part.time ?? null)).toEqual([null, '2026-09-02T02:00:00Z']);
+  });
+});
+
+describe('byMonth (43.1)', () => {
+  it('groups runs of rows by the Korean month of the start, a fallback line by its bound', () => {
+    const months = byMonth(groupForecast(sampleForecast()).upcoming);
+    expect(months.map((month) => [month.head, month.items.length])).toEqual([
+      ['2026년 12월', 5],
+      ['2027년 1월', 3],
     ]);
   });
 });
