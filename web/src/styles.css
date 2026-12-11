@@ -7360,11 +7360,47 @@ li[data-dnd-dragging] > .drag-handle {
 
 .steps-scroll > .edit-steps {
   margin: 0;
-  padding: 14px 16px 24px calc(2.25rem + 6px);
+  padding: 14px 16px 0 calc(2.25rem + 6px);
 }
 
 .steps-scroll > .party-empty {
   padding: 14px 16px;
+}
+
+/* The adders at the list's end (T1 가, 32.8): a dotted empty slot, lined up with the cards. */
+.steps-add-slot {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  margin: var(--space-3) 16px 24px calc(2.25rem + 6px);
+  padding: var(--space-3);
+  border: 1.5px dashed var(--line-strong);
+  border-radius: var(--radius-m);
+}
+
+.steps-add-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.steps-add-note {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  text-align: center;
+}
+
+/* A palette chip carried below the last step: the slot is where its card goes. */
+.steps-add-slot.is-drop-target {
+  border: 2px solid var(--ink);
+  background: var(--fog);
+}
+
+@media (forced-colors: active) {
+  .steps-add-slot.is-drop-target {
+    border-color: Highlight;
+  }
 }
 
 @media (width >= 48rem) and (height >= 34rem) {
@@ -7433,7 +7469,11 @@ li[data-dnd-dragging] > .drag-handle {
   }
 
   .steps-scroll > .edit-steps {
-    padding: 12px 8px 16px calc(2.25rem + 2px);
+    padding: 12px 8px 0 calc(2.25rem + 2px);
+  }
+
+  .steps-add-slot {
+    margin: var(--space-3) 8px 16px calc(2.25rem + 2px);
   }
 
   .steps-scroll > .edit-steps > li {

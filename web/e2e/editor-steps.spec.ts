@@ -178,3 +178,24 @@ test('heads the steps with 시작 체력, locked, its lock in the drag handles c
   await expect(bars).toHaveClass(/is-wanted/);
   expect(await line('background-color')).not.toBe('rgba(0, 0, 0, 0)');
 });
+
+test('adds at the dotted slot after the last step; the header has no adders (T1 가)', async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, context);
+  await expect(head(page).getByRole('button', { name: /추가/ })).toHaveCount(0);
+  const slot = scroller(page).locator('.steps-add-slot');
+  await expect(slot).toHaveCSS('border-top-style', 'dashed');
+  const last = box(page).locator('.edit-steps > li').last();
+  expect((await slot.boundingBox())?.y ?? 0).toBeGreaterThan(
+    ((await last.boundingBox())?.y ?? 0) + ((await last.boundingBox())?.height ?? 0),
+  );
+  // Lined up with the cards.
+  expect((await slot.boundingBox())?.x).toBeCloseTo((await last.boundingBox())?.x ?? -1, 0);
+
+  await slot.getByRole('button', { name: '구분선 추가', exact: true }).click();
+  await expect(box(page).locator('.edit-steps > li').last()).toHaveClass(/step-divider-edit/);
+  await expect(head(page).getByRole('heading', { level: 3 })).toContainText('21/300');
+});

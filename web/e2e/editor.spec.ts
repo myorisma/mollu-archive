@@ -186,7 +186,7 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
   await page.getByLabel('만', { exact: true }).fill('1000');
 
   // A card: its timing, three blocks, a target and a memo.
-  await page.getByRole('button', { name: '+ 카드 추가' }).click();
+  await page.getByRole('button', { name: '카드 추가', exact: true }).click();
   await page
     .getByRole('radiogroup', { name: '시점 종류' })
     .getByText('코스트', { exact: true })
@@ -329,7 +329,7 @@ test('the preview window follows the unsaved edits', async ({ page, context }) =
   await titleBox(page).fill('저장 전 제목');
   await expect(preview.getByRole('heading', { level: 1 })).toHaveText('저장 전 제목');
   await expect(preview).toHaveTitle('저장 전 제목 미리보기 · 몰루 아카이브');
-  await page.getByRole('button', { name: '+ 카드 추가' }).click();
+  await page.getByRole('button', { name: '카드 추가', exact: true }).click();
   await expect(preview.locator('li.tactic-card')).toHaveCount(1);
   await paletteGroup(page, '공용 블록').getByRole('button', { name: '오토' }).click();
   await expect(preview.locator('li.tactic-card li.block')).toHaveText([/오토/]);
@@ -1189,7 +1189,7 @@ test('the keyboard alone makes a card and works on its blocks', async ({ page, c
   await signUp(page, MEMBER_SUBJECT, '작성자');
   const publicId = await createTactic(context, page);
   await openEditor(page, publicId);
-  await expect(page.getByRole('button', { name: '+ 카드 추가' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '카드 추가', exact: true })).toBeVisible();
 
   const press = async (target: Locator, key?: 'Tab' | 'Shift+Tab') => {
     await tabTo(page, target, key);
@@ -1207,7 +1207,7 @@ test('the keyboard alone makes a card and works on its blocks', async ({ page, c
     }
   };
 
-  await press(page.getByRole('button', { name: '+ 카드 추가' }));
+  await press(page.getByRole('button', { name: '카드 추가', exact: true }));
   await expect(band).toBeFocused();
   await expect(band).toHaveAttribute('aria-pressed', 'true');
 
