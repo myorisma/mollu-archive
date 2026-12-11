@@ -6796,8 +6796,10 @@ details[open] > .fold-summary::after {
   border: 0;
 }
 
+/* A fixed label column: the memo row's field starts where the 시점 boxes do (32.10, Q23). */
 .timing-editor legend {
   float: left;
+  width: 2.5rem;
   margin: 0 var(--space-2) 0 0;
   font-size: var(--size-xs);
   font-weight: 700;
@@ -7785,6 +7787,24 @@ li[data-dnd-dragging] > .drag-handle {
 
 .memo-edit textarea {
   max-width: none;
+}
+
+/* On a stacked card the memo is one 36px line beside its label, in the 시점 row's label column
+   (T4, Q23 가); the side layout keeps its own label above a taller field (37.2). */
+@container steps (inline-size < 70rem) {
+  .memo-edit {
+    grid-template-columns: 2.5rem minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--space-2);
+  }
+
+  .memo-edit textarea {
+    height: 2.25rem;
+    min-height: 2.25rem;
+    padding-block: 6px;
+    line-height: 1.375rem;
+    resize: none;
+  }
 }
 
 /*

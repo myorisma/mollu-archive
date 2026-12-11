@@ -1181,3 +1181,18 @@ describe('the editor card side layout (direction.md 37.2, 37.4)', () => {
     ]);
   });
 });
+
+describe('the editor card memo on a stacked card (direction.md 32.8 T4, Q23; 32.10)', () => {
+  const stacked = ['@container steps (inline-size < 70rem)'];
+
+  it("is one line, 36px, in the 시점 row's label column", () => {
+    const field = onlyRule('.memo-edit textarea', stacked);
+    expect(field.get('height')).toBe('2.25rem');
+    expect(field.get('min-height')).toBe('2.25rem');
+    expect(field.get('resize')).toBe('none');
+    const legend = onlyRule('.timing-editor legend');
+    const row = onlyRule('.memo-edit', stacked);
+    expect(row.get('grid-template-columns')).toBe(`${legend.get('width')} minmax(0, 1fr)`);
+    expect(legend.get('margin')).toBe(`0 ${row.get('column-gap')} 0 0`);
+  });
+});

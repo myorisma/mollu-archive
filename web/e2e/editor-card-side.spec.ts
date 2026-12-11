@@ -168,3 +168,20 @@ test('keeps the card stacked on a list under 70rem (1780px)', async ({ page, con
   expect(closedMemo.y).toBeGreaterThanOrEqual(closedBlocks.y + closedBlocks.height);
   expect(await noOverflow(page)).toBe(true);
 });
+
+test('lines the one-line memo up with the 시점 row on a stacked card (T4, Q23)', async ({
+  page,
+  context,
+}) => {
+  await openChosen(page, context, 1280);
+  const segments = await box(page, '#card-s2 .segments');
+  const legend = await box(page, '#card-s2 .timing-editor legend');
+  const label = await box(page, '#card-s2 .memo-edit label');
+  const field = await box(page, '#card-s2 .memo-edit textarea');
+  expect(field.height).toBeCloseTo(36, 0);
+  expect(field.x).toBeCloseTo(segments.x, 0);
+  expect(label.x).toBeCloseTo(legend.x, 0);
+  // The label beside its field, on one row.
+  expect(label.y).toBeGreaterThanOrEqual(field.y);
+  expect(label.y + label.height).toBeLessThanOrEqual(field.y + field.height);
+});
