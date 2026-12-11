@@ -7,7 +7,7 @@
 # The files come from /var/lib/mollu-assets, a copy of the served prefixes of the asset bucket that
 # the mollu-assets-mirror timer keeps (mollu-assets-mirror.sh). The answers carry the same headers
 # as the CloudFront response headers policy (infra/terraform/prod/assets.tf) and the objects'
-# Cache-Control. Only a file name ending in .webp or .png under a served prefix is served; anything
+# Cache-Control. Only a file name ending in .webp, .png or .mp4 (the 준비 중 clip) under a served prefix is served; anything
 # else, a missing file and the root answer 404 and list nothing. No access log and no encode, as
 # in the site block: the pictures are compressed already, and a log would hold visitors' IP
 # addresses (spec 11.3).
@@ -29,7 +29,7 @@ __ASSETS_HOST__ {
 	import asset_headers
 
 	@asset {
-		path_regexp ^/(__ASSET_PREFIX_ALT__)[a-z0-9][a-z0-9_.-]*\.(webp|png)$
+		path_regexp ^/(__ASSET_PREFIX_ALT__)[a-z0-9][a-z0-9_.-]*\.(webp|png|mp4)$
 		file {
 			root /var/lib/mollu-assets
 		}

@@ -7,6 +7,7 @@ import mollu.archive.assets.AssetTakedown
 import mollu.archive.assets.AssetsProperties
 import mollu.archive.assets.ClassImageUpload
 import mollu.archive.assets.UiIconKind
+import mollu.archive.basedata.BaseDataCli
 import mollu.archive.jooq.tables.references.UI_ICONS
 import org.jooq.DSLContext
 import org.slf4j.LoggerFactory
@@ -31,7 +32,8 @@ import org.springframework.stereotype.Service
  *
  * With [UiIconKind.SPRITE] it is the `fill-ui-sprites` command: the same steps for the game UI
  * pictures of the formation card and the undo buttons under `ui/sprite/` (spec 11.1,
- * direction.md 27).
+ * direction.md 27); [runUiSprites] runs it and then the same for the 준비 중 clip under
+ * `ui/coming-soon/` (spec 11.1), an MP4.
  */
 @Service
 class ClassImageFiller(
@@ -46,14 +48,19 @@ class ClassImageFiller(
         kind: UiIconKind = UiIconKind.CLASS,
     ): UiIconCopyResult {
         val prefix = kind.prefix
-        val label = if (kind == UiIconKind.SPRITE) SPRITE_LABEL else LABEL
+        val label =
+            when (kind) {
+                UiIconKind.SPRITE -> SPRITE_LABEL
+                UiIconKind.COMING_SOON -> COMING_SOON_LABEL
+                else -> LABEL
+            }
         val run =
             fillPictures(
                 dsl,
                 log,
                 label,
                 prefix,
-                UiIconKind.MAX_BYTES,
+                kind.maxBytes,
                 "${kind.value} pictures are taken down (an operation_flags ${AssetTakedown.FLAG} row covers $prefix)",
                 "picture",
                 "row",
@@ -75,16 +82,27 @@ class ClassImageFiller(
                             row.takenDown!!,
                             { key -> record(kind, image.code, key) },
                             { reason, message -> UiIconFailure(kind, image.code, reason, message) },
+                            image.format,
                         )
                     }
                 },
-                { log.info("{}: no {}{}-<hash>.png in the store yet", label, prefix, it.name) },
+                { log.info("{}: no {}{}-<hash>.{} in the store yet", label, prefix, it.name, it.format.extension) },
             )
         val result =
             UiIconCopyResult(run.filled, run.unchanged, run.noSource, run.takenDown, run.failures, 0, 0, run.error)
         logResult(label, result, log)
         return result
     }
+
+    /**
+     * The `fill-ui-sprites` command: the sprites, then the 준비 중 clip (spec 11.1), one unit for
+     * both (operations doc). The exit code is the worse of the two.
+     */
+    fun runUiSprites(store: AssetStore? = null): Int =
+        BaseDataCli.worse(
+            run(store, ClassImageUpload.SPRITES, UiIconKind.SPRITE).exitCode,
+            run(store, ClassImageUpload.COMING_SOON, UiIconKind.COMING_SOON).exitCode,
+        )
 
     private fun record(
         kind: UiIconKind,
@@ -104,6 +122,7 @@ class ClassImageFiller(
     companion object {
         const val LABEL = "Class image fill"
         const val SPRITE_LABEL = "UI sprite fill"
+        const val COMING_SOON_LABEL = "Coming-soon clip fill"
         private const val SOURCE = ClassImageUpload.RECORDED_SOURCE
     }
 }
