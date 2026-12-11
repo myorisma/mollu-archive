@@ -131,6 +131,7 @@ class AssetKeysTest {
                 "ui/type/" to setOf("image/png"),
                 "ui/class/" to setOf("image/png"),
                 "ui/sprite/" to setOf("image/png"),
+                "ui/coming-soon/" to setOf("video/mp4"),
                 "bosses/banner/" to setOf("image/png"),
                 "bosses/banner-insane/" to setOf("image/png"),
                 "bosses/lobby-bg/" to setOf("image/png"),
