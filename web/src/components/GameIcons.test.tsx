@@ -41,6 +41,7 @@ const ICONS: Icons = {
   tacticRole: { dealer: null, tanker: null, healer: null, supporter: null, vehicle: null },
   card: { roleTab: null, assist: null, digits: null, ground: null },
   common: { undo: '/images/ui/sprite/undo.png' },
+  block: { manualControl: null },
   button: { subPattern: null },
   comingSoon: {},
 };

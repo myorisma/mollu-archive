@@ -1919,6 +1919,14 @@
           "$ref" : "#/components/schemas/GimmickBlock"
         } ]
       },
+      "BlockIcons" : {
+        "type" : "object",
+        "properties" : {
+          "manualControl" : {
+            "type" : [ "string", "null" ]
+          }
+        }
+      },
       "BossListResponse" : {
         "type" : "object",
         "properties" : {
@@ -2701,6 +2709,9 @@
       "IconsResponse" : {
         "type" : "object",
         "properties" : {
+          "block" : {
+            "$ref" : "#/components/schemas/BlockIcons"
+          },
           "button" : {
             "$ref" : "#/components/schemas/ButtonIcons"
           },
@@ -2732,7 +2743,7 @@
             "$ref" : "#/components/schemas/TypeIcons"
           }
         },
-        "required" : [ "button", "card", "comingSoon", "common", "role", "spec", "startSkill", "tacticRole", "terrain", "type" ]
+        "required" : [ "block", "button", "card", "comingSoon", "common", "role", "spec", "startSkill", "tacticRole", "terrain", "type" ]
       },
       "IdentityResponse" : {
         "type" : "object",

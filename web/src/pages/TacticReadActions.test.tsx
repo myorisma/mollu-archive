@@ -103,6 +103,7 @@ describe('the read screen’s button row', () => {
       tacticRole: { dealer: null, tanker: null, healer: null, supporter: null, vehicle: null },
       card: { roleTab: null, assist: null, digits: null, ground: null },
       common: { undo: null, heart: HEART },
+      block: { manualControl: null },
       button: { subPattern: null, okPattern: null, finalPattern: null },
     });
 

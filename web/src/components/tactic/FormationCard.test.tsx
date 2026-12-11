@@ -159,6 +159,7 @@ describe('the card pictures', () => {
     tacticRole: { dealer: null, tanker: null, healer: null, supporter: null, vehicle: null },
     card: { roleTab: null, assist: null, digits: null, ground: null },
     common: { undo: null },
+    block: { manualControl: null },
     button: { subPattern: null },
     comingSoon: {},
   };

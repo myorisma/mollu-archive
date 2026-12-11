@@ -90,6 +90,7 @@ class IconsController(
                     undo = url(UiIconKind.SPRITE, "undo"),
                     heart = url(UiIconKind.SPRITE, "heart"),
                 ),
+            block = BlockIcons(manualControl = url(UiIconKind.SPRITE, "manual-control")),
             button =
                 ButtonIcons(
                     subPattern = url(UiIconKind.SPRITE, "btn-sub-pattern"),
@@ -122,6 +123,8 @@ data class IconsResponse(
     val card: CardIcons,
     /** Pictures used across screens: the undo icon and the like heart. */
     val common: CommonIcons,
+    /** The marks on step blocks and palette pieces: the manual-control hand. */
+    val block: BlockIcons,
     /** The parts of the in-game buttons: the patterns of the white, blue and yellow buttons. */
     val button: ButtonIcons,
     /** The 준비 중 page's clip and its still (spec 11.1 "준비 중 animation"). */
@@ -188,6 +191,14 @@ data class CommonIcons(
      * list card (spec 11.1). The screen draws a filled heart when it is null or fails to load.
      */
     val heart: String?,
+)
+
+data class BlockIcons(
+    /**
+     * The hand before a player-controlled gimmick or common block, on the palette pieces and the step
+     * blocks (spec 11.1). The screen draws its SVG hand when it is null or fails to load.
+     */
+    val manualControl: String?,
 )
 
 data class ButtonIcons(
