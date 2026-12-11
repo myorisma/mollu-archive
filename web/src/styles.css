@@ -826,19 +826,20 @@ input {
 
 /*
  * The hand before the name of a gimmick the player does by hand (direction.md 4.2, 5.8): a
- * 12×14px pointing hand, a mask in --tag, 0.25em before the name. It took the place of "조작".
+ * 12×14px pointing hand, a mask in --tag centered in a 14px square (the game hand's box), 0.25em
+ * before the name. It took the place of "조작".
  */
 .player-hand {
   display: inline-block;
   flex: none;
-  width: 12px;
+  width: 14px;
   height: 14px;
   margin-inline-end: 0.25em;
   background-color: var(--tag);
   mask-image: url("./assets/player-hand.svg");
   mask-position: center;
   mask-repeat: no-repeat;
-  mask-size: contain;
+  mask-size: 12px;
   vertical-align: -2px;
 }
 
