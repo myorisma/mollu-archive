@@ -283,15 +283,24 @@ describe('the rail (direction.md 31.2)', () => {
   const frame = () => document.querySelector('.site-frame') as HTMLElement;
   const collapse = (side: HTMLElement, name: string) => within(side).getByRole('button', { name });
 
-  it('collapses on the logo row button, remembered, and expands again', () => {
+  it("collapses on the foot's last button, remembered, and expands again on the same one", () => {
     screenIs(1280);
     fakeServer({ 'GET /api/v1/me': notLoggedIn });
     const side = renderAt('/terms');
     expect(side.hasAttribute('data-collapsed')).toBe(false);
     expect(within(side).getAllByRole('link', { name: '몰루 아카이브' })).toHaveLength(1);
 
-    fireEvent.click(collapse(side, '사이드 메뉴 접기'));
+    // Sidebar B (31.1, 31.2): the button ends the foot, the sidebar's last control, in both states.
+    const last = () => [...side.querySelectorAll('a[href], button')].at(-1);
+    const button = collapse(side, '사이드 메뉴 접기');
+    expect(button.closest('.frame-foot')).toBeTruthy();
+    expect(last()).toBe(button);
+    button.focus();
+    fireEvent.click(button);
     expect(side.hasAttribute('data-collapsed')).toBe(true);
+    expect(collapse(side, '사이드 메뉴 펼치기')).toBe(button);
+    expect(last()).toBe(button);
+    expect(document.activeElement).toBe(button);
     expect(frame().hasAttribute('data-rail')).toBe(true);
     expect(localStorage.getItem(NAV_RAIL_STORAGE_KEY)).toBe('collapsed');
     // The rail's own home link, the favicon mark, joins the logo (styles.css shows one).
