@@ -7115,10 +7115,11 @@ li[data-dnd-dragging] > .drag-handle {
   background: var(--fog);
 }
 
-/* The trash is quiet until pointed at: one on every step would crowd the list. */
+/* The trash is quiet until pointed at: one on every step would crowd the list. Its ground is its
+   step's, so a step carried in the dark theme (mist) shows no paper patch. */
 .step-trash {
   border-color: transparent;
-  background: var(--paper);
+  background: inherit;
   color: var(--ink-muted);
 }
 
@@ -7135,8 +7136,13 @@ li[data-dnd-dragging] > .drag-handle {
  * rules share the free room equally, so a label that fits stays centred. A label that does not
  * never shrinks to a word per line (AI, 2026-12-12): the left rule gives way to 0.75rem, and the
  * right one only down to the corner's width, so the label ends at the corner's ground, clear of
- * the trash and the open divider's ↑ ↓.
+ * the trash and the open divider's ↑ ↓. The ground reaches 6px left of the tools, not the rules'
+ * 12px gap, so the label's focus ring (2px, 2px out) is never under it.
  */
+.edit-steps > li:where(.step-divider-edit) {
+  background: var(--paper);
+}
+
 .step-divider-edit > .step-divider {
   padding-inline: 6px;
 }
@@ -7155,9 +7161,10 @@ li[data-dnd-dragging] > .drag-handle {
   min-width: calc(6rem + 8px);
 }
 
+/* The step's own ground (paper, mist while carried in the dark theme) over the rule's end. */
 .step-divider-edit > .card-move {
-  padding-left: var(--space-3);
-  background: var(--paper);
+  padding-left: 6px;
+  background: inherit;
 }
 
 .card-move-button[aria-disabled="true"] {
