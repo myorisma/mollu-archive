@@ -1164,14 +1164,28 @@ input {
   inset: 0;
   display: grid;
   place-items: center;
-  padding: 0 var(--space-2);
+  padding: 0 var(--space-1);
   color: #13294b;
-  font-size: var(--size-xs);
+  font-size: var(--size-2xs);
   font-weight: 700;
   line-height: 1.2;
   text-align: center;
-  overflow-wrap: anywhere;
   transform: skewX(10deg);
+}
+
+/* One line, ending in "…" when it does not fit (direction.md 44.2). The inner span is the grid item
+   that can carry the ellipsis. */
+.fcard-noface > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (width >= 48rem) {
+  .fcard-noface {
+    font-size: var(--size-xs);
+  }
 }
 
 /* Bottom left: one star, the unique weapon's (sky) when there is one, else the student's (gold). */
@@ -1439,6 +1453,7 @@ input {
 
 .fcard.has-form .fcard-label {
   grid-template-areas: "form base" "variant variant";
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   column-gap: 4px;
 }
@@ -1446,13 +1461,29 @@ input {
 .fcard-base {
   grid-area: base;
   min-width: 0;
+  max-width: 100%;
   font-size: var(--size-sm);
   font-weight: 700;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A name of seven characters or more is one size smaller, and four beside a form plate (from 48rem;
+   direction.md 44.2). */
+.fcard-base.is-long {
+  font-size: var(--size-xs);
+}
+
+@media (width >= 48rem) {
+  .fcard.has-form .fcard-base.is-long-form {
+    font-size: var(--size-xs);
+  }
 }
 
 .fcard-variant {
   grid-area: variant;
+  white-space: nowrap;
   margin-top: 1px;
   color: var(--ink-muted);
   font-size: var(--size-2xs);
@@ -1871,9 +1902,12 @@ input {
 
   .fcard-assist,
   .fcard-base,
-  .fcard-noface,
   .fcard-empty-box {
     font-size: var(--size-xs);
+  }
+
+  .fcard-base.is-long {
+    font-size: var(--size-2xs);
   }
 
   .fcard-role {
@@ -1883,6 +1917,7 @@ input {
   /* A phone's card is narrow: the form plate goes over the name, not beside it. */
   .fcard.has-form .fcard-label {
     grid-template-areas: "form" "base" "variant";
+    grid-template-columns: minmax(0, 1fr);
     row-gap: 2px;
   }
 

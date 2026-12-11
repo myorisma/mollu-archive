@@ -196,7 +196,7 @@ describe('TacticPage', () => {
     await screen.findByRole('heading', { level: 1 });
     expect(
       screen.getAllByRole('heading').map((heading) => `${heading.tagName} ${heading.textContent}`),
-    ).toEqual(['H1 시험 택틱', 'H2 파티']);
+    ).toEqual(['H1 시험 택틱', 'H2 파티', 'H3 학생 상세 스펙']);
   });
 
   it('closes the tactic body with the clear time, the same on every party tab', async () => {

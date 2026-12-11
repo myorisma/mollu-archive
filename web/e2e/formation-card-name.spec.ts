@@ -100,7 +100,8 @@ for (const width of [390, 768, 1280]) {
           }
           const box = part.getBoundingClientRect();
           if (lines.size > 1) out.push(`${text}: ${lines.size} lines`);
-          if (box.height >= 2 * Number.parseFloat(style.fontSize)) out.push(`${text}: box too tall`);
+          if (box.height >= 2 * Number.parseFloat(style.fontSize))
+            out.push(`${text}: box too tall`);
           if (box.left < edge.left - 0.5 || box.right > edge.right + 0.5) {
             out.push(`${text}: outside its card`);
           }
