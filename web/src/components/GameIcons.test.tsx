@@ -43,6 +43,7 @@ const ICONS: Icons = {
   common: { undo: '/images/ui/sprite/undo.png' },
   block: { manualControl: null },
   button: { subPattern: null },
+  comingSoon: {},
 };
 
 beforeEach(() => {

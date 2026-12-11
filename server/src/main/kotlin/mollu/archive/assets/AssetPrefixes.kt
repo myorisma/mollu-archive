@@ -40,6 +40,12 @@ object AssetPrefixes {
     const val UI_SPRITE = "ui/sprite/"
 
     /**
+     * The 준비 중 clip (spec 11.1 "준비 중 animation"): an MP4, uploaded and filled as the UI sprites
+     * ([ClassImageUpload] with the coming-soon kind); the server role may only read and list it.
+     */
+    const val UI_COMING_SOON = "ui/coming-soon/"
+
+    /**
      * The boss banners (step 11e, spec 11.1). PNG. Written only by the upload a person runs
      * ([BossBannerUpload]); the server role may only read and list it (Terraform's
      * `local.asset_read_only_prefixes`).
@@ -75,7 +81,7 @@ object AssetPrefixes {
 
     /**
      * Allowed types per prefix: the student pictures are WebP, the UI pictures (step 11d) and
-     * the boss pictures (step 11e, spec 11.1) and the 미래시 event pictures PNG. Only images that cannot run code: no HTML, no SVG. Revisit this list together with the
+     * the boss pictures (step 11e, spec 11.1) and the 미래시 event pictures PNG, the 준비 중 clip MP4. Only files that cannot run code: no HTML, no SVG. Revisit this list together with the
      * CDN's Content-Security-Policy before adding a type such as SVG.
      */
     val contentTypes: Map<String, Set<String>> =
@@ -87,6 +93,7 @@ object AssetPrefixes {
             UI_TYPE to setOf("image/png"),
             UI_CLASS to setOf("image/png"),
             UI_SPRITE to setOf("image/png"),
+            UI_COMING_SOON to setOf("video/mp4"),
             BOSS_BANNER to setOf("image/png"),
             BOSS_INSANE to setOf("image/png"),
             BOSS_LOBBY_BG to setOf("image/png"),

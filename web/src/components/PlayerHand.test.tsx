@@ -30,6 +30,7 @@ function icons(manualControl: string | null): Icons {
     card: { roleTab: null, assist: null, digits: null, ground: null },
     common: { undo: null, heart: null },
     block: { manualControl },
+    comingSoon: {},
     button: { subPattern: null },
   };
 }

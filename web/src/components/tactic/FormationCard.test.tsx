@@ -161,6 +161,7 @@ describe('the card pictures', () => {
     common: { undo: null },
     block: { manualControl: null },
     button: { subPattern: null },
+    comingSoon: {},
   };
 
   const ALL: Icons = {

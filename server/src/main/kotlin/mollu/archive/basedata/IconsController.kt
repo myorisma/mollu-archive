@@ -97,6 +97,11 @@ class IconsController(
                     okPattern = url(UiIconKind.SPRITE, "btn-ok-pattern"),
                     finalPattern = url(UiIconKind.SPRITE, "btn-fin-pattern"),
                 ),
+            comingSoon =
+                ComingSoonIcons(
+                    video = url(UiIconKind.COMING_SOON, "soon-video"),
+                    poster = url(UiIconKind.COMING_SOON, "soon-poster"),
+                ),
         )
     }
 }
@@ -122,6 +127,8 @@ data class IconsResponse(
     val block: BlockIcons,
     /** The parts of the in-game buttons: the patterns of the white, blue and yellow buttons. */
     val button: ButtonIcons,
+    /** The 준비 중 page's clip and its still (spec 11.1 "준비 중 animation"). */
+    val comingSoon: ComingSoonIcons,
 )
 
 data class TerrainIcons(
@@ -201,4 +208,11 @@ data class ButtonIcons(
     val okPattern: String?,
     /** The pattern laid over the yellow final button (the sign-up's 가입하기). */
     val finalPattern: String?,
+)
+
+data class ComingSoonIcons(
+    /** The looping MP4 of the 준비 중 page; the page is text only when it is null or fails to load. */
+    val video: String?,
+    /** Its still first frame, optional: drawn instead of the clip under reduced motion. */
+    val poster: String?,
 )

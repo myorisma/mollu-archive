@@ -21,6 +21,7 @@ const NONE: Icons = {
   common: { undo: null },
   block: { manualControl: null },
   button: { subPattern: null },
+  comingSoon: {},
 };
 
 const SPRITES: Icons = {
