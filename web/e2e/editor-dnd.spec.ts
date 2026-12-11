@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
 import { createTactic, openEditor, SMALL_DOCUMENT, titleBox } from './editor';
+import { applyDarkTheme } from './theme-attribute';
 
 // Drag and drop in the editor, against the built JAR (plan step 9, section 6, tests 10 to 12):
 // cards and dividers by their handles, blocks by themselves, in all three browsers. Nothing waits
@@ -212,6 +213,43 @@ test('the keyboard drags cards and a divider by the handle', async ({ page, cont
 
   await draftKept(page);
   expect(drafts.at(-1)).toEqual(['s3:', 's2:d', 's1:a,b,c', 's4:']);
+});
+
+// The corner's ground is the step's own: in the dark theme a carried step turns mist, and its
+// trash (and a divider's corner) must not stay paper patches on it.
+test('a carried step in the dark theme has no paper patches at its corner', async ({
+  page,
+  context,
+}) => {
+  await applyDarkTheme(page);
+  await open(page, context);
+  const grounds = (item: Locator) =>
+    item.evaluate((node) => {
+      const of = (selector: string) => {
+        const found = node.querySelector(selector);
+        return found ? getComputedStyle(found).backgroundColor : null;
+      };
+      return {
+        item: getComputedStyle(node).backgroundColor,
+        corner: of('.card-move'),
+        trash: of('.step-trash'),
+      };
+    });
+  const clear = 'rgba(0, 0, 0, 0)';
+  for (const name of ['2페이즈 구분선 드래그, 3번째', '즉시 카드 드래그, 2번째']) {
+    await handle(page, name).focus();
+    await page.keyboard.press('Space');
+    await expect(page.locator('li[data-dnd-dragging]')).toHaveCount(1);
+    const carried = page.locator('li[data-dnd-dragging]');
+    const seen = await grounds(carried);
+    expect(seen.item, name).not.toBe(clear);
+    // Each is the carried step's own ground, or none that would hide it.
+    for (const part of [seen.corner, seen.trash]) {
+      expect([seen.item, clear], `${name}: ${part}`).toContain(part);
+    }
+    await page.keyboard.press('Escape');
+    await dropped(page);
+  }
 });
 
 test('the mouse drags a block in its card and to another card', async ({ page, context }) => {
