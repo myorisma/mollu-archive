@@ -6836,19 +6836,31 @@ details[open] > .fold-summary::after {
 }
 
 .timing-editor {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
   margin: 0;
-  padding: 0;
+  padding: 0 0 0 calc(2.5rem + var(--space-2));
   border: 0;
+  /* The legend's top: the card-editor's side layout gives the fieldset a top padding. */
+  --legend-top: 0px;
 }
 
+/* A fixed label column: the memo row's field starts where the 시점 boxes do (32.10, Q23).
+   Placed, not floated: a fieldset's legend is a flex item in Chromium but not in WebKit. */
 .timing-editor legend {
-  float: left;
-  margin: 0 var(--space-2) 0 0;
+  position: absolute;
+  top: var(--legend-top);
+  left: 0;
+  display: flex;
+  align-items: center;
+  width: 2.5rem;
+  height: calc(2.625rem + 2px);
+  margin: 0;
+  padding: 0;
   font-size: var(--size-xs);
   font-weight: 700;
 }
@@ -7130,10 +7142,11 @@ li[data-dnd-dragging] > .drag-handle {
   background: var(--fog);
 }
 
-/* The trash is quiet until pointed at: one on every step would crowd the list. */
+/* The trash is quiet until pointed at: one on every step would crowd the list. Its ground is its
+   step's, so a step carried in the dark theme (mist) shows no paper patch. */
 .step-trash {
   border-color: transparent;
-  background: var(--paper);
+  background: inherit;
   color: var(--ink-muted);
 }
 
@@ -7150,8 +7163,13 @@ li[data-dnd-dragging] > .drag-handle {
  * rules share the free room equally, so a label that fits stays centred. A label that does not
  * never shrinks to a word per line (AI, 2026-12-12): the left rule gives way to 0.75rem, and the
  * right one only down to the corner's width, so the label ends at the corner's ground, clear of
- * the trash and the open divider's ↑ ↓.
+ * the trash and the open divider's ↑ ↓. The ground reaches 6px left of the tools, not the rules'
+ * 12px gap, so the label's focus ring (2px, 2px out) is never under it.
  */
+.edit-steps > li:where(.step-divider-edit) {
+  background: var(--paper);
+}
+
 .step-divider-edit > .step-divider {
   padding-inline: 6px;
 }
@@ -7170,9 +7188,10 @@ li[data-dnd-dragging] > .drag-handle {
   min-width: calc(6rem + 8px);
 }
 
+/* The step's own ground (paper, mist while carried in the dark theme) over the rule's end. */
 .step-divider-edit > .card-move {
-  padding-left: var(--space-3);
-  background: var(--paper);
+  padding-left: 6px;
+  background: inherit;
 }
 
 .card-move-button[aria-disabled="true"] {
@@ -7868,6 +7887,43 @@ li[data-dnd-dragging] > .drag-handle {
   max-width: none;
 }
 
+/* On a stacked card the memo is one 36px line beside its label, in the 시점 row's label column
+   (T4, Q23 가); the side layout keeps its own label above a taller field (37.2). */
+@container steps (inline-size < 70rem) {
+  .memo-edit {
+    grid-template-columns: 2.5rem minmax(0, 1fr);
+    align-items: start;
+    column-gap: var(--space-2);
+  }
+
+  /* The first line's height, its text centred: "메모" stays level with that line as the field
+     grows (docs PR 285). */
+  .memo-edit > label {
+    display: flex;
+    align-items: center;
+    height: 2.25rem;
+  }
+
+  .memo-edit textarea {
+    height: 2.25rem;
+    min-height: 2.25rem;
+    padding-block: 6px;
+    line-height: 1.375rem;
+    overflow-y: hidden;
+    resize: none;
+  }
+
+  /* While typing it is as tall as its text, up to 4 lines, then scrolls (32.8). The script sizes it
+     where field-sizing is missing and shows the first line again on blur. */
+  .memo-edit textarea:focus {
+    height: auto;
+    min-height: 2.25rem;
+    max-height: calc(4 * 1.375rem + 12px + 2px);
+    field-sizing: content;
+    overflow-y: auto;
+  }
+}
+
 /*
  * The card side layout (37.2, 37.4): from a 70rem list, a card with a memo is two columns, the
  * memo in a 20rem column on the right from the blocks' row down, the rest on the left in order,
@@ -7903,6 +7959,7 @@ li[data-dnd-dragging] > .drag-handle {
 
   .tactic-card > .card-editor > .timing-editor {
     padding-top: var(--space-3);
+    --legend-top: var(--space-3);
     border-top: 2px dotted var(--line);
   }
 

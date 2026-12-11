@@ -96,6 +96,18 @@ describe('the steps box', () => {
     ]);
     expect(palette.querySelector('.pal-key-hint')?.textContent).toBe(' 숫자 키 1–6');
   });
+
+  it("says where the slot's adders put the new step: at the end, or right after the chosen one", async () => {
+    editServer({}, editResponse());
+    await openEditor();
+    const spoken = () =>
+      (document.querySelector('p.visually-hidden[aria-live="polite"]') as HTMLElement).textContent;
+    fireEvent.click(within(box()).getByRole('button', { name: '카드 추가' }));
+    await waitFor(() => expect(spoken()).toBe('카드를 맨 끝에 추가했습니다.'));
+    chooseFirstCard();
+    fireEvent.click(within(box()).getByRole('button', { name: '구분선 추가' }));
+    await waitFor(() => expect(spoken()).toBe('구분선을 6.5 카드 바로 뒤에 추가했습니다.'));
+  });
 });
 
 describe('the keys 1–6', () => {
@@ -656,5 +668,131 @@ describe('a field with typed text, after 실행 취소', () => {
     video().blur();
     fireEvent.click(undoButton());
     expect(video().value).toBe('');
+  });
+});
+
+// The stacked memo grows while focused (direction.md 32.8, docs PR 285). CSS does the growing
+// where field-sizing exists; the script resets the scroll on blur everywhere, and sizes the field
+// where field-sizing is missing.
+describe('the memo field, focused and left', () => {
+  const memo = () => screen.getByRole('textbox', { name: '메모' }) as HTMLTextAreaElement;
+  /** Sizes jsdom does not lay out: a 4-line memo, its 1px border, and the scroll. */
+  const laidOut = (field: HTMLTextAreaElement) => {
+    Object.defineProperty(field, 'scrollHeight', { configurable: true, value: 100 });
+    Object.defineProperty(field, 'offsetHeight', { configurable: true, value: 36 });
+    Object.defineProperty(field, 'clientHeight', { configurable: true, value: 34 });
+    Object.defineProperty(field, 'scrollTop', { configurable: true, writable: true, value: 40 });
+  };
+  /** The stacked card's :focus rule, which jsdom does not read from the style sheet. */
+  const capped = (field: HTMLTextAreaElement) => {
+    const real = window.getComputedStyle;
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+      const style = real(element, pseudo);
+      if (element === field) Object.defineProperty(style, 'maxHeight', { value: '102px' });
+      return style;
+    });
+  };
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('shows the first line again on blur, field-sizing or not', async () => {
+    vi.stubGlobal('CSS', { supports: () => true });
+    editServer({}, editResponse());
+    await openEditor();
+    chooseFirstCard();
+    laidOut(memo());
+    fireEvent.focus(memo());
+    // CSS grows it: no height set by the script.
+    expect(memo().style.height).toBe('');
+    fireEvent.blur(memo());
+    expect(memo().scrollTop).toBe(0);
+  });
+
+  it('shows the end after a paste at the end, field-sizing or not (QA on 156, WebKit)', async () => {
+    vi.stubGlobal('CSS', { supports: () => true });
+    editServer({}, editResponse());
+    await openEditor();
+    chooseFirstCard();
+    const field = memo();
+    laidOut(field);
+    // A caret elsewhere: the scroll stays.
+    field.setSelectionRange(0, 0);
+    fireEvent.input(field);
+    expect(field.scrollTop).toBe(40);
+    // WebKit leaves a pasted last line out of sight: the script shows the end.
+    field.setSelectionRange(field.value.length, field.value.length);
+    fireEvent.input(field);
+    expect(field.scrollTop).toBe(100);
+  });
+
+  it('does not jump to the end on focus, with the caret left there by the last edit (review on 156)', async () => {
+    vi.stubGlobal('CSS', { supports: () => true });
+    editServer({}, editResponse());
+    await openEditor();
+    chooseFirstCard();
+    const field = memo();
+    laidOut(field);
+    field.setSelectionRange(field.value.length, field.value.length);
+    fireEvent.blur(field);
+    // A click on line 1, or Tab: the first line stays in view.
+    fireEvent.focus(field);
+    expect(field.scrollTop).toBe(0);
+  });
+
+  it('sizes the field to its text without field-sizing, on focus and input, and clears it on blur', async () => {
+    vi.stubGlobal('CSS', { supports: () => false });
+    editServer({}, editResponse());
+    await openEditor();
+    chooseFirstCard();
+    laidOut(memo());
+    capped(memo());
+    fireEvent.focus(memo());
+    // The text's height and the border: CSS caps it at 4 lines.
+    expect(memo().style.height).toBe('102px');
+    Object.defineProperty(memo(), 'scrollHeight', { configurable: true, value: 56 });
+    fireEvent.input(memo());
+    expect(memo().style.height).toBe('58px');
+    fireEvent.blur(memo());
+    expect(memo().style.height).toBe('');
+    expect(memo().scrollTop).toBe(0);
+  });
+
+  it('keeps the scroll, or follows a caret at the end, as it sizes the field (QA on 156, WebKit)', async () => {
+    vi.stubGlobal('CSS', { supports: () => false });
+    editServer({}, editResponse());
+    await openEditor();
+    chooseFirstCard();
+    const field = memo();
+    laidOut(field);
+    capped(field);
+    // As in WebKit: the field collapsed by height: auto loses its scroll.
+    let height = '';
+    Object.defineProperty(field.style, 'height', {
+      configurable: true,
+      get: () => height,
+      set: (value: string) => {
+        height = value;
+        if (value === 'auto') field.scrollTop = 0;
+      },
+    });
+    field.setSelectionRange(0, 0);
+    fireEvent.input(field);
+    expect(field.scrollTop).toBe(40);
+    // Typing a new last line: the caret's line in view.
+    field.setSelectionRange(field.value.length, field.value.length);
+    fireEvent.input(field);
+    expect(field.scrollTop).toBe(100);
+  });
+
+  it('leaves the side layout alone without field-sizing: no cap there, no script height', async () => {
+    vi.stubGlobal('CSS', { supports: () => false });
+    editServer({}, editResponse());
+    await openEditor();
+    chooseFirstCard();
+    laidOut(memo());
+    fireEvent.focus(memo());
+    expect(memo().style.height).toBe('');
   });
 });
