@@ -344,8 +344,8 @@ test('a palette chip dropped under the steps box at 390 makes the last card', as
   const last = await page.locator('.edit-steps > li:not(.step-new-slot)').last().boundingBox();
   const box = await page.locator('.steps-box').boundingBox();
   if (!last || !box) throw new Error('not drawn');
-  const y = last.y + last.height + 40;
-  expect(y).toBeGreaterThan(box.y + box.height);
+  // Under the box, past the slot at the list's end (T1).
+  const y = box.y + box.height + 20;
   expect(y).toBeLessThan(844);
   await page.mouse.move(last.x + last.width / 2, y, { steps: 8 });
   await expect(page.locator('.edit-steps > li.step-new-slot')).toHaveCount(1);
@@ -364,7 +364,7 @@ test('a palette chip dropped in a party with no steps makes its first card', asy
   await signUp(page, MEMBER_SUBJECT, '작성자');
   const publicId = await createTactic(context, page, { document: SMALL_DOCUMENT });
   await openEditor(page, publicId);
-  const empty = page.locator('.steps-scroll > .party-empty');
+  const empty = page.locator('.steps-scroll > .steps-examples');
   await expect(empty).toBeVisible();
 
   await carry(
@@ -372,7 +372,7 @@ test('a palette chip dropped in a party with no steps makes its first card', asy
     palette(page).getByRole('button', { name: '학생9001' }).first(),
     await center(empty),
   );
-  await expect(page.locator('.party-empty.is-drop-target')).toHaveCount(1);
+  await expect(page.locator('.steps-examples.is-drop-target')).toHaveCount(1);
   await page.mouse.up();
 
   await expect(page.locator('.edit-steps > li')).toHaveCount(1);
@@ -428,7 +428,7 @@ test('the open divider moves with 구분선 위로 and 구분선 아래로', asy
 
   // A new divider right after the open one, then swapped with it.
   await page.locator('.divider-toggle', { hasText: '2페이즈' }).click();
-  await page.getByRole('button', { name: '+ 구분선 추가' }).click();
+  await page.getByRole('button', { name: '구분선 추가', exact: true }).click();
   const labels = page.locator('.edit-steps .step-divider-label');
   await expect(labels).toHaveText(['2페이즈', '구분선']);
   await up.click();

@@ -1,6 +1,6 @@
 import { DragDropProvider } from '@dnd-kit/react';
 import { memo, useEffect, useId, useMemo, useRef, useState } from 'react';
-import type { CardStep, DividerStep, Step } from '../../api';
+import type { CardStep, DividerStep, Party, Step } from '../../api';
 import { copyWithoutCopier } from '../../tactic/copy';
 import { cardCalled, droppedText, handleName } from '../../tactic/editor/dnd/announcements';
 import {
@@ -32,10 +32,12 @@ import type { TacticNames } from '../../tactic/names';
 import { objectOf } from '../../tactic/particles';
 import { UndoIcon } from '../GameIcons';
 import { BlockList } from '../tactic/BlockList';
+import { StepList } from '../tactic/StepList';
 import { type CardDrag, cardItem, TacticCard, TimingButton } from '../tactic/TacticCard';
 import { BLOCK_TOOLS_HINT, blockWords, FullMoveNotes, useBlockTools } from './BlockTools';
 import { CopyWarning } from './CopyWarning';
 import { errorsAt, FieldErrors, focusPressed, useEditor } from './EditorContext';
+import { ClosingDivider, StartHpDivider } from './FixedDivider';
 import {
   BlockDragCopy,
   DraggableBlock,
@@ -122,7 +124,7 @@ export function StepsEditor({
   // Another status line (a key's error, say) replaces it too.
   const canTakeBack = deleted !== null && deleted.left === content && status?.text === deleted.text;
   // "되돌리기" gone under the focus (Ctrl+Z, a digit, any next action): the focus goes to the step
-  // it brought back, else to "+ 카드 추가", so it stays in the box and its keys go on working.
+  // it brought back, else to the end slot's "+ 카드", so it stays in the box and its keys go on working.
   // Chromium blurs a focused button as it is removed, with no next element: that blur keeps the
   // flag. A mouse click in WebKit leaves the focus on the page too, but never on 되돌리기, so the
   // focus counts as lost only when it was on it.
@@ -305,8 +307,8 @@ export function StepsEditor({
 
   return (
     <section className="steps-box" aria-labelledby={titleId} onClickCapture={focusPressed}>
-      {/* The fixed header (direction.md 29.8): the title with the count, the adders, 실행 취소 and
-          다시 실행, and one status line under them. */}
+      {/* The fixed header (direction.md 29.8): the title with the count, 실행 취소 and 다시 실행,
+          and one status line under them. The adders are the slot at the list's end (32.8). */}
       <div className="steps-head">
         <div className="steps-head-row">
           <h3 id={titleId} className="steps-title">
@@ -316,25 +318,6 @@ export function StepsEditor({
               {steps.length}/{TACTIC_LIMITS.STEPS_PER_PARTY}
             </span>
           </h3>
-          <button
-            type="button"
-            className="tool-button"
-            data-focus={ADD_CARD}
-            aria-disabled={full || undefined}
-            aria-describedby={hintId}
-            onClick={() => add('card')}
-          >
-            + 카드 추가
-          </button>
-          <button
-            type="button"
-            className="tool-button"
-            aria-disabled={full || undefined}
-            aria-describedby={hintId}
-            onClick={() => add('divider')}
-          >
-            + 구분선 추가
-          </button>
           <span className="steps-head-push" />
           <button
             type="button"
@@ -412,10 +395,22 @@ export function StepsEditor({
         )}
       </div>
       <div className="steps-scroll" ref={area}>
+        {/* The fixed first divider (32.3): above the list, so it is never dragged or deleted. */}
+        {thisParty && <StartHpDivider index={party} party={thisParty} />}
         {steps.length === 0 ? (
-          <p className={fresh ? 'party-empty is-drop-target' : 'party-empty'}>
-            카드가 없습니다. 위에서 카드를 추가하거나, 왼쪽 팔레트의 블록을 여기로 끌어다 놓으세요.
-          </p>
+          // Examples while the party has no step (T10, 32.4): drawn faded, out of reach, and never
+          // in the document, so they go with the first card.
+          <div className={fresh ? 'steps-examples is-drop-target' : 'steps-examples'}>
+            <p className="party-empty">예시입니다. 첫 카드를 넣으면 사라집니다.</p>
+            <div className="steps-example" inert aria-hidden="true">
+              <StepList
+                steps={exampleSteps(thisParty)}
+                names={names}
+                pressed={null}
+                onPress={() => {}}
+              />
+            </div>
+          </div>
         ) : (
           <DragDropProvider plugins={plugins} {...handlers}>
             <ol
@@ -462,12 +457,75 @@ export function StepsEditor({
             <BlockDragCopy steps={steps} names={names} />
           </DragDropProvider>
         )}
+        {/* The adders at the list's end (T1, 32.8); a palette chip dropped here makes a card at
+            the end, as anywhere below the last step. */}
+        <div
+          className={
+            freshPlace?.kind === 'new' && freshPlace.at === steps.length && steps.length > 0
+              ? 'steps-add-slot is-drop-target'
+              : 'steps-add-slot'
+          }
+        >
+          <span className="steps-add-buttons">
+            <button
+              type="button"
+              className="tool-button"
+              data-focus={ADD_CARD}
+              aria-label="카드 추가"
+              aria-disabled={full || undefined}
+              aria-describedby={hintId}
+              onClick={() => add('card')}
+            >
+              + 카드
+            </button>
+            <button
+              type="button"
+              className="tool-button"
+              aria-label="구분선 추가"
+              aria-disabled={full || undefined}
+              aria-describedby={hintId}
+              onClick={() => add('divider')}
+            >
+              + 구분선
+            </button>
+          </span>
+          <span className="steps-add-note">블록을 여기로 끌어 놓아도 새 카드가 됩니다</span>
+        </div>
+        <ClosingDivider score={content.score} clearTime={content.clearTime} />
       </div>
     </section>
   );
 }
 
 const NO_STEPS: Step[] = [];
+
+/**
+ * The example steps of an empty party (T10): a 딜컷 divider, a card of its first two members' EX on
+ * the boss (written-in words with no member), and a phase divider.
+ */
+function exampleSteps(party: Party | undefined): Step[] {
+  const exOf = (at: number): CardStep['blocks'][number] => {
+    const member = party?.members[at];
+    return member
+      ? {
+          type: 'ex',
+          id: `example-ex-${at}`,
+          studentId: member.studentId,
+          target: { kind: 'boss' },
+        }
+      : { type: 'custom', id: `example-ex-${at}`, label: 'EX 스킬' };
+  };
+  return [
+    { kind: 'divider', id: 'example-cut', label: '딜컷 2,000만' },
+    {
+      kind: 'card',
+      id: 'example-card',
+      timing: { type: 'cost', value: 6.5 },
+      blocks: party && party.members.length > 1 ? [exOf(0), exOf(1)] : [exOf(0)],
+    },
+    { kind: 'divider', id: 'example-phase', label: '2페이즈 전환' },
+  ];
+}
 
 /** Why a place takes no new block: its card is full, or the party has the most steps. */
 function fullText(place: NewBlockPlace): string {
@@ -576,6 +634,9 @@ const StepItem = memo(function StepItem({
       >
         {copyWarning && <CopyWarning />}
         <FieldErrors texts={errors} />
+        <div className="card-move">
+          <StepTrash name={`${cardWords(step)} 삭제`} onRemove={() => act.remove(step.id)} />
+        </div>
       </TacticCard>
     );
   }
@@ -613,25 +674,30 @@ export function Dots() {
   );
 }
 
-/** The removal of a step, at the end of its open part. */
-function StepToolRow({
-  removeLabel,
-  onRemove,
-  children,
-}: {
-  removeLabel: string;
-  onRemove: () => void;
-  /** Tools before the removal: a divider's ↑ and ↓. */
-  children?: React.ReactNode;
-}) {
+/**
+ * A step's trash at its top right (T6, Q23 가): on every card and divider, open or closed. It
+ * deletes at once; the status line offers 되돌리기 (Q16).
+ */
+function StepTrash({ name, onRemove }: { name: string; onRemove: () => void }) {
   return (
-    <div className="card-tools">
-      <span className="spacer" />
-      {children}
-      <button type="button" className="tool-button danger" onClick={onRemove}>
-        <span aria-hidden="true">×</span> {removeLabel}
-      </button>
-    </div>
+    <button
+      type="button"
+      className="card-move-button step-trash"
+      aria-label={name}
+      title={name}
+      onClick={onRemove}
+    >
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+        <path
+          d="M2.5 4.5h11M6 4.5V3h4v1.5M4 4.5l.7 9h6.6l.7-9M6.6 7v4.5M9.4 7v4.5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </button>
   );
 }
 
@@ -760,8 +826,29 @@ function ChosenCard({
         focusKey={stepFocus(step.id)}
         keyShortcuts="Escape"
       />
+      {/* The open card's corner (T2, T6, Q23 가): ↑ ↓, the collapse arrow, the trash. */}
       <div className="card-move">
         <MoveButtons party={party} step={step} />
+        <button
+          type="button"
+          className="card-move-button"
+          aria-label="카드 닫기"
+          aria-keyshortcuts="Escape"
+          title="카드 닫기 (Esc)"
+          onClick={onChoose}
+        >
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+            <path
+              d="M4 10l4-4 4 4"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </button>
+        <StepTrash name="카드 삭제" onRemove={onRemove} />
       </div>
       {step.blocks.length === 0 ? (
         <p className="card-hint">아직 블록이 없습니다. 왼쪽 팔레트에서 추가합니다.</p>
@@ -835,7 +922,6 @@ function ChosenCard({
           />
         </div>
         {copyWarning && <CopyWarning />}
-        <StepToolRow removeLabel="카드 삭제" onRemove={onRemove} />
       </div>
       {picking &&
         (picking.type === 'ex' || picking.type === 'basic' || picking.type === 'copy') && (
@@ -907,6 +993,13 @@ function DividerItem({
           <span className="visually-hidden">, 구분선</span>
         </button>
       </span>
+      <div className="card-move">
+        {chosen && <MoveButtons party={party} step={step} />}
+        <StepTrash
+          name={chosen ? '구분선 삭제' : `${step.label.trim() || '이름 없는'} 구분선 삭제`}
+          onRemove={onRemove}
+        />
+      </div>
       <FieldErrors texts={errors} />
       {chosen && (
         <div className="card-editor divider-editor">
@@ -921,9 +1014,6 @@ function DividerItem({
               }
             />
           </div>
-          <StepToolRow removeLabel="구분선 삭제" onRemove={onRemove}>
-            <MoveButtons party={party} step={step} />
-          </StepToolRow>
         </div>
       )}
     </li>

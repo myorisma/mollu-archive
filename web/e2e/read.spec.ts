@@ -137,7 +137,7 @@ test('a visitor reads a link-shared tactic', async ({ page }) => {
   await expect(page.locator('p.read-description')).toHaveText(seeded.description);
   // The clear time closes the shown party's cards.
   await expect(page.locator('.party-panel:not([hidden]) .read-clear-time')).toHaveText(
-    '클리어 타임 03:05.250',
+    '점수 4006+ 클리어 타임 03:05.250',
   );
 
   const tabs = page.getByRole('tablist', { name: '파티' }).getByRole('tab');
@@ -885,4 +885,19 @@ test('the cards take the frame, and beside the head once the frame is full', asy
   await openTactic(page, await saveExampleThroughApi(context, page));
   const notice = await box('.read-notice');
   expect((await box(steps)).y).toBe(notice.y);
+});
+
+// A frame a fraction under 100rem (the content box can come out at 1599.99px) must still split in
+// two panes: the cards stay on the right, never dropped below the head (user report 2026-12-11).
+test('a frame a hair under 100rem keeps the cards in the right pane', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 900 });
+  await openTactic(page, READ_EXAMPLE_ID);
+  await page.addStyleTag({ content: '.site-frame { --frame: 1599.5px; }' });
+  const steps = page.locator('.party-panel:not([hidden]) .step-list');
+  await expect(steps).toBeVisible();
+  const head = await page.locator('.read-head').first().boundingBox();
+  const cards = await steps.boundingBox();
+  if (!head || !cards) throw new Error('not drawn');
+  expect(cards.x).toBeGreaterThanOrEqual(head.x + head.width);
+  expect(cards.y).toBe(head.y);
 });

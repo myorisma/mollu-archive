@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import packageJson from '../package.json' with { type: 'json' };
 
 test('the screen comes up with the home and the notices', async ({ page }) => {
@@ -135,6 +135,55 @@ test('a 준비 중 page shows its name and one line at its own address', async (
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('쿠폰');
   await expect(page.getByRole('main').getByText('이 화면은 준비 중입니다.')).toBeVisible();
   await expect(page).toHaveTitle('쿠폰 · 몰루 아카이브');
+});
+
+// The 준비 중 clip (spec 11.1, direction.md 5.1a). The run uploads none, so the addresses are made up
+// here: a 1×1 PNG stands in for the poster; no clip file is in the repository.
+const SOON = '/images/ui/coming-soon/';
+const PIXEL = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+  'base64',
+);
+
+async function soonIcons(page: Page, comingSoon: { video: string | null; poster: string | null }) {
+  await page.route('**/api/v1/icons', async (route) => {
+    const icons = await (await route.fetch()).json();
+    await route.fulfill({ json: { ...icons, comingSoon } });
+  });
+  await page.route(`**${SOON}*.png`, (route) =>
+    route.fulfill({ contentType: 'image/png', body: PIXEL }),
+  );
+  await page.route(`**${SOON}missing-*.mp4`, (route) => route.fulfill({ status: 404, body: '' }));
+}
+
+test('a 준비 중 page without the clip file is text only', async ({ page }) => {
+  await soonIcons(page, { video: `${SOON}missing-0123456789ab.mp4`, poster: null });
+  await page.goto('/coupons');
+
+  await expect(page.getByRole('main').getByText('이 화면은 준비 중입니다.')).toBeVisible();
+  await expect(page.locator('.soon-plate')).toHaveCount(0);
+});
+
+test('under reduced motion the 준비 중 page shows the still beside the line, 100px on its plate', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await soonIcons(page, {
+    video: `${SOON}missing-0123456789ab.mp4`,
+    poster: `${SOON}soon-poster-0123456789ab.png`,
+  });
+  await page.goto('/coupons');
+
+  const plate = page.locator('.soon-plate');
+  await expect(plate.locator('img')).toHaveAttribute('alt', '');
+  await expect(page.locator('video')).toHaveCount(0);
+  const still = await plate.locator('img').boundingBox();
+  const box = await plate.boundingBox();
+  const line = await page.getByRole('main').getByText('이 화면은 준비 중입니다.').boundingBox();
+  expect([still?.width, still?.height, box?.width, box?.height]).toEqual([100, 100, 114, 114]);
+  // Beside the line, clip first.
+  expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThan(line?.x ?? 0);
+  expect(line?.y ?? 0).toBeLessThan((box?.y ?? 0) + (box?.height ?? 0));
 });
 
 // The API is an allow-list: an address that is not on it is closed (401 for a visitor).
