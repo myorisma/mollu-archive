@@ -1494,6 +1494,17 @@ describe('EditorPage with the automatic draft', () => {
     expect(screen.queryByRole('button', { name: '선택하러 가기' })).toBeNull();
   });
 
+  it('opens and closes the section while locked, with only the table inert (as 택틱 정보)', async () => {
+    serveStore(DRAFTED);
+    await openEditor();
+    expect(
+      (document.querySelector('details.growth > summary') as HTMLElement).closest('[inert]'),
+    ).toBeNull();
+    fireEvent.click(document.querySelector('details.growth > summary') as HTMLElement);
+    await flush();
+    expect(document.querySelector<HTMLDetailsElement>('details.growth')?.open).toBe(false);
+  });
+
   it('lets 택틱 정보 open and close while locked, with only its fields inert', async () => {
     serveStore(DRAFTED);
     await openEditor();
@@ -1968,7 +1979,6 @@ describe('EditorPage: the growth table', () => {
     serveExample();
     await openEditor();
 
-    expect(screen.getByRole('heading', { name: '학생 상세 스펙' })).toBeTruthy();
     const table = screen.getByRole('group', { name: '학생 상세 스펙' });
     // 학생 | 퍼펙트 적용 | groups, 애용품 the last column of 장비 (direction.md 27).
     expect(
@@ -2224,33 +2234,41 @@ describe('EditorPage: the growth table', () => {
     expect(sentMember(sent)?.spec).toEqual({ level: 85, star: 3, skills: { ex: 2 } });
   });
 
-  it('folds and unfolds the table, keeps the fold per party, and opens it for "수정할 곳"', async () => {
+  // The section's fold, the 택틱 정보 one (direction.md 32.2, 32.8 Q19 가; 29.2).
+  const specFold = () =>
+    document.querySelector<HTMLDetailsElement>('.party-panel:not([hidden]) details.growth');
+  const specSummary = () => specFold()?.querySelector('summary') as HTMLElement;
+  // The toggle event comes a task after the click.
+  const flush = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+  it('folds and unfolds the table like 택틱 정보, keeps the fold per party, and opens it for "수정할 곳"', async () => {
     serveExample();
     await openEditor();
-    const fold = screen.getByRole('button', { name: '접기' });
-    expect(fold.getAttribute('aria-expanded')).toBe('true');
-    const body = document.getElementById(fold.getAttribute('aria-controls') ?? '');
-    expect(body?.contains(screen.getByRole('group', { name: '학생 상세 스펙' }))).toBe(true);
+    expect(specSummary().className).toBe('fold-summary');
+    expect(specSummary().textContent).toBe(
+      '학생 상세 스펙 성급, 레벨, 전용무기, 스킬, 장비, 애용품 · 퍼펙트 적용',
+    );
+    expect(specFold()?.open).toBe(true);
+    expect(specFold()?.contains(screen.getByRole('group', { name: '학생 상세 스펙' }))).toBe(true);
 
-    fireEvent.click(fold);
-    expect(fold.textContent).toBe('펼치기');
-    expect(fold.getAttribute('aria-expanded')).toBe('false');
-    expect(body?.hidden).toBe(true);
-    expect(screen.queryByRole('group', { name: '학생 상세 스펙' })).toBeNull();
-    // The title row stays.
-    expect(screen.getByRole('heading', { name: '학생 상세 스펙' })).toBeTruthy();
+    fireEvent.click(specSummary());
+    await flush();
+    expect(specFold()?.open).toBe(false);
 
-    fireEvent.click(screen.getByRole('button', { name: '펼치기' }));
-    expect(body?.hidden).toBe(false);
+    fireEvent.click(specSummary());
+    await flush();
+    expect(specFold()?.open).toBe(true);
 
     // A wrong value in a folded table: "수정할 곳" opens it and goes to the cell.
     enter(`${ME} 레벨 1~90`, '91');
-    fireEvent.click(screen.getByRole('button', { name: '접기' }));
+    fireEvent.click(specSummary());
+    await flush();
+    expect(specFold()?.open).toBe(false);
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: '수정할 곳 1곳' }));
       await settle();
     });
-    expect(body?.hidden).toBe(false);
+    expect(specFold()?.open).toBe(true);
     expect(document.activeElement).toBe(cell(`${ME} 레벨 1~90`));
   });
 
@@ -2261,24 +2279,21 @@ describe('EditorPage: the growth table', () => {
     serveExample({}, three);
     await openEditor();
     const tab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
-    // The open tab's party: the title no longer names it (S1).
-    const foldOf = (_tab: string) =>
-      within(
-        screen.getByRole('heading', { name: '학생 상세 스펙' }).parentElement as HTMLElement,
-      ).getByRole('button');
 
-    fireEvent.click(foldOf('가'));
+    fireEvent.click(specSummary());
+    await flush();
     tab('다');
-    fireEvent.click(foldOf('다'));
+    fireEvent.click(specSummary());
+    await flush();
     tab('가');
     fireEvent.click(screen.getByRole('button', { name: '1파티 삭제' }));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '파티 삭제' }));
 
     // 나 is now the first party and stays open; 다 moved up and stays folded.
     expect(screen.getAllByRole('tab').map((each) => each.textContent)).toEqual(['나', '다']);
-    expect(foldOf('나').textContent).toBe('접기');
+    expect(specFold()?.open).toBe(true);
     tab('다');
-    expect(foldOf('다').textContent).toBe('펼치기');
+    expect(specFold()?.open).toBe(false);
   });
 
   it('marks 시작 체력 required only for a party with a student (Q17)', async () => {

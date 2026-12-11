@@ -631,7 +631,6 @@ test('the locked controls look off, the content keeps its ink, and only the live
     page.locator('.skill-toggle'),
     page.locator('.party-remove'),
     page.locator('.party-name-edit').first(),
-    page.locator('.growth-fold').first(),
   ]) {
     expect(await style(control)).toMatchObject({ borderStyle: 'dashed', color: muted });
   }
@@ -655,6 +654,9 @@ test('the locked controls look off, the content keeps its ink, and only the live
     'not-allowed',
   );
   expect(await cursorAt(page.locator('.cover > summary'))).toBe('pointer');
+  const specSummary = page.locator('details.growth > summary').first();
+  await specSummary.scrollIntoViewIfNeeded();
+  expect(await cursorAt(specSummary)).toBe('pointer');
   expect(await cursorAt(page.getByRole('button', { name: '선택하러 가기' }))).toBe('pointer');
   // No hover on the locked content.
   await page.mouse.move(0, 0);
