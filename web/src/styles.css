@@ -4519,56 +4519,10 @@ input {
   margin: var(--space-4) 0 0;
 }
 
-/* The title and the fold button. The button keeps its place on the title row whether the table is
-   open or folded, so it does not jump away from the pointer. The row lines up on the first lines'
-   baseline, not the middle: a title that wraps makes the row taller below the button, and the
-   button, the tallest above the baseline, stays at the top. */
-.growth-title {
-  display: grid;
-  grid-template-columns: minmax(0, max-content) minmax(0, 1fr) auto;
-  align-items: first baseline;
-  gap: var(--space-1) var(--space-3);
-  margin: 0 0 var(--space-2);
-}
-
-.growth.is-folded .growth-title {
-  margin-bottom: 0;
-}
-
-/* "접기" / "펼치기": a small text button at the title row's right end, a round rect (4.1), its
-   hit area 44px tall. Wide enough for the longer word, so its left edge stays put too. */
-.growth-fold {
-  position: relative;
-  grid-column: 3;
-  grid-row: 1;
-  min-width: calc(3em + 2 * var(--space-3) + 2px);
-  min-height: 2rem;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--ink);
-  border-radius: var(--radius-s);
-  background: var(--paper);
-  color: var(--ink);
-  font: inherit;
-  font-size: var(--size-xs);
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.growth-fold::after {
-  content: "";
-  position: absolute;
-  inset: -6px 0;
-}
-
-.growth-fold:hover {
-  background: var(--fog);
-}
-
-.growth-title h3 {
-  margin: 0;
-  color: var(--ink);
-  font-size: var(--size-sm);
-  font-weight: 700;
+/* Folded open, the guides and the table under the summary, parted from it like 택틱 정보's fields. */
+.growth-body {
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border-top: 2px dotted var(--line);
 }
 
 /* The function guides, together above the table (direction.md 29.4): the 퍼펙트 lock line, then
@@ -6144,11 +6098,15 @@ details[open] > .fold-summary::after {
    edge, so the hover fill keeps to them. */
 .cover {
   margin: 0 0 var(--space-6);
+}
+
+/* 택틱 정보 and the 학생 상세 스펙 section (direction.md 32.8 Q19 가) share the fold box. */
+:is(.cover, .growth) {
   border: 1px solid var(--line);
   border-radius: var(--radius-m);
 }
 
-.cover > summary {
+:is(.cover, .growth) > summary {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -6161,7 +6119,7 @@ details[open] > .fold-summary::after {
   cursor: pointer;
 }
 
-.cover[open] > .fold-summary {
+:is(.cover, .growth)[open] > .fold-summary {
   border-end-start-radius: 0;
   border-end-end-radius: 0;
 }
@@ -7446,7 +7404,7 @@ li[data-dnd-dragging] > .drag-handle {
 
 /* The locked editor's controls (direction.md 5.8 "Locked editor", variant E): after the rules
    they override. */
-.editor-lock.is-locked :is(.tool-button, .growth-fold, .skill-toggle) {
+.editor-lock.is-locked :is(.tool-button, .skill-toggle) {
   border: 1px dashed var(--line-off);
   background: none;
   box-shadow: none;
@@ -7491,7 +7449,7 @@ li[data-dnd-dragging] > .drag-handle {
 /* Forced colors keep the dashed edges (border styles survive); the verbs and the chip's edge read
    as off in GrayText. */
 @media (forced-colors: active) {
-  .editor-lock.is-locked :is(.tool-button, .growth-fold, .skill-toggle) {
+  .editor-lock.is-locked :is(.tool-button, .skill-toggle) {
     border-color: GrayText;
     color: GrayText;
   }
@@ -7625,7 +7583,7 @@ li[data-dnd-dragging] > .drag-handle {
   gap: var(--space-2);
 }
 
-.cover > summary .summary-hint {
+:is(.cover, .growth) > summary .summary-hint {
   color: var(--ink-muted);
   font-size: var(--size-xs);
   font-weight: 500;
