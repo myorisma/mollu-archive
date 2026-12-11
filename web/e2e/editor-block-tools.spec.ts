@@ -266,7 +266,7 @@ test('a deleted card comes back with 되돌리기 in the status line', async ({ 
   await takeBack.focus();
   await page.keyboard.press('1');
   await expect(takeBack).toHaveCount(0);
-  await expect(page.getByRole('button', { name: '+ 카드', exact: true })).toBeFocused();
+  await expect(page.getByRole('button', { name: '카드 추가', exact: true })).toBeFocused();
 });
 
 // Safari, and Firefox on macOS, leave the focus on the page on a mouse click: the next mouse action
@@ -279,7 +279,7 @@ test('a mouse action after a delete leaves the focus and the scroll alone', asyn
   await open(page, context);
   await page.getByRole('button', { name: '카드 삭제', exact: true }).click();
   await expect(page.locator('.steps-undo')).toBeVisible();
-  const adder = page.getByRole('button', { name: '+ 카드', exact: true });
+  const adder = page.getByRole('button', { name: '카드 추가', exact: true });
   const scrolled = () =>
     page.evaluate(() => [window.scrollY, document.querySelector('.steps-scroll')?.scrollTop]);
   const press = async (target: Locator) => {
