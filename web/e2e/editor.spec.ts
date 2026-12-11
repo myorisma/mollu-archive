@@ -24,7 +24,7 @@ import {
   titleBox,
 } from './editor';
 import { bossBannerKey } from './global-setup';
-import { READ_BOSS, READ_STUDENTS } from './tactics';
+import { READ_BOSS, READ_STUDENTS, readPath } from './tactics';
 import { applyDarkTheme } from './theme-attribute';
 
 // The editor in the browser, against the built JAR (plan step 8, section 7, tests 12 to 17). Each
@@ -537,6 +537,37 @@ test('the longest party name stays on one line with its pencil and the delete', 
   }
   // The whole name, where it is cut.
   await expect(name).toHaveAttribute('title', longest);
+});
+
+// A party tab is one line (direction.md 4.4, docs PR 279): a long name is cut with "…" inside a
+// tab of at most 14rem, whole in its title, in the editor and on the read screen, and the page
+// does not overflow at 390.
+test('a long party name keeps its tab on one line in the editor and the read screen', async ({
+  page,
+  context,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const longest = '가나다라마바사아자차카타파하'.repeat(3).slice(0, 30);
+  const tactic = structuredClone(BUSY_TACTIC);
+  tactic.document.parties[0].name = longest;
+  const publicId = await createTactic(context, page, tactic);
+  await page.setViewportSize({ width: 390, height: 900 });
+  for (const path of [editPath(publicId), readPath(publicId)]) {
+    await page.goto(path);
+    const tab = page.getByRole('tab').first();
+    await expect(tab).toBeVisible();
+    for (const each of await page.getByRole('tab').all()) {
+      const box = await each.boundingBox();
+      // One line: a tab is 44px, and a second line makes it taller.
+      expect(box?.height, `${path}: one line`).toBeLessThanOrEqual(44.5);
+    }
+    await expect(tab).toHaveAccessibleName(longest);
+    await expect(tab.locator('[title]')).toHaveAttribute('title', longest);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      `${path}: no page overflow`,
+    ).toBe(true);
+  }
 });
 
 // The yes-or-no windows name their opener too, so a mouse close in WebKit gives it the focus back.
