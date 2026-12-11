@@ -7109,7 +7109,7 @@ li[data-dnd-dragging] > .drag-handle {
   cursor: not-allowed;
 }
 
-.party-empty.is-drop-target {
+.steps-examples.is-drop-target {
   border-radius: var(--radius-m);
   outline: 2px solid var(--ink);
   outline-offset: -2px;
@@ -7121,7 +7121,7 @@ li[data-dnd-dragging] > .drag-handle {
     forced-color-adjust: none;
   }
 
-  .party-empty.is-drop-target {
+  .steps-examples.is-drop-target {
     outline-color: Highlight;
   }
 }
@@ -7358,8 +7358,15 @@ li[data-dnd-dragging] > .drag-handle {
   padding: 14px 16px 0 calc(2.25rem + 6px);
 }
 
-.steps-scroll > .party-empty {
-  padding: 14px 16px;
+/* The examples of an empty party (T10, 32.8 Q22 가): the note, then the steps lined up with the
+   cards, faded so they do not read as content. */
+.steps-scroll > .steps-examples {
+  margin: 14px 16px 0 calc(2.25rem + 6px);
+}
+
+.steps-example {
+  margin-top: var(--space-2);
+  opacity: 0.5;
 }
 
 /* The adders at the list's end (T1 가, 32.8): a dotted empty slot, lined up with the cards. */
@@ -7485,6 +7492,10 @@ li[data-dnd-dragging] > .drag-handle {
 
   .steps-add-slot {
     margin: var(--space-3) 8px 16px calc(2.25rem + 2px);
+  }
+
+  .steps-scroll > .steps-examples {
+    margin: 12px 8px 0 calc(2.25rem + 2px);
   }
 
   .steps-closing {

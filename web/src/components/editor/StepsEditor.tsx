@@ -1,6 +1,6 @@
 import { DragDropProvider } from '@dnd-kit/react';
 import { memo, useEffect, useId, useMemo, useRef, useState } from 'react';
-import type { CardStep, DividerStep, Step } from '../../api';
+import type { CardStep, DividerStep, Party, Step } from '../../api';
 import { copyWithoutCopier } from '../../tactic/copy';
 import { cardCalled, droppedText, handleName } from '../../tactic/editor/dnd/announcements';
 import {
@@ -32,6 +32,7 @@ import type { TacticNames } from '../../tactic/names';
 import { objectOf } from '../../tactic/particles';
 import { UndoIcon } from '../GameIcons';
 import { BlockList } from '../tactic/BlockList';
+import { StepList } from '../tactic/StepList';
 import { type CardDrag, cardItem, TacticCard, TimingButton } from '../tactic/TacticCard';
 import { BLOCK_TOOLS_HINT, blockWords, FullMoveNotes, useBlockTools } from './BlockTools';
 import { CopyWarning } from './CopyWarning';
@@ -397,10 +398,19 @@ export function StepsEditor({
         {/* The fixed first divider (32.3): above the list, so it is never dragged or deleted. */}
         {thisParty && <StartHpDivider index={party} party={thisParty} />}
         {steps.length === 0 ? (
-          <p className={fresh ? 'party-empty is-drop-target' : 'party-empty'}>
-            카드가 없습니다. 아래에서 카드를 추가하거나, 왼쪽 팔레트의 블록을 여기로 끌어다
-            놓으세요.
-          </p>
+          // Examples while the party has no step (T10, 32.4): drawn faded, out of reach, and never
+          // in the document, so they go with the first card.
+          <div className={fresh ? 'steps-examples is-drop-target' : 'steps-examples'}>
+            <p className="party-empty">예시입니다. 첫 카드를 넣으면 사라집니다.</p>
+            <div className="steps-example" inert aria-hidden="true">
+              <StepList
+                steps={exampleSteps(thisParty)}
+                names={names}
+                pressed={null}
+                onPress={() => {}}
+              />
+            </div>
+          </div>
         ) : (
           <DragDropProvider plugins={plugins} {...handlers}>
             <ol
@@ -488,6 +498,34 @@ export function StepsEditor({
 }
 
 const NO_STEPS: Step[] = [];
+
+/**
+ * The example steps of an empty party (T10): a 딜컷 divider, a card of its first two members' EX on
+ * the boss (written-in words with no member), and a phase divider.
+ */
+function exampleSteps(party: Party | undefined): Step[] {
+  const exOf = (at: number): CardStep['blocks'][number] => {
+    const member = party?.members[at];
+    return member
+      ? {
+          type: 'ex',
+          id: `example-ex-${at}`,
+          studentId: member.studentId,
+          target: { kind: 'boss' },
+        }
+      : { type: 'custom', id: `example-ex-${at}`, label: 'EX 스킬' };
+  };
+  return [
+    { kind: 'divider', id: 'example-cut', label: '딜컷 2,000만' },
+    {
+      kind: 'card',
+      id: 'example-card',
+      timing: { type: 'cost', value: 6.5 },
+      blocks: party && party.members.length > 1 ? [exOf(0), exOf(1)] : [exOf(0)],
+    },
+    { kind: 'divider', id: 'example-phase', label: '2페이즈 전환' },
+  ];
+}
 
 /** Why a place takes no new block: its card is full, or the party has the most steps. */
 function fullText(place: NewBlockPlace): string {

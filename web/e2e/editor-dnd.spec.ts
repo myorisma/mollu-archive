@@ -364,7 +364,7 @@ test('a palette chip dropped in a party with no steps makes its first card', asy
   await signUp(page, MEMBER_SUBJECT, '작성자');
   const publicId = await createTactic(context, page, { document: SMALL_DOCUMENT });
   await openEditor(page, publicId);
-  const empty = page.locator('.steps-scroll > .party-empty');
+  const empty = page.locator('.steps-scroll > .steps-examples');
   await expect(empty).toBeVisible();
 
   await carry(
@@ -372,7 +372,7 @@ test('a palette chip dropped in a party with no steps makes its first card', asy
     palette(page).getByRole('button', { name: '학생9001' }).first(),
     await center(empty),
   );
-  await expect(page.locator('.party-empty.is-drop-target')).toHaveCount(1);
+  await expect(page.locator('.steps-examples.is-drop-target')).toHaveCount(1);
   await page.mouse.up();
 
   await expect(page.locator('.edit-steps > li')).toHaveCount(1);
