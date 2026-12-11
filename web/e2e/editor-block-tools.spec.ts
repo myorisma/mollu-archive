@@ -71,7 +71,7 @@ async function open(page: Page, context: Parameters<typeof createTactic>[0]) {
   await expect(item(page, 'a')).toBeVisible();
 }
 
-test('a block with a target is one 68px plate, and the card being edited keeps a pale one', async ({
+test('a block with a target is one 60px plate, and the card being edited keeps a pale one', async ({
   page,
   context,
 }) => {
@@ -87,15 +87,15 @@ test('a block with a target is one 68px plate, and the card being edited keeps a
     };
   });
   const { height, ...look } = plate;
-  expect(look).toEqual({ edge: '2px', round: '10px', padding: '10px 8px 10px 6px' });
-  expect(height).toBeCloseTo(68, 1);
+  expect(look).toEqual({ edge: '2px', round: '10px', padding: '6px 8px 6px 6px' });
+  expect(height).toBeCloseTo(60, 1);
   // No names under the faces.
   await expect(page.locator('.edit-steps .block .student-name')).toHaveCount(0);
 
   // Without a target, in the card being edited: the same plate in --line, round the face and "+".
   const pale = item(page, 'b');
   await expect(pale).toHaveClass(/\bis-pale\b/);
-  expect((await box(pale)).height).toBeCloseTo(68, 1);
+  expect((await box(pale)).height).toBeCloseTo(60, 1);
   const colours = await page.evaluate(() => {
     const probe = document.createElement('span');
     document.body.append(probe);
