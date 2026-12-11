@@ -1,4 +1,4 @@
-import type { ArmorType, Content, Difficulty, Terrain } from '../api';
+import type { ArmorType, Content, Difficulty, Terrain, Visibility } from '../api';
 import {
   ARMOR_TYPE_LABELS,
   BOSS_TYPE_LABELS,
@@ -6,13 +6,42 @@ import {
   DIFFICULTY_LABELS,
   TERRAIN_LABELS,
 } from '../labels';
+import { VISIBILITIES, visibilityName } from './visibility';
 
 // The public list's conditions (plan step 11, sections 4 and 5; direction.md 5.9) and the address
 // that holds them. The address uses the API's names and forms, so the list's query is the
 // address's own: a link hands on the same result.
 
 export type GradeMatch = 'atMost' | 'exact' | 'atLeast';
-export type ListSort = 'recent' | 'likes';
+
+/**
+ * What differs between the two screens with the filter (direction.md 41): the address, the sort
+ * codes and their default, and the one condition each has of its own (the list's "좋아요한 택틱", My
+ * tactics' 공개 범위).
+ */
+export type ListScreen = {
+  path: string;
+  sorts: Readonly<Record<string, string>>;
+  defaultSort: string;
+  liked: boolean;
+  visibility: boolean;
+};
+
+export const LIST_SCREEN: ListScreen = {
+  path: '/tactics',
+  sorts: { recent: '최신 공개순', likes: '좋아요순' },
+  defaultSort: 'recent',
+  liked: true,
+  visibility: false,
+};
+
+export const MINE_SCREEN: ListScreen = {
+  path: '/me/tactics',
+  sorts: { created: '최근 작성순', likes: '좋아요순' },
+  defaultSort: 'created',
+  liked: false,
+  visibility: true,
+};
 
 /** A student of `include` or `assist`, with the grade that the tactic must meet, or none. */
 export type StudentPick = { id: number; grade: number | null };
@@ -31,7 +60,10 @@ export type ListFilter = {
   maxParties: number | null;
   /** The tactics a member liked only (direction.md 5.9 "좋아요한 택틱 filter", spec 8 `liked=true`). */
   liked: boolean;
-  sort: ListSort;
+  /** My tactics' 공개 범위 (direction.md 41); null is every tactic. */
+  visibility: Visibility | null;
+  /** One of the screen's sort codes. */
+  sort: string;
 };
 
 export const EMPTY_FILTER: ListFilter = {
@@ -47,7 +79,8 @@ export const EMPTY_FILTER: ListFilter = {
   minParties: null,
   maxParties: null,
   liked: false,
-  sort: 'recent',
+  visibility: null,
+  sort: LIST_SCREEN.defaultSort,
 };
 
 /** The server's limits on the students of one list (plan 4). */
@@ -55,9 +88,6 @@ export const INCLUDE_LIMIT = 10;
 export const EXCLUDE_LIMIT = 20;
 /** Parties with a student: 1 to 20 (plan 4). */
 export const PARTY_COUNTS = Array.from({ length: 20 }, (_, at) => at + 1);
-
-/** One order for grades (plan 5): 1 to 5 the stars, 6 to 9 the unique weapon's 1 to 4. */
-export const GRADES = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
 
 /** "5성", "전무 2" (direction.md 5.9). */
 export function gradeLabel(grade: number): string {
@@ -68,11 +98,6 @@ export const GRADE_MATCH_LABELS: Record<GradeMatch, string> = {
   atMost: '이하',
   exact: '정확히',
   atLeast: '이상',
-};
-
-export const SORT_LABELS: Record<ListSort, string> = {
-  recent: '최신 공개순',
-  likes: '좋아요순',
 };
 
 /**
@@ -91,7 +116,6 @@ const KNOWN = new Set([
   'gradeMatch',
   'minParties',
   'maxParties',
-  'liked',
   'sort',
   'page',
 ]);
@@ -121,7 +145,7 @@ function partyCount(value: string | null): number | null {
  * is ([listQuery]), so the server says which address it cannot take (`invalidFilter`). The liked
  * filter is a [member]'s: anyone else's address keeps it, and nothing reads it.
  */
-export function parseFilter(search: string, member = false): ListFilter {
+export function parseFilter(search: string, member = false, screen = LIST_SCREEN): ListFilter {
   const query = new URLSearchParams(search);
   const include: StudentPick[] = [];
   for (const value of query.getAll('include')) {
@@ -156,8 +180,11 @@ export function parseFilter(search: string, member = false): ListFilter {
     gradeMatch: oneOf(GRADE_MATCH_LABELS, query.get('gradeMatch')) ?? 'atMost',
     minParties: partyCount(query.get('minParties')),
     maxParties: partyCount(query.get('maxParties')),
-    liked: member && query.get('liked') === 'true',
-    sort: oneOf(SORT_LABELS, query.get('sort')) ?? 'recent',
+    liked: screen.liked && member && query.get('liked') === 'true',
+    visibility: screen.visibility
+      ? (VISIBILITIES.find((each) => each.value === query.get('visibility'))?.value ?? null)
+      : null,
+    sort: oneOf(screen.sorts, query.get('sort')) ?? screen.defaultSort,
   };
 }
 
@@ -169,7 +196,7 @@ const pickValue = (pick: StudentPick) =>
  * a default (no grade rule but "이하", the newest first, the first page), so the plain list is
  * `/tactics`.
  */
-export function filterQuery(filter: ListFilter, page = 1): string {
+export function filterQuery(filter: ListFilter, page = 1, screen = LIST_SCREEN): string {
   const query = new URLSearchParams();
   const put = (name: string, value: string | number | null) => {
     if (value !== null) query.append(name, String(value));
@@ -186,7 +213,8 @@ export function filterQuery(filter: ListFilter, page = 1): string {
   put('minParties', filter.minParties);
   put('maxParties', filter.maxParties);
   if (filter.liked) put('liked', 'true');
-  if (filter.sort !== 'recent') put('sort', filter.sort);
+  put('visibility', filter.visibility);
+  if (filter.sort !== screen.defaultSort) put('sort', filter.sort);
   if (page !== 1) put('page', page);
   return query.toString();
 }
@@ -196,11 +224,19 @@ export function filterQuery(filter: ListFilter, page = 1): string {
  * page of the screen. Names the list does not know (a tracking value of a link) are not sent, and
  * `liked` goes only for a [member] (the server answers anyone else 401, spec 8).
  */
-export function listQuery(search: string, page: number, member = false): string {
+export function listQuery(
+  search: string,
+  page: number,
+  member = false,
+  screen = LIST_SCREEN,
+): string {
   const query = new URLSearchParams();
   for (const [name, value] of new URLSearchParams(search)) {
-    if (!KNOWN.has(name) || name === 'page') continue;
-    if (name === 'liked' && !member) continue;
+    const known =
+      KNOWN.has(name) ||
+      (name === 'liked' && screen.liked && member) ||
+      (name === 'visibility' && screen.visibility);
+    if (!known || name === 'page') continue;
     query.append(name, value);
   }
   if (page !== 1) query.set('page', String(page));
@@ -370,6 +406,9 @@ export function conditionChips(filter: ListFilter, names: ConditionNames): Condi
     add('armorType', BOSS_TYPE_LABELS[filter.armorType], { armorType: null });
   }
   if (filter.liked) add('liked', '좋아요한 택틱', { liked: false });
+  if (filter.visibility !== null) {
+    add('visibility', visibilityName(filter.visibility), { visibility: null });
+  }
   for (const pick of filter.include) {
     chips.push({
       key: `include-${pick.id}`,

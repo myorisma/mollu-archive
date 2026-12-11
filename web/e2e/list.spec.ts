@@ -722,3 +722,39 @@ test('the empty party 1 box sits in the middle of its plate', async ({ page, con
     }
   }
 });
+
+// My tactics with the list's filter (direction.md 41): 공개 범위 narrows, the sort is its own, the
+// count sits in the results head, and an empty answer with conditions says so with 조건 초기화.
+test('My tactics filters by 공개 범위 and sorts by likes, the conditions in the address', async ({
+  page,
+  context,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const [first] = await twoPublic(context, page);
+  await send(context, page, 'PATCH', `/api/v1/tactics/${first}/visibility`, {
+    visibility: 'link',
+  });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/me/tactics');
+  await expectTitles(page, [SECOND, FIRST]);
+  await expect(page.locator('main .list-count')).toHaveText('2개');
+  await expect(page.getByRole('button', { name: /좋아요한 택틱/ })).toHaveCount(0);
+
+  const range = page.getByRole('group', { name: '공개 범위' });
+  await range.getByRole('button', { name: '링크 공유' }).click();
+  await expect(page).toHaveURL(/\/me\/tactics\?visibility=link$/);
+  await expectTitles(page, [FIRST]);
+  await expect(page.locator('main .list-count')).toHaveText('1개');
+
+  await range.getByRole('button', { name: '링크 공유' }).click();
+  await expect(page).toHaveURL(/\/me\/tactics$/);
+  await page.locator('main label.segment', { hasText: '좋아요순' }).click();
+  await expect(page).toHaveURL(/\/me\/tactics\?sort=likes$/);
+  await expectTitles(page, [FIRST, SECOND]);
+
+  await page.goto('/me/tactics?visibility=private');
+  await expect(page.getByText('조건에 맞는 택틱이 없습니다.')).toBeVisible();
+  await page.locator('main .list-empty').getByRole('button', { name: /조건 초기화/ }).click();
+  await expect(page).toHaveURL(/\/me\/tactics$/);
+  await expectTitles(page, [SECOND, FIRST]);
+});

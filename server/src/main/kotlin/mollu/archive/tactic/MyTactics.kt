@@ -1,8 +1,11 @@
 package mollu.archive.tactic
 
 import io.swagger.v3.oas.annotations.Parameter
+import io.swagger.v3.oas.annotations.Parameters
+import io.swagger.v3.oas.annotations.enums.ParameterIn
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
+import jakarta.servlet.http.HttpServletRequest
 import mollu.archive.account.AccountError
 import mollu.archive.account.AccountException
 import mollu.archive.assets.AssetsProperties
@@ -14,7 +17,10 @@ import mollu.archive.jooq.tables.references.BOSSES
 import mollu.archive.jooq.tables.references.BOSS_LOBBY_BACKGROUNDS
 import mollu.archive.jooq.tables.references.TACTICS
 import mollu.archive.security.CurrentMember
+import mollu.archive.tactic.document.CodeValue
+import mollu.archive.tactic.document.codeValueOf
 import org.jooq.DSLContext
+import org.jooq.impl.DSL
 import org.slf4j.LoggerFactory
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication
 import org.springframework.http.MediaType
@@ -26,7 +32,6 @@ import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestMapping
-import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import java.math.BigDecimal
 import java.time.Instant
@@ -34,7 +39,7 @@ import io.swagger.v3.oas.annotations.media.Content as MediaContent
 
 /** `GET /me/tactics`: one page of the member's own tactics (plan step 8, section 3.2; spec 7). */
 data class MyTacticListResponse(
-    /** Newest created first (`createdAt`, then newest row). Empty past the last page. */
+    /** In the order [MyTacticSort] says. Empty past the last page. */
     val items: List<MyTacticItem>,
     /** The page asked for, from 1. */
     val page: Int,
@@ -142,6 +147,49 @@ data class MyTacticPreviewMember(
     val assist: Boolean,
 )
 
+/** The orders of My tactics (direction.md 41). */
+enum class MyTacticSort(
+    override val code: String,
+) : CodeValue {
+    /** Newest created first, then the newest row. */
+    CREATED("created"),
+
+    /** The like count, most first; the newer created first when equal. */
+    LIKES("likes"),
+}
+
+/**
+ * The query string of `GET /me/tactics`: the tactic list's filters and page, read by
+ * [TacticListQuery.parse] with its rules, plus [visibility] and the screen's own [sort]. `liked` is
+ * not taken (direction.md 41).
+ */
+data class MyTacticQuery(
+    val filters: TacticListQuery,
+    /** Null: every tactic. */
+    val visibility: Visibility?,
+    val sort: MyTacticSort,
+) {
+    companion object {
+        private val OWN = setOf("sort", "visibility", "liked")
+
+        /** @throws TacticException `invalidPage` for the page, `invalidFilter` for the rest. */
+        fun parse(parameters: Map<String, Array<String>>): MyTacticQuery {
+            fun <T : Any> own(
+                name: String,
+                fromCode: (String) -> T?,
+            ): T? {
+                val values = parameters[name] ?: return null
+                return values.singleOrNull()?.let(fromCode) ?: throw TacticException(TacticProblemCode.INVALID_FILTER)
+            }
+            return MyTacticQuery(
+                filters = TacticListQuery.parse(parameters - OWN),
+                visibility = own("visibility") { Visibility.fromCode(it) },
+                sort = own("sort") { codeValueOf<MyTacticSort>(it) } ?: MyTacticSort.CREATED,
+            )
+        }
+    }
+}
+
 /**
  * Reads the member's tactics with jOOQ. The count, the page (with its boss pictures and its likes
  * in the same query), the takedown flags and the page's students are four statements under one
@@ -153,16 +201,25 @@ data class MyTacticPreviewMember(
 class MyTacticService(
     private val dsl: DSLContext,
     private val assets: AssetsProperties,
+    private val list: TacticListService,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun page(
         memberId: Long,
-        page: Int,
+        query: MyTacticQuery,
     ): MyTacticListResponse {
-        require(page >= 1) { "page $page" }
-        val mine = TACTICS.AUTHOR_ID.eq(memberId)
+        val page = query.filters.page
+        list.requireKnown(query.filters)
+        val mine =
+            DSL.and(
+                listOfNotNull(
+                    TACTICS.AUTHOR_ID.eq(memberId),
+                    query.visibility?.let { TACTICS.VISIBILITY.eq(it.code) },
+                ) + TacticListService.filtersOf(query.filters),
+            )
+        val newest = listOf(TACTICS.CREATED_AT.desc(), TACTICS.ID.desc())
         val total = dsl.fetchCount(TACTICS, mine)
         val records =
             dsl
@@ -193,7 +250,12 @@ class MyTacticService(
                 .leftJoin(BOSS_LOBBY_BACKGROUNDS)
                 .on(TacticCards.lobbyBackground)
                 .where(mine)
-                .orderBy(TACTICS.CREATED_AT.desc(), TACTICS.ID.desc())
+                .orderBy(
+                    when (query.sort) {
+                        MyTacticSort.CREATED -> newest
+                        MyTacticSort.LIKES -> listOf(TacticCards.likeCount.desc()) + newest
+                    },
+                )
                 .limit(PAGE_SIZE)
                 // A Long: a large page number must not overflow into an earlier page.
                 .offset((page - 1).toLong() * PAGE_SIZE)
@@ -246,15 +308,42 @@ class MyTacticController(
     private val service: MyTacticService,
     private val current: CurrentMember,
 ) {
+    // The parameters are read raw (MyTacticQuery.parse): the tactic list's (TacticListController)
+    // but `liked`, described there, plus the page and these two.
     @GetMapping
+    @Parameters(
+        Parameter(
+            name = "visibility",
+            `in` = ParameterIn.QUERY,
+            description = "Only the tactics of this visibility.",
+            schema = Schema(type = "string", allowableValues = ["private", "link", "public"]),
+        ),
+        Parameter(
+            name = "sort",
+            `in` = ParameterIn.QUERY,
+            description =
+                "`created`: newest created first. `likes`: most liked first, the newer created first when equal.",
+            schema = Schema(type = "string", allowableValues = ["created", "likes"], defaultValue = "created"),
+        ),
+        Parameter(
+            name = "page",
+            `in` = ParameterIn.QUERY,
+            description = "From 1.",
+            schema = Schema(type = "integer", minimum = "1", defaultValue = "1"),
+        ),
+    )
     @ApiResponse(
         responseCode = "200",
-        description = "One page of ${MyTacticService.PAGE_SIZE} of the member's tactics.",
+        description =
+            "One page of ${MyTacticService.PAGE_SIZE} of the member's tactics that match every filter given, with " +
+                "the filters of `GET /tactics` (`liked` aside).",
         content = [MediaContent(schema = Schema(implementation = MyTacticListResponse::class))],
     )
     @ApiResponse(
         responseCode = "400",
-        description = "`code`: `invalidPage`. The page is not a whole number of at least 1.",
+        description =
+            "`code`: `invalidPage` (the page is not a whole number of at least 1) or `invalidFilter` " +
+                "(another parameter is not valid, or names a student or boss that does not exist).",
         content = [
             MediaContent(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
@@ -272,32 +361,11 @@ class MyTacticController(
             ),
         ],
     )
-    fun myTactics(
-        // Text, read here: Spring's own conversion would answer a non-number without our code.
-        @Parameter(description = "From 1.", schema = Schema(type = "integer", minimum = "1", defaultValue = "1"))
-        @RequestParam(required = false)
-        page: String?,
-    ): MyTacticListResponse {
+    fun myTactics(request: HttpServletRequest): MyTacticListResponse {
         val memberId = current.viewer()?.memberId ?: throw AccountException(AccountError.NOT_A_MEMBER)
-        return service.page(memberId, pageNumber(page))
+        return service.page(memberId, MyTacticQuery.parse(request.parameterMap))
     }
 
     @ExceptionHandler(TacticException::class)
     fun tacticProblem(error: TacticException): ResponseEntity<TacticProblem> = tacticProblemResponse(error)
 }
-
-/** Digits only: no sign, no space, no `1e2`. */
-private val PAGE = Regex("^[0-9]{1,10}$")
-
-/**
- * The `page` parameter of the member's lists (`GET /me/tactics`), read as
- * text: Spring's own conversion would answer a non-number without our code. 1 when it is not
- * given; anything but a whole number of at least 1 is `invalidPage`.
- */
-fun pageNumber(page: String?): Int =
-    if (page == null) {
-        1
-    } else {
-        page.takeIf { PAGE.matches(it) }?.toIntOrNull()?.takeIf { it >= 1 }
-            ?: throw TacticException(TacticProblemCode.INVALID_PAGE)
-    }

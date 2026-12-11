@@ -23,6 +23,7 @@ import {
   withParties,
 } from '../../tactic/listFilter';
 import type { TacticNames } from '../../tactic/names';
+import { VISIBILITIES } from '../../tactic/visibility';
 import { BossPicker } from '../BossPicker';
 import { Dropdown } from '../Dropdown';
 import { StarGroup } from '../editor/StarPicker';
@@ -85,14 +86,17 @@ export function FilterPanel({
   data,
   change,
   detail,
-  member = false,
+  liked = false,
+  visibility = false,
 }: {
   filter: ListFilter;
   data: FilterData;
   change: FilterChange;
   detail: DetailFold;
-  /** A member also has "좋아요한 택틱" (direction.md 5.9 "좋아요한 택틱 filter"). */
-  member?: boolean;
+  /** The list's "좋아요한 택틱", a member's (direction.md 5.9 "좋아요한 택틱 filter"). */
+  liked?: boolean;
+  /** My tactics' 공개 범위 (direction.md 41). */
+  visibility?: boolean;
 }) {
   const headId = useId();
   const detailId = useId();
@@ -103,7 +107,13 @@ export function FilterPanel({
         <h2 id={headId}>조건</h2>
         <ClearButton filter={filter} change={change} />
       </div>
-      <BossConditions filter={filter} data={data} change={change} member={member} />
+      <BossConditions
+        filter={filter}
+        data={data}
+        change={change}
+        liked={liked}
+        visibility={visibility}
+      />
       {/* The toggle at the start of the dotted line: a button, not <details>, so the page can
           open it (direction.md 5.9 "Detail fold"). */}
       <div className="filter-detail-bar">
@@ -241,12 +251,14 @@ function BossConditions({
   filter,
   data,
   change,
-  member,
+  liked,
+  visibility,
 }: {
   filter: ListFilter;
   data: FilterData;
   change: FilterChange;
-  member: boolean;
+  liked: boolean;
+  visibility: boolean;
 }) {
   const set = (part: Partial<ListFilter>) => change({ ...filter, ...part });
   return (
@@ -292,7 +304,15 @@ function BossConditions({
         }))}
         onChange={(armorType) => set({ armorType })}
       />
-      {member && (
+      {visibility && (
+        <Toggles
+          label="공개 범위"
+          value={filter.visibility}
+          options={VISIBILITIES.map((each) => ({ value: each.value, label: each.name }))}
+          onChange={(value) => set({ visibility: value })}
+        />
+      )}
+      {liked && (
         // One cell of the segmented look that turns on and off (aria-pressed, AI proposal). It
         // applies at once as the segmented choices do (39.1).
         <span className="segment-field">
@@ -527,13 +547,15 @@ export function FoldedPanel({
   data,
   change,
   detail,
-  member = false,
+  liked = false,
+  visibility = false,
 }: {
   filter: ListFilter;
   data: FilterData;
   change: FilterChange;
   detail: DetailFold;
-  member?: boolean;
+  liked?: boolean;
+  visibility?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const summaryRef = useRef<HTMLElement>(null);
@@ -550,7 +572,14 @@ export function FoldedPanel({
           조건 선택
           {count > 0 && <span className="filter-fold-count"> · {count}개 선택</span>}
         </summary>
-        <FilterPanel filter={filter} data={data} change={change} detail={detail} member={member} />
+        <FilterPanel
+          filter={filter}
+          data={data}
+          change={change}
+          detail={detail}
+          liked={liked}
+          visibility={visibility}
+        />
       </details>
       {!open && chips.length > 0 && (
         // biome-ignore lint/a11y/noRedundantRoles: WebKit drops the list role without it
