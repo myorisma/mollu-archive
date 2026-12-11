@@ -135,7 +135,7 @@ describe('the site frame', () => {
       within(foot)
         .getAllByRole('button')
         .map((button) => button.textContent),
-    ).toEqual(['다크 모드']);
+    ).toEqual(['다크 모드', '사이드 메뉴 접기']);
   });
 
   it('shows a failed logout in a band under the account row, in the foot', async () => {
