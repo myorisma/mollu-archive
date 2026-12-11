@@ -1128,6 +1128,31 @@ describe('the game button family as the primary (direction.md 5.2, 30)', () => {
   });
 });
 
+describe('the palette pieces (direction.md 38.2)', () => {
+  it('stand the grip in a 14px gutter left of the frame, 4px from it, vertically centred', () => {
+    const piece = onlyRule('.pal');
+    expect(
+      ['position', 'width', 'margin-inline-start', 'padding'].map((name) => piece.get(name)),
+    ).toEqual(['relative', 'calc(100% - 14px)', '14px', '0 4px']);
+    const grip = onlyRule('.pal > svg:first-child');
+    expect(
+      ['position', 'left', 'top', 'transform', 'margin-inline-end'].map((name) => grip.get(name)),
+    ).toEqual(['absolute', '-16px', '50%', 'translatey(-50%)', undefined]);
+  });
+
+  it('set an EX step tag row 34px in, on three tracks, its line from the parent grip to its own', () => {
+    const row = onlyRule('.pal-ex-tag');
+    expect(
+      ['width', 'margin-inline-start', 'grid-template-columns'].map((name) => row.get(name)),
+    ).toEqual(['calc(100% - 34px)', '34px', 'auto minmax(0, 1fr) auto']);
+    expect(onlyRule('.pal-ex-tag .student-name').get('grid-column')).toBe('2 / 4');
+    expect(onlyRule('.pal-ex-tag-name').get('grid-column')).toBe('2');
+    expect(onlyRule('.pal-ex-tag > .pal-end').get('grid-column')).toBe('3');
+    const line = onlyRule('.pal-ex-tag::before');
+    expect([line.get('left'), line.get('width')]).toEqual(['-31px', '14px']);
+  });
+});
+
 describe('the label tabs (direction.md 4.2 "Label tabs")', () => {
   it('draws an 18px tab in a 2px --line-strong edge, the face frame at its corner', () => {
     const tab = onlyRule('.label-tab');
