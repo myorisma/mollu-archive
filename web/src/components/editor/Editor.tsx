@@ -84,6 +84,7 @@ import { Palette } from './Palette';
 import { PartySetup, startHpFocus } from './PartySetup';
 import { revealStep } from './revealStep';
 import { SaveState } from './SaveState';
+import { ShortcutsMenu } from './ShortcutsMenu';
 import { cardWords, StepsEditor, stepFocus, timingFocus } from './StepsEditor';
 import { slotWords } from './StudentAddPanel';
 import { PaletteDrag, type PaletteDropTarget } from './stepsDrag';
@@ -1064,6 +1065,7 @@ export function Editor({
             onProblems={goToProblems}
           />
           <div className="editor-actions">
+            <ShortcutsMenu />
             {/* One joined plate behind two buttons (direction.md 5.8 "Edit bar buttons"). */}
             <div className="edit-pair">
               <button

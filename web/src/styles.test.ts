@@ -407,7 +407,7 @@ describe('the type', () => {
       '.palette-note: var(--size-2xs)',
       // The steps header's count and the digit keys' plates (direction.md 29.8).
       '.steps-count: var(--size-2xs)',
-      '.steps-status kbd, .pal-key: var(--size-2xs)',
+      '.keys-menu-list kbd, .pal-key: var(--size-2xs)',
       // The list's notes under its rows, the grade box in a pill and a phone's picked conditions
       // (direction.md 5.9).
       '.filter-note: var(--size-2xs)',

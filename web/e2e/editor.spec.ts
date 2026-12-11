@@ -805,6 +805,51 @@ test('the edit bar joins 공유 설정 and 미리보기, and 저장 waits for an
   }
 });
 
+// direction.md 32.8 "단축키" (Q5, Q24 가): a button in the head before 공유 설정 opens the keys of
+// 32.4 under it; Esc (the focus back on it), a press outside and a press on it close it. A touch
+// screen, where the keys do not apply, does not show it (AI proposal).
+test('the 단축키 button lists the keys under it, and a touch screen leaves it out', async ({
+  page,
+  context,
+  browserName,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page, { title: '단축키를 볼 택틱' });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openEditor(page, publicId);
+
+  const button = page.getByRole('button', { name: '단축키' });
+  const list = page.locator('.keys-menu-list');
+  await expect(page.locator('.editor-actions').getByRole('button')).toHaveText([
+    '단축키',
+    '공유 설정',
+    /^미리보기/,
+    '저장',
+  ]);
+  await expect(list).toBeHidden();
+  await button.click();
+  await expect(button).toHaveAttribute('aria-expanded', 'true');
+  await expect(list.locator('dt')).toHaveText(['1–6', 'Esc', 'Ctrl+Z', 'Ctrl+Shift+Z']);
+  // The list floats over the page under the button, inside the window.
+  const under = await boxOf(list);
+  expect(under.y).toBeGreaterThan((await boxOf(button)).y + 40);
+  expect(under.x + under.width).toBeLessThanOrEqual(1280);
+  await page.keyboard.press('Escape');
+  await expect(list).toBeHidden();
+  await expect(button).toBeFocused();
+  await button.click();
+  await titleBox(page).click();
+  await expect(list).toBeHidden();
+  await button.click();
+  await button.click();
+  await expect(list).toBeHidden();
+
+  test.skip(browserName !== 'chromium', 'touch is emulated through the Chromium protocol');
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+  await expect(button).toBeHidden();
+});
+
 /**
  * Starts [leave] and gives the browser's own question that it raises, still open. The leave is
  * not waited for: it does not finish while the question is open.
