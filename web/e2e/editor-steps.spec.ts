@@ -303,11 +303,14 @@ test("centres a divider's label between equal 6px sides, clear of its corner too
         const row = await rect(divider);
         const label = await rect(toggle);
         const corner = await rect(divider.locator('.card-move'));
-        // The label's centre on the row's, the row 6px in on both sides.
-        expect(
-          Math.abs(label.x + label.width / 2 - (row.x + row.width / 2)),
-          where,
-        ).toBeLessThanOrEqual(1);
+        // A short label's centre on the row's, the row 6px in on both sides. A long one that does
+        // not fit centred gives way to the corner (the next test).
+        if (at === 0) {
+          expect(
+            Math.abs(label.x + label.width / 2 - (row.x + row.width / 2)),
+            where,
+          ).toBeLessThanOrEqual(1);
+        }
         const sides = await divider
           .locator('.step-divider')
           .evaluate((node) => [
@@ -320,4 +323,39 @@ test("centres a divider's label between equal 6px sides, clear of its corner too
       }
     }
   }
+});
+
+// Main's pick (2026-12-12, AI): a long label never becomes a column of one word per line. The
+// dotted rules give way to a small minimum and the label takes the room between the grip column
+// and the corner tools, wrapping on spaces; ↑ ↓ stay where they are.
+test("gives a long open divider's label the room up to its corner tools at 390", async ({
+  page,
+  context,
+}) => {
+  const long = '보스가 두 번째 형태로 바뀐 뒤 모든 학생이 EX를 다시 모으는 아주 긴 구간';
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page, {
+    document: {
+      schemaVersion: 2,
+      parties: [
+        { ...SMALL_DOCUMENT.parties[0], steps: [{ kind: 'divider', id: 's1', label: long }] },
+      ],
+    },
+  });
+  await page.setViewportSize({ width: 390, height: 800 });
+  await openEditor(page, publicId);
+  const divider = box(page).locator('.edit-steps > li.step-divider-edit');
+  const toggle = divider.locator('.divider-toggle');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  const [row, label, corner] = await Promise.all(
+    [divider, toggle, divider.locator('.card-move')].map(async (each) => {
+      const found = await each.boundingBox();
+      if (!found) throw new Error('no box');
+      return found;
+    }),
+  );
+  // The room: from the row's start (the grip sits outside it) to the corner's paper ground.
+  expect(label.width).toBeGreaterThanOrEqual(0.6 * (corner.x - row.x));
+  expect(label.x + label.width).toBeLessThanOrEqual(corner.x);
 });
