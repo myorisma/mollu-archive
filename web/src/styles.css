@@ -894,8 +894,9 @@ input {
 }
 
 /*
- * A 44px tab of lg Bold. The chosen one is a sky start band (direction.md 4.4, 5.7) that fills the
- * tab's whole height, also when the name takes two lines. It has no line under it: the band shows
+ * A 44px tab of lg Bold, one line: at most 14rem, a longer name cut with "…" (direction.md 4.4; a
+ * plain length, as a percentage kept a capped tab from wrapping to the next row at 390). The chosen
+ * one is a sky start band (direction.md 4.4, 5.7) that fills the tab's whole height. It has no line under it: the band shows
  * the choice. Forced colors drop the band, so there the chosen tab has a 2px line instead, a
  * border the system paints, in place of the 2px padding every tab has there, so the names stay on
  * one line.
@@ -907,7 +908,7 @@ input {
   align-items: center;
   box-sizing: border-box;
   min-height: 2.75rem;
-  max-width: 100%;
+  max-width: 14rem;
   /* 8px more at the right, where the face is cut (direction.md 4.4). */
   padding: 0 1.375rem 0 0.875rem;
   border: none;
@@ -918,8 +919,14 @@ input {
   line-height: 1.2;
   letter-spacing: var(--tracking-short);
   text-align: start;
-  overflow-wrap: anywhere;
   cursor: pointer;
+}
+
+.party-tab-name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .party-tab[aria-selected="true"] {
@@ -3077,6 +3084,34 @@ input {
   margin: 0 0 var(--space-5);
 }
 
+/* The 준비 중 clip beside the line (direction.md 5.1a, spec 11.1): a fixed 100px on a white plate
+   in both themes, never scaled with the window; the row keeps the paragraph's 1em. */
+.soon-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-block: 1em;
+}
+
+.soon-row p {
+  margin: 0;
+}
+
+.soon-plate {
+  flex: none;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: #fff;
+}
+
+.soon-plate > * {
+  display: block;
+  width: 100px;
+  height: 100px;
+  object-fit: contain;
+}
+
 .page h2 {
   margin: var(--space-6) 0 var(--space-4);
 }
@@ -4519,56 +4554,10 @@ input {
   margin: var(--space-4) 0 0;
 }
 
-/* The title and the fold button. The button keeps its place on the title row whether the table is
-   open or folded, so it does not jump away from the pointer. The row lines up on the first lines'
-   baseline, not the middle: a title that wraps makes the row taller below the button, and the
-   button, the tallest above the baseline, stays at the top. */
-.growth-title {
-  display: grid;
-  grid-template-columns: minmax(0, max-content) minmax(0, 1fr) auto;
-  align-items: first baseline;
-  gap: var(--space-1) var(--space-3);
-  margin: 0 0 var(--space-2);
-}
-
-.growth.is-folded .growth-title {
-  margin-bottom: 0;
-}
-
-/* "접기" / "펼치기": a small text button at the title row's right end, a round rect (4.1), its
-   hit area 44px tall. Wide enough for the longer word, so its left edge stays put too. */
-.growth-fold {
-  position: relative;
-  grid-column: 3;
-  grid-row: 1;
-  min-width: calc(3em + 2 * var(--space-3) + 2px);
-  min-height: 2rem;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--ink);
-  border-radius: var(--radius-s);
-  background: var(--paper);
-  color: var(--ink);
-  font: inherit;
-  font-size: var(--size-xs);
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.growth-fold::after {
-  content: "";
-  position: absolute;
-  inset: -6px 0;
-}
-
-.growth-fold:hover {
-  background: var(--fog);
-}
-
-.growth-title h3 {
-  margin: 0;
-  color: var(--ink);
-  font-size: var(--size-sm);
-  font-weight: 700;
+/* Folded open, the guides and the table under the summary, parted from it like 택틱 정보's fields. */
+.growth-body {
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border-top: 2px dotted var(--line);
 }
 
 /* The function guides, together above the table (direction.md 29.4): the 퍼펙트 lock line, then
@@ -4844,6 +4833,11 @@ input {
 @media (width < 48rem) {
   .growth-scroll {
     --growth-who: 8.5rem;
+  }
+
+  /* A narrower inset on a phone, so the star chip still stands clear of the sticky columns. */
+  .growth-body {
+    padding-inline: var(--space-2);
   }
 }
 
@@ -6144,11 +6138,15 @@ details[open] > .fold-summary::after {
    edge, so the hover fill keeps to them. */
 .cover {
   margin: 0 0 var(--space-6);
+}
+
+/* 택틱 정보 and the 학생 상세 스펙 section (direction.md 32.8 Q19 가) share the fold box. */
+:is(.cover, .growth) {
   border: 1px solid var(--line);
   border-radius: var(--radius-m);
 }
 
-.cover > summary {
+:is(.cover, .growth) > summary {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -6161,7 +6159,7 @@ details[open] > .fold-summary::after {
   cursor: pointer;
 }
 
-.cover[open] > .fold-summary {
+:is(.cover, .growth)[open] > .fold-summary {
   border-end-start-radius: 0;
   border-end-end-radius: 0;
 }
@@ -6456,11 +6454,36 @@ details[open] > .fold-summary::after {
   border-bottom: 2px dotted var(--line);
 }
 
-.party-setup-row {
+/* The name row above the 편성 (direction.md 32.8): the name large, the pencil, the delete at the end.
+   One line always (names never wrap): a long name is cut with an ellipsis, whole in its title. */
+.party-name-row {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-3) var(--space-5);
+  align-items: center;
+  gap: var(--space-3);
+  /* The whole name must not widen the party area (a grid item at its min-content): the row takes
+     the width it is given and the name is cut inside it. */
+  contain: inline-size;
+}
+
+.party-name-row > * {
+  flex-shrink: 0;
+}
+
+.party-name-text {
+  flex: 1 1 auto;
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--size-lg);
+  font-weight: 700;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* A quiet pencil: no frame until hover, but the 44px target and the locked look of .tool-button. */
+.party-name-edit {
+  border-color: transparent;
+  background: none;
 }
 
 /*
@@ -7502,7 +7525,7 @@ li[data-dnd-dragging] > .drag-handle {
 
 /* The locked editor's controls (direction.md 5.8 "Locked editor", variant E): after the rules
    they override. */
-.editor-lock.is-locked :is(.tool-button, .growth-fold, .skill-toggle) {
+.editor-lock.is-locked :is(.tool-button, .skill-toggle) {
   border: 1px dashed var(--line-off);
   background: none;
   box-shadow: none;
@@ -7547,7 +7570,7 @@ li[data-dnd-dragging] > .drag-handle {
 /* Forced colors keep the dashed edges (border styles survive); the verbs and the chip's edge read
    as off in GrayText. */
 @media (forced-colors: active) {
-  .editor-lock.is-locked :is(.tool-button, .growth-fold, .skill-toggle) {
+  .editor-lock.is-locked :is(.tool-button, .skill-toggle) {
     border-color: GrayText;
     color: GrayText;
   }
@@ -7681,14 +7704,22 @@ li[data-dnd-dragging] > .drag-handle {
   gap: var(--space-2);
 }
 
-.cover > summary .summary-hint {
+:is(.cover, .growth) > summary .summary-hint {
   color: var(--ink-muted);
   font-size: var(--size-xs);
   font-weight: 500;
 }
 
-.party-name-input {
-  width: 12rem;
+/* The field while editing takes the name's room, up to the delete (docs 32.8). */
+.party-name-row > .party-name {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.field .party-name-input {
+  max-width: none;
+  font-size: var(--size-lg);
+  font-weight: 700;
 }
 
 .party-remove {
