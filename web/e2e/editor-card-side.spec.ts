@@ -174,14 +174,19 @@ test('lines the one-line memo up with the 시점 row on a stacked card (T4, Q23)
   context,
 }) => {
   await openChosen(page, context, 1280);
-  const segments = await box(page, '#card-s2 .segments');
-  const legend = await box(page, '#card-s2 .timing-editor legend');
-  const label = await box(page, '#card-s2 .memo-edit label');
-  const field = await box(page, '#card-s2 .memo-edit textarea');
-  expect(field.height).toBeCloseTo(36, 0);
-  expect(field.x).toBeCloseTo(segments.x, 0);
-  expect(label.x).toBeCloseTo(legend.x, 0);
-  // The label beside its field, on one row.
-  expect(label.y).toBeGreaterThanOrEqual(field.y);
-  expect(label.y + label.height).toBeLessThanOrEqual(field.y + field.height);
+  // 390 too: there the 시점 buttons wrap onto more rows (PR 156 review minor 3).
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await page.locator('#card-s2 .memo-edit').scrollIntoViewIfNeeded();
+    const segments = await box(page, '#card-s2 .segments');
+    const legend = await box(page, '#card-s2 .timing-editor legend');
+    const label = await box(page, '#card-s2 .memo-edit label');
+    const field = await box(page, '#card-s2 .memo-edit textarea');
+    expect(field.height, `${width}px`).toBeCloseTo(36, 0);
+    expect(field.x, `${width}px`).toBeCloseTo(segments.x, 0);
+    expect(label.x, `${width}px`).toBeCloseTo(legend.x, 0);
+    // The label beside its field, on one row.
+    expect(label.y, `${width}px`).toBeGreaterThanOrEqual(field.y);
+    expect(label.y + label.height, `${width}px`).toBeLessThanOrEqual(field.y + field.height);
+  }
 });
