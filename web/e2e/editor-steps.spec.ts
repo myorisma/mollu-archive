@@ -159,7 +159,8 @@ test('heads the steps with 시작 체력, locked, its lock in the drag handles c
     // One left column: the lock where the handles are.
     const lock = await hp.locator('.fixed-divider-lock').boundingBox();
     const handle = await first.locator('.drag-handle').boundingBox();
-    expect(lock?.x).toBeCloseTo(handle?.x ?? -1, 0);
+    // A card's handle sits inside its 1px border; a divider's does not.
+    expect(Math.abs((lock?.x ?? 0) - (handle?.x ?? -9))).toBeLessThanOrEqual(1);
     expect(lock?.width).toBeCloseTo(handle?.width ?? -1, 0);
   }
 
@@ -223,7 +224,8 @@ test('closes the steps with the score and the clear time, locked and centred (38
     expect(own?.y ?? 0).toBeGreaterThan((slot?.y ?? 0) + (slot?.height ?? 0) - 1);
     const lock = await closing.locator('.fixed-divider-lock').boundingBox();
     const handle = await box(page).locator('.drag-handle').first().boundingBox();
-    expect(lock?.x).toBeCloseTo(handle?.x ?? -1, 0);
+    // A card's handle sits inside its 1px border; a divider's does not.
+    expect(Math.abs((lock?.x ?? 0) - (handle?.x ?? -9))).toBeLessThanOrEqual(1);
     await expect(closing.getByRole('button')).toHaveCount(0);
     // Centred between the rules.
     const label = await closing.locator('.step-divider-label').boundingBox();
