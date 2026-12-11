@@ -25,7 +25,6 @@ import {
 import { useArrivalFocus } from '../useArrivalFocus';
 import { LogoutButton } from './LogoutButton';
 import { SiteFrame } from './SiteFrame';
-import { GUEST_HINT } from './SiteFrameParts';
 
 // The site frame, 3안 (direction.md 31).
 
@@ -93,7 +92,7 @@ describe('the site frame', () => {
     expect(within(side).getByRole('link', { name: '몰루 아카이브' })).toBeTruthy();
   });
 
-  it("gives a guest the regrouped menu and the foot's hint and 로그인, no 나의 집무실", async () => {
+  it("gives a guest the regrouped menu and the foot's 로그인, no hint and no 나의 집무실", async () => {
     fakeServer({ 'GET /api/v1/me': notLoggedIn });
     const side = renderAt('/terms');
     const foot = side.querySelector('.frame-foot') as HTMLElement;
@@ -104,7 +103,8 @@ describe('the site frame', () => {
       RAIDS,
       STORY,
     ]);
-    expect(within(foot).getByText(GUEST_HINT)).toBeTruthy();
+    // The guest hint over 로그인 is gone (user decision 2026-12-12).
+    expect(within(foot).queryByText(/로그인하면/)).toBeNull();
     expect(within(side).queryByText('나의 집무실')).toBeNull();
     expect(within(foot).getByRole('button', { name: '다크 모드' })).toBeTruthy();
   });
@@ -122,7 +122,7 @@ describe('the site frame', () => {
     ]);
     expect(within(foot).getByText('테스트선생 선생님')).toBeTruthy();
     expect(within(foot).queryByRole('button', { name: '로그인' })).toBeNull();
-    expect(within(foot).queryByText(GUEST_HINT)).toBeNull();
+    expect(within(foot).queryByText(/로그인하면/)).toBeNull();
     expect(side.querySelector('[aria-current="page"]')?.textContent).toBe('내 택틱');
   });
 
@@ -481,7 +481,7 @@ describe('the rail (direction.md 31.2)', () => {
     const foot = side.querySelector('.frame-foot') as HTMLElement;
     const door = await within(foot).findByRole('button', { name: '로그인' });
     expect(door.getAttribute('aria-haspopup')).toBe('dialog');
-    expect(within(foot).queryByText(GUEST_HINT)).toBeNull();
+    expect(within(foot).queryByText(/로그인하면/)).toBeNull();
   });
 });
 
@@ -523,6 +523,7 @@ describe('the top bar and the drawer (direction.md 31.3)', () => {
     expect(document.activeElement).toBe(close);
     expect(within(dialog).getByRole('navigation', { name: '사이트' })).toBeTruthy();
     expect(await within(dialog).findByRole('button', { name: '로그인' })).toBeTruthy();
+    expect(within(dialog).queryByText(/로그인하면/)).toBeNull();
     expect(within(dialog).getByRole('button', { name: '다크 모드' })).toBeTruthy();
   });
 
