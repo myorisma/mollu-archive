@@ -503,6 +503,22 @@ describe('되돌리기 after a step is deleted', () => {
     expect(box().querySelector('.step-divider-edit')).not.toBeNull();
   });
 
+  it("puts the focus on the next step's band after a closed card's trash, else the one before", async () => {
+    editServer({}, editResponse());
+    await openEditor();
+    const divider = () => within(box()).getByRole('button', { name: '2페이즈, 구분선' });
+    // The band, not the next trash: a second Enter must not delete a second step.
+    await act(async () => {
+      fireEvent.click(within(box()).getByRole('button', { name: '03:30.000 카드 삭제' }));
+    });
+    await waitFor(() => expect(document.activeElement).toBe(divider()));
+    // The last step: the one before it.
+    await act(async () => {
+      fireEvent.click(within(box()).getByRole('button', { name: '시점 없는 카드 삭제' }));
+    });
+    await waitFor(() => expect(document.activeElement).toBe(divider()));
+  });
+
   it('goes with the next status line or edit', async () => {
     editServer({}, editResponse());
     await openEditor();
