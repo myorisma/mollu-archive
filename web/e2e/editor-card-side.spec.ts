@@ -190,3 +190,37 @@ test('lines the one-line memo up with the 시점 row on a stacked card (T4, Q23)
     expect(label.y + label.height, `${width}px`).toBeLessThanOrEqual(field.y + field.height);
   }
 });
+
+// Docs PR 285 (32.8): one line at rest, as tall as its text while focused up to 4 lines (102px),
+// then a scroll; back to its first line on blur. The label keeps the first line's place.
+test('grows the stacked memo while focused, up to 4 lines, and shows its first line on blur', async ({
+  page,
+  context,
+}) => {
+  await openChosen(page, context, 1280);
+  const field = page.locator('#card-s2 .memo-edit textarea');
+  const label = page.locator('#card-s2 .memo-edit label');
+  const timing = page.locator('#card-s2 .timing-editor');
+  const height = async () => (await box(page, '#card-s2 .memo-edit textarea')).height;
+  await field.scrollIntoViewIfNeeded();
+  const labelAt = (await box(page, '#card-s2 .memo-edit label')).y;
+  const timingAt = (await box(page, '#card-s2 .timing-editor')).y;
+  expect(await height()).toBeCloseTo(36, 0);
+
+  await field.click();
+  await field.fill('하나\n둘');
+  // Two lines: 2 × 22 + 12 + 2.
+  await expect.poll(height).toBeCloseTo(58, 0);
+  await field.fill('하나\n둘\n셋\n넷\n다섯\n여섯');
+  await expect.poll(height).toBeCloseTo(102, 0);
+  expect(await field.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true);
+  await field.press('Control+End');
+  await expect.poll(() => field.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
+  // Only the field grows: 시점 and the label stay where they were.
+  expect((await label.boundingBox())?.y).toBeCloseTo(labelAt, 0);
+  expect((await timing.boundingBox())?.y).toBeCloseTo(timingAt, 0);
+
+  await field.evaluate((node) => (node as HTMLTextAreaElement).blur());
+  await expect.poll(height).toBeCloseTo(36, 0);
+  expect(await field.evaluate((node) => node.scrollTop)).toBe(0);
+});

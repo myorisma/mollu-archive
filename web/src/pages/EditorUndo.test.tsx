@@ -670,3 +670,71 @@ describe('a field with typed text, after 실행 취소', () => {
     expect(video().value).toBe('');
   });
 });
+
+// The stacked memo grows while focused (direction.md 32.8, docs PR 285). CSS does the growing
+// where field-sizing exists; the script resets the scroll on blur everywhere, and sizes the field
+// where field-sizing is missing.
+describe('the memo field, focused and left', () => {
+  const memo = () => screen.getByRole('textbox', { name: '메모' }) as HTMLTextAreaElement;
+  /** Sizes jsdom does not lay out: a 4-line memo, its 1px border, and the scroll. */
+  const laidOut = (field: HTMLTextAreaElement) => {
+    Object.defineProperty(field, 'scrollHeight', { configurable: true, value: 100 });
+    Object.defineProperty(field, 'offsetHeight', { configurable: true, value: 36 });
+    Object.defineProperty(field, 'clientHeight', { configurable: true, value: 34 });
+    Object.defineProperty(field, 'scrollTop', { configurable: true, writable: true, value: 40 });
+  };
+  /** The stacked card's :focus rule, which jsdom does not read from the style sheet. */
+  const capped = (field: HTMLTextAreaElement) => {
+    const real = window.getComputedStyle;
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+      const style = real(element, pseudo);
+      if (element === field) Object.defineProperty(style, 'maxHeight', { value: '102px' });
+      return style;
+    });
+  };
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('shows the first line again on blur, field-sizing or not', async () => {
+    vi.stubGlobal('CSS', { supports: () => true });
+    editServer({}, editResponse());
+    await openEditor();
+    chooseFirstCard();
+    laidOut(memo());
+    fireEvent.focus(memo());
+    // CSS grows it: no height set by the script.
+    expect(memo().style.height).toBe('');
+    fireEvent.blur(memo());
+    expect(memo().scrollTop).toBe(0);
+  });
+
+  it('sizes the field to its text without field-sizing, on focus and input, and clears it on blur', async () => {
+    vi.stubGlobal('CSS', { supports: () => false });
+    editServer({}, editResponse());
+    await openEditor();
+    chooseFirstCard();
+    laidOut(memo());
+    capped(memo());
+    fireEvent.focus(memo());
+    // The text's height and the border: CSS caps it at 4 lines.
+    expect(memo().style.height).toBe('102px');
+    Object.defineProperty(memo(), 'scrollHeight', { configurable: true, value: 56 });
+    fireEvent.input(memo());
+    expect(memo().style.height).toBe('58px');
+    fireEvent.blur(memo());
+    expect(memo().style.height).toBe('');
+    expect(memo().scrollTop).toBe(0);
+  });
+
+  it('leaves the side layout alone without field-sizing: no cap there, no script height', async () => {
+    vi.stubGlobal('CSS', { supports: () => false });
+    editServer({}, editResponse());
+    await openEditor();
+    chooseFirstCard();
+    laidOut(memo());
+    fireEvent.focus(memo());
+    expect(memo().style.height).toBe('');
+  });
+});

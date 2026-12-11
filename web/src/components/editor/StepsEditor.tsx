@@ -57,6 +57,18 @@ export const timingFocus = (id: string) => `timing-${id}`;
 const handleFocus = (id: string) => `drag-${id}`;
 const ADD_CARD = 'add-card';
 
+/**
+ * The stacked memo's height while focused, where the browser lacks field-sizing (32.8): its text
+ * and its border. The :focus rule's max-height caps it at 4 lines; where that rule does not apply
+ * (the side layout) nothing is set.
+ */
+function growMemo(field: HTMLTextAreaElement) {
+  if (typeof CSS !== 'undefined' && CSS.supports?.('field-sizing', 'content')) return;
+  if (!getComputedStyle(field).maxHeight.endsWith('px')) return;
+  field.style.height = 'auto';
+  field.style.height = `${field.scrollHeight + field.offsetHeight - field.clientHeight}px`;
+}
+
 /** A card's words: "03:30.000 카드", "시점 없는 카드". */
 export function cardWords(step: CardStep): string {
   const shown = timingText(step.timing);
@@ -923,6 +935,13 @@ function ChosenCard({
             rows={1}
             value={step.memo ?? ''}
             onChange={(event) => edit((now) => setMemo(now, party, step.id, event.target.value))}
+            onFocus={(event) => growMemo(event.currentTarget)}
+            onInput={(event) => growMemo(event.currentTarget)}
+            onBlur={(event) => {
+              // Back to one line, showing the first: CSS cannot reset the scroll (32.8).
+              event.currentTarget.style.height = '';
+              event.currentTarget.scrollTop = 0;
+            }}
           />
         </div>
         {copyWarning && <CopyWarning />}

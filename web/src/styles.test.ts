@@ -1199,6 +1199,18 @@ describe('the editor card memo on a stacked card (direction.md 32.8 T4, Q23; 32.
       `0 0 0 calc(${legend.get('width')} + ${row.get('column-gap')})`,
     );
   });
+
+  it('grows to 4 lines while focused, its label kept on the first line (docs PR 285)', () => {
+    expect(onlyRule('.memo-edit textarea', stacked).get('overflow-y')).toBe('hidden');
+    const focused = onlyRule('.memo-edit textarea:focus', stacked);
+    expect(
+      ['height', 'min-height', 'max-height', 'field-sizing', 'overflow-y'].map((name) =>
+        focused.get(name),
+      ),
+    ).toEqual(['auto', '2.25rem', 'calc(4 * 1.375rem + 12px + 2px)', 'content', 'auto']);
+    expect(onlyRule('.memo-edit', stacked).get('align-items')).toBe('start');
+    expect(onlyRule('.memo-edit > label', stacked).get('height')).toBe('2.25rem');
+  });
 });
 
 describe('the editor card band beside the corner tools (T2, T6)', () => {
