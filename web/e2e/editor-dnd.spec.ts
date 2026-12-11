@@ -428,7 +428,7 @@ test('the open divider moves with 구분선 위로 and 구분선 아래로', asy
 
   // A new divider right after the open one, then swapped with it.
   await page.locator('.divider-toggle', { hasText: '2페이즈' }).click();
-  await page.getByRole('button', { name: '+ 구분선', exact: true }).click();
+  await page.getByRole('button', { name: '구분선 추가', exact: true }).click();
   const labels = page.locator('.edit-steps .step-divider-label');
   await expect(labels).toHaveText(['2페이즈', '구분선']);
   await up.click();

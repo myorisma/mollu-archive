@@ -195,7 +195,7 @@ test('adds at the dotted slot after the last step; the header has no adders (T1 
   // Lined up with the cards.
   expect((await slot.boundingBox())?.x).toBeCloseTo((await last.boundingBox())?.x ?? -1, 0);
 
-  await slot.getByRole('button', { name: '+ 구분선', exact: true }).click();
+  await slot.getByRole('button', { name: '구분선 추가', exact: true }).click();
   await expect(box(page).locator('.edit-steps > li').last()).toHaveClass(/step-divider-edit/);
   await expect(head(page).getByRole('heading', { level: 3 })).toContainText('21/300');
 });
@@ -257,8 +257,67 @@ test('an empty party shows faded examples, gone with the first card (T10)', asyn
   // Out of the tab order: Tab from 만 goes straight to the slot's "+ 카드".
   await scroller(page).getByRole('textbox', { name: '만' }).focus();
   await page.keyboard.press('Tab');
-  await expect(scroller(page).getByRole('button', { name: '+ 카드', exact: true })).toBeFocused();
+  await expect(
+    scroller(page).getByRole('button', { name: '카드 추가', exact: true }),
+  ).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(example).toHaveCount(0);
   await expect(box(page).locator('.edit-steps > li')).toHaveCount(1);
+});
+
+test("centres a divider's label between equal 6px sides, clear of its corner tools (T12, T6)", async ({
+  page,
+  context,
+}) => {
+  const long = '보스가 두 번째 형태로 바뀐 뒤 모든 학생이 EX를 다시 모으는 아주 긴 구간';
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page, {
+    document: {
+      schemaVersion: 2,
+      parties: [
+        {
+          ...SMALL_DOCUMENT.parties[0],
+          steps: [
+            { kind: 'divider', id: 's1', label: '2페이즈' },
+            { kind: 'divider', id: 's2', label: long },
+          ],
+        },
+      ],
+    },
+  });
+  const rect = async (element: Locator) => {
+    const found = await element.boundingBox();
+    if (!found) throw new Error('no box');
+    return found;
+  };
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    if (width === 1280) await openEditor(page, publicId);
+    for (const at of [0, 1]) {
+      const divider = box(page).locator('.edit-steps > li.step-divider-edit').nth(at);
+      const toggle = divider.locator('.divider-toggle');
+      for (const open of [false, true]) {
+        if ((await toggle.getAttribute('aria-pressed')) !== String(open)) await toggle.click();
+        await expect(toggle).toHaveAttribute('aria-pressed', String(open));
+        const where = `${width}px, divider ${at + 1}, ${open ? 'open' : 'closed'}`;
+        const row = await rect(divider);
+        const label = await rect(toggle);
+        const corner = await rect(divider.locator('.card-move'));
+        // The label's centre on the row's, the row 6px in on both sides.
+        expect(
+          Math.abs(label.x + label.width / 2 - (row.x + row.width / 2)),
+          where,
+        ).toBeLessThanOrEqual(1);
+        const sides = await divider
+          .locator('.step-divider')
+          .evaluate((node) => [
+            getComputedStyle(node).paddingLeft,
+            getComputedStyle(node).paddingRight,
+          ]);
+        expect(sides, where).toEqual(['6px', '6px']);
+        // A long label wraps short of the trash (and ↑ ↓) instead of running under it.
+        expect(label.x + label.width, where).toBeLessThanOrEqual(corner.x);
+      }
+    }
+  }
 });
