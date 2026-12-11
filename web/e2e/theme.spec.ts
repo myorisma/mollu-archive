@@ -539,9 +539,7 @@ test('the logo and the h1 start on one line', async ({ page }, testInfo) => {
   }
 });
 
-test('the footer is muted ink on fog with link-colored links, as is a hint', async ({
-  page,
-}, testInfo) => {
+test('the footer is muted ink on fog with link-colored links', async ({ page }, testInfo) => {
   const colors = FRAME_COLORS[themeOf(testInfo)];
   await page.goto('/');
   await expectThemeAttribute(page, themeOf(testInfo));
@@ -556,8 +554,6 @@ test('the footer is muted ink on fog with link-colored links, as is a hint', asy
       colors.link,
     );
   }
-  // The guest's hint in the account place (5.1a).
-  await expect(page.locator('.frame-side .frame-hint')).toHaveCSS('color', colors.inkMuted);
 });
 
 /** `--ink` (direction.md 2.1, 2.2): headings, labels, buttons, the draft line. */

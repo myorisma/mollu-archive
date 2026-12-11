@@ -18,7 +18,7 @@ import { useGameButton } from './GameButton';
 import { useLoginPopup } from './LoginPopup';
 import { LogoutButton } from './LogoutButton';
 import { MenuToggle } from './MenuToggle';
-import { GUEST_HINT, SiteFooter, SiteLogoLink, SkipLink, useNarrowMenu } from './SiteFrameParts';
+import { SiteFooter, SiteLogoLink, SkipLink, useNarrowMenu } from './SiteFrameParts';
 import { ThemeToggle } from './ThemeToggle';
 
 /*
@@ -402,25 +402,22 @@ function FrameFoot({
   );
 }
 
-/** The guest's place in the foot: the hint over the blue in-game 로그인 (`ig-ok`, 5.2). */
+/** The guest's place in the foot: the blue in-game 로그인 (`ig-ok`, 5.2). */
 function GuestPlace() {
   const openLogin = useLoginPopup();
   const look = useGameButton('ok', { className: 'frame-login' });
   const button = useRef<HTMLButtonElement>(null);
   return (
-    <div className="frame-guest">
-      <p className="frame-hint">{GUEST_HINT}</p>
-      <button
-        ref={button}
-        type="button"
-        className={look.className}
-        style={look.style}
-        aria-haspopup="dialog"
-        onClick={() => openLogin({ returnFocus: button })}
-      >
-        로그인
-      </button>
-    </div>
+    <button
+      ref={button}
+      type="button"
+      className={look.className}
+      style={look.style}
+      aria-haspopup="dialog"
+      onClick={() => openLogin({ returnFocus: button })}
+    >
+      로그인
+    </button>
   );
 }
 

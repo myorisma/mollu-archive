@@ -89,9 +89,7 @@ test('from 64rem there is no header: a sticky full-height sidebar, the page from
   await expectFits(page, WIDTH, 'the terms, new frame');
 });
 
-test("a guest's foot has 로그인 and the mode button; no hint, no 나의 집무실", async ({
-  page,
-}) => {
+test("a guest's foot has 로그인 and the mode button; no hint, no 나의 집무실", async ({ page }) => {
   await page.setViewportSize({ width: WIDTH, height: HEIGHT });
   await page.goto('/');
   const side = sideOf(page);
