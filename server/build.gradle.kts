@@ -308,8 +308,21 @@ tasks.register<JavaExec>("uploadUiSprites") {
     providers.gradleProperty("uiSpritesStore").orNull?.let { args("--store=$it") }
 }
 
+// `mollu coming-soon <folder> [store]`: uploads the 준비 중 clip (soon-video.mp4 at the folder's top) into
+// ui/coming-soon/ of the asset store (spec 11.1), as uploadUiSprites. -PcomingSoonFolder=<folder> is required.
+tasks.register<JavaExec>("uploadComingSoon") {
+    description = "Uploads the coming-soon clip from a local folder (-PcomingSoonFolder=<folder>)."
+    group = "application"
+    mainClass = "mollu.archive.assets.ClassImageUploadKt"
+    classpath = sourceSets.main.get().runtimeClasspath
+    workingDir = repoRoot.asFile
+    args("--kind=coming-soon")
+    providers.gradleProperty("comingSoonFolder").orNull?.let { args("--folder=$it") }
+    providers.gradleProperty("comingSoonStore").orNull?.let { args("--store=$it") }
+}
+
 // `mollu ui-sprites-fill`: records the uploaded UI sprites in the development database
-// (fill-ui-sprites; production runs the unit mollu-fill-ui-sprites).
+// (fill-ui-sprites, the 준비 중 clip too; production runs the unit mollu-fill-ui-sprites).
 tasks.register<BootRun>("fillUiSprites") {
     description = "Records the uploaded formation card and undo pictures in ui_icons."
     group = "application"
