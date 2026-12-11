@@ -125,6 +125,26 @@ class IconsApiTest : BaseDataDbTest() {
     }
 
     @Test
+    fun `the coming-soon clip and its poster have their own slots, null until filled and under a takedown`() {
+        dsl.execute("update ui_icons set storage_key = null where kind = 'coming-soon' and code = 'soon-poster'")
+
+        mockMvc.get("/api/v1/icons").andExpect {
+            status { isOk() }
+            jsonPath("$.comingSoon.video") { value("/images/ui/coming-soon/soon-video-0123456789ab.png") }
+            jsonPath("$.comingSoon.poster") { value(null as Any?) }
+        }
+
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) values " +
+                "('assets_taken_down', 'ui/coming-soon/', 'test', now())",
+        )
+        mockMvc.get("/api/v1/icons").andExpect {
+            jsonPath("$.comingSoon.video") { value(null as Any?) }
+            jsonPath("$.common.heart") { value("/images/ui/sprite/heart-0123456789ab.png") }
+        }
+    }
+
+    @Test
     fun `the start skill pictures have their places, empty for now`() {
         mockMvc.get("/api/v1/icons").andExpect {
             status { isOk() }
