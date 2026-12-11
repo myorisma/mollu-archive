@@ -6786,20 +6786,29 @@ details[open] > .fold-summary::after {
 }
 
 .timing-editor {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
   margin: 0;
-  padding: 0;
+  padding: 0 0 0 calc(2.5rem + var(--space-2));
   border: 0;
+  /* The legend's top: the card-editor's side layout gives the fieldset a top padding. */
+  --legend-top: 0px;
 }
 
-/* A fixed label column: the memo row's field starts where the 시점 boxes do (32.10, Q23). */
+/* A fixed label column: the memo row's field starts where the 시점 boxes do (32.10, Q23).
+   Placed, not floated: a fieldset's legend is a flex item in Chromium but not in WebKit. */
 .timing-editor legend {
-  float: left;
+  position: absolute;
+  top: var(--legend-top);
+  left: 0;
+  display: flex;
+  align-items: center;
   width: 2.5rem;
+  height: calc(2.625rem + 2px);
   margin: 0;
   padding: 0;
   font-size: var(--size-xs);
@@ -7843,6 +7852,7 @@ li[data-dnd-dragging] > .drag-handle {
 
   .tactic-card > .card-editor > .timing-editor {
     padding-top: var(--space-3);
+    --legend-top: var(--space-3);
     border-top: 2px dotted var(--line);
   }
 

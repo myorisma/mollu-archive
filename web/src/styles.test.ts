@@ -1193,9 +1193,11 @@ describe('the editor card memo on a stacked card (direction.md 32.8 T4, Q23; 32.
     const legend = onlyRule('.timing-editor legend');
     const row = onlyRule('.memo-edit', stacked);
     expect(row.get('grid-template-columns')).toBe(`${legend.get('width')} minmax(0, 1fr)`);
-    // The legend is a flex item of the 시점 row: its gap is the row's.
-    expect(legend.get('padding')).toBe('0');
-    expect(onlyRule('.timing-editor').get('gap')).toBe(row.get('column-gap'));
+    // The 시점 boxes start past the placed legend by the memo row's gap.
+    expect(legend.get('position')).toBe('absolute');
+    expect(onlyRule('.timing-editor').get('padding')).toBe(
+      `0 0 0 calc(${legend.get('width')} + ${row.get('column-gap')})`,
+    );
   });
 });
 
