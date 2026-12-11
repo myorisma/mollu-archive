@@ -65,8 +65,12 @@ const ADD_CARD = 'add-card';
 function growMemo(field: HTMLTextAreaElement) {
   if (typeof CSS !== 'undefined' && CSS.supports?.('field-sizing', 'content')) return;
   if (!getComputedStyle(field).maxHeight.endsWith('px')) return;
+  // height: auto collapses the field, and WebKit drops its scroll with it: keep the scroll, or,
+  // with the caret at the end (typing a new last line), show the end.
+  const top = field.scrollTop;
   field.style.height = 'auto';
   field.style.height = `${field.scrollHeight + field.offsetHeight - field.clientHeight}px`;
+  field.scrollTop = field.selectionEnd === field.value.length ? field.scrollHeight : top;
 }
 
 /** A card's words: "03:30.000 카드", "시점 없는 카드". */

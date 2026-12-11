@@ -728,6 +728,33 @@ describe('the memo field, focused and left', () => {
     expect(memo().scrollTop).toBe(0);
   });
 
+  it('keeps the scroll, or follows a caret at the end, as it sizes the field (QA on 156, WebKit)', async () => {
+    vi.stubGlobal('CSS', { supports: () => false });
+    editServer({}, editResponse());
+    await openEditor();
+    chooseFirstCard();
+    const field = memo();
+    laidOut(field);
+    capped(field);
+    // As in WebKit: the field collapsed by height: auto loses its scroll.
+    let height = '';
+    Object.defineProperty(field.style, 'height', {
+      configurable: true,
+      get: () => height,
+      set: (value: string) => {
+        height = value;
+        if (value === 'auto') field.scrollTop = 0;
+      },
+    });
+    field.setSelectionRange(0, 0);
+    fireEvent.input(field);
+    expect(field.scrollTop).toBe(40);
+    // Typing a new last line: the caret's line in view.
+    field.setSelectionRange(field.value.length, field.value.length);
+    fireEvent.input(field);
+    expect(field.scrollTop).toBe(100);
+  });
+
   it('leaves the side layout alone without field-sizing: no cap there, no script height', async () => {
     vi.stubGlobal('CSS', { supports: () => false });
     editServer({}, editResponse());
