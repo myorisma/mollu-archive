@@ -554,8 +554,10 @@ function BaselineRow({
           aria-describedby={`${formatId} ${stateId}`}
           aria-invalid={problem ? true : undefined}
           onChange={(event) => {
-            setValue(event.target.value);
+            // A pasted day often brings a space or a line end along.
+            setValue(event.target.value.trim());
             setDone(null);
+            setProblem(null);
           }}
         />
         <span id={formatId} className="hint">

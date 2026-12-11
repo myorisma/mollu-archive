@@ -38,8 +38,13 @@ export type FilterData = {
   names: TacticNames;
 };
 
-/** How a change goes to the address: at once, every control alike (direction.md 40.5). */
-export type FilterChange = (next: ListFilter) => void;
+/**
+ * How a change goes to the address: at once, every control alike (direction.md 40.5). [keyRun]: the
+ * group whose choice an arrow, Home or End moved (a radio row, a star group). A run of those in one
+ * group is one history entry: the first pushes, the next ones replace it. A press, Space, Enter or
+ * another control ends the run.
+ */
+export type FilterChange = (next: ListFilter, keyRun?: string) => void;
 
 /** The names of a phone's condition chips. */
 export function conditionNames(data: FilterData): ConditionNames {
@@ -77,8 +82,8 @@ export type DetailFold = { open: boolean; setOpen: (open: boolean) => void };
 /**
  * The list's panel of conditions (direction.md 5.9 "필터 판"): the boss conditions, then under a
  * dotted line, folded behind "상세 조건", the students to include, to leave out and to borrow, the
- * grade rule and the party count. [filter] is what the panel shows, which may be ahead of the
- * address by 0.5s.
+ * grade rule and the party count. [filter] is what the panel shows, ahead of the address until
+ * the move to it is drawn.
  */
 export function FilterPanel({
   filter,
@@ -150,10 +155,13 @@ export function Segments<T extends string>({
   labelHidden?: boolean;
   value: T;
   options: readonly { value: T; label: string; icon?: ReactNode }[];
-  onChange: (value: T) => void;
+  /** [move]: an arrow key moved the choice, not a press. */
+  onChange: (value: T, move: boolean) => void;
   describedBy?: string;
 }) {
   const name = useId();
+  // A browser moves a radio row's choice on an arrow key: the key comes first, then the change.
+  const keyMove = useRef(false);
   const labelId = `${name}-label`;
   return (
     <span className="segment-field">
@@ -165,6 +173,12 @@ export function Segments<T extends string>({
         role="radiogroup"
         aria-labelledby={labelId}
         aria-describedby={describedBy}
+        onKeyDown={(event) => {
+          keyMove.current = MOVE_KEYS.has(event.key);
+        }}
+        onKeyUp={() => {
+          keyMove.current = false;
+        }}
       >
         {options.map((option) => (
           <label
@@ -176,7 +190,7 @@ export function Segments<T extends string>({
               className="choice-input"
               name={name}
               checked={option.value === value}
-              onChange={() => onChange(option.value)}
+              onChange={() => onChange(option.value, keyMove.current)}
             />
             {option.icon}
             {option.label}
@@ -186,6 +200,8 @@ export function Segments<T extends string>({
     </span>
   );
 }
+
+const MOVE_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']);
 
 /**
  * A segmented filter with no "전체" (direction.md 40.6): toggle buttons, one pressed at most, in a
@@ -399,7 +415,12 @@ function StudentRow({
                     invalid={false}
                     describedBy={gradeHintId}
                     focusKey={`grade-${kind}-${pick.id}`}
-                    onPick={(value) => change(withGrade(filter, kind, pick.id, gradeOf(value)))}
+                    onPick={(value, move) =>
+                      change(
+                        withGrade(filter, kind, pick.id, gradeOf(value)),
+                        move ? `grade-${kind}-${pick.id}` : undefined,
+                      )
+                    }
                   />
                 )}
                 <button
@@ -473,7 +494,9 @@ function GradeMatchRow({ filter, change }: { filter: ListFilter; change: FilterC
           labelHidden
           value={filter.gradeMatch}
           options={entries(GRADE_MATCH_LABELS)}
-          onChange={(gradeMatch) => change({ ...filter, gradeMatch })}
+          onChange={(gradeMatch, move) =>
+            change({ ...filter, gradeMatch }, move ? 'gradeMatch' : undefined)
+          }
           describedBy={noteId}
         />
         <p id={noteId} className="filter-note">

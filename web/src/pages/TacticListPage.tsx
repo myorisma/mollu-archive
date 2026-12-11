@@ -54,6 +54,9 @@ function address(query: string): string {
   return query === '' ? PATH : `${PATH}?${query}`;
 }
 
+/** An entry made by a key run (FilterChange). */
+type KeyRunState = { keyRun: string };
+
 type DataState =
   | { status: 'loading' }
   | { status: 'loaded'; data: FilterData }
@@ -100,9 +103,14 @@ export function TacticListPage() {
     setDraft(applied);
   }, [applied]);
 
+  // The key run (FilterChange) the entry on screen belongs to, marked in its history state. Only
+  // the screen's own moves continue one: back or forward to such an entry ends it.
+  const keyRun =
+    navigationType === 'POP' ? undefined : (location.state as KeyRunState | null)?.keyRun;
+
   // Every control applies at once (direction.md 40.5).
   const change = useCallback<FilterChange>(
-    (next) => {
+    (next, run) => {
       setDraft(next);
       fromPanel.current = true;
       // The fold reads a move to these details as the panel's own, drawn or not.
@@ -112,9 +120,13 @@ export function TacticListPage() {
       // and the router, back on the address the screen still shows (same key, same POP), would
       // hand the screen nothing new, leaving the panel's draft and the fold on the move never
       // drawn.
-      navigate(address(filterQuery(next)), { flushSync: true });
+      navigate(address(filterQuery(next)), {
+        flushSync: true,
+        replace: run !== undefined && run === keyRun,
+        state: run === undefined ? null : ({ keyRun: run } satisfies KeyRunState),
+      });
     },
-    [navigate],
+    [navigate, keyRun],
   );
 
   const [data, setData] = useState<DataState>({ status: 'loading' });
@@ -213,7 +225,8 @@ export function TacticListPage() {
         ? answer.list
         : null;
   const refused = current?.status === 'failed' && hasCode(current.error, 'invalidFilter');
-  const sortChange = (sort: ListSort) => change({ ...draft, sort });
+  const sortChange = (sort: ListSort, move: boolean) =>
+    change({ ...draft, sort }, move ? 'sort' : undefined);
   // From the change to the drawn answer (direction.md 39.2); the first load has its own words.
   const pending = current === null && answer !== null;
 

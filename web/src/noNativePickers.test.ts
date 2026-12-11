@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 // direction.md 40.4: no native <select>, <datalist> or native date, time, month, week or colour
 // input anywhere. Read as text with the comments taken out first, so a comment may still name one.
+// A guard, not a parser: a "*/" inside a string, or a ">" in an attribute before `type`, can hide one.
 
 const SRC = import.meta.dirname;
 const BANNED_TYPES = ['date', 'time', 'datetime-local', 'month', 'week', 'color'];
@@ -25,7 +26,7 @@ function nativePickers(code: string): string[] {
   }
   // An input tag runs to its first ">" that is not an arrow's "=>".
   for (const match of text.matchAll(/<input\b(?:=>|[^>])*>/g)) {
-    const type = /\btype=["'{]*([\w-]+)/.exec(match[0])?.[1];
+    const type = /\btype=["'{`]*([\w-]+)/.exec(match[0])?.[1];
     if (type && BANNED_TYPES.includes(type)) {
       found.push(`line ${lineOf(match.index)}: <input type="${type}">`);
     }
@@ -59,6 +60,7 @@ describe('no native pickers (direction.md 40.4)', () => {
     ).toEqual(['line 1: <input type="month">']);
     expect(nativePickers('<input id={id} type="date" />\n')).toHaveLength(1);
     expect(nativePickers("<input type='color' />\n")).toHaveLength(1);
+    expect(nativePickers('<input type={`date`} />\n')).toHaveLength(1);
     expect(nativePickers('<input type="text" />\n')).toEqual([]);
   });
 });

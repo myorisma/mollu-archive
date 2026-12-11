@@ -335,6 +335,27 @@ describe('AdminSchedulePage', () => {
     await screen.findByText('저장했습니다.');
   });
 
+  it('trims a pasted base date, and takes the error away once the field changes', async () => {
+    const server = serve({
+      'PUT /api/v1/admin/schedule/baselines': () => Response.json(BASELINES),
+    });
+    render(<App />);
+    await screen.findByText('기록 시작일 2026-03-10');
+    const field = screen.getByLabelText('종합전술시험') as HTMLInputElement;
+    fireEvent.change(field, { target: { value: '어제' } });
+    fireEvent.click(button('종합전술시험 기준일 저장'));
+    await screen.findByRole('alert');
+
+    fireEvent.change(field, { target: { value: ' 2026-01-05 ' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(field.hasAttribute('aria-invalid')).toBe(false);
+    expect(field.value).toBe('2026-01-05');
+    fireEvent.click(button('종합전술시험 기준일 저장'));
+    await screen.findByText('저장했습니다.');
+    const put = server.sent.find((request) => request.method === 'PUT');
+    expect((put?.body as { timeAttack: string }).timeAttack).toBe('2026-01-05');
+  });
+
   it('says why a base date was refused', async () => {
     serve({
       'PUT /api/v1/admin/schedule/baselines': () =>
