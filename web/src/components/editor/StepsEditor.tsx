@@ -123,7 +123,7 @@ export function StepsEditor({
   // Another status line (a key's error, say) replaces it too.
   const canTakeBack = deleted !== null && deleted.left === content && status?.text === deleted.text;
   // "되돌리기" gone under the focus (Ctrl+Z, a digit, any next action): the focus goes to the step
-  // it brought back, else to "+ 카드 추가", so it stays in the box and its keys go on working.
+  // it brought back, else to the end slot's "+ 카드", so it stays in the box and its keys go on working.
   // Chromium blurs a focused button as it is removed, with no next element: that blur keeps the
   // flag. A mouse click in WebKit leaves the focus on the page too, but never on 되돌리기, so the
   // focus counts as lost only when it was on it.
@@ -306,8 +306,8 @@ export function StepsEditor({
 
   return (
     <section className="steps-box" aria-labelledby={titleId} onClickCapture={focusPressed}>
-      {/* The fixed header (direction.md 29.8): the title with the count, the adders, 실행 취소 and
-          다시 실행, and one status line under them. */}
+      {/* The fixed header (direction.md 29.8): the title with the count, 실행 취소 and 다시 실행,
+          and one status line under them. The adders are the slot at the list's end (32.8). */}
       <div className="steps-head">
         <div className="steps-head-row">
           <h3 id={titleId} className="steps-title">
@@ -317,25 +317,6 @@ export function StepsEditor({
               {steps.length}/{TACTIC_LIMITS.STEPS_PER_PARTY}
             </span>
           </h3>
-          <button
-            type="button"
-            className="tool-button"
-            data-focus={ADD_CARD}
-            aria-disabled={full || undefined}
-            aria-describedby={hintId}
-            onClick={() => add('card')}
-          >
-            + 카드 추가
-          </button>
-          <button
-            type="button"
-            className="tool-button"
-            aria-disabled={full || undefined}
-            aria-describedby={hintId}
-            onClick={() => add('divider')}
-          >
-            + 구분선 추가
-          </button>
           <span className="steps-head-push" />
           <button
             type="button"
@@ -417,7 +398,8 @@ export function StepsEditor({
         {thisParty && <StartHpDivider index={party} party={thisParty} />}
         {steps.length === 0 ? (
           <p className={fresh ? 'party-empty is-drop-target' : 'party-empty'}>
-            카드가 없습니다. 위에서 카드를 추가하거나, 왼쪽 팔레트의 블록을 여기로 끌어다 놓으세요.
+            카드가 없습니다. 아래에서 카드를 추가하거나, 왼쪽 팔레트의 블록을 여기로 끌어다
+            놓으세요.
           </p>
         ) : (
           <DragDropProvider plugins={plugins} {...handlers}>
@@ -465,6 +447,38 @@ export function StepsEditor({
             <BlockDragCopy steps={steps} names={names} />
           </DragDropProvider>
         )}
+        {/* The adders at the list's end (T1, 32.8); a palette chip dropped here makes a card at
+            the end, as anywhere below the last step. */}
+        <div
+          className={
+            freshPlace?.kind === 'new' && freshPlace.at === steps.length && steps.length > 0
+              ? 'steps-add-slot is-drop-target'
+              : 'steps-add-slot'
+          }
+        >
+          <span className="steps-add-buttons">
+            <button
+              type="button"
+              className="tool-button"
+              data-focus={ADD_CARD}
+              aria-disabled={full || undefined}
+              aria-describedby={hintId}
+              onClick={() => add('card')}
+            >
+              + 카드
+            </button>
+            <button
+              type="button"
+              className="tool-button"
+              aria-disabled={full || undefined}
+              aria-describedby={hintId}
+              onClick={() => add('divider')}
+            >
+              + 구분선
+            </button>
+          </span>
+          <span className="steps-add-note">블록을 여기로 끌어 놓아도 새 카드가 됩니다</span>
+        </div>
       </div>
     </section>
   );

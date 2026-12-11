@@ -112,7 +112,7 @@ test('puts an EX step tag in from the palette, and the read screen draws its tab
   await expect(tagChips.nth(0).locator('.kind-tag')).toHaveText('EX');
   await expect(tagChips.nth(0).locator('.kind-tag')).toHaveAttribute('aria-hidden', 'true');
 
-  await page.getByRole('button', { name: '+ 카드 추가' }).click();
+  await page.getByRole('button', { name: '+ 카드', exact: true }).click();
   await ex.getByRole('button', { name: `${TAGGED.name} 1충전`, exact: true }).click();
   const blocks = page.locator('.party-panel:not([hidden]) li.block-ex');
   // The tag's block alone: no plain EX comes after it by itself (spec 6.3).
