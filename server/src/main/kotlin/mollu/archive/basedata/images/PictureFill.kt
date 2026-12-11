@@ -27,6 +27,8 @@ internal class FillPlace<F>(
     /** Records [key] in one statement; false when the place or the prefix was taken down meanwhile. */
     val record: (key: String) -> Boolean,
     val failure: (reason: StudentIconFailureReason, message: String) -> F,
+    /** PNG but for the 준비 중 clip, an MP4 (spec 11.1). */
+    val format: ImageFormat = ImageFormat.PNG,
 )
 
 /** What one fill did; each kind turns it into its own result. */
@@ -126,7 +128,7 @@ internal fun <F> fillPictures(
                         val problem =
                             when {
                                 bytes == null -> StudentIconFailureReason.FILE_MISSING
-                                else -> ImageCheck.check(bytes, maxBytes, ImageFormat.PNG)
+                                else -> ImageCheck.check(bytes, maxBytes, place.format)
                             }
                         val current =
                             place.currentKey == key && place.currentSource == SOURCE &&

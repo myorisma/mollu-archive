@@ -16,6 +16,8 @@ enum class ImageFormat(
     private val signature: List<Pair<Int, ByteArray>>,
     /** The signature, for messages. */
     val signatureText: String,
+    /** The file name ending of an uploaded file and of its key. */
+    val extension: String,
 ) {
     /** `RIFF`, four size bytes, `WEBP`. */
     WEBP(
@@ -23,6 +25,7 @@ enum class ImageFormat(
         StudentIconFailureReason.NOT_WEBP,
         listOf(0 to "RIFF".toByteArray(Charsets.US_ASCII), 8 to "WEBP".toByteArray(Charsets.US_ASCII)),
         "RIFF…WEBP",
+        "webp",
     ),
 
     /** `\x89PNG\r\n\x1a\n`. */
@@ -31,6 +34,19 @@ enum class ImageFormat(
         StudentIconFailureReason.NOT_PNG,
         listOf(0 to byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)),
         "the PNG signature",
+        "png",
+    ),
+
+    /**
+     * An MP4 starts with its `ftyp` box: four size bytes, `ftyp`. Only the 준비 중 clip (spec 11.1),
+     * which is uploaded and never copied over HTTP, so [wrongType] is never sent.
+     */
+    MP4(
+        "video/mp4",
+        StudentIconFailureReason.BAD_SIGNATURE,
+        listOf(4 to "ftyp".toByteArray(Charsets.US_ASCII)),
+        "an MP4 ftyp box",
+        "mp4",
     ),
     ;
 
