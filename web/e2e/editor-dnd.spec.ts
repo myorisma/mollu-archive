@@ -325,6 +325,51 @@ test('the mouse drags a palette chip into a card and between cards', async ({ pa
   await expect(page.locator('.edit-steps > li').last()).toContainText('학생10001');
 });
 
+// 38.5: the closing line (점수, 클리어 타임) is locked and is no place to drop. A card or a chip let
+// go over it lands at the end of the steps, above the slot, and the line stays last (PR 153 review).
+test('a card or a chip dropped on the closing line lands at the end, the line stays last', async ({
+  page,
+  context,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page, {
+    document: DOCUMENT,
+    score: '39528000',
+    clearTime: '03:12.345',
+  });
+  const drafts = watchDrafts(page);
+  await openEditor(page, publicId);
+  const closing = page.locator('.steps-closing');
+  const lastInScroll = () =>
+    page
+      .locator('.party-panel:not([hidden]) .steps-scroll')
+      .evaluate((scroll) => scroll.lastElementChild?.classList.contains('steps-closing'));
+  await expect(closing).toBeVisible();
+
+  await carry(page, handle(page, 'Auto 카드 드래그, 1번째'), await center(closing));
+  await expectShown(page, ['s2:d', 's3:', 's4:', 's1:a,b,c']);
+  await page.mouse.up();
+  await dropped(page);
+  await expect(announced(page, 'Auto 카드를 4번째에 놓았습니다.')).toHaveCount(1);
+  await expectShown(page, ['s2:d', 's3:', 's4:', 's1:a,b,c']);
+  await expect.poll(lastInScroll).toBe(true);
+
+  const chip = palette(page)
+    .getByRole('group', { name: 'EX 스킬' })
+    .getByRole('button', { name: '학생10001' });
+  await carry(page, chip, await center(closing));
+  await expect(page.locator('.edit-steps > li.step-new-slot')).toHaveCount(1);
+  await page.mouse.up();
+  await expect(announced(page, /^EX .+ 블록을 새 카드에 담아 5번째에 추가했습니다.$/)).toHaveCount(
+    1,
+  );
+  await expect(page.locator('.edit-steps > li')).toHaveCount(5);
+  await expect(page.locator('.edit-steps > li').last()).toContainText('학생10001');
+  await expect.poll(lastInScroll).toBe(true);
+  await draftKept(page);
+  expect(drafts.at(-1)?.slice(0, 4)).toEqual(['s2:d', 's3:', 's4:', 's1:a,b,c']);
+});
+
 // QA 1208: at 390 the box's bottom padding is only 10px; the page under the box takes the drop too.
 test('a palette chip dropped under the steps box at 390 makes the last card', async ({
   page,
