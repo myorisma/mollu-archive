@@ -3077,6 +3077,34 @@ input {
   margin: 0 0 var(--space-5);
 }
 
+/* The 준비 중 clip beside the line (direction.md 5.1a, spec 11.1): a fixed 100px on a white plate
+   in both themes, never scaled with the window; the row keeps the paragraph's 1em. */
+.soon-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-block: 1em;
+}
+
+.soon-row p {
+  margin: 0;
+}
+
+.soon-plate {
+  flex: none;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: #fff;
+}
+
+.soon-plate > * {
+  display: block;
+  width: 100px;
+  height: 100px;
+  object-fit: contain;
+}
+
 .page h2 {
   margin: var(--space-6) 0 var(--space-4);
 }
