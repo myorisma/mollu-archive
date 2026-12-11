@@ -7,6 +7,7 @@ import { TERMS_VERSION } from '../legal';
 export function TermsPage() {
   return (
     <article className="legal">
+      <title>서비스 이용 약관 · 몰루 아카이브</title>
       <h1>서비스 이용 약관</h1>
       <p className="draft">임시본(버전 {TERMS_VERSION}). 공개 전에 바뀝니다.</p>
 
