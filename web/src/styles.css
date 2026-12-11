@@ -4799,6 +4799,11 @@ input {
   .growth-scroll {
     --growth-who: 8.5rem;
   }
+
+  /* A narrower inset on a phone, so the star chip still stands clear of the sticky columns. */
+  .growth-body {
+    padding-inline: var(--space-2);
+  }
 }
 
 /* The 성급 star picker (direction.md 27 "성급 star picker"): 5 gold stars over 4 blue 전무 stars
