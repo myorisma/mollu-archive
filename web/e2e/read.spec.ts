@@ -850,7 +850,10 @@ test('with reduced motion the band changes color at once', async ({ page }) => {
 // Wide screens (direction.md 33.2): below the full 100rem frame the cards take the frame's width
 // under the 40rem head; once the page's content is the full frame, two panes, the cards on the
 // right from the top.
-test('the cards take the frame, and beside the head once the frame is full', async ({ page }) => {
+test('the cards take the frame, and beside the head once the frame is full', async ({
+  page,
+  context,
+}) => {
   const box = async (selector: string) => {
     const found = await page.locator(selector).first().boundingBox();
     if (!found) throw new Error(`${selector} is not drawn`);
@@ -876,4 +879,10 @@ test('the cards take the frame, and beside the head once the frame is full', asy
   const time = await box('.party-panel:not([hidden]) .read-clear-time');
   expect(time.x).toBe(right.x);
   expect(Math.abs(time.y - (last.y + last.height) - 24)).toBeLessThanOrEqual(1);
+
+  // With the private notice first on the left, the notice and the cards still start together.
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  await openTactic(page, await saveExampleThroughApi(context, page));
+  const notice = await box('.read-notice');
+  expect((await box(steps)).y).toBe(notice.y);
 });
