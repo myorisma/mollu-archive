@@ -61,6 +61,12 @@ describe('the steps box', () => {
         .getAllByRole('button')
         .map((button) => button.textContent),
     ).toEqual(['+ 카드', '+ 구분선']);
+    // Spoken as words, not "plus".
+    expect(
+      within(slot)
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['카드 추가', '구분선 추가']);
     const list = box().querySelector('.edit-steps') as HTMLElement;
     expect(list.compareDocumentPosition(slot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // Nothing to undo yet: both off, with their keys.
@@ -137,7 +143,7 @@ describe('the keys 1–6', () => {
     editServer({}, editResponse());
     await openEditor();
 
-    const add = within(box()).getByRole('button', { name: '+ 카드' });
+    const add = within(box()).getByRole('button', { name: '카드 추가' });
     add.focus();
     fireEvent.keyDown(add, { key: '1' });
     expect(status().textContent).toBe('카드를 먼저 고르세요.');
@@ -243,7 +249,7 @@ describe("the open divider's 구분선 위로 and 구분선 아래로", () => {
 
     // A new divider comes right after the open one; ↑ puts it before it.
     fireEvent.click(button('2페이즈, 구분선'));
-    fireEvent.click(within(box()).getByRole('button', { name: '+ 구분선' }));
+    fireEvent.click(within(box()).getByRole('button', { name: '구분선 추가' }));
     await act(() => settle());
     const labels = () =>
       [...box().querySelectorAll('.step-divider-label')].map((label) => label.textContent);
@@ -464,7 +470,7 @@ describe('되돌리기 after a step is deleted', () => {
     fireEvent.click(within(box()).getByRole('button', { name: '카드 삭제' }));
     expect(takeBack()).not.toBeNull();
     // Another status line: a digit with no card chosen.
-    const add = within(box()).getByRole('button', { name: '+ 카드' });
+    const add = within(box()).getByRole('button', { name: '카드 추가' });
     add.focus();
     fireEvent.keyDown(add, { key: '1' });
     expect(status().textContent).toBe('카드를 먼저 고르세요.');
@@ -497,7 +503,7 @@ describe('되돌리기 and the focus, and the same words said twice', () => {
     await act(async () => {
       fireEvent.keyDown(takeBack(), { key: '1' });
     });
-    expect(document.activeElement).toBe(within(box()).getByRole('button', { name: '+ 카드' }));
+    expect(document.activeElement).toBe(within(box()).getByRole('button', { name: '카드 추가' }));
   });
 
   it('says the same words again when they repeat', async () => {
