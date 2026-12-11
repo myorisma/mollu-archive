@@ -55,41 +55,11 @@ export function CoverPanel({
     >
       <summary className="fold-summary">
         택틱 정보{' '}
-        <span className="summary-hint">설명, 시즌 태그, 참고 영상, 점수, 클리어 타임</span>
+        <span className="summary-hint">점수, 클리어 타임, 시즌 태그, 참고 영상, 설명</span>
       </summary>
-      {/* Locked: the summary still opens and closes; only the fields are inert. */}
+      {/* Locked: the summary still opens and closes; only the fields are inert. The order is the
+          user's (direction.md 38.5): the result first, the description last. */}
       <div className="cover-grid" inert={locked || undefined}>
-        <div className="field wide">
-          <label htmlFor={ids.description}>설명</label>
-          <textarea
-            id={ids.description}
-            value={content.description}
-            onChange={(event) => edit((now) => setCover(now, 'description', event.target.value))}
-          />
-          <FieldErrors texts={at('description')} />
-        </div>
-        <div className="field">
-          <label htmlFor={ids.video}>참고 영상</label>
-          <input
-            id={ids.video}
-            type="url"
-            value={video}
-            placeholder="https://www.youtube.com/watch?v=…"
-            aria-invalid={videoWrong || at('videoUrl').length > 0 || undefined}
-            onChange={(event) => {
-              const value = readVideoUrl(event.target.value);
-              setTyped({
-                text: event.target.value,
-                of: value === undefined ? (content.videoUrl ?? null) : value,
-              });
-              if (value !== undefined) edit((now) => setCover(now, 'videoUrl', value));
-            }}
-          />
-          {videoWrong && (
-            <p className="hint error">http나 https로 시작하는 링크를 입력해 주세요.</p>
-          )}
-          <FieldErrors texts={at('videoUrl')} />
-        </div>
         <div className="field">
           <label htmlFor={ids.score}>점수</label>
           <input
@@ -141,6 +111,37 @@ export function CoverPanel({
                 : '보스 조건에 맞는 시즌만 나옵니다.'}
           </p>
           <FieldErrors texts={at('seasonId')} />
+        </div>
+        <div className="field">
+          <label htmlFor={ids.video}>참고 영상</label>
+          <input
+            id={ids.video}
+            type="url"
+            value={video}
+            placeholder="https://www.youtube.com/watch?v=…"
+            aria-invalid={videoWrong || at('videoUrl').length > 0 || undefined}
+            onChange={(event) => {
+              const value = readVideoUrl(event.target.value);
+              setTyped({
+                text: event.target.value,
+                of: value === undefined ? (content.videoUrl ?? null) : value,
+              });
+              if (value !== undefined) edit((now) => setCover(now, 'videoUrl', value));
+            }}
+          />
+          {videoWrong && (
+            <p className="hint error">http나 https로 시작하는 링크를 입력해 주세요.</p>
+          )}
+          <FieldErrors texts={at('videoUrl')} />
+        </div>
+        <div className="field wide">
+          <label htmlFor={ids.description}>설명</label>
+          <textarea
+            id={ids.description}
+            value={content.description}
+            onChange={(event) => edit((now) => setCover(now, 'description', event.target.value))}
+          />
+          <FieldErrors texts={at('description')} />
         </div>
       </div>
     </details>
