@@ -1188,3 +1188,13 @@ describe('the editor card side layout (direction.md 37.2, 37.4)', () => {
     ]);
   });
 });
+
+describe('the editor card band beside the corner tools (T2, T6)', () => {
+  it('measures its room from the whole card, closed cards too', () => {
+    // A shrink-to-fit button would give the band a percentage of itself, and cut it to nothing.
+    expect(onlyRule('.edit-steps .card-toggle').get('width')).toBe('100%');
+    expect(
+      onlyRule('.edit-steps .tactic-card:not(.is-editing) .timing-band').get('max-width'),
+    ).toBe('calc(100% + 2 * var(--space-4) - 40px)');
+  });
+});

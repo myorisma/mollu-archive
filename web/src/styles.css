@@ -6914,12 +6914,6 @@ details[open] > .fold-summary::after {
   box-shadow: inset 0 0 0 1px var(--error);
 }
 
-.card-tools {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
 /* A divider of the editor: the read look, its label a button that opens it. */
 .divider-toggle {
   min-height: 2.75rem;
@@ -7056,7 +7050,8 @@ li[data-dnd-dragging] > .drag-handle {
   background: var(--ink);
 }
 
-/* The open card's ↑ and ↓ (T5 가) at its top right; z-index 2: above the card button's cover. */
+/* A step's corner tools at its top right: the open card's ↑ ↓, collapse arrow and trash, a closed
+   step's trash (T5 가, T2, T6). z-index 2: above the card button's cover. */
 .card-move {
   position: absolute;
   top: 6px;
@@ -7067,18 +7062,23 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 /*
- * The open card's band stops short of its ↑ and ↓: 2 × 2rem + 4px, 6px in from the card's edge.
+ * The open card's band stops short of its four corner buttons: 4 × 2rem + 3 × 4px, 6px in from
+ * the card's edge; a closed card's short of its trash.
  * A button shrinks to fit even as a block, so the card's button takes the card's width first.
  */
-.is-editing .card-toggle {
+.edit-steps .card-toggle {
   width: 100%;
 }
 
 .is-editing .timing-band {
-  max-width: calc(100% + 2 * var(--space-4) - 76px);
+  max-width: calc(100% + 2 * var(--space-4) - 148px);
 }
 
-.is-editing .timing-value {
+.edit-steps .tactic-card:not(.is-editing) .timing-band {
+  max-width: calc(100% + 2 * var(--space-4) - 40px);
+}
+
+.edit-steps .timing-value {
   overflow: hidden;
   min-width: 0;
   /* Room for the slant's overhang, which the clip would cut. */
@@ -7101,6 +7101,51 @@ li[data-dnd-dragging] > .drag-handle {
 
 .card-move-button:hover:not([aria-disabled="true"]) {
   background: var(--fog);
+}
+
+/* The trash is quiet until pointed at: one on every step would crowd the list. */
+.step-trash {
+  border-color: transparent;
+  background: var(--paper);
+  color: var(--ink-muted);
+}
+
+/* Red for the keyboard too, not only the pointer. */
+.card-move-button.step-trash:is(:hover, :focus-visible) {
+  border-color: var(--error);
+  background: var(--paper);
+  color: var(--error);
+}
+
+/*
+ * A divider's label stays centred (T12): the row keeps 6px on both sides, as the corner keeps from
+ * the right edge, and its rule runs on under the corner, which a paper ground covers. The two
+ * rules share the free room equally, so a label that fits stays centred. A label that does not
+ * never shrinks to a word per line (AI, 2026-12-12): the left rule gives way to 0.75rem, and the
+ * right one only down to the corner's width, so the label ends at the corner's ground, clear of
+ * the trash and the open divider's ↑ ↓.
+ */
+.step-divider-edit > .step-divider {
+  padding-inline: 6px;
+}
+
+.step-divider-edit > .step-divider::before,
+.step-divider-edit > .step-divider::after {
+  flex: 1 1 0;
+  min-width: 0.75rem;
+}
+
+.step-divider-edit > .step-divider::after {
+  min-width: 2rem;
+}
+
+.step-divider-edit.is-chosen > .step-divider::after {
+  min-width: calc(6rem + 8px);
+}
+
+.step-divider-edit > .card-move {
+  padding-left: var(--space-3);
+  background: var(--paper);
 }
 
 .card-move-button[aria-disabled="true"] {
@@ -7844,10 +7889,6 @@ li[data-dnd-dragging] > .drag-handle {
     padding-left: var(--space-4);
     border-left: 2px dotted var(--line);
   }
-}
-
-.card-tools .spacer {
-  flex: 1;
 }
 
 .start-why {
