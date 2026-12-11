@@ -543,6 +543,50 @@ test('every filter condition box is 56px, and each toggle group is one row on a 
   }
 });
 
+// A list that opens under a pointer resting where it opens keeps the keyboard's row: only a real
+// pointer move takes the row, not the row appearing under it. QA's case: 상세 조건 pressed, the
+// mouse left there, 난이도 opened by ↓, and Enter picked the row under the pointer.
+test('a list opening under a resting pointer keeps the keyboard row', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto('/tactics');
+  await page.locator('details.filter-fold > summary').click();
+  for (const name of ['난이도', '보스']) {
+    const box = page.getByRole('combobox', { name });
+    await box.scrollIntoViewIfNeeded();
+    const at = await box.boundingBox();
+    if (!at) throw new Error(`${name}: the box is not drawn`);
+    // The pointer rests over where the list's second row will be, then the keys open the list.
+    const x = at.x + at.width / 2;
+    const y = at.y + at.height + 80;
+    await page.mouse.move(x, y);
+    await box.focus();
+    await page.keyboard.press('ArrowDown');
+    const list = page.getByRole('listbox', { name });
+    await expect(list).toBeVisible();
+    // Two frames: the browser updates what is under the pointer after the list is drawn.
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    );
+    const options = list.getByRole('option');
+    const under = await page.evaluate(
+      ([px, py]) => document.elementFromPoint(px, py)?.closest('[role="option"]')?.id ?? null,
+      [x, y],
+    );
+    expect(under, `${name}: the pointer is over the second row`).toBe(
+      await options.nth(1).getAttribute('id'),
+    );
+    await expect(box).toHaveAttribute(
+      'aria-activedescendant',
+      (await options.nth(0).getAttribute('id')) ?? '',
+    );
+    // Enter picks the row the keys opened at, "전체": nothing changes.
+    await page.keyboard.press('Enter');
+    await expect(list).toBeHidden();
+    await expect(box).toContainText('전체');
+    await expect(page).toHaveURL('/tactics');
+  }
+});
+
 test('the liked filter holds the liked tactics, with no remove button on the cards', async ({
   page,
   context,
