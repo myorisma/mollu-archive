@@ -52,7 +52,7 @@ $batchSize = 1000
 # The asset prefixes the CDN serves, in step with local.asset_served_prefixes (assets.tf), which is
 # also ASSETS_SERVED_PREFIXES in Parameter Store (what the instance mirrors and serves). Under any
 # other prefix every key already answers 404.
-$servedPrefixes = @("students/icon/", "students/collection/", "ui/terrain/", "ui/type/", "ui/class/", "ui/sprite/", "bosses/banner/", "bosses/banner-insane/", "bosses/lobby-bg/", "events/banner/", "events/enter/")
+$servedPrefixes = @("students/icon/", "students/collection/", "ui/terrain/", "ui/type/", "ui/class/", "ui/sprite/", "ui/coming-soon/", "bosses/banner/", "bosses/banner-insane/", "bosses/lobby-bg/", "events/banner/", "events/enter/")
 
 function Invoke-Native([string]$Exe, [string[]]$Arguments) {
     $output = & $Exe @Arguments
