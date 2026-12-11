@@ -128,7 +128,9 @@ function ForecastGroupsView({ forecast, year }: { forecast: Forecast; year: numb
         </section>
       )}
       {groups.undated.length > 0 && (
-        <section className="future-group" aria-labelledby="future-undated">
+        // A wide screen scrolls it inside (styles.css), so it takes the focus for the keyboard.
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region must take the focus (axe scrollable-region-focusable)
+        <section className="future-group" aria-labelledby="future-undated" tabIndex={0}>
           <h2 id="future-undated" className="future-group-title">
             날짜 미정
           </h2>

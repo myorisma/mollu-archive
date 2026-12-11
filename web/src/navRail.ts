@@ -7,7 +7,7 @@ import { storage } from './theme';
  * expanded on every screen, except the editor, which starts collapsed below 80rem. Once the person
  * presses collapse or expand, that choice is remembered on the device (not per account) and wins
  * at every width; the editor's own start is never stored. With storage blocked the choice lasts
- * for the page. While collapsed, the editor and the list pages widen their frame to 76rem.
+ * for the page.
  */
 
 /** The localStorage key: NAV_COLLAPSED or NAV_EXPANDED, or nothing (the default of the screen). */
@@ -24,14 +24,6 @@ export const EDITOR_RAIL_QUERY = '(width < 80rem)';
 /** The editor: the 보스 정보 screen that starts a tactic, and a tactic's edit screen. */
 export function isEditorScreen(path: string): boolean {
   return path === '/tactics/new' || isEditorPath(path);
-}
-
-/**
- * The pages whose frame widens to 76rem while the sidebar is collapsed (31.2 "Wider content when
- * collapsed"): the editor and the two tactic lists. Reading pages keep 64rem.
- */
-export function isWidePage(path: string): boolean {
-  return isEditorScreen(path) || path === '/tactics' || path === '/me/tactics';
 }
 
 /** The stored choice: true collapsed, false expanded, null none. */

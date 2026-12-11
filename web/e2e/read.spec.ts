@@ -135,8 +135,10 @@ test('a visitor reads a link-shared tactic', async ({ page }) => {
   await expect(page.locator('.read-notice')).toHaveCount(0);
   await expect(page.getByRole('region', { name: '택틱 정보' })).toHaveCount(0);
   await expect(page.locator('p.read-description')).toHaveText(seeded.description);
-  // The clear time closes the tactic body, outside the party panels.
-  await expect(page.locator('.read-clear-time')).toHaveText('클리어 타임 03:05.250');
+  // The clear time closes the shown party's cards.
+  await expect(page.locator('.party-panel:not([hidden]) .read-clear-time')).toHaveText(
+    '클리어 타임 03:05.250',
+  );
 
   const tabs = page.getByRole('tablist', { name: '파티' }).getByRole('tab');
   await expect(tabs).toHaveText(['1파티']);
@@ -843,4 +845,35 @@ test('with reduced motion the band changes color at once', async ({ page }) => {
 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   expect(await durationOf(), 'with reduced motion').toBe('0s');
+});
+
+// Wide screens (direction.md 33.2): below the full 100rem frame the cards take the frame's width
+// under the 40rem head; once the page's content is the full frame, two panes, the cards on the
+// right from the top.
+test('the cards take the frame, and beside the head once the frame is full', async ({ page }) => {
+  const box = async (selector: string) => {
+    const found = await page.locator(selector).first().boundingBox();
+    if (!found) throw new Error(`${selector} is not drawn`);
+    return found;
+  };
+  const steps = '.party-panel:not([hidden]) .step-list';
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await openTactic(page, READ_EXAMPLE_ID);
+  const head = await box('.read-head');
+  expect(head.width).toBe(640);
+  expect((await box(steps)).width).toBe(1296);
+  expect((await box(steps)).y).toBeGreaterThan(head.y + head.height);
+
+  await page.setViewportSize({ width: 1920, height: 900 });
+  const left = await box('.read-head');
+  const right = await box(steps);
+  expect(right.x).toBe(left.x + 640 + 32);
+  expect(right.y).toBe(left.y);
+  expect((await box('.party-lineup')).width).toBe(640);
+  // The clear time right under the cards, in their column, 24px after the last card (user
+  // decision 2026-12-11).
+  const last = await box(`${steps} > li:last-child`);
+  const time = await box('.party-panel:not([hidden]) .read-clear-time');
+  expect(time.x).toBe(right.x);
+  expect(Math.abs(time.y - (last.y + last.height) - 24)).toBeLessThanOrEqual(1);
 });

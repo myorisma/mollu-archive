@@ -6,7 +6,6 @@ import { toggleFold, useFoldedGroups } from '../navFold';
 import {
   chooseRail,
   EDITOR_RAIL_QUERY,
-  isWidePage,
   RAIL_SCREEN_QUERY,
   railFor,
   useChosenRail,
@@ -65,12 +64,10 @@ export function SiteFrame({ path, children }: Props) {
   };
 
   // The rail (31.2): the person's choice on this device, else the editor's start below 80rem.
-  // While it is the rail, the editor and the list pages widen their frame to 76rem.
   const chosenRail = useChosenRail();
   const besidePage = useMediaQuery(RAIL_SCREEN_QUERY);
   const narrowForEditor = useMediaQuery(EDITOR_RAIL_QUERY);
   const rail = railFor(chosenRail, path, { besidePage, narrowForEditor });
-  const wide = rail && isWidePage(path);
   const sideRef = useRef<HTMLElement>(null);
   const flyout = useFlyout(path, rail, sideRef);
   // The drawer is for the narrow screens: from 64rem the sidebar stands for it (5.1 "Phone header").
@@ -85,7 +82,7 @@ export function SiteFrame({ path, children }: Props) {
   };
 
   return (
-    <div className="site site-frame" data-rail={rail || undefined} data-wide={wide || undefined}>
+    <div className="site site-frame" data-rail={rail || undefined}>
       <SkipLink target={mainRef} />
       {/* Below 64rem (31.3): the 56px top bar, the logo and the menu button, which opens the
           drawer with this frame's menu and foot. */}

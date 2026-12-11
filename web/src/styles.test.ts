@@ -402,6 +402,8 @@ describe('the type', () => {
       // The chip on the locked editor's frame (direction.md 5.8 "Locked editor").
       '.lock-chip: var(--size-2xs)',
       '.kind-tag: var(--size-2xs)',
+      // The tag's name under the student's name on a palette step-tag row (direction.md 36.3).
+      '.pal-ex-tag-name: var(--size-2xs)',
       '.palette-note: var(--size-2xs)',
       // The steps header's count and the digit keys' plates (direction.md 29.8).
       '.steps-count: var(--size-2xs)',

@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   chooseRail,
   isEditorScreen,
-  isWidePage,
   NAV_RAIL_STORAGE_KEY,
   railFor,
   readStoredRail,
@@ -54,17 +53,11 @@ describe('the rail state (direction.md 31.2)', () => {
     expect(result.current).toBe(true);
   });
 
-  it('names the editor screens and the wide pages', () => {
+  it('names the editor screens', () => {
     expect(isEditorScreen('/tactics/new')).toBe(true);
     expect(isEditorScreen('/tactics/12/edit')).toBe(true);
     expect(isEditorScreen('/tactics/12')).toBe(false);
     expect(isEditorScreen('/tactics')).toBe(false);
-    for (const path of ['/tactics/new', '/tactics/12/edit', '/tactics', '/me/tactics']) {
-      expect(isWidePage(path)).toBe(true);
-    }
-    for (const path of ['/', '/tactics/12', '/raids', '/me', '/future']) {
-      expect(isWidePage(path)).toBe(false);
-    }
   });
 
   it('is the rail by the choice, else on the editor below 80rem, and never as the drawer', () => {
