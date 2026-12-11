@@ -140,3 +140,41 @@ test('lets the page scroll on a phone, with the header at the top and icon-only 
     .evaluateAll((buttons) => buttons.map((each) => each.getBoundingClientRect().top));
   expect(new Set(tops).size).toBe(1);
 });
+
+test('heads the steps with 시작 체력, locked, its lock in the drag handles column (H3, Q20, Q28)', async ({
+  page,
+  context,
+}) => {
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    if (width === 1280) await open(page, context);
+    const hp = scroller(page).getByRole('group', { name: '시작 체력' });
+    await expect(hp).toBeVisible();
+    // The first row of the steps' scroll, above the first card; nothing to drag or delete.
+    const first = box(page).locator('.edit-steps > li').first();
+    expect(
+      ((await hp.boundingBox())?.y ?? 0) + ((await hp.boundingBox())?.height ?? 0),
+    ).toBeLessThanOrEqual((await first.boundingBox())?.y ?? 0);
+    await expect(hp.getByRole('button')).toHaveCount(0);
+    // One left column: the lock where the handles are.
+    const lock = await hp.locator('.fixed-divider-lock').boundingBox();
+    const handle = await first.locator('.drag-handle').boundingBox();
+    // A card's handle sits inside its 1px border; a divider's does not.
+    expect(Math.abs((lock?.x ?? 0) - (handle?.x ?? -9))).toBeLessThanOrEqual(1);
+    expect(lock?.width).toBeCloseTo(handle?.width ?? -1, 0);
+  }
+
+  // Underline-only cells: 2px sky on focus; red with a faint fill once a required cell is empty.
+  const bars = scroller(page).getByRole('textbox', { name: '줄' });
+  const line = (name: string) =>
+    bars.evaluate((node, which) => getComputedStyle(node).getPropertyValue(which), name);
+  expect(await line('border-top-width')).toBe('0px');
+  await bars.focus();
+  expect(await line('border-bottom-width')).toBe('2px');
+  expect(await line('border-bottom-color')).toBe('rgb(91, 187, 255)');
+  await bars.fill('');
+  await page.keyboard.press('Tab');
+  expect(await line('border-bottom-color')).not.toBe('rgb(91, 187, 255)');
+  await expect(bars).toHaveClass(/is-wanted/);
+  expect(await line('background-color')).not.toBe('rgba(0, 0, 0, 0)');
+});
