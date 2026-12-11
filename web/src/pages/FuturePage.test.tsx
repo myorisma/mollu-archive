@@ -88,6 +88,7 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
       '진행 중',
       '2026년 12월',
       '2027년 1월',
+      '지금과 다음',
     ]);
     expect(rows('진행 중')).toEqual([
       '11/24 ~ 12/84일 남음이벤트확정시험 이벤트 하나 · 복각시험학생가복각시험학생나(아르바이트)복각',
@@ -155,6 +156,44 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     expect(many.getAttribute('href')).toBe('/tactics?boss=test');
     const none = await screen.findByRole('link', { name: '아직 택틱 없음 · 첫 택틱 쓰기' });
     expect(none.getAttribute('href')).toBe('/tactics/new');
+  });
+
+  it('draws the panel: what is open now, then the next Total and Grand Assault (43.2)', async () => {
+    stubFetch(json(sampleForecast()));
+    render(<App />);
+
+    const panel = await screen.findByRole('complementary', { name: '지금과 다음' });
+    expect(
+      within(panel)
+        .getAllByRole('listitem')
+        .map((each) => each.textContent),
+    ).toEqual([
+      '이벤트시험 이벤트 하나 · 복각4일 남음',
+      '제약해제결전시험보스가4일 남음',
+      '메인 스토리Vol.5 3장',
+      '총력전시험보스나D-day',
+      '대결전시험보스다D-6',
+    ]);
+    // The 12 weeks there carry no text and are not read.
+    expect(panel.querySelector('.future-vtl')?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('draws the band: the next assaults in one line and the 12 weeks, a keyboard stop (43.3)', async () => {
+    stubFetch(json(sampleForecast()));
+    const { container } = render(<App />);
+
+    const band = await screen.findByRole('region', { name: '12주 일정' });
+    expect(band.tabIndex).toBe(0);
+    expect(
+      [...container.querySelectorAll('.future-band-head > span')].map((each) => each.textContent),
+    ).toEqual(['다음 총력전 D-day 시험보스나 ', '다음 대결전 D-6 시험보스다 ']);
+    // Read lane by lane, each lane's bars by start; no dates in text.
+    expect(readText(band).replace(/s+/g, ' ').trim()).toBe(
+      '이벤트시험 이벤트 하나 · 복각시험 이벤트 둘이벤트 9003' +
+        '총력전시험보스나' +
+        '대결전시험보스다' +
+        '기타Vol.5 3장시험보스가시험학생라시험학생바',
+    );
   });
 
   it('says "아직 보여 줄 일정이 없습니다." with nothing to show, and draws no group', async () => {

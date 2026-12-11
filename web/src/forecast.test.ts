@@ -11,6 +11,7 @@ import {
   seoulYear,
   statusLine,
   studentName,
+  timeline,
 } from './forecast';
 import { item, pickup, sampleForecast } from './testing/forecastFixtures';
 
@@ -225,5 +226,42 @@ describe('the name line', () => {
   it('names a student the base data does not know by number', () => {
     expect(studentName({ id: 91004, name: null })).toBe('학생 91004');
     expect(studentName({ id: 91003, name: '시험학생다' })).toBe('시험학생다');
+  });
+});
+
+describe('timeline (43.2, 43.3)', () => {
+  it('is 12 weeks from this Monday in Korea, the month at the first week of each month', () => {
+    // 2026-12-04 is a Friday; its Monday is 11-30.
+    const { weeks, today } = timeline([], NOW);
+    expect(weeks.map((week) => week.month)).toEqual([
+      '11월',
+      '12월',
+      null,
+      null,
+      null,
+      '1월',
+      null,
+      null,
+      null,
+      '2월',
+      null,
+      null,
+    ]);
+    expect(today).toBeCloseTo(4 / 84);
+  });
+
+  it('lays the bars in four lanes, clipped to the weeks; a fallback line has none', () => {
+    const { lanes } = timeline(sampleForecast().items, NOW);
+    expect(lanes.map((lane) => [lane.label, lane.bars.length])).toEqual([
+      ['이벤트', 3],
+      ['총력전', 1],
+      ['대결전', 1],
+      ['기타', 4],
+    ]);
+    // Open since 11-24, so it starts at the left edge; it ends 12-08, eight days in.
+    const [open] = lanes[0].bars;
+    expect(open.from).toBe(0);
+    expect(open.to).toBeCloseTo(8 / 84);
+    expect(lanes.flatMap((lane) => lane.bars).some((bar) => bar.item.startsBy)).toBe(false);
   });
 });

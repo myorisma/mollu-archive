@@ -120,9 +120,9 @@ for (const theme of THEMES) {
     await page.goto('/future');
     await waitForRows(page);
 
-    for (const width of [1280, 390, 360, 320]) {
+    for (const width of [1920, 1280, 1024, 390, 360, 320]) {
       await expectFits(page, width, `the 미래시 in ${theme}`);
-      if (width === 1280 || width === 390) await shoot(page, testInfo, `${width}-${theme}`);
+      if ([1920, 1024, 390].includes(width)) await shoot(page, testInfo, `${width}-${theme}`);
     }
   });
 }
@@ -225,4 +225,107 @@ test('a picture that fails: the banner goes, the portrait draws its shape', asyn
   const portrait = page.locator('.portrait').first();
   await expect(portrait.locator('.portrait-shape')).toBeAttached();
   await expect(portrait.locator('.portrait-base')).toHaveText('시험학생가');
+});
+
+/** The page's content width, which the layout asks (43.2). */
+function contentWidth(page: Page): Promise<number> {
+  return page.locator('.site-frame > .page').evaluate((element) => {
+    const style = getComputedStyle(element);
+    return (
+      element.clientWidth -
+      Number.parseFloat(style.paddingLeft) -
+      Number.parseFloat(style.paddingRight)
+    );
+  });
+}
+
+async function expectWide(page: Page): Promise<void> {
+  const panel = page.getByRole('complementary', { name: '지금과 다음' });
+  await expect(panel).toBeVisible();
+  await expect(page.getByRole('region', { name: '12주 일정' })).toBeHidden();
+  const list = await page.locator('.future-rows').boundingBox();
+  const box = await panel.boundingBox();
+  if (!list || !box) throw new Error('the columns are not drawn');
+  expect(list.width).toBeLessThanOrEqual(48 * 16 + 0.5);
+  expect(Math.round(box.width)).toBe(19 * 16);
+  expect(box.x).toBeGreaterThan(list.x + list.width);
+}
+
+async function expectNarrow(page: Page): Promise<void> {
+  await expect(page.getByRole('complementary', { name: '지금과 다음' })).toBeHidden();
+  const band = page.getByRole('region', { name: '12주 일정' });
+  await expect(band).toBeVisible();
+  const bandBox = await band.boundingBox();
+  const list = await page.locator('.future-rows').boundingBox();
+  if (!bandBox || !list) throw new Error('the band is not drawn');
+  expect(bandBox.y + bandBox.height).toBeLessThanOrEqual(list.y);
+}
+
+test('the list and the sticky 19rem panel at 1920; the panel stays while the list scrolls', async ({
+  page,
+}) => {
+  await serveForecast(page);
+  await page.setViewportSize({ width: 1920, height: 700 });
+  await page.goto('/future');
+  await waitForRows(page);
+  await expectWide(page);
+
+  const panel = page.getByRole('complementary', { name: '지금과 다음' });
+  await page.mouse.wheel(0, 600);
+  await expect.poll(async () => (await panel.boundingBox())?.y ?? -1).toBeGreaterThanOrEqual(0);
+  // The 12 weeks there are not read; the cards are.
+  await expect(panel.locator('.future-vtl')).toHaveAttribute('aria-hidden', 'true');
+  await expect(panel.getByRole('link', { name: '택틱 27개' })).toBeVisible();
+});
+
+test('the page switches at 59rem of content, measured round 1024', async ({ page }) => {
+  await serveForecast(page);
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await page.goto('/future');
+  await waitForRows(page);
+  // Whatever the sidebar takes, the switch is where the content is 59rem (944px).
+  const side = 1024 - (await contentWidth(page));
+  for (const [width, wide] of [
+    [944 + side - 1, false],
+    [944 + side + 1, true],
+    [1024, 1024 - side >= 944],
+  ] as const) {
+    await page.setViewportSize({ width: Math.round(width), height: 800 });
+    if (wide) await expectWide(page);
+    else await expectNarrow(page);
+    await expectFits(page, Math.round(width), `the 미래시 at ${Math.round(width)}`);
+  }
+});
+
+test('at 390 the band starts at today, scrolls inside itself, keeps the lane names in place', async ({
+  page,
+}) => {
+  await serveForecast(page);
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('/future');
+  await waitForRows(page);
+  await expectNarrow(page);
+
+  const band = page.getByRole('region', { name: '12주 일정' });
+  // A keyboard stop that scrolls sideways; the page itself does not.
+  await band.focus();
+  await expect(band).toBeFocused();
+  const widths = await band.evaluate((element) => [element.scrollWidth, element.clientWidth]);
+  expect(widths[0]).toBeGreaterThan(widths[1]);
+  expect(widths[0]).toBeGreaterThanOrEqual(40 * 16);
+  // The today line is in this week, near the start.
+  const today = await band.locator('.future-today').boundingBox();
+  const bandBox = await band.boundingBox();
+  if (!today || !bandBox) throw new Error('the band is not drawn');
+  expect(today.x - bandBox.x).toBeLessThan(56 + (40 * 16 - 56) / 12 + 2);
+
+  const name = band.locator('.future-lane-name').first();
+  const before = await name.boundingBox();
+  await band.evaluate((element) => {
+    element.scrollLeft = 200;
+  });
+  const after = await name.boundingBox();
+  expect(Math.round(after?.x ?? 0)).toBe(Math.round(before?.x ?? 1));
+  // The bars carry the names, on one line.
+  await expect(band.locator('.future-bar').first()).toHaveText('시험 이벤트 하나 · 복각');
 });

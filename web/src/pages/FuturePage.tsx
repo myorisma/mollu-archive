@@ -24,6 +24,7 @@ import {
 } from '../forecast';
 import { DUNGEON_LABELS, KIND_LABELS } from '../labels';
 import { useArrivalFocus } from '../useArrivalFocus';
+import { FutureBand, FuturePanel } from './FutureTimeline';
 
 type Answer = { status: 'loaded'; forecast: Forecast } | { status: 'failed' };
 
@@ -100,31 +101,35 @@ function ForecastGroupsView({ forecast, now }: { forecast: Forecast; now: Date }
   }
   const months = byMonth(groups.upcoming);
   return (
-    <>
-      {groups.ongoing.length > 0 && (
-        <MonthSection id="future-ongoing" head="진행 중">
-          {groups.ongoing.map((item, index) => (
-            <ForecastRow key={rowKey(item, index)} item={item} now={now} counts={counts} />
-          ))}
-        </MonthSection>
-      )}
-      {months.map((month, index) => (
-        <MonthSection key={month.head} id={`future-month-${index}`} head={month.head}>
-          {month.items.map((item, index) => (
-            <ForecastRow key={rowKey(item, index)} item={item} now={now} counts={counts} />
-          ))}
-        </MonthSection>
-      ))}
-      {groups.pending.length > 0 && (
-        <ul className="future-list future-pendings">
-          {groups.pending.map((line) => (
-            <li key={line} className="future-pending">
-              {line}
-            </li>
-          ))}
-        </ul>
-      )}
-    </>
+    <div className="future-body">
+      <FutureBand items={forecast.items} now={now} counts={counts} />
+      <div className="future-rows">
+        {groups.ongoing.length > 0 && (
+          <MonthSection id="future-ongoing" head="진행 중">
+            {groups.ongoing.map((item, index) => (
+              <ForecastRow key={rowKey(item, index)} item={item} now={now} counts={counts} />
+            ))}
+          </MonthSection>
+        )}
+        {months.map((month, index) => (
+          <MonthSection key={month.head} id={`future-month-${index}`} head={month.head}>
+            {month.items.map((item, index) => (
+              <ForecastRow key={rowKey(item, index)} item={item} now={now} counts={counts} />
+            ))}
+          </MonthSection>
+        ))}
+        {groups.pending.length > 0 && (
+          <ul className="future-list future-pendings">
+            {groups.pending.map((line) => (
+              <li key={line} className="future-pending">
+                {line}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <FuturePanel items={forecast.items} now={now} counts={counts} />
+    </div>
   );
 }
 
