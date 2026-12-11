@@ -36,6 +36,7 @@ import { type CardDrag, cardItem, TacticCard, TimingButton } from '../tactic/Tac
 import { BLOCK_TOOLS_HINT, blockWords, FullMoveNotes, useBlockTools } from './BlockTools';
 import { CopyWarning } from './CopyWarning';
 import { errorsAt, FieldErrors, focusPressed, useEditor } from './EditorContext';
+import { StartHpDivider } from './FixedDivider';
 import {
   BlockDragCopy,
   DraggableBlock,
@@ -412,6 +413,8 @@ export function StepsEditor({
         )}
       </div>
       <div className="steps-scroll" ref={area}>
+        {/* The fixed first divider (32.3): above the list, so it is never dragged or deleted. */}
+        {thisParty && <StartHpDivider index={party} party={thisParty} />}
         {steps.length === 0 ? (
           <p className={fresh ? 'party-empty is-drop-target' : 'party-empty'}>
             카드가 없습니다. 위에서 카드를 추가하거나, 왼쪽 팔레트의 블록을 여기로 끌어다 놓으세요.

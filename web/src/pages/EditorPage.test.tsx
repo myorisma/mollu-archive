@@ -2333,14 +2333,21 @@ describe('EditorPage: the growth table', () => {
     expect(required()).toEqual([null, null]);
   });
 
-  it('puts 시작 체력 below the table, as 줄 and 만', async () => {
+  it('puts 시작 체력 as the locked first divider of the steps, as "줄 / 만" (H3, Q20)', async () => {
     serveExample();
     await openEditor();
-    const table = screen.getByRole('group', { name: '학생 상세 스펙' });
-    const hp = screen.getByRole('group', { name: '시작 체력' });
-    expect(table.compareDocumentPosition(hp) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const steps = screen.getByRole('region', { name: /택틱 수정/ });
+    const hp = within(steps).getByRole('group', { name: '시작 체력' });
+    const list = steps.querySelector('.edit-steps') as HTMLElement;
+    // Above the list, not one of its steps: nothing to drag, move or delete.
+    expect(hp.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(list.contains(hp)).toBe(false);
+    expect(hp.querySelector('.drag-handle')).toBeNull();
+    expect(within(hp).queryByRole('button')).toBeNull();
+    expect(hp.querySelector('.fixed-divider-lock')).toBeTruthy();
     expect(within(hp).getByRole('textbox', { name: '줄' })).toBeTruthy();
     expect(within(hp).getByRole('textbox', { name: '만' })).toBeTruthy();
+    expect(hp.textContent).toContain('줄/만');
     expect(hp.querySelector('.hint')).toBeNull();
   });
 
