@@ -107,19 +107,16 @@ for (const width of [1840, 1920]) {
     const blocks = await box(page, '#card-s2 .block-list');
     const memo = await box(page, '#card-s2 .memo-edit');
     const timing = await box(page, '#card-s2 .timing-editor');
-    const remove = await box(page, '#card-s2 .card-tools');
     const move = await box(page, '#card-s2 .card-move');
 
     // The memo right of the blocks, 20rem with its 16px padding inside, from the blocks' row.
     expect(memo.x).toBeGreaterThanOrEqual(blocks.x + blocks.width);
     expect(memo.width).toBeCloseTo(320, 0);
     expect(memo.y).toBeCloseTo(blocks.y, 0);
-    // 시점 and 카드 삭제 under the blocks, in the left column.
-    for (const piece of [timing, remove]) {
-      expect(piece.y).toBeGreaterThanOrEqual(blocks.y + blocks.height);
-      expect(piece.x + piece.width).toBeLessThanOrEqual(memo.x);
-    }
-    // ↑↓ at the card's top right, above the memo.
+    // 시점 under the blocks, in the left column.
+    expect(timing.y).toBeGreaterThanOrEqual(blocks.y + blocks.height);
+    expect(timing.x + timing.width).toBeLessThanOrEqual(memo.x);
+    // ↑↓, the collapse arrow and the trash at the card's top right, above the memo (T2, T6).
     expect(card.x + card.width - (move.x + move.width)).toBeLessThan(10);
     expect(move.y - card.y).toBeLessThan(10);
     expect(move.y + move.height).toBeLessThanOrEqual(memo.y);
@@ -162,11 +159,9 @@ test('keeps the card stacked on a list under 70rem (1780px)', async ({ page, con
   const blocks = await box(page, '#card-s2 .block-list');
   const timing = await box(page, '#card-s2 .timing-editor');
   const memo = await box(page, '#card-s2 .memo-edit');
-  const remove = await box(page, '#card-s2 .card-tools');
-  // The old order: blocks, 시점, the memo under them at the same left, then 카드 삭제.
+  // The old order: blocks, 시점, the memo under them at the same left.
   expect(timing.y).toBeGreaterThanOrEqual(blocks.y + blocks.height);
   expect(memo.y).toBeGreaterThan(timing.y + timing.height);
-  expect(remove.y).toBeGreaterThan(memo.y + memo.height);
   expect(memo.x).toBeCloseTo(timing.x, 0);
   const closedBlocks = await box(page, '#card-s4 .block-list');
   const closedMemo = await box(page, '#card-s4 .step-memo');
