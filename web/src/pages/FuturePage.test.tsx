@@ -171,7 +171,7 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
       '이벤트시험 이벤트 하나 · 복각4일 남음',
       '제약해제결전시험보스가4일 남음',
       '메인 스토리Vol.5 3장',
-      '총력전시험보스나D-day',
+      '총력전시험보스나늦어지는 중',
       '대결전시험보스다D-6',
     ]);
     // The 12 weeks there carry no text and are not read.
@@ -186,7 +186,7 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     expect(band.tabIndex).toBe(0);
     expect(
       [...container.querySelectorAll('.future-band-head > span')].map((each) => each.textContent),
-    ).toEqual(['다음 총력전 D-day 시험보스나 ', '다음 대결전 D-6 시험보스다 ']);
+    ).toEqual(['다음 총력전 늦어지는 중 시험보스나 ', '다음 대결전 D-6 시험보스다 ']);
     // Read lane by lane, each lane's bars by start; no dates in text.
     expect(readText(band).replace(/s+/g, ' ').trim()).toBe(
       '이벤트시험 이벤트 하나 · 복각시험 이벤트 둘이벤트 9003' +

@@ -10,6 +10,11 @@ import { KIND_LABELS } from '../labels';
 
 type Props = { items: ForecastItem[]; now: Date; counts: Map<string, number> };
 
+/** D-N to the start; a late forecast is past its day, so it says so instead (AI pick). */
+function untilStart(item: ForecastItem, now: Date): string {
+  return item.late ? '늦어지는 중' : dDay(item.startsAt as string, now);
+}
+
 /** The next Total and Grand Assault (43.2, 43.3). */
 function nextAssaults(items: ForecastItem[]): ForecastItem[] {
   return [nextOf(items, 'total_assault'), nextOf(items, 'grand_assault')].filter(
@@ -48,7 +53,7 @@ export function FuturePanel({ items, now, counts }: Props) {
             <span className={item.group === 'ongoing' ? 'future-when is-now' : 'future-when'}>
               {item.group === 'ongoing'
                 ? item.endsAt && daysLeft(item.endsAt, now)
-                : dDay(item.startsAt as string, now)}
+                : untilStart(item, now)}
             </span>
             <TacticCount item={item} counts={counts} />
           </li>
@@ -70,8 +75,8 @@ export function FutureBand({ items, now, counts }: Props) {
       <p className="future-band-head">
         {nextAssaults(items).map((item) => (
           <span key={item.kind}>
-            다음 {KIND_LABELS[item.kind]} <b>{dDay(item.startsAt as string, now)}</b>{' '}
-            {shortName(item)} <TacticCount item={item} counts={counts} />
+            다음 {KIND_LABELS[item.kind]} <b>{untilStart(item, now)}</b> {shortName(item)}{' '}
+            <TacticCount item={item} counts={counts} />
           </span>
         ))}
       </p>
