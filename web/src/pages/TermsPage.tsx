@@ -7,14 +7,14 @@ import { TERMS_VERSION } from '../legal';
 export function TermsPage() {
   return (
     <article className="legal">
-      <h1>이용약관</h1>
+      <h1>서비스 이용 약관</h1>
       <p className="draft">임시본(버전 {TERMS_VERSION}). 공개 전에 바뀝니다.</p>
 
       <h2>서비스 소개</h2>
       <p>
         몰루 아카이브는 블루 아카이브 게임 정보를 모아 두는 비공식 팬 아카이브입니다. 지금은
-        총력전·대결전 택틱을 쓰고 공유할 수 있습니다. 게임의 권리자와 관련이 없고, 광고와 후원을
-        받지 않으며 상업적으로 운영하지 않습니다.
+        총력전·대결전 택틱을 쓰고 공유할 수 있습니다. 게임의 권리자와 관련이 없고, 상업적으로
+        운영하지 않습니다.
       </p>
 
       <h2>가입</h2>

@@ -929,7 +929,7 @@ test('leaving with edits not saved asks first', async ({ page }) => {
   const ways: [string, () => Promise<unknown>][] = [
     ['a reload', leaveByScript(page, 'reload')],
     ['the logo', () => page.getByRole('link', { name: '몰루 아카이브' }).click()],
-    ['a footer link', () => page.getByRole('link', { name: '이용약관' }).click()],
+    ['a footer link', () => page.getByRole('link', { name: '서비스 이용 약관' }).click()],
   ];
   for (const [what, leave] of ways) {
     const question = await browserQuestion(page, leave);

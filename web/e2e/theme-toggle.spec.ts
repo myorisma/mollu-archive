@@ -95,8 +95,8 @@ test('pressing turns the site dark, a reload keeps it, and pressing again forget
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('몰루 아카이브');
   await expectDrawn(page, 'dark');
   await expect(toggleOf(page, 'dark')).toHaveText('라이트 모드');
-  await page.getByRole('contentinfo').getByRole('link', { name: '이용약관' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('이용약관');
+  await page.getByRole('contentinfo').getByRole('link', { name: '서비스 이용 약관' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('서비스 이용 약관');
   await expectDrawn(page, 'dark');
 
   await toggleOf(page, 'dark').click();
@@ -105,7 +105,7 @@ test('pressing turns the site dark, a reload keeps it, and pressing again forget
   expect(await stored(page)).toBeNull();
 
   await page.reload();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('이용약관');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('서비스 이용 약관');
   await expectDrawn(page, 'light');
   expect(errors).toEqual([]);
 });

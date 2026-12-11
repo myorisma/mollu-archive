@@ -767,7 +767,7 @@ for (const width of [390, 320, 1024]) {
         return footer === null ? Number.POSITIVE_INFINITY : footer.y + footer.height;
       })
       .toBeLessThanOrEqual(dock.y);
-    for (const name of ['이용약관', '개인정보처리방침']) {
+    for (const name of ['서비스 이용 약관', '개인정보처리방침']) {
       const link = await page.getByRole('contentinfo').getByRole('link', { name }).boundingBox();
       if (link === null) throw new Error(`no ${name}`);
       expect(link.y + link.height, name).toBeLessThanOrEqual(dock.y);
