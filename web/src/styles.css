@@ -2492,11 +2492,6 @@ input {
   display: none;
 }
 
-/* The clear time keeps its label first, the rule after it (5.10c): only dividers are centred. */
-.read-clear-time::before {
-  display: none;
-}
-
 /*
  * No names by the faces (direction.md 29.7: "이름 보기" was removed, names never show): the chips'
  * faces are left, each with its name bubble. A name standing for a missing face (.is-fallback)
@@ -7368,6 +7363,22 @@ li[data-dnd-dragging] > .drag-handle {
   text-align: center;
 }
 
+/* The closing line under the steps (38.5): after the slot, lined up with the cards, its lock in
+   the drag handles' column as 시작 체력's. */
+.steps-closing {
+  position: relative;
+  margin: 0 16px 24px calc(2.25rem + 6px);
+}
+
+.steps-add-slot:has(+ .steps-closing) {
+  margin-bottom: var(--space-2);
+}
+
+.steps-closing > .read-clear-time {
+  min-height: 2.75rem;
+  margin: 0;
+}
+
 /* A palette chip carried below the last step: the slot is where its card goes. */
 .steps-add-slot.is-drop-target {
   border: 2px solid var(--ink);
@@ -7451,6 +7462,10 @@ li[data-dnd-dragging] > .drag-handle {
 
   .steps-add-slot {
     margin: var(--space-3) 8px 16px calc(2.25rem + 2px);
+  }
+
+  .steps-closing {
+    margin: 0 8px 16px calc(2.25rem + 2px);
   }
 
   .steps-scroll > .edit-steps > li {
@@ -10388,6 +10403,19 @@ li[data-dnd-dragging] > .drag-handle {
    divider's grammar. */
 .read-clear-time {
   margin: var(--space-5) 0 0;
+}
+
+/* The score and the clear time, 1em apart, each whole; stacked and centred when they do not fit
+   beside the rules (38.5). */
+.read-clear-time > .step-divider-label {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 1em;
+}
+
+.closing-piece {
+  white-space: nowrap;
 }
 
 /* The read screen in the 100rem frame (33.2): the notices, the head, the party tabs, 편성 and the

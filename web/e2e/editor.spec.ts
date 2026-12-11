@@ -239,7 +239,7 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
     page.locator('.read-strip').getByRole('button', { name: '참고 영상' }),
   ).toBeVisible();
   await expect(page.locator('.party-panel:not([hidden]) .read-clear-time')).toHaveText(
-    '클리어 타임 03:05.250',
+    '점수 4006+ 클리어 타임 03:05.250',
   );
   await expect(page.locator('p.read-description')).toHaveText('끝까지 브라우저에서 썼습니다.');
   const panel = page.getByRole('tabpanel');

@@ -198,3 +198,44 @@ test('adds at the dotted slot after the last step; the header has no adders (T1 
   await expect(box(page).locator('.edit-steps > li').last()).toHaveClass(/step-divider-edit/);
   await expect(head(page).getByRole('heading', { level: 3 })).toContainText('21/300');
 });
+
+test('closes the steps with the score and the clear time, locked and centred (38.5)', async ({
+  page,
+  context,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page, {
+    document: LONG_DOCUMENT,
+    score: '39528000',
+    clearTime: '03:12.345',
+  });
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    if (width === 1280) await openEditor(page, publicId);
+    const closing = scroller(page).locator('.steps-closing');
+    await expect(closing.locator('.closing-piece')).toHaveText([
+      '점수 39,528,000',
+      '클리어 타임 03:12.345',
+    ]);
+    // Last: after the slot. Its lock in the handles' column; nothing to press.
+    const slot = await scroller(page).locator('.steps-add-slot').boundingBox();
+    const own = await closing.boundingBox();
+    expect(own?.y ?? 0).toBeGreaterThan((slot?.y ?? 0) + (slot?.height ?? 0) - 1);
+    const lock = await closing.locator('.fixed-divider-lock').boundingBox();
+    const handle = await box(page).locator('.drag-handle').first().boundingBox();
+    expect(lock?.x).toBeCloseTo(handle?.x ?? -1, 0);
+    await expect(closing.getByRole('button')).toHaveCount(0);
+    // Centred between the rules.
+    const label = await closing.locator('.step-divider-label').boundingBox();
+    const line = await closing.locator('.read-clear-time').boundingBox();
+    expect(
+      Math.abs(
+        (label?.x ?? 0) + (label?.width ?? 0) / 2 - ((line?.x ?? 0) + (line?.width ?? 0) / 2),
+      ),
+    ).toBeLessThanOrEqual(1);
+    // On a phone the two pieces stack.
+    const [score, time] = await closing.locator('.closing-piece').all();
+    const stacked = ((await time.boundingBox())?.y ?? 0) > ((await score.boundingBox())?.y ?? 0);
+    expect(stacked).toBe(width === 390);
+  }
+});
