@@ -32,7 +32,8 @@ export function StudentFigure({
       {face.src !== null ? (
         <FaceTile name={bubble ?? student.label} main={main}>
           <StudentFace face={face} size={size} className="student-face" formNo={student.formNo} />
-          {symbol}
+          {/* A layer of the face's shape, so a tab as wide as the face keeps its corner (38.3). */}
+          {symbol && <span className="face-tab-layer">{symbol}</span>}
         </FaceTile>
       ) : (
         <>

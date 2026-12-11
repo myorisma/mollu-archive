@@ -163,7 +163,9 @@ describe('PreviewPage', () => {
     expect(document.querySelector('.read-strip .read-score')?.textContent).toBe('점수 1,234,567');
     expect(screen.getByRole('button', { name: '참고 영상' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /좋아요/ })).toBeNull();
-    expect(document.querySelector('.read-clear-time')?.textContent).toBe('클리어 타임 02:59.000');
+    expect(document.querySelector('.read-clear-time')?.textContent).toBe(
+      '점수 1,234,567 클리어 타임 02:59.000',
+    );
   });
 
   it('hears its own channel only', async () => {

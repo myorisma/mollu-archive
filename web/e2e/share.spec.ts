@@ -380,7 +380,7 @@ test('the head and the row for the author, a member and a visitor (5.10c)', asyn
   await expect(strip.getByRole('button', { name: '참고 영상' })).toBeVisible();
   await expect(page.locator('.read-head')).not.toContainText('03:12.345');
   await expect(page.locator('.party-panel:not([hidden]) .read-clear-time')).toHaveText(
-    '클리어 타임 03:12.345',
+    '점수 39,528,000 클리어 타임 03:12.345',
   );
   await expect(rowWords(page)).toHaveText([
     '편집',

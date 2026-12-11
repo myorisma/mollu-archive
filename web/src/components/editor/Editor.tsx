@@ -78,10 +78,11 @@ import {
   type StatusTone,
   type StepsStatus,
 } from './EditorContext';
+import { startHpFocus } from './FixedDivider';
 import { specFocus } from './GrowthTable';
 import { LeaveGuard } from './LeaveGuard';
 import { Palette } from './Palette';
-import { PartySetup, startHpFocus } from './PartySetup';
+import { PartySetup } from './PartySetup';
 import { revealStep } from './revealStep';
 import { SaveState } from './SaveState';
 import { cardWords, StepsEditor, stepFocus, timingFocus } from './StepsEditor';

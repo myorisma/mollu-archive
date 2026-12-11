@@ -140,6 +140,12 @@ async function namesStayOnOneLine(context: BrowserContext, page: Page) {
         if (row.scrollWidth > row.clientWidth) {
           problems.push(`${label}: row ${row.scrollWidth} > ${row.clientWidth}`);
         }
+        // The grip stands outside the frame, 4px left of it (direction.md 38.2).
+        const frame = row.getBoundingClientRect();
+        const grip = row.querySelector(':scope > svg:first-child')?.getBoundingClientRect();
+        if (!grip || Math.abs(frame.left - grip.right - 4) > 0.5) {
+          problems.push(`${label}: grip ends at ${grip?.right}, frame starts at ${frame.left}`);
+        }
         const end = row.querySelector('.pal-end')?.getBoundingClientRect();
         const names = row.querySelectorAll(
           '.student-name, .pal-ex-tag-name, .pal:not(.pal-skill) > span',

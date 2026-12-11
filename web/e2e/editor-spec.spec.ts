@@ -86,7 +86,7 @@ test('퍼펙트 적용 fills and shuts a row, is saved, and is shown in the prev
   if (process.env.MOLLU_SCREENSHOTS) {
     // The shut row and the 시작 체력 fields, for the review by eye.
     const growth = page.locator('.party-panel:not([hidden]) .growth');
-    const hpField = page.locator('.party-panel:not([hidden]) .start-hp-field');
+    const hpField = page.locator('.party-panel:not([hidden]) .fixed-divider');
     await page.getByLabel('줄', { exact: true }).fill('111');
     await page.getByLabel('만', { exact: true }).fill('1000');
     await shutStar.focus();
@@ -300,7 +300,7 @@ test('on a phone the star cell is a chip that opens the same stars in a popover'
   // A press outside closes it; pressed again, the lit last star empties.
   await chip.click();
   await expect(pop).toBeVisible();
-  await page.getByRole('heading', { name: '학생 상세 스펙' }).click();
+  await page.locator('.party-panel:not([hidden]) .growth-hint').click();
   await expect(pop).toHaveCount(0);
   await chip.click();
   await radio('전무 1').click();
@@ -448,7 +448,7 @@ const SEASONS = [
 }));
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`the table folds, 시작 체력 sits below it, and the season picker picks (${theme})`, async ({
+  test(`the table folds, 시작 체력 heads the steps, and the season picker picks (${theme})`, async ({
     page,
     context,
   }, testInfo) => {
@@ -476,13 +476,13 @@ for (const theme of ['light', 'dark'] as const) {
       });
       await shoot(`spec-right-${at}`);
 
-      // 시작 체력 is right under the table: "[ ] 줄 / [ ] 만".
-      const hp = page
-        .locator('.party-panel:not([hidden])')
-        .getByRole('group', { name: '시작 체력' });
-      const tableBox = await table(page).boundingBox();
+      // 시작 체력 is the steps' locked first divider, "[ ] 줄 / [ ] 만", its lock in the drag
+      // handles' column (H3, Q20 가).
+      const steps = page.locator('.party-panel:not([hidden]) .steps-scroll');
+      const hp = steps.getByRole('group', { name: '시작 체력' });
       const hpBox = await hp.boundingBox();
-      expect(hpBox?.y ?? 0).toBeGreaterThan((tableBox?.y ?? 0) + (tableBox?.height ?? 0));
+      const empty = await steps.locator('.party-empty').boundingBox();
+      expect((hpBox?.y ?? 0) + (hpBox?.height ?? 0)).toBeLessThanOrEqual(empty?.y ?? 0);
       await expect(hp.getByRole('textbox', { name: '줄' })).toBeVisible();
       await expect(hp.getByRole('textbox', { name: '만' })).toBeVisible();
       await hp.scrollIntoViewIfNeeded();
@@ -497,26 +497,22 @@ for (const theme of ['light', 'dark'] as const) {
       expect((noteBox?.y ?? 0) + (noteBox?.height ?? 0)).toBeLessThanOrEqual(scrollBox?.y ?? 0);
       await expect(growth.locator('.growth-status')).toHaveCount(0);
 
-      // Folded, only the title row stays; open again. The button keeps its place in the table's
-      // box (measured from the box, as the page may scroll when it gets shorter).
-      const heading = growth.getByRole('heading', { name: '학생 상세 스펙' });
-      const foldButton = growth.locator('.growth-fold');
+      // Folded, only the summary stays, its chevron turned; open again (direction.md 32.8 Q19,
+      // 29.2). The summary keeps its place in the section's box.
+      const summary = growth.locator('summary');
+      await expect(summary).toHaveClass('fold-summary');
       const fromBox = async () => {
-        const [box, button] = [await growth.boundingBox(), await foldButton.boundingBox()];
-        return { x: (button?.x ?? 0) - (box?.x ?? 0), y: (button?.y ?? 0) - (box?.y ?? 0) };
+        const [box, top] = [await growth.boundingBox(), await summary.boundingBox()];
+        return { x: (top?.x ?? 0) - (box?.x ?? 0), y: (top?.y ?? 0) - (box?.y ?? 0) };
       };
       const openPlace = await fromBox();
-      await growth.getByRole('button', { name: '접기' }).click();
+      await summary.click();
       await expect(table(page)).toBeHidden();
-      await expect(heading).toBeVisible();
-      await expect(growth.getByRole('button', { name: '펼치기' })).toHaveAttribute(
-        'aria-expanded',
-        'false',
-      );
+      await expect(summary).toBeVisible();
       expect(await fromBox()).toEqual(openPlace);
       await growth.scrollIntoViewIfNeeded();
       await shoot(`spec-folded-${at}`);
-      await growth.getByRole('button', { name: '펼치기' }).click();
+      await summary.click();
       await expect(table(page)).toBeVisible();
       expect(await fromBox()).toEqual(openPlace);
     }

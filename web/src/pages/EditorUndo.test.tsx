@@ -53,7 +53,22 @@ describe('the steps box', () => {
       within(head)
         .getAllByRole('button')
         .map((button) => button.getAttribute('aria-label') ?? button.textContent),
-    ).toEqual(['+ 카드 추가', '+ 구분선 추가', '실행 취소', '다시 실행']);
+    ).toEqual(['실행 취소', '다시 실행']);
+    // The adders are the dotted slot at the list's end (T1 가), after the last step.
+    const slot = box().querySelector('.steps-add-slot') as HTMLElement;
+    expect(
+      within(slot)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['+ 카드', '+ 구분선']);
+    // Spoken as words, not "plus".
+    expect(
+      within(slot)
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['카드 추가', '구분선 추가']);
+    const list = box().querySelector('.edit-steps') as HTMLElement;
+    expect(list.compareDocumentPosition(slot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // Nothing to undo yet: both off, with their keys.
     expect(isOff(undoButton())).toBe(true);
     expect(isOff(redoButton())).toBe(true);
@@ -128,7 +143,7 @@ describe('the keys 1–6', () => {
     editServer({}, editResponse());
     await openEditor();
 
-    const add = within(box()).getByRole('button', { name: '+ 카드 추가' });
+    const add = within(box()).getByRole('button', { name: '카드 추가' });
     add.focus();
     fireEvent.keyDown(add, { key: '1' });
     expect(status().textContent).toBe('카드를 먼저 고르세요.');
@@ -218,9 +233,9 @@ describe("the open divider's 구분선 위로 and 구분선 아래로", () => {
     expect(within(box()).queryByRole('button', { name: '구분선 위로' })).toBeNull();
     fireEvent.click(button('2페이즈, 구분선'));
     expect(button('구분선 아래로').getAttribute('title')).toBe('구분선 아래로');
-    // Beside the removal.
-    expect(button('구분선 위로').closest('.card-tools')).toBe(
-      button('구분선 삭제').closest('.card-tools'),
+    // Beside the trash, in the corner.
+    expect(button('구분선 위로').closest('.card-move')).toBe(
+      button('구분선 삭제').closest('.card-move'),
     );
     const before = order();
 
@@ -234,7 +249,7 @@ describe("the open divider's 구분선 위로 and 구분선 아래로", () => {
 
     // A new divider comes right after the open one; ↑ puts it before it.
     fireEvent.click(button('2페이즈, 구분선'));
-    fireEvent.click(within(box()).getByRole('button', { name: '+ 구분선 추가' }));
+    fireEvent.click(within(box()).getByRole('button', { name: '구분선 추가' }));
     await act(() => settle());
     const labels = () =>
       [...box().querySelectorAll('.step-divider-label')].map((label) => label.textContent);
@@ -448,6 +463,62 @@ describe('되돌리기 after a step is deleted', () => {
     expect(document.getElementById('card-s1')).toBeNull();
   });
 
+  it('puts a collapse arrow and a trash on the open card, and a trash on every closed step (T2, T6)', async () => {
+    editServer({}, editResponse());
+    await openEditor();
+    // Closed: each card and divider has its own trash, named for it.
+    expect(
+      [...box().querySelectorAll('.edit-steps > li .step-trash')].map((each) =>
+        each.getAttribute('aria-label'),
+      ),
+    ).toEqual([
+      '6.5 카드 삭제',
+      '03:30.000 카드 삭제',
+      '2페이즈 구분선 삭제',
+      '시점 없는 카드 삭제',
+    ]);
+    chooseFirstCard();
+    const corner = document.querySelector('#card-s1 .card-move') as HTMLElement;
+    expect(
+      within(corner)
+        .getAllByRole('button')
+        .map((each) => each.getAttribute('aria-label')),
+    ).toEqual(['카드 위로', '카드 아래로', '카드 닫기', '카드 삭제']);
+    // No text delete at the bottom any more.
+    expect(document.querySelector('#card-s1 .card-tools')).toBeNull();
+    fireEvent.click(within(corner).getByRole('button', { name: '카드 닫기' }));
+    expect(screen.getByRole('button', { name: '코스트 6.5' }).getAttribute('aria-pressed')).toBe(
+      'false',
+    );
+
+    // A closed card goes at once, with the same notice and one undo.
+    fireEvent.click(within(box()).getByRole('button', { name: '03:30.000 카드 삭제' }));
+    expect(document.getElementById('card-s2')).toBeNull();
+    expect(status().textContent).toBe('카드를 지웠습니다 · 되돌리기');
+    fireEvent.click(within(box()).getByRole('button', { name: '2페이즈 구분선 삭제' }));
+    expect(status().textContent).toBe('구분선을 지웠습니다 · 되돌리기');
+    await act(async () => {
+      fireEvent.click(takeBack() as HTMLElement);
+    });
+    expect(box().querySelector('.step-divider-edit')).not.toBeNull();
+  });
+
+  it("puts the focus on the next step's band after a closed card's trash, else the one before", async () => {
+    editServer({}, editResponse());
+    await openEditor();
+    const divider = () => within(box()).getByRole('button', { name: '2페이즈, 구분선' });
+    // The band, not the next trash: a second Enter must not delete a second step.
+    await act(async () => {
+      fireEvent.click(within(box()).getByRole('button', { name: '03:30.000 카드 삭제' }));
+    });
+    await waitFor(() => expect(document.activeElement).toBe(divider()));
+    // The last step: the one before it.
+    await act(async () => {
+      fireEvent.click(within(box()).getByRole('button', { name: '시점 없는 카드 삭제' }));
+    });
+    await waitFor(() => expect(document.activeElement).toBe(divider()));
+  });
+
   it('goes with the next status line or edit', async () => {
     editServer({}, editResponse());
     await openEditor();
@@ -455,7 +526,7 @@ describe('되돌리기 after a step is deleted', () => {
     fireEvent.click(within(box()).getByRole('button', { name: '카드 삭제' }));
     expect(takeBack()).not.toBeNull();
     // Another status line: a digit with no card chosen.
-    const add = within(box()).getByRole('button', { name: '+ 카드 추가' });
+    const add = within(box()).getByRole('button', { name: '카드 추가' });
     add.focus();
     fireEvent.keyDown(add, { key: '1' });
     expect(status().textContent).toBe('카드를 먼저 고르세요.');
@@ -488,7 +559,7 @@ describe('되돌리기 and the focus, and the same words said twice', () => {
     await act(async () => {
       fireEvent.keyDown(takeBack(), { key: '1' });
     });
-    expect(document.activeElement).toBe(within(box()).getByRole('button', { name: '+ 카드 추가' }));
+    expect(document.activeElement).toBe(within(box()).getByRole('button', { name: '카드 추가' }));
   });
 
   it('says the same words again when they repeat', async () => {

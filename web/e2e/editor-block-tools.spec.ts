@@ -38,6 +38,7 @@ const DOCUMENT = {
               target: { kind: 'student', studentId: 10001 },
             },
             { type: 'custom', id: 'd', label: '직접 블록' },
+            { type: 'ex', id: 'g', studentId: 10004, target: { kind: 'boss' } },
           ],
         },
         {
@@ -71,7 +72,7 @@ async function open(page: Page, context: Parameters<typeof createTactic>[0]) {
   await expect(item(page, 'a')).toBeVisible();
 }
 
-test('a block with a target is one 68px plate, and the card being edited keeps a pale one', async ({
+test('a block with a target is one 60px plate, and the card being edited keeps a pale one', async ({
   page,
   context,
 }) => {
@@ -87,15 +88,22 @@ test('a block with a target is one 68px plate, and the card being edited keeps a
     };
   });
   const { height, ...look } = plate;
-  expect(look).toEqual({ edge: '2px', round: '10px', padding: '10px 8px 10px 6px' });
-  expect(height).toBeCloseTo(68, 1);
+  expect(look).toEqual({ edge: '2px', round: '10px', padding: '6px 8px 6px 6px' });
+  expect(height).toBeCloseTo(60, 1);
+  // A form badge (-2px on the face, top-left) stays at least 4px inside the frame's 2px edge, top and
+  // left. The top gap is exactly 4px, so half a pixel is allowed for rounding.
+  const formed = item(page, 'g');
+  const plateBox = await box(formed);
+  const badge = await box(formed.locator('.form-badge'));
+  expect(badge.y - (plateBox.y + 2)).toBeGreaterThanOrEqual(3.5);
+  expect(badge.x - (plateBox.x + 2)).toBeGreaterThanOrEqual(3.5);
   // No names under the faces.
   await expect(page.locator('.edit-steps .block .student-name')).toHaveCount(0);
 
   // Without a target, in the card being edited: the same plate in --line, round the face and "+".
   const pale = item(page, 'b');
   await expect(pale).toHaveClass(/\bis-pale\b/);
-  expect((await box(pale)).height).toBeCloseTo(68, 1);
+  expect((await box(pale)).height).toBeCloseTo(60, 1);
   const colours = await page.evaluate(() => {
     const probe = document.createElement('span');
     document.body.append(probe);
@@ -229,7 +237,7 @@ test('a deleted card comes back with 되돌리기 in the status line', async ({ 
   const head = page.locator('.steps-head');
   const list = page.locator('.steps-scroll');
   const before = { head: await box(head), list: await box(list) };
-  await page.getByRole('button', { name: '카드 삭제' }).click();
+  await page.getByRole('button', { name: '카드 삭제', exact: true }).click();
   await expect(page.locator('#card-s1')).toHaveCount(0);
   await expect(page.locator('.steps-undo')).toBeVisible();
   expect((await box(head)).height).toBeCloseTo(before.head.height, 1);
@@ -256,17 +264,17 @@ test('a deleted card comes back with 되돌리기 in the status line', async ({ 
   await expect(status).toHaveText('실행 취소: 카드 삭제 (Auto 카드)');
 
   // Ctrl+Z or a digit pressed on the focused 되돌리기 takes it away: the focus goes to the card it
-  // brought back, or to "+ 카드 추가", never to the page.
-  await page.getByRole('button', { name: '카드 삭제' }).click();
+  // brought back, or to the end slot's "+ 카드", never to the page.
+  await page.getByRole('button', { name: '카드 삭제', exact: true }).click();
   await takeBack.focus();
   await page.keyboard.press('Control+z');
   await expect(page.locator('#card-s1')).toHaveCount(1);
   await expect(page.locator('[data-focus="step-s1"]')).toBeFocused();
-  await page.getByRole('button', { name: '카드 삭제' }).click();
+  await page.getByRole('button', { name: '카드 삭제', exact: true }).click();
   await takeBack.focus();
   await page.keyboard.press('1');
   await expect(takeBack).toHaveCount(0);
-  await expect(page.getByRole('button', { name: '+ 카드 추가' })).toBeFocused();
+  await expect(page.getByRole('button', { name: '카드 추가', exact: true })).toBeFocused();
 });
 
 // Safari, and Firefox on macOS, leave the focus on the page on a mouse click: the next mouse action
@@ -277,9 +285,9 @@ test('a mouse action after a delete leaves the focus and the scroll alone', asyn
   context,
 }) => {
   await open(page, context);
-  await page.getByRole('button', { name: '카드 삭제' }).click();
+  await page.getByRole('button', { name: '카드 삭제', exact: true }).click();
   await expect(page.locator('.steps-undo')).toBeVisible();
-  const adder = page.getByRole('button', { name: '+ 카드 추가' });
+  const adder = page.getByRole('button', { name: '카드 추가', exact: true });
   const scrolled = () =>
     page.evaluate(() => [window.scrollY, document.querySelector('.steps-scroll')?.scrollTop]);
   const press = async (target: Locator) => {
