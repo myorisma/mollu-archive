@@ -96,6 +96,18 @@ describe('the steps box', () => {
     ]);
     expect(palette.querySelector('.pal-key-hint')?.textContent).toBe(' 숫자 키 1–6');
   });
+
+  it("says where the slot's adders put the new step: at the end, or right after the chosen one", async () => {
+    editServer({}, editResponse());
+    await openEditor();
+    const spoken = () =>
+      (document.querySelector('p.visually-hidden[aria-live="polite"]') as HTMLElement).textContent;
+    fireEvent.click(within(box()).getByRole('button', { name: '카드 추가' }));
+    await waitFor(() => expect(spoken()).toBe('카드를 맨 끝에 추가했습니다.'));
+    chooseFirstCard();
+    fireEvent.click(within(box()).getByRole('button', { name: '구분선 추가' }));
+    await waitFor(() => expect(spoken()).toBe('구분선을 6.5 카드 바로 뒤에 추가했습니다.'));
+  });
 });
 
 describe('the keys 1–6', () => {

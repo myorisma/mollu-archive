@@ -252,7 +252,11 @@ export function StepsEditor({
     );
     onChoose(id);
     onChooseBlock(null);
-    announce(kind === 'card' ? '카드를 추가했습니다.' : '구분선을 추가했습니다.');
+    // Say where it went: the slot sits at the end, but a chosen step takes it right after itself.
+    const where = steps.some((step) => step.id === chosen)
+      ? `${cardCalled(steps, chosen as string)} 바로 뒤에`
+      : '맨 끝에';
+    announce(`${kind === 'card' ? '카드를' : '구분선을'} ${where} 추가했습니다.`);
     focusLater(stepFocus(id));
   }
 
