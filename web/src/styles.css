@@ -6188,24 +6188,12 @@ details[open] > .fold-summary::after {
   max-width: none;
 }
 
-/* Palette | party. */
+/* Palette | party. The docked palette is 18rem, so no name in it wraps (36.1). */
 .editor-grid {
   display: grid;
-  grid-template-columns: 14.5rem minmax(0, 1fr);
+  grid-template-columns: 18rem minmax(0, 1fr);
   gap: var(--space-5);
   align-items: start;
-}
-
-/* Once the cards stop at 64rem the palette takes 17rem, so its long names wrap less (33.2). An
-   inline-size container: a size one would contain the height too and collapse the editor. */
-.page > .editor {
-  container: editor / inline-size;
-}
-
-@container editor (inline-size >= 83rem) {
-  .editor-grid {
-    grid-template-columns: 17rem minmax(0, 1fr);
-  }
 }
 
 /* The palette: the editor's fog panel, docked, so no shadow. */
@@ -6290,6 +6278,11 @@ details[open] > .fold-summary::after {
   color: var(--ink-muted);
 }
 
+/* A palette name never wraps (36.1): the palette is wide enough for it. */
+.pal .student-name {
+  white-space: nowrap;
+}
+
 .pal-end {
   display: flex;
   flex: none;
@@ -6335,7 +6328,7 @@ details[open] > .fold-summary::after {
 /*
  * A student's EX chip with its EX step tags' chips under it (direction.md 5.8 "EX 단계 태그
  * 버튼"): a line of its own, the tag chips 20px in, each after a 1.5px --line-strong L that comes
- * down from the chip above to its middle. A long name goes on to a second line.
+ * down from the chip above to its middle.
  */
 .pal-ex-family {
   display: flex;
@@ -6345,11 +6338,39 @@ details[open] > .fold-summary::after {
   gap: 6px;
 }
 
+/* Two lines (36.1): the student's name on the first, to the row's end; the tag's name in 12px
+   under it, with the EX kind tag at its right. */
 .pal-ex-tag {
   position: relative;
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  gap: 0 6px;
   width: calc(100% - 20px);
   margin-inline-start: 20px;
-  padding-block: 4px;
+  padding-block: 2px;
+}
+
+.pal-ex-tag > svg:first-child,
+.pal-ex-tag > .pal-face {
+  grid-row: 1 / 3;
+}
+
+.pal-ex-tag .student-name {
+  grid-column: 3 / 5;
+  grid-row: 1;
+  align-self: end;
+}
+
+.pal-ex-tag-name {
+  grid-column: 3;
+  grid-row: 2;
+  font-size: var(--size-2xs);
+  white-space: nowrap;
+}
+
+.pal-ex-tag > .pal-end {
+  grid-column: 4;
+  grid-row: 2;
 }
 
 .pal-ex-tag::before {
@@ -6366,7 +6387,7 @@ details[open] > .fold-summary::after {
 }
 
 .pal-ex-tag-words {
-  min-width: 0;
+  display: contents;
 }
 
 /* The boss group with no chip to show: a sentence, no dotted box, which would read as a chip. Its
@@ -9463,6 +9484,14 @@ li[data-dnd-dragging] > .drag-handle {
     grid-row: 4 / -1;
     position: sticky;
     top: var(--space-5);
+    /* A group taller than the window scrolls inside, so its end is never out of reach. */
+    max-height: calc(100dvh - 2 * var(--space-5));
+    overflow: auto;
+  }
+
+  /* Without the status line (no import yet) the first group is on the third row. */
+  .future:not(:has(> .future-status)) > .future-group[aria-labelledby="future-undated"] {
+    grid-row: 3 / -1;
   }
 }
 
@@ -10217,9 +10246,9 @@ li[data-dnd-dragging] > .drag-handle {
   max-width: 40rem;
 }
 
-/* Once the page's content is the full frame, two panes: the left column as above, the cards and
-   the clear time on the right from the top. A container query, so it follows the sidebar's
-   state. The section and the shown panel give their children to the grid (display: contents);
+/* Once the page's content is the full frame, two panes: the left column as above, the cards with
+   the clear time right under them (user decision 2026-12-11, 37.1) on the right from the top. A
+   container query, so it follows the sidebar's state. The section and the shown panel give their children to the grid (display: contents);
    a panel that takes the focus itself (no card) stays a box in the left column. */
 .site-frame > .page:has(> .read) {
   container: page / inline-size;
@@ -10232,7 +10261,7 @@ li[data-dnd-dragging] > .drag-handle {
     /* At most six pieces on the left (two notices, the head, the tabs, 편성, the delete). The
        cards span them and a closing 1fr row, which takes their extra height, so the left rows
        do not stretch. */
-    grid-template-rows: repeat(6, auto) 1fr auto;
+    grid-template-rows: repeat(6, auto) 1fr;
     column-gap: var(--space-6);
     align-items: start;
   }
@@ -10252,15 +10281,13 @@ li[data-dnd-dragging] > .drag-handle {
     margin-top: var(--space-6);
   }
 
-  .read .party-panel > .step-list {
+  .read .party-panel > .party-cards {
     grid-column: 2;
-    grid-row: 1 / -2;
-    margin-top: 0;
+    grid-row: 1 / -1;
   }
 
-  .read .tactic-view > .read-clear-time {
-    grid-column: 2;
-    grid-row: -2 / -1;
+  .read .party-cards > .step-list {
+    margin-top: 0;
   }
 }
 

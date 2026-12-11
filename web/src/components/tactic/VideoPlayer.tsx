@@ -140,6 +140,12 @@ function miniPlace(columnRight: number): Mini {
   return wide && width >= SIDE.min ? { mode: 'side', width } : { mode: 'dock' };
 }
 
+/** The content column's right end: the read screen's whole content, whose cards may reach past
+    the head (33.2), else the player's own place. */
+function contentRight(place: Element): number {
+  return (place.closest('.read') ?? place).getBoundingClientRect().right;
+}
+
 /**
  * The player under the band: 16:9, the band's width, then "YouTube에서 보기 ↗" and "× 영상 닫기".
  * When its place scrolls out of view above, the same box becomes a fixed mini player: the iframe
@@ -218,7 +224,7 @@ function useMiniPlayer(
       if (above) {
         // Hold the place at the box's height before the box leaves the flow.
         setHeld(box.current?.offsetHeight ?? null);
-        setMini(miniPlace(place.getBoundingClientRect().right));
+        setMini(miniPlace(contentRight(place)));
       } else {
         setMini(null);
         setHeld(null);
@@ -234,7 +240,7 @@ function useMiniPlayer(
     if (!shown) return;
     const resized = () => {
       const place = slot.current;
-      if (place) setMini(miniPlace(place.getBoundingClientRect().right));
+      if (place) setMini(miniPlace(contentRight(place)));
     };
     window.addEventListener('resize', resized);
     return () => window.removeEventListener('resize', resized);

@@ -135,8 +135,10 @@ test('a visitor reads a link-shared tactic', async ({ page }) => {
   await expect(page.locator('.read-notice')).toHaveCount(0);
   await expect(page.getByRole('region', { name: '택틱 정보' })).toHaveCount(0);
   await expect(page.locator('p.read-description')).toHaveText(seeded.description);
-  // The clear time closes the tactic body, outside the party panels.
-  await expect(page.locator('.read-clear-time')).toHaveText('클리어 타임 03:05.250');
+  // The clear time closes the shown party's cards.
+  await expect(page.locator('.party-panel:not([hidden]) .read-clear-time')).toHaveText(
+    '클리어 타임 03:05.250',
+  );
 
   const tabs = page.getByRole('tablist', { name: '파티' }).getByRole('tab');
   await expect(tabs).toHaveText(['1파티']);
@@ -868,4 +870,10 @@ test('the cards take the frame, and beside the head once the frame is full', asy
   expect(right.x).toBe(left.x + 640 + 32);
   expect(right.y).toBe(left.y);
   expect((await box('.party-lineup')).width).toBe(640);
+  // The clear time right under the cards, in their column, 24px after the last card (user
+  // decision 2026-12-11).
+  const last = await box(`${steps} > li:last-child`);
+  const time = await box('.party-panel:not([hidden]) .read-clear-time');
+  expect(time.x).toBe(right.x);
+  expect(Math.abs(time.y - (last.y + last.height) - 24)).toBeLessThanOrEqual(1);
 });

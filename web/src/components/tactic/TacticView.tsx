@@ -58,7 +58,10 @@ export function TacticView({
         파티
       </h2>
       {parties.length === 0 ? (
-        <p>파티가 없습니다.</p>
+        <>
+          <p>파티가 없습니다.</p>
+          <ClearTimeLine clearTime={clearTime} />
+        </>
       ) : (
         <>
           <div className="party-bar">
@@ -84,31 +87,36 @@ export function TacticView({
                 tabIndex={hasCard ? undefined : 0}
               >
                 <PartyLineup party={each} index={index} names={names} />
-                {each.steps.length === 0 ? (
-                  <p className="party-empty">카드가 없습니다.</p>
-                ) : (
-                  <StepList
-                    steps={each.steps}
-                    names={names}
-                    pressed={pressed.get(index) ?? null}
-                    onPress={(stepId) => onPress(index, stepId)}
-                  />
-                )}
+                {/* The cards and the clear time under them, one box: the wide read screen puts
+                    it in its right column (styles.css, 33.2). */}
+                <div className="party-cards">
+                  {each.steps.length === 0 ? (
+                    <p className="party-empty">카드가 없습니다.</p>
+                  ) : (
+                    <StepList
+                      steps={each.steps}
+                      names={names}
+                      pressed={pressed.get(index) ?? null}
+                      onPress={(stepId) => onPress(index, stepId)}
+                    />
+                  )}
+                  <ClearTimeLine clearTime={clearTime} />
+                </div>
               </div>
             );
           })}
         </>
       )}
-      <ClearTimeLine clearTime={clearTime} />
     </section>
   );
 }
 
 /**
- * "클리어 타임 03:12.345 ┄┄" (direction.md 5.10c "Clear time"): one closing line under the party
- * panels, outside them, the same whichever tab is open, since the time is the whole tactic's and
- * not one party's. It takes the step divider's grammar (the label, then a dotted rule to the end)
- * and is drawn only when set.
+ * "클리어 타임 03:12.345 ┄┄" (direction.md 5.10c "Clear time"): the closing line under the cards,
+ * the same whichever tab is open, since the time is the whole tactic's and not one party's; each
+ * panel draws it after its cards, so the wide read screen keeps it right under them (user
+ * decision 2026-12-11, 37.1). It takes the step divider's grammar (the label, then a dotted rule
+ * to the end) and is drawn only when set.
  */
 export function ClearTimeLine({ clearTime }: { clearTime?: string | null }) {
   const time = clearTime?.trim() ?? '';

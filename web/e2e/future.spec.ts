@@ -352,3 +352,22 @@ test('"날짜 미정" moves beside the timeline from 110rem', async ({ page }) =
   expect(under?.x).toBe(first?.x);
   expect(under?.y).toBeGreaterThan(first?.y ?? 0);
 });
+
+// Before any import there is no status line; "날짜 미정" still starts at the first group's top.
+test('"날짜 미정" starts at the first group without the status line', async ({ page }) => {
+  await serveForecast(page);
+  await page.route('**/api/v1/forecast', (route) =>
+    route.fulfill({ json: sampleForecast({ lastImportAt: null }) }),
+  );
+  await page.setViewportSize({ width: 1760, height: 900 });
+  await page.goto('/future');
+  await waitForRows(page);
+  await expect(page.locator('.future-status')).toHaveCount(0);
+  const first = await page.locator('.future-group').first().boundingBox();
+  const undated = await page
+    .locator('.future-group')
+    .filter({ hasText: '날짜 미정' })
+    .boundingBox();
+  expect(undated?.x).toBe((first?.x ?? 0) + 768 + 32);
+  expect(undated?.y).toBe(first?.y);
+});

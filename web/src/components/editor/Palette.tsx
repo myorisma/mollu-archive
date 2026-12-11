@@ -367,9 +367,9 @@ function StudentChipButton({
 /**
  * An EX step tag's chip under its student's EX chip (direction.md 5.8 "EX 단계 태그 버튼"): 20px
  * in, after a --line-strong L that hangs from the chip above (styles.css), the same 32px face with
- * no tab, then the name and the tag's full name: "아리스 (무장) 1충전", on two lines when it is
- * long, and the EX kind tag at the right end, with no keycap (5.8 "Palette rows"). Its name says
- * the same.
+ * no tab, then the name and the tag's full name: "아리스 (무장) 1충전", the name on the first
+ * line and the tag's name under it, and the EX kind tag at the right end, with no keycap (5.8
+ * "Palette rows"). Its name says the same.
  */
 function ExTagButton({
   member,
