@@ -6472,7 +6472,7 @@ details[open] > .fold-summary::after {
 }
 
 .party-name-text {
-  flex-shrink: 1;
+  flex: 1 1 auto;
   margin: 0;
   min-width: 0;
   overflow: hidden;
@@ -7641,13 +7641,14 @@ li[data-dnd-dragging] > .drag-handle {
   font-weight: 500;
 }
 
-/* The field while editing: 16rem, narrower when the row is (it shares the line with the delete). */
+/* The field while editing takes the name's room, up to the delete (docs 32.8). */
 .party-name-row > .party-name {
-  flex: 0 1 16rem;
+  flex: 1 1 auto;
   min-width: 0;
 }
 
-.party-name-input {
+.field .party-name-input {
+  max-width: none;
   font-size: var(--size-lg);
   font-weight: 700;
 }

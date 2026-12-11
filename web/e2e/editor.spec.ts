@@ -488,27 +488,47 @@ test('the longest party name stays on one line with its pencil and the delete', 
     expect(found).not.toBeNull();
     return found as NonNullable<typeof found>;
   };
+  const pencil = row.getByRole('button', { name: '파티 이름 바꾸기' });
+  const remove = row.locator('.party-remove');
+  // One line: [first] and the controls share one row, the delete is whole inside it and the row
+  // does not overflow sideways (design 32.8, docs PR 278).
+  const oneLine = async (first: Locator, controls: Locator[], what: string) => {
+    const head = await boxOf(first);
+    for (const control of controls) {
+      const at = await boxOf(control);
+      expect(at.y, `${what}: same row`).toBeLessThan(head.y + head.height);
+      expect(at.y + at.height, `${what}: same row`).toBeGreaterThan(head.y);
+    }
+    const [box, end] = [await boxOf(row), await boxOf(remove)];
+    expect(end.x + end.width, `${what}: the delete in view`).toBeLessThanOrEqual(
+      box.x + box.width + 0.5,
+    );
+    expect(
+      await row.evaluate((element) => element.scrollWidth <= element.clientWidth),
+      `${what}: no sideways overflow`,
+    ).toBe(true);
+    return head;
+  };
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 900 });
-    const text = await boxOf(name);
     const lineHeight = await name.evaluate((element) =>
       Number.parseFloat(getComputedStyle(element).lineHeight),
     );
+    const text = await oneLine(name, [pencil, remove], `${width} view`);
     const cut = await name.evaluate((element) => element.scrollWidth > element.clientWidth);
     testInfo.annotations.push({
       type: 'measure',
       description: `${width}: name box ${Math.round(text.width)}px, cut ${cut}, height ${text.height}`,
     });
-    // One line: the name is one line high, and the pencil and the delete share its row.
     expect(text.height, `${width}: one line`).toBeLessThan(lineHeight * 1.5);
-    for (const control of [
-      row.getByRole('button', { name: '파티 이름 바꾸기' }),
-      row.locator('.party-remove'),
-    ]) {
-      const at = await boxOf(control);
-      expect(at.y, `${width}: same row`).toBeLessThan(text.y + text.height);
-      expect(at.y + at.height, `${width}: same row`).toBeGreaterThan(text.y);
-    }
+
+    // Editing: the field takes the name's room, up to the delete, on the same line.
+    await pencil.click();
+    const field = row.getByRole('textbox', { name: '파티 이름' });
+    const box = await oneLine(field, [remove], `${width} edit`);
+    const gap = (await boxOf(remove)).x - (box.x + box.width);
+    expect(gap, `${width} edit: the field reaches the delete`).toBeLessThanOrEqual(16);
+    await field.press('Escape');
   }
   // The whole name, where it is cut.
   await expect(name).toHaveAttribute('title', longest);
