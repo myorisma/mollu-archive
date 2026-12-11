@@ -1133,3 +1133,33 @@ describe('the label tabs (direction.md 4.2 "Label tabs")', () => {
     expect([forced.get('background'), forced.get('color')]).toEqual(['canvas', 'canvastext']);
   });
 });
+
+describe('the editor card side layout (direction.md 37.2, 37.4)', () => {
+  const WIDE = ['@container steps (inline-size >= 70rem)'];
+
+  it('takes the cap off the steps box and makes the list an inline-size container', () => {
+    expect(onlyRule('.steps-box').has('max-width')).toBe(false);
+    expect(
+      RULES.find(
+        (rule) => rule.selector === '.edit-steps' && rule.declarations.has('container'),
+      )?.declarations.get('container'),
+    ).toBe('steps / inline-size');
+  });
+
+  it('puts the memo in a 20rem right column from the blocks row, on a 70rem list', () => {
+    const card = onlyRule('.tactic-card:has(> .step-memo, > .card-editor > .memo-edit)', WIDE);
+    expect(['grid-template-columns', 'grid-template-rows'].map((name) => card.get(name))).toEqual([
+      'minmax(0, 1fr) 20rem',
+      'repeat(10, auto) 1fr',
+    ]);
+    const side = onlyRule(
+      '.tactic-card > .step-memo, .tactic-card > .card-editor > .memo-edit',
+      WIDE,
+    );
+    expect(['grid-column', 'grid-row', 'border-left'].map((name) => side.get(name))).toEqual([
+      '2',
+      '2 / -1',
+      '2px dotted var(--line)',
+    ]);
+  });
+});
