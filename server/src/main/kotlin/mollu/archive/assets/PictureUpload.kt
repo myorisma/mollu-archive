@@ -1,5 +1,6 @@
 package mollu.archive.assets
 
+import mollu.archive.basedata.images.ImageFormat
 import org.springframework.util.unit.DataSize
 import java.io.IOException
 import java.nio.file.Files
@@ -19,6 +20,8 @@ class UploadPicture(
     val key: (bytes: ByteArray) -> String,
     /** Whether a key is a picture of exactly this place, with any hash. */
     val isFile: (key: String) -> Boolean,
+    /** PNG but for the 준비 중 clip, an MP4 (spec 11.1). */
+    val format: ImageFormat = ImageFormat.PNG,
 )
 
 /**
@@ -31,7 +34,7 @@ object PictureUpload {
      * Uploads [pictures] from [folder] into [store] under [prefix] and returns the exit code: 0 done,
      * 1 nothing or not all could be uploaded. Every line goes to [out]. Each file must be a PNG of at
      * most [maxBytes] with the SHA-256 in the code and no chunk but the picture and its color
-     * information ([PngChunks]). A bad file stops before anything is written, so a run either
+     * information ([PngChunks]), or for the 준비 중 clip an MP4 that starts with its `ftyp` box. A bad file stops before anything is written, so a run either
      * uploads every picture or none. Nothing is ever removed.
      */
     fun run(
@@ -62,7 +65,13 @@ object PictureUpload {
                         out("$label failed: $file cannot be read: ${e.message}")
                         return EXIT_FAILED
                     }
-                PngChunks.problem(bytes)?.let {
+                val problem =
+                    when {
+                        picture.format == ImageFormat.PNG -> PngChunks.problem(bytes)
+                        !picture.format.hasSignature(bytes) -> "is not an ${picture.format.extension.uppercase()} file"
+                        else -> null
+                    }
+                problem?.let {
                     out("$label failed: $file $it")
                     return EXIT_FAILED
                 }
@@ -85,7 +94,7 @@ object PictureUpload {
                 if (same) {
                     out("${picture.name}: $key is already in $store")
                 } else {
-                    store.put(key, bytes, PNG)
+                    store.put(key, bytes, picture.format.contentType)
                     out("${picture.name}: uploaded $key to $store")
                 }
                 val others = listed.filter { it != key && picture.isFile(it) }
@@ -178,6 +187,5 @@ object PictureUpload {
 
     const val EXIT_OK = 0
     const val EXIT_FAILED = 1
-    private const val PNG = "image/png"
     private const val MAX_QUOTED = 200
 }

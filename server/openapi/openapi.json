@@ -2079,6 +2079,17 @@
         },
         "required" : [ "visibility" ]
       },
+      "ComingSoonIcons" : {
+        "type" : "object",
+        "properties" : {
+          "poster" : {
+            "type" : [ "string", "null" ]
+          },
+          "video" : {
+            "type" : [ "string", "null" ]
+          }
+        }
+      },
       "CommonIcons" : {
         "type" : "object",
         "properties" : {
@@ -2696,6 +2707,9 @@
           "card" : {
             "$ref" : "#/components/schemas/CardIcons"
           },
+          "comingSoon" : {
+            "$ref" : "#/components/schemas/ComingSoonIcons"
+          },
           "common" : {
             "$ref" : "#/components/schemas/CommonIcons"
           },
@@ -2718,7 +2732,7 @@
             "$ref" : "#/components/schemas/TypeIcons"
           }
         },
-        "required" : [ "button", "card", "common", "role", "spec", "startSkill", "tacticRole", "terrain", "type" ]
+        "required" : [ "button", "card", "comingSoon", "common", "role", "spec", "startSkill", "tacticRole", "terrain", "type" ]
       },
       "IdentityResponse" : {
         "type" : "object",

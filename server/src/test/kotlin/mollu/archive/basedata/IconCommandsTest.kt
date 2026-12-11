@@ -60,7 +60,10 @@ class IconCommandsTest {
                 .toSet()
                 .size,
         )
-        assertEquals(SpriteImage.entries.map { it.code }, UiIconKind.SPRITE.codes)
+        assertEquals(
+            SpriteImage.entries.filter { it.prefix == AssetPrefixes.UI_SPRITE }.map { it.code },
+            UiIconKind.SPRITE.codes,
+        )
     }
 
     @Test
