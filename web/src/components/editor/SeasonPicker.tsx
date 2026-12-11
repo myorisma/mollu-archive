@@ -106,7 +106,9 @@ export function SeasonPicker({
                   tabIndex={-1}
                   aria-selected={row === null ? value === null : row.id === value}
                   className={index === active ? 'boss-option is-active' : 'boss-option'}
-                  onMouseEnter={() => setActive(index)}
+                  // A move, not mouseenter: a list opening under a resting pointer keeps the
+                  // keyboard's row.
+                  onMouseMove={() => setActive(index)}
                   onClick={() => {
                     if (pick(index)) close();
                   }}
