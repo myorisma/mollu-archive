@@ -564,6 +564,20 @@ describe('App by address', () => {
     }
   });
 
+  it('titles the terms and the privacy policy tab after their h1', () => {
+    for (const [path, title] of [
+      ['/terms', '서비스 이용 약관'],
+      ['/privacy', '개인정보처리방침'],
+    ]) {
+      openAt(path);
+      stubFetch({});
+      render(<App />);
+
+      expect(document.title).toBe(`${title} · 몰루 아카이브`);
+      cleanup();
+    }
+  });
+
   it('lists the data source and the font license on the references page, and nothing more', () => {
     openAt('/references');
     stubFetch({});
