@@ -528,6 +528,10 @@ export interface components {
             /** @enum {string} */
             visibility: "private" | "link" | "public";
         };
+        ComingSoonIcons: {
+            poster?: string | null;
+            video?: string | null;
+        };
         CommonIcons: {
             heart?: string | null;
             undo?: string | null;
@@ -785,6 +789,7 @@ export interface components {
         IconsResponse: {
             button: components["schemas"]["ButtonIcons"];
             card: components["schemas"]["CardIcons"];
+            comingSoon: components["schemas"]["ComingSoonIcons"];
             common: components["schemas"]["CommonIcons"];
             role: components["schemas"]["RoleIcons"];
             spec: components["schemas"]["SpecIcons"];

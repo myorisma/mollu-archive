@@ -1,7 +1,8 @@
 # Managed by infra/server/install.sh. Records the game UI pictures of the formation card and the
-# undo buttons (ui/sprite/, spec 11.1, direction.md 27) in ui_icons. It downloads nothing: a person
+# undo buttons (ui/sprite/, spec 11.1, direction.md 27) in ui_icons, then the 준비 중 clip
+# (ui/coming-soon/, spec 11.1, uploaded with .mollu coming-soon). It downloads nothing: a person
 # uploads the PNG files from a local folder first (.mollu ui-sprites <folder> s3://<bucket>/, the
-# private operations guide), and this unit lists ui/sprite/ in the asset bucket, checks each object
+# private operations guide), and this unit lists ui/sprite/ and ui/coming-soon/ in the asset bucket, checks each object
 # and writes its key and source. Not enabled and no timer: a person starts it after the upload.
 #
 # Installed to /usr/local/lib/systemd/system/ like the copy units, so that a takedown can mask it.

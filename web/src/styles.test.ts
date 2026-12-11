@@ -679,6 +679,13 @@ describe('the 시작 스킬 band on a phone (direction.md 27)', () => {
   });
 });
 
+describe('the framed plate (direction.md 4.2 "Frame spacing")', () => {
+  it('is 6px above and below the face, so the form badge (-2px) stays 4px clear of the frame', () => {
+    const padding = onlyRule('.block.is-framed').get('padding');
+    expect(padding).toBe('6px 8px 6px 6px');
+  });
+});
+
 describe('the 시작 스킬 band (direction.md 27)', () => {
   const base = onlyRule('.skill-band');
 
