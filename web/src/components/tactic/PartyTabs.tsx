@@ -68,7 +68,10 @@ export function PartyTabs({
           tabIndex={index === selected ? 0 : -1}
           onClick={() => onSelect(index)}
         >
-          {name}
+          {/* One line, cut with "…" and whole in the title (direction.md 4.4). */}
+          <span className="party-tab-name" title={name}>
+            {name}
+          </span>
         </button>
       ))}
     </div>
