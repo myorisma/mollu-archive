@@ -10335,6 +10335,11 @@ li[data-dnd-dragging] > .drag-handle {
     margin-top: var(--space-6);
   }
 
+  /* Grid items keep their margins: the notice's paragraph margin would start it below the cards. */
+  .read > :first-child {
+    margin-top: 0;
+  }
+
   .read .party-panel > .party-cards {
     grid-column: 2;
     grid-row: 1 / -1;
