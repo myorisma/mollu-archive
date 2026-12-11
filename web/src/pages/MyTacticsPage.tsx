@@ -6,6 +6,7 @@ import { VisitorGuide } from '../components/Guards';
 import { MyTacticCard } from '../components/MyTacticCard';
 import { Pager } from '../components/Pager';
 import { errorMessage, hasCode } from '../errorMessages';
+import { askedPage } from '../tactic/listFilter';
 import { useArrivalFocus } from '../useArrivalFocus';
 
 const SITE = '몰루 아카이브';
@@ -13,16 +14,6 @@ const PATH = '/me/tactics';
 
 /** What the read screen hands over in the router's state after it deleted a tactic (29.7). */
 export type MyTacticsState = { deleted?: true };
-
-/** A page number as the screen writes one: digits from 1, small enough for the server's Int. */
-const PAGE_NUMBER = /^[1-9][0-9]{0,8}$/;
-
-/** The page the address asks for: 1 without `?page`, null when it is not a page number. */
-function askedPage(search: string): number | null {
-  const value = new URLSearchParams(search).get('page');
-  if (value === null) return 1;
-  return PAGE_NUMBER.test(value) ? Number(value) : null;
-}
 
 /** The address of a page; the first one has no `?page`, as the account menu's link. */
 function pageAddress(page: number): string {

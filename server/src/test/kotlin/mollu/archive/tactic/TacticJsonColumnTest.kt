@@ -219,7 +219,7 @@ class TacticJsonColumnTest : TacticDbTest() {
         val draft = TacticJson.mapper.readTree("""{"x":1e31}""")
         assertEquals(
             emptyList<TacticError>(),
-            validator.validateSave(TacticSamples.content(document = document), Visibility.PRIVATE).errors,
+            validator.validateSave(TacticSamples.content(document = document), Visibility.PRIVATE),
         )
         assertEquals(emptyList<TacticError>(), TacticDraftCheck.errors(draft))
 

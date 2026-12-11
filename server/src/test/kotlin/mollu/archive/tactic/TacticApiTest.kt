@@ -389,6 +389,14 @@ class TacticApiTest : TacticDbTest() {
     }
 
     @Test
+    fun `an empty title with a boss key holding U+0000 is refused, not looked up for the temporary title`() {
+        val publicId = create()
+        val nul = saveBody(0, title = "").replace("\"alpha\"", "\"al\\u0000pha\"")
+        // The example's boss gimmick is refused as well: it is not of this boss.
+        assertEquals("invalidText" to "/tactic/bossKey", refused(publicId, nul).errors.first())
+    }
+
+    @Test
     fun `the HTTP body goes through the strict mapper and every refusal names its reason and place`() {
         val publicId = create()
         val member0 = "/tactic/document/parties/0/members/0"

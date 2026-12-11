@@ -1,12 +1,12 @@
 import type {
   ArmorType,
+  DungeonType,
   ScheduleKind,
   Season,
   Student,
   TacticContent,
   TacticSeason,
   TacticStudent,
-  Visibility,
 } from './api';
 
 // The Korean words for the codes of the API (plan step 7, section 3.4). Each table takes its keys
@@ -45,13 +45,6 @@ export const DIFFICULTY_GAME_WORDS: Record<TacticContent['difficulty'], string> 
   lunatic: 'LUNATIC',
 };
 
-/** Who may read a tactic (spec 6.6): only its writer, anyone with the link, or anyone. */
-export const VISIBILITY_LABELS: Record<Visibility, string> = {
-  private: '비공개',
-  link: '링크 공유',
-  public: '전체 공개',
-};
-
 /** The short schedule kind tags of the 미래시 and admin schedule screens (direction.md 5.14). */
 export const KIND_LABELS: Record<ScheduleKind, string> = {
   main_story: '메인 스토리',
@@ -62,6 +55,14 @@ export const KIND_LABELS: Record<ScheduleKind, string> = {
   multi_floor_raid: '제약해제결전',
   pickup: '픽업',
   other: '기타',
+};
+
+/** A Joint Firing Drill's kind, in Korean (AI decision: the drill kinds of spec 4.1). */
+export const DUNGEON_LABELS: Record<DungeonType, string> = {
+  shooting: '사격',
+  defense: '방어',
+  destruction: '파괴',
+  escort: '호위',
 };
 
 export const TERRAIN_LABELS: Record<TacticContent['terrain'], string> = {

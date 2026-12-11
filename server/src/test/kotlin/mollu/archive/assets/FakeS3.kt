@@ -31,8 +31,6 @@ class FakeS3(
         val bytes: ByteArray,
         val contentType: String?,
         val cacheControl: String?,
-        /** The `x-amz-meta-<name>` headers of the `PUT`, by name. */
-        val metadata: Map<String, String> = emptyMap(),
     )
 
     class Request(
@@ -126,11 +124,7 @@ class FakeS3(
         if (checksum != null && checksum != sha256Base64(bytes)) {
             return error(exchange, 400, "BadDigest", "The SHA256 you specified did not match the calculated checksum.")
         }
-        val metadata =
-            request.headers
-                .filterKeys { it.startsWith(META) }
-                .mapKeys { it.key.removePrefix(META) }
-        objects[key] = StoredObject(bytes, request.headers["content-type"], request.headers["cache-control"], metadata)
+        objects[key] = StoredObject(bytes, request.headers["content-type"], request.headers["cache-control"])
         exchange.responseHeaders.add("ETag", "\"${bytes.contentHashCode()}\"")
         checksum?.let { exchange.responseHeaders.add("x-amz-checksum-sha256", it) }
         exchange.sendResponseHeaders(200, -1)
@@ -150,7 +144,6 @@ class FakeS3(
                 }
         stored.contentType?.let { exchange.responseHeaders.add("Content-Type", it) }
         stored.cacheControl?.let { exchange.responseHeaders.add("Cache-Control", it) }
-        stored.metadata.forEach { (name, value) -> exchange.responseHeaders.add("$META$name", value) }
         exchange.responseHeaders.add("ETag", "\"${stored.bytes.contentHashCode()}\"")
         if (request.method == "HEAD") {
             exchange.responseHeaders.add("Content-Length", stored.bytes.size.toString())
@@ -233,7 +226,6 @@ class FakeS3(
 
     companion object {
         private const val HOST = "127.0.0.1"
-        private const val META = "x-amz-meta-"
 
         fun sha256(bytes: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").digest(bytes)
 

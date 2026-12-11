@@ -15,11 +15,15 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <!-- A dark the visitor picked before, applied before the first paint (direction.md 2.6): the
          attribute, the top bar's color and the SVG favicon F3. After the tags it changes. The
-         literals are src/theme.ts's (theme.test.ts runs this and compares). Blocked storage
-         throws, and the page stays light. A CSP must allow this by its hash (spec 9.3). -->
+         literals are src/theme.ts's (theme.test.ts runs this and compares). A browser without
+         light-dark() cannot draw dark and stays light. Blocked storage throws, and the page stays
+         light. A CSP must allow this by its hash (spec 9.3). -->
     <script>
       try {
-        if (localStorage.getItem('mollu-archive.theme') === 'dark') {
+        if (
+          CSS.supports('color', 'light-dark(#fff, #000)') &&
+          localStorage.getItem('mollu-archive.theme') === 'dark'
+        ) {
           document.documentElement.setAttribute('data-theme', 'dark');
           document.querySelector('meta[name="theme-color"]').content = '#0B1A2E';
           document.querySelector('link[rel="icon"][type="image/svg+xml"]').href = '/favicon-dark.svg';

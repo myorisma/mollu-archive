@@ -52,6 +52,7 @@ class TacticLimitsFileTest {
             "BOND_RANK_MAX" to TacticLimits.BOND_RANK_MAX,
             "POTENTIAL_MIN" to TacticLimits.POTENTIAL_MIN,
             "POTENTIAL_MAX" to TacticLimits.POTENTIAL_MAX,
+            "MAX_COST" to TacticLimits.MAX_COST,
         ).mapValues { it.value.toLong() }
 
     @Test

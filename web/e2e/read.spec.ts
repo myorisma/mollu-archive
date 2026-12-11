@@ -135,8 +135,10 @@ test('a visitor reads a link-shared tactic', async ({ page }) => {
   await expect(page.locator('.read-notice')).toHaveCount(0);
   await expect(page.getByRole('region', { name: '택틱 정보' })).toHaveCount(0);
   await expect(page.locator('p.read-description')).toHaveText(seeded.description);
-  // The clear time closes the tactic body, outside the party panels.
-  await expect(page.locator('.read-clear-time')).toHaveText('클리어 타임 03:05.250');
+  // The clear time closes the shown party's cards.
+  await expect(page.locator('.party-panel:not([hidden]) .read-clear-time')).toHaveText(
+    '클리어 타임 03:05.250',
+  );
 
   const tabs = page.getByRole('tablist', { name: '파티' }).getByRole('tab');
   await expect(tabs).toHaveText(['1파티']);
@@ -554,9 +556,9 @@ test('a block with a target stays inside its card at 390px', async ({ page }) =>
   }
 });
 
-// Plan step 8: the timings Auto and 즉시, the arrow before a common block of V6 and the form
-// badge, as the browser draws them (direction.md 5.8).
-test("the read screen draws step 8's timings, arrows and form numbers", async ({ page }) => {
+// Plan step 8: the timings Auto and 즉시, no arrow before a common block of V6 (direction.md 32.9)
+// and the form badge, as the browser draws them (direction.md 5.8).
+test("the read screen draws step 8's timings, no arrows and form numbers", async ({ page }) => {
   await openTactic(page, READ_EDITOR_BASICS_ID);
   const panel = shownPanel(page);
 
@@ -568,46 +570,27 @@ test("the read screen draws step 8's timings, arrows and form numbers", async ({
   }
   await expect(bands.locator('.timing-value')).toHaveText(['Auto', '즉시', '4']);
 
-  // V6's common blocks by name, as the read answer gives them; the arrow on those that have it.
+  // V6's common blocks by name, as the read answer gives them.
   const shown = ['퍼즈컨', '재장전 캔슬', '오토', '그로기'];
   await expect(panel.locator('.block-gimmick .block-name')).toHaveText(shown);
-  await expect(panel.locator('.block-gimmick.has-arrow .block-name')).toHaveText(
-    shown.filter((name) => V6_COMMON_BLOCKS.some((each) => each.name === name && each.arrowBefore)),
+  // No arrow before a block, even where its gimmick has one (direction.md 32.9): a card's first
+  // block has nothing before it and no room made, every other one the triangle.
+  expect(V6_COMMON_BLOCKS.some((each) => shown.includes(each.name) && each.arrowBefore)).toBe(true);
+  const looks = await panel.locator('.block-list > li').evaluateAll((blocks) =>
+    blocks.map((block) => {
+      const before = getComputedStyle(block, '::before');
+      return {
+        first: block.previousElementSibling === null,
+        mask: before.content === 'none' ? null : before.maskImage,
+        margin: getComputedStyle(block).marginLeft,
+      };
+    }),
   );
-
-  // The arrow: a 12×10 mask in the block's --line-strong, in the 16px before its edge (a 2px
-  // dotted one), the triangle's place. A card's first block moves 20px in to make that place.
-  const first = panel.locator('.block-gimmick.has-arrow').first();
-  const arrow = await first.evaluate((block) => {
-    const before = getComputedStyle(block, '::before');
-    const probe = document.createElement('span');
-    probe.style.color = 'var(--line-strong)';
-    block.append(probe);
-    const line = getComputedStyle(probe).color;
-    probe.remove();
-    return {
-      width: before.width,
-      height: before.height,
-      left: before.left,
-      mask: before.maskImage,
-      color: before.backgroundColor,
-      line,
-      margin: getComputedStyle(block).marginLeft,
-    };
-  });
-  expect(arrow).toMatchObject({ width: '12px', height: '10px', left: '-18px', margin: '20px' });
-  expect(arrow.color).toBe(arrow.line);
-  // The build inlines the small SVG, so the mask is told from the triangle's, not by its name.
-  const maskOf = (block: Locator) =>
-    block.evaluate((element) => getComputedStyle(element, '::before').maskImage);
-  const triangle = await maskOf(panel.locator('.block-list > li + li:not(.has-arrow)').first());
+  const triangle = looks.find((look) => !look.first)?.mask;
   expect(triangle).toMatch(/^url\(/);
-  expect(arrow.mask).toMatch(/^url\(/);
-  expect(arrow.mask).not.toBe(triangle);
-  // A block after another with an arrow has the arrow in the triangle's place, and no more room.
-  const second = panel.locator('.block-gimmick.has-arrow').nth(1);
-  expect(await maskOf(second)).toBe(arrow.mask);
-  expect(await second.evaluate((block) => getComputedStyle(block).marginLeft)).toBe('0px');
+  for (const look of looks) {
+    expect(look).toEqual({ first: look.first, mask: look.first ? null : triangle, margin: '0px' });
+  }
 
   // The form badge on 10004's face, 16px at −2px on a block's 44px face; on the formation cards
   // the form mark after the name, not pressed, said as "폼 n번".
@@ -862,4 +845,35 @@ test('with reduced motion the band changes color at once', async ({ page }) => {
 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   expect(await durationOf(), 'with reduced motion').toBe('0s');
+});
+
+// Wide screens (direction.md 33.2): below the full 100rem frame the cards take the frame's width
+// under the 40rem head; once the page's content is the full frame, two panes, the cards on the
+// right from the top.
+test('the cards take the frame, and beside the head once the frame is full', async ({ page }) => {
+  const box = async (selector: string) => {
+    const found = await page.locator(selector).first().boundingBox();
+    if (!found) throw new Error(`${selector} is not drawn`);
+    return found;
+  };
+  const steps = '.party-panel:not([hidden]) .step-list';
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await openTactic(page, READ_EXAMPLE_ID);
+  const head = await box('.read-head');
+  expect(head.width).toBe(640);
+  expect((await box(steps)).width).toBe(1296);
+  expect((await box(steps)).y).toBeGreaterThan(head.y + head.height);
+
+  await page.setViewportSize({ width: 1920, height: 900 });
+  const left = await box('.read-head');
+  const right = await box(steps);
+  expect(right.x).toBe(left.x + 640 + 32);
+  expect(right.y).toBe(left.y);
+  expect((await box('.party-lineup')).width).toBe(640);
+  // The clear time right under the cards, in their column, 24px after the last card (user
+  // decision 2026-12-11).
+  const last = await box(`${steps} > li:last-child`);
+  const time = await box('.party-panel:not([hidden]) .read-clear-time');
+  expect(time.x).toBe(right.x);
+  expect(Math.abs(time.y - (last.y + last.height) - 24)).toBeLessThanOrEqual(1);
 });

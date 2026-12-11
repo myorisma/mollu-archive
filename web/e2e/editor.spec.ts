@@ -238,7 +238,9 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
   await expect(
     page.locator('.read-strip').getByRole('button', { name: '참고 영상' }),
   ).toBeVisible();
-  await expect(page.locator('.read-clear-time')).toHaveText('클리어 타임 03:05.250');
+  await expect(page.locator('.party-panel:not([hidden]) .read-clear-time')).toHaveText(
+    '클리어 타임 03:05.250',
+  );
   await expect(page.locator('p.read-description')).toHaveText('끝까지 브라우저에서 썼습니다.');
   const panel = page.getByRole('tabpanel');
   const strikers = panel.getByRole('list', { name: '스트라이커' }).getByRole('listitem');
@@ -259,7 +261,7 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
   await expect(read.locator('li.block').nth(0)).toContainText(`EX ${DRAWN}`);
   await expect(read.locator('li.block').nth(0)).toContainText(', 대상 보스');
   await expect(read.locator('li.block').nth(1)).toContainText('퍼즈컨');
-  await expect(read.locator('li.block').nth(1)).toHaveClass(/\bhas-arrow\b/);
+  await expect(read.locator('li.block').nth(1)).not.toHaveClass(/\bhas-arrow\b/);
   await expect(read.locator('li.block').nth(2)).toHaveText('직접 입력, 왼쪽 부위 먼저');
   await expect(read.locator('.step-memo')).toHaveText('치명타가 안 뜨면 다시 시작');
 
@@ -437,6 +439,28 @@ test('a press beside 보스 조건 바꾸기 closes it unless the draft was chan
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(line).toHaveText(before ?? '');
+  await expect(opener).toBeFocused();
+});
+
+// The yes-or-no windows name their opener too, so a mouse close in WebKit gives it the focus back.
+test('파티 삭제 opened and closed by the mouse gives the focus back to its button', async ({
+  page,
+  context,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page, BUSY_TACTIC);
+  await openEditor(page, publicId);
+  const opener = page.getByRole('button', { name: '파티 삭제' }).first();
+  const dialog = page.getByRole('dialog', { name: '파티 삭제' });
+
+  await opener.click();
+  await page.mouse.click(5, 5);
+  await expect(dialog).toBeHidden();
+  await expect(opener).toBeFocused();
+
+  await opener.click();
+  await dialog.getByRole('button', { name: '취소' }).click();
+  await expect(dialog).toBeHidden();
   await expect(opener).toBeFocused();
 });
 

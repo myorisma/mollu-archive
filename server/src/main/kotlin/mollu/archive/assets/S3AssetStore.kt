@@ -23,8 +23,6 @@ import java.util.HexFormat
  *
  * - [put] sends `Content-Type`, `Cache-Control: public, max-age=31536000, immutable` and the
  *   SHA-256 of the bytes (`x-amz-checksum-sha256`); S3 computes it again and refuses a mismatch.
- * - [put] sends its metadata, if any, as `x-amz-meta-<name>`; [metadata] reads it back with a
- *   `HEAD` (which needs only `s3:GetObject`).
  * - [read] decides "missing" by the status code 404, not by the exception type: without an error
  *   body the SDK throws a plain [S3Exception]. A 403 is a store error.
  * - [delete] leaves a delete marker in the versioned bucket. The server may not remove old
@@ -68,37 +66,22 @@ class S3AssetStore(
         key: String,
         bytes: ByteArray,
         contentType: String,
-        metadata: Map<String, String>,
     ) {
         AssetKeys.checkKey(key)
         AssetPrefixes.checkContentType(key, contentType)
-        AssetMetadata.check(metadata)
-        val notes = metadata
         val checksum = Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-256").digest(bytes))
         call("put $key") {
             client.putObject(
-                { request ->
-                    request
+                {
+                    it
                         .bucket(bucket)
                         .key(key)
                         .contentType(contentType)
                         .cacheControl(CACHE_CONTROL)
                         .checksumSHA256(checksum)
-                    if (notes.isNotEmpty()) request.metadata(notes)
                 },
                 RequestBody.fromBytes(bytes),
             )
-        }
-    }
-
-    override fun metadata(key: String): Map<String, String>? {
-        AssetKeys.checkKey(key)
-        return call("read the metadata of $key") {
-            try {
-                client.headObject { it.bucket(bucket).key(key) }.metadata().toMap()
-            } catch (e: S3Exception) {
-                if (e.statusCode() == NOT_FOUND) null else throw e
-            }
         }
     }
 

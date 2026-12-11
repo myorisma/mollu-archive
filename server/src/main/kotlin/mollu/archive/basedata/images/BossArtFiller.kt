@@ -1,8 +1,6 @@
 package mollu.archive.basedata.images
 
-import mollu.archive.assets.AssetKeys
 import mollu.archive.assets.AssetStore
-import mollu.archive.assets.AssetStoreException
 import mollu.archive.assets.AssetStores
 import mollu.archive.assets.AssetTakedown
 import mollu.archive.assets.AssetsProperties
@@ -17,8 +15,6 @@ import org.jooq.DSLContext
 import org.jooq.impl.DSL
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
-import java.security.MessageDigest
-import java.util.HexFormat
 
 /**
  * The server half of the My tactics card's boss pictures (spec 11.1): the `fill-boss-insane` and
@@ -63,117 +59,38 @@ class BossArtFiller(
         pictures: List<BossArtPicture> = kind.pictures,
     ): BossArtFillResult {
         val label = "${kind.label} fill"
-        var filled = 0
-        var unchanged = 0
-        var missing = 0
-        var takenDown = 0
-        val failures = mutableListOf<BossArtFailure>()
         val known = pictures.filter { it.kind == kind }.associateBy { it.bossKey to it.terrain }
-        val error =
-            try {
-                if (AssetTakedown.isTakenDown(dsl, kind.prefix)) {
-                    throw FillStopped(
-                        "the ${kind.value} pictures are taken down (an operation_flags ${AssetTakedown.FLAG} row " +
-                            "covers ${kind.prefix})",
-                    )
-                }
-                val opened = store ?: AssetStores.open(assets)
-                if (opened.isStopped()) throw FillStopped("the asset store ($opened) holds a STOP file")
-                log.info("{} started (store {})", label, opened)
-                val listed = opened.list(kind.prefix)
-                for (place in places(kind)) {
-                    if (place.takenDown) {
-                        takenDown++
-                        continue
+        val run =
+            fillPictures(
+                dsl,
+                log,
+                label,
+                kind.prefix,
+                BossArtKind.MAX_BYTES,
+                "the ${kind.value} pictures are taken down (an operation_flags ${AssetTakedown.FLAG} row " +
+                    "covers ${kind.prefix})",
+                "picture",
+                "place",
+                { store ?: AssetStores.open(assets) },
+                { listed ->
+                    places(kind).map { place ->
+                        FillPlace(
+                            place.toString(),
+                            listed.filter { BossArtPicture.isFile(kind, place.bossKey, place.terrain, it) },
+                            known[place.bossKey to place.terrain]?.sha256,
+                            place.currentKey,
+                            place.currentSource,
+                            place.currentCopiedFrom,
+                            place.takenDown,
+                            { key -> record(kind, place, key) },
+                            { reason, message -> BossArtFailure(place.bossKey, place.terrain, reason, message) },
+                        )
                     }
-                    val fail = { reason: StudentIconFailureReason, message: String ->
-                        failures += BossArtFailure(place.bossKey, place.terrain, reason, message)
-                        log.warn("{}: {} failed ({}): {}", label, place, reason.code, message)
-                    }
-                    val matches = listed.filter { BossArtPicture.isFile(kind, place.bossKey, place.terrain, it) }
-                    val sha256 = known[place.bossKey to place.terrain]?.sha256
-                    when {
-                        matches.isEmpty() -> {
-                            missing++
-                            log.debug("{}: no picture of {} in the store", label, place)
-                        }
-
-                        matches.size > 1 -> {
-                            fail(StudentIconFailureReason.AMBIGUOUS_FILE, "${matches.size} objects: $matches")
-                        }
-
-                        sha256 == null -> {
-                            fail(
-                                StudentIconFailureReason.SOURCE_NOT_ALLOWED,
-                                "${matches.single()} is not one of the known pictures",
-                            )
-                        }
-
-                        else -> {
-                            val key = matches.single()
-                            val bytes = opened.read(key)
-                            val problem =
-                                when {
-                                    bytes == null -> StudentIconFailureReason.FILE_MISSING
-                                    else -> ImageCheck.check(bytes, BossArtKind.MAX_BYTES, ImageFormat.PNG)
-                                }
-                            val current =
-                                place.currentKey == key &&
-                                    place.currentSource == SOURCE &&
-                                    place.currentCopiedFrom == SOURCE
-                            when {
-                                problem != null -> {
-                                    fail(problem, "$key failed the ${problem.code} check")
-                                }
-
-                                !AssetKeys.matchesContent(key, bytes!!) -> {
-                                    fail(
-                                        StudentIconFailureReason.CONTENT_MISMATCH,
-                                        "$key does not hold the bytes its name says",
-                                    )
-                                }
-
-                                sha256(bytes) != sha256 -> {
-                                    fail(
-                                        StudentIconFailureReason.CONTENT_MISMATCH,
-                                        "$key is not the picture of $place (SHA-256 differs)",
-                                    )
-                                }
-
-                                current -> {
-                                    unchanged++
-                                }
-
-                                record(kind, place, key) -> {
-                                    filled++
-                                }
-
-                                else -> {
-                                    fail(
-                                        StudentIconFailureReason.SOURCE_CHANGED,
-                                        "the place was taken down during the run",
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-                null
-            } catch (e: FillStopped) {
-                e.message.orEmpty()
-            } catch (e: AssetStoreException) {
-                "asset store: ${e.message}"
-            }
-        val result = BossArtFillResult(filled, unchanged, missing, takenDown, failures.toList(), error)
-        val counts =
-            "filled ${result.filled}, unchanged ${result.unchanged}, noSource ${result.noSource}, " +
-                "takenDown ${result.takenDown}, failed ${result.failed}, exit code ${result.exitCode}"
-        if (result.error == null) {
-            log.info("{} finished ({})", label, counts)
-        } else {
-            log.error("{} failed: {} ({})", label, result.error, counts)
-        }
-        return result
+                },
+                { log.debug("{}: no picture of {} in the store", label, it.name) },
+            )
+        run.log(label, log)
+        return BossArtFillResult(run.filled, run.unchanged, run.noSource, run.takenDown, run.failures, run.error)
     }
 
     /** Every place of [kind], boss by boss (and terrain by terrain), with what it holds now. */
@@ -249,13 +166,6 @@ class BossArtFiller(
                     .execute() == 1
             }
         }
-
-    private fun sha256(bytes: ByteArray): String =
-        HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes))
-
-    private class FillStopped(
-        message: String,
-    ) : RuntimeException(message)
 
     companion object {
         private const val SOURCE = ClassImageUpload.RECORDED_SOURCE

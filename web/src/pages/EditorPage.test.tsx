@@ -5,6 +5,7 @@ import { App, routes } from '../App';
 import type { Gimmick, TacticDocument } from '../api';
 import { COPIER_STUDENT_ID } from '../tactic/copy';
 import { draftOf } from '../tactic/editor/draftReader';
+import { COST_RANGE_TEXT } from '../tactic/editor/fieldErrors';
 import { pickBoss } from '../testing/bossPicker';
 import {
   COMMON_GIMMICKS,
@@ -218,9 +219,9 @@ describe('EditorPage', () => {
     ).toBe(true);
   });
 
-  // direction.md 5.8 "Palette buttons": one frame for every skill chip, the kind on the face's
-  // corner.
-  it('draws the skill chips in one frame, with the turning arrow on the basic skills only', async () => {
+  // direction.md 5.8 "Palette buttons", "Palette rows": one frame for every skill chip, the kind
+  // tag at the row's end.
+  it('draws the skill chips in one frame, each row ending in its kind tag', async () => {
     serveExample();
     await openEditor();
 
@@ -234,24 +235,27 @@ describe('EditorPage', () => {
     expect(ex.length).toBeGreaterThan(0);
     expect(ex.map((chip) => chip.className)).toEqual(ex.map(() => 'pal pal-skill pal-ex'));
     expect(basic.map((chip) => chip.className)).toEqual(basic.map(() => 'pal pal-skill pal-basic'));
-    for (const chip of ex) expect(chip.querySelector('.skill-symbol')).toBeNull();
-    for (const chip of basic) {
-      expect(chip.querySelector('.skill-symbol.is-basic')?.getAttribute('aria-hidden')).toBe(
-        'true',
-      );
-    }
-    // On the face's corner where there is a face, after the name where there is none (the
-    // example's students have no image); the chips are named by the student alone.
-    for (const chip of basic) {
-      const symbol = chip.querySelector('.skill-symbol');
-      const tile = chip.querySelector('.pal-tile');
-      if (tile) expect(symbol?.parentElement).toBe(tile);
-      else expect(symbol?.previousElementSibling?.classList.contains('student-name')).toBe(true);
-    }
-    // The EX chips end with their digit key (direction.md 29.8), drawn for the eye only.
-    const withoutKey = (chip: HTMLElement) =>
-      chip.textContent?.replace(chip.querySelector('.pal-key')?.textContent ?? '', '');
-    expect(basic.map((chip) => chip.textContent)).toEqual(ex.map(withoutKey));
+    // direction.md 5.8 "Palette rows": no tab on the face; the row ends in the EX row's digit key
+    // (29.8) and the kind tag, both drawn for the eye only, so the chips are named by the student.
+    for (const chip of [...ex, ...basic]) expect(chip.querySelector('.label-tab')).toBeNull();
+    const end = (chip: HTMLElement) =>
+      Array.from(chip.querySelectorAll('.pal-end > *'), (each) => [
+        each.className,
+        each.textContent,
+        each.getAttribute('aria-hidden'),
+      ]);
+    expect(ex.map(end)).toEqual(
+      ex.map((chip) => [
+        ['pal-key', chip.getAttribute('aria-keyshortcuts'), 'true'],
+        ['kind-tag is-ex', 'EX', 'true'],
+      ]),
+    );
+    expect(basic.map(end)).toEqual(basic.map(() => [['kind-tag is-basic', '기본', 'true']]));
+    const name = (chip: HTMLElement) => chip.querySelector('.student-name')?.textContent;
+    expect(basic.map(name)).toEqual(ex.map(name));
+    // direction.md 5.8 "Palette pieces": no 조력자 mark in the palette, seen or heard (the example
+    // has an assist).
+    expect(palette.textContent).not.toContain('조력');
   });
 
   // direction.md 5.8 "EX 단계 태그 버튼": only for a student of the party.
@@ -270,18 +274,20 @@ describe('EditorPage', () => {
     const family = exGroup().querySelector('.pal-ex-family') as HTMLElement;
     const buttons = within(family).getAllByRole('button');
     expect(buttons.map((button) => button.textContent)).toEqual([
-      '시험학생사2',
-      '시험학생사 1충전충전1',
-      '시험학생사 2충전충전2',
+      '시험학생사2EX',
+      '시험학생사 1충전EX',
+      '시험학생사 2충전EX',
     ]);
     expect(buttons.map((button) => button.className)).toEqual([
       'pal pal-skill pal-ex',
       'pal pal-skill pal-ex-tag',
       'pal pal-skill pal-ex-tag',
     ]);
-    // The badge is drawn for the eye only: the chip is named by the student and the tag.
+    // The EX kind tag at the row's end, no keycap and no tab (direction.md 5.8 "Palette rows"),
+    // drawn for the eye only: the chip is named by the student and the tag.
     expect(within(family).getByRole('button', { name: '시험학생사 2충전' })).toBe(buttons[2]);
-    expect(buttons[1].querySelector('.ex-tag-badge')?.getAttribute('aria-hidden')).toBe('true');
+    expect(buttons[1].querySelector('.kind-tag.is-ex')?.getAttribute('aria-hidden')).toBe('true');
+    expect(buttons[1].querySelector('.pal-key, .label-tab')).toBeNull();
     // The other members have no tags and no family.
     expect(exGroup().querySelectorAll('.pal-ex-family')).toHaveLength(1);
   });
@@ -297,7 +303,7 @@ describe('EditorPage', () => {
     const added = card.querySelectorAll('li.block-ex');
     const last = added[added.length - 1];
     expect(last.querySelector('.block-spoken')?.textContent).toBe('EX 1충전 시험학생사');
-    expect(last.querySelector('.ex-tag-badge')?.textContent).toBe('충전1');
+    expect(last.querySelector('.label-tab')?.textContent).toBe('충전1');
     // A tag's block is one block: no plain EX comes after it by itself (spec 6.3).
     expect(added).toHaveLength(3);
 
@@ -327,7 +333,7 @@ describe('EditorPage', () => {
       '시험학생이(수영복)',
     ]);
     for (const chip of chips) {
-      expect(chip.querySelector('.skill-symbol.is-copy')?.getAttribute('aria-hidden')).toBe('true');
+      expect(chip.querySelector('.kind-tag.is-copy')?.getAttribute('aria-hidden')).toBe('true');
     }
 
     // A chip puts a copy of its student at the end of the chosen card.
@@ -420,6 +426,17 @@ describe('EditorPage', () => {
     expect(within(palette).queryByText(/시험 공용 블록/)).toBeNull();
   });
 
+  it('says the band keeps its value while the cost field is empty', async () => {
+    serveExample();
+    await openEditor();
+
+    fireEvent.click(screen.getByRole('button', { name: '코스트 6.5' }));
+    fireEvent.change(screen.getByLabelText('코스트 값'), { target: { value: '' } });
+    expect(document.querySelector('.timing-hint')?.textContent).toContain(
+      '비워 두면 밴드의 값(6.5)은 그대로입니다.',
+    );
+  });
+
   it('changes the timing only when the value reads', async () => {
     serveExample();
     await openEditor();
@@ -465,6 +482,110 @@ describe('EditorPage', () => {
     fireEvent.keyDown(within(kinds).getByRole('radio', { name: '즉시' }), { key: ' ' });
     expect(screen.queryByRole('button', { name: /^즉시,/ })).toBeNull();
     expect(screen.getByText('저장하지 않은 편집 내용이 있습니다')).toBeTruthy();
+  });
+
+  // QA of PR 132: the shared number sentence could not name the cap, so the cost has its own, said
+  // while typing as the spec ranges are, and for the server's refusal alike.
+  it('takes a cost of 11 and says the cap at the field for 11.001 and 12', async () => {
+    serveExample();
+    await openEditor();
+    fireEvent.click(screen.getByRole('button', { name: '코스트 6.5' }));
+    const value = screen.getByLabelText('코스트 값');
+    const hint = () => document.querySelector('.timing-hint')?.textContent ?? '';
+
+    fireEvent.change(value, { target: { value: '11' } });
+    expect(screen.getByRole('button', { name: '코스트 11' })).toBeTruthy();
+    expect(value.getAttribute('aria-invalid')).toBeNull();
+    expect(hint()).not.toContain(COST_RANGE_TEXT);
+
+    for (const over of ['11.001', '12']) {
+      fireEvent.change(value, { target: { value: over } });
+      expect(screen.getByRole('button', { name: `코스트 ${over}` })).toBeTruthy();
+      expect(value.getAttribute('aria-invalid')).toBe('true');
+      expect(hint()).toContain('코스트는 0 이상 11 이하, 소수점 아래 세 자리까지입니다.');
+      // Said once in the card: at the field, not again above the blocks.
+      const card = value.closest('li') as HTMLElement;
+      expect(within(card).getAllByText(COST_RANGE_TEXT, { exact: false })).toHaveLength(1);
+      expect(screen.getByRole('button', { name: '수정할 곳 1곳' })).toBeTruthy();
+    }
+    fireEvent.change(value, { target: { value: '10' } });
+    expect(value.getAttribute('aria-invalid')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^수정할 곳/ })).toBeNull();
+  });
+
+  // PR 144 review: the open card says the cost error at its field, not in a .field-error.
+  it('takes "수정할 곳" to the cost field of the card, open or closed', async () => {
+    serveExample();
+    await openEditor();
+    fireEvent.click(screen.getByRole('button', { name: '코스트 6.5' }));
+    fireEvent.change(screen.getByLabelText('코스트 값'), { target: { value: '12' } });
+    const fix = () =>
+      act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: '수정할 곳 1곳' }));
+        await settle();
+      });
+
+    await fix();
+    expect(document.activeElement).toBe(screen.getByLabelText('코스트 값'));
+
+    fireEvent.click(screen.getByRole('button', { name: '코스트 12' }));
+    expect(screen.queryByLabelText('코스트 값')).toBeNull();
+    await fix();
+    expect(document.activeElement).toBe(screen.getByLabelText('코스트 값'));
+  });
+
+  it('says the range for a number the cost cannot be, and the cap only under 코스트', async () => {
+    serveExample();
+    await openEditor();
+    fireEvent.click(screen.getByRole('button', { name: '코스트 6.5' }));
+    const value = screen.getByLabelText('코스트 값');
+    const hint = () => document.querySelector('.timing-hint')?.textContent ?? '';
+    for (const typed of ['-1', '6.1234']) {
+      fireEvent.change(value, { target: { value: typed } });
+      expect(hint()).toContain(COST_RANGE_TEXT);
+      expect(value.getAttribute('aria-invalid')).toBe('true');
+    }
+    fireEvent.change(value, { target: { value: 'abc' } });
+    expect(hint()).toContain('6.5처럼 숫자로 입력해 주세요.');
+
+    // The content still holds cost 12 under 시간: the time field is not the wrong one.
+    fireEvent.change(value, { target: { value: '12' } });
+    const kinds = screen.getByRole('radiogroup', { name: '시점 종류' });
+    fireEvent.click(within(kinds).getByRole('radio', { name: '시간' }));
+    const time = screen.getByLabelText('남은 시간 값');
+    expect(hint()).not.toContain(COST_RANGE_TEXT);
+    expect(time.getAttribute('aria-invalid')).toBeNull();
+    const card = time.closest('li') as HTMLElement;
+    expect(within(card).getAllByText(COST_RANGE_TEXT, { exact: false })).toHaveLength(1);
+  });
+
+  it("says the cost's cap for the server's refusal, until the timing is changed", async () => {
+    serveExample({
+      [PUT]: () =>
+        rejection(400, {
+          code: 'tacticRejected',
+          errors: [
+            {
+              path: '/tactic/document/parties/0/steps/0/timing/value',
+              reason: 'numberOutOfRange',
+            },
+          ],
+        }),
+    });
+    await openEditor();
+    fireEvent.click(screen.getByRole('button', { name: '코스트 6.5' }));
+    const value = screen.getByLabelText('코스트 값');
+    fireEvent.change(value, { target: { value: '7' } });
+    await act(async () => {
+      fireEvent.click(saveButton());
+      await settle();
+    });
+    expect(document.querySelector('.error.editor-panel')?.textContent).toContain(COST_RANGE_TEXT);
+    expect(value.getAttribute('aria-invalid')).toBe('true');
+
+    fireEvent.change(value, { target: { value: '8' } });
+    expect(value.getAttribute('aria-invalid')).toBeNull();
+    expect(document.querySelector('.error.editor-panel')).toBeNull();
   });
 
   it('offers the strikers, the boss and the gimmicks as targets', async () => {
@@ -790,6 +911,24 @@ describe('EditorPage', () => {
     ).toBeTruthy();
   });
 
+  it("shows the lists' failure over a boss gimmicks 404 that came first", async () => {
+    const students = heldAnswer();
+    serveExample({
+      'GET /api/v1/students': students.answer,
+      'GET /api/v1/bosses/e2e-boss/gimmicks': () => problem(404),
+    });
+    render(<App router={createMemoryRouter(routes, { initialEntries: ['/tactics/T1/edit'] })} />);
+    await act(() => settle());
+    await act(async () => {
+      students.release(problem(500));
+      await settle();
+    });
+
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+      '택틱을 불러오지 못했습니다',
+    );
+  });
+
   it('says that the tactic is gone on a 404', async () => {
     serveExample({ [PUT]: () => problem(404, 'tacticNotFound') });
     await openEditor();
@@ -986,26 +1125,27 @@ describe('EditorPage palette: the boss gimmicks', () => {
     // The server's order; the switched-off 32 is not offered.
     const chips = within(group('보스 기믹')).getAllByRole('button');
     expect(chips.map((chip) => chip.textContent)).toEqual([
-      '→플레이어 조작, 시험 장치',
+      '플레이어 조작, 시험 장치',
       '시험 바람',
     ]);
     expect(note()).toBeNull();
   });
 
-  it('draws "→ hand name" in both groups, reads it as the block does, and puts it', async () => {
+  it('draws "grip hand name" in both groups, reads it as the block does, and puts it', async () => {
     editServer({ [BOSS_URL]: listOf(OF_THE_BOSS) }, editResponse(EXAMPLE), [
       gimmick(7, '시험 조작 공용', { playerAction: true }),
     ]);
     await openEditor();
 
     const device = within(palette()).getByRole('button', { name: /^플레이어 조작, ?시험 장치$/ });
+    // The leading arrow is off (direction.md 32.9): the grip's dots, then the hand.
     const drawn = [...device.querySelectorAll('[aria-hidden="true"]')].map((each) => [
-      each.className,
-      each.textContent,
+      each.tagName,
+      each.getAttribute('class'),
     ]);
     expect(drawn).toEqual([
-      ['pal-arrow', '→'],
-      ['player-hand', ''],
+      ['svg', null],
+      ['SPAN', 'player-hand'],
     ]);
     expect(
       within(group('공용 블록')).getByRole('button', { name: /^플레이어 조작, ?시험 조작 공용$/ }),
@@ -1023,7 +1163,7 @@ describe('EditorPage palette: the boss gimmicks', () => {
     fireEvent.click(device);
     const blocks = card.querySelectorAll('.block');
     expect(blocks.length).toBe(before + 1);
-    expect(blocks[before].className).toContain('block-gimmick has-arrow');
+    expect(blocks[before].className).not.toContain('has-arrow');
     expect(blocks[before].textContent).toContain('시험 장치');
   });
 
@@ -1845,7 +1985,7 @@ describe('EditorPage: the growth table', () => {
       '능력 개방',
       '성급',
       'Lv',
-      '전용무기',
+      '전용무기 레벨',
       '랭크',
       'EX',
       '기본',
@@ -1881,6 +2021,16 @@ describe('EditorPage: the growth table', () => {
     // No way to a spec window is left.
     expect(screen.queryByRole('button', { name: /스펙 고치기/ })).toBeNull();
     expect(screen.queryByText('저장하지 않은 편집 내용이 있습니다')).toBeNull();
+  });
+
+  it('shows the document again after an undo, over a text that is no number', async () => {
+    serveExample();
+    await openEditor();
+    enter(`${ME} EX 스킬 1~5`, '3');
+    enter(`${ME} EX 스킬 1~5`, '3a');
+    const box = document.querySelector('.party-panel:not([hidden]) .steps-box') as HTMLElement;
+    fireEvent.click(within(box).getByRole('button', { name: '실행 취소' }));
+    expect(cell(`${ME} EX 스킬 1~5`).value).toBe('5');
   });
 
   it('picks the star and the weapon in one cell, and sends what is typed', async () => {
@@ -2129,6 +2279,25 @@ describe('EditorPage: the growth table', () => {
     expect(foldOf('나').textContent).toBe('접기');
     tab('다');
     expect(foldOf('다').textContent).toBe('펼치기');
+  });
+
+  it('marks 시작 체력 required only for a party with a student (Q17)', async () => {
+    const two = structuredClone(EXAMPLE);
+    two.parties = [
+      { ...structuredClone(two.parties[0]), name: '가' },
+      { ...structuredClone(two.parties[0]), name: '나', members: [], startSkills: [] },
+    ];
+    delete two.parties[1].startHp;
+    serveExample({}, two);
+    await openEditor();
+    const required = () =>
+      ['줄', '만'].map((name) =>
+        screen.getByRole('textbox', { name }).getAttribute('aria-required'),
+      );
+
+    expect(required()).toEqual(['true', 'true']);
+    fireEvent.click(screen.getByRole('tab', { name: '나' }));
+    expect(required()).toEqual([null, null]);
   });
 
   it('puts 시작 체력 below the table, as 줄 and 만', async () => {

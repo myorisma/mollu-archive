@@ -32,7 +32,7 @@ const GROUPS: readonly Group[] = [
     columns: [
       { path: 'star', head: '성급', name: '성급' },
       { path: 'level', head: 'Lv', name: '레벨' },
-      { path: 'weaponLevel', head: '전용무기', name: '전용무기 레벨' },
+      { path: 'weaponLevel', head: '전용무기 레벨', name: '전용무기 레벨' },
     ],
   },
   { head: '인연', columns: [{ path: 'bondRank', head: '랭크', name: '인연 랭크' }] },
@@ -330,14 +330,22 @@ function GrowthRow({
   const student = names.student(member.studentId);
   const face = useFace(student.imageUrl);
   const ids = useId();
-  // The texts typed that are not the value held: an emptied cell or one that is no number.
-  const [drafts, setDrafts] = useState<Partial<Record<SpecPath, string>>>({});
+  // The texts typed that are not the value held (an emptied cell or one that is no number), each
+  // with the value held then (of): once an undo changes the value, the cell shows it again.
+  const [held, setDrafts] = useState<
+    Partial<Record<SpecPath, { text: string; of: number | undefined }>>
+  >({});
   const { slot } = member;
   const spec = shownSpec(member, hasItem);
   const perfect = member.perfect === true;
   const locked = (path: SpecPath) => lockedBy(member, path, hasItem);
 
   const value = (path: SpecPath) => readSpec(spec, path);
+  const drafts = Object.fromEntries(
+    Object.entries(held).flatMap(([path, draft]) =>
+      draft.of === value(path as SpecPath) ? [[path, draft.text]] : [],
+    ),
+  ) as Partial<Record<SpecPath, string>>;
   const text = (path: SpecPath) => drafts[path] ?? String(value(path) ?? '');
   const store = (path: SpecPath, next: number | null) =>
     edit((now) => setSpec(now, party, slot, path, next));
@@ -373,11 +381,11 @@ function GrowthRow({
       if (behind(path).length === 0) {
         store(path, null);
         forget([path]);
-      } else setDrafts((now) => ({ ...now, [path]: '' }));
+      } else setDrafts((now) => ({ ...now, [path]: { text: '', of: value(path) } }));
     } else if (isNumber(typed)) {
       store(path, Number(typed));
       forget([path]);
-    } else setDrafts((now) => ({ ...now, [path]: typed }));
+    } else setDrafts((now) => ({ ...now, [path]: { text: typed, of: value(path) } }));
   }
 
   /** Takes out an emptied equipment slot, and those behind it with it. */

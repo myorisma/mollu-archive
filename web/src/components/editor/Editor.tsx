@@ -64,7 +64,7 @@ import { ConfirmDialog } from '../Dialog';
 import { useGameButton } from '../GameButton';
 import { useIcons } from '../GameIcons';
 import { ShareIcon } from '../icons';
-import { PopupButton } from '../PopupButton';
+import { PopupButton, usePopupWindow } from '../PopupButton';
 import { ShareDialog } from '../ShareDialog';
 import { PartyTabs, partyPanelId, partyTabId } from '../tactic/PartyTabs';
 import { blockWords } from './BlockTools';
@@ -84,7 +84,8 @@ import { Palette } from './Palette';
 import { PartySetup, startHpFocus } from './PartySetup';
 import { revealStep } from './revealStep';
 import { SaveState } from './SaveState';
-import { cardWords, StepsEditor, stepFocus } from './StepsEditor';
+import { cardWords, StepsEditor, stepFocus, timingFocus } from './StepsEditor';
+import { slotWords } from './StudentAddPanel';
 import { PaletteDrag, type PaletteDropTarget } from './stepsDrag';
 import { usePreviewSender } from './usePreviewSender';
 
@@ -236,6 +237,12 @@ export function Editor({
   const [confirming, setConfirming] = useState<
     { kind: 'reload' } | { kind: 'discard' } | { kind: 'removeParty'; index: number } | null
   >(null);
+  // The button that opened the confirm, named because WebKit does not focus a clicked one.
+  const confirmOpener = useRef<HTMLElement | null>(null);
+  const ask = (next: NonNullable<typeof confirming>, event: React.MouseEvent<HTMLElement>) => {
+    confirmOpener.current = event.currentTarget;
+    setConfirming(next);
+  };
   /** Who may read the tactic, which the share window changes (plan step 11, section 3.4). */
   const [visibility, setVisibility] = useState<Visibility>(data.tactic.visibility);
   const [sharing, setSharing] = useState(false);
@@ -358,20 +365,10 @@ export function Editor({
   }, [edited, data, seen, exTags, authorName, icons]);
   const previewChannel = usePreviewSender(preview);
   const previewAddress = previewPath(publicId, previewChannel);
-  const [popupBlocked, setPopupBlocked] = useState(false);
-  const previewWindow = useRef<Window | null>(null);
+  const { open: openWindow, blocked: popupBlocked } = usePopupWindow();
 
   function openPreview() {
-    // Opening the same name again would load the window anew and lose its party and pressed
-    // cards, so a window still open is only brought to the front.
-    if (previewWindow.current && !previewWindow.current.closed) {
-      previewWindow.current.focus();
-      return;
-    }
-    const opened = window.open(previewAddress, previewWindowName(previewChannel), PREVIEW_WINDOW);
-    previewWindow.current = opened;
-    opened?.focus();
-    setPopupBlocked(!opened);
+    openWindow(previewAddress, previewWindowName(previewChannel), PREVIEW_WINDOW);
   }
 
   // The boss's gimmicks follow the boss conditions (plan 4.9).
@@ -677,8 +674,7 @@ export function Editor({
     }
     const member = parties[shownParty]?.members.find((each) => each.slot === slot);
     if (!member) {
-      const kind = slot.startsWith('striker') ? '스트라이커' : '스페셜';
-      showStatus(`${kind} ${slot.at(-1)}번 자리가 비어 있습니다.`, 'error');
+      showStatus(`${slotWords(slot)} 자리가 비어 있습니다.`, 'error');
       return;
     }
     if (chosenCard.blocks.length >= TACTIC_LIMITS.BLOCKS_PER_CARD) {
@@ -1018,6 +1014,10 @@ export function Editor({
       // The first empty 시작 체력 input, as a spec value goes to its cell.
       const hp = edited.document.parties[field.party]?.startHp;
       focusLater(startHpFocus(field.party, hp?.bars != null && hp?.man == null ? 'man' : 'bars'));
+    } else if (field?.area === 'step' && field.field === 'timing') {
+      // The open card says it at the timing field, not in a .field-error: open it and go there.
+      choose(field.party, field.stepId);
+      focusLater(timingFocus(field.stepId));
     } else focusLater(FIRST_ERROR);
   }
 
@@ -1110,7 +1110,7 @@ export function Editor({
         <SaveResultView
           result={result}
           content={edited}
-          onReload={() => setConfirming({ kind: 'reload' })}
+          onReload={(event) => ask({ kind: 'reload' }, event)}
           onKeep={() => setResult(null)}
         />
         {/* While the conflict panel speaks, "…을 이어서 편집하고 있습니다" would say otherwise: the
@@ -1125,8 +1125,8 @@ export function Editor({
             failed={discardError}
             rereadError={rereadError}
             onContinue={continueDraft}
-            onDiscard={() => {
-              if (!noticeBusy) setConfirming({ kind: 'discard' });
+            onDiscard={(event) => {
+              if (!noticeBusy) ask({ kind: 'discard' }, event);
             }}
             onShowSaved={showSaved}
             onReload={reload}
@@ -1180,15 +1180,18 @@ export function Editor({
               </h2>
               <div className="party-bar-edit">
                 {parties.length > 0 && (
-                  <PartyTabsWithFocus
-                    names={parties.map(partyName)}
-                    selected={shownParty}
-                    onSelect={(index) => {
-                      setParty(index);
-                      setStatus(null);
-                      setChosenBlock(null);
-                    }}
-                  />
+                  <div className="party-tabs-wrap">
+                    <PartyTabs
+                      names={parties.map(partyName)}
+                      selected={shownParty}
+                      onSelect={(index) => {
+                        setParty(index);
+                        setStatus(null);
+                        setChosenBlock(null);
+                      }}
+                      labelledBy="editor-parties"
+                    />
+                  </div>
                 )}
                 <button
                   type="button"
@@ -1222,8 +1225,8 @@ export function Editor({
                     index={index}
                     shown={index === shownParty}
                     growth
-                    onRemove={() => {
-                      if (!lockedRef.current) setConfirming({ kind: 'removeParty', index });
+                    onRemove={(event) => {
+                      if (!lockedRef.current) ask({ kind: 'removeParty', index }, event);
                     }}
                   />
                   <div className="lock-part" inert={locked || undefined}>
@@ -1250,6 +1253,7 @@ export function Editor({
             danger
             onConfirm={reload}
             onCancel={() => setConfirming(null)}
+            returnFocus={confirmOpener}
           >
             <p>
               지금 편집 내용을 버리고, 다른 곳에서{' '}
@@ -1265,6 +1269,7 @@ export function Editor({
             danger
             onConfirm={() => removeShownParty(confirming.index)}
             onCancel={() => setConfirming(null)}
+            returnFocus={confirmOpener}
           >
             <p>
               {parties[confirming.index]
@@ -1281,6 +1286,7 @@ export function Editor({
             danger
             onConfirm={discardDraft}
             onCancel={() => setConfirming(null)}
+            returnFocus={confirmOpener}
           >
             <p>
               {formationEmpty(saved)
@@ -1326,35 +1332,6 @@ export function LockChip({ onGo }: { onGo: () => void }) {
   );
 }
 
-/** The party tabs, each with a data-focus key for the focus moves after adding or removing. */
-function PartyTabsWithFocus({
-  names,
-  selected,
-  onSelect,
-}: {
-  names: readonly string[];
-  selected: number;
-  onSelect: (index: number) => void;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  // PartyTabs draws plain buttons; the keys go on after each render.
-  useEffect(() => {
-    ref.current?.querySelectorAll('[role="tab"]').forEach((tab, index) => {
-      tab.setAttribute('data-focus', `tab-${index}`);
-    });
-  });
-  return (
-    <div ref={ref} className="party-tabs-wrap">
-      <PartyTabs
-        names={names}
-        selected={selected}
-        onSelect={onSelect}
-        labelledBy="editor-parties"
-      />
-    </div>
-  );
-}
-
 /** The answer of the last save, under the bar (plan 4.5). */
 function SaveResultView({
   result,
@@ -1364,7 +1341,7 @@ function SaveResultView({
 }: {
   result: SaveResult;
   content: TacticContent;
-  onReload: () => void;
+  onReload: (event: React.MouseEvent<HTMLButtonElement>) => void;
   onKeep: () => void;
 }) {
   if (result === null) return null;
@@ -1504,7 +1481,7 @@ function DraftNoticePanel({
   failed: boolean;
   rereadError: string | null;
   onContinue: () => void;
-  onDiscard: () => void;
+  onDiscard: (event: React.MouseEvent<HTMLButtonElement>) => void;
   onShowSaved: () => void;
   onReload: () => void;
 }) {

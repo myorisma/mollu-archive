@@ -9,7 +9,6 @@ import mollu.archive.jooq.tables.references.GAME_EVENTS
 import mollu.archive.jooq.tables.references.IMPORT_RUNS
 import mollu.archive.jooq.tables.references.JP_ONLY_TIME_ATTACKS
 import mollu.archive.jooq.tables.references.SCHEDULE_ENTRIES
-import mollu.archive.jooq.tables.references.SCHEDULE_OBSERVATIONS
 import mollu.archive.jooq.tables.references.SEASONS
 import mollu.archive.jooq.tables.references.SEASON_ARMOR_TYPES
 import mollu.archive.jooq.tables.references.STUDENTS
@@ -38,7 +37,7 @@ class ForecastSource(
             globalObservations = observations.read(Region.GLOBAL),
             entries = entries(),
             backfillFrom = backfillFrom(),
-            firstRecordDay = firstRecordDay(),
+            firstRecordDay = ScheduleBaselines(dsl).firstRecordedDay(),
             japanOnlyStudents =
                 dsl
                     .select(STUDENTS.ID)
@@ -214,19 +213,6 @@ class ForecastSource(
             .fetch()
             .mapNotNull { r -> ScheduleKind.fromCode(r.kind!!)?.let { it to r.jpBackfillFrom!! } }
             .toMap()
-
-    /**
-     * The first day of the Japan record (plan 4.1): the KST day of the first run that recorded what
-     * was open in Japan, whatever the kind.
-     */
-    private fun firstRecordDay(): LocalDate? =
-        dsl
-            .select(DSL.min(SCHEDULE_OBSERVATIONS.OBSERVED_AT))
-            .from(SCHEDULE_OBSERVATIONS)
-            .where(SCHEDULE_OBSERVATIONS.REGION.eq(Region.JP.code))
-            .fetchOne { it.value1() }
-            ?.atZoneSameInstant(KST)
-            ?.toLocalDate()
 
     private companion object {
         const val MAX_QUOTED = 40

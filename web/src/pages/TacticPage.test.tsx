@@ -212,14 +212,12 @@ describe('TacticPage', () => {
     openAt();
 
     await screen.findByRole('heading', { level: 1 });
-    const line = () => document.querySelector('.read-clear-time') as HTMLElement;
+    // The shown panel's line, right after its cards (user decision 2026-12-11).
+    const line = () =>
+      document.querySelector('[role="tabpanel"]:not([hidden]) .read-clear-time') as HTMLElement;
     expect(line().textContent).toBe('클리어 타임 03:12.345');
     expect(line().querySelector('.num')?.textContent).toBe('03:12.345');
-    expect(line().closest('[role="tabpanel"]')).toBeNull();
-    const panels = document.querySelectorAll('[role="tabpanel"]');
-    expect(
-      panels[panels.length - 1].compareDocumentPosition(line()) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    expect(line().previousElementSibling?.classList.contains('step-list')).toBe(true);
     fireEvent.click(screen.getByRole('tab', { name: '파티2' }));
     expect(line().textContent).toBe('클리어 타임 03:12.345');
   });

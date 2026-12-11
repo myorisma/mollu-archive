@@ -93,7 +93,6 @@ class BossArtFillTest : BaseDataDbTest() {
             keys.map { it.substringBeforeLast('-') + "-" },
         )
         assertTrue(keys.all { AssetKeys.matchesContent(it, store.read(it)!!) }, keys.toString())
-        assertEquals(emptyMap(), store.metadata(keys[0]))
 
         val result = filler.run(BossArtKind.INSANE, store, pictures)
 

@@ -50,6 +50,8 @@ import { TimingInput } from './TimingInput';
 
 /** The data-focus keys of the steps list. */
 export const stepFocus = (id: string) => `step-${id}`;
+/** The open card's timing value field ("수정할 곳" for a cost over the cap). */
+export const timingFocus = (id: string) => `timing-${id}`;
 const handleFocus = (id: string) => `drag-${id}`;
 const ADD_CARD = 'add-card';
 
@@ -597,8 +599,8 @@ const StepItem = memo(function StepItem({
   );
 });
 
-/** The six dots of the drag handle (direction.md 5.8 "끌기 손잡이"). */
-function Dots() {
+/** The six dots of the drag handle (direction.md 5.8 "끌기 손잡이") and a palette piece's grip. */
+export function Dots() {
   return (
     <svg width="10" height="16" viewBox="0 0 10 16" aria-hidden="true" fill="currentColor">
       {[3, 8, 13].map((y) => (
@@ -716,9 +718,20 @@ function ChosenCard({
   away: boolean;
   settled: string | null;
 }) {
-  const { content, edit, names, announce, focusLater, locked } = useEditor();
+  const { content, edit, names, announce, focusLater, locked, errors: all } = useEditor();
   const memoId = useId();
+  // The timing's own errors are said at its field, the card's others above the blocks.
+  const timingErrors = errorsAt(
+    all,
+    (field) =>
+      field.area === 'step' &&
+      field.party === party &&
+      field.stepId === step.id &&
+      field.field === 'timing',
+  );
   const [tool, setTool] = useState<Tool>(null);
+  // The button that opened the tool's window, named because WebKit does not focus a clicked one.
+  const toolOpener = useRef<HTMLElement | null>(null);
   const steps = content.document.parties[party]?.steps ?? NO_STEPS;
   const at = step.blocks.findIndex((block) => block.id === chosenBlock);
   const block = at < 0 ? undefined : step.blocks[at];
@@ -729,7 +742,10 @@ function ChosenCard({
     chosenBlock,
     onChooseBlock,
     onCrossed: onOpenCard,
-    onAddTarget: (blockId) => setTool({ kind: 'target', blockId }),
+    onAddTarget: (blockId, opener) => {
+      toolOpener.current = opener;
+      setTool({ kind: 'target', blockId });
+    },
     cardFocus: stepFocus(step.id),
   });
   const picking =
@@ -779,11 +795,13 @@ function ChosenCard({
           slot={slot}
         />
       )}
-      <FieldErrors texts={errors} />
+      <FieldErrors texts={errors.filter((text) => !timingErrors.includes(text))} />
       <div className="card-editor">
         <TimingInput
           key={step.id}
           timing={step.timing}
+          errors={timingErrors}
+          focusKey={timingFocus(step.id)}
           onChange={(timing) => edit((now) => setTiming(now, party, step.id, timing))}
         />
         {step.blocks.length > 0 && <p className="card-hint">{BLOCK_TOOLS_HINT}</p>}
@@ -798,7 +816,10 @@ function ChosenCard({
               type="button"
               className="tool-button"
               aria-label={`${blockWords(block, names)} 내용 수정`}
-              onClick={() => setTool({ kind: 'label' })}
+              onClick={(event) => {
+                toolOpener.current = event.currentTarget;
+                setTool({ kind: 'label' });
+              }}
             >
               내용 수정
             </button>
@@ -829,6 +850,7 @@ function ChosenCard({
               focusLater(`block-${picking.id}`);
             }}
             onClose={() => setTool(null)}
+            returnFocus={toolOpener}
           />
         )}
       {tool?.kind === 'label' && block?.type === 'custom' && (
@@ -843,6 +865,7 @@ function ChosenCard({
             setTool(null);
           }}
           onClose={() => setTool(null)}
+          returnFocus={toolOpener}
         />
       )}
     </li>

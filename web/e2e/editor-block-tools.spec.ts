@@ -363,3 +363,26 @@ test('Space clears the checked 시점, and Esc closes the open card after a drag
   await expect(band).toBeFocused();
   await expect(band).not.toHaveAttribute('aria-keyshortcuts', 'Escape');
 });
+
+// WebKit does not focus a button that is clicked, so each window names its opener: closed by the
+// mouse, the focus still comes back to it (direction.md 5.8 "창").
+test('the target picker and 내용 수정 give the focus back to the button the mouse pressed', async ({
+  page,
+  context,
+}) => {
+  await open(page, context);
+  const add = page.getByRole('button', { name: 'EX 학생10001 대상 고르기' });
+  await add.click();
+  const picker = page.getByRole('dialog', { name: '대상 선택' });
+  await picker.getByRole('button', { name: '닫기' }).click();
+  await expect(picker).toBeHidden();
+  await expect(add).toBeFocused();
+
+  await page.locator('[data-focus="block-d"]').click();
+  const edit = page.getByRole('button', { name: '직접 블록 내용 수정' });
+  await edit.click();
+  const words = page.getByRole('dialog', { name: '직접 입력 블록 내용' });
+  await page.mouse.click(5, 5);
+  await expect(words).toBeHidden();
+  await expect(edit).toBeFocused();
+});

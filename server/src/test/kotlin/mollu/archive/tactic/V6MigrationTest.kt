@@ -36,7 +36,8 @@ class V6MigrationTest {
 
     @Test
     fun `V6 puts in the seven common blocks with their order and arrows and moves the identity past them`() {
-        val schema = migrated("fresh")
+        // Up to V6 only: later migrations add common blocks of their own (V30).
+        val schema = migrated("fresh", target = "6")
         assertEquals(
             listOf(
                 Row(1, "퍼즈컨", playerAction = true, arrowBefore = true, displayOrder = 1),

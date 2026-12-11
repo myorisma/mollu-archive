@@ -175,6 +175,24 @@ describe('PasskeySection (내 정보)', () => {
     expect(within(section()).getAllByRole('listitem')).toHaveLength(1);
   });
 
+  it('counts the name in code points as the server does, and holds a longer one', async () => {
+    const server = await openMe();
+    const name = within(section()).getByRole('textbox', { name: '패스키 이름' });
+    const register = within(section()).getByRole('button', { name: '패스키 등록' });
+
+    // 21 emoji are 42 UTF-16 units but 21 code points: whole, and no line.
+    fireEvent.change(name, { target: { value: '😀'.repeat(21) } });
+    expect((name as HTMLInputElement).value).toBe('😀'.repeat(21));
+    expect(within(section()).queryByRole('alert')).toBeNull();
+
+    fireEvent.change(name, { target: { value: '가'.repeat(41) } });
+    expect(within(section()).getByRole('alert').textContent).toBe('이름은 40자까지입니다.');
+    expect(register.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(register);
+    await act(() => settle());
+    expect(server.sent.some((request) => request.url.startsWith('/webauthn'))).toBe(false);
+  });
+
   it('names an unnamed passkey by its number', async () => {
     passkeyBrowser(() => Promise.resolve());
     const server = await openMe(undefined, {

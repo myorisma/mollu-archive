@@ -3,6 +3,7 @@ import { useAccount } from '../account';
 import { deletePasskey, fetchMyPasskeys, type Passkey } from '../api';
 import { errorMessage, hasCode } from '../errorMessages';
 import { isUnauthenticated, registerPasskey } from '../passkey';
+import { textLength } from '../tactic/limits';
 import { ConfirmDialog } from './Dialog';
 
 const day = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'long', timeZone: 'Asia/Seoul' });
@@ -24,13 +25,18 @@ export function PasskeySection({ level = 2 }: { level?: 2 | 3 } = {}) {
   const titleId = useId();
   const hintId = useId();
   const labelId = useId();
+  const tooLongId = useId();
   const [label, setLabel] = useState('');
+  // Counted as the server counts it (code points), not as `maxLength` (UTF-16 units).
+  const tooLong = textLength(label.trim()) > PASSKEY_LABEL_MAX;
   const [passkeys, setPasskeys] = useState<Passkey[] | null>(null);
   const [listFailed, setListFailed] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result>(null);
   const [deleting, setDeleting] = useState<Passkey | null>(null);
   const registerButton = useRef<HTMLButtonElement>(null);
+  // The 삭제 that opened the confirm, named because WebKit does not focus a clicked button.
+  const deleteOpener = useRef<HTMLElement | null>(null);
 
   const ended = useCallback(
     (error: unknown) => {
@@ -63,7 +69,7 @@ export function PasskeySection({ level = 2 }: { level?: 2 | 3 } = {}) {
   }, [load]);
 
   async function register() {
-    if (busy) return;
+    if (busy || tooLong) return;
     setBusy(true);
     setResult(null);
     const outcome = await registerPasskey(label.trim() || defaultLabel);
@@ -137,7 +143,10 @@ export function PasskeySection({ level = 2 }: { level?: 2 | 3 } = {}) {
                 type="button"
                 className="tool-button danger"
                 aria-label={`삭제: ${passkey.label}`}
-                onClick={() => setDeleting(passkey)}
+                onClick={(event) => {
+                  deleteOpener.current = event.currentTarget;
+                  setDeleting(passkey);
+                }}
               >
                 삭제
               </button>
@@ -155,7 +164,8 @@ export function PasskeySection({ level = 2 }: { level?: 2 | 3 } = {}) {
           type="text"
           value={label}
           placeholder={defaultLabel}
-          maxLength={PASSKEY_LABEL_MAX}
+          aria-invalid={tooLong || undefined}
+          aria-describedby={tooLong ? tooLongId : undefined}
           readOnly={busy}
           onChange={(event) => setLabel(event.target.value)}
         />
@@ -163,13 +173,18 @@ export function PasskeySection({ level = 2 }: { level?: 2 | 3 } = {}) {
           ref={registerButton}
           type="button"
           className="button"
-          aria-disabled={busy || undefined}
+          aria-disabled={busy || tooLong || undefined}
           aria-describedby={hintId}
           onClick={register}
         >
           패스키 등록
         </button>
       </p>
+      {tooLong && (
+        <p id={tooLongId} role="alert" className="hint error">
+          {`이름은 ${PASSKEY_LABEL_MAX}자까지입니다.`}
+        </p>
+      )}
       {result?.kind === 'done' && (
         <p role="status" className="done">
           {result.text}
@@ -187,6 +202,7 @@ export function PasskeySection({ level = 2 }: { level?: 2 | 3 } = {}) {
           danger
           onConfirm={() => remove(deleting)}
           onCancel={() => setDeleting(null)}
+          returnFocus={deleteOpener}
         >
           {`${deleting.label}: 삭제하면 이 패스키로는 더 로그인할 수 없습니다.`}
         </ConfirmDialog>

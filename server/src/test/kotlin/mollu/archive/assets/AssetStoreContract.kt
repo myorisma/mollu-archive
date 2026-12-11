@@ -85,29 +85,6 @@ abstract class AssetStoreContract {
     }
 
     @Test
-    fun `metadata put with a key reads back, and a key without any has none`() {
-        store.put(icon, TestWebp.bytes(91001), WEBP, mapOf("note" to "test"))
-        store.put(otherIcon, TestWebp.bytes(91002), WEBP)
-
-        assertEquals(mapOf("note" to "test"), store.metadata(icon))
-        assertEquals(emptyMap(), store.metadata(otherIcon))
-        assertNull(store.metadata("students/icon/91003-0123456789ab.webp"))
-
-        store.delete(icon)
-        assertNull(store.metadata(icon))
-    }
-
-    @Test
-    fun `metadata that breaks the rules is refused, and nothing is written`() {
-        for (metadata in listOf(mapOf("Note" to "x"), mapOf("note" to ""), mapOf("note" to "한글"))) {
-            assertThrows<AssetStoreException>(metadata.toString()) {
-                store.put(icon, TestWebp.bytes(91001), WEBP, metadata)
-            }
-        }
-        assertNull(store.read(icon))
-    }
-
-    @Test
     fun `writing a key again with the same content keeps it`() {
         store.put(icon, TestWebp.bytes(91001), WEBP)
         store.put(icon, TestWebp.bytes(91001), WEBP)

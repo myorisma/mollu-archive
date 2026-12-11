@@ -308,15 +308,13 @@ describe('the rail (direction.md 31.2)', () => {
     fakeServer({ 'GET /api/v1/me': notLoggedIn });
     const side = renderAt('/tactics/new');
     expect(side.hasAttribute('data-collapsed')).toBe(false);
-    expect(frame().hasAttribute('data-wide')).toBe(false);
   });
 
-  it('starts the editor collapsed below 80rem without storing it, and widens it', () => {
+  it('starts the editor collapsed below 80rem without storing it', () => {
     screenIs(1100);
     fakeServer({ 'GET /api/v1/me': notLoggedIn });
     const side = renderAt('/tactics/new');
     expect(side.hasAttribute('data-collapsed')).toBe(true);
-    expect(frame().hasAttribute('data-wide')).toBe(true);
     expect(localStorage.getItem(NAV_RAIL_STORAGE_KEY)).toBeNull();
   });
 
@@ -329,23 +327,6 @@ describe('the rail (direction.md 31.2)', () => {
     localStorage.setItem(NAV_RAIL_STORAGE_KEY, 'expanded');
     resetRailForTest();
     expect(renderAt('/tactics/3/edit').hasAttribute('data-collapsed')).toBe(false);
-  });
-
-  it('widens only the editor and the two tactic lists while collapsed', () => {
-    screenIs(1440);
-    localStorage.setItem(NAV_RAIL_STORAGE_KEY, 'collapsed');
-    fakeServer({ 'GET /api/v1/me': notLoggedIn });
-    for (const [path, wide] of [
-      ['/tactics', true],
-      ['/me/tactics', true],
-      ['/tactics/new', true],
-      ['/tactics/3', false],
-      ['/terms', false],
-    ] as const) {
-      renderAt(path);
-      expect(frame().hasAttribute('data-wide'), path).toBe(wide);
-      cleanup();
-    }
   });
 
   it("opens a group's items in a flyout, closed by Esc onto its icon or a press outside", () => {

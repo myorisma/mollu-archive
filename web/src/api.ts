@@ -1,9 +1,6 @@
 // Types come from src/generated/api.d.ts, which is generated from the server's OpenAPI document.
 // Nothing here writes the shape of a response by hand.
-import type { components, operations, paths } from './generated/api';
-
-export type Health =
-  paths['/api/v1/health']['get']['responses'][200]['content']['application/json'];
+import type { components, operations } from './generated/api';
 
 export type StudentList = components['schemas']['StudentListResponse'];
 export type Student = components['schemas']['StudentResponse'];
@@ -204,18 +201,6 @@ async function toApiError(response: Response): Promise<ApiError> {
 }
 
 const ACCEPT = { Accept: 'application/json, application/problem+json' };
-
-export async function fetchHealth(signal?: AbortSignal): Promise<Health> {
-  const response = await fetch('/api/v1/health', {
-    headers: { Accept: 'application/json' },
-    signal,
-  });
-  // 503 means the server runs but the database does not answer. The body says so.
-  if (!response.ok && response.status !== 503) {
-    throw new Error(`HTTP ${response.status}`);
-  }
-  return (await response.json()) as Health;
-}
 
 async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
   const response = await fetch(url, { headers: ACCEPT, signal });

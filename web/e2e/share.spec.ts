@@ -379,7 +379,9 @@ test('the head and the row for the author, a member and a visitor (5.10c)', asyn
   await expect(strip.getByRole('button', { name: '좋아요, 0 개' })).toBeVisible();
   await expect(strip.getByRole('button', { name: '참고 영상' })).toBeVisible();
   await expect(page.locator('.read-head')).not.toContainText('03:12.345');
-  await expect(page.locator('.read-clear-time')).toHaveText('클리어 타임 03:12.345');
+  await expect(page.locator('.party-panel:not([hidden]) .read-clear-time')).toHaveText(
+    '클리어 타임 03:12.345',
+  );
   await expect(rowWords(page)).toHaveText([
     '편집',
     '공유 설정',
@@ -579,6 +581,8 @@ test('the player docks when scrolled away on a phone, keeps playing, and closes 
   await expect(page.locator('html')).not.toHaveClass(/has-video-dock/);
 });
 
+// The side mode needs room past the whole content, cards included (33.2): at 1280 the cards take
+// the frame, so the player docks; at 2560 it stands in the margin past the cards.
 test('beside a wide page the mini player sits in the margin and covers nothing', async ({
   page,
 }) => {
@@ -586,15 +590,28 @@ test('beside a wide page the mini player sits in the margin and covers nothing',
   await page.setViewportSize({ width: 1280, height: 600 });
   await page.goto(readPath(READ_EXAMPLE_ID));
   await page.locator('.read-strip').getByRole('button', { name: '참고 영상' }).click();
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   const player = page.locator('.read-player');
+  const cards = page.locator('.party-panel:not([hidden]) .step-list');
+  /** The player, which is fixed, never over the cards' column, wherever the page scrolls. */
+  const clearOfCards = async () => {
+    const box = await player.boundingBox();
+    const column = await cards.boundingBox();
+    if (box === null || column === null) throw new Error('not on the screen');
+    expect(box.width).toBeGreaterThanOrEqual(240);
+    expect(box.width).toBeLessThanOrEqual(352);
+    expect(box.x).toBeGreaterThanOrEqual(column.x + column.width + 16);
+  };
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect(player).toHaveClass(/is-mini/);
+  if ((await player.getAttribute('class'))?.includes('is-side')) await clearOfCards();
+  await expect(player).toHaveClass('read-player is-mini is-dock');
+
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(player).not.toHaveClass(/is-mini/);
+  await page.setViewportSize({ width: 2560, height: 600 });
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await expect(player).toHaveClass('read-player is-mini is-side');
-  const box = await player.boundingBox();
-  const column = await page.locator('header.read-band').boundingBox();
-  if (box === null || column === null) throw new Error('not on the screen');
-  expect(box.width).toBeGreaterThanOrEqual(240);
-  expect(box.width).toBeLessThanOrEqual(352);
-  expect(box.x).toBeGreaterThanOrEqual(column.x + column.width + 16);
+  await clearOfCards();
   await expect(page.locator('html')).not.toHaveClass(/has-video-dock/);
 });
 
@@ -777,17 +794,19 @@ test('the clear time closes the tactic body, the same on every party tab', async
     document: { schemaVersion: 2, parties: [party, second] },
   });
   await openTactic(page, publicId);
-  const line = page.locator('.read-clear-time');
+  // Each panel ends with it, right after its cards (user decision 2026-12-11).
+  const line = page.locator('.party-panel:not([hidden]) .read-clear-time');
   for (const name of ['파티1', '파티2', '파티1']) {
     await page.getByRole('tab', { name }).click();
     await expect(line).toHaveText('클리어 타임 03:12.345');
     await expect(line).toBeVisible();
-    await expect(page.locator('[role="tabpanel"] .read-clear-time')).toHaveCount(0);
     await expect(line.locator('.num')).toHaveText('03:12.345');
   }
   // The popup draws it the same.
   await page.goto(`${readPath(publicId)}/popup`);
-  await expect(page.locator('.read-clear-time')).toHaveText('클리어 타임 03:12.345');
+  await expect(page.locator('.party-panel:not([hidden]) .read-clear-time')).toHaveText(
+    '클리어 타임 03:12.345',
+  );
 });
 
 /** The tactic's like count as the database holds it. */

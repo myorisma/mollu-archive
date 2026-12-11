@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { storage } from './theme';
 
 /*
  * Which named groups of the 3안 menu this device keeps folded (docs/design/direction.md 31.1
@@ -11,14 +12,6 @@ import { useSyncExternalStore } from 'react';
 
 /** The localStorage key: a JSON list of folded group ids. Nothing stored is "all open". */
 export const NAV_FOLD_STORAGE_KEY = 'mollu-archive.nav-folded';
-
-function storage(): Storage | null {
-  try {
-    return window.localStorage ?? null;
-  } catch {
-    return null;
-  }
-}
 
 /** The ids stored, or none when nothing (or nothing readable) is stored. */
 export function readStoredFolds(): string[] {

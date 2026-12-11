@@ -162,6 +162,14 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     expect(third.querySelector('.future-banner-fallback')?.textContent).toBe('이벤트 9003');
   });
 
+  it('lets the keyboard reach "날짜 미정", which a wide screen scrolls inside', async () => {
+    stubFetch(json(sampleForecast()));
+    render(<App />);
+
+    const undated = await screen.findByRole('region', { name: '날짜 미정' });
+    expect(undated.tabIndex).toBe(0);
+  });
+
   it("marks the Japan-only students' row as one with no date", async () => {
     stubFetch(json(sampleForecast()));
     const { container } = render(<App />);

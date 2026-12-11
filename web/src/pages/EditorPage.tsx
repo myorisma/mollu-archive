@@ -48,14 +48,25 @@ export function EditorPage({ publicId }: { publicId: string }) {
 
 async function loadEditor(publicId: string, signal: AbortSignal): Promise<EditorData> {
   const tacticRequest = fetchTacticForEdit(publicId, signal);
-  const [tactic, students, bosses, seasons, common] = await Promise.all([
+  const lists = Promise.all([
     tacticRequest,
     fetchStudents(signal),
     fetchBosses(signal),
     fetchSeasons({}, signal),
     fetchCommonGimmicks(signal),
   ]);
-  const bossGimmicks = await fetchBossGimmicks(tactic.tactic.bossKey, signal);
+  // The boss gimmicks need only the tactic, not the lists; a list's failure still wins over theirs.
+  const gimmicksRequest = tacticRequest
+    .then((t) => fetchBossGimmicks(t.tactic.bossKey, signal))
+    .catch((error: unknown) =>
+      lists.then(() => {
+        throw error;
+      }),
+    );
+  const [[tactic, students, bosses, seasons, common], bossGimmicks] = await Promise.all([
+    lists,
+    gimmicksRequest,
+  ]);
   return {
     tactic,
     students: students.students,

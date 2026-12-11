@@ -149,6 +149,7 @@ export function ConfirmDialog({
   danger = false,
   onConfirm,
   onCancel,
+  returnFocus,
 }: {
   title: string;
   children: ReactNode;
@@ -157,9 +158,16 @@ export function ConfirmDialog({
   danger?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
+  /** The button that opened it: WebKit does not focus a clicked one (see [Dialog]). */
+  returnFocus: RefObject<HTMLElement | null>;
 }) {
   return (
-    <Dialog title={title} onClose={onCancel} initialFocus=".dialog-cancel">
+    <Dialog
+      title={title}
+      onClose={onCancel}
+      initialFocus=".dialog-cancel"
+      returnFocus={returnFocus}
+    >
       <div className="dialog-body">{children}</div>
       <p className="dialog-actions">
         <button
