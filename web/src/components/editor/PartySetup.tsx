@@ -554,7 +554,9 @@ function PartyNameRow({
     <div className="party-name-row">
       {draft === null ? (
         <>
-          <p className="party-name-text">{partyName(party, index)}</p>
+          <p className="party-name-text" title={partyName(party, index)}>
+            {partyName(party, index)}
+          </p>
           <button
             type="button"
             className="tool-button party-name-edit"

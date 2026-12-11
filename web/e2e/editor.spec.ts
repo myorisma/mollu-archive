@@ -468,6 +468,72 @@ test('the party name commits on Enter and goes back on Esc', async ({ page, cont
   await expect(page.locator('.party-panel:not([hidden]) .party-name-text')).toHaveText('보스 앞');
 });
 
+// A name never wraps (the no-wrap rule): the longest name, its pencil and "{n}파티 삭제" stay on
+// one line, the name cut with an ellipsis and whole in its title.
+test('the longest party name stays on one line with its pencil and the delete', async ({
+  page,
+  context,
+}, testInfo) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page, BUSY_TACTIC);
+  await openEditor(page, publicId);
+  const longest = '가나다라마바사아자차카타파하'.repeat(3).slice(0, 30);
+  await page.getByRole('button', { name: '파티 이름 바꾸기' }).first().click();
+  await page.getByRole('textbox', { name: '파티 이름' }).fill(longest);
+  await page.getByRole('textbox', { name: '파티 이름' }).press('Enter');
+  const row = page.locator('.party-panel:not([hidden]) .party-name-row');
+  const name = row.locator('.party-name-text');
+  const boxOf = async (locator: Locator) => {
+    const found = await locator.boundingBox();
+    expect(found).not.toBeNull();
+    return found as NonNullable<typeof found>;
+  };
+  const pencil = row.getByRole('button', { name: '파티 이름 바꾸기' });
+  const remove = row.locator('.party-remove');
+  // One line: [first] and the controls share one row, the delete is whole inside it and the row
+  // does not overflow sideways (design 32.8, docs PR 278).
+  const oneLine = async (first: Locator, controls: Locator[], what: string) => {
+    const head = await boxOf(first);
+    for (const control of controls) {
+      const at = await boxOf(control);
+      expect(at.y, `${what}: same row`).toBeLessThan(head.y + head.height);
+      expect(at.y + at.height, `${what}: same row`).toBeGreaterThan(head.y);
+    }
+    const [box, end] = [await boxOf(row), await boxOf(remove)];
+    expect(end.x + end.width, `${what}: the delete in view`).toBeLessThanOrEqual(
+      box.x + box.width + 0.5,
+    );
+    expect(
+      await row.evaluate((element) => element.scrollWidth <= element.clientWidth),
+      `${what}: no sideways overflow`,
+    ).toBe(true);
+    return head;
+  };
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    const lineHeight = await name.evaluate((element) =>
+      Number.parseFloat(getComputedStyle(element).lineHeight),
+    );
+    const text = await oneLine(name, [pencil, remove], `${width} view`);
+    const cut = await name.evaluate((element) => element.scrollWidth > element.clientWidth);
+    testInfo.annotations.push({
+      type: 'measure',
+      description: `${width}: name box ${Math.round(text.width)}px, cut ${cut}, height ${text.height}`,
+    });
+    expect(text.height, `${width}: one line`).toBeLessThan(lineHeight * 1.5);
+
+    // Editing: the field takes the name's room, up to the delete, on the same line.
+    await pencil.click();
+    const field = row.getByRole('textbox', { name: '파티 이름' });
+    const box = await oneLine(field, [remove], `${width} edit`);
+    const gap = (await boxOf(remove)).x - (box.x + box.width);
+    expect(gap, `${width} edit: the field reaches the delete`).toBeLessThanOrEqual(16);
+    await field.press('Escape');
+  }
+  // The whole name, where it is cut.
+  await expect(name).toHaveAttribute('title', longest);
+});
+
 // The yes-or-no windows name their opener too, so a mouse close in WebKit gives it the focus back.
 test('파티 삭제 opened and closed by the mouse gives the focus back to its button', async ({
   page,
