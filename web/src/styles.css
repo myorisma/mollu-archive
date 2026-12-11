@@ -2189,7 +2189,7 @@ input {
 }
 
 /* The blocks in their order: 10px between lines, 20px between blocks with a triangle in the gap.
-   A row's blocks are centred on one line, so a 68px framed plate and a bare 44px face share it
+   A row's blocks are centred on one line, so a 60px framed plate and a bare 44px face share it
    (direction.md 4.2 "Frame spacing", 29.5). */
 .block-list {
   display: flex;
@@ -2253,8 +2253,8 @@ input {
 
 /*
  * A skill block with a target is one plate (direction.md 29.5; 4.2 "Frame spacing", F1b): a 2px
- * --line-strong frame, 10px round, on paper, 10px 8px 10px 6px inside, 68px high. The face is in the
- * frame's middle, 10px above and below (T3); its label tab sits inside the face (4.2 "Label
+ * --line-strong frame, 10px round, on paper, 6px 8px 6px 6px inside, 60px high. The face is in the
+ * frame's middle, 6px above and below; its label tab sits inside the face (4.2 "Label
  * tabs"). Every plate has it, so plates in a row are one height. The editor's outline round a chosen
  * plate is 3px off, so 13px round.
  *
@@ -2266,7 +2266,7 @@ input {
   --block-edge: 2px;
   align-items: center;
   gap: 0 var(--space-1);
-  padding: 10px 8px 10px 6px;
+  padding: 6px 8px 6px 6px;
   border: 2px solid var(--line-strong);
   border-radius: 10px;
   background: var(--paper);
@@ -10450,7 +10450,8 @@ li[data-dnd-dragging] > .drag-handle {
   container: page / inline-size;
 }
 
-@container page (inline-size >= 100rem) {
+/* 99.9rem, not 100rem: the content box can come out a hair under the frame (fractional widths). */
+@container page (inline-size >= 99.9rem) {
   .read {
     display: grid;
     grid-template-columns: 40rem minmax(0, 1fr);
