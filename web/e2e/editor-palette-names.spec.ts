@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { type BrowserContext, expect, type Page, test } from '@playwright/test';
 import {
   MEMBER_SUBJECT,
   resetAccounts,
@@ -8,6 +8,7 @@ import {
   withDatabase,
 } from './accounts';
 import { createTactic, hideAriaReflection, openEditor } from './editor';
+import { uiIconKey } from './global-setup';
 import { READ_BOSS } from './tactics';
 
 // The docked palette is 18rem and no name in it wraps (direction.md 36): the longest real student
@@ -69,10 +70,7 @@ test.afterEach(async () => {
   });
 });
 
-test('the longest names, and one syllable more, stay on one line in the palette', async ({
-  context,
-  page,
-}) => {
+async function namesStayOnOneLine(context: BrowserContext, page: Page) {
   await signUp(page, MEMBER_SUBJECT, '작성자');
   const publicId = await createTactic(context, page, {
     title: '긴 이름 택틱',
@@ -165,4 +163,28 @@ test('the longest names, and one syllable more, stay on one line in the palette'
     );
     expect(wrapped, `${variant} names at ${width}px`).toEqual([]);
   }
+}
+
+test('the longest names, and one syllable more, stay on one line in the palette', async ({
+  context,
+  page,
+}) => {
+  await namesStayOnOneLine(context, page);
+});
+
+// The game's hand (14px) takes the drawn hand's room (direction.md 32.9), so the gimmick name has
+// no less room once the picture is uploaded. The run uploads none: the icons api is given the
+// run's striker picture, a small image that loads.
+test('the same with the manual-control picture in the palette', async ({ context, page }) => {
+  const picture = `/images/${uiIconKey('class', 'striker')}`;
+  await page.route('**/api/v1/icons', async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    body.block = { manualControl: picture };
+    await route.fulfill({ response, json: body });
+  });
+  await namesStayOnOneLine(context, page);
+  await expect(
+    page.getByRole('complementary', { name: '블록 추가' }).locator('.hand-cursor').first(),
+  ).toBeVisible();
 });
