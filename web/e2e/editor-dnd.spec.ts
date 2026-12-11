@@ -344,8 +344,8 @@ test('a palette chip dropped under the steps box at 390 makes the last card', as
   const last = await page.locator('.edit-steps > li:not(.step-new-slot)').last().boundingBox();
   const box = await page.locator('.steps-box').boundingBox();
   if (!last || !box) throw new Error('not drawn');
-  const y = last.y + last.height + 40;
-  expect(y).toBeGreaterThan(box.y + box.height);
+  // Under the box, past the slot at the list's end (T1).
+  const y = box.y + box.height + 20;
   expect(y).toBeLessThan(844);
   await page.mouse.move(last.x + last.width / 2, y, { steps: 8 });
   await expect(page.locator('.edit-steps > li.step-new-slot')).toHaveCount(1);

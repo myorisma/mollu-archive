@@ -159,7 +159,8 @@ test('heads the steps with 시작 체력, locked, its lock in the drag handles c
     // One left column: the lock where the handles are.
     const lock = await hp.locator('.fixed-divider-lock').boundingBox();
     const handle = await first.locator('.drag-handle').boundingBox();
-    expect(lock?.x).toBeCloseTo(handle?.x ?? -1, 0);
+    // A card's handle sits inside its 1px border; a divider's does not.
+    expect(Math.abs((lock?.x ?? 0) - (handle?.x ?? -9))).toBeLessThanOrEqual(1);
     expect(lock?.width).toBeCloseTo(handle?.width ?? -1, 0);
   }
 
