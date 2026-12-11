@@ -96,7 +96,7 @@ describe('App', () => {
     const main = screen.getByRole('main');
     expect([...main.querySelectorAll('p')].map((line) => line.textContent)).toEqual([
       '몰루 아카이브는 블루 아카이브 게임 정보를 모아 두는 비공식 팬 아카이브입니다. 지금은 총력전·대결전 택틱을 쓰고 공유할 수 있습니다.',
-      '몰루 아카이브는 블루 아카이브의 비공식 팬 사이트입니다. 넥슨, 넥슨게임즈, Yostar와 관련이 없고 상업적으로 운영하지 않습니다.',
+      '몰루 아카이브는 <블루 아카이브>의 비공식 팬 사이트입니다. 넥슨 및 넥슨게임즈와 관련이 없고 상업적으로 운영하지 않습니다.',
     ]);
     expect(within(main).queryAllByRole('link')).toHaveLength(0);
     expect(within(main).queryAllByRole('heading', { level: 2 })).toHaveLength(0);
@@ -315,7 +315,7 @@ describe('App by address', () => {
 
   it.each([
     ['/', '몰루 아카이브'],
-    ['/terms', '이용약관'],
+    ['/terms', '서비스 이용 약관'],
     ['/privacy', '개인정보처리방침'],
     ['/references', '참고 자료'],
     ['/tactics', '택틱 목록'],
@@ -447,9 +447,9 @@ describe('App by address', () => {
       const footer = screen.getByRole('contentinfo');
       expect(within(footer).getAllByText(/비공식 팬 사이트/)).toHaveLength(1);
       const legal = within(footer).getByRole('navigation', { name: '약관' });
-      expect(within(legal).getByRole('link', { name: '이용약관' }).getAttribute('href')).toBe(
-        '/terms',
-      );
+      expect(
+        within(legal).getByRole('link', { name: '서비스 이용 약관' }).getAttribute('href'),
+      ).toBe('/terms');
       expect(
         within(legal).getByRole('link', { name: '개인정보처리방침' }).getAttribute('href'),
       ).toBe('/privacy');
@@ -468,19 +468,31 @@ describe('App by address', () => {
     const footer = screen.getByRole('contentinfo');
     const lines = [...footer.querySelectorAll('p')].map((line) => line.textContent);
     expect(lines).toEqual([
-      '몰루 아카이브는 블루 아카이브의 비공식 팬 사이트입니다. 넥슨, 넥슨게임즈, Yostar와 관련이 없고 상업적으로 운영하지 않습니다.',
-      '블루 아카이브의 게임 이미지와 콘텐츠에 대한 권리는 넥슨게임즈, 넥슨, Yostar에 있습니다.',
+      '몰루 아카이브는 <블루 아카이브>의 비공식 팬 사이트입니다. 넥슨 및 넥슨게임즈와 관련이 없고 상업적으로 운영하지 않습니다.',
+      '게임 <블루 아카이브>의 게임 이미지와 콘텐츠에 대한 권리는 넥슨 및 넥슨게임즈에 있습니다.',
+      '© 2026 Myorisma. All rights reserved.',
     ]);
     // The data source and the font license are on the references page, not here.
     expect(footer.textContent).not.toContain('SchaleDB');
     expect(footer.textContent).not.toContain('분류 글자 그림');
     const legal = within(footer).getByRole('navigation', { name: '약관' });
     expect([...legal.querySelectorAll('a')].map((link) => link.textContent)).toEqual([
-      '이용약관',
+      '서비스 이용 약관',
       '개인정보처리방침',
       '참고 자료',
     ]);
-    expect(legal.textContent).toBe('이용약관개인정보처리방침참고 자료');
+    expect(legal.textContent).toBe('서비스 이용 약관개인정보처리방침참고 자료');
+  });
+
+  it("ends the terms' 서비스 소개 with the user's sentence (spec 7, 2026-12-12)", () => {
+    openAt('/terms');
+    stubFetch({});
+    render(<App />);
+
+    const intro = screen.getByRole('heading', { name: '서비스 소개' }).nextElementSibling;
+    expect(intro?.textContent?.replace(/\s+/g, ' ').trim()).toMatch(
+      / 게임의 권리자와 관련이 없고, 상업적으로 운영하지 않습니다\.$/,
+    );
   });
 
   it('parts the menu and the legal links by space, with no separator', async () => {
@@ -548,6 +560,20 @@ describe('App by address', () => {
       render(<App />);
 
       expect(screen.getByText('임시본(버전 1). 공개 전에 바뀝니다.')).toBeTruthy();
+      cleanup();
+    }
+  });
+
+  it('titles the terms and the privacy policy tab after their h1', () => {
+    for (const [path, title] of [
+      ['/terms', '서비스 이용 약관'],
+      ['/privacy', '개인정보처리방침'],
+    ]) {
+      openAt(path);
+      stubFetch({});
+      render(<App />);
+
+      expect(document.title).toBe(`${title} · 몰루 아카이브`);
       cleanup();
     }
   });
