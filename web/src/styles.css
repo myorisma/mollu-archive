@@ -10339,7 +10339,8 @@ li[data-dnd-dragging] > .drag-handle {
   container: page / inline-size;
 }
 
-@container page (inline-size >= 100rem) {
+/* 99.9rem, not 100rem: the content box can come out a hair under the frame (fractional widths). */
+@container page (inline-size >= 99.9rem) {
   .read {
     display: grid;
     grid-template-columns: 40rem minmax(0, 1fr);
