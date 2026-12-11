@@ -44,7 +44,7 @@ describe('SkillBlock', () => {
     expect(tab?.className).toBe('label-tab is-basic');
     expect(tab?.textContent).toBe('기본');
     expect(tab?.getAttribute('aria-hidden')).toBe('true');
-    expect(tab?.parentElement?.classList.contains('face-tile')).toBe(true);
+    expect(tab?.parentElement?.matches('.face-tile > .face-tab-layer')).toBe(true);
     expect(container.querySelector('.block-spoken')?.textContent).toBe('기본 스킬 시험학생일');
   });
 
@@ -60,7 +60,7 @@ describe('SkillBlock', () => {
     expect(tab?.className).toBe('label-tab is-copy');
     expect(tab?.textContent).toBe('사본');
     expect(tab?.getAttribute('aria-hidden')).toBe('true');
-    expect(tab?.parentElement?.classList.contains('face-tile')).toBe(true);
+    expect(tab?.parentElement?.matches('.face-tile > .face-tab-layer')).toBe(true);
     expect(container.querySelector('.block-spoken')?.textContent).toBe('사본 시험학생일');
     expect(screen.getByRole('button', { name: '사본 시험학생일, 대상 보스' })).toBeTruthy();
   });
@@ -100,7 +100,7 @@ describe('SkillBlock', () => {
 
     const tab = container.querySelector('.label-tab');
     expect(tab?.className).toBe('label-tab is-tag has-number');
-    expect(tab?.parentElement?.classList.contains('face-tile')).toBe(true);
+    expect(tab?.parentElement?.matches('.face-tile > .face-tab-layer')).toBe(true);
     expect(tab?.getAttribute('aria-hidden')).toBe('true');
     expect(tab?.textContent).toBe('충전1');
     expect(container.querySelector('.block-spoken')?.textContent).toBe('EX 1충전 시험학생일');
