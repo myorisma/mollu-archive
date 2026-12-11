@@ -239,3 +239,24 @@ test('closes the steps with the score and the clear time, locked and centred (38
     expect(stacked).toBe(width === 390);
   }
 });
+
+test('an empty party shows faded examples, gone with the first card (T10)', async ({
+  page,
+  context,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page, { document: SMALL_DOCUMENT });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openEditor(page, publicId);
+  const example = scroller(page).locator('.steps-example');
+  await expect(example).toBeVisible();
+  await expect(example).toHaveCSS('opacity', '0.5');
+  await expect(example.locator('.step-divider-label')).toHaveText(['딜컷 2,000만', '2페이즈 전환']);
+  // Out of the tab order: Tab from 만 goes straight to the slot's "+ 카드".
+  await scroller(page).getByRole('textbox', { name: '만' }).focus();
+  await page.keyboard.press('Tab');
+  await expect(scroller(page).getByRole('button', { name: '+ 카드', exact: true })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(example).toHaveCount(0);
+  await expect(box(page).locator('.edit-steps > li')).toHaveCount(1);
+});
