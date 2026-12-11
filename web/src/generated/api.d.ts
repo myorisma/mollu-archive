@@ -654,7 +654,7 @@ export interface components {
             endsAt?: string | null;
             event?: components["schemas"]["ForecastEventResponse"] | null;
             /** @enum {string} */
-            group: "ongoing" | "upcoming" | "undated";
+            group: "ongoing" | "upcoming";
             /** Format: date-time */
             jpStartsAt?: string | null;
             /** @enum {string} */
@@ -666,10 +666,13 @@ export interface components {
             pickups: components["schemas"]["ForecastPickupResponse"][];
             /** Format: date-time */
             startsAt?: string | null;
+            /** Format: date-time */
+            startsBy?: string | null;
             /** @enum {string} */
             state: "confirmed" | "forecast";
             students: components["schemas"]["ForecastStudentResponse"][];
             timeAttack?: components["schemas"]["ForecastTimeAttackResponse"] | null;
+            timeAttacks: components["schemas"]["ForecastTimeAttackResponse"][];
         };
         ForecastMainStoryResponse: {
             /** Format: int32 */

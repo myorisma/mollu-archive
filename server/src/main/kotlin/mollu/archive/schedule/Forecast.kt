@@ -107,7 +107,7 @@ data class ForecastInput(
     val japanOnlyTimeAttacks: List<TimeAttackDetails> = emptyList(),
 )
 
-/** The three groups of the screen (plan section 5). */
+/** The two groups of the screen (plan section 5; no undated group from 2026-12-11, 4.3). */
 enum class ForecastGroup(
     override val code: String,
 ) : BaseDataCode {
@@ -116,9 +116,6 @@ enum class ForecastGroup(
 
     /** 다가오는 일정: confirmed items not started yet, and forecasts not ended. */
     UPCOMING("upcoming"),
-
-    /** 날짜 예상 전: out only in Japan, without a Korean date yet. */
-    UNDATED("undated"),
 }
 
 /** 확정 or 예상. */
@@ -150,13 +147,10 @@ data class ForecastItem(
     val group: ForecastGroup,
     val state: ForecastState,
     val kind: ScheduleKind,
-    /** Null for an undated item. */
+    /** Null for a fallback line ([startsBy]). */
     val span: Span?,
     val afterMaintenance: Boolean,
-    /**
-     * A forecast's Japan start; a recorded undated drill's Japan start. Null for a confirmed item
-     * and for a drill known only from SchaleDB's Japan-only list.
-     */
+    /** A forecast's Japan start. Null for a confirmed item and a fallback line. */
     val jpStart: Instant?,
     /** A forecast whose estimated start has passed. */
     val late: Boolean,
@@ -166,6 +160,13 @@ data class ForecastItem(
     val students: List<PickupStudent>,
     /** An event row's pickups (plan 4.6); empty otherwise. */
     val pickups: List<ForecastPickup>,
+    /**
+     * A fallback line's bound (plan 4.3 "Items with no Japan date"): the latest Korean start of its
+     * items; null on any other row. A fallback line has no [span] and no [jpStart].
+     */
+    val startsBy: Instant? = null,
+    /** A Joint Firing Drill fallback line's drills; empty otherwise. */
+    val timeAttacks: List<TimeAttackDetails> = emptyList(),
 )
 
 data class ForecastResult(

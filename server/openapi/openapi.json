@@ -2356,7 +2356,7 @@
           },
           "group" : {
             "type" : "string",
-            "enum" : [ "ongoing", "upcoming", "undated" ]
+            "enum" : [ "ongoing", "upcoming" ]
           },
           "jpStartsAt" : {
             "type" : [ "string", "null" ],
@@ -2396,6 +2396,10 @@
             "type" : [ "string", "null" ],
             "format" : "date-time"
           },
+          "startsBy" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
           "state" : {
             "type" : "string",
             "enum" : [ "confirmed", "forecast" ]
@@ -2412,9 +2416,15 @@
             }, {
               "type" : "null"
             } ]
+          },
+          "timeAttacks" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ForecastTimeAttackResponse"
+            }
           }
         },
-        "required" : [ "afterMaintenance", "group", "kind", "late", "pickups", "state", "students" ]
+        "required" : [ "afterMaintenance", "group", "kind", "late", "pickups", "state", "students", "timeAttacks" ]
       },
       "ForecastMainStoryResponse" : {
         "type" : "object",

@@ -12,11 +12,11 @@ export const STATE_LABELS: Record<ForecastItem['state'], string> = {
 
 export const INTRO =
   '한국 서버에 올 일정입니다. "확정"은 공지나 게임에 이미 나온 일정이고, "예상"은 일본 일정으로 계산한 날짜라 1~3주 어긋날 수 있습니다.';
-export const UNDATED_NOTE =
-  '일본에만 나온 것이라 한국 날짜를 아직 계산하지 못했습니다. 순서는 알 수 없습니다.';
+/** Under a fallback line of the items with no Japan date (direction.md 43.4). */
+export const FALLBACK_NOTE = '일본에만 나와 한국 날짜를 아직 계산하지 못했습니다.';
+export const FALLBACK_LATE = '예상이 지났음';
 export const LATE_LINE = '예상보다 늦어지고 있습니다';
 export const BUNDLE_HINT = '한국 서버의 픽업 구성은 다를 수 있습니다.';
-export const JP_ONLY_LINE = '일본에만 공개';
 export const WITH_EVENT = '이벤트와 같이 시작';
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -90,8 +90,7 @@ export type DatePart = {
 
 /**
  * A row's date cell (direction.md 5.14 "Date cell"): the first line, Bold (null when the cell has
- * none), then the xs `--ink-muted` lines. An undated row of the Japan-only students has neither,
- * and its date place is not drawn at 390.
+ * none), then the xs `--ink-muted` lines.
  */
 export type DateCell = { main: DatePart | null; lines: DatePart[] };
 
@@ -104,15 +103,12 @@ export function dateCell(item: ForecastItem, year: number): DateCell {
       return { main: { text: day(item.startsAt), time: item.startsAt, after: '부터' }, lines: [] };
     return { main: null, lines: [] };
   }
-  if (item.group === 'undated') {
-    if (item.jpStartsAt)
-      return {
-        main: { text: day(item.jpStartsAt), time: item.jpStartsAt, before: '일본 ' },
-        lines: [],
-      };
-    // A Japan-only drill never recorded has no Japan start; the students' row has no date at all.
-    if (item.kind === 'pickup') return { main: null, lines: [] };
-    return { main: null, lines: [{ text: JP_ONLY_LINE }] };
+  // A fallback line (43.4): "M월 D일까지", or once passed "M월 D일" over "예상이 지났음".
+  if (item.startsBy) {
+    const main = { text: day(item.startsBy), time: item.startsBy };
+    return item.late
+      ? { main, lines: [{ text: FALLBACK_LATE }] }
+      : { main: { ...main, after: '까지' }, lines: [] };
   }
   const confirmed = item.state === 'confirmed';
   const main: DatePart | null = item.startsAt
@@ -160,7 +156,6 @@ export function statusLine(forecast: Forecast, year: number): string | null {
 export type ForecastGroups = {
   ongoing: ForecastItem[];
   upcoming: ForecastItem[];
-  undated: ForecastItem[];
   /** "{종류}: 일정 확인 중", one per hidden kind, at the end of 다가오는 일정. */
   pending: string[];
 };
@@ -170,7 +165,6 @@ export function groupForecast(forecast: Forecast): ForecastGroups {
   return {
     ongoing: forecast.items.filter((item) => item.group === 'ongoing'),
     upcoming: forecast.items.filter((item) => item.group === 'upcoming'),
-    undated: forecast.items.filter((item) => item.group === 'undated'),
     pending: forecast.hiddenKinds.map((kind) => `${KIND_LABELS[kind]}: 일정 확인 중`),
   };
 }
@@ -185,6 +179,7 @@ export function kindOnly(item: ForecastItem): boolean {
     case 'event':
       return !item.event || item.event.eventId == null;
     case 'time_attack':
+      if (item.startsBy) return item.timeAttacks.length === 0;
       return !item.timeAttack || (confirmed && item.timeAttack.timeAttackId == null);
     case 'multi_floor_raid':
       return (
