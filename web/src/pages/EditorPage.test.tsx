@@ -184,6 +184,24 @@ describe('EditorPage', () => {
     expect(screen.queryByText('저장하지 않은 편집 내용이 있습니다')).toBeNull();
   });
 
+  it('lists 택틱 정보 as 점수, 클리어 타임, 시즌, 참고 영상, 설명 (direction.md 38.5)', async () => {
+    editServer();
+    await openEditor();
+
+    const cover = document.querySelector('details.cover');
+    expect(cover?.querySelector('.summary-hint')?.textContent).toBe(
+      '점수, 클리어 타임, 시즌 태그, 참고 영상, 설명',
+    );
+    const labels = [...(cover?.querySelectorAll('.cover-grid > .field') ?? [])].map(
+      (field) => field.querySelector('label, .boss-picker-label')?.textContent,
+    );
+    expect(labels).toEqual(['점수', '클리어 타임', '시즌', '참고 영상', '설명']);
+    // The description stays two cells wide, last.
+    expect(
+      cover?.querySelector('.cover-grid > .field:last-child')?.classList.contains('wide'),
+    ).toBe(true);
+  });
+
   it('opens a tactic with students on its cards', async () => {
     serveExample();
     await openEditor();
@@ -1494,6 +1512,17 @@ describe('EditorPage with the automatic draft', () => {
     expect(screen.queryByRole('button', { name: '선택하러 가기' })).toBeNull();
   });
 
+  it('opens and closes the section while locked, with only the table inert (as 택틱 정보)', async () => {
+    serveStore(DRAFTED);
+    await openEditor();
+    expect(
+      (document.querySelector('details.growth > summary') as HTMLElement).closest('[inert]'),
+    ).toBeNull();
+    fireEvent.click(document.querySelector('details.growth > summary') as HTMLElement);
+    await flush();
+    expect(document.querySelector<HTMLDetailsElement>('details.growth')?.open).toBe(false);
+  });
+
   it('lets 택틱 정보 open and close while locked, with only its fields inert', async () => {
     serveStore(DRAFTED);
     await openEditor();
@@ -1968,7 +1997,6 @@ describe('EditorPage: the growth table', () => {
     serveExample();
     await openEditor();
 
-    expect(screen.getByRole('heading', { name: '학생 상세 스펙' })).toBeTruthy();
     const table = screen.getByRole('group', { name: '학생 상세 스펙' });
     // 학생 | 퍼펙트 적용 | groups, 애용품 the last column of 장비 (direction.md 27).
     expect(
@@ -2224,33 +2252,41 @@ describe('EditorPage: the growth table', () => {
     expect(sentMember(sent)?.spec).toEqual({ level: 85, star: 3, skills: { ex: 2 } });
   });
 
-  it('folds and unfolds the table, keeps the fold per party, and opens it for "수정할 곳"', async () => {
+  // The section's fold, the 택틱 정보 one (direction.md 32.2, 32.8 Q19 가; 29.2).
+  const specFold = () =>
+    document.querySelector<HTMLDetailsElement>('.party-panel:not([hidden]) details.growth');
+  const specSummary = () => specFold()?.querySelector('summary') as HTMLElement;
+  // The toggle event comes a task after the click.
+  const flush = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+  it('folds and unfolds the table like 택틱 정보, keeps the fold per party, and opens it for "수정할 곳"', async () => {
     serveExample();
     await openEditor();
-    const fold = screen.getByRole('button', { name: '접기' });
-    expect(fold.getAttribute('aria-expanded')).toBe('true');
-    const body = document.getElementById(fold.getAttribute('aria-controls') ?? '');
-    expect(body?.contains(screen.getByRole('group', { name: '학생 상세 스펙' }))).toBe(true);
+    expect(specSummary().className).toBe('fold-summary');
+    expect(specSummary().textContent).toBe(
+      '학생 상세 스펙 성급, 레벨, 전용무기, 스킬, 장비, 애용품 · 퍼펙트 적용',
+    );
+    expect(specFold()?.open).toBe(true);
+    expect(specFold()?.contains(screen.getByRole('group', { name: '학생 상세 스펙' }))).toBe(true);
 
-    fireEvent.click(fold);
-    expect(fold.textContent).toBe('펼치기');
-    expect(fold.getAttribute('aria-expanded')).toBe('false');
-    expect(body?.hidden).toBe(true);
-    expect(screen.queryByRole('group', { name: '학생 상세 스펙' })).toBeNull();
-    // The title row stays.
-    expect(screen.getByRole('heading', { name: '학생 상세 스펙' })).toBeTruthy();
+    fireEvent.click(specSummary());
+    await flush();
+    expect(specFold()?.open).toBe(false);
 
-    fireEvent.click(screen.getByRole('button', { name: '펼치기' }));
-    expect(body?.hidden).toBe(false);
+    fireEvent.click(specSummary());
+    await flush();
+    expect(specFold()?.open).toBe(true);
 
     // A wrong value in a folded table: "수정할 곳" opens it and goes to the cell.
     enter(`${ME} 레벨 1~90`, '91');
-    fireEvent.click(screen.getByRole('button', { name: '접기' }));
+    fireEvent.click(specSummary());
+    await flush();
+    expect(specFold()?.open).toBe(false);
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: '수정할 곳 1곳' }));
       await settle();
     });
-    expect(body?.hidden).toBe(false);
+    expect(specFold()?.open).toBe(true);
     expect(document.activeElement).toBe(cell(`${ME} 레벨 1~90`));
   });
 
@@ -2261,24 +2297,21 @@ describe('EditorPage: the growth table', () => {
     serveExample({}, three);
     await openEditor();
     const tab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
-    // The open tab's party: the title no longer names it (S1).
-    const foldOf = (_tab: string) =>
-      within(
-        screen.getByRole('heading', { name: '학생 상세 스펙' }).parentElement as HTMLElement,
-      ).getByRole('button');
 
-    fireEvent.click(foldOf('가'));
+    fireEvent.click(specSummary());
+    await flush();
     tab('다');
-    fireEvent.click(foldOf('다'));
+    fireEvent.click(specSummary());
+    await flush();
     tab('가');
-    fireEvent.click(screen.getByRole('button', { name: '파티 삭제' }));
+    fireEvent.click(screen.getByRole('button', { name: '1파티 삭제' }));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '파티 삭제' }));
 
     // 나 is now the first party and stays open; 다 moved up and stays folded.
     expect(screen.getAllByRole('tab').map((each) => each.textContent)).toEqual(['나', '다']);
-    expect(foldOf('나').textContent).toBe('접기');
+    expect(specFold()?.open).toBe(true);
     tab('다');
-    expect(foldOf('다').textContent).toBe('펼치기');
+    expect(specFold()?.open).toBe(false);
   });
 
   it('marks 시작 체력 required only for a party with a student (Q17)', async () => {
@@ -2618,9 +2651,11 @@ describe('EditorPage: the formation cards', () => {
     await openEditor();
     fireEvent.click(button('시험학생일 빼기'));
     expect(button('되돌리기')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '파티 이름 바꾸기' }));
     fireEvent.change(screen.getByRole('textbox', { name: '파티 이름' }), {
       target: { value: '새 이름' },
     });
+    fireEvent.keyDown(screen.getByRole('textbox', { name: '파티 이름' }), { key: 'Enter' });
     expect(status()).toBe('');
     expect(document.querySelector('.party-status')?.className).toContain('is-empty');
     expect(screen.queryByRole('button', { name: '되돌리기' })).toBeNull();
@@ -2806,34 +2841,98 @@ describe('EditorPage: the formation cards', () => {
 
 describe('EditorPage: the party names', () => {
   const tabs = () => screen.getAllByRole('tab').map((tab) => tab.textContent);
-  // Every party's panel, the hidden ones too.
-  const nameField = (at: number) =>
-    document.querySelectorAll<HTMLInputElement>('.party-name-input')[at];
+  const said = () => document.querySelector('[aria-live="polite"].visually-hidden')?.textContent;
+  // The shown party's name row (direction.md 32.8): the name, its pencil, the field while editing.
+  const shownPanel = () =>
+    document.querySelector<HTMLElement>('.party-panel:not([hidden])') as HTMLElement;
+  const shownName = () => shownPanel().querySelector('.party-name-text')?.textContent;
+  const pencil = () => within(shownPanel()).getByRole('button', { name: '파티 이름 바꾸기' });
+  const field = () =>
+    within(shownPanel()).getByRole('textbox', { name: '파티 이름' }) as HTMLInputElement;
+  const undo = () => fireEvent.click(screen.getAllByRole('button', { name: '실행 취소' })[0]);
 
   it('names an added party "파티N", shows it for an emptied name and renumbers the untouched', async () => {
     editServer({}, editResponse(EMPTY_DOCUMENT));
     await openEditor();
-    const said = () => document.querySelector('[aria-live="polite"].visually-hidden')?.textContent;
     fireEvent.click(screen.getByRole('button', { name: '+ 파티 추가' }));
     expect(said()).toBe('파티2를 추가했습니다.');
     fireEvent.click(screen.getByRole('button', { name: '+ 파티 추가' }));
     // The particle follows the number as it is read: 삼 takes 을.
     expect(said()).toBe('파티3을 추가했습니다.');
     expect(tabs()).toEqual(['파티1', '파티2', '파티3']);
-    expect(nameField(1).value).toBe('파티2');
 
-    fireEvent.change(nameField(1), { target: { value: '' } });
+    // An emptied name, committed, falls back to the default name by order (direction.md 5.8).
+    fireEvent.click(screen.getByRole('tab', { name: '파티2' }));
+    fireEvent.click(pencil());
+    expect(field().value).toBe('파티2');
+    fireEvent.change(field(), { target: { value: '' } });
+    expect(field().placeholder).toBe('파티2');
+    fireEvent.keyDown(field(), { key: 'Enter' });
     expect(tabs()).toEqual(['파티1', '파티2', '파티3']);
-    expect(nameField(1).placeholder).toBe('파티2');
-    fireEvent.change(nameField(0), { target: { value: '보스 앞' } });
+    expect(shownName()).toBe('파티2');
+
+    fireEvent.click(screen.getByRole('tab', { name: '파티1' }));
+    fireEvent.click(pencil());
+    fireEvent.change(field(), { target: { value: '보스 앞' } });
+    fireEvent.keyDown(field(), { key: 'Enter' });
 
     // The middle one goes: the untouched "파티3" becomes "파티2", the changed name stays.
     fireEvent.click(screen.getByRole('tab', { name: '파티2' }));
-    fireEvent.click(screen.getByRole('button', { name: '파티 삭제' }));
+    fireEvent.click(screen.getByRole('button', { name: '2파티 삭제' }));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '파티 삭제' }));
     expect(tabs()).toEqual(['보스 앞', '파티2']);
-    expect(nameField(1).value).toBe('파티2');
     expect(said()).toBe('파티2를 삭제했습니다.');
+  });
+
+  it('changes the tab only when the edit is finished: Enter commits as one undo step', async () => {
+    editServer({}, editResponse(EMPTY_DOCUMENT));
+    await openEditor();
+    expect(shownName()).toBe('파티1');
+    fireEvent.click(pencil());
+    expect(document.activeElement).toBe(field());
+    fireEvent.change(field(), { target: { value: '보' } });
+    fireEvent.change(field(), { target: { value: '보스 앞' } });
+    // Not live per keystroke (the user's words in direction.md 32.8).
+    expect(tabs()).toEqual(['파티1']);
+    fireEvent.keyDown(field(), { key: 'Enter' });
+    expect(tabs()).toEqual(['보스 앞']);
+    expect(shownName()).toBe('보스 앞');
+    expect(within(shownPanel()).queryByRole('textbox', { name: '파티 이름' })).toBeNull();
+    expect(document.activeElement).toBe(pencil());
+
+    undo();
+    expect(tabs()).toEqual(['파티1']);
+  });
+
+  it('commits on leaving the field', async () => {
+    editServer({}, editResponse(EMPTY_DOCUMENT));
+    await openEditor();
+    fireEvent.click(pencil());
+    fireEvent.change(field(), { target: { value: '보스 앞' } });
+    fireEvent.blur(field());
+    expect(tabs()).toEqual(['보스 앞']);
+    expect(within(shownPanel()).queryByRole('textbox', { name: '파티 이름' })).toBeNull();
+  });
+
+  it('cancels on Esc and puts the old name back, with nothing to undo', async () => {
+    editServer({}, editResponse(EMPTY_DOCUMENT));
+    await openEditor();
+    fireEvent.click(pencil());
+    fireEvent.change(field(), { target: { value: '보스 앞' } });
+    fireEvent.keyDown(field(), { key: 'Escape' });
+    expect(tabs()).toEqual(['파티1']);
+    expect(shownName()).toBe('파티1');
+    expect(document.activeElement).toBe(pencil());
+    expect(
+      screen.getAllByRole('button', { name: '실행 취소' })[0].getAttribute('aria-disabled'),
+    ).toBe('true');
+  });
+
+  it('puts "{n}파티 삭제" at the end of the name row', async () => {
+    serveExample();
+    await openEditor();
+    const remove = within(shownPanel()).getByRole('button', { name: '1파티 삭제' });
+    expect(remove.closest('.party-name-row')).toBe(pencil().closest('.party-name-row'));
   });
 });
 

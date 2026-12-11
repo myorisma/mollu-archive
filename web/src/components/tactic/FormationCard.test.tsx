@@ -160,6 +160,7 @@ describe('the card pictures', () => {
     card: { roleTab: null, assist: null, digits: null, ground: null },
     common: { undo: null },
     button: { subPattern: null },
+    comingSoon: {},
   };
 
   const ALL: Icons = {

@@ -80,13 +80,14 @@ object AssetKeys {
     /**
      * The key of one of the UI pictures (step 11d): `{prefix}{code}-{first 12 hex digits of
      * SHA-256}.png`, such as `ui/terrain/street-1a2b3c4d5e6f.png`. Like [studentArt], the same
-     * picture gives the same key.
+     * picture gives the same key. The 준비 중 clip ends in [extension] `mp4` instead.
      */
     fun uiIcon(
         prefix: String,
         code: String,
         bytes: ByteArray,
-    ): String = "$prefix$code-${sha256(bytes).take(STUDENT_ART_HASH_LENGTH)}.png"
+        extension: String = "png",
+    ): String = "$prefix$code-${sha256(bytes).take(STUDENT_ART_HASH_LENGTH)}.$extension"
 
     /**
      * Whether [key] is a picture of exactly [code] under [prefix]: `street` does not match
@@ -128,7 +129,7 @@ object AssetKeys {
 
     // The code is a UI code (`street`) or a boss key (`drumbarka`): lowercase letters, digits, `_`
     // and `-`. The hash is always the last `-` part, so a code with `-` still reads back whole.
-    private val UI_ICON_NAME = Regex("^([a-z0-9_-]+)-([0-9a-f]{$STUDENT_ART_HASH_LENGTH})\\.png$")
+    private val UI_ICON_NAME = Regex("^([a-z0-9_-]+)-([0-9a-f]{$STUDENT_ART_HASH_LENGTH})\\.(png|mp4)$")
 
     /** The SHA-256 of [bytes] as 64 lowercase hex digits. */
     internal fun sha256(bytes: ByteArray): String =

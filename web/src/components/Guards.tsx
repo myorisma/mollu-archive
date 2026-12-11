@@ -1,4 +1,4 @@
-import { type ReactNode, useRef } from 'react';
+import { type ReactNode, useRef, useState, useSyncExternalStore } from 'react';
 import { Navigate, useLocation } from 'react-router';
 import { type Account, useAccount, viewerOf } from '../account';
 import {
@@ -11,6 +11,7 @@ import {
 import { type ComingSoon, reaches } from '../siteNav';
 import { useArrivalFocus } from '../useArrivalFocus';
 import { useGameButton } from './GameButton';
+import { useIcons } from './GameIcons';
 import { useLoginPopup } from './LoginPopup';
 
 /**
@@ -74,6 +75,12 @@ export function VisitorGuide({ account }: { account: Visitor }) {
 export function ComingSoonPage({ label, line }: { label: string; line: string }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useArrivalFocus(heading);
+  const clip = useIcons()?.comingSoon;
+  const reduced = useReducedMotion();
+  const [failed, setFailed] = useState<string | null>(null);
+  // Reduced motion draws the poster as a still, or nothing (spec 11.1, direction.md 5.1a).
+  const src = (reduced ? clip?.poster : clip?.video) ?? null;
+  const shown = src !== null && src !== failed;
 
   return (
     <>
@@ -81,8 +88,51 @@ export function ComingSoonPage({ label, line }: { label: string; line: string })
       <h1 ref={heading} tabIndex={-1}>
         {label}
       </h1>
-      <p>{line}</p>
+      {shown ? (
+        <div className="soon-row">
+          <span className="soon-plate">
+            {reduced ? (
+              <img src={src} alt="" width={100} height={100} onError={() => setFailed(src)} />
+            ) : (
+              <video
+                src={src}
+                poster={clip?.poster ?? undefined}
+                autoPlay
+                muted
+                loop
+                playsInline
+                aria-hidden="true"
+                tabIndex={-1}
+                width={100}
+                height={100}
+                onError={() => setFailed(src)}
+              />
+            )}
+          </span>
+          <p>{line}</p>
+        </div>
+      ) : (
+        <p>{line}</p>
+      )}
     </>
+  );
+}
+
+const REDUCE = '(prefers-reduced-motion: reduce)';
+
+/** Follows the reduced motion setting. jsdom has no matchMedia. */
+function subscribeReduced(onChange: () => void): () => void {
+  if (typeof window.matchMedia !== 'function') return () => {};
+  const media = window.matchMedia(REDUCE);
+  media.addEventListener('change', onChange);
+  return () => media.removeEventListener('change', onChange);
+}
+
+function useReducedMotion(): boolean {
+  return useSyncExternalStore(
+    subscribeReduced,
+    () => typeof window.matchMedia === 'function' && window.matchMedia(REDUCE).matches,
+    () => false,
   );
 }
 

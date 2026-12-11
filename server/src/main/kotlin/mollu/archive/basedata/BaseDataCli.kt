@@ -2,9 +2,7 @@ package mollu.archive.basedata
 
 import mollu.archive.MolluArchiveApplication
 import mollu.archive.assets.BossArtKind
-import mollu.archive.assets.ClassImageUpload
 import mollu.archive.assets.EventPictureKind
-import mollu.archive.assets.UiIconKind
 import mollu.archive.basedata.images.BossArtFiller
 import mollu.archive.basedata.images.BossBannerFiller
 import mollu.archive.basedata.images.ClassImageFiller
@@ -128,10 +126,7 @@ object BaseDataCli {
                 }
 
                 BaseDataCommand.FILL_UI_SPRITES -> {
-                    it
-                        .getBean(ClassImageFiller::class.java)
-                        .run(pictures = ClassImageUpload.SPRITES, kind = UiIconKind.SPRITE)
-                        .exitCode
+                    it.getBean(ClassImageFiller::class.java).runUiSprites()
                 }
 
                 BaseDataCommand.FILL_BOSS_BANNERS -> {

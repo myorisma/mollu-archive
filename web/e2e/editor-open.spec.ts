@@ -630,11 +630,10 @@ test('the locked controls look off, the content keeps its ink, and only the live
     page.getByRole('button', { name: '보스 조건 바꾸기' }),
     page.locator('.skill-toggle'),
     page.locator('.party-remove'),
-    page.locator('.growth-fold').first(),
+    page.locator('.party-name-edit').first(),
   ]) {
     expect(await style(control)).toMatchObject({ borderStyle: 'dashed', color: muted });
   }
-  expect((await style(page.locator('.party-name-input').first())).borderStyle).toBe('dashed');
   // The content: the 편성 cards stay as they are.
   expect((await style(page.locator('.fcards li').first())).opacity).toBe('1');
 
@@ -655,6 +654,9 @@ test('the locked controls look off, the content keeps its ink, and only the live
     'not-allowed',
   );
   expect(await cursorAt(page.locator('.cover > summary'))).toBe('pointer');
+  const specSummary = page.locator('details.growth > summary').first();
+  await specSummary.scrollIntoViewIfNeeded();
+  expect(await cursorAt(specSummary)).toBe('pointer');
   expect(await cursorAt(page.getByRole('button', { name: '선택하러 가기' }))).toBe('pointer');
   // No hover on the locked content.
   await page.mouse.move(0, 0);
