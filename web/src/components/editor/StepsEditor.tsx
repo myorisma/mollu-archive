@@ -58,18 +58,21 @@ const handleFocus = (id: string) => `drag-${id}`;
 const ADD_CARD = 'add-card';
 
 /**
- * The stacked memo's height while focused, where the browser lacks field-sizing (32.8): its text
- * and its border. The :focus rule's max-height caps it at 4 lines; where that rule does not apply
- * (the side layout) nothing is set.
+ * The memo while focused (32.8). Where the browser lacks field-sizing, the stacked memo's height:
+ * its text and its border, capped at 4 lines by the :focus rule's max-height (where that rule does
+ * not apply, the side layout, no height is set). Then its scroll: a caret at the end shows the end,
+ * as WebKit does not scroll to a caret moved by a paste (QA on PR 156); otherwise the scroll stays,
+ * which the fallback's height: auto would drop.
  */
 function growMemo(field: HTMLTextAreaElement) {
-  if (typeof CSS !== 'undefined' && CSS.supports?.('field-sizing', 'content')) return;
-  if (!getComputedStyle(field).maxHeight.endsWith('px')) return;
-  // height: auto collapses the field, and WebKit drops its scroll with it: keep the scroll, or,
-  // with the caret at the end (typing a new last line), show the end.
   const top = field.scrollTop;
-  field.style.height = 'auto';
-  field.style.height = `${field.scrollHeight + field.offsetHeight - field.clientHeight}px`;
+  if (
+    !(typeof CSS !== 'undefined' && CSS.supports?.('field-sizing', 'content')) &&
+    getComputedStyle(field).maxHeight.endsWith('px')
+  ) {
+    field.style.height = 'auto';
+    field.style.height = `${field.scrollHeight + field.offsetHeight - field.clientHeight}px`;
+  }
   field.scrollTop = field.selectionEnd === field.value.length ? field.scrollHeight : top;
 }
 

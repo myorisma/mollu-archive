@@ -710,6 +710,23 @@ describe('the memo field, focused and left', () => {
     expect(memo().scrollTop).toBe(0);
   });
 
+  it('shows the end after a paste at the end, field-sizing or not (QA on 156, WebKit)', async () => {
+    vi.stubGlobal('CSS', { supports: () => true });
+    editServer({}, editResponse());
+    await openEditor();
+    chooseFirstCard();
+    const field = memo();
+    laidOut(field);
+    // A caret elsewhere: the scroll stays.
+    field.setSelectionRange(0, 0);
+    fireEvent.input(field);
+    expect(field.scrollTop).toBe(40);
+    // WebKit leaves a pasted last line out of sight: the script shows the end.
+    field.setSelectionRange(field.value.length, field.value.length);
+    fireEvent.input(field);
+    expect(field.scrollTop).toBe(100);
+  });
+
   it('sizes the field to its text without field-sizing, on focus and input, and clears it on blur', async () => {
     vi.stubGlobal('CSS', { supports: () => false });
     editServer({}, editResponse());

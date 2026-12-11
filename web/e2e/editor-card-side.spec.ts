@@ -211,11 +211,15 @@ test('grows the stacked memo while focused, up to 4 lines, and shows its first l
   await field.fill('하나\n둘');
   // Two lines: 2 × 22 + 12 + 2.
   await expect.poll(height).toBeCloseTo(58, 0);
-  await field.fill('하나\n둘\n셋\n넷\n다섯\n여섯');
+  // Four more lines pasted at the end in one go: the field stops at 4 lines and shows the end,
+  // where the caret is. WebKit does not scroll to a caret moved by a paste on its own (QA on 156).
+  await field.press('End');
+  await page.keyboard.insertText('\n셋\n넷\n다섯\n여섯');
   await expect.poll(height).toBeCloseTo(102, 0);
   expect(await field.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true);
-  await field.press('Control+End');
-  await expect.poll(() => field.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
+  await expect
+    .poll(() => field.evaluate((node) => node.scrollHeight - node.clientHeight - node.scrollTop))
+    .toBeLessThanOrEqual(1);
   // Only the field grows: 시점 and the label stay where they were.
   expect((await label.boundingBox())?.y).toBeCloseTo(labelAt, 0);
   expect((await timing.boundingBox())?.y).toBeCloseTo(timingAt, 0);
