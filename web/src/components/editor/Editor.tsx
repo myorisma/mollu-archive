@@ -570,6 +570,10 @@ export function Editor({
   );
   const partyKeys = fitPartyKeys(heldKeys, edited.document.parties.length, mintKey);
   if (partyKeys !== heldKeys) setPartyKeys(partyKeys);
+  // The keys each shown content had, for 실행 취소 and 다시 실행 to bring back with it: fitted from
+  // the front, a party brought back before the others would take its neighbour's key.
+  const [keysOfContent] = useState(() => new WeakMap<TacticContent, readonly string[]>());
+  keysOfContent.set(edited, partyKeys);
   // The folded "학생 상세 스펙" tables, by party key: a removed party's neighbour keeps its own.
   const [foldedSpecs, setFoldedSpecs] = useState<ReadonlySet<string>>(() => new Set());
   const specFolded = useCallback(
@@ -640,6 +644,8 @@ export function Editor({
     const content = way === 'undo' ? entry.before : entry.after;
     latestEdited.current = content;
     setEdited(content);
+    const keys = keysOfContent.get(content);
+    if (keys) setPartyKeys(keys);
     setResult((now) =>
       now?.kind === 'saved' || now?.kind === 'discarded' || now?.kind === 'reread' ? null : now,
     );

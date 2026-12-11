@@ -1500,9 +1500,13 @@ describe('EditorPage with the automatic draft', () => {
     expect(
       (document.querySelector('details.growth > summary') as HTMLElement).closest('[inert]'),
     ).toBeNull();
+    (document.activeElement as HTMLElement | null)?.blur();
     fireEvent.click(document.querySelector('details.growth > summary') as HTMLElement);
     await flush();
     expect(document.querySelector<HTMLDetailsElement>('details.growth')?.open).toBe(false);
+    // A press on the summary is no press on the lock: no hint, the focus not taken to the notice.
+    expect(notice()?.querySelector('.draft-hint')?.textContent).toBe('');
+    expect(document.activeElement).not.toBe(notice());
   });
 
   it('lets 택틱 정보 open and close while locked, with only its fields inert', async () => {
@@ -2249,11 +2253,15 @@ describe('EditorPage: the growth table', () => {
       '학생 상세 스펙 성급, 레벨, 전용무기, 스킬, 장비, 애용품 · 퍼펙트 적용',
     );
     expect(specFold()?.open).toBe(true);
-    expect(specFold()?.contains(screen.getByRole('group', { name: '학생 상세 스펙' }))).toBe(true);
+    const group = screen.getByRole('group', { name: '학생 상세 스펙' });
+    expect(specFold()?.contains(group)).toBe(true);
 
     fireEvent.click(specSummary());
     await flush();
     expect(specFold()?.open).toBe(false);
+    // jsdom draws no fold: the group is hidden as content of the shut details, outside its summary.
+    expect(group.closest('details:not([open])')).toBe(specFold());
+    expect(group.closest('summary')).toBeNull();
 
     fireEvent.click(specSummary());
     await flush();
@@ -2293,6 +2301,42 @@ describe('EditorPage: the growth table', () => {
     expect(screen.getAllByRole('tab').map((each) => each.textContent)).toEqual(['나', '다']);
     expect(specFold()?.open).toBe(true);
     tab('다');
+    expect(specFold()?.open).toBe(false);
+  });
+
+  it('keeps each fold with its party through the undo and the redo of a removal', async () => {
+    const two = structuredClone(EXAMPLE);
+    const [first] = two.parties;
+    two.parties = ['가', '나'].map((name) => ({ ...structuredClone(first), name }));
+    serveExample({}, two);
+    await openEditor();
+    const tabs = () => screen.getAllByRole('tab').map((each) => each.textContent);
+    const tab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
+    const history = (name: '실행 취소' | '다시 실행') =>
+      act(() => {
+        fireEvent.click(screen.getAllByRole('button', { name })[0]);
+      });
+
+    fireEvent.click(specSummary());
+    await flush();
+    fireEvent.click(screen.getByRole('button', { name: '1파티 삭제' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '파티 삭제' }));
+    expect(tabs()).toEqual(['나']);
+    expect(specFold()?.open).toBe(true);
+
+    // 가 comes back folded, at its own place; 나 stays open.
+    await history('실행 취소');
+    expect(tabs()).toEqual(['가', '나']);
+    expect(screen.getByRole('tab', { name: '가' }).getAttribute('aria-selected')).toBe('true');
+    expect(specFold()?.open).toBe(false);
+    tab('나');
+    expect(specFold()?.open).toBe(true);
+
+    await history('다시 실행');
+    expect(tabs()).toEqual(['나']);
+    expect(specFold()?.open).toBe(true);
+    await history('실행 취소');
+    tab('가');
     expect(specFold()?.open).toBe(false);
   });
 

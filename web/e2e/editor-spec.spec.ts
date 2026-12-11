@@ -629,3 +629,43 @@ test('an empty cell drops its "–" while it has the focus and shows it again wh
   await expect(off).toBeFocused();
   expect(await dash(off)).not.toBe('rgba(0, 0, 0, 0)');
 });
+
+// A party's fold follows the party, not its place: through a removal, its undo and its redo.
+test('each party keeps its folded table through a removal, its undo and its redo', async ({
+  page,
+  context,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const [party] = SMALL_DOCUMENT.parties;
+  const parties = ['가', '나'].map((name) => ({ ...party, name }));
+  const publicId = await createTactic(context, page, {
+    document: { ...SMALL_DOCUMENT, parties },
+  });
+  await openEditor(page, publicId);
+  const tabs = page.locator('.party-tab');
+  const history = (name: string) => page.getByRole('button', { name, exact: true }).first();
+
+  await page.locator('.party-panel:not([hidden]) .growth > summary').click();
+  await expect(table(page)).toBeHidden();
+  await page.getByRole('button', { name: '1파티 삭제' }).click();
+  await page
+    .getByRole('dialog', { name: '파티 삭제' })
+    .getByRole('button', { name: '파티 삭제' })
+    .click();
+  await expect(tabs).toHaveText(['나']);
+  await expect(table(page)).toBeVisible();
+
+  await history('실행 취소').click();
+  await expect(tabs).toHaveText(['가', '나']);
+  await expect(tabs.first()).toHaveAttribute('aria-selected', 'true');
+  await expect(table(page)).toBeHidden();
+  await tabs.nth(1).click();
+  await expect(table(page)).toBeVisible();
+
+  await history('다시 실행').click();
+  await expect(tabs).toHaveText(['나']);
+  await expect(table(page)).toBeVisible();
+  await history('실행 취소').click();
+  await tabs.first().click();
+  await expect(table(page)).toBeHidden();
+});
