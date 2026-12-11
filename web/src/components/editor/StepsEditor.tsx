@@ -57,6 +57,27 @@ export const timingFocus = (id: string) => `timing-${id}`;
 const handleFocus = (id: string) => `drag-${id}`;
 const ADD_CARD = 'add-card';
 
+/**
+ * The memo while focused (32.8). Where the browser lacks field-sizing, the stacked memo's height:
+ * its text and its border, capped at 4 lines by the :focus rule's max-height (where that rule does
+ * not apply, the side layout, no height is set). Then its scroll: on input, a caret at the end shows
+ * the end, as WebKit does not scroll to a caret moved by a paste (QA on PR 156); otherwise, and on
+ * focus (a click or Tab must not jump to the end left by the last edit), the scroll stays, which the
+ * fallback's height: auto would drop.
+ */
+function growMemo(field: HTMLTextAreaElement, followEnd: boolean) {
+  const top = field.scrollTop;
+  if (
+    !(typeof CSS !== 'undefined' && CSS.supports?.('field-sizing', 'content')) &&
+    getComputedStyle(field).maxHeight.endsWith('px')
+  ) {
+    field.style.height = 'auto';
+    field.style.height = `${field.scrollHeight + field.offsetHeight - field.clientHeight}px`;
+  }
+  field.scrollTop =
+    followEnd && field.selectionEnd === field.value.length ? field.scrollHeight : top;
+}
+
 /** A card's words: "03:30.000 카드", "시점 없는 카드". */
 export function cardWords(step: CardStep): string {
   const shown = timingText(step.timing);
@@ -252,7 +273,11 @@ export function StepsEditor({
     );
     onChoose(id);
     onChooseBlock(null);
-    announce(kind === 'card' ? '카드를 추가했습니다.' : '구분선을 추가했습니다.');
+    // Say where it went: the slot sits at the end, but a chosen step takes it right after itself.
+    const where = steps.some((step) => step.id === chosen)
+      ? `${cardCalled(steps, chosen as string)} 바로 뒤에`
+      : '맨 끝에';
+    announce(`${kind === 'card' ? '카드를' : '구분선을'} ${where} 추가했습니다.`);
     focusLater(stepFocus(id));
   }
 
@@ -919,6 +944,13 @@ function ChosenCard({
             rows={1}
             value={step.memo ?? ''}
             onChange={(event) => edit((now) => setMemo(now, party, step.id, event.target.value))}
+            onFocus={(event) => growMemo(event.currentTarget, false)}
+            onInput={(event) => growMemo(event.currentTarget, true)}
+            onBlur={(event) => {
+              // Back to one line, showing the first: CSS cannot reset the scroll (32.8).
+              event.currentTarget.style.height = '';
+              event.currentTarget.scrollTop = 0;
+            }}
           />
         </div>
         {copyWarning && <CopyWarning />}

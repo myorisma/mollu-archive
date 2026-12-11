@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
-import { createTactic, openEditor, SMALL_DOCUMENT } from './editor';
+import { createTactic, expectBreaksAtSpaces, openEditor, SMALL_DOCUMENT } from './editor';
 
 // The steps box (direction.md 29.8): its own scroll beside the palette at 48rem and wider, the
 // page's scroll with a sticky header on a phone and a short screen, the keys 1–6 and the undo.
@@ -265,11 +265,15 @@ test('an empty party shows faded examples, gone with the first card (T10)', asyn
   await expect(box(page).locator('.edit-steps > li')).toHaveCount(1);
 });
 
-test("centres a divider's label between equal 6px sides, clear of its corner tools (T12, T6)", async ({
-  page,
-  context,
-}) => {
-  const long = '보스가 두 번째 형태로 바뀐 뒤 모든 학생이 EX를 다시 모으는 아주 긴 구간';
+const MEDIUM_LABEL = '보스가 쓰러지기 직전 마지막 구간';
+const LONG_LABEL = '보스가 두 번째 형태로 바뀐 뒤 모든 학생이 EX를 다시 모으는 아주 긴 구간';
+
+/** Signs up and opens a tactic whose first party's steps are dividers with [labels]. */
+async function openDividers(
+  page: Page,
+  context: Parameters<typeof createTactic>[0],
+  labels: string[],
+): Promise<void> {
   await signUp(page, MEMBER_SUBJECT, '작성자');
   const publicId = await createTactic(context, page, {
     document: {
@@ -277,35 +281,55 @@ test("centres a divider's label between equal 6px sides, clear of its corner too
       parties: [
         {
           ...SMALL_DOCUMENT.parties[0],
-          steps: [
-            { kind: 'divider', id: 's1', label: '2페이즈' },
-            { kind: 'divider', id: 's2', label: long },
-          ],
+          steps: labels.map((label, at) => ({ kind: 'divider', id: `s${at + 1}`, label })),
         },
       ],
     },
   });
-  const rect = async (element: Locator) => {
-    const found = await element.boundingBox();
-    if (!found) throw new Error('no box');
-    return found;
+  await openEditor(page, publicId);
+}
+
+const rect = async (element: Locator) => {
+  const found = await element.boundingBox();
+  if (!found) throw new Error('no box');
+  return found;
+};
+
+/** Opens or closes [divider] and gives its row, its label button and its corner. */
+async function dividerBoxes(divider: Locator, open: boolean) {
+  const toggle = divider.locator('.divider-toggle');
+  if ((await toggle.getAttribute('aria-pressed')) !== String(open)) await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', String(open));
+  return {
+    row: await rect(divider),
+    label: await rect(toggle),
+    corner: await rect(divider.locator('.card-move')),
+  };
+}
+
+test("centres a divider's label that fits between equal 6px sides, its focus ring clear of the corner (T12, T6)", async ({
+  page,
+  context,
+}) => {
+  const labels = ['1', '2페이즈', '딜컷 2,000만', MEDIUM_LABEL, LONG_LABEL];
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openDividers(page, context, labels);
+  // The labels that fit centred at each width; the others give way to the corner (next test).
+  const fits: Record<string, string[]> = {
+    '1280 closed': labels.slice(0, 4),
+    '1280 open': labels.slice(0, 4),
+    '390 closed': labels.slice(0, 3),
+    '390 open': labels.slice(0, 2),
   };
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 800 });
-    if (width === 1280) await openEditor(page, publicId);
-    for (const at of [0, 1]) {
+    for (const [at, text] of labels.entries()) {
       const divider = box(page).locator('.edit-steps > li.step-divider-edit').nth(at);
-      const toggle = divider.locator('.divider-toggle');
       for (const open of [false, true]) {
-        if ((await toggle.getAttribute('aria-pressed')) !== String(open)) await toggle.click();
-        await expect(toggle).toHaveAttribute('aria-pressed', String(open));
-        const where = `${width}px, divider ${at + 1}, ${open ? 'open' : 'closed'}`;
-        const row = await rect(divider);
-        const label = await rect(toggle);
-        const corner = await rect(divider.locator('.card-move'));
-        // A short label's centre on the row's, the row 6px in on both sides. A long one that does
-        // not fit centred gives way to the corner (the next test).
-        if (at === 0) {
+        const { row, label, corner } = await dividerBoxes(divider, open);
+        const state = `${width} ${open ? 'open' : 'closed'}`;
+        const where = `${state}, "${text}"`;
+        if (fits[state].includes(text)) {
           expect(
             Math.abs(label.x + label.width / 2 - (row.x + row.width / 2)),
             where,
@@ -318,8 +342,9 @@ test("centres a divider's label between equal 6px sides, clear of its corner too
             getComputedStyle(node).paddingRight,
           ]);
         expect(sides, where).toEqual(['6px', '6px']);
-        // A long label wraps short of the trash (and ↑ ↓) instead of running under it.
-        expect(label.x + label.width, where).toBeLessThanOrEqual(corner.x);
+        // The focus ring (2px, 2px out) stays clear of the corner's ground and inside the row.
+        expect(label.x + label.width + 4, where).toBeLessThanOrEqual(corner.x);
+        expect(label.x - 4, where).toBeGreaterThanOrEqual(row.x);
       }
     }
   }
@@ -328,34 +353,22 @@ test("centres a divider's label between equal 6px sides, clear of its corner too
 // Main's pick (2026-12-12, AI): a long label never becomes a column of one word per line. The
 // dotted rules give way to a small minimum and the label takes the room between the grip column
 // and the corner tools, wrapping on spaces; ↑ ↓ stay where they are.
-test("gives a long open divider's label the room up to its corner tools at 390", async ({
+test("gives a long divider's label the room up to its corner tools at 390", async ({
   page,
   context,
 }) => {
-  const long = '보스가 두 번째 형태로 바뀐 뒤 모든 학생이 EX를 다시 모으는 아주 긴 구간';
-  await signUp(page, MEMBER_SUBJECT, '작성자');
-  const publicId = await createTactic(context, page, {
-    document: {
-      schemaVersion: 2,
-      parties: [
-        { ...SMALL_DOCUMENT.parties[0], steps: [{ kind: 'divider', id: 's1', label: long }] },
-      ],
-    },
-  });
   await page.setViewportSize({ width: 390, height: 800 });
-  await openEditor(page, publicId);
+  await openDividers(page, context, [LONG_LABEL]);
   const divider = box(page).locator('.edit-steps > li.step-divider-edit');
-  const toggle = divider.locator('.divider-toggle');
-  await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-  const [row, label, corner] = await Promise.all(
-    [divider, toggle, divider.locator('.card-move')].map(async (each) => {
-      const found = await each.boundingBox();
-      if (!found) throw new Error('no box');
-      return found;
-    }),
-  );
-  // The room: from the row's start (the grip sits outside it) to the corner's paper ground.
-  expect(label.width).toBeGreaterThanOrEqual(0.6 * (corner.x - row.x));
-  expect(label.x + label.width).toBeLessThanOrEqual(corner.x);
+  for (const open of [true, false]) {
+    const where = open ? 'open' : 'closed';
+    const { row, label, corner } = await dividerBoxes(divider, open);
+    // The room: from the row's start (the grip sits outside it) to the corner's paper ground.
+    expect(label.width, where).toBeGreaterThanOrEqual(0.75 * (corner.x - row.x));
+    expect(label.x + label.width + 4, where).toBeLessThanOrEqual(corner.x);
+    // The left rule at its minimum: the row's 6px, the 0.75rem rule and the 0.75rem gap.
+    expect(Math.abs(label.x - row.x - 30), where).toBeLessThanOrEqual(1);
+    // A few lines, each broken at a space.
+    await expectBreaksAtSpaces(divider.locator('.step-divider-label'));
+  }
 });
