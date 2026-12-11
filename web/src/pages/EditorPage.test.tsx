@@ -2271,7 +2271,7 @@ describe('EditorPage: the growth table', () => {
     tab('다');
     fireEvent.click(foldOf('다'));
     tab('가');
-    fireEvent.click(screen.getByRole('button', { name: '파티 삭제' }));
+    fireEvent.click(screen.getByRole('button', { name: '1파티 삭제' }));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '파티 삭제' }));
 
     // 나 is now the first party and stays open; 다 moved up and stays folded.
@@ -2611,9 +2611,11 @@ describe('EditorPage: the formation cards', () => {
     await openEditor();
     fireEvent.click(button('시험학생일 빼기'));
     expect(button('되돌리기')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '파티 이름 바꾸기' }));
     fireEvent.change(screen.getByRole('textbox', { name: '파티 이름' }), {
       target: { value: '새 이름' },
     });
+    fireEvent.keyDown(screen.getByRole('textbox', { name: '파티 이름' }), { key: 'Enter' });
     expect(status()).toBe('');
     expect(document.querySelector('.party-status')?.className).toContain('is-empty');
     expect(screen.queryByRole('button', { name: '되돌리기' })).toBeNull();
@@ -2799,34 +2801,98 @@ describe('EditorPage: the formation cards', () => {
 
 describe('EditorPage: the party names', () => {
   const tabs = () => screen.getAllByRole('tab').map((tab) => tab.textContent);
-  // Every party's panel, the hidden ones too.
-  const nameField = (at: number) =>
-    document.querySelectorAll<HTMLInputElement>('.party-name-input')[at];
+  const said = () => document.querySelector('[aria-live="polite"].visually-hidden')?.textContent;
+  // The shown party's name row (direction.md 32.8): the name, its pencil, the field while editing.
+  const shownPanel = () =>
+    document.querySelector<HTMLElement>('.party-panel:not([hidden])') as HTMLElement;
+  const shownName = () => shownPanel().querySelector('.party-name-text')?.textContent;
+  const pencil = () => within(shownPanel()).getByRole('button', { name: '파티 이름 바꾸기' });
+  const field = () =>
+    within(shownPanel()).getByRole('textbox', { name: '파티 이름' }) as HTMLInputElement;
+  const undo = () => fireEvent.click(screen.getAllByRole('button', { name: '실행 취소' })[0]);
 
   it('names an added party "파티N", shows it for an emptied name and renumbers the untouched', async () => {
     editServer({}, editResponse(EMPTY_DOCUMENT));
     await openEditor();
-    const said = () => document.querySelector('[aria-live="polite"].visually-hidden')?.textContent;
     fireEvent.click(screen.getByRole('button', { name: '+ 파티 추가' }));
     expect(said()).toBe('파티2를 추가했습니다.');
     fireEvent.click(screen.getByRole('button', { name: '+ 파티 추가' }));
     // The particle follows the number as it is read: 삼 takes 을.
     expect(said()).toBe('파티3을 추가했습니다.');
     expect(tabs()).toEqual(['파티1', '파티2', '파티3']);
-    expect(nameField(1).value).toBe('파티2');
 
-    fireEvent.change(nameField(1), { target: { value: '' } });
+    // An emptied name, committed, falls back to the default name by order (direction.md 5.8).
+    fireEvent.click(screen.getByRole('tab', { name: '파티2' }));
+    fireEvent.click(pencil());
+    expect(field().value).toBe('파티2');
+    fireEvent.change(field(), { target: { value: '' } });
+    expect(field().placeholder).toBe('파티2');
+    fireEvent.keyDown(field(), { key: 'Enter' });
     expect(tabs()).toEqual(['파티1', '파티2', '파티3']);
-    expect(nameField(1).placeholder).toBe('파티2');
-    fireEvent.change(nameField(0), { target: { value: '보스 앞' } });
+    expect(shownName()).toBe('파티2');
+
+    fireEvent.click(screen.getByRole('tab', { name: '파티1' }));
+    fireEvent.click(pencil());
+    fireEvent.change(field(), { target: { value: '보스 앞' } });
+    fireEvent.keyDown(field(), { key: 'Enter' });
 
     // The middle one goes: the untouched "파티3" becomes "파티2", the changed name stays.
     fireEvent.click(screen.getByRole('tab', { name: '파티2' }));
-    fireEvent.click(screen.getByRole('button', { name: '파티 삭제' }));
+    fireEvent.click(screen.getByRole('button', { name: '2파티 삭제' }));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '파티 삭제' }));
     expect(tabs()).toEqual(['보스 앞', '파티2']);
-    expect(nameField(1).value).toBe('파티2');
     expect(said()).toBe('파티2를 삭제했습니다.');
+  });
+
+  it('changes the tab only when the edit is finished: Enter commits as one undo step', async () => {
+    editServer({}, editResponse(EMPTY_DOCUMENT));
+    await openEditor();
+    expect(shownName()).toBe('파티1');
+    fireEvent.click(pencil());
+    expect(document.activeElement).toBe(field());
+    fireEvent.change(field(), { target: { value: '보' } });
+    fireEvent.change(field(), { target: { value: '보스 앞' } });
+    // Not live per keystroke (the user's words in direction.md 32.8).
+    expect(tabs()).toEqual(['파티1']);
+    fireEvent.keyDown(field(), { key: 'Enter' });
+    expect(tabs()).toEqual(['보스 앞']);
+    expect(shownName()).toBe('보스 앞');
+    expect(within(shownPanel()).queryByRole('textbox', { name: '파티 이름' })).toBeNull();
+    expect(document.activeElement).toBe(pencil());
+
+    undo();
+    expect(tabs()).toEqual(['파티1']);
+  });
+
+  it('commits on leaving the field', async () => {
+    editServer({}, editResponse(EMPTY_DOCUMENT));
+    await openEditor();
+    fireEvent.click(pencil());
+    fireEvent.change(field(), { target: { value: '보스 앞' } });
+    fireEvent.blur(field());
+    expect(tabs()).toEqual(['보스 앞']);
+    expect(within(shownPanel()).queryByRole('textbox', { name: '파티 이름' })).toBeNull();
+  });
+
+  it('cancels on Esc and puts the old name back, with nothing to undo', async () => {
+    editServer({}, editResponse(EMPTY_DOCUMENT));
+    await openEditor();
+    fireEvent.click(pencil());
+    fireEvent.change(field(), { target: { value: '보스 앞' } });
+    fireEvent.keyDown(field(), { key: 'Escape' });
+    expect(tabs()).toEqual(['파티1']);
+    expect(shownName()).toBe('파티1');
+    expect(document.activeElement).toBe(pencil());
+    expect(
+      screen.getAllByRole('button', { name: '실행 취소' })[0].getAttribute('aria-disabled'),
+    ).toBe('true');
+  });
+
+  it('puts "{n}파티 삭제" at the end of the name row', async () => {
+    serveExample();
+    await openEditor();
+    const remove = within(shownPanel()).getByRole('button', { name: '1파티 삭제' });
+    expect(remove.closest('.party-name-row')).toBe(pencil().closest('.party-name-row'));
   });
 });
 
