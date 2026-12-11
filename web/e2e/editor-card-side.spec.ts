@@ -31,7 +31,7 @@ const fullCard = (id: string) => ({
 });
 
 /** A card with a memo and one written-in block between two full cards: chosen, the block gets
-    both move notes (FullMoveNotes) and 내용 수정. */
+    both move notes (FullMoveNotes) and 내용 수정. s4 is closed with a memo, s5 has none. */
 const DOCUMENT = {
   schemaVersion: 2,
   parties: [
@@ -53,6 +53,12 @@ const DOCUMENT = {
           timing: { type: 'cost', value: 8 },
           memo: '닫힌 카드의 메모',
           blocks: [{ type: 'custom', id: 'c1', label: '닫힌 카드 블록' }],
+        },
+        {
+          kind: 'card',
+          id: 's5',
+          timing: { type: 'cost', value: 9 },
+          blocks: [{ type: 'custom', id: 'n1', label: '메모 없는 카드 블록' }],
         },
       ],
     },
@@ -125,6 +131,29 @@ for (const width of [1840, 1920]) {
     expect(await noOverflow(page)).toBe(true);
   });
 }
+
+test('gives a card without a memo the full width, and an open one its memo column (1920px)', async ({
+  page,
+  context,
+}) => {
+  await openChosen(page, context, 1920);
+
+  // Closed, no memo: no right column, the blocks take the card's width less its 16px sides.
+  const closed = await box(page, '#card-s5');
+  const closedBlocks = await box(page, '#card-s5 .block-list');
+  expect(closedBlocks.width).toBeCloseTo(closed.width - 32, -1);
+
+  // Chosen, its memo empty: the right column is still there, with the memo field in it.
+  await page.locator('#card-s5').getByRole('button', { name: '코스트 9', exact: true }).click();
+  const blocks = await box(page, '#card-s5 .block-list');
+  const memo = await box(page, '#card-s5 .memo-edit');
+  const field = await box(page, '#card-s5 .memo-edit textarea');
+  expect(await page.locator('#card-s5 .memo-edit textarea').inputValue()).toBe('');
+  expect(memo.x).toBeGreaterThanOrEqual(blocks.x + blocks.width);
+  expect(field.x).toBeGreaterThanOrEqual(memo.x);
+  expect(memo.width).toBeCloseTo(320, 0);
+  expect(await noOverflow(page)).toBe(true);
+});
 
 test('keeps the card stacked on a list under 70rem (1780px)', async ({ page, context }) => {
   await openChosen(page, context, 1780);
