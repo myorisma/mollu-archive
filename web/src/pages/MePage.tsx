@@ -213,6 +213,8 @@ function LoginMethods({ me }: { me: Me }) {
   const [unlinking, setUnlinking] = useState<Provider | null>(null);
   const [unlinkBusy, setUnlinkBusy] = useState(false);
   const [unlinkError, setUnlinkError] = useState<string | null>(null);
+  // The 연결 끊기 that opened the confirm, named because WebKit does not focus a clicked button.
+  const unlinkOpener = useRef<HTMLElement | null>(null);
   const [focus, setFocus] = useState<FocusTarget>(() =>
     readLinkFlag(location.search).flag ? { to: 'line' } : null,
   );
@@ -390,8 +392,9 @@ function LoginMethods({ me }: { me: Me }) {
                   aria-disabled={kept || undefined}
                   aria-describedby={kept ? rowHintId : undefined}
                   aria-haspopup={kept ? undefined : 'dialog'}
-                  onClick={() => {
+                  onClick={(event) => {
                     if (kept) return;
+                    unlinkOpener.current = event.currentTarget;
                     setUnlinkError(null);
                     setUnlinking(provider);
                   }}
@@ -436,6 +439,7 @@ function LoginMethods({ me }: { me: Me }) {
           onCancel={() => {
             if (!unlinkBusy) setUnlinking(null);
           }}
+          returnFocus={unlinkOpener}
         />
       )}
     </section>
@@ -449,18 +453,21 @@ function UnlinkDialog({
   error,
   onConfirm,
   onCancel,
+  returnFocus,
 }: {
   provider: Provider;
   busy: boolean;
   error: string | null;
   onConfirm: () => void;
   onCancel: () => void;
+  returnFocus: RefObject<HTMLElement | null>;
 }) {
   return (
     <Dialog
       title={`${PROVIDER_NAMES[provider]} 연결 끊기`}
       onClose={onCancel}
       initialFocus=".dialog-cancel"
+      returnFocus={returnFocus}
     >
       <div className="dialog-body">
         <p>{unlinkQuestion(provider)}</p>

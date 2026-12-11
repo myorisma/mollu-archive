@@ -92,7 +92,8 @@ export function TimingButton({
       <span className={shown === null ? 'timing-band is-empty' : 'timing-band'}>
         <span className="visually-hidden">{timingLabel(step.timing)}</span>
         {shown !== null && (
-          <span className="timing-value slant" aria-hidden="true">
+          // The open card cuts a long timing with an ellipsis: the pointer's tooltip has it whole.
+          <span className="timing-value slant" aria-hidden="true" title={shown}>
             {shown}
           </span>
         )}

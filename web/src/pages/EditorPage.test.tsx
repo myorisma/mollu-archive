@@ -5,6 +5,7 @@ import { App, routes } from '../App';
 import type { Gimmick, TacticDocument } from '../api';
 import { COPIER_STUDENT_ID } from '../tactic/copy';
 import { draftOf } from '../tactic/editor/draftReader';
+import { COST_RANGE_TEXT } from '../tactic/editor/fieldErrors';
 import { pickBoss } from '../testing/bossPicker';
 import {
   COMMON_GIMMICKS,
@@ -481,6 +482,110 @@ describe('EditorPage', () => {
     fireEvent.keyDown(within(kinds).getByRole('radio', { name: '즉시' }), { key: ' ' });
     expect(screen.queryByRole('button', { name: /^즉시,/ })).toBeNull();
     expect(screen.getByText('저장하지 않은 편집 내용이 있습니다')).toBeTruthy();
+  });
+
+  // QA of PR 132: the shared number sentence could not name the cap, so the cost has its own, said
+  // while typing as the spec ranges are, and for the server's refusal alike.
+  it('takes a cost of 11 and says the cap at the field for 11.001 and 12', async () => {
+    serveExample();
+    await openEditor();
+    fireEvent.click(screen.getByRole('button', { name: '코스트 6.5' }));
+    const value = screen.getByLabelText('코스트 값');
+    const hint = () => document.querySelector('.timing-hint')?.textContent ?? '';
+
+    fireEvent.change(value, { target: { value: '11' } });
+    expect(screen.getByRole('button', { name: '코스트 11' })).toBeTruthy();
+    expect(value.getAttribute('aria-invalid')).toBeNull();
+    expect(hint()).not.toContain(COST_RANGE_TEXT);
+
+    for (const over of ['11.001', '12']) {
+      fireEvent.change(value, { target: { value: over } });
+      expect(screen.getByRole('button', { name: `코스트 ${over}` })).toBeTruthy();
+      expect(value.getAttribute('aria-invalid')).toBe('true');
+      expect(hint()).toContain('코스트는 0 이상 11 이하, 소수점 아래 세 자리까지입니다.');
+      // Said once in the card: at the field, not again above the blocks.
+      const card = value.closest('li') as HTMLElement;
+      expect(within(card).getAllByText(COST_RANGE_TEXT, { exact: false })).toHaveLength(1);
+      expect(screen.getByRole('button', { name: '수정할 곳 1곳' })).toBeTruthy();
+    }
+    fireEvent.change(value, { target: { value: '10' } });
+    expect(value.getAttribute('aria-invalid')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^수정할 곳/ })).toBeNull();
+  });
+
+  // PR 144 review: the open card says the cost error at its field, not in a .field-error.
+  it('takes "수정할 곳" to the cost field of the card, open or closed', async () => {
+    serveExample();
+    await openEditor();
+    fireEvent.click(screen.getByRole('button', { name: '코스트 6.5' }));
+    fireEvent.change(screen.getByLabelText('코스트 값'), { target: { value: '12' } });
+    const fix = () =>
+      act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: '수정할 곳 1곳' }));
+        await settle();
+      });
+
+    await fix();
+    expect(document.activeElement).toBe(screen.getByLabelText('코스트 값'));
+
+    fireEvent.click(screen.getByRole('button', { name: '코스트 12' }));
+    expect(screen.queryByLabelText('코스트 값')).toBeNull();
+    await fix();
+    expect(document.activeElement).toBe(screen.getByLabelText('코스트 값'));
+  });
+
+  it('says the range for a number the cost cannot be, and the cap only under 코스트', async () => {
+    serveExample();
+    await openEditor();
+    fireEvent.click(screen.getByRole('button', { name: '코스트 6.5' }));
+    const value = screen.getByLabelText('코스트 값');
+    const hint = () => document.querySelector('.timing-hint')?.textContent ?? '';
+    for (const typed of ['-1', '6.1234']) {
+      fireEvent.change(value, { target: { value: typed } });
+      expect(hint()).toContain(COST_RANGE_TEXT);
+      expect(value.getAttribute('aria-invalid')).toBe('true');
+    }
+    fireEvent.change(value, { target: { value: 'abc' } });
+    expect(hint()).toContain('6.5처럼 숫자로 입력해 주세요.');
+
+    // The content still holds cost 12 under 시간: the time field is not the wrong one.
+    fireEvent.change(value, { target: { value: '12' } });
+    const kinds = screen.getByRole('radiogroup', { name: '시점 종류' });
+    fireEvent.click(within(kinds).getByRole('radio', { name: '시간' }));
+    const time = screen.getByLabelText('남은 시간 값');
+    expect(hint()).not.toContain(COST_RANGE_TEXT);
+    expect(time.getAttribute('aria-invalid')).toBeNull();
+    const card = time.closest('li') as HTMLElement;
+    expect(within(card).getAllByText(COST_RANGE_TEXT, { exact: false })).toHaveLength(1);
+  });
+
+  it("says the cost's cap for the server's refusal, until the timing is changed", async () => {
+    serveExample({
+      [PUT]: () =>
+        rejection(400, {
+          code: 'tacticRejected',
+          errors: [
+            {
+              path: '/tactic/document/parties/0/steps/0/timing/value',
+              reason: 'numberOutOfRange',
+            },
+          ],
+        }),
+    });
+    await openEditor();
+    fireEvent.click(screen.getByRole('button', { name: '코스트 6.5' }));
+    const value = screen.getByLabelText('코스트 값');
+    fireEvent.change(value, { target: { value: '7' } });
+    await act(async () => {
+      fireEvent.click(saveButton());
+      await settle();
+    });
+    expect(document.querySelector('.error.editor-panel')?.textContent).toContain(COST_RANGE_TEXT);
+    expect(value.getAttribute('aria-invalid')).toBe('true');
+
+    fireEvent.change(value, { target: { value: '8' } });
+    expect(value.getAttribute('aria-invalid')).toBeNull();
+    expect(document.querySelector('.error.editor-panel')).toBeNull();
   });
 
   it('offers the strikers, the boss and the gimmicks as targets', async () => {

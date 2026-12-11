@@ -7466,8 +7466,9 @@ li[data-dnd-dragging] > .drag-handle {
     background: var(--mist);
     font-size: var(--size-xs);
     /* A whole pixel, not 1.7 (23.8px): the editor below starts on a whole pixel, where Chromium
-       draws the title input's text in its middle (0.8px high on the fraction; direction.md 3.5). */
-    line-height: 24px;
+       draws the title input's text in its middle (0.8px high on the fraction; direction.md 3.5).
+       round() keeps it whole and still growing with a larger default font size (24px at 16px). */
+    line-height: round(1.7em, 1px);
   }
 
   .editor-grid {
@@ -8748,9 +8749,10 @@ li[data-dnd-dragging] > .drag-handle {
 /* A whole pixel, not 1.15 (25.3px), on the read head only: Chromium drew the 22px name 0.65px high
    in that line and 0.15px in this one; WebKit and Firefox are within 0.5px too, with the font's
    overrides or without (measured 2026-12-08, direction.md 3.5). The line's other parts keep its
-   baseline. On the card the taller line moved line 3 0.5px higher without the overrides. */
+   baseline. On the card the taller line moved line 3 0.5px higher without the overrides.
+   round() keeps it whole and still growing with a larger default font size (26px at 16px). */
 .read-band .ig-boss-name {
-  line-height: 26px;
+  line-height: round(up, 1.15em, 1px);
 }
 
 /* The difficulty and the party count: one unit that wraps whole, with line 1's gap between. */
@@ -9180,9 +9182,10 @@ li[data-dnd-dragging] > .drag-handle {
   /* A whole pixel, not 1.5 (19.5px): on the card the words, icons and the like mark sit within
      0.5px of the line's middle in more of the engines, with the font's overrides or without
      (measured 2026-12-08, direction.md 3.5). The read band keeps 1.5: there it put the score
-     0.5px higher in Chromium. */
+     0.5px higher in Chromium. round() keeps it whole and still growing with a larger default
+     font size (19px at 16px). */
   .mine-link .ig-meta {
-    line-height: 19px;
+    line-height: round(down, 1.5em, 1px);
   }
 
   /* Below the band the whole card has the gradient: the row needs no band of its own. */

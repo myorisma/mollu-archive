@@ -1,5 +1,6 @@
 import type { Party, TacticContent, TacticError } from '../../api';
 import { partyName } from '../format';
+import { TACTIC_LIMITS } from '../limits';
 import { readSpec } from '../spec';
 import { type EditorField, pathToField, reasonText } from './reasons';
 import { compositionBreaks, SAVE_DOCUMENT_ROOT, type SameStudent } from './rules';
@@ -18,11 +19,14 @@ export type FieldError = {
   source: 'rule' | 'server';
 };
 
+/** The cost's own numberOutOfRange sentence: the shared one cannot name the cap (QA of PR 132). */
+export const COST_RANGE_TEXT = `코스트는 0 이상 ${TACTIC_LIMITS.MAX_COST} 이하, 소수점 아래 세 자리까지입니다.`;
+
 /**
  * The composition rules [content] breaks now, then the spec values outside their ranges and the
  * unique items of students with none. [hasUniqueItem] says whether a student has one; a student
  * the editor does not know is taken to have one. [same] counts the two forms of a student as one
- * ([sameStudentOf]).
+ * ([sameStudentOf]). A cost over the cap is one of the ranges, as the spec values are.
  */
 export function ruleErrors(
   content: TacticContent,
@@ -46,6 +50,22 @@ export function ruleErrors(
         text: broken.text,
         source: 'rule',
       }),
+    ),
+    ...content.document.parties.flatMap((party, p) =>
+      party.steps.flatMap((step, s): FieldError[] =>
+        step.kind === 'card' &&
+        step.timing.type === 'cost' &&
+        step.timing.value > TACTIC_LIMITS.MAX_COST
+          ? [
+              {
+                field: at(`/parties/${p}/steps/${s}/timing/value`),
+                reason: 'numberOutOfRange',
+                text: COST_RANGE_TEXT,
+                source: 'rule',
+              },
+            ]
+          : [],
+      ),
     ),
     ...uniqueItemBreaks(content.document, hasUniqueItem).map(
       (path): FieldError => ({
@@ -93,9 +113,14 @@ function memberOf(content: TacticContent, field: MemberField) {
   return content.document.parties[field.party]?.members.find((each) => each.slot === field.slot);
 }
 
-/** A spec value's own range sentence, as the live rule says it, for the server's number refusal. */
+/**
+ * A spec value's own range sentence, or the cost's, as the live rule says it, for the server's
+ * number refusal.
+ */
 function specText(field: EditorField | null, reason: string, sent: TacticContent): string | null {
-  if (reason !== 'numberOutOfRange' || field?.area !== 'member' || !field.spec) return null;
+  if (reason !== 'numberOutOfRange') return null;
+  if (field?.area === 'step' && field.field === 'timing') return COST_RANGE_TEXT;
+  if (field?.area !== 'member' || !field.spec) return null;
   const value = readSpec(memberOf(sent, field)?.spec, field.spec);
   return value === undefined ? null : specProblem(field.spec, value);
 }
@@ -104,10 +129,20 @@ function specText(field: EditorField | null, reason: string, sent: TacticContent
  * Whether the server's refusal [error] of [sent] still says something about [now]. A refused spec
  * value is dropped as soon as the value or the student there is another one: its cell in the growth
  * table then shows that it is put right. So is a missing 시작 체력 once the party has both values or
- * no student. Other errors stay until the next save.
+ * no student, and a refused cost once the card's timing is another one. Other errors stay until the
+ * next save.
  */
 export function stillRefused(error: FieldError, sent: TacticContent, now: TacticContent): boolean {
   const { field } = error;
+  if (error.reason === 'numberOutOfRange' && field?.area === 'step' && field.field === 'timing') {
+    const timing = (content: TacticContent) => {
+      const step = content.document.parties[field.party]?.steps.find(
+        (each) => each.id === field.stepId,
+      );
+      return step?.kind === 'card' ? JSON.stringify(step.timing) : null;
+    };
+    return timing(sent) === timing(now);
+  }
   if (error.reason === 'startHpRequired' && field?.area === 'party') {
     const party = now.document.parties[field.party];
     return party !== undefined && party.members.length > 0 && !hasStartHp(party);

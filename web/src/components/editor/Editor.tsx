@@ -84,7 +84,7 @@ import { Palette } from './Palette';
 import { PartySetup, startHpFocus } from './PartySetup';
 import { revealStep } from './revealStep';
 import { SaveState } from './SaveState';
-import { cardWords, StepsEditor, stepFocus } from './StepsEditor';
+import { cardWords, StepsEditor, stepFocus, timingFocus } from './StepsEditor';
 import { slotWords } from './StudentAddPanel';
 import { PaletteDrag, type PaletteDropTarget } from './stepsDrag';
 import { usePreviewSender } from './usePreviewSender';
@@ -237,6 +237,12 @@ export function Editor({
   const [confirming, setConfirming] = useState<
     { kind: 'reload' } | { kind: 'discard' } | { kind: 'removeParty'; index: number } | null
   >(null);
+  // The button that opened the confirm, named because WebKit does not focus a clicked one.
+  const confirmOpener = useRef<HTMLElement | null>(null);
+  const ask = (next: NonNullable<typeof confirming>, event: React.MouseEvent<HTMLElement>) => {
+    confirmOpener.current = event.currentTarget;
+    setConfirming(next);
+  };
   /** Who may read the tactic, which the share window changes (plan step 11, section 3.4). */
   const [visibility, setVisibility] = useState<Visibility>(data.tactic.visibility);
   const [sharing, setSharing] = useState(false);
@@ -1008,6 +1014,10 @@ export function Editor({
       // The first empty 시작 체력 input, as a spec value goes to its cell.
       const hp = edited.document.parties[field.party]?.startHp;
       focusLater(startHpFocus(field.party, hp?.bars != null && hp?.man == null ? 'man' : 'bars'));
+    } else if (field?.area === 'step' && field.field === 'timing') {
+      // The open card says it at the timing field, not in a .field-error: open it and go there.
+      choose(field.party, field.stepId);
+      focusLater(timingFocus(field.stepId));
     } else focusLater(FIRST_ERROR);
   }
 
@@ -1100,7 +1110,7 @@ export function Editor({
         <SaveResultView
           result={result}
           content={edited}
-          onReload={() => setConfirming({ kind: 'reload' })}
+          onReload={(event) => ask({ kind: 'reload' }, event)}
           onKeep={() => setResult(null)}
         />
         {/* While the conflict panel speaks, "…을 이어서 편집하고 있습니다" would say otherwise: the
@@ -1115,8 +1125,8 @@ export function Editor({
             failed={discardError}
             rereadError={rereadError}
             onContinue={continueDraft}
-            onDiscard={() => {
-              if (!noticeBusy) setConfirming({ kind: 'discard' });
+            onDiscard={(event) => {
+              if (!noticeBusy) ask({ kind: 'discard' }, event);
             }}
             onShowSaved={showSaved}
             onReload={reload}
@@ -1215,8 +1225,8 @@ export function Editor({
                     index={index}
                     shown={index === shownParty}
                     growth
-                    onRemove={() => {
-                      if (!lockedRef.current) setConfirming({ kind: 'removeParty', index });
+                    onRemove={(event) => {
+                      if (!lockedRef.current) ask({ kind: 'removeParty', index }, event);
                     }}
                   />
                   <div className="lock-part" inert={locked || undefined}>
@@ -1243,6 +1253,7 @@ export function Editor({
             danger
             onConfirm={reload}
             onCancel={() => setConfirming(null)}
+            returnFocus={confirmOpener}
           >
             <p>
               지금 편집 내용을 버리고, 다른 곳에서{' '}
@@ -1258,6 +1269,7 @@ export function Editor({
             danger
             onConfirm={() => removeShownParty(confirming.index)}
             onCancel={() => setConfirming(null)}
+            returnFocus={confirmOpener}
           >
             <p>
               {parties[confirming.index]
@@ -1274,6 +1286,7 @@ export function Editor({
             danger
             onConfirm={discardDraft}
             onCancel={() => setConfirming(null)}
+            returnFocus={confirmOpener}
           >
             <p>
               {formationEmpty(saved)
@@ -1328,7 +1341,7 @@ function SaveResultView({
 }: {
   result: SaveResult;
   content: TacticContent;
-  onReload: () => void;
+  onReload: (event: React.MouseEvent<HTMLButtonElement>) => void;
   onKeep: () => void;
 }) {
   if (result === null) return null;
@@ -1468,7 +1481,7 @@ function DraftNoticePanel({
   failed: boolean;
   rereadError: string | null;
   onContinue: () => void;
-  onDiscard: () => void;
+  onDiscard: (event: React.MouseEvent<HTMLButtonElement>) => void;
   onShowSaved: () => void;
   onReload: () => void;
 }) {
