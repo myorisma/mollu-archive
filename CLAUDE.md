@@ -26,13 +26,13 @@ Versions and reasons: spec section 9.1 (infrastructure: 9.3). When a version cha
 
 ## Commands
 
-Run `.mollu <command>` from the repository root (`mollu.cmd` calls `servergradlew.bat`); full list in [README.md](README.md) "Commands". Dev: `server` (8080) and `web` (5173) together, stop both when done. `test`, `e2e`, `format`; `check` before finishing work; `generate` after API type changes; `build`/`run`; `import [file:<folder>]`; `restore-test`. Merging into main deploys (`deploy` workflow).
+Run `.\mollu <command>` from the repository root (`mollu.cmd` calls `server\gradlew.bat`); full list in [README.md](README.md) "Commands". Dev: `server` (8080) and `web` (5173) together, stop both when done. `test`, `e2e`, `format`; `check` before finishing work; `generate` after API type changes; `build`/`run`; `import [file:<folder>]`; `restore-test` (check that a backup restores). Merging into main deploys (`deploy` workflow).
 
-- Asset loading (`student-icons`, `student-art`, `boss-art`, `event-pictures`, and the `-fill` variants): run after `.mollu import`; syntax in README "Commands", production steps in the private operations docs.
+- Asset loading (`student-icons`, `student-art`, `boss-art`, `event-pictures`, and the `-fill` variants): run after `.\mollu import`; syntax in README "Commands", production steps in the private operations docs.
 
 ## Branches (spec 9.3)
 
-- Work branches `feat/*`, `fix/*`, `docs/*` from and into `develop` (default). `main` is production and deploys on merge; the develop → main PR is opened only to release and merged once `.mollu check` (CI) is green. `hotfix/*` from main, merged into main and develop. Regular merge, no squash. Retarget an upper stacked PR before merging the lower one (GitHub closes a PR whose base is deleted).
+- Work branches `feat/*`, `fix/*`, `docs/*` from and into `develop` (default). `main` is production and deploys on merge; the develop → main PR is opened only to release and merged once `.\mollu check` (CI) is green. `hotfix/*` from main, merged into main and develop. Regular merge, no squash. Retarget an upper stacked PR before merging the lower one (GitHub closes a PR whose base is deleted).
 - Infra changes: `terraform -chdir=infra/terraform/prod fmt` and `validate`; `apply` only after the user confirms.
 
 ## Rules
