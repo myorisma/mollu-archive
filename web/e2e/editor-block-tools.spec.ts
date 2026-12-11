@@ -90,12 +90,13 @@ test('a block with a target is one 60px plate, and the card being edited keeps a
   const { height, ...look } = plate;
   expect(look).toEqual({ edge: '2px', round: '10px', padding: '6px 8px 6px 6px' });
   expect(height).toBeCloseTo(60, 1);
-  // A form badge (-2px on the face) stays at least 4px inside the frame's 2px edge, top and bottom.
+  // A form badge (-2px on the face, top-left) stays at least 4px inside the frame's 2px edge, top and
+  // left. The top gap is exactly 4px, so half a pixel is allowed for rounding.
   const formed = item(page, 'g');
   const plateBox = await box(formed);
   const badge = await box(formed.locator('.form-badge'));
-  expect(badge.y - (plateBox.y + 2)).toBeGreaterThanOrEqual(4);
-  expect(plateBox.y + plateBox.height - 2 - (badge.y + badge.height)).toBeGreaterThanOrEqual(4);
+  expect(badge.y - (plateBox.y + 2)).toBeGreaterThanOrEqual(3.5);
+  expect(badge.x - (plateBox.x + 2)).toBeGreaterThanOrEqual(3.5);
   // No names under the faces.
   await expect(page.locator('.edit-steps .block .student-name')).toHaveCount(0);
 
