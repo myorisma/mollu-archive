@@ -184,6 +184,24 @@ describe('EditorPage', () => {
     expect(screen.queryByText('저장하지 않은 편집 내용이 있습니다')).toBeNull();
   });
 
+  it('lists 택틱 정보 as 점수, 클리어 타임, 시즌, 참고 영상, 설명 (direction.md 38.5)', async () => {
+    editServer();
+    await openEditor();
+
+    const cover = document.querySelector('details.cover');
+    expect(cover?.querySelector('.summary-hint')?.textContent).toBe(
+      '점수, 클리어 타임, 시즌 태그, 참고 영상, 설명',
+    );
+    const labels = [...(cover?.querySelectorAll('.cover-grid > .field') ?? [])].map(
+      (field) => field.querySelector('label, .boss-picker-label')?.textContent,
+    );
+    expect(labels).toEqual(['점수', '클리어 타임', '시즌', '참고 영상', '설명']);
+    // The description stays two cells wide, last.
+    expect(
+      cover?.querySelector('.cover-grid > .field:last-child')?.classList.contains('wide'),
+    ).toBe(true);
+  });
+
   it('opens a tactic with students on its cards', async () => {
     serveExample();
     await openEditor();
