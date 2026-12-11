@@ -137,7 +137,7 @@ test('a visitor reads a link-shared tactic', async ({ page }) => {
   await expect(page.locator('p.read-description')).toHaveText(seeded.description);
   // The clear time closes the shown party's cards.
   await expect(page.locator('.party-panel:not([hidden]) .read-clear-time')).toHaveText(
-    '클리어 타임 03:05.250',
+    '점수 4006+ 클리어 타임 03:05.250',
   );
 
   const tabs = page.getByRole('tablist', { name: '파티' }).getByRole('tab');

@@ -2523,11 +2523,6 @@ input {
   display: none;
 }
 
-/* The clear time keeps its label first, the rule after it (5.10c): only dividers are centred. */
-.read-clear-time::before {
-  display: none;
-}
-
 /*
  * No names by the faces (direction.md 29.7: "이름 보기" was removed, names never show): the chips'
  * faces are left, each with its name bubble. A name standing for a missing face (.is-fallback)
@@ -6261,20 +6256,21 @@ details[open] > .fold-summary::after {
 
 /*
  * A palette piece (direction.md 5.8 "Palette pieces"): a small block, one per row, in one frame for
- * every kind (2px solid --line-strong on paper, 8px), the grip's six dots at its left end. Solid,
+ * every kind (2px solid --line-strong on paper, 8px), the grip's six dots in a 14px gutter left of
+ * the frame, 4px from it (38.2); the face and the row's end 4px inside the frame. Solid,
  * as a thing to pick up; off it looks the same, as it still drags (T13), and the hint says why a
  * press does nothing.
  */
 .pal {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   box-sizing: border-box;
-  width: 100%;
+  width: calc(100% - 14px);
   min-height: 2.75rem;
-  /* Less padding than the old 1px row's (4px | 10px) and a 4px gap after the grip: the frame and
-     the grip take as little of the name's width as they can. */
-  padding: 0 6px 0 0;
+  margin-inline-start: 14px;
+  padding: 0 4px;
   border: 2px solid var(--line-strong);
   border-radius: var(--radius-m);
   background: var(--paper);
@@ -6295,9 +6291,11 @@ details[open] > .fold-summary::after {
 }
 
 .pal > svg:first-child {
-  flex: none;
-  margin-inline-end: -2px;
+  position: absolute;
+  top: 50%;
+  left: -16px;
   color: var(--ink-muted);
+  transform: translateY(-50%);
 }
 
 /* A palette name never wraps (36.1): the palette is wide enough for it. */
@@ -6349,8 +6347,8 @@ details[open] > .fold-summary::after {
 
 /*
  * A student's EX chip with its EX step tags' chips under it (direction.md 5.8 "EX 단계 태그
- * 버튼"): a line of its own, the tag chips 20px in, each after a 1.5px --line-strong L that comes
- * down from the chip above to its middle.
+ * 버튼"): a line of its own, the tag chips 34px in (20px more than a plain row, 38.2), each after a
+ * 1.5px --line-strong L from under the grip above to its own grip.
  */
 .pal-ex-family {
   display: flex;
@@ -6365,33 +6363,33 @@ details[open] > .fold-summary::after {
 .pal-ex-tag {
   position: relative;
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  /* The grip no longer takes a track: the face, the names, the end. */
+  grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 0 6px;
-  width: calc(100% - 20px);
-  margin-inline-start: 20px;
+  width: calc(100% - 34px);
+  margin-inline-start: 34px;
   padding-block: 2px;
 }
 
-.pal-ex-tag > svg:first-child,
 .pal-ex-tag > .pal-face {
   grid-row: 1 / 3;
 }
 
 .pal-ex-tag .student-name {
-  grid-column: 3 / 5;
+  grid-column: 2 / 4;
   grid-row: 1;
   align-self: end;
 }
 
 .pal-ex-tag-name {
-  grid-column: 3;
+  grid-column: 2;
   grid-row: 2;
   font-size: var(--size-2xs);
   white-space: nowrap;
 }
 
 .pal-ex-tag > .pal-end {
-  grid-column: 4;
+  grid-column: 3;
   grid-row: 2;
 }
 
@@ -6399,9 +6397,9 @@ details[open] > .fold-summary::after {
   content: "";
   position: absolute;
   top: -8px;
-  left: -16px;
+  left: -31px;
   box-sizing: border-box;
-  width: 10px;
+  width: 14px;
   height: calc(50% + 8px);
   border-bottom: 1.5px solid var(--line-strong);
   border-left: 1.5px solid var(--line-strong);
@@ -6943,12 +6941,6 @@ details[open] > .fold-summary::after {
   box-shadow: inset 0 0 0 1px var(--error);
 }
 
-.card-tools {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
 /* A divider of the editor: the read look, its label a button that opens it. */
 .divider-toggle {
   min-height: 2.75rem;
@@ -7085,7 +7077,8 @@ li[data-dnd-dragging] > .drag-handle {
   background: var(--ink);
 }
 
-/* The open card's ↑ and ↓ (T5 가) at its top right; z-index 2: above the card button's cover. */
+/* A step's corner tools at its top right: the open card's ↑ ↓, collapse arrow and trash, a closed
+   step's trash (T5 가, T2, T6). z-index 2: above the card button's cover. */
 .card-move {
   position: absolute;
   top: 6px;
@@ -7096,18 +7089,23 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 /*
- * The open card's band stops short of its ↑ and ↓: 2 × 2rem + 4px, 6px in from the card's edge.
+ * The open card's band stops short of its four corner buttons: 4 × 2rem + 3 × 4px, 6px in from
+ * the card's edge; a closed card's short of its trash.
  * A button shrinks to fit even as a block, so the card's button takes the card's width first.
  */
-.is-editing .card-toggle {
+.edit-steps .card-toggle {
   width: 100%;
 }
 
 .is-editing .timing-band {
-  max-width: calc(100% + 2 * var(--space-4) - 76px);
+  max-width: calc(100% + 2 * var(--space-4) - 148px);
 }
 
-.is-editing .timing-value {
+.edit-steps .tactic-card:not(.is-editing) .timing-band {
+  max-width: calc(100% + 2 * var(--space-4) - 40px);
+}
+
+.edit-steps .timing-value {
   overflow: hidden;
   min-width: 0;
   /* Room for the slant's overhang, which the clip would cut. */
@@ -7132,13 +7130,58 @@ li[data-dnd-dragging] > .drag-handle {
   background: var(--fog);
 }
 
+/* The trash is quiet until pointed at: one on every step would crowd the list. */
+.step-trash {
+  border-color: transparent;
+  background: var(--paper);
+  color: var(--ink-muted);
+}
+
+/* Red for the keyboard too, not only the pointer. */
+.card-move-button.step-trash:is(:hover, :focus-visible) {
+  border-color: var(--error);
+  background: var(--paper);
+  color: var(--error);
+}
+
+/*
+ * A divider's label stays centred (T12): the row keeps 6px on both sides, as the corner keeps from
+ * the right edge, and its rule runs on under the corner, which a paper ground covers. The two
+ * rules share the free room equally, so a label that fits stays centred. A label that does not
+ * never shrinks to a word per line (AI, 2026-12-12): the left rule gives way to 0.75rem, and the
+ * right one only down to the corner's width, so the label ends at the corner's ground, clear of
+ * the trash and the open divider's ↑ ↓.
+ */
+.step-divider-edit > .step-divider {
+  padding-inline: 6px;
+}
+
+.step-divider-edit > .step-divider::before,
+.step-divider-edit > .step-divider::after {
+  flex: 1 1 0;
+  min-width: 0.75rem;
+}
+
+.step-divider-edit > .step-divider::after {
+  min-width: 2rem;
+}
+
+.step-divider-edit.is-chosen > .step-divider::after {
+  min-width: calc(6rem + 8px);
+}
+
+.step-divider-edit > .card-move {
+  padding-left: var(--space-3);
+  background: var(--paper);
+}
+
 .card-move-button[aria-disabled="true"] {
   border: 1px dashed var(--line-off);
   color: var(--ink-muted);
   cursor: not-allowed;
 }
 
-.party-empty.is-drop-target {
+.steps-examples.is-drop-target {
   border-radius: var(--radius-m);
   outline: 2px solid var(--ink);
   outline-offset: -2px;
@@ -7150,7 +7193,7 @@ li[data-dnd-dragging] > .drag-handle {
     forced-color-adjust: none;
   }
 
-  .party-empty.is-drop-target {
+  .steps-examples.is-drop-target {
     outline-color: Highlight;
   }
 }
@@ -7384,11 +7427,70 @@ li[data-dnd-dragging] > .drag-handle {
 
 .steps-scroll > .edit-steps {
   margin: 0;
-  padding: 14px 16px 24px calc(2.25rem + 6px);
+  padding: 14px 16px 0 calc(2.25rem + 6px);
 }
 
-.steps-scroll > .party-empty {
-  padding: 14px 16px;
+/* The examples of an empty party (T10, 32.8 Q22 가): the note, then the steps lined up with the
+   cards, faded so they do not read as content. */
+.steps-scroll > .steps-examples {
+  margin: 14px 16px 0 calc(2.25rem + 6px);
+}
+
+.steps-example {
+  margin-top: var(--space-2);
+  opacity: 0.5;
+}
+
+/* The adders at the list's end (T1 가, 32.8): a dotted empty slot, lined up with the cards. */
+.steps-add-slot {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  margin: var(--space-3) 16px 24px calc(2.25rem + 6px);
+  padding: var(--space-3);
+  border: 1.5px dashed var(--line-strong);
+  border-radius: var(--radius-m);
+}
+
+.steps-add-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.steps-add-note {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  text-align: center;
+}
+
+/* The closing line under the steps (38.5): after the slot, lined up with the cards, its lock in
+   the drag handles' column as 시작 체력's. */
+.steps-closing {
+  position: relative;
+  margin: 0 16px 24px calc(2.25rem + 6px);
+}
+
+.steps-add-slot:has(+ .steps-closing) {
+  margin-bottom: var(--space-2);
+}
+
+.steps-closing > .read-clear-time {
+  min-height: 2.75rem;
+  margin: 0;
+}
+
+/* A palette chip carried below the last step: the slot is where its card goes. */
+.steps-add-slot.is-drop-target {
+  border: 2px solid var(--ink);
+  background: var(--fog);
+}
+
+@media (forced-colors: active) {
+  .steps-add-slot.is-drop-target {
+    border-color: Highlight;
+  }
 }
 
 @media (width >= 48rem) and (height >= 34rem) {
@@ -7457,7 +7559,19 @@ li[data-dnd-dragging] > .drag-handle {
   }
 
   .steps-scroll > .edit-steps {
-    padding: 12px 8px 16px calc(2.25rem + 2px);
+    padding: 12px 8px 0 calc(2.25rem + 2px);
+  }
+
+  .steps-add-slot {
+    margin: var(--space-3) 8px 16px calc(2.25rem + 2px);
+  }
+
+  .steps-scroll > .steps-examples {
+    margin: 12px 8px 0 calc(2.25rem + 2px);
+  }
+
+  .steps-closing {
+    margin: 0 8px 16px calc(2.25rem + 2px);
   }
 
   .steps-scroll > .edit-steps > li {
@@ -7802,10 +7916,6 @@ li[data-dnd-dragging] > .drag-handle {
     padding-left: var(--space-4);
     border-left: 2px dotted var(--line);
   }
-}
-
-.card-tools .spacer {
-  flex: 1;
 }
 
 .start-why {
@@ -10403,6 +10513,21 @@ li[data-dnd-dragging] > .drag-handle {
    divider's grammar. */
 .read-clear-time {
   margin: var(--space-5) 0 0;
+}
+
+/* The score and the clear time, 1em apart, each whole; stacked and centred when they do not fit
+   beside the rules (38.5). A flex line breaks at a piece's whole width first, so a piece breaks
+   inside only when it alone is wider than the line (a 30-letter score at 390). */
+.read-clear-time > .step-divider-label {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 1em;
+}
+
+.closing-piece {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* The read screen in the 100rem frame (33.2): the notices, the head, the party tabs, 편성 and the

@@ -2333,6 +2333,61 @@ describe('EditorPage: the growth table', () => {
     expect(required()).toEqual([null, null]);
   });
 
+  it('closes the steps with the score and the clear time, locked, after the slot (38.5)', async () => {
+    serveExample();
+    await openEditor();
+    const steps = screen.getByRole('region', { name: /택틱 수정/ });
+    const line = () => steps.querySelector('.steps-closing');
+    // Neither value: no line.
+    expect(line()).toBeNull();
+    fireEvent.change(screen.getByRole('textbox', { name: '점수' }), {
+      target: { value: '39528000' },
+    });
+    expect(line()?.textContent).toBe('점수 39,528,000');
+    fireEvent.change(screen.getByRole('textbox', { name: '클리어 타임' }), {
+      target: { value: '03:12.345' },
+    });
+    const closing = line() as HTMLElement;
+    expect(
+      [...closing.querySelectorAll('.closing-piece')].map((piece) => piece.textContent),
+    ).toEqual(['점수 39,528,000', '클리어 타임 03:12.345']);
+    // Last in the box, after the slot; a lock, nothing to press.
+    const slot = steps.querySelector('.steps-add-slot') as HTMLElement;
+    expect(slot.compareDocumentPosition(closing) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(closing.querySelector('.fixed-divider-lock')).toBeTruthy();
+    expect(within(closing).queryByRole('button')).toBeNull();
+    expect(within(closing).queryByRole('textbox')).toBeNull();
+  });
+
+  it('shows a faded example card and dividers at 0 steps, never saved, gone after the first card (T10)', async () => {
+    const empty = structuredClone(EXAMPLE);
+    empty.parties[0].steps = [];
+    const { sent } = serveExample({ [PUT]: savedAnswer(4) }, empty);
+    await openEditor();
+    const steps = screen.getByRole('region', { name: /택틱 수정/ });
+    const examples = () => steps.querySelector('.steps-example');
+    expect(within(steps).getByText('예시입니다. 첫 카드를 넣으면 사라집니다.')).toBeTruthy();
+    const example = examples() as HTMLElement;
+    // Drawn, but out of reach: no focus, no press, hidden from the tree.
+    expect(example.hasAttribute('inert')).toBe(true);
+    expect(example.getAttribute('aria-hidden')).toBe('true');
+    expect(
+      [...example.querySelectorAll('.step-divider-label')].map((each) => each.textContent),
+    ).toEqual(['딜컷 2,000만', '2페이즈 전환']);
+    expect(example.querySelectorAll('.tactic-card')).toHaveLength(1);
+    expect(steps.querySelector('.steps-count')?.textContent).toContain('0/300');
+
+    typeTitle('예시 없이');
+    fireEvent.click(saveButton());
+    expect(await screen.findByText('저장했습니다.')).toBeTruthy();
+    const body = puts(sent).at(-1)?.body as { tactic: { document: TacticDocument } };
+    expect(body.tactic.document.parties[0].steps).toEqual([]);
+
+    fireEvent.click(within(steps).getByRole('button', { name: '카드 추가' }));
+    expect(examples()).toBeNull();
+    expect(within(steps).queryByText(/예시입니다/)).toBeNull();
+  });
+
   it('puts 시작 체력 as the locked first divider of the steps, as "줄 / 만" (H3, Q20)', async () => {
     serveExample();
     await openEditor();

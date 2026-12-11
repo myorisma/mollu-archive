@@ -178,3 +178,184 @@ test('heads the steps with 시작 체력, locked, its lock in the drag handles c
   await expect(bars).toHaveClass(/is-wanted/);
   expect(await line('background-color')).not.toBe('rgba(0, 0, 0, 0)');
 });
+
+test('adds at the dotted slot after the last step; the header has no adders (T1 가)', async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, context);
+  await expect(head(page).getByRole('button', { name: /추가/ })).toHaveCount(0);
+  const slot = scroller(page).locator('.steps-add-slot');
+  await expect(slot).toHaveCSS('border-top-style', 'dashed');
+  const last = box(page).locator('.edit-steps > li').last();
+  expect((await slot.boundingBox())?.y ?? 0).toBeGreaterThan(
+    ((await last.boundingBox())?.y ?? 0) + ((await last.boundingBox())?.height ?? 0),
+  );
+  // Lined up with the cards.
+  expect((await slot.boundingBox())?.x).toBeCloseTo((await last.boundingBox())?.x ?? -1, 0);
+
+  await slot.getByRole('button', { name: '구분선 추가', exact: true }).click();
+  await expect(box(page).locator('.edit-steps > li').last()).toHaveClass(/step-divider-edit/);
+  await expect(head(page).getByRole('heading', { level: 3 })).toContainText('21/300');
+});
+
+test('closes the steps with the score and the clear time, locked and centred (38.5)', async ({
+  page,
+  context,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page, {
+    document: LONG_DOCUMENT,
+    score: '39528000',
+    clearTime: '03:12.345',
+  });
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    if (width === 1280) await openEditor(page, publicId);
+    const closing = scroller(page).locator('.steps-closing');
+    await expect(closing.locator('.closing-piece')).toHaveText([
+      '점수 39,528,000',
+      '클리어 타임 03:12.345',
+    ]);
+    // Last: after the slot. Its lock in the handles' column; nothing to press.
+    const slot = await scroller(page).locator('.steps-add-slot').boundingBox();
+    const own = await closing.boundingBox();
+    expect(own?.y ?? 0).toBeGreaterThan((slot?.y ?? 0) + (slot?.height ?? 0) - 1);
+    const lock = await closing.locator('.fixed-divider-lock').boundingBox();
+    const handle = await box(page).locator('.drag-handle').first().boundingBox();
+    // A card's handle sits inside its 1px border; a divider's does not.
+    expect(Math.abs((lock?.x ?? 0) - (handle?.x ?? -9))).toBeLessThanOrEqual(1);
+    await expect(closing.getByRole('button')).toHaveCount(0);
+    // Centred between the rules.
+    const label = await closing.locator('.step-divider-label').boundingBox();
+    const line = await closing.locator('.read-clear-time').boundingBox();
+    expect(
+      Math.abs(
+        (label?.x ?? 0) + (label?.width ?? 0) / 2 - ((line?.x ?? 0) + (line?.width ?? 0) / 2),
+      ),
+    ).toBeLessThanOrEqual(1);
+    // On a phone the two pieces stack.
+    const [score, time] = await closing.locator('.closing-piece').all();
+    const stacked = ((await time.boundingBox())?.y ?? 0) > ((await score.boundingBox())?.y ?? 0);
+    expect(stacked).toBe(width === 390);
+  }
+});
+
+test('an empty party shows faded examples, gone with the first card (T10)', async ({
+  page,
+  context,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page, { document: SMALL_DOCUMENT });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openEditor(page, publicId);
+  const example = scroller(page).locator('.steps-example');
+  await expect(example).toBeVisible();
+  await expect(example).toHaveCSS('opacity', '0.5');
+  await expect(example.locator('.step-divider-label')).toHaveText(['딜컷 2,000만', '2페이즈 전환']);
+  // Out of the tab order: Tab from 만 goes straight to the slot's "+ 카드".
+  await scroller(page).getByRole('textbox', { name: '만' }).focus();
+  await page.keyboard.press('Tab');
+  await expect(
+    scroller(page).getByRole('button', { name: '카드 추가', exact: true }),
+  ).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(example).toHaveCount(0);
+  await expect(box(page).locator('.edit-steps > li')).toHaveCount(1);
+});
+
+test("centres a divider's label between equal 6px sides, clear of its corner tools (T12, T6)", async ({
+  page,
+  context,
+}) => {
+  const long = '보스가 두 번째 형태로 바뀐 뒤 모든 학생이 EX를 다시 모으는 아주 긴 구간';
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page, {
+    document: {
+      schemaVersion: 2,
+      parties: [
+        {
+          ...SMALL_DOCUMENT.parties[0],
+          steps: [
+            { kind: 'divider', id: 's1', label: '2페이즈' },
+            { kind: 'divider', id: 's2', label: long },
+          ],
+        },
+      ],
+    },
+  });
+  const rect = async (element: Locator) => {
+    const found = await element.boundingBox();
+    if (!found) throw new Error('no box');
+    return found;
+  };
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    if (width === 1280) await openEditor(page, publicId);
+    for (const at of [0, 1]) {
+      const divider = box(page).locator('.edit-steps > li.step-divider-edit').nth(at);
+      const toggle = divider.locator('.divider-toggle');
+      for (const open of [false, true]) {
+        if ((await toggle.getAttribute('aria-pressed')) !== String(open)) await toggle.click();
+        await expect(toggle).toHaveAttribute('aria-pressed', String(open));
+        const where = `${width}px, divider ${at + 1}, ${open ? 'open' : 'closed'}`;
+        const row = await rect(divider);
+        const label = await rect(toggle);
+        const corner = await rect(divider.locator('.card-move'));
+        // A short label's centre on the row's, the row 6px in on both sides. A long one that does
+        // not fit centred gives way to the corner (the next test).
+        if (at === 0) {
+          expect(
+            Math.abs(label.x + label.width / 2 - (row.x + row.width / 2)),
+            where,
+          ).toBeLessThanOrEqual(1);
+        }
+        const sides = await divider
+          .locator('.step-divider')
+          .evaluate((node) => [
+            getComputedStyle(node).paddingLeft,
+            getComputedStyle(node).paddingRight,
+          ]);
+        expect(sides, where).toEqual(['6px', '6px']);
+        // A long label wraps short of the trash (and ↑ ↓) instead of running under it.
+        expect(label.x + label.width, where).toBeLessThanOrEqual(corner.x);
+      }
+    }
+  }
+});
+
+// Main's pick (2026-12-12, AI): a long label never becomes a column of one word per line. The
+// dotted rules give way to a small minimum and the label takes the room between the grip column
+// and the corner tools, wrapping on spaces; ↑ ↓ stay where they are.
+test("gives a long open divider's label the room up to its corner tools at 390", async ({
+  page,
+  context,
+}) => {
+  const long = '보스가 두 번째 형태로 바뀐 뒤 모든 학생이 EX를 다시 모으는 아주 긴 구간';
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page, {
+    document: {
+      schemaVersion: 2,
+      parties: [
+        { ...SMALL_DOCUMENT.parties[0], steps: [{ kind: 'divider', id: 's1', label: long }] },
+      ],
+    },
+  });
+  await page.setViewportSize({ width: 390, height: 800 });
+  await openEditor(page, publicId);
+  const divider = box(page).locator('.edit-steps > li.step-divider-edit');
+  const toggle = divider.locator('.divider-toggle');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  const [row, label, corner] = await Promise.all(
+    [divider, toggle, divider.locator('.card-move')].map(async (each) => {
+      const found = await each.boundingBox();
+      if (!found) throw new Error('no box');
+      return found;
+    }),
+  );
+  // The room: from the row's start (the grip sits outside it) to the corner's paper ground.
+  expect(label.width).toBeGreaterThanOrEqual(0.6 * (corner.x - row.x));
+  expect(label.x + label.width).toBeLessThanOrEqual(corner.x);
+});
