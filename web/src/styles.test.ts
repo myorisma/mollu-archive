@@ -367,6 +367,8 @@ describe('the type', () => {
     expect(
       outside('font-size', (value) => /^var\(--size-(2xs|xs|sm|md|lg|xl|2xl)\)$/.test(value)),
     ).toEqual([
+      // The label tab on a face, 11px so more of the face shows (direction.md 38.3).
+      '.face-tab-layer > .label-tab: 11px',
       '.fcard-digit: calc(16.8 * var(--fc-ch))',
       // The My tactics card's display words, the game's difficulty card at size 작게 2 (direction.md
       // 5.8 "내 택틱"): the faint boss name, the boss and the difficulty, the party count's number,
@@ -567,10 +569,20 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
     expect(picture.get('inset')).toBe('-9% -16%');
   });
 
-  it('places the star digit like the game and keeps the star 20px high (direction.md 29.3)', () => {
-    const stars = onlyRule('.fcard-stars.has-sprite');
-    expect(stars.get('width')).toBe('max(24.8 * var(--fc-cw), 21.2px)');
-    expect(stars.get('height')).toBe('max(25.5 * var(--fc-ch), 20px)');
+  it("sizes the star and the role tab at the game's share of the card, with no phone floor (direction.md 38.4)", () => {
+    const stars = onlyRule('.fcard-card .fcard-stars.has-sprite');
+    expect([stars.get('width'), stars.get('height')]).toEqual([
+      'calc(25.9 * var(--fc-cw))',
+      'calc(26.7 * var(--fc-ch))',
+    ]);
+    const role = onlyRule('.fcard-role');
+    expect([role.get('width'), role.get('height')]).toEqual([
+      'calc(26.6 * var(--fc-cw))',
+      'calc(25.2 * var(--fc-ch))',
+    ]);
+  });
+
+  it('places the star digit like the game (direction.md 29.3)', () => {
     expect(onlyRule('.fcard-star.is-sprite').get('place-items')).toBe('start');
     const rim = [
       'drop-shadow(max(0.27 * var(--fc-ch), 0.6px) 0 0 #ffffff)',
@@ -1103,6 +1115,20 @@ describe('the game button family as the primary (direction.md 5.2, 30)', () => {
   });
 });
 
+describe('the read spec table (direction.md 38.1)', () => {
+  it('puts the star on no box, in either theme', () => {
+    expect(SOURCE).not.toContain('--spec-star-ground');
+    expect(onlyRule('.spec-star').get('background')).toBeUndefined();
+  });
+
+  it('centres every value column and its head; the student column stays at the start', () => {
+    expect(onlyRule('.spec-table th, .spec-table td').get('text-align')).toBe('start');
+    expect(
+      onlyRule('.spec-table td, .spec-table thead th:not(:first-child)').get('text-align'),
+    ).toBe('center');
+  });
+});
+
 describe('the label tabs (direction.md 4.2 "Label tabs")', () => {
   it('draws an 18px tab in a 2px --line-strong edge, the face frame at its corner', () => {
     const tab = onlyRule('.label-tab');
@@ -1111,10 +1137,24 @@ describe('the label tabs (direction.md 4.2 "Label tabs")', () => {
       '2px solid var(--line-strong)',
       'var(--tab-r)',
     ]);
-    const corner = onlyRule('.face-tile > .label-tab');
-    expect(['--tab-r', 'right', 'bottom', 'border-radius'].map((name) => corner.get(name))).toEqual(
-      ['var(--radius-m)', '0', '0', '5px 0 var(--tab-r) 0'],
-    );
+  });
+
+  it('on a face: 16px and 11px, its inner corners round, never past the face (direction.md 38.3)', () => {
+    const corner = onlyRule('.face-tab-layer > .label-tab');
+    expect(
+      ['--tab-r', 'right', 'bottom', 'height', 'max-width', 'font-size', 'border-radius'].map(
+        (name) => corner.get(name),
+      ),
+    ).toEqual(['var(--radius-m)', '0', '0', '16px', '100%', '11px', '5px 0 var(--tab-r) 5px']);
+    // A tab as wide as the face is cut by a layer of the face's shape; the tile does not clip, so
+    // the name bubble stays whole.
+    const layer = onlyRule('.face-tab-layer');
+    expect(
+      ['position', 'inset', 'overflow', 'border-radius'].map((name) => layer.get(name)),
+    ).toEqual(['absolute', '0', 'hidden', 'var(--radius-m)']);
+    expect(onlyRule('.face-tile').get('overflow')).toBeUndefined();
+    const cell = onlyRule('.face-tab-layer > .label-tab .label-tab-number');
+    expect([cell.get('margin'), cell.get('padding')]).toEqual(['1px 1px 1px 0', '0 1.5px']);
   });
 
   it('insets the number cell 1.5px from the frame, its corner R − 3.5', () => {

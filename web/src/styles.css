@@ -140,8 +140,6 @@
   --skill-empty-edge: light-dark(#b6bbc2, #4b5567);
   --skill-empty-ink: light-dark(#5a6e82, #a0a9ba);
   --slot-empty-ink: rgb(255 255 255 / 0.7);
-  /* The navy box under the read table's star, light only (direction.md 34.1). */
-  --spec-star-ground: light-dark(#2d4664, transparent);
 
   /* The My tactics card (direction.md 5.8 "내 택틱" v7): its ground behind the pictures, the
      gradient under the words (1280 stops; the 390 middle and end), and the party plate, its edge,
@@ -325,7 +323,6 @@
     --slot-empty-edge: transparent;
     --skill-empty-edge: #b6bbc2;
     --skill-empty-ink: #5a6e82;
-    --spec-star-ground: #2d4664;
     --mine-ground: #3f5675;
     --mine-scrim-start: rgb(16 34 62 / 0.8);
     --mine-scrim-mid: rgb(16 34 62 / 0.62);
@@ -773,12 +770,31 @@ input {
   vertical-align: middle;
 }
 
-.face-tile > .label-tab {
+/* On a face (direction.md 38.3): 16px with 11px words, so more of the face shows (11px is this
+   tab's exception to 3.3), its inner corners round, and never wider than the face. A layer of the
+   face's shape cuts a tab as wide as the face at the face's corner; the tile does not clip, or the
+   name bubble would be cut. */
+.face-tab-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: var(--radius-m);
+}
+
+.face-tab-layer > .label-tab {
   --tab-r: var(--radius-m);
   position: absolute;
   right: 0;
   bottom: 0;
-  border-radius: 5px 0 var(--tab-r) 0;
+  height: 16px;
+  max-width: 100%;
+  border-radius: 5px 0 var(--tab-r) 5px;
+  font-size: 11px;
+}
+
+.face-tab-layer > .label-tab .label-tab-number {
+  margin: 1px 1px 1px 0;
+  padding: 0 1.5px;
 }
 
 .label-tab-text,
@@ -1245,15 +1261,16 @@ input {
   --digit: #284169;
 }
 
-/* Bottom right: the white role box, 25.6% by 24.3% of the card, its letters in #2d4664. */
+/* Bottom right: the white role box, 26.6% by 25.2% of the card, the game's share (direction.md
+   38.4), its letters in #2d4664. */
 .fcard-role {
   position: absolute;
   right: -1px;
   bottom: 0;
   display: grid;
   place-items: center;
-  width: calc(25.6 * var(--fc-cw));
-  height: calc(24.3 * var(--fc-ch));
+  width: calc(26.6 * var(--fc-cw));
+  height: calc(25.2 * var(--fc-ch));
   border-top-left-radius: 32%;
   background: #ffffff;
   color: #2d4664;
@@ -1302,12 +1319,12 @@ input {
    its own colors in forced colors (forced-color-adjust: none on .fcard-card and .fcard-over), so the
    pictures do too. */
 
-/* The star: the gold or sky sprite, upright, 24.8% by 25.5% of the card at the bottom left, and
-   never under 21.2px by 20px, so its digit stays about 10px high on a phone (direction.md 29.3).
-   The CSS star's two layers step aside. */
-.fcard-stars.has-sprite {
-  width: max(24.8 * var(--fc-cw), 21.2px);
-  height: max(25.5 * var(--fc-ch), 20px);
+/* The star: the gold or sky sprite, upright, 25.9% by 26.7% of the card at the bottom left, the
+   game's share at every width, with no phone floor (direction.md 38.4). The read table's star keeps
+   its own size (.spec-star). The CSS star's two layers step aside. */
+.fcard-card .fcard-stars.has-sprite {
+  width: calc(25.9 * var(--fc-cw));
+  height: calc(26.7 * var(--fc-ch));
 }
 
 .fcard-star.is-sprite {
@@ -1360,7 +1377,7 @@ input {
 }
 
 /* The role tab: the game's tab shape as a white mask in the role box's place (stretched to the
-   box's 25.6% by 24.3%), with the role icon in #2d4664 at 84% of the tab. */
+   box's 26.6% by 25.2%), with the role icon in #2d4664 at 84% of the tab. */
 .fcard-role.has-tab {
   border-top-left-radius: 0;
   background: none;
@@ -2030,6 +2047,12 @@ input {
   text-align: start;
 }
 
+/* Every value column and its head centred, the student column at the start (direction.md 38.1). */
+.spec-table td,
+.spec-table thead th:not(:first-child) {
+  text-align: center;
+}
+
 .spec-table thead th {
   color: var(--ink-muted);
   vertical-align: bottom;
@@ -2045,9 +2068,8 @@ input {
   color: var(--ink-muted);
 }
 
-/* The 성급 cell's one star (direction.md 34.1): the 편성 card's star, upright and 27 by 26px (the
-   card's 24.8% by 25.5%), centred on a 32px navy box in the light theme only, where the sky star's
-   pale edge would fade on white paper. --fc-ch is the card's hundredth for a CSS star (28 of them)
+/* The 성급 cell's one star (direction.md 34.1, 38.1): the 편성 card's star, upright and 27 by 26px,
+   alone in a 32px cell, with no box behind it in either theme. --fc-ch is the card's hundredth for a CSS star (28 of them)
    26px tall, so the fallback's text digit keeps the card's 60% of the star; the sprite's digit is
    half the box and its white edge stays at its 0.6px floor either way. */
 .spec-star {
@@ -2055,8 +2077,6 @@ input {
   place-items: center;
   width: 32px;
   height: 32px;
-  border-radius: var(--radius-s);
-  background: var(--spec-star-ground);
   vertical-align: middle;
   forced-color-adjust: none;
 }

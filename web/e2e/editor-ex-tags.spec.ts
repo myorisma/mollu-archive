@@ -146,7 +146,7 @@ async function tabBoxes(page: Page) {
           const { top, bottom, left, right } = element.getBoundingClientRect();
           return { top, bottom, left, right };
         };
-        const tab = tile.querySelector(':scope > .label-tab');
+        const tab = tile.querySelector(':scope > .face-tab-layer > .label-tab');
         return { face: box(tile), tab: tab ? box(tab) : null };
       }),
     );
@@ -204,5 +204,7 @@ test('keeps every tab inside its face at 390px', async ({ context, page }) => {
     );
     expect(tab.left, `${where} fits in the face`).toBeGreaterThanOrEqual(face.left);
     expect(tab.top, `${where} fits in the face`).toBeGreaterThanOrEqual(face.top);
+    // 16px on a face, 2px less than elsewhere, so more of the face shows (direction.md 38.3).
+    expect(tab.bottom - tab.top, `${where} is 16px high`).toBeCloseTo(16, 1);
   }
 });
