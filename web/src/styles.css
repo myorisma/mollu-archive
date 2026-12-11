@@ -6855,7 +6855,9 @@ details[open] > .fold-summary::after {
  * fog face with a 4px --ink bar. The library makes the carried card a popover over the page and
  * leaves a copy of it in the list (data-dnd-placeholder), which is drawn as that place.
  */
+/* The container of the card side layout (37.2): the list's width, not the screen's. */
 .edit-steps {
+  container: steps / inline-size;
   padding-inline-start: 2.25rem;
 }
 
@@ -7116,10 +7118,9 @@ li[data-dnd-dragging] > .drag-handle {
  * it; elsewhere the page scrolls and the header sticks. No overscroll-behavior: at the list's end
  * the wheel goes on to the page.
  */
-/* The card row stops at 64rem in the 100rem frame (33.2): a wider short card is mostly empty. */
+/* No cap on the steps box or its cards (37.2): they take the whole party column. */
 .steps-box {
   box-sizing: border-box;
-  max-width: 64rem;
   margin-top: var(--space-5);
   border: 1px solid var(--line);
   border-radius: var(--radius-m);
@@ -7625,6 +7626,56 @@ li[data-dnd-dragging] > .drag-handle {
 
 .memo-edit textarea {
   max-width: none;
+}
+
+/*
+ * The card side layout (37.2, 37.4): from a 70rem list, a card with a memo is two columns, the
+ * memo in a 20rem column on the right from the blocks' row down, the rest on the left in order,
+ * one row each. The open card's editor part gives its pieces to the card's grid; its dotted line
+ * goes on the 시점 row. Ten rows: the open card has at most ten left pieces (the band, the blocks,
+ * the errors, 시점, the hint, two move notes, 내용 수정, the copy warning, the tools); the closing
+ * 1fr row takes the memo's extra height so the left rows do not stretch.
+ */
+@container steps (inline-size >= 70rem) {
+  .tactic-card:has(> .step-memo, > .card-editor > .memo-edit) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 20rem;
+    grid-template-rows: repeat(10, auto) 1fr;
+    column-gap: var(--space-5);
+    align-items: start;
+  }
+
+  /* Not the handle and ↑↓: placed, they would sit in column 1's box, not the card's. */
+  .tactic-card > :not(.drag-handle, .card-move) {
+    grid-column: 1;
+  }
+
+  .tactic-card > .card-editor:has(> .memo-edit) {
+    display: contents;
+  }
+
+  /* One rule, not in the list above: the build would join them in :is(), whose weight is the
+     heaviest, and the memo would lose its column. */
+  .tactic-card > .card-editor:has(> .memo-edit) > * {
+    grid-column: 1;
+    margin-top: var(--space-3);
+  }
+
+  .tactic-card > .card-editor > .timing-editor {
+    padding-top: var(--space-3);
+    border-top: 2px dotted var(--line);
+  }
+
+  .tactic-card > .step-memo,
+  .tactic-card > .card-editor > .memo-edit {
+    grid-column: 2;
+    grid-row: 2 / -1;
+    align-self: stretch;
+    align-content: start;
+    margin: 0;
+    padding-left: var(--space-4);
+    border-left: 2px dotted var(--line);
+  }
 }
 
 .card-tools .spacer {

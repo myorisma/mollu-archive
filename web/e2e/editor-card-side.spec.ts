@@ -1,0 +1,175 @@
+import { expect, type Page, test } from '@playwright/test';
+import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
+import { createTactic, openEditor, SMALL_DOCUMENT } from './editor';
+
+// The editor card side layout (direction.md 37.2): from a 70rem (1120px) steps list a card with a
+// memo puts it in a 20rem column on the right; 시점, the hint and 카드 삭제 stay under the blocks
+// and ↑↓ keep the top right. Below 70rem the card stays stacked.
+
+test.beforeEach(async () => {
+  await resetAccounts();
+  await setSignupOpen(true);
+});
+
+test.afterEach(async () => {
+  await setSignupOpen(false);
+});
+
+test.afterAll(async () => {
+  await resetAccounts();
+});
+
+const fullCard = (id: string) => ({
+  kind: 'card',
+  id,
+  timing: { type: 'cost', value: id === 's1' ? 2 : 6 },
+  blocks: Array.from({ length: 30 }, (_, at) => ({
+    type: 'custom',
+    id: `${id}b${at + 1}`,
+    label: `${id} 블록 ${at + 1}`,
+  })),
+});
+
+/** A card with a memo and one written-in block between two full cards: chosen, the block gets
+    both move notes (FullMoveNotes) and 내용 수정. s4 is closed with a memo, s5 has none. */
+const DOCUMENT = {
+  schemaVersion: 2,
+  parties: [
+    {
+      ...SMALL_DOCUMENT.parties[0],
+      steps: [
+        fullCard('s1'),
+        {
+          kind: 'card',
+          id: 's2',
+          timing: { type: 'cost', value: 4 },
+          memo: '처음 EX를 쓰고 바로 다음 카드로 넘어갑니다.',
+          blocks: [{ type: 'custom', id: 'm1', label: '메모 카드 블록' }],
+        },
+        fullCard('s3'),
+        {
+          kind: 'card',
+          id: 's4',
+          timing: { type: 'cost', value: 8 },
+          memo: '닫힌 카드의 메모',
+          blocks: [{ type: 'custom', id: 'c1', label: '닫힌 카드 블록' }],
+        },
+        {
+          kind: 'card',
+          id: 's5',
+          timing: { type: 'cost', value: 9 },
+          blocks: [{ type: 'custom', id: 'n1', label: '메모 없는 카드 블록' }],
+        },
+      ],
+    },
+  ],
+};
+
+async function openChosen(page: Page, context: Parameters<typeof createTactic>[0], width: number) {
+  await page.setViewportSize({ width, height: 1000 });
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  await openEditor(page, await createTactic(context, page, { document: DOCUMENT }));
+  await page.locator('#card-s2').getByRole('button', { name: '코스트 4', exact: true }).click();
+  await page
+    .locator('#card-s2')
+    .getByRole('button', { name: /메모 카드 블록/ })
+    .first()
+    .click();
+  await expect(page.locator('#card-s2 .choice-why')).toHaveCount(2);
+}
+
+const box = async (page: Page, selector: string) => {
+  const found = await page.locator(selector).first().boundingBox();
+  if (!found) throw new Error(`no box for ${selector}`);
+  return found;
+};
+
+/** The steps list's content width, the size its container query reads. */
+const listWidth = (page: Page) =>
+  page
+    .locator('.party-panel:not([hidden]) .edit-steps')
+    .evaluate((node) => Number.parseFloat(getComputedStyle(node).width));
+
+const noOverflow = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+
+// With the sidebar open: 1840 puts the list just over 70rem, 1920 at the full frame, and 1780 just
+// under; each test checks the width it got.
+for (const width of [1840, 1920]) {
+  test(`puts the memo in a right column on a list of 70rem or wider (${width}px)`, async ({
+    page,
+    context,
+  }) => {
+    await openChosen(page, context, width);
+    expect(await listWidth(page)).toBeGreaterThanOrEqual(1120);
+
+    const card = await box(page, '#card-s2');
+    const blocks = await box(page, '#card-s2 .block-list');
+    const memo = await box(page, '#card-s2 .memo-edit');
+    const timing = await box(page, '#card-s2 .timing-editor');
+    const remove = await box(page, '#card-s2 .card-tools');
+    const move = await box(page, '#card-s2 .card-move');
+
+    // The memo right of the blocks, 20rem with its 16px padding inside, from the blocks' row.
+    expect(memo.x).toBeGreaterThanOrEqual(blocks.x + blocks.width);
+    expect(memo.width).toBeCloseTo(320, 0);
+    expect(memo.y).toBeCloseTo(blocks.y, 0);
+    // 시점 and 카드 삭제 under the blocks, in the left column.
+    for (const piece of [timing, remove]) {
+      expect(piece.y).toBeGreaterThanOrEqual(blocks.y + blocks.height);
+      expect(piece.x + piece.width).toBeLessThanOrEqual(memo.x);
+    }
+    // ↑↓ at the card's top right, above the memo.
+    expect(card.x + card.width - (move.x + move.width)).toBeLessThan(10);
+    expect(move.y - card.y).toBeLessThan(10);
+    expect(move.y + move.height).toBeLessThanOrEqual(memo.y);
+
+    // A closed card with a memo: its text on the right too.
+    const closedBlocks = await box(page, '#card-s4 .block-list');
+    const closedMemo = await box(page, '#card-s4 .step-memo');
+    expect(closedMemo.x).toBeGreaterThanOrEqual(closedBlocks.x + closedBlocks.width);
+    expect(await noOverflow(page)).toBe(true);
+  });
+}
+
+test('gives a card without a memo the full width, and an open one its memo column (1920px)', async ({
+  page,
+  context,
+}) => {
+  await openChosen(page, context, 1920);
+
+  // Closed, no memo: no right column, the blocks take the card's width less its 16px sides.
+  const closed = await box(page, '#card-s5');
+  const closedBlocks = await box(page, '#card-s5 .block-list');
+  expect(closedBlocks.width).toBeCloseTo(closed.width - 32, -1);
+
+  // Chosen, its memo empty: the right column is still there, with the memo field in it.
+  await page.locator('#card-s5').getByRole('button', { name: '코스트 9', exact: true }).click();
+  const blocks = await box(page, '#card-s5 .block-list');
+  const memo = await box(page, '#card-s5 .memo-edit');
+  const field = await box(page, '#card-s5 .memo-edit textarea');
+  expect(await page.locator('#card-s5 .memo-edit textarea').inputValue()).toBe('');
+  expect(memo.x).toBeGreaterThanOrEqual(blocks.x + blocks.width);
+  expect(field.x).toBeGreaterThanOrEqual(memo.x);
+  expect(memo.width).toBeCloseTo(320, 0);
+  expect(await noOverflow(page)).toBe(true);
+});
+
+test('keeps the card stacked on a list under 70rem (1780px)', async ({ page, context }) => {
+  await openChosen(page, context, 1780);
+  expect(await listWidth(page)).toBeLessThan(1120);
+
+  const blocks = await box(page, '#card-s2 .block-list');
+  const timing = await box(page, '#card-s2 .timing-editor');
+  const memo = await box(page, '#card-s2 .memo-edit');
+  const remove = await box(page, '#card-s2 .card-tools');
+  // The old order: blocks, 시점, the memo under them at the same left, then 카드 삭제.
+  expect(timing.y).toBeGreaterThanOrEqual(blocks.y + blocks.height);
+  expect(memo.y).toBeGreaterThan(timing.y + timing.height);
+  expect(remove.y).toBeGreaterThan(memo.y + memo.height);
+  expect(memo.x).toBeCloseTo(timing.x, 0);
+  const closedBlocks = await box(page, '#card-s4 .block-list');
+  const closedMemo = await box(page, '#card-s4 .step-memo');
+  expect(closedMemo.y).toBeGreaterThanOrEqual(closedBlocks.y + closedBlocks.height);
+  expect(await noOverflow(page)).toBe(true);
+});
