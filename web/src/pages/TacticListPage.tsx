@@ -42,7 +42,7 @@ import { useArrivalFocus } from '../useArrivalFocus';
 
 const SITE = '몰루 아카이브';
 const PATH = '/tactics';
-/** How long a select box or a segmented choice waits before it applies (direction.md 5.9). */
+/** How long a select box waits before it applies; buttons apply at once (direction.md 5.9, 39.1). */
 export const APPLY_DELAY_MS = 500;
 /** Below it the panel folds (direction.md 5.9 "폰"). */
 const NARROW = '(width < 48rem)';
@@ -95,6 +95,8 @@ export function TacticListPage() {
   // What the panel shows: the address's conditions, and a change that waits its 0.5s.
   const [draft, setDraft] = useState(applied);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // A select box's 0.5s count as pending (direction.md 39.2).
+  const [waiting, setWaiting] = useState(false);
   // A move of the panel's: the focus stays where it is, even when the page goes back to 1.
   const fromPanel = useRef(false);
   // The detailed conditions the fold knows (detailQuery), null before the first draw.
@@ -112,6 +114,7 @@ export function TacticListPage() {
   useEffect(() => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
+    setWaiting(false);
   }, [location.key]);
 
   useEffect(
@@ -125,6 +128,7 @@ export function TacticListPage() {
     const apply = (next: ListFilter) => {
       if (timer.current) clearTimeout(timer.current);
       timer.current = null;
+      setWaiting(false);
       fromPanel.current = true;
       // The fold reads a move to these details as the panel's own, drawn or not.
       knownDetail.current = detailQuery(next);
@@ -138,6 +142,7 @@ export function TacticListPage() {
     return {
       later: (next) => {
         setDraft(next);
+        setWaiting(true);
         if (timer.current) clearTimeout(timer.current);
         timer.current = setTimeout(() => apply(next), APPLY_DELAY_MS);
       },
@@ -244,10 +249,12 @@ export function TacticListPage() {
         ? answer.list
         : null;
   const refused = current?.status === 'failed' && hasCode(current.error, 'invalidFilter');
-  const sortChange = (sort: ListSort) => change.later({ ...draft, sort });
+  const sortChange = (sort: ListSort) => change.now({ ...draft, sort });
+  // From the change to the drawn answer (direction.md 39.2); the first load has its own words.
+  const pending = waiting || (current === null && answer !== null);
 
   return (
-    <div className="list-page">
+    <div className="list-page" data-pending={pending || undefined}>
       <title>{documentTitle(page)}</title>
       <div className="page-head list-head">
         <h1 ref={heading} tabIndex={-1}>
@@ -302,6 +309,8 @@ export function TacticListPage() {
           onChange={sortChange}
         />
       </div>
+      {/* The results head's loader: shown by CSS only past 150ms of pending (direction.md 39.2). */}
+      <div className="list-progress" aria-hidden="true" />
       {current?.status === 'failed' && (
         <div className="list-failed">
           <p role="alert" className="error">
@@ -356,7 +365,7 @@ export function TacticListPage() {
               className="mine-list board-list"
               // biome-ignore lint/a11y/noRedundantRoles: WebKit drops the list role without it
               role="list"
-              aria-busy={current === null || undefined}
+              aria-busy={pending || undefined}
             >
               {list.items.map((item) => (
                 <MyTacticCard key={item.publicId} item={item} />
