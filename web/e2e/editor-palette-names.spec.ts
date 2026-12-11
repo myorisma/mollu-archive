@@ -11,10 +11,10 @@ import { createTactic, openEditor } from './editor';
 import { READ_BOSS } from './tactics';
 
 // The docked palette is 18rem and no name in it wraps (direction.md 36): the longest real student
-// names on their EX, 기본 and EX step-tag rows, and the longest gimmick, each on one line and not
-// cut, at 768, 1024 (the editor's rail) and 1280 (the sidebar open); then the same with every name
-// one Hangul syllable longer (36.1 "+10% name test"). This test's own students, with the test face
-// of 10001, and its gimmick go again at its end.
+// names on their EX, 기본 and EX step-tag rows, and the longest gimmick, each on one line, not cut
+// and clear of its row's end, at 768, 1024 (the editor's rail) and 1280 (the sidebar open); then
+// the same with every name one Hangul syllable longer (36.1 "+10% name test"). This test's own
+// students, with the test face of 10001, and its gimmick go again at its end.
 
 const LONG = [
   { id: 9811, name: '하나에(크리스마스)', slot: 'striker1' },
@@ -122,26 +122,45 @@ test('the longest names, and one syllable more, stay on one line in the palette'
     await openEditor(page, publicId);
     await expect(palette.locator('.pal-ex-tag')).toHaveCount(LONG.length);
     await expect(palette.getByText(GIMMICK.name)).toBeVisible();
-    const names = palette.locator(
-      [
-        '.pal-ex .student-name',
-        '.pal-basic .student-name',
-        '.pal-ex-tag .student-name',
-        '.pal-ex-tag-name',
-        `.pal:not(.pal-skill) > span`,
-      ].join(', '),
-    );
-    // Five EX, five 기본 and five step-tag rows (the name and the tag's name), and the gimmicks.
-    expect(await names.count()).toBeGreaterThanOrEqual(5 * 4 + 1);
-    const wrapped = await names.evaluateAll((elements) =>
-      elements
-        .filter((element) => {
-          const box = element.getBoundingClientRect();
-          const fontSize = Number.parseFloat(getComputedStyle(element).fontSize);
-          // One line: less than two font sizes high; not cut: nothing past its own box.
-          return box.height >= 2 * fontSize || element.scrollWidth > element.clientWidth;
-        })
-        .map((element) => element.textContent),
+    // Each row: its name on one line and not cut, the row inside its group and its content inside
+    // the button, and the name ending before the keycap or kind tag on its line. A name too long
+    // for its row does not overflow itself (a flex item's min-width is its text): it pushes the
+    // row's end out of the button, or, on an EX row, the row and its family out of the group.
+    const rows = palette.locator('.palette-chips .pal');
+    // Five EX, five step-tag and five 기본 rows, and the gimmicks.
+    expect(await rows.count()).toBeGreaterThanOrEqual(5 * 3 + 1);
+    const wrapped = await rows.evaluateAll((elements) =>
+      elements.flatMap((row) => {
+        const problems: string[] = [];
+        const label = row.textContent ?? '';
+        const group = row.closest('.palette-chips')?.getBoundingClientRect();
+        const right = row.getBoundingClientRect().right;
+        if (group && right > group.right) {
+          problems.push(`${label}: row ends at ${right} > ${group.right}`);
+        }
+        if (row.scrollWidth > row.clientWidth) {
+          problems.push(`${label}: row ${row.scrollWidth} > ${row.clientWidth}`);
+        }
+        const end = row.querySelector('.pal-end')?.getBoundingClientRect();
+        const names = row.querySelectorAll(
+          '.student-name, .pal-ex-tag-name, .pal:not(.pal-skill) > span',
+        );
+        for (const name of names) {
+          const box = name.getBoundingClientRect();
+          const fontSize = Number.parseFloat(getComputedStyle(name).fontSize);
+          if (box.height >= 2 * fontSize)
+            problems.push(`${name.textContent}: ${box.height}px high`);
+          if (name.scrollWidth > name.clientWidth) {
+            problems.push(`${name.textContent}: cut ${name.scrollWidth} > ${name.clientWidth}`);
+          }
+          // The keycap or kind tag on the same line (a step-tag row's is on its second line).
+          const sameLine = end && box.top < end.bottom && end.top < box.bottom;
+          if (sameLine && box.right > end.left) {
+            problems.push(`${name.textContent}: ends at ${box.right} > ${end.left}`);
+          }
+        }
+        return problems;
+      }),
     );
     expect(wrapped, `${variant} names at ${width}px`).toEqual([]);
   }
