@@ -442,6 +442,32 @@ test('a press beside 보스 조건 바꾸기 closes it unless the draft was chan
   await expect(opener).toBeFocused();
 });
 
+// The name row (direction.md 32.8): the tab takes the name only when the edit is finished.
+test('the party name commits on Enter and goes back on Esc', async ({ page, context }) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page, BUSY_TACTIC);
+  await openEditor(page, publicId);
+  const firstTab = page.getByRole('tab').first();
+  const before = await firstTab.textContent();
+  const pencil = page.getByRole('button', { name: '파티 이름 바꾸기' }).first();
+  const field = page.getByRole('textbox', { name: '파티 이름' });
+
+  await pencil.click();
+  await expect(field).toBeFocused();
+  await field.fill('보스 앞');
+  await expect(firstTab).toHaveText(before ?? '');
+  await field.press('Enter');
+  await expect(firstTab).toHaveText('보스 앞');
+  await expect(pencil).toBeFocused();
+
+  await pencil.click();
+  await field.fill('버릴 이름');
+  await field.press('Escape');
+  await expect(field).toHaveCount(0);
+  await expect(firstTab).toHaveText('보스 앞');
+  await expect(page.locator('.party-panel:not([hidden]) .party-name-text')).toHaveText('보스 앞');
+});
+
 // The yes-or-no windows name their opener too, so a mouse close in WebKit gives it the focus back.
 test('파티 삭제 opened and closed by the mouse gives the focus back to its button', async ({
   page,

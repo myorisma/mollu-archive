@@ -12,12 +12,13 @@ import {
   switchForm,
 } from '../../tactic/editor/edit';
 import type { EditorField } from '../../tactic/editor/reasons';
-import { defaultPartyName } from '../../tactic/format';
+import { defaultPartyName, partyName } from '../../tactic/format';
 import { TACTIC_LIMITS } from '../../tactic/limits';
 import { objectOf, towards } from '../../tactic/particles';
 import { shownSpec } from '../../tactic/spec';
 import { useGameButton } from '../GameButton';
 import { RoleName, UndoIcon } from '../GameIcons';
+import { PencilIcon } from '../icons';
 import { FormationCard, FormPlate, pickText } from '../tactic/FormationCard';
 import { errorsAt, FieldErrors, useEditor } from './EditorContext';
 import { GrowthTable } from './GrowthTable';
@@ -420,25 +421,8 @@ export function PartySetup({
     <div className={adding ? 'party-setup is-adding' : 'party-setup'} onKeyDown={keyDown}>
       {/* Locked around the growth table, which keeps its scroller (spec 14 item 79). */}
       <div className="lock-part" inert={locked || undefined}>
-        <div className="party-setup-row">
-          <div className="field party-name">
-            <label htmlFor={nameId}>파티 이름</label>
-            <input
-              className="party-name-input"
-              id={nameId}
-              value={party.name ?? ''}
-              placeholder={defaultPartyName(index)}
-              maxLength={TACTIC_LIMITS.PARTY_NAME * 2}
-              onChange={(event) => edit((now) => renameParty(now, index, event.target.value))}
-            />
-            <FieldErrors texts={partyErrors('name')} />
-          </div>
-          {onRemove && (
-            <button type="button" className="tool-button danger party-remove" onClick={onRemove}>
-              <span aria-hidden="true">×</span> 파티 삭제
-            </button>
-          )}
-        </div>
+        <PartyNameRow index={index} party={party} onRemove={onRemove} />
+        <FieldErrors texts={partyErrors('name')} />
         <div className={picks ? 'fboard is-picking' : 'fboard'}>
           {line('striker', STRIKERS)}
           {line('special', SPECIALS)}
@@ -528,6 +512,94 @@ export function PartySetup({
     </div>
   );
 }
+
+/**
+ * The name row above the 편성 (direction.md 32.8): the name in large text with a pencil, and
+ * "{n}파티 삭제" at its right end. The pencil swaps the name for a field whose draft reaches the
+ * document, and so the tab, only when the edit is finished: Enter or leaving commits as one undo
+ * step, Esc puts the old name back.
+ */
+function PartyNameRow({
+  index,
+  party,
+  onRemove,
+}: {
+  index: number;
+  party: Party;
+  onRemove?: (event: React.MouseEvent<HTMLButtonElement>) => void;
+}) {
+  const { edit, focusLater } = useEditor();
+  const [draft, setDraft] = useState<string | null>(null);
+  // Enter and Esc end the edit before the field's own blur, which must not commit again.
+  const open = useRef(false);
+  const field = useRef<HTMLInputElement>(null);
+  const editing = draft !== null;
+  useEffect(() => {
+    if (editing) field.current?.focus();
+  }, [editing]);
+
+  function finish(commit: boolean, refocus: boolean) {
+    if (!open.current || draft === null) return;
+    open.current = false;
+    if (commit) {
+      edit((now) =>
+        (now.document.parties[index]?.name ?? '') === draft ? now : renameParty(now, index, draft),
+      );
+    }
+    setDraft(null);
+    if (refocus) focusLater(nameEditFocus(index));
+  }
+
+  return (
+    <div className="party-name-row">
+      {draft === null ? (
+        <>
+          <p className="party-name-text">{partyName(party, index)}</p>
+          <button
+            type="button"
+            className="tool-button party-name-edit"
+            data-focus={nameEditFocus(index)}
+            aria-label="파티 이름 바꾸기"
+            onClick={() => {
+              open.current = true;
+              setDraft(party.name ?? '');
+            }}
+          >
+            <PencilIcon />
+          </button>
+        </>
+      ) : (
+        // .field: the site's input look.
+        <div className="field party-name">
+          <input
+            ref={field}
+            className="party-name-input"
+            aria-label="파티 이름"
+            value={draft}
+            placeholder={defaultPartyName(index)}
+            maxLength={TACTIC_LIMITS.PARTY_NAME * 2}
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing) return;
+              if (event.key !== 'Enter' && event.key !== 'Escape') return;
+              event.preventDefault();
+              event.stopPropagation();
+              finish(event.key === 'Enter', true);
+            }}
+            onBlur={() => finish(true, false)}
+          />
+        </div>
+      )}
+      {onRemove && (
+        <button type="button" className="tool-button danger party-remove" onClick={onRemove}>
+          {index + 1}파티 삭제
+        </button>
+      )}
+    </div>
+  );
+}
+
+const nameEditFocus = (party: number) => `party-name-${party}`;
 
 const isSpec = (field: EditorField) => field.area === 'member' && field.field === 'spec';
 

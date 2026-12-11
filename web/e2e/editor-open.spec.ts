@@ -630,11 +630,11 @@ test('the locked controls look off, the content keeps its ink, and only the live
     page.getByRole('button', { name: '보스 조건 바꾸기' }),
     page.locator('.skill-toggle'),
     page.locator('.party-remove'),
+    page.locator('.party-name-edit').first(),
     page.locator('.growth-fold').first(),
   ]) {
     expect(await style(control)).toMatchObject({ borderStyle: 'dashed', color: muted });
   }
-  expect((await style(page.locator('.party-name-input').first())).borderStyle).toBe('dashed');
   // The content: the 편성 cards stay as they are.
   expect((await style(page.locator('.fcards li').first())).opacity).toBe('1');
 

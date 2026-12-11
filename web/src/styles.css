@@ -6456,11 +6456,26 @@ details[open] > .fold-summary::after {
   border-bottom: 2px dotted var(--line);
 }
 
-.party-setup-row {
+/* The name row above the 편성 (direction.md 32.8): the name large, the pencil, the delete at the end. */
+.party-name-row {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-3) var(--space-5);
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.party-name-text {
+  margin: 0;
+  min-width: 0;
+  font-size: var(--size-lg);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+/* A quiet pencil: no frame until hover, but the 44px target and the locked look of .tool-button. */
+.party-name-edit {
+  border-color: transparent;
+  background: none;
 }
 
 .start-order {
@@ -7617,7 +7632,9 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 .party-name-input {
-  width: 12rem;
+  width: 16rem;
+  font-size: var(--size-lg);
+  font-weight: 700;
 }
 
 .party-remove {
