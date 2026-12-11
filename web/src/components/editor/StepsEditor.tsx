@@ -461,6 +461,7 @@ export function StepsEditor({
               type="button"
               className="tool-button"
               data-focus={ADD_CARD}
+              aria-label="카드 추가"
               aria-disabled={full || undefined}
               aria-describedby={hintId}
               onClick={() => add('card')}
@@ -470,6 +471,7 @@ export function StepsEditor({
             <button
               type="button"
               className="tool-button"
+              aria-label="구분선 추가"
               aria-disabled={full || undefined}
               aria-describedby={hintId}
               onClick={() => add('divider')}

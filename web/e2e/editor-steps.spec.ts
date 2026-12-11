@@ -195,7 +195,7 @@ test('adds at the dotted slot after the last step; the header has no adders (T1 
   // Lined up with the cards.
   expect((await slot.boundingBox())?.x).toBeCloseTo((await last.boundingBox())?.x ?? -1, 0);
 
-  await slot.getByRole('button', { name: '+ 구분선', exact: true }).click();
+  await slot.getByRole('button', { name: '구분선 추가', exact: true }).click();
   await expect(box(page).locator('.edit-steps > li').last()).toHaveClass(/step-divider-edit/);
   await expect(head(page).getByRole('heading', { level: 3 })).toContainText('21/300');
 });
