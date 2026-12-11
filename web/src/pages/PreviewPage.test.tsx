@@ -83,6 +83,7 @@ describe('PreviewPage', () => {
     expect(screen.queryByText('수정일')).toBeNull();
     // The footer's notices are there, the account menu is not.
     expect(screen.getByText(/비공식 팬 사이트/)).toBeTruthy();
+    expect(screen.getByText('© 2026 Myorisma. All rights reserved.')).toBeTruthy();
     // (The head band is a header inside main, not the page's banner.)
     expect(document.querySelector('.site-header')).toBeNull();
     // The references page opens in a new tab: the window keeps the preview. The data source and
