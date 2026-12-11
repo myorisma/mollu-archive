@@ -646,11 +646,29 @@ describe('the sidebar "{이름} 선생님" (direction.md 5.1, 5.1a)', () => {
   });
 });
 
-describe('the 시작 체력 fields (direction.md 27)', () => {
+describe('the 시작 체력 fields (direction.md 27, 32.9)', () => {
   it('stand their numbers at the right, against the unit', () => {
-    const field = onlyRule('.start-hp-inputs .start-hp-input');
+    const field = onlyRule('.start-hp-input');
     expect(field.get('text-align')).toBe('end');
     expect(field.get('font-variant-numeric')).toBe('tabular-nums');
+  });
+
+  it('are underlines, sky 2px on focus, red with a faint fill while empty (Q28 가)', () => {
+    const field = onlyRule('.start-hp-input');
+    expect(field.get('border')).toBe('0');
+    expect(field.get('border-bottom')).toBe('1.5px solid var(--line-strong)');
+    expect(field.get('background')).toBe('transparent');
+    expect(onlyRule('.start-hp-input:focus').get('border-bottom')).toBe('2px solid var(--sky)');
+    const empty = onlyRule('.start-hp-input.is-wanted');
+    expect(empty.get('border-bottom')).toBe('2px solid var(--error)');
+    expect(empty.get('background')).toContain('var(--error)');
+  });
+
+  it("put the lock in the drag handles' column (Q20)", () => {
+    const lock = onlyRule('.fixed-divider-lock');
+    const handle = onlyRule('.drag-handle');
+    expect(lock.get('left')).toBe(handle.get('left'));
+    expect(lock.get('width')).toBe(handle.get('width'));
   });
 });
 
