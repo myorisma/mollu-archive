@@ -521,6 +521,11 @@ test('the longest party name stays on one line with its pencil and the delete', 
       description: `${width}: name box ${Math.round(text.width)}px, cut ${cut}, height ${text.height}`,
     });
     expect(text.height, `${width}: one line`).toBeLessThan(lineHeight * 1.5);
+    // The whole name does not widen the page either (the row's contain; PR 150 review).
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      `${width}: no page overflow`,
+    ).toBe(true);
 
     // Editing: the field takes the name's room, up to the delete, on the same line.
     await pencil.click();
