@@ -95,7 +95,9 @@ export function Dropdown<T extends string | number>({
                   tabIndex={-1}
                   aria-selected={index === pickedIndex}
                   className={index === active ? 'dropdown-option is-active' : 'dropdown-option'}
-                  onMouseEnter={() => setActive(index)}
+                  // A move, not mouseenter: a list opening under a resting pointer keeps the
+                  // keyboard's row.
+                  onMouseMove={() => setActive(index)}
                   onClick={() => {
                     if (pick(index)) close();
                   }}
