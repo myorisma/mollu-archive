@@ -1,4 +1,4 @@
-import { type ReactNode, useId, useRef, useState } from 'react';
+import { type CSSProperties, type ReactNode, useId, useRef, useState } from 'react';
 import type { ArmorType, Boss, Student } from '../../api';
 import { BOSS_TYPE_LABELS, CONTENT_LABELS, DIFFICULTY_LABELS, TERRAIN_LABELS } from '../../labels';
 import {
@@ -9,9 +9,7 @@ import {
   detailCount,
   EXCLUDE_LIMIT,
   GRADE_MATCH_LABELS,
-  GRADES,
   type GradeMatch,
-  gradeLabel,
   hasConditions,
   INCLUDE_LIMIT,
   isPicked,
@@ -26,6 +24,8 @@ import {
 } from '../../tactic/listFilter';
 import type { TacticNames } from '../../tactic/names';
 import { BossPicker } from '../BossPicker';
+import { Dropdown } from '../Dropdown';
+import { StarGroup } from '../editor/StarPicker';
 import { StudentPicker } from '../editor/StudentPicker';
 import { BossTypeIcon, TerrainIcon } from '../GameIcons';
 import { HeartIcon } from '../icons';
@@ -39,11 +39,12 @@ export type FilterData = {
 };
 
 /**
- * How a change goes to the address (direction.md 5.9 "적용", 39.1): a select box [later] (0.5s
- * after the last change, so arrowing through a closed select makes one request); every button-type
- * choice, a pill, a picker press and "조건 모두 지우기" [now].
+ * How a change goes to the address: at once, every control alike (direction.md 40.5). [keyRun]: the
+ * group whose choice an arrow, Home or End moved (a radio row, a star group). A run of those in one
+ * group is one history entry: the first pushes, the next ones replace it. A press, Space, Enter or
+ * another control ends the run.
  */
-export type FilterChange = { later: (next: ListFilter) => void; now: (next: ListFilter) => void };
+export type FilterChange = (next: ListFilter, keyRun?: string) => void;
 
 /** The names of a phone's condition chips. */
 export function conditionNames(data: FilterData): ConditionNames {
@@ -62,7 +63,7 @@ export function ClearButton({ filter, change }: { filter: ListFilter; change: Fi
       className="tool-button danger"
       aria-disabled={on ? undefined : true}
       onClick={() => {
-        if (on) change.now(clearConditions(filter));
+        if (on) change(clearConditions(filter));
       }}
     >
       <span aria-hidden="true">×</span>
@@ -81,8 +82,8 @@ export type DetailFold = { open: boolean; setOpen: (open: boolean) => void };
 /**
  * The list's panel of conditions (direction.md 5.9 "필터 판"): the boss conditions, then under a
  * dotted line, folded behind "상세 조건", the students to include, to leave out and to borrow, the
- * grade rule and the party count. [filter] is what the panel shows, which may be ahead of the
- * address by 0.5s.
+ * grade rule and the party count. [filter] is what the panel shows, ahead of the address until
+ * the move to it is drawn.
  */
 export function FilterPanel({
   filter,
@@ -135,43 +136,8 @@ export function FilterPanel({
   );
 }
 
-/** A select box with "전체" first; one with a value has the picked look (direction.md 5.9). */
-function FilterSelect<T extends string | number>({
-  label,
-  value,
-  options,
-  onChange,
-  parse,
-}: {
-  label: string;
-  value: T | null;
-  options: readonly { value: T; label: string }[];
-  onChange: (value: T | null) => void;
-  parse: (raw: string) => T;
-}) {
-  return (
-    <label className="mini-field">
-      <span>{label}</span>
-      <select
-        className={value === null ? undefined : 'is-set'}
-        value={value === null ? '' : String(value)}
-        onChange={(event) => onChange(event.target.value === '' ? null : parse(event.target.value))}
-      >
-        <option value="">전체</option>
-        {options.map((option) => (
-          <option key={String(option.value)} value={String(option.value)}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
 const entries = <T extends string>(labels: Record<T, string>) =>
   (Object.keys(labels) as T[]).map((value) => ({ value, label: labels[value] }));
-
-const asIs = <T extends string>(raw: string) => raw as T;
 
 /** The armor types a boss has (spec 5): the filter offers these four as types. */
 const BOSS_ARMOR_TYPES: readonly ArmorType[] = ['light', 'heavy', 'special', 'elastic'];
@@ -189,10 +155,13 @@ export function Segments<T extends string>({
   labelHidden?: boolean;
   value: T;
   options: readonly { value: T; label: string; icon?: ReactNode }[];
-  onChange: (value: T) => void;
+  /** [move]: an arrow key moved the choice, not a press. */
+  onChange: (value: T, move: boolean) => void;
   describedBy?: string;
 }) {
   const name = useId();
+  // A browser moves a radio row's choice on an arrow key: the key comes first, then the change.
+  const keyMove = useRef(false);
   const labelId = `${name}-label`;
   return (
     <span className="segment-field">
@@ -204,6 +173,12 @@ export function Segments<T extends string>({
         role="radiogroup"
         aria-labelledby={labelId}
         aria-describedby={describedBy}
+        onKeyDown={(event) => {
+          keyMove.current = MOVE_KEYS.has(event.key);
+        }}
+        onKeyUp={() => {
+          keyMove.current = false;
+        }}
       >
         {options.map((option) => (
           <label
@@ -215,11 +190,63 @@ export function Segments<T extends string>({
               className="choice-input"
               name={name}
               checked={option.value === value}
-              onChange={() => onChange(option.value)}
+              onChange={() => onChange(option.value, keyMove.current)}
             />
             {option.icon}
             {option.label}
           </label>
+        ))}
+      </span>
+    </span>
+  );
+}
+
+const MOVE_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']);
+
+/**
+ * A segmented filter with no "전체" (direction.md 40.6): toggle buttons, one pressed at most, in a
+ * group described "고르지 않으면 모두". Pressing the pressed one lets it go (every value).
+ */
+function Toggles<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T | null;
+  options: readonly { value: T; label: string; icon?: ReactNode }[];
+  onChange: (value: T | null) => void;
+}) {
+  const id = useId();
+  return (
+    <span className="segment-field">
+      <span id={`${id}-label`} className="filter-label">
+        {label}
+      </span>
+      <span id={`${id}-hint`} className="visually-hidden">
+        고르지 않으면 모두
+      </span>
+      {/* biome-ignore lint/a11y/useSemanticElements: the segmented row; a fieldset's legend is no flex item */}
+      <span
+        className="segments toggle-segments"
+        role="group"
+        aria-labelledby={`${id}-label`}
+        aria-describedby={`${id}-hint`}
+        // Under 40rem one row of equal columns (40.6).
+        style={{ '--columns': options.length } as CSSProperties}
+      >
+        {options.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            className={option.value === value ? 'segment is-on' : 'segment'}
+            aria-pressed={option.value === value}
+            onClick={() => onChange(option.value === value ? null : option.value)}
+          >
+            {option.icon}
+            {option.label}
+          </button>
         ))}
       </span>
     </span>
@@ -237,8 +264,7 @@ function BossConditions({
   change: FilterChange;
   member: boolean;
 }) {
-  const later = (part: Partial<ListFilter>) => change.later({ ...filter, ...part });
-  const now = (part: Partial<ListFilter>) => change.now({ ...filter, ...part });
+  const set = (part: Partial<ListFilter>) => change({ ...filter, ...part });
   return (
     <div className="filter-row">
       <BossPicker
@@ -246,47 +272,41 @@ function BossConditions({
         label="보스"
         bosses={data.bosses}
         value={filter.boss}
-        onChange={(boss) => later({ boss })}
+        onChange={(boss) => set({ boss })}
         empty="전체"
         emptyOption
       />
-      <Segments
+      <Toggles
         label="콘텐츠"
-        value={filter.content ?? 'all'}
-        options={[{ value: 'all', label: '전체' }, ...entries(CONTENT_LABELS)]}
-        onChange={(value) => now({ content: value === 'all' ? null : value })}
+        value={filter.content}
+        options={entries(CONTENT_LABELS)}
+        onChange={(content) => set({ content })}
       />
-      <FilterSelect
+      <Dropdown
         label="난이도"
         value={filter.difficulty}
+        empty="전체"
         options={entries(DIFFICULTY_LABELS)}
-        onChange={(difficulty) => later({ difficulty })}
-        parse={asIs}
+        onChange={(difficulty) => set({ difficulty })}
       />
-      <Segments
+      <Toggles
         label="지형"
-        value={filter.terrain ?? 'all'}
-        options={[
-          { value: 'all', label: '전체' },
-          ...entries(TERRAIN_LABELS).map((option) => ({
-            ...option,
-            icon: <TerrainIcon terrain={option.value} size={20} />,
-          })),
-        ]}
-        onChange={(value) => now({ terrain: value === 'all' ? null : value })}
+        value={filter.terrain}
+        options={entries(TERRAIN_LABELS).map((option) => ({
+          ...option,
+          icon: <TerrainIcon terrain={option.value} size={20} />,
+        }))}
+        onChange={(terrain) => set({ terrain })}
       />
-      <Segments
+      <Toggles
         label="타입"
-        value={filter.armorType ?? 'all'}
-        options={[
-          { value: 'all', label: '전체' },
-          ...BOSS_ARMOR_TYPES.map((value) => ({
-            value,
-            label: BOSS_TYPE_LABELS[value],
-            icon: <BossTypeIcon armorType={value} size={20} />,
-          })),
-        ]}
-        onChange={(value) => now({ armorType: value === 'all' ? null : value })}
+        value={filter.armorType}
+        options={BOSS_ARMOR_TYPES.map((value) => ({
+          value,
+          label: BOSS_TYPE_LABELS[value],
+          icon: <BossTypeIcon armorType={value} size={20} />,
+        }))}
+        onChange={(armorType) => set({ armorType })}
       />
       {member && (
         // One cell of the segmented look that turns on and off (aria-pressed, AI proposal). It
@@ -298,7 +318,7 @@ function BossConditions({
               type="button"
               className={filter.liked ? 'segment liked-toggle is-on' : 'segment liked-toggle'}
               aria-pressed={filter.liked}
-              onClick={() => now({ liked: !filter.liked })}
+              onClick={() => set({ liked: !filter.liked })}
             >
               <HeartIcon on={filter.liked} />
               좋아요한 택틱
@@ -338,8 +358,8 @@ const ROWS: Record<
 };
 
 /**
- * One row of students (direction.md 5.9): the picked ones as pills, with a grade box for those to
- * include or borrow and "×" to take one out, then "+ 학생 고르기", which opens the picker. A pill
+ * One row of students (direction.md 5.9): the picked ones as pills, with the star group (40.7) for
+ * those to include or borrow and "×" to take one out, then "+ 학생 고르기", which opens the picker. A pill
  * taken out gives the focus to that button; the picker gives it back when it closes.
  */
 function StudentRow({
@@ -356,6 +376,7 @@ function StudentRow({
   const row = ROWS[kind];
   const labelId = useId();
   const noteId = useId();
+  const gradeHintId = useId();
   const addRef = useRef<HTMLButtonElement>(null);
   const [picking, setPicking] = useState(false);
   const picks =
@@ -387,35 +408,27 @@ function StudentRow({
               <li key={pick.id} className="picked">
                 <StudentChip student={student} tacticRole={student.role} />
                 {kind !== 'exclude' && (
-                  <select
-                    className={pick.grade === null ? 'grade-select' : 'grade-select is-set'}
-                    aria-label={`${student.label} 등급`}
-                    value={pick.grade === null ? '' : String(pick.grade)}
-                    onChange={(event) =>
-                      change.later(
-                        withGrade(
-                          filter,
-                          kind,
-                          pick.id,
-                          event.target.value === '' ? null : Number(event.target.value),
-                        ),
+                  <StarGroup
+                    label={`${student.label} 등급`}
+                    value={starValue(pick.grade)}
+                    shut={false}
+                    invalid={false}
+                    describedBy={gradeHintId}
+                    focusKey={`grade-${kind}-${pick.id}`}
+                    onPick={(value, move) =>
+                      change(
+                        withGrade(filter, kind, pick.id, gradeOf(value)),
+                        move ? `grade-${kind}-${pick.id}` : undefined,
                       )
                     }
-                  >
-                    <option value="">등급 조건 없음</option>
-                    {GRADES.map((grade) => (
-                      <option key={grade} value={grade}>
-                        {gradeLabel(grade)}
-                      </option>
-                    ))}
-                  </select>
+                  />
                 )}
                 <button
                   type="button"
                   className="picked-remove"
                   aria-label={`${student.label} 빼기`}
                   onClick={() => {
-                    change.now(withoutPick(filter, kind, pick.id));
+                    change(withoutPick(filter, kind, pick.id));
                     addRef.current?.focus();
                   }}
                 >
@@ -442,6 +455,9 @@ function StudentRow({
         <p id={noteId} className="filter-note">
           {row.note}
         </p>
+        <span id={gradeHintId} className="visually-hidden">
+          별을 고르지 않으면 등급 조건 없음
+        </span>
       </div>
       {picking && (
         <StudentPicker
@@ -453,7 +469,7 @@ function StudentRow({
             off: pickOff(filter, kind, student.id),
           }))}
           toNamed={(student) => data.names.student(student.id)}
-          onPick={(student) => change.now(togglePick(filter, kind, student.id))}
+          onPick={(student) => change(togglePick(filter, kind, student.id))}
           onClose={() => setPicking(false)}
           done="선택 완료"
           many={kind !== 'assist'}
@@ -478,7 +494,9 @@ function GradeMatchRow({ filter, change }: { filter: ListFilter; change: FilterC
           labelHidden
           value={filter.gradeMatch}
           options={entries(GRADE_MATCH_LABELS)}
-          onChange={(gradeMatch) => change.now({ ...filter, gradeMatch })}
+          onChange={(gradeMatch, move) =>
+            change({ ...filter, gradeMatch }, move ? 'gradeMatch' : undefined)
+          }
           describedBy={noteId}
         />
         <p id={noteId} className="filter-note">
@@ -489,26 +507,23 @@ function GradeMatchRow({ filter, change }: { filter: ListFilter; change: FilterC
   );
 }
 
+/** A grade (1–5 the stars, 6–9 전무 1–4) as the star group's value, and back (direction.md 40.7). */
+const starValue = (grade: number | null) =>
+  grade === null ? '' : grade <= 5 ? String(grade) : `w${grade - 5}`;
+const gradeOf = (value: string) =>
+  value === '' ? null : value.startsWith('w') ? 5 + Number(value.slice(1)) : Number(value);
+
 function PartiesRow({ filter, change }: { filter: ListFilter; change: FilterChange }) {
   const labelId = useId();
   const bound = (which: 'min' | 'max', value: number | null) => (
-    <select
-      className={value === null ? undefined : 'is-set'}
-      aria-label={which === 'min' ? '파티 수 최소' : '파티 수 최대'}
-      value={value === null ? '' : String(value)}
-      onChange={(event) =>
-        change.later(
-          withParties(filter, which, event.target.value === '' ? null : Number(event.target.value)),
-        )
-      }
-    >
-      <option value="">제한 없음</option>
-      {PARTY_COUNTS.map((count) => (
-        <option key={count} value={count}>
-          {count}
-        </option>
-      ))}
-    </select>
+    <Dropdown
+      label={which === 'min' ? '파티 수 최소' : '파티 수 최대'}
+      labelHidden
+      value={value}
+      empty="제한 없음"
+      options={PARTY_COUNTS.map((count) => ({ value: count, label: String(count) }))}
+      onChange={(count) => change(withParties(filter, which, count))}
+    />
   );
   return (
     // biome-ignore lint/a11y/useSemanticElements: a grid row; a fieldset's legend is no grid item
@@ -570,7 +585,7 @@ export function FoldedPanel({
                 type="button"
                 aria-label={`${chip.text} 빼기`}
                 onClick={() => {
-                  change.now(chip.without);
+                  change(chip.without);
                   summaryRef.current?.focus();
                 }}
               >

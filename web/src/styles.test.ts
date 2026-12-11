@@ -410,10 +410,8 @@ describe('the type', () => {
       // The steps header's count and the digit keys' plates (direction.md 29.8).
       '.steps-count: var(--size-2xs)',
       '.steps-status kbd, .pal-key: var(--size-2xs)',
-      // The list's notes under its rows, the grade box in a pill and a phone's picked conditions
-      // (direction.md 5.9).
+      // The list's notes under its rows and a phone's picked conditions (direction.md 5.9).
       '.filter-note: var(--size-2xs)',
-      '.grade-select: var(--size-2xs)',
       '.cond: var(--size-2xs)',
       // The closed season box's small line (direction.md 29.2).
       '.season-picker .boss-picker-box .boss-row-tags: var(--size-2xs)',
@@ -1251,6 +1249,46 @@ describe('the editor card side layout (direction.md 37.2, 37.4)', () => {
       '2 / -1',
       '2px dotted var(--line)',
     ]);
+  });
+});
+
+describe('the list filter: one 56px box height, icons centred by their ink (direction.md 40.1a, 40.8)', () => {
+  const BOXES = [
+    '.filter-boss .boss-picker-box',
+    '.filter .dropdown-box',
+    '.filter .filter-row .segment',
+    '.filter .filter-picks > li > .tool-button',
+  ];
+
+  it('makes every condition box 56px at every width', () => {
+    for (const selector of BOXES) {
+      expect(onlyRule(selector).get('min-height'), selector).toBe('3.5rem');
+      const narrower = RULES.filter(
+        (rule) =>
+          rule.selector === selector &&
+          rule.within.length > 0 &&
+          rule.declarations.has('min-height'),
+      );
+      expect(narrower, selector).toEqual([]);
+    }
+    // The boss box is that tall and no taller: one name line, no block padding.
+    expect(onlyRule('.filter-boss .boss-picker-box').get('height')).toBe('3.5rem');
+  });
+
+  it('pulls the terrain and type icons back by their empty start, in the filter segments only', () => {
+    expect(onlyRule('.filter .segments .game-icon.terrain-icon').get('margin-inline-start')).toBe(
+      '-0.25rem',
+    );
+    expect(onlyRule('.filter .segments .game-icon.type-icon').get('margin-inline-start')).toBe(
+      '-0.125rem',
+    );
+    // The 보스 정보 picks (32px) and the 16px meta icons keep their own margins.
+    const loose = RULES.filter(
+      (rule) =>
+        /(^|,\s*)\.game-icon\.(terrain|type)-icon(\.is-large)?(\s*,|$)/.test(rule.selector) &&
+        rule.declarations.has('margin-inline-start'),
+    );
+    expect(loose).toEqual([]);
   });
 });
 

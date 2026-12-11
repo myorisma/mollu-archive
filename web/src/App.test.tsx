@@ -387,34 +387,6 @@ describe('App by address', () => {
     expect(screen.queryByText('로그인하면 볼 수 있는 페이지예요')).toBeNull();
   });
 
-  it('drops a waiting change of the list panel when the address changes from outside', async () => {
-    stubFetch({
-      '/api/v1/tactics?difficulty=insane': () => Response.json(listPage([])),
-      '/api/v1/tactics?boss=binah': () => Response.json(listPage([])),
-    });
-    const router = createMemoryRouter(routes, { initialEntries: ['/tactics'] });
-    render(<App router={router} />);
-    const difficulty = await screen.findByRole('combobox', { name: '난이도' });
-    vi.useFakeTimers();
-    try {
-      // A select box waits its 0.5s (direction.md 39.1).
-      fireEvent.change(difficulty, { target: { value: 'insane' } });
-      // Before the 0.5s are up the viewer follows a boss link: the list stays, its address changes.
-      await act(() => router.navigate('/tactics?boss=binah'));
-      await act(() => vi.advanceTimersByTimeAsync(1000));
-      expect(router.state.location.search).toBe('?boss=binah');
-      // The same conditions again (the sidebar's "택틱 목록" on the list) drop it too.
-      fireEvent.change(screen.getByRole('combobox', { name: '난이도' }), {
-        target: { value: 'insane' },
-      });
-      await act(() => router.navigate('/tactics?boss=binah'));
-      await act(() => vi.advanceTimersByTimeAsync(1000));
-      expect(router.state.location.search).toBe('?boss=binah');
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
   it('shows the read screen at /tactics/{id}, and the missing tactic for an id the server does not know', async () => {
     openAt('/tactics/e2eReadExample00000001');
     stubFetch({

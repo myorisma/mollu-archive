@@ -98,7 +98,8 @@ export type StarPickerProps = {
   describedBy?: string;
   /** The data-focus key ("고칠 곳" and a refused save's pointer). */
   focusKey: string;
-  onPick: (value: string) => void;
+  /** [move]: an arrow, Home or End moved the choice (a list filter replaces its address then). */
+  onPick: (value: string, move?: boolean) => void;
 };
 
 /**
@@ -116,7 +117,8 @@ type GroupProps = StarPickerProps & {
   onDone?: () => void;
 };
 
-function StarGroup({
+/** The radio group itself, also a filter chip's grade (direction.md 40.7). */
+export function StarGroup({
   label,
   value,
   shut,
@@ -138,7 +140,7 @@ function StarGroup({
   const preview = hover === null || shut ? null : levels(CHOICES[hover].value);
 
   function moveTo(at: number) {
-    onPick(CHOICES[at].value);
+    onPick(CHOICES[at].value, true);
     radios.current[at]?.focus();
   }
 

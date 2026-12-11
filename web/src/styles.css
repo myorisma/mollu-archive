@@ -6917,8 +6917,10 @@ details[open] > .fold-summary::after {
   box-shadow: inset 0 -3px 0 var(--ink);
 }
 
-/* The list's "좋아요한 택틱": one cell of the segmented look, a button that turns on and off. */
-.liked-toggle {
+/* The list's "좋아요한 택틱" and the toggle groups (40.6): cells of the segmented look, buttons
+   that turn on and off. */
+.liked-toggle,
+.toggle-segments > .segment {
   border: none;
   font: inherit;
   font-size: var(--size-xs);
@@ -6926,7 +6928,8 @@ details[open] > .fold-summary::after {
   letter-spacing: var(--tracking-text);
 }
 
-.liked-toggle:focus-visible {
+.liked-toggle:focus-visible,
+.toggle-segments > .segment:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
@@ -8347,31 +8350,158 @@ li[data-dnd-dragging] > .drag-handle {
   font-weight: 700;
 }
 
-.mini-field select,
-.range select {
+/*
+ * The site dropdown (direction.md 40.2): a closed box at least 8rem wide with a 12px line chevron
+ * at its end, and the list right under it, rows 44px. A box with a value has the picked chip's
+ * grammar, 2px --ink on --mist (5.5).
+ */
+.dropdown-anchor {
+  position: relative;
+}
+
+.dropdown-box {
+  position: relative;
+  display: flex;
+  align-items: center;
   box-sizing: border-box;
   min-width: 8rem;
   max-width: 100%;
   min-height: 2.75rem;
-  padding: 0 var(--space-2);
+  padding: 0 calc(var(--space-3) + 12px + var(--space-2)) 0 var(--space-3);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-s);
-  background-color: var(--paper);
-  color: var(--text);
+  background: var(--paper);
+  color: var(--ink);
   font-size: var(--size-xs);
   font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
 }
 
-.range select {
-  min-width: 6rem;
-}
-
-/* A box with a value: the picked chip's grammar, 2px --ink on --mist (5.5, 5.9). */
-.mini-field select.is-set,
-.range select.is-set,
-.grade-select.is-set {
+.dropdown-box.is-set {
   border: 2px solid var(--ink);
-  background-color: var(--mist);
+  background: var(--mist);
+}
+
+.dropdown-box::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: var(--space-3);
+  top: calc(50% - 6px);
+  width: 12px;
+  height: 12px;
+  background-color: currentColor;
+  mask: url("./assets/fold-chevron.svg") center / contain no-repeat;
+}
+
+.dropdown-box[aria-expanded="true"]::after {
+  rotate: 180deg;
+}
+
+.dropdown-list {
+  position: absolute;
+  z-index: 20;
+  inset-inline-start: 0;
+  top: calc(100% + var(--space-1));
+  display: grid;
+  gap: 2px;
+  box-sizing: border-box;
+  min-width: 100%;
+  max-width: min(20rem, 100vw - 2rem);
+  max-height: 27rem;
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
+  background: var(--paper);
+  box-shadow: var(--shadow-float);
+}
+
+.dropdown-list.is-end {
+  inset-inline: auto 0;
+}
+
+.dropdown-list[hidden] {
+  display: none;
+}
+
+.dropdown-option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 calc(var(--space-3) + 14px + var(--space-2)) 0 var(--space-3);
+  border-radius: 6px;
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.dropdown-option[aria-selected="true"] {
+  background: var(--mist);
+  box-shadow: inset 0 0 0 2px var(--focus);
+}
+
+/* The picked row's 14px check, drawn. */
+.dropdown-option[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: var(--space-3);
+  top: calc(50% - 6px);
+  width: 5px;
+  height: 9px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+}
+
+.dropdown-option.is-active {
+  outline: 2px dotted var(--focus);
+  outline-offset: -5px;
+}
+
+@media (forced-colors: active) {
+  .dropdown-option[aria-selected="true"],
+  .dropdown-option.is-active {
+    outline: 2px solid Highlight;
+  }
+
+  .dropdown-option.is-active {
+    outline-style: dotted;
+  }
+}
+
+/* One height for every condition box on the filter: 56px at every width (direction.md 40.1a). */
+.filter .dropdown-box {
+  min-height: 3.5rem;
+}
+
+.filter .filter-row .segment {
+  min-height: 3.5rem;
+}
+
+.filter .filter-picks > li > .tool-button {
+  min-height: 3.5rem;
+}
+
+/* Under 40rem a toggle group is one row of equal columns, so no value sits alone (40.6). */
+@media (width < 40rem) {
+  .toggle-segments {
+    display: grid;
+    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  }
+}
+
+/* The ink of the terrain and type pictures starts inside their box: pulled back by that much, so
+   the ink, not the box, is centred in the cell (direction.md 40.8). The filter's segments only. */
+.filter .segments .game-icon.terrain-icon {
+  margin-inline-start: -0.25rem;
+}
+
+.filter .segments .game-icon.type-icon {
+  margin-inline-start: -0.125rem;
 }
 
 /* A row of students: the 6.5rem name, then the chips and the note. */
@@ -8428,19 +8558,6 @@ li[data-dnd-dragging] > .drag-handle {
   min-width: 0;
   border: 0;
   background: none;
-}
-
-.grade-select {
-  min-width: 0;
-  min-height: 2rem;
-  margin-inline: 2px;
-  padding: 0 var(--space-1);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-s);
-  background-color: var(--paper);
-  color: var(--ink);
-  font-size: var(--size-2xs);
-  font-weight: 700;
 }
 
 .picked-remove,
@@ -8514,7 +8631,7 @@ li[data-dnd-dragging] > .drag-handle {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.filter-fold .mini-field select {
+.filter-fold .dropdown-box {
   width: 100%;
   min-width: 0;
 }
@@ -8767,6 +8884,28 @@ li[data-dnd-dragging] > .drag-handle {
 /* A filter with a boss: the picked chip's 2px --ink edge (5.9). */
 .filter-boss .boss-picker-box.is-set {
   border: 2px solid var(--ink);
+}
+
+/* In a filter the box is 56px like the other condition boxes (40.1a): the develop look, the name on
+   one line, the contents line only in the open list, the label on the other labels' line. */
+.filter-boss .boss-picker-box {
+  height: 3.5rem;
+  min-height: 3.5rem;
+  padding-block: 0;
+}
+
+.filter-boss .boss-picker-box .boss-row-name {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.filter-boss .boss-picker-box .boss-row-tags {
+  display: none;
+}
+
+.filter-boss .boss-picker-label {
+  line-height: 1.7;
 }
 
 .boss-picker-box:focus-visible {
@@ -11688,5 +11827,26 @@ li[data-dnd-dragging] > .drag-handle {
 
   .frame-side[data-collapsed] .frame-foot .frame-flyout {
     align-items: stretch;
+  }
+}
+
+/* A chip with stars that does not fit its row puts the stars on a second line inside it, the nine
+   in one line (5 gold, 10px, 4 blue), "×" staying at the first line's end (direction.md 40.7). */
+.filter-picks {
+  container-type: inline-size;
+}
+
+@container (width < 22rem) {
+  .picked:has(.star-pick) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .picked .star-pick {
+    display: flex;
+    grid-row: 2;
+    grid-column: 1 / -1;
+    gap: 10px;
+    justify-self: start;
   }
 }
