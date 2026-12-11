@@ -257,7 +257,7 @@ test('an empty party shows faded examples, gone with the first card (T10)', asyn
   // Out of the tab order: Tab from 만 goes straight to the slot's "+ 카드".
   await scroller(page).getByRole('textbox', { name: '만' }).focus();
   await page.keyboard.press('Tab');
-  await expect(scroller(page).getByRole('button', { name: '+ 카드', exact: true })).toBeFocused();
+  await expect(scroller(page).getByRole('button', { name: '카드 추가', exact: true })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(example).toHaveCount(0);
   await expect(box(page).locator('.edit-steps > li')).toHaveCount(1);

@@ -2350,7 +2350,7 @@ describe('EditorPage: the growth table', () => {
     const body = puts(sent).at(-1)?.body as { tactic: { document: TacticDocument } };
     expect(body.tactic.document.parties[0].steps).toEqual([]);
 
-    fireEvent.click(within(steps).getByRole('button', { name: '+ 카드' }));
+    fireEvent.click(within(steps).getByRole('button', { name: '카드 추가' }));
     expect(examples()).toBeNull();
     expect(within(steps).queryByText(/예시입니다/)).toBeNull();
   });
