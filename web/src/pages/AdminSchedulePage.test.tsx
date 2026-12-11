@@ -353,7 +353,7 @@ describe('AdminSchedulePage', () => {
     fireEvent.click(button('종합전술시험 기준일 저장'));
     await screen.findByText('저장했습니다.');
     const put = server.sent.find((request) => request.method === 'PUT');
-    expect((put?.body as { timeAttack: string }).timeAttack).toBe('2026-01-05');
+    expect(put?.body).toMatchObject({ timeAttack: '2026-01-05' });
   });
 
   it('says why a base date was refused', async () => {
