@@ -228,3 +228,26 @@ test('grows the stacked memo while focused, up to 4 lines, and shows its first l
   await expect.poll(height).toBeCloseTo(36, 0);
   expect(await field.evaluate((node) => node.scrollTop)).toBe(0);
 });
+
+test('keeps the first line in view when a long memo is clicked there, the caret left at its end (review on 156)', async ({
+  page,
+  context,
+}) => {
+  await openChosen(page, context, 1280);
+  const field = page.locator('#card-s2 .memo-edit textarea');
+  await field.scrollIntoViewIfNeeded();
+  await field.click();
+  await field.fill('하나\n둘\n셋\n넷\n다섯\n여섯');
+  await field.evaluate((node) => (node as HTMLTextAreaElement).blur());
+  await expect.poll(() => field.evaluate((node) => node.scrollTop)).toBe(0);
+
+  // A click on line 1 focuses the field with the old caret at the end: no jump to the end.
+  await field.click({ position: { x: 12, y: 10 } });
+  await field.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
+  expect(await field.evaluate((node) => node.scrollTop)).toBe(0);
+  expect(
+    await field.evaluate((node) => (node as HTMLTextAreaElement).selectionEnd),
+  ).toBeLessThanOrEqual(2);
+});
