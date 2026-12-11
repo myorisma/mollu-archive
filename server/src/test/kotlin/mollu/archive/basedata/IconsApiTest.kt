@@ -47,6 +47,7 @@ class IconsApiTest : BaseDataDbTest() {
             jsonPath("$.card.ground") { value("/images/ui/sprite/card-ground-0123456789ab.png") }
             jsonPath("$.common.undo") { value("/images/ui/sprite/undo-0123456789ab.png") }
             jsonPath("$.common.heart") { value("/images/ui/sprite/heart-0123456789ab.png") }
+            jsonPath("$.block.manualControl") { value("/images/ui/sprite/manual-control-0123456789ab.png") }
             jsonPath("$.button.subPattern") { value("/images/ui/sprite/btn-sub-pattern-0123456789ab.png") }
             jsonPath("$.button.okPattern") { value("/images/ui/sprite/btn-ok-pattern-0123456789ab.png") }
             jsonPath("$.button.finalPattern") { value("/images/ui/sprite/btn-fin-pattern-0123456789ab.png") }
@@ -78,6 +79,21 @@ class IconsApiTest : BaseDataDbTest() {
             "update ui_icons set taken_down = false, storage_key = null where kind = 'sprite' and code = 'heart'",
         )
         mockMvc.get("/api/v1/icons").andExpect { jsonPath("$.common.heart") { value(null as Any?) } }
+    }
+
+    @Test
+    fun `the manual-control hand is a sprite of its own, null until filled and when taken down`() {
+        dsl.execute("update ui_icons set taken_down = true where kind = 'sprite' and code = 'manual-control'")
+
+        mockMvc.get("/api/v1/icons").andExpect {
+            status { isOk() }
+            jsonPath("$.block.manualControl") { value(null as Any?) }
+            jsonPath("$.common.heart") { value("/images/ui/sprite/heart-0123456789ab.png") }
+        }
+        dsl.execute(
+            "update ui_icons set taken_down = false, storage_key = null where kind = 'sprite' and code = 'manual-control'",
+        )
+        mockMvc.get("/api/v1/icons").andExpect { jsonPath("$.block.manualControl") { value(null as Any?) } }
     }
 
     @Test
@@ -165,6 +181,7 @@ class IconsApiTest : BaseDataDbTest() {
             jsonPath("$.spec.star") { value(null as Any?) }
             jsonPath("$.tacticRole.healer") { value(null as Any?) }
             jsonPath("$.common.heart") { value(null as Any?) }
+            jsonPath("$.block.manualControl") { value(null as Any?) }
             jsonPath("$.terrain.outdoor") { value("/images/ui/terrain/outdoor-0123456789ab.png") }
         }
     }

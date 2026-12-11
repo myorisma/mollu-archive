@@ -842,6 +842,20 @@ input {
   vertical-align: -2px;
 }
 
+/* The game's hand in the drawn hand's place (32.9): its own colors, so a background, not a mask;
+   a 14px square, the drawn hand's height. */
+.hand-cursor {
+  display: inline-block;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-inline-end: 0.25em;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: contain;
+  vertical-align: -2px;
+}
+
 /* "조력" at the chip's end (direction.md 5.5). */
 .student-chip-badge {
   color: var(--ink-muted);

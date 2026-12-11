@@ -467,6 +467,9 @@ export interface components {
             variant?: string | null;
         };
         Block: components["schemas"]["BasicBlock"] | components["schemas"]["CopyBlock"] | components["schemas"]["CustomBlock"] | components["schemas"]["ExBlock"] | components["schemas"]["GimmickBlock"];
+        BlockIcons: {
+            manualControl?: string | null;
+        };
         BossListResponse: {
             bosses: components["schemas"]["BossResponse"][];
         };
@@ -783,6 +786,7 @@ export interface components {
             migrationVersion?: string | null;
         };
         IconsResponse: {
+            block: components["schemas"]["BlockIcons"];
             button: components["schemas"]["ButtonIcons"];
             card: components["schemas"]["CardIcons"];
             common: components["schemas"]["CommonIcons"];
