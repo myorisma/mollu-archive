@@ -468,6 +468,52 @@ test('the party name commits on Enter and goes back on Esc', async ({ page, cont
   await expect(page.locator('.party-panel:not([hidden]) .party-name-text')).toHaveText('보스 앞');
 });
 
+// A name never wraps (the no-wrap rule): the longest name, its pencil and "{n}파티 삭제" stay on
+// one line, the name cut with an ellipsis and whole in its title.
+test('the longest party name stays on one line with its pencil and the delete', async ({
+  page,
+  context,
+}, testInfo) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page, BUSY_TACTIC);
+  await openEditor(page, publicId);
+  const longest = '가나다라마바사아자차카타파하'.repeat(3).slice(0, 30);
+  await page.getByRole('button', { name: '파티 이름 바꾸기' }).first().click();
+  await page.getByRole('textbox', { name: '파티 이름' }).fill(longest);
+  await page.getByRole('textbox', { name: '파티 이름' }).press('Enter');
+  const row = page.locator('.party-panel:not([hidden]) .party-name-row');
+  const name = row.locator('.party-name-text');
+  const boxOf = async (locator: Locator) => {
+    const found = await locator.boundingBox();
+    expect(found).not.toBeNull();
+    return found as NonNullable<typeof found>;
+  };
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    const text = await boxOf(name);
+    const lineHeight = await name.evaluate((element) =>
+      Number.parseFloat(getComputedStyle(element).lineHeight),
+    );
+    const cut = await name.evaluate((element) => element.scrollWidth > element.clientWidth);
+    testInfo.annotations.push({
+      type: 'measure',
+      description: `${width}: name box ${Math.round(text.width)}px, cut ${cut}, height ${text.height}`,
+    });
+    // One line: the name is one line high, and the pencil and the delete share its row.
+    expect(text.height, `${width}: one line`).toBeLessThan(lineHeight * 1.5);
+    for (const control of [
+      row.getByRole('button', { name: '파티 이름 바꾸기' }),
+      row.locator('.party-remove'),
+    ]) {
+      const at = await boxOf(control);
+      expect(at.y, `${width}: same row`).toBeLessThan(text.y + text.height);
+      expect(at.y + at.height, `${width}: same row`).toBeGreaterThan(text.y);
+    }
+  }
+  // The whole name, where it is cut.
+  await expect(name).toHaveAttribute('title', longest);
+});
+
 // The yes-or-no windows name their opener too, so a mouse close in WebKit gives it the focus back.
 test('파티 삭제 opened and closed by the mouse gives the focus back to its button', async ({
   page,
