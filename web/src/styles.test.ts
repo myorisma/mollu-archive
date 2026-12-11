@@ -855,13 +855,16 @@ describe('text centring without nudges (direction.md 3.5)', () => {
   });
 
   it('keeps whole-pixel lines where a fraction put the text off its middle', () => {
-    expect(onlyRule('.pc-notice', ['@media (width < 48rem)']).get('line-height')).toBe('24px');
-    expect(onlyRule('.read-band .ig-boss-name').get('line-height')).toBe('26px');
+    // In em, rounded: they still grow with a larger default font size (PR 130 review).
+    expect(onlyRule('.pc-notice', ['@media (width < 48rem)']).get('line-height')).toBe(
+      'round(1.7em, 1px)',
+    );
+    expect(onlyRule('.read-band .ig-boss-name').get('line-height')).toBe('round(up, 1.15em, 1px)');
     expect(
       onlyRule('.read-band .ig-boss-name', ['@media (width < 40rem)']).get('line-height'),
     ).toBe('1.15');
     expect(onlyRule('.mine-link .ig-meta', ['@media (width < 40rem)']).get('line-height')).toBe(
-      '19px',
+      'round(down, 1.5em, 1px)',
     );
   });
 

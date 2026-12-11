@@ -278,6 +278,17 @@ describe('step 2 against a stray press (2026-12-08)', () => {
     expect(server.requests()).not.toContain('DELETE /api/v1/signup');
   });
 
+  it('keeps 약관 동의 and its waiting login on a press on the backdrop, even with nothing ticked', async () => {
+    const { server } = await open('/terms?login=consent', { status: pending('reconsent') });
+    const dialog = placed('약관 동의');
+
+    pressBackdrop(dialog);
+    await act(() => settle());
+
+    expect(popup('약관 동의')).toBe(dialog);
+    expect(server.requests()).not.toContain('DELETE /api/v1/signup');
+  });
+
   it('closes on nothing while the sign-up is on the way, Esc and × included', async () => {
     let answer: (response: Response) => void = () => {};
     const { server } = await open('/terms?login=signup', {

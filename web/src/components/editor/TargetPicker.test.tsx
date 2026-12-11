@@ -1,0 +1,43 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { createRef } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { TargetPicker } from './TargetPicker';
+
+// The picker reads its candidates from the editor; the backdrop rule does not depend on them.
+vi.mock('./EditorContext', () => ({
+  useEditor: () => ({ content: { document: { parties: [] } }, names: {}, bossGimmicks: [] }),
+}));
+vi.mock('../../tactic/editor/targets', () => ({ targetCandidates: () => [] }));
+
+afterEach(cleanup);
+
+/** The picker, its box given a place on the screen, which jsdom has not. */
+function openPicker() {
+  const onClose = vi.fn();
+  render(<TargetPicker party={0} onPick={() => {}} onClose={onClose} returnFocus={createRef()} />);
+  const dialog = document.querySelector('dialog') as HTMLDialogElement;
+  dialog.getBoundingClientRect = () => new DOMRect(100, 100, 400, 300);
+  const pressBackdrop = () => {
+    fireEvent.pointerDown(dialog, { clientX: 10, clientY: 10 });
+    fireEvent.click(dialog, { clientX: 10, clientY: 10 });
+  };
+  return { onClose, pressBackdrop };
+}
+
+// User decision 2026-12-08: a written-in target is typed words, so it ignores the backdrop.
+describe('TargetPicker on the backdrop', () => {
+  it('closes with 직접 입력 empty', () => {
+    const { onClose, pressBackdrop } = openPicker();
+    pressBackdrop();
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('stays with a written-in target, keeping the words', () => {
+    const { onClose, pressBackdrop } = openPicker();
+    const input = screen.getByRole('textbox', { name: '직접 입력' }) as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '직접 쓴 대상' } });
+    pressBackdrop();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(input.value).toBe('직접 쓴 대상');
+  });
+});

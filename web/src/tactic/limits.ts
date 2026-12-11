@@ -61,6 +61,10 @@ export const TACTIC_LIMITS = {
   /** Each of the three potential levels (max HP, attack, healing). */
   POTENTIAL_MIN: 0,
   POTENTIAL_MAX: 25,
+
+  // Numbers of the document.
+  /** A card's cost timing, at most; 0 or more, three digits after the point at most. */
+  MAX_COST: 11,
 } as const;
 
 /** A text's length as the server counts it: in code points. */

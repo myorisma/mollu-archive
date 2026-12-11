@@ -75,8 +75,11 @@ describe('TacticView', () => {
     expect(card('남은 시간 3분 30초, 03:30.000')).toBeTruthy();
     expect(card('시점 없음')).toBeTruthy();
     for (const button of container.querySelectorAll('.card-toggle')) {
-      const shown = button.querySelector('.timing-value')?.textContent ?? '';
+      const value = button.querySelector('.timing-value');
+      const shown = value?.textContent ?? '';
       expect(button.textContent).toContain(shown);
+      // The whole timing as the tooltip, for the open card that cuts it (PR 127 review).
+      if (value) expect(value.getAttribute('title')).toBe(shown);
     }
     // A card with no timing gets the empty band, still a button.
     expect(card('시점 없음').querySelector('.timing-band.is-empty')).not.toBeNull();

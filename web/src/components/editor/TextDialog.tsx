@@ -1,4 +1,4 @@
-import { type FormEvent, useId, useState } from 'react';
+import { type FormEvent, type RefObject, useId, useState } from 'react';
 import { textLength } from '../../tactic/limits';
 import { Dialog } from '../Dialog';
 
@@ -15,6 +15,7 @@ export function TextDialog({
   allowEmpty,
   onSave,
   onClose,
+  returnFocus,
 }: {
   title: string;
   label: string;
@@ -24,6 +25,8 @@ export function TextDialog({
   allowEmpty: boolean;
   onSave: (text: string) => void;
   onClose: () => void;
+  /** The button that opened it (Dialog's [returnFocus]). */
+  returnFocus?: RefObject<HTMLElement | null>;
 }) {
   const [text, setText] = useState(initial);
   const inputId = useId();
@@ -39,7 +42,13 @@ export function TextDialog({
 
   return (
     // Typed words are kept from a stray press outside: only Esc and 취소 drop them (2026-12-08).
-    <Dialog title={title} onClose={onClose} initialFocus="input" backdropClose={text === initial}>
+    <Dialog
+      title={title}
+      onClose={onClose}
+      initialFocus="input"
+      returnFocus={returnFocus}
+      backdropClose={text === initial}
+    >
       <form onSubmit={onSubmit} className="dialog-form">
         <div className="field">
           <label htmlFor={inputId}>{label}</label>

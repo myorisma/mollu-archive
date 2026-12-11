@@ -1,6 +1,8 @@
 import { useId, useState } from 'react';
 import type { Timing } from '../../api';
 import { readCost, readTimeRemaining } from '../../tactic/editor/cover';
+import { COST_RANGE_TEXT } from '../../tactic/editor/fieldErrors';
+import { FieldErrors } from './EditorContext';
 
 /** The four kinds one picks; picking none is "없음" (plan 4.12 detail 3, provisional). */
 type Kind = 'cost' | 'timeRemaining' | 'auto' | 'immediate';
@@ -23,13 +25,19 @@ function textOf(timing: Timing): string {
  * to change once it has been tried: the kind first, then for the cost and the time a value
  * field. The content takes a cost or a time once its value reads; until then the kind is picked
  * here only and the field says what to write. The picked kind pressed again goes back to none
- * (T7). The parent keys it by the card, so another card starts from its own timing.
+ * (T7). The parent keys it by the card, so another card starts from its own timing. [errors] are
+ * the sentences the rules or the last save say about the timing (a cost over the cap): the cost
+ * field says them in place of its hint, another kind under it. [focusKey] is the value field's.
  */
 export function TimingInput({
   timing,
+  errors,
+  focusKey,
   onChange,
 }: {
   timing: Timing;
+  errors: readonly string[];
+  focusKey: string;
   onChange: (timing: Timing) => void;
 }) {
   const name = useId();
@@ -89,13 +97,22 @@ export function TimingInput({
   let hint: string;
   if (kind === null) hint = "고르지 않으면 '없음'(빈 밴드)입니다.";
   else if (kind === 'cost')
-    hint = wrong ? '6.5처럼 숫자로 입력해 주세요.' : '코스트를 숫자로 입력합니다. 예: 6.5';
+    hint = !wrong
+      ? '코스트를 숫자로 입력합니다. 예: 6.5'
+      : // A number all the same (-1, 6.1234): the range says what is wrong with it.
+        Number.isFinite(Number(text.trim()))
+        ? COST_RANGE_TEXT
+        : '6.5처럼 숫자로 입력해 주세요.';
   else if (kind === 'timeRemaining')
     hint = wrong
       ? '03:30.000처럼 분:초.밀리초로 입력해 주세요.'
       : '남은 시간을 분:초.밀리초로 입력합니다. 예: 03:30.000';
   else if (kind === 'auto') hint = '자동 전투에 맡기는 때입니다.';
   else hint = '앞 카드 바로 뒤입니다.';
+  // The errors are the cost's: said at the cost field, or under another kind's.
+  const atField = kind === 'cost' ? errors : [];
+  const invalid = wrong || atField.length > 0;
+  if (!wrong && atField.length > 0) hint = atField.join(' ');
 
   return (
     <fieldset className="timing-editor" aria-describedby={hintId}>
@@ -132,10 +149,11 @@ export function TimingInput({
           <input
             id={valueId}
             className="timing-value-input"
+            data-focus={focusKey}
             inputMode={kind === 'cost' ? 'decimal' : 'text'}
             value={text}
             placeholder={kind === 'cost' ? '6.5' : '03:30.000'}
-            aria-invalid={wrong || undefined}
+            aria-invalid={invalid || undefined}
             aria-describedby={hintId}
             onChange={(event) =>
               setLocal({ kind, text: event.target.value, of: store(kind, event.target.value) })
@@ -143,13 +161,14 @@ export function TimingInput({
           />
         </span>
       )}
-      <p id={hintId} className={wrong ? 'hint error timing-hint' : 'hint timing-hint'}>
+      <p id={hintId} className={invalid ? 'hint error timing-hint' : 'hint timing-hint'}>
         {hint}
         {pending && !wrong ? ' 값을 입력하면 밴드에 들어갑니다.' : ''}
         {kept && ` 비워 두면 밴드의 값(${textOf(timing)})은 그대로입니다.`}
         {/* How to clear, while there is something to clear (T7). */}
         {kind !== null && ' 고른 것을 다시 누르면 없음이 됩니다.'}
       </p>
+      {kind !== 'cost' && <FieldErrors texts={errors} />}
     </fieldset>
   );
 }

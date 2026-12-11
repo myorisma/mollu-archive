@@ -442,6 +442,28 @@ test('a press beside 보스 조건 바꾸기 closes it unless the draft was chan
   await expect(opener).toBeFocused();
 });
 
+// The yes-or-no windows name their opener too, so a mouse close in WebKit gives it the focus back.
+test('파티 삭제 opened and closed by the mouse gives the focus back to its button', async ({
+  page,
+  context,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page, BUSY_TACTIC);
+  await openEditor(page, publicId);
+  const opener = page.getByRole('button', { name: '파티 삭제' }).first();
+  const dialog = page.getByRole('dialog', { name: '파티 삭제' });
+
+  await opener.click();
+  await page.mouse.click(5, 5);
+  await expect(dialog).toBeHidden();
+  await expect(opener).toBeFocused();
+
+  await opener.click();
+  await dialog.getByRole('button', { name: '취소' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(opener).toBeFocused();
+});
+
 // Here rather than in site-frame.spec, so WebKit runs it: after its native drag of a link out onto
 // the scrim, the next press brings no pointerdown, and must still close the drawer.
 test('the drawer closes on the scrim after a link was dragged out onto it', async ({ page }) => {
