@@ -36,7 +36,7 @@ import { type CardDrag, cardItem, TacticCard, TimingButton } from '../tactic/Tac
 import { BLOCK_TOOLS_HINT, blockWords, FullMoveNotes, useBlockTools } from './BlockTools';
 import { CopyWarning } from './CopyWarning';
 import { errorsAt, FieldErrors, focusPressed, useEditor } from './EditorContext';
-import { StartHpDivider } from './FixedDivider';
+import { ClosingDivider, StartHpDivider } from './FixedDivider';
 import {
   BlockDragCopy,
   DraggableBlock,
@@ -481,6 +481,7 @@ export function StepsEditor({
           </span>
           <span className="steps-add-note">블록을 여기로 끌어 놓아도 새 카드가 됩니다</span>
         </div>
+        <ClosingDivider score={content.score} clearTime={content.clearTime} />
       </div>
     </section>
   );

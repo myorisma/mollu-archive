@@ -2,6 +2,8 @@ import { useId, useState } from 'react';
 import type { Party, StartHp } from '../../api';
 import { readStartHp } from '../../tactic/editor/cover';
 import { setStartHp } from '../../tactic/editor/edit';
+import { shownScore } from '../../tactic/score';
+import { ClosingLine } from '../tactic/TacticView';
 import { errorsAt, FieldErrors, useEditor } from './EditorContext';
 
 /**
@@ -24,19 +26,7 @@ function FixedDivider({
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset's legend cannot be a grid item in the divider's middle
     <div className="fixed-divider" role="group" aria-labelledby={titleId}>
-      <span className="fixed-divider-lock" title="고정: 옮기거나 지울 수 없음" aria-hidden="true">
-        <svg
-          width="14"
-          height="14"
-          viewBox="0 0 16 16"
-          fill="none"
-          stroke="currentColor"
-          aria-hidden="true"
-        >
-          <rect x="3" y="7" width="10" height="7" rx="1.5" strokeWidth="1.6" />
-          <path d="M5.5 7V5a2.5 2.5 0 015 0v2" strokeWidth="1.6" />
-        </svg>
-      </span>
+      <LockMark />
       <span className="fixed-divider-body">
         <span id={titleId} className="fixed-divider-title">
           {title}
@@ -44,6 +34,45 @@ function FixedDivider({
         {children}
       </span>
       {below}
+    </div>
+  );
+}
+
+/** The lock of a fixed line, in the drag handles' column (Q20, 38.5). */
+function LockMark() {
+  return (
+    <span className="fixed-divider-lock" title="고정: 옮기거나 지울 수 없음" aria-hidden="true">
+      <svg
+        width="14"
+        height="14"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        aria-hidden="true"
+      >
+        <rect x="3" y="7" width="10" height="7" rx="1.5" strokeWidth="1.6" />
+        <path d="M5.5 7V5a2.5 2.5 0 015 0v2" strokeWidth="1.6" />
+      </svg>
+    </span>
+  );
+}
+
+/**
+ * The closing line under a party's steps (38.5): the tactic's score and clear time, changed only
+ * in 택틱 정보, with the lock of the fixed lines. None when neither value is set.
+ */
+export function ClosingDivider({
+  score,
+  clearTime,
+}: {
+  score?: string | null;
+  clearTime?: string | null;
+}) {
+  if (shownScore(score) === null && (clearTime?.trim() ?? '') === '') return null;
+  return (
+    <div className="steps-closing">
+      <LockMark />
+      <ClosingLine score={score} clearTime={clearTime} />
     </div>
   );
 }

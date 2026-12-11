@@ -2333,6 +2333,32 @@ describe('EditorPage: the growth table', () => {
     expect(required()).toEqual([null, null]);
   });
 
+  it('closes the steps with the score and the clear time, locked, after the slot (38.5)', async () => {
+    serveExample();
+    await openEditor();
+    const steps = screen.getByRole('region', { name: /택틱 수정/ });
+    const line = () => steps.querySelector('.steps-closing');
+    // Neither value: no line.
+    expect(line()).toBeNull();
+    fireEvent.change(screen.getByRole('textbox', { name: '점수' }), {
+      target: { value: '39528000' },
+    });
+    expect(line()?.textContent).toBe('점수 39,528,000');
+    fireEvent.change(screen.getByRole('textbox', { name: '클리어 타임' }), {
+      target: { value: '03:12.345' },
+    });
+    const closing = line() as HTMLElement;
+    expect(
+      [...closing.querySelectorAll('.closing-piece')].map((piece) => piece.textContent),
+    ).toEqual(['점수 39,528,000', '클리어 타임 03:12.345']);
+    // Last in the box, after the slot; a lock, nothing to press.
+    const slot = steps.querySelector('.steps-add-slot') as HTMLElement;
+    expect(slot.compareDocumentPosition(closing) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(closing.querySelector('.fixed-divider-lock')).toBeTruthy();
+    expect(within(closing).queryByRole('button')).toBeNull();
+    expect(within(closing).queryByRole('textbox')).toBeNull();
+  });
+
   it('puts 시작 체력 as the locked first divider of the steps, as "줄 / 만" (H3, Q20)', async () => {
     serveExample();
     await openEditor();
