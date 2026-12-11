@@ -7833,6 +7833,67 @@ li[data-dnd-dragging] > .drag-handle {
   margin-top: var(--space-5);
 }
 
+/*
+ * The loader (direction.md 39.2): a 3px bar under the results head, centred in the 12px gap before
+ * the cards and taking no space, shown only past 150ms of pending; the results dim at once.
+ */
+.list-progress {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  height: 3px;
+  margin: 4.5px 0 -7.5px;
+  border-radius: 2px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.list-page[data-pending] .list-progress {
+  animation: list-progress-in 0s linear 150ms forwards;
+}
+
+@keyframes list-progress-in {
+  to {
+    opacity: 1;
+  }
+}
+
+.list-progress::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 100%;
+  border-radius: inherit;
+  background: var(--focus);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .list-progress {
+    background: color-mix(in srgb, var(--focus) 22%, transparent);
+  }
+
+  .list-progress::before {
+    width: 35%;
+    animation: list-progress-slide 1.2s ease-in-out infinite;
+  }
+}
+
+@keyframes list-progress-slide {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(286%);
+  }
+}
+
+.list-page[data-pending] :is(.board-list, .list-empty, .list-failed) {
+  opacity: 0.6;
+}
+
 .list-count {
   margin: 0;
   color: var(--ink-muted);

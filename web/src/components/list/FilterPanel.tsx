@@ -39,9 +39,9 @@ export type FilterData = {
 };
 
 /**
- * How a change goes to the address (direction.md 5.9 "적용"): a select box or a segmented choice
- * [later] (0.5s after the last change, so arrowing through a closed select makes one request), a
- * pill, a picker press and "조건 모두 지우기" [now].
+ * How a change goes to the address (direction.md 5.9 "적용", 39.1): a select box [later] (0.5s
+ * after the last change, so arrowing through a closed select makes one request); every button-type
+ * choice, a pill, a picker press and "조건 모두 지우기" [now].
  */
 export type FilterChange = { later: (next: ListFilter) => void; now: (next: ListFilter) => void };
 
@@ -237,7 +237,8 @@ function BossConditions({
   change: FilterChange;
   member: boolean;
 }) {
-  const set = (part: Partial<ListFilter>) => change.later({ ...filter, ...part });
+  const later = (part: Partial<ListFilter>) => change.later({ ...filter, ...part });
+  const now = (part: Partial<ListFilter>) => change.now({ ...filter, ...part });
   return (
     <div className="filter-row">
       <BossPicker
@@ -245,7 +246,7 @@ function BossConditions({
         label="보스"
         bosses={data.bosses}
         value={filter.boss}
-        onChange={(boss) => set({ boss })}
+        onChange={(boss) => later({ boss })}
         empty="전체"
         emptyOption
       />
@@ -253,13 +254,13 @@ function BossConditions({
         label="콘텐츠"
         value={filter.content ?? 'all'}
         options={[{ value: 'all', label: '전체' }, ...entries(CONTENT_LABELS)]}
-        onChange={(value) => set({ content: value === 'all' ? null : value })}
+        onChange={(value) => now({ content: value === 'all' ? null : value })}
       />
       <FilterSelect
         label="난이도"
         value={filter.difficulty}
         options={entries(DIFFICULTY_LABELS)}
-        onChange={(difficulty) => set({ difficulty })}
+        onChange={(difficulty) => later({ difficulty })}
         parse={asIs}
       />
       <Segments
@@ -272,7 +273,7 @@ function BossConditions({
             icon: <TerrainIcon terrain={option.value} size={20} />,
           })),
         ]}
-        onChange={(value) => set({ terrain: value === 'all' ? null : value })}
+        onChange={(value) => now({ terrain: value === 'all' ? null : value })}
       />
       <Segments
         label="타입"
@@ -285,11 +286,11 @@ function BossConditions({
             icon: <BossTypeIcon armorType={value} size={20} />,
           })),
         ]}
-        onChange={(value) => set({ armorType: value === 'all' ? null : value })}
+        onChange={(value) => now({ armorType: value === 'all' ? null : value })}
       />
       {member && (
         // One cell of the segmented look that turns on and off (aria-pressed, AI proposal). It
-        // waits its 0.5s as the segmented choices do.
+        // applies at once as the segmented choices do (39.1).
         <span className="segment-field">
           <span className="filter-label">좋아요</span>
           <span className="segments">
@@ -297,7 +298,7 @@ function BossConditions({
               type="button"
               className={filter.liked ? 'segment liked-toggle is-on' : 'segment liked-toggle'}
               aria-pressed={filter.liked}
-              onClick={() => set({ liked: !filter.liked })}
+              onClick={() => now({ liked: !filter.liked })}
             >
               <HeartIcon on={filter.liked} />
               좋아요한 택틱
@@ -477,7 +478,7 @@ function GradeMatchRow({ filter, change }: { filter: ListFilter; change: FilterC
           labelHidden
           value={filter.gradeMatch}
           options={entries(GRADE_MATCH_LABELS)}
-          onChange={(gradeMatch) => change.later({ ...filter, gradeMatch })}
+          onChange={(gradeMatch) => change.now({ ...filter, gradeMatch })}
           describedBy={noteId}
         />
         <p id={noteId} className="filter-note">

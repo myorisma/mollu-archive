@@ -426,6 +426,73 @@ test('the like count on the card shares its middle with the heart, liked or not'
   }
 });
 
+test('a filter button applies at once; the loader dims the cards and shows its bar only past 150ms', async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(2 * 60_000);
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  await twoPublic(context, page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/tactics');
+  await expectTitles(page, [SECOND, FIRST]);
+  const listPage = page.locator('main .list-page');
+  const bar = page.locator('main .list-progress');
+  const opacity = (where: Locator) => where.evaluate((node) => getComputedStyle(node).opacity);
+  const isList = (url: URL) => url.pathname === '/api/v1/tactics' && url.search !== '';
+  await expect(bar).toHaveAttribute('aria-hidden', 'true');
+  expect(await opacity(bar)).toBe('0');
+
+  // A slow answer (direction.md 39.2): the request goes at the press, the cards dim at once, and
+  // the bar comes past 150ms; all goes when the answer is drawn.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(isList, async (route) => {
+    await held;
+    await route.continue();
+  });
+  const asked = page.waitForRequest((request) => isList(new URL(request.url())));
+  const pressed = Date.now();
+  await page.locator('label.segment', { hasText: '야외' }).click();
+  await asked;
+  // Well inside the 0.5s a select box waits: the button did not wait.
+  expect(Date.now() - pressed).toBeLessThan(450);
+  await expect(page).toHaveURL('/tactics?terrain=outdoor');
+  await expect(listPage).toHaveAttribute('data-pending', 'true');
+  expect(await opacity(listOf(page))).toBe('0.6');
+  await expect.poll(() => opacity(bar)).toBe('1');
+  // The results head is not dimmed.
+  expect(await opacity(page.locator('main .list-bar'))).toBe('1');
+  release();
+  await expect(listPage).not.toHaveAttribute('data-pending');
+  expect(await opacity(bar)).toBe('0');
+  expect(await opacity(page.locator('main :is(.board-list, .list-empty)'))).toBe('1');
+  await page.unroute(isList);
+
+  // A fast answer never flashes the bar: its opacity is watched on every frame until drawn.
+  const indoor = await page.request.get('/api/v1/tactics?terrain=indoor');
+  const body = await indoor.text();
+  await page.route(isList, (route) => route.fulfill({ contentType: 'application/json', body }));
+  await bar.evaluate((node) => {
+    const seen = { max: 0 };
+    (window as unknown as { barSeen: typeof seen }).barSeen = seen;
+    const watch = () => {
+      seen.max = Math.max(seen.max, Number(getComputedStyle(node).opacity));
+      requestAnimationFrame(watch);
+    };
+    watch();
+  });
+  await page.locator('label.segment', { hasText: '실내' }).click();
+  await expect(page).toHaveURL('/tactics?terrain=indoor');
+  await expect(listPage).not.toHaveAttribute('data-pending');
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 300)));
+  expect(
+    await page.evaluate(() => (window as unknown as { barSeen: { max: number } }).barSeen.max),
+  ).toBe(0);
+});
+
 test('the liked filter holds the liked tactics, with no remove button on the cards', async ({
   page,
   context,

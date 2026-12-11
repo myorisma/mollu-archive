@@ -12,6 +12,7 @@ import {
   settle,
 } from '../testing/fakeServer';
 import { listItem, listPage } from '../testing/listFixtures';
+import { APPLY_DELAY_MS } from './TacticListPage';
 
 beforeEach(() => setCsrfCookie('list-token'));
 
@@ -347,5 +348,101 @@ describe('the detail fold of the panel (direction.md 5.9 "Detail fold"; spec 14 
     expect(
       (within(main()).getByRole('combobox', { name: '파티 수 최소' }) as HTMLSelectElement).value,
     ).toBe('2');
+  });
+});
+
+describe('applying and the loader (direction.md 39)', () => {
+  const listPageOf = () => main().querySelector<HTMLElement>('.list-page');
+  const cards = () => main().querySelector<HTMLElement>('.board-list');
+  /** The list answers for any query, held until [held] is released. */
+  const heldList = (held: ReturnType<typeof heldAnswer>) => ({
+    'GET /api/v1/tactics?*': held.answer,
+  });
+  const flush = () => act(() => vi.advanceTimersByTimeAsync(0));
+
+  it('applies every button-type choice at once, with no wait', async () => {
+    const { server, router } = await open('/tactics', () => Response.json(member()), {
+      'GET /api/v1/tactics?*': () => Response.json(listPage([listItem()])),
+    });
+    vi.useFakeTimers();
+    try {
+      const steps: [() => HTMLElement, string][] = [
+        [() => within(main()).getByRole('radio', { name: '대결전' }), 'content=grand_assault'],
+        [() => within(main()).getByRole('radio', { name: /시가지/ }), 'terrain=street'],
+        [() => within(main()).getByRole('radio', { name: /폭발/ }), 'armorType=light'],
+        [
+          () => within(main()).getByRole('radio', { name: '정확히', hidden: true }),
+          'gradeMatch=exact',
+        ],
+        [() => within(main()).getByRole('button', { name: '좋아요한 택틱' }), 'liked=true'],
+        [() => within(main()).getByRole('radio', { name: '좋아요순' }), 'sort=likes'],
+      ];
+      for (const [control, part] of steps) {
+        const before = lists(server.requests()).length;
+        fireEvent.click(control());
+        await flush();
+        expect(address(router)).toContain(part);
+        expect(lists(server.requests()).length).toBe(before + 1);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the 0.5s wait on a select box, pending (dimmed and busy) from the change', async () => {
+    const { router } = await open('/tactics', notLoggedIn, {
+      'GET /api/v1/tactics?*': () => Response.json(listPage([listItem()])),
+    });
+    vi.useFakeTimers();
+    try {
+      const difficulty = within(main()).getByRole('combobox', { name: '난이도' });
+      fireEvent.change(difficulty, { target: { value: 'insane' } });
+      await flush();
+      expect(address(router)).toBe('/tactics');
+      expect(listPageOf()?.hasAttribute('data-pending')).toBe(true);
+      expect(cards()?.getAttribute('aria-busy')).toBe('true');
+
+      await act(() => vi.advanceTimersByTimeAsync(APPLY_DELAY_MS - 1));
+      expect(address(router)).toBe('/tactics');
+      await act(() => vi.advanceTimersByTimeAsync(1));
+      expect(address(router)).toBe('/tactics?difficulty=insane');
+    } finally {
+      vi.useRealTimers();
+    }
+    await act(() => settle());
+    expect(listPageOf()?.hasAttribute('data-pending')).toBe(false);
+    expect(cards()?.hasAttribute('aria-busy')).toBe(false);
+  });
+
+  it('dims the cards from the press until the answer is drawn, under an aria-hidden bar', async () => {
+    const held = heldAnswer();
+    await open('/tactics', notLoggedIn, {
+      [PUBLIC]: () => Response.json(listPage([listItem()])),
+      ...heldList(held),
+    });
+    const bar = main().querySelector('.list-progress');
+    expect(bar?.getAttribute('aria-hidden')).toBe('true');
+    // Under the results head row, before the cards.
+    expect(main().querySelector('.list-bar')?.nextElementSibling).toBe(bar);
+    expect(listPageOf()?.hasAttribute('data-pending')).toBe(false);
+
+    fireEvent.click(within(main()).getByRole('radio', { name: /야외/ }));
+    expect(listPageOf()?.hasAttribute('data-pending')).toBe(true);
+    expect(cards()?.getAttribute('aria-busy')).toBe('true');
+
+    await act(async () => {
+      held.release(Response.json(listPage([listItem({ title: '야외 택틱' })])));
+      await settle();
+    });
+    expect(within(main()).getByRole('heading', { level: 2, name: '야외 택틱' })).toBeTruthy();
+    expect(listPageOf()?.hasAttribute('data-pending')).toBe(false);
+    expect(cards()?.hasAttribute('aria-busy')).toBe(false);
+  });
+
+  it('is not pending on the first load, which says 불러오는 중입니다 instead', async () => {
+    const held = heldAnswer();
+    await open('/tactics', notLoggedIn, { [PUBLIC]: held.answer });
+    expect(within(main()).getByText('불러오는 중입니다.')).toBeTruthy();
+    expect(listPageOf()?.hasAttribute('data-pending')).toBe(false);
   });
 });
