@@ -7119,24 +7119,33 @@ li[data-dnd-dragging] > .drag-handle {
 
 /*
  * A divider's label stays centred (T12): the row keeps 6px on both sides, as the corner keeps from
- * the right edge, and its rule runs on under the corner, which a paper ground covers. The label
- * stops short of the corner on both sides: the trash, and ↑ ↓ on the open one.
+ * the right edge, and its rule runs on under the corner, which a paper ground covers. The two
+ * rules share the free room equally, so a label that fits stays centred. A label that does not
+ * never shrinks to a word per line (AI, 2026-12-12): the left rule gives way to 0.75rem, and the
+ * right one only down to the corner's width, so the label ends at the corner's ground, clear of
+ * the trash and the open divider's ↑ ↓.
  */
 .step-divider-edit > .step-divider {
   padding-inline: 6px;
 }
 
+.step-divider-edit > .step-divider::before,
+.step-divider-edit > .step-divider::after {
+  flex: 1 1 0;
+  min-width: 0.75rem;
+}
+
+.step-divider-edit > .step-divider::after {
+  min-width: 2rem;
+}
+
+.step-divider-edit.is-chosen > .step-divider::after {
+  min-width: calc(6rem + 8px);
+}
+
 .step-divider-edit > .card-move {
   padding-left: var(--space-3);
   background: var(--paper);
-}
-
-.step-divider-edit .divider-toggle {
-  max-width: calc(100% - 2 * (2rem + var(--space-3)));
-}
-
-.step-divider-edit.is-chosen .divider-toggle {
-  max-width: calc(100% - 2 * (6rem + 8px + var(--space-3)));
 }
 
 .card-move-button[aria-disabled="true"] {
