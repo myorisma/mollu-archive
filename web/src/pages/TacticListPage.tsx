@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router';
 import { useAccount } from '../account';
 import {
@@ -30,7 +30,6 @@ import {
   detailQuery,
   filterQuery,
   hasConditions,
-  type ListFilter,
   type ListSort,
   listQuery,
   onlyLiked,
@@ -42,8 +41,6 @@ import { useArrivalFocus } from '../useArrivalFocus';
 
 const SITE = '몰루 아카이브';
 const PATH = '/tactics';
-/** How long a select box waits before it applies; buttons apply at once (direction.md 5.9, 39.1). */
-export const APPLY_DELAY_MS = 500;
 /** Below it the panel folds (direction.md 5.9 "폰"). */
 const NARROW = '(width < 48rem)';
 
@@ -92,11 +89,8 @@ export function TacticListPage() {
   const heading = useRef<HTMLHeadingElement>(null);
   useArrivalFocus(heading);
 
-  // What the panel shows: the address's conditions, and a change that waits its 0.5s.
+  // What the panel shows: the address's conditions, or the change just applied ahead of them.
   const [draft, setDraft] = useState(applied);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // A select box's 0.5s count as pending (direction.md 39.2).
-  const [waiting, setWaiting] = useState(false);
   // A move of the panel's: the focus stays where it is, even when the page goes back to 1.
   const fromPanel = useRef(false);
   // The detailed conditions the fold knows (detailQuery), null before the first draw.
@@ -106,29 +100,10 @@ export function TacticListPage() {
     setDraft(applied);
   }, [applied]);
 
-  // A new address, even one with the same conditions, drops a change that still waits: the
-  // panel's own moves clear the timer before they navigate, so one left here was overtaken by a
-  // move from outside the panel (back, the sidebar's "택틱 목록", a boss link), and applying it
-  // after would drag the viewer back.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs on each new address, by its key
-  useEffect(() => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
-    setWaiting(false);
-  }, [location.key]);
-
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current);
-    },
-    [],
-  );
-
-  const change = useMemo<FilterChange>(() => {
-    const apply = (next: ListFilter) => {
-      if (timer.current) clearTimeout(timer.current);
-      timer.current = null;
-      setWaiting(false);
+  // Every control applies at once (direction.md 40.5).
+  const change = useCallback<FilterChange>(
+    (next) => {
+      setDraft(next);
       fromPanel.current = true;
       // The fold reads a move to these details as the panel's own, drawn or not.
       knownDetail.current = detailQuery(next);
@@ -138,20 +113,9 @@ export function TacticListPage() {
       // hand the screen nothing new, leaving the panel's draft and the fold on the move never
       // drawn.
       navigate(address(filterQuery(next)), { flushSync: true });
-    };
-    return {
-      later: (next) => {
-        setDraft(next);
-        setWaiting(true);
-        if (timer.current) clearTimeout(timer.current);
-        timer.current = setTimeout(() => apply(next), APPLY_DELAY_MS);
-      },
-      now: (next) => {
-        setDraft(next);
-        apply(next);
-      },
-    };
-  }, [navigate]);
+    },
+    [navigate],
+  );
 
   const [data, setData] = useState<DataState>({ status: 'loading' });
   useEffect(() => {
@@ -249,9 +213,9 @@ export function TacticListPage() {
         ? answer.list
         : null;
   const refused = current?.status === 'failed' && hasCode(current.error, 'invalidFilter');
-  const sortChange = (sort: ListSort) => change.now({ ...draft, sort });
+  const sortChange = (sort: ListSort) => change({ ...draft, sort });
   // From the change to the drawn answer (direction.md 39.2); the first load has its own words.
-  const pending = waiting || (current === null && answer !== null);
+  const pending = current === null && answer !== null;
 
   return (
     <div className="list-page" data-pending={pending || undefined}>
@@ -324,7 +288,7 @@ export function TacticListPage() {
               <button
                 type="button"
                 className="tool-button danger"
-                onClick={() => change.now(clearConditions(draft))}
+                onClick={() => change(clearConditions(draft))}
               >
                 <span aria-hidden="true">×</span>
                 조건 초기화

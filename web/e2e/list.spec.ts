@@ -226,7 +226,7 @@ test('the list filters and sorts by keyboard, the conditions in the address', as
   await expect(cards.nth(1).locator('.ig-party .fboard')).toBeVisible();
   await expect(cards.first().getByRole('link')).toHaveAttribute('href', /^\/tactics\/[^/]+$/);
 
-  // The order: a radio group, the arrows move and pick; the address follows after a pause.
+  // The order: a radio group, the arrows move and pick; the address follows at once.
   await page.getByRole('radio', { name: '최신 공개순' }).focus();
   await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('radio', { name: '좋아요순' })).toBeChecked();
@@ -234,12 +234,15 @@ test('the list filters and sorts by keyboard, the conditions in the address', as
   await expectTitles(page, [FIRST, SECOND]);
   await expect(page.getByRole('radio', { name: '좋아요순' })).toBeFocused();
 
-  // The content: 대결전 has none; "조건 초기화" takes it back and keeps the order.
-  const content = page.getByRole('radiogroup', { name: '콘텐츠' });
-  await content.getByRole('radio', { name: '전체' }).focus();
-  await page.keyboard.press('ArrowRight');
-  await page.keyboard.press('ArrowRight');
-  await expect(content.getByRole('radio', { name: '대결전' })).toBeChecked();
+  // The content: toggles with no 전체 (direction.md 40.6); 대결전 has none; "조건 초기화" takes it
+  // back and keeps the order.
+  const content = page.getByRole('group', { name: '콘텐츠' });
+  await expect(content.getByRole('button')).toHaveText(['총력전', '대결전']);
+  await pressByKeyboard(page, content.getByRole('button', { name: '대결전' }));
+  await expect(content.getByRole('button', { name: '대결전' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await expect(page).toHaveURL('/tactics?content=grand_assault&sort=likes');
   const empty = page.locator('.list-empty');
   await expect(empty).toContainText('조건에 맞는 택틱이 없습니다.');
@@ -274,7 +277,14 @@ test('the list filters and sorts by keyboard, the conditions in the address', as
   await expect(picker).toHaveCount(0);
   await expect(add).toBeFocused();
   await expectTitles(page, [FIRST]);
-  await expect(page.getByRole('combobox', { name: '학생20001 등급' })).toHaveValue('');
+  // The grade is the star group, nothing lit (direction.md 40.7).
+  const grade = page.getByRole('radiogroup', { name: '학생20001 등급' });
+  await expect(grade.getByRole('radio')).toHaveCount(9);
+  await expect(grade.getByRole('radio', { checked: true })).toHaveCount(0);
+  await grade.getByRole('radio', { name: '3성', exact: true }).click();
+  await expect(page).toHaveURL('/tactics?include=20001%3A3&sort=likes');
+  await grade.getByRole('radio', { name: '3성', exact: true }).click();
+  await expect(page).toHaveURL('/tactics?include=20001&sort=likes');
   await expect(detail).toHaveText('상세 조건 · 1개 선택');
   await expectFits(page, 1280, 'the list with a student picked');
 
@@ -302,8 +312,15 @@ test('the list filters and sorts by keyboard, the conditions in the address', as
   await expect(assistPicker).toHaveCount(0);
   await expect(assistAdd).toBeFocused();
 
-  // A select: the difficulty, after the pause.
-  await page.getByRole('combobox', { name: '난이도' }).selectOption('hardcore');
+  // The difficulty: the site dropdown by the keyboard (direction.md 40.2), at once on Enter;
+  // the arrows on the closed box only open it.
+  const difficulty = page.getByRole('combobox', { name: '난이도' });
+  await difficulty.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(difficulty).toHaveAttribute('aria-expanded', 'true');
+  await expect(page).toHaveURL('/tactics?sort=likes');
+  await page.getByRole('option', { name: '하드코어' }).click();
+  await expect(difficulty).toHaveAttribute('aria-expanded', 'false');
   await expect(page).toHaveURL('/tactics?difficulty=hardcore&sort=likes');
   await expectTitles(page, [SECOND]);
 
@@ -314,7 +331,7 @@ test('the list filters and sorts by keyboard, the conditions in the address', as
   await page.goto('/tactics?minParties=2&sort=likes');
   await expect(detail).toHaveAttribute('aria-expanded', 'true');
   await expect(detail).toHaveText('상세 조건 · 1개 선택');
-  await expect(page.getByRole('combobox', { name: '파티 수 최소' })).toHaveValue('2');
+  await expect(page.getByRole('combobox', { name: '파티 수 최소' })).toHaveText('2');
   // Closed by the viewer, cleared: it stays as it is.
   await detail.click();
   await expect(detail).toHaveAttribute('aria-expanded', 'false');
@@ -334,7 +351,7 @@ test('the list filters and sorts by keyboard, the conditions in the address', as
 
   // The address alone opens the same: a new load reads it back into the panel.
   await page.reload();
-  await expect(page.getByRole('combobox', { name: '난이도' })).toHaveValue('hardcore');
+  await expect(page.getByRole('combobox', { name: '난이도' })).toHaveText('하드코어');
   await expect(page.getByRole('radio', { name: '좋아요순' })).toBeChecked();
   await expectTitles(page, [SECOND]);
 });
@@ -455,7 +472,7 @@ test('a filter button applies at once; the loader dims the cards and shows its b
   });
   const asked = page.waitForRequest((request) => isList(new URL(request.url())));
   const pressed = Date.now();
-  await page.locator('label.segment', { hasText: '야외' }).click();
+  await page.getByRole('button', { name: '야외' }).click();
   await asked;
   // Well inside the 0.5s a select box waits: the button did not wait.
   expect(Date.now() - pressed).toBeLessThan(450);
@@ -484,13 +501,46 @@ test('a filter button applies at once; the loader dims the cards and shows its b
     };
     watch();
   });
-  await page.locator('label.segment', { hasText: '실내' }).click();
+  await page.getByRole('button', { name: '실내' }).click();
   await expect(page).toHaveURL('/tactics?terrain=indoor');
   await expect(listPage).not.toHaveAttribute('data-pending');
   await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 300)));
   expect(
     await page.evaluate(() => (window as unknown as { barSeen: { max: number } }).barSeen.max),
   ).toBe(0);
+});
+
+test('every filter condition box is 56px, and each toggle group is one row on a phone', async ({
+  page,
+}) => {
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/tactics');
+    if (width < 768) await page.locator('details.filter-fold > summary').click();
+    await page.getByRole('button', { name: /^상세 조건/ }).click();
+    const boxes = [
+      page.getByRole('combobox', { name: '보스' }),
+      page.getByRole('combobox', { name: '난이도' }),
+      page.getByRole('combobox', { name: '파티 수 최소' }),
+      page.getByRole('button', { name: '포함 학생 선택' }),
+      ...['콘텐츠', '지형', '타입'].map((name) =>
+        page.getByRole('group', { name }).getByRole('button').first(),
+      ),
+    ];
+    for (const box of boxes) {
+      expect((await box.boundingBox())?.height, `${width} ${await box.textContent()}`).toBe(56);
+    }
+    // The actions stay 44px (40.1a).
+    expect((await page.getByRole('button', { name: /^상세 조건/ }).boundingBox())?.height).toBe(44);
+    // No value sits alone on a row (40.6).
+    for (const name of ['콘텐츠', '지형', '타입']) {
+      const tops = await page
+        .getByRole('group', { name })
+        .getByRole('button')
+        .evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().top));
+      expect(new Set(tops).size, `${width} ${name}`).toBe(1);
+    }
+  }
 });
 
 test('the liked filter holds the liked tactics, with no remove button on the cards', async ({

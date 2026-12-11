@@ -116,7 +116,8 @@ type GroupProps = StarPickerProps & {
   onDone?: () => void;
 };
 
-function StarGroup({
+/** The radio group itself, also a filter chip's grade (direction.md 40.7). */
+export function StarGroup({
   label,
   value,
   shut,
