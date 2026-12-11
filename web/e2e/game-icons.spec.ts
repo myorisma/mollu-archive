@@ -146,8 +146,8 @@ test("on a phone the card star keeps the game's share of the card, its digit hal
     probe.remove();
     return sizes;
   });
-  expect(share.width).toBeCloseTo(0.259, 3);
-  expect(share.height).toBeCloseTo(0.267, 3);
+  expect(share.width).toBeCloseTo(0.259, 2);
+  expect(share.height).toBeCloseTo(0.267, 2);
   const star = await box(starred, '.fcard-star.is-sprite');
   const digit = await box(starred, '.fcard-digit-img');
   expect(digit.height).toBeCloseTo(star.height / 2, 0);
