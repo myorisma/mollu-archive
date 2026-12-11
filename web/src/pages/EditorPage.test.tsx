@@ -1494,6 +1494,15 @@ describe('EditorPage with the automatic draft', () => {
     expect(screen.queryByRole('button', { name: '선택하러 가기' })).toBeNull();
   });
 
+  it('keeps a hidden h2 right before the folded 택틱 정보 (45)', async () => {
+    serveStore(DRAFTED);
+    await openEditor();
+    const heading = document.querySelector('details.cover')?.previousElementSibling;
+    expect(heading?.tagName).toBe('H2');
+    expect(heading?.textContent).toBe('택틱 정보');
+    expect(heading?.className).toBe('visually-hidden');
+  });
+
   it('lets 택틱 정보 open and close while locked, with only its fields inert', async () => {
     serveStore(DRAFTED);
     await openEditor();
