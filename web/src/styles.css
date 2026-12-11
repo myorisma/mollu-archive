@@ -792,7 +792,11 @@ input {
   font-size: 11px;
 }
 
+/* The 11px line is taller than this 10px cell: Chromium let the digit's edge bleed one row below
+   the cell, onto the tab's paper, and the digit read 1px low (font-metrics.spec). The cell keeps
+   its ink to itself. */
 .face-tab-layer > .label-tab .label-tab-number {
+  overflow: hidden;
   margin: 1px 1px 1px 0;
   padding: 0 1.5px;
 }
