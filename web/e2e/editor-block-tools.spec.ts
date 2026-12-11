@@ -229,7 +229,7 @@ test('a deleted card comes back with 되돌리기 in the status line', async ({ 
   const head = page.locator('.steps-head');
   const list = page.locator('.steps-scroll');
   const before = { head: await box(head), list: await box(list) };
-  await page.getByRole('button', { name: '카드 삭제' }).click();
+  await page.getByRole('button', { name: '카드 삭제', exact: true }).click();
   await expect(page.locator('#card-s1')).toHaveCount(0);
   await expect(page.locator('.steps-undo')).toBeVisible();
   expect((await box(head)).height).toBeCloseTo(before.head.height, 1);
@@ -257,12 +257,12 @@ test('a deleted card comes back with 되돌리기 in the status line', async ({ 
 
   // Ctrl+Z or a digit pressed on the focused 되돌리기 takes it away: the focus goes to the card it
   // brought back, or to the end slot's "+ 카드", never to the page.
-  await page.getByRole('button', { name: '카드 삭제' }).click();
+  await page.getByRole('button', { name: '카드 삭제', exact: true }).click();
   await takeBack.focus();
   await page.keyboard.press('Control+z');
   await expect(page.locator('#card-s1')).toHaveCount(1);
   await expect(page.locator('[data-focus="step-s1"]')).toBeFocused();
-  await page.getByRole('button', { name: '카드 삭제' }).click();
+  await page.getByRole('button', { name: '카드 삭제', exact: true }).click();
   await takeBack.focus();
   await page.keyboard.press('1');
   await expect(takeBack).toHaveCount(0);
@@ -277,7 +277,7 @@ test('a mouse action after a delete leaves the focus and the scroll alone', asyn
   context,
 }) => {
   await open(page, context);
-  await page.getByRole('button', { name: '카드 삭제' }).click();
+  await page.getByRole('button', { name: '카드 삭제', exact: true }).click();
   await expect(page.locator('.steps-undo')).toBeVisible();
   const adder = page.getByRole('button', { name: '+ 카드', exact: true });
   const scrolled = () =>

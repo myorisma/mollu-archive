@@ -632,6 +632,9 @@ const StepItem = memo(function StepItem({
       >
         {copyWarning && <CopyWarning />}
         <FieldErrors texts={errors} />
+        <div className="card-move">
+          <StepTrash name={`${cardWords(step)} 삭제`} onRemove={() => act.remove(step.id)} />
+        </div>
       </TacticCard>
     );
   }
@@ -669,25 +672,30 @@ export function Dots() {
   );
 }
 
-/** The removal of a step, at the end of its open part. */
-function StepToolRow({
-  removeLabel,
-  onRemove,
-  children,
-}: {
-  removeLabel: string;
-  onRemove: () => void;
-  /** Tools before the removal: a divider's ↑ and ↓. */
-  children?: React.ReactNode;
-}) {
+/**
+ * A step's trash at its top right (T6, Q23 가): on every card and divider, open or closed. It
+ * deletes at once; the status line offers 되돌리기 (Q16).
+ */
+function StepTrash({ name, onRemove }: { name: string; onRemove: () => void }) {
   return (
-    <div className="card-tools">
-      <span className="spacer" />
-      {children}
-      <button type="button" className="tool-button danger" onClick={onRemove}>
-        <span aria-hidden="true">×</span> {removeLabel}
-      </button>
-    </div>
+    <button
+      type="button"
+      className="card-move-button step-trash"
+      aria-label={name}
+      title={name}
+      onClick={onRemove}
+    >
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+        <path
+          d="M2.5 4.5h11M6 4.5V3h4v1.5M4 4.5l.7 9h6.6l.7-9M6.6 7v4.5M9.4 7v4.5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </button>
   );
 }
 
@@ -816,8 +824,29 @@ function ChosenCard({
         focusKey={stepFocus(step.id)}
         keyShortcuts="Escape"
       />
+      {/* The open card's corner (T2, T6, Q23 가): ↑ ↓, the collapse arrow, the trash. */}
       <div className="card-move">
         <MoveButtons party={party} step={step} />
+        <button
+          type="button"
+          className="card-move-button"
+          aria-label="카드 닫기"
+          aria-keyshortcuts="Escape"
+          title="카드 닫기 (Esc)"
+          onClick={onChoose}
+        >
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+            <path
+              d="M4 10l4-4 4 4"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </button>
+        <StepTrash name="카드 삭제" onRemove={onRemove} />
       </div>
       {step.blocks.length === 0 ? (
         <p className="card-hint">아직 블록이 없습니다. 왼쪽 팔레트에서 추가합니다.</p>
@@ -891,7 +920,6 @@ function ChosenCard({
           />
         </div>
         {copyWarning && <CopyWarning />}
-        <StepToolRow removeLabel="카드 삭제" onRemove={onRemove} />
       </div>
       {picking &&
         (picking.type === 'ex' || picking.type === 'basic' || picking.type === 'copy') && (
@@ -963,6 +991,13 @@ function DividerItem({
           <span className="visually-hidden">, 구분선</span>
         </button>
       </span>
+      <div className="card-move">
+        {chosen && <MoveButtons party={party} step={step} />}
+        <StepTrash
+          name={chosen ? '구분선 삭제' : `${step.label.trim() || '이름 없는'} 구분선 삭제`}
+          onRemove={onRemove}
+        />
+      </div>
       <FieldErrors texts={errors} />
       {chosen && (
         <div className="card-editor divider-editor">
@@ -977,9 +1012,6 @@ function DividerItem({
               }
             />
           </div>
-          <StepToolRow removeLabel="구분선 삭제" onRemove={onRemove}>
-            <MoveButtons party={party} step={step} />
-          </StepToolRow>
         </div>
       )}
     </li>
