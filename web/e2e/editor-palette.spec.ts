@@ -55,7 +55,7 @@ test('puts a boss gimmick from the palette into a card, by mouse and by keyboard
     '카드를 고르면 눌러서 추가할 수 있습니다. 끌어서 카드 안이나 카드 사이에 놓을 수도 있습니다.',
   );
 
-  await page.getByRole('button', { name: '+ 카드', exact: true }).click();
+  await page.getByRole('button', { name: '카드 추가', exact: true }).click();
   await expect(chips).not.toHaveAttribute('aria-disabled');
   const blocks = page.locator('.party-panel:not([hidden]) .block-gimmick');
   await chips.click();
@@ -105,7 +105,7 @@ test('puts a copy in a party with the copier, and warns once the copier is out',
   await expect(copies.locator('.kind-tag.is-copy')).toHaveCount(3);
   await expect(copies.locator('.kind-tag.is-copy').first()).toHaveAttribute('aria-hidden', 'true');
 
-  await page.getByRole('button', { name: '+ 카드', exact: true }).click();
+  await page.getByRole('button', { name: '카드 추가', exact: true }).click();
   await copies.getByRole('button', { name: '학생10001' }).click();
   const block = page.locator('.party-panel:not([hidden]) li.block-copy');
   await expect(block).toHaveCount(1);
