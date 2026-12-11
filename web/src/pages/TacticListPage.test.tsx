@@ -515,4 +515,113 @@ describe('the filter controls (direction.md 40)', () => {
     fireEvent.keyDown(within(group()).getByRole('radio', { name: '전무 2' }), { key: 'Delete' });
     await waitFor(() => expect(address(router)).toBe('/tactics?include=10001'));
   });
+
+  it('takes a run of arrow keys in the stars as one history entry (40.5, docs 281)', async () => {
+    const { router } = await open(['/terms', '/tactics?include=10001'], notLoggedIn, {
+      'GET /api/v1/students': () => Response.json({ students: EDIT_STUDENTS }),
+      ...anyList,
+    });
+    const star = (name: string) =>
+      within(within(main()).getByRole('radiogroup', { name: /시험학생일 등급/ })).getByRole(
+        'radio',
+        { name },
+      );
+    const back = async () => {
+      await act(async () => {
+        await router.navigate(-1);
+        await settle();
+      });
+    };
+    // From no grade, 1성 → … → 전무 2 by arrow keys.
+    for (const name of ['1성', '2성', '3성', '4성', '5성', '전무 1']) {
+      fireEvent.keyDown(star(name), { key: 'ArrowRight' });
+      await act(() => settle());
+    }
+    expect(address(router)).toBe('/tactics?include=10001%3A7');
+    // A press after the run is its own entry.
+    fireEvent.click(star('3성'), { detail: 1 });
+    await act(() => settle());
+    expect(address(router)).toBe('/tactics?include=10001%3A3');
+    await back();
+    expect(address(router)).toBe('/tactics?include=10001%3A7');
+    // One entry for the run: back returns to no grade, then to where the list began.
+    await back();
+    expect(address(router)).toBe('/tactics?include=10001');
+    await back();
+    expect(address(router)).toBe('/terms');
+  });
+
+  it("ends a key run at another group's key move: that one pushes", async () => {
+    const { router } = await open('/tactics?include=10001', notLoggedIn, {
+      'GET /api/v1/students': () => Response.json({ students: EDIT_STUDENTS }),
+      ...anyList,
+    });
+    const group = within(main()).getByRole('radiogroup', { name: /시험학생일 등급/ });
+    fireEvent.keyDown(within(group).getByRole('radio', { name: '1성' }), { key: 'ArrowRight' });
+    await act(() => settle());
+    expect(address(router)).toBe('/tactics?include=10001%3A2');
+    const sort = (name: string) => within(main()).getByRole('radio', { name });
+    fireEvent.keyDown(sort('최신 공개순'), { key: 'ArrowRight' });
+    fireEvent.click(sort('좋아요순'));
+    fireEvent.keyUp(sort('좋아요순'), { key: 'ArrowRight' });
+    await act(() => settle());
+    expect(address(router)).toBe('/tactics?include=10001%3A2&sort=likes');
+    await act(async () => {
+      await router.navigate(-1);
+      await settle();
+    });
+    expect(address(router)).toBe('/tactics?include=10001%3A2');
+  });
+
+  it('wraps ← on 1성 to 전무 4, as a radio group does (APG)', async () => {
+    const { router } = await open('/tactics?include=10001%3A1', notLoggedIn, {
+      'GET /api/v1/students': () => Response.json({ students: EDIT_STUDENTS }),
+      ...anyList,
+    });
+    const group = within(main()).getByRole('radiogroup', { name: /시험학생일 등급/ });
+    fireEvent.keyDown(within(group).getByRole('radio', { name: '1성' }), { key: 'ArrowLeft' });
+    await act(() => settle());
+    expect(address(router)).toBe('/tactics?include=10001%3A9');
+  });
+
+  it('takes a run of arrow keys in a radio row as one history entry, a press as its own', async () => {
+    const { router } = await open(['/terms', '/tactics'], notLoggedIn, anyList);
+    const sort = (name: string) => within(main()).getByRole('radio', { name });
+    // A browser moves a radio row's choice on an arrow key: the key, then the change.
+    const arrow = async (from: string, to: string, key: string) => {
+      fireEvent.keyDown(sort(from), { key });
+      fireEvent.click(sort(to));
+      fireEvent.keyUp(sort(to), { key });
+      await act(() => settle());
+    };
+    await arrow('최신 공개순', '좋아요순', 'ArrowRight');
+    expect(address(router)).toBe('/tactics?sort=likes');
+    await arrow('좋아요순', '최신 공개순', 'ArrowLeft');
+    expect(address(router)).toBe('/tactics');
+    await act(async () => {
+      await router.navigate(-1);
+      await settle();
+    });
+    expect(address(router)).toBe('/tactics');
+    await act(async () => {
+      await router.navigate(-1);
+      await settle();
+    });
+    expect(address(router)).toBe('/terms');
+
+    // A press (no key before it) pushes.
+    await act(async () => {
+      await router.navigate(1);
+      await settle();
+    });
+    fireEvent.click(sort('좋아요순'));
+    await act(() => settle());
+    fireEvent.click(sort('최신 공개순'));
+    await act(() => settle());
+    await act(async () => {
+      await router.navigate(-1);
+      await settle();
+    });
+    expect(address(router)).toBe('/tactics?sort=likes');
+  });
 });

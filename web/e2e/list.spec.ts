@@ -754,7 +754,10 @@ test('My tactics filters by 공개 범위 and sorts by likes, the conditions in 
 
   await page.goto('/me/tactics?visibility=private');
   await expect(page.getByText('조건에 맞는 택틱이 없습니다.')).toBeVisible();
-  await page.locator('main .list-empty').getByRole('button', { name: /조건 초기화/ }).click();
+  await page
+    .locator('main .list-empty')
+    .getByRole('button', { name: /조건 초기화/ })
+    .click();
   await expect(page).toHaveURL(/\/me\/tactics$/);
   await expectTitles(page, [SECOND, FIRST]);
 });

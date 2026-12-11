@@ -38,6 +38,9 @@ const byName = (a: Student, b: Student) => a.name.localeCompare(b.name, 'ko') ||
 /** One page of cards, as both lists answer. */
 export type CardList = { items: TacticCardItem[]; totalCount: number; totalPages: number };
 
+/** An entry made by a key run (FilterChange). */
+type KeyRunState = { keyRun: string };
+
 type DataState =
   | { status: 'loading' }
   | { status: 'loaded'; data: FilterData }
@@ -110,22 +113,31 @@ export function FilteredTactics({
     setDraft(applied);
   }, [applied]);
 
+  // The key run (FilterChange) the entry on screen belongs to, marked in its history state. Only
+  // the screen's own moves continue one: back or forward to such an entry ends it.
+  const keyRun =
+    navigationType === 'POP' ? undefined : (location.state as KeyRunState | null)?.keyRun;
+
   // Every control applies at once (direction.md 40.5).
   const change = useCallback<FilterChange>(
-    (next) => {
+    (next, run) => {
       setDraft(next);
       fromPanel.current = true;
       // The fold reads a move to these details as the panel's own, drawn or not.
       knownDetail.current = detailQuery(next);
-      // The first page, as a new history entry: back goes to the conditions before. Drawn at once
-      // (flushSync), not in a transition: a back pressed right after would otherwise overtake it,
-      // and the router, back on the address the screen still shows (same key, same POP), would
-      // hand the screen nothing new, leaving the panel's draft and the fold on the move never
-      // drawn.
+      // The first page, as a new history entry (or, within a key run, in place of the run's):
+      // back goes to the conditions before. Drawn at once (flushSync), not in a transition: a back
+      // pressed right after would otherwise overtake it, and the router, back on the address the
+      // screen still shows (same key, same POP), would hand the screen nothing new, leaving the
+      // panel's draft and the fold on the move never drawn.
       const query = filterQuery(next, 1, screen);
-      navigate(query === '' ? screen.path : `${screen.path}?${query}`, { flushSync: true });
+      navigate(query === '' ? screen.path : `${screen.path}?${query}`, {
+        flushSync: true,
+        replace: run !== undefined && run === keyRun,
+        state: run === undefined ? null : ({ keyRun: run } satisfies KeyRunState),
+      });
     },
-    [navigate, screen],
+    [navigate, screen, keyRun],
   );
 
   const [data, setData] = useState<DataState>({ status: 'loading' });
@@ -244,7 +256,8 @@ export function FilteredTactics({
         ? answer.list
         : null;
   const refused = current?.status === 'failed' && hasCode(current.error, 'invalidFilter');
-  const sortChange = (sort: string) => change({ ...draft, sort });
+  const sortChange = (sort: string, move: boolean) =>
+    change({ ...draft, sort }, move ? 'sort' : undefined);
   // From the change to the drawn answer (direction.md 39.2); the first load has its own words.
   const pending = current === null && answer !== null;
 
