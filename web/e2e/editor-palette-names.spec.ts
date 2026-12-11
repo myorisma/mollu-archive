@@ -7,7 +7,7 @@ import {
   table,
   withDatabase,
 } from './accounts';
-import { createTactic, openEditor } from './editor';
+import { createTactic, hideAriaReflection, openEditor } from './editor';
 import { READ_BOSS } from './tactics';
 
 // The docked palette is 18rem and no name in it wraps (direction.md 36): the longest real student
@@ -120,6 +120,7 @@ test('the longest names, and one syllable more, stay on one line in the palette'
     }
     await page.setViewportSize({ width, height: 900 });
     await openEditor(page, publicId);
+    await hideAriaReflection(page);
     await expect(palette.locator('.pal-ex-tag')).toHaveCount(LONG.length);
     await expect(palette.getByText(GIMMICK.name)).toBeVisible();
     // Each row: its name on one line and not cut, the row inside its group and its content inside
