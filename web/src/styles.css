@@ -10435,7 +10435,8 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 /* The score and the clear time, 1em apart, each whole; stacked and centred when they do not fit
-   beside the rules (38.5). */
+   beside the rules (38.5). A flex line breaks at a piece's whole width first, so a piece breaks
+   inside only when it alone is wider than the line (a 30-letter score at 390). */
 .read-clear-time > .step-divider-label {
   display: flex;
   flex-wrap: wrap;
@@ -10444,7 +10445,8 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 .closing-piece {
-  white-space: nowrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* The read screen in the 100rem frame (33.2): the notices, the head, the party tabs, 편성 and the
