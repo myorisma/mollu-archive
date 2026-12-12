@@ -90,17 +90,20 @@ object AssetKeys {
     ): String = "$prefix$code-${sha256(bytes).take(STUDENT_ART_HASH_LENGTH)}.$extension"
 
     /**
-     * Whether [key] is a picture of exactly [code] under [prefix]: `street` does not match
-     * `streets-…`, and a probe object (`_probe-…`) never matches.
+     * Whether [key] is a picture of exactly [code] under [prefix] that ends in [extension]: `street`
+     * does not match `streets-…`, a probe object (`_probe-…`) never matches, and an `.mp4` is not a
+     * sprite nor a `.png` the 준비 중 clip.
      */
     fun isUiIconFile(
         prefix: String,
         code: String,
         key: String,
+        extension: String = "png",
     ): Boolean {
         val name = key.removePrefix(prefix)
         if (name.length == key.length) return false
-        return UI_ICON_NAME.matchEntire(name)?.groupValues?.get(1) == code
+        val parts = UI_ICON_NAME.matchEntire(name)?.groupValues ?: return false
+        return parts[1] == code && parts[3] == extension
     }
 
     /** Whether the name of [key] carries the hash of [bytes], as [uiIcon] makes it. */

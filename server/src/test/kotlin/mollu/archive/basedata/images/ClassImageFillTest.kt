@@ -16,6 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import java.nio.file.Path
 import java.security.MessageDigest
 import java.util.HexFormat
+import kotlin.io.path.createDirectories
 import kotlin.io.path.deleteExisting
 import kotlin.io.path.writeBytes
 import kotlin.test.assertEquals
@@ -211,6 +212,15 @@ class ClassImageFillTest : BaseDataDbTest() {
     private fun clip(variant: Int = 0): ByteArray =
         byteArrayOf(0, 0, 0, 16) + "ftypisom".toByteArray(Charsets.US_ASCII) + byteArrayOf(0, 0, 2, variant.toByte())
 
+    private fun stray(
+        key: String,
+        bytes: ByteArray,
+    ) {
+        val file = root.resolve("objects").resolve(key)
+        file.parent.createDirectories()
+        file.writeBytes(bytes)
+    }
+
     private fun comingSoonRows() =
         dsl.execute(
             "update ui_icons set storage_key = null, copied_from = null, source_url = null, taken_down = false " +
@@ -279,6 +289,33 @@ class ClassImageFillTest : BaseDataDbTest() {
         val key = AssetKeys.uiIcon(AssetPrefixes.UI_COMING_SOON, "soon-video", bytes, ImageFormat.MP4.extension)
         store.put(key, bytes, "video/mp4")
         assertEquals(2, filler.runUiSprites(store))
+    }
+
+    @Test
+    fun `a takedown of the clip alone skips it and leaves the sprite fill green`() {
+        comingSoonRows()
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) values " +
+                "('assets_taken_down', 'ui/coming-soon/', 'test', now())",
+        )
+        assertEquals(0, filler.runUiSprites(store))
+    }
+
+    @Test
+    fun `a file in the other format is not a picture of the place`() {
+        comingSoonRows()
+        dsl.execute("update ui_icons set storage_key = null, taken_down = false where kind = 'sprite'")
+        // A PNG named like the clip under ui/coming-soon/, an MP4 named like the heart under ui/sprite/.
+        val png = TestPng.bytes(6)
+        // The store refuses a PNG under ui/coming-soon/, so these stand for files put there by hand.
+        stray(AssetKeys.uiIcon(AssetPrefixes.UI_COMING_SOON, "soon-video", png), png)
+        val mp4 = clip(2)
+        stray(AssetKeys.uiIcon(AssetPrefixes.UI_SPRITE, "heart", mp4, "mp4"), mp4)
+
+        val clipRun = filler.run(store, ClassImageUpload.COMING_SOON, UiIconKind.COMING_SOON)
+        assertEquals(listOf(0, 1), listOf(clipRun.exitCode, clipRun.noSource), clipRun.toString())
+        val spriteRun = filler.run(store, ClassImageUpload.SPRITES, UiIconKind.SPRITE)
+        assertEquals(0, spriteRun.exitCode, spriteRun.toString())
     }
 
     @Test

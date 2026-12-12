@@ -92,7 +92,7 @@ export function ComingSoonPage({ label, line }: { label: string; line: string })
         <div className="soon-row">
           <span className="soon-plate">
             {reduced ? (
-              <img src={src} alt="" width={100} height={100} onError={() => setFailed(src)} />
+              <img src={src} alt="" width={200} height={200} onError={() => setFailed(src)} />
             ) : (
               <video
                 src={src}
@@ -103,8 +103,9 @@ export function ComingSoonPage({ label, line }: { label: string; line: string })
                 playsInline
                 aria-hidden="true"
                 tabIndex={-1}
-                width={100}
-                height={100}
+                width={200}
+                height={200}
+                preload="auto"
                 onError={() => setFailed(src)}
               />
             )}
