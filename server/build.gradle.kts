@@ -65,6 +65,14 @@ dependencies {
     }
     implementation("software.amazon.awssdk:url-connection-client")
 
+    // Card pictures (Step 14b): WebP decoding in pure Java (TwelveMonkeys, BSD-3-Clause) and WebP
+    // encoding through JNI libwebp 1.6.0 (usefulness webp-imageio, Apache-2.0; libwebp BSD-3-Clause).
+    // PNG and JPEG are read by the JDK. Readers and writers are made from their plugin classes,
+    // never looked up through ImageIO: the JNI library registers a WebP reader of its own, and the
+    // native code must only ever see pixels the server decoded itself (CardPictureCodec).
+    implementation("com.twelvemonkeys.imageio:imageio-webp:3.15.3")
+    implementation("com.github.usefulness:webp-imageio:0.11.0")
+
     // jOOQ code generation reads the Flyway SQL files. No running database is needed.
     jooqCodegen("org.jooq:jooq-meta-extensions:$jooqVersion")
 
@@ -179,6 +187,8 @@ val webLimitsFile = repoRoot.file("web/src/tactic/limits.ts")
 
 tasks.withType<Test> {
     useJUnitPlatform()
+    // The WebP encoder loads a native library (JDK 25 warns without this, a later JDK refuses).
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
     systemProperty("mollu.envFile", envFile.asFile.absolutePath)
     systemProperty("mollu.openApiFile", openApiFile.asFile.absolutePath)
     systemProperty("mollu.webLimitsFile", webLimitsFile.asFile.absolutePath)
@@ -216,6 +226,7 @@ val exportOpenApi =
 // ---------------------------------------------------------------------------------------------
 
 tasks.bootRun {
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
     workingDir = repoRoot.asFile
 }
 
@@ -426,6 +437,10 @@ tasks.register<BootRun>("fillEventPictures") {
 
 tasks.bootJar {
     archiveFileName = "mollu-archive.jar"
+    // The WebP encoder loads a native library: `java -jar` reads this as --enable-native-access.
+    manifest {
+        attributes("Enable-Native-Access" to "ALL-UNNAMED")
+    }
 }
 
 tasks.jar {
