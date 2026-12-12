@@ -32,7 +32,7 @@ test.afterAll(async () => {
 const sideOf = (page: Page) => page.locator('.frame-side');
 const footOf = (page: Page) => sideOf(page).locator('.frame-foot');
 
-/** Where [locator] is, in whole pixels: its centre and its top. */
+/** The centre of [locator]'s box. */
 async function centreOf(locator: Locator) {
   const box = await locator.evaluate((element) => element.getBoundingClientRect().toJSON());
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
