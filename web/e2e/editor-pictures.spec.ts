@@ -1,0 +1,179 @@
+import { expect, type Locator, type Page, test } from '@playwright/test';
+import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
+import { createTactic, openEditor, SMALL_DOCUMENT, seriousViolations, titleBox } from './editor';
+import { applyDarkTheme } from './theme-attribute';
+
+// The card pictures in the editor (plan 2026-12-08-card-pictures, 4, 5.1, 5.2 and 10; direction.md
+// 32.10): a picture picked with 그림 등록 or pasted with Ctrl+V is uploaded, saved and shown again
+// after a reload; the thumbnail opens the large picture in a dialog. The pictures are drawn in the
+// test; no picture file is in the repository.
+
+test.beforeEach(async () => {
+  await resetAccounts();
+  await setSignupOpen(true);
+});
+
+test.afterEach(async () => {
+  await setSignupOpen(false);
+});
+
+test.afterAll(async () => {
+  await resetAccounts();
+});
+
+/** One party with one card, cost 4, and a written-in block. */
+const DOCUMENT = {
+  schemaVersion: 2,
+  parties: [
+    {
+      ...SMALL_DOCUMENT.parties[0],
+      steps: [
+        {
+          kind: 'card',
+          id: 's1',
+          timing: { type: 'cost', value: 4 },
+          blocks: [{ type: 'custom', id: 'b1', label: '그림 카드 블록' }],
+        },
+      ],
+    },
+  ],
+};
+
+const card = (page: Page) => page.locator('#card-s1');
+const slot = (page: Page) => card(page).locator('.picture-slot');
+const thumbnail = (page: Page) => card(page).getByRole('button', { name: /카드 그림 · 4/ });
+const pictureDialog = (page: Page) => page.getByRole('dialog', { name: '카드 그림' });
+
+/** A 640 × 360 PNG drawn in the page: two coloured boxes. */
+async function drawnPicture(page: Page): Promise<Buffer> {
+  const url = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 640;
+    canvas.height = 360;
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('no 2d canvas');
+    context.fillStyle = '#2d6fd2';
+    context.fillRect(0, 0, 640, 360);
+    context.fillStyle = '#ffd34d';
+    context.fillRect(80, 60, 240, 120);
+    return canvas.toDataURL('image/png');
+  });
+  return Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
+}
+
+/** Signs up, makes the tactic, opens its editor and the card. */
+async function openCard(page: Page, context: Parameters<typeof createTactic>[0]): Promise<void> {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  await openEditor(page, await createTactic(context, page, { document: DOCUMENT }));
+  await card(page).getByRole('button', { name: '코스트 4', exact: true }).click();
+  await expect(slot(page)).toHaveClass(/is-empty/);
+}
+
+/** Picks a drawn picture with 그림 등록 and waits until the card has it. */
+async function registerWithButton(page: Page): Promise<void> {
+  const buffer = await drawnPicture(page);
+  const chooser = page.waitForEvent('filechooser');
+  const uploaded = page.waitForResponse(
+    (response) => response.request().method() === 'POST' && /\/pictures$/.test(response.url()),
+  );
+  await card(page)
+    .getByRole('button', { name: /그림 등록/ })
+    .click();
+  await (await chooser).setFiles({ name: 'card.png', mimeType: 'image/png', buffer });
+  expect((await uploaded).status()).toBe(201);
+  await expect(slot(page)).toHaveClass(/is-registered/);
+}
+
+async function save(page: Page): Promise<void> {
+  await page.getByRole('button', { name: '저장', exact: true }).click();
+  await expect(page.getByText('저장했습니다.')).toBeVisible();
+}
+
+async function openDialog(page: Page): Promise<Locator> {
+  await thumbnail(page).click();
+  const dialog = pictureDialog(page);
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+test('registers a picture with 그림 등록, saves, and shows the thumbnail after a reload', async ({
+  page,
+  context,
+}) => {
+  await openCard(page, context);
+  await registerWithButton(page);
+  await expect(thumbnail(page)).toBeVisible();
+  await save(page);
+
+  await page.reload();
+  await expect(titleBox(page)).toBeVisible();
+  // Closed: the thumbnail beside the blocks, not a control.
+  await expect(card(page).locator('.picture-thumb')).toBeVisible();
+  await card(page).getByRole('button', { name: '코스트 4', exact: true }).click();
+  await expect(slot(page)).toHaveClass(/is-registered/);
+  await expect(thumbnail(page)).toBeVisible();
+});
+
+test('registers a picture pasted with Ctrl+V on the chosen card', async ({ page, context }) => {
+  await openCard(page, context);
+  const uploaded = page.waitForResponse(
+    (response) => response.request().method() === 'POST' && /\/pictures$/.test(response.url()),
+  );
+  // A paste event as the browser sends it for Ctrl+V with a picture on the clipboard. The
+  // clipboard itself is not reachable in every browser under test, so the event is made here.
+  await page.evaluate(async () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 400;
+    canvas.height = 300;
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('no 2d canvas');
+    context.fillStyle = '#3c9a5f';
+    context.fillRect(0, 0, 400, 300);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+    if (!blob) throw new Error('no picture');
+    const data = new DataTransfer();
+    data.items.add(new File([blob], 'pasted.png', { type: 'image/png' }));
+    const event = new Event('paste', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'clipboardData', { value: data });
+    (document.activeElement ?? document.body).dispatchEvent(event);
+  });
+  expect((await uploaded).status()).toBe(201);
+  await expect(slot(page)).toHaveClass(/is-registered/);
+  await expect(thumbnail(page)).toBeVisible();
+});
+
+test('opens the picture dialog from the thumbnail and closes it with Esc', async ({
+  page,
+  context,
+}) => {
+  await openCard(page, context);
+  await registerWithButton(page);
+  const dialog = await openDialog(page);
+  await expect(dialog.getByRole('img', { name: '카드 그림 · 4' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: '바꾸기' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: '지우기' })).toBeVisible();
+
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(thumbnail(page)).toBeFocused();
+});
+
+test('has no serious axe violation in the picture dialog, light and dark', async ({
+  page,
+  context,
+}) => {
+  await openCard(page, context);
+  await registerWithButton(page);
+  await save(page);
+  await openDialog(page);
+  expect(await seriousViolations(page), 'light').toEqual([]);
+  await page.keyboard.press('Escape');
+
+  await applyDarkTheme(page);
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(titleBox(page)).toBeVisible();
+  await card(page).getByRole('button', { name: '코스트 4', exact: true }).click();
+  await openDialog(page);
+  expect(await seriousViolations(page), 'dark').toEqual([]);
+});

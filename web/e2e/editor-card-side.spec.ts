@@ -110,12 +110,14 @@ for (const width of [1840, 1920]) {
     const card = await box(page, '#card-s2');
     const blocks = await box(page, '#card-s2 .block-list');
     const memo = await box(page, '#card-s2 .memo-edit');
+    const column = await box(page, '#card-s2 .card-side');
     const timing = await box(page, '#card-s2 .timing-editor');
     const move = await box(page, '#card-s2 .card-move');
 
-    // The memo right of the blocks, 20rem with its 16px padding inside, from the blocks' row.
+    // The memo right of the blocks, in the 20rem column (its 16px padding inside), from the
+    // blocks' row.
     expect(memo.x).toBeGreaterThanOrEqual(blocks.x + blocks.width);
-    expect(memo.width).toBeCloseTo(320, 0);
+    expect(column.width).toBeCloseTo(320, 0);
     expect(memo.y).toBeCloseTo(blocks.y, 0);
     // 시점 under the blocks, in the left column.
     expect(timing.y).toBeGreaterThanOrEqual(blocks.y + blocks.height);
@@ -148,11 +150,12 @@ test('gives a card without a memo the full width, and an open one its memo colum
   await page.locator('#card-s5').getByRole('button', { name: '코스트 9', exact: true }).click();
   const blocks = await box(page, '#card-s5 .block-list');
   const memo = await box(page, '#card-s5 .memo-edit');
+  const column = await box(page, '#card-s5 .card-side');
   const field = await box(page, '#card-s5 .memo-edit textarea');
   expect(await page.locator('#card-s5 .memo-edit textarea').inputValue()).toBe('');
   expect(memo.x).toBeGreaterThanOrEqual(blocks.x + blocks.width);
   expect(field.x).toBeGreaterThanOrEqual(memo.x);
-  expect(memo.width).toBeCloseTo(320, 0);
+  expect(column.width).toBeCloseTo(320, 0);
   expect(await noOverflow(page)).toBe(true);
 });
 
