@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { expect, type Page } from '@playwright/test';
 import { LONG_NAME } from './accounts';
 
 // The read screen's test data (plan step 7, section 8 "시험 자료(e2e)"): what e2e/global-setup.ts
@@ -268,3 +269,12 @@ export const READ_TACTICS: ReadTactic[] = [
     videoUrl: null,
   },
 ];
+
+/**
+ * Waits until the list filter's boss and student pickers are live: its students and bosses have
+ * come (direction.md 5.9). The panel is drawn at first paint with those pickers off, so a key
+ * pressed before this is dropped. The loading line is gone then, whatever the folds show.
+ */
+export async function waitFilterReady(page: Page): Promise<void> {
+  await expect(page.locator('main').getByText('조건을 불러오는 중입니다.')).toHaveCount(0);
+}
