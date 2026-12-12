@@ -524,14 +524,20 @@ test('the cards stay put when the filter panel finishes loading, at 1280 and 390
   await twoPublic(context, page);
   const isBase = (url: URL) =>
     url.pathname === '/api/v1/students' || url.pathname === '/api/v1/bosses';
+  // The base answers wait at a gate, opened once the cards are measured: no timing.
+  let release = () => {};
+  let gate = Promise.resolve();
   await page.route(isBase, async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await gate;
     await route.continue();
   });
   const boss = page.getByRole('combobox', { name: '보스' });
   const firstCard = listOf(page).locator(':scope > li').first();
   const top = async () => (await firstCard.boundingBox())?.y ?? Number.NaN;
   for (const width of [1280, 390]) {
+    gate = new Promise((resolve) => {
+      release = () => resolve();
+    });
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/tactics');
     await expect(firstCard).toBeVisible();
@@ -541,6 +547,7 @@ test('the cards stay put when the filter panel finishes loading, at 1280 and 390
     await page.getByRole('button', { name: /^상세 조건/ }).click();
     await expect(boss).toHaveAttribute('aria-disabled', 'true');
     const before = await top();
+    release();
     await expect(boss).not.toHaveAttribute('aria-disabled');
     const after = await top();
     expect(Math.abs(after - before), `${width}: the first card moved`).toBeLessThanOrEqual(2);
