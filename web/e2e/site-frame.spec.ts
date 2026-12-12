@@ -1,7 +1,15 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
-import { BUSY_TACTIC, createTactic, editPath, expectFits, openEditor, titleBox } from './editor';
+import {
+  BUSY_TACTIC,
+  createTactic,
+  editPath,
+  expectFits,
+  openEditor,
+  pageWidth,
+  titleBox,
+} from './editor';
 import { applyDarkTheme } from './theme-attribute';
 
 // The site frame, 3안 (docs/design/direction.md 31). From 64rem: no header, a 15rem sidebar the
@@ -74,7 +82,7 @@ test('from 64rem there is no header: a sticky full-height sidebar, the page from
 
   // The footer is under the page's column alone.
   const footer = await boxOf(page, '.site-footer');
-  expect([footer.x, footer.width]).toEqual([SIDEBAR, WIDTH - SIDEBAR]);
+  expect([footer.x, footer.width]).toEqual([SIDEBAR, (await pageWidth(page)) - SIDEBAR]);
 
   // At the page's end the sidebar still fills the screen from its top, the foot at its bottom.
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));

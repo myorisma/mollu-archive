@@ -328,6 +328,13 @@ export async function seriousViolations(page: Page): Promise<string[]> {
 }
 
 /**
+ * The page's layout width: the window's less the scrollbar's room, which `scrollbar-gutter:
+ * stable` keeps even where the scrollbar is hidden (direction.md 33.2).
+ */
+export const pageWidth = (page: Page): Promise<number> =>
+  page.evaluate(() => document.documentElement.clientWidth);
+
+/**
  * No horizontal overflow and no serious or critical violation, with the window [width] wide. An
  * open window (a modal `<dialog>`, which the page's own width does not see) has to be within the
  * page's width and not scroll sideways itself. [axe] false leaves the widths alone to be checked.

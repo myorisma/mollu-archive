@@ -10,7 +10,14 @@ import {
   table,
   withDatabase,
 } from './accounts';
-import { createTactic, expectFits, openEditor, SMALL_DOCUMENT, titleBox } from './editor';
+import {
+  createTactic,
+  expectFits,
+  openEditor,
+  pageWidth,
+  SMALL_DOCUMENT,
+  titleBox,
+} from './editor';
 import { READ_EXAMPLE_ID, readPath } from './tactics';
 import { applyDarkTheme } from './theme-attribute';
 
@@ -549,7 +556,7 @@ test('the player docks when scrolled away on a phone, keeps playing, and closes 
   const dock = await player.boundingBox();
   if (dock === null) throw new Error('no dock');
   expect(dock.width).toBeCloseTo(234, 0);
-  expect(dock.x + dock.width).toBeCloseTo(390 - 12, 0);
+  expect(dock.x + dock.width).toBeCloseTo((await pageWidth(page)) - 12, 0);
   expect(dock.y + dock.height).toBeLessThanOrEqual(844 - 11);
   // Both bar controls on one line of the dock.
   const bar = await page.evaluate(() =>

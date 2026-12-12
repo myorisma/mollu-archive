@@ -18,6 +18,7 @@ import {
   findStudent,
   openEditor,
   openPreview,
+  pageWidth,
   pickBoss,
   pickerSearch,
   pickStudent,
@@ -523,7 +524,9 @@ test('the longest party name stays on one line with its pencil and the delete', 
     expect(text.height, `${width}: one line`).toBeLessThan(lineHeight * 1.5);
     // The whole name does not widen the page either (the row's contain; PR 150 review).
     expect(
-      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+      ),
       `${width}: no page overflow`,
     ).toBe(true);
 
@@ -564,7 +567,9 @@ test('a long party name keeps its tab on one line in the editor and the read scr
     await expect(tab).toHaveAccessibleName(longest);
     await expect(tab.locator('[title]')).toHaveAttribute('title', longest);
     expect(
-      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+      ),
       `${path}: no page overflow`,
     ).toBe(true);
   }
@@ -900,7 +905,7 @@ test('the edit bar joins 공유 설정 and 미리보기, and 저장 waits for an
   const narrowPlate = await boxOf(pair);
   const narrowSave = await boxOf(save);
   expect(narrowSave.y).toBeCloseTo(narrowPlate.y, 0);
-  expect(narrowSave.x + narrowSave.width).toBeLessThanOrEqual(390);
+  expect(narrowSave.x + narrowSave.width).toBeLessThanOrEqual(await pageWidth(page));
   // The state lines have a row of their own there, kept at two lines, the first holding the saved
   // time while nothing is unsaved: an edit, or a return to the saved content, does not move the
   // page under the bar.
@@ -928,8 +933,9 @@ test('the edit bar joins 공유 설정 and 미리보기, and 저장 waits for an
     expect(phoneSave.y).toBeCloseTo(phonePlate.y, 0);
     expect(phoneSave.height).toBeCloseTo(44, 0);
     expect(phoneSave.x - (phonePlate.x + phonePlate.width)).toBeCloseTo(12, 0);
-    expect(phoneSave.x + phoneSave.width).toBeLessThanOrEqual(width - 16);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    const room = await pageWidth(page);
+    expect(phoneSave.x + phoneSave.width).toBeLessThanOrEqual(room - 16);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(room);
   }
 });
 

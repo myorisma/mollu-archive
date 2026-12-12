@@ -785,9 +785,9 @@ test("the score and the reference video are on a phone's first screen", async ({
     }
     const widths = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,
-      innerWidth: window.innerWidth,
+      clientWidth: document.documentElement.clientWidth,
     }));
-    expect(widths.scrollWidth, `${publicId} at 390px`).toBeLessThanOrEqual(widths.innerWidth);
+    expect(widths.scrollWidth, `${publicId} at 390px`).toBeLessThanOrEqual(widths.clientWidth);
   }
 
   // The example's short description is a paragraph; the long one starts closed on a phone.
@@ -864,7 +864,16 @@ test('the cards take the frame, and beside the head once the frame is full', asy
   await openTactic(page, READ_EXAMPLE_ID);
   const head = await box('.read-head');
   expect(head.width).toBe(640);
-  expect((await box(steps)).width).toBe(1296);
+  // The frame: the page column's content box, whatever room the scrollbar keeps.
+  const frame = await page.locator('.site-frame > .page').evaluate((element) => {
+    const style = getComputedStyle(element);
+    return (
+      element.clientWidth -
+      Number.parseFloat(style.paddingLeft) -
+      Number.parseFloat(style.paddingRight)
+    );
+  });
+  expect((await box(steps)).width).toBeCloseTo(frame, 0);
   expect((await box(steps)).y).toBeGreaterThan(head.y + head.height);
 
   await page.setViewportSize({ width: 1920, height: 900 });

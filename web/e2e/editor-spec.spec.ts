@@ -1,6 +1,13 @@
 import { expect, type Page, type TestInfo, test } from '@playwright/test';
 import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
-import { createTactic, openEditor, openPreview, SMALL_DOCUMENT, titleBox } from './editor';
+import {
+  createTactic,
+  openEditor,
+  openPreview,
+  pageWidth,
+  SMALL_DOCUMENT,
+  titleBox,
+} from './editor';
 import { READ_BOSS, readPath } from './tactics';
 import { applyDarkTheme } from './theme-attribute';
 
@@ -277,7 +284,7 @@ test('on a phone the star cell is a chip that opens the same stars in a popover'
   const popBox = await pop.boundingBox();
   if (!chipBox || !popBox) throw new Error('no chip or popover');
   expect(popBox.x).toBeGreaterThanOrEqual(0);
-  expect(popBox.x + popBox.width).toBeLessThanOrEqual(390);
+  expect(popBox.x + popBox.width).toBeLessThanOrEqual(await pageWidth(page));
   expect(popBox.y).toBeGreaterThanOrEqual(chipBox.y + chipBox.height);
 
   await radio('전무 2').click();
