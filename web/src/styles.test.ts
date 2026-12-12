@@ -1498,3 +1498,15 @@ describe('the footer name and links (direction.md 5.6)', () => {
     ]);
   });
 });
+
+describe('block lift under reduced motion', () => {
+  it('keeps the lift of the chosen or hovered step block (design doc 317)', () => {
+    const flat = RULES.filter(
+      (rule) =>
+        rule.within.some((w) => w === '@media (prefers-reduced-motion: reduce)') &&
+        /\.block\.has-tools/.test(rule.selector) &&
+        rule.declarations.get('transform') === 'none',
+    );
+    expect(flat.map((rule) => rule.selector)).toEqual([]);
+  });
+});
