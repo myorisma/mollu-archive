@@ -178,7 +178,7 @@ test('has no serious axe violation in the picture dialog, light and dark', async
   expect(await seriousViolations(page), 'dark').toEqual([]);
 });
 
-test('failed-replace-reason is one full-width line under the slot, at 1280 and 390', async ({
+test('failed-replace-reason is one line under the slot, out to the field edge, at 1280 and 390', async ({
   page,
   context,
 }) => {
@@ -216,19 +216,31 @@ test('failed-replace-reason is one full-width line under the slot, at 1280 and 3
       const field = element.closest('.picture-field');
       if (!field) throw new Error('no picture field');
       const style = getComputedStyle(field);
-      const content =
+      const fieldRect = field.getBoundingClientRect();
+      const contentRight =
+        fieldRect.left +
+        field.clientLeft +
         field.clientWidth -
-        Number.parseFloat(style.paddingLeft) -
         Number.parseFloat(style.paddingRight);
+      const slotBox = field.querySelector('.picture-slot')?.getBoundingClientRect();
+      if (!slotBox) throw new Error('no slot');
       const rect = element.getBoundingClientRect();
       return {
-        content,
-        width: rect.width,
+        left: rect.left,
+        right: rect.right,
+        slotLeft: slotBox.left,
+        contentRight,
         height: rect.height,
         lineHeight: Number.parseFloat(getComputedStyle(element).lineHeight),
       };
     });
-    expect(box.width, `${width}: alert width`).toBeGreaterThanOrEqual(box.content - 1);
+    expect(
+      Math.abs(box.left - box.slotLeft),
+      `${width}: alert starts under the slot`,
+    ).toBeLessThanOrEqual(1);
+    expect(box.right, `${width}: alert reaches the field's edge`).toBeGreaterThanOrEqual(
+      box.contentRight - 1,
+    );
     if (width === 1280) {
       expect(box.height, `${width}: alert is one line`).toBeLessThanOrEqual(1.6 * box.lineHeight);
     }

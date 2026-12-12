@@ -7941,13 +7941,10 @@ li[data-dnd-dragging] > .drag-handle {
     column-gap: var(--space-2);
   }
 
-  .picture-field > .picture-note {
-    grid-column: 2;
-  }
-
-  /* A failed replace's reason: its own row under the slot, the whole width (not the label column). */
+  /* A failed replace's reason sits under the slot, like the notes, not in the label column. */
+  .picture-field > .picture-note,
   .picture-field > .picture-reason {
-    grid-column: 1 / -1;
+    grid-column: 2;
   }
 
   /* While typing it is as tall as its text, up to 4 lines, then scrolls (32.8). The script sizes it
