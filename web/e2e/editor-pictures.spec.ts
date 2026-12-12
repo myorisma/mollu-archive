@@ -177,3 +177,60 @@ test('has no serious axe violation in the picture dialog, light and dark', async
   await openDialog(page);
   expect(await seriousViolations(page), 'dark').toEqual([]);
 });
+
+test('failed-replace-reason is one full-width line under the slot, at 1280 and 390', async ({
+  page,
+  context,
+}) => {
+  await openCard(page, context);
+  await registerWithButton(page);
+
+  // The next upload is refused with the longest reason.
+  await page.route(
+    (url) => /\/pictures$/.test(url.pathname),
+    (route) =>
+      route.request().method() === 'POST'
+        ? route.fulfill({
+            status: 413,
+            contentType: 'application/problem+json',
+            body: JSON.stringify({
+              type: 'about:blank',
+              title: 'Payload Too Large',
+              status: 413,
+              code: 'pictureTooLarge',
+            }),
+          })
+        : route.fallback(),
+  );
+  const buffer = await drawnPicture(page);
+  const chooser = page.waitForEvent('filechooser');
+  await card(page).getByRole('button', { name: '바꾸기' }).click();
+  await (await chooser).setFiles({ name: 'card.png', mimeType: 'image/png', buffer });
+  const reason = card(page).locator('.picture-field > [role="alert"]');
+  await expect(reason).toBeVisible();
+  await expect(slot(page)).toHaveClass(/is-registered/);
+
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const box = await reason.evaluate((element) => {
+      const field = element.closest('.picture-field');
+      if (!field) throw new Error('no picture field');
+      const style = getComputedStyle(field);
+      const content =
+        field.clientWidth -
+        Number.parseFloat(style.paddingLeft) -
+        Number.parseFloat(style.paddingRight);
+      const rect = element.getBoundingClientRect();
+      return {
+        content,
+        width: rect.width,
+        height: rect.height,
+        lineHeight: Number.parseFloat(getComputedStyle(element).lineHeight),
+      };
+    });
+    expect(box.width, `${width}: alert width`).toBeGreaterThanOrEqual(box.content - 1);
+    if (width === 1280) {
+      expect(box.height, `${width}: alert is one line`).toBeLessThanOrEqual(1.6 * box.lineHeight);
+    }
+  }
+});
