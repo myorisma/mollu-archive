@@ -26,6 +26,10 @@ test.beforeEach(async () => {
   await resetAccounts();
   await setSignupOpen(true);
   await withDatabase(async (db) => {
+    // A run that stopped early can leave them behind.
+    await db.query(`delete from ${table('students')} where id = any($1)`, [
+      STUDENTS.map((s) => s.id),
+    ]);
     for (const student of STUDENTS) {
       await db.query(
         `insert into ${table('students')}
@@ -41,6 +45,8 @@ test.beforeEach(async () => {
 
 test.afterEach(async () => {
   await setSignupOpen(false);
+  // The tactics hold the students, so their authors go first.
+  await resetAccounts();
   await withDatabase((db) =>
     db.query(`delete from ${table('students')} where id = any($1)`, [STUDENTS.map((s) => s.id)]),
   );
