@@ -738,10 +738,26 @@
       "get" : {
         "operationId" : "myTactics",
         "parameters" : [ {
+          "description" : "Only the tactics of this visibility.",
+          "in" : "query",
+          "name" : "visibility",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "private", "link", "public" ]
+          }
+        }, {
+          "description" : "`created`: newest created first. `likes`: most liked first, the newer created first when equal.",
+          "in" : "query",
+          "name" : "sort",
+          "schema" : {
+            "type" : "string",
+            "default" : "created",
+            "enum" : [ "created", "likes" ]
+          }
+        }, {
           "description" : "From 1.",
           "in" : "query",
           "name" : "page",
-          "required" : false,
           "schema" : {
             "type" : "integer",
             "default" : 1,
@@ -757,7 +773,7 @@
                 }
               }
             },
-            "description" : "One page of 10 of the member's tactics."
+            "description" : "One page of 10 of the member's tactics that match every filter given, with the filters of `GET /tactics` (`liked` aside)."
           },
           "400" : {
             "content" : {
@@ -767,7 +783,7 @@
                 }
               }
             },
-            "description" : "`code`: `invalidPage`. The page is not a whole number of at least 1."
+            "description" : "`code`: `invalidPage` (the page is not a whole number of at least 1) or `invalidFilter` (another parameter is not valid, or names a student or boss that does not exist)."
           },
           "401" : {
             "content" : {
