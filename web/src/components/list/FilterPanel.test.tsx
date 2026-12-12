@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { EMPTY_FILTER, type ListFilter } from '../../tactic/listFilter';
 import { TacticNames } from '../../tactic/names';
-import { FilterPanel } from './FilterPanel';
+import { FilterPanel, FoldedPanel } from './FilterPanel';
 
 afterEach(cleanup);
 
@@ -23,10 +23,28 @@ function Panel({ start }: { start: ListFilter }) {
 const picked: ListFilter = { ...EMPTY_FILTER, minParties: 2 };
 
 describe('FilterPanel', () => {
-  it('has no heading and is named "택틱 조건"', () => {
+  it('has a hidden level-2 heading "택틱 조건" that names the panel', () => {
     render(<Panel start={EMPTY_FILTER} />);
-    expect(screen.queryByRole('heading')).toBeNull();
+    expect(screen.getByRole('heading', { level: 2, name: '택틱 조건' })).toBeTruthy();
     expect(screen.getByRole('region', { name: '택틱 조건' })).toBeTruthy();
+  });
+
+  it('on the phone the heading stands before the closed fold, once', () => {
+    const { container } = render(
+      <FoldedPanel
+        filter={EMPTY_FILTER}
+        data={{ bosses: [], students: [], names: new TacticNames([], []) }}
+        change={() => {}}
+        detail={{ open: false, setOpen: () => {} }}
+      />,
+    );
+    const headings = container.querySelectorAll('h2');
+    expect(headings).toHaveLength(1);
+    expect(headings[0].textContent).toBe('택틱 조건');
+    expect(headings[0].closest('details')).toBeNull();
+    expect(
+      container.querySelector('details')?.querySelector('section')?.getAttribute('aria-labelledby'),
+    ).toBe(headings[0].id);
   });
 
   it('has no reset while nothing is picked', () => {
