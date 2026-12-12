@@ -23,7 +23,12 @@ import org.springframework.test.web.servlet.post
 import org.springframework.test.web.servlet.put
 import tools.jackson.databind.JsonNode
 import java.awt.Color
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.support.TransactionTemplate
 import java.time.Duration
+import java.util.concurrent.Executors
+import java.util.concurrent.Future
+import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
@@ -40,6 +45,9 @@ import kotlin.test.assertTrue
 class CardPictureTacticApiTest : CardPictureDbTest() {
     @Autowired
     lateinit var accounts: AccountSettings
+
+    @Autowired
+    lateinit var transactionManager: PlatformTransactionManager
 
     private var author = 0L
     private var other = 0L
@@ -264,6 +272,26 @@ class CardPictureTacticApiTest : CardPictureDbTest() {
         assertEquals(setOf("$attached.delete.job", "$pending.delete.job"), jobs())
     }
 
+    @Test
+    fun `a tactic delete and a withdrawal lock the tactic before its pictures, as a save does`() {
+        val attached = insertPicture(tacticId, author)
+        save(publicId, withPictures(attached), author).andExpect { status { isOk() } }
+        assertTacticLockedFirst(attached) {
+            mockMvc
+                .delete("/api/v1/tactics/$publicId") {
+                    with(member(author))
+                    with(mockMvc.withCsrf())
+                }.andExpect { status { isNoContent() } }
+        }
+        assertEquals("removed", row(attached).state)
+
+        val publicId2 = createTactic(author)
+        val attached2 = insertPicture(tacticId(publicId2), author)
+        save(publicId2, withPictures(attached2), author).andExpect { status { isOk() } }
+        assertTacticLockedFirst(attached2) { accounts.withdraw(author) }
+        assertEquals("removed", row(attached2).state)
+    }
+
     // ---- quotas (spec 6.5 limits) ----
 
     @Test
@@ -474,6 +502,39 @@ class CardPictureTacticApiTest : CardPictureDbTest() {
                 .andReturn()
                 .response,
         )
+
+    /**
+     * Holds the lock a save takes first, on the tactic of [picture], while [action] runs on another
+     * thread; once it waits, the picture must still be free to lock, the save's next step. Otherwise
+     * a save and [action] could each hold what the other waits for (40P01).
+     */
+    private fun assertTacticLockedFirst(
+        picture: String,
+        action: () -> Unit,
+    ) {
+        val tactic = row(picture).tacticId!!
+        val executor = Executors.newSingleThreadExecutor()
+        try {
+            var running: Future<*>? = null
+            TransactionTemplate(transactionManager).executeWithoutResult {
+                dsl.select(TACTICS.ID).from(TACTICS).where(TACTICS.ID.eq(tactic)).forUpdate().fetch()
+                running = executor.submit(Runnable { action() })
+                awaitLockWait("the action never waited for the tactic")
+                val free =
+                    dsl
+                        .select(CARD_PICTURES.ID)
+                        .from(CARD_PICTURES)
+                        .where(CARD_PICTURES.ID.eq(picture))
+                        .forUpdate()
+                        .skipLocked()
+                        .fetch(CARD_PICTURES.ID)
+                assertEquals(listOf(picture), free, "the picture was locked before the tactic")
+            }
+            running!!.get(30, TimeUnit.SECONDS)
+        } finally {
+            executor.shutdownNow()
+        }
+    }
 
     private fun upload(bytes: ByteArray = TestPictures.png(TestPictures.solid(20, 20, Color.GREEN))) =
         mockMvc.multipart("/api/v1/tactics/$publicId/pictures") {

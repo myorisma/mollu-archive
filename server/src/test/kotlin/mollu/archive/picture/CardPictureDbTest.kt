@@ -29,6 +29,7 @@ import java.util.HexFormat
 import kotlin.io.path.isDirectory
 import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.name
+import kotlin.test.fail
 
 /**
  * Base of the card picture tests that need tactics, a local asset store and a spool (Step 14b,
@@ -152,6 +153,20 @@ abstract class CardPictureDbTest : TacticDbTest() {
                 .map { it.name }
                 .toSet()
         }
+
+    /**
+     * Waits until another connection waits for a lock this test's transaction holds, or fails with
+     * [what]. pg_locks is read live, not from a snapshot of this transaction.
+     */
+    fun awaitLockWait(what: String) {
+        val deadline = System.nanoTime() + Duration.ofSeconds(15).toNanos()
+        while (System.nanoTime() < deadline) {
+            val waiting = dsl.fetchValue("select count(*) from pg_locks where not granted") as Number
+            if (waiting.toInt() > 0) return
+            Thread.sleep(50)
+        }
+        fail(what)
+    }
 
     fun stored(key: String): Boolean = Files.exists(objects.resolve(key))
 

@@ -21,7 +21,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.test.fail
 
 /**
  * The daily card picture cleanup (Step 14b, card pictures plan 3.4 and 10): orphaned uploads past
@@ -262,7 +261,7 @@ class CardPictureCleanupTest : CardPictureDbTest() {
                 assertEquals(listOf(id), check.kept)
                 pictures.attach(tacticId, check.kept)
                 running = executor.submit<CardPictureCleanupResult> { cleanup.run(store) }
-                awaitLockWait()
+                awaitLockWait("the cleanup never waited for the row lock of the save")
             }
             val result = running!!.get(30, TimeUnit.SECONDS)
 
@@ -308,20 +307,6 @@ class CardPictureCleanupTest : CardPictureDbTest() {
         Files.write(spool.resolve("$id${CardPictureSpool.LARGE}"), byteArrayOf(1))
         Files.write(spool.resolve("$id${CardPictureSpool.THUMB}"), byteArrayOf(2))
         CardPictureSpool(spool).writeJob(id, SpoolAction.UPLOAD)
-    }
-
-    /**
-     * Waits until another connection waits for a lock: the cleanup's `for update` on the row this
-     * test's transaction holds. pg_locks is read live, not from a snapshot of this transaction.
-     */
-    private fun awaitLockWait() {
-        val deadline = System.nanoTime() + Duration.ofSeconds(15).toNanos()
-        while (System.nanoTime() < deadline) {
-            val waiting = dsl.fetchValue("select count(*) from pg_locks where not granted") as Number
-            if (waiting.toInt() > 0) return
-            Thread.sleep(50)
-        }
-        fail("the cleanup never waited for the row lock of the save")
     }
 
     companion object {
