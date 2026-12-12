@@ -534,7 +534,10 @@ test('the cards stay put when the filter panel finishes loading, at 1280 and 390
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/tactics');
     await expect(firstCard).toBeVisible();
-    // The list is drawn before the base data: the boss picker is there and still off.
+    // The list is drawn before the base data, and the panel's folds already open: the boss
+    // picker is there and still off.
+    if (width < 768) await page.locator('details.filter-fold > summary').click();
+    await page.getByRole('button', { name: /^상세 조건/ }).click();
     await expect(boss).toHaveAttribute('aria-disabled', 'true');
     const before = await top();
     await expect(boss).not.toHaveAttribute('aria-disabled');
