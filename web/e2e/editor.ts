@@ -150,10 +150,14 @@ export const editPath = (publicId: string) => `/tactics/${publicId}/edit`;
 export const titleBox = (page: Page) =>
   page.getByRole('textbox', { name: '택틱 제목', exact: true });
 
-/** Opens the editor of a tactic and waits until it is there. */
+/**
+ * Opens the editor of a tactic and waits until it is there. The first editor of a run waits on a
+ * cold JAR and browser (the editor's code and data loaded for the first time), which took over
+ * the default 5s in Chromium, so the wait is longer; a warm editor is there well within 5s.
+ */
 export async function openEditor(page: Page, publicId: string): Promise<void> {
   await page.goto(editPath(publicId));
-  await expect(titleBox(page)).toBeVisible();
+  await expect(titleBox(page)).toBeVisible({ timeout: 15_000 });
 }
 
 /** Presses "미리보기" and gives the popup window it opens. */

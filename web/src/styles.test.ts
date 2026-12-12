@@ -1428,3 +1428,43 @@ describe('the scrollbar keeps its room on every page (direction.md 33.2)', () =>
     expect(wide.map((rule) => rule.selector)).toEqual(['.dropdown-list']);
   });
 });
+
+describe('the footer name and links (direction.md 5.6)', () => {
+  it('sets the name line in Bold lg ink, 12px above the notice', () => {
+    const name = onlyRule('.site-footer .footer-name');
+    expect(
+      ['font-weight', 'font-size', 'line-height', 'color', 'margin'].map((n) => name.get(n)),
+    ).toEqual(['700', 'var(--size-lg)', '1.3', 'var(--ink)', '0 0 var(--space-3)']);
+    expect(onlyRule('.site-footer .footer-name + p').get('margin-top')).toBe('0');
+  });
+
+  it('rests the links muted without an underline and fades to the link colour', () => {
+    const link = onlyRule('.site-footer a');
+    expect(['color', 'text-decoration', 'transition'].map((n) => link.get(n))).toEqual([
+      'var(--ink-muted)',
+      'none',
+      'color 150ms ease',
+    ]);
+    expect(
+      onlyRule('.site-footer a', ['@media (prefers-reduced-motion: reduce)']).get('transition'),
+    ).toBe('none');
+  });
+
+  it('turns a hovered or keyboard-focused link to the link colour with a 1px underline', () => {
+    const look = onlyRule('.site-footer a:hover, .site-footer a:focus-visible');
+    expect(
+      ['color', 'text-decoration-line', 'text-decoration-thickness', 'text-underline-offset'].map(
+        (n) => look.get(n),
+      ),
+    ).toEqual(['var(--link)', 'underline', '1px', '0.2em']);
+  });
+
+  it('gives a keyboard-focused link a 2px focus outline', () => {
+    const focus = onlyRule('.site-footer a:focus-visible');
+    expect(['outline', 'outline-offset', 'border-radius'].map((n) => focus.get(n))).toEqual([
+      '2px solid var(--focus)',
+      '2px',
+      '2px',
+    ]);
+  });
+});
