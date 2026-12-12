@@ -80,8 +80,9 @@ class CardPictureController(
     @ApiResponse(
         responseCode = "429",
         description =
-            "`code`: `pictureQuota` (the tactic has 20 pending pictures: save or wait for the cleanup) or " +
-                "`pictureHourly` (the member uploaded 30 pictures in the last hour).",
+            "`code`: `pictureQuota` (the tactic has 20 pending pictures, uploaded but on no saved card; the daily " +
+                "cleanup removes those no document or draft names a day or more after their upload) or " +
+                "`pictureHourly` (the member tried 30 uploads in the last hour, refused ones included).",
         content = [MediaContent(mediaType = PROBLEM_JSON, schema = Schema(implementation = TacticProblem::class))],
     )
     @ApiResponse(

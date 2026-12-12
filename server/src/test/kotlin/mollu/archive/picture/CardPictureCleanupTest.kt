@@ -10,6 +10,7 @@ import org.springframework.boot.test.system.CapturedOutput
 import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
+import java.nio.file.Files
 import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.Executors
@@ -20,7 +21,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.test.fail
 
 /**
  * The daily card picture cleanup (Step 14b, card pictures plan 3.4 and 10): orphaned uploads past
@@ -168,6 +168,83 @@ class CardPictureCleanupTest : CardPictureDbTest() {
         assertEquals(1, result.purged)
     }
 
+    // ---- lost and failing jobs ----
+
+    @Test
+    fun `a fork's copy still not stored after 30 minutes gets its copy job again`() {
+        val lost =
+            insertPicture(
+                tacticId,
+                author,
+                state = "attached",
+                sourceId = SOURCE,
+                stored = false,
+                createdAgo = Duration.ofMinutes(31),
+            )
+        insertPicture(
+            tacticId,
+            author,
+            state = "attached",
+            sourceId = SOURCE,
+            stored = false,
+            createdAgo = Duration.ofMinutes(10),
+        )
+        insertPicture(tacticId, author, state = "attached", sourceId = SOURCE, createdAgo = Duration.ofHours(2))
+        insertPicture(
+            tacticId,
+            author,
+            state = "removed",
+            removedReason = "deleted",
+            sourceId = SOURCE,
+            stored = false,
+            createdAgo = Duration.ofHours(2),
+        )
+
+        val result = cleanup.run(store)
+
+        assertEquals(setOf(CardPictureSpool.jobName(lost, SpoolAction.COPY)), jobs())
+        assertEquals(0, result.exitCode)
+    }
+
+    @Test
+    fun `a pending upload still not stored a day after it was made is given up with its spool files and job`() {
+        val givenUp = insertPicture(tacticId, author, stored = false, files = false, createdAgo = PAST_GRACE)
+        val young = insertPicture(tacticId, author, stored = false, files = false, createdAgo = Duration.ofHours(23))
+        // Both named in the draft, so neither is an orphan of step 1.
+        dsl.execute(
+            "update tactics set draft = cast(? as jsonb), draft_saved_at = now() where id = ?",
+            """{"v":2,"names":["$givenUp","$young"]}""",
+            tacticId,
+        )
+        for (id in listOf(givenUp, young)) waitingUpload(id)
+
+        val result = cleanup.run(store)
+
+        val row = row(givenUp)
+        assertEquals("removed", row.state)
+        assertEquals("orphan", row.removedReason)
+        assertNotNull(row.removedAt)
+        assertFalse(Files.exists(spool.resolve("$givenUp${CardPictureSpool.LARGE}")))
+        assertFalse(Files.exists(spool.resolve("$givenUp${CardPictureSpool.THUMB}")))
+        assertEquals("pending", row(young).state)
+        assertTrue(Files.exists(spool.resolve("$young${CardPictureSpool.LARGE}")))
+        assertEquals(setOf(CardPictureSpool.jobName(young, SpoolAction.UPLOAD)), jobs())
+        assertEquals(0, result.exitCode)
+    }
+
+    @Test
+    fun `an attached upload still not stored after a day is never given up, and its job stays`() {
+        val attached =
+            insertPicture(tacticId, author, state = "attached", stored = false, files = false, createdAgo = PAST_GRACE)
+        waitingUpload(attached)
+
+        cleanup.run(store)
+
+        assertEquals("attached", row(attached).state)
+        assertTrue(Files.exists(spool.resolve("$attached${CardPictureSpool.LARGE}")))
+        assertEquals(setOf(CardPictureSpool.jobName(attached, SpoolAction.UPLOAD)), jobs())
+    }
+
     // ---- the race with a save (plan 3.4, 10) ----
 
     @Test
@@ -184,7 +261,7 @@ class CardPictureCleanupTest : CardPictureDbTest() {
                 assertEquals(listOf(id), check.kept)
                 pictures.attach(tacticId, check.kept)
                 running = executor.submit<CardPictureCleanupResult> { cleanup.run(store) }
-                awaitLockWait()
+                awaitLockWait("the cleanup never waited for the row lock of the save")
             }
             val result = running!!.get(30, TimeUnit.SECONDS)
 
@@ -224,22 +301,17 @@ class CardPictureCleanupTest : CardPictureDbTest() {
 
     // ---- helpers ----
 
-    /**
-     * Waits until another connection waits for a lock: the cleanup's `for update` on the row this
-     * test's transaction holds. pg_locks is read live, not from a snapshot of this transaction.
-     */
-    private fun awaitLockWait() {
-        val deadline = System.nanoTime() + Duration.ofSeconds(15).toNanos()
-        while (System.nanoTime() < deadline) {
-            val waiting = dsl.fetchValue("select count(*) from pg_locks where not granted") as Number
-            if (waiting.toInt() > 0) return
-            Thread.sleep(50)
-        }
-        fail("the cleanup never waited for the row lock of the save")
+    /** The two spool files of [id] and its upload job, as the upload leaves them. */
+    private fun waitingUpload(id: String) {
+        Files.createDirectories(spool)
+        Files.write(spool.resolve("$id${CardPictureSpool.LARGE}"), byteArrayOf(1))
+        Files.write(spool.resolve("$id${CardPictureSpool.THUMB}"), byteArrayOf(2))
+        CardPictureSpool(spool).writeJob(id, SpoolAction.UPLOAD)
     }
 
     companion object {
         val PAST_GRACE: Duration = Duration.ofHours(25)
         val PAST_KEEP: Duration = Duration.ofDays(31)
+        const val SOURCE = "p_0000000000000000"
     }
 }

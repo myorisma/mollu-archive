@@ -5,6 +5,7 @@ import mollu.archive.assets.AssetStores
 import mollu.archive.assets.AssetsProperties
 import mollu.archive.assets.LocalFolderAssetStore
 import mollu.archive.jooq.tables.references.CARD_PICTURES
+import mollu.archive.jooq.tables.references.TACTICS
 import mollu.archive.security.AuthClock
 import mollu.archive.tactic.TacticError
 import mollu.archive.tactic.TacticException
@@ -36,8 +37,9 @@ import java.util.HexFormat
  *
  * Every call runs in its caller's transaction. Rows change in it; the spool jobs (delete, copy) are
  * written after the commit, so the worker never deletes the objects of a row a rollback kept. A job
- * that is not written then (the process ends, the disk is full) is made up by the cleanup, which
- * finds removed rows whose objects are still there.
+ * that is not written then (the process ends, the disk is full) is written again by the daily
+ * cleanup: a delete job for a removed row whose objects are still there a day after its removal, a
+ * copy job for a copy not stored 30 minutes after the fork.
  *
  * With a local asset store (development and tests) the objects change at once as well, as the
  * upload writes them at once ([CardPictureService]).
@@ -164,11 +166,34 @@ class CardPictures(
         )
     }
 
-    /** A tactic delete (plan 3.4): every picture of [tacticId] not removed yet, before the row goes. */
-    fun removeOfTactic(tacticId: Long) = remove(CARD_PICTURES.TACTIC_ID.eq(tacticId), now())
+    /**
+     * A tactic delete (plan 3.4): every picture of [tacticId] not removed yet, before the row goes.
+     * The tactic row is locked first, then the pictures, in the order of a save ([checkSave] runs
+     * after the save locked its tactic), so the two never wait for each other.
+     */
+    fun removeOfTactic(tacticId: Long) {
+        lockTactics(TACTICS.ID.eq(tacticId))
+        remove(CARD_PICTURES.TACTIC_ID.eq(tacticId), now())
+    }
 
-    /** A withdrawal (spec 6.6): every picture [memberId] owns, before the member row goes. */
-    fun removeOfOwner(memberId: Long) = remove(CARD_PICTURES.OWNER_ID.eq(memberId), now())
+    /**
+     * A withdrawal (spec 6.6): every picture [memberId] owns, before the member row goes. The
+     * member's tactics are locked first (in ID order), as in [removeOfTactic].
+     */
+    fun removeOfOwner(memberId: Long) {
+        lockTactics(TACTICS.AUTHOR_ID.eq(memberId))
+        remove(CARD_PICTURES.OWNER_ID.eq(memberId), now())
+    }
+
+    private fun lockTactics(condition: org.jooq.Condition) {
+        dsl
+            .select(TACTICS.ID)
+            .from(TACTICS)
+            .where(condition)
+            .orderBy(TACTICS.ID)
+            .forUpdate()
+            .fetch()
+    }
 
     /**
      * The side map of the read and edit answers (spec 6.3): the pictures of tactic [tacticId] among
@@ -374,7 +399,9 @@ class CardPictures(
 
     /**
      * Runs [action] after the transaction commits, or at once without one. A failure is logged, not
-     * thrown: the save has committed, and the cleanup finds what was not handed over.
+     * thrown: the save has committed, and the next daily cleanup writes the jobs again. Only the
+     * exception's class is logged: file system messages name the spool path, which holds the
+     * picture ID.
      */
     private fun afterCommit(
         what: String,
@@ -383,10 +410,12 @@ class CardPictures(
         val guarded = {
             try {
                 action()
-            } catch (e: RuntimeException) {
-                log.warn("Card picture {} jobs not handed over; the cleanup retries them", what, e)
-            } catch (e: java.io.IOException) {
-                log.warn("Card picture {} jobs not handed over; the cleanup retries them", what, e)
+            } catch (e: Exception) {
+                log.warn(
+                    "Card picture {} jobs not written ({}); the next daily cleanup writes them again",
+                    what,
+                    e.javaClass.simpleName,
+                )
             }
         }
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {

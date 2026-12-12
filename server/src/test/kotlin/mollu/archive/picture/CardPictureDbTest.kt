@@ -8,6 +8,7 @@ import mollu.archive.tactic.TacticApiTest
 import mollu.archive.tactic.TacticDbTest
 import mollu.archive.tactic.document.TacticDocument
 import org.junit.jupiter.api.BeforeEach
+import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.MediaType
 import org.springframework.mock.web.MockHttpServletResponse
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user
@@ -28,6 +29,7 @@ import java.util.HexFormat
 import kotlin.io.path.isDirectory
 import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.name
+import kotlin.test.fail
 
 /**
  * Base of the card picture tests that need tactics, a local asset store and a spool (Step 14b,
@@ -38,8 +40,12 @@ abstract class CardPictureDbTest : TacticDbTest() {
     val json: JsonMapper = JsonMapper.builder().build()
     private val random = SecureRandom()
 
+    @Autowired
+    lateinit var pictureService: CardPictureService
+
     @BeforeEach
     fun emptyFolders() {
+        pictureService.attempts.clear()
         for (folder in listOf(spool, objects.resolve("user/card-pictures"))) {
             if (!Files.exists(folder)) continue
             Files.walk(folder).use { paths ->
@@ -147,6 +153,20 @@ abstract class CardPictureDbTest : TacticDbTest() {
                 .map { it.name }
                 .toSet()
         }
+
+    /**
+     * Waits until another connection waits for a lock this test's transaction holds, or fails with
+     * [what]. pg_locks is read live, not from a snapshot of this transaction.
+     */
+    fun awaitLockWait(what: String) {
+        val deadline = System.nanoTime() + Duration.ofSeconds(15).toNanos()
+        while (System.nanoTime() < deadline) {
+            val waiting = dsl.fetchValue("select count(*) from pg_locks where not granted") as Number
+            if (waiting.toInt() > 0) return
+            Thread.sleep(50)
+        }
+        fail(what)
+    }
 
     fun stored(key: String): Boolean = Files.exists(objects.resolve(key))
 

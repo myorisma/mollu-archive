@@ -13,7 +13,10 @@ import mollu.archive.tactic.document.TacticDocument
 import mollu.archive.tactic.document.TacticJson
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.http.MediaType
 import org.springframework.mock.web.MockMultipartFile
 import org.springframework.test.web.servlet.delete
@@ -21,9 +24,15 @@ import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.multipart
 import org.springframework.test.web.servlet.post
 import org.springframework.test.web.servlet.put
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.support.TransactionTemplate
 import tools.jackson.databind.JsonNode
 import java.awt.Color
+import java.nio.file.Files
 import java.time.Duration
+import java.util.concurrent.Executors
+import java.util.concurrent.Future
+import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
@@ -37,9 +46,13 @@ import kotlin.test.assertTrue
  * 6.5, 6.6, 8): the document field, the save checks, the side maps of the read and edit answers,
  * the removals of a save, a tactic delete and a withdrawal, the quotas and the copies of a fork.
  */
+@ExtendWith(OutputCaptureExtension::class)
 class CardPictureTacticApiTest : CardPictureDbTest() {
     @Autowired
     lateinit var accounts: AccountSettings
+
+    @Autowired
+    lateinit var transactionManager: PlatformTransactionManager
 
     private var author = 0L
     private var other = 0L
@@ -244,6 +257,28 @@ class CardPictureTacticApiTest : CardPictureDbTest() {
     }
 
     @Test
+    fun `a job that cannot be written after the commit is logged by the exception class only`(output: CapturedOutput) {
+        val attached = insertPicture(tacticId, author)
+        save(publicId, withPictures(attached), author).andExpect { status { isOk() } }
+        // A file where the temporary folder should be: every spool write fails.
+        Files.createDirectories(spool)
+        Files.write(spool.resolve(CardPictureSpool.TMP), byteArrayOf())
+
+        mockMvc
+            .delete("/api/v1/tactics/$publicId") {
+                with(member(author))
+                with(mockMvc.withCsrf())
+            }.andExpect { status { isNoContent() } }
+
+        assertEquals(emptySet(), jobs())
+        assertTrue("jobs not written" in output.all, output.all)
+        // No message and no stack: a path names the spool and the picture.
+        assertFalse(spool.toString() in output.all, output.all)
+        assertFalse(attached in output.all, output.all)
+        assertFalse("\tat " in output.all, output.all)
+    }
+
+    @Test
     fun `a withdrawal removes every picture the member owns`() {
         val attached = insertPicture(tacticId, author)
         save(publicId, withPictures(attached), author).andExpect { status { isOk() } }
@@ -262,6 +297,26 @@ class CardPictureTacticApiTest : CardPictureDbTest() {
         }
         assertEquals("pending", row(othersPicture).state)
         assertEquals(setOf("$attached.delete.job", "$pending.delete.job"), jobs())
+    }
+
+    @Test
+    fun `a tactic delete and a withdrawal lock the tactic before its pictures, as a save does`() {
+        val attached = insertPicture(tacticId, author)
+        save(publicId, withPictures(attached), author).andExpect { status { isOk() } }
+        assertTacticLockedFirst(attached) {
+            mockMvc
+                .delete("/api/v1/tactics/$publicId") {
+                    with(member(author))
+                    with(mockMvc.withCsrf())
+                }.andExpect { status { isNoContent() } }
+        }
+        assertEquals("removed", row(attached).state)
+
+        val publicId2 = createTactic(author)
+        val attached2 = insertPicture(tacticId(publicId2), author)
+        save(publicId2, withPictures(attached2), author).andExpect { status { isOk() } }
+        assertTacticLockedFirst(attached2) { accounts.withdraw(author) }
+        assertEquals("removed", row(attached2).state)
     }
 
     // ---- quotas (spec 6.5 limits) ----
@@ -323,6 +378,16 @@ class CardPictureTacticApiTest : CardPictureDbTest() {
         upload().andExpect { status { isCreated() } }
         upload().andExpect { problem(429, "pictureHourly") }
         assertEquals(TacticLimits.PICTURE_UPLOADS_PER_HOUR + 2, dsl.fetchCount(CARD_PICTURES))
+    }
+
+    @Test
+    fun `every upload attempt counts toward the hourly limit, refused ones too`() {
+        // A file the codec refuses costs a decode too; it must not be free to repeat.
+        repeat(TacticLimits.PICTURE_UPLOADS_PER_HOUR) {
+            upload("not a picture".toByteArray()).andExpect { problem(400, "pictureFormat") }
+        }
+        upload().andExpect { problem(429, "pictureHourly") }
+        assertEquals(0, dsl.fetchCount(CARD_PICTURES))
     }
 
     // ---- fork (plan 7) ----
@@ -465,16 +530,47 @@ class CardPictureTacticApiTest : CardPictureDbTest() {
                 .response,
         )
 
-    private fun upload() =
+    /**
+     * Holds the lock a save takes first, on the tactic of [picture], while [action] runs on another
+     * thread; once it waits, the picture must still be free to lock, the save's next step. Otherwise
+     * a save and [action] could each hold what the other waits for (40P01).
+     */
+    private fun assertTacticLockedFirst(
+        picture: String,
+        action: () -> Unit,
+    ) {
+        val tactic = row(picture).tacticId!!
+        val executor = Executors.newSingleThreadExecutor()
+        try {
+            var running: Future<*>? = null
+            TransactionTemplate(transactionManager).executeWithoutResult {
+                dsl
+                    .select(TACTICS.ID)
+                    .from(TACTICS)
+                    .where(TACTICS.ID.eq(tactic))
+                    .forUpdate()
+                    .fetch()
+                running = executor.submit(Runnable { action() })
+                awaitLockWait("the action never waited for the tactic")
+                val free =
+                    dsl
+                        .select(CARD_PICTURES.ID)
+                        .from(CARD_PICTURES)
+                        .where(CARD_PICTURES.ID.eq(picture))
+                        .forUpdate()
+                        .skipLocked()
+                        .fetch(CARD_PICTURES.ID)
+                assertEquals(listOf(picture), free, "the picture was locked before the tactic")
+            }
+            running!!.get(30, TimeUnit.SECONDS)
+        } finally {
+            executor.shutdownNow()
+        }
+    }
+
+    private fun upload(bytes: ByteArray = TestPictures.png(TestPictures.solid(20, 20, Color.GREEN))) =
         mockMvc.multipart("/api/v1/tactics/$publicId/pictures") {
-            file(
-                MockMultipartFile(
-                    "file",
-                    "a.png",
-                    "image/png",
-                    TestPictures.png(TestPictures.solid(20, 20, Color.GREEN)),
-                ),
-            )
+            file(MockMultipartFile("file", "a.png", "image/png", bytes))
             with(member(author))
             with(mockMvc.withCsrf())
         }

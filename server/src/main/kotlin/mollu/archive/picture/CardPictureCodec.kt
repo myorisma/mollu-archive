@@ -80,7 +80,10 @@ interface PictureEncoder {
 object PictureEncoders {
     private val log = LoggerFactory.getLogger(PictureEncoders::class.java)
 
-    /** The process's encoder: WebP when a 1 × 1 picture encodes, else JPEG. */
+    /**
+     * The process's encoder: WebP when a 1 × 1 picture encodes, else JPEG. [choose] never throws,
+     * so the lazy value is set on the first upload and the probe never runs again.
+     */
     val default: PictureEncoder by lazy {
         choose {
             WebpEncoder.encode(
@@ -89,15 +92,15 @@ object PictureEncoders {
         }
     }
 
-    /** [WebpEncoder] when [probe] runs, [JpegEncoder] when it fails to load the native library. */
+    /** [WebpEncoder] when [probe] runs, [JpegEncoder] when it fails in any way (the library, the write). */
     fun choose(probe: () -> Unit): PictureEncoder =
         try {
             probe()
             WebpEncoder
         } catch (e: LinkageError) {
             fallBack(e)
-        } catch (e: RuntimeException) {
-            // The loader reports a missing or unloadable library for this platform this way too.
+        } catch (e: Exception) {
+            // The loader reports a missing or unloadable library this way too; a write can throw IOException.
             fallBack(e)
         }
 
@@ -180,13 +183,16 @@ object PictureEncoders {
  * 2. The reader is made from its plugin class: the JDK's for PNG and JPEG, TwelveMonkeys' pure Java
  *    one for WebP. Never through ImageIO's lookup, so the JNI library's own WebP reader is never
  *    used: native code only ever sees pixels decoded here.
- * 3. The size from the header, metadata ignored; above [MAX_PIXELS] is [PictureRejection.PIXELS],
+ * 3. A JPEG of more than [MAX_SCANS] scans (SOS markers) is [PictureRejection.FORMAT], found by
+ *    walking its markers before any decode: each scan of a progressive JPEG is a pass over the whole
+ *    picture, and libjpeg sets no limit.
+ * 4. The size from the header, metadata ignored; above [MAX_PIXELS] is [PictureRejection.PIXELS],
  *    before any pixel is decoded.
- * 4. Image 0 only: the first frame of an animated WebP, the default image of an APNG.
- * 5. Scaled into a new sRGB picture (a 2 × 2 box halving, then one bicubic step) with a long side
+ * 5. Image 0 only: the first frame of an animated WebP, the default image of an APNG.
+ * 6. Scaled into a new sRGB picture (a 2 × 2 box halving, then one bicubic step) with a long side
  *    of at most [LARGE_SIDE], turned by the EXIF orientation ([ExifOrientation]), and the
  *    thumbnail ([THUMB_SIDE]) from that. Nothing of the upload's metadata survives.
- * 6. Both encoded by [encoder].
+ * 7. Both encoded by [encoder].
  */
 class CardPictureCodec(
     private val encoder: PictureEncoder = PictureEncoders.default,
@@ -194,6 +200,9 @@ class CardPictureCodec(
     fun process(bytes: ByteArray): CardPicture {
         if (bytes.size > MAX_BYTES) throw PictureRejectedException(PictureRejection.TOO_LARGE)
         val format = sniff(bytes)
+        if (format == PictureFormat.JPEG && jpegScans(bytes) > MAX_SCANS) {
+            throw PictureRejectedException(PictureRejection.FORMAT)
+        }
         val decoded = decode(format, bytes)
         val alpha = decoded.colorModel.hasAlpha()
         val large = orient(scale(decoded, LARGE_SIDE, alpha), ExifOrientation.of(format, bytes))
@@ -245,6 +254,9 @@ class CardPictureCodec(
         /** 2^23: a 3840 × 2160 or a 5120 × 1440 capture passes (research 2026-12-12). */
         const val MAX_PIXELS = 8_388_608L
 
+        /** More scans than any real encoder writes (libjpeg's default script has 10). */
+        const val MAX_SCANS = 64
+
         const val LARGE_SIDE = 1600
         const val THUMB_SIDE = 320
 
@@ -279,6 +291,45 @@ class CardPictureCodec(
             bytes: ByteArray,
             at: Int,
         ): Int = bytes[at].toInt() and 0xFF
+
+        /**
+         * The SOS markers of a JPEG, counted up to one past [MAX_SCANS]. Segments are skipped by
+         * their length; scan data is stepped through byte by byte, where an FF is followed by 00
+         * (a stuffed byte) or a restart marker. Ends at EOI or at the end of the bytes.
+         */
+        internal fun jpegScans(b: ByteArray): Int {
+            var scans = 0
+            var i = 2
+            while (i + 1 < b.size) {
+                if (u8(b, i) != 0xFF) {
+                    i++
+                    continue
+                }
+                val marker = u8(b, i + 1)
+                when {
+                    marker == 0xFF -> {
+                        i++
+                    }
+
+                    marker == 0x00 || marker == 0x01 || marker in 0xD0..0xD8 -> {
+                        i += 2
+                    }
+
+                    marker == 0xD9 -> {
+                        return scans
+                    }
+
+                    else -> {
+                        if (i + 4 > b.size) return scans
+                        val length = (u8(b, i + 2) shl 8) or u8(b, i + 3)
+                        if (length < 2) return scans
+                        if (marker == 0xDA && ++scans > MAX_SCANS) return scans
+                        i += 2 + length
+                    }
+                }
+            }
+            return scans
+        }
 
         private fun ascii(
             bytes: ByteArray,

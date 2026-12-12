@@ -112,6 +112,28 @@ class CardPictureApiTest : TacticDbTest() {
     }
 
     @Test
+    fun `an upload whose row cannot be written leaves no spool files`() {
+        // A row insert that fails, as when the tactic is deleted during the decode.
+        dsl.execute(
+            "create function test_refuse_picture() returns trigger language plpgsql " +
+                "as \$\$ begin raise exception 'refused'; end \$\$",
+        )
+        dsl.execute(
+            "create trigger test_refuse_picture before insert on card_pictures " +
+                "for each row execute function test_refuse_picture()",
+        )
+        try {
+            runCatching { upload(TestPictures.png(TestPictures.solid(20, 20, Color.GREEN))) }
+        } finally {
+            dsl.execute("drop trigger test_refuse_picture on card_pictures")
+            dsl.execute("drop function test_refuse_picture()")
+        }
+
+        assertEquals(0, dsl.fetchCount(CARD_PICTURES))
+        assertEquals(emptyList(), spool.listDirectoryEntries().filter { !it.isDirectory() })
+    }
+
+    @Test
     fun `a PNG sent as photo jpg with image jpeg is read as the PNG it is`() {
         upload(TestPictures.png(TestPictures.solid(300, 200, Color.GREEN)), name = "photo.jpg", type = "image/jpeg")
             .andExpect {

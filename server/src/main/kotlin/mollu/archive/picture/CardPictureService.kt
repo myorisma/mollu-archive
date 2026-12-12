@@ -8,6 +8,9 @@ import mollu.archive.assets.LocalFolderAssetStore
 import mollu.archive.jooq.tables.references.CARD_PICTURES
 import mollu.archive.security.AuthClock
 import mollu.archive.security.Viewer
+import mollu.archive.tactic.TacticException
+import mollu.archive.tactic.TacticLimits
+import mollu.archive.tactic.TacticProblemCode
 import mollu.archive.tactic.TacticService
 import org.jooq.DSLContext
 import org.springframework.beans.factory.DisposableBean
@@ -18,6 +21,9 @@ import org.springframework.stereotype.Service
 import java.nio.file.Path
 import java.security.MessageDigest
 import java.security.SecureRandom
+import java.time.Duration
+import java.time.Instant
+import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.util.HexFormat
 
@@ -72,6 +78,9 @@ class CardPictureService(
     private val spool = CardPictureSpool(Path.of(properties.spool))
     private val random = SecureRandom()
 
+    /** Every attempt of the last hour, refused and failed ones too; the rows count as well. */
+    internal val attempts = UploadAttempts(TacticLimits.PICTURE_UPLOADS_PER_HOUR, Duration.ofHours(1))
+
     private val localStore: AssetStore? by lazy {
         if (assets.isLocal) LocalFolderAssetStore(AssetStores.localFolder(assets.storeRoot)) else null
     }
@@ -86,6 +95,8 @@ class CardPictureService(
         val tacticId = tactics.authorsTacticId(publicId, viewer)
         // Before the decode: a refused upload costs no permit.
         pictures.checkUpload(tacticId, viewer.memberId)
+        // Counted before the decode, so a file the codec refuses or a 503 is no free try.
+        attempts.count(viewer.memberId, clock.now())
         val picture = gate.run { codec.process(bytes) }
         val id = PICTURE_ID_PREFIX + hex(PICTURE_ID_BYTES)
         val name = hex(KEY_BYTES) + "." + picture.format.extension
@@ -94,26 +105,33 @@ class CardPictureService(
 
         spool.writePictures(id, picture)
         val store = localStore
-        if (store != null) {
-            store.put(storageKey, picture.large.bytes, picture.format.contentType)
-            store.put(thumbKey, picture.thumb.bytes, picture.format.contentType)
+        try {
+            if (store != null) {
+                store.put(storageKey, picture.large.bytes, picture.format.contentType)
+                store.put(thumbKey, picture.thumb.bytes, picture.format.contentType)
+            }
+            val now = clock.now().atOffset(ZoneOffset.UTC)
+            insertRow(
+                id,
+                tacticId,
+                viewer.memberId,
+                storageKey,
+                thumbKey,
+                picture,
+                if (store !=
+                    null
+                ) {
+                    now
+                } else {
+                    null
+                },
+                now,
+            )
+        } catch (e: Exception) {
+            // The tactic went during the decode, or the database failed: no job will ever name the files.
+            spool.discardPictures(id)
+            throw e
         }
-        val now = clock.now().atOffset(ZoneOffset.UTC)
-        dsl
-            .insertInto(CARD_PICTURES)
-            .set(CARD_PICTURES.ID, id)
-            .set(CARD_PICTURES.TACTIC_ID, tacticId)
-            .set(CARD_PICTURES.OWNER_ID, viewer.memberId)
-            .set(CARD_PICTURES.STORAGE_KEY, storageKey)
-            .set(CARD_PICTURES.THUMB_KEY, thumbKey)
-            .set(CARD_PICTURES.CONTENT_SHA256, sha256(picture.large.bytes))
-            .set(CARD_PICTURES.WIDTH, picture.large.width)
-            .set(CARD_PICTURES.HEIGHT, picture.large.height)
-            .set(CARD_PICTURES.BYTES, picture.large.bytes.size)
-            .set(CARD_PICTURES.STATE, PENDING)
-            .set(CARD_PICTURES.STORED_AT, if (store != null) now else null)
-            .set(CARD_PICTURES.CREATED_AT, now)
-            .execute()
         spool.writeJob(id, SpoolAction.UPLOAD)
 
         return CardPictureResponse(
@@ -127,6 +145,33 @@ class CardPictureService(
     }
 
     override fun destroy() = gate.shutdown()
+
+    private fun insertRow(
+        id: String,
+        tacticId: Long,
+        ownerId: Long,
+        storageKey: String,
+        thumbKey: String,
+        picture: CardPicture,
+        storedAt: OffsetDateTime?,
+        now: OffsetDateTime,
+    ) {
+        dsl
+            .insertInto(CARD_PICTURES)
+            .set(CARD_PICTURES.ID, id)
+            .set(CARD_PICTURES.TACTIC_ID, tacticId)
+            .set(CARD_PICTURES.OWNER_ID, ownerId)
+            .set(CARD_PICTURES.STORAGE_KEY, storageKey)
+            .set(CARD_PICTURES.THUMB_KEY, thumbKey)
+            .set(CARD_PICTURES.CONTENT_SHA256, sha256(picture.large.bytes))
+            .set(CARD_PICTURES.WIDTH, picture.large.width)
+            .set(CARD_PICTURES.HEIGHT, picture.large.height)
+            .set(CARD_PICTURES.BYTES, picture.large.bytes.size)
+            .set(CARD_PICTURES.STATE, PENDING)
+            .set(CARD_PICTURES.STORED_AT, storedAt)
+            .set(CARD_PICTURES.CREATED_AT, now)
+            .execute()
+    }
 
     private fun hex(bytes: Int): String = HexFormat.of().formatHex(ByteArray(bytes).also(random::nextBytes))
 
@@ -146,4 +191,36 @@ class CardPictureService(
         /** 128 bits: 32 hex digits. */
         private const val KEY_BYTES = 16
     }
+}
+
+/**
+ * Upload attempts per member within [window], in memory (spec 6.5 limits, `pictureHourly`): every
+ * attempt that reaches the decode counts, whatever became of it. A restart forgets them; the rows of
+ * the last hour still count ([CardPictures.checkUpload]).
+ */
+internal class UploadAttempts(
+    private val limit: Int,
+    private val window: Duration,
+) {
+    private val times = HashMap<Long, ArrayDeque<Instant>>()
+
+    /** Counts an attempt of [memberId] at [now], or throws `pictureHourly` when [limit] are in the window. */
+    @Synchronized
+    fun count(
+        memberId: Long,
+        now: Instant,
+    ) {
+        val since = now.minus(window)
+        for (member in times.values) {
+            while (member.isNotEmpty() && !member.first().isAfter(since)) member.removeFirst()
+        }
+        times.values.removeIf { it.isEmpty() }
+        val mine = times.getOrPut(memberId) { ArrayDeque() }
+        if (mine.size >= limit) throw TacticException(TacticProblemCode.PICTURE_HOURLY)
+        mine.addLast(now)
+    }
+
+    /** For tests, whose member IDs start again with each emptied table. */
+    @Synchronized
+    fun clear() = times.clear()
 }

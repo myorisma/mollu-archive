@@ -1,6 +1,9 @@
 package mollu.archive.picture
 
+import java.io.IOException
 import java.nio.ByteBuffer
+import java.nio.channels.FileChannel
+import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.NoSuchFileException
@@ -36,6 +39,10 @@ enum class SpoolAction(
  * <folder>/.tmp/                     files being written, moved into place when complete
  * ```
  *
+ * Both the web app and the worker's user write through `.tmp/`, so on a Unix file system it must
+ * be mode 2770 (group-writable, setgid): a write refuses any other mode, and a spool that has no
+ * `.tmp/` yet makes it so.
+ *
  * Every file is written whole and then moved into place, and the job comes last, so the worker never
  * sees a job before its files. A job holds only the picture ID and the action: the worker finds the
  * keys from the picture's row itself, never from the spool.
@@ -53,6 +60,13 @@ class CardPictureSpool(
         checkId(pictureId)
         write("$pictureId$LARGE", picture.large.bytes)
         write("$pictureId$THUMB", picture.thumb.bytes)
+    }
+
+    /** Removes the two picture files of [pictureId] when no job will name them. */
+    fun discardPictures(pictureId: String) {
+        checkId(pictureId)
+        Files.deleteIfExists(folder.resolve("$pictureId$LARGE"))
+        Files.deleteIfExists(folder.resolve("$pictureId$THUMB"))
     }
 
     fun writeJob(
@@ -138,7 +152,9 @@ class CardPictureSpool(
      * The bytes of [path] when it is a regular file and not a link, of at most [maxBytes]; null when
      * it does not exist. The attributes are read without following a link, and the file is opened
      * without following one too (`O_NOFOLLOW`), so a file swapped for a link after the check fails
-     * at the open.
+     * at the open. The open channel is checked again, so nothing swapped in between is read: it must
+     * seek (a FIFO, a socket or a terminal cannot) and be at most [maxBytes] long. An open that
+     * blocks on a FIFO nobody writes is bounded by the worker unit's start timeout.
      */
     private fun readRegular(
         path: Path,
@@ -154,7 +170,13 @@ class CardPictureSpool(
         if (attributes.size() > maxBytes) throw SpoolRefusedException("larger than $maxBytes bytes")
         val buffer = ByteBuffer.allocate(maxBytes + 1)
         try {
-            Files.newByteChannel(path, setOf(StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS)).use { channel ->
+            FileChannel.open(path, StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS).use { channel ->
+                try {
+                    channel.position(0)
+                } catch (_: IOException) {
+                    throw SpoolRefusedException("not a regular file")
+                }
+                if (channel.size() > maxBytes) throw SpoolRefusedException("larger than $maxBytes bytes")
                 while (buffer.hasRemaining()) {
                     if (channel.read(buffer) < 0) break
                 }
@@ -170,7 +192,7 @@ class CardPictureSpool(
         name: String,
         bytes: ByteArray,
     ) {
-        Files.createDirectories(tmp)
+        checkTmp()
         val part = Files.createTempFile(tmp, "spool-", ".part")
         try {
             Files.write(part, bytes)
@@ -183,6 +205,24 @@ class CardPictureSpool(
             Files.move(part, folder.resolve(name), StandardCopyOption.ATOMIC_MOVE)
         } finally {
             Files.deleteIfExists(part)
+        }
+    }
+
+    /** Makes `.tmp/` (mode 2770 on Unix) when there is none, and checks its mode on Unix. */
+    private fun checkTmp() {
+        Files.createDirectories(folder)
+        val unix = UNIX in folder.fileSystem.supportedFileAttributeViews()
+        try {
+            Files.createDirectory(tmp)
+            if (unix) Files.setAttribute(tmp, UNIX_MODE, TMP_MODE)
+        } catch (_: FileAlreadyExistsException) {
+            // Made by the other writer or the infrastructure.
+        }
+        if (!unix) return
+        val mode = (Files.getAttribute(tmp, UNIX_MODE, LinkOption.NOFOLLOW_LINKS) as Int) and MODE_BITS
+        check(mode == TMP_MODE) {
+            "The card picture spool's .tmp folder must be mode 2770 (group-writable, setgid), " +
+                "not ${Integer.toOctalString(mode)}"
         }
     }
 
@@ -205,6 +245,12 @@ class CardPictureSpool(
         private val JOB_NAME = Regex("""^(p_[0-9a-f]{16})\.([a-z]+)\.job$""")
 
         private const val POSIX = "posix"
+        private const val UNIX = "unix"
+        private const val UNIX_MODE = "unix:mode"
+
+        /** 2770 in octal. */
+        private const val TMP_MODE = 0x5F8
+        private const val MODE_BITS = 0xFFF
 
         /** The writer reads and writes, the worker's group reads, nobody else. */
         private val GROUP_READABLE = PosixFilePermissions.fromString("rw-r-----")
