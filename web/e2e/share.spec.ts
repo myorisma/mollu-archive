@@ -622,6 +622,38 @@ test('beside a wide page the mini player sits in the margin and covers nothing',
   await expect(page.locator('html')).not.toHaveClass(/has-video-dock/);
 });
 
+// The dock's clearance is the footer's own bottom padding, so the page ends at the footer and the
+// sidebar's ground runs to the page end: no blank band under the footer.
+test('at 1280 the docked page ends at the footer and the sidebar reaches the page end', async ({
+  page,
+}) => {
+  await watchYouTube(page);
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await page.goto(readPath(READ_EXAMPLE_ID));
+  await page.locator('.read-strip').getByRole('button', { name: '참고 영상' }).click();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const player = page.locator('.read-player');
+  await expect(player).toHaveClass('read-player is-mini is-dock');
+  await settled(player);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const ends = await page.evaluate(() => {
+    const footer = document.querySelector('.site-footer')?.getBoundingClientRect();
+    const side = document.querySelector('.frame-side')?.getBoundingClientRect();
+    const text = document.querySelector('.site-footer p:last-of-type')?.getBoundingClientRect();
+    const dock = document.querySelector('.read-player.is-dock')?.getBoundingClientRect();
+    return {
+      footer: (footer?.bottom ?? 0) + window.scrollY,
+      side: (side?.bottom ?? 0) + window.scrollY,
+      text: text?.bottom ?? 0,
+      dock: dock?.top ?? 0,
+      page: document.documentElement.scrollHeight,
+    };
+  });
+  expect(Math.abs(ends.footer - ends.page), 'footer bottom to page end').toBeLessThanOrEqual(1);
+  expect(Math.abs(ends.side - ends.page), 'sidebar bottom to page end').toBeLessThanOrEqual(1);
+  expect(ends.text, 'the footer text is above the dock').toBeLessThanOrEqual(ends.dock);
+});
+
 /** Waits for the element's animations (the mini player's entry) to end. */
 async function settled(element: Locator) {
   await element.evaluate((node) =>
