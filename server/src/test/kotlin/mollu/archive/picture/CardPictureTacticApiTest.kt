@@ -275,7 +275,7 @@ class CardPictureTacticApiTest : CardPictureDbTest() {
         // No message and no stack: a path names the spool and the picture.
         assertFalse(spool.toString() in output.all, output.all)
         assertFalse(attached in output.all, output.all)
-        assertFalse("	at " in output.all, output.all)
+        assertFalse("\tat " in output.all, output.all)
     }
 
     @Test
