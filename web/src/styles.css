@@ -7941,7 +7941,9 @@ li[data-dnd-dragging] > .drag-handle {
     column-gap: var(--space-2);
   }
 
-  .picture-field > .picture-note {
+  /* A failed replace's reason sits under the slot, like the notes, not in the label column. */
+  .picture-field > .picture-note,
+  .picture-field > .picture-reason {
     grid-column: 2;
   }
 
