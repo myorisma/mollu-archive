@@ -10378,39 +10378,6 @@ li[data-dnd-dragging] > .drag-handle {
   max-width: 48rem;
 }
 
-/* From 110rem the timeline stays 48rem and "날짜 미정" stands beside it, stuck at the top (33.2). */
-@media (width >= 110rem) {
-  .future {
-    display: grid;
-    grid-template-columns: minmax(0, 48rem) minmax(0, 1fr);
-    /* The h1, the intro, the status, then the two dated groups; the undated group spans from the
-       first group's row, and a closing 1fr row takes its extra height when it is the taller. */
-    grid-template-rows: repeat(5, auto) 1fr;
-    column-gap: var(--space-6);
-    align-items: start;
-    max-width: none;
-  }
-
-  .future > * {
-    grid-column: 1;
-  }
-
-  .future > .future-group[aria-labelledby="future-undated"] {
-    grid-column: 2;
-    grid-row: 4 / -1;
-    position: sticky;
-    top: var(--space-5);
-    /* A group taller than the window scrolls inside, so its end is never out of reach. */
-    max-height: calc(100dvh - 2 * var(--space-5));
-    overflow: auto;
-  }
-
-  /* Without the status line (no import yet) the first group is on the third row. */
-  .future:not(:has(> .future-status)) > .future-group[aria-labelledby="future-undated"] {
-    grid-row: 3 / -1;
-  }
-}
-
 .page .future > h1 {
   margin-bottom: var(--space-2);
 }
@@ -10641,8 +10608,7 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 /* Under 48rem the date cell is one line with the state tag at its right; the content goes below,
-   the banner as wide as the content. A row with no date (the Japan-only students) draws no date
-   line, and its state tag sits at the right of the tag line. */
+   the banner as wide as the content. */
 @media (width < 48rem) {
   .future-row {
     grid-template-columns: minmax(0, 1fr) auto;
@@ -10671,15 +10637,6 @@ li[data-dnd-dragging] > .drag-handle {
   .future-tail {
     grid-column: 1 / -1;
     grid-row: 3;
-  }
-
-  .future-row.no-date > .future-date {
-    display: none;
-  }
-
-  .future-row.no-date > .future-head {
-    grid-column: 1;
-    grid-row: 1;
   }
 
   .future-art {

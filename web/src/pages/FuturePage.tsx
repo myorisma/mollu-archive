@@ -9,6 +9,7 @@ import {
   dateCell,
   eventName,
   eventTitle,
+  FALLBACK_NOTE,
   groupForecast,
   INTRO,
   kindOnly,
@@ -17,7 +18,6 @@ import {
   seoulYear,
   statusLine,
   studentName,
-  UNDATED_NOTE,
 } from '../forecast';
 import { DUNGEON_LABELS, KIND_LABELS } from '../labels';
 import { useArrivalFocus } from '../useArrivalFocus';
@@ -26,8 +26,8 @@ type Answer = { status: 'loaded'; forecast: Forecast } | { status: 'failed' };
 
 /**
  * `/future`, the 미래시 (spec 7; docs/design/direction.md 5.14, mockup B4 가): what is open in
- * Korea now and what comes next, in three groups the server decides (진행 중, 다가오는 일정, 날짜
- * 예상 전), each in its order. Everyone sees it. It asks once per visit and does not refresh
+ * Korea now and what comes next, in two groups the server decides (진행 중, 다가오는 일정), each
+ * in its order. Everyone sees it. It asks once per visit and does not refresh
  * while open.
  */
 export function FuturePage() {
@@ -89,7 +89,7 @@ export function FuturePage() {
 function ForecastGroupsView({ forecast, year }: { forecast: Forecast; year: number }) {
   const groups = groupForecast(forecast);
   const upcomingShown = groups.upcoming.length > 0 || groups.pending.length > 0;
-  if (groups.ongoing.length === 0 && !upcomingShown && groups.undated.length === 0) {
+  if (groups.ongoing.length === 0 && !upcomingShown) {
     return (
       <div className="list-empty">
         <p className="list-empty-title">아직 보여 줄 일정이 없습니다.</p>
@@ -127,28 +127,13 @@ function ForecastGroupsView({ forecast, year }: { forecast: Forecast; year: numb
           </ul>
         </section>
       )}
-      {groups.undated.length > 0 && (
-        // A wide screen scrolls it inside (styles.css), so it takes the focus for the keyboard.
-        // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region must take the focus (axe scrollable-region-focusable)
-        <section className="future-group" aria-labelledby="future-undated" tabIndex={0}>
-          <h2 id="future-undated" className="future-group-title">
-            날짜 미정
-          </h2>
-          <p className="future-note">{UNDATED_NOTE}</p>
-          <ul className="future-list">
-            {groups.undated.map((item, index) => (
-              <ForecastRow key={rowKey(item, index)} item={item} year={year} />
-            ))}
-          </ul>
-        </section>
-      )}
     </>
   );
 }
 
 /** The rows have no id of their own; the order never changes while the screen is open. */
 function rowKey(item: ForecastItem, index: number): string {
-  return `${item.kind}-${item.startsAt ?? item.jpStartsAt ?? ''}-${index}`;
+  return `${item.kind}-${item.startsAt ?? item.startsBy ?? ''}-${index}`;
 }
 
 function DateText({ part }: { part: DatePart }) {
@@ -169,12 +154,11 @@ function DateText({ part }: { part: DatePart }) {
  */
 function ForecastRow({ item, year }: { item: ForecastItem; year: number }) {
   const cell = dateCell(item, year);
-  const noDate = cell.main === null && cell.lines.length === 0;
   const alone = kindOnly(item);
   const isEvent = item.kind === 'event' && item.event && !alone;
   const tail = rowTail(item, year);
   return (
-    <li className={`future-item future-row${noDate ? ' no-date' : ''}`}>
+    <li className="future-item future-row">
       <div className="future-date">
         {cell.main && (
           <b>
@@ -202,8 +186,12 @@ function ForecastRow({ item, year }: { item: ForecastItem; year: number }) {
   );
 }
 
-/** What goes under the head: an event's pickup sub-rows, or a forecast pickup row's hint. */
+/**
+ * What goes under the head: an event's pickup sub-rows, a forecast pickup row's hint, or a fallback
+ * line's note.
+ */
 function rowTail(item: ForecastItem, year: number) {
+  if (item.startsBy) return <p className="future-hint">{FALLBACK_NOTE}</p>;
   if (item.kind === 'event' && item.pickups.length > 0)
     return item.pickups.map((pickup) => (
       <div className="future-sub" key={`${pickup.startsAt}-${pickup.students[0]?.id ?? ''}`}>
@@ -215,7 +203,7 @@ function rowTail(item: ForecastItem, year: number) {
         {pickup.state === 'forecast' && <p className="future-hint">{BUNDLE_HINT}</p>}
       </div>
     ));
-  if (item.kind === 'pickup' && item.group !== 'undated' && item.state === 'forecast')
+  if (item.kind === 'pickup' && item.state === 'forecast')
     return <p className="future-hint">{BUNDLE_HINT}</p>;
   return null;
 }
@@ -259,6 +247,13 @@ function NameLine({ item }: { item: ForecastItem }) {
       );
     }
     case 'time_attack': {
+      // A fallback line names its drills on one line (43.4).
+      if (item.startsBy)
+        return (
+          <span className="future-name">
+            {item.timeAttacks.map((each) => DUNGEON_LABELS[each.dungeonType]).join(' · ')}
+          </span>
+        );
       const drill = item.timeAttack;
       if (!drill) return null;
       return (

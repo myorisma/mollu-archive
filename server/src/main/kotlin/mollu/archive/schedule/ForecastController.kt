@@ -125,10 +125,7 @@ class ForecastService(
                             null
                         }
                     },
-                timeAttack =
-                    (details as? TimeAttackDetails)?.let {
-                        ForecastTimeAttackResponse(it.timeAttackId, it.dungeonType, it.terrain, it.armorTypes)
-                    },
+                timeAttack = (details as? TimeAttackDetails)?.let { timeAttack(it) },
                 multiFloorRaid =
                     (details as? MultiFloorRaidDetails)?.let {
                         ForecastMultiFloorRaidResponse(it.multiFloorRaidId, it.bossName, it.terrain, it.armorTypes)
@@ -148,8 +145,13 @@ class ForecastService(
                             students = p.students.map { student(it) },
                         )
                     },
+                startsBy = item.startsBy,
+                timeAttacks = item.timeAttacks.map { timeAttack(it) },
             )
         }
+
+        private fun timeAttack(it: TimeAttackDetails) =
+            ForecastTimeAttackResponse(it.timeAttackId, it.dungeonType, it.terrain, it.armorTypes)
 
         private fun event(details: EventDetails): ForecastEventResponse {
             // A rerun's own ID (10000 + the event ID) was turned into the event ID when read
