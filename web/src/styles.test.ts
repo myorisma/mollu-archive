@@ -411,7 +411,7 @@ describe('the type', () => {
       '.steps-count: var(--size-2xs)',
       '.steps-status kbd, .pal-key: var(--size-2xs)',
       // The card picture slot's paste hint and its line for a picture not stored yet, inside the
-      // 3.75rem slot (direction.md 32.10).
+      // 3.75rem slot (direction.md 3.3, 32.10).
       '.picture-hint: var(--size-2xs)',
       '.picture-pending: var(--size-2xs)',
       // The list's notes under its rows and a phone's picked conditions (direction.md 5.9).
@@ -760,8 +760,6 @@ describe('the rounding (direction.md 4.1)', () => {
     '.visibility-dot',
     '.portrait-shape::before',
     '.portrait-shape > span',
-    // The card picture thumbnail's magnifier mark (direction.md 32.10).
-    '.picture-magnifier',
   ];
 
   it('draws no pill and no circle except the marks', () => {
