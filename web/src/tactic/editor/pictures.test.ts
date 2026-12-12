@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ApiError } from '../../api';
 import type { TacticContent, TacticDocument } from '../../api';
+import { ApiError } from '../../api';
 import { editResponse } from '../../testing/editorFixtures';
 import { EXAMPLE } from '../../testing/tacticFixtures';
 import { setPicture } from './edit';
@@ -8,11 +8,11 @@ import {
   dropGonePictures,
   fitSize,
   PICTURE_CODES,
-  type PictureCode,
-  pictureErrorText,
   PICTURE_LONG_SIDE,
   type PictureCanvas,
+  type PictureCode,
   pictureAlt,
+  pictureErrorText,
   pictureIds,
   picturesTakenOff,
   scalePicture,

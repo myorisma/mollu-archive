@@ -149,7 +149,8 @@ describe('the picture slot', () => {
       selector: selector.trim(),
       body,
     }));
-    const sizing = /(^|[;\s])(width|height|min-width|min-height|max-width|max-height|box-sizing)\s*:/;
+    const sizing =
+      /(^|[;\s])(width|height|min-width|min-height|max-width|max-height|box-sizing)\s*:/;
     const base = rules.filter((rule) => rule.selector === '.picture-slot');
     expect(base).toHaveLength(1);
     expect(base[0].body).toMatch(/width:\s*7rem/);
@@ -189,7 +190,10 @@ describe('the picture slot', () => {
     openCard('코스트 6.5');
     const file = aPicture();
     fireEvent.paste(document.body, {
-      clipboardData: { files: [file], items: [{ kind: 'file', type: file.type, getAsFile: () => file }] },
+      clipboardData: {
+        files: [file],
+        items: [{ kind: 'file', type: file.type, getAsFile: () => file }],
+      },
     });
     await act(() => settle());
     expect(server.requests()).toContain(UPLOAD);
