@@ -57,6 +57,9 @@
  */
 :root {
   color-scheme: only light;
+  /* The scrollbar's room is kept on every page, so the content width does not change as a page
+     starts or stops scrolling (direction.md 33.2). Boxes size from 100%, not 100vw. */
+  scrollbar-gutter: stable;
   /* Slants only where .slant asks for one, and never a faked bold (direction.md 3.3, 3.4). */
   font-synthesis-style: none;
   font-synthesis-weight: none;
@@ -3355,7 +3358,7 @@ input {
 
 .dialog.withdraw-dialog,
 .dialog.delete-dialog {
-  width: min(32rem, calc(100vw - 2rem));
+  width: min(32rem, calc(100% - 2rem));
 }
 
 /* The read screen's "택틱 삭제" (direction.md 29.7): the very end, author only, the shape of 탈퇴. */
@@ -3640,7 +3643,7 @@ input {
 /* The share window (direction.md 5.10 "공유 창"): 32rem, the three ranges as rows of the choice
    grammar with a round radio mark. */
 .share-dialog {
-  width: min(32rem, calc(100vw - 2rem));
+  width: min(32rem, calc(100% - 2rem));
 }
 
 .visibility-list {
@@ -4314,7 +4317,7 @@ input {
 /* The windows (direction.md 5.8 "창"): paper, 8px round, the floating shadow, the scrim behind. */
 .dialog {
   box-sizing: border-box;
-  width: min(40rem, calc(100vw - 2rem));
+  width: min(40rem, calc(100% - 2rem));
   max-height: calc(100vh - 4rem);
   padding: var(--space-5);
   border: 1px solid transparent;
@@ -4357,7 +4360,7 @@ input {
  * a phone), with a head band that reaches its edges: the title after a short sky bar, and a navy ×.
  */
 .dialog.login-popup {
-  width: min(22rem, calc(100vw - 2rem));
+  width: min(22rem, calc(100% - 2rem));
   padding: 0;
 }
 
@@ -5156,7 +5159,7 @@ input {
 /* The searching picker (direction.md 5.8 "학생 고르기 창(검색)"): 32rem wide, its top fixed at
    10vh so it grows only downward as the results come and go. */
 .dialog.picker.is-search {
-  width: min(32rem, calc(100vw - 2rem));
+  width: min(32rem, calc(100% - 2rem));
   max-height: calc(90vh - 1rem);
   margin-block: 10vh auto;
 }

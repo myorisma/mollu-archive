@@ -5,6 +5,7 @@ import {
   createTactic,
   expectPreviewFacesFill,
   openEditor,
+  pageWidth,
   pickerSearch,
   SMALL_DOCUMENT,
   seriousViolations,
@@ -490,7 +491,7 @@ test('the add panel puts students in by keyboard, and stays under the party on a
   const row = await board(page).locator('.fboard').boundingBox();
   if (!sheet || !target || !row) throw new Error('not drawn');
   expect(sheet.y + sheet.height).toBeCloseTo(844, 0);
-  expect(sheet.width).toBeCloseTo(390, 0);
+  expect(sheet.width).toBeCloseTo(await pageWidth(page), 0);
   expect(target.y).toBeGreaterThanOrEqual(0);
   expect(target.y + target.height).toBeLessThanOrEqual(sheet.y);
   expect(row.y).toBeGreaterThanOrEqual(0);

@@ -1,7 +1,15 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
-import { BUSY_TACTIC, createTactic, editPath, expectFits, openEditor, titleBox } from './editor';
+import {
+  BUSY_TACTIC,
+  createTactic,
+  editPath,
+  expectFits,
+  openEditor,
+  pageWidth,
+  titleBox,
+} from './editor';
 import { applyDarkTheme } from './theme-attribute';
 
 // The site frame, 3안 (docs/design/direction.md 31). From 64rem: no header, a 15rem sidebar the
@@ -74,7 +82,7 @@ test('from 64rem there is no header: a sticky full-height sidebar, the page from
 
   // The footer is under the page's column alone.
   const footer = await boxOf(page, '.site-footer');
-  expect([footer.x, footer.width]).toEqual([SIDEBAR, WIDTH - SIDEBAR]);
+  expect([footer.x, footer.width]).toEqual([SIDEBAR, (await pageWidth(page)) - SIDEBAR]);
 
   // At the page's end the sidebar still fills the screen from its top, the foot at its bottom.
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
@@ -191,7 +199,7 @@ test('below 64rem a 56px top bar holds the logo and the menu button, nothing els
   await expect(sideOf(page)).toBeHidden();
   // 56px, and the 4px sky line under it.
   const bar = await boxOf(page, '.frame-bar');
-  expect(bar).toEqual({ x: 0, y: 0, width: 390, height: 60 });
+  expect(bar).toEqual({ x: 0, y: 0, width: await pageWidth(page), height: 60 });
   const logo = await boxOf(page, '.frame-bar .site-logo-paper');
   expect([logo.width, logo.height]).toEqual([105, 40]);
   await expect(barOf(page).getByRole('link', { name: '몰루 아카이브' })).toBeVisible();
@@ -277,9 +285,9 @@ test('the drawer closes by ×, Esc, the scrim, an item, and on a wide screen', a
   await page.keyboard.press('Escape');
   await closed();
 
-  // The scrim: beside the 360px drawer.
+  // The scrim: beside the 360px drawer, short of the scrollbar's room, which it leaves undimmed.
   await menuButton(page).click();
-  await page.mouse.click(380, 400);
+  await page.mouse.click((360 + (await pageWidth(page))) / 2, 400);
   await closed();
 
   await menuButton(page).click();

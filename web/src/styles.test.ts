@@ -1332,3 +1332,20 @@ describe('the editor card band beside the corner tools (T2, T6)', () => {
     ).toBe('calc(100% + 2 * var(--space-4) - 40px)');
   });
 });
+
+describe('the scrollbar keeps its room on every page (direction.md 33.2)', () => {
+  it('reserves the gutter at the root, so the content width never flips', () => {
+    expect(onlyRule(':root').get('scrollbar-gutter')).toBe('stable');
+  });
+
+  it('sizes no box from 100vw, which counts the gutter it cannot use', () => {
+    const wide = RULES.filter((rule) =>
+      [...rule.declarations.entries()].some(
+        ([name, value]) => !name.startsWith('--') && value.includes('100vw'),
+      ),
+    );
+    // The dropdown list is placed in its box, not the viewport; its 100vw only bites under 22rem,
+    // narrower than any window with a classic scrollbar.
+    expect(wide.map((rule) => rule.selector)).toEqual(['.dropdown-list']);
+  });
+});

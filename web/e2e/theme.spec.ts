@@ -535,7 +535,7 @@ test('the logo and the h1 start on one line', async ({ page }, testInfo) => {
     expect(lines.link.left, `at ${width}px`).toBeGreaterThanOrEqual(4);
     expect(lines.link.height, `at ${width}px`).toBeGreaterThanOrEqual(44);
     const widths = await widthsOf(page);
-    expect(widths.scrollWidth, `at ${width}px`).toBeLessThanOrEqual(widths.innerWidth);
+    expect(widths.scrollWidth, `at ${width}px`).toBeLessThanOrEqual(widths.pageWidth);
   }
 });
 
@@ -1042,11 +1042,11 @@ async function waitForScreen(page: Page): Promise<void> {
   await expect(page.getByRole('status').and(page.locator(':not(.home-alert-line)'))).toHaveCount(0);
 }
 
-/** The page's width and the window's: the page scrolls sideways when the first is larger. */
+/** The page's width and the room it has: the page scrolls sideways when the first is larger. */
 function widthsOf(page: Page) {
   return page.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth,
-    innerWidth: window.innerWidth,
+    pageWidth: document.documentElement.getBoundingClientRect().width,
   }));
 }
 
@@ -1061,7 +1061,7 @@ test("a visitor's screens fit 320, 360 and 1280px wide windows", async ({ page }
       await expectThemeAttribute(page, themeOf(testInfo));
       await waitForScreen(page);
       const widths = await widthsOf(page);
-      expect(widths.scrollWidth, `${path} at ${width}px`).toBeLessThanOrEqual(widths.innerWidth);
+      expect(widths.scrollWidth, `${path} at ${width}px`).toBeLessThanOrEqual(widths.pageWidth);
     }
   }
 });
