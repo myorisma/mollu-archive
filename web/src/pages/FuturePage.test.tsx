@@ -187,13 +187,13 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     expect(
       [...container.querySelectorAll('.future-band-head > span')].map((each) => each.textContent),
     ).toEqual(['다음 총력전 늦어지는 중 시험보스나 ', '다음 대결전 D-6 시험보스다 ']);
-    // Read lane by lane, each lane's bars by start; no dates in text.
-    expect(readText(band).replace(/s+/g, ' ').trim()).toBe(
-      '이벤트시험 이벤트 하나 · 복각시험 이벤트 둘이벤트 9003' +
-        '총력전시험보스나' +
-        '대결전시험보스다' +
-        '기타Vol.5 3장시험보스가시험학생라시험학생바',
-    );
+    // Each bar says its kind and dates in text, so the colour is not the only carrier.
+    const bars = [...band.querySelectorAll('.future-bar')];
+    expect(bars.length).toBeGreaterThan(0);
+    for (const bar of bars) {
+      expect(bar.textContent).toMatch(/\([^,()]+, \d+\/\d+( ~ \d+\/\d+|부터)\)$/);
+    }
+    expect(bars[0].textContent).toBe('시험 이벤트 하나 · 복각 (이벤트, 11/24 ~ 12/8)');
   });
 
   it('says "아직 보여 줄 일정이 없습니다." with nothing to show, and draws no group', async () => {

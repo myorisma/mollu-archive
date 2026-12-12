@@ -353,3 +353,9 @@ export function shortName(item: ForecastItem): string {
       return item.label ?? KIND_LABELS.other;
   }
 }
+
+/** What a bar says to a screen reader besides its name: the kind and the dates (colour is not the only carrier). */
+export function barLabel(item: ForecastItem): string {
+  const start = shortDay(item.startsAt as string);
+  return `${KIND_LABELS[item.kind]}, ${item.endsAt ? `${start} ~ ${shortDay(item.endsAt)}` : `${start}부터`}`;
+}

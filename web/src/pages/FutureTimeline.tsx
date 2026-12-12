@@ -1,6 +1,15 @@
 import { Link } from 'react-router';
 import type { ForecastItem } from '../api';
-import { type Bar, daysLeft, dDay, kindTone, nextOf, shortName, timeline } from '../forecast';
+import {
+  type Bar,
+  barLabel,
+  daysLeft,
+  dDay,
+  kindTone,
+  nextOf,
+  shortName,
+  timeline,
+} from '../forecast';
 import { KIND_LABELS } from '../labels';
 
 // The 미래시's second view of the list (direction.md 43.2, 43.3): on a wide page a sticky right
@@ -109,7 +118,12 @@ function Weeks({ items, now, vertical = false }: Omit<Props, 'counts'> & { verti
         vertical ? { ...at(each.from, each.to), left: `${lane * 25}%` } : at(each.from, each.to)
       }
     >
-      {vertical ? null : shortName(each.item)}
+      {vertical ? null : (
+        <>
+          {shortName(each.item)}
+          <span className="visually-hidden"> ({barLabel(each.item)})</span>
+        </>
+      )}
     </span>
   );
   return (

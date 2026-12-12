@@ -329,5 +329,5 @@ test('at 390 the band starts at today, scrolls inside itself, keeps the lane nam
   const after = await name.boundingBox();
   expect(Math.round(after?.x ?? 0)).toBe(Math.round(before?.x ?? 1));
   // The bars carry the names, on one line.
-  await expect(band.locator('.future-bar').first()).toHaveText('시험 이벤트 하나 · 복각');
+  await expect(band.locator('.future-bar').first()).toContainText('시험 이벤트 하나 · 복각');
 });
