@@ -1627,11 +1627,16 @@ describe('the page ground and the raised surfaces (direction.md 51.1)', () => {
     );
     // The 편성 area is split from the steps by the surfaces, not a dotted rule.
     expect(onlyRule('.party-setup').has('border-bottom')).toBe(false);
-    // Its cards keep their pre-51 room (51.0): the gutter (24px, 16px on a phone) cannot take the
-    // surface's 24px + 1px inline padding, so it has none, at every width.
-    expect(onlyRule('.party-setup').get('padding-inline')).toBe('0');
-    expect(onlyRule('.editor-grid').get('gap')).toBe('var(--space-5)');
-    expect(RULES.filter((rule) => rule.selector === '.party-setup').length).toBe(1);
+    // It keeps the surface's usual padding (docs PR 323): no rule of its own sets any.
+    expect(
+      RULES.filter(
+        (rule) =>
+          /(^|[\s,>])\.party-setup(?![-\w])/.test(rule.selector) &&
+          [...rule.declarations.keys()].some((name) =>
+            /^padding(-inline|-left|-right)?$/.test(name),
+          ),
+      ).map((rule) => [...rule.within, rule.selector].join(' ')),
+    ).toEqual([]);
     // A divider's corner ground is the steps box's own.
     expect(onlyRule('.edit-steps > li:where(.step-divider-edit)').get('background')).toBe(
       'var(--surface)',
