@@ -150,7 +150,8 @@ function contrast(a: string, b: string): number {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
-const PAGE_BACKGROUNDS = ['--paper', '--fog', '--mist'];
+// The content area's ground and the raised surfaces on it carry the page's text too (direction.md 51.1).
+const PAGE_BACKGROUNDS = ['--paper', '--fog', '--mist', '--ground', '--surface'];
 
 /** direction.md 2.3: text on its backgrounds needs 4.5:1, lines and focus rings 3:1. */
 const PAIRS: { foreground: string; backgrounds: string[]; minimum: number }[] = [
@@ -163,7 +164,11 @@ const PAIRS: { foreground: string; backgrounds: string[]; minimum: number }[] = 
   // On --mist too: the EX block of the read screen (step 7) puts its tag on it.
   { foreground: '--tag', backgrounds: [...PAGE_BACKGROUNDS, '--error-panel'], minimum: 4.5 },
   { foreground: '--link', backgrounds: PAGE_BACKGROUNDS, minimum: 4.5 },
-  { foreground: '--error', backgrounds: ['--paper', '--fog', '--error-panel'], minimum: 4.5 },
+  {
+    foreground: '--error',
+    backgrounds: ['--paper', '--fog', '--error-panel', '--ground', '--surface'],
+    minimum: 4.5,
+  },
   // The menu items sit on --band-hover while the pointer is on them.
   { foreground: '--on-band', backgrounds: ['--band', '--band-hover'], minimum: 4.5 },
   // The selected party tab and the timing band (the sky band left the buttons, direction.md 30).
@@ -1541,5 +1546,108 @@ describe('block lift under reduced motion', () => {
         rule.declarations.get('transform') === 'none',
     );
     expect(flat.map((rule) => rule.selector)).toEqual([]);
+  });
+});
+
+describe('the page ground and the raised surfaces (direction.md 51.1)', () => {
+  it.each([
+    ['light', '#e8f0f8', '#ffffff', 'transparent'],
+    ['dark', '#07121f', '#11233a', '#1d3452'],
+  ] as const)('%s: the ground, the surface and its edge', (theme, ground, surface, edge) => {
+    const values = tokens(theme);
+    expect(['--ground', '--surface', '--surface-edge'].map((name) => values.get(name))).toEqual([
+      ground,
+      surface,
+      edge,
+    ]);
+  });
+
+  it('lays a soft shadow under a surface in light and none in dark', () => {
+    expect(tokens('light').get('--shadow-surface')).toBe(
+      '0 1px 2px rgb(16 40 72 / 0.06), 0 10px 28px -12px rgb(16 40 72 / 0.18)',
+    );
+    expect(tokens('dark').get('--shadow-surface')).toBe(
+      '0 1px 2px transparent, 0 10px 28px -12px transparent',
+    );
+  });
+
+  it('lifts the dark surface one step above the ground', () => {
+    const dark = tokens('dark');
+    expect(luminance(dark.get('--surface') ?? '')).toBeGreaterThan(
+      luminance(dark.get('--ground') ?? ''),
+    );
+  });
+
+  it('puts the content area on the ground; the body (sidebar and footer) keeps the paper', () => {
+    expect(onlyRule('.page').get('background')).toBe('var(--ground)');
+    expect(onlyRule('body').get('background')).toBe('var(--paper)');
+    // The editor's sticky bar runs across the ground, not as a paper strip.
+    expect(onlyRule('.editor-bar').get('background')).toBe('var(--ground)');
+  });
+
+  it('draws a surface 14px round, 20px 24px 16px inside (16px on a phone), its edge and shadow', () => {
+    const surface = onlyRule('.surface');
+    expect(
+      ['border-radius', 'padding', 'border', 'background', 'box-shadow'].map((name) =>
+        surface.get(name),
+      ),
+    ).toEqual([
+      'var(--radius-surface)',
+      '20px 24px 16px',
+      '1px solid var(--surface-edge)',
+      'var(--surface)',
+      'var(--shadow-surface)',
+    ]);
+    expect(ROOT.get('--radius-surface')).toBe('14px');
+    expect(onlyRule('.surface', ['@media (width < 40rem)']).get('padding')).toBe('var(--space-4)');
+    expect(onlyRule('.surface > h2:first-child').get('margin-top')).toBe('0');
+  });
+
+  it('draws a quiet group as a surface with no fill or shadow, in a --line edge', () => {
+    const quiet = onlyRule('.surface.is-quiet');
+    expect(['border-color', 'background', 'box-shadow'].map((name) => quiet.get(name))).toEqual([
+      'var(--line)',
+      'none',
+      'none',
+    ]);
+  });
+
+  it('leaves the old fog panel looks to the surface', () => {
+    for (const selector of ['.filter', '.steps-box']) {
+      const own = onlyRule(selector);
+      expect(
+        ['border', 'border-radius', 'background', 'padding'].filter((name) => own.has(name)),
+        selector,
+      ).toEqual(selector === '.steps-box' ? ['padding'] : []);
+    }
+    // The steps box keeps its edge-to-edge head band: no padding, the head's top corners its own.
+    expect(onlyRule('.steps-box').get('padding')).toBe('0');
+    expect(onlyRule('.steps-head').get('border-radius')).toBe(
+      'calc(var(--radius-surface) - 1px) calc(var(--radius-surface) - 1px) 0 0',
+    );
+    // The 편성 area is split from the steps by the surfaces, not a dotted rule.
+    expect(onlyRule('.party-setup').has('border-bottom')).toBe(false);
+    // A divider's corner ground is the steps box's own.
+    expect(onlyRule('.edit-steps > li:where(.step-divider-edit)').get('background')).toBe(
+      'var(--surface)',
+    );
+  });
+
+  it('raises nothing inside a surface: the folded filter is raised by its fold alone', () => {
+    const fold = onlyRule('.filter-fold');
+    expect(['border', 'border-radius', 'background', 'box-shadow'].map((n) => fold.get(n))).toEqual(
+      [
+        '1px solid var(--surface-edge)',
+        'var(--radius-surface)',
+        'var(--surface)',
+        'var(--shadow-surface)',
+      ],
+    );
+    const inner = onlyRule('.filter-fold > .filter');
+    expect(['box-shadow', 'background', 'padding'].map((n) => inner.get(n))).toEqual([
+      'none',
+      'none',
+      'var(--space-4)',
+    ]);
   });
 });
