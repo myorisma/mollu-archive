@@ -84,7 +84,9 @@ for (const width of [390, 768, 1280]) {
       const out: string[] = [];
       for (const card of document.querySelectorAll('.fcard')) {
         const edge = card.getBoundingClientRect();
-        for (const part of card.querySelectorAll('.fcard-base, .fcard-variant, .fcard-noface')) {
+        for (const part of card.querySelectorAll(
+          '.fcard-base, .fcard-variant, .fcard-noface > span',
+        )) {
           const text = part.textContent ?? '';
           const style = getComputedStyle(part);
           const lines = new Set<number>();
