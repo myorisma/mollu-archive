@@ -19,7 +19,8 @@ import java.util.HexFormat
 /**
  * The asset store in a private S3 bucket, for production (plan step 4, sections 3 and 9). Visitors
  * get the objects through CloudFront; this store only writes, reads, lists and deletes them. It is
- * opened by the copy commands only ([AssetStores.open]); the web app never creates an S3 client.
+ * opened by the copy commands, the card picture worker and clean-card-pictures only
+ * ([AssetStores.open]); the web app never creates an S3 client.
  *
  * - [put] sends `Content-Type`, `Cache-Control: public, max-age=31536000, immutable` (a day for
  *   card pictures, [cacheControlOf]) and the SHA-256 of the bytes (`x-amz-checksum-sha256`); S3

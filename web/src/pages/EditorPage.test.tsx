@@ -102,6 +102,7 @@ const savedAnswer = (revision: number) => (request: Sent) => {
     revision,
     updatedAt: '2026-11-28T02:00:00Z',
     title: title.trim() === '' ? `${EDIT_BOSS.name} 택틱` : title,
+    droppedPictureIds: [],
   });
 };
 
@@ -778,7 +779,12 @@ describe('EditorPage', () => {
     typeTitle('그사이 쓴 제목');
     await act(async () => {
       save.release(
-        Response.json({ revision: 4, updatedAt: '2026-11-28T02:00:00Z', title: '시험 보스 택틱' }),
+        Response.json({
+          revision: 4,
+          updatedAt: '2026-11-28T02:00:00Z',
+          title: '시험 보스 택틱',
+          droppedPictureIds: [],
+        }),
       );
       await settle();
     });
@@ -1283,7 +1289,12 @@ describe('EditorPage palette: the boss gimmicks', () => {
             sent.bossKey === OTHER_BOSS.key && sent.title === `${EDIT_BOSS.name} 택틱`
               ? `${OTHER_BOSS.name} 택틱`
               : sent.title;
-          return Response.json({ revision: 4, updatedAt: '2026-11-28T02:00:00Z', title: renamed });
+          return Response.json({
+            revision: 4,
+            updatedAt: '2026-11-28T02:00:00Z',
+            title: renamed,
+            droppedPictureIds: [],
+          });
         },
       },
       { ...base, tactic: { ...base.tactic, title: `${EDIT_BOSS.name} 택틱` } },
@@ -3053,7 +3064,12 @@ describe('EditorPage: the share window', () => {
 
     await act(async () => {
       save.release(
-        Response.json({ revision: 4, updatedAt: '2026-11-28T02:00:00Z', title: '새 제목' }),
+        Response.json({
+          revision: 4,
+          updatedAt: '2026-11-28T02:00:00Z',
+          title: '새 제목',
+          droppedPictureIds: [],
+        }),
       );
       await settle();
     });

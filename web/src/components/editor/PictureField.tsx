@@ -3,6 +3,7 @@ import { type CardStep, uploadCardPicture } from '../../api';
 import { setPicture } from '../../tactic/editor/edit';
 import { browserCanvas } from '../../tactic/editor/pictureCanvas';
 import {
+  GIVEN_UP_PICTURE,
   pictureAlt,
   pictureErrorText,
   scalePicture,
@@ -105,6 +106,7 @@ export function PictureField({ party, step }: { party: number; step: CardStep })
       }
       const { id, ...stored } = answer;
       pictures.add(id, { ...stored, local });
+      pictures.picked(step.id);
       // The picture belongs to the step: an upload that lands after its card was closed still
       // goes on that card.
       edit((now) => setPicture(now, party, step.id, { id }));
@@ -158,8 +160,11 @@ export function PictureField({ party, step }: { party: number; step: CardStep })
   }, []);
 
   // A failed upload on a registered card is a failed replace: the slot stays registered and its
-  // reason shows under the row. Only a failed first upload gives the failed slot.
-  const failedFirst = upload.kind === 'failed' && !known;
+  // reason shows under the row. Only a failed first upload gives the failed slot, and so does a
+  // draft's picture the worker gave up on (plan 5.1), until the next pick.
+  const givenUp = upload.kind === 'idle' && !known && pictures.givenUp(step.id);
+  const failedFirst = (upload.kind === 'failed' && !known) || givenUp;
+  const failedReason = upload.kind === 'failed' ? upload.reason : GIVEN_UP_PICTURE;
   const failedReplace = upload.kind === 'failed' && known ? upload.reason : null;
   const state =
     upload.kind === 'uploading'
@@ -233,7 +238,7 @@ export function PictureField({ party, step }: { party: number; step: CardStep })
           </div>
         ) : failedFirst ? (
           <p className="picture-reason" role="alert">
-            {upload.reason}
+            {failedReason}
           </p>
         ) : (
           known && (

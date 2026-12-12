@@ -99,7 +99,12 @@ export function tacticStore(tactic: TacticContent, path = '/api/v1/tactics/T1') 
         row.draftSavedAt = null;
         row.updatedAt = STORED_AT;
         row.revision += 1;
-        return Response.json({ revision: row.revision, updatedAt: STORED_AT, title });
+        return Response.json({
+          revision: row.revision,
+          updatedAt: STORED_AT,
+          title,
+          droppedPictureIds: [],
+        });
       });
     },
     [`DELETE ${path}/draft?*`]: (request: Sent) => {

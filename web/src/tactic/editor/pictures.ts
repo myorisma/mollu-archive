@@ -125,6 +125,12 @@ const PICTURE_MESSAGES: Record<PictureCode, string> = {
 /** A file the browser itself cannot read: the same words as the server's `pictureFormat`. */
 export const UNREADABLE_PICTURE = PICTURE_MESSAGES.pictureFormat;
 
+/**
+ * The failed slot's reason for a picture the draft names that the server no longer has: the
+ * worker gave up storing it (plan 5.1). AI wording.
+ */
+export const GIVEN_UP_PICTURE = '그림을 저장하지 못했습니다. 다시 골라 주세요.';
+
 /** The failed slot's reason for an upload that did not go through. */
 export function pictureErrorText(error: unknown): string {
   if (

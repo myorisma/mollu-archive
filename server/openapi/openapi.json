@@ -3542,6 +3542,12 @@
       "SaveTacticResponse" : {
         "type" : "object",
         "properties" : {
+          "droppedPictureIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
           "revision" : {
             "type" : "integer",
             "format" : "int64"
@@ -3554,7 +3560,7 @@
             "format" : "date-time"
           }
         },
-        "required" : [ "revision", "title", "updatedAt" ]
+        "required" : [ "droppedPictureIds", "revision", "title", "updatedAt" ]
       },
       "ScheduleAdminProblem" : {
         "type" : "object",

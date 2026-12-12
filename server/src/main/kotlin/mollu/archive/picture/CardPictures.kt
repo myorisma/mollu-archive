@@ -58,11 +58,15 @@ class CardPictures(
         if (assets.isLocal) LocalFolderAssetStore(AssetStores.localFolder(assets.storeRoot)) else null
     }
 
-    /** What a save may store: [document] without removed pictures, and the IDs it keeps, in order. */
+    /**
+     * What a save may store: [document] without removed pictures, the IDs it keeps, in order, and
+     * the removed IDs it [dropped], in document order (the save's answer, plan 3.1).
+     */
     class SaveCheck(
         val errors: List<TacticError>,
         val document: TacticDocument,
         val kept: List<String>,
+        val dropped: List<String>,
     )
 
     /**
@@ -86,7 +90,7 @@ class CardPictures(
         root: String,
     ): SaveCheck {
         val refs = refsOf(document)
-        if (refs.isEmpty()) return SaveCheck(emptyList(), document, emptyList())
+        if (refs.isEmpty()) return SaveCheck(emptyList(), document, emptyList(), emptyList())
         val rows =
             dsl
                 .select(CARD_PICTURES.ID, CARD_PICTURES.TACTIC_ID, CARD_PICTURES.STATE, CARD_PICTURES.BYTES)
@@ -100,6 +104,7 @@ class CardPictures(
 
         val errors = mutableListOf<TacticError>()
         val dropped = HashSet<Pair<Int, Int>>()
+        val droppedIds = LinkedHashSet<String>()
         val kept = LinkedHashSet<String>()
         var count = otherCount
         var bytes = otherBytes
@@ -113,6 +118,7 @@ class CardPictures(
 
                 row.value3() == REMOVED -> {
                     dropped += ref.party to ref.step
+                    droppedIds += ref.id
                 }
 
                 ref.id in kept -> {
@@ -136,6 +142,7 @@ class CardPictures(
             errors,
             withPictures(document) { party, step, _ -> (party to step) !in dropped },
             kept.toList(),
+            droppedIds.toList(),
         )
     }
 

@@ -7,6 +7,7 @@ import {
 } from '../../api';
 import { draftOf, startingContent } from './draftReader';
 import { sameContent } from './edit';
+import { dropGonePictures } from './pictures';
 import {
   DroppedDraftError,
   discardJob,
@@ -63,10 +64,17 @@ export type AutosaveSnapshot = {
 
 export type SaveOutcome =
   /**
-   * [content] is what the server holds now: [sent], with the title the server stored. An empty
-   * title is stored as "{boss name} 택틱" (spec 8), so the two can differ in the title only.
+   * [content] is what the server holds now: [sent], with the title the server stored and without
+   * the removed pictures it [dropped]. An empty title is stored as "{boss name} 택틱" (spec 8), and
+   * a removed picture is no picture (card pictures plan 3.1), so the two differ in those only.
    */
-  | { kind: 'saved'; content: TacticContent; sent: TacticContent; updatedAt: string }
+  | {
+      kind: 'saved';
+      content: TacticContent;
+      sent: TacticContent;
+      updatedAt: string;
+      dropped: readonly string[];
+    }
   | { kind: 'rejected'; content: TacticContent; errors: readonly TacticError[] }
   | { kind: 'conflict' }
   | { kind: 'failed' }
@@ -456,15 +464,26 @@ export class Autosave {
       const content = this.content;
       try {
         const answer = await this.options.queue.enqueue(saveJob(this.options.publicId, content));
-        const stored =
+        const titled =
           answer.title === content.title ? content : { ...content, title: answer.title };
+        const dropped = answer.droppedPictureIds;
+        const stored =
+          dropped.length === 0
+            ? titled
+            : dropGonePictures(titled, (id) => !dropped.includes(id)).content;
         this.serverSaved = stored;
         this.serverSavedAt = answer.updatedAt;
         this.target = draftOf(stored);
         this.targetAt = null;
         this.serverHasDraft = false;
         this.rejected = null;
-        return { kind: 'saved', content: stored, sent: content, updatedAt: answer.updatedAt };
+        return {
+          kind: 'saved',
+          content: stored,
+          sent: content,
+          updatedAt: answer.updatedAt,
+          dropped,
+        };
       } catch (error: unknown) {
         const stale = error instanceof StaleRevisionError;
         if (stale || (error instanceof ApiError && error.status === 409)) {

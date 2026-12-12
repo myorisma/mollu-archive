@@ -9,7 +9,12 @@ import { EXAMPLE } from '../testing/tacticFixtures';
 
 const PUT = 'PUT /api/v1/tactics/T1';
 const savedAnswer = () =>
-  Response.json({ revision: 4, updatedAt: '2026-11-28T02:00:00Z', title: '시험 택틱' });
+  Response.json({
+    revision: 4,
+    updatedAt: '2026-11-28T02:00:00Z',
+    title: '시험 택틱',
+    droppedPictureIds: [],
+  });
 
 // The steps box's header, the keys 1–6 and the document undo (direction.md 29.8).
 

@@ -186,6 +186,7 @@ function firstShownError(selector: string): HTMLElement | undefined {
 }
 
 const NO_NOTES: ReadonlyMap<string, PictureNote> = new Map();
+const NO_STEPS: ReadonlySet<string> = new Set();
 
 /** The pictures of an edit answer, by ID: those the server still has (plan 3.1). */
 const knownPictures = (response: TacticEditResponse): ReadonlyMap<string, KnownPicture> =>
@@ -194,26 +195,44 @@ const knownPictures = (response: TacticEditResponse): ReadonlyMap<string, KnownP
 /**
  * [state] without the pictures the server no longer has (plan 2026-12-08-card-pictures, 3.1): the
  * saved content, the edited one and the offered draft, each the same object as before where they
- * were one. [notes] names the edited cards that lost one.
+ * were one. [notes] names the edited cards that lost one the saved content names too. A picture
+ * only the draft names was an upload the worker gave up on (plan 5.1): its card's step ID is in
+ * [givenUp], and its slot shows the failed state until the next pick.
  */
 function withoutGonePictures(
   state: ReturnType<typeof openingState>,
   pictures: ReadonlyMap<string, KnownPicture>,
-): ReturnType<typeof openingState> & { notes: ReadonlyMap<string, PictureNote> } {
+): ReturnType<typeof openingState> & {
+  notes: ReadonlyMap<string, PictureNote>;
+  givenUp: ReadonlySet<string>;
+} {
   const live = (id: string) => pictures.has(id);
+  const inSaved = pictureIds(state.saved);
   const saved = dropGonePictures(state.saved, live).content;
   const edited = dropGonePictures(state.edited, live);
   const editedContent = state.edited === state.saved ? saved : edited.content;
-  const draftOf = (draft: TacticContent) =>
-    draft === state.edited ? editedContent : dropGonePictures(draft, live).content;
+  const givenUp = new Set<string>();
+  const draftOf = (draft: TacticContent) => {
+    const dropped = dropGonePictures(draft, live);
+    for (const each of dropped.dropped) if (!inSaved.has(each.id)) givenUp.add(each.stepId);
+    return draft === state.edited ? editedContent : dropped.content;
+  };
   const notice: DraftNotice =
     state.notice?.kind === 'offer' || state.notice?.kind === 'continuing'
       ? { ...state.notice, draft: draftOf(state.notice.draft) }
       : state.notice;
   const notes = new Map(
-    edited.dropped.map((each) => [noteKey(each.party, each.stepId), 'removed' as const]),
+    edited.dropped
+      .filter((each) => inSaved.has(each.id))
+      .map((each) => [noteKey(each.party, each.stepId), 'removed' as const]),
   );
-  return { saved, edited: editedContent, notice, notes: notes.size > 0 ? notes : NO_NOTES };
+  return {
+    saved,
+    edited: editedContent,
+    notice,
+    notes: notes.size > 0 ? notes : NO_NOTES,
+    givenUp: givenUp.size > 0 ? givenUp : NO_STEPS,
+  };
 }
 
 /**
@@ -259,6 +278,8 @@ export function Editor({
   const [deletedBySave] = useState(() => new Set<string>());
   /** Why cards lost their pictures, until the next edit (direction.md 32.10). */
   const [notes, setNotes] = useState(opening.notes);
+  /** The cards whose draft picture the worker gave up on, by step ID, until the next pick (5.1). */
+  const [givenUp, setGivenUp] = useState(opening.givenUp);
   const [saved, setSaved] = useState(opening.saved);
   // The hand-over only on an editor that accepts edits: a locked one has none (spec 6.1).
   const [edited, setEdited] = useState(() =>
@@ -273,8 +294,11 @@ export function Editor({
   lockedRef.current = locked;
   /** A "버리기" is on its way: what a 409 check finds is the discard's to show. */
   const discarding = useRef(false);
-  /** A save landed with [stored]: the pictures it dropped are deleted. Set below. */
-  const savedOver = useRef<(stored: TacticContent) => void>(() => {});
+  /**
+   * A save landed with [stored]: the pictures it no longer names are forgotten, and those it
+   * deleted, not the removed ones it [dropped], are marked so. Set below.
+   */
+  const savedOver = useRef<(stored: TacticContent, dropped?: readonly string[]) => void>(() => {});
   /** Shows a landed save; set below, once what it uses is there. */
   const applySaved = useRef<(outcome: SavedOutcome) => void>(() => {});
   const noticeRef = useRef<HTMLElement>(null);
@@ -511,11 +535,12 @@ export function Editor({
     setEdited(next);
   }, []);
 
-  savedOver.current = (stored) => {
+  savedOver.current = (stored, dropped = []) => {
     const now = pictureIds(stored);
     const gone = [...pictureIds(saved)].filter((id) => !now.has(id));
+    for (const id of gone) if (!dropped.includes(id)) deletedBySave.add(id);
+    gone.push(...dropped);
     if (gone.length === 0) return;
-    for (const id of gone) deletedBySave.add(id);
     setKnown((map) => {
       const next = new Map(map);
       for (const id of gone) {
@@ -527,14 +552,23 @@ export function Editor({
     });
   };
 
-  applySaved.current = ({ content: stored, sent, updatedAt }) => {
-    savedOver.current(stored);
+  applySaved.current = ({ content: stored, sent, updatedAt, dropped }) => {
+    savedOver.current(stored, dropped);
     setSaved(stored);
     // An emptied title came back as "{boss name} 택틱" (spec 8): the field shows it, unless the
     // person has typed in it while the save was on its way.
     if (stored.title !== sent.title) {
       const now = latestEdited.current;
       if (now.title === sent.title) replaceEdited(setCover(now, 'title', stored.title));
+    }
+    // The removed pictures the server dropped come off the cards too, as on load (plan 3.1).
+    if (dropped.length > 0) {
+      const off = dropGonePictures(latestEdited.current, (id) => !dropped.includes(id));
+      if (off.content !== latestEdited.current) replaceEdited(off.content);
+      const lost = new Map(
+        off.dropped.map((each) => [noteKey(each.party, each.stepId), 'removed' as const]),
+      );
+      setNotes(lost.size > 0 ? lost : NO_NOTES);
     }
     setSavedAt(updatedAt);
     setNotice(null);
@@ -701,6 +735,7 @@ export function Editor({
   };
 
   // Its own context, which changes only with the pictures and the notices (PicturesContext.tsx).
+  const showingOffer = notice?.kind === 'offer';
   const redoPicture = useRef(() => {});
   redoPicture.current = () => travel('redo');
   const pictures = useMemo<PicturesApi>(
@@ -708,10 +743,19 @@ export function Editor({
       publicId,
       picture: (id) => known.get(id),
       note: (at, stepId) => notes.get(noteKey(at, stepId)),
+      // While the saved content is shown under the offer, the draft's cards are not on screen.
+      givenUp: (stepId) => !showingOffer && givenUp.has(stepId),
       add: (id, picture) => setKnown((now) => new Map(now).set(id, picture)),
+      picked: (stepId) =>
+        setGivenUp((now) => {
+          if (!now.has(stepId)) return now;
+          const next = new Set(now);
+          next.delete(stepId);
+          return next;
+        }),
       redo: () => redoPicture.current(),
     }),
-    [publicId, known, notes],
+    [publicId, known, notes, givenUp, showingOffer],
   );
 
   const parties = edited.document.parties;
@@ -939,6 +983,7 @@ export function Editor({
     const next = withoutGonePictures(openingState(fresh), pictures);
     setKnown(pictures);
     setNotes(next.notes);
+    setGivenUp(next.givenUp);
     autosave.reloaded(fresh, next.edited, locks(next.notice));
     if (next.notice?.kind === 'continuing') autosave.continueWith(next.edited);
     setVisibility(fresh.visibility);
@@ -1056,6 +1101,7 @@ export function Editor({
           setSaved(outcome.saved);
           replaceEdited(outcome.saved);
           setNotice(null);
+          setGivenUp(NO_STEPS);
           setSavedAt(outcome.savedAt);
           startOver();
           setResult({ kind: 'discarded', earlierSave: outcome.earlierSave });

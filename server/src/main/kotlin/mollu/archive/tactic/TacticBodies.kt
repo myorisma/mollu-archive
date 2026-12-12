@@ -93,6 +93,13 @@ data class SaveTacticResponse(
      * the old boss's temporary name in a save that changed the boss (spec 8).
      */
     val title: String,
+    /**
+     * The card pictures this save dropped from the stored document because they are removed (an
+     * upload the worker gave up on, an admin removal, or one an earlier save deleted that an undo
+     * brought back; plan 3.1), in document order. The screen takes them off its cards. Empty when
+     * none were dropped.
+     */
+    val droppedPictureIds: List<String>,
 ) : TacticJsonBody
 
 /** The draft is the screen's to shape (step 9); the server keeps it as a JSON object. */

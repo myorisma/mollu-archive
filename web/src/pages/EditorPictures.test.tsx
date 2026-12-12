@@ -24,8 +24,9 @@ vi.mock('../tactic/editor/pictureCanvas', () => ({
 
 const UPLOAD = 'POST /api/v1/tactics/T1/pictures';
 const PUT = 'PUT /api/v1/tactics/T1';
-const savedAnswer = () =>
-  Response.json({ revision: 4, updatedAt: '2026-11-28T02:00:00Z', title: '시험 택틱' });
+const answerSaved = (droppedPictureIds: string[] = [], title = '시험 택틱') =>
+  Response.json({ revision: 4, updatedAt: '2026-11-28T02:00:00Z', title, droppedPictureIds });
+const savedAnswer = () => answerSaved();
 
 const picture = (id: string) => ({
   url: `/assets/pictures/${id}.webp`,
@@ -583,11 +584,11 @@ describe('a picture the server no longer has', () => {
     expect(within(card('s1')).getByRole('button', { name: /그림 등록/ })).toBeTruthy();
   });
 
-  it('is dropped from a draft that is continued', async () => {
+  it('is dropped from a draft that is continued when the saved document names it too', async () => {
     const draft = { v: 2, tactic: tacticWith({ s1: 'p_gone' }, []).tactic };
     editServer(
       {},
-      tacticWith({}, [], {
+      tacticWith({ s1: 'p_gone' }, [], {
         draft: { ...draft, tactic: { ...draft.tactic, title: '임시저장 제목' } },
         draftSavedAt: '2026-11-28T01:00:00Z',
       }),
@@ -596,9 +597,87 @@ describe('a picture the server no longer has', () => {
     fireEvent.click(screen.getByRole('button', { name: '이어서 편집' }));
     await act(() => settle());
     openCard('코스트 6.5');
+    expect(slot('s1')[0].classList).not.toContain('is-failed');
     expect(within(card('s1')).getByRole('button', { name: /그림 등록/ })).toBeTruthy();
   });
 
+  it('is dropped after a save that answers it dropped, with the notice', async () => {
+    const server = editServer(
+      { [PUT]: () => answerSaved(['p_live'], '바뀐 제목') },
+      tacticWith({ s1: 'p_live', s2: 'p_kept' }, ['p_live', 'p_kept']),
+    );
+    await openEditor();
+    fireEvent.change(screen.getByRole('textbox', { name: '택틱 제목' }), {
+      target: { value: '바뀐 제목' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await act(() => settle());
+    expect(lastSaved(server)[0]).toMatchObject({ picture: { id: 'p_live' } });
+
+    expect(card('s1').textContent).toContain('지워진 그림이라 이 카드에서 빠졌습니다');
+    expect(within(card('s1')).queryByRole('img')).toBeNull();
+    expect(within(card('s2')).getByRole('img', { name: '카드 그림 · 03:30.000' })).toBeTruthy();
+    // The edited content is what the server stored: nothing is left unsaved.
+    expect(screen.queryByText('저장하지 않은 편집 내용이 있습니다')).toBeNull();
+    openCard('코스트 6.5');
+    expect(within(card('s1')).getByRole('button', { name: /그림 등록/ })).toBeTruthy();
+  });
+});
+
+describe('a picture the worker gave up on (plan 5.1)', () => {
+  const GIVEN_UP = '그림을 저장하지 못했습니다. 다시 골라 주세요.';
+
+  /** The saved tactic has no picture; its draft names [id], which the edit answer lacks. */
+  function draftNaming(id: string) {
+    const draft = { v: 2, tactic: tacticWith({ s1: id }, []).tactic };
+    return tacticWith({}, [], {
+      draft: { ...draft, tactic: { ...draft.tactic, title: '임시저장 제목' } },
+      draftSavedAt: '2026-11-28T01:00:00Z',
+    });
+  }
+
+  it('shows the failed slot with the reason and 다시 고르기 in the continued draft', async () => {
+    editServer({}, draftNaming('p_gaveup'));
+    await openEditor();
+    fireEvent.click(screen.getByRole('button', { name: '이어서 편집' }));
+    await act(() => settle());
+    openCard('코스트 6.5');
+
+    expect(slot('s1')).toHaveLength(1);
+    expect(slot('s1')[0].classList).toContain('is-failed');
+    expect(card('s1').textContent).toContain(GIVEN_UP);
+    expect(within(card('s1')).getByRole('button', { name: '다시 고르기' })).toBeTruthy();
+    expect(card('s1').textContent).not.toContain('지워진 그림이라');
+  });
+
+  it('is replaced by the next pick, and the save never sends the given-up ID', async () => {
+    const server = editServer(
+      { [UPLOAD]: () => uploaded('p_new'), [PUT]: () => answerSaved([], '임시저장 제목') },
+      draftNaming('p_gaveup'),
+    );
+    await openEditor();
+    fireEvent.click(screen.getByRole('button', { name: '이어서 편집' }));
+    await act(() => settle());
+    openCard('코스트 6.5');
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await act(() => settle());
+    expect(lastSaved(server)[0]).not.toHaveProperty('picture');
+    expect(slot('s1')[0].classList).toContain('is-failed');
+
+    await choose('s1');
+    expect(slot('s1')[0].classList).toContain('is-registered');
+    expect(card('s1').textContent).not.toContain(GIVEN_UP);
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await act(() => settle());
+    expect(lastSaved(server)[0]).toMatchObject({ picture: { id: 'p_new' } });
+    // Taken off again, the card is empty, not failed.
+    fireEvent.click(within(card('s1')).getByRole('button', { name: '지우기' }));
+    await act(() => settle());
+    expect(slot('s1')[0].classList).toContain('is-empty');
+  });
+});
+
+describe('a picture the server no longer has, after an undo', () => {
   it('comes off with the undo notice and [다시 실행] when the undo takes it off', async () => {
     editServer({ [UPLOAD]: () => uploaded('p_new') }, tacticWith({}, []));
     await openEditor();

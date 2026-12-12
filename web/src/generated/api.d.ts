@@ -1105,6 +1105,7 @@ export interface components {
             tactic: components["schemas"]["TacticContent"];
         };
         SaveTacticResponse: {
+            droppedPictureIds: string[];
             /** Format: int64 */
             revision: number;
             title: string;
