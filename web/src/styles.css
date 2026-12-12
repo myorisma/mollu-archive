@@ -8507,20 +8507,6 @@ li[data-dnd-dragging] > .drag-handle {
   background: var(--fog);
 }
 
-.filter-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  margin-bottom: var(--space-3);
-}
-
-.page .filter-head h2 {
-  margin: 0;
-  font-size: var(--size-sm);
-}
-
 .filter-row {
   display: flex;
   flex-wrap: wrap;
@@ -8579,6 +8565,48 @@ li[data-dnd-dragging] > .drag-handle {
    unforced ink here, so it is painted in ButtonText like the button's words. */
 @media (forced-colors: active) {
   .filter-detail-chevron {
+    forced-color-adjust: none;
+    background-color: ButtonText;
+  }
+}
+
+/* The quiet reset at the detail row's end (direction.md 49.2): no border, no ground, not red. */
+.filter-reset {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  min-height: 2.75rem;
+  padding: 0 0.625rem;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.filter-reset:hover {
+  background: var(--paper);
+}
+
+.filter-reset-icon {
+  display: inline-block;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  background-color: currentColor;
+  mask-image: url("./assets/reset-arrow.svg");
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+}
+
+@media (forced-colors: active) {
+  .filter-reset-icon {
     forced-color-adjust: none;
     background-color: ButtonText;
   }
