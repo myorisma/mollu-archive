@@ -10543,8 +10543,10 @@ li[data-dnd-dragging] > .drag-handle {
   margin: 0;
 }
 
+/* The kind word is the kind colour pulled toward --ink, so it reads on paper and fog in both themes
+   (the raw sky and pink are under 4.5:1; direction.md 43.1). */
 .future-k {
-  color: var(--kc);
+  color: color-mix(in srgb, var(--kc) 35%, var(--ink));
   font-size: var(--size-2xs);
   font-weight: 700;
 }

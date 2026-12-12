@@ -20,6 +20,7 @@ import {
   seoulYear,
   statusLine,
   studentName,
+  tacticQuery,
   WITH_EVENT,
 } from '../forecast';
 import { DUNGEON_LABELS, KIND_LABELS } from '../labels';
@@ -141,11 +142,11 @@ function MonthSection({ id, head, children }: { id: string; head: string; childr
 }
 
 /**
- * How many public tactics each boss of an assault row has (43.1 "이 보스 택틱 N개"), from the
+ * How many public tactics each boss and content of an assault row has (43.1 "이 보스 택틱 N개"), from the
  * tactic list's own count, so the number is what the link shows. A boss that fails stays unknown.
  */
 function useTacticCounts(items: ForecastItem[]): Map<string, number> {
-  const keys = [...new Set(items.flatMap((item) => (item.assault ? [item.assault.bossKey] : [])))];
+  const keys = [...new Set(items.flatMap((item) => tacticQuery(item) ?? []))];
   const joined = keys.join(',');
   const [counts, setCounts] = useState(new Map<string, number>());
   // [joined] stands for [keys]: the same bosses ask nothing again.
@@ -153,7 +154,7 @@ function useTacticCounts(items: ForecastItem[]): Map<string, number> {
   useEffect(() => {
     const controller = new AbortController();
     for (const key of keys)
-      fetchPublicTactics(`boss=${encodeURIComponent(key)}`, controller.signal)
+      fetchPublicTactics(key, controller.signal)
         .then((list) => setCounts((before) => new Map(before).set(key, list.totalCount)))
         .catch(() => {});
     return () => controller.abort();
@@ -232,9 +233,7 @@ function ForecastRow({
           )}
         </p>
         {!alone && item.kind !== 'pickup' && <NameLine item={item} />}
-        {item.assault && (
-          <TacticsLink bossKey={item.assault.bossKey} count={counts.get(item.assault.bossKey)} />
-        )}
+        {item.assault && <TacticsLink query={tacticQuery(item)} counts={counts} />}
         {item.kind === 'event' &&
           item.pickups.map((pickup) => {
             const head = pickupHeadLine(item, pickup, seoulYear(now));
@@ -261,8 +260,9 @@ function rowNote(item: ForecastItem): string | null {
 }
 
 /** "이 보스 택틱 N개 ›", or with none "아직 택틱 없음 · 첫 택틱 쓰기 ›" (43.1); nothing until known. */
-function TacticsLink({ bossKey, count }: { bossKey: string; count: number | undefined }) {
-  if (count === undefined) return null;
+function TacticsLink({ query, counts }: { query: string | null; counts: Map<string, number> }) {
+  const count = query === null ? undefined : counts.get(query);
+  if (query === null || count === undefined) return null;
   if (count === 0)
     return (
       <Link className="future-link" to="/tactics/new">
@@ -270,7 +270,7 @@ function TacticsLink({ bossKey, count }: { bossKey: string; count: number | unde
       </Link>
     );
   return (
-    <Link className="future-link" to={`/tactics?boss=${encodeURIComponent(bossKey)}`}>
+    <Link className="future-link" to={`/tactics?${query}`}>
       이 보스 택틱 {count}개
     </Link>
   );

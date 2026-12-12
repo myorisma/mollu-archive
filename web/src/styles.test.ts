@@ -224,6 +224,14 @@ const CASES = (['light', 'dark'] as const).flatMap((theme) =>
   ),
 );
 
+describe('the 미래시 kind word', () => {
+  it('is 35% kind colour over --ink, not the raw kind colour', () => {
+    expect(onlyRule('.future-k').get('color')).toBe(
+      'color-mix(in srgb, var(--kc) 35%, var(--ink))',
+    );
+  });
+});
+
 describe('the color tokens', () => {
   it('are the only place that uses light-dark()', () => {
     // The fallback below repeats the tokens of :root only. A light-dark() anywhere else would
