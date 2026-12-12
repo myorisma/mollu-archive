@@ -1523,6 +1523,24 @@ describe('EditorPage with the automatic draft', () => {
     expect(screen.queryByRole('button', { name: '선택하러 가기' })).toBeNull();
   });
 
+  it('keeps a hidden h2 right before the folded 택틱 정보 (45)', async () => {
+    serveStore(DRAFTED);
+    await openEditor();
+    const heading = document.querySelector('details.cover')?.previousElementSibling;
+    expect(heading?.tagName).toBe('H2');
+    expect(heading?.textContent).toBe('택틱 정보');
+    expect(heading?.className).toBe('visually-hidden');
+  });
+
+  it('keeps a hidden h3 right before the folded 학생 상세 스펙, under the party h2 (45)', async () => {
+    serveStore(DRAFTED);
+    await openEditor();
+    const heading = document.querySelector('details.growth')?.previousElementSibling;
+    expect(heading?.tagName).toBe('H3');
+    expect(heading?.textContent).toBe('학생 상세 스펙');
+    expect(heading?.className).toBe('visually-hidden');
+  });
+
   it('opens and closes the section while locked, with only the table inert (as 택틱 정보)', async () => {
     serveStore(DRAFTED);
     await openEditor();
