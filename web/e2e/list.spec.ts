@@ -343,7 +343,7 @@ test('the list filters and sorts by keyboard, the conditions in the address', as
   await expect(detail).toHaveAttribute('aria-expanded', 'false');
   await expect(detail).toHaveText('상세 조건 · 1개 선택');
   await page
-    .locator('.filter-head')
+    .locator('.filter-detail-bar')
     .getByRole('button', { name: /조건 초기화/ })
     .click();
   await expect(page).toHaveURL('/tactics?sort=likes');
@@ -596,6 +596,30 @@ test('every filter condition box is 56px, and each toggle group is one row on a 
         .evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().top));
       expect(new Set(tops).size, `${width} ${name}`).toBe(1);
     }
+  }
+});
+
+// The panel's "택틱 조건" heading is hidden and found even with the phone's fold closed; its reset
+// is a quiet button at the end of the 상세 조건 row, drawn only while a condition is set (49).
+test('the filter reset sits on the detail row, only with a condition, at 1280 and 390', async ({
+  page,
+}) => {
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/tactics?minParties=2');
+    await waitFilterReady(page);
+    await expect(page.getByRole('heading', { level: 2, name: '택틱 조건' })).toHaveCount(1);
+    if (width < 768) await page.locator('details.filter-fold > summary').click();
+    const panel = page.getByRole('region', { name: '택틱 조건' });
+    const reset = panel.locator('.filter-detail-bar').getByRole('button', { name: '조건 초기화' });
+    await expect(reset).toHaveText('초기화');
+    expect((await reset.boundingBox())?.height, `${width}: reset height`).toBeGreaterThanOrEqual(
+      44,
+    );
+    await pressByKeyboard(page, reset);
+    await expect(page).toHaveURL('/tactics');
+    await expect(reset).toHaveCount(0);
+    await expect(panel.getByRole('button', { name: /^상세 조건/ })).toBeFocused();
   }
 });
 

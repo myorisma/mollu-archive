@@ -633,7 +633,7 @@ describe('the panel while its base data loads (direction.md 5.9 "While waiting",
     const held = heldAnswer();
     await open('/tactics', notLoggedIn, { 'GET /api/v1/students': held.answer });
 
-    const panel = within(main()).getByRole('region', { name: '조건' });
+    const panel = within(main()).getByRole('region', { name: '택틱 조건' });
     const status = within(main()).getByText('조건을 불러오는 중입니다.');
     expect(status.getAttribute('role')).toBe('status');
     expect(status.className).toBe('visually-hidden');
@@ -677,7 +677,7 @@ describe('the panel while its base data loads (direction.md 5.9 "While waiting",
   it('does not call a boss in the address 전체 while the bosses load', async () => {
     const held = heldAnswer();
     await open('/tactics?boss=binah', notLoggedIn, { 'GET /api/v1/students': held.answer });
-    const panel = within(main()).getByRole('region', { name: '조건' });
+    const panel = within(main()).getByRole('region', { name: '택틱 조건' });
     fireEvent.click(within(panel).getByRole('button', { name: /^상세 조건/ }));
     const boss = within(panel).getByRole('combobox', { name: '보스' });
     expect(boss.textContent).not.toContain('전체');
@@ -690,7 +690,7 @@ describe('the panel while its base data loads (direction.md 5.9 "While waiting",
     });
     // The failure line, as the panel words it (errorMessage, 5.9).
     expect((await within(main()).findAllByRole('alert')).length).toBeGreaterThan(0);
-    const panel = within(main()).getByRole('region', { name: '조건' });
+    const panel = within(main()).getByRole('region', { name: '택틱 조건' });
     fireEvent.click(within(panel).getByRole('button', { name: /^상세 조건/ }));
     const boss = within(panel).getByRole('combobox', { name: '보스' });
     expect(boss.textContent).toContain('전체');
