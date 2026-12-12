@@ -6061,6 +6061,14 @@ input {
 @media (width < 48rem) {
   .keys-menu {
     order: 1;
+    position: static;
+  }
+
+  /* The button may sit anywhere in the wrapped row, so the list hangs off the bar's right edge
+     (the bar is sticky, hence positioned), where it always fits the window. */
+  .keys-menu-list:not([hidden]) {
+    inset-inline-start: auto;
+    inset-inline-end: 0;
   }
 }
 

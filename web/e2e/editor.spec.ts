@@ -970,6 +970,13 @@ test('the 단축키 button lists the keys under it, and a touch screen leaves it
     /^미리보기/,
     '저장',
   ]);
+  // At 1280 the bar stays one row: the three controls share one y, so the sticky bar is no taller
+  // than a panel's scroll-margin allows.
+  const ys = await page
+    .locator('.editor-actions')
+    .getByRole('button')
+    .evaluateAll((all) => all.map((each) => Math.round(each.getBoundingClientRect().y)));
+  expect(new Set(ys).size, `one row: ${ys}`).toBe(1);
   await expect(list).toBeHidden();
   await button.click();
   await expect(button).toHaveAttribute('aria-expanded', 'true');
