@@ -7945,6 +7945,11 @@ li[data-dnd-dragging] > .drag-handle {
     grid-column: 2;
   }
 
+  /* A failed replace's reason: its own row under the slot, the whole width (not the label column). */
+  .picture-field > .picture-reason {
+    grid-column: 1 / -1;
+  }
+
   /* While typing it is as tall as its text, up to 4 lines, then scrolls (32.8). The script sizes it
      where field-sizing is missing and shows the first line again on blur. */
   .memo-edit textarea:focus {
