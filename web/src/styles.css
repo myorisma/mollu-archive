@@ -57,6 +57,9 @@
  */
 :root {
   color-scheme: only light;
+  /* The scrollbar's room is kept on every page, so the content width does not change as a page
+     starts or stops scrolling (direction.md 33.2). Boxes size from 100%, not 100vw. */
+  scrollbar-gutter: stable;
   /* Slants only where .slant asks for one, and never a faked bold (direction.md 3.3, 3.4). */
   font-synthesis-style: none;
   font-synthesis-weight: none;
@@ -140,8 +143,6 @@
   --skill-empty-edge: light-dark(#b6bbc2, #4b5567);
   --skill-empty-ink: light-dark(#5a6e82, #a0a9ba);
   --slot-empty-ink: rgb(255 255 255 / 0.7);
-  /* The navy box under the read table's star, light only (direction.md 34.1). */
-  --spec-star-ground: light-dark(#2d4664, transparent);
 
   /* The My tactics card (direction.md 5.8 "내 택틱" v7): its ground behind the pictures, the
      gradient under the words (1280 stops; the 390 middle and end), and the party plate, its edge,
@@ -325,7 +326,6 @@
     --slot-empty-edge: transparent;
     --skill-empty-edge: #b6bbc2;
     --skill-empty-ink: #5a6e82;
-    --spec-star-ground: #2d4664;
     --mine-ground: #3f5675;
     --mine-scrim-start: rgb(16 34 62 / 0.8);
     --mine-scrim-mid: rgb(16 34 62 / 0.62);
@@ -773,12 +773,36 @@ input {
   vertical-align: middle;
 }
 
-.face-tile > .label-tab {
+/* On a face (direction.md 38.3): 16px with 11px words, so more of the face shows (11px is this
+   tab's exception to 3.3), its inner corners round, and never wider than the face. A layer of the
+   face's shape cuts a tab as wide as the face at the face's corner; the tile does not clip, or the
+   name bubble would be cut. */
+.face-tab-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: var(--radius-m);
+}
+
+.face-tab-layer > .label-tab {
   --tab-r: var(--radius-m);
   position: absolute;
   right: 0;
   bottom: 0;
-  border-radius: 5px 0 var(--tab-r) 0;
+  height: 16px;
+  max-width: 100%;
+  border-radius: 5px 0 var(--tab-r) 5px;
+  font-size: 11px;
+}
+
+/* The 11px line is taller than this 10px cell: Chromium let the digit's edge bleed one row below
+   the cell, onto the tab's paper, and the digit read 1px low (font-metrics.spec). The cell keeps
+   its ink to itself. Centred, the line would start half a pixel above the cell, which Firefox
+   rounds up and the others down; the 1px top padding starts it on the cell's top, a whole pixel. */
+.face-tab-layer > .label-tab .label-tab-number {
+  overflow: hidden;
+  margin: 1px 1px 1px 0;
+  padding: 1px 1.5px 0;
 }
 
 .label-tab-text,
@@ -826,19 +850,34 @@ input {
 
 /*
  * The hand before the name of a gimmick the player does by hand (direction.md 4.2, 5.8): a
- * 12×14px pointing hand, a mask in --tag, 0.25em before the name. It took the place of "조작".
+ * 12×14px pointing hand, a mask in --tag centered in a 14px square (the game hand's box), 0.25em
+ * before the name. It took the place of "조작".
  */
 .player-hand {
   display: inline-block;
   flex: none;
-  width: 12px;
+  width: 14px;
   height: 14px;
   margin-inline-end: 0.25em;
   background-color: var(--tag);
   mask-image: url("./assets/player-hand.svg");
   mask-position: center;
   mask-repeat: no-repeat;
-  mask-size: contain;
+  mask-size: 12px;
+  vertical-align: -2px;
+}
+
+/* The game's hand in the drawn hand's place (32.9): its own colors, so a background, not a mask;
+   a 14px square, the drawn hand's height. */
+.hand-cursor {
+  display: inline-block;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-inline-end: 0.25em;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: contain;
   vertical-align: -2px;
 }
 
@@ -1252,15 +1291,16 @@ input {
   --digit: #284169;
 }
 
-/* Bottom right: the white role box, 25.6% by 24.3% of the card, its letters in #2d4664. */
+/* Bottom right: the white role box, 26.6% by 25.2% of the card, the game's share (direction.md
+   38.4), its letters in #2d4664. */
 .fcard-role {
   position: absolute;
   right: -1px;
   bottom: 0;
   display: grid;
   place-items: center;
-  width: calc(25.6 * var(--fc-cw));
-  height: calc(24.3 * var(--fc-ch));
+  width: calc(26.6 * var(--fc-cw));
+  height: calc(25.2 * var(--fc-ch));
   border-top-left-radius: 32%;
   background: #ffffff;
   color: #2d4664;
@@ -1309,12 +1349,12 @@ input {
    its own colors in forced colors (forced-color-adjust: none on .fcard-card and .fcard-over), so the
    pictures do too. */
 
-/* The star: the gold or sky sprite, upright, 24.8% by 25.5% of the card at the bottom left, and
-   never under 21.2px by 20px, so its digit stays about 10px high on a phone (direction.md 29.3).
-   The CSS star's two layers step aside. */
-.fcard-stars.has-sprite {
-  width: max(24.8 * var(--fc-cw), 21.2px);
-  height: max(25.5 * var(--fc-ch), 20px);
+/* The star: the gold or sky sprite, upright, 25.9% by 26.7% of the card at the bottom left, the
+   game's share at every width, with no phone floor (direction.md 38.4). The read table's star keeps
+   its own size (.spec-star). The CSS star's two layers step aside. */
+.fcard-card .fcard-stars.has-sprite {
+  width: calc(25.9 * var(--fc-cw));
+  height: calc(26.7 * var(--fc-ch));
 }
 
 .fcard-star.is-sprite {
@@ -1367,7 +1407,7 @@ input {
 }
 
 /* The role tab: the game's tab shape as a white mask in the role box's place (stretched to the
-   box's 25.6% by 24.3%), with the role icon in #2d4664 at 84% of the tab. */
+   box's 26.6% by 25.2%), with the role icon in #2d4664 at 84% of the tab. */
 .fcard-role.has-tab {
   border-top-left-radius: 0;
   background: none;
@@ -2037,6 +2077,12 @@ input {
   text-align: start;
 }
 
+/* Every value column and its head centred, the student column at the start (direction.md 38.1). */
+.spec-table td,
+.spec-table thead th:not(:first-child) {
+  text-align: center;
+}
+
 .spec-table thead th {
   color: var(--ink-muted);
   vertical-align: bottom;
@@ -2052,18 +2098,15 @@ input {
   color: var(--ink-muted);
 }
 
-/* The 성급 cell's one star (direction.md 34.1): the 편성 card's star, upright and 27 by 26px (the
-   card's 24.8% by 25.5%), centred on a 32px navy box in the light theme only, where the sky star's
-   pale edge would fade on white paper. --fc-ch is the card's hundredth for a CSS star (28 of them)
-   26px tall, so the fallback's text digit keeps the card's 60% of the star; the sprite's digit is
-   half the box and its white edge stays at its 0.6px floor either way. */
+/* The 성급 cell's one star (direction.md 34.1, 38.1): the 편성 card's star, upright and 27 by 26px,
+   alone in a 32px cell, with no box behind it in either theme. --fc-ch is the card's hundredth for
+   a CSS star (28 of them) 26px tall, so the fallback's text digit keeps the card's 60% of the star;
+   the sprite's digit is half the box and its white edge stays at its 0.6px floor either way. */
 .spec-star {
   display: inline-grid;
   place-items: center;
   width: 32px;
   height: 32px;
-  border-radius: var(--radius-s);
-  background: var(--spec-star-ground);
   vertical-align: middle;
   forced-color-adjust: none;
 }
@@ -2189,7 +2232,7 @@ input {
 }
 
 /* The blocks in their order: 10px between lines, 20px between blocks with a triangle in the gap.
-   A row's blocks are centred on one line, so a 68px framed plate and a bare 44px face share it
+   A row's blocks are centred on one line, so a 60px framed plate and a bare 44px face share it
    (direction.md 4.2 "Frame spacing", 29.5). */
 .block-list {
   display: flex;
@@ -2253,8 +2296,8 @@ input {
 
 /*
  * A skill block with a target is one plate (direction.md 29.5; 4.2 "Frame spacing", F1b): a 2px
- * --line-strong frame, 10px round, on paper, 10px 8px 10px 6px inside, 68px high. The face is in the
- * frame's middle, 10px above and below (T3); its label tab sits inside the face (4.2 "Label
+ * --line-strong frame, 10px round, on paper, 6px 8px 6px 6px inside, 60px high. The face is in the
+ * frame's middle, 6px above and below; its label tab sits inside the face (4.2 "Label
  * tabs"). Every plate has it, so plates in a row are one height. The editor's outline round a chosen
  * plate is 3px off, so 13px round.
  *
@@ -2266,7 +2309,7 @@ input {
   --block-edge: 2px;
   align-items: center;
   gap: 0 var(--space-1);
-  padding: 10px 8px 10px 6px;
+  padding: 6px 8px 6px 6px;
   border: 2px solid var(--line-strong);
   border-radius: 10px;
   background: var(--paper);
@@ -2496,11 +2539,6 @@ input {
 }
 
 .step-divider:has(> .step-divider-label:empty)::after {
-  display: none;
-}
-
-/* The clear time keeps its label first, the rule after it (5.10c): only dividers are centred. */
-.read-clear-time::before {
   display: none;
 }
 
@@ -3320,7 +3358,7 @@ input {
 
 .dialog.withdraw-dialog,
 .dialog.delete-dialog {
-  width: min(32rem, calc(100vw - 2rem));
+  width: min(32rem, calc(100% - 2rem));
 }
 
 /* The read screen's "택틱 삭제" (direction.md 29.7): the very end, author only, the shape of 탈퇴. */
@@ -3605,7 +3643,7 @@ input {
 /* The share window (direction.md 5.10 "공유 창"): 32rem, the three ranges as rows of the choice
    grammar with a round radio mark. */
 .share-dialog {
-  width: min(32rem, calc(100vw - 2rem));
+  width: min(32rem, calc(100% - 2rem));
 }
 
 .visibility-list {
@@ -4279,7 +4317,7 @@ input {
 /* The windows (direction.md 5.8 "창"): paper, 8px round, the floating shadow, the scrim behind. */
 .dialog {
   box-sizing: border-box;
-  width: min(40rem, calc(100vw - 2rem));
+  width: min(40rem, calc(100% - 2rem));
   max-height: calc(100vh - 4rem);
   padding: var(--space-5);
   border: 1px solid transparent;
@@ -4322,7 +4360,7 @@ input {
  * a phone), with a head band that reaches its edges: the title after a short sky bar, and a navy ×.
  */
 .dialog.login-popup {
-  width: min(22rem, calc(100vw - 2rem));
+  width: min(22rem, calc(100% - 2rem));
   padding: 0;
 }
 
@@ -5121,7 +5159,7 @@ input {
 /* The searching picker (direction.md 5.8 "학생 고르기 창(검색)"): 32rem wide, its top fixed at
    10vh so it grows only downward as the results come and go. */
 .dialog.picker.is-search {
-  width: min(32rem, calc(100vw - 2rem));
+  width: min(32rem, calc(100% - 2rem));
   max-height: calc(90vh - 1rem);
   margin-block: 10vh auto;
 }
@@ -6237,20 +6275,21 @@ details[open] > .fold-summary::after {
 
 /*
  * A palette piece (direction.md 5.8 "Palette pieces"): a small block, one per row, in one frame for
- * every kind (2px solid --line-strong on paper, 8px), the grip's six dots at its left end. Solid,
+ * every kind (2px solid --line-strong on paper, 8px), the grip's six dots in a 14px gutter left of
+ * the frame, 4px from it (38.2); the face and the row's end 4px inside the frame. Solid,
  * as a thing to pick up; off it looks the same, as it still drags (T13), and the hint says why a
  * press does nothing.
  */
 .pal {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   box-sizing: border-box;
-  width: 100%;
+  width: calc(100% - 14px);
   min-height: 2.75rem;
-  /* Less padding than the old 1px row's (4px | 10px) and a 4px gap after the grip: the frame and
-     the grip take as little of the name's width as they can. */
-  padding: 0 6px 0 0;
+  margin-inline-start: 14px;
+  padding: 0 4px;
   border: 2px solid var(--line-strong);
   border-radius: var(--radius-m);
   background: var(--paper);
@@ -6271,9 +6310,11 @@ details[open] > .fold-summary::after {
 }
 
 .pal > svg:first-child {
-  flex: none;
-  margin-inline-end: -2px;
+  position: absolute;
+  top: 50%;
+  left: -16px;
   color: var(--ink-muted);
+  transform: translateY(-50%);
 }
 
 /* A palette name never wraps (36.1): the palette is wide enough for it. */
@@ -6325,8 +6366,8 @@ details[open] > .fold-summary::after {
 
 /*
  * A student's EX chip with its EX step tags' chips under it (direction.md 5.8 "EX 단계 태그
- * 버튼"): a line of its own, the tag chips 20px in, each after a 1.5px --line-strong L that comes
- * down from the chip above to its middle.
+ * 버튼"): a line of its own, the tag chips 34px in (20px more than a plain row, 38.2), each after a
+ * 1.5px --line-strong L from under the grip above to its own grip.
  */
 .pal-ex-family {
   display: flex;
@@ -6341,33 +6382,33 @@ details[open] > .fold-summary::after {
 .pal-ex-tag {
   position: relative;
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  /* The grip no longer takes a track: the face, the names, the end. */
+  grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 0 6px;
-  width: calc(100% - 20px);
-  margin-inline-start: 20px;
+  width: calc(100% - 34px);
+  margin-inline-start: 34px;
   padding-block: 2px;
 }
 
-.pal-ex-tag > svg:first-child,
 .pal-ex-tag > .pal-face {
   grid-row: 1 / 3;
 }
 
 .pal-ex-tag .student-name {
-  grid-column: 3 / 5;
+  grid-column: 2 / 4;
   grid-row: 1;
   align-self: end;
 }
 
 .pal-ex-tag-name {
-  grid-column: 3;
+  grid-column: 2;
   grid-row: 2;
   font-size: var(--size-2xs);
   white-space: nowrap;
 }
 
 .pal-ex-tag > .pal-end {
-  grid-column: 4;
+  grid-column: 3;
   grid-row: 2;
 }
 
@@ -6375,9 +6416,9 @@ details[open] > .fold-summary::after {
   content: "";
   position: absolute;
   top: -8px;
-  left: -16px;
+  left: -31px;
   box-sizing: border-box;
-  width: 10px;
+  width: 14px;
   height: calc(50% + 8px);
   border-bottom: 1.5px solid var(--line-strong);
   border-left: 1.5px solid var(--line-strong);
@@ -6486,45 +6527,116 @@ details[open] > .fold-summary::after {
   background: none;
 }
 
-.start-order {
+/*
+ * A divider fixed at an end of the steps (32.3): a divider's dotted rules with its title and fields
+ * in the middle, and a lock in the drag handles' column (Q20). Below it, the hint and the errors.
+ */
+.steps-scroll > .fixed-divider {
+  margin: 14px 16px 0 calc(2.25rem + 6px);
+}
+
+.fixed-divider {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  column-gap: var(--space-3);
+  min-height: 2.75rem;
+}
+
+.fixed-divider::before,
+.fixed-divider::after {
+  content: "";
+  grid-row: 1;
+  border-top: 2px dotted var(--line);
+}
+
+.fixed-divider::after {
+  grid-column: 3;
+}
+
+.fixed-divider > :not(.fixed-divider-body, .fixed-divider-lock) {
+  grid-column: 1 / -1;
+  margin: var(--space-1) 0 0;
+  text-align: center;
+}
+
+/* Where the drag handles are: the same left, width and height. */
+.fixed-divider-lock {
+  position: absolute;
+  top: 0;
+  left: -2.25rem;
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 2.75rem;
+  color: var(--ink-muted);
+}
+
+.fixed-divider-body {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--space-4);
+  grid-row: 1;
+  grid-column: 2;
+  align-items: center;
+  gap: var(--space-3);
 }
 
-/* The two starting HP fields under one name: a fieldset without the browser's frame. */
-.start-hp-field {
-  min-inline-size: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.start-hp-field > legend {
-  margin-bottom: var(--space-1);
-  padding: 0;
+.fixed-divider-title {
+  font-size: var(--size-sm);
+  font-weight: 700;
 }
 
 .start-hp-inputs {
   display: flex;
-  align-items: center;
-  gap: var(--space-2);
+  align-items: baseline;
+  gap: var(--space-1);
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
 }
 
-/* Narrower than the other fields so both fit with their units on a phone. The numbers stand
-   against the unit after them, digits in columns (direction.md 27 "시작 체력"). */
-.start-hp-inputs .start-hp-input {
-  flex: 0 1 7rem;
-  min-width: 0;
+/* Underline-only cells that read as words on the divider (Q28 가): 1.5px, 2px --sky on focus, red
+   with a faint fill while a required cell is empty. The numbers stand against their unit. */
+.start-hp-input {
+  box-sizing: border-box;
+  width: 4.25rem;
+  height: 2rem;
+  padding: 0 4px;
+  border: 0;
+  border-bottom: 1.5px solid var(--line-strong);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--size-md);
   font-variant-numeric: tabular-nums;
   text-align: end;
 }
 
-/* The units after the two fields read as words, not as field titles. */
-.start-hp-inputs label {
-  font-size: var(--size-sm);
-  font-weight: 500;
+/* The site's focus ring stays as well: the sky line alone is under 3:1 on paper. */
+.start-hp-input:focus {
+  border-bottom: 2px solid var(--sky);
+}
+
+.start-hp-input.is-wanted {
+  border-bottom: 2px solid var(--error);
+  background: color-mix(in srgb, var(--error) 8%, transparent);
+}
+
+/* A phone: the title over the fields, as on the sheet. */
+@media (width < 48rem) {
+  .steps-scroll > .fixed-divider {
+    margin: 12px 8px 0 calc(2.25rem + 2px);
+  }
+
+  .fixed-divider {
+    column-gap: var(--space-2);
+  }
+
+  .fixed-divider-body {
+    flex-direction: column;
+    gap: 2px;
+  }
 }
 
 /* The chosen card: the read screen's pressed card opened for edits. Its band is pressed alone
@@ -6743,19 +6855,31 @@ details[open] > .fold-summary::after {
 }
 
 .timing-editor {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
   margin: 0;
-  padding: 0;
+  padding: 0 0 0 calc(2.5rem + var(--space-2));
   border: 0;
+  /* The legend's top: the card-editor's side layout gives the fieldset a top padding. */
+  --legend-top: 0px;
 }
 
+/* A fixed label column: the memo row's field starts where the 시점 boxes do (32.10, Q23).
+   Placed, not floated: a fieldset's legend is a flex item in Chromium but not in WebKit. */
 .timing-editor legend {
-  float: left;
-  margin: 0 var(--space-2) 0 0;
+  position: absolute;
+  top: var(--legend-top);
+  left: 0;
+  display: flex;
+  align-items: center;
+  width: 2.5rem;
+  height: calc(2.625rem + 2px);
+  margin: 0;
+  padding: 0;
   font-size: var(--size-xs);
   font-weight: 700;
 }
@@ -6812,8 +6936,10 @@ details[open] > .fold-summary::after {
   box-shadow: inset 0 -3px 0 var(--ink);
 }
 
-/* The list's "좋아요한 택틱": one cell of the segmented look, a button that turns on and off. */
-.liked-toggle {
+/* The list's "좋아요한 택틱" and the toggle groups (40.6): cells of the segmented look, buttons
+   that turn on and off. */
+.liked-toggle,
+.toggle-segments > .segment {
   border: none;
   font: inherit;
   font-size: var(--size-xs);
@@ -6821,7 +6947,8 @@ details[open] > .fold-summary::after {
   letter-spacing: var(--tracking-text);
 }
 
-.liked-toggle:focus-visible {
+.liked-toggle:focus-visible,
+.toggle-segments > .segment:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
@@ -6846,12 +6973,6 @@ details[open] > .fold-summary::after {
 .timing-value-input[aria-invalid="true"] {
   border-color: var(--error);
   box-shadow: inset 0 0 0 1px var(--error);
-}
-
-.card-tools {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
 }
 
 /* A divider of the editor: the read look, its label a button that opens it. */
@@ -6990,7 +7111,8 @@ li[data-dnd-dragging] > .drag-handle {
   background: var(--ink);
 }
 
-/* The open card's ↑ and ↓ (T5 가) at its top right; z-index 2: above the card button's cover. */
+/* A step's corner tools at its top right: the open card's ↑ ↓, collapse arrow and trash, a closed
+   step's trash (T5 가, T2, T6). z-index 2: above the card button's cover. */
 .card-move {
   position: absolute;
   top: 6px;
@@ -7001,18 +7123,23 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 /*
- * The open card's band stops short of its ↑ and ↓: 2 × 2rem + 4px, 6px in from the card's edge.
+ * The open card's band stops short of its four corner buttons: 4 × 2rem + 3 × 4px, 6px in from
+ * the card's edge; a closed card's short of its trash.
  * A button shrinks to fit even as a block, so the card's button takes the card's width first.
  */
-.is-editing .card-toggle {
+.edit-steps .card-toggle {
   width: 100%;
 }
 
 .is-editing .timing-band {
-  max-width: calc(100% + 2 * var(--space-4) - 76px);
+  max-width: calc(100% + 2 * var(--space-4) - 148px);
 }
 
-.is-editing .timing-value {
+.edit-steps .tactic-card:not(.is-editing) .timing-band {
+  max-width: calc(100% + 2 * var(--space-4) - 40px);
+}
+
+.edit-steps .timing-value {
   overflow: hidden;
   min-width: 0;
   /* Room for the slant's overhang, which the clip would cut. */
@@ -7037,13 +7164,65 @@ li[data-dnd-dragging] > .drag-handle {
   background: var(--fog);
 }
 
+/* The trash is quiet until pointed at: one on every step would crowd the list. Its ground is its
+   step's, so a step carried in the dark theme (mist) shows no paper patch. */
+.step-trash {
+  border-color: transparent;
+  background: inherit;
+  color: var(--ink-muted);
+}
+
+/* Red for the keyboard too, not only the pointer. */
+.card-move-button.step-trash:is(:hover, :focus-visible) {
+  border-color: var(--error);
+  background: var(--paper);
+  color: var(--error);
+}
+
+/*
+ * A divider's label stays centred (T12): the row keeps 6px on both sides, as the corner keeps from
+ * the right edge, and its rule runs on under the corner, which a paper ground covers. The two
+ * rules share the free room equally, so a label that fits stays centred. A label that does not
+ * never shrinks to a word per line (AI, 2026-12-12): the left rule gives way to 0.75rem, and the
+ * right one only down to the corner's width, so the label ends at the corner's ground, clear of
+ * the trash and the open divider's ↑ ↓. The ground reaches 6px left of the tools, not the rules'
+ * 12px gap, so the label's focus ring (2px, 2px out) is never under it.
+ */
+.edit-steps > li:where(.step-divider-edit) {
+  background: var(--paper);
+}
+
+.step-divider-edit > .step-divider {
+  padding-inline: 6px;
+}
+
+.step-divider-edit > .step-divider::before,
+.step-divider-edit > .step-divider::after {
+  flex: 1 1 0;
+  min-width: 0.75rem;
+}
+
+.step-divider-edit > .step-divider::after {
+  min-width: 2rem;
+}
+
+.step-divider-edit.is-chosen > .step-divider::after {
+  min-width: calc(6rem + 8px);
+}
+
+/* The step's own ground (paper, mist while carried in the dark theme) over the rule's end. */
+.step-divider-edit > .card-move {
+  padding-left: 6px;
+  background: inherit;
+}
+
 .card-move-button[aria-disabled="true"] {
   border: 1px dashed var(--line-off);
   color: var(--ink-muted);
   cursor: not-allowed;
 }
 
-.party-empty.is-drop-target {
+.steps-examples.is-drop-target {
   border-radius: var(--radius-m);
   outline: 2px solid var(--ink);
   outline-offset: -2px;
@@ -7055,7 +7234,7 @@ li[data-dnd-dragging] > .drag-handle {
     forced-color-adjust: none;
   }
 
-  .party-empty.is-drop-target {
+  .steps-examples.is-drop-target {
     outline-color: Highlight;
   }
 }
@@ -7289,11 +7468,70 @@ li[data-dnd-dragging] > .drag-handle {
 
 .steps-scroll > .edit-steps {
   margin: 0;
-  padding: 14px 16px 24px calc(2.25rem + 6px);
+  padding: 14px 16px 0 calc(2.25rem + 6px);
 }
 
-.steps-scroll > .party-empty {
-  padding: 14px 16px;
+/* The examples of an empty party (T10, 32.8 Q22 가): the note, then the steps lined up with the
+   cards, faded so they do not read as content. */
+.steps-scroll > .steps-examples {
+  margin: 14px 16px 0 calc(2.25rem + 6px);
+}
+
+.steps-example {
+  margin-top: var(--space-2);
+  opacity: 0.5;
+}
+
+/* The adders at the list's end (T1 가, 32.8): a dotted empty slot, lined up with the cards. */
+.steps-add-slot {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  margin: var(--space-3) 16px 24px calc(2.25rem + 6px);
+  padding: var(--space-3);
+  border: 1.5px dashed var(--line-strong);
+  border-radius: var(--radius-m);
+}
+
+.steps-add-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.steps-add-note {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  text-align: center;
+}
+
+/* The closing line under the steps (38.5): after the slot, lined up with the cards, its lock in
+   the drag handles' column as 시작 체력's. */
+.steps-closing {
+  position: relative;
+  margin: 0 16px 24px calc(2.25rem + 6px);
+}
+
+.steps-add-slot:has(+ .steps-closing) {
+  margin-bottom: var(--space-2);
+}
+
+.steps-closing > .read-clear-time {
+  min-height: 2.75rem;
+  margin: 0;
+}
+
+/* A palette chip carried below the last step: the slot is where its card goes. */
+.steps-add-slot.is-drop-target {
+  border: 2px solid var(--ink);
+  background: var(--fog);
+}
+
+@media (forced-colors: active) {
+  .steps-add-slot.is-drop-target {
+    border-color: Highlight;
+  }
 }
 
 @media (width >= 48rem) and (height >= 34rem) {
@@ -7362,7 +7600,19 @@ li[data-dnd-dragging] > .drag-handle {
   }
 
   .steps-scroll > .edit-steps {
-    padding: 12px 8px 16px calc(2.25rem + 2px);
+    padding: 12px 8px 0 calc(2.25rem + 2px);
+  }
+
+  .steps-add-slot {
+    margin: var(--space-3) 8px 16px calc(2.25rem + 2px);
+  }
+
+  .steps-scroll > .steps-examples {
+    margin: 12px 8px 0 calc(2.25rem + 2px);
+  }
+
+  .steps-closing {
+    margin: 0 8px 16px calc(2.25rem + 2px);
   }
 
   .steps-scroll > .edit-steps > li {
@@ -7659,16 +7909,65 @@ li[data-dnd-dragging] > .drag-handle {
   max-width: none;
 }
 
+/* On a stacked card the memo is one 36px line beside its label, in the 시점 row's label column
+   (T4, Q23 가); the side layout keeps its own label above a taller field (37.2). */
+@container steps (inline-size < 70rem) {
+  .memo-edit {
+    grid-template-columns: 2.5rem minmax(0, 1fr);
+    align-items: start;
+    column-gap: var(--space-2);
+  }
+
+  /* The first line's height, its text centred: "메모" stays level with that line as the field
+     grows (docs PR 285). */
+  .memo-edit > label {
+    display: flex;
+    align-items: center;
+    height: 2.25rem;
+  }
+
+  .memo-edit textarea {
+    height: 2.25rem;
+    min-height: 2.25rem;
+    padding-block: 6px;
+    line-height: 1.375rem;
+    overflow-y: hidden;
+    resize: none;
+  }
+
+  .picture-field {
+    grid-template-columns: 2.5rem minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--space-2);
+  }
+
+  /* A failed replace's reason sits under the slot, like the notes, not in the label column. */
+  .picture-field > .picture-note,
+  .picture-field > .picture-reason {
+    grid-column: 2;
+  }
+
+  /* While typing it is as tall as its text, up to 4 lines, then scrolls (32.8). The script sizes it
+     where field-sizing is missing and shows the first line again on blur. */
+  .memo-edit textarea:focus {
+    height: auto;
+    min-height: 2.25rem;
+    max-height: calc(4 * 1.375rem + 12px + 2px);
+    field-sizing: content;
+    overflow-y: auto;
+  }
+}
+
 /*
- * The card side layout (37.2, 37.4): from a 70rem list, a card with a memo is two columns, the
- * memo in a 20rem column on the right from the blocks' row down, the rest on the left in order,
- * one row each. The open card's editor part gives its pieces to the card's grid; its dotted line
+ * The card side layout (37.2, 37.4): from a 70rem list, a card with a memo or a picture is two
+ * columns: the memo and the picture (.card-side) in a 20rem column on the right from the blocks'
+ * row down, the rest on the left in order, one row each. The open card's editor part gives its pieces to the card's grid; its dotted line
  * goes on the 시점 row. Ten rows: the open card has at most ten left pieces (the band, the blocks,
  * the errors, 시점, the hint, two move notes, 내용 수정, the copy warning, the tools); the closing
  * 1fr row takes the memo's extra height so the left rows do not stretch.
  */
 @container steps (inline-size >= 70rem) {
-  .tactic-card:has(> .step-memo, > .card-editor > .memo-edit) {
+  .tactic-card:has(> .card-side > *, > .card-editor > .card-side) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 20rem;
     grid-template-rows: repeat(10, auto) 1fr;
@@ -7681,24 +7980,27 @@ li[data-dnd-dragging] > .drag-handle {
     grid-column: 1;
   }
 
-  .tactic-card > .card-editor:has(> .memo-edit) {
+  .tactic-card > .card-editor:has(> .card-side) {
     display: contents;
   }
 
   /* One rule, not in the list above: the build would join them in :is(), whose weight is the
      heaviest, and the memo would lose its column. */
-  .tactic-card > .card-editor:has(> .memo-edit) > * {
+  .tactic-card > .card-editor:has(> .card-side) > * {
     grid-column: 1;
     margin-top: var(--space-3);
   }
 
   .tactic-card > .card-editor > .timing-editor {
     padding-top: var(--space-3);
+    --legend-top: var(--space-3);
     border-top: 2px dotted var(--line);
   }
 
-  .tactic-card > .step-memo,
-  .tactic-card > .card-editor > .memo-edit {
+  .tactic-card > .card-side:has(> *),
+  .tactic-card > .card-editor > .card-side {
+    display: grid;
+    gap: var(--space-3);
     grid-column: 2;
     grid-row: 2 / -1;
     align-self: stretch;
@@ -7707,10 +8009,249 @@ li[data-dnd-dragging] > .drag-handle {
     padding-left: var(--space-4);
     border-left: 2px dotted var(--line);
   }
+
+  /* The column's gap spaces its pieces: the memo text, the thumbnail and the notice. */
+  .tactic-card > .card-side > * {
+    margin: 0;
+  }
 }
 
-.card-tools .spacer {
-  flex: 1;
+/* Stacked, the memo and the picture are the card's own pieces, as before the side column. */
+.card-side {
+  display: contents;
+}
+
+/*
+ * The card picture (direction.md 32.10; plan 2026-12-08-card-pictures, 5.1): on the chosen card a
+ * 7 × 3.75rem slot of one size in its four states, so the card never jumps. This rule alone sizes
+ * it (EditorPictures.test.tsx): a state changes the border's colour or style, never its width.
+ */
+.picture-slot {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 7rem;
+  height: 3.75rem;
+  overflow: hidden;
+  border: 2px dotted var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+}
+
+/* Registered: a thin solid line on the fog; dotted is only for empty and uploading (32.10). */
+.picture-slot.is-registered {
+  border: 1px solid var(--line);
+  background: var(--fog);
+}
+
+.picture-slot.is-failed {
+  border-color: var(--error);
+}
+
+.picture-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* "그림 등록", "다시 고르기" and the thumbnail fill the slot; the focus ring is drawn inside, as the
+   slot clips. */
+.picture-slot > :is(.picture-add, .picture-open) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.picture-slot > .picture-add:hover {
+  background: var(--fog);
+}
+
+.picture-slot > :is(.picture-add, .picture-open):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -4px;
+}
+
+.picture-hint {
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+  font-weight: 500;
+}
+
+.picture-slot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* Uploading: the chosen file faded, under an indeterminate bar (the upload gives no progress). */
+.picture-slot > .picture-preview {
+  position: absolute;
+  inset: 0;
+  opacity: 0.4;
+}
+
+.picture-progress {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  left: 8px;
+  width: auto;
+  height: 6px;
+  accent-color: var(--sky);
+}
+
+.picture-magnifier {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  display: grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.picture-pending {
+  padding: 0 4px;
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+  font-weight: 500;
+  text-align: center;
+}
+
+.picture-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* 지우기 is quiet text, red under the pointer and the keyboard (32.10). */
+.picture-remove {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0 0.5rem;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: var(--size-xs);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.picture-remove:is(:hover, :focus-visible) {
+  color: var(--error);
+}
+
+/* The failed upload's reason, beside the slot: the slot is too small to hold it. */
+.picture-reason {
+  flex: 1 1 10rem;
+  min-width: 0;
+  margin: 0;
+  color: var(--error);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+/* Why the card lost its picture (32.10). Above the closed card's press cover, for 다시 실행. */
+.picture-note {
+  position: relative;
+  z-index: 2;
+  margin: var(--space-2) 0 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  line-height: 1.6;
+}
+
+.picture-field > .picture-note {
+  margin: 0;
+}
+
+.picture-note-redo {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline 1px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* A closed card's thumbnail: the slot's size, not a control (its band opens the card). */
+.picture-thumb {
+  display: block;
+  box-sizing: border-box;
+  width: 7rem;
+  height: 3.75rem;
+  margin-top: var(--space-2);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  background: var(--fog);
+}
+
+.picture-thumb > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.picture-thumb > .picture-pending {
+  display: grid;
+  place-items: center;
+  height: 100%;
+}
+
+/* The large picture: as wide as the window allows, fitted, no zoom (plan 5.2). */
+.dialog.picture-dialog {
+  width: min(72rem, calc(100% - 2rem));
+  padding: 0;
+}
+
+.picture-dialog .picture-large {
+  display: grid;
+  place-items: center;
+  padding: var(--space-4) var(--space-5) 0;
+}
+
+.picture-large img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: calc(100vh - 14rem);
+  object-fit: contain;
+}
+
+.picture-dialog .dialog-actions {
+  padding: 0 var(--space-5) var(--space-5);
 }
 
 .start-why {
@@ -7862,6 +8403,67 @@ li[data-dnd-dragging] > .drag-handle {
   justify-content: space-between;
   gap: var(--space-2) var(--space-4);
   margin-top: var(--space-5);
+}
+
+/*
+ * The loader (direction.md 39.2): a 3px bar under the results head, centred in the 12px gap before
+ * the cards and taking no space, shown only past 150ms of pending; the results dim at once.
+ */
+.list-progress {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  height: 3px;
+  margin: 4.5px 0 -7.5px;
+  border-radius: 2px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.list-page[data-pending] .list-progress {
+  animation: list-progress-in 0s linear 150ms forwards;
+}
+
+@keyframes list-progress-in {
+  to {
+    opacity: 1;
+  }
+}
+
+.list-progress::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 100%;
+  border-radius: inherit;
+  background: var(--focus);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .list-progress {
+    background: color-mix(in srgb, var(--focus) 22%, transparent);
+  }
+
+  .list-progress::before {
+    width: 35%;
+    animation: list-progress-slide 1.2s ease-in-out infinite;
+  }
+}
+
+@keyframes list-progress-slide {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(286%);
+  }
+}
+
+.list-page[data-pending] :is(.board-list, .list-empty, .list-failed) {
+  opacity: 0.6;
 }
 
 .list-count {
@@ -8024,31 +8626,158 @@ li[data-dnd-dragging] > .drag-handle {
   font-weight: 700;
 }
 
-.mini-field select,
-.range select {
+/*
+ * The site dropdown (direction.md 40.2): a closed box at least 8rem wide with a 12px line chevron
+ * at its end, and the list right under it, rows 44px. A box with a value has the picked chip's
+ * grammar, 2px --ink on --mist (5.5).
+ */
+.dropdown-anchor {
+  position: relative;
+}
+
+.dropdown-box {
+  position: relative;
+  display: flex;
+  align-items: center;
   box-sizing: border-box;
   min-width: 8rem;
   max-width: 100%;
   min-height: 2.75rem;
-  padding: 0 var(--space-2);
+  padding: 0 calc(var(--space-3) + 12px + var(--space-2)) 0 var(--space-3);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-s);
-  background-color: var(--paper);
-  color: var(--text);
+  background: var(--paper);
+  color: var(--ink);
   font-size: var(--size-xs);
   font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
 }
 
-.range select {
-  min-width: 6rem;
-}
-
-/* A box with a value: the picked chip's grammar, 2px --ink on --mist (5.5, 5.9). */
-.mini-field select.is-set,
-.range select.is-set,
-.grade-select.is-set {
+.dropdown-box.is-set {
   border: 2px solid var(--ink);
-  background-color: var(--mist);
+  background: var(--mist);
+}
+
+.dropdown-box::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: var(--space-3);
+  top: calc(50% - 6px);
+  width: 12px;
+  height: 12px;
+  background-color: currentColor;
+  mask: url("./assets/fold-chevron.svg") center / contain no-repeat;
+}
+
+.dropdown-box[aria-expanded="true"]::after {
+  rotate: 180deg;
+}
+
+.dropdown-list {
+  position: absolute;
+  z-index: 20;
+  inset-inline-start: 0;
+  top: calc(100% + var(--space-1));
+  display: grid;
+  gap: 2px;
+  box-sizing: border-box;
+  min-width: 100%;
+  max-width: min(20rem, 100vw - 2rem);
+  max-height: 27rem;
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
+  background: var(--paper);
+  box-shadow: var(--shadow-float);
+}
+
+.dropdown-list.is-end {
+  inset-inline: auto 0;
+}
+
+.dropdown-list[hidden] {
+  display: none;
+}
+
+.dropdown-option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 calc(var(--space-3) + 14px + var(--space-2)) 0 var(--space-3);
+  border-radius: 6px;
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.dropdown-option[aria-selected="true"] {
+  background: var(--mist);
+  box-shadow: inset 0 0 0 2px var(--focus);
+}
+
+/* The picked row's 14px check, drawn. */
+.dropdown-option[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: var(--space-3);
+  top: calc(50% - 6px);
+  width: 5px;
+  height: 9px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+}
+
+.dropdown-option.is-active {
+  outline: 2px dotted var(--focus);
+  outline-offset: -5px;
+}
+
+@media (forced-colors: active) {
+  .dropdown-option[aria-selected="true"],
+  .dropdown-option.is-active {
+    outline: 2px solid Highlight;
+  }
+
+  .dropdown-option.is-active {
+    outline-style: dotted;
+  }
+}
+
+/* One height for every condition box on the filter: 56px at every width (direction.md 40.1a). */
+.filter .dropdown-box {
+  min-height: 3.5rem;
+}
+
+.filter .filter-row .segment {
+  min-height: 3.5rem;
+}
+
+.filter .filter-picks > li > .tool-button {
+  min-height: 3.5rem;
+}
+
+/* Under 40rem a toggle group is one row of equal columns, so no value sits alone (40.6). */
+@media (width < 40rem) {
+  .toggle-segments {
+    display: grid;
+    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  }
+}
+
+/* The ink of the terrain and type pictures starts inside their box: pulled back by that much, so
+   the ink, not the box, is centred in the cell (direction.md 40.8). The filter's segments only. */
+.filter .segments .game-icon.terrain-icon {
+  margin-inline-start: -0.25rem;
+}
+
+.filter .segments .game-icon.type-icon {
+  margin-inline-start: -0.125rem;
 }
 
 /* A row of students: the 6.5rem name, then the chips and the note. */
@@ -8105,19 +8834,6 @@ li[data-dnd-dragging] > .drag-handle {
   min-width: 0;
   border: 0;
   background: none;
-}
-
-.grade-select {
-  min-width: 0;
-  min-height: 2rem;
-  margin-inline: 2px;
-  padding: 0 var(--space-1);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-s);
-  background-color: var(--paper);
-  color: var(--ink);
-  font-size: var(--size-2xs);
-  font-weight: 700;
 }
 
 .picked-remove,
@@ -8191,7 +8907,7 @@ li[data-dnd-dragging] > .drag-handle {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.filter-fold .mini-field select {
+.filter-fold .dropdown-box {
   width: 100%;
   min-width: 0;
 }
@@ -8441,9 +9157,38 @@ li[data-dnd-dragging] > .drag-handle {
   color: var(--ink-muted);
 }
 
+/* Off while the list filter's bosses load (5.9 "While waiting"): the tool button's off edge. */
+.boss-picker-box[aria-disabled="true"] {
+  border-style: dashed;
+  border-color: var(--line-off);
+  cursor: not-allowed;
+}
+
 /* A filter with a boss: the picked chip's 2px --ink edge (5.9). */
 .filter-boss .boss-picker-box.is-set {
   border: 2px solid var(--ink);
+}
+
+/* In a filter the box is 56px like the other condition boxes (40.1a): the develop look, the name on
+   one line, the contents line only in the open list, the label on the other labels' line. */
+.filter-boss .boss-picker-box {
+  height: 3.5rem;
+  min-height: 3.5rem;
+  padding-block: 0;
+}
+
+.filter-boss .boss-picker-box .boss-row-name {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.filter-boss .boss-picker-box .boss-row-tags {
+  display: none;
+}
+
+.filter-boss .boss-picker-label {
+  line-height: 1.7;
 }
 
 .boss-picker-box:focus-visible {
@@ -10267,6 +11012,21 @@ li[data-dnd-dragging] > .drag-handle {
   margin: var(--space-5) 0 0;
 }
 
+/* The score and the clear time, 1em apart, each whole; stacked and centred when they do not fit
+   beside the rules (38.5). A flex line breaks at a piece's whole width first, so a piece breaks
+   inside only when it alone is wider than the line (a 30-letter score at 390). */
+.read-clear-time > .step-divider-label {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 1em;
+}
+
+.closing-piece {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 /* The read screen in the 100rem frame (33.2): the notices, the head, the party tabs, 편성 and the
    delete keep the text column; the cards and the clear time take the frame, so long rows wrap
    less. The popup keeps the whole screen in the text column. */
@@ -10296,7 +11056,8 @@ li[data-dnd-dragging] > .drag-handle {
   container: page / inline-size;
 }
 
-@container page (inline-size >= 100rem) {
+/* 99.9rem, not 100rem: the content box can come out a hair under the frame (fractional widths). */
+@container page (inline-size >= 99.9rem) {
   .read {
     display: grid;
     grid-template-columns: 40rem minmax(0, 1fr);
@@ -10489,13 +11250,14 @@ li[data-dnd-dragging] > .drag-handle {
   width: min(60vw, 240px);
 }
 
-/* While docked, the page's end and its scroll padding leave room for the dock, so the last rows can
-   be scrolled clear and a focused element is never under it (WCAG 2.4.11). */
+/* While docked, the footer's own bottom padding (the dock's height and its gap) leaves room for the
+   dock, so the footer stays in the sidebar column's row and the page ends at it (direction.md 5.10c);
+   the scroll padding keeps a focused element clear of the dock (WCAG 2.4.11). */
 :root.has-video-dock {
   scroll-padding-bottom: var(--video-dock-pad);
 }
 
-:root.has-video-dock body {
+:root.has-video-dock .site-footer {
   padding-bottom: var(--video-dock-pad);
 }
 
@@ -11306,5 +12068,26 @@ li[data-dnd-dragging] > .drag-handle {
 
   .frame-side[data-collapsed] .frame-foot .frame-flyout {
     align-items: stretch;
+  }
+}
+
+/* A chip with stars that does not fit its row puts the stars on a second line inside it, the nine
+   in one line (5 gold, 10px, 4 blue), "×" staying at the first line's end (direction.md 40.7). */
+.filter-picks {
+  container-type: inline-size;
+}
+
+@container (width < 22rem) {
+  .picked:has(.star-pick) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .picked .star-pick {
+    display: flex;
+    grid-row: 2;
+    grid-column: 1 / -1;
+    gap: 10px;
+    justify-self: start;
   }
 }

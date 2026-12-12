@@ -47,6 +47,9 @@ const REASONS: Record<TacticReason, true> = {
   invalidTimeRemaining: true,
   publishConditionUnmet: true,
   malformedJson: true,
+  unknownPicture: true,
+  duplicatePicture: true,
+  pictureQuota: true,
 };
 const reasons = Object.keys(REASONS) as TacticReason[];
 

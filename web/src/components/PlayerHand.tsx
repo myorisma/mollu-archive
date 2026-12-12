@@ -1,9 +1,20 @@
+import { useIcons } from './GameIcons';
+import { usePicture } from './StudentFace';
+
 /**
- * The hand before the name of a gimmick the player does by hand (direction.md 4.2, 5.8 "팔레트
- * 버튼의 조작 표시"): a 12×14px pointing hand, a mask in --tag (--ink-muted on an off palette
- * button), 0.25em before the name. It took the place of the tag "조작". Decoration: the hidden
- * "플레이어 조작," before it says it.
+ * The hand before the name of a gimmick the player does by hand (direction.md 4.2, 5.8, 32.9): the
+ * game's hand (`GET /icons` block.manualControl, spec 11.1) in its own colors, 0.25em before the
+ * name. Without the picture (not uploaded, taken down, or it fails to load) the drawn 12×14px
+ * pointing hand stands in, a mask in --tag. Decoration: the hidden "플레이어 조작," before it says it.
  */
 export function PlayerHand() {
-  return <span className="player-hand" aria-hidden="true" />;
+  const url = usePicture(useIcons()?.block?.manualControl);
+  if (!url) return <span className="player-hand" aria-hidden="true" />;
+  return (
+    <span
+      className="hand-cursor"
+      style={{ backgroundImage: `url(${JSON.stringify(url)})` }}
+      aria-hidden="true"
+    />
+  );
 }

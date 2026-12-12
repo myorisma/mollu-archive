@@ -109,6 +109,7 @@ function Preview({ data, closed }: { data: PreviewData; closed: boolean }) {
         onPartyChange={setParty}
         pressed={pressed}
         onPress={(index, stepId) => setPressed((now) => pressCard(now, index, stepId))}
+        score={content.score}
         clearTime={content.clearTime}
       />
     </IconsGiven>
