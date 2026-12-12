@@ -1006,6 +1006,26 @@ test('the 단축키 button lists the keys under it, and a touch screen leaves it
   await expect(button).toBeHidden();
 });
 
+// On a phone-width window with a mouse the bar does not stick, and the list still opens under the
+// button, inside the window (it once anchored to a farther ancestor and opened below the fold).
+test('the 단축키 list opens next to its button at 390', async ({ page, context }) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page, { title: '좁은 단축키' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openEditor(page, publicId);
+  const button = page.getByRole('button', { name: '단축키' });
+  await button.click();
+  const list = page.locator('.keys-menu-list');
+  await expect(list).toBeVisible();
+  const at = await boxOf(button);
+  const under = await boxOf(list);
+  expect(under.y - (at.y + at.height), 'list top under the button').toBeLessThan(24);
+  expect(under.y, 'list top below the button top').toBeGreaterThan(at.y);
+  expect(under.y + under.height, 'list bottom in the window').toBeLessThanOrEqual(844);
+  expect(under.x, 'list left').toBeGreaterThanOrEqual(0);
+  expect(under.x + under.width, 'list right').toBeLessThanOrEqual(390);
+});
+
 /**
  * Starts [leave] and gives the browser's own question that it raises, still open. The leave is
  * not waited for: it does not finish while the question is open.
