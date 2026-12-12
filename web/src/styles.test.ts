@@ -1131,6 +1131,50 @@ describe('the game button family as the primary (direction.md 5.2, 30)', () => {
     }
   });
 
+  it('lays the faint left facet over the plate, the plate last', () => {
+    expect(onlyRule(`:is(${FAMILY})::before`).get('background')).toBe(
+      'linear-gradient(298deg, transparent 74%, var(--ig-facet-far) 74%), var(--ig-plate)',
+    );
+    // Forced colors draw a system plate: no wedge on it.
+    expect(
+      onlyRule(`:is(${FAMILY})::before`, ['@media (forced-colors: active)']).get(
+        'background-image',
+      ),
+    ).toBe('none');
+    // Off drops the whole fill, the facet with it.
+    expect(onlyRule(`:is(${FAMILY})[aria-disabled="true"]::before`).get('background')).toBe('none');
+  });
+
+  it('keeps the word over the left facet at the lowest contrast 5.2 records', () => {
+    // The facet's rgb(r g b / a) over each plate stop, as the browser composites it.
+    const over = (facet: string, plate: string) => {
+      const [r, g, b, alpha] = (facet.match(/[\d.]+/g) ?? []).map(Number);
+      const base = (plate.match(/[0-9a-f]{2}/gi) ?? []).map((part) => Number.parseInt(part, 16));
+      return `#${[r, g, b]
+        .map((value, i) => Math.round(value * alpha + base[i] * (1 - alpha)))
+        .map((value) => value.toString(16).padStart(2, '0'))
+        .join('')}`;
+    };
+    const light = tokens('light');
+    // The blue's darkest stop under the wedge is 5.47:1, under 5.2's 6.08 (over the pattern) but
+    // above 4.5; its light band is 6.31. The white is 8.18 and the yellow 7.97.
+    const kinds = [
+      { rule: FAMILY, plates: [light.get('--sub-plate') ?? ''], ink: '#2d4664', lowest: 7.68 },
+      { rule: '.ig-ok', plates: ['#6fddff'], ink: '#2d4664', lowest: 5.46 },
+      { rule: '.ig-ok', plates: ['#98efff'], ink: '#2d4664', lowest: 6.08 },
+      { rule: '.ig-final', plates: ['#fdea4b'], ink: '#662d16', lowest: 7.74 },
+    ];
+    expect(light.get('--sub-ink')).toBe('#2d4664');
+    for (const { rule, plates, ink, lowest } of kinds) {
+      const facet = onlyRule(rule).get('--ig-facet-far') ?? '';
+      for (const plate of plates) {
+        expect(contrast(ink, over(facet, plate)), `${rule} on ${plate}`).toBeGreaterThanOrEqual(
+          lowest,
+        );
+      }
+    }
+  });
+
   it('keeps one compact size and one red-word rule for the family', () => {
     expect(RULES.filter((rule) => rule.selector === `:is(${FAMILY}).is-compact`)).toHaveLength(1);
     expect(RULES.filter((rule) => rule.selector.includes('.is-danger'))).toHaveLength(1);
@@ -1354,5 +1398,45 @@ describe('the scrollbar keeps its room on every page (direction.md 33.2)', () =>
     // The dropdown list is placed in its box, not the viewport; its 100vw only bites under 22rem,
     // narrower than any window with a classic scrollbar.
     expect(wide.map((rule) => rule.selector)).toEqual(['.dropdown-list']);
+  });
+});
+
+describe('the footer name and links (direction.md 5.6)', () => {
+  it('sets the name line in Bold lg ink, 12px above the notice', () => {
+    const name = onlyRule('.site-footer .footer-name');
+    expect(
+      ['font-weight', 'font-size', 'line-height', 'color', 'margin'].map((n) => name.get(n)),
+    ).toEqual(['700', 'var(--size-lg)', '1.3', 'var(--ink)', '0 0 var(--space-3)']);
+    expect(onlyRule('.site-footer .footer-name + p').get('margin-top')).toBe('0');
+  });
+
+  it('rests the links muted without an underline and fades to the link colour', () => {
+    const link = onlyRule('.site-footer a');
+    expect(['color', 'text-decoration', 'transition'].map((n) => link.get(n))).toEqual([
+      'var(--ink-muted)',
+      'none',
+      'color 150ms ease',
+    ]);
+    expect(
+      onlyRule('.site-footer a', ['@media (prefers-reduced-motion: reduce)']).get('transition'),
+    ).toBe('none');
+  });
+
+  it('turns a hovered or keyboard-focused link to the link colour with a 1px underline', () => {
+    const look = onlyRule('.site-footer a:hover, .site-footer a:focus-visible');
+    expect(
+      ['color', 'text-decoration-line', 'text-decoration-thickness', 'text-underline-offset'].map(
+        (n) => look.get(n),
+      ),
+    ).toEqual(['var(--link)', 'underline', '1px', '0.2em']);
+  });
+
+  it('gives a keyboard-focused link a 2px focus outline', () => {
+    const focus = onlyRule('.site-footer a:focus-visible');
+    expect(['outline', 'outline-offset', 'border-radius'].map((n) => focus.get(n))).toEqual([
+      '2px solid var(--focus)',
+      '2px',
+      '2px',
+    ]);
   });
 });

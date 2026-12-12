@@ -93,6 +93,7 @@ export function FilterPanel({
   member = false,
   loading = false,
   failed = false,
+  headingId,
 }: {
   filter: ListFilter;
   data: FilterData;
@@ -104,16 +105,20 @@ export function FilterPanel({
   loading?: boolean;
   /** They failed to load: the pickers stay off, and nothing says they are still coming. */
   failed?: boolean;
+  /** The folded form draws the heading before its fold and names it here (direction.md 49.1). */
+  headingId?: string;
 }) {
-  const headId = useId();
+  const ownHeadingId = useId();
   const detailId = useId();
+  const toggleRef = useRef<HTMLButtonElement>(null);
   const count = detailCount(filter);
   return (
-    <section className="filter" aria-labelledby={headId}>
-      <div className="filter-head">
-        <h2 id={headId}>조건</h2>
-        <ClearButton filter={filter} change={change} />
-      </div>
+    <section className="filter" aria-labelledby={headingId ?? ownHeadingId}>
+      {!headingId && (
+        <h2 id={ownHeadingId} className="visually-hidden">
+          택틱 조건
+        </h2>
+      )}
       <BossConditions
         filter={filter}
         data={data}
@@ -126,6 +131,7 @@ export function FilterPanel({
           open it (direction.md 5.9 "Detail fold"). */}
       <div className="filter-detail-bar">
         <button
+          ref={toggleRef}
           type="button"
           className="tool-button filter-detail-toggle"
           aria-expanded={detail.open}
@@ -137,6 +143,22 @@ export function FilterPanel({
           {count > 0 && <span className="filter-detail-count"> · {count}개 선택</span>}
         </button>
         <hr className="filter-sep" />
+        {hasConditions(filter) && (
+          // Quiet reset at the row's end (direction.md 49.2). It leaves with the press, so the
+          // focus goes to the toggle.
+          <button
+            type="button"
+            className="filter-reset"
+            aria-label="조건 초기화"
+            onClick={() => {
+              change(clearConditions(filter));
+              toggleRef.current?.focus();
+            }}
+          >
+            <span className="filter-reset-icon" aria-hidden="true" />
+            초기화
+          </button>
+        )}
       </div>
       <div id={detailId} className="filter-detail" hidden={!detail.open}>
         <StudentRow kind="include" filter={filter} data={data} change={change} loading={loading} />
@@ -588,10 +610,15 @@ export function FoldedPanel({
 }) {
   const [open, setOpen] = useState(false);
   const summaryRef = useRef<HTMLElement>(null);
+  const headingId = useId();
   const count = conditionCount(filter);
   const chips = conditionChips(filter, conditionNames(data));
   return (
     <>
+      {/* Before the fold, so heading navigation finds it while the fold is closed. */}
+      <h2 id={headingId} className="visually-hidden">
+        택틱 조건
+      </h2>
       <details
         className="filter-fold"
         open={open}
@@ -609,6 +636,7 @@ export function FoldedPanel({
           member={member}
           loading={loading}
           failed={failed}
+          headingId={headingId}
         />
       </details>
       {!open && chips.length > 0 && (
