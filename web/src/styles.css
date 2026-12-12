@@ -12172,16 +12172,6 @@ li[data-dnd-dragging] > .drag-handle {
   letter-spacing: var(--tracking-body);
 }
 
-.frame-hint {
-  margin: 0 0 var(--space-2);
-  padding-inline: 0.625rem;
-  color: var(--ink-muted);
-  font-size: var(--size-xs);
-  font-weight: 500;
-  line-height: 1.6;
-  letter-spacing: var(--tracking-body);
-}
-
 .frame-login {
   width: 100%;
   min-width: 0;

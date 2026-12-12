@@ -97,15 +97,13 @@ test('from 64rem there is no header: a sticky full-height sidebar, the page from
   await expectFits(page, WIDTH, 'the terms, new frame');
 });
 
-test("a guest's foot has the hint, 로그인 and the mode button; no 나의 집무실", async ({
-  page,
-}) => {
+test("a guest's foot has 로그인 and the mode button; no hint, no 나의 집무실", async ({ page }) => {
   await page.setViewportSize({ width: WIDTH, height: HEIGHT });
   await page.goto('/');
   const side = sideOf(page);
   const foot = footOf(page);
   await expect(foot.getByRole('button', { name: '로그인' })).toBeVisible();
-  await expect(foot.getByText('로그인하면 내 택틱과 내 기록을 모아 볼 수 있어요.')).toBeVisible();
+  await expect(foot.getByText(/로그인하면/)).toHaveCount(0);
   await expect(side.getByText('나의 집무실')).toHaveCount(0);
   await expect(side.getByRole('link', { name: '시즌·보스 정보' })).toBeVisible();
 
@@ -252,6 +250,7 @@ test('the drawer opens over the page with the menu and the foot, and holds the f
   for (const name of ['로그인', '다크 모드']) {
     await expect(drawer.getByRole('button', { name })).toBeVisible();
   }
+  await expect(drawer.getByText(/로그인하면/)).toHaveCount(0);
   await expect(drawer.getByRole('button', { name: '사이드 메뉴 접기' })).toHaveCount(0);
   await expectFits(page, 390, 'drawer');
 
