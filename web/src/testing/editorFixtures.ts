@@ -97,6 +97,7 @@ export function editResponse(
 ): TacticEditResponse {
   return {
     publicId: 'T1',
+    pictures: {},
     revision: 3,
     visibility: 'private',
     hidden: false,

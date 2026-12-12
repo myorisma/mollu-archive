@@ -83,8 +83,8 @@ export function SpecDetails({
                   </th>
                   {COLUMNS.map((column) => {
                     const value = row[column.key];
-                    // The 성급 cell draws the 편성 card's one star on a box and says both stars
-                    // (direction.md 34.1).
+                    // The 성급 cell draws the 편성 card's one star, with no box behind it, and says both
+                    // stars (direction.md 34.1, 38.1).
                     const star = column.key === 'star' && shownStar(spec) !== null;
                     return (
                       <td key={column.key}>
