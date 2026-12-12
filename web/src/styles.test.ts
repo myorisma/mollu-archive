@@ -429,6 +429,10 @@ describe('the type', () => {
       '.future-meta: var(--size-2xs)',
       '.future-link: var(--size-2xs)',
       '.future-hint: var(--size-2xs)',
+      '.future-weeks: var(--size-2xs)',
+      '.future-band-head: var(--size-2xs)',
+      // A bar of the 12-week timeline carries the item's name (direction.md 43.3).
+      '.future-lane .future-bar: var(--size-2xs)',
       // The read screen head's 수정일 and the docked player's bar on a phone (direction.md 5.10c).
       '.read-changed: var(--size-2xs)',
       '@media (width < 40rem) .read-player.is-dock .video-bar: var(--size-2xs)',
