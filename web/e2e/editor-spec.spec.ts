@@ -645,7 +645,17 @@ test('each party keeps its folded table through a removal, its undo and its redo
 }) => {
   await signUp(page, MEMBER_SUBJECT, '작성자');
   const [party] = SMALL_DOCUMENT.parties;
-  const parties = ['가', '나'].map((name) => ({ ...party, name }));
+  // A student stands in one party only (the server refuses it twice), so 나 has its own three.
+  const second = [10002, 10003, 20002];
+  const parties = [
+    { ...party, name: '가' },
+    {
+      ...party,
+      name: '나',
+      members: party.members.map((member, at) => ({ ...member, studentId: second[at] })),
+      startSkills: [10002],
+    },
+  ];
   const publicId = await createTactic(context, page, {
     document: { ...SMALL_DOCUMENT, parties },
   });
