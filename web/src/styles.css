@@ -122,6 +122,10 @@
   --type-gray: light-dark(#66707e, #aab5c4);
   --class-striker: light-dark(#c8381e, #ff7a5c);
   --class-special: light-dark(#1f6fc8, #6fb1ff);
+  /* The 미래시 kind strip (direction.md 43.1): Total Assault rose, Grand Assault violet, pickup amber. */
+  --kind-total: light-dark(#d9486f, #ff8fae);
+  --kind-grand: light-dark(#6a4fe0, #b6a4ff);
+  --kind-pickup: light-dark(#e0952b, #f2b14a);
 
   /* A skill piece's kind (direction.md 2.6, 4.2 "Label tabs", 5.8 "Palette rows"): the filled
      tabs and tags, the same in both themes as they sit on the face or their own plate. 7.2:1,
@@ -323,6 +327,9 @@
     --type-gray: #66707e;
     --class-striker: #c8381e;
     --class-special: #1f6fc8;
+    --kind-total: #d9486f;
+    --kind-grand: #6a4fe0;
+    --kind-pickup: #e0952b;
     --slot-empty-edge: transparent;
     --skill-empty-edge: #b6bbc2;
     --skill-empty-ink: #5a6e82;
@@ -670,6 +677,13 @@ input {
   left: -3px;
   min-width: 14px;
   height: 14px;
+}
+
+/* Inside a framed plate (4.2 "Frame spacing") the badge sits 2px in, on the 44px face and the 32px
+   target alike, so the plate's edge does not cut it. */
+.block.is-framed .form-badge {
+  top: 2px;
+  left: 2px;
 }
 
 /*
@@ -1203,14 +1217,28 @@ input {
   inset: 0;
   display: grid;
   place-items: center;
-  padding: 0 var(--space-2);
+  padding: 0 var(--space-1);
   color: #13294b;
-  font-size: var(--size-xs);
+  font-size: var(--size-2xs);
   font-weight: 700;
   line-height: 1.2;
   text-align: center;
-  overflow-wrap: anywhere;
   transform: skewX(10deg);
+}
+
+/* One line, ending in "…" when it does not fit (direction.md 44.2). The inner span is the grid item
+   that can carry the ellipsis. */
+.fcard-noface > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (width >= 48rem) {
+  .fcard-noface {
+    font-size: var(--size-xs);
+  }
 }
 
 /* Bottom left: one star, the unique weapon's (sky) when there is one, else the student's (gold). */
@@ -1479,6 +1507,7 @@ input {
 
 .fcard.has-form .fcard-label {
   grid-template-areas: "form base" "variant variant";
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   column-gap: 4px;
 }
@@ -1486,13 +1515,29 @@ input {
 .fcard-base {
   grid-area: base;
   min-width: 0;
+  max-width: 100%;
   font-size: var(--size-sm);
   font-weight: 700;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A name of seven characters or more is one size smaller, and four beside a form plate (from 48rem;
+   direction.md 44.2). */
+.fcard-base.is-long {
+  font-size: var(--size-xs);
+}
+
+@media (width >= 48rem) {
+  .fcard.has-form .fcard-base.is-long-form {
+    font-size: var(--size-xs);
+  }
 }
 
 .fcard-variant {
   grid-area: variant;
+  white-space: nowrap;
   margin-top: 1px;
   color: var(--ink-muted);
   font-size: var(--size-2xs);
@@ -1918,9 +1963,12 @@ input {
 
   .fcard-assist,
   .fcard-base,
-  .fcard-noface,
   .fcard-empty-box {
     font-size: var(--size-xs);
+  }
+
+  .fcard-base.is-long {
+    font-size: var(--size-2xs);
   }
 
   .fcard-role {
@@ -1930,6 +1978,7 @@ input {
   /* A phone's card is narrow: the form plate goes over the name, not beside it. */
   .fcard.has-form .fcard-label {
     grid-template-areas: "form" "base" "variant";
+    grid-template-columns: minmax(0, 1fr);
     row-gap: 2px;
   }
 
@@ -2302,32 +2351,50 @@ input {
 }
 
 /*
- * A skill block with a target is one plate (direction.md 29.5; 4.2 "Frame spacing", F1b): a 2px
- * --line-strong frame, 10px round, on paper, 6px 8px 6px 6px inside, 60px high. The face is in the
- * frame's middle, 6px above and below; its label tab sits inside the face (4.2 "Label
- * tabs"). Every plate has it, so plates in a row are one height. The editor's outline round a chosen
- * plate is 3px off, so 13px round.
+ * A skill block with a target is one plate (direction.md 29.5; 4.2 "Frame spacing"): 44px high,
+ * the face's height, on fog, 8px round, its line a 1.5px inset --line-strong shadow, 6px of
+ * padding at the right only. The face sits flush left and its own 2px edge is the plate's left end;
+ * its label tab sits inside the face (4.2 "Label tabs"). Every plate has it, so plates in a row are
+ * one height. The editor's outline round a chosen plate is 3px off, so 11px round.
  *
  * In the card being edited a skill block without a target keeps the same plate in --line, round
  * its face and the "+" (.is-pale, direction.md 29.6 "Fd"): only the colour differs, so removing a
  * target moves nothing.
  */
 .block.is-framed {
-  --block-edge: 2px;
+  --block-edge: 0px;
+  --plate-line: var(--line-strong);
   align-items: center;
   gap: 0 var(--space-1);
-  padding: 6px 8px 6px 6px;
-  border: 2px solid var(--line-strong);
-  border-radius: 10px;
-  background: var(--paper);
+  padding: 0 6px 0 0;
+  border: 0;
+  border-radius: var(--radius-m);
+  background: var(--fog);
+  box-shadow: inset 0 0 0 1.5px var(--plate-line);
 }
 
 .block.is-framed.is-pale {
-  border-color: var(--line);
+  --plate-line: var(--line);
 }
 
 .block.is-framed > .block-press {
   align-items: center;
+}
+
+/* Forced colors drop the shadow: a real 1px border instead (a border of 1.5px is drawn 1px by
+   Chromium), and the face's edge lies over its left end so the plate stays 44px. (An outline would
+   collide with the chosen and focus rings.) */
+@media (forced-colors: active) {
+  .block.is-framed {
+    --block-edge: 1px;
+    border: 1px solid CanvasText;
+    background: Canvas;
+    box-shadow: none;
+  }
+
+  .block.is-framed > .block-press > :first-child {
+    margin: -1px 0 -1px -1px;
+  }
 }
 
 /* A box on paper, its name in the middle of its 44px. */
@@ -6828,11 +6895,11 @@ details[open] > .fold-summary::after {
  * whole, and shows its red × on the top right, which deletes the whole action, and a target's "−"
  * on the target's top left, which takes the target out (R1). The chosen block also has ‹ › at its
  * sides to move it. The "+" of a block without a target always shows (Fd). The block list has room
- * round it (18px above, at least the 14px asked, as the × sits 14px over the frame and lifts 3px;
+ * round it (20px above, as the × sits 16.5px over the frame and lifts 3px;
  * 16px at the sides) so a lifted × or the ‹ of a line's first block is not cut by the steps box.
  */
 .tactic-card.is-editing .block-list {
-  padding: 18px 16px 0;
+  padding: 20px 16px 0;
 }
 
 .block.has-tools:is(:focus-within, .is-chosen):not([data-drag-source]) {
@@ -6846,6 +6913,21 @@ details[open] > .fold-summary::after {
     z-index: 3;
     box-shadow: var(--shadow-float);
     transform: translateY(-3px);
+  }
+}
+
+/* A lifted plate keeps its line under the float shadow. */
+.block.is-framed.has-tools:is(:focus-within, .is-chosen):not([data-drag-source]) {
+  box-shadow:
+    var(--shadow-float),
+    inset 0 0 0 1.5px var(--plate-line);
+}
+
+@media (hover: hover) {
+  .block.is-framed.has-tools:hover:not([data-drag-source]) {
+    box-shadow:
+      var(--shadow-float),
+      inset 0 0 0 1.5px var(--plate-line);
   }
 }
 
@@ -6900,11 +6982,13 @@ details[open] > .fold-summary::after {
   }
 }
 
-/* The red ×: 24px, 6px round, a paper halo. 14px above the frame and 12px past its right, so it
-   keeps 6px from a "+" below it. */
+/* The red ×: 24px, 6px round, a paper halo. 16.5px above the frame, which a lifted chosen block
+   (3px) keeps inside the list's 20px top padding, and 18.5px past its right: on a 44px plate it
+   then clears the "+" (right 6px in) sideways and the › (10px below the top) upward, so axe's
+   target-size sees no overlap. */
 .block-delete {
-  top: calc(-14px - var(--block-edge));
-  right: calc(-12px - var(--block-edge));
+  top: calc(-16.5px - var(--block-edge));
+  right: calc(-18.5px - var(--block-edge));
   width: 24px;
   height: 24px;
   border-color: var(--error-edge);
@@ -6956,7 +7040,8 @@ details[open] > .fold-summary::after {
    blocks is 20px, so on a line with a neighbour each arrow lies 3px over that neighbour's edge, at
    every width, drawn above it. */
 .block-move {
-  top: calc(50% - 12px);
+  /* Never above 8px, so the × (it ends 7.5px below the top) stays clear of it on a short block. */
+  top: max(calc(50% - 12px), 8px);
   width: 24px;
   height: 24px;
 }
@@ -7392,6 +7477,7 @@ li[data-dnd-dragging] > .drag-handle {
  */
 .block-list > li.block[data-drag-source] {
   border-color: transparent;
+  box-shadow: none;
   outline: none;
   background: var(--fog);
 }
@@ -10446,8 +10532,10 @@ li[data-dnd-dragging] > .drag-handle {
   }
 }
 
-/* 미래시 (direction.md 5.14, mockup B4 가) ------------------------------------------------------- */
+/* 미래시 (direction.md 5.14 and 43) ----------------------------------------------------------------- */
 
+/* The kind colours of the strip (43.1): event sky, Total Assault rose, Grand Assault violet,
+   pickup amber, the rest --ink-muted. */
 .future {
   max-width: 48rem;
 }
@@ -10462,8 +10550,7 @@ li[data-dnd-dragging] > .drag-handle {
   font-size: var(--size-xs);
 }
 
-.future-status,
-.future-note {
+.future-status {
   margin: 0;
   color: var(--ink-muted);
   font-size: var(--size-xs);
@@ -10471,125 +10558,38 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 .future-group {
-  margin-top: var(--space-6);
+  margin-top: var(--space-4);
 }
 
-.page .future-group-title {
-  margin: 0 0 var(--space-1);
+/* A month head (43.1): sm Bold with a 1px rule to the right end. */
+.page .future-month {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0 0 6px;
+  font-size: var(--size-sm);
+  font-weight: 700;
 }
 
-.future-note {
-  margin-bottom: var(--space-1);
+.future-month::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line);
 }
 
+/* The rows, 6px apart. The list is the container the pickups and the phone row ask (43.1). */
 .future-list {
+  container-type: inline-size;
+  display: grid;
+  gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.future-item {
-  padding-block: var(--space-3);
-}
-
-.future-item + .future-item {
-  border-top: 2px dotted var(--line);
-}
-
-/* A row: the date cell (8rem), the content, the state tag at the right end of its first line,
-   and under the content an event's pickups or a pickup's hint. */
-.future-row {
-  display: grid;
-  grid-template-columns: 8rem minmax(0, 1fr) auto;
-  column-gap: var(--space-4);
-  align-items: start;
-}
-
-.future-date {
-  grid-column: 1;
-  grid-row: 1 / span 2;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.5;
-}
-
-.future-date b {
-  display: block;
-  font-weight: 700;
-}
-
-.future-date small {
-  display: block;
-  color: var(--ink-muted);
-  font-size: var(--size-xs);
-}
-
-.future-head {
-  grid-column: 2;
-  grid-row: 1;
-  min-width: 0;
-}
-
-.future-state {
-  grid-column: 3;
-  grid-row: 1;
-  justify-self: end;
-  padding: 2px 8px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-s);
-  color: var(--ink);
-  font-size: var(--size-xs);
-  font-weight: 700;
-  line-height: 1.4;
-  white-space: nowrap;
-}
-
-.future-state.is-forecast {
-  border-style: dashed;
-  color: var(--ink-muted);
-}
-
-.future-tail {
-  grid-column: 2 / span 2;
-  grid-row: 2;
-  min-width: 0;
-}
-
-/* The kind tag on a line of its own, the name line under it. */
-.future-line > .tag {
-  display: block;
-}
-
-.future-name {
-  display: block;
-  margin-top: 0.125rem;
-  color: var(--ink);
-  font-size: var(--size-md);
-  font-weight: 700;
-  overflow-wrap: anywhere;
-}
-
-.future-boss {
-  margin-right: var(--space-2);
-}
-
-/* Terrain and defense types after the boss: xs --ink-muted, with the site's mask icons. */
-.future-meta {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 0 var(--space-2);
-  color: var(--ink-muted);
-  font-size: var(--size-xs);
-  font-weight: 500;
-}
-
-.future-meta .terrain-icon {
-  background-color: var(--ink-muted);
-}
-
-.future-hint {
-  margin: 0.375rem 0 0;
-  color: var(--ink-muted);
-  font-size: var(--size-xs);
+.future-pendings {
+  margin-top: var(--space-4);
 }
 
 .future-pending {
@@ -10598,131 +10598,259 @@ li[data-dnd-dragging] > .drag-handle {
   font-weight: 700;
 }
 
-/* An event's pickup: a sub-row indented by --space-4, on a 2px --line-strong rail. */
-.future-sub {
-  margin: 1.25rem 0 0 var(--space-4);
-  padding: 0.125rem 0 0.125rem var(--space-3);
-  border-left: 2px solid var(--line-strong);
+/* A row: a --paper card with the 4px kind strip on its left edge; the date cell (7.5rem), an
+   event's small banner, then the content. A forecast: dashed, on --fog, the strip at 55%. */
+.future-row {
+  --kc: var(--ink-muted);
+  position: relative;
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+  padding: 10px var(--space-3) 10px var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
 }
 
-.future-sub-head {
+.future-row:has(> .future-banner) {
+  grid-template-columns: 7.5rem auto minmax(0, 1fr);
+}
+
+.future-row::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  left: -1px;
+  width: 4px;
+  border-radius: 6px 0 0 6px;
+  background: var(--kc);
+}
+
+.future-row.is-forecast {
+  border-style: dashed;
+  background: var(--fog);
+}
+
+.future-row.is-forecast::before {
+  opacity: 0.55;
+}
+
+.k-event {
+  --kc: var(--sky);
+}
+
+.k-total {
+  --kc: var(--kind-total);
+}
+
+.k-grand {
+  --kc: var(--kind-grand);
+}
+
+.k-pickup {
+  --kc: var(--kind-pickup);
+}
+
+.future-date {
+  display: grid;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.future-date b {
+  font-size: var(--size-sm);
+  font-weight: 700;
+}
+
+.future-date small {
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+  font-weight: 700;
+}
+
+.future-date small.is-now {
+  color: var(--focus);
+}
+
+/* An event's banner, small (8rem, 16:7) and cropped to the middle. */
+.future-banner {
+  display: block;
+  width: 8rem;
+  aspect-ratio: 16 / 7;
+  border-radius: 4px;
+  object-fit: cover;
+}
+
+.future-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.future-kind {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 var(--space-2);
+  align-items: center;
+  gap: 6px;
   margin: 0;
 }
 
-.future-with {
-  color: var(--ink-muted);
-  font-size: var(--size-xs);
-}
-
-.future-sub .portraits {
-  margin-top: 0.375rem;
-}
-
-/* An event's pictures: the banner alone, whole in a box of the ratio 612:288, 28rem wide. With no
-   banner, a card in the box, with the round picture inside it when there is one. */
-.future-art {
-  position: relative;
-  width: min(28rem, 100%);
-  aspect-ratio: 612 / 288;
-}
-
-.future-art + .future-line {
-  margin-top: var(--space-2);
-}
-
-.future-banner {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-
-/* No banner: a rounded card where the banner's card sits, sky to fog, the event name in it. */
-.future-banner-fallback {
-  position: absolute;
-  inset: 21% 2% 2% 5%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-m);
-  background: linear-gradient(115deg, color-mix(in srgb, var(--sky) 30%, var(--fog)), var(--fog));
-  color: var(--ink);
-  font-size: var(--size-md);
+/* The kind word is the kind colour pulled toward --ink, so it reads on paper and fog in both themes
+   (the raw sky and pink are under 4.5:1; direction.md 43.1). */
+.future-k {
+  color: color-mix(in srgb, var(--kc) 35%, var(--ink));
+  font-size: var(--size-2xs);
   font-weight: 700;
-  line-height: 1.3;
-  text-align: center;
 }
 
-/* With the round picture: the picture inside the card on its left, the name beside it. */
-.future-banner-fallback.has-round {
-  gap: var(--space-3);
+.future-row.k-other .future-k {
+  color: var(--ink-muted);
 }
 
-.future-banner-fallback > span {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
+/* "확정" for confirmed rows only: 2xs Bold on --focus. */
+.future-confirmed {
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--focus);
+  color: var(--paper);
+  font-size: var(--size-2xs);
+  font-weight: 700;
+  line-height: 18px;
 }
 
-.future-round {
-  flex: none;
-  width: 5.5rem;
-  max-height: 100%;
-  object-fit: contain;
-  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.3));
+.future-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px var(--space-2);
+  color: var(--ink);
+  font-size: var(--size-sm);
+  font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
-/* Under 48rem the date cell is one line with the state tag at its right; the content goes below,
-   the banner as wide as the content. */
-@media (width < 48rem) {
-  .future-row {
+/* Terrain and defense types after the boss: 2xs --ink-muted, with the site's mask icons. */
+.future-meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+  font-weight: 700;
+}
+
+.future-meta .terrain-icon {
+  background-color: var(--ink-muted);
+}
+
+.future-link {
+  justify-self: start;
+  color: var(--focus);
+  font-size: var(--size-2xs);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.future-link::after {
+  content: " ›";
+}
+
+.future-link:hover {
+  text-decoration: underline;
+}
+
+.future-hint {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+}
+
+/* The compact pickups (43.1): one line, 6px apart, never wrapping; under the name by default. */
+.future-main .portraits {
+  flex-wrap: nowrap;
+  gap: 6px;
+  margin: 4px 0 0;
+}
+
+/* A 40px portrait in a fixed 4.5rem cell; the name on one Bold 12px line and the costume on a
+   second, neither wrapping, never cut. */
+.portrait-compact {
+  --portrait-width: 4.5rem;
+  align-items: center;
+}
+
+.portrait-compact .portrait-pic {
+  width: 40px;
+  aspect-ratio: 1;
+  border-radius: 6px;
+}
+
+.portrait-compact .portrait-name,
+.portrait-compact .portrait-name.has-costume .portrait-base,
+.portrait-compact .portrait-costume {
+  overflow: visible;
+  white-space: nowrap;
+}
+
+.portrait-compact .portrait-base {
+  display: block;
+}
+
+/* 복각: the amber strip on the 40px picture's foot (43.1). */
+.portrait-compact .portrait-badge {
+  right: calc(50% - 18px);
+  left: calc(50% - 18px);
+  padding: 0;
+  border-radius: 0 0 4px 4px;
+  background: var(--kind-pickup);
+  color: #2a1a00;
+  line-height: 14px;
+}
+
+/* At the row end, centred, only where the list is 48rem (43.1); a fallback line keeps them under
+   its tag at every width (43.4). */
+@container (width >= 48rem) {
+  .future-row:not(.is-fallback) > .future-main:has(> .portraits) {
     grid-template-columns: minmax(0, 1fr) auto;
-    row-gap: var(--space-1);
+    column-gap: var(--space-3);
+  }
+
+  .future-row:not(.is-fallback) > .future-main > :not(.portraits) {
+    grid-column: 1;
+  }
+
+  .future-row:not(.is-fallback) > .future-main > .portraits {
+    grid-column: 2;
+    grid-row: 1 / span 6;
+    align-self: center;
+    margin: 0;
+  }
+}
+
+/* A phone: the date on one line above, the banner smaller beside the content (43.1, the 390
+   sheet). */
+@container (width < 36rem) {
+  .future-row,
+  .future-row:has(> .future-banner) {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 6px var(--space-3);
   }
 
   .future-date {
-    grid-column: 1;
-    grid-row: 1;
+    grid-column: 1 / -1;
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
     gap: 0 var(--space-2);
   }
 
-  .future-state {
-    grid-column: 2;
-    grid-row: 1;
-  }
-
-  .future-head {
+  .future-row:not(:has(> .future-banner)) > .future-main {
     grid-column: 1 / -1;
-    grid-row: 2;
   }
 
-  .future-tail {
-    grid-column: 1 / -1;
-    grid-row: 3;
-  }
-
-  .future-art {
-    width: 100%;
-  }
-
-  .future-round {
-    width: 4.5rem;
-  }
-
-  .future-banner-fallback {
-    font-size: var(--size-sm);
+  .future-banner {
+    width: 5.5rem;
   }
 }
 

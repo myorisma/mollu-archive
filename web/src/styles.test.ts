@@ -224,6 +224,14 @@ const CASES = (['light', 'dark'] as const).flatMap((theme) =>
   ),
 );
 
+describe('the 미래시 kind word', () => {
+  it('is 35% kind colour over --ink, not the raw kind colour', () => {
+    expect(onlyRule('.future-k').get('color')).toBe(
+      'color-mix(in srgb, var(--kc) 35%, var(--ink))',
+    );
+  });
+});
+
 describe('the color tokens', () => {
   it('are the only place that uses light-dark()', () => {
     // The fallback below repeats the tokens of :root only. A light-dark() anywhere else would
@@ -392,9 +400,12 @@ describe('the type', () => {
       '.label-tab: var(--size-2xs)',
       // The formation card's variant line, its form plate, a small card's name and a phone's role box (direction.md
       // 5.8 "편성 카드").
+      // The fallback text of a missing picture and the longest names under a card (direction.md 44.2).
+      '.fcard-noface: var(--size-2xs)',
       '.fcard-variant: var(--size-2xs)',
       '.form-plate: var(--size-2xs)',
       '.fcard-mini .fcard-noface: var(--size-2xs)',
+      '@media (width < 48rem) .fcard-base.is-long: var(--size-2xs)',
       '@media (width < 48rem) .fcard-role: var(--size-2xs)',
       '.spec-order: var(--size-2xs)',
       '.student-figure: var(--size-2xs)',
@@ -422,6 +433,13 @@ describe('the type', () => {
       // The student portrait's name block and its 복각 strip (direction.md 5.15).
       '.portrait-name: var(--size-2xs)',
       '.portrait-badge: var(--size-2xs)',
+      // The 미래시 row's small lines: the date cell's, the kind, the state, the notes and the links (direction.md 43.1).
+      '.future-date small: var(--size-2xs)',
+      '.future-k: var(--size-2xs)',
+      '.future-confirmed: var(--size-2xs)',
+      '.future-meta: var(--size-2xs)',
+      '.future-link: var(--size-2xs)',
+      '.future-hint: var(--size-2xs)',
       // The read screen head's 수정일 and the docked player's bar on a phone (direction.md 5.10c).
       '.read-changed: var(--size-2xs)',
       '@media (width < 40rem) .read-player.is-dock .video-bar: var(--size-2xs)',
@@ -700,9 +718,52 @@ describe('the 시작 스킬 band on a phone (direction.md 27)', () => {
 });
 
 describe('the framed plate (direction.md 4.2 "Frame spacing")', () => {
-  it('is 6px above and below the face, so the form badge (-2px) stays 4px clear of the frame', () => {
-    const padding = onlyRule('.block.is-framed').get('padding');
-    expect(padding).toBe('6px 8px 6px 6px');
+  it('is a 44px plate: no padding but 6px at the right, no border, an inset 1.5px line on fog', () => {
+    const plate = onlyRule('.block.is-framed');
+    expect(plate.get('padding')).toBe('0 6px 0 0');
+    expect(plate.get('border')).toBe('0');
+    expect(plate.get('background')).toBe('var(--fog)');
+    expect(plate.get('border-radius')).toBe('var(--radius-m)');
+    expect(plate.get('box-shadow')).toBe('inset 0 0 0 1.5px var(--plate-line)');
+    expect(plate.get('--block-edge')).toBe('0px');
+    expect(plate.get('align-items')).toBe('center');
+    expect(plate.get('gap')).toBe('0 var(--space-1)');
+  });
+
+  it('draws the pale plate with the same shape, only the line in --line', () => {
+    const pale = onlyRule('.block.is-framed.is-pale');
+    expect([...pale]).toEqual([['--plate-line', 'var(--line)']]);
+  });
+
+  it('in forced colors swaps the shadow for a CanvasText border, the face lying over its edge', () => {
+    const forced = ['@media (forced-colors: active)'];
+    const plate = onlyRule('.block.is-framed', forced);
+    expect(plate.get('border')).toBe('1px solid canvastext');
+    expect(plate.get('box-shadow')).toBe('none');
+    expect(plate.get('background')).toBe('canvas');
+    expect(plate.has('outline')).toBe(false);
+    expect(onlyRule('.block.is-framed > .block-press > :first-child', forced).get('margin')).toBe(
+      '-1px 0 -1px -1px',
+    );
+  });
+
+  it('puts the form badge 2px inside the plate, for the 44px face and the 32px target', () => {
+    const badge = onlyRule('.block.is-framed .form-badge');
+    expect(badge.get('top')).toBe('2px');
+    expect(badge.get('left')).toBe('2px');
+  });
+
+  it('keeps the plate line under the float shadow of a lifted block', () => {
+    const lifted = onlyRule(
+      '.block.is-framed.has-tools:is(:focus-within, .is-chosen):not([data-drag-source])',
+    );
+    expect(lifted.get('box-shadow')).toBe(
+      'var(--shadow-float), inset 0 0 0 1.5px var(--plate-line)',
+    );
+  });
+
+  it('lets the press cover the whole plate, its right padding too', () => {
+    expect(onlyRule('.block-press::after').get('inset')).toBe('calc(-1 * var(--block-edge, 0px))');
   });
 });
 

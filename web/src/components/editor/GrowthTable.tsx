@@ -179,107 +179,113 @@ export function GrowthTable({ index }: { index: number }) {
   };
 
   return (
-    // Its own area that folds like 택틱 정보: the same summary and chevron (direction.md 32.2,
-    // 32.8 Q19; 29.2). The summary stays live while locked, as 택틱 정보's does.
-    <details
-      className="growth"
-      open={!folded}
-      onToggle={(event) => setSpecFolded(index, !event.currentTarget.open)}
-    >
-      <summary className="fold-summary">
-        <span id={headId}>학생 상세 스펙</span>{' '}
-        <span className="summary-hint">성급, 레벨, 전용무기, 스킬, 장비, 애용품 · 퍼펙트 적용</span>
-      </summary>
-      <div className="growth-body">
-        {/* The function guides, together above the table (direction.md 29.4 "표 위로 가자"). */}
-        <div className="growth-guides">
-          <p className="growth-hint">
-            퍼펙트 적용을 켜면 성급·레벨·전용무기·스킬·장비·애용품이 최고값으로 잠깁니다.
-            {/* Visible while a row is on, and what its shut cells point at (PR 128 review). */}
-            {party.members.some((member) => member.perfect) && (
-              <>
-                {' '}
-                <span id={reasons.locked}>{LOCKED_REASON}</span>
-              </>
-            )}
-          </p>
-          <p className="growth-note">
-            점선 칸은 막힌 칸입니다. 전용무기와 능력 개방은 5성부터, 장비는 앞 칸부터 입력합니다.
-            빗금 칸은 애용품이 없는 학생입니다.
-          </p>
-        </div>
-        {/* biome-ignore lint/a11y/useSemanticElements: a fieldset names each cell by its legend */}
-        <div
-          className="growth-scroll"
-          role="group"
-          aria-labelledby={headId}
-          // biome-ignore lint/a11y/noNoninteractiveTabindex: the keyboard's way to scroll the table
-          tabIndex={0}
-          onFocus={(event) => keepClear(event.currentTarget, event.target)}
-        >
-          {/* Locked inside the scroller, so the table still scrolls sideways (14 item 79). */}
-          <table className="growth-table" inert={locked || undefined}>
-            <thead>
-              <tr>
-                <th scope="col" rowSpan={2} className="growth-who">
-                  학생
-                </th>
-                <th scope="col" rowSpan={2} className="growth-perfect-cell">
-                  퍼펙트 적용
-                </th>
-                {GROUPS.map((group) => (
-                  <th
-                    key={group.head}
-                    scope="colgroup"
-                    colSpan={group.columns.length}
-                    className="growth-group"
-                  >
-                    {group.head}
-                  </th>
-                ))}
-              </tr>
-              <tr>
-                {GROUPS.flatMap((group) =>
-                  group.columns.map((column, at) => (
-                    <th
-                      key={column.path}
-                      scope="col"
-                      className={at === 0 ? 'growth-group' : undefined}
-                    >
-                      <NumText text={column.head} />
-                    </th>
-                  )),
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {ordered(party.members).map((member) => (
-                <GrowthRow
-                  key={`${member.slot}-${member.studentId}`}
-                  party={index}
-                  member={member}
-                  hasItem={hasItem(member.studentId)}
-                  reasons={reasons}
-                  onPerfect={(on) => switchPerfect(member, on)}
-                />
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {/* The reasons of the cells that are off, which the cells point at. */}
-        <span id={reasons.star} hidden>
-          {STAR_REASON}
-        </span>
-        <span id={reasons.item} hidden>
-          {NO_ITEM_REASON}
-        </span>
-        {EQUIPMENT.slice(1).map((_, at) => (
-          <span key={EQUIPMENT[at]} id={reasons.equipment(at + 1)} hidden>
-            {at + 1}칸을 먼저 입력하세요.
+    <>
+      {/* Heading navigation skips a fold, so the hidden h3 comes right before it (direction.md 45). */}
+      <h3 className="visually-hidden">학생 상세 스펙</h3>
+      {/* Its own area that folds like 택틱 정보: the same summary and chevron (direction.md 32.2,
+          32.8 Q19; 29.2). The summary stays live while locked, as 택틱 정보's does. */}
+      <details
+        className="growth"
+        open={!folded}
+        onToggle={(event) => setSpecFolded(index, !event.currentTarget.open)}
+      >
+        <summary className="fold-summary">
+          <span id={headId}>학생 상세 스펙</span>{' '}
+          <span className="summary-hint">
+            성급, 레벨, 전용무기, 스킬, 장비, 애용품 · 퍼펙트 적용
           </span>
-        ))}
-      </div>
-    </details>
+        </summary>
+        <div className="growth-body">
+          {/* The function guides, together above the table (direction.md 29.4 "표 위로 가자"). */}
+          <div className="growth-guides">
+            <p className="growth-hint">
+              퍼펙트 적용을 켜면 성급·레벨·전용무기·스킬·장비·애용품이 최고값으로 잠깁니다.
+              {/* Visible while a row is on, and what its shut cells point at (PR 128 review). */}
+              {party.members.some((member) => member.perfect) && (
+                <>
+                  {' '}
+                  <span id={reasons.locked}>{LOCKED_REASON}</span>
+                </>
+              )}
+            </p>
+            <p className="growth-note">
+              점선 칸은 막힌 칸입니다. 전용무기와 능력 개방은 5성부터, 장비는 앞 칸부터 입력합니다.
+              빗금 칸은 애용품이 없는 학생입니다.
+            </p>
+          </div>
+          {/* biome-ignore lint/a11y/useSemanticElements: a fieldset names each cell by its legend */}
+          <div
+            className="growth-scroll"
+            role="group"
+            aria-labelledby={headId}
+            // biome-ignore lint/a11y/noNoninteractiveTabindex: the keyboard's way to scroll the table
+            tabIndex={0}
+            onFocus={(event) => keepClear(event.currentTarget, event.target)}
+          >
+            {/* Locked inside the scroller, so the table still scrolls sideways (14 item 79). */}
+            <table className="growth-table" inert={locked || undefined}>
+              <thead>
+                <tr>
+                  <th scope="col" rowSpan={2} className="growth-who">
+                    학생
+                  </th>
+                  <th scope="col" rowSpan={2} className="growth-perfect-cell">
+                    퍼펙트 적용
+                  </th>
+                  {GROUPS.map((group) => (
+                    <th
+                      key={group.head}
+                      scope="colgroup"
+                      colSpan={group.columns.length}
+                      className="growth-group"
+                    >
+                      {group.head}
+                    </th>
+                  ))}
+                </tr>
+                <tr>
+                  {GROUPS.flatMap((group) =>
+                    group.columns.map((column, at) => (
+                      <th
+                        key={column.path}
+                        scope="col"
+                        className={at === 0 ? 'growth-group' : undefined}
+                      >
+                        <NumText text={column.head} />
+                      </th>
+                    )),
+                  )}
+                </tr>
+              </thead>
+              <tbody>
+                {ordered(party.members).map((member) => (
+                  <GrowthRow
+                    key={`${member.slot}-${member.studentId}`}
+                    party={index}
+                    member={member}
+                    hasItem={hasItem(member.studentId)}
+                    reasons={reasons}
+                    onPerfect={(on) => switchPerfect(member, on)}
+                  />
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {/* The reasons of the cells that are off, which the cells point at. */}
+          <span id={reasons.star} hidden>
+            {STAR_REASON}
+          </span>
+          <span id={reasons.item} hidden>
+            {NO_ITEM_REASON}
+          </span>
+          {EQUIPMENT.slice(1).map((_, at) => (
+            <span key={EQUIPMENT[at]} id={reasons.equipment(at + 1)} hidden>
+              {at + 1}칸을 먼저 입력하세요.
+            </span>
+          ))}
+        </div>
+      </details>
+    </>
   );
 }
 
