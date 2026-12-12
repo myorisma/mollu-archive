@@ -244,6 +244,10 @@ test('the mode picks three, the row reorders by drag, and a press takes one out'
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   // After a mouse press on the toggle too: WebKit leaves the focus on the page, and Esc still ends it.
   await page.mouse.move(0, 0);
+  // The raw mouse does not scroll: put the toggle in the window's middle first, clear of the
+  // sticky bar and the window's bottom (the specials can wrap to a second row inside the 편성
+  // surface, which moves the toggle down).
+  await toggle.evaluate((element) => element.scrollIntoView({ block: 'center' }));
   const { x, y, width, height } = (await toggle.boundingBox()) ?? {
     x: 0,
     y: 0,
