@@ -80,7 +80,10 @@ interface PictureEncoder {
 object PictureEncoders {
     private val log = LoggerFactory.getLogger(PictureEncoders::class.java)
 
-    /** The process's encoder: WebP when a 1 × 1 picture encodes, else JPEG. */
+    /**
+     * The process's encoder: WebP when a 1 × 1 picture encodes, else JPEG. [choose] never throws,
+     * so the lazy value is set on the first upload and the probe never runs again.
+     */
     val default: PictureEncoder by lazy {
         choose {
             WebpEncoder.encode(
@@ -89,15 +92,15 @@ object PictureEncoders {
         }
     }
 
-    /** [WebpEncoder] when [probe] runs, [JpegEncoder] when it fails to load the native library. */
+    /** [WebpEncoder] when [probe] runs, [JpegEncoder] when it fails in any way (the library, the write). */
     fun choose(probe: () -> Unit): PictureEncoder =
         try {
             probe()
             WebpEncoder
         } catch (e: LinkageError) {
             fallBack(e)
-        } catch (e: RuntimeException) {
-            // The loader reports a missing or unloadable library for this platform this way too.
+        } catch (e: Exception) {
+            // The loader reports a missing or unloadable library this way too; a write can throw IOException.
             fallBack(e)
         }
 
