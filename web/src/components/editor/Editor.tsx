@@ -93,6 +93,7 @@ import { PartySetup } from './PartySetup';
 import { type KnownPicture, noteKey, type PicturesApi, PicturesContext } from './PicturesContext';
 import { revealStep } from './revealStep';
 import { SaveState } from './SaveState';
+import { ShortcutsMenu } from './ShortcutsMenu';
 import { cardWords, StepsEditor, stepFocus, timingFocus } from './StepsEditor';
 import { slotWords } from './StudentAddPanel';
 import { PaletteDrag, type PaletteDropTarget } from './stepsDrag';
@@ -682,6 +683,10 @@ export function Editor({
   );
   const partyKeys = fitPartyKeys(heldKeys, edited.document.parties.length, mintKey);
   if (partyKeys !== heldKeys) setPartyKeys(partyKeys);
+  // The keys each shown content had, for 실행 취소 and 다시 실행 to bring back with it: fitted from
+  // the front, a party brought back before the others would take its neighbour's key.
+  const [keysOfContent] = useState(() => new WeakMap<TacticContent, readonly string[]>());
+  keysOfContent.set(edited, partyKeys);
   // The folded "학생 상세 스펙" tables, by party key: a removed party's neighbour keeps its own.
   const [foldedSpecs, setFoldedSpecs] = useState<ReadonlySet<string>>(() => new Set());
   const specFolded = useCallback(
@@ -794,6 +799,9 @@ export function Editor({
     setNotes(lost.size > 0 ? lost : NO_NOTES);
     latestEdited.current = content;
     setEdited(content);
+    // By the entry's own content: dropGonePictures may hand back a new object the map never saw.
+    const keys = keysOfContent.get(way === 'undo' ? entry.before : entry.after);
+    if (keys) setPartyKeys(keys);
     setResult((now) =>
       now?.kind === 'saved' || now?.kind === 'discarded' || now?.kind === 'reread' ? null : now,
     );
@@ -1225,6 +1233,7 @@ export function Editor({
             onProblems={goToProblems}
           />
           <div className="editor-actions">
+            <ShortcutsMenu />
             {/* One joined plate behind two buttons (direction.md 5.8 "Edit bar buttons"). */}
             <div className="edit-pair">
               <button

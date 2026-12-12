@@ -23,27 +23,24 @@ data class ForecastResponse(
     val hiddenKinds: List<ScheduleKind>,
     /**
      * The rows: `ongoing` (with an end, ending soonest first; then without one, newest first),
-     * `upcoming` (late forecasts first, oldest first; then by start) and `undated` (by Japan start;
-     * the Japan-only students' row last). Nothing that has ended.
+     * and `upcoming` (late forecasts first, oldest first; then by start, a fallback line by its
+     * `startsBy`). Nothing that has ended.
      */
     val items: List<ForecastItemResponse>,
 )
 
 data class ForecastItemResponse(
     val group: ForecastGroup,
-    /** `ongoing` items are always `confirmed`; `undated` ones `forecast`. */
+    /** `ongoing` items are always `confirmed`; a fallback line is `forecast`. */
     val state: ForecastState,
     val kind: ScheduleKind,
-    /** KST is how the screen shows it. Null for an `undated` item. */
+    /** KST is how the screen shows it. Null for a fallback line. */
     val startsAt: Instant?,
-    /** Null for an item without an end (a main story chapter, an event made permanent) and an `undated` one. */
+    /** Null for an item without an end (a main story chapter, an event made permanent) and a fallback line. */
     val endsAt: Instant?,
     /** The confirmed start is the end of the maintenance ("점검 후"). */
     val afterMaintenance: Boolean,
-    /**
-     * A forecast's Japan start it was worked out from; a recorded undated drill's Japan start. Null
-     * when confirmed, and for a Japan-only drill without a record (its Japan date is not known).
-     */
+    /** A forecast's Japan start it was worked out from. Null when confirmed and for a fallback line. */
     val jpStartsAt: Instant?,
     /** A forecast whose estimated start has passed and that has not opened in Korea. */
     val late: Boolean,
@@ -63,6 +60,14 @@ data class ForecastItemResponse(
     val students: List<ForecastStudentResponse>,
     /** An `event` row's pickups (plan 4.6), drawn inside the row; empty otherwise. */
     val pickups: List<ForecastPickupResponse>,
+    /**
+     * A fallback line (plan 4.3 "Items with no Japan date", one per kind: `time_attack` or
+     * `pickup`): the latest Korean start of the items in it, "M월 D일까지". Its `startsAt`,
+     * `endsAt` and `jpStartsAt` are null and `late` says the bound has passed. Null on any other row.
+     */
+    val startsBy: Instant?,
+    /** A `time_attack` fallback line's drills, by ID; empty otherwise. */
+    val timeAttacks: List<ForecastTimeAttackResponse>,
 )
 
 data class ForecastEventResponse(

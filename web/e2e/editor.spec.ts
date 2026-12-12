@@ -949,6 +949,83 @@ test('the edit bar joins 공유 설정 and 미리보기, and 저장 waits for an
   }
 });
 
+// direction.md 32.8 "단축키" (Q5, Q24 가): a button in the head before 공유 설정 opens the keys of
+// 32.4 under it; Esc (the focus back on it), a press outside and a press on it close it. A touch
+// screen, where the keys do not apply, does not show it (AI proposal).
+test('the 단축키 button lists the keys under it, and a touch screen leaves it out', async ({
+  page,
+  context,
+  browserName,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page, { title: '단축키를 볼 택틱' });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openEditor(page, publicId);
+
+  const button = page.getByRole('button', { name: '단축키' });
+  const list = page.locator('.keys-menu-list');
+  await expect(page.locator('.editor-actions').getByRole('button')).toHaveText([
+    '단축키',
+    '공유 설정',
+    /^미리보기/,
+    '저장',
+  ]);
+  // At 1280 the bar stays one row: the three controls share one y, so the sticky bar is no taller
+  // than a panel's scroll-margin allows.
+  const ys = await page
+    .locator('.editor-actions')
+    .getByRole('button')
+    .evaluateAll((all) => all.map((each) => Math.round(each.getBoundingClientRect().y)));
+  expect(new Set(ys).size, `one row: ${ys}`).toBe(1);
+  // An edited title adds the state lines to the bar; it still stays one row (a panel's
+  // scroll-margin-top of 5.5rem only clears that).
+  await titleBox(page).fill('고친 이름');
+  await expect(page.locator('.editor-state')).toContainText('저장하지 않은 편집 내용이 있습니다');
+  expect((await boxOf(page.locator('.editor-bar'))).height, 'bar height').toBeLessThan(88);
+  await expect(list).toBeHidden();
+  await button.click();
+  await expect(button).toHaveAttribute('aria-expanded', 'true');
+  await expect(list.locator('dt')).toHaveText(['1–6', 'Esc', 'Ctrl+Z', 'Ctrl+Shift+Z']);
+  // The list floats over the page under the button, inside the window.
+  const under = await boxOf(list);
+  expect(under.y).toBeGreaterThan((await boxOf(button)).y + 40);
+  expect(under.x + under.width).toBeLessThanOrEqual(1280);
+  await page.keyboard.press('Escape');
+  await expect(list).toBeHidden();
+  await expect(button).toBeFocused();
+  await button.click();
+  await titleBox(page).click();
+  await expect(list).toBeHidden();
+  await button.click();
+  await button.click();
+  await expect(list).toBeHidden();
+
+  test.skip(browserName !== 'chromium', 'touch is emulated through the Chromium protocol');
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+  await expect(button).toBeHidden();
+});
+
+// On a phone-width window with a mouse the bar does not stick, and the list still opens under the
+// button, inside the window (it once anchored to a farther ancestor and opened below the fold).
+test('the 단축키 list opens next to its button at 390', async ({ page, context }) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page, { title: '좁은 단축키' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openEditor(page, publicId);
+  const button = page.getByRole('button', { name: '단축키' });
+  await button.click();
+  const list = page.locator('.keys-menu-list');
+  await expect(list).toBeVisible();
+  const at = await boxOf(button);
+  const under = await boxOf(list);
+  expect(under.y - (at.y + at.height), 'list top under the button').toBeLessThan(24);
+  expect(under.y, 'list top below the button top').toBeGreaterThan(at.y);
+  expect(under.y + under.height, 'list bottom in the window').toBeLessThanOrEqual(844);
+  expect(under.x, 'list left').toBeGreaterThanOrEqual(0);
+  expect(under.x + under.width, 'list right').toBeLessThanOrEqual(390);
+});
+
 /**
  * Starts [leave] and gives the browser's own question that it raises, still open. The leave is
  * not waited for: it does not finish while the question is open.

@@ -27,7 +27,7 @@ const SPOKEN: Record<SkillBlockData['type'], string> = {
 /**
  * An EX skill, a basic skill or a copy (direction.md 4.2 "한 겹 블록", 29.5): the student's 44px
  * face tile, with no name under it. A block with a target is one framed plate, [face › target]
- * (is-framed: 2px --line-strong, 10px round, the F1b padding of 4.2 "Frame spacing"); a block
+ * (is-framed: a 44px plate on fog, 8px round, 1.5px --line-strong line, 4.2 "Frame spacing"); a block
  * without one stays a bare face, except in the card being edited, where it keeps a pale frame
  * round its face and the "+" of [press.addTarget] (is-pale, direction.md 29.6 "Fd").
  *

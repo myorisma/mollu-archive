@@ -45,6 +45,17 @@ const PICTURES: Record<string, string> = {
 
 async function serveForecast(page: Page): Promise<void> {
   await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: sampleForecast() }));
+  // The assault rows' tactic counts: 27 for one boss, none for the other.
+  await page.route('**/api/v1/tactics?boss=*', (route) =>
+    route.fulfill({
+      json: {
+        items: [],
+        page: 1,
+        totalPages: 0,
+        totalCount: route.request().url().includes('boss=test&') ? 27 : 0,
+      },
+    }),
+  );
   const picture = (kind: string) => (route: Parameters<Parameters<Page['route']>[1]>[0]) =>
     route.fulfill({ contentType: 'image/svg+xml', body: PICTURES[kind] });
   await page.route('**/images/events/banner/**', picture('banner'));
@@ -55,7 +66,7 @@ async function serveForecast(page: Page): Promise<void> {
 
 /** Waits for the rows and for every picture to have loaded or failed. */
 async function waitForRows(page: Page): Promise<void> {
-  await expect(page.getByRole('heading', { level: 2, name: '날짜 미정' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: '진행 중' })).toBeVisible();
   await page.evaluate(() =>
     Promise.all(
       [...document.images].map(
@@ -95,11 +106,169 @@ test('the menu item opens the 미래시 and takes the focus to its heading', asy
   await waitForRows(page);
   await expect(page.getByRole('heading', { level: 2 })).toHaveText([
     '진행 중',
-    '다가오는 일정',
-    '날짜 미정',
+    '2026년 12월',
+    '2027년 1월',
+    '지금과 다음',
   ]);
   await expect(page.getByText('종합전술시험: 일정 확인 중')).toBeVisible();
 });
+
+// axe can leave a pair it cannot settle out of its violations, so the kind word's colour is also
+// asserted: the kind colour pulled toward --ink, neither the raw kind colour nor --ink-muted.
+for (const theme of THEMES) {
+  test(`the kind words are the 35% mix of their kind colour in ${theme}`, async ({ page }) => {
+    if (theme === 'dark') await applyDarkTheme(page);
+    await serveForecast(page);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/future');
+    await waitForRows(page);
+    const result = await page.evaluate(() => {
+      const probe = document.createElement('span');
+      document.body.append(probe);
+      const colour = (css: string) => {
+        probe.style.color = css;
+        return getComputedStyle(probe).color;
+      };
+      const root = getComputedStyle(document.documentElement);
+      const words = [
+        ...document.querySelectorAll<HTMLElement>('.future-row:not(.k-other) .future-k'),
+      ];
+      const out = words.map((word) => {
+        const row = word.closest('.future-row') as HTMLElement;
+        const kind = getComputedStyle(row).getPropertyValue('--kc');
+        return {
+          actual: getComputedStyle(word).color,
+          expected: colour(`color-mix(in srgb, ${kind} 35%, ${root.getPropertyValue('--ink')})`),
+          raw: colour(kind),
+          muted: colour(root.getPropertyValue('--ink-muted')),
+        };
+      });
+      probe.remove();
+      return out;
+    });
+    expect(result.length).toBeGreaterThan(0);
+    for (const word of result) {
+      expect(word.actual).toBe(word.expected);
+      expect(word.actual).not.toBe(word.raw);
+      expect(word.actual).not.toBe(word.muted);
+    }
+  });
+}
+
+// The timeline bars and the panel cards take their kind colour from the .k-* class: a default that
+// sets --kc after (or heavier than) the class paints them all the --ink-muted grey.
+for (const theme of THEMES) {
+  test(`the panel's bars and cards carry their kind colour, not the grey default, in ${theme}`, async ({
+    page,
+  }) => {
+    if (theme === 'dark') await applyDarkTheme(page);
+    await serveForecast(page);
+    await page.setViewportSize({ width: 1920, height: 900 });
+    await page.goto('/future');
+    await waitForRows(page);
+    await expectWide(page);
+    const found = await page.evaluate(() => {
+      const probe = document.createElement('span');
+      document.body.append(probe);
+      const colour = (css: string) => {
+        probe.style.color = css;
+        return getComputedStyle(probe).color;
+      };
+      const root = getComputedStyle(document.documentElement);
+      const token = (name: string) => colour(root.getPropertyValue(name));
+      const kinds: Record<string, string> = {
+        'k-event': token('--sky'),
+        'k-total': token('--kind-total'),
+        'k-grand': token('--kind-grand'),
+        'k-pickup': token('--kind-pickup'),
+      };
+      const elements = document.querySelectorAll<HTMLElement>(
+        '.future-panel .future-bar, .future-panel .future-next > li',
+      );
+      const out = [...elements].map((element) => {
+        const kind = Object.keys(kinds).find((name) => element.classList.contains(name));
+        return {
+          part: element.matches('.future-bar') ? 'bar' : 'card',
+          kind: kind ?? 'k-other',
+          kc: colour(getComputedStyle(element).getPropertyValue('--kc')),
+          expected: kind ? kinds[kind] : null,
+          muted: token('--ink-muted'),
+        };
+      });
+      probe.remove();
+      return out;
+    });
+    for (const part of ['bar', 'card'])
+      for (const kind of ['k-event', 'k-total', 'k-grand'])
+        expect(
+          found.some((each) => each.part === part && each.kind === kind),
+          `${part} ${kind}`,
+        ).toBe(true);
+    expect(found.some((each) => each.part === 'bar' && each.kind === 'k-pickup')).toBe(true);
+    for (const each of found.filter((one) => one.kind !== 'k-other')) {
+      expect(each.kc, `${each.part} ${each.kind}`).toBe(each.expected);
+      expect(each.kc).not.toBe(each.muted);
+    }
+  });
+}
+
+// Bars of one lane that overlap in time must not overlap on the screen: one drawn over another
+// hides its words (the 12/18 event over the 12/8 one in the sample).
+for (const [width, scope] of [
+  [390, '.future-htl'],
+  [1920, '.future-vtl'],
+] as const) {
+  test(`at ${width} the timeline's bars of one lane do not cover each other`, async ({ page }) => {
+    await serveForecast(page);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/future');
+    await waitForRows(page);
+    // The band's lanes are rows; the panel's are the quarters of its track, sub-columns included.
+    const lanes = await page.evaluate((root) => {
+      const groups = new Map<
+        string,
+        { name: string; x: number; y: number; w: number; h: number }[]
+      >();
+      for (const bar of document.querySelectorAll<HTMLElement>(`${root} .future-bar`)) {
+        const lane = bar.closest('.future-lane');
+        const box = bar.getBoundingClientRect();
+        // The panel's lane is a quarter of its track; its sub-columns share it, so the lane is
+        // where the bar's left edge falls among the four quarters, not its own left value.
+        const track = bar.parentElement as HTMLElement;
+        const key = lane
+          ? String([...(lane.parentElement?.children ?? [])].indexOf(lane))
+          : String(
+              Math.floor(
+                (box.x - track.getBoundingClientRect().x - track.clientLeft) /
+                  (track.clientWidth / 4) +
+                  0.01,
+              ),
+            );
+        const list = groups.get(key) ?? [];
+        list.push({
+          name: bar.className,
+          x: box.x,
+          y: box.y,
+          w: box.width,
+          h: box.height,
+        });
+        groups.set(key, list);
+      }
+      return [...groups.values()];
+    }, scope);
+    expect(Math.max(...lanes.map((lane) => lane.length))).toBeGreaterThan(1);
+    for (const lane of lanes)
+      for (const [index, a] of lane.entries())
+        for (const b of lane.slice(index + 1)) {
+          const overlapX = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+          const overlapY = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+          expect(
+            overlapX > 0.5 && overlapY > 0.5,
+            `${a.name} and ${b.name} share ${overlapX}x${overlapY}px`,
+          ).toBe(false);
+        }
+  });
+}
 
 for (const theme of THEMES) {
   test(`the 미래시 fits and passes axe in ${theme}`, async ({ page }, testInfo) => {
@@ -109,14 +278,14 @@ for (const theme of THEMES) {
     await page.goto('/future');
     await waitForRows(page);
 
-    for (const width of [1280, 390, 360, 320]) {
+    for (const width of [1920, 1280, 1024, 390, 360, 320]) {
       await expectFits(page, width, `the 미래시 in ${theme}`);
-      if (width === 1280 || width === 390) await shoot(page, testInfo, `${width}-${theme}`);
+      if ([1920, 1024, 390].includes(width)) await shoot(page, testInfo, `${width}-${theme}`);
     }
   });
 }
 
-test('at 1280 a row is the 8rem date cell, the content and the state tag at its right', async ({
+test('at 1280 a row is a card: the kind strip, the 7.5rem date cell, a small banner, the content', async ({
   page,
 }) => {
   await serveForecast(page);
@@ -124,199 +293,86 @@ test('at 1280 a row is the 8rem date cell, the content and the state tag at its 
   await page.goto('/future');
   await waitForRows(page);
 
-  const rows = page.locator('.future-row');
-  const first = rows.first();
+  const first = page.locator('.future-row').first();
+  const strip = await first.evaluate((element) => {
+    const style = getComputedStyle(element, '::before');
+    return { width: style.width, opacity: style.opacity };
+  });
+  expect(strip).toEqual({ width: '4px', opacity: '1' });
   const date = await first.locator('.future-date').boundingBox();
-  const head = await first.locator('.future-head').boundingBox();
-  const state = await first.locator('.future-state').boundingBox();
-  expect(date && head && state).toBeTruthy();
-  if (!date || !head || !state) return;
-  expect(Math.round(head.x - date.x)).toBe(128 + 16);
-  expect(state.x).toBeGreaterThan(head.x);
-  expect(Math.abs(state.y - date.y)).toBeLessThan(4);
+  const banner = await first.locator('.future-banner').boundingBox();
+  const main = await first.locator('.future-main').boundingBox();
+  if (!date || !banner || !main) throw new Error('the row is not drawn');
+  expect(Math.round(date.width)).toBe(120);
+  // The banner is 8rem at 16:7, between the date and the content.
+  expect(Math.round(banner.width)).toBe(128);
+  expect(Math.round(banner.height)).toBe(56);
+  expect(banner.x).toBeGreaterThan(date.x + date.width);
+  expect(main.x).toBeGreaterThan(banner.x + banner.width);
 
-  // The banner box is 28rem wide at the banner's ratio, with or without the picture.
-  const arts = page.locator('.future-art');
-  for (const index of [0, 1]) {
-    const box = await arts.nth(index).boundingBox();
-    expect(Math.round(box?.width ?? 0)).toBe(448);
-    expect(Math.round(box?.height ?? 0)).toBe(Math.round(448 / (612 / 288)));
-  }
-  await expect(arts.nth(1).locator('.future-banner-fallback')).toBeVisible();
-
-  // A banner is drawn alone: no round picture over it, and the kind tag right under its box.
-  await expect(arts.nth(0).locator('.future-banner')).toBeVisible();
-  await expect(arts.nth(0).locator('.future-round')).toHaveCount(0);
-  const bannerBox = await arts.nth(0).boundingBox();
-  const bannerTag = await arts
-    .nth(0)
-    .locator('xpath=following-sibling::*[1]')
-    .locator('.tag')
-    .first()
-    .boundingBox();
-  if (!bannerBox || !bannerTag) throw new Error('the banner row is not drawn');
-  const gap = bannerTag.y - (bannerBox.y + bannerBox.height);
-  expect(gap).toBeGreaterThanOrEqual(0);
-  expect(gap).toBeLessThanOrEqual(8);
-  // Neither picture: the card alone, nothing else in the box.
-  await expect(arts.nth(1).locator('> *')).toHaveCount(1);
-  await expect(arts.nth(1).locator('.future-round')).toHaveCount(0);
-  // No banner, a round picture: the round picture inside the card, at its left.
-  const card = arts.nth(2).locator('.future-banner-fallback.has-round');
-  const cardBox = await card.boundingBox();
-  const roundBox = await card.locator('.future-round').boundingBox();
-  const nameBox = await card.locator('> span').boundingBox();
-  if (!cardBox || !roundBox || !nameBox) throw new Error('the card is not drawn');
-  expect(roundBox.x).toBeGreaterThanOrEqual(cardBox.x);
-  expect(roundBox.y).toBeGreaterThanOrEqual(cardBox.y - 0.5);
-  expect(roundBox.y + roundBox.height).toBeLessThanOrEqual(cardBox.y + cardBox.height + 0.5);
-  expect(nameBox.x).toBeGreaterThanOrEqual(roundBox.x + roundBox.width);
-
-  // The portraits are 4.25rem.
-  const portrait = await page.locator('.portrait').first().boundingBox();
-  expect(Math.round(portrait?.width ?? 0)).toBe(68);
+  // A forecast: a dashed border and the strip at 55%; no 확정 badge.
+  const forecast = page.locator('.future-row.is-forecast').first();
+  expect(await forecast.evaluate((element) => getComputedStyle(element).borderTopStyle)).toBe(
+    'dashed',
+  );
+  expect(await forecast.evaluate((element) => getComputedStyle(element, '::before').opacity)).toBe(
+    '0.55',
+  );
+  await expect(forecast.locator('.future-confirmed')).toHaveCount(0);
 });
 
-test('at 390 the date is one line with the state tag at its right, and the content below', async ({
-  page,
-}) => {
-  await serveForecast(page);
-  await page.setViewportSize({ width: 390, height: 800 });
-  await page.goto('/future');
-  await waitForRows(page);
+// The compact pickups (43.1) with the longest names measured: the collaboration students and a
+// costume line.
+const LONG_NAMES = [
+  student(91021, '미사카 미코토', { runType: 'rerun' }),
+  student(91022, '쇼쿠호 미사키'),
+  student(91023, '하나에(크리스마스)', { runType: 'rerun' }),
+];
 
-  const upcoming = page.getByRole('region', { name: '다가오는 일정' }).locator('.future-row');
-  const row = upcoming.nth(1);
-  const date = await row.locator('.future-date').boundingBox();
-  const head = await row.locator('.future-head').boundingBox();
-  const state = await row.locator('.future-state').boundingBox();
-  if (!date || !head || !state) throw new Error('the row is not drawn');
-  expect(Math.abs(state.y - date.y)).toBeLessThan(4);
-  expect(head.y).toBeGreaterThanOrEqual(date.y + date.height - 1);
-  // "12월 8일 (화) 점검 후 ~12월 22일" on one line.
-  expect(date.height).toBeLessThan(30);
-
-  // The banner is as wide as the content.
-  const art = await row.locator('.future-art').boundingBox();
-  expect(Math.round(art?.width ?? 0)).toBe(Math.round(head.width));
-
-  // The Japan-only students' row draws no date line, and its state tag sits by the tag line.
-  const students = page.locator('.future-row.no-date');
-  await expect(students.locator('.future-date')).toBeHidden();
-  const tag = await students.locator('.future-line > .tag').boundingBox();
-  const studentsState = await students.locator('.future-state').boundingBox();
-  expect(Math.abs((tag?.y ?? 0) - (studentsState?.y ?? 100))).toBeLessThan(6);
-
-  // The portraits are 4.25rem here too.
-  const portrait = await page.locator('.portrait').first().boundingBox();
-  expect(Math.round(portrait?.width ?? 0)).toBe(68);
-});
-
-for (const width of [1280, 390]) {
-  test(`at ${width} every portrait is 68 by 126, the name on two fixed lines under the picture`, async ({
+// At 1280 the panel takes the width (the list is under 48rem), so the row end is at 1920.
+for (const width of [1920, 390]) {
+  test(`at ${width} the pickups are 4.5rem cells, names on one line, ${width === 1920 ? 'at the row end' : 'under the name'}`, async ({
     page,
   }) => {
     const forecast = sampleForecast();
-    const picture = (id: number) => ({ collectionUrl: `/images/students/collection/${id}.webp` });
-    // A rerun with a costume, a plain name, a long name with a space, a long costume, and a name
-    // with no space too long for one line, in one row.
-    forecast.items[0].pickups[0].students = [
-      student(91011, '시험(아르바이트)', { runType: 'rerun', ...picture(91011) }),
-      student(91012, '시험', picture(91012)),
-      student(91013, '시험학생 긴이름이다', picture(91013)),
-      student(91014, '시험(아주아주긴의상이름)', picture(91014)),
-      student(91015, '시험학생아주아주긴이름입니다', picture(91015)),
-    ];
+    forecast.items[0].pickups[0].students = LONG_NAMES;
     await serveForecast(page);
     await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/future');
     await waitForRows(page);
 
-    const cards = page.locator('.portraits').first().locator('.portrait');
-    await expect(cards).toHaveCount(5);
-    for (let index = 0; index < 5; index++) {
+    const row = page.locator('.future-row').first();
+    const cards = row.locator('.portrait');
+    await expect(cards).toHaveCount(3);
+    const boxes: { x: number; y: number }[] = [];
+    for (let index = 0; index < 3; index++) {
       const card = cards.nth(index);
       const box = await card.boundingBox();
       const pic = await card.locator('.portrait-pic').boundingBox();
-      const name = await card.locator('.portrait-name').boundingBox();
-      if (!box || !pic || !name) throw new Error('the card is not drawn');
-      // The same size with a costume or without one.
-      expect(Math.round(box.width)).toBe(68);
-      expect(Math.round(box.height)).toBe(126);
-      expect(Math.round(pic.height)).toBe(92);
-      expect(Math.round(name.height)).toBe(34);
-      // The name is under the picture, outside it.
-      expect(name.y).toBeGreaterThanOrEqual(pic.y + pic.height - 0.5);
+      const base = await card.locator('.portrait-base').boundingBox();
+      if (!box || !pic || !base) throw new Error('the card is not drawn');
+      expect(Math.round(box.width)).toBe(72);
+      expect(Math.round(pic.width)).toBe(40);
+      // One 12px line each, within the cell.
+      expect(Math.round(base.height)).toBe(15);
+      expect(base.width).toBeLessThanOrEqual(72);
+      boxes.push(box);
     }
-    // Four cards to a row at 390 as at 1280: the fifth wraps only past four.
-    const tops = await Promise.all([0, 3].map((index) => cards.nth(index).boundingBox()));
-    expect(Math.round(tops[1]?.y ?? 0)).toBe(Math.round(tops[0]?.y ?? 1));
+    // One line of cells, 6px apart.
+    expect(boxes.every((box) => Math.abs(box.y - boxes[0].y) < 1)).toBe(true);
+    expect(Math.round(boxes[1].x - boxes[0].x)).toBe(78);
+    // The costume on its own muted line under the name.
+    await expect(cards.nth(2).locator('.portrait-costume')).toHaveText('크리스마스');
 
-    // The costume is the second line, centered, drawn without its brackets.
-    const costumeCard = cards.nth(0);
-    await expect(costumeCard.locator('.portrait-base')).toHaveText('시험');
-    const base = await costumeCard.locator('.portrait-base').boundingBox();
-    const costume = await costumeCard.locator('.portrait-costume').boundingBox();
-    if (!base || !costume) throw new Error('the name is not drawn');
-    expect(costume.y).toBeGreaterThanOrEqual(base.y + base.height - 0.5);
-    expect(Math.abs(costume.x + costume.width / 2 - (base.x + base.width / 2))).toBeLessThan(1);
-    await expect(costumeCard.locator('.portrait-costume')).toHaveText('아르바이트');
-    // Read as the whole name once, then 복각.
-    expect(await costumeCard.ariaSnapshot()).toBe('- listitem: 시험(아르바이트) 복각');
-
-    // The 복각 strip spans the picture's foot, inside its edge.
-    const pic = await costumeCard.locator('.portrait-pic').boundingBox();
-    const strip = await costumeCard.locator('.portrait-badge').boundingBox();
-    if (!pic || !strip) throw new Error('the strip is not drawn');
-    expect(Math.round(strip.width)).toBe(Math.round(pic.width) - 4);
-    expect(Math.round(strip.y + strip.height)).toBe(Math.round(pic.y + pic.height) - 2);
-    await expect(cards.nth(1).locator('.portrait-badge')).toHaveCount(0);
-
-    // The upper-body picture fills the box inside its edge, laid from the top: the whole art
-    // height shows and the sides are cut evenly.
-    const image = costumeCard.locator('.portrait-image');
-    const imageBox = await image.boundingBox();
-    if (!imageBox) throw new Error('the picture is not drawn');
-    expect(Math.round(imageBox.width)).toBe(Math.round(pic.width) - 4);
-    expect(Math.round(imageBox.height)).toBe(Math.round(pic.height) - 4);
-    expect(await image.evaluate((element) => getComputedStyle(element).objectPosition)).toBe(
-      '50% 0px',
-    );
-
-    // A plain name is one line and leaves the second empty.
-    const plain = await cards.nth(1).locator('.portrait-base').boundingBox();
-    expect(Math.round(plain?.height ?? 0)).toBe(15);
-    // A long name wraps at its space to two lines.
-    const long = await cards.nth(2).locator('.portrait-base').boundingBox();
-    expect(Math.round(long?.height ?? 0)).toBe(30);
-    // A long costume and an over-long name are cut with "…", not spilled.
-    for (const [index, part] of [
-      [3, '.portrait-costume'],
-      [4, '.portrait-base'],
-    ] as const) {
-      const cut = await cards
-        .nth(index)
-        .locator(part)
-        .evaluate(
-          (element) =>
-            element.scrollWidth > element.clientWidth ||
-            element.scrollHeight > element.clientHeight,
-        );
-      expect(cut).toBe(true);
-      const box = await cards.nth(index).locator(part).boundingBox();
-      expect(box?.width ?? 999).toBeLessThanOrEqual(68.5);
-    }
-    expect(
-      await cards
-        .nth(3)
-        .locator('.portrait-costume')
-        .evaluate((element) => getComputedStyle(element).textOverflow),
-    ).toBe('ellipsis');
+    const name = await row.locator('.future-name').boundingBox();
+    if (!name) throw new Error('the name is not drawn');
+    if (width === 1920) expect(boxes[0].x).toBeGreaterThan(name.x + name.width);
+    else expect(boxes[0].y).toBeGreaterThan(name.y + name.height - 1);
   });
 }
 
-test('a picture that fails falls back to CSS, and the row keeps its height', async ({ page }) => {
+test('a picture that fails: the banner goes, the portrait draws its shape', async ({ page }) => {
   await serveForecast(page);
   await page.route('**/images/events/banner/**', (route) => route.fulfill({ status: 404 }));
   await page.route('**/images/students/collection/**', (route) => route.fulfill({ status: 404 }));
@@ -324,50 +380,121 @@ test('a picture that fails falls back to CSS, and the row keeps its height', asy
   await page.goto('/future');
   await waitForRows(page);
 
-  const first = page.locator('.future-art').first();
-  await expect(first.locator('.future-banner-fallback')).toHaveText('시험 이벤트 하나');
-  const box = await first.boundingBox();
-  expect(Math.round(box?.height ?? 0)).toBe(Math.round(448 / (612 / 288)));
-  // The first portrait had only its upper body: now the drawn shape, its name kept.
+  await expect(page.locator('.future-banner')).toHaveCount(0);
   const portrait = page.locator('.portrait').first();
   await expect(portrait.locator('.portrait-shape')).toBeAttached();
-  await expect(portrait.locator('.portrait-name')).toHaveText('시험학생가');
+  await expect(portrait.locator('.portrait-base')).toHaveText('시험학생가');
 });
 
-// Wide screens (direction.md 33.2): from 110rem "날짜 미정" stands beside the 48rem timeline, at
-// the first group's top; below it, it stays under the timeline.
-test('"날짜 미정" moves beside the timeline from 110rem', async ({ page }) => {
+/** The page's content width, which the layout asks (43.2). */
+function contentWidth(page: Page): Promise<number> {
+  return page.locator('.site-frame > .page').evaluate((element) => {
+    const style = getComputedStyle(element);
+    return (
+      element.clientWidth -
+      Number.parseFloat(style.paddingLeft) -
+      Number.parseFloat(style.paddingRight)
+    );
+  });
+}
+
+async function expectWide(page: Page): Promise<void> {
+  const panel = page.getByRole('complementary', { name: '지금과 다음' });
+  await expect(panel).toBeVisible();
+  await expect(page.getByRole('region', { name: '12주 일정' })).toBeHidden();
+  const list = await page.locator('.future-rows').boundingBox();
+  const box = await panel.boundingBox();
+  if (!list || !box) throw new Error('the columns are not drawn');
+  expect(list.width).toBeLessThanOrEqual(48 * 16 + 0.5);
+  expect(Math.round(box.width)).toBe(19 * 16);
+  expect(box.x).toBeGreaterThan(list.x + list.width);
+}
+
+async function expectNarrow(page: Page): Promise<void> {
+  await expect(page.getByRole('complementary', { name: '지금과 다음' })).toBeHidden();
+  const band = page.getByRole('region', { name: '12주 일정' });
+  await expect(band).toBeVisible();
+  const bandBox = await band.boundingBox();
+  const list = await page.locator('.future-rows').boundingBox();
+  if (!bandBox || !list) throw new Error('the band is not drawn');
+  expect(bandBox.y + bandBox.height).toBeLessThanOrEqual(list.y);
+}
+
+test('the list and the sticky 19rem panel at 1920; the panel stays while the list scrolls', async ({
+  page,
+}) => {
   await serveForecast(page);
-  await page.setViewportSize({ width: 1760, height: 900 });
+  await page.setViewportSize({ width: 1920, height: 900 });
   await page.goto('/future');
   await waitForRows(page);
-  const undated = page.locator('.future-group').filter({ hasText: '날짜 미정' });
-  const first = await page.locator('.future-group').first().boundingBox();
-  const beside = await undated.boundingBox();
-  expect(beside?.x).toBe((first?.x ?? 0) + 768 + 32);
-  expect(beside?.y).toBe(first?.y);
+  await expectWide(page);
 
-  await page.setViewportSize({ width: 1600, height: 900 });
-  const under = await undated.boundingBox();
-  expect(under?.x).toBe(first?.x);
-  expect(under?.y).toBeGreaterThan(first?.y ?? 0);
+  const panel = page.getByRole('complementary', { name: '지금과 다음' });
+  // Scroll inside the row: its end carries a sticky box up with it, so the test stops short of
+  // the page end (the list is the row's height).
+  const listBefore = (await page.locator('.future-rows').boundingBox())?.y ?? 0;
+  await page.evaluate(() => window.scrollTo(0, 300));
+  await expect
+    .poll(async () => (await page.locator('.future-rows').boundingBox())?.y ?? 0)
+    .toBeLessThan(listBefore - 200);
+  await expect.poll(async () => (await panel.boundingBox())?.y ?? -1).toBeGreaterThanOrEqual(0);
+  // Stuck at its top offset (--space-4), not carried up with the list.
+  await expect.poll(async () => (await panel.boundingBox())?.y ?? -1).toBeLessThanOrEqual(24);
+  // Taller than the window, it scrolls inside itself (43.2).
+  expect(await panel.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+  // The 12 weeks there are not read; the cards are.
+  await expect(panel.locator('.future-vtl')).toHaveAttribute('aria-hidden', 'true');
+  await expect(panel.getByRole('link', { name: '택틱 27개' })).toBeVisible();
 });
 
-// Before any import there is no status line; "날짜 미정" still starts at the first group's top.
-test('"날짜 미정" starts at the first group without the status line', async ({ page }) => {
+test('the page switches at 59rem of content, measured round 1024', async ({ page }) => {
   await serveForecast(page);
-  await page.route('**/api/v1/forecast', (route) =>
-    route.fulfill({ json: sampleForecast({ lastImportAt: null }) }),
-  );
-  await page.setViewportSize({ width: 1760, height: 900 });
+  await page.setViewportSize({ width: 1024, height: 800 });
   await page.goto('/future');
   await waitForRows(page);
-  await expect(page.locator('.future-status')).toHaveCount(0);
-  const first = await page.locator('.future-group').first().boundingBox();
-  const undated = await page
-    .locator('.future-group')
-    .filter({ hasText: '날짜 미정' })
-    .boundingBox();
-  expect(undated?.x).toBe((first?.x ?? 0) + 768 + 32);
-  expect(undated?.y).toBe(first?.y);
+  // Whatever the sidebar takes, the switch is where the content is 59rem (944px).
+  const side = 1024 - (await contentWidth(page));
+  for (const [width, wide] of [
+    [944 + side - 1, false],
+    [944 + side + 1, true],
+    [1024, 1024 - side >= 944],
+  ] as const) {
+    await page.setViewportSize({ width: Math.round(width), height: 800 });
+    if (wide) await expectWide(page);
+    else await expectNarrow(page);
+    await expectFits(page, Math.round(width), `the 미래시 at ${Math.round(width)}`);
+  }
+});
+
+test('at 390 the band starts at today, scrolls inside itself, keeps the lane names in place', async ({
+  page,
+}) => {
+  await serveForecast(page);
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('/future');
+  await waitForRows(page);
+  await expectNarrow(page);
+
+  const band = page.getByRole('region', { name: '12주 일정' });
+  // A keyboard stop that scrolls sideways; the page itself does not.
+  await band.focus();
+  await expect(band).toBeFocused();
+  const widths = await band.evaluate((element) => [element.scrollWidth, element.clientWidth]);
+  expect(widths[0]).toBeGreaterThan(widths[1]);
+  expect(widths[0]).toBeGreaterThanOrEqual(40 * 16);
+  // The today line is in this week, near the start.
+  const today = await band.locator('.future-today').boundingBox();
+  const bandBox = await band.boundingBox();
+  if (!today || !bandBox) throw new Error('the band is not drawn');
+  expect(today.x - bandBox.x).toBeLessThan(56 + (40 * 16 - 56) / 12 + 2);
+
+  const name = band.locator('.future-lane-name').first();
+  const before = await name.boundingBox();
+  await band.evaluate((element) => {
+    element.scrollLeft = 200;
+  });
+  const after = await name.boundingBox();
+  expect(Math.round(after?.x ?? 0)).toBe(Math.round(before?.x ?? 1));
+  // The bars carry the names, on one line.
+  await expect(band.locator('.future-bar').first()).toContainText('시험 이벤트 하나 · 복각');
 });

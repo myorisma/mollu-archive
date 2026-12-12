@@ -224,6 +224,39 @@ const CASES = (['light', 'dark'] as const).flatMap((theme) =>
   ),
 );
 
+describe('the 미래시 kind colour', () => {
+  it('builds a lane from its sub-rows: the lane, the bar and the panel bar', () => {
+    expect(onlyRule('.future-lane').get('height')).toBe('calc(var(--rows) * 1.6rem)');
+    const bar = onlyRule('.future-lane .future-bar');
+    expect(bar.get('top')).toBe('calc(var(--row) * 1.6rem + 3px)');
+    expect(bar.get('height')).toBe('calc(1.6rem - 6px)');
+    expect(bar.get('bottom')).toBe('auto');
+    expect(onlyRule('.is-vertical .future-bar').get('width')).toBe('calc(25% / var(--cols) - 4px)');
+    expect(onlyRule('.future-lane-name').get('line-height')).toBe('1.6rem');
+    // No padding on the bar: it would floor the width of a one-day bar and cover its neighbour.
+    expect(bar.has('padding')).toBe(false);
+    expect(bar.get('text-indent')).toBe('4px');
+  });
+
+  it('is set by the .k-* class alone: no rule of equal weight sets --kc after it', () => {
+    // A .future-bar or panel card that set --kc itself, after .k-event, would paint every bar grey.
+    const setters = RULES.filter((rule) => rule.declarations.has('--kc')).map(
+      (rule) => rule.selector,
+    );
+    expect(setters).not.toContain('.future-bar');
+    expect(setters).not.toContain('.future-next > li');
+  });
+
+  it('words are 35% kind colour over --ink, and the wide panel scrolls inside itself', () => {
+    expect(onlyRule('.future-k').get('color')).toBe(
+      'color-mix(in srgb, var(--kc) 35%, var(--ink))',
+    );
+    const panel = onlyRule('.future-panel', ['@container page (inline-size >= 59rem)']);
+    expect(panel.get('max-height')).toBe('calc(100dvh - 2 * var(--space-4))');
+    expect(panel.get('overflow-y')).toBe('auto');
+  });
+});
+
 describe('the color tokens', () => {
   it('are the only place that uses light-dark()', () => {
     // The fallback below repeats the tokens of :root only. A light-dark() anywhere else would
@@ -392,9 +425,12 @@ describe('the type', () => {
       '.label-tab: var(--size-2xs)',
       // The formation card's variant line, its form plate, a small card's name and a phone's role box (direction.md
       // 5.8 "편성 카드").
+      // The fallback text of a missing picture and the longest names under a card (direction.md 44.2).
+      '.fcard-noface: var(--size-2xs)',
       '.fcard-variant: var(--size-2xs)',
       '.form-plate: var(--size-2xs)',
       '.fcard-mini .fcard-noface: var(--size-2xs)',
+      '@media (width < 48rem) .fcard-base.is-long: var(--size-2xs)',
       '@media (width < 48rem) .fcard-role: var(--size-2xs)',
       '.spec-order: var(--size-2xs)',
       '.student-figure: var(--size-2xs)',
@@ -409,7 +445,7 @@ describe('the type', () => {
       '.palette-note: var(--size-2xs)',
       // The steps header's count and the digit keys' plates (direction.md 29.8).
       '.steps-count: var(--size-2xs)',
-      '.steps-status kbd, .pal-key: var(--size-2xs)',
+      '.keys-menu-list kbd, .pal-key: var(--size-2xs)',
       // The card picture slot's paste hint and its line for a picture not stored yet, inside the
       // 3.75rem slot (direction.md 3.3, 32.10).
       '.picture-hint: var(--size-2xs)',
@@ -422,10 +458,23 @@ describe('the type', () => {
       // The student portrait's name block and its 복각 strip (direction.md 5.15).
       '.portrait-name: var(--size-2xs)',
       '.portrait-badge: var(--size-2xs)',
+      // The 미래시 row's small lines: the date cell's, the kind, the state, the notes and the links (direction.md 43.1).
+      '.future-date small: var(--size-2xs)',
+      '.future-k: var(--size-2xs)',
+      '.future-confirmed: var(--size-2xs)',
+      '.future-meta: var(--size-2xs)',
+      '.future-link: var(--size-2xs)',
+      '.future-hint: var(--size-2xs)',
+      '.future-weeks: var(--size-2xs)',
+      '.future-band-head: var(--size-2xs)',
+      // A bar of the 12-week timeline carries the item's name (direction.md 43.3).
+      '.future-lane .future-bar: var(--size-2xs)',
       // The read screen head's 수정일 and the docked player's bar on a phone (direction.md 5.10c).
       '.read-changed: var(--size-2xs)',
       '@media (width < 40rem) .read-player.is-dock .video-bar: var(--size-2xs)',
       // The rail flyout's group name (direction.md 31.2).
+      // The foot's name from 14 letters (direction.md 31.4).
+      '.frame-account .account-name.is-long: var(--size-2xs)',
       '@media (width >= 64rem) .frame-flyout-title: var(--size-2xs)',
     ]);
     // The shorthand would set a size and a weight past the two checks above; controls only take
@@ -658,6 +707,18 @@ describe('the sidebar "{이름} 선생님" (direction.md 5.1, 5.1a)', () => {
     expect(onlyRule('.account-name').get('font-weight')).toBe('500');
     expect(onlyRule('.account-label .account-name').get('font-weight')).toBe('700');
   });
+
+  it('stays on one line in the foot, with an ellipsis and a 12px step from 14 letters (31.4)', () => {
+    const name = onlyRule('.frame-account .account-name');
+    expect(name.get('white-space')).toBe('nowrap');
+    expect(name.get('overflow-wrap')).toBe('normal');
+    expect(name.get('min-width')).toBe('0');
+    expect(name.get('overflow')).toBe('hidden');
+    expect(name.get('text-overflow')).toBe('ellipsis');
+    expect(onlyRule('.frame-account .account-name.is-long').get('font-size')).toBe(
+      'var(--size-2xs)',
+    );
+  });
 });
 
 describe('the 시작 체력 fields (direction.md 27, 32.9)', () => {
@@ -700,9 +761,52 @@ describe('the 시작 스킬 band on a phone (direction.md 27)', () => {
 });
 
 describe('the framed plate (direction.md 4.2 "Frame spacing")', () => {
-  it('is 6px above and below the face, so the form badge (-2px) stays 4px clear of the frame', () => {
-    const padding = onlyRule('.block.is-framed').get('padding');
-    expect(padding).toBe('6px 8px 6px 6px');
+  it('is a 44px plate: no padding but 6px at the right, no border, an inset 1.5px line on fog', () => {
+    const plate = onlyRule('.block.is-framed');
+    expect(plate.get('padding')).toBe('0 6px 0 0');
+    expect(plate.get('border')).toBe('0');
+    expect(plate.get('background')).toBe('var(--fog)');
+    expect(plate.get('border-radius')).toBe('var(--radius-m)');
+    expect(plate.get('box-shadow')).toBe('inset 0 0 0 1.5px var(--plate-line)');
+    expect(plate.get('--block-edge')).toBe('0px');
+    expect(plate.get('align-items')).toBe('center');
+    expect(plate.get('gap')).toBe('0 var(--space-1)');
+  });
+
+  it('draws the pale plate with the same shape, only the line in --line', () => {
+    const pale = onlyRule('.block.is-framed.is-pale');
+    expect([...pale]).toEqual([['--plate-line', 'var(--line)']]);
+  });
+
+  it('in forced colors swaps the shadow for a CanvasText border, the face lying over its edge', () => {
+    const forced = ['@media (forced-colors: active)'];
+    const plate = onlyRule('.block.is-framed', forced);
+    expect(plate.get('border')).toBe('1px solid canvastext');
+    expect(plate.get('box-shadow')).toBe('none');
+    expect(plate.get('background')).toBe('canvas');
+    expect(plate.has('outline')).toBe(false);
+    expect(onlyRule('.block.is-framed > .block-press > :first-child', forced).get('margin')).toBe(
+      '-1px 0 -1px -1px',
+    );
+  });
+
+  it('puts the form badge 2px inside the plate, for the 44px face and the 32px target', () => {
+    const badge = onlyRule('.block.is-framed .form-badge');
+    expect(badge.get('top')).toBe('2px');
+    expect(badge.get('left')).toBe('2px');
+  });
+
+  it('keeps the plate line under the float shadow of a lifted block', () => {
+    const lifted = onlyRule(
+      '.block.is-framed.has-tools:is(:focus-within, .is-chosen):not([data-drag-source])',
+    );
+    expect(lifted.get('box-shadow')).toBe(
+      'var(--shadow-float), inset 0 0 0 1.5px var(--plate-line)',
+    );
+  });
+
+  it('lets the press cover the whole plate, its right padding too', () => {
+    expect(onlyRule('.block-press::after').get('inset')).toBe('calc(-1 * var(--block-edge, 0px))');
   });
 });
 
@@ -1393,7 +1497,63 @@ describe('the scrollbar keeps its room on every page (direction.md 33.2)', () =>
       ),
     );
     // The dropdown list is placed in its box, not the viewport; its 100vw only bites under 22rem,
-    // narrower than any window with a classic scrollbar.
-    expect(wide.map((rule) => rule.selector)).toEqual(['.dropdown-list']);
+    // narrower than any window with a classic scrollbar. The 단축키 list hangs off a button, so it
+    // has no wider box to size from; its 100vw only trims it to the window.
+    expect(wide.map((rule) => rule.selector)).toEqual([
+      '.keys-menu-list:not([hidden])',
+      '.dropdown-list',
+    ]);
+  });
+});
+
+describe('the footer name and links (direction.md 5.6)', () => {
+  it('sets the name line in Bold lg ink, 12px above the notice', () => {
+    const name = onlyRule('.site-footer .footer-name');
+    expect(
+      ['font-weight', 'font-size', 'line-height', 'color', 'margin'].map((n) => name.get(n)),
+    ).toEqual(['700', 'var(--size-lg)', '1.3', 'var(--ink)', '0 0 var(--space-3)']);
+    expect(onlyRule('.site-footer .footer-name + p').get('margin-top')).toBe('0');
+  });
+
+  it('rests the links muted without an underline and fades to the link colour', () => {
+    const link = onlyRule('.site-footer a');
+    expect(['color', 'text-decoration', 'transition'].map((n) => link.get(n))).toEqual([
+      'var(--ink-muted)',
+      'none',
+      'color 150ms ease',
+    ]);
+    expect(
+      onlyRule('.site-footer a', ['@media (prefers-reduced-motion: reduce)']).get('transition'),
+    ).toBe('none');
+  });
+
+  it('turns a hovered or keyboard-focused link to the link colour with a 1px underline', () => {
+    const look = onlyRule('.site-footer a:hover, .site-footer a:focus-visible');
+    expect(
+      ['color', 'text-decoration-line', 'text-decoration-thickness', 'text-underline-offset'].map(
+        (n) => look.get(n),
+      ),
+    ).toEqual(['var(--link)', 'underline', '1px', '0.2em']);
+  });
+
+  it('gives a keyboard-focused link a 2px focus outline', () => {
+    const focus = onlyRule('.site-footer a:focus-visible');
+    expect(['outline', 'outline-offset', 'border-radius'].map((n) => focus.get(n))).toEqual([
+      '2px solid var(--focus)',
+      '2px',
+      '2px',
+    ]);
+  });
+});
+
+describe('block lift under reduced motion', () => {
+  it('keeps the lift of the chosen or hovered step block (design doc 317)', () => {
+    const flat = RULES.filter(
+      (rule) =>
+        rule.within.some((w) => w === '@media (prefers-reduced-motion: reduce)') &&
+        /\.block\.has-tools/.test(rule.selector) &&
+        rule.declarations.get('transform') === 'none',
+    );
+    expect(flat.map((rule) => rule.selector)).toEqual([]);
   });
 });

@@ -30,7 +30,6 @@ class ForecastCalculator(
     private val today: LocalDate = now.atOffset(KST).toLocalDate()
     private val hidden = sortedSetOf<ScheduleKind>()
     private val rows = mutableListOf<Row>()
-    private val undated = mutableListOf<Row>()
 
     /** Lag per kind: its own when it has a pair, else null. */
     private val ownLags = mutableMapOf<ScheduleKind, Duration>()
@@ -261,7 +260,7 @@ class ForecastCalculator(
         val pairing = pairKind(kind, japan, korea, { _, _ -> true }, RecordRules(base), wholeKind = false)
         if (pairing == null) return
         logDroppedPickups(japan, pairing, base)
-        val lag = lagOf(kind)
+        val lag = lagOf(kind) ?: return
         val japanRuns = input.events.filter { it.jp != null }
         for (rounds in pairing.upcoming.groupBy { it.source }.values) {
             val span = rounds.first().span
@@ -271,11 +270,7 @@ class ForecastCalculator(
                 }
             val run = nearestWithinHour(span.start, japanRuns) { it.jp!!.start }
             val binding = run?.let { Binding.JapanRun(it.key) } ?: Binding.None
-            if (lag == null) {
-                undated += Row.pickup(ForecastState.FORECAST, null, span.start, students, Binding.None)
-            } else {
-                rows += Row.pickup(ForecastState.FORECAST, span.shifted(lag), span.start, students, binding)
-            }
+            rows += Row.pickup(ForecastState.FORECAST, span.shifted(lag), span.start, students, binding)
         }
     }
 
@@ -311,12 +306,10 @@ class ForecastCalculator(
     }
 
     /**
-     * The time attacks SchaleDB has made public only in Japan (4.1 table, 4.3): each one in 날짜
-     * 예상 전 without a date, from the first day, judged by SchaleDB's list and not by the record.
-     * One leaves once anything of ours names it: a Japan or global record, or a confirmed or Japan
-     * entry with its ID. A recorded one is the record's to show (forecast or undated with its Japan
-     * date); a confirmed or global one is Korea's. They are shown when the kind is hidden too: they
-     * claim no date and no order. After the recorded undated drills, by ID.
+     * The time attacks SchaleDB has made public only in Japan with no Japan date (4.3 "Items with no
+     * Japan date"): one fallback line, judged by SchaleDB's list and not by the record. One leaves
+     * once anything of ours names it: a Japan or global record, or a confirmed or Japan entry with
+     * its ID. Shown when the kind is hidden too: the bound does not depend on the order. By ID.
      */
     private fun japanOnlyTimeAttacks() {
         val kind = ScheduleKind.TIME_ATTACK
@@ -325,26 +318,45 @@ class ForecastCalculator(
                 .filter { it.kind == kind }
                 .map { it.details } + input.entries.filter { it.kind == kind }.map { it.details }
         val named = known.mapNotNull { raidId(it) }.toSet()
-        input.japanOnlyTimeAttacks
-            .filter { it.timeAttackId !in named }
-            .sortedBy { it.timeAttackId }
-            .forEach { undated += Row(ForecastState.FORECAST, kind, null, false, null, it) }
+        val drills = input.japanOnlyTimeAttacks.filter { it.timeAttackId !in named }.sortedBy { it.timeAttackId }
+        if (drills.isEmpty()) return
+        val by = fallbackBound(kind) ?: return
+        rows += Row(ForecastState.FORECAST, kind, null, false, null, null, startsBy = by, drills = drills)
     }
 
     /**
-     * The one 픽업 row of the Japan-only students that got no date (4.1, design standard 5.14). A
-     * student already in a pickup row is left out: a dated one, or one undated with its Japan
-     * start because no lag is known yet, so that a student shows in one row only.
+     * The fallback line of the Japan-only students that no pickup of ours names (4.3, 4.1 "Not
+     * overlapping with new students"): a student in any pickup record or entry is that pickup's.
      */
     private fun japanOnlyStudents() {
-        val dated =
-            (
-                rows.filter { it.kind == ScheduleKind.PICKUP && place(it) } +
-                    undated.filter { it.kind == ScheduleKind.PICKUP }
-            ).flatMap { r -> r.students.map { it.studentId } }
-                .toSet()
-        val students = input.japanOnlyStudents.filterNot { it in dated }.map { PickupStudent(it, PickupRunType.FIRST) }
-        if (students.isNotEmpty()) undated += Row.pickup(ForecastState.FORECAST, null, null, students, Binding.None)
+        val named =
+            (input.jpObservations + input.globalObservations)
+                .filter { it.kind == ScheduleKind.PICKUP }
+                .map { it.details } + input.entries.filter { it.kind == ScheduleKind.PICKUP }.map { it.details }
+        val ids = named.flatMap { (it as PickupDetails).studentIds }.toSet()
+        val students = input.japanOnlyStudents.filterNot { it in ids }.map { PickupStudent(it, PickupRunType.FIRST) }
+        if (students.isEmpty()) return
+        val by = fallbackBound(ScheduleKind.PICKUP) ?: return
+        rows +=
+            Row(
+                ForecastState.FORECAST,
+                ScheduleKind.PICKUP,
+                null,
+                false,
+                null,
+                null,
+                students.toMutableList(),
+                startsBy = by,
+            )
+    }
+
+    /**
+     * A fallback line's bound (4.3): such an item opened in Japan before the first day of the record,
+     * so its Korean start is before that day plus the kind's lag. Null without a record or a lag.
+     */
+    private fun fallbackBound(kind: ScheduleKind): Instant? {
+        val first = input.firstRecordDay?.atStartOfDay()?.toInstant(KST) ?: return null
+        return lagOf(kind)?.let { first + it }
     }
 
     // -----------------------------------------------------------------------------------------
@@ -429,7 +441,6 @@ class ForecastCalculator(
             return null
         }
         val upcoming = mutableListOf<JRound>()
-        val noDate = mutableListOf<JRound>()
         val leftOut = mutableListOf<JRound>()
         for ((group, rounds) in japanByGroup) {
             val state = states[group]
@@ -441,32 +452,50 @@ class ForecastCalculator(
                 upcoming += rounds.drop(state.last + 1).filterNot { it in paired }
             } else {
                 // No reference point yet: what opened in Japan from the base date on has not come
-                // to Korea; what opened before it may have, so it has no date (4.1, 4.3).
+                // to Korea. What opened before it is forecast too, unless Korea may have had it
+                // (4.1 "A Japan date always gives a Korean date", 4.5 "Already in Korea").
                 val base = rules?.baseStart
+                val lag = lagOf(kind)
                 rounds.filterNot { it in paired }.forEach {
-                    if (base == null || it.fromEntry || it.span.start >= base) upcoming += it else noDate += it
+                    if (base == null || it.fromEntry || it.span.start >= base) {
+                        upcoming += it
+                    } else if (lag != null && !alreadyInKorea(it, it.span.start + lag, korea, sameCells)) {
+                        upcoming += it
+                    }
                 }
             }
         }
-        return Pairing(upcoming, noDate, leftOut)
+        return Pairing(upcoming, leftOut)
     }
 
-    /** Adds [kind]'s forecasts, or its rounds without a date when it has no lag to use. */
+    /** Adds [kind]'s forecasts; none when it has no lag to use. */
     private fun forecasts(
         kind: ScheduleKind,
         pairing: Pairing?,
         row: (JRound, Duration) -> Row,
     ) {
         if (pairing == null) return
-        val recorded = kind == ScheduleKind.TIME_ATTACK || kind == ScheduleKind.MULTI_FLOOR_RAID
-        val lag = lagOf(kind)
-        for (j in pairing.upcoming) {
-            when {
-                lag != null -> rows += row(j, lag)
-                recorded -> undated += Row.undated(kind, j)
-            }
+        val lag = lagOf(kind) ?: return
+        pairing.upcoming.forEach { rows += row(it, lag) }
+    }
+
+    /**
+     * A forecast from a Japan round before the base date that Korea may already have had (4.5
+     * "Already in Korea", steps 2 and 3): a Korean round of the same cells starts within 30 days of
+     * [start], or [start] is before the first day of the record. Step 1 (ended) is [place]'s.
+     */
+    private fun alreadyInKorea(
+        j: JRound,
+        start: Instant,
+        korea: List<KRound>,
+        sameCells: (ScheduleDetails, ScheduleDetails) -> Boolean,
+    ): Boolean {
+        val first = input.firstRecordDay?.atStartOfDay()?.toInstant(KST)
+        if (first != null && start < first) return true
+        return korea.any {
+            it.group == j.group && sameCells(it.details, j.details) &&
+                Duration.between(it.start, start).abs() <= LAG_TOLERANCE
         }
-        if (recorded) pairing.noDate.forEach { undated += Row.undated(kind, it) }
     }
 
     private fun lagOf(kind: ScheduleKind): Duration? = ownLags[kind] ?: borrowed
@@ -556,18 +585,23 @@ class ForecastCalculator(
                 .filter { it.group == ForecastGroup.UPCOMING }
                 .sortedWith(
                     compareBy<Row> { !it.late }
-                        .thenBy { it.span.start }
+                        .thenBy { it.placedAt }
                         .thenBy { it.kind != ScheduleKind.EVENT }
                         .thenBy { it.kind.ordinal }
                         .thenBy { it.state.ordinal },
                 )
-        val noDate = undated.sortedWith(compareBy<Row> { it.jpStart == null }.thenBy { it.jpStart })
-        return (mergePickups(ongoing) + mergePickups(upcoming)).map { it.item() } +
-            noDate.map { it.item(ForecastGroup.UNDATED) }
+        return (mergePickups(ongoing) + mergePickups(upcoming)).map { it.item() }
     }
 
     /** Sets the group and lateness of [row]; false when it is not shown (ended, or past 14 days). */
     private fun place(row: Row): Boolean {
+        // A fallback line leaves 30 days after its bound, not 14 after a start (4.3, section 5).
+        row.startsBy?.let { by ->
+            if (now >= by + LAG_TOLERANCE) return false
+            row.group = ForecastGroup.UPCOMING
+            row.late = now >= by
+            return true
+        }
         val span = row.span
         val gone = span.end?.let { now >= it } ?: (now >= span.start + Duration.ofDays(DAYS_14))
         if (gone) return false
@@ -678,7 +712,6 @@ class ForecastCalculator(
 
     private class Pairing(
         val upcoming: List<JRound>,
-        val noDate: List<JRound>,
         /** The unpaired rounds of the groups whose order broke ([wholeKind] false only). */
         val leftOut: List<JRound> = emptyList(),
     )
@@ -704,7 +737,7 @@ class ForecastCalculator(
     private class Row(
         val state: ForecastState,
         val kind: ScheduleKind,
-        /** Null only for an undated row. */
+        /** Null only for a fallback line. */
         val spanOrNull: Span?,
         val afterMaintenance: Boolean,
         val jpStart: Instant?,
@@ -712,26 +745,34 @@ class ForecastCalculator(
         val students: MutableList<PickupStudent> = mutableListOf(),
         val eventKey: EventKey? = null,
         val sourceUrl: String? = null,
+        /** A fallback line's bound (4.3). */
+        val startsBy: Instant? = null,
+        /** A drill fallback line's drills. */
+        val drills: List<TimeAttackDetails> = emptyList(),
     ) {
         val span: Span get() = spanOrNull!!
+
+        /** Where the row sits in 다가오는 일정: its start, or a fallback line's bound. */
+        val placedAt: Instant get() = spanOrNull?.start ?: startsBy!!
         var binding: Binding = Binding.None
         lateinit var group: ForecastGroup
         var late = false
         val pickups = mutableListOf<Row>()
 
         fun samePickup(other: Row): Boolean =
-            group == other.group && state == other.state && span == other.span &&
+            startsBy == null && other.startsBy == null &&
+                group == other.group && state == other.state && span == other.span &&
                 afterMaintenance == other.afterMaintenance && jpStart == other.jpStart && late == other.late
 
-        fun item(undatedGroup: ForecastGroup? = null): ForecastItem =
+        fun item(): ForecastItem =
             ForecastItem(
-                group = undatedGroup ?: group,
+                group = group,
                 state = state,
                 kind = kind,
                 span = spanOrNull,
                 afterMaintenance = afterMaintenance,
                 jpStart = jpStart,
-                late = undatedGroup == null && late,
+                late = late,
                 details = details,
                 students = students.toList(),
                 pickups =
@@ -745,6 +786,8 @@ class ForecastCalculator(
                             it.students.toList(),
                         )
                     },
+                startsBy = startsBy,
+                timeAttacks = drills,
             )
 
         companion object {
@@ -796,11 +839,6 @@ class ForecastCalculator(
                 details: ScheduleDetails,
                 eventKey: EventKey? = null,
             ) = Row(ForecastState.FORECAST, kind, span, false, jpStart, details, eventKey = eventKey)
-
-            fun undated(
-                kind: ScheduleKind,
-                j: JRound,
-            ) = Row(ForecastState.FORECAST, kind, null, false, j.span.start, j.details)
 
             fun pickup(
                 state: ForecastState,
