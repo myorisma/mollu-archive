@@ -287,14 +287,23 @@ export function GrowthTable({ index }: { index: number }) {
  * Scrolls a focused cell out from under the sticky student and 퍼펙트 적용 columns, or into the box
  * when it is out of it. The scroller's scroll padding is those columns' width, so Chromium and
  * Firefox stop a focus there by themselves; WebKit does not for a focus by Shift+Tab or by the
- * script, so the scroll is asked here, where the padding is kept.
+ * script, so the scroll is asked here, where the padding is kept. A control wider than the room
+ * right of the columns (the 성급 chip on a phone) is centred by the browser, half under them, so
+ * its start edge is put at them instead and the screen edge cuts its tail.
  */
-function keepClear(scroller: HTMLElement, target: EventTarget) {
+export function keepClear(scroller: HTMLElement, target: EventTarget) {
   if (!(target instanceof HTMLElement) || target === scroller) return;
   if (target.closest('.growth-who, .growth-perfect-cell')) return;
   const sticky = scroller.querySelector('tbody .growth-perfect-cell')?.getBoundingClientRect();
   const box = target.getBoundingClientRect();
   const view = scroller.getBoundingClientRect();
+  if (sticky !== undefined) {
+    const room = view.left + scroller.clientLeft + scroller.clientWidth - sticky.right;
+    if (box.width > room) {
+      target.scrollIntoView?.({ block: 'nearest', inline: 'start' });
+      return;
+    }
+  }
   if ((sticky !== undefined && box.left < sticky.right) || box.right > view.right) {
     target.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }
