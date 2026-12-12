@@ -931,9 +931,13 @@ test('the edit bar joins 공유 설정 and 미리보기, and 저장 waits for an
   expect((await boxOf(bar)).height).toBeCloseTo(savedHeight, 0);
 
   // 360 and 320: tighter padding keeps the plate and 저장 on one row, 44px high, inside the
-  // screen, with no sideways scroll.
+  // screen, with no sideways scroll. The widths are the page's: a phone has no scrollbar gutter,
+  // so the window is widened by the gutter this browser keeps (none on a phone, 15px headless).
+  const gutter = await page.evaluate(
+    () => window.innerWidth - document.documentElement.getBoundingClientRect().width,
+  );
   for (const width of [360, 320]) {
-    await page.setViewportSize({ width, height: 700 });
+    await page.setViewportSize({ width: width + gutter, height: 700 });
     const phonePlate = await boxOf(pair);
     const phoneSave = await boxOf(save);
     expect(phoneSave.y).toBeCloseTo(phonePlate.y, 0);
