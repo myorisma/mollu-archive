@@ -268,7 +268,7 @@ describe('scalePicture, a lossless result over 8 MiB', () => {
   });
 });
 
-describe('pictureErrorText', () => {
+describe('pictureErrorText for pictureQuota', () => {
   it('says how to free the quota for pictureQuota', () => {
     const error = new ApiError(429, 'pictureQuota');
     expect(pictureErrorText(error)).toBe(

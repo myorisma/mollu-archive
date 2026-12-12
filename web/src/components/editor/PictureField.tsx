@@ -22,8 +22,11 @@ import {
 /** The types the picker offers; the server checks the bytes again (plan 4). */
 const ACCEPT = 'image/png,image/jpeg,image/webp';
 
-/** The data-focus key of a card's "그림 등록". */
+/** The data-focus key of a card's "그림 등록" (and of 다시 고르기 in its place). */
 export const pictureAddFocus = (stepId: string) => `picture-add-${stepId}`;
+const pictureThumbFocus = (stepId: string) => `picture-thumb-${stepId}`;
+const pictureChangeFocus = (stepId: string) => `picture-change-${stepId}`;
+const pictureDialogChangeFocus = (stepId: string) => `picture-dialog-change-${stepId}`;
 
 type Upload =
   | { kind: 'idle' }
@@ -57,6 +60,14 @@ export function PictureField({ party, step }: { party: number; step: CardStep })
     void start(file);
   };
 
+  // The slot's controls unmount while it uploads: when the upload ends, the focus goes to the
+  // control that is there then (the dialog's 바꾸기 if the dialog is open).
+  const viewingNow = useRef(false);
+  viewingNow.current = viewing;
+  function focusAfter(key: string) {
+    focusLater(viewingNow.current ? pictureDialogChangeFocus(step.id) : key);
+  }
+
   async function start(file: File) {
     const controller = new AbortController();
     const preview = URL.createObjectURL(file);
@@ -66,7 +77,10 @@ export function PictureField({ party, step }: { party: number; step: CardStep })
       scaled = await scalePicture(file, browserCanvas);
     } catch {
       URL.revokeObjectURL(preview);
-      if (!controller.signal.aborted) setUpload({ kind: 'failed', reason: UNREADABLE_PICTURE });
+      if (!controller.signal.aborted) {
+        setUpload({ kind: 'failed', reason: UNREADABLE_PICTURE });
+        focusAfter(known ? pictureChangeFocus(step.id) : pictureAddFocus(step.id));
+      }
       return;
     }
     if (controller.signal.aborted) {
@@ -96,10 +110,13 @@ export function PictureField({ party, step }: { party: number; step: CardStep })
       edit((now) => setPicture(now, party, step.id, { id }));
       setUpload({ kind: 'idle' });
       announce('그림을 등록했습니다.');
+      focusAfter(pictureThumbFocus(step.id));
     } catch (error: unknown) {
       URL.revokeObjectURL(local);
       if (controller.signal.aborted) return;
       setUpload({ kind: 'failed', reason: pictureErrorText(error) });
+      // A failed replace leaves the slot registered, with no 다시 고르기: 바꾸기 is the way again.
+      focusAfter(known ? pictureChangeFocus(step.id) : pictureAddFocus(step.id));
     }
   }
 
@@ -169,7 +186,12 @@ export function PictureField({ party, step }: { party: number; step: CardStep })
               <progress className="picture-progress" aria-label="그림 올리는 중" />
             </>
           ) : failedFirst ? (
-            <button type="button" className="picture-add" onClick={pick}>
+            <button
+              type="button"
+              className="picture-add"
+              data-focus={pictureAddFocus(step.id)}
+              onClick={pick}
+            >
               다시 고르기
             </button>
           ) : known ? (
@@ -177,6 +199,7 @@ export function PictureField({ party, step }: { party: number; step: CardStep })
               type="button"
               ref={thumb}
               className="picture-open"
+              data-focus={pictureThumbFocus(step.id)}
               aria-haspopup="dialog"
               onClick={() => setViewing(true)}
             >
@@ -215,7 +238,12 @@ export function PictureField({ party, step }: { party: number; step: CardStep })
         ) : (
           known && (
             <div className="picture-tools">
-              <button type="button" className="tool-button" onClick={pick}>
+              <button
+                type="button"
+                className="tool-button"
+                data-focus={pictureChangeFocus(step.id)}
+                onClick={pick}
+              >
                 바꾸기
               </button>
               <button type="button" className="picture-remove" onClick={remove}>
@@ -253,6 +281,7 @@ export function PictureField({ party, step }: { party: number; step: CardStep })
             pick();
           }}
           onRemove={remove}
+          changeFocus={pictureDialogChangeFocus(step.id)}
           returnFocus={thumb}
         />
       )}
@@ -308,6 +337,7 @@ function PictureDialog({
   onClose,
   onChange,
   onRemove,
+  changeFocus,
   returnFocus,
 }: {
   picture: KnownPicture;
@@ -315,6 +345,7 @@ function PictureDialog({
   onClose: () => void;
   onChange: () => void;
   onRemove: () => void;
+  changeFocus: string;
   returnFocus: React.RefObject<HTMLElement | null>;
 }) {
   const source = largeSource(picture);
@@ -334,7 +365,7 @@ function PictureDialog({
         )}
       </div>
       <p className="dialog-actions">
-        <button type="button" className="tool-button" onClick={onChange}>
+        <button type="button" className="tool-button" data-focus={changeFocus} onClick={onChange}>
           바꾸기
         </button>
         <button type="button" className="tool-button danger" onClick={onRemove}>
