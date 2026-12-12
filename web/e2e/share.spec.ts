@@ -565,16 +565,16 @@ test('the player docks when scrolled away on a phone, keeps playing, and closes 
     ),
   );
   expect(new Set(bar.map(Math.round)).size).toBe(1);
-  // The page leaves room for the dock at its end and in its scroll padding.
+  // The footer leaves room for the dock at its end, and the scroll padding does too.
   const room = await page.evaluate(() => ({
-    body: getComputedStyle(document.body).paddingBottom,
+    body: getComputedStyle(document.querySelector('.site-footer') as Element).paddingBottom,
     scroll: getComputedStyle(document.documentElement).scrollPaddingBottom,
   }));
   expect(room.body).toBe(`${Math.round(dock.height) + 24}px`);
   expect(room.scroll).toBe(room.body);
   // The footer can be scrolled clear of the dock.
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  const footer = await page.getByRole('contentinfo').boundingBox();
+  const footer = await page.locator('.site-footer p').last().boundingBox();
   if (footer === null) throw new Error('no footer');
   expect(footer.y + footer.height).toBeLessThanOrEqual(dock.y);
 

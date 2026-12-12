@@ -11036,13 +11036,14 @@ li[data-dnd-dragging] > .drag-handle {
   width: min(60vw, 240px);
 }
 
-/* While docked, the page's end and its scroll padding leave room for the dock, so the last rows can
-   be scrolled clear and a focused element is never under it (WCAG 2.4.11). */
+/* While docked, the footer's own bottom padding (the dock's height and its gap) leaves room for the
+   dock, so the footer stays in the sidebar column's row and the page ends at it (direction.md 5.10c);
+   the scroll padding keeps a focused element clear of the dock (WCAG 2.4.11). */
 :root.has-video-dock {
   scroll-padding-bottom: var(--video-dock-pad);
 }
 
-:root.has-video-dock body {
+:root.has-video-dock .site-footer {
   padding-bottom: var(--video-dock-pad);
 }
 
