@@ -11793,8 +11793,10 @@ li[data-dnd-dragging] > .drag-handle {
     background: var(--band);
   }
 
+  /* The logo alone, centred over the tiles (31.1 "Logo row"). */
   .frame-side .frame-logo {
     align-self: flex-start;
+    margin-inline: auto;
     margin-block-end: var(--space-3);
   }
 
@@ -11867,14 +11869,13 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 /*
- * The logo row (31.1): the logo alone, centred over the tiles. The favicon mark is the rail's home
- * link (31.2) and shows there only. The collapse button ends the foot; its name is hidden text, and
- * in the rail it shows as the name label on hover and focus, as every rail icon's does.
+ * The logo row (31.1): the logo alone. The favicon mark is the rail's home link (31.2) and shows
+ * there only. The collapse button ends the foot; its name is hidden text, and in the rail it shows
+ * as the name label on hover and focus, as every rail icon's does.
  */
 .frame-logo-row {
   display: flex;
   align-items: center;
-  justify-content: center;
 }
 
 /* Below 64rem the sidebar is the drawer, which has no rail. */
