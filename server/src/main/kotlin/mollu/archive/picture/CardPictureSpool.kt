@@ -60,6 +60,13 @@ class CardPictureSpool(
         write("$pictureId$THUMB", picture.thumb.bytes)
     }
 
+    /** Removes the two picture files of [pictureId] when no job will name them. */
+    fun discardPictures(pictureId: String) {
+        checkId(pictureId)
+        Files.deleteIfExists(folder.resolve("$pictureId$LARGE"))
+        Files.deleteIfExists(folder.resolve("$pictureId$THUMB"))
+    }
+
     fun writeJob(
         pictureId: String,
         action: SpoolAction,

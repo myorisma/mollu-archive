@@ -23,6 +23,7 @@ import java.security.MessageDigest
 import java.security.SecureRandom
 import java.time.Duration
 import java.time.Instant
+import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.util.HexFormat
 
@@ -104,26 +105,18 @@ class CardPictureService(
 
         spool.writePictures(id, picture)
         val store = localStore
-        if (store != null) {
-            store.put(storageKey, picture.large.bytes, picture.format.contentType)
-            store.put(thumbKey, picture.thumb.bytes, picture.format.contentType)
+        try {
+            if (store != null) {
+                store.put(storageKey, picture.large.bytes, picture.format.contentType)
+                store.put(thumbKey, picture.thumb.bytes, picture.format.contentType)
+            }
+            val now = clock.now().atOffset(ZoneOffset.UTC)
+            insertRow(id, tacticId, viewer.memberId, storageKey, thumbKey, picture, if (store != null) now else null, now)
+        } catch (e: Exception) {
+            // The tactic went during the decode, or the database failed: no job will ever name the files.
+            spool.discardPictures(id)
+            throw e
         }
-        val now = clock.now().atOffset(ZoneOffset.UTC)
-        dsl
-            .insertInto(CARD_PICTURES)
-            .set(CARD_PICTURES.ID, id)
-            .set(CARD_PICTURES.TACTIC_ID, tacticId)
-            .set(CARD_PICTURES.OWNER_ID, viewer.memberId)
-            .set(CARD_PICTURES.STORAGE_KEY, storageKey)
-            .set(CARD_PICTURES.THUMB_KEY, thumbKey)
-            .set(CARD_PICTURES.CONTENT_SHA256, sha256(picture.large.bytes))
-            .set(CARD_PICTURES.WIDTH, picture.large.width)
-            .set(CARD_PICTURES.HEIGHT, picture.large.height)
-            .set(CARD_PICTURES.BYTES, picture.large.bytes.size)
-            .set(CARD_PICTURES.STATE, PENDING)
-            .set(CARD_PICTURES.STORED_AT, if (store != null) now else null)
-            .set(CARD_PICTURES.CREATED_AT, now)
-            .execute()
         spool.writeJob(id, SpoolAction.UPLOAD)
 
         return CardPictureResponse(
@@ -137,6 +130,33 @@ class CardPictureService(
     }
 
     override fun destroy() = gate.shutdown()
+
+    private fun insertRow(
+        id: String,
+        tacticId: Long,
+        ownerId: Long,
+        storageKey: String,
+        thumbKey: String,
+        picture: CardPicture,
+        storedAt: OffsetDateTime?,
+        now: OffsetDateTime,
+    ) {
+        dsl
+            .insertInto(CARD_PICTURES)
+            .set(CARD_PICTURES.ID, id)
+            .set(CARD_PICTURES.TACTIC_ID, tacticId)
+            .set(CARD_PICTURES.OWNER_ID, ownerId)
+            .set(CARD_PICTURES.STORAGE_KEY, storageKey)
+            .set(CARD_PICTURES.THUMB_KEY, thumbKey)
+            .set(CARD_PICTURES.CONTENT_SHA256, sha256(picture.large.bytes))
+            .set(CARD_PICTURES.WIDTH, picture.large.width)
+            .set(CARD_PICTURES.HEIGHT, picture.large.height)
+            .set(CARD_PICTURES.BYTES, picture.large.bytes.size)
+            .set(CARD_PICTURES.STATE, PENDING)
+            .set(CARD_PICTURES.STORED_AT, storedAt)
+            .set(CARD_PICTURES.CREATED_AT, now)
+            .execute()
+    }
 
     private fun hex(bytes: Int): String = HexFormat.of().formatHex(ByteArray(bytes).also(random::nextBytes))
 
