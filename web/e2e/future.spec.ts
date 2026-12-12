@@ -212,6 +212,55 @@ for (const theme of THEMES) {
   });
 }
 
+// Bars of one lane that overlap in time must not overlap on the screen: one drawn over another
+// hides its words (the 12/18 event over the 12/8 one in the sample).
+for (const [width, scope] of [
+  [390, '.future-htl'],
+  [1920, '.future-vtl'],
+] as const) {
+  test(`at ${width} the timeline's bars of one lane do not cover each other`, async ({ page }) => {
+    await serveForecast(page);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/future');
+    await waitForRows(page);
+    // The band's lanes are rows; the panel's are columns by their left offset.
+    const lanes = await page.evaluate((root) => {
+      const groups = new Map<
+        string,
+        { name: string; x: number; y: number; w: number; h: number }[]
+      >();
+      for (const bar of document.querySelectorAll<HTMLElement>(`${root} .future-bar`)) {
+        const lane = bar.closest('.future-lane');
+        const key = lane
+          ? String([...(lane.parentElement?.children ?? [])].indexOf(lane))
+          : bar.style.left;
+        const box = bar.getBoundingClientRect();
+        const list = groups.get(key) ?? [];
+        list.push({
+          name: bar.className,
+          x: box.x,
+          y: box.y,
+          w: box.width,
+          h: box.height,
+        });
+        groups.set(key, list);
+      }
+      return [...groups.values()];
+    }, scope);
+    expect(Math.max(...lanes.map((lane) => lane.length))).toBeGreaterThan(1);
+    for (const lane of lanes)
+      for (const [index, a] of lane.entries())
+        for (const b of lane.slice(index + 1)) {
+          const overlapX = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+          const overlapY = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+          expect(
+            overlapX > 0.5 && overlapY > 0.5,
+            `${a.name} and ${b.name} share ${overlapX}x${overlapY}px`,
+          ).toBe(false);
+        }
+  });
+}
+
 for (const theme of THEMES) {
   test(`the 미래시 fits and passes axe in ${theme}`, async ({ page }, testInfo) => {
     if (theme === 'dark') await applyDarkTheme(page);
