@@ -95,6 +95,17 @@ describe('BossPicker', () => {
     expect(box().textContent).toContain('총력전 · 대결전');
   });
 
+  it('keeps the keyboard row when the list opens under a resting pointer; a pointer move takes it', () => {
+    render(<Picker />);
+    key('ArrowDown');
+    const options = screen.getAllByRole('option');
+    // The browser sends mouseover/mouseenter to the row that appeared under the pointer.
+    fireEvent.mouseEnter(options[2]);
+    expect(box().getAttribute('aria-activedescendant')).toBe(options[0].id);
+    fireEvent.mouseMove(options[2]);
+    expect(box().getAttribute('aria-activedescendant')).toBe(options[2].id);
+  });
+
   it('finds a name by its first letters and closes with Esc without picking', () => {
     render(<Picker start="binah" />);
     key('ArrowDown');

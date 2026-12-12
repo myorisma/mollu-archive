@@ -85,7 +85,7 @@ export function SiteFooter() {
       {/* The legal links, and the references page, which holds the data source and the license
           text of the fonts the site serves (docs/design/direction.md 5.6, 5.12). */}
       <nav className="footer-links" aria-label="약관">
-        <a href="/terms">이용약관</a>
+        <a href="/terms">서비스 이용 약관</a>
         <a href="/privacy">개인정보처리방침</a>
         <a href={REFERENCES_PATH}>{REFERENCES_TITLE}</a>
       </nav>

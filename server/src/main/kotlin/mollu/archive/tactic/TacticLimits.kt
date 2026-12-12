@@ -1,5 +1,6 @@
 package mollu.archive.tactic
 
+import mollu.archive.picture.CardPictureCodec
 import mollu.archive.tactic.document.TacticJson
 import java.math.BigDecimal
 
@@ -102,11 +103,39 @@ object TacticLimits {
     /** Every number of a draft is finite and at most this long without an exponent. */
     const val DRAFT_NUMBER_PLAIN_LENGTH = 32
 
+    // Card pictures (Step 14b, spec 6.5 limits). Attached and pending are counted apart, so replacing a
+    // picture a few times does not fill the attached quota.
+
+    /** Attached pictures of one tactic: the pictures its saved document names. */
+    const val PICTURES_PER_TACTIC = 50
+
+    /** Pending pictures of one tactic at a time: uploaded, not saved yet. */
+    const val PENDING_PICTURES_PER_TACTIC = 20
+
+    /** Attached pictures of one member over all tactics. */
+    const val PICTURES_PER_MEMBER = 500
+
+    /** The large pictures' bytes of one member's attached pictures: 200 MiB. */
+    const val PICTURE_BYTES_PER_MEMBER = 200 * 1024 * 1024
+
+    /** Uploads of one member in any hour (copies of a fork are not uploads). */
+    const val PICTURE_UPLOADS_PER_HOUR = 30
+
+    /** One upload request, as `CardPictureCodec.MAX_BYTES`. */
+    const val PICTURE_REQUEST_BYTES = 8 * 1024 * 1024
+
+    /** The pixels of one upload, as `CardPictureCodec.MAX_PIXELS`. */
+    const val PICTURE_PIXELS = 8_388_608
+
     /** The validator collects every error and gives at most this many. */
     const val ERRORS = 100
 
     init {
         // What is stored must read back under the parser's limit (plan step 6, section 4).
         check(DOCUMENT_LENGTH < REQUEST_BYTES && DRAFT_LENGTH < REQUEST_BYTES)
+        check(
+            PICTURE_REQUEST_BYTES == CardPictureCodec.MAX_BYTES &&
+                PICTURE_PIXELS.toLong() == CardPictureCodec.MAX_PIXELS,
+        )
     }
 }

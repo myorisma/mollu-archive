@@ -62,6 +62,7 @@ export function tacticStore(tactic: TacticContent, path = '/api/v1/tactics/T1') 
   /** The tactic to edit as it is now. */
   const edit = (): TacticEditResponse => ({
     publicId: 'T1',
+    pictures: {},
     revision: row.revision,
     visibility: 'private',
     hidden: false,
@@ -98,7 +99,12 @@ export function tacticStore(tactic: TacticContent, path = '/api/v1/tactics/T1') 
         row.draftSavedAt = null;
         row.updatedAt = STORED_AT;
         row.revision += 1;
-        return Response.json({ revision: row.revision, updatedAt: STORED_AT, title });
+        return Response.json({
+          revision: row.revision,
+          updatedAt: STORED_AT,
+          title,
+          droppedPictureIds: [],
+        });
       });
     },
     [`DELETE ${path}/draft?*`]: (request: Sent) => {

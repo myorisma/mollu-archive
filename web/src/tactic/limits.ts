@@ -65,6 +65,17 @@ export const TACTIC_LIMITS = {
   // Numbers of the document.
   /** A card's cost timing, at most; 0 or more, three digits after the point at most. */
   MAX_COST: 11,
+
+  // Card pictures (spec 6.5 limits). Attached and pending are counted apart.
+  PICTURES_PER_TACTIC: 50,
+  PENDING_PICTURES_PER_TACTIC: 20,
+  PICTURES_PER_MEMBER: 500,
+  /** 200 MiB of large pictures. */
+  PICTURE_BYTES_PER_MEMBER: 209_715_200,
+  PICTURE_UPLOADS_PER_HOUR: 30,
+  /** 8 MiB. */
+  PICTURE_REQUEST_BYTES: 8_388_608,
+  PICTURE_PIXELS: 8_388_608,
 } as const;
 
 /** A text's length as the server counts it: in code points. */
