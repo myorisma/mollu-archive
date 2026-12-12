@@ -133,7 +133,7 @@ test('퍼펙트 적용 fills and shuts a row, is saved, and is shown in the prev
 
   // The preview draws the edits before the save.
   await expect(preview.locator('.fcard-label > .visually-hidden')).toHaveText([', 5성, 전무 4성']);
-  await preview.getByText('학생 상세 스펙').click();
+  await preview.locator('.spec-details > summary').click();
   await expect(preview.locator('.spec-table tbody tr').first()).toContainText('Lv60');
   await preview.close();
 

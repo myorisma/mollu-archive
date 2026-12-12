@@ -63,7 +63,7 @@ const PARTY = {
         { slot: 'special2', studentId: 9805, assist: false },
       ],
       startSkills: [],
-      startHp: null,
+      startHp: { bars: 111, man: 1000 },
       steps: [],
     },
   ],
