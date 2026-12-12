@@ -314,22 +314,34 @@ test("centres a divider's label that fits between equal 6px sides, its focus rin
   const labels = ['1', '2페이즈', '딜컷 2,000만', MEDIUM_LABEL, LONG_LABEL];
   await page.setViewportSize({ width: 1280, height: 800 });
   await openDividers(page, context, labels);
-  // The labels that fit centred at each width; the others give way to the corner (next test).
-  const fits: Record<string, string[]> = {
-    '1280 closed': labels.slice(0, 4),
-    '1280 open': labels.slice(0, 4),
-    '390 closed': labels.slice(0, 3),
-    '390 open': labels.slice(0, 2),
-  };
+  // A label fits when both rules can take an equal share at least the right rule's minimum, the
+  // corner's width (2rem closed, 6rem + 8px open), beside the row's 6px and the 0.75rem gaps. A
+  // label that fits is centred; the others give way to the corner (next test).
+  const fitsIn = (row: { width: number }, label: { width: number }, open: boolean) =>
+    label.width + 2 * (12 + (open ? 104 : 32)) + 12 <= row.width;
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 800 });
+    // The page keeps the scrollbar's room (direction.md 33.2): none on a phone, whose scrollbar
+    // floats over the page, but a desktop browser's scrollbar width at 390 too, where an open
+    // "2페이즈" no longer fits.
+    const gutter = await page.evaluate(
+      () => window.innerWidth - document.documentElement.clientWidth,
+    );
+    // The labels that must fit at this width.
+    const mustFit: Record<string, string[]> = {
+      '1280 closed': labels.slice(0, 4),
+      '1280 open': labels.slice(0, 4),
+      '390 closed': labels.slice(0, 3),
+      '390 open': labels.slice(0, gutter === 0 ? 2 : 1),
+    };
     for (const [at, text] of labels.entries()) {
       const divider = box(page).locator('.edit-steps > li.step-divider-edit').nth(at);
       for (const open of [false, true]) {
         const { row, label, corner } = await dividerBoxes(divider, open);
         const state = `${width} ${open ? 'open' : 'closed'}`;
         const where = `${state}, "${text}"`;
-        if (fits[state].includes(text)) {
+        if (mustFit[state].includes(text)) expect(fitsIn(row, label, open), where).toBe(true);
+        if (fitsIn(row, label, open)) {
           expect(
             Math.abs(label.x + label.width / 2 - (row.x + row.width / 2)),
             where,
