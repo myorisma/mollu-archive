@@ -93,6 +93,7 @@ export function FilterPanel({
   member = false,
   loading = false,
   failed = false,
+  headingId,
 }: {
   filter: ListFilter;
   data: FilterData;
@@ -104,12 +105,20 @@ export function FilterPanel({
   loading?: boolean;
   /** They failed to load: the pickers stay off, and nothing says they are still coming. */
   failed?: boolean;
+  /** The folded form draws the heading before its fold and names it here (direction.md 49.1). */
+  headingId?: string;
 }) {
+  const ownHeadingId = useId();
   const detailId = useId();
   const toggleRef = useRef<HTMLButtonElement>(null);
   const count = detailCount(filter);
   return (
-    <section className="filter" aria-label="택틱 조건">
+    <section className="filter" aria-labelledby={headingId ?? ownHeadingId}>
+      {!headingId && (
+        <h2 id={ownHeadingId} className="visually-hidden">
+          택틱 조건
+        </h2>
+      )}
       <BossConditions
         filter={filter}
         data={data}
@@ -601,10 +610,15 @@ export function FoldedPanel({
 }) {
   const [open, setOpen] = useState(false);
   const summaryRef = useRef<HTMLElement>(null);
+  const headingId = useId();
   const count = conditionCount(filter);
   const chips = conditionChips(filter, conditionNames(data));
   return (
     <>
+      {/* Before the fold, so heading navigation finds it while the fold is closed. */}
+      <h2 id={headingId} className="visually-hidden">
+        택틱 조건
+      </h2>
       <details
         className="filter-fold"
         open={open}
@@ -622,6 +636,7 @@ export function FoldedPanel({
           member={member}
           loading={loading}
           failed={failed}
+          headingId={headingId}
         />
       </details>
       {!open && chips.length > 0 && (
