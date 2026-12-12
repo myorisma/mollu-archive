@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import type { Timing } from '../../api';
-import { readCost, readTimeRemaining } from '../../tactic/editor/cover';
+import { readCost, readTimeRemaining, timeProblem } from '../../tactic/editor/cover';
 import { COST_RANGE_TEXT } from '../../tactic/editor/fieldErrors';
 import { FieldErrors } from './EditorContext';
 
@@ -90,6 +90,14 @@ export function TimingInput({
     needsValue &&
     text !== '' &&
     (kind === 'cost' ? readCost(text) === undefined : readTimeRemaining(text) === undefined);
+  // What the typed text reads as, when that is not what is typed (design standard 48.3).
+  const reading =
+    kind === 'cost'
+      ? readCost(text)?.toString()
+      : kind === 'timeRemaining'
+        ? readTimeRemaining(text)
+        : undefined;
+  const preview = reading !== undefined && text.trim() !== reading ? `→ ${reading}` : null;
   const pending = needsValue && (text === '' || wrong) && timing.type !== kind;
   // An emptied value is not stored: the band keeps the old one, so say so.
   const kept = needsValue && text === '' && timing.type === kind;
@@ -104,9 +112,11 @@ export function TimingInput({
         ? COST_RANGE_TEXT
         : '6.5처럼 숫자로 입력해 주세요.';
   else if (kind === 'timeRemaining')
-    hint = wrong
-      ? '03:30.000처럼 분:초.밀리초로 입력해 주세요.'
-      : '남은 시간을 분:초.밀리초로 입력합니다. 예: 03:30.000';
+    hint = !wrong
+      ? '3:30, 330, 3분 30초처럼 편하게 입력하세요.'
+      : timeProblem(text) === 'seconds'
+        ? '초는 59까지입니다. 1분 30초는 1:30, 130 또는 90초로 입력하세요.'
+        : '시간으로 읽을 수 없습니다. 3:30이나 330처럼 입력하세요.';
   else if (kind === 'auto') hint = '자동 전투에 맡기는 때입니다.';
   else hint = '앞 카드 바로 뒤입니다.';
   // The errors are the cost's: said at the cost field, or under another kind's.
@@ -150,18 +160,24 @@ export function TimingInput({
             id={valueId}
             className="timing-value-input"
             data-focus={focusKey}
-            inputMode={kind === 'cost' ? 'decimal' : 'text'}
+            inputMode="decimal"
             value={text}
-            placeholder={kind === 'cost' ? '6.5' : '03:30.000'}
+            placeholder={kind === 'cost' ? '6.5' : '3:30'}
             aria-invalid={invalid || undefined}
             aria-describedby={hintId}
             onChange={(event) =>
               setLocal({ kind, text: event.target.value, of: store(kind, event.target.value) })
             }
+            onBlur={() => {
+              // A reading value goes back in the stored form; one that does not read stays.
+              if (reading !== undefined && text !== reading)
+                setLocal((now) => now && { ...now, text: reading });
+            }}
           />
         </span>
       )}
       <p id={hintId} className={invalid ? 'hint error timing-hint' : 'hint timing-hint'}>
+        {preview && <span className="timing-reading">{preview} </span>}
         {hint}
         {pending && !wrong ? ' 값을 입력하면 밴드에 들어갑니다.' : ''}
         {kept && ` 비워 두면 밴드의 값(${textOf(timing)})은 그대로입니다.`}
