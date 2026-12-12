@@ -18,6 +18,7 @@ import {
   SMALL_DOCUMENT,
   titleBox,
 } from './editor';
+import { settledBox } from './ink';
 import { READ_EXAMPLE_ID, readPath } from './tactics';
 import { applyDarkTheme } from './theme-attribute';
 
@@ -499,12 +500,12 @@ test('below 40rem the video button sits right after the like', async ({ page }) 
     await page.setViewportSize({ width, height: 844 });
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    const likeBox = await page.locator(like).boundingBox();
-    const playBox = await page
-      .locator('.read-strip')
-      .getByRole('button', { name: '참고 영상' })
-      .boundingBox();
-    if (likeBox === null || playBox === null) throw new Error(`not drawn at ${width}`);
+    // The font and the counts settle the row's line first; a box read before that is off by 2px.
+    await page.evaluate(() => document.fonts.ready);
+    const likeBox = await settledBox(page.locator(like));
+    const playBox = await settledBox(
+      page.locator('.read-strip').getByRole('button', { name: '참고 영상' }),
+    );
     const gap = playBox.x - (likeBox.x + likeBox.width);
     expect(gap, `the gap after the like at ${width}`).toBeGreaterThanOrEqual(0);
     expect(gap, `the gap after the like at ${width}`).toBeLessThanOrEqual(16);
@@ -565,16 +566,16 @@ test('the player docks when scrolled away on a phone, keeps playing, and closes 
     ),
   );
   expect(new Set(bar.map(Math.round)).size).toBe(1);
-  // The page leaves room for the dock at its end and in its scroll padding.
+  // The footer leaves room for the dock at its end, and the scroll padding does too.
   const room = await page.evaluate(() => ({
-    body: getComputedStyle(document.body).paddingBottom,
+    body: getComputedStyle(document.querySelector('.site-footer') as Element).paddingBottom,
     scroll: getComputedStyle(document.documentElement).scrollPaddingBottom,
   }));
   expect(room.body).toBe(`${Math.round(dock.height) + 24}px`);
   expect(room.scroll).toBe(room.body);
   // The footer can be scrolled clear of the dock.
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  const footer = await page.getByRole('contentinfo').boundingBox();
+  const footer = await page.locator('.site-footer p').last().boundingBox();
   if (footer === null) throw new Error('no footer');
   expect(footer.y + footer.height).toBeLessThanOrEqual(dock.y);
 
@@ -620,6 +621,38 @@ test('beside a wide page the mini player sits in the margin and covers nothing',
   await expect(player).toHaveClass('read-player is-mini is-side');
   await clearOfCards();
   await expect(page.locator('html')).not.toHaveClass(/has-video-dock/);
+});
+
+// The dock's clearance is the footer's own bottom padding, so the page ends at the footer and the
+// sidebar's ground runs to the page end: no blank band under the footer.
+test('at 1280 the docked page ends at the footer and the sidebar reaches the page end', async ({
+  page,
+}) => {
+  await watchYouTube(page);
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await page.goto(readPath(READ_EXAMPLE_ID));
+  await page.locator('.read-strip').getByRole('button', { name: '참고 영상' }).click();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const player = page.locator('.read-player');
+  await expect(player).toHaveClass('read-player is-mini is-dock');
+  await settled(player);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const ends = await page.evaluate(() => {
+    const footer = document.querySelector('.site-footer')?.getBoundingClientRect();
+    const side = document.querySelector('.frame-side')?.getBoundingClientRect();
+    const text = document.querySelector('.site-footer p:last-of-type')?.getBoundingClientRect();
+    const dock = document.querySelector('.read-player.is-dock')?.getBoundingClientRect();
+    return {
+      footer: (footer?.bottom ?? 0) + window.scrollY,
+      side: (side?.bottom ?? 0) + window.scrollY,
+      text: text?.bottom ?? 0,
+      dock: dock?.top ?? 0,
+      page: document.documentElement.scrollHeight,
+    };
+  });
+  expect(Math.abs(ends.footer - ends.page), 'footer bottom to page end').toBeLessThanOrEqual(1);
+  expect(Math.abs(ends.side - ends.page), 'sidebar bottom to page end').toBeLessThanOrEqual(1);
+  expect(ends.text, 'the footer text is above the dock').toBeLessThanOrEqual(ends.dock);
 });
 
 /** Waits for the element's animations (the mini player's entry) to end. */
@@ -770,8 +803,12 @@ for (const width of [390, 320, 1024]) {
     if (dock === null) throw new Error('no dock');
     await expect
       .poll(async () => {
-        const footer = await page.getByRole('contentinfo').boundingBox();
-        return footer === null ? Number.POSITIVE_INFINITY : footer.y + footer.height;
+        // The footer's padding is the dock's room, so its box runs under the dock; its content
+        // box (every line, the wrapped links too) does not.
+        return page.getByRole('contentinfo').evaluate((footer) => {
+          const box = footer.getBoundingClientRect();
+          return box.bottom - Number.parseFloat(getComputedStyle(footer).paddingBottom);
+        });
       })
       .toBeLessThanOrEqual(dock.y);
     for (const name of ['서비스 이용 약관', '개인정보처리방침']) {

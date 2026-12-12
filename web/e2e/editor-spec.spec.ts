@@ -395,7 +395,9 @@ test('the table scrolls alone on a phone, the student and 퍼펙트 적용 colum
   await expect.poll(spare).toBeGreaterThan(0);
   expect(
     await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      () =>
+        document.documentElement.scrollWidth -
+        document.documentElement.getBoundingClientRect().width,
     ),
   ).toBeLessThanOrEqual(0);
   const head = box.getByRole('rowheader').first();
