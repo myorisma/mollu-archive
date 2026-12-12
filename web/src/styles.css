@@ -7930,8 +7930,9 @@ li[data-dnd-dragging] > .drag-handle {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* Relative, not static: the 단축키 list is placed against the bar (still not stuck here). */
   .editor-bar {
-    position: static;
+    position: relative;
   }
 
   /* The bar does not stick here, so the chip stops --space-2 below the top of the screen. */
