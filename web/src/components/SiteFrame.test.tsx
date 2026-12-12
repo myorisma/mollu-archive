@@ -109,6 +109,29 @@ describe('the site frame', () => {
     expect(within(foot).getByRole('button', { name: '다크 모드' })).toBeTruthy();
   });
 
+  it('marks a name of 14 letters or more is-long, and the title holds the full text', async () => {
+    const nameAt = async (displayName: string) => {
+      cleanup();
+      setCsrfCookie('frame-token');
+      fakeServer({ 'GET /api/v1/me': () => Response.json(member({ displayName })) });
+      const side = renderAt('/terms');
+      return within(side).findByText(`${displayName} 선생님`);
+    };
+    const thirteen = await nameAt('가나다라마바사아자차카타파');
+    expect(thirteen.classList.contains('is-long')).toBe(false);
+    expect(thirteen.getAttribute('title')).toBe('가나다라마바사아자차카타파 선생님');
+    const fourteen = await nameAt('가나다라마바사아자차카타파하');
+    expect(fourteen.classList.contains('is-long')).toBe(true);
+    expect(fourteen.getAttribute('title')).toBe('가나다라마바사아자차카타파하 선생님');
+    // Code points, as the server counts: 13 astral letters are 26 UTF-16 units, and not long.
+    expect((await nameAt('𠮷'.repeat(13))).classList.contains('is-long')).toBe(false);
+    expect((await nameAt('𠮷'.repeat(14))).classList.contains('is-long')).toBe(true);
+    // Spaces count.
+    expect((await nameAt('가나다 라마바 사아자 차카타파')).classList.contains('is-long')).toBe(
+      true,
+    );
+  });
+
   it("gives a member 나의 집무실 and the foot's name and 로그아웃, no 로그인", async () => {
     const side = memberAt('/me/tactics');
     const foot = side.querySelector('.frame-foot') as HTMLElement;
@@ -135,7 +158,7 @@ describe('the site frame', () => {
       within(foot)
         .getAllByRole('button')
         .map((button) => button.textContent),
-    ).toEqual(['다크 모드']);
+    ).toEqual(['다크 모드', '사이드 메뉴 접기']);
   });
 
   it('shows a failed logout in a band under the account row, in the foot', async () => {
@@ -283,15 +306,24 @@ describe('the rail (direction.md 31.2)', () => {
   const frame = () => document.querySelector('.site-frame') as HTMLElement;
   const collapse = (side: HTMLElement, name: string) => within(side).getByRole('button', { name });
 
-  it('collapses on the logo row button, remembered, and expands again', () => {
+  it("collapses on the foot's last button, remembered, and expands again on the same one", () => {
     screenIs(1280);
     fakeServer({ 'GET /api/v1/me': notLoggedIn });
     const side = renderAt('/terms');
     expect(side.hasAttribute('data-collapsed')).toBe(false);
     expect(within(side).getAllByRole('link', { name: '몰루 아카이브' })).toHaveLength(1);
 
-    fireEvent.click(collapse(side, '사이드 메뉴 접기'));
+    // Sidebar B (31.1, 31.2): the button ends the foot, the sidebar's last control, in both states.
+    const last = () => [...side.querySelectorAll('a[href], button')].at(-1);
+    const button = collapse(side, '사이드 메뉴 접기');
+    expect(button.closest('.frame-foot')).toBeTruthy();
+    expect(last()).toBe(button);
+    button.focus();
+    fireEvent.click(button);
     expect(side.hasAttribute('data-collapsed')).toBe(true);
+    expect(collapse(side, '사이드 메뉴 펼치기')).toBe(button);
+    expect(last()).toBe(button);
+    expect(document.activeElement).toBe(button);
     expect(frame().hasAttribute('data-rail')).toBe(true);
     expect(localStorage.getItem(NAV_RAIL_STORAGE_KEY)).toBe('collapsed');
     // The rail's own home link, the favicon mark, joins the logo (styles.css shows one).
