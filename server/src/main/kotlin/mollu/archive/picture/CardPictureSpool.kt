@@ -1,6 +1,7 @@
 package mollu.archive.picture
 
 import java.nio.ByteBuffer
+import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.NoSuchFileException
@@ -35,6 +36,10 @@ enum class SpoolAction(
  * <folder>/<picture ID>.<action>.job {"action":"upload","pictureId":"p_…"} (upload, delete or copy)
  * <folder>/.tmp/                     files being written, moved into place when complete
  * ```
+ *
+ * Both the web app and the worker's user write through `.tmp/`, so on a Unix file system it must
+ * be mode 2770 (group-writable, setgid): a write refuses any other mode, and a spool that has no
+ * `.tmp/` yet makes it so.
  *
  * Every file is written whole and then moved into place, and the job comes last, so the worker never
  * sees a job before its files. A job holds only the picture ID and the action: the worker finds the
@@ -170,7 +175,7 @@ class CardPictureSpool(
         name: String,
         bytes: ByteArray,
     ) {
-        Files.createDirectories(tmp)
+        checkTmp()
         val part = Files.createTempFile(tmp, "spool-", ".part")
         try {
             Files.write(part, bytes)
@@ -183,6 +188,24 @@ class CardPictureSpool(
             Files.move(part, folder.resolve(name), StandardCopyOption.ATOMIC_MOVE)
         } finally {
             Files.deleteIfExists(part)
+        }
+    }
+
+    /** Makes `.tmp/` (mode 2770 on Unix) when there is none, and checks its mode on Unix. */
+    private fun checkTmp() {
+        Files.createDirectories(folder)
+        val unix = UNIX in folder.fileSystem.supportedFileAttributeViews()
+        try {
+            Files.createDirectory(tmp)
+            if (unix) Files.setAttribute(tmp, UNIX_MODE, TMP_MODE)
+        } catch (_: FileAlreadyExistsException) {
+            // Made by the other writer or the infrastructure.
+        }
+        if (!unix) return
+        val mode = (Files.getAttribute(tmp, UNIX_MODE, LinkOption.NOFOLLOW_LINKS) as Int) and MODE_BITS
+        check(mode == TMP_MODE) {
+            "The card picture spool's .tmp folder must be mode 2770 (group-writable, setgid), " +
+                "not ${Integer.toOctalString(mode)}"
         }
     }
 
@@ -205,6 +228,12 @@ class CardPictureSpool(
         private val JOB_NAME = Regex("""^(p_[0-9a-f]{16})\.([a-z]+)\.job$""")
 
         private const val POSIX = "posix"
+        private const val UNIX = "unix"
+        private const val UNIX_MODE = "unix:mode"
+
+        /** 2770 in octal. */
+        private const val TMP_MODE = 0x5F8
+        private const val MODE_BITS = 0xFFF
 
         /** The writer reads and writes, the worker's group reads, nobody else. */
         private val GROUP_READABLE = PosixFilePermissions.fromString("rw-r-----")
