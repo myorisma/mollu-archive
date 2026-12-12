@@ -41,6 +41,19 @@ class IconCommandsTest {
     }
 
     @Test
+    fun `a UI picture key matches only its place's format`() {
+        val png = AssetKeys.uiIcon(AssetPrefixes.UI_SPRITE, "heart", TestPng.bytes(1))
+        val mp4 = AssetKeys.uiIcon(AssetPrefixes.UI_SPRITE, "heart", TestPng.bytes(1), "mp4")
+        assertTrue(AssetKeys.isUiIconFile(AssetPrefixes.UI_SPRITE, "heart", png))
+        assertFalse(AssetKeys.isUiIconFile(AssetPrefixes.UI_SPRITE, "heart", mp4))
+
+        val clip = AssetKeys.uiIcon(AssetPrefixes.UI_COMING_SOON, "soon-video", TestPng.bytes(1), "mp4")
+        val still = AssetKeys.uiIcon(AssetPrefixes.UI_COMING_SOON, "soon-video", TestPng.bytes(1))
+        assertTrue(AssetKeys.isUiIconFile(AssetPrefixes.UI_COMING_SOON, "soon-video", clip, "mp4"))
+        assertFalse(AssetKeys.isUiIconFile(AssetPrefixes.UI_COMING_SOON, "soon-video", still, "mp4"))
+    }
+
+    @Test
     fun `a sprite code with dashes reads back whole, and a longer code does not match a shorter one`() {
         val bytes = TestPng.bytes(4)
         val key = AssetKeys.uiIcon(AssetPrefixes.UI_SPRITE, "card-weapon-star", bytes)

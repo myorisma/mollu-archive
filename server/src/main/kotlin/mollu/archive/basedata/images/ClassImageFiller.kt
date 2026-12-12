@@ -74,7 +74,7 @@ class ClassImageFiller(
                                 .fetchSingle()
                         FillPlace(
                             image.code,
-                            listed.filter { AssetKeys.isUiIconFile(prefix, image.code, it) },
+                            listed.filter { AssetKeys.isUiIconFile(prefix, image.code, it, image.format.extension) },
                             image.sha256,
                             row.storageKey,
                             row.sourceUrl,
@@ -96,13 +96,18 @@ class ClassImageFiller(
 
     /**
      * The `fill-ui-sprites` command: the sprites, then the 준비 중 clip (spec 11.1), one unit for
-     * both (operations doc). The exit code is the worse of the two.
+     * both (operations doc). The exit code is the worse of the two; a clip taken down on its own
+     * prefix is skipped, not failed.
      */
-    fun runUiSprites(store: AssetStore? = null): Int =
-        BaseDataCli.worse(
-            run(store, ClassImageUpload.SPRITES, UiIconKind.SPRITE).exitCode,
-            run(store, ClassImageUpload.COMING_SOON, UiIconKind.COMING_SOON).exitCode,
-        )
+    fun runUiSprites(store: AssetStore? = null): Int {
+        val sprites = run(store, ClassImageUpload.SPRITES, UiIconKind.SPRITE).exitCode
+        // A takedown of the clip alone is no failure of the sprites: it is skipped.
+        if (AssetTakedown.isTakenDown(dsl, UiIconKind.COMING_SOON.prefix)) {
+            log.info("{}: skipped, {} is taken down", COMING_SOON_LABEL, UiIconKind.COMING_SOON.prefix)
+            return sprites
+        }
+        return BaseDataCli.worse(sprites, run(store, ClassImageUpload.COMING_SOON, UiIconKind.COMING_SOON).exitCode)
+    }
 
     private fun record(
         kind: UiIconKind,
