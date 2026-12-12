@@ -1202,7 +1202,7 @@ describe('the label tabs (direction.md 4.2 "Label tabs")', () => {
     ).toEqual(['absolute', '0', 'hidden', 'var(--radius-m)']);
     expect(onlyRule('.face-tile').get('overflow')).toBeUndefined();
     const cell = onlyRule('.face-tab-layer > .label-tab .label-tab-number');
-    expect([cell.get('margin'), cell.get('padding')]).toEqual(['1px 1px 1px 0', '0 1.5px']);
+    expect([cell.get('margin'), cell.get('padding')]).toEqual(['1px 1px 1px 0', '1px 1.5px 0']);
   });
 
   it('insets the number cell 1.5px from the frame, its corner R − 3.5', () => {
