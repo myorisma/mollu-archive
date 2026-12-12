@@ -420,7 +420,7 @@ describe('the type', () => {
       '.palette-note: var(--size-2xs)',
       // The steps header's count and the digit keys' plates (direction.md 29.8).
       '.steps-count: var(--size-2xs)',
-      '.steps-status kbd, .pal-key: var(--size-2xs)',
+      '.keys-menu-list kbd, .pal-key: var(--size-2xs)',
       // The card picture slot's paste hint and its line for a picture not stored yet, inside the
       // 3.75rem slot (direction.md 3.3, 32.10).
       '.picture-hint: var(--size-2xs)',
@@ -1454,8 +1454,12 @@ describe('the scrollbar keeps its room on every page (direction.md 33.2)', () =>
       ),
     );
     // The dropdown list is placed in its box, not the viewport; its 100vw only bites under 22rem,
-    // narrower than any window with a classic scrollbar.
-    expect(wide.map((rule) => rule.selector)).toEqual(['.dropdown-list']);
+    // narrower than any window with a classic scrollbar. The 단축키 list hangs off a button, so it
+    // has no wider box to size from; its 100vw only trims it to the window.
+    expect(wide.map((rule) => rule.selector)).toEqual([
+      '.keys-menu-list:not([hidden])',
+      '.dropdown-list',
+    ]);
   });
 });
 

@@ -5792,8 +5792,10 @@ input {
   background: var(--paper);
 }
 
+/* A small basis: the title grows into the room, but the edited bar (the state lines and 단축키) must
+   not wrap to a second row at 1280, which would hide a refused save's panel under the bar. */
 .editor-title {
-  flex: 1 1 20rem;
+  flex: 1 1 10rem;
   min-width: 0;
 }
 
@@ -6167,6 +6169,78 @@ input {
   .edit-pair > :hover::before {
     border: 2px solid Highlight;
   }
+}
+
+/* 단축키 (direction.md 32.8): its own q1 plate before the pair; the list drops under it like a
+   rail flyout (31.2): paper, a 1px line, 8px round, floating. */
+.keys-menu {
+  position: relative;
+}
+
+/* A narrow window: 단축키 goes after 저장, so where the row wraps it is 단축키 that takes the next
+   row and the plate and 저장 keep theirs (AI pick). */
+@media (width < 48rem) {
+  .keys-menu {
+    order: 1;
+    position: static;
+  }
+
+  /* The button may sit anywhere in the wrapped row, so the list hangs off the bar's right edge
+     (the bar is sticky, hence positioned), where it always fits the window. */
+  .keys-menu-list:not([hidden]) {
+    inset-inline-start: auto;
+    inset-inline-end: 0;
+  }
+}
+
+.keys-menu-list:not([hidden]) {
+  position: absolute;
+  inset-block-start: calc(100% + var(--space-2));
+  inset-inline-start: 0;
+  z-index: 5;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100vw - 2rem);
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--paper);
+  box-shadow: var(--shadow-float);
+  color: var(--ink);
+  font-size: var(--size-xs);
+}
+
+.keys-menu-note {
+  margin: 0 0 var(--space-2);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-muted);
+}
+
+.keys-menu-head {
+  margin: 0 0 var(--space-2);
+  color: var(--link);
+  font-weight: 700;
+}
+
+.keys-menu-list dl {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+}
+
+.keys-menu-list dl > div {
+  display: contents;
+}
+
+.keys-menu-list dt,
+.keys-menu-list dd {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  white-space: nowrap;
 }
 
 /* The line under the bar's controls when the browser blocked the preview window. */
@@ -7580,7 +7654,7 @@ li[data-dnd-dragging] > .drag-handle {
   transform: translateY(-0.25em) rotate(45deg);
 }
 
-.steps-status kbd,
+.keys-menu-list kbd,
 .pal-key {
   display: inline-grid;
   place-items: center;
@@ -7732,8 +7806,7 @@ li[data-dnd-dragging] > .drag-handle {
     padding: 0;
   }
 
-  .steps-history-word,
-  .steps-key-hint {
+  .steps-history-word {
     display: none;
   }
 
@@ -7762,7 +7835,7 @@ li[data-dnd-dragging] > .drag-handle {
 @media (hover: none) and (pointer: coarse) {
   .pal-key,
   .pal-key-hint,
-  .steps-key-hint {
+  .keys-menu {
     display: none;
   }
 }
@@ -7937,8 +8010,9 @@ li[data-dnd-dragging] > .drag-handle {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* Relative, not static: the 단축키 list is placed against the bar (still not stuck here). */
   .editor-bar {
-    position: static;
+    position: relative;
   }
 
   /* The bar does not stick here, so the chip stops --space-2 below the top of the screen. */

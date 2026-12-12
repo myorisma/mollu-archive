@@ -3064,6 +3064,52 @@ describe('EditorPage: the party names', () => {
   });
 });
 
+describe('EditorPage: the 단축키 list', () => {
+  // direction.md 32.8 "단축키" (Q5, Q24 가) and the keys of 32.4.
+  const keysButton = () => screen.getByRole('button', { name: '단축키' });
+  const list = () => document.getElementById(keysButton().getAttribute('aria-controls') ?? '');
+
+  it('opens the keys of 32.4 under its button in the head, and closes on Esc, outside and re-press', async () => {
+    serveExample();
+    await openEditor();
+
+    const button = keysButton();
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(list()?.hidden).toBe(true);
+    fireEvent.click(button);
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    const shown = list() as HTMLElement;
+    expect(shown.hidden).toBe(false);
+    expect([...shown.querySelectorAll('dd')].map((each) => each.textContent)).toEqual([
+      '고른 카드에 EX 넣기 (팔레트의 숫자)',
+      '열린 카드 닫기',
+      '실행 취소',
+      '다시 실행 (Ctrl+Y도 됨)',
+    ]);
+
+    // Esc closes it and the focus is back on the button.
+    fireEvent.keyDown(button, { key: 'Escape' });
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(button);
+
+    // A press outside closes it.
+    fireEvent.click(button);
+    fireEvent.pointerDown(screen.getByRole('textbox', { name: '택틱 제목' }));
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+
+    // A press on the button again closes it.
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('has left the key hint out of the 택틱 수정 line', async () => {
+    serveExample();
+    await openEditor();
+    expect(document.querySelector('.steps-status kbd')).toBeNull();
+  });
+});
+
 describe('EditorPage: the share window', () => {
   const PATCH = 'PATCH /api/v1/tactics/T1/visibility';
 
@@ -3076,7 +3122,7 @@ describe('EditorPage: the share window', () => {
       within(actions)
         .getAllByRole('button')
         .map((each) => each.textContent),
-    ).toEqual(['공유 설정', '미리보기 (새 창에서 열림)', '저장']);
+    ).toEqual(['단축키', '공유 설정', '미리보기 (새 창에서 열림)', '저장']);
     fireEvent.click(screen.getByRole('button', { name: '공유 설정' }));
     const dialog = screen.getByRole('dialog', { name: '공유 설정' });
     expect(
