@@ -99,6 +99,7 @@ export const NAMES = new TacticNames(STUDENTS, GIMMICKS, EX_TAGS);
 export function tacticResponse(changes: Partial<TacticResponse> = {}): TacticResponse {
   return {
     publicId: 'e2eReadExample00000001',
+    pictures: {},
     author: { displayName: '시험선생' },
     mine: false,
     visibility: 'link',

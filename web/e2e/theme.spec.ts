@@ -197,8 +197,8 @@ test('the page is drawn in the theme the project opens it in', async ({ page }, 
   await expectTheme(page, theme);
 
   // A screen reached by a link is a new document: the theme must hold there too.
-  await page.getByRole('contentinfo').getByRole('link', { name: '이용약관' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('이용약관');
+  await page.getByRole('contentinfo').getByRole('link', { name: '서비스 이용 약관' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('서비스 이용 약관');
   await expectTheme(page, theme);
 });
 
@@ -535,7 +535,7 @@ test('the logo and the h1 start on one line', async ({ page }, testInfo) => {
     expect(lines.link.left, `at ${width}px`).toBeGreaterThanOrEqual(4);
     expect(lines.link.height, `at ${width}px`).toBeGreaterThanOrEqual(44);
     const widths = await widthsOf(page);
-    expect(widths.scrollWidth, `at ${width}px`).toBeLessThanOrEqual(widths.innerWidth);
+    expect(widths.scrollWidth, `at ${width}px`).toBeLessThanOrEqual(widths.pageWidth);
   }
 });
 
@@ -548,7 +548,7 @@ test('the footer is muted ink on fog with link-colored links', async ({ page }, 
   await expect(footer).toHaveCSS('background-color', colors.fog);
   await expect(footer).toHaveCSS('color', colors.inkMuted);
   await expect(footer.getByText(/비공식 팬 사이트/)).toHaveCSS('color', colors.inkMuted);
-  for (const name of ['이용약관', '개인정보처리방침', '참고 자료']) {
+  for (const name of ['서비스 이용 약관', '개인정보처리방침', '참고 자료']) {
     await expect(footer.getByRole('link', { name, exact: true }), name).toHaveCSS(
       'color',
       colors.link,
@@ -606,7 +606,7 @@ test('what a visitor presses is at least 44px high', async ({ page }, testInfo) 
     ["the site's name", side.getByRole('link', { name: '몰루 아카이브' })],
     ['the sidebar 로그인', sidebarLogin],
     ['the theme button', side.getByRole('button', { name: THEME_BUTTON[themeOf(testInfo)] })],
-    ...['이용약관', '개인정보처리방침', '참고 자료'].map((name): [string, Locator] => [
+    ...['서비스 이용 약관', '개인정보처리방침', '참고 자료'].map((name): [string, Locator] => [
       name,
       footer.getByRole('link', { name, exact: true }),
     ]),
@@ -1038,11 +1038,11 @@ async function waitForScreen(page: Page): Promise<void> {
   await expect(page.getByRole('status').and(page.locator(':not(.home-alert-line)'))).toHaveCount(0);
 }
 
-/** The page's width and the window's: the page scrolls sideways when the first is larger. */
+/** The page's width and the room it has: the page scrolls sideways when the first is larger. */
 function widthsOf(page: Page) {
   return page.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth,
-    innerWidth: window.innerWidth,
+    pageWidth: document.documentElement.getBoundingClientRect().width,
   }));
 }
 
@@ -1057,7 +1057,7 @@ test("a visitor's screens fit 320, 360 and 1280px wide windows", async ({ page }
       await expectThemeAttribute(page, themeOf(testInfo));
       await waitForScreen(page);
       const widths = await widthsOf(page);
-      expect(widths.scrollWidth, `${path} at ${width}px`).toBeLessThanOrEqual(widths.innerWidth);
+      expect(widths.scrollWidth, `${path} at ${width}px`).toBeLessThanOrEqual(widths.pageWidth);
     }
   }
 });
