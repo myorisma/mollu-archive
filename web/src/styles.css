@@ -672,6 +672,13 @@ input {
   height: 14px;
 }
 
+/* Inside a framed plate (4.2 "Frame spacing") the badge sits 2px in, on the 44px face and the 32px
+   target alike, so the plate's edge does not cut it. */
+.block.is-framed .form-badge {
+  top: 2px;
+  left: 2px;
+}
+
 /*
  * A face tile with its name bubble (NameBubble.tsx; direction.md 4.2 "이름을 끈 채 누군지 알기"):
  * the name over the tile in 12px Bold --paper on --ink, 4px round, its tail below, floating
@@ -2295,32 +2302,48 @@ input {
 }
 
 /*
- * A skill block with a target is one plate (direction.md 29.5; 4.2 "Frame spacing", F1b): a 2px
- * --line-strong frame, 10px round, on paper, 6px 8px 6px 6px inside, 60px high. The face is in the
- * frame's middle, 6px above and below; its label tab sits inside the face (4.2 "Label
- * tabs"). Every plate has it, so plates in a row are one height. The editor's outline round a chosen
- * plate is 3px off, so 13px round.
+ * A skill block with a target is one plate (direction.md 29.5; 4.2 "Frame spacing"): 44px high,
+ * the face's height, on fog, 8px round, its line a 1.5px inset --line-strong shadow, 6px of
+ * padding at the right only. The face sits flush left and its own 2px edge is the plate's left end;
+ * its label tab sits inside the face (4.2 "Label tabs"). Every plate has it, so plates in a row are
+ * one height. The editor's outline round a chosen plate is 3px off, so 11px round.
  *
  * In the card being edited a skill block without a target keeps the same plate in --line, round
  * its face and the "+" (.is-pale, direction.md 29.6 "Fd"): only the colour differs, so removing a
  * target moves nothing.
  */
 .block.is-framed {
-  --block-edge: 2px;
+  --block-edge: 0px;
   align-items: center;
   gap: 0 var(--space-1);
-  padding: 6px 8px 6px 6px;
-  border: 2px solid var(--line-strong);
-  border-radius: 10px;
-  background: var(--paper);
+  padding: 0 6px 0 0;
+  border: 0;
+  border-radius: var(--radius-m);
+  background: var(--fog);
+  box-shadow: inset 0 0 0 1.5px var(--line-strong);
 }
 
 .block.is-framed.is-pale {
-  border-color: var(--line);
+  box-shadow: inset 0 0 0 1.5px var(--line);
 }
 
 .block.is-framed > .block-press {
   align-items: center;
+}
+
+/* Forced colors drop the shadow: a real 1.5px border instead, and the face's edge lies over its
+   left end so the plate stays 44px. (An outline would collide with the chosen and focus rings.) */
+@media (forced-colors: active) {
+  .block.is-framed {
+    --block-edge: 1.5px;
+    border: 1.5px solid CanvasText;
+    background: Canvas;
+    box-shadow: none;
+  }
+
+  .block.is-framed > .block-press > :first-child {
+    margin: -1.5px 0 -1.5px -1.5px;
+  }
 }
 
 /* A box on paper, its name in the middle of its 44px. */
@@ -7260,6 +7283,7 @@ li[data-dnd-dragging] > .drag-handle {
  */
 .block-list > li.block[data-drag-source] {
   border-color: transparent;
+  box-shadow: none;
   outline: none;
   background: var(--fog);
 }

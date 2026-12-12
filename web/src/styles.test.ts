@@ -700,9 +700,43 @@ describe('the 시작 스킬 band on a phone (direction.md 27)', () => {
 });
 
 describe('the framed plate (direction.md 4.2 "Frame spacing")', () => {
-  it('is 6px above and below the face, so the form badge (-2px) stays 4px clear of the frame', () => {
-    const padding = onlyRule('.block.is-framed').get('padding');
-    expect(padding).toBe('6px 8px 6px 6px');
+  it('is a 44px plate: no padding but 6px at the right, no border, an inset 1.5px line on fog', () => {
+    const plate = onlyRule('.block.is-framed');
+    expect(plate.get('padding')).toBe('0 6px 0 0');
+    expect(plate.get('border')).toBe('0');
+    expect(plate.get('background')).toBe('var(--fog)');
+    expect(plate.get('border-radius')).toBe('var(--radius-m)');
+    expect(plate.get('box-shadow')).toBe('inset 0 0 0 1.5px var(--line-strong)');
+    expect(plate.get('--block-edge')).toBe('0px');
+    expect(plate.get('align-items')).toBe('center');
+    expect(plate.get('gap')).toBe('0 var(--space-1)');
+  });
+
+  it('draws the pale plate with the same shape, only the line in --line', () => {
+    const pale = onlyRule('.block.is-framed.is-pale');
+    expect([...pale]).toEqual([['box-shadow', 'inset 0 0 0 1.5px var(--line)']]);
+  });
+
+  it('in forced colors swaps the shadow for a CanvasText border, the face lying over its edge', () => {
+    const forced = ['@media (forced-colors: active)'];
+    const plate = onlyRule('.block.is-framed', forced);
+    expect(plate.get('border')).toBe('1.5px solid canvastext');
+    expect(plate.get('box-shadow')).toBe('none');
+    expect(plate.get('background')).toBe('canvas');
+    expect(plate.has('outline')).toBe(false);
+    expect(onlyRule('.block.is-framed > .block-press > :first-child', forced).get('margin')).toBe(
+      '-1.5px 0 -1.5px -1.5px',
+    );
+  });
+
+  it('puts the form badge 2px inside the plate, for the 44px face and the 32px target', () => {
+    const badge = onlyRule('.block.is-framed .form-badge');
+    expect(badge.get('top')).toBe('2px');
+    expect(badge.get('left')).toBe('2px');
+  });
+
+  it('lets the press cover the whole plate, its right padding too', () => {
+    expect(onlyRule('.block-press::after').get('inset')).toBe('calc(-1 * var(--block-edge, 0px))');
   });
 });
 

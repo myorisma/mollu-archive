@@ -35,7 +35,7 @@ const DOCUMENT = {
               type: 'basic',
               id: 'c',
               studentId: 10001,
-              target: { kind: 'student', studentId: 10001 },
+              target: { kind: 'student', studentId: 10004 },
             },
             { type: 'custom', id: 'd', label: '직접 블록' },
             { type: 'ex', id: 'g', studentId: 10004, target: { kind: 'boss' } },
@@ -72,38 +72,40 @@ async function open(page: Page, context: Parameters<typeof createTactic>[0]) {
   await expect(item(page, 'a')).toBeVisible();
 }
 
-test('a block with a target is one 60px plate, and the card being edited keeps a pale one', async ({
+test('a block with a target is one 44px plate, and the card being edited keeps a pale one', async ({
   page,
   context,
 }) => {
   await open(page, context);
 
-  const plate = await item(page, 'a').evaluate((element) => {
+  const look = await item(page, 'a').evaluate((element) => {
     const style = getComputedStyle(element);
     return {
       edge: style.borderTopWidth,
       round: style.borderTopLeftRadius,
       padding: style.padding,
+      shadow: style.boxShadow,
       height: element.getBoundingClientRect().height,
     };
   });
-  const { height, ...look } = plate;
-  expect(look).toEqual({ edge: '2px', round: '10px', padding: '6px 8px 6px 6px' });
-  expect(height).toBeCloseTo(60, 1);
-  // A form badge (-2px on the face, top-left) stays at least 4px inside the frame's 2px edge, top and
-  // left. The top gap is exactly 4px, so half a pixel is allowed for rounding.
+  expect(look.edge).toBe('0px');
+  expect(look.round).toBe('8px');
+  expect(look.padding).toBe('0px 6px 0px 0px');
+  expect(look.height).toBeCloseTo(44, 1);
+  // The badge is 2px inside the plate's corner, on the 44px face and on the 32px target.
   const formed = item(page, 'g');
   const plateBox = await box(formed);
-  const badge = await box(formed.locator('.form-badge'));
-  expect(badge.y - (plateBox.y + 2)).toBeGreaterThanOrEqual(3.5);
-  expect(badge.x - (plateBox.x + 2)).toBeGreaterThanOrEqual(3.5);
+  const badges = formed.locator('.form-badge');
+  const badge = await box(badges.first());
+  expect(badge.y - plateBox.y).toBeCloseTo(2, 1);
+  expect(badge.x - plateBox.x).toBeCloseTo(2, 1);
   // No names under the faces.
   await expect(page.locator('.edit-steps .block .student-name')).toHaveCount(0);
 
   // Without a target, in the card being edited: the same plate in --line, round the face and "+".
   const pale = item(page, 'b');
   await expect(pale).toHaveClass(/\bis-pale\b/);
-  expect((await box(pale)).height).toBeCloseTo(60, 1);
+  expect((await box(pale)).height).toBeCloseTo(44, 1);
   const colours = await page.evaluate(() => {
     const probe = document.createElement('span');
     document.body.append(probe);
@@ -114,12 +116,11 @@ test('a block with a target is one 60px plate, and the card being edited keeps a
     probe.remove();
     return { line, strong };
   });
-  expect(await pale.evaluate((element) => getComputedStyle(element).borderTopColor)).toBe(
-    colours.line,
-  );
-  expect(await item(page, 'a').evaluate((e) => getComputedStyle(e).borderTopColor)).toBe(
-    colours.strong,
-  );
+  const shadowOf = (id: string) =>
+    item(page, id).evaluate((element) => getComputedStyle(element).boxShadow);
+  expect(await shadowOf('b')).toContain(colours.line);
+  expect(await shadowOf('b')).toContain('1.5px');
+  expect(await shadowOf('a')).toContain(colours.strong);
   const add = page.getByRole('button', { name: 'EX 학생10001 대상 고르기' });
   expect(await box(add)).toMatchObject({ width: 32, height: 32 });
   await expect(add).toHaveAttribute('aria-haspopup', 'dialog');
@@ -130,6 +131,74 @@ test('a block with a target is one 60px plate, and the card being edited keeps a
   expect(await bare.evaluate((element) => getComputedStyle(element).borderTopWidth)).toBe('0px');
   await expect(page.locator('#card-s2 .target-add')).toHaveCount(0);
   await expect(closed.nth(1)).toHaveClass(/\bis-framed\b/);
+  expect((await box(closed.nth(1))).height).toBeCloseTo(44, 1);
+});
+
+test('a mixed row is one 44px line, and the 32px target badge sits 2px in as well', async ({
+  page,
+  context,
+}) => {
+  await open(page, context);
+  const row = await Promise.all(['a', 'b', 'c', 'd', 'g'].map(async (id) => box(item(page, id))));
+  for (const each of row) {
+    expect(each.height).toBeCloseTo(44, 1);
+    expect(each.y).toBeCloseTo(row[0].y, 1);
+  }
+  const target = item(page, 'c').locator('.block-target .face-frame-32');
+  const badge = await box(target.locator('.form-badge'));
+  const face = await box(target);
+  expect(badge.x - face.x).toBeCloseTo(2, 1);
+  expect(badge.y - face.y).toBeCloseTo(2, 1);
+});
+
+test('the press covers the whole plate, its right 6px too, at least 44px high', async ({
+  page,
+  context,
+}) => {
+  await open(page, context);
+  const plate = item(page, 'a');
+  const plateBox = await box(plate);
+  expect(plateBox.height).toBeGreaterThanOrEqual(44);
+  const hit = await plate.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    const at = document.elementFromPoint(rect.right - 3, rect.top + rect.height / 2);
+    return at !== null && element.contains(at) && at.closest('.block-press') !== null;
+  });
+  expect(hit).toBe(true);
+  await page.mouse.click(plateBox.x + plateBox.width - 3, plateBox.y + plateBox.height / 2);
+  await expect(plate).toHaveClass(/\bis-chosen\b/);
+});
+
+test('in forced colors a chosen and a focused plate keep both the line and the ring', async ({
+  page,
+  context,
+}) => {
+  await open(page, context);
+  await page.emulateMedia({ forcedColors: 'active' });
+  const plate = item(page, 'a');
+  const look = () =>
+    plate.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        border: style.borderTopWidth,
+        borderStyle: style.borderTopStyle,
+        outline: style.outlineStyle,
+        height: element.getBoundingClientRect().height,
+      };
+    });
+  expect(await look()).toMatchObject({ border: '1.5px', borderStyle: 'solid', outline: 'none' });
+  expect((await look()).height).toBeCloseTo(44, 1);
+
+  await page.locator('[data-focus="block-a"]').click();
+  await expect(plate).toHaveClass(/\bis-chosen\b/);
+  expect(await look()).toMatchObject({ border: '1.5px', outline: 'solid' });
+
+  await page.locator('[data-focus="block-c"]').focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Tab');
+  const focused = item(page, 'c');
+  expect(await focused.evaluate((e) => getComputedStyle(e).borderTopWidth)).toBe('1.5px');
+  expect(await focused.evaluate((e) => getComputedStyle(e).outlineStyle)).toBe('solid');
 });
 
 test('hover lifts the plate and shows the red × and the target "−"', async ({ page, context }) => {
