@@ -1550,6 +1550,29 @@ describe('block lift under reduced motion', () => {
 });
 
 describe('the page ground and the raised surfaces (direction.md 51.1)', () => {
+  it("keeps every fixed layer of the editor out of the page's container", () => {
+    // From 48rem the editor's page is a container (direction.md 5.8), the containing block of a
+    // position: fixed box. The fixed layers in the editor are in the top layer (dialogs, the star
+    // popover, the drag copy) or show only in narrower windows, where the page is no container:
+    // the add panel's bottom sheet, and the star chip whose popover falls back to fixed.
+    expect(
+      RULES.filter((rule) => rule.declarations.get('container')?.startsWith('page')).map((rule) =>
+        [...rule.within, rule.selector].join(' '),
+      ),
+    ).toEqual([
+      '@media (width >= 48rem) .site-frame > .page:has(> .editor)',
+      '.site-frame > .page:has(> .future)',
+      '.site-frame > .page:has(> .read)',
+    ]);
+    expect(onlyRule('.add-panel', ['@media (width < 48rem)']).get('position')).toBe('fixed');
+    const starPicker = readFileSync(
+      join(import.meta.dirname, 'components', 'editor', 'StarPicker.tsx'),
+      'utf8',
+    );
+    const phone = /const PHONE = '\(width < ([\d.]+)rem\)';/.exec(starPicker);
+    expect(Number(phone?.[1])).toBeLessThanOrEqual(48);
+  });
+
   it.each([
     ['light', '#e8f0f8', '#ffffff', 'transparent'],
     ['dark', '#07121f', '#11233a', '#1d3452'],

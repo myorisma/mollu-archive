@@ -143,6 +143,33 @@ async function chooseFirstCard(page: Page): Promise<void> {
   await expect(blockButton(page, 'a')).toBeVisible();
 }
 
+/**
+ * The carried block's copy is under the pointer, in the top layer: the editor's page is a container
+ * from 48rem (direction.md 5.8 "Narrow screens"), the containing block of a fixed layer, and the copy
+ * must not move with it.
+ */
+async function expectCopyUnder(
+  page: Page,
+  pointer: { x: number; y: number },
+  where: string,
+): Promise<void> {
+  const copy = page.locator('.drag-copy');
+  await expect(copy).toBeVisible();
+  expect(
+    await copy.evaluate(
+      (element) => element.closest('[popover]')?.matches(':popover-open') ?? false,
+    ),
+    `${where}: the copy in the top layer`,
+  ).toBe(true);
+  const box = await copy.boundingBox();
+  if (!box) throw new Error('no drag copy');
+  const near = (value: number, from: number, to: number) => value >= from - 2 && value <= to + 2;
+  expect(
+    near(pointer.x, box.x, box.x + box.width) && near(pointer.y, box.y, box.y + box.height),
+    `${where}: the copy (${JSON.stringify(box)}) under the pointer (${JSON.stringify(pointer)})`,
+  ).toBe(true);
+}
+
 /** Waits until a drop is over: the next drag can only start then (the card settles for 160ms). */
 async function dropped(page: Page): Promise<void> {
   await expect(page.locator('[data-dnd-dragging], [data-dnd-placeholder], .drag-copy')).toHaveCount(
@@ -252,6 +279,40 @@ test('a carried step in the dark theme has no paper patches at its corner', asyn
   }
 });
 
+test('the block copy stays under the pointer beside the open sidebar or the rail', async ({
+  page,
+  context,
+}) => {
+  await open(page, context);
+  for (const { width, side } of [
+    { width: 1024, side: 'open' },
+    { width: 1280, side: 'open' },
+    { width: 1024, side: 'rail' },
+  ]) {
+    await page.setViewportSize({ width, height: 1200 });
+    await page.evaluate(
+      (value) => localStorage.setItem('mollu-archive.nav-collapsed', value),
+      side === 'rail' ? 'collapsed' : 'expanded',
+    );
+    await page.reload();
+    await expect(handle(page, 'Auto 카드 드래그, 1번째')).toBeVisible();
+    const aside = page.locator('.site-frame > .frame-side');
+    if (side === 'open') await expect(aside).not.toHaveAttribute('data-collapsed');
+    else await expect(aside).toHaveAttribute('data-collapsed');
+    await chooseFirstCard(page);
+    await blockButton(page, 'c').scrollIntoViewIfNeeded();
+    const c = await blockButton(page, 'c').boundingBox();
+    if (!c) throw new Error('not drawn');
+    const pointer = { x: c.x + c.width + 10, y: c.y + c.height / 2 };
+    await carry(page, blockButton(page, 'a'), pointer);
+    await expectCopyUnder(page, pointer, `${width} sidebar ${side}`);
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+    await dropped(page);
+    await expectShown(page, ['s1:a,b,c', 's2:d', 's3:', 's4:']);
+  }
+});
+
 test('the mouse drags a block in its card and to another card', async ({ page, context }) => {
   const drafts = await open(page, context);
   await chooseFirstCard(page);
@@ -270,14 +331,7 @@ test('the mouse drags a block in its card and to another card', async ({ page, c
   const pointer = { x: c.x + c.width + 10, y: c.y + c.height / 2 };
   await carry(page, blockButton(page, 'a'), pointer);
   await expectShown(page, ['s1:b,c', 's2:d', 's3:', 's4:']);
-  // The copy is under the pointer: the editor's page is a container (direction.md 5.8), the
-  // containing block of a fixed layer, and the copy must not move with it.
-  const copy = await page.locator('.drag-copy').boundingBox();
-  if (!copy) throw new Error('no drag copy');
-  expect(pointer.x, 'the copy under the pointer').toBeGreaterThanOrEqual(copy.x - 2);
-  expect(pointer.x, 'the copy under the pointer').toBeLessThanOrEqual(copy.x + copy.width + 2);
-  expect(pointer.y, 'the copy under the pointer').toBeGreaterThanOrEqual(copy.y - 2);
-  expect(pointer.y, 'the copy under the pointer').toBeLessThanOrEqual(copy.y + copy.height + 2);
+  await expectCopyUnder(page, pointer, '1280');
   await expect(page.locator('#card-s1 .block-slot')).toHaveCount(1);
   await page.mouse.up();
   await dropped(page);
