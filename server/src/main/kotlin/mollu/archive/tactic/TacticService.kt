@@ -435,7 +435,7 @@ class TacticService(
         flush(tactic)
         pictures.attach(tactic.id!!, pictureCheck.kept)
         summaries.replace(tactic.id!!, PartySummaries.from(pictureCheck.document))
-        return SaveTacticResponse(tactic.revision, tactic.updatedAt, tactic.title)
+        return SaveTacticResponse(tactic.revision, tactic.updatedAt, tactic.title, pictureCheck.dropped)
     }
 
     /**
