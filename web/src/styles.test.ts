@@ -1349,7 +1349,11 @@ describe('the scrollbar keeps its room on every page (direction.md 33.2)', () =>
       ),
     );
     // The dropdown list is placed in its box, not the viewport; its 100vw only bites under 22rem,
-    // narrower than any window with a classic scrollbar.
-    expect(wide.map((rule) => rule.selector)).toEqual(['.dropdown-list']);
+    // narrower than any window with a classic scrollbar. The 단축키 list hangs off a button, so it
+    // has no wider box to size from; its 100vw only trims it to the window.
+    expect(wide.map((rule) => rule.selector)).toEqual([
+      '.keys-menu-list:not([hidden])',
+      '.dropdown-list',
+    ]);
   });
 });
