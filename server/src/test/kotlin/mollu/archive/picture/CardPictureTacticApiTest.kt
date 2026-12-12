@@ -325,6 +325,16 @@ class CardPictureTacticApiTest : CardPictureDbTest() {
         assertEquals(TacticLimits.PICTURE_UPLOADS_PER_HOUR + 2, dsl.fetchCount(CARD_PICTURES))
     }
 
+    @Test
+    fun `every upload attempt counts toward the hourly limit, refused ones too`() {
+        // A file the codec refuses costs a decode too; it must not be free to repeat.
+        repeat(TacticLimits.PICTURE_UPLOADS_PER_HOUR) {
+            upload("not a picture".toByteArray()).andExpect { problem(400, "pictureFormat") }
+        }
+        upload().andExpect { problem(429, "pictureHourly") }
+        assertEquals(0, dsl.fetchCount(CARD_PICTURES))
+    }
+
     // ---- fork (plan 7) ----
 
     @Test
@@ -465,16 +475,9 @@ class CardPictureTacticApiTest : CardPictureDbTest() {
                 .response,
         )
 
-    private fun upload() =
+    private fun upload(bytes: ByteArray = TestPictures.png(TestPictures.solid(20, 20, Color.GREEN))) =
         mockMvc.multipart("/api/v1/tactics/$publicId/pictures") {
-            file(
-                MockMultipartFile(
-                    "file",
-                    "a.png",
-                    "image/png",
-                    TestPictures.png(TestPictures.solid(20, 20, Color.GREEN)),
-                ),
-            )
+            file(MockMultipartFile("file", "a.png", "image/png", bytes))
             with(member(author))
             with(mockMvc.withCsrf())
         }
