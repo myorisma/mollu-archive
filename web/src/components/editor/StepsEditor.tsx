@@ -333,7 +333,7 @@ export function StepsEditor({
   const off = (on: boolean) => (on ? undefined : true);
 
   return (
-    <section className="steps-box" aria-labelledby={titleId} onClickCapture={focusPressed}>
+    <section className="steps-box surface" aria-labelledby={titleId} onClickCapture={focusPressed}>
       {/* The fixed header (direction.md 29.8): the title with the count, 실행 취소 and 다시 실행,
           and one status line under them. The adders are the slot at the list's end (32.8). */}
       <div className="steps-head">

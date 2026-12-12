@@ -1600,7 +1600,7 @@ describe('the page ground and the raised surfaces (direction.md 51.1)', () => {
     ]);
     expect(ROOT.get('--radius-surface')).toBe('14px');
     expect(onlyRule('.surface', ['@media (width < 40rem)']).get('padding')).toBe('var(--space-4)');
-    expect(onlyRule('.surface > h2:first-child').get('margin-top')).toBe('0');
+    expect(onlyRule('.surface > h2:where(:first-child)').get('margin-top')).toBe('0');
   });
 
   it('draws a quiet group as a surface with no fill or shadow, in a --line edge', () => {

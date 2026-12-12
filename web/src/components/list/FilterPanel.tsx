@@ -113,7 +113,7 @@ export function FilterPanel({
   const toggleRef = useRef<HTMLButtonElement>(null);
   const count = detailCount(filter);
   return (
-    <section className="filter" aria-labelledby={headingId ?? ownHeadingId}>
+    <section className="filter surface" aria-labelledby={headingId ?? ownHeadingId}>
       {!headingId && (
         <h2 id={ownHeadingId} className="visually-hidden">
           택틱 조건

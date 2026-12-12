@@ -282,8 +282,8 @@ test('a browser forcing pages dark leaves the site light', async ({
 
     await openHome(page);
     await expectTheme(page, 'light');
-    // And painted light. Nothing at the point has a background of its own, so it shows the page's,
-    // and that is the light --paper.
+    // And painted light. Only the content area has a background at the point, and that is the
+    // light --ground (direction.md 51.1).
     const covering = await page.evaluate(
       ({ x, y }) =>
         document
@@ -293,8 +293,8 @@ test('a browser forcing pages dark leaves the site light', async ({
           .map((element) => element.localName),
       BACKGROUND_POINT,
     );
-    expect(covering, 'elements with a background at the point').toEqual([]);
-    expect(await paintedColor(page, BACKGROUND_POINT)).toBe('255,255,255');
+    expect(covering, 'elements with a background at the point').toEqual(['main']);
+    expect(await paintedColor(page, BACKGROUND_POINT)).toBe('232,240,248');
   } finally {
     await browser.close();
   }
