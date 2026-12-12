@@ -6731,11 +6731,15 @@ details[open] > .fold-summary::after {
   border-bottom: 1px solid var(--line);
 }
 
-/* The 편성 area: a raised surface (.surface, direction.md 51.1), the steps box another below it. */
+/* The 편성 area: a raised surface (.surface, direction.md 51.1), the steps box another below it.
+   Its cards keep their pre-51 width (51.0). Its 24px + 1px inline padding cannot come out of the
+   gutter at any width: the palette gap and the page gutter are 24px, 16px on a phone. So it has no
+   inline padding. */
 .party-setup {
   display: grid;
   gap: var(--space-4);
   margin-bottom: var(--space-5);
+  padding-inline: 0;
 }
 
 /* The name row above the 편성 (direction.md 32.8): the name large, the pencil, the delete at the end.
