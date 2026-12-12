@@ -1641,6 +1641,18 @@ describe('the page ground and the raised surfaces (direction.md 51.1)', () => {
           ),
       ).map((rule) => [...rule.within, rule.selector].join(' ')),
     ).toEqual(['@media (width < 22.5rem) .party-setup']);
+    // Below 64rem the palette stacks above the party (5.8 "Narrow screens"); the hint and the
+    // one-column 택틱 정보 grid stay at 48rem.
+    const narrow = ['@media (width < 64rem)'];
+    expect(onlyRule('.editor-grid', narrow).get('grid-template-columns')).toBe('minmax(0, 1fr)');
+    expect(onlyRule('.palette', narrow).get('position')).toBe('static');
+    expect(
+      RULES.filter((rule) => rule.selector === '.editor-grid').map((rule) => rule.within.join(' ')),
+    ).toEqual(['', '@media (width < 64rem)']);
+    expect(onlyRule('.cover-grid', ['@media (width < 48rem)']).get('grid-template-columns')).toBe(
+      'minmax(0, 1fr)',
+    );
+    expect(onlyRule('.pc-notice', ['@media (width < 48rem)']).get('display')).toBe('block');
     // A divider's corner ground is the steps box's own.
     expect(onlyRule('.edit-steps > li:where(.step-divider-edit)').get('background')).toBe(
       'var(--surface)',

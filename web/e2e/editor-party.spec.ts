@@ -802,12 +802,14 @@ test('the group bar ends on the outer card edges, EMPTY slots counted', async ({
   test.slow();
   await signUp(page, MEMBER_SUBJECT, '작성자');
   const publicId = await createTactic(context, page, { document: SMALL_DOCUMENT });
-  for (const width of [1280, 390, 360, 320]) {
+  for (const width of [1280, 768, 390, 360, 320]) {
     await page.setViewportSize({ width, height: 900 });
     await openEditor(page, publicId);
     await expect(board(page).locator('.fcard-empty')).toHaveCount(3);
     await expectBarsOnTheEdges(page, '.party-panel:not([hidden]) .party-setup', `editor ${width}`);
-    // The four-card row stays inside the 편성 surface's content box (direction.md 51.1).
+    // The four-card row stays inside the 편성 surface's content box (direction.md 51.1). The row's
+    // own box does not lean (only the cards in it do), so this is its real width; the bar check
+    // above has already found no sideways scroll.
     const row = await board(page).evaluate((setup) => {
       const style = getComputedStyle(setup);
       const inner =

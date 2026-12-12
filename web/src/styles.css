@@ -8040,6 +8040,19 @@ li[data-dnd-dragging] > .drag-handle {
   display: none;
 }
 
+/* Below 64rem the palette stacks above the party (direction.md 5.8 "Narrow screens", 51.1): beside
+   it the 편성 surface could not hold the four fixed cards. */
+@media (width < 64rem) {
+  .editor-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .palette {
+    position: static;
+    max-height: none;
+  }
+}
+
 @media (width < 48rem) {
   .pc-notice {
     display: block;
@@ -8052,15 +8065,6 @@ li[data-dnd-dragging] > .drag-handle {
        draws the title input's text in its middle (0.8px high on the fraction; direction.md 3.5).
        round() keeps it whole and still growing with a larger default font size (24px at 16px). */
     line-height: round(1.7em, 1px);
-  }
-
-  .editor-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .palette {
-    position: static;
-    max-height: none;
   }
 
   .cover-grid {
