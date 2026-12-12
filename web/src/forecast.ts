@@ -1,5 +1,5 @@
 import type { Forecast, ForecastItem, ForecastPickup } from './api';
-import { KIND_LABELS } from './labels';
+import { DUNGEON_LABELS, KIND_LABELS } from './labels';
 import { EMPTY_FILTER, filterQuery } from './tactic/listFilter';
 
 // The words and the dates of the 미래시 screen (docs/design/direction.md 5.14; plan section 5).
@@ -268,6 +268,114 @@ export function kindTone(kind: ForecastItem['kind']): string {
     default:
       return 'other';
   }
+}
+
+/** The four lanes of the 12-week timeline (direction.md 43.2, 43.3), in reading order. */
+export const LANES = [
+  { tone: 'event', label: '이벤트' },
+  { tone: 'total', label: '총력전' },
+  { tone: 'grand', label: '대결전' },
+  { tone: 'other', label: '기타' },
+] as const;
+
+export const WEEKS = 12;
+
+/** A bar: where it starts and ends in the 12 weeks, from 0 to 1, and its sub-row in the lane. */
+export type Bar = { item: ForecastItem; from: number; to: number; row: number };
+
+/**
+ * The 12 weeks from this week's Monday in Korea (AI pick), the month written at the first week of
+ * each month, today's place, and each lane's bars in start order. A row with no end lasts 14 days,
+ * as the list keeps it; a fallback line has no start and no bar (43.4). A pickup of its own goes in
+ * 기타 (the four lanes have none of their own).
+ */
+export function timeline(items: ForecastItem[], now: Date) {
+  const today = seoulDay(now);
+  const first = today - ((new Date(today * 86_400_000).getUTCDay() + 6) % 7);
+  const span = WEEKS * 7;
+  const place = (day: number) => Math.min(Math.max((day - first) / span, 0), 1);
+  const weeks = Array.from({ length: WEEKS }, (_, index) => {
+    const day = new Date((first + index * 7) * 86_400_000);
+    const month = day.getUTCMonth() + 1;
+    const startsMonth = index === 0 || day.getUTCDate() <= 7;
+    return { month: startsMonth ? `${month}월` : null };
+  });
+  const lanes = LANES.map((lane) => {
+    const bars = items
+      .filter((item) => item.startsAt && kindTone(item.kind) === lane.tone)
+      .concat(
+        lane.tone === 'other'
+          ? items.filter((item) => item.startsAt && item.kind === 'pickup')
+          : [],
+      )
+      .map((item) => {
+        const start = seoulDay(item.startsAt as string);
+        const end = item.endsAt ? seoulDay(item.endsAt) : start + 14;
+        return { item, from: place(start), to: place(end) };
+      })
+      .filter((bar) => bar.to > bar.from)
+      .sort((a, b) => a.from - b.from || a.to - b.to);
+    return { ...lane, ...placeInRows(bars) };
+  });
+  return { weeks, today: place(today), lanes };
+}
+
+/**
+ * Bars of one lane in sub-rows (direction.md 43.3): each goes in the first row whose last bar
+ * ended by its start (one that starts the day another ends shares the row), else it opens a new
+ * row. [bars] come sorted by start, then end (a stable sort: equal ones keep the list's order);
+ * from and to are Seoul days as drawn (seoulDay in timeline()), so rows follow the picture.
+ */
+export function placeInRows(bars: Omit<Bar, 'row'>[]): { bars: Bar[]; rows: number } {
+  const ends: number[] = [];
+  const placed = bars.map((bar) => {
+    let row = ends.findIndex((end) => end <= bar.from);
+    if (row < 0) row = ends.length;
+    ends[row] = bar.to;
+    return { ...bar, row };
+  });
+  return { bars: placed, rows: Math.max(ends.length, 1) };
+}
+
+/** What the next round of a kind is: the first upcoming row of it with a start. */
+export function nextOf(
+  items: ForecastItem[],
+  kind: ForecastItem['kind'],
+): ForecastItem | undefined {
+  return items.find((item) => item.group === 'upcoming' && item.kind === kind && item.startsAt);
+}
+
+/** A row's name in one short line, for the panel and the band's bars. */
+export function shortName(item: ForecastItem): string {
+  switch (item.kind) {
+    case 'event':
+      return item.event ? eventName(item.event) : KIND_LABELS.event;
+    case 'total_assault':
+    case 'grand_assault':
+      return item.assault?.bossName ?? KIND_LABELS[item.kind];
+    case 'multi_floor_raid':
+      return item.multiFloorRaid?.bossName ?? KIND_LABELS.multi_floor_raid;
+    case 'main_story':
+      return item.mainStory
+        ? `Vol.${item.mainStory.volume} ${item.mainStory.chapter}장`
+        : KIND_LABELS.main_story;
+    case 'pickup':
+      return item.students.length > 0
+        ? item.students.map(studentName).join(' · ')
+        : KIND_LABELS.pickup;
+    case 'time_attack':
+      return item.timeAttack
+        ? DUNGEON_LABELS[item.timeAttack.dungeonType]
+        : KIND_LABELS.time_attack;
+    case 'other':
+      return item.label ?? KIND_LABELS.other;
+  }
+}
+
+/** What a bar says to a screen reader besides its name: the kind and the dates (colour is not the only carrier). */
+export function barLabel(item: ForecastItem): string {
+  const start = shortDay(item.startsAt as string);
+  return `${KIND_LABELS[item.kind]}, ${item.endsAt ? `${start} ~ ${shortDay(item.endsAt)}` : `${start}부터`}`;
 }
 
 /**

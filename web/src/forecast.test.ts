@@ -8,9 +8,11 @@ import {
   groupForecast,
   kindOnly,
   pickupHeadLine,
+  placeInRows,
   seoulYear,
   statusLine,
   studentName,
+  timeline,
 } from './forecast';
 import { item, pickup, sampleForecast } from './testing/forecastFixtures';
 
@@ -225,5 +227,131 @@ describe('the name line', () => {
   it('names a student the base data does not know by number', () => {
     expect(studentName({ id: 91004, name: null })).toBe('학생 91004');
     expect(studentName({ id: 91003, name: '시험학생다' })).toBe('시험학생다');
+  });
+});
+
+describe('timeline (43.2, 43.3)', () => {
+  it('is 12 weeks from this Monday in Korea, the month at the first week of each month', () => {
+    // 2026-12-04 is a Friday; its Monday is 11-30.
+    const { weeks, today } = timeline([], NOW);
+    expect(weeks.map((week) => week.month)).toEqual([
+      '11월',
+      '12월',
+      null,
+      null,
+      null,
+      '1월',
+      null,
+      null,
+      null,
+      '2월',
+      null,
+      null,
+    ]);
+    expect(today).toBeCloseTo(4 / 84);
+  });
+
+  it('lays the bars in four lanes, clipped to the weeks; a fallback line has none', () => {
+    const { lanes } = timeline(sampleForecast().items, NOW);
+    expect(lanes.map((lane) => [lane.label, lane.bars.length])).toEqual([
+      ['이벤트', 3],
+      ['총력전', 1],
+      ['대결전', 1],
+      ['기타', 4],
+    ]);
+    // Open since 11-24, so it starts at the left edge; it ends 12-08, eight days in.
+    const [open] = lanes[0].bars;
+    expect(open.from).toBe(0);
+    expect(open.to).toBeCloseTo(8 / 84);
+    expect(lanes.flatMap((lane) => lane.bars).some((bar) => bar.item.startsBy)).toBe(false);
+  });
+});
+
+describe('placeInRows (43.3 sub-rows)', () => {
+  const bar = (name: string, from: number, to: number) => ({
+    item: { kind: name } as never,
+    from,
+    to,
+  });
+  const rowsOf = (bars: ReturnType<typeof bar>[]) =>
+    placeInRows(bars).bars.map((placed) => placed.row);
+
+  it('puts overlapping bars in two rows', () => {
+    expect(placeInRows([bar('a', 0.1, 0.4), bar('b', 0.3, 0.6)])).toMatchObject({ rows: 2 });
+    expect(rowsOf([bar('a', 0.1, 0.4), bar('b', 0.3, 0.6)])).toEqual([0, 1]);
+  });
+
+  it('shares a row when one starts the day another ends', () => {
+    const result = placeInRows([bar('a', 0.1, 0.3), bar('b', 0.3, 0.5)]);
+    expect(result.rows).toBe(1);
+    expect(result.bars.map((placed) => placed.row)).toEqual([0, 0]);
+  });
+
+  it('takes the first free row, in the order given (start, then end)', () => {
+    // a, b overlap; c starts after a ended: row 0 again; d overlaps b and c: a third row.
+    expect(
+      rowsOf([bar('a', 0, 0.2), bar('b', 0.1, 0.5), bar('c', 0.25, 0.4), bar('d', 0.3, 0.6)]),
+    ).toEqual([0, 1, 0, 2]);
+  });
+
+  it('keeps the list order for bars with the same start and end', () => {
+    const { lanes } = timeline(
+      [
+        item({
+          kind: 'total_assault',
+          startsAt: '2026-12-10T02:00:00Z',
+          endsAt: '2026-12-17T02:00:00Z',
+          assault: { bossKey: 'x', bossName: '먼저', terrain: 'street', armorTypes: [] },
+        }),
+        item({
+          kind: 'total_assault',
+          startsAt: '2026-12-10T02:00:00Z',
+          endsAt: '2026-12-17T02:00:00Z',
+          assault: { bossKey: 'y', bossName: '나중', terrain: 'street', armorTypes: [] },
+        }),
+      ],
+      NOW,
+    );
+    const total = lanes.find((lane) => lane.tone === 'total');
+    expect(total?.bars.map((each) => [each.item.assault?.bossName, each.row])).toEqual([
+      ['먼저', 0],
+      ['나중', 1],
+    ]);
+  });
+
+  it('shares a row for two same-kind items where one starts the Seoul day the other ends', () => {
+    const { lanes } = timeline(
+      [
+        item({
+          kind: 'total_assault',
+          startsAt: '2026-12-10T02:00:00Z',
+          endsAt: '2026-12-17T02:00:00Z',
+        }),
+        // 2026-12-17 23:30 in Seoul is still the 17th, though 14:30Z of the same date.
+        item({
+          kind: 'total_assault',
+          startsAt: '2026-12-17T14:30:00Z',
+          endsAt: '2026-12-24T02:00:00Z',
+        }),
+      ],
+      NOW,
+    );
+    const total = lanes.find((lane) => lane.tone === 'total');
+    expect(total?.rows).toBe(1);
+  });
+
+  it('has one row with no bars, and timeline sorts by start then end', () => {
+    expect(placeInRows([]).rows).toBe(1);
+    const { lanes } = timeline(sampleForecast().items, NOW);
+    for (const lane of lanes)
+      for (const [index, each] of lane.bars.slice(1).entries()) {
+        const before = lane.bars[index];
+        expect(each.from > before.from || (each.from === before.from && each.to >= before.to)).toBe(
+          true,
+        );
+        expect(each.row).toBeLessThan(lane.rows);
+      }
+    // The two overlapping events of the sample sit in two rows.
+    expect(lanes[0].rows).toBeGreaterThan(1);
   });
 });

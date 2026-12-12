@@ -10631,6 +10631,12 @@ li[data-dnd-dragging] > .drag-handle {
   opacity: 0.55;
 }
 
+/* The default colour of the panel cards and the bars, with no weight: a .k-* class has to win
+   over them wherever they sit in the file. */
+:where(.future-next > li, .future-bar) {
+  --kc: var(--ink-muted);
+}
+
 .k-event {
   --kc: var(--sky);
 }
@@ -10691,7 +10697,7 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 /* The kind word is the kind colour pulled toward --ink, so it reads on paper and fog in both themes
-   (the raw sky and pink are under 4.5:1; direction.md 43.1). */
+   (axe: sky and pink alone are under 4.5:1). */
 .future-k {
   color: color-mix(in srgb, var(--kc) 35%, var(--ink));
   font-size: var(--size-2xs);
@@ -10846,6 +10852,307 @@ li[data-dnd-dragging] > .drag-handle {
   .future-banner {
     width: 5.5rem;
   }
+}
+
+/* The page asks its own content width (43.2), as the read screen does (33.2), so the sidebar's
+   state counts. */
+.site-frame > .page:has(> .future) {
+  container: page / inline-size;
+}
+
+/* Narrow: the band above the list, the panel gone. */
+.future-panel {
+  display: none;
+}
+
+/* Wide (page content from 59rem): the list (at most 48rem) and the 19rem panel, --space-6 apart;
+   the panel sticks to the top. The band goes. */
+@container page (inline-size >= 59rem) {
+  .future {
+    max-width: none;
+  }
+
+  .future > p {
+    max-width: 48rem;
+  }
+
+  .future-body {
+    display: grid;
+    grid-template-columns: minmax(0, 48rem) 19rem;
+    column-gap: var(--space-6);
+    align-items: start;
+  }
+
+  /* .future-body > : the band's own display (below) comes later and has the same weight. */
+  .future-body > .future-band {
+    display: none;
+  }
+
+  .future-panel {
+    position: sticky;
+    top: var(--space-4);
+    /* Taller than the window: it scrolls inside itself, a keyboard stop (33.2, 43.2). */
+    max-height: calc(100dvh - 2 * var(--space-4));
+    overflow-y: auto;
+    display: grid;
+    gap: var(--space-3);
+    margin-top: var(--space-4);
+  }
+}
+
+.page .future-panel-title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--size-sm);
+}
+
+/* "지금과 다음": small cards with the kind strip. */
+.future-next {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.future-next > li {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 var(--space-2);
+  padding: 8px 10px 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+}
+
+.future-next > li::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  left: -1px;
+  width: 4px;
+  border-radius: 6px 0 0 6px;
+  background: var(--kc);
+}
+
+.future-next .future-k {
+  grid-column: 1 / -1;
+}
+
+.future-next b {
+  overflow: hidden;
+  font-size: var(--size-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.future-when {
+  align-self: center;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.future-when.is-now {
+  color: var(--focus);
+}
+
+.future-next .future-link {
+  grid-column: 1 / -1;
+}
+
+/* The 12 weeks. Bars take the kind colour; a forecast is the colour at 45% with a dashed edge. */
+.future-weeks {
+  position: relative;
+  font-size: var(--size-2xs);
+  font-weight: 700;
+}
+
+.future-week-heads,
+.future-lane-heads {
+  color: var(--ink-muted);
+}
+
+.future-track {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+}
+
+.future-bar {
+  position: absolute;
+  box-sizing: border-box;
+  border-radius: 3px;
+  background: var(--kc);
+}
+
+.future-bar.is-forecast {
+  background: color-mix(in srgb, var(--kc) 45%, transparent);
+  outline: 1px dashed var(--kc);
+  outline-offset: -1px;
+}
+
+.future-today {
+  position: absolute;
+  background: var(--focus);
+}
+
+/* Upright in the panel: the weeks as 12 rows (dotted rules), the month at the left of its first
+   week, four lanes as columns. */
+.future-weeks.is-vertical {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
+  grid-template-rows: auto 26rem;
+  row-gap: 4px;
+}
+
+.is-vertical .future-week-heads {
+  grid-column: 1;
+  grid-row: 2;
+  display: grid;
+  grid-template-rows: repeat(12, 1fr);
+}
+
+.is-vertical .future-lane-heads {
+  grid-column: 2;
+  grid-row: 1;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  text-align: center;
+}
+
+.is-vertical .future-track {
+  grid-column: 2;
+  grid-row: 2;
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0 calc(100% / 12 - 1px),
+      var(--line) calc(100% / 12 - 1px) calc(100% / 12)
+    ),
+    var(--paper);
+}
+
+.is-vertical .future-bar {
+  width: calc(25% / var(--cols) - 4px);
+  margin-left: 2px;
+}
+
+.is-vertical .future-today {
+  right: -4px;
+  left: -4px;
+  height: 2px;
+}
+
+/* Sideways in the band: lane names in a 3.5rem column that stays put on the --fog ground, the
+   weeks as 12 columns, each lane a 1.6rem row; it scrolls inside the band under 40rem. */
+.future-band {
+  display: grid;
+  gap: 6px;
+  margin: var(--space-4) 0 0;
+}
+
+.future-band-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+  font-weight: 700;
+}
+
+.future-band-head > span {
+  white-space: nowrap;
+}
+
+.future-band-head b {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.future-htl {
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.future-htl .future-weeks {
+  min-width: 40rem;
+}
+
+.future-htl .future-week-heads {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  margin-left: 3.5rem;
+}
+
+.future-lanes {
+  position: relative;
+}
+
+/* A lane is as tall as its sub-rows (--rows), each 1.6rem (43.3). */
+.future-lane {
+  display: grid;
+  grid-template-columns: 3.5rem minmax(0, 1fr);
+  height: calc(var(--rows) * 1.6rem);
+}
+
+.future-lane-name {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  align-self: stretch;
+  background: var(--fog);
+  color: var(--ink-muted);
+  line-height: 1.6rem;
+}
+
+.future-lane .future-track {
+  border-radius: 0;
+  border-top-width: 0;
+  background:
+    repeating-linear-gradient(
+      to right,
+      transparent 0 calc(100% / 12 - 1px),
+      var(--line) calc(100% / 12 - 1px) calc(100% / 12)
+    ),
+    var(--paper);
+}
+
+.future-lane:first-child .future-track {
+  border-top-width: 1px;
+}
+
+.future-lane .future-bar {
+  top: calc(var(--row) * 1.6rem + 3px);
+  bottom: auto;
+  height: calc(1.6rem - 6px);
+  overflow: hidden;
+  /* The inset is text-indent, not padding: padding and the 3px edge make a floor under the width
+     of a one-day bar (7px at 390), and a bar wider than it is drawn would cover its neighbour in
+     the same sub-row (touching ends, 43.3). */
+  text-indent: 4px;
+  /* The word sits on a tint of the kind colour, so --ink reads on it in both themes (axe). */
+  border-left: 3px solid var(--kc);
+  background: color-mix(in srgb, var(--kc) 22%, var(--paper));
+  color: var(--ink);
+  font-size: var(--size-2xs);
+  line-height: calc(1.6rem - 6px);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.future-lane .future-bar.is-forecast {
+  background: color-mix(in srgb, var(--kc) 8%, var(--paper));
+}
+
+.future-lanes > .future-today {
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
 }
 
 /*
