@@ -6,6 +6,7 @@ import org.junit.jupiter.api.assertThrows
 import java.awt.Color
 import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
+import java.io.IOException
 import javax.imageio.stream.MemoryCacheImageInputStream
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -190,6 +191,11 @@ class CardPictureCodecTest {
         assertEquals(PictureFormat.JPEG, CardPictureCodec.sniff(picture.large.bytes))
         assertEquals(PictureFormat.JPEG, CardPictureCodec.sniff(picture.thumb.bytes))
         assertEquals(StoredFormat.WEBP, PictureEncoders.choose { }.format)
+    }
+
+    @Test
+    fun `a probe that fails with a checked exception falls back to JPEG too`() {
+        assertEquals(StoredFormat.JPEG, PictureEncoders.choose { throw IOException("the encoder failed") }.format)
     }
 
     private fun rejection(bytes: ByteArray): PictureRejection =
