@@ -48,6 +48,13 @@ import {
 import { describeEdit, EditHistory, type EditPlace } from '../../tactic/editor/history';
 import { fitPartyKeys, removePartyKey } from '../../tactic/editor/partyKeys';
 import {
+  dropGonePictures,
+  PICTURE_NOTES,
+  type PictureNote,
+  pictureIds,
+  picturesTakenOff,
+} from '../../tactic/editor/pictures';
+import {
   bossPictures,
   PREVIEW_WINDOW,
   type PreviewData,
@@ -83,6 +90,7 @@ import { specFocus } from './GrowthTable';
 import { LeaveGuard } from './LeaveGuard';
 import { Palette } from './Palette';
 import { PartySetup } from './PartySetup';
+import { type KnownPicture, noteKey, type PicturesApi, PicturesContext } from './PicturesContext';
 import { revealStep } from './revealStep';
 import { SaveState } from './SaveState';
 import { cardWords, StepsEditor, stepFocus, timingFocus } from './StepsEditor';
@@ -177,6 +185,37 @@ function firstShownError(selector: string): HTMLElement | undefined {
   return all.find((each) => !each.closest('.growth-table'));
 }
 
+const NO_NOTES: ReadonlyMap<string, PictureNote> = new Map();
+
+/** The pictures of an edit answer, by ID: those the server still has (plan 3.1). */
+const knownPictures = (response: TacticEditResponse): ReadonlyMap<string, KnownPicture> =>
+  new Map(Object.entries(response.pictures));
+
+/**
+ * [state] without the pictures the server no longer has (plan 2026-12-08-card-pictures, 3.1): the
+ * saved content, the edited one and the offered draft, each the same object as before where they
+ * were one. [notes] names the edited cards that lost one.
+ */
+function withoutGonePictures(
+  state: ReturnType<typeof openingState>,
+  pictures: ReadonlyMap<string, KnownPicture>,
+): ReturnType<typeof openingState> & { notes: ReadonlyMap<string, PictureNote> } {
+  const live = (id: string) => pictures.has(id);
+  const saved = dropGonePictures(state.saved, live).content;
+  const edited = dropGonePictures(state.edited, live);
+  const editedContent = state.edited === state.saved ? saved : edited.content;
+  const draftOf = (draft: TacticContent) =>
+    draft === state.edited ? editedContent : dropGonePictures(draft, live).content;
+  const notice: DraftNotice =
+    state.notice?.kind === 'offer' || state.notice?.kind === 'continuing'
+      ? { ...state.notice, draft: draftOf(state.notice.draft) }
+      : state.notice;
+  const notes = new Map(
+    edited.dropped.map((each) => [noteKey(each.party, each.stepId), 'removed' as const]),
+  );
+  return { saved, edited: editedContent, notice, notes: notes.size > 0 ? notes : NO_NOTES };
+}
+
 /**
  * The tactic editor (plan step 8, section 4; direction.md 5.8): the bar with the title and the save,
  * the boss line, the cover, and the palette beside the party's setup and cards (the delete is at the
@@ -202,7 +241,24 @@ export function Editor({
   const subscribe = useCallback((listener: () => void) => queue.subscribe(listener), [queue]);
   const busy = useSyncExternalStore(subscribe, () => queue.busy);
 
-  const [opening] = useState(() => openingState(data.tactic));
+  const [opening] = useState(() =>
+    withoutGonePictures(openingState(data.tactic), knownPictures(data.tactic)),
+  );
+  /** The card pictures the server has, and those uploaded here (plan 3.1, 5.1). */
+  const [known, setKnown] = useState(() => knownPictures(data.tactic));
+  // The local files' object URLs are freed with the editor, and when a reload replaces the pictures.
+  const knownNow = useRef(known);
+  knownNow.current = known;
+  useEffect(
+    () => () => {
+      for (const each of knownNow.current.values()) if (each.local) URL.revokeObjectURL(each.local);
+    },
+    [],
+  );
+  /** The pictures a save deleted: an undo that brings one back cannot keep it (plan 3.4). */
+  const [deletedBySave] = useState(() => new Set<string>());
+  /** Why cards lost their pictures, until the next edit (direction.md 32.10). */
+  const [notes, setNotes] = useState(opening.notes);
   const [saved, setSaved] = useState(opening.saved);
   // The hand-over only on an editor that accepts edits: a locked one has none (spec 6.1).
   const [edited, setEdited] = useState(() =>
@@ -217,6 +273,8 @@ export function Editor({
   lockedRef.current = locked;
   /** A "버리기" is on its way: what a 409 check finds is the discard's to show. */
   const discarding = useRef(false);
+  /** A save landed with [stored]: the pictures it dropped are deleted. Set below. */
+  const savedOver = useRef<(stored: TacticContent) => void>(() => {});
   /** Shows a landed save; set below, once what it uses is there. */
   const applySaved = useRef<(outcome: SavedOutcome) => void>(() => {});
   const noticeRef = useRef<HTMLElement>(null);
@@ -261,6 +319,7 @@ export function Editor({
       onSynced: (content, at) => {
         // A discard shows what it found itself.
         if (discarding.current) return;
+        savedOver.current(content);
         setSaved(content);
         setSavedAt(at);
         setNotice(null);
@@ -452,7 +511,24 @@ export function Editor({
     setEdited(next);
   }, []);
 
+  savedOver.current = (stored) => {
+    const now = pictureIds(stored);
+    const gone = [...pictureIds(saved)].filter((id) => !now.has(id));
+    if (gone.length === 0) return;
+    for (const id of gone) deletedBySave.add(id);
+    setKnown((map) => {
+      const next = new Map(map);
+      for (const id of gone) {
+        const local = next.get(id)?.local;
+        if (local) URL.revokeObjectURL(local);
+        next.delete(id);
+      }
+      return next;
+    });
+  };
+
   applySaved.current = ({ content: stored, sent, updatedAt }) => {
+    savedOver.current(stored);
     setSaved(stored);
     // An emptied title came back as "{boss name} 택틱" (spec 8): the field shows it, unless the
     // person has typed in it while the save was on its way.
@@ -504,6 +580,7 @@ export function Editor({
       latestEdited.current = after;
       setEdited(after);
       setStatus(null);
+      setNotes(NO_NOTES);
       setResult((now) =>
         now?.kind === 'saved' || now?.kind === 'discarded' || now?.kind === 'reread' ? null : now,
       );
@@ -623,6 +700,20 @@ export function Editor({
     },
   };
 
+  // Its own context, which changes only with the pictures and the notices (PicturesContext.tsx).
+  const redoPicture = useRef(() => {});
+  redoPicture.current = () => travel('redo');
+  const pictures = useMemo<PicturesApi>(
+    () => ({
+      publicId,
+      picture: (id) => known.get(id),
+      note: (at, stepId) => notes.get(noteKey(at, stepId)),
+      add: (id, picture) => setKnown((now) => new Map(now).set(id, picture)),
+      redo: () => redoPicture.current(),
+    }),
+    [publicId, known, notes],
+  );
+
   const parties = edited.document.parties;
   const shownParty = Math.min(party, Math.max(parties.length - 1, 0));
   const chosenStep = chosen.get(shownParty) ?? null;
@@ -638,7 +729,25 @@ export function Editor({
     if (lockedRef.current) return;
     const entry = way === 'undo' ? history.undo() : history.redo();
     if (!entry) return;
-    const content = way === 'undo' ? entry.before : entry.after;
+    // A picture the server no longer has is dropped from the restored cards, and each card that
+    // lost one says why (plan 3.1, direction.md 32.10).
+    const { content, dropped } = dropGonePictures(
+      way === 'undo' ? entry.before : entry.after,
+      (id) => known.has(id),
+    );
+    const lost = new Map<string, PictureNote>(
+      dropped.map((each) => [
+        noteKey(each.party, each.stepId),
+        deletedBySave.has(each.id) ? 'saved' : 'removed',
+      ]),
+    );
+    if (way === 'undo') {
+      for (const each of picturesTakenOff(entry.after, content)) {
+        const key = noteKey(each.party, each.stepId);
+        if (!lost.has(key)) lost.set(key, 'undo');
+      }
+    }
+    setNotes(lost.size > 0 ? lost : NO_NOTES);
     latestEdited.current = content;
     setEdited(content);
     setResult((now) =>
@@ -658,7 +767,8 @@ export function Editor({
     }
     const text = `${way === 'undo' ? '실행 취소' : '다시 실행'}: ${entry.label}`;
     setStatus({ text, tone: 'done' });
-    announce(text);
+    const said = new Set([...lost.values()].map((note) => PICTURE_NOTES[note]));
+    announce([text, ...said].join('. '));
   }
 
   /**
@@ -824,7 +934,11 @@ export function Editor({
 
   /** The tactic as read again, opened as the editor opens one. Gives what it opened. */
   function applyFresh(fresh: TacticEditResponse) {
-    const next = openingState(fresh);
+    const pictures = knownPictures(fresh);
+    for (const each of known.values()) if (each.local) URL.revokeObjectURL(each.local);
+    const next = withoutGonePictures(openingState(fresh), pictures);
+    setKnown(pictures);
+    setNotes(next.notes);
     autosave.reloaded(fresh, next.edited, locks(next.notice));
     if (next.notice?.kind === 'continuing') autosave.continueWith(next.edited);
     setVisibility(fresh.visibility);
@@ -1231,13 +1345,15 @@ export function Editor({
                     }}
                   />
                   <div className="lock-part" inert={locked || undefined}>
-                    <StepsEditor
-                      party={index}
-                      chosen={chosen.get(index) ?? null}
-                      onChoose={(stepId) => choose(index, stepId)}
-                      chosenBlock={index === shownParty ? chosenBlock : null}
-                      onChooseBlock={setChosenBlock}
-                    />
+                    <PicturesContext value={pictures}>
+                      <StepsEditor
+                        party={index}
+                        chosen={chosen.get(index) ?? null}
+                        onChoose={(stepId) => choose(index, stepId)}
+                        chosenBlock={index === shownParty ? chosenBlock : null}
+                        onChooseBlock={setChosenBlock}
+                      />
+                    </PicturesContext>
                   </div>
                 </div>
               ))}

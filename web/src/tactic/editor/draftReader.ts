@@ -120,7 +120,13 @@ const timing = kinds('type', {
 });
 
 const step = kinds('kind', {
-  card: { id: text, timing, blocks: list(block), memo: optional(text) },
+  card: {
+    id: text,
+    timing,
+    blocks: list(block),
+    memo: optional(text),
+    picture: optional(object({ id: text })),
+  },
   divider: { id: text, label: text },
 });
 

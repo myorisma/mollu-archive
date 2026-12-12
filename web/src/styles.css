@@ -7935,6 +7935,18 @@ li[data-dnd-dragging] > .drag-handle {
     resize: none;
   }
 
+  .picture-field {
+    grid-template-columns: 2.5rem minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--space-2);
+  }
+
+  /* A failed replace's reason sits under the slot, like the notes, not in the label column. */
+  .picture-field > .picture-note,
+  .picture-field > .picture-reason {
+    grid-column: 2;
+  }
+
   /* While typing it is as tall as its text, up to 4 lines, then scrolls (32.8). The script sizes it
      where field-sizing is missing and shows the first line again on blur. */
   .memo-edit textarea:focus {
@@ -7947,15 +7959,15 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 /*
- * The card side layout (37.2, 37.4): from a 70rem list, a card with a memo is two columns, the
- * memo in a 20rem column on the right from the blocks' row down, the rest on the left in order,
- * one row each. The open card's editor part gives its pieces to the card's grid; its dotted line
+ * The card side layout (37.2, 37.4): from a 70rem list, a card with a memo or a picture is two
+ * columns: the memo and the picture (.card-side) in a 20rem column on the right from the blocks'
+ * row down, the rest on the left in order, one row each. The open card's editor part gives its pieces to the card's grid; its dotted line
  * goes on the 시점 row. Ten rows: the open card has at most ten left pieces (the band, the blocks,
  * the errors, 시점, the hint, two move notes, 내용 수정, the copy warning, the tools); the closing
  * 1fr row takes the memo's extra height so the left rows do not stretch.
  */
 @container steps (inline-size >= 70rem) {
-  .tactic-card:has(> .step-memo, > .card-editor > .memo-edit) {
+  .tactic-card:has(> .card-side > *, > .card-editor > .card-side) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 20rem;
     grid-template-rows: repeat(10, auto) 1fr;
@@ -7968,13 +7980,13 @@ li[data-dnd-dragging] > .drag-handle {
     grid-column: 1;
   }
 
-  .tactic-card > .card-editor:has(> .memo-edit) {
+  .tactic-card > .card-editor:has(> .card-side) {
     display: contents;
   }
 
   /* One rule, not in the list above: the build would join them in :is(), whose weight is the
      heaviest, and the memo would lose its column. */
-  .tactic-card > .card-editor:has(> .memo-edit) > * {
+  .tactic-card > .card-editor:has(> .card-side) > * {
     grid-column: 1;
     margin-top: var(--space-3);
   }
@@ -7985,8 +7997,10 @@ li[data-dnd-dragging] > .drag-handle {
     border-top: 2px dotted var(--line);
   }
 
-  .tactic-card > .step-memo,
-  .tactic-card > .card-editor > .memo-edit {
+  .tactic-card > .card-side:has(> *),
+  .tactic-card > .card-editor > .card-side {
+    display: grid;
+    gap: var(--space-3);
     grid-column: 2;
     grid-row: 2 / -1;
     align-self: stretch;
@@ -7995,6 +8009,249 @@ li[data-dnd-dragging] > .drag-handle {
     padding-left: var(--space-4);
     border-left: 2px dotted var(--line);
   }
+
+  /* The column's gap spaces its pieces: the memo text, the thumbnail and the notice. */
+  .tactic-card > .card-side > * {
+    margin: 0;
+  }
+}
+
+/* Stacked, the memo and the picture are the card's own pieces, as before the side column. */
+.card-side {
+  display: contents;
+}
+
+/*
+ * The card picture (direction.md 32.10; plan 2026-12-08-card-pictures, 5.1): on the chosen card a
+ * 7 × 3.75rem slot of one size in its four states, so the card never jumps. This rule alone sizes
+ * it (EditorPictures.test.tsx): a state changes the border's colour or style, never its width.
+ */
+.picture-slot {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 7rem;
+  height: 3.75rem;
+  overflow: hidden;
+  border: 2px dotted var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+}
+
+/* Registered: a thin solid line on the fog; dotted is only for empty and uploading (32.10). */
+.picture-slot.is-registered {
+  border: 1px solid var(--line);
+  background: var(--fog);
+}
+
+.picture-slot.is-failed {
+  border-color: var(--error);
+}
+
+.picture-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* "그림 등록", "다시 고르기" and the thumbnail fill the slot; the focus ring is drawn inside, as the
+   slot clips. */
+.picture-slot > :is(.picture-add, .picture-open) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.picture-slot > .picture-add:hover {
+  background: var(--fog);
+}
+
+.picture-slot > :is(.picture-add, .picture-open):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -4px;
+}
+
+.picture-hint {
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+  font-weight: 500;
+}
+
+.picture-slot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* Uploading: the chosen file faded, under an indeterminate bar (the upload gives no progress). */
+.picture-slot > .picture-preview {
+  position: absolute;
+  inset: 0;
+  opacity: 0.4;
+}
+
+.picture-progress {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  left: 8px;
+  width: auto;
+  height: 6px;
+  accent-color: var(--sky);
+}
+
+.picture-magnifier {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  display: grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.picture-pending {
+  padding: 0 4px;
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+  font-weight: 500;
+  text-align: center;
+}
+
+.picture-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* 지우기 is quiet text, red under the pointer and the keyboard (32.10). */
+.picture-remove {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0 0.5rem;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: var(--size-xs);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.picture-remove:is(:hover, :focus-visible) {
+  color: var(--error);
+}
+
+/* The failed upload's reason, beside the slot: the slot is too small to hold it. */
+.picture-reason {
+  flex: 1 1 10rem;
+  min-width: 0;
+  margin: 0;
+  color: var(--error);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+/* Why the card lost its picture (32.10). Above the closed card's press cover, for 다시 실행. */
+.picture-note {
+  position: relative;
+  z-index: 2;
+  margin: var(--space-2) 0 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  line-height: 1.6;
+}
+
+.picture-field > .picture-note {
+  margin: 0;
+}
+
+.picture-note-redo {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline 1px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* A closed card's thumbnail: the slot's size, not a control (its band opens the card). */
+.picture-thumb {
+  display: block;
+  box-sizing: border-box;
+  width: 7rem;
+  height: 3.75rem;
+  margin-top: var(--space-2);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  background: var(--fog);
+}
+
+.picture-thumb > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.picture-thumb > .picture-pending {
+  display: grid;
+  place-items: center;
+  height: 100%;
+}
+
+/* The large picture: as wide as the window allows, fitted, no zoom (plan 5.2). */
+.dialog.picture-dialog {
+  width: min(72rem, calc(100% - 2rem));
+  padding: 0;
+}
+
+.picture-dialog .picture-large {
+  display: grid;
+  place-items: center;
+  padding: var(--space-4) var(--space-5) 0;
+}
+
+.picture-large img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: calc(100vh - 14rem);
+  object-fit: contain;
+}
+
+.picture-dialog .dialog-actions {
+  padding: 0 var(--space-5) var(--space-5);
 }
 
 .start-why {

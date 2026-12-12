@@ -32,7 +32,8 @@ export function cardItem(id: string, base: string, drag?: CardDrag) {
  *
  * The editor draws its cards that are not chosen with it too (direction.md 5.8 "카드"): then
  * [focusKey] names the band for the editor's focus moves, [children] (the card's errors) come at
- * its end, and [drag] and [slot] are the editor's drag and drop.
+ * its end, [drag] and [slot] are the editor's drag and drop, and [side] (the card's picture) goes
+ * with the memo in one `.card-side`, the right column of the side layout (direction.md 37.2).
  */
 export function TacticCard({
   step,
@@ -42,6 +43,7 @@ export function TacticCard({
   focusKey,
   drag,
   slot,
+  side,
   children,
 }: {
   step: CardStep;
@@ -51,14 +53,23 @@ export function TacticCard({
   focusKey?: string;
   drag?: CardDrag;
   slot?: { before: number; size: { width: number; height: number } } | null;
+  side?: ReactNode;
   children?: ReactNode;
 }) {
+  const memo = step.memo ? <p className="step-memo">{step.memo}</p> : null;
   return (
     <li {...cardItem(step.id, pressed ? 'tactic-card is-pressed' : 'tactic-card', drag)}>
       {drag?.handle}
       <TimingButton step={step} pressed={pressed} onPress={onPress} focusKey={focusKey} />
       <BlockList blocks={step.blocks} names={names} slot={slot} />
-      {step.memo && <p className="step-memo">{step.memo}</p>}
+      {side === undefined ? (
+        memo
+      ) : (
+        <div className="card-side">
+          {memo}
+          {side}
+        </div>
+      )}
       {children}
     </li>
   );
