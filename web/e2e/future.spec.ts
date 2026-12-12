@@ -196,12 +196,16 @@ test('at 390 the date is one line with the state tag at its right, and the conte
   const art = await row.locator('.future-art').boundingBox();
   expect(Math.round(art?.width ?? 0)).toBe(Math.round(head.width));
 
-  // The Japan-only students' row draws no date line, and its state tag sits by the tag line.
-  const students = page.locator('.future-row.no-date');
-  await expect(students.locator('.future-date')).toBeHidden();
-  const tag = await students.locator('.future-line > .tag').boundingBox();
-  const studentsState = await students.locator('.future-state').boundingBox();
-  expect(Math.abs((tag?.y ?? 0) - (studentsState?.y ?? 100))).toBeLessThan(6);
+  // The fallback line of the Japan-only students has a date cell ("M월 D일까지") like the rest, and
+  // its state tag sits at that line's right.
+  const fallback = page
+    .locator('.future-row')
+    .filter({ hasText: '일본에만 나와' })
+    .filter({ has: page.locator('.portrait') });
+  await expect(fallback.locator('.future-date')).toContainText('까지');
+  const fallbackDate = await fallback.locator('.future-date').boundingBox();
+  const fallbackState = await fallback.locator('.future-state').boundingBox();
+  expect(Math.abs((fallbackDate?.y ?? 0) - (fallbackState?.y ?? 100))).toBeLessThan(4);
 
   // The portraits are 4.25rem here too.
   const portrait = await page.locator('.portrait').first().boundingBox();
