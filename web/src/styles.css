@@ -10925,7 +10925,7 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 .is-vertical .future-bar {
-  width: calc(25% - 4px);
+  width: calc(25% / var(--cols) - 4px);
   margin-left: 2px;
 }
 
@@ -10981,10 +10981,11 @@ li[data-dnd-dragging] > .drag-handle {
   position: relative;
 }
 
+/* A lane is as tall as its sub-rows (--rows), each 1.6rem (43.3). */
 .future-lane {
   display: grid;
   grid-template-columns: 3.5rem minmax(0, 1fr);
-  height: 1.6rem;
+  height: calc(var(--rows) * 1.6rem);
 }
 
 .future-lane-name {
@@ -10992,10 +10993,9 @@ li[data-dnd-dragging] > .drag-handle {
   left: 0;
   z-index: 1;
   align-self: stretch;
-  display: flex;
-  align-items: center;
   background: var(--fog);
   color: var(--ink-muted);
+  line-height: 1.6rem;
 }
 
 .future-lane .future-track {
@@ -11015,8 +11015,9 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 .future-lane .future-bar {
-  top: 3px;
-  bottom: 3px;
+  top: calc(var(--row) * 1.6rem + 3px);
+  bottom: auto;
+  height: calc(1.6rem - 6px);
   overflow: hidden;
   padding: 0 4px;
   /* The word sits on a tint of the kind colour, so --ink reads on it in both themes (axe). */

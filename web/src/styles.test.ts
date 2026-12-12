@@ -225,6 +225,16 @@ const CASES = (['light', 'dark'] as const).flatMap((theme) =>
 );
 
 describe('the 미래시 kind colour', () => {
+  it('builds a lane from its sub-rows: the lane, the bar and the panel bar', () => {
+    expect(onlyRule('.future-lane').get('height')).toBe('calc(var(--rows) * 1.6rem)');
+    const bar = onlyRule('.future-lane .future-bar');
+    expect(bar.get('top')).toBe('calc(var(--row) * 1.6rem + 3px)');
+    expect(bar.get('height')).toBe('calc(1.6rem - 6px)');
+    expect(bar.get('bottom')).toBe('auto');
+    expect(onlyRule('.is-vertical .future-bar').get('width')).toBe('calc(25% / var(--cols) - 4px)');
+    expect(onlyRule('.future-lane-name').get('line-height')).toBe('1.6rem');
+  });
+
   it('is set by the .k-* class alone: no rule of equal weight sets --kc after it', () => {
     // A .future-bar or panel card that set --kc itself, after .k-event, would paint every bar grey.
     const setters = RULES.filter((rule) => rule.declarations.has('--kc')).map(

@@ -8,6 +8,7 @@ import {
   groupForecast,
   kindOnly,
   pickupHeadLine,
+  placeInRows,
   seoulYear,
   statusLine,
   studentName,
@@ -263,5 +264,94 @@ describe('timeline (43.2, 43.3)', () => {
     expect(open.from).toBe(0);
     expect(open.to).toBeCloseTo(8 / 84);
     expect(lanes.flatMap((lane) => lane.bars).some((bar) => bar.item.startsBy)).toBe(false);
+  });
+});
+
+describe('placeInRows (43.3 sub-rows)', () => {
+  const bar = (name: string, from: number, to: number) => ({
+    item: { kind: name } as never,
+    from,
+    to,
+  });
+  const rowsOf = (bars: ReturnType<typeof bar>[]) =>
+    placeInRows(bars).bars.map((placed) => placed.row);
+
+  it('puts overlapping bars in two rows', () => {
+    expect(placeInRows([bar('a', 0.1, 0.4), bar('b', 0.3, 0.6)])).toMatchObject({ rows: 2 });
+    expect(rowsOf([bar('a', 0.1, 0.4), bar('b', 0.3, 0.6)])).toEqual([0, 1]);
+  });
+
+  it('shares a row when one starts the day another ends', () => {
+    const result = placeInRows([bar('a', 0.1, 0.3), bar('b', 0.3, 0.5)]);
+    expect(result.rows).toBe(1);
+    expect(result.bars.map((placed) => placed.row)).toEqual([0, 0]);
+  });
+
+  it('takes the first free row, in the order given (start, then end)', () => {
+    // a, b overlap; c starts after a ended: row 0 again; d overlaps b and c: a third row.
+    expect(
+      rowsOf([bar('a', 0, 0.2), bar('b', 0.1, 0.5), bar('c', 0.25, 0.4), bar('d', 0.3, 0.6)]),
+    ).toEqual([0, 1, 0, 2]);
+  });
+
+  it('keeps the list order for bars with the same start and end', () => {
+    const { lanes } = timeline(
+      [
+        item({
+          kind: 'total_assault',
+          startsAt: '2026-12-10T02:00:00Z',
+          endsAt: '2026-12-17T02:00:00Z',
+          assault: { bossKey: 'x', bossName: '먼저', terrain: 'street', armorTypes: [] },
+        }),
+        item({
+          kind: 'total_assault',
+          startsAt: '2026-12-10T02:00:00Z',
+          endsAt: '2026-12-17T02:00:00Z',
+          assault: { bossKey: 'y', bossName: '나중', terrain: 'street', armorTypes: [] },
+        }),
+      ],
+      NOW,
+    );
+    const total = lanes.find((lane) => lane.tone === 'total');
+    expect(total?.bars.map((each) => [each.item.assault?.bossName, each.row])).toEqual([
+      ['먼저', 0],
+      ['나중', 1],
+    ]);
+  });
+
+  it('shares a row for two same-kind items where one starts the Seoul day the other ends', () => {
+    const { lanes } = timeline(
+      [
+        item({
+          kind: 'total_assault',
+          startsAt: '2026-12-10T02:00:00Z',
+          endsAt: '2026-12-17T02:00:00Z',
+        }),
+        // 2026-12-17 23:30 in Seoul is still the 17th, though 14:30Z of the same date.
+        item({
+          kind: 'total_assault',
+          startsAt: '2026-12-17T14:30:00Z',
+          endsAt: '2026-12-24T02:00:00Z',
+        }),
+      ],
+      NOW,
+    );
+    const total = lanes.find((lane) => lane.tone === 'total');
+    expect(total?.rows).toBe(1);
+  });
+
+  it('has one row with no bars, and timeline sorts by start then end', () => {
+    expect(placeInRows([]).rows).toBe(1);
+    const { lanes } = timeline(sampleForecast().items, NOW);
+    for (const lane of lanes)
+      for (const [index, each] of lane.bars.slice(1).entries()) {
+        const before = lane.bars[index];
+        expect(each.from > before.from || (each.from === before.from && each.to >= before.to)).toBe(
+          true,
+        );
+        expect(each.row).toBeLessThan(lane.rows);
+      }
+    // The two overlapping events of the sample sit in two rows.
+    expect(lanes[0].rows).toBeGreaterThan(1);
   });
 });

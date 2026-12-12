@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { Link } from 'react-router';
 import type { ForecastItem } from '../api';
 import {
@@ -112,13 +113,19 @@ function Weeks({ items, now, vertical = false }: Omit<Props, 'counts'> & { verti
     vertical
       ? { top: `${from * 100}%`, height: `${(to - from) * 100}%` }
       : { left: `${from * 100}%`, width: `${(to - from) * 100}%` };
-  // Upright, a lane is a quarter of the width; [lane] says which.
-  const bar = (each: Bar, index: number, lane = 0) => (
+  // Upright, a lane is a quarter of the width, shared by its sub-rows (--cols); [lane] says which.
+  const bar = (each: Bar, index: number, lane = 0, cols = 1) => (
     <span
       key={`${lane}-${index}`}
       className={`future-bar k-${kindTone(each.item.kind)}${each.item.state === 'forecast' ? ' is-forecast' : ''}`}
       style={
-        vertical ? { ...at(each.from, each.to), left: `${lane * 25}%` } : at(each.from, each.to)
+        {
+          ...at(each.from, each.to),
+          '--row': each.row,
+          ...(vertical
+            ? { '--cols': cols, left: `calc(${lane * 25}% + ${each.row} * 25% / ${cols})` }
+            : {}),
+        } as unknown as CSSProperties
       }
     >
       {vertical ? null : (
@@ -146,7 +153,7 @@ function Weeks({ items, now, vertical = false }: Omit<Props, 'counts'> & { verti
           </div>
           <div className="future-track">
             {lanes.flatMap((lane, which) =>
-              lane.bars.map((each, index) => bar(each, index, which)),
+              lane.bars.map((each, index) => bar(each, index, which, lane.rows)),
             )}
             <span className="future-today" style={{ top: `${today * 100}%` }} />
           </div>
@@ -154,7 +161,11 @@ function Weeks({ items, now, vertical = false }: Omit<Props, 'counts'> & { verti
       ) : (
         <div className="future-lanes">
           {lanes.map((lane) => (
-            <div key={lane.tone} className="future-lane">
+            <div
+              key={lane.tone}
+              className="future-lane"
+              style={{ '--rows': lane.rows } as unknown as CSSProperties}
+            >
               <span className="future-lane-name">{lane.label}</span>
               <div className="future-track">{lane.bars.map((each, index) => bar(each, index))}</div>
             </div>

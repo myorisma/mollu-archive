@@ -280,8 +280,8 @@ export const LANES = [
 
 export const WEEKS = 12;
 
-/** A bar: where it starts and ends in the 12 weeks, from 0 to 1. */
-export type Bar = { item: ForecastItem; from: number; to: number };
+/** A bar: where it starts and ends in the 12 weeks, from 0 to 1, and its sub-row in the lane. */
+export type Bar = { item: ForecastItem; from: number; to: number; row: number };
 
 /**
  * The 12 weeks from this week's Monday in Korea (AI pick), the month written at the first week of
@@ -300,24 +300,41 @@ export function timeline(items: ForecastItem[], now: Date) {
     const startsMonth = index === 0 || day.getUTCDate() <= 7;
     return { month: startsMonth ? `${month}월` : null };
   });
-  const lanes = LANES.map((lane) => ({
-    ...lane,
-    bars: items
+  const lanes = LANES.map((lane) => {
+    const bars = items
       .filter((item) => item.startsAt && kindTone(item.kind) === lane.tone)
       .concat(
         lane.tone === 'other'
           ? items.filter((item) => item.startsAt && item.kind === 'pickup')
           : [],
       )
-      .map((item): Bar => {
+      .map((item) => {
         const start = seoulDay(item.startsAt as string);
         const end = item.endsAt ? seoulDay(item.endsAt) : start + 14;
         return { item, from: place(start), to: place(end) };
       })
       .filter((bar) => bar.to > bar.from)
-      .sort((a, b) => a.from - b.from),
-  }));
+      .sort((a, b) => a.from - b.from || a.to - b.to);
+    return { ...lane, ...placeInRows(bars) };
+  });
   return { weeks, today: place(today), lanes };
+}
+
+/**
+ * Bars of one lane in sub-rows (direction.md 43.3): each goes in the first row whose last bar
+ * ended by its start (one that starts the day another ends shares the row), else it opens a new
+ * row. [bars] come sorted by start, then end (a stable sort: equal ones keep the list's order);
+ * from and to are Seoul days as drawn (seoulDay in timeline()), so rows follow the picture.
+ */
+export function placeInRows(bars: Omit<Bar, 'row'>[]): { bars: Bar[]; rows: number } {
+  const ends: number[] = [];
+  const placed = bars.map((bar) => {
+    let row = ends.findIndex((end) => end <= bar.from);
+    if (row < 0) row = ends.length;
+    ends[row] = bar.to;
+    return { ...bar, row };
+  });
+  return { bars: placed, rows: Math.max(ends.length, 1) };
 }
 
 /** What the next round of a kind is: the first upcoming row of it with a start. */
