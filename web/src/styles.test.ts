@@ -422,6 +422,13 @@ describe('the type', () => {
       // The student portrait's name block and its 복각 strip (direction.md 5.15).
       '.portrait-name: var(--size-2xs)',
       '.portrait-badge: var(--size-2xs)',
+      // The 미래시 row's small lines: the date cell's, the kind, the state, the notes and the links (direction.md 43.1).
+      '.future-date small: var(--size-2xs)',
+      '.future-k: var(--size-2xs)',
+      '.future-confirmed: var(--size-2xs)',
+      '.future-meta: var(--size-2xs)',
+      '.future-link: var(--size-2xs)',
+      '.future-hint: var(--size-2xs)',
       // The read screen head's 수정일 and the docked player's bar on a phone (direction.md 5.10c).
       '.read-changed: var(--size-2xs)',
       '@media (width < 40rem) .read-player.is-dock .video-bar: var(--size-2xs)',
