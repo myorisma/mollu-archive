@@ -716,3 +716,37 @@ describe('a picture the server no longer has, after an undo', () => {
     );
   });
 });
+
+describe('a party brought back by an undo that drops a gone picture', () => {
+  it('keeps its own fold: the content is a new object, but the keys still come back', async () => {
+    // 가 holds the picture, 나 is the second party; both start open.
+    const two = tacticWith({ s1: 'p_live' }, ['p_live']);
+    const [first] = two.tactic.document.parties;
+    two.tactic.document.parties = ['가', '나'].map((name, at) => ({
+      ...structuredClone(first),
+      name,
+      steps: at === 0 ? first.steps : first.steps.map(({ picture: _gone, ...rest }) => rest),
+    })) as typeof two.tactic.document.parties;
+    editServer({ [PUT]: () => answerSaved(['p_live']) }, two);
+    await openEditor();
+    const fold = () =>
+      document.querySelector<HTMLDetailsElement>('.party-panel:not([hidden]) details.growth');
+    const settleToggle = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    const tabs = () => screen.getAllByRole('tab').map((each) => each.textContent);
+
+    fireEvent.click(fold()?.querySelector('summary') as HTMLElement);
+    await settleToggle();
+    fireEvent.click(screen.getByRole('button', { name: '1파티 삭제' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '파티 삭제' }));
+    // Saved without 가, the server drops p_live: the undo's content loses it, a new object.
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await act(() => settle());
+    fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true });
+    await act(() => settle());
+
+    expect(tabs()).toEqual(['가', '나']);
+    expect(fold()?.open).toBe(false);
+    fireEvent.click(screen.getByRole('tab', { name: '나' }));
+    expect(fold()?.open).toBe(true);
+  });
+});
