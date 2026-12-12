@@ -6825,12 +6825,6 @@ details[open] > .fold-summary::after {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .block.has-tools:is(:hover, :focus-within, .is-chosen) {
-    transform: none;
-  }
-}
-
 .block-tool {
   position: absolute;
   z-index: 4;

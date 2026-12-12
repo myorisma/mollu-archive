@@ -1461,7 +1461,7 @@ describe('block lift under reduced motion', () => {
     const flat = RULES.filter(
       (rule) =>
         rule.within.some((w) => w === '@media (prefers-reduced-motion: reduce)') &&
-        /.block.has-tools/.test(rule.selector) &&
+        /\.block\.has-tools/.test(rule.selector) &&
         rule.declarations.get('transform') === 'none',
     );
     expect(flat.map((rule) => rule.selector)).toEqual([]);
