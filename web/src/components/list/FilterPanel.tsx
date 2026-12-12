@@ -105,15 +105,11 @@ export function FilterPanel({
   /** They failed to load: the pickers stay off, and nothing says they are still coming. */
   failed?: boolean;
 }) {
-  const headId = useId();
   const detailId = useId();
+  const toggleRef = useRef<HTMLButtonElement>(null);
   const count = detailCount(filter);
   return (
-    <section className="filter" aria-labelledby={headId}>
-      <div className="filter-head">
-        <h2 id={headId}>조건</h2>
-        <ClearButton filter={filter} change={change} />
-      </div>
+    <section className="filter" aria-label="택틱 조건">
       <BossConditions
         filter={filter}
         data={data}
@@ -126,6 +122,7 @@ export function FilterPanel({
           open it (direction.md 5.9 "Detail fold"). */}
       <div className="filter-detail-bar">
         <button
+          ref={toggleRef}
           type="button"
           className="tool-button filter-detail-toggle"
           aria-expanded={detail.open}
@@ -137,6 +134,22 @@ export function FilterPanel({
           {count > 0 && <span className="filter-detail-count"> · {count}개 선택</span>}
         </button>
         <hr className="filter-sep" />
+        {hasConditions(filter) && (
+          // Quiet reset at the row's end (direction.md 49.2). It leaves with the press, so the
+          // focus goes to the toggle.
+          <button
+            type="button"
+            className="filter-reset"
+            aria-label="조건 초기화"
+            onClick={() => {
+              change(clearConditions(filter));
+              toggleRef.current?.focus();
+            }}
+          >
+            <span className="filter-reset-icon" aria-hidden="true" />
+            초기화
+          </button>
+        )}
       </div>
       <div id={detailId} className="filter-detail" hidden={!detail.open}>
         <StudentRow kind="include" filter={filter} data={data} change={change} loading={loading} />
