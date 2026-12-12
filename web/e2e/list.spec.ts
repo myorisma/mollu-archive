@@ -512,6 +512,37 @@ test('a filter button applies at once; the loader dims the cards and shows its b
   ).toBe(0);
 });
 
+// The panel is drawn at first paint while its students and bosses load (direction.md 5.9 "While
+// waiting", 2026-12-12): the cards do not drop when the pickers come alive.
+test('the cards stay put when the filter panel finishes loading, at 1280 and 390', async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(2 * 60_000);
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  await twoPublic(context, page);
+  const isBase = (url: URL) =>
+    url.pathname === '/api/v1/students' || url.pathname === '/api/v1/bosses';
+  await page.route(isBase, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.continue();
+  });
+  const boss = page.getByRole('combobox', { name: '보스' });
+  const firstCard = listOf(page).locator(':scope > li').first();
+  const top = async () => (await firstCard.boundingBox())?.y ?? Number.NaN;
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/tactics');
+    await expect(firstCard).toBeVisible();
+    // The list is drawn before the base data: the boss picker is there and still off.
+    await expect(boss).toHaveAttribute('aria-disabled', 'true');
+    const before = await top();
+    await expect(boss).not.toHaveAttribute('aria-disabled');
+    const after = await top();
+    expect(Math.abs(after - before), `${width}: the first card moved`).toBeLessThanOrEqual(2);
+  }
+});
+
 test('every filter condition box is 56px, and each toggle group is one row on a phone', async ({
   page,
 }) => {
