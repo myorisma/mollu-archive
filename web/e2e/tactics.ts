@@ -276,5 +276,9 @@ export const READ_TACTICS: ReadTactic[] = [
  * pressed before this is dropped. The loading line is gone then, whatever the folds show.
  */
 export async function waitFilterReady(page: Page): Promise<void> {
+  // First the panel itself, so the wait cannot pass before the page's first render.
+  await expect(
+    page.locator('main').getByRole('heading', { name: '조건', exact: true }),
+  ).toBeAttached();
   await expect(page.locator('main').getByText('조건을 불러오는 중입니다.')).toHaveCount(0);
 }

@@ -683,4 +683,18 @@ describe('the panel while its base data loads (direction.md 5.9 "While waiting",
     expect(boss.textContent).not.toContain('전체');
     expect(boss.textContent).toContain('불러오는 중');
   });
+
+  it('names a boss in the address 전체 again once the lists failed, beside the alert', async () => {
+    await open('/tactics?boss=binah', notLoggedIn, {
+      'GET /api/v1/students': () => new Response(null, { status: 500 }),
+    });
+    // The failure line, as the panel words it (errorMessage, 5.9).
+    expect((await within(main()).findAllByRole('alert')).length).toBeGreaterThan(0);
+    const panel = within(main()).getByRole('region', { name: '조건' });
+    fireEvent.click(within(panel).getByRole('button', { name: /^상세 조건/ }));
+    const boss = within(panel).getByRole('combobox', { name: '보스' });
+    expect(boss.textContent).toContain('전체');
+    expect(boss.textContent).not.toContain('불러오는 중');
+    expect(off(boss)).toBe(true);
+  });
 });

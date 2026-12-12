@@ -92,6 +92,7 @@ export function FilterPanel({
   detail,
   member = false,
   loading = false,
+  failed = false,
 }: {
   filter: ListFilter;
   data: FilterData;
@@ -101,6 +102,8 @@ export function FilterPanel({
   member?: boolean;
   /** While the students and bosses load: the panel is drawn, its pickers off (5.9 "While waiting"). */
   loading?: boolean;
+  /** They failed to load: the pickers stay off, and nothing says they are still coming. */
+  failed?: boolean;
 }) {
   const headId = useId();
   const detailId = useId();
@@ -117,6 +120,7 @@ export function FilterPanel({
         change={change}
         member={member}
         loading={loading}
+        failed={failed}
       />
       {/* The toggle at the start of the dotted line: a button, not <details>, so the page can
           open it (direction.md 5.9 "Detail fold"). */}
@@ -268,12 +272,14 @@ function BossConditions({
   change,
   member,
   loading,
+  failed,
 }: {
   filter: ListFilter;
   data: FilterData;
   change: FilterChange;
   member: boolean;
   loading: boolean;
+  failed: boolean;
 }) {
   const set = (part: Partial<ListFilter>) => change({ ...filter, ...part });
   return (
@@ -285,7 +291,7 @@ function BossConditions({
         value={filter.boss}
         onChange={(boss) => set({ boss })}
         // A boss from the address already filters the list: not "전체" until its name is known.
-        empty={loading && filter.boss !== null ? '불러오는 중' : '전체'}
+        empty={loading && !failed && filter.boss !== null ? '불러오는 중' : '전체'}
         emptyOption
         disabled={loading}
       />
@@ -570,6 +576,7 @@ export function FoldedPanel({
   detail,
   member = false,
   loading = false,
+  failed = false,
 }: {
   filter: ListFilter;
   data: FilterData;
@@ -577,6 +584,7 @@ export function FoldedPanel({
   detail: DetailFold;
   member?: boolean;
   loading?: boolean;
+  failed?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const summaryRef = useRef<HTMLElement>(null);
@@ -600,6 +608,7 @@ export function FoldedPanel({
           detail={detail}
           member={member}
           loading={loading}
+          failed={failed}
         />
       </details>
       {!open && chips.length > 0 && (

@@ -270,6 +270,7 @@ export function TacticListPage() {
           detail={detail}
           member={member}
           loading={!ready}
+          failed={data.status === 'failed'}
         />
       ) : (
         <FilterPanel
@@ -279,6 +280,7 @@ export function TacticListPage() {
           detail={detail}
           member={member}
           loading={!ready}
+          failed={data.status === 'failed'}
         />
       )}
       <div className="list-bar">
