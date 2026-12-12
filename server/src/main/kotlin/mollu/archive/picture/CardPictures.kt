@@ -36,8 +36,9 @@ import java.util.HexFormat
  *
  * Every call runs in its caller's transaction. Rows change in it; the spool jobs (delete, copy) are
  * written after the commit, so the worker never deletes the objects of a row a rollback kept. A job
- * that is not written then (the process ends, the disk is full) is made up by the cleanup, which
- * finds removed rows whose objects are still there.
+ * that is not written then (the process ends, the disk is full) is written again by the daily
+ * cleanup: a delete job for a removed row whose objects are still there a day after its removal, a
+ * copy job for a copy not stored 30 minutes after the fork.
  *
  * With a local asset store (development and tests) the objects change at once as well, as the
  * upload writes them at once ([CardPictureService]).
@@ -374,7 +375,7 @@ class CardPictures(
 
     /**
      * Runs [action] after the transaction commits, or at once without one. A failure is logged, not
-     * thrown: the save has committed, and the cleanup finds what was not handed over.
+     * thrown: the save has committed, and the next daily cleanup writes the jobs again.
      */
     private fun afterCommit(
         what: String,
@@ -384,9 +385,9 @@ class CardPictures(
             try {
                 action()
             } catch (e: RuntimeException) {
-                log.warn("Card picture {} jobs not handed over; the cleanup retries them", what, e)
+                log.warn("Card picture {} jobs not written; the next daily cleanup writes them again", what, e)
             } catch (e: java.io.IOException) {
-                log.warn("Card picture {} jobs not handed over; the cleanup retries them", what, e)
+                log.warn("Card picture {} jobs not written; the next daily cleanup writes them again", what, e)
             }
         }
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {

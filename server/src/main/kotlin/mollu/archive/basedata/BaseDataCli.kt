@@ -86,8 +86,9 @@ enum class BaseDataCommand(
     CARD_PICTURE_WORKER("card-picture-worker"),
 
     /**
-     * The daily card picture cleanup (card pictures plan 3.4): orphaned uploads, delete jobs for
-     * removed pictures still in the store, keys without a row, and removed rows past 30 days.
+     * The daily card picture cleanup (card pictures plan 3.4, 5.1): orphaned and given-up uploads,
+     * delete jobs for removed pictures still in the store, copy jobs for copies not stored, keys
+     * without a row, and removed rows past 30 days.
      */
     CLEAN_CARD_PICTURES("clean-card-pictures"),
 }

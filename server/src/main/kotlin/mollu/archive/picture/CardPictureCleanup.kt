@@ -30,12 +30,18 @@ import java.time.ZoneOffset
  *    ([CardPictures.checkSave]): a save that holds the row first commits first, and the row is then
  *    attached and no longer pending, so it is left alone. "Names" is the ID anywhere in the jsonb
  *    text, so a draft of any shape keeps its pictures.
- * 2. **Delete jobs** for removed pictures whose objects may still be in the store (`stored_at` set;
+ * 2. **Given-up uploads** (plan 5.1). A pending upload (no `source_picture_id`) the worker has not
+ *    stored [GIVE_UP] after its creation becomes removed (`orphan`), locked as in step 1, and its
+ *    spool files and job go. An attached row is never given up: its job keeps failing, and the
+ *    worker's exit code 2 shows it.
+ * 3. **Delete jobs** for removed pictures whose objects may still be in the store (`stored_at` set;
  *    the worker empties it once it deleted them): this run's orphans, and older removals whose job
  *    was lost or keeps failing. Removals within the grace window are the web app's own jobs.
- * 3. **Purge.** Removed rows past [KEEP_REMOVED] whose objects are gone are deleted, except while a
+ * 4. **Copy jobs** again for a fork's copies (not removed, with `source_picture_id`) still not
+ *    stored [COPY_RETRY] after their creation: the job was lost or keeps failing.
+ * 5. **Purge.** Removed rows past [KEEP_REMOVED] whose objects are gone are deleted, except while a
  *    live (not removed) picture of the same family remains (the admin record of a takedown).
- * 4. **Sweep.** Keys under `user/card-pictures/` older than the grace window that no row names are
+ * 6. **Sweep.** Keys under `user/card-pictures/` older than the grace window that no row names are
  *    deleted from the store.
  *
  * The database steps run before the store is opened. A failure stops the run (exit code 1); what
@@ -56,7 +62,9 @@ class CardPictureCleanup(
     fun run(store: AssetStore? = null): CardPictureCleanupResult {
         val now = clock.now()
         var orphaned = 0
+        var givenUp = 0
         var deleteJobs = 0
+        var copyJobs = 0
         var purged = 0
         var swept = 0
         val opened = mutableListOf<AutoCloseable>()
@@ -64,7 +72,9 @@ class CardPictureCleanup(
             try {
                 val orphans = markOrphans(now)
                 orphaned = orphans.size
+                givenUp = giveUpUploads(now)
                 deleteJobs = writeDeleteJobs(now, orphans.filterValues { it }.keys)
+                copyJobs = writeCopyJobs(now)
                 purged = purge(now)
                 val target = store ?: AssetStores.open(assets).also { (it as? AutoCloseable)?.let(opened::add) }
                 swept = sweep(target, now)
@@ -75,9 +85,19 @@ class CardPictureCleanup(
             } finally {
                 opened.forEach { it.close() }
             }
-        val result = CardPictureCleanupResult(orphaned, deleteJobs, purged, swept, error)
-        val line = "Card picture cleanup: {} orphaned, {} delete jobs, {} purged, {} swept{}"
-        val args = arrayOf<Any>(orphaned, deleteJobs, purged, swept, error?.let { "; the run stopped on $it" } ?: "")
+        val result = CardPictureCleanupResult(orphaned, givenUp, deleteJobs, copyJobs, purged, swept, error)
+        val line =
+            "Card picture cleanup: {} orphaned, {} uploads given up, {} delete jobs, {} copy jobs, {} purged, {} swept{}"
+        val args =
+            arrayOf<Any>(
+                orphaned,
+                givenUp,
+                deleteJobs,
+                copyJobs,
+                purged,
+                swept,
+                error?.let { "; the run stopped on $it" } ?: "",
+            )
         if (error == null) log.info(line, *args) else log.warn(line, *args)
         return result
     }
@@ -128,7 +148,45 @@ class CardPictureCleanup(
             }
         }!!
 
-    /** Step 2, after step 1 committed. */
+    /** Step 2: the number of uploads given up. */
+    private fun giveUpUploads(now: Instant): Int {
+        val ids =
+            transactions.execute {
+                val stale =
+                    CARD_PICTURES.STATE
+                        .eq(CardPictures.PENDING)
+                        .and(CARD_PICTURES.SOURCE_PICTURE_ID.isNull)
+                        .and(CARD_PICTURES.STORED_AT.isNull)
+                        .and(CARD_PICTURES.CREATED_AT.lt(now.minus(GIVE_UP).atOffset(ZoneOffset.UTC)))
+                val locked =
+                    dsl
+                        .select(CARD_PICTURES.ID)
+                        .from(CARD_PICTURES)
+                        .where(stale)
+                        .orderBy(CARD_PICTURES.ID)
+                        .forUpdate()
+                        .fetch(CARD_PICTURES.ID)
+                        .filterNotNull()
+                if (locked.isEmpty()) {
+                    emptyList()
+                } else {
+                    dsl
+                        .update(CARD_PICTURES)
+                        .set(CARD_PICTURES.STATE, CardPictures.REMOVED)
+                        .set(CARD_PICTURES.REMOVED_REASON, ORPHAN)
+                        .set(CARD_PICTURES.REMOVED_AT, now.atOffset(ZoneOffset.UTC))
+                        .where(CARD_PICTURES.ID.`in`(locked).and(stale))
+                        .returningResult(CARD_PICTURES.ID)
+                        .fetch(CARD_PICTURES.ID)
+                        .filterNotNull()
+                }
+            }!!
+        val spool = CardPictureSpool(Path.of(properties.spool))
+        ids.forEach { spool.finish(SpoolJob(it, SpoolAction.UPLOAD)) }
+        return ids.size
+    }
+
+    /** Step 3, after steps 1 and 2 committed. */
     private fun writeDeleteJobs(
         now: Instant,
         storedOrphans: Set<String>,
@@ -151,7 +209,27 @@ class CardPictureCleanup(
         return ids.size
     }
 
-    /** Step 3. */
+    /** Step 4. */
+    private fun writeCopyJobs(now: Instant): Int {
+        val ids =
+            dsl
+                .select(CARD_PICTURES.ID)
+                .from(CARD_PICTURES)
+                .where(
+                    CARD_PICTURES.STATE
+                        .ne(CardPictures.REMOVED)
+                        .and(CARD_PICTURES.SOURCE_PICTURE_ID.isNotNull)
+                        .and(CARD_PICTURES.STORED_AT.isNull)
+                        .and(CARD_PICTURES.CREATED_AT.lt(now.minus(COPY_RETRY).atOffset(ZoneOffset.UTC))),
+                ).orderBy(CARD_PICTURES.ID)
+                .fetch(CARD_PICTURES.ID)
+                .filterNotNull()
+        val spool = CardPictureSpool(Path.of(properties.spool))
+        ids.forEach { spool.writeJob(it, SpoolAction.COPY) }
+        return ids.size
+    }
+
+    /** Step 5. */
     private fun purge(now: Instant): Int {
         val removed = CARD_PICTURES.`as`("removed")
         val live = CARD_PICTURES.`as`("live")
@@ -179,7 +257,7 @@ class CardPictureCleanup(
             ).execute()
     }
 
-    /** Step 4. */
+    /** Step 6. */
     private fun sweep(
         store: AssetStore,
         now: Instant,
@@ -212,6 +290,12 @@ class CardPictureCleanup(
         /** Plan 3.4: rows of removed pictures stay 30 days for the admin record. */
         val KEEP_REMOVED: Duration = Duration.ofDays(30)
 
+        /** Plan 5.1: an upload the worker has not stored a day after its creation is given up. */
+        val GIVE_UP: Duration = Duration.ofHours(24)
+
+        /** A fork's copy not stored this long after the fork gets its copy job again. */
+        val COPY_RETRY: Duration = Duration.ofMinutes(30)
+
         private const val ORPHAN = "orphan"
         private const val KEYS_PER_QUERY = 500
     }
@@ -221,8 +305,12 @@ class CardPictureCleanup(
 data class CardPictureCleanupResult(
     /** Pending pictures no document or draft names, past the grace window, now removed (`orphan`). */
     val orphaned: Int,
+    /** Pending uploads not stored a day after their creation, now removed (`orphan`). */
+    val givenUp: Int,
     /** Delete jobs written for removed pictures whose objects may still be in the store. */
     val deleteJobs: Int,
+    /** Copy jobs written again for a fork's copies not stored [CardPictureCleanup.COPY_RETRY] after the fork. */
+    val copyJobs: Int,
     /** Removed rows past the 30 days, deleted. */
     val purged: Int,
     /** Keys under the prefix with no row, past the grace window, deleted from the store. */
