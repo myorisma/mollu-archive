@@ -91,7 +91,11 @@ const listWidth = (page: Page) =>
     .evaluate((node) => Number.parseFloat(getComputedStyle(node).width));
 
 const noOverflow = (page: Page) =>
-  page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+  page.evaluate(
+    () =>
+      document.documentElement.scrollWidth <=
+      document.documentElement.getBoundingClientRect().width,
+  );
 
 // With the sidebar open: 1840 puts the list just over 70rem, 1920 at the full frame, and 1780 just
 // under; each test checks the width it got.
