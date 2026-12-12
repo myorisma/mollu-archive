@@ -11019,7 +11019,10 @@ li[data-dnd-dragging] > .drag-handle {
   bottom: auto;
   height: calc(1.6rem - 6px);
   overflow: hidden;
-  padding: 0 4px;
+  /* The inset is text-indent, not padding: padding and the 3px edge make a floor under the width
+     of a one-day bar (7px at 390), and a bar wider than it is drawn would cover its neighbour in
+     the same sub-row (touching ends, 43.3). */
+  text-indent: 4px;
   /* The word sits on a tint of the kind colour, so --ink reads on it in both themes (axe). */
   border-left: 3px solid var(--kc);
   background: color-mix(in srgb, var(--kc) 22%, var(--paper));

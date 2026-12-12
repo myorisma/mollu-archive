@@ -233,6 +233,9 @@ describe('the 미래시 kind colour', () => {
     expect(bar.get('bottom')).toBe('auto');
     expect(onlyRule('.is-vertical .future-bar').get('width')).toBe('calc(25% / var(--cols) - 4px)');
     expect(onlyRule('.future-lane-name').get('line-height')).toBe('1.6rem');
+    // No padding on the bar: it would floor the width of a one-day bar and cover its neighbour.
+    expect(bar.has('padding')).toBe(false);
+    expect(bar.get('text-indent')).toBe('4px');
   });
 
   it('is set by the .k-* class alone: no rule of equal weight sets --kc after it', () => {
