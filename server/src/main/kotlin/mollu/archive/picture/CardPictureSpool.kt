@@ -1,6 +1,8 @@
 package mollu.archive.picture
 
+import java.io.IOException
 import java.nio.ByteBuffer
+import java.nio.channels.FileChannel
 import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
 import java.nio.file.LinkOption
@@ -150,7 +152,9 @@ class CardPictureSpool(
      * The bytes of [path] when it is a regular file and not a link, of at most [maxBytes]; null when
      * it does not exist. The attributes are read without following a link, and the file is opened
      * without following one too (`O_NOFOLLOW`), so a file swapped for a link after the check fails
-     * at the open.
+     * at the open. The open channel is checked again, so nothing swapped in between is read: it must
+     * seek (a FIFO, a socket or a terminal cannot) and be at most [maxBytes] long. An open that
+     * blocks on a FIFO nobody writes is bounded by the worker unit's start timeout.
      */
     private fun readRegular(
         path: Path,
@@ -166,7 +170,13 @@ class CardPictureSpool(
         if (attributes.size() > maxBytes) throw SpoolRefusedException("larger than $maxBytes bytes")
         val buffer = ByteBuffer.allocate(maxBytes + 1)
         try {
-            Files.newByteChannel(path, setOf(StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS)).use { channel ->
+            FileChannel.open(path, StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS).use { channel ->
+                try {
+                    channel.position(0)
+                } catch (_: IOException) {
+                    throw SpoolRefusedException("not a regular file")
+                }
+                if (channel.size() > maxBytes) throw SpoolRefusedException("larger than $maxBytes bytes")
                 while (buffer.hasRemaining()) {
                     if (channel.read(buffer) < 0) break
                 }
