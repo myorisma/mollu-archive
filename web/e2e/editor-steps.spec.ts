@@ -323,10 +323,22 @@ test("centres a divider's label that fits between equal 6px sides, its focus rin
     await page.setViewportSize({ width, height: 800 });
     // The page keeps the scrollbar's room (direction.md 33.2): none on a phone, whose scrollbar
     // floats over the page, but a desktop browser's scrollbar width at 390 too, where an open
-    // "2페이즈" no longer fits.
-    const gutter = await page.evaluate(
-      () => window.innerWidth - document.documentElement.clientWidth,
-    );
+    // "2페이즈" no longer fits. Headless Chromium draws no scrollbar and its clientWidth reports
+    // none, yet the room is kept, so it is read from what it takes off a row: the row's width
+    // against the width with no scrollbar and no kept room, as on a phone.
+    const gutter = await box(page)
+      .locator('.edit-steps > li.step-divider-edit')
+      .first()
+      .evaluate((row) => {
+        const root = document.documentElement;
+        const kept = row.getBoundingClientRect().width;
+        root.style.scrollbarGutter = 'auto';
+        root.style.scrollbarWidth = 'none';
+        const none = row.getBoundingClientRect().width;
+        root.style.scrollbarGutter = '';
+        root.style.scrollbarWidth = '';
+        return none - kept;
+      });
     // The labels that must fit at this width.
     const mustFit: Record<string, string[]> = {
       '1280 closed': labels.slice(0, 4),
