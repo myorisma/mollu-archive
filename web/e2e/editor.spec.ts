@@ -525,7 +525,9 @@ test('the longest party name stays on one line with its pencil and the delete', 
     // The whole name does not widen the page either (the row's contain; PR 150 review).
     expect(
       await page.evaluate(
-        () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+        () =>
+          document.documentElement.scrollWidth <=
+          document.documentElement.getBoundingClientRect().width,
       ),
       `${width}: no page overflow`,
     ).toBe(true);
@@ -568,7 +570,9 @@ test('a long party name keeps its tab on one line in the editor and the read scr
     await expect(tab.locator('[title]')).toHaveAttribute('title', longest);
     expect(
       await page.evaluate(
-        () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+        () =>
+          document.documentElement.scrollWidth <=
+          document.documentElement.getBoundingClientRect().width,
       ),
       `${path}: no page overflow`,
     ).toBe(true);
@@ -606,12 +610,14 @@ test('the drawer closes on the scrim after a link was dragged out onto it', asyn
   await page.getByRole('button', { name: '메뉴', exact: true }).click();
   const home = await drawer.getByRole('link', { name: '홈' }).boundingBox();
   if (!home) throw new Error('no 홈');
+  // Beside the 360px drawer, short of the scrollbar's room, which the scrim leaves undimmed.
+  const scrim = (360 + (await pageWidth(page))) / 2;
   await page.mouse.move(home.x + 10, home.y + home.height / 2);
   await page.mouse.down();
-  await page.mouse.move(380, 400, { steps: 6 });
+  await page.mouse.move(scrim, 400, { steps: 6 });
   await page.mouse.up();
   await expect(drawer).toBeVisible();
-  await page.mouse.click(380, 400);
+  await page.mouse.click(scrim, 400);
   await expect(drawer).toBeHidden();
 });
 

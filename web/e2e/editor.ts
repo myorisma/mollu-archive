@@ -329,10 +329,12 @@ export async function seriousViolations(page: Page): Promise<string[]> {
 
 /**
  * The page's layout width: the window's less the scrollbar's room, which `scrollbar-gutter:
- * stable` keeps even where the scrollbar is hidden (direction.md 33.2).
+ * stable` keeps even where the scrollbar is hidden (direction.md 33.2). The root's box, not its
+ * clientWidth: headless Chromium hides the scrollbar and counts the gutter in clientWidth, while
+ * layout (the root's box, a fixed box at inset 0) leaves it out in every browser.
  */
 export const pageWidth = (page: Page): Promise<number> =>
-  page.evaluate(() => document.documentElement.clientWidth);
+  page.evaluate(() => document.documentElement.getBoundingClientRect().width);
 
 /**
  * No horizontal overflow and no serious or critical violation, with the window [width] wide. An
@@ -348,10 +350,11 @@ export async function expectFits(
   await page.setViewportSize({ width, height: 800 });
   const widths = await page.evaluate(() => ({
     scroll: document.documentElement.scrollWidth,
-    client: document.documentElement.clientWidth,
+    client: document.documentElement.getBoundingClientRect().width,
     dialogs: [...document.querySelectorAll('dialog[open]')].map((dialog) => {
       const box = dialog.getBoundingClientRect();
-      const outside = Math.max(0, -box.left, box.right - document.documentElement.clientWidth);
+      const room = document.documentElement.getBoundingClientRect().width;
+      const outside = Math.max(0, -box.left, box.right - room);
       return { spare: dialog.scrollWidth - dialog.clientWidth, outside };
     }),
   }));

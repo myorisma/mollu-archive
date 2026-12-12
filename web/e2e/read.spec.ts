@@ -679,7 +679,7 @@ test('a 100-letter title is never cut, and the band grows with it', async ({ pag
     expect(Number(measured[1])).toBeLessThan(band.height);
     const widths = await page.evaluate(() => ({
       scroll: document.documentElement.scrollWidth,
-      client: document.documentElement.clientWidth,
+      client: document.documentElement.getBoundingClientRect().width,
     }));
     expect(widths.scroll, `no page overflow at ${width}px`).toBeLessThanOrEqual(widths.client);
   }
@@ -785,9 +785,9 @@ test("the score and the reference video are on a phone's first screen", async ({
     }
     const widths = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,
-      clientWidth: document.documentElement.clientWidth,
+      pageWidth: document.documentElement.getBoundingClientRect().width,
     }));
-    expect(widths.scrollWidth, `${publicId} at 390px`).toBeLessThanOrEqual(widths.clientWidth);
+    expect(widths.scrollWidth, `${publicId} at 390px`).toBeLessThanOrEqual(widths.pageWidth);
   }
 
   // The example's short description is a paragraph; the long one starts closed on a phone.

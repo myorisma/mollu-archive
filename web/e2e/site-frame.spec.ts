@@ -199,7 +199,7 @@ test('below 64rem a 56px top bar holds the logo and the menu button, nothing els
   await expect(sideOf(page)).toBeHidden();
   // 56px, and the 4px sky line under it.
   const bar = await boxOf(page, '.frame-bar');
-  expect(bar).toEqual({ x: 0, y: 0, width: 390, height: 60 });
+  expect(bar).toEqual({ x: 0, y: 0, width: await pageWidth(page), height: 60 });
   const logo = await boxOf(page, '.frame-bar .site-logo-paper');
   expect([logo.width, logo.height]).toEqual([105, 40]);
   await expect(barOf(page).getByRole('link', { name: '몰루 아카이브' })).toBeVisible();
@@ -285,9 +285,9 @@ test('the drawer closes by ×, Esc, the scrim, an item, and on a wide screen', a
   await page.keyboard.press('Escape');
   await closed();
 
-  // The scrim: beside the 360px drawer.
+  // The scrim: beside the 360px drawer, short of the scrollbar's room, which it leaves undimmed.
   await menuButton(page).click();
-  await page.mouse.click(380, 400);
+  await page.mouse.click((360 + (await pageWidth(page))) / 2, 400);
   await closed();
 
   await menuButton(page).click();

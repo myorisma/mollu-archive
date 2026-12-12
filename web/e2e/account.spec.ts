@@ -447,7 +447,7 @@ test('with sign-up open someone else signs up as a member, without the admin api
 function widthsOf(page: Page) {
   return page.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth,
-    clientWidth: document.documentElement.clientWidth,
+    pageWidth: document.documentElement.getBoundingClientRect().width,
   }));
 }
 
@@ -468,11 +468,11 @@ test('a member with a 16-letter name fits a 320px wide screen', async ({ page })
   const drawer = page.getByRole('dialog', { name: '메뉴' });
   await expect(drawer.getByText(`${LONG_NAME} 선생님`, { exact: true })).toBeVisible();
   let widths = await widthsOf(page);
-  expect(widths.scrollWidth, 'drawer').toBeLessThanOrEqual(widths.clientWidth);
+  expect(widths.scrollWidth, 'drawer').toBeLessThanOrEqual(widths.pageWidth);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('main').locator('.home-notice')).toBeVisible();
   widths = await widthsOf(page);
-  expect(widths.scrollWidth, 'home').toBeLessThanOrEqual(widths.clientWidth);
+  expect(widths.scrollWidth, 'home').toBeLessThanOrEqual(widths.pageWidth);
 
   await page.goto('/me');
   await expect(detail(page, '닉네임')).toHaveText(`${LONG_NAME} 선생님`);
@@ -486,7 +486,5 @@ test('a member with a 16-letter name fits a 320px wide screen', async ({ page })
     'false',
   );
   widths = await widthsOf(page);
-  expect(widths.scrollWidth, 'my info with the rename form').toBeLessThanOrEqual(
-    widths.clientWidth,
-  );
+  expect(widths.scrollWidth, 'my info with the rename form').toBeLessThanOrEqual(widths.pageWidth);
 });
