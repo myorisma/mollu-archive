@@ -111,7 +111,22 @@ class CardPictureService(
                 store.put(thumbKey, picture.thumb.bytes, picture.format.contentType)
             }
             val now = clock.now().atOffset(ZoneOffset.UTC)
-            insertRow(id, tacticId, viewer.memberId, storageKey, thumbKey, picture, if (store != null) now else null, now)
+            insertRow(
+                id,
+                tacticId,
+                viewer.memberId,
+                storageKey,
+                thumbKey,
+                picture,
+                if (store !=
+                    null
+                ) {
+                    now
+                } else {
+                    null
+                },
+                now,
+            )
         } catch (e: Exception) {
             // The tactic went during the decode, or the database failed: no job will ever name the files.
             spool.discardPictures(id)

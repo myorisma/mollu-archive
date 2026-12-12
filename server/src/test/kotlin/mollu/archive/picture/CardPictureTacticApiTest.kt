@@ -14,10 +14,9 @@ import mollu.archive.tactic.document.TacticJson
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.system.CapturedOutput
 import org.springframework.boot.test.system.OutputCaptureExtension
-import java.nio.file.Files
-import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.MediaType
 import org.springframework.mock.web.MockMultipartFile
 import org.springframework.test.web.servlet.delete
@@ -25,10 +24,11 @@ import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.multipart
 import org.springframework.test.web.servlet.post
 import org.springframework.test.web.servlet.put
-import tools.jackson.databind.JsonNode
-import java.awt.Color
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
+import tools.jackson.databind.JsonNode
+import java.awt.Color
+import java.nio.file.Files
 import java.time.Duration
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
@@ -544,7 +544,12 @@ class CardPictureTacticApiTest : CardPictureDbTest() {
         try {
             var running: Future<*>? = null
             TransactionTemplate(transactionManager).executeWithoutResult {
-                dsl.select(TACTICS.ID).from(TACTICS).where(TACTICS.ID.eq(tactic)).forUpdate().fetch()
+                dsl
+                    .select(TACTICS.ID)
+                    .from(TACTICS)
+                    .where(TACTICS.ID.eq(tactic))
+                    .forUpdate()
+                    .fetch()
                 running = executor.submit(Runnable { action() })
                 awaitLockWait("the action never waited for the tactic")
                 val free =
