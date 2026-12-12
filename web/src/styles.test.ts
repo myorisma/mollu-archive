@@ -1419,21 +1419,21 @@ describe('the footer name and links (direction.md 5.6)', () => {
     ).toBe('none');
   });
 
-  it('turns a hovered link to the link colour with a 1px underline', () => {
-    const hover = onlyRule('.site-footer a:hover');
+  it('turns a hovered or keyboard-focused link to the link colour with a 1px underline', () => {
+    const look = onlyRule('.site-footer a:hover, .site-footer a:focus-visible');
     expect(
       ['color', 'text-decoration-line', 'text-decoration-thickness', 'text-underline-offset'].map(
-        (n) => hover.get(n),
+        (n) => look.get(n),
       ),
     ).toEqual(['var(--link)', 'underline', '1px', '0.2em']);
   });
 
-  it('gives a keyboard-focused link the hover look and a 2px focus outline', () => {
+  it('gives a keyboard-focused link a 2px focus outline', () => {
     const focus = onlyRule('.site-footer a:focus-visible');
-    expect(
-      ['color', 'text-decoration-line', 'outline', 'outline-offset', 'border-radius'].map((n) =>
-        focus.get(n),
-      ),
-    ).toEqual(['var(--link)', 'underline', '2px solid var(--focus)', '2px', '2px']);
+    expect(['outline', 'outline-offset', 'border-radius'].map((n) => focus.get(n))).toEqual([
+      '2px solid var(--focus)',
+      '2px',
+      '2px',
+    ]);
   });
 });
