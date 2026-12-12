@@ -1139,9 +1139,7 @@ describe('the game button family as the primary (direction.md 5.2, 30)', () => {
       ),
     ).toBe('none');
     // Off drops the whole fill, the facet with it.
-    expect(onlyRule(`:is(${FAMILY})[aria-disabled="true"]::before`).get('background')).toBe(
-      'none',
-    );
+    expect(onlyRule(`:is(${FAMILY})[aria-disabled="true"]::before`).get('background')).toBe('none');
   });
 
   it('keeps the word over the left facet at the lowest contrast 5.2 records', () => {
