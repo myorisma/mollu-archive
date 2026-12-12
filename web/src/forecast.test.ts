@@ -73,11 +73,11 @@ describe('dateCell', () => {
     expect(cellText(item({ startsAt: '2027-01-05T02:00:00Z' }))).toBe('2027년 1월 5일 (화)');
   });
 
-  it('in 날짜 미정: the Japan start, "일본에만 공개", or nothing for the students', () => {
-    const [recorded, never, students] = groupForecast(sampleForecast()).undated;
-    expect(cellText(recorded)).toBe('일본 11월 12일');
-    expect(cellText(never)).toBe('(none)|일본에만 공개');
-    expect(dateCell(students, 2026)).toEqual({ main: null, lines: [] });
+  it('a fallback line: "M월 D일까지", or once passed the date over "예상이 지났음" (43.4)', () => {
+    const line = item({ state: 'forecast', kind: 'pickup', startsBy: '2027-01-20T15:00:00Z' });
+    expect(cellText(line)).toBe('2027년 1월 21일까지');
+    expect(cellText({ ...line, late: true }, 2027)).toBe('1월 21일|예상이 지났음');
+    expect(dateCell(line, 2026).main?.time).toBe('2027-01-20T15:00:00Z');
   });
 
   it('marks every date with its time for <time datetime>', () => {
@@ -161,8 +161,9 @@ describe('groupForecast', () => {
       'grand_assault',
       'event',
       'pickup',
+      'time_attack',
+      'pickup',
     ]);
-    expect(groups.undated.map((row) => row.kind)).toEqual(['time_attack', 'time_attack', 'pickup']);
     expect(groups.pending).toEqual(['종합전술시험: 일정 확인 중', '픽업: 일정 확인 중']);
   });
 });

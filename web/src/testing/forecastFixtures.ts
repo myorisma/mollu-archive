@@ -22,6 +22,8 @@ export function item(changes: Partial<ForecastItem>): ForecastItem {
     label: null,
     students: [],
     pickups: [],
+    startsBy: null,
+    timeAttacks: [],
     ...changes,
   };
 }
@@ -43,8 +45,8 @@ export function pickup(changes: Partial<ForecastPickup>): ForecastPickup {
  * One of each case of direction.md 5.14, as the server would group and order them on 2026-12-04:
  * an event with its pickup and a 제약해제결전 open now, a main story with no end; a late forecast,
  * a confirmed event after maintenance whose pickup ends early, a pickup of its own on the same day,
- * a forecast event across the year with its forecast pickup, a forecast pickup row; a recorded
- * Japan-only drill, a never-recorded one, and the Japan-only students. The names are made up.
+ * a forecast event across the year with its forecast pickup, a forecast pickup row; the two
+ * fallback lines of the items with no Japan date (drills and students). The names are made up.
  */
 export function sampleForecast(changes: Partial<Forecast> = {}): Forecast {
   return {
@@ -184,33 +186,20 @@ export function sampleForecast(changes: Partial<Forecast> = {}): Forecast {
         jpStartsAt: '2026-09-30T02:00:00Z',
         students: [student(91007, '시험학생바')],
       }),
+      // The fallback lines of the items with no Japan date (plan 4.3): by 1월 21일.
       item({
-        group: 'undated',
         state: 'forecast',
         kind: 'time_attack',
-        jpStartsAt: '2026-11-12T02:00:00Z',
-        timeAttack: {
-          timeAttackId: 41,
-          dungeonType: 'escort',
-          terrain: 'indoor',
-          armorTypes: ['special'],
-        },
+        startsBy: '2027-01-20T15:00:00Z',
+        timeAttacks: [
+          { timeAttackId: 41, dungeonType: 'escort', terrain: 'indoor', armorTypes: ['special'] },
+          { timeAttackId: 42, dungeonType: 'shooting', terrain: 'outdoor', armorTypes: ['heavy'] },
+        ],
       }),
       item({
-        group: 'undated',
-        state: 'forecast',
-        kind: 'time_attack',
-        timeAttack: {
-          timeAttackId: 42,
-          dungeonType: 'shooting',
-          terrain: 'outdoor',
-          armorTypes: ['heavy'],
-        },
-      }),
-      item({
-        group: 'undated',
         state: 'forecast',
         kind: 'pickup',
+        startsBy: '2027-01-20T15:00:00Z',
         students: [student(91008, '시험학생사'), student(91009, '시험학생아')],
       }),
     ],

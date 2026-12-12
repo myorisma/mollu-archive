@@ -75,7 +75,7 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     expect(within(main).queryByText('이 화면은 준비 중입니다.')).toBeNull();
   });
 
-  it('draws the three groups, each row read as date, kind, name, state, then its pickups', async () => {
+  it('draws the two groups, each row read as date, kind, name, state, then its pickups', async () => {
     stubFetch(json(sampleForecast()));
     render(<App />);
     await screen.findByRole('region', { name: '진행 중' });
@@ -92,18 +92,12 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
       '12월 10일 (목)점검 후~12월 24일대결전시험보스다시가지경장갑중장갑확정',
       '12월 18일~2027년 1월 1일일본 9월 23일이벤트이벤트 9003예상픽업이벤트와 같이 시작시험학생마한국 서버의 픽업 구성은 다를 수 있습니다.',
       '2027년 1월 5일~2027년 1월 19일일본 9월 30일픽업시험학생바예상한국 서버의 픽업 구성은 다를 수 있습니다.',
+      '2027년 1월 21일까지종합전술시험호위 · 사격예상일본에만 나와 한국 날짜를 아직 계산하지 못했습니다.',
+      '2027년 1월 21일까지픽업시험학생사시험학생아예상일본에만 나와 한국 날짜를 아직 계산하지 못했습니다.',
       '종합전술시험: 일정 확인 중',
     ]);
-    expect(rows('날짜 미정')).toEqual([
-      '일본 11월 12일종합전술시험호위실내특수장갑예상',
-      '일본에만 공개종합전술시험사격야외중장갑예상',
-      '픽업시험학생사시험학생아예상',
-    ]);
-    expect(
-      screen.getByText(
-        '일본에만 나온 것이라 한국 날짜를 아직 계산하지 못했습니다. 순서는 알 수 없습니다.',
-      ),
-    ).toBeTruthy();
+    // No 날짜 미정 group any more (plan 4.3).
+    expect(screen.queryByRole('region', { name: '날짜 미정' })).toBeNull();
   });
 
   it('tells 확정 from 예상 in words, and writes dates as <time datetime>', async () => {
@@ -113,7 +107,7 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
 
     const states = [...container.querySelectorAll('.future-state')];
     expect(states.filter((each) => each.textContent === '확정')).toHaveLength(6);
-    expect(states.filter((each) => each.classList.contains('is-forecast'))).toHaveLength(6);
+    expect(states.filter((each) => each.classList.contains('is-forecast'))).toHaveLength(5);
     expect(container.querySelector('.future-date time')?.getAttribute('datetime')).toBe(
       '2026-12-08T02:00:00Z',
     );
@@ -160,24 +154,6 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     expect(third.querySelector('.future-round')).toBeNull();
     expect(third.querySelector('.future-banner-fallback.has-round')).toBeNull();
     expect(third.querySelector('.future-banner-fallback')?.textContent).toBe('이벤트 9003');
-  });
-
-  it('lets the keyboard reach "날짜 미정", which a wide screen scrolls inside', async () => {
-    stubFetch(json(sampleForecast()));
-    render(<App />);
-
-    const undated = await screen.findByRole('region', { name: '날짜 미정' });
-    expect(undated.tabIndex).toBe(0);
-  });
-
-  it("marks the Japan-only students' row as one with no date", async () => {
-    stubFetch(json(sampleForecast()));
-    const { container } = render(<App />);
-    await screen.findByRole('region', { name: '날짜 미정' });
-
-    const noDate = [...container.querySelectorAll('.future-row.no-date')];
-    expect(noDate).toHaveLength(1);
-    expect(noDate[0].textContent).toContain('시험학생사');
   });
 
   it('says "아직 보여 줄 일정이 없습니다." with nothing to show, and draws no group', async () => {
