@@ -410,6 +410,10 @@ describe('the type', () => {
       // The steps header's count and the digit keys' plates (direction.md 29.8).
       '.steps-count: var(--size-2xs)',
       '.steps-status kbd, .pal-key: var(--size-2xs)',
+      // The card picture slot's paste hint and its line for a picture not stored yet, inside the
+      // 3.75rem slot (direction.md 32.10).
+      '.picture-hint: var(--size-2xs)',
+      '.picture-pending: var(--size-2xs)',
       // The list's notes under its rows and a phone's picked conditions (direction.md 5.9).
       '.filter-note: var(--size-2xs)',
       '.cond: var(--size-2xs)',
@@ -756,6 +760,8 @@ describe('the rounding (direction.md 4.1)', () => {
     '.visibility-dot',
     '.portrait-shape::before',
     '.portrait-shape > span',
+    // The card picture thumbnail's magnifier mark (direction.md 32.10).
+    '.picture-magnifier',
   ];
 
   it('draws no pill and no circle except the marks', () => {
@@ -1234,14 +1240,14 @@ describe('the editor card side layout (direction.md 37.2, 37.4)', () => {
     ).toBe('steps / inline-size');
   });
 
-  it('puts the memo in a 20rem right column from the blocks row, on a 70rem list', () => {
-    const card = onlyRule('.tactic-card:has(> .step-memo, > .card-editor > .memo-edit)', WIDE);
+  it('puts the memo and the picture in a 20rem right column from the blocks row, on a 70rem list', () => {
+    const card = onlyRule('.tactic-card:has(> .card-side > *, > .card-editor > .card-side)', WIDE);
     expect(['grid-template-columns', 'grid-template-rows'].map((name) => card.get(name))).toEqual([
       'minmax(0, 1fr) 20rem',
       'repeat(10, auto) 1fr',
     ]);
     const side = onlyRule(
-      '.tactic-card > .step-memo, .tactic-card > .card-editor > .memo-edit',
+      '.tactic-card > .card-side:has(> *), .tactic-card > .card-editor > .card-side',
       WIDE,
     );
     expect(['grid-column', 'grid-row', 'border-left'].map((name) => side.get(name))).toEqual([
