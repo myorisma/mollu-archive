@@ -98,7 +98,8 @@ export type StarPickerProps = {
   describedBy?: string;
   /** The data-focus key ("고칠 곳" and a refused save's pointer). */
   focusKey: string;
-  onPick: (value: string) => void;
+  /** [move]: an arrow, Home or End moved the choice (a list filter replaces its address then). */
+  onPick: (value: string, move?: boolean) => void;
 };
 
 /**
@@ -116,7 +117,8 @@ type GroupProps = StarPickerProps & {
   onDone?: () => void;
 };
 
-function StarGroup({
+/** The radio group itself, also a filter chip's grade (direction.md 40.7). */
+export function StarGroup({
   label,
   value,
   shut,
@@ -138,7 +140,7 @@ function StarGroup({
   const preview = hover === null || shut ? null : levels(CHOICES[hover].value);
 
   function moveTo(at: number) {
-    onPick(CHOICES[at].value);
+    onPick(CHOICES[at].value, true);
     radios.current[at]?.focus();
   }
 
@@ -262,7 +264,13 @@ function placeUnder(button: HTMLElement | null, box: HTMLElement | null) {
   if (!button || !box) return;
   const edge = 8;
   const at = button.getBoundingClientRect();
-  const left = Math.max(edge, Math.min(at.left, window.innerWidth - box.offsetWidth - edge));
+  const left = Math.max(
+    edge,
+    Math.min(
+      at.left,
+      document.documentElement.getBoundingClientRect().width - box.offsetWidth - edge,
+    ),
+  );
   let top = at.bottom + 4;
   if (top + box.offsetHeight > window.innerHeight - edge && at.top - box.offsetHeight - 4 >= edge) {
     top = at.top - box.offsetHeight - 4;

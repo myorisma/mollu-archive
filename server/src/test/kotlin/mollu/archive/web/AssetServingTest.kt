@@ -8,6 +8,7 @@ import mollu.archive.basedata.BaseDataJson
 import mollu.archive.basedata.Origin
 import mollu.archive.basedata.images.StudentArtCopier
 import mollu.archive.jooq.tables.references.STUDENTS
+import mollu.archive.picture.CdnInvalidator
 import org.hamcrest.Matchers.containsString
 import org.hamcrest.Matchers.not
 import org.junit.jupiter.api.AfterAll
@@ -174,6 +175,10 @@ class AssetServingS3SettingsTest : BaseDataDbTest() {
             emptyMap(),
             types.filterValues { it != null && it.name.startsWith(AWS_SDK) },
         )
+        assertEquals(
+            emptyMap(),
+            types.filterValues { it != null && CdnInvalidator::class.java.isAssignableFrom(it) },
+        )
     }
 
     /**
@@ -196,8 +201,10 @@ class AssetServingS3SettingsTest : BaseDataDbTest() {
                 instanceFields(bean.javaClass)
                     .filter { it.trySetAccessible() }
                     .mapNotNull { field -> unwrapLazy(field.get(bean))?.let { "$name.${field.name}" to it } }
-                    .filter { (_, value) -> value is AssetStore || value.javaClass.name.startsWith(AWS_SDK) }
-                    .map { (where, value) -> "$where: ${value.javaClass.name}" }
+                    .filter { (_, value) ->
+                        value is AssetStore || value is CdnInvalidator ||
+                            value.javaClass.name.startsWith(AWS_SDK)
+                    }.map { (where, value) -> "$where: ${value.javaClass.name}" }
             }
         assertEquals(emptyList(), held)
     }

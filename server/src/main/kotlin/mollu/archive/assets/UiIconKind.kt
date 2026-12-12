@@ -70,7 +70,7 @@ enum class ClassImage(
 }
 
 /**
- * The game UI pictures of the formation card, the undo buttons, the in-game button patterns and the like heart (spec
+ * The game UI pictures of the formation card, the undo buttons, the in-game button patterns, the like heart and the manual-control hand (spec
  * 11.1, direction.md 27): the code and the SHA-256 of each file, as [ClassImage]. Uploaded with the sprite kind of
  * [ClassImageUpload]; the pictures themselves are never in the repository.
  */
@@ -121,6 +121,9 @@ enum class SpriteImage(
 
     /** The like heart (the pressed like button and the tactic list card's like mark), `common.heart`. */
     HEART("heart", "91a1e3ac900c9da7b206acb5f928723442c65b5368a2bb4f9b6c548995352624"),
+
+    /** The hand before a player-controlled gimmick or common block, `block.manualControl`. */
+    MANUAL_CONTROL("manual-control", "e8ed86675e89b995b5840a0feefaf744402899fd52853c35f697dca49e2bf624"),
 
     /**
      * The 준비 중 clip (spec 11.1 "준비 중 animation"): 200×200, 3.6 s, 123,757 bytes, `comingSoon.video`.

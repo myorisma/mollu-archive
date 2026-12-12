@@ -546,6 +546,19 @@ export function setMemo(
   );
 }
 
+/** The card's picture (plan 2026-12-08-card-pictures, 3.1); null takes it off. */
+export function setPicture(
+  content: TacticContent,
+  index: number,
+  stepId: string,
+  picture: { id: string } | null,
+): TacticContent {
+  return updateCard(content, index, stepId, (card) => {
+    if (picture === null) return card.picture == null ? card : without(card, 'picture');
+    return card.picture?.id === picture.id ? card : { ...card, picture };
+  });
+}
+
 export function setDividerLabel(
   content: TacticContent,
   index: number,
