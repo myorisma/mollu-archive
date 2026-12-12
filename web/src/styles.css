@@ -1512,7 +1512,7 @@ input {
   align-items: center;
   gap: 2px;
   box-sizing: border-box;
-  height: 19px;
+  height: 24px;
   padding: 0 5px 0 4px;
   border-radius: var(--radius-s);
   background: #ffffff;
@@ -1528,15 +1528,21 @@ input {
   forced-color-adjust: none;
 }
 
+.form-plate.is-icon {
+  padding: 0 4px;
+}
+
 .form-plate > * {
   transform: skewX(10deg);
 }
 
+/* The 1px ring keeps the icon ground at 3:1 on the white plate (WCAG 1.4.11, direction.md 47). */
 .form-icon {
-  width: 12px;
-  height: 12px;
-  border-radius: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 3px;
   background: #dba000;
+  box-shadow: inset 0 0 0 1px #645003;
 }
 
 .form-icon::before {
@@ -1548,10 +1554,11 @@ input {
   mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='5' cy='4' r='1.7'/%3E%3Cpath d='M1.8 10.2c0-1.9 1.4-3.2 3.2-3.2s3.2 1.3 3.2 3.2z'/%3E%3Cpath d='M8.6 2.2a3.6 3.6 0 0 1 1.6 3.3' fill='none' stroke='black' stroke-width='1.1'/%3E%3Cpath d='M9 5.2l1.2 1.4 1.1-1.5z'/%3E%3C/svg%3E");
   mask-position: center;
   mask-repeat: no-repeat;
-  mask-size: 10px 10px;
+  mask-size: 14px 14px;
 }
 
-/* The editor's form button: the plate, pressed in a 44px place that reaches over the name line. */
+/* The editor's form button: the plate, pressed in a 44px place that reaches over the name line,
+   at least 44px wide even with the icon alone (direction.md 47). */
 .form-switch {
   position: relative;
   padding: 0;
@@ -1564,7 +1571,7 @@ input {
 .form-switch::after {
   content: "";
   position: absolute;
-  inset: -12.5px -6px;
+  inset: -10px min(-6px, calc((100% - 44px) / 2));
 }
 
 .form-switch[aria-disabled="true"] {
