@@ -8039,7 +8039,9 @@ li[data-dnd-dragging] > .drag-handle {
   background: var(--paper);
 }
 
+/* Registered: a thin solid line on the fog; dotted is only for empty and uploading (32.10). */
 .picture-slot.is-registered {
+  border: 1px solid var(--line);
   background: var(--fog);
 }
 

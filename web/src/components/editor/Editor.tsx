@@ -246,6 +246,15 @@ export function Editor({
   );
   /** The card pictures the server has, and those uploaded here (plan 3.1, 5.1). */
   const [known, setKnown] = useState(() => knownPictures(data.tactic));
+  // The local files' object URLs are freed with the editor, and when a reload replaces the pictures.
+  const knownNow = useRef(known);
+  knownNow.current = known;
+  useEffect(
+    () => () => {
+      for (const each of knownNow.current.values()) if (each.local) URL.revokeObjectURL(each.local);
+    },
+    [],
+  );
   /** The pictures a save deleted: an undo that brings one back cannot keep it (plan 3.4). */
   const [deletedBySave] = useState(() => new Set<string>());
   /** Why cards lost their pictures, until the next edit (direction.md 32.10). */
@@ -926,6 +935,7 @@ export function Editor({
   /** The tactic as read again, opened as the editor opens one. Gives what it opened. */
   function applyFresh(fresh: TacticEditResponse) {
     const pictures = knownPictures(fresh);
+    for (const each of known.values()) if (each.local) URL.revokeObjectURL(each.local);
     const next = withoutGonePictures(openingState(fresh), pictures);
     setKnown(pictures);
     setNotes(next.notes);

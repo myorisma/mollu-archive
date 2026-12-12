@@ -73,6 +73,10 @@ export function PictureField({ party, step }: { party: number; step: CardStep })
       URL.revokeObjectURL(preview);
       return;
     }
+    // What the editor keeps showing is the scaled picture (what is sent), not the original file.
+    const local = URL.createObjectURL(scaled.blob);
+    URL.revokeObjectURL(preview);
+    setUpload({ kind: 'uploading', preview: local, controller });
     try {
       const answer = await uploadCardPicture(
         pictures.publicId,
@@ -80,13 +84,20 @@ export function PictureField({ party, step }: { party: number; step: CardStep })
         scaled.name,
         controller.signal,
       );
+      // A cancel that came as the answer did is a cancel.
+      if (controller.signal.aborted) {
+        URL.revokeObjectURL(local);
+        return;
+      }
       const { id, ...stored } = answer;
-      pictures.add(id, { ...stored, local: preview });
+      pictures.add(id, { ...stored, local });
+      // The picture belongs to the step: an upload that lands after its card was closed still
+      // goes on that card.
       edit((now) => setPicture(now, party, step.id, { id }));
       setUpload({ kind: 'idle' });
       announce('그림을 등록했습니다.');
     } catch (error: unknown) {
-      URL.revokeObjectURL(preview);
+      URL.revokeObjectURL(local);
       if (controller.signal.aborted) return;
       setUpload({ kind: 'failed', reason: pictureErrorText(error) });
     }
@@ -102,6 +113,7 @@ export function PictureField({ party, step }: { party: number; step: CardStep })
 
   function remove() {
     setViewing(false);
+    setUpload((now) => (now.kind === 'failed' ? { kind: 'idle' } : now));
     edit((now) => setPicture(now, party, step.id, null));
     announce('그림을 지웠습니다.');
     focusLater(pictureAddFocus(step.id));
@@ -115,6 +127,10 @@ export function PictureField({ party, step }: { party: number; step: CardStep })
     const onPaste = (event: ClipboardEvent) => {
       const target = event.target instanceof Element ? event.target : null;
       if (target?.closest('dialog') || root.current?.closest('[hidden]')) return;
+      // Text pasted into a field (the memo, the title) stays that field's.
+      if (target?.closest('input, textarea, [contenteditable]:not([contenteditable="false"])')) {
+        if (hasText(event.clipboardData)) return;
+      }
       const file = pastedPicture(event.clipboardData);
       if (!file) return;
       event.preventDefault();
@@ -124,14 +140,19 @@ export function PictureField({ party, step }: { party: number; step: CardStep })
     return () => document.removeEventListener('paste', onPaste);
   }, []);
 
+  // A failed upload on a registered card is a failed replace: the slot stays registered and its
+  // reason shows under the row. Only a failed first upload gives the failed slot.
+  const failedFirst = upload.kind === 'failed' && !known;
+  const failedReplace = upload.kind === 'failed' && known ? upload.reason : null;
   const state =
     upload.kind === 'uploading'
       ? 'is-uploading'
-      : upload.kind === 'failed'
+      : failedFirst
         ? 'is-failed'
         : known
           ? 'is-registered'
           : 'is-empty';
+  const hint = pasteHint();
   const source = known ? thumbSource(known) : null;
 
   return (
@@ -147,7 +168,7 @@ export function PictureField({ party, step }: { party: number; step: CardStep })
               <img className="picture-preview" src={upload.preview} alt="" />
               <progress className="picture-progress" aria-label="그림 올리는 중" />
             </>
-          ) : upload.kind === 'failed' ? (
+          ) : failedFirst ? (
             <button type="button" className="picture-add" onClick={pick}>
               다시 고르기
             </button>
@@ -177,7 +198,7 @@ export function PictureField({ party, step }: { party: number; step: CardStep })
               onClick={pick}
             >
               그림 등록
-              <span className="picture-hint">Ctrl+V로 붙여넣기</span>
+              {hint && <span className="picture-hint">{hint}</span>}
             </button>
           )}
         </div>
@@ -187,7 +208,7 @@ export function PictureField({ party, step }: { party: number; step: CardStep })
               취소
             </button>
           </div>
-        ) : upload.kind === 'failed' ? (
+        ) : failedFirst ? (
           <p className="picture-reason" role="alert">
             {upload.reason}
           </p>
@@ -204,6 +225,11 @@ export function PictureField({ party, step }: { party: number; step: CardStep })
           )
         )}
       </div>
+      {failedReplace && (
+        <p className="picture-reason" role="alert">
+          {failedReplace}
+        </p>
+      )}
       {note && <PictureNoteLine note={note} onRedo={pictures.redo} />}
       <input
         ref={input}
@@ -233,6 +259,20 @@ export function PictureField({ party, step }: { party: number; step: CardStep })
     </div>
   );
 }
+
+/**
+ * The slot's paste hint (32.10): Ctrl+V, ⌘V on an Apple platform, and none where the pointer is a
+ * touch with no hover (nothing to paste with).
+ */
+function pasteHint(): string | null {
+  if (window.matchMedia?.('(hover: none) and (pointer: coarse)').matches) return null;
+  const nav = navigator as Navigator & { userAgentData?: { platform?: string } };
+  const platform = nav.userAgentData?.platform || nav.platform || nav.userAgent || '';
+  return /mac|iphone|ipad|ios/i.test(platform) ? '⌘V로 붙여넣기' : 'Ctrl+V로 붙여넣기';
+}
+
+/** True when [data] carries plain text: a paste into a text field then belongs to the field. */
+const hasText = (data: DataTransfer | null) => Array.from(data?.types ?? []).includes('text/plain');
 
 /** The first picture file on the clipboard, if any. */
 function pastedPicture(data: DataTransfer | null): File | null {

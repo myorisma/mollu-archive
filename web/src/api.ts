@@ -410,6 +410,8 @@ export async function uploadCardPicture(
   form.append('file', file, name);
   const url = `/api/v1/tactics/${encodeURIComponent(publicId)}/pictures`;
   const response = await send('POST', url, form, signal);
+  // A cancel that came after the answer began must not count as a success.
+  signal?.throwIfAborted();
   return (await response.json()) as CardPicture;
 }
 

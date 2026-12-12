@@ -40,6 +40,12 @@ export type PictureCanvas = {
   ): Promise<Blob | null>;
 };
 
+/** The largest lossless picture sent; the server refuses more than 8 MiB (plan 4). */
+const MAX_LOSSLESS_BYTES = 8 * 1024 * 1024;
+
+/** The quality of the lossy fallback for a picture over [MAX_LOSSLESS_BYTES]. */
+const LOSSY_QUALITY = 0.92;
+
 /** A picture ready to send: lossless, the long side at most [PICTURE_LONG_SIDE]. */
 export type ScaledPicture = { blob: Blob; width: number; height: number; name: string };
 
@@ -66,12 +72,29 @@ export async function scalePicture(file: Blob, canvas: PictureCanvas): Promise<S
     const { width, height } = fitSize(decoded.width, decoded.height);
     // Chromium encodes quality 1 as lossless WebP.
     const webp = await canvas.encode(decoded.source, width, height, 'image/webp', 1);
+    let lossless: ScaledPicture;
     if (webp && webp.type === 'image/webp' && (await isLosslessWebp(webp))) {
-      return { blob: webp, width, height, name: 'picture.webp' };
+      lossless = { blob: webp, width, height, name: 'picture.webp' };
+    } else {
+      const png = await canvas.encode(decoded.source, width, height, 'image/png');
+      if (!png) throw new Error('The canvas gave no picture.');
+      lossless = { blob: png, width, height, name: 'picture.png' };
     }
-    const png = await canvas.encode(decoded.source, width, height, 'image/png');
-    if (!png) throw new Error('The canvas gave no picture.');
-    return { blob: png, width, height, name: 'picture.png' };
+    if (lossless.blob.size <= MAX_LOSSLESS_BYTES) return lossless;
+    // AI pick: a lossless picture over the server's 8 MiB would be refused (pictureTooLarge), so a
+    // lossy one at quality 0.92 is sent instead: WebP where the browser makes it, else JPEG.
+    const lossyWebp = await canvas.encode(
+      decoded.source,
+      width,
+      height,
+      'image/webp',
+      LOSSY_QUALITY,
+    );
+    if (lossyWebp?.type === 'image/webp') {
+      return { blob: lossyWebp, width, height, name: 'picture.webp' };
+    }
+    const jpeg = await canvas.encode(decoded.source, width, height, 'image/jpeg', LOSSY_QUALITY);
+    return jpeg ? { blob: jpeg, width, height, name: 'picture.jpg' } : lossless;
   } finally {
     decoded.close?.();
   }
