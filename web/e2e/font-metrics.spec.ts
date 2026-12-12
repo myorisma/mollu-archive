@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { sampleForecast } from '../src/testing/forecastFixtures';
-import { inkAbove, inkAboveOnWholePixel, inkRows, onWholePixel } from './ink';
+import { inkAbove, inkAboveOnWholePixel, inkRows, onWholePixel, settledBox } from './ink';
 import { READ_EXAMPLE_ID, readPath } from './tactics';
 
 // The places that the font's metric overrides (direction.md 3.5) would move by half a pixel or
@@ -107,6 +107,8 @@ const textHidden = (element: HTMLElement | SVGElement) => {
 async function expectTickAsTallAsText(page: Page, slot: Locator, topHigh = 0.5): Promise<void> {
   await page.addStyleTag({ content: '.ink-no-tick::before { visibility: hidden !important; }' });
   await slot.scrollIntoViewIfNeeded();
+  // A late answer above the list can still push the cards down (306px seen in WebKit).
+  await settledBox(slot);
   const text = await inkRows(page, slot, slot, textHidden);
   const tick = await inkRows(page, slot, slot, (element) => element.classList.add('ink-no-tick'));
   if (!text || !tick) throw new Error('the slot drew nothing');

@@ -110,7 +110,7 @@ export async function inkAbove(
  * [part]'s box once the page stops moving it: the same box over 500ms of frames. Late answers
  * (the filter's lists, the pictures) can still push the cards down by a fraction of a pixel.
  */
-async function settledBox(part: Locator): Promise<{ x: number; y: number }> {
+export async function settledBox(part: Locator): Promise<{ x: number; y: number }> {
   let last = await part.boundingBox();
   let since = Date.now();
   const deadline = Date.now() + 10_000;
