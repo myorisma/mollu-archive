@@ -372,6 +372,26 @@ test("centres a divider's label that fits between equal 6px sides, its focus rin
       }
     }
   }
+  // A phone at 390: no scrollbar and no kept room, as every project here keeps one. There the
+  // open "2페이즈" fits and is centred.
+  const setPhoneScrollbar = (on: boolean) =>
+    page.evaluate((on) => {
+      const root = document.documentElement;
+      root.style.scrollbarGutter = on ? 'auto' : '';
+      root.style.scrollbarWidth = on ? 'none' : '';
+    }, on);
+  await setPhoneScrollbar(true);
+  try {
+    const divider = box(page).locator('.edit-steps > li.step-divider-edit').nth(1);
+    const { row, label } = await dividerBoxes(divider, true);
+    expect(fitsIn(row, label, true), 'phone 390 open, "2페이즈"').toBe(true);
+    expect(
+      Math.abs(label.x + label.width / 2 - (row.x + row.width / 2)),
+      'phone 390 open, "2페이즈"',
+    ).toBeLessThanOrEqual(1);
+  } finally {
+    await setPhoneScrollbar(false);
+  }
 });
 
 // Main's pick (2026-12-12, AI): a long label never becomes a column of one word per line. The
