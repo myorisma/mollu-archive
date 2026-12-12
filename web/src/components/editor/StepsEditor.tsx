@@ -38,6 +38,8 @@ import { BLOCK_TOOLS_HINT, blockWords, FullMoveNotes, useBlockTools } from './Bl
 import { CopyWarning } from './CopyWarning';
 import { errorsAt, FieldErrors, focusPressed, useEditor } from './EditorContext';
 import { ClosingDivider, StartHpDivider } from './FixedDivider';
+import { PictureField } from './PictureField';
+import { ClosedCardPicture } from './PicturesContext';
 import {
   BlockDragCopy,
   DraggableBlock,
@@ -656,6 +658,7 @@ const StepItem = memo(function StepItem({
         focusKey={stepFocus(step.id)}
         drag={drag}
         slot={place}
+        side={<ClosedCardPicture party={party} step={step} />}
       >
         {copyWarning && <CopyWarning />}
         <FieldErrors texts={errors} />
@@ -937,21 +940,25 @@ function ChosenCard({
             </button>
           </p>
         )}
-        <div className="field memo-edit">
-          <label htmlFor={memoId}>메모</label>
-          <textarea
-            id={memoId}
-            rows={1}
-            value={step.memo ?? ''}
-            onChange={(event) => edit((now) => setMemo(now, party, step.id, event.target.value))}
-            onFocus={(event) => growMemo(event.currentTarget, false)}
-            onInput={(event) => growMemo(event.currentTarget, true)}
-            onBlur={(event) => {
-              // Back to one line, showing the first: CSS cannot reset the scroll (32.8).
-              event.currentTarget.style.height = '';
-              event.currentTarget.scrollTop = 0;
-            }}
-          />
+        {/* The memo and the picture: the right column of the side layout (37.2). */}
+        <div className="card-side">
+          <div className="field memo-edit">
+            <label htmlFor={memoId}>메모</label>
+            <textarea
+              id={memoId}
+              rows={1}
+              value={step.memo ?? ''}
+              onChange={(event) => edit((now) => setMemo(now, party, step.id, event.target.value))}
+              onFocus={(event) => growMemo(event.currentTarget, false)}
+              onInput={(event) => growMemo(event.currentTarget, true)}
+              onBlur={(event) => {
+                // Back to one line, showing the first: CSS cannot reset the scroll (32.8).
+                event.currentTarget.style.height = '';
+                event.currentTarget.scrollTop = 0;
+              }}
+            />
+          </div>
+          <PictureField party={party} step={step} />
         </div>
         {copyWarning && <CopyWarning />}
       </div>

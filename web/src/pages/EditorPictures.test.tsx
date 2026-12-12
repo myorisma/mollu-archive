@@ -166,7 +166,10 @@ describe('the picture slot', () => {
   });
 
   it('uploads a chosen file, shows it at once, and the save sends its ID', async () => {
-    const server = editServer({ [UPLOAD]: () => uploaded('p_new'), [PUT]: savedAnswer });
+    const server = editServer(
+      { [UPLOAD]: () => uploaded('p_new'), [PUT]: savedAnswer },
+      tacticWith({}, []),
+    );
     await openEditor();
     openCard('코스트 6.5');
     await choose('s1');
@@ -185,7 +188,7 @@ describe('the picture slot', () => {
   });
 
   it('takes a picture pasted with Ctrl+V on the chosen card', async () => {
-    const server = editServer({ [UPLOAD]: () => uploaded('p_pasted') });
+    const server = editServer({ [UPLOAD]: () => uploaded('p_pasted') }, tacticWith({}, []));
     await openEditor();
     openCard('코스트 6.5');
     const file = aPicture();
@@ -201,7 +204,7 @@ describe('the picture slot', () => {
   });
 
   it('says a refused upload in Korean words', async () => {
-    editServer({ [UPLOAD]: () => problem(400, 'pictureFormat') });
+    editServer({ [UPLOAD]: () => problem(400, 'pictureFormat') }, tacticWith({}, []));
     await openEditor();
     openCard('코스트 6.5');
     await choose('s1');
@@ -305,7 +308,7 @@ describe('a picture the server no longer has', () => {
   });
 
   it('comes off with the undo notice and [다시 실행] when the undo takes it off', async () => {
-    editServer({ [UPLOAD]: () => uploaded('p_new') });
+    editServer({ [UPLOAD]: () => uploaded('p_new') }, tacticWith({}, []));
     await openEditor();
     openCard('코스트 6.5');
     await choose('s1');
