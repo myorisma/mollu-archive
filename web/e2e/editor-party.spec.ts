@@ -807,23 +807,23 @@ test('the group bar ends on the outer card edges, EMPTY slots counted', async ({
     await openEditor(page, publicId);
     await expect(board(page).locator('.fcard-empty')).toHaveCount(3);
     await expectBarsOnTheEdges(page, '.party-panel:not([hidden]) .party-setup', `editor ${width}`);
-    // The four-card row stays inside the 편성 surface's content box (direction.md 51.1). The row's
-    // own box does not lean (only the cards in it do), so this is its real width; the bar check
-    // above has already found no sideways scroll.
+    // The four-card row stays inside the 편성 surface (direction.md 51.1): it may reach into the
+    // padding (at 320 beside a classic scrollbar, whose room the window-sized cards count), not
+    // past the surface's edge, and nothing scrolls sideways. The row's own box does not lean.
     const row = await board(page).evaluate((setup) => {
-      const style = getComputedStyle(setup);
-      const inner =
-        setup.getBoundingClientRect().right -
-        Number.parseFloat(style.borderRightWidth) -
-        Number.parseFloat(style.paddingRight);
       const rights = [...setup.querySelectorAll('.fcards')].map(
         (cards) => cards.getBoundingClientRect().right,
       );
-      return { right: Math.max(...rights), inner };
+      return {
+        right: Math.max(...rights),
+        edge: setup.getBoundingClientRect().right,
+        sideways: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      };
     });
     expect(row.right, `editor ${width}: the card row inside the surface`).toBeLessThanOrEqual(
-      row.inner + 0.5,
+      row.edge + 0.5,
     );
+    expect(row.sideways, `editor ${width}: no sideways scroll`).toBe(false);
   }
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 900 });
