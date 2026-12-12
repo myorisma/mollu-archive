@@ -475,7 +475,7 @@ describe('the focus after an upload', () => {
     expect(document.activeElement).toBe(thumbButton());
   });
 
-  it('returns to the thumbnail after a replace fails', async () => {
+  it('returns to 바꾸기 after a replace fails (the slot stays registered)', async () => {
     editServer(
       { [UPLOAD]: () => problem(429, 'pictureHourly') },
       tacticWith({ s1: 'p_live' }, ['p_live']),
@@ -483,7 +483,7 @@ describe('the focus after an upload', () => {
     await openEditor();
     openCard('코스트 6.5');
     await choose('s1');
-    expect(document.activeElement).toBe(thumbButton());
+    expect(document.activeElement).toBe(within(card('s1')).getByRole('button', { name: '바꾸기' }));
   });
 
   it('returns to the thumbnail after 바꾸기 of the large view lands', async () => {
