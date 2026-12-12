@@ -1,5 +1,7 @@
 package mollu.archive.assets
 
+import java.time.Instant
+
 /**
  * A general asset store (plan step 4, section 3): the images the site shows, kept by key. Kinds
  * of assets are told apart by the key prefix ([AssetPrefixes]); the store itself knows no kind.
@@ -19,6 +21,12 @@ package mollu.archive.assets
 interface AssetStore {
     /** The keys under [prefix] (for example `students/icon/`), in key order. `""` lists every key. */
     fun list(prefix: String): List<String>
+
+    /**
+     * The keys under [prefix] with the time each was last written, in key order. The card picture
+     * cleanup sweeps keys without a row only once they are older than its grace window.
+     */
+    fun listWithTimes(prefix: String): List<ListedKey>
 
     /** The content of [key], or null when there is no such object. */
     fun read(key: String): ByteArray?
@@ -52,6 +60,12 @@ interface AssetStore {
      */
     fun checkWritable(prefix: String)
 }
+
+/** A key of [AssetStore.listWithTimes] and when it was last written. */
+data class ListedKey(
+    val key: String,
+    val modified: Instant,
+)
 
 /** The store refused a call or could not do it. A copy run that meets one fails (exit code 1). */
 class AssetStoreException(

@@ -54,9 +54,21 @@ class CardPictureSpool(
         action: SpoolAction,
     ) {
         checkId(pictureId)
-        val job = """{"action":"${action.code}","pictureId":"$pictureId"}""" + "\n"
-        write("$pictureId.${action.code}$JOB", job.toByteArray(Charsets.US_ASCII))
+        write(jobName(pictureId, action), jobContent(pictureId, action))
     }
+
+    /** The jobs in the folder, read by the worker (stub). */
+    fun scan(): SpoolScan = SpoolScan(emptyList(), 0)
+
+    /** The spool file [suffix] of [pictureId], or null when there is none (stub). */
+    fun readFile(
+        pictureId: String,
+        suffix: String,
+        maxBytes: Int,
+    ): ByteArray? = null
+
+    /** Removes [job]'s file and its picture's spool files (stub). */
+    fun finish(job: SpoolJob) = Unit
 
     private fun write(
         name: String,
@@ -87,5 +99,34 @@ class CardPictureSpool(
 
         /** `p_` and 16 hex digits, the form of `card_pictures.id`. */
         val PICTURE_ID = Regex("^p_[0-9a-f]{16}$")
+
+        fun jobName(
+            pictureId: String,
+            action: SpoolAction,
+        ): String = "$pictureId.${action.code}$JOB"
+
+        /** The only content a job file may have: exactly what [writeJob] writes. */
+        fun jobContent(
+            pictureId: String,
+            action: SpoolAction,
+        ): ByteArray =
+            ("""{"action":"${action.code}","pictureId":"$pictureId"}""" + "\n").toByteArray(Charsets.US_ASCII)
     }
 }
+
+/** A job the worker accepted: a well-formed picture ID and a known action, and nothing else. */
+data class SpoolJob(
+    val pictureId: String,
+    val action: SpoolAction,
+)
+
+/** The jobs of one look into the spool, and how many job files were refused. */
+class SpoolScan(
+    val jobs: List<SpoolJob>,
+    val refused: Int,
+)
+
+/** A spool file the worker will not read: a link, not a regular file, or too large. */
+class SpoolRefusedException(
+    message: String,
+) : RuntimeException(message)

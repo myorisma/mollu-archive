@@ -84,7 +84,8 @@ abstract class CardPictureDbTest : TacticDbTest() {
 
     /**
      * A `card_pictures` row as an upload (or, with [sourceId], a fork) leaves it, with both files in
-     * the local store unless not [files]. [createdAgo] moves its creation time back.
+     * the local store unless not [files]. [createdAgo] moves its creation time back (and its removal
+     * time, for a removed row). Not [stored]: the worker has not put its files in the store yet.
      */
     fun insertPicture(
         tacticId: Long?,
@@ -96,6 +97,7 @@ abstract class CardPictureDbTest : TacticDbTest() {
         sha256: String = "a".repeat(64),
         createdAgo: Duration = Duration.ofMinutes(5),
         files: Boolean = true,
+        stored: Boolean = true,
     ): String {
         val id = "p_" + hex(8)
         val name = hex(16) + ".webp"
@@ -115,7 +117,7 @@ abstract class CardPictureDbTest : TacticDbTest() {
             .set(CARD_PICTURES.BYTES, bytes)
             .set(CARD_PICTURES.STATE, state)
             .set(CARD_PICTURES.REMOVED_REASON, removedReason ?: if (state == "removed") "orphan" else null)
-            .set(CARD_PICTURES.STORED_AT, created)
+            .set(CARD_PICTURES.STORED_AT, if (stored) created else null)
             .set(CARD_PICTURES.CREATED_AT, created)
             .set(CARD_PICTURES.ATTACHED_AT, if (state == "attached") created else null)
             .set(CARD_PICTURES.REMOVED_AT, if (state == "removed") created else null)

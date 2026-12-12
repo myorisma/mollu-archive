@@ -80,6 +80,21 @@ class S3AssetStoreTest : AssetStoreContract() {
     }
 
     @Test
+    fun `a card picture goes out with a one-day cache header, not the immutable year`() {
+        val key = "${AssetPrefixes.USER_CARD_PICTURES}0123456789abcdef0123456789abcdef.webp"
+        val thumb = "${AssetPrefixes.USER_CARD_PICTURES}thumb/0123456789abcdef0123456789abcdef.webp"
+
+        store.put(key, TestWebp.bytes(1), WEBP)
+        store.put(thumb, TestWebp.bytes(2), WEBP)
+
+        assertEquals(
+            listOf("public, max-age=86400", "public, max-age=86400"),
+            fake.requests("PUT").map { it.headers["cache-control"] },
+        )
+        assertEquals(S3AssetStore.CARD_PICTURE_CACHE_CONTROL, fake.objects.getValue(key).cacheControl)
+    }
+
+    @Test
     fun `bytes that arrive damaged are refused by their checksum`() {
         fake.damageNextPut = true
 

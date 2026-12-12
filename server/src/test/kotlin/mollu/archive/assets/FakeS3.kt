@@ -7,6 +7,8 @@ import java.net.InetSocketAddress
 import java.net.URLDecoder
 import java.net.URLEncoder
 import java.security.MessageDigest
+import java.time.Instant
+import java.time.temporal.ChronoUnit
 import java.util.Base64
 import java.util.concurrent.ConcurrentSkipListMap
 import java.util.concurrent.CopyOnWriteArrayList
@@ -15,7 +17,8 @@ import java.util.concurrent.CopyOnWriteArrayList
  * A fake S3 on 127.0.0.1 for the S3 store's tests (plan step 4, section 14, test 1), reached as
  * `localhost` ([endpoint]). No internet, no AWS. It answers the path-style calls [S3AssetStore]
  * makes on one bucket: `PUT`, `GET`, `HEAD`
- * and `DELETE` of `/<bucket>/<key>`, and `ListObjectsV2` (`GET /<bucket>?list-type=2`) cut into
+ * and `DELETE` of `/<bucket>/<key>`, and `ListObjectsV2` (`GET /<bucket>?list-type=2`, with each key's
+ * `LastModified`) cut into
  * pages of [pageSize] keys, so that paging is exercised.
  *
  * Like S3 it checks the `x-amz-checksum-sha256` of a `PUT` against the bytes it got (400
@@ -31,6 +34,7 @@ class FakeS3(
         val bytes: ByteArray,
         val contentType: String?,
         val cacheControl: String?,
+        val modified: Instant = Instant.now(),
     )
 
     class Request(
@@ -187,6 +191,11 @@ class FakeS3(
                 append("<IsTruncated>").append(truncated).append("</IsTruncated>")
                 for (key in page) {
                     append("<Contents><Key>").append(name(key)).append("</Key>")
+                    objects[key]?.let {
+                        append(
+                            "<LastModified>",
+                        ).append(it.modified.truncatedTo(ChronoUnit.MILLIS)).append("</LastModified>")
+                    }
                     append("<Size>").append(objects[key]?.bytes?.size ?: 0).append("</Size>")
                     append("<StorageClass>STANDARD</StorageClass></Contents>")
                 }

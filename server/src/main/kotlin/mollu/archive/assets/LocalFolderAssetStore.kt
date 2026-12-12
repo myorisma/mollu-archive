@@ -47,6 +47,8 @@ class LocalFolderAssetStore(
         }
     }
 
+    override fun listWithTimes(prefix: String): List<ListedKey> = emptyList()
+
     override fun read(key: String): ByteArray? {
         val file = file(key)
         return io("read $key") {

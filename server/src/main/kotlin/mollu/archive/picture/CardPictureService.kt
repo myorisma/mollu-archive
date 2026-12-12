@@ -24,10 +24,15 @@ import java.util.HexFormat
 /**
  * `mollu.card-pictures.*`. [spool] is the hand-over folder of [CardPictureSpool]: relative to the
  * working directory unless absolute. Production sets the folder the worker reads.
+ * [distributionId] is the asset CDN's CloudFront distribution, read only by the worker
+ * ([CardPictureWorker]) to invalidate removed pictures; empty means no CDN (development, tests, and
+ * while Caddy serves the assets). As environment variables: `MOLLU_CARDPICTURES_SPOOL`,
+ * `MOLLU_CARDPICTURES_DISTRIBUTIONID`.
  */
 @ConfigurationProperties("mollu.card-pictures")
 data class CardPicturesProperties(
     val spool: String = "storage/card-picture-spool",
+    val distributionId: String? = null,
 )
 
 @Configuration(proxyBeanMethods = false)

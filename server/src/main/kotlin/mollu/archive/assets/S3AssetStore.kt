@@ -51,6 +51,8 @@ class S3AssetStore(
         }
     }
 
+    override fun listWithTimes(prefix: String): List<ListedKey> = emptyList()
+
     override fun read(key: String): ByteArray? {
         AssetKeys.checkKey(key)
         return call("read $key") {
@@ -134,6 +136,12 @@ class S3AssetStore(
     companion object {
         /** Every object is named by its content (see [AssetStore]), so browsers and the CDN keep it a year. */
         const val CACHE_CONTROL = "public, max-age=31536000, immutable"
+
+        /**
+         * The card pictures (card pictures plan 3.3): random keys, never rewritten, but a removed
+         * picture must leave browsers within a day, so one day and no `immutable`.
+         */
+        const val CARD_PICTURE_CACHE_CONTROL = "public, max-age=86400"
 
         /** The name start of [checkWritable]'s probe objects. */
         const val PROBE = "_probe-"
