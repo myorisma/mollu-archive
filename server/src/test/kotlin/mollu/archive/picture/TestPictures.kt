@@ -20,7 +20,8 @@ import javax.imageio.stream.MemoryCacheImageOutputStream
  * chunk.
  */
 object TestPictures {
-    val PNG_SIGNATURE = byteArrayOf(0x89.toByte(), 'P'.code.toByte(), 'N'.code.toByte(), 'G'.code.toByte(), 13, 10, 26, 10)
+    val PNG_SIGNATURE =
+        byteArrayOf(0x89.toByte(), 'P'.code.toByte(), 'N'.code.toByte(), 'G'.code.toByte(), 13, 10, 26, 10)
 
     fun solid(
         width: Int,
@@ -48,9 +49,17 @@ object TestPictures {
             }
         }
 
-    fun png(image: BufferedImage): ByteArray = ByteArrayOutputStream().also { ImageIO.write(image, "png", it) }.toByteArray()
+    fun png(image: BufferedImage): ByteArray =
+        ByteArrayOutputStream()
+            .also {
+                ImageIO.write(image, "png", it)
+            }.toByteArray()
 
-    fun jpeg(image: BufferedImage): ByteArray = ByteArrayOutputStream().also { ImageIO.write(image, "jpeg", it) }.toByteArray()
+    fun jpeg(image: BufferedImage): ByteArray =
+        ByteArrayOutputStream()
+            .also {
+                ImageIO.write(image, "jpeg", it)
+            }.toByteArray()
 
     /** A lossless or lossy WebP of [image], through the JNI encoder. */
     fun webp(
@@ -262,8 +271,9 @@ object TestPictures {
     private fun leInt(
         b: ByteArray,
         p: Int,
-    ): Int = (b[p].toInt() and 0xFF) or ((b[p + 1].toInt() and 0xFF) shl 8) or ((b[p + 2].toInt() and 0xFF) shl 16) or
-        ((b[p + 3].toInt() and 0xFF) shl 24)
+    ): Int =
+        (b[p].toInt() and 0xFF) or ((b[p + 1].toInt() and 0xFF) shl 8) or ((b[p + 2].toInt() and 0xFF) shl 16) or
+            ((b[p + 3].toInt() and 0xFF) shl 24)
 
     private fun riff(vararg chunks: ByteArray): ByteArray {
         val body = ByteArrayOutputStream()

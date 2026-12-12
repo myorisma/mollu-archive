@@ -36,7 +36,13 @@ class CardPictureCodecTest {
                     .toByteArray(),
                 """<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg"/>""".toByteArray(),
                 ByteArray(0),
-                byteArrayOf('G'.code.toByte(), 'I'.code.toByte(), 'F'.code.toByte(), '8'.code.toByte(), '9'.code.toByte()),
+                byteArrayOf(
+                    'G'.code.toByte(),
+                    'I'.code.toByte(),
+                    'F'.code.toByte(),
+                    '8'.code.toByte(),
+                    '9'.code.toByte(),
+                ),
             )
         for (bytes in refused) {
             assertEquals(PictureRejection.FORMAT, rejection(bytes), String(bytes))
@@ -177,7 +183,10 @@ class CardPictureCodecTest {
         assertEquals(StoredFormat.WEBP, PictureEncoders.choose { }.format)
     }
 
-    private fun rejection(bytes: ByteArray): PictureRejection = assertThrows<PictureRejectedException> { codec.process(bytes) }.rejection
+    private fun rejection(bytes: ByteArray): PictureRejection =
+        assertThrows<PictureRejectedException> {
+            codec.process(bytes)
+        }.rejection
 
     /** Decodes a stored WebP with the pure Java reader. */
     private fun decode(webp: ByteArray): BufferedImage {
