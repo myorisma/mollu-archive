@@ -23,6 +23,11 @@ class FakeObserver {
 function setUp(width: number) {
   vi.stubGlobal('IntersectionObserver', FakeObserver);
   vi.stubGlobal('innerWidth', width);
+  // The page's width without the scrollbar's room, which the player measures (direction.md 33.2).
+  Object.defineProperty(document.documentElement, 'clientWidth', {
+    value: width,
+    configurable: true,
+  });
   vi.stubGlobal(
     'matchMedia',
     vi.fn((query: string) => {

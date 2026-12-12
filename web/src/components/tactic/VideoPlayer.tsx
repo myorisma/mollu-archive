@@ -136,7 +136,10 @@ function miniPlace(columnRight: number): Mini {
     typeof window.matchMedia === 'function'
       ? !window.matchMedia('(width < 40rem)').matches
       : window.innerWidth >= 640;
-  const width = Math.min(SIDE.max, Math.floor(window.innerWidth - columnRight - SIDE.gap));
+  const width = Math.min(
+    SIDE.max,
+    Math.floor(document.documentElement.clientWidth - columnRight - SIDE.gap),
+  );
   return wide && width >= SIDE.min ? { mode: 'side', width } : { mode: 'dock' };
 }
 
