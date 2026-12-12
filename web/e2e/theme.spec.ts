@@ -216,10 +216,15 @@ test('a dark OS setting leaves the site light', async ({ page }, testInfo) => {
 });
 
 /**
- * A point right of the text column, away from the sidebar. Desktop Chrome and a context made with
- * no viewport (Playwright's default) are both 1280 wide.
+ * A point in the content area's right padding, right of the text column and away from the sidebar:
+ * 4px inside main's right edge, 360px down. Taken from main itself, not the window's width, as a
+ * scrollbar gutter (direction.md 33.2) may sit between them and show the root's paper.
  */
-const BACKGROUND_POINT = { x: 1276, y: 360 };
+async function backgroundPoint(page: Page): Promise<{ x: number; y: number }> {
+  const main = await page.getByRole('main').boundingBox();
+  if (!main) throw new Error('main is not drawn');
+  return { x: Math.floor(main.x + main.width) - 4, y: 360 };
+}
 
 /**
  * The color the browser painted at [point], as "r,g,b", from a screenshot of that one pixel.
@@ -283,7 +288,8 @@ test('a browser forcing pages dark leaves the site light', async ({
     await openHome(page);
     await expectTheme(page, 'light');
     // And painted light. Only the content area has a background at the point, and that is the
-    // light --ground (direction.md 51.1).
+    // light --ground (direction.md 51.1); forced dark would have darkened it.
+    const point = await backgroundPoint(page);
     const covering = await page.evaluate(
       ({ x, y }) =>
         document
@@ -291,10 +297,10 @@ test('a browser forcing pages dark leaves the site light', async ({
           .filter((element) => element !== document.body && element !== document.documentElement)
           .filter((element) => getComputedStyle(element).backgroundColor !== 'rgba(0, 0, 0, 0)')
           .map((element) => element.localName),
-      BACKGROUND_POINT,
+      point,
     );
     expect(covering, 'elements with a background at the point').toEqual(['main']);
-    expect(await paintedColor(page, BACKGROUND_POINT)).toBe('232,240,248');
+    expect(await paintedColor(page, point)).toBe('232,240,248');
   } finally {
     await browser.close();
   }
