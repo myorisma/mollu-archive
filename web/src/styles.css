@@ -6975,6 +6975,12 @@ details[open] > .fold-summary::after {
   box-shadow: inset 0 0 0 1px var(--error);
 }
 
+/* The reading of what is typed, at the start of the hint (design standard 48.3). */
+.timing-reading {
+  color: var(--ink);
+  font-weight: 700;
+}
+
 /* A divider of the editor: the read look, its label a button that opens it. */
 .divider-toggle {
   min-height: 2.75rem;
