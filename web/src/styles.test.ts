@@ -1641,14 +1641,26 @@ describe('the page ground and the raised surfaces (direction.md 51.1)', () => {
           ),
       ).map((rule) => [...rule.within, rule.selector].join(' ')),
     ).toEqual(['@media (width < 22.5rem) .party-setup']);
-    // Below 64rem the palette stacks above the party (5.8 "Narrow screens"); the hint and the
-    // one-column 택틱 정보 grid stay at 48rem.
-    const narrow = ['@media (width < 64rem)'];
-    expect(onlyRule('.editor-grid', narrow).get('grid-template-columns')).toBe('minmax(0, 1fr)');
-    expect(onlyRule('.palette', narrow).get('position')).toBe('static');
+    // The palette stacks above the party while the editor's page content is under 49rem, a
+    // container query from 48rem windows, the window rule below them (5.8 "Narrow screens"); the
+    // hint and the one-column 택틱 정보 grid stay at 48rem. No 64rem window rule.
+    expect(
+      onlyRule('.site-frame > .page:has(> .editor)', ['@media (width >= 48rem)']).get('container'),
+    ).toBe('page / inline-size');
+    for (const within of [['@container page (inline-size < 49rem)'], ['@media (width < 48rem)']]) {
+      expect(onlyRule('.editor-grid', within).get('grid-template-columns')).toBe('minmax(0, 1fr)');
+      expect(onlyRule('.palette', within).get('position')).toBe('static');
+      expect(onlyRule('.palette', within).get('max-height')).toBe('none');
+    }
     expect(
       RULES.filter((rule) => rule.selector === '.editor-grid').map((rule) => rule.within.join(' ')),
-    ).toEqual(['', '@media (width < 64rem)']);
+    ).toEqual(['', '@media (width < 48rem)', '@container page (inline-size < 49rem)']);
+    expect(
+      RULES.some(
+        (rule) =>
+          rule.within.includes('@media (width < 64rem)') && /editor|palette/.test(rule.selector),
+      ),
+    ).toBe(false);
     expect(onlyRule('.cover-grid', ['@media (width < 48rem)']).get('grid-template-columns')).toBe(
       'minmax(0, 1fr)',
     );

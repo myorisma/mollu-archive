@@ -4017,6 +4017,16 @@ input {
   max-width: none;
 }
 
+/* From 48rem the editor's page asks its own content width (direction.md 5.8 "Narrow screens"), as
+   the read screen does. Not below: a container is the containing block of position: fixed, and the
+   phone's add panel is a fixed bottom sheet. The other fixed layers are in the top layer (dialogs,
+   the star popover, the drag copy). */
+@media (width >= 48rem) {
+  .site-frame > .page:has(> .editor) {
+    container: page / inline-size;
+  }
+}
+
 /* A tool (direction.md 5.8 "Tool buttons"): 44px, 10px at the sides, xs Bold. */
 .tool-button {
   display: inline-flex;
@@ -8040,19 +8050,6 @@ li[data-dnd-dragging] > .drag-handle {
   display: none;
 }
 
-/* Below 64rem the palette stacks above the party (direction.md 5.8 "Narrow screens", 51.1): beside
-   it the 편성 surface could not hold the four fixed cards. */
-@media (width < 64rem) {
-  .editor-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .palette {
-    position: static;
-    max-height: none;
-  }
-}
-
 @media (width < 48rem) {
   .pc-notice {
     display: block;
@@ -8067,6 +8064,15 @@ li[data-dnd-dragging] > .drag-handle {
     line-height: round(1.7em, 1px);
   }
 
+  .editor-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .palette {
+    position: static;
+    max-height: none;
+  }
+
   .cover-grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -8079,6 +8085,20 @@ li[data-dnd-dragging] > .drag-handle {
   /* The bar does not stick here, so the chip stops --space-2 below the top of the screen. */
   .editor-lock {
     --lock-chip-stop: var(--space-2);
+  }
+}
+
+/* From 48rem the palette stacks above the party while the page content is under 49rem (direction.md
+   5.8 "Narrow screens"), so the sidebar's state counts: beside the 18rem palette the 편성 surface
+   cannot hold the four fixed cards there. Below 48rem the window rule above already stacks it. */
+@container page (inline-size < 49rem) {
+  .editor-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .palette {
+    position: static;
+    max-height: none;
   }
 }
 

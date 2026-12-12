@@ -267,8 +267,17 @@ test('the mouse drags a block in its card and to another card', async ({ page, c
   // Past the last block of the same card.
   const c = await blockButton(page, 'c').boundingBox();
   if (!c) throw new Error('not drawn');
-  await carry(page, blockButton(page, 'a'), { x: c.x + c.width + 10, y: c.y + c.height / 2 });
+  const pointer = { x: c.x + c.width + 10, y: c.y + c.height / 2 };
+  await carry(page, blockButton(page, 'a'), pointer);
   await expectShown(page, ['s1:b,c', 's2:d', 's3:', 's4:']);
+  // The copy is under the pointer: the editor's page is a container (direction.md 5.8), the
+  // containing block of a fixed layer, and the copy must not move with it.
+  const copy = await page.locator('.drag-copy').boundingBox();
+  if (!copy) throw new Error('no drag copy');
+  expect(pointer.x, 'the copy under the pointer').toBeGreaterThanOrEqual(copy.x - 2);
+  expect(pointer.x, 'the copy under the pointer').toBeLessThanOrEqual(copy.x + copy.width + 2);
+  expect(pointer.y, 'the copy under the pointer').toBeGreaterThanOrEqual(copy.y - 2);
+  expect(pointer.y, 'the copy under the pointer').toBeLessThanOrEqual(copy.y + copy.height + 2);
   await expect(page.locator('#card-s1 .block-slot')).toHaveCount(1);
   await page.mouse.up();
   await dropped(page);

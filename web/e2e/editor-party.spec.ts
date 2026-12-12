@@ -763,6 +763,28 @@ async function groupBars(page: Page, scope: string) {
   }, scope);
 }
 
+/**
+ * The four-card row stays inside the 편성 surface (direction.md 51.1): it may reach into the padding
+ * (at 320 beside a classic scrollbar, whose room the window-sized cards count), not past the
+ * surface's edge, and nothing scrolls sideways. The row's own box does not lean.
+ */
+async function expectRowInside(page: Page, where: string) {
+  const row = await board(page).evaluate((setup) => {
+    const rights = [...setup.querySelectorAll('.fcards')].map(
+      (cards) => cards.getBoundingClientRect().right,
+    );
+    return {
+      right: Math.max(...rights),
+      edge: setup.getBoundingClientRect().right,
+      sideways: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    };
+  });
+  expect(row.right, `${where}: the card row inside the surface`).toBeLessThanOrEqual(
+    row.edge + 0.5,
+  );
+  expect(row.sideways, `${where}: no sideways scroll`).toBe(false);
+}
+
 async function expectBarsOnTheEdges(page: Page, scope: string, where: string) {
   const bars = await groupBars(page, scope);
   expect(bars.length, `groups in ${where}`).toBeGreaterThan(0);
@@ -807,23 +829,7 @@ test('the group bar ends on the outer card edges, EMPTY slots counted', async ({
     await openEditor(page, publicId);
     await expect(board(page).locator('.fcard-empty')).toHaveCount(3);
     await expectBarsOnTheEdges(page, '.party-panel:not([hidden]) .party-setup', `editor ${width}`);
-    // The four-card row stays inside the 편성 surface (direction.md 51.1): it may reach into the
-    // padding (at 320 beside a classic scrollbar, whose room the window-sized cards count), not
-    // past the surface's edge, and nothing scrolls sideways. The row's own box does not lean.
-    const row = await board(page).evaluate((setup) => {
-      const rights = [...setup.querySelectorAll('.fcards')].map(
-        (cards) => cards.getBoundingClientRect().right,
-      );
-      return {
-        right: Math.max(...rights),
-        edge: setup.getBoundingClientRect().right,
-        sideways: document.documentElement.scrollWidth > document.documentElement.clientWidth,
-      };
-    });
-    expect(row.right, `editor ${width}: the card row inside the surface`).toBeLessThanOrEqual(
-      row.edge + 0.5,
-    );
-    expect(row.sideways, `editor ${width}: no sideways scroll`).toBe(false);
+    await expectRowInside(page, `editor ${width}`);
   }
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 900 });
@@ -926,5 +932,37 @@ test('the group bar of the board card preview ends on the card edges, inside its
         expect(room.touchesMark, `${where} ${width}: the like mark`).toBe(false);
       }
     }
+  }
+});
+
+// direction.md 5.8 "Narrow screens": the palette sits beside the party only while the page content
+// is 49rem or more, so the sidebar's state counts. At every frame width the 편성 row stays inside
+// its surface and nothing scrolls sideways.
+test('the 편성 row fits beside or under the palette, the sidebar open, a rail or none', async ({
+  page,
+  context,
+}) => {
+  test.slow();
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page, { document: SMALL_DOCUMENT });
+  const RAIL_KEY = 'mollu-archive.nav-collapsed';
+  const cases = [
+    ...[768, 832, 900].map((width) => ({ width, side: 'none' as const })),
+    ...[1024, 1072, 1100, 1280].map((width) => ({ width, side: 'open' as const })),
+    { width: 1024, side: 'rail' as const },
+    ...[320, 360, 390].map((width) => ({ width, side: 'none' as const })),
+  ];
+  for (const { width, side } of cases) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.evaluate(
+      ([key, value]) => localStorage.setItem(key, value),
+      [RAIL_KEY, side === 'rail' ? 'collapsed' : 'expanded'],
+    );
+    await openEditor(page, publicId);
+    const aside = page.locator('.site-frame > .frame-side');
+    if (side === 'open') await expect(aside).not.toHaveAttribute('data-collapsed');
+    if (side === 'rail') await expect(aside).toHaveAttribute('data-collapsed');
+    await expect(board(page).locator('.fcard-empty')).toHaveCount(3);
+    await expectRowInside(page, `editor ${width}, sidebar ${side}`);
   }
 });
