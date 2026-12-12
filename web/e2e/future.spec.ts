@@ -108,6 +108,7 @@ test('the menu item opens the 미래시 and takes the focus to its heading', asy
     '진행 중',
     '2026년 12월',
     '2027년 1월',
+    '지금과 다음',
   ]);
   await expect(page.getByText('종합전술시험: 일정 확인 중')).toBeVisible();
 });
@@ -171,8 +172,9 @@ const LONG_NAMES = [
   student(91023, '하나에(크리스마스)', { runType: 'rerun' }),
 ];
 
-for (const width of [1280, 390]) {
-  test(`at ${width} the pickups are 4.5rem cells, names on one line, ${width === 1280 ? 'at the row end' : 'under the name'}`, async ({
+// At 1280 the panel takes the width (the list is under 48rem), so the row end is at 1920.
+for (const width of [1920, 390]) {
+  test(`at ${width} the pickups are 4.5rem cells, names on one line, ${width === 1920 ? 'at the row end' : 'under the name'}`, async ({
     page,
   }) => {
     const forecast = sampleForecast();
@@ -208,7 +210,7 @@ for (const width of [1280, 390]) {
 
     const name = await row.locator('.future-name').boundingBox();
     if (!name) throw new Error('the name is not drawn');
-    if (width === 1280) expect(boxes[0].x).toBeGreaterThan(name.x + name.width);
+    if (width === 1920) expect(boxes[0].x).toBeGreaterThan(name.x + name.width);
     else expect(boxes[0].y).toBeGreaterThan(name.y + name.height - 1);
   });
 }

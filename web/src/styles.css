@@ -126,8 +126,6 @@
   --kind-total: light-dark(#d9486f, #ff8fae);
   --kind-grand: light-dark(#6a4fe0, #b6a4ff);
   --kind-pickup: light-dark(#e0952b, #f2b14a);
-  /* The word on a bar of the 12-week timeline (43.2), over the kind colours. */
-  --on-bar: light-dark(#0b1a2e, #ffffff);
 
   /* A skill piece's kind (direction.md 2.6, 4.2 "Label tabs", 5.8 "Palette rows"): the filled
      tabs and tags, the same in both themes as they sit on the face or their own plate. 7.2:1,
@@ -332,7 +330,6 @@
     --kind-total: #d9486f;
     --kind-grand: #6a4fe0;
     --kind-pickup: #e0952b;
-    --on-bar: #0b1a2e;
     --slot-empty-edge: transparent;
     --skill-empty-edge: #b6bbc2;
     --skill-empty-ink: #5a6e82;
@@ -10659,7 +10656,8 @@ li[data-dnd-dragging] > .drag-handle {
     align-items: start;
   }
 
-  .future-band {
+  /* .future-body > : the band's own display (below) comes later and has the same weight. */
+  .future-body > .future-band {
     display: none;
   }
 
@@ -10905,11 +10903,18 @@ li[data-dnd-dragging] > .drag-handle {
   bottom: 3px;
   overflow: hidden;
   padding: 0 4px;
-  color: var(--on-bar);
+  /* The word sits on a tint of the kind colour, so --ink reads on it in both themes (axe). */
+  border-left: 3px solid var(--kc);
+  background: color-mix(in srgb, var(--kc) 22%, var(--paper));
+  color: var(--ink);
   font-size: var(--size-2xs);
   line-height: calc(1.6rem - 6px);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.future-lane .future-bar.is-forecast {
+  background: color-mix(in srgb, var(--kc) 8%, var(--paper));
 }
 
 .future-lanes > .future-today {
