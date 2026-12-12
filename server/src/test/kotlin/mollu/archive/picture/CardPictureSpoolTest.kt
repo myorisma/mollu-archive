@@ -61,7 +61,11 @@ class CardPictureSpoolTest {
         spool.writeJob(id, SpoolAction.UPLOAD)
 
         for (name in listOf("$id.large", "$id.thumb", CardPictureSpool.jobName(id, SpoolAction.UPLOAD))) {
-            assertEquals("rw-r-----", PosixFilePermissions.toString(Files.getPosixFilePermissions(folder.resolve(name))), name)
+            assertEquals(
+                "rw-r-----",
+                PosixFilePermissions.toString(Files.getPosixFilePermissions(folder.resolve(name))),
+                name,
+            )
         }
     }
 

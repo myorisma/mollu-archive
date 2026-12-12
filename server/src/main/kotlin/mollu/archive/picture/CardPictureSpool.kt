@@ -8,6 +8,7 @@ import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
 import java.nio.file.attribute.BasicFileAttributes
+import java.nio.file.attribute.PosixFilePermissions
 
 /** What a spool job asks the worker to do. */
 enum class SpoolAction(
@@ -173,6 +174,11 @@ class CardPictureSpool(
         val part = Files.createTempFile(tmp, "spool-", ".part")
         try {
             Files.write(part, bytes)
+            // A temporary file is rw------- on POSIX; the worker runs as another user of the
+            // folder's group. Set after the write, so the process umask cannot take the bit away.
+            if (POSIX in part.fileSystem.supportedFileAttributeViews()) {
+                Files.setPosixFilePermissions(part, GROUP_READABLE)
+            }
             // Same folder tree, so the move is a rename: a half-written file never shows.
             Files.move(part, folder.resolve(name), StandardCopyOption.ATOMIC_MOVE)
         } finally {
@@ -197,6 +203,11 @@ class CardPictureSpool(
 
         /** A job file's name: the picture ID and the action. */
         private val JOB_NAME = Regex("""^(p_[0-9a-f]{16})\.([a-z]+)\.job$""")
+
+        private const val POSIX = "posix"
+
+        /** The writer reads and writes, the worker's group reads, nobody else. */
+        private val GROUP_READABLE = PosixFilePermissions.fromString("rw-r-----")
 
         /** A job is about 50 bytes. */
         const val MAX_JOB_BYTES = 256
