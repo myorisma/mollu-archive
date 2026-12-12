@@ -442,6 +442,26 @@ tasks.register<BootRun>("fillEventPictures") {
     command?.let { args(it) }
 }
 
+// Development: carries out the card picture jobs in the spool folder (production runs it as a systemd unit).
+tasks.register<BootRun>("cardPictureWorker") {
+    description = "Carries out the card picture jobs in the spool folder."
+    group = "application"
+    mainClass = "mollu.archive.MolluArchiveApplicationKt"
+    classpath = sourceSets.main.get().runtimeClasspath
+    workingDir = repoRoot.asFile
+    args("card-picture-worker")
+}
+
+// Development: the daily card picture cleanup (production runs it as a systemd timer).
+tasks.register<BootRun>("cleanCardPictures") {
+    description = "Removes old unsaved card pictures and stray files, and purges old removed rows."
+    group = "application"
+    mainClass = "mollu.archive.MolluArchiveApplicationKt"
+    classpath = sourceSets.main.get().runtimeClasspath
+    workingDir = repoRoot.asFile
+    args("clean-card-pictures")
+}
+
 tasks.bootJar {
     archiveFileName = "mollu-archive.jar"
     // The WebP encoder loads a native library: `java -jar` reads this as --enable-native-access.
