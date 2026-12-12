@@ -7,6 +7,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.attribute.PosixFilePermissions
 import kotlin.io.path.createDirectories
 import kotlin.io.path.exists
 import kotlin.io.path.writeBytes
@@ -50,6 +51,18 @@ class CardPictureSpoolTest {
             scan.jobs.toSet(),
         )
         assertEquals(0, scan.refused)
+    }
+
+    @Test
+    fun `the files the web app writes are readable by the worker's group and no one else`() {
+        assumeTrue("posix" in folder.fileSystem.supportedFileAttributeViews(), "no POSIX permissions here")
+        val webp = byteArrayOf(1, 2, 3)
+        spool.writePictures(id, CardPicture(StoredFormat.WEBP, EncodedPicture(webp, 1, 1), EncodedPicture(webp, 1, 1)))
+        spool.writeJob(id, SpoolAction.UPLOAD)
+
+        for (name in listOf("$id.large", "$id.thumb", CardPictureSpool.jobName(id, SpoolAction.UPLOAD))) {
+            assertEquals("rw-r-----", PosixFilePermissions.toString(Files.getPosixFilePermissions(folder.resolve(name))), name)
+        }
     }
 
     @Test
