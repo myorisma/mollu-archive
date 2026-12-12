@@ -6798,12 +6798,13 @@ details[open] > .fold-summary::after {
   }
 }
 
-/* The red ×: 24px, 6px round, a paper halo. 18px above the frame (the list's top padding) and 12px
-   past its right, so on a 44px plate it ends where the "+" (6px below the plate's top) begins and
-   does not cover it. */
+/* The red ×: 24px, 6px round, a paper halo. 14.5px above the frame, so a lifted chosen block keeps
+   it inside the list's 18px top padding, and 18.5px past its right: on a 44px plate it then clears
+   the "+" (right 6px in, 6px below the top) by 0.5px sideways and the › (10px below the top) by
+   0.5px upward, so axe's target-size sees no overlap. */
 .block-delete {
-  top: calc(-18px - var(--block-edge));
-  right: calc(-12px - var(--block-edge));
+  top: calc(-14.5px - var(--block-edge));
+  right: calc(-18.5px - var(--block-edge));
   width: 24px;
   height: 24px;
   border-color: var(--error-edge);

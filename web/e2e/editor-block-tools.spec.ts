@@ -215,9 +215,9 @@ test('hover lifts the plate and shows the red × and the target "−"', async ({
   const x = await box(remove);
   expect(x.width).toBeCloseTo(24, 1);
   expect(x.height).toBeCloseTo(24, 1);
-  // On the frame's top right, 14px above it and 12px past its right.
-  expect(x.y - lifted.y).toBeCloseTo(-14, 0);
-  expect(x.x + x.width - (lifted.x + lifted.width)).toBeCloseTo(12, 0);
+  // On the frame's top right, 14.5px above it and 18.5px past its right.
+  expect(x.y - lifted.y).toBeCloseTo(-14.5, 1);
+  expect(x.x + x.width - (lifted.x + lifted.width)).toBeCloseTo(18.5, 1);
   const minus = page.getByRole('button', { name: 'EX 학생10001 대상 보스 빼기' });
   await expect(minus).toBeVisible();
   const m = await box(minus);
@@ -464,13 +464,23 @@ test('the target picker and 내용 수정 give the focus back to the button the 
   await expect(edit).toBeFocused();
 });
 
-test('the red × of a pale plate does not cover its "+"', async ({ page, context }) => {
+test('the red × of a chosen plate overlaps neither the "+" nor the ›', async ({
+  page,
+  context,
+}) => {
   await open(page, context);
   await page.locator('[data-focus="block-b"]').click();
   const pale = item(page, 'b');
   const remove = await box(pale.locator('.block-delete'));
-  const add = await box(pale.locator('.target-add'));
-  expect(remove.y + remove.height).toBeLessThanOrEqual(add.y + 0.5);
+  for (const other of [pale.locator('.target-add'), pale.locator('.block-move.is-later')]) {
+    const o = await box(other);
+    const apart =
+      remove.x + remove.width <= o.x + 0.1 ||
+      o.x + o.width <= remove.x + 0.1 ||
+      remove.y + remove.height <= o.y + 0.1 ||
+      o.y + o.height <= remove.y + 0.1;
+    expect(apart, JSON.stringify({ remove, o })).toBe(true);
+  }
 });
 
 test('the red × and the target "−" do not overlap, the "−" hit area (4.5px more) included', async ({
