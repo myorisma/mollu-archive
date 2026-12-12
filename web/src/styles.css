@@ -6872,7 +6872,8 @@ details[open] > .fold-summary::after {
    blocks is 20px, so on a line with a neighbour each arrow lies 3px over that neighbour's edge, at
    every width, drawn above it. */
 .block-move {
-  top: calc(50% - 12px);
+  /* Never above 8px, so the × (it ends 7.5px below the top) stays clear of it on a short block. */
+  top: max(calc(50% - 12px), 8px);
   width: 24px;
   height: 24px;
 }

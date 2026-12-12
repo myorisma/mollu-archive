@@ -512,3 +512,26 @@ test('a chosen, lifted plate keeps its line under the float shadow', async ({ pa
   expect(shadow).toMatch(/inset/);
   expect(shadow).toContain('1.5px');
 });
+
+test('the red × overlaps neither ‹ › nor "+" on every kind of chosen block', async ({
+  page,
+  context,
+}) => {
+  await open(page, context);
+  for (const id of ['a', 'b', 'c', 'd', 'g']) {
+    await page.locator(`[data-focus="block-${id}"]`).click();
+    const block = item(page, id);
+    await expect(block).toHaveClass(/is-chosen/);
+    const remove = await box(block.locator('.block-delete'));
+    const others = block.locator('.block-move, .target-add');
+    for (const other of await others.all()) {
+      const o = await box(other);
+      const apart =
+        remove.x + remove.width <= o.x + 0.1 ||
+        o.x + o.width <= remove.x + 0.1 ||
+        remove.y + remove.height <= o.y + 0.1 ||
+        o.y + o.height <= remove.y + 0.1;
+      expect(apart, JSON.stringify({ id, remove, o })).toBe(true);
+    }
+  }
+});
