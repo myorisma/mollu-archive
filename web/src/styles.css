@@ -5673,8 +5673,10 @@ input {
   background: var(--paper);
 }
 
+/* A small basis: the title grows into the room, but the edited bar (the state lines and 단축키) must
+   not wrap to a second row at 1280, which would hide a refused save's panel under the bar. */
 .editor-title {
-  flex: 1 1 20rem;
+  flex: 1 1 10rem;
   min-width: 0;
 }
 

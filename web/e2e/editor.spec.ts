@@ -977,6 +977,11 @@ test('the 단축키 button lists the keys under it, and a touch screen leaves it
     .getByRole('button')
     .evaluateAll((all) => all.map((each) => Math.round(each.getBoundingClientRect().y)));
   expect(new Set(ys).size, `one row: ${ys}`).toBe(1);
+  // An edited title adds the state lines to the bar; it still stays one row (a panel's
+  // scroll-margin-top of 5.5rem only clears that).
+  await titleBox(page).fill('고친 이름');
+  await expect(page.locator('.editor-state')).toContainText('저장하지 않은 편집 내용이 있습니다');
+  expect((await boxOf(page.locator('.editor-bar'))).height, 'bar height').toBeLessThan(88);
   await expect(list).toBeHidden();
   await button.click();
   await expect(button).toHaveAttribute('aria-expanded', 'true');
