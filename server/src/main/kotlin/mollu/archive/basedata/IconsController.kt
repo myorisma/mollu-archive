@@ -90,11 +90,17 @@ class IconsController(
                     undo = url(UiIconKind.SPRITE, "undo"),
                     heart = url(UiIconKind.SPRITE, "heart"),
                 ),
+            block = BlockIcons(manualControl = url(UiIconKind.SPRITE, "manual-control")),
             button =
                 ButtonIcons(
                     subPattern = url(UiIconKind.SPRITE, "btn-sub-pattern"),
                     okPattern = url(UiIconKind.SPRITE, "btn-ok-pattern"),
                     finalPattern = url(UiIconKind.SPRITE, "btn-fin-pattern"),
+                ),
+            comingSoon =
+                ComingSoonIcons(
+                    video = url(UiIconKind.COMING_SOON, "soon-video"),
+                    poster = url(UiIconKind.COMING_SOON, "soon-poster"),
                 ),
         )
     }
@@ -117,8 +123,12 @@ data class IconsResponse(
     val card: CardIcons,
     /** Pictures used across screens: the undo icon and the like heart. */
     val common: CommonIcons,
+    /** The marks on step blocks and palette pieces: the manual-control hand. */
+    val block: BlockIcons,
     /** The parts of the in-game buttons: the patterns of the white, blue and yellow buttons. */
     val button: ButtonIcons,
+    /** The 준비 중 page's clip and its still (spec 11.1 "준비 중 animation"). */
+    val comingSoon: ComingSoonIcons,
 )
 
 data class TerrainIcons(
@@ -183,6 +193,14 @@ data class CommonIcons(
     val heart: String?,
 )
 
+data class BlockIcons(
+    /**
+     * The hand before a player-controlled gimmick or common block, on the palette pieces and the step
+     * blocks (spec 11.1). The screen draws its SVG hand when it is null or fails to load.
+     */
+    val manualControl: String?,
+)
+
 data class ButtonIcons(
     /** The pattern laid over the white secondary button (the read screen's 편집). */
     val subPattern: String?,
@@ -190,4 +208,11 @@ data class ButtonIcons(
     val okPattern: String?,
     /** The pattern laid over the yellow final button (the sign-up's 가입하기). */
     val finalPattern: String?,
+)
+
+data class ComingSoonIcons(
+    /** The looping MP4 of the 준비 중 page; the page is text only when it is null or fails to load. */
+    val video: String?,
+    /** Its still first frame, optional: drawn instead of the clip under reduced motion. */
+    val poster: String?,
 )

@@ -22,12 +22,15 @@ if /i "%~1"=="class-images" goto gradle_uploadClassImages
 if /i "%~1"=="class-images-fill" goto gradle_fillClassImages
 if /i "%~1"=="ui-sprites" goto gradle_uploadUiSprites
 if /i "%~1"=="ui-sprites-fill" goto gradle_fillUiSprites
+if /i "%~1"=="coming-soon" goto gradle_uploadComingSoon
 if /i "%~1"=="boss-banners" goto gradle_uploadBossBanners
 if /i "%~1"=="boss-banners-fill" goto gradle_fillBossBanners
 if /i "%~1"=="boss-art" goto gradle_bossArt
 if /i "%~1"=="boss-art-fill" goto gradle_fillBossArt
 if /i "%~1"=="event-pictures" goto gradle_eventPictures
 if /i "%~1"=="event-pictures-fill" goto gradle_fillEventPictures
+if /i "%~1"=="card-picture-worker" goto gradle_cardPictureWorker
+if /i "%~1"=="clean-card-pictures" goto gradle_cleanCardPictures
 if /i "%~1"=="restore-test" goto restore_test
 goto usage
 
@@ -134,6 +137,17 @@ exit /b %ERRORLEVEL%
 call "%GRADLE%" -p "%ROOT%server" --console=plain fillUiSprites
 exit /b %ERRORLEVEL%
 
+:gradle_uploadComingSoon
+rem The local folder (with soon-video.mp4) is required; the store is storage\assets by default, or s3://<bucket>/.
+if "%~2"=="" goto usage
+if "%~3"=="" goto gradle_uploadComingSoon_default
+call "%GRADLE%" -p "%ROOT%server" --console=plain uploadComingSoon "-PcomingSoonFolder=%~2" "-PcomingSoonStore=%~3"
+exit /b %ERRORLEVEL%
+
+:gradle_uploadComingSoon_default
+call "%GRADLE%" -p "%ROOT%server" --console=plain uploadComingSoon "-PcomingSoonFolder=%~2"
+exit /b %ERRORLEVEL%
+
 :gradle_uploadBossBanners
 rem The local folder (with a <boss key>.png per banner) is required; the store is storage\assets by default, or s3://<bucket>/.
 if "%~2"=="" goto usage
@@ -185,6 +199,14 @@ if "%~2"=="" goto usage
 call "%GRADLE%" -p "%ROOT%server" --console=plain fillEventPictures "-PeventPictureKind=%~2"
 exit /b %ERRORLEVEL%
 
+:gradle_cardPictureWorker
+call "%GRADLE%" -p "%ROOT%server" --console=plain cardPictureWorker
+exit /b %ERRORLEVEL%
+
+:gradle_cleanCardPictures
+call "%GRADLE%" -p "%ROOT%server" --console=plain cleanCardPictures
+exit /b %ERRORLEVEL%
+
 :web
 cd /d "%ROOT%web"
 if not exist node_modules call npm ci
@@ -226,12 +248,15 @@ echo   student-art ^<collection^|portrait^> [all^|source]  Copy the upper-body o
 echo   class-images ^<folder^> [store]  Upload the striker and special lettering from a local folder (striker.png, special.png) (store: file:^<folder^> or s3://^<bucket^>/, default storage\assets)
 echo   class-images-fill  Record the uploaded lettering in the dev database
 echo   ui-sprites ^<folder^> [store]  Upload the formation card and undo pictures from a local folder (^<code^>.png each) (store: file:^<folder^> or s3://^<bucket^>/, default storage\assets)
-echo   ui-sprites-fill  Record the uploaded formation card and undo pictures in the dev database
+echo   ui-sprites-fill  Record the uploaded formation card and undo pictures and the coming-soon clip in the dev database
+echo   coming-soon ^<folder^> [store]  Upload the coming-soon clip from a local folder (soon-video.mp4) (store: file:^<folder^> or s3://^<bucket^>/, default storage\assets)
 echo   boss-banners ^<folder^> [store]  Upload the boss banners from a local folder (^<boss key^>.png each) (store: file:^<folder^> or s3://^<bucket^>/, default storage\assets)
 echo   boss-banners-fill  Record the uploaded boss banners in the dev database
 echo   boss-art ^<insane^|lobby-bg^> ^<source^> [store]  Upload the My tactics card boss pictures from a local folder (source: file:^<folder^> with ^<boss key^>.png or ^<boss key^>-^<terrain^>.png each; store: s3://^<bucket^>/ uploads only, default storage\assets and the dev database)
 echo   boss-art-fill ^<insane^|lobby-bg^>  Record the uploaded boss pictures in the dev database
 echo   event-pictures ^<banner^|enter^> ^<folder^> [store]  Upload the future schedule's event banners or round event pictures from a local folder (^<event ID^>.png each; store: s3://^<bucket^>/ uploads only, default storage\assets and the dev database)
 echo   event-pictures-fill ^<banner^|enter^>  Record the uploaded event pictures in the dev database
+echo   card-picture-worker  Carry out the card picture jobs in the spool folder (storage\card-picture-spool)
+echo   clean-card-pictures  Remove old unsaved card pictures and stray files, and purge old removed rows
 echo   restore-test  Restore the newest production backup into a throwaway local database
 exit /b 1

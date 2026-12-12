@@ -1,23 +1,22 @@
 import { type KeyboardEvent, useEffect, useId, useMemo, useRef, useState } from 'react';
-import type { Member, Party, Slot, StartHp, Student, TacticContent } from '../../api';
-import { readStartHp } from '../../tactic/editor/cover';
+import type { Member, Party, Slot, Student, TacticContent } from '../../api';
 import {
   clearMember,
   renameParty,
   restoreMember,
   setAssist,
   setMember,
-  setStartHp,
   setStartSkills,
   switchForm,
 } from '../../tactic/editor/edit';
 import type { EditorField } from '../../tactic/editor/reasons';
-import { defaultPartyName } from '../../tactic/format';
+import { defaultPartyName, partyName } from '../../tactic/format';
 import { TACTIC_LIMITS } from '../../tactic/limits';
 import { objectOf, towards } from '../../tactic/particles';
 import { shownSpec } from '../../tactic/spec';
 import { useGameButton } from '../GameButton';
 import { RoleName, UndoIcon } from '../GameIcons';
+import { PencilIcon } from '../icons';
 import { FormationCard, FormPlate, pickText } from '../tactic/FormationCard';
 import { errorsAt, FieldErrors, useEditor } from './EditorContext';
 import { GrowthTable } from './GrowthTable';
@@ -420,25 +419,8 @@ export function PartySetup({
     <div className={adding ? 'party-setup is-adding' : 'party-setup'} onKeyDown={keyDown}>
       {/* Locked around the growth table, which keeps its scroller (spec 14 item 79). */}
       <div className="lock-part" inert={locked || undefined}>
-        <div className="party-setup-row">
-          <div className="field party-name">
-            <label htmlFor={nameId}>파티 이름</label>
-            <input
-              className="party-name-input"
-              id={nameId}
-              value={party.name ?? ''}
-              placeholder={defaultPartyName(index)}
-              maxLength={TACTIC_LIMITS.PARTY_NAME * 2}
-              onChange={(event) => edit((now) => renameParty(now, index, event.target.value))}
-            />
-            <FieldErrors texts={partyErrors('name')} />
-          </div>
-          {onRemove && (
-            <button type="button" className="tool-button danger party-remove" onClick={onRemove}>
-              <span aria-hidden="true">×</span> 파티 삭제
-            </button>
-          )}
-        </div>
+        <PartyNameRow index={index} party={party} onRemove={onRemove} />
+        <FieldErrors texts={partyErrors('name')} />
         <div className={picks ? 'fboard is-picking' : 'fboard'}>
           {line('striker', STRIKERS)}
           {line('special', SPECIALS)}
@@ -522,12 +504,99 @@ export function PartySetup({
         </div>
       </div>
       {growth && <GrowthTable index={index} />}
-      <div className="lock-part" inert={locked || undefined}>
-        <StartHpField index={index} party={party} />
-      </div>
     </div>
   );
 }
+
+/**
+ * The name row above the 편성 (direction.md 32.8): the name in large text with a pencil, and
+ * "{n}파티 삭제" at its right end. The pencil swaps the name for a field whose draft reaches the
+ * document, and so the tab, only when the edit is finished: Enter or leaving commits as one undo
+ * step, Esc puts the old name back.
+ */
+function PartyNameRow({
+  index,
+  party,
+  onRemove,
+}: {
+  index: number;
+  party: Party;
+  onRemove?: (event: React.MouseEvent<HTMLButtonElement>) => void;
+}) {
+  const { edit, focusLater } = useEditor();
+  const [draft, setDraft] = useState<string | null>(null);
+  // Enter and Esc end the edit before the field's own blur, which must not commit again.
+  const open = useRef(false);
+  const field = useRef<HTMLInputElement>(null);
+  const editing = draft !== null;
+  useEffect(() => {
+    if (editing) field.current?.focus();
+  }, [editing]);
+
+  function finish(commit: boolean, refocus: boolean) {
+    if (!open.current || draft === null) return;
+    open.current = false;
+    if (commit) {
+      edit((now) =>
+        (now.document.parties[index]?.name ?? '') === draft ? now : renameParty(now, index, draft),
+      );
+    }
+    setDraft(null);
+    if (refocus) focusLater(nameEditFocus(index));
+  }
+
+  return (
+    <div className="party-name-row">
+      {draft === null ? (
+        <>
+          <p className="party-name-text" title={partyName(party, index)}>
+            {partyName(party, index)}
+          </p>
+          <button
+            type="button"
+            className="tool-button party-name-edit"
+            data-focus={nameEditFocus(index)}
+            aria-label="파티 이름 바꾸기"
+            onClick={() => {
+              open.current = true;
+              setDraft(party.name ?? '');
+            }}
+          >
+            <PencilIcon />
+          </button>
+        </>
+      ) : (
+        // .field: the site's input look.
+        <div className="field party-name">
+          <input
+            ref={field}
+            className="party-name-input"
+            aria-label="파티 이름"
+            value={draft}
+            placeholder={defaultPartyName(index)}
+            maxLength={TACTIC_LIMITS.PARTY_NAME * 2}
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing) return;
+              if (event.key !== 'Enter' && event.key !== 'Escape') return;
+              event.preventDefault();
+              event.stopPropagation();
+              finish(event.key === 'Enter', true);
+            }}
+            onBlur={() => finish(true, false)}
+          />
+        </div>
+      )}
+      {onRemove && (
+        <button type="button" className="tool-button danger party-remove" onClick={onRemove}>
+          {index + 1}파티 삭제
+        </button>
+      )}
+    </div>
+  );
+}
+
+const nameEditFocus = (party: number) => `party-name-${party}`;
 
 const isSpec = (field: EditorField) => field.area === 'member' && field.field === 'spec';
 
@@ -570,98 +639,4 @@ function StartSkillIcon() {
       />
     </svg>
   );
-}
-
-/**
- * The boss's HP when the party goes in (spec 6.3): the number of HP bars (줄) and the HP in ten
- * thousands (만), below the "학생 상세 스펙" table (direction.md 27): "[111] 줄 / [1000] 만". Both
- * are required to save a party with a student (Q17).
- */
-/** The data-focus key of a 시작 체력 input: where "고칠 곳" goes for its party (PR 128 review). */
-export const startHpFocus = (party: number, part: 'bars' | 'man') => `start-hp-${party}-${part}`;
-
-function StartHpField({ index, party }: { index: number; party: Party }) {
-  const { edit, errors } = useEditor();
-  const barsId = useId();
-  const manId = useId();
-  const hintId = useId();
-  const errorsId = useId();
-  // The typed text, with the value it wrote (of): an undo, or another party in this panel after
-  // one, changes the value, and the field shows the document again.
-  const [typed, setTyped] = useState<Record<'bars' | 'man', { text: string; of: number | null }>>();
-  const stored = (part: 'bars' | 'man') => party.startHp?.[part] ?? null;
-  const shown = (part: 'bars' | 'man') =>
-    typed && typed[part].of === stored(part) ? typed[part].text : numberText(stored(part));
-  const barsText = shown('bars');
-  const manText = shown('man');
-  const wrong = readStartHp(barsText) === undefined || readStartHp(manText) === undefined;
-  const hpErrors = errorsAt(
-    errors,
-    (field) => field.area === 'party' && field.party === index && field.field === 'startHp',
-  );
-  const describedBy =
-    [wrong && hintId, hpErrors.length > 0 && errorsId].filter(Boolean).join(' ') || undefined;
-
-  function store(nextBars: string, nextMan: string) {
-    const bars = readStartHp(nextBars);
-    const man = readStartHp(nextMan);
-    if (bars === undefined || man === undefined) {
-      setTyped({
-        bars: { text: nextBars, of: stored('bars') },
-        man: { text: nextMan, of: stored('man') },
-      });
-      return;
-    }
-    const startHp: StartHp = {};
-    if (bars !== null) startHp.bars = bars;
-    if (man !== null) startHp.man = man;
-    setTyped({ bars: { text: nextBars, of: bars }, man: { text: nextMan, of: man } });
-    edit((now) => setStartHp(now, index, bars === null && man === null ? null : startHp));
-  }
-
-  return (
-    <div className="start-order">
-      <fieldset className="field start-hp start-hp-field">
-        <legend className="field-label">시작 체력</legend>
-        <span className="start-hp-inputs">
-          <input
-            className="start-hp-input"
-            id={barsId}
-            data-focus={startHpFocus(index, 'bars')}
-            inputMode="decimal"
-            value={barsText}
-            aria-invalid={readStartHp(barsText) === undefined || hpErrors.length > 0 || undefined}
-            aria-required={party.members.length > 0 || undefined}
-            aria-describedby={describedBy}
-            onChange={(event) => store(event.target.value, manText)}
-          />
-          <label htmlFor={barsId}>줄</label>
-          <span aria-hidden="true">/</span>
-          <input
-            className="start-hp-input"
-            id={manId}
-            data-focus={startHpFocus(index, 'man')}
-            inputMode="decimal"
-            value={manText}
-            aria-invalid={readStartHp(manText) === undefined || hpErrors.length > 0 || undefined}
-            aria-required={party.members.length > 0 || undefined}
-            aria-describedby={describedBy}
-            onChange={(event) => store(barsText, event.target.value)}
-          />
-          <label htmlFor={manId}>만</label>
-        </span>
-        {wrong && (
-          <p id={hintId} className="hint error">
-            0 이상의 숫자를 입력해 주세요. 소수점 아래는 세 자리까지입니다.
-          </p>
-        )}
-        <FieldErrors texts={hpErrors} id={errorsId} />
-      </fieldset>
-    </div>
-  );
-}
-
-/** A stored number as the field shows it, or an empty field. */
-function numberText(value: number | null | undefined): string {
-  return value == null ? '' : String(value);
 }

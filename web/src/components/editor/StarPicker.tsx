@@ -264,7 +264,13 @@ function placeUnder(button: HTMLElement | null, box: HTMLElement | null) {
   if (!button || !box) return;
   const edge = 8;
   const at = button.getBoundingClientRect();
-  const left = Math.max(edge, Math.min(at.left, window.innerWidth - box.offsetWidth - edge));
+  const left = Math.max(
+    edge,
+    Math.min(
+      at.left,
+      document.documentElement.getBoundingClientRect().width - box.offsetWidth - edge,
+    ),
+  );
   let top = at.bottom + 4;
   if (top + box.offsetHeight > window.innerHeight - edge && at.top - box.offsetHeight - 4 >= edge) {
     top = at.top - box.offsetHeight - 4;

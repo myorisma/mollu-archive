@@ -1,5 +1,6 @@
 package mollu.archive.assets
 
+import mollu.archive.basedata.images.ImageFormat
 import org.springframework.util.unit.DataSize
 
 /**
@@ -25,8 +26,26 @@ enum class UiIconKind(
      * The game UI pictures of the formation card and the undo buttons (spec 11.1, direction.md 27),
      * uploaded from a local folder ([SpriteImage]).
      */
-    SPRITE("sprite", AssetPrefixes.UI_SPRITE, SpriteImage.entries.map { it.code }),
+    SPRITE(
+        "sprite",
+        AssetPrefixes.UI_SPRITE,
+        SpriteImage.entries
+            .filter {
+                it.prefix == AssetPrefixes.UI_SPRITE
+            }.map { it.code },
+    ),
+
+    /**
+     * The 준비 중 clip and its optional still (spec 11.1 "준비 중 animation"), uploaded like the sprites
+     * and filled by `fill-ui-sprites`. Only the files pinned in [SpriteImage] are uploaded; a row with
+     * no pin (the poster for now) stays null.
+     */
+    COMING_SOON("coming-soon", AssetPrefixes.UI_COMING_SOON, listOf("soon-video", "soon-poster")),
     ;
+
+    /** The largest file of the kind: the clip may be 256 KB (spec 11.1, it measured 121 KB). */
+    val maxBytes: DataSize
+        get() = if (this == COMING_SOON) DataSize.ofKilobytes(256) else MAX_BYTES
 
     companion object {
         /** The largest UI picture accepted (spec 12: 64 KB; the pictures measured 1 to 33 KB). */
@@ -51,7 +70,7 @@ enum class ClassImage(
 }
 
 /**
- * The game UI pictures of the formation card, the undo buttons, the in-game button patterns and the like heart (spec
+ * The game UI pictures of the formation card, the undo buttons, the in-game button patterns, the like heart and the manual-control hand (spec
  * 11.1, direction.md 27): the code and the SHA-256 of each file, as [ClassImage]. Uploaded with the sprite kind of
  * [ClassImageUpload]; the pictures themselves are never in the repository.
  */
@@ -59,6 +78,9 @@ enum class SpriteImage(
     val code: String,
     /** The SHA-256 of the file: the upload and the fill refuse any other bytes. */
     val sha256: String,
+    /** The kind's prefix the file goes under: `ui/sprite/` but for the 준비 중 clip. */
+    val prefix: String = AssetPrefixes.UI_SPRITE,
+    val format: ImageFormat = ImageFormat.PNG,
 ) {
     /** The student's star grade star (gold), `spec.star`. */
     CARD_STAR("card-star", "601e6c525b9872d49bbe66c8b8ab2a327b58821df11d9fe103cd1d4045e01c39"),
@@ -99,4 +121,18 @@ enum class SpriteImage(
 
     /** The like heart (the pressed like button and the tactic list card's like mark), `common.heart`. */
     HEART("heart", "91a1e3ac900c9da7b206acb5f928723442c65b5368a2bb4f9b6c548995352624"),
+
+    /** The hand before a player-controlled gimmick or common block, `block.manualControl`. */
+    MANUAL_CONTROL("manual-control", "e8ed86675e89b995b5840a0feefaf744402899fd52853c35f697dca49e2bf624"),
+
+    /**
+     * The 준비 중 clip (spec 11.1 "준비 중 animation"): 200×200, 3.6 s, 123,757 bytes, `comingSoon.video`.
+     * Its still (`soon-poster`) gets a line here only when one is made.
+     */
+    SOON_VIDEO(
+        "soon-video",
+        "b1828cb8bba279a8b179e045fc1aa2951c49c245050d5d552b1f17f368faf86a",
+        AssetPrefixes.UI_COMING_SOON,
+        ImageFormat.MP4,
+    ),
 }

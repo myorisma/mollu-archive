@@ -120,6 +120,12 @@ sealed interface Step {
         val timing: Timing,
         val blocks: List<Block>,
         val memo: String?,
+        /**
+         * The card's picture (Step 14b, spec 6.3): only the ID the upload gave. The address, size and
+         * state are read from `card_pictures` and answered in the side map `pictures`. Optional, so
+         * `schemaVersion` stays.
+         */
+        val picture: CardPictureRef?,
     ) : Step
 
     @JsonTypeName("divider")
@@ -129,6 +135,13 @@ sealed interface Step {
         val label: String,
     ) : Step
 }
+
+/** `{ "id": "p_…" }`: a card picture's ID, `p_` and 16 hex digits, checked on save (spec 6.5-14). */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+@Schema(name = "CardPictureRef")
+data class CardPictureRef(
+    val id: String,
+)
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.PROPERTY, property = "type")

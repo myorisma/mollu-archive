@@ -93,6 +93,8 @@ export function FilterPanel({
   detail,
   liked = false,
   visibility = false,
+  loading = false,
+  failed = false,
 }: {
   filter: ListFilter;
   data: FilterData;
@@ -102,6 +104,10 @@ export function FilterPanel({
   liked?: boolean;
   /** My tactics' 공개 범위 (direction.md 41). */
   visibility?: boolean;
+  /** While the students and bosses load: the panel is drawn, its pickers off (5.9 "While waiting"). */
+  loading?: boolean;
+  /** They failed to load: the pickers stay off, and nothing says they are still coming. */
+  failed?: boolean;
 }) {
   const headId = useId();
   const detailId = useId();
@@ -118,6 +124,8 @@ export function FilterPanel({
         change={change}
         liked={liked}
         visibility={visibility}
+        loading={loading}
+        failed={failed}
       />
       {/* The toggle at the start of the dotted line: a button, not <details>, so the page can
           open it (direction.md 5.9 "Detail fold"). */}
@@ -136,9 +144,9 @@ export function FilterPanel({
         <hr className="filter-sep" />
       </div>
       <div id={detailId} className="filter-detail" hidden={!detail.open}>
-        <StudentRow kind="include" filter={filter} data={data} change={change} />
-        <StudentRow kind="exclude" filter={filter} data={data} change={change} />
-        <StudentRow kind="assist" filter={filter} data={data} change={change} />
+        <StudentRow kind="include" filter={filter} data={data} change={change} loading={loading} />
+        <StudentRow kind="exclude" filter={filter} data={data} change={change} loading={loading} />
+        <StudentRow kind="assist" filter={filter} data={data} change={change} loading={loading} />
         <GradeMatchRow filter={filter} change={change} />
         <PartiesRow filter={filter} change={change} />
       </div>
@@ -269,12 +277,16 @@ function BossConditions({
   change,
   liked,
   visibility,
+  loading,
+  failed,
 }: {
   filter: ListFilter;
   data: FilterData;
   change: FilterChange;
   liked: boolean;
   visibility: boolean;
+  loading: boolean;
+  failed: boolean;
 }) {
   const set = (part: Partial<ListFilter>) => change({ ...filter, ...part });
   return (
@@ -285,8 +297,10 @@ function BossConditions({
         bosses={data.bosses}
         value={filter.boss}
         onChange={(boss) => set({ boss })}
-        empty="전체"
+        // A boss from the address already filters the list: not "전체" until its name is known.
+        empty={loading && !failed && filter.boss !== null ? '불러오는 중' : '전체'}
         emptyOption
+        disabled={loading}
       />
       <Toggles
         label="콘텐츠"
@@ -387,11 +401,13 @@ function StudentRow({
   filter,
   data,
   change,
+  loading,
 }: {
   kind: PickKind;
   filter: ListFilter;
   data: FilterData;
   change: FilterChange;
+  loading: boolean;
 }) {
   const row = ROWS[kind];
   const labelId = useId();
@@ -465,7 +481,10 @@ function StudentRow({
               aria-haspopup="dialog"
               aria-label={row.title}
               aria-describedby={noteId}
-              onClick={() => setPicking(true)}
+              aria-disabled={loading || undefined}
+              onClick={() => {
+                if (!loading) setPicking(true);
+              }}
             >
               <span aria-hidden="true">+</span>
               {row.add}
@@ -572,6 +591,8 @@ export function FoldedPanel({
   detail,
   liked = false,
   visibility = false,
+  loading = false,
+  failed = false,
 }: {
   filter: ListFilter;
   data: FilterData;
@@ -579,6 +600,8 @@ export function FoldedPanel({
   detail: DetailFold;
   liked?: boolean;
   visibility?: boolean;
+  loading?: boolean;
+  failed?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const summaryRef = useRef<HTMLElement>(null);
@@ -602,6 +625,8 @@ export function FoldedPanel({
           detail={detail}
           liked={liked}
           visibility={visibility}
+          loading={loading}
+          failed={failed}
         />
       </details>
       {!open && chips.length > 0 && (

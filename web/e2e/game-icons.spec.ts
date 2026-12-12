@@ -27,13 +27,15 @@ test('the icons api names every picture, and a picture is served as png', async 
       striker: `/images/${uiIconKey('class', 'striker')}`,
       special: `/images/${uiIconKey('class', 'special')}`,
     },
-    // The run uploads no card, undo or heart picture (direction.md 27), and the start skill has none yet.
+    // The run uploads no card, undo, heart or hand picture (direction.md 27), and the start skill has none yet.
     spec: { star: null, weaponStar: null },
     startSkill: { button: null, frameHand: null, frameNext: null },
     tacticRole: { dealer: null, tanker: null, healer: null, supporter: null, vehicle: null },
     card: { roleTab: null, assist: null, digits: null, ground: null },
     common: { undo: null, heart: null },
+    block: { manualControl: null },
     button: { subPattern: null, okPattern: null, finalPattern: null },
+    comingSoon: { video: null, poster: null },
   });
 
   const picture = await request.get(`/images/${uiIconKey('terrain', 'street')}`);
@@ -91,7 +93,7 @@ test('with no card pictures a formation card draws its CSS star, text digit, let
   await expect(assist).toBeVisible();
 });
 
-test('on a phone the card star stays 20px high, its digit half of it, clear of the tab and badge', async ({
+test("on a phone the card star keeps the game's share of the card, its digit half of it, clear of the tab and badge", async ({
   page,
 }) => {
   // direction.md 29.3: the run has no card pictures, so the api's card slots are given the run's
@@ -127,9 +129,27 @@ test('on a phone the card star stays 20px high, its digit half of it, clear of t
     if (corner === null || found === null) throw new Error(`${selector} is not drawn`);
     return { ...found, x: found.x - corner.x, y: found.y - corner.y };
   };
+  // direction.md 38.4: the star is the game's share of the card at every width, 25.9% by 26.7%
+  // of the box inside the rim, with no phone floor. Computed sizes, as the card is skewed.
+  const share = await starred.evaluate((card) => {
+    const inner = card.querySelector('.fcard-card');
+    const stars = card.querySelector('.fcard-stars.has-sprite');
+    if (inner === null || stars === null) throw new Error('the star is not drawn');
+    const probe = document.createElement('span');
+    probe.style.cssText = 'position: absolute; width: 100cqw; height: 100cqh; visibility: hidden';
+    inner.append(probe);
+    const px = (node: Element, name: 'width' | 'height') =>
+      Number.parseFloat(getComputedStyle(node)[name]);
+    const sizes = {
+      width: px(stars, 'width') / px(probe, 'width'),
+      height: px(stars, 'height') / px(probe, 'height'),
+    };
+    probe.remove();
+    return sizes;
+  });
+  expect(share.width).toBeCloseTo(0.259, 2);
+  expect(share.height).toBeCloseTo(0.267, 2);
   const star = await box(starred, '.fcard-star.is-sprite');
-  expect(star.height).toBeGreaterThanOrEqual(19.9);
-  expect(star.width).toBeGreaterThanOrEqual(21);
   const digit = await box(starred, '.fcard-digit-img');
   expect(digit.height).toBeCloseTo(star.height / 2, 0);
   // The digit's centre: 52% from the star's top (the star is upright).

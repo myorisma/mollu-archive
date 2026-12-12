@@ -33,6 +33,9 @@ const SITE = '몰루 아카이브';
 /** Below it the panel folds (direction.md 5.9 "폰"). */
 const NARROW = '(width < 48rem)';
 
+/** The panel's data before the students and bosses come: no names, no picks. */
+const NO_DATA: FilterData = { students: [], bosses: [], names: new TacticNames([], []) };
+
 const byName = (a: Student, b: Student) => a.name.localeCompare(b.name, 'ko') || a.id - b.id;
 
 /** One page of cards, as both lists answer. */
@@ -163,6 +166,9 @@ export function FilteredTactics({
     return () => controller.abort();
   }, []);
 
+  const ready = data.status === 'loaded';
+  const filterData = ready ? data.data : NO_DATA;
+
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [reloads, setReloads] = useState(0);
   // [reloads] is in the list to load again after the browser brought the page back as it was.
@@ -273,32 +279,41 @@ export function FilteredTactics({
         {headEnd}
       </div>
       {notice}
-      {data.status === 'loading' && <p role="status">조건을 불러오는 중입니다.</p>}
+      {data.status === 'loading' && (
+        <p role="status" className="visually-hidden">
+          조건을 불러오는 중입니다.
+        </p>
+      )}
       {data.status === 'failed' && (
         <p role="alert" className="error">
           {errorMessage(data.error, '조건 목록을 불러오지 못했습니다.')}
         </p>
       )}
-      {data.status === 'loaded' &&
-        (narrow ? (
-          <FoldedPanel
-            filter={draft}
-            data={data.data}
-            change={change}
-            detail={detail}
-            liked={screen.liked && member}
-            visibility={screen.visibility}
-          />
-        ) : (
-          <FilterPanel
-            filter={draft}
-            data={data.data}
-            change={change}
-            detail={detail}
-            liked={screen.liked && member}
-            visibility={screen.visibility}
-          />
-        ))}
+      {/* Drawn at once, its pickers off until the students and bosses come, so the cards below
+          do not drop (direction.md 5.9 "While waiting"). */}
+      {narrow ? (
+        <FoldedPanel
+          filter={draft}
+          data={filterData}
+          change={change}
+          detail={detail}
+          liked={screen.liked && member}
+          visibility={screen.visibility}
+          loading={!ready}
+          failed={data.status === 'failed'}
+        />
+      ) : (
+        <FilterPanel
+          filter={draft}
+          data={filterData}
+          change={change}
+          detail={detail}
+          liked={screen.liked && member}
+          visibility={screen.visibility}
+          loading={!ready}
+          failed={data.status === 'failed'}
+        />
+      )}
       <div className="list-bar">
         <p className="list-count" role="status">
           {list

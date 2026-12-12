@@ -103,6 +103,7 @@ describe('the read screen’s button row', () => {
       tacticRole: { dealer: null, tanker: null, healer: null, supporter: null, vehicle: null },
       card: { roleTab: null, assist: null, digits: null, ground: null },
       common: { undo: null, heart: HEART },
+      block: { manualControl: null },
       button: { subPattern: null, okPattern: null, finalPattern: null },
     });
 
@@ -718,11 +719,12 @@ describe('the popup window', () => {
     // The footer's notices and the references page in a new tab; no data source and no terms.
     const footer = screen.getByRole('contentinfo');
     expect(within(footer).getByText(/비공식 팬 사이트입니다/)).toBeTruthy();
+    expect(within(footer).getByText('© 2026 Myorisma. All rights reserved.')).toBeTruthy();
     const references = within(footer).getByRole('link', { name: /^참고 자료/ });
     expect(references.getAttribute('target')).toBe('_blank');
     expect(references.getAttribute('href')).toBe('/references');
     expect(within(footer).queryByRole('link', { name: /SchaleDB/ })).toBeNull();
-    expect(within(footer).queryByRole('link', { name: /이용약관/ })).toBeNull();
+    expect(within(footer).queryByRole('link', { name: /이용 약관/ })).toBeNull();
     expect(document.title).toBe('시험 택틱 · 몰루 아카이브');
   });
 

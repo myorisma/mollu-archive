@@ -144,8 +144,8 @@ function ordered(members: readonly Member[]): Member[] {
  * as it is picked or typed; one out of its range goes in too and says why at its cell, as the
  * editor's other live rules do, and the server refuses the save.
  *
- * The title row has "접기" / "펼치기": open at first, folded only the title row stays, and each
- * party keeps its own while the editor is open (the editor holds it, so "고칠 곳" can open it).
+ * It folds like 택틱 정보 (a summary with the chevron): open at first, folded only the summary
+ * stays, and each party keeps its own while the editor is open (the editor holds it, so "고칠 곳" can open it).
  * Each row has the "퍼펙트 적용" switch right after the student: on marks the member `perfect`
  * (spec 6.3) and shows those cells shut at the 퍼펙트 values, over the stored ones it never writes;
  * off shows the stored values again and opens the cells (direction.md 29.4, 29.8). The
@@ -156,7 +156,6 @@ export function GrowthTable({ index }: { index: number }) {
   const { content, edit, students, specFolded, setSpecFolded, locked } = useEditor();
   const party = content.document.parties[index];
   const headId = useId();
-  const bodyId = useId();
   const reasonIds = useId();
   const items = useMemo(
     () => new Map(students.map((student) => [student.id, student.hasUniqueItem])),
@@ -180,20 +179,18 @@ export function GrowthTable({ index }: { index: number }) {
   };
 
   return (
-    <div className={folded ? 'growth is-folded' : 'growth'}>
-      <div className="growth-title" inert={locked || undefined}>
-        <h3 id={headId}>학생 상세 스펙</h3>
-        <button
-          type="button"
-          className="growth-fold"
-          aria-expanded={!folded}
-          aria-controls={bodyId}
-          onClick={() => setSpecFolded(index, !folded)}
-        >
-          {folded ? '펼치기' : '접기'}
-        </button>
-      </div>
-      <div id={bodyId} className="growth-body" hidden={folded}>
+    // Its own area that folds like 택틱 정보: the same summary and chevron (direction.md 32.2,
+    // 32.8 Q19; 29.2). The summary stays live while locked, as 택틱 정보's does.
+    <details
+      className="growth"
+      open={!folded}
+      onToggle={(event) => setSpecFolded(index, !event.currentTarget.open)}
+    >
+      <summary className="fold-summary">
+        <span id={headId}>학생 상세 스펙</span>{' '}
+        <span className="summary-hint">성급, 레벨, 전용무기, 스킬, 장비, 애용품 · 퍼펙트 적용</span>
+      </summary>
+      <div className="growth-body">
         {/* The function guides, together above the table (direction.md 29.4 "표 위로 가자"). */}
         <div className="growth-guides">
           <p className="growth-hint">
@@ -282,7 +279,7 @@ export function GrowthTable({ index }: { index: number }) {
           </span>
         ))}
       </div>
-    </div>
+    </details>
   );
 }
 
@@ -290,14 +287,24 @@ export function GrowthTable({ index }: { index: number }) {
  * Scrolls a focused cell out from under the sticky student and 퍼펙트 적용 columns, or into the box
  * when it is out of it. The scroller's scroll padding is those columns' width, so Chromium and
  * Firefox stop a focus there by themselves; WebKit does not for a focus by Shift+Tab or by the
- * script, so the scroll is asked here, where the padding is kept.
+ * script, so the scroll is asked here, where the padding is kept. A control wider than the room
+ * right of the columns (the 성급 chip on a phone) is centred by the browser, half under them, so
+ * its start edge is put at them instead and the screen edge cuts its tail.
  */
-function keepClear(scroller: HTMLElement, target: EventTarget) {
+export function keepClear(scroller: HTMLElement, target: EventTarget) {
   if (!(target instanceof HTMLElement) || target === scroller) return;
   if (target.closest('.growth-who, .growth-perfect-cell')) return;
   const sticky = scroller.querySelector('tbody .growth-perfect-cell')?.getBoundingClientRect();
   const box = target.getBoundingClientRect();
   const view = scroller.getBoundingClientRect();
+  if (sticky !== undefined) {
+    const room = view.left + scroller.clientLeft + scroller.clientWidth - sticky.right;
+    if (box.width > room) {
+      // Already clear of the columns, it stays: asked again, Chromium nudges it a few pixels.
+      if (box.left < sticky.right) target.scrollIntoView?.({ block: 'nearest', inline: 'start' });
+      return;
+    }
+  }
   if ((sticky !== undefined && box.left < sticky.right) || box.right > view.right) {
     target.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }

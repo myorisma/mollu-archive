@@ -222,6 +222,30 @@ describe('TacticPage', () => {
     expect(line().textContent).toBe('클리어 타임 03:12.345');
   });
 
+  it('puts the score and the clear time in the closing line, centred (38.5)', async () => {
+    serve(
+      loaded({
+        tactic: { ...tacticResponse().tactic, score: '39528000', clearTime: '03:12.345' },
+      }),
+    );
+    openAt();
+
+    await screen.findByRole('heading', { level: 1 });
+    const line = document.querySelector('.read-clear-time') as HTMLElement;
+    const pieces = [...line.querySelectorAll('.closing-piece')].map((piece) => piece.textContent);
+    expect(pieces).toEqual(['점수 39,528,000', '클리어 타임 03:12.345']);
+    // The score also stays on the head's strip (5.10c).
+    expect(document.querySelector('.read-strip .read-score')?.textContent).toBe('점수 39,528,000');
+  });
+
+  it('draws the closing line with the score alone (38.5)', async () => {
+    serve(loaded({ tactic: { ...tacticResponse().tactic, score: '4006+' } }));
+    openAt();
+
+    await screen.findByRole('heading', { level: 1 });
+    expect(document.querySelector('.read-clear-time')?.textContent).toBe('점수 4006+');
+  });
+
   it('draws no clear time line without a clear time', async () => {
     serve(loaded());
     openAt();

@@ -5,6 +5,7 @@ import {
   createTactic,
   expectPreviewFacesFill,
   openEditor,
+  pageWidth,
   pickerSearch,
   SMALL_DOCUMENT,
   seriousViolations,
@@ -339,7 +340,9 @@ test('the leaned 시작 스킬 band stays inside the column at every width, in b
           overColumn: band.right - setup.getBoundingClientRect().right,
           overBar: band.right - bar.right,
           intoToggle: square.right - band.left,
-          scroll: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          scroll:
+            document.documentElement.scrollWidth -
+            document.documentElement.getBoundingClientRect().width,
         };
       });
       const what = `${width}px, mode ${pressed === 'true' ? 'on' : 'off'}`;
@@ -367,7 +370,9 @@ test('the leaned 시작 스킬 band of the read screen stays inside its row at b
       return {
         start: row.left - drawn.left,
         end: drawn.right - row.right,
-        scroll: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        scroll:
+          document.documentElement.scrollWidth -
+          document.documentElement.getBoundingClientRect().width,
       };
     });
     expect.soft(edges.start, `${width}px: past the row start`).toBeLessThanOrEqual(0.5);
@@ -490,7 +495,7 @@ test('the add panel puts students in by keyboard, and stays under the party on a
   const row = await board(page).locator('.fboard').boundingBox();
   if (!sheet || !target || !row) throw new Error('not drawn');
   expect(sheet.y + sheet.height).toBeCloseTo(844, 0);
-  expect(sheet.width).toBeCloseTo(390, 0);
+  expect(sheet.width).toBeCloseTo(await pageWidth(page), 0);
   expect(target.y).toBeGreaterThanOrEqual(0);
   expect(target.y + target.height).toBeLessThanOrEqual(sheet.y);
   expect(row.y).toBeGreaterThanOrEqual(0);
@@ -669,7 +674,7 @@ async function groupBars(page: Page, scope: string) {
 async function expectBarsOnTheEdges(page: Page, scope: string, where: string) {
   const bars = await groupBars(page, scope);
   expect(bars.length, `groups in ${where}`).toBeGreaterThan(0);
-  const width = await page.evaluate(() => document.documentElement.clientWidth);
+  const width = await pageWidth(page);
   for (const bar of bars) {
     const name = `${where}, ${bar.role} of ${bar.slots}`;
     expect(Math.abs(bar.offLeft), `${name}: left end off the first card's edge line`).toBeLessThan(
@@ -686,7 +691,9 @@ async function expectBarsOnTheEdges(page: Page, scope: string, where: string) {
   }
   expect(
     await page.evaluate(
-      () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+      () =>
+        document.documentElement.scrollWidth <=
+        document.documentElement.getBoundingClientRect().width,
     ),
     `${where}: no sideways scroll`,
   ).toBe(true);

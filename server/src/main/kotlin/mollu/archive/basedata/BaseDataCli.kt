@@ -2,15 +2,15 @@ package mollu.archive.basedata
 
 import mollu.archive.MolluArchiveApplication
 import mollu.archive.assets.BossArtKind
-import mollu.archive.assets.ClassImageUpload
 import mollu.archive.assets.EventPictureKind
-import mollu.archive.assets.UiIconKind
 import mollu.archive.basedata.images.BossArtFiller
 import mollu.archive.basedata.images.BossBannerFiller
 import mollu.archive.basedata.images.ClassImageFiller
 import mollu.archive.basedata.images.EventPictureFiller
 import mollu.archive.basedata.images.StudentArtCopier
 import mollu.archive.basedata.images.UiIconCopier
+import mollu.archive.picture.CardPictureCleanup
+import mollu.archive.picture.CardPictureWorker
 import org.slf4j.LoggerFactory
 import org.springframework.boot.Banner
 import org.springframework.boot.WebApplicationType
@@ -77,6 +77,20 @@ enum class BaseDataCommand(
      * event_pictures (spec 6.2, 11.1). Sends no request.
      */
     FILL_EVENT_ENTER("fill-event-enter"),
+
+    /**
+     * Carries out the card picture jobs the web app left in the spool: uploads, copies and deletes
+     * in the asset store, and CDN invalidations (Step 14b, card pictures plan 11.1 B). Production
+     * runs it as the worker unit, started on new jobs and by a timer for the retries.
+     */
+    CARD_PICTURE_WORKER("card-picture-worker"),
+
+    /**
+     * The daily card picture cleanup (card pictures plan 3.4, 5.1): orphaned and given-up uploads,
+     * delete jobs for removed pictures still in the store, copy jobs for copies not stored, keys
+     * without a row, and removed rows past 30 days.
+     */
+    CLEAN_CARD_PICTURES("clean-card-pictures"),
 }
 
 /**
@@ -128,10 +142,7 @@ object BaseDataCli {
                 }
 
                 BaseDataCommand.FILL_UI_SPRITES -> {
-                    it
-                        .getBean(ClassImageFiller::class.java)
-                        .run(pictures = ClassImageUpload.SPRITES, kind = UiIconKind.SPRITE)
-                        .exitCode
+                    it.getBean(ClassImageFiller::class.java).runUiSprites()
                 }
 
                 BaseDataCommand.FILL_BOSS_BANNERS -> {
@@ -152,6 +163,14 @@ object BaseDataCli {
 
                 BaseDataCommand.FILL_EVENT_ENTER -> {
                     it.getBean(EventPictureFiller::class.java).run(EventPictureKind.ENTER).exitCode
+                }
+
+                BaseDataCommand.CARD_PICTURE_WORKER -> {
+                    it.getBean(CardPictureWorker::class.java).run().exitCode
+                }
+
+                BaseDataCommand.CLEAN_CARD_PICTURES -> {
+                    it.getBean(CardPictureCleanup::class.java).run().exitCode
                 }
             }
         }
