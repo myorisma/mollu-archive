@@ -115,6 +115,14 @@ enum class TacticProblemCode(
         "revisionConflict",
         "The tactic has changed since it was read. Read it again.",
     ),
+
+    // The card picture upload (Step 14b, card pictures plan 4).
+    PICTURE_TOO_LARGE(HttpStatus.CONTENT_TOO_LARGE, "pictureTooLarge", "The picture is over 8 MiB."),
+    PICTURE_PIXELS(HttpStatus.BAD_REQUEST, "picturePixels", "The picture is over 8,388,608 pixels."),
+    PICTURE_FORMAT(HttpStatus.BAD_REQUEST, "pictureFormat", "The picture is not a readable JPEG, PNG or WebP."),
+
+    /** One picture is decoded at a time; `Retry-After` says when to try again. */
+    PICTURE_BUSY(HttpStatus.SERVICE_UNAVAILABLE, "pictureBusy", "The server is busy with other pictures."),
 }
 
 /**

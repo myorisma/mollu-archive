@@ -86,6 +86,23 @@ class TestBrowser(
         return exchange(builder)
     }
 
+    /** A write with a binary [body], such as a multipart upload, with the CSRF token. */
+    fun sendBytes(
+        method: String,
+        path: String,
+        body: ByteArray,
+        contentType: String,
+    ): Reply {
+        if (cookie(CSRF_COOKIE) == null) get("/api/v1/signup")
+        val builder =
+            HttpRequest
+                .newBuilder(uri(path))
+                .method(method, HttpRequest.BodyPublishers.ofByteArray(body))
+                .header("Content-Type", contentType)
+                .header(CSRF_HEADER, cookie(CSRF_COOKIE) ?: error("no $CSRF_COOKIE cookie after GET /api/v1/signup"))
+        return exchange(builder)
+    }
+
     fun cookie(name: String): String? =
         cookies.cookieStore.cookies
             .lastOrNull { it.name == name }

@@ -1,0 +1,84 @@
+package mollu.archive.picture
+
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.StandardCopyOption
+
+/** What a spool job asks the worker to do. */
+enum class SpoolAction(
+    val code: String,
+) {
+    UPLOAD("upload"),
+}
+
+/**
+ * The hand-over folder between the web app and the card picture worker (card pictures plan 11.1 B).
+ * The web app has no AWS rights; it leaves the files here and the worker, running as another user,
+ * puts them in the asset store.
+ *
+ * ```
+ * <folder>/<picture ID>.large        the large picture, as stored
+ * <folder>/<picture ID>.thumb        the thumbnail
+ * <folder>/<picture ID>.<action>.job {"action":"upload","pictureId":"p_…"}
+ * <folder>/.tmp/                     files being written, moved into place when complete
+ * ```
+ *
+ * Every file is written whole and then moved into place, and the job comes last, so the worker never
+ * sees a job before its files. A job holds only the picture ID and the action: the worker finds the
+ * keys from the picture's row itself, never from the spool.
+ */
+class CardPictureSpool(
+    folder: Path,
+) {
+    private val folder: Path = folder.toAbsolutePath().normalize()
+    private val tmp: Path = this.folder.resolve(TMP)
+
+    fun writePictures(
+        pictureId: String,
+        picture: CardPicture,
+    ) {
+        checkId(pictureId)
+        write("$pictureId$LARGE", picture.large.bytes)
+        write("$pictureId$THUMB", picture.thumb.bytes)
+    }
+
+    fun writeJob(
+        pictureId: String,
+        action: SpoolAction,
+    ) {
+        checkId(pictureId)
+        val job = """{"action":"${action.code}","pictureId":"$pictureId"}""" + "\n"
+        write("$pictureId.${action.code}$JOB", job.toByteArray(Charsets.US_ASCII))
+    }
+
+    private fun write(
+        name: String,
+        bytes: ByteArray,
+    ) {
+        Files.createDirectories(tmp)
+        val part = Files.createTempFile(tmp, "spool-", ".part")
+        try {
+            Files.write(part, bytes)
+            // Same folder tree, so the move is a rename: a half-written file never shows.
+            Files.move(part, folder.resolve(name), StandardCopyOption.ATOMIC_MOVE)
+        } finally {
+            Files.deleteIfExists(part)
+        }
+    }
+
+    private fun checkId(pictureId: String) {
+        require(PICTURE_ID.matches(pictureId)) { "not a picture ID" }
+    }
+
+    override fun toString(): String = "card picture spool $folder"
+
+    companion object {
+        const val TMP = ".tmp"
+        const val LARGE = ".large"
+        const val THUMB = ".thumb"
+        const val JOB = ".job"
+
+        /** `p_` and 16 hex digits, the form of `card_pictures.id`. */
+        val PICTURE_ID = Regex("^p_[0-9a-f]{16}$")
+    }
+}

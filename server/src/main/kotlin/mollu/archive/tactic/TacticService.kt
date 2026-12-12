@@ -527,6 +527,19 @@ class TacticService(
         publicId: String,
         viewer: Viewer,
     ) {
+        dsl.deleteFrom(TACTICS).where(TACTICS.ID.eq(authorsTacticId(publicId, viewer))).execute()
+    }
+
+    /**
+     * The row ID of the tactic of [publicId] when [viewer] wrote it, read with jOOQ without the
+     * document: 403 or 404 as for any write ([requireAuthor]). The delete and the card picture
+     * upload use it.
+     */
+    @Transactional(readOnly = true)
+    fun authorsTacticId(
+        publicId: String,
+        viewer: Viewer,
+    ): Long {
         if (!isPublicId(publicId)) throw notFound()
         val row =
             dsl
@@ -541,7 +554,7 @@ class TacticService(
                 hiddenAt = row.get(TACTICS.HIDDEN_AT)?.toInstant(),
             )
         requireAuthor(access, viewer)
-        dsl.deleteFrom(TACTICS).where(TACTICS.ID.eq(row.get(TACTICS.ID))).execute()
+        return row.get(TACTICS.ID)!!
     }
 
     /**
