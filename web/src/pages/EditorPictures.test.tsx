@@ -224,6 +224,245 @@ describe('the picture slot', () => {
   });
 });
 
+describe('the slot borders (direction.md 32.10)', () => {
+  const css = readFileSync(join(import.meta.dirname, '..', 'styles.css'), 'utf8').replace(
+    /\/\*[\s\S]*?\*\//g,
+    '',
+  );
+  const bodyOf = (selector: string) =>
+    [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+      .filter(([, each]) => each.trim() === selector)
+      .map(([, , body]) => body)
+      .join(';');
+
+  it('draws the registered slot 1px solid on the fog; dotted only when empty or uploading', () => {
+    expect(bodyOf('.picture-slot')).toMatch(/border:\s*2px dotted/);
+    const registered = bodyOf('.picture-slot.is-registered');
+    expect(registered).toMatch(/border:\s*1px solid var\(--line\)/);
+    expect(registered).toMatch(/background:\s*var\(--fog\)/);
+    expect(bodyOf('.picture-slot.is-failed')).toMatch(/border-color:\s*var\(--error\)/);
+  });
+});
+
+describe('a failed replace', () => {
+  const live = () => tacticWith({ s1: 'p_live' }, ['p_live']);
+
+  it('keeps the registered slot and its tools, and the reason is an alert under the row', async () => {
+    editServer({ [UPLOAD]: () => problem(429, 'pictureHourly') }, live());
+    await openEditor();
+    openCard('코스트 6.5');
+    await choose('s1');
+
+    expect(slot('s1')[0].classList).toContain('is-registered');
+    expect(slot('s1')[0].classList).not.toContain('is-failed');
+    expect(within(card('s1')).getByRole('img', { name: '카드 그림 · 6.5' })).toBeTruthy();
+    expect(within(card('s1')).getByRole('button', { name: '바꾸기' })).toBeTruthy();
+    expect(within(card('s1')).getByRole('button', { name: '지우기' })).toBeTruthy();
+    expect(within(card('s1')).queryByRole('button', { name: '다시 고르기' })).toBeNull();
+    const alert = within(card('s1')).getByRole('alert');
+    expect(alert.textContent).toContain('한 시간에 올릴 수 있는 그림 수를 넘었습니다.');
+    expect(card('s1').querySelector('.picture-row')?.contains(alert)).toBe(false);
+  });
+
+  it('stays until the next pick', async () => {
+    const held = heldAnswer();
+    editServer({ [UPLOAD]: held.answer }, live());
+    await openEditor();
+    openCard('코스트 6.5');
+    await choose('s1');
+    held.release(problem(429, 'pictureHourly'));
+    await act(() => settle());
+    expect(within(card('s1')).getByRole('alert')).toBeTruthy();
+
+    await choose('s1');
+    expect(slot('s1')[0].classList).toContain('is-uploading');
+    expect(within(card('s1')).queryByRole('alert')).toBeNull();
+  });
+
+  it('goes away with 지우기', async () => {
+    editServer({ [UPLOAD]: () => problem(429, 'pictureHourly') }, live());
+    await openEditor();
+    openCard('코스트 6.5');
+    await choose('s1');
+    expect(within(card('s1')).getByRole('alert')).toBeTruthy();
+    fireEvent.click(within(card('s1')).getByRole('button', { name: '지우기' }));
+    expect(within(card('s1')).queryByRole('alert')).toBeNull();
+    expect(slot('s1')[0].classList).not.toContain('is-failed');
+  });
+});
+
+describe('the paste hint follows the platform', () => {
+  const touched: string[] = [];
+
+  function platform(value: string, coarse = false) {
+    vi.stubGlobal(
+      'matchMedia',
+      (query: string) =>
+        ({
+          matches: coarse && query === '(hover: none) and (pointer: coarse)',
+          media: query,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+          addListener: () => {},
+          removeListener: () => {},
+        }) as unknown as MediaQueryList,
+    );
+    Object.defineProperty(navigator, 'platform', { value, configurable: true });
+    touched.push('platform');
+  }
+
+  afterEach(() => {
+    for (const key of touched.splice(0)) Reflect.deleteProperty(navigator, key);
+  });
+
+  async function hint() {
+    editServer({}, tacticWith({}, []));
+    await openEditor();
+    openCard('코스트 6.5');
+    return slot('s1')[0].querySelector('.picture-hint')?.textContent ?? null;
+  }
+
+  it('says Ctrl+V by default', async () => {
+    platform('Win32');
+    expect(await hint()).toBe('Ctrl+V로 붙여넣기');
+  });
+
+  it('says ⌘V on a Mac', async () => {
+    platform('MacIntel');
+    expect(await hint()).toBe('⌘V로 붙여넣기');
+  });
+
+  it('says ⌘V on an iPhone', async () => {
+    platform('iPhone');
+    expect(await hint()).toBe('⌘V로 붙여넣기');
+  });
+
+  it('prefers userAgentData.platform when there is one', async () => {
+    platform('Win32');
+    Object.defineProperty(navigator, 'userAgentData', {
+      value: { platform: 'macOS' },
+      configurable: true,
+    });
+    touched.push('userAgentData');
+    expect(await hint()).toBe('⌘V로 붙여넣기');
+  });
+
+  it('shows no hint on a coarse touch pointer with no hover', async () => {
+    platform('Win32', true);
+    expect(await hint()).toBeNull();
+    expect(within(slot('s1')[0]).getByRole('button', { name: /그림 등록/ })).toBeTruthy();
+  });
+});
+
+describe('the upload and its object URLs', () => {
+  it('ignores an answer that arrives after the cancel', async () => {
+    const held = heldAnswer();
+    editServer({ [UPLOAD]: held.answer }, tacticWith({}, []));
+    await openEditor();
+    openCard('코스트 6.5');
+    await choose('s1');
+    fireEvent.click(within(card('s1')).getByRole('button', { name: '취소' }));
+    held.release(uploaded('p_late'));
+    await act(() => settle());
+
+    expect(slot('s1')[0].classList).not.toContain('is-registered');
+    expect(within(card('s1')).queryByRole('img', { name: '카드 그림 · 6.5' })).toBeNull();
+    expect(screen.queryByText('그림을 등록했습니다.')).toBeNull();
+  });
+
+  it('shows the scaled picture, not the original file, and frees the original', async () => {
+    let count = 0;
+    const made: unknown[] = [];
+    URL.createObjectURL = vi.fn((blob: unknown) => {
+      made.push(blob);
+      return `blob:${++count}`;
+    });
+    editServer({ [UPLOAD]: () => uploaded('p_new') }, tacticWith({}, []));
+    await openEditor();
+    openCard('코스트 6.5');
+    const file = aPicture();
+    await choose('s1', file);
+
+    const thumb = within(card('s1')).getByRole('img', { name: '카드 그림 · 6.5' });
+    const shown = Number(thumb.getAttribute('src')?.slice('blob:'.length)) - 1;
+    expect(made[shown]).not.toBe(file);
+    expect((made[shown] as Blob).type).toBe('image/webp');
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:1');
+    expect(URL.revokeObjectURL).not.toHaveBeenCalledWith(thumb.getAttribute('src'));
+  });
+
+  it('frees the object URL of a picture a save has deleted', async () => {
+    editServer({ [UPLOAD]: () => uploaded('p_new'), [PUT]: savedAnswer }, tacticWith({}, []));
+    await openEditor();
+    openCard('코스트 6.5');
+    await choose('s1');
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await act(() => settle());
+    vi.mocked(URL.revokeObjectURL).mockClear();
+    fireEvent.click(within(card('s1')).getByRole('button', { name: '지우기' }));
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await act(() => settle());
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:local-picture');
+  });
+
+  it('frees the object URLs when the editor goes away', async () => {
+    editServer({ [UPLOAD]: () => uploaded('p_new') }, tacticWith({}, []));
+    await openEditor();
+    openCard('코스트 6.5');
+    await choose('s1');
+    vi.mocked(URL.revokeObjectURL).mockClear();
+    cleanup();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:local-picture');
+  });
+});
+
+describe('the paste into a text field', () => {
+  it('is left to the field when the clipboard has text', async () => {
+    const server = editServer({ [UPLOAD]: () => uploaded('p_pasted') }, tacticWith({}, []));
+    await openEditor();
+    openCard('코스트 6.5');
+    const file = aPicture();
+    fireEvent.paste(screen.getByRole('textbox', { name: '택틱 제목' }), {
+      clipboardData: {
+        types: ['text/plain', 'Files'],
+        getData: () => '붙여넣은 글',
+        files: [file],
+        items: [{ kind: 'file', type: file.type, getAsFile: () => file }],
+      },
+    });
+    await act(() => settle());
+    expect(server.requests()).not.toContain(UPLOAD);
+  });
+
+  it('still takes a picture pasted while a text field has the focus', async () => {
+    const server = editServer({ [UPLOAD]: () => uploaded('p_pasted') }, tacticWith({}, []));
+    await openEditor();
+    openCard('코스트 6.5');
+    const file = aPicture();
+    fireEvent.paste(screen.getByRole('textbox', { name: '택틱 제목' }), {
+      clipboardData: {
+        types: ['Files'],
+        getData: () => '',
+        files: [file],
+        items: [{ kind: 'file', type: file.type, getAsFile: () => file }],
+      },
+    });
+    await act(() => settle());
+    expect(server.requests()).toContain(UPLOAD);
+  });
+});
+
+describe('a load that drops a gone picture', () => {
+  it('is no edit: no draft is sent and the bar says nothing changed', async () => {
+    const server = editServer({}, tacticWith({ s1: 'p_gone' }, []));
+    await openEditor();
+    await act(() => settle());
+    expect(server.requests().filter((each) => each.includes('/draft'))).toEqual([]);
+    expect(screen.queryByText('저장하지 않은 편집 내용이 있습니다')).toBeNull();
+    expect(screen.getByText(/^저장됨/)).toBeTruthy();
+  });
+});
+
 describe('the picture dialog', () => {
   async function openDialog() {
     editServer({}, tacticWith({ s1: 'p_live' }, ['p_live']));

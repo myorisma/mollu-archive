@@ -204,3 +204,66 @@ describe('pictureErrorText', () => {
     expect(pictureErrorText(new TypeError('offline'))).toContain('서버에 연결하지 못했습니다.');
   });
 });
+
+describe('scalePicture, a lossless result over 8 MiB', () => {
+  const LIMIT = 8 * 1024 * 1024;
+  const big = (type: string, head: string) => {
+    const bytes = new Uint8Array(LIMIT + 1);
+    bytes.set(new TextEncoder().encode(head));
+    return new Blob([bytes], { type });
+  };
+
+  /** A canvas whose lossless encodes are over the limit; [lossy] says what a quality 0.92 gets. */
+  function heavyCanvas(lossy: 'webp' | 'none') {
+    const asked: { type: string; quality?: number }[] = [];
+    const canvas: PictureCanvas = {
+      decode: async () => ({
+        width: 3840,
+        height: 2160,
+        source: {} as CanvasImageSource,
+        close: () => {},
+      }),
+      encode: async (_source, _w, _h, type, quality) => {
+        asked.push({ type, quality });
+        if (type === 'image/webp' && quality === 1) return big(type, 'RIFF\0\0\0\0WEBPVP8L');
+        if (type === 'image/webp' && quality === 0.92) {
+          return lossy === 'webp'
+            ? new Blob(['RIFF\0\0\0\0WEBPVP8 '], { type })
+            : new Blob(['png'], { type: 'image/png' });
+        }
+        if (type === 'image/jpeg') return new Blob(['jpg'], { type });
+        return big(type, 'png');
+      },
+    };
+    return { canvas, asked };
+  }
+
+  it('falls back to WebP at quality 0.92 where the browser makes WebP', async () => {
+    const { canvas, asked } = heavyCanvas('webp');
+    const scaled = await scalePicture(new Blob(['x']), canvas);
+    expect(scaled.blob.type).toBe('image/webp');
+    expect(scaled.blob.size).toBeLessThan(LIMIT);
+    expect(scaled.name).toBe('picture.webp');
+    expect(asked.at(-1)).toEqual({ type: 'image/webp', quality: 0.92 });
+  });
+
+  it('falls back to JPEG at 0.92 where it does not', async () => {
+    const { canvas, asked } = heavyCanvas('none');
+    const scaled = await scalePicture(new Blob(['x']), canvas);
+    expect(scaled.blob.type).toBe('image/jpeg');
+    expect(scaled.name).toBe('picture.jpg');
+    expect(asked.at(-1)).toEqual({ type: 'image/jpeg', quality: 0.92 });
+  });
+
+  it('keeps a lossless result of exactly 8 MiB', async () => {
+    const canvas: PictureCanvas = {
+      decode: async () => ({ width: 10, height: 10, source: {} as CanvasImageSource }),
+      encode: async (_s, _w, _h, type) => {
+        const bytes = new Uint8Array(LIMIT);
+        bytes.set(new TextEncoder().encode('RIFF\0\0\0\0WEBPVP8L'));
+        return new Blob([bytes], { type });
+      },
+    };
+    expect((await scalePicture(new Blob(['x']), canvas)).blob.size).toBe(LIMIT);
+  });
+});
