@@ -443,6 +443,7 @@ describe('App by address', () => {
     const footer = screen.getByRole('contentinfo');
     const lines = [...footer.querySelectorAll('p')].map((line) => line.textContent);
     expect(lines).toEqual([
+      '몰루 아카이브',
       '몰루 아카이브는 <블루 아카이브>의 비공식 팬 사이트입니다. 넥슨 및 넥슨게임즈와 관련이 없고 상업적으로 운영하지 않습니다.',
       '게임 <블루 아카이브>의 게임 이미지와 콘텐츠에 대한 권리는 넥슨 및 넥슨게임즈에 있습니다.',
       '© 2026 Myorisma. All rights reserved.',
