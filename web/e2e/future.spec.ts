@@ -55,7 +55,7 @@ async function serveForecast(page: Page): Promise<void> {
 
 /** Waits for the rows and for every picture to have loaded or failed. */
 async function waitForRows(page: Page): Promise<void> {
-  await expect(page.getByRole('heading', { level: 2, name: '날짜 미정' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: '다가오는 일정' })).toBeVisible();
   await page.evaluate(() =>
     Promise.all(
       [...document.images].map(
@@ -93,11 +93,7 @@ test('the menu item opens the 미래시 and takes the focus to its heading', asy
     page.getByRole('navigation', { name: '사이트' }).getByRole('link', { name: '미래시' }),
   ).toHaveAttribute('aria-current', 'page');
   await waitForRows(page);
-  await expect(page.getByRole('heading', { level: 2 })).toHaveText([
-    '진행 중',
-    '다가오는 일정',
-    '날짜 미정',
-  ]);
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText(['진행 중', '다가오는 일정']);
   await expect(page.getByText('종합전술시험: 일정 확인 중')).toBeVisible();
 });
 
@@ -200,12 +196,16 @@ test('at 390 the date is one line with the state tag at its right, and the conte
   const art = await row.locator('.future-art').boundingBox();
   expect(Math.round(art?.width ?? 0)).toBe(Math.round(head.width));
 
-  // The Japan-only students' row draws no date line, and its state tag sits by the tag line.
-  const students = page.locator('.future-row.no-date');
-  await expect(students.locator('.future-date')).toBeHidden();
-  const tag = await students.locator('.future-line > .tag').boundingBox();
-  const studentsState = await students.locator('.future-state').boundingBox();
-  expect(Math.abs((tag?.y ?? 0) - (studentsState?.y ?? 100))).toBeLessThan(6);
+  // The fallback line of the Japan-only students has a date cell ("M월 D일까지") like the rest, and
+  // its state tag sits at that line's right.
+  const fallback = page
+    .locator('.future-row')
+    .filter({ hasText: '일본에만 나와' })
+    .filter({ has: page.locator('.portrait') });
+  await expect(fallback.locator('.future-date')).toContainText('까지');
+  const fallbackDate = await fallback.locator('.future-date').boundingBox();
+  const fallbackState = await fallback.locator('.future-state').boundingBox();
+  expect(Math.abs((fallbackDate?.y ?? 0) - (fallbackState?.y ?? 100))).toBeLessThan(4);
 
   // The portraits are 4.25rem here too.
   const portrait = await page.locator('.portrait').first().boundingBox();
@@ -332,42 +332,4 @@ test('a picture that fails falls back to CSS, and the row keeps its height', asy
   const portrait = page.locator('.portrait').first();
   await expect(portrait.locator('.portrait-shape')).toBeAttached();
   await expect(portrait.locator('.portrait-name')).toHaveText('시험학생가');
-});
-
-// Wide screens (direction.md 33.2): from 110rem "날짜 미정" stands beside the 48rem timeline, at
-// the first group's top; below it, it stays under the timeline.
-test('"날짜 미정" moves beside the timeline from 110rem', async ({ page }) => {
-  await serveForecast(page);
-  await page.setViewportSize({ width: 1760, height: 900 });
-  await page.goto('/future');
-  await waitForRows(page);
-  const undated = page.locator('.future-group').filter({ hasText: '날짜 미정' });
-  const first = await page.locator('.future-group').first().boundingBox();
-  const beside = await undated.boundingBox();
-  expect(beside?.x).toBe((first?.x ?? 0) + 768 + 32);
-  expect(beside?.y).toBe(first?.y);
-
-  await page.setViewportSize({ width: 1600, height: 900 });
-  const under = await undated.boundingBox();
-  expect(under?.x).toBe(first?.x);
-  expect(under?.y).toBeGreaterThan(first?.y ?? 0);
-});
-
-// Before any import there is no status line; "날짜 미정" still starts at the first group's top.
-test('"날짜 미정" starts at the first group without the status line', async ({ page }) => {
-  await serveForecast(page);
-  await page.route('**/api/v1/forecast', (route) =>
-    route.fulfill({ json: sampleForecast({ lastImportAt: null }) }),
-  );
-  await page.setViewportSize({ width: 1760, height: 900 });
-  await page.goto('/future');
-  await waitForRows(page);
-  await expect(page.locator('.future-status')).toHaveCount(0);
-  const first = await page.locator('.future-group').first().boundingBox();
-  const undated = await page
-    .locator('.future-group')
-    .filter({ hasText: '날짜 미정' })
-    .boundingBox();
-  expect(undated?.x).toBe((first?.x ?? 0) + 768 + 32);
-  expect(undated?.y).toBe(first?.y);
 });

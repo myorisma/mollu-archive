@@ -308,12 +308,15 @@ export function PreviewCard({
   );
 }
 
-/** The form mark's picture: the white plate, the yellow icon ground and "n번" (plan 3.2b). */
+/**
+ * The form mark's picture: the white plate, the yellow icon ground and "n번" (plan 3.2b), or the
+ * icon alone while the form number is unknown (direction.md 47).
+ */
 export function FormPlate({ formNo }: { formNo: number | null }) {
   return (
-    <span className="form-plate" aria-hidden="true">
+    <span className={formNo === null ? 'form-plate is-icon' : 'form-plate'} aria-hidden="true">
       <span className="form-icon" />
-      <span className="form-no">{formNo === null ? '폼' : `${formNo}번`}</span>
+      {formNo !== null && <span className="form-no">{`${formNo}번`}</span>}
     </span>
   );
 }

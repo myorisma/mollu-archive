@@ -1519,7 +1519,7 @@ input {
   align-items: center;
   gap: 2px;
   box-sizing: border-box;
-  height: 19px;
+  height: 24px;
   padding: 0 5px 0 4px;
   border-radius: var(--radius-s);
   background: #ffffff;
@@ -1535,15 +1535,21 @@ input {
   forced-color-adjust: none;
 }
 
+.form-plate.is-icon {
+  padding: 0 4px;
+}
+
 .form-plate > * {
   transform: skewX(10deg);
 }
 
+/* The 1px ring keeps the icon ground at 3:1 on the white plate (WCAG 1.4.11, direction.md 47). */
 .form-icon {
-  width: 12px;
-  height: 12px;
-  border-radius: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 3px;
   background: #dba000;
+  box-shadow: inset 0 0 0 1px #645003;
 }
 
 .form-icon::before {
@@ -1555,10 +1561,11 @@ input {
   mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='5' cy='4' r='1.7'/%3E%3Cpath d='M1.8 10.2c0-1.9 1.4-3.2 3.2-3.2s3.2 1.3 3.2 3.2z'/%3E%3Cpath d='M8.6 2.2a3.6 3.6 0 0 1 1.6 3.3' fill='none' stroke='black' stroke-width='1.1'/%3E%3Cpath d='M9 5.2l1.2 1.4 1.1-1.5z'/%3E%3C/svg%3E");
   mask-position: center;
   mask-repeat: no-repeat;
-  mask-size: 10px 10px;
+  mask-size: 14px 14px;
 }
 
-/* The editor's form button: the plate, pressed in a 44px place that reaches over the name line. */
+/* The editor's form button: the plate, pressed in a 44px place that reaches over the name line,
+   at least 44px wide even with the icon alone (direction.md 47). */
 .form-switch {
   position: relative;
   padding: 0;
@@ -1571,7 +1578,7 @@ input {
 .form-switch::after {
   content: "";
   position: absolute;
-  inset: -12.5px -6px;
+  inset: -10px min(-6px, calc((100% - 44px) / 2));
 }
 
 .form-switch[aria-disabled="true"] {
@@ -3204,12 +3211,50 @@ input {
   margin-top: var(--space-1);
 }
 
+/* The name line: the site's name as text, 12px above the notices (direction.md 5.6). */
+.site-footer .footer-name {
+  margin: 0 0 var(--space-3);
+  color: var(--ink);
+  font-size: var(--size-lg);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.site-footer .footer-name + p {
+  margin-top: 0;
+}
+
 /* Each footer link stands alone on its line (the legal links and the references page), so none is
    a link in a sentence: each gets a 44px box (direction.md 4.6). */
 .site-footer a {
+  color: var(--ink-muted);
+  text-decoration: none;
+  transition: color 150ms ease;
   display: inline-flex;
   align-items: center;
   min-height: 2.75rem;
+}
+
+/* The links rest muted with no underline, each alone in its box; hover and keyboard focus turn them
+   to the link colour with a 1px underline (direction.md 5.6). */
+.site-footer a:hover,
+.site-footer a:focus-visible {
+  color: var(--link);
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+.site-footer a:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-footer a {
+    transition: none;
+  }
 }
 
 /* The legal links and the references page, apart by space alone, no separator: 16px side by side,
@@ -4065,9 +4110,11 @@ input {
   transform: skewX(-10deg);
 }
 
+/* The faint left facet (direction.md 5.2 "Left facet") lies over the plate, the mirror of the
+   right one's far part; the plate is the last layer, as --ig-plate is a gradient on the blue. */
 :is(.ig-sub, .ig-ok, .ig-final)::before {
   z-index: -2;
-  background: var(--ig-plate);
+  background: linear-gradient(298deg, transparent 74%, var(--ig-facet-far) 74%), var(--ig-plate);
   box-shadow:
     inset 0 0 0 1px var(--ig-edge),
     var(--ig-drop);
@@ -4141,6 +4188,11 @@ input {
   .popup-button::before,
   :is(.ig-sub, .ig-ok, .ig-final)::before {
     border: 1px solid ButtonText;
+  }
+
+  /* No facet wedge or plate gradient on the system plate (direction.md 5.2 "Left facet"). */
+  :is(.ig-sub, .ig-ok, .ig-final)::before {
+    background-image: none;
   }
 
   :is(.ig-sub, .ig-ok, .ig-final)::after {
@@ -7018,6 +7070,12 @@ details[open] > .fold-summary::after {
   box-shadow: inset 0 0 0 1px var(--error);
 }
 
+/* The reading of what is typed, at the start of the hint (design standard 48.3). */
+.timing-reading {
+  color: var(--ink);
+  font-weight: 700;
+}
+
 /* A divider of the editor: the read look, its label a button that opens it. */
 .divider-toggle {
   min-height: 2.75rem;
@@ -8557,20 +8615,6 @@ li[data-dnd-dragging] > .drag-handle {
   background: var(--fog);
 }
 
-.filter-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  margin-bottom: var(--space-3);
-}
-
-.page .filter-head h2 {
-  margin: 0;
-  font-size: var(--size-sm);
-}
-
 .filter-row {
   display: flex;
   flex-wrap: wrap;
@@ -8629,6 +8673,48 @@ li[data-dnd-dragging] > .drag-handle {
    unforced ink here, so it is painted in ButtonText like the button's words. */
 @media (forced-colors: active) {
   .filter-detail-chevron {
+    forced-color-adjust: none;
+    background-color: ButtonText;
+  }
+}
+
+/* The quiet reset at the detail row's end (direction.md 49.2): no border, no ground, not red. */
+.filter-reset {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  min-height: 2.75rem;
+  padding: 0 0.625rem;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.filter-reset:hover {
+  background: var(--paper);
+}
+
+.filter-reset-icon {
+  display: inline-block;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  background-color: currentColor;
+  mask-image: url("./assets/reset-arrow.svg");
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+}
+
+@media (forced-colors: active) {
+  .filter-reset-icon {
     forced-color-adjust: none;
     background-color: ButtonText;
   }
@@ -10336,39 +10422,6 @@ li[data-dnd-dragging] > .drag-handle {
   max-width: 48rem;
 }
 
-/* From 110rem the timeline stays 48rem and "날짜 미정" stands beside it, stuck at the top (33.2). */
-@media (width >= 110rem) {
-  .future {
-    display: grid;
-    grid-template-columns: minmax(0, 48rem) minmax(0, 1fr);
-    /* The h1, the intro, the status, then the two dated groups; the undated group spans from the
-       first group's row, and a closing 1fr row takes its extra height when it is the taller. */
-    grid-template-rows: repeat(5, auto) 1fr;
-    column-gap: var(--space-6);
-    align-items: start;
-    max-width: none;
-  }
-
-  .future > * {
-    grid-column: 1;
-  }
-
-  .future > .future-group[aria-labelledby="future-undated"] {
-    grid-column: 2;
-    grid-row: 4 / -1;
-    position: sticky;
-    top: var(--space-5);
-    /* A group taller than the window scrolls inside, so its end is never out of reach. */
-    max-height: calc(100dvh - 2 * var(--space-5));
-    overflow: auto;
-  }
-
-  /* Without the status line (no import yet) the first group is on the third row. */
-  .future:not(:has(> .future-status)) > .future-group[aria-labelledby="future-undated"] {
-    grid-row: 3 / -1;
-  }
-}
-
 .page .future > h1 {
   margin-bottom: var(--space-2);
 }
@@ -10599,8 +10652,7 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 /* Under 48rem the date cell is one line with the state tag at its right; the content goes below,
-   the banner as wide as the content. A row with no date (the Japan-only students) draws no date
-   line, and its state tag sits at the right of the tag line. */
+   the banner as wide as the content. */
 @media (width < 48rem) {
   .future-row {
     grid-template-columns: minmax(0, 1fr) auto;
@@ -10629,15 +10681,6 @@ li[data-dnd-dragging] > .drag-handle {
   .future-tail {
     grid-column: 1 / -1;
     grid-row: 3;
-  }
-
-  .future-row.no-date > .future-date {
-    display: none;
-  }
-
-  .future-row.no-date > .future-head {
-    grid-column: 1;
-    grid-row: 1;
   }
 
   .future-art {

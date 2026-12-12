@@ -6,13 +6,14 @@ export const UNOFFICIAL_NOTICE =
  * The footer's notices (spec 7): the unofficial fan site notice, which the home repeats as its
  * guide (docs/design/direction.md 5.7), the rights holders and the copyright line, in the user's
  * words (2026-12-12, direction.md 5.6). The contact line comes in step 15, when there is a
- * contact (docs/design/direction.md 5.6). The data source and the font license are on the
+ * contact (docs/design/direction.md 5.6). The name line comes first, as text, not a link (5.6). The data source and the font license are on the
  * references page (/references), which the footer links. The site's frame and the windows outside
  * it (WindowFooter) both carry these lines.
  */
 export function SiteNotices() {
   return (
     <>
+      <p className="footer-name">몰루 아카이브</p>
       <p>{UNOFFICIAL_NOTICE}</p>
       <p>
         게임 &lt;블루 아카이브&gt;의 게임 이미지와 콘텐츠에 대한 권리는 넥슨 및 넥슨게임즈에

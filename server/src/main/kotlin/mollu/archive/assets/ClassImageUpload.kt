@@ -97,7 +97,7 @@ object ClassImageUpload {
                     fileName(picture.code, picture.format),
                     picture.sha256,
                     { AssetKeys.uiIcon(prefix, picture.code, it, picture.format.extension) },
-                    { AssetKeys.isUiIconFile(prefix, picture.code, it) },
+                    { AssetKeys.isUiIconFile(prefix, picture.code, it, picture.format.extension) },
                     picture.format,
                 )
             },
