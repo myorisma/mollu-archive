@@ -30,6 +30,9 @@ class CardPictureWorkerTest : CardPictureDbTest() {
     @Autowired
     lateinit var worker: CardPictureWorker
 
+    @Autowired
+    lateinit var pictures: CardPictures
+
     private val store = MemoryAssetStore()
     private val cdn = RecordingCdn()
     private var author = 0L
@@ -262,30 +265,26 @@ class CardPictureWorkerTest : CardPictureDbTest() {
     }
 
     @Test
-    fun `a copy whose family has no stored picture left stays for the next run`() {
-        val source =
-            insertPicture(
-                tacticId,
-                author,
-                state = "removed",
-                removedReason = "deleted",
-                bytes = LARGE_BYTES.size,
-                sha256 = sha256(LARGE_BYTES),
-                files = false,
-            )
-        store.seed(row(source).storageKey!!, LARGE_BYTES)
-        store.seed(row(source).thumbKey!!, THUMB_BYTES)
-        val copy =
-            insertPicture(
-                tacticId(createTactic(other)),
-                other,
-                state = "attached",
-                sourceId = source,
-                bytes = LARGE_BYTES.size,
-                sha256 = sha256(LARGE_BYTES),
-                files = false,
-                stored = false,
-            )
+    fun `a copy is made from a source its author removed while its objects remain`() {
+        val source = storedSource(state = "removed", removedReason = "deleted")
+        val copy = waitingCopy(source)
+        CardPictureSpool(spool).writeJob(copy, SpoolAction.COPY)
+
+        val result = worker.run(store, cdn)
+
+        val row = row(copy)
+        assertNotNull(row.storedAt)
+        assertContentEquals(LARGE_BYTES, store.objects.getValue(row.storageKey!!).bytes)
+        assertEquals(4, store.objects.size)
+        assertEquals(emptySet(), jobs())
+        assertEquals(1, result.copied)
+        assertEquals(0, result.exitCode)
+    }
+
+    @Test
+    fun `an admin removal takes the family - no copy is made from it, and the job stays`() {
+        val source = storedSource(state = "removed", removedReason = "admin")
+        val copy = waitingCopy(source)
         CardPictureSpool(spool).writeJob(copy, SpoolAction.COPY)
 
         val result = worker.run(store, cdn)
@@ -294,6 +293,38 @@ class CardPictureWorkerTest : CardPictureDbTest() {
         assertEquals(2, store.objects.size)
         assertEquals(setOf(CardPictureSpool.jobName(copy, SpoolAction.COPY)), jobs())
         assertEquals(1, result.failed)
+    }
+
+    @Test
+    fun `the author's delete before the fork's copy is stored does not reach the copy`() {
+        // Spec 6.6, plan 7: A deletes the tactic while B's copy waits (its job lost or not run yet).
+        val source = storedSource(state = "attached")
+        val sourceRow = row(source)
+        val copy = waitingCopy(source)
+        // The web app's own delete job, as the tactic delete writes it.
+        pictures.removeOfTactic(tacticId)
+        assertEquals(setOf(CardPictureSpool.jobName(source, SpoolAction.DELETE)), jobs())
+
+        worker.run(store, cdn)
+
+        // The delete waits for the copy: the objects stay, and so does its job.
+        assertEquals(setOf(sourceRow.storageKey, sourceRow.thumbKey), store.objects.keys)
+        assertNotNull(row(source).storedAt)
+        assertEquals(setOf(CardPictureSpool.jobName(source, SpoolAction.DELETE)), jobs())
+
+        // Once the copy job is there, one run copies first, then deletes.
+        CardPictureSpool(spool).writeJob(copy, SpoolAction.COPY)
+        val result = worker.run(store, cdn)
+
+        val copied = row(copy)
+        assertNotNull(copied.storedAt)
+        assertEquals(setOf(copied.storageKey, copied.thumbKey), store.objects.keys)
+        assertContentEquals(LARGE_BYTES, store.objects.getValue(copied.storageKey!!).bytes)
+        assertNull(row(source).storedAt)
+        assertEquals(emptySet(), jobs())
+        assertEquals(1, result.copied)
+        assertEquals(1, result.deleted)
+        assertEquals(0, result.exitCode)
     }
 
     // ---- failures ----
@@ -326,6 +357,39 @@ class CardPictureWorkerTest : CardPictureDbTest() {
     }
 
     // ---- helpers ----
+
+    /** A source picture of the author's tactic whose objects are in the store. */
+    private fun storedSource(
+        state: String,
+        removedReason: String? = null,
+    ): String {
+        val id =
+            insertPicture(
+                tacticId,
+                author,
+                state = state,
+                removedReason = removedReason,
+                bytes = LARGE_BYTES.size,
+                sha256 = sha256(LARGE_BYTES),
+                files = false,
+            )
+        store.seed(row(id).storageKey!!, LARGE_BYTES)
+        store.seed(row(id).thumbKey!!, THUMB_BYTES)
+        return id
+    }
+
+    /** A fork's copy of [source] in a tactic of the other member, not stored yet. */
+    private fun waitingCopy(source: String): String =
+        insertPicture(
+            tacticId(createTactic(other)),
+            other,
+            state = "attached",
+            sourceId = source,
+            bytes = LARGE_BYTES.size,
+            sha256 = sha256(LARGE_BYTES),
+            files = false,
+            stored = false,
+        )
 
     /** A pending row the worker has not stored, its two files in the spool and its upload job. */
     private fun waitingUpload(
