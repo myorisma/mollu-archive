@@ -425,6 +425,13 @@ const BASELINE_FIELDS = {
 
 type BaselineKind = keyof typeof BASELINE_FIELDS;
 
+/** A real day written "YYYY-MM-DD" (2026-02-30 is not one). */
+function isDay(text: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
+  const day = new Date(`${text}T00:00:00Z`);
+  return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(text);
+}
+
 function isBaselineKind(kind: Baseline['kind']): kind is BaselineKind {
   return Object.hasOwn(BASELINE_FIELDS, kind);
 }
@@ -484,6 +491,7 @@ function BaselineRow({
   onSaved: (baselines: Baselines) => void;
 }) {
   const fieldId = useId();
+  const formatId = useId();
   const stateId = useId();
   const [value, setValue] = useState(row.jpBackfillFrom ?? '');
   const [busy, setBusy] = useState(false);
@@ -537,18 +545,24 @@ function BaselineRow({
     <li className="baseline-row">
       <div className="field">
         <label htmlFor={fieldId}>{label}</label>
+        {/* Text, not a native date box (direction.md 40.3, 40.4); checked on save. */}
         <input
           id={fieldId}
-          type="date"
+          type="text"
           value={value}
           readOnly={busy}
-          aria-describedby={stateId}
+          aria-describedby={`${formatId} ${stateId}`}
           aria-invalid={problem ? true : undefined}
           onChange={(event) => {
-            setValue(event.target.value);
+            // A pasted day often brings a space or a line end along.
+            setValue(event.target.value.trim());
             setDone(null);
+            setProblem(null);
           }}
         />
+        <span id={formatId} className="hint">
+          YYYY-MM-DD
+        </span>
       </div>
       <p id={stateId} className="hint">
         {current} · 채운 일본 항목 {row.backfilledCount}개
@@ -562,7 +576,12 @@ function BaselineRow({
           className="button"
           aria-disabled={busy || value === '' ? true : undefined}
           onClick={() => {
-            if (value !== '') void send(value);
+            if (value === '') return;
+            if (isDay(value)) void send(value);
+            else {
+              setDone(null);
+              setProblem('날짜를 YYYY-MM-DD로 적어 주세요.');
+            }
           }}
         >
           {label} 기준일 저장

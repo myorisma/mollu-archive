@@ -380,7 +380,7 @@ test('the head and the row for the author, a member and a visitor (5.10c)', asyn
   await expect(strip.getByRole('button', { name: '참고 영상' })).toBeVisible();
   await expect(page.locator('.read-head')).not.toContainText('03:12.345');
   await expect(page.locator('.party-panel:not([hidden]) .read-clear-time')).toHaveText(
-    '클리어 타임 03:12.345',
+    '점수 39,528,000 클리어 타임 03:12.345',
   );
   await expect(rowWords(page)).toHaveText([
     '편집',
@@ -767,7 +767,7 @@ for (const width of [390, 320, 1024]) {
         return footer === null ? Number.POSITIVE_INFINITY : footer.y + footer.height;
       })
       .toBeLessThanOrEqual(dock.y);
-    for (const name of ['이용약관', '개인정보처리방침']) {
+    for (const name of ['서비스 이용 약관', '개인정보처리방침']) {
       const link = await page.getByRole('contentinfo').getByRole('link', { name }).boundingBox();
       if (link === null) throw new Error(`no ${name}`);
       expect(link.y + link.height, name).toBeLessThanOrEqual(dock.y);

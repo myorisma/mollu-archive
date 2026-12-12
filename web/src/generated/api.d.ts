@@ -467,6 +467,9 @@ export interface components {
             variant?: string | null;
         };
         Block: components["schemas"]["BasicBlock"] | components["schemas"]["CopyBlock"] | components["schemas"]["CustomBlock"] | components["schemas"]["ExBlock"] | components["schemas"]["GimmickBlock"];
+        BlockIcons: {
+            manualControl?: string | null;
+        };
         BossListResponse: {
             bosses: components["schemas"]["BossResponse"][];
         };
@@ -527,6 +530,10 @@ export interface components {
         ChangeVisibilityRequest: {
             /** @enum {string} */
             visibility: "private" | "link" | "public";
+        };
+        ComingSoonIcons: {
+            poster?: string | null;
+            video?: string | null;
         };
         CommonIcons: {
             heart?: string | null;
@@ -783,8 +790,10 @@ export interface components {
             migrationVersion?: string | null;
         };
         IconsResponse: {
+            block: components["schemas"]["BlockIcons"];
             button: components["schemas"]["ButtonIcons"];
             card: components["schemas"]["CardIcons"];
+            comingSoon: components["schemas"]["ComingSoonIcons"];
             common: components["schemas"]["CommonIcons"];
             role: components["schemas"]["RoleIcons"];
             spec: components["schemas"]["SpecIcons"];

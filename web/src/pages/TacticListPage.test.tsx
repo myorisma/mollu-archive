@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { createMemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App, routes } from '../App';
+import { EDIT_STUDENTS } from '../testing/editorFixtures';
 import {
   clearCsrfCookie,
   fakeServer,
@@ -167,7 +168,7 @@ describe('the detail fold of the panel (direction.md 5.9 "Detail fold"; spec 14 
     expect(toggle().querySelector('.filter-detail-chevron')?.textContent).toBe('');
     expect(rows().hidden).toBe(true);
     // The first group stays open; the student rows are out of sight.
-    expect(within(main()).getByRole('radiogroup', { name: '콘텐츠' })).toBeTruthy();
+    expect(within(main()).getByRole('group', { name: '콘텐츠' })).toBeTruthy();
     expect(within(main()).queryByRole('button', { name: '포함 학생 선택' })).toBeNull();
 
     fireEvent.click(toggle());
@@ -201,7 +202,7 @@ describe('the detail fold of the panel (direction.md 5.9 "Detail fold"; spec 14 
 
     // A change in the panel leaves it closed.
     fireEvent.click(
-      within(within(main()).getByRole('radiogroup', { name: '콘텐츠' })).getByRole('radio', {
+      within(within(main()).getByRole('group', { name: '콘텐츠' })).getByRole('button', {
         name: '총력전',
       }),
     );
@@ -344,8 +345,283 @@ describe('the detail fold of the panel (direction.md 5.9 "Detail fold"; spec 14 
     expect(toggle().getAttribute('aria-expanded')).toBe('true');
     expect(toggle().textContent).toBe('상세 조건 · 1개 선택');
     // The panel shows the address again, not the cleared draft of the move never drawn.
-    expect(
-      (within(main()).getByRole('combobox', { name: '파티 수 최소' }) as HTMLSelectElement).value,
-    ).toBe('2');
+    expect(within(main()).getByRole('combobox', { name: '파티 수 최소' }).textContent).toBe('2');
+  });
+});
+
+describe('applying and the loader (direction.md 39, 40.5)', () => {
+  const listPageOf = () => main().querySelector<HTMLElement>('.list-page');
+  const cards = () => main().querySelector<HTMLElement>('.board-list');
+  const anyList = { 'GET /api/v1/tactics?*': () => Response.json(listPage([listItem()])) };
+  const flush = () => act(() => vi.advanceTimersByTimeAsync(0));
+  const pick = (box: string, option: string) => {
+    fireEvent.click(within(main()).getByRole('combobox', { name: box, hidden: true }));
+    fireEvent.click(within(main()).getByRole('option', { name: option, hidden: true }));
+  };
+
+  it('applies every control at once, with no wait: no select box is left to wait', async () => {
+    const { server, router } = await open('/tactics', () => Response.json(member()), anyList);
+    vi.useFakeTimers();
+    try {
+      const button = (name: string | RegExp) => () =>
+        fireEvent.click(within(main()).getByRole('button', { name, hidden: true }));
+      const radio = (name: string) => () =>
+        fireEvent.click(within(main()).getByRole('radio', { name, hidden: true }));
+      const steps: [() => void, string][] = [
+        [button('대결전'), 'content=grand_assault'],
+        [button(/시가지/), 'terrain=street'],
+        [button(/폭발/), 'armorType=light'],
+        [() => pick('난이도', '인세인'), 'difficulty=insane'],
+        [radio('정확히'), 'gradeMatch=exact'],
+        [() => pick('파티 수 최소', '2'), 'minParties=2'],
+        [button('좋아요한 택틱'), 'liked=true'],
+        [radio('좋아요순'), 'sort=likes'],
+      ];
+      for (const [press, part] of steps) {
+        const before = lists(server.requests()).length;
+        press();
+        await flush();
+        expect(address(router)).toContain(part);
+        expect(lists(server.requests()).length).toBe(before + 1);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('dims the cards from the press until the answer is drawn, under an aria-hidden bar', async () => {
+    const held = heldAnswer();
+    await open('/tactics', notLoggedIn, {
+      [PUBLIC]: () => Response.json(listPage([listItem()])),
+      'GET /api/v1/tactics?*': held.answer,
+    });
+    const bar = main().querySelector('.list-progress');
+    expect(bar?.getAttribute('aria-hidden')).toBe('true');
+    // Under the results head row, before the cards.
+    expect(main().querySelector('.list-bar')?.nextElementSibling).toBe(bar);
+    expect(listPageOf()?.hasAttribute('data-pending')).toBe(false);
+
+    fireEvent.click(within(main()).getByRole('button', { name: /야외/ }));
+    expect(listPageOf()?.hasAttribute('data-pending')).toBe(true);
+    expect(cards()?.getAttribute('aria-busy')).toBe('true');
+
+    await act(async () => {
+      held.release(Response.json(listPage([listItem({ title: '야외 택틱' })])));
+      await settle();
+    });
+    expect(within(main()).getByRole('heading', { level: 2, name: '야외 택틱' })).toBeTruthy();
+    expect(listPageOf()?.hasAttribute('data-pending')).toBe(false);
+    expect(cards()?.hasAttribute('aria-busy')).toBe(false);
+  });
+
+  it('is not pending on the first load, which says 불러오는 중입니다 instead', async () => {
+    const held = heldAnswer();
+    await open('/tactics', notLoggedIn, { [PUBLIC]: held.answer });
+    expect(within(main()).getByText('불러오는 중입니다.')).toBeTruthy();
+    expect(listPageOf()?.hasAttribute('data-pending')).toBe(false);
+  });
+});
+
+describe('the filter controls (direction.md 40)', () => {
+  const anyList = { 'GET /api/v1/tactics?*': () => Response.json(listPage([listItem()])) };
+
+  it('makes 콘텐츠, 지형 and 타입 toggle groups with no 전체: nothing pressed is every value', async () => {
+    const { router } = await open('/tactics', notLoggedIn, anyList);
+    for (const [name, count] of [
+      ['콘텐츠', 2],
+      ['지형', 3],
+      ['타입', 4],
+    ] as const) {
+      const group = within(main()).getByRole('group', { name });
+      const hint = document.getElementById(group.getAttribute('aria-describedby') ?? '');
+      expect(hint?.textContent).toBe('고르지 않으면 모두');
+      const buttons = within(group).getAllByRole('button');
+      expect(buttons).toHaveLength(count);
+      expect(buttons.map((each) => each.getAttribute('aria-pressed'))).toEqual(
+        Array(count).fill('false'),
+      );
+      expect(within(group).queryByRole('button', { name: '전체' })).toBeNull();
+    }
+    expect(within(main()).queryByRole('radio', { name: '전체' })).toBeNull();
+
+    const street = () => within(main()).getByRole('button', { name: /시가지/ });
+    fireEvent.click(street());
+    await waitFor(() => expect(address(router)).toBe('/tactics?terrain=street'));
+    await act(() => settle());
+    expect(street().getAttribute('aria-pressed')).toBe('true');
+    // Another moves the press; the pressed one again lets it go.
+    fireEvent.click(within(main()).getByRole('button', { name: /야외/ }));
+    await waitFor(() => expect(address(router)).toBe('/tactics?terrain=outdoor'));
+    await act(() => settle());
+    expect(street().getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(within(main()).getByRole('button', { name: /야외/ }));
+    await waitFor(() => expect(address(router)).toBe('/tactics'));
+  });
+
+  it('makes 난이도 the site dropdown: 전체 first, arrows on the closed box only open it', async () => {
+    const { router } = await open('/tactics?difficulty=hard', notLoggedIn, anyList);
+    const box = within(main()).getByRole('combobox', { name: '난이도' });
+    expect(box.tagName).not.toBe('SELECT');
+    expect(box.textContent).toBe('하드');
+    expect(box.className).toContain('is-set');
+    fireEvent.keyDown(box, { key: 'ArrowDown' });
+    expect(box.getAttribute('aria-expanded')).toBe('true');
+    expect(address(router)).toBe('/tactics?difficulty=hard');
+    const options = within(main()).getAllByRole('option');
+    expect(options.map((option) => option.textContent)).toEqual([
+      '전체',
+      '노멀',
+      '하드',
+      '베리하드',
+      '하드코어',
+      '익스트림',
+      '인세인',
+      '토먼트',
+      '루나틱',
+    ]);
+    expect(options[2].getAttribute('aria-selected')).toBe('true');
+    fireEvent.keyDown(box, { key: 'Home' });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    await waitFor(() => expect(address(router)).toBe('/tactics'));
+    await act(() => settle());
+    expect(box.textContent).toBe('전체');
+    expect(box.className).not.toContain('is-set');
+  });
+
+  it("makes a chip's grade the star group: a star applies, the lit one again or Delete clears", async () => {
+    const { router } = await open('/tactics?include=10001', notLoggedIn, {
+      'GET /api/v1/students': () => Response.json({ students: EDIT_STUDENTS }),
+      ...anyList,
+    });
+    const group = () => within(main()).getByRole('radiogroup', { name: /시험학생일 등급/ });
+    const hint = document.getElementById(group().getAttribute('aria-describedby') ?? '');
+    expect(hint?.textContent).toBe('별을 고르지 않으면 등급 조건 없음');
+    expect(within(group()).getAllByRole('radio')).toHaveLength(9);
+    expect(within(main()).queryByRole('combobox', { name: /등급/ })).toBeNull();
+
+    fireEvent.click(within(group()).getByRole('radio', { name: '3성' }), { detail: 1 });
+    await waitFor(() => expect(address(router)).toBe('/tactics?include=10001%3A3'));
+    await act(() => settle());
+    expect(within(group()).getByRole('radio', { name: '3성' }).getAttribute('aria-checked')).toBe(
+      'true',
+    );
+    fireEvent.click(within(group()).getByRole('radio', { name: '3성' }), { detail: 1 });
+    await waitFor(() => expect(address(router)).toBe('/tactics?include=10001'));
+    await act(() => settle());
+
+    fireEvent.click(within(group()).getByRole('radio', { name: '전무 2' }), { detail: 1 });
+    await waitFor(() => expect(address(router)).toBe('/tactics?include=10001%3A7'));
+    await act(() => settle());
+    fireEvent.keyDown(within(group()).getByRole('radio', { name: '전무 2' }), { key: 'Delete' });
+    await waitFor(() => expect(address(router)).toBe('/tactics?include=10001'));
+  });
+
+  it('takes a run of arrow keys in the stars as one history entry (40.5, docs 281)', async () => {
+    const { router } = await open(['/terms', '/tactics?include=10001'], notLoggedIn, {
+      'GET /api/v1/students': () => Response.json({ students: EDIT_STUDENTS }),
+      ...anyList,
+    });
+    const star = (name: string) =>
+      within(within(main()).getByRole('radiogroup', { name: /시험학생일 등급/ })).getByRole(
+        'radio',
+        { name },
+      );
+    const back = async () => {
+      await act(async () => {
+        await router.navigate(-1);
+        await settle();
+      });
+    };
+    // From no grade, 1성 → … → 전무 2 by arrow keys.
+    for (const name of ['1성', '2성', '3성', '4성', '5성', '전무 1']) {
+      fireEvent.keyDown(star(name), { key: 'ArrowRight' });
+      await act(() => settle());
+    }
+    expect(address(router)).toBe('/tactics?include=10001%3A7');
+    // A press after the run is its own entry.
+    fireEvent.click(star('3성'), { detail: 1 });
+    await act(() => settle());
+    expect(address(router)).toBe('/tactics?include=10001%3A3');
+    await back();
+    expect(address(router)).toBe('/tactics?include=10001%3A7');
+    // One entry for the run: back returns to no grade, then to where the list began.
+    await back();
+    expect(address(router)).toBe('/tactics?include=10001');
+    await back();
+    expect(address(router)).toBe('/terms');
+  });
+
+  it("ends a key run at another group's key move: that one pushes", async () => {
+    const { router } = await open('/tactics?include=10001', notLoggedIn, {
+      'GET /api/v1/students': () => Response.json({ students: EDIT_STUDENTS }),
+      ...anyList,
+    });
+    const group = within(main()).getByRole('radiogroup', { name: /시험학생일 등급/ });
+    fireEvent.keyDown(within(group).getByRole('radio', { name: '1성' }), { key: 'ArrowRight' });
+    await act(() => settle());
+    expect(address(router)).toBe('/tactics?include=10001%3A2');
+    const sort = (name: string) => within(main()).getByRole('radio', { name });
+    fireEvent.keyDown(sort('최신 공개순'), { key: 'ArrowRight' });
+    fireEvent.click(sort('좋아요순'));
+    fireEvent.keyUp(sort('좋아요순'), { key: 'ArrowRight' });
+    await act(() => settle());
+    expect(address(router)).toBe('/tactics?include=10001%3A2&sort=likes');
+    await act(async () => {
+      await router.navigate(-1);
+      await settle();
+    });
+    expect(address(router)).toBe('/tactics?include=10001%3A2');
+  });
+
+  it('wraps ← on 1성 to 전무 4, as a radio group does (APG)', async () => {
+    const { router } = await open('/tactics?include=10001%3A1', notLoggedIn, {
+      'GET /api/v1/students': () => Response.json({ students: EDIT_STUDENTS }),
+      ...anyList,
+    });
+    const group = within(main()).getByRole('radiogroup', { name: /시험학생일 등급/ });
+    fireEvent.keyDown(within(group).getByRole('radio', { name: '1성' }), { key: 'ArrowLeft' });
+    await act(() => settle());
+    expect(address(router)).toBe('/tactics?include=10001%3A9');
+  });
+
+  it('takes a run of arrow keys in a radio row as one history entry, a press as its own', async () => {
+    const { router } = await open(['/terms', '/tactics'], notLoggedIn, anyList);
+    const sort = (name: string) => within(main()).getByRole('radio', { name });
+    // A browser moves a radio row's choice on an arrow key: the key, then the change.
+    const arrow = async (from: string, to: string, key: string) => {
+      fireEvent.keyDown(sort(from), { key });
+      fireEvent.click(sort(to));
+      fireEvent.keyUp(sort(to), { key });
+      await act(() => settle());
+    };
+    await arrow('최신 공개순', '좋아요순', 'ArrowRight');
+    expect(address(router)).toBe('/tactics?sort=likes');
+    await arrow('좋아요순', '최신 공개순', 'ArrowLeft');
+    expect(address(router)).toBe('/tactics');
+    await act(async () => {
+      await router.navigate(-1);
+      await settle();
+    });
+    expect(address(router)).toBe('/tactics');
+    await act(async () => {
+      await router.navigate(-1);
+      await settle();
+    });
+    expect(address(router)).toBe('/terms');
+
+    // A press (no key before it) pushes.
+    await act(async () => {
+      await router.navigate(1);
+      await settle();
+    });
+    fireEvent.click(sort('좋아요순'));
+    await act(() => settle());
+    fireEvent.click(sort('최신 공개순'));
+    await act(() => settle());
+    await act(async () => {
+      await router.navigate(-1);
+      await settle();
+    });
+    expect(address(router)).toBe('/tactics?sort=likes');
   });
 });

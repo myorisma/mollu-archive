@@ -56,9 +56,6 @@ export const EXCLUDE_LIMIT = 20;
 /** Parties with a student: 1 to 20 (plan 4). */
 export const PARTY_COUNTS = Array.from({ length: 20 }, (_, at) => at + 1);
 
-/** One order for grades (plan 5): 1 to 5 the stars, 6 to 9 the unique weapon's 1 to 4. */
-export const GRADES = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
-
 /** "5성", "전무 2" (direction.md 5.9). */
 export function gradeLabel(grade: number): string {
   return grade <= 5 ? `${grade}성` : `전무 ${grade - 5}`;

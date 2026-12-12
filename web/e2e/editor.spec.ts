@@ -24,7 +24,7 @@ import {
   titleBox,
 } from './editor';
 import { bossBannerKey } from './global-setup';
-import { READ_BOSS, READ_STUDENTS } from './tactics';
+import { READ_BOSS, READ_STUDENTS, readPath } from './tactics';
 import { applyDarkTheme } from './theme-attribute';
 
 // The editor in the browser, against the built JAR (plan step 8, section 7, tests 12 to 17). Each
@@ -186,7 +186,7 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
   await page.getByLabel('만', { exact: true }).fill('1000');
 
   // A card: its timing, three blocks, a target and a memo.
-  await page.getByRole('button', { name: '+ 카드 추가' }).click();
+  await page.getByRole('button', { name: '카드 추가', exact: true }).click();
   await page
     .getByRole('radiogroup', { name: '시점 종류' })
     .getByText('코스트', { exact: true })
@@ -239,7 +239,7 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
     page.locator('.read-strip').getByRole('button', { name: '참고 영상' }),
   ).toBeVisible();
   await expect(page.locator('.party-panel:not([hidden]) .read-clear-time')).toHaveText(
-    '클리어 타임 03:05.250',
+    '점수 4006+ 클리어 타임 03:05.250',
   );
   await expect(page.locator('p.read-description')).toHaveText('끝까지 브라우저에서 썼습니다.');
   const panel = page.getByRole('tabpanel');
@@ -329,7 +329,7 @@ test('the preview window follows the unsaved edits', async ({ page, context }) =
   await titleBox(page).fill('저장 전 제목');
   await expect(preview.getByRole('heading', { level: 1 })).toHaveText('저장 전 제목');
   await expect(preview).toHaveTitle('저장 전 제목 미리보기 · 몰루 아카이브');
-  await page.getByRole('button', { name: '+ 카드 추가' }).click();
+  await page.getByRole('button', { name: '카드 추가', exact: true }).click();
   await expect(preview.locator('li.tactic-card')).toHaveCount(1);
   await paletteGroup(page, '공용 블록').getByRole('button', { name: '오토' }).click();
   await expect(preview.locator('li.tactic-card li.block')).toHaveText([/오토/]);
@@ -440,6 +440,134 @@ test('a press beside 보스 조건 바꾸기 closes it unless the draft was chan
   await expect(dialog).toBeHidden();
   await expect(line).toHaveText(before ?? '');
   await expect(opener).toBeFocused();
+});
+
+// The name row (direction.md 32.8): the tab takes the name only when the edit is finished.
+test('the party name commits on Enter and goes back on Esc', async ({ page, context }) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page, BUSY_TACTIC);
+  await openEditor(page, publicId);
+  const firstTab = page.getByRole('tab').first();
+  const before = await firstTab.textContent();
+  const pencil = page.getByRole('button', { name: '파티 이름 바꾸기' }).first();
+  const field = page.getByRole('textbox', { name: '파티 이름' });
+
+  await pencil.click();
+  await expect(field).toBeFocused();
+  await field.fill('보스 앞');
+  await expect(firstTab).toHaveText(before ?? '');
+  await field.press('Enter');
+  await expect(firstTab).toHaveText('보스 앞');
+  await expect(pencil).toBeFocused();
+
+  await pencil.click();
+  await field.fill('버릴 이름');
+  await field.press('Escape');
+  await expect(field).toHaveCount(0);
+  await expect(firstTab).toHaveText('보스 앞');
+  await expect(page.locator('.party-panel:not([hidden]) .party-name-text')).toHaveText('보스 앞');
+});
+
+// A name never wraps (the no-wrap rule): the longest name, its pencil and "{n}파티 삭제" stay on
+// one line, the name cut with an ellipsis and whole in its title.
+test('the longest party name stays on one line with its pencil and the delete', async ({
+  page,
+  context,
+}, testInfo) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page, BUSY_TACTIC);
+  await openEditor(page, publicId);
+  const longest = '가나다라마바사아자차카타파하'.repeat(3).slice(0, 30);
+  await page.getByRole('button', { name: '파티 이름 바꾸기' }).first().click();
+  await page.getByRole('textbox', { name: '파티 이름' }).fill(longest);
+  await page.getByRole('textbox', { name: '파티 이름' }).press('Enter');
+  const row = page.locator('.party-panel:not([hidden]) .party-name-row');
+  const name = row.locator('.party-name-text');
+  const boxOf = async (locator: Locator) => {
+    const found = await locator.boundingBox();
+    expect(found).not.toBeNull();
+    return found as NonNullable<typeof found>;
+  };
+  const pencil = row.getByRole('button', { name: '파티 이름 바꾸기' });
+  const remove = row.locator('.party-remove');
+  // One line: [first] and the controls share one row, the delete is whole inside it and the row
+  // does not overflow sideways (design 32.8, docs PR 278).
+  const oneLine = async (first: Locator, controls: Locator[], what: string) => {
+    const head = await boxOf(first);
+    for (const control of controls) {
+      const at = await boxOf(control);
+      expect(at.y, `${what}: same row`).toBeLessThan(head.y + head.height);
+      expect(at.y + at.height, `${what}: same row`).toBeGreaterThan(head.y);
+    }
+    const [box, end] = [await boxOf(row), await boxOf(remove)];
+    expect(end.x + end.width, `${what}: the delete in view`).toBeLessThanOrEqual(
+      box.x + box.width + 0.5,
+    );
+    expect(
+      await row.evaluate((element) => element.scrollWidth <= element.clientWidth),
+      `${what}: no sideways overflow`,
+    ).toBe(true);
+    return head;
+  };
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    const lineHeight = await name.evaluate((element) =>
+      Number.parseFloat(getComputedStyle(element).lineHeight),
+    );
+    const text = await oneLine(name, [pencil, remove], `${width} view`);
+    const cut = await name.evaluate((element) => element.scrollWidth > element.clientWidth);
+    testInfo.annotations.push({
+      type: 'measure',
+      description: `${width}: name box ${Math.round(text.width)}px, cut ${cut}, height ${text.height}`,
+    });
+    expect(text.height, `${width}: one line`).toBeLessThan(lineHeight * 1.5);
+    // The whole name does not widen the page either (the row's contain; PR 150 review).
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      `${width}: no page overflow`,
+    ).toBe(true);
+
+    // Editing: the field takes the name's room, up to the delete, on the same line.
+    await pencil.click();
+    const field = row.getByRole('textbox', { name: '파티 이름' });
+    const box = await oneLine(field, [remove], `${width} edit`);
+    const gap = (await boxOf(remove)).x - (box.x + box.width);
+    expect(gap, `${width} edit: the field reaches the delete`).toBeLessThanOrEqual(16);
+    await field.press('Escape');
+  }
+  // The whole name, where it is cut.
+  await expect(name).toHaveAttribute('title', longest);
+});
+
+// A party tab is one line (direction.md 4.4, docs PR 279): a long name is cut with "…" inside a
+// tab of at most 14rem, whole in its title, in the editor and on the read screen, and the page
+// does not overflow at 390.
+test('a long party name keeps its tab on one line in the editor and the read screen', async ({
+  page,
+  context,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const longest = '가나다라마바사아자차카타파하'.repeat(3).slice(0, 30);
+  const tactic = structuredClone(BUSY_TACTIC);
+  tactic.document.parties[0].name = longest;
+  const publicId = await createTactic(context, page, tactic);
+  await page.setViewportSize({ width: 390, height: 900 });
+  for (const path of [editPath(publicId), readPath(publicId)]) {
+    await page.goto(path);
+    const tab = page.getByRole('tab').first();
+    await expect(tab).toBeVisible();
+    for (const each of await page.getByRole('tab').all()) {
+      const box = await each.boundingBox();
+      // One line: a tab is 44px, and a second line makes it taller.
+      expect(box?.height, `${path}: one line`).toBeLessThanOrEqual(44.5);
+    }
+    await expect(tab).toHaveAccessibleName(longest);
+    await expect(tab.locator('[title]')).toHaveAttribute('title', longest);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      `${path}: no page overflow`,
+    ).toBe(true);
+  }
 });
 
 // The yes-or-no windows name their opener too, so a mouse close in WebKit gives it the focus back.
@@ -929,7 +1057,7 @@ test('leaving with edits not saved asks first', async ({ page }) => {
   const ways: [string, () => Promise<unknown>][] = [
     ['a reload', leaveByScript(page, 'reload')],
     ['the logo', () => page.getByRole('link', { name: '몰루 아카이브' }).click()],
-    ['a footer link', () => page.getByRole('link', { name: '이용약관' }).click()],
+    ['a footer link', () => page.getByRole('link', { name: '서비스 이용 약관' }).click()],
   ];
   for (const [what, leave] of ways) {
     const question = await browserQuestion(page, leave);
@@ -1061,7 +1189,7 @@ test('the keyboard alone makes a card and works on its blocks', async ({ page, c
   await signUp(page, MEMBER_SUBJECT, '작성자');
   const publicId = await createTactic(context, page);
   await openEditor(page, publicId);
-  await expect(page.getByRole('button', { name: '+ 카드 추가' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '카드 추가', exact: true })).toBeVisible();
 
   const press = async (target: Locator, key?: 'Tab' | 'Shift+Tab') => {
     await tabTo(page, target, key);
@@ -1079,7 +1207,7 @@ test('the keyboard alone makes a card and works on its blocks', async ({ page, c
     }
   };
 
-  await press(page.getByRole('button', { name: '+ 카드 추가' }));
+  await press(page.getByRole('button', { name: '카드 추가', exact: true }));
   await expect(band).toBeFocused();
   await expect(band).toHaveAttribute('aria-pressed', 'true');
 

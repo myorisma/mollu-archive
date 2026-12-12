@@ -53,7 +53,22 @@ describe('the steps box', () => {
       within(head)
         .getAllByRole('button')
         .map((button) => button.getAttribute('aria-label') ?? button.textContent),
-    ).toEqual(['+ 카드 추가', '+ 구분선 추가', '실행 취소', '다시 실행']);
+    ).toEqual(['실행 취소', '다시 실행']);
+    // The adders are the dotted slot at the list's end (T1 가), after the last step.
+    const slot = box().querySelector('.steps-add-slot') as HTMLElement;
+    expect(
+      within(slot)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['+ 카드', '+ 구분선']);
+    // Spoken as words, not "plus".
+    expect(
+      within(slot)
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['카드 추가', '구분선 추가']);
+    const list = box().querySelector('.edit-steps') as HTMLElement;
+    expect(list.compareDocumentPosition(slot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // Nothing to undo yet: both off, with their keys.
     expect(isOff(undoButton())).toBe(true);
     expect(isOff(redoButton())).toBe(true);
@@ -80,6 +95,18 @@ describe('the steps box', () => {
       'true',
     ]);
     expect(palette.querySelector('.pal-key-hint')?.textContent).toBe(' 숫자 키 1–6');
+  });
+
+  it("says where the slot's adders put the new step: at the end, or right after the chosen one", async () => {
+    editServer({}, editResponse());
+    await openEditor();
+    const spoken = () =>
+      (document.querySelector('p.visually-hidden[aria-live="polite"]') as HTMLElement).textContent;
+    fireEvent.click(within(box()).getByRole('button', { name: '카드 추가' }));
+    await waitFor(() => expect(spoken()).toBe('카드를 맨 끝에 추가했습니다.'));
+    chooseFirstCard();
+    fireEvent.click(within(box()).getByRole('button', { name: '구분선 추가' }));
+    await waitFor(() => expect(spoken()).toBe('구분선을 6.5 카드 바로 뒤에 추가했습니다.'));
   });
 });
 
@@ -128,7 +155,7 @@ describe('the keys 1–6', () => {
     editServer({}, editResponse());
     await openEditor();
 
-    const add = within(box()).getByRole('button', { name: '+ 카드 추가' });
+    const add = within(box()).getByRole('button', { name: '카드 추가' });
     add.focus();
     fireEvent.keyDown(add, { key: '1' });
     expect(status().textContent).toBe('카드를 먼저 고르세요.');
@@ -218,9 +245,9 @@ describe("the open divider's 구분선 위로 and 구분선 아래로", () => {
     expect(within(box()).queryByRole('button', { name: '구분선 위로' })).toBeNull();
     fireEvent.click(button('2페이즈, 구분선'));
     expect(button('구분선 아래로').getAttribute('title')).toBe('구분선 아래로');
-    // Beside the removal.
-    expect(button('구분선 위로').closest('.card-tools')).toBe(
-      button('구분선 삭제').closest('.card-tools'),
+    // Beside the trash, in the corner.
+    expect(button('구분선 위로').closest('.card-move')).toBe(
+      button('구분선 삭제').closest('.card-move'),
     );
     const before = order();
 
@@ -234,7 +261,7 @@ describe("the open divider's 구분선 위로 and 구분선 아래로", () => {
 
     // A new divider comes right after the open one; ↑ puts it before it.
     fireEvent.click(button('2페이즈, 구분선'));
-    fireEvent.click(within(box()).getByRole('button', { name: '+ 구분선 추가' }));
+    fireEvent.click(within(box()).getByRole('button', { name: '구분선 추가' }));
     await act(() => settle());
     const labels = () =>
       [...box().querySelectorAll('.step-divider-label')].map((label) => label.textContent);
@@ -448,6 +475,62 @@ describe('되돌리기 after a step is deleted', () => {
     expect(document.getElementById('card-s1')).toBeNull();
   });
 
+  it('puts a collapse arrow and a trash on the open card, and a trash on every closed step (T2, T6)', async () => {
+    editServer({}, editResponse());
+    await openEditor();
+    // Closed: each card and divider has its own trash, named for it.
+    expect(
+      [...box().querySelectorAll('.edit-steps > li .step-trash')].map((each) =>
+        each.getAttribute('aria-label'),
+      ),
+    ).toEqual([
+      '6.5 카드 삭제',
+      '03:30.000 카드 삭제',
+      '2페이즈 구분선 삭제',
+      '시점 없는 카드 삭제',
+    ]);
+    chooseFirstCard();
+    const corner = document.querySelector('#card-s1 .card-move') as HTMLElement;
+    expect(
+      within(corner)
+        .getAllByRole('button')
+        .map((each) => each.getAttribute('aria-label')),
+    ).toEqual(['카드 위로', '카드 아래로', '카드 닫기', '카드 삭제']);
+    // No text delete at the bottom any more.
+    expect(document.querySelector('#card-s1 .card-tools')).toBeNull();
+    fireEvent.click(within(corner).getByRole('button', { name: '카드 닫기' }));
+    expect(screen.getByRole('button', { name: '코스트 6.5' }).getAttribute('aria-pressed')).toBe(
+      'false',
+    );
+
+    // A closed card goes at once, with the same notice and one undo.
+    fireEvent.click(within(box()).getByRole('button', { name: '03:30.000 카드 삭제' }));
+    expect(document.getElementById('card-s2')).toBeNull();
+    expect(status().textContent).toBe('카드를 지웠습니다 · 되돌리기');
+    fireEvent.click(within(box()).getByRole('button', { name: '2페이즈 구분선 삭제' }));
+    expect(status().textContent).toBe('구분선을 지웠습니다 · 되돌리기');
+    await act(async () => {
+      fireEvent.click(takeBack() as HTMLElement);
+    });
+    expect(box().querySelector('.step-divider-edit')).not.toBeNull();
+  });
+
+  it("puts the focus on the next step's band after a closed card's trash, else the one before", async () => {
+    editServer({}, editResponse());
+    await openEditor();
+    const divider = () => within(box()).getByRole('button', { name: '2페이즈, 구분선' });
+    // The band, not the next trash: a second Enter must not delete a second step.
+    await act(async () => {
+      fireEvent.click(within(box()).getByRole('button', { name: '03:30.000 카드 삭제' }));
+    });
+    await waitFor(() => expect(document.activeElement).toBe(divider()));
+    // The last step: the one before it.
+    await act(async () => {
+      fireEvent.click(within(box()).getByRole('button', { name: '시점 없는 카드 삭제' }));
+    });
+    await waitFor(() => expect(document.activeElement).toBe(divider()));
+  });
+
   it('goes with the next status line or edit', async () => {
     editServer({}, editResponse());
     await openEditor();
@@ -455,7 +538,7 @@ describe('되돌리기 after a step is deleted', () => {
     fireEvent.click(within(box()).getByRole('button', { name: '카드 삭제' }));
     expect(takeBack()).not.toBeNull();
     // Another status line: a digit with no card chosen.
-    const add = within(box()).getByRole('button', { name: '+ 카드 추가' });
+    const add = within(box()).getByRole('button', { name: '카드 추가' });
     add.focus();
     fireEvent.keyDown(add, { key: '1' });
     expect(status().textContent).toBe('카드를 먼저 고르세요.');
@@ -488,7 +571,7 @@ describe('되돌리기 and the focus, and the same words said twice', () => {
     await act(async () => {
       fireEvent.keyDown(takeBack(), { key: '1' });
     });
-    expect(document.activeElement).toBe(within(box()).getByRole('button', { name: '+ 카드 추가' }));
+    expect(document.activeElement).toBe(within(box()).getByRole('button', { name: '카드 추가' }));
   });
 
   it('says the same words again when they repeat', async () => {
@@ -543,7 +626,7 @@ describe('a field with typed text, after 실행 취소', () => {
     const tab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
 
     tab('2파티');
-    fireEvent.click(screen.getByRole('button', { name: '파티 삭제' }));
+    fireEvent.click(screen.getByRole('button', { name: '2파티 삭제' }));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '파티 삭제' }));
     fireEvent.click(undoButton());
     tab('2파티');
@@ -585,5 +668,131 @@ describe('a field with typed text, after 실행 취소', () => {
     video().blur();
     fireEvent.click(undoButton());
     expect(video().value).toBe('');
+  });
+});
+
+// The stacked memo grows while focused (direction.md 32.8, docs PR 285). CSS does the growing
+// where field-sizing exists; the script resets the scroll on blur everywhere, and sizes the field
+// where field-sizing is missing.
+describe('the memo field, focused and left', () => {
+  const memo = () => screen.getByRole('textbox', { name: '메모' }) as HTMLTextAreaElement;
+  /** Sizes jsdom does not lay out: a 4-line memo, its 1px border, and the scroll. */
+  const laidOut = (field: HTMLTextAreaElement) => {
+    Object.defineProperty(field, 'scrollHeight', { configurable: true, value: 100 });
+    Object.defineProperty(field, 'offsetHeight', { configurable: true, value: 36 });
+    Object.defineProperty(field, 'clientHeight', { configurable: true, value: 34 });
+    Object.defineProperty(field, 'scrollTop', { configurable: true, writable: true, value: 40 });
+  };
+  /** The stacked card's :focus rule, which jsdom does not read from the style sheet. */
+  const capped = (field: HTMLTextAreaElement) => {
+    const real = window.getComputedStyle;
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+      const style = real(element, pseudo);
+      if (element === field) Object.defineProperty(style, 'maxHeight', { value: '102px' });
+      return style;
+    });
+  };
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('shows the first line again on blur, field-sizing or not', async () => {
+    vi.stubGlobal('CSS', { supports: () => true });
+    editServer({}, editResponse());
+    await openEditor();
+    chooseFirstCard();
+    laidOut(memo());
+    fireEvent.focus(memo());
+    // CSS grows it: no height set by the script.
+    expect(memo().style.height).toBe('');
+    fireEvent.blur(memo());
+    expect(memo().scrollTop).toBe(0);
+  });
+
+  it('shows the end after a paste at the end, field-sizing or not (QA on 156, WebKit)', async () => {
+    vi.stubGlobal('CSS', { supports: () => true });
+    editServer({}, editResponse());
+    await openEditor();
+    chooseFirstCard();
+    const field = memo();
+    laidOut(field);
+    // A caret elsewhere: the scroll stays.
+    field.setSelectionRange(0, 0);
+    fireEvent.input(field);
+    expect(field.scrollTop).toBe(40);
+    // WebKit leaves a pasted last line out of sight: the script shows the end.
+    field.setSelectionRange(field.value.length, field.value.length);
+    fireEvent.input(field);
+    expect(field.scrollTop).toBe(100);
+  });
+
+  it('does not jump to the end on focus, with the caret left there by the last edit (review on 156)', async () => {
+    vi.stubGlobal('CSS', { supports: () => true });
+    editServer({}, editResponse());
+    await openEditor();
+    chooseFirstCard();
+    const field = memo();
+    laidOut(field);
+    field.setSelectionRange(field.value.length, field.value.length);
+    fireEvent.blur(field);
+    // A click on line 1, or Tab: the first line stays in view.
+    fireEvent.focus(field);
+    expect(field.scrollTop).toBe(0);
+  });
+
+  it('sizes the field to its text without field-sizing, on focus and input, and clears it on blur', async () => {
+    vi.stubGlobal('CSS', { supports: () => false });
+    editServer({}, editResponse());
+    await openEditor();
+    chooseFirstCard();
+    laidOut(memo());
+    capped(memo());
+    fireEvent.focus(memo());
+    // The text's height and the border: CSS caps it at 4 lines.
+    expect(memo().style.height).toBe('102px');
+    Object.defineProperty(memo(), 'scrollHeight', { configurable: true, value: 56 });
+    fireEvent.input(memo());
+    expect(memo().style.height).toBe('58px');
+    fireEvent.blur(memo());
+    expect(memo().style.height).toBe('');
+    expect(memo().scrollTop).toBe(0);
+  });
+
+  it('keeps the scroll, or follows a caret at the end, as it sizes the field (QA on 156, WebKit)', async () => {
+    vi.stubGlobal('CSS', { supports: () => false });
+    editServer({}, editResponse());
+    await openEditor();
+    chooseFirstCard();
+    const field = memo();
+    laidOut(field);
+    capped(field);
+    // As in WebKit: the field collapsed by height: auto loses its scroll.
+    let height = '';
+    Object.defineProperty(field.style, 'height', {
+      configurable: true,
+      get: () => height,
+      set: (value: string) => {
+        height = value;
+        if (value === 'auto') field.scrollTop = 0;
+      },
+    });
+    field.setSelectionRange(0, 0);
+    fireEvent.input(field);
+    expect(field.scrollTop).toBe(40);
+    // Typing a new last line: the caret's line in view.
+    field.setSelectionRange(field.value.length, field.value.length);
+    fireEvent.input(field);
+    expect(field.scrollTop).toBe(100);
+  });
+
+  it('leaves the side layout alone without field-sizing: no cap there, no script height', async () => {
+    vi.stubGlobal('CSS', { supports: () => false });
+    editServer({}, editResponse());
+    await openEditor();
+    chooseFirstCard();
+    laidOut(memo());
+    fireEvent.focus(memo());
+    expect(memo().style.height).toBe('');
   });
 });

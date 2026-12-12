@@ -226,7 +226,7 @@ test('the list filters and sorts by keyboard, the conditions in the address', as
   await expect(cards.nth(1).locator('.ig-party .fboard')).toBeVisible();
   await expect(cards.first().getByRole('link')).toHaveAttribute('href', /^\/tactics\/[^/]+$/);
 
-  // The order: a radio group, the arrows move and pick; the address follows after a pause.
+  // The order: a radio group, the arrows move and pick; the address follows at once.
   await page.getByRole('radio', { name: '최신 공개순' }).focus();
   await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('radio', { name: '좋아요순' })).toBeChecked();
@@ -234,12 +234,15 @@ test('the list filters and sorts by keyboard, the conditions in the address', as
   await expectTitles(page, [FIRST, SECOND]);
   await expect(page.getByRole('radio', { name: '좋아요순' })).toBeFocused();
 
-  // The content: 대결전 has none; "조건 초기화" takes it back and keeps the order.
-  const content = page.getByRole('radiogroup', { name: '콘텐츠' });
-  await content.getByRole('radio', { name: '전체' }).focus();
-  await page.keyboard.press('ArrowRight');
-  await page.keyboard.press('ArrowRight');
-  await expect(content.getByRole('radio', { name: '대결전' })).toBeChecked();
+  // The content: toggles with no 전체 (direction.md 40.6); 대결전 has none; "조건 초기화" takes it
+  // back and keeps the order.
+  const content = page.getByRole('group', { name: '콘텐츠' });
+  await expect(content.getByRole('button')).toHaveText(['총력전', '대결전']);
+  await pressByKeyboard(page, content.getByRole('button', { name: '대결전' }));
+  await expect(content.getByRole('button', { name: '대결전' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await expect(page).toHaveURL('/tactics?content=grand_assault&sort=likes');
   const empty = page.locator('.list-empty');
   await expect(empty).toContainText('조건에 맞는 택틱이 없습니다.');
@@ -274,8 +277,17 @@ test('the list filters and sorts by keyboard, the conditions in the address', as
   await expect(picker).toHaveCount(0);
   await expect(add).toBeFocused();
   await expectTitles(page, [FIRST]);
-  await expect(page.getByRole('combobox', { name: '학생20001 등급' })).toHaveValue('');
+  // The grade is the star group, nothing lit (direction.md 40.7).
+  const grade = page.getByRole('radiogroup', { name: '학생20001 등급' });
+  await expect(grade.getByRole('radio')).toHaveCount(9);
+  await expect(grade.getByRole('radio', { checked: true })).toHaveCount(0);
+  await grade.getByRole('radio', { name: '3성', exact: true }).click();
+  await expect(page).toHaveURL('/tactics?include=20001%3A3&sort=likes');
+  await grade.getByRole('radio', { name: '3성', exact: true }).click();
+  await expect(page).toHaveURL('/tactics?include=20001&sort=likes');
   await expect(detail).toHaveText('상세 조건 · 1개 선택');
+  // The address changes before the answer: axe waits for the list to stop being dimmed.
+  await expect(page.locator('main .list-page')).not.toHaveAttribute('data-pending');
   await expectFits(page, 1280, 'the list with a student picked');
 
   // Its "×" takes it out and gives the focus to the add button.
@@ -302,8 +314,15 @@ test('the list filters and sorts by keyboard, the conditions in the address', as
   await expect(assistPicker).toHaveCount(0);
   await expect(assistAdd).toBeFocused();
 
-  // A select: the difficulty, after the pause.
-  await page.getByRole('combobox', { name: '난이도' }).selectOption('hardcore');
+  // The difficulty: the site dropdown by the keyboard (direction.md 40.2), at once on Enter;
+  // the arrows on the closed box only open it.
+  const difficulty = page.getByRole('combobox', { name: '난이도' });
+  await difficulty.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(difficulty).toHaveAttribute('aria-expanded', 'true');
+  await expect(page).toHaveURL('/tactics?sort=likes');
+  await page.getByRole('option', { name: '하드코어' }).click();
+  await expect(difficulty).toHaveAttribute('aria-expanded', 'false');
   await expect(page).toHaveURL('/tactics?difficulty=hardcore&sort=likes');
   await expectTitles(page, [SECOND]);
 
@@ -314,7 +333,7 @@ test('the list filters and sorts by keyboard, the conditions in the address', as
   await page.goto('/tactics?minParties=2&sort=likes');
   await expect(detail).toHaveAttribute('aria-expanded', 'true');
   await expect(detail).toHaveText('상세 조건 · 1개 선택');
-  await expect(page.getByRole('combobox', { name: '파티 수 최소' })).toHaveValue('2');
+  await expect(page.getByRole('combobox', { name: '파티 수 최소' })).toHaveText('2');
   // Closed by the viewer, cleared: it stays as it is.
   await detail.click();
   await expect(detail).toHaveAttribute('aria-expanded', 'false');
@@ -334,7 +353,7 @@ test('the list filters and sorts by keyboard, the conditions in the address', as
 
   // The address alone opens the same: a new load reads it back into the panel.
   await page.reload();
-  await expect(page.getByRole('combobox', { name: '난이도' })).toHaveValue('hardcore');
+  await expect(page.getByRole('combobox', { name: '난이도' })).toHaveText('하드코어');
   await expect(page.getByRole('radio', { name: '좋아요순' })).toBeChecked();
   await expectTitles(page, [SECOND]);
 });
@@ -423,6 +442,150 @@ test('the like count on the card shares its middle with the heart, liked or not'
       Math.abs(above),
       `card ${index}: the count sits ${above}px above the heart`,
     ).toBeLessThan(0.75);
+  }
+});
+
+test('a filter button applies at once; the loader dims the cards and shows its bar only past 150ms', async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(2 * 60_000);
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  await twoPublic(context, page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/tactics');
+  await expectTitles(page, [SECOND, FIRST]);
+  const listPage = page.locator('main .list-page');
+  const bar = page.locator('main .list-progress');
+  const opacity = (where: Locator) => where.evaluate((node) => getComputedStyle(node).opacity);
+  const isList = (url: URL) => url.pathname === '/api/v1/tactics' && url.search !== '';
+  await expect(bar).toHaveAttribute('aria-hidden', 'true');
+  expect(await opacity(bar)).toBe('0');
+
+  // A slow answer (direction.md 39.2): the request goes at the press, the cards dim at once, and
+  // the bar comes past 150ms; all goes when the answer is drawn.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(isList, async (route) => {
+    await held;
+    await route.continue();
+  });
+  const asked = page.waitForRequest((request) => isList(new URL(request.url())));
+  const pressed = Date.now();
+  await page.getByRole('button', { name: '야외' }).click();
+  await asked;
+  // Well inside the 0.5s a select box waits: the button did not wait.
+  expect(Date.now() - pressed).toBeLessThan(450);
+  await expect(page).toHaveURL('/tactics?terrain=outdoor');
+  await expect(listPage).toHaveAttribute('data-pending', 'true');
+  expect(await opacity(listOf(page))).toBe('0.6');
+  await expect.poll(() => opacity(bar)).toBe('1');
+  // The results head is not dimmed.
+  expect(await opacity(page.locator('main .list-bar'))).toBe('1');
+  release();
+  await expect(listPage).not.toHaveAttribute('data-pending');
+  expect(await opacity(bar)).toBe('0');
+  expect(await opacity(page.locator('main :is(.board-list, .list-empty)'))).toBe('1');
+  await page.unroute(isList);
+
+  // A fast answer never flashes the bar: its opacity is watched on every frame until drawn.
+  const indoor = await page.request.get('/api/v1/tactics?terrain=indoor');
+  const body = await indoor.text();
+  await page.route(isList, (route) => route.fulfill({ contentType: 'application/json', body }));
+  await bar.evaluate((node) => {
+    const seen = { max: 0 };
+    (window as unknown as { barSeen: typeof seen }).barSeen = seen;
+    const watch = () => {
+      seen.max = Math.max(seen.max, Number(getComputedStyle(node).opacity));
+      requestAnimationFrame(watch);
+    };
+    watch();
+  });
+  await page.getByRole('button', { name: '실내' }).click();
+  await expect(page).toHaveURL('/tactics?terrain=indoor');
+  await expect(listPage).not.toHaveAttribute('data-pending');
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 300)));
+  expect(
+    await page.evaluate(() => (window as unknown as { barSeen: { max: number } }).barSeen.max),
+  ).toBe(0);
+});
+
+test('every filter condition box is 56px, and each toggle group is one row on a phone', async ({
+  page,
+}) => {
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/tactics');
+    if (width < 768) await page.locator('details.filter-fold > summary').click();
+    await page.getByRole('button', { name: /^상세 조건/ }).click();
+    const boxes = [
+      page.getByRole('combobox', { name: '보스' }),
+      page.getByRole('combobox', { name: '난이도' }),
+      page.getByRole('combobox', { name: '파티 수 최소' }),
+      page.getByRole('button', { name: '포함 학생 선택' }),
+      ...['콘텐츠', '지형', '타입'].map((name) =>
+        page.getByRole('group', { name }).getByRole('button').first(),
+      ),
+    ];
+    for (const box of boxes) {
+      expect((await box.boundingBox())?.height, `${width} ${await box.textContent()}`).toBe(56);
+    }
+    // The actions stay 44px (40.1a).
+    expect((await page.getByRole('button', { name: /^상세 조건/ }).boundingBox())?.height).toBe(44);
+    // No value sits alone on a row (40.6).
+    for (const name of ['콘텐츠', '지형', '타입']) {
+      const tops = await page
+        .getByRole('group', { name })
+        .getByRole('button')
+        .evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().top));
+      expect(new Set(tops).size, `${width} ${name}`).toBe(1);
+    }
+  }
+});
+
+// A list that opens under a pointer resting where it opens keeps the keyboard's row: only a real
+// pointer move takes the row, not the row appearing under it. QA's case: 상세 조건 pressed, the
+// mouse left there, 난이도 opened by ↓, and Enter picked the row under the pointer.
+test('a list opening under a resting pointer keeps the keyboard row', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto('/tactics');
+  await page.locator('details.filter-fold > summary').click();
+  for (const name of ['난이도', '보스']) {
+    const box = page.getByRole('combobox', { name });
+    await box.scrollIntoViewIfNeeded();
+    const at = await box.boundingBox();
+    if (!at) throw new Error(`${name}: the box is not drawn`);
+    // The pointer rests over where the list's second row will be, then the keys open the list.
+    const x = at.x + at.width / 2;
+    const y = at.y + at.height + 80;
+    await page.mouse.move(x, y);
+    await box.focus();
+    await page.keyboard.press('ArrowDown');
+    const list = page.getByRole('listbox', { name });
+    await expect(list).toBeVisible();
+    // Two frames: the browser updates what is under the pointer after the list is drawn.
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    );
+    const options = list.getByRole('option');
+    const under = await page.evaluate(
+      ([px, py]) => document.elementFromPoint(px, py)?.closest('[role="option"]')?.id ?? null,
+      [x, y],
+    );
+    expect(under, `${name}: the pointer is over the second row`).toBe(
+      await options.nth(1).getAttribute('id'),
+    );
+    await expect(box).toHaveAttribute(
+      'aria-activedescendant',
+      (await options.nth(0).getAttribute('id')) ?? '',
+    );
+    // Enter picks the row the keys opened at, "전체": nothing changes.
+    await page.keyboard.press('Enter');
+    await expect(list).toBeHidden();
+    await expect(box).toContainText('전체');
+    await expect(page).toHaveURL('/tactics');
   }
 });
 

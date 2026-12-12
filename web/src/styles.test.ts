@@ -367,6 +367,8 @@ describe('the type', () => {
     expect(
       outside('font-size', (value) => /^var\(--size-(2xs|xs|sm|md|lg|xl|2xl)\)$/.test(value)),
     ).toEqual([
+      // The label tab on a face, 11px so more of the face shows (direction.md 38.3).
+      '.face-tab-layer > .label-tab: 11px',
       '.fcard-digit: calc(16.8 * var(--fc-ch))',
       // The My tactics card's display words, the game's difficulty card at size 작게 2 (direction.md
       // 5.8 "내 택틱"): the faint boss name, the boss and the difficulty, the party count's number,
@@ -408,10 +410,8 @@ describe('the type', () => {
       // The steps header's count and the digit keys' plates (direction.md 29.8).
       '.steps-count: var(--size-2xs)',
       '.steps-status kbd, .pal-key: var(--size-2xs)',
-      // The list's notes under its rows, the grade box in a pill and a phone's picked conditions
-      // (direction.md 5.9).
+      // The list's notes under its rows and a phone's picked conditions (direction.md 5.9).
       '.filter-note: var(--size-2xs)',
-      '.grade-select: var(--size-2xs)',
       '.cond: var(--size-2xs)',
       // The closed season box's small line (direction.md 29.2).
       '.season-picker .boss-picker-box .boss-row-tags: var(--size-2xs)',
@@ -567,10 +567,20 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
     expect(picture.get('inset')).toBe('-9% -16%');
   });
 
-  it('places the star digit like the game and keeps the star 20px high (direction.md 29.3)', () => {
-    const stars = onlyRule('.fcard-stars.has-sprite');
-    expect(stars.get('width')).toBe('max(24.8 * var(--fc-cw), 21.2px)');
-    expect(stars.get('height')).toBe('max(25.5 * var(--fc-ch), 20px)');
+  it("sizes the star and the role tab at the game's share of the card, with no phone floor (direction.md 38.4)", () => {
+    const stars = onlyRule('.fcard-card .fcard-stars.has-sprite');
+    expect([stars.get('width'), stars.get('height')]).toEqual([
+      'calc(25.9 * var(--fc-cw))',
+      'calc(26.7 * var(--fc-ch))',
+    ]);
+    const role = onlyRule('.fcard-role');
+    expect([role.get('width'), role.get('height')]).toEqual([
+      'calc(26.6 * var(--fc-cw))',
+      'calc(25.2 * var(--fc-ch))',
+    ]);
+  });
+
+  it('places the star digit like the game (direction.md 29.3)', () => {
     expect(onlyRule('.fcard-star.is-sprite').get('place-items')).toBe('start');
     const rim = [
       'drop-shadow(max(0.27 * var(--fc-ch), 0.6px) 0 0 #ffffff)',
@@ -646,11 +656,29 @@ describe('the sidebar "{이름} 선생님" (direction.md 5.1, 5.1a)', () => {
   });
 });
 
-describe('the 시작 체력 fields (direction.md 27)', () => {
+describe('the 시작 체력 fields (direction.md 27, 32.9)', () => {
   it('stand their numbers at the right, against the unit', () => {
-    const field = onlyRule('.start-hp-inputs .start-hp-input');
+    const field = onlyRule('.start-hp-input');
     expect(field.get('text-align')).toBe('end');
     expect(field.get('font-variant-numeric')).toBe('tabular-nums');
+  });
+
+  it('are underlines, sky 2px on focus, red with a faint fill while empty (Q28 가)', () => {
+    const field = onlyRule('.start-hp-input');
+    expect(field.get('border')).toBe('0');
+    expect(field.get('border-bottom')).toBe('1.5px solid var(--line-strong)');
+    expect(field.get('background')).toBe('transparent');
+    expect(onlyRule('.start-hp-input:focus').get('border-bottom')).toBe('2px solid var(--sky)');
+    const empty = onlyRule('.start-hp-input.is-wanted');
+    expect(empty.get('border-bottom')).toBe('2px solid var(--error)');
+    expect(empty.get('background')).toContain('var(--error)');
+  });
+
+  it("put the lock in the drag handles' column (Q20)", () => {
+    const lock = onlyRule('.fixed-divider-lock');
+    const handle = onlyRule('.drag-handle');
+    expect(lock.get('left')).toBe(handle.get('left'));
+    expect(lock.get('width')).toBe(handle.get('width'));
   });
 });
 
@@ -664,6 +692,13 @@ describe('the 시작 스킬 band on a phone (direction.md 27)', () => {
     expect(
       onlyRule('.skill-toggle + .skill-band .skill-band-tag', phone).get('padding-block'),
     ).toBe('0');
+  });
+});
+
+describe('the framed plate (direction.md 4.2 "Frame spacing")', () => {
+  it('is 6px above and below the face, so the form badge (-2px) stays 4px clear of the frame', () => {
+    const padding = onlyRule('.block.is-framed').get('padding');
+    expect(padding).toBe('6px 8px 6px 6px');
   });
 });
 
@@ -1103,6 +1138,45 @@ describe('the game button family as the primary (direction.md 5.2, 30)', () => {
   });
 });
 
+describe('the read spec table (direction.md 38.1)', () => {
+  it('puts the star on no box, in either theme', () => {
+    expect(SOURCE).not.toContain('--spec-star-ground');
+    expect(onlyRule('.spec-star').get('background')).toBeUndefined();
+  });
+
+  it('centres every value column and its head; the student column stays at the start', () => {
+    expect(onlyRule('.spec-table th, .spec-table td').get('text-align')).toBe('start');
+    expect(
+      onlyRule('.spec-table td, .spec-table thead th:not(:first-child)').get('text-align'),
+    ).toBe('center');
+  });
+});
+
+describe('the palette pieces (direction.md 38.2)', () => {
+  it('stand the grip in a 14px gutter left of the frame, 4px from it, vertically centred', () => {
+    const piece = onlyRule('.pal');
+    expect(
+      ['position', 'width', 'margin-inline-start', 'padding'].map((name) => piece.get(name)),
+    ).toEqual(['relative', 'calc(100% - 14px)', '14px', '0 4px']);
+    const grip = onlyRule('.pal > svg:first-child');
+    expect(
+      ['position', 'left', 'top', 'transform', 'margin-inline-end'].map((name) => grip.get(name)),
+    ).toEqual(['absolute', '-16px', '50%', 'translatey(-50%)', undefined]);
+  });
+
+  it('set an EX step tag row 34px in, on three tracks, its line from the parent grip to its own', () => {
+    const row = onlyRule('.pal-ex-tag');
+    expect(
+      ['width', 'margin-inline-start', 'grid-template-columns'].map((name) => row.get(name)),
+    ).toEqual(['calc(100% - 34px)', '34px', 'auto minmax(0, 1fr) auto']);
+    expect(onlyRule('.pal-ex-tag .student-name').get('grid-column')).toBe('2 / 4');
+    expect(onlyRule('.pal-ex-tag-name').get('grid-column')).toBe('2');
+    expect(onlyRule('.pal-ex-tag > .pal-end').get('grid-column')).toBe('3');
+    const line = onlyRule('.pal-ex-tag::before');
+    expect([line.get('left'), line.get('width')]).toEqual(['-31px', '14px']);
+  });
+});
+
 describe('the label tabs (direction.md 4.2 "Label tabs")', () => {
   it('draws an 18px tab in a 2px --line-strong edge, the face frame at its corner', () => {
     const tab = onlyRule('.label-tab');
@@ -1111,10 +1185,24 @@ describe('the label tabs (direction.md 4.2 "Label tabs")', () => {
       '2px solid var(--line-strong)',
       'var(--tab-r)',
     ]);
-    const corner = onlyRule('.face-tile > .label-tab');
-    expect(['--tab-r', 'right', 'bottom', 'border-radius'].map((name) => corner.get(name))).toEqual(
-      ['var(--radius-m)', '0', '0', '5px 0 var(--tab-r) 0'],
-    );
+  });
+
+  it('on a face: 16px and 11px, its inner corners round, never past the face (direction.md 38.3)', () => {
+    const corner = onlyRule('.face-tab-layer > .label-tab');
+    expect(
+      ['--tab-r', 'right', 'bottom', 'height', 'max-width', 'font-size', 'border-radius'].map(
+        (name) => corner.get(name),
+      ),
+    ).toEqual(['var(--radius-m)', '0', '0', '16px', '100%', '11px', '5px 0 var(--tab-r) 5px']);
+    // A tab as wide as the face is cut by a layer of the face's shape; the tile does not clip, so
+    // the name bubble stays whole.
+    const layer = onlyRule('.face-tab-layer');
+    expect(
+      ['position', 'inset', 'overflow', 'border-radius'].map((name) => layer.get(name)),
+    ).toEqual(['absolute', '0', 'hidden', 'var(--radius-m)']);
+    expect(onlyRule('.face-tile').get('overflow')).toBeUndefined();
+    const cell = onlyRule('.face-tab-layer > .label-tab .label-tab-number');
+    expect([cell.get('margin'), cell.get('padding')]).toEqual(['1px 1px 1px 0', '1px 1.5px 0']);
   });
 
   it('insets the number cell 1.5px from the frame, its corner R − 3.5', () => {
@@ -1161,5 +1249,86 @@ describe('the editor card side layout (direction.md 37.2, 37.4)', () => {
       '2 / -1',
       '2px dotted var(--line)',
     ]);
+  });
+});
+
+describe('the list filter: one 56px box height, icons centred by their ink (direction.md 40.1a, 40.8)', () => {
+  const BOXES = [
+    '.filter-boss .boss-picker-box',
+    '.filter .dropdown-box',
+    '.filter .filter-row .segment',
+    '.filter .filter-picks > li > .tool-button',
+  ];
+
+  it('makes every condition box 56px at every width', () => {
+    for (const selector of BOXES) {
+      expect(onlyRule(selector).get('min-height'), selector).toBe('3.5rem');
+      const narrower = RULES.filter(
+        (rule) =>
+          rule.selector === selector &&
+          rule.within.length > 0 &&
+          rule.declarations.has('min-height'),
+      );
+      expect(narrower, selector).toEqual([]);
+    }
+    // The boss box is that tall and no taller: one name line, no block padding.
+    expect(onlyRule('.filter-boss .boss-picker-box').get('height')).toBe('3.5rem');
+  });
+
+  it('pulls the terrain and type icons back by their empty start, in the filter segments only', () => {
+    expect(onlyRule('.filter .segments .game-icon.terrain-icon').get('margin-inline-start')).toBe(
+      '-0.25rem',
+    );
+    expect(onlyRule('.filter .segments .game-icon.type-icon').get('margin-inline-start')).toBe(
+      '-0.125rem',
+    );
+    // The 보스 정보 picks (32px) and the 16px meta icons keep their own margins.
+    const loose = RULES.filter(
+      (rule) =>
+        /(^|,\s*)\.game-icon\.(terrain|type)-icon(\.is-large)?(\s*,|$)/.test(rule.selector) &&
+        rule.declarations.has('margin-inline-start'),
+    );
+    expect(loose).toEqual([]);
+  });
+});
+
+describe('the editor card memo on a stacked card (direction.md 32.8 T4, Q23; 32.10)', () => {
+  const stacked = ['@container steps (inline-size < 70rem)'];
+
+  it("is one line, 36px, in the 시점 row's label column", () => {
+    const field = onlyRule('.memo-edit textarea', stacked);
+    expect(field.get('height')).toBe('2.25rem');
+    expect(field.get('min-height')).toBe('2.25rem');
+    expect(field.get('resize')).toBe('none');
+    const legend = onlyRule('.timing-editor legend');
+    const row = onlyRule('.memo-edit', stacked);
+    expect(row.get('grid-template-columns')).toBe(`${legend.get('width')} minmax(0, 1fr)`);
+    // The 시점 boxes start past the placed legend by the memo row's gap.
+    expect(legend.get('position')).toBe('absolute');
+    expect(onlyRule('.timing-editor').get('padding')).toBe(
+      `0 0 0 calc(${legend.get('width')} + ${row.get('column-gap')})`,
+    );
+  });
+
+  it('grows to 4 lines while focused, its label kept on the first line (docs PR 285)', () => {
+    expect(onlyRule('.memo-edit textarea', stacked).get('overflow-y')).toBe('hidden');
+    const focused = onlyRule('.memo-edit textarea:focus', stacked);
+    expect(
+      ['height', 'min-height', 'max-height', 'field-sizing', 'overflow-y'].map((name) =>
+        focused.get(name),
+      ),
+    ).toEqual(['auto', '2.25rem', 'calc(4 * 1.375rem + 12px + 2px)', 'content', 'auto']);
+    expect(onlyRule('.memo-edit', stacked).get('align-items')).toBe('start');
+    expect(onlyRule('.memo-edit > label', stacked).get('height')).toBe('2.25rem');
+  });
+});
+
+describe('the editor card band beside the corner tools (T2, T6)', () => {
+  it('measures its room from the whole card, closed cards too', () => {
+    // A shrink-to-fit button would give the band a percentage of itself, and cut it to nothing.
+    expect(onlyRule('.edit-steps .card-toggle').get('width')).toBe('100%');
+    expect(
+      onlyRule('.edit-steps .tactic-card:not(.is-editing) .timing-band').get('max-width'),
+    ).toBe('calc(100% + 2 * var(--space-4) - 40px)');
   });
 });

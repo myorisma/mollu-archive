@@ -58,16 +58,17 @@ test('the list filter picks a boss from banner rows with the keys', async ({ pag
   await expect(list).toBeHidden();
   await expect(box(page)).toContainText(READ_BOSS.name);
   await expect(box(page).locator('img')).toHaveAttribute('alt', '');
-  expect((await box(page).boundingBox())?.height).toBe(64);
+  // 56px in a filter, like the other condition boxes (direction.md 40.1a).
+  expect((await box(page).boundingBox())?.height).toBe(56);
   await expect(page).toHaveURL(new RegExp(`[?&]boss=${READ_BOSS.key}(&|$)`));
 });
 
-test('a phone draws the rows 56px and the box 52px', async ({ page }) => {
+test('a phone draws the rows 56px and the filter box 56px', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await page.goto(`/tactics?boss=${READ_BOSS.key}`);
   await page.locator('details.filter-fold > summary').click();
   await expect(box(page)).toContainText(READ_BOSS.name);
-  expect((await box(page).boundingBox())?.height).toBe(52);
+  expect((await box(page).boundingBox())?.height).toBe(56);
   await box(page).click();
   const row = page.getByRole('option', { name: READ_BOSS.name, exact: true });
   await expect(row).toHaveAttribute('aria-selected', 'true');
@@ -87,7 +88,9 @@ const LONG_BOSSES = [
 
 for (const LONG_BOSS of LONG_BOSSES) {
   for (const width of [1280, 390]) {
-    test(`the long boss name ${LONG_BOSS.name} takes two lines at ${width}px`, async ({ page }) => {
+    test(`the long boss name ${LONG_BOSS.name} takes two lines in the open list at ${width}px`, async ({
+      page,
+    }) => {
       await longBossTest(page, LONG_BOSS, width);
     });
   }
@@ -123,11 +126,10 @@ async function longBossTest(
     await expectGapFromBanner(row, width < 768 ? 0.5 : 0.4);
     await expectFits(page, width, 'the open boss list with a long name');
 
-    // The closed box follows the same rule.
+    // The filter's closed box stays 56px with the name on one line, cut with "…" (40.1a).
     await row.click();
-    await expectWholeName(box(page).locator('.boss-row-name'));
-    if (LONG_BOSS.spaces) await expectBreaksAtSpaces(box(page).locator('.boss-row-name'), 2);
-    expect((await box(page).boundingBox())?.height).toBeGreaterThan(width < 768 ? 52 : 64);
+    expect((await box(page).boundingBox())?.height).toBe(56);
+    await expect(box(page).locator('.boss-row-name')).toHaveCSS('white-space', 'nowrap');
   } finally {
     await withDatabase((db) =>
       db.query(`delete from ${table('bosses')} where key = $1`, [LONG_BOSS.key]),

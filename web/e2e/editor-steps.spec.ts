@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
-import { createTactic, openEditor, SMALL_DOCUMENT } from './editor';
+import { createTactic, expectBreaksAtSpaces, openEditor, SMALL_DOCUMENT } from './editor';
 
 // The steps box (direction.md 29.8): its own scroll beside the palette at 48rem and wider, the
 // page's scroll with a sticky header on a phone and a short screen, the keys 1–6 and the undo.
@@ -139,4 +139,236 @@ test('lets the page scroll on a phone, with the header at the top and icon-only 
     .getByRole('button')
     .evaluateAll((buttons) => buttons.map((each) => each.getBoundingClientRect().top));
   expect(new Set(tops).size).toBe(1);
+});
+
+test('heads the steps with 시작 체력, locked, its lock in the drag handles column (H3, Q20, Q28)', async ({
+  page,
+  context,
+}) => {
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    if (width === 1280) await open(page, context);
+    const hp = scroller(page).getByRole('group', { name: '시작 체력' });
+    await expect(hp).toBeVisible();
+    // The first row of the steps' scroll, above the first card; nothing to drag or delete.
+    const first = box(page).locator('.edit-steps > li').first();
+    expect(
+      ((await hp.boundingBox())?.y ?? 0) + ((await hp.boundingBox())?.height ?? 0),
+    ).toBeLessThanOrEqual((await first.boundingBox())?.y ?? 0);
+    await expect(hp.getByRole('button')).toHaveCount(0);
+    // One left column: the lock where the handles are.
+    const lock = await hp.locator('.fixed-divider-lock').boundingBox();
+    const handle = await first.locator('.drag-handle').boundingBox();
+    // A card's handle sits inside its 1px border; a divider's does not.
+    expect(Math.abs((lock?.x ?? 0) - (handle?.x ?? -9))).toBeLessThanOrEqual(1);
+    expect(lock?.width).toBeCloseTo(handle?.width ?? -1, 0);
+  }
+
+  // Underline-only cells: 2px sky on focus; red with a faint fill once a required cell is empty.
+  const bars = scroller(page).getByRole('textbox', { name: '줄' });
+  const line = (name: string) =>
+    bars.evaluate((node, which) => getComputedStyle(node).getPropertyValue(which), name);
+  expect(await line('border-top-width')).toBe('0px');
+  await bars.focus();
+  expect(await line('border-bottom-width')).toBe('2px');
+  expect(await line('border-bottom-color')).toBe('rgb(91, 187, 255)');
+  await bars.fill('');
+  await page.keyboard.press('Tab');
+  expect(await line('border-bottom-color')).not.toBe('rgb(91, 187, 255)');
+  await expect(bars).toHaveClass(/is-wanted/);
+  expect(await line('background-color')).not.toBe('rgba(0, 0, 0, 0)');
+});
+
+test('adds at the dotted slot after the last step; the header has no adders (T1 가)', async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, context);
+  await expect(head(page).getByRole('button', { name: /추가/ })).toHaveCount(0);
+  const slot = scroller(page).locator('.steps-add-slot');
+  await expect(slot).toHaveCSS('border-top-style', 'dashed');
+  const last = box(page).locator('.edit-steps > li').last();
+  expect((await slot.boundingBox())?.y ?? 0).toBeGreaterThan(
+    ((await last.boundingBox())?.y ?? 0) + ((await last.boundingBox())?.height ?? 0),
+  );
+  // Lined up with the cards.
+  expect((await slot.boundingBox())?.x).toBeCloseTo((await last.boundingBox())?.x ?? -1, 0);
+
+  await slot.getByRole('button', { name: '구분선 추가', exact: true }).click();
+  await expect(box(page).locator('.edit-steps > li').last()).toHaveClass(/step-divider-edit/);
+  await expect(head(page).getByRole('heading', { level: 3 })).toContainText('21/300');
+});
+
+test('closes the steps with the score and the clear time, locked and centred (38.5)', async ({
+  page,
+  context,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page, {
+    document: LONG_DOCUMENT,
+    score: '39528000',
+    clearTime: '03:12.345',
+  });
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    if (width === 1280) await openEditor(page, publicId);
+    const closing = scroller(page).locator('.steps-closing');
+    await expect(closing.locator('.closing-piece')).toHaveText([
+      '점수 39,528,000',
+      '클리어 타임 03:12.345',
+    ]);
+    // Last: after the slot. Its lock in the handles' column; nothing to press.
+    const slot = await scroller(page).locator('.steps-add-slot').boundingBox();
+    const own = await closing.boundingBox();
+    expect(own?.y ?? 0).toBeGreaterThan((slot?.y ?? 0) + (slot?.height ?? 0) - 1);
+    const lock = await closing.locator('.fixed-divider-lock').boundingBox();
+    const handle = await box(page).locator('.drag-handle').first().boundingBox();
+    // A card's handle sits inside its 1px border; a divider's does not.
+    expect(Math.abs((lock?.x ?? 0) - (handle?.x ?? -9))).toBeLessThanOrEqual(1);
+    await expect(closing.getByRole('button')).toHaveCount(0);
+    // Centred between the rules.
+    const label = await closing.locator('.step-divider-label').boundingBox();
+    const line = await closing.locator('.read-clear-time').boundingBox();
+    expect(
+      Math.abs(
+        (label?.x ?? 0) + (label?.width ?? 0) / 2 - ((line?.x ?? 0) + (line?.width ?? 0) / 2),
+      ),
+    ).toBeLessThanOrEqual(1);
+    // On a phone the two pieces stack.
+    const [score, time] = await closing.locator('.closing-piece').all();
+    const stacked = ((await time.boundingBox())?.y ?? 0) > ((await score.boundingBox())?.y ?? 0);
+    expect(stacked).toBe(width === 390);
+  }
+});
+
+test('an empty party shows faded examples, gone with the first card (T10)', async ({
+  page,
+  context,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page, { document: SMALL_DOCUMENT });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openEditor(page, publicId);
+  const example = scroller(page).locator('.steps-example');
+  await expect(example).toBeVisible();
+  await expect(example).toHaveCSS('opacity', '0.5');
+  await expect(example.locator('.step-divider-label')).toHaveText(['딜컷 2,000만', '2페이즈 전환']);
+  // Out of the tab order: Tab from 만 goes straight to the slot's "+ 카드".
+  await scroller(page).getByRole('textbox', { name: '만' }).focus();
+  await page.keyboard.press('Tab');
+  await expect(
+    scroller(page).getByRole('button', { name: '카드 추가', exact: true }),
+  ).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(example).toHaveCount(0);
+  await expect(box(page).locator('.edit-steps > li')).toHaveCount(1);
+});
+
+const MEDIUM_LABEL = '보스가 쓰러지기 직전 마지막 구간';
+const LONG_LABEL = '보스가 두 번째 형태로 바뀐 뒤 모든 학생이 EX를 다시 모으는 아주 긴 구간';
+
+/** Signs up and opens a tactic whose first party's steps are dividers with [labels]. */
+async function openDividers(
+  page: Page,
+  context: Parameters<typeof createTactic>[0],
+  labels: string[],
+): Promise<void> {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page, {
+    document: {
+      schemaVersion: 2,
+      parties: [
+        {
+          ...SMALL_DOCUMENT.parties[0],
+          steps: labels.map((label, at) => ({ kind: 'divider', id: `s${at + 1}`, label })),
+        },
+      ],
+    },
+  });
+  await openEditor(page, publicId);
+}
+
+const rect = async (element: Locator) => {
+  const found = await element.boundingBox();
+  if (!found) throw new Error('no box');
+  return found;
+};
+
+/** Opens or closes [divider] and gives its row, its label button and its corner. */
+async function dividerBoxes(divider: Locator, open: boolean) {
+  const toggle = divider.locator('.divider-toggle');
+  if ((await toggle.getAttribute('aria-pressed')) !== String(open)) await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', String(open));
+  return {
+    row: await rect(divider),
+    label: await rect(toggle),
+    corner: await rect(divider.locator('.card-move')),
+  };
+}
+
+test("centres a divider's label that fits between equal 6px sides, its focus ring clear of the corner (T12, T6)", async ({
+  page,
+  context,
+}) => {
+  const labels = ['1', '2페이즈', '딜컷 2,000만', MEDIUM_LABEL, LONG_LABEL];
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openDividers(page, context, labels);
+  // The labels that fit centred at each width; the others give way to the corner (next test).
+  const fits: Record<string, string[]> = {
+    '1280 closed': labels.slice(0, 4),
+    '1280 open': labels.slice(0, 4),
+    '390 closed': labels.slice(0, 3),
+    '390 open': labels.slice(0, 2),
+  };
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const [at, text] of labels.entries()) {
+      const divider = box(page).locator('.edit-steps > li.step-divider-edit').nth(at);
+      for (const open of [false, true]) {
+        const { row, label, corner } = await dividerBoxes(divider, open);
+        const state = `${width} ${open ? 'open' : 'closed'}`;
+        const where = `${state}, "${text}"`;
+        if (fits[state].includes(text)) {
+          expect(
+            Math.abs(label.x + label.width / 2 - (row.x + row.width / 2)),
+            where,
+          ).toBeLessThanOrEqual(1);
+        }
+        const sides = await divider
+          .locator('.step-divider')
+          .evaluate((node) => [
+            getComputedStyle(node).paddingLeft,
+            getComputedStyle(node).paddingRight,
+          ]);
+        expect(sides, where).toEqual(['6px', '6px']);
+        // The focus ring (2px, 2px out) stays clear of the corner's ground and inside the row.
+        expect(label.x + label.width + 4, where).toBeLessThanOrEqual(corner.x);
+        expect(label.x - 4, where).toBeGreaterThanOrEqual(row.x);
+      }
+    }
+  }
+});
+
+// Main's pick (2026-12-12, AI): a long label never becomes a column of one word per line. The
+// dotted rules give way to a small minimum and the label takes the room between the grip column
+// and the corner tools, wrapping on spaces; ↑ ↓ stay where they are.
+test("gives a long divider's label the room up to its corner tools at 390", async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await openDividers(page, context, [LONG_LABEL]);
+  const divider = box(page).locator('.edit-steps > li.step-divider-edit');
+  for (const open of [true, false]) {
+    const where = open ? 'open' : 'closed';
+    const { row, label, corner } = await dividerBoxes(divider, open);
+    // The room: from the row's start (the grip sits outside it) to the corner's paper ground.
+    expect(label.width, where).toBeGreaterThanOrEqual(0.75 * (corner.x - row.x));
+    expect(label.x + label.width + 4, where).toBeLessThanOrEqual(corner.x);
+    // The left rule at its minimum: the row's 6px, the 0.75rem rule and the 0.75rem gap.
+    expect(Math.abs(label.x - row.x - 30), where).toBeLessThanOrEqual(1);
+    // A few lines, each broken at a space.
+    await expectBreaksAtSpaces(divider.locator('.step-divider-label'));
+  }
 });

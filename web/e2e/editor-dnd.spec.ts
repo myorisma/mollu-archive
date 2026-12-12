@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
 import { createTactic, openEditor, SMALL_DOCUMENT, titleBox } from './editor';
+import { applyDarkTheme } from './theme-attribute';
 
 // Drag and drop in the editor, against the built JAR (plan step 9, section 6, tests 10 to 12):
 // cards and dividers by their handles, blocks by themselves, in all three browsers. Nothing waits
@@ -214,6 +215,43 @@ test('the keyboard drags cards and a divider by the handle', async ({ page, cont
   expect(drafts.at(-1)).toEqual(['s3:', 's2:d', 's1:a,b,c', 's4:']);
 });
 
+// The corner's ground is the step's own: in the dark theme a carried step turns mist, and its
+// trash (and a divider's corner) must not stay paper patches on it.
+test('a carried step in the dark theme has no paper patches at its corner', async ({
+  page,
+  context,
+}) => {
+  await applyDarkTheme(page);
+  await open(page, context);
+  const grounds = (item: Locator) =>
+    item.evaluate((node) => {
+      const of = (selector: string) => {
+        const found = node.querySelector(selector);
+        return found ? getComputedStyle(found).backgroundColor : null;
+      };
+      return {
+        item: getComputedStyle(node).backgroundColor,
+        corner: of('.card-move'),
+        trash: of('.step-trash'),
+      };
+    });
+  const clear = 'rgba(0, 0, 0, 0)';
+  for (const name of ['2페이즈 구분선 드래그, 3번째', '즉시 카드 드래그, 2번째']) {
+    await handle(page, name).focus();
+    await page.keyboard.press('Space');
+    await expect(page.locator('li[data-dnd-dragging]')).toHaveCount(1);
+    const carried = page.locator('li[data-dnd-dragging]');
+    const seen = await grounds(carried);
+    expect(seen.item, name).not.toBe(clear);
+    // Each is the carried step's own ground, or none that would hide it.
+    for (const part of [seen.corner, seen.trash]) {
+      expect([seen.item, clear], `${name}: ${part}`).toContain(part);
+    }
+    await page.keyboard.press('Escape');
+    await dropped(page);
+  }
+});
+
 test('the mouse drags a block in its card and to another card', async ({ page, context }) => {
   const drafts = await open(page, context);
   await chooseFirstCard(page);
@@ -325,6 +363,51 @@ test('the mouse drags a palette chip into a card and between cards', async ({ pa
   await expect(page.locator('.edit-steps > li').last()).toContainText('학생10001');
 });
 
+// 38.5: the closing line (점수, 클리어 타임) is locked and is no place to drop. A card or a chip let
+// go over it lands at the end of the steps, above the slot, and the line stays last (PR 153 review).
+test('a card or a chip dropped on the closing line lands at the end, the line stays last', async ({
+  page,
+  context,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page, {
+    document: DOCUMENT,
+    score: '39528000',
+    clearTime: '03:12.345',
+  });
+  const drafts = watchDrafts(page);
+  await openEditor(page, publicId);
+  const closing = page.locator('.steps-closing');
+  const lastInScroll = () =>
+    page
+      .locator('.party-panel:not([hidden]) .steps-scroll')
+      .evaluate((scroll) => scroll.lastElementChild?.classList.contains('steps-closing'));
+  await expect(closing).toBeVisible();
+
+  await carry(page, handle(page, 'Auto 카드 드래그, 1번째'), await center(closing));
+  await expectShown(page, ['s2:d', 's3:', 's4:', 's1:a,b,c']);
+  await page.mouse.up();
+  await dropped(page);
+  await expect(announced(page, 'Auto 카드를 4번째에 놓았습니다.')).toHaveCount(1);
+  await expectShown(page, ['s2:d', 's3:', 's4:', 's1:a,b,c']);
+  await expect.poll(lastInScroll).toBe(true);
+
+  const chip = palette(page)
+    .getByRole('group', { name: 'EX 스킬' })
+    .getByRole('button', { name: '학생10001' });
+  await carry(page, chip, await center(closing));
+  await expect(page.locator('.edit-steps > li.step-new-slot')).toHaveCount(1);
+  await page.mouse.up();
+  await expect(announced(page, /^EX .+ 블록을 새 카드에 담아 5번째에 추가했습니다.$/)).toHaveCount(
+    1,
+  );
+  await expect(page.locator('.edit-steps > li')).toHaveCount(5);
+  await expect(page.locator('.edit-steps > li').last()).toContainText('학생10001');
+  await expect.poll(lastInScroll).toBe(true);
+  await draftKept(page);
+  expect(drafts.at(-1)?.slice(0, 4)).toEqual(['s2:d', 's3:', 's4:', 's1:a,b,c']);
+});
+
 // QA 1208: at 390 the box's bottom padding is only 10px; the page under the box takes the drop too.
 test('a palette chip dropped under the steps box at 390 makes the last card', async ({
   page,
@@ -344,8 +427,8 @@ test('a palette chip dropped under the steps box at 390 makes the last card', as
   const last = await page.locator('.edit-steps > li:not(.step-new-slot)').last().boundingBox();
   const box = await page.locator('.steps-box').boundingBox();
   if (!last || !box) throw new Error('not drawn');
-  const y = last.y + last.height + 40;
-  expect(y).toBeGreaterThan(box.y + box.height);
+  // Under the box, past the slot at the list's end (T1).
+  const y = box.y + box.height + 20;
   expect(y).toBeLessThan(844);
   await page.mouse.move(last.x + last.width / 2, y, { steps: 8 });
   await expect(page.locator('.edit-steps > li.step-new-slot')).toHaveCount(1);
@@ -364,7 +447,7 @@ test('a palette chip dropped in a party with no steps makes its first card', asy
   await signUp(page, MEMBER_SUBJECT, '작성자');
   const publicId = await createTactic(context, page, { document: SMALL_DOCUMENT });
   await openEditor(page, publicId);
-  const empty = page.locator('.steps-scroll > .party-empty');
+  const empty = page.locator('.steps-scroll > .steps-examples');
   await expect(empty).toBeVisible();
 
   await carry(
@@ -372,7 +455,7 @@ test('a palette chip dropped in a party with no steps makes its first card', asy
     palette(page).getByRole('button', { name: '학생9001' }).first(),
     await center(empty),
   );
-  await expect(page.locator('.party-empty.is-drop-target')).toHaveCount(1);
+  await expect(page.locator('.steps-examples.is-drop-target')).toHaveCount(1);
   await page.mouse.up();
 
   await expect(page.locator('.edit-steps > li')).toHaveCount(1);
@@ -428,7 +511,7 @@ test('the open divider moves with 구분선 위로 and 구분선 아래로', asy
 
   // A new divider right after the open one, then swapped with it.
   await page.locator('.divider-toggle', { hasText: '2페이즈' }).click();
-  await page.getByRole('button', { name: '+ 구분선 추가' }).click();
+  await page.getByRole('button', { name: '구분선 추가', exact: true }).click();
   const labels = page.locator('.edit-steps .step-divider-label');
   await expect(labels).toHaveText(['2페이즈', '구분선']);
   await up.click();
