@@ -1,5 +1,6 @@
 import type { Forecast, ForecastItem, ForecastPickup } from './api';
 import { DUNGEON_LABELS, KIND_LABELS } from './labels';
+import { EMPTY_FILTER, filterQuery } from './tactic/listFilter';
 
 // The words and the dates of the 미래시 screen (docs/design/direction.md 5.14; plan section 5).
 // The server decides the groups, the order and the states; this file only writes them. Every date
@@ -358,4 +359,14 @@ export function shortName(item: ForecastItem): string {
 export function barLabel(item: ForecastItem): string {
   const start = shortDay(item.startsAt as string);
   return `${KIND_LABELS[item.kind]}, ${item.endsAt ? `${start} ~ ${shortDay(item.endsAt)}` : `${start}부터`}`;
+}
+
+/**
+ * The tactic list's query for an assault row's boss and its own content (a 대결전 row is not a
+ * 총력전 count): the one address the count asks and the link goes to; null for any other row.
+ */
+export function tacticQuery(item: ForecastItem): string | null {
+  if (!item.assault || (item.kind !== 'total_assault' && item.kind !== 'grand_assault'))
+    return null;
+  return filterQuery({ ...EMPTY_FILTER, boss: item.assault.bossKey, content: item.kind });
 }

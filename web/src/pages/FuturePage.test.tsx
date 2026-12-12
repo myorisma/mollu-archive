@@ -145,15 +145,16 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
 
   it('links each assault to its boss tactics with the count, or to a first tactic', async () => {
     stubFetch(json(sampleForecast()), {
-      '/api/v1/tactics?boss=test': () =>
+      '/api/v1/tactics?boss=test&content=total_assault': () =>
         Response.json({ items: [], page: 1, totalCount: 27, totalPages: 3 }),
-      '/api/v1/tactics?boss=test2': () =>
+      '/api/v1/tactics?boss=test2&content=grand_assault': () =>
         Response.json({ items: [], page: 1, totalCount: 0, totalPages: 0 }),
     });
     render(<App />);
 
     const many = await screen.findByRole('link', { name: '이 보스 택틱 27개' });
-    expect(many.getAttribute('href')).toBe('/tactics?boss=test');
+    // The count and the link ask for the row's own content: a 대결전 row is not a 총력전 count.
+    expect(many.getAttribute('href')).toBe('/tactics?boss=test&content=total_assault');
     const none = await screen.findByRole('link', { name: '아직 택틱 없음 · 첫 택틱 쓰기' });
     expect(none.getAttribute('href')).toBe('/tactics/new');
   });

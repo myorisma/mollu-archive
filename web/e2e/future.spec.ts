@@ -52,7 +52,7 @@ async function serveForecast(page: Page): Promise<void> {
         items: [],
         page: 1,
         totalPages: 0,
-        totalCount: route.request().url().endsWith('=test') ? 27 : 0,
+        totalCount: route.request().url().includes('boss=test&') ? 27 : 0,
       },
     }),
   );
@@ -112,6 +112,48 @@ test('the menu item opens the 미래시 and takes the focus to its heading', asy
   ]);
   await expect(page.getByText('종합전술시험: 일정 확인 중')).toBeVisible();
 });
+
+// axe can leave a pair it cannot settle out of its violations, so the kind word's colour is also
+// asserted: the kind colour pulled toward --ink, neither the raw kind colour nor --ink-muted.
+for (const theme of THEMES) {
+  test(`the kind words are the 35% mix of their kind colour in ${theme}`, async ({ page }) => {
+    if (theme === 'dark') await applyDarkTheme(page);
+    await serveForecast(page);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/future');
+    await waitForRows(page);
+    const result = await page.evaluate(() => {
+      const probe = document.createElement('span');
+      document.body.append(probe);
+      const colour = (css: string) => {
+        probe.style.color = css;
+        return getComputedStyle(probe).color;
+      };
+      const root = getComputedStyle(document.documentElement);
+      const words = [
+        ...document.querySelectorAll<HTMLElement>('.future-row:not(.k-other) .future-k'),
+      ];
+      const out = words.map((word) => {
+        const row = word.closest('.future-row') as HTMLElement;
+        const kind = getComputedStyle(row).getPropertyValue('--kc');
+        return {
+          actual: getComputedStyle(word).color,
+          expected: colour(`color-mix(in srgb, ${kind} 35%, ${root.getPropertyValue('--ink')})`),
+          raw: colour(kind),
+          muted: colour(root.getPropertyValue('--ink-muted')),
+        };
+      });
+      probe.remove();
+      return out;
+    });
+    expect(result.length).toBeGreaterThan(0);
+    for (const word of result) {
+      expect(word.actual).toBe(word.expected);
+      expect(word.actual).not.toBe(word.raw);
+      expect(word.actual).not.toBe(word.muted);
+    }
+  });
+}
 
 for (const theme of THEMES) {
   test(`the 미래시 fits and passes axe in ${theme}`, async ({ page }, testInfo) => {

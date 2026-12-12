@@ -8,6 +8,7 @@ import {
   kindTone,
   nextOf,
   shortName,
+  tacticQuery,
   timeline,
 } from '../forecast';
 import { KIND_LABELS } from '../labels';
@@ -33,11 +34,11 @@ function nextAssaults(items: ForecastItem[]): ForecastItem[] {
 
 /** "택틱 N개 ›" to the boss's tactics; nothing until the count is known. */
 function TacticCount({ item, counts }: { item: ForecastItem; counts: Map<string, number> }) {
-  const key = item.assault?.bossKey;
-  const count = key === undefined ? undefined : counts.get(key);
-  if (key === undefined || count === undefined) return null;
+  const key = tacticQuery(item);
+  const count = key === null ? undefined : counts.get(key);
+  if (key === null || count === undefined) return null;
   return (
-    <Link className="future-link" to={`/tactics?boss=${encodeURIComponent(key)}`}>
+    <Link className="future-link" to={`/tactics?${key}`}>
       택틱 {count}개
     </Link>
   );
