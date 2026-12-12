@@ -463,6 +463,59 @@ describe('a load that drops a gone picture', () => {
   });
 });
 
+describe('the focus after an upload', () => {
+  const thumbButton = () =>
+    within(card('s1')).getByRole('button', { name: /카드 그림 · 6\.5/ }) as HTMLElement;
+
+  it('returns to the thumbnail after a replace lands', async () => {
+    editServer({ [UPLOAD]: () => uploaded('p_new') }, tacticWith({ s1: 'p_live' }, ['p_live']));
+    await openEditor();
+    openCard('코스트 6.5');
+    await choose('s1');
+    expect(document.activeElement).toBe(thumbButton());
+  });
+
+  it('returns to the thumbnail after a replace fails', async () => {
+    editServer(
+      { [UPLOAD]: () => problem(429, 'pictureHourly') },
+      tacticWith({ s1: 'p_live' }, ['p_live']),
+    );
+    await openEditor();
+    openCard('코스트 6.5');
+    await choose('s1');
+    expect(document.activeElement).toBe(thumbButton());
+  });
+
+  it('returns to the thumbnail after 바꾸기 of the large view lands', async () => {
+    editServer({ [UPLOAD]: () => uploaded('p_new') }, tacticWith({ s1: 'p_live' }, ['p_live']));
+    await openEditor();
+    openCard('코스트 6.5');
+    fireEvent.click(thumbButton());
+    const dialog = screen.getByRole('dialog', { name: '카드 그림' });
+    fireEvent.click(within(dialog).getByRole('button', { name: '바꾸기' }));
+    await choose('s1');
+    expect(document.activeElement).toBe(thumbButton());
+  });
+
+  it('returns to 다시 고르기 after a first upload fails', async () => {
+    editServer({ [UPLOAD]: () => problem(429, 'pictureHourly') }, tacticWith({}, []));
+    await openEditor();
+    openCard('코스트 6.5');
+    await choose('s1');
+    expect(document.activeElement).toBe(
+      within(card('s1')).getByRole('button', { name: '다시 고르기' }),
+    );
+  });
+
+  it('returns to the new thumbnail after a first upload lands', async () => {
+    editServer({ [UPLOAD]: () => uploaded('p_new') }, tacticWith({}, []));
+    await openEditor();
+    openCard('코스트 6.5');
+    await choose('s1');
+    expect(document.activeElement).toBe(thumbButton());
+  });
+});
+
 describe('the picture dialog', () => {
   async function openDialog() {
     editServer({}, tacticWith({ s1: 'p_live' }, ['p_live']));
