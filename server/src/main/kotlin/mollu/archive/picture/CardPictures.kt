@@ -5,6 +5,7 @@ import mollu.archive.assets.AssetStores
 import mollu.archive.assets.AssetsProperties
 import mollu.archive.assets.LocalFolderAssetStore
 import mollu.archive.jooq.tables.references.CARD_PICTURES
+import mollu.archive.jooq.tables.references.TACTICS
 import mollu.archive.security.AuthClock
 import mollu.archive.tactic.TacticError
 import mollu.archive.tactic.TacticException
@@ -165,11 +166,34 @@ class CardPictures(
         )
     }
 
-    /** A tactic delete (plan 3.4): every picture of [tacticId] not removed yet, before the row goes. */
-    fun removeOfTactic(tacticId: Long) = remove(CARD_PICTURES.TACTIC_ID.eq(tacticId), now())
+    /**
+     * A tactic delete (plan 3.4): every picture of [tacticId] not removed yet, before the row goes.
+     * The tactic row is locked first, then the pictures, in the order of a save ([checkSave] runs
+     * after the save locked its tactic), so the two never wait for each other.
+     */
+    fun removeOfTactic(tacticId: Long) {
+        lockTactics(TACTICS.ID.eq(tacticId))
+        remove(CARD_PICTURES.TACTIC_ID.eq(tacticId), now())
+    }
 
-    /** A withdrawal (spec 6.6): every picture [memberId] owns, before the member row goes. */
-    fun removeOfOwner(memberId: Long) = remove(CARD_PICTURES.OWNER_ID.eq(memberId), now())
+    /**
+     * A withdrawal (spec 6.6): every picture [memberId] owns, before the member row goes. The
+     * member's tactics are locked first (in ID order), as in [removeOfTactic].
+     */
+    fun removeOfOwner(memberId: Long) {
+        lockTactics(TACTICS.AUTHOR_ID.eq(memberId))
+        remove(CARD_PICTURES.OWNER_ID.eq(memberId), now())
+    }
+
+    private fun lockTactics(condition: org.jooq.Condition) {
+        dsl
+            .select(TACTICS.ID)
+            .from(TACTICS)
+            .where(condition)
+            .orderBy(TACTICS.ID)
+            .forUpdate()
+            .fetch()
+    }
 
     /**
      * The side map of the read and edit answers (spec 6.3): the pictures of tactic [tacticId] among
