@@ -539,7 +539,7 @@ test('the logo and the h1 start on one line', async ({ page }, testInfo) => {
   }
 });
 
-test('the footer is muted ink on fog with link-colored links, as is a hint', async ({
+test('the footer is muted ink on fog with muted links, as is a hint', async ({
   page,
 }, testInfo) => {
   const colors = FRAME_COLORS[themeOf(testInfo)];
@@ -553,9 +553,14 @@ test('the footer is muted ink on fog with link-colored links, as is a hint', asy
   for (const name of ['서비스 이용 약관', '개인정보처리방침', '참고 자료']) {
     await expect(footer.getByRole('link', { name, exact: true }), name).toHaveCSS(
       'color',
-      colors.link,
+      colors.inkMuted,
     );
   }
+  // The name line is ink, text and not a link (5.6).
+  await expect(footer.getByText('몰루 아카이브', { exact: true })).toHaveCSS(
+    'color',
+    INK[themeOf(testInfo)],
+  );
   // The guest's hint in the account place (5.1a).
   await expect(page.locator('.frame-side .frame-hint')).toHaveCSS('color', colors.inkMuted);
 });
