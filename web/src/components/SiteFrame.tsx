@@ -393,6 +393,20 @@ function FrameFoot({
   );
 }
 
+/** From this many letters (spaces counted) the name takes the smaller step (direction.md 31.4). */
+const LONG_NAME_LENGTH = 14;
+
+/** "{이름} 선생님" on one line; the full text is its title, and a long name takes the smaller step. */
+function AccountName({ me }: { me: Parameters<typeof teacherName>[0] }) {
+  const full = teacherName(me);
+  const long = [...me.displayName].length >= LONG_NAME_LENGTH;
+  return (
+    <span className={long ? 'account-name is-long' : 'account-name'} title={full}>
+      {full}
+    </span>
+  );
+}
+
 /** The open sidebar's and the drawer's foot items. */
 function OpenFoot({
   alert,
@@ -407,7 +421,7 @@ function OpenFoot({
     <>
       {account.status === 'member' && (
         <div className="frame-account">
-          <span className="account-name">{teacherName(account.me)}</span>
+          <AccountName me={account.me} />
           <LogoutButton className="link-button" onError={onLogoutError} />
         </div>
       )}
@@ -485,7 +499,7 @@ function RailFoot({
           </button>
           <div id={panelId} className="frame-flyout" hidden={!open}>
             <div className="frame-account">
-              <span className="account-name">{teacherName(account.me)}</span>
+              <AccountName me={account.me} />
               <LogoutButton className="link-button" onError={onError} />
             </div>
             {alert && <p className="frame-alert">{alert}</p>}

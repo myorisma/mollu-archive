@@ -109,6 +109,29 @@ describe('the site frame', () => {
     expect(within(foot).getByRole('button', { name: '다크 모드' })).toBeTruthy();
   });
 
+  it('marks a name of 14 letters or more is-long, and the title holds the full text', async () => {
+    const nameAt = async (displayName: string) => {
+      cleanup();
+      setCsrfCookie('frame-token');
+      fakeServer({ 'GET /api/v1/me': () => Response.json(member({ displayName })) });
+      const side = renderAt('/terms');
+      return within(side).findByText(`${displayName} 선생님`);
+    };
+    const thirteen = await nameAt('가나다라마바사아자차카타파');
+    expect(thirteen.classList.contains('is-long')).toBe(false);
+    expect(thirteen.getAttribute('title')).toBe('가나다라마바사아자차카타파 선생님');
+    const fourteen = await nameAt('가나다라마바사아자차카타파하');
+    expect(fourteen.classList.contains('is-long')).toBe(true);
+    expect(fourteen.getAttribute('title')).toBe('가나다라마바사아자차카타파하 선생님');
+    // Code points, as the server counts: 13 astral letters are 26 UTF-16 units, and not long.
+    expect((await nameAt('𠮷'.repeat(13))).classList.contains('is-long')).toBe(false);
+    expect((await nameAt('𠮷'.repeat(14))).classList.contains('is-long')).toBe(true);
+    // Spaces count.
+    expect((await nameAt('가나다 라마바 사아자 차카타파')).classList.contains('is-long')).toBe(
+      true,
+    );
+  });
+
   it("gives a member 나의 집무실 and the foot's name and 로그아웃, no 로그인", async () => {
     const side = memberAt('/me/tactics');
     const foot = side.querySelector('.frame-foot') as HTMLElement;

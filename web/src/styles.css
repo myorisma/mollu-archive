@@ -3152,8 +3152,7 @@ input {
 }
 
 /* "{name} 선생님" is text, not an item: the items' size, set apart by its Medium weight
-   (direction.md 5.1, 5.1a). It may wrap, so it keeps the xs line height of running text.
-   (.account-name also breaks a long name anywhere.) */
+   (direction.md 5.1, 5.1a). In the foot it stays on one line, cut with an ellipsis (31.4). */
 .account-name {
   font-size: var(--size-xs);
   font-weight: 500;
@@ -12068,6 +12067,19 @@ li[data-dnd-dragging] > .drag-handle {
   padding-block: var(--space-2) var(--space-3);
 }
 
+/* One line, never wrapped: an ellipsis cuts it, and from 14 letters it takes the 12px step (31.4). */
+.frame-account .account-name {
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: normal;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.frame-account .account-name.is-long {
+  font-size: var(--size-2xs);
+}
+
 /* The member's name and 로그아웃 on a white plate with a 1px drop (31.4 "Foot"). */
 .frame-account {
   display: flex;
@@ -12596,7 +12608,7 @@ li[data-dnd-dragging] > .drag-handle {
     inset-block-start: 50%;
     inset-inline-start: calc(100% + 10px);
     z-index: 2;
-    width: auto;
+    width: max-content;
     height: auto;
     overflow: visible;
     padding: 4px 8px;
