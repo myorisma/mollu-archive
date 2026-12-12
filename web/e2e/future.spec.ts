@@ -223,7 +223,7 @@ for (const [width, scope] of [
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/future');
     await waitForRows(page);
-    // The band's lanes are rows; the panel's are columns by their left offset.
+    // The band's lanes are rows; the panel's are the quarters of its track, sub-columns included.
     const lanes = await page.evaluate((root) => {
       const groups = new Map<
         string,
@@ -231,10 +231,19 @@ for (const [width, scope] of [
       >();
       for (const bar of document.querySelectorAll<HTMLElement>(`${root} .future-bar`)) {
         const lane = bar.closest('.future-lane');
+        const box = bar.getBoundingClientRect();
+        // The panel's lane is a quarter of its track; its sub-columns share it, so the lane is
+        // where the bar's left edge falls among the four quarters, not its own left value.
+        const track = bar.parentElement as HTMLElement;
         const key = lane
           ? String([...(lane.parentElement?.children ?? [])].indexOf(lane))
-          : bar.style.left;
-        const box = bar.getBoundingClientRect();
+          : String(
+              Math.floor(
+                (box.x - track.getBoundingClientRect().x - track.clientLeft) /
+                  (track.clientWidth / 4) +
+                  0.01,
+              ),
+            );
         const list = groups.get(key) ?? [];
         list.push({
           name: bar.className,
