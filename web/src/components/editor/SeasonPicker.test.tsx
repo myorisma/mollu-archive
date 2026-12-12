@@ -91,6 +91,17 @@ describe('SeasonPicker (direction.md 27)', () => {
     expect(box().textContent).not.toContain('▼');
   });
 
+  it('keeps the keyboard row when the list opens under a resting pointer; a pointer move takes it', () => {
+    render(<Picker />);
+    key('ArrowDown');
+    const options = screen.getAllByRole('option');
+    // The browser sends mouseover/mouseenter to the row that appeared under the pointer.
+    fireEvent.mouseEnter(options[2]);
+    expect(box().getAttribute('aria-activedescendant')).toBe(options[0].id);
+    fireEvent.mouseMove(options[2]);
+    expect(box().getAttribute('aria-activedescendant')).toBe(options[2].id);
+  });
+
   it('moves and picks with the keys as the boss picker does', () => {
     render(<Picker start={83} />);
     key('ArrowDown');

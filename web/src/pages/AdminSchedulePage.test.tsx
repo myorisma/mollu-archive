@@ -307,6 +307,55 @@ describe('AdminSchedulePage', () => {
     await waitFor(() => expect(raid.value).toBe(''));
   });
 
+  it('takes the base date as text "YYYY-MM-DD", not a native date box, and checks it on save', async () => {
+    const server = serve({
+      'PUT /api/v1/admin/schedule/baselines': () => Response.json(BASELINES),
+    });
+    render(<App />);
+    await screen.findByText('기록 시작일 2026-03-10');
+    const field = screen.getByLabelText('종합전술시험') as HTMLInputElement;
+    expect(field.type).toBe('text');
+    const hints = (field.getAttribute('aria-describedby') ?? '')
+      .split(' ')
+      .map((id) => document.getElementById(id)?.textContent ?? '');
+    expect(hints.join(' ')).toContain('YYYY-MM-DD');
+
+    for (const typed of ['2026-1-5', '2026-02-30', '어제']) {
+      fireEvent.change(field, { target: { value: typed } });
+      fireEvent.click(button('종합전술시험 기준일 저장'));
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        '날짜를 YYYY-MM-DD로 적어 주세요.',
+      );
+      expect(field.getAttribute('aria-invalid')).toBe('true');
+    }
+    expect(server.sent.filter((request) => request.method === 'PUT')).toEqual([]);
+
+    fireEvent.change(field, { target: { value: '2026-01-05' } });
+    fireEvent.click(button('종합전술시험 기준일 저장'));
+    await screen.findByText('저장했습니다.');
+  });
+
+  it('trims a pasted base date, and takes the error away once the field changes', async () => {
+    const server = serve({
+      'PUT /api/v1/admin/schedule/baselines': () => Response.json(BASELINES),
+    });
+    render(<App />);
+    await screen.findByText('기록 시작일 2026-03-10');
+    const field = screen.getByLabelText('종합전술시험') as HTMLInputElement;
+    fireEvent.change(field, { target: { value: '어제' } });
+    fireEvent.click(button('종합전술시험 기준일 저장'));
+    await screen.findByRole('alert');
+
+    fireEvent.change(field, { target: { value: ' 2026-01-05 ' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(field.hasAttribute('aria-invalid')).toBe(false);
+    expect(field.value).toBe('2026-01-05');
+    fireEvent.click(button('종합전술시험 기준일 저장'));
+    await screen.findByText('저장했습니다.');
+    const put = server.sent.find((request) => request.method === 'PUT');
+    expect(put?.body).toMatchObject({ timeAttack: '2026-01-05' });
+  });
+
   it('says why a base date was refused', async () => {
     serve({
       'PUT /api/v1/admin/schedule/baselines': () =>
