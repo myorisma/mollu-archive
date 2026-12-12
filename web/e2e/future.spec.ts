@@ -421,7 +421,13 @@ test('the list and the sticky 19rem panel at 1920; the panel stays while the lis
   await expectWide(page);
 
   const panel = page.getByRole('complementary', { name: '지금과 다음' });
-  await page.mouse.wheel(0, 600);
+  // Scroll inside the row: its end carries a sticky box up with it, so the test stops short of
+  // the page end (the list is the row's height).
+  const listBefore = (await page.locator('.future-rows').boundingBox())?.y ?? 0;
+  await page.evaluate(() => window.scrollTo(0, 300));
+  await expect
+    .poll(async () => (await page.locator('.future-rows').boundingBox())?.y ?? 0)
+    .toBeLessThan(listBefore - 200);
   await expect.poll(async () => (await panel.boundingBox())?.y ?? -1).toBeGreaterThanOrEqual(0);
   // Stuck at its top offset (--space-4), not carried up with the list.
   await expect.poll(async () => (await panel.boundingBox())?.y ?? -1).toBeLessThanOrEqual(24);
