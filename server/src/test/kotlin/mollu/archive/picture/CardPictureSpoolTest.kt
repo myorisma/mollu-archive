@@ -3,9 +3,12 @@ package mollu.archive.picture
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.api.condition.DisabledOnOs
+import org.junit.jupiter.api.condition.OS
 import org.junit.jupiter.api.io.TempDir
 import java.io.IOException
 import java.nio.file.Files
+import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermissions
 import kotlin.io.path.createDirectories
@@ -67,6 +70,21 @@ class CardPictureSpoolTest {
                 name,
             )
         }
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    fun `the temporary folder is mode 2770, and a spool whose folder is not refuses to write`() {
+        // Plan 11.1 B: the web app and the worker (another user of the group) both write through it.
+        spool.writeJob(id, SpoolAction.UPLOAD)
+        assertEquals("2770", mode(folder.resolve(CardPictureSpool.TMP)))
+
+        val wrong = root.resolve("wrong")
+        wrong.resolve(CardPictureSpool.TMP).createDirectories()
+        Files.setPosixFilePermissions(wrong.resolve(CardPictureSpool.TMP), PosixFilePermissions.fromString("rwxr-xr-x"))
+        val error = assertThrows<IllegalStateException> { CardPictureSpool(wrong).writeJob(id, SpoolAction.UPLOAD) }
+        assertTrue("2770" in error.message.orEmpty(), error.message)
+        assertFalse(wrong.resolve(CardPictureSpool.jobName(id, SpoolAction.UPLOAD)).exists())
     }
 
     @Test
@@ -227,4 +245,8 @@ class CardPictureSpoolTest {
             }
         assumeTrue(made, "symbolic links cannot be made here")
     }
+
+    /** The permission bits of [path], setgid included, in octal. */
+    private fun mode(path: Path): String =
+        Integer.toOctalString((Files.getAttribute(path, "unix:mode", LinkOption.NOFOLLOW_LINKS) as Int) and 0xFFF)
 }
