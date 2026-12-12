@@ -267,9 +267,7 @@ test('the list and the sticky 19rem panel at 1920; the panel stays while the lis
   page,
 }) => {
   await serveForecast(page);
-  // Tall enough for the whole panel (cards and the 12 weeks, about 1000px): a sticky box taller
-  // than the window shows its top only, and at the page end it ends with its row.
-  await page.setViewportSize({ width: 1920, height: 1200 });
+  await page.setViewportSize({ width: 1920, height: 900 });
   await page.goto('/future');
   await waitForRows(page);
   await expectWide(page);
@@ -279,6 +277,8 @@ test('the list and the sticky 19rem panel at 1920; the panel stays while the lis
   await expect.poll(async () => (await panel.boundingBox())?.y ?? -1).toBeGreaterThanOrEqual(0);
   // Stuck at its top offset (--space-4), not carried up with the list.
   await expect.poll(async () => (await panel.boundingBox())?.y ?? -1).toBeLessThanOrEqual(24);
+  // Taller than the window, it scrolls inside itself (43.2).
+  expect(await panel.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
   // The 12 weeks there are not read; the cards are.
   await expect(panel.locator('.future-vtl')).toHaveAttribute('aria-hidden', 'true');
   await expect(panel.getByRole('link', { name: '택틱 27개' })).toBeVisible();

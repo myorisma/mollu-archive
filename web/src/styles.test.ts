@@ -233,6 +233,15 @@ describe('the 미래시 kind colour', () => {
     expect(setters).not.toContain('.future-bar');
     expect(setters).not.toContain('.future-next > li');
   });
+
+  it('words are 35% kind colour over --ink, and the wide panel scrolls inside itself', () => {
+    expect(onlyRule('.future-k').get('color')).toBe(
+      'color-mix(in srgb, var(--kc) 35%, var(--ink))',
+    );
+    const panel = onlyRule('.future-panel', ['@container page (inline-size >= 59rem)']);
+    expect(panel.get('max-height')).toBe('calc(100dvh - 2 * var(--space-4))');
+    expect(panel.get('overflow-y')).toBe('auto');
+  });
 });
 
 describe('the color tokens', () => {

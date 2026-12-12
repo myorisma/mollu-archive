@@ -163,6 +163,8 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     render(<App />);
 
     const panel = await screen.findByRole('complementary', { name: '지금과 다음' });
+    // A keyboard stop: the panel scrolls inside itself where the window is short.
+    expect(panel.tabIndex).toBe(0);
     expect(
       within(panel)
         .getAllByRole('listitem')

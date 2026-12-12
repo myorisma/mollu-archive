@@ -10480,7 +10480,7 @@ li[data-dnd-dragging] > .drag-handle {
 /* The kind word is the kind colour pulled toward --ink, so it reads on paper and fog in both themes
    (axe: sky and pink alone are under 4.5:1). */
 .future-k {
-  color: color-mix(in srgb, var(--kc) 40%, var(--ink));
+  color: color-mix(in srgb, var(--kc) 35%, var(--ink));
   font-size: var(--size-2xs);
   font-weight: 700;
 }
@@ -10672,6 +10672,9 @@ li[data-dnd-dragging] > .drag-handle {
   .future-panel {
     position: sticky;
     top: var(--space-4);
+    /* Taller than the window: it scrolls inside itself, a keyboard stop (33.2, 43.2). */
+    max-height: calc(100dvh - 2 * var(--space-4));
+    overflow-y: auto;
     display: grid;
     gap: var(--space-3);
     margin-top: var(--space-4);

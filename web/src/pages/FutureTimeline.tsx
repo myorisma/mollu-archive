@@ -47,7 +47,9 @@ function TacticCount({ item, counts }: { item: ForecastItem; counts: Map<string,
 export function FuturePanel({ items, now, counts }: Props) {
   const cards = [...items.filter((item) => item.group === 'ongoing'), ...nextAssaults(items)];
   return (
-    <aside className="future-panel" aria-labelledby="future-now">
+    // It scrolls inside itself where the window is short, so it is a keyboard stop (axe scrollable-region-focusable).
+    // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region must take the focus
+    <aside className="future-panel" aria-labelledby="future-now" tabIndex={0}>
       <h2 id="future-now" className="future-panel-title">
         지금과 다음
       </h2>
