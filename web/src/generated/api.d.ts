@@ -532,6 +532,9 @@ export interface components {
             ground?: string | null;
             roleTab?: string | null;
         };
+        CardPictureRef: {
+            id: string;
+        };
         CardPictureResponse: {
             /** Format: int32 */
             height: number;
@@ -551,6 +554,7 @@ export interface components {
              */
             kind: "card";
             memo?: string | null;
+            picture?: components["schemas"]["CardPictureRef"] | null;
             timing: components["schemas"]["Timing"];
         };
         ChangeVisibilityRequest: {
@@ -756,6 +760,13 @@ export interface components {
             terrain: "street" | "outdoor" | "indoor";
             /** Format: int32 */
             timeAttackId?: number | null;
+        };
+        ForkTacticResponse: {
+            /** Format: int32 */
+            droppedPictures: number;
+            publicId: string;
+            /** Format: int64 */
+            revision: number;
         };
         GimmickBlock: {
             /** Format: int64 */
@@ -1332,6 +1343,9 @@ export interface components {
             draftSavedAt?: string | null;
             exTags: components["schemas"]["StudentExTag"][];
             hidden: boolean;
+            pictures: {
+                [key: string]: components["schemas"]["TacticPicture"];
+            };
             publicId: string;
             /** Format: int64 */
             revision: number;
@@ -1344,7 +1358,7 @@ export interface components {
         TacticError: {
             path: string;
             /** @enum {string} */
-            reason: "unknownKind" | "unsupportedSchemaVersion" | "unknownStudent" | "unknownGimmick" | "gimmickOfOtherBoss" | "unknownExTag" | "startSkillNotMember" | "multipleAssists" | "studentTwiceInParty" | "studentInTwoParties" | "tooManyStartSkills" | "duplicateStartSkill" | "unknownBoss" | "contentNotForBoss" | "terrainNotForBoss" | "armorTypeNotBossArmor" | "difficultyTooHigh" | "bossNotReleased" | "unknownSeason" | "seasonMismatch" | "seasonNotRepresentative" | "tooLarge" | "tooLong" | "tooMany" | "invalidVideoUrl" | "invalidText" | "numberOutOfRange" | "noUniqueItem" | "startHpRequired" | "invalidId" | "duplicateId" | "unknownProperty" | "invalidValue" | "duplicateProperty" | "duplicateSlot" | "invalidTimeRemaining" | "publishConditionUnmet" | "malformedJson";
+            reason: "unknownKind" | "unsupportedSchemaVersion" | "unknownStudent" | "unknownGimmick" | "gimmickOfOtherBoss" | "unknownExTag" | "startSkillNotMember" | "multipleAssists" | "studentTwiceInParty" | "studentInTwoParties" | "tooManyStartSkills" | "duplicateStartSkill" | "unknownBoss" | "contentNotForBoss" | "terrainNotForBoss" | "armorTypeNotBossArmor" | "difficultyTooHigh" | "bossNotReleased" | "unknownSeason" | "seasonMismatch" | "seasonNotRepresentative" | "tooLarge" | "tooLong" | "tooMany" | "invalidVideoUrl" | "invalidText" | "numberOutOfRange" | "noUniqueItem" | "startHpRequired" | "invalidId" | "duplicateId" | "unknownPicture" | "duplicatePicture" | "pictureQuota" | "unknownProperty" | "invalidValue" | "duplicateProperty" | "duplicateSlot" | "invalidTimeRemaining" | "publishConditionUnmet" | "malformedJson";
         };
         TacticForkedFrom: {
             available: boolean;
@@ -1391,6 +1405,15 @@ export interface components {
             /** Format: int32 */
             totalPages: number;
         };
+        TacticPicture: {
+            /** Format: int32 */
+            height: number;
+            stored: boolean;
+            thumbUrl: string;
+            url: string;
+            /** Format: int32 */
+            width: number;
+        };
         TacticProblem: {
             code: string;
             /** Format: int64 */
@@ -1415,6 +1438,9 @@ export interface components {
             likeCount: number;
             liked: boolean;
             mine: boolean;
+            pictures: {
+                [key: string]: components["schemas"]["TacticPicture"];
+            };
             publicId: string;
             /** Format: date-time */
             publishedAt?: string | null;
@@ -2899,13 +2925,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description A private copy for the member, revision 0, with this tactic as its original. `Location` is its address; the screen opens its editor. */
+            /** @description A private copy for the member, revision 0, with this tactic as its original. `Location` is its address; the screen opens its editor. Its card pictures are copies of their own; `droppedPictures` counts those left out for the member's quota. */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CreateTacticResponse"];
+                    "application/json": components["schemas"]["ForkTacticResponse"];
                 };
             };
             /** @description `code`: `unauthenticated`. Not logged in as a member. */
@@ -3100,6 +3126,15 @@ export interface operations {
             };
             /** @description `code`: `pictureTooLarge`. The request is over 8 MiB. */
             413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["TacticProblem"];
+                };
+            };
+            /** @description `code`: `pictureQuota` (the tactic has 20 pending pictures: save or wait for the cleanup) or `pictureHourly` (the member uploaded 30 pictures in the last hour). */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
