@@ -68,6 +68,17 @@ enum class TacticReason(
     INVALID_ID("invalidId"),
     DUPLICATE_ID("duplicateId"),
 
+    // 6.5-14 (Step 14b): at `…/steps/N/picture/id`, so the path names the card.
+
+    /** No such picture, one of another tactic, or not of the ID's form. */
+    UNKNOWN_PICTURE("unknownPicture"),
+
+    /** The same picture on a second card. */
+    DUPLICATE_PICTURE("duplicatePicture"),
+
+    /** The picture would pass the tactic's or the member's quota (spec 6.5 limits). */
+    PICTURE_QUOTA("pictureQuota"),
+
     // 6.5-10
     UNKNOWN_PROPERTY("unknownProperty"),
 
@@ -120,6 +131,12 @@ enum class TacticProblemCode(
     PICTURE_TOO_LARGE(HttpStatus.CONTENT_TOO_LARGE, "pictureTooLarge", "The picture is over 8 MiB."),
     PICTURE_PIXELS(HttpStatus.BAD_REQUEST, "picturePixels", "The picture is over 8,388,608 pixels."),
     PICTURE_FORMAT(HttpStatus.BAD_REQUEST, "pictureFormat", "The picture is not a readable JPEG, PNG or WebP."),
+
+    /** The tactic has its most pending pictures (spec 6.5 limits): a save attaches or the cleanup removes them. */
+    PICTURE_QUOTA(HttpStatus.TOO_MANY_REQUESTS, "pictureQuota", "The tactic has too many unsaved pictures."),
+
+    /** The member has uploaded the most pictures of one hour (spec 6.5 limits). */
+    PICTURE_HOURLY(HttpStatus.TOO_MANY_REQUESTS, "pictureHourly", "Too many pictures uploaded in the last hour."),
 
     /** One picture is decoded at a time; `Retry-After` says when to try again. */
     PICTURE_BUSY(HttpStatus.SERVICE_UNAVAILABLE, "pictureBusy", "The server is busy with other pictures."),

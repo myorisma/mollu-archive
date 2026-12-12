@@ -304,8 +304,9 @@ class TacticController(
         responseCode = "201",
         description =
             "A private copy for the member, revision 0, with this tactic as its original. " +
-                "`Location` is its address; the screen opens its editor.",
-        content = [MediaContent(schema = Schema(implementation = CreateTacticResponse::class))],
+                "`Location` is its address; the screen opens its editor. Its card pictures are copies of " +
+                "their own; `droppedPictures` counts those left out for the member's quota.",
+        content = [MediaContent(schema = Schema(implementation = ForkTacticResponse::class))],
     )
     @ApiResponse(
         responseCode = "401",
@@ -326,7 +327,7 @@ class TacticController(
     )
     fun forkTactic(
         @PathVariable publicId: String,
-    ): ResponseEntity<CreateTacticResponse> {
+    ): ResponseEntity<ForkTacticResponse> {
         val fork = service.fork(publicId, viewer())
         return ResponseEntity.created(URI.create("/api/v1/tactics/${fork.publicId}")).body(fork)
     }

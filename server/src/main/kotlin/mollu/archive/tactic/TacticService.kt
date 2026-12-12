@@ -264,6 +264,7 @@ class TacticService(
                     }
                 },
             students = studentsOf(document),
+            pictures = emptyMap(),
             createdAt = row.get(TACTICS.CREATED_AT)!!.toInstant(),
             updatedAt = row.get(TACTICS.UPDATED_AT)!!.toInstant(),
             publishedAt = row.get(TACTICS.PUBLISHED_AT)?.toInstant(),
@@ -291,7 +292,7 @@ class TacticService(
     fun fork(
         publicId: String,
         viewer: Viewer,
-    ): CreateTacticResponse {
+    ): ForkTacticResponse {
         if (!isPublicId(publicId)) throw notFound()
         val source =
             dsl
@@ -339,7 +340,7 @@ class TacticService(
                 .fetchSingle()
                 .value1()!!
         summaries.replace(id, PartySummaries.from(document))
-        return CreateTacticResponse(forkPublicId, 0)
+        return ForkTacticResponse(forkPublicId, 0, 0)
     }
 
     /** `GET /tactics/{publicId}/edit`: revision, content and draft from one row, for the author. */
@@ -358,6 +359,7 @@ class TacticService(
             tactic = content,
             updatedAt = tactic.updatedAt,
             exTags = exTagsOf(content.document),
+            pictures = emptyMap(),
             draft = tactic.draft,
             draftSavedAt = tactic.draftSavedAt,
         )

@@ -1,0 +1,481 @@
+package mollu.archive.picture
+
+import mollu.archive.account.AccountSettings
+import mollu.archive.jooq.tables.references.CARD_PICTURES
+import mollu.archive.jooq.tables.references.TACTICS
+import mollu.archive.security.problem
+import mollu.archive.security.withCsrf
+import mollu.archive.tactic.TacticLimits
+import mollu.archive.tactic.TacticSamples
+import mollu.archive.tactic.Visibility
+import mollu.archive.tactic.document.Step
+import mollu.archive.tactic.document.TacticDocument
+import mollu.archive.tactic.document.TacticJson
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.http.MediaType
+import org.springframework.mock.web.MockMultipartFile
+import org.springframework.test.web.servlet.delete
+import org.springframework.test.web.servlet.get
+import org.springframework.test.web.servlet.multipart
+import org.springframework.test.web.servlet.post
+import org.springframework.test.web.servlet.put
+import tools.jackson.databind.JsonNode
+import java.awt.Color
+import java.time.Duration
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/**
+ * Card pictures in tactic documents (Step 14b, card pictures plan 3.1, 3.4, 7, 9 and 10; spec 6.3,
+ * 6.5, 6.6, 8): the document field, the save checks, the side maps of the read and edit answers,
+ * the removals of a save, a tactic delete and a withdrawal, the quotas and the copies of a fork.
+ */
+class CardPictureTacticApiTest : CardPictureDbTest() {
+    @Autowired
+    lateinit var accounts: AccountSettings
+
+    private var author = 0L
+    private var other = 0L
+    private lateinit var publicId: String
+    private var tacticId = 0L
+
+    @BeforeEach
+    fun setUp() {
+        author = insertMember("picture-rows-author")
+        other = insertMember("picture-rows-other")
+        publicId = createTactic(author)
+        tacticId = tacticId(publicId)
+    }
+
+    // ---- the document ----
+
+    @Test
+    fun `a card's picture reads and writes as an object with the ID only`() {
+        val document = withPictures("p_0123456789abcdef")
+        val text = TacticJson.mapper.writeValueAsString(document)
+        assertTrue(""""picture":{"id":"p_0123456789abcdef"}""" in text, text)
+        assertEquals(document, TacticJson.mapper.readValue(text, TacticDocument::class.java))
+        // A card without one writes nothing for it.
+        assertFalse("picture" in TacticJson.mapper.writeValueAsString(withPictures(null)))
+        // The strict mapper: no other member in the object, no ID left out.
+        for (bad in listOf("""{"id":"p_0123456789abcdef","url":"x"}""", "{}")) {
+            assertFailsWith<Exception> {
+                TacticJson.mapper.readValue(
+                    text.replace("""{"id":"p_0123456789abcdef"}""", bad),
+                    TacticDocument::class.java,
+                )
+            }
+        }
+    }
+
+    // ---- the save checks (spec 6.5-14) ----
+
+    @Test
+    fun `a save attaches its pending pictures and the answers carry them in the side map`() {
+        val first = insertPicture(tacticId, author)
+        val second = insertPicture(tacticId, author)
+        save(publicId, withPictures(first, null, second), author).andExpect { status { isOk() } }
+
+        for (id in listOf(first, second)) {
+            val row = row(id)
+            assertEquals("attached", row.state)
+            assertNotNull(row.attachedAt)
+        }
+        val read = read(publicId)
+        assertEquals(setOf(first, second), read["pictures"].propertyNames().toSet())
+        val picture = read["pictures"][first]
+        val row = row(first)
+        assertEquals("/images/${row.storageKey}", picture["url"].asString())
+        assertEquals("/images/${row.thumbKey}", picture["thumbUrl"].asString())
+        assertEquals(40, picture["width"].asInt())
+        assertEquals(30, picture["height"].asInt())
+        assertTrue(picture["stored"].asBoolean())
+        assertEquals(setOf("url", "thumbUrl", "width", "height", "stored"), picture.propertyNames().toSet())
+        assertEquals(read["pictures"], edit(publicId)["pictures"])
+    }
+
+    @Test
+    fun `a picture the worker has not stored yet answers stored false`() {
+        val id = insertPicture(tacticId, author)
+        dsl
+            .update(CARD_PICTURES)
+            .setNull(CARD_PICTURES.STORED_AT)
+            .where(CARD_PICTURES.ID.eq(id))
+            .execute()
+        save(publicId, withPictures(id), author).andExpect { status { isOk() } }
+        assertFalse(read(publicId)["pictures"][id]["stored"].asBoolean())
+    }
+
+    @Test
+    fun `unknown, foreign and malformed IDs and one ID on two cards are refused, naming the card`() {
+        val otherTactic = tacticId(createTactic(other))
+        val foreign = insertPicture(otherTactic, other)
+        val mine = insertPicture(tacticId, author)
+        val errors =
+            refused(withPictures("p_0000000000000000", foreign, "not-an-id", mine, mine))
+        val card = "/tactic/document/parties/0/steps"
+        assertEquals(
+            listOf(
+                "unknownPicture" to "$card/0/picture/id",
+                "unknownPicture" to "$card/1/picture/id",
+                "unknownPicture" to "$card/2/picture/id",
+                "duplicatePicture" to "$card/4/picture/id",
+            ),
+            errors,
+        )
+        // Nothing changed.
+        assertEquals("pending", row(mine).state)
+        assertEquals(0L, revision(publicId))
+    }
+
+    @Test
+    fun `a removed picture is dropped from the stored document and the save passes`() {
+        val removed = insertPicture(tacticId, author, state = "removed", removedReason = "admin")
+        val kept = insertPicture(tacticId, author)
+        save(publicId, withPictures(removed, kept), author).andExpect { status { isOk() } }
+
+        val stored = storedDocument()
+        assertEquals(listOf(null, kept), pictureIds(stored))
+        assertEquals(setOf(kept), read(publicId)["pictures"].propertyNames().toSet())
+        assertEquals("removed", row(removed).state)
+    }
+
+    @Test
+    fun `the read answers a picture removed after the save as no picture`() {
+        val id = insertPicture(tacticId, author)
+        save(publicId, withPictures(id), author).andExpect { status { isOk() } }
+        dsl
+            .update(CARD_PICTURES)
+            .set(CARD_PICTURES.STATE, "removed")
+            .set(CARD_PICTURES.REMOVED_REASON, "admin")
+            .set(CARD_PICTURES.REMOVED_AT, CARD_PICTURES.CREATED_AT)
+            .where(CARD_PICTURES.ID.eq(id))
+            .execute()
+        assertEquals(0, read(publicId)["pictures"].size())
+        assertEquals(0, edit(publicId)["pictures"].size())
+        // The document still names it: the editor drops it on load.
+        assertEquals(listOf(id), pictureIds(storedDocument()))
+    }
+
+    @Test
+    fun `a draft is not checked, and the edit answer carries the pictures its cards name`() {
+        val pending = insertPicture(tacticId, author)
+        val draft =
+            """{"tactic":{"document":""" +
+                TacticJson.mapper.writeValueAsString(
+                    withPictures("p_0000000000000000", pending, pending, "x"),
+                ) + "}}"
+        mockMvc
+            .put("/api/v1/tactics/$publicId/draft") {
+                with(member(author))
+                with(mockMvc.withCsrf())
+                contentType = MediaType.APPLICATION_JSON
+                content = """{"revision":0,"draft":$draft}"""
+            }.andExpect { status { isOk() } }
+        assertEquals(setOf(pending), edit(publicId)["pictures"].propertyNames().toSet())
+        assertEquals("pending", row(pending).state)
+    }
+
+    // ---- removal (plan 3.4) ----
+
+    @Test
+    fun `a save removes attached pictures it no longer names and hands their deletes over`() {
+        val dropped = insertPicture(tacticId, author)
+        val kept = insertPicture(tacticId, author)
+        val waiting = insertPicture(tacticId, author)
+        save(publicId, withPictures(dropped, kept), author).andExpect { status { isOk() } }
+        assertEquals(emptySet(), jobs())
+
+        save(publicId, withPictures(null, kept), author).andExpect { status { isOk() } }
+        val row = row(dropped)
+        assertEquals("removed", row.state)
+        assertEquals("deleted", row.removedReason)
+        assertNotNull(row.removedAt)
+        assertEquals(tacticId, row.tacticId)
+        assertEquals("attached", row(kept).state)
+        // A pending upload the document never named waits for the cleanup.
+        assertEquals("pending", row(waiting).state)
+        assertEquals(setOf("$dropped.delete.job"), jobs())
+        // The local store deletes at once.
+        assertFalse(stored(row.storageKey!!))
+        assertFalse(stored(row.thumbKey!!))
+        assertTrue(stored(row(kept).storageKey!!))
+    }
+
+    @Test
+    fun `a refused save removes nothing`() {
+        val attached = insertPicture(tacticId, author)
+        save(publicId, withPictures(attached), author).andExpect { status { isOk() } }
+        refused(withPictures(null, "p_0000000000000000"))
+        assertEquals("attached", row(attached).state)
+        assertEquals(emptySet(), jobs())
+    }
+
+    @Test
+    fun `a tactic delete removes its pictures and empties their link`() {
+        val attached = insertPicture(tacticId, author)
+        save(publicId, withPictures(attached), author).andExpect { status { isOk() } }
+        val pending = insertPicture(tacticId, author)
+        val alreadyRemoved = insertPicture(tacticId, author, state = "removed")
+
+        mockMvc
+            .delete("/api/v1/tactics/$publicId") {
+                with(member(author))
+                with(mockMvc.withCsrf())
+            }.andExpect { status { isNoContent() } }
+
+        for (id in listOf(attached, pending)) {
+            val row = row(id)
+            assertEquals("removed", row.state, id)
+            assertEquals("deleted", row.removedReason, id)
+            assertNull(row.tacticId, id)
+            assertEquals(author, row.ownerId, id)
+            assertFalse(stored(row.storageKey!!), id)
+        }
+        assertEquals("orphan", row(alreadyRemoved).removedReason)
+        assertEquals(setOf("$attached.delete.job", "$pending.delete.job"), jobs())
+    }
+
+    @Test
+    fun `a withdrawal removes every picture the member owns`() {
+        val attached = insertPicture(tacticId, author)
+        save(publicId, withPictures(attached), author).andExpect { status { isOk() } }
+        val pending = insertPicture(tacticId, author)
+        val othersTactic = tacticId(createTactic(other))
+        val othersPicture = insertPicture(othersTactic, other)
+
+        accounts.withdraw(author)
+
+        for (id in listOf(attached, pending)) {
+            val row = row(id)
+            assertEquals("removed", row.state, id)
+            assertEquals("deleted", row.removedReason, id)
+            assertNull(row.tacticId, id)
+            assertNull(row.ownerId, id)
+        }
+        assertEquals("pending", row(othersPicture).state)
+        assertEquals(setOf("$attached.delete.job", "$pending.delete.job"), jobs())
+    }
+
+    // ---- quotas (spec 6.5 limits) ----
+
+    @Test
+    fun `a save over the tactic's attached quota is refused at the first card over it`() {
+        val ids = (0..TacticLimits.PICTURES_PER_TACTIC).map { insertPicture(tacticId, author) }
+        val errors = refused(withPictures(*ids.toTypedArray()))
+        assertEquals(
+            listOf("pictureQuota" to "/tactic/document/parties/0/steps/${TacticLimits.PICTURES_PER_TACTIC}/picture/id"),
+            errors,
+        )
+        save(publicId, withPictures(*ids.dropLast(1).toTypedArray()), author).andExpect { status { isOk() } }
+    }
+
+    @Test
+    fun `a save over the member's attached count or bytes is refused`() {
+        val elsewhere = tacticId(createTactic(author))
+        insertPicture(elsewhere, author, state = "attached", bytes = TacticLimits.PICTURE_BYTES_PER_MEMBER - 1000)
+        val fits = insertPicture(tacticId, author, bytes = 1000)
+        val over = insertPicture(tacticId, author, bytes = 1)
+        assertEquals(
+            listOf("pictureQuota" to "/tactic/document/parties/0/steps/1/picture/id"),
+            refused(withPictures(fits, over)),
+        )
+        save(publicId, withPictures(fits), author).andExpect { status { isOk() } }
+
+        // The count: removed and pending pictures do not count.
+        dsl.deleteFrom(CARD_PICTURES).execute()
+        repeat(
+            TacticLimits.PICTURES_PER_MEMBER - 1,
+        ) { insertPicture(elsewhere, author, state = "attached", files = false) }
+        insertPicture(elsewhere, author, state = "removed")
+        insertPicture(elsewhere, author)
+        val last = insertPicture(tacticId, author)
+        val oneMore = insertPicture(tacticId, author)
+        assertEquals(
+            listOf("pictureQuota" to "/tactic/document/parties/0/steps/1/picture/id"),
+            refused(withPictures(last, oneMore)),
+        )
+        save(publicId, withPictures(last), author).andExpect { status { isOk() } }
+    }
+
+    @Test
+    fun `an upload over the tactic's pending quota or the hourly limit is 429 and writes nothing`() {
+        repeat(TacticLimits.PENDING_PICTURES_PER_TACTIC) {
+            insertPicture(tacticId, author, createdAgo = Duration.ofHours(2))
+        }
+        upload().andExpect { problem(429, "pictureQuota") }
+        assertEquals(TacticLimits.PENDING_PICTURES_PER_TACTIC, dsl.fetchCount(CARD_PICTURES))
+
+        dsl.deleteFrom(CARD_PICTURES).execute()
+        // Every upload of the last hour counts, whatever became of it; a fork's copies do not.
+        repeat(TacticLimits.PICTURE_UPLOADS_PER_HOUR - 1) {
+            insertPicture(null, author, state = "removed", createdAgo = Duration.ofMinutes(30))
+        }
+        insertPicture(null, author, state = "removed", createdAgo = Duration.ofMinutes(61))
+        insertPicture(tacticId, author, state = "attached", sourceId = "p_0000000000000000")
+        upload().andExpect { status { isCreated() } }
+        upload().andExpect { problem(429, "pictureHourly") }
+        assertEquals(TacticLimits.PICTURE_UPLOADS_PER_HOUR + 2, dsl.fetchCount(CARD_PICTURES))
+    }
+
+    // ---- fork (plan 7) ----
+
+    @Test
+    fun `a fork copies the pictures into new rows of the member, rewrites the IDs and hands the copies over`() {
+        val first = insertPicture(tacticId, author, sha256 = "b".repeat(64))
+        val second = insertPicture(tacticId, author)
+        save(publicId, withPictures(first, null, second), author).andExpect { status { isOk() } }
+        setVisibility(publicId, Visibility.LINK)
+
+        val answer = fork(publicId, other)
+        assertEquals(0, answer["droppedPictures"].asInt())
+        val forkId = tacticId(answer["publicId"].asString())
+        val copies = pictureIds(storedDocument(forkId))
+        assertEquals(3, copies.size)
+        assertNull(copies[1])
+        for ((copy, source) in listOf(copies[0]!! to first, copies[2]!! to second)) {
+            assertNotEquals(source, copy)
+            val row = row(copy)
+            val from = row(source)
+            assertEquals(forkId, row.tacticId)
+            assertEquals(other, row.ownerId)
+            assertEquals("attached", row.state)
+            assertEquals(source, row.sourcePictureId)
+            assertEquals(from.contentSha256, row.contentSha256)
+            assertEquals(from.bytes, row.bytes)
+            assertNotEquals(from.storageKey, row.storageKey)
+            assertNotEquals(from.thumbKey, row.thumbKey)
+            // The local store copies at once.
+            assertTrue(stored(row.storageKey!!))
+            assertTrue(stored(row.thumbKey!!))
+            assertNotNull(row.storedAt)
+        }
+        assertEquals(setOf("${copies[0]}.copy.job", "${copies[2]}.copy.job"), jobs())
+        assertEquals(
+            setOf(copies[0], copies[2]),
+            read(answer["publicId"].asString(), other)["pictures"].propertyNames().toSet(),
+        )
+
+        // A fork of the fork points at the first upload of the family.
+        val third = insertMember("picture-rows-third")
+        setVisibility(answer["publicId"].asString(), Visibility.LINK)
+        val again = fork(answer["publicId"].asString(), third)
+        val againIds = pictureIds(storedDocument(tacticId(again["publicId"].asString())))
+        assertEquals(first, row(againIds[0]!!).sourcePictureId)
+    }
+
+    @Test
+    fun `a fork leaves out removed pictures and those over the member's quota, and counts the latter`() {
+        val kept = insertPicture(tacticId, author)
+        val gone = insertPicture(tacticId, author)
+        save(publicId, withPictures(kept, gone), author).andExpect { status { isOk() } }
+        dsl
+            .update(CARD_PICTURES)
+            .set(CARD_PICTURES.STATE, "removed")
+            .set(CARD_PICTURES.REMOVED_REASON, "admin")
+            .set(CARD_PICTURES.REMOVED_AT, CARD_PICTURES.CREATED_AT)
+            .where(CARD_PICTURES.ID.eq(gone))
+            .execute()
+        setVisibility(publicId, Visibility.PUBLIC)
+
+        val full = tacticId(createTactic(other))
+        insertPicture(full, other, state = "attached", bytes = TacticLimits.PICTURE_BYTES_PER_MEMBER)
+        val answer = fork(publicId, other)
+        assertEquals(1, answer["droppedPictures"].asInt())
+        assertEquals(listOf(null, null), pictureIds(storedDocument(tacticId(answer["publicId"].asString()))))
+        assertEquals(
+            0,
+            dsl.fetchCount(CARD_PICTURES, CARD_PICTURES.OWNER_ID.eq(other).and(CARD_PICTURES.TACTIC_ID.ne(full))),
+        )
+        assertEquals(emptySet(), jobs())
+    }
+
+    // ---- helpers ----
+
+    /** One party whose cards have these pictures (null: a card without one). */
+    private fun withPictures(vararg ids: String?): TacticDocument =
+        TacticSamples.document(
+            listOf(
+                TacticSamples.party(
+                    steps = ids.mapIndexed { index, id -> TacticSamples.card("s$index", picture = id) },
+                ),
+            ),
+        )
+
+    private fun pictureIds(document: TacticDocument): List<String?> =
+        document.parties
+            .single()
+            .steps
+            .map { (it as Step.Card).picture?.id }
+
+    private fun storedDocument(id: Long = tacticId): TacticDocument =
+        TacticJson.mapper.readValue(
+            dsl.fetchValue(TACTICS.DOCUMENT, TACTICS.ID.eq(id))!!.data(),
+            TacticDocument::class.java,
+        )
+
+    private fun refused(document: TacticDocument): List<Pair<String, String>> {
+        val response =
+            save(publicId, document, author)
+                .andExpect { problem(400, "tacticRejected") }
+                .andReturn()
+                .response
+        return body(response)["errors"].values().map { it["reason"].asString() to it["path"].asString() }
+    }
+
+    private fun read(
+        publicId: String,
+        who: Long = author,
+    ): JsonNode =
+        body(
+            mockMvc
+                .get("/api/v1/tactics/$publicId") { with(member(who)) }
+                .andExpect { status { isOk() } }
+                .andReturn()
+                .response,
+        )
+
+    private fun edit(publicId: String): JsonNode =
+        body(
+            mockMvc
+                .get("/api/v1/tactics/$publicId/edit") { with(member(author)) }
+                .andExpect { status { isOk() } }
+                .andReturn()
+                .response,
+        )
+
+    private fun fork(
+        publicId: String,
+        who: Long,
+    ): JsonNode =
+        body(
+            mockMvc
+                .post("/api/v1/tactics/$publicId/fork") {
+                    with(member(who))
+                    with(mockMvc.withCsrf())
+                }.andExpect { status { isCreated() } }
+                .andReturn()
+                .response,
+        )
+
+    private fun upload() =
+        mockMvc.multipart("/api/v1/tactics/$publicId/pictures") {
+            file(
+                MockMultipartFile(
+                    "file",
+                    "a.png",
+                    "image/png",
+                    TestPictures.png(TestPictures.solid(20, 20, Color.GREEN)),
+                ),
+            )
+            with(member(author))
+            with(mockMvc.withCsrf())
+        }
+}

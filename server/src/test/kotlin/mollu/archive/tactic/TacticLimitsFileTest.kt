@@ -53,6 +53,14 @@ class TacticLimitsFileTest {
             "POTENTIAL_MIN" to TacticLimits.POTENTIAL_MIN,
             "POTENTIAL_MAX" to TacticLimits.POTENTIAL_MAX,
             "MAX_COST" to TacticLimits.MAX_COST,
+            // Card pictures (Step 14b, spec 6.5 limits).
+            "PICTURES_PER_TACTIC" to TacticLimits.PICTURES_PER_TACTIC,
+            "PENDING_PICTURES_PER_TACTIC" to TacticLimits.PENDING_PICTURES_PER_TACTIC,
+            "PICTURES_PER_MEMBER" to TacticLimits.PICTURES_PER_MEMBER,
+            "PICTURE_BYTES_PER_MEMBER" to TacticLimits.PICTURE_BYTES_PER_MEMBER,
+            "PICTURE_UPLOADS_PER_HOUR" to TacticLimits.PICTURE_UPLOADS_PER_HOUR,
+            "PICTURE_REQUEST_BYTES" to TacticLimits.PICTURE_REQUEST_BYTES,
+            "PICTURE_PIXELS" to TacticLimits.PICTURE_PIXELS,
         ).mapValues { it.value.toLong() }
 
     @Test

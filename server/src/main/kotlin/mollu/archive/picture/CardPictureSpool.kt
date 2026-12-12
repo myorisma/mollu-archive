@@ -8,7 +8,14 @@ import java.nio.file.StandardCopyOption
 enum class SpoolAction(
     val code: String,
 ) {
+    /** Put the spool's two files under the row's keys. */
     UPLOAD("upload"),
+
+    /** Delete the row's two keys and invalidate their paths (a removed picture). */
+    DELETE("delete"),
+
+    /** Copy the family's stored objects to the row's keys (a fork, card pictures plan 7). */
+    COPY("copy"),
 }
 
 /**
@@ -19,7 +26,7 @@ enum class SpoolAction(
  * ```
  * <folder>/<picture ID>.large        the large picture, as stored
  * <folder>/<picture ID>.thumb        the thumbnail
- * <folder>/<picture ID>.<action>.job {"action":"upload","pictureId":"p_…"}
+ * <folder>/<picture ID>.<action>.job {"action":"upload","pictureId":"p_…"} (upload, delete or copy)
  * <folder>/.tmp/                     files being written, moved into place when complete
  * ```
  *

@@ -63,6 +63,16 @@ data class CreateTacticResponse(
 ) : TacticJsonBody
 
 /**
+ * `POST /tactics/{publicId}/fork`: the copy, as a create answers it, and how many card pictures were
+ * left out because they would pass the member's quota (spec 6.3, 6.5; Step 14b).
+ */
+data class ForkTacticResponse(
+    val publicId: String,
+    val revision: Long,
+    val droppedPictures: Int,
+) : TacticJsonBody
+
+/**
  * The whole content again; a save never reads the stored draft and empties it. An empty or
  * whitespace-only title is stored as "{boss name} 택틱" of the boss in this same body, and a save
  * that changes the boss renames the old boss's temporary name to the new boss's (spec 8). Any
@@ -146,6 +156,11 @@ data class TacticResponse(
      * each once. Students gone from the source are included: an old tactic keeps their names.
      */
     val students: List<TacticStudent>,
+    /**
+     * The card pictures the document names, by ID (spec 6.3 side map). A removed picture is not in it:
+     * the card counts as having none.
+     */
+    val pictures: Map<String, TacticPicture>,
     val createdAt: Instant,
     val updatedAt: Instant,
     /** The first time the tactic was public, or null when it never was. */
@@ -187,10 +202,25 @@ data class TacticEditResponse(
      * palette (`GET /students`) has only the enabled ones. Not those of the draft.
      */
     val exTags: List<StudentExTag>,
+    /**
+     * The card pictures the saved document or the draft names, by ID (spec 6.3 side map), pending
+     * ones included. A removed picture is not in it.
+     */
+    val pictures: Map<String, TacticPicture>,
     /** A JSON object, described as one by JsonObjectOpenApiCustomizer. Null: no draft. */
     val draft: JsonNode?,
     val draftSavedAt: Instant?,
 ) : TacticJsonBody
+
+/** A card picture of the side map `pictures` (spec 6.3, 8), as the upload answers it without the ID. */
+data class TacticPicture(
+    val url: String,
+    val thumbUrl: String,
+    val width: Int,
+    val height: Int,
+    /** False until the worker has put the files in the asset store. */
+    val stored: Boolean,
+)
 
 data class TacticAuthor(
     /** As stored: without the screen's " 선생님". */

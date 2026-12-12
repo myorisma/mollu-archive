@@ -73,7 +73,7 @@ class StoredTacticJsonTest {
         error.prependPath(TacticJson.mapper.createObjectNode(), "otherKey")
         error.prependPath(listOf<Any>(), 3)
         error.prependPath(Step.Card::class.java, "blocks")
-        error.prependPath(Step.Card("s1", Timing.None, emptyList(), null), "memo")
+        error.prependPath(Step.Card("s1", Timing.None, emptyList(), null, null), "memo")
 
         assertEquals("memo.blocks[3].*.*", StoredTacticJson.schemaPath(error))
     }

@@ -705,6 +705,7 @@ class TacticJsonTest {
                                         Block.Basic("b2", 10001, null, null),
                                     ),
                                     null,
+                                    null,
                                 ),
                             ),
                     ),
@@ -737,6 +738,7 @@ class TacticJsonTest {
                 tactic = content(),
                 updatedAt = Instant.parse("2026-11-27T01:00:00Z"),
                 exTags = emptyList(),
+                pictures = emptyMap(),
                 draft = null,
                 draftSavedAt = null,
             )
@@ -792,6 +794,7 @@ class TacticJsonTest {
                             hasUniqueItem = false,
                         ),
                     ),
+                pictures = emptyMap(),
                 createdAt = at,
                 updatedAt = at,
                 publishedAt = at,
