@@ -478,6 +478,8 @@ describe('the type', () => {
       '.read-changed: var(--size-2xs)',
       '@media (width < 40rem) .read-player.is-dock .video-bar: var(--size-2xs)',
       // The rail flyout's group name (direction.md 31.2).
+      // The foot's name from 14 letters (direction.md 31.4).
+      '.frame-account .account-name.is-long: var(--size-2xs)',
       '@media (width >= 64rem) .frame-flyout-title: var(--size-2xs)',
     ]);
     // The shorthand would set a size and a weight past the two checks above; controls only take
@@ -709,6 +711,18 @@ describe('the sidebar "{이름} 선생님" (direction.md 5.1, 5.1a)', () => {
   it('stays Medium: the bold of 내 정보 login names is kept to their label', () => {
     expect(onlyRule('.account-name').get('font-weight')).toBe('500');
     expect(onlyRule('.account-label .account-name').get('font-weight')).toBe('700');
+  });
+
+  it('stays on one line in the foot, with an ellipsis and a 12px step from 14 letters (31.4)', () => {
+    const name = onlyRule('.frame-account .account-name');
+    expect(name.get('white-space')).toBe('nowrap');
+    expect(name.get('overflow-wrap')).toBe('normal');
+    expect(name.get('min-width')).toBe('0');
+    expect(name.get('overflow')).toBe('hidden');
+    expect(name.get('text-overflow')).toBe('ellipsis');
+    expect(onlyRule('.frame-account .account-name.is-long').get('font-size')).toBe(
+      'var(--size-2xs)',
+    );
   });
 });
 

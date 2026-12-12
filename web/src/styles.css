@@ -3168,8 +3168,7 @@ input {
 }
 
 /* "{name} 선생님" is text, not an item: the items' size, set apart by its Medium weight
-   (direction.md 5.1, 5.1a). It may wrap, so it keeps the xs line height of running text.
-   (.account-name also breaks a long name anywhere.) */
+   (direction.md 5.1, 5.1a). In the foot it stays on one line, cut with an ellipsis (31.4). */
 .account-name {
   font-size: var(--size-xs);
   font-weight: 500;
@@ -12150,6 +12149,19 @@ li[data-dnd-dragging] > .drag-handle {
   padding-block: var(--space-2) var(--space-3);
 }
 
+/* One line, never wrapped: an ellipsis cuts it, and from 14 letters it takes the 12px step (31.4). */
+.frame-account .account-name {
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: normal;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.frame-account .account-name.is-long {
+  font-size: var(--size-2xs);
+}
+
 /* The member's name and 로그아웃 on a white plate with a 1px drop (31.4 "Foot"). */
 .frame-account {
   display: flex;
@@ -12211,6 +12223,27 @@ li[data-dnd-dragging] > .drag-handle {
 .frame-foot .theme-toggle {
   justify-content: flex-start;
   color: var(--ink);
+}
+
+/* The open sidebar's foot (31.1): every item a full row, but the mode button and the collapse
+   button share the last one, the mode button taking the rest. */
+@media (width >= 64rem) {
+  .frame-side:not([data-collapsed]) .frame-foot {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .frame-side:not([data-collapsed]) .frame-foot > * {
+    grid-column: 1 / -1;
+  }
+
+  .frame-side:not([data-collapsed]) .frame-foot > .theme-toggle {
+    grid-column: 1;
+  }
+
+  .frame-side:not([data-collapsed]) .frame-foot > .frame-collapse {
+    grid-column: 2;
+  }
 }
 
 /*
@@ -12298,6 +12331,11 @@ li[data-dnd-dragging] > .drag-handle {
   box-sizing: border-box;
   height: 3.5rem;
   margin-block-end: var(--space-2);
+}
+
+/* The logo centred in the room left of × (31.3). */
+.frame-drawer-head .frame-bar-logo {
+  margin-inline: auto;
 }
 
 .frame-drawer-close {
@@ -12395,8 +12433,10 @@ li[data-dnd-dragging] > .drag-handle {
     background: var(--band);
   }
 
+  /* The logo alone, centred over the tiles (31.1 "Logo row"). */
   .frame-side .frame-logo {
     align-self: flex-start;
+    margin-inline: auto;
     margin-block-end: var(--space-3);
   }
 
@@ -12469,15 +12509,13 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 /*
- * The logo row (31.1): the logo, then the collapse button at the row's end. The favicon mark is
- * the rail's home link (31.2) and shows there only. The button's name is hidden text; in the rail
- * it shows as the name label on hover and focus, as every rail icon's does.
+ * The logo row (31.1): the logo alone. The favicon mark is the rail's home link (31.2) and shows
+ * there only. The collapse button ends the foot; its name is hidden text, and in the rail it shows
+ * as the name label on hover and focus, as every rail icon's does.
  */
 .frame-logo-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-1);
 }
 
 /* Below 64rem the sidebar is the drawer, which has no rail. */
@@ -12544,10 +12582,10 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 /*
- * The rail (31.2), from 64rem while collapsed: 72px, from the top the favicon mark over the expand
- * button, the top items as 44px icons (leaned white tiles in look C, a leaned plate on hover and
- * for the current page in look A), one icon per named group (the current one on a leaned sky
- * plate), and at the foot the account's icon and the mode button's.
+ * The rail (31.2), from 64rem while collapsed: 72px, from the top the favicon mark alone, the top
+ * items as 44px icons (leaned white tiles in look C, a leaned plate on hover and for the current
+ * page in look A), one icon per named group (the current one on a leaned sky plate), and at the foot
+ * the account's icon, the mode button's and the expand button.
  * No scroll box here, which would cut the flyouts off; above the page's docked player.
  */
 @media (width >= 64rem) {
@@ -12563,7 +12601,6 @@ li[data-dnd-dragging] > .drag-handle {
 
   .frame-side[data-collapsed] .frame-logo-row {
     flex-direction: column;
-    gap: 6px;
     margin-block-end: var(--space-3);
   }
 
@@ -12653,7 +12690,7 @@ li[data-dnd-dragging] > .drag-handle {
     inset-block-start: 50%;
     inset-inline-start: calc(100% + 10px);
     z-index: 2;
-    width: auto;
+    width: max-content;
     height: auto;
     overflow: visible;
     padding: 4px 8px;

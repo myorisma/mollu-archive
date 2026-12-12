@@ -32,6 +32,20 @@ test.afterAll(async () => {
 const sideOf = (page: Page) => page.locator('.frame-side');
 const footOf = (page: Page) => sideOf(page).locator('.frame-foot');
 
+/** The centre of [locator]'s box. */
+async function centreOf(locator: Locator) {
+  const box = await locator.evaluate((element) => element.getBoundingClientRect().toJSON());
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+/** The names of the sidebar's visible focusable controls, in DOM (Tab) order. */
+const stopsOf = (page: Page) =>
+  sideOf(page).evaluate((side) =>
+    [...side.querySelectorAll<HTMLElement>('a[href], button')]
+      .filter((control) => control.checkVisibility())
+      .map((control) => control.getAttribute('aria-label') ?? control.textContent?.trim()),
+  );
+
 async function boxOf(page: Page, selector: string) {
   return page
     .locator(selector)
@@ -162,8 +176,20 @@ test('the sidebar is a landmark, so nothing of it is outside one', async ({ page
       path,
     ).toEqual([]);
   }
+  // Sidebar B (31.1): the logo alone, centred over the tiles; the collapse button at the end of
+  // the foot's mode row, the sidebar's last stop.
+  const logo = await centreOf(sideOf(page).locator('.frame-logo'));
+  const tiles = await centreOf(sideOf(page).locator('[data-group="top"] ul'));
+  expect(Math.abs(logo.x - tiles.x)).toBeLessThanOrEqual(1);
+  await expect(sideOf(page).locator('.frame-logo-row button')).toHaveCount(0);
+  const collapse = footOf(page).getByRole('button', { name: '사이드 메뉴 접기' });
+  const mode = await centreOf(footOf(page).getByRole('button', { name: '다크 모드' }));
+  const end = await centreOf(collapse);
+  expect(Math.abs(end.y - mode.y)).toBeLessThanOrEqual(1);
+  expect(end.x).toBeGreaterThan(mode.x);
+  expect((await stopsOf(page)).at(-1)).toBe('사이드 메뉴 접기');
   // The rail is the same landmark.
-  await sideOf(page).getByRole('button', { name: '사이드 메뉴 접기' }).click();
+  await collapse.click();
   await expect(sideOf(page)).toHaveAttribute('data-collapsed');
   await expect(page.getByRole('complementary', { name: '사이드 메뉴' })).toBeVisible();
   const rail = await new AxeBuilder({ page }).withRules(['region']).analyze();
@@ -181,6 +207,12 @@ test('the skip link is the first tab stop, before the sidebar', async ({ page, b
   await expect(page.getByRole('link', { name: '본문으로 건너뛰기' })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(sideOf(page).getByRole('link', { name: '몰루 아카이브' })).toBeFocused();
+  // The collapse button is the sidebar's last stop, after the mode button (31.1 "Focus order").
+  await footOf(page).getByRole('button', { name: '다크 모드' }).focus();
+  await page.keyboard.press('Tab');
+  await expect(footOf(page).getByRole('button', { name: '사이드 메뉴 접기' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  expect(await sideOf(page).evaluate((side) => side.contains(document.activeElement))).toBe(false);
 });
 
 // Below 64rem (direction.md 31.3): the 56px top bar and the drawer.
@@ -228,6 +260,11 @@ test('the drawer opens over the page with the menu and the foot, and holds the f
   );
   const box = await boxOf(page, '.frame-drawer-dialog');
   expect(box).toEqual({ x: 0, y: 0, width: 360, height: 800 });
+  // The head: × at the right end, the logo centred in the room left of it (31.3).
+  const drawerHead = await boxOf(page, '.frame-drawer-head');
+  const close = await boxOf(page, '.frame-drawer-close');
+  const logo = await centreOf(drawer.locator('.frame-bar-logo'));
+  expect(Math.abs(logo.x - (drawerHead.x + close.x) / 2)).toBeLessThanOrEqual(1);
 
   // C: the four tiles in one row, then the groups and the foot with 로그인 and the mode button.
   const tiles = await drawer
@@ -493,10 +530,17 @@ test('the collapse button turns the sidebar into the 72px rail, and the device k
   expect((await boxOf(page, '.frame-side')).width).toBe(72);
   expect((await boxOf(page, 'main')).x).toBe(72);
 
-  // The mark logo and the expand button at the top; the wide logo is gone.
+  // The mark logo alone at the top; the wide logo is gone. The foot: person (here the guest's
+  // door), mode, then the expand button, the last stop (31.2).
   await expect(side.locator('.frame-logo')).toBeHidden();
   await expect(side.locator('.frame-mark')).toBeVisible();
-  await expect(side.getByRole('button', { name: '사이드 메뉴 펼치기' })).toBeVisible();
+  await expect(side.locator('.frame-logo-row button')).toHaveCount(0);
+  await expect(side.locator('.frame-foot button')).toHaveText([
+    '로그인',
+    '다크 모드',
+    '사이드 메뉴 펼치기',
+  ]);
+  expect((await stopsOf(page)).at(-1)).toBe('사이드 메뉴 펼치기');
 
   // Every icon is 44px and named; the name shows beside it on hover.
   const icons = side.locator(
@@ -516,6 +560,16 @@ test('the collapse button turns the sidebar into the 72px rail, and the device k
   await expect(side.getByRole('button', { name: '로그인' })).toBeVisible();
   await expect(side.getByRole('button', { name: '다크 모드' })).toBeVisible();
   await expectFits(page, WIDTH, 'rail');
+
+  // One button for both: the focus stays on it as the sidebar opens and folds again.
+  const toggle = side.locator('.frame-collapse');
+  await toggle.focus();
+  await page.keyboard.press('Enter');
+  await expect(side).not.toHaveAttribute('data-collapsed');
+  await expect(side.getByRole('button', { name: '사이드 메뉴 접기' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(side).toHaveAttribute('data-collapsed');
+  await expect(side.getByRole('button', { name: '사이드 메뉴 펼치기' })).toBeFocused();
 
   // Another page and a reload keep it.
   await page.goto('/raids');
