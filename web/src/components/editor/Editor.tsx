@@ -798,7 +798,8 @@ export function Editor({
     setNotes(lost.size > 0 ? lost : NO_NOTES);
     latestEdited.current = content;
     setEdited(content);
-    const keys = keysOfContent.get(content);
+    // By the entry's own content: dropGonePictures may hand back a new object the map never saw.
+    const keys = keysOfContent.get(way === 'undo' ? entry.before : entry.after);
     if (keys) setPartyKeys(keys);
     setResult((now) =>
       now?.kind === 'saved' || now?.kind === 'discarded' || now?.kind === 'reread' ? null : now,

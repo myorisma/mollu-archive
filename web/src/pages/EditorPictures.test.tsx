@@ -725,7 +725,7 @@ describe('a party brought back by an undo that drops a gone picture', () => {
     two.tactic.document.parties = ['가', '나'].map((name, at) => ({
       ...structuredClone(first),
       name,
-      steps: at === 0 ? first.steps : first.steps.map(({ picture: _gone, ...rest }) => rest),
+      steps: at === 0 ? first.steps : first.steps.map((step) => ({ ...step, picture: undefined })),
     })) as typeof two.tactic.document.parties;
     editServer({ [PUT]: () => answerSaved(['p_live']) }, two);
     await openEditor();
