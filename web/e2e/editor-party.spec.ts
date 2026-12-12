@@ -535,6 +535,94 @@ const FULL = {
   ],
 };
 
+// direction.md 47: the form plate is 24px high, about 45.6px wide with "1번" and 26px with the
+// icon alone; the editor's button presses at least 44 x 44; and the real names with a form
+// (호시노(무장), 슈에링(수영복)) stay on one line beside the plate, without "…", at 768 and 1280.
+// Measured on the read screen's form mark, the same plate (5.8): the run's students have no linked
+// form, so the editor draws no form button; one is put beside the mark to measure its press area.
+test('the form plate is larger, presses at 44 x 44, and leaves the name one line', async ({
+  page,
+}) => {
+  await page.goto(readPath(READ_EDITOR_BASICS_ID));
+  const mark = page
+    .locator('.party-panel:not([hidden])')
+    .getByRole('list', { name: '스트라이커' })
+    .locator('.form-mark')
+    .first();
+  await expect(mark).toBeVisible();
+  for (const width of [1280, 768]) {
+    await page.setViewportSize({ width, height: 900 });
+    const plate = await mark.evaluate((element) => {
+      const drawn = element.querySelector<HTMLElement>('.form-plate');
+      if (!drawn) throw new Error('no plate');
+      return { width: drawn.offsetWidth, height: drawn.offsetHeight, text: drawn.textContent };
+    });
+    expect(plate.text, `${width}px`).toBe('1번');
+    expect(plate.height, `${width}px: plate height`).toBeCloseTo(24, 1);
+    expect(plate.width, `${width}px: plate width`).toBeGreaterThanOrEqual(45);
+    expect(plate.width, `${width}px: plate width`).toBeLessThanOrEqual(47);
+
+    // The real names with a form, put in the card's label in place of the test name.
+    for (const [base, variant] of [
+      ['호시노', '무장'],
+      ['슈에링', '수영복'],
+    ]) {
+      const fit = await mark.evaluate(
+        (element, [name, kind]) => {
+          const card = element.closest('.fcard');
+          const label = card?.querySelector<HTMLElement>('.fcard-base');
+          const under = card?.querySelector<HTMLElement>('.fcard-variant');
+          const box = card?.querySelector('.fcard-card')?.getBoundingClientRect();
+          if (!card || !label || !box) throw new Error('no card');
+          label.textContent = name;
+          if (under) under.textContent = kind;
+          const drawn = label.getBoundingClientRect();
+          const size = Number.parseFloat(getComputedStyle(label).fontSize);
+          return {
+            oneLine: drawn.height < size * 2,
+            clipped: label.scrollWidth > label.clientWidth,
+            left: box.left - drawn.left,
+            right: drawn.right - box.right,
+          };
+        },
+        [base, variant],
+      );
+      const what = `${width}px, ${base}(${variant})`;
+      expect.soft(fit.oneLine, `${what}: one line`).toBe(true);
+      expect.soft(fit.clipped, `${what}: no "…"`).toBe(false);
+      expect.soft(fit.left, `${what}: past the card's left`).toBeLessThanOrEqual(0.5);
+      expect.soft(fit.right, `${what}: past the card's right`).toBeLessThanOrEqual(0.5);
+    }
+  }
+
+  // The editor's button with the icon alone (no form number in the data), as PartySetup and
+  // FormPlate draw it.
+  const alone = await mark.evaluate((element) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'form-switch';
+    button.innerHTML =
+      '<span class="form-plate is-icon" aria-hidden="true"><span class="form-icon"></span></span>';
+    element.after(button);
+    const drawn = button.querySelector<HTMLElement>('.form-plate');
+    if (!drawn) throw new Error('no plate');
+    const area = getComputedStyle(button, '::after');
+    const box = button.getBoundingClientRect();
+    const result = {
+      width: drawn.offsetWidth,
+      height: drawn.offsetHeight,
+      pressWidth: box.width - Number.parseFloat(area.left) - Number.parseFloat(area.right),
+      pressHeight: box.height - Number.parseFloat(area.top) - Number.parseFloat(area.bottom),
+    };
+    button.remove();
+    return result;
+  });
+  expect(alone.height).toBeCloseTo(24, 1);
+  expect(alone.width).toBeCloseTo(26, 0);
+  expect(alone.pressWidth).toBeGreaterThanOrEqual(44);
+  expect(alone.pressHeight).toBeGreaterThanOrEqual(44);
+});
+
 // direction.md 27: the card at 80%, the assist badge hung over its top, and the 학생 편성 panel
 // that closes by itself when "되돌리기" fills the last slot.
 test('the cards are at 80%, the assist badge hangs, and a full party closes the panel', async ({
