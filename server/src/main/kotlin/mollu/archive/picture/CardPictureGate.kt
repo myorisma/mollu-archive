@@ -20,8 +20,8 @@ class PictureBusyException : RuntimeException("pictureBusy")
  * the work runs on a thread of its own that holds the permit until the work ends, whatever the
  * request does. The request waits at most [wait] in all (for the permit, then for the work) and
  * then gets [PictureBusyException]; so does a request that finds [maxWaiting] others already
- * waiting for the permit. What bounds the time a permit stays held is the pixel cap and the ignored
- * metadata of [CardPictureCodec].
+ * waiting for the permit. What bounds the time a permit stays held is the pixel cap, the scan cap
+ * and the ignored metadata of [CardPictureCodec].
  */
 class CardPictureGate(
     private val wait: Duration = Duration.ofSeconds(10),
