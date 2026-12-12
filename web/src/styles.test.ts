@@ -224,6 +224,17 @@ const CASES = (['light', 'dark'] as const).flatMap((theme) =>
   ),
 );
 
+describe('the 미래시 kind colour', () => {
+  it('is set by the .k-* class alone: no rule of equal weight sets --kc after it', () => {
+    // A .future-bar or panel card that set --kc itself, after .k-event, would paint every bar grey.
+    const setters = RULES.filter((rule) => rule.declarations.has('--kc')).map(
+      (rule) => rule.selector,
+    );
+    expect(setters).not.toContain('.future-bar');
+    expect(setters).not.toContain('.future-next > li');
+  });
+});
+
 describe('the color tokens', () => {
   it('are the only place that uses light-dark()', () => {
     // The fallback below repeats the tokens of :root only. A light-dark() anywhere else would

@@ -10412,6 +10412,12 @@ li[data-dnd-dragging] > .drag-handle {
   opacity: 0.55;
 }
 
+/* The default colour of the panel cards and the bars, with no weight: a .k-* class has to win
+   over them wherever they sit in the file. */
+:where(.future-next > li, .future-bar) {
+  --kc: var(--ink-muted);
+}
+
 .k-event {
   --kc: var(--sky);
 }
@@ -10685,7 +10691,6 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 .future-next > li {
-  --kc: var(--ink-muted);
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -10754,7 +10759,6 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 .future-bar {
-  --kc: var(--ink-muted);
   position: absolute;
   box-sizing: border-box;
   border-radius: 3px;
