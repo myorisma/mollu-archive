@@ -286,6 +286,8 @@ test('the list filters and sorts by keyboard, the conditions in the address', as
   await grade.getByRole('radio', { name: '3성', exact: true }).click();
   await expect(page).toHaveURL('/tactics?include=20001&sort=likes');
   await expect(detail).toHaveText('상세 조건 · 1개 선택');
+  // The address changes before the answer: axe waits for the list to stop being dimmed.
+  await expect(page.locator('main .list-page')).not.toHaveAttribute('data-pending');
   await expectFits(page, 1280, 'the list with a student picked');
 
   // Its "×" takes it out and gives the focus to the add button.
