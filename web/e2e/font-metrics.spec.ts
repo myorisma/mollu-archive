@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { sampleForecast } from '../src/testing/forecastFixtures';
-import { inkAbove, inkAboveOnWholePixel, inkRows, onWholePixel } from './ink';
+import { inkAbove, inkAboveOnWholePixel, inkRows, onWholePixel, settledBox } from './ink';
 import { READ_EXAMPLE_ID, readPath } from './tactics';
 
 // The places that the font's metric overrides (direction.md 3.5) would move by half a pixel or
@@ -107,6 +107,8 @@ const textHidden = (element: HTMLElement | SVGElement) => {
 async function expectTickAsTallAsText(page: Page, slot: Locator, topHigh = 0.5): Promise<void> {
   await page.addStyleTag({ content: '.ink-no-tick::before { visibility: hidden !important; }' });
   await slot.scrollIntoViewIfNeeded();
+  // A late answer above the list can still push the cards down (306px seen in WebKit).
+  await settledBox(slot);
   const text = await inkRows(page, slot, slot, textHidden);
   const tick = await inkRows(page, slot, slot, (element) => element.classList.add('ink-no-tick'));
   if (!text || !tick) throw new Error('the slot drew nothing');
@@ -195,6 +197,8 @@ test("the empty party box's words sit on its middle", async ({ page }, testInfo)
   // Without the overrides Chromium drew them 0.9 to 1.15px high (2026-12-08).
   const box = cards.first().locator('.party-none');
   await expect(box).toHaveText('파티1에 아직 학생이 없습니다.');
+  // The list's late answers can still move the cards (as in expectTickAsTallAsText).
+  await settledBox(box);
   const rows = await inkRows(page, box, box, textHidden);
   const area = await box.boundingBox();
   if (!rows || !area) throw new Error('the box drew nothing');
@@ -212,6 +216,8 @@ for (const width of [1280, 390]) {
     await page.evaluate(() => document.fonts.ready);
     await expectOverrides(page, testInfo.project.metadata.fontOverride !== 'off');
     await strip.scrollIntoViewIfNeeded();
+    // Late answers can still move the strip between inkRows' two screenshots.
+    await settledBox(strip);
     const box = await strip.boundingBox();
     const rows = await inkRows(page, strip, strip.locator('span'), textHidden);
     if (!box || !rows) throw new Error('the strip drew nothing');

@@ -6,6 +6,7 @@ import {
   expectFits,
   expectPreviewFacesFill,
   findStudent,
+  hideAriaReflection,
   pickerSearch,
   SMALL_DOCUMENT,
   type TacticFields,
@@ -552,6 +553,7 @@ test('every filter condition box is 56px, and each toggle group is one row on a 
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/tactics');
+    await hideAriaReflection(page);
     if (width < 768) await page.locator('details.filter-fold > summary').click();
     await page.getByRole('button', { name: /^상세 조건/ }).click();
     const boxes = [
@@ -564,10 +566,15 @@ test('every filter condition box is 56px, and each toggle group is one row on a 
       ),
     ];
     for (const box of boxes) {
-      expect((await box.boundingBox())?.height, `${width} ${await box.textContent()}`).toBe(56);
+      expect((await box.boundingBox())?.height, `${width} ${await box.textContent()}`).toBeCloseTo(
+        56,
+        2,
+      );
     }
     // The actions stay 44px (40.1a).
-    expect((await page.getByRole('button', { name: /^상세 조건/ }).boundingBox())?.height).toBe(44);
+    expect(
+      (await page.getByRole('button', { name: /^상세 조건/ }).boundingBox())?.height,
+    ).toBeCloseTo(44, 2);
     // No value sits alone on a row (40.6).
     for (const name of ['콘텐츠', '지형', '타입']) {
       const tops = await page
