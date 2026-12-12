@@ -58,6 +58,7 @@ class CardPictureService(
     private val dsl: DSLContext,
     private val assets: AssetsProperties,
     private val clock: AuthClock,
+    private val pictures: CardPictures,
     properties: CardPicturesProperties,
 ) : DisposableBean {
     // Lazy: the encoder loads its native library on the first upload, not when a command starts.
@@ -78,6 +79,8 @@ class CardPictureService(
         bytes: ByteArray,
     ): CardPictureResponse {
         val tacticId = tactics.authorsTacticId(publicId, viewer)
+        // Before the decode: a refused upload costs no permit.
+        pictures.checkUpload(tacticId, viewer.memberId)
         val picture = gate.run { codec.process(bytes) }
         val id = PICTURE_ID_PREFIX + hex(PICTURE_ID_BYTES)
         val name = hex(KEY_BYTES) + "." + picture.format.extension

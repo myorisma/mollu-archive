@@ -78,6 +78,13 @@ class CardPictureController(
         content = [MediaContent(mediaType = PROBLEM_JSON, schema = Schema(implementation = TacticProblem::class))],
     )
     @ApiResponse(
+        responseCode = "429",
+        description =
+            "`code`: `pictureQuota` (the tactic has 20 pending pictures: save or wait for the cleanup) or " +
+                "`pictureHourly` (the member uploaded 30 pictures in the last hour).",
+        content = [MediaContent(mediaType = PROBLEM_JSON, schema = Schema(implementation = TacticProblem::class))],
+    )
+    @ApiResponse(
         responseCode = "503",
         description =
             "`code`: `pictureBusy`. Other pictures are being decoded; try again after `Retry-After` seconds.",

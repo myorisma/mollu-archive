@@ -1,5 +1,6 @@
 package mollu.archive.tactic
 
+import mollu.archive.picture.CardPictureCodec
 import mollu.archive.tactic.document.TacticJson
 import java.math.BigDecimal
 
@@ -132,5 +133,9 @@ object TacticLimits {
     init {
         // What is stored must read back under the parser's limit (plan step 6, section 4).
         check(DOCUMENT_LENGTH < REQUEST_BYTES && DRAFT_LENGTH < REQUEST_BYTES)
+        check(
+            PICTURE_REQUEST_BYTES == CardPictureCodec.MAX_BYTES &&
+                PICTURE_PIXELS.toLong() == CardPictureCodec.MAX_PIXELS,
+        )
     }
 }
