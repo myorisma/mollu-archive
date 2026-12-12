@@ -802,9 +802,12 @@ for (const width of [390, 320, 1024]) {
     if (dock === null) throw new Error('no dock');
     await expect
       .poll(async () => {
-        // The footer's box runs under the dock (its padding is the dock's room); its text does not.
-        const last = await page.getByRole('contentinfo').locator('p').last().boundingBox();
-        return last === null ? Number.POSITIVE_INFINITY : last.y + last.height;
+        // The footer's padding is the dock's room, so its box runs under the dock; its content
+        // box (every line, the wrapped links too) does not.
+        return page.getByRole('contentinfo').evaluate((footer) => {
+          const box = footer.getBoundingClientRect();
+          return box.bottom - Number.parseFloat(getComputedStyle(footer).paddingBottom);
+        });
       })
       .toBeLessThanOrEqual(dock.y);
     for (const name of ['서비스 이용 약관', '개인정보처리방침']) {
