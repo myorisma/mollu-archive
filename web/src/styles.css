@@ -122,6 +122,10 @@
   --type-gray: light-dark(#66707e, #aab5c4);
   --class-striker: light-dark(#c8381e, #ff7a5c);
   --class-special: light-dark(#1f6fc8, #6fb1ff);
+  /* The 미래시 kind strip (direction.md 43.1): Total Assault rose, Grand Assault violet, pickup amber. */
+  --kind-total: light-dark(#d9486f, #ff8fae);
+  --kind-grand: light-dark(#6a4fe0, #b6a4ff);
+  --kind-pickup: light-dark(#e0952b, #f2b14a);
 
   /* A skill piece's kind (direction.md 2.6, 4.2 "Label tabs", 5.8 "Palette rows"): the filled
      tabs and tags, the same in both themes as they sit on the face or their own plate. 7.2:1,
@@ -323,6 +327,9 @@
     --type-gray: #66707e;
     --class-striker: #c8381e;
     --class-special: #1f6fc8;
+    --kind-total: #d9486f;
+    --kind-grand: #6a4fe0;
+    --kind-pickup: #e0952b;
     --slot-empty-edge: transparent;
     --skill-empty-edge: #b6bbc2;
     --skill-empty-ink: #5a6e82;
@@ -10291,9 +10298,6 @@ li[data-dnd-dragging] > .drag-handle {
 /* The kind colours of the strip (43.1): event sky, Total Assault rose, Grand Assault violet,
    pickup amber, the rest --ink-muted. */
 .future {
-  --kind-total: light-dark(#d9486f, #ff8fae);
-  --kind-grand: light-dark(#6a4fe0, #b6a4ff);
-  --kind-pickup: light-dark(#e0952b, #f2b14a);
   max-width: 48rem;
 }
 
