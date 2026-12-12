@@ -155,6 +155,63 @@ for (const theme of THEMES) {
   });
 }
 
+// The timeline bars and the panel cards take their kind colour from the .k-* class: a default that
+// sets --kc after (or heavier than) the class paints them all the --ink-muted grey.
+for (const theme of THEMES) {
+  test(`the panel's bars and cards carry their kind colour, not the grey default, in ${theme}`, async ({
+    page,
+  }) => {
+    if (theme === 'dark') await applyDarkTheme(page);
+    await serveForecast(page);
+    await page.setViewportSize({ width: 1920, height: 900 });
+    await page.goto('/future');
+    await waitForRows(page);
+    await expectWide(page);
+    const found = await page.evaluate(() => {
+      const probe = document.createElement('span');
+      document.body.append(probe);
+      const colour = (css: string) => {
+        probe.style.color = css;
+        return getComputedStyle(probe).color;
+      };
+      const root = getComputedStyle(document.documentElement);
+      const token = (name: string) => colour(root.getPropertyValue(name));
+      const kinds: Record<string, string> = {
+        'k-event': token('--sky'),
+        'k-total': token('--kind-total'),
+        'k-grand': token('--kind-grand'),
+        'k-pickup': token('--kind-pickup'),
+      };
+      const elements = document.querySelectorAll<HTMLElement>(
+        '.future-panel .future-bar, .future-panel .future-next > li',
+      );
+      const out = [...elements].map((element) => {
+        const kind = Object.keys(kinds).find((name) => element.classList.contains(name));
+        return {
+          part: element.matches('.future-bar') ? 'bar' : 'card',
+          kind: kind ?? 'k-other',
+          kc: colour(getComputedStyle(element).getPropertyValue('--kc')),
+          expected: kind ? kinds[kind] : null,
+          muted: token('--ink-muted'),
+        };
+      });
+      probe.remove();
+      return out;
+    });
+    for (const part of ['bar', 'card'])
+      for (const kind of ['k-event', 'k-total', 'k-grand'])
+        expect(
+          found.some((each) => each.part === part && each.kind === kind),
+          `${part} ${kind}`,
+        ).toBe(true);
+    expect(found.some((each) => each.part === 'bar' && each.kind === 'k-pickup')).toBe(true);
+    for (const each of found.filter((one) => one.kind !== 'k-other')) {
+      expect(each.kc, `${each.part} ${each.kind}`).toBe(each.expected);
+      expect(each.kc).not.toBe(each.muted);
+    }
+  });
+}
+
 for (const theme of THEMES) {
   test(`the 미래시 fits and passes axe in ${theme}`, async ({ page }, testInfo) => {
     if (theme === 'dark') await applyDarkTheme(page);
