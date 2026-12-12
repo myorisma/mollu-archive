@@ -11,6 +11,7 @@ import mollu.archive.tactic.Visibility
 import mollu.archive.tactic.document.Step
 import mollu.archive.tactic.document.TacticDocument
 import mollu.archive.tactic.document.TacticJson
+import org.hamcrest.Matchers.contains
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -167,7 +168,7 @@ class CardPictureTacticApiTest : CardPictureDbTest() {
         val kept = insertPicture(tacticId, author)
         save(publicId, withPictures(orphan, kept, admin), author).andExpect {
             status { isOk() }
-            jsonPath("$.droppedPictureIds") { value(listOf(orphan, admin)) }
+            jsonPath("$.droppedPictureIds") { value(contains(orphan, admin)) }
         }
         assertEquals(listOf(null, kept, null), pictureIds(storedDocument()))
         // A normal save answers an empty list.
@@ -187,7 +188,7 @@ class CardPictureTacticApiTest : CardPictureDbTest() {
         // Undo brings the card's picture back into the document the screen sends.
         save(publicId, withPictures(id), author).andExpect {
             status { isOk() }
-            jsonPath("$.droppedPictureIds") { value(listOf(id)) }
+            jsonPath("$.droppedPictureIds") { value(contains(id)) }
         }
         assertEquals(listOf<String?>(null), pictureIds(storedDocument()))
     }
