@@ -1,34 +1,38 @@
-import { useEffect, useRef, useState } from 'react';
-import { type Forecast, type ForecastItem, fetchForecast } from '../api';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router';
+import { type Forecast, type ForecastItem, fetchForecast, fetchPublicTactics } from '../api';
 import { ArmorTypeName, TerrainName } from '../components/GameIcons';
 import { useFace } from '../components/StudentFace';
 import { StudentPortrait, StudentPortraits } from '../components/StudentPortrait';
 import {
   BUNDLE_HINT,
+  byMonth,
   type DatePart,
   dateCell,
   eventName,
-  eventTitle,
+  FALLBACK_NOTE,
   groupForecast,
   INTRO,
   kindOnly,
+  kindTone,
   pickupHeadLine,
   STATE_LABELS,
   seoulYear,
   statusLine,
   studentName,
-  UNDATED_NOTE,
+  tacticQuery,
+  WITH_EVENT,
 } from '../forecast';
 import { DUNGEON_LABELS, KIND_LABELS } from '../labels';
 import { useArrivalFocus } from '../useArrivalFocus';
+import { FutureBand, FuturePanel } from './FutureTimeline';
 
 type Answer = { status: 'loaded'; forecast: Forecast } | { status: 'failed' };
 
 /**
- * `/future`, the 미래시 (spec 7; docs/design/direction.md 5.14, mockup B4 가): what is open in
- * Korea now and what comes next, in three groups the server decides (진행 중, 다가오는 일정, 날짜
- * 예상 전), each in its order. Everyone sees it. It asks once per visit and does not refresh
- * while open.
+ * `/future`, the 미래시 (spec 7; docs/design/direction.md 5.14 and 43): what is open in Korea now
+ * under "진행 중", then what comes next under month heads, in the server's order. Everyone sees
+ * it. It asks once per visit and does not refresh while open.
  */
 export function FuturePage() {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -50,8 +54,8 @@ export function FuturePage() {
     return () => controller.abort();
   }, [reloads]);
 
-  const year = seoulYear(new Date());
-  const status = answer?.status === 'loaded' ? statusLine(answer.forecast, year) : null;
+  const now = new Date();
+  const status = answer?.status === 'loaded' ? statusLine(answer.forecast, seoulYear(now)) : null;
 
   return (
     <div className="future">
@@ -81,74 +85,91 @@ export function FuturePage() {
           </p>
         </div>
       )}
-      {answer?.status === 'loaded' && <ForecastGroupsView forecast={answer.forecast} year={year} />}
+      {answer?.status === 'loaded' && <ForecastGroupsView forecast={answer.forecast} now={now} />}
     </div>
   );
 }
 
-function ForecastGroupsView({ forecast, year }: { forecast: Forecast; year: number }) {
+function ForecastGroupsView({ forecast, now }: { forecast: Forecast; now: Date }) {
   const groups = groupForecast(forecast);
-  const upcomingShown = groups.upcoming.length > 0 || groups.pending.length > 0;
-  if (groups.ongoing.length === 0 && !upcomingShown && groups.undated.length === 0) {
+  const counts = useTacticCounts(forecast.items);
+  if (groups.ongoing.length === 0 && groups.upcoming.length === 0 && groups.pending.length === 0) {
     return (
       <div className="list-empty">
         <p className="list-empty-title">아직 보여 줄 일정이 없습니다.</p>
       </div>
     );
   }
+  const months = byMonth(groups.upcoming);
   return (
-    <>
-      {groups.ongoing.length > 0 && (
-        <section className="future-group" aria-labelledby="future-ongoing">
-          <h2 id="future-ongoing" className="future-group-title">
-            진행 중
-          </h2>
-          <ul className="future-list">
+    <div className="future-body">
+      <FutureBand items={forecast.items} now={now} counts={counts} />
+      <div className="future-rows">
+        {groups.ongoing.length > 0 && (
+          <MonthSection id="future-ongoing" head="진행 중">
             {groups.ongoing.map((item, index) => (
-              <ForecastRow key={rowKey(item, index)} item={item} year={year} />
+              <ForecastRow key={rowKey(item, index)} item={item} now={now} counts={counts} />
             ))}
-          </ul>
-        </section>
-      )}
-      {upcomingShown && (
-        <section className="future-group" aria-labelledby="future-upcoming">
-          <h2 id="future-upcoming" className="future-group-title">
-            다가오는 일정
-          </h2>
-          <ul className="future-list">
-            {groups.upcoming.map((item, index) => (
-              <ForecastRow key={rowKey(item, index)} item={item} year={year} />
+          </MonthSection>
+        )}
+        {months.map((month, index) => (
+          <MonthSection key={month.head} id={`future-month-${index}`} head={month.head}>
+            {month.items.map((item, index) => (
+              <ForecastRow key={rowKey(item, index)} item={item} now={now} counts={counts} />
             ))}
+          </MonthSection>
+        ))}
+        {groups.pending.length > 0 && (
+          <ul className="future-list future-pendings">
             {groups.pending.map((line) => (
-              <li key={line} className="future-item future-pending">
+              <li key={line} className="future-pending">
                 {line}
               </li>
             ))}
           </ul>
-        </section>
-      )}
-      {groups.undated.length > 0 && (
-        // A wide screen scrolls it inside (styles.css), so it takes the focus for the keyboard.
-        // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region must take the focus (axe scrollable-region-focusable)
-        <section className="future-group" aria-labelledby="future-undated" tabIndex={0}>
-          <h2 id="future-undated" className="future-group-title">
-            날짜 미정
-          </h2>
-          <p className="future-note">{UNDATED_NOTE}</p>
-          <ul className="future-list">
-            {groups.undated.map((item, index) => (
-              <ForecastRow key={rowKey(item, index)} item={item} year={year} />
-            ))}
-          </ul>
-        </section>
-      )}
-    </>
+        )}
+      </div>
+      <FuturePanel items={forecast.items} now={now} counts={counts} />
+    </div>
   );
+}
+
+/** A month head (43.1): an sm Bold h2 with a rule to the right end, and its rows. */
+function MonthSection({ id, head, children }: { id: string; head: string; children: ReactNode }) {
+  return (
+    <section className="future-group" aria-labelledby={id}>
+      <h2 id={id} className="future-month">
+        {head}
+      </h2>
+      <ul className="future-list">{children}</ul>
+    </section>
+  );
+}
+
+/**
+ * How many public tactics each boss and content of an assault row has (43.1 "이 보스 택틱 N개"), from the
+ * tactic list's own count, so the number is what the link shows. A boss that fails stays unknown.
+ */
+function useTacticCounts(items: ForecastItem[]): Map<string, number> {
+  const keys = [...new Set(items.flatMap((item) => tacticQuery(item) ?? []))];
+  const joined = keys.join(',');
+  const [counts, setCounts] = useState(new Map<string, number>());
+  // [joined] stands for [keys]: the same bosses ask nothing again.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: see above
+  useEffect(() => {
+    const controller = new AbortController();
+    for (const key of keys)
+      fetchPublicTactics(key, controller.signal)
+        .then((list) => setCounts((before) => new Map(before).set(key, list.totalCount)))
+        .catch(() => {});
+    return () => controller.abort();
+  }, [joined]);
+  return counts;
 }
 
 /** The rows have no id of their own; the order never changes while the screen is open. */
 function rowKey(item: ForecastItem, index: number): string {
-  return `${item.kind}-${item.startsAt ?? item.jpStartsAt ?? ''}-${index}`;
+  return `${item.kind}-${item.startsAt ?? item.startsBy ?? ''}-${index}`;
 }
 
 function DateText({ part }: { part: DatePart }) {
@@ -162,65 +183,106 @@ function DateText({ part }: { part: DatePart }) {
 }
 
 /**
- * One row (direction.md 5.14 "Row", mockup B): the date cell, then the content (an event's
- * pictures, the kind tag, the name line), the state tag, and under them an event's pickups on a
- * rail or a forecast pickup's hint. The DOM keeps the reading order: date, kind, name, state, then
- * the sub-rows.
+ * One row (direction.md 43.1): a card with the kind strip, the date cell, an event's small banner,
+ * then the content: the kind, the 확정 badge (a forecast has none: its dashed border says it, and
+ * hidden text says "예상"), the name line, an assault's tactics link, the notes, and the compact
+ * pickups (at the row end where the list is 48rem, else under the name). The DOM keeps the reading
+ * order: date, kind, state, name, the pickups, then the note.
  */
-function ForecastRow({ item, year }: { item: ForecastItem; year: number }) {
-  const cell = dateCell(item, year);
-  const noDate = cell.main === null && cell.lines.length === 0;
+function ForecastRow({
+  item,
+  now,
+  counts,
+}: {
+  item: ForecastItem;
+  now: Date;
+  counts: Map<string, number>;
+}) {
+  const cell = dateCell(item, now);
   const alone = kindOnly(item);
-  const isEvent = item.kind === 'event' && item.event && !alone;
-  const tail = rowTail(item, year);
+  const forecast = item.state === 'forecast';
+  const students =
+    item.kind === 'event' ? item.pickups.flatMap((pickup) => pickup.students) : item.students;
   return (
-    <li className={`future-item future-row${noDate ? ' no-date' : ''}`}>
+    <li
+      className={`future-row k-${kindTone(item.kind)}${forecast ? ' is-forecast' : ''}${item.startsBy ? ' is-fallback' : ''}`}
+    >
       <div className="future-date">
-        {cell.main && (
-          <b>
-            <DateText part={cell.main} />
-          </b>
-        )}
+        <b>
+          {cell.main.map((part, index) => (
+            <span key={part.text}>
+              {index > 0 && ' ~ '}
+              <DateText part={part} />
+            </span>
+          ))}
+        </b>
         {cell.lines.map((part) => (
-          <small key={`${part.before ?? ''}${part.text}`}>
+          <small
+            key={`${part.before ?? ''}${part.text}`}
+            className={part.now ? 'is-now' : undefined}
+          >
             <DateText part={part} />
           </small>
         ))}
       </div>
-      <div className="future-head">
-        {isEvent && item.event && <EventPictures event={item.event} />}
-        <div className="future-line">
-          <span className="tag">{KIND_LABELS[item.kind]}</span>
-          {!alone && <NameLine item={item} />}
-        </div>
+      {item.kind === 'event' && item.event?.bannerUrl && !alone && (
+        <Banner src={item.event.bannerUrl} />
+      )}
+      <div className="future-main">
+        <p className="future-kind">
+          <span className="future-k">{KIND_LABELS[item.kind]}</span>
+          {forecast ? (
+            <span className="visually-hidden">{STATE_LABELS.forecast}</span>
+          ) : (
+            <span className="future-confirmed">{STATE_LABELS.confirmed}</span>
+          )}
+        </p>
+        {!alone && item.kind !== 'pickup' && <NameLine item={item} />}
+        {item.assault && <TacticsLink query={tacticQuery(item)} counts={counts} />}
+        {item.kind === 'event' &&
+          item.pickups.map((pickup) => {
+            const head = pickupHeadLine(item, pickup, seoulYear(now));
+            return head === WITH_EVENT ? null : (
+              <p className="future-hint" key={`${pickup.startsAt}-${pickup.students[0]?.id ?? ''}`}>
+                픽업 {head}
+              </p>
+            );
+          })}
+        {students.length > 0 && <CompactPortraits students={students} />}
+        {rowNote(item) && <p className="future-hint">{rowNote(item)}</p>}
       </div>
-      <span className={`future-state${item.state === 'forecast' ? ' is-forecast' : ''}`}>
-        {STATE_LABELS[item.state]}
-      </span>
-      {tail && <div className="future-tail">{tail}</div>}
     </li>
   );
 }
 
-/** What goes under the head: an event's pickup sub-rows, or a forecast pickup row's hint. */
-function rowTail(item: ForecastItem, year: number) {
-  if (item.kind === 'event' && item.pickups.length > 0)
-    return item.pickups.map((pickup) => (
-      <div className="future-sub" key={`${pickup.startsAt}-${pickup.students[0]?.id ?? ''}`}>
-        <p className="future-sub-head">
-          <span className="tag">픽업</span>
-          <span className="future-with">{pickupHeadLine(item, pickup, year)}</span>
-        </p>
-        <Portraits students={pickup.students} />
-        {pickup.state === 'forecast' && <p className="future-hint">{BUNDLE_HINT}</p>}
-      </div>
-    ));
-  if (item.kind === 'pickup' && item.group !== 'undated' && item.state === 'forecast')
-    return <p className="future-hint">{BUNDLE_HINT}</p>;
-  return null;
+/** The note under the content: a fallback line's, or a forecast pickup's bundle hint. */
+function rowNote(item: ForecastItem): string | null {
+  if (item.startsBy) return FALLBACK_NOTE;
+  const forecastPickup =
+    (item.kind === 'pickup' && item.state === 'forecast') ||
+    item.pickups.some((pickup) => pickup.state === 'forecast');
+  return forecastPickup ? BUNDLE_HINT : null;
 }
 
-function Portraits({ students }: { students: ForecastItem['students'] }) {
+/** "이 보스 택틱 N개 ›", or with none "아직 택틱 없음 · 첫 택틱 쓰기 ›" (43.1); nothing until known. */
+function TacticsLink({ query, counts }: { query: string | null; counts: Map<string, number> }) {
+  const count = query === null ? undefined : counts.get(query);
+  if (query === null || count === undefined) return null;
+  if (count === 0)
+    return (
+      <Link className="future-link" to="/tactics/new">
+        아직 택틱 없음 · 첫 택틱 쓰기
+      </Link>
+    );
+  return (
+    <Link className="future-link" to={`/tactics?${query}`}>
+      이 보스 택틱 {count}개
+    </Link>
+  );
+}
+
+/** The compact pickups (43.1): 40px portraits in fixed 4.5rem cells on one line. */
+function CompactPortraits({ students }: { students: ForecastItem['students'] }) {
   return (
     <StudentPortraits>
       {students.map((student) => (
@@ -230,10 +292,19 @@ function Portraits({ students }: { students: ForecastItem['students'] }) {
           collectionUrl={student.collectionUrl}
           imageUrl={student.imageUrl}
           rerun={student.runType === 'rerun'}
-          size="list"
+          size="compact"
         />
       ))}
     </StudentPortraits>
+  );
+}
+
+/** An event's banner, small and cropped to the middle (43.1); gone when it fails. alt="". */
+function Banner({ src }: { src: string }) {
+  const banner = useFace(src);
+  if (banner.src === null) return null;
+  return (
+    <img className="future-banner" src={banner.src} alt="" loading="lazy" onError={banner.fail} />
   );
 }
 
@@ -259,6 +330,13 @@ function NameLine({ item }: { item: ForecastItem }) {
       );
     }
     case 'time_attack': {
+      // A fallback line names its drills on one line (43.4).
+      if (item.startsBy)
+        return (
+          <span className="future-name">
+            {item.timeAttacks.map((each) => DUNGEON_LABELS[each.dungeonType]).join(' · ')}
+          </span>
+        );
       const drill = item.timeAttack;
       if (!drill) return null;
       return (
@@ -293,54 +371,8 @@ function NameLine({ item }: { item: ForecastItem }) {
         <span className="future-name">{`Vol.${item.mainStory.volume} ${item.mainStory.chapter}장`}</span>
       ) : null;
     case 'pickup':
-      return <Portraits students={item.students} />;
+      return null;
     case 'other':
       return <span className="future-name">{item.label}</span>;
   }
-}
-
-/**
- * An event row's pictures (direction.md 5.14 "Pictures", spec 11.1). With a banner, the in-game
- * banner alone, whole in a box of its ratio; the round picture is not drawn over it. With no banner
- * (missing or failed), a sky-to-fog card with the event's name in the banner's place, with the round
- * picture inside it on its left when there is one; with neither picture, the card alone. The
- * pictures are alt=""; the name under them says what they show.
- */
-function EventPictures({ event }: { event: NonNullable<ForecastItem['event']> }) {
-  const banner = useFace(event.bannerUrl);
-  const round = useFace(banner.src === null ? event.enterUrl : null);
-  if (banner.src !== null) {
-    return (
-      <div className="future-art">
-        <img
-          className="future-banner"
-          src={banner.src}
-          alt=""
-          loading="lazy"
-          onError={banner.fail}
-        />
-      </div>
-    );
-  }
-  return (
-    <div className="future-art">
-      <span
-        className={
-          round.src !== null ? 'future-banner-fallback has-round' : 'future-banner-fallback'
-        }
-        aria-hidden="true"
-      >
-        {round.src !== null ? (
-          <img
-            className="future-round"
-            src={round.src}
-            alt=""
-            loading="lazy"
-            onError={round.fail}
-          />
-        ) : null}
-        <span>{eventTitle(event)}</span>
-      </span>
-    </div>
-  );
 }

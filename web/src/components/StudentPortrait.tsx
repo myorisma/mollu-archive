@@ -4,9 +4,9 @@ import { useFace } from './StudentFace';
 
 /**
  * The card's width (direction.md 5.15 "Sizes"): large 7rem, normal 6rem, small 5rem, or `list`,
- * the 미래시's 4.25rem (68px) at every width.
+ * 4.25rem (68px) at every width, or `compact`, the 미래시's 40px picture in a 4.5rem cell (43.1).
  */
-export type PortraitSize = 'large' | 'normal' | 'small' | 'list';
+export type PortraitSize = 'large' | 'normal' | 'small' | 'list' | 'compact';
 
 /** Which picture the card shows, in the fallback order of 5.15. */
 export type PortraitPicture = 'collection' | 'face' | 'shape';

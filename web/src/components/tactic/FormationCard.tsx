@@ -87,7 +87,9 @@ function CardFace({
           aria-hidden="true"
         >
           {face.src === null ? (
-            <span className="fcard-noface">{splitStudentName(student.name)[0]}</span>
+            <span className="fcard-noface">
+              <span>{splitStudentName(student.name)[0]}</span>
+            </span>
           ) : (
             <img className="fcard-face" src={face.src} alt="" loading="lazy" onError={face.fail} />
           )}
@@ -269,7 +271,9 @@ export function FormationCard({
         {face}
       </div>
       <p className="fcard-label">
-        <span className="fcard-base">{base}</span>
+        <span className={baseClass(base, form !== undefined)} title={base}>
+          {base}
+        </span>
         {variant !== undefined && <span className="fcard-variant">{variant.slice(1, -1)}</span>}
         {form && <span className="fcard-form">{form}</span>}
         {info && (
@@ -280,6 +284,18 @@ export function FormationCard({
       </p>
     </div>
   );
+}
+
+// A name of seven characters or more is a size smaller; beside a form plate (from 48rem) the name
+// has less room, so four do (direction.md 44.2). The CSS picks which of the two applies.
+function baseClass(base: string, hasForm: boolean): string {
+  return [
+    'fcard-base',
+    base.length >= 7 ? 'is-long' : '',
+    hasForm && base.length >= 4 ? 'is-long-form' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
 
 /**

@@ -72,7 +72,15 @@ class ForecastApiTest {
 
         assertEquals(kst("2027-01-10T06:10"), response.lastImportAt)
         assertEquals(emptyList(), response.hiddenKinds)
-        val rerun = response.items[0]
+        // The Japan-only student no record names: the pickup fallback line, its bound the first day of
+        // the record (10-01) + 101 days = 01-10 00:00, passed, so late and first.
+        val line = response.items[0]
+        assertEquals(ForecastGroup.UPCOMING, line.group)
+        assertEquals(kst("2027-01-10T00:00"), line.startsBy)
+        assertEquals(true, line.late)
+        assertNull(line.startsAt)
+        assertEquals(listOf(10003), line.students.map { it.id })
+        val rerun = response.items[1]
         assertEquals(ForecastGroup.UPCOMING, rerun.group)
         assertEquals(true, rerun.late)
         assertEquals(kst("2027-01-10T11:00"), rerun.startsAt)
@@ -99,12 +107,9 @@ class ForecastApiTest {
             ),
             rerun.pickups.single().students,
         )
-        val other = response.items[1]
+        val other = response.items[2]
         assertEquals(ForecastEventResponse(845, EventRunType.FIRST, null, null, null), other.event)
         assertEquals(kst("2027-01-29T11:00"), other.startsAt)
-        val undated = response.items[2]
-        assertEquals(ForecastGroup.UNDATED, undated.group)
-        assertEquals(listOf(10003), undated.students.map { it.id })
         assertEquals(3, response.items.size)
     }
 
@@ -216,22 +221,21 @@ class ForecastApiTest {
     }
 
     @Test
-    fun `a stored Japan-only time attack is undated, without a Japan date, before the students`() {
+    fun `a stored Japan-only time attack is in the drill fallback line`() {
         dsl.execute(
             "insert into jp_only_time_attacks (time_attack_id, details, created_at, updated_at) " +
                 "values (7, cast(? as jsonb), now(), now())",
             """{"timeAttackId": 7, "dungeonType": "escort", "terrain": "indoor", "armorTypes": ["heavy"]}""",
         )
 
-        val undated = forecasts.forecast(now).items.filter { it.group == ForecastGroup.UNDATED }
+        val line = forecasts.forecast(now).items.single { it.kind == ScheduleKind.TIME_ATTACK }
 
-        val drill = undated.single { it.kind == ScheduleKind.TIME_ATTACK }
-        assertEquals(ForecastState.FORECAST, drill.state)
-        assertNull(drill.startsAt)
-        assertNull(drill.jpStartsAt)
-        assertEquals(7, drill.timeAttack!!.timeAttackId)
-        assertEquals(DungeonType.ESCORT, drill.timeAttack.dungeonType)
-        assertEquals(ScheduleKind.PICKUP, undated.last().kind, "the Japan-only students' row stays last")
+        assertEquals(ForecastState.FORECAST, line.state)
+        assertEquals(kst("2027-01-10T00:00"), line.startsBy)
+        assertNull(line.startsAt)
+        assertNull(line.jpStartsAt)
+        assertNull(line.timeAttack)
+        assertEquals(listOf(7 to DungeonType.ESCORT), line.timeAttacks.map { it.timeAttackId to it.dungeonType })
     }
 
     @Test
@@ -243,7 +247,7 @@ class ForecastApiTest {
                 "('assets_taken_down', 'students/collection/', 'test', now())",
         )
 
-        val rerun = forecasts.forecast(now).items[0]
+        val rerun = forecasts.forecast(now).items.first { it.event != null }
 
         assertNull(rerun.event!!.bannerUrl)
         assertNull(rerun.event.enterUrl)
