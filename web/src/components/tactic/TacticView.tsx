@@ -1,6 +1,7 @@
 import type { TacticDocument } from '../../api';
 import { partyName } from '../../tactic/format';
 import type { TacticNames } from '../../tactic/names';
+import { shownScore } from '../../tactic/score';
 import { NumText } from '../NumText';
 import { PartyLineup } from './PartyLineup';
 import { PartyTabs, partyPanelId, partyTabId } from './PartyTabs';
@@ -39,6 +40,7 @@ export function TacticView({
   onPartyChange,
   pressed,
   onPress,
+  score,
   clearTime,
 }: {
   document: TacticDocument;
@@ -47,7 +49,8 @@ export function TacticView({
   onPartyChange: (party: number) => void;
   pressed: PressedCards;
   onPress: (party: number, stepId: string) => void;
-  /** The tactic's clear time, one for the whole tactic: its closing line when set. */
+  /** The tactic's score and clear time, one each for the whole tactic: its closing line (38.5). */
+  score?: string | null;
   clearTime?: string | null;
 }) {
   const { parties } = document;
@@ -60,7 +63,7 @@ export function TacticView({
       {parties.length === 0 ? (
         <>
           <p>파티가 없습니다.</p>
-          <ClearTimeLine clearTime={clearTime} />
+          <ClosingLine score={score} clearTime={clearTime} />
         </>
       ) : (
         <>
@@ -100,7 +103,7 @@ export function TacticView({
                       onPress={(stepId) => onPress(index, stepId)}
                     />
                   )}
-                  <ClearTimeLine clearTime={clearTime} />
+                  <ClosingLine score={score} clearTime={clearTime} />
                 </div>
               </div>
             );
@@ -112,19 +115,35 @@ export function TacticView({
 }
 
 /**
- * "클리어 타임 03:12.345 ┄┄" (direction.md 5.10c "Clear time"): the closing line under the cards,
- * the same whichever tab is open, since the time is the whole tactic's and not one party's; each
- * panel draws it after its cards, so the wide read screen keeps it right under them (user
- * decision 2026-12-11, 37.1). It takes the step divider's grammar (the label, then a dotted rule
- * to the end) and is drawn only when set.
+ * "점수 39,528,000   클리어 타임 03:12.345" (direction.md 38.5; 5.10c "Clear time"): the closing line
+ * under the cards, centred between two dotted rules as a divider. Both values are the whole
+ * tactic's, so every panel draws the same line after its cards (37.1); the editor draws it under
+ * its steps too. A missing value is left out; with neither there is no line.
  */
-export function ClearTimeLine({ clearTime }: { clearTime?: string | null }) {
+export function ClosingLine({
+  score,
+  clearTime,
+}: {
+  score?: string | null;
+  clearTime?: string | null;
+}) {
+  const shown = shownScore(score);
   const time = clearTime?.trim() ?? '';
-  if (time === '') return null;
+  if (shown === null && time === '') return null;
   return (
     <p className="step-divider read-clear-time">
       <span className="step-divider-label">
-        클리어 타임 <NumText text={time} />
+        {shown !== null && (
+          <span className="closing-piece">
+            점수 <NumText text={shown} />
+          </span>
+        )}
+        {shown !== null && time !== '' && ' '}
+        {time !== '' && (
+          <span className="closing-piece">
+            클리어 타임 <NumText text={time} />
+          </span>
+        )}
       </span>
     </p>
   );

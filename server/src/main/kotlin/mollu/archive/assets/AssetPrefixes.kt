@@ -80,6 +80,13 @@ object AssetPrefixes {
     const val EVENT_ENTER = "events/enter/"
 
     /**
+     * Pictures members put on tactic cards (Step 14b, card pictures plan 3.3): the large picture and,
+     * under `thumb/`, its thumbnail. Unlike every other prefix the keys are random, not content
+     * hashes, and still never rewritten. WebP; JPEG only on a host where the WebP encoder cannot load.
+     */
+    const val USER_CARD_PICTURES = "user/card-pictures/"
+
+    /**
      * Allowed types per prefix: the student pictures are WebP, the UI pictures (step 11d) and
      * the boss pictures (step 11e, spec 11.1) and the 미래시 event pictures PNG, the 준비 중 clip MP4. Only files that cannot run code: no HTML, no SVG. Revisit this list together with the
      * CDN's Content-Security-Policy before adding a type such as SVG.
@@ -99,6 +106,7 @@ object AssetPrefixes {
             BOSS_LOBBY_BG to setOf("image/png"),
             EVENT_BANNER to setOf("image/png"),
             EVENT_ENTER to setOf("image/png"),
+            USER_CARD_PICTURES to setOf("image/webp", "image/jpeg"),
         )
 
     /** The writable prefix [key] falls under, or null. */
