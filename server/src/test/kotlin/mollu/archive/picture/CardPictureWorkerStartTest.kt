@@ -30,11 +30,13 @@ class CardPictureWorkerStartTest {
         assumeTrue(classPath.contains("spring-boot"), "the test JVM's class path is not the full one")
         val java = Path.of(System.getProperty("java.home"), "bin", "java").toString()
         val output = folder.resolve("output.txt")
+        // An argument file: the test classpath is longer than a Windows command line allows.
+        val args = folder.resolve("java.args")
+        Files.writeString(args, "-cp \"${classPath.replace('\\', '/')}\"\n")
         val process =
             ProcessBuilder(
                 java,
-                "-cp",
-                classPath,
+                "@$args",
                 "mollu.archive.MolluArchiveApplicationKt",
                 "card-picture-worker",
                 "--mollu.card-pictures.spool=${folder.resolve("spool")}",

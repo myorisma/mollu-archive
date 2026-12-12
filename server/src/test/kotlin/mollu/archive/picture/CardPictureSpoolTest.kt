@@ -161,8 +161,9 @@ class CardPictureSpoolTest {
 
         // An action the worker does not know, in the name and in the content.
         place("$id.move.job", """{"action":"move","pictureId":"$id"}""")
-        // IDs not of the form p_ and 16 lowercase hex digits.
-        place("p_0123456789ABCDEF.upload.job", """{"action":"upload","pictureId":"p_0123456789ABCDEF"}""")
+        // IDs not of the form p_ and 16 lowercase hex digits. The upper case one must not be another
+        // ID here in upper case: on a case-insensitive file system it would be the same file.
+        place("p_ABCDEFABCDEFABCD.upload.job", """{"action":"upload","pictureId":"p_ABCDEFABCDEFABCD"}""")
         place("p_0123.upload.job", """{"action":"upload","pictureId":"p_0123"}""")
         place("x_0123456789abcdef.upload.job", """{"action":"upload","pictureId":"x_0123456789abcdef"}""")
         // A name and a content that disagree.

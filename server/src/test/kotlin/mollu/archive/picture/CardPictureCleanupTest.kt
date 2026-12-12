@@ -58,7 +58,7 @@ class CardPictureCleanupTest : CardPictureDbTest() {
         val inDocument = insertPicture(tacticId, author, createdAgo = PAST_GRACE)
         val ofDeletedTactic = insertPicture(null, author, createdAgo = PAST_GRACE)
         dsl.execute(
-            "update tactics set draft = cast(? as jsonb), " +
+            "update tactics set draft = cast(? as jsonb), draft_saved_at = now(), " +
                 "document = jsonb_set(document, '{note}', to_jsonb(cast(? as text))) where id = ?",
             """{"v":2,"tactic":{"document":{"parties":[{"steps":[{"picture":{"id":"$inDraft"}}]}]}}}""",
             "a note naming $inDocument",
