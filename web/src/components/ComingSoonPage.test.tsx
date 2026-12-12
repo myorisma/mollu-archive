@@ -62,8 +62,10 @@ describe('ComingSoonPage clip', () => {
     expect(video?.controls).toBe(false);
     expect(video?.hasAttribute('poster')).toBe(false);
     expect(video?.getAttribute('aria-hidden')).toBe('true');
-    expect(video?.getAttribute('width')).toBe('100');
-    expect(video?.getAttribute('height')).toBe('100');
+    // The file's intrinsic size; CSS shows it at 100px (spec 11.1, direction.md 5.1a).
+    expect(video?.getAttribute('width')).toBe('200');
+    expect(video?.getAttribute('height')).toBe('200');
+    expect(video?.getAttribute('preload')).toBe('auto');
     // Clip first, then the line, in one row.
     const row = video?.closest('.soon-row');
     expect(row).not.toBeNull();
@@ -83,6 +85,7 @@ describe('ComingSoonPage clip', () => {
     const still = container.querySelector('.soon-plate img');
     expect(still?.getAttribute('src')).toBe(POSTER);
     expect(still?.getAttribute('alt')).toBe('');
+    expect([still?.getAttribute('width'), still?.getAttribute('height')]).toEqual(['200', '200']);
   });
 
   it('is text only under reduced motion when there is no poster', () => {
