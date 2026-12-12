@@ -625,3 +625,76 @@ describe('the filter controls (direction.md 40)', () => {
     expect(address(router)).toBe('/tactics?sort=likes');
   });
 });
+
+describe('the panel while its base data loads (direction.md 5.9 "While waiting", 2026-12-12)', () => {
+  const off = (element: HTMLElement) => element.getAttribute('aria-disabled') === 'true';
+
+  it('draws the panel at once, the boss and student pickers off and the rest live', async () => {
+    const held = heldAnswer();
+    await open('/tactics', notLoggedIn, { 'GET /api/v1/students': held.answer });
+
+    const panel = within(main()).getByRole('region', { name: '조건' });
+    const status = within(main()).getByText('조건을 불러오는 중입니다.');
+    expect(status.getAttribute('role')).toBe('status');
+    expect(status.className).toBe('visually-hidden');
+
+    fireEvent.click(within(panel).getByRole('button', { name: /^상세 조건/ }));
+    const pickers = () => [
+      within(panel).getByRole('combobox', { name: '보스' }),
+      within(panel).getByRole('button', { name: '포함 학생 선택' }),
+      within(panel).getByRole('button', { name: '제외 학생 선택' }),
+      within(panel).getByRole('button', { name: '조력자 선택' }),
+    ];
+    expect(pickers().map(off)).toEqual([true, true, true, true]);
+    // A press on an off picker opens nothing.
+    fireEvent.click(pickers()[0]);
+    expect(pickers()[0].getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(pickers()[1]);
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    const live = [
+      ...within(within(panel).getByRole('group', { name: '콘텐츠' })).getAllByRole('button'),
+      ...within(within(panel).getByRole('group', { name: '지형' })).getAllByRole('button'),
+      ...within(within(panel).getByRole('group', { name: '타입' })).getAllByRole('button'),
+      within(panel).getByRole('combobox', { name: '난이도' }),
+      ...within(panel).getAllByRole('radio'),
+      within(panel).getByRole('combobox', { name: '파티 수 최소' }),
+      within(panel).getByRole('combobox', { name: '파티 수 최대' }),
+    ];
+    for (const each of live) {
+      expect(off(each)).toBe(false);
+      expect((each as HTMLButtonElement).disabled ?? false).toBe(false);
+    }
+
+    await act(async () => {
+      held.release(Response.json({ students: [] }));
+      await settle();
+    });
+    expect(pickers().map(off)).toEqual([false, false, false, false]);
+    expect(within(main()).queryByText('조건을 불러오는 중입니다.')).toBeNull();
+  });
+
+  it('does not call a boss in the address 전체 while the bosses load', async () => {
+    const held = heldAnswer();
+    await open('/tactics?boss=binah', notLoggedIn, { 'GET /api/v1/students': held.answer });
+    const panel = within(main()).getByRole('region', { name: '조건' });
+    fireEvent.click(within(panel).getByRole('button', { name: /^상세 조건/ }));
+    const boss = within(panel).getByRole('combobox', { name: '보스' });
+    expect(boss.textContent).not.toContain('전체');
+    expect(boss.textContent).toContain('불러오는 중');
+  });
+
+  it('names a boss in the address 전체 again once the lists failed, beside the alert', async () => {
+    await open('/tactics?boss=binah', notLoggedIn, {
+      'GET /api/v1/students': () => new Response(null, { status: 500 }),
+    });
+    // The failure line, as the panel words it (errorMessage, 5.9).
+    expect((await within(main()).findAllByRole('alert')).length).toBeGreaterThan(0);
+    const panel = within(main()).getByRole('region', { name: '조건' });
+    fireEvent.click(within(panel).getByRole('button', { name: /^상세 조건/ }));
+    const boss = within(panel).getByRole('combobox', { name: '보스' });
+    expect(boss.textContent).toContain('전체');
+    expect(boss.textContent).not.toContain('불러오는 중');
+    expect(off(boss)).toBe(true);
+  });
+});

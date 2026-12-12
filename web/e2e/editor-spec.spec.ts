@@ -358,10 +358,9 @@ test('a focused cell or star stops right of the sticky columns', async ({ page, 
   await expect(starRadio(page, who, '2성')).toBeFocused();
   await clear('700, arrow to 2성');
 
-  // A phone: the chip and the number cells, by Tab and Shift+Tab. (At 320 the columns leave less
-  // room than the chip's width, so it cannot stand clear of them whole.)
-  {
-    const width = 390;
+  // A phone: the chip and the number cells, by Tab and Shift+Tab. Where the room right of the
+  // columns is narrower than the chip, its start edge still stops at them; the screen cuts its tail.
+  for (const width of [390, 375, 360, 320]) {
     await page.setViewportSize({ width, height: 844 });
     await pushRight();
     await perfect(page, who).focus();
