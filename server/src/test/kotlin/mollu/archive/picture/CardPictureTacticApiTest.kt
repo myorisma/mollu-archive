@@ -13,6 +13,10 @@ import mollu.archive.tactic.document.TacticDocument
 import mollu.archive.tactic.document.TacticJson
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
+import java.nio.file.Files
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.MediaType
 import org.springframework.mock.web.MockMultipartFile
@@ -42,6 +46,7 @@ import kotlin.test.assertTrue
  * 6.5, 6.6, 8): the document field, the save checks, the side maps of the read and edit answers,
  * the removals of a save, a tactic delete and a withdrawal, the quotas and the copies of a fork.
  */
+@ExtendWith(OutputCaptureExtension::class)
 class CardPictureTacticApiTest : CardPictureDbTest() {
     @Autowired
     lateinit var accounts: AccountSettings
@@ -249,6 +254,28 @@ class CardPictureTacticApiTest : CardPictureDbTest() {
         }
         assertEquals("orphan", row(alreadyRemoved).removedReason)
         assertEquals(setOf("$attached.delete.job", "$pending.delete.job"), jobs())
+    }
+
+    @Test
+    fun `a job that cannot be written after the commit is logged by the exception class only`(output: CapturedOutput) {
+        val attached = insertPicture(tacticId, author)
+        save(publicId, withPictures(attached), author).andExpect { status { isOk() } }
+        // A file where the temporary folder should be: every spool write fails.
+        Files.createDirectories(spool)
+        Files.write(spool.resolve(CardPictureSpool.TMP), byteArrayOf())
+
+        mockMvc
+            .delete("/api/v1/tactics/$publicId") {
+                with(member(author))
+                with(mockMvc.withCsrf())
+            }.andExpect { status { isNoContent() } }
+
+        assertEquals(emptySet(), jobs())
+        assertTrue("jobs not written" in output.all, output.all)
+        // No message and no stack: a path names the spool and the picture.
+        assertFalse(spool.toString() in output.all, output.all)
+        assertFalse(attached in output.all, output.all)
+        assertFalse("	at " in output.all, output.all)
     }
 
     @Test
