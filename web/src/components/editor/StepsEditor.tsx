@@ -377,13 +377,7 @@ export function StepsEditor({
         </div>
         <p className={status === null ? 'steps-status' : `steps-status is-${status.tone}`}>
           {status === null ? (
-            <>
-              <span id={hintId}>{hint}</span>
-              <span className="steps-key-hint" aria-hidden="true">
-                {' · '}
-                <kbd>1</kbd>–<kbd>6</kbd> 고른 카드에 EX · <kbd>Esc</kbd> 카드 닫기
-              </span>
-            </>
+            <span id={hintId}>{hint}</span>
           ) : (
             <>
               {status.tone === 'done' && <span className="steps-check" aria-hidden="true" />}

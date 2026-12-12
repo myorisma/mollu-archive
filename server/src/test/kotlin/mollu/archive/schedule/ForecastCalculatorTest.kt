@@ -203,7 +203,7 @@ class ForecastCalculatorTest {
     // -----------------------------------------------------------------------------------------
 
     @Test
-    fun `without a pair, rounds from the base date on take the borrowed lag and earlier ones have no date`() {
+    fun `without a pair, every Japan round takes the borrowed lag, before the base date too`() {
         val result =
             calculate(
                 now = kst("2027-01-10T12:00"),
@@ -211,7 +211,7 @@ class ForecastCalculatorTest {
                 firstRecordDay = LocalDate.parse("2026-12-01"),
                 jpObservations =
                     listOf(
-                        // Open on the first day of the record, started before it: no date.
+                        // Open on the first day of the record, started before it: 11-28 + 101 days = 03-09.
                         observation(Region.JP, timeAttack(1, DungeonType.SHOOTING), "2026-11-28T11:00", days = 7),
                         // 12-05 + 101 days = 03-16.
                         observation(Region.JP, timeAttack(2, DungeonType.DEFENSE), "2026-12-05T11:00", days = 7),
@@ -221,12 +221,132 @@ class ForecastCalculatorTest {
         val drills = result.items.filter { it.kind == ScheduleKind.TIME_ATTACK }
         assertEquals(
             listOf(
+                Triple(ForecastGroup.UPCOMING, kst("2027-03-09T11:00"), kst("2026-11-28T11:00")),
                 Triple(ForecastGroup.UPCOMING, kst("2027-03-16T11:00"), kst("2026-12-05T11:00")),
-                Triple(ForecastGroup.UNDATED, null, kst("2026-11-28T11:00")),
             ),
             drills.map { Triple(it.group, it.span?.start, it.jpStart) },
         )
-        assertEquals(ForecastState.FORECAST, drills[1].state)
+        assertTrue(drills.all { it.state == ForecastState.FORECAST })
+    }
+
+    @Test
+    fun `a forecast from before the base date hides when Korea opened the same round within 30 days`() {
+        // Drill 1 opened in Japan 11-28, before the base date 12-01: forecast 03-09.
+        fun at(koreaStart: String) =
+            calculate(
+                now = kst("2027-02-20T12:00"),
+                events = borrowedLag101(),
+                firstRecordDay = LocalDate.parse("2026-12-01"),
+                jpObservations =
+                    listOf(observation(Region.JP, timeAttack(1, DungeonType.SHOOTING), "2026-11-28T11:00", days = 7)),
+                // Before 12-01 + 101 − 14 days = 02-26, so it looks for no first pair.
+                globalObservations =
+                    listOf(observation(Region.GLOBAL, timeAttack(1, DungeonType.SHOOTING), koreaStart, days = 7)),
+            ).items.filter { it.state == ForecastState.FORECAST }
+
+        // 02-07 → 03-09 is 30 days: that Korean round is it.
+        assertEquals(emptyList(), at("2027-02-07T11:00"))
+        // 02-06 → 03-09 is 31 days: another round, so the forecast stays.
+        assertEquals(listOf(kst("2027-03-09T11:00")), at("2027-02-06T11:00").map { it.span?.start })
+    }
+
+    @Test
+    fun `a forecast from before the base date that starts before the first day of the record is hidden`() {
+        // Open in Japan for 150 days, so open on the first day of the record (12-01) and not ended
+        // in Korea by now; 101 days moves the start to 08-22 00:00 + 101 days = 12-01 00:00.
+        fun at(jpStart: String) =
+            calculate(
+                now = kst("2027-01-10T12:00"),
+                events = borrowedLag101(),
+                firstRecordDay = LocalDate.parse("2026-12-01"),
+                jpObservations =
+                    listOf(observation(Region.JP, raid(1, Terrain.STREET, ArmorType.LIGHT), jpStart, days = 150)),
+            ).items.filter { it.kind == ScheduleKind.MULTI_FLOOR_RAID }
+
+        // 12-01 00:00 is not before the first day: shown, and late.
+        val shown = at("2026-08-22T00:00").single()
+        assertEquals(kst("2026-12-01T00:00"), shown.span?.start)
+        assertTrue(shown.late)
+        // 11-30 23:59 is: Korea was not recorded then, so it may have had it.
+        assertEquals(emptyList(), at("2026-08-21T23:59"))
+    }
+
+    @Test
+    fun `a pickup from before the base date gets a forecast too`() {
+        val result =
+            calculate(
+                now = kst("2027-01-10T12:00"),
+                events = borrowedLag100(),
+                firstRecordDay = LocalDate.parse("2026-12-01"),
+                jpObservations =
+                    listOf(observation(Region.JP, pickup(PickupRunType.FIRST, 401), "2026-11-25T11:00", days = 14)),
+            )
+
+        // 11-25 + 100 days = 03-05.
+        val row = result.items.single()
+        assertEquals(kst("2027-03-05T11:00"), row.span?.start)
+        assertEquals(kst("2026-11-25T11:00"), row.jpStart)
+        assertEquals(listOf(PickupStudent(401, PickupRunType.FIRST)), row.students)
+    }
+
+    @Test
+    fun `items with no Japan date are one fallback line per kind, late after the bound, gone 30 days on`() {
+        // Bound: the first day of the record + the lag, 12-01 00:00 + 101 days = 03-12 00:00.
+        fun at(now: String) =
+            calculate(
+                now = kst(now),
+                events = borrowedLag101(),
+                firstRecordDay = LocalDate.parse("2026-12-01"),
+                jpObservations =
+                    listOf(
+                        // A dated forecast: 12-20 + 101 days = 03-31.
+                        observation(Region.JP, timeAttack(3, DungeonType.DEFENSE), "2026-12-20T11:00", days = 7),
+                        // A dated forecast, late from 02-26: 11-17 + 101 = 02-26 (open on 12-01).
+                        observation(Region.JP, pickup(PickupRunType.FIRST, 201), "2026-11-17T11:00", days = 21),
+                    ),
+                japanOnlyStudents = listOf(201, 203),
+                japanOnlyTimeAttacks =
+                    listOf(
+                        timeAttack(12, DungeonType.DEFENSE),
+                        timeAttack(11, DungeonType.SHOOTING),
+                    ),
+            ).items
+
+        val before = at("2027-01-10T12:00")
+        val lines = before.filter { it.startsBy != null }
+        assertEquals(
+            listOf(ScheduleKind.TIME_ATTACK, ScheduleKind.PICKUP),
+            lines.map { it.kind }.sortedBy { it.ordinal },
+        )
+        lines.forEach {
+            assertEquals(kst("2027-03-12T00:00"), it.startsBy)
+            assertEquals(ForecastGroup.UPCOMING, it.group)
+            assertEquals(ForecastState.FORECAST, it.state)
+            assertNull(it.span)
+            assertNull(it.jpStart)
+            assertTrue(!it.late)
+        }
+        val drills = lines.single { it.kind == ScheduleKind.TIME_ATTACK }
+        assertEquals(listOf(11, 12), drills.timeAttacks.map { it.timeAttackId })
+        // 201 is dated by its Japan pickup, so only 203 is in the line.
+        assertEquals(
+            listOf(PickupStudent(203, PickupRunType.FIRST)),
+            lines.single { it.kind == ScheduleKind.PICKUP }.students,
+        )
+        // Placed by the bound among the dated rows: 03-05 (201) < 03-12 < 03-31 (drill 3).
+        assertEquals(
+            listOf(kst("2027-02-26T11:00"), kst("2027-03-12T00:00"), kst("2027-03-12T00:00"), kst("2027-03-31T11:00")),
+            before.map { it.span?.start ?: it.startsBy },
+        )
+
+        // From the bound on, the lines are late: with the other late forecasts, oldest first, before
+        // the rows not late.
+        val passed = at("2027-03-12T00:00")
+        assertEquals(listOf(true, true, true, false), passed.map { it.late })
+        assertEquals(listOf(true, false, false, true), passed.map { it.span != null })
+        // Shown until 30 days after the bound (04-11 00:00), then gone.
+        assertEquals(2, at("2027-04-10T23:59").count { it.startsBy != null })
+        assertEquals(0, at("2027-04-11T00:00").count { it.startsBy != null })
     }
 
     @Test
@@ -346,13 +466,13 @@ class ForecastCalculatorTest {
     }
 
     @Test
-    fun `Japan-only time attacks are undated from SchaleDB's list until something of ours names them`() {
+    fun `Japan-only time attacks are in the fallback line until something of ours names them`() {
         val result =
             calculate(
                 now = kst("2027-01-10T12:00"),
                 events = borrowedLag101(),
                 firstRecordDay = LocalDate.parse("2026-12-01"),
-                // Open in Japan before the first day of the record: the record's undated row.
+                // Open in Japan before the first day of the record: forecast, 11-28 + 101 days = 03-09.
                 jpObservations =
                     listOf(
                         observation(Region.JP, timeAttack(12, DungeonType.SHOOTING), "2026-11-28T11:00", days = 7),
@@ -378,22 +498,60 @@ class ForecastCalculatorTest {
                 japanOnlyTimeAttacks = (11..15).map { timeAttack(it, DungeonType.ESCORT) },
             )
 
-        val undated = result.items.filter { it.group == ForecastGroup.UNDATED }
-        // Drill 11 only from the list: no Japan date, after the recorded one, before the students.
+        // Drill 11 only from the list: the fallback line holds it alone.
+        val line = result.items.single { it.kind == ScheduleKind.TIME_ATTACK && it.startsBy != null }
+        assertEquals(listOf(11), line.timeAttacks.map { it.timeAttackId })
         assertEquals(
-            listOf(12 to kst("2026-11-28T11:00"), 11 to null),
-            undated.filter { it.kind == ScheduleKind.TIME_ATTACK }.map {
-                (it.details as TimeAttackDetails).timeAttackId to
-                    it.jpStart
-            },
-        )
-        assertEquals(ScheduleKind.PICKUP, undated.last().kind)
-        assertEquals(
-            listOf(13 to ForecastState.CONFIRMED, 14 to ForecastState.CONFIRMED, 15 to ForecastState.FORECAST),
+            listOf(
+                13 to ForecastState.CONFIRMED,
+                14 to ForecastState.CONFIRMED,
+                12 to ForecastState.FORECAST,
+                15 to ForecastState.FORECAST,
+            ),
             result.items
-                .filter { it.kind == ScheduleKind.TIME_ATTACK && it.group != ForecastGroup.UNDATED }
+                .filter { it.kind == ScheduleKind.TIME_ATTACK && it.startsBy == null }
                 .map { (it.details as TimeAttackDetails).timeAttackId to it.state },
         )
+        assertEquals(
+            kst("2027-03-09T11:00"),
+            result.items
+                .single {
+                    (it.details as? TimeAttackDetails)?.timeAttackId ==
+                        12
+                }.span
+                ?.start,
+        )
+    }
+
+    @Test
+    fun `the fallback line shows when its kind is hidden`() {
+        val jp =
+            listOf(
+                observation(Region.JP, timeAttack(1, DungeonType.SHOOTING), "2026-12-02T11:00", days = 7),
+                observation(Region.JP, timeAttack(2, DungeonType.DEFENSE), "2027-01-05T11:00", days = 7),
+            )
+        val global =
+            listOf(
+                observation(Region.GLOBAL, timeAttack(1, DungeonType.SHOOTING), "2027-03-13T11:00", days = 7),
+                // Japan's next is drill 2: the order broke.
+                observation(Region.GLOBAL, timeAttack(3, DungeonType.ESCORT), "2027-03-20T11:00", days = 7),
+            )
+
+        val result =
+            calculate(
+                now = kst("2027-03-21T12:00"),
+                events = borrowedLag101(),
+                firstRecordDay = LocalDate.parse("2026-12-01"),
+                jpObservations = jp,
+                globalObservations = global,
+                japanOnlyTimeAttacks = listOf(timeAttack(11, DungeonType.SHOOTING)),
+            )
+
+        assertEquals(listOf(ScheduleKind.TIME_ATTACK), result.hiddenKinds)
+        // Its own lag, 12-02 → 03-13 = 101 days: 12-01 + 101 days = 03-12, late but within 30 days.
+        val line = result.items.single { it.startsBy != null }
+        assertEquals(kst("2027-03-12T00:00"), line.startsBy)
+        assertTrue(line.late)
     }
 
     // -----------------------------------------------------------------------------------------
@@ -511,7 +669,7 @@ class ForecastCalculatorTest {
     }
 
     @Test
-    fun `without any lag a Japan-only student shows in one undated row only`() {
+    fun `without any lag there is no forecast and no fallback line`() {
         val result =
             calculate(
                 now = kst("2027-01-10T12:00"),
@@ -521,17 +679,12 @@ class ForecastCalculatorTest {
                 japanOnlyStudents = listOf(201, 203),
             )
 
-        // No event pair, so no lag: 201's pickup is undated with its Japan start, and the
-        // Japan-only students' row keeps only 203.
-        assertEquals(
-            listOf(kst("2026-12-10T11:00") to listOf(201), null to listOf(203)),
-            result.items.map { item -> item.jpStart to item.students.map { it.studentId } },
-        )
-        assertTrue(result.items.all { it.group == ForecastGroup.UNDATED })
+        // No event pair, so no lag: neither a Korean date nor a bound can be worked out.
+        assertEquals(emptyList(), result.items)
     }
 
     @Test
-    fun `a forecast pickup goes into its event's row, and Japan-only students without a date stay undated`() {
+    fun `a forecast pickup goes into its event's row, and Japan-only students without a date go to the line`() {
         val events =
             borrowedLag100() +
                 // Japan only: 12-10 + 100 days = 03-20.
@@ -553,11 +706,12 @@ class ForecastCalculatorTest {
         val pickup = event.pickups.single()
         assertEquals(listOf(201, 202), pickup.students.map { it.studentId })
         assertEquals(event.span, pickup.span)
-        assertTrue(result.items.none { it.kind == ScheduleKind.PICKUP && it.group != ForecastGroup.UNDATED })
-        val undated = result.items.single { it.group == ForecastGroup.UNDATED }
-        assertEquals(listOf(PickupStudent(203, PickupRunType.FIRST)), undated.students)
-        assertNull(undated.span)
-        assertNull(undated.jpStart)
+        val line = result.items.single { it.kind == ScheduleKind.PICKUP }
+        assertEquals(listOf(PickupStudent(203, PickupRunType.FIRST)), line.students)
+        // 12-01 + 100 days = 03-11.
+        assertEquals(kst("2027-03-11T00:00"), line.startsBy)
+        assertNull(line.span)
+        assertNull(line.jpStart)
     }
 
     @Test

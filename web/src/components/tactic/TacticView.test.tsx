@@ -338,6 +338,19 @@ describe('the members’ specs', () => {
     expect(specials.querySelector('.fcard-stars')).toBeNull();
   });
 
+  it('keeps a hidden h3 right before the folded 학생 상세 스펙, under the h2 of the party (45)', () => {
+    const { container } = render(<View document={EXAMPLE} />);
+
+    const details = container.querySelector('details.spec-details') as HTMLDetailsElement;
+    const heading = details.previousElementSibling as HTMLElement;
+    expect(heading.tagName).toBe('H3');
+    expect(heading.textContent).toBe('학생 상세 스펙');
+    expect(heading.className).toBe('visually-hidden');
+    const levels = [...container.querySelectorAll('h2, h3')].map((h) => h.tagName);
+    expect(levels.slice(0, 2)).toEqual(['H2', 'H3']);
+    expect(container.querySelector('h2#party-heading')?.textContent).toBe('파티');
+  });
+
   it('folds a table of every member, strikers first, with dashes for the empty', () => {
     const { container } = render(<View document={EXAMPLE} />);
 

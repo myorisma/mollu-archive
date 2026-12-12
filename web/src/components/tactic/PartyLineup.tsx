@@ -85,7 +85,12 @@ export function PartyLineup({
       {hpText && <p className="start-hp">시작 체력 {hpText}</p>}
       {party.members.some((member) =>
         hasSpec(shownSpec(member, names.student(member.studentId).hasUniqueItem)),
-      ) && <SpecDetails members={inSlots(party.members, SLOTS)} names={names} />}
+      ) && (
+        <>
+          <h3 className="visually-hidden">학생 상세 스펙</h3>
+          <SpecDetails members={inSlots(party.members, SLOTS)} names={names} />
+        </>
+      )}
     </div>
   );
 }
