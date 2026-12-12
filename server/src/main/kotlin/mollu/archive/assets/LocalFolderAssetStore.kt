@@ -47,7 +47,18 @@ class LocalFolderAssetStore(
         }
     }
 
-    override fun listWithTimes(prefix: String): List<ListedKey> = emptyList()
+    override fun listWithTimes(prefix: String): List<ListedKey> {
+        val keys = list(prefix)
+        return io("list $prefix") {
+            keys.mapNotNull { key ->
+                try {
+                    ListedKey(key, Files.getLastModifiedTime(objects.resolve(key)).toInstant())
+                } catch (_: NoSuchFileException) {
+                    null // deleted since it was listed
+                }
+            }
+        }
+    }
 
     override fun read(key: String): ByteArray? {
         val file = file(key)

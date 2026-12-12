@@ -64,6 +64,13 @@ dependencies {
         exclude(group = "software.amazon.awssdk", module = "apache-client")
     }
     implementation("software.amazon.awssdk:url-connection-client")
+    // CloudFront invalidations of removed card pictures (CloudFrontInvalidator), loaded only in the
+    // card picture worker. Same HTTP client choice as S3.
+    implementation("software.amazon.awssdk:cloudfront") {
+        exclude(group = "software.amazon.awssdk", module = "netty-nio-client")
+        exclude(group = "software.amazon.awssdk", module = "apache5-client")
+        exclude(group = "software.amazon.awssdk", module = "apache-client")
+    }
 
     // Card pictures (Step 14b): WebP decoding in pure Java (TwelveMonkeys, BSD-3-Clause) and WebP
     // encoding through JNI libwebp 1.6.0 (usefulness webp-imageio, Apache-2.0; libwebp BSD-3-Clause).

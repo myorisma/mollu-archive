@@ -1,8 +1,13 @@
 package mollu.archive.picture
 
+import java.nio.ByteBuffer
 import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.nio.file.NoSuchFileException
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
+import java.nio.file.StandardOpenOption
+import java.nio.file.attribute.BasicFileAttributes
 
 /** What a spool job asks the worker to do. */
 enum class SpoolAction(
@@ -57,18 +62,108 @@ class CardPictureSpool(
         write(jobName(pictureId, action), jobContent(pictureId, action))
     }
 
-    /** The jobs in the folder, read by the worker (stub). */
-    fun scan(): SpoolScan = SpoolScan(emptyList(), 0)
+    /**
+     * The jobs in the folder, for the worker. The spool is a trust boundary (plan 11.1 B): the web
+     * process that writes it may be the breached one. So only the folder's own entries are looked
+     * at, never a subfolder, and an entry whose name ends in `.job` is a job only when
+     * - its name is `<picture ID>.<action>.job`, with an ID of the form [PICTURE_ID] and a known
+     *   action;
+     * - it is a regular file and not a link, read without following one ([readRegular]), and at
+     *   most [MAX_JOB_BYTES];
+     * - its content is exactly what [writeJob] writes for that ID and action: no other member, so no
+     *   key and no path.
+     *
+     * Any other `.job` entry is counted as refused and left where it is. Picture files and `.tmp/`
+     * are not jobs. The jobs come in ID order, then action.
+     */
+    fun scan(): SpoolScan {
+        if (!Files.isDirectory(folder)) return SpoolScan(emptyList(), 0)
+        val jobs = mutableListOf<SpoolJob>()
+        var refused = 0
+        Files.newDirectoryStream(folder).use { entries ->
+            for (entry in entries) {
+                val name = entry.fileName.toString()
+                if (!name.endsWith(JOB)) continue
+                val job = accept(entry, name)
+                if (job == null) refused++ else jobs += job
+            }
+        }
+        return SpoolScan(jobs.sortedWith(compareBy({ it.pictureId }, { it.action })), refused)
+    }
 
-    /** The spool file [suffix] of [pictureId], or null when there is none (stub). */
+    /**
+     * The spool file [suffix] ([LARGE] or [THUMB]) of [pictureId], or null when there is none. The
+     * name is built here from a checked ID, so it is always directly in the folder. Throws
+     * [SpoolRefusedException] for a link, anything but a regular file, or more than [maxBytes].
+     */
     fun readFile(
         pictureId: String,
         suffix: String,
         maxBytes: Int,
-    ): ByteArray? = null
+    ): ByteArray? {
+        checkId(pictureId)
+        require(suffix == LARGE || suffix == THUMB) { "not a picture file suffix" }
+        return readRegular(folder.resolve("$pictureId$suffix"), maxBytes)
+    }
 
-    /** Removes [job]'s file and its picture's spool files (stub). */
-    fun finish(job: SpoolJob) = Unit
+    /**
+     * Removes [job]'s file and its picture's two spool files, whatever is left of them. A link is
+     * removed as a link: its target is never touched.
+     */
+    fun finish(job: SpoolJob) {
+        checkId(job.pictureId)
+        for (name in listOf(jobName(job.pictureId, job.action), "${job.pictureId}$LARGE", "${job.pictureId}$THUMB")) {
+            Files.deleteIfExists(folder.resolve(name))
+        }
+    }
+
+    private fun accept(
+        entry: Path,
+        name: String,
+    ): SpoolJob? {
+        val match = JOB_NAME.matchEntire(name) ?: return null
+        val pictureId = match.groupValues[1]
+        val action = SpoolAction.entries.firstOrNull { it.code == match.groupValues[2] } ?: return null
+        val content =
+            try {
+                readRegular(entry, MAX_JOB_BYTES)
+            } catch (_: SpoolRefusedException) {
+                return null
+            } ?: return null
+        return SpoolJob(pictureId, action).takeIf { content.contentEquals(jobContent(pictureId, action)) }
+    }
+
+    /**
+     * The bytes of [path] when it is a regular file and not a link, of at most [maxBytes]; null when
+     * it does not exist. The attributes are read without following a link, and the file is opened
+     * without following one too (`O_NOFOLLOW`), so a file swapped for a link after the check fails
+     * at the open.
+     */
+    private fun readRegular(
+        path: Path,
+        maxBytes: Int,
+    ): ByteArray? {
+        val attributes =
+            try {
+                Files.readAttributes(path, BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
+            } catch (_: NoSuchFileException) {
+                return null
+            }
+        if (attributes.isSymbolicLink || !attributes.isRegularFile) throw SpoolRefusedException("not a regular file")
+        if (attributes.size() > maxBytes) throw SpoolRefusedException("larger than $maxBytes bytes")
+        val buffer = ByteBuffer.allocate(maxBytes + 1)
+        try {
+            Files.newByteChannel(path, setOf(StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS)).use { channel ->
+                while (buffer.hasRemaining()) {
+                    if (channel.read(buffer) < 0) break
+                }
+            }
+        } catch (_: NoSuchFileException) {
+            return null
+        }
+        if (buffer.position() > maxBytes) throw SpoolRefusedException("larger than $maxBytes bytes")
+        return buffer.array().copyOf(buffer.position())
+    }
 
     private fun write(
         name: String,
@@ -99,6 +194,12 @@ class CardPictureSpool(
 
         /** `p_` and 16 hex digits, the form of `card_pictures.id`. */
         val PICTURE_ID = Regex("^p_[0-9a-f]{16}$")
+
+        /** A job file's name: the picture ID and the action. */
+        private val JOB_NAME = Regex("""^(p_[0-9a-f]{16})\.([a-z]+)\.job$""")
+
+        /** A job is about 50 bytes. */
+        const val MAX_JOB_BYTES = 256
 
         fun jobName(
             pictureId: String,

@@ -10,9 +10,10 @@ import java.time.Instant
  *
  * **Keys are immutable.** Every key carries a hash of its content, and once a key is written its
  * content never changes: [put] stores every key with a one-year `immutable` cache header and the
- * CDN keeps it as long, so a browser or an edge would show the old content for a year. Writing a
- * key again with other content breaks this contract. The only allowed rewrite is repairing a
- * damaged object with the content its hash names.
+ * CDN keeps it as long, so a browser or an edge would show the old content for a year. (Card
+ * pictures have random keys, never rewritten either, and a one-day header:
+ * [S3AssetStore.cacheControlOf].) Writing a key again with other content breaks this contract. The
+ * only allowed rewrite is repairing a damaged object with the content its hash names.
  *
  * Every method checks its key or prefix with [AssetKeys] first. A storage failure (an I/O error,
  * or for S3 a 403, a 5xx or a connection error) is an [AssetStoreException]: the store is likely
