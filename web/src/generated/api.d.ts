@@ -404,6 +404,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tactics/{publicId}/pictures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["uploadCardPicture"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tactics/{publicId}/visibility": {
         parameters: {
             query?: never;
@@ -515,6 +531,16 @@ export interface components {
             digits?: string | null;
             ground?: string | null;
             roleTab?: string | null;
+        };
+        CardPictureResponse: {
+            /** Format: int32 */
+            height: number;
+            id: string;
+            stored: boolean;
+            thumbUrl: string;
+            url: string;
+            /** Format: int32 */
+            width: number;
         };
         CardStep: {
             blocks: components["schemas"]["Block"][];
@@ -3000,6 +3026,89 @@ export interface operations {
             };
             /** @description `code`: `tacticNotFound`. No such tactic, or one the viewer may not read. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["TacticProblem"];
+                };
+            };
+        };
+    };
+    uploadCardPicture: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                publicId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The picture, re-encoded: the large one (long side at most 1600) and the thumbnail (at most 320). Pending until a save puts its ID on a card. `stored` is false until the files reached the asset store. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardPictureResponse"];
+                };
+            };
+            /** @description `code`: `pictureFormat` (not a readable JPEG, PNG or WebP, or no part `file`) or `picturePixels` (over 8,388,608 pixels). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["TacticProblem"];
+                };
+            };
+            /** @description `code`: `unauthenticated`. Not logged in as a member. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `notAuthor` (the viewer may read the tactic but did not write it) or `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["TacticProblem"];
+                };
+            };
+            /** @description `code`: `tacticNotFound`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["TacticProblem"];
+                };
+            };
+            /** @description `code`: `pictureTooLarge`. The request is over 8 MiB. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["TacticProblem"];
+                };
+            };
+            /** @description `code`: `pictureBusy`. Other pictures are being decoded; try again after `Retry-After` seconds. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

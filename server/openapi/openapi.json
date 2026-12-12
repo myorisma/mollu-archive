@@ -1719,6 +1719,108 @@
         "tags" : [ "tactic-controller" ]
       }
     },
+    "/api/v1/tactics/{publicId}/pictures" : {
+      "post" : {
+        "operationId" : "uploadCardPicture",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "publicId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "file" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                },
+                "required" : [ "file" ]
+              }
+            }
+          }
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CardPictureResponse"
+                }
+              }
+            },
+            "description" : "The picture, re-encoded: the large one (long side at most 1600) and the thumbnail (at most 320). Pending until a save puts its ID on a card. `stored` is false until the files reached the asset store."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TacticProblem"
+                }
+              }
+            },
+            "description" : "`code`: `pictureFormat` (not a readable JPEG, PNG or WebP, or no part `file`) or `picturePixels` (over 8,388,608 pixels)."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`. Not logged in as a member."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TacticProblem"
+                }
+              }
+            },
+            "description" : "`code`: `notAuthor` (the viewer may read the tactic but did not write it) or `csrf`."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TacticProblem"
+                }
+              }
+            },
+            "description" : "`code`: `tacticNotFound`."
+          },
+          "413" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TacticProblem"
+                }
+              }
+            },
+            "description" : "`code`: `pictureTooLarge`. The request is over 8 MiB."
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TacticProblem"
+                }
+              }
+            },
+            "description" : "`code`: `pictureBusy`. Other pictures are being decoded; try again after `Retry-After` seconds."
+          }
+        },
+        "tags" : [ "card-picture-controller" ]
+      }
+    },
     "/api/v1/tactics/{publicId}/visibility" : {
       "patch" : {
         "operationId" : "changeTacticVisibility",
@@ -2051,6 +2153,32 @@
             "type" : [ "string", "null" ]
           }
         }
+      },
+      "CardPictureResponse" : {
+        "type" : "object",
+        "properties" : {
+          "height" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "stored" : {
+            "type" : "boolean"
+          },
+          "thumbUrl" : {
+            "type" : "string"
+          },
+          "url" : {
+            "type" : "string"
+          },
+          "width" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "height", "id", "stored", "thumbUrl", "url", "width" ]
       },
       "CardStep" : {
         "type" : "object",
