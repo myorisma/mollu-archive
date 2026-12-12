@@ -215,8 +215,8 @@ test('hover lifts the plate and shows the red × and the target "−"', async ({
   const x = await box(remove);
   expect(x.width).toBeCloseTo(24, 1);
   expect(x.height).toBeCloseTo(24, 1);
-  // On the frame's top right, 14.5px above it and 18.5px past its right.
-  expect(x.y - lifted.y).toBeCloseTo(-14.5, 1);
+  // On the frame's top right, 16.5px above it and 18.5px past its right.
+  expect(x.y - lifted.y).toBeCloseTo(-16.5, 1);
   expect(x.x + x.width - (lifted.x + lifted.width)).toBeCloseTo(18.5, 1);
   const minus = page.getByRole('button', { name: 'EX 학생10001 대상 보스 빼기' });
   await expect(minus).toBeVisible();
@@ -280,12 +280,12 @@ test('the chosen block has ‹ › inside the card, and the list leaves them roo
   const e = await box(earlier);
   expect(e.width).toBeCloseTo(24, 1);
   expect(e.height).toBeCloseTo(24, 1);
-  // The first block's ‹ stays inside its card; the list has 18px above and 16px at the sides.
+  // The first block's ‹ stays inside its card; the list has 20px above and 16px at the sides.
   expect(e.x).toBeGreaterThanOrEqual(card.x);
   const padding = await page
     .locator('#card-s1 .block-list')
     .evaluate((element) => getComputedStyle(element).padding);
-  expect(padding).toBe('18px 16px 0px');
+  expect(padding).toBe('20px 16px 0px');
   const x = await box(page.getByRole('button', { name: 'EX 학생10001 블록 삭제' }).first());
   expect(x.y).toBeGreaterThanOrEqual(list.y);
 
@@ -499,4 +499,14 @@ test('the red × and the target "−" do not overlap, the "−" hit area (4.5px 
     minus.y + minus.height + reach <= remove.y ||
     remove.y + remove.height <= minus.y - reach;
   expect(apart, JSON.stringify({ remove, minus })).toBe(true);
+});
+
+test('a chosen, lifted plate keeps its line under the float shadow', async ({ page, context }) => {
+  await open(page, context);
+  await page.locator('[data-focus="block-a"]').click();
+  const plate = item(page, 'a');
+  await expect(plate).toHaveClass(/\bis-chosen\b/);
+  const shadow = await plate.evaluate((element) => getComputedStyle(element).boxShadow);
+  expect(shadow).toMatch(/inset/);
+  expect(shadow).toContain('1.5px');
 });

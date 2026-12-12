@@ -706,7 +706,7 @@ describe('the framed plate (direction.md 4.2 "Frame spacing")', () => {
     expect(plate.get('border')).toBe('0');
     expect(plate.get('background')).toBe('var(--fog)');
     expect(plate.get('border-radius')).toBe('var(--radius-m)');
-    expect(plate.get('box-shadow')).toBe('inset 0 0 0 1.5px var(--line-strong)');
+    expect(plate.get('box-shadow')).toBe('inset 0 0 0 1.5px var(--plate-line)');
     expect(plate.get('--block-edge')).toBe('0px');
     expect(plate.get('align-items')).toBe('center');
     expect(plate.get('gap')).toBe('0 var(--space-1)');
@@ -714,7 +714,7 @@ describe('the framed plate (direction.md 4.2 "Frame spacing")', () => {
 
   it('draws the pale plate with the same shape, only the line in --line', () => {
     const pale = onlyRule('.block.is-framed.is-pale');
-    expect([...pale]).toEqual([['box-shadow', 'inset 0 0 0 1.5px var(--line)']]);
+    expect([...pale]).toEqual([['--plate-line', 'var(--line)']]);
   });
 
   it('in forced colors swaps the shadow for a CanvasText border, the face lying over its edge', () => {
@@ -733,6 +733,15 @@ describe('the framed plate (direction.md 4.2 "Frame spacing")', () => {
     const badge = onlyRule('.block.is-framed .form-badge');
     expect(badge.get('top')).toBe('2px');
     expect(badge.get('left')).toBe('2px');
+  });
+
+  it('keeps the plate line under the float shadow of a lifted block', () => {
+    const lifted = onlyRule(
+      '.block.is-framed.has-tools:is(:focus-within, .is-chosen):not([data-drag-source])',
+    );
+    expect(lifted.get('box-shadow')).toBe(
+      'var(--shadow-float), inset 0 0 0 1.5px var(--plate-line)',
+    );
   });
 
   it('lets the press cover the whole plate, its right padding too', () => {

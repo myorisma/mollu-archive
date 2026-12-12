@@ -2314,17 +2314,18 @@ input {
  */
 .block.is-framed {
   --block-edge: 0px;
+  --plate-line: var(--line-strong);
   align-items: center;
   gap: 0 var(--space-1);
   padding: 0 6px 0 0;
   border: 0;
   border-radius: var(--radius-m);
   background: var(--fog);
-  box-shadow: inset 0 0 0 1.5px var(--line-strong);
+  box-shadow: inset 0 0 0 1.5px var(--plate-line);
 }
 
 .block.is-framed.is-pale {
-  box-shadow: inset 0 0 0 1.5px var(--line);
+  --plate-line: var(--line);
 }
 
 .block.is-framed > .block-press {
@@ -6726,11 +6727,11 @@ details[open] > .fold-summary::after {
  * whole, and shows its red × on the top right, which deletes the whole action, and a target's "−"
  * on the target's top left, which takes the target out (R1). The chosen block also has ‹ › at its
  * sides to move it. The "+" of a block without a target always shows (Fd). The block list has room
- * round it (18px above, at least the 14px asked, as the × sits 14px over the frame and lifts 3px;
+ * round it (20px above, as the × sits 16.5px over the frame and lifts 3px;
  * 16px at the sides) so a lifted × or the ‹ of a line's first block is not cut by the steps box.
  */
 .tactic-card.is-editing .block-list {
-  padding: 18px 16px 0;
+  padding: 20px 16px 0;
 }
 
 .block.has-tools:is(:focus-within, .is-chosen):not([data-drag-source]) {
@@ -6744,6 +6745,21 @@ details[open] > .fold-summary::after {
     z-index: 3;
     box-shadow: var(--shadow-float);
     transform: translateY(-3px);
+  }
+}
+
+/* A lifted plate keeps its line under the float shadow. */
+.block.is-framed.has-tools:is(:focus-within, .is-chosen):not([data-drag-source]) {
+  box-shadow:
+    var(--shadow-float),
+    inset 0 0 0 1.5px var(--plate-line);
+}
+
+@media (hover: hover) {
+  .block.is-framed.has-tools:hover:not([data-drag-source]) {
+    box-shadow:
+      var(--shadow-float),
+      inset 0 0 0 1.5px var(--plate-line);
   }
 }
 
@@ -6798,12 +6814,12 @@ details[open] > .fold-summary::after {
   }
 }
 
-/* The red ×: 24px, 6px round, a paper halo. 14.5px above the frame, so a lifted chosen block keeps
-   it inside the list's 18px top padding, and 18.5px past its right: on a 44px plate it then clears
-   the "+" (right 6px in, 6px below the top) by 0.5px sideways and the › (10px below the top) by
-   0.5px upward, so axe's target-size sees no overlap. */
+/* The red ×: 24px, 6px round, a paper halo. 16.5px above the frame, which a lifted chosen block
+   (3px) keeps inside the list's 20px top padding, and 18.5px past its right: on a 44px plate it
+   then clears the "+" (right 6px in) sideways and the › (10px below the top) upward, so axe's
+   target-size sees no overlap. */
 .block-delete {
-  top: calc(-14.5px - var(--block-edge));
+  top: calc(-16.5px - var(--block-edge));
   right: calc(-18.5px - var(--block-edge));
   width: 24px;
   height: 24px;
