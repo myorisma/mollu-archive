@@ -255,8 +255,7 @@ class MyTacticService(
                         MyTacticSort.CREATED -> newest
                         MyTacticSort.LIKES -> listOf(TacticCards.likeCount.desc()) + newest
                     },
-                )
-                .limit(PAGE_SIZE)
+                ).limit(PAGE_SIZE)
                 // A Long: a large page number must not overflow into an earlier page.
                 .offset((page - 1).toLong() * PAGE_SIZE)
                 .fetch()
