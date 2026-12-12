@@ -18,6 +18,7 @@ import {
   SMALL_DOCUMENT,
   titleBox,
 } from './editor';
+import { settledBox } from './ink';
 import { READ_EXAMPLE_ID, readPath } from './tactics';
 import { applyDarkTheme } from './theme-attribute';
 
@@ -499,12 +500,12 @@ test('below 40rem the video button sits right after the like', async ({ page }) 
     await page.setViewportSize({ width, height: 844 });
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    const likeBox = await page.locator(like).boundingBox();
-    const playBox = await page
-      .locator('.read-strip')
-      .getByRole('button', { name: '참고 영상' })
-      .boundingBox();
-    if (likeBox === null || playBox === null) throw new Error(`not drawn at ${width}`);
+    // The font and the counts settle the row's line first; a box read before that is off by 2px.
+    await page.evaluate(() => document.fonts.ready);
+    const likeBox = await settledBox(page.locator(like));
+    const playBox = await settledBox(
+      page.locator('.read-strip').getByRole('button', { name: '참고 영상' }),
+    );
     const gap = playBox.x - (likeBox.x + likeBox.width);
     expect(gap, `the gap after the like at ${width}`).toBeGreaterThanOrEqual(0);
     expect(gap, `the gap after the like at ${width}`).toBeLessThanOrEqual(16);
