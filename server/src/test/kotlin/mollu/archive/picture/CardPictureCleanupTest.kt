@@ -173,8 +173,23 @@ class CardPictureCleanupTest : CardPictureDbTest() {
 
     @Test
     fun `a fork's copy still not stored after 30 minutes gets its copy job again`() {
-        val lost = insertPicture(tacticId, author, state = "attached", sourceId = SOURCE, stored = false, createdAgo = Duration.ofMinutes(31))
-        insertPicture(tacticId, author, state = "attached", sourceId = SOURCE, stored = false, createdAgo = Duration.ofMinutes(10))
+        val lost =
+            insertPicture(
+                tacticId,
+                author,
+                state = "attached",
+                sourceId = SOURCE,
+                stored = false,
+                createdAgo = Duration.ofMinutes(31),
+            )
+        insertPicture(
+            tacticId,
+            author,
+            state = "attached",
+            sourceId = SOURCE,
+            stored = false,
+            createdAgo = Duration.ofMinutes(10),
+        )
         insertPicture(tacticId, author, state = "attached", sourceId = SOURCE, createdAgo = Duration.ofHours(2))
         insertPicture(
             tacticId,
@@ -220,7 +235,8 @@ class CardPictureCleanupTest : CardPictureDbTest() {
 
     @Test
     fun `an attached upload still not stored after a day is never given up, and its job stays`() {
-        val attached = insertPicture(tacticId, author, state = "attached", stored = false, files = false, createdAgo = PAST_GRACE)
+        val attached =
+            insertPicture(tacticId, author, state = "attached", stored = false, files = false, createdAgo = PAST_GRACE)
         waitingUpload(attached)
 
         cleanup.run(store)
@@ -293,7 +309,6 @@ class CardPictureCleanupTest : CardPictureDbTest() {
         Files.write(spool.resolve("$id${CardPictureSpool.THUMB}"), byteArrayOf(2))
         CardPictureSpool(spool).writeJob(id, SpoolAction.UPLOAD)
     }
-
 
     /**
      * Waits until another connection waits for a lock: the cleanup's `for update` on the row this
