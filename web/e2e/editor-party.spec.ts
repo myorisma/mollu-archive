@@ -798,11 +798,26 @@ test('the group bar ends on the outer card edges, EMPTY slots counted', async ({
   test.slow();
   await signUp(page, MEMBER_SUBJECT, '작성자');
   const publicId = await createTactic(context, page, { document: SMALL_DOCUMENT });
-  for (const width of [1280, 390, 320]) {
+  for (const width of [1280, 390, 360, 320]) {
     await page.setViewportSize({ width, height: 900 });
     await openEditor(page, publicId);
     await expect(board(page).locator('.fcard-empty')).toHaveCount(3);
     await expectBarsOnTheEdges(page, '.party-panel:not([hidden]) .party-setup', `editor ${width}`);
+    // The four-card row stays inside the 편성 surface's content box (direction.md 51.1).
+    const row = await board(page).evaluate((setup) => {
+      const style = getComputedStyle(setup);
+      const inner =
+        setup.getBoundingClientRect().right -
+        Number.parseFloat(style.borderRightWidth) -
+        Number.parseFloat(style.paddingRight);
+      const rights = [...setup.querySelectorAll('.fcards')].map(
+        (cards) => cards.getBoundingClientRect().right,
+      );
+      return { right: Math.max(...rights), inner };
+    });
+    expect(row.right, `editor ${width}: the card row inside the surface`).toBeLessThanOrEqual(
+      row.inner + 0.5,
+    );
   }
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 900 });

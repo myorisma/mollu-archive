@@ -6739,6 +6739,13 @@ details[open] > .fold-summary::after {
   margin-bottom: var(--space-5);
 }
 
+/* Under 22.5rem the four window-sized cards need the room: 12px at the sides (docs PR 323). */
+@media (width < 22.5rem) {
+  .party-setup {
+    padding-inline: 12px;
+  }
+}
+
 /* The name row above the 편성 (direction.md 32.8): the name large, the pencil, the delete at the end.
    One line always (names never wrap): a long name is cut with an ellipsis, whole in its title. */
 .party-name-row {
