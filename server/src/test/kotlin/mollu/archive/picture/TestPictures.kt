@@ -61,6 +61,35 @@ object TestPictures {
                 ImageIO.write(image, "jpeg", it)
             }.toByteArray()
 
+    /**
+     * A progressive JPEG of [image] (the JDK's default scan script) with its last scan repeated
+     * [extraScans] times before the end: a scan bomb, which libjpeg decodes with warnings only.
+     */
+    fun progressiveJpeg(
+        image: BufferedImage,
+        extraScans: Int,
+    ): ByteArray {
+        val writer = ImageIO.getImageWritersByFormatName("jpeg").next()
+        val param = writer.defaultWriteParam
+        param.progressiveMode = ImageWriteParam.MODE_DEFAULT
+        val out = ByteArrayOutputStream()
+        MemoryCacheImageOutputStream(out).use {
+            writer.output = it
+            writer.write(null, IIOImage(image, null, null), param)
+        }
+        writer.dispose()
+        val jpeg = out.toByteArray()
+        // The last scan runs from its SOS marker to the EOI marker; an FF in scan data is followed by 00.
+        var sos = jpeg.size - 2
+        while (!(jpeg[sos] == 0xFF.toByte() && jpeg[sos + 1] == 0xDA.toByte())) sos--
+        val result = ByteArrayOutputStream()
+        result.write(jpeg, 0, jpeg.size - 2)
+        repeat(extraScans) { result.write(jpeg, sos, jpeg.size - 2 - sos) }
+        result.write(0xFF)
+        result.write(0xD9)
+        return result.toByteArray()
+    }
+
     /** A lossless or lossy WebP of [image], through the JNI encoder. */
     fun webp(
         image: BufferedImage,

@@ -159,6 +159,15 @@ class CardPictureCodecTest {
     }
 
     @Test
+    fun `a progressive JPEG of more than 64 scans is pictureFormat, before it is decoded`() {
+        val image = TestPictures.marked(64, 64)
+        // A few repeated scans still decode: what is refused is the number of scans.
+        val fine = codec.process(TestPictures.progressiveJpeg(image, extraScans = 10))
+        assertEquals(64 to 64, fine.large.width to fine.large.height)
+        assertEquals(PictureRejection.FORMAT, rejection(TestPictures.progressiveJpeg(image, extraScans = 100)))
+    }
+
+    @Test
     fun `an APNG and an animated WebP give their first frame`() {
         for (bytes in listOf(TestPictures.apng(), TestPictures.animatedWebp())) {
             val picture = codec.process(bytes)
