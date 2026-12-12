@@ -300,7 +300,8 @@ export function keepClear(scroller: HTMLElement, target: EventTarget) {
   if (sticky !== undefined) {
     const room = view.left + scroller.clientLeft + scroller.clientWidth - sticky.right;
     if (box.width > room) {
-      target.scrollIntoView?.({ block: 'nearest', inline: 'start' });
+      // Already clear of the columns, it stays: asked again, Chromium nudges it a few pixels.
+      if (box.left < sticky.right) target.scrollIntoView?.({ block: 'nearest', inline: 'start' });
       return;
     }
   }

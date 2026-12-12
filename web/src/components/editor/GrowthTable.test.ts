@@ -25,6 +25,12 @@ describe('keepClear', () => {
     expect(chip.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest', inline: 'start' });
   });
 
+  it('leaves a control wider than the room alone once its start edge is clear', () => {
+    const { scroller, chip } = table(263, 112);
+    keepClear(scroller, chip);
+    expect(chip.scrollIntoView).not.toHaveBeenCalled();
+  });
+
   it('leaves the nearest scroll to a control that fits and is under the columns', () => {
     const { scroller, chip } = table(250, 80);
     keepClear(scroller, chip);
