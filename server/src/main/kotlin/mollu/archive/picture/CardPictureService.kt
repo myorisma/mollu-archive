@@ -8,6 +8,9 @@ import mollu.archive.assets.LocalFolderAssetStore
 import mollu.archive.jooq.tables.references.CARD_PICTURES
 import mollu.archive.security.AuthClock
 import mollu.archive.security.Viewer
+import mollu.archive.tactic.TacticException
+import mollu.archive.tactic.TacticLimits
+import mollu.archive.tactic.TacticProblemCode
 import mollu.archive.tactic.TacticService
 import org.jooq.DSLContext
 import org.springframework.beans.factory.DisposableBean
@@ -18,6 +21,8 @@ import org.springframework.stereotype.Service
 import java.nio.file.Path
 import java.security.MessageDigest
 import java.security.SecureRandom
+import java.time.Duration
+import java.time.Instant
 import java.time.ZoneOffset
 import java.util.HexFormat
 
@@ -72,6 +77,9 @@ class CardPictureService(
     private val spool = CardPictureSpool(Path.of(properties.spool))
     private val random = SecureRandom()
 
+    /** Every attempt of the last hour, refused and failed ones too; the rows count as well. */
+    internal val attempts = UploadAttempts(TacticLimits.PICTURE_UPLOADS_PER_HOUR, Duration.ofHours(1))
+
     private val localStore: AssetStore? by lazy {
         if (assets.isLocal) LocalFolderAssetStore(AssetStores.localFolder(assets.storeRoot)) else null
     }
@@ -86,6 +94,8 @@ class CardPictureService(
         val tacticId = tactics.authorsTacticId(publicId, viewer)
         // Before the decode: a refused upload costs no permit.
         pictures.checkUpload(tacticId, viewer.memberId)
+        // Counted before the decode, so a file the codec refuses or a 503 is no free try.
+        attempts.count(viewer.memberId, clock.now())
         val picture = gate.run { codec.process(bytes) }
         val id = PICTURE_ID_PREFIX + hex(PICTURE_ID_BYTES)
         val name = hex(KEY_BYTES) + "." + picture.format.extension
@@ -146,4 +156,36 @@ class CardPictureService(
         /** 128 bits: 32 hex digits. */
         private const val KEY_BYTES = 16
     }
+}
+
+/**
+ * Upload attempts per member within [window], in memory (spec 6.5 limits, `pictureHourly`): every
+ * attempt that reaches the decode counts, whatever became of it. A restart forgets them; the rows of
+ * the last hour still count ([CardPictures.checkUpload]).
+ */
+internal class UploadAttempts(
+    private val limit: Int,
+    private val window: Duration,
+) {
+    private val times = HashMap<Long, ArrayDeque<Instant>>()
+
+    /** Counts an attempt of [memberId] at [now], or throws `pictureHourly` when [limit] are in the window. */
+    @Synchronized
+    fun count(
+        memberId: Long,
+        now: Instant,
+    ) {
+        val since = now.minus(window)
+        for (member in times.values) {
+            while (member.isNotEmpty() && !member.first().isAfter(since)) member.removeFirst()
+        }
+        times.values.removeIf { it.isEmpty() }
+        val mine = times.getOrPut(memberId) { ArrayDeque() }
+        if (mine.size >= limit) throw TacticException(TacticProblemCode.PICTURE_HOURLY)
+        mine.addLast(now)
+    }
+
+    /** For tests, whose member IDs start again with each emptied table. */
+    @Synchronized
+    fun clear() = times.clear()
 }

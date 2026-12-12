@@ -8,6 +8,7 @@ import mollu.archive.tactic.TacticApiTest
 import mollu.archive.tactic.TacticDbTest
 import mollu.archive.tactic.document.TacticDocument
 import org.junit.jupiter.api.BeforeEach
+import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.MediaType
 import org.springframework.mock.web.MockHttpServletResponse
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user
@@ -38,8 +39,12 @@ abstract class CardPictureDbTest : TacticDbTest() {
     val json: JsonMapper = JsonMapper.builder().build()
     private val random = SecureRandom()
 
+    @Autowired
+    lateinit var pictureService: CardPictureService
+
     @BeforeEach
     fun emptyFolders() {
+        pictureService.attempts.clear()
         for (folder in listOf(spool, objects.resolve("user/card-pictures"))) {
             if (!Files.exists(folder)) continue
             Files.walk(folder).use { paths ->
