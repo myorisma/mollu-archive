@@ -2,7 +2,7 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 import { table, withDatabase } from './accounts';
 import { expectBreaksAtSpaces, expectFits } from './editor';
 import { bossBannerKey } from './global-setup';
-import { READ_BOSS } from './tactics';
+import { READ_BOSS, waitFilterReady } from './tactics';
 
 // The boss banners (step 11e, direction.md 20). The run's asset folder has a 1×1 PNG as the run's
 // boss's banner (global-setup.ts), as the upload and fill commands would leave it. The list filter
@@ -27,6 +27,7 @@ test('the bosses api names the banner, and the banner is served as png', async (
 
 test('the list filter picks a boss from banner rows with the keys', async ({ page }) => {
   await page.goto('/tactics');
+  await waitFilterReady(page);
   await expect(box(page)).toContainText('전체');
   await expect(box(page)).toHaveAttribute('aria-expanded', 'false');
 
@@ -66,6 +67,7 @@ test('the list filter picks a boss from banner rows with the keys', async ({ pag
 test('a phone draws the rows 56px and the filter box 56px', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await page.goto(`/tactics?boss=${READ_BOSS.key}`);
+  await waitFilterReady(page);
   await page.locator('details.filter-fold > summary').click();
   await expect(box(page)).toContainText(READ_BOSS.name);
   expect((await box(page).boundingBox())?.height).toBe(56);
@@ -113,6 +115,7 @@ async function longBossTest(
   try {
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/tactics');
+    await waitFilterReady(page);
     if (width < 768) await page.locator('details.filter-fold > summary').click();
     await box(page).click();
     const row = page.getByRole('option', { name: LONG_BOSS.name, exact: true });

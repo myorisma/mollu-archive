@@ -33,6 +33,7 @@ export function BossPicker({
   emptyOption = false,
   off,
   className,
+  disabled = false,
 }: {
   label: string;
   bosses: readonly Boss[];
@@ -42,6 +43,8 @@ export function BossPicker({
   emptyOption?: boolean;
   off?: BossOff;
   className?: string;
+  /** Not yet usable (the list filter while its bosses load): focusable, opens nothing. */
+  disabled?: boolean;
 }) {
   const id = useId();
   const labelId = `${id}-label`;
@@ -91,9 +94,10 @@ export function BossPicker({
           aria-expanded={open}
           aria-controls={listId}
           aria-activedescendant={open ? optionId(active) : undefined}
+          aria-disabled={disabled || undefined}
           className={picked ? 'boss-picker-box is-set' : 'boss-picker-box'}
-          onClick={toggle}
-          onKeyDown={onKeyDown}
+          onClick={disabled ? undefined : toggle}
+          onKeyDown={disabled ? undefined : onKeyDown}
           onBlur={close}
         >
           {picked ? (

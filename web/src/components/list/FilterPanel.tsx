@@ -91,6 +91,8 @@ export function FilterPanel({
   change,
   detail,
   member = false,
+  loading = false,
+  failed = false,
 }: {
   filter: ListFilter;
   data: FilterData;
@@ -98,6 +100,10 @@ export function FilterPanel({
   detail: DetailFold;
   /** A member also has "좋아요한 택틱" (direction.md 5.9 "좋아요한 택틱 filter"). */
   member?: boolean;
+  /** While the students and bosses load: the panel is drawn, its pickers off (5.9 "While waiting"). */
+  loading?: boolean;
+  /** They failed to load: the pickers stay off, and nothing says they are still coming. */
+  failed?: boolean;
 }) {
   const headId = useId();
   const detailId = useId();
@@ -108,7 +114,14 @@ export function FilterPanel({
         <h2 id={headId}>조건</h2>
         <ClearButton filter={filter} change={change} />
       </div>
-      <BossConditions filter={filter} data={data} change={change} member={member} />
+      <BossConditions
+        filter={filter}
+        data={data}
+        change={change}
+        member={member}
+        loading={loading}
+        failed={failed}
+      />
       {/* The toggle at the start of the dotted line: a button, not <details>, so the page can
           open it (direction.md 5.9 "Detail fold"). */}
       <div className="filter-detail-bar">
@@ -126,9 +139,9 @@ export function FilterPanel({
         <hr className="filter-sep" />
       </div>
       <div id={detailId} className="filter-detail" hidden={!detail.open}>
-        <StudentRow kind="include" filter={filter} data={data} change={change} />
-        <StudentRow kind="exclude" filter={filter} data={data} change={change} />
-        <StudentRow kind="assist" filter={filter} data={data} change={change} />
+        <StudentRow kind="include" filter={filter} data={data} change={change} loading={loading} />
+        <StudentRow kind="exclude" filter={filter} data={data} change={change} loading={loading} />
+        <StudentRow kind="assist" filter={filter} data={data} change={change} loading={loading} />
         <GradeMatchRow filter={filter} change={change} />
         <PartiesRow filter={filter} change={change} />
       </div>
@@ -258,11 +271,15 @@ function BossConditions({
   data,
   change,
   member,
+  loading,
+  failed,
 }: {
   filter: ListFilter;
   data: FilterData;
   change: FilterChange;
   member: boolean;
+  loading: boolean;
+  failed: boolean;
 }) {
   const set = (part: Partial<ListFilter>) => change({ ...filter, ...part });
   return (
@@ -273,8 +290,10 @@ function BossConditions({
         bosses={data.bosses}
         value={filter.boss}
         onChange={(boss) => set({ boss })}
-        empty="전체"
+        // A boss from the address already filters the list: not "전체" until its name is known.
+        empty={loading && !failed && filter.boss !== null ? '불러오는 중' : '전체'}
         emptyOption
+        disabled={loading}
       />
       <Toggles
         label="콘텐츠"
@@ -367,11 +386,13 @@ function StudentRow({
   filter,
   data,
   change,
+  loading,
 }: {
   kind: PickKind;
   filter: ListFilter;
   data: FilterData;
   change: FilterChange;
+  loading: boolean;
 }) {
   const row = ROWS[kind];
   const labelId = useId();
@@ -445,7 +466,10 @@ function StudentRow({
               aria-haspopup="dialog"
               aria-label={row.title}
               aria-describedby={noteId}
-              onClick={() => setPicking(true)}
+              aria-disabled={loading || undefined}
+              onClick={() => {
+                if (!loading) setPicking(true);
+              }}
             >
               <span aria-hidden="true">+</span>
               {row.add}
@@ -551,12 +575,16 @@ export function FoldedPanel({
   change,
   detail,
   member = false,
+  loading = false,
+  failed = false,
 }: {
   filter: ListFilter;
   data: FilterData;
   change: FilterChange;
   detail: DetailFold;
   member?: boolean;
+  loading?: boolean;
+  failed?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const summaryRef = useRef<HTMLElement>(null);
@@ -573,7 +601,15 @@ export function FoldedPanel({
           조건 선택
           {count > 0 && <span className="filter-fold-count"> · {count}개 선택</span>}
         </summary>
-        <FilterPanel filter={filter} data={data} change={change} detail={detail} member={member} />
+        <FilterPanel
+          filter={filter}
+          data={data}
+          change={change}
+          detail={detail}
+          member={member}
+          loading={loading}
+          failed={failed}
+        />
       </details>
       {!open && chips.length > 0 && (
         // biome-ignore lint/a11y/noRedundantRoles: WebKit drops the list role without it
