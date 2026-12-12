@@ -412,9 +412,12 @@ describe('the type', () => {
       '.label-tab: var(--size-2xs)',
       // The formation card's variant line, its form plate, a small card's name and a phone's role box (direction.md
       // 5.8 "편성 카드").
+      // The fallback text of a missing picture and the longest names under a card (direction.md 44.2).
+      '.fcard-noface: var(--size-2xs)',
       '.fcard-variant: var(--size-2xs)',
       '.form-plate: var(--size-2xs)',
       '.fcard-mini .fcard-noface: var(--size-2xs)',
+      '@media (width < 48rem) .fcard-base.is-long: var(--size-2xs)',
       '@media (width < 48rem) .fcard-role: var(--size-2xs)',
       '.spec-order: var(--size-2xs)',
       '.student-figure: var(--size-2xs)',
