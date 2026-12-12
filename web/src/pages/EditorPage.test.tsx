@@ -2070,7 +2070,7 @@ describe('EditorPage: the growth table', () => {
     const heads = within(table)
       .getAllByRole('rowheader')
       .map((head) => head.textContent);
-    expect(heads).toEqual([ME, `${ASSIST}조력자`]);
+    expect(heads).toEqual([ME, `${ASSIST}, 조력자A`]);
     expect(starValue()).toBe('w3');
     expect(cell(`${ME} EX 스킬 1~5`).value).toBe('5');
     expect(cell(`${ME} 강화 스킬 1~10`).value).toBe('');
