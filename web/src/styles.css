@@ -8897,6 +8897,13 @@ li[data-dnd-dragging] > .drag-handle {
   color: var(--ink-muted);
 }
 
+/* Off while the list filter's bosses load (5.9 "While waiting"): the tool button's off edge. */
+.boss-picker-box[aria-disabled="true"] {
+  border-style: dashed;
+  border-color: var(--line-off);
+  cursor: not-allowed;
+}
+
 /* A filter with a boss: the picked chip's 2px --ink edge (5.9). */
 .filter-boss .boss-picker-box.is-set {
   border: 2px solid var(--ink);

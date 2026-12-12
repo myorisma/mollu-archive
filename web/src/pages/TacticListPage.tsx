@@ -44,6 +44,9 @@ const PATH = '/tactics';
 /** Below it the panel folds (direction.md 5.9 "폰"). */
 const NARROW = '(width < 48rem)';
 
+/** The panel's data before the students and bosses come: no names, no picks. */
+const NO_DATA: FilterData = { students: [], bosses: [], names: new TacticNames([], []) };
+
 const byName = (a: Student, b: Student) => a.name.localeCompare(b.name, 'ko') || a.id - b.id;
 
 function documentTitle(page: number): string {
@@ -152,6 +155,9 @@ export function TacticListPage() {
     return () => controller.abort();
   }, []);
 
+  const ready = data.status === 'loaded';
+  const filterData = ready ? data.data : NO_DATA;
+
   const [answer, setAnswer] = useState<Answer | null>(null);
   useEffect(() => {
     if (asked === null || waitAccount) return;
@@ -244,30 +250,37 @@ export function TacticListPage() {
           </a>
         )}
       </div>
-      {data.status === 'loading' && <p role="status">조건을 불러오는 중입니다.</p>}
+      {data.status === 'loading' && (
+        <p role="status" className="visually-hidden">
+          조건을 불러오는 중입니다.
+        </p>
+      )}
       {data.status === 'failed' && (
         <p role="alert" className="error">
           {errorMessage(data.error, '조건 목록을 불러오지 못했습니다.')}
         </p>
       )}
-      {data.status === 'loaded' &&
-        (narrow ? (
-          <FoldedPanel
-            filter={draft}
-            data={data.data}
-            change={change}
-            detail={detail}
-            member={member}
-          />
-        ) : (
-          <FilterPanel
-            filter={draft}
-            data={data.data}
-            change={change}
-            detail={detail}
-            member={member}
-          />
-        ))}
+      {/* Drawn at once, its pickers off until the students and bosses come, so the cards below
+          do not drop (direction.md 5.9 "While waiting"). */}
+      {narrow ? (
+        <FoldedPanel
+          filter={draft}
+          data={filterData}
+          change={change}
+          detail={detail}
+          member={member}
+          loading={!ready}
+        />
+      ) : (
+        <FilterPanel
+          filter={draft}
+          data={filterData}
+          change={change}
+          detail={detail}
+          member={member}
+          loading={!ready}
+        />
+      )}
       <div className="list-bar">
         <p className="list-count" role="status">
           {list
