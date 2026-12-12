@@ -8,11 +8,14 @@ import {
   withDatabase,
 } from './accounts';
 import { createTactic } from './editor';
+import { E2E_STUDENT } from './global-setup';
 import { readPath } from './tactics';
 
 // A formation card's names never wrap (direction.md 44): the label under the card, the variant
 // line and the fallback text in place of a missing picture are one line each and stay inside the
-// card. The students are this test's only, taken out again at its end. None has a picture.
+// card. The students are this test's only, taken out again at its end. All but 9806 have no
+// picture; 9806 has the run's test icon (E2E_STUDENT.imageKey), so its card draws the picture and
+// not the fallback text (44.2: with and without pictures).
 
 const STUDENTS = [
   { id: 9801, name: '미사카 미코토', form: null },
@@ -20,6 +23,7 @@ const STUDENTS = [
   { id: 9803, name: '하나에(크리스마스)', form: null },
   { id: 9804, name: '호시노(무장)', form: 1 },
   { id: 9805, name: '쇼쿠호 미사키', form: null },
+  { id: 9806, name: '아이리 알레프 제로(수영복)', form: 1, imageKey: E2E_STUDENT.imageKey },
 ] as const;
 
 test.beforeEach(async () => {
@@ -35,9 +39,9 @@ test.beforeEach(async () => {
         `insert into ${table('students')}
            (id, origin, name, role, tactic_role, attack_type, defense_type, released_jp,
             released_global, image_key, form_no, created_at, updated_at)
-         values ($1, 'manual', $2, 'striker', null, 'explosion', 'light', true, true, null, $3,
+         values ($1, 'manual', $2, 'striker', null, 'explosion', 'light', true, true, $4, $3,
                  now(), now())`,
-        [student.id, student.name, student.form],
+        [student.id, student.name, student.form, 'imageKey' in student ? student.imageKey : null],
       );
     }
   });
@@ -61,7 +65,7 @@ const PARTY = {
   parties: [
     {
       members: [
-        { slot: 'striker1', studentId: 9001, assist: false },
+        { slot: 'striker1', studentId: 9806, assist: false },
         { slot: 'striker2', studentId: 9801, assist: false },
         { slot: 'striker3', studentId: 9802, assist: false },
         { slot: 'striker4', studentId: 9804, assist: false },
@@ -85,6 +89,8 @@ for (const width of [390, 768, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(readPath(id));
     await expect(page.locator('.fcard-base').first()).toBeVisible();
+    // The long-named student with a picture shows it, not the fallback text.
+    await expect(page.locator('.fcard-face').first()).toBeVisible();
 
     const bad = await page.evaluate(() => {
       const out: string[] = [];
