@@ -513,15 +513,42 @@ test('a chosen, lifted plate keeps its line under the float shadow', async ({ pa
   expect(shadow).toContain('1.5px');
 });
 
-test('the red × overlaps neither ‹ › nor "+" on every kind of chosen block', async ({
+test('the red × overlaps neither ‹ › nor "+" on short and tall chosen blocks', async ({
   page,
   context,
 }) => {
-  await open(page, context);
-  for (const id of ['a', 'b', 'c', 'd', 'g']) {
+  // A student without a face is drawn as a name, so its block is short (about 32px, like the
+  // busy tactic's first block): the rows 'x' and 'y' are those, with and without a target.
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const faceless = [
+    { type: 'ex', id: 'x', studentId: 9001, target: { kind: 'boss' } },
+    { type: 'ex', id: 'y', studentId: 9001 },
+  ];
+  const publicId = await createTactic(context, page, {
+    document: {
+      ...DOCUMENT,
+      parties: [
+        {
+          ...DOCUMENT.parties[0],
+          steps: [
+            {
+              ...DOCUMENT.parties[0].steps[0],
+              blocks: [...DOCUMENT.parties[0].steps[0].blocks, ...faceless],
+            },
+          ],
+        },
+      ],
+    },
+  });
+  await openEditor(page, publicId);
+  await page.locator('#card-s1 .card-toggle').click();
+  await expect(item(page, 'a')).toBeVisible();
+  let shortest = 100;
+  for (const id of ['a', 'b', 'c', 'd', 'g', 'x', 'y']) {
     await page.locator(`[data-focus="block-${id}"]`).click();
     const block = item(page, id);
     await expect(block).toHaveClass(/is-chosen/);
+    shortest = Math.min(shortest, (await box(block)).height);
     const remove = await box(block.locator('.block-delete'));
     const others = block.locator('.block-move, .target-add');
     for (const other of await others.all()) {
@@ -534,4 +561,6 @@ test('the red × overlaps neither ‹ › nor "+" on every kind of chosen block'
       expect(apart, JSON.stringify({ id, remove, o })).toBe(true);
     }
   }
+  // The faceless blocks are really short.
+  expect(shortest).toBeLessThan(40);
 });
