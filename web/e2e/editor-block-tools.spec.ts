@@ -472,3 +472,21 @@ test('the red × of a pale plate does not cover its "+"', async ({ page, context
   const add = await box(pale.locator('.target-add'));
   expect(remove.y + remove.height).toBeLessThanOrEqual(add.y + 0.5);
 });
+
+test('the red × and the target "−" do not overlap, the "−" hit area (4.5px more) included', async ({
+  page,
+  context,
+}) => {
+  await open(page, context);
+  await page.locator('[data-focus="block-a"]').click();
+  const plate = item(page, 'a');
+  const remove = await box(plate.locator('.block-delete'));
+  const minus = await box(plate.locator('.target-remove'));
+  const reach = 4.5;
+  const apart =
+    minus.x + minus.width + reach <= remove.x ||
+    remove.x + remove.width <= minus.x - reach ||
+    minus.y + minus.height + reach <= remove.y ||
+    remove.y + remove.height <= minus.y - reach;
+  expect(apart, JSON.stringify({ remove, minus })).toBe(true);
+});
