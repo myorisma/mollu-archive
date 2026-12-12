@@ -464,6 +464,8 @@ test('the target picker and 내용 수정 give the focus back to the button the 
   await expect(edit).toBeFocused();
 });
 
+// Every state that shows the × (hover, focus, chosen) lifts the block 3px, reduced motion included, so
+// there is no unlifted × to check.
 test('the red × of a chosen plate overlaps neither the "+" nor the ›', async ({
   page,
   context,
@@ -509,27 +511,4 @@ test('a chosen, lifted plate keeps its line under the float shadow', async ({ pa
   const shadow = await plate.evaluate((element) => getComputedStyle(element).boxShadow);
   expect(shadow).toMatch(/inset/);
   expect(shadow).toContain('1.5px');
-});
-
-test('the red × of an unlifted plate overlaps neither the "+" nor the ›', async ({
-  page,
-  context,
-}) => {
-  await open(page, context);
-  // Reduced motion shows the tools without the 3px lift.
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.locator('[data-focus="block-b"]').click();
-  const pale = item(page, 'b');
-  await expect(pale).toHaveClass(/\bis-chosen\b/);
-  expect(await pale.evaluate((element) => getComputedStyle(element).transform)).toBe('none');
-  const remove = await box(pale.locator('.block-delete'));
-  for (const other of [pale.locator('.target-add'), pale.locator('.block-move.is-later')]) {
-    const o = await box(other);
-    const apart =
-      remove.x + remove.width <= o.x + 0.1 ||
-      o.x + o.width <= remove.x + 0.1 ||
-      remove.y + remove.height <= o.y + 0.1 ||
-      o.y + o.height <= remove.y + 0.1;
-    expect(apart, JSON.stringify({ remove, o })).toBe(true);
-  }
 });
