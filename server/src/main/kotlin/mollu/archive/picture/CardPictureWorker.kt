@@ -26,11 +26,14 @@ import java.util.HexFormat
  *
  * - **upload**: the row's two spool files, checked again, go under the row's keys; the row gets
  *   `stored_at`. Nothing is put for a removed row.
- * - **copy** (a fork): the objects of a stored, not removed row of the same family (the same
+ * - **copy** (a fork): the objects of a stored row of the same family (the same
  *   `source_picture_id`, or the first upload itself) and the same SHA-256 go under the row's keys.
- * - **delete**: only for a removed row. Both keys are deleted, both paths invalidated (not for an
- *   orphan, which nobody else has seen), and `stored_at` is emptied: the cleanup then knows the
- *   objects are gone.
+ *   The source may be removed by its author (`deleted`) while its objects remain, so the author's
+ *   delete does not reach the fork's copy (spec 6.6, plan 7); an `admin` removal takes the family.
+ * - **delete**: only for a removed row. While a not removed row of the same family and SHA-256
+ *   still waits for its copy (`stored_at` empty), the job stays and the objects with it. Otherwise
+ *   both keys are deleted, both paths invalidated (not for an orphan, which nobody else has seen),
+ *   and `stored_at` is emptied: the cleanup then knows the objects are gone.
  *
  * A job never names a key or a path: the keys come from the row, and their form is checked here
  * too. A job with no row, or nothing left to do, is dropped with its files. A job that fails (the
@@ -171,8 +174,11 @@ class CardPictureWorker(
                         .coalesce(CARD_PICTURES.SOURCE_PICTURE_ID, CARD_PICTURES.ID)
                         .eq(family)
                         .and(CARD_PICTURES.CONTENT_SHA256.eq(row.contentSha256))
-                        .and(CARD_PICTURES.STATE.ne(CardPictures.REMOVED))
-                        .and(CARD_PICTURES.STORED_AT.isNotNull)
+                        .and(
+                            CARD_PICTURES.STATE
+                                .ne(CardPictures.REMOVED)
+                                .or(CARD_PICTURES.REMOVED_REASON.eq(CardPictures.DELETED)),
+                        ).and(CARD_PICTURES.STORED_AT.isNotNull)
                         .and(CARD_PICTURES.ID.ne(row.id)),
                 ).orderBy(CARD_PICTURES.STORED_AT, CARD_PICTURES.ID)
                 .limit(1)
@@ -196,6 +202,10 @@ class CardPictureWorker(
         // Never delete the objects of a live picture on a job's word.
         if (row.state != CardPictures.REMOVED) return Outcome.SKIPPED
         checkKeys(row)
+        // A fork's copy that waits for these objects goes first (spec 6.6, plan 7).
+        if (row.removedReason == CardPictures.DELETED && copyWaits(row)) {
+            throw IllegalStateException("a copy of the family waits for these objects")
+        }
         store.delete(row.storageKey!!)
         store.delete(row.thumbKey!!)
         if (row.removedReason != ORPHAN) cdn.invalidate(listOf("/${row.storageKey}", "/${row.thumbKey}"))
@@ -206,6 +216,19 @@ class CardPictureWorker(
             .execute()
         return Outcome.DELETED
     }
+
+    /** Whether a not removed row of [row]'s family and SHA-256 still waits for its copy. */
+    private fun copyWaits(row: CardPicturesRecord): Boolean =
+        dsl.fetchExists(
+            CARD_PICTURES,
+            DSL
+                .coalesce(CARD_PICTURES.SOURCE_PICTURE_ID, CARD_PICTURES.ID)
+                .eq(row.sourcePictureId ?: row.id!!)
+                .and(CARD_PICTURES.CONTENT_SHA256.eq(row.contentSha256))
+                .and(CARD_PICTURES.STATE.ne(CardPictures.REMOVED))
+                .and(CARD_PICTURES.STORED_AT.isNull)
+                .and(CARD_PICTURES.ID.ne(row.id)),
+        )
 
     private fun markStored(id: String) {
         dsl
