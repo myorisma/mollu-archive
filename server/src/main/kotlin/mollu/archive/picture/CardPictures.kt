@@ -399,7 +399,9 @@ class CardPictures(
 
     /**
      * Runs [action] after the transaction commits, or at once without one. A failure is logged, not
-     * thrown: the save has committed, and the next daily cleanup writes the jobs again.
+     * thrown: the save has committed, and the next daily cleanup writes the jobs again. Only the
+     * exception's class is logged: file system messages name the spool path, which holds the
+     * picture ID.
      */
     private fun afterCommit(
         what: String,
@@ -408,10 +410,12 @@ class CardPictures(
         val guarded = {
             try {
                 action()
-            } catch (e: RuntimeException) {
-                log.warn("Card picture {} jobs not written; the next daily cleanup writes them again", what, e)
-            } catch (e: java.io.IOException) {
-                log.warn("Card picture {} jobs not written; the next daily cleanup writes them again", what, e)
+            } catch (e: Exception) {
+                log.warn(
+                    "Card picture {} jobs not written ({}); the next daily cleanup writes them again",
+                    what,
+                    e.javaClass.simpleName,
+                )
             }
         }
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
