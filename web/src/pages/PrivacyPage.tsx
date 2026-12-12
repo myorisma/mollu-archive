@@ -8,6 +8,7 @@ import { TERMS_VERSION } from '../legal';
 export function PrivacyPage() {
   return (
     <article className="legal">
+      <title>개인정보처리방침 · 몰루 아카이브</title>
       <h1>개인정보처리방침</h1>
       <p className="draft">임시본(버전 {TERMS_VERSION}). 공개 전에 바뀝니다.</p>
 

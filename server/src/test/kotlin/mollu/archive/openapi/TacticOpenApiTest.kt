@@ -161,7 +161,7 @@ class TacticOpenApiTest {
                 .asString()
                 .removePrefix("#/components/schemas/")
 
-        assertEquals("CreateTacticResponse", answer("/api/v1/tactics/{publicId}/fork", "post", "201"))
+        assertEquals("ForkTacticResponse", answer("/api/v1/tactics/{publicId}/fork", "post", "201"))
         for (method in listOf("put", "delete")) {
             assertEquals("LikeResponse", answer("/api/v1/tactics/{publicId}/like", method, "200"))
         }
