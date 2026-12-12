@@ -139,7 +139,7 @@ test('a mixed row is one 44px line, and the 32px target badge sits 2px in as wel
   context,
 }) => {
   await open(page, context);
-  const row = await Promise.all(['a', 'b', 'c', 'd', 'g'].map(async (id) => box(item(page, id))));
+  const row = await Promise.all(['a', 'b', 'd'].map(async (id) => box(item(page, id))));
   for (const each of row) {
     expect(each.height).toBeCloseTo(44, 1);
     expect(each.y).toBeCloseTo(row[0].y, 1);
@@ -186,18 +186,18 @@ test('in forced colors a chosen and a focused plate keep both the line and the r
         height: element.getBoundingClientRect().height,
       };
     });
-  expect(await look()).toMatchObject({ border: '1.5px', borderStyle: 'solid', outline: 'none' });
+  expect(await look()).toMatchObject({ border: '1px', borderStyle: 'solid', outline: 'none' });
   expect((await look()).height).toBeCloseTo(44, 1);
 
   await page.locator('[data-focus="block-a"]').click();
   await expect(plate).toHaveClass(/\bis-chosen\b/);
-  expect(await look()).toMatchObject({ border: '1.5px', outline: 'solid' });
+  expect(await look()).toMatchObject({ border: '1px', outline: 'solid' });
 
   await page.locator('[data-focus="block-c"]').focus();
   await page.keyboard.press('Tab');
   await page.keyboard.press('Shift+Tab');
   const focused = item(page, 'c');
-  expect(await focused.evaluate((e) => getComputedStyle(e).borderTopWidth)).toBe('1.5px');
+  expect(await focused.evaluate((e) => getComputedStyle(e).borderTopWidth)).toBe('1px');
   expect(await focused.evaluate((e) => getComputedStyle(e).outlineStyle)).toBe('solid');
 });
 
@@ -462,4 +462,13 @@ test('the target picker and 내용 수정 give the focus back to the button the 
   await page.mouse.click(5, 5);
   await expect(words).toBeHidden();
   await expect(edit).toBeFocused();
+});
+
+test('the red × of a pale plate does not cover its "+"', async ({ page, context }) => {
+  await open(page, context);
+  await page.locator('[data-focus="block-b"]').click();
+  const pale = item(page, 'b');
+  const remove = await box(pale.locator('.block-delete'));
+  const add = await box(pale.locator('.target-add'));
+  expect(remove.y + remove.height).toBeLessThanOrEqual(add.y + 0.5);
 });

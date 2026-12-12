@@ -2331,18 +2331,19 @@ input {
   align-items: center;
 }
 
-/* Forced colors drop the shadow: a real 1.5px border instead, and the face's edge lies over its
-   left end so the plate stays 44px. (An outline would collide with the chosen and focus rings.) */
+/* Forced colors drop the shadow: a real 1px border instead (a border of 1.5px is drawn 1px by
+   Chromium), and the face's edge lies over its left end so the plate stays 44px. (An outline would
+   collide with the chosen and focus rings.) */
 @media (forced-colors: active) {
   .block.is-framed {
-    --block-edge: 1.5px;
-    border: 1.5px solid CanvasText;
+    --block-edge: 1px;
+    border: 1px solid CanvasText;
     background: Canvas;
     box-shadow: none;
   }
 
   .block.is-framed > .block-press > :first-child {
-    margin: -1.5px 0 -1.5px -1.5px;
+    margin: -1px 0 -1px -1px;
   }
 }
 
@@ -6797,10 +6798,11 @@ details[open] > .fold-summary::after {
   }
 }
 
-/* The red ×: 24px, 6px round, a paper halo. 14px above the frame and 12px past its right, so it
-   keeps 6px from a "+" below it. */
+/* The red ×: 24px, 6px round, a paper halo. 18px above the frame (the list's top padding) and 12px
+   past its right, so on a 44px plate it ends where the "+" (6px below the plate's top) begins and
+   does not cover it. */
 .block-delete {
-  top: calc(-14px - var(--block-edge));
+  top: calc(-18px - var(--block-edge));
   right: calc(-12px - var(--block-edge));
   width: 24px;
   height: 24px;

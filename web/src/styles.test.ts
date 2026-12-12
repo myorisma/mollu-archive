@@ -720,12 +720,12 @@ describe('the framed plate (direction.md 4.2 "Frame spacing")', () => {
   it('in forced colors swaps the shadow for a CanvasText border, the face lying over its edge', () => {
     const forced = ['@media (forced-colors: active)'];
     const plate = onlyRule('.block.is-framed', forced);
-    expect(plate.get('border')).toBe('1.5px solid canvastext');
+    expect(plate.get('border')).toBe('1px solid canvastext');
     expect(plate.get('box-shadow')).toBe('none');
     expect(plate.get('background')).toBe('canvas');
     expect(plate.has('outline')).toBe(false);
     expect(onlyRule('.block.is-framed > .block-press > :first-child', forced).get('margin')).toBe(
-      '-1.5px 0 -1.5px -1.5px',
+      '-1px 0 -1px -1px',
     );
   });
 
