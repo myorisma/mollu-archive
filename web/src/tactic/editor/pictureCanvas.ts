@@ -22,6 +22,11 @@ export const browserCanvas: PictureCanvas = {
     if (!context) return Promise.resolve(null);
     context.imageSmoothingEnabled = true;
     context.imageSmoothingQuality = 'high';
+    // JPEG keeps no transparency, and toBlob turns it black: laid on white, as the server's JPEG.
+    if (type === 'image/jpeg') {
+      context.fillStyle = '#ffffff';
+      context.fillRect(0, 0, width, height);
+    }
     context.drawImage(source, 0, 0, width, height);
     return new Promise((resolve) => canvas.toBlob(resolve, type, quality));
   },
