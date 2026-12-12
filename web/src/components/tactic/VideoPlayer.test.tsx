@@ -24,8 +24,8 @@ function setUp(width: number) {
   vi.stubGlobal('IntersectionObserver', FakeObserver);
   vi.stubGlobal('innerWidth', width);
   // The page's width without the scrollbar's room, which the player measures (direction.md 33.2).
-  Object.defineProperty(document.documentElement, 'clientWidth', {
-    value: width,
+  Object.defineProperty(document.documentElement, 'getBoundingClientRect', {
+    value: () => ({ width }) as DOMRect,
     configurable: true,
   });
   vi.stubGlobal(

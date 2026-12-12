@@ -138,7 +138,7 @@ function miniPlace(columnRight: number): Mini {
       : window.innerWidth >= 640;
   const width = Math.min(
     SIDE.max,
-    Math.floor(document.documentElement.clientWidth - columnRight - SIDE.gap),
+    Math.floor(document.documentElement.getBoundingClientRect().width - columnRight - SIDE.gap),
   );
   return wide && width >= SIDE.min ? { mode: 'side', width } : { mode: 'dock' };
 }
