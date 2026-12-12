@@ -318,5 +318,9 @@ function describeStep(was: Step, now: Step, words: EditWords): string {
     }
   }
   if (was.timing !== now.timing) return `시점 수정 (${card})`;
+  if ((was.picture?.id ?? null) !== (now.picture?.id ?? null)) {
+    const what = !now.picture ? '그림 지우기' : was.picture ? '그림 바꾸기' : '그림 등록';
+    return `${what} (${card})`;
+  }
   return `메모 수정 (${card})`;
 }
