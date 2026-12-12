@@ -8,6 +8,9 @@ import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts
 const NAMES = [
   { label: '16 Hangul', name: '가나다라마바사아자차카타파하가나' },
   { label: '16 wide Latin', name: 'WWWWWWWWWWWWWWWW' },
+  { label: '16 wide Latin M', name: 'MMMMMMMMMMMMMMMM' },
+  // 13 letters: under the 14-letter step, so the name keeps its 14px size.
+  { label: '13 Hangul', name: '가나다라마바사아자차카타파' },
   { label: 'Hangul, Latin and digits', name: '가나W3다라M7마바WW9사아자' },
 ];
 
@@ -22,6 +25,8 @@ test.afterAll(async () => {
 /** Asserts that [name] is one line (its height is a line's, not two) and inside [plate]. */
 async function expectOneLineInside(name: Locator, plate: Locator, where: string) {
   await expect(name, where).toBeVisible();
+  const letters = [...((await name.getAttribute('title')) ?? '').replace(/ 선생님$/, '')].length;
+  await expect(name, `${where}: size step`).toHaveCSS('font-size', letters >= 14 ? '12px' : '14px');
   const measured = await name.evaluate(
     (element, plateElement) => {
       const box = element.getBoundingClientRect();
@@ -62,7 +67,7 @@ test('the longest nicknames stay on one line in the sidebar foot, drawer and rai
   await setSignupOpen(true);
   try {
     for (const { label, name } of NAMES) {
-      expect([...name].length, label).toBe(16);
+      expect([...name].length, label).toBeLessThanOrEqual(16);
       await resetAccounts();
       await page.context().clearCookies();
       await page.setViewportSize({ width: 1280, height: 800 });
