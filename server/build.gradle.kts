@@ -64,6 +64,21 @@ dependencies {
         exclude(group = "software.amazon.awssdk", module = "apache-client")
     }
     implementation("software.amazon.awssdk:url-connection-client")
+    // CloudFront invalidations of removed card pictures (CloudFrontInvalidator), loaded only in the
+    // card picture worker. Same HTTP client choice as S3.
+    implementation("software.amazon.awssdk:cloudfront") {
+        exclude(group = "software.amazon.awssdk", module = "netty-nio-client")
+        exclude(group = "software.amazon.awssdk", module = "apache5-client")
+        exclude(group = "software.amazon.awssdk", module = "apache-client")
+    }
+
+    // Card pictures (Step 14b): WebP decoding in pure Java (TwelveMonkeys, BSD-3-Clause) and WebP
+    // encoding through JNI libwebp 1.6.0 (usefulness webp-imageio, Apache-2.0; libwebp BSD-3-Clause).
+    // PNG and JPEG are read by the JDK. Readers and writers are made from their plugin classes,
+    // never looked up through ImageIO: the JNI library registers a WebP reader of its own, and the
+    // native code must only ever see pixels the server decoded itself (CardPictureCodec).
+    implementation("com.twelvemonkeys.imageio:imageio-webp:3.15.3")
+    implementation("com.github.usefulness:webp-imageio:0.11.0")
 
     // jOOQ code generation reads the Flyway SQL files. No running database is needed.
     jooqCodegen("org.jooq:jooq-meta-extensions:$jooqVersion")
@@ -179,6 +194,8 @@ val webLimitsFile = repoRoot.file("web/src/tactic/limits.ts")
 
 tasks.withType<Test> {
     useJUnitPlatform()
+    // The WebP encoder loads a native library (JDK 25 warns without this, a later JDK refuses).
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
     systemProperty("mollu.envFile", envFile.asFile.absolutePath)
     systemProperty("mollu.openApiFile", openApiFile.asFile.absolutePath)
     systemProperty("mollu.webLimitsFile", webLimitsFile.asFile.absolutePath)
@@ -216,6 +233,7 @@ val exportOpenApi =
 // ---------------------------------------------------------------------------------------------
 
 tasks.bootRun {
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
     workingDir = repoRoot.asFile
 }
 
@@ -424,8 +442,32 @@ tasks.register<BootRun>("fillEventPictures") {
     command?.let { args(it) }
 }
 
+// Development: carries out the card picture jobs in the spool folder (production runs it as a systemd unit).
+tasks.register<BootRun>("cardPictureWorker") {
+    description = "Carries out the card picture jobs in the spool folder."
+    group = "application"
+    mainClass = "mollu.archive.MolluArchiveApplicationKt"
+    classpath = sourceSets.main.get().runtimeClasspath
+    workingDir = repoRoot.asFile
+    args("card-picture-worker")
+}
+
+// Development: the daily card picture cleanup (production runs it as a systemd timer).
+tasks.register<BootRun>("cleanCardPictures") {
+    description = "Removes old unsaved card pictures and stray files, and purges old removed rows."
+    group = "application"
+    mainClass = "mollu.archive.MolluArchiveApplicationKt"
+    classpath = sourceSets.main.get().runtimeClasspath
+    workingDir = repoRoot.asFile
+    args("clean-card-pictures")
+}
+
 tasks.bootJar {
     archiveFileName = "mollu-archive.jar"
+    // The WebP encoder loads a native library: `java -jar` reads this as --enable-native-access.
+    manifest {
+        attributes("Enable-Native-Access" to "ALL-UNNAMED")
+    }
 }
 
 tasks.jar {

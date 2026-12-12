@@ -3,6 +3,7 @@ package mollu.archive.assets
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import java.time.Instant
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -69,6 +70,22 @@ abstract class AssetStoreContract {
             store.list("students/").map { it.substringBeforeLast('/') + "/" },
         )
         assertEquals(emptyList(), store.list("events/"))
+    }
+
+    @Test
+    fun `a timed listing keeps to the prefix and gives each key the time it was written`() {
+        val before = Instant.now().minusSeconds(SLACK_SECONDS)
+        store.put(otherIcon, TestWebp.bytes(91002), WEBP)
+        store.put(icon, TestWebp.bytes(91001), WEBP)
+        seed("students/portrait/91001-0123456789ab.webp", TestWebp.bytes(91001, 1))
+        val after = Instant.now().plusSeconds(SLACK_SECONDS)
+
+        val listed = store.listWithTimes(AssetPrefixes.STUDENT_ICON)
+
+        assertEquals(listOf(icon, otherIcon), listed.map { it.key })
+        assertTrue(listed.all { it.modified.isAfter(before) && it.modified.isBefore(after) }, listed.toString())
+        assertEquals(emptyList(), store.listWithTimes("events/"))
+        assertThrows<AssetStoreException> { store.listWithTimes("../") }
     }
 
     @Test
@@ -148,5 +165,8 @@ abstract class AssetStoreContract {
 
     companion object {
         const val WEBP = "image/webp"
+
+        /** File systems and S3 keep times to the second or coarser. */
+        private const val SLACK_SECONDS = 5L
     }
 }

@@ -25,6 +25,13 @@ spring:
       ddl-auto: validate
   jooq:
     sql-dialect: postgres
+  servlet:
+    multipart:
+      # Only the card picture upload takes multipart bodies (MultipartOnlyForPicturesFilter), and its
+      # request is at most 8 MiB (spec 6.5). The parts are written to the container's temporary
+      # folder and deleted at the end of the request.
+      max-file-size: 8MB
+      max-request-size: 8MB
   mvc:
     # Errors are application/problem+json (RFC 9457), also for unknown /api paths.
     problemdetails:
@@ -72,6 +79,11 @@ server:
         max-age: 14d
 
 mollu:
+  # Card pictures (Step 14b): the folder the web app hands the re-encoded pictures and their jobs
+  # over in, for the card picture worker. Relative to the working directory (the repository root
+  # for bootRun). Production sets the folder the worker reads.
+  card-pictures:
+    spool: storage/card-picture-spool
   # Accounts (plan step 5, section 8).
   auth:
     # Production sets true (application-prod.yml): then the four values below must be set and the

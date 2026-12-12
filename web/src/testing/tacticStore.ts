@@ -62,6 +62,7 @@ export function tacticStore(tactic: TacticContent, path = '/api/v1/tactics/T1') 
   /** The tactic to edit as it is now. */
   const edit = (): TacticEditResponse => ({
     publicId: 'T1',
+    pictures: {},
     revision: row.revision,
     visibility: 'private',
     hidden: false,

@@ -1569,11 +1569,11 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/CreateTacticResponse"
+                  "$ref" : "#/components/schemas/ForkTacticResponse"
                 }
               }
             },
-            "description" : "A private copy for the member, revision 0, with this tactic as its original. `Location` is its address; the screen opens its editor."
+            "description" : "A private copy for the member, revision 0, with this tactic as its original. `Location` is its address; the screen opens its editor. Its card pictures are copies of their own; `droppedPictures` counts those left out for the member's quota."
           },
           "401" : {
             "content" : {
@@ -1717,6 +1717,118 @@
           }
         },
         "tags" : [ "tactic-controller" ]
+      }
+    },
+    "/api/v1/tactics/{publicId}/pictures" : {
+      "post" : {
+        "operationId" : "uploadCardPicture",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "publicId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "file" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                },
+                "required" : [ "file" ]
+              }
+            }
+          }
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CardPictureResponse"
+                }
+              }
+            },
+            "description" : "The picture, re-encoded: the large one (long side at most 1600) and the thumbnail (at most 320). Pending until a save puts its ID on a card. `stored` is false until the files reached the asset store."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TacticProblem"
+                }
+              }
+            },
+            "description" : "`code`: `pictureFormat` (not a readable JPEG, PNG or WebP, or no part `file`) or `picturePixels` (over 8,388,608 pixels)."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`. Not logged in as a member."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TacticProblem"
+                }
+              }
+            },
+            "description" : "`code`: `notAuthor` (the viewer may read the tactic but did not write it) or `csrf`."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TacticProblem"
+                }
+              }
+            },
+            "description" : "`code`: `tacticNotFound`."
+          },
+          "413" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TacticProblem"
+                }
+              }
+            },
+            "description" : "`code`: `pictureTooLarge`. The request is over 8 MiB."
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TacticProblem"
+                }
+              }
+            },
+            "description" : "`code`: `pictureQuota` (the tactic has 20 pending pictures, uploaded but on no saved card; the daily cleanup removes those no document or draft names a day or more after their upload) or `pictureHourly` (the member tried 30 uploads in the last hour, refused ones included)."
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TacticProblem"
+                }
+              }
+            },
+            "description" : "`code`: `pictureBusy`. Other pictures are being decoded; try again after `Retry-After` seconds."
+          }
+        },
+        "tags" : [ "card-picture-controller" ]
       }
     },
     "/api/v1/tactics/{publicId}/visibility" : {
@@ -2052,6 +2164,41 @@
           }
         }
       },
+      "CardPictureRef" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id" ]
+      },
+      "CardPictureResponse" : {
+        "type" : "object",
+        "properties" : {
+          "height" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "stored" : {
+            "type" : "boolean"
+          },
+          "thumbUrl" : {
+            "type" : "string"
+          },
+          "url" : {
+            "type" : "string"
+          },
+          "width" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "height", "id", "stored", "thumbUrl", "url", "width" ]
+      },
       "CardStep" : {
         "type" : "object",
         "properties" : {
@@ -2070,6 +2217,13 @@
           },
           "memo" : {
             "type" : [ "string", "null" ]
+          },
+          "picture" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/CardPictureRef"
+            }, {
+              "type" : "null"
+            } ]
           },
           "timing" : {
             "$ref" : "#/components/schemas/Timing"
@@ -2581,6 +2735,23 @@
           }
         },
         "required" : [ "armorTypes", "dungeonType", "terrain" ]
+      },
+      "ForkTacticResponse" : {
+        "type" : "object",
+        "properties" : {
+          "droppedPictures" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "publicId" : {
+            "type" : "string"
+          },
+          "revision" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "droppedPictures", "publicId", "revision" ]
       },
       "GimmickBlock" : {
         "type" : "object",
@@ -4071,6 +4242,12 @@
           "hidden" : {
             "type" : "boolean"
           },
+          "pictures" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "$ref" : "#/components/schemas/TacticPicture"
+            }
+          },
           "publicId" : {
             "type" : "string"
           },
@@ -4090,7 +4267,7 @@
             "enum" : [ "private", "link", "public" ]
           }
         },
-        "required" : [ "exTags", "hidden", "publicId", "revision", "tactic", "updatedAt", "visibility" ]
+        "required" : [ "exTags", "hidden", "pictures", "publicId", "revision", "tactic", "updatedAt", "visibility" ]
       },
       "TacticError" : {
         "type" : "object",
@@ -4100,7 +4277,7 @@
           },
           "reason" : {
             "type" : "string",
-            "enum" : [ "unknownKind", "unsupportedSchemaVersion", "unknownStudent", "unknownGimmick", "gimmickOfOtherBoss", "unknownExTag", "startSkillNotMember", "multipleAssists", "studentTwiceInParty", "studentInTwoParties", "tooManyStartSkills", "duplicateStartSkill", "unknownBoss", "contentNotForBoss", "terrainNotForBoss", "armorTypeNotBossArmor", "difficultyTooHigh", "bossNotReleased", "unknownSeason", "seasonMismatch", "seasonNotRepresentative", "tooLarge", "tooLong", "tooMany", "invalidVideoUrl", "invalidText", "numberOutOfRange", "noUniqueItem", "startHpRequired", "invalidId", "duplicateId", "unknownProperty", "invalidValue", "duplicateProperty", "duplicateSlot", "invalidTimeRemaining", "publishConditionUnmet", "malformedJson" ]
+            "enum" : [ "unknownKind", "unsupportedSchemaVersion", "unknownStudent", "unknownGimmick", "gimmickOfOtherBoss", "unknownExTag", "startSkillNotMember", "multipleAssists", "studentTwiceInParty", "studentInTwoParties", "tooManyStartSkills", "duplicateStartSkill", "unknownBoss", "contentNotForBoss", "terrainNotForBoss", "armorTypeNotBossArmor", "difficultyTooHigh", "bossNotReleased", "unknownSeason", "seasonMismatch", "seasonNotRepresentative", "tooLarge", "tooLong", "tooMany", "invalidVideoUrl", "invalidText", "numberOutOfRange", "noUniqueItem", "startHpRequired", "invalidId", "duplicateId", "unknownPicture", "duplicatePicture", "pictureQuota", "unknownProperty", "invalidValue", "duplicateProperty", "duplicateSlot", "invalidTimeRemaining", "publishConditionUnmet", "malformedJson" ]
           }
         },
         "required" : [ "path", "reason" ]
@@ -4224,6 +4401,29 @@
         },
         "required" : [ "items", "page", "totalCount", "totalPages" ]
       },
+      "TacticPicture" : {
+        "type" : "object",
+        "properties" : {
+          "height" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "stored" : {
+            "type" : "boolean"
+          },
+          "thumbUrl" : {
+            "type" : "string"
+          },
+          "url" : {
+            "type" : "string"
+          },
+          "width" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "height", "stored", "thumbUrl", "url", "width" ]
+      },
       "TacticProblem" : {
         "type" : "object",
         "properties" : {
@@ -4301,6 +4501,12 @@
           "mine" : {
             "type" : "boolean"
           },
+          "pictures" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "$ref" : "#/components/schemas/TacticPicture"
+            }
+          },
           "publicId" : {
             "type" : "string"
           },
@@ -4333,7 +4539,7 @@
             "enum" : [ "private", "link", "public" ]
           }
         },
-        "required" : [ "author", "boss", "createdAt", "exTags", "gimmicks", "hidden", "isFork", "likeCount", "liked", "mine", "publicId", "students", "tactic", "updatedAt", "visibility" ]
+        "required" : [ "author", "boss", "createdAt", "exTags", "gimmicks", "hidden", "isFork", "likeCount", "liked", "mine", "pictures", "publicId", "students", "tactic", "updatedAt", "visibility" ]
       },
       "TacticRoleIcons" : {
         "type" : "object",

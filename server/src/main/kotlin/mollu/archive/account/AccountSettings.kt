@@ -2,6 +2,7 @@ package mollu.archive.account
 
 import mollu.archive.jooq.tables.references.USERS
 import mollu.archive.jooq.tables.references.USER_ENTITIES
+import mollu.archive.picture.CardPictures
 import mollu.archive.security.SignInProviders
 import org.jooq.DSLContext
 import org.springframework.dao.DataIntegrityViolationException
@@ -47,6 +48,7 @@ class AccountSettings(
     private val providers: SignInProviders,
     private val roles: MemberRoles,
     private val dsl: DSLContext,
+    private val pictures: CardPictures,
     transactionManager: PlatformTransactionManager,
 ) {
     private val transactions = TransactionTemplate(transactionManager)
@@ -165,6 +167,8 @@ class AccountSettings(
         transactions.executeWithoutResult {
             val user = lockedMember(memberId) ?: throw AccountException(AccountError.NOT_A_MEMBER)
             if (user.role == Role.ADMIN) throw AccountException(AccountError.ADMIN_CANNOT_WITHDRAW)
+            // Every card picture the member owns is removed first; the delete empties the owner (spec 6.6).
+            pictures.removeOfOwner(memberId)
             // The credentials go with their user entity (V23).
             dsl.deleteFrom(USER_ENTITIES).where(USER_ENTITIES.NAME.eq(memberId.toString())).execute()
             dsl.deleteFrom(USERS).where(USERS.ID.eq(memberId)).execute()

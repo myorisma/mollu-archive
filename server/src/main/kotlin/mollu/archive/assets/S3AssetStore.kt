@@ -21,8 +21,9 @@ import java.util.HexFormat
  * get the objects through CloudFront; this store only writes, reads, lists and deletes them. It is
  * opened by the copy commands only ([AssetStores.open]); the web app never creates an S3 client.
  *
- * - [put] sends `Content-Type`, `Cache-Control: public, max-age=31536000, immutable` and the
- *   SHA-256 of the bytes (`x-amz-checksum-sha256`); S3 computes it again and refuses a mismatch.
+ * - [put] sends `Content-Type`, `Cache-Control: public, max-age=31536000, immutable` (a day for
+ *   card pictures, [cacheControlOf]) and the SHA-256 of the bytes (`x-amz-checksum-sha256`); S3
+ *   computes it again and refuses a mismatch.
  * - [read] decides "missing" by the status code 404, not by the exception type: without an error
  *   body the SDK throws a plain [S3Exception]. A 403 is a store error.
  * - [delete] leaves a delete marker in the versioned bucket. The server may not remove old
@@ -48,6 +49,18 @@ class S3AssetStore(
                 .map { it.key() }
                 .filter { AssetKeys.isValidKey(it) && it.startsWith(prefix) }
                 .sorted()
+        }
+    }
+
+    override fun listWithTimes(prefix: String): List<ListedKey> {
+        AssetKeys.checkPrefix(prefix)
+        return call("list $prefix") {
+            client
+                .listObjectsV2Paginator { it.bucket(bucket).prefix(prefix) }
+                .contents()
+                .filter { AssetKeys.isValidKey(it.key()) && it.key().startsWith(prefix) }
+                .map { ListedKey(it.key(), it.lastModified()) }
+                .sortedBy { it.key }
         }
     }
 
@@ -77,7 +90,7 @@ class S3AssetStore(
                         .bucket(bucket)
                         .key(key)
                         .contentType(contentType)
-                        .cacheControl(CACHE_CONTROL)
+                        .cacheControl(cacheControlOf(key))
                         .checksumSHA256(checksum)
                 },
                 RequestBody.fromBytes(bytes),
@@ -134,6 +147,16 @@ class S3AssetStore(
     companion object {
         /** Every object is named by its content (see [AssetStore]), so browsers and the CDN keep it a year. */
         const val CACHE_CONTROL = "public, max-age=31536000, immutable"
+
+        /**
+         * The card pictures (card pictures plan 3.3): random keys, never rewritten, but a removed
+         * picture must leave browsers within a day, so one day and no `immutable`.
+         */
+        const val CARD_PICTURE_CACHE_CONTROL = "public, max-age=86400"
+
+        /** The cache header [put] sends for [key]: by its prefix. */
+        fun cacheControlOf(key: String): String =
+            if (key.startsWith(AssetPrefixes.USER_CARD_PICTURES)) CARD_PICTURE_CACHE_CONTROL else CACHE_CONTROL
 
         /** The name start of [checkWritable]'s probe objects. */
         const val PROBE = "_probe-"

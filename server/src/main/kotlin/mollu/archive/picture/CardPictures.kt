@@ -1,0 +1,511 @@
+package mollu.archive.picture
+
+import mollu.archive.assets.AssetStore
+import mollu.archive.assets.AssetStores
+import mollu.archive.assets.AssetsProperties
+import mollu.archive.assets.LocalFolderAssetStore
+import mollu.archive.jooq.tables.references.CARD_PICTURES
+import mollu.archive.jooq.tables.references.TACTICS
+import mollu.archive.security.AuthClock
+import mollu.archive.tactic.TacticError
+import mollu.archive.tactic.TacticException
+import mollu.archive.tactic.TacticLimits
+import mollu.archive.tactic.TacticPicture
+import mollu.archive.tactic.TacticProblemCode
+import mollu.archive.tactic.TacticReason
+import mollu.archive.tactic.document.CardPictureRef
+import mollu.archive.tactic.document.Step
+import mollu.archive.tactic.document.TacticDocument
+import org.jooq.DSLContext
+import org.jooq.impl.DSL
+import org.slf4j.LoggerFactory
+import org.springframework.stereotype.Component
+import org.springframework.transaction.support.TransactionSynchronization
+import org.springframework.transaction.support.TransactionSynchronizationManager
+import tools.jackson.databind.JsonNode
+import java.nio.file.Path
+import java.security.SecureRandom
+import java.time.Duration
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
+import java.util.HexFormat
+
+/**
+ * The card pictures of tactics (Step 14b, card pictures plan 3.1, 3.4, 7 and 9; spec 6.3, 6.5,
+ * 6.6): the save checks and the attach, the side map of the read and edit answers, the removals of
+ * a save, a tactic delete and a withdrawal, the copies of a fork, and the upload quotas.
+ *
+ * Every call runs in its caller's transaction. Rows change in it; the spool jobs (delete, copy) are
+ * written after the commit, so the worker never deletes the objects of a row a rollback kept. A job
+ * that is not written then (the process ends, the disk is full) is written again by the daily
+ * cleanup: a delete job for a removed row whose objects are still there a day after its removal, a
+ * copy job for a copy not stored 30 minutes after the fork.
+ *
+ * With a local asset store (development and tests) the objects change at once as well, as the
+ * upload writes them at once ([CardPictureService]).
+ */
+@Component
+class CardPictures(
+    private val dsl: DSLContext,
+    private val assets: AssetsProperties,
+    private val clock: AuthClock,
+    properties: CardPicturesProperties,
+) {
+    private val spool = CardPictureSpool(Path.of(properties.spool))
+    private val random = SecureRandom()
+
+    private val localStore: AssetStore? by lazy {
+        if (assets.isLocal) LocalFolderAssetStore(AssetStores.localFolder(assets.storeRoot)) else null
+    }
+
+    /** What a save may store: [document] without removed pictures, and the IDs it keeps, in order. */
+    class SaveCheck(
+        val errors: List<TacticError>,
+        val document: TacticDocument,
+        val kept: List<String>,
+    )
+
+    /**
+     * The checks of spec 6.5-14 for a save of tactic [tacticId] by [ownerId] (plan 3.1, 9). Every ID
+     * the document names is locked (`for update`, in ID order) until the save commits, so the
+     * cleanup cannot remove a pending picture this save attaches. Errors are at
+     * `[root]/parties/N/steps/M/picture/id`, so the path names the card:
+     *
+     * - not of the ID form, no such row, or a row of another tactic: `unknownPicture`;
+     * - an ID a card before already has: `duplicatePicture`;
+     * - past [TacticLimits.PICTURES_PER_TACTIC], or with the member's attached pictures of other
+     *   tactics past [TacticLimits.PICTURES_PER_MEMBER] or [TacticLimits.PICTURE_BYTES_PER_MEMBER]:
+     *   `pictureQuota`.
+     *
+     * A removed picture is no error: the card loses it in [SaveCheck.document].
+     */
+    fun checkSave(
+        tacticId: Long,
+        ownerId: Long,
+        document: TacticDocument,
+        root: String,
+    ): SaveCheck {
+        val refs = refsOf(document)
+        if (refs.isEmpty()) return SaveCheck(emptyList(), document, emptyList())
+        val rows =
+            dsl
+                .select(CARD_PICTURES.ID, CARD_PICTURES.TACTIC_ID, CARD_PICTURES.STATE, CARD_PICTURES.BYTES)
+                .from(CARD_PICTURES)
+                .where(CARD_PICTURES.ID.`in`(wellFormed(refs.map { it.id })))
+                .orderBy(CARD_PICTURES.ID)
+                .forUpdate()
+                .fetch()
+                .associateBy { it.value1()!! }
+        val (otherCount, otherBytes) = attachedOf(ownerId, exceptTactic = tacticId)
+
+        val errors = mutableListOf<TacticError>()
+        val dropped = HashSet<Pair<Int, Int>>()
+        val kept = LinkedHashSet<String>()
+        var count = otherCount
+        var bytes = otherBytes
+        for (ref in refs) {
+            val path = "$root/parties/${ref.party}/steps/${ref.step}/picture/id"
+            val row = rows[ref.id]
+            when {
+                row == null || row.value2() != tacticId -> {
+                    errors += TacticError(TacticReason.UNKNOWN_PICTURE, path)
+                }
+
+                row.value3() == REMOVED -> {
+                    dropped += ref.party to ref.step
+                }
+
+                ref.id in kept -> {
+                    errors += TacticError(TacticReason.DUPLICATE_PICTURE, path)
+                }
+
+                else -> {
+                    kept += ref.id
+                    count++
+                    bytes += row.value4()!!
+                    if (kept.size > TacticLimits.PICTURES_PER_TACTIC ||
+                        count > TacticLimits.PICTURES_PER_MEMBER ||
+                        bytes > TacticLimits.PICTURE_BYTES_PER_MEMBER
+                    ) {
+                        errors += TacticError(TacticReason.PICTURE_QUOTA, path)
+                    }
+                }
+            }
+        }
+        return SaveCheck(
+            errors,
+            withPictures(document) { party, step, _ -> (party to step) !in dropped },
+            kept.toList(),
+        )
+    }
+
+    /**
+     * After a save of tactic [tacticId] that [checkSave] passed: its pending pictures in [kept]
+     * become attached, and its attached pictures not in [kept] are removed (`deleted`), their
+     * objects deleted after the commit (plan 3.4). The draft is not looked at: a save empties it.
+     */
+    fun attach(
+        tacticId: Long,
+        kept: List<String>,
+    ) {
+        val now = now()
+        if (kept.isNotEmpty()) {
+            dsl
+                .update(CARD_PICTURES)
+                .set(CARD_PICTURES.STATE, ATTACHED)
+                .set(CARD_PICTURES.ATTACHED_AT, now)
+                .where(CARD_PICTURES.ID.`in`(kept).and(CARD_PICTURES.STATE.eq(PENDING)))
+                .execute()
+        }
+        remove(
+            CARD_PICTURES.TACTIC_ID
+                .eq(tacticId)
+                .and(CARD_PICTURES.STATE.eq(ATTACHED))
+                .and(if (kept.isEmpty()) DSL.trueCondition() else CARD_PICTURES.ID.notIn(kept)),
+            now,
+        )
+    }
+
+    /**
+     * A tactic delete (plan 3.4): every picture of [tacticId] not removed yet, before the row goes.
+     * The tactic row is locked first, then the pictures, in the order of a save ([checkSave] runs
+     * after the save locked its tactic), so the two never wait for each other.
+     */
+    fun removeOfTactic(tacticId: Long) {
+        lockTactics(TACTICS.ID.eq(tacticId))
+        remove(CARD_PICTURES.TACTIC_ID.eq(tacticId), now())
+    }
+
+    /**
+     * A withdrawal (spec 6.6): every picture [memberId] owns, before the member row goes. The
+     * member's tactics are locked first (in ID order), as in [removeOfTactic].
+     */
+    fun removeOfOwner(memberId: Long) {
+        lockTactics(TACTICS.AUTHOR_ID.eq(memberId))
+        remove(CARD_PICTURES.OWNER_ID.eq(memberId), now())
+    }
+
+    private fun lockTactics(condition: org.jooq.Condition) {
+        dsl
+            .select(TACTICS.ID)
+            .from(TACTICS)
+            .where(condition)
+            .orderBy(TACTICS.ID)
+            .forUpdate()
+            .fetch()
+    }
+
+    /**
+     * The side map of the read and edit answers (spec 6.3): the pictures of tactic [tacticId] among
+     * [ids], in their order, without removed ones and those of other tactics.
+     */
+    fun sideMap(
+        tacticId: Long,
+        ids: Collection<String>,
+    ): Map<String, TacticPicture> {
+        val wanted = wellFormed(ids)
+        if (wanted.isEmpty()) return emptyMap()
+        val found =
+            dsl
+                .selectFrom(CARD_PICTURES)
+                .where(
+                    CARD_PICTURES.ID
+                        .`in`(wanted)
+                        .and(CARD_PICTURES.TACTIC_ID.eq(tacticId))
+                        .and(CARD_PICTURES.STATE.ne(REMOVED)),
+                ).fetch()
+                .associateBy { it.id!! }
+        return wanted.mapNotNull { id -> found[id]?.let { id to it } }.toMap(LinkedHashMap()).mapValues { (_, row) ->
+            TacticPicture(
+                url = assets.urlOf(row.storageKey)!!,
+                thumbUrl = assets.urlOf(row.thumbKey)!!,
+                width = row.width!!,
+                height = row.height!!,
+                stored = row.storedAt != null,
+            )
+        }
+    }
+
+    /**
+     * A fork's pictures (plan 7; spec 6.3): each picture of the source tactic [sourceTacticId] that
+     * [document] names and that is not removed gets a new row of [ownerId] in tactic [forkId], with
+     * new keys and `source_picture_id` at the first upload of its family, and a copy job after the
+     * commit. Pictures past the member's attached quota are left out and counted. Answers the
+     * document with the new IDs, or null when it names no picture (the stored value is kept then),
+     * and the count left out. The source rows are read `for share`: a removal waits for the copy.
+     */
+    fun copyForFork(
+        sourceTacticId: Long,
+        forkId: Long,
+        ownerId: Long,
+        document: TacticDocument,
+    ): Pair<TacticDocument?, Int> {
+        val refs = refsOf(document)
+        if (refs.isEmpty()) return null to 0
+        val sources =
+            dsl
+                .selectFrom(CARD_PICTURES)
+                .where(
+                    CARD_PICTURES.ID
+                        .`in`(wellFormed(refs.map { it.id }))
+                        .and(CARD_PICTURES.TACTIC_ID.eq(sourceTacticId))
+                        .and(CARD_PICTURES.STATE.ne(REMOVED)),
+                ).orderBy(CARD_PICTURES.ID)
+                .forShare()
+                .fetch()
+                .associateBy { it.id!! }
+        var (count, bytes) = attachedOf(ownerId, exceptTactic = null)
+        val now = now()
+        val copies = HashMap<String, String>()
+        var dropped = 0
+        for (ref in refs) {
+            if (ref.id in copies) continue
+            val source = sources[ref.id] ?: continue
+            if (count + 1 > TacticLimits.PICTURES_PER_MEMBER ||
+                bytes + source.bytes!! > TacticLimits.PICTURE_BYTES_PER_MEMBER
+            ) {
+                dropped++
+                continue
+            }
+            count++
+            bytes += source.bytes!!
+            val id = CardPictureService.PICTURE_ID_PREFIX + hex(PICTURE_ID_BYTES)
+            val name = hex(KEY_BYTES) + "." + source.storageKey!!.substringAfterLast('.')
+            val storageKey = CardPictureService.PREFIX + name
+            val thumbKey = CardPictureService.THUMB_PREFIX + name
+            val stored =
+                localStore?.let { copyLocally(it, source.storageKey!!, source.thumbKey!!, storageKey, thumbKey) }
+                    ?: false
+            dsl
+                .insertInto(CARD_PICTURES)
+                .set(CARD_PICTURES.ID, id)
+                .set(CARD_PICTURES.TACTIC_ID, forkId)
+                .set(CARD_PICTURES.OWNER_ID, ownerId)
+                .set(CARD_PICTURES.STORAGE_KEY, storageKey)
+                .set(CARD_PICTURES.THUMB_KEY, thumbKey)
+                .set(CARD_PICTURES.CONTENT_SHA256, source.contentSha256)
+                .set(CARD_PICTURES.SOURCE_PICTURE_ID, source.sourcePictureId ?: source.id)
+                .set(CARD_PICTURES.WIDTH, source.width)
+                .set(CARD_PICTURES.HEIGHT, source.height)
+                .set(CARD_PICTURES.BYTES, source.bytes)
+                .set(CARD_PICTURES.STATE, ATTACHED)
+                .set(CARD_PICTURES.STORED_AT, if (stored) now else null)
+                .set(CARD_PICTURES.CREATED_AT, now)
+                .set(CARD_PICTURES.ATTACHED_AT, now)
+                .execute()
+            copies[ref.id] = id
+        }
+        val copied = copies.values.toList()
+        afterCommit("copy") { copied.forEach { spool.writeJob(it, SpoolAction.COPY) } }
+        val rewritten =
+            mapPictures(document) { _, _, picture -> copies[picture.id]?.let(::CardPictureRef) }
+        return rewritten to dropped
+    }
+
+    /**
+     * Before an upload to tactic [tacticId] by [memberId] (spec 6.5 limits): at most
+     * [TacticLimits.PENDING_PICTURES_PER_TACTIC] pending pictures in the tactic (`pictureQuota`),
+     * and at most [TacticLimits.PICTURE_UPLOADS_PER_HOUR] uploads of the member in the last hour,
+     * whatever became of them (`pictureHourly`). A fork's copies are no uploads.
+     */
+    fun checkUpload(
+        tacticId: Long,
+        memberId: Long,
+    ) {
+        val pending =
+            dsl.fetchCount(CARD_PICTURES, CARD_PICTURES.TACTIC_ID.eq(tacticId).and(CARD_PICTURES.STATE.eq(PENDING)))
+        if (pending >= TacticLimits.PENDING_PICTURES_PER_TACTIC) throw TacticException(TacticProblemCode.PICTURE_QUOTA)
+        val since = now().minus(HOUR)
+        val uploads =
+            dsl.fetchCount(
+                CARD_PICTURES,
+                CARD_PICTURES.OWNER_ID
+                    .eq(memberId)
+                    .and(CARD_PICTURES.SOURCE_PICTURE_ID.isNull)
+                    .and(CARD_PICTURES.CREATED_AT.gt(since)),
+            )
+        if (uploads >= TacticLimits.PICTURE_UPLOADS_PER_HOUR) throw TacticException(TacticProblemCode.PICTURE_HOURLY)
+    }
+
+    /** Marks the rows of [condition] that are not removed yet removed (`deleted`); deletes after commit. */
+    private fun remove(
+        condition: org.jooq.Condition,
+        now: OffsetDateTime,
+    ) {
+        val removed =
+            dsl
+                .update(CARD_PICTURES)
+                .set(CARD_PICTURES.STATE, REMOVED)
+                .set(CARD_PICTURES.REMOVED_REASON, DELETED)
+                .set(CARD_PICTURES.REMOVED_AT, now)
+                .where(condition.and(CARD_PICTURES.STATE.ne(REMOVED)))
+                .returningResult(CARD_PICTURES.ID, CARD_PICTURES.STORAGE_KEY, CARD_PICTURES.THUMB_KEY)
+                .fetch()
+                .map { Triple(it.value1()!!, it.value2()!!, it.value3()!!) }
+        if (removed.isEmpty()) return
+        afterCommit("delete") {
+            for ((id, storageKey, thumbKey) in removed) {
+                spool.writeJob(id, SpoolAction.DELETE)
+                localStore?.let {
+                    it.delete(storageKey)
+                    it.delete(thumbKey)
+                }
+            }
+        }
+    }
+
+    /** The attached pictures of [ownerId], outside tactic [exceptTactic]: their count and bytes. */
+    private fun attachedOf(
+        ownerId: Long,
+        exceptTactic: Long?,
+    ): Pair<Long, Long> {
+        val total = DSL.coalesce(DSL.sum(CARD_PICTURES.BYTES), DSL.inline(java.math.BigDecimal.ZERO))
+        val row =
+            dsl
+                .select(DSL.count(), total)
+                .from(CARD_PICTURES)
+                .where(
+                    CARD_PICTURES.OWNER_ID
+                        .eq(ownerId)
+                        .and(CARD_PICTURES.STATE.eq(ATTACHED))
+                        .and(
+                            if (exceptTactic ==
+                                null
+                            ) {
+                                DSL.trueCondition()
+                            } else {
+                                CARD_PICTURES.TACTIC_ID.ne(exceptTactic)
+                            },
+                        ),
+                ).fetchSingle()
+        return row.value1()!!.toLong() to row.value2()!!.toLong()
+    }
+
+    private fun copyLocally(
+        store: AssetStore,
+        fromLarge: String,
+        fromThumb: String,
+        toLarge: String,
+        toThumb: String,
+    ): Boolean {
+        val large = store.read(fromLarge) ?: return false
+        val thumb = store.read(fromThumb) ?: return false
+        val extension = toLarge.substringAfterLast('.')
+        val type = StoredFormat.entries.first { it.extension == extension }.contentType
+        store.put(toLarge, large, type)
+        store.put(toThumb, thumb, type)
+        return true
+    }
+
+    /**
+     * Runs [action] after the transaction commits, or at once without one. A failure is logged, not
+     * thrown: the save has committed, and the next daily cleanup writes the jobs again. Only the
+     * exception's class is logged: file system messages name the spool path, which holds the
+     * picture ID.
+     */
+    private fun afterCommit(
+        what: String,
+        action: () -> Unit,
+    ) {
+        val guarded = {
+            try {
+                action()
+            } catch (e: Exception) {
+                log.warn(
+                    "Card picture {} jobs not written ({}); the next daily cleanup writes them again",
+                    what,
+                    e.javaClass.simpleName,
+                )
+            }
+        }
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            guarded()
+            return
+        }
+        TransactionSynchronizationManager.registerSynchronization(
+            object : TransactionSynchronization {
+                override fun afterCommit() = guarded()
+            },
+        )
+    }
+
+    private fun now(): OffsetDateTime = clock.now().atOffset(ZoneOffset.UTC)
+
+    private fun hex(bytes: Int): String = HexFormat.of().formatHex(ByteArray(bytes).also(random::nextBytes))
+
+    /** A card's picture ID, with the card's party and step index. */
+    private class Ref(
+        val party: Int,
+        val step: Int,
+        val id: String,
+    )
+
+    companion object {
+        private val log = LoggerFactory.getLogger(CardPictures::class.java)
+
+        const val PENDING = "pending"
+        const val ATTACHED = "attached"
+        const val REMOVED = "removed"
+        const val DELETED = "deleted"
+
+        private const val PICTURE_ID_BYTES = 8
+        private const val KEY_BYTES = 16
+        private val HOUR: Duration = Duration.ofHours(1)
+
+        /** The picture IDs the document's cards name, in card order, each as often as it is named. */
+        fun idsOf(document: TacticDocument): List<String> = refsOf(document).map { it.id }
+
+        /**
+         * The picture IDs a draft names: the text `id` of any object under a key `picture`, wherever
+         * it is. The draft is the screen's to shape (spec 6.5), so no path is assumed.
+         */
+        fun idsInDraft(draft: JsonNode?): Set<String> {
+            val ids = LinkedHashSet<String>()
+
+            fun walk(node: JsonNode) {
+                if (node.isObject) {
+                    val id = node["picture"]?.takeIf { it.isObject }?.get("id")
+                    if (id != null && id.isString) ids += id.asString()
+                }
+                if (node.isContainer) node.values().forEach(::walk)
+            }
+            draft?.let(::walk)
+            return ids
+        }
+
+        private fun refsOf(document: TacticDocument): List<Ref> =
+            document.parties.flatMapIndexed { p, party ->
+                party.steps.mapIndexedNotNull { s, step -> (step as? Step.Card)?.picture?.let { Ref(p, s, it.id) } }
+            }
+
+        private fun wellFormed(ids: Collection<String>): List<String> =
+            ids.filter { CardPictureSpool.PICTURE_ID.matches(it) }.distinct()
+
+        /** [document] with each card's picture kept where [keep] says so. */
+        private fun withPictures(
+            document: TacticDocument,
+            keep: (Int, Int, CardPictureRef) -> Boolean,
+        ): TacticDocument = mapPictures(document) { p, s, picture -> picture.takeIf { keep(p, s, picture) } }
+
+        /** [document] with each card's picture replaced by [map] (null: none). */
+        private fun mapPictures(
+            document: TacticDocument,
+            map: (Int, Int, CardPictureRef) -> CardPictureRef?,
+        ): TacticDocument =
+            document.copy(
+                parties =
+                    document.parties.mapIndexed { p, party ->
+                        party.copy(
+                            steps =
+                                party.steps.mapIndexed { s, step ->
+                                    if (step is Step.Card && step.picture != null) {
+                                        step.copy(picture = map(p, s, step.picture))
+                                    } else {
+                                        step
+                                    }
+                                },
+                        )
+                    },
+            )
+    }
+}

@@ -137,6 +137,7 @@ class AssetKeysTest {
                 "bosses/lobby-bg/" to setOf("image/png"),
                 "events/banner/" to setOf("image/png"),
                 "events/enter/" to setOf("image/png"),
+                "user/card-pictures/" to setOf("image/webp", "image/jpeg"),
             ),
             AssetPrefixes.contentTypes,
         )

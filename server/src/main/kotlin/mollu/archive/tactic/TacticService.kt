@@ -13,13 +13,16 @@ import mollu.archive.jooq.tables.references.SEASONS
 import mollu.archive.jooq.tables.references.TACTICS
 import mollu.archive.jooq.tables.references.TACTIC_PARTIES
 import mollu.archive.jooq.tables.references.USERS
+import mollu.archive.picture.CardPictures
 import mollu.archive.security.AuthClock
 import mollu.archive.security.Viewer
 import mollu.archive.tactic.document.Block
 import mollu.archive.tactic.document.CURRENT_SCHEMA_VERSION
 import mollu.archive.tactic.document.Step
 import mollu.archive.tactic.document.TacticDocument
+import mollu.archive.tactic.document.TacticJson
 import org.jooq.DSLContext
+import org.jooq.JSON
 import org.jooq.Record
 import org.jooq.impl.DSL
 import org.springframework.orm.ObjectOptimisticLockingFailureException
@@ -63,6 +66,7 @@ class TacticService(
     private val summaries: PartySummaryWriter,
     private val clock: AuthClock,
     private val assets: AssetsProperties,
+    private val pictures: CardPictures,
 ) {
     private val random = SecureRandom()
 
@@ -227,7 +231,7 @@ class TacticService(
                 document = document,
             )
         // The card's pictures, by the card's rules (spec 8, 2026-12-06, direction.md 5.10c).
-        val pictures = TacticCards.bossOf(row, content.difficulty, TacticCards.takenDown(dsl, listOf(row)), assets)
+        val bossPictures = TacticCards.bossOf(row, content.difficulty, TacticCards.takenDown(dsl, listOf(row)), assets)
         return TacticResponse(
             publicId = publicId,
             author = TacticAuthor(row.get(USERS.DISPLAY_NAME)!!),
@@ -251,9 +255,9 @@ class TacticService(
                             .get(
                                 BOSSES.SUB_ARMOR_TYPE,
                             )?.let { tacticCode(it, { c -> ArmorType.fromCode(c) }) },
-                    portraitUrl = pictures.portraitUrl,
-                    lobbyBgUrl = pictures.lobbyBgUrl,
-                    portraitFace = pictures.portraitFace,
+                    portraitUrl = bossPictures.portraitUrl,
+                    lobbyBgUrl = bossPictures.lobbyBgUrl,
+                    portraitFace = bossPictures.portraitFace,
                 ),
             season =
                 row.get(SEASONS.ID)?.let { id ->
@@ -264,6 +268,7 @@ class TacticService(
                     }
                 },
             students = studentsOf(document),
+            pictures = pictures.sideMap(row.get(TACTICS.ID)!!, CardPictures.idsOf(document)),
             createdAt = row.get(TACTICS.CREATED_AT)!!.toInstant(),
             updatedAt = row.get(TACTICS.UPDATED_AT)!!.toInstant(),
             publishedAt = row.get(TACTICS.PUBLISHED_AT)?.toInstant(),
@@ -281,7 +286,9 @@ class TacticService(
      * draft, and so not the likes, which belong to the source's row.
      *
      * The stored document is copied as stored, not checked again: an old one that the validator of
-     * today would refuse forks too, and the fork's next save checks it (plan section 6.1). It is
+     * today would refuse forks too, and the fork's next save checks it (plan section 6.1). One that
+     * names card pictures is written again with the IDs of the member's copies (Step 14b, card
+     * pictures plan 7; [CardPictures.copyForFork]). It is
      * read once, with the strict mapper ([StoredTacticJson]), for the party summary, which is made
      * by the same rule as a save's. One that does not read back cannot be forked: a 500, as its read
      * is. The source is read `for key share`: its delete waits for the insert that points at
@@ -291,7 +298,7 @@ class TacticService(
     fun fork(
         publicId: String,
         viewer: Viewer,
-    ): CreateTacticResponse {
+    ): ForkTacticResponse {
         if (!isPublicId(publicId)) throw notFound()
         val source =
             dsl
@@ -338,8 +345,17 @@ class TacticService(
                 .returningResult(TACTICS.ID)
                 .fetchSingle()
                 .value1()!!
+        // Card pictures are copied into rows of the member, and the copy names the new IDs (plan 7).
+        val (copied, droppedPictures) = pictures.copyForFork(source.id!!, id, viewer.memberId, document)
+        if (copied != null) {
+            dsl
+                .update(TACTICS)
+                .set(TACTICS.DOCUMENT, JSON.valueOf(TacticJson.mapper.writeValueAsString(copied)))
+                .where(TACTICS.ID.eq(id))
+                .execute()
+        }
         summaries.replace(id, PartySummaries.from(document))
-        return CreateTacticResponse(forkPublicId, 0)
+        return ForkTacticResponse(forkPublicId, 0, droppedPictures)
     }
 
     /** `GET /tactics/{publicId}/edit`: revision, content and draft from one row, for the author. */
@@ -358,6 +374,12 @@ class TacticService(
             tactic = content,
             updatedAt = tactic.updatedAt,
             exTags = exTagsOf(content.document),
+            // The draft's pending pictures too: the editor opens on the draft.
+            pictures =
+                pictures.sideMap(
+                    tactic.id!!,
+                    CardPictures.idsOf(content.document) + CardPictures.idsInDraft(tactic.draft),
+                ),
             draft = tactic.draft,
             draftSavedAt = tactic.draftSavedAt,
         )
@@ -384,9 +406,11 @@ class TacticService(
         // an unknown boss an empty title stays empty and the boss is refused.
         val content =
             request.tactic.let { it.copy(title = savedTitle(it.title, tactic.bossKey, it.bossKey) ?: it.title) }
-        val errors = validator.validateSave(content, tactic.visibility)
+        // The card pictures after the rest (spec 6.5-14): it locks the pictures the document names.
+        val pictureCheck = pictures.checkSave(tactic.id!!, viewer.memberId, content.document, "/tactic/document")
+        val errors = validator.validateSave(content, tactic.visibility) + pictureCheck.errors
         if (errors.isNotEmpty()) {
-            throw TacticException(TacticProblemCode.TACTIC_REJECTED, errors)
+            throw TacticException(TacticProblemCode.TACTIC_REJECTED, errors.take(TacticLimits.ERRORS))
         }
 
         tactic.title = content.title
@@ -400,7 +424,8 @@ class TacticService(
         tactic.videoUrl = content.videoUrl
         tactic.score = content.score
         tactic.clearTime = content.clearTime
-        tactic.document = content.document
+        // Without the removed pictures (plan 3.1).
+        tactic.document = pictureCheck.document
         tactic.documentSchemaVersion = CURRENT_SCHEMA_VERSION
         // A save never reads the stored draft: what the screen sent is the content now.
         tactic.draft = null
@@ -408,7 +433,8 @@ class TacticService(
         tactic.updatedAt = clock.now()
 
         flush(tactic)
-        summaries.replace(tactic.id!!, PartySummaries.from(content.document))
+        pictures.attach(tactic.id!!, pictureCheck.kept)
+        summaries.replace(tactic.id!!, PartySummaries.from(pictureCheck.document))
         return SaveTacticResponse(tactic.revision, tactic.updatedAt, tactic.title)
     }
 
@@ -527,6 +553,22 @@ class TacticService(
         publicId: String,
         viewer: Viewer,
     ) {
+        val id = authorsTacticId(publicId, viewer)
+        // Marked removed before the row goes and empties their link (plan 3.4, spec 6.6).
+        pictures.removeOfTactic(id)
+        dsl.deleteFrom(TACTICS).where(TACTICS.ID.eq(id)).execute()
+    }
+
+    /**
+     * The row ID of the tactic of [publicId] when [viewer] wrote it, read with jOOQ without the
+     * document: 403 or 404 as for any write ([requireAuthor]). The delete and the card picture
+     * upload use it.
+     */
+    @Transactional(readOnly = true)
+    fun authorsTacticId(
+        publicId: String,
+        viewer: Viewer,
+    ): Long {
         if (!isPublicId(publicId)) throw notFound()
         val row =
             dsl
@@ -541,7 +583,7 @@ class TacticService(
                 hiddenAt = row.get(TACTICS.HIDDEN_AT)?.toInstant(),
             )
         requireAuthor(access, viewer)
-        dsl.deleteFrom(TACTICS).where(TACTICS.ID.eq(row.get(TACTICS.ID))).execute()
+        return row.get(TACTICS.ID)!!
     }
 
     /**

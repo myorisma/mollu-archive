@@ -64,6 +64,9 @@ const REASONS: Record<TacticReason, string> = {
   publishConditionUnmet:
     '공개하려면 제목이 있고, 학생이 한 명 이상 있는 파티가 있어야 합니다. 제목을 쓰거나 학생을 편성해 주세요.',
   malformedJson: '보낸 내용을 서버가 읽지 못했습니다. 화면을 새로 고친 뒤 다시 저장해 주세요.',
+  unknownPicture: '없는 그림입니다. 그림을 다시 등록해 주세요.',
+  duplicatePicture: '같은 그림이 다른 카드에도 있습니다. 한 카드에서 지워 주세요.',
+  pictureQuota: '그림이 너무 많습니다. 카드 그림을 줄여 주세요.',
 };
 
 /** What the editor says for a reason it does not know (a newer server). */
