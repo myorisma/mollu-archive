@@ -1599,13 +1599,16 @@ describe('the page ground and the raised surfaces (direction.md 51.1)', () => {
     ]);
   });
 
-  it('lays a soft shadow under a surface in light and none in dark', () => {
-    expect(tokens('light').get('--shadow-surface')).toBe(
-      '0 1px 2px rgb(16 40 72 / 0.06), 0 10px 28px -12px rgb(16 40 72 / 0.18)',
-    );
-    expect(tokens('dark').get('--shadow-surface')).toBe(
-      '0 1px 2px transparent, 0 10px 28px -12px transparent',
-    );
+  // One 1px ring, no blur and no second layer (A3, docs PR 330): a blurred shadow under the
+  // sticky layers made WebKit's scrolling of the editor about 40% slower per step.
+  it('rings a surface with one 1px hairline in light and none in dark, no blur', () => {
+    expect(tokens('light').get('--shadow-surface')).toBe('0 0 0 1px rgb(16 40 72 / 0.08)');
+    expect(tokens('dark').get('--shadow-surface')).toBe('0 0 0 1px transparent');
+    for (const theme of ['light', 'dark'] as const) {
+      const value = tokens(theme).get('--shadow-surface') ?? '';
+      expect(value, theme).not.toContain(',');
+      expect(value.split(' ').slice(0, 3), theme).toEqual(['0', '0', '0']);
+    }
   });
 
   it('lifts the dark surface one step above the ground', () => {

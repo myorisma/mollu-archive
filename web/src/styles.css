@@ -68,13 +68,13 @@
   /* The content area's ground and the large units raised on it (direction.md 51.1): --ink-muted
      5.27:1 on the ground, 9.81:1 in dark; on the dark surface --ink 12.95:1, --ink-muted 8.25:1,
      --link 9.51:1. A dark shadow does not read on a dark ground, so in dark the surface is one step
-     lighter with a 1px edge instead; in light the edge is clear (forced colors still paint it). */
+     lighter with a 1px edge instead; in light the edge is clear (forced colors still paint it).
+     The light shadow is a 1px ring with no blur (A3, docs PR 330): a blur under the sticky layers
+     slowed WebKit's scrolling. */
   --ground: light-dark(#e8f0f8, #07121f);
   --surface: light-dark(#ffffff, #11233a);
   --surface-edge: light-dark(transparent, #1d3452);
-  --shadow-surface:
-    0 1px 2px light-dark(rgb(16 40 72 / 0.06), transparent),
-    0 10px 28px -12px light-dark(rgb(16 40 72 / 0.18), transparent);
+  --shadow-surface: 0 0 0 1px light-dark(rgb(16 40 72 / 0.08), transparent);
   --fog: light-dark(#f3f8fd, #10243d);
   --mist: light-dark(#ddeefd, #17304f);
   /* The header is paper with a sky line under it, in both themes (direction.md 2.1, 2.2, 5.1): on
@@ -311,7 +311,7 @@
     --ground: #e8f0f8;
     --surface: #ffffff;
     --surface-edge: transparent;
-    --shadow-surface: 0 1px 2px rgb(16 40 72 / 0.06), 0 10px 28px -12px rgb(16 40 72 / 0.18);
+    --shadow-surface: 0 0 0 1px rgb(16 40 72 / 0.08);
     --fog: #f3f8fd;
     --mist: #ddeefd;
     --band: #ffffff;
