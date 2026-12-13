@@ -1,0 +1,12 @@
+# Managed by infra/server/install.sh. Starts mollu-card-picture-worker.service when an entry is
+# created or moved into the spool (the web app moves each finished file in from .tmp/, the job
+# last). Changes while the worker runs start nothing; the worker looks again before it ends, and the
+# timer catches the rest.
+[Unit]
+Description=mollu-archive card picture jobs
+
+[Path]
+PathChanged=/var/spool/mollu-card-pictures
+
+[Install]
+WantedBy=paths.target

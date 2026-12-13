@@ -1,9 +1,10 @@
 # Asset CDN: one private bucket for every kind of asset, served at assets.<domain>. Kinds are split
 # by key prefix (students/icon/, students/collection/, students/portrait/, ui/terrain/, ui/type/,
 # ui/class/, ui/sprite/, ui/coming-soon/, bosses/banner/, bosses/banner-insane/, bosses/lobby-bg/,
-# events/banner/, events/enter/), and only the prefixes the screen uses are served
-# (local.asset_served_prefixes). Every key carries a content hash and is never rewritten, so objects
-# are cached for a year.
+# events/banner/, events/enter/, user/card-pictures/), and only the prefixes the screen uses are
+# served (local.asset_served_prefixes). Every key carries a content hash and is never rewritten, so
+# objects are cached for a year. Card pictures (user/card-pictures/) are the exception: members
+# upload them, their keys are random, and they are cached for a day (the objects' own Cache-Control).
 #
 # var.assets_origin picks who serves them:
 # - cloudfront: CloudFront through Origin Access Control. The certificate, its validation and the
@@ -40,6 +41,9 @@ locals {
     "students/portrait/",
     "ui/terrain/",
     "ui/type/",
+    # Written only by the card picture worker and clean-card-pictures (both mollu-copy); the web unit
+    # has no role at all (its IMDS block).
+    "user/card-pictures/",
   ]
 
   # Prefixes the server may only read and list (iam.tf): a person uploads these from a local
@@ -74,6 +78,7 @@ locals {
     "bosses/lobby-bg/",
     "events/banner/",
     "events/enter/",
+    "user/card-pictures/",
     "errors/",
   ]
 
@@ -120,6 +125,22 @@ resource "aws_s3_bucket_lifecycle_configuration" "assets" {
     }
     abort_incomplete_multipart_upload {
       days_after_initiation = 1
+    }
+  }
+
+  # Card pictures a member removed should not linger: their old versions go after a day, not 30.
+  # Where two rules overlap, the earlier expiration wins.
+  rule {
+    id     = "card-pictures-replaced-versions"
+    status = "Enabled"
+    filter {
+      prefix = "user/card-pictures/"
+    }
+    noncurrent_version_expiration {
+      noncurrent_days = 1
+    }
+    expiration {
+      expired_object_delete_marker = true
     }
   }
 

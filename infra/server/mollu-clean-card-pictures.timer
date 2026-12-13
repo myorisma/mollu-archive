@@ -1,0 +1,13 @@
+# Managed by infra/server/install.sh. Starts mollu-clean-card-pictures.service every day at 05:00
+# Korean time, up to 10 minutes later at random: after the 04:00 backup, before the 06:00 import.
+# Persistent: a run missed while the instance was stopped runs once when it starts again.
+[Unit]
+Description=Daily mollu-archive card picture cleanup
+
+[Timer]
+OnCalendar=*-*-* 05:00:00 Asia/Seoul
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

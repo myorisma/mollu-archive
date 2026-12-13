@@ -1,0 +1,36 @@
+# Managed by infra/server/install.sh. The daily card picture cleanup (Step 14b, card pictures plan
+# 3.4): unsaved and given-up uploads, delete and copy jobs written again into the spool, old removed
+# rows, and keys under user/card-pictures/ that no row names. mollu-clean-card-pictures.timer starts
+# it once a day; the jobs it writes start the worker (mollu-card-picture-worker.path).
+#
+# Installed to /usr/local/lib/systemd/system/ like the copy units, so that it can be masked.
+#
+# Exit codes: 0 done, 1 the run stopped (what was done stays done; the next day's run takes up the
+# rest).
+[Unit]
+Description=mollu-archive card picture cleanup
+After=network-online.target postgresql.service
+Wants=network-online.target postgresql.service
+
+[Service]
+Type=oneshot
+# As the worker: mollu-copy, because the last step lists and deletes in the asset bucket.
+User=mollu-copy
+Group=mollu
+SupplementaryGroups=mollu-spool
+WorkingDirectory=/opt/mollu
+EnvironmentFile=/etc/mollu/mollu.env
+# Runs next to the server (heap 384 MB), so the heap is smaller; the pool is two connections.
+Environment="JAVA_OPTS=-Xms64m -Xmx256m -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError"
+LogsDirectory=mollu-copy
+LogsDirectoryMode=0750
+Environment=LOGGING_FILE_NAME=/var/log/mollu-copy/card-picture-cleanup.log
+ExecStart=/usr/bin/java $JAVA_OPTS -jar /opt/mollu/current.jar clean-card-pictures
+TimeoutStartSec=15min
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/spool/mollu-card-pictures
+# No IPAddressDeny for the instance metadata address: it lists and deletes in the asset bucket with
+# the instance role.

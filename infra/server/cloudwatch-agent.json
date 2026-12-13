@@ -99,6 +99,16 @@
             "log_stream_name": "{instance_id}/event-enter"
           },
           {
+            "file_path": "/var/log/mollu-copy/card-picture-worker.log",
+            "log_group_name": "/mollu/prod/app",
+            "log_stream_name": "{instance_id}/card-picture-worker"
+          },
+          {
+            "file_path": "/var/log/mollu-copy/card-picture-cleanup.log",
+            "log_group_name": "/mollu/prod/app",
+            "log_stream_name": "{instance_id}/card-picture-cleanup"
+          },
+          {
             "file_path": "/var/log/mollu-mirror/mirror.log",
             "log_group_name": "/mollu/prod/app",
             "log_stream_name": "{instance_id}/assets-mirror"
