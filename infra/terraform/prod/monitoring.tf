@@ -52,6 +52,21 @@ resource "aws_cloudwatch_log_metric_filter" "import_succeeded" {
   }
 }
 
+# One data point per WARN line of the card picture worker (stream <instance_id>/card-picture-worker):
+# a job that failed and stays for the next run, a refused job, or a run that stopped. Each such run
+# exits with code 2 or 1. The lines are in CardPictureWorker.run and process.
+resource "aws_cloudwatch_log_metric_filter" "card_picture_worker_failed" {
+  name           = "${local.name}-card-picture-worker-failed"
+  log_group_name = aws_cloudwatch_log_group.app.name
+  pattern        = "WARN \"Card picture worker:\""
+  metric_transformation {
+    name          = "CardPictureWorkerFailed"
+    namespace     = "Mollu"
+    value         = "1"
+    default_value = "0"
+  }
+}
+
 locals {
   alarm_actions = [aws_sns_topic.alerts.arn]
   instance_dim  = { InstanceId = aws_instance.app.id }
@@ -64,6 +79,23 @@ resource "aws_cloudwatch_metric_alarm" "app_errors" {
   metric_name         = "AppErrors"
   statistic           = "Sum"
   period              = 300
+  evaluation_periods  = 1
+  threshold           = 1
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = local.alarm_actions
+}
+
+# A card picture job keeps failing (card pictures plan 3.4: an attached picture is never given up,
+# and a fork's copy that never succeeds keeps its source's objects). The worker's timer runs it every
+# ten minutes, so a job that keeps failing keeps the hour in alarm and mails once, not every run.
+resource "aws_cloudwatch_metric_alarm" "card_picture_worker" {
+  alarm_name          = "${local.name}-card-picture-worker"
+  alarm_description   = "The card picture worker exited with code 2 or 1. Look at stream <instance_id>/card-picture-worker of /mollu/prod/app and the .job files in /var/spool/mollu-card-pictures."
+  namespace           = "Mollu"
+  metric_name         = "CardPictureWorkerFailed"
+  statistic           = "Sum"
+  period              = 3600
   evaluation_periods  = 1
   threshold           = 1
   comparison_operator = "GreaterThanOrEqualToThreshold"

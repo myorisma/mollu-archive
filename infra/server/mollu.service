@@ -23,6 +23,11 @@ PrivateTmp=yes
 ProtectSystem=strict
 ProtectHome=yes
 ReadWritePaths=/var/log/mollu
+# The card picture spool (MOLLU_CARDPICTURES_SPOOL in mollu.env): the app leaves the pictures and
+# their jobs there for the card picture worker, which runs as mollu-copy and holds the role. Both
+# reach it through the group mollu-spool (install.sh).
+SupplementaryGroups=mollu-spool
+ReadWritePaths=/var/spool/mollu-card-pictures
 # No process of this unit reaches the instance metadata service (IPv4 and the Nitro IPv6 address),
 # so a broken-in web app cannot get the instance role's credentials, which may write the asset
 # bucket (plan step 4, section 5). The app needs no AWS access: its settings come from mollu.env.

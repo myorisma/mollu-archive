@@ -148,6 +148,7 @@ resource "aws_s3_bucket_lifecycle_configuration" "backups" {
 # The ASSETS_ values are always set, with or without a domain (assets.tf). ASSETS_SERVED_BY says
 # whether the instance serves assets.<domain> (server, while var.assets_origin is server or both)
 # or not (cloudfront); ASSETS_SERVED_PREFIXES is what it mirrors and serves then.
+# ASSETS_DISTRIBUTION_ID is the distribution the card picture worker invalidates, "none" without one.
 resource "aws_ssm_parameter" "config" {
   for_each = {
     DOMAIN                 = local.domain_param
@@ -157,6 +158,7 @@ resource "aws_ssm_parameter" "config" {
     ASSETS_BASE_URL        = local.assets_base_url
     ASSETS_SERVED_BY       = local.dns_cdn ? "cloudfront" : "server"
     ASSETS_SERVED_PREFIXES = local.asset_served_prefixes_param
+    ASSETS_DISTRIBUTION_ID = coalesce(one(aws_cloudfront_distribution.assets[*].id), "none")
   }
   name  = "/mollu/prod/config/${each.key}"
   type  = "String"

@@ -1,0 +1,47 @@
+# Managed by infra/server/install.sh. The card picture worker (Step 14b, card pictures plan 11.1 B):
+# carries out the jobs the web app leaves in the spool (/var/spool/mollu-card-pictures): uploads,
+# copies for a fork and deletes in the asset bucket, and the CDN invalidation of removed pictures.
+# The web app has no AWS rights (its IMDS block); this unit has the instance role.
+#
+# Started by mollu-card-picture-worker.path when a job lands in the spool, and by
+# mollu-card-picture-worker.timer for the retries of failed jobs and for jobs that landed while a run
+# was ending. A person does not need to start it.
+#
+# Installed to /usr/local/lib/systemd/system/ like the copy units, so that it can be masked.
+#
+# Exit codes: 0 done, 2 a job failed (it stays in the spool for the next run) or was refused, 1 the
+# run failed (the store or the CDN could not be opened). There is no SuccessExitStatus, so 2 also
+# shows as a failed unit; the card-picture-worker alarm (infra/terraform/prod/monitoring.tf) mails.
+[Unit]
+Description=mollu-archive card picture worker
+After=network-online.target postgresql.service
+Wants=network-online.target postgresql.service
+
+[Service]
+Type=oneshot
+# Its own user, as the copy units: the web user (mollu) cannot ptrace this JVM or read its /proc,
+# where the instance role's credentials are. The primary group mollu gives the log folder its group,
+# which the CloudWatch agent reads through; mollu-spool is the spool's group, shared with the web app.
+User=mollu-copy
+Group=mollu
+SupplementaryGroups=mollu-spool
+WorkingDirectory=/opt/mollu
+# MOLLU_ASSETS_STORE, MOLLU_CARDPICTURES_SPOOL and MOLLU_CARDPICTURES_DISTRIBUTIONID come from
+# Parameter Store through install.sh, so the web app and the worker always agree on them.
+EnvironmentFile=/etc/mollu/mollu.env
+# Runs next to the server (heap 384 MB), so the heap is smaller; the pool is two connections.
+Environment="JAVA_OPTS=-Xms64m -Xmx256m -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError"
+LogsDirectory=mollu-copy
+LogsDirectoryMode=0750
+Environment=LOGGING_FILE_NAME=/var/log/mollu-copy/card-picture-worker.log
+ExecStart=/usr/bin/java $JAVA_OPTS -jar /opt/mollu/current.jar card-picture-worker
+# A run takes seconds. The bound also ends a run stuck on a spool entry that blocks an open (the
+# spool is a trust boundary, CardPictureSpool).
+TimeoutStartSec=10min
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/spool/mollu-card-pictures
+# No IPAddressDeny for the instance metadata address: like the copy units, it writes the asset
+# bucket with the instance role.
