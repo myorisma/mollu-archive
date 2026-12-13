@@ -210,6 +210,11 @@ const PAIRS: { foreground: string; backgrounds: string[]; minimum: number }[] = 
   },
   { foreground: '--sub-ink', backgrounds: ['--sub-plate'], minimum: 4.5 },
   { foreground: '--line-strong', backgrounds: PAGE_BACKGROUNDS, minimum: 3 },
+  // A field's words, its placeholder and its bottom edge on its fill; a word toggle's picked pill
+  // (direction.md 51.2).
+  { foreground: '--ink', backgrounds: ['--field', '--field-pick'], minimum: 4.5 },
+  { foreground: '--ink-muted', backgrounds: ['--field'], minimum: 4.5 },
+  { foreground: '--line-strong', backgrounds: ['--field'], minimum: 3 },
   { foreground: '--focus', backgrounds: PAGE_BACKGROUNDS, minimum: 3 },
   { foreground: '--focus-on-band', backgrounds: ['--band', '--band-hover'], minimum: 3 },
   { foreground: '--error-edge', backgrounds: ['--paper', '--error-panel'], minimum: 3 },
@@ -1829,5 +1834,89 @@ describe('the page ground and the raised surfaces (direction.md 51.1)', () => {
       'none',
       'var(--space-4)',
     ]);
+  });
+});
+
+describe('the input family (direction.md 51.2)', () => {
+  it.each([
+    ['light', '#eef3f9', '#ffffff'],
+    ['dark', '#0a1829', '#1d3a5c'],
+  ] as const)('%s: the field fill and the picked pill', (theme, field, pick) => {
+    const values = tokens(theme);
+    expect([values.get('--field'), values.get('--field-pick')]).toEqual([field, pick]);
+  });
+
+  it('draws a field 44px, 10px 10px 4px 4px round, filled, with only its bottom edge at rest', () => {
+    const field = onlyRule('.field :is(input, select, textarea)');
+    expect(
+      ['min-height', 'border', 'border-bottom-color', 'border-radius', 'background', 'color'].map(
+        (name) => field.get(name),
+      ),
+    ).toEqual([
+      '2.75rem',
+      '1px solid transparent',
+      'var(--line-strong)',
+      '10px 10px 4px 4px',
+      'var(--field)',
+      'var(--ink)',
+    ]);
+    expect(onlyRule('.field :is(input, select, textarea)::placeholder').get('color')).toBe(
+      'var(--ink-muted)',
+    );
+    // The old rules that drew a paper box in a full --line-strong edge are gone.
+    for (const selector of ['.field input', '.field select, .field textarea']) {
+      expect(RULES.some((rule) => rule.selector === selector)).toBe(false);
+    }
+  });
+
+  it('edges the whole field on hover, fills it with paper on focus', () => {
+    expect(onlyRule('.field :is(input, select, textarea):hover').get('border-color')).toBe(
+      'var(--line-strong)',
+    );
+    const focus = onlyRule('.field :is(input, select, textarea):focus');
+    expect(focus.get('background')).toBe('var(--paper)');
+    expect(onlyRule('.field :focus-visible').get('outline-offset')).toBe('1px');
+  });
+
+  it('turns an invalid field rose all round, on a 6% rose fill', () => {
+    const invalid = onlyRule('.field :is(input, select, textarea)[aria-invalid="true"]');
+    expect([invalid.get('border-color'), invalid.get('background')]).toEqual([
+      'var(--error)',
+      'color-mix(in srgb, var(--error) 6%, var(--paper))',
+    ]);
+  });
+
+  it('puts the label and the help 6px from the field', () => {
+    expect(onlyRule('.field').get('gap')).toBe('6px');
+  });
+
+  it('draws a word toggle row as a field track holding 38px pills', () => {
+    const track = onlyRule('.segments.is-words');
+    expect(
+      ['padding', 'gap', 'border', 'border-radius', 'background', 'box-shadow'].map((name) =>
+        track.get(name),
+      ),
+    ).toEqual([
+      '3px',
+      '2px',
+      '0',
+      '10px 10px 4px 4px',
+      'var(--field)',
+      'inset 0 -1px 0 var(--line-strong)',
+    ]);
+    const pill = onlyRule('.segments.is-words > .segment');
+    expect(
+      ['min-height', 'border-radius', 'background', 'color'].map((name) => pill.get(name)),
+    ).toEqual(['38px', '8px', 'none', 'var(--ink-muted)']);
+    const on = onlyRule('.segments.is-words > .segment.is-on');
+    expect([on.get('background'), on.get('color'), on.get('box-shadow')]).toEqual([
+      'var(--field-pick)',
+      'var(--ink)',
+      'var(--shadow-pick)',
+    ]);
+    // In a filter row the track stays 56px high (40.1a): the pills grow to fill it.
+    expect(onlyRule('.filter .filter-row .segments.is-words > .segment').get('min-height')).toBe(
+      'calc(3.5rem - 6px)',
+    );
   });
 });
