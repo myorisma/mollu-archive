@@ -250,17 +250,29 @@ describe('the words in blue', () => {
 });
 
 describe('the 미래시 kind colour', () => {
-  it('builds a lane from its sub-rows: the lane, the bar and the panel bar', () => {
-    expect(onlyRule('.future-lane').get('height')).toBe('calc(var(--rows) * 1.6rem)');
-    const bar = onlyRule('.future-lane .future-bar');
-    expect(bar.get('top')).toBe('calc(var(--row) * 1.6rem + 3px)');
-    expect(bar.get('height')).toBe('calc(1.6rem - 6px)');
-    expect(bar.get('bottom')).toBe('auto');
-    expect(onlyRule('.is-vertical .future-bar').get('width')).toBe('calc(25% / var(--cols) - 4px)');
-    expect(onlyRule('.future-lane-name').get('line-height')).toBe('1.6rem');
+  it('builds a lane from its sub-rows: the lane and the bar (43.5 item 5)', () => {
+    expect(onlyRule('.future-lane').get('height')).toBe('calc(var(--rows) * 1.75rem)');
+    const bar = onlyRule('.future-bar');
+    expect(bar.get('top')).toBe('calc(var(--row) * 1.75rem + 3px)');
+    expect(bar.get('height')).toBe('calc(1.75rem - 6px)');
+    expect(onlyRule('.future-lane-name').get('line-height')).toBe('1.75rem');
     // No padding on the bar: it would floor the width of a one-day bar and cover its neighbour.
     expect(bar.has('padding')).toBe(false);
-    expect(bar.get('text-indent')).toBe('4px');
+    // clip, not hidden: a scroll container would hold its label's sticky to the bar.
+    expect(bar.get('overflow')).toBe('clip');
+    const label = onlyRule('.future-bar-label');
+    expect([label.get('position'), label.get('left'), label.get('padding-left')]).toEqual([
+      'sticky',
+      '4.5rem',
+      '4px',
+    ]);
+  });
+
+  it('lays the 8 weeks at least 5.5rem each past the 4.5rem names, so it scrolls only when narrow', () => {
+    expect(onlyRule('.future-htl').get('--week')).toBe('max(5.5rem, (100cqi - 4.5rem) / 8)');
+    expect(onlyRule('.future-htl').get('overflow-x')).toBe('auto');
+    expect(onlyRule('.future-weeks').get('width')).toBe('calc(4.5rem + 8 * var(--week))');
+    expect(onlyRule('.future-timeline').get('container-type')).toBe('inline-size');
   });
 
   it('is set by the .k-* class alone: no rule of equal weight sets --kc after it', () => {
@@ -272,13 +284,10 @@ describe('the 미래시 kind colour', () => {
     expect(setters).not.toContain('.future-next > li');
   });
 
-  it('words are 35% kind colour over --ink, and the wide panel is cut at the window', () => {
+  it('words are 35% kind colour over --ink', () => {
     expect(onlyRule('.future-k').get('color')).toBe(
       'color-mix(in srgb, var(--kc) 35%, var(--ink))',
     );
-    const panel = onlyRule('.future-panel', ['@container page (inline-size >= 59rem)']);
-    expect(panel.get('max-height')).toBe('calc(100dvh - 2 * var(--space-4))');
-    expect(panel.get('overflow')).toBe('hidden');
   });
 });
 
@@ -437,6 +446,9 @@ describe('the type', () => {
       '.pc b: 1.25rem',
       '@media (width < 40rem) .ig-boss-name, .ig-diff: 1.125rem',
       '@media (width < 40rem) .ig-meta: 0.8125rem',
+      // The 미래시 timeline's lane names and bar names, 13px Bold (direction.md 43.5 item 5).
+      '.future-lane-name: 13px',
+      '.future-bar: 13px',
     ]);
     // The 12px is for the faces' names and their bubble, a chip name's bracket, the form badge, the
     // palette's note on the boss's gimmicks, the editor's copy warning, the
@@ -494,9 +506,8 @@ describe('the type', () => {
       '.future-next-badge: var(--size-2xs)',
       '.future-meta: var(--size-2xs)',
       '.future-hint: var(--size-2xs)',
+      '.future-tl-span: var(--size-2xs)',
       '.future-weeks: var(--size-2xs)',
-      // A bar of the 12-week timeline carries the item's name (direction.md 43.3).
-      '.future-lane .future-bar: var(--size-2xs)',
       // The read screen head's 수정일 and the docked player's bar on a phone (direction.md 5.10c).
       '.read-changed: var(--size-2xs)',
       '@media (width < 40rem) .read-player.is-dock .video-bar: var(--size-2xs)',
@@ -704,8 +715,8 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
   });
 
   it("measures the card's parts in its hundredths, written out under the preview's zoom", () => {
-    // Every share of the card goes through --fc-cw and --fc-ch: no container query unit is
-    // written anywhere else.
+    // Every share of the card goes through --fc-cw and --fc-ch: no other container query unit
+    // but the 미래시 timeline's week.
     const units = RULES.flatMap((rule) =>
       [...rule.declarations]
         .filter(([, value]) => /\dcq(w|h|i|b|min|max)\b/.test(value))
@@ -714,6 +725,8 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
     expect(units).toEqual([
       '.fcard-card, .fcard-over --fc-cw: 1cqw',
       '.fcard-card, .fcard-over --fc-ch: 1cqh',
+      // The 미래시 timeline's week, a share of its own box (never zoomed).
+      '.future-htl --week: max(5.5rem, (100cqi - 4.5rem) / 8)',
     ]);
     expect(onlyRule('.fcard-card').get('container-type')).toBe('size');
     expect(onlyRule('.fcard-over').get('container-type')).toBe('size');
@@ -1043,13 +1056,15 @@ describe('the vertical place of digits and Latin capitals (direction.md 3.4)', (
 // direction.md 3.5: with the font's metric overrides the old per-place nudges are gone, and the
 // values measured again in PR 130 stay put. A nudge coming back would set the text off again.
 describe('text centring without nudges (direction.md 3.5)', () => {
-  it('keeps the party tab and the 복각 strip on equal block padding', () => {
+  it('keeps the party tab on equal block padding, the pickup band on 1px over 2px', () => {
     expect(onlyRule('.party-tab').get('padding')).toBe('0 1.375rem 0 0.875rem');
     // Forced colors only: the chosen tab's 2px line takes the place of this padding.
     expect(onlyRule('.party-tab', ['@media (forced-colors: active)']).get('padding-bottom')).toBe(
       '2px',
     );
-    expect(onlyRule('.portrait-badge').get('padding')).toBe('1.5px 0');
+    // The band (43.5 item 6) sits on whole pixels now: its word's ink is half a pixel low in the
+    // 16px line, so 1.5px each side rounded it 1px low in Chromium; 1px over 2px centres it.
+    expect(onlyRule('.portrait-badge').get('padding')).toBe('1px 0 2px');
     // 1.5px, not 2px: on the old 48px plate the 14px account name sat 1px low in Chromium; the
     // plate is 47px now.
     expect(onlyRule('.frame-account').get('padding')).toBe('1.5px 4px 1.5px 12px');
@@ -1090,10 +1105,11 @@ describe('text centring without nudges (direction.md 3.5)', () => {
     expect(read.has('bottom')).toBe(false);
   });
 
-  it('moves the card like count and the 복각 word by a transform, not a top Chromium rounds', () => {
+  it('moves the card like count by a transform, and the band word by whole-pixel padding', () => {
     expect(onlyRule('.mine-likes .react-count').get('transform')).toBe('translatey(0.4px)');
-    expect(onlyRule('.portrait-badge').get('line-height')).toBe('16px');
-    expect(onlyRule('.portrait-badge > span').get('transform')).toBe('translatey(-0.4px)');
+    const band = onlyRule('.portrait-badge');
+    expect(band.get('line-height')).toBe('16px');
+    expect(band.get('padding')).toBe('1px 0 2px');
   });
 });
 
@@ -1632,7 +1648,6 @@ describe('the page ground and the raised surfaces (direction.md 51.1)', () => {
       ),
     ).toEqual([
       '@media (width >= 48rem) .site-frame > .page:has(> .editor)',
-      '.site-frame > .page:has(> .future)',
       '.site-frame > .page:has(> .read)',
     ]);
     expect(onlyRule('.add-panel', ['@media (width < 48rem)']).get('position')).toBe('fixed');

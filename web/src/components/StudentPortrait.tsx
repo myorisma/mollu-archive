@@ -4,9 +4,9 @@ import { useFace } from './StudentFace';
 
 /**
  * The card's width (direction.md 5.15 "Sizes"): large 7rem, normal 6rem, small 5rem, or `list`,
- * 4.25rem (68px) at every width, or `compact`, the 미래시's 40px picture in a 4.5rem cell (43.1).
+ * 4.5rem (72px) at every width (43.5 item 6).
  */
-export type PortraitSize = 'large' | 'normal' | 'small' | 'list' | 'compact';
+export type PortraitSize = 'large' | 'normal' | 'small' | 'list';
 
 /** Which picture the card shows, in the fallback order of 5.15. */
 export type PortraitPicture = 'collection' | 'face' | 'shape';
@@ -22,26 +22,26 @@ export function portraitPicture(
 }
 
 /**
- * One student as the shared student portrait (direction.md 5.15; spec 11.1): the upper-body
- * picture in a box of 68:92 with an 8px corner and a 2px --line-strong edge, and the name under it
- * on two fixed lines ([PortraitName]). Without the upper-body picture (missing, not copied yet, or
- * failed to load) the face icon at 62% on the face ground; without either, a head-and-shoulders
- * shape drawn in CSS. Each keeps the card's size, so a row never moves. The name is always text,
- * so every picture is alt="". A rerun gets the "복각" strip across the picture's foot; in the DOM it
- * comes after the name, so the card reads "{이름}, 복각". It is a list item: a group of portraits is
- * a `ul` ([StudentPortraits]).
+ * One student as the shared student portrait (direction.md 5.15 with 43.5 item 6; spec 11.1): the
+ * upper-body picture at 68:92 in a slanted panel with a 2px white-to-sky rim, and the name under it
+ * as plain text on two fixed lines ([PortraitName]). Without the upper-body picture (missing, not
+ * copied yet, or failed to load) the face icon at 62% on the face ground; without either, a
+ * head-and-shoulders shape drawn in CSS. Each keeps the card's size, so a row never moves. The name
+ * is always text, so every picture is alt="". [band] ("신규 한정", "복각", "아카이브") is the
+ * translucent band across the picture's foot; in the DOM it comes after the name, so the card reads
+ * "{이름}, {band}". It is a list item: a group of portraits is a `ul` ([StudentPortraits]).
  */
 export function StudentPortrait({
   name,
   collectionUrl,
   imageUrl,
-  rerun = false,
+  band = null,
   size = 'normal',
 }: {
   name: string;
   collectionUrl?: string | null;
   imageUrl?: string | null;
-  rerun?: boolean;
+  band?: string | null;
   size?: PortraitSize;
 }) {
   const collection = useFace(collectionUrl);
@@ -50,34 +50,36 @@ export function StudentPortrait({
   return (
     <li className={`portrait portrait-${size}`}>
       <span className={`portrait-pic is-${picture}`}>
-        {picture === 'collection' && (
-          <img
-            className="portrait-image"
-            src={collection.src ?? undefined}
-            alt=""
-            loading="lazy"
-            onError={collection.fail}
-          />
-        )}
-        {picture === 'face' && (
-          <img
-            className="portrait-face"
-            src={face.src ?? undefined}
-            alt=""
-            loading="lazy"
-            onError={face.fail}
-          />
-        )}
-        {picture === 'shape' && (
-          <span className="portrait-shape" aria-hidden="true">
-            <span />
-          </span>
-        )}
+        <span className="portrait-frame">
+          {picture === 'collection' && (
+            <img
+              className="portrait-image"
+              src={collection.src ?? undefined}
+              alt=""
+              loading="lazy"
+              onError={collection.fail}
+            />
+          )}
+          {picture === 'face' && (
+            <img
+              className="portrait-face"
+              src={face.src ?? undefined}
+              alt=""
+              loading="lazy"
+              onError={face.fail}
+            />
+          )}
+          {picture === 'shape' && (
+            <span className="portrait-shape" aria-hidden="true">
+              <span />
+            </span>
+          )}
+        </span>
       </span>
       <PortraitName name={name} />
-      {rerun && (
+      {band && (
         <span className="portrait-badge">
-          <span>복각</span>
+          <span>{band}</span>
         </span>
       )}
     </li>

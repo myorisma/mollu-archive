@@ -106,6 +106,11 @@
      4.2 "얼굴 둘레와 바탕"): it keeps the outline of a white-haired icon off the paper. 1.45:1 on
      paper and 2.62:1 to the edge, 1.72:1 and 2.68:1 in dark. */
   --face-ground: light-dark(#c9d8ea, #24426a);
+  /* The student portrait's slanted rim, top to foot (43.5 item 6). */
+  --portrait-rim-top: light-dark(#ffffff, #3c6a9e);
+  /* The faint ring of the 미래시 boss box without its picture. */
+  --boss-fallback-ring: light-dark(rgb(16 40 72 / 0.08), rgb(255 255 255 / 0.08));
+  --portrait-rim-foot: light-dark(#5bbbff, #1d3452);
 
   --sky: #5bbbff;
   --sky-press: #3da9f5;
@@ -334,6 +339,9 @@
     --line: #a9c8e6;
     --line-off: #8492a5;
     --face-ground: #c9d8ea;
+    --portrait-rim-top: #ffffff;
+    --boss-fallback-ring: rgb(16 40 72 / 0.08);
+    --portrait-rim-foot: #5bbbff;
     --on-sky: #153757;
     --on-sun: #153757;
     --sun-edge: #2d4664;
@@ -10027,7 +10035,7 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 .future-boss-bg.is-fallback {
-  box-shadow: inset 0 0 0 1px light-dark(rgb(16 40 72 / 0.08), rgb(255 255 255 / 0.08));
+  box-shadow: inset 0 0 0 1px var(--boss-fallback-ring);
 }
 
 .ig-bg.is-fallback::after,
@@ -10608,12 +10616,12 @@ li[data-dnd-dragging] > .drag-handle {
 /* Student portrait (direction.md 5.15) ------------------------------------------------------------ */
 
 /*
- * The shared student portrait: the upper-body picture (200 by 226) in a box of 68:92 with 8px
- * corners and the faces' 2px --line-strong edge, and the name under it on two fixed lines, outside
- * the box. The card's width is its size; the picture's height follows its ratio and the name block
- * is a fixed 2.125rem, so the list card is 68 by 126 with or without a costume. The fallbacks (the
- * face icon at 62% in a sky wash, then a head and shoulders in CSS) keep the same box, so a row
- * never moves.
+ * The shared student portrait (5.15 with 43.5 item 6): the upper-body picture (200 by 226) at 68:92
+ * in a slanted panel (7px each side) with a 2px white-to-sky rim, and the name under it as plain
+ * text on two fixed lines. The card's width is its size; the picture's height follows its ratio and
+ * the name block is a fixed 35px, so the list card is 72 by about 132 with or without a costume. The
+ * fallbacks (the face icon at 62% in a sky wash, then a head and shoulders in CSS) keep the same
+ * panel, so a row never moves.
  */
 .portraits {
   display: flex;
@@ -10641,21 +10649,30 @@ li[data-dnd-dragging] > .drag-handle {
   --portrait-width: 5rem;
 }
 
-/* The 미래시's portraits: 4.25rem (68px) at every width, four to a row at 390. */
+/* The list size: 4.5rem (72px) at every width, four to a row at 390, three at 320 (43.5 item 6). */
 .portrait-list {
-  --portrait-width: 4.25rem;
+  --portrait-width: 4.5rem;
 }
 
+/* The slanted panel: the rim is the panel's own ground, the picture a frame 2px inside it with the
+   same slant. Light: white to --sky; dark: #3c6a9e to #1d3452. */
 .portrait-pic {
   position: relative;
   display: block;
   flex: none;
-  box-sizing: border-box;
   width: 100%;
-  aspect-ratio: 68 / 92;
+  /* 68:92, rounded down to a whole pixel (72 to 97px), so the band and the name under it sit on
+     whole pixels and the band's word on its middle. */
+  height: round(down, calc(var(--portrait-width) * 92 / 68), 1px);
+  clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
+  background: linear-gradient(to bottom, var(--portrait-rim-top), var(--portrait-rim-foot));
+}
+
+.portrait-frame {
+  position: absolute;
+  inset: 2px;
   overflow: hidden;
-  border: 2px solid var(--line-strong);
-  border-radius: var(--radius-m);
+  clip-path: polygon(6.5px 0, 100% 0, calc(100% - 6.5px) 100%, 0 100%);
   background: var(--face-ground);
 }
 
@@ -10671,7 +10688,7 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 /* No upper-body picture: the face icon, centered on the face ground with a faint sky wash. */
-.portrait-pic.is-face {
+.portrait-pic.is-face .portrait-frame {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -10716,78 +10733,57 @@ li[data-dnd-dragging] > .drag-handle {
   background: var(--line-strong);
 }
 
-/* The name under the picture: no plate, centered, a fixed two lines so a row ends on one line.
-   The base name is bold and takes up to two lines, wrapping at its space; with a costume it takes
-   one, and the costume the second, muted, cut with "…". The whole name stays in the DOM. */
+/* The name under the picture (43.5 item 6): plain text, centered, 5px below the panel; the name
+   12px Bold --ink on one line, a costume on a second line 12px Medium --ink-muted. The block keeps
+   two lines either way, so the names of a row line up. Neither line wraps or is cut: the longest
+   names fit the 72px cell. The whole name stays in the DOM. */
 .portrait-name {
   display: flex;
   flex: none;
   flex-direction: column;
   align-items: center;
   box-sizing: border-box;
-  height: 2.125rem;
-  overflow: hidden;
-  padding: 0.25rem 0 0;
+  height: calc(5px + 2 * 1.25 * var(--size-2xs));
+  padding: 5px 0 0;
   color: var(--ink);
   font-size: var(--size-2xs);
   line-height: 1.25;
   text-align: center;
+  white-space: nowrap;
 }
 
 .portrait-base {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  max-width: 100%;
-  overflow: hidden;
   font-weight: 700;
-  word-break: keep-all;
-  overflow-wrap: anywhere;
-}
-
-.portrait-name.has-costume .portrait-base {
-  display: block;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .portrait-costume {
-  display: block;
-  max-width: 100%;
-  overflow: hidden;
   color: var(--ink-muted);
   font-weight: 500;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
-/* 복각: a full-width navy strip on the picture's foot, inside its 2px edge. It comes after the name
-   in the DOM, so it is placed from the card's bottom past the fixed name block; its lower corners
-   follow the box's inner 6px curve. White on the navy is 12.4:1 in both themes. */
+/* The pickup band (43.5 item 6): the run and the kind ("신규 한정"), or "아카이브" alone, on a
+   translucent black band across the panel's foot, edge to edge, its ends cut by the slant. It comes
+   after the name in the DOM, so it is placed from the card's bottom past the name block. White on
+   it is at least 4.7:1 even over a white picture. */
 .portrait-badge {
   position: absolute;
-  right: 2px;
-  bottom: calc(2.125rem + 2px);
-  left: 2px;
-  padding: 1.5px 0;
-  border-radius: 0 0 6px 6px;
-  background: rgb(21 55 87 / 0.9);
+  right: 0;
+  bottom: calc(5px + 2 * 1.25 * var(--size-2xs));
+  left: 0;
+  padding: 1px 0 2px;
+  clip-path: polygon(1.4px 0, calc(100% - 5.6px) 0, calc(100% - 7px) 100%, 0 100%);
+  background: rgb(0 0 0 / 0.55);
   color: #ffffff;
   font-size: var(--size-2xs);
   font-weight: 700;
   line-height: 16px;
   text-align: center;
+  white-space: nowrap;
 }
 
-/* The word 0.4px up, with the 16px line above: Chromium rounds the word to whole pixels and
-   moves with the line, WebKit keeps it and moves with the transform. Without the font's metric
-   overrides (released Safari, direction.md 3.5) the word sat 0.7px low; measured 2026-12-08 it is
-   within 0.5px of the strip's middle in Chromium at DPR 1 and 2 and in WebKit with and without
-   the overrides (DPR 2 and 3). */
-.portrait-badge > span {
-  display: inline-block;
-  transform: translateY(-0.4px);
-}
+/* The 16px line 1px from the band's top, 2px from its foot: the word's ink sits half a pixel
+   high in the line, so the line half a pixel up puts it on the band's middle. On whole pixels
+   (the panel is rounded to them) Chromium draws it there; 1.5px each side it rounded 1px low. */
 
 @media (forced-colors: active) {
   .portrait-shape::before,
@@ -10800,8 +10796,14 @@ li[data-dnd-dragging] > .drag-handle {
 
 /* The kind colours of the strip (43.1): event sky, Total Assault rose, Grand Assault violet,
    pickup amber, the rest --ink-muted. */
+/* The timeline and the list take the whole column (43.5 item 5: no 48rem cap, no panel); the
+   intro lines keep the 40rem text column. */
 .future {
-  max-width: 48rem;
+  max-width: none;
+}
+
+.future > p {
+  max-width: 40rem;
 }
 
 .page .future > h1 {
@@ -11095,48 +11097,6 @@ li[data-dnd-dragging] > .drag-handle {
   font-size: var(--size-2xs);
 }
 
-/* The compact pickups (43.1): one line, 6px apart, never wrapping; under the name by default. */
-.future-main .portraits {
-  flex-wrap: nowrap;
-  gap: 6px;
-  margin: 4px 0 0;
-}
-
-/* A 40px portrait in a fixed 4.5rem cell; the name on one Bold 12px line and the costume on a
-   second, neither wrapping, never cut. */
-.portrait-compact {
-  --portrait-width: 4.5rem;
-  align-items: center;
-}
-
-.portrait-compact .portrait-pic {
-  width: 40px;
-  aspect-ratio: 1;
-  border-radius: 6px;
-}
-
-.portrait-compact .portrait-name,
-.portrait-compact .portrait-name.has-costume .portrait-base,
-.portrait-compact .portrait-costume {
-  overflow: visible;
-  white-space: nowrap;
-}
-
-.portrait-compact .portrait-base {
-  display: block;
-}
-
-/* 복각: the amber strip on the 40px picture's foot (43.1). */
-.portrait-compact .portrait-badge {
-  right: calc(50% - 18px);
-  left: calc(50% - 18px);
-  padding: 0;
-  border-radius: 0 0 4px 4px;
-  background: var(--kind-pickup);
-  color: #2a1a00;
-  line-height: 14px;
-}
-
 /* From a 40rem window the boss picture sits at the row's right end, 14rem wide, beside the words,
    so the row stays short (43.5 item 2). The window, not the list: beside the wide page's panel the
    list is under 40rem at 1280. */
@@ -11173,173 +11133,80 @@ li[data-dnd-dragging] > .drag-handle {
   }
 }
 
-/* The page asks its own content width (43.2), as the read screen does (33.2), so the sidebar's
-   state counts. */
-.site-frame > .page:has(> .future) {
-  container: page / inline-size;
-}
-
-/* Narrow: the band above the list, the panel gone. */
-.future-panel {
-  display: none;
-}
-
-/* Wide (page content from 59rem): the list (at most 48rem) and the 19rem panel, --space-6 apart;
-   the panel sticks to the top. The band goes. */
-@container page (inline-size >= 59rem) {
-  .future {
-    max-width: none;
-  }
-
-  .future > p {
-    max-width: 48rem;
-  }
-
-  .future-body {
-    display: grid;
-    grid-template-columns: minmax(0, 48rem) 19rem;
-    column-gap: var(--space-6);
-    align-items: start;
-  }
-
-  /* .future-body > : the band's own display (below) comes later and has the same weight. */
-  .future-body > .future-band {
-    display: none;
-  }
-
-  .future-panel {
-    position: sticky;
-    top: var(--space-4);
-    /* Taller than the window: cut there (it is not read and holds no control). */
-    max-height: calc(100dvh - 2 * var(--space-4));
-    overflow: hidden;
-    display: grid;
-    gap: var(--space-3);
-    margin-top: var(--space-4);
-  }
-}
-
-.page .future-panel-title {
-  margin: 0 0 var(--space-2);
-  font-size: var(--size-sm);
-}
-
-/* The 12 weeks. Bars take the kind colour; a forecast is the colour at 45% with a dashed edge. */
-.future-weeks {
-  position: relative;
-  font-size: var(--size-2xs);
-  font-weight: 700;
-}
-
-.future-week-heads,
-.future-lane-heads {
-  color: var(--ink-muted);
-}
-
-.future-track {
-  position: relative;
+/* The 8 weeks (43.5 item 5): one horizontal timeline at every width, in a --paper box between the
+   intro and the list. The weeks share the box past the 4.5rem lane names, each at least 5.5rem, so
+   the box scrolls sideways only under about 48.5rem, from this week. */
+.future-timeline {
+  container-type: inline-size;
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-4) 0 0;
+  padding: var(--space-3);
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 10px;
   background: var(--paper);
 }
 
-.future-bar {
-  position: absolute;
-  box-sizing: border-box;
-  border-radius: 3px;
-  background: var(--kc);
+.future-tl-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
 }
 
-.future-bar.is-forecast {
-  background: color-mix(in srgb, var(--kc) 45%, transparent);
-  outline: 1px dashed var(--kc);
-  outline-offset: -1px;
+.page .future-tl-title {
+  margin: 0;
+  font-size: var(--size-sm);
 }
 
-.future-today {
-  position: absolute;
-  background: var(--focus);
-}
-
-/* Upright in the panel: the weeks as 12 rows (dotted rules), the month at the left of its first
-   week, four lanes as columns. */
-.future-weeks.is-vertical {
-  display: grid;
-  grid-template-columns: 2.5rem minmax(0, 1fr);
-  grid-template-rows: auto 26rem;
-  row-gap: 4px;
-}
-
-.is-vertical .future-week-heads {
-  grid-column: 1;
-  grid-row: 2;
-  display: grid;
-  grid-template-rows: repeat(12, 1fr);
-}
-
-.is-vertical .future-lane-heads {
-  grid-column: 2;
-  grid-row: 1;
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  text-align: center;
-}
-
-.is-vertical .future-track {
-  grid-column: 2;
-  grid-row: 2;
-  background:
-    repeating-linear-gradient(
-      to bottom,
-      transparent 0 calc(100% / 12 - 1px),
-      var(--line) calc(100% / 12 - 1px) calc(100% / 12)
-    ),
-    var(--paper);
-}
-
-.is-vertical .future-bar {
-  width: calc(25% / var(--cols) - 4px);
-  margin-left: 2px;
-}
-
-.is-vertical .future-today {
-  right: -4px;
-  left: -4px;
-  height: 2px;
-}
-
-/* Sideways in the band: lane names in a 3.5rem column that stays put on the --fog ground, the
-   weeks as 12 columns, each lane a 1.6rem row; it scrolls inside the band under 40rem. */
-.future-band {
-  display: grid;
-  gap: 6px;
-  margin: var(--space-4) 0 0;
+.future-tl-span {
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+  white-space: nowrap;
 }
 
 .future-htl {
+  --week: max(5.5rem, (100cqi - 4.5rem) / 8);
   overflow-x: auto;
   padding-bottom: 4px;
 }
 
-.future-htl .future-weeks {
-  min-width: 40rem;
+.future-weeks {
+  position: relative;
+  width: calc(4.5rem + 8 * var(--week));
+  font-size: var(--size-2xs);
+  font-weight: 700;
 }
 
-.future-htl .future-week-heads {
+/* Each week's Monday ("12/15"); the month name before it at a month's first week. */
+.future-week-heads {
   display: grid;
-  grid-template-columns: repeat(12, 1fr);
-  margin-left: 3.5rem;
+  grid-template-columns: repeat(8, var(--week));
+  margin-left: 4.5rem;
+  color: var(--ink-muted);
+  line-height: 1.5rem;
+  white-space: nowrap;
+}
+
+.future-week-heads > span {
+  padding-left: 4px;
+}
+
+.future-week-heads b {
+  margin-right: 4px;
+  color: var(--ink);
 }
 
 .future-lanes {
   position: relative;
 }
 
-/* A lane is as tall as its sub-rows (--rows), each 1.6rem (43.3). */
+/* A lane is as tall as its sub-rows (--rows), each 1.75rem. */
 .future-lane {
   display: grid;
-  grid-template-columns: 3.5rem minmax(0, 1fr);
-  height: calc(var(--rows) * 1.6rem);
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  height: calc(var(--rows) * 1.75rem);
 }
 
 .future-lane-name {
@@ -11347,54 +11214,85 @@ li[data-dnd-dragging] > .drag-handle {
   left: 0;
   z-index: 1;
   align-self: stretch;
-  background: var(--fog);
-  color: var(--ink-muted);
-  line-height: 1.6rem;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.75rem;
+  white-space: nowrap;
 }
 
-.future-lane .future-track {
-  border-radius: 0;
+.future-track {
+  position: relative;
+  border: 1px solid var(--line);
   border-top-width: 0;
-  background:
-    repeating-linear-gradient(
-      to right,
-      transparent 0 calc(100% / 12 - 1px),
-      var(--line) calc(100% / 12 - 1px) calc(100% / 12)
-    ),
-    var(--paper);
+  background: repeating-linear-gradient(
+    to right,
+    transparent 0 calc(var(--week) - 1px),
+    var(--line) calc(var(--week) - 1px) var(--week)
+  );
 }
 
 .future-lane:first-child .future-track {
   border-top-width: 1px;
 }
 
-.future-lane .future-bar {
-  top: calc(var(--row) * 1.6rem + 3px);
-  bottom: auto;
-  height: calc(1.6rem - 6px);
-  overflow: hidden;
-  /* The inset is text-indent, not padding: padding and the 3px edge make a floor under the width
-     of a one-day bar (7px at 390), and a bar wider than it is drawn would cover its neighbour in
-     the same sub-row (touching ends, 43.3). */
-  text-indent: 4px;
-  /* The word sits on a tint of the kind colour, so --ink reads on it in both themes (axe). */
+/* A bar takes the kind colour as a tint with a 3px edge; a forecast is fainter with a dashed edge.
+   overflow: clip, not hidden: hidden would make the bar a scroll container and its label would
+   stick to the bar, not to the timeline. No padding on the bar: it would floor the width of a
+   one-day bar, and a bar wider than it is drawn would cover its neighbour in the same sub-row. */
+.future-bar {
+  position: absolute;
+  top: calc(var(--row) * 1.75rem + 3px);
+  box-sizing: border-box;
+  height: calc(1.75rem - 6px);
+  overflow: clip;
   border-left: 3px solid var(--kc);
+  border-radius: 3px;
+  /* The word sits on a tint of the kind colour, so --ink reads on it in both themes (axe). */
   background: color-mix(in srgb, var(--kc) 22%, var(--paper));
   color: var(--ink);
-  font-size: var(--size-2xs);
-  line-height: calc(1.6rem - 6px);
+  font-size: 13px;
+  line-height: calc(1.75rem - 6px);
+}
+
+/* The label ("‹" and the name) sticks right of the 4.5rem lane names while the timeline scrolls,
+   so a bar that began left of the view still shows its name; cut with "…" where it does not fit. */
+.future-bar-label {
+  position: sticky;
+  left: 4.5rem;
+  display: block;
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 100%;
+  overflow: hidden;
+  padding-left: 4px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.future-lane .future-bar.is-forecast {
+/* Began before the span or ends after it: a square end where it goes on. */
+.future-bar.is-before {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.future-bar.is-after {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.future-bar.is-forecast {
+  outline: 1px dashed var(--kc);
+  outline-offset: -1px;
   background: color-mix(in srgb, var(--kc) 8%, var(--paper));
 }
 
 .future-lanes > .future-today {
+  position: absolute;
   top: -4px;
   bottom: -4px;
   width: 2px;
+  background: var(--focus);
 }
 
 /*

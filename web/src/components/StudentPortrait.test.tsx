@@ -64,20 +64,20 @@ describe('StudentPortrait', () => {
     expect(card.textContent).toBe('시험학생가');
   });
 
-  it('reads "{이름}, 복각" for a rerun: the strip comes after the name', () => {
-    const { card } = renderOne({ name: '시험학생가', rerun: true, size: 'list' });
+  it('reads "{이름}, {band}": the pickup band comes after the name', () => {
+    const { card } = renderOne({ name: '시험학생가', band: '복각 한정', size: 'list' });
 
     expect([...card.children].map((child) => child.className)).toEqual([
       'portrait-pic is-shape',
       'portrait-name',
       'portrait-badge',
     ]);
-    expect(card.querySelector('.portrait-badge')?.textContent).toBe('복각');
-    expect(card.textContent).toBe('시험학생가복각');
+    expect(card.querySelector('.portrait-badge')?.textContent).toBe('복각 한정');
+    expect(card.textContent).toBe('시험학생가복각 한정');
     expect(card.className).toBe('portrait portrait-list');
   });
 
-  it('draws no 복각 strip for a first run', () => {
+  it('draws no band without one', () => {
     const { card } = renderOne({ name: '시험학생가', size: 'list' });
 
     expect(card.querySelector('.portrait-badge')).toBeNull();
@@ -93,7 +93,7 @@ describe('StudentPortrait', () => {
   });
 
   it('puts a costume on the second line without brackets, and reads the whole name once', () => {
-    const { card } = renderOne({ name: '주리(아르바이트)', rerun: true, size: 'list' });
+    const { card } = renderOne({ name: '주리(아르바이트)', band: '복각', size: 'list' });
 
     const name = card.querySelector('.portrait-name') as HTMLElement;
     expect(name.className).toBe('portrait-name has-costume');

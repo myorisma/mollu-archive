@@ -82,26 +82,27 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     await screen.findByRole('region', { name: '진행 중' });
 
     expect(screen.getAllByRole('heading', { level: 2 }).map((each) => each.textContent)).toEqual([
+      '8주 일정',
       '진행 중',
       '2026년 12월',
       '2027년 1월',
     ]);
     expect(rows('진행 중')).toEqual([
-      '11/24 ~ 12/84일 남음이벤트확정시험 이벤트 하나 · 복각시험학생가복각시험학생나(아르바이트)복각',
+      '11/24 ~ 12/84일 남음이벤트확정시험 이벤트 하나 · 복각시험학생가복각시험학생나(아르바이트)복각 한정',
       '12/1 ~ 12/84일 남음제약해제결전확정시험보스가야외경장갑',
       '11/24부터메인 스토리확정Vol.5 3장',
     ]);
     expect(rows('2026년 12월')).toEqual([
       '12/1 ~ 12/8예상보다 늦어지고 있습니다일본 9/2총력전예상다음 총력전시험보스나시가지이 보스 택틱 보기',
-      '12/8 ~ 12/22D-4점검 후이벤트확정시험 이벤트 둘픽업 ~12월 15일시험학생다학생 91004',
+      '12/8 ~ 12/22D-4점검 후이벤트확정시험 이벤트 둘픽업 ~12월 15일시험학생다아카이브학생 91004신규',
       '12/8 ~ 12/22D-4점검 후픽업확정시험학생라복각',
       '12/10 ~ 12/24D-6점검 후대결전확정다음 대결전시험보스다시가지경장갑중장갑이 보스 택틱 보기',
-      '12/18 ~ 1/1D-14일본 9/23이벤트예상이벤트 9003시험학생마한국 서버의 픽업 구성은 다를 수 있습니다.',
+      '12/18 ~ 1/1D-14일본 9/23이벤트예상이벤트 9003시험학생마신규한국 서버의 픽업 구성은 다를 수 있습니다.',
     ]);
     expect(rows('2027년 1월')).toEqual([
-      '1/5 ~ 1/19D-32일본 9/30픽업예상시험학생바한국 서버의 픽업 구성은 다를 수 있습니다.',
+      '1/5 ~ 1/19D-32일본 9/30픽업예상시험학생바신규한국 서버의 픽업 구성은 다를 수 있습니다.',
       '2027년 1월 21일까지종합전술시험예상호위 시험 · 사격 시험일본에만 나와 한국 날짜를 아직 계산하지 못했습니다.',
-      '2027년 1월 21일까지픽업예상시험학생사시험학생아일본에만 나와 한국 날짜를 아직 계산하지 못했습니다.',
+      '2027년 1월 21일까지픽업예상시험학생사신규시험학생아신규일본에만 나와 한국 날짜를 아직 계산하지 못했습니다.',
     ]);
     expect(screen.getByText('종합전술시험: 일정 확인 중')).toBeTruthy();
     // No 날짜 미정 group any more (plan 4.3).
@@ -240,11 +241,20 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     expect(icon?.closest('.future-name')?.textContent).toContain('돌파 시험');
   });
 
-  it('draws the band: the 12 weeks, a keyboard stop (43.3)', async () => {
+  it('draws one 8-week timeline above the list: its span, a keyboard stop (43.5 item 5)', async () => {
     stubFetch(json(sampleForecast()));
-    render(<App />);
+    const { container } = render(<App />);
 
-    const band = await screen.findByRole('region', { name: '12주 일정' });
+    const band = await screen.findByRole('region', { name: '8주 일정' });
+    expect(container.querySelector('.future-tl-span')?.textContent).toBe('11월 30일 ~ 1월 24일');
+    // Before the list, and the only timeline: no panel.
+    const list = container.querySelector('.future-rows') as HTMLElement;
+    expect(band.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(container.querySelectorAll('.future-htl')).toHaveLength(1);
+    expect(container.querySelector('.future-panel')).toBeNull();
+    expect(
+      [...band.querySelectorAll('.future-week-heads > span')].map((head) => head.textContent),
+    ).toEqual(['11월11/30', '12월12/7', '12/14', '12/21', '12/28', '1월1/4', '1/11', '1/18']);
     expect(band.tabIndex).toBe(0);
     // Each bar says its kind and dates in text, so the colour is not the only carrier.
     const bars = [...band.querySelectorAll('.future-bar')];
@@ -252,7 +262,12 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     for (const bar of bars) {
       expect(bar.textContent).toMatch(/\([^,()]+, \d+\/\d+( ~ \d+\/\d+|부터)\)$/);
     }
-    expect(bars[0].textContent).toBe('시험 이벤트 하나 · 복각 (이벤트, 11/24 ~ 12/8)');
+    // It began before the span: drawn from the first day, a hidden "‹" first, the real dates kept.
+    expect(bars[0].textContent).toBe('‹ 시험 이벤트 하나 · 복각 (이벤트, 11/24 ~ 12/8)');
+    expect(bars[0].className).toContain('is-before');
+    expect(bars[0].querySelector('.future-bar-label > [aria-hidden="true"]')?.textContent).toBe(
+      '‹ ',
+    );
   });
 
   it('says "아직 보여 줄 일정이 없습니다." with nothing to show, and draws no group', async () => {
