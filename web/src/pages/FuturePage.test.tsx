@@ -159,7 +159,7 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
       '/tactics?boss=test&content=total_assault',
       '/tactics?boss=test2&content=grand_assault',
     ]);
-    for (const link of links) expect(link.classList.contains('future-tactics')).toBe(true);
+    for (const link of links) expect(link.classList.contains('text-action')).toBe(true);
     expect(screen.queryByText(/택틱 \d+개/)).toBeNull();
     expect(
       fetchMock.mock.calls.some(([input]) => String(input).startsWith('/api/v1/tactics')),

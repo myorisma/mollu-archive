@@ -247,7 +247,7 @@ function rowNote(item: ForecastItem): string | null {
 function TacticsLink({ query }: { query: string | null }) {
   if (query === null) return null;
   return (
-    <Link className="future-tactics" to={`/tactics?${query}`}>
+    <Link className="text-action future-tactics" to={`/tactics?${query}`}>
       이 보스 택틱 보기
     </Link>
   );
