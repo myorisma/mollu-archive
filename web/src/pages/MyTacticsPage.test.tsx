@@ -40,7 +40,9 @@ function listOf(page: number, totalCount = 23): MyTacticList {
   };
 }
 
-const GET = (page: number) => `GET /api/v1/me/tactics?page=${page}`;
+/** The request of a page with no condition: the first has no `page`, as the list's. */
+const GET = (page: number) =>
+  page === 1 ? 'GET /api/v1/me/tactics' : `GET /api/v1/me/tactics?page=${page}`;
 
 type Answer = (request: Sent) => Response | Promise<Response>;
 
@@ -52,6 +54,8 @@ function serve(answers: Record<string, Answer> = {}, totalCount = 23) {
   return fakeServer({
     'GET /api/v1/me': () => Response.json(member()),
     'GET /api/v1/signup': () => Response.json(signupStatus()),
+    'GET /api/v1/students': () => Response.json({ students: [] }),
+    'GET /api/v1/bosses': () => Response.json({ bosses: [] }),
     ...pages,
     ...answers,
   });
@@ -74,10 +78,9 @@ const address = (router: ReturnType<typeof createMemoryRouter>) =>
 const main = () => screen.getByRole('main');
 const pager = () => screen.getByRole('navigation', { name: '페이지 이동' });
 const pageLink = (name: string) => within(pager()).getByRole('link', { name });
+/** The cards' titles; the panel's "조건" heading is not one. */
 const titles = () =>
-  within(main())
-    .queryAllByRole('heading', { level: 2 })
-    .map((heading) => heading.textContent);
+  Array.from(main().querySelectorAll('.board-list h2')).map((heading) => heading.textContent);
 const titlesOf = (from: number, to: number) =>
   Array.from({ length: to - from + 1 }, (_, index) => `내 시험 택틱 ${from + index}`);
 const listRequests = (requests: string[]) =>
@@ -88,6 +91,66 @@ const click = async (element: HTMLElement) => {
     await settle();
   });
 };
+
+const asked = (query: string) => `GET /api/v1/me/tactics?${query}`;
+
+describe('My tactics with the list filter (direction.md 41)', () => {
+  it('has the panel with 공개 범위, no liked toggle, and its own sorts', async () => {
+    const server = serve({
+      [asked('visibility=link')]: () => Response.json(listOf(1, 3)),
+      [asked('visibility=link&sort=likes')]: () => Response.json(listOf(1, 3)),
+    });
+    const router = await open();
+
+    const range = screen.getByRole('group', { name: '공개 범위' });
+    // Toggles with no 전체: none picked is every tactic (40.3).
+    expect(
+      within(range)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['비공개', '링크 공유', '전체 공개']);
+    expect(screen.queryByRole('button', { name: /좋아요한 택틱/ })).toBeNull();
+    expect(
+      within(screen.getByRole('radiogroup', { name: '정렬' }))
+        .getAllByRole('radio')
+        .map((radio) => radio.closest('label')?.textContent),
+    ).toEqual(['최근 작성순', '좋아요순']);
+
+    await click(within(range).getByRole('button', { name: '링크 공유' }));
+    expect(address(router)).toBe('/me/tactics?visibility=link');
+    expect(
+      within(range).getByRole('button', { name: '링크 공유' }).getAttribute('aria-pressed'),
+    ).toBe('true');
+
+    await click(screen.getByRole('radio', { name: '좋아요순' }));
+    expect(address(router)).toBe('/me/tactics?visibility=link&sort=likes');
+    expect(listRequests(server.requests())).toEqual([
+      GET(1),
+      asked('visibility=link'),
+      asked('visibility=link&sort=likes'),
+    ]);
+  });
+
+  it('says that no tactic meets the conditions, with 조건 초기화', async () => {
+    serve({ [asked('visibility=public')]: () => Response.json(listOf(1, 0)) });
+    const router = await open('/me/tactics?visibility=public');
+
+    expect(screen.getByText('조건에 맞는 택틱이 없습니다.')).toBeTruthy();
+    expect(screen.queryByText('아직 쓴 택틱이 없습니다.')).toBeNull();
+    const clear = within(main().querySelector('.list-empty') as HTMLElement).getByRole('button', {
+      name: /조건 초기화/,
+    });
+    await click(clear);
+    expect(address(router)).toBe('/me/tactics');
+  });
+
+  it('leaves a liked filter out of the request', async () => {
+    const server = serve();
+    await open('/me/tactics?liked=true');
+
+    expect(listRequests(server.requests())).toEqual([GET(1)]);
+  });
+});
 
 describe('MyTacticsPage', () => {
   it('shows the way to the login to a visitor, and asks for no list', async () => {
@@ -115,13 +178,15 @@ describe('MyTacticsPage', () => {
     await open();
 
     expect(document.title).toBe('내 택틱 · 몰루 아카이브');
-    expect(screen.getByText('2개 · 최근 작성 순')).toBeTruthy();
+    // The count in the results head, with the order (direction.md 41).
+    expect(main().querySelector('.list-count')?.textContent).toBe('2개');
+    expect((screen.getByRole('radio', { name: '최근 작성순' }) as HTMLInputElement).checked).toBe(
+      true,
+    );
     // No write button: writing starts from the tactic list's 작성 (direction.md 5.8).
     expect(main().querySelector('a[href="/tactics/new"]')).toBeNull();
     expect(titles()).toEqual(['내 시험 택틱 1', '(제목 없음)']);
-    const [first, second] = within(main())
-      .getAllByRole('heading', { level: 2 })
-      .map((heading) => heading.closest('li') as HTMLElement);
+    const [first, second] = Array.from(main().querySelectorAll<HTMLElement>('.board-list > li'));
     // The card is the link and has no other control: the tactic list's card, with the like mark
     // inside the link (direction.md 5.8, 2026-12-05).
     const link = within(first).getByRole('link');
@@ -150,7 +215,9 @@ describe('MyTacticsPage', () => {
       '/tactics',
     );
     expect(main().querySelector('a[href="/tactics/new"]')).toBeNull();
-    expect(screen.queryByText(/최근 작성 순/)).toBeNull();
+    expect(
+      within(main().querySelector('.list-empty') as HTMLElement).queryByRole('button'),
+    ).toBeNull();
     expect(screen.queryByRole('navigation', { name: '페이지 이동' })).toBeNull();
   });
 
@@ -239,21 +306,22 @@ describe('MyTacticsPage', () => {
     expect(screen.getByText('아직 쓴 택틱이 없습니다.')).toBeTruthy();
   });
 
-  it('draws no page but the one asked for, whatever order the answers come in', async () => {
+  it('keeps the page before, dimmed, while the next one loads (direction.md 39.2, 41)', async () => {
     const second = heldAnswer();
     serve({ [GET(2)]: second.answer });
     await open();
 
     await click(pageLink('2 페이지'));
-    // Page 2 is still out: page 1 is not drawn under its address.
-    expect(titles()).toEqual([]);
-    expect(within(main()).getByText('불러오는 중입니다.')).toBeTruthy();
+    // Page 2 is still out: page 1 stays under the loader, as on the tactic list.
+    expect(titles()).toEqual(titlesOf(1, 10));
+    expect(main().querySelector('.list-page')?.hasAttribute('data-pending')).toBe(true);
 
     await act(async () => {
       second.release(Response.json(listOf(2)));
       await settle();
     });
     expect(titles()).toEqual(titlesOf(11, 20));
+    expect(main().querySelector('.list-page')?.hasAttribute('data-pending')).toBe(false);
   });
 
   it('keeps no late answer of a page left behind', async () => {

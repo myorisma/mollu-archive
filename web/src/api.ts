@@ -483,13 +483,14 @@ export async function deleteTactic(publicId: string): Promise<void> {
 }
 
 /**
- * One page of 10 of the member's tactics, last changed first. Page 1 is the first; a page past
- * the end has no items.
+ * One page of 10 of the member's tactics. [query] is the screen's query string without "?": the
+ * tactic list's conditions, `visibility` and `sort` (`created` or `likes`), page among them
+ * (direction.md 41). A page past the end has no items.
  *
- * @throws ApiError 400 `invalidPage`, 401 `unauthenticated`.
+ * @throws ApiError 400 `invalidPage` or `invalidFilter`, 401 `unauthenticated`.
  */
-export function fetchMyTactics(page = 1, signal?: AbortSignal): Promise<MyTacticList> {
-  return getJson<MyTacticList>(`/api/v1/me/tactics?page=${page}`, signal);
+export function fetchMyTactics(query: string, signal?: AbortSignal): Promise<MyTacticList> {
+  return getJson<MyTacticList>(`/api/v1/me/tactics${query ? `?${query}` : ''}`, signal);
 }
 
 /**

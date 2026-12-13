@@ -2268,6 +2268,10 @@ export interface operations {
     myTactics: {
         parameters: {
             query?: {
+                /** @description Only the tactics of this visibility. */
+                visibility?: "private" | "link" | "public";
+                /** @description `created`: newest created first. `likes`: most liked first, the newer created first when equal. */
+                sort?: "created" | "likes";
                 /** @description From 1. */
                 page?: number;
             };
@@ -2277,7 +2281,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description One page of 10 of the member's tactics. */
+            /** @description One page of 10 of the member's tactics that match every filter given, with the filters of `GET /tactics` (`liked` aside). */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2286,7 +2290,7 @@ export interface operations {
                     "application/json": components["schemas"]["MyTacticListResponse"];
                 };
             };
-            /** @description `code`: `invalidPage`. The page is not a whole number of at least 1. */
+            /** @description `code`: `invalidPage` (the page is not a whole number of at least 1) or `invalidFilter` (another parameter is not valid, or names a student or boss that does not exist). */
             400: {
                 headers: {
                     [name: string]: unknown;

@@ -14,6 +14,7 @@ import mollu.archive.schedule.ScheduleKind
 import mollu.archive.schedule.ScheduleReason
 import mollu.archive.schedule.ScheduleRegion
 import mollu.archive.tactic.GradeMatch
+import mollu.archive.tactic.MyTacticSort
 import mollu.archive.tactic.TacticReason
 import mollu.archive.tactic.TacticSort
 import mollu.archive.tactic.Visibility
@@ -503,6 +504,8 @@ class BaseDataApiTest : BaseDataDbTest() {
                     // The public list's parameters (plan step 11, sections 4 and 5).
                     GradeMatch.entries,
                     TacticSort.entries,
+                    // My tactics order (direction.md 41).
+                    MyTacticSort.entries,
                 ).map { entries -> entries.map { it.code } } +
                 // The palette's gimmick categories (plan step 8, section 3.3).
                 listOf(GimmickCategory.entries.map { it.code }) +

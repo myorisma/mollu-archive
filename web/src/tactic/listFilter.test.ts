@@ -12,6 +12,7 @@ import {
   hasConditions,
   type ListFilter,
   listQuery,
+  MINE_SCREEN,
   onlyLiked,
   parseFilter,
   pickOff,
@@ -51,6 +52,7 @@ describe('the address of the conditions', () => {
       minParties: 1,
       maxParties: 3,
       liked: false,
+      visibility: null,
       sort: 'likes',
     });
   });
@@ -141,6 +143,38 @@ describe('the address of the conditions', () => {
     for (const page of ['0', '-1', '1.5', 'x', '01', '9999999999']) {
       expect(askedPage(`?page=${page}`), page).toBeNull();
     }
+  });
+});
+
+describe('My tactics (direction.md 41)', () => {
+  it('reads and writes 공개 범위 and its own sorts, created first by default', () => {
+    const read = parseFilter(
+      '?visibility=link&sort=likes&liked=true&boss=binah',
+      true,
+      MINE_SCREEN,
+    );
+    expect(read).toEqual(filter({ visibility: 'link', sort: 'likes', boss: 'binah' }));
+    expect(parseFilter('', true, MINE_SCREEN)).toEqual(filter({ sort: 'created' }));
+    // The list's own sort is none of My tactics'; liked is not taken.
+    expect(parseFilter('?sort=recent', true, MINE_SCREEN).sort).toBe('created');
+    expect(filterQuery(filter({ visibility: 'public', sort: 'created' }), 1, MINE_SCREEN)).toBe(
+      'visibility=public',
+    );
+    expect(filterQuery(filter({ sort: 'likes' }), 2, MINE_SCREEN)).toBe('sort=likes&page=2');
+    expect(listQuery('?visibility=private&liked=true&sort=likes', 1, true, MINE_SCREEN)).toBe(
+      'visibility=private&sort=likes',
+    );
+    // The public list does not know visibility.
+    expect(parseFilter('?visibility=link').visibility).toBeNull();
+    expect(listQuery('?visibility=link', 1, true)).toBe('');
+  });
+
+  it('counts 공개 범위 as a condition, with its chip', () => {
+    const only = filter({ visibility: 'private', sort: 'created' });
+    expect(hasConditions(only)).toBe(true);
+    expect(conditionChips(only, NAMES).map((chip) => chip.text)).toEqual(['비공개']);
+    expect(conditionChips(only, NAMES)[0].without.visibility).toBeNull();
+    expect(clearConditions(only)).toEqual(filter({ sort: 'created' }));
   });
 });
 

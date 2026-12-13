@@ -8477,14 +8477,6 @@ li[data-dnd-dragging] > .drag-handle {
   gap: var(--space-2);
 }
 
-/*
- * My tactics (plan step 8, section 4.11; direction.md 5.8 "내 택틱"): the h1, the count, a card for
- * each tactic and the pages under them. The whole frame, not the text column (33.2).
- */
-.page > .mine {
-  max-width: none;
-}
-
 /* A header row: the h1 and, on the tactic list, the member's "작성" at the end of its line (5.9). */
 .page-head {
   display: flex;
@@ -8499,13 +8491,6 @@ li[data-dnd-dragging] > .drag-handle {
   margin: 0;
 }
 
-.mine-count {
-  margin: 0 0 var(--space-3);
-  color: var(--ink-muted);
-  font-size: var(--size-xs);
-  font-variant-numeric: tabular-nums;
-}
-
 /* The cards fill the frame in columns of at least 34rem, a card at most 50rem (33.2, 35.1). */
 .mine-list {
   display: grid;
@@ -8518,17 +8503,6 @@ li[data-dnd-dragging] > .drag-handle {
 
 .mine-list > * {
   max-width: 50rem;
-}
-
-.mine-empty {
-  padding: var(--space-4);
-  border: 2px dotted var(--line);
-  border-radius: var(--radius-m);
-  text-align: center;
-}
-
-.mine-empty > * {
-  margin: 0;
 }
 
 .pager ul {
@@ -8578,8 +8552,8 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 /*
- * Step 11's list (direction.md 5.5 "요약 카드", 5.9). They take the page's whole
- * frame, not the text column.
+ * Step 11's list and My tactics (direction.md 5.5 "요약 카드", 5.8, 5.9, 41). They take the page's
+ * whole frame, not the text column.
  */
 .page > .list-page {
   max-width: none;
