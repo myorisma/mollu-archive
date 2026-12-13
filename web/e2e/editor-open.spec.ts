@@ -814,8 +814,9 @@ test('택틱 페이지로 가기 sits on its own line above the bar at 1280, 768
     expect(box.aboveBar, `${width}`).toBe(true);
     expect(box.startsWithBar, `${width}`).toBe(true);
     expect(Math.abs(box.textOffset), `${width} text offset ${box.textOffset}`).toBeLessThan(2);
-    // From 48rem the bar keeps one row, the unsaved state lines showing.
-    if (width >= 768) expect(box.bar, `${width} bar height`).toBeLessThan(88);
+    // At 1280 the bar keeps one row, the unsaved state lines showing. At 768 those lines already
+    // wrap the actions without the link (title 10rem + lines + actions are wider than the page).
+    if (width === 1280) expect(box.bar, `${width} bar height`).toBeLessThan(88);
     await expectFits(page, width, `the editor head with 택틱 페이지로 가기`, { axe: false });
   }
   // The link is not sticky: scrolled, the bar stays at the top and the link goes with the page.
@@ -859,13 +860,15 @@ test('the 단축키 list fits at 320, its descriptions wrapping inside it', asyn
       const rect = each.getBoundingClientRect();
       return { left: rect.left >= box.left - 0.5, right: rect.right <= box.right + 0.5 };
     });
-    // One line: the label is no taller than its tallest key (the keys are taller than the "+"
-    // between them, so their tops differ on one line).
+    // One line: the keys and the "+" between them are centred on one line, so their middles
+    // differ by less than half the tallest piece (their tops differ, as the keys are taller).
     const keyLines = [...element.querySelectorAll('dt')].map((each) => {
       const range = document.createRange();
       range.selectNodeContents(each);
-      const tallest = Math.max(...[...range.getClientRects()].map((rect) => rect.height));
-      return each.getBoundingClientRect().height <= tallest + 1 ? 1 : 2;
+      const rects = [...range.getClientRects()];
+      const middles = rects.map((rect) => rect.top + rect.height / 2);
+      const tallest = Math.max(...rects.map((rect) => rect.height));
+      return Math.max(...middles) - Math.min(...middles) < tallest / 2 ? 1 : 2;
     });
     return {
       left: box.left,
