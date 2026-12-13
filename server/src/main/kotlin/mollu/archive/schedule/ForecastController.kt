@@ -13,6 +13,7 @@ import mollu.archive.jooq.tables.references.BOSSES
 import mollu.archive.jooq.tables.references.BOSS_LOBBY_BACKGROUNDS
 import mollu.archive.jooq.tables.references.EVENT_PICTURES
 import mollu.archive.jooq.tables.references.STUDENTS
+import mollu.archive.tactic.PortraitFace
 import org.jooq.DSLContext
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
@@ -84,7 +85,15 @@ class ForecastService(
 
         private val bosses =
             dsl
-                .select(BOSSES.KEY, BOSSES.NAME, BOSSES.BANNER_KEY, BOSSES.BANNER_TAKEN_DOWN)
+                .select(
+                    BOSSES.KEY,
+                    BOSSES.NAME,
+                    BOSSES.BANNER_KEY,
+                    BOSSES.BANNER_TAKEN_DOWN,
+                    BOSSES.BANNER_FACE_X,
+                    BOSSES.BANNER_FACE_Y,
+                    BOSSES.BANNER_SCALE,
+                )
                 .from(BOSSES)
                 .fetch()
                 .associateBy { it.value1()!! }
@@ -139,7 +148,17 @@ class ForecastService(
                 timeAttack = (details as? TimeAttackDetails)?.let { timeAttack(it) },
                 multiFloorRaid =
                     (details as? MultiFloorRaidDetails)?.let {
-                        ForecastMultiFloorRaidResponse(it.multiFloorRaidId, it.bossName, it.terrain, it.armorTypes)
+                        val pictures = pictures(it.bossKey, it.terrain)
+                        ForecastMultiFloorRaidResponse(
+                            multiFloorRaidId = it.multiFloorRaidId,
+                            bossName = it.bossName,
+                            bossKey = it.bossKey,
+                            terrain = it.terrain,
+                            armorTypes = it.armorTypes,
+                            portraitUrl = pictures.portraitUrl,
+                            lobbyBgUrl = pictures.lobbyBgUrl,
+                            portraitFace = pictures.portraitFace,
+                        )
                     },
                 mainStory = (details as? MainStoryDetails)?.let { ForecastMainStoryResponse(it.volume, it.chapter) },
                 label = (details as? OtherDetails)?.label,
@@ -166,16 +185,40 @@ class ForecastService(
             terrain: Terrain,
             armorTypes: List<ArmorType>,
         ): ForecastAssaultResponse {
-            val boss = bosses[bossKey]
-            val bannerDown = boss?.value4() == true || AssetPrefixes.BOSS_BANNER in takenDown
-            val background = lobbyBackgrounds[bossKey to terrain.code]
+            val pictures = pictures(bossKey, terrain)
             return ForecastAssaultResponse(
                 bossKey = bossKey,
-                bossName = boss?.value2(),
+                bossName = bosses[bossKey]?.value2(),
                 terrain = terrain,
                 armorTypes = armorTypes,
-                portraitUrl = if (bannerDown) null else assets.urlOf(boss?.value3()),
+                portraitUrl = pictures.portraitUrl,
+                lobbyBgUrl = pictures.lobbyBgUrl,
+                portraitFace = pictures.portraitFace,
+            )
+        }
+
+        /**
+         * A boss row's pictures (design standard 43.5 item 2): the banner with its face point, and
+         * the lobby background of [terrain]; null where missing or taken down. A key with no boss
+         * row (every 제약해제결전 boss today) finds none.
+         */
+        private fun pictures(
+            bossKey: String?,
+            terrain: Terrain,
+        ): BossPictures {
+            val boss = bossKey?.let { bosses[it] }
+            val bannerDown = boss?.value4() == true || AssetPrefixes.BOSS_BANNER in takenDown
+            val portrait = if (bannerDown) null else assets.urlOf(boss?.value3())
+            val background = bossKey?.let { lobbyBackgrounds[it to terrain.code] }
+            return BossPictures(
+                portraitUrl = portrait,
                 lobbyBgUrl = if (AssetPrefixes.BOSS_LOBBY_BG in takenDown) null else assets.urlOf(background),
+                portraitFace =
+                    if (portrait == null) {
+                        PortraitFace.CENTER
+                    } else {
+                        PortraitFace.of(boss?.value5(), boss?.value6(), boss?.value7())
+                    },
             )
         }
 
@@ -214,3 +257,9 @@ class ForecastService(
         }
     }
 }
+
+private data class BossPictures(
+    val portraitUrl: String?,
+    val lobbyBgUrl: String?,
+    val portraitFace: PortraitFace,
+)

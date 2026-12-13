@@ -215,6 +215,30 @@ class BaseDataImportTest : BaseDataDbTest() {
     }
 
     @Test
+    fun `the recruit kind is read back, so a second import of the same source leaves the students alone`() {
+        val kinds = variant(students = "students-kind.min.json")
+        importerWith().run(ImportTrigger.COMMAND, kinds)
+        val updatedAt = student(91002).updatedAt
+        val second = importerWith().run(ImportTrigger.COMMAND, kinds)
+
+        val details = second.details!!
+        assertEquals(emptyList(), details.correctionsApplied.filter { it.entity == "student" })
+        assertEquals(emptyList(), details.changed.filter { it.entity == "student" })
+        assertEquals(ImportCounts(unchanged = dsl.fetchCount(STUDENTS)), details.entities["student"])
+        assertEquals(updatedAt, student(91002).updatedAt, "an unchanged row is not written")
+    }
+
+    @Test
+    fun `a correction sets the recruit kind over the source`() {
+        val kinds = variant(students = "students-kind.min.json")
+        insertAdminCorrection("student", "91006", "recruitKind", "\"fes\"")
+        importerWith().run(ImportTrigger.COMMAND, kinds)
+
+        assertEquals("fes", student(91006).recruitKind)
+        assertEquals("limited", student(91002).recruitKind)
+    }
+
+    @Test
     fun `a unique item comes from Gear released in Japan, and the other form only when it is a student`() {
         // With Gear released in Japan, without Gear, with an empty Gear and with Japan false.
         val gear = variant(students = "students-gear.min.json")
