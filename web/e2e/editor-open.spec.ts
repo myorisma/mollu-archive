@@ -789,7 +789,8 @@ test('택틱 페이지로 가기 sits on its own line above the bar at 1280, 768
         right: rect.right,
         room: document.documentElement.getBoundingClientRect().width,
         aboveBar: rect.bottom <= barBox.top + 0.5,
-        startsWithBar: Math.abs(rect.left - barBox.left) < 1,
+        // Its 12px padding pulled back: the text starts at the bar's left edge.
+        startsWithBar: Math.abs(rect.left + 12 - barBox.left) < 1,
         inBar: link.closest('.editor-bar') !== null,
         bar: barBox.height,
       };

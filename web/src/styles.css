@@ -5956,10 +5956,11 @@ input {
   background: var(--ground);
 }
 
-/* "‹ 택틱 페이지로 가기" on a top line of its own above the bar (direction.md 5.8): its box starts at the
-   bar's left edge, as the title's does; the chevron 4px before the words. */
+/* "‹ 택틱 페이지로 가기" on a top line of its own above the bar (direction.md 5.8): its 12px padding
+   pulled back so the text lines up with the title; the chevron 4px before the words. */
 .editor-back {
   gap: 4px;
+  margin-inline-start: -12px;
 }
 
 /* A small basis: the title grows into the room, but the edited bar (the state lines and 단축키) must
