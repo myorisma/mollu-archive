@@ -15,6 +15,7 @@ function table(chipLeft: number, chipWidth: number) {
   const chip = scroller.querySelector('button') as HTMLButtonElement;
   chip.getBoundingClientRect = () => rect(chipLeft, chipWidth);
   chip.scrollIntoView = vi.fn();
+  scroller.scrollBy = vi.fn();
   return { scroller, chip };
 }
 
@@ -22,13 +23,16 @@ describe('keepClear', () => {
   it('puts the start edge of a control wider than the room at the sticky columns', () => {
     const { scroller, chip } = table(257, 112);
     keepClear(scroller, chip);
-    expect(chip.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest', inline: 'start' });
+    // By the gap itself: WebKit's own start alignment stops short where the room is a few pixels.
+    expect(scroller.scrollBy).toHaveBeenCalledWith({ left: -6 });
+    expect(chip.scrollIntoView).not.toHaveBeenCalled();
   });
 
   it('leaves a control wider than the room alone once its start edge is clear', () => {
     const { scroller, chip } = table(263, 112);
     keepClear(scroller, chip);
     expect(chip.scrollIntoView).not.toHaveBeenCalled();
+    expect(scroller.scrollBy).not.toHaveBeenCalled();
   });
 
   it('leaves the nearest scroll to a control that fits and is under the columns', () => {

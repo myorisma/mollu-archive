@@ -295,7 +295,9 @@ export function GrowthTable({ index }: { index: number }) {
  * Firefox stop a focus there by themselves; WebKit does not for a focus by Shift+Tab or by the
  * script, so the scroll is asked here, where the padding is kept. A control wider than the room
  * right of the columns (the 성급 chip on a phone) is centred by the browser, half under them, so
- * its start edge is put at them instead and the screen edge cuts its tail.
+ * its start edge is put at them instead and the screen edge cuts its tail. That scroll is by the
+ * gap itself: where the room is a few pixels (320px, the 편성 surface's 12px inset), WebKit's start
+ * alignment stops short of the padding.
  */
 export function keepClear(scroller: HTMLElement, target: EventTarget) {
   if (!(target instanceof HTMLElement) || target === scroller) return;
@@ -307,7 +309,7 @@ export function keepClear(scroller: HTMLElement, target: EventTarget) {
     const room = view.left + scroller.clientLeft + scroller.clientWidth - sticky.right;
     if (box.width > room) {
       // Already clear of the columns, it stays: asked again, Chromium nudges it a few pixels.
-      if (box.left < sticky.right) target.scrollIntoView?.({ block: 'nearest', inline: 'start' });
+      if (box.left < sticky.right) scroller.scrollBy?.({ left: box.left - sticky.right });
       return;
     }
   }
