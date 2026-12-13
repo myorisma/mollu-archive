@@ -3,6 +3,7 @@ package mollu.archive.schedule
 import mollu.archive.basedata.ArmorType
 import mollu.archive.basedata.RecruitKind
 import mollu.archive.basedata.Terrain
+import mollu.archive.tactic.PortraitFace
 import java.time.Instant
 import java.time.LocalDate
 
@@ -100,6 +101,11 @@ data class ForecastAssaultResponse(
     val portraitUrl: String? = null,
     /** The boss's lobby background for the season's terrain; null when missing or taken down. */
     val lobbyBgUrl: String? = null,
+    /**
+     * The face point and scale of [portraitUrl]'s picture, for placing it in the row's cropped
+     * box (as the My tactics card); 50, 50 and 1 when it has none or there is no picture.
+     */
+    val portraitFace: PortraitFace = PortraitFace.CENTER,
 )
 
 data class ForecastTimeAttackResponse(

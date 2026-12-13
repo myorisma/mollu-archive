@@ -28,6 +28,7 @@ class BaseDataMergerTest {
                 "formNo",
                 "hasUniqueItem",
                 "linkedStudentId",
+                "recruitKind",
             ),
             BaseDataEntity.STUDENT.fields.map { it.fieldName },
         )
@@ -81,6 +82,7 @@ class BaseDataMergerTest {
                 Triple("formNo", "2", student.copy(formNo = 2)),
                 Triple("hasUniqueItem", "true", student.copy(hasUniqueItem = true)),
                 Triple("linkedStudentId", "91002", student.copy(linkedStudentId = 91002)),
+                Triple("recruitKind", "\"fes\"", student.copy(recruitKind = RecruitKind.FES)),
             )
         assertEquals(BaseDataEntity.STUDENT.fields.size, cases.size)
         for ((field, value, expected) in cases) {

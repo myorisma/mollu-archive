@@ -13,6 +13,7 @@ import mollu.archive.jooq.tables.references.BOSSES
 import mollu.archive.jooq.tables.references.BOSS_LOBBY_BACKGROUNDS
 import mollu.archive.jooq.tables.references.EVENT_PICTURES
 import mollu.archive.jooq.tables.references.STUDENTS
+import mollu.archive.tactic.PortraitFace
 import org.jooq.DSLContext
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
@@ -84,7 +85,15 @@ class ForecastService(
 
         private val bosses =
             dsl
-                .select(BOSSES.KEY, BOSSES.NAME, BOSSES.BANNER_KEY, BOSSES.BANNER_TAKEN_DOWN)
+                .select(
+                    BOSSES.KEY,
+                    BOSSES.NAME,
+                    BOSSES.BANNER_KEY,
+                    BOSSES.BANNER_TAKEN_DOWN,
+                    BOSSES.BANNER_FACE_X,
+                    BOSSES.BANNER_FACE_Y,
+                    BOSSES.BANNER_SCALE,
+                )
                 .from(BOSSES)
                 .fetch()
                 .associateBy { it.value1()!! }
@@ -169,13 +178,20 @@ class ForecastService(
             val boss = bosses[bossKey]
             val bannerDown = boss?.value4() == true || AssetPrefixes.BOSS_BANNER in takenDown
             val background = lobbyBackgrounds[bossKey to terrain.code]
+            val portrait = if (bannerDown) null else assets.urlOf(boss?.value3())
             return ForecastAssaultResponse(
                 bossKey = bossKey,
                 bossName = boss?.value2(),
                 terrain = terrain,
                 armorTypes = armorTypes,
-                portraitUrl = if (bannerDown) null else assets.urlOf(boss?.value3()),
+                portraitUrl = portrait,
                 lobbyBgUrl = if (AssetPrefixes.BOSS_LOBBY_BG in takenDown) null else assets.urlOf(background),
+                portraitFace =
+                    if (portrait == null) {
+                        PortraitFace.CENTER
+                    } else {
+                        PortraitFace.of(boss?.value5(), boss?.value6(), boss?.value7())
+                    },
             )
         }
 

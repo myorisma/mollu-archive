@@ -1,6 +1,7 @@
 package mollu.archive.schedule
 
 import mollu.archive.basedata.RecruitKind
+import mollu.archive.tactic.PortraitFace
 import org.jooq.DSLContext
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -214,6 +215,11 @@ class ForecastApiTest {
     fun `a season row carries its boss's lobby picture and the background of its terrain`() {
         boss("pics", banner = true, insane = true)
         boss("bare", banner = false, insane = false)
+        // The banner's face point and scale go with it; the Insane art's do not.
+        dsl.execute(
+            "update bosses set banner_face_x = 30, banner_face_y = 40, banner_scale = 1.2, " +
+                "insane_face_x = 70, insane_face_y = 20, insane_scale = 0.8 where key = 'pics'",
+        )
         lobbyBackground("pics", "indoor", takenDown = false)
         lobbyBackground("pics", "outdoor", takenDown = false)
         season("pics", "indoor", "2027-01-06T11:00")
@@ -224,9 +230,11 @@ class ForecastApiTest {
             val pics = rows.single { it.assault!!.bossKey == "pics" }.assault!!
             assertEquals("/images/bosses/banner/pics-0123456789ab.png", pics.portraitUrl)
             assertEquals("/images/bosses/lobby-bg/pics/indoor-0123456789ab.png", pics.lobbyBgUrl)
+            assertEquals(PortraitFace(30, 40, 1.2), pics.portraitFace)
             val bare = rows.single { it.assault!!.bossKey == "bare" }.assault!!
             assertNull(bare.portraitUrl, "no banner: the gradient fallback")
             assertNull(bare.lobbyBgUrl)
+            assertEquals(PortraitFace.CENTER, bare.portraitFace)
 
             // A taken down row or prefix gives null, as everywhere else.
             dsl.execute("update bosses set banner_taken_down = true where key = 'pics'")
@@ -242,6 +250,7 @@ class ForecastApiTest {
                     .assault!!
             assertNull(down.portraitUrl)
             assertNull(down.lobbyBgUrl)
+            assertEquals(PortraitFace.CENTER, down.portraitFace, "no picture: no face point")
         } finally {
             dsl.execute("delete from seasons where boss_key in ('pics', 'bare')")
             dsl.execute("delete from boss_lobby_backgrounds where boss_key = 'pics'")

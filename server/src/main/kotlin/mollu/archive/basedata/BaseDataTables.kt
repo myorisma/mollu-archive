@@ -819,6 +819,7 @@ internal class BaseDataTables(
             formNo = formNo?.toInt(),
             hasUniqueItem = hasUniqueItem!!,
             linkedStudentId = linkedStudentId,
+            recruitKind = recruitKind?.let { code<RecruitKind>(it) },
         )
 
     private fun BossesRecord.toFacts(terrains: List<Terrain>) =
