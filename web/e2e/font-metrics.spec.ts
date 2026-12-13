@@ -397,10 +397,16 @@ test.describe('centring', () => {
       // whose ink runs from the tag's border at the top to the label's glyphs at the bottom, which
       // end above their line, so the stack reads 1 to 1.25px high. A shift for two lines would put
       // one line low, and CSS cannot tell the wrap.
-      const lineCount = width < 500 ? 2 : 1;
+      const [tagTop, labelTop] = await Promise.all(
+        ['.skill-band-tag', '.skill-band-label'].map((part) =>
+          band.locator(part).evaluate((element) => element.getBoundingClientRect().top),
+        ),
+      );
+      const twoLines = labelTop - tagTop > 4;
+      const held = twoLines ? 1.5 : width >= 1280 ? 0.75 : 1.25;
       expect
-        .soft(Math.abs(lines.y), below(`the band (${lineCount} lines)`, lines.y))
-        .toBeLessThan(lineCount === 2 ? 1.5 : 1.25);
+        .soft(Math.abs(lines.y), below(`the band (${twoLines ? 2 : 1} lines)`, lines.y))
+        .toBeLessThan(held);
       const card = page.locator('.skill-card:has(.fcard-noface)').first();
       const name = await inkOffset(card.locator('.fcard-win'), card.locator('.fcard-noface'));
       expect.soft(Math.abs(name.y), below('the card name', name.y)).toBeLessThan(0.75);
@@ -409,6 +415,8 @@ test.describe('centring', () => {
       const cut = await card
         .locator('.fcard-noface > span')
         .evaluate((element) => element.scrollWidth > element.clientWidth);
+      // The full-size card at 1280 shows the whole name: there it is checked across.
+      if (width === 1280) expect.soft(cut, 'the name at 1280 is whole').toBe(false);
       if (!cut)
         expect.soft(Math.abs(name.x), `the card name sits ${name.x}px right`).toBeLessThan(0.75);
     });
