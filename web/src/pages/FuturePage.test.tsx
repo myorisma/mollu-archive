@@ -181,19 +181,26 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
   });
 
   // 43.5 item 2: the My tactics card's pair, a data place; the terrain gradient without pictures.
-  it('shows each assault boss by its lobby picture over its background, or the terrain gradient', async () => {
+  it('shows each boss by its lobby picture over its background, or the terrain gradient', async () => {
     stubFetch(json(sampleForecast()));
     const { container } = render(<App />);
     await screen.findByRole('region', { name: '진행 중' });
 
     const arts = [...container.querySelectorAll('.future-boss-art')];
-    expect(arts).toHaveLength(2);
+    expect(arts).toHaveLength(3);
     for (const art of arts) expect(art.getAttribute('aria-hidden')).toBe('true');
-    const [withPictures, without] = arts;
+    const [floor, withPictures, without] = arts;
+    // The 제약해제결전 boss has no pictures yet: its terrain's gradient.
+    expect(floor.querySelector('img')).toBeNull();
+    expect(floor.querySelector('.future-boss-bg')?.className).toBe(
+      'future-boss-bg is-fallback is-outdoor',
+    );
     expect(withPictures.querySelector('img')?.getAttribute('src')).toBe(
       '/images/bosses/banner/test.png',
     );
     expect(withPictures.querySelector('img')?.getAttribute('alt')).toBe('');
+    // Its face point keeps the face in the box.
+    expect((withPictures.querySelector('img') as HTMLElement).style.objectPosition).toBe('40% 30%');
     expect(
       (withPictures.querySelector('.future-boss-bg') as HTMLElement).style.backgroundImage,
     ).toBe('url("/images/bosses/lobby-bg/test/street.png")');

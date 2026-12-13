@@ -177,6 +177,7 @@ function ForecastRow({ item, now, next }: { item: ForecastItem; now: Date; next:
   const cell = dateCell(item, now);
   const alone = kindOnly(item);
   const forecast = item.state === 'forecast';
+  const boss = item.assault ?? item.multiFloorRaid;
   const students =
     item.kind === 'event' ? item.pickups.flatMap((pickup) => pickup.students) : item.students;
   return (
@@ -215,7 +216,7 @@ function ForecastRow({ item, now, next }: { item: ForecastItem; now: Date; next:
           <Banner src={item.event.bannerUrl} />
         )}
         {!alone && item.kind !== 'pickup' && <NameLine item={item} />}
-        {item.assault && <BossArt assault={item.assault} />}
+        {boss && <BossArt boss={boss} />}
         {item.assault && <TacticsLink query={tacticQuery(item)} />}
         {item.kind === 'event' &&
           item.pickups.map((pickup) => {
@@ -256,16 +257,18 @@ function TacticsLink({ query }: { query: string | null }) {
  * The boss (43.5 item 2): its lobby picture over the lobby background of the season's terrain, the
  * My tactics card's pair, whole at their 923:284; without a picture, or when one fails, the
  * terrain's gradient. Decoration for the eye (the name line says the boss): `aria-hidden`, `alt=""`.
+ * A 제약해제결전 row draws the same way; its boss has no pictures yet, so it shows the gradient.
  */
-function BossArt({ assault }: { assault: NonNullable<ForecastItem['assault']> }) {
-  const background = usePicture(assault.lobbyBgUrl);
-  const portrait = useFace(assault.portraitUrl);
+function BossArt({ boss }: { boss: Boss }) {
+  const background = usePicture(boss.lobbyBgUrl);
+  const portrait = useFace(boss.portraitUrl);
+  const face = boss.portraitFace;
   return (
     <span className="future-boss-art" aria-hidden="true">
       <span
         key={background ?? ''}
         className={
-          background ? 'future-boss-bg' : `future-boss-bg is-fallback is-${assault.terrain}`
+          background ? 'future-boss-bg' : `future-boss-bg is-fallback is-${boss.terrain}`
         }
         style={background ? { backgroundImage: `url(${JSON.stringify(background)})` } : undefined}
       />
@@ -275,12 +278,15 @@ function BossArt({ assault }: { assault: NonNullable<ForecastItem['assault']> })
           className="future-boss-pic"
           src={portrait.src}
           alt=""
+          style={{ objectPosition: `${face.x}% ${face.y}%` }}
           onError={portrait.fail}
         />
       )}
     </span>
   );
 }
+
+type Boss = NonNullable<ForecastItem['assault'] | ForecastItem['multiFloorRaid']>;
 
 /** The compact pickups (43.1): 40px portraits in fixed 4.5rem cells on one line. */
 function CompactPortraits({ students }: { students: ForecastItem['students'] }) {

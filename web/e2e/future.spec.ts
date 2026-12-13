@@ -385,11 +385,13 @@ test('a picture that fails: the banner goes, the portrait draws its shape, the b
   const portrait = page.locator('.portrait').first();
   await expect(portrait.locator('.portrait-shape')).toBeAttached();
   await expect(portrait.locator('.portrait-base')).toHaveText('시험학생가');
-  // Both bosses on the 시가지 gradient, no picture, no text.
+  // The two assault bosses on the 시가지 gradient and the 제약해제결전 boss on the 야외 one (it
+  // has no pictures yet): no picture, no text.
   const arts = page.locator('.future-boss-art');
-  await expect(arts).toHaveCount(2);
+  await expect(arts).toHaveCount(3);
   await expect(arts.locator('img')).toHaveCount(0);
   await expect(arts.locator('.future-boss-bg.is-fallback.is-street')).toHaveCount(2);
+  await expect(arts.locator('.future-boss-bg.is-fallback.is-outdoor')).toHaveCount(1);
   for (const art of await arts.all()) {
     expect(await art.innerText()).toBe('');
     expect(

@@ -1,6 +1,8 @@
 // Test support for the 미래시 tests: made-up rows of `GET /forecast`. Not part of the app.
 import type { Forecast, ForecastItem, ForecastPickup, ForecastStudent } from '../api';
 
+const CENTER = { x: 50, y: 50, scale: 1 };
+
 export function student(
   id: number,
   name: string | null,
@@ -91,8 +93,10 @@ export function sampleForecast(changes: Partial<Forecast> = {}): Forecast {
         multiFloorRaid: {
           multiFloorRaidId: 5,
           bossName: '시험보스가',
+          bossKey: 'floor',
           terrain: 'outdoor',
           armorTypes: ['light'],
+          portraitFace: CENTER,
         },
       }),
       item({
@@ -116,6 +120,7 @@ export function sampleForecast(changes: Partial<Forecast> = {}): Forecast {
           armorTypes: [],
           portraitUrl: '/images/bosses/banner/test.png',
           lobbyBgUrl: '/images/bosses/lobby-bg/test/street.png',
+          portraitFace: { x: 40, y: 30, scale: 1 },
         },
       }),
       item({
@@ -157,6 +162,7 @@ export function sampleForecast(changes: Partial<Forecast> = {}): Forecast {
           bossName: '시험보스다',
           terrain: 'street',
           armorTypes: ['light', 'heavy'],
+          portraitFace: CENTER,
         },
       }),
       item({

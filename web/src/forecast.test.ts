@@ -215,7 +215,12 @@ describe('the name line', () => {
       kindOnly(
         item({
           kind: 'multi_floor_raid',
-          multiFloorRaid: { bossName: null, terrain: 'outdoor', armorTypes: ['light'] },
+          multiFloorRaid: {
+            bossName: null,
+            terrain: 'outdoor',
+            armorTypes: ['light'],
+            portraitFace: { x: 50, y: 50, scale: 1 },
+          },
         }),
       ),
     ).toBe(true);
@@ -301,13 +306,19 @@ describe('placeInRows (43.3 sub-rows)', () => {
           kind: 'total_assault',
           startsAt: '2026-12-10T02:00:00Z',
           endsAt: '2026-12-17T02:00:00Z',
-          assault: { bossKey: 'x', bossName: '먼저', terrain: 'street', armorTypes: [] },
+          assault: { bossKey: 'x', bossName: '먼저', terrain: 'street',
+            armorTypes: [],
+            portraitFace: { x: 50, y: 50, scale: 1 },
+          },
         }),
         item({
           kind: 'total_assault',
           startsAt: '2026-12-10T02:00:00Z',
           endsAt: '2026-12-17T02:00:00Z',
-          assault: { bossKey: 'y', bossName: '나중', terrain: 'street', armorTypes: [] },
+          assault: { bossKey: 'y', bossName: '나중', terrain: 'street',
+            armorTypes: [],
+            portraitFace: { x: 50, y: 50, scale: 1 },
+          },
         }),
       ],
       NOW,
