@@ -72,16 +72,19 @@ describe('FilterPanel', () => {
 
   // direction.md 51.2: the word-only toggles take the field look; the 지형 and 타입 icon toggles keep
   // theirs (51.0).
-  it("marks the word-only toggle rows, not the icon ones", () => {
+  it('marks the word-only toggle rows, not the icon ones', () => {
     const { container } = render(<Panel start={EMPTY_FILTER} owner />);
     const row = (name: string) =>
-      screen.getByText(name, { selector: ".filter-label" }).parentElement?.querySelector(".segments");
-    for (const name of ["콘텐츠", "공개 범위", "좋아요"]) {
-      expect(row(name)?.classList.contains("is-words"), name).toBe(true);
+      screen
+        .getByText(name, { selector: '.filter-label' })
+        .parentElement?.querySelector('.segments');
+    for (const name of ['콘텐츠', '공개 범위', '좋아요']) {
+      expect(row(name)?.classList.contains('is-words'), name).toBe(true);
     }
-    for (const name of ["지형", "타입"]) {
-      expect(row(name)?.classList.contains("is-words"), name).toBe(false);
+    for (const name of ['지형', '타입']) {
+      expect(row(name)?.classList.contains('is-words'), name).toBe(false);
     }
-    expect(container.querySelectorAll(".segments.is-words")).toHaveLength(3);
+    // With 등급 기준 in the detail rows.
+    expect(container.querySelectorAll('.segments.is-words')).toHaveLength(4);
   });
 });

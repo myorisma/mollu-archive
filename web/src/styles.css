@@ -75,6 +75,12 @@
   --surface: light-dark(#ffffff, #11233a);
   --surface-edge: light-dark(transparent, #1d3452);
   --shadow-surface: 0 0 0 1px light-dark(rgb(16 40 72 / 0.08), transparent);
+  /* The input family (direction.md 51.2): a field's fill, and a word toggle's picked pill on it.
+     On the fill --ink 8.67:1, --ink-muted 5.44:1 and the --line-strong bottom edge 3.40:1; in dark
+     14.60:1, 9.30:1 and 4.71:1. --ink on the dark pill 9.47:1. */
+  --field: light-dark(#eef3f9, #0a1829);
+  --field-pick: light-dark(#ffffff, #1d3a5c);
+  --shadow-pick: 0 1px 2px rgb(16 40 72 / 0.16);
   --fog: light-dark(#f3f8fd, #10243d);
   --mist: light-dark(#ddeefd, #17304f);
   /* The header is paper with a sky line under it, in both themes (direction.md 2.1, 2.2, 5.1): on
@@ -312,6 +318,8 @@
     --surface: #ffffff;
     --surface-edge: transparent;
     --shadow-surface: 0 0 0 1px rgb(16 40 72 / 0.08);
+    --field: #eef3f9;
+    --field-pick: #ffffff;
     --fog: #f3f8fd;
     --mist: #ddeefd;
     --band: #ffffff;
@@ -2885,10 +2893,10 @@ input {
   margin: 0;
 }
 
-/* A text input with its label above and its hint below, 4px apart (direction.md 5.3, 4.8). */
+/* A text input with its label above and its hint below, 6px apart (direction.md 5.3, 4.8, 51.2). */
 .field {
   display: grid;
-  gap: var(--space-1);
+  gap: 6px;
 }
 
 .field label,
@@ -2900,16 +2908,33 @@ input {
   letter-spacing: var(--tracking-text);
 }
 
-.field input {
+/* The input family (direction.md 51.2): a filled field, rounded more at the top, found by its
+   --line-strong bottom edge (the fill alone is 1.12:1 on the page). Hover edges it all round; focus
+   fills it with paper under the ring. Forced colors keep the transparent sides as a full edge. */
+.field :is(input, select, textarea) {
   box-sizing: border-box;
   width: 100%;
   max-width: 24rem;
   min-height: 2.75rem;
   padding: 0 0.75rem;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-s);
+  border: 1px solid transparent;
+  border-bottom-color: var(--line-strong);
+  border-radius: 10px 10px 4px 4px;
+  background: var(--field);
+  color: var(--ink);
+  font: inherit;
+}
+
+.field :is(input, select, textarea)::placeholder {
+  color: var(--ink-muted);
+}
+
+.field :is(input, select, textarea):hover {
+  border-color: var(--line-strong);
+}
+
+.field :is(input, select, textarea):focus {
   background: var(--paper);
-  color: var(--text);
 }
 
 /* An input's ring sits 1px off its edge, not 2px (direction.md 4.8). */
@@ -2919,9 +2944,11 @@ input {
 
 /* Too long: the edge turns rose and looks 2px wide without growing the box, and the hint under it
    turns rose too (.hint.error). Forced colors drop the shadow and keep the edge and the words. */
-.field input[aria-invalid="true"] {
+/* Invalid: a rose edge all round on a faint rose fill, the message under it (.hint.error,
+   .field-error) joined by aria-describedby. */
+.field :is(input, select, textarea)[aria-invalid="true"] {
   border-color: var(--error);
-  box-shadow: inset 0 0 0 1px var(--error);
+  background: color-mix(in srgb, var(--error) 6%, var(--paper));
 }
 
 /* While the name is being sent: read-only, not disabled, so it keeps the focus. */
@@ -4420,31 +4447,11 @@ input {
   font-size: var(--size-xs);
 }
 
-.field select,
-.field textarea {
-  box-sizing: border-box;
-  width: 100%;
-  max-width: 24rem;
-  min-height: 2.75rem;
-  padding: 0 0.75rem;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-s);
-  background: var(--paper);
-  color: var(--text);
-  font: inherit;
-}
-
 .field textarea {
   min-height: 5.5rem;
   padding: 0.625rem 0.75rem;
   line-height: 1.6;
   resize: vertical;
-}
-
-.field textarea[aria-invalid="true"],
-.field select[aria-invalid="true"] {
-  border-color: var(--error);
-  box-shadow: inset 0 0 0 1px var(--error);
 }
 
 .small-label {
@@ -7326,6 +7333,40 @@ details[open] > .fold-summary::after {
   outline-offset: -2px;
 }
 
+/* A row of words only (direction.md 51.2: 콘텐츠, 공개 범위, 좋아요, 등급 기준, 정렬) is a field: the
+   track is the field's fill with its bottom edge, the options 38px pills 3px inside it, the picked
+   one a paper pill with a small shadow. The 지형 and 타입 picture rows keep the boxes above (51.0). */
+.segments.is-words {
+  padding: 3px;
+  gap: 2px;
+  border: 0;
+  border-radius: 10px 10px 4px 4px;
+  background: var(--field);
+  box-shadow: inset 0 -1px 0 var(--line-strong);
+}
+
+.segments.is-words > .segment {
+  min-height: 38px;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink-muted);
+}
+
+.segments.is-words > .segment.is-on {
+  background: var(--field-pick);
+  color: var(--ink);
+  box-shadow: var(--shadow-pick);
+}
+
+/* Forced colors: the track is the field's edge, not a CanvasText ground; the picked pill keeps
+   its outline (below). */
+@media (forced-colors: active) {
+  .segments.is-words {
+    forced-color-adjust: auto;
+    border: 1px solid CanvasText;
+  }
+}
+
 .timing-value-input {
   box-sizing: border-box;
   width: 7rem;
@@ -9142,6 +9183,11 @@ li[data-dnd-dragging] > .drag-handle {
 
 .filter .filter-row .segment {
   min-height: 3.5rem;
+}
+
+/* A word row keeps the filter row's 56px (40.1a): the pills fill the track inside its 3px. */
+.filter .filter-row .segments.is-words > .segment {
+  min-height: calc(3.5rem - 6px);
 }
 
 .filter .filter-picks > li > .tool-button {

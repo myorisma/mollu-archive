@@ -209,7 +209,7 @@ export function Segments<T extends string>({
         {label}
       </span>
       <span
-        className="segments"
+        className={wordsOnly(options) ? 'segments is-words' : 'segments'}
         role="radiogroup"
         aria-labelledby={labelId}
         aria-describedby={describedBy}
@@ -241,6 +241,11 @@ export function Segments<T extends string>({
   );
 }
 
+/** A row with no pictures takes the field look; the picture rows keep theirs (direction.md 51.2). */
+function wordsOnly(options: readonly { icon?: ReactNode }[]): boolean {
+  return options.every((option) => option.icon === undefined);
+}
+
 const MOVE_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']);
 
 /**
@@ -269,7 +274,9 @@ function Toggles<T extends string>({
       </span>
       {/* biome-ignore lint/a11y/useSemanticElements: the segmented row; a fieldset's legend is no flex item */}
       <span
-        className="segments toggle-segments"
+        className={
+          wordsOnly(options) ? 'segments toggle-segments is-words' : 'segments toggle-segments'
+        }
         role="group"
         aria-labelledby={`${id}-label`}
         aria-describedby={`${id}-hint`}
@@ -369,7 +376,7 @@ function BossConditions({
         // applies at once as the segmented choices do (39.1).
         <span className="segment-field">
           <span className="filter-label">좋아요</span>
-          <span className="segments">
+          <span className="segments is-words">
             <button
               type="button"
               className={filter.liked ? 'segment liked-toggle is-on' : 'segment liked-toggle'}
