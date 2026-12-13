@@ -211,6 +211,10 @@ test('hover lifts the plate and shows the red × and the target "−"', async ({
   await page.locator('[data-focus="block-a"]').hover();
   await expect(remove).toBeVisible();
   await expect.poll(async () => (await box(plate)).y).toBeCloseTo(before.y - 3, 0);
+  // The lift is a 0.12s transition: read the plate and its × once it has ended, not on the way.
+  await plate.evaluate((element) =>
+    Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished)),
+  );
   const lifted = await box(plate);
   const x = await box(remove);
   expect(x.width).toBeCloseTo(24, 1);
