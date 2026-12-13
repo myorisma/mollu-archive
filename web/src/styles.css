@@ -10822,7 +10822,7 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 .future-date small.is-now {
-  color: var(--focus);
+  color: var(--link);
 }
 
 /* An event's banner, small (8rem, 16:7) and cropped to the middle. */
@@ -10897,7 +10897,7 @@ li[data-dnd-dragging] > .drag-handle {
 
 .future-link {
   justify-self: start;
-  color: var(--focus);
+  color: var(--link);
   font-size: var(--size-2xs);
   font-weight: 700;
   text-decoration: none;
@@ -11107,7 +11107,7 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 .future-when.is-now {
-  color: var(--focus);
+  color: var(--link);
 }
 
 .future-next .future-link {

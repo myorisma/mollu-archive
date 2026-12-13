@@ -229,6 +229,21 @@ const CASES = (['light', 'dark'] as const).flatMap((theme) =>
   ),
 );
 
+// --focus is a ring colour, held to 3:1; words in a link's blue take --link, held to 4.5:1 on every
+// page background, --ground included (direction.md 2.3, 51.1: #0b6fd6 is 4.29:1 on the ground).
+describe('the words in blue', () => {
+  it('take --link, never the focus ring colour', () => {
+    expect(
+      RULES.filter((rule) => rule.declarations.get('color') === 'var(--focus)').map(
+        (rule) => rule.selector,
+      ),
+    ).toEqual([]);
+    for (const selector of ['.future-link', '.future-date small.is-now', '.future-when.is-now']) {
+      expect(onlyRule(selector).get('color'), selector).toBe('var(--link)');
+    }
+  });
+});
+
 describe('the 미래시 kind colour', () => {
   it('builds a lane from its sub-rows: the lane, the bar and the panel bar', () => {
     expect(onlyRule('.future-lane').get('height')).toBe('calc(var(--rows) * 1.6rem)');
