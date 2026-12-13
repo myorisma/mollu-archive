@@ -210,6 +210,39 @@ class ForecastApiTest {
         }
     }
 
+    /**
+     * Design standard 43.5 item 2 for 제약해제결전: its pictures are looked up by the details' boss key
+     * the same way; no such boss has pictures stored, so a real key finds none (the gradient).
+     */
+    @Test
+    fun `a 제약해제결전 row looks up its boss's pictures by its key and finds none today`() {
+        boss("pics", banner = true, insane = false)
+        lobbyBackground("pics", "indoor", takenDown = false)
+        floorRaid(1000101, "pics", "2027-01-06T11:00")
+        floorRaid(1000102, "set", "2027-01-20T11:00")
+        try {
+            val rows =
+                forecasts
+                    .forecast(now)
+                    .items
+                    .mapNotNull { it.multiFloorRaid }
+                    .associateBy { it.multiFloorRaidId }
+
+            // The lookup is the assault rows' one.
+            assertEquals("/images/bosses/banner/pics-0123456789ab.png", rows[1000101]!!.portraitUrl)
+            assertEquals("/images/bosses/lobby-bg/pics/indoor-0123456789ab.png", rows[1000101]!!.lobbyBgUrl)
+            // A real key today: no boss row, so no pictures.
+            val set = rows[1000102]!!
+            assertNull(set.portraitUrl)
+            assertNull(set.lobbyBgUrl)
+            assertEquals(PortraitFace.CENTER, set.portraitFace)
+        } finally {
+            dsl.execute("delete from schedule_observations where kind = 'multi_floor_raid' and source_id like '10001%'")
+            dsl.execute("delete from boss_lobby_backgrounds where boss_key = 'pics'")
+            dsl.execute("delete from bosses where key = 'pics'")
+        }
+    }
+
     /** Design standard 43.5 item 2: a boss row shows the My tactics card's pair, never the Insane art. */
     @Test
     fun `a season row carries its boss's lobby picture and the background of its terrain`() {
@@ -394,6 +427,22 @@ class ForecastApiTest {
             "보스$key",
             if (banner) "bosses/banner/$key-0123456789ab.png" else null,
             if (insane) "bosses/banner-insane/$key-0123456789ab.png" else null,
+        )
+    }
+
+    private fun floorRaid(
+        id: Int,
+        bossKey: String,
+        start: String,
+    ) {
+        dsl.execute(
+            "insert into schedule_observations (region, kind, source_id, starts_at, ends_at, details, observed_at) " +
+                "values ('global', 'multi_floor_raid', ?, $T, $T, cast(? as jsonb), now())",
+            id.toString(),
+            ts(start),
+            ts(start, 7),
+            """{"multiFloorRaidId": $id, "terrain": "indoor", "armorTypes": ["heavy"], "bossName": null, """ +
+                """"bossKey": "$bossKey"}""",
         )
     }
 

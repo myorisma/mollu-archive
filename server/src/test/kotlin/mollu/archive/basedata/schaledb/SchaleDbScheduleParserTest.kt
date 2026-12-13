@@ -56,7 +56,7 @@ class SchaleDbScheduleParserTest {
                     Region.JP,
                     1000002,
                     Period(Instant.ofEpochSecond(1800000000), Instant.ofEpochSecond(1802000000)),
-                    MultiFloorRaidDetails(1000002, Terrain.OUTDOOR, listOf(ArmorType.HEAVY), "테스트층보스브라보"),
+                    MultiFloorRaidDetails(1000002, Terrain.OUTDOOR, listOf(ArmorType.HEAVY), "테스트층보스브라보", "fake"),
                 ),
                 SchaleDbOpenRaid(
                     Region.GLOBAL,
@@ -68,7 +68,7 @@ class SchaleDbScheduleParserTest {
                     Region.GLOBAL,
                     1000001,
                     Period(Instant.ofEpochSecond(1798000000), Instant.ofEpochSecond(1800000000)),
-                    MultiFloorRaidDetails(1000001, Terrain.STREET, listOf(ArmorType.LIGHT), "테스트층보스알파"),
+                    MultiFloorRaidDetails(1000001, Terrain.STREET, listOf(ArmorType.LIGHT), "테스트층보스알파", "fake"),
                 ),
             ),
             schedule.openRaids,

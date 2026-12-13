@@ -148,7 +148,16 @@ class ForecastService(
                 timeAttack = (details as? TimeAttackDetails)?.let { timeAttack(it) },
                 multiFloorRaid =
                     (details as? MultiFloorRaidDetails)?.let {
-                        ForecastMultiFloorRaidResponse(it.multiFloorRaidId, it.bossName, it.terrain, it.armorTypes)
+                        val pictures = pictures(it.bossKey, it.terrain)
+                        ForecastMultiFloorRaidResponse(
+                            multiFloorRaidId = it.multiFloorRaidId,
+                            bossName = it.bossName,
+                            terrain = it.terrain,
+                            armorTypes = it.armorTypes,
+                            portraitUrl = pictures.portraitUrl,
+                            lobbyBgUrl = pictures.lobbyBgUrl,
+                            portraitFace = pictures.portraitFace,
+                        )
                     },
                 mainStory = (details as? MainStoryDetails)?.let { ForecastMainStoryResponse(it.volume, it.chapter) },
                 label = (details as? OtherDetails)?.label,
@@ -175,15 +184,32 @@ class ForecastService(
             terrain: Terrain,
             armorTypes: List<ArmorType>,
         ): ForecastAssaultResponse {
-            val boss = bosses[bossKey]
-            val bannerDown = boss?.value4() == true || AssetPrefixes.BOSS_BANNER in takenDown
-            val background = lobbyBackgrounds[bossKey to terrain.code]
-            val portrait = if (bannerDown) null else assets.urlOf(boss?.value3())
+            val pictures = pictures(bossKey, terrain)
             return ForecastAssaultResponse(
                 bossKey = bossKey,
-                bossName = boss?.value2(),
+                bossName = bosses[bossKey]?.value2(),
                 terrain = terrain,
                 armorTypes = armorTypes,
+                portraitUrl = pictures.portraitUrl,
+                lobbyBgUrl = pictures.lobbyBgUrl,
+                portraitFace = pictures.portraitFace,
+            )
+        }
+
+        /**
+         * A boss row's pictures (design standard 43.5 item 2): the banner with its face point, and
+         * the lobby background of [terrain]; null where missing or taken down. A key with no boss
+         * row (every 제약해제결전 boss today) finds none.
+         */
+        private fun pictures(
+            bossKey: String?,
+            terrain: Terrain,
+        ): BossPictures {
+            val boss = bossKey?.let { bosses[it] }
+            val bannerDown = boss?.value4() == true || AssetPrefixes.BOSS_BANNER in takenDown
+            val portrait = if (bannerDown) null else assets.urlOf(boss?.value3())
+            val background = bossKey?.let { lobbyBackgrounds[it to terrain.code] }
+            return BossPictures(
                 portraitUrl = portrait,
                 lobbyBgUrl = if (AssetPrefixes.BOSS_LOBBY_BG in takenDown) null else assets.urlOf(background),
                 portraitFace =
@@ -230,3 +256,9 @@ class ForecastService(
         }
     }
 }
+
+private data class BossPictures(
+    val portraitUrl: String?,
+    val lobbyBgUrl: String?,
+    val portraitFace: PortraitFace,
+)

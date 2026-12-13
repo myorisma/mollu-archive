@@ -64,16 +64,27 @@ data class MultiFloorRaidDetails(
      * 3.1). Optional: null when the source has none.
      */
     val bossName: String?,
+    /**
+     * The boss's picture key: the SchaleDB `PathName` before its first "_" ("set" of
+     * "set_lightarmor"), the key its pictures are found by (design standard 43.5 item 2). Not a
+     * `bosses.key`: a 제약해제결전 boss is never a 총력전 or 대결전 boss. Optional: null when the
+     * source has none, and in rows written before it existed.
+     */
+    val bossKey: String? = null,
 ) : ScheduleDetails {
     init {
         require(armorTypes.size == 1) { "armorTypes must hold exactly one armor type" }
         require(bossName == null || (bossName.isNotBlank() && bossName.length <= MAX_BOSS_NAME)) {
             "bossName is empty or longer than $MAX_BOSS_NAME characters"
         }
+        require(bossKey == null || BOSS_KEY.matches(bossKey)) { "bossKey is not 1 to 32 lowercase letters or digits" }
     }
 
     companion object {
         const val MAX_BOSS_NAME = 100
+
+        /** A picture key: lowercase letters and digits, as the asset keys are written. */
+        val BOSS_KEY = Regex("[a-z0-9]{1,32}")
     }
 }
 
