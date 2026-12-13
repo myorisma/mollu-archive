@@ -7,6 +7,7 @@ import {
   eventName,
   groupForecast,
   kindOnly,
+  pickupBand,
   pickupHeadLine,
   placeInRows,
   seoulYear,
@@ -14,7 +15,7 @@ import {
   studentName,
   timeline,
 } from './forecast';
-import { item, pickup, sampleForecast } from './testing/forecastFixtures';
+import { item, pickup, sampleForecast, student } from './testing/forecastFixtures';
 
 /** 2026-12-04 12:00 in Korea, the "now" of the sample. */
 const NOW = new Date('2026-12-04T03:00:00Z');
@@ -235,10 +236,10 @@ describe('the name line', () => {
   });
 });
 
-describe('timeline (43.2, 43.3)', () => {
-  it('is 12 weeks from this Monday in Korea, the month at the first week of each month', () => {
+describe('timeline (43.5 item 5)', () => {
+  it('is 8 weeks from this Monday in Korea: each Monday, the month at its first week, the span', () => {
     // 2026-12-04 is a Friday; its Monday is 11-30.
-    const { weeks, today } = timeline([], NOW);
+    const { weeks, span, today } = timeline([], NOW);
     expect(weeks.map((week) => week.month)).toEqual([
       '11월',
       '12월',
@@ -248,12 +249,19 @@ describe('timeline (43.2, 43.3)', () => {
       '1월',
       null,
       null,
-      null,
-      '2월',
-      null,
-      null,
     ]);
-    expect(today).toBeCloseTo(4 / 84);
+    expect(weeks.map((week) => week.monday)).toEqual([
+      '11/30',
+      '12/7',
+      '12/14',
+      '12/21',
+      '12/28',
+      '1/4',
+      '1/11',
+      '1/18',
+    ]);
+    expect(span).toEqual({ from: '11월 30일', to: '1월 24일' });
+    expect(today).toBeCloseTo(4 / 56);
   });
 
   it('lays the bars in four lanes, clipped to the weeks; a fallback line has none', () => {
@@ -267,7 +275,9 @@ describe('timeline (43.2, 43.3)', () => {
     // Open since 11-24, so it starts at the left edge; it ends 12-08, eight days in.
     const [open] = lanes[0].bars;
     expect(open.from).toBe(0);
-    expect(open.to).toBeCloseTo(8 / 84);
+    expect(open.to).toBeCloseTo(8 / 56);
+    expect(open.before).toBe(true);
+    expect(open.after).toBe(false);
     expect(lanes.flatMap((lane) => lane.bars).some((bar) => bar.item.startsBy)).toBe(false);
   });
 });
@@ -370,5 +380,20 @@ describe('placeInRows (43.3 sub-rows)', () => {
       }
     // The two overlapping events of the sample sit in two rows.
     expect(lanes[0].rows).toBeGreaterThan(1);
+  });
+});
+
+// 43.5 item 6: the run, then the kind; 아카이브 alone; the run alone without a kind.
+describe('pickupBand', () => {
+  it.each([
+    ['first', 'limited', '신규 한정'],
+    ['rerun', 'welfare', '복각 배포'],
+    ['first', 'regular', '신규 통상'],
+    ['first', 'fes', '신규 페스'],
+    ['rerun', 'archive', '아카이브'],
+    ['first', null, '신규'],
+    ['rerun', undefined, '복각'],
+  ] as const)('%s %s → %s', (runType, kind, band) => {
+    expect(pickupBand(student(1, '학생', { runType, kind }))).toBe(band);
   });
 });

@@ -79,6 +79,7 @@ export function sampleForecast(changes: Partial<Forecast> = {}): Forecast {
               }),
               student(91002, '시험학생나(아르바이트)', {
                 runType: 'rerun',
+                kind: 'limited',
                 imageUrl: '/images/students/icon/91002.webp',
               }),
             ],
@@ -139,7 +140,7 @@ export function sampleForecast(changes: Partial<Forecast> = {}): Forecast {
         pickups: [
           pickup({
             endsAt: '2026-12-15T02:00:00Z',
-            students: [student(91003, '시험학생다'), student(91004, null)],
+            students: [student(91003, '시험학생다', { kind: 'archive' }), student(91004, null)],
           }),
         ],
       }),

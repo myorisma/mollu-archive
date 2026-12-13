@@ -76,6 +76,18 @@ export const DRILL_NAMES: Record<DungeonType, string> = {
   escort: '호위 시험',
 };
 
+/**
+ * A student's recruit kind on the 미래시 pickup band (direction.md 43.5 item 6; spec 6.2), the
+ * user's words. 아카이브 stands alone on the band, without 신규 or 복각.
+ */
+export const RECRUIT_KIND_LABELS = {
+  regular: '통상',
+  limited: '한정',
+  welfare: '배포',
+  fes: '페스',
+  archive: '아카이브',
+} as const;
+
 export const TERRAIN_LABELS: Record<TacticContent['terrain'], string> = {
   street: '시가지',
   outdoor: '야외',

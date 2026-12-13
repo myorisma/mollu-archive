@@ -16,6 +16,7 @@ import {
   kindOnly,
   kindTone,
   nextOf,
+  pickupBand,
   pickupHeadLine,
   STATE_LABELS,
   seoulYear,
@@ -26,7 +27,7 @@ import {
 } from '../forecast';
 import { DRILL_NAMES, KIND_LABELS } from '../labels';
 import { useArrivalFocus } from '../useArrivalFocus';
-import { FutureBand, FuturePanel } from './FutureTimeline';
+import { FutureTimeline } from './FutureTimeline';
 
 type Answer = { status: 'loaded'; forecast: Forecast } | { status: 'failed' };
 
@@ -109,7 +110,7 @@ function ForecastGroupsView({ forecast, now }: { forecast: Forecast; now: Date }
   const months = byMonth(groups.upcoming);
   return (
     <div className="future-body">
-      <FutureBand items={forecast.items} now={now} />
+      <FutureTimeline items={forecast.items} now={now} />
       <div className="future-rows">
         {groups.ongoing.length > 0 && (
           <MonthSection id="future-ongoing" head="진행 중">
@@ -135,7 +136,6 @@ function ForecastGroupsView({ forecast, now }: { forecast: Forecast; now: Date }
           </ul>
         )}
       </div>
-      <FuturePanel items={forecast.items} now={now} />
     </div>
   );
 }
@@ -227,7 +227,7 @@ function ForecastRow({ item, now, next }: { item: ForecastItem; now: Date; next:
               </p>
             );
           })}
-        {students.length > 0 && <CompactPortraits students={students} />}
+        {students.length > 0 && <PickupPortraits students={students} />}
         {rowNote(item) && <p className="future-hint">{rowNote(item)}</p>}
       </div>
     </li>
@@ -286,8 +286,8 @@ function BossArt({ boss }: { boss: Boss }) {
 
 type Boss = NonNullable<ForecastItem['assault'] | ForecastItem['multiFloorRaid']>;
 
-/** The compact pickups (43.1): 40px portraits in fixed 4.5rem cells on one line. */
-function CompactPortraits({ students }: { students: ForecastItem['students'] }) {
+/** The pickups (43.5 item 6): list portraits, 72px cells wrapping 8px apart, each with its band. */
+function PickupPortraits({ students }: { students: ForecastItem['students'] }) {
   return (
     <StudentPortraits>
       {students.map((student) => (
@@ -296,8 +296,8 @@ function CompactPortraits({ students }: { students: ForecastItem['students'] }) 
           name={studentName(student)}
           collectionUrl={student.collectionUrl}
           imageUrl={student.imageUrl}
-          rerun={student.runType === 'rerun'}
-          size="compact"
+          band={pickupBand(student)}
+          size="list"
         />
       ))}
     </StudentPortraits>
