@@ -294,11 +294,11 @@ describe('the card pictures', () => {
     const { container } = card(ALL, SPEC);
     const win = container.querySelector<HTMLElement>('.fcard-win');
     expect(win?.className).toBe('fcard-win has-ground');
-    expect(win?.style.getPropertyValue('--ground')).toBe('url("/images/s/ground.png")');
+    expect(win?.style.getPropertyValue('--card-ground')).toBe('url("/images/s/ground.png")');
 
     fail('/images/s/ground.png');
     expect(win?.className).toBe('fcard-win');
-    expect(win?.style.getPropertyValue('--ground')).toBe('');
+    expect(win?.style.getPropertyValue('--card-ground')).toBe('');
 
     cleanup();
     const none = card(NONE, SPEC).container.querySelector<HTMLElement>('.fcard-win');

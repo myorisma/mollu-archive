@@ -1202,10 +1202,10 @@ input {
     linear-gradient(#cdeefa, #e4f5fb 55%, #fbfeff);
 }
 
-/* The ground picture (card.ground, from GET /icons into --ground), while its address is there and
-   loads. The picture already leans like the card, so its layer is turned back by the card's lean,
-   and drawn a little larger so that its own rounded rim stays outside the window. The plain plate
-   stays under it for the window's corners. */
+/* The ground picture (card.ground, from GET /icons into --card-ground, not the page's --ground),
+   while its address is there and loads. The picture already leans like the card, so its layer is
+   turned back by the card's lean, and drawn a little larger so that its own rounded rim stays
+   outside the window. The plain plate stays under it for the window's corners. */
 .fcard-win.has-ground {
   background: linear-gradient(#cdeefa, #e4f5fb 55%, #fbfeff);
 }
@@ -1214,7 +1214,7 @@ input {
   content: "";
   position: absolute;
   inset: -9% -16%;
-  background: var(--ground) center / 100% 100% no-repeat;
+  background: var(--card-ground) center / 100% 100% no-repeat;
   transform: skewX(10deg);
 }
 
@@ -3257,8 +3257,11 @@ input {
  * inside it is raised again: its parts are split by spacing and --line hairlines. Its heading
  * starts at its top padding (after .page h2, at its weight).
  */
+/* --surface-pad-x: the side padding, one property so a bleed through it is taken from it. */
 .surface {
-  padding: 20px 24px 16px;
+  --surface-pad-x: 24px;
+
+  padding: 20px var(--surface-pad-x) 16px;
   border: 1px solid var(--surface-edge);
   border-radius: var(--radius-surface);
   background: var(--surface);
@@ -3267,7 +3270,9 @@ input {
 
 @media (width < 40rem) {
   .surface {
-    padding: var(--space-4);
+    --surface-pad-x: var(--space-4);
+
+    padding: var(--space-4) var(--surface-pad-x);
   }
 }
 
@@ -5107,20 +5112,14 @@ input {
   }
 }
 
-/* On a phone the table bleeds to the 편성 surface's padding edge (direction.md 51.1, docs PR 329):
-   past the fold's 8px inset and the surface's padding (16px; 12px under 22.5rem), so the room right
-   of the sticky columns holds a number cell at 320. Its side borders and corners go with it. */
+/* On a phone the table bleeds through the fold's 8px inset to the fold's edges, which are the 편성
+   surface's inner edges (the fold bleeds too, below), so the room right of the sticky columns holds
+   a number cell at 320 (direction.md 51.1, docs PR 329). Its side borders and corners go with it. */
 @media (width < 40rem) {
   .party-setup .growth-scroll {
-    margin-inline: calc(-1 * (var(--space-2) + var(--space-4)));
+    margin-inline: calc(-1 * var(--space-2));
     border-inline: 0;
     border-radius: 0;
-  }
-}
-
-@media (width < 22.5rem) {
-  .party-setup .growth-scroll {
-    margin-inline: calc(-1 * (var(--space-2) + 12px));
   }
 }
 
@@ -6521,12 +6520,23 @@ details[open] > .fold-summary::after {
   border-end-end-radius: 0;
 }
 
-/* On a phone the 학생 상세 스펙 fold keeps its top and bottom hairlines only: the table under it
-   bleeds through the sides (direction.md 51.1, docs PR 329). */
+/* On a phone the 학생 상세 스펙 fold is one full-width band: it bleeds through the 편성 surface's side
+   padding to its inner edges, its top and bottom lines and the body's dotted line running the whole
+   width and ending where the table under it does (direction.md 51.1, docs PR 329). Its summary and
+   guide words get that padding back. */
 @media (width < 40rem) {
-  .growth {
+  .party-setup .growth {
+    margin-inline: calc(-1 * var(--surface-pad-x));
     border-inline: 0;
     border-radius: 0;
+  }
+
+  .party-setup .growth > summary {
+    padding-left: calc(var(--space-4) + var(--surface-pad-x));
+  }
+
+  .party-setup .growth-guides {
+    padding-inline: var(--surface-pad-x);
   }
 }
 
@@ -6826,7 +6836,9 @@ details[open] > .fold-summary::after {
 /* Under 22.5rem the four window-sized cards need the room: 12px at the sides (docs PR 323). */
 @media (width < 22.5rem) {
   .party-setup {
-    padding-inline: 12px;
+    --surface-pad-x: 12px;
+
+    padding-inline: var(--surface-pad-x);
   }
 }
 

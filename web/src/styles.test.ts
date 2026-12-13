@@ -623,7 +623,8 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
     expect(ground).toContain('linear-gradient(#cdeefa, #e4f5fb 55%, #fbfeff)');
     expect(ground).toContain('rgb(140 220 250 / 0.75)');
     const picture = onlyRule('.fcard-win.has-ground::before');
-    expect(picture.get('background')).toBe('var(--ground) center / 100% 100% no-repeat');
+    // Its own name, not the page's --ground token (a url() where a colour is read).
+    expect(picture.get('background')).toBe('var(--card-ground) center / 100% 100% no-repeat');
     expect(picture.get('transform')).toBe('skewx(10deg)');
     expect(picture.get('inset')).toBe('-9% -16%');
   });
@@ -1669,13 +1670,17 @@ describe('the page ground and the raised surfaces (direction.md 51.1)', () => {
       ),
     ).toEqual([
       'var(--radius-surface)',
-      '20px 24px 16px',
+      '20px var(--surface-pad-x) 16px',
       '1px solid var(--surface-edge)',
       'var(--surface)',
       'var(--shadow-surface)',
     ]);
+    // The side padding is one property, so a bleed through it is taken from it (docs PR 329).
+    expect(surface.get('--surface-pad-x')).toBe('24px');
     expect(ROOT.get('--radius-surface')).toBe('14px');
-    expect(onlyRule('.surface', ['@media (width < 40rem)']).get('padding')).toBe('var(--space-4)');
+    const phone = onlyRule('.surface', ['@media (width < 40rem)']);
+    expect(phone.get('--surface-pad-x')).toBe('var(--space-4)');
+    expect(phone.get('padding')).toBe('var(--space-4) var(--surface-pad-x)');
     expect(onlyRule('.surface > h2:where(:first-child)').get('margin-top')).toBe('0');
   });
 
@@ -1705,41 +1710,52 @@ describe('the page ground and the raised surfaces (direction.md 51.1)', () => {
     expect(onlyRule('.party-setup').has('border-bottom')).toBe(false);
     // It keeps the surface's usual padding (docs PR 323), but for 12px at the sides under 22.5rem,
     // so the four phone cards stay inside it at 320.
-    expect(onlyRule('.party-setup', ['@media (width < 22.5rem)']).get('padding-inline')).toBe(
-      '12px',
-    );
+    const narrow = onlyRule('.party-setup', ['@media (width < 22.5rem)']);
+    expect(narrow.get('--surface-pad-x')).toBe('12px');
+    expect(narrow.get('padding-inline')).toBe('var(--surface-pad-x)');
+    // (The surface itself, not a box inside it.)
     expect(
       RULES.filter(
         (rule) =>
-          /(^|[\s,>])\.party-setup(?![-\w])/.test(rule.selector) &&
+          /(^|[\s,>])\.party-setup(\.[-\w]+)*$/.test(rule.selector) &&
           [...rule.declarations.keys()].some((name) =>
             /^padding(-inline|-left|-right)?$/.test(name),
           ),
       ).map((rule) => [...rule.within, rule.selector].join(' ')),
     ).toEqual(['@media (width < 22.5rem) .party-setup']);
-    // On a phone the 성장 표 bleeds to the 편성 surface's padding edge, by the fold's inset and the
-    // surface's padding, and the 학생 상세 스펙 fold keeps only its top and bottom hairlines (docs PR 329).
-    const bleed = onlyRule('.party-setup .growth-scroll', ['@media (width < 40rem)']);
-    expect(bleed.get('margin-inline')).toBe('calc(-1 * (var(--space-2) + var(--space-4)))');
-    expect(bleed.get('border-inline')).toBe('0');
-    expect(bleed.get('border-radius')).toBe('0');
-    expect(
-      onlyRule('.party-setup .growth-scroll', ['@media (width < 22.5rem)']).get('margin-inline'),
-    ).toBe('calc(-1 * (var(--space-2) + 12px))');
-    expect(onlyRule('.growth-body', ['@media (width < 48rem)']).get('padding-inline')).toBe(
-      'var(--space-2)',
-    );
-    const fold = onlyRule('.growth', ['@media (width < 40rem)']);
+    // On a phone the 학생 상세 스펙 fold bleeds through the 편성 surface's padding to its inner edges,
+    // one full-width band with only its top and bottom hairlines, and the 성장 표 bleeds through the
+    // fold's 8px inset to the same edges, so the table never overhangs a hairline's end (docs PR 329).
+    // The fold's top and bottom lines and the body's dotted line run the band's whole width; its
+    // words get the surface's side padding back.
+    const fold = onlyRule('.party-setup .growth', ['@media (width < 40rem)']);
+    expect(fold.get('margin-inline')).toBe('calc(-1 * var(--surface-pad-x))');
     expect(fold.get('border-inline')).toBe('0');
     expect(fold.get('border-radius')).toBe('0');
     expect(fold.has('border-block')).toBe(false);
-    // After the shared fold box, which would otherwise draw the sides again.
-    const order = (selector: string, within: string[]) =>
-      RULES.findIndex(
-        (rule) => rule.selector === selector && rule.within.join('\n') === within.join('\n'),
-      );
-    expect(order('.growth', ['@media (width < 40rem)'])).toBeGreaterThan(
-      order(':is(.cover, .growth)', []),
+    expect(
+      RULES.filter((rule) => rule.selector === '.party-setup .growth').map((rule) =>
+        rule.within.join(' '),
+      ),
+    ).toEqual(['@media (width < 40rem)']);
+    expect(
+      onlyRule('.party-setup .growth > summary', ['@media (width < 40rem)']).get('padding-left'),
+    ).toBe('calc(var(--space-4) + var(--surface-pad-x))');
+    expect(
+      onlyRule('.party-setup .growth-guides', ['@media (width < 40rem)']).get('padding-inline'),
+    ).toBe('var(--surface-pad-x)');
+    expect(onlyRule('.growth-body').get('border-top')).toBe('2px dotted var(--line)');
+    const bleed = onlyRule('.party-setup .growth-scroll', ['@media (width < 40rem)']);
+    expect(bleed.get('margin-inline')).toBe('calc(-1 * var(--space-2))');
+    expect(bleed.get('border-inline')).toBe('0');
+    expect(bleed.get('border-radius')).toBe('0');
+    expect(
+      RULES.filter((rule) => rule.selector === '.party-setup .growth-scroll').map((rule) =>
+        rule.within.join(' '),
+      ),
+    ).toEqual(['@media (width < 40rem)']);
+    expect(onlyRule('.growth-body', ['@media (width < 48rem)']).get('padding-inline')).toBe(
+      'var(--space-2)',
     );
     // The palette stacks above the party while the editor's page content is under 49rem, a
     // container query from 48rem windows, the window rule below them (5.8 "Narrow screens"); the

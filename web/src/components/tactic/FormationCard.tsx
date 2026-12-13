@@ -58,9 +58,9 @@ export function starsText(spec: MemberSpec | null | undefined): string {
   return words.join(', ');
 }
 
-/** The ground picture's address for the window's --ground (escaped as maskStyle does). */
+/** The ground picture's address for the window's --card-ground (escaped as maskStyle does). */
 function groundStyle(url: string): CSSProperties {
-  return { '--ground': `url(${JSON.stringify(url)})` } as CSSProperties;
+  return { '--card-ground': `url(${JSON.stringify(url)})` } as CSSProperties;
 }
 
 /**

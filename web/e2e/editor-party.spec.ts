@@ -764,24 +764,31 @@ async function groupBars(page: Page, scope: string) {
 }
 
 /**
- * The four-card row stays inside the 편성 surface (direction.md 51.1): it may reach into the padding
- * (at 320 beside a classic scrollbar, whose room the window-sized cards count), not past the
- * surface's edge, and nothing scrolls sideways. The row's own box does not lean.
+ * The four-card row stays inside the 편성 surface's content box (direction.md 51.1), and nothing
+ * scrolls sideways. Only at 320 beside a classic scrollbar, whose room the window-sized cards count,
+ * may it reach into the padding, never past the surface's edge (docs PR 324). The row's own box does
+ * not lean.
  */
 async function expectRowInside(page: Page, where: string) {
   const row = await board(page).evaluate((setup) => {
     const rights = [...setup.querySelectorAll('.fcards')].map(
       (cards) => cards.getBoundingClientRect().right,
     );
+    const box = setup.getBoundingClientRect();
     return {
       right: Math.max(...rights),
-      edge: setup.getBoundingClientRect().right,
+      edge: box.right,
+      content:
+        box.right - setup.clientLeft - Number.parseFloat(getComputedStyle(setup).paddingRight),
+      narrowWithBar:
+        window.innerWidth <= 320 && window.innerWidth - document.documentElement.clientWidth > 0,
       sideways: document.documentElement.scrollWidth > document.documentElement.clientWidth,
     };
   });
-  expect(row.right, `${where}: the card row inside the surface`).toBeLessThanOrEqual(
-    row.edge + 0.5,
-  );
+  expect(
+    row.right,
+    `${where}: the card row inside the surface's ${row.narrowWithBar ? 'edge' : 'content box'}`,
+  ).toBeLessThanOrEqual((row.narrowWithBar ? row.edge : row.content) + 0.5);
   expect(row.sideways, `${where}: no sideways scroll`).toBe(false);
 }
 
