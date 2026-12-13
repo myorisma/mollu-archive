@@ -759,3 +759,147 @@ test('the locked look screens', async ({ page, context }, testInfo) => {
   await page.evaluate(() => window.scrollTo(0, 0));
   await take('forced-1280');
 });
+
+// The way back to the read page (direction.md 5.8, 51.3; docs PR 339): a text action on the
+// title's row right after the title, one 44px line inside the window at every width, read and
+// reached by Tab after the title and before the actions, a same-tab link. From 48rem the bar stays
+// one row under 88px, also with the unsaved-state lines showing.
+test('택틱 페이지로 가기 sits on its own line above the bar at 1280, 768, 390 and 320, and goes back', async ({
+  page,
+  context,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page);
+  await openEditor(page, publicId);
+  const back = page.getByRole('link', { name: '택틱 페이지로 가기' });
+  const title = page.getByRole('textbox', { name: '택틱 제목' });
+  // Unsaved edits show the state lines, the widest the bar gets.
+  await title.fill('고친 이름');
+  await expect(page.locator('.editor-state')).toContainText('저장하지 않은 편집 내용이 있습니다');
+  for (const width of [1280, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(back).toBeVisible();
+    const box = await back.evaluate((link) => {
+      const rect = link.getBoundingClientRect();
+      const bar = document.querySelector('.editor-bar') as HTMLElement;
+      const barBox = bar.getBoundingClientRect();
+      return {
+        height: Math.round(rect.height),
+        left: rect.left,
+        right: rect.right,
+        room: document.documentElement.getBoundingClientRect().width,
+        aboveBar: rect.bottom <= barBox.top + 0.5,
+        startsWithBar: Math.abs(rect.left - barBox.left) < 1,
+        // The "‹" (the link's first text) starts where the title's text does.
+        textOffset: (() => {
+          const range = document.createRange();
+          range.selectNodeContents(link);
+          const text = range.getClientRects()[0]?.left ?? Number.NaN;
+          const field = document.querySelector('.editor-title-input') as HTMLElement;
+          const style = getComputedStyle(field);
+          const titleText =
+            field.getBoundingClientRect().left +
+            Number.parseFloat(style.borderLeftWidth) +
+            Number.parseFloat(style.paddingLeft);
+          return text - titleText;
+        })(),
+        inBar: link.closest('.editor-bar') !== null,
+        bar: barBox.height,
+      };
+    });
+    expect(box.height, `${width}`).toBe(44);
+    expect(box.left, `${width}`).toBeGreaterThanOrEqual(0);
+    expect(box.right, `${width}`).toBeLessThanOrEqual(box.room);
+    expect(box.inBar, `${width}`).toBe(false);
+    expect(box.aboveBar, `${width}`).toBe(true);
+    expect(box.startsWithBar, `${width}`).toBe(true);
+    expect(Math.abs(box.textOffset), `${width} text offset ${box.textOffset}`).toBeLessThan(2);
+    // At 1280 the bar keeps one row, the unsaved state lines showing. At 768 those lines already
+    // wrap the actions without the link (title 10rem + lines + actions are wider than the page).
+    if (width === 1280) expect(box.bar, `${width} bar height`).toBeLessThan(88);
+    await expectFits(page, width, `the editor head with 택틱 페이지로 가기`, { axe: false });
+  }
+  // The link is not sticky: scrolled, the bar stays at the top and the link goes with the page.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.mouse.wheel(0, 600);
+  await expect.poll(async () => (await back.boundingBox())?.y ?? 0).toBeLessThan(0);
+  await page.mouse.wheel(0, -2000);
+  await expect.poll(async () => (await back.boundingBox())?.y ?? -1).toBeGreaterThanOrEqual(0);
+  // Tab: the link, the title, then 단축키.
+  await back.focus();
+  await page.keyboard.press('Tab');
+  await expect(title).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: '단축키' })).toBeFocused();
+  // The edit is unsaved: save it so the link leaves at once.
+  await page.getByRole('button', { name: '저장', exact: true }).click();
+  await expect(page.locator('.editor-state')).not.toContainText(
+    '저장하지 않은 편집 내용이 있습니다',
+  );
+  await back.click();
+  await expect(page).toHaveURL(`/tactics/${publicId}`);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+});
+
+// At 320 the 단축키 list is 288px: the key labels stay one line, the descriptions wrap inside it,
+// and nothing pokes out of the list or the window.
+test('the 단축키 list fits at 320, its descriptions wrapping inside it', async ({
+  page,
+  context,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await openEditor(page, publicId);
+  await page.getByRole('button', { name: /단축키/ }).click();
+  const list = page.locator('.keys-menu-list');
+  await expect(list).toBeVisible();
+  const found = await list.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const inside = [...element.querySelectorAll('dt, dd')].map((each) => {
+      const rect = each.getBoundingClientRect();
+      return { left: rect.left >= box.left - 0.5, right: rect.right <= box.right + 0.5 };
+    });
+    // One line: the keys and the "+" between them are centred on one line, so their middles
+    // differ by less than half the tallest piece (their tops differ, as the keys are taller).
+    const keyLines = [...element.querySelectorAll('dt')].map((each) => {
+      const range = document.createRange();
+      range.selectNodeContents(each);
+      const rects = [...range.getClientRects()];
+      const middles = rects.map((rect) => rect.top + rect.height / 2);
+      const tallest = Math.max(...rects.map((rect) => rect.height));
+      return Math.max(...middles) - Math.min(...middles) < tallest / 2 ? 1 : 2;
+    });
+    return {
+      left: box.left,
+      right: box.right,
+      room: document.documentElement.getBoundingClientRect().width,
+      overflow: element.scrollWidth - element.clientWidth,
+      inside,
+      keyLines,
+    };
+  });
+  expect(found.left).toBeGreaterThanOrEqual(0);
+  expect(found.right).toBeLessThanOrEqual(found.room);
+  expect(found.overflow).toBeLessThanOrEqual(0);
+  for (const each of found.inside) expect(each).toEqual({ left: true, right: true });
+  for (const lines of found.keyLines) expect(lines).toBe(1);
+  await expectFits(page, 320, 'the 단축키 list at 320', { axe: false });
+});
+
+// Below 48rem 단축키 may sit anywhere in the wrapped row, so its list hangs off the editor bar's
+// right end, where it always fits (direction.md 32.8); 700px is between the 40rem and 48rem rules.
+test('the 단축키 list hangs off the editor bar right end at 700', async ({ page, context }) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page);
+  await page.setViewportSize({ width: 700, height: 800 });
+  await openEditor(page, publicId);
+  await page.getByRole('button', { name: /단축키/ }).click();
+  const list = page.locator('.keys-menu-list');
+  await expect(list).toBeVisible();
+  const edges = await list.evaluate((element) => ({
+    list: element.getBoundingClientRect().right,
+    bar: (element.closest('.editor-bar') as HTMLElement).getBoundingClientRect().right,
+  }));
+  expect(Math.abs(edges.list - edges.bar)).toBeLessThanOrEqual(1);
+});

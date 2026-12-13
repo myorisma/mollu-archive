@@ -3019,6 +3019,38 @@ input {
   }
 }
 
+/* A quiet text action (direction.md 51.3): an action that moves or changes one thing, drawn as
+   words, not a boxed button. 44px to press, --link words, a --fog ground under the pointer. */
+.text-action {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 2.75rem;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--link);
+  font: inherit;
+  font-size: var(--size-sm);
+  font-weight: 700;
+  letter-spacing: var(--tracking-text);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* The words stay --link: the base a:hover would turn them --ink. */
+.text-action:hover {
+  background: var(--fog);
+  color: var(--link);
+}
+
+.text-action:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 0;
+}
+
 /* A link on a line of its own in the page ("홈으로 가기"), not in a sentence: a 44px box, as for
    anything pressed (direction.md 4.6). */
 .standalone-link {
@@ -5924,6 +5956,13 @@ input {
   background: var(--ground);
 }
 
+/* "‹ 택틱 페이지로 가기" on a top line of its own above the bar (direction.md 5.8), at the bar's left
+   edge: its 12px padding puts the "‹" where the title's text starts (the field's 1px border and
+   0.75rem padding), so no pull-back; the chevron 4px before the words. */
+.editor-back {
+  gap: 4px;
+}
+
 /* A small basis: the title grows into the room, but the edited bar (the state lines and 단축키) must
    not wrap to a second row at 1280, which would hide a refused save's panel under the bar. */
 .editor-title {
@@ -6316,13 +6355,6 @@ input {
     order: 1;
     position: static;
   }
-
-  /* The button may sit anywhere in the wrapped row, so the list hangs off the bar's right edge
-     (the bar is sticky, hence positioned), where it always fits the window. */
-  .keys-menu-list:not([hidden]) {
-    inset-inline-start: auto;
-    inset-inline-end: 0;
-  }
 }
 
 .keys-menu-list:not([hidden]) {
@@ -6340,6 +6372,16 @@ input {
   box-shadow: var(--shadow-float);
   color: var(--ink);
   font-size: var(--size-xs);
+}
+
+/* A narrow window: the button may sit anywhere in the wrapped row, so the list hangs off the bar's
+   right edge (the bar is sticky, hence positioned), where it always fits the window. After the
+   rule above, whose inline start it overrides. */
+@media (width < 48rem) {
+  .keys-menu-list:not([hidden]) {
+    inset-inline-start: auto;
+    inset-inline-end: 0;
+  }
 }
 
 .keys-menu-note {
@@ -6372,6 +6414,11 @@ input {
   align-items: center;
   gap: 2px;
   margin: 0;
+}
+
+/* The key labels stay one line; a description wraps inside the list where the window is narrow
+   (at 320 the list is 288px). */
+.keys-menu-list dt {
   white-space: nowrap;
 }
 
