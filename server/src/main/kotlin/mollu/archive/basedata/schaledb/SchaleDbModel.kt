@@ -4,6 +4,7 @@ import mollu.archive.basedata.ArmorType
 import mollu.archive.basedata.AttackType
 import mollu.archive.basedata.Content
 import mollu.archive.basedata.Difficulty
+import mollu.archive.basedata.RecruitKind
 import mollu.archive.basedata.Region
 import mollu.archive.basedata.Role
 import mollu.archive.basedata.TacticRole
@@ -97,6 +98,8 @@ data class SchaleDbStudent(
      * `linked_student_id`). Null when absent, not a whole number or the student itself.
      */
     val linkedStudentId: Int? = null,
+    /** `IsLimited` at the global slot (design standard 43.5 item 6); null when absent or unknown. */
+    val recruitKind: RecruitKind? = null,
 )
 
 /**

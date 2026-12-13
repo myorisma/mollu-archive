@@ -17,6 +17,7 @@ class ScheduleJsonTest {
                 TimeAttackDetails(1, DungeonType.ESCORT, Terrain.INDOOR, listOf(ArmorType.HEAVY)),
                 TimeAttackDetails(null, DungeonType.SHOOTING, Terrain.STREET, listOf(ArmorType.LIGHT)),
                 MultiFloorRaidDetails(1000001, Terrain.OUTDOOR, listOf(ArmorType.SPECIAL), "테스트층보스"),
+                MultiFloorRaidDetails(1000002, Terrain.INDOOR, listOf(ArmorType.HEAVY), null, "tiphareth"),
             )
         for (details in all) {
             val kind = ScheduleJson.kindOf(details)
@@ -37,6 +38,7 @@ class ScheduleJsonTest {
 
         assertEquals(1000002, details.multiFloorRaidId)
         assertNull(details.bossName)
+        assertNull(details.bossKey)
     }
 
     @Test

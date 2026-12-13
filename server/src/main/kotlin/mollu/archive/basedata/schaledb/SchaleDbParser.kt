@@ -4,6 +4,7 @@ import mollu.archive.basedata.ArmorType
 import mollu.archive.basedata.AttackType
 import mollu.archive.basedata.Content
 import mollu.archive.basedata.Difficulty
+import mollu.archive.basedata.RecruitKind
 import mollu.archive.basedata.Region
 import mollu.archive.basedata.Role
 import mollu.archive.basedata.TacticRole
@@ -160,6 +161,7 @@ class SchaleDbParser(
                 exSeedIds = node.exSeedIds(),
                 hasUniqueItem = node.hasUniqueItem(),
                 linkedStudentId = node.linkedStudentId(id),
+                recruitKind = node.recruitKind(),
             )
         }
     }
@@ -173,6 +175,14 @@ class SchaleDbParser(
         val released = gear.field("Released")?.takeIf { it.isArray } ?: return false
         return released.get(Region.JP.schaleDbIndex)?.takeIf { it.isBoolean }?.booleanValue() == true
     }
+
+    /** `IsLimited` at the global slot. Lenient, as [hasUniqueItem]: any other shape is no kind. */
+    private fun JsonNode.recruitKind(): RecruitKind? =
+        field("IsLimited")
+            ?.takeIf { it.isArray }
+            ?.get(Region.GLOBAL.schaleDbIndex)
+            ?.takeIf(::isInt)
+            ?.let { RecruitKind.fromSchaleDb(it.intValue()) }
 
     /** `LinkedCharacterId`, the other form of a student with two forms. Lenient, as [hasUniqueItem]. */
     private fun JsonNode.linkedStudentId(id: Int): Int? =

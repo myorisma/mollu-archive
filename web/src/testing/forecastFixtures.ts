@@ -1,6 +1,8 @@
 // Test support for the 미래시 tests: made-up rows of `GET /forecast`. Not part of the app.
 import type { Forecast, ForecastItem, ForecastPickup, ForecastStudent } from '../api';
 
+const CENTER = { x: 50, y: 50, scale: 1 };
+
 export function student(
   id: number,
   name: string | null,
@@ -93,6 +95,7 @@ export function sampleForecast(changes: Partial<Forecast> = {}): Forecast {
           bossName: '시험보스가',
           terrain: 'outdoor',
           armorTypes: ['light'],
+          portraitFace: CENTER,
         },
       }),
       item({
@@ -109,7 +112,13 @@ export function sampleForecast(changes: Partial<Forecast> = {}): Forecast {
         endsAt: '2026-12-08T02:00:00Z',
         jpStartsAt: '2026-09-02T02:00:00Z',
         late: true,
-        assault: { bossKey: 'test', bossName: '시험보스나', terrain: 'street', armorTypes: [] },
+        assault: {
+          bossKey: 'test',
+          bossName: '시험보스나',
+          terrain: 'street',
+          armorTypes: [],
+          portraitFace: CENTER,
+        },
       }),
       item({
         group: 'upcoming',
@@ -150,6 +159,7 @@ export function sampleForecast(changes: Partial<Forecast> = {}): Forecast {
           bossName: '시험보스다',
           terrain: 'street',
           armorTypes: ['light', 'heavy'],
+          portraitFace: CENTER,
         },
       }),
       item({
