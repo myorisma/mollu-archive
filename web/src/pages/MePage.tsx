@@ -44,7 +44,6 @@ import { VisitorGuide } from '../components/Guards';
 import { DiscordMark, GoogleMark } from '../components/LoginMarks';
 import { LogoutButton } from '../components/LogoutButton';
 import { PasskeySection } from '../components/PasskeySection';
-import { SubmitButton } from '../components/SubmitButton';
 import { DISPLAY_NAME_MAX_LENGTH, hasDisplayNameLength, teacherName } from '../displayName';
 import { codeMessage, errorMessage, hasCode } from '../errorMessages';
 import { PROVIDER_NAMES } from '../login';
@@ -58,9 +57,10 @@ const joinDate = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'long', timeZone:
 const SOCIAL: readonly Provider[] = ['google', 'discord'];
 
 /**
- * `/me`, 내 정보: the account settings of spec 7 (step 13, direction.md 5.10b). One column of four
- * sections: 프로필 (the details and the display name form), 로그인 방법 (the social rows and the
- * passkeys), 로그아웃, and 탈퇴 last, apart from the everyday buttons.
+ * `/me`, 내 정보: the account settings of spec 7 (step 13, direction.md 5.10b, 51.3). One column of
+ * three sections: 프로필 (the details and the display name form), 로그인 방법 (the social rows and
+ * the passkeys), and the quiet 계정 group (로그아웃, 탈퇴). Each action is a text action at its
+ * row's end, not a boxed button.
  */
 export function MePage() {
   const { account } = useAccount();
@@ -85,7 +85,6 @@ function MemberInfo({ me }: { me: Me }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useArrivalFocus(heading);
   const profileTitle = useId();
-  const logoutTitle = useId();
 
   return (
     <div className="me">
@@ -108,23 +107,22 @@ function MemberInfo({ me }: { me: Me }) {
         <RenameForm me={me} />
       </section>
       <LoginMethods me={me} />
-      <section aria-labelledby={logoutTitle} className="surface is-quiet">
-        <h2 id={logoutTitle}>로그아웃</h2>
-        <p>
-          <LogoutButton className="button" />
-        </p>
-      </section>
-      <Withdrawal me={me} />
+      <AccountGroup me={me} />
     </div>
   );
 }
 
 type RenameResult = { kind: 'renamed' } | { kind: 'failed'; message: string } | null;
 
-/** The display name form of step 5, unchanged, now under 프로필 (direction.md 5.3, 5.10b). */
+/**
+ * The display name form of step 5 under 프로필 (direction.md 5.3, 5.10b). Its 바꾸기 is a text action
+ * on the field's line (51.3, as 패스키 등록), never off: Enter sends the form, and a press with no
+ * new name puts the focus on the field, which the reason describes (51.4).
+ */
 function RenameForm({ me }: { me: Me }) {
   const { setMe, setSessionEnded } = useAccount();
   const renameHint = useId();
+  const field = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState(me.displayName);
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<RenameResult>(null);
@@ -134,7 +132,10 @@ function RenameForm({ me }: { me: Me }) {
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!ready) return;
+    if (!ready) {
+      if (!sending) field.current?.focus();
+      return;
+    }
     setSending(true);
     setResult(null);
     try {
@@ -161,19 +162,21 @@ function RenameForm({ me }: { me: Me }) {
         label="새 닉네임"
         value={draft}
         readOnly={sending}
+        inputRef={field}
+        describedBy={renameHint}
         onChange={(value) => {
           setDraft(value);
           setResult(null);
         }}
+        action={
+          <button type="submit" className="text-action">
+            {sending ? '바꾸는 중' : '바꾸기'}
+          </button>
+        }
       />
-      {/* Why the button may be off: a screen reader hears it with the button. */}
+      {/* What a 바꾸기 needs: the field's description, so a press that sends nothing reads it. */}
       <p id={renameHint} className="hint">
         {`지금 닉네임과 다른 1~${DISPLAY_NAME_MAX_LENGTH}자 이름을 입력하면 바꿀 수 있습니다.`}
-      </p>
-      <p>
-        <SubmitButton ready={ready} describedBy={renameHint}>
-          바꾸기
-        </SubmitButton>
       </p>
       {result?.kind === 'renamed' && (
         <p role="status" className="done">
@@ -383,12 +386,14 @@ function LoginMethods({ me }: { me: Me }) {
               </span>
               <span className="account-label">
                 <span className="account-name">{PROVIDER_NAMES[provider]}</span>
-                <span className="account-state">{isLinked ? '연결됨' : '연결 안 됨'}</span>
+                <span className={isLinked ? 'account-state is-linked' : 'account-state'}>
+                  {isLinked ? '연결됨' : '연결 안 됨'}
+                </span>
               </span>
               {isLinked && (
                 <button
                   type="button"
-                  className="button account-action"
+                  className="text-action text-action-danger account-action"
                   aria-disabled={kept || undefined}
                   aria-describedby={kept ? rowHintId : undefined}
                   aria-haspopup={kept ? undefined : 'dialog'}
@@ -412,7 +417,7 @@ function LoginMethods({ me }: { me: Me }) {
                     else linkButtons.current.delete(provider);
                   }}
                   type="button"
-                  className="button account-action"
+                  className="text-action account-action"
                   aria-disabled={starting !== null || undefined}
                   onClick={() => link(provider)}
                 >
@@ -496,33 +501,46 @@ function UnlinkDialog({
   );
 }
 
-/** "탈퇴" (spec 6.6, direction.md 5.10b): last, after a rule, never next to an everyday button. */
-function Withdrawal({ me }: { me: Me }) {
+/**
+ * "계정" (spec 6.6, direction.md 5.10b, 51.1, 51.3): the quiet group last, a row for 로그아웃 and a
+ * row for 탈퇴, each with its text action at the end; 탈퇴하기 is a danger action.
+ */
+function AccountGroup({ me }: { me: Me }) {
   const titleId = useId();
   const [open, setOpen] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
 
   return (
     <section aria-labelledby={titleId} className="surface is-quiet">
-      <h2 id={titleId}>탈퇴</h2>
-      {me.role === 'admin' ? (
-        <p>{ADMIN_CANNOT_WITHDRAW_LINE}</p>
-      ) : (
-        <>
-          <p>{WITHDRAW_TEXT}</p>
-          <p>
+      <h2 id={titleId}>계정</h2>
+      {/* biome-ignore lint/a11y/noRedundantRoles: WebKit drops the list role without it */}
+      <ul className="account-rows is-plain" role="list">
+        <li className="account-row">
+          <span className="account-label">
+            <span className="account-name">로그아웃</span>
+          </span>
+          <LogoutButton className="text-action account-action" />
+        </li>
+        <li className="account-row">
+          <span className="account-label">
+            <span className="account-name">탈퇴</span>
+            <span className="account-meta">
+              {me.role === 'admin' ? ADMIN_CANNOT_WITHDRAW_LINE : WITHDRAW_TEXT}
+            </span>
+          </span>
+          {me.role !== 'admin' && (
             <button
               ref={opener}
               type="button"
-              className="tool-button danger"
+              className="text-action text-action-danger account-action"
               aria-haspopup="dialog"
               onClick={() => setOpen(true)}
             >
               탈퇴하기
             </button>
-          </p>
-        </>
-      )}
+          )}
+        </li>
+      </ul>
       {open && <WithdrawDialog onClose={() => setOpen(false)} returnFocus={opener} />}
     </section>
   );

@@ -3059,6 +3059,33 @@ input {
   outline-offset: 0;
 }
 
+/* A danger text action (연결 끊기, 삭제, 탈퇴하기; direction.md 51.3) rests muted and turns --error on
+   an 8% --error ground only under the pointer and the focus; one that cannot act now stays muted. */
+.text-action-danger {
+  color: var(--ink-muted);
+}
+
+.text-action-danger:is(:hover, :focus-visible):not([aria-disabled="true"]) {
+  background: color-mix(in srgb, var(--error) 8%, transparent);
+  color: var(--error);
+}
+
+.text-action-danger[aria-disabled="true"]:hover {
+  background: none;
+}
+
+/* A field and the text action that sends it, on one line (내 정보's 바꾸기, direction.md 51.3). */
+.field-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.field-line > input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 /* A link on a line of its own in the page ("홈으로 가기"), not in a sentence: a 44px box, as for
    anything pressed (direction.md 4.6). */
 .standalone-link {
@@ -3463,7 +3490,8 @@ input {
   text-underline-offset: 3px;
 }
 
-/* 내 정보's passkeys: a row each, the name, the day and 지우기. */
+/* 내 정보's passkeys (direction.md 51.3 settings rows): a row each, the name over its day, and the
+   삭제 text action at the end, rows split by a --line hairline. The name stays on one line. */
 .passkey-list {
   margin: var(--space-3) 0;
   padding: 0;
@@ -3471,16 +3499,24 @@ input {
 }
 
 .passkey-list li {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--space-2) var(--space-4);
-  padding-block: var(--space-1);
-  border-block-end: 1px dotted var(--line);
+  column-gap: var(--space-3);
+  min-height: 3.5rem;
+  border-block-end: 1px solid var(--line);
+}
+
+.passkey-text {
+  display: grid;
+  min-width: 0;
 }
 
 .passkey-label {
+  overflow: hidden;
   font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .passkey-date {
@@ -3488,12 +3524,18 @@ input {
   font-size: var(--size-xs);
 }
 
-/* The new passkey's name before 패스키 등록 (AI proposal). */
-.passkey-new {
+/* Adding is a row (direction.md 51.3): "+", the new passkey's name in the input family (51.2),
+   then 패스키 등록. */
+.field.passkey-new {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2) var(--space-3);
+  gap: var(--space-2) var(--space-2);
+}
+
+.passkey-plus {
+  color: var(--ink-muted);
+  font-weight: 700;
 }
 
 .passkey-name-label {
@@ -3502,13 +3544,15 @@ input {
 }
 
 .passkey-name {
-  flex: 1 1 12rem;
+  flex: 1 1 8rem;
+  min-width: 0;
   max-width: 20rem;
 }
 
 /*
- * 내 정보's "로그인 방법" (direction.md 5.10b): a 56px row per social provider, its 24px mark, the
- * name and the state, and one 44px button on the right; the button goes under the name below 360px.
+ * 내 정보's settings rows (direction.md 5.10b, 51.3): a 56px row per item, its 28px mark, the name
+ * and the state (a meta line under them), and one text action at the row's end, which goes under
+ * the name below 360px. Rows are split by --line hairlines (51.1). 계정's rows have no mark.
  */
 .account-rows {
   margin: var(--space-3) 0;
@@ -3518,19 +3562,27 @@ input {
 
 .account-row {
   display: grid;
-  grid-template-columns: 1.5rem minmax(0, 1fr) auto;
+  grid-template-columns: 1.75rem minmax(0, 1fr) auto;
   align-items: center;
   column-gap: var(--space-3);
   min-height: 3.5rem;
-  border-block-end: 1px dotted var(--line);
+  border-block-end: 1px solid var(--line);
+}
+
+.account-rows.is-plain .account-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.account-rows.is-plain .account-row:last-child {
+  border-block-end: 0;
 }
 
 .account-mark {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 1.5rem;
-  height: 1.5rem;
+  width: 1.75rem;
+  height: 1.75rem;
 }
 
 /* The mark in Discord's blurple on the page, as on its button in the popup (direction.md 5.10a). */
@@ -3551,9 +3603,32 @@ input {
 }
 
 .account-state,
-.account-off {
+.account-off,
+.account-meta {
   color: var(--ink-muted);
   font-size: var(--size-xs);
+}
+
+/* "● 연결됨": an 8px green dot before the word (direction.md 51.3). */
+.account-state.is-linked::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-inline-end: 6px;
+  border-radius: 50%;
+  background: #2f9e6b;
+}
+
+.account-meta {
+  flex-basis: 100%;
+  padding-block-end: var(--space-2);
+}
+
+/* 로그아웃's failure line, under its row. */
+.account-row > .inline-error {
+  grid-column: 1 / -1;
+  padding-block-end: var(--space-2);
 }
 
 .account-row > .account-hint {
@@ -3580,6 +3655,24 @@ input {
 
 .account-both {
   margin-block: var(--space-2) var(--space-4);
+}
+
+/* On a phone 내 정보's details put each name over its value, so the longest display name and
+   "선생님" stay on one line (390: 326px for 258px); the beside layout left the value 166px. */
+@media (width < 40rem) {
+  .me .details {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .me .details > dt {
+    padding-block-end: 0;
+  }
+
+  .me .details > dd {
+    padding-block-start: 0;
+    padding-inline-start: 0;
+    border-top: 0;
+  }
 }
 
 /* 내 정보's sections are surfaces (direction.md 51.1), 24px apart; 탈퇴 is last, in its quiet group,

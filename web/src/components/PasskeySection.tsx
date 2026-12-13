@@ -130,18 +130,20 @@ export function PasskeySection({ level = 2 }: { level?: 2 | 3 } = {}) {
         <ul className="passkey-list" role="list">
           {passkeys.map((passkey) => (
             <li key={passkey.id}>
-              <span className="passkey-label">{passkey.label}</span>
-              {passkey.createdAt && (
-                <span className="passkey-date">
-                  <time dateTime={passkey.createdAt}>
-                    {day.format(new Date(passkey.createdAt))}
-                  </time>{' '}
-                  등록
-                </span>
-              )}
+              <span className="passkey-text">
+                <span className="passkey-label">{passkey.label}</span>
+                {passkey.createdAt && (
+                  <span className="passkey-date">
+                    <time dateTime={passkey.createdAt}>
+                      {day.format(new Date(passkey.createdAt))}
+                    </time>{' '}
+                    등록
+                  </span>
+                )}
+              </span>
               <button
                 type="button"
-                className="tool-button danger"
+                className="text-action text-action-danger"
                 aria-label={`삭제: ${passkey.label}`}
                 onClick={(event) => {
                   deleteOpener.current = event.currentTarget;
@@ -154,10 +156,14 @@ export function PasskeySection({ level = 2 }: { level?: 2 | 3 } = {}) {
           ))}
         </ul>
       )}
-      <p className="passkey-new">
+      <div className="field passkey-new">
         <label className="passkey-name-label" htmlFor={labelId}>
           패스키 이름
         </label>
+        {/* Adding is a row: "+", the name, the text action (direction.md 51.3). */}
+        <span className="passkey-plus" aria-hidden="true">
+          +
+        </span>
         <input
           id={labelId}
           className="passkey-name"
@@ -172,14 +178,14 @@ export function PasskeySection({ level = 2 }: { level?: 2 | 3 } = {}) {
         <button
           ref={registerButton}
           type="button"
-          className="button"
+          className="text-action"
           aria-disabled={busy || tooLong || undefined}
           aria-describedby={hintId}
           onClick={register}
         >
           패스키 등록
         </button>
-      </p>
+      </div>
       {tooLong && (
         <p id={tooLongId} role="alert" className="hint error">
           {`이름은 ${PASSKEY_LABEL_MAX}자까지입니다.`}

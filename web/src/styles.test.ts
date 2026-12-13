@@ -939,6 +939,7 @@ describe('the rounding (direction.md 4.1)', () => {
     '.visibility-dot',
     '.portrait-shape::before',
     '.portrait-shape > span',
+    '.account-state.is-linked::before',
   ];
 
   it('draws no pill and no circle except the marks', () => {
@@ -1876,6 +1877,25 @@ describe('the quiet text action (direction.md 51.3)', () => {
     expect(onlyRule('.text-action:hover').get('color')).toBe('var(--link)');
     const focus = onlyRule('.text-action:focus-visible');
     expect(focus.get('outline')).toBe('2px solid var(--focus)');
+  });
+
+  it('rests a danger action muted, and turns it --error only under the pointer and the focus', () => {
+    expect(onlyRule('.text-action-danger').get('color')).toBe('var(--ink-muted)');
+    const live = onlyRule(
+      '.text-action-danger:is(:hover, :focus-visible):not([aria-disabled="true"])',
+    );
+    expect([live.get('color'), live.get('background')]).toEqual([
+      'var(--error)',
+      'color-mix(in srgb, var(--error) 8%, transparent)',
+    ]);
+    // --error nowhere else on the danger action.
+    const others = RULES.filter(
+      (rule) =>
+        rule.selector.includes('.text-action-danger') &&
+        !rule.selector.includes(':is(:hover, :focus-visible)') &&
+        [...rule.declarations.values()].some((value) => value.includes('--error')),
+    );
+    expect(others).toEqual([]);
   });
 });
 

@@ -192,11 +192,6 @@ function plateOf(button: Locator) {
 /** The yellow plate of ig-final (direction.md 5.2). */
 const FINAL_PLATE = 'rgb(253, 234, 75)';
 
-/** The ::before of a primary button: the blue ig-ok plate, its band a gradient (direction.md 5.2). */
-function okPlateOf(button: Locator) {
-  return button.evaluate((element) => getComputedStyle(element, '::before').backgroundImage);
-}
-
 /** What moves on a press (direction.md 4.7). */
 function motionOf(button: Locator) {
   return button.evaluate((element) => {
@@ -260,6 +255,17 @@ test('the admin signs up while sign-up is closed, renames, logs out and logs in 
     // On: the yellow final plate (direction.md 5.2 ig-final).
     const on = await plateOf(signUp);
     expect(on.background, 'the final plate').toBe(FINAL_PLATE);
+    // Pressed, a game button steps 1px down at once, with no transition, so there is no motion to
+    // ask less of (V15). Let go away from it, the press sends nothing.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await pressDown(page, signUp);
+    await expect
+      .poll(async () => (await motionOf(signUp)).transform)
+      .toBe('matrix(1, 0, 0, 1, 0, 1)');
+    expect((await motionOf(signUp)).transitionDuration).toBe('0s');
+    await letGoAway(page, signUp);
+    await page.emulateMedia({ reducedMotion: null });
+    await expect(signupDialog(page)).toBeVisible();
     expect(on.outline, 'the final plate').toBe('none');
 
     // In forced colors the system draws: the plate gets a ButtonText edge, and the check boxes are
@@ -314,24 +320,10 @@ test('the admin signs up while sign-up is closed, renames, logs out and logs in 
       (request) => request.method() === 'PATCH' && new URL(request.url()).pathname === '/api/v1/me',
     );
     await page.getByRole('textbox', { name: '새 닉네임' }).fill(NEW_ADMIN_NAME);
+    // A text action on the field's line, never off (direction.md 51.3, 51.4).
     const rename = page.getByRole('button', { name: '바꾸기' });
-    await expect(rename).toHaveAttribute('aria-disabled', 'false');
-
-    // The primary is the small blue ig-ok (direction.md 5.2 "In-game family as the primary"): its
-    // plate is the game's band gradient. Pressed, it steps 1px down at once, with no transition, so
-    // there is no motion to ask less of (V15). Looked at before the real press, on the button once
-    // it is on, as an off button never moves.
-    expect(await okPlateOf(rename)).toContain('linear-gradient');
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await pressDown(page, rename);
-    await expect
-      .poll(async () => (await motionOf(rename)).transform)
-      .toBe('matrix(1, 0, 0, 1, 0, 1)');
-    expect((await motionOf(rename)).transitionDuration).toBe('0s');
-    await letGoAway(page, rename);
-    await page.emulateMedia({ reducedMotion: 'no-preference' });
-    // Let go away from it, neither press sent the form: the button is still on.
-    await expect(rename).toHaveAttribute('aria-disabled', 'false');
+    await expect(rename).toHaveClass('text-action');
+    await expect(rename).not.toHaveAttribute('aria-disabled');
     await expect(page.getByText('닉네임을 바꿨습니다.')).toHaveCount(0);
 
     await rename.click();
@@ -481,10 +473,22 @@ test('a member with a 16-letter name fits a 320px wide screen', async ({ page })
   const otherLongName = '다른'.repeat(8);
   expect([...otherLongName].length).toBe(16);
   await newName.fill(otherLongName);
-  await expect(page.getByRole('button', { name: '바꾸기' })).toHaveAttribute(
-    'aria-disabled',
-    'false',
-  );
+  // A text action, never off (direction.md 51.3, 51.4).
+  await expect(page.getByRole('button', { name: '바꾸기' })).not.toHaveAttribute('aria-disabled');
   widths = await widthsOf(page);
   expect(widths.scrollWidth, 'my info with the rename form').toBeLessThanOrEqual(widths.pageWidth);
+
+  // From 390 the name and "선생님" are one line: on a phone the details put each name over its
+  // value (names never wrap). At 320 the 258px name has 256px and may still wrap.
+  await page.setViewportSize({ width: 390, height: 800 });
+  const name = detail(page, '닉네임');
+  const lines = await name.evaluate((element) => {
+    const style = getComputedStyle(element);
+    const inner =
+      element.getBoundingClientRect().height -
+      parseFloat(style.paddingTop) -
+      parseFloat(style.paddingBottom);
+    return Math.round(inner / parseFloat(style.lineHeight));
+  });
+  expect(lines, 'the display name at 390').toBe(1);
 });

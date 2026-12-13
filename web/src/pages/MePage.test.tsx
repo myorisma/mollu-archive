@@ -124,8 +124,8 @@ describe('MePage', () => {
     const send = renameButton();
     fireEvent.click(send);
 
-    expect(isOff(send)).toBe(true);
-    // Not `disabled`: a disabled control drops the focus.
+    // Busy reads as words (direction.md 51.4); never `disabled`, which drops the focus.
+    expect(send.textContent).toBe('바꾸는 중');
     expect(send.disabled).toBe(false);
     expect(nameInput().readOnly).toBe(true);
     expect(nameInput().disabled).toBe(false);
@@ -135,44 +135,70 @@ describe('MePage', () => {
 
     await act(async () => held.release(Response.json(member({ displayName: '새이름' }))));
     expect((await screen.findByRole('status')).textContent).toBe('닉네임을 바꿨습니다.');
-    // The same name again is no change: the button is off, but still not `disabled`.
-    expect(isOff(renameButton())).toBe(true);
-    expect(renameButton().disabled).toBe(false);
+    expect(renameButton().textContent).toBe('바꾸기');
     expect(nameInput().readOnly).toBe(false);
   });
 
-  it('keeps the button off for the same name, an empty one and one too long', async () => {
-    const server = serveMember(member());
+  it('puts every row action at its row end as a text action, the danger ones muted (51.3, 51.5)', async () => {
+    serveMember(member());
     render(<App />);
     await screen.findByRole('textbox', { name: '새 닉네임' });
-
-    expect(isOff(renameButton())).toBe(true);
-    fireEvent.change(nameInput(), { target: { value: ' 테스트선생 ' } });
-    expect(isOff(renameButton())).toBe(true);
-    fireEvent.change(nameInput(), { target: { value: '' } });
-    expect(isOff(renameButton())).toBe(true);
-    fireEvent.change(nameInput(), { target: { value: '가'.repeat(17) } });
-    expect(isOff(renameButton())).toBe(true);
-    fireEvent.click(renameButton());
-    expect(server.requests()).not.toContain('PATCH /api/v1/me');
-    fireEvent.change(nameInput(), { target: { value: '가'.repeat(16) } });
-    expect(isOff(renameButton())).toBe(false);
-    // 16 Hangul syllables as 32 jamo (NFD): the server counts them after NFC.
-    fireEvent.change(nameInput(), { target: { value: '가'.normalize('NFD').repeat(16) } });
-    expect(isOff(renameButton())).toBe(false);
+    const main = screen.getByRole('main');
+    expect(within(main).getByRole('heading', { level: 2, name: '계정' })).toBeTruthy();
+    for (const name of ['로그아웃', '탈퇴하기']) {
+      const action = within(main).getByRole('button', { name });
+      expect(action.classList.contains('text-action'), name).toBe(true);
+      expect(action.closest('.account-row'), name).toBeTruthy();
+    }
+    expect(
+      within(main)
+        .getByRole('button', { name: '탈퇴하기' })
+        .classList.contains('text-action-danger'),
+    ).toBe(true);
+    expect(within(main).queryByRole('button', { name: '로그아웃' })?.classList).not.toContain(
+      'text-action-danger',
+    );
+    expect(main.querySelector('.button, .tool-button')).toBeNull();
   });
 
-  it('says what turns the button on', async () => {
+  it('is a text action, never off (direction.md 51.3, 51.4)', async () => {
     serveMember(member());
     render(<App />);
     await screen.findByRole('textbox', { name: '새 닉네임' });
 
-    // Off at first: without the hint a screen reader says only that it cannot be used.
-    expect(isOff(renameButton())).toBe(true);
-    const hintId = renameButton().getAttribute('aria-describedby') ?? '';
-    expect(document.getElementById(hintId)?.textContent).toBe(
+    expect(renameButton().className).toBe('text-action');
+    expect(renameButton().type).toBe('submit');
+    expect(isOff(renameButton())).toBe(false);
+  });
+
+  it('sends nothing for the same name, an empty one and one too long, and goes to the field', async () => {
+    const server = serveMember(member());
+    render(<App />);
+    await screen.findByRole('textbox', { name: '새 닉네임' });
+
+    for (const value of [' 테스트선생 ', '', '가'.repeat(17)]) {
+      fireEvent.change(nameInput(), { target: { value } });
+      renameButton().focus();
+      fireEvent.click(renameButton());
+      expect(document.activeElement).toBe(nameInput());
+    }
+    expect(server.requests()).not.toContain('PATCH /api/v1/me');
+    // 16 Hangul syllables as 32 jamo (NFD): the server counts them after NFC.
+    fireEvent.change(nameInput(), { target: { value: '가'.normalize('NFD').repeat(16) } });
+    fireEvent.click(renameButton());
+    expect(server.requests()).toContain('PATCH /api/v1/me');
+  });
+
+  it('describes the field with what a 바꾸기 needs', async () => {
+    serveMember(member());
+    render(<App />);
+    await screen.findByRole('textbox', { name: '새 닉네임' });
+
+    const ids = (nameInput().getAttribute('aria-describedby') ?? '').split(' ');
+    expect(document.getElementById(ids[0])?.textContent).toBe(
       '지금 닉네임과 다른 1~16자 이름을 입력하면 바꿀 수 있습니다.',
     );
+    expect(ids).toHaveLength(2);
   });
 
   it("shows the server's reason when the name is refused, and keeps the old one", async () => {
