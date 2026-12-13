@@ -6532,7 +6532,13 @@ details[open] > .fold-summary::after {
   }
 
   .party-setup .growth > summary {
+    padding-right: calc(3.5rem + var(--surface-pad-x));
     padding-left: calc(var(--space-4) + var(--surface-pad-x));
+  }
+
+  /* The chevron mirrors the words' inset, one surface padding in from the band's end. */
+  .party-setup .growth > .fold-summary::after {
+    right: calc(var(--space-4) + var(--surface-pad-x));
   }
 
   .party-setup .growth-guides {

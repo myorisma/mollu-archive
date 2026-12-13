@@ -1741,9 +1741,17 @@ describe('the page ground and the raised surfaces (direction.md 51.1)', () => {
         rule.within.join(' '),
       ),
     ).toEqual(['@media (width < 40rem)']);
+    const summary = onlyRule('.party-setup .growth > summary', ['@media (width < 40rem)']);
+    expect(summary.get('padding-left')).toBe('calc(var(--space-4) + var(--surface-pad-x))');
+    // The chevron mirrors the words' inset, and a long summary stops short of it.
+    expect(summary.get('padding-right')).toBe('calc(3.5rem + var(--surface-pad-x))');
+    expect(onlyRule('.fold-summary').get('padding-right')).toBe('3.5rem');
     expect(
-      onlyRule('.party-setup .growth > summary', ['@media (width < 40rem)']).get('padding-left'),
+      onlyRule('.party-setup .growth > .fold-summary::after', ['@media (width < 40rem)']).get(
+        'right',
+      ),
     ).toBe('calc(var(--space-4) + var(--surface-pad-x))');
+    expect(onlyRule('.fold-summary::after').get('right')).toBe('var(--space-4)');
     expect(
       onlyRule('.party-setup .growth-guides', ['@media (width < 40rem)']).get('padding-inline'),
     ).toBe('var(--surface-pad-x)');
