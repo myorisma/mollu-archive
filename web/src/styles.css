@@ -65,6 +65,16 @@
   font-synthesis-weight: none;
 
   --paper: light-dark(#ffffff, #0b1a2e);
+  /* The content area's ground and the large units raised on it (direction.md 51.1): --ink-muted
+     5.27:1 on the ground, 9.81:1 in dark; on the dark surface --ink 12.95:1, --ink-muted 8.25:1,
+     --link 9.51:1. A dark shadow does not read on a dark ground, so in dark the surface is one step
+     lighter with a 1px edge instead; in light the edge is clear (forced colors still paint it).
+     The light shadow is a 1px ring with no blur (A3, docs PR 330): a blur under the sticky layers
+     slowed WebKit's scrolling. */
+  --ground: light-dark(#e8f0f8, #07121f);
+  --surface: light-dark(#ffffff, #11233a);
+  --surface-edge: light-dark(transparent, #1d3452);
+  --shadow-surface: 0 0 0 1px light-dark(rgb(16 40 72 / 0.08), transparent);
   --fog: light-dark(#f3f8fd, #10243d);
   --mist: light-dark(#ddeefd, #17304f);
   /* The header is paper with a sky line under it, in both themes (direction.md 2.1, 2.2, 5.1): on
@@ -269,6 +279,8 @@
   --radius-s: 4px;
   --radius-m: 8px;
   --radius-pill: 999px;
+  /* A raised surface (direction.md 51.1). */
+  --radius-surface: 14px;
 
   /* The space at the screen's left and right edges (direction.md 4.6). */
   --gutter: 1rem;
@@ -296,6 +308,10 @@
   :root[data-theme] {
     color-scheme: only light;
     --paper: #ffffff;
+    --ground: #e8f0f8;
+    --surface: #ffffff;
+    --surface-edge: transparent;
+    --shadow-surface: 0 0 0 1px rgb(16 40 72 / 0.08);
     --fog: #f3f8fd;
     --mist: #ddeefd;
     --band: #ffffff;
@@ -1186,10 +1202,10 @@ input {
     linear-gradient(#cdeefa, #e4f5fb 55%, #fbfeff);
 }
 
-/* The ground picture (card.ground, from GET /icons into --ground), while its address is there and
-   loads. The picture already leans like the card, so its layer is turned back by the card's lean,
-   and drawn a little larger so that its own rounded rim stays outside the window. The plain plate
-   stays under it for the window's corners. */
+/* The ground picture (card.ground, from GET /icons into --card-ground, not the page's --ground),
+   while its address is there and loads. The picture already leans like the card, so its layer is
+   turned back by the card's lean, and drawn a little larger so that its own rounded rim stays
+   outside the window. The plain plate stays under it for the window's corners. */
 .fcard-win.has-ground {
   background: linear-gradient(#cdeefa, #e4f5fb 55%, #fbfeff);
 }
@@ -1198,7 +1214,7 @@ input {
   content: "";
   position: absolute;
   inset: -9% -16%;
-  background: var(--ground) center / 100% 100% no-repeat;
+  background: var(--card-ground) center / 100% 100% no-repeat;
   transform: skewX(10deg);
 }
 
@@ -3163,6 +3179,8 @@ input {
 .page {
   flex-grow: 1;
   padding-block: var(--space-6) var(--space-7);
+  /* The content area's ground (direction.md 51.1); the sidebar and the footer keep their own. */
+  background: var(--ground);
   padding-inline: max(var(--gutter), (100% - var(--frame)) / 2);
 }
 
@@ -3231,6 +3249,42 @@ input {
   .page h2 {
     margin-top: var(--space-7);
   }
+}
+
+/*
+ * A raised surface (direction.md 51.1): only the large unit, a page section with its own heading
+ * (내 정보's sections, the list filter, the new-tactic form, the editor's 편성 and steps). Nothing
+ * inside it is raised again: its parts are split by spacing and --line hairlines. Its heading
+ * starts at its top padding (after .page h2, at its weight).
+ */
+/* --surface-pad-x: the side padding, one property so a bleed through it is taken from it. */
+.surface {
+  --surface-pad-x: 24px;
+
+  padding: 20px var(--surface-pad-x) 16px;
+  border: 1px solid var(--surface-edge);
+  border-radius: var(--radius-surface);
+  background: var(--surface);
+  box-shadow: var(--shadow-surface);
+}
+
+@media (width < 40rem) {
+  .surface {
+    --surface-pad-x: var(--space-4);
+
+    padding: var(--space-4) var(--surface-pad-x);
+  }
+}
+
+.surface > h2:where(:first-child) {
+  margin-top: 0;
+}
+
+/* A quiet group: a lower-weight surface with no fill or shadow, in a --line edge. */
+.surface.is-quiet {
+  border-color: var(--line);
+  background: none;
+  box-shadow: none;
 }
 
 .site-footer {
@@ -3461,10 +3515,10 @@ input {
   margin-block: var(--space-2) var(--space-4);
 }
 
-/* 탈퇴, last, after a 1px rule with 32px above it: never next to an everyday button. */
-.me-withdraw {
-  margin-top: var(--space-6);
-  border-top: 1px solid var(--line);
+/* 내 정보's sections are surfaces (direction.md 51.1), 24px apart; 탈퇴 is last, in its quiet group,
+   never next to an everyday button. */
+.me > section + section {
+  margin-top: var(--space-5);
 }
 
 .dialog.withdraw-dialog,
@@ -3967,6 +4021,16 @@ input {
   max-width: none;
 }
 
+/* From 48rem the editor's page asks its own content width (direction.md 5.8 "Narrow screens"), as
+   the read screen does. Not below: a container is the containing block of position: fixed, and the
+   phone's add panel is a fixed bottom sheet. The other fixed layers are in the top layer (dialogs,
+   the star popover, the drag copy). */
+@media (width >= 48rem) {
+  .site-frame > .page:has(> .editor) {
+    container: page / inline-size;
+  }
+}
+
 /* A tool (direction.md 5.8 "Tool buttons"): 44px, 10px at the sides, xs Bold. */
 .tool-button {
   display: inline-flex;
@@ -4406,8 +4470,10 @@ input {
   line-height: 1.5;
 }
 
-/* The new tactic screen. */
+/* The new tactic screen. A raised surface (direction.md 51.1): its padding goes outside the form's
+   28rem, so the fields keep their widths. */
 .new-form {
+  box-sizing: content-box;
   gap: var(--space-5);
 }
 
@@ -5043,6 +5109,17 @@ input {
   /* A narrower inset on a phone, so the star chip still stands clear of the sticky columns. */
   .growth-body {
     padding-inline: var(--space-2);
+  }
+}
+
+/* On a phone the table bleeds through the fold's 8px inset to the fold's edges, which are the 편성
+   surface's inner edges (the fold bleeds too, below), so the room right of the sticky columns holds
+   a number cell at 320 (direction.md 51.1, docs PR 329). Its side borders and corners go with it. */
+@media (width < 40rem) {
+  .party-setup .growth-scroll {
+    margin-inline: calc(-1 * var(--space-2));
+    border-inline: 0;
+    border-radius: 0;
   }
 }
 
@@ -5837,7 +5914,7 @@ input {
   margin: 0 0 var(--space-4);
   padding: var(--space-3) 0;
   border-bottom: 1px solid var(--line);
-  background: var(--paper);
+  background: var(--ground);
 }
 
 /* A small basis: the title grows into the room, but the edited bar (the state lines and 단축키) must
@@ -6443,6 +6520,32 @@ details[open] > .fold-summary::after {
   border-end-end-radius: 0;
 }
 
+/* On a phone the 학생 상세 스펙 fold is one full-width band: it bleeds through the 편성 surface's side
+   padding to its inner edges, its top and bottom lines and the body's dotted line running the whole
+   width and ending where the table under it does (direction.md 51.1, docs PR 329). Its summary and
+   guide words get that padding back. */
+@media (width < 40rem) {
+  .party-setup .growth {
+    margin-inline: calc(-1 * var(--surface-pad-x));
+    border-inline: 0;
+    border-radius: 0;
+  }
+
+  .party-setup .growth > summary {
+    padding-right: calc(3.5rem + var(--surface-pad-x));
+    padding-left: calc(var(--space-4) + var(--surface-pad-x));
+  }
+
+  /* The chevron mirrors the words' inset, one surface padding in from the band's end. */
+  .party-setup .growth > .fold-summary::after {
+    right: calc(var(--space-4) + var(--surface-pad-x));
+  }
+
+  .party-setup .growth-guides {
+    padding-inline: var(--surface-pad-x);
+  }
+}
+
 .cover-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -6728,12 +6831,24 @@ details[open] > .fold-summary::after {
   border-bottom: 1px solid var(--line);
 }
 
+/* The 편성 area: a raised surface (.surface, direction.md 51.1) with its usual padding, the steps box
+   another below it. Fluid cards narrow with it; their look does not change. */
 .party-setup {
   display: grid;
+  /* One track as wide as the content box: at 320 beside a classic scrollbar the card row is wider
+     and overflows into the padding, but the fold and the table under it keep the surface's edges. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
   margin-bottom: var(--space-5);
-  padding-bottom: var(--space-5);
-  border-bottom: 2px dotted var(--line);
+}
+
+/* Under 22.5rem the four window-sized cards need the room: 12px at the sides (docs PR 323). */
+@media (width < 22.5rem) {
+  .party-setup {
+    --surface-pad-x: 12px;
+
+    padding-inline: var(--surface-pad-x);
+  }
 }
 
 /* The name row above the 편성 (direction.md 32.8): the name large, the pencil, the delete at the end.
@@ -7448,7 +7563,7 @@ li[data-dnd-dragging] > .drag-handle {
  * 12px gap, so the label's focus ring (2px, 2px out) is never under it.
  */
 .edit-steps > li:where(.step-divider-edit) {
-  background: var(--paper);
+  background: var(--surface);
 }
 
 .step-divider-edit > .step-divider {
@@ -7580,13 +7695,12 @@ li[data-dnd-dragging] > .drag-handle {
  * it; elsewhere the page scrolls and the header sticks. No overscroll-behavior: at the list's end
  * the wheel goes on to the page.
  */
-/* No cap on the steps box or its cards (37.2): they take the whole party column. */
+/* No cap on the steps box or its cards (37.2): they take the whole party column. A raised surface
+   (.surface, direction.md 51.1) whose head band runs edge to edge: no padding. */
 .steps-box {
   box-sizing: border-box;
   margin-top: var(--space-5);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-m);
-  background: var(--paper);
+  padding: 0;
 }
 
 .steps-head {
@@ -7595,7 +7709,7 @@ li[data-dnd-dragging] > .drag-handle {
   gap: 6px;
   padding: 10px 14px 9px;
   border-bottom: 1px solid var(--line);
-  border-radius: var(--radius-m) var(--radius-m) 0 0;
+  border-radius: calc(var(--radius-surface) - 1px) calc(var(--radius-surface) - 1px) 0 0;
   background: var(--fog);
 }
 
@@ -8066,6 +8180,20 @@ li[data-dnd-dragging] > .drag-handle {
   /* The bar does not stick here, so the chip stops --space-2 below the top of the screen. */
   .editor-lock {
     --lock-chip-stop: var(--space-2);
+  }
+}
+
+/* From 48rem the palette stacks above the party while the page content is under 49rem (direction.md
+   5.8 "Narrow screens"), so the sidebar's state counts: beside the 18rem palette the 편성 surface
+   cannot hold the four fixed cards there. Below 48rem the window rule above already stacks it. */
+@container page (inline-size < 49rem) {
+  .editor-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .palette {
+    position: static;
+    max-height: none;
   }
 }
 
@@ -8738,13 +8866,9 @@ li[data-dnd-dragging] > .drag-handle {
   font-size: var(--size-xs);
 }
 
-/* The panel: the editor palette's floor (--fog, 1px --line, 8px, 16px inside, no shadow). */
+/* The panel: a raised surface (.surface, direction.md 51.1). */
 .filter {
   margin-top: var(--space-4);
-  padding: var(--space-4);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-m);
-  background: var(--fog);
 }
 
 .filter-row {
@@ -9122,12 +9246,14 @@ li[data-dnd-dragging] > .drag-handle {
   gap: var(--space-2);
 }
 
-/* Below 48rem the panel folds under "조건 고르기" (5.9 "폰"). */
+/* Below 48rem the panel folds under "조건 고르기" (5.9 "폰"). The fold is then the surface
+   (direction.md 51.1), and the panel inside it is not raised again. */
 .filter-fold {
   margin-top: var(--space-4);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-m);
-  background: var(--fog);
+  border: 1px solid var(--surface-edge);
+  border-radius: var(--radius-surface);
+  background: var(--surface);
+  box-shadow: var(--shadow-surface);
 }
 
 .filter-fold > summary {
@@ -9135,7 +9261,7 @@ li[data-dnd-dragging] > .drag-handle {
   align-items: center;
   min-height: 2.75rem;
   padding-left: var(--space-4);
-  border-radius: var(--radius-m);
+  border-radius: calc(var(--radius-surface) - 1px);
   color: var(--ink);
   font-size: var(--size-xs);
   font-weight: 700;
@@ -9150,9 +9276,12 @@ li[data-dnd-dragging] > .drag-handle {
 
 .filter-fold > .filter {
   margin: 0;
+  padding: var(--space-4);
   border: 0;
   border-top: 2px dotted var(--line);
-  border-radius: 0 0 var(--radius-m) var(--radius-m);
+  border-radius: 0 0 var(--radius-surface) var(--radius-surface);
+  background: none;
+  box-shadow: none;
 }
 
 .filter-fold .filter-section {
@@ -10693,7 +10822,7 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 .future-date small.is-now {
-  color: var(--focus);
+  color: var(--link);
 }
 
 /* An event's banner, small (8rem, 16:7) and cropped to the middle. */
@@ -10768,7 +10897,7 @@ li[data-dnd-dragging] > .drag-handle {
 
 .future-link {
   justify-self: start;
-  color: var(--focus);
+  color: var(--link);
   font-size: var(--size-2xs);
   font-weight: 700;
   text-decoration: none;
@@ -10978,7 +11107,7 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 .future-when.is-now {
-  color: var(--focus);
+  color: var(--link);
 }
 
 .future-next .future-link {

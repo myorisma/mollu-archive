@@ -93,7 +93,7 @@ function MemberInfo({ me }: { me: Me }) {
       <h1 ref={heading} tabIndex={-1}>
         내 정보
       </h1>
-      <section aria-labelledby={profileTitle}>
+      <section aria-labelledby={profileTitle} className="surface">
         <h2 id={profileTitle}>프로필</h2>
         <dl className="details">
           <dt>닉네임</dt>
@@ -108,7 +108,7 @@ function MemberInfo({ me }: { me: Me }) {
         <RenameForm me={me} />
       </section>
       <LoginMethods me={me} />
-      <section aria-labelledby={logoutTitle}>
+      <section aria-labelledby={logoutTitle} className="surface is-quiet">
         <h2 id={logoutTitle}>로그아웃</h2>
         <p>
           <LogoutButton className="button" />
@@ -350,7 +350,7 @@ function LoginMethods({ me }: { me: Me }) {
 
   return (
     // The result line goes away at the next press in the section.
-    <section aria-labelledby={titleId} onClickCapture={() => setLine(null)}>
+    <section aria-labelledby={titleId} className="surface" onClickCapture={() => setLine(null)}>
       <h2 id={titleId}>로그인 방법</h2>
       {line && (
         <p
@@ -503,7 +503,7 @@ function Withdrawal({ me }: { me: Me }) {
   const opener = useRef<HTMLButtonElement>(null);
 
   return (
-    <section aria-labelledby={titleId} className="me-withdraw">
+    <section aria-labelledby={titleId} className="surface is-quiet">
       <h2 id={titleId}>탈퇴</h2>
       {me.role === 'admin' ? (
         <p>{ADMIN_CANNOT_WITHDRAW_LINE}</p>

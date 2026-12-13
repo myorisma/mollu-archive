@@ -126,7 +126,7 @@ function NewTacticForm() {
   }
 
   return (
-    <form className="form new-form" onSubmit={onSubmit} noValidate>
+    <form className="form new-form surface" onSubmit={onSubmit} noValidate>
       <div className="field">
         <label htmlFor={nameId}>
           택틱 제목 <span className="optional">(선택)</span>

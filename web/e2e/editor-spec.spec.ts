@@ -383,6 +383,50 @@ test('a focused cell or star stops right of the sticky columns', async ({ page, 
   }
 });
 
+// direction.md 51.1 (docs PR 329): on a phone the 학생 상세 스펙 fold and its table both reach the
+// 편성 surface's inner edges, one full-width band whose hairlines end where the table does.
+test('on a phone the fold and its table bleed to the inner edges of the 편성 surface together', async ({
+  page,
+  context,
+}) => {
+  await open(page, context);
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    const scroller = page.locator('.party-panel:not([hidden]) .growth-scroll');
+    await expect(scroller).toBeVisible();
+    const edges = await scroller.evaluate((element) => {
+      const fold = element.closest('.growth')?.getBoundingClientRect();
+      const surface = element.closest('.party-setup');
+      const outer = surface?.getBoundingClientRect();
+      const left = (outer?.left ?? Number.NaN) + (surface?.clientLeft ?? Number.NaN);
+      const right = left + (surface?.clientWidth ?? Number.NaN);
+      const table = element.getBoundingClientRect();
+      return {
+        fold: [fold?.left, fold?.right],
+        table: [table.left, table.right],
+        surface: [left, right],
+        sideways:
+          document.documentElement.scrollWidth -
+          document.documentElement.getBoundingClientRect().width,
+      };
+    });
+    for (const [name, [left, right]] of [
+      ['fold', edges.fold],
+      ['table', edges.table],
+    ] as const) {
+      expect(
+        Math.abs((left ?? Number.NaN) - edges.surface[0]),
+        `${width}: ${name} left`,
+      ).toBeLessThanOrEqual(0.5);
+      expect(
+        Math.abs((right ?? Number.NaN) - edges.surface[1]),
+        `${width}: ${name} right`,
+      ).toBeLessThanOrEqual(0.5);
+    }
+    expect(edges.sideways, `${width}: no sideways scroll`).toBeLessThanOrEqual(0);
+  }
+});
+
 test('the table scrolls alone on a phone, the student and 퍼펙트 적용 columns staying', async ({
   page,
   context,

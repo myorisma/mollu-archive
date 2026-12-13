@@ -150,7 +150,8 @@ function contrast(a: string, b: string): number {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
-const PAGE_BACKGROUNDS = ['--paper', '--fog', '--mist'];
+// The content area's ground and the raised surfaces on it carry the page's text too (direction.md 51.1).
+const PAGE_BACKGROUNDS = ['--paper', '--fog', '--mist', '--ground', '--surface'];
 
 /** direction.md 2.3: text on its backgrounds needs 4.5:1, lines and focus rings 3:1. */
 const PAIRS: { foreground: string; backgrounds: string[]; minimum: number }[] = [
@@ -163,7 +164,11 @@ const PAIRS: { foreground: string; backgrounds: string[]; minimum: number }[] = 
   // On --mist too: the EX block of the read screen (step 7) puts its tag on it.
   { foreground: '--tag', backgrounds: [...PAGE_BACKGROUNDS, '--error-panel'], minimum: 4.5 },
   { foreground: '--link', backgrounds: PAGE_BACKGROUNDS, minimum: 4.5 },
-  { foreground: '--error', backgrounds: ['--paper', '--fog', '--error-panel'], minimum: 4.5 },
+  {
+    foreground: '--error',
+    backgrounds: ['--paper', '--fog', '--error-panel', '--ground', '--surface'],
+    minimum: 4.5,
+  },
   // The menu items sit on --band-hover while the pointer is on them.
   { foreground: '--on-band', backgrounds: ['--band', '--band-hover'], minimum: 4.5 },
   // The selected party tab and the timing band (the sky band left the buttons, direction.md 30).
@@ -223,6 +228,21 @@ const CASES = (['light', 'dark'] as const).flatMap((theme) =>
     backgrounds.map((background) => ({ theme, foreground, background, minimum })),
   ),
 );
+
+// --focus is a ring colour, held to 3:1; words in a link's blue take --link, held to 4.5:1 on every
+// page background, --ground included (direction.md 2.3, 51.1: #0b6fd6 is 4.29:1 on the ground).
+describe('the words in blue', () => {
+  it('take --link, never the focus ring colour', () => {
+    expect(
+      RULES.filter((rule) => rule.declarations.get('color') === 'var(--focus)').map(
+        (rule) => rule.selector,
+      ),
+    ).toEqual([]);
+    for (const selector of ['.future-link', '.future-date small.is-now', '.future-when.is-now']) {
+      expect(onlyRule(selector).get('color'), selector).toBe('var(--link)');
+    }
+  });
+});
 
 describe('the 미래시 kind colour', () => {
   it('builds a lane from its sub-rows: the lane, the bar and the panel bar', () => {
@@ -618,7 +638,8 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
     expect(ground).toContain('linear-gradient(#cdeefa, #e4f5fb 55%, #fbfeff)');
     expect(ground).toContain('rgb(140 220 250 / 0.75)');
     const picture = onlyRule('.fcard-win.has-ground::before');
-    expect(picture.get('background')).toBe('var(--ground) center / 100% 100% no-repeat');
+    // Its own name, not the page's --ground token (a url() where a colour is read).
+    expect(picture.get('background')).toBe('var(--card-ground) center / 100% 100% no-repeat');
     expect(picture.get('transform')).toBe('skewx(10deg)');
     expect(picture.get('inset')).toBe('-9% -16%');
   });
@@ -1591,5 +1612,222 @@ describe('block lift under reduced motion', () => {
         rule.declarations.get('transform') === 'none',
     );
     expect(flat.map((rule) => rule.selector)).toEqual([]);
+  });
+});
+
+describe('the page ground and the raised surfaces (direction.md 51.1)', () => {
+  it("keeps every fixed layer of the editor out of the page's container", () => {
+    // From 48rem the editor's page is a container (direction.md 5.8), the containing block of a
+    // position: fixed box. The fixed layers in the editor are in the top layer (dialogs, the star
+    // popover, the drag copy) or show only in narrower windows, where the page is no container:
+    // the add panel's bottom sheet, and the star chip whose popover falls back to fixed.
+    expect(
+      RULES.filter((rule) => rule.declarations.get('container')?.startsWith('page')).map((rule) =>
+        [...rule.within, rule.selector].join(' '),
+      ),
+    ).toEqual([
+      '@media (width >= 48rem) .site-frame > .page:has(> .editor)',
+      '.site-frame > .page:has(> .future)',
+      '.site-frame > .page:has(> .read)',
+    ]);
+    expect(onlyRule('.add-panel', ['@media (width < 48rem)']).get('position')).toBe('fixed');
+    const starPicker = readFileSync(
+      join(import.meta.dirname, 'components', 'editor', 'StarPicker.tsx'),
+      'utf8',
+    );
+    const phone = /const PHONE = '\(width < ([\d.]+)rem\)';/.exec(starPicker);
+    expect(Number(phone?.[1])).toBeLessThanOrEqual(48);
+  });
+
+  it.each([
+    ['light', '#e8f0f8', '#ffffff', 'transparent'],
+    ['dark', '#07121f', '#11233a', '#1d3452'],
+  ] as const)('%s: the ground, the surface and its edge', (theme, ground, surface, edge) => {
+    const values = tokens(theme);
+    expect(['--ground', '--surface', '--surface-edge'].map((name) => values.get(name))).toEqual([
+      ground,
+      surface,
+      edge,
+    ]);
+  });
+
+  // One 1px ring, no blur and no second layer (A3, docs PR 330): a blurred shadow under the
+  // sticky layers made WebKit's scrolling of the editor about 40% slower per step.
+  it('rings a surface with one 1px hairline in light and none in dark, no blur', () => {
+    expect(tokens('light').get('--shadow-surface')).toBe('0 0 0 1px rgb(16 40 72 / 0.08)');
+    expect(tokens('dark').get('--shadow-surface')).toBe('0 0 0 1px transparent');
+    for (const theme of ['light', 'dark'] as const) {
+      const value = tokens(theme).get('--shadow-surface') ?? '';
+      expect(value, theme).not.toContain(',');
+      expect(value.split(' ').slice(0, 3), theme).toEqual(['0', '0', '0']);
+    }
+  });
+
+  it('lifts the dark surface one step above the ground', () => {
+    const dark = tokens('dark');
+    expect(luminance(dark.get('--surface') ?? '')).toBeGreaterThan(
+      luminance(dark.get('--ground') ?? ''),
+    );
+  });
+
+  it('puts the content area on the ground; the body (sidebar and footer) keeps the paper', () => {
+    expect(onlyRule('.page').get('background')).toBe('var(--ground)');
+    expect(onlyRule('body').get('background')).toBe('var(--paper)');
+    // The editor's sticky bar runs across the ground, not as a paper strip.
+    expect(onlyRule('.editor-bar').get('background')).toBe('var(--ground)');
+  });
+
+  it('draws a surface 14px round, 20px 24px 16px inside (16px on a phone), its edge and shadow', () => {
+    const surface = onlyRule('.surface');
+    expect(
+      ['border-radius', 'padding', 'border', 'background', 'box-shadow'].map((name) =>
+        surface.get(name),
+      ),
+    ).toEqual([
+      'var(--radius-surface)',
+      '20px var(--surface-pad-x) 16px',
+      '1px solid var(--surface-edge)',
+      'var(--surface)',
+      'var(--shadow-surface)',
+    ]);
+    // The side padding is one property, so a bleed through it is taken from it (docs PR 329).
+    expect(surface.get('--surface-pad-x')).toBe('24px');
+    expect(ROOT.get('--radius-surface')).toBe('14px');
+    const phone = onlyRule('.surface', ['@media (width < 40rem)']);
+    expect(phone.get('--surface-pad-x')).toBe('var(--space-4)');
+    expect(phone.get('padding')).toBe('var(--space-4) var(--surface-pad-x)');
+    expect(onlyRule('.surface > h2:where(:first-child)').get('margin-top')).toBe('0');
+  });
+
+  it('draws a quiet group as a surface with no fill or shadow, in a --line edge', () => {
+    const quiet = onlyRule('.surface.is-quiet');
+    expect(['border-color', 'background', 'box-shadow'].map((name) => quiet.get(name))).toEqual([
+      'var(--line)',
+      'none',
+      'none',
+    ]);
+  });
+
+  it('leaves the old fog panel looks to the surface', () => {
+    for (const selector of ['.filter', '.steps-box']) {
+      const own = onlyRule(selector);
+      expect(
+        ['border', 'border-radius', 'background', 'padding'].filter((name) => own.has(name)),
+        selector,
+      ).toEqual(selector === '.steps-box' ? ['padding'] : []);
+    }
+    // The steps box keeps its edge-to-edge head band: no padding, the head's top corners its own.
+    expect(onlyRule('.steps-box').get('padding')).toBe('0');
+    expect(onlyRule('.steps-head').get('border-radius')).toBe(
+      'calc(var(--radius-surface) - 1px) calc(var(--radius-surface) - 1px) 0 0',
+    );
+    // The 편성 area is split from the steps by the surfaces, not a dotted rule.
+    expect(onlyRule('.party-setup').has('border-bottom')).toBe(false);
+    // One track no wider than the content box: the 320 card row past it (a classic scrollbar) must
+    // not widen the fold and the table under it past the surface's edges.
+    expect(onlyRule('.party-setup').get('grid-template-columns')).toBe('minmax(0, 1fr)');
+    // It keeps the surface's usual padding (docs PR 323), but for 12px at the sides under 22.5rem,
+    // so the four phone cards stay inside it at 320.
+    const narrow = onlyRule('.party-setup', ['@media (width < 22.5rem)']);
+    expect(narrow.get('--surface-pad-x')).toBe('12px');
+    expect(narrow.get('padding-inline')).toBe('var(--surface-pad-x)');
+    // (The surface itself, not a box inside it.)
+    expect(
+      RULES.filter(
+        (rule) =>
+          /(^|[\s,>])\.party-setup(\.[-\w]+)*$/.test(rule.selector) &&
+          [...rule.declarations.keys()].some((name) =>
+            /^padding(-inline|-left|-right)?$/.test(name),
+          ),
+      ).map((rule) => [...rule.within, rule.selector].join(' ')),
+    ).toEqual(['@media (width < 22.5rem) .party-setup']);
+    // On a phone the 학생 상세 스펙 fold bleeds through the 편성 surface's padding to its inner edges,
+    // one full-width band with only its top and bottom hairlines, and the 성장 표 bleeds through the
+    // fold's 8px inset to the same edges, so the table never overhangs a hairline's end (docs PR 329).
+    // The fold's top and bottom lines and the body's dotted line run the band's whole width; its
+    // words get the surface's side padding back.
+    const fold = onlyRule('.party-setup .growth', ['@media (width < 40rem)']);
+    expect(fold.get('margin-inline')).toBe('calc(-1 * var(--surface-pad-x))');
+    expect(fold.get('border-inline')).toBe('0');
+    expect(fold.get('border-radius')).toBe('0');
+    expect(fold.has('border-block')).toBe(false);
+    expect(
+      RULES.filter((rule) => rule.selector === '.party-setup .growth').map((rule) =>
+        rule.within.join(' '),
+      ),
+    ).toEqual(['@media (width < 40rem)']);
+    const summary = onlyRule('.party-setup .growth > summary', ['@media (width < 40rem)']);
+    expect(summary.get('padding-left')).toBe('calc(var(--space-4) + var(--surface-pad-x))');
+    // The chevron mirrors the words' inset, and a long summary stops short of it.
+    expect(summary.get('padding-right')).toBe('calc(3.5rem + var(--surface-pad-x))');
+    expect(onlyRule('.fold-summary').get('padding-right')).toBe('3.5rem');
+    expect(
+      onlyRule('.party-setup .growth > .fold-summary::after', ['@media (width < 40rem)']).get(
+        'right',
+      ),
+    ).toBe('calc(var(--space-4) + var(--surface-pad-x))');
+    expect(onlyRule('.fold-summary::after').get('right')).toBe('var(--space-4)');
+    expect(
+      onlyRule('.party-setup .growth-guides', ['@media (width < 40rem)']).get('padding-inline'),
+    ).toBe('var(--surface-pad-x)');
+    expect(onlyRule('.growth-body').get('border-top')).toBe('2px dotted var(--line)');
+    const bleed = onlyRule('.party-setup .growth-scroll', ['@media (width < 40rem)']);
+    expect(bleed.get('margin-inline')).toBe('calc(-1 * var(--space-2))');
+    expect(bleed.get('border-inline')).toBe('0');
+    expect(bleed.get('border-radius')).toBe('0');
+    expect(
+      RULES.filter((rule) => rule.selector === '.party-setup .growth-scroll').map((rule) =>
+        rule.within.join(' '),
+      ),
+    ).toEqual(['@media (width < 40rem)']);
+    expect(onlyRule('.growth-body', ['@media (width < 48rem)']).get('padding-inline')).toBe(
+      'var(--space-2)',
+    );
+    // The palette stacks above the party while the editor's page content is under 49rem, a
+    // container query from 48rem windows, the window rule below them (5.8 "Narrow screens"); the
+    // hint and the one-column 택틱 정보 grid stay at 48rem. No 64rem window rule.
+    expect(
+      onlyRule('.site-frame > .page:has(> .editor)', ['@media (width >= 48rem)']).get('container'),
+    ).toBe('page / inline-size');
+    for (const within of [['@container page (inline-size < 49rem)'], ['@media (width < 48rem)']]) {
+      expect(onlyRule('.editor-grid', within).get('grid-template-columns')).toBe('minmax(0, 1fr)');
+      expect(onlyRule('.palette', within).get('position')).toBe('static');
+      expect(onlyRule('.palette', within).get('max-height')).toBe('none');
+    }
+    expect(
+      RULES.filter((rule) => rule.selector === '.editor-grid').map((rule) => rule.within.join(' ')),
+    ).toEqual(['', '@media (width < 48rem)', '@container page (inline-size < 49rem)']);
+    expect(
+      RULES.some(
+        (rule) =>
+          rule.within.includes('@media (width < 64rem)') && /editor|palette/.test(rule.selector),
+      ),
+    ).toBe(false);
+    expect(onlyRule('.cover-grid', ['@media (width < 48rem)']).get('grid-template-columns')).toBe(
+      'minmax(0, 1fr)',
+    );
+    expect(onlyRule('.pc-notice', ['@media (width < 48rem)']).get('display')).toBe('block');
+    // A divider's corner ground is the steps box's own.
+    expect(onlyRule('.edit-steps > li:where(.step-divider-edit)').get('background')).toBe(
+      'var(--surface)',
+    );
+  });
+
+  it('raises nothing inside a surface: the folded filter is raised by its fold alone', () => {
+    const fold = onlyRule('.filter-fold');
+    expect(['border', 'border-radius', 'background', 'box-shadow'].map((n) => fold.get(n))).toEqual(
+      [
+        '1px solid var(--surface-edge)',
+        'var(--radius-surface)',
+        'var(--surface)',
+        'var(--shadow-surface)',
+      ],
+    );
+    const inner = onlyRule('.filter-fold > .filter');
+    expect(['box-shadow', 'background', 'padding'].map((n) => inner.get(n))).toEqual([
+      'none',
+      'none',
+      'var(--space-4)',
+    ]);
   });
 });
