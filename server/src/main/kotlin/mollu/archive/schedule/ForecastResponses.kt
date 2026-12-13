@@ -126,6 +126,11 @@ data class ForecastMultiFloorRaidResponse(
     /** One. */
     val armorTypes: List<ArmorType>,
     /**
+     * The boss's picture key, the SchaleDB `PathName` before its first "_" ("set"); null when the
+     * source has none. Not a `bosses.key`.
+     */
+    val bossKey: String? = null,
+    /**
      * The boss's pictures as on an assault row (design standard 43.5 item 2), found by the
      * details' boss key. No 제약해제결전 boss has pictures stored yet, so today these are null and
      * 50, 50, 1: the terrain gradient.

@@ -152,6 +152,7 @@ class ForecastService(
                         ForecastMultiFloorRaidResponse(
                             multiFloorRaidId = it.multiFloorRaidId,
                             bossName = it.bossName,
+                            bossKey = it.bossKey,
                             terrain = it.terrain,
                             armorTypes = it.armorTypes,
                             portraitUrl = pictures.portraitUrl,

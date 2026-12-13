@@ -233,6 +233,7 @@ class ForecastApiTest {
             assertEquals("/images/bosses/lobby-bg/pics/indoor-0123456789ab.png", rows[1000101]!!.lobbyBgUrl)
             // A real key today: no boss row, so no pictures.
             val set = rows[1000102]!!
+            assertEquals("set", set.bossKey)
             assertNull(set.portraitUrl)
             assertNull(set.lobbyBgUrl)
             assertEquals(PortraitFace.CENTER, set.portraitFace)
