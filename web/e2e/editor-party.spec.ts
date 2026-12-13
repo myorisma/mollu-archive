@@ -781,7 +781,9 @@ async function expectRowInside(page: Page, where: string) {
       content:
         box.right - setup.clientLeft - Number.parseFloat(getComputedStyle(setup).paddingRight),
       narrowWithBar:
-        window.innerWidth <= 320 && window.innerWidth - document.documentElement.clientWidth > 0,
+        // The root's box, not its clientWidth, which headless Chromium gives the gutter back to.
+        window.innerWidth <= 320 &&
+        window.innerWidth - document.documentElement.getBoundingClientRect().width > 0,
       sideways: document.documentElement.scrollWidth > document.documentElement.clientWidth,
     };
   });

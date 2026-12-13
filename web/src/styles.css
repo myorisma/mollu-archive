@@ -6829,6 +6829,9 @@ details[open] > .fold-summary::after {
    another below it. Fluid cards narrow with it; their look does not change. */
 .party-setup {
   display: grid;
+  /* One track as wide as the content box: at 320 beside a classic scrollbar the card row is wider
+     and overflows into the padding, but the fold and the table under it keep the surface's edges. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
   margin-bottom: var(--space-5);
 }

@@ -1708,6 +1708,9 @@ describe('the page ground and the raised surfaces (direction.md 51.1)', () => {
     );
     // The 편성 area is split from the steps by the surfaces, not a dotted rule.
     expect(onlyRule('.party-setup').has('border-bottom')).toBe(false);
+    // One track no wider than the content box: the 320 card row past it (a classic scrollbar) must
+    // not widen the fold and the table under it past the surface's edges.
+    expect(onlyRule('.party-setup').get('grid-template-columns')).toBe('minmax(0, 1fr)');
     // It keeps the surface's usual padding (docs PR 323), but for 12px at the sides under 22.5rem,
     // so the four phone cards stay inside it at 320.
     const narrow = onlyRule('.party-setup', ['@media (width < 22.5rem)']);
