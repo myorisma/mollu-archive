@@ -100,7 +100,7 @@ function measure(line: Locator): Promise<Line> {
     const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
     let text = '';
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      if (node.parentElement?.closest('.visually-hidden')) continue;
+      if (node.parentElement?.closest('.visually-hidden, [aria-hidden="true"]')) continue;
       const value = node.textContent ?? '';
       text += value;
       for (let at = 0; at < value.length; at++) {
@@ -254,7 +254,11 @@ test('the names do not widen the student column or take the scroll room of the t
       };
     });
     expect(sizes.who, `student column at ${width}px`).toBe(width >= 768 ? 160 : 136);
-    expect(sizes.scroll, `scroll width is the table's at ${width}px`).toBe(sizes.grid);
+    // Within 1px: the table's box is a fraction wider than its scroll width.
+    expect(
+      Math.abs(sizes.scroll - sizes.grid),
+      `scroll width is the table's at ${width}px`,
+    ).toBeLessThanOrEqual(1);
     if (ROOM[width] !== undefined) {
       expect(Math.abs(sizes.room - ROOM[width]), `scroll room at ${width}px`).toBeLessThanOrEqual(
         2,
