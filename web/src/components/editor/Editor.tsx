@@ -1200,6 +1200,13 @@ export function Editor({
       <div className="editor" ref={root}>
         <title>{`${edited.title.trim() || '(제목 없음)'} 편집 · 몰루 아카이브`}</title>
         <h1 className="visually-hidden">택틱 편집</h1>
+        {/* Back to the read page, in this tab: a top line of its own above the sticky bar, which
+            keeps its one row (direction.md 5.8, 51.3). LeaveGuard asks first while an edit is
+            unsaved. */}
+        <Link className="text-action editor-back" to={`/tactics/${encodeURIComponent(publicId)}`}>
+          <span aria-hidden="true">‹</span>
+          택틱 페이지로 가기
+        </Link>
         <p className="pc-notice">편집기는 PC 화면에 맞춰 만들었습니다.</p>
         {data.tactic.hidden && (
           <p role="note" className="read-notice editor-notice">
@@ -1225,11 +1232,6 @@ export function Editor({
               onChange={(event) => edit((now) => setCover(now, 'title', event.target.value))}
             />
           </div>
-          {/* Back to the read page, in this tab, on the title's row right after the title
-              (direction.md 5.8, 51.3; docs PR 339): LeaveGuard asks first while an edit is unsaved. */}
-          <Link className="text-action" to={`/tactics/${encodeURIComponent(publicId)}`}>
-            택틱 페이지로 가기
-          </Link>
           <SaveState
             locked={locked}
             saving={saving}

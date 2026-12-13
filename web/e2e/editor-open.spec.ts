@@ -764,7 +764,7 @@ test('the locked look screens', async ({ page, context }, testInfo) => {
 // title's row right after the title, one 44px line inside the window at every width, read and
 // reached by Tab after the title and before the actions, a same-tab link. From 48rem the bar stays
 // one row under 88px, also with the unsaved-state lines showing.
-test('택틱 페이지로 가기 sits right after the title at 1280, 768, 390 and 320, and goes back', async ({
+test('택틱 페이지로 가기 sits on its own line above the bar at 1280, 768, 390 and 320, and goes back', async ({
   page,
   context,
 }) => {
@@ -781,40 +781,39 @@ test('택틱 페이지로 가기 sits right after the title at 1280, 768, 390 an
     await expect(back).toBeVisible();
     const box = await back.evaluate((link) => {
       const rect = link.getBoundingClientRect();
-      const titleBox = (link.previousElementSibling as HTMLElement).getBoundingClientRect();
-      const bar = link.closest('.editor-bar') as HTMLElement;
+      const bar = document.querySelector('.editor-bar') as HTMLElement;
+      const barBox = bar.getBoundingClientRect();
       return {
         height: Math.round(rect.height),
         left: rect.left,
         right: rect.right,
         room: document.documentElement.getBoundingClientRect().width,
-        afterTitle:
-          rect.left >= titleBox.right &&
-          Math.abs(rect.top + rect.height / 2 - (titleBox.top + titleBox.height / 2)) < 1,
-        underTitle: rect.top >= titleBox.bottom,
-        inActions: link.closest('.editor-actions') !== null,
-        bar: bar.getBoundingClientRect().height,
+        aboveBar: rect.bottom <= barBox.top + 0.5,
+        startsWithBar: Math.abs(rect.left - barBox.left) < 1,
+        inBar: link.closest('.editor-bar') !== null,
+        bar: barBox.height,
       };
     });
     expect(box.height, `${width}`).toBe(44);
     expect(box.left, `${width}`).toBeGreaterThanOrEqual(0);
     expect(box.right, `${width}`).toBeLessThanOrEqual(box.room);
-    expect(box.inActions, `${width}`).toBe(false);
-    if (width >= 768) {
-      // On the title's row, and the whole bar one row.
-      expect(box.afterTitle, `${width}`).toBe(true);
-      expect(box.bar, `${width} bar height`).toBeLessThan(88);
-    } else {
-      // Beside the title, or the title and the link wrapped as wholes.
-      expect(box.afterTitle || box.underTitle, `${width}`).toBe(true);
-    }
+    expect(box.inBar, `${width}`).toBe(false);
+    expect(box.aboveBar, `${width}`).toBe(true);
+    expect(box.startsWithBar, `${width}`).toBe(true);
+    // From 48rem the bar keeps one row, the unsaved state lines showing.
+    if (width >= 768) expect(box.bar, `${width} bar height`).toBeLessThan(88);
     await expectFits(page, width, `the editor head with 택틱 페이지로 가기`, { axe: false });
   }
-  // Tab: the title, the link, then 단축키.
+  // The link is not sticky: scrolled, the bar stays at the top and the link goes with the page.
   await page.setViewportSize({ width: 1280, height: 800 });
-  await title.focus();
+  await page.mouse.wheel(0, 600);
+  await expect.poll(async () => (await back.boundingBox())?.y ?? 0).toBeLessThan(0);
+  await page.mouse.wheel(0, -2000);
+  await expect.poll(async () => (await back.boundingBox())?.y ?? -1).toBeGreaterThanOrEqual(0);
+  // Tab: the link, the title, then 단축키.
+  await back.focus();
   await page.keyboard.press('Tab');
-  await expect(back).toBeFocused();
+  await expect(title).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: '단축키' })).toBeFocused();
   // The edit is unsaved: save it so the link leaves at once.
@@ -846,10 +845,13 @@ test('the 단축키 list fits at 320, its descriptions wrapping inside it', asyn
       const rect = each.getBoundingClientRect();
       return { left: rect.left >= box.left - 0.5, right: rect.right <= box.right + 0.5 };
     });
+    // One line: the label is no taller than its tallest key (the keys are taller than the "+"
+    // between them, so their tops differ on one line).
     const keyLines = [...element.querySelectorAll('dt')].map((each) => {
       const range = document.createRange();
       range.selectNodeContents(each);
-      return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+      const tallest = Math.max(...[...range.getClientRects()].map((rect) => rect.height));
+      return each.getBoundingClientRect().height <= tallest + 1 ? 1 : 2;
     });
     return {
       left: box.left,
