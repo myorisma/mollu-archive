@@ -356,6 +356,25 @@ class CardPictureWorkerTest : CardPictureDbTest() {
         assertEquals(emptySet(), jobs())
     }
 
+    /**
+     * The worker alarm counts the lines `WARN "Card picture worker:"` through a log metric filter in
+     * infra/terraform/prod/monitoring.tf: a failed job and the failed run's summary are both such
+     * lines, and a clean run writes none.
+     */
+    @Test
+    fun `the lines the worker alarm counts are WARN lines that start with its name`(output: CapturedOutput) {
+        fun counted() = output.all.lines().count { " WARN " in it && ALARM_LINE in it }
+
+        waitingUpload()
+        store.failing = true
+        worker.run(store, cdn)
+        assertEquals(2, counted(), output.all)
+
+        store.failing = false
+        worker.run(store, cdn)
+        assertEquals(2, counted(), "a clean run writes no counted line")
+    }
+
     // ---- helpers ----
 
     /** A source picture of the author's tactic whose objects are in the store. */
@@ -423,3 +442,6 @@ class CardPictureWorkerTest : CardPictureDbTest() {
         val THUMB_BYTES: ByteArray = TestWebp.bytes(319, 239)
     }
 }
+
+/** The start of the worker's WARN lines, as the alarm's log metric filter matches it. */
+private const val ALARM_LINE = "Card picture worker:"

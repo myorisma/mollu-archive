@@ -738,6 +738,97 @@
       "get" : {
         "operationId" : "myTactics",
         "parameters" : [ {
+          "description" : "A boss key.",
+          "in" : "query",
+          "name" : "boss",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "content",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "total_assault", "grand_assault" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "terrain",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "street", "outdoor", "indoor" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "armorType",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "light", "heavy", "special", "elastic", "composite" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "difficulty",
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "normal", "hard", "very_hard", "hardcore", "extreme", "insane", "torment", "lunatic" ]
+          }
+        }, {
+          "description" : "`studentId` or `studentId:grade`, repeated. All of them are in the tactic as the member's own, not as an assist. Grade 1 to 5 is the stars, 6 to 9 the unique weapon's 1 to 4.",
+          "in" : "query",
+          "name" : "include",
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            },
+            "maxItems" : 10
+          }
+        }, {
+          "description" : "Student ids, repeated. None of them is in the tactic, in any slot.",
+          "in" : "query",
+          "name" : "exclude",
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            },
+            "maxItems" : 20
+          }
+        }, {
+          "description" : "`studentId` or `studentId:grade`: the student borrowed as the assist.",
+          "in" : "query",
+          "name" : "assist",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "How every grade of `include` and `assist` compares.",
+          "in" : "query",
+          "name" : "gradeMatch",
+          "schema" : {
+            "type" : "string",
+            "default" : "atMost",
+            "enum" : [ "atMost", "exact", "atLeast" ]
+          }
+        }, {
+          "description" : "Parties with a student, at least.",
+          "in" : "query",
+          "name" : "minParties",
+          "schema" : {
+            "type" : "integer",
+            "maximum" : 20,
+            "minimum" : 1
+          }
+        }, {
+          "description" : "Parties with a student, at most.",
+          "in" : "query",
+          "name" : "maxParties",
+          "schema" : {
+            "type" : "integer",
+            "maximum" : 20,
+            "minimum" : 1
+          }
+        }, {
           "description" : "Only the tactics of this visibility.",
           "in" : "query",
           "name" : "visibility",

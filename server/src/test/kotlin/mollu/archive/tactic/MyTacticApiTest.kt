@@ -1,5 +1,7 @@
 package mollu.archive.tactic
 
+import mollu.archive.basedata.ArmorType
+import mollu.archive.basedata.Content
 import mollu.archive.basedata.Difficulty
 import mollu.archive.basedata.Terrain
 import mollu.archive.jooq.tables.references.TACTICS
@@ -16,6 +18,8 @@ import org.jooq.JSON
 import org.jooq.impl.DefaultExecuteListenerProvider
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user
 import org.springframework.test.web.servlet.get
@@ -452,6 +456,76 @@ class MyTacticApiTest : TacticDbTest() {
         assertEquals(3, page(mapOf("liked" to "true"))["totalCount"].intValue())
     }
 
+    /**
+     * The list's other filters reach `/me/tactics` too (direction.md 41), and under each one another
+     * member's tactic that matches it never shows. [query] is `name=value` pairs joined by `&`.
+     */
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(
+        delimiter = '|',
+        value = [
+            "content=grand_assault | grand",
+            "armorType=light | grand",
+            "assist=${TacticTestData.STRIKER_9001} | grand",
+            "include=${TacticTestData.STRIKER_10001}:5&gradeMatch=exact | grand",
+            "include=${TacticTestData.STRIKER_10001}:5&gradeMatch=atMost | grand plain",
+            "minParties=2 | grand",
+            "maxParties=1 | plain",
+        ],
+    )
+    fun `each other list filter narrows only the member's own tactics`(
+        query: String,
+        expected: String,
+    ) {
+        val base = OffsetDateTime.of(2026, 3, 1, 0, 0, 0, 0, ZoneOffset.UTC)
+
+        fun member(
+            slot: Slot,
+            studentId: Int,
+            star: Int,
+            assist: Boolean = false,
+        ) = TacticSamples.member(slot, studentId, assist, TacticSamples.spec(star = star))
+        val wide =
+            TacticSamples.document(
+                listOf(
+                    TacticSamples.party(
+                        members =
+                            listOf(
+                                member(Slot.STRIKER1, TacticTestData.STRIKER_10001, star = 5),
+                                member(Slot.STRIKER2, TacticTestData.STRIKER_9001, star = 3, assist = true),
+                            ),
+                    ),
+                    TacticSamples.party(
+                        members = listOf(member(Slot.STRIKER1, TacticTestData.STRIKER_10001, star = 5)),
+                    ),
+                ),
+            )
+        val narrow =
+            TacticSamples.document(
+                listOf(
+                    TacticSamples.party(
+                        members = listOf(member(Slot.STRIKER1, TacticTestData.STRIKER_10001, star = 3)),
+                    ),
+                ),
+            )
+        val made =
+            mapOf(
+                "grand" to
+                    insert(
+                        author,
+                        document = wide,
+                        content = Content.GRAND_ASSAULT,
+                        armorType = ArmorType.LIGHT,
+                    ),
+                "plain" to insert(author, document = narrow),
+            )
+        made.values.forEachIndexed { i, id -> setCreatedAt(id, base.plusMinutes(i.toLong())) }
+        insert(other, document = wide, content = Content.GRAND_ASSAULT, armorType = ArmorType.LIGHT)
+
+        val parameters = query.split('&').associate { it.substringBefore('=') to it.substringAfter('=') }
+        assertEquals(expected.split(' ').map(made::getValue).reversed(), ids(page(parameters)))
+    }
+
     @Test
     fun `sort likes puts the most liked first, ties by created time, newest first`() {
         val base = OffsetDateTime.of(2026, 3, 1, 0, 0, 0, 0, ZoneOffset.UTC)
@@ -501,8 +575,12 @@ class MyTacticApiTest : TacticDbTest() {
         difficulty: Difficulty = Difficulty.INSANE,
         bossKey: String = TacticTestData.ALPHA,
         terrain: Terrain = Terrain.OUTDOOR,
+        content: Content? = null,
+        armorType: ArmorType? = null,
     ): String {
         val tactic = newTactic(authorId, document)
+        content?.let { tactic.content = it }
+        armorType?.let { tactic.armorType = it }
         tactic.title = title
         tactic.difficulty = difficulty
         tactic.bossKey = bossKey
