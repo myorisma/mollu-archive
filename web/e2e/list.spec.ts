@@ -574,9 +574,11 @@ test('every filter condition box is 56px, and each toggle group is one row on a 
       page.getByRole('combobox', { name: '난이도' }),
       page.getByRole('combobox', { name: '파티 수 최소' }),
       page.getByRole('button', { name: '포함 학생 선택' }),
-      ...['콘텐츠', '지형', '타입'].map((name) =>
+      ...['지형', '타입'].map((name) =>
         page.getByRole('group', { name }).getByRole('button').first(),
       ),
+      // A word row is a field track (51.2): the track is the 56px box, its pills 3px inside.
+      page.getByRole('group', { name: '콘텐츠' }),
     ];
     for (const box of boxes) {
       expect((await box.boundingBox())?.height, `${width} ${await box.textContent()}`).toBeCloseTo(
@@ -584,6 +586,10 @@ test('every filter condition box is 56px, and each toggle group is one row on a 
         2,
       );
     }
+    expect(
+      (await page.getByRole('group', { name: '콘텐츠' }).getByRole('button').first().boundingBox())
+        ?.height,
+    ).toBeCloseTo(50, 2);
     // The actions stay 44px (40.1a).
     expect(
       (await page.getByRole('button', { name: /^상세 조건/ }).boundingBox())?.height,
