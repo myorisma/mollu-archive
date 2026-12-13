@@ -11250,7 +11250,15 @@ li[data-dnd-dragging] > .drag-handle {
 .future-lane {
   display: grid;
   grid-template-columns: 3.5rem minmax(0, 1fr);
-  height: round(up, calc(var(--rows) * 1.6rem), 1px);
+  height: calc(var(--rows) * 1.6rem);
+}
+
+/* Only where stepped round() is known: Chromium before 125 (in cssTarget) would drop it and leave
+   the lane with no height. */
+@supports (height: round(up, 1px, 1px)) {
+  .future-lane {
+    height: round(up, calc(var(--rows) * 1.6rem), 1px);
+  }
 }
 
 .future-lane-name {
