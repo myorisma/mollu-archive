@@ -6348,24 +6348,6 @@ input {
     order: 1;
     position: static;
   }
-
-  /* 택틱 페이지로 가기 goes with it, still before it: the wrapped row starts with the way back
-     (direction.md 5.8, docs PR 337). */
-  .editor-actions > .text-action {
-    order: 1;
-  }
-}
-
-/* Below 40rem the way back starts a row of its own, under 저장 wherever 저장 wrapped to: a
-   zero-height break before it, which takes back its own row gap. */
-@media (width < 40rem) {
-  .editor-actions::before {
-    content: "";
-    order: 1;
-    flex-basis: 100%;
-    height: 0;
-    margin-top: -0.75rem;
-  }
 }
 
 .keys-menu-list:not([hidden]) {
@@ -6425,6 +6407,11 @@ input {
   align-items: center;
   gap: 2px;
   margin: 0;
+}
+
+/* The key labels stay one line; a description wraps inside the list where the window is narrow
+   (at 320 the list is 288px). */
+.keys-menu-list dt {
   white-space: nowrap;
 }
 

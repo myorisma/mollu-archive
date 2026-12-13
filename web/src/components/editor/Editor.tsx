@@ -1225,6 +1225,11 @@ export function Editor({
               onChange={(event) => edit((now) => setCover(now, 'title', event.target.value))}
             />
           </div>
+          {/* Back to the read page, in this tab, on the title's row right after the title
+              (direction.md 5.8, 51.3; docs PR 339): LeaveGuard asks first while an edit is unsaved. */}
+          <Link className="text-action" to={`/tactics/${encodeURIComponent(publicId)}`}>
+            택틱 페이지로 가기
+          </Link>
           <SaveState
             locked={locked}
             saving={saving}
@@ -1235,11 +1240,6 @@ export function Editor({
             onProblems={goToProblems}
           />
           <div className="editor-actions">
-            {/* Back to the read page, in this tab (direction.md 5.8, 51.3): LeaveGuard asks first
-                while an edit is unsaved. */}
-            <Link className="text-action" to={`/tactics/${encodeURIComponent(publicId)}`}>
-              택틱 페이지로 가기
-            </Link>
             <ShortcutsMenu />
             {/* One joined plate behind two buttons (direction.md 5.8 "Edit bar buttons"). */}
             <div className="edit-pair">

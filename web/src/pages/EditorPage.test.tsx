@@ -185,9 +185,9 @@ describe('EditorPage', () => {
     expect(screen.queryByText('저장하지 않은 편집 내용이 있습니다')).toBeNull();
   });
 
-  // direction.md 5.8 and 51.3 (docs PR 337): a text action back to the read page, first in the
-  // head's action group, a same-tab link.
-  it('links back to the tactic page first in the head actions, and leaves at once when nothing is unsaved', async () => {
+  // direction.md 5.8 and 51.3 (docs PR 339): a text action back to the read page, right after the
+  // title on its row (not in the action group), a same-tab link.
+  it('links back to the tactic page right after the title, and leaves at once when nothing is unsaved', async () => {
     editServer();
     const router = await openEditor();
 
@@ -195,7 +195,8 @@ describe('EditorPage', () => {
     expect(back.getAttribute('href')).toBe('/tactics/T1');
     expect(back.getAttribute('target')).toBeNull();
     expect(back.classList.contains('text-action')).toBe(true);
-    expect(back.closest('.editor-actions')?.firstElementChild).toBe(back);
+    expect(back.closest('.editor-actions')).toBeNull();
+    expect(back.previousElementSibling?.classList.contains('editor-title')).toBe(true);
 
     fireEvent.click(back);
     await act(() => settle());
