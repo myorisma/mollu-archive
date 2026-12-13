@@ -267,9 +267,7 @@ function BossArt({ boss }: { boss: Boss }) {
     <span className="future-boss-art" aria-hidden="true">
       <span
         key={background ?? ''}
-        className={
-          background ? 'future-boss-bg' : `future-boss-bg is-fallback is-${boss.terrain}`
-        }
+        className={background ? 'future-boss-bg' : `future-boss-bg is-fallback is-${boss.terrain}`}
         style={background ? { backgroundImage: `url(${JSON.stringify(background)})` } : undefined}
       />
       {portrait.src && (

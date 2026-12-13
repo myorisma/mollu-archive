@@ -296,6 +296,26 @@ class SchaleDbScheduleParserTest {
         assertTrue("TimeAttack 2: unknown DungeonType" in badFacts.problems.single().message)
     }
 
+    @Test
+    fun `a 제약해제결전 row without a PathName, or with a stem that is no key, has no boss key`() {
+        val pathName = """"PathName": "fake_light", """
+        val replacements =
+            listOf(
+                "",
+                """"PathName": 7, """,
+                """"PathName": "Fake_light", """,
+                """"PathName": "_light", """,
+                """"PathName": "${"a".repeat(33)}_light", """,
+            )
+        for (replacement in replacements) {
+            val raid = parse(raids { it.replace(pathName, replacement) }).openRaids.single { it.sourceId == 1000001 }
+            val details = raid.details as MultiFloorRaidDetails
+
+            assertNull(details.bossKey, replacement)
+            assertEquals("테스트층보스알파", details.bossName, "the row is still read")
+        }
+    }
+
     private fun raids(change: (String) -> String): SchaleDbFiles {
         val text = String(SchaleDbFixtures.read("raids.min.json"))
         val changed = change(text)
