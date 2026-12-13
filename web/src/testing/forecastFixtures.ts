@@ -109,7 +109,14 @@ export function sampleForecast(changes: Partial<Forecast> = {}): Forecast {
         endsAt: '2026-12-08T02:00:00Z',
         jpStartsAt: '2026-09-02T02:00:00Z',
         late: true,
-        assault: { bossKey: 'test', bossName: '시험보스나', terrain: 'street', armorTypes: [] },
+        assault: {
+          bossKey: 'test',
+          bossName: '시험보스나',
+          terrain: 'street',
+          armorTypes: [],
+          portraitUrl: '/images/bosses/banner/test.png',
+          lobbyBgUrl: '/images/bosses/lobby-bg/test/street.png',
+        },
       }),
       item({
         group: 'upcoming',

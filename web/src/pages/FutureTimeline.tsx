@@ -1,98 +1,34 @@
 import type { CSSProperties } from 'react';
-import { Link } from 'react-router';
 import type { ForecastItem } from '../api';
-import {
-  type Bar,
-  barLabel,
-  daysLeft,
-  dDay,
-  kindTone,
-  nextOf,
-  shortName,
-  tacticQuery,
-  timeline,
-} from '../forecast';
-import { KIND_LABELS } from '../labels';
+import { type Bar, barLabel, kindTone, shortName, timeline } from '../forecast';
 
 // The 미래시's second view of the list (direction.md 43.2, 43.3): on a wide page a sticky right
-// panel ("지금과 다음" and a vertical 12-week timeline), on a narrow one an open band above the
-// list (the next assaults in one line and the 12 weeks laid sideways). The page's container query
-// shows one of them; the other is display: none, so it is neither read nor a Tab stop.
+// panel (a vertical 12-week timeline), on a narrow one a band above the list (the 12 weeks laid
+// sideways). The page's container query shows one of them; the other is display: none, so it is
+// neither read nor a Tab stop.
 
-type Props = { items: ForecastItem[]; now: Date; counts: Map<string, number> };
+type Props = { items: ForecastItem[]; now: Date };
 
-/** D-N to the start; a late forecast is past its day, so it says so instead (AI pick). */
-function untilStart(item: ForecastItem, now: Date): string {
-  return item.late ? '늦어지는 중' : dDay(item.startsAt as string, now);
-}
-
-/** The next Total and Grand Assault (43.2, 43.3). */
-function nextAssaults(items: ForecastItem[]): ForecastItem[] {
-  return [nextOf(items, 'total_assault'), nextOf(items, 'grand_assault')].filter(
-    (item): item is ForecastItem => item !== undefined,
-  );
-}
-
-/** "택틱 N개 ›" to the boss's tactics; nothing until the count is known. */
-function TacticCount({ item, counts }: { item: ForecastItem; counts: Map<string, number> }) {
-  const key = tacticQuery(item);
-  const count = key === null ? undefined : counts.get(key);
-  if (key === null || count === undefined) return null;
+/**
+ * 43.2: "12주 한눈에", the right column of a wide page. The "지금과 다음" cards went with 43.5 item 1
+ * (the next assaults are badged in their rows); the next PR puts one 8-week timeline above the list.
+ * The bars carry no text; the list says it all, so it is not read.
+ */
+export function FuturePanel({ items, now }: Props) {
   return (
-    <Link className="future-link" to={`/tactics?${key}`}>
-      택틱 {count}개
-    </Link>
-  );
-}
-
-/** 43.2: "지금과 다음" and "12주 한눈에", the right column of a wide page. */
-export function FuturePanel({ items, now, counts }: Props) {
-  const cards = [...items.filter((item) => item.group === 'ongoing'), ...nextAssaults(items)];
-  return (
-    // It scrolls inside itself where the window is short, so it is a keyboard stop (axe scrollable-region-focusable).
-    // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region must take the focus
-    <aside className="future-panel" aria-labelledby="future-now" tabIndex={0}>
-      <h2 id="future-now" className="future-panel-title">
-        지금과 다음
-      </h2>
-      <ul className="future-next">
-        {cards.map((item) => (
-          <li
-            key={`${item.kind}-${item.startsAt}-${shortName(item)}`}
-            className={`k-${kindTone(item.kind)}`}
-          >
-            <span className="future-k">{KIND_LABELS[item.kind]}</span>
-            <b>{shortName(item)}</b>
-            <span className={item.group === 'ongoing' ? 'future-when is-now' : 'future-when'}>
-              {item.group === 'ongoing'
-                ? item.endsAt && daysLeft(item.endsAt, now)
-                : untilStart(item, now)}
-            </span>
-            <TacticCount item={item} counts={counts} />
-          </li>
-        ))}
-      </ul>
-      {/* The bars carry no text; the list says it all, so the timeline is not read (43.2). */}
-      <div className="future-vtl" aria-hidden="true">
+    <div className="future-panel" aria-hidden="true">
+      <div className="future-vtl">
         <h2 className="future-panel-title">12주 한눈에</h2>
         <Weeks items={items} now={now} vertical />
       </div>
-    </aside>
+    </div>
   );
 }
 
-/** 43.3: the band above the list on a narrow page, open. */
-export function FutureBand({ items, now, counts }: Props) {
+/** 43.3: the 12 weeks above the list on a narrow page; the head line went with 43.5 item 1. */
+export function FutureBand({ items, now }: Props) {
   return (
     <div className="future-band">
-      <p className="future-band-head">
-        {nextAssaults(items).map((item) => (
-          <span key={item.kind}>
-            다음 {KIND_LABELS[item.kind]} <b>{untilStart(item, now)}</b> {shortName(item)}{' '}
-            <TacticCount item={item} counts={counts} />
-          </span>
-        ))}
-      </p>
       {/* It scrolls sideways on a phone, so it is a keyboard stop (axe scrollable-region-focusable). */}
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region must take the focus */}
       <section className="future-htl" aria-label="12주 일정" tabIndex={0}>
@@ -107,7 +43,7 @@ export function FutureBand({ items, now, counts }: Props) {
  * today. Upright in the panel (weeks as rows, bars without text); sideways in the band (weeks as
  * columns, bars with the item's name, lane names that stay put while it scrolls).
  */
-function Weeks({ items, now, vertical = false }: Omit<Props, 'counts'> & { vertical?: boolean }) {
+function Weeks({ items, now, vertical = false }: Props & { vertical?: boolean }) {
   const { weeks, today, lanes } = timeline(items, now);
   const at = (from: number, to: number) =>
     vertical

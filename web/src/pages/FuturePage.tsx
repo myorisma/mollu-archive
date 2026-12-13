@@ -1,8 +1,8 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { type Forecast, type ForecastItem, fetchForecast, fetchPublicTactics } from '../api';
+import { type Forecast, type ForecastItem, fetchForecast } from '../api';
 import { ArmorTypeName, TerrainName } from '../components/GameIcons';
-import { useFace } from '../components/StudentFace';
+import { useFace, usePicture } from '../components/StudentFace';
 import { StudentPortrait, StudentPortraits } from '../components/StudentPortrait';
 import {
   BUNDLE_HINT,
@@ -15,6 +15,7 @@ import {
   INTRO,
   kindOnly,
   kindTone,
+  nextOf,
   pickupHeadLine,
   STATE_LABELS,
   seoulYear,
@@ -23,7 +24,7 @@ import {
   tacticQuery,
   WITH_EVENT,
 } from '../forecast';
-import { DUNGEON_LABELS, KIND_LABELS } from '../labels';
+import { DRILL_NAMES, KIND_LABELS } from '../labels';
 import { useArrivalFocus } from '../useArrivalFocus';
 import { FutureBand, FuturePanel } from './FutureTimeline';
 
@@ -92,7 +93,12 @@ export function FuturePage() {
 
 function ForecastGroupsView({ forecast, now }: { forecast: Forecast; now: Date }) {
   const groups = groupForecast(forecast);
-  const counts = useTacticCounts(forecast.items);
+  // The next Total and Grand Assault carry a badge in their own rows (43.5 item 1).
+  const next = new Set(
+    [nextOf(forecast.items, 'total_assault'), nextOf(forecast.items, 'grand_assault')].filter(
+      (item) => item !== undefined,
+    ),
+  );
   if (groups.ongoing.length === 0 && groups.upcoming.length === 0 && groups.pending.length === 0) {
     return (
       <div className="list-empty">
@@ -103,19 +109,19 @@ function ForecastGroupsView({ forecast, now }: { forecast: Forecast; now: Date }
   const months = byMonth(groups.upcoming);
   return (
     <div className="future-body">
-      <FutureBand items={forecast.items} now={now} counts={counts} />
+      <FutureBand items={forecast.items} now={now} />
       <div className="future-rows">
         {groups.ongoing.length > 0 && (
           <MonthSection id="future-ongoing" head="진행 중">
             {groups.ongoing.map((item, index) => (
-              <ForecastRow key={rowKey(item, index)} item={item} now={now} counts={counts} />
+              <ForecastRow key={rowKey(item, index)} item={item} now={now} next={next.has(item)} />
             ))}
           </MonthSection>
         )}
         {months.map((month, index) => (
           <MonthSection key={month.head} id={`future-month-${index}`} head={month.head}>
             {month.items.map((item, index) => (
-              <ForecastRow key={rowKey(item, index)} item={item} now={now} counts={counts} />
+              <ForecastRow key={rowKey(item, index)} item={item} now={now} next={next.has(item)} />
             ))}
           </MonthSection>
         ))}
@@ -129,7 +135,7 @@ function ForecastGroupsView({ forecast, now }: { forecast: Forecast; now: Date }
           </ul>
         )}
       </div>
-      <FuturePanel items={forecast.items} now={now} counts={counts} />
+      <FuturePanel items={forecast.items} now={now} />
     </div>
   );
 }
@@ -144,27 +150,6 @@ function MonthSection({ id, head, children }: { id: string; head: string; childr
       <ul className="future-list">{children}</ul>
     </section>
   );
-}
-
-/**
- * How many public tactics each boss and content of an assault row has (43.1 "이 보스 택틱 N개"), from the
- * tactic list's own count, so the number is what the link shows. A boss that fails stays unknown.
- */
-function useTacticCounts(items: ForecastItem[]): Map<string, number> {
-  const keys = [...new Set(items.flatMap((item) => tacticQuery(item) ?? []))];
-  const joined = keys.join(',');
-  const [counts, setCounts] = useState(new Map<string, number>());
-  // [joined] stands for [keys]: the same bosses ask nothing again.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: see above
-  useEffect(() => {
-    const controller = new AbortController();
-    for (const key of keys)
-      fetchPublicTactics(key, controller.signal)
-        .then((list) => setCounts((before) => new Map(before).set(key, list.totalCount)))
-        .catch(() => {});
-    return () => controller.abort();
-  }, [joined]);
-  return counts;
 }
 
 /** The rows have no id of their own; the order never changes while the screen is open. */
@@ -183,21 +168,12 @@ function DateText({ part }: { part: DatePart }) {
 }
 
 /**
- * One row (direction.md 43.1): a card with the kind strip, the date cell, an event's small banner,
- * then the content: the kind, the 확정 badge (a forecast has none: its dashed border says it, and
- * hidden text says "예상"), the name line, an assault's tactics link, the notes, and the compact
- * pickups (at the row end where the list is 48rem, else under the name). The DOM keeps the reading
- * order: date, kind, state, name, the pickups, then the note.
+ * One row (direction.md 43.1, 43.5): a card with the kind strip, the date cell, then the content,
+ * stacked: the kind, the 확정 badge (a forecast has none: its dashed border says it, and hidden
+ * text says "예상") and the next assault's badge, an event's banner, the name line, an assault's
+ * boss picture and its tactics link, the pickups, then the notes. The DOM keeps the reading order.
  */
-function ForecastRow({
-  item,
-  now,
-  counts,
-}: {
-  item: ForecastItem;
-  now: Date;
-  counts: Map<string, number>;
-}) {
+function ForecastRow({ item, now, next }: { item: ForecastItem; now: Date; next: boolean }) {
   const cell = dateCell(item, now);
   const alone = kindOnly(item);
   const forecast = item.state === 'forecast';
@@ -225,9 +201,6 @@ function ForecastRow({
           </small>
         ))}
       </div>
-      {item.kind === 'event' && item.event?.bannerUrl && !alone && (
-        <Banner src={item.event.bannerUrl} />
-      )}
       <div className="future-main">
         <p className="future-kind">
           <span className="future-k">{KIND_LABELS[item.kind]}</span>
@@ -236,9 +209,14 @@ function ForecastRow({
           ) : (
             <span className="future-confirmed">{STATE_LABELS.confirmed}</span>
           )}
+          {next && <span className="future-next-badge">다음 {KIND_LABELS[item.kind]}</span>}
         </p>
+        {item.kind === 'event' && item.event?.bannerUrl && !alone && (
+          <Banner src={item.event.bannerUrl} />
+        )}
         {!alone && item.kind !== 'pickup' && <NameLine item={item} />}
-        {item.assault && <TacticsLink query={tacticQuery(item)} counts={counts} />}
+        {item.assault && <BossArt assault={item.assault} />}
+        {item.assault && <TacticsLink query={tacticQuery(item)} />}
         {item.kind === 'event' &&
           item.pickups.map((pickup) => {
             const head = pickupHeadLine(item, pickup, seoulYear(now));
@@ -264,20 +242,43 @@ function rowNote(item: ForecastItem): string | null {
   return forecastPickup ? BUNDLE_HINT : null;
 }
 
-/** "이 보스 택틱 N개 ›", or with none "아직 택틱 없음 · 첫 택틱 쓰기 ›" (43.1); nothing until known. */
-function TacticsLink({ query, counts }: { query: string | null; counts: Map<string, number> }) {
-  const count = query === null ? undefined : counts.get(query);
-  if (query === null || count === undefined) return null;
-  if (count === 0)
-    return (
-      <Link className="future-link" to="/tactics/new">
-        아직 택틱 없음 · 첫 택틱 쓰기
-      </Link>
-    );
+/** "이 보스 택틱 보기 ›", the quiet text action to the boss's tactic list; no count (43.5 item 1). */
+function TacticsLink({ query }: { query: string | null }) {
+  if (query === null) return null;
   return (
-    <Link className="future-link" to={`/tactics?${query}`}>
-      이 보스 택틱 {count}개
+    <Link className="future-tactics" to={`/tactics?${query}`}>
+      이 보스 택틱 보기
     </Link>
+  );
+}
+
+/**
+ * The boss (43.5 item 2): its lobby picture over the lobby background of the season's terrain, the
+ * My tactics card's pair, whole at their 923:284; without a picture, or when one fails, the
+ * terrain's gradient. Decoration for the eye (the name line says the boss): `aria-hidden`, `alt=""`.
+ */
+function BossArt({ assault }: { assault: NonNullable<ForecastItem['assault']> }) {
+  const background = usePicture(assault.lobbyBgUrl);
+  const portrait = useFace(assault.portraitUrl);
+  return (
+    <span className="future-boss-art" aria-hidden="true">
+      <span
+        key={background ?? ''}
+        className={
+          background ? 'future-boss-bg' : `future-boss-bg is-fallback is-${assault.terrain}`
+        }
+        style={background ? { backgroundImage: `url(${JSON.stringify(background)})` } : undefined}
+      />
+      {portrait.src && (
+        <img
+          key={portrait.src}
+          className="future-boss-pic"
+          src={portrait.src}
+          alt=""
+          onError={portrait.fail}
+        />
+      )}
+    </span>
   );
 }
 
@@ -299,7 +300,7 @@ function CompactPortraits({ students }: { students: ForecastItem['students'] }) 
   );
 }
 
-/** An event's banner, small and cropped to the middle (43.1); gone when it fails. alt="". */
+/** An event's banner, whole at its own ratio, at most 22rem (43.5 item 3); gone when it fails. alt="". */
 function Banner({ src }: { src: string }) {
   const banner = useFace(src);
   if (banner.src === null) return null;
@@ -334,14 +335,18 @@ function NameLine({ item }: { item: ForecastItem }) {
       if (item.startsBy)
         return (
           <span className="future-name">
-            {item.timeAttacks.map((each) => DUNGEON_LABELS[each.dungeonType]).join(' · ')}
+            {item.timeAttacks.map((each) => DRILL_NAMES[each.dungeonType]).join(' · ')}
           </span>
         );
       const drill = item.timeAttack;
       if (!drill) return null;
       return (
         <span className="future-name">
-          <span className="future-boss">{DUNGEON_LABELS[drill.dungeonType]}</span>
+          {/* The game's drill icon is not read yet: a CSS stand-in with the first syllable (43.5 item 4). */}
+          <span className="future-drill-icon" aria-hidden="true">
+            {DRILL_NAMES[drill.dungeonType].charAt(0)}
+          </span>
+          <span className="future-boss">{DRILL_NAMES[drill.dungeonType]}</span>
           <span className="future-meta">
             <TerrainName terrain={drill.terrain} />
             {drill.armorTypes.map((armor) => (
