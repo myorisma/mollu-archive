@@ -180,7 +180,13 @@ async function expectName(page: Page, name: string, assist: boolean, where: stri
   // The name's own box stays within the 44px row (the row itself may be taller for another cell,
   // such as the wide star picker).
   const box = await head.locator('.growth-who-in').boundingBox();
-  expect(box?.height).toBeLessThanOrEqual(44.5);
+  expect(box?.height, `${where}: name box height`).toBeLessThanOrEqual(44.5);
+  // On a phone only the name could grow the row: it stays 44px (and the 1px line over it).
+  if ((page.viewportSize()?.width ?? 0) < 768) {
+    const row = await head.boundingBox();
+    expect(row?.height, `${where}: row height`).toBeGreaterThanOrEqual(44);
+    expect(row?.height, `${where}: row height`).toBeLessThanOrEqual(45);
+  }
 }
 
 test('student names in the 학생 상세 스펙 table stay on one line at every width', async ({
@@ -247,6 +253,9 @@ test('the names do not widen the student column or take the scroll room of the t
         who: who.getBoundingClientRect().width,
         perfect: perfect.getBoundingClientRect().width,
         scroll: scroll.scrollWidth,
+        inner: scroll.clientWidth,
+        page: document.documentElement.scrollWidth,
+        window: window.innerWidth,
         grid: Math.ceil(grid.getBoundingClientRect().width),
       };
     });
@@ -257,5 +266,12 @@ test('the names do not widen the student column or take the scroll room of the t
       `scroll width is the table's at ${width}px`,
     ).toBeLessThanOrEqual(1);
     expect(sizes.perfect).toBe(89);
+    if (width <= 390) {
+      // The table scrolls sideways inside its box, and the page does not.
+      expect(sizes.scroll, `the box scrolls at ${width}px`).toBeGreaterThan(sizes.inner);
+      expect(sizes.page, `the page does not scroll at ${width}px`).toBeLessThanOrEqual(
+        sizes.window,
+      );
+    }
   }
 });
