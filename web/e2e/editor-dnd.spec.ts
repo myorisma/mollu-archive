@@ -388,21 +388,23 @@ test('the mouse drags a palette chip into a card and between cards', async ({ pa
   const below = await page.locator('.edit-steps > li.step-divider-edit').boundingBox();
   if (!above || !below) throw new Error('not drawn');
   const gap = (above.y + above.height + below.y) / 2;
-  // The divider's place in the list, not on the screen: near the window's foot the carry scrolls
-  // the page a few pixels.
-  const inList = () =>
+  // The divider's place on the page, not on the screen: near the window's foot the carry scrolls
+  // the page a few pixels (dnd-kit's auto-scroll).
+  const onPage = () =>
     page
       .locator('.edit-steps > li.step-divider-edit')
-      .evaluate(
-        (divider) =>
-          divider.getBoundingClientRect().top -
-          (divider.parentElement?.getBoundingClientRect().top ?? Number.NaN),
-      );
-  const placed = await inList();
+      .evaluate((divider) => {
+        let scrolled = 0;
+        for (let box = divider.parentElement; box; box = box.parentElement) {
+          scrolled += box.scrollTop;
+        }
+        return divider.getBoundingClientRect().top + scrolled;
+      });
+  const placed = await onPage();
   await carry(page, chip, { x: below.x + below.width / 2, y: gap });
   await expect(page.locator('.edit-steps > li.step-new-slot')).toHaveCount(1);
   // The bar takes no room: the steps under it stay where they were.
-  expect(await inList()).toBe(placed);
+  expect(await onPage()).toBe(placed);
   await page.mouse.up();
   await expect(page.locator('.step-new-slot')).toHaveCount(0);
   await expect(announced(page, /^EX .+ 블록을 새 카드에 담아 3번째에 추가했습니다.$/)).toHaveCount(
