@@ -391,15 +391,13 @@ test('the mouse drags a palette chip into a card and between cards', async ({ pa
   // The divider's place on the page, not on the screen: near the window's foot the carry scrolls
   // the page a few pixels (dnd-kit's auto-scroll).
   const onPage = () =>
-    page
-      .locator('.edit-steps > li.step-divider-edit')
-      .evaluate((divider) => {
-        let scrolled = 0;
-        for (let box = divider.parentElement; box; box = box.parentElement) {
-          scrolled += box.scrollTop;
-        }
-        return divider.getBoundingClientRect().top + scrolled;
-      });
+    page.locator('.edit-steps > li.step-divider-edit').evaluate((divider) => {
+      let scrolled = 0;
+      for (let box = divider.parentElement; box; box = box.parentElement) {
+        scrolled += box.scrollTop;
+      }
+      return divider.getBoundingClientRect().top + scrolled;
+    });
   const placed = await onPage();
   await carry(page, chip, { x: below.x + below.width / 2, y: gap });
   await expect(page.locator('.edit-steps > li.step-new-slot')).toHaveCount(1);
