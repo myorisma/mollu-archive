@@ -6,12 +6,13 @@ import {
   expectFits,
   expectPreviewFacesFill,
   findStudent,
+  hideAriaReflection,
   pickerSearch,
   SMALL_DOCUMENT,
   type TacticFields,
 } from './editor';
 import { inkAboveOnWholePixel } from './ink';
-import { READ_BOSS } from './tactics';
+import { READ_BOSS, waitFilterReady } from './tactics';
 import { applyDarkTheme } from './theme-attribute';
 
 // Step 11's list screens in the browser (plan step 11; direction.md 5.1a, 5.7, 5.9): the
@@ -168,6 +169,7 @@ test('the list filters and sorts by keyboard, the conditions in the address', as
   await twoPublic(context, page);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/tactics');
+  await waitFilterReady(page);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('택틱 목록');
   await expect(page.locator('.list-count')).toHaveText('2개');
   await expectTitles(page, [SECOND, FIRST]);
@@ -214,6 +216,7 @@ test('the list filters and sorts by keyboard, the conditions in the address', as
   const visitor = await context.browser()?.newPage();
   if (!visitor) throw new Error('no browser');
   await visitor.goto('/tactics');
+  await waitFilterReady(visitor);
   await expect(visitor.locator('main .board-list .mine-likes')).toHaveText([
     '좋아요 0',
     '좋아요 1',
@@ -331,6 +334,7 @@ test('the list filters and sorts by keyboard, the conditions in the address', as
 
   // A load with a detailed condition opens the fold on its own.
   await page.goto('/tactics?minParties=2&sort=likes');
+  await waitFilterReady(page);
   await expect(detail).toHaveAttribute('aria-expanded', 'true');
   await expect(detail).toHaveText('상세 조건 · 1개 선택');
   await expect(page.getByRole('combobox', { name: '파티 수 최소' })).toHaveText('2');
@@ -339,7 +343,7 @@ test('the list filters and sorts by keyboard, the conditions in the address', as
   await expect(detail).toHaveAttribute('aria-expanded', 'false');
   await expect(detail).toHaveText('상세 조건 · 1개 선택');
   await page
-    .locator('.filter-head')
+    .locator('.filter-detail-bar')
     .getByRole('button', { name: /조건 초기화/ })
     .click();
   await expect(page).toHaveURL('/tactics?sort=likes');
@@ -349,6 +353,7 @@ test('the list filters and sorts by keyboard, the conditions in the address', as
   await expect(page).toHaveURL('/tactics?minParties=2&sort=likes');
   await expect(detail).toHaveAttribute('aria-expanded', 'true');
   await page.goto('/tactics?difficulty=hardcore&sort=likes');
+  await waitFilterReady(page);
   await expect(detail).toHaveAttribute('aria-expanded', 'false');
 
   // The address alone opens the same: a new load reads it back into the panel.
@@ -454,6 +459,7 @@ test('a filter button applies at once; the loader dims the cards and shows its b
   await twoPublic(context, page);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/tactics');
+  await waitFilterReady(page);
   await expectTitles(page, [SECOND, FIRST]);
   const listPage = page.locator('main .list-page');
   const bar = page.locator('main .list-progress');
@@ -512,12 +518,55 @@ test('a filter button applies at once; the loader dims the cards and shows its b
   ).toBe(0);
 });
 
+// The panel is drawn at first paint while its students and bosses load (direction.md 5.9 "While
+// waiting", 2026-12-12): the cards do not drop when the pickers come alive.
+test('the cards stay put when the filter panel finishes loading, at 1280 and 390', async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(2 * 60_000);
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  await twoPublic(context, page);
+  const isBase = (url: URL) =>
+    url.pathname === '/api/v1/students' || url.pathname === '/api/v1/bosses';
+  // The base answers wait at a gate, opened once the cards are measured: no timing.
+  let release = () => {};
+  let gate = Promise.resolve();
+  await page.route(isBase, async (route) => {
+    await gate;
+    await route.continue();
+  });
+  const boss = page.getByRole('combobox', { name: '보스' });
+  const firstCard = listOf(page).locator(':scope > li').first();
+  const top = async () => (await firstCard.boundingBox())?.y ?? Number.NaN;
+  for (const width of [1280, 390]) {
+    gate = new Promise((resolve) => {
+      release = () => resolve();
+    });
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/tactics');
+    await expect(firstCard).toBeVisible();
+    // The list is drawn before the base data, and the panel's folds already open: the boss
+    // picker is there and still off.
+    if (width < 768) await page.locator('details.filter-fold > summary').click();
+    await page.getByRole('button', { name: /^상세 조건/ }).click();
+    await expect(boss).toHaveAttribute('aria-disabled', 'true');
+    const before = await top();
+    release();
+    await expect(boss).not.toHaveAttribute('aria-disabled');
+    const after = await top();
+    expect(Math.abs(after - before), `${width}: the first card moved`).toBeLessThanOrEqual(2);
+  }
+});
+
 test('every filter condition box is 56px, and each toggle group is one row on a phone', async ({
   page,
 }) => {
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/tactics');
+    await waitFilterReady(page);
+    await hideAriaReflection(page);
     if (width < 768) await page.locator('details.filter-fold > summary').click();
     await page.getByRole('button', { name: /^상세 조건/ }).click();
     const boxes = [
@@ -530,10 +579,15 @@ test('every filter condition box is 56px, and each toggle group is one row on a 
       ),
     ];
     for (const box of boxes) {
-      expect((await box.boundingBox())?.height, `${width} ${await box.textContent()}`).toBe(56);
+      expect((await box.boundingBox())?.height, `${width} ${await box.textContent()}`).toBeCloseTo(
+        56,
+        2,
+      );
     }
     // The actions stay 44px (40.1a).
-    expect((await page.getByRole('button', { name: /^상세 조건/ }).boundingBox())?.height).toBe(44);
+    expect(
+      (await page.getByRole('button', { name: /^상세 조건/ }).boundingBox())?.height,
+    ).toBeCloseTo(44, 2);
     // No value sits alone on a row (40.6).
     for (const name of ['콘텐츠', '지형', '타입']) {
       const tops = await page
@@ -545,12 +599,37 @@ test('every filter condition box is 56px, and each toggle group is one row on a 
   }
 });
 
+// The panel's "택틱 조건" heading is hidden and found even with the phone's fold closed; its reset
+// is a quiet button at the end of the 상세 조건 row, drawn only while a condition is set (49).
+test('the filter reset sits on the detail row, only with a condition, at 1280 and 390', async ({
+  page,
+}) => {
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/tactics?minParties=2');
+    await waitFilterReady(page);
+    await expect(page.getByRole('heading', { level: 2, name: '택틱 조건' })).toHaveCount(1);
+    if (width < 768) await page.locator('details.filter-fold > summary').click();
+    const panel = page.getByRole('region', { name: '택틱 조건' });
+    const reset = panel.locator('.filter-detail-bar').getByRole('button', { name: '조건 초기화' });
+    await expect(reset).toHaveText('초기화');
+    expect((await reset.boundingBox())?.height, `${width}: reset height`).toBeGreaterThanOrEqual(
+      44,
+    );
+    await pressByKeyboard(page, reset);
+    await expect(page).toHaveURL('/tactics');
+    await expect(reset).toHaveCount(0);
+    await expect(panel.getByRole('button', { name: /^상세 조건/ })).toBeFocused();
+  }
+});
+
 // A list that opens under a pointer resting where it opens keeps the keyboard's row: only a real
 // pointer move takes the row, not the row appearing under it. QA's case: 상세 조건 pressed, the
 // mouse left there, 난이도 opened by ↓, and Enter picked the row under the pointer.
 test('a list opening under a resting pointer keeps the keyboard row', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto('/tactics');
+  await waitFilterReady(page);
   await page.locator('details.filter-fold > summary').click();
   for (const name of ['난이도', '보스']) {
     const box = page.getByRole('combobox', { name });
@@ -680,6 +759,7 @@ test('the home, the 총력전·대결전 screen, the list and the liked filter f
       await shot(each, `${theme}-raids-${width}`);
 
       await each.goto(`/tactics?boss=${READ_BOSS.key}&include=20001&sort=likes`);
+      await waitFilterReady(each);
       await expectTitles(each, [FIRST]);
       if (width < 768) {
         // Folded on a phone: the count in the summary, the picked conditions under it.
@@ -767,4 +847,43 @@ test('the empty party 1 box sits in the middle of its plate', async ({ page, con
       expect.soft(Math.abs(gaps.left - gaps.right), at).toBeLessThanOrEqual(0.5);
     }
   }
+});
+
+// My tactics with the list's filter (direction.md 41): 공개 범위 narrows, the sort is its own, the
+// count sits in the results head, and an empty answer with conditions says so with 조건 초기화.
+test('My tactics filters by 공개 범위 and sorts by likes, the conditions in the address', async ({
+  page,
+  context,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const [first] = await twoPublic(context, page);
+  await send(context, page, 'PATCH', `/api/v1/tactics/${first}/visibility`, {
+    visibility: 'link',
+  });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/me/tactics');
+  await expectTitles(page, [SECOND, FIRST]);
+  await expect(page.locator('main .list-count')).toHaveText('2개');
+  await expect(page.getByRole('button', { name: /좋아요한 택틱/ })).toHaveCount(0);
+
+  const range = page.getByRole('group', { name: '공개 범위' });
+  await range.getByRole('button', { name: '링크 공유' }).click();
+  await expect(page).toHaveURL(/\/me\/tactics\?visibility=link$/);
+  await expectTitles(page, [FIRST]);
+  await expect(page.locator('main .list-count')).toHaveText('1개');
+
+  await range.getByRole('button', { name: '링크 공유' }).click();
+  await expect(page).toHaveURL(/\/me\/tactics$/);
+  await page.locator('main label.segment', { hasText: '좋아요순' }).click();
+  await expect(page).toHaveURL(/\/me\/tactics\?sort=likes$/);
+  await expectTitles(page, [FIRST, SECOND]);
+
+  await page.goto('/me/tactics?visibility=private');
+  await expect(page.getByText('조건에 맞는 택틱이 없습니다.')).toBeVisible();
+  await page
+    .locator('main .list-empty')
+    .getByRole('button', { name: /조건 초기화/ })
+    .click();
+  await expect(page).toHaveURL(/\/me\/tactics$/);
+  await expectTitles(page, [SECOND, FIRST]);
 });

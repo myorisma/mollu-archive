@@ -35,7 +35,7 @@ const DOCUMENT = {
               type: 'basic',
               id: 'c',
               studentId: 10001,
-              target: { kind: 'student', studentId: 10001 },
+              target: { kind: 'student', studentId: 10004 },
             },
             { type: 'custom', id: 'd', label: '직접 블록' },
             { type: 'ex', id: 'g', studentId: 10004, target: { kind: 'boss' } },
@@ -72,38 +72,40 @@ async function open(page: Page, context: Parameters<typeof createTactic>[0]) {
   await expect(item(page, 'a')).toBeVisible();
 }
 
-test('a block with a target is one 60px plate, and the card being edited keeps a pale one', async ({
+test('a block with a target is one 44px plate, and the card being edited keeps a pale one', async ({
   page,
   context,
 }) => {
   await open(page, context);
 
-  const plate = await item(page, 'a').evaluate((element) => {
+  const look = await item(page, 'a').evaluate((element) => {
     const style = getComputedStyle(element);
     return {
       edge: style.borderTopWidth,
       round: style.borderTopLeftRadius,
       padding: style.padding,
+      shadow: style.boxShadow,
       height: element.getBoundingClientRect().height,
     };
   });
-  const { height, ...look } = plate;
-  expect(look).toEqual({ edge: '2px', round: '10px', padding: '6px 8px 6px 6px' });
-  expect(height).toBeCloseTo(60, 1);
-  // A form badge (-2px on the face, top-left) stays at least 4px inside the frame's 2px edge, top and
-  // left. The top gap is exactly 4px, so half a pixel is allowed for rounding.
+  expect(look.edge).toBe('0px');
+  expect(look.round).toBe('8px');
+  expect(look.padding).toBe('0px 6px 0px 0px');
+  expect(look.height).toBeCloseTo(44, 1);
+  // The badge is 2px inside the plate's corner, on the 44px face and on the 32px target.
   const formed = item(page, 'g');
   const plateBox = await box(formed);
-  const badge = await box(formed.locator('.form-badge'));
-  expect(badge.y - (plateBox.y + 2)).toBeGreaterThanOrEqual(3.5);
-  expect(badge.x - (plateBox.x + 2)).toBeGreaterThanOrEqual(3.5);
+  const badges = formed.locator('.form-badge');
+  const badge = await box(badges.first());
+  expect(badge.y - plateBox.y).toBeCloseTo(2, 1);
+  expect(badge.x - plateBox.x).toBeCloseTo(2, 1);
   // No names under the faces.
   await expect(page.locator('.edit-steps .block .student-name')).toHaveCount(0);
 
   // Without a target, in the card being edited: the same plate in --line, round the face and "+".
   const pale = item(page, 'b');
   await expect(pale).toHaveClass(/\bis-pale\b/);
-  expect((await box(pale)).height).toBeCloseTo(60, 1);
+  expect((await box(pale)).height).toBeCloseTo(44, 1);
   const colours = await page.evaluate(() => {
     const probe = document.createElement('span');
     document.body.append(probe);
@@ -114,12 +116,11 @@ test('a block with a target is one 60px plate, and the card being edited keeps a
     probe.remove();
     return { line, strong };
   });
-  expect(await pale.evaluate((element) => getComputedStyle(element).borderTopColor)).toBe(
-    colours.line,
-  );
-  expect(await item(page, 'a').evaluate((e) => getComputedStyle(e).borderTopColor)).toBe(
-    colours.strong,
-  );
+  const shadowOf = (id: string) =>
+    item(page, id).evaluate((element) => getComputedStyle(element).boxShadow);
+  expect(await shadowOf('b')).toContain(colours.line);
+  expect(await shadowOf('b')).toContain('1.5px');
+  expect(await shadowOf('a')).toContain(colours.strong);
   const add = page.getByRole('button', { name: 'EX 학생10001 대상 고르기' });
   expect(await box(add)).toMatchObject({ width: 32, height: 32 });
   await expect(add).toHaveAttribute('aria-haspopup', 'dialog');
@@ -130,6 +131,74 @@ test('a block with a target is one 60px plate, and the card being edited keeps a
   expect(await bare.evaluate((element) => getComputedStyle(element).borderTopWidth)).toBe('0px');
   await expect(page.locator('#card-s2 .target-add')).toHaveCount(0);
   await expect(closed.nth(1)).toHaveClass(/\bis-framed\b/);
+  expect((await box(closed.nth(1))).height).toBeCloseTo(44, 1);
+});
+
+test('a mixed row is one 44px line, and the 32px target badge sits 2px in as well', async ({
+  page,
+  context,
+}) => {
+  await open(page, context);
+  const row = await Promise.all(['a', 'b', 'd'].map(async (id) => box(item(page, id))));
+  for (const each of row) {
+    expect(each.height).toBeCloseTo(44, 1);
+    expect(each.y).toBeCloseTo(row[0].y, 1);
+  }
+  const target = item(page, 'c').locator('.block-target .face-frame-32');
+  const badge = await box(target.locator('.form-badge'));
+  const face = await box(target);
+  expect(badge.x - face.x).toBeCloseTo(2, 1);
+  expect(badge.y - face.y).toBeCloseTo(2, 1);
+});
+
+test('the press covers the whole plate, its right 6px too, at least 44px high', async ({
+  page,
+  context,
+}) => {
+  await open(page, context);
+  const plate = item(page, 'a');
+  const plateBox = await box(plate);
+  expect(plateBox.height).toBeGreaterThanOrEqual(44);
+  const hit = await plate.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    const at = document.elementFromPoint(rect.right - 3, rect.top + rect.height / 2);
+    return at !== null && element.contains(at) && at.closest('.block-press') !== null;
+  });
+  expect(hit).toBe(true);
+  await page.mouse.click(plateBox.x + plateBox.width - 3, plateBox.y + plateBox.height / 2);
+  await expect(plate).toHaveClass(/\bis-chosen\b/);
+});
+
+test('in forced colors a chosen and a focused plate keep both the line and the ring', async ({
+  page,
+  context,
+}) => {
+  await open(page, context);
+  await page.emulateMedia({ forcedColors: 'active' });
+  const plate = item(page, 'a');
+  const look = () =>
+    plate.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        border: style.borderTopWidth,
+        borderStyle: style.borderTopStyle,
+        outline: style.outlineStyle,
+        height: element.getBoundingClientRect().height,
+      };
+    });
+  expect(await look()).toMatchObject({ border: '1px', borderStyle: 'solid', outline: 'none' });
+  expect((await look()).height).toBeCloseTo(44, 1);
+
+  await page.locator('[data-focus="block-a"]').click();
+  await expect(plate).toHaveClass(/\bis-chosen\b/);
+  expect(await look()).toMatchObject({ border: '1px', outline: 'solid' });
+
+  await page.locator('[data-focus="block-c"]').focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Tab');
+  const focused = item(page, 'c');
+  expect(await focused.evaluate((e) => getComputedStyle(e).borderTopWidth)).toBe('1px');
+  expect(await focused.evaluate((e) => getComputedStyle(e).outlineStyle)).toBe('solid');
 });
 
 test('hover lifts the plate and shows the red × and the target "−"', async ({ page, context }) => {
@@ -142,13 +211,17 @@ test('hover lifts the plate and shows the red × and the target "−"', async ({
   await page.locator('[data-focus="block-a"]').hover();
   await expect(remove).toBeVisible();
   await expect.poll(async () => (await box(plate)).y).toBeCloseTo(before.y - 3, 0);
+  // The lift is a 0.12s transition: read the plate and its × once it has ended, not on the way.
+  await plate.evaluate((element) =>
+    Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished)),
+  );
   const lifted = await box(plate);
   const x = await box(remove);
   expect(x.width).toBeCloseTo(24, 1);
   expect(x.height).toBeCloseTo(24, 1);
-  // On the frame's top right, 14px above it and 12px past its right.
-  expect(x.y - lifted.y).toBeCloseTo(-14, 0);
-  expect(x.x + x.width - (lifted.x + lifted.width)).toBeCloseTo(12, 0);
+  // On the frame's top right, 16.5px above it and 18.5px past its right.
+  expect(x.y - lifted.y).toBeCloseTo(-16.5, 1);
+  expect(x.x + x.width - (lifted.x + lifted.width)).toBeCloseTo(18.5, 1);
   const minus = page.getByRole('button', { name: 'EX 학생10001 대상 보스 빼기' });
   await expect(minus).toBeVisible();
   const m = await box(minus);
@@ -211,12 +284,12 @@ test('the chosen block has ‹ › inside the card, and the list leaves them roo
   const e = await box(earlier);
   expect(e.width).toBeCloseTo(24, 1);
   expect(e.height).toBeCloseTo(24, 1);
-  // The first block's ‹ stays inside its card; the list has 18px above and 16px at the sides.
+  // The first block's ‹ stays inside its card; the list has 20px above and 16px at the sides.
   expect(e.x).toBeGreaterThanOrEqual(card.x);
   const padding = await page
     .locator('#card-s1 .block-list')
     .evaluate((element) => getComputedStyle(element).padding);
-  expect(padding).toBe('18px 16px 0px');
+  expect(padding).toBe('20px 16px 0px');
   const x = await box(page.getByRole('button', { name: 'EX 학생10001 블록 삭제' }).first());
   expect(x.y).toBeGreaterThanOrEqual(list.y);
 
@@ -393,4 +466,110 @@ test('the target picker and 내용 수정 give the focus back to the button the 
   await page.mouse.click(5, 5);
   await expect(words).toBeHidden();
   await expect(edit).toBeFocused();
+});
+
+// Every state that shows the × (hover, focus, chosen) lifts the block 3px, reduced motion included, so
+// there is no unlifted × to check.
+test('the red × of a chosen plate overlaps neither the "+" nor the ›', async ({
+  page,
+  context,
+}) => {
+  await open(page, context);
+  await page.locator('[data-focus="block-b"]').click();
+  const pale = item(page, 'b');
+  const remove = await box(pale.locator('.block-delete'));
+  for (const other of [pale.locator('.target-add'), pale.locator('.block-move.is-later')]) {
+    const o = await box(other);
+    const apart =
+      remove.x + remove.width <= o.x + 0.1 ||
+      o.x + o.width <= remove.x + 0.1 ||
+      remove.y + remove.height <= o.y + 0.1 ||
+      o.y + o.height <= remove.y + 0.1;
+    expect(apart, JSON.stringify({ remove, o })).toBe(true);
+  }
+});
+
+test('the red × and the target "−" do not overlap, the "−" hit area (4.5px more) included', async ({
+  page,
+  context,
+}) => {
+  await open(page, context);
+  await page.locator('[data-focus="block-a"]').click();
+  const plate = item(page, 'a');
+  const remove = await box(plate.locator('.block-delete'));
+  const minus = await box(plate.locator('.target-remove'));
+  const reach = 4.5;
+  const apart =
+    minus.x + minus.width + reach <= remove.x ||
+    remove.x + remove.width <= minus.x - reach ||
+    minus.y + minus.height + reach <= remove.y ||
+    remove.y + remove.height <= minus.y - reach;
+  expect(apart, JSON.stringify({ remove, minus })).toBe(true);
+});
+
+test('a chosen, lifted plate keeps its line under the float shadow', async ({ page, context }) => {
+  await open(page, context);
+  await page.locator('[data-focus="block-a"]').click();
+  const plate = item(page, 'a');
+  await expect(plate).toHaveClass(/\bis-chosen\b/);
+  const shadow = await plate.evaluate((element) => getComputedStyle(element).boxShadow);
+  expect(shadow).toMatch(/inset/);
+  expect(shadow).toContain('1.5px');
+});
+
+test('the red × overlaps neither ‹ › nor "+" on short and tall chosen blocks', async ({
+  page,
+  context,
+}) => {
+  // A student without a face is drawn as a name, so its block is short (about 32px, like the
+  // busy tactic's first block): the rows 'x' and 'y' are those, with and without a target.
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const faceless = [
+    { type: 'ex', id: 'x', studentId: 9001, target: { kind: 'boss' } },
+    { type: 'ex', id: 'y', studentId: 9001 },
+  ];
+  const publicId = await createTactic(context, page, {
+    document: {
+      ...DOCUMENT,
+      parties: [
+        {
+          ...DOCUMENT.parties[0],
+          steps: [
+            {
+              ...DOCUMENT.parties[0].steps[0],
+              blocks: [...DOCUMENT.parties[0].steps[0].blocks, ...faceless],
+            },
+          ],
+        },
+      ],
+    },
+  });
+  await openEditor(page, publicId);
+  await page.locator('#card-s1 .card-toggle').click();
+  await expect(item(page, 'a')).toBeVisible();
+  let shortest = 100;
+  for (const id of ['a', 'b', 'c', 'd', 'g', 'x', 'y']) {
+    await page.locator(`[data-focus="block-${id}"]`).click();
+    const block = item(page, id);
+    await expect(block).toHaveClass(/is-chosen/);
+    // The chosen block lifts 3px over 0.12s: read the boxes once it has come to rest, or the arrows
+    // are read higher than the × read a moment before.
+    await block.evaluate((element) =>
+      Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished)),
+    );
+    shortest = Math.min(shortest, (await box(block)).height);
+    const remove = await box(block.locator('.block-delete'));
+    const others = block.locator('.block-move, .target-add');
+    for (const other of await others.all()) {
+      const o = await box(other);
+      const apart =
+        remove.x + remove.width <= o.x + 0.1 ||
+        o.x + o.width <= remove.x + 0.1 ||
+        remove.y + remove.height <= o.y + 0.1 ||
+        o.y + o.height <= remove.y + 0.1;
+      expect(apart, JSON.stringify({ id, remove, o })).toBe(true);
+    }
+  }
+  // The faceless blocks are really short.
+  expect(shortest).toBeLessThan(40);
 });

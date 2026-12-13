@@ -1,6 +1,13 @@
 import { expect, type Page, type TestInfo, test } from '@playwright/test';
 import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
-import { createTactic, openEditor, openPreview, SMALL_DOCUMENT, titleBox } from './editor';
+import {
+  createTactic,
+  openEditor,
+  openPreview,
+  pageWidth,
+  SMALL_DOCUMENT,
+  titleBox,
+} from './editor';
 import { READ_BOSS, readPath } from './tactics';
 import { applyDarkTheme } from './theme-attribute';
 
@@ -126,7 +133,7 @@ test('퍼펙트 적용 fills and shuts a row, is saved, and is shown in the prev
 
   // The preview draws the edits before the save.
   await expect(preview.locator('.fcard-label > .visually-hidden')).toHaveText([', 5성, 전무 4성']);
-  await preview.getByText('학생 상세 스펙').click();
+  await preview.locator('.spec-details > summary').click();
   await expect(preview.locator('.spec-table tbody tr').first()).toContainText('Lv60');
   await preview.close();
 
@@ -277,7 +284,7 @@ test('on a phone the star cell is a chip that opens the same stars in a popover'
   const popBox = await pop.boundingBox();
   if (!chipBox || !popBox) throw new Error('no chip or popover');
   expect(popBox.x).toBeGreaterThanOrEqual(0);
-  expect(popBox.x + popBox.width).toBeLessThanOrEqual(390);
+  expect(popBox.x + popBox.width).toBeLessThanOrEqual(await pageWidth(page));
   expect(popBox.y).toBeGreaterThanOrEqual(chipBox.y + chipBox.height);
 
   await radio('전무 2').click();
@@ -351,10 +358,9 @@ test('a focused cell or star stops right of the sticky columns', async ({ page, 
   await expect(starRadio(page, who, '2성')).toBeFocused();
   await clear('700, arrow to 2성');
 
-  // A phone: the chip and the number cells, by Tab and Shift+Tab. (At 320 the columns leave less
-  // room than the chip's width, so it cannot stand clear of them whole.)
-  {
-    const width = 390;
+  // A phone: the chip and the number cells, by Tab and Shift+Tab. Where the room right of the
+  // columns is narrower than the chip, its start edge still stops at them; the screen cuts its tail.
+  for (const width of [390, 375, 360, 320]) {
     await page.setViewportSize({ width, height: 844 });
     await pushRight();
     await perfect(page, who).focus();
@@ -377,6 +383,50 @@ test('a focused cell or star stops right of the sticky columns', async ({ page, 
   }
 });
 
+// direction.md 51.1 (docs PR 329): on a phone the 학생 상세 스펙 fold and its table both reach the
+// 편성 surface's inner edges, one full-width band whose hairlines end where the table does.
+test('on a phone the fold and its table bleed to the inner edges of the 편성 surface together', async ({
+  page,
+  context,
+}) => {
+  await open(page, context);
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    const scroller = page.locator('.party-panel:not([hidden]) .growth-scroll');
+    await expect(scroller).toBeVisible();
+    const edges = await scroller.evaluate((element) => {
+      const fold = element.closest('.growth')?.getBoundingClientRect();
+      const surface = element.closest('.party-setup');
+      const outer = surface?.getBoundingClientRect();
+      const left = (outer?.left ?? Number.NaN) + (surface?.clientLeft ?? Number.NaN);
+      const right = left + (surface?.clientWidth ?? Number.NaN);
+      const table = element.getBoundingClientRect();
+      return {
+        fold: [fold?.left, fold?.right],
+        table: [table.left, table.right],
+        surface: [left, right],
+        sideways:
+          document.documentElement.scrollWidth -
+          document.documentElement.getBoundingClientRect().width,
+      };
+    });
+    for (const [name, [left, right]] of [
+      ['fold', edges.fold],
+      ['table', edges.table],
+    ] as const) {
+      expect(
+        Math.abs((left ?? Number.NaN) - edges.surface[0]),
+        `${width}: ${name} left`,
+      ).toBeLessThanOrEqual(0.5);
+      expect(
+        Math.abs((right ?? Number.NaN) - edges.surface[1]),
+        `${width}: ${name} right`,
+      ).toBeLessThanOrEqual(0.5);
+    }
+    expect(edges.sideways, `${width}: no sideways scroll`).toBeLessThanOrEqual(0);
+  }
+});
+
 test('the table scrolls alone on a phone, the student and 퍼펙트 적용 columns staying', async ({
   page,
   context,
@@ -389,7 +439,9 @@ test('the table scrolls alone on a phone, the student and 퍼펙트 적용 colum
   await expect.poll(spare).toBeGreaterThan(0);
   expect(
     await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      () =>
+        document.documentElement.scrollWidth -
+        document.documentElement.getBoundingClientRect().width,
     ),
   ).toBeLessThanOrEqual(0);
   const head = box.getByRole('rowheader').first();
@@ -628,4 +680,54 @@ test('an empty cell drops its "–" while it has the focus and shows it again wh
   await off.focus();
   await expect(off).toBeFocused();
   expect(await dash(off)).not.toBe('rgba(0, 0, 0, 0)');
+});
+
+// A party's fold follows the party, not its place: through a removal, its undo and its redo.
+test('each party keeps its folded table through a removal, its undo and its redo', async ({
+  page,
+  context,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const [party] = SMALL_DOCUMENT.parties;
+  // A student stands in one party only (the server refuses it twice), so 나 has its own three.
+  const second = [10002, 10003, 20002];
+  const parties = [
+    { ...party, name: '가' },
+    {
+      ...party,
+      name: '나',
+      members: party.members.map((member, at) => ({ ...member, studentId: second[at] })),
+      startSkills: [10002],
+    },
+  ];
+  const publicId = await createTactic(context, page, {
+    document: { ...SMALL_DOCUMENT, parties },
+  });
+  await openEditor(page, publicId);
+  const tabs = page.locator('.party-tab');
+  const history = (name: string) => page.getByRole('button', { name, exact: true }).first();
+
+  await page.locator('.party-panel:not([hidden]) .growth > summary').click();
+  await expect(table(page)).toBeHidden();
+  await page.getByRole('button', { name: '1파티 삭제' }).click();
+  await page
+    .getByRole('dialog', { name: '파티 삭제' })
+    .getByRole('button', { name: '파티 삭제' })
+    .click();
+  await expect(tabs).toHaveText(['나']);
+  await expect(table(page)).toBeVisible();
+
+  await history('실행 취소').click();
+  await expect(tabs).toHaveText(['가', '나']);
+  await expect(tabs.first()).toHaveAttribute('aria-selected', 'true');
+  await expect(table(page)).toBeHidden();
+  await tabs.nth(1).click();
+  await expect(table(page)).toBeVisible();
+
+  await history('다시 실행').click();
+  await expect(tabs).toHaveText(['나']);
+  await expect(table(page)).toBeVisible();
+  await history('실행 취소').click();
+  await tabs.first().click();
+  await expect(table(page)).toBeHidden();
 });

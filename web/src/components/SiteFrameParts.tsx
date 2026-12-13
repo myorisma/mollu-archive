@@ -9,9 +9,6 @@ import { SiteNotices } from './SiteNotices';
  * link, the logo link, the footer and the drawer's open state.
  */
 
-/** The guest's hint over 로그인 (direction.md 5.1a "Account place", 31.1 "Sidebar foot"). */
-export const GUEST_HINT = '로그인하면 내 택틱과 내 기록을 모아 볼 수 있어요.';
-
 /**
  * "본문으로 건너뛰기", the first tab stop (direction.md 5.1a, 31.1). It moves the focus itself:
  * following "#main" would be a history move, which the router hears, and the editor would ask

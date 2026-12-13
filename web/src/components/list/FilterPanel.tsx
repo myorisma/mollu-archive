@@ -23,6 +23,7 @@ import {
   withParties,
 } from '../../tactic/listFilter';
 import type { TacticNames } from '../../tactic/names';
+import { VISIBILITIES } from '../../tactic/visibility';
 import { BossPicker } from '../BossPicker';
 import { Dropdown } from '../Dropdown';
 import { StarGroup } from '../editor/StarPicker';
@@ -90,29 +91,52 @@ export function FilterPanel({
   data,
   change,
   detail,
-  member = false,
+  liked = false,
+  visibility = false,
+  loading = false,
+  failed = false,
+  headingId,
 }: {
   filter: ListFilter;
   data: FilterData;
   change: FilterChange;
   detail: DetailFold;
-  /** A member also has "좋아요한 택틱" (direction.md 5.9 "좋아요한 택틱 filter"). */
-  member?: boolean;
+  /** The list's "좋아요한 택틱", a member's (direction.md 5.9 "좋아요한 택틱 filter"). */
+  liked?: boolean;
+  /** My tactics' 공개 범위 (direction.md 41). */
+  visibility?: boolean;
+  /** While the students and bosses load: the panel is drawn, its pickers off (5.9 "While waiting"). */
+  loading?: boolean;
+  /** They failed to load: the pickers stay off, and nothing says they are still coming. */
+  failed?: boolean;
+  /** The folded form draws the heading before its fold and names it here (direction.md 49.1). */
+  headingId?: string;
 }) {
-  const headId = useId();
+  const ownHeadingId = useId();
   const detailId = useId();
+  const toggleRef = useRef<HTMLButtonElement>(null);
   const count = detailCount(filter);
   return (
-    <section className="filter" aria-labelledby={headId}>
-      <div className="filter-head">
-        <h2 id={headId}>조건</h2>
-        <ClearButton filter={filter} change={change} />
-      </div>
-      <BossConditions filter={filter} data={data} change={change} member={member} />
+    <section className="filter surface" aria-labelledby={headingId ?? ownHeadingId}>
+      {!headingId && (
+        <h2 id={ownHeadingId} className="visually-hidden">
+          택틱 조건
+        </h2>
+      )}
+      <BossConditions
+        filter={filter}
+        data={data}
+        change={change}
+        liked={liked}
+        visibility={visibility}
+        loading={loading}
+        failed={failed}
+      />
       {/* The toggle at the start of the dotted line: a button, not <details>, so the page can
           open it (direction.md 5.9 "Detail fold"). */}
       <div className="filter-detail-bar">
         <button
+          ref={toggleRef}
           type="button"
           className="tool-button filter-detail-toggle"
           aria-expanded={detail.open}
@@ -124,11 +148,27 @@ export function FilterPanel({
           {count > 0 && <span className="filter-detail-count"> · {count}개 선택</span>}
         </button>
         <hr className="filter-sep" />
+        {hasConditions(filter) && (
+          // Quiet reset at the row's end (direction.md 49.2). It leaves with the press, so the
+          // focus goes to the toggle.
+          <button
+            type="button"
+            className="filter-reset"
+            aria-label="조건 초기화"
+            onClick={() => {
+              change(clearConditions(filter));
+              toggleRef.current?.focus();
+            }}
+          >
+            <span className="filter-reset-icon" aria-hidden="true" />
+            초기화
+          </button>
+        )}
       </div>
       <div id={detailId} className="filter-detail" hidden={!detail.open}>
-        <StudentRow kind="include" filter={filter} data={data} change={change} />
-        <StudentRow kind="exclude" filter={filter} data={data} change={change} />
-        <StudentRow kind="assist" filter={filter} data={data} change={change} />
+        <StudentRow kind="include" filter={filter} data={data} change={change} loading={loading} />
+        <StudentRow kind="exclude" filter={filter} data={data} change={change} loading={loading} />
+        <StudentRow kind="assist" filter={filter} data={data} change={change} loading={loading} />
         <GradeMatchRow filter={filter} change={change} />
         <PartiesRow filter={filter} change={change} />
       </div>
@@ -257,12 +297,18 @@ function BossConditions({
   filter,
   data,
   change,
-  member,
+  liked,
+  visibility,
+  loading,
+  failed,
 }: {
   filter: ListFilter;
   data: FilterData;
   change: FilterChange;
-  member: boolean;
+  liked: boolean;
+  visibility: boolean;
+  loading: boolean;
+  failed: boolean;
 }) {
   const set = (part: Partial<ListFilter>) => change({ ...filter, ...part });
   return (
@@ -273,8 +319,10 @@ function BossConditions({
         bosses={data.bosses}
         value={filter.boss}
         onChange={(boss) => set({ boss })}
-        empty="전체"
+        // A boss from the address already filters the list: not "전체" until its name is known.
+        empty={loading && !failed && filter.boss !== null ? '불러오는 중' : '전체'}
         emptyOption
+        disabled={loading}
       />
       <Toggles
         label="콘텐츠"
@@ -308,7 +356,15 @@ function BossConditions({
         }))}
         onChange={(armorType) => set({ armorType })}
       />
-      {member && (
+      {visibility && (
+        <Toggles
+          label="공개 범위"
+          value={filter.visibility}
+          options={VISIBILITIES.map((each) => ({ value: each.value, label: each.name }))}
+          onChange={(value) => set({ visibility: value })}
+        />
+      )}
+      {liked && (
         // One cell of the segmented look that turns on and off (aria-pressed, AI proposal). It
         // applies at once as the segmented choices do (39.1).
         <span className="segment-field">
@@ -367,11 +423,13 @@ function StudentRow({
   filter,
   data,
   change,
+  loading,
 }: {
   kind: PickKind;
   filter: ListFilter;
   data: FilterData;
   change: FilterChange;
+  loading: boolean;
 }) {
   const row = ROWS[kind];
   const labelId = useId();
@@ -445,7 +503,10 @@ function StudentRow({
               aria-haspopup="dialog"
               aria-label={row.title}
               aria-describedby={noteId}
-              onClick={() => setPicking(true)}
+              aria-disabled={loading || undefined}
+              onClick={() => {
+                if (!loading) setPicking(true);
+              }}
             >
               <span aria-hidden="true">+</span>
               {row.add}
@@ -550,20 +611,31 @@ export function FoldedPanel({
   data,
   change,
   detail,
-  member = false,
+  liked = false,
+  visibility = false,
+  loading = false,
+  failed = false,
 }: {
   filter: ListFilter;
   data: FilterData;
   change: FilterChange;
   detail: DetailFold;
-  member?: boolean;
+  liked?: boolean;
+  visibility?: boolean;
+  loading?: boolean;
+  failed?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const summaryRef = useRef<HTMLElement>(null);
+  const headingId = useId();
   const count = conditionCount(filter);
   const chips = conditionChips(filter, conditionNames(data));
   return (
     <>
+      {/* Before the fold, so heading navigation finds it while the fold is closed. */}
+      <h2 id={headingId} className="visually-hidden">
+        택틱 조건
+      </h2>
       <details
         className="filter-fold"
         open={open}
@@ -573,7 +645,17 @@ export function FoldedPanel({
           조건 선택
           {count > 0 && <span className="filter-fold-count"> · {count}개 선택</span>}
         </summary>
-        <FilterPanel filter={filter} data={data} change={change} detail={detail} member={member} />
+        <FilterPanel
+          filter={filter}
+          data={data}
+          change={change}
+          detail={detail}
+          liked={liked}
+          visibility={visibility}
+          loading={loading}
+          failed={failed}
+          headingId={headingId}
+        />
       </details>
       {!open && chips.length > 0 && (
         // biome-ignore lint/a11y/noRedundantRoles: WebKit drops the list role without it

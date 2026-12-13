@@ -150,10 +150,14 @@ export const editPath = (publicId: string) => `/tactics/${publicId}/edit`;
 export const titleBox = (page: Page) =>
   page.getByRole('textbox', { name: '택틱 제목', exact: true });
 
-/** Opens the editor of a tactic and waits until it is there. */
+/**
+ * Opens the editor of a tactic and waits until it is there. The first editor of a run waits on a
+ * cold JAR and browser (the editor's code and data loaded for the first time), which took over
+ * the default 5s in Chromium, so the wait is longer; a warm editor is there well within 5s.
+ */
 export async function openEditor(page: Page, publicId: string): Promise<void> {
   await page.goto(editPath(publicId));
-  await expect(titleBox(page)).toBeVisible();
+  await expect(titleBox(page)).toBeVisible({ timeout: 15_000 });
 }
 
 /** Presses "미리보기" and gives the popup window it opens. */
@@ -328,6 +332,15 @@ export async function seriousViolations(page: Page): Promise<string[]> {
 }
 
 /**
+ * The page's layout width: the window's less the scrollbar's room, which `scrollbar-gutter:
+ * stable` keeps even where the scrollbar is hidden (direction.md 33.2). The root's box, not its
+ * clientWidth: headless Chromium hides the scrollbar and counts the gutter in clientWidth, while
+ * layout (the root's box, a fixed box at inset 0) leaves it out in every browser.
+ */
+export const pageWidth = (page: Page): Promise<number> =>
+  page.evaluate(() => document.documentElement.getBoundingClientRect().width);
+
+/**
  * No horizontal overflow and no serious or critical violation, with the window [width] wide. An
  * open window (a modal `<dialog>`, which the page's own width does not see) has to be within the
  * page's width and not scroll sideways itself. [axe] false leaves the widths alone to be checked.
@@ -341,10 +354,11 @@ export async function expectFits(
   await page.setViewportSize({ width, height: 800 });
   const widths = await page.evaluate(() => ({
     scroll: document.documentElement.scrollWidth,
-    client: document.documentElement.clientWidth,
+    client: document.documentElement.getBoundingClientRect().width,
     dialogs: [...document.querySelectorAll('dialog[open]')].map((dialog) => {
       const box = dialog.getBoundingClientRect();
-      const outside = Math.max(0, -box.left, box.right - document.documentElement.clientWidth);
+      const room = document.documentElement.getBoundingClientRect().width;
+      const outside = Math.max(0, -box.left, box.right - room);
       return { spare: dialog.scrollWidth - dialog.clientWidth, outside };
     }),
   }));

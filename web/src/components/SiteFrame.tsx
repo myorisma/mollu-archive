@@ -18,7 +18,7 @@ import { useGameButton } from './GameButton';
 import { useLoginPopup } from './LoginPopup';
 import { LogoutButton } from './LogoutButton';
 import { MenuToggle } from './MenuToggle';
-import { GUEST_HINT, SiteFooter, SiteLogoLink, SkipLink, useNarrowMenu } from './SiteFrameParts';
+import { SiteFooter, SiteLogoLink, SkipLink, useNarrowMenu } from './SiteFrameParts';
 import { ThemeToggle } from './ThemeToggle';
 
 /*
@@ -123,8 +123,7 @@ export function SiteFrame({ path, children }: Props) {
         data-collapsed={rail || undefined}
         aria-label="사이드 메뉴"
       >
-        {/* The logo row: the logo and the collapse button at its end; in the rail the favicon mark
-            over the expand button, the same button, so the focus stays on it (31.1, 31.2). */}
+        {/* The logo row: the logo alone, centred; in the rail the favicon mark alone (31.1, 31.2). */}
         <div className="frame-logo-row">
           <SiteLogoLink className="site-name frame-logo" width={160} height={61} />
           {rail && (
@@ -145,10 +144,6 @@ export function SiteFrame({ path, children }: Props) {
               />
             </a>
           )}
-          <button type="button" className="frame-collapse" onClick={() => chooseRail(!rail)}>
-            <NavIcon d={PANEL} />
-            <span className="rail-tip">{rail ? '사이드 메뉴 펼치기' : '사이드 메뉴 접기'}</span>
-          </button>
         </div>
         <FrameNav
           className="frame-side-nav"
@@ -158,11 +153,14 @@ export function SiteFrame({ path, children }: Props) {
           flyout={rail ? flyout : undefined}
           onNavigate={flyout.close}
         />
-        <FrameFoot
-          alert={alert}
-          onLogoutError={setLogoutError}
-          flyout={rail ? flyout : undefined}
-        />
+        <FrameFoot alert={alert} onLogoutError={setLogoutError} flyout={rail ? flyout : undefined}>
+          {/* The collapse and expand button ends the foot, the sidebar's last stop: one element in
+              both states, so the focus stays on it (31.1 "Focus order", 31.2). */}
+          <button type="button" className="frame-collapse" onClick={() => chooseRail(!rail)}>
+            <NavIcon d={PANEL} />
+            <span className="rail-tip">{rail ? '사이드 메뉴 펼치기' : '사이드 메뉴 접기'}</span>
+          </button>
+        </FrameFoot>
       </aside>
       <main id="main" ref={mainRef} className="page">
         {children}
@@ -174,7 +172,7 @@ export function SiteFrame({ path, children }: Props) {
 
 /** The chevron of a group's head: down when open; styles.css turns it when folded. */
 const CHEVRON = 'M5 7.5l5 5 5-5';
-/** A panel with its side column: the collapse and expand button (31.1 "Logo row"). */
+/** A panel with its side column: the collapse and expand button (31.1 "Sidebar foot"). */
 const PANEL = 'M3 4h14v12H3z M8 4v12';
 /** A head and shoulders: a member's account in the rail (31.2). */
 const PERSON = 'M10 9.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M4 17c.8-3 3.2-4.5 6-4.5s5.2 1.5 6 4.5';
@@ -366,28 +364,64 @@ function FrameNav({
 
 /**
  * The sidebar's foot (31.1 "Sidebar foot"), also the drawer's end: a member's "{이름} 선생님"
- * and 로그아웃 with the logout failure band under them, or a guest's hint over the blue 로그인,
- * which opens the login popup (5.10a); nothing in that place while the account loads. Then the
- * mode button.
+ * and 로그아웃 with the logout failure band under them, or a guest's blue 로그인, which opens the
+ * login popup (5.10a); nothing in that place while the account loads. Then the mode button, and in
+ * the sidebar the collapse button at the end of its row.
  */
 function FrameFoot({
   alert,
   onLogoutError,
   flyout,
+  children,
 }: {
   alert: string | null;
   onLogoutError: (message: string | null) => void;
   /** In the rail: the foot is icons (31.2). */
   flyout?: Flyout;
+  /** The sidebar's collapse button, last; the same root keeps it one element in both states. */
+  children?: ReactNode;
+}) {
+  return (
+    <div className="frame-foot">
+      {flyout ? (
+        <RailFoot alert={alert} onLogoutError={onLogoutError} flyout={flyout} />
+      ) : (
+        <OpenFoot alert={alert} onLogoutError={onLogoutError} />
+      )}
+      {children}
+    </div>
+  );
+}
+
+/** From this many letters (spaces counted) the name takes the smaller step (direction.md 31.4). */
+const LONG_NAME_LENGTH = 14;
+
+/** "{이름} 선생님" on one line; the full text is its title, and a long name takes the smaller step. */
+function AccountName({ me }: { me: Parameters<typeof teacherName>[0] }) {
+  const full = teacherName(me);
+  const long = [...me.displayName].length >= LONG_NAME_LENGTH;
+  return (
+    <span className={long ? 'account-name is-long' : 'account-name'} title={full}>
+      {full}
+    </span>
+  );
+}
+
+/** The open sidebar's and the drawer's foot items. */
+function OpenFoot({
+  alert,
+  onLogoutError,
+}: {
+  alert: string | null;
+  onLogoutError: (message: string | null) => void;
 }) {
   const { account } = useAccount();
   const viewer = viewerOf(account);
-  if (flyout) return <RailFoot alert={alert} onLogoutError={onLogoutError} flyout={flyout} />;
   return (
-    <div className="frame-foot">
+    <>
       {account.status === 'member' && (
         <div className="frame-account">
-          <span className="account-name">{teacherName(account.me)}</span>
+          <AccountName me={account.me} />
           <LogoutButton className="link-button" onError={onLogoutError} />
         </div>
       )}
@@ -398,29 +432,26 @@ function FrameFoot({
       )}
       {viewer === 'guest' && <GuestPlace />}
       <ThemeToggle />
-    </div>
+    </>
   );
 }
 
-/** The guest's place in the foot: the hint over the blue in-game 로그인 (`ig-ok`, 5.2). */
+/** The guest's place in the foot: the blue in-game 로그인 (`ig-ok`, 5.2). */
 function GuestPlace() {
   const openLogin = useLoginPopup();
   const look = useGameButton('ok', { className: 'frame-login' });
   const button = useRef<HTMLButtonElement>(null);
   return (
-    <div className="frame-guest">
-      <p className="frame-hint">{GUEST_HINT}</p>
-      <button
-        ref={button}
-        type="button"
-        className={look.className}
-        style={look.style}
-        aria-haspopup="dialog"
-        onClick={() => openLogin({ returnFocus: button })}
-      >
-        로그인
-      </button>
-    </div>
+    <button
+      ref={button}
+      type="button"
+      className={look.className}
+      style={look.style}
+      aria-haspopup="dialog"
+      onClick={() => openLogin({ returnFocus: button })}
+    >
+      로그인
+    </button>
   );
 }
 
@@ -453,7 +484,7 @@ function RailFoot({
     if (message) flyout.open('account');
   };
   return (
-    <div className="frame-foot">
+    <>
       {account.status === 'member' && (
         <div className="frame-rail-account" data-flyout="account" data-open={open || undefined}>
           <button
@@ -468,7 +499,7 @@ function RailFoot({
           </button>
           <div id={panelId} className="frame-flyout" hidden={!open}>
             <div className="frame-account">
-              <span className="account-name">{teacherName(account.me)}</span>
+              <AccountName me={account.me} />
               <LogoutButton className="link-button" onError={onError} />
             </div>
             {alert && <p className="frame-alert">{alert}</p>}
@@ -491,6 +522,6 @@ function RailFoot({
         </button>
       )}
       <ThemeToggle />
-    </div>
+    </>
   );
 }

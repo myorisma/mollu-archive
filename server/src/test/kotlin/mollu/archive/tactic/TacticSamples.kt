@@ -6,6 +6,7 @@ import mollu.archive.basedata.Difficulty
 import mollu.archive.basedata.Terrain
 import mollu.archive.tactic.document.Block
 import mollu.archive.tactic.document.CURRENT_SCHEMA_VERSION
+import mollu.archive.tactic.document.CardPictureRef
 import mollu.archive.tactic.document.Member
 import mollu.archive.tactic.document.MemberSpec
 import mollu.archive.tactic.document.Party
@@ -111,7 +112,8 @@ object TacticSamples {
         timing: Timing = Timing.None,
         blocks: List<Block> = emptyList(),
         memo: String? = null,
-    ): Step.Card = Step.Card(id, timing, blocks, memo)
+        picture: String? = null,
+    ): Step.Card = Step.Card(id, timing, blocks, memo, picture?.let(::CardPictureRef))
 
     fun divider(
         id: String,

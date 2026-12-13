@@ -150,7 +150,8 @@ function contrast(a: string, b: string): number {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
-const PAGE_BACKGROUNDS = ['--paper', '--fog', '--mist'];
+// The content area's ground and the raised surfaces on it carry the page's text too (direction.md 51.1).
+const PAGE_BACKGROUNDS = ['--paper', '--fog', '--mist', '--ground', '--surface'];
 
 /** direction.md 2.3: text on its backgrounds needs 4.5:1, lines and focus rings 3:1. */
 const PAIRS: { foreground: string; backgrounds: string[]; minimum: number }[] = [
@@ -163,7 +164,11 @@ const PAIRS: { foreground: string; backgrounds: string[]; minimum: number }[] = 
   // On --mist too: the EX block of the read screen (step 7) puts its tag on it.
   { foreground: '--tag', backgrounds: [...PAGE_BACKGROUNDS, '--error-panel'], minimum: 4.5 },
   { foreground: '--link', backgrounds: PAGE_BACKGROUNDS, minimum: 4.5 },
-  { foreground: '--error', backgrounds: ['--paper', '--fog', '--error-panel'], minimum: 4.5 },
+  {
+    foreground: '--error',
+    backgrounds: ['--paper', '--fog', '--error-panel', '--ground', '--surface'],
+    minimum: 4.5,
+  },
   // The menu items sit on --band-hover while the pointer is on them.
   { foreground: '--on-band', backgrounds: ['--band', '--band-hover'], minimum: 4.5 },
   // The selected party tab and the timing band (the sky band left the buttons, direction.md 30).
@@ -223,6 +228,54 @@ const CASES = (['light', 'dark'] as const).flatMap((theme) =>
     backgrounds.map((background) => ({ theme, foreground, background, minimum })),
   ),
 );
+
+// --focus is a ring colour, held to 3:1; words in a link's blue take --link, held to 4.5:1 on every
+// page background, --ground included (direction.md 2.3, 51.1: #0b6fd6 is 4.29:1 on the ground).
+describe('the words in blue', () => {
+  it('take --link, never the focus ring colour', () => {
+    expect(
+      RULES.filter((rule) => rule.declarations.get('color') === 'var(--focus)').map(
+        (rule) => rule.selector,
+      ),
+    ).toEqual([]);
+    for (const selector of ['.future-link', '.future-date small.is-now', '.future-when.is-now']) {
+      expect(onlyRule(selector).get('color'), selector).toBe('var(--link)');
+    }
+  });
+});
+
+describe('the 미래시 kind colour', () => {
+  it('builds a lane from its sub-rows: the lane, the bar and the panel bar', () => {
+    expect(onlyRule('.future-lane').get('height')).toBe('calc(var(--rows) * 1.6rem)');
+    const bar = onlyRule('.future-lane .future-bar');
+    expect(bar.get('top')).toBe('calc(var(--row) * 1.6rem + 3px)');
+    expect(bar.get('height')).toBe('calc(1.6rem - 6px)');
+    expect(bar.get('bottom')).toBe('auto');
+    expect(onlyRule('.is-vertical .future-bar').get('width')).toBe('calc(25% / var(--cols) - 4px)');
+    expect(onlyRule('.future-lane-name').get('line-height')).toBe('1.6rem');
+    // No padding on the bar: it would floor the width of a one-day bar and cover its neighbour.
+    expect(bar.has('padding')).toBe(false);
+    expect(bar.get('text-indent')).toBe('4px');
+  });
+
+  it('is set by the .k-* class alone: no rule of equal weight sets --kc after it', () => {
+    // A .future-bar or panel card that set --kc itself, after .k-event, would paint every bar grey.
+    const setters = RULES.filter((rule) => rule.declarations.has('--kc')).map(
+      (rule) => rule.selector,
+    );
+    expect(setters).not.toContain('.future-bar');
+    expect(setters).not.toContain('.future-next > li');
+  });
+
+  it('words are 35% kind colour over --ink, and the wide panel scrolls inside itself', () => {
+    expect(onlyRule('.future-k').get('color')).toBe(
+      'color-mix(in srgb, var(--kc) 35%, var(--ink))',
+    );
+    const panel = onlyRule('.future-panel', ['@container page (inline-size >= 59rem)']);
+    expect(panel.get('max-height')).toBe('calc(100dvh - 2 * var(--space-4))');
+    expect(panel.get('overflow-y')).toBe('auto');
+  });
+});
 
 describe('the color tokens', () => {
   it('are the only place that uses light-dark()', () => {
@@ -392,14 +445,20 @@ describe('the type', () => {
       '.label-tab: var(--size-2xs)',
       // The formation card's variant line, its form plate, a small card's name and a phone's role box (direction.md
       // 5.8 "편성 카드").
+      // The fallback text of a missing picture and the longest names under a card (direction.md 44.2).
+      '.fcard-noface: var(--size-2xs)',
       '.fcard-variant: var(--size-2xs)',
       '.form-plate: var(--size-2xs)',
       '.fcard-mini .fcard-noface: var(--size-2xs)',
+      '@media (width < 48rem) .fcard-base.is-long: var(--size-2xs)',
       '@media (width < 48rem) .fcard-role: var(--size-2xs)',
       '.spec-order: var(--size-2xs)',
       '.student-figure: var(--size-2xs)',
       // The editor's copy warning under a card's memo (direction.md 5.8).
       '.copy-warning: var(--size-2xs)',
+      // The growth table's name: the variant line and the 조력자 badge's letter (direction.md 32.2).
+      '.growth-name-variant: var(--size-2xs)',
+      '.growth-assist: var(--size-2xs)',
       '.growth-error: var(--size-2xs)',
       // The chip on the locked editor's frame (direction.md 5.8 "Locked editor").
       '.lock-chip: var(--size-2xs)',
@@ -409,7 +468,11 @@ describe('the type', () => {
       '.palette-note: var(--size-2xs)',
       // The steps header's count and the digit keys' plates (direction.md 29.8).
       '.steps-count: var(--size-2xs)',
-      '.steps-status kbd, .pal-key: var(--size-2xs)',
+      '.keys-menu-list kbd, .pal-key: var(--size-2xs)',
+      // The card picture slot's paste hint and its line for a picture not stored yet, inside the
+      // 3.75rem slot (direction.md 3.3, 32.10).
+      '.picture-hint: var(--size-2xs)',
+      '.picture-pending: var(--size-2xs)',
       // The list's notes under its rows and a phone's picked conditions (direction.md 5.9).
       '.filter-note: var(--size-2xs)',
       '.cond: var(--size-2xs)',
@@ -418,10 +481,23 @@ describe('the type', () => {
       // The student portrait's name block and its 복각 strip (direction.md 5.15).
       '.portrait-name: var(--size-2xs)',
       '.portrait-badge: var(--size-2xs)',
+      // The 미래시 row's small lines: the date cell's, the kind, the state, the notes and the links (direction.md 43.1).
+      '.future-date small: var(--size-2xs)',
+      '.future-k: var(--size-2xs)',
+      '.future-confirmed: var(--size-2xs)',
+      '.future-meta: var(--size-2xs)',
+      '.future-link: var(--size-2xs)',
+      '.future-hint: var(--size-2xs)',
+      '.future-weeks: var(--size-2xs)',
+      '.future-band-head: var(--size-2xs)',
+      // A bar of the 12-week timeline carries the item's name (direction.md 43.3).
+      '.future-lane .future-bar: var(--size-2xs)',
       // The read screen head's 수정일 and the docked player's bar on a phone (direction.md 5.10c).
       '.read-changed: var(--size-2xs)',
       '@media (width < 40rem) .read-player.is-dock .video-bar: var(--size-2xs)',
       // The rail flyout's group name (direction.md 31.2).
+      // The foot's name from 14 letters (direction.md 31.4).
+      '.frame-account .account-name.is-long: var(--size-2xs)',
       '@media (width >= 64rem) .frame-flyout-title: var(--size-2xs)',
     ]);
     // The shorthand would set a size and a weight past the two checks above; controls only take
@@ -562,7 +638,8 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
     expect(ground).toContain('linear-gradient(#cdeefa, #e4f5fb 55%, #fbfeff)');
     expect(ground).toContain('rgb(140 220 250 / 0.75)');
     const picture = onlyRule('.fcard-win.has-ground::before');
-    expect(picture.get('background')).toBe('var(--ground) center / 100% 100% no-repeat');
+    // Its own name, not the page's --ground token (a url() where a colour is read).
+    expect(picture.get('background')).toBe('var(--card-ground) center / 100% 100% no-repeat');
     expect(picture.get('transform')).toBe('skewx(10deg)');
     expect(picture.get('inset')).toBe('-9% -16%');
   });
@@ -654,6 +731,18 @@ describe('the sidebar "{이름} 선생님" (direction.md 5.1, 5.1a)', () => {
     expect(onlyRule('.account-name').get('font-weight')).toBe('500');
     expect(onlyRule('.account-label .account-name').get('font-weight')).toBe('700');
   });
+
+  it('stays on one line in the foot, with an ellipsis and a 12px step from 14 letters (31.4)', () => {
+    const name = onlyRule('.frame-account .account-name');
+    expect(name.get('white-space')).toBe('nowrap');
+    expect(name.get('overflow-wrap')).toBe('normal');
+    expect(name.get('min-width')).toBe('0');
+    expect(name.get('overflow')).toBe('hidden');
+    expect(name.get('text-overflow')).toBe('ellipsis');
+    expect(onlyRule('.frame-account .account-name.is-long').get('font-size')).toBe(
+      'var(--size-2xs)',
+    );
+  });
 });
 
 describe('the 시작 체력 fields (direction.md 27, 32.9)', () => {
@@ -696,9 +785,52 @@ describe('the 시작 스킬 band on a phone (direction.md 27)', () => {
 });
 
 describe('the framed plate (direction.md 4.2 "Frame spacing")', () => {
-  it('is 6px above and below the face, so the form badge (-2px) stays 4px clear of the frame', () => {
-    const padding = onlyRule('.block.is-framed').get('padding');
-    expect(padding).toBe('6px 8px 6px 6px');
+  it('is a 44px plate: no padding but 6px at the right, no border, an inset 1.5px line on fog', () => {
+    const plate = onlyRule('.block.is-framed');
+    expect(plate.get('padding')).toBe('0 6px 0 0');
+    expect(plate.get('border')).toBe('0');
+    expect(plate.get('background')).toBe('var(--fog)');
+    expect(plate.get('border-radius')).toBe('var(--radius-m)');
+    expect(plate.get('box-shadow')).toBe('inset 0 0 0 1.5px var(--plate-line)');
+    expect(plate.get('--block-edge')).toBe('0px');
+    expect(plate.get('align-items')).toBe('center');
+    expect(plate.get('gap')).toBe('0 var(--space-1)');
+  });
+
+  it('draws the pale plate with the same shape, only the line in --line', () => {
+    const pale = onlyRule('.block.is-framed.is-pale');
+    expect([...pale]).toEqual([['--plate-line', 'var(--line)']]);
+  });
+
+  it('in forced colors swaps the shadow for a CanvasText border, the face lying over its edge', () => {
+    const forced = ['@media (forced-colors: active)'];
+    const plate = onlyRule('.block.is-framed', forced);
+    expect(plate.get('border')).toBe('1px solid canvastext');
+    expect(plate.get('box-shadow')).toBe('none');
+    expect(plate.get('background')).toBe('canvas');
+    expect(plate.has('outline')).toBe(false);
+    expect(onlyRule('.block.is-framed > .block-press > :first-child', forced).get('margin')).toBe(
+      '-1px 0 -1px -1px',
+    );
+  });
+
+  it('puts the form badge 2px inside the plate, for the 44px face and the 32px target', () => {
+    const badge = onlyRule('.block.is-framed .form-badge');
+    expect(badge.get('top')).toBe('2px');
+    expect(badge.get('left')).toBe('2px');
+  });
+
+  it('keeps the plate line under the float shadow of a lifted block', () => {
+    const lifted = onlyRule(
+      '.block.is-framed.has-tools:is(:focus-within, .is-chosen):not([data-drag-source])',
+    );
+    expect(lifted.get('box-shadow')).toBe(
+      'var(--shadow-float), inset 0 0 0 1.5px var(--plate-line)',
+    );
+  });
+
+  it('lets the press cover the whole plate, its right padding too', () => {
+    expect(onlyRule('.block-press::after').get('inset')).toBe('calc(-1 * var(--block-edge, 0px))');
   });
 });
 
@@ -745,6 +877,39 @@ describe('the 성장 표 cells (direction.md 5.8 "성장 표")', () => {
     expect(perfect.get('width')).toBe('var(--growth-perfect)');
     expect(onlyRule('.growth-table .growth-who').get('width')).toBe('var(--growth-who)');
     expect(onlyRule('.growth-switch').get('width')).toBe('var(--growth-switch)');
+  });
+
+  // direction.md 32.2: the student's name never wraps and the column keeps its width.
+  it('keeps each line of a student name on one line, in the column widths it had', () => {
+    expect(onlyRule('.growth-table .growth-who').get('white-space')).toBe('nowrap');
+    expect(onlyRule('.growth-scroll').get('--growth-who')).toBe('10rem');
+    expect(onlyRule('.growth-scroll', ['@media (width < 48rem)']).get('--growth-who')).toBe(
+      '8.5rem',
+    );
+    expect(onlyRule('.growth-who-in').get('min-height')).toBe('2.75rem');
+    expect(onlyRule('.growth-name').get('min-width')).toBe('0');
+    const line = onlyRule('.growth-name-base, .growth-name-variant');
+    expect(line.get('white-space')).toBe('nowrap');
+    expect(line.get('overflow')).toBe('hidden');
+    expect(line.get('text-overflow')).toBe('ellipsis');
+    expect(line.get('min-width')).toBe('0');
+  });
+
+  it('sets line 1 at 16px Bold, 14px when long, line 2 at 12px Medium muted', () => {
+    expect(onlyRule('.growth-who-in').get('font-size')).toBe('var(--size-sm)');
+    expect(onlyRule('.growth-who-in').get('font-weight')).toBe('700');
+    expect(onlyRule('.growth-name-base.is-long').get('font-size')).toBe('var(--size-xs)');
+    const variant = onlyRule('.growth-name-variant');
+    expect(variant.get('font-size')).toBe('var(--size-2xs)');
+    expect(variant.get('font-weight')).toBe('500');
+    expect(variant.get('color')).toBe('var(--ink-muted)');
+  });
+
+  it('draws the 조력자 badge 16 by 18px', () => {
+    const badge = onlyRule('.growth-assist');
+    expect(badge.get('width')).toBe('16px');
+    expect(badge.get('height')).toBe('18px');
+    expect(badge.get('flex')).toBe('none');
   });
 });
 
@@ -1124,6 +1289,50 @@ describe('the game button family as the primary (direction.md 5.2, 30)', () => {
     }
   });
 
+  it('lays the faint left facet over the plate, the plate last', () => {
+    expect(onlyRule(`:is(${FAMILY})::before`).get('background')).toBe(
+      'linear-gradient(298deg, transparent 74%, var(--ig-facet-far) 74%), var(--ig-plate)',
+    );
+    // Forced colors draw a system plate: no wedge on it.
+    expect(
+      onlyRule(`:is(${FAMILY})::before`, ['@media (forced-colors: active)']).get(
+        'background-image',
+      ),
+    ).toBe('none');
+    // Off drops the whole fill, the facet with it.
+    expect(onlyRule(`:is(${FAMILY})[aria-disabled="true"]::before`).get('background')).toBe('none');
+  });
+
+  it('keeps the word over the left facet at the lowest contrast 5.2 records', () => {
+    // The facet's rgb(r g b / a) over each plate stop, as the browser composites it.
+    const over = (facet: string, plate: string) => {
+      const [r, g, b, alpha] = (facet.match(/[\d.]+/g) ?? []).map(Number);
+      const base = (plate.match(/[0-9a-f]{2}/gi) ?? []).map((part) => Number.parseInt(part, 16));
+      return `#${[r, g, b]
+        .map((value, i) => Math.round(value * alpha + base[i] * (1 - alpha)))
+        .map((value) => value.toString(16).padStart(2, '0'))
+        .join('')}`;
+    };
+    const light = tokens('light');
+    // The blue's darkest stop under the wedge is 5.47:1, under 5.2's 6.08 (over the pattern) but
+    // above 4.5; its light band is 6.31. The white is 8.18 and the yellow 7.97.
+    const kinds = [
+      { rule: FAMILY, plates: [light.get('--sub-plate') ?? ''], ink: '#2d4664', lowest: 7.68 },
+      { rule: '.ig-ok', plates: ['#6fddff'], ink: '#2d4664', lowest: 5.46 },
+      { rule: '.ig-ok', plates: ['#98efff'], ink: '#2d4664', lowest: 6.08 },
+      { rule: '.ig-final', plates: ['#fdea4b'], ink: '#662d16', lowest: 7.74 },
+    ];
+    expect(light.get('--sub-ink')).toBe('#2d4664');
+    for (const { rule, plates, ink, lowest } of kinds) {
+      const facet = onlyRule(rule).get('--ig-facet-far') ?? '';
+      for (const plate of plates) {
+        expect(contrast(ink, over(facet, plate)), `${rule} on ${plate}`).toBeGreaterThanOrEqual(
+          lowest,
+        );
+      }
+    }
+  });
+
   it('keeps one compact size and one red-word rule for the family', () => {
     expect(RULES.filter((rule) => rule.selector === `:is(${FAMILY}).is-compact`)).toHaveLength(1);
     expect(RULES.filter((rule) => rule.selector.includes('.is-danger'))).toHaveLength(1);
@@ -1234,14 +1443,14 @@ describe('the editor card side layout (direction.md 37.2, 37.4)', () => {
     ).toBe('steps / inline-size');
   });
 
-  it('puts the memo in a 20rem right column from the blocks row, on a 70rem list', () => {
-    const card = onlyRule('.tactic-card:has(> .step-memo, > .card-editor > .memo-edit)', WIDE);
+  it('puts the memo and the picture in a 20rem right column from the blocks row, on a 70rem list', () => {
+    const card = onlyRule('.tactic-card:has(> .card-side > *, > .card-editor > .card-side)', WIDE);
     expect(['grid-template-columns', 'grid-template-rows'].map((name) => card.get(name))).toEqual([
       'minmax(0, 1fr) 20rem',
       'repeat(10, auto) 1fr',
     ]);
     const side = onlyRule(
-      '.tactic-card > .step-memo, .tactic-card > .card-editor > .memo-edit',
+      '.tactic-card > .card-side:has(> *), .tactic-card > .card-editor > .card-side',
       WIDE,
     );
     expect(['grid-column', 'grid-row', 'border-left'].map((name) => side.get(name))).toEqual([
@@ -1330,5 +1539,295 @@ describe('the editor card band beside the corner tools (T2, T6)', () => {
     expect(
       onlyRule('.edit-steps .tactic-card:not(.is-editing) .timing-band').get('max-width'),
     ).toBe('calc(100% + 2 * var(--space-4) - 40px)');
+  });
+});
+
+describe('the scrollbar keeps its room on every page (direction.md 33.2)', () => {
+  it('reserves the gutter at the root, so the content width never flips', () => {
+    expect(onlyRule(':root').get('scrollbar-gutter')).toBe('stable');
+  });
+
+  it('sizes no box from 100vw, which counts the gutter it cannot use', () => {
+    const wide = RULES.filter((rule) =>
+      [...rule.declarations.entries()].some(
+        ([name, value]) => !name.startsWith('--') && value.includes('100vw'),
+      ),
+    );
+    // The dropdown list is placed in its box, not the viewport; its 100vw only bites under 22rem,
+    // narrower than any window with a classic scrollbar. The 단축키 list hangs off a button, so it
+    // has no wider box to size from; its 100vw only trims it to the window.
+    expect(wide.map((rule) => rule.selector)).toEqual([
+      '.keys-menu-list:not([hidden])',
+      '.dropdown-list',
+    ]);
+  });
+});
+
+describe('the footer name and links (direction.md 5.6)', () => {
+  it('sets the name line in Bold lg ink, 12px above the notice', () => {
+    const name = onlyRule('.site-footer .footer-name');
+    expect(
+      ['font-weight', 'font-size', 'line-height', 'color', 'margin'].map((n) => name.get(n)),
+    ).toEqual(['700', 'var(--size-lg)', '1.3', 'var(--ink)', '0 0 var(--space-3)']);
+    expect(onlyRule('.site-footer .footer-name + p').get('margin-top')).toBe('0');
+  });
+
+  it('rests the links muted without an underline and fades to the link colour', () => {
+    const link = onlyRule('.site-footer a');
+    expect(['color', 'text-decoration', 'transition'].map((n) => link.get(n))).toEqual([
+      'var(--ink-muted)',
+      'none',
+      'color 150ms ease',
+    ]);
+    expect(
+      onlyRule('.site-footer a', ['@media (prefers-reduced-motion: reduce)']).get('transition'),
+    ).toBe('none');
+  });
+
+  it('turns a hovered or keyboard-focused link to the link colour with a 1px underline', () => {
+    const look = onlyRule('.site-footer a:hover, .site-footer a:focus-visible');
+    expect(
+      ['color', 'text-decoration-line', 'text-decoration-thickness', 'text-underline-offset'].map(
+        (n) => look.get(n),
+      ),
+    ).toEqual(['var(--link)', 'underline', '1px', '0.2em']);
+  });
+
+  it('gives a keyboard-focused link a 2px focus outline', () => {
+    const focus = onlyRule('.site-footer a:focus-visible');
+    expect(['outline', 'outline-offset', 'border-radius'].map((n) => focus.get(n))).toEqual([
+      '2px solid var(--focus)',
+      '2px',
+      '2px',
+    ]);
+  });
+});
+
+describe('block lift under reduced motion', () => {
+  it('keeps the lift of the chosen or hovered step block (design doc 317)', () => {
+    const flat = RULES.filter(
+      (rule) =>
+        rule.within.some((w) => w === '@media (prefers-reduced-motion: reduce)') &&
+        /\.block\.has-tools/.test(rule.selector) &&
+        rule.declarations.get('transform') === 'none',
+    );
+    expect(flat.map((rule) => rule.selector)).toEqual([]);
+  });
+});
+
+describe('the page ground and the raised surfaces (direction.md 51.1)', () => {
+  it("keeps every fixed layer of the editor out of the page's container", () => {
+    // From 48rem the editor's page is a container (direction.md 5.8), the containing block of a
+    // position: fixed box. The fixed layers in the editor are in the top layer (dialogs, the star
+    // popover, the drag copy) or show only in narrower windows, where the page is no container:
+    // the add panel's bottom sheet, and the star chip whose popover falls back to fixed.
+    expect(
+      RULES.filter((rule) => rule.declarations.get('container')?.startsWith('page')).map((rule) =>
+        [...rule.within, rule.selector].join(' '),
+      ),
+    ).toEqual([
+      '@media (width >= 48rem) .site-frame > .page:has(> .editor)',
+      '.site-frame > .page:has(> .future)',
+      '.site-frame > .page:has(> .read)',
+    ]);
+    expect(onlyRule('.add-panel', ['@media (width < 48rem)']).get('position')).toBe('fixed');
+    const starPicker = readFileSync(
+      join(import.meta.dirname, 'components', 'editor', 'StarPicker.tsx'),
+      'utf8',
+    );
+    const phone = /const PHONE = '\(width < ([\d.]+)rem\)';/.exec(starPicker);
+    expect(Number(phone?.[1])).toBeLessThanOrEqual(48);
+  });
+
+  it.each([
+    ['light', '#e8f0f8', '#ffffff', 'transparent'],
+    ['dark', '#07121f', '#11233a', '#1d3452'],
+  ] as const)('%s: the ground, the surface and its edge', (theme, ground, surface, edge) => {
+    const values = tokens(theme);
+    expect(['--ground', '--surface', '--surface-edge'].map((name) => values.get(name))).toEqual([
+      ground,
+      surface,
+      edge,
+    ]);
+  });
+
+  // One 1px ring, no blur and no second layer (A3, docs PR 330): a blurred shadow under the
+  // sticky layers made WebKit's scrolling of the editor about 40% slower per step.
+  it('rings a surface with one 1px hairline in light and none in dark, no blur', () => {
+    expect(tokens('light').get('--shadow-surface')).toBe('0 0 0 1px rgb(16 40 72 / 0.08)');
+    expect(tokens('dark').get('--shadow-surface')).toBe('0 0 0 1px transparent');
+    for (const theme of ['light', 'dark'] as const) {
+      const value = tokens(theme).get('--shadow-surface') ?? '';
+      expect(value, theme).not.toContain(',');
+      expect(value.split(' ').slice(0, 3), theme).toEqual(['0', '0', '0']);
+    }
+  });
+
+  it('lifts the dark surface one step above the ground', () => {
+    const dark = tokens('dark');
+    expect(luminance(dark.get('--surface') ?? '')).toBeGreaterThan(
+      luminance(dark.get('--ground') ?? ''),
+    );
+  });
+
+  it('puts the content area on the ground; the body (sidebar and footer) keeps the paper', () => {
+    expect(onlyRule('.page').get('background')).toBe('var(--ground)');
+    expect(onlyRule('body').get('background')).toBe('var(--paper)');
+    // The editor's sticky bar runs across the ground, not as a paper strip.
+    expect(onlyRule('.editor-bar').get('background')).toBe('var(--ground)');
+  });
+
+  it('draws a surface 14px round, 20px 24px 16px inside (16px on a phone), its edge and shadow', () => {
+    const surface = onlyRule('.surface');
+    expect(
+      ['border-radius', 'padding', 'border', 'background', 'box-shadow'].map((name) =>
+        surface.get(name),
+      ),
+    ).toEqual([
+      'var(--radius-surface)',
+      '20px var(--surface-pad-x) 16px',
+      '1px solid var(--surface-edge)',
+      'var(--surface)',
+      'var(--shadow-surface)',
+    ]);
+    // The side padding is one property, so a bleed through it is taken from it (docs PR 329).
+    expect(surface.get('--surface-pad-x')).toBe('24px');
+    expect(ROOT.get('--radius-surface')).toBe('14px');
+    const phone = onlyRule('.surface', ['@media (width < 40rem)']);
+    expect(phone.get('--surface-pad-x')).toBe('var(--space-4)');
+    expect(phone.get('padding')).toBe('var(--space-4) var(--surface-pad-x)');
+    expect(onlyRule('.surface > h2:where(:first-child)').get('margin-top')).toBe('0');
+  });
+
+  it('draws a quiet group as a surface with no fill or shadow, in a --line edge', () => {
+    const quiet = onlyRule('.surface.is-quiet');
+    expect(['border-color', 'background', 'box-shadow'].map((name) => quiet.get(name))).toEqual([
+      'var(--line)',
+      'none',
+      'none',
+    ]);
+  });
+
+  it('leaves the old fog panel looks to the surface', () => {
+    for (const selector of ['.filter', '.steps-box']) {
+      const own = onlyRule(selector);
+      expect(
+        ['border', 'border-radius', 'background', 'padding'].filter((name) => own.has(name)),
+        selector,
+      ).toEqual(selector === '.steps-box' ? ['padding'] : []);
+    }
+    // The steps box keeps its edge-to-edge head band: no padding, the head's top corners its own.
+    expect(onlyRule('.steps-box').get('padding')).toBe('0');
+    expect(onlyRule('.steps-head').get('border-radius')).toBe(
+      'calc(var(--radius-surface) - 1px) calc(var(--radius-surface) - 1px) 0 0',
+    );
+    // The 편성 area is split from the steps by the surfaces, not a dotted rule.
+    expect(onlyRule('.party-setup').has('border-bottom')).toBe(false);
+    // One track no wider than the content box: the 320 card row past it (a classic scrollbar) must
+    // not widen the fold and the table under it past the surface's edges.
+    expect(onlyRule('.party-setup').get('grid-template-columns')).toBe('minmax(0, 1fr)');
+    // It keeps the surface's usual padding (docs PR 323), but for 12px at the sides under 22.5rem,
+    // so the four phone cards stay inside it at 320.
+    const narrow = onlyRule('.party-setup', ['@media (width < 22.5rem)']);
+    expect(narrow.get('--surface-pad-x')).toBe('12px');
+    expect(narrow.get('padding-inline')).toBe('var(--surface-pad-x)');
+    // (The surface itself, not a box inside it.)
+    expect(
+      RULES.filter(
+        (rule) =>
+          /(^|[\s,>])\.party-setup(\.[-\w]+)*$/.test(rule.selector) &&
+          [...rule.declarations.keys()].some((name) =>
+            /^padding(-inline|-left|-right)?$/.test(name),
+          ),
+      ).map((rule) => [...rule.within, rule.selector].join(' ')),
+    ).toEqual(['@media (width < 22.5rem) .party-setup']);
+    // On a phone the 학생 상세 스펙 fold bleeds through the 편성 surface's padding to its inner edges,
+    // one full-width band with only its top and bottom hairlines, and the 성장 표 bleeds through the
+    // fold's 8px inset to the same edges, so the table never overhangs a hairline's end (docs PR 329).
+    // The fold's top and bottom lines and the body's dotted line run the band's whole width; its
+    // words get the surface's side padding back.
+    const fold = onlyRule('.party-setup .growth', ['@media (width < 40rem)']);
+    expect(fold.get('margin-inline')).toBe('calc(-1 * var(--surface-pad-x))');
+    expect(fold.get('border-inline')).toBe('0');
+    expect(fold.get('border-radius')).toBe('0');
+    expect(fold.has('border-block')).toBe(false);
+    expect(
+      RULES.filter((rule) => rule.selector === '.party-setup .growth').map((rule) =>
+        rule.within.join(' '),
+      ),
+    ).toEqual(['@media (width < 40rem)']);
+    const summary = onlyRule('.party-setup .growth > summary', ['@media (width < 40rem)']);
+    expect(summary.get('padding-left')).toBe('calc(var(--space-4) + var(--surface-pad-x))');
+    // The chevron mirrors the words' inset, and a long summary stops short of it.
+    expect(summary.get('padding-right')).toBe('calc(3.5rem + var(--surface-pad-x))');
+    expect(onlyRule('.fold-summary').get('padding-right')).toBe('3.5rem');
+    expect(
+      onlyRule('.party-setup .growth > .fold-summary::after', ['@media (width < 40rem)']).get(
+        'right',
+      ),
+    ).toBe('calc(var(--space-4) + var(--surface-pad-x))');
+    expect(onlyRule('.fold-summary::after').get('right')).toBe('var(--space-4)');
+    expect(
+      onlyRule('.party-setup .growth-guides', ['@media (width < 40rem)']).get('padding-inline'),
+    ).toBe('var(--surface-pad-x)');
+    expect(onlyRule('.growth-body').get('border-top')).toBe('2px dotted var(--line)');
+    const bleed = onlyRule('.party-setup .growth-scroll', ['@media (width < 40rem)']);
+    expect(bleed.get('margin-inline')).toBe('calc(-1 * var(--space-2))');
+    expect(bleed.get('border-inline')).toBe('0');
+    expect(bleed.get('border-radius')).toBe('0');
+    expect(
+      RULES.filter((rule) => rule.selector === '.party-setup .growth-scroll').map((rule) =>
+        rule.within.join(' '),
+      ),
+    ).toEqual(['@media (width < 40rem)']);
+    expect(onlyRule('.growth-body', ['@media (width < 48rem)']).get('padding-inline')).toBe(
+      'var(--space-2)',
+    );
+    // The palette stacks above the party while the editor's page content is under 49rem, a
+    // container query from 48rem windows, the window rule below them (5.8 "Narrow screens"); the
+    // hint and the one-column 택틱 정보 grid stay at 48rem. No 64rem window rule.
+    expect(
+      onlyRule('.site-frame > .page:has(> .editor)', ['@media (width >= 48rem)']).get('container'),
+    ).toBe('page / inline-size');
+    for (const within of [['@container page (inline-size < 49rem)'], ['@media (width < 48rem)']]) {
+      expect(onlyRule('.editor-grid', within).get('grid-template-columns')).toBe('minmax(0, 1fr)');
+      expect(onlyRule('.palette', within).get('position')).toBe('static');
+      expect(onlyRule('.palette', within).get('max-height')).toBe('none');
+    }
+    expect(
+      RULES.filter((rule) => rule.selector === '.editor-grid').map((rule) => rule.within.join(' ')),
+    ).toEqual(['', '@media (width < 48rem)', '@container page (inline-size < 49rem)']);
+    expect(
+      RULES.some(
+        (rule) =>
+          rule.within.includes('@media (width < 64rem)') && /editor|palette/.test(rule.selector),
+      ),
+    ).toBe(false);
+    expect(onlyRule('.cover-grid', ['@media (width < 48rem)']).get('grid-template-columns')).toBe(
+      'minmax(0, 1fr)',
+    );
+    expect(onlyRule('.pc-notice', ['@media (width < 48rem)']).get('display')).toBe('block');
+    // A divider's corner ground is the steps box's own.
+    expect(onlyRule('.edit-steps > li:where(.step-divider-edit)').get('background')).toBe(
+      'var(--surface)',
+    );
+  });
+
+  it('raises nothing inside a surface: the folded filter is raised by its fold alone', () => {
+    const fold = onlyRule('.filter-fold');
+    expect(['border', 'border-radius', 'background', 'box-shadow'].map((n) => fold.get(n))).toEqual(
+      [
+        '1px solid var(--surface-edge)',
+        'var(--radius-surface)',
+        'var(--surface)',
+        'var(--shadow-surface)',
+      ],
+    );
+    const inner = onlyRule('.filter-fold > .filter');
+    expect(['box-shadow', 'background', 'padding'].map((n) => inner.get(n))).toEqual([
+      'none',
+      'none',
+      'var(--space-4)',
+    ]);
   });
 });

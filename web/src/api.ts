@@ -44,6 +44,10 @@ export type LikeResponse = components['schemas']['LikeResponse'];
 export type CreateTacticRequest = components['schemas']['CreateTacticRequest'];
 export type CreateTacticResponse = components['schemas']['CreateTacticResponse'];
 export type TacticEditResponse = components['schemas']['TacticEditResponse'];
+/** A card picture as the edit and read answers list it, by its ID (plan 2026-12-08-card-pictures). */
+export type TacticPicture = components['schemas']['TacticPicture'];
+/** The upload's answer: the picture's ID with its addresses and size. */
+export type CardPicture = components['schemas']['CardPictureResponse'];
 export type SaveTacticRequest = components['schemas']['SaveTacticRequest'];
 export type SaveTacticResponse = components['schemas']['SaveTacticResponse'];
 export type SaveDraftRequest = components['schemas']['SaveDraftRequest'];
@@ -293,12 +297,20 @@ function write(
 ): Promise<Response> {
   const headers: Record<string, string> = { ...ACCEPT };
   if (token !== null) headers[CSRF_HEADER] = token;
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  // A form sets its own multipart type, with the boundary.
+  const form = body instanceof FormData;
+  if (body !== undefined && !form) headers['Content-Type'] = 'application/json';
   return fetch(url, {
     method,
     headers,
     body:
-      body === undefined ? undefined : body instanceof RawJson ? body.text : JSON.stringify(body),
+      body === undefined
+        ? undefined
+        : form
+          ? body
+          : body instanceof RawJson
+            ? body.text
+            : JSON.stringify(body),
     signal,
   });
 }
@@ -381,6 +393,29 @@ export function fetchTacticForEdit(
 }
 
 /**
+ * Uploads one card picture, already scaled down by the screen (plan 2026-12-08-card-pictures, 4).
+ * It is pending until a save puts its ID on a card. The second send of [send] after a `csrf` 403
+ * sends the same form again.
+ *
+ * @throws ApiError 413 `pictureTooLarge`, 400 `picturePixels`/`pictureFormat`, 429
+ *   `pictureQuota`/`pictureHourly`, 503 `pictureBusy`, 403 `notAuthor`, 404 `tacticNotFound`.
+ */
+export async function uploadCardPicture(
+  publicId: string,
+  file: Blob,
+  name: string,
+  signal?: AbortSignal,
+): Promise<CardPicture> {
+  const form = new FormData();
+  form.append('file', file, name);
+  const url = `/api/v1/tactics/${encodeURIComponent(publicId)}/pictures`;
+  const response = await send('POST', url, form, signal);
+  // A cancel that came after the answer began must not count as a success.
+  signal?.throwIfAborted();
+  return (await response.json()) as CardPicture;
+}
+
+/**
  * Saves the whole content over [request]'s revision; the answer has the new revision. The draft
  * is emptied.
  *
@@ -448,13 +483,14 @@ export async function deleteTactic(publicId: string): Promise<void> {
 }
 
 /**
- * One page of 10 of the member's tactics, last changed first. Page 1 is the first; a page past
- * the end has no items.
+ * One page of 10 of the member's tactics. [query] is the screen's query string without "?": the
+ * tactic list's conditions, `visibility` and `sort` (`created` or `likes`), page among them
+ * (direction.md 41). A page past the end has no items.
  *
- * @throws ApiError 400 `invalidPage`, 401 `unauthenticated`.
+ * @throws ApiError 400 `invalidPage` or `invalidFilter`, 401 `unauthenticated`.
  */
-export function fetchMyTactics(page = 1, signal?: AbortSignal): Promise<MyTacticList> {
-  return getJson<MyTacticList>(`/api/v1/me/tactics?page=${page}`, signal);
+export function fetchMyTactics(query: string, signal?: AbortSignal): Promise<MyTacticList> {
+  return getJson<MyTacticList>(`/api/v1/me/tactics${query ? `?${query}` : ''}`, signal);
 }
 
 /**

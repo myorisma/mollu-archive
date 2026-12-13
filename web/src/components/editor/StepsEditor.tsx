@@ -38,6 +38,8 @@ import { BLOCK_TOOLS_HINT, blockWords, FullMoveNotes, useBlockTools } from './Bl
 import { CopyWarning } from './CopyWarning';
 import { errorsAt, FieldErrors, focusPressed, useEditor } from './EditorContext';
 import { ClosingDivider, StartHpDivider } from './FixedDivider';
+import { PictureField } from './PictureField';
+import { ClosedCardPicture } from './PicturesContext';
 import {
   BlockDragCopy,
   DraggableBlock,
@@ -331,7 +333,7 @@ export function StepsEditor({
   const off = (on: boolean) => (on ? undefined : true);
 
   return (
-    <section className="steps-box" aria-labelledby={titleId} onClickCapture={focusPressed}>
+    <section className="steps-box surface" aria-labelledby={titleId} onClickCapture={focusPressed}>
       {/* The fixed header (direction.md 29.8): the title with the count, 실행 취소 and 다시 실행,
           and one status line under them. The adders are the slot at the list's end (32.8). */}
       <div className="steps-head">
@@ -375,13 +377,7 @@ export function StepsEditor({
         </div>
         <p className={status === null ? 'steps-status' : `steps-status is-${status.tone}`}>
           {status === null ? (
-            <>
-              <span id={hintId}>{hint}</span>
-              <span className="steps-key-hint" aria-hidden="true">
-                {' · '}
-                <kbd>1</kbd>–<kbd>6</kbd> 고른 카드에 EX · <kbd>Esc</kbd> 카드 닫기
-              </span>
-            </>
+            <span id={hintId}>{hint}</span>
           ) : (
             <>
               {status.tone === 'done' && <span className="steps-check" aria-hidden="true" />}
@@ -656,6 +652,7 @@ const StepItem = memo(function StepItem({
         focusKey={stepFocus(step.id)}
         drag={drag}
         slot={place}
+        side={<ClosedCardPicture party={party} step={step} />}
       >
         {copyWarning && <CopyWarning />}
         <FieldErrors texts={errors} />
@@ -937,21 +934,25 @@ function ChosenCard({
             </button>
           </p>
         )}
-        <div className="field memo-edit">
-          <label htmlFor={memoId}>메모</label>
-          <textarea
-            id={memoId}
-            rows={1}
-            value={step.memo ?? ''}
-            onChange={(event) => edit((now) => setMemo(now, party, step.id, event.target.value))}
-            onFocus={(event) => growMemo(event.currentTarget, false)}
-            onInput={(event) => growMemo(event.currentTarget, true)}
-            onBlur={(event) => {
-              // Back to one line, showing the first: CSS cannot reset the scroll (32.8).
-              event.currentTarget.style.height = '';
-              event.currentTarget.scrollTop = 0;
-            }}
-          />
+        {/* The memo and the picture: the right column of the side layout (37.2). */}
+        <div className="card-side">
+          <div className="field memo-edit">
+            <label htmlFor={memoId}>메모</label>
+            <textarea
+              id={memoId}
+              rows={1}
+              value={step.memo ?? ''}
+              onChange={(event) => edit((now) => setMemo(now, party, step.id, event.target.value))}
+              onFocus={(event) => growMemo(event.currentTarget, false)}
+              onInput={(event) => growMemo(event.currentTarget, true)}
+              onBlur={(event) => {
+                // Back to one line, showing the first: CSS cannot reset the scroll (32.8).
+                event.currentTarget.style.height = '';
+                event.currentTarget.scrollTop = 0;
+              }}
+            />
+          </div>
+          <PictureField party={party} step={step} />
         </div>
         {copyWarning && <CopyWarning />}
       </div>

@@ -36,7 +36,7 @@ resource "aws_iam_role_policy" "app" {
   role = aws_iam_role.app.id
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [
+    Statement = concat([
       {
         Sid      = "ReadReleaseBundles"
         Effect   = "Allow"
@@ -57,8 +57,8 @@ resource "aws_iam_role_policy" "app" {
       },
       {
         # The asset copy writes, reads and deletes under its kinds' prefixes only
-        # (local.asset_writer_prefixes). No s3:DeleteObjectVersion, s3:ListBucketVersions or
-        # CloudFront: removing replaced versions and invalidating are done by a person (takedown).
+        # (local.asset_writer_prefixes). No s3:DeleteObjectVersion or s3:ListBucketVersions:
+        # removing replaced versions is done by a person (takedown).
         Sid      = "WriteAssets"
         Effect   = "Allow"
         Action   = ["s3:PutObject", "s3:GetObject", "s3:DeleteObject"]
@@ -108,7 +108,14 @@ resource "aws_iam_role_policy" "app" {
           "arn:${local.partition}:ssm:${var.region}:${local.account_id}:parameter/mollu/prod/*",
         ]
       },
-    ]
+      ], [for arn in aws_cloudfront_distribution.assets[*].arn : {
+        # The card picture worker drops a removed picture's two paths from the CDN. IAM cannot
+        # narrow an invalidation below the distribution. Only while the distribution exists.
+        Sid      = "InvalidateCardPictures"
+        Effect   = "Allow"
+        Action   = "cloudfront:CreateInvalidation"
+        Resource = arn
+    }])
   })
 }
 

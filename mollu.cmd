@@ -29,6 +29,8 @@ if /i "%~1"=="boss-art" goto gradle_bossArt
 if /i "%~1"=="boss-art-fill" goto gradle_fillBossArt
 if /i "%~1"=="event-pictures" goto gradle_eventPictures
 if /i "%~1"=="event-pictures-fill" goto gradle_fillEventPictures
+if /i "%~1"=="card-picture-worker" goto gradle_cardPictureWorker
+if /i "%~1"=="clean-card-pictures" goto gradle_cleanCardPictures
 if /i "%~1"=="restore-test" goto restore_test
 goto usage
 
@@ -197,6 +199,14 @@ if "%~2"=="" goto usage
 call "%GRADLE%" -p "%ROOT%server" --console=plain fillEventPictures "-PeventPictureKind=%~2"
 exit /b %ERRORLEVEL%
 
+:gradle_cardPictureWorker
+call "%GRADLE%" -p "%ROOT%server" --console=plain cardPictureWorker
+exit /b %ERRORLEVEL%
+
+:gradle_cleanCardPictures
+call "%GRADLE%" -p "%ROOT%server" --console=plain cleanCardPictures
+exit /b %ERRORLEVEL%
+
 :web
 cd /d "%ROOT%web"
 if not exist node_modules call npm ci
@@ -246,5 +256,7 @@ echo   boss-art ^<insane^|lobby-bg^> ^<source^> [store]  Upload the My tactics c
 echo   boss-art-fill ^<insane^|lobby-bg^>  Record the uploaded boss pictures in the dev database
 echo   event-pictures ^<banner^|enter^> ^<folder^> [store]  Upload the future schedule's event banners or round event pictures from a local folder (^<event ID^>.png each; store: s3://^<bucket^>/ uploads only, default storage\assets and the dev database)
 echo   event-pictures-fill ^<banner^|enter^>  Record the uploaded event pictures in the dev database
+echo   card-picture-worker  Carry out the card picture jobs in the spool folder (storage\card-picture-spool)
+echo   clean-card-pictures  Remove old unsaved card pictures and stray files, and purge old removed rows
 echo   restore-test  Restore the newest production backup into a throwaway local database
 exit /b 1

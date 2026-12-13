@@ -556,6 +556,25 @@ test('a block with a target stays inside its card at 390px', async ({ page }) =>
   }
 });
 
+// direction.md 4.2 "Frame spacing": a block with a target is a 44px plate, so a row with a gimmick
+// box, a plate and a bare face is one 44px line.
+test('a plate is 44px high on the read screen, and a mixed row is one line', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openTactic(page, READ_EDITOR_BASICS_ID);
+  const card = cardOf(page, 'Auto, 자동 전투에 맡김');
+  const boxes = await card.locator('.block-list > li.block').evaluateAll((blocks) =>
+    blocks.map((block) => {
+      const { y, height } = block.getBoundingClientRect();
+      return { y, height, framed: block.classList.contains('is-framed') };
+    }),
+  );
+  expect(boxes.some((each) => each.framed)).toBe(true);
+  for (const each of boxes) {
+    expect(each.height).toBeCloseTo(44, 1);
+    expect(each.y).toBeCloseTo(boxes[0].y, 1);
+  }
+});
+
 // Plan step 8: the timings Auto and 즉시, no arrow before a common block of V6 (direction.md 32.9)
 // and the form badge, as the browser draws them (direction.md 5.8).
 test("the read screen draws step 8's timings, no arrows and form numbers", async ({ page }) => {
@@ -592,7 +611,7 @@ test("the read screen draws step 8's timings, no arrows and form numbers", async
     expect(look).toEqual({ first: look.first, mask: look.first ? null : triangle, margin: '0px' });
   }
 
-  // The form badge on 10004's face, 16px at −2px on a block's 44px face; on the formation cards
+  // The form badge on 10004's face, 16px at +2px on the face inside a framed plate; on the formation cards
   // the form mark after the name, not pressed, said as "폼 n번".
   const strikers = panel.getByRole('list', { name: '스트라이커' }).getByRole('listitem');
   await expect(strikers.locator('.form-mark .form-no')).toHaveText(['1번', '2번']);
@@ -606,8 +625,9 @@ test("the read screen draws step 8's timings, no arrows and form numbers", async
   const badge = await ex.locator('.form-badge').boundingBox();
   const face = await ex.locator('.face-frame-44 img').boundingBox();
   if (badge === null || face === null) throw new Error('no badge or face');
-  expect([badge.width, badge.height, badge.x - face.x, badge.y - face.y]).toEqual([16, 16, -2, -2]);
+  expect([badge.width, badge.height, badge.x - face.x, badge.y - face.y]).toEqual([16, 16, 2, 2]);
   expect([face.width, face.height]).toEqual([44, 44]);
+  expect((await ex.boundingBox())?.height).toBeCloseTo(44, 1);
   await expect(ex.locator('.block-spoken')).toHaveText(`EX ${student(10004).name} 폼 1`);
 
   // The five start skills in the row, the three in hand glowing yellow and the rest sky.
@@ -679,7 +699,7 @@ test('a 100-letter title is never cut, and the band grows with it', async ({ pag
     expect(Number(measured[1])).toBeLessThan(band.height);
     const widths = await page.evaluate(() => ({
       scroll: document.documentElement.scrollWidth,
-      client: document.documentElement.clientWidth,
+      client: document.documentElement.getBoundingClientRect().width,
     }));
     expect(widths.scroll, `no page overflow at ${width}px`).toBeLessThanOrEqual(widths.client);
   }
@@ -785,9 +805,9 @@ test("the score and the reference video are on a phone's first screen", async ({
     }
     const widths = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,
-      innerWidth: window.innerWidth,
+      pageWidth: document.documentElement.getBoundingClientRect().width,
     }));
-    expect(widths.scrollWidth, `${publicId} at 390px`).toBeLessThanOrEqual(widths.innerWidth);
+    expect(widths.scrollWidth, `${publicId} at 390px`).toBeLessThanOrEqual(widths.pageWidth);
   }
 
   // The example's short description is a paragraph; the long one starts closed on a phone.
@@ -864,7 +884,16 @@ test('the cards take the frame, and beside the head once the frame is full', asy
   await openTactic(page, READ_EXAMPLE_ID);
   const head = await box('.read-head');
   expect(head.width).toBe(640);
-  expect((await box(steps)).width).toBe(1296);
+  // The frame: the page column's content box, whatever room the scrollbar keeps.
+  const frame = await page.locator('.site-frame > .page').evaluate((element) => {
+    const style = getComputedStyle(element);
+    return (
+      element.clientWidth -
+      Number.parseFloat(style.paddingLeft) -
+      Number.parseFloat(style.paddingRight)
+    );
+  });
+  expect((await box(steps)).width).toBeCloseTo(frame, 0);
   expect((await box(steps)).y).toBeGreaterThan(head.y + head.height);
 
   await page.setViewportSize({ width: 1920, height: 900 });

@@ -216,10 +216,15 @@ test('a dark OS setting leaves the site light', async ({ page }, testInfo) => {
 });
 
 /**
- * A point right of the text column, away from the sidebar. Desktop Chrome and a context made with
- * no viewport (Playwright's default) are both 1280 wide.
+ * A point in the content area's right padding, right of the text column and away from the sidebar:
+ * 4px inside main's right edge, 360px down. Taken from main itself, not the window's width, as a
+ * scrollbar gutter (direction.md 33.2) may sit between them and show the root's paper.
  */
-const BACKGROUND_POINT = { x: 1276, y: 360 };
+async function backgroundPoint(page: Page): Promise<{ x: number; y: number }> {
+  const main = await page.getByRole('main').boundingBox();
+  if (!main) throw new Error('main is not drawn');
+  return { x: Math.floor(main.x + main.width) - 4, y: 360 };
+}
 
 /**
  * The color the browser painted at [point], as "r,g,b", from a screenshot of that one pixel.
@@ -282,8 +287,9 @@ test('a browser forcing pages dark leaves the site light', async ({
 
     await openHome(page);
     await expectTheme(page, 'light');
-    // And painted light. Nothing at the point has a background of its own, so it shows the page's,
-    // and that is the light --paper.
+    // And painted light. Only the content area has a background at the point, and that is the
+    // light --ground (direction.md 51.1); forced dark would have darkened it.
+    const point = await backgroundPoint(page);
     const covering = await page.evaluate(
       ({ x, y }) =>
         document
@@ -291,10 +297,10 @@ test('a browser forcing pages dark leaves the site light', async ({
           .filter((element) => element !== document.body && element !== document.documentElement)
           .filter((element) => getComputedStyle(element).backgroundColor !== 'rgba(0, 0, 0, 0)')
           .map((element) => element.localName),
-      BACKGROUND_POINT,
+      point,
     );
-    expect(covering, 'elements with a background at the point').toEqual([]);
-    expect(await paintedColor(page, BACKGROUND_POINT)).toBe('255,255,255');
+    expect(covering, 'elements with a background at the point').toEqual(['main']);
+    expect(await paintedColor(page, point)).toBe('232,240,248');
   } finally {
     await browser.close();
   }
@@ -535,13 +541,11 @@ test('the logo and the h1 start on one line', async ({ page }, testInfo) => {
     expect(lines.link.left, `at ${width}px`).toBeGreaterThanOrEqual(4);
     expect(lines.link.height, `at ${width}px`).toBeGreaterThanOrEqual(44);
     const widths = await widthsOf(page);
-    expect(widths.scrollWidth, `at ${width}px`).toBeLessThanOrEqual(widths.innerWidth);
+    expect(widths.scrollWidth, `at ${width}px`).toBeLessThanOrEqual(widths.pageWidth);
   }
 });
 
-test('the footer is muted ink on fog with link-colored links, as is a hint', async ({
-  page,
-}, testInfo) => {
+test('the footer is muted ink on fog with muted links', async ({ page }, testInfo) => {
   const colors = FRAME_COLORS[themeOf(testInfo)];
   await page.goto('/');
   await expectThemeAttribute(page, themeOf(testInfo));
@@ -553,11 +557,14 @@ test('the footer is muted ink on fog with link-colored links, as is a hint', asy
   for (const name of ['서비스 이용 약관', '개인정보처리방침', '참고 자료']) {
     await expect(footer.getByRole('link', { name, exact: true }), name).toHaveCSS(
       'color',
-      colors.link,
+      colors.inkMuted,
     );
   }
-  // The guest's hint in the account place (5.1a).
-  await expect(page.locator('.frame-side .frame-hint')).toHaveCSS('color', colors.inkMuted);
+  // The name line is ink, text and not a link (5.6).
+  await expect(footer.getByText('몰루 아카이브', { exact: true })).toHaveCSS(
+    'color',
+    INK[themeOf(testInfo)],
+  );
 });
 
 /** `--ink` (direction.md 2.1, 2.2): headings, labels, buttons, the draft line. */
@@ -1042,11 +1049,11 @@ async function waitForScreen(page: Page): Promise<void> {
   await expect(page.getByRole('status').and(page.locator(':not(.home-alert-line)'))).toHaveCount(0);
 }
 
-/** The page's width and the window's: the page scrolls sideways when the first is larger. */
+/** The page's width and the room it has: the page scrolls sideways when the first is larger. */
 function widthsOf(page: Page) {
   return page.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth,
-    innerWidth: window.innerWidth,
+    pageWidth: document.documentElement.getBoundingClientRect().width,
   }));
 }
 
@@ -1061,7 +1068,7 @@ test("a visitor's screens fit 320, 360 and 1280px wide windows", async ({ page }
       await expectThemeAttribute(page, themeOf(testInfo));
       await waitForScreen(page);
       const widths = await widthsOf(page);
-      expect(widths.scrollWidth, `${path} at ${width}px`).toBeLessThanOrEqual(widths.innerWidth);
+      expect(widths.scrollWidth, `${path} at ${width}px`).toBeLessThanOrEqual(widths.pageWidth);
     }
   }
 });

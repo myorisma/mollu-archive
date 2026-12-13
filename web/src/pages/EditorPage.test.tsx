@@ -102,6 +102,7 @@ const savedAnswer = (revision: number) => (request: Sent) => {
     revision,
     updatedAt: '2026-11-28T02:00:00Z',
     title: title.trim() === '' ? `${EDIT_BOSS.name} 택틱` : title,
+    droppedPictureIds: [],
   });
 };
 
@@ -778,7 +779,12 @@ describe('EditorPage', () => {
     typeTitle('그사이 쓴 제목');
     await act(async () => {
       save.release(
-        Response.json({ revision: 4, updatedAt: '2026-11-28T02:00:00Z', title: '시험 보스 택틱' }),
+        Response.json({
+          revision: 4,
+          updatedAt: '2026-11-28T02:00:00Z',
+          title: '시험 보스 택틱',
+          droppedPictureIds: [],
+        }),
       );
       await settle();
     });
@@ -1283,7 +1289,12 @@ describe('EditorPage palette: the boss gimmicks', () => {
             sent.bossKey === OTHER_BOSS.key && sent.title === `${EDIT_BOSS.name} 택틱`
               ? `${OTHER_BOSS.name} 택틱`
               : sent.title;
-          return Response.json({ revision: 4, updatedAt: '2026-11-28T02:00:00Z', title: renamed });
+          return Response.json({
+            revision: 4,
+            updatedAt: '2026-11-28T02:00:00Z',
+            title: renamed,
+            droppedPictureIds: [],
+          });
         },
       },
       { ...base, tactic: { ...base.tactic, title: `${EDIT_BOSS.name} 택틱` } },
@@ -1512,15 +1523,37 @@ describe('EditorPage with the automatic draft', () => {
     expect(screen.queryByRole('button', { name: '선택하러 가기' })).toBeNull();
   });
 
+  it('keeps a hidden h2 right before the folded 택틱 정보 (45)', async () => {
+    serveStore(DRAFTED);
+    await openEditor();
+    const heading = document.querySelector('details.cover')?.previousElementSibling;
+    expect(heading?.tagName).toBe('H2');
+    expect(heading?.textContent).toBe('택틱 정보');
+    expect(heading?.className).toBe('visually-hidden');
+  });
+
+  it('keeps a hidden h3 right before the folded 학생 상세 스펙, under the party h2 (45)', async () => {
+    serveStore(DRAFTED);
+    await openEditor();
+    const heading = document.querySelector('details.growth')?.previousElementSibling;
+    expect(heading?.tagName).toBe('H3');
+    expect(heading?.textContent).toBe('학생 상세 스펙');
+    expect(heading?.className).toBe('visually-hidden');
+  });
+
   it('opens and closes the section while locked, with only the table inert (as 택틱 정보)', async () => {
     serveStore(DRAFTED);
     await openEditor();
     expect(
       (document.querySelector('details.growth > summary') as HTMLElement).closest('[inert]'),
     ).toBeNull();
+    (document.activeElement as HTMLElement | null)?.blur();
     fireEvent.click(document.querySelector('details.growth > summary') as HTMLElement);
     await flush();
     expect(document.querySelector<HTMLDetailsElement>('details.growth')?.open).toBe(false);
+    // A press on the summary is no press on the lock: no hint, the focus not taken to the notice.
+    expect(notice()?.querySelector('.draft-hint')?.textContent).toBe('');
+    expect(document.activeElement).not.toBe(notice());
   });
 
   it('lets 택틱 정보 open and close while locked, with only its fields inert', async () => {
@@ -2037,7 +2070,7 @@ describe('EditorPage: the growth table', () => {
     const heads = within(table)
       .getAllByRole('rowheader')
       .map((head) => head.textContent);
-    expect(heads).toEqual([ME, `${ASSIST}조력자`]);
+    expect(heads).toEqual([ME, `${ASSIST}, 조력자A`]);
     expect(starValue()).toBe('w3');
     expect(cell(`${ME} EX 스킬 1~5`).value).toBe('5');
     expect(cell(`${ME} 강화 스킬 1~10`).value).toBe('');
@@ -2267,11 +2300,15 @@ describe('EditorPage: the growth table', () => {
       '학생 상세 스펙 성급, 레벨, 전용무기, 스킬, 장비, 애용품 · 퍼펙트 적용',
     );
     expect(specFold()?.open).toBe(true);
-    expect(specFold()?.contains(screen.getByRole('group', { name: '학생 상세 스펙' }))).toBe(true);
+    const group = screen.getByRole('group', { name: '학생 상세 스펙' });
+    expect(specFold()?.contains(group)).toBe(true);
 
     fireEvent.click(specSummary());
     await flush();
     expect(specFold()?.open).toBe(false);
+    // jsdom draws no fold: the group is hidden as content of the shut details, outside its summary.
+    expect(group.closest('details:not([open])')).toBe(specFold());
+    expect(group.closest('summary')).toBeNull();
 
     fireEvent.click(specSummary());
     await flush();
@@ -2311,6 +2348,42 @@ describe('EditorPage: the growth table', () => {
     expect(screen.getAllByRole('tab').map((each) => each.textContent)).toEqual(['나', '다']);
     expect(specFold()?.open).toBe(true);
     tab('다');
+    expect(specFold()?.open).toBe(false);
+  });
+
+  it('keeps each fold with its party through the undo and the redo of a removal', async () => {
+    const two = structuredClone(EXAMPLE);
+    const [first] = two.parties;
+    two.parties = ['가', '나'].map((name) => ({ ...structuredClone(first), name }));
+    serveExample({}, two);
+    await openEditor();
+    const tabs = () => screen.getAllByRole('tab').map((each) => each.textContent);
+    const tab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
+    const history = (name: '실행 취소' | '다시 실행') =>
+      act(() => {
+        fireEvent.click(screen.getAllByRole('button', { name })[0]);
+      });
+
+    fireEvent.click(specSummary());
+    await flush();
+    fireEvent.click(screen.getByRole('button', { name: '1파티 삭제' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '파티 삭제' }));
+    expect(tabs()).toEqual(['나']);
+    expect(specFold()?.open).toBe(true);
+
+    // 가 comes back folded, at its own place; 나 stays open.
+    await history('실행 취소');
+    expect(tabs()).toEqual(['가', '나']);
+    expect(screen.getByRole('tab', { name: '가' }).getAttribute('aria-selected')).toBe('true');
+    expect(specFold()?.open).toBe(false);
+    tab('나');
+    expect(specFold()?.open).toBe(true);
+
+    await history('다시 실행');
+    expect(tabs()).toEqual(['나']);
+    expect(specFold()?.open).toBe(true);
+    await history('실행 취소');
+    tab('가');
     expect(specFold()?.open).toBe(false);
   });
 
@@ -2991,6 +3064,52 @@ describe('EditorPage: the party names', () => {
   });
 });
 
+describe('EditorPage: the 단축키 list', () => {
+  // direction.md 32.8 "단축키" (Q5, Q24 가) and the keys of 32.4.
+  const keysButton = () => screen.getByRole('button', { name: '단축키' });
+  const list = () => document.getElementById(keysButton().getAttribute('aria-controls') ?? '');
+
+  it('opens the keys of 32.4 under its button in the head, and closes on Esc, outside and re-press', async () => {
+    serveExample();
+    await openEditor();
+
+    const button = keysButton();
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(list()?.hidden).toBe(true);
+    fireEvent.click(button);
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    const shown = list() as HTMLElement;
+    expect(shown.hidden).toBe(false);
+    expect([...shown.querySelectorAll('dd')].map((each) => each.textContent)).toEqual([
+      '고른 카드에 EX 넣기 (팔레트의 숫자)',
+      '열린 카드 닫기',
+      '실행 취소',
+      '다시 실행 (Ctrl+Y도 됨)',
+    ]);
+
+    // Esc closes it and the focus is back on the button.
+    fireEvent.keyDown(button, { key: 'Escape' });
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(button);
+
+    // A press outside closes it.
+    fireEvent.click(button);
+    fireEvent.pointerDown(screen.getByRole('textbox', { name: '택틱 제목' }));
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+
+    // A press on the button again closes it.
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('has left the key hint out of the 택틱 수정 line', async () => {
+    serveExample();
+    await openEditor();
+    expect(document.querySelector('.steps-status kbd')).toBeNull();
+  });
+});
+
 describe('EditorPage: the share window', () => {
   const PATCH = 'PATCH /api/v1/tactics/T1/visibility';
 
@@ -3003,7 +3122,7 @@ describe('EditorPage: the share window', () => {
       within(actions)
         .getAllByRole('button')
         .map((each) => each.textContent),
-    ).toEqual(['공유 설정', '미리보기 (새 창에서 열림)', '저장']);
+    ).toEqual(['단축키', '공유 설정', '미리보기 (새 창에서 열림)', '저장']);
     fireEvent.click(screen.getByRole('button', { name: '공유 설정' }));
     const dialog = screen.getByRole('dialog', { name: '공유 설정' });
     expect(
@@ -3053,7 +3172,12 @@ describe('EditorPage: the share window', () => {
 
     await act(async () => {
       save.release(
-        Response.json({ revision: 4, updatedAt: '2026-11-28T02:00:00Z', title: '새 제목' }),
+        Response.json({
+          revision: 4,
+          updatedAt: '2026-11-28T02:00:00Z',
+          title: '새 제목',
+          droppedPictureIds: [],
+        }),
       );
       await settle();
     });

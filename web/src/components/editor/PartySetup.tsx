@@ -416,7 +416,10 @@ export function PartySetup({
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: Esc from the cards inside ends the mode
-    <div className={adding ? 'party-setup is-adding' : 'party-setup'} onKeyDown={keyDown}>
+    <div
+      className={adding ? 'party-setup surface is-adding' : 'party-setup surface'}
+      onKeyDown={keyDown}
+    >
       {/* Locked around the growth table, which keeps its scroller (spec 14 item 79). */}
       <div className="lock-part" inert={locked || undefined}>
         <PartyNameRow index={index} party={party} onRemove={onRemove} />

@@ -6,8 +6,8 @@ import { TACTIC_LIMITS } from '../../tactic/limits';
 import { EQUIPMENT_PATHS, readSpec, type SpecPath, shownSpec } from '../../tactic/spec';
 import { NumText } from '../NumText';
 import { StudentFace, useFace } from '../StudentFace';
-import { StudentName } from '../StudentName';
 import { useEditor } from './EditorContext';
+import { GrowthName } from './GrowthName';
 import { StarPicker } from './StarPicker';
 
 /**
@@ -179,107 +179,113 @@ export function GrowthTable({ index }: { index: number }) {
   };
 
   return (
-    // Its own area that folds like 택틱 정보: the same summary and chevron (direction.md 32.2,
-    // 32.8 Q19; 29.2). The summary stays live while locked, as 택틱 정보's does.
-    <details
-      className="growth"
-      open={!folded}
-      onToggle={(event) => setSpecFolded(index, !event.currentTarget.open)}
-    >
-      <summary className="fold-summary">
-        <span id={headId}>학생 상세 스펙</span>{' '}
-        <span className="summary-hint">성급, 레벨, 전용무기, 스킬, 장비, 애용품 · 퍼펙트 적용</span>
-      </summary>
-      <div className="growth-body">
-        {/* The function guides, together above the table (direction.md 29.4 "표 위로 가자"). */}
-        <div className="growth-guides">
-          <p className="growth-hint">
-            퍼펙트 적용을 켜면 성급·레벨·전용무기·스킬·장비·애용품이 최고값으로 잠깁니다.
-            {/* Visible while a row is on, and what its shut cells point at (PR 128 review). */}
-            {party.members.some((member) => member.perfect) && (
-              <>
-                {' '}
-                <span id={reasons.locked}>{LOCKED_REASON}</span>
-              </>
-            )}
-          </p>
-          <p className="growth-note">
-            점선 칸은 막힌 칸입니다. 전용무기와 능력 개방은 5성부터, 장비는 앞 칸부터 입력합니다.
-            빗금 칸은 애용품이 없는 학생입니다.
-          </p>
-        </div>
-        {/* biome-ignore lint/a11y/useSemanticElements: a fieldset names each cell by its legend */}
-        <div
-          className="growth-scroll"
-          role="group"
-          aria-labelledby={headId}
-          // biome-ignore lint/a11y/noNoninteractiveTabindex: the keyboard's way to scroll the table
-          tabIndex={0}
-          onFocus={(event) => keepClear(event.currentTarget, event.target)}
-        >
-          {/* Locked inside the scroller, so the table still scrolls sideways (14 item 79). */}
-          <table className="growth-table" inert={locked || undefined}>
-            <thead>
-              <tr>
-                <th scope="col" rowSpan={2} className="growth-who">
-                  학생
-                </th>
-                <th scope="col" rowSpan={2} className="growth-perfect-cell">
-                  퍼펙트 적용
-                </th>
-                {GROUPS.map((group) => (
-                  <th
-                    key={group.head}
-                    scope="colgroup"
-                    colSpan={group.columns.length}
-                    className="growth-group"
-                  >
-                    {group.head}
-                  </th>
-                ))}
-              </tr>
-              <tr>
-                {GROUPS.flatMap((group) =>
-                  group.columns.map((column, at) => (
-                    <th
-                      key={column.path}
-                      scope="col"
-                      className={at === 0 ? 'growth-group' : undefined}
-                    >
-                      <NumText text={column.head} />
-                    </th>
-                  )),
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {ordered(party.members).map((member) => (
-                <GrowthRow
-                  key={`${member.slot}-${member.studentId}`}
-                  party={index}
-                  member={member}
-                  hasItem={hasItem(member.studentId)}
-                  reasons={reasons}
-                  onPerfect={(on) => switchPerfect(member, on)}
-                />
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {/* The reasons of the cells that are off, which the cells point at. */}
-        <span id={reasons.star} hidden>
-          {STAR_REASON}
-        </span>
-        <span id={reasons.item} hidden>
-          {NO_ITEM_REASON}
-        </span>
-        {EQUIPMENT.slice(1).map((_, at) => (
-          <span key={EQUIPMENT[at]} id={reasons.equipment(at + 1)} hidden>
-            {at + 1}칸을 먼저 입력하세요.
+    <>
+      {/* Heading navigation skips a fold, so the hidden h3 comes right before it (direction.md 45). */}
+      <h3 className="visually-hidden">학생 상세 스펙</h3>
+      {/* Its own area that folds like 택틱 정보: the same summary and chevron (direction.md 32.2,
+          32.8 Q19; 29.2). The summary stays live while locked, as 택틱 정보's does. */}
+      <details
+        className="growth"
+        open={!folded}
+        onToggle={(event) => setSpecFolded(index, !event.currentTarget.open)}
+      >
+        <summary className="fold-summary">
+          <span id={headId}>학생 상세 스펙</span>{' '}
+          <span className="summary-hint">
+            성급, 레벨, 전용무기, 스킬, 장비, 애용품 · 퍼펙트 적용
           </span>
-        ))}
-      </div>
-    </details>
+        </summary>
+        <div className="growth-body">
+          {/* The function guides, together above the table (direction.md 29.4 "표 위로 가자"). */}
+          <div className="growth-guides">
+            <p className="growth-hint">
+              퍼펙트 적용을 켜면 성급·레벨·전용무기·스킬·장비·애용품이 최고값으로 잠깁니다.
+              {/* Visible while a row is on, and what its shut cells point at (PR 128 review). */}
+              {party.members.some((member) => member.perfect) && (
+                <>
+                  {' '}
+                  <span id={reasons.locked}>{LOCKED_REASON}</span>
+                </>
+              )}
+            </p>
+            <p className="growth-note">
+              점선 칸은 막힌 칸입니다. 전용무기와 능력 개방은 5성부터, 장비는 앞 칸부터 입력합니다.
+              빗금 칸은 애용품이 없는 학생입니다.
+            </p>
+          </div>
+          {/* biome-ignore lint/a11y/useSemanticElements: a fieldset names each cell by its legend */}
+          <div
+            className="growth-scroll"
+            role="group"
+            aria-labelledby={headId}
+            // biome-ignore lint/a11y/noNoninteractiveTabindex: the keyboard's way to scroll the table
+            tabIndex={0}
+            onFocus={(event) => keepClear(event.currentTarget, event.target)}
+          >
+            {/* Locked inside the scroller, so the table still scrolls sideways (14 item 79). */}
+            <table className="growth-table" inert={locked || undefined}>
+              <thead>
+                <tr>
+                  <th scope="col" rowSpan={2} className="growth-who">
+                    학생
+                  </th>
+                  <th scope="col" rowSpan={2} className="growth-perfect-cell">
+                    퍼펙트 적용
+                  </th>
+                  {GROUPS.map((group) => (
+                    <th
+                      key={group.head}
+                      scope="colgroup"
+                      colSpan={group.columns.length}
+                      className="growth-group"
+                    >
+                      {group.head}
+                    </th>
+                  ))}
+                </tr>
+                <tr>
+                  {GROUPS.flatMap((group) =>
+                    group.columns.map((column, at) => (
+                      <th
+                        key={column.path}
+                        scope="col"
+                        className={at === 0 ? 'growth-group' : undefined}
+                      >
+                        <NumText text={column.head} />
+                      </th>
+                    )),
+                  )}
+                </tr>
+              </thead>
+              <tbody>
+                {ordered(party.members).map((member) => (
+                  <GrowthRow
+                    key={`${member.slot}-${member.studentId}`}
+                    party={index}
+                    member={member}
+                    hasItem={hasItem(member.studentId)}
+                    reasons={reasons}
+                    onPerfect={(on) => switchPerfect(member, on)}
+                  />
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {/* The reasons of the cells that are off, which the cells point at. */}
+          <span id={reasons.star} hidden>
+            {STAR_REASON}
+          </span>
+          <span id={reasons.item} hidden>
+            {NO_ITEM_REASON}
+          </span>
+          {EQUIPMENT.slice(1).map((_, at) => (
+            <span key={EQUIPMENT[at]} id={reasons.equipment(at + 1)} hidden>
+              {at + 1}칸을 먼저 입력하세요.
+            </span>
+          ))}
+        </div>
+      </details>
+    </>
   );
 }
 
@@ -287,14 +293,24 @@ export function GrowthTable({ index }: { index: number }) {
  * Scrolls a focused cell out from under the sticky student and 퍼펙트 적용 columns, or into the box
  * when it is out of it. The scroller's scroll padding is those columns' width, so Chromium and
  * Firefox stop a focus there by themselves; WebKit does not for a focus by Shift+Tab or by the
- * script, so the scroll is asked here, where the padding is kept.
+ * script, so the scroll is asked here, where the padding is kept. A control wider than the room
+ * right of the columns (the 성급 chip on a phone) is centred by the browser, half under them, so
+ * its start edge is put at them instead and the screen edge cuts its tail.
  */
-function keepClear(scroller: HTMLElement, target: EventTarget) {
+export function keepClear(scroller: HTMLElement, target: EventTarget) {
   if (!(target instanceof HTMLElement) || target === scroller) return;
   if (target.closest('.growth-who, .growth-perfect-cell')) return;
   const sticky = scroller.querySelector('tbody .growth-perfect-cell')?.getBoundingClientRect();
   const box = target.getBoundingClientRect();
   const view = scroller.getBoundingClientRect();
+  if (sticky !== undefined) {
+    const room = view.left + scroller.clientLeft + scroller.clientWidth - sticky.right;
+    if (box.width > room) {
+      // Already clear of the columns, it stays: asked again, Chromium nudges it a few pixels.
+      if (box.left < sticky.right) target.scrollIntoView?.({ block: 'nearest', inline: 'start' });
+      return;
+    }
+  }
   if ((sticky !== undefined && box.left < sticky.right) || box.right > view.right) {
     target.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }
@@ -529,13 +545,13 @@ function GrowthRow({
       <th scope="row" className="growth-who">
         <span className="growth-who-in">
           <StudentFace face={face} size={28} className="spec-face" formNo={student.formNo} />
-          <StudentName
+          <GrowthName
             name={student.name}
-            role={student.role}
+            label={student.label}
             formNo={student.formNo}
-            fallback={face.src === null}
+            tacticRole={student.role}
+            assist={member.assist}
           />
-          {member.assist && <span className="growth-assist">조력자</span>}
         </span>
       </th>
       <td className="growth-perfect-cell">

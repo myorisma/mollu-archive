@@ -1,33 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate, useNavigationType } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { useAccount } from '../account';
-import { fetchMyTactics, type MyTacticList } from '../api';
+import { fetchMyTactics } from '../api';
 import { VisitorGuide } from '../components/Guards';
-import { MyTacticCard } from '../components/MyTacticCard';
-import { Pager } from '../components/Pager';
-import { errorMessage, hasCode } from '../errorMessages';
-import { askedPage } from '../tactic/listFilter';
-import { useArrivalFocus } from '../useArrivalFocus';
-
-const SITE = '몰루 아카이브';
-const PATH = '/me/tactics';
+import { FilteredTactics } from '../components/list/FilteredTactics';
+import { errorMessage } from '../errorMessages';
+import { hasConditions, type ListFilter, MINE_SCREEN } from '../tactic/listFilter';
 
 /** What the read screen hands over in the router's state after it deleted a tactic (29.7). */
 export type MyTacticsState = { deleted?: true };
 
-/** The address of a page; the first one has no `?page`, as the account menu's link. */
-function pageAddress(page: number): string {
-  return page === 1 ? PATH : `${PATH}?page=${page}`;
-}
-
-function documentTitle(page: number): string {
-  return page === 1 ? `내 택틱 · ${SITE}` : `내 택틱 ${page}페이지 · ${SITE}`;
-}
-
 /**
- * `/me/tactics?page=N` (plan step 8, section 4.11; direction.md 5.8 "내 택틱"): the member's own
- * tactics, newest created first, 10 a page, each as the game's difficulty card (v7). The list is a part of its own that only a member has,
- * so it goes with its state when the member logs out or the session ends.
+ * `/me/tactics` (plan step 8, section 4.11; direction.md 5.8 "내 택틱", 41): the member's own
+ * tactics, 10 a page, each as the game's difficulty card (v7), with the tactic list's filter, plus
+ * 공개 범위, and its own sorts (newest created first, or by likes). The list is a part of its own
+ * that only a member has, so it goes with its state when the member logs out or the session ends.
  */
 export function MyTacticsPage() {
   const { account } = useAccount();
@@ -35,7 +22,7 @@ export function MyTacticsPage() {
   if (account.status === 'member') return <MyTactics />;
   return (
     <>
-      <title>{documentTitle(1)}</title>
+      <title>내 택틱 · 몰루 아카이브</title>
       <h1>내 택틱</h1>
       {account.status === 'loading' && <p role="status">불러오는 중입니다.</p>}
       {account.status === 'failed' && (
@@ -48,25 +35,10 @@ export function MyTacticsPage() {
   );
 }
 
-/** The answer for one page; another page's answer is never drawn. */
-type Answer = { page: number } & (
-  | { status: 'loaded'; list: MyTacticList }
-  | { status: 'failed'; error: unknown }
-);
-
 function MyTactics() {
-  const { setSessionEnded } = useAccount();
   const location = useLocation();
   const navigate = useNavigate();
-  const navigationType = useNavigationType();
-  const asked = askedPage(location.search);
-  const page = asked ?? 1;
-  const heading = useRef<HTMLHeadingElement>(null);
-  useArrivalFocus(heading);
   const deletedNotice = useRef<HTMLParagraphElement>(null);
-  const [answer, setAnswer] = useState<Answer | null>(null);
-  const [reloads, setReloads] = useState(0);
-  const [paged, setPaged] = useState(false);
   // Keep the editor's hand over once and clear the state, or a reload would say it again.
   const [deleted, setDeleted] = useState(
     () => (location.state as MyTacticsState | null)?.deleted === true,
@@ -83,110 +55,51 @@ function MyTactics() {
     deletedNotice.current?.focus();
   }, []);
 
+  // Another page or other conditions, or the page brought back as it was: the notice is old.
+  const shownSearch = useRef(location.search);
   useEffect(() => {
-    if (asked === null) navigate(PATH, { replace: true });
-  }, [asked, navigate]);
-
-  // A move to another page: a pager link (PUSH) takes the focus to the heading, the top of the
-  // new page. Back and forward leave it to the browser.
-  const shownPage = useRef(page);
-  useEffect(() => {
-    if (shownPage.current === page) return;
-    shownPage.current = page;
+    if (shownSearch.current === location.search) return;
+    shownSearch.current = location.search;
     setDeleted(false);
-    setPaged(true);
-    if (navigationType === 'PUSH') heading.current?.focus();
-  }, [page, navigationType]);
-
-  // [reloads] is in the list to load again after the browser brought the page back as it was.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: see above
-  useEffect(() => {
-    const controller = new AbortController();
-    fetchMyTactics(page, controller.signal)
-      .then((list) => {
-        if (!controller.signal.aborted) setAnswer({ page, status: 'loaded', list });
-      })
-      .catch((error: unknown) => {
-        if (controller.signal.aborted) return;
-        if (hasCode(error, 'unauthenticated')) setSessionEnded();
-        else setAnswer({ page, status: 'failed', error });
-      });
-    return () => controller.abort();
-  }, [page, reloads, setSessionEnded]);
-
-  // Back from another screen, the browser may show this page as it left it (its back/forward
-  // cache), with a tactic deleted since, or the list of a session that ended: ask again.
+  }, [location.search]);
   useEffect(() => {
     const onShow = (event: PageTransitionEvent) => {
-      if (!event.persisted) return;
-      setAnswer(null);
-      setDeleted(false);
-      setReloads((count) => count + 1);
+      if (event.persisted) setDeleted(false);
     };
     window.addEventListener('pageshow', onShow);
     return () => window.removeEventListener('pageshow', onShow);
   }, []);
 
-  const current = answer?.page === page ? answer : null;
-  // A page past the last one (an old address, or tactics deleted since) goes to the last one,
-  // or to the first when there is none.
-  const last = current?.status === 'loaded' ? Math.max(current.list.totalPages, 1) : null;
-  const beyond = last !== null && page > last;
-
-  useEffect(() => {
-    if (last !== null && page > last) navigate(pageAddress(last), { replace: true });
-  }, [page, last, navigate]);
-
-  const list = current?.status === 'loaded' && !beyond ? current.list : null;
-
   return (
-    <div className="mine">
-      <title>{documentTitle(page)}</title>
-      {/* No write button: writing starts from the tactic list's 작성 (direction.md 5.8, 5.9). */}
-      <div className="page-head">
-        <h1 ref={heading} tabIndex={-1}>
-          내 택틱
-        </h1>
-      </div>
-      {deleted && (
-        <p ref={deletedNotice} role="status" tabIndex={-1} className="done">
-          택틱을 삭제했습니다.
-        </p>
-      )}
-      {(current === null || beyond) && <p role="status">불러오는 중입니다.</p>}
-      {current?.status === 'failed' && (
-        <p role="alert" className="error">
-          {errorMessage(current.error, '내 택틱을 불러오지 못했습니다.')}
-        </p>
-      )}
-      {list &&
-        (list.totalCount === 0 ? (
-          <div className="mine-empty">
-            <p>아직 쓴 택틱이 없습니다.</p>
-            <p>
-              <a className="standalone-link" href="/tactics">
-                택틱 목록 보기
-              </a>
-            </p>
-          </div>
-        ) : (
-          <>
-            <p className="mine-count">{list.totalCount}개 · 최근 작성 순</p>
-            <ul className="mine-list">
-              {list.items.map((item) => (
-                <MyTacticCard key={item.publicId} item={item} />
-              ))}
-            </ul>
-            {list.totalPages > 1 && (
-              <Pager page={page} totalPages={list.totalPages} addressOf={pageAddress} />
-            )}
-          </>
-        ))}
-      {/* Says which page came after a move; always here, so a screen reader hears the change. */}
-      <p className="visually-hidden" aria-live="polite">
-        {paged && list && list.totalPages > 1
-          ? `${list.totalPages}페이지 가운데 ${page}페이지입니다.`
-          : ''}
+    <FilteredTactics
+      screen={MINE_SCREEN}
+      heading="내 택틱"
+      notice={
+        deleted && (
+          <p ref={deletedNotice} role="status" tabIndex={-1} className="done">
+            택틱을 삭제했습니다.
+          </p>
+        )
+      }
+      member
+      fetchList={fetchMyTactics}
+      failedWords="내 택틱을 불러오지 못했습니다."
+      plainEmpty={plainEmpty}
+      reloadOnShow
+    />
+  );
+}
+
+/** No tactic at all: the way to the tactic list (5.8); with conditions, the list's empty box. */
+function plainEmpty(filter: ListFilter) {
+  if (hasConditions(filter)) return null;
+  return (
+    <div className="list-empty">
+      <p className="list-empty-title">아직 쓴 택틱이 없습니다.</p>
+      <p>
+        <a className="standalone-link" href="/tactics">
+          택틱 목록 보기
+        </a>
       </p>
     </div>
   );

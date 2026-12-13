@@ -7,6 +7,7 @@ import {
   digitCell,
   FormationCard,
   FormMark,
+  FormPlate,
   MiniCard,
   pickText,
   shownStar,
@@ -37,6 +38,23 @@ const digits = (container: HTMLElement) =>
     star.className,
     star.textContent,
   ]);
+
+describe('FormPlate', () => {
+  it('draws the icon alone, without "폼", while the form number is unknown', () => {
+    const { container } = render(<FormPlate formNo={null} />);
+    const plate = container.querySelector('.form-plate');
+    expect(plate?.className).toBe('form-plate is-icon');
+    expect(plate?.querySelector('.form-icon')).not.toBeNull();
+    expect(plate?.querySelector('.form-no')).toBeNull();
+    expect(container.textContent).toBe('');
+  });
+
+  it('draws the icon and "n번" when the form number is known', () => {
+    const { container } = render(<FormPlate formNo={2} />);
+    expect(container.querySelector('.form-plate')?.className).toBe('form-plate');
+    expect(container.querySelector('.form-no')?.textContent).toBe('2번');
+  });
+});
 
 describe('FormationCard', () => {
   it('shows the weapon star when there is one, else the star, and says both', () => {
@@ -276,11 +294,11 @@ describe('the card pictures', () => {
     const { container } = card(ALL, SPEC);
     const win = container.querySelector<HTMLElement>('.fcard-win');
     expect(win?.className).toBe('fcard-win has-ground');
-    expect(win?.style.getPropertyValue('--ground')).toBe('url("/images/s/ground.png")');
+    expect(win?.style.getPropertyValue('--card-ground')).toBe('url("/images/s/ground.png")');
 
     fail('/images/s/ground.png');
     expect(win?.className).toBe('fcard-win');
-    expect(win?.style.getPropertyValue('--ground')).toBe('');
+    expect(win?.style.getPropertyValue('--card-ground')).toBe('');
 
     cleanup();
     const none = card(NONE, SPEC).container.querySelector<HTMLElement>('.fcard-win');

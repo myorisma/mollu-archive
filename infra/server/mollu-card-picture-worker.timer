@@ -1,0 +1,12 @@
+# Managed by infra/server/install.sh. Runs mollu-card-picture-worker.service two minutes after the
+# timer starts (boot or install) and then ten minutes after each run ends: the retries of failed
+# jobs, and a job that landed while a run was ending.
+[Unit]
+Description=mollu-archive card picture worker retries
+
+[Timer]
+OnActiveSec=2min
+OnUnitInactiveSec=10min
+
+[Install]
+WantedBy=timers.target

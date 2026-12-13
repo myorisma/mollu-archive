@@ -404,6 +404,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tactics/{publicId}/pictures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["uploadCardPicture"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tactics/{publicId}/visibility": {
         parameters: {
             query?: never;
@@ -516,6 +532,19 @@ export interface components {
             ground?: string | null;
             roleTab?: string | null;
         };
+        CardPictureRef: {
+            id: string;
+        };
+        CardPictureResponse: {
+            /** Format: int32 */
+            height: number;
+            id: string;
+            stored: boolean;
+            thumbUrl: string;
+            url: string;
+            /** Format: int32 */
+            width: number;
+        };
         CardStep: {
             blocks: components["schemas"]["Block"][];
             id: string;
@@ -525,6 +554,7 @@ export interface components {
              */
             kind: "card";
             memo?: string | null;
+            picture?: components["schemas"]["CardPictureRef"] | null;
             timing: components["schemas"]["Timing"];
         };
         ChangeVisibilityRequest: {
@@ -661,7 +691,7 @@ export interface components {
             endsAt?: string | null;
             event?: components["schemas"]["ForecastEventResponse"] | null;
             /** @enum {string} */
-            group: "ongoing" | "upcoming" | "undated";
+            group: "ongoing" | "upcoming";
             /** Format: date-time */
             jpStartsAt?: string | null;
             /** @enum {string} */
@@ -673,10 +703,13 @@ export interface components {
             pickups: components["schemas"]["ForecastPickupResponse"][];
             /** Format: date-time */
             startsAt?: string | null;
+            /** Format: date-time */
+            startsBy?: string | null;
             /** @enum {string} */
             state: "confirmed" | "forecast";
             students: components["schemas"]["ForecastStudentResponse"][];
             timeAttack?: components["schemas"]["ForecastTimeAttackResponse"] | null;
+            timeAttacks: components["schemas"]["ForecastTimeAttackResponse"][];
         };
         ForecastMainStoryResponse: {
             /** Format: int32 */
@@ -730,6 +763,13 @@ export interface components {
             terrain: "street" | "outdoor" | "indoor";
             /** Format: int32 */
             timeAttackId?: number | null;
+        };
+        ForkTacticResponse: {
+            /** Format: int32 */
+            droppedPictures: number;
+            publicId: string;
+            /** Format: int64 */
+            revision: number;
         };
         GimmickBlock: {
             /** Format: int64 */
@@ -1068,6 +1108,7 @@ export interface components {
             tactic: components["schemas"]["TacticContent"];
         };
         SaveTacticResponse: {
+            droppedPictureIds: string[];
             /** Format: int64 */
             revision: number;
             title: string;
@@ -1306,6 +1347,9 @@ export interface components {
             draftSavedAt?: string | null;
             exTags: components["schemas"]["StudentExTag"][];
             hidden: boolean;
+            pictures: {
+                [key: string]: components["schemas"]["TacticPicture"];
+            };
             publicId: string;
             /** Format: int64 */
             revision: number;
@@ -1318,7 +1362,7 @@ export interface components {
         TacticError: {
             path: string;
             /** @enum {string} */
-            reason: "unknownKind" | "unsupportedSchemaVersion" | "unknownStudent" | "unknownGimmick" | "gimmickOfOtherBoss" | "unknownExTag" | "startSkillNotMember" | "multipleAssists" | "studentTwiceInParty" | "studentInTwoParties" | "tooManyStartSkills" | "duplicateStartSkill" | "unknownBoss" | "contentNotForBoss" | "terrainNotForBoss" | "armorTypeNotBossArmor" | "difficultyTooHigh" | "bossNotReleased" | "unknownSeason" | "seasonMismatch" | "seasonNotRepresentative" | "tooLarge" | "tooLong" | "tooMany" | "invalidVideoUrl" | "invalidText" | "numberOutOfRange" | "noUniqueItem" | "startHpRequired" | "invalidId" | "duplicateId" | "unknownProperty" | "invalidValue" | "duplicateProperty" | "duplicateSlot" | "invalidTimeRemaining" | "publishConditionUnmet" | "malformedJson";
+            reason: "unknownKind" | "unsupportedSchemaVersion" | "unknownStudent" | "unknownGimmick" | "gimmickOfOtherBoss" | "unknownExTag" | "startSkillNotMember" | "multipleAssists" | "studentTwiceInParty" | "studentInTwoParties" | "tooManyStartSkills" | "duplicateStartSkill" | "unknownBoss" | "contentNotForBoss" | "terrainNotForBoss" | "armorTypeNotBossArmor" | "difficultyTooHigh" | "bossNotReleased" | "unknownSeason" | "seasonMismatch" | "seasonNotRepresentative" | "tooLarge" | "tooLong" | "tooMany" | "invalidVideoUrl" | "invalidText" | "numberOutOfRange" | "noUniqueItem" | "startHpRequired" | "invalidId" | "duplicateId" | "unknownPicture" | "duplicatePicture" | "pictureQuota" | "unknownProperty" | "invalidValue" | "duplicateProperty" | "duplicateSlot" | "invalidTimeRemaining" | "publishConditionUnmet" | "malformedJson";
         };
         TacticForkedFrom: {
             available: boolean;
@@ -1365,6 +1409,15 @@ export interface components {
             /** Format: int32 */
             totalPages: number;
         };
+        TacticPicture: {
+            /** Format: int32 */
+            height: number;
+            stored: boolean;
+            thumbUrl: string;
+            url: string;
+            /** Format: int32 */
+            width: number;
+        };
         TacticProblem: {
             code: string;
             /** Format: int64 */
@@ -1389,6 +1442,9 @@ export interface components {
             likeCount: number;
             liked: boolean;
             mine: boolean;
+            pictures: {
+                [key: string]: components["schemas"]["TacticPicture"];
+            };
             publicId: string;
             /** Format: date-time */
             publishedAt?: string | null;
@@ -2212,6 +2268,10 @@ export interface operations {
     myTactics: {
         parameters: {
             query?: {
+                /** @description Only the tactics of this visibility. */
+                visibility?: "private" | "link" | "public";
+                /** @description `created`: newest created first. `likes`: most liked first, the newer created first when equal. */
+                sort?: "created" | "likes";
                 /** @description From 1. */
                 page?: number;
             };
@@ -2221,7 +2281,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description One page of 10 of the member's tactics. */
+            /** @description One page of 10 of the member's tactics that match every filter given, with the filters of `GET /tactics` (`liked` aside). */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2230,7 +2290,7 @@ export interface operations {
                     "application/json": components["schemas"]["MyTacticListResponse"];
                 };
             };
-            /** @description `code`: `invalidPage`. The page is not a whole number of at least 1. */
+            /** @description `code`: `invalidPage` (the page is not a whole number of at least 1) or `invalidFilter` (another parameter is not valid, or names a student or boss that does not exist). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -2873,13 +2933,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description A private copy for the member, revision 0, with this tactic as its original. `Location` is its address; the screen opens its editor. */
+            /** @description A private copy for the member, revision 0, with this tactic as its original. `Location` is its address; the screen opens its editor. Its card pictures are copies of their own; `droppedPictures` counts those left out for the member's quota. */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CreateTacticResponse"];
+                    "application/json": components["schemas"]["ForkTacticResponse"];
                 };
             };
             /** @description `code`: `unauthenticated`. Not logged in as a member. */
@@ -3000,6 +3060,98 @@ export interface operations {
             };
             /** @description `code`: `tacticNotFound`. No such tactic, or one the viewer may not read. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["TacticProblem"];
+                };
+            };
+        };
+    };
+    uploadCardPicture: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                publicId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The picture, re-encoded: the large one (long side at most 1600) and the thumbnail (at most 320). Pending until a save puts its ID on a card. `stored` is false until the files reached the asset store. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardPictureResponse"];
+                };
+            };
+            /** @description `code`: `pictureFormat` (not a readable JPEG, PNG or WebP, or no part `file`) or `picturePixels` (over 8,388,608 pixels). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["TacticProblem"];
+                };
+            };
+            /** @description `code`: `unauthenticated`. Not logged in as a member. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `notAuthor` (the viewer may read the tactic but did not write it) or `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["TacticProblem"];
+                };
+            };
+            /** @description `code`: `tacticNotFound`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["TacticProblem"];
+                };
+            };
+            /** @description `code`: `pictureTooLarge`. The request is over 8 MiB. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["TacticProblem"];
+                };
+            };
+            /** @description `code`: `pictureQuota` (the tactic has 20 pending pictures, uploaded but on no saved card; the daily cleanup removes those no document or draft names a day or more after their upload) or `pictureHourly` (the member tried 30 uploads in the last hour, refused ones included). */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["TacticProblem"];
+                };
+            };
+            /** @description `code`: `pictureBusy`. Other pictures are being decoded; try again after `Retry-After` seconds. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

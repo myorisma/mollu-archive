@@ -58,9 +58,9 @@ export function starsText(spec: MemberSpec | null | undefined): string {
   return words.join(', ');
 }
 
-/** The ground picture's address for the window's --ground (escaped as maskStyle does). */
+/** The ground picture's address for the window's --card-ground (escaped as maskStyle does). */
 function groundStyle(url: string): CSSProperties {
-  return { '--ground': `url(${JSON.stringify(url)})` } as CSSProperties;
+  return { '--card-ground': `url(${JSON.stringify(url)})` } as CSSProperties;
 }
 
 /**
@@ -87,7 +87,9 @@ function CardFace({
           aria-hidden="true"
         >
           {face.src === null ? (
-            <span className="fcard-noface">{splitStudentName(student.name)[0]}</span>
+            <span className="fcard-noface">
+              <span>{splitStudentName(student.name)[0]}</span>
+            </span>
           ) : (
             <img className="fcard-face" src={face.src} alt="" loading="lazy" onError={face.fail} />
           )}
@@ -269,7 +271,9 @@ export function FormationCard({
         {face}
       </div>
       <p className="fcard-label">
-        <span className="fcard-base">{base}</span>
+        <span className={baseClass(base, form !== undefined)} title={base}>
+          {base}
+        </span>
         {variant !== undefined && <span className="fcard-variant">{variant.slice(1, -1)}</span>}
         {form && <span className="fcard-form">{form}</span>}
         {info && (
@@ -280,6 +284,18 @@ export function FormationCard({
       </p>
     </div>
   );
+}
+
+// A name of seven characters or more is a size smaller; beside a form plate (from 48rem) the name
+// has less room, so four do (direction.md 44.2). The CSS picks which of the two applies.
+function baseClass(base: string, hasForm: boolean): string {
+  return [
+    'fcard-base',
+    base.length >= 7 ? 'is-long' : '',
+    hasForm && base.length >= 4 ? 'is-long-form' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
 
 /**
@@ -308,12 +324,15 @@ export function PreviewCard({
   );
 }
 
-/** The form mark's picture: the white plate, the yellow icon ground and "n번" (plan 3.2b). */
+/**
+ * The form mark's picture: the white plate, the yellow icon ground and "n번" (plan 3.2b), or the
+ * icon alone while the form number is unknown (direction.md 47).
+ */
 export function FormPlate({ formNo }: { formNo: number | null }) {
   return (
-    <span className="form-plate" aria-hidden="true">
+    <span className={formNo === null ? 'form-plate is-icon' : 'form-plate'} aria-hidden="true">
       <span className="form-icon" />
-      <span className="form-no">{formNo === null ? '폼' : `${formNo}번`}</span>
+      {formNo !== null && <span className="form-no">{`${formNo}번`}</span>}
     </span>
   );
 }

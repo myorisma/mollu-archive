@@ -18,6 +18,7 @@ import {
   findStudent,
   openEditor,
   openPreview,
+  pageWidth,
   pickBoss,
   pickerSearch,
   pickStudent,
@@ -523,7 +524,11 @@ test('the longest party name stays on one line with its pencil and the delete', 
     expect(text.height, `${width}: one line`).toBeLessThan(lineHeight * 1.5);
     // The whole name does not widen the page either (the row's contain; PR 150 review).
     expect(
-      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth <=
+          document.documentElement.getBoundingClientRect().width,
+      ),
       `${width}: no page overflow`,
     ).toBe(true);
 
@@ -564,7 +569,11 @@ test('a long party name keeps its tab on one line in the editor and the read scr
     await expect(tab).toHaveAccessibleName(longest);
     await expect(tab.locator('[title]')).toHaveAttribute('title', longest);
     expect(
-      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth <=
+          document.documentElement.getBoundingClientRect().width,
+      ),
       `${path}: no page overflow`,
     ).toBe(true);
   }
@@ -601,12 +610,14 @@ test('the drawer closes on the scrim after a link was dragged out onto it', asyn
   await page.getByRole('button', { name: '메뉴', exact: true }).click();
   const home = await drawer.getByRole('link', { name: '홈' }).boundingBox();
   if (!home) throw new Error('no 홈');
+  // Beside the 360px drawer, short of the scrollbar's room, which the scrim leaves undimmed.
+  const scrim = (360 + (await pageWidth(page))) / 2;
   await page.mouse.move(home.x + 10, home.y + home.height / 2);
   await page.mouse.down();
-  await page.mouse.move(380, 400, { steps: 6 });
+  await page.mouse.move(scrim, 400, { steps: 6 });
   await page.mouse.up();
   await expect(drawer).toBeVisible();
-  await page.mouse.click(380, 400);
+  await page.mouse.click(scrim, 400);
   await expect(drawer).toBeHidden();
 });
 
@@ -900,7 +911,7 @@ test('the edit bar joins 공유 설정 and 미리보기, and 저장 waits for an
   const narrowPlate = await boxOf(pair);
   const narrowSave = await boxOf(save);
   expect(narrowSave.y).toBeCloseTo(narrowPlate.y, 0);
-  expect(narrowSave.x + narrowSave.width).toBeLessThanOrEqual(390);
+  expect(narrowSave.x + narrowSave.width).toBeLessThanOrEqual(await pageWidth(page));
   // The state lines have a row of their own there, kept at two lines, the first holding the saved
   // time while nothing is unsaved: an edit, or a return to the saved content, does not move the
   // page under the bar.
@@ -920,17 +931,99 @@ test('the edit bar joins 공유 설정 and 미리보기, and 저장 waits for an
   expect((await boxOf(bar)).height).toBeCloseTo(savedHeight, 0);
 
   // 360 and 320: tighter padding keeps the plate and 저장 on one row, 44px high, inside the
-  // screen, with no sideways scroll.
+  // screen, with no sideways scroll. The widths are the page's: a phone has no scrollbar gutter,
+  // so the window is widened by the gutter this browser keeps (none on a phone, 15px headless).
+  const gutter = await page.evaluate(
+    () => window.innerWidth - document.documentElement.getBoundingClientRect().width,
+  );
   for (const width of [360, 320]) {
-    await page.setViewportSize({ width, height: 700 });
+    await page.setViewportSize({ width: width + gutter, height: 700 });
     const phonePlate = await boxOf(pair);
     const phoneSave = await boxOf(save);
     expect(phoneSave.y).toBeCloseTo(phonePlate.y, 0);
     expect(phoneSave.height).toBeCloseTo(44, 0);
     expect(phoneSave.x - (phonePlate.x + phonePlate.width)).toBeCloseTo(12, 0);
-    expect(phoneSave.x + phoneSave.width).toBeLessThanOrEqual(width - 16);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    const room = await pageWidth(page);
+    expect(phoneSave.x + phoneSave.width).toBeLessThanOrEqual(room - 16);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(room);
   }
+});
+
+// direction.md 32.8 "단축키" (Q5, Q24 가): a button in the head before 공유 설정 opens the keys of
+// 32.4 under it; Esc (the focus back on it), a press outside and a press on it close it. A touch
+// screen, where the keys do not apply, does not show it (AI proposal).
+test('the 단축키 button lists the keys under it, and a touch screen leaves it out', async ({
+  page,
+  context,
+  browserName,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page, { title: '단축키를 볼 택틱' });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openEditor(page, publicId);
+
+  const button = page.getByRole('button', { name: '단축키' });
+  const list = page.locator('.keys-menu-list');
+  await expect(page.locator('.editor-actions').getByRole('button')).toHaveText([
+    '단축키',
+    '공유 설정',
+    /^미리보기/,
+    '저장',
+  ]);
+  // At 1280 the bar stays one row: the three controls share one y, so the sticky bar is no taller
+  // than a panel's scroll-margin allows.
+  const ys = await page
+    .locator('.editor-actions')
+    .getByRole('button')
+    .evaluateAll((all) => all.map((each) => Math.round(each.getBoundingClientRect().y)));
+  expect(new Set(ys).size, `one row: ${ys}`).toBe(1);
+  // An edited title adds the state lines to the bar; it still stays one row (a panel's
+  // scroll-margin-top of 5.5rem only clears that).
+  await titleBox(page).fill('고친 이름');
+  await expect(page.locator('.editor-state')).toContainText('저장하지 않은 편집 내용이 있습니다');
+  expect((await boxOf(page.locator('.editor-bar'))).height, 'bar height').toBeLessThan(88);
+  await expect(list).toBeHidden();
+  await button.click();
+  await expect(button).toHaveAttribute('aria-expanded', 'true');
+  await expect(list.locator('dt')).toHaveText(['1–6', 'Esc', 'Ctrl+Z', 'Ctrl+Shift+Z']);
+  // The list floats over the page under the button, inside the window.
+  const under = await boxOf(list);
+  expect(under.y).toBeGreaterThan((await boxOf(button)).y + 40);
+  expect(under.x + under.width).toBeLessThanOrEqual(1280);
+  await page.keyboard.press('Escape');
+  await expect(list).toBeHidden();
+  await expect(button).toBeFocused();
+  await button.click();
+  await titleBox(page).click();
+  await expect(list).toBeHidden();
+  await button.click();
+  await button.click();
+  await expect(list).toBeHidden();
+
+  test.skip(browserName !== 'chromium', 'touch is emulated through the Chromium protocol');
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+  await expect(button).toBeHidden();
+});
+
+// On a phone-width window with a mouse the bar does not stick, and the list still opens under the
+// button, inside the window (it once anchored to a farther ancestor and opened below the fold).
+test('the 단축키 list opens next to its button at 390', async ({ page, context }) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page, { title: '좁은 단축키' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openEditor(page, publicId);
+  const button = page.getByRole('button', { name: '단축키' });
+  await button.click();
+  const list = page.locator('.keys-menu-list');
+  await expect(list).toBeVisible();
+  const at = await boxOf(button);
+  const under = await boxOf(list);
+  expect(under.y - (at.y + at.height), 'list top under the button').toBeLessThan(24);
+  expect(under.y, 'list top below the button top').toBeGreaterThan(at.y);
+  expect(under.y + under.height, 'list bottom in the window').toBeLessThanOrEqual(844);
+  expect(under.x, 'list left').toBeGreaterThanOrEqual(0);
+  expect(under.x + under.width, 'list right').toBeLessThanOrEqual(390);
 });
 
 /**

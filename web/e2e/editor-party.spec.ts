@@ -5,6 +5,7 @@ import {
   createTactic,
   expectPreviewFacesFill,
   openEditor,
+  pageWidth,
   pickerSearch,
   SMALL_DOCUMENT,
   seriousViolations,
@@ -243,6 +244,10 @@ test('the mode picks three, the row reorders by drag, and a press takes one out'
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   // After a mouse press on the toggle too: WebKit leaves the focus on the page, and Esc still ends it.
   await page.mouse.move(0, 0);
+  // The raw mouse does not scroll: put the toggle in the window's middle first, clear of the
+  // sticky bar and the window's bottom (the specials can wrap to a second row inside the 편성
+  // surface, which moves the toggle down).
+  await toggle.evaluate((element) => element.scrollIntoView({ block: 'center' }));
   const { x, y, width, height } = (await toggle.boundingBox()) ?? {
     x: 0,
     y: 0,
@@ -339,7 +344,9 @@ test('the leaned 시작 스킬 band stays inside the column at every width, in b
           overColumn: band.right - setup.getBoundingClientRect().right,
           overBar: band.right - bar.right,
           intoToggle: square.right - band.left,
-          scroll: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          scroll:
+            document.documentElement.scrollWidth -
+            document.documentElement.getBoundingClientRect().width,
         };
       });
       const what = `${width}px, mode ${pressed === 'true' ? 'on' : 'off'}`;
@@ -367,7 +374,9 @@ test('the leaned 시작 스킬 band of the read screen stays inside its row at b
       return {
         start: row.left - drawn.left,
         end: drawn.right - row.right,
-        scroll: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        scroll:
+          document.documentElement.scrollWidth -
+          document.documentElement.getBoundingClientRect().width,
       };
     });
     expect.soft(edges.start, `${width}px: past the row start`).toBeLessThanOrEqual(0.5);
@@ -490,7 +499,7 @@ test('the add panel puts students in by keyboard, and stays under the party on a
   const row = await board(page).locator('.fboard').boundingBox();
   if (!sheet || !target || !row) throw new Error('not drawn');
   expect(sheet.y + sheet.height).toBeCloseTo(844, 0);
-  expect(sheet.width).toBeCloseTo(390, 0);
+  expect(sheet.width).toBeCloseTo(await pageWidth(page), 0);
   expect(target.y).toBeGreaterThanOrEqual(0);
   expect(target.y + target.height).toBeLessThanOrEqual(sheet.y);
   expect(row.y).toBeGreaterThanOrEqual(0);
@@ -529,6 +538,94 @@ const FULL = {
     },
   ],
 };
+
+// direction.md 47: the form plate is 24px high, about 45.6px wide with "1번" and 26px with the
+// icon alone; the editor's button presses at least 44 x 44; and the real names with a form
+// (호시노(무장), 슈에링(수영복)) stay on one line beside the plate, without "…", at 768 and 1280.
+// Measured on the read screen's form mark, the same plate (5.8): the run's students have no linked
+// form, so the editor draws no form button; one is put beside the mark to measure its press area.
+test('the form plate is larger, presses at 44 x 44, and leaves the name one line', async ({
+  page,
+}) => {
+  await page.goto(readPath(READ_EDITOR_BASICS_ID));
+  const mark = page
+    .locator('.party-panel:not([hidden])')
+    .getByRole('list', { name: '스트라이커' })
+    .locator('.form-mark')
+    .first();
+  await expect(mark).toBeVisible();
+  for (const width of [1280, 768]) {
+    await page.setViewportSize({ width, height: 900 });
+    const plate = await mark.evaluate((element) => {
+      const drawn = element.querySelector<HTMLElement>('.form-plate');
+      if (!drawn) throw new Error('no plate');
+      return { width: drawn.offsetWidth, height: drawn.offsetHeight, text: drawn.textContent };
+    });
+    expect(plate.text, `${width}px`).toBe('1번');
+    expect(plate.height, `${width}px: plate height`).toBeCloseTo(24, 1);
+    expect(plate.width, `${width}px: plate width`).toBeGreaterThanOrEqual(45);
+    expect(plate.width, `${width}px: plate width`).toBeLessThanOrEqual(47);
+
+    // The real names with a form, put in the card's label in place of the test name.
+    for (const [base, variant] of [
+      ['호시노', '무장'],
+      ['슈에링', '수영복'],
+    ]) {
+      const fit = await mark.evaluate(
+        (element, [name, kind]) => {
+          const card = element.closest('.fcard');
+          const label = card?.querySelector<HTMLElement>('.fcard-base');
+          const under = card?.querySelector<HTMLElement>('.fcard-variant');
+          const box = card?.querySelector('.fcard-card')?.getBoundingClientRect();
+          if (!card || !label || !box) throw new Error('no card');
+          label.textContent = name;
+          if (under) under.textContent = kind;
+          const drawn = label.getBoundingClientRect();
+          const size = Number.parseFloat(getComputedStyle(label).fontSize);
+          return {
+            oneLine: drawn.height < size * 2,
+            clipped: label.scrollWidth > label.clientWidth,
+            left: box.left - drawn.left,
+            right: drawn.right - box.right,
+          };
+        },
+        [base, variant],
+      );
+      const what = `${width}px, ${base}(${variant})`;
+      expect.soft(fit.oneLine, `${what}: one line`).toBe(true);
+      expect.soft(fit.clipped, `${what}: no "…"`).toBe(false);
+      expect.soft(fit.left, `${what}: past the card's left`).toBeLessThanOrEqual(0.5);
+      expect.soft(fit.right, `${what}: past the card's right`).toBeLessThanOrEqual(0.5);
+    }
+  }
+
+  // The editor's button with the icon alone (no form number in the data), as PartySetup and
+  // FormPlate draw it.
+  const alone = await mark.evaluate((element) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'form-switch';
+    button.innerHTML =
+      '<span class="form-plate is-icon" aria-hidden="true"><span class="form-icon"></span></span>';
+    element.after(button);
+    const drawn = button.querySelector<HTMLElement>('.form-plate');
+    if (!drawn) throw new Error('no plate');
+    const area = getComputedStyle(button, '::after');
+    const box = button.getBoundingClientRect();
+    const result = {
+      width: drawn.offsetWidth,
+      height: drawn.offsetHeight,
+      pressWidth: box.width - Number.parseFloat(area.left) - Number.parseFloat(area.right),
+      pressHeight: box.height - Number.parseFloat(area.top) - Number.parseFloat(area.bottom),
+    };
+    button.remove();
+    return result;
+  });
+  expect(alone.height).toBeCloseTo(24, 1);
+  expect(alone.width).toBeCloseTo(26, 0);
+  expect(alone.pressWidth).toBeGreaterThanOrEqual(44);
+  expect(alone.pressHeight).toBeGreaterThanOrEqual(44);
+});
 
 // direction.md 27: the card at 80%, the assist badge hung over its top, and the 학생 편성 panel
 // that closes by itself when "되돌리기" fills the last slot.
@@ -666,10 +763,41 @@ async function groupBars(page: Page, scope: string) {
   }, scope);
 }
 
+/**
+ * The four-card row stays inside the 편성 surface's content box (direction.md 51.1), and nothing
+ * scrolls sideways. Only at 320 beside a classic scrollbar, whose room the window-sized cards count,
+ * may it reach into the padding, never past the surface's edge (docs PR 324). The row's own box does
+ * not lean.
+ */
+async function expectRowInside(page: Page, where: string) {
+  const row = await board(page).evaluate((setup) => {
+    const rights = [...setup.querySelectorAll('.fcards')].map(
+      (cards) => cards.getBoundingClientRect().right,
+    );
+    const box = setup.getBoundingClientRect();
+    return {
+      right: Math.max(...rights),
+      edge: box.right,
+      content:
+        box.right - setup.clientLeft - Number.parseFloat(getComputedStyle(setup).paddingRight),
+      narrowWithBar:
+        // The root's box, not its clientWidth, which headless Chromium gives the gutter back to.
+        window.innerWidth <= 320 &&
+        window.innerWidth - document.documentElement.getBoundingClientRect().width > 0,
+      sideways: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    };
+  });
+  expect(
+    row.right,
+    `${where}: the card row inside the surface's ${row.narrowWithBar ? 'edge' : 'content box'}`,
+  ).toBeLessThanOrEqual((row.narrowWithBar ? row.edge : row.content) + 0.5);
+  expect(row.sideways, `${where}: no sideways scroll`).toBe(false);
+}
+
 async function expectBarsOnTheEdges(page: Page, scope: string, where: string) {
   const bars = await groupBars(page, scope);
   expect(bars.length, `groups in ${where}`).toBeGreaterThan(0);
-  const width = await page.evaluate(() => document.documentElement.clientWidth);
+  const width = await pageWidth(page);
   for (const bar of bars) {
     const name = `${where}, ${bar.role} of ${bar.slots}`;
     expect(Math.abs(bar.offLeft), `${name}: left end off the first card's edge line`).toBeLessThan(
@@ -686,7 +814,9 @@ async function expectBarsOnTheEdges(page: Page, scope: string, where: string) {
   }
   expect(
     await page.evaluate(
-      () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+      () =>
+        document.documentElement.scrollWidth <=
+        document.documentElement.getBoundingClientRect().width,
     ),
     `${where}: no sideways scroll`,
   ).toBe(true);
@@ -703,11 +833,12 @@ test('the group bar ends on the outer card edges, EMPTY slots counted', async ({
   test.slow();
   await signUp(page, MEMBER_SUBJECT, '작성자');
   const publicId = await createTactic(context, page, { document: SMALL_DOCUMENT });
-  for (const width of [1280, 390, 320]) {
+  for (const width of [1280, 768, 390, 360, 320]) {
     await page.setViewportSize({ width, height: 900 });
     await openEditor(page, publicId);
     await expect(board(page).locator('.fcard-empty')).toHaveCount(3);
     await expectBarsOnTheEdges(page, '.party-panel:not([hidden]) .party-setup', `editor ${width}`);
+    await expectRowInside(page, `editor ${width}`);
   }
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 900 });
@@ -810,5 +941,37 @@ test('the group bar of the board card preview ends on the card edges, inside its
         expect(room.touchesMark, `${where} ${width}: the like mark`).toBe(false);
       }
     }
+  }
+});
+
+// direction.md 5.8 "Narrow screens": the palette sits beside the party only while the page content
+// is 49rem or more, so the sidebar's state counts. At every frame width the 편성 row stays inside
+// its surface and nothing scrolls sideways.
+test('the 편성 row fits beside or under the palette, the sidebar open, a rail or none', async ({
+  page,
+  context,
+}) => {
+  test.slow();
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page, { document: SMALL_DOCUMENT });
+  const RAIL_KEY = 'mollu-archive.nav-collapsed';
+  const cases = [
+    ...[768, 832, 900].map((width) => ({ width, side: 'none' as const })),
+    ...[1024, 1072, 1100, 1280].map((width) => ({ width, side: 'open' as const })),
+    { width: 1024, side: 'rail' as const },
+    ...[320, 360, 390].map((width) => ({ width, side: 'none' as const })),
+  ];
+  for (const { width, side } of cases) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.evaluate(
+      ([key, value]) => localStorage.setItem(key, value),
+      [RAIL_KEY, side === 'rail' ? 'collapsed' : 'expanded'],
+    );
+    await openEditor(page, publicId);
+    const aside = page.locator('.site-frame > .frame-side');
+    if (side === 'open') await expect(aside).not.toHaveAttribute('data-collapsed');
+    if (side === 'rail') await expect(aside).toHaveAttribute('data-collapsed');
+    await expect(board(page).locator('.fcard-empty')).toHaveCount(3);
+    await expectRowInside(page, `editor ${width}, sidebar ${side}`);
   }
 });

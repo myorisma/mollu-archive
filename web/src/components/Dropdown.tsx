@@ -51,7 +51,11 @@ export function Dropdown<T extends string | number>({
   useLayoutEffect(() => {
     if (!open || !list.current) return;
     const box = list.current.parentElement?.getBoundingClientRect();
-    if (box) setAtEnd(box.left + list.current.offsetWidth > document.documentElement.clientWidth);
+    if (box)
+      setAtEnd(
+        box.left + list.current.offsetWidth >
+          document.documentElement.getBoundingClientRect().width,
+      );
   }, [open]);
 
   return (
