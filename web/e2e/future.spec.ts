@@ -51,6 +51,8 @@ const PICTURES: Record<string, string> = {
 };
 
 async function serveForecast(page: Page): Promise<void> {
+  // The rows are dated around this day (the unit tests' too): the real clock would move them past.
+  await page.clock.setFixedTime(new Date('2026-12-04T03:00:00Z'));
   await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: sampleForecast() }));
   const picture = (kind: string) => (route: Parameters<Parameters<Page['route']>[1]>[0]) =>
     route.fulfill({ contentType: 'image/svg+xml', body: PICTURES[kind] });

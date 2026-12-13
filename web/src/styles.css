@@ -11094,9 +11094,10 @@ li[data-dnd-dragging] > .drag-handle {
   line-height: 14px;
 }
 
-/* From 40rem the boss picture sits at the row's right end, 14rem wide, beside the words, so the
-   row stays short (43.5 item 2). */
-@container (width >= 40rem) {
+/* From a 40rem window the boss picture sits at the row's right end, 14rem wide, beside the words,
+   so the row stays short (43.5 item 2). The window, not the list: beside the wide page's panel the
+   list is under 40rem at 1280. */
+@media (width >= 40rem) {
   .future-main:has(> .future-boss-art) {
     grid-template-columns: minmax(0, 1fr) 14rem;
     column-gap: var(--space-3);
@@ -11114,8 +11115,8 @@ li[data-dnd-dragging] > .drag-handle {
   }
 }
 
-/* Under 40rem the date cell is one line above the content (43.5 item 3). */
-@container (width < 40rem) {
+/* Under a 40rem window the date cell is one line above the content (43.5 item 3). */
+@media (width < 40rem) {
   .future-row {
     grid-template-columns: minmax(0, 1fr);
     gap: 6px;
