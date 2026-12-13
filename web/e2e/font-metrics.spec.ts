@@ -216,6 +216,13 @@ for (const width of [1280, 390]) {
     await page.evaluate(() => document.fonts.ready);
     await expectOverrides(page, testInfo.project.metadata.fontOverride !== 'off');
     await strip.scrollIntoViewIfNeeded();
+    // The strip on a whole pixel, by moving its card: the rows above leave it on any part of a
+    // pixel, which each engine rounds its own way (Chromium 0.03 to 0.98px, Firefox -0.9 to 0px
+    // over one pixel, measured 2026-12-13). One place, one answer.
+    await onWholePixel(
+      strip.locator('xpath=ancestor::*[contains(concat(" ", @class, " "), " portrait ")][1]'),
+      strip,
+    );
     // Late answers can still move the strip between inkRows' two screenshots.
     await settledBox(strip);
     const box = await strip.boundingBox();
