@@ -810,3 +810,20 @@ test('택틱 페이지로 가기 sits first in the head actions on one line at 1
   await expect(page).toHaveURL(`/tactics/${publicId}`);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 });
+
+// Below 48rem 단축키 may sit anywhere in the wrapped row, so its list hangs off the editor bar's
+// right end, where it always fits (direction.md 32.8); 700px is between the 40rem and 48rem rules.
+test('the 단축키 list hangs off the editor bar right end at 700', async ({ page, context }) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page);
+  await page.setViewportSize({ width: 700, height: 800 });
+  await openEditor(page, publicId);
+  await page.getByRole('button', { name: /단축키/ }).click();
+  const list = page.locator('.keys-menu-list');
+  await expect(list).toBeVisible();
+  const edges = await list.evaluate((element) => ({
+    list: element.getBoundingClientRect().right,
+    bar: (element.closest('.editor-bar') as HTMLElement).getBoundingClientRect().right,
+  }));
+  expect(Math.abs(edges.list - edges.bar)).toBeLessThanOrEqual(1);
+});

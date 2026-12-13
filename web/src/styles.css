@@ -6359,13 +6359,6 @@ input {
     height: 0;
     margin-top: -0.75rem;
   }
-
-  /* The button may sit anywhere in the wrapped row, so the list hangs off the bar's right edge
-     (the bar is sticky, hence positioned), where it always fits the window. */
-  .keys-menu-list:not([hidden]) {
-    inset-inline-start: auto;
-    inset-inline-end: 0;
-  }
 }
 
 .keys-menu-list:not([hidden]) {
@@ -6383,6 +6376,16 @@ input {
   box-shadow: var(--shadow-float);
   color: var(--ink);
   font-size: var(--size-xs);
+}
+
+/* A narrow window: the button may sit anywhere in the wrapped row, so the list hangs off the bar's
+   right edge (the bar is sticky, hence positioned), where it always fits the window. After the
+   rule above, whose inline start it overrides. */
+@media (width < 48rem) {
+  .keys-menu-list:not([hidden]) {
+    inset-inline-start: auto;
+    inset-inline-end: 0;
+  }
 }
 
 .keys-menu-note {
