@@ -1888,6 +1888,9 @@ describe('the quiet text action (direction.md 51.3)', () => {
       'var(--error)',
       'color-mix(in srgb, var(--error) 8%, transparent)',
     ]);
+    // One that cannot act now keeps its muted words under the pointer, not .text-action's --link.
+    const kept = onlyRule('.text-action-danger[aria-disabled="true"]:hover');
+    expect([kept.get('color'), kept.get('background')]).toEqual(['var(--ink-muted)', 'none']);
     // --error nowhere else on the danger action.
     const others = RULES.filter(
       (rule) =>

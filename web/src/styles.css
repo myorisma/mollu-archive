@@ -3072,6 +3072,7 @@ input {
 
 .text-action-danger[aria-disabled="true"]:hover {
   background: none;
+  color: var(--ink-muted);
 }
 
 /* A field and the text action that sends it, on one line (내 정보's 바꾸기, direction.md 51.3). */
