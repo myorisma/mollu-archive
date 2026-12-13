@@ -4,6 +4,7 @@ import mollu.archive.basedata.ArmorType
 import mollu.archive.basedata.AttackType
 import mollu.archive.basedata.Content
 import mollu.archive.basedata.Difficulty
+import mollu.archive.basedata.RecruitKind
 import mollu.archive.basedata.Region
 import mollu.archive.basedata.Role
 import mollu.archive.basedata.TacticRole
@@ -82,6 +83,29 @@ class SchaleDbParserTest {
         assertNull(read.getValue(91008).linkedStudentId, "not a whole number")
         assertNull(read.getValue(91009).linkedStudentId, "the student itself")
         assertNull(read.getValue(91001).linkedStudentId)
+    }
+
+    /**
+     * The pickup kind (design standard 43.5 item 6): `IsLimited` at the global slot, 0 통상, 1 한정,
+     * 2 배포, 3 페스, 4 아카이브. Another value, no list or no field is no kind, never a failure.
+     */
+    @Test
+    fun `the recruit kind is IsLimited at the global slot, and an odd value is none`() {
+        val kinds = parser.parse(SchaleDbFixtures.files(students = "students-kind.min.json"))
+        assertEquals(emptyMap(), kinds.students.failedKeys, "odd values never fail a student")
+        assertEquals(
+            mapOf(
+                91001 to RecruitKind.REGULAR,
+                91002 to RecruitKind.LIMITED,
+                91003 to RecruitKind.WELFARE,
+                91004 to RecruitKind.FES,
+                91005 to RecruitKind.ARCHIVE,
+                91006 to null,
+                91007 to null,
+                91008 to null,
+            ),
+            kinds.students.items.associate { it.id to it.recruitKind },
+        )
     }
 
     /** Spec 6.2 "EX 단계 태그": the seeds are the extra skills of type `Ex`, in source order. */

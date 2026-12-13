@@ -1,5 +1,6 @@
 package mollu.archive.schedule
 
+import mollu.archive.basedata.RecruitKind
 import org.jooq.DSLContext
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -49,7 +50,7 @@ class ForecastApiTest {
         event(845, "first", "2026-10-20T11:00", null, null)
         picture(844, "banner")
         picture(844, "enter")
-        student(10001, keys = true)
+        student(10001, keys = true, kind = "limited")
         student(10002, keys = false)
         student(10003, keys = false)
         // The rerun's pickup starts with it in Japan, so it is drawn in the rerun's row.
@@ -102,8 +103,10 @@ class ForecastApiTest {
                     PickupRunType.FIRST,
                     "/images/students/collection/10001-0123456789ab.webp",
                     "/images/students/icon/10001-0123456789ab.webp",
+                    RecruitKind.LIMITED,
                 ),
-                ForecastStudentResponse(10002, "학생10002", PickupRunType.FIRST, null, null),
+                // No kind in the data: the band shows the run alone.
+                ForecastStudentResponse(10002, "학생10002", PickupRunType.FIRST, null, null, null),
             ),
             rerun.pickups.single().students,
         )
@@ -203,6 +206,46 @@ class ForecastApiTest {
         } finally {
             dsl.execute("delete from seasons where boss_key = 'noend'")
             dsl.execute("delete from bosses where key = 'noend'")
+        }
+    }
+
+    /** Design standard 43.5 item 2: a boss row shows the My tactics card's pair, never the Insane art. */
+    @Test
+    fun `a season row carries its boss's lobby picture and the background of its terrain`() {
+        boss("pics", banner = true, insane = true)
+        boss("bare", banner = false, insane = false)
+        lobbyBackground("pics", "indoor", takenDown = false)
+        lobbyBackground("pics", "outdoor", takenDown = false)
+        season("pics", "indoor", "2027-01-06T11:00")
+        season("bare", "outdoor", "2027-01-20T11:00")
+        try {
+            val rows = forecasts.forecast(now).items.filter { it.kind == ScheduleKind.TOTAL_ASSAULT }
+
+            val pics = rows.single { it.assault!!.bossKey == "pics" }.assault!!
+            assertEquals("/images/bosses/banner/pics-0123456789ab.png", pics.portraitUrl)
+            assertEquals("/images/bosses/lobby-bg/pics/indoor-0123456789ab.png", pics.lobbyBgUrl)
+            val bare = rows.single { it.assault!!.bossKey == "bare" }.assault!!
+            assertNull(bare.portraitUrl, "no banner: the gradient fallback")
+            assertNull(bare.lobbyBgUrl)
+
+            // A taken down row or prefix gives null, as everywhere else.
+            dsl.execute("update bosses set banner_taken_down = true where key = 'pics'")
+            dsl.execute(
+                "insert into operation_flags (flag, scope, note, set_at) values " +
+                    "('assets_taken_down', 'bosses/lobby-bg/', 'test', now())",
+            )
+            val down =
+                forecasts
+                    .forecast(now)
+                    .items
+                    .first { it.assault?.bossKey == "pics" }
+                    .assault!!
+            assertNull(down.portraitUrl)
+            assertNull(down.lobbyBgUrl)
+        } finally {
+            dsl.execute("delete from seasons where boss_key in ('pics', 'bare')")
+            dsl.execute("delete from boss_lobby_backgrounds where boss_key = 'pics'")
+            dsl.execute("delete from bosses where key in ('pics', 'bare')")
         }
     }
 
@@ -315,15 +358,64 @@ class ForecastApiTest {
     private fun student(
         id: Int,
         keys: Boolean,
+        kind: String? = null,
     ) {
         dsl.execute(
             "insert into students (id, origin, name, role, attack_type, defense_type, released_jp, released_global, " +
-                "image_key, collection_key, created_at, updated_at) " +
-                "values (?, 'schaledb', ?, 'striker', 'explosion', 'light', true, false, ?, ?, now(), now())",
+                "image_key, collection_key, recruit_kind, created_at, updated_at) " +
+                "values (?, 'schaledb', ?, 'striker', 'explosion', 'light', true, false, ?, ?, ?, now(), now())",
             id,
             "학생$id",
             if (keys) "students/icon/$id-0123456789ab.webp" else null,
             if (keys) "students/collection/$id-0123456789ab.webp" else null,
+            kind,
+        )
+    }
+
+    private fun boss(
+        key: String,
+        banner: Boolean,
+        insane: Boolean,
+    ) {
+        dsl.execute(
+            "insert into bosses (key, external_id, origin, name, supports_total_assault, supports_grand_assault, " +
+                "armor_type, banner_key, insane_key, created_at, updated_at) " +
+                "values (?, null, 'manual', ?, true, false, 'heavy', ?, ?, now(), now())",
+            key,
+            "보스$key",
+            if (banner) "bosses/banner/$key-0123456789ab.png" else null,
+            if (insane) "bosses/banner-insane/$key-0123456789ab.png" else null,
+        )
+    }
+
+    private fun lobbyBackground(
+        bossKey: String,
+        terrain: String,
+        takenDown: Boolean,
+    ) {
+        dsl.execute(
+            "insert into boss_lobby_backgrounds (boss_key, terrain, storage_key, taken_down) values (?, ?, ?, ?)",
+            bossKey,
+            terrain,
+            "bosses/lobby-bg/$bossKey/$terrain-0123456789ab.png",
+            takenDown,
+        )
+    }
+
+    private fun season(
+        bossKey: String,
+        terrain: String,
+        start: String,
+    ) {
+        dsl.execute(
+            "insert into seasons (region, content, external_id, season_display, boss_key, terrain, starts_at, " +
+                "ends_at, origin, created_at, updated_at) " +
+                "values ('global', 'total_assault', null, ?, ?, ?, $T, $T, 'manual', now(), now())",
+            "S$bossKey",
+            bossKey,
+            terrain,
+            ts(start),
+            ts(start, 7),
         )
     }
 

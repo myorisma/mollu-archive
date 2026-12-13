@@ -595,6 +595,7 @@ internal class BaseDataTables(
                 STUDENTS.FORM_NO to effective.formNo?.toShort(),
                 STUDENTS.HAS_UNIQUE_ITEM to effective.hasUniqueItem,
                 STUDENTS.LINKED_STUDENT_ID to effective.linkedStudentId,
+                STUDENTS.RECRUIT_KIND to effective.recruitKind?.code,
                 STUDENTS.SOURCE to BaseDataJson.write(source),
                 STUDENTS.SOURCE_MISSING_SINCE to null,
                 STUDENTS.UPDATED_AT to now,

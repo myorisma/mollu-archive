@@ -1,6 +1,7 @@
 package mollu.archive.schedule
 
 import mollu.archive.basedata.ArmorType
+import mollu.archive.basedata.RecruitKind
 import mollu.archive.basedata.Terrain
 import java.time.Instant
 import java.time.LocalDate
@@ -92,6 +93,13 @@ data class ForecastAssaultResponse(
     val terrain: Terrain,
     /** A grand assault's armor types that open; empty for a total assault. */
     val armorTypes: List<ArmorType>,
+    /**
+     * The boss's lobby picture (the banner, never the Insane art: the row is not a difficulty), the
+     * My tactics card's (design standard 43.5 item 2); null when missing or taken down.
+     */
+    val portraitUrl: String? = null,
+    /** The boss's lobby background for the season's terrain; null when missing or taken down. */
+    val lobbyBgUrl: String? = null,
 )
 
 data class ForecastTimeAttackResponse(
@@ -127,6 +135,8 @@ data class ForecastStudentResponse(
     val collectionUrl: String?,
     /** The face icon, the portrait's fallback; null when missing or taken down. */
     val imageUrl: String?,
+    /** How the student is recruited, the pickup band's kind (43.5 item 6); null when unknown. */
+    val kind: RecruitKind? = null,
 )
 
 /** A pickup inside an event row. Its dates and state may differ from the event's (design standard 5.14). */

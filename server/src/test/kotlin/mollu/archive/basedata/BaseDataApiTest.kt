@@ -521,6 +521,8 @@ class BaseDataApiTest : BaseDataDbTest() {
                     EventRunType.entries,
                     PickupRunType.entries,
                     DungeonType.entries,
+                    // The pickup band's kind (design standard 43.5 item 6).
+                    RecruitKind.entries,
                 ).map { entries -> entries.map { it.code } } +
                 listOf(ScheduleReason.entries.map { it.code })
         val enums = enums(document)

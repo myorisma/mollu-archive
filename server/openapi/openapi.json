@@ -2580,6 +2580,12 @@
           "bossName" : {
             "type" : [ "string", "null" ]
           },
+          "lobbyBgUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "portraitUrl" : {
+            "type" : [ "string", "null" ]
+          },
           "terrain" : {
             "type" : "string",
             "enum" : [ "street", "outdoor", "indoor" ]
@@ -2817,6 +2823,10 @@
           },
           "imageUrl" : {
             "type" : [ "string", "null" ]
+          },
+          "kind" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "regular", "limited", "welfare", "fes", "archive", null ]
           },
           "name" : {
             "type" : [ "string", "null" ]
