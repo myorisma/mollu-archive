@@ -2992,8 +2992,6 @@ input {
   }
 }
 
-/* A link on a line of its own in the page ("홈으로 가기"), not in a sentence: a 44px box, as for
-   anything pressed (direction.md 4.6). */
 /* A quiet text action (direction.md 51.3): an action that moves or changes one thing, drawn as
    words, not a boxed button. 44px to press, --link words, a --fog ground under the pointer. */
 .text-action {
@@ -3015,8 +3013,10 @@ input {
   cursor: pointer;
 }
 
+/* The words stay --link: the base a:hover would turn them --ink. */
 .text-action:hover {
   background: var(--fog);
+  color: var(--link);
 }
 
 .text-action:focus-visible {
@@ -3024,6 +3024,8 @@ input {
   outline-offset: 0;
 }
 
+/* A link on a line of its own in the page ("홈으로 가기"), not in a sentence: a 44px box, as for
+   anything pressed (direction.md 4.6). */
 .standalone-link {
   display: inline-flex;
   align-items: center;

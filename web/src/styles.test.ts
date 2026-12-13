@@ -1852,6 +1852,8 @@ describe('the quiet text action (direction.md 51.3)', () => {
 
   it('takes a --fog ground on hover and the focus ring on focus-visible', () => {
     expect(onlyRule('.text-action:hover').get('background')).toBe('var(--fog)');
+    // The base a:hover turns a link --ink; the action keeps its --link words.
+    expect(onlyRule('.text-action:hover').get('color')).toBe('var(--link)');
     const focus = onlyRule('.text-action:focus-visible');
     expect(focus.get('outline')).toBe('2px solid var(--focus)');
   });
