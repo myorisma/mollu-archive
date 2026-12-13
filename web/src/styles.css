@@ -4863,7 +4863,7 @@ input {
   padding: 0 var(--space-2);
   border-left: 0;
   text-align: start;
-  white-space: normal;
+  white-space: nowrap;
 }
 
 .growth-table .growth-perfect-cell {
@@ -4887,13 +4887,62 @@ input {
   font-weight: 700;
 }
 
-.growth-assist {
-  padding: 0 var(--space-1);
-  border-radius: var(--radius-s);
-  background: var(--mist);
-  color: var(--ink);
+/* The name never wraps (direction.md 32.2): line 1 the base name and its form, 16px Bold and 14px
+   from seven characters; line 2 the variant, 12px Medium, then the 조력자 badge. Each line is one
+   line, and a name too long for the column is cut with an ellipsis as a guard (the title keeps it
+   whole). The column keeps its width: min-width 0 lets the name give way inside it. */
+.growth-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.growth-name-base,
+.growth-name-variant {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.growth-name-base.is-long {
   font-size: var(--size-xs);
+}
+
+.growth-name-sub {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.growth-name-variant {
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+  font-weight: 500;
+}
+
+/* The editor card's "A" badge, small: 16 by 18px. */
+.growth-assist {
+  display: grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  width: 16px;
+  height: 18px;
+  border: 1px solid #e6f4ff;
+  border-radius: 2px;
+  background: linear-gradient(#5db4f6, #2a7ad6);
+  color: #ffffff;
+  font-size: var(--size-2xs);
   font-weight: 700;
+  line-height: 1;
+}
+
+.growth-assist.is-sprite {
+  border: none;
+  border-radius: 0;
+  background: var(--icon) center / 100% 100% no-repeat;
 }
 
 /* A cell: a 32px number field (or the star chip) in a 44px row; empty is "not written". */
@@ -8584,14 +8633,6 @@ li[data-dnd-dragging] > .drag-handle {
   gap: var(--space-2);
 }
 
-/*
- * My tactics (plan step 8, section 4.11; direction.md 5.8 "내 택틱"): the h1, the count, a card for
- * each tactic and the pages under them. The whole frame, not the text column (33.2).
- */
-.page > .mine {
-  max-width: none;
-}
-
 /* A header row: the h1 and, on the tactic list, the member's "작성" at the end of its line (5.9). */
 .page-head {
   display: flex;
@@ -8606,13 +8647,6 @@ li[data-dnd-dragging] > .drag-handle {
   margin: 0;
 }
 
-.mine-count {
-  margin: 0 0 var(--space-3);
-  color: var(--ink-muted);
-  font-size: var(--size-xs);
-  font-variant-numeric: tabular-nums;
-}
-
 /* The cards fill the frame in columns of at least 34rem, a card at most 50rem (33.2, 35.1). */
 .mine-list {
   display: grid;
@@ -8625,17 +8659,6 @@ li[data-dnd-dragging] > .drag-handle {
 
 .mine-list > * {
   max-width: 50rem;
-}
-
-.mine-empty {
-  padding: var(--space-4);
-  border: 2px dotted var(--line);
-  border-radius: var(--radius-m);
-  text-align: center;
-}
-
-.mine-empty > * {
-  margin: 0;
 }
 
 .pager ul {
@@ -8685,8 +8708,8 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 /*
- * Step 11's list (direction.md 5.5 "요약 카드", 5.9). They take the page's whole
- * frame, not the text column.
+ * Step 11's list and My tactics (direction.md 5.5 "요약 카드", 5.8, 5.9, 41). They take the page's
+ * whole frame, not the text column.
  */
 .page > .list-page {
   max-width: none;

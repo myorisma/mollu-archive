@@ -204,8 +204,11 @@ class TacticListService(
         )
     }
 
-    /** A student or boss that does not exist is a mistake in the address, not "no tactic". */
-    private fun requireKnown(query: TacticListQuery) {
+    /**
+     * A student or boss that does not exist is a mistake in the address, not "no tactic". My tactics
+     * asks it too (direction.md 41).
+     */
+    fun requireKnown(query: TacticListQuery) {
         val known =
             references.students(query.studentIds).size == query.studentIds.size &&
                 query.bossKey?.let { dsl.fetchExists(BOSSES, BOSSES.KEY.eq(it)) } != false
@@ -274,6 +277,12 @@ class TacticListService(
                         ),
                     )
                 }
+            return DSL.and(conditions + filtersOf(query))
+        }
+
+        /** Every filter of [query], the sort, the page and the liked filter aside; My tactics' too. */
+        fun filtersOf(query: TacticListQuery): List<Condition> {
+            val conditions = mutableListOf<Condition>()
             query.bossKey?.let { conditions += TACTICS.BOSS_KEY.eq(it) }
             query.content?.let { conditions += TACTICS.CONTENT.eq(it.code) }
             query.terrain?.let { conditions += TACTICS.TERRAIN.eq(it.code) }
@@ -300,7 +309,7 @@ class TacticListService(
                 query.minParties?.let { conditions += parties.ge(it) }
                 query.maxParties?.let { conditions += parties.le(it) }
             }
-            return DSL.and(conditions)
+            return conditions
         }
 
         /**

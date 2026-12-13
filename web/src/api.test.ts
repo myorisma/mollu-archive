@@ -361,7 +361,7 @@ describe('the editor API', () => {
     const notAuthor = await fetchTacticForEdit('abc').catch((e: unknown) => e);
     expect(errorMessage(notAuthor)).toBe('이 택틱을 수정할 수 없습니다.');
     await deleteTactic('abc');
-    expect(await fetchMyTactics(2)).toEqual(list);
+    expect(await fetchMyTactics('page=2')).toEqual(list);
     expect(await fetchBossGimmicks('a/b')).toEqual({ gimmicks: [] });
     expect(await fetchCommonGimmicks()).toEqual({ gimmicks: [] });
     expect(server.requests()).toEqual([

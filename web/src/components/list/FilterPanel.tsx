@@ -23,6 +23,7 @@ import {
   withParties,
 } from '../../tactic/listFilter';
 import type { TacticNames } from '../../tactic/names';
+import { VISIBILITIES } from '../../tactic/visibility';
 import { BossPicker } from '../BossPicker';
 import { Dropdown } from '../Dropdown';
 import { StarGroup } from '../editor/StarPicker';
@@ -90,7 +91,8 @@ export function FilterPanel({
   data,
   change,
   detail,
-  member = false,
+  liked = false,
+  visibility = false,
   loading = false,
   failed = false,
   headingId,
@@ -99,8 +101,10 @@ export function FilterPanel({
   data: FilterData;
   change: FilterChange;
   detail: DetailFold;
-  /** A member also has "좋아요한 택틱" (direction.md 5.9 "좋아요한 택틱 filter"). */
-  member?: boolean;
+  /** The list's "좋아요한 택틱", a member's (direction.md 5.9 "좋아요한 택틱 filter"). */
+  liked?: boolean;
+  /** My tactics' 공개 범위 (direction.md 41). */
+  visibility?: boolean;
   /** While the students and bosses load: the panel is drawn, its pickers off (5.9 "While waiting"). */
   loading?: boolean;
   /** They failed to load: the pickers stay off, and nothing says they are still coming. */
@@ -123,7 +127,8 @@ export function FilterPanel({
         filter={filter}
         data={data}
         change={change}
-        member={member}
+        liked={liked}
+        visibility={visibility}
         loading={loading}
         failed={failed}
       />
@@ -292,14 +297,16 @@ function BossConditions({
   filter,
   data,
   change,
-  member,
+  liked,
+  visibility,
   loading,
   failed,
 }: {
   filter: ListFilter;
   data: FilterData;
   change: FilterChange;
-  member: boolean;
+  liked: boolean;
+  visibility: boolean;
   loading: boolean;
   failed: boolean;
 }) {
@@ -349,7 +356,15 @@ function BossConditions({
         }))}
         onChange={(armorType) => set({ armorType })}
       />
-      {member && (
+      {visibility && (
+        <Toggles
+          label="공개 범위"
+          value={filter.visibility}
+          options={VISIBILITIES.map((each) => ({ value: each.value, label: each.name }))}
+          onChange={(value) => set({ visibility: value })}
+        />
+      )}
+      {liked && (
         // One cell of the segmented look that turns on and off (aria-pressed, AI proposal). It
         // applies at once as the segmented choices do (39.1).
         <span className="segment-field">
@@ -596,7 +611,8 @@ export function FoldedPanel({
   data,
   change,
   detail,
-  member = false,
+  liked = false,
+  visibility = false,
   loading = false,
   failed = false,
 }: {
@@ -604,7 +620,8 @@ export function FoldedPanel({
   data: FilterData;
   change: FilterChange;
   detail: DetailFold;
-  member?: boolean;
+  liked?: boolean;
+  visibility?: boolean;
   loading?: boolean;
   failed?: boolean;
 }) {
@@ -633,7 +650,8 @@ export function FoldedPanel({
           data={data}
           change={change}
           detail={detail}
-          member={member}
+          liked={liked}
+          visibility={visibility}
           loading={loading}
           failed={failed}
           headingId={headingId}

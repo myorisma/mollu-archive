@@ -39,6 +39,9 @@ class MyTacticApiTest : TacticDbTest() {
     @Autowired
     lateinit var tactics: TacticRepository
 
+    @Autowired
+    lateinit var summaries: PartySummaryWriter
+
     private val json = JsonMapper.builder().build()
 
     private var author = 0L
@@ -419,6 +422,69 @@ class MyTacticApiTest : TacticDbTest() {
     }
 
     @Test
+    fun `the list's filters and the visibility narrow the member's own tactics (direction md 41)`() {
+        val base = OffsetDateTime.of(2026, 3, 1, 0, 0, 0, 0, ZoneOffset.UTC)
+        val striker = TacticSamples.member(Slot.STRIKER1, TacticTestData.STRIKER_10001)
+        val withStudent = TacticSamples.document(listOf(TacticSamples.party(members = listOf(striker))))
+        val alpha = insert(author, bossKey = TacticTestData.ALPHA, document = withStudent)
+        val bravo = insert(author, bossKey = TacticTestData.BRAVO, terrain = Terrain.STREET)
+        val hard = insert(author, difficulty = Difficulty.HARD)
+        listOf(alpha, bravo, hard).forEachIndexed { i, id -> setCreatedAt(id, base.plusMinutes(i.toLong())) }
+        setVisibility(bravo, Visibility.LINK)
+        setVisibility(hard, Visibility.PUBLIC)
+        // Another member's tactic that matches every filter never shows.
+        insert(other, bossKey = TacticTestData.ALPHA, document = withStudent)
+
+        assertEquals(listOf(alpha), ids(page(mapOf("boss" to TacticTestData.ALPHA, "difficulty" to "insane"))))
+        assertEquals(listOf(bravo), ids(page(mapOf("terrain" to "street"))))
+        assertEquals(listOf(hard), ids(page(mapOf("difficulty" to "hard"))))
+        assertEquals(listOf(alpha), ids(page(mapOf("include" to "10001"))))
+        assertEquals(listOf(hard, bravo), ids(page(mapOf("exclude" to "10001"))))
+        assertEquals(listOf(alpha), ids(page(mapOf("visibility" to "private"))))
+        assertEquals(listOf(bravo), ids(page(mapOf("visibility" to "link"))))
+        val public = page(mapOf("visibility" to "public"))
+        assertEquals(listOf(hard), ids(public))
+        assertEquals(1, public["totalCount"].intValue())
+        // A hidden tactic counts by its own visibility.
+        hide(bravo)
+        assertEquals(listOf(bravo), ids(page(mapOf("visibility" to "link"))))
+        // liked is not taken: left alone, as an unknown name.
+        assertEquals(3, page(mapOf("liked" to "true"))["totalCount"].intValue())
+    }
+
+    @Test
+    fun `sort likes puts the most liked first, ties by created time, newest first`() {
+        val base = OffsetDateTime.of(2026, 3, 1, 0, 0, 0, 0, ZoneOffset.UTC)
+        val made = (0 until 4).map { i -> insert(author).also { setCreatedAt(it, base.plusMinutes(i.toLong())) } }
+        like(made[0], listOf(author, other))
+        like(made[1], listOf(other))
+        like(made[2], listOf(author))
+        // made[1] and made[2] tie on one like: the newer, made[2], first.
+        assertEquals(listOf(made[0], made[2], made[1], made[3]), ids(page(mapOf("sort" to "likes"))))
+        assertEquals(made.reversed(), ids(page(mapOf("sort" to "created"))))
+        assertEquals(made.reversed(), ids(page(null)))
+    }
+
+    @Test
+    fun `a filter it cannot take is 400 invalidFilter`() {
+        for (bad in listOf(
+            "sort" to "recent",
+            "visibility" to "hidden",
+            "visibility" to "",
+            "difficulty" to "nope",
+            "include" to "999999",
+            "boss" to "no-such-boss",
+            "minParties" to "0",
+        )) {
+            mockMvc
+                .get("/api/v1/me/tactics") {
+                    with(member(author))
+                    param(bad.first, bad.second)
+                }.andExpect { problem(400, "invalidFilter") }
+        }
+    }
+
+    @Test
     fun `a visitor gets 401`() {
         mockMvc.get("/api/v1/me/tactics").andExpect { problem(401, SecurityProblems.UNAUTHENTICATED) }
     }
@@ -427,6 +493,7 @@ class MyTacticApiTest : TacticDbTest() {
 
     private fun member(id: Long): RequestPostProcessor = user(id.toString()).roles(SecurityConfig.MEMBER)
 
+    /** A tactic with its party summary, as a save writes them. */
     private fun insert(
         authorId: Long,
         title: String = "",
@@ -440,7 +507,9 @@ class MyTacticApiTest : TacticDbTest() {
         tactic.difficulty = difficulty
         tactic.bossKey = bossKey
         tactic.terrain = terrain
-        return tactics.saveAndFlush(tactic).publicId
+        val saved = tactics.saveAndFlush(tactic)
+        summaries.replace(saved.id!!, PartySummaries.from(document))
+        return saved.publicId
     }
 
     private fun like(
@@ -504,12 +573,14 @@ class MyTacticApiTest : TacticDbTest() {
             .execute()
     }
 
-    private fun page(page: String?): JsonNode =
+    private fun page(page: String?): JsonNode = page(listOfNotNull(page?.let { "page" to it }).toMap())
+
+    private fun page(parameters: Map<String, String>): JsonNode =
         json.readTree(
             mockMvc
                 .get("/api/v1/me/tactics") {
                     with(member(author))
-                    page?.let { param("page", it) }
+                    parameters.forEach { (name, value) -> param(name, value) }
                 }.andExpect { status { isOk() } }
                 .andReturn()
                 .response

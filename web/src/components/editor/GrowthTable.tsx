@@ -6,8 +6,8 @@ import { TACTIC_LIMITS } from '../../tactic/limits';
 import { EQUIPMENT_PATHS, readSpec, type SpecPath, shownSpec } from '../../tactic/spec';
 import { NumText } from '../NumText';
 import { StudentFace, useFace } from '../StudentFace';
-import { StudentName } from '../StudentName';
 import { useEditor } from './EditorContext';
+import { GrowthName } from './GrowthName';
 import { StarPicker } from './StarPicker';
 
 /**
@@ -545,13 +545,13 @@ function GrowthRow({
       <th scope="row" className="growth-who">
         <span className="growth-who-in">
           <StudentFace face={face} size={28} className="spec-face" formNo={student.formNo} />
-          <StudentName
+          <GrowthName
             name={student.name}
-            role={student.role}
+            label={student.label}
             formNo={student.formNo}
-            fallback={face.src === null}
+            tacticRole={student.role}
+            assist={member.assist}
           />
-          {member.assist && <span className="growth-assist">조력자</span>}
         </span>
       </th>
       <td className="growth-perfect-cell">

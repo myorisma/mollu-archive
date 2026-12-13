@@ -34,6 +34,7 @@ async function expectOneLineInside(name: Locator, plate: Locator, where: string)
       const lineHeight = Number.parseFloat(getComputedStyle(element).lineHeight);
       return {
         height: box.height,
+        cut: element.scrollWidth - element.clientWidth,
         lineHeight,
         lines: [...(element.firstChild ? [element.firstChild] : [])].flatMap((node) => {
           const range = document.createRange();
@@ -52,6 +53,8 @@ async function expectOneLineInside(name: Locator, plate: Locator, where: string)
     `${where}: name height ${measured.height}, line ${measured.lineHeight}`,
   ).toBeLessThanOrEqual(measured.lineHeight * 1.3);
   expect(measured.lines, `${where}: lines of text`).toBe(1);
+  // Nothing is cut by the ellipsis at the longest names.
+  expect(measured.cut, `${where}: name is not cut`).toBeLessThanOrEqual(0);
   expect(measured.left, `${where}: name starts inside the plate`).toBeGreaterThanOrEqual(0);
   expect(measured.right, `${where}: name ends inside the plate`).toBeGreaterThanOrEqual(0);
 }
