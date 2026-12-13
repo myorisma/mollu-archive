@@ -100,13 +100,7 @@ describe('내 정보 account settings', () => {
     const headings = within(main())
       .getAllByRole('heading')
       .map((heading) => `${heading.tagName} ${heading.textContent}`);
-    expect(headings).toEqual([
-      'H1 내 정보',
-      'H2 프로필',
-      'H2 로그인 방법',
-      'H3 패스키',
-      'H2 계정',
-    ]);
+    expect(headings).toEqual(['H1 내 정보', 'H2 프로필', 'H2 로그인 방법', 'H3 패스키', 'H2 계정']);
     expect(document.title).toBe('내 정보 · 몰루 아카이브');
   });
 
