@@ -93,8 +93,7 @@ class ForecastService(
                     BOSSES.BANNER_FACE_X,
                     BOSSES.BANNER_FACE_Y,
                     BOSSES.BANNER_SCALE,
-                )
-                .from(BOSSES)
+                ).from(BOSSES)
                 .fetch()
                 .associateBy { it.value1()!! }
 

@@ -306,7 +306,10 @@ describe('placeInRows (43.3 sub-rows)', () => {
           kind: 'total_assault',
           startsAt: '2026-12-10T02:00:00Z',
           endsAt: '2026-12-17T02:00:00Z',
-          assault: { bossKey: 'x', bossName: '먼저', terrain: 'street',
+          assault: {
+            bossKey: 'x',
+            bossName: '먼저',
+            terrain: 'street',
             armorTypes: [],
             portraitFace: { x: 50, y: 50, scale: 1 },
           },
@@ -315,7 +318,10 @@ describe('placeInRows (43.3 sub-rows)', () => {
           kind: 'total_assault',
           startsAt: '2026-12-10T02:00:00Z',
           endsAt: '2026-12-17T02:00:00Z',
-          assault: { bossKey: 'y', bossName: '나중', terrain: 'street',
+          assault: {
+            bossKey: 'y',
+            bossName: '나중',
+            terrain: 'street',
             armorTypes: [],
             portraitFace: { x: 50, y: 50, scale: 1 },
           },
