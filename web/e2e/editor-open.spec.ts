@@ -789,8 +789,20 @@ test('택틱 페이지로 가기 sits on its own line above the bar at 1280, 768
         right: rect.right,
         room: document.documentElement.getBoundingClientRect().width,
         aboveBar: rect.bottom <= barBox.top + 0.5,
-        // Its 12px padding pulled back: the text starts at the bar's left edge.
-        startsWithBar: Math.abs(rect.left + 12 - barBox.left) < 1,
+        startsWithBar: Math.abs(rect.left - barBox.left) < 1,
+        // The "‹" (the link's first text) starts where the title's text does.
+        textOffset: (() => {
+          const range = document.createRange();
+          range.selectNodeContents(link);
+          const text = range.getClientRects()[0]?.left ?? Number.NaN;
+          const field = document.querySelector('.editor-title-input') as HTMLElement;
+          const style = getComputedStyle(field);
+          const titleText =
+            field.getBoundingClientRect().left +
+            Number.parseFloat(style.borderLeftWidth) +
+            Number.parseFloat(style.paddingLeft);
+          return text - titleText;
+        })(),
         inBar: link.closest('.editor-bar') !== null,
         bar: barBox.height,
       };
@@ -801,6 +813,7 @@ test('택틱 페이지로 가기 sits on its own line above the bar at 1280, 768
     expect(box.inBar, `${width}`).toBe(false);
     expect(box.aboveBar, `${width}`).toBe(true);
     expect(box.startsWithBar, `${width}`).toBe(true);
+    expect(Math.abs(box.textOffset), `${width} text offset ${box.textOffset}`).toBeLessThan(2);
     // From 48rem the bar keeps one row, the unsaved state lines showing.
     if (width >= 768) expect(box.bar, `${width} bar height`).toBeLessThan(88);
     await expectFits(page, width, `the editor head with 택틱 페이지로 가기`, { axe: false });
