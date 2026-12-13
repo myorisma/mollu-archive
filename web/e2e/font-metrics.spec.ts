@@ -1,5 +1,7 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { sampleForecast } from '../src/testing/forecastFixtures';
+import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
+import { createTactic, editPath } from './editor';
 import { inkAbove, inkAboveOnWholePixel, inkRows, onWholePixel, settledBox } from './ink';
 import { READ_EXAMPLE_ID, readPath } from './tactics';
 
@@ -307,3 +309,96 @@ for (const width of [1280, 390]) {
     }
   });
 }
+
+/**
+ * Where the ink of [part] sits against [box]'s middle, in CSS px (x to the right, y down), with
+ * [box] first moved onto a whole pixel both ways by a relative left and top, so the answer does not
+ * depend on the sub-pixel place the layout gave.
+ */
+async function inkOffset(box: Locator, part: Locator): Promise<{ x: number; y: number }> {
+  await box.evaluate((element) => {
+    // Mid-screen: away from the bars that stick to the screen's top and bottom.
+    element.scrollIntoView({ block: 'center' });
+    if (getComputedStyle(element).position === 'static') element.style.position = 'relative';
+    element.style.removeProperty('top');
+    element.style.removeProperty('left');
+  });
+  const at = await settledBox(box);
+  await box.evaluate(
+    (element, [x, y]) => {
+      element.style.setProperty('left', `${-x}px`);
+      element.style.setProperty('top', `${-y}px`);
+    },
+    [at.x - Math.floor(at.x), at.y - Math.floor(at.y)],
+  );
+  const area = await settledBox(box);
+  const ink = await inkRows(box.page(), box, part, textHidden);
+  if (!ink) throw new Error('the part drew nothing');
+  return {
+    x: +((ink.left + ink.right) / 2 - area.width / 2).toFixed(2),
+    y: +((ink.top + ink.bottom) / 2 - area.height / 2).toFixed(2),
+  };
+}
+
+// The labels the centring probe of 2026-12-14 found more than a pixel off (the PR's before and
+// after table), each measured on a whole pixel, with the overrides and without: within half a
+// pixel ("< 0.75" on whole-pixel ink rows). The tolerance is direction.md 3.5 rule 3's.
+test.describe('centring', () => {
+  for (const width of [1280, 390]) {
+    test(`at ${width} the 참고 영상 button's triangle and words sit on its middle`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(readPath(READ_EXAMPLE_ID));
+      const play = page.locator('.read-play');
+      await expect(play.locator('svg')).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      await expectOverrides(page, testInfo.project.metadata.fontOverride !== 'off');
+      const off = await inkOffset(play, play);
+      expect
+        .soft(Math.abs(off.x), `the ink sits ${off.x}px right of the middle`)
+        .toBeLessThan(0.75);
+      expect.soft(Math.abs(off.y), `the ink sits ${off.y}px below the middle`).toBeLessThan(0.75);
+    });
+  }
+
+  test("the 상세 조건 toggle's chevron and words sit on its middle", async ({ page }, testInfo) => {
+    await openCards(page, 1280);
+    await expectOverrides(page, testInfo.project.metadata.fontOverride !== 'off');
+    const toggle = page.locator('.filter-detail-toggle');
+    const off = await inkOffset(toggle, toggle);
+    expect(Math.abs(off.x), `the ink sits ${off.x}px right of the middle`).toBeLessThan(0.75);
+  });
+
+  for (const width of [1280, 390]) {
+    // The skill card's name stands in for a missing face, so it sits on the portrait window's
+    // middle, which ends above the card's band: against the whole card it is about 2px high.
+    test(`at ${width} the editor's switch, start-skill band and card name sit on their middles`, async ({
+      page,
+      context,
+    }, testInfo) => {
+      test.setTimeout(90_000);
+      await resetAccounts();
+      await setSignupOpen(true);
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/');
+      await signUp(page, MEMBER_SUBJECT, '작성자');
+      const id = await createTactic(context, page);
+      await page.goto(editPath(id));
+      const growth = page.locator('.growth-switch').first();
+      await expect(growth).toBeVisible({ timeout: 15_000 });
+      await page.evaluate(() => document.fonts.ready);
+      await expectOverrides(page, testInfo.project.metadata.fontOverride !== 'off');
+      const below = (part: string, y: number) => `${part}: the ink sits ${y}px below the middle`;
+      const word = await inkOffset(growth, growth.locator('.growth-switch-text'));
+      expect.soft(Math.abs(word.y), below('the switch', word.y)).toBeLessThan(0.75);
+      const band = page.locator('.skill-toggle + .skill-band').first();
+      const lines = await inkOffset(band, band);
+      expect.soft(Math.abs(lines.y), below('the band', lines.y)).toBeLessThan(0.75);
+      const card = page.locator('.skill-card:has(.fcard-noface)').first();
+      const name = await inkOffset(card.locator('.fcard-win'), card.locator('.fcard-noface'));
+      expect.soft(Math.abs(name.y), below('the card name', name.y)).toBeLessThan(0.75);
+      expect.soft(Math.abs(name.x), `the card name sits ${name.x}px right`).toBeLessThan(0.75);
+    });
+  }
+});
