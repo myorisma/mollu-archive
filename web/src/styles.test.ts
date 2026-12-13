@@ -1908,6 +1908,8 @@ describe('the input family (direction.md 51.2)', () => {
     expect(
       ['min-height', 'border-radius', 'background', 'color'].map((name) => pill.get(name)),
     ).toEqual(['38px', '8px', 'none', 'var(--ink-muted)']);
+    // A pill never breaks its words (the no-wrap rule): 링크 공유, 최신 공개순 at 320.
+    expect(pill.get('white-space')).toBe('nowrap');
     const on = onlyRule('.segments.is-words > .segment.is-on');
     expect([on.get('background'), on.get('color'), on.get('box-shadow')]).toEqual([
       'var(--field-pick)',

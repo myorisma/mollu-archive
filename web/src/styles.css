@@ -7350,6 +7350,14 @@ details[open] > .fold-summary::after {
   border-radius: 8px;
   background: none;
   color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+/* One that cannot be picked (the boss has no such content): dashed like an off choice box, and the
+   reason under the row (5.2). */
+.segments.is-words > .segment.is-off {
+  outline: 1.5px dashed var(--line-off);
+  outline-offset: -1.5px;
 }
 
 .segments.is-words > .segment.is-on {
