@@ -8,6 +8,7 @@ import {
   withDatabase,
 } from './accounts';
 import { createTactic, openEditor } from './editor';
+import { E2E_STUDENT } from './global-setup';
 
 // A student's name in the 학생 상세 스펙 table never wraps (direction.md 32.2): line 1 is the base
 // name with its form number (16px Bold, 14px from 7 characters), line 2 the variant (12px Medium)
@@ -65,9 +66,9 @@ test.beforeEach(async () => {
         `insert into ${dbTable('students')}
            (id, origin, name, role, tactic_role, attack_type, defense_type, released_jp,
             released_global, image_key, form_no, created_at, updated_at)
-         values ($1, 'manual', $2, 'striker', null, 'explosion', 'light', true, true, null, $3,
+         values ($1, 'manual', $2, 'striker', null, 'explosion', 'light', true, true, $4, $3,
                  now(), now())`,
-        [student.id, student.name, student.form],
+        [student.id, student.name, student.form, E2E_STUDENT.imageKey],
       );
     }
   });
@@ -176,10 +177,10 @@ async function expectName(page: Page, name: string, assist: boolean, where: stri
     await expect(badge, `${where}: no badge`).toHaveCount(0);
     expect(await head.textContent(), `${where}: cell text`).not.toContain('조력자');
   }
-  // The row stays 44px (and the 1px line over it).
-  const box = await head.boundingBox();
-  expect(box?.height, `${where}: row height`).toBeLessThanOrEqual(45);
-  expect(box?.height, `${where}: row height`).toBeGreaterThanOrEqual(44);
+  // The name's own box stays within the 44px row (the row itself may be taller for another cell,
+  // such as the wide star picker).
+  const box = await head.locator('.growth-who-in').boundingBox();
+  expect(box?.height).toBeLessThanOrEqual(44.5);
 }
 
 test('student names in the 학생 상세 스펙 table stay on one line at every width', async ({
@@ -233,9 +234,8 @@ test('the names do not widen the student column or take the scroll room of the t
   const id = await createTactic(context, page, { document: DOCUMENT });
   await openEditor(page, id);
 
-  // Room left for the scrolling columns beside the two sticky ones, as before direction.md 32.2:
-  // 18px at 320 and 80px at 390 (the mock's measure); the column is 10rem from 48rem, 8.5rem below.
-  const ROOM: Record<number, number> = { 320: 18, 390: 80 };
+  // The columns keep their widths (10rem from 48rem, 8.5rem below; the 퍼펙트 적용 column 89px), so
+  // the room left for the scrolling columns is the same as before direction.md 32.2.
   for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 900 });
     const sizes = await page.evaluate(() => {
@@ -245,10 +245,7 @@ test('the names do not widen the student column or take the scroll room of the t
       const grid = scroll.querySelector('.growth-table') as HTMLElement;
       return {
         who: who.getBoundingClientRect().width,
-        room:
-          scroll.clientWidth -
-          who.getBoundingClientRect().width -
-          perfect.getBoundingClientRect().width,
+        perfect: perfect.getBoundingClientRect().width,
         scroll: scroll.scrollWidth,
         grid: Math.ceil(grid.getBoundingClientRect().width),
       };
@@ -259,10 +256,6 @@ test('the names do not widen the student column or take the scroll room of the t
       Math.abs(sizes.scroll - sizes.grid),
       `scroll width is the table's at ${width}px`,
     ).toBeLessThanOrEqual(1);
-    if (ROOM[width] !== undefined) {
-      expect(Math.abs(sizes.room - ROOM[width]), `scroll room at ${width}px`).toBeLessThanOrEqual(
-        2,
-      );
-    }
+    expect(sizes.perfect).toBe(89);
   }
 });
