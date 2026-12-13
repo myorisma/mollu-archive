@@ -92,7 +92,7 @@ async function settled(): Promise<void> {
 }
 
 describe('내 정보 account settings', () => {
-  it('has four sections in order, with the passkeys under 로그인 방법', async () => {
+  it('has three sections in order, the passkeys under 로그인 방법, 계정 last', async () => {
     serve();
     render(<App />);
     await settled();
@@ -105,8 +105,7 @@ describe('내 정보 account settings', () => {
       'H2 프로필',
       'H2 로그인 방법',
       'H3 패스키',
-      'H2 로그아웃',
-      'H2 탈퇴',
+      'H2 계정',
     ]);
     expect(document.title).toBe('내 정보 · 몰루 아카이브');
   });
