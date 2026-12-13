@@ -867,7 +867,11 @@ test('every word pill holds its words on one line at 320', async ({ page }) => {
         all.map((pill) => ({
           text: pill.textContent ?? '',
           fits: pill.scrollWidth <= pill.clientWidth,
-          lines: Math.round(pill.getBoundingClientRect().height),
+          // 3px under the track's top: every pill in the track's one row.
+          inset: Math.round(
+            pill.getBoundingClientRect().top -
+              (pill.parentElement as HTMLElement).getBoundingClientRect().top,
+          ),
           track: Math.round((pill.parentElement as HTMLElement).getBoundingClientRect().right),
           right: Math.round(pill.getBoundingClientRect().right),
         })),
@@ -876,6 +880,7 @@ test('every word pill holds its words on one line at 320', async ({ page }) => {
     for (const pill of found) {
       expect(pill.fits, `${where} ${pill.text}`).toBe(true);
       expect(pill.right, `${where} ${pill.text}`).toBeLessThanOrEqual(pill.track);
+      expect(pill.inset, `${where} ${pill.text}`).toBe(3);
     }
     return found.map((pill) => pill.text);
   };

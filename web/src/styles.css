@@ -7354,10 +7354,9 @@ details[open] > .fold-summary::after {
 }
 
 /* One that cannot be picked (the boss has no such content): dashed like an off choice box, and the
-   reason under the row (5.2). */
+   reason under the row (5.2). A border inside the 38px, not an outline, so the focus ring still shows. */
 .segments.is-words > .segment.is-off {
-  outline: 1.5px dashed var(--line-off);
-  outline-offset: -1.5px;
+  border: 1.5px dashed var(--line-off);
 }
 
 .segments.is-words > .segment.is-on {

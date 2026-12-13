@@ -1910,6 +1910,11 @@ describe('the input family (direction.md 51.2)', () => {
     ).toEqual(['38px', '8px', 'none', 'var(--ink-muted)']);
     // A pill never breaks its words (the no-wrap rule): 링크 공유, 최신 공개순 at 320.
     expect(pill.get('white-space')).toBe('nowrap');
+    // An off pill is dashed with its border, inside its 38px: an outline would win over the focus
+    // ring (.segment:has(:focus-visible)) and hide it while the arrows move onto the pill.
+    const off = onlyRule('.segments.is-words > .segment.is-off');
+    expect(off.get('border')).toBe('1.5px dashed var(--line-off)');
+    expect([...off.keys()].filter((name) => name.startsWith('outline'))).toEqual([]);
     const on = onlyRule('.segments.is-words > .segment.is-on');
     expect([on.get('background'), on.get('color'), on.get('box-shadow')]).toEqual([
       'var(--field-pick)',
