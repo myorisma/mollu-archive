@@ -246,11 +246,7 @@ describe('the words in blue', () => {
 
 describe('the 미래시 kind colour', () => {
   it('builds a lane from its sub-rows: the lane, the bar and the panel bar', () => {
-    // The plain calc() everywhere; rounded up to a whole pixel only where stepped round() is known.
     expect(onlyRule('.future-lane').get('height')).toBe('calc(var(--rows) * 1.6rem)');
-    expect(
-      onlyRule('.future-lane', ['@supports (height: round(up, 1px, 1px))']).get('height'),
-    ).toBe('round(up, calc(var(--rows) * 1.6rem), 1px)');
     const bar = onlyRule('.future-lane .future-bar');
     expect(bar.get('top')).toBe('calc(var(--row) * 1.6rem + 3px)');
     expect(bar.get('height')).toBe('calc(1.6rem - 6px)');

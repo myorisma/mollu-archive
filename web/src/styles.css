@@ -11244,21 +11244,11 @@ li[data-dnd-dragging] > .drag-handle {
   position: relative;
 }
 
-/* A lane is as tall as its sub-rows (--rows), each 1.6rem (43.3), rounded up to a whole pixel:
-   25.6px rows would put everything under the band on a part of a pixel, where Chromium snaps a
-   word but not its box (the 복각 strip's word off its middle). */
+/* A lane is as tall as its sub-rows (--rows), each 1.6rem (43.3). */
 .future-lane {
   display: grid;
   grid-template-columns: 3.5rem minmax(0, 1fr);
   height: calc(var(--rows) * 1.6rem);
-}
-
-/* Only where stepped round() is known: Chromium before 125 (in cssTarget) would drop it and leave
-   the lane with no height. */
-@supports (height: round(up, 1px, 1px)) {
-  .future-lane {
-    height: round(up, calc(var(--rows) * 1.6rem), 1px);
-  }
 }
 
 .future-lane-name {
