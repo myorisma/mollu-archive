@@ -1,5 +1,5 @@
 import type { Forecast, ForecastItem, ForecastPickup } from './api';
-import { DUNGEON_LABELS, KIND_LABELS } from './labels';
+import { DRILL_NAMES, KIND_LABELS } from './labels';
 import { EMPTY_FILTER, filterQuery } from './tactic/listFilter';
 
 // The words and the dates of the 미래시 screen (docs/design/direction.md 5.14; plan section 5).
@@ -364,9 +364,7 @@ export function shortName(item: ForecastItem): string {
         ? item.students.map(studentName).join(' · ')
         : KIND_LABELS.pickup;
     case 'time_attack':
-      return item.timeAttack
-        ? DUNGEON_LABELS[item.timeAttack.dungeonType]
-        : KIND_LABELS.time_attack;
+      return item.timeAttack ? DRILL_NAMES[item.timeAttack.dungeonType] : KIND_LABELS.time_attack;
     case 'other':
       return item.label ?? KIND_LABELS.other;
   }

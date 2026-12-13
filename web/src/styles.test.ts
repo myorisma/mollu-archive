@@ -243,7 +243,7 @@ describe('the words in blue', () => {
         (rule) => rule.selector,
       ),
     ).toEqual([]);
-    for (const selector of ['.future-link', '.future-date small.is-now', '.future-when.is-now']) {
+    for (const selector of ['.future-date small.is-now']) {
       expect(onlyRule(selector).get('color'), selector).toBe('var(--link)');
     }
   });
@@ -272,13 +272,13 @@ describe('the 미래시 kind colour', () => {
     expect(setters).not.toContain('.future-next > li');
   });
 
-  it('words are 35% kind colour over --ink, and the wide panel scrolls inside itself', () => {
+  it('words are 35% kind colour over --ink, and the wide panel is cut at the window', () => {
     expect(onlyRule('.future-k').get('color')).toBe(
       'color-mix(in srgb, var(--kc) 35%, var(--ink))',
     );
     const panel = onlyRule('.future-panel', ['@container page (inline-size >= 59rem)']);
     expect(panel.get('max-height')).toBe('calc(100dvh - 2 * var(--space-4))');
-    expect(panel.get('overflow-y')).toBe('auto');
+    expect(panel.get('overflow')).toBe('hidden');
   });
 });
 
@@ -490,11 +490,11 @@ describe('the type', () => {
       '.future-date small: var(--size-2xs)',
       '.future-k: var(--size-2xs)',
       '.future-confirmed: var(--size-2xs)',
+      // The next assault's badge (direction.md 43.5).
+      '.future-next-badge: var(--size-2xs)',
       '.future-meta: var(--size-2xs)',
-      '.future-link: var(--size-2xs)',
       '.future-hint: var(--size-2xs)',
       '.future-weeks: var(--size-2xs)',
-      '.future-band-head: var(--size-2xs)',
       // A bar of the 12-week timeline carries the item's name (direction.md 43.3).
       '.future-lane .future-bar: var(--size-2xs)',
       // The read screen head's 수정일 and the docked player's bar on a phone (direction.md 5.10c).

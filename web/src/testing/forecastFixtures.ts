@@ -93,6 +93,7 @@ export function sampleForecast(changes: Partial<Forecast> = {}): Forecast {
         multiFloorRaid: {
           multiFloorRaidId: 5,
           bossName: '시험보스가',
+          bossKey: 'floor',
           terrain: 'outdoor',
           armorTypes: ['light'],
           portraitFace: CENTER,
@@ -117,7 +118,9 @@ export function sampleForecast(changes: Partial<Forecast> = {}): Forecast {
           bossName: '시험보스나',
           terrain: 'street',
           armorTypes: [],
-          portraitFace: CENTER,
+          portraitUrl: '/images/bosses/banner/test.png',
+          lobbyBgUrl: '/images/bosses/lobby-bg/test/street.png',
+          portraitFace: { x: 40, y: 30, scale: 1 },
         },
       }),
       item({
