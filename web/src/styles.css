@@ -5058,6 +5058,23 @@ input {
   }
 }
 
+/* On a phone the table bleeds to the 편성 surface's padding edge (direction.md 51.1, docs PR 329):
+   past the fold's 8px inset and the surface's padding (16px; 12px under 22.5rem), so the room right
+   of the sticky columns holds a number cell at 320. Its side borders and corners go with it. */
+@media (width < 40rem) {
+  .party-setup .growth-scroll {
+    margin-inline: calc(-1 * (var(--space-2) + var(--space-4)));
+    border-inline: 0;
+    border-radius: 0;
+  }
+}
+
+@media (width < 22.5rem) {
+  .party-setup .growth-scroll {
+    margin-inline: calc(-1 * (var(--space-2) + 12px));
+  }
+}
+
 /* The 성급 star picker (direction.md 27 "성급 star picker"): 5 gold stars over 4 blue 전무 stars
    (option S3), no slot for none. A lit star is the GET /icons sprite (--sp-star, --sp-weapon); an
    unlit one is a hollow star, a 2px --line-off ring of the sprite's shape. Without a sprite a CSS
@@ -6453,6 +6470,15 @@ details[open] > .fold-summary::after {
 :is(.cover, .growth)[open] > .fold-summary {
   border-end-start-radius: 0;
   border-end-end-radius: 0;
+}
+
+/* On a phone the 학생 상세 스펙 fold keeps its top and bottom hairlines only: the table under it
+   bleeds through the sides (direction.md 51.1, docs PR 329). */
+@media (width < 40rem) {
+  .growth {
+    border-inline: 0;
+    border-radius: 0;
+  }
 }
 
 .cover-grid {

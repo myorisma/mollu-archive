@@ -1678,6 +1678,30 @@ describe('the page ground and the raised surfaces (direction.md 51.1)', () => {
           ),
       ).map((rule) => [...rule.within, rule.selector].join(' ')),
     ).toEqual(['@media (width < 22.5rem) .party-setup']);
+    // On a phone the 성장 표 bleeds to the 편성 surface's padding edge, by the fold's inset and the
+    // surface's padding, and the 학생 상세 스펙 fold keeps only its top and bottom hairlines (docs PR 329).
+    const bleed = onlyRule('.party-setup .growth-scroll', ['@media (width < 40rem)']);
+    expect(bleed.get('margin-inline')).toBe('calc(-1 * (var(--space-2) + var(--space-4)))');
+    expect(bleed.get('border-inline')).toBe('0');
+    expect(bleed.get('border-radius')).toBe('0');
+    expect(
+      onlyRule('.party-setup .growth-scroll', ['@media (width < 22.5rem)']).get('margin-inline'),
+    ).toBe('calc(-1 * (var(--space-2) + 12px))');
+    expect(onlyRule('.growth-body', ['@media (width < 48rem)']).get('padding-inline')).toBe(
+      'var(--space-2)',
+    );
+    const fold = onlyRule('.growth', ['@media (width < 40rem)']);
+    expect(fold.get('border-inline')).toBe('0');
+    expect(fold.get('border-radius')).toBe('0');
+    expect(fold.has('border-block')).toBe(false);
+    // After the shared fold box, which would otherwise draw the sides again.
+    const order = (selector: string, within: string[]) =>
+      RULES.findIndex(
+        (rule) => rule.selector === selector && rule.within.join('\n') === within.join('\n'),
+      );
+    expect(order('.growth', ['@media (width < 40rem)'])).toBeGreaterThan(
+      order(':is(.cover, .growth)', []),
+    );
     // The palette stacks above the party while the editor's page content is under 49rem, a
     // container query from 48rem windows, the window rule below them (5.8 "Narrow screens"); the
     // hint and the one-column 택틱 정보 grid stay at 48rem. No 64rem window rule.
