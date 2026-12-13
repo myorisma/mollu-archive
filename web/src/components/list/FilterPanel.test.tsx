@@ -7,7 +7,7 @@ import { FilterPanel, FoldedPanel } from './FilterPanel';
 
 afterEach(cleanup);
 
-function Panel({ start }: { start: ListFilter }) {
+function Panel({ start, owner = false }: { start: ListFilter; owner?: boolean }) {
   const [filter, setFilter] = useState(start);
   const [open, setOpen] = useState(false);
   return (
@@ -16,6 +16,8 @@ function Panel({ start }: { start: ListFilter }) {
       data={{ bosses: [], students: [], names: new TacticNames([], []) }}
       change={setFilter}
       detail={{ open, setOpen }}
+      liked={owner}
+      visibility={owner}
     />
   );
 }
@@ -66,5 +68,23 @@ describe('FilterPanel', () => {
     const toggle = screen.getByRole('button', { name: /^상세 조건/ });
     expect(toggle.textContent).toBe('상세 조건');
     expect(document.activeElement).toBe(toggle);
+  });
+
+  // direction.md 51.2: the word-only toggles take the field look; the 지형 and 타입 icon toggles keep
+  // theirs (51.0).
+  it('marks the word-only toggle rows, not the icon ones', () => {
+    const { container } = render(<Panel start={EMPTY_FILTER} owner />);
+    const row = (name: string) =>
+      screen
+        .getByText(name, { selector: '.filter-label' })
+        .parentElement?.querySelector('.segments');
+    for (const name of ['콘텐츠', '공개 범위', '좋아요']) {
+      expect(row(name)?.classList.contains('is-words'), name).toBe(true);
+    }
+    for (const name of ['지형', '타입']) {
+      expect(row(name)?.classList.contains('is-words'), name).toBe(false);
+    }
+    // With 등급 기준 in the detail rows.
+    expect(container.querySelectorAll('.segments.is-words')).toHaveLength(4);
   });
 });
