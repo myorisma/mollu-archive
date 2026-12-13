@@ -548,6 +548,11 @@ test('the red × overlaps neither ‹ › nor "+" on short and tall chosen block
     await page.locator(`[data-focus="block-${id}"]`).click();
     const block = item(page, id);
     await expect(block).toHaveClass(/is-chosen/);
+    // The chosen block lifts 3px over 0.12s: read the boxes once it has come to rest, or the arrows
+    // are read higher than the × read a moment before.
+    await block.evaluate((element) =>
+      Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished)),
+    );
     shortest = Math.min(shortest, (await box(block)).height);
     const remove = await box(block.locator('.block-delete'));
     const others = block.locator('.block-move, .target-add');
