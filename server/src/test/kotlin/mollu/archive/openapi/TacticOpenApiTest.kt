@@ -136,6 +136,33 @@ class TacticOpenApiTest {
     }
 
     @Test
+    fun `my tactics take the public list's filters, described the same, with their own sort and visibility`() {
+        val paths =
+            JsonMapper
+                .builder()
+                .build()
+                .readTree(Files.readString(openApiFile))
+                .path("paths")
+
+        fun parameters(path: String): List<JsonNode> =
+            paths
+                .path(path)
+                .path("get")
+                .path("parameters")
+                .values()
+                .toList()
+        val own = setOf("sort", "page", "liked")
+        val filters = parameters("/api/v1/tactics").filter { it.path("name").asString() !in own }
+        val mine = parameters("/api/v1/me/tactics").associateBy { it.path("name").asString() }
+
+        assertEquals(
+            filters.map { it.path("name").asString() }.toSet() + setOf("visibility", "sort", "page"),
+            mine.keys,
+        )
+        for (filter in filters) assertEquals(filter, mine.getValue(filter.path("name").asString()))
+    }
+
+    @Test
     fun `the fork and the likes are described with their answers, and the bookmarks are gone`() {
         val paths =
             JsonMapper

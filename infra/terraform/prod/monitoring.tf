@@ -53,8 +53,10 @@ resource "aws_cloudwatch_log_metric_filter" "import_succeeded" {
 }
 
 # One data point per WARN line of the card picture worker (stream <instance_id>/card-picture-worker):
-# a job that failed and stays for the next run, a refused job, or a run that stopped. Each such run
-# exits with code 2 or 1. The lines are in CardPictureWorker.run and process.
+# a job that failed and stays for the next run, a refused job, or a run that stopped on an error.
+# The lines are in CardPictureWorker.run and process (CardPictureWorkerTest pins them). A run killed
+# by its time bound or by running out of memory writes no such line, and a start failure is an ERROR
+# line (app_errors).
 resource "aws_cloudwatch_log_metric_filter" "card_picture_worker_failed" {
   name           = "${local.name}-card-picture-worker-failed"
   log_group_name = aws_cloudwatch_log_group.app.name
@@ -91,7 +93,7 @@ resource "aws_cloudwatch_metric_alarm" "app_errors" {
 # ten minutes, so a job that keeps failing keeps the hour in alarm and mails once, not every run.
 resource "aws_cloudwatch_metric_alarm" "card_picture_worker" {
   alarm_name          = "${local.name}-card-picture-worker"
-  alarm_description   = "The card picture worker exited with code 2 or 1. Look at stream <instance_id>/card-picture-worker of /mollu/prod/app and the .job files in /var/spool/mollu-card-pictures."
+  alarm_description   = "The card picture worker wrote a WARN line: a job failed or was refused, or a run stopped on an error. A run killed by its time bound or out of memory writes none, and a start failure shows in the app errors alarm. Look at stream <instance_id>/card-picture-worker of /mollu/prod/app and the .job files in /var/spool/mollu-card-pictures."
   namespace           = "Mollu"
   metric_name         = "CardPictureWorkerFailed"
   statistic           = "Sum"

@@ -2268,6 +2268,24 @@ export interface operations {
     myTactics: {
         parameters: {
             query?: {
+                /** @description A boss key. */
+                boss?: string;
+                content?: "total_assault" | "grand_assault";
+                terrain?: "street" | "outdoor" | "indoor";
+                armorType?: "light" | "heavy" | "special" | "elastic" | "composite";
+                difficulty?: "normal" | "hard" | "very_hard" | "hardcore" | "extreme" | "insane" | "torment" | "lunatic";
+                /** @description `studentId` or `studentId:grade`, repeated. All of them are in the tactic as the member's own, not as an assist. Grade 1 to 5 is the stars, 6 to 9 the unique weapon's 1 to 4. */
+                include?: string[];
+                /** @description Student ids, repeated. None of them is in the tactic, in any slot. */
+                exclude?: string[];
+                /** @description `studentId` or `studentId:grade`: the student borrowed as the assist. */
+                assist?: string;
+                /** @description How every grade of `include` and `assist` compares. */
+                gradeMatch?: "atMost" | "exact" | "atLeast";
+                /** @description Parties with a student, at least. */
+                minParties?: number;
+                /** @description Parties with a student, at most. */
+                maxParties?: number;
                 /** @description Only the tactics of this visibility. */
                 visibility?: "private" | "link" | "public";
                 /** @description `created`: newest created first. `likes`: most liked first, the newer created first when equal. */
