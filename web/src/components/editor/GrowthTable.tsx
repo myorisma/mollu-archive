@@ -220,7 +220,12 @@ export function GrowthTable({ index }: { index: number }) {
             aria-labelledby={headId}
             // biome-ignore lint/a11y/noNoninteractiveTabindex: the keyboard's way to scroll the table
             tabIndex={0}
-            onFocus={(event) => keepClear(event.currentTarget, event.target)}
+            onFocus={(event) => {
+              // A frame later: WebKit brings a Tab focus into view after this event, by its end
+              // edge and past the scroll padding, and would undo a scroll made here.
+              const { currentTarget, target } = event;
+              requestAnimationFrame(() => keepClear(currentTarget, target));
+            }}
           >
             {/* Locked inside the scroller, so the table still scrolls sideways (14 item 79). */}
             <table className="growth-table" inert={locked || undefined}>
@@ -295,9 +300,7 @@ export function GrowthTable({ index }: { index: number }) {
  * Firefox stop a focus there by themselves; WebKit does not for a focus by Shift+Tab or by the
  * script, so the scroll is asked here, where the padding is kept. A control wider than the room
  * right of the columns (the 성급 chip on a phone) is centred by the browser, half under them, so
- * its start edge is put at them instead and the screen edge cuts its tail. That scroll is by the
- * gap itself: where the room is a few pixels (320px, the 편성 surface's 12px inset), WebKit's start
- * alignment stops short of the padding.
+ * its start edge is put at them instead and the screen edge cuts its tail, by the gap itself.
  */
 export function keepClear(scroller: HTMLElement, target: EventTarget) {
   if (!(target instanceof HTMLElement) || target === scroller) return;
