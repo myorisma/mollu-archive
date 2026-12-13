@@ -8,7 +8,8 @@
 # Steps: packages, users and folders, settings from Parameter Store, PostgreSQL, Caddy, the
 # systemd units (with the backup timer, the daily import timer and the one-shot import and picture
 # copies), the asset mirror (only while the instance serves the assets), the CloudWatch agent, then
-# the new JAR. If the new JAR does not answer the health check, the previous JAR is put back.
+# the new JAR, then the card picture worker and cleanup units. If the new JAR does not answer the
+# health check, the previous JAR is put back.
 set -euo pipefail
 # Without this, a failure inside "$(...)" would not stop the script.
 shopt -s inherit_errexit
@@ -22,6 +23,8 @@ CADDY_VERSION=2.11.9
 CADDY_SHA512_ARM64=9e5e76d7888542924de2c25353ae87c5f77e2a22c5b1198633cae13688922282e05383d142599205c88d8d80eee5e967d291214d7abce4835329a191b20dd6e0
 CADDY_SHA512_AMD64=0e85544340290a16ce4bfb76fe7d65e9de1bf3a6e67f5ccfff30b30d27ea4c73e078077b7bf3e58ae60b6b12e44327705287059c775bca5782e8ee85ea7edd75
 PGDATA=/var/lib/pgsql/data
+# Also in the ReadWritePaths of mollu.service and the two card picture units.
+CARD_PICTURE_SPOOL=/var/spool/mollu-card-pictures
 
 log() { echo "[install $(date +%H:%M:%S)] $*"; }
 
@@ -91,6 +94,15 @@ install -d -m 750 -o mollu -g mollu /var/log/mollu
 install -d -m 755 -o root -g root /var/log/mollu-backup
 install -d -m 750 -o root -g mollu /etc/mollu
 install -d -m 755 -o root -g root /etc/caddy
+# The card picture spool (card pictures plan 11.1 B): the web app (mollu) leaves pictures and jobs
+# here, and the worker (mollu-copy) takes them up. Only those two reach it, through the group
+# mollu-spool (the group mollu also has the CloudWatch agent). 2770 with setgid, so every file in it
+# gets the group; the app refuses a .tmp/ with any other mode. Owned by root, so neither user can
+# change the modes.
+getent group mollu-spool > /dev/null || groupadd --system mollu-spool
+usermod -aG mollu-spool mollu
+usermod -aG mollu-spool mollu-copy
+install -d -m 2770 -o root -g mollu-spool "$CARD_PICTURE_SPOOL" "$CARD_PICTURE_SPOOL/.tmp"
 
 # --- Settings from Parameter Store -------------------------------------------------------------
 # /mollu/prod/config/<KEY> are plain settings that Terraform writes. /mollu/prod/secret/<KEY> are
@@ -254,6 +266,13 @@ if [[ ! "$ASSETS_BASE_URL" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?/([A-Za-z0-9._~-]
   echo "ASSETS_BASE_URL in /etc/mollu/config.env is not an https:// address ending with /" >&2
   exit 1
 fi
+# The distribution the card picture worker invalidates (storage.tf); none, or missing before the
+# Terraform apply that writes it, means no invalidation.
+ASSETS_DISTRIBUTION_ID="${ASSETS_DISTRIBUTION_ID:-none}"
+if [ "$ASSETS_DISTRIBUTION_ID" != none ] && [[ ! "$ASSETS_DISTRIBUTION_ID" =~ ^[A-Z0-9]+$ ]]; then
+  echo "ASSETS_DISTRIBUTION_ID in /etc/mollu/config.env is not a CloudFront distribution ID" >&2
+  exit 1
+fi
 
 # The database is on this machine, so its password is made here and never leaves it.
 if [ ! -s /etc/mollu/db-password ]; then
@@ -272,6 +291,10 @@ app_env_changed="$(
     # picture copies read this same file, so they always agree.
     echo "MOLLU_ASSETS_STORE=s3://$ASSETS_BUCKET/"
     echo "MOLLU_ASSETS_BASEURL=$ASSETS_BASE_URL"
+    # The card picture spool, for the web app, the worker and the cleanup alike, and the CDN the
+    # worker invalidates.
+    echo "MOLLU_CARDPICTURES_SPOOL=$CARD_PICTURE_SPOOL"
+    if [ "$ASSETS_DISTRIBUTION_ID" != none ]; then echo "MOLLU_CARDPICTURES_DISTRIBUTIONID=$ASSETS_DISTRIBUTION_ID"; fi
     printf '%s' "$secret_lines"
   } | write_if_changed /etc/mollu/mollu.env 640 root:mollu
 )"
@@ -491,6 +514,25 @@ else
     exit 1
   fi
 fi
+
+# --- Card pictures: the worker and the daily cleanup (card pictures plan 3.4, 11.1 B) ------------
+# After the new JAR, so the units never start an older JAR that has no such commands. In
+# /usr/local/lib/systemd/system/ like the copy units, so a masked unit stays masked and off.
+card_picture_changed=""
+for unit in mollu-card-picture-worker.service mollu-card-picture-worker.path mollu-card-picture-worker.timer \
+  mollu-clean-card-pictures.service mollu-clean-card-pictures.timer; do
+  card_picture_changed+="$(write_if_changed "/usr/local/lib/systemd/system/$unit" 644 root:root < "$HERE/$unit")"
+done
+if [ -n "$card_picture_changed" ]; then systemctl daemon-reload; fi
+for unit in mollu-card-picture-worker.path mollu-card-picture-worker.timer mollu-clean-card-pictures.timer; do
+  if [ "$(systemctl is-enabled "$unit" 2> /dev/null || true)" = "masked" ]; then
+    log "$unit is masked; leaving it so"
+    continue
+  fi
+  systemctl enable --now "$unit"
+  # A changed path or schedule takes effect from the next start.
+  if [ -n "$card_picture_changed" ]; then systemctl restart "$unit"; fi
+done
 
 # A first copy right away rather than at the timer's next run. Not waited for: a failure prints an
 # ERROR line to the mirror's log, and the timer tries again.
