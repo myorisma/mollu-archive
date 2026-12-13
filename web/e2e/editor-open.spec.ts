@@ -760,10 +760,10 @@ test('the locked look screens', async ({ page, context }, testInfo) => {
   await take('forced-1280');
 });
 
-// The way back to the read page (direction.md 5.8, 51.3; docs PR 339): a text action on the
-// title's row right after the title, one 44px line inside the window at every width, read and
-// reached by Tab after the title and before the actions, a same-tab link. From 48rem the bar stays
-// one row under 88px, also with the unsaved-state lines showing.
+// The way back to the read page (direction.md 5.8, 51.3): "‹ 택틱 페이지로 가기", a text action on a
+// top line of its own above the sticky bar (not sticky), one 44px line inside the window at every
+// width, its "‹" where the title's text starts; read and reached by Tab first, then the title, then
+// 단축키; a same-tab link. At 1280 the bar stays one row under 88px with the unsaved-state lines.
 test('택틱 페이지로 가기 sits on its own line above the bar at 1280, 768, 390 and 320, and goes back', async ({
   page,
   context,

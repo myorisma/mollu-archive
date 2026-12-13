@@ -3,7 +3,8 @@ import type { Locator, Page } from '@playwright/test';
 /**
  * The rows a part draws inside [box]: a screenshot of the box as it is, and one with [hide] done
  * to the part, compared pixel by pixel in the page's own canvas. Returns the first row that
- * differs and the end of the last, in CSS px from the box's top, or null when none differ
+ * differs and the end of the last, in CSS px from the box's top (and the columns, from its left),
+ * or null when none differ
  * (direction.md 3.4: where the ink of a text or an icon sits, which its box does not say). The
  * part's style and class are put back after.
  */
@@ -12,7 +13,7 @@ export async function inkRows(
   box: Locator,
   part: Locator,
   hide: (element: HTMLElement | SVGElement) => void,
-): Promise<{ top: number; bottom: number } | null> {
+): Promise<{ top: number; bottom: number; left: number; right: number } | null> {
   const area = await box.boundingBox();
   if (!area) throw new Error('the box is not on the screen');
   const clip = {
@@ -52,6 +53,8 @@ export async function inkRows(
       const y = context.getImageData(0, 0, one.width, one.height).data;
       let top = -1;
       let bottom = -1;
+      let left = one.width;
+      let right = -1;
       for (let row = 0; row < one.height; row++) {
         for (let column = 0; column < one.width; column++) {
           const at = (row * one.width + column) * 4;
@@ -62,17 +65,25 @@ export async function inkRows(
           if (change > 60) {
             if (top < 0) top = row;
             bottom = row;
+            left = Math.min(left, column);
+            right = Math.max(right, column);
           }
         }
       }
-      return { top, bottom, scale: one.height };
+      return { top, bottom, left, right, scale: one.height };
     },
     [shown.toString('base64'), hidden.toString('base64')] as const,
   );
   if (rows.top < 0) return null;
   const scale = rows.scale / clip.height;
   const offset = area.y - clip.y;
-  return { top: rows.top / scale - offset, bottom: (rows.bottom + 1) / scale - offset };
+  const across = area.x - clip.x;
+  return {
+    top: rows.top / scale - offset,
+    bottom: (rows.bottom + 1) / scale - offset,
+    left: rows.left / scale - across,
+    right: (rows.right + 1) / scale - across,
+  };
 }
 
 async function inkMiddle(

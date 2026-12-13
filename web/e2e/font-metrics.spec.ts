@@ -1,5 +1,7 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { sampleForecast } from '../src/testing/forecastFixtures';
+import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
+import { createTactic, editPath } from './editor';
 import { inkAbove, inkAboveOnWholePixel, inkRows, onWholePixel, settledBox } from './ink';
 import { READ_EXAMPLE_ID, readPath } from './tactics';
 
@@ -307,3 +309,116 @@ for (const width of [1280, 390]) {
     }
   });
 }
+
+/**
+ * Where the ink of [part] sits against [box]'s middle, in CSS px (x to the right, y down), with
+ * [box] first moved onto a whole pixel both ways by its translate (which leaves its place and size
+ * in the layout alone, unlike a top or left on a positioned box), so the answer does not depend on
+ * the sub-pixel place the layout gave.
+ */
+async function inkOffset(box: Locator, part: Locator): Promise<{ x: number; y: number }> {
+  await box.evaluate((element) => {
+    // Mid-screen: away from the bars that stick to the screen's top and bottom.
+    element.scrollIntoView({ block: 'center' });
+    element.style.removeProperty('translate');
+  });
+  const at = await settledBox(box);
+  await box.evaluate(
+    (element, [x, y]) => {
+      element.style.setProperty('translate', `${-x}px ${-y}px`);
+    },
+    [at.x - Math.floor(at.x), at.y - Math.floor(at.y)],
+  );
+  const area = await settledBox(box);
+  const ink = await inkRows(box.page(), box, part, textHidden);
+  if (!ink) throw new Error('the part drew nothing');
+  return {
+    x: +((ink.left + ink.right) / 2 - area.width / 2).toFixed(2),
+    y: +((ink.top + ink.bottom) / 2 - area.height / 2).toFixed(2),
+  };
+}
+
+// The labels the centring probe of 2026-12-14 found more than a pixel off (the PR's before and
+// after table), each measured on a whole pixel, with the overrides and without: within half a
+// pixel ("< 0.75" on whole-pixel ink rows). The tolerance is direction.md 3.5 rule 3's.
+test.describe('centring', () => {
+  for (const width of [1280, 390]) {
+    test(`at ${width} the 참고 영상 button's triangle and words sit on its middle`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(readPath(READ_EXAMPLE_ID));
+      const play = page.locator('.read-play');
+      await expect(play.locator('svg')).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      await expectOverrides(page, testInfo.project.metadata.fontOverride !== 'off');
+      const off = await inkOffset(play, play);
+      expect
+        .soft(Math.abs(off.x), `the ink sits ${off.x}px right of the middle`)
+        .toBeLessThan(0.75);
+      expect.soft(Math.abs(off.y), `the ink sits ${off.y}px below the middle`).toBeLessThan(0.75);
+    });
+  }
+
+  test("the 상세 조건 toggle's chevron and words sit on its middle", async ({ page }, testInfo) => {
+    await openCards(page, 1280);
+    await expectOverrides(page, testInfo.project.metadata.fontOverride !== 'off');
+    const toggle = page.locator('.filter-detail-toggle');
+    const off = await inkOffset(toggle, toggle);
+    expect(Math.abs(off.x), `the ink sits ${off.x}px right of the middle`).toBeLessThan(0.75);
+  });
+
+  for (const width of [1280, 700, 390]) {
+    // The skill card's name stands in for a missing face, so it sits on the portrait window's
+    // middle, which ends above the card's band: against the whole card it is about 2px high.
+    test(`at ${width} the editor's switch, start-skill band and card name sit on their middles`, async ({
+      page,
+      context,
+    }, testInfo) => {
+      test.setTimeout(90_000);
+      await resetAccounts();
+      await setSignupOpen(true);
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/');
+      await signUp(page, MEMBER_SUBJECT, '작성자');
+      const id = await createTactic(context, page);
+      await page.goto(editPath(id));
+      const growth = page.locator('.growth-switch').first();
+      await expect(growth).toBeVisible({ timeout: 15_000 });
+      await page.evaluate(() => document.fonts.ready);
+      await expectOverrides(page, testInfo.project.metadata.fontOverride !== 'off');
+      const below = (part: string, y: number) => `${part}: the ink sits ${y}px below the middle`;
+      const word = await inkOffset(growth, growth.locator('.growth-switch-text'));
+      expect.soft(Math.abs(word.y), below('the switch', word.y)).toBeLessThan(0.75);
+      const band = page.locator('.skill-toggle + .skill-band').first();
+      const lines = await inkOffset(band, band);
+      // Not changed by this round, held where it is (2026-12-14): one line (700, 1280) reads 0 in
+      // WebKit and up to 1px low in Chromium; on a phone the tag and the label wrap to two lines,
+      // whose ink runs from the tag's border at the top to the label's glyphs at the bottom, which
+      // end above their line, so the stack reads 1 to 1.25px high. A shift for two lines would put
+      // one line low, and CSS cannot tell the wrap.
+      const [tagTop, labelTop] = await Promise.all(
+        ['.skill-band-tag', '.skill-band-label'].map((part) =>
+          band.locator(part).evaluate((element) => element.getBoundingClientRect().top),
+        ),
+      );
+      const twoLines = labelTop - tagTop > 4;
+      const held = twoLines ? 1.5 : width >= 1280 ? 0.75 : 1.25;
+      expect
+        .soft(Math.abs(lines.y), below(`the band (${twoLines ? 2 : 1} lines)`, lines.y))
+        .toBeLessThan(held);
+      const card = page.locator('.skill-card:has(.fcard-noface)').first();
+      const name = await inkOffset(card.locator('.fcard-win'), card.locator('.fcard-noface'));
+      expect.soft(Math.abs(name.y), below('the card name', name.y)).toBeLessThan(0.75);
+      // A name cut with "…" keeps the cut glyph's room after the ellipsis (the line is laid out from
+      // its start), so it reads up to 3px left; only a whole name is checked across.
+      const cut = await card
+        .locator('.fcard-noface > span')
+        .evaluate((element) => element.scrollWidth > element.clientWidth);
+      // The full-size card at 1280 shows the whole name: there it is checked across.
+      if (width === 1280) expect.soft(cut, 'the name at 1280 is whole').toBe(false);
+      if (!cut)
+        expect.soft(Math.abs(name.x), `the card name sits ${name.x}px right`).toBeLessThan(0.75);
+    });
+  }
+});

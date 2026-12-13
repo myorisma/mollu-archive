@@ -5103,6 +5103,13 @@ input {
   inset: -6px -4px;
 }
 
+/* ON and OFF are capitals: the line trimmed to the cap height and the baseline puts their ink on
+   the switch's middle, with the font's overrides and without (released Safari drew them 1px high,
+   measured 2026-12-14). Browsers without text-box keep the line, as before. */
+.growth-switch-text {
+  text-box: trim-both cap alphabetic;
+}
+
 .growth-switch-knob {
   width: 1.5rem;
   height: 1.5rem;
@@ -9002,6 +9009,9 @@ li[data-dnd-dragging] > .drag-handle {
 
 .filter-detail-toggle {
   flex: none;
+  /* 1px from the start to the end: the chevron and the words drew 1 to 1.3px right of the middle
+     (measured 2026-12-14). */
+  padding-inline: calc(0.625rem - 1px) calc(0.625rem + 1px);
 }
 
 /* The fold's drawn chevron (direction.md 29.2), kept at the start of this inline toggle: it points
@@ -11693,6 +11703,12 @@ li[data-dnd-dragging] > .drag-handle {
   text-shadow: none;
   white-space: nowrap;
   cursor: pointer;
+}
+
+/* With the play triangle, 2px from the start to the end: the triangle and the words drew 1.8 to
+   2px right of the middle (measured 2026-12-14). */
+.read-play:has(> svg) {
+  padding-inline: calc(0.875rem - 2px) calc(0.875rem + 2px);
 }
 
 .read-play:hover {
