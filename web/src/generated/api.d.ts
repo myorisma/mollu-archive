@@ -673,6 +673,7 @@ export interface components {
             bossKey: string;
             bossName?: string | null;
             lobbyBgUrl?: string | null;
+            portraitFace: components["schemas"]["PortraitFace"];
             portraitUrl?: string | null;
             /** @enum {string} */
             terrain: "street" | "outdoor" | "indoor";
@@ -721,9 +722,13 @@ export interface components {
         };
         ForecastMultiFloorRaidResponse: {
             armorTypes: ("light" | "heavy" | "special" | "elastic" | "composite")[];
+            bossKey?: string | null;
             bossName?: string | null;
+            lobbyBgUrl?: string | null;
             /** Format: int32 */
             multiFloorRaidId?: number | null;
+            portraitFace: components["schemas"]["PortraitFace"];
+            portraitUrl?: string | null;
             /** @enum {string} */
             terrain: "street" | "outdoor" | "indoor";
         };

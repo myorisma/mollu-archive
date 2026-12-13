@@ -2583,6 +2583,9 @@
           "lobbyBgUrl" : {
             "type" : [ "string", "null" ]
           },
+          "portraitFace" : {
+            "$ref" : "#/components/schemas/PortraitFace"
+          },
           "portraitUrl" : {
             "type" : [ "string", "null" ]
           },
@@ -2591,7 +2594,7 @@
             "enum" : [ "street", "outdoor", "indoor" ]
           }
         },
-        "required" : [ "armorTypes", "bossKey", "terrain" ]
+        "required" : [ "armorTypes", "bossKey", "portraitFace", "terrain" ]
       },
       "ForecastEventResponse" : {
         "type" : "object",
@@ -2736,19 +2739,31 @@
               "enum" : [ "light", "heavy", "special", "elastic", "composite" ]
             }
           },
+          "bossKey" : {
+            "type" : [ "string", "null" ]
+          },
           "bossName" : {
+            "type" : [ "string", "null" ]
+          },
+          "lobbyBgUrl" : {
             "type" : [ "string", "null" ]
           },
           "multiFloorRaidId" : {
             "type" : [ "integer", "null" ],
             "format" : "int32"
           },
+          "portraitFace" : {
+            "$ref" : "#/components/schemas/PortraitFace"
+          },
+          "portraitUrl" : {
+            "type" : [ "string", "null" ]
+          },
           "terrain" : {
             "type" : "string",
             "enum" : [ "street", "outdoor", "indoor" ]
           }
         },
-        "required" : [ "armorTypes", "terrain" ]
+        "required" : [ "armorTypes", "portraitFace", "terrain" ]
       },
       "ForecastPickupResponse" : {
         "type" : "object",
