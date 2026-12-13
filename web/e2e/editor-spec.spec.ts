@@ -332,21 +332,17 @@ test('a focused cell or star stops right of the sticky columns', async ({ page, 
     box.evaluate((element) => {
       element.scrollLeft = element.scrollWidth;
     });
-  // Polled: the scroll clear of the columns comes a frame after the focus.
   const clear = async (what: string) => {
-    await expect
-      .poll(
-        () =>
-          page.evaluate(
-            () =>
-              (document.activeElement?.getBoundingClientRect().left ?? Number.NaN) -
-              (document
-                .querySelector('.party-panel:not([hidden]) tbody .growth-perfect-cell')
-                ?.getBoundingClientRect().right ?? Number.NaN),
-          ),
-        { message: `${what}: left edge against the sticky columns' right edge` },
-      )
-      .toBeGreaterThanOrEqual(0);
+    const [sticky, focused] = await page.evaluate(() => [
+      document
+        .querySelector('.party-panel:not([hidden]) tbody .growth-perfect-cell')
+        ?.getBoundingClientRect().right ?? Number.NaN,
+      document.activeElement?.getBoundingClientRect().left ?? Number.NaN,
+    ]);
+    expect(
+      focused,
+      `${what}: left edge against the sticky columns' right edge`,
+    ).toBeGreaterThanOrEqual(sticky);
   };
 
   // Wide: the star radios, by Tab and by the arrows.
