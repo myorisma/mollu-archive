@@ -2994,6 +2994,36 @@ input {
 
 /* A link on a line of its own in the page ("홈으로 가기"), not in a sentence: a 44px box, as for
    anything pressed (direction.md 4.6). */
+/* A quiet text action (direction.md 51.3): an action that moves or changes one thing, drawn as
+   words, not a boxed button. 44px to press, --link words, a --fog ground under the pointer. */
+.text-action {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 2.75rem;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--link);
+  font: inherit;
+  font-size: var(--size-sm);
+  font-weight: 700;
+  letter-spacing: var(--tracking-text);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.text-action:hover {
+  background: var(--fog);
+}
+
+.text-action:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 0;
+}
+
 .standalone-link {
   display: inline-flex;
   align-items: center;
@@ -6308,6 +6338,24 @@ input {
   .keys-menu {
     order: 1;
     position: static;
+  }
+
+  /* 택틱 페이지로 가기 goes with it, still before it: the wrapped row starts with the way back
+     (direction.md 5.8, docs PR 337). */
+  .editor-actions > .text-action {
+    order: 1;
+  }
+}
+
+/* Below 40rem the way back starts a row of its own, under 저장 wherever 저장 wrapped to: a
+   zero-height break before it, which takes back its own row gap. */
+@media (width < 40rem) {
+  .editor-actions::before {
+    content: "";
+    order: 1;
+    flex-basis: 100%;
+    height: 0;
+    margin-top: -0.75rem;
   }
 
   /* The button may sit anywhere in the wrapped row, so the list hangs off the bar's right edge

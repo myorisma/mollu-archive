@@ -7,6 +7,8 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { Link } from 'react-router';
+
 import { useAccount } from '../../account';
 import {
   ApiError,
@@ -1233,6 +1235,11 @@ export function Editor({
             onProblems={goToProblems}
           />
           <div className="editor-actions">
+            {/* Back to the read page, in this tab (direction.md 5.8, 51.3): LeaveGuard asks first
+                while an edit is unsaved. */}
+            <Link className="text-action" to={`/tactics/${encodeURIComponent(publicId)}`}>
+              택틱 페이지로 가기
+            </Link>
             <ShortcutsMenu />
             {/* One joined plate behind two buttons (direction.md 5.8 "Edit bar buttons"). */}
             <div className="edit-pair">

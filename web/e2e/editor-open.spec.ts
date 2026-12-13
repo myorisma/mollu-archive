@@ -759,3 +759,54 @@ test('the locked look screens', async ({ page, context }, testInfo) => {
   await page.evaluate(() => window.scrollTo(0, 0));
   await take('forced-1280');
 });
+
+// The way back to the read page (direction.md 5.8, 51.3; docs PR 337): a text action first in the
+// head's action group, one 44px line inside the window at every width, a same-tab link.
+test('택틱 페이지로 가기 sits first in the head actions on one line at 1280, 390 and 320, and goes back', async ({
+  page,
+  context,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const publicId = await createTactic(context, page);
+  await openEditor(page, publicId);
+  const back = page.getByRole('link', { name: '택틱 페이지로 가기' });
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(back).toBeVisible();
+    const box = await back.evaluate((link) => {
+      const rect = link.getBoundingClientRect();
+      const group = link.parentElement as HTMLElement;
+      const save = group.querySelector('[data-focus="save"]') as HTMLElement;
+      const others = [...group.children].filter(
+        (each) =>
+          each !== link &&
+          !each.classList.contains('visually-hidden') &&
+          each.getClientRects().length > 0,
+      );
+      return {
+        height: Math.round(rect.height),
+        left: rect.left,
+        right: rect.right,
+        room: document.documentElement.getBoundingClientRect().width,
+        groupLeft: group.getBoundingClientRect().left,
+        leftmost: others.every((each) => each.getBoundingClientRect().left >= rect.right),
+        belowSave: rect.top >= save.getBoundingClientRect().bottom,
+      };
+    });
+    expect(box.height, `${width}`).toBe(44);
+    expect(box.left, `${width}`).toBeGreaterThanOrEqual(0);
+    expect(box.right, `${width}`).toBeLessThanOrEqual(box.room);
+    if (width >= 768) {
+      // First in the row, left of 단축키.
+      expect(box.leftmost, `${width}`).toBe(true);
+    } else {
+      // Below 48rem it starts the row under 공유 설정 | 미리보기 and 저장, before 단축키.
+      expect(box.belowSave, `${width}`).toBe(true);
+      expect(Math.round(box.left), `${width}`).toBe(Math.round(box.groupLeft));
+    }
+    await expectFits(page, width, `the editor head with 택틱 페이지로 가기`, { axe: false });
+  }
+  await back.click();
+  await expect(page).toHaveURL(`/tactics/${publicId}`);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+});

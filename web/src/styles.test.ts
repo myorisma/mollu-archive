@@ -1831,3 +1831,28 @@ describe('the page ground and the raised surfaces (direction.md 51.1)', () => {
     ]);
   });
 });
+
+describe('the quiet text action (direction.md 51.3)', () => {
+  it('is 44px high, 12px at the sides, sm Bold in --link, no border, on one line', () => {
+    const action = onlyRule('.text-action');
+    expect(
+      [
+        'min-height',
+        'padding',
+        'border',
+        'background',
+        'color',
+        'font-size',
+        'font-weight',
+        'white-space',
+      ].map((name) => action.get(name)),
+    ).toEqual(['2.75rem', '0 12px', '0', 'none', 'var(--link)', 'var(--size-sm)', '700', 'nowrap']);
+    expect(action.get('border-radius')).toBe('var(--radius-s)');
+  });
+
+  it('takes a --fog ground on hover and the focus ring on focus-visible', () => {
+    expect(onlyRule('.text-action:hover').get('background')).toBe('var(--fog)');
+    const focus = onlyRule('.text-action:focus-visible');
+    expect(focus.get('outline')).toBe('2px solid var(--focus)');
+  });
+});

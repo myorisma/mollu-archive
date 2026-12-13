@@ -185,6 +185,38 @@ describe('EditorPage', () => {
     expect(screen.queryByText('저장하지 않은 편집 내용이 있습니다')).toBeNull();
   });
 
+  // direction.md 5.8 and 51.3 (docs PR 337): a text action back to the read page, first in the
+  // head's action group, a same-tab link.
+  it('links back to the tactic page first in the head actions, and leaves at once when nothing is unsaved', async () => {
+    editServer();
+    const router = await openEditor();
+
+    const back = screen.getByRole('link', { name: '택틱 페이지로 가기' });
+    expect(back.getAttribute('href')).toBe('/tactics/T1');
+    expect(back.getAttribute('target')).toBeNull();
+    expect(back.classList.contains('text-action')).toBe(true);
+    expect(back.closest('.editor-actions')?.firstElementChild).toBe(back);
+
+    fireEvent.click(back);
+    await act(() => settle());
+    expect(router.state.location.pathname).toBe('/tactics/T1');
+  });
+
+  it('asks before leaving by the tactic page link while an edit is unsaved', async () => {
+    editServer();
+    const router = await openEditor();
+    fireEvent.change(screen.getByRole('textbox', { name: '택틱 제목' }), {
+      target: { value: '바뀐 제목' },
+    });
+
+    fireEvent.click(screen.getByRole('link', { name: '택틱 페이지로 가기' }));
+    const dialog = await screen.findByRole('dialog', { name: '편집기에서 나갈까요?' });
+    expect(router.state.location.pathname).toBe('/tactics/T1/edit');
+    fireEvent.click(within(dialog).getByRole('button', { name: '계속 편집' }));
+    await act(() => settle());
+    expect(router.state.location.pathname).toBe('/tactics/T1/edit');
+  });
+
   it('lists 택틱 정보 as 점수, 클리어 타임, 시즌, 참고 영상, 설명 (direction.md 38.5)', async () => {
     editServer();
     await openEditor();
