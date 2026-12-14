@@ -3721,10 +3721,11 @@ p.hint.me-leave {
  * 명함 꾸미기 (5.10b): the pill is 36px of look inside a 44px target, at the band's top right.
  * The same colours in both themes, so it reads on every background.
  */
+/* Top left at every width and background: on the right it covered the 당번 picture's head (5.10b). */
 .namecard-decorate {
   position: absolute;
   inset-block-start: 4px;
-  inset-inline-end: 4px;
+  inset-inline-start: 4px;
   display: flex;
   align-items: center;
   box-sizing: border-box;

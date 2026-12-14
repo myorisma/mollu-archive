@@ -310,7 +310,8 @@ const LONG_OFFICIAL = [
 ].join('\n');
 
 // The longest official line (about 58 characters with its own breaks, direction.md 5.10b) shows
-// whole under the 당번's name at 1280, 390 and 320, and the 당번 face is painted above the band.
+// whole under the 당번's name at 1280, 390 and 320, the 당번 face is painted above the band, and
+// the 명함 꾸미기 pill is at the band's top left.
 test('the 당번 face sits above the band and a long official line shows whole', async ({ page }) => {
   expect([...LONG_OFFICIAL.replace(/\n/g, '')].length).toBeGreaterThanOrEqual(58);
   const id = await signUpAndOpen(page);
@@ -350,6 +351,13 @@ test('the 당번 face sits above the band and a long official line shows whole',
       expect(measured.inside, `the quote is inside the card at ${width}`).toBeGreaterThanOrEqual(0);
       expect(measured.page, `no sideways scroll at ${width}`).toBeLessThanOrEqual(0);
       expect(await faceOnTop(page), `the 당번 face is above the band at ${width}`).toBe(true);
+      // The pill sits top left, clear of the picture's head on the right (5.10b).
+      const pill = await page.getByRole('button', { name: '명함 꾸미기' }).boundingBox();
+      const band = await page.locator('.namecard-band').boundingBox();
+      expect(
+        pill && band && pill.x - band.x,
+        `the pill is at the band's start at ${width}`,
+      ).toBeLessThanOrEqual(8);
     }
   } finally {
     await withDatabase(async (db) => {
