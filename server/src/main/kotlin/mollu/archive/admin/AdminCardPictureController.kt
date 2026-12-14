@@ -83,7 +83,12 @@ class AdminCardPictureController(
     @ApiResponse(
         responseCode = "400",
         description = "`code`: `notPictureAddress`.",
-        content = [MediaContent(mediaType = PROBLEM_JSON, schema = Schema(implementation = AdminPictureProblem::class))],
+        content = [
+            MediaContent(
+                mediaType = PROBLEM_JSON,
+                schema = Schema(implementation = AdminPictureProblem::class),
+            ),
+        ],
     )
     @ApiResponse(
         responseCode = "403",
@@ -93,7 +98,12 @@ class AdminCardPictureController(
     @ApiResponse(
         responseCode = "404",
         description = "`code`: `pictureNotFound`. No live picture has that address.",
-        content = [MediaContent(mediaType = PROBLEM_JSON, schema = Schema(implementation = AdminPictureProblem::class))],
+        content = [
+            MediaContent(
+                mediaType = PROBLEM_JSON,
+                schema = Schema(implementation = AdminPictureProblem::class),
+            ),
+        ],
     )
     @Transactional(readOnly = true)
     fun findCardPicture(
@@ -128,7 +138,12 @@ class AdminCardPictureController(
     @ApiResponse(
         responseCode = "404",
         description = "`code`: `pictureNotFound`. The picture is no longer live.",
-        content = [MediaContent(mediaType = PROBLEM_JSON, schema = Schema(implementation = AdminPictureProblem::class))],
+        content = [
+            MediaContent(
+                mediaType = PROBLEM_JSON,
+                schema = Schema(implementation = AdminPictureProblem::class),
+            ),
+        ],
     )
     @Transactional
     fun removeCardPicture(
@@ -155,6 +170,7 @@ class AdminCardPictureController(
         fun notPictureAddress() =
             AdminPictureException(HttpStatus.BAD_REQUEST, "notPictureAddress", "The address is no card picture's.")
 
-        fun notFound() = AdminPictureException(HttpStatus.NOT_FOUND, "pictureNotFound", "No live card picture is there.")
+        fun notFound() =
+            AdminPictureException(HttpStatus.NOT_FOUND, "pictureNotFound", "No live card picture is there.")
     }
 }

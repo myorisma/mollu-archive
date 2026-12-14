@@ -39,7 +39,8 @@ class AdminCardPictureApiTest : CardPictureDbTest() {
         tacticId = tacticId(publicId)
     }
 
-    private fun admin(): RequestPostProcessor = user(adminId.toString()).roles(SecurityConfig.MEMBER, SecurityConfig.ADMIN)
+    private fun admin(): RequestPostProcessor =
+        user(adminId.toString()).roles(SecurityConfig.MEMBER, SecurityConfig.ADMIN)
 
     private fun send(
         path: String,
@@ -60,8 +61,7 @@ class AdminCardPictureApiTest : CardPictureDbTest() {
 
     private fun found(url: String) = body(find(url).andExpect { status { isOk() } }.andReturn().response)
 
-    private fun problemCode(actions: ResultActionsDsl): String =
-        body(actions.andReturn().response)["code"].asString()
+    private fun problemCode(actions: ResultActionsDsl): String = body(actions.andReturn().response)["code"].asString()
 
     @Test
     fun `a find by the large or the thumbnail address shows only the picture, the tactic's ID and the family size`() {

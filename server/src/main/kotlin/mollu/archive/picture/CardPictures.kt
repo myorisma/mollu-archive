@@ -402,7 +402,12 @@ class CardPictures(
                 .fetch(CARD_PICTURES.TACTIC_ID)
         if (tactics.isNotEmpty()) lockTactics(TACTICS.ID.`in`(tactics))
         // Read again under the lock: a save or another removal may have changed it meanwhile.
-        val row = dsl.selectFrom(CARD_PICTURES).where(live).forUpdate().fetchOne() ?: return null
+        val row =
+            dsl
+                .selectFrom(CARD_PICTURES)
+                .where(live)
+                .forUpdate()
+                .fetchOne() ?: return null
         val now = now()
         val removed = remove(family, now, ADMIN)
         val tactic =
