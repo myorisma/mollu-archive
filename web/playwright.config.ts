@@ -214,6 +214,8 @@ export default defineConfig({
         GOOGLE_CLIENT_SECRET: FAKE_CLIENT_SECRET,
         ADMIN_PROVIDER: 'google',
         ADMIN_SUBJECT: E2E_ADMIN_SUBJECT,
+        // The port is picked at start, so the passkey origins take the JAR's own once it is bound.
+        MOLLU_AUTH_PASSKEY_ALLOW_OWN_ORIGIN: 'true',
       },
     },
   ],
