@@ -1,4 +1,13 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  configure,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import type { FoundCardPicture } from '../api';
@@ -13,6 +22,9 @@ import {
   setCsrfCookie,
   settle,
 } from '../testing/fakeServer';
+
+// The page's live region repeats the visible lines: queries look at the visible ones.
+configure({ defaultIgnore: 'script, style, .visually-hidden[aria-live]' });
 
 // 그림 지우기 (design standard 54; spec 7 `/admin/card-pictures`, 8): find a card picture by its
 // address, see only its thumbnail, the tactic's ID and the family's size, and remove it after one
@@ -40,6 +52,9 @@ function serve(routes: Record<string, Answer> = {}) {
     ...routes,
   });
 }
+
+/** The page's one live region (always there; the same words again are emptied and set anew). */
+const said = () => document.querySelector('[aria-live="polite"].visually-hidden')?.textContent;
 
 const field = () => screen.getByRole('textbox', { name: '그림 주소' }) as HTMLInputElement;
 const button = (name: string, root: HTMLElement = document.body) =>
@@ -80,6 +95,10 @@ describe('AdminCardPicturesPage', () => {
     expect(image.getAttribute('src')).toBe(FOUND.thumbUrl);
     expect(screen.getByText('택틱 tc_private1')).toBeTruthy();
     expect(screen.getByText('같은 그림 3장을 함께 지웁니다.')).toBeTruthy();
+    // The region says what was found, in the order it shows.
+    await waitFor(() =>
+      expect(said()).toBe('찾았습니다. 택틱 tc_private1. 같은 그림 3장을 함께 지웁니다.'),
+    );
     // The ID is text: the admin cannot read a private tactic.
     expect(screen.queryByRole('link', { name: /tc_private1/ })).toBe(null);
   });
@@ -111,6 +130,13 @@ describe('AdminCardPicturesPage', () => {
     await screen.findByRole('heading', { level: 1, name: '그림 지우기' });
     await findAddress('https://example.com/x.png');
     expect(screen.getByText('카드 그림 주소가 아닙니다.')).toBeTruthy();
+    // Said, and the focus back on the field, whose description it is.
+    await waitFor(() => expect(said()).toBe('카드 그림 주소가 아닙니다.'));
+    expect(document.activeElement).toBe(field());
+    // The same refusal again is said again: the region empties, the words come back.
+    fireEvent.click(button('찾기'));
+    await act(() => settle());
+    await waitFor(() => expect(said()).toBe('카드 그림 주소가 아닙니다.'));
 
     serve({ [FIND]: () => problem(404, 'pictureNotFound') });
     await findAddress();
@@ -158,6 +184,9 @@ describe('AdminCardPicturesPage', () => {
     expect(
       screen.getByText('3장을 지웠습니다. CDN에서 사라지기까지 몇 분 걸릴 수 있습니다.'),
     ).toBeTruthy();
+    await waitFor(() =>
+      expect(said()).toBe('3장을 지웠습니다. CDN에서 사라지기까지 몇 분 걸릴 수 있습니다.'),
+    );
     expect(screen.queryByRole('img', { name: '찾은 그림' })).toBe(null);
     expect(field().value).toBe('');
   });

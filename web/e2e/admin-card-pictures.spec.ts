@@ -12,6 +12,10 @@ import { createTactic, expectFits, SMALL_DOCUMENT } from './editor';
 import { E2E_ADMIN_SUBJECT } from './fake-oidc';
 import { applyDarkTheme } from './theme-attribute';
 
+/** A line on the page, not its copy in the page's live region. */
+const shown = (page: Page, text: string) =>
+  page.getByText(text).and(page.locator(':not([aria-live])'));
+
 // 그림 지우기 in the browser (design standard 54; spec 7 `/admin/card-pictures`, 8; card pictures
 // plan 8, PR 7): a member's private tactic has a picture; the admin finds it by its address, sees
 // only the thumbnail and the tactic's ID, removes it, and a second find says it is gone. The
@@ -123,9 +127,9 @@ test('the admin finds a private tactic’s picture by its address and removes it
     .poll(() => thumbnail.evaluate((image) => (image as HTMLImageElement).naturalWidth))
     .toBeGreaterThan(0);
   // Only the thumbnail and the tactic's public ID: no title, no author.
-  await expect(admin.getByText(`택틱 ${publicId}`)).toBeVisible();
+  await expect(shown(admin, `택틱 ${publicId}`)).toBeVisible();
   await expect(admin.getByText('편집할 택틱')).toHaveCount(0);
-  await expect(admin.getByText('이 그림 1장을 지웁니다.')).toBeVisible();
+  await expect(shown(admin, '이 그림 1장을 지웁니다.')).toBeVisible();
   for (const width of [1280, 390]) await expectFits(admin, width, 'found, light');
 
   await applyDarkTheme(admin);
@@ -141,15 +145,13 @@ test('the admin finds a private tactic’s picture by its address and removes it
   await expectFits(admin, 390, 'confirm, dark');
   await dialog.getByRole('button', { name: '지우기', exact: true }).click();
   await expect(
-    admin.getByText('1장을 지웠습니다. CDN에서 사라지기까지 몇 분 걸릴 수 있습니다.'),
+    shown(admin, '1장을 지웠습니다. CDN에서 사라지기까지 몇 분 걸릴 수 있습니다.'),
   ).toBeVisible();
   await expect(field(admin)).toHaveValue('');
 
   // Gone: a second find says so, and the author's read answer has no picture.
   await find(admin, address);
-  await expect(
-    admin.getByText('이 주소의 그림이 없습니다. 이미 지워졌을 수 있습니다.'),
-  ).toBeVisible();
+  await expect(shown(admin, '이 주소의 그림이 없습니다. 이미 지워졌을 수 있습니다.')).toBeVisible();
   const read = await page.request.get(`/api/v1/tactics/${publicId}`);
   expect(((await read.json()) as { pictures: object }).pictures).toEqual({});
   await adminContext.close();

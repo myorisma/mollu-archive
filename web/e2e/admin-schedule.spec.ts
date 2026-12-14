@@ -11,6 +11,10 @@ import {
 import { E2E_ADMIN_SUBJECT } from './fake-oidc';
 import { READ_BOSS, READ_STUDENTS } from './tactics';
 
+/** A line on the page, not its copy in the page's live region. */
+const shown = (page: Page, text: string) =>
+  page.getByText(text).and(page.locator(':not([aria-live])'));
+
 // The confirmed schedule admin screen in the browser, against the built JAR (plan
 // 2026-11-29-future-schedule, section 5): the admin pastes a draft, previews it with the names,
 // saves it, finds it among the saved notices and deletes it; a member is sent home. The draft
@@ -96,7 +100,7 @@ test('the admin previews a draft, saves it and deletes the notice', async ({ pag
   expect(await seriousViolations(page)).toEqual([]);
 
   await save.click();
-  await expect(page.getByText('저장했습니다. 새 공지의 항목 2개입니다.')).toBeVisible();
+  await expect(shown(page, '저장했습니다. 새 공지의 항목 2개입니다.')).toBeVisible();
   const saved = page.getByRole('table', { name: /저장한 공지/ });
   await expect(saved).toContainText(STUDENT.name);
   await expect(saved).toContainText('시험 보스 · 시가지');
@@ -113,7 +117,7 @@ test('the admin previews a draft, saves it and deletes the notice', async ({ pag
   await page.getByRole('button', { name: '이 공지 삭제' }).click();
   const dialog = page.getByRole('dialog', { name: '이 공지의 일정을 삭제할까요?' });
   await dialog.getByRole('button', { name: '삭제' }).click();
-  await expect(page.getByText('공지 2026-01-01의 항목 2개를 삭제했습니다.')).toBeVisible();
+  await expect(shown(page, '공지 2026-01-01의 항목 2개를 삭제했습니다.')).toBeVisible();
   await expect(page.getByText('저장한 일정이 없습니다.')).toBeVisible();
 });
 

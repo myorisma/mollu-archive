@@ -5,6 +5,7 @@ import {
   findCardPictureByAddress,
   removeCardPicture,
 } from '../api';
+import { Announcer, useAnnounce } from '../components/Announcer';
 import { Dialog } from '../components/Dialog';
 import { errorMessage } from '../errorMessages';
 import { useArrivalFocus } from '../useArrivalFocus';
@@ -19,6 +20,10 @@ function findProblem(error: unknown): string {
   return errorMessage(error, '찾지 못했습니다.');
 }
 
+/** "택틱 tc_…", or "첨부 전 그림" for a picture not attached yet. */
+const tacticLine = (found: FoundCardPicture) =>
+  found.tacticPublicId === null ? '첨부 전 그림' : `택틱 ${found.tacticPublicId}`;
+
 /** "같은 그림 3장을 함께 지웁니다." or, alone, "이 그림 1장을 지웁니다." */
 const familyLine = (size: number) =>
   size === 1 ? '이 그림 1장을 지웁니다.' : `같은 그림 ${size}장을 함께 지웁니다.`;
@@ -31,6 +36,15 @@ const familyLine = (size: number) =>
  * admin reach it.
  */
 export function AdminCardPicturesPage() {
+  return (
+    <Announcer>
+      <CardPicturesBody />
+    </Announcer>
+  );
+}
+
+function CardPicturesBody() {
+  const announce = useAnnounce();
   const heading = useRef<HTMLHeadingElement>(null);
   useArrivalFocus(heading);
   const fieldId = useId();
@@ -61,10 +75,16 @@ export function AdminCardPicturesPage() {
     setDone(null);
     setRemoveError(null);
     try {
-      setFound(await findCardPictureByAddress(url));
+      const answer = await findCardPictureByAddress(url);
+      setFound(answer);
+      announce(`찾았습니다. ${tacticLine(answer)}. ${familyLine(answer.familySize)}`);
     } catch (failure) {
       setFound(null);
-      setError(findProblem(failure));
+      const problem = findProblem(failure);
+      setError(problem);
+      announce(problem);
+      // Back on the field, whose description the refusal is (51.5).
+      input.current?.focus();
     } finally {
       setFinding(false);
     }
@@ -78,7 +98,9 @@ export function AdminCardPicturesPage() {
       const { removed } = await removeCardPicture(found.pictureId);
       setFound(null);
       setAddress('');
-      setDone(`${removed}장을 지웠습니다. CDN에서 사라지기까지 몇 분 걸릴 수 있습니다.`);
+      const line = `${removed}장을 지웠습니다. CDN에서 사라지기까지 몇 분 걸릴 수 있습니다.`;
+      setDone(line);
+      announce(line);
     } catch (failure) {
       setRemoveError(
         failure instanceof ApiError && failure.code === 'pictureNotFound'
@@ -126,15 +148,11 @@ export function AdminCardPicturesPage() {
           </button>
         </p>
       </form>
-      {done && (
-        <p role="status" className="hint">
-          {done}
-        </p>
-      )}
+      {done && <p className="hint">{done}</p>}
       {found && (
         <section className="admin-section picture-found" aria-label="찾은 그림">
           <img className="picture-found-thumb" src={found.thumbUrl} alt="찾은 그림" />
-          <p>{found.tacticPublicId === null ? '첨부 전 그림' : `택틱 ${found.tacticPublicId}`}</p>
+          <p>{tacticLine(found)}</p>
           <p>{familyLine(found.familySize)}</p>
           <p className="admin-actions">
             <button
