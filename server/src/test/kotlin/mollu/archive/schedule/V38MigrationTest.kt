@@ -57,7 +57,10 @@ class V38MigrationTest {
 
         val rows =
             dataSource.connection.use { c ->
-                val result = c.createStatement().executeQuery("select details::text from $schema.schedule_entries order by id")
+                val result =
+                    c.createStatement().executeQuery(
+                        "select details::text from $schema.schedule_entries order by id",
+                    )
                 buildList { while (result.next()) add(result.getString(1)) }
             }
         assertEquals(

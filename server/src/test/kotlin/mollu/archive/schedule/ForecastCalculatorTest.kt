@@ -1033,7 +1033,12 @@ class ForecastCalculatorTest {
                 now = kst("2026-11-20T12:00"),
                 entries =
                     listOf(
-                        entry(MainStoryDetails("Vol.0 총학생회 편", 1), "2026-09-01T11:00", null, region = EntryRegion.JP),
+                        entry(
+                            MainStoryDetails("Vol.0 총학생회 편", 1),
+                            "2026-09-01T11:00",
+                            null,
+                            region = EntryRegion.JP,
+                        ),
                         entry(MainStoryDetails(lore, 1), "2026-08-01T11:00", null, region = EntryRegion.JP),
                         entry(MainStoryDetails(lore, 2), "2026-08-20T11:00", null, region = EntryRegion.JP),
                         entry(MainStoryDetails(lore, 1), "2026-11-12T11:00", null),

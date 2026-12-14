@@ -328,14 +328,22 @@ class AdminScheduleApiTest : TacticDbTest() {
     /** Spec 6.2 v1.187: the volume is the label the Korean game shows, 1 to 40 characters on one line, trimmed. */
     @Test
     fun `a main story volume is a text label`() {
-        val story = { volume: String -> """{"kind":"main_story","startsAt":"$START","endsAt":null,"volume":$volume,"chapter":2}""" }
+        val story = { volume: String ->
+            """{"kind":"main_story","startsAt":"$START","endsAt":null,"volume":$volume,"chapter":2}"""
+        }
         for (bad in listOf("\"\"", "\" Vol.1\"", "\"Vol.1\\n편\"", "\"" + "가".repeat(41) + "\"")) {
-            assertEquals(listOf("invalidText /entries/0/volume"), refusals(preview(draft(KR_URL, entries = listOf(story(bad))))), bad)
+            assertEquals(
+                listOf("invalidText /entries/0/volume"),
+                refusals(preview(draft(KR_URL, entries = listOf(story(bad))))),
+                bad,
+            )
         }
         save(draft(KR_URL, entries = listOf(story("\"Ex. 로어추적 편\"")))).andExpect { status { isOk() } }
         assertEquals(
             "Ex. 로어추적 편",
-            body(mockMvc.get(SCHEDULE) { with(admin()) }.andReturn().response)["notices"][0]["entries"][0]["volume"].asString(),
+            body(
+                mockMvc.get(SCHEDULE) { with(admin()) }.andReturn().response,
+            )["notices"][0]["entries"][0]["volume"].asString(),
         )
     }
 
