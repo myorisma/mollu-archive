@@ -553,7 +553,7 @@ class ScheduleImportTest : BaseDataDbTest() {
 
     @Test
     fun `a welfare student's event is the earliest opening event whose currency lists it`() {
-        // 91018 is welfare in Japan; both made-up events list it, 901 opens first. 91001 and 91017
+        // 91018 is a welfare student; both made-up events list it, 901 opens first. 91001 and 91017
         // are listed too but are not welfare students.
         val welfare =
             SchaleDbSource {
@@ -582,7 +582,7 @@ class ScheduleImportTest : BaseDataDbTest() {
 
     private fun welfareRows() =
         dsl
-            .fetch("select student_id, event_id from welfare_students order by student_id")
+            .fetch("select id, welfare_event_id from students where welfare_event_id is not null order by id")
             .map { (it.get(0) as Int) to (it.get(1) as Int) }
 
     /** The fixture files with the raids file changed by [change]. */

@@ -26,6 +26,7 @@ export function item(changes: Partial<ForecastItem>): ForecastItem {
     pickups: [],
     startsBy: null,
     timeAttacks: [],
+    welfareStudents: [],
     ...changes,
   };
 }

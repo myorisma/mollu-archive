@@ -713,6 +713,7 @@ export interface components {
             students: components["schemas"]["ForecastStudentResponse"][];
             timeAttack?: components["schemas"]["ForecastTimeAttackResponse"] | null;
             timeAttacks: components["schemas"]["ForecastTimeAttackResponse"][];
+            welfareStudents: components["schemas"]["ForecastStudentResponse"][];
         };
         ForecastMainStoryResponse: {
             /** Format: int32 */

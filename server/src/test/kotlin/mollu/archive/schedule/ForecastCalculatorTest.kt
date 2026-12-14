@@ -727,6 +727,26 @@ class ForecastCalculatorTest {
 
         val line = result.items.single { it.kind == ScheduleKind.PICKUP }
         assertEquals(listOf(PickupStudent(204, PickupRunType.FIRST)), line.students, "203 is event 300's")
+        // In its event's row, with the run's run type; other rows have none.
+        val event = result.items.single { (it.details as? EventDetails)?.eventId == 300 }
+        assertEquals(listOf(PickupStudent(203, PickupRunType.FIRST)), event.welfareStudents)
+        assertTrue(result.items.filter { it !== event }.all { it.welfareStudents.isEmpty() })
+    }
+
+    @Test
+    fun `a welfare student of a rerun is a rerun, and one whose event has no row is not shown`() {
+        val result =
+            calculate(
+                now = kst("2027-01-10T12:00"),
+                events = listOf(run(300, jp = "2026-12-10T11:00", runType = EventRunType.RERUN)) + borrowedLag100(),
+                firstRecordDay = LocalDate.parse("2026-12-01"),
+                japanOnlyStudents = listOf(203, 205),
+                welfareEvents = mapOf(203 to 300, 205 to 999),
+            )
+
+        val event = result.items.single { (it.details as? EventDetails)?.eventId == 300 }
+        assertEquals(listOf(PickupStudent(203, PickupRunType.RERUN)), event.welfareStudents)
+        assertTrue(result.items.none { it.kind == ScheduleKind.PICKUP }, "205 comes with event 999, not alone")
     }
 
     @Test

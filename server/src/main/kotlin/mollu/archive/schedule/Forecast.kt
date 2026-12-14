@@ -106,7 +106,7 @@ data class ForecastInput(
     /** The time attacks SchaleDB has made public only in Japan (`jp_only_time_attacks`), by ID. */
     val japanOnlyTimeAttacks: List<TimeAttackDetails> = emptyList(),
     /**
-     * Welfare (배포) students to the event that gives them (`welfare_students`): they are their
+     * Welfare (배포) students to the event that gives them (`students.welfare_event_id`): they are their
      * event's, never a pickup.
      */
     val welfareEvents: Map<Int, Int> = emptyMap(),
@@ -172,6 +172,11 @@ data class ForecastItem(
     val startsBy: Instant? = null,
     /** A Joint Firing Drill fallback line's drills; empty otherwise. */
     val timeAttacks: List<TimeAttackDetails> = emptyList(),
+    /**
+     * An event row's welfare (배포) students, given away in the event (plan 4.3), with the run's run
+     * type; empty otherwise.
+     */
+    val welfareStudents: List<PickupStudent> = emptyList(),
 )
 
 data class ForecastResult(

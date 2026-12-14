@@ -12,7 +12,6 @@ import mollu.archive.jooq.tables.references.SCHEDULE_ENTRIES
 import mollu.archive.jooq.tables.references.SEASONS
 import mollu.archive.jooq.tables.references.SEASON_ARMOR_TYPES
 import mollu.archive.jooq.tables.references.STUDENTS
-import mollu.archive.jooq.tables.references.WELFARE_STUDENTS
 import org.jooq.DSLContext
 import org.jooq.impl.DSL
 import org.slf4j.LoggerFactory
@@ -49,8 +48,9 @@ class ForecastSource(
             japanOnlyTimeAttacks = japanOnlyTimeAttacks(),
             welfareEvents =
                 dsl
-                    .select(WELFARE_STUDENTS.STUDENT_ID, WELFARE_STUDENTS.EVENT_ID)
-                    .from(WELFARE_STUDENTS)
+                    .select(STUDENTS.ID, STUDENTS.WELFARE_EVENT_ID)
+                    .from(STUDENTS)
+                    .where(STUDENTS.WELFARE_EVENT_ID.isNotNull)
                     .fetch()
                     .associate { it.value1()!! to it.value2()!! },
         )

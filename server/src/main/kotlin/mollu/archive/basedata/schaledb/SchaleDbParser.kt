@@ -185,22 +185,12 @@ class SchaleDbParser(
         return released.get(Region.JP.schaleDbIndex)?.takeIf { it.isBoolean }?.booleanValue() == true
     }
 
-    /**
-     * The students welfare (배포) in Japan: `IsLimited` 2 at the Japan slot. Lenient: a student of
-     * another shape is not one.
-     */
+    /** The `welfare` (배포) students, by [recruitKind] (spec 6.2). Lenient: another shape is not one. */
     private fun welfareStudents(students: JsonNode): Set<Int> =
         students
             .values()
-            .filter { node ->
-                node.isObject &&
-                    node
-                        .field("IsLimited")
-                        ?.takeIf { it.isArray }
-                        ?.get(Region.JP.schaleDbIndex)
-                        ?.takeIf(::isInt)
-                        ?.intValue() == RecruitKind.WELFARE.schaleDb
-            }.mapNotNull { it.get("Id")?.takeIf(::isInt)?.intValue() }
+            .filter { it.isObject && it.recruitKind() == RecruitKind.WELFARE }
+            .mapNotNull { it.get("Id")?.takeIf(::isInt)?.intValue() }
             .toSet()
 
     /** `IsLimited` at the global slot. Lenient, as [hasUniqueItem]: any other shape is no kind. */

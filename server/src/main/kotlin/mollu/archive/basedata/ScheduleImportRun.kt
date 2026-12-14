@@ -11,7 +11,6 @@ import mollu.archive.jooq.tables.references.JP_ONLY_TIME_ATTACKS
 import mollu.archive.jooq.tables.references.SCHEDULE_ENTRIES
 import mollu.archive.jooq.tables.references.SCHEDULE_OBSERVATIONS
 import mollu.archive.jooq.tables.references.STUDENTS
-import mollu.archive.jooq.tables.references.WELFARE_STUDENTS
 import mollu.archive.schedule.EventRunType
 import mollu.archive.schedule.MultiFloorRaidDetails
 import mollu.archive.schedule.NewObservation
@@ -61,7 +60,7 @@ data class ScheduleImportDetails(
     val failures: List<ScheduleFailure>,
     /** Parts that could not be read at all: each is also an ERROR line (plan Q10). */
     val problems: List<ScheduleProblem>,
-    /** `welfare_students`; all zero when the items file could not be read. */
+    /** `students.welfare_event_id`; all zero when the items file could not be read. */
     val welfareStudents: ScheduleCounts = ScheduleCounts(),
 ) {
     /** True when the run exits 2 because of the schedule. */
@@ -332,47 +331,43 @@ internal class ScheduleImportRun(
         return counts.copy(removed = gone.size)
     }
 
-    /** `welfare_students` follows [SchaleDbSchedule.welfareEvents]; kept as it is when that is null. */
+    /**
+     * `students.welfare_event_id` follows [SchaleDbSchedule.welfareEvents] (spec 6.2); kept as it is
+     * when that is null. A student no longer named is emptied.
+     */
     private fun importWelfareStudents(): ScheduleCounts {
         val read = data.schedule.welfareEvents ?: return ScheduleCounts()
         val stored =
             dsl
-                .select(WELFARE_STUDENTS.STUDENT_ID, WELFARE_STUDENTS.EVENT_ID)
-                .from(WELFARE_STUDENTS)
+                .select(STUDENTS.ID, STUDENTS.WELFARE_EVENT_ID)
+                .from(STUDENTS)
+                .where(STUDENTS.WELFARE_EVENT_ID.isNotNull)
                 .fetch()
                 .associate { it.value1()!! to it.value2()!! }
         var counts = ScheduleCounts()
         for ((student, event) in read) {
-            when (stored[student]) {
-                null -> {
-                    dsl
-                        .insertInto(WELFARE_STUDENTS)
-                        .set(WELFARE_STUDENTS.STUDENT_ID, student)
-                        .set(WELFARE_STUDENTS.EVENT_ID, event)
-                        .set(WELFARE_STUDENTS.CREATED_AT, now)
-                        .set(WELFARE_STUDENTS.UPDATED_AT, now)
-                        .execute()
-                    counts = counts.copy(added = counts.added + 1)
-                }
-
-                event -> {
-                    counts = counts.copy(unchanged = counts.unchanged + 1)
-                }
-
-                else -> {
-                    dsl
-                        .update(WELFARE_STUDENTS)
-                        .set(WELFARE_STUDENTS.EVENT_ID, event)
-                        .set(WELFARE_STUDENTS.UPDATED_AT, now)
-                        .where(WELFARE_STUDENTS.STUDENT_ID.eq(student))
-                        .execute()
-                    counts = counts.copy(changed = counts.changed + 1)
-                }
+            val before = stored[student]
+            if (before == event) {
+                counts = counts.copy(unchanged = counts.unchanged + 1)
+                continue
             }
+            val written =
+                dsl
+                    .update(STUDENTS)
+                    .set(STUDENTS.WELFARE_EVENT_ID, event)
+                    .where(STUDENTS.ID.eq(student))
+                    .execute()
+            if (written == 0) continue
+            counts =
+                if (before == null) counts.copy(added = counts.added + 1) else counts.copy(changed = counts.changed + 1)
         }
         val gone = stored.keys - read.keys
         if (gone.isNotEmpty()) {
-            dsl.deleteFrom(WELFARE_STUDENTS).where(WELFARE_STUDENTS.STUDENT_ID.`in`(gone)).execute()
+            dsl
+                .update(STUDENTS)
+                .setNull(STUDENTS.WELFARE_EVENT_ID)
+                .where(STUDENTS.ID.`in`(gone))
+                .execute()
         }
         return counts.copy(removed = gone.size)
     }
