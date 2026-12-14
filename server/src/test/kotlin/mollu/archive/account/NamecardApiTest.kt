@@ -33,12 +33,14 @@ class NamecardApiTest : AccountDbTest() {
     @AfterEach
     fun clearStudents() {
         dsl.execute("truncate users restart identity cascade")
+        dsl.execute("delete from operation_flags where note = 'namecard test'")
         dsl.deleteFrom(STUDENTS).where(STUDENTS.ID.between(STUDENT, STUDENT + 9)).execute()
     }
 
     private fun insertStudent(
         id: Int,
         officialLine: String?,
+        collectionKey: String? = null,
     ) {
         val at = clock.now().atOffset(ZoneOffset.UTC)
         dsl
@@ -52,6 +54,7 @@ class NamecardApiTest : AccountDbTest() {
             .set(STUDENTS.RELEASED_JP, true)
             .set(STUDENTS.RELEASED_GLOBAL, true)
             .set(STUDENTS.OFFICIAL_LINE, officialLine)
+            .set(STUDENTS.COLLECTION_KEY, collectionKey)
             .set(STUDENTS.CREATED_AT, at)
             .set(STUDENTS.UPDATED_AT, at)
             .execute()
@@ -204,6 +207,28 @@ class NamecardApiTest : AccountDbTest() {
             jsonPath("$.officialLine") { doesNotExist() }
             jsonPath("$.cardLine") { value("내 대사") }
         }
+    }
+
+    @Test
+    fun `the 당번's upper-body picture is there until it is taken down`() {
+        val id = insertMember("duty-picture")
+        val key = "students/collection/$STUDENT-0123456789ab.webp"
+        insertStudent(STUDENT, officialLine = null, collectionKey = key)
+        insertStudent(STUDENT + 1, officialLine = null)
+
+        assertEquals(false, me(id).has("dutyCollectionUrl"))
+        patch(id, """{"dutyStudentId":$STUDENT}""").andExpect {
+            jsonPath("$.dutyCollectionUrl") { value("/images/$key") }
+        }
+        patch(id, """{"dutyStudentId":${STUDENT + 1}}""").andExpect {
+            jsonPath("$.dutyCollectionUrl") { doesNotExist() }
+        }
+        patch(id, """{"dutyStudentId":$STUDENT}""")
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) " +
+                "values ('assets_taken_down', 'students/collection/', 'namecard test', now())",
+        )
+        assertEquals(false, me(id).has("dutyCollectionUrl"))
     }
 
     companion object {

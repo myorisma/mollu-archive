@@ -47,13 +47,17 @@ function student(id: number, name: string): Student {
 
 const STUDENTS = [student(9001, '시험학생구'), student(9002, '시험학생이')];
 
-function serveMember(me: Me, patch?: (request: { body: unknown }) => Response | Promise<Response>) {
+function serveMember(
+  me: Me,
+  patch?: (request: { body: unknown }) => Response | Promise<Response>,
+  students: Student[] = STUDENTS,
+) {
   return fakeServer({
     'GET /api/v1/me': () => Response.json(me),
     'PATCH /api/v1/me': patch ?? (() => Response.json(member({ displayName: '새이름' }))),
     'POST /logout': () => new Response(null, { status: 204 }),
     'GET /api/v1/me/passkeys': () => Response.json([]),
-    'GET /api/v1/students': () => Response.json({ students: STUDENTS }),
+    'GET /api/v1/students': () => Response.json({ students }),
   });
 }
 
@@ -476,6 +480,250 @@ describe('the 당번 학생', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(card().querySelector('.namecard-duty-name')?.textContent).toBe('시험학생이');
     expect(pencil('변경')).toBeTruthy();
+  });
+});
+
+describe('the 명함 꾸미기 dialog', () => {
+  async function openDialog() {
+    fireEvent.click(pencil('명함 꾸미기'));
+    return screen.getByRole('dialog', { name: '명함 꾸미기' });
+  }
+
+  const patchBody = (server: ReturnType<typeof serveMember>) =>
+    server.sent.find((request) => request.method === 'PATCH')?.body;
+
+  it('opens from the pill on the band, and the focus comes back to it', async () => {
+    serveMember(member());
+    await openCard();
+
+    const pill = pencil('명함 꾸미기');
+    const dialog = await openDialog();
+    expect(within(dialog).getByRole('radiogroup', { name: '배경' })).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: '취소' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(pill);
+  });
+
+  it('saves a picked background, closes, and says so on the card', async () => {
+    const server = serveMember(member(), () =>
+      Response.json(member({ namecardBackground: 'sunset' })),
+    );
+    await openCard();
+    expect(card().querySelector('.namecard-band')?.className).toBe('namecard-band is-sky');
+
+    const dialog = await openDialog();
+    expect(
+      (within(dialog).getByRole('radio', { name: '맑은 하늘' }) as HTMLInputElement).checked,
+    ).toBe(true);
+    fireEvent.click(within(dialog).getByRole('radio', { name: '노을' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: '저장' }));
+    await act(() => settle());
+
+    expect(patchBody(server)).toEqual({ namecardBackground: 'sunset' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(card().querySelector('.namecard-band')?.className).toBe('namecard-band is-sunset');
+    expect(within(card()).getByRole('status').textContent).toBe('명함을 꾸몄습니다.');
+    expect(document.activeElement).toBe(pencil('명함 꾸미기'));
+  });
+
+  it('closes without a request when nothing changed', async () => {
+    const server = serveMember(member());
+    await openCard();
+
+    const dialog = await openDialog();
+    fireEvent.click(within(dialog).getByRole('button', { name: '저장' }));
+    await act(() => settle());
+
+    expect(server.requests()).not.toContain('PATCH /api/v1/me');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('offers 당번 학생 only with a 당번', async () => {
+    serveMember(member());
+    await openCard();
+    let dialog = await openDialog();
+    expect(within(dialog).queryByRole('radio', { name: '당번 학생' })).toBeNull();
+    expect(within(dialog).getAllByRole('radio', { name: /하늘|노을|삼각|명판/ })).toHaveLength(5);
+    fireEvent.click(within(dialog).getByRole('button', { name: '취소' }));
+    cleanup();
+
+    serveMember(member({ dutyStudentId: 9001 }));
+    await openCard();
+    dialog = await openDialog();
+    expect(within(dialog).getByRole('radio', { name: '당번 학생' })).toBeTruthy();
+  });
+
+  it('draws the 당번 picture on its swatch, and says why it looks like the sky without one', async () => {
+    serveMember(member({ dutyStudentId: 9001 }));
+    await openCard();
+    let dialog = await openDialog();
+    const plain = within(dialog).getByRole('radio', { name: '당번 학생' });
+    // Still a choice, tied to the reason.
+    expect((plain as HTMLInputElement).disabled).toBe(false);
+    const reason = within(dialog).getByText('당번 학생 그림이 아직 없어 맑은 하늘로 보입니다.');
+    expect(plain.getAttribute('aria-describedby')).toBe(reason.id);
+    expect(plain.closest('label')?.querySelector('.namecard-sample')?.className).toBe(
+      'namecard-sample is-sky',
+    );
+    cleanup();
+
+    serveMember(member({ dutyStudentId: 9001, dutyCollectionUrl: '/test/9001.png' }));
+    await openCard();
+    dialog = await openDialog();
+    const pictured = within(dialog).getByRole('radio', { name: '당번 학생' });
+    expect(pictured.getAttribute('aria-describedby')).toBeNull();
+    expect(
+      within(dialog).queryByText('당번 학생 그림이 아직 없어 맑은 하늘로 보입니다.'),
+    ).toBeNull();
+    expect(pictured.closest('label')?.querySelector('img')?.getAttribute('src')).toBe(
+      '/test/9001.png',
+    );
+  });
+
+  it('draws the 당번 student band with the picture, and the sky without one', async () => {
+    serveMember(
+      member({
+        dutyStudentId: 9001,
+        namecardBackground: 'student',
+        dutyCollectionUrl: '/test/9001.png',
+      }),
+    );
+    await openCard();
+    const band = card().querySelector('.namecard-band') as HTMLElement;
+    expect(band.className).toBe('namecard-band is-student');
+    expect(band.querySelector('img')?.getAttribute('src')).toBe('/test/9001.png');
+    cleanup();
+
+    // No upper-body picture for the student: the sky.
+    serveMember(member({ dutyStudentId: 9001, namecardBackground: 'student' }));
+    await openCard();
+    expect(card().querySelector('.namecard-band')?.className).toBe('namecard-band is-sky');
+    expect(card().querySelector('.namecard-band img')).toBeNull();
+  });
+
+  it('falls back to the sky when the picture fails to load', async () => {
+    serveMember(
+      member({
+        dutyStudentId: 9001,
+        namecardBackground: 'student',
+        dutyCollectionUrl: '/test/9001.png',
+      }),
+    );
+    await openCard();
+
+    fireEvent.error(card().querySelector('.namecard-band img') as HTMLElement);
+    expect(card().querySelector('.namecard-band')?.className).toBe('namecard-band is-sky');
+  });
+
+  it('follows the background of the member', async () => {
+    for (const name of ['sunset', 'night', 'triangles', 'plate'] as const) {
+      serveMember(member({ namecardBackground: name }));
+      await openCard();
+      expect(card().querySelector('.namecard-band')?.className).toBe(`namecard-band is-${name}`);
+      cleanup();
+    }
+  });
+
+  it('saves the line mode', async () => {
+    const server = serveMember(member(), () =>
+      Response.json(member({ namecardLineMode: 'hidden' })),
+    );
+    await openCard();
+
+    const dialog = await openDialog();
+    fireEvent.click(within(dialog).getByRole('radio', { name: '표시 안 함' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: '저장' }));
+    await act(() => settle());
+
+    expect(patchBody(server)).toEqual({ namecardLineMode: 'hidden' });
+  });
+
+  it('says why the official line cannot show: no 당번, then a 당번 without a line', async () => {
+    serveMember(member());
+    await openCard();
+    let dialog = await openDialog();
+    expect(within(dialog).getByText('당번 학생을 선택하면 공식 대사가 보입니다.')).toBeTruthy();
+    cleanup();
+
+    serveMember(member({ dutyStudentId: 9001 }));
+    await openCard();
+    dialog = await openDialog();
+    expect(within(dialog).getByText('이 학생은 공식 대사가 없습니다.')).toBeTruthy();
+    cleanup();
+
+    serveMember(member({ dutyStudentId: 9001, officialLine: '시험용 대사' }));
+    await openCard();
+    dialog = await openDialog();
+    expect(within(dialog).queryByText(/공식 대사가 없습니다|선택하면/)).toBeNull();
+  });
+
+  it('writes an own line with its count, and saves mode and line together', async () => {
+    const server = serveMember(member(), () =>
+      Response.json(
+        member({
+          namecardLineMode: 'custom',
+          namecardLine: '내 시험 대사',
+          cardLine: '내 시험 대사',
+        }),
+      ),
+    );
+    await openCard();
+
+    const dialog = await openDialog();
+    fireEvent.click(within(dialog).getByRole('radio', { name: '직접 쓰기' }));
+    const input = within(dialog).getByRole('textbox') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '내 시험 대사' } });
+    expect(within(dialog).getByText('명함에 따옴표로 보입니다. (7/40자)')).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: '저장' }));
+    await act(() => settle());
+
+    expect(patchBody(server)).toEqual({ namecardLineMode: 'custom', namecardLine: '내 시험 대사' });
+    expect(card().querySelector('.namecard-quote p')?.textContent).toBe('“내 시험 대사”');
+    expect(card().querySelector('.namecard-quote figcaption')).toBeNull();
+  });
+
+  it('keeps the dialog without a request for an empty line or one of 41', async () => {
+    const server = serveMember(member());
+    await openCard();
+
+    const dialog = await openDialog();
+    fireEvent.click(within(dialog).getByRole('radio', { name: '직접 쓰기' }));
+    const input = within(dialog).getByRole('textbox') as HTMLInputElement;
+    const save = within(dialog).getByRole('button', { name: '저장' });
+    expect(isOff(save)).toBe(false);
+
+    fireEvent.click(save);
+    expect(within(dialog).getByRole('alert').textContent).toBe(
+      '앞뒤 공백을 뺀 1~40자로 입력해 주세요.',
+    );
+    expect(input.getAttribute('aria-describedby')).toContain(within(dialog).getByRole('alert').id);
+    expect(document.activeElement).toBe(input);
+
+    fireEvent.change(input, { target: { value: '가'.repeat(41) } });
+    expect(within(dialog).queryByRole('alert')).toBeNull();
+    expect(within(dialog).getByText('명함에 따옴표로 보입니다. (41/40자)')).toBeTruthy();
+    fireEvent.click(save);
+    expect(within(dialog).getByRole('alert')).toBeTruthy();
+
+    expect(server.requests()).not.toContain('PATCH /api/v1/me');
+    expect(screen.getByRole('dialog', { name: '명함 꾸미기' })).toBeTruthy();
+  });
+
+  it("keeps the dialog with the server's reason, and says it is saving meanwhile", async () => {
+    const held = heldAnswer();
+    serveMember(member(), held.answer);
+    await openCard();
+
+    const dialog = await openDialog();
+    fireEvent.click(within(dialog).getByRole('radio', { name: '밤하늘' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: '저장' }));
+    expect(within(dialog).getByRole('button', { name: '저장하는 중' })).toBeTruthy();
+
+    held.release(problem(400, 'invalidNamecardLine'));
+    await act(() => settle());
+    expect(screen.getByRole('dialog', { name: '명함 꾸미기' })).toBeTruthy();
+    expect(within(dialog).getByRole('alert').textContent).toContain('저장하지 못했습니다.');
+    expect(within(dialog).getByRole('button', { name: '저장' })).toBeTruthy();
   });
 });
 

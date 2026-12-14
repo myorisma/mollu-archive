@@ -3214,6 +3214,9 @@
           "displayName" : {
             "type" : "string"
           },
+          "dutyCollectionUrl" : {
+            "type" : [ "string", "null" ]
+          },
           "dutyStudentId" : {
             "type" : [ "integer", "null" ],
             "format" : "int32"
