@@ -135,6 +135,10 @@ export type ErrorCode =
   | 'passkeyNotAccepted'
   | 'passkeyNotFound'
   | 'invalidPasskeyLabel'
+  | 'invalidFriendCode'
+  | 'invalidMemberCode'
+  | 'invalidNamecardLine'
+  | 'studentNotFound'
   | 'lastSocialAccount'
   | 'identityNotFound'
   | 'providerAlreadyLinked'
@@ -590,6 +594,11 @@ export async function cancelSignup(): Promise<void> {
 /** The member's passkeys (spec 8). */
 export function fetchMyPasskeys(signal?: AbortSignal): Promise<PasskeyList> {
   return getJson<PasskeyList>('/api/v1/me/passkeys', signal);
+}
+
+/** Renames one of the member's passkeys (204), under the registration's name rule (spec 8). */
+export async function renamePasskey(id: string, label: string): Promise<void> {
+  await send('PATCH', `/api/v1/me/passkeys/${encodeURIComponent(id)}`, { label });
 }
 
 /** Deletes one of the member's passkeys (204). */

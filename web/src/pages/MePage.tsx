@@ -1,12 +1,4 @@
-import {
-  type FormEvent,
-  type RefObject,
-  useCallback,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from 'react';
+import { type RefObject, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useAccount } from '../account';
 import {
@@ -24,7 +16,6 @@ import {
   unlinkDone,
   unlinkQuestion,
   WITHDRAW_FAILED,
-  WITHDRAW_TEXT,
 } from '../accountLinks';
 import {
   ApiError,
@@ -35,32 +26,25 @@ import {
   type Provider,
   startLink,
   unlinkProvider,
-  updateMe,
   withdraw,
 } from '../api';
 import { Dialog } from '../components/Dialog';
-import { DisplayNameField } from '../components/DisplayNameField';
 import { VisitorGuide } from '../components/Guards';
 import { DiscordMark, GoogleMark } from '../components/LoginMarks';
-import { LogoutButton } from '../components/LogoutButton';
+import { Namecard } from '../components/Namecard';
 import { PasskeySection } from '../components/PasskeySection';
-import { DISPLAY_NAME_MAX_LENGTH, hasDisplayNameLength, teacherName } from '../displayName';
 import { codeMessage, errorMessage, hasCode } from '../errorMessages';
 import { PROVIDER_NAMES } from '../login';
 import { goTo } from '../navigation';
 import { useArrivalFocus } from '../useArrivalFocus';
 
-/** The service is for the Korean players: the join date is the date in Korea. */
-const joinDate = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'long', timeZone: 'Asia/Seoul' });
-
 /** The social rows, in the login popup's button order (direction.md 5.10b). */
 const SOCIAL: readonly Provider[] = ['google', 'discord'];
 
 /**
- * `/me`, 내 정보: the account settings of spec 7 (step 13, direction.md 5.10b, 51.3). One column of
- * three sections: 프로필 (the details and the display name form), 로그인 방법 (the social rows and
- * the passkeys), and the quiet 계정 group (로그아웃, 탈퇴). Each action is a text action at its
- * row's end, not a boxed button.
+ * `/me`, 내 정보: the account settings of spec 7 (step 13; direction.md 5.10b "The 명함
+ * restructure", 51.3). One column: the 명함 (the member's own card, with 로그아웃 at its foot),
+ * 로그인 방법 (the social rows and the passkeys), and 회원 탈퇴 as small text under them.
  */
 export function MePage() {
   const { account } = useAccount();
@@ -84,7 +68,6 @@ function MemberInfo({ me }: { me: Me }) {
   // A menu item here takes the focus to the heading (a member's: the menu shows the item to one).
   const heading = useRef<HTMLHeadingElement>(null);
   useArrivalFocus(heading);
-  const profileTitle = useId();
 
   return (
     <div className="me">
@@ -92,103 +75,10 @@ function MemberInfo({ me }: { me: Me }) {
       <h1 ref={heading} tabIndex={-1}>
         내 정보
       </h1>
-      <section aria-labelledby={profileTitle} className="surface">
-        <h2 id={profileTitle}>프로필</h2>
-        <dl className="details">
-          <dt>닉네임</dt>
-          <dd>{teacherName(me)}</dd>
-          <dt>역할</dt>
-          <dd>{me.role === 'admin' ? '관리자' : '회원'}</dd>
-          <dt>가입일</dt>
-          <dd>
-            <time dateTime={me.joinedAt}>{joinDate.format(new Date(me.joinedAt))}</time>
-          </dd>
-        </dl>
-        <RenameForm me={me} />
-      </section>
+      <Namecard me={me} />
       <LoginMethods me={me} />
-      <AccountGroup me={me} />
+      <Leave me={me} />
     </div>
-  );
-}
-
-type RenameResult = { kind: 'renamed' } | { kind: 'failed'; message: string } | null;
-
-/**
- * The display name form of step 5 under 프로필 (direction.md 5.3, 5.10b). Its 바꾸기 is a text action
- * on the field's line (51.3, as 패스키 등록), never off: Enter sends the form, and a press with no
- * new name puts the focus on the field, which the reason describes (51.4).
- */
-function RenameForm({ me }: { me: Me }) {
-  const { setMe, setSessionEnded } = useAccount();
-  const renameHint = useId();
-  const field = useRef<HTMLInputElement>(null);
-  const [draft, setDraft] = useState(me.displayName);
-  const [sending, setSending] = useState(false);
-  const [result, setResult] = useState<RenameResult>(null);
-  // The server stores the name trimmed and in NFC; the same name again is no change.
-  const changed = draft.trim().normalize('NFC') !== me.displayName;
-  const ready = !sending && changed && hasDisplayNameLength(draft);
-
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!ready) {
-      if (!sending) field.current?.focus();
-      return;
-    }
-    setSending(true);
-    setResult(null);
-    try {
-      const renamed = await updateMe({ displayName: draft });
-      setDraft(renamed.displayName);
-      setMe(renamed);
-      setResult({ kind: 'renamed' });
-    } catch (error: unknown) {
-      // The session ended (logged out elsewhere, or 14 days after the login): a visitor now, told
-      // why on the login guide.
-      if (hasCode(error, 'unauthenticated')) {
-        setSessionEnded();
-        return;
-      }
-      setResult({ kind: 'failed', message: errorMessage(error) });
-    } finally {
-      setSending(false);
-    }
-  }
-
-  return (
-    <form className="form" onSubmit={onSubmit}>
-      <DisplayNameField
-        label="새 닉네임"
-        value={draft}
-        readOnly={sending}
-        inputRef={field}
-        describedBy={renameHint}
-        onChange={(value) => {
-          setDraft(value);
-          setResult(null);
-        }}
-        action={
-          <button type="submit" className="text-action">
-            {sending ? '바꾸는 중' : '바꾸기'}
-          </button>
-        }
-      />
-      {/* What a 바꾸기 needs: the field's description, so a press that sends nothing reads it. */}
-      <p id={renameHint} className="hint">
-        {`지금 닉네임과 다른 1~${DISPLAY_NAME_MAX_LENGTH}자 이름을 입력하면 바꿀 수 있습니다.`}
-      </p>
-      {result?.kind === 'renamed' && (
-        <p role="status" className="done">
-          닉네임을 바꿨습니다.
-        </p>
-      )}
-      {result?.kind === 'failed' && (
-        <p role="alert" className="error">
-          {result.message}
-        </p>
-      )}
-    </form>
   );
 }
 
@@ -434,7 +324,7 @@ function LoginMethods({ me }: { me: Me }) {
         })}
       </ul>
       {guideBoth && <p className="hint account-both">{BOTH_ACCOUNTS_LINE}</p>}
-      <PasskeySection level={3} />
+      <PasskeySection />
       {unlinking && (
         <UnlinkDialog
           provider={unlinking}
@@ -502,47 +392,27 @@ function UnlinkDialog({
 }
 
 /**
- * "계정" (spec 6.6, direction.md 5.10b, 51.1, 51.3): the quiet group last, a row for 로그아웃 and a
- * row for 탈퇴, each with its text action at the end; 탈퇴하기 is a danger action.
+ * 회원 탈퇴 (spec 6.6, direction.md 5.10b): a small text action on the ground under the last
+ * surface, danger colours only under the pointer and the focus; the admin gets the reason instead.
  */
-function AccountGroup({ me }: { me: Me }) {
-  const titleId = useId();
+function Leave({ me }: { me: Me }) {
   const [open, setOpen] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
 
+  if (me.role === 'admin') return <p className="hint me-leave">{ADMIN_CANNOT_WITHDRAW_LINE}</p>;
   return (
-    <section aria-labelledby={titleId} className="surface is-quiet">
-      <h2 id={titleId}>계정</h2>
-      {/* biome-ignore lint/a11y/noRedundantRoles: WebKit drops the list role without it */}
-      <ul className="account-rows is-plain" role="list">
-        <li className="account-row">
-          <span className="account-label">
-            <span className="account-name">로그아웃</span>
-          </span>
-          <LogoutButton className="text-action account-action" />
-        </li>
-        <li className="account-row">
-          <span className="account-label">
-            <span className="account-name">탈퇴</span>
-            <span className="account-meta">
-              {me.role === 'admin' ? ADMIN_CANNOT_WITHDRAW_LINE : WITHDRAW_TEXT}
-            </span>
-          </span>
-          {me.role !== 'admin' && (
-            <button
-              ref={opener}
-              type="button"
-              className="text-action text-action-danger account-action"
-              aria-haspopup="dialog"
-              onClick={() => setOpen(true)}
-            >
-              탈퇴하기
-            </button>
-          )}
-        </li>
-      </ul>
+    <p className="me-leave">
+      <button
+        ref={opener}
+        type="button"
+        className="quiet-action text-action-danger"
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      >
+        회원 탈퇴
+      </button>
       {open && <WithdrawDialog onClose={() => setOpen(false)} returnFocus={opener} />}
-    </section>
+    </p>
   );
 }
 

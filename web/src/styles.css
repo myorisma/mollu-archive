@@ -3075,18 +3075,6 @@ input {
   color: var(--ink-muted);
 }
 
-/* A field and the text action that sends it, on one line (내 정보's 바꾸기, direction.md 51.3). */
-.field-line {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.field-line > input {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
 /* A link on a line of its own in the page ("홈으로 가기"), not in a sentence: a 44px box, as for
    anything pressed (direction.md 4.6). */
 .standalone-link {
@@ -3375,13 +3363,6 @@ input {
   margin-top: 0;
 }
 
-/* A quiet group: a lower-weight surface with no fill or shadow, in a --line edge. */
-.surface.is-quiet {
-  border-color: var(--line);
-  background: none;
-  box-shadow: none;
-}
-
 .site-footer {
   padding-block: var(--space-6);
   padding-inline: max(var(--gutter), (100% - var(--frame)) / 2);
@@ -3525,35 +3506,10 @@ input {
   font-size: var(--size-xs);
 }
 
-/* Adding is a row (direction.md 51.3): "+", the new passkey's name in the input family (51.2),
-   then 패스키 등록. */
-.field.passkey-new {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-2);
-}
-
-.passkey-plus {
-  color: var(--ink-muted);
-  font-weight: 700;
-}
-
-.passkey-name-label {
-  flex-basis: 100%;
-  font-weight: 700;
-}
-
-.passkey-name {
-  flex: 1 1 8rem;
-  min-width: 0;
-  max-width: 20rem;
-}
-
 /*
  * 내 정보's settings rows (direction.md 5.10b, 51.3): a 56px row per item, its 28px mark, the name
- * and the state (a meta line under them), and one text action at the row's end, which goes under
- * the name below 360px. Rows are split by --line hairlines (51.1). 계정's rows have no mark.
+ * and the state, and one text action at the row's end, which goes under the name below 360px.
+ * Rows are split by --line hairlines (51.1).
  */
 .account-rows {
   margin: var(--space-3) 0;
@@ -3568,14 +3524,6 @@ input {
   column-gap: var(--space-3);
   min-height: 3.5rem;
   border-block-end: 1px solid var(--line);
-}
-
-.account-rows.is-plain .account-row {
-  grid-template-columns: minmax(0, 1fr) auto;
-}
-
-.account-rows.is-plain .account-row:last-child {
-  border-block-end: 0;
 }
 
 .account-mark {
@@ -3604,8 +3552,7 @@ input {
 }
 
 .account-state,
-.account-off,
-.account-meta {
+.account-off {
   color: var(--ink-muted);
   font-size: var(--size-xs);
 }
@@ -3619,11 +3566,6 @@ input {
   margin-inline-end: 6px;
   border-radius: 50%;
   background: #2f9e6b;
-}
-
-.account-meta {
-  flex-basis: 100%;
-  padding-block-end: var(--space-2);
 }
 
 /* 로그아웃's failure line, under its row. */
@@ -3658,28 +3600,353 @@ input {
   margin-block: var(--space-2) var(--space-4);
 }
 
-/* On a phone 내 정보's details put each name over its value, so the longest display name and
-   "선생님" stay on one line (390: 326px for 258px); the beside layout left the value 166px. */
-@media (width < 40rem) {
-  .me .details {
-    grid-template-columns: minmax(0, 1fr);
-  }
+/* 내 정보 is one column up to 40rem (direction.md 5.10b): the 명함, then 로그인 방법, 24px apart,
+   then 회원 탈퇴 on the ground. */
+.me {
+  max-width: 40rem;
+}
 
-  .me .details > dt {
-    padding-block-end: 0;
-  }
+.me > section + section {
+  margin-top: var(--space-5);
+}
 
-  .me .details > dd {
-    padding-block-start: 0;
-    padding-inline-start: 0;
-    border-top: 0;
+/* A small text action (로그아웃, 회원 탈퇴; 5.10b): xs Medium muted, a 44px target, 8px sides. */
+.quiet-action {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 2.75rem;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: var(--size-xs);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.quiet-action:hover {
+  background: var(--fog);
+  color: var(--ink);
+}
+
+.quiet-action:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 0;
+}
+
+.me-leave {
+  margin: var(--space-3) 0 0;
+}
+
+p.hint.me-leave {
+  padding-inline: 8px;
+}
+
+/*
+ * The 명함 (direction.md 5.10b "The 명함 restructure"): a raised surface whose 112px cover band
+ * (the background; the default 맑은 하늘) runs to its edges, the 당번's face pulled up over the
+ * band's edge, the name line, the 대표 대사, the codes and the foot.
+ */
+.surface.namecard {
+  overflow: hidden;
+  padding: 0;
+}
+
+.namecard-band {
+  height: 112px;
+}
+
+.namecard-band.is-sky {
+  background: linear-gradient(160deg, color-mix(in srgb, var(--sky) 55%, var(--paper)), var(--sky));
+}
+
+.namecard-body {
+  container-type: inline-size;
+  padding: 0 var(--surface-pad-x) var(--space-2);
+}
+
+@media (width < 22.5rem) {
+  .namecard-body {
+    padding-inline: 12px;
   }
 }
 
-/* 내 정보's sections are surfaces (direction.md 51.1), 24px apart; 탈퇴 is last, in its quiet group,
-   never next to an everyday button. */
-.me > section + section {
-  margin-top: var(--space-5);
+.namecard-head {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-3);
+  margin-top: -44px;
+}
+
+.namecard-face {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 86px;
+  height: 86px;
+  overflow: hidden;
+  border: 3px solid var(--surface);
+  border-radius: 17px;
+  background: var(--face-ground);
+}
+
+.namecard-face img {
+  width: 80px;
+  height: 80px;
+  border-radius: 14px;
+  object-fit: cover;
+}
+
+.namecard-face.is-empty {
+  background: var(--fog);
+  color: var(--ink-muted);
+  font-size: var(--size-xl);
+  font-weight: 700;
+}
+
+/* Tight lines, so the label and the name stay under the band beside the 42px of the face below it. */
+.namecard-duty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.namecard-duty-label {
+  flex-basis: 100%;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.namecard-duty-name {
+  font-weight: 700;
+}
+
+/* 변경 keeps its 44px target but takes a line's height, so the text stays under the band. */
+.namecard-duty .text-action {
+  margin-block: -12px;
+  margin-inline-start: -12px;
+}
+
+.namecard-duty-name + .text-action {
+  margin-inline-start: 0;
+}
+
+/* The name line (5.10b "Name fit"): the size follows the card's width so the longest 16-letter
+   name stays on one line beside its ✎, which takes 32px (its 44px target hangs 12px out). */
+.namecard-name-line {
+  margin-top: var(--space-3);
+}
+
+.namecard-name-row {
+  display: flex;
+  align-items: center;
+  margin: 0;
+}
+
+.namecard-name {
+  min-width: 0;
+  font-size: min(var(--size-lg), (100cqi - 32px) / 17);
+  white-space: nowrap;
+}
+
+.namecard-name > b {
+  color: var(--ink);
+}
+
+.namecard-teacher {
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+
+/* A name from before the 16-letter rule may wrap anywhere, never cut. */
+.namecard-name.is-legacy {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+/* The ✎ of an inline edit (5.10b "Inline edit"): a 44px target. */
+.edit-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--ink-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.edit-button:hover {
+  background: var(--fog);
+  color: var(--link);
+}
+
+.edit-button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 0;
+}
+
+.namecard-name-row > .edit-button {
+  margin-inline-end: -12px;
+}
+
+/* The field of an inline edit and its 저장 and 취소 on one line, down to 320px. */
+.inline-form {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.inline-form > input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.inline-form > .text-action {
+  flex: none;
+  padding-inline: 8px;
+  white-space: nowrap;
+}
+
+.namecard-quote {
+  margin: var(--space-3) 0 0;
+  padding: var(--space-3) var(--space-4);
+  border-inline-start: 3px solid var(--sky);
+  border-radius: 0 8px 8px 0;
+  background: var(--fog);
+}
+
+.namecard-quote blockquote {
+  margin: 0;
+}
+
+.namecard-quote p {
+  margin: 0;
+  font-size: 15px;
+  white-space: pre-line;
+}
+
+.namecard-quote figcaption {
+  margin-top: var(--space-1);
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+/* The codes: two columns from 40rem, one below, under a hairline. */
+.namecard-codes {
+  display: grid;
+  gap: var(--space-3) var(--space-5);
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+
+@media (width >= 40rem) {
+  .namecard-codes {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.namecard-code {
+  min-width: 0;
+}
+
+.namecard-code-label {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.namecard-code > .namecard-code-label:has(+ .text-action) {
+  min-height: 0;
+}
+
+.namecard-code > .text-action {
+  margin-inline-start: -12px;
+}
+
+.namecard-code-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-1);
+}
+
+.namecard-code-text {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+}
+
+.namecard-copied {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.namecard-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: var(--space-3) 0 0;
+  padding-top: var(--space-1);
+  border-top: 1px solid var(--line);
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.namecard-foot > .quiet-action {
+  margin-inline-end: -8px;
+}
+
+.namecard-body > :is(.done, .error) {
+  margin: var(--space-2) 0;
+}
+
+/* 패스키's h3 row with "+ 패스키 추가" at its end. */
+.passkeys-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.passkeys-head > h3 {
+  margin: 0;
+}
+
+.passkey-name-line,
+.passkey-label-row {
+  min-width: 0;
+}
+
+.passkey-label-row {
+  display: flex;
+  align-items: center;
+}
+
+.passkey-label-row > .passkey-label {
+  min-width: 0;
+}
+
+.passkey-label-row > .edit-button {
+  margin-inline-start: -4px;
 }
 
 .dialog.withdraw-dialog,

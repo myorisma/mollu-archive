@@ -147,11 +147,9 @@ function accountMenu(page: Page) {
   return page.locator('.frame-side');
 }
 
-/** The value next to a term of the my-info list (the `dl.details` of MePage.tsx). */
-function detail(page: Page, term: string) {
-  return page
-    .locator('dl.details dt', { hasText: new RegExp(`^${term}$`) })
-    .locator('xpath=following-sibling::dd[1]');
+/** The name line of 내 정보's 명함 (direction.md 5.10b). */
+function cardName(page: Page) {
+  return page.locator('.namecard .namecard-name');
 }
 
 /** A social row of 내 정보's "로그인 방법" (direction.md 5.10b). */
@@ -299,15 +297,15 @@ test('the admin signs up while sign-up is closed, renames, logs out and logs in 
       .getByRole('link', { name: '내 정보' })
       .click();
     await expect(page).toHaveURL('/me');
-    await expect(detail(page, '닉네임')).toHaveText(`${ADMIN_NAME} 선생님`);
-    await expect(detail(page, '역할')).toHaveText('관리자');
+    await expect(cardName(page)).toHaveText(`${ADMIN_NAME} 선생님`);
+    // No role on the 명함; the admin has the reason in place of 회원 탈퇴 (direction.md 5.10b).
+    await expect(page.getByText('관리자 계정은 탈퇴할 수 없습니다.')).toBeVisible();
     await expect(linkedRow(page, 'Google')).toContainText('연결됨');
     expect(await statusOf(page, '/api/v1/admin/settings')).toBe(200);
 
     // What is pressed here is 44px high or more (V14).
     const targets = [
-      ['the new display name', page.getByRole('textbox', { name: '새 닉네임' })],
-      ['바꾸기', page.getByRole('button', { name: '바꾸기' })],
+      ["the name's ✎", page.getByRole('button', { name: '닉네임 수정' })],
       ["the page's logout", page.getByRole('main').getByRole('button', { name: '로그아웃' })],
     ] as const;
     for (const [what, target] of targets) {
@@ -319,15 +317,21 @@ test('the admin signs up while sign-up is closed, renames, logs out and logs in 
     const patch = page.waitForRequest(
       (request) => request.method() === 'PATCH' && new URL(request.url()).pathname === '/api/v1/me',
     );
-    await page.getByRole('textbox', { name: '새 닉네임' }).fill(NEW_ADMIN_NAME);
+    // The ✎ swaps the name for the field, its text selected (direction.md 5.10b "Inline edit").
+    await page.getByRole('button', { name: '닉네임 수정' }).click();
+    const field = page.getByRole('textbox', { name: '닉네임' });
+    await expect(field).toBeFocused();
+    await field.fill(NEW_ADMIN_NAME);
     // A text action on the field's line, never off (direction.md 51.3, 51.4).
-    const rename = page.getByRole('button', { name: '바꾸기' });
+    const rename = page.getByRole('button', { name: '저장' });
     await expect(rename).toHaveClass('text-action');
     await expect(rename).not.toHaveAttribute('aria-disabled');
-    await expect(page.getByText('닉네임을 바꿨습니다.')).toHaveCount(0);
+    expect(await heightOf(rename), '저장').toBeGreaterThanOrEqual(TARGET_HEIGHT);
+    await expect(page.getByText('닉네임을 수정했습니다.')).toHaveCount(0);
 
     await rename.click();
-    const done = page.getByText('닉네임을 바꿨습니다.');
+    const done = page.getByText('닉네임을 수정했습니다.');
+    await expect(page.getByRole('button', { name: '닉네임 수정' })).toBeFocused();
     await expect(done).toBeVisible();
     // It pops once as it comes, but not for those who asked for less motion (V15).
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -347,13 +351,13 @@ test('the admin signs up while sign-up is closed, renames, logs out and logs in 
     const token = (await context.cookies()).find((c) => c.name === 'XSRF-TOKEN')?.value;
     expect(token).toBeTruthy();
     expect(await (await patch).headerValue('x-xsrf-token')).toBe(token);
-    await expect(detail(page, '닉네임')).toHaveText(`${NEW_ADMIN_NAME} 선생님`);
+    await expect(cardName(page)).toHaveText(`${NEW_ADMIN_NAME} 선생님`);
     await expect(
       accountMenu(page).getByText(`${NEW_ADMIN_NAME} 선생님`, { exact: true }),
     ).toBeVisible();
 
     await page.reload();
-    await expect(detail(page, '닉네임')).toHaveText(`${NEW_ADMIN_NAME} 선생님`);
+    await expect(cardName(page)).toHaveText(`${NEW_ADMIN_NAME} 선생님`);
     await expect(
       accountMenu(page).getByText(`${NEW_ADMIN_NAME} 선생님`, { exact: true }),
     ).toBeVisible();
@@ -429,7 +433,7 @@ test('with sign-up open someone else signs up as a member, without the admin api
   await expect(accountMenu(page).getByText(`${MEMBER_NAME} 선생님`, { exact: true })).toBeVisible();
 
   await page.goto('/me');
-  await expect(detail(page, '역할')).toHaveText('회원');
+  await expect(page.getByRole('main').getByRole('button', { name: '회원 탈퇴' })).toBeVisible();
   await expect(linkedRow(page, 'Google')).toContainText('연결됨');
   expect(await statusOf(page, '/api/v1/admin/settings')).toBe(403);
   expect(await identityCount(MEMBER_SUBJECT), 'logins of the member subject').toBe(1);
@@ -467,28 +471,32 @@ test('a member with a 16-letter name fits a 320px wide screen', async ({ page })
   expect(widths.scrollWidth, 'home').toBeLessThanOrEqual(widths.pageWidth);
 
   await page.goto('/me');
-  await expect(detail(page, '닉네임')).toHaveText(`${LONG_NAME} 선생님`);
-  // The rename form, with another name of the same length in it.
-  const newName = page.getByRole('textbox', { name: '새 닉네임' });
+  await expect(cardName(page)).toHaveText(`${LONG_NAME} 선생님`);
+  // The name fits its card at 320 too (direction.md 5.10b "Name fit"): e2e/account-name.spec.ts
+  // measures every long name; here the field opened in its place, with another name as long.
+  await page.getByRole('button', { name: '닉네임 수정' }).click();
   const otherLongName = '다른'.repeat(8);
   expect([...otherLongName].length).toBe(16);
-  await newName.fill(otherLongName);
-  // A text action, never off (direction.md 51.3, 51.4).
-  await expect(page.getByRole('button', { name: '바꾸기' })).not.toHaveAttribute('aria-disabled');
+  await page.getByRole('textbox', { name: '닉네임' }).fill(otherLongName);
+  // 저장 and 취소 stay on the field's line, never off (direction.md 5.10b, 51.4).
+  const send = page.getByRole('button', { name: '저장' });
+  await expect(send).not.toHaveAttribute('aria-disabled');
+  const fieldBox = await page.getByRole('textbox', { name: '닉네임' }).boundingBox();
+  const cancelBox = await page.getByRole('button', { name: '취소' }).boundingBox();
+  expect(Math.abs((cancelBox?.y ?? 0) - (fieldBox?.y ?? 0)), '취소 on the line').toBeLessThan(8);
   widths = await widthsOf(page);
-  expect(widths.scrollWidth, 'my info with the rename form').toBeLessThanOrEqual(widths.pageWidth);
+  expect(widths.scrollWidth, 'my info with the name field').toBeLessThanOrEqual(widths.pageWidth);
+  await page.keyboard.press('Escape');
 
-  // From 390 the name and "선생님" are one line: on a phone the details put each name over its
-  // value (names never wrap). At 320 the 258px name has 256px and may still wrap.
-  await page.setViewportSize({ width: 390, height: 800 });
-  const name = detail(page, '닉네임');
-  const lines = await name.evaluate((element) => {
-    const style = getComputedStyle(element);
-    const inner =
-      element.getBoundingClientRect().height -
-      parseFloat(style.paddingTop) -
-      parseFloat(style.paddingBottom);
-    return Math.round(inner / parseFloat(style.lineHeight));
-  });
-  expect(lines, 'the display name at 390').toBe(1);
+  // The name and "선생님" are one line at 320 and 390 (names never wrap).
+  const name = cardName(page);
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    // One line is under two font sizes high; two lines are over.
+    const { height, size } = await name.evaluate((element) => ({
+      height: element.getBoundingClientRect().height,
+      size: Number.parseFloat(getComputedStyle(element).fontSize),
+    }));
+    expect(height, `the display name at ${width}`).toBeLessThan(size * 2);
+  }
 });

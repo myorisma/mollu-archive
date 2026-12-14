@@ -1,5 +1,12 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
+import {
+  MEMBER_SUBJECT,
+  resetAccounts,
+  setSignupOpen,
+  signUp,
+  table,
+  withDatabase,
+} from './accounts';
 
 // "{name} 선생님" never wraps (the user's rule): the longest nicknames (16 letters,
 // DISPLAY_NAME_MAX_LENGTH in src/displayName.ts) stay on one line and inside their plate in the
@@ -112,6 +119,71 @@ test('the longest nicknames stay on one line in the sidebar foot, drawer and rai
       );
       await page.keyboard.press('Escape');
       await page.evaluate(() => localStorage.removeItem('mollu-archive.nav-collapsed'));
+    }
+  } finally {
+    await setSignupOpen(false);
+  }
+});
+
+/** The 명함's name line on 내 정보 (direction.md 5.10b "Name fit"). */
+function cardName(page: Page) {
+  return page.locator('.namecard .namecard-name');
+}
+
+// The 명함's name shrinks with its card so the longest names stay on one line beside the ✎,
+// from 1280 down to 320 (direction.md 5.10b "Name fit"); a name from before the 16-letter rule
+// may wrap anywhere, never cut.
+test('the longest nicknames stay on one line on the 명함, and a longer old one wraps uncut', async ({
+  page,
+}) => {
+  await setSignupOpen(true);
+  try {
+    for (const { label, name } of NAMES) {
+      await resetAccounts();
+      await page.context().clearCookies();
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await signUp(page, MEMBER_SUBJECT, name);
+      for (const width of [1280, 390, 320]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto('/me');
+        const line = page.locator('.namecard-name-row');
+        const where = `${label}, 명함 at ${width}`;
+        const measured = await cardName(page).evaluate((element) => {
+          const box = element.getBoundingClientRect();
+          const pencil = (element.nextElementSibling as HTMLElement).getBoundingClientRect();
+          const card = (element.closest('.namecard') as HTMLElement).getBoundingClientRect();
+          return {
+            height: box.height,
+            size: Number.parseFloat(getComputedStyle(element).fontSize),
+            cut: element.scrollWidth - element.clientWidth,
+            gap: pencil.left - box.right,
+            right: card.right - pencil.right,
+          };
+        });
+        await expect(line, where).toBeVisible();
+        expect(measured.height, `${where}: one line`).toBeLessThan(measured.size * 2);
+        expect(measured.cut, `${where}: not cut`).toBeLessThanOrEqual(0);
+        expect(measured.gap, `${where}: the ✎ after the name`).toBeGreaterThanOrEqual(0);
+        expect(measured.right, `${where}: the ✎ inside the card`).toBeGreaterThanOrEqual(0);
+      }
+    }
+
+    // A 30-letter name from before the rule (written straight to the database).
+    const old = '가나다라마바사아자차카타파하가나다라마바사아자차카타파하가나';
+    expect([...old].length).toBe(30);
+    await withDatabase((db) => db.query(`update ${table('users')} set display_name = $1`, [old]));
+    for (const width of [1280, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto('/me');
+      await expect(cardName(page)).toHaveText(`${old} 선생님`);
+      const measured = await cardName(page).evaluate((element) => ({
+        cut: element.scrollWidth - element.clientWidth,
+        right:
+          (element.closest('.namecard') as HTMLElement).getBoundingClientRect().right -
+          element.getBoundingClientRect().right,
+      }));
+      expect(measured.cut, `30 letters at ${width}: not cut`).toBeLessThanOrEqual(0);
+      expect(measured.right, `30 letters at ${width}: inside the card`).toBeGreaterThanOrEqual(0);
     }
   } finally {
     await setSignupOpen(false);
