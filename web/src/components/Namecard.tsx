@@ -140,7 +140,9 @@ export function Namecard({ me }: { me: Me }) {
             <blockquote>
               <p>{`“${me.cardLine}”`}</p>
             </blockquote>
-            {duty && <figcaption>{duty.name}</figcaption>}
+            {/* The 당번's name only under the official recruit line; the member's own line has none
+                (direction.md 5.10b). */}
+            {duty && me.namecardLineMode === 'official' && <figcaption>{duty.name}</figcaption>}
           </figure>
         )}
         <div className="namecard-codes">

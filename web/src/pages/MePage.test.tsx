@@ -389,6 +389,31 @@ describe('the 명함 codes', () => {
   });
 });
 
+describe('the 대표 대사', () => {
+  it("names the 당번 under the official line only, never under the member's own", async () => {
+    serveMember(
+      member({
+        dutyStudentId: 9002,
+        namecardLineMode: 'official',
+        cardLine: '시험 대사 하나.\n둘.',
+      }),
+    );
+    await openCard();
+    const quote = card().querySelector('.namecard-quote') as HTMLElement;
+    expect(quote.querySelector('p')?.textContent).toBe('“시험 대사 하나.\n둘.”');
+    expect(quote.querySelector('figcaption')?.textContent).toBe('시험학생이');
+    cleanup();
+
+    serveMember(
+      member({ dutyStudentId: 9002, namecardLineMode: 'custom', cardLine: '내가 쓴 말' }),
+    );
+    await openCard();
+    const own = card().querySelector('.namecard-quote') as HTMLElement;
+    expect(own.querySelector('p')?.textContent).toBe('“내가 쓴 말”');
+    expect(own.querySelector('figcaption')).toBeNull();
+  });
+});
+
 describe('the 당번 학생', () => {
   it('keeps its button on when the list fails, says why, and loads it again on a press', async () => {
     let tries = 0;
