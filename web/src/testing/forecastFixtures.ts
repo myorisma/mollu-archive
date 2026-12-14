@@ -207,8 +207,20 @@ export function sampleForecast(changes: Partial<Forecast> = {}): Forecast {
         kind: 'time_attack',
         startsBy: '2027-01-20T15:00:00Z',
         timeAttacks: [
-          { timeAttackId: 41, dungeonType: 'escort', terrain: 'indoor', armorTypes: ['special'] },
-          { timeAttackId: 42, dungeonType: 'shooting', terrain: 'outdoor', armorTypes: ['heavy'] },
+          {
+            timeAttackId: 41,
+            dungeonType: 'escort',
+            terrain: 'indoor',
+            armorTypes: ['special'],
+            rules: [],
+          },
+          {
+            timeAttackId: 42,
+            dungeonType: 'shooting',
+            terrain: 'outdoor',
+            armorTypes: ['heavy'],
+            rules: [],
+          },
         ],
       }),
       item({

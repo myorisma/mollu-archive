@@ -190,6 +190,13 @@ class ScheduleDraftCheck(
                 }
             }
 
+            is ScheduleEntryInput.TacticalChallenge -> {
+                if (entry.season <= 0) refuse(ScheduleReason.INVALID_VALUE, "$at/season")
+                if (entry.mapKey != null && entry.mapKey !in TacticalChallengeDetails.MAP_KEYS) {
+                    refuse(ScheduleReason.INVALID_VALUE, "$at/mapKey")
+                }
+            }
+
             is ScheduleEntryInput.Other -> {
                 val label = entry.label
                 val ok =
@@ -281,6 +288,10 @@ class ScheduleDraftCheck(
 
             is ScheduleEntryInput.Pickup -> {
                 PickupDetails(entry.studentIds, entry.runType, entry.eventBound)
+            }
+
+            is ScheduleEntryInput.TacticalChallenge -> {
+                TacticalChallengeDetails(entry.season, entry.mapKey)
             }
 
             is ScheduleEntryInput.Other -> {

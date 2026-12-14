@@ -456,7 +456,7 @@ export interface components {
             ignored: boolean;
             jpBackfillFrom?: string | null;
             /** @enum {string} */
-            kind: "main_story" | "event" | "time_attack" | "total_assault" | "grand_assault" | "multi_floor_raid" | "pickup" | "other";
+            kind: "main_story" | "event" | "time_attack" | "total_assault" | "grand_assault" | "multi_floor_raid" | "pickup" | "tactical_challenge" | "other";
         };
         BaselinesRequest: {
             /** Format: date */
@@ -675,8 +675,14 @@ export interface components {
             lobbyBgUrl?: string | null;
             portraitFace: components["schemas"]["PortraitFace"];
             portraitUrl?: string | null;
+            /** Format: int32 */
+            season?: number | null;
             /** @enum {string} */
             terrain: "street" | "outdoor" | "indoor";
+        };
+        ForecastDrillRuleResponse: {
+            iconUrl?: string | null;
+            name: string;
         };
         ForecastEventResponse: {
             bannerUrl?: string | null;
@@ -698,7 +704,7 @@ export interface components {
             /** Format: date-time */
             jpStartsAt?: string | null;
             /** @enum {string} */
-            kind: "main_story" | "event" | "time_attack" | "total_assault" | "grand_assault" | "multi_floor_raid" | "pickup" | "other";
+            kind: "main_story" | "event" | "time_attack" | "total_assault" | "grand_assault" | "multi_floor_raid" | "pickup" | "tactical_challenge" | "other";
             label?: string | null;
             late: boolean;
             mainStory?: components["schemas"]["ForecastMainStoryResponse"] | null;
@@ -711,6 +717,7 @@ export interface components {
             /** @enum {string} */
             state: "confirmed" | "forecast";
             students: components["schemas"]["ForecastStudentResponse"][];
+            tacticalChallenge?: components["schemas"]["ForecastTacticalChallengeResponse"] | null;
             timeAttack?: components["schemas"]["ForecastTimeAttackResponse"] | null;
             timeAttacks: components["schemas"]["ForecastTimeAttackResponse"][];
             welfareStudents: components["schemas"]["ForecastStudentResponse"][];
@@ -730,6 +737,8 @@ export interface components {
             multiFloorRaidId?: number | null;
             portraitFace: components["schemas"]["PortraitFace"];
             portraitUrl?: string | null;
+            /** Format: int32 */
+            season?: number | null;
             /** @enum {string} */
             terrain: "street" | "outdoor" | "indoor";
         };
@@ -749,7 +758,7 @@ export interface components {
         ForecastResponse: {
             /** Format: date */
             collectingSince?: string | null;
-            hiddenKinds: ("main_story" | "event" | "time_attack" | "total_assault" | "grand_assault" | "multi_floor_raid" | "pickup" | "other")[];
+            hiddenKinds: ("main_story" | "event" | "time_attack" | "total_assault" | "grand_assault" | "multi_floor_raid" | "pickup" | "tactical_challenge" | "other")[];
             items: components["schemas"]["ForecastItemResponse"][];
             /** Format: date-time */
             lastImportAt?: string | null;
@@ -765,10 +774,22 @@ export interface components {
             /** @enum {string} */
             runType: "first" | "rerun";
         };
+        ForecastTacticalChallengeResponse: {
+            mapKey?: string | null;
+            mapUrl?: string | null;
+            /** Format: int32 */
+            season: number;
+            /** @enum {string|null} */
+            terrain?: "street" | "outdoor" | "indoor" | null;
+        };
         ForecastTimeAttackResponse: {
             armorTypes: ("light" | "heavy" | "special" | "elastic" | "composite")[];
+            artUrl?: string | null;
             /** @enum {string} */
             dungeonType: "shooting" | "defense" | "destruction" | "escort";
+            rules: components["schemas"]["ForecastDrillRuleResponse"][];
+            /** Format: int32 */
+            season?: number | null;
             /** @enum {string} */
             terrain: "street" | "outdoor" | "indoor";
             /** Format: int32 */
@@ -1163,7 +1184,7 @@ export interface components {
             region?: "kr" | "jp" | null;
             sourceUrl: string;
         };
-        ScheduleEntryInput: components["schemas"]["EventEntry"] | components["schemas"]["GrandAssaultEntry"] | components["schemas"]["MainStoryEntry"] | components["schemas"]["MultiFloorRaidEntry"] | components["schemas"]["OtherEntry"] | components["schemas"]["PickupEntry"] | components["schemas"]["TimeAttackEntry"] | components["schemas"]["TotalAssaultEntry"];
+        ScheduleEntryInput: components["schemas"]["EventEntry"] | components["schemas"]["GrandAssaultEntry"] | components["schemas"]["MainStoryEntry"] | components["schemas"]["MultiFloorRaidEntry"] | components["schemas"]["OtherEntry"] | components["schemas"]["PickupEntry"] | components["schemas"]["TacticalChallengeEntry"] | components["schemas"]["TimeAttackEntry"] | components["schemas"]["TotalAssaultEntry"];
         ScheduleError: {
             path: string;
             /** @enum {string} */
@@ -1506,6 +1527,24 @@ export interface components {
             name: string;
             /** @enum {string|null} */
             tacticRole?: "dealer" | "tanker" | "healer" | "supporter" | "vehicle" | null;
+        };
+        TacticalChallengeEntry: {
+            afterMaintenance?: boolean | null;
+            /** Format: date-time */
+            endsAt?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "tactical_challenge";
+            mapKey?: string | null;
+            /** Format: int32 */
+            season: number;
+            /**
+             * Format: date-time
+             * @example 2026-01-02T15:00+09:00
+             */
+            startsAt: string;
         };
         Target: components["schemas"]["BossTarget"] | components["schemas"]["CustomTarget"] | components["schemas"]["GimmickTarget"] | components["schemas"]["StudentTarget"];
         TerrainIcons: {

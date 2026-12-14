@@ -476,7 +476,13 @@ test('a drill row names the drill with its stand-in icon', async ({ page }) => {
     event: null,
     pickups: [],
     students: [],
-    timeAttack: { timeAttackId: 50, dungeonType: 'destruction', terrain: 'indoor', armorTypes: [] },
+    timeAttack: {
+      timeAttackId: 50,
+      dungeonType: 'destruction',
+      terrain: 'indoor',
+      armorTypes: [],
+      rules: [],
+    },
   });
   await serveForecast(page);
   await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));

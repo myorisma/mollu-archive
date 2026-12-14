@@ -260,6 +260,7 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
           dungeonType: 'destruction',
           terrain: 'indoor',
           armorTypes: [],
+          rules: [],
         },
       }),
     );

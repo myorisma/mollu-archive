@@ -144,6 +144,7 @@ class ForecastSource(
                 details = details,
                 span = Span(r.startsAt!!.toInstant(), openEnd(r.endsAt!!.toInstant())),
                 jpSeasonId = r.jpSeasonId,
+                display = r.seasonDisplay?.toIntOrNull()?.takeIf { it > 0 },
             )
         }
     }

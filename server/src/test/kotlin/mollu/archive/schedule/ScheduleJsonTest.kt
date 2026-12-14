@@ -65,6 +65,25 @@ class ScheduleJsonTest {
         }
     }
 
+    /** Spec 6.2 v1.185: a 전술대항전 entry's season and optional map key. */
+    @Test
+    fun `a tactical challenge has a season and an optional map key of the twelve`() {
+        for (details in listOf(TacticalChallengeDetails(3, "Street_02"), TacticalChallengeDetails(1, null))) {
+            assertEquals(details, ScheduleJson.read(ScheduleKind.TACTICAL_CHALLENGE, ScheduleJson.write(details)))
+        }
+        assertEquals(Terrain.STREET, TacticalChallengeDetails(3, "Street_02").terrain)
+        assertEquals(Terrain.INDOOR, TacticalChallengeDetails(3, "Indoor_04").terrain)
+        assertEquals(null, TacticalChallengeDetails(3, null).terrain)
+        for (json in listOf(
+            """{"season": 0, "mapKey": null}""",
+            """{"season": 3, "mapKey": "Street_05"}""",
+            """{"season": 3, "mapKey": "street_01"}""",
+            """{"season": 3, "mapKey": "Obscured"}""",
+        )) {
+            assertThrows<UnreadableDetailsException>(json) { ScheduleJson.read(ScheduleKind.TACTICAL_CHALLENGE, json) }
+        }
+    }
+
     @Test
     fun `the rules of the raid kinds are checked on reading`() {
         val timeAttack =
@@ -171,6 +190,10 @@ class ScheduleJsonTest {
 
             ScheduleKind.PICKUP -> {
                 """{"studentIds": [1], "runType": "first"}"""
+            }
+
+            ScheduleKind.TACTICAL_CHALLENGE -> {
+                """{"season": 3, "mapKey": "Outdoor_01"}"""
             }
 
             ScheduleKind.OTHER -> {

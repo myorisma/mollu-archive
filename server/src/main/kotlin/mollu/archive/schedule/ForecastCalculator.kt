@@ -46,8 +46,15 @@ class ForecastCalculator(
         recordedRaids(ScheduleKind.TIME_ATTACK)
         recordedRaids(ScheduleKind.MULTI_FLOOR_RAID)
         pickups()
-        kr.filter { it.kind == ScheduleKind.OTHER }.forEach { rows += Row.confirmed(it) }
+        kr.filter { it.kind == ScheduleKind.OTHER || it.kind == ScheduleKind.TACTICAL_CHALLENGE }.forEach {
+            rows +=
+                Row.confirmed(it)
+        }
         hideUnderUnnamedEntries()
+        assaultSeasons(ScheduleKind.TOTAL_ASSAULT)
+        assaultSeasons(ScheduleKind.GRAND_ASSAULT)
+        anchoredSeasons(ScheduleKind.MULTI_FLOOR_RAID, MULTI_FLOOR_RAID_ANCHOR)
+        anchoredSeasons(ScheduleKind.TIME_ATTACK, DRILL_ANCHOR)
         japanOnlyTimeAttacks()
         japanOnlyStudents()
         return ForecastResult(collectingSince(), hidden.toList(), arrange())
@@ -117,7 +124,10 @@ class ForecastCalculator(
         for (season in seasons.filterNot { it.japanese }) {
             val entry = entries.firstOrNull { sameAssault(it.details, season.details) && it.span.overlaps(season.span) }
             entry?.let { used += it }
-            rows += entry?.let { Row.confirmed(it) } ?: Row.record(kind, season.span, season.details)
+            val row = entry?.let { Row.confirmed(it) } ?: Row.record(kind, season.span, season.details)
+            row.season = season.display
+            row.fromSeason = true
+            rows += row
             val pair = season.jpSeasonId?.let { japanById[it] }
             korea += KRound(Unit, (entry?.span ?: season.span).start, season.details, pair, Mode.ORDER_AFTER_PAIR)
         }
@@ -127,6 +137,59 @@ class ForecastCalculator(
         }
         val pairing = pairKind(kind, japan, korea, ::sameAssault, null)
         forecasts(kind, pairing) { j, lag -> Row.forecast(kind, j.span.shifted(lag), j.span.start, j.details) }
+    }
+
+    /**
+     * Season numbers (spec 8): a Korean round with a Global number keeps it, and every later round of
+     * the kind, confirmed or forecast, is one more than the round before. Rounds before the first
+     * number, and every round when the last number is not a number, have none.
+     */
+    private fun assaultSeasons(kind: ScheduleKind) {
+        var last: Int? = null
+        for (row in rows.filter { it.kind == kind && it.spanOrNull != null }.sortedBy { it.span.start }) {
+            if (row.fromSeason) {
+                // A Korean round has its own Global number, or none when that is not a number.
+                row.season?.let { last = it }
+            } else {
+                last = last?.plus(1)
+                row.season = last
+            }
+        }
+    }
+
+    /**
+     * Season numbers counted from one fixed round (spec 8): the rows of the kind fold into rounds
+     * (one source ID, starts within [Anchor.fold] of each other), the anchor round gets its number,
+     * and each later round one more. Rounds before the anchor have none. A row whose source ID is
+     * not known (an entry saved without one and no record) has none and is not counted.
+     */
+    private fun anchoredSeasons(
+        kind: ScheduleKind,
+        anchor: Anchor,
+    ) {
+        val rounds = mutableListOf<Pair<Int, MutableList<Row>>>()
+        for (row in rows.filter { it.kind == kind && it.spanOrNull != null }.sortedBy { it.span.start }) {
+            val id = row.sourceId ?: raidId(row.details!!) ?: continue
+            val round =
+                rounds.lastOrNull { (roundId, members) ->
+                    roundId == id &&
+                        Duration.between(members.first().span.start, row.span.start) <= anchor.fold
+                }
+            if (round != null) round.second += row else rounds += id to mutableListOf(row)
+        }
+        var number: Int? = null
+        for ((id, members) in rounds) {
+            val start = members.first().span.start
+            number =
+                if (id == anchor.id &&
+                    (anchor.near == null || Duration.between(anchor.near, start).abs() <= anchor.fold)
+                ) {
+                    anchor.season
+                } else {
+                    number?.plus(1)
+                }
+            members.forEach { it.season = number }
+        }
     }
 
     /** Main story chapters pair by volume and chapter with the Japan items of Japan notices (4.1). */
@@ -175,6 +238,8 @@ class ForecastCalculator(
         )) {
             val row = entry?.let { Row.confirmed(it) } ?: Row.record(kind, obs!!.span, obs.details)
             val details = obs?.details ?: entry!!.details
+            // An entry may leave the ID out; the record's is the round's (spec 8).
+            row.sourceId = raidId(details)
             // An entry that cannot name its round hides the forecasts it overlaps instead (4.5).
             if (obs != null || raidId(details) != null) korea += KRound(Unit, row.span.start, details, null, Mode.ORDER)
             rows += row
@@ -765,6 +830,13 @@ class ForecastCalculator(
         /** A drill fallback line's drills. */
         val drills: List<TimeAttackDetails> = emptyList(),
     ) {
+        var season: Int? = null
+
+        /** A Korean assault round from the season list: [season] is its Global number, if any. */
+        var fromSeason = false
+
+        /** A multi floor raid or drill round's source ID when the details lack it (its record's). */
+        var sourceId: Int? = null
         val span: Span get() = spanOrNull!!
 
         /** Where the row sits in 다가오는 일정: its start, or a fallback line's bound. */
@@ -803,6 +875,7 @@ class ForecastCalculator(
                     },
                 startsBy = startsBy,
                 timeAttacks = drills,
+                season = season,
             )
 
         companion object {
@@ -973,3 +1046,20 @@ class ForecastCalculator(
         }
     }
 }
+
+/** A fixed round a season count starts from (spec 8). */
+private data class Anchor(
+    val id: Int,
+    val season: Int,
+    /** For an ID that returns: the anchor round starts within [fold] of this. */
+    val near: Instant?,
+    /** Rows of one ID starting within this of the round's first are one round. */
+    val fold: Duration,
+)
+
+/** 제약해제결전 30 = ID 1000002 (호크마) opened in Korea on 2026-12-09 (spec 8). */
+private val MULTI_FLOOR_RAID_ANCHOR =
+    Anchor(1000002, 30, Instant.parse("2026-12-08T15:00:00Z"), Duration.ofDays(14))
+
+/** 종합전술시험 55 = drill ID 55 (사격 시험); drill IDs do not repeat (spec 8). */
+private val DRILL_ANCHOR = Anchor(55, 55, null, Duration.ofDays(36500))

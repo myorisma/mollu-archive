@@ -176,6 +176,197 @@ class ForecastCalculatorTest {
         assertEquals(listOf(ForecastState.CONFIRMED), hidden.items.map { it.state })
     }
 
+    /** Spec 8 v1.185: the Global number of a Korean round, then +1 for each later round. */
+    @Test
+    fun `an assault's season is the Global number, and each later round one more`() {
+        val seasons =
+            listOf(
+                season(1, jp = true, TotalAssaultDetails("binah", Terrain.STREET), "2026-09-01T11:00"),
+                season(2, jp = true, TotalAssaultDetails("hod", Terrain.OUTDOOR), "2026-10-01T11:00"),
+                season(3, jp = true, TotalAssaultDetails("shiro", Terrain.INDOOR), "2026-11-01T11:00"),
+                season(
+                    11,
+                    jp = false,
+                    TotalAssaultDetails("binah", Terrain.STREET),
+                    "2026-12-10T11:00",
+                    jpSeasonId = 1,
+                    display = 88,
+                ),
+            )
+
+        val before = calculate(now = kst("2026-12-12T12:00"), seasons = seasons)
+        assertEquals(listOf(88, 89, 90), before.items.map { it.season })
+
+        // A confirmed round not in the Global data yet counts on from the last number.
+        val confirmed = entry(TotalAssaultDetails("hod", Terrain.OUTDOOR), "2027-01-20T11:00", "2027-01-27T11:00")
+        val after = calculate(now = kst("2027-01-21T12:00"), seasons = seasons, entries = listOf(confirmed))
+        assertEquals(listOf(89, 90), after.items.map { it.season })
+
+        // A Global number that is not a number ("BETA"): no number, and none counted from it.
+        val beta = seasons.map { if (it.id == 11L) it.copy(display = null) else it }
+        assertEquals(
+            listOf(null, null, null),
+            calculate(now = kst("2026-12-12T12:00"), seasons = beta).items.map { it.season },
+        )
+
+        // After a number, a Korean round without one has none, and the count goes on from the number.
+        val later =
+            seasons +
+                season(
+                    12,
+                    jp = false,
+                    TotalAssaultDetails("hod", Terrain.OUTDOOR),
+                    "2026-12-17T11:00",
+                    jpSeasonId = 2,
+                    display = null,
+                )
+        assertEquals(
+            listOf(88, null, 89),
+            calculate(now = kst("2026-12-12T12:00"), seasons = later).items.map { it.season },
+        )
+    }
+
+    /** Review of PR 226: the source ID is the record's when the entry has none (entries may leave it out). */
+    @Test
+    fun `a multi floor raid entry without an ID counts by its record, and an ID-less round has no number`() {
+        fun idless(
+            terrain: Terrain,
+            armor: ArmorType,
+        ) = MultiFloorRaidDetails(null, terrain, listOf(armor), null)
+        val result =
+            calculate(
+                now = kst("2026-12-10T12:00"),
+                globalObservations =
+                    listOf(
+                        observation(
+                            Region.GLOBAL,
+                            raid(1000002, Terrain.STREET, ArmorType.LIGHT),
+                            "2026-12-09T11:00",
+                            7,
+                        ),
+                    ),
+                entries =
+                    listOf(
+                        // Merged with the anchor's record: the anchor still.
+                        entry(idless(Terrain.STREET, ArmorType.LIGHT), "2026-12-09T11:00", "2026-12-16T11:00"),
+                        // No record and no ID: no number, and the next round is still 31.
+                        entry(idless(Terrain.INDOOR, ArmorType.HEAVY), "2026-12-23T11:00", "2026-12-30T11:00"),
+                        entry(
+                            raid(1000003, Terrain.OUTDOOR, ArmorType.SPECIAL),
+                            "2027-01-06T11:00",
+                            "2027-01-13T11:00",
+                        ),
+                    ),
+            )
+
+        assertEquals(listOf(30, null, 31), result.items.map { it.season })
+    }
+
+    /** Spec 8 v1.185: 제약해제결전 30 is ID 1000002 opened in Korea on 2026-12-09, by source ID. */
+    @Test
+    fun `a multi floor raid counts its season from the anchor round, folding a round seen twice`() {
+        val result =
+            calculate(
+                now = kst("2026-12-25T12:00"),
+                globalObservations =
+                    listOf(
+                        // The same ID months before: not the anchor.
+                        observation(
+                            Region.GLOBAL,
+                            raid(1000002, Terrain.STREET, ArmorType.LIGHT),
+                            "2026-06-03T11:00",
+                            7,
+                        ),
+                        observation(
+                            Region.GLOBAL,
+                            raid(1000001, Terrain.STREET, ArmorType.LIGHT),
+                            "2026-11-25T11:00",
+                            7,
+                        ),
+                        observation(
+                            Region.GLOBAL,
+                            raid(1000002, Terrain.STREET, ArmorType.LIGHT),
+                            "2026-12-09T11:00",
+                            7,
+                        ),
+                        // One round recorded twice (a moved start): counted once.
+                        observation(
+                            Region.GLOBAL,
+                            raid(1000003, Terrain.INDOOR, ArmorType.HEAVY),
+                            "2026-12-23T11:00",
+                            7,
+                        ),
+                        observation(
+                            Region.GLOBAL,
+                            raid(1000003, Terrain.INDOOR, ArmorType.HEAVY),
+                            "2026-12-24T11:00",
+                            6,
+                        ),
+                    ),
+                entries =
+                    listOf(
+                        entry(
+                            raid(1000004, Terrain.OUTDOOR, ArmorType.SPECIAL),
+                            "2027-01-06T11:00",
+                            "2027-01-13T11:00",
+                        ),
+                    ),
+            )
+
+        // The anchor round itself has ended and left the screen; the count goes on.
+        assertEquals(
+            listOf(1000003 to 31, 1000003 to 31, 1000004 to 32),
+            result.items.map { (it.details as MultiFloorRaidDetails).multiFloorRaidId to it.season },
+        )
+        val early =
+            calculate(
+                now = kst("2026-12-10T12:00"),
+                globalObservations =
+                    listOf(
+                        // A round before the anchor, still open: no number.
+                        observation(
+                            Region.GLOBAL,
+                            raid(1000001, Terrain.STREET, ArmorType.LIGHT),
+                            "2026-12-01T11:00",
+                            14,
+                        ),
+                        observation(
+                            Region.GLOBAL,
+                            raid(1000002, Terrain.STREET, ArmorType.LIGHT),
+                            "2026-12-09T11:00",
+                            7,
+                        ),
+                    ),
+            )
+        assertEquals(listOf(null, 30), early.items.map { it.season })
+    }
+
+    /** Spec 8 v1.185: 종합전술시험 55 is drill ID 55, a forecast included. */
+    @Test
+    fun `a drill counts its season from drill 55, forecasts included`() {
+        val result =
+            calculate(
+                now = kst("2026-12-21T12:00"),
+                events = borrowedLag101(),
+                firstRecordDay = LocalDate.parse("2026-12-01"),
+                globalObservations =
+                    listOf(observation(Region.GLOBAL, timeAttack(54, DungeonType.DEFENSE), "2026-12-16T11:00", 7)),
+                jpObservations =
+                    listOf(
+                        observation(Region.JP, timeAttack(55, DungeonType.SHOOTING), "2026-12-10T11:00", 7),
+                        observation(Region.JP, timeAttack(56, DungeonType.ESCORT), "2026-12-20T11:00", 7),
+                    ),
+            )
+
+        assertEquals(
+            listOf(54 to null, 55 to 55, 56 to 56),
+            result.items.filter { it.kind == ScheduleKind.TIME_ATTACK }.map {
+                (it.details as TimeAttackDetails).timeAttackId to
+                    it.season
+            },
+        )
+    }
+
     @Test
     fun `a grand assault matches a confirmed entry by its armor types in any order`() {
         val details = GrandAssaultDetails("binah", Terrain.STREET, listOf(ArmorType.LIGHT, ArmorType.HEAVY))
@@ -950,7 +1141,8 @@ class ForecastCalculatorTest {
         details: ScheduleDetails,
         start: String,
         jpSeasonId: Long? = null,
-    ) = SeasonRun(id, jp, details, Span(kst(start), kst(start) + Duration.ofDays(7)), jpSeasonId)
+        display: Int? = null,
+    ) = SeasonRun(id, jp, details, Span(kst(start), kst(start) + Duration.ofDays(7)), jpSeasonId, display)
 
     private fun observation(
         region: Region,
