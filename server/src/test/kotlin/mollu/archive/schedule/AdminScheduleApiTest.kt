@@ -314,7 +314,7 @@ class AdminScheduleApiTest : TacticDbTest() {
     }
 
     @Test
-    fun `a recorded time attack or raid must match its record, and a raid takes the record's boss name`() {
+    fun `a recorded time attack or raid must match its record, and a raid takes the record's boss name and key`() {
         insertObservation(
             "time_attack",
             "7",
@@ -323,7 +323,7 @@ class AdminScheduleApiTest : TacticDbTest() {
         insertObservation(
             "multi_floor_raid",
             "3",
-            """{"multiFloorRaidId":3,"terrain":"outdoor","armorTypes":["special"],"bossName":"층보스"}""",
+            """{"multiFloorRaidId":3,"terrain":"outdoor","armorTypes":["special"],"bossName":"층보스","bossKey":"fake"}""",
         )
         val timeAttack = { terrain: String ->
             """{"kind":"time_attack","startsAt":"$START","endsAt":"$END","timeAttackId":7,""" +
@@ -352,10 +352,9 @@ class AdminScheduleApiTest : TacticDbTest() {
                 .fetchOne()!!
                 .value1()!!
                 .data()
-        assertEquals(
-            "층보스",
-            (ScheduleJson.read(ScheduleKind.MULTI_FLOOR_RAID, stored) as MultiFloorRaidDetails).bossName,
-        )
+        val details = ScheduleJson.read(ScheduleKind.MULTI_FLOOR_RAID, stored) as MultiFloorRaidDetails
+        assertEquals("층보스", details.bossName)
+        assertEquals("fake", details.bossKey)
     }
 
     @Test

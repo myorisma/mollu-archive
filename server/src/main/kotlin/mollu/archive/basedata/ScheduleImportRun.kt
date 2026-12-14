@@ -8,9 +8,12 @@ import mollu.archive.basedata.schaledb.SchaleDbPickup
 import mollu.archive.basedata.schaledb.ScheduleProblem
 import mollu.archive.jooq.tables.references.GAME_EVENTS
 import mollu.archive.jooq.tables.references.JP_ONLY_TIME_ATTACKS
+import mollu.archive.jooq.tables.references.SCHEDULE_ENTRIES
+import mollu.archive.jooq.tables.references.SCHEDULE_OBSERVATIONS
 import mollu.archive.jooq.tables.references.STUDENTS
 import mollu.archive.jooq.tables.references.WELFARE_STUDENTS
 import mollu.archive.schedule.EventRunType
+import mollu.archive.schedule.MultiFloorRaidDetails
 import mollu.archive.schedule.NewObservation
 import mollu.archive.schedule.PickupDetails
 import mollu.archive.schedule.PickupRunType
@@ -22,6 +25,8 @@ import mollu.archive.schedule.StoredObservation
 import mollu.archive.schedule.UnreadableDetailsException
 import org.jooq.DSLContext
 import org.jooq.JSON
+import org.jooq.Table
+import org.jooq.TableField
 import java.time.OffsetDateTime
 
 /** Added, changed, unchanged, failed and removed rows of one schedule table. */
@@ -71,7 +76,8 @@ data class ScheduleImportDetails(
 /**
  * The future schedule's part of the import (plan 2026-11-29-future-schedule, 3.3):
  * `game_events` follows the events file, what is open now is added to
- * `schedule_observations`, and `jp_only_time_attacks` follows SchaleDB's Japan-only drills. It runs in its own transaction (T3) after the base data (T2), so the
+ * `schedule_observations` (and a stored multi floor raid row, observed or entered, gets the boss
+ * name and key it lacks), and `jp_only_time_attacks` follows SchaleDB's Japan-only drills. It runs in its own transaction (T3) after the base data (T2), so the
  * record is kept on a day the base data is thrown away.
  * It never throws for bad source data, which the [SchaleDbData.schedule] problems and failures
  * report instead.
@@ -118,6 +124,13 @@ internal class ScheduleImportRun(
                 if (observations.insertIfAbsent(observation, now)) added++ else unchanged++
             }
         }
+        fillRaidBosses(
+            SCHEDULE_OBSERVATIONS,
+            SCHEDULE_OBSERVATIONS.ID,
+            SCHEDULE_OBSERVATIONS.KIND,
+            SCHEDULE_OBSERVATIONS.DETAILS,
+        )
+        fillRaidBosses(SCHEDULE_ENTRIES, SCHEDULE_ENTRIES.ID, SCHEDULE_ENTRIES.KIND, SCHEDULE_ENTRIES.DETAILS)
         return ScheduleImportDetails(
             gameEvents = gameEvents,
             observations = ScheduleCounts(added = added, unchanged = unchanged),
@@ -126,6 +139,46 @@ internal class ScheduleImportRun(
             failures = failures.take(ImportReport.MAX_LIST),
             problems = schedule.problems.take(ImportReport.MAX_LIST),
         )
+    }
+
+    /**
+     * Fills the boss name and key a stored multi floor raid row lacks (written before the fields
+     * existed) from SchaleDB's list, by the row's raid ID. Only these two optional naming fields,
+     * only when null: a stored name is kept, and periods and everything else never change.
+     */
+    private fun fillRaidBosses(
+        table: Table<*>,
+        id: TableField<*, Long?>,
+        kind: TableField<*, String?>,
+        details: TableField<*, JSON?>,
+    ) {
+        val bosses = data.schedule.multiFloorRaidBosses
+        if (bosses.isEmpty()) return
+        dsl
+            .select(id, details)
+            .from(table)
+            .where(kind.eq(ScheduleKind.MULTI_FLOOR_RAID.code))
+            .fetch()
+            .forEach { row ->
+                val stored =
+                    try {
+                        ScheduleJson.read(ScheduleKind.MULTI_FLOOR_RAID, row.value2()!!.data()) as MultiFloorRaidDetails
+                    } catch (_: UnreadableDetailsException) {
+                        return@forEach
+                    }
+                val boss = stored.multiFloorRaidId?.let { bosses[it] } ?: return@forEach
+                val filled =
+                    stored.copy(
+                        bossName = stored.bossName ?: boss.bossName,
+                        bossKey = stored.bossKey ?: boss.bossKey,
+                    )
+                if (filled == stored) return@forEach
+                dsl
+                    .update(table)
+                    .set(details, JSON.valueOf(ScheduleJson.write(filled)))
+                    .where(id.eq(row.value1()))
+                    .execute()
+            }
     }
 
     // -----------------------------------------------------------------------------------------

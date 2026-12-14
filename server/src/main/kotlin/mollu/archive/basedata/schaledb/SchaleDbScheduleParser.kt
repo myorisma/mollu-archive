@@ -91,12 +91,24 @@ data class SchaleDbSchedule(
     val jpOnlyTimeAttacks: List<TimeAttackDetails>?,
     val problems: List<ScheduleProblem>,
     /**
+     * The boss name and picture key of every multi floor raid SchaleDB lists, by ID, open or not:
+     * the import fills them into stored rows written before the fields existed. Empty when the
+     * list is missing.
+     */
+    val multiFloorRaidBosses: Map<Int, MultiFloorRaidBoss> = emptyMap(),
+    /**
      * Welfare (배포) students to the event that gives them, by student ID: the earliest opening
      * event (its first run in Japan) whose currency names the student among its bonus students
      * (`items.min.json` `EventBonus.Jp`). Null when it cannot be told (a [problems] entry says why,
-     * unless the events file is the one missing); then the stored set is kept.
+     * unless the events file is the one missing); then the stored values are kept.
      */
     val welfareEvents: Map<Int, Int>? = null,
+)
+
+/** A multi floor raid's optional naming fields ([MultiFloorRaidDetails.bossName], [MultiFloorRaidDetails.bossKey]). */
+data class MultiFloorRaidBoss(
+    val bossName: String?,
+    val bossKey: String?,
 )
 
 /**
@@ -144,8 +156,16 @@ internal object SchaleDbScheduleParser {
             openRaids += parseOpenRaids(region, slot, lookups, problems)
         }
         val jpOnly = parseJpOnlyTimeAttacks(raids, lookups, problems)
-        val welfare = parseWelfareEvents(items, welfareStudents, parsedEvents, problems)
-        return SchaleDbSchedule(parsedEvents, names, pickups, openRaids, jpOnly, problems, welfare)
+        return SchaleDbSchedule(
+            parsedEvents,
+            names,
+            pickups,
+            openRaids,
+            jpOnly,
+            problems,
+            lookups.multiFloorRaidBosses(),
+            parseWelfareEvents(items, welfareStudents, parsedEvents, problems),
+        )
     }
 
     // -----------------------------------------------------------------------------------------
@@ -459,6 +479,21 @@ internal object SchaleDbScheduleParser {
             val terrain =
                 Terrain.fromSchaleDb(terrainTexts.single())
                     ?: throw EntryException("MultiFloorRaid $id: unknown Terrain ${quote(terrainTexts.single())}")
+            val boss = boss(node)
+            return MultiFloorRaidDetails(
+                multiFloorRaidId = id,
+                terrain = terrain,
+                armorTypes = listOf(node.code("ArmorType", "MultiFloorRaid", id, ArmorType::fromSchaleDb)),
+                bossName = boss.bossName,
+                bossKey = boss.bossKey,
+            )
+        }
+
+        /** Every listed multi floor raid's boss name and key, by ID; empty when the list is missing. */
+        fun multiFloorRaidBosses(): Map<Int, MultiFloorRaidBoss> =
+            multiFloorRaids.orEmpty().mapValues { boss(it.value) }
+
+        private fun boss(node: JsonNode): MultiFloorRaidBoss {
             val name =
                 node
                     .get("Name")
@@ -473,13 +508,7 @@ internal object SchaleDbScheduleParser {
                     ?.stringValue()
                     ?.substringBefore('_')
                     ?.takeIf { MultiFloorRaidDetails.BOSS_KEY.matches(it) }
-            return MultiFloorRaidDetails(
-                multiFloorRaidId = id,
-                terrain = terrain,
-                armorTypes = listOf(node.code("ArmorType", "MultiFloorRaid", id, ArmorType::fromSchaleDb)),
-                bossName = name,
-                bossKey = bossKey,
-            )
+            return MultiFloorRaidBoss(name, bossKey)
         }
 
         /** Null when the list is missing; entries without a whole number `Id` are left out. */
