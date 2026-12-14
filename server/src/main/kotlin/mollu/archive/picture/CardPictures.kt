@@ -5,6 +5,7 @@ import mollu.archive.assets.AssetStores
 import mollu.archive.assets.AssetsProperties
 import mollu.archive.assets.LocalFolderAssetStore
 import mollu.archive.jooq.tables.references.CARD_PICTURES
+import mollu.archive.jooq.tables.references.MODERATION_ACTIONS
 import mollu.archive.jooq.tables.references.TACTICS
 import mollu.archive.security.AuthClock
 import mollu.archive.tactic.TacticError
@@ -23,6 +24,7 @@ import org.springframework.stereotype.Component
 import org.springframework.transaction.support.TransactionSynchronization
 import org.springframework.transaction.support.TransactionSynchronizationManager
 import tools.jackson.databind.JsonNode
+import java.net.URI
 import java.nio.file.Path
 import java.security.SecureRandom
 import java.time.Duration
@@ -334,22 +336,153 @@ class CardPictures(
         if (uploads >= TacticLimits.PICTURE_UPLOADS_PER_HOUR) throw TacticException(TacticProblemCode.PICTURE_HOURLY)
     }
 
-    /** Marks the rows of [condition] that are not removed yet removed (`deleted`); deletes after commit. */
+    /** What 그림 지우기 finds by an address (spec 8 `find-by-address`, design standard 54). */
+    class Found(
+        val pictureId: String,
+        val url: String,
+        val thumbUrl: String,
+        val tacticPublicId: String?,
+        val familySize: Int,
+    )
+
+    /**
+     * The live picture whose large or thumbnail key [url] names, whatever its tactic's visibility
+     * (plan 8 "Admin, by address"), or null when no live row has it. [url] is the address as the
+     * answers give it ([AssetsProperties.urlOf]); with a site-relative base, as in development, an
+     * absolute address whose path starts with the base is read by its path too. Throws
+     * [IllegalArgumentException] for an address that is no card picture's.
+     */
+    fun findByAddress(url: String): Found? {
+        val key = keyOf(url) ?: throw IllegalArgumentException("not a card picture address")
+        val row =
+            dsl
+                .selectFrom(CARD_PICTURES)
+                .where(
+                    CARD_PICTURES.STORAGE_KEY
+                        .eq(key)
+                        .or(CARD_PICTURES.THUMB_KEY.eq(key))
+                        .and(CARD_PICTURES.STATE.ne(REMOVED)),
+                ).fetchOne() ?: return null
+        val tactic =
+            if (row.state == ATTACHED) {
+                row.tacticId?.let { dsl.fetchValue(TACTICS.PUBLIC_ID, TACTICS.ID.eq(it)) }
+            } else {
+                null
+            }
+        return Found(
+            pictureId = row.id!!,
+            url = assets.urlOf(row.storageKey)!!,
+            thumbUrl = assets.urlOf(row.thumbKey)!!,
+            tacticPublicId = tactic,
+            familySize = dsl.fetchCount(CARD_PICTURES, family(row.sourcePictureId ?: row.id!!, row.contentSha256!!)),
+        )
+    }
+
+    /**
+     * 그림 지우기's removal (spec 8 `remove`, plan 8): picture [pictureId] and every live row of its
+     * family, by family root or by the same hash, become removed (`admin`); their objects are
+     * deleted and their paths invalidated after the commit, by the worker. One
+     * `moderation_actions` row by [adminId] names the picture's tactic (spec 6.2). Answers the rows
+     * removed, or null when [pictureId] is no live picture. The family's tactics are locked first,
+     * in ID order, as a tactic delete does ([removeOfTactic]).
+     */
+    fun removeFamily(
+        pictureId: String,
+        adminId: Long,
+    ): Int? {
+        if (!CardPictureSpool.PICTURE_ID.matches(pictureId)) return null
+        val live = CARD_PICTURES.ID.eq(pictureId).and(CARD_PICTURES.STATE.ne(REMOVED))
+        val first = dsl.selectFrom(CARD_PICTURES).where(live).fetchOne() ?: return null
+        val family = family(first.sourcePictureId ?: first.id!!, first.contentSha256!!)
+        val tactics =
+            dsl
+                .selectDistinct(CARD_PICTURES.TACTIC_ID)
+                .from(CARD_PICTURES)
+                .where(family.and(CARD_PICTURES.TACTIC_ID.isNotNull))
+                .fetch(CARD_PICTURES.TACTIC_ID)
+        if (tactics.isNotEmpty()) lockTactics(TACTICS.ID.`in`(tactics))
+        // Read again under the lock: a save or another removal may have changed it meanwhile.
+        val row = dsl.selectFrom(CARD_PICTURES).where(live).forUpdate().fetchOne() ?: return null
+        val now = now()
+        val removed = remove(family, now, ADMIN)
+        val tactic =
+            if (row.state == ATTACHED) {
+                row.tacticId?.let {
+                    dsl
+                        .select(TACTICS.ID, TACTICS.PUBLIC_ID, TACTICS.TITLE)
+                        .from(TACTICS)
+                        .where(TACTICS.ID.eq(it))
+                        .fetchOne()
+                }
+            } else {
+                null
+            }
+        dsl
+            .insertInto(MODERATION_ACTIONS)
+            .set(MODERATION_ACTIONS.ADMIN_ID, adminId)
+            .set(MODERATION_ACTIONS.TARGET_KIND, tactic?.let { TACTIC_TARGET })
+            .set(MODERATION_ACTIONS.TARGET_ID, tactic?.value1())
+            .set(MODERATION_ACTIONS.TARGET_TEXT, tactic?.let { "${it.value2()} ${it.value3()}" } ?: NOT_ATTACHED_TEXT)
+            .set(MODERATION_ACTIONS.ACTION, REMOVE_CARD_PICTURE)
+            .set(MODERATION_ACTIONS.REASON, "family $removed")
+            .set(MODERATION_ACTIONS.CREATED_AT, now)
+            .execute()
+        return removed
+    }
+
+    /** The live rows of the family of [root] (a copy's `source_picture_id`, or the upload's own ID) or of hash [sha256]. */
+    private fun family(
+        root: String,
+        sha256: String,
+    ): org.jooq.Condition =
+        DSL
+            .coalesce(CARD_PICTURES.SOURCE_PICTURE_ID, CARD_PICTURES.ID)
+            .eq(root)
+            .or(CARD_PICTURES.CONTENT_SHA256.eq(sha256))
+            .and(CARD_PICTURES.STATE.ne(REMOVED))
+
+    /** The key [url] names, if it is a card picture's address under the asset base. */
+    private fun keyOf(url: String): String? {
+        val base = assets.baseUrl
+        val rest =
+            when {
+                url.startsWith(base) -> {
+                    url.removePrefix(base)
+                }
+
+                base.startsWith("/") -> {
+                    runCatching { URI(url) }
+                        .getOrNull()
+                        ?.takeIf { it.scheme == "https" || it.scheme == "http" }
+                        ?.rawPath
+                        ?.takeIf { it.startsWith(base) }
+                        ?.removePrefix(base)
+                }
+
+                else -> {
+                    null
+                }
+            }
+        return rest?.takeIf { PICTURE_KEY.matches(it) }
+    }
+
+    /** Marks the rows of [condition] not removed yet removed ([reason]); deletes after commit; answers how many. */
     private fun remove(
         condition: org.jooq.Condition,
         now: OffsetDateTime,
-    ) {
+        reason: String = DELETED,
+    ): Int {
         val removed =
             dsl
                 .update(CARD_PICTURES)
                 .set(CARD_PICTURES.STATE, REMOVED)
-                .set(CARD_PICTURES.REMOVED_REASON, DELETED)
+                .set(CARD_PICTURES.REMOVED_REASON, reason)
                 .set(CARD_PICTURES.REMOVED_AT, now)
                 .where(condition.and(CARD_PICTURES.STATE.ne(REMOVED)))
                 .returningResult(CARD_PICTURES.ID, CARD_PICTURES.STORAGE_KEY, CARD_PICTURES.THUMB_KEY)
                 .fetch()
                 .map { Triple(it.value1()!!, it.value2()!!, it.value3()!!) }
-        if (removed.isEmpty()) return
+        if (removed.isEmpty()) return 0
         afterCommit("delete") {
             for ((id, storageKey, thumbKey) in removed) {
                 spool.writeJob(id, SpoolAction.DELETE)
@@ -359,6 +492,7 @@ class CardPictures(
                 }
             }
         }
+        return removed.size
     }
 
     /** The attached pictures of [ownerId], outside tactic [exceptTactic]: their count and bytes. */
@@ -454,6 +588,16 @@ class CardPictures(
         const val ATTACHED = "attached"
         const val REMOVED = "removed"
         const val DELETED = "deleted"
+        const val ADMIN = "admin"
+
+        /** The log's action, target kind and the target text of a picture not attached yet (spec 6.2). */
+        const val REMOVE_CARD_PICTURE = "removeCardPicture"
+        const val TACTIC_TARGET = "tactic"
+        const val NOT_ATTACHED_TEXT = "(첨부 전 그림)"
+
+        /** A large or thumbnail key as the upload makes it ([CardPictureService]). */
+        private val PICTURE_KEY =
+            Regex("^" + Regex.escape(CardPictureService.PREFIX) + "(thumb/)?[0-9a-f]{32}\\.(webp|jpg)$")
 
         private const val PICTURE_ID_BYTES = 8
         private const val KEY_BYTES = 16

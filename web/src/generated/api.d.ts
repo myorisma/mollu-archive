@@ -4,6 +4,38 @@
  */
 
 export interface paths {
+    "/api/v1/admin/card-pictures/find-by-address": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["findCardPicture"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/card-pictures/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["removeCardPicture"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/schedule": {
         parameters: {
             query?: never;
@@ -440,6 +472,13 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AdminPictureProblem: {
+            code: string;
+            detail: string;
+            /** Format: int32 */
+            status: number;
+            title: string;
+        };
         AdminSettingsResponse: {
             signupOpen: boolean;
         };
@@ -668,6 +707,9 @@ export interface components {
             type: "ex";
             variant?: string | null;
         };
+        FindCardPictureRequest: {
+            url: string;
+        };
         ForecastAssaultResponse: {
             armorTypes: ("light" | "heavy" | "special" | "elastic" | "composite")[];
             bossKey: string;
@@ -800,6 +842,14 @@ export interface components {
             publicId: string;
             /** Format: int64 */
             revision: number;
+        };
+        FoundCardPictureResponse: {
+            /** Format: int32 */
+            familySize: number;
+            pictureId: string;
+            tacticPublicId?: string | null;
+            thumbUrl: string;
+            url: string;
         };
         GimmickBlock: {
             /** Format: int64 */
@@ -1130,6 +1180,13 @@ export interface components {
             title?: string;
             /** Format: uri */
             type?: string;
+        };
+        RemoveCardPictureRequest: {
+            pictureId: string;
+        };
+        RemoveCardPictureResponse: {
+            /** Format: int32 */
+            removed: number;
         };
         RoleIcons: {
             special?: string | null;
@@ -1630,6 +1687,99 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    findCardPicture: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FindCardPictureRequest"];
+            };
+        };
+        responses: {
+            /** @description The picture: its thumbnail, the tactic's public ID and the family's size. Changes nothing. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoundCardPictureResponse"];
+                };
+            };
+            /** @description `code`: `notPictureAddress`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["AdminPictureProblem"];
+                };
+            };
+            /** @description `code`: `forbidden` (not the admin) or `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `pictureNotFound`. No live picture has that address. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["AdminPictureProblem"];
+                };
+            };
+        };
+    };
+    removeCardPicture: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemoveCardPictureRequest"];
+            };
+        };
+        responses: {
+            /** @description Removed with its family; one moderation log line. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemoveCardPictureResponse"];
+                };
+            };
+            /** @description `code`: `forbidden` (not the admin) or `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `pictureNotFound`. The picture is no longer live. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["AdminPictureProblem"];
+                };
+            };
+        };
+    };
     listSchedule: {
         parameters: {
             query?: never;

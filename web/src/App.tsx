@@ -14,6 +14,7 @@ import { AdminRoute, ComingSoonRoute, GoHome } from './components/Guards';
 import { LoginPopupProvider } from './components/LoginPopup';
 import { SiteFrame } from './components/SiteFrame';
 import { tidyPath } from './navigation';
+import { AdminCardPicturesPage } from './pages/AdminCardPicturesPage';
 import { AdminSchedulePage } from './pages/AdminSchedulePage';
 import { EditorPage } from './pages/EditorPage';
 import { FuturePage } from './pages/FuturePage';
@@ -115,6 +116,15 @@ export const routes: RouteObject[] = [
         element: (
           <AdminRoute>
             <AdminSchedulePage />
+          </AdminRoute>
+        ),
+      },
+      {
+        path: 'admin/card-pictures',
+        caseSensitive: true,
+        element: (
+          <AdminRoute>
+            <AdminCardPicturesPage />
           </AdminRoute>
         ),
       },
