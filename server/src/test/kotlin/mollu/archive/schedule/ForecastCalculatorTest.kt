@@ -204,7 +204,10 @@ class ForecastCalculatorTest {
 
         // A Global number that is not a number ("BETA"): no number, and none counted from it.
         val beta = seasons.map { if (it.id == 11L) it.copy(display = null) else it }
-        assertEquals(listOf(null, null, null), calculate(now = kst("2026-12-12T12:00"), seasons = beta).items.map { it.season })
+        assertEquals(
+            listOf(null, null, null),
+            calculate(now = kst("2026-12-12T12:00"), seasons = beta).items.map { it.season },
+        )
     }
 
     /** Spec 8 v1.185: 제약해제결전 30 is ID 1000002 opened in Korea on 2026-12-09, by source ID. */
@@ -216,16 +219,45 @@ class ForecastCalculatorTest {
                 globalObservations =
                     listOf(
                         // The same ID months before: not the anchor.
-                        observation(Region.GLOBAL, raid(1000002, Terrain.STREET, ArmorType.LIGHT), "2026-06-03T11:00", 7),
-                        observation(Region.GLOBAL, raid(1000001, Terrain.STREET, ArmorType.LIGHT), "2026-11-25T11:00", 7),
-                        observation(Region.GLOBAL, raid(1000002, Terrain.STREET, ArmorType.LIGHT), "2026-12-09T11:00", 7),
+                        observation(
+                            Region.GLOBAL,
+                            raid(1000002, Terrain.STREET, ArmorType.LIGHT),
+                            "2026-06-03T11:00",
+                            7,
+                        ),
+                        observation(
+                            Region.GLOBAL,
+                            raid(1000001, Terrain.STREET, ArmorType.LIGHT),
+                            "2026-11-25T11:00",
+                            7,
+                        ),
+                        observation(
+                            Region.GLOBAL,
+                            raid(1000002, Terrain.STREET, ArmorType.LIGHT),
+                            "2026-12-09T11:00",
+                            7,
+                        ),
                         // One round recorded twice (a moved start): counted once.
-                        observation(Region.GLOBAL, raid(1000003, Terrain.INDOOR, ArmorType.HEAVY), "2026-12-23T11:00", 7),
-                        observation(Region.GLOBAL, raid(1000003, Terrain.INDOOR, ArmorType.HEAVY), "2026-12-24T11:00", 6),
+                        observation(
+                            Region.GLOBAL,
+                            raid(1000003, Terrain.INDOOR, ArmorType.HEAVY),
+                            "2026-12-23T11:00",
+                            7,
+                        ),
+                        observation(
+                            Region.GLOBAL,
+                            raid(1000003, Terrain.INDOOR, ArmorType.HEAVY),
+                            "2026-12-24T11:00",
+                            6,
+                        ),
                     ),
                 entries =
                     listOf(
-                        entry(raid(1000004, Terrain.OUTDOOR, ArmorType.SPECIAL), "2027-01-06T11:00", "2027-01-13T11:00"),
+                        entry(
+                            raid(1000004, Terrain.OUTDOOR, ArmorType.SPECIAL),
+                            "2027-01-06T11:00",
+                            "2027-01-13T11:00",
+                        ),
                     ),
             )
 
@@ -240,8 +272,18 @@ class ForecastCalculatorTest {
                 globalObservations =
                     listOf(
                         // A round before the anchor, still open: no number.
-                        observation(Region.GLOBAL, raid(1000001, Terrain.STREET, ArmorType.LIGHT), "2026-12-01T11:00", 14),
-                        observation(Region.GLOBAL, raid(1000002, Terrain.STREET, ArmorType.LIGHT), "2026-12-09T11:00", 7),
+                        observation(
+                            Region.GLOBAL,
+                            raid(1000001, Terrain.STREET, ArmorType.LIGHT),
+                            "2026-12-01T11:00",
+                            14,
+                        ),
+                        observation(
+                            Region.GLOBAL,
+                            raid(1000002, Terrain.STREET, ArmorType.LIGHT),
+                            "2026-12-09T11:00",
+                            7,
+                        ),
                     ),
             )
         assertEquals(listOf(null, 30), early.items.map { it.season })
@@ -266,7 +308,10 @@ class ForecastCalculatorTest {
 
         assertEquals(
             listOf(54 to null, 55 to 55, 56 to 56),
-            result.items.filter { it.kind == ScheduleKind.TIME_ATTACK }.map { (it.details as TimeAttackDetails).timeAttackId to it.season },
+            result.items.filter { it.kind == ScheduleKind.TIME_ATTACK }.map {
+                (it.details as TimeAttackDetails).timeAttackId to
+                    it.season
+            },
         )
     }
 

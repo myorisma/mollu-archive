@@ -10,9 +10,9 @@ import mollu.archive.jooq.tables.records.GameEventsRecord
 import mollu.archive.jooq.tables.references.GAME_EVENTS
 import mollu.archive.jooq.tables.references.IMPORT_RUNS
 import mollu.archive.jooq.tables.references.JP_ONLY_TIME_ATTACKS
-import mollu.archive.jooq.tables.references.TIME_ATTACK_RULES
 import mollu.archive.jooq.tables.references.SCHEDULE_OBSERVATIONS
 import mollu.archive.jooq.tables.references.STUDENTS
+import mollu.archive.jooq.tables.references.TIME_ATTACK_RULES
 import mollu.archive.schedule.DungeonType
 import mollu.archive.schedule.MultiFloorRaidDetails
 import mollu.archive.schedule.PickupDetails
@@ -569,8 +569,10 @@ class ScheduleImportTest : BaseDataDbTest() {
         val later =
             raidsChanged {
                 it
-                    .replace(""""Id": 2, "IsReleased": [true, false, false]""", """"Id": 9, "IsReleased": [true, false, false]""")
-                    .replace("가짜 규칙 둘", "가짜 규칙 셋")
+                    .replace(
+                        """"Id": 2, "IsReleased": [true, false, false]""",
+                        """"Id": 9, "IsReleased": [true, false, false]""",
+                    ).replace("가짜 규칙 둘", "가짜 규칙 셋")
             }
         val third = importerWith().run(ImportTrigger.COMMAND, laterAnd(later))
         assertEquals(ScheduleCounts(added = 1, changed = 1, removed = 1), third.details!!.schedule.timeAttackRules)

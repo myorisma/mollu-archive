@@ -66,9 +66,18 @@ class BossArtFileTest {
             BossArtFile.parseMultiFloorRaids(text.toByteArray()),
         )
         assertEquals(emptyList(), parse(text), "the points are read as before")
-        fails("""{"points": [], "multiFloorRaids": {"set": {"x": 50, "y": 55, "scale": 2.5}}}""", "multiFloorRaids.set: scale 2.5 is outside")
-        fails("""{"points": [], "multiFloorRaids": {"Set": {"x": 50, "y": 55, "scale": 1}}}""", "multiFloorRaids: \"Set\" is not a stem")
-        fails("""{"points": [], "multiFloorRaids": {"set": {"x": 50, "y": 101, "scale": 1}}}""", "y 101 is outside 0..100")
+        fails(
+            """{"points": [], "multiFloorRaids": {"set": {"x": 50, "y": 55, "scale": 2.5}}}""",
+            "multiFloorRaids.set: scale 2.5 is outside",
+        )
+        fails(
+            """{"points": [], "multiFloorRaids": {"Set": {"x": 50, "y": 55, "scale": 1}}}""",
+            "multiFloorRaids: \"Set\" is not a stem",
+        )
+        fails(
+            """{"points": [], "multiFloorRaids": {"set": {"x": 50, "y": 101, "scale": 1}}}""",
+            "y 101 is outside 0..100",
+        )
         fails("""{"points": [], "multiFloorRaids": {"set": {"x": 50, "y": 5}}}""", "scale is missing")
         fails("""{"points": [], "multiFloorRaids": []}""", "multiFloorRaids is not an object")
     }

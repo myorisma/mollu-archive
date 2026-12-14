@@ -46,7 +46,10 @@ class ForecastCalculator(
         recordedRaids(ScheduleKind.TIME_ATTACK)
         recordedRaids(ScheduleKind.MULTI_FLOOR_RAID)
         pickups()
-        kr.filter { it.kind == ScheduleKind.OTHER || it.kind == ScheduleKind.TACTICAL_CHALLENGE }.forEach { rows += Row.confirmed(it) }
+        kr.filter { it.kind == ScheduleKind.OTHER || it.kind == ScheduleKind.TACTICAL_CHALLENGE }.forEach {
+            rows +=
+                Row.confirmed(it)
+        }
         hideUnderUnnamedEntries()
         assaultSeasons(ScheduleKind.TOTAL_ASSAULT)
         assaultSeasons(ScheduleKind.GRAND_ASSAULT)
@@ -162,7 +165,8 @@ class ForecastCalculator(
             val id = raidId(row.details!!)
             val round =
                 rounds.lastOrNull { (roundId, members) ->
-                    id != null && roundId == id && Duration.between(members.first().span.start, row.span.start) <= anchor.fold
+                    id != null && roundId == id &&
+                        Duration.between(members.first().span.start, row.span.start) <= anchor.fold
                 }
             if (round != null) round.second += row else rounds += id to mutableListOf(row)
         }
@@ -170,7 +174,9 @@ class ForecastCalculator(
         for ((id, members) in rounds) {
             val start = members.first().span.start
             number =
-                if (id == anchor.id && (anchor.near == null || Duration.between(anchor.near, start).abs() <= anchor.fold)) {
+                if (id == anchor.id &&
+                    (anchor.near == null || Duration.between(anchor.near, start).abs() <= anchor.fold)
+                ) {
                     anchor.season
                 } else {
                     number?.plus(1)

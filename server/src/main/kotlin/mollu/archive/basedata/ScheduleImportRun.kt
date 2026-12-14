@@ -169,11 +169,18 @@ internal class ScheduleImportRun(
                     }
 
                     DrillRules.read(row.rules!!.data()) != rules -> {
-                        dsl.update(t).set(t.RULES, json).set(t.UPDATED_AT, now).where(t.TIME_ATTACK_ID.eq(id)).execute()
+                        dsl
+                            .update(t)
+                            .set(t.RULES, json)
+                            .set(t.UPDATED_AT, now)
+                            .where(t.TIME_ATTACK_ID.eq(id))
+                            .execute()
                         counts.copy(changed = counts.changed + 1)
                     }
 
-                    else -> counts.copy(unchanged = counts.unchanged + 1)
+                    else -> {
+                        counts.copy(unchanged = counts.unchanged + 1)
+                    }
                 }
         }
         val gone = stored.keys - list.keys

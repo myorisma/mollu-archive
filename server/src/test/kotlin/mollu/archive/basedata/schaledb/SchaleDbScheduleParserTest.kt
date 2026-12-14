@@ -267,7 +267,11 @@ class SchaleDbScheduleParserTest {
     fun `a drill's rules are its highest difficulty's, without the terrain and armor rules`() {
         assertEquals(
             mapOf(
-                1 to listOf(DrillRule("가짜 규칙 하나", "timeattackgeas_icon_fake_a"), DrillRule("가짜 규칙 둘", "timeattackgeas_icon_fake_b")),
+                1 to
+                    listOf(
+                        DrillRule("가짜 규칙 하나", "timeattackgeas_icon_fake_a"),
+                        DrillRule("가짜 규칙 둘", "timeattackgeas_icon_fake_b"),
+                    ),
                 2 to emptyList(),
             ),
             parse().timeAttackRules,

@@ -258,14 +258,20 @@ class ForecastApiTest {
             "insert into time_attack_rules (time_attack_id, rules, created_at, updated_at) values (7, cast(? as jsonb), now(), now())",
             """[{"name": "규칙 하나", "icon": "timeattackgeas_icon_fake_a"}, {"name": "규칙 둘", "icon": "timeattackgeas_icon_fake_b"}]""",
         )
-        entry("time_attack", """{"timeAttackId": 7, "dungeonType": "escort", "terrain": "indoor", "armorTypes": ["heavy"]}""")
+        entry(
+            "time_attack",
+            """{"timeAttackId": 7, "dungeonType": "escort", "terrain": "indoor", "armorTypes": ["heavy"]}""",
+        )
 
         val drill = forecasts.forecast(now).items.firstNotNullOf { it.timeAttack }
 
         assertEquals("/images/enemies/drill/escort-0123456789ab.png", drill.artUrl)
         assertEquals(
             listOf(
-                ForecastDrillRuleResponse("규칙 하나", "/images/ui/timeattack-rules/timeattackgeas_icon_fake_a-0123456789ab.png"),
+                ForecastDrillRuleResponse(
+                    "규칙 하나",
+                    "/images/ui/timeattack-rules/timeattackgeas_icon_fake_a-0123456789ab.png",
+                ),
                 ForecastDrillRuleResponse("규칙 둘", null),
             ),
             drill.rules,
@@ -282,7 +288,12 @@ class ForecastApiTest {
         val row = forecasts.forecast(now).items.single { it.kind == ScheduleKind.TACTICAL_CHALLENGE }
         assertEquals(ForecastState.CONFIRMED, row.state)
         assertEquals(
-            ForecastTacticalChallengeResponse(4, "Street_02", Terrain.STREET, "/images/ui/arena-maps/Street_02-0123456789ab.png"),
+            ForecastTacticalChallengeResponse(
+                4,
+                "Street_02",
+                Terrain.STREET,
+                "/images/ui/arena-maps/Street_02-0123456789ab.png",
+            ),
             row.tacticalChallenge,
         )
 
@@ -294,7 +305,15 @@ class ForecastApiTest {
             bare.tacticalChallenge,
         )
         dsl.execute("delete from raid_pictures where kind = 'arena-map'")
-        assertNull(forecasts.forecast(now).items.single { it.kind == ScheduleKind.TACTICAL_CHALLENGE }.tacticalChallenge!!.mapUrl)
+        assertNull(
+            forecasts
+                .forecast(now)
+                .items
+                .single {
+                    it.kind == ScheduleKind.TACTICAL_CHALLENGE
+                }.tacticalChallenge!!
+                .mapUrl,
+        )
     }
 
     /** Design standard 43.5 item 2: a boss row shows the My tactics card's pair, never the Insane art. */

@@ -217,7 +217,9 @@ internal object SchaleDbScheduleParser {
                         val rule = ruleId?.let { known[it] } ?: throw EntryException("a rule is not listed")
                         val name = rule.get("Name")?.takeIf { it.isString }?.stringValue()
                         val icon = rule.get("Icon")?.takeIf { it.isString }?.stringValue()
-                        if (name.isNullOrBlank() || name.length > MAX_RULE_NAME || icon == null || !RULE_ICON.matches(icon)) {
+                        if (name.isNullOrBlank() || name.length > MAX_RULE_NAME || icon == null ||
+                            !RULE_ICON.matches(icon)
+                        ) {
                             throw EntryException("rule $ruleId has no usable Name and Icon")
                         }
                         DrillRule(name, icon).takeUnless { LEFT_OUT_RULES.any { icon.startsWith(it) } }

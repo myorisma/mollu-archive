@@ -122,7 +122,9 @@ object BossArtFile {
             if (scale == null || !scale.isNumber) throw BossArtFileException("$label: scale is missing or not a number")
             val value = scale.decimalValue()
             if (value.stripTrailingZeros().scale() > 2 || value !in MULTI_FLOOR_RAID_SCALES) {
-                throw BossArtFileException("$label: scale $value is outside ${MULTI_FLOOR_RAID_SCALES.start}..${MULTI_FLOOR_RAID_SCALES.endInclusive} or has more than two decimals")
+                throw BossArtFileException(
+                    "$label: scale $value is outside ${MULTI_FLOOR_RAID_SCALES.start}..${MULTI_FLOOR_RAID_SCALES.endInclusive} or has more than two decimals",
+                )
             }
             MultiFloorRaidFace(
                 entry.requirePercent("x", label),

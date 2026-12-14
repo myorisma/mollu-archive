@@ -157,7 +157,12 @@ data class TacticalChallengeDetails(
         @JsonIgnore get() = mapKey?.let { key -> MAP_TERRAINS.entries.first { key.startsWith(it.key) }.value }
 
     companion object {
-        private val MAP_TERRAINS = mapOf("Indoor_" to Terrain.INDOOR, "Outdoor_" to Terrain.OUTDOOR, "Street_" to Terrain.STREET)
+        private val MAP_TERRAINS =
+            mapOf(
+                "Indoor_" to Terrain.INDOOR,
+                "Outdoor_" to Terrain.OUTDOOR,
+                "Street_" to Terrain.STREET,
+            )
 
         /** The in-game map pictures (design standard 52.6). */
         val MAP_KEYS: List<String> = MAP_TERRAINS.keys.flatMap { prefix -> (1..4).map { "${prefix}0$it" } }
