@@ -96,12 +96,19 @@ object DisplayName {
         val codePoints = name.codePoints().toArray()
         return when {
             codePoints.isEmpty() || codePoints.size > MAX_LENGTH -> null
-            codePoints.any { Character.getType(it) in INVISIBLE_CATEGORIES || it in BLANK_LOOKING } -> null
-            codePoints.none { Character.getType(it) in VISIBLE_CATEGORIES } -> null
+            !isShowable(codePoints) -> null
             comparable(name) in RESERVED -> null
             else -> name
         }
     }
+
+    /**
+     * The character rule, also the 명함's own line's (spec 6.2): no invisible or blank-looking
+     * character, and at least one that shows.
+     */
+    fun isShowable(codePoints: IntArray): Boolean =
+        codePoints.none { Character.getType(it) in INVISIBLE_CATEGORIES || it in BLANK_LOOKING } &&
+            codePoints.any { Character.getType(it) in VISIBLE_CATEGORIES }
 
     /**
      * The form a name is compared in against [RESERVED]: compatibility forms folded (NFKC, so a

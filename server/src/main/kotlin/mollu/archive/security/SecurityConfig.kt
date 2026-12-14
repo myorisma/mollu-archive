@@ -98,8 +98,9 @@ class SecurityConfig {
                 authorize(HttpMethod.DELETE, "/api/v1/me", hasRole(MEMBER))
                 authorize(HttpMethod.POST, "/api/v1/me/identities/*/link", hasRole(MEMBER))
                 authorize(HttpMethod.DELETE, "/api/v1/me/identities/*", hasRole(MEMBER))
-                // The member's passkeys (spec 8): the list and deleting one.
+                // The member's passkeys (spec 8): the list, renaming one and deleting one.
                 authorize(HttpMethod.GET, "/api/v1/me/passkeys", hasRole(MEMBER))
+                authorize(HttpMethod.PATCH, "/api/v1/me/passkeys/*", hasRole(MEMBER))
                 authorize(HttpMethod.DELETE, "/api/v1/me/passkeys/*", hasRole(MEMBER))
                 // Tactics (plan step 6, section 7). Reading one is open: the service applies the
                 // read rule. The author check of the writes is the service's too.

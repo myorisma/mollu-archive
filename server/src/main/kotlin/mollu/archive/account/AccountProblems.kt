@@ -32,6 +32,13 @@ enum class AccountError(
     SIGNUP_CLOSED(HttpStatus.FORBIDDEN, "signupClosed", "Sign-up is closed."),
     ALREADY_REGISTERED(HttpStatus.CONFLICT, "alreadyRegistered", "This login belongs to a member already."),
     PASSKEY_NOT_FOUND(HttpStatus.NOT_FOUND, "passkeyNotFound", "The member has no such passkey."),
+    INVALID_PASSKEY_LABEL(HttpStatus.BAD_REQUEST, "invalidPasskeyLabel", "The passkey name breaks the rules."),
+
+    // The 명함's fields (spec 6.2, 8).
+    INVALID_FRIEND_CODE(HttpStatus.BAD_REQUEST, "invalidFriendCode", "The friend code breaks the rules."),
+    INVALID_MEMBER_CODE(HttpStatus.BAD_REQUEST, "invalidMemberCode", "The member code breaks the rules."),
+    INVALID_NAMECARD_LINE(HttpStatus.BAD_REQUEST, "invalidNamecardLine", "The line breaks the rules."),
+    STUDENT_NOT_FOUND(HttpStatus.BAD_REQUEST, "studentNotFound", "There is no such student."),
 
     /** Spec 3.2: the last of Google and Discord stays; passkeys do not count. */
     LAST_SOCIAL_ACCOUNT(HttpStatus.CONFLICT, "lastSocialAccount", "The last social login cannot be unlinked."),

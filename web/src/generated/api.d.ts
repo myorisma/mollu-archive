@@ -241,7 +241,7 @@ export interface paths {
         delete: operations["deletePasskey"];
         options?: never;
         head?: never;
-        patch?: never;
+        patch: operations["renamePasskey"];
         trace?: never;
     };
     "/api/v1/me/tactics": {
@@ -895,10 +895,21 @@ export interface components {
         MeResponse: {
             /** @enum {string|null} */
             adminProvider?: "google" | "discord" | null;
+            cardLine?: string | null;
             displayName: string;
+            /** Format: int32 */
+            dutyStudentId?: number | null;
+            friendCode?: string | null;
             identities: components["schemas"]["IdentityResponse"][];
             /** Format: date-time */
             joinedAt: string;
+            memberCode?: string | null;
+            /** @enum {string} */
+            namecardBackground: "sky" | "sunset" | "night" | "triangles" | "plate" | "student";
+            namecardLine?: string | null;
+            /** @enum {string} */
+            namecardLineMode: "official" | "custom" | "hidden";
+            officialLine?: string | null;
             /** @enum {string} */
             role: "member" | "admin";
         };
@@ -1033,6 +1044,9 @@ export interface components {
             startHp?: components["schemas"]["StartHp"] | null;
             startSkills: number[];
             steps: components["schemas"]["Step"][];
+        };
+        PasskeyRenameRequest: {
+            label: string;
         };
         PasskeyResponse: {
             /** Format: date-time */
@@ -1551,7 +1565,16 @@ export interface components {
             defense?: string | null;
         };
         UpdateMeRequest: {
-            displayName: string;
+            displayName?: string | null;
+            /** Format: int32 */
+            dutyStudentId?: number | null;
+            friendCode?: string | null;
+            memberCode?: string | null;
+            /** @enum {string|null} */
+            namecardBackground?: "sky" | "sunset" | "night" | "triangles" | "plate" | "student" | null;
+            namecardLine?: string | null;
+            /** @enum {string|null} */
+            namecardLineMode?: "official" | "custom" | "hidden" | null;
         };
         VisibilityResponse: {
             /** Format: date-time */
@@ -2046,7 +2069,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The display name is changed. */
+            /** @description The fields sent are changed; the others are as they were. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2055,7 +2078,7 @@ export interface operations {
                     "application/json": components["schemas"]["MeResponse"];
                 };
             };
-            /** @description `code`: `invalidDisplayName`. Without a `code`: the body is not readable. */
+            /** @description `code`: `invalidDisplayName`, `invalidFriendCode`, `invalidMemberCode`, `invalidNamecardLine` or `studentNotFound` (the first field that breaks its rule; nothing is changed). Without a `code`: the body is not readable (an unknown background or line mode included). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -2244,6 +2267,66 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description `code`: `unauthenticated`. Not logged in as a member. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `passkeyNotFound`. The member has no passkey with this id (another member's included). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    renamePasskey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasskeyRenameRequest"];
+            };
+        };
+        responses: {
+            /** @description The passkey has its new name. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `code`: `invalidPasskeyLabel`. Without a `code`: the body is not readable. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
             };
             /** @description `code`: `unauthenticated`. Not logged in as a member. */
             401: {

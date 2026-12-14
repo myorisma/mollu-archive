@@ -493,7 +493,7 @@
                 }
               }
             },
-            "description" : "The display name is changed."
+            "description" : "The fields sent are changed; the others are as they were."
           },
           "400" : {
             "content" : {
@@ -503,7 +503,7 @@
                 }
               }
             },
-            "description" : "`code`: `invalidDisplayName`. Without a `code`: the body is not readable."
+            "description" : "`code`: `invalidDisplayName`, `invalidFriendCode`, `invalidMemberCode`, `invalidNamecardLine` or `studentNotFound` (the first field that breaks its rule; nothing is changed). Without a `code`: the body is not readable (an unknown background or line mode included)."
           },
           "401" : {
             "content" : {
@@ -699,6 +699,73 @@
         "responses" : {
           "204" : {
             "description" : "The passkey is deleted; it signs in no more."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`. Not logged in as a member."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `csrf`."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `passkeyNotFound`. The member has no passkey with this id (another member's included)."
+          }
+        },
+        "tags" : [ "passkey-controller" ]
+      },
+      "patch" : {
+        "operationId" : "renamePasskey",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PasskeyRenameRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "The passkey has its new name."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `invalidPasskeyLabel`. Without a `code`: the body is not readable."
           },
           "401" : {
             "content" : {
@@ -3141,8 +3208,18 @@
             "type" : [ "string", "null" ],
             "enum" : [ "google", "discord", null ]
           },
+          "cardLine" : {
+            "type" : [ "string", "null" ]
+          },
           "displayName" : {
             "type" : "string"
+          },
+          "dutyStudentId" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "friendCode" : {
+            "type" : [ "string", "null" ]
           },
           "identities" : {
             "type" : "array",
@@ -3154,12 +3231,29 @@
             "type" : "string",
             "format" : "date-time"
           },
+          "memberCode" : {
+            "type" : [ "string", "null" ]
+          },
+          "namecardBackground" : {
+            "type" : "string",
+            "enum" : [ "sky", "sunset", "night", "triangles", "plate", "student" ]
+          },
+          "namecardLine" : {
+            "type" : [ "string", "null" ]
+          },
+          "namecardLineMode" : {
+            "type" : "string",
+            "enum" : [ "official", "custom", "hidden" ]
+          },
+          "officialLine" : {
+            "type" : [ "string", "null" ]
+          },
           "role" : {
             "type" : "string",
             "enum" : [ "member", "admin" ]
           }
         },
-        "required" : [ "displayName", "identities", "joinedAt", "role" ]
+        "required" : [ "displayName", "identities", "joinedAt", "namecardBackground", "namecardLineMode", "role" ]
       },
       "Member" : {
         "type" : "object",
@@ -3497,6 +3591,15 @@
           }
         },
         "required" : [ "members", "startSkills", "steps" ]
+      },
+      "PasskeyRenameRequest" : {
+        "type" : "object",
+        "properties" : {
+          "label" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "label" ]
       },
       "PasskeyResponse" : {
         "type" : "object",
@@ -4911,10 +5014,30 @@
         "type" : "object",
         "properties" : {
           "displayName" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
+          },
+          "dutyStudentId" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "friendCode" : {
+            "type" : [ "string", "null" ]
+          },
+          "memberCode" : {
+            "type" : [ "string", "null" ]
+          },
+          "namecardBackground" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "sky", "sunset", "night", "triangles", "plate", "student", null ]
+          },
+          "namecardLine" : {
+            "type" : [ "string", "null" ]
+          },
+          "namecardLineMode" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "official", "custom", "hidden", null ]
           }
-        },
-        "required" : [ "displayName" ]
+        }
       },
       "VisibilityResponse" : {
         "type" : "object",
