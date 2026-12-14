@@ -361,9 +361,10 @@ test("a member's screens", async ({ context }, testInfo) => {
       renames += 1;
       await page.goto('/me');
       await waitForScreen(page, 'member');
-      await page.getByRole('textbox', { name: '새 닉네임' }).fill(`바뀐이름${renames}`);
-      await page.getByRole('button', { name: '바꾸기' }).click();
-      await expect(page.getByText('닉네임을 바꿨습니다.')).toBeVisible();
+      await page.getByRole('button', { name: '닉네임 수정' }).click();
+      await page.getByRole('textbox', { name: '닉네임' }).fill(`바뀐이름${renames}`);
+      await page.getByRole('button', { name: '저장' }).click();
+      await expect(page.getByText('닉네임을 수정했습니다.')).toBeVisible();
       await shoot(page, variant, 'member-renamed', testInfo);
     });
 

@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
-import type { Me } from '../api';
+import type { Me, Student } from '../api';
 import {
   clearCsrfCookie,
   fakeServer,
@@ -24,30 +24,59 @@ afterEach(() => {
   cleanup();
   clearCsrfCookie();
   vi.unstubAllGlobals();
+  Reflect.deleteProperty(navigator, 'clipboard');
   openAt('/');
 });
 
-function serveMember(me: Me, patch?: () => Response | Promise<Response>) {
+/** Made-up students for the 당번 picker. */
+function student(id: number, name: string): Student {
+  return {
+    aliases: [],
+    id,
+    name,
+    attackType: 'explosion',
+    defenseType: 'light',
+    releasedGlobal: true,
+    releasedJp: true,
+    role: 'striker',
+    imageUrl: null,
+    exTags: [],
+    hasUniqueItem: false,
+  };
+}
+
+const STUDENTS = [student(9001, '시험학생구'), student(9002, '시험학생이')];
+
+function serveMember(me: Me, patch?: (request: { body: unknown }) => Response | Promise<Response>) {
   return fakeServer({
     'GET /api/v1/me': () => Response.json(me),
     'PATCH /api/v1/me': patch ?? (() => Response.json(member({ displayName: '새이름' }))),
     'POST /logout': () => new Response(null, { status: 204 }),
-    'GET /api/v1/me/passkeys': () => Response.json({ passkeys: [] }),
+    'GET /api/v1/me/passkeys': () => Response.json([]),
+    'GET /api/v1/students': () => Response.json({ students: STUDENTS }),
   });
 }
 
-/** 프로필's definition list (direction.md 5.10b). */
-function details(): HTMLElement {
-  return document.querySelector('dl.details') as HTMLElement;
+/** The 명함 (direction.md 5.10b). */
+function card(): HTMLElement {
+  return screen.getByRole('region', { name: '명함' });
 }
 
-function nameInput(): HTMLInputElement {
-  return screen.getByRole('textbox', { name: '새 닉네임' }) as HTMLInputElement;
+async function openCard() {
+  render(<App />);
+  await screen.findByRole('region', { name: '명함' });
+  await act(() => settle());
 }
 
-function renameButton(): HTMLButtonElement {
-  return screen.getByRole('button', { name: '바꾸기' }) as HTMLButtonElement;
+function pencil(name: string): HTMLButtonElement {
+  return within(card()).getByRole('button', { name }) as HTMLButtonElement;
 }
+
+function field(name: string): HTMLInputElement {
+  return within(card()).getByRole('textbox', { name }) as HTMLInputElement;
+}
+
+const save = () => within(card()).getByRole('button', { name: /^저장/ }) as HTMLButtonElement;
 
 /** The sidebar, whose foot holds the account row (direction.md 31.1). */
 function accountPlace(): HTMLElement {
@@ -62,49 +91,67 @@ async function landedHome() {
 }
 
 describe('MePage', () => {
-  it("shows the member's name, role and join date under 프로필", async () => {
+  it('shows the 명함: the name line, no role, the join date and 로그아웃 at the foot', async () => {
     serveMember(member());
-    render(<App />);
+    await openCard();
 
-    await screen.findByRole('textbox', { name: '새 닉네임' });
-    const list = details();
-    expect(list.textContent).toContain('닉네임테스트선생 선생님');
-    expect(list.textContent).toContain('역할회원');
-    // The linked logins are the rows of 로그인 방법 now.
-    expect(list.textContent).not.toContain('연결된 로그인');
-    expect(screen.getByRole('heading', { level: 2, name: '프로필' })).toBeTruthy();
+    expect(card().querySelector('.namecard-name')?.textContent).toBe('테스트선생 선생님');
+    expect(card().textContent).not.toContain('역할');
+    const foot = card().querySelector('.namecard-foot') as HTMLElement;
     // 01:00 UTC is 10:00 in Korea, the same day.
-    expect(list.textContent).toContain('가입일2026년 11월 27일');
+    expect(foot.textContent).toContain('2026년 11월 27일 가입');
+    expect(within(foot).getByRole('button', { name: '로그아웃' }).className).toBe('quiet-action');
+    // No 당번 yet: the empty tile and "당번 학생 선택".
+    expect(card().querySelector('.namecard-face.is-empty')?.textContent).toBe('+');
+    expect(pencil('당번 학생 선택')).toBeTruthy();
+    expect(within(card()).getByRole('button', { name: '+ 친구 코드 입력' })).toBeTruthy();
+    expect(within(card()).getByRole('button', { name: '+ 회원 코드 입력' })).toBeTruthy();
   });
 
   it('gives the join date as the date in Korea', async () => {
     // 15:30 UTC on the 26th is 00:30 on the 27th in Korea.
     serveMember(member({ joinedAt: '2026-11-26T15:30:00Z' }));
-    render(<App />);
+    await openCard();
 
-    await screen.findByRole('textbox', { name: '새 닉네임' });
-    expect(details().textContent).toContain('가입일2026년 11월 27일');
+    expect(card().textContent).toContain('2026년 11월 27일 가입');
   });
 
-  it('says "관리자" for the admin', async () => {
+  it('draws 회원 탈퇴 as small text on the ground, and the admin gets the reason instead', async () => {
+    serveMember(member());
+    await openCard();
+    const leave = within(screen.getByRole('main')).getByRole('button', { name: '회원 탈퇴' });
+    expect(leave.classList).toContain('text-action-danger');
+    expect(leave.closest('.surface')).toBeNull();
+    expect(screen.queryByRole('heading', { name: '계정' })).toBeNull();
+    cleanup();
+
     serveMember(member({ role: 'admin' }));
-    render(<App />);
-
-    await screen.findByRole('textbox', { name: '새 닉네임' });
-    expect(details().textContent).toContain('역할관리자');
+    await openCard();
+    expect(screen.queryByRole('button', { name: '회원 탈퇴' })).toBeNull();
+    expect(screen.getByText('관리자 계정은 탈퇴할 수 없습니다.')).toBeTruthy();
   });
 
-  it('sends the new name with the CSRF token and shows what the server stored', async () => {
+  it('renames in place with the CSRF token, and gives the focus back to the ✎', async () => {
     const server = serveMember(member());
-    render(<App />);
-    await screen.findByRole('textbox', { name: '새 닉네임' });
+    await openCard();
 
-    fireEvent.change(nameInput(), { target: { value: '  새이름 ' } });
-    fireEvent.click(renameButton());
+    fireEvent.click(pencil('닉네임 수정'));
+    await act(() => settle());
+    const name = field('닉네임');
+    expect(document.activeElement).toBe(name);
+    expect([name.selectionStart, name.selectionEnd]).toEqual([0, 5]);
+    const hint = document.getElementById(name.getAttribute('aria-describedby') ?? '');
+    expect(hint?.textContent).toBe(
+      '화면에는 "이름 선생님"으로 보입니다. 앞뒤 공백을 뺀 1~16자입니다. (5/16자)',
+    );
 
-    expect((await screen.findByRole('status')).textContent).toBe('닉네임을 바꿨습니다.');
-    expect(details().textContent).toContain('새이름 선생님');
-    expect(nameInput().value).toBe('새이름');
+    fireEvent.change(name, { target: { value: '  새이름 ' } });
+    fireEvent.click(save());
+    await act(() => settle());
+
+    expect(within(card()).getByRole('status').textContent).toBe('닉네임을 수정했습니다.');
+    expect(card().querySelector('.namecard-name')?.textContent).toBe('새이름 선생님');
+    expect(document.activeElement).toBe(pencil('닉네임 수정'));
     // The account place shows the new name at once.
     expect(within(accountPlace()).getByText('새이름 선생님')).toBeTruthy();
 
@@ -114,110 +161,110 @@ describe('MePage', () => {
     expect(patch?.headers.get('X-XSRF-TOKEN')).toBe('me-token');
   });
 
-  it('sends once while the answer is out, and keeps the controls in the tab order', async () => {
+  it('sends once while the answer is out, never off (direction.md 51.4)', async () => {
     const held = heldAnswer();
     const server = serveMember(member(), held.answer);
-    render(<App />);
-    await screen.findByRole('textbox', { name: '새 닉네임' });
-    fireEvent.change(nameInput(), { target: { value: '새이름' } });
+    await openCard();
+    fireEvent.click(pencil('닉네임 수정'));
+    fireEvent.change(field('닉네임'), { target: { value: '새이름' } });
 
-    const send = renameButton();
+    const send = save();
+    expect(isOff(send)).toBe(false);
     fireEvent.click(send);
-
-    expect(isOff(send)).toBe(true);
-    // Not `disabled`: a disabled control drops the focus.
+    expect(send.textContent).toBe('저장하는 중');
     expect(send.disabled).toBe(false);
-    expect(nameInput().readOnly).toBe(true);
-    expect(nameInput().disabled).toBe(false);
+    expect(field('닉네임').readOnly).toBe(true);
     fireEvent.click(send);
     fireEvent.submit(send.closest('form') as HTMLFormElement);
     expect(server.requests().filter((request) => request === 'PATCH /api/v1/me')).toHaveLength(1);
 
     await act(async () => held.release(Response.json(member({ displayName: '새이름' }))));
-    expect((await screen.findByRole('status')).textContent).toBe('닉네임을 바꿨습니다.');
-    // The same name again is no change: the button is off, but still not `disabled`.
-    expect(isOff(renameButton())).toBe(true);
-    expect(renameButton().disabled).toBe(false);
-    expect(nameInput().readOnly).toBe(false);
+    expect(within(card()).getByRole('status').textContent).toBe('닉네임을 수정했습니다.');
   });
 
-  it('keeps the button off for the same name, an empty one and one too long', async () => {
+  it('sends nothing for an empty name or one too long, and keeps the field with the reason', async () => {
     const server = serveMember(member());
-    render(<App />);
-    await screen.findByRole('textbox', { name: '새 닉네임' });
+    await openCard();
+    fireEvent.click(pencil('닉네임 수정'));
 
-    expect(isOff(renameButton())).toBe(true);
-    fireEvent.change(nameInput(), { target: { value: ' 테스트선생 ' } });
-    expect(isOff(renameButton())).toBe(true);
-    fireEvent.change(nameInput(), { target: { value: '' } });
-    expect(isOff(renameButton())).toBe(true);
-    fireEvent.change(nameInput(), { target: { value: '가'.repeat(17) } });
-    expect(isOff(renameButton())).toBe(true);
-    fireEvent.click(renameButton());
+    for (const value of ['', '가'.repeat(17)]) {
+      fireEvent.change(field('닉네임'), { target: { value } });
+      fireEvent.click(save());
+      await act(() => settle());
+      const reason = within(card()).getByRole('alert');
+      expect(reason.textContent).toBe('앞뒤 공백을 뺀 1~16자로 입력해 주세요.');
+      expect(field('닉네임').getAttribute('aria-describedby')).toContain(reason.id);
+      expect(document.activeElement).toBe(field('닉네임'));
+    }
     expect(server.requests()).not.toContain('PATCH /api/v1/me');
-    fireEvent.change(nameInput(), { target: { value: '가'.repeat(16) } });
-    expect(isOff(renameButton())).toBe(false);
+
+    // The same name closes the field without a request.
+    fireEvent.change(field('닉네임'), { target: { value: ' 테스트선생 ' } });
+    fireEvent.click(save());
+    await act(() => settle());
+    expect(within(card()).queryByRole('textbox')).toBeNull();
+    expect(server.requests()).not.toContain('PATCH /api/v1/me');
+
     // 16 Hangul syllables as 32 jamo (NFD): the server counts them after NFC.
-    fireEvent.change(nameInput(), { target: { value: '가'.normalize('NFD').repeat(16) } });
-    expect(isOff(renameButton())).toBe(false);
+    fireEvent.click(pencil('닉네임 수정'));
+    fireEvent.change(field('닉네임'), { target: { value: '가'.normalize('NFD').repeat(16) } });
+    fireEvent.click(save());
+    expect(server.requests()).toContain('PATCH /api/v1/me');
   });
 
-  it('says what turns the button on', async () => {
+  it('cancels with 취소 and Escape, the focus back on the ✎', async () => {
     serveMember(member());
-    render(<App />);
-    await screen.findByRole('textbox', { name: '새 닉네임' });
+    await openCard();
 
-    // Off at first: without the hint a screen reader says only that it cannot be used.
-    expect(isOff(renameButton())).toBe(true);
-    const hintId = renameButton().getAttribute('aria-describedby') ?? '';
-    expect(document.getElementById(hintId)?.textContent).toBe(
-      '지금 닉네임과 다른 1~16자 이름을 입력하면 바꿀 수 있습니다.',
-    );
+    fireEvent.click(pencil('닉네임 수정'));
+    fireEvent.click(within(card()).getByRole('button', { name: '취소' }));
+    await act(() => settle());
+    expect(within(card()).queryByRole('textbox')).toBeNull();
+    expect(document.activeElement).toBe(pencil('닉네임 수정'));
+
+    fireEvent.click(pencil('닉네임 수정'));
+    fireEvent.keyDown(field('닉네임'), { key: 'Escape' });
+    await act(() => settle());
+    expect(within(card()).queryByRole('textbox')).toBeNull();
+    expect(document.activeElement).toBe(pencil('닉네임 수정'));
   });
 
   it("shows the server's reason when the name is refused, and keeps the old one", async () => {
     serveMember(member(), () => problem(400, 'invalidDisplayName'));
-    render(<App />);
-    await screen.findByRole('textbox', { name: '새 닉네임' });
+    await openCard();
+    fireEvent.click(pencil('닉네임 수정'));
+    fireEvent.change(field('닉네임'), { target: { value: 'admin' } });
+    fireEvent.click(save());
+    await act(() => settle());
 
-    fireEvent.change(nameInput(), { target: { value: 'admin' } });
-    fireEvent.click(renameButton());
-
-    expect(
-      (await within(screen.getByRole('main')).findByText(/쓸 수 없는 닉네임입니다/)).getAttribute(
-        'role',
-      ),
-    ).toBe('alert');
-    expect(details().textContent).toContain('테스트선생 선생님');
-    expect(isOff(renameButton())).toBe(false);
+    expect(within(card()).getByRole('alert').textContent).toMatch(/쓸 수 없는 닉네임입니다/);
+    expect(field('닉네임').value).toBe('admin');
+    expect(within(accountPlace()).getByText('테스트선생 선생님')).toBeTruthy();
   });
 
   it('goes home with the login notice when the session ended meanwhile', async () => {
     serveMember(member(), notLoggedIn);
-    render(<App />);
-    await screen.findByRole('textbox', { name: '새 닉네임' });
-
-    fireEvent.change(nameInput(), { target: { value: '새이름' } });
-    fireEvent.click(renameButton());
+    await openCard();
+    fireEvent.click(pencil('닉네임 수정'));
+    fireEvent.change(field('닉네임'), { target: { value: '새이름' } });
+    fireEvent.click(save());
 
     // As a guest who opened the page (spec 7): home, with the notice and 로그인 opening the popup.
     const main = screen.getByRole('main');
     expect((await within(main).findByRole('status')).textContent).toBe(
       '로그인하면 볼 수 있는 페이지예요',
     );
-    const login = within(main).getByRole('button', { name: '로그인' });
-    expect(login.getAttribute('aria-haspopup')).toBe('dialog');
-    expect(screen.getByRole('heading', { level: 1, name: '몰루 아카이브' })).toBeTruthy();
+    expect(within(main).getByRole('button', { name: '로그인' }).getAttribute('aria-haspopup')).toBe(
+      'dialog',
+    );
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 
-  it('logs out from the page', async () => {
+  it('logs out from the foot', async () => {
     const server = serveMember(member());
-    render(<App />);
-    await screen.findByRole('textbox', { name: '새 닉네임' });
+    await openCard();
 
-    const main = screen.getByRole('main');
-    fireEvent.click(within(main).getByRole('button', { name: '로그아웃' }));
+    fireEvent.click(within(card()).getByRole('button', { name: '로그아웃' }));
 
     await landedHome();
     // Logging out is no surprise: no alert.
@@ -228,12 +275,11 @@ describe('MePage', () => {
   it('stays logged out when a rename answers after the logout', async () => {
     const held = heldAnswer();
     serveMember(member(), held.answer);
-    render(<App />);
-    await screen.findByRole('textbox', { name: '새 닉네임' });
-
-    fireEvent.change(nameInput(), { target: { value: '새이름' } });
-    fireEvent.click(renameButton());
-    fireEvent.click(within(screen.getByRole('main')).getByRole('button', { name: '로그아웃' }));
+    await openCard();
+    fireEvent.click(pencil('닉네임 수정'));
+    fireEvent.change(field('닉네임'), { target: { value: '새이름' } });
+    fireEvent.click(save());
+    fireEvent.click(within(card()).getByRole('button', { name: '로그아웃' }));
     await landedHome();
 
     await act(async () => {
@@ -246,6 +292,194 @@ describe('MePage', () => {
     expect(within(accountPlace()).queryByText('새이름 선생님')).toBeNull();
   });
 
+  it('lets a name from before the 16-letter rule wrap, never cut', async () => {
+    serveMember(member({ displayName: '가'.repeat(30) }));
+    await openCard();
+
+    expect(card().querySelector('.namecard-name')?.classList).toContain('is-legacy');
+  });
+});
+
+describe('the 명함 codes', () => {
+  it('turns letters uppercase as typed, keeping the caret, and saves the code', async () => {
+    const server = serveMember(member(), () => Response.json(member({ friendCode: 'ABCDEFG' })));
+    await openCard();
+    fireEvent.click(within(card()).getByRole('button', { name: '+ 친구 코드 입력' }));
+    const code = field('친구 코드');
+    expect(code.getAttribute('autocapitalize')).toBe('characters');
+    expect(code.getAttribute('spellcheck')).toBe('false');
+    expect(code.getAttribute('autocomplete')).toBe('off');
+
+    // As a browser types: the value and the caret first, then the input event.
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(
+      code,
+      'abXdefg',
+    );
+    code.setSelectionRange(2, 3);
+    fireEvent.input(code);
+    expect(code.value).toBe('ABXDEFG');
+    expect([code.selectionStart, code.selectionEnd]).toEqual([2, 3]);
+
+    fireEvent.click(save());
+    await act(() => settle());
+    expect(server.sent.find((request) => request.method === 'PATCH')?.body).toEqual({
+      friendCode: 'ABXDEFG',
+    });
+    expect(card().querySelector('.done')?.textContent).toBe('친구 코드를 수정했습니다.');
+    expect(card().querySelector('.namecard-code-text')?.textContent).toBe('ABCDEFG');
+    expect(pencil('친구 코드 수정')).toBeTruthy();
+  });
+
+  it('leaves the value alone while an IME composes, and turns it at the end', async () => {
+    serveMember(member());
+    await openCard();
+    fireEvent.click(within(card()).getByRole('button', { name: '+ 회원 코드 입력' }));
+    const code = field('회원 코드');
+
+    fireEvent.compositionStart(code);
+    fireEvent.change(code, { target: { value: 'ab' } });
+    expect(code.value).toBe('ab');
+    fireEvent.compositionEnd(code);
+    expect(code.value).toBe('AB');
+  });
+
+  it('refuses a code off its rule without a request, and clears one saved empty', async () => {
+    const server = serveMember(member({ friendCode: 'ABCDEFG' }), () =>
+      Response.json(member({ friendCode: null })),
+    );
+    await openCard();
+    fireEvent.click(pencil('친구 코드 수정'));
+
+    fireEvent.change(field('친구 코드'), { target: { value: 'AB1' } });
+    fireEvent.click(save());
+    await act(() => settle());
+    expect(within(card()).getByRole('alert').textContent).toBe(
+      '친구 코드는 영문 대문자 6~12자입니다.',
+    );
+    expect(server.requests()).not.toContain('PATCH /api/v1/me');
+
+    fireEvent.change(field('친구 코드'), { target: { value: '  ' } });
+    fireEvent.click(save());
+    await act(() => settle());
+    expect(server.sent.find((request) => request.method === 'PATCH')?.body).toEqual({
+      friendCode: '',
+    });
+    expect(within(card()).getByRole('status').textContent).toBe('친구 코드를 삭제했습니다.');
+    expect(within(card()).getByRole('button', { name: '+ 친구 코드 입력' })).toBeTruthy();
+  });
+
+  it('copies a code, and says how when the clipboard is refused', async () => {
+    serveMember(member({ memberCode: 'AB12CD34EF' }));
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    await openCard();
+
+    fireEvent.click(within(card()).getByRole('button', { name: '복사' }));
+    await act(() => settle());
+    expect(writeText).toHaveBeenCalledWith('AB12CD34EF');
+    expect(card().querySelector('.namecard-copied')?.textContent).toBe('복사했습니다');
+
+    writeText.mockImplementation(() => Promise.reject(new DOMException('no', 'NotAllowedError')));
+    fireEvent.click(within(card()).getByRole('button', { name: '복사' }));
+    await act(() => settle());
+    expect(within(card()).getByRole('alert').textContent).toBe(
+      '복사하지 못했습니다. 길게 눌러 복사해 주세요.',
+    );
+    expect(window.getSelection()?.toString()).toBe('AB12CD34EF');
+  });
+});
+
+describe('the 대표 대사', () => {
+  it("names the 당번 under the official line only, never under the member's own", async () => {
+    serveMember(
+      member({
+        dutyStudentId: 9002,
+        namecardLineMode: 'official',
+        officialLine: '시험 대사 하나.\n둘.',
+        cardLine: '시험 대사 하나.\n둘.',
+      }),
+    );
+    await openCard();
+    const quote = card().querySelector('.namecard-quote') as HTMLElement;
+    expect(quote.querySelector('p')?.textContent).toBe('“시험 대사 하나.\n둘.”');
+    expect(quote.querySelector('figcaption')?.textContent).toBe('시험학생이');
+    cleanup();
+
+    serveMember(
+      member({ dutyStudentId: 9002, namecardLineMode: 'custom', cardLine: '내가 쓴 말' }),
+    );
+    await openCard();
+    const own = card().querySelector('.namecard-quote') as HTMLElement;
+    expect(own.querySelector('p')?.textContent).toBe('“내가 쓴 말”');
+    expect(own.querySelector('figcaption')).toBeNull();
+    cleanup();
+
+    // Official mode for a 당번 with no recruit line: the server falls back to the member's own.
+    serveMember(
+      member({
+        dutyStudentId: 9002,
+        namecardLineMode: 'official',
+        officialLine: null,
+        namecardLine: '내가 쓴 말',
+        cardLine: '내가 쓴 말',
+      }),
+    );
+    await openCard();
+    const fallback = card().querySelector('.namecard-quote') as HTMLElement;
+    expect(fallback.querySelector('p')?.textContent).toBe('“내가 쓴 말”');
+    expect(fallback.querySelector('figcaption')).toBeNull();
+  });
+});
+
+describe('the 당번 학생', () => {
+  it('keeps its button on when the list fails, says why, and loads it again on a press', async () => {
+    let tries = 0;
+    fakeServer({
+      'GET /api/v1/me': () => Response.json(member({ dutyStudentId: 9002 })),
+      'GET /api/v1/me/passkeys': () => Response.json([]),
+      'GET /api/v1/students': () =>
+        tries++ === 0 ? problem(500) : Response.json({ students: STUDENTS }),
+    });
+    await openCard();
+
+    const change = pencil('변경');
+    expect(isOff(change)).toBe(false);
+    const reason = within(card()).getByRole('alert');
+    expect(reason.textContent).toBe(
+      '학생 목록을 불러오지 못했습니다. 다시 누르면 다시 불러옵니다.',
+    );
+    expect(change.getAttribute('aria-describedby')).toBe(reason.id);
+
+    fireEvent.click(change);
+    await act(() => settle());
+    expect(tries).toBe(2);
+    expect(screen.getByRole('dialog', { name: '당번 학생 선택' })).toBeTruthy();
+    expect(card().querySelector('.namecard-duty-name')?.textContent).toBe('시험학생이');
+    expect(within(card()).queryByRole('alert')).toBeNull();
+  });
+
+  it('picks one in the single-pick picker and saves it at once', async () => {
+    const server = serveMember(member(), () => Response.json(member({ dutyStudentId: 9002 })));
+    await openCard();
+
+    fireEvent.click(pencil('당번 학생 선택'));
+    const picker = screen.getByRole('dialog', { name: '당번 학생 선택' });
+    fireEvent.change(within(picker).getByRole('combobox', { name: '이름으로 찾기' }), {
+      target: { value: '시험학생이' },
+    });
+    fireEvent.click(within(picker).getByRole('option', { name: '시험학생이' }));
+    await act(() => settle());
+
+    expect(server.sent.find((request) => request.method === 'PATCH')?.body).toEqual({
+      dutyStudentId: 9002,
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(card().querySelector('.namecard-duty-name')?.textContent).toBe('시험학생이');
+    expect(pencil('변경')).toBeTruthy();
+  });
+});
+
+describe('MePage for a visitor', () => {
   it('asks a visitor to log in (401)', async () => {
     fakeServer({ 'GET /api/v1/me': notLoggedIn });
     render(<App />);

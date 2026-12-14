@@ -92,6 +92,9 @@ const localOnly = { proxy: { server: 'http://127.0.0.1:9', bypass: 'localhost,12
  */
 const EDITOR_AND_READ = /[\\/](editor|editor-[a-z-]+|read|share|list)\.spec\.ts$/;
 
+/** 내 정보's 패스키 추가 dialog, whose WebAuthn start each engine checks in its own way. */
+const PASSKEY_ADD = /[\\/]passkey-add\.spec\.ts$/;
+
 /**
  * Firefox runs only when MOLLU_E2E_FIREFOX=1 is set: once, as a full run, before each develop →
  * main release (`gradlew e2eRelease`, `mollu e2e-release`). The run for each pull request
@@ -135,21 +138,22 @@ export default defineConfig({
       metadata: { theme: 'dark' },
       testMatch: /theme\.spec\.ts/,
     },
-    // The rest (accounts, legal pages, theme) runs in Chromium only, to keep the run short.
+    // The rest (accounts but the passkey dialog, legal pages, theme) runs in Chromium only, to keep
+    // the run short.
     // Firefox only in the release run (withFirefox above).
     ...(withFirefox
       ? [
           {
             name: 'firefox',
             use: { ...devices['Desktop Firefox'], ...localOnly },
-            testMatch: [EDITOR_AND_READ, FONT_METRICS],
+            testMatch: [EDITOR_AND_READ, PASSKEY_ADD, FONT_METRICS],
           },
         ]
       : []),
     {
       name: 'webkit',
       use: { ...devices['Desktop Safari'], ...localOnly },
-      testMatch: [EDITOR_AND_READ, FONT_METRICS],
+      testMatch: [EDITOR_AND_READ, PASSKEY_ADD, FONT_METRICS],
     },
     {
       // Released Safari, which ignores the font's metric overrides (FONT_METRICS above).

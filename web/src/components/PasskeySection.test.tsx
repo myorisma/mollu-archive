@@ -45,6 +45,17 @@ async function openMe(
   return server;
 }
 
+/** Opens the 패스키 추가 dialog: its name field and 등록. */
+function openAdd() {
+  fireEvent.click(within(section()).getByRole('button', { name: '+ 패스키 추가' }));
+  const dialog = screen.getByRole('dialog', { name: '패스키 추가' });
+  return {
+    dialog,
+    name: within(dialog).getByRole('textbox', { name: '패스키 이름' }) as HTMLInputElement,
+    register: () => within(dialog).getByRole('button', { name: /등록/ }),
+  };
+}
+
 const section = () =>
   screen.getByRole('heading', { level: 3, name: '패스키' }).closest('section') as HTMLElement;
 
@@ -86,19 +97,69 @@ const REGISTER_OPTIONS = {
 };
 
 describe('PasskeySection (내 정보)', () => {
-  it('lists the passkeys with their names and days, each with its 지우기', async () => {
+  it('lists the passkeys with their names, ✎ and days, each with its 삭제', async () => {
     await openMe();
 
     const rows = within(section()).getAllByRole('listitem');
-    expect(rows.map((row) => row.textContent)).toEqual(['휴대폰2026년 12월 1일 등록삭제']);
+    expect(rows.map((row) => row.textContent)).toEqual(['휴대폰✎2026년 12월 1일 등록삭제']);
+    expect(within(rows[0]).getByRole('button', { name: '패스키 이름 수정' })).toBeTruthy();
     expect(within(rows[0]).getByRole('button', { name: '삭제: 휴대폰' })).toBeTruthy();
+    // No add field on the page: adding is the dialog's.
+    expect(within(section()).queryByRole('textbox')).toBeNull();
   });
 
   it('draws no list with no passkey', async () => {
     await openMe(() => Response.json([]));
 
     expect(within(section()).queryByRole('list')).toBeNull();
-    expect(within(section()).getByRole('button', { name: '패스키 등록' })).toBeTruthy();
+    expect(within(section()).getByRole('button', { name: '+ 패스키 추가' })).toBeTruthy();
+  });
+
+  it('renames one in place, and gives the focus back to its ✎', async () => {
+    const server = await openMe(undefined, {
+      [`PATCH /api/v1/me/passkeys/${KEY.id}`]: () => new Response(null, { status: 204 }),
+    });
+    fireEvent.click(within(section()).getByRole('button', { name: '패스키 이름 수정' }));
+    const field = within(section()).getByRole('textbox', {
+      name: '패스키 이름',
+    }) as HTMLInputElement;
+    await act(() => settle());
+    expect(document.activeElement).toBe(field);
+    expect([field.selectionStart, field.selectionEnd]).toEqual([0, 3]);
+    // 삭제 steps aside while the row is a field.
+    expect(within(section()).queryByRole('button', { name: '삭제: 휴대폰' })).toBeNull();
+
+    fireEvent.change(field, { target: { value: ' 노트북 ' } });
+    fireEvent.click(within(section()).getByRole('button', { name: '저장' }));
+    await act(() => settle());
+
+    const sent = server.sent.find((request) => request.method === 'PATCH');
+    expect(sent?.body).toEqual({ label: '노트북' });
+    expect(sent?.headers.get('X-XSRF-TOKEN')).toBe('passkey-token');
+    expect(within(section()).getByRole('listitem').textContent).toContain('노트북');
+    expect(within(section()).getByRole('status').textContent).toBe('패스키 이름을 수정했습니다.');
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('패스키 이름 수정');
+  });
+
+  it('keeps the field with the reason for a name the rule refuses, and Escape cancels', async () => {
+    const server = await openMe();
+    fireEvent.click(within(section()).getByRole('button', { name: '패스키 이름 수정' }));
+    const field = within(section()).getByRole('textbox', { name: '패스키 이름' });
+
+    fireEvent.change(field, { target: { value: '가'.repeat(41) } });
+    const save = within(section()).getByRole('button', { name: '저장' });
+    expect(save.getAttribute('aria-disabled')).toBeNull();
+    fireEvent.click(save);
+    await act(() => settle());
+    const reason = within(section()).getByRole('alert');
+    expect(reason.textContent).toContain('쓸 수 없는 패스키 이름입니다.');
+    expect(field.getAttribute('aria-describedby')).toBe(reason.id);
+    expect(server.sent.some((request) => request.method === 'PATCH')).toBe(false);
+
+    fireEvent.keyDown(field, { key: 'Escape' });
+    await act(() => settle());
+    expect(within(section()).queryByRole('textbox')).toBeNull();
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('패스키 이름 수정');
   });
 
   it('deletes one after the confirm, and lists again', async () => {
@@ -138,18 +199,26 @@ describe('PasskeySection (내 정보)', () => {
     );
   });
 
-  it('registers under the typed name through the framework, and lists again', async () => {
+  it('registers under the typed name from the dialog, and lists again', async () => {
     passkeyBrowser(() => Promise.resolve());
     let lists = 0;
     const server = await openMe(() => Response.json(lists++ === 0 ? [] : [KEY]), {
       ...REGISTER_OPTIONS,
       'POST /webauthn/register': () => Response.json({ success: true }),
     });
-    const name = within(section()).getByRole('textbox', { name: '패스키 이름' });
-    expect(name.getAttribute('placeholder')).toBe('패스키 1');
+    const { dialog, name, register } = openAdd();
+    expect(dialog.textContent).toContain(
+      '등록하면 다음부터 로그인 팝업의 "패스키로 로그인"으로 로그인할 수 있습니다.',
+    );
+    expect(name.value).toBe('패스키 1');
+    expect(name.getAttribute('aria-describedby')).toBeTruthy();
 
     fireEvent.change(name, { target: { value: ' 노트북 ' } });
-    fireEvent.click(within(section()).getByRole('button', { name: '패스키 등록' }));
+    fireEvent.click(register());
+    expect(register().textContent).toBe('등록하는 중');
+    expect(within(dialog).getByRole('status').textContent).toBe(
+      '브라우저 창에서 패스키를 만들어 주세요',
+    );
     await act(() => settle());
 
     const sent = server.sent.find((request) => request.url === '/webauthn/register');
@@ -170,70 +239,58 @@ describe('PasskeySection (내 정보)', () => {
     const options = vi.mocked(navigator.credentials.create).mock.calls[0][0]?.publicKey;
     expect(new Uint8Array(options?.challenge as ArrayBuffer)).toEqual(new Uint8Array([1, 2, 3]));
     expect(new Uint8Array(options?.user.id as ArrayBuffer)).toEqual(new Uint8Array([4, 5]));
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(within(section()).getByRole('status').textContent).toBe('패스키를 등록했습니다.');
-    expect((name as HTMLInputElement).value).toBe('');
     expect(within(section()).getAllByRole('listitem')).toHaveLength(1);
   });
 
-  it('counts the name in code points as the server does, and holds a longer one', async () => {
-    const server = await openMe();
-    const name = within(section()).getByRole('textbox', { name: '패스키 이름' });
-    const register = within(section()).getByRole('button', { name: '패스키 등록' });
+  it('suggests the first free 패스키 N, and holds a name the rule refuses', async () => {
+    const taken = [KEY, { ...KEY, id: 'Mg', label: '패스키 3' }];
+    const server = await openMe(() => Response.json(taken));
+    const { name, register } = openAdd();
+    expect(name.value).toBe('패스키 4');
 
-    // 21 emoji are 42 UTF-16 units but 21 code points: whole, and no line.
-    fireEvent.change(name, { target: { value: '😀'.repeat(21) } });
-    expect((name as HTMLInputElement).value).toBe('😀'.repeat(21));
-    expect(within(section()).queryByRole('alert')).toBeNull();
-
+    // 21 emoji are 42 UTF-16 units but 21 code points: within the 40.
     fireEvent.change(name, { target: { value: '가'.repeat(41) } });
-    expect(within(section()).getByRole('alert').textContent).toBe('이름은 40자까지입니다.');
-    expect(register.getAttribute('aria-disabled')).toBe('true');
-    fireEvent.click(register);
+    expect(register().getAttribute('aria-disabled')).toBeNull();
+    fireEvent.click(register());
     await act(() => settle());
+    expect(screen.getByRole('dialog').querySelector('[role="alert"]')?.textContent).toContain(
+      '쓸 수 없는 패스키 이름입니다.',
+    );
     expect(server.sent.some((request) => request.url.startsWith('/webauthn'))).toBe(false);
   });
 
-  it('names an unnamed passkey by its number', async () => {
-    passkeyBrowser(() => Promise.resolve());
-    const server = await openMe(undefined, {
-      ...REGISTER_OPTIONS,
-      'POST /webauthn/register': () => Response.json({ success: true }),
-    });
-
-    fireEvent.click(within(section()).getByRole('button', { name: '패스키 등록' }));
-    await act(() => settle());
-
-    const sent = server.sent.find((request) => request.url === '/webauthn/register');
-    expect(sent?.body).toMatchObject({ publicKey: { label: '패스키 2' } });
-  });
-
-  it('says a registration the browser did not finish, and one this browser cannot do', async () => {
+  it('keeps the dialog with the line and 다시 등록 when the browser did not finish', async () => {
     passkeyBrowser(() => Promise.reject(new DOMException('no', 'NotAllowedError')));
     await openMe(undefined, REGISTER_OPTIONS);
-    fireEvent.click(within(section()).getByRole('button', { name: '패스키 등록' }));
+    const { dialog, register } = openAdd();
+    fireEvent.click(register());
     await act(() => settle());
-    expect(within(section()).getByRole('alert').textContent).toBe(
+
+    expect(within(dialog).getByRole('alert').textContent).toBe(
       '패스키를 등록하지 않았습니다. 다시 누르면 등록할 수 있습니다.',
     );
-    cleanup();
-    Reflect.deleteProperty(navigator, 'credentials');
-    vi.unstubAllGlobals();
-
-    await openMe();
-    fireEvent.click(within(section()).getByRole('button', { name: '패스키 등록' }));
-    await act(() => settle());
-    expect(within(section()).getByRole('alert').textContent).toBe(
-      '이 브라우저에서는 패스키를 쓸 수 없습니다.',
-    );
+    expect(register().textContent).toBe('다시 등록');
+    expect(screen.getByRole('dialog', { name: '패스키 추가' })).toBeTruthy();
   });
 
-  it('says this device already has a passkey when the browser refuses a second one', async () => {
+  it('says this browser cannot do passkeys, and this device already has one', async () => {
+    await openMe();
+    let add = openAdd();
+    fireEvent.click(add.register());
+    await act(() => settle());
+    expect(within(add.dialog).getByRole('alert').textContent).toBe(
+      '이 브라우저에서는 패스키를 쓸 수 없습니다.',
+    );
+    cleanup();
+
     passkeyBrowser(() => Promise.reject(new DOMException('excluded', 'InvalidStateError')));
     const server = await openMe(undefined, REGISTER_OPTIONS);
-    fireEvent.click(within(section()).getByRole('button', { name: '패스키 등록' }));
+    add = openAdd();
+    fireEvent.click(add.register());
     await act(() => settle());
-
-    expect(within(section()).getByRole('alert').textContent).toBe(
+    expect(within(add.dialog).getByRole('alert').textContent).toBe(
       '이 기기에는 이미 등록한 패스키가 있습니다.',
     );
     expect(server.sent.some((request) => request.url === '/webauthn/register')).toBe(false);
