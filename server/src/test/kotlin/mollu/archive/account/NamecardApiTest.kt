@@ -133,9 +133,15 @@ class NamecardApiTest : AccountDbTest() {
         val refused =
             listOf(
                 """{"friendCode":"ABCDE"}""" to AccountError.INVALID_FRIEND_CODE,
+                // Exactly eight letters (spec 6.2): seven and nine are refused.
+                """{"friendCode":"ABCDEFG"}""" to AccountError.INVALID_FRIEND_CODE,
+                """{"friendCode":"ABCDEFGHI"}""" to AccountError.INVALID_FRIEND_CODE,
                 """{"friendCode":"ABCDEFGHIJKLM"}""" to AccountError.INVALID_FRIEND_CODE,
                 """{"friendCode":"ABCD1234"}""" to AccountError.INVALID_FRIEND_CODE,
                 """{"memberCode":"A1B2C3D4E"}""" to AccountError.INVALID_MEMBER_CODE,
+                // Exactly thirteen: twelve and fourteen are refused.
+                """{"memberCode":"A1B2C3D4E5F6"}""" to AccountError.INVALID_MEMBER_CODE,
+                """{"memberCode":"A1B2C3D4E5F6GH"}""" to AccountError.INVALID_MEMBER_CODE,
                 """{"memberCode":"A1B2-C3D4-E5F6"}""" to AccountError.INVALID_MEMBER_CODE,
                 """{"memberCode":"가1B2C3D4E5F6"}""" to AccountError.INVALID_MEMBER_CODE,
                 json.writeValueAsString(mapOf("namecardLine" to "가".repeat(41))) to AccountError.INVALID_NAMECARD_LINE,

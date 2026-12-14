@@ -17,8 +17,8 @@ const byName = (a: Student, b: Student) => a.name.localeCompare(b.name, 'ko') ||
 
 /** The code rules of spec 6.2 (AI picks until confirmed), as the server checks them. */
 const CODES = {
-  friendCode: { label: '친구 코드', pattern: /^[A-Z]{6,12}$/, error: 'invalidFriendCode' },
-  memberCode: { label: '회원 코드', pattern: /^[A-Z0-9]{10,16}$/, error: 'invalidMemberCode' },
+  friendCode: { label: '친구 코드', pattern: /^[A-Z]{8}$/, error: 'invalidFriendCode' },
+  memberCode: { label: '회원 코드', pattern: /^[A-Z0-9]{13}$/, error: 'invalidMemberCode' },
 } as const;
 
 type CodeField = keyof typeof CODES;

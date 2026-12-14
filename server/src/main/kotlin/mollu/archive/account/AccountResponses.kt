@@ -45,9 +45,9 @@ data class UpdateMeRequest(
     /** The 당번 학생's ID; `null` clears it (left out: unchanged). */
     @field:Schema(types = ["integer", "null"], format = "int32")
     val dutyStudentId: Optional<Int>? = null,
-    /** Upper-case letters, 6 to 12 (spaces dropped, case folded); `""` clears it. */
+    /** Exactly 8 upper-case letters (spaces dropped, case folded); `""` clears it. */
     val friendCode: String? = null,
-    /** Upper-case letters and digits, 10 to 16 (spaces dropped, case folded); `""` clears it. */
+    /** Exactly 13 upper-case letters and digits (spaces dropped, case folded); `""` clears it. */
     val memberCode: String? = null,
     val namecardBackground: NamecardBackground? = null,
     val namecardLineMode: NamecardLineMode? = null,

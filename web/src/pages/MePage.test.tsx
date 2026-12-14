@@ -306,7 +306,7 @@ describe('MePage', () => {
 
 describe('the 명함 codes', () => {
   it('turns letters uppercase as typed, keeping the caret, and saves the code', async () => {
-    const server = serveMember(member(), () => Response.json(member({ friendCode: 'ABCDEFG' })));
+    const server = serveMember(member(), () => Response.json(member({ friendCode: 'ABCDEFGH' })));
     await openCard();
     fireEvent.click(within(card()).getByRole('button', { name: '+ 친구 코드 입력' }));
     const code = field('친구 코드');
@@ -317,20 +317,20 @@ describe('the 명함 codes', () => {
     // As a browser types: the value and the caret first, then the input event.
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(
       code,
-      'abXdefg',
+      'abXdefgh',
     );
     code.setSelectionRange(2, 3);
     fireEvent.input(code);
-    expect(code.value).toBe('ABXDEFG');
+    expect(code.value).toBe('ABXDEFGH');
     expect([code.selectionStart, code.selectionEnd]).toEqual([2, 3]);
 
     fireEvent.click(save());
     await act(() => settle());
     expect(server.sent.find((request) => request.method === 'PATCH')?.body).toEqual({
-      friendCode: 'ABXDEFG',
+      friendCode: 'ABXDEFGH',
     });
     expect(card().querySelector('.done')?.textContent).toBe('친구 코드를 수정했습니다.');
-    expect(card().querySelector('.namecard-code-text')?.textContent).toBe('ABCDEFG');
+    expect(card().querySelector('.namecard-code-text')?.textContent).toBe('ABCDEFGH');
     expect(pencil('친구 코드 수정')).toBeTruthy();
   });
 
@@ -354,12 +354,15 @@ describe('the 명함 codes', () => {
     await openCard();
     fireEvent.click(pencil('친구 코드 수정'));
 
-    fireEvent.change(field('친구 코드'), { target: { value: 'AB1' } });
-    fireEvent.click(save());
-    await act(() => settle());
-    expect(within(card()).getByRole('alert').textContent).toBe(
-      '친구 코드는 영문 대문자 6~12자입니다.',
-    );
+    // A stored code of an older rule shows as it is; a new save needs exactly eight letters.
+    for (const value of ['AB1', 'ABCDEFG', 'ABCDEFGHI']) {
+      fireEvent.change(field('친구 코드'), { target: { value } });
+      fireEvent.click(save());
+      await act(() => settle());
+      expect(within(card()).getByRole('alert').textContent).toBe(
+        '친구 코드는 영문 대문자 8자입니다.',
+      );
+    }
     expect(server.requests()).not.toContain('PATCH /api/v1/me');
 
     fireEvent.change(field('친구 코드'), { target: { value: '  ' } });
@@ -370,6 +373,31 @@ describe('the 명함 codes', () => {
     });
     expect(within(card()).getByRole('status').textContent).toBe('친구 코드를 삭제했습니다.');
     expect(within(card()).getByRole('button', { name: '+ 친구 코드 입력' })).toBeTruthy();
+  });
+
+  it('takes a 회원 코드 of exactly 13 capitals and digits', async () => {
+    const server = serveMember(member(), () =>
+      Response.json(member({ memberCode: 'A1B2C3D4E5F6G' })),
+    );
+    await openCard();
+    fireEvent.click(within(card()).getByRole('button', { name: '+ 회원 코드 입력' }));
+
+    for (const value of ['A1B2C3D4E5F6', 'A1B2C3D4E5F6GH']) {
+      fireEvent.change(field('회원 코드'), { target: { value } });
+      fireEvent.click(save());
+      await act(() => settle());
+      expect(within(card()).getByRole('alert').textContent).toBe(
+        '회원 코드는 영문 대문자와 숫자 13자입니다.',
+      );
+    }
+    expect(server.requests()).not.toContain('PATCH /api/v1/me');
+
+    fireEvent.change(field('회원 코드'), { target: { value: 'a1b2 c3d4 e5f6 g' } });
+    fireEvent.click(save());
+    await act(() => settle());
+    expect(server.sent.find((request) => request.method === 'PATCH')?.body).toEqual({
+      memberCode: 'A1B2C3D4E5F6G',
+    });
   });
 
   it('copies a code, and says how when the clipboard is refused', async () => {
