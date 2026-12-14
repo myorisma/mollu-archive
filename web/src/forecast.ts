@@ -1,4 +1,12 @@
-import type { Forecast, ForecastItem, ForecastPickup, ForecastStudent } from './api';
+import type {
+  ArmorType,
+  Forecast,
+  ForecastItem,
+  ForecastPickup,
+  ForecastStudent,
+  Terrain,
+} from './api';
+import type { BandBoss } from './components/tactic/ArtBand';
 import { DRILL_NAMES, KIND_LABELS, RECRUIT_KIND_LABELS } from './labels';
 import { EMPTY_FILTER, filterQuery } from './tactic/listFilter';
 
@@ -254,6 +262,90 @@ export function eventTitle(event: NonNullable<ForecastItem['event']>): string {
 /** A student's name, or "학생 {번호}" when the base data has none (AI decision). */
 export function studentName(student: { id: number; name?: string | null }): string {
   return student.name?.trim() ? student.name : `학생 ${student.id}`;
+}
+
+/**
+ * A raid row's card (direction.md 52.1): its look (`boss` with the band's boss pictures, `drill`
+ * with the drill ground and enemy art, `arena` on the season's map), line 1's name and season,
+ * line 2's types and terrain, the band's pictures and the gradient's terrain (`ground`), and a
+ * drill's rule icons. Null for the other kinds, a row that shows its kind alone, and a drill
+ * fallback line.
+ */
+export type RaidCard = {
+  tone: 'boss' | 'drill' | 'arena';
+  name: string;
+  season: number | null;
+  armorTypes: ArmorType[];
+  terrain: Terrain | null;
+  ground: Terrain;
+  boss: BandBoss | null;
+  background?: string | null;
+  rules: { name: string; iconUrl?: string | null }[];
+};
+
+/** A drill's enemy art is placed by its middle (52.3). */
+const CENTER_FACE = { x: 50, y: 50, scale: 1 };
+
+export function raidCard(item: ForecastItem): RaidCard | null {
+  if (kindOnly(item) || item.startsBy) return null;
+  const season = (value: number | null | undefined) => value ?? null;
+  switch (item.kind) {
+    case 'total_assault':
+    case 'grand_assault':
+    case 'multi_floor_raid': {
+      const raid = item.kind === 'multi_floor_raid' ? item.multiFloorRaid : item.assault;
+      if (!raid) return null;
+      const name = raid.bossName ?? KIND_LABELS[item.kind];
+      return {
+        tone: 'boss',
+        name,
+        season: season(raid.season),
+        armorTypes: raid.armorTypes,
+        terrain: raid.terrain,
+        ground: raid.terrain,
+        boss: {
+          name,
+          portraitUrl: raid.portraitUrl,
+          lobbyBgUrl: raid.lobbyBgUrl,
+          portraitFace: raid.portraitFace,
+        },
+        rules: [],
+      };
+    }
+    case 'time_attack': {
+      const drill = item.timeAttack;
+      if (!drill) return null;
+      const name = DRILL_NAMES[drill.dungeonType];
+      return {
+        tone: 'drill',
+        name,
+        season: season(drill.season),
+        armorTypes: drill.armorTypes,
+        terrain: drill.terrain,
+        ground: drill.terrain,
+        boss: { name, portraitUrl: drill.artUrl, lobbyBgUrl: null, portraitFace: CENTER_FACE },
+        rules: drill.rules,
+      };
+    }
+    case 'tactical_challenge': {
+      const arena = item.tacticalChallenge;
+      if (!arena) return null;
+      return {
+        tone: 'arena',
+        name: KIND_LABELS.tactical_challenge,
+        season: arena.season,
+        armorTypes: [],
+        terrain: arena.terrain ?? null,
+        // No map key: the band's street gradient (52.6).
+        ground: arena.terrain ?? 'street',
+        boss: null,
+        background: arena.mapUrl,
+        rules: [],
+      };
+    }
+    default:
+      return null;
+  }
 }
 
 /** The kind strip's colour (direction.md 43.1): event, total, grand, pickup, or other. */

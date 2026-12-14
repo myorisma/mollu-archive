@@ -89,14 +89,14 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     ]);
     expect(rows('진행 중')).toEqual([
       '11/24 ~ 12/84일 남음이벤트확정시험 이벤트 하나 · 복각시험학생가복각시험학생나(아르바이트)복각 한정',
-      '12/1 ~ 12/84일 남음제약해제결전확정시험보스가야외경장갑',
+      '12/1 ~ 12/84일 남음제약해제결전확정시험보스가폭발 야외',
       '11/24부터메인 스토리확정Vol.5 3장',
     ]);
     expect(rows('2026년 12월')).toEqual([
-      '12/1 ~ 12/8예상보다 늦어지고 있습니다일본 9/2총력전예상다음 총력전시험보스나시가지특수장갑경장갑이 보스 택틱 보기',
+      '12/1 ~ 12/8예상보다 늦어지고 있습니다일본 9/2총력전예상다음 총력전시험보스나신비폭발 시가지이 보스 택틱 보기',
       '12/8 ~ 12/22D-4점검 후이벤트확정시험 이벤트 둘픽업 ~12월 15일시험학생다아카이브학생 91004신규',
       '12/8 ~ 12/22D-4점검 후픽업확정시험학생라복각',
-      '12/10 ~ 12/24D-6점검 후대결전확정다음 대결전시험보스다시가지경장갑중장갑이 보스 택틱 보기',
+      '12/10 ~ 12/24D-6점검 후대결전확정다음 대결전시험보스다폭발관통 시가지이 보스 택틱 보기',
       '12/18 ~ 1/1D-14일본 9/23이벤트예상이벤트 9003시험학생마신규',
     ]);
     expect(rows('2027년 1월')).toEqual([
@@ -213,41 +213,46 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     expect(screen.queryByRole('complementary', { name: '지금과 다음' })).toBeNull();
   });
 
-  // 43.5 item 2: the My tactics card's pair, a data place; the terrain gradient without pictures.
-  it('shows each boss by its lobby picture over its background, or the terrain gradient', async () => {
-    stubFetch(json(sampleForecast()));
+  // 52.1–52.3: the My tactics card's band, a data place; the terrain gradient without pictures.
+  it('draws each boss row as a card: its pictures or the gradient, the season, types and terrain', async () => {
+    const forecast = sampleForecast();
+    const assault = forecast.items.find((each) => each.kind === 'total_assault')?.assault;
+    if (!assault) throw new Error('the sample has no 총력전');
+    assault.season = 88;
+    stubFetch(json(forecast));
     const { container } = render(<App />);
     await screen.findByRole('region', { name: '진행 중' });
 
-    const arts = [...container.querySelectorAll('.future-boss-art')];
-    expect(arts).toHaveLength(3);
-    for (const art of arts) expect(art.getAttribute('aria-hidden')).toBe('true');
-    const [floor, withPictures, without] = arts;
-    // The 제약해제결전 boss has no pictures yet: its terrain's gradient.
+    const cards = [...container.querySelectorAll('.future-card')];
+    expect(cards).toHaveLength(3);
+    const [floor, withPictures, without] = cards;
+    for (const card of cards) {
+      expect(card.querySelector('.ig-art')?.getAttribute('aria-hidden')).toBe('true');
+    }
+    // The 제약해제결전 boss has no pictures here: its terrain's gradient, its name faint.
     expect(floor.querySelector('img')).toBeNull();
-    expect(floor.querySelector('.future-boss-bg')?.className).toBe(
-      'future-boss-bg is-fallback is-outdoor',
+    expect(floor.querySelector('.ig-bg')?.className).toBe('ig-bg is-fallback is-outdoor');
+    expect(floor.querySelector('.ig-text')?.textContent).toBe('시험보스가폭발 야외');
+    // Line 1 the name and the season, line 2 the types first, then the terrain.
+    expect(withPictures.querySelector('.ig-top')?.textContent).toBe('시험보스나시즌 88');
+    expect(withPictures.querySelector('.ig-meta')?.textContent).toBe('신비폭발 시가지');
+    const boss = withPictures.querySelector('img.ig-boss') as HTMLImageElement;
+    expect(boss.getAttribute('src')).toBe('/images/bosses/banner/test.png');
+    expect(boss.getAttribute('alt')).toBe('');
+    expect(boss.style.getPropertyValue('--fx')).toBe('40');
+    expect((withPictures.querySelector('.ig-bg') as HTMLElement).style.backgroundImage).toBe(
+      'url("/images/bosses/lobby-bg/test/street.png")',
     );
-    expect(withPictures.querySelector('img')?.getAttribute('src')).toBe(
-      '/images/bosses/banner/test.png',
-    );
-    expect(withPictures.querySelector('img')?.getAttribute('alt')).toBe('');
-    // Its face point keeps the face in the box.
-    expect((withPictures.querySelector('img') as HTMLElement).style.objectPosition).toBe('40% 30%');
-    expect(
-      (withPictures.querySelector('.future-boss-bg') as HTMLElement).style.backgroundImage,
-    ).toBe('url("/images/bosses/lobby-bg/test/street.png")');
-    expect(without.querySelector('img')).toBeNull();
-    expect(without.querySelector('.future-boss-bg')?.className).toBe(
-      'future-boss-bg is-fallback is-street',
-    );
+    // No season: no chip.
+    expect(without.querySelector('.future-season')).toBeNull();
+    expect(without.querySelector('.ig-bg')?.className).toBe('ig-bg is-fallback is-street');
     // A picture that fails falls back too.
-    fireEvent.error(withPictures.querySelector('img') as HTMLImageElement);
-    expect(withPictures.querySelector('img')).toBeNull();
+    fireEvent.error(boss);
+    expect(withPictures.querySelector('img.ig-boss')).toBeNull();
   });
 
-  // 43.5 item 4: the user's words, and a 32px stand-in until the game's icon is read.
-  it('names the drills as 시험 with a stand-in icon of their first syllable', async () => {
+  // 52.1, 52.3: the drill's Korean name, its enemy art, its rule icons read by name; no stand-in.
+  it('draws a drill as a card with its enemy art and rule icons', async () => {
     const forecast = sampleForecast();
     forecast.items.push(
       item({
@@ -259,8 +264,13 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
           timeAttackId: 50,
           dungeonType: 'destruction',
           terrain: 'indoor',
-          armorTypes: [],
-          rules: [],
+          armorTypes: ['heavy'],
+          season: 50,
+          artUrl: '/images/raids/drill-enemy/destruction.png',
+          rules: [
+            { name: '가짜 규칙가', iconUrl: '/images/raids/timeattack-rule/a.png' },
+            { name: '가짜 규칙나', iconUrl: null },
+          ],
         },
       }),
     );
@@ -268,10 +278,47 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     const { container } = render(<App />);
     await screen.findByRole('region', { name: '진행 중' });
 
-    const icon = container.querySelector('.future-drill-icon');
-    expect(icon?.textContent).toBe('돌');
-    expect(icon?.getAttribute('aria-hidden')).toBe('true');
-    expect(icon?.closest('.future-name')?.textContent).toContain('돌파 시험');
+    const card = container.querySelector('.future-card.is-drill') as HTMLElement;
+    expect(card.querySelector('.ig-top')?.textContent).toBe('돌파 시험시즌 50');
+    expect(card.querySelector('img.ig-boss')?.getAttribute('src')).toBe(
+      '/images/raids/drill-enemy/destruction.png',
+    );
+    const rules = within(card).getAllByRole('img');
+    expect(rules.map((rule) => rule.getAttribute('aria-label'))).toEqual([
+      '가짜 규칙가',
+      '가짜 규칙나',
+    ]);
+    expect(rules[0].getAttribute('title')).toBe('가짜 규칙가');
+    expect(container.querySelector('.future-drill-icon')).toBeNull();
+  });
+
+  // 52.6: confirmed 전술대항전 rows on the map, the terrain alone, no boss picture.
+  it('draws a 전술대항전 card on its map with its season and terrain', async () => {
+    const forecast = sampleForecast();
+    forecast.items.push(
+      item({
+        group: 'ongoing',
+        kind: 'tactical_challenge',
+        startsAt: '2026-12-01T02:00:00Z',
+        endsAt: '2026-12-15T02:00:00Z',
+        tacticalChallenge: {
+          season: 12,
+          mapKey: 'Outdoor_02',
+          terrain: 'outdoor',
+          mapUrl: '/images/raids/arena-map/outdoor_02.png',
+        },
+      }),
+    );
+    stubFetch(json(forecast));
+    const { container } = render(<App />);
+    await screen.findByRole('region', { name: '진행 중' });
+
+    const card = container.querySelector('.future-card.is-arena') as HTMLElement;
+    expect(card.querySelector('.ig-top')?.textContent).toBe('전술대항전시즌 12');
+    expect(card.querySelector('.ig-meta')?.textContent).toBe('야외');
+    expect((card.querySelector('.ig-bg') as HTMLElement).style.backgroundImage).toBe(
+      'url("/images/raids/arena-map/outdoor_02.png")',
+    );
   });
 
   it('draws one 8-week timeline above the list: its span, a keyboard stop (43.5 item 5)', async () => {

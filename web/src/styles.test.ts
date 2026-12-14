@@ -453,6 +453,9 @@ describe('the type', () => {
       '.pc b: 1.25rem',
       '@media (width < 40rem) .ig-boss-name, .ig-diff: 1.125rem',
       '@media (width < 40rem) .ig-meta: 0.8125rem',
+      // The 미래시 raid card's name, 20px, 18px on a phone (direction.md 52.1).
+      '.future-card .ig-boss-name: 1.25rem',
+      '@media (width < 40rem) .future-card .ig-boss-name: 1.125rem',
       // The 미래시 timeline's lane names and bar names, 13px Bold (direction.md 43.5 item 5).
       '.future-lane-name: 13px',
       '.future-bar: 13px',
@@ -511,8 +514,11 @@ describe('the type', () => {
       '.future-confirmed: var(--size-2xs)',
       // The next assault's badge (direction.md 43.5).
       '.future-next-badge: var(--size-2xs)',
-      '.future-meta: var(--size-2xs)',
       '.future-hint: var(--size-2xs)',
+      // The raid card's season chip, 12px Bold (direction.md 52.2).
+      '.future-season: var(--size-2xs)',
+      // Its line 2, 12px Bold (direction.md 52.1).
+      '.future-card .ig-meta: var(--size-2xs)',
       '.future-tl-span: var(--size-2xs)',
       '.future-weeks: var(--size-2xs)',
       // The read screen head's 수정일 and the docked player's bar on a phone (direction.md 5.10c).
@@ -1659,6 +1665,8 @@ describe('the page ground and the raised surfaces (direction.md 51.1)', () => {
       ),
     ).toEqual([
       '@media (width >= 48rem) .site-frame > .page:has(> .editor)',
+      // The 미래시's wide column (direction.md 52.5); the page has no fixed layer.
+      '.site-frame > .page:has(> .future)',
       '.site-frame > .page:has(> .read)',
     ]);
     expect(onlyRule('.add-panel', ['@media (width < 48rem)']).get('position')).toBe('fixed');
