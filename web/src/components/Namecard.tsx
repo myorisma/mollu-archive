@@ -118,7 +118,9 @@ export function Namecard({ me }: { me: Me }) {
           aria-haspopup="dialog"
           onClick={() => setDecorating(true)}
         >
-          <span>✎ 명함 꾸미기</span>
+          <span>
+            <span aria-hidden="true">✎</span> 명함 꾸미기
+          </span>
         </button>
       </div>
       <div className="namecard-body">

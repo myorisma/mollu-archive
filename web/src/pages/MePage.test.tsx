@@ -485,7 +485,7 @@ describe('the 당번 학생', () => {
 
 describe('the 명함 꾸미기 dialog', () => {
   async function openDialog() {
-    fireEvent.click(pencil('✎ 명함 꾸미기'));
+    fireEvent.click(pencil('명함 꾸미기'));
     return screen.getByRole('dialog', { name: '명함 꾸미기' });
   }
 
@@ -496,7 +496,7 @@ describe('the 명함 꾸미기 dialog', () => {
     serveMember(member());
     await openCard();
 
-    const pill = pencil('✎ 명함 꾸미기');
+    const pill = pencil('명함 꾸미기');
     const dialog = await openDialog();
     expect(within(dialog).getByRole('radiogroup', { name: '배경' })).toBeTruthy();
     fireEvent.click(within(dialog).getByRole('button', { name: '취소' }));
@@ -523,7 +523,7 @@ describe('the 명함 꾸미기 dialog', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(card().querySelector('.namecard-band')?.className).toBe('namecard-band is-sunset');
     expect(within(card()).getByRole('status').textContent).toBe('명함을 꾸몄습니다.');
-    expect(document.activeElement).toBe(pencil('✎ 명함 꾸미기'));
+    expect(document.activeElement).toBe(pencil('명함 꾸미기'));
   });
 
   it('closes without a request when nothing changed', async () => {
