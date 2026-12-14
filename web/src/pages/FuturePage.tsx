@@ -290,9 +290,10 @@ function RaidCardView({ card }: { card: RaidCard }) {
         )}
         {card.rules.length > 0 && (
           <div className="future-rules">
-            {card.rules.map((rule) => (
+            {card.rules.map((rule, index) => (
               <span
-                key={rule.name}
+                // biome-ignore lint/suspicious/noArrayIndexKey: two rules may share a name, and a card's list never reorders.
+                key={index}
                 className="future-rule"
                 role="img"
                 aria-label={rule.name}

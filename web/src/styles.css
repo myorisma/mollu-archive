@@ -11374,7 +11374,10 @@ li[data-dnd-dragging] > .drag-handle {
   font-variant-numeric: tabular-nums;
 }
 
+/* A group is the cards' column: a raid card stacks by its width (52.1), so it always does in the
+   22rem 진행 중 column (52.5), and the left column at the 60rem page edge, whatever the window. */
 .future-group {
+  container: card-column / inline-size;
   margin-top: var(--space-4);
 }
 
@@ -11720,18 +11723,67 @@ li[data-dnd-dragging] > .drag-handle {
   height: 26px;
 }
 
-/* Under 40rem the card stacks as the My tactics card does (5.8 phone): the art strip on top across
-   the full width, placed by the face point for the picture's own shape, the words under it. */
-@media (width < 40rem) {
+/* In a column under 40rem the card stacks as the My tactics card does (5.8 phone): the art strip on
+   top across the full width, placed by the face point for the picture's own shape, the words
+   under it. */
+@container card-column (inline-size < 40rem) {
   .future-card {
     --card-h: auto;
     padding: 0 var(--space-3) var(--space-2) var(--space-4);
+  }
+
+  /* The band's phone rules (5.8), keyed here on the column and not the window: the strip in the
+     flow at the picture's 923:220, the words under it. */
+  .future-card .ig-art {
+    position: relative;
+    inset: auto;
+    display: block;
+    height: auto;
+    aspect-ratio: 923 / 220;
+    margin: 0 calc(-1 * var(--space-3)) var(--space-2) calc(-1 * var(--space-4));
+    mask-image: linear-gradient(to bottom, #000 80%, transparent);
+  }
+
+  .future-card .ig-none {
+    top: 1.25rem;
+    right: var(--space-4);
+    bottom: auto;
+    font-size: var(--size-xl);
+  }
+
+  .future-card .ig-scrim {
+    background: linear-gradient(
+      to right,
+      var(--mine-scrim-start),
+      var(--mine-scrim-phone-mid) 75%,
+      var(--mine-scrim-phone-end)
+    );
+    mask-image: linear-gradient(to bottom, transparent 3.5rem, #000 5.5rem);
+  }
+
+  .future-card .ig-text {
+    position: relative;
+    inset: auto;
+  }
+
+  .future-card .ig-top {
+    gap: 0 var(--space-2);
+  }
+
+  .future-card .ig-meta {
+    --meta-gap: 0.75rem;
+  }
+
+  .future-card .ig-meta::after {
+    content: none;
   }
 
   .future-card .ig-boss {
     --k: calc(923 / 220 / var(--r, 3.25));
     top: clamp((1 - var(--k)) * 100%, 50% - var(--fy) * var(--k) * 1%, 0%);
     left: 0;
+    width: 100%;
+    height: auto;
   }
 
   .future-card .ig-boss-name {
