@@ -390,6 +390,32 @@ describe('the 명함 codes', () => {
 });
 
 describe('the 당번 학생', () => {
+  it('keeps its button on when the list fails, says why, and loads it again on a press', async () => {
+    let tries = 0;
+    fakeServer({
+      'GET /api/v1/me': () => Response.json(member({ dutyStudentId: 9002 })),
+      'GET /api/v1/me/passkeys': () => Response.json([]),
+      'GET /api/v1/students': () =>
+        tries++ === 0 ? problem(500) : Response.json({ students: STUDENTS }),
+    });
+    await openCard();
+
+    const change = pencil('변경');
+    expect(isOff(change)).toBe(false);
+    const reason = within(card()).getByRole('alert');
+    expect(reason.textContent).toBe(
+      '학생 목록을 불러오지 못했습니다. 다시 누르면 다시 불러옵니다.',
+    );
+    expect(change.getAttribute('aria-describedby')).toBe(reason.id);
+
+    fireEvent.click(change);
+    await act(() => settle());
+    expect(tries).toBe(2);
+    expect(screen.getByRole('dialog', { name: '당번 학생 선택' })).toBeTruthy();
+    expect(card().querySelector('.namecard-duty-name')?.textContent).toBe('시험학생이');
+    expect(within(card()).queryByRole('alert')).toBeNull();
+  });
+
   it('picks one in the single-pick picker and saves it at once', async () => {
     const server = serveMember(member(), () => Response.json(member({ dutyStudentId: 9002 })));
     await openCard();

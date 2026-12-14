@@ -3740,6 +3740,10 @@ p.hint.me-leave {
   margin-inline-start: 0;
 }
 
+.namecard-duty-failed {
+  flex-basis: 100%;
+}
+
 /* The name line (5.10b "Name fit"): the size follows the card's width so the longest 16-letter
    name stays on one line beside its ✎, which takes 32px (its 44px target hangs 12px out). */
 .namecard-name-line {

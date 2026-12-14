@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useAccount } from '../account';
 import { fetchStudents, type Me, type Student, type UpdateMeRequest, updateMe } from '../api';
 import { DISPLAY_NAME_MAX_LENGTH, displayNameLength, hasDisplayNameLength } from '../displayName';
@@ -29,6 +29,11 @@ export function codeOf(raw: string): string {
 
 type Line = { kind: 'done' | 'failed'; text: string } | null;
 
+type Students = { list: Student[]; names: TacticNames };
+
+/** The line under 당번 학생 when the student list did not come (direction.md 51.4). */
+export const STUDENTS_FAILED = '학생 목록을 불러오지 못했습니다. 다시 누르면 다시 불러옵니다.';
+
 /**
  * 내 정보's 명함 (direction.md 5.10b "The 명함 restructure"): the cover band, the 당번 학생, the
  * name line with its ✎, the 대표 대사, the two codes, and the foot with the join date and 로그아웃.
@@ -39,20 +44,28 @@ export function Namecard({ me }: { me: Me }) {
   const { setMe, setSessionEnded } = useAccount();
   const titleId = useId();
   const [line, setLine] = useState<Line>(null);
-  const [students, setStudents] = useState<{ list: Student[]; names: TacticNames } | null>(null);
+  const [students, setStudents] = useState<Students | null>(null);
+  const [studentsFailed, setStudentsFailed] = useState(false);
+
+  /** Loads the student list: the 당번's face and name, and the picker's choices. */
+  const loadStudents = useCallback(async (signal?: AbortSignal): Promise<Students | null> => {
+    try {
+      const list = (await fetchStudents(signal)).students.toSorted(byName);
+      const loaded = { list, names: new TacticNames(list, []) };
+      setStudents(loaded);
+      setStudentsFailed(false);
+      return loaded;
+    } catch {
+      if (!signal?.aborted) setStudentsFailed(true);
+      return null;
+    }
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
-    fetchStudents(controller.signal)
-      .then((answer) => {
-        const list = answer.students.toSorted(byName);
-        setStudents({ list, names: new TacticNames(list, []) });
-      })
-      .catch(() => {
-        // Without the students the card shows the 당번 by nothing; the picker cannot open.
-      });
+    loadStudents(controller.signal);
     return () => controller.abort();
-  }, []);
+  }, [loadStudents]);
 
   /**
    * Sends [request]: null once saved (with [done] as the card's line), else the sentence to show.
@@ -87,6 +100,8 @@ export function Namecard({ me }: { me: Me }) {
         <DutyStudent
           me={me}
           students={students}
+          failed={studentsFailed}
+          load={loadStudents}
           onPick={async (student) => {
             const failed = await send({ dutyStudentId: student.id }, '당번 학생을 변경했습니다.');
             if (failed !== null) setLine({ kind: 'failed', text: failed });
@@ -159,13 +174,20 @@ export function Namecard({ me }: { me: Me }) {
 function DutyStudent({
   me,
   students,
+  failed,
+  load,
   onPick,
 }: {
   me: Me;
-  students: { list: Student[]; names: TacticNames } | null;
+  students: Students | null;
+  /** The list did not come: the line under says so, and a press loads it again. */
+  failed: boolean;
+  load: () => Promise<Students | null>;
   onPick: (student: Student) => void;
 }) {
   const [picking, setPicking] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const failedId = useId();
   const opener = useRef<HTMLButtonElement>(null);
   const id = me.dutyStudentId ?? null;
   const duty = id !== null && students ? students.names.student(id) : null;
@@ -192,13 +214,27 @@ function DutyStudent({
           type="button"
           className="text-action"
           aria-haspopup="dialog"
-          aria-disabled={students === null || undefined}
-          onClick={() => {
-            if (students !== null) setPicking(true);
+          aria-describedby={failed ? failedId : undefined}
+          onClick={async () => {
+            if (students !== null) {
+              setPicking(true);
+              return;
+            }
+            // Never off (51.4): with no list yet the press loads it, and opens the picker once it came.
+            if (loading) return;
+            setLoading(true);
+            const loaded = await load();
+            setLoading(false);
+            if (loaded !== null) setPicking(true);
           }}
         >
           {id === null ? '당번 학생 선택' : '변경'}
         </button>
+        {failed && (
+          <span id={failedId} role="alert" className="namecard-duty-failed hint error">
+            {STUDENTS_FAILED}
+          </span>
+        )}
       </span>
       {picking && students && (
         <StudentPicker
