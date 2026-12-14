@@ -515,6 +515,8 @@ describe('the type', () => {
       '.future-hint: var(--size-2xs)',
       '.future-tl-span: var(--size-2xs)',
       '.future-weeks: var(--size-2xs)',
+      // The byline from 14 letters (direction.md 53).
+      '.read-by.is-long: var(--size-2xs)',
       // The read screen head's 수정일 and the docked player's bar on a phone (direction.md 5.10c).
       '.read-changed: var(--size-2xs)',
       '@media (width < 40rem) .read-player.is-dock .video-bar: var(--size-2xs)',
