@@ -10,7 +10,7 @@ import {
   table,
   withDatabase,
 } from './accounts';
-import { hideAriaReflection } from './editor';
+import { expectFits, hideAriaReflection } from './editor';
 import { E2E_ADMIN_SUBJECT } from './fake-oidc';
 import {
   EXAMPLE_DOCUMENT,
@@ -244,6 +244,51 @@ const PRIVATE_NOTICE = '비공개 택틱입니다. 나만 볼 수 있습니다.'
 const HIDDEN_NOTICE = '관리자가 숨긴 택틱입니다. 다른 사람에게는 보이지 않습니다.';
 
 // Spec 10, step 7's criterion, run by itself: the example saved through the API reads back.
+// The byline with the longest names (direction.md 53): 16 Hangul letters (the limit) and a
+// 30-letter name with no space stored before the limit (and a wide one that cannot fit at 390).
+// One line, 12px from 14 letters, and only the name cut with "…" so "선생님" stays; the full name
+// in its title.
+const LONG_AUTHORS = ['가나다라마바사아자차카타파하가나', 'a'.repeat(30), 'W'.repeat(30)];
+for (const width of [320, 390, 1280]) {
+  test(`at ${width} a long author name keeps the byline on one line`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    for (const name of LONG_AUTHORS) {
+      await page.route(`**/api/v1/tactics/${READ_EXAMPLE_ID}`, async (route) => {
+        const response = await route.fetch();
+        const json = await response.json();
+        json.author.displayName = name;
+        await route.fulfill({ response, json });
+      });
+      await openTactic(page, READ_EXAMPLE_ID);
+      const by = page.locator('.read-by');
+      await expect(by).toHaveText(`작성자 ${name} 선생님`);
+      await expect(by).toHaveClass('read-by is-long');
+      const person = by.locator('.read-person');
+      await expect(person).toHaveAttribute('title', name);
+      const fit = await by.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        const line = (element.parentElement as HTMLElement).getBoundingClientRect();
+        const person = element.querySelector('.read-person') as HTMLElement;
+        const last = document.createRange();
+        last.selectNodeContents(element.lastChild as Node);
+        return {
+          size: getComputedStyle(element).fontSize,
+          oneLine: box.height < 2 * Number.parseFloat(getComputedStyle(element).lineHeight),
+          inside: box.right <= line.right + 0.5,
+          tailInside: last.getBoundingClientRect().right <= line.right + 0.5,
+          cut: person.scrollWidth > person.clientWidth,
+        };
+      });
+      expect(fit).toMatchObject({ size: '12px', oneLine: true, inside: true, tailInside: true });
+      // 16 Hangul letters fit at 320 at 12px; the 30-letter test name is cut where it does not.
+      if (name.length === 16) expect(fit.cut).toBe(false);
+      if (name.startsWith('W') && width < 1280) expect(fit.cut).toBe(true);
+      await expectFits(page, width, `the byline at ${width} with ${name.length} letters`);
+      await page.unrouteAll();
+    }
+  });
+}
+
 test('the tactic saved through the API reads back on the screen', async ({ page, context }) => {
   await signUp(page, MEMBER_SUBJECT, '작성자');
   const publicId = await saveExampleThroughApi(context, page);

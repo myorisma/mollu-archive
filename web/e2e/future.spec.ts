@@ -115,6 +115,45 @@ test('the menu item opens the 미래시 and takes the focus to its heading', asy
 
 // axe can leave a pair it cannot settle out of its violations, so the kind word's colour is also
 // asserted: the kind colour pulled toward --ink, neither the raw kind colour nor --ink-muted.
+// A base name with no space wider than the 72px cell (53; no real one is): one line ending in "…",
+// in a pickup and in a free (배포) student tile, the full name in the block's title and still read.
+const NINE = '가나다라마바사아자';
+for (const width of [320, 390, 1280]) {
+  test(`at ${width} a 9-letter base name ends in "…" inside its 72px cell`, async ({ page }) => {
+    const forecast = sampleForecast();
+    const event = forecast.items.find((item) => item.kind === 'event' && item.pickups.length > 0);
+    if (!event) throw new Error('the fixture has no event with pickups');
+    event.welfareStudents = [student(91031, NINE, { kind: 'welfare' })];
+    event.pickups[0].students = [student(91032, `${NINE}(수영복)`, { kind: 'limited' })];
+    await serveForecast(page);
+    await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/future');
+    await waitForRows(page);
+
+    for (const name of [NINE, `${NINE}(수영복)`]) {
+      const card = page.locator('.portrait', {
+        has: page.locator(`.portrait-name[title="${name}"]`),
+      });
+      await expect(card).toHaveCount(1);
+      await expect(card).toContainText(name);
+      const base = card.locator('.portrait-base');
+      const [scroll, client, overflow, ellipsis, height] = await base.evaluate((element) => [
+        element.scrollWidth,
+        element.clientWidth,
+        getComputedStyle(element).overflow,
+        getComputedStyle(element).textOverflow,
+        element.getBoundingClientRect().height,
+      ]);
+      expect(scroll).toBeGreaterThan(client);
+      expect(client).toBeLessThanOrEqual(72);
+      expect([overflow, ellipsis]).toEqual(['hidden', 'ellipsis']);
+      expect(Math.round(Number(height))).toBe(15);
+    }
+    await expectFits(page, width, `the 미래시 at ${width} with a 9-letter name`);
+  });
+}
+
 for (const theme of THEMES) {
   test(`the kind words are the 35% mix of their kind colour in ${theme}`, async ({ page }) => {
     if (theme === 'dark') await applyDarkTheme(page);

@@ -11300,8 +11300,9 @@ li[data-dnd-dragging] > .drag-handle {
 
 /* The name under the picture (43.5 item 6): plain text, centered, 5px below the panel; the name
    12px Bold --ink on one line, a costume on a second line 12px Medium --ink-muted. The block keeps
-   two lines either way, so the names of a row line up. Neither line wraps or is cut: the longest
-   names fit the 72px cell. The whole name stays in the DOM. */
+   two lines either way, so the names of a row line up. Neither line wraps; the longest real names
+   fit the 72px cell, and a wider one ends in "…" with the full name in the block's title (53).
+   The whole name stays in the DOM. */
 .portrait-name {
   display: flex;
   flex: none;
@@ -11315,6 +11316,13 @@ li[data-dnd-dragging] > .drag-handle {
   line-height: 1.25;
   text-align: center;
   white-space: nowrap;
+}
+
+.portrait-base,
+.portrait-costume {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .portrait-base {
@@ -12313,12 +12321,26 @@ li[data-dnd-dragging] > .drag-handle {
   white-space: nowrap;
 }
 
+/* The byline unit on one line (53): from 14 letters 12px, and as a last guard only {이름} is cut
+   with "…" so "작성자" and "선생님" stay. pre keeps the spaces at the flex items' ends. */
+.read-by {
+  display: inline-flex;
+  max-width: 100%;
+  white-space: pre;
+}
+
+.read-by.is-long {
+  font-size: var(--size-2xs);
+}
+
 .read-changed {
   font-size: var(--size-2xs);
 }
 
 .read-person {
-  overflow-wrap: anywhere;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* The clear time (5.10c "Clear time"): the closing line under the party panels, in the step
