@@ -1,0 +1,223 @@
+package mollu.archive.basedata.images
+
+import mollu.archive.assets.AssetKeys
+import mollu.archive.assets.AssetPrefixes
+import mollu.archive.assets.ClassImageUpload
+import mollu.archive.assets.LocalFolderAssetStore
+import mollu.archive.assets.RaidPicture
+import mollu.archive.assets.RaidPictureHashes
+import mollu.archive.assets.RaidPictureKind
+import mollu.archive.assets.RaidPictureUpload
+import mollu.archive.assets.TestPng
+import mollu.archive.assets.TestWebp
+import mollu.archive.basedata.BaseDataCli
+import mollu.archive.basedata.BaseDataCommand
+import mollu.archive.basedata.BaseDataDbTest
+import mollu.archive.jooq.tables.records.RaidPicturesRecord
+import mollu.archive.jooq.tables.references.RAID_PICTURES
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import org.springframework.beans.factory.annotation.Autowired
+import java.nio.file.Path
+import java.security.MessageDigest
+import java.util.HexFormat
+import kotlin.io.path.writeBytes
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/**
+ * The 미래시 card pictures in two steps (spec 6.2 `raid_pictures`, 11.1 v1.185): the upload from a
+ * made-up local folder (tiny PNG and WebP files, no game image) into a temporary local folder store,
+ * then the server fill against the test database. The names are made up too.
+ */
+class RaidPictureFillTest : BaseDataDbTest() {
+    @Autowired
+    lateinit var filler: RaidPictureFiller
+
+    @TempDir
+    lateinit var root: Path
+
+    @TempDir
+    lateinit var folder: Path
+
+    lateinit var store: LocalFolderAssetStore
+
+    private val lines = mutableListOf<String>()
+
+    @BeforeEach
+    fun emptyTable() {
+        store = LocalFolderAssetStore(root)
+        lines.clear()
+        dsl.execute("truncate table raid_pictures")
+    }
+
+    private fun sha256(bytes: ByteArray) = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes))
+
+    /** Writes each picture's file into the folder and returns the pictures. */
+    private fun folder(
+        kind: RaidPictureKind,
+        vararg names: String,
+    ): List<RaidPicture> =
+        names.mapIndexed { index, name ->
+            val webp = kind == RaidPictureKind.MULTI_FLOOR_RAID && name == RaidPictureKind.LOBBY_BG
+            val bytes = if (webp) TestWebp.bytes(index + 1) else TestPng.bytes(index + 20 + kind.ordinal * 10)
+            val picture = RaidPicture(kind, name, sha256(bytes))
+            folder.resolve(picture.fileName).writeBytes(bytes)
+            picture
+        }
+
+    private fun upload(
+        kind: RaidPictureKind,
+        pictures: List<RaidPicture>,
+    ) = RaidPictureUpload.run(kind, folder, store, { lines += it }, pictures)
+
+    private fun row(
+        kind: RaidPictureKind,
+        name: String,
+    ): RaidPicturesRecord? =
+        dsl
+            .selectFrom(RAID_PICTURES)
+            .where(RAID_PICTURES.KIND.eq(kind.value), RAID_PICTURES.NAME.eq(name))
+            .fetchOne()
+
+    @Test
+    fun `each kind goes under its prefix, the background as WebP, and the fill makes the rows`() {
+        val raid = folder(RaidPictureKind.MULTI_FLOOR_RAID, "set", RaidPictureKind.LOBBY_BG)
+        val maps = folder(RaidPictureKind.ARENA_MAP, "street_02")
+        assertEquals(0, upload(RaidPictureKind.MULTI_FLOOR_RAID, raid), lines.toString())
+        assertEquals(0, upload(RaidPictureKind.ARENA_MAP, maps), lines.toString())
+        val keys = store.list(AssetPrefixes.MULTI_FLOOR_RAID).sorted()
+        assertEquals(
+            listOf("multi-floor-raids/lobby-bg webp", "multi-floor-raids/set png"),
+            keys.map { it.substringBeforeLast('-') + " " + it.substringAfterLast('.') },
+        )
+        assertTrue(keys.all { AssetKeys.matchesContent(it, store.read(it)!!) }, keys.toString())
+
+        val known = mapOf(RaidPictureKind.MULTI_FLOOR_RAID to raid, RaidPictureKind.ARENA_MAP to maps)
+        val result = filler.run(store) { known[it].orEmpty() }
+
+        assertEquals(0, result.exitCode, result.toString())
+        assertEquals(2, result.filled(RaidPictureKind.MULTI_FLOOR_RAID))
+        assertEquals(1, result.filled(RaidPictureKind.ARENA_MAP))
+        val bg = assertNotNull(row(RaidPictureKind.MULTI_FLOOR_RAID, RaidPictureKind.LOBBY_BG))
+        assertTrue(bg.storageKey!!.startsWith("multi-floor-raids/lobby-bg-") && bg.storageKey!!.endsWith(".webp"))
+        assertEquals(ClassImageUpload.RECORDED_SOURCE, bg.sourceUrl)
+        assertEquals(ClassImageUpload.RECORDED_SOURCE, bg.copiedFrom)
+        assertFalse(bg.takenDown!!)
+        assertTrue(row(RaidPictureKind.ARENA_MAP, "street_02")!!.storageKey!!.startsWith("ui/arena-maps/street_02-"))
+        assertEquals(1, filler.run(store) { known[it].orEmpty() }.unchanged(RaidPictureKind.ARENA_MAP))
+
+        // Uploading the same files again writes nothing new.
+        lines.clear()
+        assertEquals(0, upload(RaidPictureKind.MULTI_FLOOR_RAID, raid))
+        assertEquals(2, lines.count { "already in" in it }, lines.toString())
+    }
+
+    @Test
+    fun `the upload refuses a PNG where the WebP belongs and a missing file`() {
+        folder(RaidPictureKind.MULTI_FLOOR_RAID, RaidPictureKind.LOBBY_BG)
+        folder.resolve("lobby-bg.webp").writeBytes(TestPng.bytes(5))
+        val png = listOf(RaidPicture(RaidPictureKind.MULTI_FLOOR_RAID, RaidPictureKind.LOBBY_BG, sha256(TestPng.bytes(5))))
+
+        assertEquals(1, upload(RaidPictureKind.MULTI_FLOOR_RAID, png))
+        assertTrue(lines.single().contains("not an WEBP file"), lines.toString())
+
+        lines.clear()
+        assertEquals(1, upload(RaidPictureKind.DRILL_ENEMY, listOf(RaidPicture(RaidPictureKind.DRILL_ENEMY, "escort", "0".repeat(64)))))
+        assertTrue(lines.single().contains("escort.png is missing"), lines.toString())
+        assertEquals(emptyList(), store.list(AssetPrefixes.MULTI_FLOOR_RAID) + store.list(AssetPrefixes.DRILL_ENEMY))
+    }
+
+    @Test
+    fun `a wrong object, two objects or a name the code does not know are not recorded`() {
+        val enemies = folder(RaidPictureKind.DRILL_ENEMY, "shooting", "defense")
+        upload(RaidPictureKind.DRILL_ENEMY, enemies.take(1))
+        store.put("enemies/drill/defense-000000000000.png", TestPng.bytes(3), "image/png")
+        store.put(AssetKeys.uiIcon(AssetPrefixes.DRILL_ENEMY, "escort", TestPng.bytes(4)), TestPng.bytes(4), "image/png")
+        store.put(AssetKeys.uiIcon(AssetPrefixes.DRILL_ENEMY, "shooting", TestPng.bytes(6)), TestPng.bytes(6), "image/png")
+
+        val result = filler.run(store) { if (it == RaidPictureKind.DRILL_ENEMY) enemies else emptyList() }
+
+        assertEquals(2, result.exitCode, result.toString())
+        assertEquals(
+            mapOf(
+                "defense" to StudentIconFailureReason.CONTENT_MISMATCH,
+                "escort" to StudentIconFailureReason.SOURCE_NOT_ALLOWED,
+                "shooting" to StudentIconFailureReason.AMBIGUOUS_FILE,
+            ),
+            result.failures.associate { it.name to it.reason },
+        )
+        assertEquals(0, dsl.fetchCount(RAID_PICTURES))
+    }
+
+    @Test
+    fun `a takedown flag stops its kind only, and a taken down row is never written`() {
+        val rules = folder(RaidPictureKind.TIMEATTACK_RULE, "timeattackgeas_icon_fake_a", "timeattackgeas_icon_fake_b")
+        val maps = folder(RaidPictureKind.ARENA_MAP, "obscured")
+        upload(RaidPictureKind.TIMEATTACK_RULE, rules)
+        upload(RaidPictureKind.ARENA_MAP, maps)
+        dsl.execute(
+            "insert into raid_pictures (kind, name, taken_down, created_at, updated_at) " +
+                "values ('timeattack-rule', 'timeattackgeas_icon_fake_b', true, now(), now())",
+        )
+        val known = mapOf(RaidPictureKind.TIMEATTACK_RULE to rules, RaidPictureKind.ARENA_MAP to maps)
+
+        val result = filler.run(store) { known[it].orEmpty() }
+        assertEquals(0, result.exitCode, result.toString())
+        assertEquals(listOf(1, 1), listOf(result.filled(RaidPictureKind.TIMEATTACK_RULE), result.takenDown(RaidPictureKind.TIMEATTACK_RULE)))
+        assertNull(row(RaidPictureKind.TIMEATTACK_RULE, "timeattackgeas_icon_fake_b")!!.storageKey)
+
+        dsl.execute("truncate table raid_pictures")
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) " +
+                "values ('assets_taken_down', 'ui/timeattack-rules/', 'test', now())",
+        )
+        val stopped = filler.run(store) { known[it].orEmpty() }
+        assertEquals(1, stopped.exitCode)
+        assertTrue("taken down" in stopped.error(RaidPictureKind.TIMEATTACK_RULE)!!)
+        assertEquals(1, stopped.filled(RaidPictureKind.ARENA_MAP), "the other kinds still run")
+        assertNull(row(RaidPictureKind.TIMEATTACK_RULE, "timeattackgeas_icon_fake_a"))
+    }
+
+    @Test
+    fun `the fill is a command, and the keys keep the kinds and names apart`() {
+        assertEquals(BaseDataCommand.FILL_RAID_PICTURES, BaseDataCli.parse(arrayOf("fill-raid-pictures")))
+        assertEquals(setOf("image/png", "image/webp"), AssetPrefixes.contentTypes[AssetPrefixes.MULTI_FLOOR_RAID])
+        assertEquals(setOf("image/png"), AssetPrefixes.contentTypes[AssetPrefixes.ARENA_MAP])
+        assertEquals(RaidPictureKind.ARENA_MAP, RaidPictureKind.of("arena-map"))
+        assertNull(RaidPictureKind.of("arena"))
+
+        val map = RaidPicture(RaidPictureKind.ARENA_MAP, "street_02", "0".repeat(64))
+        val key = map.key(TestPng.bytes(1))
+        assertTrue(Regex("^ui/arena-maps/street_02-[0-9a-f]{12}\\.png$").matches(key), key)
+        assertTrue(map.isFile(key))
+        assertFalse(map.isFile(key.replace("/street_02-", "/street_03-")))
+        assertEquals("street_02", RaidPicture.nameOf(RaidPictureKind.ARENA_MAP, key))
+        assertNull(RaidPicture.nameOf(RaidPictureKind.DRILL_ENEMY, key))
+        assertEquals("street_02.png", map.fileName)
+        assertEquals("lobby-bg.webp", RaidPicture(RaidPictureKind.MULTI_FLOOR_RAID, "lobby-bg", "0".repeat(64)).fileName)
+    }
+
+    @Test
+    fun `every pinned picture is a distinct file, and the rule icons and maps are the ones the cards use`() {
+        val all = RaidPictureKind.entries.flatMap { it.pictures }
+        assertEquals(listOf(4, 4, 56, 14), RaidPictureKind.entries.map { it.pictures.size })
+        assertEquals(all.size, all.map { it.sha256 }.toSet().size)
+        assertTrue(all.all { it.sha256.matches(Regex("[0-9a-f]{64}")) })
+        assertEquals(
+            setOf("chokmah", "set", "tiphareth", RaidPictureKind.LOBBY_BG),
+            RaidPictureHashes.MULTI_FLOOR_RAID.keys,
+        )
+        assertEquals(setOf("shooting", "destruction", "defense", "escort"), RaidPictureHashes.DRILL_ENEMY.keys)
+        assertTrue(RaidPictureHashes.TIMEATTACK_RULE.keys.all { it.startsWith("timeattackgeas_icon_") })
+        assertTrue(RaidPictureHashes.TIMEATTACK_RULE.keys.none { "_terrain_" in it || "_armortype_" in it })
+        val mapKeys =
+            listOf("indoor", "outdoor", "street").flatMap { p -> (1..4).map { "${p}_0$it" } } +
+                RaidPictureKind.ARENA_OBSCURED + RaidPictureKind.ARENA_TILE
+        assertEquals(mapKeys.toSet(), RaidPictureHashes.ARENA_MAP.keys)
+    }
+}

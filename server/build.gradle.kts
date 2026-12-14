@@ -442,6 +442,33 @@ tasks.register<BootRun>("fillEventPictures") {
     command?.let { args(it) }
 }
 
+// `mollu raid-pictures <kind> <folder> [store]`: uploads the 미래시 card pictures of one kind
+// (multi-floor-raid, drill-enemy, timeattack-rule, arena-map) from a local folder (spec 11.1) into the
+// asset store, storage/assets/ by default or s3://<bucket>/. No Spring context and no database.
+tasks.register<JavaExec>("uploadRaidPictures") {
+    description = "Uploads the future schedule card pictures of one kind from a local folder (-PraidPictureKind, -PraidPictureSource)."
+    group = "application"
+    mainClass = "mollu.archive.assets.RaidPictureUploadKt"
+    classpath = sourceSets.main.get().runtimeClasspath
+    workingDir = repoRoot.asFile
+    providers.gradleProperty("raidPictureKind").orNull?.let { args("--kind=$it") }
+    providers.gradleProperty("raidPictureSource").orNull?.let { args("--source=$it") }
+    providers.gradleProperty("raidPictureStore").orNull?.let { args("--store=$it") }
+}
+
+// `mollu raid-pictures-fill` (and `mollu raid-pictures` without a store, after the upload): records
+// the uploaded card pictures of every kind in the development database (fill-raid-pictures; production
+// runs the unit mollu-fill-raid-pictures).
+tasks.register<BootRun>("fillRaidPictures") {
+    description = "Records the uploaded future schedule card pictures."
+    group = "application"
+    mainClass = "mollu.archive.MolluArchiveApplicationKt"
+    classpath = sourceSets.main.get().runtimeClasspath
+    workingDir = repoRoot.asFile
+    mustRunAfter("uploadRaidPictures")
+    args("fill-raid-pictures")
+}
+
 // Development: carries out the card picture jobs in the spool folder (production runs it as a systemd unit).
 tasks.register<BootRun>("cardPictureWorker") {
     description = "Carries out the card picture jobs in the spool folder."
