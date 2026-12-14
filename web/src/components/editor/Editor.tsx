@@ -833,17 +833,22 @@ export function Editor({
   function putEx(digit: number) {
     const slot = SLOTS[digit - 1];
     if (slot === undefined) return;
+    // Why nothing was added: shown in the status line and said by the live region (51.4).
+    const why = (text: string) => {
+      showStatus(text, 'error');
+      announce(text);
+    };
     if (chosenCard?.kind !== 'card') {
-      showStatus('카드를 먼저 고르세요.', 'error');
+      why('카드를 먼저 고르세요.');
       return;
     }
     const member = parties[shownParty]?.members.find((each) => each.slot === slot);
     if (!member) {
-      showStatus(`${slotWords(slot)} 자리가 비어 있습니다.`, 'error');
+      why(`${slotWords(slot)} 자리가 비어 있습니다.`);
       return;
     }
     if (chosenCard.blocks.length >= TACTIC_LIMITS.BLOCKS_PER_CARD) {
-      showStatus(`한 카드의 블록은 ${TACTIC_LIMITS.BLOCKS_PER_CARD}개까지입니다.`, 'error');
+      why(`한 카드의 블록은 ${TACTIC_LIMITS.BLOCKS_PER_CARD}개까지입니다.`);
       return;
     }
     const id = newId();
