@@ -22,8 +22,8 @@ import org.springframework.stereotype.Service
  * as its source. It sends no request to any site and never writes to the store.
  *
  * For every boss row, under `bosses/banner/`:
- * - no `{key}-<hash>.png`: `noSource`, the row stays (not uploaded yet, or no banner such as the
- *   nightmare train);
+ * - no `{key}-<hash>.png`: `noSource`, the row stays (not uploaded yet, or no banner such as a new
+ *   boss);
  * - more than one: `ambiguousFile`, the row stays (remove the wrong one);
  * - one, but the boss is not one of [banners]: `sourceNotAllowed`, the row stays;
  * - one: read back, and only a PNG of at most 1 MB whose bytes match the hash in its key and the

@@ -91,11 +91,26 @@ data class MultiFloorRaidDetails(
 
 /** `main_story`: one chapter of the main story. */
 data class MainStoryDetails(
-    val volume: Int,
+    /**
+     * The volume as the Korean game shows it ("Vol.0 총학생회 편", "Ex. 로어추적 편"; spec 6.2
+     * v1.187): 1 to [MAX_VOLUME] characters on one line, trimmed. A Japan and a Korean chapter pair
+     * only when it is written the same way.
+     */
+    val volume: String,
     val chapter: Int,
 ) : ScheduleDetails {
     init {
-        require(volume > 0 && chapter > 0) { "volume and chapter must be positive" }
+        require(isVolume(volume)) { "volume is not 1 to $MAX_VOLUME characters on one line, trimmed" }
+        require(chapter > 0) { "chapter must be positive" }
+    }
+
+    companion object {
+        const val MAX_VOLUME = 40
+
+        /** Whether [volume] is a volume label; UTF-16 units, as the other labels count them. */
+        fun isVolume(volume: String): Boolean =
+            volume.isNotBlank() && volume == volume.trim() && volume.length <= MAX_VOLUME &&
+                volume.none { it.isISOControl() }
     }
 }
 

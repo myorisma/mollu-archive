@@ -115,9 +115,7 @@ class ScheduleDraftCheck(
     ) {
         when (entry) {
             is ScheduleEntryInput.MainStory -> {
-                if (entry.volume !in 1..MAX_CHAPTER_NUMBER) {
-                    refuse(ScheduleReason.NUMBER_OUT_OF_RANGE, "$at/volume")
-                }
+                if (!MainStoryDetails.isVolume(entry.volume)) refuse(ScheduleReason.INVALID_TEXT, "$at/volume")
                 if (entry.chapter !in 1..MAX_CHAPTER_NUMBER) {
                     refuse(ScheduleReason.NUMBER_OUT_OF_RANGE, "$at/chapter")
                 }
@@ -412,7 +410,7 @@ class ScheduleDraftCheck(
         /** A notice's entries; a notice has 4 to 8 (plan 3.2), a Japan backfill some dozens. */
         const val MAX_ENTRIES = 200
 
-        /** A main story volume or chapter number. */
+        /** A main story chapter number. */
         const val MAX_CHAPTER_NUMBER = 999
 
         /** Students of one pickup entry. */

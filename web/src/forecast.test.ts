@@ -227,7 +227,7 @@ describe('the name line', () => {
         }),
       ),
     ).toBe(true);
-    expect(kindOnly(item({ kind: 'main_story', mainStory: { volume: 1, chapter: 2 } }))).toBe(
+    expect(kindOnly(item({ kind: 'main_story', mainStory: { volume: 'Vol.1', chapter: 2 } }))).toBe(
       false,
     );
   });

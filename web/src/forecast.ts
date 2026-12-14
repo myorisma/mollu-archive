@@ -364,6 +364,11 @@ export function kindTone(kind: ForecastItem['kind']): string {
   }
 }
 
+/** A main story chapter as the screen writes it: "{volume} {chapter}장" (direction.md 5.14). */
+export function mainStoryLabel(story: { volume: string; chapter: number }): string {
+  return `${story.volume} ${story.chapter}장`;
+}
+
 /** The four lanes of the 8-week timeline (direction.md 43.5 item 5), in reading order. */
 export const LANES = [
   { tone: 'event', label: '이벤트' },
@@ -473,9 +478,7 @@ export function shortName(item: ForecastItem): string {
     case 'multi_floor_raid':
       return item.multiFloorRaid?.bossName ?? KIND_LABELS.multi_floor_raid;
     case 'main_story':
-      return item.mainStory
-        ? `Vol.${item.mainStory.volume} ${item.mainStory.chapter}장`
-        : KIND_LABELS.main_story;
+      return item.mainStory ? mainStoryLabel(item.mainStory) : KIND_LABELS.main_story;
     case 'pickup':
       return item.students.length > 0
         ? item.students.map(studentName).join(' · ')

@@ -149,8 +149,9 @@ class ScheduleJsonTest {
         )
         val rejected =
             listOf(
-                ScheduleKind.MAIN_STORY to """{"volume": 0, "chapter": 1}""",
-                ScheduleKind.MAIN_STORY to """{"volume": 1}""",
+                ScheduleKind.MAIN_STORY to """{"volume": "", "chapter": 1}""",
+                ScheduleKind.MAIN_STORY to """{"volume": 9, "chapter": 1}""",
+                ScheduleKind.MAIN_STORY to """{"volume": "Vol.1"}""",
                 ScheduleKind.EVENT to """{"eventId": 1, "runType": "later"}""",
                 ScheduleKind.TOTAL_ASSAULT to """{"bossKey": " ", "terrain": "street"}""",
                 ScheduleKind.GRAND_ASSAULT to """{"bossKey": "binah", "terrain": "street", "armorTypes": []}""",
@@ -165,7 +166,7 @@ class ScheduleJsonTest {
     private fun sample(kind: ScheduleKind): String =
         when (kind) {
             ScheduleKind.MAIN_STORY -> {
-                """{"volume": 9, "chapter": 1}"""
+                """{"volume": "Vol.9", "chapter": 1}"""
             }
 
             ScheduleKind.EVENT -> {
