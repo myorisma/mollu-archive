@@ -34,7 +34,9 @@ data class NewObservation(
 
 /**
  * The daily record of what was open (`schedule_observations`, plan 3.3). Rows are only added,
- * never changed or deleted: a period missed cannot be had again.
+ * never deleted, and their periods never change: a period missed cannot be had again. The one
+ * later write is the import filling a multi floor raid row's missing boss name and key
+ * (`ScheduleImportRun.fillRaidBosses`).
  *
  * Reading skips the rows this app cannot use (plan 3.2): a kind it does not know (left by a newer
  * app that was rolled back, for example) or one the record does not hold is a WARN; details that
