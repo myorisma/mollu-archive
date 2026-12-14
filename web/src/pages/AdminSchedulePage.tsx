@@ -24,6 +24,7 @@ import {
   saveBaselines,
   saveSchedule,
 } from '../api';
+import { Announcer, useAnnounce } from '../components/Announcer';
 import { Dialog } from '../components/Dialog';
 import { SubmitButton } from '../components/SubmitButton';
 import { errorMessage } from '../errorMessages';
@@ -56,6 +57,31 @@ function problemOf(error: unknown, failed: string): Problem {
  * pasted again. App.tsx lets only the admin reach it.
  */
 export function AdminSchedulePage() {
+  return (
+    <Announcer>
+      <SchedulePage />
+    </Announcer>
+  );
+}
+
+/**
+ * A done line: shown under its part, and said by the page's one live region when set, since a
+ * status inserted already filled may not be heard.
+ */
+function useDoneLine(): [string | null, (text: string | null) => void] {
+  const announce = useAnnounce();
+  const [done, setDone] = useState<string | null>(null);
+  const set = useCallback(
+    (text: string | null) => {
+      setDone(text);
+      if (text !== null) announce(text);
+    },
+    [announce],
+  );
+  return [done, set];
+}
+
+function SchedulePage() {
   const heading = useRef<HTMLHeadingElement>(null);
   useArrivalFocus(heading);
   const [list, setList] = useState<ScheduleList | null>(null);
@@ -107,7 +133,7 @@ function DraftSection({ onSaved }: { onSaved: () => Promise<void> }) {
   const [preview, setPreview] = useState<{ text: string; answer: SchedulePreview } | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
-  const [done, setDone] = useState<string | null>(null);
+  const [done, setDone] = useDoneLine();
   // Only the text the table shows may be saved: an edit after the preview asks for a new one.
   const ready = !busy && preview !== null && preview.text === text;
   // Both buttons stay on (51.4): 미리보기 with no draft focuses the field and says why; 저장
@@ -228,11 +254,7 @@ function DraftSection({ onSaved }: { onSaved: () => Promise<void> }) {
         </p>
       </form>
       {problem && <ProblemPanel problem={problem} />}
-      {done && (
-        <p role="status" className="done">
-          {done}
-        </p>
-      )}
+      {done && <p className="done">{done}</p>}
       {preview && (
         <NoticeTable
           notice={preview.answer.notice}
@@ -320,7 +342,7 @@ function SavedSection({
 }) {
   const titleId = useId();
   const [deleting, setDeleting] = useState<ScheduleNotice | null>(null);
-  const [done, setDone] = useState<string | null>(null);
+  const [done, setDone] = useDoneLine();
   // The 이 공지 삭제 that opened the confirm, named because WebKit does not focus a clicked button.
   const deleteOpener = useRef<HTMLElement | null>(null);
 
@@ -338,11 +360,7 @@ function SavedSection({
           이 화면이 읽지 못한 항목이 {list.unreadable}개 있습니다. 서버 로그를 확인해 주세요.
         </p>
       )}
-      {done && (
-        <p role="status" className="done">
-          {done}
-        </p>
-      )}
+      {done && <p className="done">{done}</p>}
       {list && list.notices.length === 0 && (
         <p className="schedule-empty">저장한 일정이 없습니다.</p>
       )}
@@ -536,7 +554,7 @@ function BaselineRow({
   const [value, setValue] = useState(row.jpBackfillFrom ?? '');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [done, setDone] = useState<string | null>(null);
+  const [done, setDone] = useDoneLine();
 
   // A new stored date replaces the field, set while rendering: an effect would also run once
   // after the first render, in a later task, and wipe a date typed before it.
@@ -645,11 +663,7 @@ function BaselineRow({
           {problem}
         </p>
       )}
-      {done && (
-        <p role="status" className="hint">
-          {done}
-        </p>
-      )}
+      {done && <p className="hint">{done}</p>}
     </li>
   );
 }

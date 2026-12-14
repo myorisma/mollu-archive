@@ -12085,6 +12085,19 @@ li[data-dnd-dragging] > .drag-handle {
   margin: 0;
 }
 
+/* 그림 지우기 (direction.md 54): the found picture's thumbnail, at most 12rem, its own ratio. */
+.picture-found p {
+  margin: 0;
+}
+
+.picture-found-thumb {
+  display: block;
+  width: auto;
+  max-width: min(12rem, 100%);
+  height: auto;
+  border-radius: var(--radius-m);
+}
+
 .field textarea.schedule-draft {
   max-width: none;
   min-height: 14rem;

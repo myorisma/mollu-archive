@@ -1,4 +1,12 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  cleanup,
+  configure,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import type { Baselines, ScheduleList, ScheduleNotice, SchedulePreview } from '../api';
@@ -12,6 +20,9 @@ import {
   type Sent,
   setCsrfCookie,
 } from '../testing/fakeServer';
+
+// The page's live region repeats the visible lines: queries look at the visible ones.
+configure({ defaultIgnore: 'script, style, .visually-hidden[aria-live]' });
 
 const URL_1 = 'https://forum.nexon.com/bluearchive/board_view?board=1076&thread=1';
 
@@ -256,6 +267,15 @@ describe('AdminSchedulePage', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: '삭제' }));
 
     expect(await screen.findByText('공지 2026-01-01의 항목 2개를 삭제했습니다.')).toBeTruthy();
+    // Said by the page's one live region, not a status inserted already filled.
+    await waitFor(() =>
+      expect(document.querySelector('[aria-live="polite"].visually-hidden')?.textContent).toBe(
+        '공지 2026-01-01의 항목 2개를 삭제했습니다.',
+      ),
+    );
+    expect(
+      screen.getByText('공지 2026-01-01의 항목 2개를 삭제했습니다.').closest('[role="status"]'),
+    ).toBe(null);
     expect(await screen.findByText('저장한 일정이 없습니다.')).toBeTruthy();
     expect(server.requests()).toContain(
       `DELETE /api/v1/admin/schedule?${new URLSearchParams({ sourceUrl: URL_1 })}`,
