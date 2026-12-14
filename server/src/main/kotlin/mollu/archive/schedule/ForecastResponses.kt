@@ -179,7 +179,8 @@ data class ForecastMultiFloorRaidResponse(
 )
 
 data class ForecastMainStoryResponse(
-    val volume: Int,
+    /** The volume label as entered ("Vol.0 총학생회 편", spec 6.2). */
+    val volume: String,
     val chapter: Int,
 )
 

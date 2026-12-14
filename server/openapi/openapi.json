@@ -2819,8 +2819,7 @@
             "format" : "int32"
           },
           "volume" : {
-            "type" : "integer",
-            "format" : "int32"
+            "type" : "string"
           }
         },
         "required" : [ "chapter", "volume" ]
@@ -3261,8 +3260,7 @@
             "example" : "2026-01-02T15:00+09:00"
           },
           "volume" : {
-            "type" : "integer",
-            "format" : "int32"
+            "type" : "string"
           }
         },
         "required" : [ "chapter", "kind", "startsAt", "volume" ]

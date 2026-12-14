@@ -725,8 +725,7 @@ export interface components {
         ForecastMainStoryResponse: {
             /** Format: int32 */
             chapter: number;
-            /** Format: int32 */
-            volume: number;
+            volume: string;
         };
         ForecastMultiFloorRaidResponse: {
             armorTypes: ("light" | "heavy" | "special" | "elastic" | "composite")[];
@@ -911,8 +910,7 @@ export interface components {
              * @example 2026-01-02T15:00+09:00
              */
             startsAt: string;
-            /** Format: int32 */
-            volume: number;
+            volume: string;
         };
         MeResponse: {
             /** @enum {string|null} */

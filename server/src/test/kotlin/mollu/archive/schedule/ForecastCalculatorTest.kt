@@ -981,9 +981,9 @@ class ForecastCalculatorTest {
                 other("starts now", now, "2027-01-20T12:00"),
                 other("ends sooner", "2027-01-01T12:00", "2027-01-15T12:00"),
                 other("later", "2027-01-11T12:00", "2027-01-20T12:00"),
-                entry(MainStoryDetails(9, 1), "2026-12-28T12:00:01", null),
-                entry(MainStoryDetails(9, 2), "2026-12-27T12:00", null),
-                entry(MainStoryDetails(9, 3), "2027-01-05T12:00", null),
+                entry(MainStoryDetails("Vol.9", 1), "2026-12-28T12:00:01", null),
+                entry(MainStoryDetails("Vol.9", 2), "2026-12-27T12:00", null),
+                entry(MainStoryDetails("Vol.9", 3), "2027-01-05T12:00", null),
             )
 
         val items = calculate(now = kst(now), entries = entries).items
@@ -993,8 +993,8 @@ class ForecastCalculatorTest {
                 ForecastGroup.ONGOING to "ends sooner",
                 ForecastGroup.ONGOING to "starts now",
                 // Without an end, newest start first; 9-2 started 14 days ago and is gone.
-                ForecastGroup.ONGOING to "9-3",
-                ForecastGroup.ONGOING to "9-1",
+                ForecastGroup.ONGOING to "Vol.9-3",
+                ForecastGroup.ONGOING to "Vol.9-1",
                 ForecastGroup.UPCOMING to "later",
             ),
             items.map { item ->
@@ -1010,10 +1010,10 @@ class ForecastCalculatorTest {
 
     @Test
     fun `a late forecast without an end stays 14 days after its estimated start`() {
-        val japan = entry(MainStoryDetails(10, 1), "2026-10-01T11:00", null, region = EntryRegion.JP)
-        val paired = entry(MainStoryDetails(9, 9), "2026-09-01T11:00", null, region = EntryRegion.JP)
+        val japan = entry(MainStoryDetails("Vol.10", 1), "2026-10-01T11:00", null, region = EntryRegion.JP)
+        val paired = entry(MainStoryDetails("Vol.9", 9), "2026-09-01T11:00", null, region = EntryRegion.JP)
         // 09-01 → 12-10: 100 days, so chapter 10-1 comes 10-01 + 100 days = 01-09.
-        val korea = entry(MainStoryDetails(9, 9), "2026-12-10T11:00", null)
+        val korea = entry(MainStoryDetails("Vol.9", 9), "2026-12-10T11:00", null)
 
         fun at(now: String) = calculate(now = kst(now), entries = listOf(japan, paired, korea)).items
 
@@ -1024,12 +1024,51 @@ class ForecastCalculatorTest {
         assertTrue(at("2027-01-23T11:00").none { it.state == ForecastState.FORECAST })
     }
 
+    /** Spec 6.2, plan 4.1 v1.187: a text volume pairs when written the same, the rest by Japan start. */
+    @Test
+    fun `a main story with a text volume pairs Japan to Korea, and the later Japan chapters are forecast`() {
+        val lore = "Ex. 로어추적 편"
+        val result =
+            calculate(
+                now = kst("2026-11-20T12:00"),
+                entries =
+                    listOf(
+                        entry(
+                            MainStoryDetails("Vol.0 총학생회 편", 1),
+                            "2026-09-01T11:00",
+                            null,
+                            region = EntryRegion.JP,
+                        ),
+                        entry(MainStoryDetails(lore, 1), "2026-08-01T11:00", null, region = EntryRegion.JP),
+                        entry(MainStoryDetails(lore, 2), "2026-08-20T11:00", null, region = EntryRegion.JP),
+                        entry(MainStoryDetails(lore, 1), "2026-11-12T11:00", null),
+                    ),
+            )
+
+        // 08-01 → 11-12 is 103 days: Ex. 2 on 08-20 + 103 = 12-01, and Vol.0 1,
+        // which opened later in Japan, on 09-01 + 103 = 12-13.
+        assertEquals(
+            listOf(
+                listOf("$lore 1", ForecastState.CONFIRMED, kst("2026-11-12T11:00")),
+                listOf("$lore 2", ForecastState.FORECAST, kst("2026-12-01T11:00")),
+                listOf("Vol.0 총학생회 편 1", ForecastState.FORECAST, kst("2026-12-13T11:00")),
+            ),
+            result.items
+                .filter { it.kind == ScheduleKind.MAIN_STORY }
+                .sortedBy { it.span?.start }
+                .map {
+                    val d = it.details as MainStoryDetails
+                    listOf("${d.volume} ${d.chapter}", it.state, it.span?.start)
+                },
+        )
+    }
+
     @Test
     fun `main story pairs by volume and chapter, borrowing the event lag until it has its own`() {
         val japan =
             listOf(
-                entry(MainStoryDetails(9, 1), "2026-08-01T11:00", null, region = EntryRegion.JP),
-                entry(MainStoryDetails(9, 2), "2026-09-01T11:00", null, region = EntryRegion.JP),
+                entry(MainStoryDetails("Vol.9", 1), "2026-08-01T11:00", null, region = EntryRegion.JP),
+                entry(MainStoryDetails("Vol.9", 2), "2026-09-01T11:00", null, region = EntryRegion.JP),
             )
         val notice = other("점검 보상", "2026-12-05T11:00", "2026-12-06T11:00")
 
@@ -1047,9 +1086,9 @@ class ForecastCalculatorTest {
         // No Korean chapter yet: the borrowed 101 days. 08-01 + 101 = 11-10, 09-01 + 101 = 12-11.
         assertEquals(
             listOf(
-                listOf("9-1", ForecastState.FORECAST, kst("2026-11-10T11:00"), null),
+                listOf("Vol.9-1", ForecastState.FORECAST, kst("2026-11-10T11:00"), null),
                 listOf("other", ForecastState.CONFIRMED, kst("2026-12-05T11:00"), kst("2026-12-06T11:00")),
-                listOf("9-2", ForecastState.FORECAST, kst("2026-12-11T11:00"), null),
+                listOf("Vol.9-2", ForecastState.FORECAST, kst("2026-12-11T11:00"), null),
             ),
             at("2026-11-01T12:00"),
         )
@@ -1057,11 +1096,11 @@ class ForecastCalculatorTest {
         // The other entry is shown as it is and forecasts nothing.
         assertEquals(
             listOf(
-                listOf("9-1", ForecastState.CONFIRMED, kst("2026-11-12T11:00"), null),
+                listOf("Vol.9-1", ForecastState.CONFIRMED, kst("2026-11-12T11:00"), null),
                 listOf("other", ForecastState.CONFIRMED, kst("2026-12-05T11:00"), kst("2026-12-06T11:00")),
-                listOf("9-2", ForecastState.FORECAST, kst("2026-12-13T11:00"), null),
+                listOf("Vol.9-2", ForecastState.FORECAST, kst("2026-12-13T11:00"), null),
             ),
-            at("2026-11-20T12:00", entry(MainStoryDetails(9, 1), "2026-11-12T11:00", null)),
+            at("2026-11-20T12:00", entry(MainStoryDetails("Vol.9", 1), "2026-11-12T11:00", null)),
         )
     }
 

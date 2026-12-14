@@ -105,7 +105,7 @@ function bossName(names: ScheduleNames, key: string): string {
 export function entryText(entry: ScheduleEntry, names: ScheduleNames): string {
   switch (entry.kind) {
     case 'main_story':
-      return `Vol.${entry.volume} ${entry.chapter}장`;
+      return `${entry.volume} ${entry.chapter}장`;
     case 'event': {
       const run =
         entry.runType === 'rerun' ? ' · 복각' : entry.runType === 'permanent' ? ' · 상시 개방' : '';

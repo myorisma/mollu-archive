@@ -11580,6 +11580,21 @@ li[data-dnd-dragging] > .drag-handle {
   overflow-wrap: anywhere;
 }
 
+/* A name that keeps to one line (direction.md 5.14): 18px, 16px once (.is-step, set when it does
+   not fit), then "…". */
+.future-name.future-fit {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--size-md);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.future-name.future-fit.is-step {
+  font-size: var(--size-sm);
+}
+
 /* Terrain and defense types after the boss: 2xs --ink-muted, with the site's mask icons. */
 .future-meta {
   display: inline-flex;

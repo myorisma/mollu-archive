@@ -69,7 +69,8 @@ sealed interface ScheduleEntryInput {
         override val startsAt: String,
         override val endsAt: String?,
         override val afterMaintenance: Boolean?,
-        val volume: Int,
+        /** The volume as the Korean game shows it, e.g. "Vol.0 총학생회 편" (spec 6.2). */
+        val volume: String,
         val chapter: Int,
     ) : ScheduleEntryInput
 

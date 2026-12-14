@@ -47,7 +47,7 @@ describe('timeText and periodText', () => {
       kind: 'main_story',
       startsAt: START,
       afterMaintenance: true,
-      volume: 9,
+      volume: 'Vol.9',
       chapter: 1,
     };
     expect(periodText(story)).toBe('점검 후 2026년 1월 2일 (금) 15:00 ~ (종료 없음)');
@@ -59,7 +59,11 @@ describe('timeText and periodText', () => {
 
 describe('entryText', () => {
   it.each<[ScheduleEntry, string]>([
-    [{ kind: 'main_story', startsAt: START, volume: 9, chapter: 1 }, 'Vol.9 1장'],
+    [{ kind: 'main_story', startsAt: START, volume: 'Vol.9', chapter: 1 }, 'Vol.9 1장'],
+    [
+      { kind: 'main_story', startsAt: START, volume: 'Ex. 로어추적 편', chapter: 2 },
+      'Ex. 로어추적 편 2장',
+    ],
     [
       { kind: 'event', startsAt: START, endsAt: END, eventId: 844, runType: 'rerun' },
       '테스트 이벤트 (844) · 복각',

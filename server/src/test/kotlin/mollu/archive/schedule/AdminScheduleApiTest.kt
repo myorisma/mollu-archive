@@ -180,12 +180,12 @@ class AdminScheduleApiTest : TacticDbTest() {
                 "invalidValue /entries/0/volume" to
                     draft(
                         KR_URL,
-                        entries = listOf("""{"kind":"main_story","startsAt":"$START","volume":"9","chapter":1}"""),
+                        entries = listOf("""{"kind":"main_story","startsAt":"$START","volume":9,"chapter":1}"""),
                     ),
                 "invalidValue /entries/0/startsAt" to
                     draft(KR_URL, entries = listOf("""{"kind":"other","startsAt":20260102,"label":"x"}""")),
                 "invalidValue /entries/0/chapter" to
-                    draft(KR_URL, entries = listOf("""{"kind":"main_story","startsAt":"$START","volume":9}""")),
+                    draft(KR_URL, entries = listOf("""{"kind":"main_story","startsAt":"$START","volume":"Vol.9"}""")),
                 "invalidValue /region" to draft(KR_URL, region = "\"global\"", entries = listOf(TOTAL_ASSAULT)),
                 "malformedJson " to """{"sourceUrl": """,
             )
@@ -325,12 +325,34 @@ class AdminScheduleApiTest : TacticDbTest() {
         )
     }
 
+    /** Spec 6.2 v1.187: the volume is the label the Korean game shows, 1 to 40 characters on one line, trimmed. */
+    @Test
+    fun `a main story volume is a text label`() {
+        val story = { volume: String ->
+            """{"kind":"main_story","startsAt":"$START","endsAt":null,"volume":$volume,"chapter":2}"""
+        }
+        for (bad in listOf("\"\"", "\" Vol.1\"", "\"Vol.1\\n편\"", "\"" + "가".repeat(41) + "\"")) {
+            assertEquals(
+                listOf("invalidText /entries/0/volume"),
+                refusals(preview(draft(KR_URL, entries = listOf(story(bad))))),
+                bad,
+            )
+        }
+        save(draft(KR_URL, entries = listOf(story("\"Ex. 로어추적 편\"")))).andExpect { status { isOk() } }
+        assertEquals(
+            "Ex. 로어추적 편",
+            body(
+                mockMvc.get(SCHEDULE) { with(admin()) }.andReturn().response,
+            )["notices"][0]["entries"][0]["volume"].asString(),
+        )
+    }
+
     @Test
     fun `a Japan notice takes the Japan address and only the kinds SchaleDB has no Japan date for`() {
         val jpEntries =
             listOf(
                 TOTAL_ASSAULT,
-                """{"kind":"main_story","startsAt":"$START","endsAt":null,"volume":9,"chapter":2}""",
+                """{"kind":"main_story","startsAt":"$START","endsAt":null,"volume":"Vol.9","chapter":2}""",
                 PICKUP_ALONE,
             )
         assertEquals(
@@ -593,7 +615,7 @@ class AdminScheduleApiTest : TacticDbTest() {
                         """{"kind":"pickup","startsAt":"2026-01-02T15:00:00+09:00","endsAt":"$END",""" +
                             """"afterMaintenance":true,"studentIds":[10001],"runType":"first","eventBound":true}""",
                         """{"kind":"main_story","startsAt":"2026-01-02T15:00+09:00","endsAt":null,""" +
-                            """"afterMaintenance":true,"volume":9,"chapter":1}""",
+                            """"afterMaintenance":true,"volume":"Vol.9","chapter":1}""",
                         """{"kind":"other","startsAt":"$START","endsAt":"$END","label":"출석 이벤트"}""",
                     ),
             )
