@@ -151,9 +151,10 @@ test("on a phone the card star keeps the game's share of the card, its digit hal
   expect(share.height).toBeCloseTo(0.267, 2);
   const star = await box(starred, '.fcard-star.is-sprite');
   const digit = await box(starred, '.fcard-digit-img');
-  expect(digit.height).toBeCloseTo(star.height / 2, 0);
-  // The digit's centre: 52% from the star's top (the star is upright).
-  expect(digit.y + digit.height / 2 - star.y).toBeCloseTo(star.height * 0.52, 0);
+  // 62% of the star's height (direction.md 29.3 "Bigger digit").
+  expect(digit.height).toBeCloseTo(star.height * 0.62, 0);
+  // The digit's centre: 54% from the star's top (the star is upright).
+  expect(digit.y + digit.height / 2 - star.y).toBeCloseTo(star.height * 0.54, 0);
 
   const apart = (a: Box, b: Box) =>
     a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;

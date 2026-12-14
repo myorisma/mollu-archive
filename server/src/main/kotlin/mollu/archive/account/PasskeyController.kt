@@ -116,7 +116,8 @@ class PasskeyController(
      * Renames one of the member's passkeys (spec 8, 2026-12-14), under the registration's name rule
      * ([PasskeyLabelFilter.parse]). The framework's `save` writes every column back, and inserts
      * the record when no row was updated, so the row is locked first: a sign-in meanwhile cannot
-     * lose its use count, and a passkey deleted meanwhile is not brought back (404 then).
+     * lose its use count, and a passkey deleted meanwhile is not brought back (404 then). A sign-in
+     * that read the row before the lock may still write the old label back with its count (spec 8).
      */
     @PatchMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)

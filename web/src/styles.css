@@ -1325,19 +1325,19 @@ input {
 }
 
 /* The digits: the in-game number colors, darker by 0.7 at the bottom, with a thin white edge. The
-   text stand-in takes the picture digit's place and edge (.fcard-digit-img below): centred 52% from
-   the star's top and 49% from its left. */
+   text stand-in takes the picture digit's place and edge (.fcard-digit-img below): centred 54% from
+   the star's top and 49% from its left, at the picture's ratio (direction.md 29.3 "Bigger digit"). */
 .fcard-digit {
   --digit: #6a3315;
 
   position: absolute;
-  top: 52%;
+  top: 54%;
   left: 49%;
   z-index: 1;
   background: linear-gradient(var(--digit), color-mix(in srgb, var(--digit) 70%, #000000));
   background-clip: text;
   color: transparent;
-  font-size: calc(16.8 * var(--fc-ch));
+  font-size: calc(20.8 * var(--fc-ch));
   font-weight: 700;
   line-height: 1;
   transform: translate(-50%, -50%);
@@ -1430,8 +1430,8 @@ input {
 /* The digit, cut from the digit sheet: the box is one cell (the sheet's cells are 4:5), and the
    sheet is a mask 500% by 200% of it, so a percentage position (--digit-x, --digit-y from digitCell)
    moves it by whole cells. Filled with the in-game number color, darker by 0.7 at the bottom.
-   Placed and sized to the game's look (direction.md 29.3): the cell is half the star's height, its
-   centre 52% from the star's top and 49% from its left. Its size comes from the star alone, so it
+   Placed and sized to the game's look (direction.md 29.3 "Bigger digit"): the cell is 62% of the
+   star's height, its centre 54% from the star's top and 49% from its left. Its size comes from the star alone, so it
    cannot drift from it. The white edge is about 1.06% of the star, as in the game, but never under
    0.6px so it still shows on a small star; it is drop shadows on this wrapper, as on the masked box
    itself the mask would cut it off. Four shadows (+x, -x, +y, -y) dilate by a square, so the edge
@@ -1440,10 +1440,10 @@ input {
   --digit: #6a3315;
 
   position: absolute;
-  top: 52%;
+  top: 54%;
   left: 49%;
   display: block;
-  height: 50%;
+  height: 62%;
   aspect-ratio: 4 / 5;
   transform: translate(-50%, -50%);
   filter: drop-shadow(max(0.27 * var(--fc-ch), 0.6px) 0 0 #ffffff)

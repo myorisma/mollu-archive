@@ -82,7 +82,7 @@ export type DatePart = {
   time?: string;
   before?: string;
   after?: string;
-  /** "N일 남음": drawn in --focus (direction.md 43.1). */
+  /** "N일 남음": drawn in --link (direction.md 43.1). */
   now?: boolean;
 };
 
