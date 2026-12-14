@@ -58,6 +58,12 @@ export function BandArt({ boss, terrain }: { boss: BandBoss; terrain: Terrain })
             src={portrait.src}
             alt=""
             style={placed}
+            onLoad={(event) => {
+              // Its own width:height (--r), for the 미래시 card's pictures of other shapes (52.3).
+              const image = event.currentTarget;
+              if (image.naturalHeight > 0)
+                image.style.setProperty('--r', String(image.naturalWidth / image.naturalHeight));
+            }}
             onError={portrait.fail}
           />
         ) : (
@@ -85,20 +91,32 @@ export function BandDifficulty({ difficulty }: { difficulty: Difficulty }) {
 }
 
 /**
- * The type and the terrain of line 3, one unit that does not break inside: the type's icon and name
- * in its color on art, then the terrain's.
+ * The types and the terrain of line 3, one unit that does not break inside: each type's icon and
+ * name in its color on art, then the terrain's. A tactic has one type; a 미래시 card has one to
+ * three, or none and maybe no terrain (direction.md 52.1).
  */
-export function BandWhere({ armorType, terrain }: { armorType: ArmorType; terrain: Terrain }) {
+export function BandWhere({
+  armorTypes,
+  terrain,
+}: {
+  armorTypes: readonly ArmorType[];
+  terrain: Terrain | null;
+}) {
   return (
     <span className="ig-where">
-      <span className={`icon-name ig-type is-${TYPE_COLORS[armorType]}`}>
-        <BossTypeIcon armorType={armorType} size={20} />
-        {BOSS_TYPE_LABELS[armorType]}
-      </span>{' '}
-      <span className="icon-name ig-terrain">
-        <TerrainIcon terrain={terrain} size={20} />
-        {TERRAIN_LABELS[terrain]}
-      </span>
+      {armorTypes.map((armorType) => (
+        <span key={armorType} className={`icon-name ig-type is-${TYPE_COLORS[armorType]}`}>
+          <BossTypeIcon armorType={armorType} size={20} />
+          {BOSS_TYPE_LABELS[armorType]}
+        </span>
+      ))}
+      {terrain && armorTypes.length > 0 && ' '}
+      {terrain && (
+        <span className="icon-name ig-terrain">
+          <TerrainIcon terrain={terrain} size={20} />
+          {TERRAIN_LABELS[terrain]}
+        </span>
+      )}
     </span>
   );
 }

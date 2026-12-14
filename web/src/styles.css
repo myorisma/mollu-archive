@@ -173,6 +173,9 @@
      gradient under the words (1280 stops; the 390 middle and end), and the party plate, its edge,
      its words and the empty box's dashes. */
   --mine-ground: light-dark(#3f5675, #1c2a40);
+  /* The pickup panel's shadow (52.4). */
+  --cast-far: light-dark(rgb(16 40 72 / 0.28), rgb(0 0 0 / 0.55));
+  --cast-near: light-dark(rgb(16 40 72 / 0.14), rgb(0 0 0 / 0.35));
   --mine-scrim-start: light-dark(rgb(16 34 62 / 0.8), rgb(5 11 24 / 0.86));
   --mine-scrim-mid: light-dark(rgb(16 34 62 / 0.62), rgb(5 11 24 / 0.7));
   --mine-scrim-phone-mid: light-dark(rgb(16 34 62 / 0.45), rgb(5 11 24 / 0.55));
@@ -366,6 +369,8 @@
     --skill-empty-edge: #b6bbc2;
     --skill-empty-ink: #5a6e82;
     --mine-ground: #3f5675;
+    --cast-far: rgb(16 40 72 / 0.28);
+    --cast-near: rgb(16 40 72 / 0.14);
     --mine-scrim-start: rgb(16 34 62 / 0.8);
     --mine-scrim-mid: rgb(16 34 62 / 0.62);
     --mine-scrim-phone-mid: rgb(16 34 62 / 0.45);
@@ -10585,26 +10590,7 @@ li[data-dnd-dragging] > .drag-handle {
   );
 }
 
-/* The 미래시 boss box (43.5 item 2): the same terrain colours, but opaque to its right end, as the
-   box stands alone on the row rather than under a card's words; a faint ring keeps its edge. */
-.future-boss-bg.is-outdoor {
-  background-image: linear-gradient(to right, #8a4a26, #c98a4a 60%, #d9a873);
-}
-
-.future-boss-bg.is-street {
-  background-image: linear-gradient(to right, #3f5675, #6f87a6 60%, #8ea3bf);
-}
-
-.future-boss-bg.is-indoor {
-  background-image: linear-gradient(to right, #2d2f6e, #4b4fa0 60%, #6d71b8);
-}
-
-.future-boss-bg.is-fallback {
-  box-shadow: inset 0 0 0 1px var(--boss-fallback-ring);
-}
-
-.ig-bg.is-fallback::after,
-.future-boss-bg.is-fallback::after {
+.ig-bg.is-fallback::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -11055,7 +11041,9 @@ li[data-dnd-dragging] > .drag-handle {
 
 /* 390: the boss gets a band of its own on top, in the flow (a full party leaves no room beside the
    words): the whole picture across the card, a little shorter than the picture and cropped around
-   the face's height. The words and the party follow. The scale is not used here. */
+   the face's height. The words and the party follow. The scale is not used here. A 미래시 card
+   goes by its column instead (52.1), so these window rules leave it alone (:where keeps the
+   selectors' weight). */
 @media (width < 40rem) {
   .mine-item {
     --card-h: auto;
@@ -11065,7 +11053,7 @@ li[data-dnd-dragging] > .drag-handle {
     padding: 0 var(--space-3) var(--space-2) var(--space-4);
   }
 
-  .ig-art {
+  .ig-art:where(:not(.future-card *)) {
     position: relative;
     inset: auto;
     display: block;
@@ -11075,14 +11063,14 @@ li[data-dnd-dragging] > .drag-handle {
     mask-image: linear-gradient(to bottom, #000 80%, transparent);
   }
 
-  .ig-boss {
+  .ig-boss:where(:not(.future-card *)) {
     top: clamp(-29%, 50% - var(--fy) * 1.29%, 0%);
     left: 0;
     width: 100%;
     height: auto;
   }
 
-  .ig-none {
+  .ig-none:where(:not(.future-card *)) {
     /* At the top of the band, above the strip's fade, so the longest name fits (direction.md 5.8). */
     top: 1.25rem;
     right: var(--space-4);
@@ -11090,7 +11078,7 @@ li[data-dnd-dragging] > .drag-handle {
     font-size: var(--size-xl);
   }
 
-  .ig-scrim {
+  .ig-scrim:where(:not(.future-card *)) {
     background: linear-gradient(
       to right,
       var(--mine-scrim-start),
@@ -11100,16 +11088,16 @@ li[data-dnd-dragging] > .drag-handle {
     mask-image: linear-gradient(to bottom, transparent 3.5rem, #000 5.5rem);
   }
 
-  .ig-text {
+  .ig-text:where(:not(.future-card *)) {
     position: relative;
     inset: auto;
   }
 
-  .ig-top {
+  .ig-top:where(:not(.future-card *)) {
     gap: 0 var(--space-2);
   }
 
-  .ig-boss-name,
+  .ig-boss-name:where(:not(.future-card *)),
   .ig-diff {
     font-size: 1.125rem;
   }
@@ -11141,7 +11129,7 @@ li[data-dnd-dragging] > .drag-handle {
     line-clamp: 2;
   }
 
-  .ig-meta {
+  .ig-meta:where(:not(.future-card *)) {
     --meta-gap: 0.75rem;
     font-size: 0.8125rem;
   }
@@ -11156,7 +11144,7 @@ li[data-dnd-dragging] > .drag-handle {
   }
 
   /* Below the band the whole card has the gradient: the row needs no band of its own. */
-  .ig-meta::after {
+  .ig-meta:where(:not(.future-card *))::after {
     content: none;
   }
 
@@ -11396,7 +11384,11 @@ li[data-dnd-dragging] > .drag-handle {
   font-variant-numeric: tabular-nums;
 }
 
+/* A group is the cards' column: a raid card stacks when the column is too narrow for it side by
+   side (52.1), so it always does in the 22rem 진행 중 column (52.5) and on a phone, whatever the
+   window; the left column beside it keeps the side-by-side card. */
 .future-group {
+  container: card-column / inline-size;
   margin-top: var(--space-4);
 }
 
@@ -11603,68 +11595,9 @@ li[data-dnd-dragging] > .drag-handle {
   font-size: var(--size-sm);
 }
 
-/* Terrain and defense types after the boss: 2xs --ink-muted, with the site's mask icons. */
-.future-meta {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 0 6px;
-  color: var(--ink-muted);
-  font-size: var(--size-2xs);
-  font-weight: 700;
-}
-
-.future-meta .terrain-icon {
-  background-color: var(--ink-muted);
-}
-
 /* An event's name is the row's title (43.5 item 3). */
 .future-row.k-event .future-name {
   font-size: var(--size-md);
-}
-
-/* The drill icon's stand-in (43.5 item 4): a 32px rounded box with the first syllable, white on a
-   blue gradient, until the game's icon is read. */
-.future-drill-icon {
-  display: inline-grid;
-  place-items: center;
-  align-self: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 8px;
-  background: linear-gradient(135deg, #4aa3ff, #1f5fb8);
-  color: #ffffff;
-  font-size: var(--size-sm);
-  font-weight: 700;
-  line-height: 1;
-}
-
-/* The boss (43.5 item 2): the lobby picture over its background, whole at 923:284, 6px round; the
-   terrain gradient of the board card without them. Under the name line at the content's width,
-   at the row's right end from 40rem (below). */
-.future-boss-art {
-  position: relative;
-  display: block;
-  overflow: hidden;
-  width: 100%;
-  aspect-ratio: 923 / 284;
-  margin: 4px 0;
-  border-radius: 6px;
-}
-
-.future-boss-bg {
-  position: absolute;
-  inset: 0;
-  background-position: center;
-  background-repeat: no-repeat;
-  background-size: cover;
-}
-
-.future-boss-pic {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
 }
 
 /* "이 보스 택틱 보기 ›" (43.5 item 1): the shared 51.3 text action (.text-action). The negative
@@ -11685,27 +11618,6 @@ li[data-dnd-dragging] > .drag-handle {
   font-size: var(--size-2xs);
 }
 
-/* From a 40rem window the boss picture sits at the row's right end, 14rem wide, beside the words,
-   so the row stays short (43.5 item 2). The window, not the list: beside the wide page's panel the
-   list is under 40rem at 1280. */
-@media (width >= 40rem) {
-  .future-main:has(> .future-boss-art) {
-    grid-template-columns: minmax(0, 1fr) 14rem;
-    column-gap: var(--space-3);
-  }
-
-  .future-main:has(> .future-boss-art) > :not(.future-boss-art) {
-    grid-column: 1;
-  }
-
-  .future-main > .future-boss-art {
-    grid-column: 2;
-    grid-row: 1 / span 6;
-    align-self: center;
-    margin: 0;
-  }
-}
-
 /* Under a 40rem window the date cell is one line above the content (43.5 item 3). */
 @media (width < 40rem) {
   .future-row {
@@ -11714,6 +11626,258 @@ li[data-dnd-dragging] > .drag-handle {
   }
 
   .future-date {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--space-2);
+  }
+}
+
+/* A raid row's card (direction.md 52.1): the My tactics card's band (.ig-*) at 8rem, the info
+   column min(15rem, 58%), the content's width up to 40rem, on the card ground in both themes. */
+.future-card {
+  --card-h: 8rem;
+  --info: min(15rem, 58%);
+  position: relative;
+  box-sizing: border-box;
+  max-width: 40rem;
+  height: var(--card-h);
+  margin: 4px 0;
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--mine-ground);
+  color: #fff;
+}
+
+/* A picture of another shape than the boss lobby picture's 923:284 (52.3): its own width:height
+   (--r, set when it loads) places its face point; 3.25 until then, as the board card. */
+.future-card .ig-boss {
+  left: max(
+    100% -
+    var(--r, 3.25) *
+    var(--h),
+    50% +
+    1.25rem -
+    var(--fx) *
+    var(--r, 3.25) *
+    var(--h) /
+    100
+  );
+}
+
+/* Line 1 on one line: the name at 20px, then the season chip (52.1, 52.2). */
+.future-card .ig-top {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+/* Design 53 on line 1: a name too long for the line is cut with "…" (the whole name in title);
+   the season chip never shrinks, so it stays whole inside the card. */
+.future-card .ig-boss-name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 1.25rem;
+  text-overflow: ellipsis;
+}
+
+.future-card .future-season {
+  flex-shrink: 0;
+}
+
+.future-season {
+  align-self: center;
+  padding: 0 7px;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 0.2);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.35);
+  font-size: var(--size-2xs);
+  font-weight: 700;
+  line-height: 20px;
+  text-shadow: none;
+}
+
+/* Line 2 at 12px Bold: 대결전's three types and the terrain fit 15rem (52.1). */
+.future-card .ig-meta {
+  flex-wrap: nowrap;
+  font-size: var(--size-2xs);
+}
+
+/* 종합전술시험 (52.3): the drill gradient, no lobby picture exists. */
+.future-card.is-drill .ig-bg {
+  background-image: linear-gradient(120deg, #1f5fa8, #3f8fe0 55%, #8cc8ff);
+}
+
+/* 전술대항전 (52.6): the season's map, centred, fading out at its left under the ground and the
+   scrim; no boss picture. */
+.future-card.is-arena .ig-art {
+  display: none;
+}
+
+.future-card.is-arena .ig-bg:not(.is-fallback) {
+  background-position: center;
+  mask-image: linear-gradient(to right, transparent, #000 45%);
+}
+
+/* The drill's rule icons (52.3): 30px white tiles, 26px icons, 5px apart, 12px under line 2. */
+.future-rules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 12px;
+}
+
+.future-rule {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 4px;
+  background: #fff;
+}
+
+.future-rule img {
+  display: block;
+  width: 26px;
+  height: 26px;
+}
+
+/* In a column under 34rem, the side-by-side card's need (52.1), the card stacks as the My tactics card
+   does (5.8 phone): the art strip on top across the full width, placed by the face point for the
+   picture's own shape, the words under it. */
+@container card-column (inline-size < 34rem) {
+  .future-card {
+    --card-h: auto;
+    padding: 0 var(--space-3) var(--space-2) var(--space-4);
+  }
+
+  /* The band's phone rules (5.8), keyed here on the column and not the window: the strip in the
+     flow at the picture's 923:220, the words under it. */
+  .future-card .ig-art {
+    position: relative;
+    inset: auto;
+    display: block;
+    height: auto;
+    aspect-ratio: 923 / 220;
+    margin: 0 calc(-1 * var(--space-3)) var(--space-2) calc(-1 * var(--space-4));
+    mask-image: linear-gradient(to bottom, #000 80%, transparent);
+  }
+
+  .future-card .ig-none {
+    top: 1.25rem;
+    right: var(--space-4);
+    bottom: auto;
+    font-size: var(--size-xl);
+  }
+
+  .future-card .ig-scrim {
+    background: linear-gradient(
+      to right,
+      var(--mine-scrim-start),
+      var(--mine-scrim-phone-mid) 75%,
+      var(--mine-scrim-phone-end)
+    );
+    mask-image: linear-gradient(to bottom, transparent 3.5rem, #000 5.5rem);
+  }
+
+  .future-card .ig-text {
+    position: relative;
+    inset: auto;
+  }
+
+  .future-card .ig-top {
+    gap: 0 var(--space-2);
+  }
+
+  .future-card .ig-meta {
+    --meta-gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+
+  /* Line 2 wraps only between its chips, each whole: 2px between lines, 14px between chips. */
+  .future-card .ig-where {
+    flex-wrap: wrap;
+    gap: 2px 14px;
+  }
+
+  .future-card .ig-where .icon-name {
+    white-space: nowrap;
+  }
+
+  .future-card .ig-meta::after {
+    content: none;
+  }
+
+  .future-card .ig-boss {
+    --k: calc(923 / 220 / var(--r, 3.25));
+    top: clamp((1 - var(--k)) * 100%, 50% - var(--fy) * var(--k) * 1%, 0%);
+    left: 0;
+    width: 100%;
+    height: auto;
+  }
+
+  .future-card .ig-boss-name {
+    font-size: 1.125rem;
+  }
+
+  /* 전술대항전 stacked (52.1, 52.6): the strip comes back, empty, at the stacked 923:220, with the
+     season's map behind it as side by side, here whole and not faded at its left. */
+  .future-card.is-arena .ig-art {
+    display: block;
+  }
+
+  .future-card.is-arena .ig-none {
+    display: none;
+  }
+
+  .future-card.is-arena .ig-bg:not(.is-fallback) {
+    mask-image: none;
+  }
+}
+
+/* The pickup panel's soft shadow (52.4), on its casting box: a filter on the slanted panel itself
+   would be cut by its clip-path. */
+.portrait-cast {
+  display: block;
+}
+
+.future .portrait-cast {
+  filter: drop-shadow(0 2px 4px var(--cast-far)) drop-shadow(0 1px 1px var(--cast-near));
+}
+
+/* 52.5: on a page at least 60rem wide, 진행 중 is a sticky 22rem column at the right; the other
+   groups stay left and the timeline above both. The DOM keeps 진행 중 first. */
+.site-frame > .page:has(> .future) {
+  container: page / inline-size;
+}
+
+@container page (inline-size >= 60rem) {
+  .future-rows {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 22rem;
+    column-gap: var(--space-5);
+    align-items: start;
+  }
+
+  .future-rows > * {
+    grid-column: 1;
+  }
+
+  .future-rows > .is-ongoing {
+    position: sticky;
+    top: var(--space-6);
+    grid-column: 2;
+    grid-row: 1 / span 99;
+  }
+
+  /* In the 22rem column a row stacks as on a phone: the date on one line above the content. */
+  .is-ongoing .future-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .is-ongoing .future-date {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;

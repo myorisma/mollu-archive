@@ -82,7 +82,7 @@ export function TacticHead({
             {shownTitle(tactic.title)}
           </h1>
           <p className="ig-meta">
-            <BandWhere armorType={tactic.armorType} terrain={tactic.terrain} />
+            <BandWhere armorTypes={[tactic.armorType]} terrain={tactic.terrain} />
             {season && (
               <>
                 {' '}

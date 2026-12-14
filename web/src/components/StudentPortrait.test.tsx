@@ -68,7 +68,7 @@ describe('StudentPortrait', () => {
     const { card } = renderOne({ name: '시험학생가', band: '복각 한정', size: 'list' });
 
     expect([...card.children].map((child) => child.className)).toEqual([
-      'portrait-pic is-shape',
+      'portrait-cast',
       'portrait-name',
       'portrait-badge',
     ]);

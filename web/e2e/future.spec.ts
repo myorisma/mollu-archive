@@ -307,11 +307,19 @@ test('at 1280 a row is a card: the kind strip, the 7.5rem date cell, then the ki
   page,
 }) => {
   await serveForecast(page);
+  // An upcoming event with a banner: 진행 중 is the 22rem right column at 1280 (52.5).
+  const sample = sampleForecast();
+  const later = sample.items.find((each) => each.kind === 'event' && each.group === 'upcoming');
+  if (later?.event) later.event.bannerUrl = '/images/events/banner/9002.webp';
+  await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: sample }));
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/future');
   await waitForRows(page);
 
-  const first = page.locator('.future-row').first();
+  // A row of the left column: 진행 중 is the 22rem right column at 1280 (52.5).
+  const first = page
+    .locator('.future-group:not(.is-ongoing) .future-row:has(.future-banner)')
+    .first();
   const strip = await first.evaluate((element) => {
     const style = getComputedStyle(element, '::before');
     return { width: style.width, opacity: style.opacity };
@@ -357,8 +365,9 @@ const LONG_NAMES = [
   student(91025, '시험학생나'),
 ];
 
+// At 1280 진행 중 is the 22rem right column (52.5).
 for (const [width, perRow] of [
-  [1280, 5],
+  [1280, 4],
   [390, 4],
   [320, 3],
 ] as const) {
@@ -416,6 +425,166 @@ for (const [width, perRow] of [
   });
 }
 
+/**
+ * The sample with one card of each raid kind at its longest (direction.md 52.7): 대결전 with three
+ * types and the terrain, "세트의 분노" with "시즌 32", a drill with its enemy art and rules, and a
+ * 전술대항전 on its map. The names are made up but as long as the real ones.
+ */
+function raidForecast(mapKey: string | null = 'Indoor_02') {
+  const forecast = sampleForecast();
+  const grand = forecast.items.find((each) => each.kind === 'grand_assault')?.assault;
+  const floor = forecast.items.find((each) => each.kind === 'multi_floor_raid')?.multiFloorRaid;
+  if (!grand || !floor) throw new Error('the sample has no 대결전 or 제약해제결전');
+  grand.armorTypes = ['light', 'heavy', 'special'];
+  grand.season = 12;
+  Object.assign(floor, {
+    bossName: '세트의 분노',
+    season: 32,
+    portraitUrl: '/images/raids/multi-floor-raid/set.png',
+    lobbyBgUrl: '/images/raids/multi-floor-raid/lobby-bg.webp',
+    portraitFace: { x: 50, y: 55, scale: 1 },
+  });
+  const base = forecast.items.find((each) => each.kind === 'multi_floor_raid');
+  if (!base) throw new Error('no row');
+  forecast.items.splice(
+    2,
+    0,
+    {
+      ...base,
+      kind: 'time_attack',
+      multiFloorRaid: null,
+      timeAttack: {
+        timeAttackId: 55,
+        dungeonType: 'shooting',
+        terrain: 'outdoor',
+        armorTypes: ['elastic'],
+        season: 55,
+        artUrl: '/images/raids/drill-enemy/shooting.png',
+        rules: ['가짜 규칙가', '가짜 규칙나', '가짜 규칙다'].map((name, index) => ({
+          name,
+          iconUrl: `/images/raids/timeattack-rule/rule-${index}.png`,
+        })),
+      },
+    },
+    {
+      ...base,
+      kind: 'tactical_challenge',
+      multiFloorRaid: null,
+      tacticalChallenge: {
+        season: 12,
+        mapKey,
+        terrain: mapKey ? 'indoor' : null,
+        mapUrl: '/images/raids/arena-map/indoor_02.png',
+      },
+    },
+  );
+  return forecast;
+}
+
+/** The raid pictures, drawn in their own shapes (52.3, 52.6). */
+async function serveRaidPictures(page: Page): Promise<void> {
+  const draw = (body: string) => (route: Parameters<Parameters<Page['route']>[1]>[0]) =>
+    route.fulfill({ contentType: 'image/svg+xml', body });
+  await page.route(
+    '**/images/raids/multi-floor-raid/set.png',
+    draw(svg(327, 214, '<circle cx="163" cy="118" r="70" fill="#c04848"/>')),
+  );
+  await page.route(
+    '**/images/raids/multi-floor-raid/lobby-bg.webp',
+    draw(svg(1846, 568, '<rect width="1846" height="568" fill="#6b5a8e"/>')),
+  );
+  await page.route(
+    '**/images/raids/drill-enemy/**',
+    draw(svg(454, 452, '<circle cx="227" cy="226" r="150" fill="#d8d8e8"/>')),
+  );
+  await page.route(
+    '**/images/raids/timeattack-rule/**',
+    draw(svg(64, 64, '<rect x="8" y="8" width="48" height="48" rx="8" fill="#3a6fd8"/>')),
+  );
+  await page.route(
+    '**/images/raids/arena-map/**',
+    draw(svg(618, 347, '<rect width="618" height="347" fill="#8fbf7a"/>')),
+  );
+}
+
+// 52.7: no card overflows and no line wraps, light and dark; each face inside its art box.
+for (const theme of THEMES) {
+  for (const width of [1280, 390, 320]) {
+    test(`at ${width} (${theme}) the raid cards keep each line on one line, faces in their box`, async ({
+      page,
+    }, testInfo) => {
+      if (theme === 'dark') await applyDarkTheme(page);
+      await serveForecast(page);
+      await serveRaidPictures(page);
+      await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: raidForecast() }));
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/future');
+      await waitForRows(page);
+
+      const cards = page.locator('.future-card');
+      await expect(cards).toHaveCount(5);
+      await expect(page.locator('.future-card.is-boss .ig-top')).toHaveText([
+        '세트의 분노시즌 32',
+        '시험보스나',
+        '시험보스다시즌 12',
+      ]);
+      await expect(page.locator('.future-card.is-boss .ig-meta').last()).toHaveText(
+        '폭발관통신비 시가지',
+      );
+      for (const card of await cards.all()) {
+        // Every drawn word and tile ends inside the words' box (.ig-meta's band behind it reaches
+        // 3rem past on purpose, so scrollWidth would count it).
+        const fit = await card.evaluate((element) => {
+          const room = (element.querySelector('.ig-text') as HTMLElement).getBoundingClientRect();
+          return [...element.querySelectorAll('.ig-top, .ig-meta, .future-rules')].map((part) => ({
+            what: part.className,
+            over:
+              Math.max(
+                ...[...part.querySelectorAll('*')].map(
+                  (each) => each.getBoundingClientRect().right,
+                ),
+              ) - room.right,
+            lines: part.getBoundingClientRect().height,
+          }));
+        });
+        for (const part of fit)
+          expect(part.over, `${part.what} at ${width}`).toBeLessThanOrEqual(0.5);
+        // Line 1 one line, no taller than its 20px chip or 23px name; line 2 one 18px row, or at
+        // 320 two, wrapped between its chips (52.1).
+        expect(fit[0].lines, `line 1 at ${width}`).toBeLessThan(30);
+        if (fit[1]?.what === 'ig-meta')
+          expect(fit[1].lines, `line 2 at ${width}`).toBeLessThan(width === 320 ? 60 : 30);
+      }
+      // The face point of each picture is inside the art box (52.7); the arena has none.
+      for (const boss of await page.locator('.future-card img.ig-boss').all()) {
+        const inside = await boss.evaluate((image) => {
+          const box = (image.closest('.ig-art') as HTMLElement).getBoundingClientRect();
+          const drawn = image.getBoundingClientRect();
+          const style = getComputedStyle(image);
+          const x = drawn.left + (Number(style.getPropertyValue('--fx')) / 100) * drawn.width;
+          const y = drawn.top + (Number(style.getPropertyValue('--fy')) / 100) * drawn.height;
+          return x > box.left && x < box.right && y > box.top && y < box.bottom;
+        });
+        expect(inside, `${await boss.getAttribute('src')} at ${width}`).toBe(true);
+      }
+      // Side by side the arena draws no art box; stacked it gets the strip (52.1, 52.6).
+      const arena = page.locator('.future-card.is-arena');
+      if (
+        (await arena.evaluate((el) => getComputedStyle(el).getPropertyValue('--card-h'))).trim() !==
+        'auto'
+      )
+        await expect(arena.locator('.ig-art')).toBeHidden();
+      // The rule tiles are read by their names; the art is silent.
+      await expect(page.locator('.future-card.is-drill').getByRole('img')).toHaveCount(3);
+      await expect(
+        page.locator('.future-card.is-drill').getByRole('img', { name: '가짜 규칙가' }),
+      ).toBeVisible();
+      await expectFits(page, width, `the raid cards at ${width}`);
+      await shoot(page, testInfo, `cards-${width}-${theme}`);
+    });
+  }
+}
+
 for (const theme of THEMES) {
   test(`a picture that fails: the banner goes, the portrait draws its shape, the boss its gradient (${theme})`, async ({
     page,
@@ -424,7 +593,12 @@ for (const theme of THEMES) {
     await serveForecast(page);
     await page.route('**/images/events/banner/**', (route) => route.fulfill({ status: 404 }));
     await page.route('**/images/bosses/**', (route) => route.fulfill({ status: 404 }));
+    await page.route('**/images/raids/**', (route) => route.fulfill({ status: 404 }));
     await page.route('**/images/students/collection/**', (route) => route.fulfill({ status: 404 }));
+    const forecast = raidForecast(null);
+    const drill = forecast.items.find((each) => each.kind === 'time_attack')?.timeAttack;
+    if (drill) drill.rules = [];
+    await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/future');
     await waitForRows(page);
@@ -433,35 +607,31 @@ for (const theme of THEMES) {
     const portrait = page.locator('.portrait').first();
     await expect(portrait.locator('.portrait-shape')).toBeAttached();
     await expect(portrait.locator('.portrait-base')).toHaveText('시험학생가');
-    // The two assault bosses on the 시가지 gradient and the 제약해제결전 boss on the 야외 one (it
-    // has no pictures yet): no picture, no text.
-    const arts = page.locator('.future-boss-art');
-    await expect(arts).toHaveCount(3);
-    await expect(arts.locator('img')).toHaveCount(0);
-    await expect(arts.locator('.future-boss-bg.is-fallback.is-street')).toHaveCount(2);
-    await expect(arts.locator('.future-boss-bg.is-fallback.is-outdoor')).toHaveCount(1);
-    // A filled box at every width (docs 344): an opaque terrain gradient, a box with a size.
+    // The bosses on their terrain gradients with the name faint, the drill on its ground, no rule
+    // tiles, and the 전술대항전 with no key on the street gradient with no terrain chip (52.7).
+    const cards = page.locator('.future-card');
+    await expect(cards.locator('img')).toHaveCount(0);
+    await expect(page.locator('.future-card.is-boss .ig-bg.is-fallback')).toHaveCount(3);
+    await expect(page.locator('.future-card.is-drill .future-rules')).toHaveCount(0);
+    const arena = page.locator('.future-card.is-arena');
+    await expect(arena.locator('.ig-bg')).toHaveClass('ig-bg is-fallback is-street');
+    await expect(arena.locator('.ig-meta')).toHaveCount(0);
+    expect(
+      await page
+        .locator('.future-card.is-drill .ig-bg')
+        .evaluate((element) => getComputedStyle(element).backgroundImage),
+    ).toMatch(/^linear-gradient\(120deg/);
     for (const width of [1920, 1280, 390, 320]) {
       await page.setViewportSize({ width, height: 800 });
-      for (const art of await arts.all()) {
-        expect(await art.innerText()).toBe('');
-        const bg = art.locator('.future-boss-bg');
-        expect(await bg.evaluate((el) => getComputedStyle(el).backgroundImage)).toMatch(
-          /^linear-gradient\(90deg, rgb\(\d+, \d+, \d+\)/,
-        );
-        const box = await bg.boundingBox();
-        expect(box?.width ?? 0, `at ${width}`).toBeGreaterThan(40);
-        expect(box?.height ?? 0, `at ${width}`).toBeGreaterThan(20);
-      }
+      await expectFits(page, width, `the fallbacks at ${width}`, { axe: width === 1280 });
       await shoot(page, testInfo, `fallback-${width}-${theme}`);
     }
   });
 }
 
-// 43.5 items 1 and 2: the next assault's badge, the boss picture at the row end from 40rem and
-// under the name below it, and the tactics link with no count.
-for (const width of [1280, 390, 320]) {
-  test(`at ${width} a boss row shows the boss, the next badge and the tactics link`, async ({
+// 43.5 item 1, 52.1: the kind line and the next badge above the card, the tactics link under it.
+for (const width of [1920, 1280, 390, 320]) {
+  test(`at ${width} a boss row has the badge above its card and the tactics link under it`, async ({
     page,
   }) => {
     await serveForecast(page);
@@ -477,68 +647,310 @@ for (const width of [1280, 390, 320]) {
       44,
     );
     await expect(page.getByText(/택틱 \d+개/)).toHaveCount(0);
-    // A boss hit by two armor types shows both, each icon with its name, on the terrain's line.
-    const meta = row.locator('.future-meta > *');
-    await expect(meta).toHaveText(['시가지', '특수장갑', '경장갑']);
-    const tops = await meta.evaluateAll((items) =>
-      items.map((el) => el.getBoundingClientRect().top),
+    const card = row.locator('.future-card');
+    await expect(card.locator('img.ig-boss')).toHaveAttribute(
+      'src',
+      '/images/bosses/banner/test.png',
     );
-    expect(Math.max(...tops) - Math.min(...tops), `one line at ${width}`).toBeLessThan(1);
-
-    const art = row.locator('.future-boss-art');
-    await expect(art.locator('img')).toHaveAttribute('src', '/images/bosses/banner/test.png');
-    const box = await art.boundingBox();
-    const main = await row.locator('.future-main').boundingBox();
-    const name = await row.locator('.future-name').boundingBox();
-    if (!box || !main || !name) throw new Error('the boss row is not drawn');
-    expect(box.height).toBeCloseTo((box.width * 284) / 923, 0);
-    if (width >= 640) {
-      // 14rem at the content's right end, beside the words.
-      expect(Math.round(box.width)).toBe(224);
-      expect(box.x + box.width).toBeCloseTo(main.x + main.width, 0);
-      expect(box.x).toBeGreaterThan(name.x + name.width);
-    } else {
-      // Under the name at the content's full width.
-      expect(Math.round(box.width)).toBe(Math.round(main.width));
-      expect(box.y).toBeGreaterThanOrEqual(name.y + name.height);
-    }
+    const box = await card.boundingBox();
+    const kind = await row.locator('.future-kind').boundingBox();
+    const under = await link.boundingBox();
+    if (!box || !kind || !under) throw new Error('the boss row is not drawn');
+    expect(box.y).toBeGreaterThanOrEqual(kind.y + kind.height);
+    expect(under.y + 10).toBeGreaterThanOrEqual(box.y + box.height);
+    // The 8rem card in a column of 34rem or more; under it, stacked (52.1).
+    const column = await row.evaluate(
+      (el) => (el.closest('.future-group') as HTMLElement).clientWidth,
+    );
+    if (column >= 544) expect(Math.round(box.height)).toBe(128);
+    else
+      expect(
+        await card.evaluate((el) => getComputedStyle(el).getPropertyValue('--card-h').trim()),
+      ).toBe('auto');
+    // Line 2 is one line: the types, then the terrain.
+    await expect(card.locator('.ig-meta')).toHaveText('신비폭발 시가지');
     await expectFits(page, width, `the boss row at ${width}`);
   });
 }
 
-// 43.5 item 4: the drills are 시험, each with the 32px stand-in of its first syllable.
-test('a drill row names the drill with its stand-in icon', async ({ page }) => {
-  const forecast = sampleForecast();
-  forecast.items.push({
-    ...forecast.items[0],
-    kind: 'time_attack',
-    event: null,
-    pickups: [],
-    students: [],
-    timeAttack: {
-      timeAttackId: 50,
-      dungeonType: 'destruction',
-      terrain: 'indoor',
-      armorTypes: [],
-      rules: [],
-    },
+// 52.5: from a 60rem page 진행 중 is a sticky 22rem column at the right, under the timeline.
+for (const [width, column] of [
+  [1920, true],
+  [1280, true],
+  [390, false],
+] as const) {
+  test(`at ${width} 진행 중 is ${column ? 'a sticky right column' : 'the first group'}`, async ({
+    page,
+  }) => {
+    await serveForecast(page);
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/future');
+    await waitForRows(page);
+
+    const ongoing = page.locator('.future-group.is-ongoing');
+    const next = page.locator('.future-group:not(.is-ongoing)').first();
+    const timeline = await page.locator('.future-timeline').boundingBox();
+    const right = await ongoing.boundingBox();
+    const left = await next.boundingBox();
+    if (!timeline || !right || !left) throw new Error('the groups are not drawn');
+    expect(right.y).toBeGreaterThanOrEqual(timeline.y + timeline.height);
+    if (column) {
+      expect(Math.round(right.width)).toBe(352);
+      expect(right.x).toBeGreaterThan(left.x + left.width);
+      expect(await ongoing.evaluate((el) => getComputedStyle(el).position)).toBe('sticky');
+      // Scrolled down, it stays in view and never over the timeline.
+      await page.mouse.wheel(0, 600);
+      await expect
+        .poll(async () => (await ongoing.boundingBox())?.y ?? -1)
+        .toBeGreaterThanOrEqual(0);
+    } else {
+      expect(right.y).toBeLessThan(left.y);
+      expect(Math.round(right.x)).toBe(Math.round(left.x));
+    }
+    await expectFits(page, width, `the groups at ${width}`, { axe: false });
   });
+}
+
+// 52.1 and 52.5: a card stacks (art strip on top, the words under it) when the column it sits in
+// is under 34rem (the side-by-side card's need), whatever the window: always in the 22rem 진행 중
+// column, never in the left column beside it (585px at 1280, the narrowest at the 60rem edge). An ongoing 대결전 with three types keeps every line on one line.
+for (const size of ['1920', '1280', 'edge'] as const) {
+  test(`at ${size} a raid card stacks in a column under 34rem`, async ({ page }) => {
+    const forecast = raidForecast();
+    const grand = forecast.items.find((each) => each.kind === 'grand_assault');
+    if (!grand) throw new Error('no 대결전');
+    grand.group = 'ongoing';
+    await serveForecast(page);
+    await serveRaidPictures(page);
+    await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
+    let width = size === 'edge' ? 1280 : Number(size);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/future');
+    await waitForRows(page);
+    // The page container's inline size: its content box.
+    const pageWidth = () =>
+      page.locator('.page:has(> .future)').evaluate((el) => {
+        const style = getComputedStyle(el);
+        return (
+          el.clientWidth -
+          Number.parseFloat(style.paddingLeft) -
+          Number.parseFloat(style.paddingRight)
+        );
+      });
+    if (size === 'edge') {
+      // The narrowest window where the page is 60rem: 진행 중 a column, the left one under 40rem.
+      width += 960 - (await pageWidth());
+      await page.setViewportSize({ width, height: 900 });
+      expect(await pageWidth()).toBe(960);
+    }
+
+    const ongoing = page
+      .locator('.future-group.is-ongoing .future-card.is-boss')
+      .filter({ hasText: '시즌 12' });
+    await expect(ongoing).toHaveCount(1);
+    const cards = page.locator('.future-card');
+    expect(await cards.count()).toBeGreaterThan(1);
+    for (const card of await cards.all()) {
+      const fit = await card.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        const art = (element.querySelector('.ig-art') as HTMLElement).getBoundingClientRect();
+        const text = (element.querySelector('.ig-text') as HTMLElement).getBoundingClientRect();
+        const lines = [...element.querySelectorAll('.ig-top, .ig-meta')].map((line) => {
+          const rect = line.getBoundingClientRect();
+          const height = Number.parseFloat(getComputedStyle(line).lineHeight) || 24;
+          return { oneLine: rect.height < 2 * height, inside: rect.right <= box.right + 0.5 };
+        });
+        const column = (element.closest('.future-group') as HTMLElement).clientWidth;
+        return {
+          narrow: column < 544,
+          stacked: getComputedStyle(element).getPropertyValue('--card-h').trim() === 'auto',
+          under: text.top >= art.bottom - 1,
+          lines,
+          textInside: text.right <= box.right + 0.5 && text.bottom <= box.bottom + 0.5,
+        };
+      });
+      expect(fit.stacked).toBe(fit.narrow);
+      // Stacked, the words are under the art strip (전술대항전 draws no strip).
+      if (fit.stacked) expect(fit.under).toBe(true);
+      expect(fit.textInside).toBe(true);
+      for (const line of fit.lines) expect(line).toEqual({ oneLine: true, inside: true });
+    }
+    // The 22rem column always stacks; the left column never does.
+    expect(
+      await ongoing.evaluate((el) => (el.closest('.future-group') as HTMLElement).clientWidth),
+    ).toBeLessThan(544);
+    const left = page.locator('.future-group:not(.is-ongoing) .future-card').first();
+    const leftWidth = await left.evaluate(
+      (el) => (el.closest('.future-group') as HTMLElement).clientWidth,
+    );
+    expect(leftWidth).toBeGreaterThanOrEqual(544);
+    await expect(left).not.toHaveCSS('--card-h', 'auto');
+    await expectFits(page, width, `the raid cards at ${size}`, { axe: false });
+  });
+}
+
+// QA of PR 229: a stacked 전술대항전 card has the stacked strip (52.1: 923:220 at the full width)
+// with its map behind it, as the approved sheet's ~150px card at 390, in the 22rem column too.
+for (const width of [1920, 1280, 390, 320]) {
+  test(`at ${width} a stacked 전술대항전 card shows its map in the 923:220 strip`, async ({
+    page,
+  }) => {
+    await serveForecast(page);
+    await serveRaidPictures(page);
+    const forecast = raidForecast();
+    // Ongoing, so at 1280 and 1920 it sits in the 22rem column, which stacks.
+    const arena = forecast.items.find((each) => each.kind === 'tactical_challenge');
+    const ongoing = forecast.items.find((each) => each.kind === 'grand_assault');
+    if (!arena || !ongoing) throw new Error('no row');
+    Object.assign(arena, { startsAt: ongoing.startsAt, endsAt: ongoing.endsAt });
+    await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/future');
+    await waitForRows(page);
+
+    const card = page.locator('.future-card.is-arena');
+    await expect(card).toHaveCSS('--card-h', 'auto');
+    const fit = await card.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const art = (element.querySelector('.ig-art') as HTMLElement).getBoundingClientRect();
+      const ground = (element.querySelector('.ig-bg') as HTMLElement).getBoundingClientRect();
+      const text = (element.querySelector('.ig-text') as HTMLElement).getBoundingClientRect();
+      return {
+        ratio: art.width / art.height,
+        fullWidth: art.width >= box.width - 3,
+        mapBehind: ground.top <= art.top + 0.5 && ground.bottom >= art.bottom - 0.5,
+        under: text.top >= art.bottom - 1,
+        height: box.height,
+        map: getComputedStyle(element.querySelector('.ig-bg') as HTMLElement).backgroundImage,
+      };
+    });
+    expect(fit.ratio).toBeCloseTo(923 / 220, 1);
+    expect(fit.fullWidth).toBe(true);
+    expect(fit.mapBehind).toBe(true);
+    expect(fit.under).toBe(true);
+    expect(fit.map).toContain('arena-map');
+    expect(fit.height).toBeGreaterThan(100);
+  });
+}
+
+// QA of PR 229, design 53 on line 1: a made-up 15-letter boss name at 320 is cut with "…" (the
+// whole name in title), and the season chip stays whole inside the card.
+test('at 320 a 15-letter boss name is cut, its season chip whole inside the card', async ({
+  page,
+}) => {
   await serveForecast(page);
+  await serveRaidPictures(page);
+  const forecast = raidForecast();
+  const grand = forecast.items.find((each) => each.kind === 'grand_assault')?.assault;
+  if (!grand) throw new Error('no 대결전');
+  grand.bossName = '가나다라마바사아자차카타파하거';
   await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
-  await page.setViewportSize({ width: 390, height: 800 });
+  await page.setViewportSize({ width: 320, height: 900 });
   await page.goto('/future');
   await waitForRows(page);
 
-  const icon = page.locator('.future-drill-icon');
-  await expect(icon).toHaveText('돌');
-  await expect(icon).toHaveAttribute('aria-hidden', 'true');
-  const box = await icon.boundingBox();
-  if (!box) throw new Error('the icon is not drawn');
-  expect(Math.round(box.width)).toBe(32);
-  expect(Math.round(box.height)).toBe(32);
-  await expect(icon.locator('xpath=..')).toContainText('돌파 시험');
-  await expect(page.getByText('호위 시험 · 사격 시험')).toBeVisible();
+  const card = page.locator('.future-card').filter({ hasText: '가나다라마바사아자차카타파하거' });
+  const name = card.locator('.ig-boss-name');
+  await expect(name).toHaveAttribute('title', '가나다라마바사아자차카타파하거');
+  await expect(name).toHaveCSS('text-overflow', 'ellipsis');
+  const fit = await card.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const chip = (element.querySelector('.future-season') as HTMLElement).getBoundingClientRect();
+    const name = element.querySelector('.ig-boss-name') as HTMLElement;
+    return {
+      chipInside: chip.right <= box.right - 1,
+      chipWhole:
+        (element.querySelector('.future-season') as HTMLElement).scrollWidth <= chip.width + 0.5,
+      cut: name.scrollWidth > name.clientWidth,
+    };
+  });
+  expect(fit).toEqual({ chipInside: true, chipWhole: true, cut: true });
 });
+
+// 52.1: the column alone decides. Between a phone and 40rem the window rules of the shared band
+// must not reach the card: in a column of 34rem or more it is the side-by-side card, under it the
+// stacked one, and either way whole (576 is just under 34rem, 600 and 639 over).
+for (const width of [576, 600, 639]) {
+  test(`at ${width} a raid card follows its column alone, nothing clipped`, async ({ page }) => {
+    await serveForecast(page);
+    await serveRaidPictures(page);
+    await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: raidForecast() }));
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/future');
+    await waitForRows(page);
+
+    const cards = page.locator('.future-card');
+    expect(await cards.count()).toBeGreaterThan(1);
+    for (const card of await cards.all()) {
+      const fit = await card.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        const art = element.querySelector('.ig-art') as HTMLElement;
+        const text = (element.querySelector('.ig-text') as HTMLElement).getBoundingClientRect();
+        const words = [...element.querySelectorAll('.ig-text *')].map((each) =>
+          each.getBoundingClientRect(),
+        );
+        return {
+          wide: (element.closest('.future-group') as HTMLElement).clientWidth >= 544,
+          stacked: getComputedStyle(element).getPropertyValue('--card-h').trim() === 'auto',
+          artInFlow: getComputedStyle(art).position !== 'absolute',
+          clipped:
+            text.bottom > box.bottom + 0.5 ||
+            words.some((rect) => rect.width > 0 && rect.bottom > box.bottom + 0.5),
+        };
+      });
+      expect({ stacked: fit.stacked, artInFlow: fit.artInFlow, clipped: fit.clipped }).toEqual({
+        stacked: !fit.wide,
+        artInFlow: !fit.wide,
+        clipped: false,
+      });
+    }
+    await expectFits(page, width, `the raid cards at ${width}`, { axe: false });
+  });
+}
+
+// 52.1 on a phone: line 2 of a stacked card wraps only between its chips, each chip whole and
+// inside the card; line 1 (the name and the season chip) stays one line.
+for (const width of [390, 320]) {
+  test(`at ${width} a 3-type 대결전 card wraps its chips whole, nothing past the card`, async ({
+    page,
+  }) => {
+    await serveForecast(page);
+    await serveRaidPictures(page);
+    await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: raidForecast() }));
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/future');
+    await waitForRows(page);
+
+    const card = page.locator('.future-card.is-boss').filter({ hasText: '시즌 12' });
+    await expect(card).toHaveCount(1);
+    await expect(card).toHaveCSS('--card-h', 'auto');
+    const fit = await card.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const top = (element.querySelector('.ig-top') as HTMLElement).getBoundingClientRect();
+      const lineHeight = (el: Element) => Number.parseFloat(getComputedStyle(el).lineHeight);
+      const chips = [...element.querySelectorAll('.ig-meta .icon-name')].map((chip) => {
+        const rect = chip.getBoundingClientRect();
+        return {
+          oneLine: rect.height < 1.5 * Math.max(lineHeight(chip), 20),
+          inside: rect.left >= box.left - 0.5 && rect.right <= box.right + 0.5,
+          top: Math.round(rect.top),
+        };
+      });
+      return {
+        topOneLine: top.height < 1.5 * lineHeight(element.querySelector('.ig-top') as Element),
+        topInside: top.right <= box.right + 0.5,
+        chips,
+        lines: new Set(chips.map((chip) => chip.top)).size,
+      };
+    });
+    expect(fit.topOneLine).toBe(true);
+    expect(fit.topInside).toBe(true);
+    expect(fit.chips).toHaveLength(4);
+    for (const chip of fit.chips) expect([chip.oneLine, chip.inside]).toEqual([true, true]);
+    expect(fit.lines).toBeLessThanOrEqual(2);
+    await expectFits(page, width, `the 대결전 card at ${width}`, { axe: false });
+  });
+}
 
 // direction.md 5.14, the names rule: a long main story name stays on one line, steps down to
 // 16px once, then ends in "…" with the whole name in its title.

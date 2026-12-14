@@ -451,8 +451,11 @@ describe('the type', () => {
       '.ig-boss-name: 1.375rem',
       '.ig-diff: 1.375rem',
       '.pc b: 1.25rem',
-      '@media (width < 40rem) .ig-boss-name, .ig-diff: 1.125rem',
-      '@media (width < 40rem) .ig-meta: 0.8125rem',
+      '@media (width < 40rem) .ig-boss-name:where(:not(.future-card *)), .ig-diff: 1.125rem',
+      '@media (width < 40rem) .ig-meta:where(:not(.future-card *)): 0.8125rem',
+      // The 미래시 raid card's name, 20px, 18px on a phone (direction.md 52.1).
+      '.future-card .ig-boss-name: 1.25rem',
+      '@container card-column (inline-size < 34rem) .future-card .ig-boss-name: 1.125rem',
       // The 미래시 timeline's lane names and bar names, 13px Bold (direction.md 43.5 item 5).
       '.future-lane-name: 13px',
       '.future-bar: 13px',
@@ -511,8 +514,11 @@ describe('the type', () => {
       '.future-confirmed: var(--size-2xs)',
       // The next assault's badge (direction.md 43.5).
       '.future-next-badge: var(--size-2xs)',
-      '.future-meta: var(--size-2xs)',
       '.future-hint: var(--size-2xs)',
+      // The raid card's season chip, 12px Bold (direction.md 52.2).
+      '.future-season: var(--size-2xs)',
+      // Its line 2, 12px Bold (direction.md 52.1).
+      '.future-card .ig-meta: var(--size-2xs)',
       '.future-tl-span: var(--size-2xs)',
       '.future-weeks: var(--size-2xs)',
       // The byline from 14 letters (direction.md 53).
@@ -1027,7 +1033,11 @@ describe('the board card like mark (direction.md 5.8 "Line 3", 5.9 "Like mark pl
     expect(band.get('z-index')).toBe('-1');
     expect(band.get('background')).toContain('var(--mine-scrim-mid)');
     expect(onlyRule('.ig-meta').get('width')).toBe('fit-content');
-    expect(onlyRule('.ig-meta::after', ['@media (width < 40rem)']).get('content')).toBe('none');
+    expect(
+      onlyRule('.ig-meta:where(:not(.future-card *))::after', ['@media (width < 40rem)']).get(
+        'content',
+      ),
+    ).toBe('none');
   });
 
   it('stays in the row at every width: no rule moves it', () => {
@@ -1661,6 +1671,8 @@ describe('the page ground and the raised surfaces (direction.md 51.1)', () => {
       ),
     ).toEqual([
       '@media (width >= 48rem) .site-frame > .page:has(> .editor)',
+      // The 미래시's wide column (direction.md 52.5); the page has no fixed layer.
+      '.site-frame > .page:has(> .future)',
       '.site-frame > .page:has(> .read)',
     ]);
     expect(onlyRule('.add-panel', ['@media (width < 48rem)']).get('position')).toBe('fixed');
