@@ -13,6 +13,7 @@ import mollu.archive.jooq.tables.references.BOSSES
 import mollu.archive.jooq.tables.references.BOSS_TERRAINS
 import mollu.archive.jooq.tables.references.GIMMICKS
 import mollu.archive.jooq.tables.references.IMPORT_RUNS
+import mollu.archive.jooq.tables.references.OPERATION_FLAGS
 import mollu.archive.jooq.tables.references.SEASONS
 import mollu.archive.jooq.tables.references.SEASON_ARMOR_TYPES
 import mollu.archive.jooq.tables.references.STUDENTS
@@ -212,6 +213,36 @@ class BaseDataImportTest : BaseDataDbTest() {
         )
         val snapshot = BaseDataJson.readOrNull(student(91002).source, StudentFacts::class.java)
         assertEquals(RecruitKind.LIMITED, snapshot?.recruitKind)
+    }
+
+    /**
+     * The 명함's recruit line (spec 11.1, 11.2): Global students only, never in `source`; none for
+     * every student while `official_lines_hidden` is on, and back on the next run after it is off.
+     */
+    @Test
+    fun `the recruit line is kept for Global students only, and none while the lines are taken down`() {
+        val lines = variant(students = "students-line.min.json")
+        importerWith().run(ImportTrigger.COMMAND, lines)
+
+        val first = "지어낸 모집 대사입니다.\n두 번째 줄도 지어냈어요."
+        assertEquals(
+            listOf(first, null, null, null, null, null, "가".repeat(200)),
+            (91001..91007).map { student(it).officialLine },
+        )
+        assertTrue("지어낸" !in student(91001).source!!.data(), "the line is not in the source snapshot")
+
+        dsl
+            .insertInto(OPERATION_FLAGS)
+            .set(OPERATION_FLAGS.FLAG, OFFICIAL_LINES_HIDDEN)
+            .set(OPERATION_FLAGS.SCOPE, "")
+            .set(OPERATION_FLAGS.SET_AT, OffsetDateTime.now())
+            .execute()
+        importerWith().run(ImportTrigger.COMMAND, lines)
+        assertEquals(List(7) { null }, (91001..91007).map { student(it).officialLine })
+
+        dsl.deleteFrom(OPERATION_FLAGS).execute()
+        importerWith().run(ImportTrigger.COMMAND, lines)
+        assertEquals(first, student(91001).officialLine)
     }
 
     @Test

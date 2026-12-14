@@ -39,6 +39,7 @@ internal class BaseDataImportRun(
         warnAboutCorrections()
         checkSeasonTerrains()
         importAliases()
+        importOfficialLines()
     }
 
     // -----------------------------------------------------------------------------------------
@@ -626,6 +627,28 @@ internal class BaseDataImportRun(
         build.warnings.forEach {
             report.warn(it.type, BaseDataEntity.STUDENT, it.studentId.toString(), it.message)
         }
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // 명함 recruit lines (spec 11.1, 11.2)
+    // -----------------------------------------------------------------------------------------
+
+    /**
+     * Last: `students.official_line` from this run's `CharacterSSRNew`, for Global students only
+     * (SchaleDB's Korean text of a Japan-only student is not official). Every other student gets
+     * none, and every student gets none while the flag `official_lines_hidden` is on.
+     */
+    private fun importOfficialLines() {
+        val lines =
+            if (tables.officialLinesHidden()) {
+                emptyMap()
+            } else {
+                data.students.items
+                    .filter { it.releasedGlobal }
+                    .mapNotNull { student -> student.officialLine?.let { student.id to it } }
+                    .toMap()
+            }
+        tables.replaceOfficialLines(lines)
     }
 
     companion object {

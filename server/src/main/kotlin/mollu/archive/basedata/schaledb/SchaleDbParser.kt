@@ -162,6 +162,7 @@ class SchaleDbParser(
                 hasUniqueItem = node.hasUniqueItem(),
                 linkedStudentId = node.linkedStudentId(id),
                 recruitKind = node.recruitKind(),
+                officialLine = node.officialLine(),
             )
         }
     }
@@ -210,6 +211,14 @@ class SchaleDbParser(
             }.filter { it.isNotEmpty() && it.length <= MAX_SEED_ID }
             .distinct()
     }
+
+    /** `CharacterSSRNew`: lenient, as [searchTags]. Its own line breaks stay. */
+    private fun JsonNode.officialLine(): String? =
+        field("CharacterSSRNew")
+            ?.takeIf { it.isString }
+            ?.stringValue()
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() && it.codePointCount(0, it.length) <= MAX_OFFICIAL_LINE }
 
     /** `SearchTags`: lenient, a bad value is left out instead of failing the student. */
     private fun JsonNode.searchTags(): List<String> {
@@ -503,6 +512,9 @@ class SchaleDbParser(
 
         /** `student_ex_tags.seed_id`. */
         private const val MAX_SEED_ID = 64
+
+        /** A recruit line longer than this is none (the longest, 2026-12-14: 58 characters). */
+        private const val MAX_OFFICIAL_LINE = 200
 
         /** The `Type` of an extra skill that is another use of the EX skill. */
         private const val EX_TYPE = "Ex"

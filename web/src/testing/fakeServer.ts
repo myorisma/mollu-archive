@@ -82,6 +82,8 @@ export function member(changes: Partial<Me> = {}): Me {
     role: 'member',
     joinedAt: '2026-11-27T01:00:00Z',
     identities: [{ provider: 'google' }],
+    namecardBackground: 'sky',
+    namecardLineMode: 'official',
     ...changes,
   };
 }

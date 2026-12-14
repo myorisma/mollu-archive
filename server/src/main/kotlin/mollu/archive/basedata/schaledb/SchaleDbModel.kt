@@ -64,7 +64,7 @@ data class SchaleDbData(
     val schedule: SchaleDbSchedule,
 )
 
-/** Normalized facts of one student. No original game texts other than the name. */
+/** Normalized facts of one student. No original game texts other than the name and [SchaleDbStudent.officialLine]. */
 data class SchaleDbStudent(
     val id: Int,
     val name: String,
@@ -100,6 +100,12 @@ data class SchaleDbStudent(
     val linkedStudentId: Int? = null,
     /** `IsLimited` at the global slot (design standard 43.5 item 6); null when absent or unknown. */
     val recruitKind: RecruitKind? = null,
+    /**
+     * `CharacterSSRNew`, the recruit line, for the 명함 only (spec 11.1 "Exception: the 명함 recruit
+     * line"): the one game text kept besides the name. Never in the facts, so never in `source`.
+     * Null when absent, blank, too long or not text.
+     */
+    val officialLine: String? = null,
 )
 
 /**
