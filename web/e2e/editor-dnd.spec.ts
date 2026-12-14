@@ -564,6 +564,17 @@ test('the open card moves with 카드 위로 and 카드 아래로', async ({ pag
   await expect(down).toBeFocused();
   await expect(down).toHaveAttribute('aria-disabled', 'true');
   await expect(down).toHaveCSS('opacity', '1');
+  // Drawn only while focused, it keeps the off look: a dashed --line-off edge, --ink-muted.
+  await expect(down).toHaveCSS('border-top-style', 'dashed');
+  const muted = await page.evaluate(() => {
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--ink-muted)';
+    document.body.append(probe);
+    const color = getComputedStyle(probe).color;
+    probe.remove();
+    return color;
+  });
+  await expect(down).toHaveCSS('color', muted);
   await page.keyboard.press('Shift+Tab');
   await expect(down).toHaveCSS('opacity', '0');
   await draftKept(page);

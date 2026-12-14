@@ -8263,6 +8263,12 @@ li[data-dnd-dragging] > .drag-handle {
   pointer-events: none;
 }
 
+/* Drawn only while it has the focus, it keeps the off look, so it does not read as a move. */
+.card-move-button[aria-disabled="true"]:focus {
+  border: 1px dashed var(--line-off);
+  color: var(--ink-muted);
+}
+
 .steps-examples.is-drop-target {
   border-radius: var(--radius-m);
   outline: 2px solid var(--ink);
