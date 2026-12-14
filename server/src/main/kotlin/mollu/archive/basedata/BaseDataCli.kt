@@ -7,6 +7,7 @@ import mollu.archive.basedata.images.BossArtFiller
 import mollu.archive.basedata.images.BossBannerFiller
 import mollu.archive.basedata.images.ClassImageFiller
 import mollu.archive.basedata.images.EventPictureFiller
+import mollu.archive.basedata.images.RaidPictureFiller
 import mollu.archive.basedata.images.StudentArtCopier
 import mollu.archive.basedata.images.UiIconCopier
 import mollu.archive.picture.CardPictureCleanup
@@ -77,6 +78,13 @@ enum class BaseDataCommand(
      * event_pictures (spec 6.2, 11.1). Sends no request.
      */
     FILL_EVENT_ENTER("fill-event-enter"),
+
+    /**
+     * Records the 미래시 card pictures (제약해제결전 bosses and background, drill enemies and rule
+     * icons, 전술대항전 maps) that a person uploaded from a local folder into raid_pictures (spec 6.2,
+     * 11.1). Sends no request.
+     */
+    FILL_RAID_PICTURES("fill-raid-pictures"),
 
     /**
      * Carries out the card picture jobs the web app left in the spool: uploads, copies and deletes
@@ -163,6 +171,10 @@ object BaseDataCli {
 
                 BaseDataCommand.FILL_EVENT_ENTER -> {
                     it.getBean(EventPictureFiller::class.java).run(EventPictureKind.ENTER).exitCode
+                }
+
+                BaseDataCommand.FILL_RAID_PICTURES -> {
+                    it.getBean(RaidPictureFiller::class.java).run().exitCode
                 }
 
                 BaseDataCommand.CARD_PICTURE_WORKER -> {
