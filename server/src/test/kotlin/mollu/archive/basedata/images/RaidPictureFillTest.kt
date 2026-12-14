@@ -121,13 +121,20 @@ class RaidPictureFillTest : BaseDataDbTest() {
     fun `the upload refuses a PNG where the WebP belongs and a missing file`() {
         folder(RaidPictureKind.MULTI_FLOOR_RAID, RaidPictureKind.LOBBY_BG)
         folder.resolve("lobby-bg.webp").writeBytes(TestPng.bytes(5))
-        val png = listOf(RaidPicture(RaidPictureKind.MULTI_FLOOR_RAID, RaidPictureKind.LOBBY_BG, sha256(TestPng.bytes(5))))
+        val png =
+            listOf(RaidPicture(RaidPictureKind.MULTI_FLOOR_RAID, RaidPictureKind.LOBBY_BG, sha256(TestPng.bytes(5))))
 
         assertEquals(1, upload(RaidPictureKind.MULTI_FLOOR_RAID, png))
         assertTrue(lines.single().contains("not an WEBP file"), lines.toString())
 
         lines.clear()
-        assertEquals(1, upload(RaidPictureKind.DRILL_ENEMY, listOf(RaidPicture(RaidPictureKind.DRILL_ENEMY, "escort", "0".repeat(64)))))
+        assertEquals(
+            1,
+            upload(
+                RaidPictureKind.DRILL_ENEMY,
+                listOf(RaidPicture(RaidPictureKind.DRILL_ENEMY, "escort", "0".repeat(64))),
+            ),
+        )
         assertTrue(lines.single().contains("escort.png is missing"), lines.toString())
         assertEquals(emptyList(), store.list(AssetPrefixes.MULTI_FLOOR_RAID) + store.list(AssetPrefixes.DRILL_ENEMY))
     }
@@ -137,8 +144,16 @@ class RaidPictureFillTest : BaseDataDbTest() {
         val enemies = folder(RaidPictureKind.DRILL_ENEMY, "shooting", "defense")
         upload(RaidPictureKind.DRILL_ENEMY, enemies.take(1))
         store.put("enemies/drill/defense-000000000000.png", TestPng.bytes(3), "image/png")
-        store.put(AssetKeys.uiIcon(AssetPrefixes.DRILL_ENEMY, "escort", TestPng.bytes(4)), TestPng.bytes(4), "image/png")
-        store.put(AssetKeys.uiIcon(AssetPrefixes.DRILL_ENEMY, "shooting", TestPng.bytes(6)), TestPng.bytes(6), "image/png")
+        store.put(
+            AssetKeys.uiIcon(AssetPrefixes.DRILL_ENEMY, "escort", TestPng.bytes(4)),
+            TestPng.bytes(4),
+            "image/png",
+        )
+        store.put(
+            AssetKeys.uiIcon(AssetPrefixes.DRILL_ENEMY, "shooting", TestPng.bytes(6)),
+            TestPng.bytes(6),
+            "image/png",
+        )
 
         val result = filler.run(store) { if (it == RaidPictureKind.DRILL_ENEMY) enemies else emptyList() }
 
@@ -168,7 +183,10 @@ class RaidPictureFillTest : BaseDataDbTest() {
 
         val result = filler.run(store) { known[it].orEmpty() }
         assertEquals(0, result.exitCode, result.toString())
-        assertEquals(listOf(1, 1), listOf(result.filled(RaidPictureKind.TIMEATTACK_RULE), result.takenDown(RaidPictureKind.TIMEATTACK_RULE)))
+        assertEquals(
+            listOf(1, 1),
+            listOf(result.filled(RaidPictureKind.TIMEATTACK_RULE), result.takenDown(RaidPictureKind.TIMEATTACK_RULE)),
+        )
         assertNull(row(RaidPictureKind.TIMEATTACK_RULE, "timeattackgeas_icon_fake_b")!!.storageKey)
 
         dsl.execute("truncate table raid_pictures")
@@ -199,13 +217,16 @@ class RaidPictureFillTest : BaseDataDbTest() {
         assertEquals("street_02", RaidPicture.nameOf(RaidPictureKind.ARENA_MAP, key))
         assertNull(RaidPicture.nameOf(RaidPictureKind.DRILL_ENEMY, key))
         assertEquals("street_02.png", map.fileName)
-        assertEquals("lobby-bg.webp", RaidPicture(RaidPictureKind.MULTI_FLOOR_RAID, "lobby-bg", "0".repeat(64)).fileName)
+        assertEquals(
+            "lobby-bg.webp",
+            RaidPicture(RaidPictureKind.MULTI_FLOOR_RAID, "lobby-bg", "0".repeat(64)).fileName,
+        )
     }
 
     @Test
     fun `every pinned picture is a distinct file, and the rule icons and maps are the ones the cards use`() {
         val all = RaidPictureKind.entries.flatMap { it.pictures }
-        assertEquals(listOf(4, 4, 56, 14), RaidPictureKind.entries.map { it.pictures.size })
+        assertEquals(listOf(4, 4, 57, 14), RaidPictureKind.entries.map { it.pictures.size })
         assertEquals(all.size, all.map { it.sha256 }.toSet().size)
         assertTrue(all.all { it.sha256.matches(Regex("[0-9a-f]{64}")) })
         assertEquals(

@@ -446,7 +446,8 @@ tasks.register<BootRun>("fillEventPictures") {
 // (multi-floor-raid, drill-enemy, timeattack-rule, arena-map) from a local folder (spec 11.1) into the
 // asset store, storage/assets/ by default or s3://<bucket>/. No Spring context and no database.
 tasks.register<JavaExec>("uploadRaidPictures") {
-    description = "Uploads the future schedule card pictures of one kind from a local folder (-PraidPictureKind, -PraidPictureSource)."
+    description =
+        "Uploads the future schedule card pictures of one kind from a local folder (-PraidPictureKind, -PraidPictureSource)."
     group = "application"
     mainClass = "mollu.archive.assets.RaidPictureUploadKt"
     classpath = sourceSets.main.get().runtimeClasspath
