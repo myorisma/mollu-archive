@@ -395,6 +395,7 @@ describe('the 대표 대사', () => {
       member({
         dutyStudentId: 9002,
         namecardLineMode: 'official',
+        officialLine: '시험 대사 하나.\n둘.',
         cardLine: '시험 대사 하나.\n둘.',
       }),
     );
@@ -411,6 +412,22 @@ describe('the 대표 대사', () => {
     const own = card().querySelector('.namecard-quote') as HTMLElement;
     expect(own.querySelector('p')?.textContent).toBe('“내가 쓴 말”');
     expect(own.querySelector('figcaption')).toBeNull();
+    cleanup();
+
+    // Official mode for a 당번 with no recruit line: the server falls back to the member's own.
+    serveMember(
+      member({
+        dutyStudentId: 9002,
+        namecardLineMode: 'official',
+        officialLine: null,
+        namecardLine: '내가 쓴 말',
+        cardLine: '내가 쓴 말',
+      }),
+    );
+    await openCard();
+    const fallback = card().querySelector('.namecard-quote') as HTMLElement;
+    expect(fallback.querySelector('p')?.textContent).toBe('“내가 쓴 말”');
+    expect(fallback.querySelector('figcaption')).toBeNull();
   });
 });
 
