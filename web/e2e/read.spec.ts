@@ -244,6 +244,45 @@ const PRIVATE_NOTICE = '비공개 택틱입니다. 나만 볼 수 있습니다.'
 const HIDDEN_NOTICE = '관리자가 숨긴 택틱입니다. 다른 사람에게는 보이지 않습니다.';
 
 // Spec 10, step 7's criterion, run by itself: the example saved through the API reads back.
+// The byline keeps a space on each side of the name, short or long (5.10, 53): the drawn gap
+// before the name and before "선생님" is a space's width, and the text reads with its spaces.
+for (const name of ['시험선생', '가나다라마바사아자차카타파하가나']) {
+  test(`the byline draws a space on each side of a ${[...name].length}-letter name`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.route(`**/api/v1/tactics/${READ_EXAMPLE_ID}`, async (route) => {
+      const response = await route.fetch();
+      const json = await response.json();
+      json.author.displayName = name;
+      await route.fulfill({ response, json });
+    });
+    await openTactic(page, READ_EXAMPLE_ID);
+    const by = page.locator('.read-by');
+    await expect(by).toHaveText(`작성자 ${name} 선생님`);
+    const gaps = await by.evaluate((element) => {
+      const person = (element.querySelector('.read-person') as HTMLElement).getBoundingClientRect();
+      const text = (node: Node, from: number, to: number) => {
+        const range = document.createRange();
+        range.setStart(node, from);
+        range.setEnd(node, to);
+        return range.getBoundingClientRect();
+      };
+      const nodes = [...element.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE);
+      const first = nodes.find((node) => node.textContent?.includes('작성자')) as Node;
+      const last = nodes.find((node) => node.textContent?.includes('선생님')) as Node;
+      const start = (last.textContent ?? '').indexOf('선생님');
+      const end = (first.textContent ?? '').indexOf('작성자') + 3;
+      return {
+        before: person.left - text(first, 0, end).right,
+        after: text(last, start, start + 3).left - person.right,
+      };
+    });
+    expect(gaps.before).toBeGreaterThan(2);
+    expect(gaps.after).toBeGreaterThan(2);
+  });
+}
+
 // The byline with the longest names (direction.md 53): 16 Hangul letters (the limit) and a
 // 30-letter name with no space stored before the limit (and a wide one that cannot fit at 390).
 // One line, 12px from 14 letters, and only the name cut with "…" so "선생님" stays; the full name

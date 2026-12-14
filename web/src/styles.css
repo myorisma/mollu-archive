@@ -12322,11 +12322,12 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 /* The byline unit on one line (53): from 14 letters 12px, and as a last guard only {이름} is cut
-   with "…" so "작성자" and "선생님" stay. pre keeps the spaces at the flex items' ends. */
+   with "…" so "작성자" and "선생님" stay. A flex item's edge spaces are not drawn, so the gaps are
+   a space's width laid out by gap; the text keeps its spaces for copying and screen readers. */
 .read-by {
   display: inline-flex;
+  gap: 0.25em;
   max-width: 100%;
-  white-space: pre;
 }
 
 .read-by.is-long {
