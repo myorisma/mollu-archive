@@ -895,6 +895,8 @@ test('every word pill holds its words on one line at 320', async ({ page }) => {
   await page.goto('/tactics');
   await waitFilterReady(page);
   await page.locator('details.filter-fold > summary').click();
+  // The member-only 좋아요한 택틱 comes with the member: wait for it before reading the pills.
+  await expect(page.locator('main .segment', { hasText: '좋아요한 택틱' })).toBeVisible();
   expect(await pills('list')).toEqual(expect.arrayContaining(['최신 공개순', '좋아요한 택틱']));
 
   await page.goto('/tactics/new');

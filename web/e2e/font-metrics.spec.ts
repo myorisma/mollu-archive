@@ -341,10 +341,20 @@ async function inkOffset(box: Locator, part: Locator): Promise<{ x: number; y: n
 // The labels the centring probe of 2026-12-14 found more than a pixel off (the PR's before and
 // after table), each measured on a whole pixel, with the overrides and without: within half a
 // pixel ("< 0.75" on whole-pixel ink rows). The tolerance is direction.md 3.5 rule 3's.
+/**
+ * The centring limit: [other] for Chromium and WebKit, [firefox] for Firefox, which draws this
+ * font's ink lower and ignores `text-box` (direction.md 3.5 "Label centring guard", 2026-12-14:
+ * 0.5px more, the labels without a named value 1px).
+ */
+function within(browserName: string, other: number, firefox = 1): number {
+  return browserName === 'firefox' ? firefox : other;
+}
+
 test.describe('centring', () => {
   for (const width of [1280, 390]) {
     test(`at ${width} the 참고 영상 button's triangle and words sit on its middle`, async ({
       page,
+      browserName,
     }, testInfo) => {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(readPath(READ_EXAMPLE_ID));
@@ -355,17 +365,24 @@ test.describe('centring', () => {
       const off = await inkOffset(play, play);
       expect
         .soft(Math.abs(off.x), `the ink sits ${off.x}px right of the middle`)
-        .toBeLessThan(0.75);
-      expect.soft(Math.abs(off.y), `the ink sits ${off.y}px below the middle`).toBeLessThan(0.75);
+        .toBeLessThan(within(browserName, 0.75));
+      expect
+        .soft(Math.abs(off.y), `the ink sits ${off.y}px below the middle`)
+        .toBeLessThan(within(browserName, 0.75));
     });
   }
 
-  test("the 상세 조건 toggle's chevron and words sit on its middle", async ({ page }, testInfo) => {
+  test("the 상세 조건 toggle's chevron and words sit on its middle", async ({
+    page,
+    browserName,
+  }, testInfo) => {
     await openCards(page, 1280);
     await expectOverrides(page, testInfo.project.metadata.fontOverride !== 'off');
     const toggle = page.locator('.filter-detail-toggle');
     const off = await inkOffset(toggle, toggle);
-    expect(Math.abs(off.x), `the ink sits ${off.x}px right of the middle`).toBeLessThan(0.75);
+    expect(Math.abs(off.x), `the ink sits ${off.x}px right of the middle`).toBeLessThan(
+      within(browserName, 0.75),
+    );
   });
 
   for (const width of [1280, 700, 390]) {
@@ -374,6 +391,7 @@ test.describe('centring', () => {
     test(`at ${width} the editor's switch, start-skill band and card name sit on their middles`, async ({
       page,
       context,
+      browserName,
     }, testInfo) => {
       test.setTimeout(90_000);
       await resetAccounts();
@@ -389,7 +407,10 @@ test.describe('centring', () => {
       await expectOverrides(page, testInfo.project.metadata.fontOverride !== 'off');
       const below = (part: string, y: number) => `${part}: the ink sits ${y}px below the middle`;
       const word = await inkOffset(growth, growth.locator('.growth-switch-text'));
-      expect.soft(Math.abs(word.y), below('the switch', word.y)).toBeLessThan(0.75);
+      // The ON/OFF text: Firefox ignores its `text-box` trim.
+      expect
+        .soft(Math.abs(word.y), below('the switch', word.y))
+        .toBeLessThan(within(browserName, 0.75, 1.25));
       const band = page.locator('.skill-toggle + .skill-band').first();
       const lines = await inkOffset(band, band);
       // Not changed by this round, held where it is (2026-12-14): one line (700, 1280) reads 0 in
@@ -403,13 +424,19 @@ test.describe('centring', () => {
         ),
       );
       const twoLines = labelTop - tagTop > 4;
-      const held = twoLines ? 1.5 : width >= 1280 ? 0.75 : 1.25;
+      const held = twoLines
+        ? within(browserName, 1.5, 2)
+        : width >= 1280
+          ? within(browserName, 0.75, 1.25)
+          : within(browserName, 1.25, 1.75);
       expect
         .soft(Math.abs(lines.y), below(`the band (${twoLines ? 2 : 1} lines)`, lines.y))
         .toBeLessThan(held);
       const card = page.locator('.skill-card:has(.fcard-noface)').first();
       const name = await inkOffset(card.locator('.fcard-win'), card.locator('.fcard-noface'));
-      expect.soft(Math.abs(name.y), below('the card name', name.y)).toBeLessThan(0.75);
+      expect
+        .soft(Math.abs(name.y), below('the card name', name.y))
+        .toBeLessThan(within(browserName, 0.75));
       // A name cut with "…" keeps the cut glyph's room after the ellipsis (the line is laid out from
       // its start), so it reads up to 3px left; only a whole name is checked across.
       const cut = await card
@@ -418,7 +445,9 @@ test.describe('centring', () => {
       // The full-size card at 1280 shows the whole name: there it is checked across.
       if (width === 1280) expect.soft(cut, 'the name at 1280 is whole').toBe(false);
       if (!cut)
-        expect.soft(Math.abs(name.x), `the card name sits ${name.x}px right`).toBeLessThan(0.75);
+        expect
+          .soft(Math.abs(name.x), `the card name sits ${name.x}px right`)
+          .toBeLessThan(within(browserName, 0.75));
     });
   }
 });

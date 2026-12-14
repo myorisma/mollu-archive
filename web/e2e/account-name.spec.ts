@@ -171,7 +171,14 @@ test('the longest nicknames stay on one line on the 명함, and a longer old one
     // A 30-letter name from before the rule (written straight to the database).
     const old = '가나다라마바사아자차카타파하가나다라마바사아자차카타파하가나';
     expect([...old].length).toBe(30);
-    await withDatabase((db) => db.query(`update ${table('users')} set display_name = $1`, [old]));
+    // Only this test's member: the seeded authors of the other specs keep their names.
+    await withDatabase((db) =>
+      db.query(
+        `update ${table('users')} set display_name = $1 where id in
+          (select user_id from ${table('user_identities')} where subject = $2)`,
+        [old, MEMBER_SUBJECT],
+      ),
+    );
     for (const width of [1280, 320]) {
       await page.setViewportSize({ width, height: 800 });
       await page.goto('/me');
