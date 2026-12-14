@@ -46,7 +46,7 @@ class ForecastCalculator(
         recordedRaids(ScheduleKind.TIME_ATTACK)
         recordedRaids(ScheduleKind.MULTI_FLOOR_RAID)
         pickups()
-        kr.filter { it.kind == ScheduleKind.OTHER }.forEach { rows += Row.confirmed(it) }
+        kr.filter { it.kind == ScheduleKind.OTHER || it.kind == ScheduleKind.TACTICAL_CHALLENGE }.forEach { rows += Row.confirmed(it) }
         hideUnderUnnamedEntries()
         assaultSeasons(ScheduleKind.TOTAL_ASSAULT)
         assaultSeasons(ScheduleKind.GRAND_ASSAULT)

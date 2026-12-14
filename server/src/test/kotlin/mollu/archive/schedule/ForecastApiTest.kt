@@ -1,6 +1,7 @@
 package mollu.archive.schedule
 
 import mollu.archive.basedata.RecruitKind
+import mollu.archive.basedata.Terrain
 import mollu.archive.tactic.PortraitFace
 import org.jooq.DSLContext
 import org.junit.jupiter.api.BeforeEach
@@ -40,7 +41,8 @@ class ForecastApiTest {
     fun data() {
         dsl.execute(
             "truncate table game_events, schedule_observations, schedule_entries, forecast_baselines, " +
-                "event_pictures, import_runs, operation_flags, students, jp_only_time_attacks restart identity cascade",
+                "event_pictures, import_runs, operation_flags, students, jp_only_time_attacks, raid_pictures, " +
+                "time_attack_rules restart identity cascade",
         )
         // Japan 08-01 → Korea 11-10: 101 days.
         event(844, "first", "2026-08-01T11:00", "2026-11-10T11:00", "테스트 이벤트")
@@ -210,15 +212,12 @@ class ForecastApiTest {
         }
     }
 
-    /**
-     * Design standard 43.5 item 2 for 제약해제결전: its pictures are looked up by the details' boss key
-     * the same way; no such boss has pictures stored, so a real key finds none (the gradient).
-     */
+    /** Design standard 52.3: a 제약해제결전 row has its boss by stem, the one background and the face point. */
     @Test
-    fun `a 제약해제결전 row looks up its boss's pictures by its key and finds none today`() {
-        boss("pics", banner = true, insane = false)
-        lobbyBackground("pics", "indoor", takenDown = false)
-        floorRaid(1000101, "pics", "2027-01-06T11:00")
+    fun `a 제약해제결전 row carries its boss picture by stem, the shared background and the file's face point`() {
+        raidPicture("multi-floor-raid", "set", "png")
+        raidPicture("multi-floor-raid", "lobby-bg", "webp")
+        floorRaid(1000101, "chokmah", "2027-01-06T11:00")
         floorRaid(1000102, "set", "2027-01-20T11:00")
         try {
             val rows =
@@ -228,20 +227,74 @@ class ForecastApiTest {
                     .mapNotNull { it.multiFloorRaid }
                     .associateBy { it.multiFloorRaidId }
 
-            // The lookup is the assault rows' one.
-            assertEquals("/images/bosses/banner/pics-0123456789ab.png", rows[1000101]!!.portraitUrl)
-            assertEquals("/images/bosses/lobby-bg/pics/indoor-0123456789ab.png", rows[1000101]!!.lobbyBgUrl)
-            // A real key today: no boss row, so no pictures.
             val set = rows[1000102]!!
-            assertEquals("set", set.bossKey)
-            assertNull(set.portraitUrl)
-            assertNull(set.lobbyBgUrl)
-            assertEquals(PortraitFace.CENTER, set.portraitFace)
+            assertEquals("/images/multi-floor-raids/set-0123456789ab.png", set.portraitUrl)
+            assertEquals("/images/multi-floor-raids/lobby-bg-0123456789ab.webp", set.lobbyBgUrl)
+            assertEquals(PortraitFace(50, 55, 1.0), set.portraitFace)
+            // No picture uploaded: no address, and the face point is the centre's.
+            val chokmah = rows[1000101]!!
+            assertNull(chokmah.portraitUrl)
+            assertEquals("/images/multi-floor-raids/lobby-bg-0123456789ab.webp", chokmah.lobbyBgUrl)
+            assertEquals(PortraitFace.CENTER, chokmah.portraitFace)
+
+            dsl.execute(
+                "insert into operation_flags (flag, scope, note, set_at) values " +
+                    "('assets_taken_down', 'multi-floor-raids/', 'test', now())",
+            )
+            val down = forecasts.forecast(now).items.firstNotNullOf { it.multiFloorRaid }
+            assertNull(down.portraitUrl)
+            assertNull(down.lobbyBgUrl)
         } finally {
             dsl.execute("delete from schedule_observations where kind = 'multi_floor_raid' and source_id like '10001%'")
-            dsl.execute("delete from boss_lobby_backgrounds where boss_key = 'pics'")
-            dsl.execute("delete from bosses where key = 'pics'")
         }
+    }
+
+    /** Design standard 52.3 and spec 8: a drill row has its enemy picture and its rule icons. */
+    @Test
+    fun `a drill row carries its enemy picture and its rules with their icons`() {
+        raidPicture("drill-enemy", "escort", "png")
+        raidPicture("timeattack-rule", "timeattackgeas_icon_fake_a", "png")
+        dsl.execute(
+            "insert into time_attack_rules (time_attack_id, rules, created_at, updated_at) values (7, cast(? as jsonb), now(), now())",
+            """[{"name": "규칙 하나", "icon": "timeattackgeas_icon_fake_a"}, {"name": "규칙 둘", "icon": "timeattackgeas_icon_fake_b"}]""",
+        )
+        entry("time_attack", """{"timeAttackId": 7, "dungeonType": "escort", "terrain": "indoor", "armorTypes": ["heavy"]}""")
+
+        val drill = forecasts.forecast(now).items.firstNotNullOf { it.timeAttack }
+
+        assertEquals("/images/enemies/drill/escort-0123456789ab.png", drill.artUrl)
+        assertEquals(
+            listOf(
+                ForecastDrillRuleResponse("규칙 하나", "/images/ui/timeattack-rules/timeattackgeas_icon_fake_a-0123456789ab.png"),
+                ForecastDrillRuleResponse("규칙 둘", null),
+            ),
+            drill.rules,
+        )
+    }
+
+    /** Design standard 52.6: a 전술대항전 entry is a confirmed row with its map, or the stand-ins. */
+    @Test
+    fun `a tactical challenge row carries its season, terrain and map, or the hidden map`() {
+        raidPicture("arena-map", "Street_02", "png")
+        raidPicture("arena-map", "Obscured", "png")
+        entry("tactical_challenge", """{"season": 4, "mapKey": "Street_02"}""")
+
+        val row = forecasts.forecast(now).items.single { it.kind == ScheduleKind.TACTICAL_CHALLENGE }
+        assertEquals(ForecastState.CONFIRMED, row.state)
+        assertEquals(
+            ForecastTacticalChallengeResponse(4, "Street_02", Terrain.STREET, "/images/ui/arena-maps/Street_02-0123456789ab.png"),
+            row.tacticalChallenge,
+        )
+
+        dsl.execute("delete from schedule_entries")
+        entry("tactical_challenge", """{"season": 5, "mapKey": null}""")
+        val bare = forecasts.forecast(now).items.single { it.kind == ScheduleKind.TACTICAL_CHALLENGE }
+        assertEquals(
+            ForecastTacticalChallengeResponse(5, null, null, "/images/ui/arena-maps/Obscured-0123456789ab.png"),
+            bare.tacticalChallenge,
+        )
+        dsl.execute("delete from raid_pictures where kind = 'arena-map'")
+        assertNull(forecasts.forecast(now).items.single { it.kind == ScheduleKind.TACTICAL_CHALLENGE }.tacticalChallenge!!.mapUrl)
     }
 
     /** Design standard 43.5 item 2: a boss row shows the My tactics card's pair, never the Insane art. */
@@ -444,6 +497,27 @@ class ForecastApiTest {
             ts(start, 7),
             """{"multiFloorRaidId": $id, "terrain": "indoor", "armorTypes": ["heavy"], "bossName": null, """ +
                 """"bossKey": "$bossKey"}""",
+        )
+    }
+
+    private fun raidPicture(
+        kind: String,
+        name: String,
+        type: String,
+    ) {
+        val prefix =
+            mapOf(
+                "multi-floor-raid" to "multi-floor-raids/",
+                "drill-enemy" to "enemies/drill/",
+                "timeattack-rule" to "ui/timeattack-rules/",
+                "arena-map" to "ui/arena-maps/",
+            ).getValue(kind)
+        dsl.execute(
+            "insert into raid_pictures (kind, name, storage_key, source_url, copied_from, created_at, updated_at) " +
+                "values (?, ?, ?, 'upload', 'upload', now(), now())",
+            kind,
+            name,
+            "$prefix$name-0123456789ab.$type",
         )
     }
 

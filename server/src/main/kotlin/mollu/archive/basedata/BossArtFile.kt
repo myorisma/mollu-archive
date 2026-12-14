@@ -81,6 +81,57 @@ object BossArtFile {
         return parse(bytes, "boss art file ${resource.description}")
     }
 
+    /** The 제약해제결전 bosses' face points (design standard 52.3), by `PathName` stem. */
+    fun readMultiFloorRaids(location: String): Map<String, MultiFloorRaidFace> {
+        val resource = DefaultResourceLoader().getResource(location)
+        val bytes =
+            try {
+                resource.inputStream.use { it.readBytes() }
+            } catch (e: IOException) {
+                throw BossArtFileException("boss art file $resource cannot be read: ${e.message}", e)
+            }
+        return parseMultiFloorRaids(bytes, "boss art file ${resource.description}")
+    }
+
+    /** The optional `multiFloorRaids` object, checked with the rest of the file. */
+    fun parseMultiFloorRaids(
+        bytes: ByteArray,
+        name: String = "boss art file",
+    ): Map<String, MultiFloorRaidFace> {
+        parse(bytes, name)
+        return multiFloorRaids(mapper.readTree(bytes).get(MULTI_FLOOR_RAIDS), name)
+    }
+
+    private fun multiFloorRaids(
+        node: JsonNode?,
+        name: String,
+    ): Map<String, MultiFloorRaidFace> {
+        if (node == null) return emptyMap()
+        if (!node.isObject) throw BossArtFileException("$name: $MULTI_FLOOR_RAIDS is not an object")
+        return node.propertyNames().associateWith { stem ->
+            if (!MultiFloorRaidStem.matches(stem)) {
+                throw BossArtFileException("$name: $MULTI_FLOOR_RAIDS: \"$stem\" is not a stem")
+            }
+            val label = "$name: $MULTI_FLOOR_RAIDS.$stem"
+            val entry = node.get(stem)
+            if (!entry.isObject) throw BossArtFileException("$label: not a JSON object")
+            entry.propertyNames().firstOrNull { it !in FACE_PROPERTIES }?.let {
+                throw BossArtFileException("$label: unknown property \"$it\"")
+            }
+            val scale = entry.get("scale")
+            if (scale == null || !scale.isNumber) throw BossArtFileException("$label: scale is missing or not a number")
+            val value = scale.decimalValue()
+            if (value.stripTrailingZeros().scale() > 2 || value !in MULTI_FLOOR_RAID_SCALES) {
+                throw BossArtFileException("$label: scale $value is outside ${MULTI_FLOOR_RAID_SCALES.start}..${MULTI_FLOOR_RAID_SCALES.endInclusive} or has more than two decimals")
+            }
+            MultiFloorRaidFace(
+                entry.requirePercent("x", label),
+                entry.requirePercent("y", label),
+                value.setScale(2, RoundingMode.UNNECESSARY),
+            )
+        }
+    }
+
     /** Every point of the file, in file order. */
     fun parse(
         bytes: ByteArray,
@@ -111,6 +162,7 @@ object BossArtFile {
                 )
             }
         }
+        multiFloorRaids(root.get(MULTI_FLOOR_RAIDS), name)
         return points
     }
 
@@ -173,7 +225,13 @@ object BossArtFile {
 
     private const val COMMENT = "_comment"
     private const val POINTS = "points"
-    private val ROOT_PROPERTIES = setOf(COMMENT, POINTS)
+    private const val MULTI_FLOOR_RAIDS = "multiFloorRaids"
+    private val ROOT_PROPERTIES = setOf(COMMENT, POINTS, MULTI_FLOOR_RAIDS)
+    private val FACE_PROPERTIES = setOf("x", "y", "scale")
+    private val MultiFloorRaidStem = Regex("[a-z0-9]{1,32}")
+
+    /** A 제약해제결전 picture may be drawn larger than a boss banner (design standard 52.3: 호크마 at 2). */
+    private val MULTI_FLOOR_RAID_SCALES = BigDecimal("0.50")..BigDecimal("2.00")
     private val ENTRY_PROPERTIES = setOf("boss", "variant", "faceX", "faceY", "scale")
 
     /** Reads trees only. Duplicate properties are an error, so that no value is silently lost. */
@@ -184,6 +242,13 @@ object BossArtFile {
             .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
             .build()
 }
+
+/** A 제약해제결전 boss picture's face point (x, y in percent) and scale, from the boss art file. */
+data class MultiFloorRaidFace(
+    val x: Int,
+    val y: Int,
+    val scale: BigDecimal,
+)
 
 /** The boss art file cannot be used, or names a boss that does not exist: the run fails and rolls back. */
 class BossArtFileException(

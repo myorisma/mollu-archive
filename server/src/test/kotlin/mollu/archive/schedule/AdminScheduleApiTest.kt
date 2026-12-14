@@ -236,6 +236,38 @@ class AdminScheduleApiTest : TacticDbTest() {
         assertEquals(0, dsl.fetchCount(SCHEDULE_ENTRIES))
     }
 
+    /** Spec 6.2 v1.185: a 전술대항전 entry has a season from 1 and, optionally, one of the twelve map keys. */
+    @Test
+    fun `a tactical challenge entry takes a season and an optional map key of the twelve`() {
+        val bad =
+            listOf(
+                """{"kind":"tactical_challenge","startsAt":"$START","endsAt":"$END","season":0,"mapKey":null}""",
+                """{"kind":"tactical_challenge","startsAt":"$START","endsAt":"$END","season":3,"mapKey":"Street_05"}""",
+            )
+        assertEquals(
+            listOf("invalidValue /entries/0/season", "invalidValue /entries/1/mapKey"),
+            refusals(save(draft(KR_URL, entries = bad))),
+        )
+        val good =
+            listOf(
+                """{"kind":"tactical_challenge","startsAt":"$START","endsAt":"$END","season":3,"mapKey":"Street_02"}""",
+                """{"kind":"tactical_challenge","startsAt":"$START","endsAt":"$END","season":4,"mapKey":null}""",
+            )
+        save(draft(KR_URL, entries = good)).andExpect { status { isOk() } }
+        assertEquals(
+            listOf("""{"mapKey": "Street_02", "season": 3}""", """{"mapKey": null, "season": 4}"""),
+            dsl
+                .select(SCHEDULE_ENTRIES.DETAILS)
+                .from(SCHEDULE_ENTRIES)
+                .orderBy(SCHEDULE_ENTRIES.ID)
+                .fetch { it.value1()!!.data() },
+        )
+        assertEquals(
+            listOf("kindNotForRegion /entries/0/kind"),
+            refusals(save(draft(JP_URL, region = "\"jp\"", entries = good.take(1)))),
+        )
+    }
+
     @Test
     fun `an event ID is SchaleDB's, or a rerun's own ID that only a rerun may carry`() {
         insertEvent(844, "테스트 이벤트")

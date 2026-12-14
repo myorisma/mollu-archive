@@ -1,5 +1,6 @@
 package mollu.archive.schedule
 
+import com.fasterxml.jackson.annotation.JsonIgnore
 import com.fasterxml.jackson.annotation.JsonInclude
 import mollu.archive.basedata.ArmorType
 import mollu.archive.basedata.Terrain
@@ -133,6 +134,33 @@ data class GrandAssaultDetails(
         require(bossKey.isNotBlank()) { "bossKey is empty" }
         require(armorTypes.isNotEmpty()) { "armorTypes is empty" }
         require(armorTypes.toSet().size == armorTypes.size) { "armorTypes repeats a type" }
+    }
+}
+
+/**
+ * `tactical_challenge` (전술대항전, spec 6.2): confirmed only, from Korean notices. [mapKey] is the
+ * season's map when the notice names it; the terrain is read from its prefix.
+ */
+data class TacticalChallengeDetails(
+    /** The season number, from 1. */
+    val season: Int,
+    /** One of [MAP_KEYS]; null when the notice does not name the map. */
+    val mapKey: String?,
+) : ScheduleDetails {
+    init {
+        require(season > 0) { "season is not a positive number" }
+        require(mapKey == null || mapKey in MAP_KEYS) { "mapKey is not one of the twelve maps" }
+    }
+
+    /** The terrain of [mapKey]'s prefix; null without a map key. */
+    val terrain: Terrain?
+        @JsonIgnore get() = mapKey?.let { key -> MAP_TERRAINS.entries.first { key.startsWith(it.key) }.value }
+
+    companion object {
+        private val MAP_TERRAINS = mapOf("Indoor_" to Terrain.INDOOR, "Outdoor_" to Terrain.OUTDOOR, "Street_" to Terrain.STREET)
+
+        /** The in-game map pictures (design standard 52.6). */
+        val MAP_KEYS: List<String> = MAP_TERRAINS.keys.flatMap { prefix -> (1..4).map { "${prefix}0$it" } }
     }
 }
 
