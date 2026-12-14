@@ -550,6 +550,8 @@ test('the chip never covers the steps header controls while the page scrolls', a
   page,
   context,
 }) => {
+  // Many scroll steps, each measured: about 31.6s on WebKit, past the 30s default (QA of PR 234).
+  test.slow();
   await openOnOffer(page, context);
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 800 });
