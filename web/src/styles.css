@@ -1653,7 +1653,7 @@ input {
 
 .form-switch[aria-disabled="true"] {
   opacity: 0.5;
-  cursor: not-allowed;
+  cursor: default;
 }
 
 .form-switch:focus-visible {
@@ -1837,7 +1837,7 @@ input {
   border-style: dashed;
   border-color: var(--line-off);
   color: var(--ink-muted);
-  cursor: not-allowed;
+  cursor: default;
 }
 
 .skill-toggle:focus-visible {
@@ -2759,7 +2759,7 @@ input {
   cursor: pointer;
 }
 
-.button:hover {
+.button:where(:not([aria-disabled="true"])):hover {
   background: var(--fog);
 }
 
@@ -2772,7 +2772,7 @@ input {
   border-style: dashed;
   background: none;
   color: var(--ink-muted);
-  cursor: not-allowed;
+  cursor: default;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -2797,7 +2797,7 @@ input {
 }
 
 .link-button[aria-disabled="true"] {
-  cursor: not-allowed;
+  cursor: default;
 }
 
 /*
@@ -3014,7 +3014,7 @@ input {
 .check input[aria-disabled="true"] {
   border-style: dashed;
   border-color: var(--line-off);
-  cursor: not-allowed;
+  cursor: default;
 }
 
 /* Forced colors get the browser's own check box back: the drawn mark's fixed navy could vanish on a
@@ -4475,7 +4475,7 @@ p.hint.me-leave {
   border: 1.5px dashed var(--line-off);
   background: none;
   color: var(--ink-muted);
-  cursor: not-allowed;
+  cursor: default;
 }
 
 /* The radio itself is out of sight; the mark is drawn, and its focus round the row. */
@@ -4673,7 +4673,7 @@ p.hint.me-leave {
   cursor: pointer;
 }
 
-.tool-button:hover {
+.tool-button:where(:not([aria-disabled="true"])):hover {
   background: var(--fog);
 }
 
@@ -4682,7 +4682,7 @@ p.hint.me-leave {
   border-color: var(--line-off);
   background: none;
   color: var(--ink-muted);
-  cursor: not-allowed;
+  cursor: default;
 }
 
 .tool-button.danger {
@@ -4889,7 +4889,7 @@ p.hint.me-leave {
 /* Off (aria-disabled, direction.md 5.2): a dashed plate with no fill, the word muted. */
 :is(.ig-sub, .ig-ok, .ig-final)[aria-disabled="true"] {
   color: var(--ink-muted);
-  cursor: not-allowed;
+  cursor: default;
 }
 
 :is(.ig-sub, .ig-ok, .ig-final)[aria-disabled="true"]::before {
@@ -5033,7 +5033,7 @@ p.hint.me-leave {
   border: 1.5px dashed var(--line-off);
   background: none;
   color: var(--ink-muted);
-  cursor: not-allowed;
+  cursor: default;
 }
 
 .choice-why {
@@ -5295,20 +5295,20 @@ p.hint.me-leave {
   cursor: pointer;
 }
 
-.login-provider:hover {
+.login-provider:where(:not([aria-disabled="true"])):hover {
   text-decoration: none;
   filter: brightness(0.97);
 }
 
 .login-provider.is-google,
-.login-provider.is-google:hover {
+.login-provider.is-google:where(:not([aria-disabled="true"])):hover {
   border-color: #747775;
   background: #ffffff;
   color: #1f1f1f;
 }
 
 .login-provider.is-discord,
-.login-provider.is-discord:hover {
+.login-provider.is-discord:where(:not([aria-disabled="true"])):hover {
   border-color: #5865f2;
   background: #5865f2;
   color: #ffffff;
@@ -5317,7 +5317,7 @@ p.hint.me-leave {
 .login-provider[aria-disabled="true"] {
   border-style: dashed;
   color: var(--ink-muted);
-  cursor: not-allowed;
+  cursor: default;
 }
 
 .login-provider:not([aria-disabled="true"]):active {
@@ -5597,7 +5597,7 @@ p.hint.me-leave {
   border-color: transparent;
   background-color: var(--fog);
   color: var(--ink-muted);
-  cursor: not-allowed;
+  cursor: default;
 }
 
 /* An off cell (5성부터, no unique item, equipment from the front): dashed, still focusable. */
@@ -5605,7 +5605,7 @@ p.hint.me-leave {
   border: 1.5px dashed var(--line-off);
   background: none;
   color: var(--ink-muted);
-  cursor: not-allowed;
+  cursor: default;
 }
 
 .growth-input[aria-disabled="true"][aria-invalid="true"] {
@@ -5854,7 +5854,7 @@ p.hint.me-leave {
 }
 
 .star-pick[aria-disabled="true"] .star-pick-s {
-  cursor: not-allowed;
+  cursor: default;
 }
 
 .star-pick[aria-invalid="true"] {
@@ -6476,7 +6476,7 @@ p.hint.me-leave {
   margin-inline-start: calc(6px - var(--space-3));
 }
 
-.student-chip.is-control:hover {
+.student-chip.is-control:where(:not([aria-disabled="true"])):hover {
   background: var(--fog);
 }
 
@@ -6494,7 +6494,7 @@ p.hint.me-leave {
   border: 1.5px dashed var(--line-off);
   background: none;
   color: var(--ink-muted);
-  cursor: not-allowed;
+  cursor: default;
 }
 
 .target-custom {
@@ -6654,7 +6654,7 @@ p.hint.me-leave {
 
 .notice-link[aria-disabled="true"] {
   color: var(--ink-muted);
-  cursor: not-allowed;
+  cursor: default;
 }
 
 .draft-actions .notice-link {
@@ -6698,7 +6698,7 @@ p.hint.me-leave {
   border-radius: var(--radius-m);
   outline: 1.5px dashed var(--line-off);
   outline-offset: var(--space-2);
-  cursor: not-allowed;
+  cursor: default;
 }
 
 /* The chip on the frame's top edge: a zero-height holder that sticks, so the chip stays under the
@@ -8212,7 +8212,7 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 /* Red for the keyboard too, not only the pointer. */
-.card-move-button.step-trash:is(:hover, :focus-visible) {
+.card-move-button.step-trash:is(:where(:not([aria-disabled="true"])):hover, :focus-visible) {
   border-color: var(--error);
   background: var(--paper);
   color: var(--error);
@@ -8255,10 +8255,12 @@ li[data-dnd-dragging] > .drag-handle {
   background: inherit;
 }
 
-.card-move-button[aria-disabled="true"] {
-  border: 1px dashed var(--line-off);
-  color: var(--ink-muted);
-  cursor: not-allowed;
+/* At the first or the last place the move has nowhere to go: not drawn, its place kept (51.4).
+   It stays focusable (aria-disabled), so a button that just reached the end keeps the focus and is
+   drawn while it has it; the pointer passes through it. */
+.card-move-button[aria-disabled="true"]:not(:focus) {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .steps-examples.is-drop-target {
@@ -8769,7 +8771,7 @@ li[data-dnd-dragging] > .drag-handle {
 /* The party notice's "되돌리기" takes the same off look (29.9): the family's dashed plate, no fill. */
 .editor-lock.is-locked .party-undo {
   color: var(--ink-muted);
-  cursor: not-allowed;
+  cursor: default;
 }
 
 .editor-lock.is-locked .party-undo::before {
@@ -9374,7 +9376,7 @@ li[data-dnd-dragging] > .drag-handle {
   text-decoration: none;
 }
 
-.pager-item:hover {
+.pager-item:where(:not([aria-disabled="true"])):hover {
   background: var(--fog);
 }
 
@@ -9390,7 +9392,7 @@ li[data-dnd-dragging] > .drag-handle {
   border-color: var(--line-off);
   background: none;
   color: var(--ink-muted);
-  cursor: not-allowed;
+  cursor: default;
 }
 
 /*
@@ -10225,7 +10227,7 @@ li[data-dnd-dragging] > .drag-handle {
 .boss-picker-box[aria-disabled="true"] {
   border-style: dashed;
   border-color: var(--line-off);
-  cursor: not-allowed;
+  cursor: default;
 }
 
 /* A filter with a boss: the picked chip's 2px --ink edge (5.9). */
@@ -12857,7 +12859,7 @@ li[data-dnd-dragging] > .drag-handle {
   letter-spacing: var(--tracking-text);
 }
 
-.frame-foot .link-button:hover {
+.frame-foot .link-button:where(:not([aria-disabled="true"])):hover {
   background: var(--band-hover);
 }
 
@@ -13159,7 +13161,7 @@ li[data-dnd-dragging] > .drag-handle {
   }
 
   .frame-side.panel .frame-foot .theme-toggle:hover,
-  .frame-side.panel .frame-foot .link-button:hover {
+  .frame-side.panel .frame-foot .link-button:where(:not([aria-disabled="true"])):hover {
     background: var(--panel-plate);
   }
 
