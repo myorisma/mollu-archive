@@ -501,6 +501,39 @@ test('a drill row names the drill with its stand-in icon', async ({ page }) => {
   await expect(page.getByText('호위 시험 · 사격 시험')).toBeVisible();
 });
 
+// direction.md 5.14, the names rule: a long main story name stays on one line, steps down to
+// 16px once, then ends in "…" with the whole name in its title.
+test('at 320 a 40-character main story volume keeps to one line, stepped down and cut', async ({
+  page,
+}) => {
+  const volume = '가짜 권 이름'.padEnd(40, '가');
+  const forecast = sampleForecast();
+  const story = forecast.items.find((item) => item.kind === 'main_story');
+  if (!story?.mainStory) throw new Error('the sample has no main story');
+  story.mainStory = { volume, chapter: 3 };
+  await serveForecast(page);
+  await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto('/future');
+  await waitForRows(page);
+
+  const name = page.locator('.future-name.future-fit');
+  await expect(name).toHaveText(`${volume} 3장`);
+  await expect(name).toHaveClass(/is-step/);
+  await expect(name).toHaveAttribute('title', `${volume} 3장`);
+  const fit = await name.evaluate((element) => ({
+    size: getComputedStyle(element).fontSize,
+    lineHeight: Number.parseFloat(getComputedStyle(element).lineHeight),
+    height: element.getBoundingClientRect().height,
+    cut: element.scrollWidth > element.clientWidth,
+    overflow: getComputedStyle(element).textOverflow,
+  }));
+  expect(fit.size).toBe('16px');
+  expect(fit.height).toBeLessThan(fit.lineHeight * 1.5);
+  expect(fit.cut).toBe(true);
+  expect(fit.overflow).toBe('ellipsis');
+});
+
 /** The 8-week timeline's scrolling region. */
 const timelineOf = (page: Page) => page.getByRole('region', { name: '8주 일정' });
 
