@@ -9312,6 +9312,51 @@ li[data-dnd-dragging] > .drag-handle {
   padding: 0 var(--space-5) var(--space-5);
 }
 
+/* The read screen's dialog has no actions: the picture keeps the bottom padding. */
+.picture-dialog .picture-large:last-child {
+  padding-bottom: var(--space-5);
+}
+
+/*
+ * A read card's picture (direction.md 32.10 "Read card"): a small 28px "그림" button at the card's
+ * top right, in the 시점 row (the 2rem band, 2px above and below), above the card's cover (z-index
+ * 2, .card-toggle). The popup and the preview add ↗ (a link). Not stored yet: the muted words alone.
+ */
+.tactic-card > .card-picture {
+  position: absolute;
+  top: 2px;
+  right: var(--space-2);
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 1.75rem;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tactic-card > .card-picture:hover {
+  background: var(--fog);
+}
+
+.tactic-card > .card-picture.is-pending {
+  border-color: transparent;
+  background: none;
+  color: var(--ink-muted);
+  font-weight: 500;
+  cursor: default;
+}
+
 .start-why {
   flex-basis: 100%;
   margin: 0;
