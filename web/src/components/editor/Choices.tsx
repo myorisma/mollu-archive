@@ -55,6 +55,7 @@ export function Choices<T extends string>({
         checked={choice.value === value}
         aria-disabled={choice.off || undefined}
         aria-invalid={error ? true : undefined}
+        aria-describedby={error ? errorId : undefined}
         onChange={() => {
           if (!choice.off) onChange(choice.value);
         }}

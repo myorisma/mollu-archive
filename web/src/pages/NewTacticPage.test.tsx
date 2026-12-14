@@ -112,6 +112,8 @@ describe('NewTacticPage', () => {
     expect(described(screen.getByRole('group', { name: '콘텐츠' }))).toContain(
       '콘텐츠를 골라 주세요.',
     );
+    // The focus lands on a radio: it carries the error too.
+    expect(described(radio('콘텐츠', '총력전'))).toBe('콘텐츠를 골라 주세요.');
     expect(screen.getByRole('combobox', { name: '보스' }).getAttribute('aria-invalid')).toBe(
       'true',
     );

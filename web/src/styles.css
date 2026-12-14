@@ -7455,14 +7455,6 @@ details[open] > .fold-summary::after {
   border-bottom: 1px solid var(--line);
 }
 
-/* A press on + 파티 추가 at the limit: one short line next to it (51.4). */
-.party-limit {
-  align-self: center;
-  margin: 0;
-  color: var(--ink-muted);
-  font-size: var(--size-xs);
-}
-
 /* The 편성 area: a raised surface (.surface, direction.md 51.1) with its usual padding, the steps box
    another below it. Fluid cards narrow with it; their look does not change. */
 .party-setup {

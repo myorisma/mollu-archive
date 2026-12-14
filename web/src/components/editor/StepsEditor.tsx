@@ -269,10 +269,10 @@ export function StepsEditor({
 
   function add(kind: 'card' | 'divider') {
     if (full) {
-      showStatus(
-        `한 파티의 카드와 구분선은 최대 ${TACTIC_LIMITS.STEPS_PER_PARTY}개까지입니다.`,
-        'error',
-      );
+      // On at the limit (51.4): the status line shows it, the live region says it, each press.
+      const text = `한 파티의 카드와 구분선은 최대 ${TACTIC_LIMITS.STEPS_PER_PARTY}개까지입니다.`;
+      showStatus(text, 'error');
+      announce(text);
       return;
     }
     const id = crypto.randomUUID();

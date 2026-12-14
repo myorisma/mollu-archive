@@ -501,9 +501,6 @@ export function Editor({
   // again ("저장을 누르면 다시 확인합니다"): then 저장 stays on even with the saved content.
   const clean = !dirty && draft.draft.kind !== 'unmatched';
   const saveHintId = useId();
-  const partyLimitId = useId();
-  // A press on + 파티 추가 at the limit says so next to it (51.4); fewer parties drop the line.
-  const [partyLimitPressed, setPartyLimitPressed] = useState(false);
   const saveLook = useGameButton('final', { small: true, className: 'editor-save' });
   const hasUniqueItem = useMemo(() => {
     const items = new Map(data.students.map((student) => [student.id, student.hasUniqueItem]));
@@ -1148,11 +1145,12 @@ export function Editor({
     if (lockedRef.current) noticeRef.current?.focus();
   }, []);
 
-  const partyLimitShown = partyLimitPressed && parties.length >= TACTIC_LIMITS.PARTIES;
-
   function addNewParty() {
     if (parties.length >= TACTIC_LIMITS.PARTIES) {
-      setPartyLimitPressed(true);
+      // On at the limit (51.4): the status line shows it, the live region says it, each press.
+      const text = `파티는 최대 ${TACTIC_LIMITS.PARTIES}개까지 만들 수 있습니다.`;
+      showStatus(text, 'error');
+      announce(text);
       return;
     }
     edit(addParty);
@@ -1385,16 +1383,10 @@ export function Editor({
                   className="tool-button"
                   data-focus="add-party"
                   aria-disabled={locked || undefined}
-                  aria-describedby={partyLimitShown ? partyLimitId : undefined}
                   onClick={locked ? pressWhileLocked : addNewParty}
                 >
                   + 파티 추가
                 </button>
-                {partyLimitShown && (
-                  <p id={partyLimitId} className="party-limit" role="status">
-                    파티는 최대 {TACTIC_LIMITS.PARTIES}개까지 만들 수 있습니다.
-                  </p>
-                )}
               </div>
               <FieldErrors
                 texts={errorsAt(
