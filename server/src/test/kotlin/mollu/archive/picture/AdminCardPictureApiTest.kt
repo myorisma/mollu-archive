@@ -141,6 +141,44 @@ class AdminCardPictureApiTest : CardPictureDbTest() {
     }
 
     @Test
+    fun `a copy that appears while the family is being removed is removed too`() {
+        val first = insertPicture(tacticId, author, state = "attached", sha256 = "d".repeat(64))
+        val forkTactic = tacticId(createTactic(insertMember("admin-pictures-late-forker")))
+        // A fork committed after the first removal statement: here a trigger adds the copy once,
+        // right after that statement, so only a later statement of the removal sees it.
+        dsl.execute(
+            """
+            create function add_late_copy() returns trigger language plpgsql as ${'$'}body${'$'}
+            begin
+              if not exists (select 1 from card_pictures where id = 'p_1a7e1a7e1a7e1a7e') then
+                insert into card_pictures (id, tactic_id, storage_key, thumb_key, content_sha256,
+                    source_picture_id, width, height, bytes, state, stored_at, created_at, attached_at)
+                  values ('p_1a7e1a7e1a7e1a7e', $forkTactic, 'user/card-pictures/1a7e.webp',
+                    'user/card-pictures/thumb/1a7e.webp', '${"d".repeat(64)}', '$first', 40, 30, 1000,
+                    'attached', now(), now(), now());
+              end if;
+              return null;
+            end ${'$'}body${'$'};
+            create trigger late_copy after update on card_pictures
+              for each statement execute function add_late_copy();
+            """.trimIndent(),
+        )
+        try {
+            remove(first).andExpect {
+                status { isOk() }
+                jsonPath("$.removed") { value(2) }
+            }
+        } finally {
+            dsl.execute("drop trigger late_copy on card_pictures; drop function add_late_copy();")
+        }
+        assertEquals("removed", row(first).state)
+        val late = row("p_1a7e1a7e1a7e1a7e")
+        assertEquals("removed", late.state)
+        assertEquals("admin", late.removedReason)
+        assertEquals("family 2", dsl.selectFrom(MODERATION_ACTIONS).fetchSingle().reason)
+    }
+
+    @Test
     fun `a picture not attached yet is logged with no target`() {
         val id = insertPicture(tacticId, author)
         remove(id).andExpect { status { isOk() } }

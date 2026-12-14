@@ -409,7 +409,16 @@ class CardPictures(
                 .forUpdate()
                 .fetchOne() ?: return null
         val now = now()
-        val removed = remove(family, now, ADMIN)
+        // A fork that commits meanwhile adds a copy the statement did not see; each new statement
+        // sees it, so remove again until none is left. A takedown must not leave one behind.
+        // Bounded: copies still appearing after that many rounds fail the removal (rolled back).
+        var removed = 0
+        for (round in 1..FAMILY_ROUNDS + 1) {
+            val more = remove(family, now, ADMIN)
+            if (more == 0) break
+            check(round <= FAMILY_ROUNDS) { "picture $pictureId: copies still appear after $FAMILY_ROUNDS rounds" }
+            removed += more
+        }
         val tactic =
             if (row.state == ATTACHED) {
                 row.tacticId?.let {
@@ -599,6 +608,9 @@ class CardPictures(
         const val REMOVE_CARD_PICTURE = "removeCardPicture"
         const val TACTIC_TARGET = "tactic"
         const val NOT_ATTACHED_TEXT = "(첨부 전 그림)"
+
+        /** How many times a removal takes the family again for copies forked meanwhile. */
+        const val FAMILY_ROUNDS = 3
 
         /** A large or thumbnail key as the upload makes it ([CardPictureService]). */
         private val PICTURE_KEY =
