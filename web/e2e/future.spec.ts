@@ -438,6 +438,11 @@ for (const width of [1280, 390, 320]) {
       44,
     );
     await expect(page.getByText(/택틱 \d+개/)).toHaveCount(0);
+    // A boss hit by two armor types shows both, each icon with its name, on the terrain's line.
+    const meta = row.locator('.future-meta > *');
+    await expect(meta).toHaveText(['시가지', '특수장갑', '경장갑']);
+    const tops = await meta.evaluateAll((items) => items.map((el) => el.getBoundingClientRect().top));
+    expect(Math.max(...tops) - Math.min(...tops), `one line at ${width}`).toBeLessThan(1);
 
     const art = row.locator('.future-boss-art');
     await expect(art.locator('img')).toHaveAttribute('src', '/images/bosses/banner/test.png');
