@@ -1,5 +1,6 @@
 package mollu.archive.schedule
 
+import mollu.archive.basedata.ArmorType
 import mollu.archive.basedata.RecruitKind
 import mollu.archive.basedata.Terrain
 import mollu.archive.tactic.PortraitFace
@@ -281,8 +282,8 @@ class ForecastApiTest {
     /** Design standard 52.6: a 전술대항전 entry is a confirmed row with its map, or the stand-ins. */
     @Test
     fun `a tactical challenge row carries its season, terrain and map, or the hidden map`() {
-        raidPicture("arena-map", "Street_02", "png")
-        raidPicture("arena-map", "Obscured", "png")
+        raidPicture("arena-map", "street_02", "png")
+        raidPicture("arena-map", "obscured", "png")
         entry("tactical_challenge", """{"season": 4, "mapKey": "Street_02"}""")
 
         val row = forecasts.forecast(now).items.single { it.kind == ScheduleKind.TACTICAL_CHALLENGE }
@@ -292,7 +293,7 @@ class ForecastApiTest {
                 4,
                 "Street_02",
                 Terrain.STREET,
-                "/images/ui/arena-maps/Street_02-0123456789ab.png",
+                "/images/ui/arena-maps/street_02-0123456789ab.png",
             ),
             row.tacticalChallenge,
         )
@@ -301,7 +302,7 @@ class ForecastApiTest {
         entry("tactical_challenge", """{"season": 5, "mapKey": null}""")
         val bare = forecasts.forecast(now).items.single { it.kind == ScheduleKind.TACTICAL_CHALLENGE }
         assertEquals(
-            ForecastTacticalChallengeResponse(5, null, null, "/images/ui/arena-maps/Obscured-0123456789ab.png"),
+            ForecastTacticalChallengeResponse(5, null, null, "/images/ui/arena-maps/obscured-0123456789ab.png"),
             bare.tacticalChallenge,
         )
         dsl.execute("delete from raid_pictures where kind = 'arena-map'")
@@ -361,6 +362,28 @@ class ForecastApiTest {
             dsl.execute("delete from seasons where boss_key in ('pics', 'bare')")
             dsl.execute("delete from boss_lobby_backgrounds where boss_key = 'pics'")
             dsl.execute("delete from bosses where key in ('pics', 'bare')")
+        }
+    }
+
+    /** A Total Assault boss is hit by its armor type and, when it has one, its sub armor type. */
+    @Test
+    fun `a total assault row carries its boss's armor type and sub armor type`() {
+        boss("two", banner = false, insane = false)
+        boss("one", banner = false, insane = false)
+        dsl.execute("update bosses set armor_type = 'special', sub_armor_type = 'light' where key = 'two'")
+        season("two", "street", "2027-01-06T11:00")
+        season("one", "indoor", "2027-01-20T11:00")
+        try {
+            val rows = forecasts.forecast(now).items.filter { it.kind == ScheduleKind.TOTAL_ASSAULT }
+
+            assertEquals(
+                listOf(ArmorType.SPECIAL, ArmorType.LIGHT),
+                rows.single { it.assault!!.bossKey == "two" }.assault!!.armorTypes,
+            )
+            assertEquals(listOf(ArmorType.HEAVY), rows.single { it.assault!!.bossKey == "one" }.assault!!.armorTypes)
+        } finally {
+            dsl.execute("delete from seasons where boss_key in ('two', 'one')")
+            dsl.execute("delete from bosses where key in ('two', 'one')")
         }
     }
 

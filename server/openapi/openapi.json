@@ -2801,9 +2801,15 @@
             "items" : {
               "$ref" : "#/components/schemas/ForecastTimeAttackResponse"
             }
+          },
+          "welfareStudents" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ForecastStudentResponse"
+            }
           }
         },
-        "required" : [ "afterMaintenance", "group", "kind", "late", "pickups", "state", "students", "timeAttacks" ]
+        "required" : [ "afterMaintenance", "group", "kind", "late", "pickups", "state", "students", "timeAttacks", "welfareStudents" ]
       },
       "ForecastMainStoryResponse" : {
         "type" : "object",

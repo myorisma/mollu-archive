@@ -103,6 +103,13 @@ data class SchaleDbSchedule(
      * entry says why); then the stored rules are kept. A drill with a rule the list lacks is left out.
      */
     val timeAttackRules: Map<Int, List<DrillRule>>? = emptyMap(),
+    /**
+     * Welfare (배포) students to the event that gives them, by student ID: the earliest opening
+     * event (its first run in Japan) whose currency names the student among its bonus students
+     * (`items.min.json` `EventBonus.Jp`). Null when it cannot be told (a [problems] entry says why,
+     * unless the events file is the one missing); then the stored values are kept.
+     */
+    val welfareEvents: Map<Int, Int>? = null,
 )
 
 /** One drill rule: its Korean name and its icon key (`timeattackgeas_icon_...`). */
@@ -161,6 +168,8 @@ internal object SchaleDbScheduleParser {
         raids: JsonNode,
         events: OptionalFile,
         localization: OptionalFile,
+        items: OptionalFile,
+        welfareStudents: Set<Int>,
     ): SchaleDbSchedule {
         val problems = mutableListOf<ScheduleProblem>()
         val parsedEvents = parseEvents(events, problems)
@@ -185,6 +194,7 @@ internal object SchaleDbScheduleParser {
             problems,
             lookups.multiFloorRaidBosses(),
             rules,
+            parseWelfareEvents(items, welfareStudents, parsedEvents, problems),
         )
     }
 
@@ -301,6 +311,46 @@ internal object SchaleDbScheduleParser {
         val end = instant(close, "$run.$closeName")
         if (!start.isBefore(end)) throw EntryException("$run.$openName is not before $closeName")
         return Period(start, openEnd(end))
+    }
+
+    /** See [SchaleDbSchedule.welfareEvents]. Lenient per item: an item of another shape gives nothing. */
+    private fun parseWelfareEvents(
+        file: OptionalFile,
+        welfareStudents: Set<Int>,
+        events: ParseResult<EventRunKey, SchaleDbEventRun>?,
+        problems: MutableList<ScheduleProblem>,
+    ): Map<Int, Int>? {
+        if (events == null) return null
+        val root =
+            readObject(file, "items") {
+                problems += ScheduleProblem(WELFARE_STUDENT, it)
+                return null
+            }
+        val opens =
+            events.items
+                .filter { it.runType == EventRunType.FIRST && it.jp != null }
+                .associate { it.eventId to it.jp!!.startsAt }
+        val listing = mutableMapOf<Int, MutableSet<Int>>()
+        for (item in root.values()) {
+            val eventId = item.get("EventId")?.takeIf(::isInt)?.intValue() ?: continue
+            val bonus = item.get("EventBonus")?.get("Jp")?.takeIf { it.isArray } ?: continue
+            for (pair in bonus.values()) {
+                val student =
+                    pair
+                        .takeIf { it.isArray }
+                        ?.get(0)
+                        ?.takeIf(::isInt)
+                        ?.intValue() ?: continue
+                if (student in welfareStudents) listing.getOrPut(student) { mutableSetOf() } += eventId
+            }
+        }
+        return listing
+            .mapNotNull { (student, ids) ->
+                ids
+                    .filter { it in opens }
+                    .minWithOrNull(compareBy({ opens[it] }, { it }))
+                    ?.let { student to it }
+            }.toMap()
     }
 
     private fun parseNames(
@@ -608,6 +658,7 @@ internal object SchaleDbScheduleParser {
 
     const val EVENTS = "events"
     const val EVENT_NAMES = "eventNames"
+    const val WELFARE_STUDENT = "welfare_student"
     const val JP_ONLY_TIME_ATTACK = "time_attack/jp_only"
     const val TIME_ATTACK_RULES = "time_attack/rules"
     private const val MAX_RULE_NAME = 100

@@ -46,6 +46,13 @@ class ForecastSource(
                     .orderBy(STUDENTS.ID)
                     .fetch { it.value1()!! },
             japanOnlyTimeAttacks = japanOnlyTimeAttacks(),
+            welfareEvents =
+                dsl
+                    .select(STUDENTS.ID, STUDENTS.WELFARE_EVENT_ID)
+                    .from(STUDENTS)
+                    .where(STUDENTS.WELFARE_EVENT_ID.isNotNull)
+                    .fetch()
+                    .associate { it.value1()!! to it.value2()!! },
         )
     }
 

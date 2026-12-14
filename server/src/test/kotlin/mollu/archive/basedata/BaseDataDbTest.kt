@@ -45,7 +45,7 @@ abstract class BaseDataDbTest {
         dsl.execute(
             "truncate table season_armor_types, seasons, boss_terrains, bosses, students, " +
                 "base_data_corrections, import_runs, operation_flags, game_events, schedule_observations, " +
-                "jp_only_time_attacks, time_attack_rules " +
+                "jp_only_time_attacks, schedule_entries, time_attack_rules " +
                 "restart identity cascade",
         )
     }

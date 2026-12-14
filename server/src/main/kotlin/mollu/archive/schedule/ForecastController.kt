@@ -136,6 +136,8 @@ class ForecastService(
                     BOSSES.BANNER_FACE_X,
                     BOSSES.BANNER_FACE_Y,
                     BOSSES.BANNER_SCALE,
+                    BOSSES.ARMOR_TYPE,
+                    BOSSES.SUB_ARMOR_TYPE,
                 ).from(BOSSES)
                 .fetch()
                 .associateBy { it.value1()!! }
@@ -176,7 +178,14 @@ class ForecastService(
                 assault =
                     when (details) {
                         is TotalAssaultDetails -> {
-                            assault(details.bossKey, details.terrain, emptyList(), item.season)
+                            // A Total Assault boss is hit by its armor type and its sub armor type, if any.
+                            val boss = bosses[details.bossKey]
+                            val armorTypes =
+                                listOfNotNull(
+                                    boss?.value8(),
+                                    boss?.value9(),
+                                ).mapNotNull { ArmorType.fromCode(it) }.distinct()
+                            assault(details.bossKey, details.terrain, armorTypes, item.season)
                         }
 
                         is GrandAssaultDetails -> {
@@ -226,6 +235,7 @@ class ForecastService(
                     },
                 startsBy = item.startsBy,
                 timeAttacks = item.timeAttacks.map { timeAttack(it, null) },
+                welfareStudents = item.welfareStudents.map { student(it) },
                 tacticalChallenge = (details as? TacticalChallengeDetails)?.let { tacticalChallenge(it) },
             )
         }
@@ -237,7 +247,7 @@ class ForecastService(
                 mapKey = details.mapKey,
                 terrain = details.terrain,
                 mapUrl =
-                    listOfNotNull(details.mapKey, RaidPictureKind.ARENA_OBSCURED, RaidPictureKind.ARENA_TILE)
+                    listOfNotNull(details.mapKey?.lowercase(), RaidPictureKind.ARENA_OBSCURED, RaidPictureKind.ARENA_TILE)
                         .firstNotNullOfOrNull { raidPicture(RaidPictureKind.ARENA_MAP, it) },
             )
 

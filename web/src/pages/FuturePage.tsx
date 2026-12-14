@@ -177,8 +177,11 @@ function ForecastRow({ item, now, next }: { item: ForecastItem; now: Date; next:
   const alone = kindOnly(item);
   const forecast = item.state === 'forecast';
   const boss = item.assault ?? item.multiFloorRaid;
+  // An event's free (배포) students come first, in the same line as its pickups (43.5 item 6).
   const students =
-    item.kind === 'event' ? item.pickups.flatMap((pickup) => pickup.students) : item.students;
+    item.kind === 'event'
+      ? [...item.welfareStudents, ...item.pickups.flatMap((pickup) => pickup.students)]
+      : item.students;
   return (
     <li
       className={`future-row k-${kindTone(item.kind)}${forecast ? ' is-forecast' : ''}${item.startsBy ? ' is-fallback' : ''}`}
