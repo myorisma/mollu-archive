@@ -242,3 +242,51 @@ test('leaving deletes the account and lands home with "탈퇴했습니다." once
   await expect(page.getByText('탈퇴했습니다.')).toHaveCount(0);
   expect(await page.evaluate(async () => (await fetch('/api/v1/me')).status)).toBe(401);
 });
+
+// 명함 꾸미기 (direction.md 5.10b): the dialog saves a background and an own 대표 대사, the band
+// and the quote follow, and a 40-character own line stays whole down to 320.
+test('decorating the 명함 saves the background and an own line, whole at 320', async ({ page }) => {
+  await signUpAndOpen(page);
+  const band = page.locator('.namecard-band');
+  const quote = page.locator('.namecard-quote');
+  await expect(band).toHaveClass(/is-sky/);
+
+  const line = '가나다라마바사아자차 카타파하가나다라 마바사아자차카타파하 가나다라마바사아자';
+  expect([...line].length).toBe(40);
+  await page.getByRole('button', { name: '✎ 명함 꾸미기' }).click();
+  const dialog = page.getByRole('dialog', { name: '명함 꾸미기' });
+  await expect(dialog.getByRole('radio', { name: '당번 학생' })).toHaveCount(0);
+  await dialog.getByText('노을', { exact: true }).click();
+  await dialog.getByText('직접 쓰기', { exact: true }).click();
+  await dialog.getByRole('textbox').fill(line);
+  await expect(dialog.getByText('명함에 따옴표로 보입니다. (40/40자)')).toBeVisible();
+  await dialog.getByRole('button', { name: '저장' }).click();
+
+  await expect(dialog).toHaveCount(0);
+  await expect(band).toHaveClass(/is-sunset/);
+  await expect(quote).toHaveText(`“${line}”`);
+  await expect(page.locator('.namecard-body').getByRole('status').first()).toHaveText(
+    '명함을 꾸몄습니다.',
+  );
+  await expect(page.getByRole('button', { name: '✎ 명함 꾸미기' })).toBeFocused();
+
+  // A reload keeps it, and the line shows whole with no sideways scroll at 390 and 320.
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/me');
+    await expect(band).toHaveClass(/is-sunset/);
+    const measured = await quote.evaluate((element) => {
+      const card = (element.closest('.namecard') as HTMLElement).getBoundingClientRect();
+      const box = element.getBoundingClientRect();
+      const text = element.querySelector('p') as HTMLElement;
+      return {
+        cut: text.scrollWidth - text.clientWidth,
+        inside: card.right - box.right,
+        page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      };
+    });
+    expect(measured.cut, `the line is not cut at ${width}`).toBeLessThanOrEqual(0);
+    expect(measured.inside, `the quote is inside the card at ${width}`).toBeGreaterThanOrEqual(0);
+    expect(measured.page, `no sideways scroll at ${width}`).toBeLessThanOrEqual(0);
+  }
+});

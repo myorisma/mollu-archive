@@ -3655,12 +3655,180 @@ p.hint.me-leave {
   padding: 0;
 }
 
-.namecard-band {
-  height: 112px;
+.namecard-cover {
+  position: relative;
 }
 
-.namecard-band.is-sky {
+.namecard-band {
+  position: relative;
+  height: 112px;
+  overflow: hidden;
+}
+
+/*
+ * The backgrounds (direction.md 5.10b "명함 꾸미기 dialog"), CSS only. The dialog's swatches
+ * (.namecard-sample) wear the same looks. Plain colours, the same in both themes: a picture, like
+ * the sky, does not follow the theme (light-dark() is for the tokens only).
+ */
+:is(.namecard-band, .namecard-sample).is-sky,
+:is(.namecard-band, .namecard-sample).is-student {
   background: linear-gradient(160deg, color-mix(in srgb, var(--sky) 55%, var(--paper)), var(--sky));
+}
+
+:is(.namecard-band, .namecard-sample).is-sunset {
+  background: linear-gradient(160deg, #ffb48a, #f2849c 55%, #8f72d6);
+}
+
+:is(.namecard-band, .namecard-sample).is-night {
+  background:
+    radial-gradient(circle at 14% 28%, #fff 0 1px, transparent 1.6px),
+    radial-gradient(circle at 36% 62%, rgb(255 255 255 / 0.8) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 58% 22%, #fff 0 1.2px, transparent 1.8px),
+    radial-gradient(circle at 77% 48%, rgb(255 255 255 / 0.8) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 90% 18%, #fff 0 1px, transparent 1.6px),
+    linear-gradient(170deg, #26396e, #0f1a3d);
+}
+
+:is(.namecard-band, .namecard-sample).is-triangles {
+  background:
+    linear-gradient(135deg, rgb(255 255 255 / 0.22) 25%, transparent 25%) -24px 0 / 48px 48px,
+    linear-gradient(225deg, rgb(255 255 255 / 0.12) 25%, transparent 25%) -24px 0 / 48px 48px,
+    linear-gradient(315deg, rgb(255 255 255 / 0.22) 25%, transparent 25%) 0 0 / 48px 48px,
+    linear-gradient(45deg, rgb(255 255 255 / 0.12) 25%, transparent 25%) 0 0 / 48px 48px,
+    linear-gradient(160deg, #3f9be6, #2c66c4);
+}
+
+:is(.namecard-band, .namecard-sample).is-plate {
+  background:
+    repeating-linear-gradient(135deg, rgb(255 255 255 / 0.07) 0 8px, transparent 8px 16px),
+    linear-gradient(0deg, var(--sky) 0 4px, transparent 4px),
+    linear-gradient(160deg, #35506f, #1d3049);
+}
+
+/* The 당번's upper body on the right 46%, faded out toward the left (5.15 crop: the top of the art). */
+:is(.namecard-band, .namecard-sample) > .namecard-picture {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: 46%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 0;
+  mask-image: linear-gradient(to right, transparent, #000 55%);
+}
+
+/*
+ * 명함 꾸미기 (5.10b): the pill is 36px of look inside a 44px target, at the band's top right.
+ * The same colours in both themes, so it reads on every background.
+ */
+.namecard-decorate {
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-end: 4px;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 44px;
+  padding: 4px 8px;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.namecard-decorate > span {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 18px;
+  background: rgb(255 255 255 / 0.82);
+  color: #2d4664;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: var(--tracking-text);
+  white-space: nowrap;
+}
+
+.namecard-decorate:hover > span {
+  background: rgb(255 255 255 / 0.94);
+}
+
+.namecard-decorate:focus-visible {
+  outline: none;
+}
+
+.namecard-decorate:focus-visible > span {
+  outline: 2px solid var(--focus-on-band);
+  outline-offset: 2px;
+}
+
+.dialog.namecard-dialog {
+  width: min(32rem, calc(100% - 2rem));
+}
+
+.namecard-dialog-body {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.namecard-swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+  gap: var(--space-2);
+}
+
+.namecard-swatch {
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 56px;
+  overflow: hidden;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.namecard-sample {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.namecard-swatch-name {
+  position: absolute;
+  inset-inline: 6px;
+  inset-block-end: 4px;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: var(--tracking-text);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.6);
+  white-space: nowrap;
+}
+
+.namecard-swatch.is-picked::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 2px var(--focus);
+}
+
+.namecard-swatch-check {
+  position: absolute;
+  inset-block-start: 3px;
+  inset-inline-end: 6px;
+  color: #fff;
+  font-weight: 700;
+  line-height: 1;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.7);
+}
+
+.namecard-swatch:has(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .namecard-body {

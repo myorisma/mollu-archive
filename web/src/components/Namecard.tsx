@@ -7,6 +7,7 @@ import { TacticNames } from '../tactic/names';
 import { StudentPicker } from './editor/StudentPicker';
 import { EditButton, InlineEdit } from './InlineEdit';
 import { LogoutButton } from './LogoutButton';
+import { NamecardDialog } from './NamecardDialog';
 import { useFace } from './StudentFace';
 
 /** The service is for the Korean players: the join date is the date in Korea. */
@@ -29,6 +30,7 @@ export function codeOf(raw: string): string {
 
 type Line = { kind: 'done' | 'failed'; text: string } | null;
 
+/** The student list as the card holds it. */
 type Students = { list: Student[]; names: TacticNames };
 
 /** The line under 당번 학생 when the student list did not come (direction.md 51.4). */
@@ -37,8 +39,9 @@ export const STUDENTS_FAILED = '학생 목록을 불러오지 못했습니다. �
 /**
  * 내 정보's 명함 (direction.md 5.10b "The 명함 restructure"): the cover band, the 당번 학생, the
  * name line with its ✎, the 대표 대사, the two codes, and the foot with the join date and 로그아웃.
- * Owner-only: nothing of it is shown to anyone else (spec 6.2). The band is the default 맑은 하늘
- * until the 명함 꾸미기 dialog comes.
+ * Owner-only: nothing of it is shown to anyone else (spec 6.2). The band is the member's
+ * background, set in the 명함 꾸미기 dialog; the 당번 학생 background falls back to 맑은 하늘 when the
+ * student's upper-body picture is missing or fails to load.
  */
 export function Namecard({ me }: { me: Me }) {
   const { setMe, setSessionEnded } = useAccount();
@@ -46,6 +49,8 @@ export function Namecard({ me }: { me: Me }) {
   const [line, setLine] = useState<Line>(null);
   const [students, setStudents] = useState<Students | null>(null);
   const [studentsFailed, setStudentsFailed] = useState(false);
+  const [decorating, setDecorating] = useState(false);
+  const decorate = useRef<HTMLButtonElement>(null);
 
   /** Loads the student list: the 당번's face and name, and the picker's choices. */
   const loadStudents = useCallback(async (signal?: AbortSignal): Promise<Students | null> => {
@@ -88,11 +93,34 @@ export function Namecard({ me }: { me: Me }) {
 
   const duty =
     me.dutyStudentId != null ? (students?.names.student(me.dutyStudentId) ?? null) : null;
+  const portrait = useFace(me.dutyCollectionUrl);
+  const background =
+    me.namecardBackground === 'student' && !portrait.src ? 'sky' : me.namecardBackground;
   const legacyName = displayNameLength(me.displayName) > DISPLAY_NAME_MAX_LENGTH;
 
   return (
     <section aria-labelledby={titleId} className="surface namecard">
-      <div className="namecard-band is-sky" aria-hidden="true" />
+      <div className="namecard-cover">
+        <div className={`namecard-band is-${background}`} aria-hidden="true">
+          {background === 'student' && (
+            <img
+              className="namecard-picture"
+              src={portrait.src ?? undefined}
+              alt=""
+              onError={portrait.fail}
+            />
+          )}
+        </div>
+        <button
+          ref={decorate}
+          type="button"
+          className="namecard-decorate"
+          aria-haspopup="dialog"
+          onClick={() => setDecorating(true)}
+        >
+          <span>✎ 명함 꾸미기</span>
+        </button>
+      </div>
       <div className="namecard-body">
         <h2 id={titleId} className="visually-hidden">
           명함
@@ -164,6 +192,15 @@ export function Namecard({ me }: { me: Me }) {
           </p>
         )}
       </div>
+      {decorating && (
+        <NamecardDialog
+          me={me}
+          portrait={portrait.src}
+          returnFocus={decorate}
+          save={(request) => send(request, '명함을 꾸몄습니다.')}
+          onClose={() => setDecorating(false)}
+        />
+      )}
     </section>
   );
 }

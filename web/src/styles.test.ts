@@ -437,6 +437,9 @@ describe('the type', () => {
       // The label tab on a face, 11px so more of the face shows (direction.md 38.3).
       '.face-tab-layer > .label-tab: 11px',
       '.fcard-digit: calc(16.8 * var(--fc-ch))',
+      // The 명함 꾸미기 pill, 13px Bold, and the swatch names, 11px Bold (direction.md 5.10b).
+      '.namecard-decorate > span: 13px',
+      '.namecard-swatch-name: 11px',
       // The 명함's name, shrunk with the card so the longest name stays one line, and its 대표
       // 대사 at 15px (direction.md 5.10b "Name fit").
       '.namecard-name: min(var(--size-lg), (100cqi - 32px) / 17)',
