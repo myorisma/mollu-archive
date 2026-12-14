@@ -715,6 +715,21 @@ class ForecastCalculatorTest {
     }
 
     @Test
+    fun `a welfare student is its event's, never on the fallback line`() {
+        val result =
+            calculate(
+                now = kst("2027-01-10T12:00"),
+                events = listOf(run(300, jp = "2026-12-10T11:00")) + borrowedLag100(),
+                firstRecordDay = LocalDate.parse("2026-12-01"),
+                japanOnlyStudents = listOf(203, 204),
+                welfareEvents = mapOf(203 to 300),
+            )
+
+        val line = result.items.single { it.kind == ScheduleKind.PICKUP }
+        assertEquals(listOf(PickupStudent(204, PickupRunType.FIRST)), line.students, "203 is event 300's")
+    }
+
+    @Test
     fun `a confirmed pickup follows eventBound, and otherwise the start within an hour`() {
         val notice = "https://forum.nexon.com/bluearchive/board_view?board=1076&thread=1"
         val event = entry(EventDetails(500, EventRunType.FIRST), "2027-01-12T11:00", "2027-01-26T11:00", url = notice)
@@ -870,6 +885,7 @@ class ForecastCalculatorTest {
         firstRecordDay: LocalDate? = null,
         japanOnlyStudents: List<Int> = emptyList(),
         japanOnlyTimeAttacks: List<TimeAttackDetails> = emptyList(),
+        welfareEvents: Map<Int, Int> = emptyMap(),
     ): ForecastResult =
         ForecastCalculator(
             ForecastInput(
@@ -883,6 +899,7 @@ class ForecastCalculatorTest {
                 firstRecordDay,
                 japanOnlyStudents,
                 japanOnlyTimeAttacks,
+                welfareEvents,
             ),
         ).calculate()
 

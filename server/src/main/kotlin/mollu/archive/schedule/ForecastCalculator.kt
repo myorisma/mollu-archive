@@ -326,14 +326,15 @@ class ForecastCalculator(
 
     /**
      * The fallback line of the Japan-only students that no pickup of ours names (4.3, 4.1 "Not
-     * overlapping with new students"): a student in any pickup record or entry is that pickup's.
+     * overlapping with new students"): a student in any pickup record or entry is that pickup's, and
+     * a welfare student is its event's.
      */
     private fun japanOnlyStudents() {
         val named =
             (input.jpObservations + input.globalObservations)
                 .filter { it.kind == ScheduleKind.PICKUP }
                 .map { it.details } + input.entries.filter { it.kind == ScheduleKind.PICKUP }.map { it.details }
-        val ids = named.flatMap { (it as PickupDetails).studentIds }.toSet()
+        val ids = named.flatMap { (it as PickupDetails).studentIds }.toSet() + input.welfareEvents.keys
         val students = input.japanOnlyStudents.filterNot { it in ids }.map { PickupStudent(it, PickupRunType.FIRST) }
         if (students.isEmpty()) return
         val by = fallbackBound(ScheduleKind.PICKUP) ?: return

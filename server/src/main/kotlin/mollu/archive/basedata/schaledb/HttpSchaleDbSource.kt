@@ -64,7 +64,12 @@ class HttpSchaleDbSource(
                 is OptionalFile.Read -> getOptional("$baseUrl/data/kr/${SchaleDbSource.LOCALIZATION_FILE}")
                 is OptionalFile.Unavailable -> OptionalFile.Unavailable(SKIPPED_AFTER_EVENTS)
             }
-        return SchaleDbFiles(config, students, raids, events, localization)
+        val items =
+            when (events) {
+                is OptionalFile.Read -> getOptional("$baseUrl/data/kr/${SchaleDbSource.ITEMS_FILE}")
+                is OptionalFile.Unavailable -> OptionalFile.Unavailable(SKIPPED_AFTER_EVENTS)
+            }
+        return SchaleDbFiles(config, students, raids, events, localization, items)
     }
 
     /** The same checks as [get]; a failure is kept as [OptionalFile.Unavailable] and the run goes on. */

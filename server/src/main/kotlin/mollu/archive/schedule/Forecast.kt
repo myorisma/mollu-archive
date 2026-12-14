@@ -105,6 +105,11 @@ data class ForecastInput(
     val japanOnlyStudents: List<Int>,
     /** The time attacks SchaleDB has made public only in Japan (`jp_only_time_attacks`), by ID. */
     val japanOnlyTimeAttacks: List<TimeAttackDetails> = emptyList(),
+    /**
+     * Welfare (배포) students to the event that gives them (`welfare_students`): they are their
+     * event's, never a pickup.
+     */
+    val welfareEvents: Map<Int, Int> = emptyMap(),
 )
 
 /** The two groups of the screen (plan section 5; no undated group from 2026-12-11, 4.3). */

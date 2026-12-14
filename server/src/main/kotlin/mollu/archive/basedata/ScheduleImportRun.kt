@@ -9,6 +9,7 @@ import mollu.archive.basedata.schaledb.ScheduleProblem
 import mollu.archive.jooq.tables.references.GAME_EVENTS
 import mollu.archive.jooq.tables.references.JP_ONLY_TIME_ATTACKS
 import mollu.archive.jooq.tables.references.STUDENTS
+import mollu.archive.jooq.tables.references.WELFARE_STUDENTS
 import mollu.archive.schedule.EventRunType
 import mollu.archive.schedule.NewObservation
 import mollu.archive.schedule.PickupDetails
@@ -55,6 +56,8 @@ data class ScheduleImportDetails(
     val failures: List<ScheduleFailure>,
     /** Parts that could not be read at all: each is also an ERROR line (plan Q10). */
     val problems: List<ScheduleProblem>,
+    /** `welfare_students`; all zero when the items file could not be read. */
+    val welfareStudents: ScheduleCounts = ScheduleCounts(),
 ) {
     /** True when the run exits 2 because of the schedule. */
     val needsAttention: Boolean get() = failures.isNotEmpty() || problems.isNotEmpty()
@@ -119,6 +122,7 @@ internal class ScheduleImportRun(
             gameEvents = gameEvents,
             observations = ScheduleCounts(added = added, unchanged = unchanged),
             jpOnlyTimeAttacks = importJpOnlyTimeAttacks(),
+            welfareStudents = importWelfareStudents(),
             failures = failures.take(ImportReport.MAX_LIST),
             problems = schedule.problems.take(ImportReport.MAX_LIST),
         )
@@ -271,6 +275,51 @@ internal class ScheduleImportRun(
         val gone = stored.keys - list.map { it.timeAttackId!! }.toSet()
         if (gone.isNotEmpty()) {
             dsl.deleteFrom(JP_ONLY_TIME_ATTACKS).where(JP_ONLY_TIME_ATTACKS.TIME_ATTACK_ID.`in`(gone)).execute()
+        }
+        return counts.copy(removed = gone.size)
+    }
+
+    /** `welfare_students` follows [SchaleDbSchedule.welfareEvents]; kept as it is when that is null. */
+    private fun importWelfareStudents(): ScheduleCounts {
+        val read = data.schedule.welfareEvents ?: return ScheduleCounts()
+        val stored =
+            dsl
+                .select(WELFARE_STUDENTS.STUDENT_ID, WELFARE_STUDENTS.EVENT_ID)
+                .from(WELFARE_STUDENTS)
+                .fetch()
+                .associate { it.value1()!! to it.value2()!! }
+        var counts = ScheduleCounts()
+        for ((student, event) in read) {
+            when (stored[student]) {
+                null -> {
+                    dsl
+                        .insertInto(WELFARE_STUDENTS)
+                        .set(WELFARE_STUDENTS.STUDENT_ID, student)
+                        .set(WELFARE_STUDENTS.EVENT_ID, event)
+                        .set(WELFARE_STUDENTS.CREATED_AT, now)
+                        .set(WELFARE_STUDENTS.UPDATED_AT, now)
+                        .execute()
+                    counts = counts.copy(added = counts.added + 1)
+                }
+
+                event -> {
+                    counts = counts.copy(unchanged = counts.unchanged + 1)
+                }
+
+                else -> {
+                    dsl
+                        .update(WELFARE_STUDENTS)
+                        .set(WELFARE_STUDENTS.EVENT_ID, event)
+                        .set(WELFARE_STUDENTS.UPDATED_AT, now)
+                        .where(WELFARE_STUDENTS.STUDENT_ID.eq(student))
+                        .execute()
+                    counts = counts.copy(changed = counts.changed + 1)
+                }
+            }
+        }
+        val gone = stored.keys - read.keys
+        if (gone.isNotEmpty()) {
+            dsl.deleteFrom(WELFARE_STUDENTS).where(WELFARE_STUDENTS.STUDENT_ID.`in`(gone)).execute()
         }
         return counts.copy(removed = gone.size)
     }

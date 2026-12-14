@@ -63,6 +63,7 @@ class HttpSchaleDbSourceTest {
         serveJson(RAIDS, fixtures.raids)
         serveJson(EVENTS, fixtures.events.bytes())
         serveJson(LOCALIZATION, fixtures.localization.bytes())
+        serveJson(ITEMS, fixtures.items.bytes())
     }
 
     @AfterEach
@@ -106,7 +107,7 @@ class HttpSchaleDbSourceTest {
     }
 
     @Test
-    fun `fetches the five files with the importer's User-Agent`() {
+    fun `fetches the six files with the importer's User-Agent`() {
         serveJson(STUDENTS, fixtures.students, "application/json; charset=utf-8")
 
         val files = source(url = "$baseUrl/").fetch()
@@ -116,7 +117,8 @@ class HttpSchaleDbSourceTest {
         assertContentEquals(fixtures.raids, files.raids)
         assertContentEquals(fixtures.events.bytes(), files.events.bytes())
         assertContentEquals(fixtures.localization.bytes(), files.localization.bytes())
-        assertEquals(5, userAgents.size)
+        assertContentEquals(fixtures.items.bytes(), files.items.bytes())
+        assertEquals(6, userAgents.size)
         userAgents.forEach {
             assertTrue(
                 Regex("""mollu-archive-importer/\S+ \(\+https://mollu-archive\.app\)""").matches(it),
@@ -156,7 +158,7 @@ class HttpSchaleDbSourceTest {
     }
 
     @Test
-    fun `after a refused events file the names are not asked for`() {
+    fun `after a refused events file the names and items are not asked for`() {
         answers[EVENTS] = { respond(it, 429, "application/json", "{}".toByteArray()) }
 
         val files = source().fetch()
@@ -168,6 +170,8 @@ class HttpSchaleDbSourceTest {
         )
         assertEquals(1, requests.getValue(EVENTS).get(), "no retry")
         assertEquals(null, requests[LOCALIZATION], "no request after the refusal")
+        assertEquals(HttpSchaleDbSource.SKIPPED_AFTER_EVENTS, assertIs<OptionalFile.Unavailable>(files.items).reason)
+        assertEquals(null, requests[ITEMS])
     }
 
     @Test
@@ -330,6 +334,7 @@ class HttpSchaleDbSourceTest {
         private const val RAIDS = "/data/kr/raids.min.json"
         private const val EVENTS = "/data/kr/events.min.json"
         private const val LOCALIZATION = "/data/kr/localization.min.json"
+        private const val ITEMS = "/data/kr/items.min.json"
 
         private fun OptionalFile.bytes(): ByteArray = assertIs<OptionalFile.Read>(this).bytes
 
