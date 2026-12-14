@@ -111,8 +111,8 @@ enum class BossInsaneArt(
 
 /**
  * The bosses' lobby backgrounds (spec 11.1): one per boss and terrain of its list, with the
- * SHA-256 of each file. A tactic whose terrain has none (the nightmare train, a new boss) gets the
- * card's CSS gradient. The pictures themselves are never in the repository.
+ * SHA-256 of each file. The nightmare train has one (indoor) but no Insane illustration. A tactic
+ * whose terrain has none (a new boss) gets the card's CSS gradient. The pictures themselves are never in the repository.
  */
 enum class BossLobbyBackground(
     /** `bosses.key`. */
@@ -144,6 +144,7 @@ enum class BossLobbyBackground(
     GEBURAH_OUTDOOR("geburah", "outdoor", "98112e4fff73e66fb9d20827e55605ea08a2903e4e935678b2adbdea00fd2ef3"),
     YESOD_STREET("yesod", "street", "a50378844ed0398424ead7c1988d15af6aec8c5e6174226eaa8c87ebc2a861bd"),
     DRUMBARKA_STREET("drumbarka", "street", "7d17db9890d57527ed6a013ed4c7a3007b1150023453b9fd89193fc211a8adf6"),
+    NIGHTMARE_INDOOR("nightmare", "indoor", "52056934fce16d3cd45534bdade26817919c6cebf3fed4423540be3cb3a8ce8d"),
 }
 
 /**

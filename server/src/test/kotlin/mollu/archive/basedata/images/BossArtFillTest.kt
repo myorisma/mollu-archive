@@ -246,14 +246,15 @@ class BossArtFillTest : BaseDataDbTest() {
         assertEquals(14, insane.size)
         assertEquals(insane.size, insane.map { it.bossKey }.toSet().size)
         val lobby = BossLobbyBackground.entries
-        assertEquals(22, lobby.size)
+        assertEquals(23, lobby.size)
         assertEquals(lobby.size, lobby.map { it.bossKey to it.terrain }.toSet().size)
         assertTrue(lobby.all { Terrain.fromCode(it.terrain) != null })
         val hashes = insane.map { it.sha256 } + lobby.map { it.sha256 }
         assertEquals(hashes.size, hashes.toSet().size)
         assertTrue(hashes.all { it.matches(Regex("[0-9a-f]{64}")) })
-        assertTrue((insane.map { it.bossKey } + lobby.map { it.bossKey }).none { it == "nightmare" })
-        // Every boss with a lobby background has an Insane illustration, and the other way round.
-        assertEquals(insane.map { it.bossKey }.toSet(), lobby.map { it.bossKey }.toSet())
+        assertTrue(insane.none { it.bossKey == "nightmare" })
+        // Every boss with an Insane illustration has a lobby background; the nightmare train has only
+        // the background.
+        assertEquals(insane.map { it.bossKey }.toSet() + "nightmare", lobby.map { it.bossKey }.toSet())
     }
 }
