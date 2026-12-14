@@ -510,9 +510,11 @@ for (const theme of THEMES) {
         });
         for (const part of fit)
           expect(part.over, `${part.what} at ${width}`).toBeLessThanOrEqual(0.5);
-        // One line: line 1 no taller than its 20px chip or 23px name, line 2 one 18px row.
+        // Line 1 one line, no taller than its 20px chip or 23px name; line 2 one 18px row, or at
+        // 320 two, wrapped between its chips (52.1).
         expect(fit[0].lines, `line 1 at ${width}`).toBeLessThan(30);
-        if (fit[1]?.what === 'ig-meta') expect(fit[1].lines, `line 2 at ${width}`).toBeLessThan(30);
+        if (fit[1]?.what === 'ig-meta')
+          expect(fit[1].lines, `line 2 at ${width}`).toBeLessThan(width === 320 ? 60 : 30);
       }
       // The face point of each picture is inside the art box (52.7); the arena has none.
       for (const boss of await page.locator('.future-card img.ig-boss').all()) {
@@ -611,11 +613,11 @@ for (const width of [1920, 1280, 390, 320]) {
     if (!box || !kind || !under) throw new Error('the boss row is not drawn');
     expect(box.y).toBeGreaterThanOrEqual(kind.y + kind.height);
     expect(under.y + 10).toBeGreaterThanOrEqual(box.y + box.height);
-    // The 8rem card in a column of 26rem or more; under it, stacked (52.1).
+    // The 8rem card in a column of 34rem or more; under it, stacked (52.1).
     const column = await row.evaluate(
       (el) => (el.closest('.future-group') as HTMLElement).clientWidth,
     );
-    if (column >= 416) expect(Math.round(box.height)).toBe(128);
+    if (column >= 544) expect(Math.round(box.height)).toBe(128);
     else
       expect(
         await card.evaluate((el) => getComputedStyle(el).getPropertyValue('--card-h').trim()),
@@ -665,10 +667,10 @@ for (const [width, column] of [
 }
 
 // 52.1 and 52.5: a card stacks (art strip on top, the words under it) when the column it sits in
-// is under 26rem (the side-by-side card's need), whatever the window: always in the 22rem 진행 중
+// is under 34rem (the side-by-side card's need), whatever the window: always in the 22rem 진행 중
 // column, never in the left column beside it (585px at 1280, the narrowest at the 60rem edge). An ongoing 대결전 with three types keeps every line on one line.
 for (const size of ['1920', '1280', 'edge'] as const) {
-  test(`at ${size} a raid card stacks in a column under 26rem`, async ({ page }) => {
+  test(`at ${size} a raid card stacks in a column under 34rem`, async ({ page }) => {
     const forecast = raidForecast();
     const grand = forecast.items.find((each) => each.kind === 'grand_assault');
     if (!grand) throw new Error('no 대결전');
@@ -715,7 +717,7 @@ for (const size of ['1920', '1280', 'edge'] as const) {
         });
         const column = (element.closest('.future-group') as HTMLElement).clientWidth;
         return {
-          narrow: column < 416,
+          narrow: column < 544,
           stacked: getComputedStyle(element).getPropertyValue('--card-h').trim() === 'auto',
           under: text.top >= art.bottom - 1,
           lines,
@@ -731,14 +733,58 @@ for (const size of ['1920', '1280', 'edge'] as const) {
     // The 22rem column always stacks; the left column never does.
     expect(
       await ongoing.evaluate((el) => (el.closest('.future-group') as HTMLElement).clientWidth),
-    ).toBeLessThan(416);
+    ).toBeLessThan(544);
     const left = page.locator('.future-group:not(.is-ongoing) .future-card').first();
     const leftWidth = await left.evaluate(
       (el) => (el.closest('.future-group') as HTMLElement).clientWidth,
     );
-    expect(leftWidth).toBeGreaterThanOrEqual(416);
+    expect(leftWidth).toBeGreaterThanOrEqual(544);
     await expect(left).not.toHaveCSS('--card-h', 'auto');
     await expectFits(page, width, `the raid cards at ${size}`, { axe: false });
+  });
+}
+
+// 52.1 on a phone: line 2 of a stacked card wraps only between its chips, each chip whole and
+// inside the card; line 1 (the name and the season chip) stays one line.
+for (const width of [390, 320]) {
+  test(`at ${width} a 3-type 대결전 card wraps its chips whole, nothing past the card`, async ({
+    page,
+  }) => {
+    await serveForecast(page);
+    await serveRaidPictures(page);
+    await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: raidForecast() }));
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/future');
+    await waitForRows(page);
+
+    const card = page.locator('.future-card.is-boss').filter({ hasText: '시즌 12' });
+    await expect(card).toHaveCount(1);
+    await expect(card).toHaveCSS('--card-h', 'auto');
+    const fit = await card.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const top = (element.querySelector('.ig-top') as HTMLElement).getBoundingClientRect();
+      const lineHeight = (el: Element) => Number.parseFloat(getComputedStyle(el).lineHeight);
+      const chips = [...element.querySelectorAll('.ig-meta .icon-name')].map((chip) => {
+        const rect = chip.getBoundingClientRect();
+        return {
+          oneLine: rect.height < 1.5 * Math.max(lineHeight(chip), 20),
+          inside: rect.left >= box.left - 0.5 && rect.right <= box.right + 0.5,
+          top: Math.round(rect.top),
+        };
+      });
+      return {
+        topOneLine: top.height < 1.5 * lineHeight(element.querySelector('.ig-top') as Element),
+        topInside: top.right <= box.right + 0.5,
+        chips,
+        lines: new Set(chips.map((chip) => chip.top)).size,
+      };
+    });
+    expect(fit.topOneLine).toBe(true);
+    expect(fit.topInside).toBe(true);
+    expect(fit.chips).toHaveLength(4);
+    for (const chip of fit.chips) expect([chip.oneLine, chip.inside]).toEqual([true, true]);
+    expect(fit.lines).toBeLessThanOrEqual(2);
+    await expectFits(page, width, `the 대결전 card at ${width}`, { axe: false });
   });
 }
 

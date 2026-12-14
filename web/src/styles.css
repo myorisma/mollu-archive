@@ -11724,10 +11724,10 @@ li[data-dnd-dragging] > .drag-handle {
   height: 26px;
 }
 
-/* In a column under 26rem, the side-by-side card's need, the card stacks as the My tactics card
+/* In a column under 34rem, the side-by-side card's need (52.1), the card stacks as the My tactics card
    does (5.8 phone): the art strip on top across the full width, placed by the face point for the
    picture's own shape, the words under it. */
-@container card-column (inline-size < 26rem) {
+@container card-column (inline-size < 34rem) {
   .future-card {
     --card-h: auto;
     padding: 0 var(--space-3) var(--space-2) var(--space-4);
@@ -11773,6 +11773,17 @@ li[data-dnd-dragging] > .drag-handle {
 
   .future-card .ig-meta {
     --meta-gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+
+  /* Line 2 wraps only between its chips, each whole: 2px between lines, 14px between chips. */
+  .future-card .ig-where {
+    flex-wrap: wrap;
+    gap: 2px 14px;
+  }
+
+  .future-card .ig-where .icon-name {
+    white-space: nowrap;
   }
 
   .future-card .ig-meta::after {
