@@ -11,10 +11,13 @@ enum class StudentArtKind(
     val value: String,
     val prefix: String,
 ) {
-    /** The face icon (step 4), the only kind the screen shows. */
+    /** The face icon (step 4). */
     ICON("icon", AssetPrefixes.STUDENT_ICON),
 
-    /** The upper-body picture: kept in the store only, not sent by the API. */
+    /**
+     * The upper-body picture: sent as the 미래시 pickup student's `collectionUrl` and the 명함's
+     * `dutyCollectionUrl` (spec 8).
+     */
     COLLECTION("collection", AssetPrefixes.STUDENT_COLLECTION),
 
     /** The full-body picture: kept in the store only, not sent by the API. */
