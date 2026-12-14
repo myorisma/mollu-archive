@@ -1,5 +1,6 @@
 import {
   type CSSProperties,
+  Fragment,
   type ReactNode,
   useEffect,
   useLayoutEffect,
@@ -76,20 +77,24 @@ export function FuturePage() {
         미래시
       </h1>
       <p className="future-intro">
-        {INTRO.map((sentence) => {
+        {INTRO.map((sentence, index) => {
           const [before, after] = sentence.split(INTRO_KEEP);
           return (
-            <span key={sentence} className="future-intro-line">
-              {after === undefined ? (
-                sentence
-              ) : (
-                <>
-                  {before}
-                  <span className="future-intro-keep">{INTRO_KEEP}</span>
-                  {after}
-                </>
-              )}
-            </span>
+            <Fragment key={sentence}>
+              {/* A space between the sentences for text readers; the lines are blocks. */}
+              {index > 0 && ' '}
+              <span className="future-intro-line">
+                {after === undefined ? (
+                  sentence
+                ) : (
+                  <>
+                    {before}
+                    <span className="future-intro-keep">{INTRO_KEEP}</span>
+                    {after}
+                  </>
+                )}
+              </span>
+            </Fragment>
           );
         })}
       </p>
