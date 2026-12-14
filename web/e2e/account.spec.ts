@@ -165,9 +165,6 @@ function statusOf(page: Page, path: string): Promise<number> {
 // The look of the account screens, as the JAR serves it (docs/design/direction.md). The browser
 // opens them in light here; e2e/theme.spec.ts looks at both themes on the screens of a visitor.
 
-/** How the computed style writes `transparent`. */
-const TRANSPARENT = 'rgba(0, 0, 0, 0)';
-
 /** What a person presses is this high or more, in CSS pixels (direction.md 4.6). */
 const TARGET_HEIGHT = 44;
 
@@ -230,11 +227,14 @@ test('the admin signs up while sign-up is closed, renames, logs out and logs in 
   await test.step('sign-up logs in, and the menu shows the name', async () => {
     const dialog = signupDialog(page);
     const signUp = dialog.getByRole('button', { name: '가입하기' });
-    // Off before the name: a dashed plate with no fill (direction.md 5.2).
-    await expect(signUp).toHaveAttribute('aria-disabled', 'true');
-    const off = await plateOf(signUp);
-    expect(off.outline, 'the off plate').toBe('dashed');
-    expect(off.background, 'the off plate').toBe(TRANSPARENT);
+    // On before the name (direction.md 51.4): the final plate, and a press moves the focus to the
+    // name, marked.
+    await expect(signUp).not.toHaveAttribute('aria-disabled', 'true');
+    expect((await plateOf(signUp)).background, 'the final plate').toBe(FINAL_PLATE);
+    await signUp.click();
+    const nameBox = dialog.getByRole('textbox', { name: '닉네임', exact: true });
+    await expect(nameBox).toBeFocused();
+    await expect(nameBox).toHaveAttribute('aria-invalid', 'true');
     // What is pressed here is 44px high or more (V14). The two links in the agreement's sentence
     // are the one exception, so the rows are measured, not the links.
     const checkRows = dialog.locator('label.check');

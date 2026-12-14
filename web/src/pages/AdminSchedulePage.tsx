@@ -136,6 +136,19 @@ function DraftSection({ onSaved }: { onSaved: () => Promise<void> }) {
   const [done, setDone] = useDoneLine();
   // Only the text the table shows may be saved: an edit after the preview asks for a new one.
   const ready = !busy && preview !== null && preview.text === text;
+  // Both buttons stay on (51.4): 미리보기 with no draft focuses the field and says why; 저장
+  // before a preview of this text moves the focus to 미리보기, which the save hint then describes.
+  const errorId = useId();
+  const field = useRef<HTMLTextAreaElement>(null);
+  const previewButton = useRef<HTMLButtonElement>(null);
+  const [noDraft, setNoDraft] = useState(false);
+  const [unpreviewed, setUnpreviewed] = useState(false);
+  const emptyShown = noDraft && text.trim() === '';
+
+  function askDraft() {
+    setNoDraft(true);
+    field.current?.focus();
+  }
 
   async function onPreview() {
     if (busy) return;
@@ -154,7 +167,16 @@ function DraftSection({ onSaved }: { onSaved: () => Promise<void> }) {
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!ready) return;
+    if (busy) return;
+    if (text.trim() === '') {
+      askDraft();
+      return;
+    }
+    if (!ready) {
+      setUnpreviewed(true);
+      previewButton.current?.focus();
+      return;
+    }
     setBusy(true);
     setProblem(null);
     try {
@@ -182,35 +204,51 @@ function DraftSection({ onSaved }: { onSaved: () => Promise<void> }) {
         <div className="field">
           <label htmlFor={fieldId}>초안(JSON)</label>
           <textarea
+            ref={field}
             id={fieldId}
             className="schedule-draft"
             value={text}
             readOnly={busy}
             spellCheck={false}
             autoComplete="off"
-            aria-invalid={problem !== null && problem.errors.length > 0 ? true : undefined}
+            aria-invalid={
+              emptyShown || (problem !== null && problem.errors.length > 0) ? true : undefined
+            }
+            aria-describedby={emptyShown ? errorId : undefined}
             onChange={(event) => {
               setText(event.target.value);
               setDone(null);
             }}
           />
+          {emptyShown && (
+            <p id={errorId} className="hint error">
+              초안을 입력해 주세요.
+            </p>
+          )}
         </div>
         <p className="admin-actions">
           <button
+            ref={previewButton}
             type="button"
             className="button"
-            aria-disabled={busy || text.trim() === '' ? true : undefined}
+            aria-disabled={busy || undefined}
+            aria-describedby={unpreviewed && !ready ? saveHint : undefined}
             onClick={() => {
-              if (text.trim() !== '') void onPreview();
+              if (busy) return;
+              if (text.trim() === '') askDraft();
+              else {
+                setUnpreviewed(false);
+                void onPreview();
+              }
             }}
           >
             미리보기
           </button>
-          <SubmitButton ready={ready} describedBy={saveHint}>
+          <SubmitButton busy={busy} describedBy={saveHint}>
             저장
           </SubmitButton>
         </p>
-        <p id={saveHint} className="hint">
+        <p id={saveHint} className={unpreviewed && !ready ? 'hint error' : 'hint'}>
           미리보기로 확인한 초안만 저장할 수 있습니다. 미리보기 뒤에 초안을 수정하면 다시 미리보기를
           눌러 주세요.
         </p>
@@ -511,6 +549,8 @@ function BaselineRow({
   const fieldId = useId();
   const formatId = useId();
   const stateId = useId();
+  const problemId = useId();
+  const input = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState(row.jpBackfillFrom ?? '');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -565,11 +605,12 @@ function BaselineRow({
         <label htmlFor={fieldId}>{label}</label>
         {/* Text, not a native date box (direction.md 40.3, 40.4); checked on save. */}
         <input
+          ref={input}
           id={fieldId}
           type="text"
           value={value}
           readOnly={busy}
-          aria-describedby={`${formatId} ${stateId}`}
+          aria-describedby={`${formatId} ${stateId}${problem ? ` ${problemId}` : ''}`}
           aria-invalid={problem ? true : undefined}
           onChange={(event) => {
             // A pasted day often brings a space or a line end along.
@@ -592,13 +633,15 @@ function BaselineRow({
         <button
           type="button"
           className="button"
-          aria-disabled={busy || value === '' ? true : undefined}
+          aria-disabled={busy || undefined}
           onClick={() => {
-            if (value === '') return;
+            if (busy) return;
             if (isDay(value)) void send(value);
             else {
+              // Empty or not a day: the press stays on and goes to the field (51.4).
               setDone(null);
               setProblem('날짜를 YYYY-MM-DD로 적어 주세요.');
+              input.current?.focus();
             }
           }}
         >
@@ -616,7 +659,7 @@ function BaselineRow({
         </button>
       </p>
       {problem && (
-        <p role="alert" className="hint error">
+        <p id={problemId} role="alert" className="hint error">
           {problem}
         </p>
       )}

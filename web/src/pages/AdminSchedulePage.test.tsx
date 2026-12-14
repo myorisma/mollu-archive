@@ -98,6 +98,14 @@ function button(name: string): HTMLElement {
   return screen.getByRole('button', { name });
 }
 
+/** The description of [element]: the texts its aria-describedby names, joined. */
+function described(element: Element): string {
+  return (element.getAttribute('aria-describedby') ?? '')
+    .split(' ')
+    .map((id) => document.getElementById(id)?.textContent ?? '')
+    .join(' ');
+}
+
 beforeEach(() => {
   openAt('/admin/schedule');
   setCsrfCookie('schedule-token');
@@ -149,9 +157,20 @@ describe('AdminSchedulePage', () => {
     render(<App />);
     await screen.findByRole('heading', { level: 1, name: '확정 일정' });
 
-    expect(isOff(button('미리보기'))).toBe(true);
+    // Both stay on (51.4): 미리보기 with no draft focuses the field, its error its description.
+    expect(isOff(button('미리보기'))).toBe(false);
+    fireEvent.click(button('미리보기'));
+    expect(document.activeElement).toBe(draftField());
+    expect(draftField().getAttribute('aria-invalid')).toBe('true');
+    expect(described(draftField())).toBe('초안을 입력해 주세요.');
     fireEvent.change(draftField(), { target: { value: DRAFT } });
-    expect(isOff(button('저장'))).toBe(true);
+    expect(draftField().getAttribute('aria-invalid')).toBeNull();
+    // 저장 before a preview sends nothing and moves the focus to 미리보기, which says why.
+    expect(isOff(button('저장'))).toBe(false);
+    fireEvent.click(button('저장'));
+    expect(document.activeElement).toBe(button('미리보기'));
+    expect(described(button('미리보기'))).toContain('미리보기로 확인한 초안만 저장할 수 있습니다.');
+    expect(server.requests()).not.toContain('PUT /api/v1/admin/schedule');
     fireEvent.click(button('미리보기'));
 
     const table = await screen.findByRole('table', { name: /미리보기/ });
@@ -172,7 +191,9 @@ describe('AdminSchedulePage', () => {
 
     // An edit after the preview asks for a new one.
     fireEvent.change(draftField(), { target: { value: `${DRAFT} ` } });
-    expect(isOff(button('저장'))).toBe(true);
+    fireEvent.click(button('저장'));
+    expect(document.activeElement).toBe(button('미리보기'));
+    expect(saved).toBe(false);
     fireEvent.change(draftField(), { target: { value: DRAFT } });
     fireEvent.click(button('미리보기'));
     await waitFor(() => expect(isOff(button('저장'))).toBe(false));
@@ -223,7 +244,8 @@ describe('AdminSchedulePage', () => {
       '항목 1 · studentIds[1]: 없는 학생입니다.',
     ]);
     expect(draftField().getAttribute('aria-invalid')).toBe('true');
-    expect(isOff(button('저장'))).toBe(true);
+    fireEvent.click(button('저장'));
+    expect(document.activeElement).toBe(button('미리보기'));
   });
 
   it('deletes a notice after asking', async () => {
@@ -268,6 +290,11 @@ describe('AdminSchedulePage', () => {
     await screen.findByText('기록 시작일 2026-03-10');
 
     const field = screen.getByLabelText('종합전술시험') as HTMLInputElement;
+    // An empty day stays pressable (51.4): the press focuses the field and says why.
+    expect(isOff(button('종합전술시험 기준일 저장'))).toBe(false);
+    fireEvent.click(button('종합전술시험 기준일 저장'));
+    expect(document.activeElement).toBe(field);
+    expect(described(field)).toContain('날짜를 YYYY-MM-DD로 적어 주세요.');
     fireEvent.change(field, { target: { value: '2026-01-05' } });
     fireEvent.click(button('종합전술시험 기준일 저장'));
     await screen.findByText('저장했습니다.');

@@ -1,8 +1,9 @@
-import { type FormEvent, useEffect, useId, useState } from 'react';
+import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useAccount } from '../account';
 import { ApiError, type Boss, createTactic, fetchBosses } from '../api';
 import { BossConditionsFields } from '../components/editor/BossConditionsFields';
+import { focusMissing } from '../components/focusMissing';
 import { VisitorGuide } from '../components/Guards';
 import { SubmitButton } from '../components/SubmitButton';
 import { errorMessage, hasCode } from '../errorMessages';
@@ -86,7 +87,14 @@ function NewTacticForm() {
   const videoWrong = videoUrl === undefined;
   const title = name.trim();
   const nameWrong = textLength(title) > TACTIC_LIMITS.TITLE;
-  const ready = !sending && conditions !== null && !videoWrong && !nameWrong;
+  // The button stays on (51.4): a press with a condition missing or a field wrong marks the unset
+  // conditions and moves the focus to the first wrong field, after the render that marks them.
+  const [missing, setMissing] = useState(false);
+  const [focusAsked, setFocusAsked] = useState(0);
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (focusAsked > 0) focusMissing(form.current);
+  }, [focusAsked]);
   const bossName =
     bosses.status === 'loaded'
       ? bosses.bosses.find((each) => each.key === draft.bossKey)?.name
@@ -94,7 +102,12 @@ function NewTacticForm() {
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!ready || conditions === null) return;
+    if (sending) return;
+    if (conditions === null || videoWrong || nameWrong) {
+      setMissing(true);
+      setFocusAsked((count) => count + 1);
+      return;
+    }
     setSending(true);
     setFailure(null);
     try {
@@ -126,7 +139,7 @@ function NewTacticForm() {
   }
 
   return (
-    <form className="form new-form surface" onSubmit={onSubmit} noValidate>
+    <form ref={form} className="form new-form surface" onSubmit={onSubmit} noValidate>
       <div className="field">
         <label htmlFor={nameId}>
           택틱 제목 <span className="optional">(선택)</span>
@@ -149,7 +162,12 @@ function NewTacticForm() {
         </p>
       </div>
       <p className="hint">보스 조건은 나중에 편집기에서도 바꿀 수 있습니다.</p>
-      <BossConditionsFields bosses={bosses.bosses} draft={draft} onChange={setDraft} />
+      <BossConditionsFields
+        bosses={bosses.bosses}
+        draft={draft}
+        onChange={setDraft}
+        missing={missing}
+      />
       <div className="field">
         <label htmlFor={videoId}>
           참고 영상 <span className="optional">(선택)</span>
@@ -175,7 +193,7 @@ function NewTacticForm() {
         고르면 파티 편성으로 넘어갈 수 있습니다.
       </p>
       <div className="new-submit">
-        <SubmitButton ready={ready} describedBy={`${hintId} ${saveNoteId}`}>
+        <SubmitButton busy={sending} describedBy={`${hintId} ${saveNoteId}`}>
           파티 편성으로
         </SubmitButton>
         <p id={saveNoteId} className="hint">

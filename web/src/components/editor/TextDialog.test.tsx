@@ -46,3 +46,33 @@ describe('TextDialog on the backdrop', () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 });
+
+// direction.md 51.4: 바꾸기 stays on; a press with nothing to store focuses the field and says why.
+describe('TextDialog with an empty field', () => {
+  it('keeps 바꾸기 on; a press focuses the field, its error its description, and stores nothing', () => {
+    const onSave = vi.fn();
+    render(
+      <TextDialog
+        title="글 입력"
+        label="내용"
+        initial=""
+        limit={40}
+        allowEmpty={false}
+        onSave={onSave}
+        onClose={() => {}}
+      />,
+    );
+    const save = screen.getByRole('button', { name: '바꾸기' });
+    expect(save.hasAttribute('aria-disabled')).toBe(false);
+    screen.getByRole('button', { name: '취소' }).focus();
+
+    fireEvent.click(save);
+    const input = screen.getByRole('textbox', { name: '내용' });
+    expect(onSave).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(input);
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(document.getElementById(input.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
+      '비워 둘 수 없습니다.',
+    );
+  });
+});

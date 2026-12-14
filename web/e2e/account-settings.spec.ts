@@ -226,9 +226,13 @@ test('leaving deletes the account and lands home with "탈퇴했습니다." once
   const dialog = page.getByRole('dialog', { name: '탈퇴할까요?' });
   await expect(dialog.getByRole('button', { name: '취소' })).toBeFocused();
   const leave = dialog.getByRole('button', { name: '탈퇴하기' });
-  await expect(leave).toHaveAttribute('aria-disabled', 'true');
-  await dialog.getByRole('checkbox', { name: '되돌릴 수 없다는 것을 확인했습니다' }).check();
+  // On without the check (direction.md 51.4): a press moves the focus to the check.
+  const check = dialog.getByRole('checkbox', { name: '되돌릴 수 없다는 것을 확인했습니다' });
   await expect(leave).not.toHaveAttribute('aria-disabled', 'true');
+  await leave.click();
+  await expect(check).toBeFocused();
+  await expect(check).toHaveAccessibleDescription('확인에 체크하면 탈퇴할 수 있습니다.');
+  await check.check();
   await shot(page, testInfo, 'me-withdraw-dialog');
   await leave.click();
 

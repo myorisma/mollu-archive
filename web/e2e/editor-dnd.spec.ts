@@ -545,9 +545,11 @@ test('the open card moves with 카드 위로 and 카드 아래로', async ({ pag
   const drafts = await open(page, context);
   await expect(page.getByRole('button', { name: '카드 위로' })).toHaveCount(0);
   await chooseFirstCard(page);
-  const up = page.getByRole('button', { name: '카드 위로', exact: true });
   const down = page.getByRole('button', { name: '카드 아래로', exact: true });
+  // At the first place 위로 has nowhere to go: not drawn, its place kept, still reachable (51.4).
+  const up = page.getByRole('button', { name: '카드 위로', exact: true });
   await expect(up).toHaveAttribute('aria-disabled', 'true');
+  await expect(up).toHaveCSS('opacity', '0');
   await expect(down).not.toHaveAttribute('aria-disabled');
   await expect(down).toHaveAttribute('title', '카드 아래로');
 
@@ -558,8 +560,23 @@ test('the open card moves with 카드 위로 and 카드 아래로', async ({ pag
   await page.keyboard.press('Enter');
   await page.keyboard.press('Enter');
   await expectShown(page, ['s2:d', 's3:', 's4:', 's1:a,b,c']);
+  // At the last place it keeps the focus, so it stays drawn until the focus leaves.
   await expect(down).toBeFocused();
   await expect(down).toHaveAttribute('aria-disabled', 'true');
+  await expect(down).toHaveCSS('opacity', '1');
+  // Drawn only while focused, it keeps the off look: a dashed --line-off edge, --ink-muted.
+  await expect(down).toHaveCSS('border-top-style', 'dashed');
+  const muted = await page.evaluate(() => {
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--ink-muted)';
+    document.body.append(probe);
+    const color = getComputedStyle(probe).color;
+    probe.remove();
+    return color;
+  });
+  await expect(down).toHaveCSS('color', muted);
+  await page.keyboard.press('Shift+Tab');
+  await expect(down).toHaveCSS('opacity', '0');
   await draftKept(page);
 
   await page.getByRole('button', { name: '실행 취소' }).click();
