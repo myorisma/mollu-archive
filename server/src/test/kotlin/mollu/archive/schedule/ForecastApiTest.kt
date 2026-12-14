@@ -1,5 +1,6 @@
 package mollu.archive.schedule
 
+import mollu.archive.basedata.ArmorType
 import mollu.archive.basedata.RecruitKind
 import mollu.archive.basedata.Terrain
 import mollu.archive.tactic.PortraitFace
@@ -361,6 +362,28 @@ class ForecastApiTest {
             dsl.execute("delete from seasons where boss_key in ('pics', 'bare')")
             dsl.execute("delete from boss_lobby_backgrounds where boss_key = 'pics'")
             dsl.execute("delete from bosses where key in ('pics', 'bare')")
+        }
+    }
+
+    /** A Total Assault boss is hit by its armor type and, when it has one, its sub armor type. */
+    @Test
+    fun `a total assault row carries its boss's armor type and sub armor type`() {
+        boss("two", banner = false, insane = false)
+        boss("one", banner = false, insane = false)
+        dsl.execute("update bosses set armor_type = 'special', sub_armor_type = 'light' where key = 'two'")
+        season("two", "street", "2027-01-06T11:00")
+        season("one", "indoor", "2027-01-20T11:00")
+        try {
+            val rows = forecasts.forecast(now).items.filter { it.kind == ScheduleKind.TOTAL_ASSAULT }
+
+            assertEquals(
+                listOf(ArmorType.SPECIAL, ArmorType.LIGHT),
+                rows.single { it.assault!!.bossKey == "two" }.assault!!.armorTypes,
+            )
+            assertEquals(listOf(ArmorType.HEAVY), rows.single { it.assault!!.bossKey == "one" }.assault!!.armorTypes)
+        } finally {
+            dsl.execute("delete from seasons where boss_key in ('two', 'one')")
+            dsl.execute("delete from bosses where key in ('two', 'one')")
         }
     }
 
