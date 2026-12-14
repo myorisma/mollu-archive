@@ -85,6 +85,8 @@ data class SeasonRun(
     val details: ScheduleDetails,
     val span: Span,
     val jpSeasonId: Long?,
+    /** A Global season's number (`SeasonDisplay`); null when it is not a number or for Japan. */
+    val display: Int? = null,
 ) {
     val kind: ScheduleKind get() = ScheduleJson.kindOf(details)
 }
@@ -167,6 +169,8 @@ data class ForecastItem(
     val startsBy: Instant? = null,
     /** A Joint Firing Drill fallback line's drills; empty otherwise. */
     val timeAttacks: List<TimeAttackDetails> = emptyList(),
+    /** The Korean season number of an assault, multi floor raid or drill round (spec 8); else null. */
+    val season: Int? = null,
 )
 
 data class ForecastResult(

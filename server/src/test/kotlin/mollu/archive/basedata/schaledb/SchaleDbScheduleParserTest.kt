@@ -262,6 +262,28 @@ class SchaleDbScheduleParserTest {
         assertEquals(emptyList(), released.jpOnlyTimeAttacks, "out on Global: not Japan-only")
     }
 
+    /** Spec 6.2 v1.185: the highest difficulty's rules, without the terrain and armor rules. */
+    @Test
+    fun `a drill's rules are its highest difficulty's, without the terrain and armor rules`() {
+        assertEquals(
+            mapOf(
+                1 to listOf(DrillRule("가짜 규칙 하나", "timeattackgeas_icon_fake_a"), DrillRule("가짜 규칙 둘", "timeattackgeas_icon_fake_b")),
+                2 to emptyList(),
+            ),
+            parse().timeAttackRules,
+        )
+
+        // A rule the list does not have: that drill has no rules, the others are read.
+        val unknown = parse(raids { it.replace("""{"Id": 14}]]""", """{"Id": 15}]]""") })
+        assertEquals(mapOf(2 to emptyList<DrillRule>()), unknown.timeAttackRules)
+        assertEquals(listOf("time_attack/rules"), unknown.problems.map { it.source })
+
+        // No rule list: none known, and the stored ones are kept.
+        val gone = parse(raids { it.replace(""""TimeAttackRules"""", """"Gone"""") })
+        assertNull(gone.timeAttackRules)
+        assertEquals(listOf("time_attack/rules"), gone.problems.map { it.source })
+    }
+
     @Test
     fun `one unreadable time attack makes the Japan-only list a problem, and the rest is read`() {
         val first = """"Id": 1, "IsReleased": [true, true, true], "DungeonType""""

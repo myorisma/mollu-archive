@@ -1,5 +1,6 @@
 package mollu.archive.basedata
 
+import mollu.archive.basedata.schaledb.DrillRules
 import mollu.archive.basedata.schaledb.EventRunKey
 import mollu.archive.basedata.schaledb.Period
 import mollu.archive.basedata.schaledb.SchaleDbData
@@ -11,6 +12,7 @@ import mollu.archive.jooq.tables.references.JP_ONLY_TIME_ATTACKS
 import mollu.archive.jooq.tables.references.SCHEDULE_ENTRIES
 import mollu.archive.jooq.tables.references.SCHEDULE_OBSERVATIONS
 import mollu.archive.jooq.tables.references.STUDENTS
+import mollu.archive.jooq.tables.references.TIME_ATTACK_RULES
 import mollu.archive.schedule.EventRunType
 import mollu.archive.schedule.MultiFloorRaidDetails
 import mollu.archive.schedule.NewObservation
@@ -34,7 +36,7 @@ data class ScheduleCounts(
     val changed: Int = 0,
     val unchanged: Int = 0,
     val failed: Int = 0,
-    /** Only `jp_only_time_attacks` removes rows: a drill that left SchaleDB's Japan-only list. */
+    /** Only `jp_only_time_attacks` and `time_attack_rules` remove rows: a drill that left the list. */
     val removed: Int = 0,
 )
 
@@ -60,6 +62,8 @@ data class ScheduleImportDetails(
     val failures: List<ScheduleFailure>,
     /** Parts that could not be read at all: each is also an ERROR line (plan Q10). */
     val problems: List<ScheduleProblem>,
+    /** `time_attack_rules`; all zero when the rule list could not be read. */
+    val timeAttackRules: ScheduleCounts = ScheduleCounts(),
 ) {
     /** True when the run exits 2 because of the schedule. */
     val needsAttention: Boolean get() = failures.isNotEmpty() || problems.isNotEmpty()
@@ -134,7 +138,47 @@ internal class ScheduleImportRun(
             jpOnlyTimeAttacks = importJpOnlyTimeAttacks(),
             failures = failures.take(ImportReport.MAX_LIST),
             problems = schedule.problems.take(ImportReport.MAX_LIST),
+            timeAttackRules = importTimeAttackRules(),
         )
+    }
+
+    /**
+     * Makes `time_attack_rules` the drill rules SchaleDB gives (spec 6.2 v1.185): new drills are
+     * added, changed rules written, and a drill no longer listed removed. Without a readable rule
+     * list the rows stay as they are.
+     */
+    private fun importTimeAttackRules(): ScheduleCounts {
+        val list = data.schedule.timeAttackRules ?: return ScheduleCounts()
+        val t = TIME_ATTACK_RULES
+        val stored = dsl.selectFrom(t).fetch().associateBy { it.timeAttackId!! }
+        var counts = ScheduleCounts()
+        for ((id, rules) in list) {
+            val row = stored[id]
+            val json = JSON.valueOf(DrillRules.write(rules))
+            counts =
+                when {
+                    row == null -> {
+                        dsl
+                            .insertInto(t)
+                            .set(t.TIME_ATTACK_ID, id)
+                            .set(t.RULES, json)
+                            .set(t.CREATED_AT, now)
+                            .set(t.UPDATED_AT, now)
+                            .execute()
+                        counts.copy(added = counts.added + 1)
+                    }
+
+                    DrillRules.read(row.rules!!.data()) != rules -> {
+                        dsl.update(t).set(t.RULES, json).set(t.UPDATED_AT, now).where(t.TIME_ATTACK_ID.eq(id)).execute()
+                        counts.copy(changed = counts.changed + 1)
+                    }
+
+                    else -> counts.copy(unchanged = counts.unchanged + 1)
+                }
+        }
+        val gone = stored.keys - list.keys
+        if (gone.isNotEmpty()) dsl.deleteFrom(t).where(t.TIME_ATTACK_ID.`in`(gone)).execute()
+        return counts.copy(removed = gone.size)
     }
 
     /**

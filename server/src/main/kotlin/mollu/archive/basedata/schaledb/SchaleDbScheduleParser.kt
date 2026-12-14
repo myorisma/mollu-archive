@@ -12,6 +12,7 @@ import mollu.archive.schedule.TimeAttackDetails
 import mollu.archive.schedule.openEnd
 import tools.jackson.core.JacksonException
 import tools.jackson.databind.JsonNode
+import tools.jackson.databind.json.JsonMapper
 import java.time.Instant
 
 /**
@@ -96,7 +97,34 @@ data class SchaleDbSchedule(
      * list is missing.
      */
     val multiFloorRaidBosses: Map<Int, MultiFloorRaidBoss> = emptyMap(),
+    /**
+     * Every drill's rules (spec 6.2 v1.185), by ID: its highest difficulty's, without the terrain
+     * and armor rules, in SchaleDB order. Null when the rule list could not be read (a [problems]
+     * entry says why); then the stored rules are kept. A drill with a rule the list lacks is left out.
+     */
+    val timeAttackRules: Map<Int, List<DrillRule>>? = emptyMap(),
 )
+
+/** One drill rule: its Korean name and its icon key (`timeattackgeas_icon_...`). */
+data class DrillRule(
+    val name: String,
+    val icon: String,
+)
+
+/** `time_attack_rules.rules` as JSON: `[{"name": ..., "icon": ...}]`. */
+object DrillRules {
+    private val mapper = JsonMapper.builder().build()
+
+    fun write(rules: List<DrillRule>): String = mapper.writeValueAsString(rules)
+
+    /** Null when the stored value does not read (the row is then written again, or shows no rules). */
+    fun read(json: String): List<DrillRule>? =
+        try {
+            mapper.readTree(json).values().map { DrillRule(it.get("name").stringValue(), it.get("icon").stringValue()) }
+        } catch (_: RuntimeException) {
+            null
+        }
+}
 
 /** A multi floor raid's optional naming fields ([MultiFloorRaidDetails.bossName], [MultiFloorRaidDetails.bossKey]). */
 data class MultiFloorRaidBoss(
@@ -147,6 +175,7 @@ internal object SchaleDbScheduleParser {
             openRaids += parseOpenRaids(region, slot, lookups, problems)
         }
         val jpOnly = parseJpOnlyTimeAttacks(raids, lookups, problems)
+        val rules = parseTimeAttackRules(raids, problems)
         return SchaleDbSchedule(
             parsedEvents,
             names,
@@ -155,7 +184,49 @@ internal object SchaleDbScheduleParser {
             jpOnly,
             problems,
             lookups.multiFloorRaidBosses(),
+            rules,
         )
+    }
+
+    /**
+     * Every drill's rules (spec 6.2 v1.185): the last list of its `Rules` (the highest difficulty),
+     * each rule's `Name` and `Icon` from `TimeAttackRules`, without the terrain and armor rules.
+     * Null when `TimeAttackRules` cannot be read; a drill whose rules do not all read is left out.
+     */
+    private fun parseTimeAttackRules(
+        raids: JsonNode,
+        problems: MutableList<ScheduleProblem>,
+    ): Map<Int, List<DrillRule>>? {
+        val list = raids.get("TimeAttackRules")?.takeIf { it.isArray }
+        if (list == null) {
+            problems += ScheduleProblem(TIME_ATTACK_RULES, "raids: TimeAttackRules is missing or not a list")
+            return null
+        }
+        val known =
+            list
+                .filter { it.isObject && it.get("Id")?.let(::isInt) == true }
+                .associateBy { it.get("Id").intValue() }
+        val found = sortedMapOf<Int, List<DrillRule>>()
+        raids.get("TimeAttack")?.takeIf { it.isArray }?.forEach { drill ->
+            val id = drill.get("Id")?.takeIf(::isInt)?.intValue() ?: return@forEach
+            try {
+                val levels = drill.get("Rules")?.takeIf { it.isArray } ?: throw EntryException("Rules is not a list")
+                found[id] =
+                    levels.lastOrNull()?.values().orEmpty().mapNotNull { ref ->
+                        val ruleId = ref.get("Id")?.takeIf(::isInt)?.intValue()
+                        val rule = ruleId?.let { known[it] } ?: throw EntryException("a rule is not listed")
+                        val name = rule.get("Name")?.takeIf { it.isString }?.stringValue()
+                        val icon = rule.get("Icon")?.takeIf { it.isString }?.stringValue()
+                        if (name.isNullOrBlank() || name.length > MAX_RULE_NAME || icon == null || !RULE_ICON.matches(icon)) {
+                            throw EntryException("rule $ruleId has no usable Name and Icon")
+                        }
+                        DrillRule(name, icon).takeUnless { LEFT_OUT_RULES.any { icon.startsWith(it) } }
+                    }
+            } catch (e: EntryException) {
+                problems += ScheduleProblem(TIME_ATTACK_RULES, "raids: TimeAttack $id: ${e.message}")
+            }
+        }
+        return found
     }
 
     // -----------------------------------------------------------------------------------------
@@ -536,6 +607,12 @@ internal object SchaleDbScheduleParser {
     const val EVENTS = "events"
     const val EVENT_NAMES = "eventNames"
     const val JP_ONLY_TIME_ATTACK = "time_attack/jp_only"
+    const val TIME_ATTACK_RULES = "time_attack/rules"
+    private const val MAX_RULE_NAME = 100
+    private val RULE_ICON = Regex("[a-z0-9_]{1,100}")
+
+    /** The terrain and armor rules, which the card shows as chips instead (spec 8). */
+    private val LEFT_OUT_RULES = listOf("timeattackgeas_icon_terrain_", "timeattackgeas_icon_armortype_")
     private const val TIME_ATTACK = "time_attack"
     private const val MULTI_FLOOR_RAID = "multi_floor_raid"
 }

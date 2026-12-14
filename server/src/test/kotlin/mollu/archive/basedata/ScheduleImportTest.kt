@@ -10,6 +10,7 @@ import mollu.archive.jooq.tables.records.GameEventsRecord
 import mollu.archive.jooq.tables.references.GAME_EVENTS
 import mollu.archive.jooq.tables.references.IMPORT_RUNS
 import mollu.archive.jooq.tables.references.JP_ONLY_TIME_ATTACKS
+import mollu.archive.jooq.tables.references.TIME_ATTACK_RULES
 import mollu.archive.jooq.tables.references.SCHEDULE_OBSERVATIONS
 import mollu.archive.jooq.tables.references.STUDENTS
 import mollu.archive.schedule.DungeonType
@@ -550,6 +551,44 @@ class ScheduleImportTest : BaseDataDbTest() {
         assertEquals(20, dsl.fetchCount(STUDENTS), "the base data is applied")
         assertErrorLine(output, "schedule data time_attack/jp_only could not be read, the rest was applied")
     }
+
+    /** Spec 6.2 v1.185: the drill rules follow SchaleDB's list; an unreadable list keeps them. */
+    @Test
+    fun `the drill rules follow SchaleDB's list, and an unreadable rule list keeps them`() {
+        val first = importerWith().run(ImportTrigger.COMMAND)
+        val second = importerWith().run(ImportTrigger.COMMAND)
+
+        assertEquals(ScheduleCounts(added = 2), first.details!!.schedule.timeAttackRules)
+        assertEquals(ScheduleCounts(unchanged = 2), second.details!!.schedule.timeAttackRules)
+        val rules =
+            """[{"icon": "timeattackgeas_icon_fake_a", "name": "가짜 규칙 하나"}, """ +
+                """{"icon": "timeattackgeas_icon_fake_b", "name": "가짜 규칙 둘"}]"""
+        assertEquals(listOf(1 to rules, 2 to "[]"), ruleRows())
+
+        // Drill 2 leaves SchaleDB, and a rule of drill 1 is renamed.
+        val later =
+            raidsChanged {
+                it
+                    .replace(""""Id": 2, "IsReleased": [true, false, false]""", """"Id": 9, "IsReleased": [true, false, false]""")
+                    .replace("가짜 규칙 둘", "가짜 규칙 셋")
+            }
+        val third = importerWith().run(ImportTrigger.COMMAND, laterAnd(later))
+        assertEquals(ScheduleCounts(added = 1, changed = 1, removed = 1), third.details!!.schedule.timeAttackRules)
+        assertEquals(listOf(1, 9), ruleRows().map { it.first })
+
+        val gone = raidsChanged { it.replace(""""TimeAttackRules"""", """"Gone"""") }
+        val fourth = importerWith().run(ImportTrigger.COMMAND, laterAnd(gone))
+        assertEquals(ImportResult.EXIT_ATTENTION, fourth.exitCode)
+        assertEquals(ScheduleCounts(), fourth.details!!.schedule.timeAttackRules)
+        assertEquals(listOf(1, 9), ruleRows().map { it.first }, "the stored rules are kept")
+    }
+
+    private fun ruleRows() =
+        dsl
+            .selectFrom(TIME_ATTACK_RULES)
+            .orderBy(TIME_ATTACK_RULES.TIME_ATTACK_ID)
+            .fetch()
+            .map { it.timeAttackId!! to it.rules!!.data() }
 
     /** The fixture files with the raids file changed by [change]. */
     @Test
