@@ -77,7 +77,9 @@ class MemberService(
             }
         val officialLine = duty?.value1()
         val dutyCollectionUrl =
-            duty?.value2()?.takeUnless { AssetTakedown.isTakenDown(dsl, AssetPrefixes.STUDENT_COLLECTION) }
+            duty
+                ?.value2()
+                ?.takeUnless { AssetTakedown.isTakenDown(dsl, AssetPrefixes.STUDENT_COLLECTION) }
                 ?.let { assets.urlOf(it) }
         return MeResponse(
             displayName = user.displayName,
