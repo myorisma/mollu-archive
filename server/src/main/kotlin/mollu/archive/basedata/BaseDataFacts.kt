@@ -44,6 +44,8 @@ data class StudentFacts(
     val hasUniqueItem: Boolean = false,
     /** The student ID of the other form of a student with two forms, else null. */
     val linkedStudentId: Int? = null,
+    /** How the student is recruited (`students.recruit_kind`); null when the source does not say. */
+    val recruitKind: RecruitKind? = null,
 ) : BaseDataFacts {
     override fun entity(): BaseDataEntity = BaseDataEntity.STUDENT
 
@@ -97,6 +99,7 @@ fun SchaleDbStudent.toFacts(): StudentFacts =
         imageSourceUrl = imageSourceUrl,
         hasUniqueItem = hasUniqueItem,
         linkedStudentId = linkedStudentId,
+        recruitKind = recruitKind,
     )
 
 /** [key] is the existing `bosses.key` of the matched row, or the `PathName` for a new boss. */

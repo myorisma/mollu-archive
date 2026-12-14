@@ -63,7 +63,10 @@ class AccountApiTest : AccountDbTest() {
                 .andReturn()
                 .response
         val me = body(response)
-        assertEquals(setOf("displayName", "role", "joinedAt", "identities"), me.propertyNames().toSet())
+        assertEquals(
+            setOf("displayName", "role", "joinedAt", "identities", "namecardBackground", "namecardLineMode"),
+            me.propertyNames().toSet(),
+        )
         assertEquals("선생", me["displayName"].asString())
         assertEquals("member", me["role"].asString())
         assertEquals(joined, Instant.parse(me["joinedAt"].asString()))

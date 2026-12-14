@@ -27,4 +27,7 @@ class OpenApiConfig {
 
     @Bean
     fun jsonObjectOpenApiCustomizer(): OpenApiCustomizer = JsonObjectOpenApiCustomizer()
+
+    @Bean
+    fun myTacticFiltersOpenApiCustomizer(): OpenApiCustomizer = MyTacticFiltersOpenApiCustomizer()
 }

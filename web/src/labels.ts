@@ -65,6 +65,29 @@ export const DUNGEON_LABELS: Record<DungeonType, string> = {
   escort: '호위',
 };
 
+/**
+ * A drill as the 미래시 writes it (direction.md 43.5 item 4, the user's words: "사격 시험", "방어 시험",
+ * "돌파 시험"; the data's third is 파괴 and the user's word wins).
+ */
+export const DRILL_NAMES: Record<DungeonType, string> = {
+  shooting: '사격 시험',
+  defense: '방어 시험',
+  destruction: '돌파 시험',
+  escort: '호위 시험',
+};
+
+/**
+ * A student's recruit kind on the 미래시 pickup band (direction.md 43.5 item 6; spec 6.2), the
+ * user's words. 아카이브 stands alone on the band, without 신규 or 복각.
+ */
+export const RECRUIT_KIND_LABELS = {
+  regular: '통상',
+  limited: '한정',
+  welfare: '배포',
+  fes: '페스',
+  archive: '아카이브',
+} as const;
+
 export const TERRAIN_LABELS: Record<TacticContent['terrain'], string> = {
   street: '시가지',
   outdoor: '야외',

@@ -4,6 +4,7 @@ import mollu.archive.basedata.ArmorType
 import mollu.archive.basedata.AttackType
 import mollu.archive.basedata.Content
 import mollu.archive.basedata.Difficulty
+import mollu.archive.basedata.RecruitKind
 import mollu.archive.basedata.Region
 import mollu.archive.basedata.Role
 import mollu.archive.basedata.TacticRole
@@ -160,6 +161,8 @@ class SchaleDbParser(
                 exSeedIds = node.exSeedIds(),
                 hasUniqueItem = node.hasUniqueItem(),
                 linkedStudentId = node.linkedStudentId(id),
+                recruitKind = node.recruitKind(),
+                officialLine = node.officialLine(),
             )
         }
     }
@@ -173,6 +176,14 @@ class SchaleDbParser(
         val released = gear.field("Released")?.takeIf { it.isArray } ?: return false
         return released.get(Region.JP.schaleDbIndex)?.takeIf { it.isBoolean }?.booleanValue() == true
     }
+
+    /** `IsLimited` at the global slot. Lenient, as [hasUniqueItem]: any other shape is no kind. */
+    private fun JsonNode.recruitKind(): RecruitKind? =
+        field("IsLimited")
+            ?.takeIf { it.isArray }
+            ?.get(Region.GLOBAL.schaleDbIndex)
+            ?.takeIf(::isInt)
+            ?.let { RecruitKind.fromSchaleDb(it.intValue()) }
 
     /** `LinkedCharacterId`, the other form of a student with two forms. Lenient, as [hasUniqueItem]. */
     private fun JsonNode.linkedStudentId(id: Int): Int? =
@@ -200,6 +211,14 @@ class SchaleDbParser(
             }.filter { it.isNotEmpty() && it.length <= MAX_SEED_ID }
             .distinct()
     }
+
+    /** `CharacterSSRNew`: lenient, as [searchTags]. Its own line breaks stay. */
+    private fun JsonNode.officialLine(): String? =
+        field("CharacterSSRNew")
+            ?.takeIf { it.isString }
+            ?.stringValue()
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() && it.codePointCount(0, it.length) <= MAX_OFFICIAL_LINE }
 
     /** `SearchTags`: lenient, a bad value is left out instead of failing the student. */
     private fun JsonNode.searchTags(): List<String> {
@@ -493,6 +512,9 @@ class SchaleDbParser(
 
         /** `student_ex_tags.seed_id`. */
         private const val MAX_SEED_ID = 64
+
+        /** A recruit line longer than this is none (the longest, 2026-12-14: 58 characters). */
+        private const val MAX_OFFICIAL_LINE = 200
 
         /** The `Type` of an extra skill that is another use of the EX skill. */
         private const val EX_TYPE = "Ex"

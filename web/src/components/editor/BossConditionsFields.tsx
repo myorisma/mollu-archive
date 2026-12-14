@@ -44,6 +44,7 @@ export function BossConditionsFields({
   return (
     <>
       <Choices
+        words
         legend="콘텐츠"
         name={`${bossId}-content`}
         choices={CONTENTS.map((value) => ({

@@ -1,5 +1,5 @@
-import type { Forecast, ForecastItem, ForecastPickup } from './api';
-import { DUNGEON_LABELS, KIND_LABELS } from './labels';
+import type { Forecast, ForecastItem, ForecastPickup, ForecastStudent } from './api';
+import { DRILL_NAMES, KIND_LABELS, RECRUIT_KIND_LABELS } from './labels';
 import { EMPTY_FILTER, filterQuery } from './tactic/listFilter';
 
 // The words and the dates of the 미래시 screen (docs/design/direction.md 5.14; plan section 5).
@@ -82,7 +82,7 @@ export type DatePart = {
   time?: string;
   before?: string;
   after?: string;
-  /** "N일 남음": drawn in --focus (direction.md 43.1). */
+  /** "N일 남음": drawn in --link (direction.md 43.1). */
   now?: boolean;
 };
 
@@ -270,7 +270,7 @@ export function kindTone(kind: ForecastItem['kind']): string {
   }
 }
 
-/** The four lanes of the 12-week timeline (direction.md 43.2, 43.3), in reading order. */
+/** The four lanes of the 8-week timeline (direction.md 43.5 item 5), in reading order. */
 export const LANES = [
   { tone: 'event', label: '이벤트' },
   { tone: 'total', label: '총력전' },
@@ -278,28 +278,45 @@ export const LANES = [
   { tone: 'other', label: '기타' },
 ] as const;
 
-export const WEEKS = 12;
-
-/** A bar: where it starts and ends in the 12 weeks, from 0 to 1, and its sub-row in the lane. */
-export type Bar = { item: ForecastItem; from: number; to: number; row: number };
+/** 8 weeks at every width (43.5 item 5): a wide screen gets wider weeks, not a longer span. */
+export const WEEKS = 8;
 
 /**
- * The 12 weeks from this week's Monday in Korea (AI pick), the month written at the first week of
- * each month, today's place, and each lane's bars in start order. A row with no end lasts 14 days,
+ * A bar: where it starts and ends in the 8 weeks, from 0 to 1, and its sub-row in the lane. [before]
+ * and [after]: it began before the span or ends after it, so it is drawn from the first day or to
+ * the last with a square end (43.5 item 5).
+ */
+export type Bar = {
+  item: ForecastItem;
+  from: number;
+  to: number;
+  row: number;
+  before?: boolean;
+  after?: boolean;
+};
+
+/**
+ * The 8 weeks from this week's Monday in Korea (AI pick): each week's Monday ("12/15") with the
+ * month written at the first week of each month, the span's first and last days ("12월 8일",
+ * "2월 1일"), today's place, and each lane's bars in start order. A row with no end lasts 14 days,
  * as the list keeps it; a fallback line has no start and no bar (43.4). A pickup of its own goes in
  * 기타 (the four lanes have none of their own).
  */
 export function timeline(items: ForecastItem[], now: Date) {
   const today = seoulDay(now);
   const first = today - ((new Date(today * 86_400_000).getUTCDay() + 6) % 7);
-  const span = WEEKS * 7;
-  const place = (day: number) => Math.min(Math.max((day - first) / span, 0), 1);
+  const place = (day: number) => Math.min(Math.max((day - first) / (WEEKS * 7), 0), 1);
   const weeks = Array.from({ length: WEEKS }, (_, index) => {
     const day = new Date((first + index * 7) * 86_400_000);
     const month = day.getUTCMonth() + 1;
     const startsMonth = index === 0 || day.getUTCDate() <= 7;
-    return { month: startsMonth ? `${month}월` : null };
+    return { month: startsMonth ? `${month}월` : null, monday: `${month}/${day.getUTCDate()}` };
   });
+  const dayText = (day: number) => {
+    const date = new Date(day * 86_400_000);
+    return `${date.getUTCMonth() + 1}월 ${date.getUTCDate()}일`;
+  };
+  const span = { from: dayText(first), to: dayText(first + WEEKS * 7 - 1) };
   const lanes = LANES.map((lane) => {
     const bars = items
       .filter((item) => item.startsAt && kindTone(item.kind) === lane.tone)
@@ -311,13 +328,19 @@ export function timeline(items: ForecastItem[], now: Date) {
       .map((item) => {
         const start = seoulDay(item.startsAt as string);
         const end = item.endsAt ? seoulDay(item.endsAt) : start + 14;
-        return { item, from: place(start), to: place(end) };
+        return {
+          item,
+          from: place(start),
+          to: place(end),
+          before: start < first,
+          after: end > first + WEEKS * 7,
+        };
       })
       .filter((bar) => bar.to > bar.from)
       .sort((a, b) => a.from - b.from || a.to - b.to);
     return { ...lane, ...placeInRows(bars) };
   });
-  return { weeks, today: place(today), lanes };
+  return { weeks, span, today: place(today), lanes };
 }
 
 /**
@@ -364,9 +387,7 @@ export function shortName(item: ForecastItem): string {
         ? item.students.map(studentName).join(' · ')
         : KIND_LABELS.pickup;
     case 'time_attack':
-      return item.timeAttack
-        ? DUNGEON_LABELS[item.timeAttack.dungeonType]
-        : KIND_LABELS.time_attack;
+      return item.timeAttack ? DRILL_NAMES[item.timeAttack.dungeonType] : KIND_LABELS.time_attack;
     case 'other':
       return item.label ?? KIND_LABELS.other;
   }
@@ -386,4 +407,14 @@ export function tacticQuery(item: ForecastItem): string | null {
   if (!item.assault || (item.kind !== 'total_assault' && item.kind !== 'grand_assault'))
     return null;
   return filterQuery({ ...EMPTY_FILTER, boss: item.assault.bossKey, content: item.kind });
+}
+
+/**
+ * The pickup band of a student (direction.md 43.5 item 6): the run, then the kind ("신규 한정",
+ * "복각 배포"); "아카이브" alone; the run alone when the kind is not known ("신규", "복각").
+ */
+export function pickupBand(student: ForecastStudent): string {
+  if (student.kind === 'archive') return RECRUIT_KIND_LABELS.archive;
+  const run = student.runType === 'rerun' ? '복각' : '신규';
+  return student.kind ? `${run} ${RECRUIT_KIND_LABELS[student.kind]}` : run;
 }

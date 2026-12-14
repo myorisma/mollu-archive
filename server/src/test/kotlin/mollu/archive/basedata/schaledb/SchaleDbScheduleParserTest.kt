@@ -56,7 +56,7 @@ class SchaleDbScheduleParserTest {
                     Region.JP,
                     1000002,
                     Period(Instant.ofEpochSecond(1800000000), Instant.ofEpochSecond(1802000000)),
-                    MultiFloorRaidDetails(1000002, Terrain.OUTDOOR, listOf(ArmorType.HEAVY), "테스트층보스브라보"),
+                    MultiFloorRaidDetails(1000002, Terrain.OUTDOOR, listOf(ArmorType.HEAVY), "테스트층보스브라보", "fake"),
                 ),
                 SchaleDbOpenRaid(
                     Region.GLOBAL,
@@ -68,7 +68,7 @@ class SchaleDbScheduleParserTest {
                     Region.GLOBAL,
                     1000001,
                     Period(Instant.ofEpochSecond(1798000000), Instant.ofEpochSecond(1800000000)),
-                    MultiFloorRaidDetails(1000001, Terrain.STREET, listOf(ArmorType.LIGHT), "테스트층보스알파"),
+                    MultiFloorRaidDetails(1000001, Terrain.STREET, listOf(ArmorType.LIGHT), "테스트층보스알파", "fake"),
                 ),
             ),
             schedule.openRaids,
@@ -294,6 +294,26 @@ class SchaleDbScheduleParserTest {
         val badFacts = parse(raids { it.replace(""""DungeonType": "Escort"""", """"DungeonType": "Racing"""") })
         assertNull(badFacts.jpOnlyTimeAttacks)
         assertTrue("TimeAttack 2: unknown DungeonType" in badFacts.problems.single().message)
+    }
+
+    @Test
+    fun `a 제약해제결전 row without a PathName, or with a stem that is no key, has no boss key`() {
+        val pathName = """"PathName": "fake_light", """
+        val replacements =
+            listOf(
+                "",
+                """"PathName": 7, """,
+                """"PathName": "Fake_light", """,
+                """"PathName": "_light", """,
+                """"PathName": "${"a".repeat(33)}_light", """,
+            )
+        for (replacement in replacements) {
+            val raid = parse(raids { it.replace(pathName, replacement) }).openRaids.single { it.sourceId == 1000001 }
+            val details = raid.details as MultiFloorRaidDetails
+
+            assertNull(details.bossKey, replacement)
+            assertEquals("테스트층보스알파", details.bossName, "the row is still read")
+        }
     }
 
     private fun raids(change: (String) -> String): SchaleDbFiles {

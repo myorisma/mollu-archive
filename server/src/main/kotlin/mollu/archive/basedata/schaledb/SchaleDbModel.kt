@@ -4,6 +4,7 @@ import mollu.archive.basedata.ArmorType
 import mollu.archive.basedata.AttackType
 import mollu.archive.basedata.Content
 import mollu.archive.basedata.Difficulty
+import mollu.archive.basedata.RecruitKind
 import mollu.archive.basedata.Region
 import mollu.archive.basedata.Role
 import mollu.archive.basedata.TacticRole
@@ -63,7 +64,7 @@ data class SchaleDbData(
     val schedule: SchaleDbSchedule,
 )
 
-/** Normalized facts of one student. No original game texts other than the name. */
+/** Normalized facts of one student. No original game texts other than the name and [SchaleDbStudent.officialLine]. */
 data class SchaleDbStudent(
     val id: Int,
     val name: String,
@@ -97,6 +98,14 @@ data class SchaleDbStudent(
      * `linked_student_id`). Null when absent, not a whole number or the student itself.
      */
     val linkedStudentId: Int? = null,
+    /** `IsLimited` at the global slot (design standard 43.5 item 6); null when absent or unknown. */
+    val recruitKind: RecruitKind? = null,
+    /**
+     * `CharacterSSRNew`, the recruit line, for the 명함 only (spec 11.1 "Exception: the 명함 recruit
+     * line"): the one game text kept besides the name. Never in the facts, so never in `source`.
+     * Null when absent, blank, too long or not text.
+     */
+    val officialLine: String? = null,
 )
 
 /**

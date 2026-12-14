@@ -1,5 +1,7 @@
 package mollu.archive.basedata
 
+import mollu.archive.account.NamecardBackground
+import mollu.archive.account.NamecardLineMode
 import mollu.archive.account.PendingReason
 import mollu.archive.account.Provider
 import mollu.archive.jooq.tables.references.BOSSES
@@ -493,7 +495,14 @@ class BaseDataApiTest : BaseDataDbTest() {
                 Difficulty.entries,
             ).map { entries -> entries.map { it.code } } +
                 // The account API's codes (plan step 5, section 6).
-                listOf(AccountRole.entries, Provider.entries, PendingReason.entries).map { entries ->
+                listOf(
+                    AccountRole.entries,
+                    Provider.entries,
+                    PendingReason.entries,
+                    // The 명함 (spec 6.2).
+                    NamecardBackground.entries,
+                    NamecardLineMode.entries,
+                ).map { entries ->
                     entries.map { it.code }
                 } +
                 // The tactic API's codes (plan step 6, sections 3 and 7).
@@ -521,6 +530,8 @@ class BaseDataApiTest : BaseDataDbTest() {
                     EventRunType.entries,
                     PickupRunType.entries,
                     DungeonType.entries,
+                    // The pickup band's kind (design standard 43.5 item 6).
+                    RecruitKind.entries,
                 ).map { entries -> entries.map { it.code } } +
                 listOf(ScheduleReason.entries.map { it.code })
         val enums = enums(document)

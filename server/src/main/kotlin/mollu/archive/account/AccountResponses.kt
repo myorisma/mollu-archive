@@ -1,7 +1,9 @@
 package mollu.archive.account
 
 import com.fasterxml.jackson.annotation.JsonInclude
+import io.swagger.v3.oas.annotations.media.Schema
 import java.time.Instant
+import java.util.Optional
 
 // Request and response types of the account API (plan step 5, section 6). Neither a member's
 // number nor a provider's subject is in any of them.
@@ -34,9 +36,23 @@ data class SignUpRequest(
     val displayName: String? = null,
 )
 
+/**
+ * `PATCH /me` (spec 8): a field left out is unchanged. The 명함 fields are owner-only (spec 6.2).
+ */
 data class UpdateMeRequest(
     /** The rule is in spec 6.2, the same as at sign-up. */
-    val displayName: String,
+    val displayName: String? = null,
+    /** The 당번 학생's ID; `null` clears it (left out: unchanged). */
+    @field:Schema(types = ["integer", "null"], format = "int32")
+    val dutyStudentId: Optional<Int>? = null,
+    /** Upper-case letters, 6 to 12 (spaces dropped, case folded); `""` clears it. */
+    val friendCode: String? = null,
+    /** Upper-case letters and digits, 10 to 16 (spaces dropped, case folded); `""` clears it. */
+    val memberCode: String? = null,
+    val namecardBackground: NamecardBackground? = null,
+    val namecardLineMode: NamecardLineMode? = null,
+    /** The member's own line: 1 to 40 characters, the display name's character rules; `""` clears it. */
+    val namecardLine: String? = null,
 )
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -52,6 +68,34 @@ data class MeResponse(
      * cannot be unlinked. Left out for a member; the subject is never in it.
      */
     val adminProvider: Provider? = null,
+    /**
+     * The 명함 (spec 6.2), from here on: the member's own, in no other response. Left out when
+     * empty. The 당번 학생 is left out when none was picked or the student is gone.
+     */
+    val dutyStudentId: Int? = null,
+    val friendCode: String? = null,
+    /** Private: never shown to anyone but the member. */
+    val memberCode: String? = null,
+    val namecardBackground: NamecardBackground,
+    val namecardLineMode: NamecardLineMode,
+    /** The member's own line, whatever the mode. */
+    val namecardLine: String? = null,
+    /**
+     * The 당번 학생's recruit line (spec 11.1), for the 명함 꾸미기 dialog. Left out with no 당번, for a
+     * student without one (Japan-only students) and while the lines are taken down.
+     */
+    val officialLine: String? = null,
+    /**
+     * The 당번 학생's upper-body picture (design standard 5.15), for the 당번 학생 background of the
+     * 명함 (5.10b). Left out with no 당번, when the student has none and while those pictures are
+     * taken down; the band is then the sky.
+     */
+    val dutyCollectionUrl: String? = null,
+    /**
+     * The 대표 대사 the card shows (spec 6.2): with `official` the recruit line, or the member's
+     * own line when there is none; with `custom` the own line; with `hidden` none. Left out: no line.
+     */
+    val cardLine: String? = null,
 )
 
 data class IdentityResponse(
@@ -67,6 +111,11 @@ data class PasskeyResponse(
     val createdAt: Instant?,
     /** Null until it is first used to sign in. */
     val lastUsedAt: Instant?,
+)
+
+/** `PATCH /me/passkeys/{id}`: the passkey's new name, under the registration's rule (spec 8). */
+data class PasskeyRenameRequest(
+    val label: String,
 )
 
 /** Where the screen sends the browser to link a social account (`POST /me/identities/{provider}/link`). */

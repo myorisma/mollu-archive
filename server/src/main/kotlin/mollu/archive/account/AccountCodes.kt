@@ -72,3 +72,53 @@ class ProviderConverter : AttributeConverter<Provider, String> {
     override fun convertToEntityAttribute(dbData: String?): Provider? =
         dbData?.let { Provider.fromCode(it) ?: throw IllegalStateException("Unknown provider \"$it\"") }
 }
+
+/** `users.namecard_background`: the 명함's cover (spec 6.2). `student` draws the 당번 학생's picture. */
+enum class NamecardBackground(
+    override val code: String,
+) : AccountCode {
+    SKY("sky"),
+    SUNSET("sunset"),
+    NIGHT("night"),
+    TRIANGLES("triangles"),
+    PLATE("plate"),
+    STUDENT("student"),
+    ;
+
+    companion object {
+        fun fromCode(code: String): NamecardBackground? = entries.firstOrNull { it.code == code }
+    }
+}
+
+/** `users.namecard_line_mode`: which 대표 대사 the 명함 shows (spec 6.2). */
+enum class NamecardLineMode(
+    override val code: String,
+) : AccountCode {
+    /** The 당번 학생's recruit line (`students.official_line`). */
+    OFFICIAL("official"),
+
+    /** The member's own line (`users.namecard_line`). */
+    CUSTOM("custom"),
+    HIDDEN("hidden"),
+    ;
+
+    companion object {
+        fun fromCode(code: String): NamecardLineMode? = entries.firstOrNull { it.code == code }
+    }
+}
+
+@Converter
+class NamecardBackgroundConverter : AttributeConverter<NamecardBackground, String> {
+    override fun convertToDatabaseColumn(attribute: NamecardBackground?): String? = attribute?.code
+
+    override fun convertToEntityAttribute(dbData: String?): NamecardBackground? =
+        dbData?.let { NamecardBackground.fromCode(it) ?: throw IllegalStateException("Unknown background \"$it\"") }
+}
+
+@Converter
+class NamecardLineModeConverter : AttributeConverter<NamecardLineMode, String> {
+    override fun convertToDatabaseColumn(attribute: NamecardLineMode?): String? = attribute?.code
+
+    override fun convertToEntityAttribute(dbData: String?): NamecardLineMode? =
+        dbData?.let { NamecardLineMode.fromCode(it) ?: throw IllegalStateException("Unknown line mode \"$it\"") }
+}

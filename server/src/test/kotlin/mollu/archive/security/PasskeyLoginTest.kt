@@ -259,6 +259,53 @@ class PasskeyLoginTest : GoogleLoginTest() {
     }
 
     @Test
+    fun `a passkey is renamed under the registration's rule, only by its member, and still signs in`() {
+        val (owner, _) = member("renames", displayName = "바꾸는회원")
+        val (other, _) = member("renames-not")
+        val device = device()
+        val credentialId = register(owner, device, "옛 이름")
+        val path = "/api/v1/me/passkeys/$credentialId"
+
+        val refused = listOf("", "   ", "가".repeat(41), "줄\n바꿈", "탭\t이름")
+        refused.forEach { label ->
+            val reply = owner.send("PATCH", path, json.writeValueAsString(mapOf("label" to label)))
+            assertEquals(400, reply.status, "${label.take(20)}: $reply")
+            assertEquals(PasskeyLabelFilter.CODE, reply.json.get("code").asString())
+        }
+        val notHis = other.send("PATCH", path, """{"label":"가로채기"}""")
+        assertEquals(404, notHis.status, notHis.toString())
+        assertEquals("passkeyNotFound", notHis.json.get("code").asString())
+        assertEquals(404, owner.send("PATCH", "/api/v1/me/passkeys/none", """{"label":"없음"}""").status)
+        assertEquals(403, owner.send("PATCH", path, """{"label":"토큰 없음"}""", csrf = false).status)
+        assertEquals(401, browser().send("PATCH", path, """{"label":"손님"}""").status)
+
+        val renamed =
+            owner.send(
+                "PATCH",
+                path,
+                json.writeValueAsString(
+                    mapOf("label" to "  가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가  "),
+                ),
+            )
+        assertEquals(204, renamed.status, renamed.toString())
+        val list = owner.get("/api/v1/me/passkeys").json
+        assertEquals(1, list.size())
+        assertEquals("가".repeat(40), list.get(0).get("label").asString())
+
+        // Only the name changed: the same passkey signs the same member in.
+        val fresh = browser()
+        assertEquals(200, logIn(fresh, device).status)
+        assertEquals(
+            "바꾸는회원",
+            fresh
+                .get("/api/v1/me")
+                .json
+                .get("displayName")
+                .asString(),
+        )
+    }
+
+    @Test
     fun `a passkey from another origin is refused`() {
         val (owner, _) = member("origin")
         val device = device()

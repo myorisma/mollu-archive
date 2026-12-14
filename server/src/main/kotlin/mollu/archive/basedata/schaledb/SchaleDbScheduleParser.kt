@@ -415,11 +415,20 @@ internal object SchaleDbScheduleParser {
                     ?.takeIf { it.isString }
                     ?.stringValue()
                     ?.takeIf { it.isNotBlank() && it.length <= MultiFloorRaidDetails.MAX_BOSS_NAME }
+            // "set_lightarmor" → "set"; anything else is no key, and the row keeps the gradient.
+            val bossKey =
+                node
+                    .get("PathName")
+                    ?.takeIf { it.isString }
+                    ?.stringValue()
+                    ?.substringBefore('_')
+                    ?.takeIf { MultiFloorRaidDetails.BOSS_KEY.matches(it) }
             return MultiFloorRaidDetails(
                 multiFloorRaidId = id,
                 terrain = terrain,
                 armorTypes = listOf(node.code("ArmorType", "MultiFloorRaid", id, ArmorType::fromSchaleDb)),
                 bossName = name,
+                bossKey = bossKey,
             )
         }
 

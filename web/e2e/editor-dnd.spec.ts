@@ -401,8 +401,9 @@ test('the mouse drags a palette chip into a card and between cards', async ({ pa
   const placed = await onPage();
   await carry(page, chip, { x: below.x + below.width / 2, y: gap });
   await expect(page.locator('.edit-steps > li.step-new-slot')).toHaveCount(1);
-  // The bar takes no room: the steps under it stay where they were.
-  expect(await onPage()).toBe(placed);
+  // The bar takes no room: the steps under it stay where they were (to a hundredth: Firefox
+  // rounds the sum of scroll offsets in its last digits).
+  expect(await onPage()).toBeCloseTo(placed, 2);
   await page.mouse.up();
   await expect(page.locator('.step-new-slot')).toHaveCount(0);
   await expect(announced(page, /^EX .+ 블록을 새 카드에 담아 3번째에 추가했습니다.$/)).toHaveCount(

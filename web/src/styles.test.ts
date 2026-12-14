@@ -210,6 +210,11 @@ const PAIRS: { foreground: string; backgrounds: string[]; minimum: number }[] = 
   },
   { foreground: '--sub-ink', backgrounds: ['--sub-plate'], minimum: 4.5 },
   { foreground: '--line-strong', backgrounds: PAGE_BACKGROUNDS, minimum: 3 },
+  // A field's words, its placeholder and its bottom edge on its fill; a word toggle's picked pill
+  // (direction.md 51.2).
+  { foreground: '--ink', backgrounds: ['--field', '--field-pick'], minimum: 4.5 },
+  { foreground: '--ink-muted', backgrounds: ['--field'], minimum: 4.5 },
+  { foreground: '--line-strong', backgrounds: ['--field'], minimum: 3 },
   { foreground: '--focus', backgrounds: PAGE_BACKGROUNDS, minimum: 3 },
   { foreground: '--focus-on-band', backgrounds: ['--band', '--band-hover'], minimum: 3 },
   { foreground: '--error-edge', backgrounds: ['--paper', '--error-panel'], minimum: 3 },
@@ -238,24 +243,36 @@ describe('the words in blue', () => {
         (rule) => rule.selector,
       ),
     ).toEqual([]);
-    for (const selector of ['.future-link', '.future-date small.is-now', '.future-when.is-now']) {
+    for (const selector of ['.future-date small.is-now']) {
       expect(onlyRule(selector).get('color'), selector).toBe('var(--link)');
     }
   });
 });
 
 describe('the 미래시 kind colour', () => {
-  it('builds a lane from its sub-rows: the lane, the bar and the panel bar', () => {
-    expect(onlyRule('.future-lane').get('height')).toBe('calc(var(--rows) * 1.6rem)');
-    const bar = onlyRule('.future-lane .future-bar');
-    expect(bar.get('top')).toBe('calc(var(--row) * 1.6rem + 3px)');
-    expect(bar.get('height')).toBe('calc(1.6rem - 6px)');
-    expect(bar.get('bottom')).toBe('auto');
-    expect(onlyRule('.is-vertical .future-bar').get('width')).toBe('calc(25% / var(--cols) - 4px)');
-    expect(onlyRule('.future-lane-name').get('line-height')).toBe('1.6rem');
+  it('builds a lane from its sub-rows: the lane and the bar (43.5 item 5)', () => {
+    expect(onlyRule('.future-lane').get('height')).toBe('calc(var(--rows) * 1.75rem)');
+    const bar = onlyRule('.future-bar');
+    expect(bar.get('top')).toBe('calc(var(--row) * 1.75rem + 3px)');
+    expect(bar.get('height')).toBe('calc(1.75rem - 6px)');
+    expect(onlyRule('.future-lane-name').get('line-height')).toBe('1.75rem');
     // No padding on the bar: it would floor the width of a one-day bar and cover its neighbour.
     expect(bar.has('padding')).toBe(false);
-    expect(bar.get('text-indent')).toBe('4px');
+    // clip, not hidden: a scroll container would hold its label's sticky to the bar.
+    expect(bar.get('overflow')).toBe('clip');
+    const label = onlyRule('.future-bar-label');
+    expect([label.get('position'), label.get('left'), label.get('padding-left')]).toEqual([
+      'sticky',
+      '4.5rem',
+      '4px',
+    ]);
+  });
+
+  it('lays the 8 weeks at least 5.5rem each past the 4.5rem names, so it scrolls only when narrow', () => {
+    expect(onlyRule('.future-htl').get('--week')).toBe('max(5.5rem, (100cqi - 4.5rem) / 8)');
+    expect(onlyRule('.future-htl').get('overflow-x')).toBe('auto');
+    expect(onlyRule('.future-weeks').get('width')).toBe('calc(4.5rem + 8 * var(--week))');
+    expect(onlyRule('.future-timeline').get('container-type')).toBe('inline-size');
   });
 
   it('is set by the .k-* class alone: no rule of equal weight sets --kc after it', () => {
@@ -267,13 +284,10 @@ describe('the 미래시 kind colour', () => {
     expect(setters).not.toContain('.future-next > li');
   });
 
-  it('words are 35% kind colour over --ink, and the wide panel scrolls inside itself', () => {
+  it('words are 35% kind colour over --ink', () => {
     expect(onlyRule('.future-k').get('color')).toBe(
       'color-mix(in srgb, var(--kc) 35%, var(--ink))',
     );
-    const panel = onlyRule('.future-panel', ['@container page (inline-size >= 59rem)']);
-    expect(panel.get('max-height')).toBe('calc(100dvh - 2 * var(--space-4))');
-    expect(panel.get('overflow-y')).toBe('auto');
   });
 });
 
@@ -422,7 +436,14 @@ describe('the type', () => {
     ).toEqual([
       // The label tab on a face, 11px so more of the face shows (direction.md 38.3).
       '.face-tab-layer > .label-tab: 11px',
-      '.fcard-digit: calc(16.8 * var(--fc-ch))',
+      '.fcard-digit: calc(20.8 * var(--fc-ch))',
+      // The 명함 꾸미기 pill, 13px Bold, and the swatch names, 11px Bold (direction.md 5.10b).
+      '.namecard-decorate > span: 13px',
+      '.namecard-swatch-name: 11px',
+      // The 명함's name, shrunk with the card so the longest name stays one line, and its 대표
+      // 대사 at 15px (direction.md 5.10b "Name fit").
+      '.namecard-name: min(var(--size-lg), (100cqi - 32px) / 17)',
+      '.namecard-quote p: 15px',
       // The My tactics card's display words, the game's difficulty card at size 작게 2 (direction.md
       // 5.8 "내 택틱"): the faint boss name, the boss and the difficulty, the party count's number,
       // and on a phone both words and line 3.
@@ -432,6 +453,9 @@ describe('the type', () => {
       '.pc b: 1.25rem',
       '@media (width < 40rem) .ig-boss-name, .ig-diff: 1.125rem',
       '@media (width < 40rem) .ig-meta: 0.8125rem',
+      // The 미래시 timeline's lane names and bar names, 13px Bold (direction.md 43.5 item 5).
+      '.future-lane-name: 13px',
+      '.future-bar: 13px',
     ]);
     // The 12px is for the faces' names and their bubble, a chip name's bracket, the form badge, the
     // palette's note on the boss's gimmicks, the editor's copy warning, the
@@ -485,13 +509,12 @@ describe('the type', () => {
       '.future-date small: var(--size-2xs)',
       '.future-k: var(--size-2xs)',
       '.future-confirmed: var(--size-2xs)',
+      // The next assault's badge (direction.md 43.5).
+      '.future-next-badge: var(--size-2xs)',
       '.future-meta: var(--size-2xs)',
-      '.future-link: var(--size-2xs)',
       '.future-hint: var(--size-2xs)',
+      '.future-tl-span: var(--size-2xs)',
       '.future-weeks: var(--size-2xs)',
-      '.future-band-head: var(--size-2xs)',
-      // A bar of the 12-week timeline carries the item's name (direction.md 43.3).
-      '.future-lane .future-bar: var(--size-2xs)',
       // The read screen head's 수정일 and the docked player's bar on a phone (direction.md 5.10c).
       '.read-changed: var(--size-2xs)',
       '@media (width < 40rem) .read-player.is-dock .video-bar: var(--size-2xs)',
@@ -597,7 +620,7 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
     expect(card.get('--fc-w')).toBe('5.9rem');
     expect(card.get('--fc-h')).toBe('5.5rem');
     const digit = onlyRule('.fcard-digit');
-    expect(digit.get('font-size')).toBe('calc(16.8 * var(--fc-ch))');
+    expect(digit.get('font-size')).toBe('calc(20.8 * var(--fc-ch))');
     const win = onlyRule('.fcard-win');
     expect(win.get('border-radius')).toBe(
       'calc(7.6 * var(--fc-cw)) calc(6.8 * var(--fc-cw)) calc(0.85 * var(--fc-cw)) calc(10.2 * var(--fc-cw))',
@@ -670,10 +693,11 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
       const digit = onlyRule(selector);
       expect(
         ['position', 'top', 'left', 'transform', 'filter'].map((name) => digit.get(name)),
-      ).toEqual(['absolute', '52%', '49%', 'translate(-50%, -50%)', rim]);
+      ).toEqual(['absolute', '54%', '49%', 'translate(-50%, -50%)', rim]);
     }
-    // The picture digit takes half the star's height, not a share of the card.
-    expect(onlyRule('.fcard-digit-img').get('height')).toBe('50%');
+    // The picture digit takes 62% of the star's height, not a share of the card (direction.md
+    // 29.3 "Bigger digit").
+    expect(onlyRule('.fcard-digit-img').get('height')).toBe('62%');
   });
 
   it('draws the read table star 27 by 26px, its CSS star 26px as 28 hundredths (direction.md 34.1)', () => {
@@ -699,8 +723,8 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
   });
 
   it("measures the card's parts in its hundredths, written out under the preview's zoom", () => {
-    // Every share of the card goes through --fc-cw and --fc-ch: no container query unit is
-    // written anywhere else.
+    // Every share of the card goes through --fc-cw and --fc-ch: no other container query unit
+    // but the 미래시 timeline's week.
     const units = RULES.flatMap((rule) =>
       [...rule.declarations]
         .filter(([, value]) => /\dcq(w|h|i|b|min|max)\b/.test(value))
@@ -709,6 +733,10 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
     expect(units).toEqual([
       '.fcard-card, .fcard-over --fc-cw: 1cqw',
       '.fcard-card, .fcard-over --fc-ch: 1cqh',
+      // The 명함's name, a share of its card's content box (direction.md 5.10b "Name fit").
+      '.namecard-name font-size: min(var(--size-lg), (100cqi - 32px) / 17)',
+      // The 미래시 timeline's week, a share of its own box (never zoomed).
+      '.future-htl --week: max(5.5rem, (100cqi - 4.5rem) / 8)',
     ]);
     expect(onlyRule('.fcard-card').get('container-type')).toBe('size');
     expect(onlyRule('.fcard-over').get('container-type')).toBe('size');
@@ -921,6 +949,7 @@ describe('the rounding (direction.md 4.1)', () => {
     '.visibility-dot',
     '.portrait-shape::before',
     '.portrait-shape > span',
+    '.account-state.is-linked::before',
   ];
 
   it('draws no pill and no circle except the marks', () => {
@@ -1038,13 +1067,15 @@ describe('the vertical place of digits and Latin capitals (direction.md 3.4)', (
 // direction.md 3.5: with the font's metric overrides the old per-place nudges are gone, and the
 // values measured again in PR 130 stay put. A nudge coming back would set the text off again.
 describe('text centring without nudges (direction.md 3.5)', () => {
-  it('keeps the party tab and the 복각 strip on equal block padding', () => {
+  it('keeps the party tab on equal block padding, the pickup band on 1px over 2px', () => {
     expect(onlyRule('.party-tab').get('padding')).toBe('0 1.375rem 0 0.875rem');
     // Forced colors only: the chosen tab's 2px line takes the place of this padding.
     expect(onlyRule('.party-tab', ['@media (forced-colors: active)']).get('padding-bottom')).toBe(
       '2px',
     );
-    expect(onlyRule('.portrait-badge').get('padding')).toBe('1.5px 0');
+    // The band (43.5 item 6) sits on whole pixels now: its word's ink is half a pixel low in the
+    // 16px line, so 1.5px each side rounded it 1px low in Chromium; 1px over 2px centres it.
+    expect(onlyRule('.portrait-badge').get('padding')).toBe('1px 0 2px');
     // 1.5px, not 2px: on the old 48px plate the 14px account name sat 1px low in Chromium; the
     // plate is 47px now.
     expect(onlyRule('.frame-account').get('padding')).toBe('1.5px 4px 1.5px 12px');
@@ -1085,10 +1116,11 @@ describe('text centring without nudges (direction.md 3.5)', () => {
     expect(read.has('bottom')).toBe(false);
   });
 
-  it('moves the card like count and the 복각 word by a transform, not a top Chromium rounds', () => {
+  it('moves the card like count by a transform, and the band word by whole-pixel padding', () => {
     expect(onlyRule('.mine-likes .react-count').get('transform')).toBe('translatey(0.4px)');
-    expect(onlyRule('.portrait-badge').get('line-height')).toBe('16px');
-    expect(onlyRule('.portrait-badge > span').get('transform')).toBe('translatey(-0.4px)');
+    const band = onlyRule('.portrait-badge');
+    expect(band.get('line-height')).toBe('16px');
+    expect(band.get('padding')).toBe('1px 0 2px');
   });
 });
 
@@ -1627,7 +1659,6 @@ describe('the page ground and the raised surfaces (direction.md 51.1)', () => {
       ),
     ).toEqual([
       '@media (width >= 48rem) .site-frame > .page:has(> .editor)',
-      '.site-frame > .page:has(> .future)',
       '.site-frame > .page:has(> .read)',
     ]);
     expect(onlyRule('.add-panel', ['@media (width < 48rem)']).get('position')).toBe('fixed');
@@ -1697,15 +1728,6 @@ describe('the page ground and the raised surfaces (direction.md 51.1)', () => {
     expect(phone.get('--surface-pad-x')).toBe('var(--space-4)');
     expect(phone.get('padding')).toBe('var(--space-4) var(--surface-pad-x)');
     expect(onlyRule('.surface > h2:where(:first-child)').get('margin-top')).toBe('0');
-  });
-
-  it('draws a quiet group as a surface with no fill or shadow, in a --line edge', () => {
-    const quiet = onlyRule('.surface.is-quiet');
-    expect(['border-color', 'background', 'box-shadow'].map((name) => quiet.get(name))).toEqual([
-      'var(--line)',
-      'none',
-      'none',
-    ]);
   });
 
   it('leaves the old fog panel looks to the surface', () => {
@@ -1829,5 +1851,145 @@ describe('the page ground and the raised surfaces (direction.md 51.1)', () => {
       'none',
       'var(--space-4)',
     ]);
+  });
+});
+
+describe('the quiet text action (direction.md 51.3)', () => {
+  it('is 44px high, 12px at the sides, sm Bold in --link, no border, on one line', () => {
+    const action = onlyRule('.text-action');
+    expect(
+      [
+        'min-height',
+        'padding',
+        'border',
+        'background',
+        'color',
+        'font-size',
+        'font-weight',
+        'white-space',
+      ].map((name) => action.get(name)),
+    ).toEqual(['2.75rem', '0 12px', '0', 'none', 'var(--link)', 'var(--size-sm)', '700', 'nowrap']);
+    expect(action.get('border-radius')).toBe('var(--radius-s)');
+  });
+
+  it('takes a --fog ground on hover and the focus ring on focus-visible', () => {
+    expect(onlyRule('.text-action:hover').get('background')).toBe('var(--fog)');
+    // The base a:hover turns a link --ink; the action keeps its --link words.
+    expect(onlyRule('.text-action:hover').get('color')).toBe('var(--link)');
+    const focus = onlyRule('.text-action:focus-visible');
+    expect(focus.get('outline')).toBe('2px solid var(--focus)');
+  });
+
+  it('rests a danger action muted, and turns it --error only under the pointer and the focus', () => {
+    expect(onlyRule('.text-action-danger').get('color')).toBe('var(--ink-muted)');
+    const live = onlyRule(
+      '.text-action-danger:is(:hover, :focus-visible):not([aria-disabled="true"])',
+    );
+    expect([live.get('color'), live.get('background')]).toEqual([
+      'var(--error)',
+      'color-mix(in srgb, var(--error) 8%, transparent)',
+    ]);
+    // One that cannot act now keeps its muted words under the pointer, not .text-action's --link.
+    const kept = onlyRule('.text-action-danger[aria-disabled="true"]:hover');
+    expect([kept.get('color'), kept.get('background')]).toEqual(['var(--ink-muted)', 'none']);
+    // --error nowhere else on the danger action.
+    const others = RULES.filter(
+      (rule) =>
+        rule.selector.includes('.text-action-danger') &&
+        !rule.selector.includes(':is(:hover, :focus-visible)') &&
+        [...rule.declarations.values()].some((value) => value.includes('--error')),
+    );
+    expect(others).toEqual([]);
+  });
+});
+
+describe('the input family (direction.md 51.2)', () => {
+  it.each([
+    ['light', '#eef3f9', '#ffffff'],
+    ['dark', '#0a1829', '#1d3a5c'],
+  ] as const)('%s: the field fill and the picked pill', (theme, field, pick) => {
+    const values = tokens(theme);
+    expect([values.get('--field'), values.get('--field-pick')]).toEqual([field, pick]);
+  });
+
+  it('draws a field 44px, 10px 10px 4px 4px round, filled, with only its bottom edge at rest', () => {
+    const field = onlyRule('.field :is(input, select, textarea)');
+    expect(
+      ['min-height', 'border', 'border-bottom-color', 'border-radius', 'background', 'color'].map(
+        (name) => field.get(name),
+      ),
+    ).toEqual([
+      '2.75rem',
+      '1px solid transparent',
+      'var(--line-strong)',
+      '10px 10px 4px 4px',
+      'var(--field)',
+      'var(--ink)',
+    ]);
+    expect(onlyRule('.field :is(input, select, textarea)::placeholder').get('color')).toBe(
+      'var(--ink-muted)',
+    );
+    // The old rules that drew a paper box in a full --line-strong edge are gone.
+    for (const selector of ['.field input', '.field select, .field textarea']) {
+      expect(RULES.some((rule) => rule.selector === selector)).toBe(false);
+    }
+  });
+
+  it('edges the whole field on hover, fills it with paper on focus', () => {
+    expect(onlyRule('.field :is(input, select, textarea):hover').get('border-color')).toBe(
+      'var(--line-strong)',
+    );
+    const focus = onlyRule('.field :is(input, select, textarea):focus');
+    expect(focus.get('background')).toBe('var(--paper)');
+    expect(onlyRule('.field :focus-visible').get('outline-offset')).toBe('1px');
+  });
+
+  it('turns an invalid field rose all round, on a 6% rose fill', () => {
+    const invalid = onlyRule('.field :is(input, select, textarea)[aria-invalid="true"]');
+    expect([invalid.get('border-color'), invalid.get('background')]).toEqual([
+      'var(--error)',
+      'color-mix(in srgb, var(--error) 6%, var(--paper))',
+    ]);
+  });
+
+  it('puts the label and the help 6px from the field', () => {
+    expect(onlyRule('.field').get('gap')).toBe('6px');
+  });
+
+  it('draws a word toggle row as a field track holding 38px pills', () => {
+    const track = onlyRule('.segments.is-words');
+    expect(
+      ['padding', 'gap', 'border', 'border-radius', 'background', 'box-shadow'].map((name) =>
+        track.get(name),
+      ),
+    ).toEqual([
+      '3px',
+      '2px',
+      '0',
+      '10px 10px 4px 4px',
+      'var(--field)',
+      'inset 0 -1px 0 var(--line-strong)',
+    ]);
+    const pill = onlyRule('.segments.is-words > .segment');
+    expect(
+      ['min-height', 'border-radius', 'background', 'color'].map((name) => pill.get(name)),
+    ).toEqual(['38px', '8px', 'none', 'var(--ink-muted)']);
+    // A pill never breaks its words (the no-wrap rule): 링크 공유, 최신 공개순 at 320.
+    expect(pill.get('white-space')).toBe('nowrap');
+    // An off pill is dashed with its border, inside its 38px: an outline would win over the focus
+    // ring (.segment:has(:focus-visible)) and hide it while the arrows move onto the pill.
+    const off = onlyRule('.segments.is-words > .segment.is-off');
+    expect(off.get('border')).toBe('1.5px dashed var(--line-off)');
+    expect([...off.keys()].filter((name) => name.startsWith('outline'))).toEqual([]);
+    const on = onlyRule('.segments.is-words > .segment.is-on');
+    expect([on.get('background'), on.get('color'), on.get('box-shadow')]).toEqual([
+      'var(--field-pick)',
+      'var(--ink)',
+      'var(--shadow-pick)',
+    ]);
+    // In a filter row the track stays 56px high (40.1a): the pills grow to fill it.
+    expect(onlyRule('.filter .filter-row .segments.is-words > .segment').get('min-height')).toBe(
+      'calc(3.5rem - 6px)',
+    );
   });
 });

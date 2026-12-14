@@ -6,9 +6,14 @@ import mollu.archive.assets.AssetPrefixes
 import mollu.archive.assets.AssetTakedown
 import mollu.archive.assets.AssetsProperties
 import mollu.archive.assets.EventPictureKind
+import mollu.archive.basedata.ArmorType
+import mollu.archive.basedata.RecruitKind
+import mollu.archive.basedata.Terrain
 import mollu.archive.jooq.tables.references.BOSSES
+import mollu.archive.jooq.tables.references.BOSS_LOBBY_BACKGROUNDS
 import mollu.archive.jooq.tables.references.EVENT_PICTURES
 import mollu.archive.jooq.tables.references.STUDENTS
+import mollu.archive.tactic.PortraitFace
 import org.jooq.DSLContext
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
@@ -62,23 +67,47 @@ class ForecastService(
         private val takenDown =
             AssetTakedown.takenDownOf(
                 dsl,
-                listOf(AssetPrefixes.STUDENT_ICON, AssetPrefixes.STUDENT_COLLECTION) +
+                listOf(
+                    AssetPrefixes.STUDENT_ICON,
+                    AssetPrefixes.STUDENT_COLLECTION,
+                    AssetPrefixes.BOSS_BANNER,
+                    AssetPrefixes.BOSS_LOBBY_BG,
+                ) +
                     EventPictureKind.entries.map { it.prefix },
             )
 
         private val students =
             dsl
-                .select(STUDENTS.ID, STUDENTS.NAME, STUDENTS.IMAGE_KEY, STUDENTS.COLLECTION_KEY)
+                .select(STUDENTS.ID, STUDENTS.NAME, STUDENTS.IMAGE_KEY, STUDENTS.COLLECTION_KEY, STUDENTS.RECRUIT_KIND)
                 .from(STUDENTS)
                 .fetch()
                 .associateBy { it.value1()!! }
 
-        private val bossNames =
+        private val bosses =
             dsl
-                .select(BOSSES.KEY, BOSSES.NAME)
-                .from(BOSSES)
+                .select(
+                    BOSSES.KEY,
+                    BOSSES.NAME,
+                    BOSSES.BANNER_KEY,
+                    BOSSES.BANNER_TAKEN_DOWN,
+                    BOSSES.BANNER_FACE_X,
+                    BOSSES.BANNER_FACE_Y,
+                    BOSSES.BANNER_SCALE,
+                ).from(BOSSES)
                 .fetch()
-                .associate { it.value1()!! to it.value2()!! }
+                .associateBy { it.value1()!! }
+
+        /** `(boss key, terrain code)` to the storage key, for the rows not taken down. */
+        private val lobbyBackgrounds =
+            dsl
+                .select(
+                    BOSS_LOBBY_BACKGROUNDS.BOSS_KEY,
+                    BOSS_LOBBY_BACKGROUNDS.TERRAIN,
+                    BOSS_LOBBY_BACKGROUNDS.STORAGE_KEY,
+                ).from(BOSS_LOBBY_BACKGROUNDS)
+                .where(BOSS_LOBBY_BACKGROUNDS.TAKEN_DOWN.isFalse.and(BOSS_LOBBY_BACKGROUNDS.STORAGE_KEY.isNotNull))
+                .fetch()
+                .associate { (it.value1()!! to it.value2()!!) to it.value3()!! }
 
         /** `(event ID, kind)` to the storage key, for the rows not taken down. */
         private val eventPictures =
@@ -104,21 +133,11 @@ class ForecastService(
                 assault =
                     when (details) {
                         is TotalAssaultDetails -> {
-                            ForecastAssaultResponse(
-                                details.bossKey,
-                                bossNames[details.bossKey],
-                                details.terrain,
-                                emptyList(),
-                            )
+                            assault(details.bossKey, details.terrain, emptyList())
                         }
 
                         is GrandAssaultDetails -> {
-                            ForecastAssaultResponse(
-                                details.bossKey,
-                                bossNames[details.bossKey],
-                                details.terrain,
-                                details.armorTypes,
-                            )
+                            assault(details.bossKey, details.terrain, details.armorTypes)
                         }
 
                         else -> {
@@ -128,7 +147,17 @@ class ForecastService(
                 timeAttack = (details as? TimeAttackDetails)?.let { timeAttack(it) },
                 multiFloorRaid =
                     (details as? MultiFloorRaidDetails)?.let {
-                        ForecastMultiFloorRaidResponse(it.multiFloorRaidId, it.bossName, it.terrain, it.armorTypes)
+                        val pictures = pictures(it.bossKey, it.terrain)
+                        ForecastMultiFloorRaidResponse(
+                            multiFloorRaidId = it.multiFloorRaidId,
+                            bossName = it.bossName,
+                            bossKey = it.bossKey,
+                            terrain = it.terrain,
+                            armorTypes = it.armorTypes,
+                            portraitUrl = pictures.portraitUrl,
+                            lobbyBgUrl = pictures.lobbyBgUrl,
+                            portraitFace = pictures.portraitFace,
+                        )
                     },
                 mainStory = (details as? MainStoryDetails)?.let { ForecastMainStoryResponse(it.volume, it.chapter) },
                 label = (details as? OtherDetails)?.label,
@@ -147,6 +176,48 @@ class ForecastService(
                     },
                 startsBy = item.startsBy,
                 timeAttacks = item.timeAttacks.map { timeAttack(it) },
+            )
+        }
+
+        private fun assault(
+            bossKey: String,
+            terrain: Terrain,
+            armorTypes: List<ArmorType>,
+        ): ForecastAssaultResponse {
+            val pictures = pictures(bossKey, terrain)
+            return ForecastAssaultResponse(
+                bossKey = bossKey,
+                bossName = bosses[bossKey]?.value2(),
+                terrain = terrain,
+                armorTypes = armorTypes,
+                portraitUrl = pictures.portraitUrl,
+                lobbyBgUrl = pictures.lobbyBgUrl,
+                portraitFace = pictures.portraitFace,
+            )
+        }
+
+        /**
+         * A boss row's pictures (design standard 43.5 item 2): the banner with its face point, and
+         * the lobby background of [terrain]; null where missing or taken down. A key with no boss
+         * row (every 제약해제결전 boss today) finds none.
+         */
+        private fun pictures(
+            bossKey: String?,
+            terrain: Terrain,
+        ): BossPictures {
+            val boss = bossKey?.let { bosses[it] }
+            val bannerDown = boss?.value4() == true || AssetPrefixes.BOSS_BANNER in takenDown
+            val portrait = if (bannerDown) null else assets.urlOf(boss?.value3())
+            val background = bossKey?.let { lobbyBackgrounds[it to terrain.code] }
+            return BossPictures(
+                portraitUrl = portrait,
+                lobbyBgUrl = if (AssetPrefixes.BOSS_LOBBY_BG in takenDown) null else assets.urlOf(background),
+                portraitFace =
+                    if (portrait == null) {
+                        PortraitFace.CENTER
+                    } else {
+                        PortraitFace.of(boss?.value5(), boss?.value6(), boss?.value7())
+                    },
             )
         }
 
@@ -180,7 +251,14 @@ class ForecastService(
                 collectionUrl =
                     if (AssetPrefixes.STUDENT_COLLECTION in takenDown) null else assets.urlOf(row?.value4()),
                 imageUrl = if (AssetPrefixes.STUDENT_ICON in takenDown) null else assets.urlOf(row?.value3()),
+                kind = row?.value5()?.let { RecruitKind.fromCode(it) },
             )
         }
     }
 }
+
+private data class BossPictures(
+    val portraitUrl: String?,
+    val lobbyBgUrl: String?,
+    val portraitFace: PortraitFace,
+)

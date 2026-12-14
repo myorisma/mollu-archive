@@ -308,7 +308,7 @@ class MyTacticController(
     private val current: CurrentMember,
 ) {
     // The parameters are read raw (MyTacticQuery.parse): the tactic list's (TacticListController)
-    // but `liked`, described there, plus the page and these two.
+    // but `liked`, which MyTacticFiltersOpenApiCustomizer copies here, plus the page and these two.
     @GetMapping
     @Parameters(
         Parameter(

@@ -309,6 +309,9 @@ enum class StudentField(
 
     /** Another student ID; the import empties one that names no student or the student itself. */
     LINKED_STUDENT_ID("linkedStudentId", ValueType.WholeNumber(BaseDataLimits.STUDENT_ID), nullable = true),
+
+    /** The global recruit kind; a correction fixes a SchaleDB value that is wrong or missing. */
+    RECRUIT_KIND("recruitKind", ValueType.Code(RecruitKind.entries), nullable = true),
     ;
 
     override fun get(facts: StudentFacts): Any? =
@@ -324,6 +327,7 @@ enum class StudentField(
             FORM_NO -> facts.formNo
             HAS_UNIQUE_ITEM -> facts.hasUniqueItem
             LINKED_STUDENT_ID -> facts.linkedStudentId
+            RECRUIT_KIND -> facts.recruitKind
         }
 
     override fun set(
@@ -342,6 +346,7 @@ enum class StudentField(
             FORM_NO -> facts.copy(formNo = value as Int?)
             HAS_UNIQUE_ITEM -> facts.copy(hasUniqueItem = value as Boolean)
             LINKED_STUDENT_ID -> facts.copy(linkedStudentId = value as Int?)
+            RECRUIT_KIND -> facts.copy(recruitKind = value as RecruitKind?)
         }
 }
 

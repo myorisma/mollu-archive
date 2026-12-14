@@ -29,8 +29,9 @@ import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 
 /**
- * The logged-in member's own account (plan step 5, section 6; spec 8, step 13): the display name,
- * linking and unlinking a social account, and leaving the service. Members only (SecurityConfig).
+ * The logged-in member's own account (plan step 5, section 6; spec 8, step 13): the display name
+ * and the 명함's fields, linking and unlinking a social account, and leaving the service. Members
+ * only (SecurityConfig).
  */
 @RestController
 @RequestMapping("/api/v1")
@@ -66,12 +67,15 @@ class MeController(
     @PatchMapping("/me")
     @ApiResponse(
         responseCode = "200",
-        description = "The display name is changed.",
+        description = "The fields sent are changed; the others are as they were.",
         content = [Content(schema = Schema(implementation = MeResponse::class))],
     )
     @ApiResponse(
         responseCode = "400",
-        description = "`code`: `invalidDisplayName`. Without a `code`: the body is not readable.",
+        description =
+            "`code`: `invalidDisplayName`, `invalidFriendCode`, `invalidMemberCode`, `invalidNamecardLine` or " +
+                "`studentNotFound` (the first field that breaks its rule; nothing is changed). Without a `code`: " +
+                "the body is not readable (an unknown background or line mode included).",
         content = [
             Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
@@ -101,7 +105,7 @@ class MeController(
     )
     fun updateMe(
         @RequestBody body: UpdateMeRequest,
-    ): MeResponse = members.rename(memberId(), body.displayName) ?: throw AccountException(AccountError.NOT_A_MEMBER)
+    ): MeResponse = members.update(memberId(), body) ?: throw AccountException(AccountError.NOT_A_MEMBER)
 
     /**
      * Starts linking a social account (spec 8): records the link intent in the session and gives

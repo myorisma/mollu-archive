@@ -8,6 +8,7 @@ import mollu.archive.jooq.tables.references.BASE_DATA_CORRECTIONS
 import mollu.archive.jooq.tables.references.BOSSES
 import mollu.archive.jooq.tables.references.BOSS_TERRAINS
 import mollu.archive.jooq.tables.references.GIMMICKS
+import mollu.archive.jooq.tables.references.OPERATION_FLAGS
 import mollu.archive.jooq.tables.references.SEASONS
 import mollu.archive.jooq.tables.references.SEASON_ARMOR_TYPES
 import mollu.archive.jooq.tables.references.STUDENTS
@@ -123,6 +124,9 @@ internal data class ExTagRow(
         private val BLANK_NAME = Regex("^${BLANK_PREFIX}[0-9]+$")
     }
 }
+
+/** `operation_flags.flag` of the 명함 recruit lines' takedown (V35). */
+const val OFFICIAL_LINES_HIDDEN = "official_lines_hidden"
 
 /**
  * Reads and writes the base data tables (V2) and the boss gimmicks (V5, V6) with jOOQ only; there
@@ -332,6 +336,29 @@ internal class BaseDataTables(
                     sourceMissingSince = r.sourceMissingSince,
                 )
             }
+    }
+
+    /** The flag of the 명함 recruit lines' takedown (operations doc "Taking the 명함 recruit lines down"). */
+    fun officialLinesHidden(): Boolean =
+        dsl.fetchExists(OPERATION_FLAGS, OPERATION_FLAGS.FLAG.eq(OFFICIAL_LINES_HIDDEN))
+
+    /** Makes `students.official_line` equal to [lines]: the students not in it get none. */
+    fun replaceOfficialLines(lines: Map<Int, String>) {
+        dsl
+            .update(STUDENTS)
+            .setNull(STUDENTS.OFFICIAL_LINE)
+            .where(STUDENTS.OFFICIAL_LINE.isNotNull, STUDENTS.ID.notIn(lines.keys))
+            .execute()
+        if (lines.isEmpty()) return
+        dsl
+            .batch(
+                lines.map { (id, line) ->
+                    dsl
+                        .update(STUDENTS)
+                        .set(STUDENTS.OFFICIAL_LINE, line)
+                        .where(STUDENTS.ID.eq(id), STUDENTS.OFFICIAL_LINE.isDistinctFrom(line))
+                },
+            ).execute()
     }
 
     /** Every student by ID with its effective name, for the aliases. */
@@ -595,6 +622,7 @@ internal class BaseDataTables(
                 STUDENTS.FORM_NO to effective.formNo?.toShort(),
                 STUDENTS.HAS_UNIQUE_ITEM to effective.hasUniqueItem,
                 STUDENTS.LINKED_STUDENT_ID to effective.linkedStudentId,
+                STUDENTS.RECRUIT_KIND to effective.recruitKind?.code,
                 STUDENTS.SOURCE to BaseDataJson.write(source),
                 STUDENTS.SOURCE_MISSING_SINCE to null,
                 STUDENTS.UPDATED_AT to now,
@@ -818,6 +846,7 @@ internal class BaseDataTables(
             formNo = formNo?.toInt(),
             hasUniqueItem = hasUniqueItem!!,
             linkedStudentId = linkedStudentId,
+            recruitKind = recruitKind?.let { code<RecruitKind>(it) },
         )
 
     private fun BossesRecord.toFacts(terrains: List<Terrain>) =

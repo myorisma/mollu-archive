@@ -91,6 +91,29 @@ enum class TacticRole(
     }
 }
 
+/**
+ * How a student is recruited (`IsLimited`, design standard 43.5 item 6): the pickup band's kind.
+ * [schaleDb] is the value at the global slot. 아카이브 (4) is a launch-era student moved out of the
+ * regular pool.
+ */
+enum class RecruitKind(
+    override val code: String,
+    val schaleDb: Int,
+) : BaseDataCode {
+    REGULAR("regular", 0),
+    LIMITED("limited", 1),
+    WELFARE("welfare", 2),
+    FES("fes", 3),
+    ARCHIVE("archive", 4),
+    ;
+
+    companion object {
+        fun fromCode(code: String): RecruitKind? = codeOf<RecruitKind>(code)
+
+        fun fromSchaleDb(value: Int): RecruitKind? = entries.firstOrNull { it.schaleDb == value }
+    }
+}
+
 /** Terrain of a boss or a season (`Terrain`). Declaration order is the API order. */
 enum class Terrain(
     override val code: String,

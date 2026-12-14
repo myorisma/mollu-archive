@@ -13,7 +13,8 @@ export type Choice<T extends string> = {
  * A row of choice boxes for one value (direction.md 5.8, the "보스 정보" screen): radio buttons
  * drawn as 44px boxes, the picked one in the picked chip's look. One that cannot be picked is not
  * left out: it is off (`aria-disabled`, dashed), a press does nothing, and [why] under the row says
- * why.
+ * why. With [words] the row is a word toggle in the field look (direction.md 51.2): the same radios
+ * as pills on a field track.
  */
 export function Choices<T extends string>({
   legend,
@@ -23,6 +24,7 @@ export function Choices<T extends string>({
   onChange,
   why,
   className,
+  words = false,
 }: {
   legend: ReactNode;
   name: string;
@@ -31,32 +33,35 @@ export function Choices<T extends string>({
   onChange: (value: T) => void;
   why?: string | null;
   className?: string;
+  words?: boolean;
 }) {
   const whyId = useId();
+  const box = words ? 'segment' : 'choice';
+  const items = choices.map((choice) => (
+    <label
+      key={choice.value}
+      className={`${box}${choice.value === value ? ' is-on' : ''}${choice.off ? ' is-off' : ''}`}
+    >
+      <input
+        type="radio"
+        className="choice-input"
+        name={name}
+        value={choice.value}
+        checked={choice.value === value}
+        aria-disabled={choice.off || undefined}
+        onChange={() => {
+          if (!choice.off) onChange(choice.value);
+        }}
+      />
+      {choice.icon}
+      {choice.label}
+    </label>
+  ));
   return (
     <div className={className}>
       <fieldset className="choices" aria-describedby={why ? whyId : undefined}>
         <legend>{legend}</legend>
-        {choices.map((choice) => (
-          <label
-            key={choice.value}
-            className={`choice${choice.value === value ? ' is-on' : ''}${choice.off ? ' is-off' : ''}`}
-          >
-            <input
-              type="radio"
-              className="choice-input"
-              name={name}
-              value={choice.value}
-              checked={choice.value === value}
-              aria-disabled={choice.off || undefined}
-              onChange={() => {
-                if (!choice.off) onChange(choice.value);
-              }}
-            />
-            {choice.icon}
-            {choice.label}
-          </label>
-        ))}
+        {words ? <span className="segments is-words">{items}</span> : items}
       </fieldset>
       {why && (
         <p id={whyId} className="choice-why">

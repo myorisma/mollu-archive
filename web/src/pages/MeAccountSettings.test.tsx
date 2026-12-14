@@ -52,6 +52,7 @@ function serve(
     'GET /api/v1/me': () => Response.json(me),
     'GET /api/v1/signup': () => Response.json(status),
     'GET /api/v1/me/passkeys': () => Response.json([]),
+    'GET /api/v1/students': () => Response.json({ students: [] }),
     ...routes,
   });
 }
@@ -92,7 +93,7 @@ async function settled(): Promise<void> {
 }
 
 describe('내 정보 account settings', () => {
-  it('has four sections in order, with the passkeys under 로그인 방법', async () => {
+  it('has the 명함, then 로그인 방법 with the passkeys under it, and no 계정 group', async () => {
     serve();
     render(<App />);
     await settled();
@@ -100,14 +101,7 @@ describe('내 정보 account settings', () => {
     const headings = within(main())
       .getAllByRole('heading')
       .map((heading) => `${heading.tagName} ${heading.textContent}`);
-    expect(headings).toEqual([
-      'H1 내 정보',
-      'H2 프로필',
-      'H2 로그인 방법',
-      'H3 패스키',
-      'H2 로그아웃',
-      'H2 탈퇴',
-    ]);
+    expect(headings).toEqual(['H1 내 정보', 'H2 명함', 'H2 로그인 방법', 'H3 패스키']);
     expect(document.title).toBe('내 정보 · 몰루 아카이브');
   });
 
@@ -479,12 +473,7 @@ describe('내 정보 account settings', () => {
     render(<App />);
     await settled();
 
-    expect(
-      within(main()).getByText(
-        '탈퇴하면 내 택틱과 로그인 방법이 모두 삭제되고 되돌릴 수 없습니다.',
-      ),
-    ).toBeTruthy();
-    fireEvent.click(within(main()).getByRole('button', { name: '탈퇴하기' }));
+    fireEvent.click(within(main()).getByRole('button', { name: '회원 탈퇴' }));
     const dialog = screen.getByRole('dialog', { name: '탈퇴할까요?' });
     expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: '취소' }));
     expect(
@@ -537,7 +526,7 @@ describe('내 정보 account settings', () => {
     render(<App />);
     await settled();
 
-    fireEvent.click(within(main()).getByRole('button', { name: '탈퇴하기' }));
+    fireEvent.click(within(main()).getByRole('button', { name: '회원 탈퇴' }));
     const dialog = screen.getByRole('dialog');
     fireEvent.click(within(dialog).getByRole('checkbox'));
     fireEvent.click(within(dialog).getByRole('button', { name: '탈퇴하기' }));
@@ -560,6 +549,6 @@ describe('내 정보 account settings', () => {
     await settled();
 
     expect(within(main()).getByText('관리자 계정은 탈퇴할 수 없습니다.')).toBeTruthy();
-    expect(within(main()).queryByRole('button', { name: '탈퇴하기' })).toBeNull();
+    expect(within(main()).queryByRole('button', { name: '회원 탈퇴' })).toBeNull();
   });
 });

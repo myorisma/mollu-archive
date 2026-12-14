@@ -1,6 +1,8 @@
 // Test support for the 미래시 tests: made-up rows of `GET /forecast`. Not part of the app.
 import type { Forecast, ForecastItem, ForecastPickup, ForecastStudent } from '../api';
 
+const CENTER = { x: 50, y: 50, scale: 1 };
+
 export function student(
   id: number,
   name: string | null,
@@ -77,6 +79,7 @@ export function sampleForecast(changes: Partial<Forecast> = {}): Forecast {
               }),
               student(91002, '시험학생나(아르바이트)', {
                 runType: 'rerun',
+                kind: 'limited',
                 imageUrl: '/images/students/icon/91002.webp',
               }),
             ],
@@ -91,8 +94,10 @@ export function sampleForecast(changes: Partial<Forecast> = {}): Forecast {
         multiFloorRaid: {
           multiFloorRaidId: 5,
           bossName: '시험보스가',
+          bossKey: 'floor',
           terrain: 'outdoor',
           armorTypes: ['light'],
+          portraitFace: CENTER,
         },
       }),
       item({
@@ -109,7 +114,15 @@ export function sampleForecast(changes: Partial<Forecast> = {}): Forecast {
         endsAt: '2026-12-08T02:00:00Z',
         jpStartsAt: '2026-09-02T02:00:00Z',
         late: true,
-        assault: { bossKey: 'test', bossName: '시험보스나', terrain: 'street', armorTypes: [] },
+        assault: {
+          bossKey: 'test',
+          bossName: '시험보스나',
+          terrain: 'street',
+          armorTypes: [],
+          portraitUrl: '/images/bosses/banner/test.png',
+          lobbyBgUrl: '/images/bosses/lobby-bg/test/street.png',
+          portraitFace: { x: 40, y: 30, scale: 1 },
+        },
       }),
       item({
         group: 'upcoming',
@@ -127,7 +140,7 @@ export function sampleForecast(changes: Partial<Forecast> = {}): Forecast {
         pickups: [
           pickup({
             endsAt: '2026-12-15T02:00:00Z',
-            students: [student(91003, '시험학생다'), student(91004, null)],
+            students: [student(91003, '시험학생다', { kind: 'archive' }), student(91004, null)],
           }),
         ],
       }),
@@ -150,6 +163,7 @@ export function sampleForecast(changes: Partial<Forecast> = {}): Forecast {
           bossName: '시험보스다',
           terrain: 'street',
           armorTypes: ['light', 'heavy'],
+          portraitFace: CENTER,
         },
       }),
       item({

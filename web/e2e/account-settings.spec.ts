@@ -107,6 +107,15 @@ async function signUpAndOpen(page: Page): Promise<number> {
   return id;
 }
 
+/** Whether the 당번 face (or its empty "+" tile) is painted above the band at its top centre. */
+function faceOnTop(page: Page): Promise<boolean> {
+  return page.locator('.namecard-face').evaluate((face) => {
+    const box = face.getBoundingClientRect();
+    const hit = document.elementFromPoint(box.left + box.width / 2, box.top + 4);
+    return hit !== null && face.contains(hit);
+  });
+}
+
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
   if (!process.env.MOLLU_SCREENSHOTS) return;
   for (const width of [1280, 390]) {
@@ -133,7 +142,7 @@ test('a new member sees the rows, the kept last account and the withdrawal secti
   await expect(row(page, 'Discord').getByRole('button')).toHaveCount(0);
   await expect(page.getByText(/둘 다 연결해 두면/)).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 3, name: '패스키' })).toBeVisible();
-  await expect(page.getByRole('main').getByRole('button', { name: '탈퇴하기' })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('button', { name: '회원 탈퇴' })).toBeVisible();
 
   // Every row is 56px or more, its button 44px.
   const rowBox = await google.boundingBox();
@@ -213,7 +222,7 @@ test('leaving deletes the account and lands home with "탈퇴했습니다." once
 }, testInfo) => {
   const memberId = await signUpAndOpen(page);
 
-  await page.getByRole('main').getByRole('button', { name: '탈퇴하기' }).click();
+  await page.getByRole('main').getByRole('button', { name: '회원 탈퇴' }).click();
   const dialog = page.getByRole('dialog', { name: '탈퇴할까요?' });
   await expect(dialog.getByRole('button', { name: '취소' })).toBeFocused();
   const leave = dialog.getByRole('button', { name: '탈퇴하기' });
@@ -241,4 +250,143 @@ test('leaving deletes the account and lands home with "탈퇴했습니다." once
   await expect(page.getByRole('heading', { level: 1, name: '몰루 아카이브' })).toBeVisible();
   await expect(page.getByText('탈퇴했습니다.')).toHaveCount(0);
   expect(await page.evaluate(async () => (await fetch('/api/v1/me')).status)).toBe(401);
+});
+
+// 명함 꾸미기 (direction.md 5.10b): the dialog saves a background and an own 대표 대사, the band
+// and the quote follow, and a 40-character own line stays whole down to 320.
+test('decorating the 명함 saves the background and an own line, whole at 320', async ({ page }) => {
+  await signUpAndOpen(page);
+  const band = page.locator('.namecard-band');
+  const quote = page.locator('.namecard-quote');
+  await expect(band).toHaveClass(/is-sky/);
+  expect(await faceOnTop(page), 'the empty 당번 tile is above the band').toBe(true);
+
+  const line = '가나다라마바사아자차 카타파하가나다라 마바사아자차카타파하 가나다라마바사아자';
+  expect([...line].length).toBe(40);
+  await page.getByRole('button', { name: '명함 꾸미기' }).click();
+  const dialog = page.getByRole('dialog', { name: '명함 꾸미기' });
+  await expect(dialog.getByRole('radio', { name: '당번 학생' })).toHaveCount(0);
+  await dialog.getByText('노을', { exact: true }).click();
+  await dialog.getByText('직접 쓰기', { exact: true }).click();
+  await dialog.getByRole('textbox').fill(line);
+  await expect(dialog.getByText('명함에 따옴표로 보입니다. (40/40자)')).toBeVisible();
+  await dialog.getByRole('button', { name: '저장' }).click();
+
+  await expect(dialog).toHaveCount(0);
+  await expect(band).toHaveClass(/is-sunset/);
+  await expect(quote).toHaveText(`“${line}”`);
+  await expect(page.locator('.namecard-body').getByRole('status').first()).toHaveText(
+    '명함을 꾸몄습니다.',
+  );
+  await expect(page.getByRole('button', { name: '명함 꾸미기' })).toBeFocused();
+
+  // A reload keeps it, and the line shows whole with no sideways scroll at 390 and 320.
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/me');
+    await expect(band).toHaveClass(/is-sunset/);
+    const measured = await quote.evaluate((element) => {
+      const card = (element.closest('.namecard') as HTMLElement).getBoundingClientRect();
+      const box = element.getBoundingClientRect();
+      const text = element.querySelector('p') as HTMLElement;
+      return {
+        cut: text.scrollWidth - text.clientWidth,
+        inside: card.right - box.right,
+        page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      };
+    });
+    expect(measured.cut, `the line is not cut at ${width}`).toBeLessThanOrEqual(0);
+    expect(measured.inside, `the quote is inside the card at ${width}`).toBeGreaterThanOrEqual(0);
+    expect(measured.page, `no sideways scroll at ${width}`).toBeLessThanOrEqual(0);
+  }
+});
+
+/** A made-up student, outside the game's IDs, with a long recruit line of its own breaks. */
+const LINE_STUDENT = 98101;
+const LONG_OFFICIAL = [
+  '가나다라마바사아자차카타파하 가나다라마바사',
+  '아자차카타파하가나다라 마바사아자차카타파하',
+  '가나다라마바사아자차 카타파하',
+].join('\n');
+
+// The longest official line (about 58 characters with its own breaks, direction.md 5.10b) shows
+// whole under the 당번's name at 1280, 390 and 320, the 당번 face is painted above the band, and
+// the 명함 꾸미기 pill is at the band's top left.
+test('the 당번 face sits above the band and a long official line shows whole', async ({ page }) => {
+  expect([...LONG_OFFICIAL.replace(/\n/g, '')].length).toBeGreaterThanOrEqual(58);
+  const id = await signUpAndOpen(page);
+  await withDatabase(async (db) => {
+    await db.query(`delete from ${table('students')} where id = $1`, [LINE_STUDENT]);
+    await db.query(
+      `insert into ${table('students')} (id, origin, name, role, attack_type, defense_type,
+        released_jp, released_global, official_line, created_at, updated_at)
+        values ($1, 'manual', '대사학생', 'striker', 'explosion', 'light', true, true, $2, now(), now())`,
+      [LINE_STUDENT, LONG_OFFICIAL],
+    );
+    await db.query(`update ${table('users')} set duty_student_id = $1 where id = $2`, [
+      LINE_STUDENT,
+      id,
+    ]);
+  });
+  try {
+    const quote = page.locator('.namecard-quote');
+    for (const width of [1280, 390, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto('/me');
+      await expect(quote.locator('figcaption')).toHaveText('대사학생');
+      expect(await quote.locator('p').evaluate((p) => p.textContent)).toBe(`“${LONG_OFFICIAL}”`);
+      const measured = await quote.evaluate((element) => {
+        const card = (element.closest('.namecard') as HTMLElement).getBoundingClientRect();
+        const box = element.getBoundingClientRect();
+        const text = element.querySelector('p') as HTMLElement;
+        return {
+          cut: text.scrollWidth - text.clientWidth,
+          clamped: text.scrollHeight - text.clientHeight,
+          inside: card.right - box.right,
+          page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        };
+      });
+      expect(measured.cut, `the line is not cut at ${width}`).toBeLessThanOrEqual(0);
+      expect(measured.clamped, `the line is not clamped at ${width}`).toBeLessThanOrEqual(0);
+      expect(measured.inside, `the quote is inside the card at ${width}`).toBeGreaterThanOrEqual(0);
+      expect(measured.page, `no sideways scroll at ${width}`).toBeLessThanOrEqual(0);
+      expect(await faceOnTop(page), `the 당번 face is above the band at ${width}`).toBe(true);
+      // The pill sits top left, clear of the picture's head on the right (5.10b).
+      const pill = await page.getByRole('button', { name: '명함 꾸미기' }).boundingBox();
+      const band = await page.locator('.namecard-band').boundingBox();
+      expect(
+        pill && band && pill.x - band.x,
+        `the pill is at the band's start at ${width}`,
+      ).toBeLessThanOrEqual(8);
+    }
+    // At 320 the dialog: the three 대표 대사 modes on one row, each on one line, and the 당번
+    // 학생 swatch (no picture for this student) with its reason (5.10b).
+    await page.getByRole('button', { name: '명함 꾸미기' }).click();
+    const dialog = page.getByRole('dialog', { name: '명함 꾸미기' });
+    const modes = await dialog.locator('.namecard-line-modes .segment').evaluateAll((labels) =>
+      labels.map((label) => {
+        const box = label.getBoundingClientRect();
+        const lineHeight = Number.parseFloat(getComputedStyle(label).fontSize) * 2;
+        // The words are the label's own text: one line is one client rect.
+        const words = document.createRange();
+        words.selectNodeContents(label);
+        words.setStartAfter(label.querySelector('input') as HTMLInputElement);
+        return { top: box.top, oneLine: words.getBoundingClientRect().height < lineHeight };
+      }),
+    );
+    expect(modes).toHaveLength(3);
+    expect(new Set(modes.map((mode) => Math.round(mode.top))).size, 'one row at 320').toBe(1);
+    expect(
+      modes.every((mode) => mode.oneLine),
+      'each mode on one line at 320',
+    ).toBe(true);
+    await expect(dialog.getByRole('radio', { name: '당번 학생' })).toHaveAccessibleDescription(
+      '당번 학생 그림이 아직 없어 맑은 하늘로 보입니다.',
+    );
+  } finally {
+    await withDatabase(async (db) => {
+      await db.query(`update ${table('users')} set duty_student_id = null where id = $1`, [id]);
+      await db.query(`delete from ${table('students')} where id = $1`, [LINE_STUDENT]);
+    });
+  }
 });

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import type { Forecast } from '../api';
 import { notLoggedIn, openAt } from '../testing/fakeServer';
-import { sampleForecast } from '../testing/forecastFixtures';
+import { item, sampleForecast } from '../testing/forecastFixtures';
 
 type Answer = () => Response | Promise<Response>;
 
@@ -15,9 +15,6 @@ function stubFetch(forecast: Answer, more: Record<string, Answer> = {}) {
   };
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const answer = answers[String(input)];
-    // The tactic counts of the assault rows: unknown unless a test gives them.
-    if (!answer && String(input).startsWith('/api/v1/tactics?'))
-      return new Response('', { status: 500 });
     if (!answer) throw new TypeError(`Unexpected fetch: ${String(input)}`);
     return answer();
   });
@@ -85,27 +82,27 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     await screen.findByRole('region', { name: '진행 중' });
 
     expect(screen.getAllByRole('heading', { level: 2 }).map((each) => each.textContent)).toEqual([
+      '8주 일정',
       '진행 중',
       '2026년 12월',
       '2027년 1월',
-      '지금과 다음',
     ]);
     expect(rows('진행 중')).toEqual([
-      '11/24 ~ 12/84일 남음이벤트확정시험 이벤트 하나 · 복각시험학생가복각시험학생나(아르바이트)복각',
+      '11/24 ~ 12/84일 남음이벤트확정시험 이벤트 하나 · 복각시험학생가복각시험학생나(아르바이트)복각 한정',
       '12/1 ~ 12/84일 남음제약해제결전확정시험보스가야외경장갑',
       '11/24부터메인 스토리확정Vol.5 3장',
     ]);
     expect(rows('2026년 12월')).toEqual([
-      '12/1 ~ 12/8예상보다 늦어지고 있습니다일본 9/2총력전예상시험보스나시가지',
-      '12/8 ~ 12/22D-4점검 후이벤트확정시험 이벤트 둘픽업 ~12월 15일시험학생다학생 91004',
+      '12/1 ~ 12/8예상보다 늦어지고 있습니다일본 9/2총력전예상다음 총력전시험보스나시가지이 보스 택틱 보기',
+      '12/8 ~ 12/22D-4점검 후이벤트확정시험 이벤트 둘픽업 ~12월 15일시험학생다아카이브학생 91004신규',
       '12/8 ~ 12/22D-4점검 후픽업확정시험학생라복각',
-      '12/10 ~ 12/24D-6점검 후대결전확정시험보스다시가지경장갑중장갑',
-      '12/18 ~ 1/1D-14일본 9/23이벤트예상이벤트 9003시험학생마한국 서버의 픽업 구성은 다를 수 있습니다.',
+      '12/10 ~ 12/24D-6점검 후대결전확정다음 대결전시험보스다시가지경장갑중장갑이 보스 택틱 보기',
+      '12/18 ~ 1/1D-14일본 9/23이벤트예상이벤트 9003시험학생마신규한국 서버의 픽업 구성은 다를 수 있습니다.',
     ]);
     expect(rows('2027년 1월')).toEqual([
-      '1/5 ~ 1/19D-32일본 9/30픽업예상시험학생바한국 서버의 픽업 구성은 다를 수 있습니다.',
-      '2027년 1월 21일까지종합전술시험예상호위 · 사격일본에만 나와 한국 날짜를 아직 계산하지 못했습니다.',
-      '2027년 1월 21일까지픽업예상시험학생사시험학생아일본에만 나와 한국 날짜를 아직 계산하지 못했습니다.',
+      '1/5 ~ 1/19D-32일본 9/30픽업예상시험학생바신규한국 서버의 픽업 구성은 다를 수 있습니다.',
+      '2027년 1월 21일까지종합전술시험예상호위 시험 · 사격 시험일본에만 나와 한국 날짜를 아직 계산하지 못했습니다.',
+      '2027년 1월 21일까지픽업예상시험학생사신규시험학생아신규일본에만 나와 한국 날짜를 아직 계산하지 못했습니다.',
     ]);
     expect(screen.getByText('종합전술시험: 일정 확인 중')).toBeTruthy();
     // No 날짜 미정 group any more (plan 4.3).
@@ -129,7 +126,7 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     );
   });
 
-  it('draws a small banner only for an event that has one, and drops it when it fails', async () => {
+  it('draws the banner only for an event that has one, after the kind line, and drops it when it fails', async () => {
     stubFetch(json(sampleForecast()));
     const { container } = render(<App />);
     await screen.findByRole('region', { name: '진행 중' });
@@ -139,64 +136,138 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
       '/images/events/banner/9001.webp',
     ]);
     expect(banners[0].getAttribute('alt')).toBe('');
+    // 43.5 item 3: stacked inside the content, kind line first, then the banner, then the name.
+    const main = banners[0].closest('.future-main');
+    expect([...(main?.children ?? [])].map((each) => each.className)).toEqual([
+      'future-kind',
+      'future-banner',
+      'future-name',
+      'portraits',
+    ]);
     fireEvent.error(banners[0]);
     expect(container.querySelector('.future-banner')).toBeNull();
   });
 
-  it('links each assault to its boss tactics with the count, or to a first tactic', async () => {
-    stubFetch(json(sampleForecast()), {
-      '/api/v1/tactics?boss=test&content=total_assault': () =>
-        Response.json({ items: [], page: 1, totalCount: 27, totalPages: 3 }),
-      '/api/v1/tactics?boss=test2&content=grand_assault': () =>
-        Response.json({ items: [], page: 1, totalCount: 0, totalPages: 0 }),
-    });
+  // 43.5 item 1: no tactic counts anywhere, so the page asks the tactic list nothing.
+  it('links each assault row to its boss tactics with no count, and asks for no count', async () => {
+    const fetchMock = stubFetch(json(sampleForecast()));
     render(<App />);
+    await screen.findByRole('region', { name: '진행 중' });
 
-    const many = await screen.findByRole('link', { name: '이 보스 택틱 27개' });
-    // The count and the link ask for the row's own content: a 대결전 row is not a 총력전 count.
-    expect(many.getAttribute('href')).toBe('/tactics?boss=test&content=total_assault');
-    const none = await screen.findByRole('link', { name: '아직 택틱 없음 · 첫 택틱 쓰기' });
-    expect(none.getAttribute('href')).toBe('/tactics/new');
-  });
-
-  it('draws the panel: what is open now, then the next Total and Grand Assault (43.2)', async () => {
-    stubFetch(json(sampleForecast()));
-    render(<App />);
-
-    const panel = await screen.findByRole('complementary', { name: '지금과 다음' });
-    // A keyboard stop: the panel scrolls inside itself where the window is short.
-    expect(panel.tabIndex).toBe(0);
-    expect(
-      within(panel)
-        .getAllByRole('listitem')
-        .map((each) => each.textContent),
-    ).toEqual([
-      '이벤트시험 이벤트 하나 · 복각4일 남음',
-      '제약해제결전시험보스가4일 남음',
-      '메인 스토리Vol.5 3장',
-      '총력전시험보스나늦어지는 중',
-      '대결전시험보스다D-6',
+    const links = screen.getAllByRole('link', { name: '이 보스 택틱 보기' });
+    // The link asks for the row's own content: a 대결전 row is not a 총력전 list.
+    expect(links.map((each) => each.getAttribute('href'))).toEqual([
+      '/tactics?boss=test&content=total_assault',
+      '/tactics?boss=test2&content=grand_assault',
     ]);
-    // The 12 weeks there carry no text and are not read.
-    expect(panel.querySelector('.future-vtl')?.getAttribute('aria-hidden')).toBe('true');
+    for (const link of links) expect(link.classList.contains('text-action')).toBe(true);
+    expect(screen.queryByText(/택틱 \d+개/)).toBeNull();
+    expect(
+      fetchMock.mock.calls.some(([input]) => String(input).startsWith('/api/v1/tactics')),
+    ).toBe(false);
   });
 
-  it('draws the band: the next assaults in one line and the 12 weeks, a keyboard stop (43.3)', async () => {
+  it('badges the next Total and Grand Assault in their own rows; no head line, no panel cards', async () => {
+    stubFetch(json(sampleForecast()));
+    const { container } = render(<App />);
+    await screen.findByRole('region', { name: '진행 중' });
+
+    const badges = [...container.querySelectorAll('.future-next-badge')];
+    expect(badges.map((each) => each.textContent)).toEqual(['다음 총력전', '다음 대결전']);
+    expect(badges[0].closest('.future-row')?.classList.contains('k-total')).toBe(true);
+    expect(badges[1].closest('.future-row')?.classList.contains('k-grand')).toBe(true);
+    expect(container.querySelector('.future-band-head')).toBeNull();
+    expect(container.querySelector('.future-next')).toBeNull();
+    expect(screen.queryByRole('complementary', { name: '지금과 다음' })).toBeNull();
+  });
+
+  // 43.5 item 2: the My tactics card's pair, a data place; the terrain gradient without pictures.
+  it('shows each boss by its lobby picture over its background, or the terrain gradient', async () => {
+    stubFetch(json(sampleForecast()));
+    const { container } = render(<App />);
+    await screen.findByRole('region', { name: '진행 중' });
+
+    const arts = [...container.querySelectorAll('.future-boss-art')];
+    expect(arts).toHaveLength(3);
+    for (const art of arts) expect(art.getAttribute('aria-hidden')).toBe('true');
+    const [floor, withPictures, without] = arts;
+    // The 제약해제결전 boss has no pictures yet: its terrain's gradient.
+    expect(floor.querySelector('img')).toBeNull();
+    expect(floor.querySelector('.future-boss-bg')?.className).toBe(
+      'future-boss-bg is-fallback is-outdoor',
+    );
+    expect(withPictures.querySelector('img')?.getAttribute('src')).toBe(
+      '/images/bosses/banner/test.png',
+    );
+    expect(withPictures.querySelector('img')?.getAttribute('alt')).toBe('');
+    // Its face point keeps the face in the box.
+    expect((withPictures.querySelector('img') as HTMLElement).style.objectPosition).toBe('40% 30%');
+    expect(
+      (withPictures.querySelector('.future-boss-bg') as HTMLElement).style.backgroundImage,
+    ).toBe('url("/images/bosses/lobby-bg/test/street.png")');
+    expect(without.querySelector('img')).toBeNull();
+    expect(without.querySelector('.future-boss-bg')?.className).toBe(
+      'future-boss-bg is-fallback is-street',
+    );
+    // A picture that fails falls back too.
+    fireEvent.error(withPictures.querySelector('img') as HTMLImageElement);
+    expect(withPictures.querySelector('img')).toBeNull();
+  });
+
+  // 43.5 item 4: the user's words, and a 32px stand-in until the game's icon is read.
+  it('names the drills as 시험 with a stand-in icon of their first syllable', async () => {
+    const forecast = sampleForecast();
+    forecast.items.push(
+      item({
+        group: 'ongoing',
+        kind: 'time_attack',
+        startsAt: '2026-12-01T02:00:00Z',
+        endsAt: '2026-12-08T02:00:00Z',
+        timeAttack: {
+          timeAttackId: 50,
+          dungeonType: 'destruction',
+          terrain: 'indoor',
+          armorTypes: [],
+        },
+      }),
+    );
+    stubFetch(json(forecast));
+    const { container } = render(<App />);
+    await screen.findByRole('region', { name: '진행 중' });
+
+    const icon = container.querySelector('.future-drill-icon');
+    expect(icon?.textContent).toBe('돌');
+    expect(icon?.getAttribute('aria-hidden')).toBe('true');
+    expect(icon?.closest('.future-name')?.textContent).toContain('돌파 시험');
+  });
+
+  it('draws one 8-week timeline above the list: its span, a keyboard stop (43.5 item 5)', async () => {
     stubFetch(json(sampleForecast()));
     const { container } = render(<App />);
 
-    const band = await screen.findByRole('region', { name: '12주 일정' });
-    expect(band.tabIndex).toBe(0);
+    const band = await screen.findByRole('region', { name: '8주 일정' });
+    expect(container.querySelector('.future-tl-span')?.textContent).toBe('11월 30일 ~ 1월 24일');
+    // Before the list, and the only timeline: no panel.
+    const list = container.querySelector('.future-rows') as HTMLElement;
+    expect(band.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(container.querySelectorAll('.future-htl')).toHaveLength(1);
+    expect(container.querySelector('.future-panel')).toBeNull();
     expect(
-      [...container.querySelectorAll('.future-band-head > span')].map((each) => each.textContent),
-    ).toEqual(['다음 총력전 늦어지는 중 시험보스나 ', '다음 대결전 D-6 시험보스다 ']);
+      [...band.querySelectorAll('.future-week-heads > span')].map((head) => head.textContent),
+    ).toEqual(['11월11/30', '12월12/7', '12/14', '12/21', '12/28', '1월1/4', '1/11', '1/18']);
+    expect(band.tabIndex).toBe(0);
     // Each bar says its kind and dates in text, so the colour is not the only carrier.
     const bars = [...band.querySelectorAll('.future-bar')];
     expect(bars.length).toBeGreaterThan(0);
     for (const bar of bars) {
       expect(bar.textContent).toMatch(/\([^,()]+, \d+\/\d+( ~ \d+\/\d+|부터)\)$/);
     }
-    expect(bars[0].textContent).toBe('시험 이벤트 하나 · 복각 (이벤트, 11/24 ~ 12/8)');
+    // It began before the span: drawn from the first day, a hidden "‹" first, the real dates kept.
+    expect(bars[0].textContent).toBe('‹ 시험 이벤트 하나 · 복각 (이벤트, 11/24 ~ 12/8)');
+    expect(bars[0].className).toContain('is-before');
+    expect(bars[0].querySelector('.future-bar-label > [aria-hidden="true"]')?.textContent).toBe(
+      '‹ ',
+    );
   });
 
   it('says "아직 보여 줄 일정이 없습니다." with nothing to show, and draws no group', async () => {

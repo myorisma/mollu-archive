@@ -49,6 +49,30 @@ describe('NewTacticPage', () => {
     expect(screen.queryByRole('button', { name: '파티 편성으로' })).toBeNull();
   });
 
+  // direction.md 51.2 (docs PR 335): the 콘텐츠 row is a word toggle in the field look; 지형 and
+  // 난이도 beside it keep their boxes (51.0).
+  it('draws the 콘텐츠 row as a word toggle and keeps the 지형 and 난이도 boxes', async () => {
+    fakeServer({
+      'GET /api/v1/me': () => Response.json(member()),
+      'GET /api/v1/bosses': () => Response.json({ bosses: [ALPHA] }),
+    });
+    openNew();
+
+    const content = await screen.findByRole('group', { name: '콘텐츠' });
+    expect(content.querySelector('.segments.is-words')).toBeTruthy();
+    expect(content.querySelectorAll('.segment')).toHaveLength(2);
+    expect(content.querySelector('.choice')).toBeNull();
+    pick('콘텐츠', '대결전');
+    expect(
+      within(content).getByText('대결전').closest('.segment')?.classList.contains('is-on'),
+    ).toBe(true);
+    for (const name of ['지형', '난이도']) {
+      const row = screen.getByRole('group', { name });
+      expect(row.querySelector('.segments'), name).toBeNull();
+      expect(row.querySelector('.choice'), name).toBeTruthy();
+    }
+  });
+
   it('joins the hint particle to the last condition as it is read', async () => {
     fakeServer({
       'GET /api/v1/me': () => Response.json(member()),
