@@ -23,7 +23,8 @@ create table time_attack_rules (
 --                       'lobby-bg', the one background of every round; under multi-floor-raids/
 --   'drill-enemy'       the drill's enemy picture by its dungeon type code; under enemies/drill/
 --   'timeattack-rule'   a drill rule icon by its icon key; under ui/timeattack-rules/
---   'arena-map'         a 전술대항전 map by its key, 'Obscured' and 'Contents_Image_Arena'; under
+--   'arena-map'         a 전술대항전 map by its key in lower case ('street_02'), 'obscured' and
+--                       'contents_image_arena'; under
 --                       ui/arena-maps/
 -- storage_key: `{prefix}{name}-{first 12 hex digits of SHA-256}.{png|webp}`; null only on a row made
 -- to take a picture down before it was filled. source_url and copied_from: 'upload'. taken_down:
@@ -40,7 +41,7 @@ create table raid_pictures (
   primary key (kind, name),
   constraint raid_pictures_kind_check
     check (kind in ('multi-floor-raid', 'drill-enemy', 'timeattack-rule', 'arena-map')),
-  constraint raid_pictures_name_check check (name ~ '^[A-Za-z0-9_-]{1,100}$'),
+  constraint raid_pictures_name_check check (name ~ '^[a-z0-9_-]{1,100}$'),
   constraint raid_pictures_key_check check (
     storage_key is null or storage_key like (
       case kind

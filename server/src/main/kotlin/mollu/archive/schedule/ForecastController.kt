@@ -237,7 +237,7 @@ class ForecastService(
                 mapKey = details.mapKey,
                 terrain = details.terrain,
                 mapUrl =
-                    listOfNotNull(details.mapKey, RaidPictureKind.ARENA_OBSCURED, RaidPictureKind.ARENA_TILE)
+                    listOfNotNull(details.mapKey?.lowercase(), RaidPictureKind.ARENA_OBSCURED, RaidPictureKind.ARENA_TILE)
                         .firstNotNullOfOrNull { raidPicture(RaidPictureKind.ARENA_MAP, it) },
             )
 

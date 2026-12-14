@@ -281,8 +281,8 @@ class ForecastApiTest {
     /** Design standard 52.6: a 전술대항전 entry is a confirmed row with its map, or the stand-ins. */
     @Test
     fun `a tactical challenge row carries its season, terrain and map, or the hidden map`() {
-        raidPicture("arena-map", "Street_02", "png")
-        raidPicture("arena-map", "Obscured", "png")
+        raidPicture("arena-map", "street_02", "png")
+        raidPicture("arena-map", "obscured", "png")
         entry("tactical_challenge", """{"season": 4, "mapKey": "Street_02"}""")
 
         val row = forecasts.forecast(now).items.single { it.kind == ScheduleKind.TACTICAL_CHALLENGE }
@@ -292,7 +292,7 @@ class ForecastApiTest {
                 4,
                 "Street_02",
                 Terrain.STREET,
-                "/images/ui/arena-maps/Street_02-0123456789ab.png",
+                "/images/ui/arena-maps/street_02-0123456789ab.png",
             ),
             row.tacticalChallenge,
         )
@@ -301,7 +301,7 @@ class ForecastApiTest {
         entry("tactical_challenge", """{"season": 5, "mapKey": null}""")
         val bare = forecasts.forecast(now).items.single { it.kind == ScheduleKind.TACTICAL_CHALLENGE }
         assertEquals(
-            ForecastTacticalChallengeResponse(5, null, null, "/images/ui/arena-maps/Obscured-0123456789ab.png"),
+            ForecastTacticalChallengeResponse(5, null, null, "/images/ui/arena-maps/obscured-0123456789ab.png"),
             bare.tacticalChallenge,
         )
         dsl.execute("delete from raid_pictures where kind = 'arena-map'")

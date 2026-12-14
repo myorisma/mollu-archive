@@ -14,13 +14,13 @@ enum class RaidPictureKind(
     /** A drill rule icon by its icon key. */
     TIMEATTACK_RULE("timeattack-rule", AssetPrefixes.TIMEATTACK_RULE),
 
-    /** A 전술대항전 map by its key, and [ARENA_OBSCURED] and [ARENA_TILE]. */
+    /** A 전술대항전 map by its key in lower case, and [ARENA_OBSCURED] and [ARENA_TILE]. */
     ARENA_MAP("arena-map", AssetPrefixes.ARENA_MAP),
     ;
 
     companion object {
         const val LOBBY_BG = "lobby-bg"
-        const val ARENA_OBSCURED = "Obscured"
-        const val ARENA_TILE = "Contents_Image_Arena"
+        const val ARENA_OBSCURED = "obscured"
+        const val ARENA_TILE = "contents_image_arena"
     }
 }
