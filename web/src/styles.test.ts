@@ -436,7 +436,7 @@ describe('the type', () => {
     ).toEqual([
       // The label tab on a face, 11px so more of the face shows (direction.md 38.3).
       '.face-tab-layer > .label-tab: 11px',
-      '.fcard-digit: calc(16.8 * var(--fc-ch))',
+      '.fcard-digit: calc(20.8 * var(--fc-ch))',
       // The My tactics card's display words, the game's difficulty card at size 작게 2 (direction.md
       // 5.8 "내 택틱"): the faint boss name, the boss and the difficulty, the party count's number,
       // and on a phone both words and line 3.
@@ -613,7 +613,7 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
     expect(card.get('--fc-w')).toBe('5.9rem');
     expect(card.get('--fc-h')).toBe('5.5rem');
     const digit = onlyRule('.fcard-digit');
-    expect(digit.get('font-size')).toBe('calc(16.8 * var(--fc-ch))');
+    expect(digit.get('font-size')).toBe('calc(20.8 * var(--fc-ch))');
     const win = onlyRule('.fcard-win');
     expect(win.get('border-radius')).toBe(
       'calc(7.6 * var(--fc-cw)) calc(6.8 * var(--fc-cw)) calc(0.85 * var(--fc-cw)) calc(10.2 * var(--fc-cw))',
@@ -686,10 +686,11 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
       const digit = onlyRule(selector);
       expect(
         ['position', 'top', 'left', 'transform', 'filter'].map((name) => digit.get(name)),
-      ).toEqual(['absolute', '52%', '49%', 'translate(-50%, -50%)', rim]);
+      ).toEqual(['absolute', '54%', '49%', 'translate(-50%, -50%)', rim]);
     }
-    // The picture digit takes half the star's height, not a share of the card.
-    expect(onlyRule('.fcard-digit-img').get('height')).toBe('50%');
+    // The picture digit takes 62% of the star's height, not a share of the card (direction.md
+    // 29.3 "Bigger digit").
+    expect(onlyRule('.fcard-digit-img').get('height')).toBe('62%');
   });
 
   it('draws the read table star 27 by 26px, its CSS star 26px as 28 hundredths (direction.md 34.1)', () => {
