@@ -378,5 +378,4 @@ class SchaleDbScheduleParserTest {
         assertEquals(emptyMap(), schedule.welfareEvents)
         assertEquals(emptyList(), schedule.problems)
     }
-
 }
