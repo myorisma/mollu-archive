@@ -175,7 +175,7 @@ test('the longest nicknames stay on one line on the 명함, and a longer old one
     await withDatabase((db) =>
       db.query(
         `update ${table('users')} set display_name = $1 where id in
-          (select user_id from ${table('user_identities')} where subject = $2)`,
+          (select user_id from ${table('user_identities')} where provider = 'google' and subject = $2)`,
         [old, MEMBER_SUBJECT],
       ),
     );
