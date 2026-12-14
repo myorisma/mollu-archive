@@ -64,7 +64,14 @@ class RaidPictureFillTest : BaseDataDbTest() {
     ): List<RaidPicture> =
         names.mapIndexed { index, name ->
             val webp = kind == RaidPictureKind.MULTI_FLOOR_RAID && name == RaidPictureKind.LOBBY_BG
-            val bytes = if (webp) TestWebp.bytes(index + 1) else TestPng.bytes(index + 20 + kind.ordinal * 10)
+            val jpeg = kind == RaidPictureKind.DRILL_ENEMY && name == RaidPictureKind.DRILL_GROUND
+            val bytes =
+                when {
+                    webp -> TestWebp.bytes(index + 1)
+                    // A made-up JPEG: its signature and a few bytes; nothing decodes it.
+                    jpeg -> byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(), 1, 2, 3, index.toByte())
+                    else -> TestPng.bytes(index + 20 + kind.ordinal * 10)
+                }
             val picture = RaidPicture(kind, name, sha256(bytes))
             folder.resolve(picture.fileName).writeBytes(bytes)
             picture
@@ -115,6 +122,30 @@ class RaidPictureFillTest : BaseDataDbTest() {
         lines.clear()
         assertEquals(0, upload(RaidPictureKind.MULTI_FLOOR_RAID, raid))
         assertEquals(2, lines.count { "already in" in it }, lines.toString())
+    }
+
+    @Test
+    fun `the drill ground goes up as the JPEG it is, next to the drill enemies`() {
+        val drills = folder(RaidPictureKind.DRILL_ENEMY, "escort", RaidPictureKind.DRILL_GROUND)
+        assertEquals(0, upload(RaidPictureKind.DRILL_ENEMY, drills), lines.toString())
+        assertEquals(
+            listOf("enemies/drill/escort png", "enemies/drill/ground jpg"),
+            store.list(AssetPrefixes.DRILL_ENEMY).sorted().map {
+                it.substringBeforeLast('-') + " " + it.substringAfterLast('.')
+            },
+        )
+        val result = filler.run(store) { if (it == RaidPictureKind.DRILL_ENEMY) drills else emptyList() }
+        assertEquals(0, result.exitCode, result.toString())
+        assertEquals(2, result.filled(RaidPictureKind.DRILL_ENEMY))
+        val ground = assertNotNull(row(RaidPictureKind.DRILL_ENEMY, RaidPictureKind.DRILL_GROUND))
+        assertTrue(ground.storageKey!!.startsWith("enemies/drill/ground-") && ground.storageKey!!.endsWith(".jpg"))
+
+        // A PNG where the JPEG belongs is refused before anything is written.
+        lines.clear()
+        folder.resolve("ground.jpg").writeBytes(TestPng.bytes(7))
+        val png = listOf(RaidPicture(RaidPictureKind.DRILL_ENEMY, RaidPictureKind.DRILL_GROUND, sha256(TestPng.bytes(7))))
+        assertEquals(1, upload(RaidPictureKind.DRILL_ENEMY, png))
+        assertTrue(lines.any { "is not an JPG file" in it }, lines.toString())
     }
 
     @Test
@@ -206,6 +237,11 @@ class RaidPictureFillTest : BaseDataDbTest() {
         assertEquals(BaseDataCommand.FILL_RAID_PICTURES, BaseDataCli.parse(arrayOf("fill-raid-pictures")))
         assertEquals(setOf("image/png", "image/webp"), AssetPrefixes.contentTypes[AssetPrefixes.MULTI_FLOOR_RAID])
         assertEquals(setOf("image/png"), AssetPrefixes.contentTypes[AssetPrefixes.ARENA_MAP])
+        assertEquals(setOf("image/png", "image/jpeg"), AssetPrefixes.contentTypes[AssetPrefixes.DRILL_ENEMY])
+        assertEquals(
+            "ground.jpg",
+            RaidPicture(RaidPictureKind.DRILL_ENEMY, RaidPictureKind.DRILL_GROUND, "0".repeat(64)).fileName,
+        )
         assertEquals(RaidPictureKind.ARENA_MAP, RaidPictureKind.of("arena-map"))
         assertNull(RaidPictureKind.of("arena"))
 
@@ -226,14 +262,17 @@ class RaidPictureFillTest : BaseDataDbTest() {
     @Test
     fun `every pinned picture is a distinct file, and the rule icons and maps are the ones the cards use`() {
         val all = RaidPictureKind.entries.flatMap { it.pictures }
-        assertEquals(listOf(4, 4, 57, 14), RaidPictureKind.entries.map { it.pictures.size })
+        assertEquals(listOf(4, 5, 57, 14), RaidPictureKind.entries.map { it.pictures.size })
         assertEquals(all.size, all.map { it.sha256 }.toSet().size)
         assertTrue(all.all { it.sha256.matches(Regex("[0-9a-f]{64}")) })
         assertEquals(
             setOf("chokmah", "set", "tiphareth", RaidPictureKind.LOBBY_BG),
             RaidPictureHashes.MULTI_FLOOR_RAID.keys,
         )
-        assertEquals(setOf("shooting", "destruction", "defense", "escort"), RaidPictureHashes.DRILL_ENEMY.keys)
+        assertEquals(
+            setOf("shooting", "destruction", "defense", "escort", RaidPictureKind.DRILL_GROUND),
+            RaidPictureHashes.DRILL_ENEMY.keys,
+        )
         assertTrue(RaidPictureHashes.TIMEATTACK_RULE.keys.all { it.startsWith("timeattackgeas_icon_") })
         assertTrue(RaidPictureHashes.TIMEATTACK_RULE.keys.none { "_terrain_" in it || "_armortype_" in it })
         val mapKeys =

@@ -281,10 +281,31 @@ export type RaidCard = {
   boss: BandBoss | null;
   background?: string | null;
   rules: { name: string; iconUrl?: string | null }[];
+  /**
+   * The square art's face point and scale (52.3, 2026-12-15): the drill enemies and 세트의 분노,
+   * set on the card as --sq-fx, --sq-fy and --sq-k. Null for the other cards.
+   */
+  squareArt?: { fx: number; fy: number; k: number } | null;
+  /** A drill's shared background (`groundUrl`); null draws the drill gradient. */
+  drillGround?: string | null;
 };
 
 /** A drill's enemy art is placed by its middle (52.3). */
 const CENTER_FACE = { x: 50, y: 50, scale: 1 };
+
+/** Each drill enemy's face point and scale in its square art (52.3). */
+const DRILL_FACES: Record<
+  NonNullable<ForecastItem['timeAttack']>['dungeonType'],
+  { fx: number; fy: number; k: number }
+> = {
+  shooting: { fx: 59, fy: 30, k: 1 },
+  escort: { fx: 50, fy: 36, k: 1 },
+  defense: { fx: 42, fy: 64, k: 1.2 },
+  destruction: { fx: 52, fy: 39, k: 1.1 },
+};
+
+/** The 제약해제결전 boss whose picture is square art, placed as the drills' (52.3). */
+const SQUARE_ART_BOSS = 'set';
 
 export function raidCard(item: ForecastItem): RaidCard | null {
   if (kindOnly(item) || item.startsBy) return null;
@@ -310,6 +331,15 @@ export function raidCard(item: ForecastItem): RaidCard | null {
           portraitFace: raid.portraitFace,
         },
         rules: [],
+        ...(item.kind === 'multi_floor_raid' && item.multiFloorRaid?.bossKey === SQUARE_ART_BOSS
+          ? {
+              squareArt: {
+                fx: raid.portraitFace?.x ?? 50,
+                fy: raid.portraitFace?.y ?? 50,
+                k: raid.portraitFace?.scale ?? 1,
+              },
+            }
+          : {}),
       };
     }
     case 'time_attack': {
@@ -325,6 +355,8 @@ export function raidCard(item: ForecastItem): RaidCard | null {
         ground: drill.terrain,
         boss: { name, portraitUrl: drill.artUrl, lobbyBgUrl: null, portraitFace: CENTER_FACE },
         rules: drill.rules,
+        squareArt: DRILL_FACES[drill.dungeonType],
+        drillGround: drill.groundUrl ?? null,
       };
     }
     case 'tactical_challenge': {

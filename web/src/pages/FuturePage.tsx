@@ -1,4 +1,11 @@
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { Link } from 'react-router';
 import { type Forecast, type ForecastItem, fetchForecast } from '../api';
 import { useFace } from '../components/StudentFace';
@@ -272,8 +279,17 @@ function TacticsLink({ query }: { query: string | null }) {
  * pictures are decoration; the words say name, season, types and terrain in that order.
  */
 function RaidCardView({ card }: { card: RaidCard }) {
+  // The square art's face point and scale, and a drill's shared ground (52.3).
+  const square = card.squareArt;
+  const style = {
+    ...(square && { '--sq-fx': square.fx, '--sq-fy': square.fy, '--sq-k': square.k }),
+    ...(card.drillGround && { '--drill-ground': `url(${JSON.stringify(card.drillGround)})` }),
+  } as CSSProperties;
   return (
-    <div className={`future-card is-${card.tone}`}>
+    <div
+      className={`future-card is-${card.tone}${square ? ' is-square-art' : ''}`}
+      style={square || card.drillGround ? style : undefined}
+    >
       <BandArt
         boss={card.boss ?? { name: card.name, lobbyBgUrl: card.background }}
         terrain={card.ground}

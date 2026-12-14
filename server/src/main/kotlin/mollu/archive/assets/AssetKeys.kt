@@ -132,7 +132,7 @@ object AssetKeys {
 
     // The code is a UI code (`street`) or a boss key (`drumbarka`): lowercase letters, digits, `_`
     // and `-`. The hash is always the last `-` part, so a code with `-` still reads back whole.
-    private val UI_ICON_NAME = Regex("^([a-z0-9_-]+)-([0-9a-f]{$STUDENT_ART_HASH_LENGTH})\\.(png|mp4|webp)$")
+    private val UI_ICON_NAME = Regex("^([a-z0-9_-]+)-([0-9a-f]{$STUDENT_ART_HASH_LENGTH})\\.(png|mp4|webp|jpg)$")
 
     /** The SHA-256 of [bytes] as 64 lowercase hex digits. */
     internal fun sha256(bytes: ByteArray): String =

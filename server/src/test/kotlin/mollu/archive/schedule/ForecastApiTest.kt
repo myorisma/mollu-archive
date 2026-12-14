@@ -231,7 +231,7 @@ class ForecastApiTest {
             val set = rows[1000102]!!
             assertEquals("/images/multi-floor-raids/set-0123456789ab.png", set.portraitUrl)
             assertEquals("/images/multi-floor-raids/lobby-bg-0123456789ab.webp", set.lobbyBgUrl)
-            assertEquals(PortraitFace(50, 55, 1.0), set.portraitFace)
+            assertEquals(PortraitFace(52, 22, 1.0), set.portraitFace)
             // No picture uploaded: no address, and the face point is the centre's.
             val chokmah = rows[1000101]!!
             assertNull(chokmah.portraitUrl)
@@ -254,6 +254,7 @@ class ForecastApiTest {
     @Test
     fun `a drill row carries its enemy picture and its rules with their icons`() {
         raidPicture("drill-enemy", "escort", "png")
+        raidPicture("drill-enemy", "ground", "jpg")
         raidPicture("timeattack-rule", "timeattackgeas_icon_fake_a", "png")
         dsl.execute(
             "insert into time_attack_rules (time_attack_id, rules, created_at, updated_at) values (7, cast(? as jsonb), now(), now())",
@@ -267,6 +268,8 @@ class ForecastApiTest {
         val drill = forecasts.forecast(now).items.firstNotNullOf { it.timeAttack }
 
         assertEquals("/images/enemies/drill/escort-0123456789ab.png", drill.artUrl)
+        // The one drill background every drill shares (v1.190), stored as the JPEG it is.
+        assertEquals("/images/enemies/drill/ground-0123456789ab.jpg", drill.groundUrl)
         assertEquals(
             listOf(
                 ForecastDrillRuleResponse(
@@ -277,6 +280,10 @@ class ForecastApiTest {
             ),
             drill.rules,
         )
+
+        // Without it the card draws the drill gradient.
+        dsl.execute("delete from raid_pictures where name = 'ground'")
+        assertNull(forecasts.forecast(now).items.firstNotNullOf { it.timeAttack }.groundUrl)
     }
 
     /** Design standard 52.6: a 전술대항전 entry is a confirmed row with its map, or the stand-ins. */

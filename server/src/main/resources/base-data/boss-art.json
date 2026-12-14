@@ -34,6 +34,6 @@
   "multiFloorRaids": {
     "chokmah": {"x": 30, "y": 52, "scale": 2},
     "tiphareth": {"x": 46, "y": 50, "scale": 1.4},
-    "set": {"x": 50, "y": 55, "scale": 1}
+    "set": {"x": 52, "y": 22, "scale": 1}
   }
 }

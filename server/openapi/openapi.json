@@ -3123,6 +3123,9 @@
             "type" : "string",
             "enum" : [ "shooting", "defense", "destruction", "escort" ]
           },
+          "groundUrl" : {
+            "type" : [ "string", "null" ]
+          },
           "rules" : {
             "type" : "array",
             "items" : {
