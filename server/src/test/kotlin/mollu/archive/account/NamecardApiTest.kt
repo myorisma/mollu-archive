@@ -212,7 +212,7 @@ class NamecardApiTest : AccountDbTest() {
     @Test
     fun `the 당번's upper-body picture is there until it is taken down`() {
         val id = insertMember("duty-picture")
-        val key = "students/collection/${STUDENT}-0123456789ab.webp"
+        val key = "students/collection/$STUDENT-0123456789ab.webp"
         insertStudent(STUDENT, officialLine = null, collectionKey = key)
         insertStudent(STUDENT + 1, officialLine = null)
 
