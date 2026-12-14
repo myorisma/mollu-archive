@@ -82,7 +82,13 @@ function PictureDialogButton({
   const button = useRef<HTMLButtonElement>(null);
   return (
     <>
-      <button ref={button} type="button" className="card-picture" onClick={() => setOpen(true)}>
+      <button
+        ref={button}
+        type="button"
+        className="card-picture"
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      >
         그림{which && ' '}
         {which}
       </button>

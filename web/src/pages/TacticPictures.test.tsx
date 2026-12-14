@@ -54,6 +54,7 @@ describe('the read screen', () => {
       pictures: { p_1: STORED },
     });
     const button = within(firstCard()).getByRole('button', { name: '그림 · 코스트 6.5' });
+    expect(button.getAttribute('aria-haspopup')).toBe('dialog');
     expect(within(document.querySelector('#card-s2') as HTMLElement).queryByText('그림')).toBe(
       null,
     );
@@ -94,6 +95,7 @@ describe('the popup', () => {
     expect(link.getAttribute('target')).toBe('_blank');
     expect(link.getAttribute('rel')).toBe('noopener noreferrer');
     expect(link.textContent).toContain('↗');
+    expect(link.hasAttribute('aria-haspopup')).toBe(false);
 
     const opened = { opener: {} as unknown, location: { href: '' } };
     const open = vi.spyOn(window, 'open').mockReturnValue(opened as unknown as Window);
