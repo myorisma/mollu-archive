@@ -151,6 +151,8 @@ export function entryText(entry: ScheduleEntry, names: ScheduleNames): string {
             : '';
       return `${students}${run}${bound}`;
     }
+    case 'tactical_challenge':
+      return `시즌 ${entry.season} · ${entry.mapKey == null ? '맵 없음' : `맵 ${entry.mapKey}`}`;
     case 'other':
       return entry.label;
   }

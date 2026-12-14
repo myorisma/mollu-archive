@@ -231,6 +231,8 @@ export function kindOnly(item: ForecastItem): boolean {
       return !item.mainStory;
     case 'other':
       return !item.label;
+    case 'tactical_challenge':
+      return !item.tacticalChallenge;
     case 'pickup':
       return item.students.length === 0;
   }
@@ -390,6 +392,10 @@ export function shortName(item: ForecastItem): string {
       return item.timeAttack ? DRILL_NAMES[item.timeAttack.dungeonType] : KIND_LABELS.time_attack;
     case 'other':
       return item.label ?? KIND_LABELS.other;
+    case 'tactical_challenge':
+      return item.tacticalChallenge
+        ? `${KIND_LABELS.tactical_challenge} 시즌 ${item.tacticalChallenge.season}`
+        : KIND_LABELS.tactical_challenge;
   }
 }
 

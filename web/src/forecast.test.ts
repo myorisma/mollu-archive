@@ -207,6 +207,7 @@ describe('the name line', () => {
       dungeonType: 'escort',
       terrain: 'indoor',
       armorTypes: ['light'],
+      rules: [],
     };
     expect(kindOnly(item({ kind: 'time_attack', timeAttack: drill }))).toBe(true);
     expect(kindOnly(item({ kind: 'time_attack', state: 'forecast', timeAttack: drill }))).toBe(

@@ -2118,7 +2118,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "main_story", "event", "time_attack", "total_assault", "grand_assault", "multi_floor_raid", "pickup", "other" ]
+            "enum" : [ "main_story", "event", "time_attack", "total_assault", "grand_assault", "multi_floor_raid", "pickup", "tactical_challenge", "other" ]
           }
         },
         "required" : [ "backfilledCount", "ignored", "kind" ]
@@ -2656,12 +2656,28 @@
           "portraitUrl" : {
             "type" : [ "string", "null" ]
           },
+          "season" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
           "terrain" : {
             "type" : "string",
             "enum" : [ "street", "outdoor", "indoor" ]
           }
         },
         "required" : [ "armorTypes", "bossKey", "portraitFace", "terrain" ]
+      },
+      "ForecastDrillRuleResponse" : {
+        "type" : "object",
+        "properties" : {
+          "iconUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "name" ]
       },
       "ForecastEventResponse" : {
         "type" : "object",
@@ -2720,7 +2736,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "main_story", "event", "time_attack", "total_assault", "grand_assault", "multi_floor_raid", "pickup", "other" ]
+            "enum" : [ "main_story", "event", "time_attack", "total_assault", "grand_assault", "multi_floor_raid", "pickup", "tactical_challenge", "other" ]
           },
           "label" : {
             "type" : [ "string", "null" ]
@@ -2765,6 +2781,13 @@
             "items" : {
               "$ref" : "#/components/schemas/ForecastStudentResponse"
             }
+          },
+          "tacticalChallenge" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/ForecastTacticalChallengeResponse"
+            }, {
+              "type" : "null"
+            } ]
           },
           "timeAttack" : {
             "oneOf" : [ {
@@ -2825,6 +2848,10 @@
           "portraitUrl" : {
             "type" : [ "string", "null" ]
           },
+          "season" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
           "terrain" : {
             "type" : "string",
             "enum" : [ "street", "outdoor", "indoor" ]
@@ -2877,7 +2904,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "main_story", "event", "time_attack", "total_assault", "grand_assault", "multi_floor_raid", "pickup", "other" ]
+              "enum" : [ "main_story", "event", "time_attack", "total_assault", "grand_assault", "multi_floor_raid", "pickup", "tactical_challenge", "other" ]
             }
           },
           "items" : {
@@ -2920,6 +2947,26 @@
         },
         "required" : [ "id", "runType" ]
       },
+      "ForecastTacticalChallengeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "mapKey" : {
+            "type" : [ "string", "null" ]
+          },
+          "mapUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "season" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "terrain" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "street", "outdoor", "indoor", null ]
+          }
+        },
+        "required" : [ "season" ]
+      },
       "ForecastTimeAttackResponse" : {
         "type" : "object",
         "properties" : {
@@ -2930,9 +2977,22 @@
               "enum" : [ "light", "heavy", "special", "elastic", "composite" ]
             }
           },
+          "artUrl" : {
+            "type" : [ "string", "null" ]
+          },
           "dungeonType" : {
             "type" : "string",
             "enum" : [ "shooting", "defense", "destruction", "escort" ]
+          },
+          "rules" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ForecastDrillRuleResponse"
+            }
+          },
+          "season" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
           },
           "terrain" : {
             "type" : "string",
@@ -2943,7 +3003,7 @@
             "format" : "int32"
           }
         },
-        "required" : [ "armorTypes", "dungeonType", "terrain" ]
+        "required" : [ "armorTypes", "dungeonType", "rules", "terrain" ]
       },
       "ForkTacticResponse" : {
         "type" : "object",
@@ -3880,6 +3940,7 @@
             "multi_floor_raid" : "#/components/schemas/MultiFloorRaidEntry",
             "other" : "#/components/schemas/OtherEntry",
             "pickup" : "#/components/schemas/PickupEntry",
+            "tactical_challenge" : "#/components/schemas/TacticalChallengeEntry",
             "time_attack" : "#/components/schemas/TimeAttackEntry",
             "total_assault" : "#/components/schemas/TotalAssaultEntry"
           },
@@ -3897,6 +3958,8 @@
           "$ref" : "#/components/schemas/OtherEntry"
         }, {
           "$ref" : "#/components/schemas/PickupEntry"
+        }, {
+          "$ref" : "#/components/schemas/TacticalChallengeEntry"
         }, {
           "$ref" : "#/components/schemas/TimeAttackEntry"
         }, {
@@ -4861,6 +4924,35 @@
           }
         },
         "required" : [ "attackType", "hasUniqueItem", "id", "name" ]
+      },
+      "TacticalChallengeEntry" : {
+        "type" : "object",
+        "properties" : {
+          "afterMaintenance" : {
+            "type" : [ "boolean", "null" ]
+          },
+          "endsAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "kind" : {
+            "type" : "string",
+            "const" : "tactical_challenge"
+          },
+          "mapKey" : {
+            "type" : [ "string", "null" ]
+          },
+          "season" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "example" : "2026-01-02T15:00+09:00"
+          }
+        },
+        "required" : [ "kind", "season", "startsAt" ]
       },
       "Target" : {
         "discriminator" : {
