@@ -11889,6 +11889,24 @@ li[data-dnd-dragging] > .drag-handle {
   }
 }
 
+/* The 종합전술시험 card on a phone (52.3): a fixed 7.5rem strip with no fade, and the enemy picture
+   whole on its right, its full height, so it never runs over the name under the strip. */
+@container card-column (inline-size < 34rem) {
+  .future-card.is-drill .ig-art {
+    aspect-ratio: auto;
+    height: 7.5rem;
+    mask-image: none;
+  }
+
+  .future-card.is-drill .ig-boss {
+    top: 0;
+    right: var(--space-3);
+    left: auto;
+    width: auto;
+    height: 100%;
+  }
+}
+
 /* The pickup panel's soft shadow (52.4), on its casting box: a filter on the slanted panel itself
    would be cut by its clip-path. */
 .portrait-cast {

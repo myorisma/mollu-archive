@@ -587,6 +587,45 @@ for (const theme of THEMES) {
   }
 }
 
+// 52.3: on a phone the 종합전술시험 card's strip is a fixed 7.5rem, and its enemy picture stands
+// whole inside it on the right, clear of the name under it.
+test('at 390 the drill card draws its enemy picture whole inside the strip, off the name', async ({
+  page,
+}) => {
+  await serveForecast(page);
+  await serveRaidPictures(page);
+  await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: raidForecast() }));
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto('/future');
+  await waitForRows(page);
+
+  const card = page.locator('.future-card.is-drill');
+  const boss = card.locator('img.ig-boss');
+  await expect(boss).toBeVisible();
+  await expect
+    .poll(() => boss.evaluate((image) => (image as HTMLImageElement).naturalWidth))
+    .toBeGreaterThan(0);
+  const boxes = await card.evaluate((element) => {
+    const box = (selector: string) => {
+      const r = (element.querySelector(selector) as HTMLElement).getBoundingClientRect();
+      return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+    };
+    return { art: box('.ig-art'), boss: box('img.ig-boss'), name: box('.ig-top') };
+  });
+  const { art, boss: drawn, name } = boxes;
+  expect(drawn.left, 'left inside the strip').toBeGreaterThanOrEqual(art.left - 0.5);
+  expect(drawn.right, 'right inside the strip').toBeLessThanOrEqual(art.right + 0.5);
+  expect(drawn.top, 'top inside the strip').toBeGreaterThanOrEqual(art.top - 0.5);
+  expect(drawn.bottom, 'bottom inside the strip').toBeLessThanOrEqual(art.bottom + 0.5);
+  const overlaps =
+    drawn.left < name.right &&
+    drawn.right > name.left &&
+    drawn.top < name.bottom &&
+    drawn.bottom > name.top;
+  expect(overlaps, 'the picture is off the name').toBe(false);
+  expect(Math.round(art.bottom - art.top), 'the strip is 7.5rem').toBe(120);
+});
+
 for (const theme of THEMES) {
   test(`a picture that fails: the banner goes, the portrait draws its shape, the boss its gradient (${theme})`, async ({
     page,
