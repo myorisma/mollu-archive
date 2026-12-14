@@ -528,7 +528,13 @@ for (const theme of THEMES) {
         });
         expect(inside, `${await boss.getAttribute('src')} at ${width}`).toBe(true);
       }
-      await expect(page.locator('.future-card.is-arena .ig-art')).toBeHidden();
+      // Side by side the arena draws no art box; stacked it gets the strip (52.1, 52.6).
+      const arena = page.locator('.future-card.is-arena');
+      if (
+        (await arena.evaluate((el) => getComputedStyle(el).getPropertyValue('--card-h'))).trim() !==
+        'auto'
+      )
+        await expect(arena.locator('.ig-art')).toBeHidden();
       // The rule tiles are read by their names; the art is silent.
       await expect(page.locator('.future-card.is-drill').getByRole('img')).toHaveCount(3);
       await expect(
@@ -743,6 +749,84 @@ for (const size of ['1920', '1280', 'edge'] as const) {
     await expectFits(page, width, `the raid cards at ${size}`, { axe: false });
   });
 }
+
+// QA of PR 229: a stacked 전술대항전 card has the stacked strip (52.1: 923:220 at the full width)
+// with its map behind it, as the approved sheet's ~150px card at 390, in the 22rem column too.
+for (const width of [1920, 1280, 390, 320]) {
+  test(`at ${width} a stacked 전술대항전 card shows its map in the 923:220 strip`, async ({
+    page,
+  }) => {
+    await serveForecast(page);
+    await serveRaidPictures(page);
+    const forecast = raidForecast();
+    // Ongoing, so at 1280 and 1920 it sits in the 22rem column, which stacks.
+    const arena = forecast.items.find((each) => each.kind === 'tactical_challenge');
+    const ongoing = forecast.items.find((each) => each.kind === 'grand_assault');
+    if (!arena || !ongoing) throw new Error('no row');
+    Object.assign(arena, { startsAt: ongoing.startsAt, endsAt: ongoing.endsAt });
+    await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/future');
+    await waitForRows(page);
+
+    const card = page.locator('.future-card.is-arena');
+    await expect(card).toHaveCSS('--card-h', 'auto');
+    const fit = await card.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const art = (element.querySelector('.ig-art') as HTMLElement).getBoundingClientRect();
+      const ground = (element.querySelector('.ig-bg') as HTMLElement).getBoundingClientRect();
+      const text = (element.querySelector('.ig-text') as HTMLElement).getBoundingClientRect();
+      return {
+        ratio: art.width / art.height,
+        fullWidth: art.width >= box.width - 3,
+        mapBehind: ground.top <= art.top + 0.5 && ground.bottom >= art.bottom - 0.5,
+        under: text.top >= art.bottom - 1,
+        height: box.height,
+        map: getComputedStyle(element.querySelector('.ig-bg') as HTMLElement).backgroundImage,
+      };
+    });
+    expect(fit.ratio).toBeCloseTo(923 / 220, 1);
+    expect(fit.fullWidth).toBe(true);
+    expect(fit.mapBehind).toBe(true);
+    expect(fit.under).toBe(true);
+    expect(fit.map).toContain('arena-map');
+    expect(fit.height).toBeGreaterThan(100);
+  });
+}
+
+// QA of PR 229, design 53 on line 1: a made-up 15-letter boss name at 320 is cut with "…" (the
+// whole name in title), and the season chip stays whole inside the card.
+test('at 320 a 15-letter boss name is cut, its season chip whole inside the card', async ({
+  page,
+}) => {
+  await serveForecast(page);
+  await serveRaidPictures(page);
+  const forecast = raidForecast();
+  const grand = forecast.items.find((each) => each.kind === 'grand_assault')?.assault;
+  if (!grand) throw new Error('no 대결전');
+  grand.bossName = '가나다라마바사아자차카타파하거';
+  await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.goto('/future');
+  await waitForRows(page);
+
+  const card = page.locator('.future-card').filter({ hasText: '가나다라마바사아자차카타파하거' });
+  const name = card.locator('.ig-boss-name');
+  await expect(name).toHaveAttribute('title', '가나다라마바사아자차카타파하거');
+  await expect(name).toHaveCSS('text-overflow', 'ellipsis');
+  const fit = await card.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const chip = (element.querySelector('.future-season') as HTMLElement).getBoundingClientRect();
+    const name = element.querySelector('.ig-boss-name') as HTMLElement;
+    return {
+      chipInside: chip.right <= box.right - 1,
+      chipWhole:
+        (element.querySelector('.future-season') as HTMLElement).scrollWidth <= chip.width + 0.5,
+      cut: name.scrollWidth > name.clientWidth,
+    };
+  });
+  expect(fit).toEqual({ chipInside: true, chipWhole: true, cut: true });
+});
 
 // 52.1: the column alone decides. Between a phone and 40rem the window rules of the shared band
 // must not reach the card: in a column of 34rem or more it is the side-by-side card, under it the

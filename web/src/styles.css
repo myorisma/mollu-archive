@@ -11665,8 +11665,17 @@ li[data-dnd-dragging] > .drag-handle {
   white-space: nowrap;
 }
 
+/* Design 53 on line 1: a name too long for the line is cut with "…" (the whole name in title);
+   the season chip never shrinks, so it stays whole inside the card. */
 .future-card .ig-boss-name {
+  min-width: 0;
+  overflow: hidden;
   font-size: 1.25rem;
+  text-overflow: ellipsis;
+}
+
+.future-card .future-season {
+  flex-shrink: 0;
 }
 
 .future-season {
@@ -11802,6 +11811,20 @@ li[data-dnd-dragging] > .drag-handle {
 
   .future-card .ig-boss-name {
     font-size: 1.125rem;
+  }
+
+  /* 전술대항전 stacked (52.1, 52.6): the strip comes back, empty, at the stacked 923:220, with the
+     season's map behind it as side by side, here whole and not faded at its left. */
+  .future-card.is-arena .ig-art {
+    display: block;
+  }
+
+  .future-card.is-arena .ig-none {
+    display: none;
+  }
+
+  .future-card.is-arena .ig-bg:not(.is-fallback) {
+    mask-image: none;
   }
 }
 

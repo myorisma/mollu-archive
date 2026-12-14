@@ -280,7 +280,9 @@ function RaidCardView({ card }: { card: RaidCard }) {
       />
       <div className="ig-text">
         <p className="ig-top">
-          <span className="ig-boss-name">{card.name}</span>
+          <span className="ig-boss-name" title={card.name}>
+            {card.name}
+          </span>
           {card.season !== null && <span className="future-season">시즌 {card.season}</span>}
         </p>
         {(card.armorTypes.length > 0 || card.terrain) && (
