@@ -169,8 +169,11 @@ export function Namecard({ me }: { me: Me }) {
               <p>{`“${me.cardLine}”`}</p>
             </blockquote>
             {/* The 당번's name only under the official recruit line; the member's own line has none
-                (direction.md 5.10b). */}
-            {duty && me.namecardLineMode === 'official' && <figcaption>{duty.name}</figcaption>}
+                (direction.md 5.10b), also when official mode falls back to it for a 당번 with no
+                recruit line. */}
+            {duty && me.namecardLineMode === 'official' && me.officialLine != null && (
+              <figcaption>{duty.name}</figcaption>
+            )}
           </figure>
         )}
         <div className="namecard-codes">

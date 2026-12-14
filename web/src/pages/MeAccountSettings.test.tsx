@@ -52,6 +52,7 @@ function serve(
     'GET /api/v1/me': () => Response.json(me),
     'GET /api/v1/signup': () => Response.json(status),
     'GET /api/v1/me/passkeys': () => Response.json([]),
+    'GET /api/v1/students': () => Response.json({ students: [] }),
     ...routes,
   });
 }
