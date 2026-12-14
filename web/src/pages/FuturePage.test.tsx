@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import type { Forecast } from '../api';
 import { notLoggedIn, openAt } from '../testing/fakeServer';
-import { item, sampleForecast } from '../testing/forecastFixtures';
+import { item, sampleForecast, student } from '../testing/forecastFixtures';
 
 type Answer = () => Response | Promise<Response>;
 
@@ -146,6 +146,38 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     ]);
     fireEvent.error(banners[0]);
     expect(container.querySelector('.future-banner')).toBeNull();
+  });
+
+  // 43.5 item 6: an event's free student is a tile before its pickups, the band saying 배포.
+  it("draws an event's free students first in its student line, banded 배포 with the run", async () => {
+    const forecast = sampleForecast();
+    forecast.items[0] = {
+      ...forecast.items[0],
+      welfareStudents: [student(91, '배포학생', { runType: 'rerun', kind: 'welfare' })],
+    };
+    const only = item({
+      kind: 'event',
+      startsAt: '2027-01-20T02:00:00Z',
+      endsAt: '2027-02-03T02:00:00Z',
+      event: {
+        eventId: 9009,
+        runType: 'first',
+        name: '배포만 있는 이벤트',
+        bannerUrl: null,
+        enterUrl: null,
+      },
+      welfareStudents: [student(92, '배포학생둘', { kind: 'welfare' })],
+    });
+    forecast.items.push(only);
+    stubFetch(json(forecast));
+    render(<App />);
+    await screen.findByRole('region', { name: '진행 중' });
+
+    const first = rows('진행 중')[0];
+    expect(first).toContain('배포학생복각 배포시험학생가');
+    expect(rows('2027년 1월').find((row) => row.includes('배포만 있는 이벤트'))).toContain(
+      '배포학생둘신규 배포',
+    );
   });
 
   // 43.5 item 1: no tactic counts anywhere, so the page asks the tactic list nothing.

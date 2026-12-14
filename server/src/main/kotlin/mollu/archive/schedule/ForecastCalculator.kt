@@ -382,14 +382,15 @@ class ForecastCalculator(
 
     /**
      * The fallback line of the Japan-only students that no pickup of ours names (4.3, 4.1 "Not
-     * overlapping with new students"): a student in any pickup record or entry is that pickup's.
+     * overlapping with new students"): a student in any pickup record or entry is that pickup's, and
+     * a welfare student is its event's.
      */
     private fun japanOnlyStudents() {
         val named =
             (input.jpObservations + input.globalObservations)
                 .filter { it.kind == ScheduleKind.PICKUP }
                 .map { it.details } + input.entries.filter { it.kind == ScheduleKind.PICKUP }.map { it.details }
-        val ids = named.flatMap { (it as PickupDetails).studentIds }.toSet()
+        val ids = named.flatMap { (it as PickupDetails).studentIds }.toSet() + input.welfareEvents.keys
         val students = input.japanOnlyStudents.filterNot { it in ids }.map { PickupStudent(it, PickupRunType.FIRST) }
         if (students.isEmpty()) return
         val by = fallbackBound(ScheduleKind.PICKUP) ?: return
@@ -618,6 +619,20 @@ class ForecastCalculator(
         }
     }
 
+    /** An event row with the welfare students its event gives away (plan 4.3); other rows as they are. */
+    private fun withWelfare(item: ForecastItem): ForecastItem {
+        val event = item.details as? EventDetails ?: return item
+        val eventId = event.eventId ?: return item
+        val runType = if (event.runType == EventRunType.FIRST) PickupRunType.FIRST else PickupRunType.RERUN
+        val students =
+            input.welfareEvents
+                .filterValues { it == eventId }
+                .keys
+                .sorted()
+                .map { PickupStudent(it, runType) }
+        return if (students.isEmpty()) item else item.copy(welfareStudents = students)
+    }
+
     /** Groups, nests the event pickups and orders the rows (plan section 5, 4.6). */
     private fun arrange(): List<ForecastItem> {
         val shown = rows.filter { place(it) }
@@ -646,7 +661,7 @@ class ForecastCalculator(
                         .thenBy { it.kind.ordinal }
                         .thenBy { it.state.ordinal },
                 )
-        return (mergePickups(ongoing) + mergePickups(upcoming)).map { it.item() }
+        return (mergePickups(ongoing) + mergePickups(upcoming)).map { withWelfare(it.item()) }
     }
 
     /** Sets the group and lateness of [row]; false when it is not shown (ended, or past 14 days). */

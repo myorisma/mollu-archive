@@ -235,6 +235,7 @@ class ForecastService(
                     },
                 startsBy = item.startsBy,
                 timeAttacks = item.timeAttacks.map { timeAttack(it, null) },
+                welfareStudents = item.welfareStudents.map { student(it) },
                 tacticalChallenge = (details as? TacticalChallengeDetails)?.let { tacticalChallenge(it) },
             )
         }

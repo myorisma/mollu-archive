@@ -15,6 +15,7 @@ object SchaleDbFixtures {
         raids: String? = null,
         events: OptionalFile? = null,
         localization: OptionalFile? = null,
+        items: OptionalFile? = null,
     ): SchaleDbFiles =
         SchaleDbFiles(
             config = read(config?.let { "variants/$it" } ?: "config.min.json"),
@@ -22,6 +23,7 @@ object SchaleDbFixtures {
             raids = read(raids?.let { "variants/$it" } ?: "raids.min.json"),
             events = events ?: optional("events.min.json"),
             localization = localization ?: optional("localization.min.json"),
+            items = items ?: optional("items.min.json"),
         )
 
     /** A fixture as an optional file: `events.min.json` or `variants/<name>`. */
@@ -43,4 +45,5 @@ fun SchaleDbFiles.copy(
     raids: ByteArray = this.raids,
     events: OptionalFile = this.events,
     localization: OptionalFile = this.localization,
-): SchaleDbFiles = SchaleDbFiles(config, students, raids, events, localization)
+    items: OptionalFile = this.items,
+): SchaleDbFiles = SchaleDbFiles(config, students, raids, events, localization, items)

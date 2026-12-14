@@ -330,6 +330,7 @@ class SchaleDbParserTest {
                         raids = SchaleDbFixtures.read("variants/broken.json"),
                         events = SchaleDbFixtures.optional("events.min.json"),
                         localization = SchaleDbFixtures.optional("localization.min.json"),
+                        items = SchaleDbFixtures.optional("items.min.json"),
                     ),
                 )
             }

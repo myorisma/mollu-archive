@@ -64,6 +64,8 @@ data class ScheduleImportDetails(
     val problems: List<ScheduleProblem>,
     /** `time_attack_rules`; all zero when the rule list could not be read. */
     val timeAttackRules: ScheduleCounts = ScheduleCounts(),
+    /** `students.welfare_event_id`; all zero when the items file could not be read. */
+    val welfareStudents: ScheduleCounts = ScheduleCounts(),
 ) {
     /** True when the run exits 2 because of the schedule. */
     val needsAttention: Boolean get() = failures.isNotEmpty() || problems.isNotEmpty()
@@ -136,6 +138,7 @@ internal class ScheduleImportRun(
             gameEvents = gameEvents,
             observations = ScheduleCounts(added = added, unchanged = unchanged),
             jpOnlyTimeAttacks = importJpOnlyTimeAttacks(),
+            welfareStudents = importWelfareStudents(),
             failures = failures.take(ImportReport.MAX_LIST),
             problems = schedule.problems.take(ImportReport.MAX_LIST),
             timeAttackRules = importTimeAttackRules(),
@@ -375,6 +378,47 @@ internal class ScheduleImportRun(
         val gone = stored.keys - list.map { it.timeAttackId!! }.toSet()
         if (gone.isNotEmpty()) {
             dsl.deleteFrom(JP_ONLY_TIME_ATTACKS).where(JP_ONLY_TIME_ATTACKS.TIME_ATTACK_ID.`in`(gone)).execute()
+        }
+        return counts.copy(removed = gone.size)
+    }
+
+    /**
+     * `students.welfare_event_id` follows [SchaleDbSchedule.welfareEvents] (spec 6.2); kept as it is
+     * when that is null. A student no longer named is emptied.
+     */
+    private fun importWelfareStudents(): ScheduleCounts {
+        val read = data.schedule.welfareEvents ?: return ScheduleCounts()
+        val stored =
+            dsl
+                .select(STUDENTS.ID, STUDENTS.WELFARE_EVENT_ID)
+                .from(STUDENTS)
+                .where(STUDENTS.WELFARE_EVENT_ID.isNotNull)
+                .fetch()
+                .associate { it.value1()!! to it.value2()!! }
+        var counts = ScheduleCounts()
+        for ((student, event) in read) {
+            val before = stored[student]
+            if (before == event) {
+                counts = counts.copy(unchanged = counts.unchanged + 1)
+                continue
+            }
+            val written =
+                dsl
+                    .update(STUDENTS)
+                    .set(STUDENTS.WELFARE_EVENT_ID, event)
+                    .where(STUDENTS.ID.eq(student))
+                    .execute()
+            if (written == 0) continue
+            counts =
+                if (before == null) counts.copy(added = counts.added + 1) else counts.copy(changed = counts.changed + 1)
+        }
+        val gone = stored.keys - read.keys
+        if (gone.isNotEmpty()) {
+            dsl
+                .update(STUDENTS)
+                .setNull(STUDENTS.WELFARE_EVENT_ID)
+                .where(STUDENTS.ID.`in`(gone))
+                .execute()
         }
         return counts.copy(removed = gone.size)
     }

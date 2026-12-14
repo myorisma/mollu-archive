@@ -592,6 +592,40 @@ class ScheduleImportTest : BaseDataDbTest() {
             .fetch()
             .map { it.timeAttackId!! to it.rules!!.data() }
 
+    @Test
+    fun `a welfare student's event is the earliest opening event whose currency lists it`() {
+        // 91018 is a welfare student; both made-up events list it, 901 opens first. 91001 and 91017
+        // are listed too but are not welfare students.
+        val welfare =
+            SchaleDbSource {
+                val files = SchaleDbFixtures.files()
+                val text = String(files.students)
+                val changed = text.replace(""""Id": 91018,""", """"Id": 91018, "IsLimited": [2, 2, 2],""")
+                check(changed != text)
+                files.copy(students = changed.toByteArray())
+            }
+
+        val first = importerWith().run(ImportTrigger.COMMAND, welfare)
+
+        assertEquals(ImportResult.EXIT_OK, first.exitCode)
+        assertEquals(listOf(91018 to 901), welfareRows())
+
+        // A run without the welfare mark drops the row; a run without the items file keeps them.
+        importerWith().run(ImportTrigger.COMMAND, welfare)
+        val noItems =
+            SchaleDbSource { welfare.fetch().copy(items = OptionalFile.Unavailable("test")) }
+        val kept = importerWith().run(ImportTrigger.COMMAND, noItems)
+        assertEquals(ImportResult.EXIT_ATTENTION, kept.exitCode)
+        assertEquals(listOf(91018 to 901), welfareRows(), "the stored set is kept")
+        importerWith().run(ImportTrigger.COMMAND)
+        assertEquals(emptyList(), welfareRows())
+    }
+
+    private fun welfareRows() =
+        dsl
+            .fetch("select id, welfare_event_id from students where welfare_event_id is not null order by id")
+            .map { (it.get(0) as Int) to (it.get(1) as Int) }
+
     /** The fixture files with the raids file changed by [change]. */
     @Test
     fun `a stored multi floor raid row gets the boss name and key it lacked, and nothing else changes`() {

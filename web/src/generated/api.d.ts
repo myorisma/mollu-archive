@@ -720,6 +720,7 @@ export interface components {
             tacticalChallenge?: components["schemas"]["ForecastTacticalChallengeResponse"] | null;
             timeAttack?: components["schemas"]["ForecastTimeAttackResponse"] | null;
             timeAttacks: components["schemas"]["ForecastTimeAttackResponse"][];
+            welfareStudents: components["schemas"]["ForecastStudentResponse"][];
         };
         ForecastMainStoryResponse: {
             /** Format: int32 */
