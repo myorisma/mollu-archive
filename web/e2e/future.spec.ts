@@ -290,6 +290,8 @@ for (const width of [390, 1920]) {
 
 for (const theme of THEMES) {
   test(`the 미래시 fits and passes axe in ${theme}`, async ({ page }, testInfo) => {
+    // Six widths, each with axe: 28–32s on WebKit alone, past the 30s default (QA of PR 229).
+    test.slow();
     if (theme === 'dark') await applyDarkTheme(page);
     await serveForecast(page);
     await page.setViewportSize({ width: 1280, height: 800 });
