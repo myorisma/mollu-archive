@@ -11374,8 +11374,9 @@ li[data-dnd-dragging] > .drag-handle {
   font-variant-numeric: tabular-nums;
 }
 
-/* A group is the cards' column: a raid card stacks by its width (52.1), so it always does in the
-   22rem 진행 중 column (52.5), and the left column at the 60rem page edge, whatever the window. */
+/* A group is the cards' column: a raid card stacks when the column is too narrow for it side by
+   side (52.1), so it always does in the 22rem 진행 중 column (52.5) and on a phone, whatever the
+   window; the left column beside it keeps the side-by-side card. */
 .future-group {
   container: card-column / inline-size;
   margin-top: var(--space-4);
@@ -11723,10 +11724,10 @@ li[data-dnd-dragging] > .drag-handle {
   height: 26px;
 }
 
-/* In a column under 40rem the card stacks as the My tactics card does (5.8 phone): the art strip on
-   top across the full width, placed by the face point for the picture's own shape, the words
-   under it. */
-@container card-column (inline-size < 40rem) {
+/* In a column under 26rem, the side-by-side card's need, the card stacks as the My tactics card
+   does (5.8 phone): the art strip on top across the full width, placed by the face point for the
+   picture's own shape, the words under it. */
+@container card-column (inline-size < 26rem) {
   .future-card {
     --card-h: auto;
     padding: 0 var(--space-3) var(--space-2) var(--space-4);

@@ -611,11 +611,11 @@ for (const width of [1920, 1280, 390, 320]) {
     if (!box || !kind || !under) throw new Error('the boss row is not drawn');
     expect(box.y).toBeGreaterThanOrEqual(kind.y + kind.height);
     expect(under.y + 10).toBeGreaterThanOrEqual(box.y + box.height);
-    // The 8rem card in a column of 40rem or more; under it, stacked (52.1).
+    // The 8rem card in a column of 26rem or more; under it, stacked (52.1).
     const column = await row.evaluate(
       (el) => (el.closest('.future-group') as HTMLElement).clientWidth,
     );
-    if (column >= 640) expect(Math.round(box.height)).toBe(128);
+    if (column >= 416) expect(Math.round(box.height)).toBe(128);
     else
       expect(
         await card.evaluate((el) => getComputedStyle(el).getPropertyValue('--card-h').trim()),
@@ -665,10 +665,10 @@ for (const [width, column] of [
 }
 
 // 52.1 and 52.5: a card stacks (art strip on top, the words under it) when the column it sits in
-// is under 40rem, whatever the window: always in the 22rem 진행 중 column, and in the left column
-// too near the 60rem page edge (at 1280 the page is 961px, the left column 585px). An ongoing 대결전 with three types keeps every line on one line.
+// is under 26rem (the side-by-side card's need), whatever the window: always in the 22rem 진행 중
+// column, never in the left column beside it (585px at 1280, the narrowest at the 60rem edge). An ongoing 대결전 with three types keeps every line on one line.
 for (const size of ['1920', '1280', 'edge'] as const) {
-  test(`at ${size} a raid card stacks in a column under 40rem`, async ({ page }) => {
+  test(`at ${size} a raid card stacks in a column under 26rem`, async ({ page }) => {
     const forecast = raidForecast();
     const grand = forecast.items.find((each) => each.kind === 'grand_assault');
     if (!grand) throw new Error('no 대결전');
@@ -715,7 +715,7 @@ for (const size of ['1920', '1280', 'edge'] as const) {
         });
         const column = (element.closest('.future-group') as HTMLElement).clientWidth;
         return {
-          narrow: column < 640,
+          narrow: column < 416,
           stacked: getComputedStyle(element).getPropertyValue('--card-h').trim() === 'auto',
           under: text.top >= art.bottom - 1,
           lines,
@@ -728,15 +728,16 @@ for (const size of ['1920', '1280', 'edge'] as const) {
       expect(fit.textInside).toBe(true);
       for (const line of fit.lines) expect(line).toEqual({ oneLine: true, inside: true });
     }
-    // The 22rem column always stacks; at the edge the left column does too.
+    // The 22rem column always stacks; the left column never does.
     expect(
       await ongoing.evaluate((el) => (el.closest('.future-group') as HTMLElement).clientWidth),
-    ).toBeLessThan(640);
+    ).toBeLessThan(416);
     const left = page.locator('.future-group:not(.is-ongoing) .future-card').first();
     const leftWidth = await left.evaluate(
       (el) => (el.closest('.future-group') as HTMLElement).clientWidth,
     );
-    expect(leftWidth < 640).toBe(size !== '1920');
+    expect(leftWidth).toBeGreaterThanOrEqual(416);
+    await expect(left).not.toHaveCSS('--card-h', 'auto');
     await expectFits(page, width, `the raid cards at ${size}`, { axe: false });
   });
 }
