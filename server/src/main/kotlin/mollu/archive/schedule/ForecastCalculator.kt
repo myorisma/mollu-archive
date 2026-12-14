@@ -126,6 +126,7 @@ class ForecastCalculator(
             entry?.let { used += it }
             val row = entry?.let { Row.confirmed(it) } ?: Row.record(kind, season.span, season.details)
             row.season = season.display
+            row.fromSeason = true
             rows += row
             val pair = season.jpSeasonId?.let { japanById[it] }
             korea += KRound(Unit, (entry?.span ?: season.span).start, season.details, pair, Mode.ORDER_AFTER_PAIR)
@@ -146,26 +147,32 @@ class ForecastCalculator(
     private fun assaultSeasons(kind: ScheduleKind) {
         var last: Int? = null
         for (row in rows.filter { it.kind == kind && it.spanOrNull != null }.sortedBy { it.span.start }) {
-            last = row.season ?: last?.plus(1)
-            row.season = last
+            if (row.fromSeason) {
+                // A Korean round has its own Global number, or none when that is not a number.
+                row.season?.let { last = it }
+            } else {
+                last = last?.plus(1)
+                row.season = last
+            }
         }
     }
 
     /**
      * Season numbers counted from one fixed round (spec 8): the rows of the kind fold into rounds
      * (one source ID, starts within [Anchor.fold] of each other), the anchor round gets its number,
-     * and each later round one more. Rounds before the anchor have none.
+     * and each later round one more. Rounds before the anchor have none. A row whose source ID is
+     * not known (an entry saved without one and no record) has none and is not counted.
      */
     private fun anchoredSeasons(
         kind: ScheduleKind,
         anchor: Anchor,
     ) {
-        val rounds = mutableListOf<Pair<Int?, MutableList<Row>>>()
+        val rounds = mutableListOf<Pair<Int, MutableList<Row>>>()
         for (row in rows.filter { it.kind == kind && it.spanOrNull != null }.sortedBy { it.span.start }) {
-            val id = raidId(row.details!!)
+            val id = row.sourceId ?: raidId(row.details!!) ?: continue
             val round =
                 rounds.lastOrNull { (roundId, members) ->
-                    id != null && roundId == id &&
+                    roundId == id &&
                         Duration.between(members.first().span.start, row.span.start) <= anchor.fold
                 }
             if (round != null) round.second += row else rounds += id to mutableListOf(row)
@@ -231,6 +238,8 @@ class ForecastCalculator(
         )) {
             val row = entry?.let { Row.confirmed(it) } ?: Row.record(kind, obs!!.span, obs.details)
             val details = obs?.details ?: entry!!.details
+            // An entry may leave the ID out; the record's is the round's (spec 8).
+            row.sourceId = raidId(details)
             // An entry that cannot name its round hides the forecasts it overlaps instead (4.5).
             if (obs != null || raidId(details) != null) korea += KRound(Unit, row.span.start, details, null, Mode.ORDER)
             rows += row
@@ -822,6 +831,12 @@ class ForecastCalculator(
         val drills: List<TimeAttackDetails> = emptyList(),
     ) {
         var season: Int? = null
+
+        /** A Korean assault round from the season list: [season] is its Global number, if any. */
+        var fromSeason = false
+
+        /** A multi floor raid or drill round's source ID when the details lack it (its record's). */
+        var sourceId: Int? = null
         val span: Span get() = spanOrNull!!
 
         /** Where the row sits in 다가오는 일정: its start, or a fallback line's bound. */

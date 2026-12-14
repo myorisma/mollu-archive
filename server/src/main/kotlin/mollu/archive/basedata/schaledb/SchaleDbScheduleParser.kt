@@ -110,6 +110,8 @@ data class SchaleDbSchedule(
      * unless the events file is the one missing); then the stored values are kept.
      */
     val welfareEvents: Map<Int, Int>? = null,
+    /** Drills whose rules did not read (a [problems] entry says why): their stored rules are kept. */
+    val timeAttackRulesUnread: Set<Int> = emptySet(),
 )
 
 /** One drill rule: its Korean name and its icon key (`timeattackgeas_icon_...`). */
@@ -193,8 +195,9 @@ internal object SchaleDbScheduleParser {
             jpOnly,
             problems,
             lookups.multiFloorRaidBosses(),
-            rules,
+            rules?.first,
             parseWelfareEvents(items, welfareStudents, parsedEvents, problems),
+            rules?.second.orEmpty(),
         )
     }
 
@@ -206,7 +209,7 @@ internal object SchaleDbScheduleParser {
     private fun parseTimeAttackRules(
         raids: JsonNode,
         problems: MutableList<ScheduleProblem>,
-    ): Map<Int, List<DrillRule>>? {
+    ): Pair<Map<Int, List<DrillRule>>, Set<Int>>? {
         val list = raids.get("TimeAttackRules")?.takeIf { it.isArray }
         if (list == null) {
             problems += ScheduleProblem(TIME_ATTACK_RULES, "raids: TimeAttackRules is missing or not a list")
@@ -216,8 +219,14 @@ internal object SchaleDbScheduleParser {
             list
                 .filter { it.isObject && it.get("Id")?.let(::isInt) == true }
                 .associateBy { it.get("Id").intValue() }
+        val drills = raids.get("TimeAttack")?.takeIf { it.isArray }
+        if (drills == null) {
+            problems += ScheduleProblem(TIME_ATTACK_RULES, "raids: TimeAttack is missing or not a list")
+            return null
+        }
         val found = sortedMapOf<Int, List<DrillRule>>()
-        raids.get("TimeAttack")?.takeIf { it.isArray }?.forEach { drill ->
+        val unread = sortedSetOf<Int>()
+        drills.forEach { drill ->
             val id = drill.get("Id")?.takeIf(::isInt)?.intValue() ?: return@forEach
             try {
                 val levels = drill.get("Rules")?.takeIf { it.isArray } ?: throw EntryException("Rules is not a list")
@@ -235,10 +244,11 @@ internal object SchaleDbScheduleParser {
                         DrillRule(name, icon).takeUnless { LEFT_OUT_RULES.any { icon.startsWith(it) } }
                     }
             } catch (e: EntryException) {
+                unread += id
                 problems += ScheduleProblem(TIME_ATTACK_RULES, "raids: TimeAttack $id: ${e.message}")
             }
         }
-        return found
+        return found to unread
     }
 
     // -----------------------------------------------------------------------------------------
