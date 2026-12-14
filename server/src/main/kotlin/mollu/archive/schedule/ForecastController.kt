@@ -93,6 +93,8 @@ class ForecastService(
                     BOSSES.BANNER_FACE_X,
                     BOSSES.BANNER_FACE_Y,
                     BOSSES.BANNER_SCALE,
+                    BOSSES.ARMOR_TYPE,
+                    BOSSES.SUB_ARMOR_TYPE,
                 ).from(BOSSES)
                 .fetch()
                 .associateBy { it.value1()!! }
@@ -133,7 +135,14 @@ class ForecastService(
                 assault =
                     when (details) {
                         is TotalAssaultDetails -> {
-                            assault(details.bossKey, details.terrain, emptyList())
+                            // A Total Assault boss is hit by its armor type and its sub armor type, if any.
+                            val boss = bosses[details.bossKey]
+                            val armorTypes =
+                                listOfNotNull(
+                                    boss?.value8(),
+                                    boss?.value9(),
+                                ).mapNotNull { ArmorType.fromCode(it) }.distinct()
+                            assault(details.bossKey, details.terrain, armorTypes)
                         }
 
                         is GrandAssaultDetails -> {

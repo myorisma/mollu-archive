@@ -118,7 +118,7 @@ export function sampleForecast(changes: Partial<Forecast> = {}): Forecast {
           bossKey: 'test',
           bossName: '시험보스나',
           terrain: 'street',
-          armorTypes: [],
+          armorTypes: ['special', 'light'],
           portraitUrl: '/images/bosses/banner/test.png',
           lobbyBgUrl: '/images/bosses/lobby-bg/test/street.png',
           portraitFace: { x: 40, y: 30, scale: 1 },
