@@ -283,7 +283,13 @@ class ForecastApiTest {
 
         // Without it the card draws the drill gradient.
         dsl.execute("delete from raid_pictures where name = 'ground'")
-        assertNull(forecasts.forecast(now).items.firstNotNullOf { it.timeAttack }.groundUrl)
+        assertNull(
+            forecasts
+                .forecast(now)
+                .items
+                .firstNotNullOf { it.timeAttack }
+                .groundUrl,
+        )
     }
 
     /** Design standard 52.6: a 전술대항전 entry is a confirmed row with its map, or the stand-ins. */

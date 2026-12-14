@@ -67,10 +67,27 @@ class RaidPictureFillTest : BaseDataDbTest() {
             val jpeg = kind == RaidPictureKind.DRILL_ENEMY && name == RaidPictureKind.DRILL_GROUND
             val bytes =
                 when {
-                    webp -> TestWebp.bytes(index + 1)
+                    webp -> {
+                        TestWebp.bytes(index + 1)
+                    }
+
                     // A made-up JPEG: its signature and a few bytes; nothing decodes it.
-                    jpeg -> byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(), 1, 2, 3, index.toByte())
-                    else -> TestPng.bytes(index + 20 + kind.ordinal * 10)
+                    jpeg -> {
+                        byteArrayOf(
+                            0xFF.toByte(),
+                            0xD8.toByte(),
+                            0xFF.toByte(),
+                            0xE0.toByte(),
+                            1,
+                            2,
+                            3,
+                            index.toByte(),
+                        )
+                    }
+
+                    else -> {
+                        TestPng.bytes(index + 20 + kind.ordinal * 10)
+                    }
                 }
             val picture = RaidPicture(kind, name, sha256(bytes))
             folder.resolve(picture.fileName).writeBytes(bytes)
@@ -143,7 +160,8 @@ class RaidPictureFillTest : BaseDataDbTest() {
         // A PNG where the JPEG belongs is refused before anything is written.
         lines.clear()
         folder.resolve("ground.jpg").writeBytes(TestPng.bytes(7))
-        val png = listOf(RaidPicture(RaidPictureKind.DRILL_ENEMY, RaidPictureKind.DRILL_GROUND, sha256(TestPng.bytes(7))))
+        val png =
+            listOf(RaidPicture(RaidPictureKind.DRILL_ENEMY, RaidPictureKind.DRILL_GROUND, sha256(TestPng.bytes(7))))
         assertEquals(1, upload(RaidPictureKind.DRILL_ENEMY, png))
         assertTrue(lines.any { "is not an JPG file" in it }, lines.toString())
     }
