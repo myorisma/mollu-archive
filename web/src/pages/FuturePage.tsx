@@ -19,6 +19,7 @@ import {
   FALLBACK_NOTE,
   groupForecast,
   INTRO,
+  INTRO_KEEP,
   kindOnly,
   kindTone,
   mainStoryLabel,
@@ -74,7 +75,24 @@ export function FuturePage() {
       <h1 ref={heading} tabIndex={-1}>
         미래시
       </h1>
-      <p className="future-intro">{INTRO}</p>
+      <p className="future-intro">
+        {INTRO.map((sentence) => {
+          const [before, after] = sentence.split(INTRO_KEEP);
+          return (
+            <span key={sentence} className="future-intro-line">
+              {after === undefined ? (
+                sentence
+              ) : (
+                <>
+                  {before}
+                  <span className="future-intro-keep">{INTRO_KEEP}</span>
+                  {after}
+                </>
+              )}
+            </span>
+          );
+        })}
+      </p>
       {status && <p className="future-status">{status}</p>}
       {answer === null && <p role="status">불러오는 중입니다.</p>}
       {answer?.status === 'failed' && (

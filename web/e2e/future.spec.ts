@@ -113,6 +113,35 @@ test('the menu item opens the 미래시 and takes the focus to its heading', asy
   await expect(page.getByText('종합전술시험: 일정 확인 중')).toBeVisible();
 });
 
+// The intro: one line per sentence, "1~3주 어긋날" on one line, nothing wider than the page
+// (user decision 2026-12-15).
+for (const width of [320, 390, 1280]) {
+  test(`at ${width} the intro puts each sentence on its own line, "1~3주 어긋날" unbroken`, async ({
+    page,
+  }) => {
+    await serveForecast(page);
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/future');
+    const lines = page.locator('.future-intro-line');
+    await expect(lines).toHaveCount(3);
+    const tops = await lines.evaluateAll((each) =>
+      each.map((line) => line.getBoundingClientRect().top),
+    );
+    expect(tops[1], 'the second sentence starts a line').toBeGreaterThan(tops[0]);
+    expect(tops[2], 'the third sentence starts a line').toBeGreaterThan(tops[1]);
+    const keep = page.locator('.future-intro-keep');
+    await expect(keep).toHaveText('1~3주 어긋날');
+    const phrase = await keep.evaluate((element) => {
+      const rects = element.getClientRects();
+      const intro = (element.closest('.future-intro') as HTMLElement).getBoundingClientRect();
+      return { pieces: rects.length, right: rects[rects.length - 1].right, room: intro.right };
+    });
+    expect(phrase.pieces, 'the phrase on one line').toBe(1);
+    expect(phrase.right, 'the phrase inside the intro').toBeLessThanOrEqual(phrase.room + 0.5);
+    await expectFits(page, width, `the intro at ${width}`, { axe: false });
+  });
+}
+
 // axe can leave a pair it cannot settle out of its violations, so the kind word's colour is also
 // asserted: the kind colour pulled toward --ink, neither the raw kind colour nor --ink-muted.
 // A base name with no space wider than the 72px cell (53; no real one is): one line ending in "…",
