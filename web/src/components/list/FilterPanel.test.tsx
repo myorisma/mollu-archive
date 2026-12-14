@@ -7,7 +7,15 @@ import { FilterPanel, FoldedPanel } from './FilterPanel';
 
 afterEach(cleanup);
 
-function Panel({ start, owner = false }: { start: ListFilter; owner?: boolean }) {
+function Panel({
+  start,
+  owner = false,
+  loading = false,
+}: {
+  start: ListFilter;
+  owner?: boolean;
+  loading?: boolean;
+}) {
   const [filter, setFilter] = useState(start);
   const [open, setOpen] = useState(false);
   return (
@@ -18,6 +26,7 @@ function Panel({ start, owner = false }: { start: ListFilter; owner?: boolean })
       detail={{ open, setOpen }}
       liked={owner}
       visibility={owner}
+      loading={loading}
     />
   );
 }
@@ -47,6 +56,13 @@ describe('FilterPanel', () => {
     expect(
       container.querySelector('details')?.querySelector('section')?.getAttribute('aria-labelledby'),
     ).toBe(headings[0].id);
+  });
+
+  it('says the bosses are loading in the box, not "전체", while they load (51.4)', () => {
+    render(<Panel start={EMPTY_FILTER} loading />);
+    const box = screen.getByRole('combobox', { name: '보스' });
+    expect(box.textContent).toContain('불러오는 중');
+    expect(box.getAttribute('aria-disabled')).toBe('true');
   });
 
   it('has no reset while nothing is picked', () => {

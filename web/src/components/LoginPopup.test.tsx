@@ -385,6 +385,14 @@ describe('the passkey', () => {
     );
   });
 
+  it('reads "패스키 확인하는 중" while the browser asks, and is not pressed twice (51.4)', async () => {
+    passkeyBrowser(() => new Promise(() => {}));
+    await pressPasskey();
+
+    const button = within(popup()).getByRole('button', { name: '패스키 확인하는 중' });
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+  });
+
   it('says there is no passkey when the browser gives none, and asks the server nothing more', async () => {
     passkeyBrowser(() => Promise.reject(new DOMException('no', 'NotAllowedError')));
     const { server } = await pressPasskey();

@@ -352,7 +352,8 @@ function LoginStep({
           onClick={passkey}
         >
           <KeyMark />
-          패스키로 로그인
+          {/* Busy reads as text, not as a dimmed button (51.4). */}
+          {busy ? '패스키 확인하는 중' : '패스키로 로그인'}
         </button>
         <p id={noteId} className="login-note">
           패스키는 내 정보에서 등록한 뒤에 쓸 수 있어요.
