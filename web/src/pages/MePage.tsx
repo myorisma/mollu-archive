@@ -288,7 +288,11 @@ function LoginMethods({ me }: { me: Me }) {
                   aria-describedby={kept ? rowHintId : undefined}
                   aria-haspopup={kept ? undefined : 'dialog'}
                   onClick={(event) => {
-                    if (kept) return;
+                    // The last sign-in cannot go: the press moves the focus to the reason (51.4).
+                    if (kept) {
+                      document.getElementById(rowHintId)?.focus();
+                      return;
+                    }
                     unlinkOpener.current = event.currentTarget;
                     setUnlinkError(null);
                     setUnlinking(provider);
@@ -315,7 +319,7 @@ function LoginMethods({ me }: { me: Me }) {
                 </button>
               )}
               {kept && (
-                <p id={rowHintId} className="hint account-hint">
+                <p id={rowHintId} className="hint account-hint" tabIndex={-1}>
                   {hint}
                 </p>
               )}
@@ -429,10 +433,17 @@ function WithdrawDialog({
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const ready = confirmed && !busy;
+  const checkRef = useRef<HTMLInputElement>(null);
+  // A press without the check moves the focus to it, its hint its error (51.4).
+  const [missed, setMissed] = useState(false);
 
   async function onConfirm() {
-    if (!ready) return;
+    if (busy) return;
+    if (!confirmed) {
+      setMissed(true);
+      checkRef.current?.focus();
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -480,8 +491,11 @@ function WithdrawDialog({
         </p>
         <label className="check">
           <input
+            ref={checkRef}
             type="checkbox"
             checked={confirmed}
+            aria-invalid={(missed && !confirmed) || undefined}
+            aria-describedby={hintId}
             aria-disabled={busy || undefined}
             onChange={(event) => {
               if (!busy) setConfirmed(event.target.checked);
@@ -489,7 +503,7 @@ function WithdrawDialog({
           />
           되돌릴 수 없다는 것을 확인했습니다
         </label>
-        <p id={hintId} className="hint">
+        <p id={hintId} className={missed && !confirmed ? 'hint error' : 'hint'}>
           확인에 체크하면 탈퇴할 수 있습니다.
         </p>
       </div>
@@ -502,7 +516,7 @@ function WithdrawDialog({
         <button
           type="button"
           className="tool-button danger"
-          aria-disabled={!ready || undefined}
+          aria-disabled={busy || undefined}
           aria-describedby={hintId}
           onClick={onConfirm}
         >

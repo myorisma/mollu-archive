@@ -202,15 +202,31 @@ describe('step 2: 가입', () => {
     const dialog = popup('가입');
     expect(within(dialog).getByText(/Discord 계정으로 처음 오셨어요/)).toBeTruthy();
     const submit = within(dialog).getByRole('button', { name: '가입하기' });
-    expect(submit.getAttribute('aria-disabled')).toBe('true');
+    expect(submit.hasAttribute('aria-disabled')).toBe(false);
     expect(submit.className).toContain('ig-final');
 
-    fireEvent.change(within(dialog).getByRole('textbox', { name: '닉네임' }), {
-      target: { value: '새선생' },
-    });
-    fireEvent.click(within(dialog).getByRole('checkbox', { name: /이용약관.*동의합니다/ }));
-    fireEvent.click(within(dialog).getByRole('checkbox', { name: '만 14세 이상입니다' }));
-    expect(submit.getAttribute('aria-disabled')).toBe('false');
+    // direction.md 51.4: a press with a field missing focuses the first one, its hint its
+    // description, and sends nothing.
+    const nameBox = within(dialog).getByRole('textbox', { name: '닉네임' });
+    const terms = within(dialog).getByRole('checkbox', { name: /이용약관.*동의합니다/ });
+    const adult = within(dialog).getByRole('checkbox', { name: '만 14세 이상입니다' });
+    fireEvent.click(submit);
+    await act(() => settle());
+    expect(document.activeElement).toBe(nameBox);
+    expect(nameBox.getAttribute('aria-invalid')).toBe('true');
+    expect(server.sent.some((request) => request.method === 'POST')).toBe(false);
+
+    fireEvent.change(nameBox, { target: { value: '새선생' } });
+    fireEvent.click(submit);
+    await act(() => settle());
+    expect(document.activeElement).toBe(terms);
+    expect(document.getElementById(terms.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
+      '닉네임을 입력하고 두 항목에 체크하면 가입할 수 있어요.',
+    );
+
+    fireEvent.click(terms);
+    fireEvent.click(adult);
+    expect(terms.getAttribute('aria-invalid')).toBeNull();
     fireEvent.click(submit);
     await act(() => settle());
 

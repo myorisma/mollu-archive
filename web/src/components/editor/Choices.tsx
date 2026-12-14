@@ -25,6 +25,7 @@ export function Choices<T extends string>({
   why,
   className,
   words = false,
+  error = null,
 }: {
   legend: ReactNode;
   name: string;
@@ -34,8 +35,12 @@ export function Choices<T extends string>({
   why?: string | null;
   className?: string;
   words?: boolean;
+  /** What is wrong with the row (nothing picked where a pick is needed), under it (51.4). */
+  error?: string | null;
 }) {
   const whyId = useId();
+  const errorId = useId();
+  const describedBy = [why ? whyId : null, error ? errorId : null].filter(Boolean).join(' ');
   const box = words ? 'segment' : 'choice';
   const items = choices.map((choice) => (
     <label
@@ -49,6 +54,7 @@ export function Choices<T extends string>({
         value={choice.value}
         checked={choice.value === value}
         aria-disabled={choice.off || undefined}
+        aria-invalid={error ? true : undefined}
         onChange={() => {
           if (!choice.off) onChange(choice.value);
         }}
@@ -59,13 +65,18 @@ export function Choices<T extends string>({
   ));
   return (
     <div className={className}>
-      <fieldset className="choices" aria-describedby={why ? whyId : undefined}>
+      <fieldset className="choices" aria-describedby={describedBy || undefined}>
         <legend>{legend}</legend>
         {words ? <span className="segments is-words">{items}</span> : items}
       </fieldset>
       {why && (
         <p id={whyId} className="choice-why">
           {why}
+        </p>
+      )}
+      {error && (
+        <p id={errorId} className="hint error">
+          {error}
         </p>
       )}
     </div>
