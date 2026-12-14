@@ -110,6 +110,8 @@ data class SchaleDbSchedule(
      * unless the events file is the one missing); then the stored values are kept.
      */
     val welfareEvents: Map<Int, Int>? = null,
+    /** Drills whose rules did not read (a [problems] entry says why): their stored rules are kept. */
+    val timeAttackRulesUnread: Set<Int> = emptySet(),
 )
 
 /** One drill rule: its Korean name and its icon key (`timeattackgeas_icon_...`). */
@@ -193,8 +195,9 @@ internal object SchaleDbScheduleParser {
             jpOnly,
             problems,
             lookups.multiFloorRaidBosses(),
-            rules,
+            rules?.first,
             parseWelfareEvents(items, welfareStudents, parsedEvents, problems),
+            rules?.second.orEmpty(),
         )
     }
 
@@ -206,7 +209,7 @@ internal object SchaleDbScheduleParser {
     private fun parseTimeAttackRules(
         raids: JsonNode,
         problems: MutableList<ScheduleProblem>,
-    ): Map<Int, List<DrillRule>>? {
+    ): Pair<Map<Int, List<DrillRule>>, Set<Int>>? {
         val list = raids.get("TimeAttackRules")?.takeIf { it.isArray }
         if (list == null) {
             problems += ScheduleProblem(TIME_ATTACK_RULES, "raids: TimeAttackRules is missing or not a list")
@@ -216,8 +219,14 @@ internal object SchaleDbScheduleParser {
             list
                 .filter { it.isObject && it.get("Id")?.let(::isInt) == true }
                 .associateBy { it.get("Id").intValue() }
+        val drills = raids.get("TimeAttack")?.takeIf { it.isArray }
+        if (drills == null) {
+            problems += ScheduleProblem(TIME_ATTACK_RULES, "raids: TimeAttack is missing or not a list")
+            return null
+        }
         val found = sortedMapOf<Int, List<DrillRule>>()
-        raids.get("TimeAttack")?.takeIf { it.isArray }?.forEach { drill ->
+        val unread = sortedSetOf<Int>()
+        drills.forEach { drill ->
             val id = drill.get("Id")?.takeIf(::isInt)?.intValue() ?: return@forEach
             try {
                 val levels = drill.get("Rules")?.takeIf { it.isArray } ?: throw EntryException("Rules is not a list")
@@ -235,10 +244,11 @@ internal object SchaleDbScheduleParser {
                         DrillRule(name, icon).takeUnless { LEFT_OUT_RULES.any { icon.startsWith(it) } }
                     }
             } catch (e: EntryException) {
+                unread += id
                 problems += ScheduleProblem(TIME_ATTACK_RULES, "raids: TimeAttack $id: ${e.message}")
             }
         }
-        return found
+        return found to unread
     }
 
     // -----------------------------------------------------------------------------------------
@@ -331,9 +341,11 @@ internal object SchaleDbScheduleParser {
                 .filter { it.runType == EventRunType.FIRST && it.jp != null }
                 .associate { it.eventId to it.jp!!.startsAt }
         val listing = mutableMapOf<Int, MutableSet<Int>>()
+        var currencies = 0
         for (item in root.values()) {
             val eventId = item.get("EventId")?.takeIf(::isInt)?.intValue() ?: continue
             val bonus = item.get("EventBonus")?.get("Jp")?.takeIf { it.isArray } ?: continue
+            currencies++
             for (pair in bonus.values()) {
                 val student =
                     pair
@@ -343,6 +355,12 @@ internal object SchaleDbScheduleParser {
                         ?.intValue() ?: continue
                 if (student in welfareStudents) listing.getOrPut(student) { mutableSetOf() } += eventId
             }
+        }
+        // A file with no event currency at all is not SchaleDB's items list as we know it: clearing
+        // every student's event on it would be wrong, so the stored values are kept.
+        if (currencies == 0) {
+            problems += ScheduleProblem(WELFARE_STUDENT, "items: no item has an EventId and an EventBonus.Jp list")
+            return null
         }
         return listing
             .mapNotNull { (student, ids) ->

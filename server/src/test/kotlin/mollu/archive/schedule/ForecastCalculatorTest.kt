@@ -208,6 +208,58 @@ class ForecastCalculatorTest {
             listOf(null, null, null),
             calculate(now = kst("2026-12-12T12:00"), seasons = beta).items.map { it.season },
         )
+
+        // After a number, a Korean round without one has none, and the count goes on from the number.
+        val later =
+            seasons +
+                season(
+                    12,
+                    jp = false,
+                    TotalAssaultDetails("hod", Terrain.OUTDOOR),
+                    "2026-12-17T11:00",
+                    jpSeasonId = 2,
+                    display = null,
+                )
+        assertEquals(
+            listOf(88, null, 89),
+            calculate(now = kst("2026-12-12T12:00"), seasons = later).items.map { it.season },
+        )
+    }
+
+    /** Review of PR 226: the source ID is the record's when the entry has none (entries may leave it out). */
+    @Test
+    fun `a multi floor raid entry without an ID counts by its record, and an ID-less round has no number`() {
+        fun idless(
+            terrain: Terrain,
+            armor: ArmorType,
+        ) = MultiFloorRaidDetails(null, terrain, listOf(armor), null)
+        val result =
+            calculate(
+                now = kst("2026-12-10T12:00"),
+                globalObservations =
+                    listOf(
+                        observation(
+                            Region.GLOBAL,
+                            raid(1000002, Terrain.STREET, ArmorType.LIGHT),
+                            "2026-12-09T11:00",
+                            7,
+                        ),
+                    ),
+                entries =
+                    listOf(
+                        // Merged with the anchor's record: the anchor still.
+                        entry(idless(Terrain.STREET, ArmorType.LIGHT), "2026-12-09T11:00", "2026-12-16T11:00"),
+                        // No record and no ID: no number, and the next round is still 31.
+                        entry(idless(Terrain.INDOOR, ArmorType.HEAVY), "2026-12-23T11:00", "2026-12-30T11:00"),
+                        entry(
+                            raid(1000003, Terrain.OUTDOOR, ArmorType.SPECIAL),
+                            "2027-01-06T11:00",
+                            "2027-01-13T11:00",
+                        ),
+                    ),
+            )
+
+        assertEquals(listOf(30, null, 31), result.items.map { it.season })
     }
 
     /** Spec 8 v1.185: 제약해제결전 30 is ID 1000002 opened in Korea on 2026-12-09, by source ID. */

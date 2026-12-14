@@ -186,7 +186,8 @@ internal class ScheduleImportRun(
                     }
                 }
         }
-        val gone = stored.keys - list.keys
+        // A drill whose rules did not read keeps its stored row.
+        val gone = stored.keys - list.keys - data.schedule.timeAttackRulesUnread
         if (gone.isNotEmpty()) dsl.deleteFrom(t).where(t.TIME_ATTACK_ID.`in`(gone)).execute()
         return counts.copy(removed = gone.size)
     }

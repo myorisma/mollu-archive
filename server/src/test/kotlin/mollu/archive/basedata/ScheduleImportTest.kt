@@ -578,6 +578,20 @@ class ScheduleImportTest : BaseDataDbTest() {
         assertEquals(ScheduleCounts(added = 1, changed = 1, removed = 1), third.details!!.schedule.timeAttackRules)
         assertEquals(listOf(1, 9), ruleRows().map { it.first })
 
+        // A rule of drill 1 that no longer reads: its stored rules are kept, not removed.
+        val renamed = ruleRows().first()
+        val broken =
+            raidsChanged {
+                it
+                    .replace(
+                        """"Id": 2, "IsReleased": [true, false, false]""",
+                        """"Id": 9, "IsReleased": [true, false, false]""",
+                    ).replace("""{"Id": 14}]]""", """{"Id": 15}]]""")
+            }
+        val unread = importerWith().run(ImportTrigger.COMMAND, laterAnd(broken))
+        assertEquals(ScheduleCounts(unchanged = 1), unread.details!!.schedule.timeAttackRules)
+        assertEquals(listOf(renamed, 9 to "[]"), ruleRows())
+
         val gone = raidsChanged { it.replace(""""TimeAttackRules"""", """"Gone"""") }
         val fourth = importerWith().run(ImportTrigger.COMMAND, laterAnd(gone))
         assertEquals(ImportResult.EXIT_ATTENTION, fourth.exitCode)
