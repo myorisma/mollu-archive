@@ -269,11 +269,13 @@ class ScheduleDraftCheck(
             }
 
             is ScheduleEntryInput.MultiFloorRaid -> {
+                val recorded = entry.multiFloorRaidId?.let { known.multiFloorRaids[it] }
                 MultiFloorRaidDetails(
                     entry.multiFloorRaidId,
                     entry.terrain,
                     entry.armorTypes,
-                    entry.multiFloorRaidId?.let { known.multiFloorRaids[it]?.bossName },
+                    recorded?.bossName,
+                    recorded?.bossKey,
                 )
             }
 
