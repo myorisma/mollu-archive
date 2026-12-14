@@ -744,6 +744,47 @@ for (const size of ['1920', '1280', 'edge'] as const) {
   });
 }
 
+// 52.1: the column alone decides. Between a phone and 40rem the window rules of the shared band
+// must not reach the card: in a column of 34rem or more it is the side-by-side card, under it the
+// stacked one, and either way whole (576 is just under 34rem, 600 and 639 over).
+for (const width of [576, 600, 639]) {
+  test(`at ${width} a raid card follows its column alone, nothing clipped`, async ({ page }) => {
+    await serveForecast(page);
+    await serveRaidPictures(page);
+    await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: raidForecast() }));
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/future');
+    await waitForRows(page);
+
+    const cards = page.locator('.future-card');
+    expect(await cards.count()).toBeGreaterThan(1);
+    for (const card of await cards.all()) {
+      const fit = await card.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        const art = element.querySelector('.ig-art') as HTMLElement;
+        const text = (element.querySelector('.ig-text') as HTMLElement).getBoundingClientRect();
+        const words = [...element.querySelectorAll('.ig-text *')].map((each) =>
+          each.getBoundingClientRect(),
+        );
+        return {
+          wide: (element.closest('.future-group') as HTMLElement).clientWidth >= 544,
+          stacked: getComputedStyle(element).getPropertyValue('--card-h').trim() === 'auto',
+          artInFlow: getComputedStyle(art).position !== 'absolute',
+          clipped:
+            text.bottom > box.bottom + 0.5 ||
+            words.some((rect) => rect.width > 0 && rect.bottom > box.bottom + 0.5),
+        };
+      });
+      expect({ stacked: fit.stacked, artInFlow: fit.artInFlow, clipped: fit.clipped }).toEqual({
+        stacked: !fit.wide,
+        artInFlow: !fit.wide,
+        clipped: false,
+      });
+    }
+    await expectFits(page, width, `the raid cards at ${width}`, { axe: false });
+  });
+}
+
 // 52.1 on a phone: line 2 of a stacked card wraps only between its chips, each chip whole and
 // inside the card; line 1 (the name and the season chip) stays one line.
 for (const width of [390, 320]) {

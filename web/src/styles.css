@@ -11041,7 +11041,9 @@ li[data-dnd-dragging] > .drag-handle {
 
 /* 390: the boss gets a band of its own on top, in the flow (a full party leaves no room beside the
    words): the whole picture across the card, a little shorter than the picture and cropped around
-   the face's height. The words and the party follow. The scale is not used here. */
+   the face's height. The words and the party follow. The scale is not used here. A 미래시 card
+   goes by its column instead (52.1), so these window rules leave it alone (:where keeps the
+   selectors' weight). */
 @media (width < 40rem) {
   .mine-item {
     --card-h: auto;
@@ -11051,7 +11053,7 @@ li[data-dnd-dragging] > .drag-handle {
     padding: 0 var(--space-3) var(--space-2) var(--space-4);
   }
 
-  .ig-art {
+  .ig-art:where(:not(.future-card *)) {
     position: relative;
     inset: auto;
     display: block;
@@ -11061,14 +11063,14 @@ li[data-dnd-dragging] > .drag-handle {
     mask-image: linear-gradient(to bottom, #000 80%, transparent);
   }
 
-  .ig-boss {
+  .ig-boss:where(:not(.future-card *)) {
     top: clamp(-29%, 50% - var(--fy) * 1.29%, 0%);
     left: 0;
     width: 100%;
     height: auto;
   }
 
-  .ig-none {
+  .ig-none:where(:not(.future-card *)) {
     /* At the top of the band, above the strip's fade, so the longest name fits (direction.md 5.8). */
     top: 1.25rem;
     right: var(--space-4);
@@ -11076,7 +11078,7 @@ li[data-dnd-dragging] > .drag-handle {
     font-size: var(--size-xl);
   }
 
-  .ig-scrim {
+  .ig-scrim:where(:not(.future-card *)) {
     background: linear-gradient(
       to right,
       var(--mine-scrim-start),
@@ -11086,16 +11088,16 @@ li[data-dnd-dragging] > .drag-handle {
     mask-image: linear-gradient(to bottom, transparent 3.5rem, #000 5.5rem);
   }
 
-  .ig-text {
+  .ig-text:where(:not(.future-card *)) {
     position: relative;
     inset: auto;
   }
 
-  .ig-top {
+  .ig-top:where(:not(.future-card *)) {
     gap: 0 var(--space-2);
   }
 
-  .ig-boss-name,
+  .ig-boss-name:where(:not(.future-card *)),
   .ig-diff {
     font-size: 1.125rem;
   }
@@ -11127,7 +11129,7 @@ li[data-dnd-dragging] > .drag-handle {
     line-clamp: 2;
   }
 
-  .ig-meta {
+  .ig-meta:where(:not(.future-card *)) {
     --meta-gap: 0.75rem;
     font-size: 0.8125rem;
   }
@@ -11142,7 +11144,7 @@ li[data-dnd-dragging] > .drag-handle {
   }
 
   /* Below the band the whole card has the gradient: the row needs no band of its own. */
-  .ig-meta::after {
+  .ig-meta:where(:not(.future-card *))::after {
     content: none;
   }
 
