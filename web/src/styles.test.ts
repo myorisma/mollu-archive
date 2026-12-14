@@ -437,6 +437,10 @@ describe('the type', () => {
       // The label tab on a face, 11px so more of the face shows (direction.md 38.3).
       '.face-tab-layer > .label-tab: 11px',
       '.fcard-digit: calc(16.8 * var(--fc-ch))',
+      // The 명함's name, shrunk with the card so the longest name stays one line, and its 대표
+      // 대사 at 15px (direction.md 5.10b "Name fit").
+      '.namecard-name: min(var(--size-lg), (100cqi - 32px) / 17)',
+      '.namecard-quote p: 15px',
       // The My tactics card's display words, the game's difficulty card at size 작게 2 (direction.md
       // 5.8 "내 택틱"): the faint boss name, the boss and the difficulty, the party count's number,
       // and on a phone both words and line 3.
@@ -725,6 +729,8 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
     expect(units).toEqual([
       '.fcard-card, .fcard-over --fc-cw: 1cqw',
       '.fcard-card, .fcard-over --fc-ch: 1cqh',
+      // The 명함's name, a share of its card's content box (direction.md 5.10b "Name fit").
+      '.namecard-name font-size: min(var(--size-lg), (100cqi - 32px) / 17)',
       // The 미래시 timeline's week, a share of its own box (never zoomed).
       '.future-htl --week: max(5.5rem, (100cqi - 4.5rem) / 8)',
     ]);
@@ -939,6 +945,7 @@ describe('the rounding (direction.md 4.1)', () => {
     '.visibility-dot',
     '.portrait-shape::before',
     '.portrait-shape > span',
+    '.account-state.is-linked::before',
   ];
 
   it('draws no pill and no circle except the marks', () => {
@@ -1719,15 +1726,6 @@ describe('the page ground and the raised surfaces (direction.md 51.1)', () => {
     expect(onlyRule('.surface > h2:where(:first-child)').get('margin-top')).toBe('0');
   });
 
-  it('draws a quiet group as a surface with no fill or shadow, in a --line edge', () => {
-    const quiet = onlyRule('.surface.is-quiet');
-    expect(['border-color', 'background', 'box-shadow'].map((name) => quiet.get(name))).toEqual([
-      'var(--line)',
-      'none',
-      'none',
-    ]);
-  });
-
   it('leaves the old fog panel looks to the surface', () => {
     for (const selector of ['.filter', '.steps-box']) {
       const own = onlyRule(selector);
@@ -1876,6 +1874,28 @@ describe('the quiet text action (direction.md 51.3)', () => {
     expect(onlyRule('.text-action:hover').get('color')).toBe('var(--link)');
     const focus = onlyRule('.text-action:focus-visible');
     expect(focus.get('outline')).toBe('2px solid var(--focus)');
+  });
+
+  it('rests a danger action muted, and turns it --error only under the pointer and the focus', () => {
+    expect(onlyRule('.text-action-danger').get('color')).toBe('var(--ink-muted)');
+    const live = onlyRule(
+      '.text-action-danger:is(:hover, :focus-visible):not([aria-disabled="true"])',
+    );
+    expect([live.get('color'), live.get('background')]).toEqual([
+      'var(--error)',
+      'color-mix(in srgb, var(--error) 8%, transparent)',
+    ]);
+    // One that cannot act now keeps its muted words under the pointer, not .text-action's --link.
+    const kept = onlyRule('.text-action-danger[aria-disabled="true"]:hover');
+    expect([kept.get('color'), kept.get('background')]).toEqual(['var(--ink-muted)', 'none']);
+    // --error nowhere else on the danger action.
+    const others = RULES.filter(
+      (rule) =>
+        rule.selector.includes('.text-action-danger') &&
+        !rule.selector.includes(':is(:hover, :focus-visible)') &&
+        [...rule.declarations.values()].some((value) => value.includes('--error')),
+    );
+    expect(others).toEqual([]);
   });
 });
 

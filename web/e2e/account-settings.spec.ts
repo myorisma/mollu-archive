@@ -133,7 +133,7 @@ test('a new member sees the rows, the kept last account and the withdrawal secti
   await expect(row(page, 'Discord').getByRole('button')).toHaveCount(0);
   await expect(page.getByText(/둘 다 연결해 두면/)).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 3, name: '패스키' })).toBeVisible();
-  await expect(page.getByRole('main').getByRole('button', { name: '탈퇴하기' })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('button', { name: '회원 탈퇴' })).toBeVisible();
 
   // Every row is 56px or more, its button 44px.
   const rowBox = await google.boundingBox();
@@ -213,7 +213,7 @@ test('leaving deletes the account and lands home with "탈퇴했습니다." once
 }, testInfo) => {
   const memberId = await signUpAndOpen(page);
 
-  await page.getByRole('main').getByRole('button', { name: '탈퇴하기' }).click();
+  await page.getByRole('main').getByRole('button', { name: '회원 탈퇴' }).click();
   const dialog = page.getByRole('dialog', { name: '탈퇴할까요?' });
   await expect(dialog.getByRole('button', { name: '취소' })).toBeFocused();
   const leave = dialog.getByRole('button', { name: '탈퇴하기' });

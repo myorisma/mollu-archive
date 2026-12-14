@@ -33,6 +33,12 @@ const MESSAGES: Record<ErrorCode, string> = {
   // A name the registration refused (PasskeyLabelFilter): the field's own rule, sent around it.
   invalidPasskeyLabel:
     '쓸 수 없는 패스키 이름입니다. 앞뒤 공백을 뺀 1~40자로, 줄바꿈 같은 제어 문자 없이 입력해 주세요.',
+  // The 명함's fields (spec 6.2, 8).
+  invalidFriendCode: '친구 코드는 영문 대문자 6~12자입니다.',
+  invalidMemberCode: '회원 코드는 영문 대문자와 숫자 10~16자입니다.',
+  invalidNamecardLine:
+    '쓸 수 없는 대사입니다. 보이지 않는 글자나 줄바꿈 없이 1~40자로 입력해 주세요.',
+  studentNotFound: '없는 학생입니다. 다시 골라 주세요.',
   // The account settings' (direction.md 5.10b "Codes"): none of them names a provider.
   lastSocialAccount: 'Google이나 Discord 가운데 하나는 남아 있어야 해서 끊을 수 없습니다.',
   identityNotFound: '이미 끊은 연결입니다.',

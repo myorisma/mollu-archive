@@ -1,40 +1,77 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import {
+  type FormEvent,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import { useAccount } from '../account';
-import { deletePasskey, fetchMyPasskeys, type Passkey } from '../api';
-import { errorMessage, hasCode } from '../errorMessages';
-import { isUnauthenticated, registerPasskey } from '../passkey';
+import { deletePasskey, fetchMyPasskeys, type Passkey, renamePasskey } from '../api';
+import { codeMessage, errorMessage, hasCode } from '../errorMessages';
+import { isUnauthenticated, type PasskeyOutcome, registerPasskey } from '../passkey';
 import { textLength } from '../tactic/limits';
-import { ConfirmDialog } from './Dialog';
+import { ConfirmDialog, Dialog } from './Dialog';
+import { useGameButton } from './GameButton';
+import { EditButton, InlineEdit } from './InlineEdit';
 
 const day = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'long', timeZone: 'Asia/Seoul' });
 
-/** The longest name the field takes (AI proposal: the list row stays one line). */
+/** The longest name the server takes (PasskeyLabelFilter): the list row stays one line. */
 export const PASSKEY_LABEL_MAX = 40;
+
+/** The name rule of the server (PasskeyLabelFilter): 1 to 40 after trimming, no control character. */
+export function labelProblem(raw: string): string | null {
+  const label = raw.trim();
+  const length = textLength(label);
+  if (length < 1 || length > PASSKEY_LABEL_MAX || /\p{Cc}/u.test(label)) {
+    return codeMessage('invalidPasskeyLabel');
+  }
+  return null;
+}
+
+/** The first "패스키 N" no passkey of the list is named. */
+export function nextLabel(passkeys: readonly Passkey[]): string {
+  const taken = new Set(passkeys.map((passkey) => passkey.label));
+  let number = passkeys.length + 1;
+  while (taken.has(`패스키 ${number}`)) number += 1;
+  return `패스키 ${number}`;
+}
+
+/** What a registration that did not end in a passkey says (direction.md 5.10a). */
+function failureText(outcome: Exclude<PasskeyOutcome, { kind: 'done' }>): string {
+  switch (outcome.kind) {
+    case 'none':
+      return '패스키를 등록하지 않았습니다. 다시 누르면 등록할 수 있습니다.';
+    case 'exists':
+      return '이 기기에는 이미 등록한 패스키가 있습니다.';
+    case 'unsupported':
+      return '이 브라우저에서는 패스키를 쓸 수 없습니다.';
+    case 'failed':
+      return errorMessage(outcome.error, '패스키를 등록하지 못했습니다.');
+    default:
+      return '패스키를 등록하지 못했습니다.';
+  }
+}
 
 type Result = { kind: 'done'; text: string } | { kind: 'failed'; text: string } | null;
 
 /**
- * 내 정보's passkeys (spec 3.2, 7: registration is built with the login popup, 2026-12-04): the
- * list, "패스키 등록", and a delete for each. A passkey registered here signs in from the login
- * popup next time. The look follows the screen's other sections (AI proposal).
+ * 내 정보's passkeys under 로그인 방법 (spec 3.2, 7; direction.md 5.10b "The 명함 restructure"): the
+ * h3 row with "+ 패스키 추가", which opens the add dialog, and a row per passkey with its name and
+ * ✎, the date, and 삭제.
  */
-export function PasskeySection({ level = 2 }: { level?: 2 | 3 } = {}) {
-  // Under the "로그인 방법" section of 내 정보 it is an h3 (direction.md 5.10b).
-  const Heading = level === 3 ? 'h3' : 'h2';
+export function PasskeySection() {
   const { setSessionEnded } = useAccount();
   const titleId = useId();
-  const hintId = useId();
-  const labelId = useId();
-  const tooLongId = useId();
-  const [label, setLabel] = useState('');
-  // Counted as the server counts it (code points), not as `maxLength` (UTF-16 units).
-  const tooLong = textLength(label.trim()) > PASSKEY_LABEL_MAX;
   const [passkeys, setPasskeys] = useState<Passkey[] | null>(null);
   const [listFailed, setListFailed] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result>(null);
+  const [adding, setAdding] = useState(false);
   const [deleting, setDeleting] = useState<Passkey | null>(null);
-  const registerButton = useRef<HTMLButtonElement>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
   // The 삭제 that opened the confirm, named because WebKit does not focus a clicked button.
   const deleteOpener = useRef<HTMLElement | null>(null);
 
@@ -68,35 +105,23 @@ export function PasskeySection({ level = 2 }: { level?: 2 | 3 } = {}) {
     return () => controller.abort();
   }, [load]);
 
-  async function register() {
-    if (busy || tooLong) return;
-    setBusy(true);
+  async function rename(passkey: Passkey, draft: string): Promise<string | null> {
+    const label = draft.trim();
+    if (label === passkey.label) return null;
     setResult(null);
-    const outcome = await registerPasskey(label.trim() || defaultLabel);
-    setBusy(false);
-    if (outcome.kind === 'done') {
-      setLabel('');
-      setResult({ kind: 'done', text: '패스키를 등록했습니다.' });
-      load();
-    } else if (outcome.kind === 'none') {
-      setResult({
-        kind: 'failed',
-        text: '패스키를 등록하지 않았습니다. 다시 누르면 등록할 수 있습니다.',
-      });
-    } else if (outcome.kind === 'exists') {
-      setResult({ kind: 'failed', text: '이 기기에는 이미 등록한 패스키가 있습니다.' });
-    } else if (outcome.kind === 'unsupported') {
-      setResult({ kind: 'failed', text: '이 브라우저에서는 패스키를 쓸 수 없습니다.' });
-    } else if (outcome.kind === 'failed' && !ended(outcome.error)) {
-      setResult({
-        kind: 'failed',
-        text: errorMessage(outcome.error, '패스키를 등록하지 못했습니다.'),
-      });
+    try {
+      await renamePasskey(passkey.id, label);
+      setPasskeys(
+        (list) => list?.map((each) => (each.id === passkey.id ? { ...each, label } : each)) ?? null,
+      );
+      setResult({ kind: 'done', text: '패스키 이름을 수정했습니다.' });
+      return null;
+    } catch (error: unknown) {
+      if (ended(error)) return null;
+      if (hasCode(error, 'passkeyNotFound')) load();
+      return errorMessage(error, '패스키 이름을 수정하지 못했습니다.');
     }
   }
-
-  // An empty name gets the next number, as the placeholder shows.
-  const defaultLabel = `패스키 ${(passkeys?.length ?? 0) + 1}`;
 
   async function remove(passkey: Passkey) {
     setDeleting(null);
@@ -110,16 +135,26 @@ export function PasskeySection({ level = 2 }: { level?: 2 | 3 } = {}) {
         setResult({ kind: 'failed', text: errorMessage(error, '패스키를 삭제하지 못했습니다.') });
       }
     }
-    registerButton.current?.focus();
+    addButton.current?.focus();
   }
 
   return (
     <section aria-labelledby={titleId} className="passkeys">
-      <Heading id={titleId}>패스키</Heading>
-      <p id={hintId} className="hint">
-        패스키를 등록하면 다음부터 로그인 팝업의 "패스키로 로그인"으로 로그인할 수 있습니다. 이름은
-        목록에서 알아보는 데 씁니다.
-      </p>
+      <div className="passkeys-head">
+        <h3 id={titleId}>패스키</h3>
+        <button
+          ref={addButton}
+          type="button"
+          className="text-action"
+          aria-haspopup="dialog"
+          onClick={() => {
+            setResult(null);
+            setAdding(true);
+          }}
+        >
+          + 패스키 추가
+        </button>
+      </div>
       {listFailed && (
         <p role="alert" className="error">
           {listFailed}
@@ -130,60 +165,46 @@ export function PasskeySection({ level = 2 }: { level?: 2 | 3 } = {}) {
         <ul className="passkey-list" role="list">
           {passkeys.map((passkey) => (
             <li key={passkey.id}>
-              <span className="passkey-label">{passkey.label}</span>
-              {passkey.createdAt && (
-                <span className="passkey-date">
-                  <time dateTime={passkey.createdAt}>
-                    {day.format(new Date(passkey.createdAt))}
-                  </time>{' '}
-                  등록
-                </span>
+              <span className="passkey-text">
+                <InlineEdit
+                  className="passkey-name-line"
+                  label="패스키 이름"
+                  value={passkey.label}
+                  onEditing={(open) => setEditing(open ? passkey.id : null)}
+                  view={(opener) => (
+                    <span className="passkey-label-row">
+                      <span className="passkey-label">{passkey.label}</span>
+                      <EditButton label="패스키 이름 수정" opener={opener} />
+                    </span>
+                  )}
+                  check={labelProblem}
+                  save={(draft) => rename(passkey, draft)}
+                />
+                {passkey.createdAt && editing !== passkey.id && (
+                  <span className="passkey-date">
+                    <time dateTime={passkey.createdAt}>
+                      {day.format(new Date(passkey.createdAt))}
+                    </time>{' '}
+                    등록
+                  </span>
+                )}
+              </span>
+              {editing !== passkey.id && (
+                <button
+                  type="button"
+                  className="text-action text-action-danger"
+                  aria-label={`삭제: ${passkey.label}`}
+                  onClick={(event) => {
+                    deleteOpener.current = event.currentTarget;
+                    setDeleting(passkey);
+                  }}
+                >
+                  삭제
+                </button>
               )}
-              <button
-                type="button"
-                className="tool-button danger"
-                aria-label={`삭제: ${passkey.label}`}
-                onClick={(event) => {
-                  deleteOpener.current = event.currentTarget;
-                  setDeleting(passkey);
-                }}
-              >
-                삭제
-              </button>
             </li>
           ))}
         </ul>
-      )}
-      <p className="passkey-new">
-        <label className="passkey-name-label" htmlFor={labelId}>
-          패스키 이름
-        </label>
-        <input
-          id={labelId}
-          className="passkey-name"
-          type="text"
-          value={label}
-          placeholder={defaultLabel}
-          aria-invalid={tooLong || undefined}
-          aria-describedby={tooLong ? tooLongId : undefined}
-          readOnly={busy}
-          onChange={(event) => setLabel(event.target.value)}
-        />
-        <button
-          ref={registerButton}
-          type="button"
-          className="button"
-          aria-disabled={busy || tooLong || undefined}
-          aria-describedby={hintId}
-          onClick={register}
-        >
-          패스키 등록
-        </button>
-      </p>
-      {tooLong && (
-        <p id={tooLongId} role="alert" className="hint error">
-          {`이름은 ${PASSKEY_LABEL_MAX}자까지입니다.`}
-        </p>
       )}
       {result?.kind === 'done' && (
         <p role="status" className="done">
@@ -194,6 +215,19 @@ export function PasskeySection({ level = 2 }: { level?: 2 | 3 } = {}) {
         <p role="alert" className="error">
           {result.text}
         </p>
+      )}
+      {adding && (
+        <PasskeyAddDialog
+          suggested={nextLabel(passkeys ?? [])}
+          returnFocus={addButton}
+          onEnded={ended}
+          onClose={() => setAdding(false)}
+          onAdded={() => {
+            setAdding(false);
+            setResult({ kind: 'done', text: '패스키를 등록했습니다.' });
+            load();
+          }}
+        />
       )}
       {deleting && (
         <ConfirmDialog
@@ -208,5 +242,116 @@ export function PasskeySection({ level = 2 }: { level?: 2 | 3 } = {}) {
         </ConfirmDialog>
       )}
     </section>
+  );
+}
+
+/**
+ * The 패스키 추가 dialog (direction.md 5.10b): the name, prefilled with the next free "패스키 N",
+ * and 등록, which starts WebAuthn inside its own click (the browser needs the person's press).
+ * While it runs: "등록하는 중" and the step line. A refusal or a failure keeps the dialog with
+ * its line, and the button reads "다시 등록". 등록 is never off (51.4): a name the rule refuses
+ * keeps the field with the reason under it.
+ */
+function PasskeyAddDialog({
+  suggested,
+  returnFocus,
+  onAdded,
+  onClose,
+  onEnded,
+}: {
+  suggested: string;
+  returnFocus: RefObject<HTMLButtonElement | null>;
+  onAdded: () => void;
+  onClose: () => void;
+  onEnded: (error: unknown) => boolean;
+}) {
+  const fieldId = useId();
+  const hintId = useId();
+  const problemId = useId();
+  const field = useRef<HTMLInputElement>(null);
+  const [label, setLabel] = useState(suggested);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const okLook = useGameButton('ok', { small: true });
+  const subLook = useGameButton('sub', { small: true });
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const refused = labelProblem(label);
+    if (refused !== null) {
+      setProblem(refused);
+      field.current?.focus();
+      return;
+    }
+    setBusy(true);
+    setFailure(null);
+    const outcome = await registerPasskey(label.trim());
+    setBusy(false);
+    if (outcome.kind === 'done') {
+      onAdded();
+      return;
+    }
+    if (outcome.kind === 'failed' && onEnded(outcome.error)) return;
+    setFailure(failureText(outcome));
+  }
+
+  const close = () => {
+    if (!busy) onClose();
+  };
+
+  return (
+    <Dialog title="패스키 추가" onClose={close} initialFocus="input" returnFocus={returnFocus}>
+      <form onSubmit={onSubmit}>
+        <div className="dialog-body">
+          <p>등록하면 다음부터 로그인 팝업의 "패스키로 로그인"으로 로그인할 수 있습니다.</p>
+          <div className="field">
+            <label htmlFor={fieldId}>패스키 이름</label>
+            <input
+              ref={field}
+              id={fieldId}
+              type="text"
+              value={label}
+              readOnly={busy}
+              spellCheck={false}
+              autoComplete="off"
+              aria-invalid={problem !== null || undefined}
+              aria-describedby={problem ? `${problemId} ${hintId}` : hintId}
+              onChange={(event) => {
+                setLabel(event.target.value);
+                setProblem(null);
+              }}
+            />
+            {problem && (
+              <p id={problemId} role="alert" className="hint error">
+                {problem}
+              </p>
+            )}
+            <p id={hintId} className="hint">
+              목록에서 알아보는 데 씁니다. 나중에 수정할 수 있습니다.
+            </p>
+          </div>
+          {busy && (
+            <p role="status" className="hint">
+              브라우저 창에서 패스키를 만들어 주세요
+            </p>
+          )}
+        </div>
+        {failure && (
+          <p role="alert" className="error dialog-error">
+            {failure}
+          </p>
+        )}
+        <p className="dialog-actions">
+          <button type="button" className={subLook.className} style={subLook.style} onClick={close}>
+            취소
+          </button>
+          <button type="submit" className={okLook.className} style={okLook.style}>
+            {busy ? '등록하는 중' : failure ? '다시 등록' : '등록'}
+          </button>
+        </p>
+      </form>
+    </Dialog>
   );
 }
