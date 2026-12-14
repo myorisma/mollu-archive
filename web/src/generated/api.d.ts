@@ -897,6 +897,7 @@ export interface components {
             adminProvider?: "google" | "discord" | null;
             cardLine?: string | null;
             displayName: string;
+            dutyCollectionUrl?: string | null;
             /** Format: int32 */
             dutyStudentId?: number | null;
             friendCode?: string | null;

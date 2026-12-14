@@ -86,6 +86,12 @@ data class MeResponse(
      */
     val officialLine: String? = null,
     /**
+     * The 당번 학생's upper-body picture (design standard 5.15), for the 당번 학생 background of the
+     * 명함 (5.10b). Left out with no 당번, when the student has none and while those pictures are
+     * taken down; the band is then the sky.
+     */
+    val dutyCollectionUrl: String? = null,
+    /**
      * The 대표 대사 the card shows (spec 6.2): with `official` the recruit line, or the member's
      * own line when there is none; with `custom` the own line; with `hidden` none. Left out: no line.
      */
