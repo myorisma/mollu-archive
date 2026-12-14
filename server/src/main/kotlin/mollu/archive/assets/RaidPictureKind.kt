@@ -1,26 +1,47 @@
 package mollu.archive.assets
 
-/** The kinds of `raid_pictures` (V37) and the prefix each is stored under (spec 11.1 v1.185). */
+import org.springframework.util.unit.DataSize
+
+/**
+ * The kinds of `raid_pictures` (V37) and the prefix each is stored under (spec 11.1 v1.185). [value]
+ * is the `kind` column and the upload command's argument (`mollu raid-pictures <kind>`).
+ */
 enum class RaidPictureKind(
     val value: String,
     val prefix: String,
+    val label: String,
 ) {
     /** A 제약해제결전 boss by its `PathName` stem, and [LOBBY_BG], the one background. */
-    MULTI_FLOOR_RAID("multi-floor-raid", AssetPrefixes.MULTI_FLOOR_RAID),
+    MULTI_FLOOR_RAID("multi-floor-raid", AssetPrefixes.MULTI_FLOOR_RAID, "제약해제결전 picture"),
 
     /** A drill's enemy picture by its dungeon type code. */
-    DRILL_ENEMY("drill-enemy", AssetPrefixes.DRILL_ENEMY),
+    DRILL_ENEMY("drill-enemy", AssetPrefixes.DRILL_ENEMY, "Drill enemy picture"),
 
     /** A drill rule icon by its icon key. */
-    TIMEATTACK_RULE("timeattack-rule", AssetPrefixes.TIMEATTACK_RULE),
+    TIMEATTACK_RULE("timeattack-rule", AssetPrefixes.TIMEATTACK_RULE, "Drill rule icon"),
 
-    /** A 전술대항전 map by its key, and [ARENA_OBSCURED] and [ARENA_TILE]. */
-    ARENA_MAP("arena-map", AssetPrefixes.ARENA_MAP),
+    /** A 전술대항전 map by its key in lower case, and [ARENA_OBSCURED] and [ARENA_TILE]. */
+    ARENA_MAP("arena-map", AssetPrefixes.ARENA_MAP, "전술대항전 map"),
     ;
+
+    /** Every picture of this kind the code knows ([RaidPictureHashes]). */
+    val pictures: List<RaidPicture>
+        get() =
+            when (this) {
+                MULTI_FLOOR_RAID -> RaidPictureHashes.MULTI_FLOOR_RAID
+                DRILL_ENEMY -> RaidPictureHashes.DRILL_ENEMY
+                TIMEATTACK_RULE -> RaidPictureHashes.TIMEATTACK_RULE
+                ARENA_MAP -> RaidPictureHashes.ARENA_MAP
+            }.map { (name, sha256) -> RaidPicture(this, name, sha256) }
 
     companion object {
         const val LOBBY_BG = "lobby-bg"
-        const val ARENA_OBSCURED = "Obscured"
-        const val ARENA_TILE = "Contents_Image_Arena"
+        const val ARENA_OBSCURED = "obscured"
+        const val ARENA_TILE = "contents_image_arena"
+
+        /** The largest picture accepted (spec 11.1: each file at most 1 MB). */
+        val MAX_BYTES: DataSize = DataSize.ofMegabytes(1)
+
+        fun of(value: String): RaidPictureKind? = entries.firstOrNull { it.value == value }
     }
 }

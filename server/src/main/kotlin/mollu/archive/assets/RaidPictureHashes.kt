@@ -1,0 +1,113 @@
+package mollu.archive.assets
+
+/**
+ * The 미래시 card pictures the code knows (spec 11.1 v1.185, design standard 52.3), `raid_pictures`:
+ * the full SHA-256 of each file, by kind and name. The upload and the fill refuse any other bytes, so
+ * adding or changing a picture is a code change. A name without an entry draws the card's fallback.
+ * The pictures themselves are never in the repository.
+ *
+ * - [MULTI_FLOOR_RAID]: the 제약해제결전 bosses by `PathName` stem, and the shared background.
+ * - [DRILL_ENEMY]: the enemy picture of each drill type (사격 Boxcat_Terror, 돌파 Totem03_TimeAttack,
+ *   방어 Sweeper_Decagram_Taser_White, 호위 Avantgardekun_Millenium_AR).
+ * - [TIMEATTACK_RULE]: every rule icon a drill's highest difficulty uses in SchaleDB's 2026-12-14
+ *   data, without the terrain and armor rules, by SchaleDB's icon key. One rule's icon
+ *   (`timeattackgeas_icon_enemy_debuff_reduceweakdamagerate`) is not in the archive: its tile has
+ *   no picture.
+ * - [ARENA_MAP]: the twelve 전술대항전 maps by their key in lower case, the hidden map and the lobby
+ *   tile.
+ */
+object RaidPictureHashes {
+    val MULTI_FLOOR_RAID: Map<String, String> =
+        mapOf(
+            "chokmah" to "b33072fcf4421c70501895d313192840784fdb93133011b4dde6f73f7845d9c0",
+            "set" to "1f259bcdd2aca31d55b3107f10a329957b63a2e2eee57b222f873b90a87f1f24",
+            "tiphareth" to "505acc9057c308b8a8b663eb5abb0d0f9434843b87c511536f8ca5f7dd3cf5ef",
+            // Pre-cropped from MultiFloorRaid_Lobby_BG (2048x630 at y 600, 1846x568, WebP q80; 52.3).
+            RaidPictureKind.LOBBY_BG to "322036dbba924e2c5e2dca35f9822d585b0f67b0ac06530f6ab111ccb0404383",
+        )
+
+    val DRILL_ENEMY: Map<String, String> =
+        mapOf(
+            "defense" to "b7f115c5958b076dd0b645c165340f43a28acb4b50419535e75473fb74d91974",
+            "destruction" to "3f125b89e74d8aa9536e86dfc50aca42d92569e0b5faefe68b9676f5c12326f1",
+            "escort" to "a08911fb0b73567d3e37ec6783350b2fc412123c52718236cf768bb0571e1edd",
+            "shooting" to "13e31dfeca9cc8a04adc6fc0e97bff1337241a8fc288f67c78074c26adf27a2c",
+        )
+
+    val TIMEATTACK_RULE: Map<String, String> =
+        mapOf(
+            "timeattackgeas_icon_ally_buff_attackpower" to "cf027c7ac85268a1b99e4e78f5281c8978d6a63e1c021c1b924af3df6655db4f",
+            "timeattackgeas_icon_ally_buff_buffcopy" to "4f0b6417b5b4a3ba9f27d1cc5ab7eaa6300cbd2af60d8a66a7953012aae17da3",
+            "timeattackgeas_icon_ally_buff_criticalpoint" to "ebda65604374fc86319ea1ecf1e6f0ee38fe422a6df650cbe87e66af78d1369e",
+            "timeattackgeas_icon_ally_buff_damageovertime_extradamage" to "87963c1f0a4b13d94139e83a3560f0ee385d68cff560609f8918294fd1890c4d",
+            "timeattackgeas_icon_ally_buff_dualbuff" to "534d59d51009c0d1541792dc29e9f4fc03b319ffc7fbe3fd31c3c5e7709a384e",
+            "timeattackgeas_icon_ally_buff_enhancebasicdamagerate" to "f25ba31fa79d5f082fc37a9e8d6471bd0efcbf2e82559ef9518b546c3f10a107",
+            "timeattackgeas_icon_ally_buff_enhancemysticrate" to "8d63e1c9295648b9675ea498e117f7fc18c79aca3011ba8adafeb62f1f493c50",
+            "timeattackgeas_icon_ally_buff_enhancepiercerate" to "ef1491b1fe9fef30cdbc828e53f3b1abc757ebe34ac5406fd26af22981e5a28e",
+            "timeattackgeas_icon_ally_buff_knockback" to "b34abbc6b9857130e3f533b771eabda7d354c663d6cdfe5bce24d9899ff796f7",
+            "timeattackgeas_icon_ally_buff_regencost" to "d10d1b2557940c6d617c5119e7b83c9df32bda3ddac8d0e56d40e247aae2c976",
+            "timeattackgeas_icon_ally_buff_statchange_damageratio2increase" to "346b6e2f9bdd399bea0c07f52ccdb4abb3e8d420822283ab9630bfc1daea71c0",
+            "timeattackgeas_icon_ally_buff_totem_explosion_heal_bonus" to "633ea595b052b293155dc7935c07b8c76af975a781d6496a682e686358019c36",
+            "timeattackgeas_icon_ally_damage_maxhp_triggerperiodic" to "02e0cba2bbd6881ac3b05d7b3a9da55a5a8a708876071e2220925a7cf3c8eb44",
+            "timeattackgeas_icon_ally_debuff_attackpower" to "4080f79819d5844d1bcdd7f297c22fe1025c5df508aed373ed797be8513429db",
+            "timeattackgeas_icon_ally_debuff_defensepower" to "c4b2d1ffe8463dd966cba4ea71f68f70e458e04e237af9fce9971bfe4ec09c72",
+            "timeattackgeas_icon_ally_debuff_healeffectiveness" to "b2a9cfb0e624ebb9e59825ca16d503396fff57c1aa7879c74a8e17f0fbddbc38",
+            "timeattackgeas_icon_ally_debuff_maxhp" to "8ec4491782e6e4263b41573607ac5fe30d9ffa97fdd1ec81aee040d4bbb0e600",
+            "timeattackgeas_icon_ally_debuff_normalattackspeed" to "ff9ddc248731fe7bff71a111783720e9f9f064f426eccb3db6ff989a4c0eb3f3",
+            "timeattackgeas_icon_ally_debuff_statchange_damageratio2decrease" to "f44b28549065ea72ee72f803e8cae7062d6f3da7ff84751d2cf3921b8bf2c862",
+            "timeattackgeas_icon_ally_special_areadamage_attackbytsa" to "58a6d91f0e132f512bc9d6a389fae27bc042f6344bf4aea0cb4d1dce6011e87f",
+            "timeattackgeas_icon_ally_special_damage_multiple" to "1312422e412df00f1091cbcfdd36088958e364d30ec3fcdf9b55f26b3acf534b",
+            "timeattackgeas_icon_ally_special_dispel_buff" to "e6b9386f93bfd6ee4a63dafa29e8645a9083043894436ab26eea1df100781f45",
+            "timeattackgeas_icon_ally_special_dispel_triggerheal" to "eaff4e6e8ec5d3985d8c0b806c6fd980d1706fbcea77d3ca0a99d0bf719635ab",
+            "timeattackgeas_icon_ally_special_immunedamagebyskilltype" to "066f2aec05f4d9d8e780e0b3e48afff741b468cbb738c6e7770b978f31d404d6",
+            "timeattackgeas_icon_debuff_regencost" to "baa7cabd49ab4e4c96f71f324414d832a43adf3de94298c3411b325d62520c0b",
+            "timeattackgeas_icon_enemy_buff_accuracypoint" to "7aa49ef30c9c0902365624f024088e0f2895fccf6a24fd4cb22457fbdbe03833",
+            "timeattackgeas_icon_enemy_buff_attackpower" to "9c459d99b72465933990bdbde49701e6e65a9920879c0d9bd3a29eb0e9c4a556",
+            "timeattackgeas_icon_enemy_buff_criticalchanceresistpoint" to "60db2aa8076abea9580cd7fe9a543c1553ebc808cb24e1ffeb7ad6bacb270f2a",
+            "timeattackgeas_icon_enemy_buff_damagedlimit" to "4bdf01efec51849893568ca57e62c3031cbc45dbf5cd325b9286f4b0f6b4ed4f",
+            "timeattackgeas_icon_enemy_buff_damagedratio" to "df82677e425aa6d46f81bc3f42094c8d3bfa42aac74b8caba72ecca947ab910e",
+            "timeattackgeas_icon_enemy_buff_defensepenetration" to "e18dcedea4ad77b49d92157c9af00cddf1747184b5a1a4786d58b39266547437",
+            "timeattackgeas_icon_enemy_buff_defensepower" to "563a276d40c9c314535edfe30cdf269cc303ef8d07367b424a47d8542a8058a4",
+            "timeattackgeas_icon_enemy_buff_dodgepoint" to "658003166f4c90ace7a658477a368d5cfe763738d74ad0eb4d1882229f3950b2",
+            "timeattackgeas_icon_enemy_buff_explosion" to "44411cc4ff5102817d7d3fd532b0299ca4a756c6f6d6e4dc1df83644b2baa345",
+            "timeattackgeas_icon_enemy_buff_healbyhitdamaged" to "b2e182f5688f12e309ab95364e4f3667df3c158e38ef43af862a7698e2911393",
+            "timeattackgeas_icon_enemy_buff_maxhp" to "b090f8958e1b6bed358368a4cb92145bfa922a2fd29db878c7b7e3172ab58d5a",
+            "timeattackgeas_icon_enemy_buff_reduceexdamagedrate" to "de8db25d675ba3a2c1686c453584f94a577730348dddf40eb3912d88982e1bea",
+            "timeattackgeas_icon_enemy_buff_shield" to "fdf125142f0bc6973bba609b9ad6c838b0cebc2fc0340c14450c0e414ef5e7c5",
+            "timeattackgeas_icon_enemy_debuff_damageratio2increase" to "d9123dae1bfc90d6064546508d5fec68173acb4b64ee28d717d7fd96805aa548",
+            "timeattackgeas_icon_enemy_debuff_fatalpoison" to "2c5255c88a2646302dccc2e0144aefc35858dbf911098737acd47cefbb4a77d1",
+            "timeattackgeas_icon_enemy_special_attackpower_costregen_charactercount" to "14ae1b7d84da0515b94324cab0a03b60d2c67859de19b088cb6e126e137d214f",
+            "timeattackgeas_icon_enemy_special_crowdcontrolgauge" to "59673667dafec1907de2f06f9a0613b4853f81395f78b61a3ffc34be540085d5",
+            "timeattackgeas_icon_enemy_special_damage_multiple" to "faec0226d18efeb72dc57a19954d86eea5f26b56dee49ef7c9054536431e8bfc",
+            "timeattackgeas_icon_enemy_special_damage_triggeraddcrowdcontrol" to "bd6c04baf99844d46487ae1d767d03745ca25530891ba0a6eb591f30e01e83cf",
+            "timeattackgeas_icon_enemy_special_damage_triggerdied" to "7292659fc07b45de572d0a6a2b0cf9eaacfe0ab12c57ae914211511772852100",
+            "timeattackgeas_icon_enemy_special_damage_triggerheal" to "0937d0a5692c7edc7f8da3f3eef3ae4ed4b71192e0ff2945f61a39a8a804609a",
+            "timeattackgeas_icon_enemy_special_damagedmultiplierbydamageovertime" to "ed0a30a95a21cb6f57aed770f272059b5d60ff8b1bf49e1f1d373e763896fc34",
+            "timeattackgeas_icon_enemy_special_firearea" to "27d5118d4be0cf3199f6fa90be5697ea49654e75dcb4886d490084a512f7fde0",
+            "timeattackgeas_icon_enemy_special_immediateheal" to "a85d925adb689babbfc4ccf2689e02410f814aeac307c0ab6fcaa719619a3f2a",
+            "timeattackgeas_icon_enemy_special_immunedamagebyskilltype" to "2e5ac4a1df60fb88c3156c2ea5874f050642ed8c96c6799fd8b13a00b066c391",
+            "timeattackgeas_icon_npc_debuff_costdamage" to "28eee35d85b5249c01bcb41c430b35dd214a2ee16c645ed4e4d46fbddfac26a8",
+            "timeattackgeas_icon_npc_debuff_elctricshock" to "031b228fc3886241d6346feb2003b0fee9a0d6596027d7e2f74b974692298121",
+            "timeattackgeas_icon_npc_special_damagebymaxhp" to "d97ece59172cc751fc12367ceb0160e3dd43e0d89fbd9655866cbf076c7aea5f",
+            "timeattackgeas_icon_npc_special_debuff" to "a25aaac0826391d45a635bb2d861bccdd8b23f1e2b9cb491b6de4762a49a3d18",
+            "timeattackgeas_icon_npc_special_healconvertdamage" to "bafb7711d5efab1794eb3d71ab39b901bd6838148d5a40d82318878b5b8ee3ff",
+            "timeattackgeas_icon_npc_special_immediateheal" to "64174b1404637759e697085371d176f6baec6d9a812efa93e9931ec8828c6a9b",
+        )
+
+    val ARENA_MAP: Map<String, String> =
+        mapOf(
+            "indoor_01" to "ecfba616ee7d25cb817584951ba20918ea9358c642ded76ebc423ce2e9c88651",
+            "indoor_02" to "92cf5c99d10caf7e7c8ab406fc179304c46d737ed6b09c8e8b43eafd6deb7039",
+            "indoor_03" to "09de6f9e2561404ba1c51ca12b35b34223361152fe28f8a2a553ac73bb3335de",
+            "indoor_04" to "84e02c84ef877a996b6a73bd64da7dc0b0aa24fb3a28f0797458db4255c86579",
+            "outdoor_01" to "d96f319b70de528a26c56e2b716b2fbbd8ca1c681d5bb3d10b27c1744306bbb3",
+            "outdoor_02" to "668c6b252047605a2ba86835067a3fde78983bf4541769f48974eab017978164",
+            "outdoor_03" to "f53442d462909ee3a8224f1394794b1866862307f4b31707a1fddb0ce29144a4",
+            "outdoor_04" to "a402f24daced3c9b96dfd9fc04f0e25b1180386e42f06e7aac1ade4698ded8da",
+            "street_01" to "9e2418db0e0af6690bc9adeb08e04d79ab0519475e928d34fee9ce811f0aedb8",
+            "street_02" to "81c65066ec629d875af2e9e84688a6bcc50b20e0272b2cbeea290efac961efd6",
+            "street_03" to "eda903160e914dc310c9a8554296a934783ef8ec9492a734554857b323cc55cb",
+            "street_04" to "d27c31a9555e9507e14d5fb911b851ce07705164050c39325536b5e37d9accb8",
+            "obscured" to "78027aedb03c5718bccdbb60d88caf07f015345520f932c1a13dfd0e3a86de92",
+            "contents_image_arena" to "2102b101e70005229878ae7b8f92656734ff6d5dcacc35f6bf722f71e51227a7",
+        )}
