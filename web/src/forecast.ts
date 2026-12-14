@@ -11,13 +11,13 @@ export const STATE_LABELS: Record<ForecastItem['state'], string> = {
   forecast: '예상',
 };
 
+/** The one notice at the top of 미래시 (direction.md 5.14): no other hint under the rows. */
 export const INTRO =
-  '한국 서버에 올 일정입니다. "확정"은 공지나 게임에 이미 나온 일정이고, "예상"은 일본 일정으로 계산한 날짜라 1~3주 어긋날 수 있습니다.';
+  '한국 서버의 예상 일정입니다. "확정"은 공지나 게임에 이미 나온 일정이고, "예상"은 일본 일정으로 계산한 날짜라 1~3주 어긋날 수 있습니다. 이벤트 기간 및 상세 내용은 상이할 수 있습니다.';
 /** Under a fallback line of the items with no Japan date (direction.md 43.4). */
 export const FALLBACK_NOTE = '일본에만 나와 한국 날짜를 아직 계산하지 못했습니다.';
 export const FALLBACK_LATE = '예상이 지났음';
 export const LATE_LINE = '예상보다 늦어지고 있습니다';
-export const BUNDLE_HINT = '한국 서버의 픽업 구성은 다를 수 있습니다.';
 export const WITH_EVENT = '이벤트와 같이 시작';
 
 const SEOUL = new Intl.DateTimeFormat('en-US', {

@@ -5,7 +5,6 @@ import { ArmorTypeName, TerrainName } from '../components/GameIcons';
 import { useFace, usePicture } from '../components/StudentFace';
 import { StudentPortrait, StudentPortraits } from '../components/StudentPortrait';
 import {
-  BUNDLE_HINT,
   byMonth,
   type DatePart,
   dateCell,
@@ -234,13 +233,9 @@ function ForecastRow({ item, now, next }: { item: ForecastItem; now: Date; next:
   );
 }
 
-/** The note under the content: a fallback line's, or a forecast pickup's bundle hint. */
+/** The note under the content: only a fallback line's (the other notices are in the intro, 5.14). */
 function rowNote(item: ForecastItem): string | null {
-  if (item.startsBy) return FALLBACK_NOTE;
-  const forecastPickup =
-    (item.kind === 'pickup' && item.state === 'forecast') ||
-    item.pickups.some((pickup) => pickup.state === 'forecast');
-  return forecastPickup ? BUNDLE_HINT : null;
+  return item.startsBy ? FALLBACK_NOTE : null;
 }
 
 /** "이 보스 택틱 보기 ›", the quiet text action to the boss's tactic list; no count (43.5 item 1). */
