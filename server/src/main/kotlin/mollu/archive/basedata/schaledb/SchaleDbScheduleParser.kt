@@ -341,9 +341,11 @@ internal object SchaleDbScheduleParser {
                 .filter { it.runType == EventRunType.FIRST && it.jp != null }
                 .associate { it.eventId to it.jp!!.startsAt }
         val listing = mutableMapOf<Int, MutableSet<Int>>()
+        var currencies = 0
         for (item in root.values()) {
             val eventId = item.get("EventId")?.takeIf(::isInt)?.intValue() ?: continue
             val bonus = item.get("EventBonus")?.get("Jp")?.takeIf { it.isArray } ?: continue
+            currencies++
             for (pair in bonus.values()) {
                 val student =
                     pair
@@ -353,6 +355,12 @@ internal object SchaleDbScheduleParser {
                         ?.intValue() ?: continue
                 if (student in welfareStudents) listing.getOrPut(student) { mutableSetOf() } += eventId
             }
+        }
+        // A file with no event currency at all is not SchaleDB's items list as we know it: clearing
+        // every student's event on it would be wrong, so the stored values are kept.
+        if (currencies == 0) {
+            problems += ScheduleProblem(WELFARE_STUDENT, "items: no item has an EventId and an EventBonus.Jp list")
+            return null
         }
         return listing
             .mapNotNull { (student, ids) ->

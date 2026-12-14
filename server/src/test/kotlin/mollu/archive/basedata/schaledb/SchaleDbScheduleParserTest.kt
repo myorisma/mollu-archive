@@ -372,4 +372,49 @@ class SchaleDbScheduleParserTest {
         raids.remove("MultiFloorRaid")
         return SchaleDbParser.mapper.writeValueAsBytes(raids)
     }
+
+    /** The fixtures with student 91018 marked as a welfare (배포) student, and [items] and [events] given. */
+    private fun welfare(
+        items: String,
+        events: OptionalFile = SchaleDbFixtures.optional("events.min.json"),
+    ): SchaleDbFiles {
+        val files = SchaleDbFixtures.files()
+        val text = String(files.students)
+        val changed = text.replace(""""Id": 91018,""", """"Id": 91018, "IsLimited": [2, 2, 2],""")
+        check(changed != text)
+        return files.copy(students = changed.toByteArray(), events = events, items = SchaleDbFixtures.text(items))
+    }
+
+    @Test
+    fun `an items file without any event currency is a problem, and the stored welfare events are kept`() {
+        val schedule = parse(welfare("""{"80003": {"Id": 80003, "Category": "Material", "Name": "가짜 재료"}}"""))
+
+        assertNull(schedule.welfareEvents)
+        assertEquals(listOf("welfare_student"), schedule.problems.map { it.source })
+    }
+
+    @Test
+    fun `two events opening together in Japan give the smaller event ID`() {
+        val events =
+            SchaleDbFixtures.text(
+                """{"Events": [{"Id": 905, "Original": {"EventOpenJp": 1700000000, "EventCloseJp": 1701000000}}, """ +
+                    """{"Id": 904, "Original": {"EventOpenJp": 1700000000, "EventCloseJp": 1701000000}}]}""",
+            )
+        val items =
+            """{"1": {"Id": 1, "EventId": 905, "EventBonus": {"Jp": [[91018, 2000]]}}, """ +
+                """"2": {"Id": 2, "EventId": 904, "EventBonus": {"Jp": [[91018, 1000]]}}}"""
+
+        val schedule = parse(welfare(items, events))
+
+        assertEquals(mapOf(91018 to 904), schedule.welfareEvents)
+    }
+
+    @Test
+    fun `a student listed only by events without a known first run in Japan has no event`() {
+        // Event 903 has only a China run.
+        val schedule = parse(welfare("""{"1": {"Id": 1, "EventId": 903, "EventBonus": {"Jp": [[91018, 2000]]}}}"""))
+
+        assertEquals(emptyMap(), schedule.welfareEvents)
+        assertEquals(emptyList(), schedule.problems)
+    }
 }
