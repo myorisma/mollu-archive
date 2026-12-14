@@ -175,6 +175,9 @@ class AuthPropertiesTest {
         assertTrue("mollu.auth.passkey.rp-id" in local, local)
         val http = prodPasskey.copy(allowedOrigins = setOf("https://mollu.example", "http://mollu.example"))
         refused { AuthProperties(required = true, google = google, admin = admin, passkey = http) }
+        // The e2e JAR's own origin, never in production.
+        val own = prodPasskey.copy(allowOwnOrigin = true)
+        refused { AuthProperties(required = true, google = google, admin = admin, passkey = own) }
         refused { AuthProperties(passkey = prodPasskey.copy(rpId = " ")) }
         refused { AuthProperties(passkey = prodPasskey.copy(allowedOrigins = emptySet())) }
     }

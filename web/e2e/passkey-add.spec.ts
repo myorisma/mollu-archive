@@ -106,3 +106,36 @@ test('adds a passkey from its dialog: a cancel keeps it with 다시 등록, then
   await expect(add).toBeFocused();
   expect(registered).toMatchObject({ publicKey: { label: '패스키 1' } });
 });
+
+test('registers a real passkey with the server, from the screen', async ({
+  page,
+  context,
+  browserName,
+}) => {
+  // Chromium's virtual authenticator (DevTools protocol) signs as a real one would; the server
+  // checks the signature and the page's origin (the JAR's own, picked at start).
+  test.skip(browserName !== 'chromium', 'the virtual authenticator is Chromium’s');
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('WebAuthn.enable');
+  await cdp.send('WebAuthn.addVirtualAuthenticator', {
+    options: {
+      protocol: 'ctap2',
+      transport: 'internal',
+      hasResidentKey: true,
+      hasUserVerification: true,
+      isUserVerified: true,
+      automaticPresenceSimulation: true,
+    },
+  });
+  await signUp(page, MEMBER_SUBJECT, '패스키회원');
+  await page.goto('/me');
+
+  await page.getByRole('button', { name: '+ 패스키 추가' }).click();
+  const dialog = page.getByRole('dialog', { name: '패스키 추가' });
+  await dialog.getByRole('button', { name: '등록' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(
+    page.getByRole('status').filter({ hasText: '패스키를 등록했습니다.' }),
+  ).toBeVisible();
+  await expect(page.locator('.passkey-label')).toHaveText('패스키 1');
+});
