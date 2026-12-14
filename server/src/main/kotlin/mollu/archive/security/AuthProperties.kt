@@ -114,12 +114,15 @@ data class AuthProperties(
     /**
      * The passkey relying party. A passkey is bound to [rpId]: change it and every passkey
      * registered until then stops working (spec 12). [allowedOrigins] are the exact origins the
-     * browser may sign from (scheme, host and port).
+     * browser may sign from (scheme, host and port). [allowOwnOrigin] adds the server's own
+     * `http://localhost:<port>` once it has bound its port: for the e2e JAR, whose port the system
+     * picks at start. Never in production.
      */
     data class Passkey(
         val rpId: String = "localhost",
         val rpName: String = "몰루 아카이브",
         val allowedOrigins: Set<String> = setOf("http://localhost:8080", "http://localhost:5173"),
+        val allowOwnOrigin: Boolean = false,
     )
 
     data class Admin(
@@ -168,7 +171,10 @@ data class AuthProperties(
                         add("mollu.auth.admin.subject (ADMIN_SUBJECT)")
                     }
                     // A passkey registered on the wrong relying party never works again (spec 12).
-                    if (passkey.rpId == "localhost" || passkey.allowedOrigins.any { !it.startsWith("https://") }) {
+                    if (passkey.rpId == "localhost" ||
+                        passkey.allowOwnOrigin ||
+                        passkey.allowedOrigins.any { !it.startsWith("https://") }
+                    ) {
                         add("mollu.auth.passkey.rp-id and allowed-origins (the production domain, https)")
                     }
                 }

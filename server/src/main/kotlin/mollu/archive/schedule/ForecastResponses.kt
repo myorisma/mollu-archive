@@ -70,6 +70,27 @@ data class ForecastItemResponse(
     val startsBy: Instant?,
     /** A `time_attack` fallback line's drills, by ID; empty otherwise. */
     val timeAttacks: List<ForecastTimeAttackResponse>,
+    /**
+     * An `event` row's welfare (배포) students, given away in the event (spec 6.2
+     * `welfare_event_id`, plan 4.3), with the run's `runType`; empty otherwise.
+     */
+    val welfareStudents: List<ForecastStudentResponse>,
+    /** `tactical_challenge` only (design standard 52.6). */
+    val tacticalChallenge: ForecastTacticalChallengeResponse? = null,
+)
+
+data class ForecastTacticalChallengeResponse(
+    /** The season number of the entry. */
+    val season: Int,
+    /** One of the twelve map keys; null when the notice did not name the map. */
+    val mapKey: String?,
+    /** From [mapKey]'s prefix; null without one. */
+    val terrain: Terrain?,
+    /**
+     * The card's background: the map of [mapKey], else `Arena_Map_Obscured`, else the lobby tile
+     * `Contents_Image_Arena`, the first the store has; null when none is there or taken down.
+     */
+    val mapUrl: String?,
 )
 
 data class ForecastEventResponse(
@@ -106,6 +127,8 @@ data class ForecastAssaultResponse(
      * box (as the My tactics card); 50, 50 and 1 when it has none or there is no picture.
      */
     val portraitFace: PortraitFace = PortraitFace.CENTER,
+    /** The Korean season number (spec 8); null for no chip. */
+    val season: Int? = null,
 )
 
 data class ForecastTimeAttackResponse(
@@ -115,6 +138,19 @@ data class ForecastTimeAttackResponse(
     val terrain: Terrain,
     /** One. */
     val armorTypes: List<ArmorType>,
+    /** The Korean season number (spec 8); null for no chip and in a fallback line. */
+    val season: Int? = null,
+    /** The enemy picture of [dungeonType] (design standard 52.3); null when missing or taken down. */
+    val artUrl: String? = null,
+    /** The highest difficulty's rules without the terrain and armor rules; empty when unknown. */
+    val rules: List<ForecastDrillRuleResponse> = emptyList(),
+)
+
+data class ForecastDrillRuleResponse(
+    /** The rule's Korean name, the icon's label. */
+    val name: String,
+    /** The rule icon; null when missing or taken down. */
+    val iconUrl: String?,
 )
 
 data class ForecastMultiFloorRaidResponse(
@@ -131,17 +167,20 @@ data class ForecastMultiFloorRaidResponse(
      */
     val bossKey: String? = null,
     /**
-     * The boss's pictures as on an assault row (design standard 43.5 item 2), found by the
-     * details' boss key. No 제약해제결전 boss has pictures stored yet, so today these are null and
-     * 50, 50, 1: the terrain gradient.
+     * The boss's picture by [bossKey] and the one 제약해제결전 lobby background (design standard
+     * 52.3), from the multi floor raid picture store; null when missing or taken down. The face
+     * point is the boss art file's; 50, 50 and 1 without a picture.
      */
     val portraitUrl: String? = null,
     val lobbyBgUrl: String? = null,
     val portraitFace: PortraitFace = PortraitFace.CENTER,
+    /** The Korean season number (spec 8); null for no chip. */
+    val season: Int? = null,
 )
 
 data class ForecastMainStoryResponse(
-    val volume: Int,
+    /** The volume label as entered ("Vol.0 총학생회 편", spec 6.2). */
+    val volume: String,
     val chapter: Int,
 )
 

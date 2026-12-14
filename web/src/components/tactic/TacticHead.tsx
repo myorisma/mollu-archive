@@ -28,6 +28,9 @@ export function shownTitle(title: string): string {
  * neither a score nor a video there is no strip, and the like ends line 3. The preview has no
  * [updatedAt].
  */
+/** From this many letters (spaces counted) the byline takes the 12px step, as the account name (31.4). */
+const LONG_AUTHOR_NAME = 14;
+
 export function TacticHead({
   tactic,
   boss,
@@ -79,7 +82,7 @@ export function TacticHead({
             {shownTitle(tactic.title)}
           </h1>
           <p className="ig-meta">
-            <BandWhere armorType={tactic.armorType} terrain={tactic.terrain} />
+            <BandWhere armorTypes={[tactic.armorType]} terrain={tactic.terrain} />
             {season && (
               <>
                 {' '}
@@ -119,8 +122,15 @@ export function TacticHead({
       </header>
       {url && youTube && video.open && <VideoPlayer youTube={youTube} url={url} video={video} />}
       <p className="read-byline">
-        <span className="read-by">
-          작성자 <span className="read-person">{authorName}</span> 선생님
+        {/* One line (direction.md 53): from 14 letters one step smaller, then only the name is cut. */}
+        <span
+          className={[...authorName].length >= LONG_AUTHOR_NAME ? 'read-by is-long' : 'read-by'}
+        >
+          작성자{' '}
+          <span className="read-person" title={authorName}>
+            {authorName}
+          </span>{' '}
+          선생님
         </span>
         {updatedAt !== undefined && (
           <>

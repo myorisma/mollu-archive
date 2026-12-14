@@ -279,6 +279,50 @@ async function openEditor(popup: { focus: () => void } | null = { focus: vi.fn()
   return { ...editor, windowOpen, press, asked, type };
 }
 
+/** The example with picture [id] on its first card (s1, 코스트 6.5). */
+function withPicture(id: string) {
+  const document = structuredClone(EXAMPLE);
+  const first = document.parties[0]?.steps[0];
+  if (first?.kind !== 'card') throw new Error('the example starts with a card');
+  first.picture = { id };
+  return document;
+}
+
+const PICTURE = {
+  url: '/assets/user/card-pictures/a.webp',
+  thumbUrl: '/assets/user/card-pictures/thumb/a.webp',
+  width: 800,
+  height: 600,
+  stored: true,
+};
+
+describe('the preview’s card pictures (plan 2026-12-08-card-pictures 5.3)', () => {
+  it('opens a card’s picture in a new window, as the popup does', async () => {
+    fakeServer({});
+    const editor = end('c9');
+    openPreview('c9');
+    await deliver();
+    editor.send({
+      type: 'content',
+      data: { ...previewData({ document: withPicture('p_1') }), pictures: { p_1: PICTURE } },
+    });
+    await deliver();
+    const link = screen.getByRole('link', { name: /^그림 · 코스트 6\.5/ });
+    expect(link.getAttribute('href')).toBe(PICTURE.url);
+    expect(link.getAttribute('target')).toBe('_blank');
+  });
+
+  it('gets the editor’s pictures', async () => {
+    editServer({}, editResponse(withPicture('p_1'), { pictures: { p_1: PICTURE } }));
+    const editor = await openEditor();
+    editor.press();
+    const preview = end(editor.asked().channel as string);
+    preview.send({ type: 'request' });
+    await deliver();
+    expect(preview.last()?.pictures).toEqual({ p_1: PICTURE });
+  });
+});
+
 describe('the editor and its preview', () => {
   it('opens a narrow window with a channel of its own, answers it and sends each edit', async () => {
     editServer({}, editResponse(EXAMPLE));

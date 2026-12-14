@@ -8,7 +8,7 @@ import kotlin.system.exitProcess
  * The boss banners (step 11e, spec 11.1): the boss key and the SHA-256 of each banner file. The
  * upload ([BossBannerUpload]) reads `<boss key>.png` from the local folder and checks it against
  * this SHA-256. A boss
- * that is not listed here (the nightmare train, a new boss) shows its name alone. The pictures
+ * that is not listed here (a new boss) shows its name alone. The pictures
  * themselves are never in the repository.
  */
 enum class BossBanner(
@@ -31,6 +31,7 @@ enum class BossBanner(
     GEBURAH("geburah", "f86ea9464db9d93525d45fc237fdd02b2e762457da059668cddcf286fdc29eb0"),
     YESOD("yesod", "ce30eae793cebbbdff82bc78edf8ba64afaa81a1eac722f5fa0f83068f5adcbc"),
     DRUMBARKA("drumbarka", "fd77018200f7e2651e5ab4c553d99d29c3dfccfbd58b40c991719da95adaced6"),
+    NIGHTMARE("nightmare", "119728807f19f9ca467a54ac9f7b0405c42865d471286e0ac9453ac3b23c6016"),
     ;
 
     companion object {

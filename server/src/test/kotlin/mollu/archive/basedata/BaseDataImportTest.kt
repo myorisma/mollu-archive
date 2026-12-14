@@ -414,7 +414,16 @@ class BaseDataImportTest : BaseDataDbTest() {
     fun `an entity without any entries fails the run even on an empty database`() {
         val files = SchaleDbFixtures.files()
         val result =
-            runImport { SchaleDbFiles(files.config, "{}".toByteArray(), files.raids, files.events, files.localization) }
+            runImport {
+                SchaleDbFiles(
+                    files.config,
+                    "{}".toByteArray(),
+                    files.raids,
+                    files.events,
+                    files.localization,
+                    files.items,
+                )
+            }
 
         assertEquals(ImportResult.EXIT_FAILED, result.exitCode)
         assertTrue("0 student entries" in result.errorMessage!!)

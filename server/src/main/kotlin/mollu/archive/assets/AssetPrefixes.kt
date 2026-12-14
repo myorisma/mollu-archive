@@ -80,6 +80,18 @@ object AssetPrefixes {
     const val EVENT_ENTER = "events/enter/"
 
     /**
+     * The 미래시 card pictures (spec 11.1 v1.185, design standard 52.3), `raid_pictures`: the
+     * 제약해제결전 boss pictures by `PathName` stem and their one background (pre-cropped WebP), the
+     * drill enemy pictures by type, the drill rule icons by icon key, and the 전술대항전 maps. PNG
+     * (the background WebP). Written only by the upload a person runs; the server role may only read
+     * and list them.
+     */
+    const val MULTI_FLOOR_RAID = "multi-floor-raids/"
+    const val DRILL_ENEMY = "enemies/drill/"
+    const val TIMEATTACK_RULE = "ui/timeattack-rules/"
+    const val ARENA_MAP = "ui/arena-maps/"
+
+    /**
      * Pictures members put on tactic cards (Step 14b, card pictures plan 3.3): the large picture and,
      * under `thumb/`, its thumbnail. Unlike every other prefix the keys are random, not content
      * hashes, and still never rewritten. WebP; JPEG only on a host where the WebP encoder cannot load.
@@ -106,6 +118,10 @@ object AssetPrefixes {
             BOSS_LOBBY_BG to setOf("image/png"),
             EVENT_BANNER to setOf("image/png"),
             EVENT_ENTER to setOf("image/png"),
+            MULTI_FLOOR_RAID to setOf("image/png", "image/webp"),
+            DRILL_ENEMY to setOf("image/png"),
+            TIMEATTACK_RULE to setOf("image/png"),
+            ARENA_MAP to setOf("image/png"),
             USER_CARD_PICTURES to setOf("image/webp", "image/jpeg"),
         )
 

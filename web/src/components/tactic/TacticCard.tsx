@@ -3,6 +3,7 @@ import type { CardStep } from '../../api';
 import { timingLabel, timingText } from '../../tactic/format';
 import type { TacticNames } from '../../tactic/names';
 import { BlockList } from './BlockList';
+import { CardPicture } from './CardPicture';
 
 /** What the editor's dragging adds to a card's item (direction.md 5.8 "끌기 손잡이"). */
 export type CardDrag = {
@@ -34,6 +35,7 @@ export function cardItem(id: string, base: string, drag?: CardDrag) {
  * [focusKey] names the band for the editor's focus moves, [children] (the card's errors) come at
  * its end, [drag] and [slot] are the editor's drag and drop, and [side] (the card's picture) goes
  * with the memo in one `.card-side`, the right column of the side layout (direction.md 37.2).
+ * Without [side], a read card: its picture is the small "그림" button of [CardPicture].
  */
 export function TacticCard({
   step,
@@ -61,6 +63,7 @@ export function TacticCard({
     <li {...cardItem(step.id, pressed ? 'tactic-card is-pressed' : 'tactic-card', drag)}>
       {drag?.handle}
       <TimingButton step={step} pressed={pressed} onPress={onPress} focusKey={focusKey} />
+      {side === undefined && <CardPicture step={step} />}
       <BlockList blocks={step.blocks} names={names} slot={slot} />
       {side === undefined ? (
         memo

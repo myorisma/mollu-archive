@@ -115,9 +115,7 @@ class ScheduleDraftCheck(
     ) {
         when (entry) {
             is ScheduleEntryInput.MainStory -> {
-                if (entry.volume !in 1..MAX_CHAPTER_NUMBER) {
-                    refuse(ScheduleReason.NUMBER_OUT_OF_RANGE, "$at/volume")
-                }
+                if (!MainStoryDetails.isVolume(entry.volume)) refuse(ScheduleReason.INVALID_TEXT, "$at/volume")
                 if (entry.chapter !in 1..MAX_CHAPTER_NUMBER) {
                     refuse(ScheduleReason.NUMBER_OUT_OF_RANGE, "$at/chapter")
                 }
@@ -187,6 +185,13 @@ class ScheduleDraftCheck(
                             known.entries[other] is ScheduleEntryInput.Event && starts[other]?.isEqual(startsAt) == true
                         }
                     if (events != 1) refuse(ScheduleReason.NO_EVENT_TO_BIND, "$at/eventBound")
+                }
+            }
+
+            is ScheduleEntryInput.TacticalChallenge -> {
+                if (entry.season <= 0) refuse(ScheduleReason.INVALID_VALUE, "$at/season")
+                if (entry.mapKey != null && entry.mapKey !in TacticalChallengeDetails.MAP_KEYS) {
+                    refuse(ScheduleReason.INVALID_VALUE, "$at/mapKey")
                 }
             }
 
@@ -269,16 +274,22 @@ class ScheduleDraftCheck(
             }
 
             is ScheduleEntryInput.MultiFloorRaid -> {
+                val recorded = entry.multiFloorRaidId?.let { known.multiFloorRaids[it] }
                 MultiFloorRaidDetails(
                     entry.multiFloorRaidId,
                     entry.terrain,
                     entry.armorTypes,
-                    entry.multiFloorRaidId?.let { known.multiFloorRaids[it]?.bossName },
+                    recorded?.bossName,
+                    recorded?.bossKey,
                 )
             }
 
             is ScheduleEntryInput.Pickup -> {
                 PickupDetails(entry.studentIds, entry.runType, entry.eventBound)
+            }
+
+            is ScheduleEntryInput.TacticalChallenge -> {
+                TacticalChallengeDetails(entry.season, entry.mapKey)
             }
 
             is ScheduleEntryInput.Other -> {
@@ -399,7 +410,7 @@ class ScheduleDraftCheck(
         /** A notice's entries; a notice has 4 to 8 (plan 3.2), a Japan backfill some dozens. */
         const val MAX_ENTRIES = 200
 
-        /** A main story volume or chapter number. */
+        /** A main story chapter number. */
         const val MAX_CHAPTER_NUMBER = 999
 
         /** Students of one pickup entry. */

@@ -105,7 +105,7 @@ function bossName(names: ScheduleNames, key: string): string {
 export function entryText(entry: ScheduleEntry, names: ScheduleNames): string {
   switch (entry.kind) {
     case 'main_story':
-      return `Vol.${entry.volume} ${entry.chapter}장`;
+      return `${entry.volume} ${entry.chapter}장`;
     case 'event': {
       const run =
         entry.runType === 'rerun' ? ' · 복각' : entry.runType === 'permanent' ? ' · 상시 개방' : '';
@@ -151,6 +151,8 @@ export function entryText(entry: ScheduleEntry, names: ScheduleNames): string {
             : '';
       return `${students}${run}${bound}`;
     }
+    case 'tactical_challenge':
+      return `시즌 ${entry.season} · ${entry.mapKey == null ? '맵 없음' : `맵 ${entry.mapKey}`}`;
     case 'other':
       return entry.label;
   }

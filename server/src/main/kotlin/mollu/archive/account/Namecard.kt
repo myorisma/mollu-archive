@@ -13,9 +13,12 @@ object Namecard {
     const val MEMBER_CODE_LENGTH = 16
     const val LINE_LENGTH = 40
 
-    /** AI picks until the user confirms the lengths (spec 6.2); the same as the V35 checks. */
-    private val FRIEND_CODE = Regex("^[A-Z]{6,$FRIEND_CODE_LENGTH}$")
-    private val MEMBER_CODE = Regex("^[A-Z0-9]{10,$MEMBER_CODE_LENGTH}$")
+    /**
+     * The game's formats (spec 6.2). Only new saves are checked: a code stored under the earlier
+     * ranges (V35's checks, which these stay inside) is kept as it is.
+     */
+    private val FRIEND_CODE = Regex("^[A-Z]{8}$")
+    private val MEMBER_CODE = Regex("^[A-Z0-9]{13}$")
 
     fun friendCode(raw: String): String? = code(raw).takeIf(FRIEND_CODE::matches)
 

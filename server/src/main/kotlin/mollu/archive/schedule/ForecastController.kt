@@ -6,15 +6,24 @@ import mollu.archive.assets.AssetPrefixes
 import mollu.archive.assets.AssetTakedown
 import mollu.archive.assets.AssetsProperties
 import mollu.archive.assets.EventPictureKind
+import mollu.archive.assets.RaidPictureKind
 import mollu.archive.basedata.ArmorType
+import mollu.archive.basedata.BossArtFile
+import mollu.archive.basedata.BossArtFileException
+import mollu.archive.basedata.ImportProperties
+import mollu.archive.basedata.MultiFloorRaidFace
 import mollu.archive.basedata.RecruitKind
 import mollu.archive.basedata.Terrain
+import mollu.archive.basedata.schaledb.DrillRules
 import mollu.archive.jooq.tables.references.BOSSES
 import mollu.archive.jooq.tables.references.BOSS_LOBBY_BACKGROUNDS
 import mollu.archive.jooq.tables.references.EVENT_PICTURES
+import mollu.archive.jooq.tables.references.RAID_PICTURES
 import mollu.archive.jooq.tables.references.STUDENTS
+import mollu.archive.jooq.tables.references.TIME_ATTACK_RULES
 import mollu.archive.tactic.PortraitFace
 import org.jooq.DSLContext
+import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Transactional
@@ -44,7 +53,24 @@ class ForecastController(
 class ForecastService(
     private val dsl: DSLContext,
     private val assets: AssetsProperties,
+    private val importProperties: ImportProperties,
 ) {
+    private val log = LoggerFactory.getLogger(javaClass)
+
+    /**
+     * The 제약해제결전 face points of the boss art file (design standard 52.3), read once: the file
+     * ships with the app. A file that does not read gives none (50, 50, 1) and an ERROR line; the
+     * import fails on it as well.
+     */
+    private val multiFloorRaidFaces: Map<String, MultiFloorRaidFace> by lazy {
+        try {
+            BossArtFile.readMultiFloorRaids(importProperties.bossArt)
+        } catch (e: BossArtFileException) {
+            log.error("미래시: the 제약해제결전 face points are not used: {}", e.message)
+            emptyMap()
+        }
+    }
+
     // Many statements: one snapshot, so an import that commits in between cannot mix two days.
     // Read-only REPEATABLE READ never fails to serialize.
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -73,8 +99,25 @@ class ForecastService(
                     AssetPrefixes.BOSS_BANNER,
                     AssetPrefixes.BOSS_LOBBY_BG,
                 ) +
-                    EventPictureKind.entries.map { it.prefix },
+                    EventPictureKind.entries.map { it.prefix } + RaidPictureKind.entries.map { it.prefix },
             )
+
+        /** `(kind, name)` to the storage key, for the rows not taken down. */
+        private val raidPictures =
+            dsl
+                .select(RAID_PICTURES.KIND, RAID_PICTURES.NAME, RAID_PICTURES.STORAGE_KEY)
+                .from(RAID_PICTURES)
+                .where(RAID_PICTURES.TAKEN_DOWN.isFalse.and(RAID_PICTURES.STORAGE_KEY.isNotNull))
+                .fetch()
+                .associate { (it.value1()!! to it.value2()!!) to it.value3()!! }
+
+        /** Drill ID to its rules (spec 6.2 `time_attack_rules`); a row that does not read has none. */
+        private val drillRules =
+            dsl
+                .select(TIME_ATTACK_RULES.TIME_ATTACK_ID, TIME_ATTACK_RULES.RULES)
+                .from(TIME_ATTACK_RULES)
+                .fetch()
+                .associate { it.value1()!! to DrillRules.read(it.value2()!!.data()).orEmpty() }
 
         private val students =
             dsl
@@ -93,6 +136,8 @@ class ForecastService(
                     BOSSES.BANNER_FACE_X,
                     BOSSES.BANNER_FACE_Y,
                     BOSSES.BANNER_SCALE,
+                    BOSSES.ARMOR_TYPE,
+                    BOSSES.SUB_ARMOR_TYPE,
                 ).from(BOSSES)
                 .fetch()
                 .associateBy { it.value1()!! }
@@ -133,30 +178,44 @@ class ForecastService(
                 assault =
                     when (details) {
                         is TotalAssaultDetails -> {
-                            assault(details.bossKey, details.terrain, emptyList())
+                            // A Total Assault boss is hit by its armor type and its sub armor type, if any.
+                            val boss = bosses[details.bossKey]
+                            val armorTypes =
+                                listOfNotNull(
+                                    boss?.value8(),
+                                    boss?.value9(),
+                                ).mapNotNull { ArmorType.fromCode(it) }.distinct()
+                            assault(details.bossKey, details.terrain, armorTypes, item.season)
                         }
 
                         is GrandAssaultDetails -> {
-                            assault(details.bossKey, details.terrain, details.armorTypes)
+                            assault(details.bossKey, details.terrain, details.armorTypes, item.season)
                         }
 
                         else -> {
                             null
                         }
                     },
-                timeAttack = (details as? TimeAttackDetails)?.let { timeAttack(it) },
+                timeAttack = (details as? TimeAttackDetails)?.let { timeAttack(it, item.season) },
                 multiFloorRaid =
                     (details as? MultiFloorRaidDetails)?.let {
-                        val pictures = pictures(it.bossKey, it.terrain)
+                        val portrait = it.bossKey?.let { key -> raidPicture(RaidPictureKind.MULTI_FLOOR_RAID, key) }
+                        val face = it.bossKey?.let { key -> multiFloorRaidFaces[key] }
                         ForecastMultiFloorRaidResponse(
                             multiFloorRaidId = it.multiFloorRaidId,
                             bossName = it.bossName,
                             bossKey = it.bossKey,
                             terrain = it.terrain,
                             armorTypes = it.armorTypes,
-                            portraitUrl = pictures.portraitUrl,
-                            lobbyBgUrl = pictures.lobbyBgUrl,
-                            portraitFace = pictures.portraitFace,
+                            portraitUrl = portrait,
+                            lobbyBgUrl = raidPicture(RaidPictureKind.MULTI_FLOOR_RAID, RaidPictureKind.LOBBY_BG),
+                            portraitFace =
+                                if (portrait == null || face == null) {
+                                    PortraitFace.CENTER
+                                } else {
+                                    PortraitFace(face.x, face.y, face.scale.toDouble())
+                                },
+                            season = item.season,
                         )
                     },
                 mainStory = (details as? MainStoryDetails)?.let { ForecastMainStoryResponse(it.volume, it.chapter) },
@@ -175,14 +234,36 @@ class ForecastService(
                         )
                     },
                 startsBy = item.startsBy,
-                timeAttacks = item.timeAttacks.map { timeAttack(it) },
+                timeAttacks = item.timeAttacks.map { timeAttack(it, null) },
+                welfareStudents = item.welfareStudents.map { student(it) },
+                tacticalChallenge = (details as? TacticalChallengeDetails)?.let { tacticalChallenge(it) },
             )
         }
+
+        /** Design standard 52.6: the map of the key, else the hidden map, else the lobby tile. */
+        private fun tacticalChallenge(details: TacticalChallengeDetails) =
+            ForecastTacticalChallengeResponse(
+                season = details.season,
+                mapKey = details.mapKey,
+                terrain = details.terrain,
+                mapUrl =
+                    listOfNotNull(
+                        details.mapKey?.lowercase(),
+                        RaidPictureKind.ARENA_OBSCURED,
+                        RaidPictureKind.ARENA_TILE,
+                    ).firstNotNullOfOrNull { raidPicture(RaidPictureKind.ARENA_MAP, it) },
+            )
+
+        private fun raidPicture(
+            kind: RaidPictureKind,
+            name: String,
+        ): String? = if (kind.prefix in takenDown) null else assets.urlOf(raidPictures[kind.value to name])
 
         private fun assault(
             bossKey: String,
             terrain: Terrain,
             armorTypes: List<ArmorType>,
+            season: Int?,
         ): ForecastAssaultResponse {
             val pictures = pictures(bossKey, terrain)
             return ForecastAssaultResponse(
@@ -193,13 +274,13 @@ class ForecastService(
                 portraitUrl = pictures.portraitUrl,
                 lobbyBgUrl = pictures.lobbyBgUrl,
                 portraitFace = pictures.portraitFace,
+                season = season,
             )
         }
 
         /**
          * A boss row's pictures (design standard 43.5 item 2): the banner with its face point, and
-         * the lobby background of [terrain]; null where missing or taken down. A key with no boss
-         * row (every 제약해제결전 boss today) finds none.
+         * the lobby background of [terrain]; null where missing or taken down.
          */
         private fun pictures(
             bossKey: String?,
@@ -221,8 +302,21 @@ class ForecastService(
             )
         }
 
-        private fun timeAttack(it: TimeAttackDetails) =
-            ForecastTimeAttackResponse(it.timeAttackId, it.dungeonType, it.terrain, it.armorTypes)
+        private fun timeAttack(
+            it: TimeAttackDetails,
+            season: Int?,
+        ) = ForecastTimeAttackResponse(
+            it.timeAttackId,
+            it.dungeonType,
+            it.terrain,
+            it.armorTypes,
+            season = season,
+            artUrl = raidPicture(RaidPictureKind.DRILL_ENEMY, it.dungeonType.code),
+            rules =
+                it.timeAttackId?.let { id -> drillRules[id] }.orEmpty().map { rule ->
+                    ForecastDrillRuleResponse(rule.name, raidPicture(RaidPictureKind.TIMEATTACK_RULE, rule.icon))
+                },
+        )
 
         private fun event(details: EventDetails): ForecastEventResponse {
             // A rerun's own ID (10000 + the event ID) was turned into the event ID when read

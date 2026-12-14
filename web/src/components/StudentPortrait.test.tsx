@@ -68,7 +68,7 @@ describe('StudentPortrait', () => {
     const { card } = renderOne({ name: '시험학생가', band: '복각 한정', size: 'list' });
 
     expect([...card.children].map((child) => child.className)).toEqual([
-      'portrait-pic is-shape',
+      'portrait-cast',
       'portrait-name',
       'portrait-badge',
     ]);
@@ -90,6 +90,8 @@ describe('StudentPortrait', () => {
     expect(name.className).toBe('portrait-name');
     expect([...name.children].map((child) => child.className)).toEqual(['portrait-base']);
     expect(name.querySelector('.portrait-base')?.textContent).toBe('시험학생가');
+    // A line cut with "…" still shows the whole name on hover (53).
+    expect(name.getAttribute('title')).toBe('시험학생가');
   });
 
   it('puts a costume on the second line without brackets, and reads the whole name once', () => {
@@ -97,6 +99,7 @@ describe('StudentPortrait', () => {
 
     const name = card.querySelector('.portrait-name') as HTMLElement;
     expect(name.className).toBe('portrait-name has-costume');
+    expect(name.getAttribute('title')).toBe('주리(아르바이트)');
     expect([...name.children].map((child) => child.className)).toEqual([
       'visually-hidden',
       'portrait-base',

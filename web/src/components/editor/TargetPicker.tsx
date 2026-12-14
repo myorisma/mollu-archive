@@ -1,4 +1,4 @@
-import { type FormEvent, type RefObject, useId, useState } from 'react';
+import { type FormEvent, type RefObject, useId, useRef, useState } from 'react';
 import type { Target } from '../../api';
 import { targetCandidates } from '../../tactic/editor/targets';
 import { TACTIC_LIMITS, textLength } from '../../tactic/limits';
@@ -43,11 +43,20 @@ export function TargetPicker({
   const customId = useId();
   const [custom, setCustom] = useState('');
   const tooLong = textLength(custom) > TACTIC_LIMITS.LABEL;
+  const customError = useId();
+  const customInput = useRef<HTMLInputElement>(null);
+  // 적용 stays on (51.4): a press with nothing written focuses the field and says why.
+  const [missed, setMissed] = useState(false);
+  const emptyShown = missed && custom.trim() === '';
 
   function onCustom(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const label = custom.trim();
-    if (label === '' || tooLong) return;
+    if (label === '' || tooLong) {
+      setMissed(true);
+      customInput.current?.focus();
+      return;
+    }
     onPick({ kind: 'custom', label });
   }
 
@@ -96,21 +105,23 @@ export function TargetPicker({
           <label htmlFor={customId}>직접 입력</label>
           <span className="inline-field">
             <input
+              ref={customInput}
               className="inline-field-input"
               id={customId}
               value={custom}
-              aria-invalid={tooLong || undefined}
+              aria-invalid={tooLong || emptyShown || undefined}
+              aria-describedby={tooLong || emptyShown ? customError : undefined}
               onChange={(event) => setCustom(event.target.value)}
             />
-            <button
-              type="submit"
-              className="tool-button"
-              aria-disabled={custom.trim() === '' || tooLong || undefined}
-            >
+            <button type="submit" className="tool-button">
               적용
             </button>
           </span>
-          {tooLong && <p className="hint error">{TACTIC_LIMITS.LABEL}자까지 쓸 수 있습니다.</p>}
+          {(tooLong || emptyShown) && (
+            <p id={customError} className="hint error">
+              {tooLong ? `${TACTIC_LIMITS.LABEL}자까지 쓸 수 있습니다.` : '대상을 입력해 주세요.'}
+            </p>
+          )}
         </div>
       </form>
       <p className="dialog-actions">

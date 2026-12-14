@@ -54,6 +54,7 @@ export const KIND_LABELS: Record<ScheduleKind, string> = {
   grand_assault: '대결전',
   multi_floor_raid: '제약해제결전',
   pickup: '픽업',
+  tactical_challenge: '전술대항전',
   other: '기타',
 };
 

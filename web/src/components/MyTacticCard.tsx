@@ -80,7 +80,7 @@ export function MyTacticCard({ item }: { item: TacticCardItem }) {
           </h2>
           <p className="ig-meta">
             {/* The type and the terrain wrap as one: the row breaks only before a ruled part. */}
-            <BandWhere armorType={item.armorType} terrain={item.terrain} />
+            <BandWhere armorTypes={[item.armorType]} terrain={item.terrain} />
             {score && (
               <>
                 {' '}

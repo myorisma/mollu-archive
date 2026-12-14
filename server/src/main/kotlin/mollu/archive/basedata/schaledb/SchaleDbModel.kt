@@ -22,6 +22,8 @@ class SchaleDbFiles(
     val raids: ByteArray,
     val events: OptionalFile,
     val localization: OptionalFile,
+    /** `items.min.json`: only the event currencies' `EventId` and `EventBonus.Jp` are read. */
+    val items: OptionalFile,
 )
 
 /** A file the run can do without. */

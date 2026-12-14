@@ -9,6 +9,112 @@
     "url" : "http://localhost"
   } ],
   "paths" : {
+    "/api/v1/admin/card-pictures/find-by-address" : {
+      "post" : {
+        "operationId" : "findCardPicture",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FindCardPictureRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FoundCardPictureResponse"
+                }
+              }
+            },
+            "description" : "The picture: its thumbnail, the tactic's public ID and the family's size. Changes nothing."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminPictureProblem"
+                }
+              }
+            },
+            "description" : "`code`: `notPictureAddress`."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `forbidden` (not the admin) or `csrf`."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminPictureProblem"
+                }
+              }
+            },
+            "description" : "`code`: `pictureNotFound`. No live picture has that address."
+          }
+        },
+        "tags" : [ "admin-card-picture-controller" ]
+      }
+    },
+    "/api/v1/admin/card-pictures/remove" : {
+      "post" : {
+        "operationId" : "removeCardPicture",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RemoveCardPictureRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RemoveCardPictureResponse"
+                }
+              }
+            },
+            "description" : "Removed with its family; one moderation log line."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `forbidden` (not the admin) or `csrf`."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminPictureProblem"
+                }
+              }
+            },
+            "description" : "`code`: `pictureNotFound`. The picture is no longer live."
+          }
+        },
+        "tags" : [ "admin-card-picture-controller" ]
+      }
+    },
     "/api/v1/admin/schedule" : {
       "delete" : {
         "operationId" : "deleteSchedule",
@@ -2084,6 +2190,25 @@
   },
   "components" : {
     "schemas" : {
+      "AdminPictureProblem" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "detail" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "detail", "status", "title" ]
+      },
       "AdminSettingsResponse" : {
         "type" : "object",
         "properties" : {
@@ -2118,7 +2243,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "main_story", "event", "time_attack", "total_assault", "grand_assault", "multi_floor_raid", "pickup", "other" ]
+            "enum" : [ "main_story", "event", "time_attack", "total_assault", "grand_assault", "multi_floor_raid", "pickup", "tactical_challenge", "other" ]
           }
         },
         "required" : [ "backfilledCount", "ignored", "kind" ]
@@ -2631,6 +2756,15 @@
         },
         "required" : [ "id", "studentId", "type" ]
       },
+      "FindCardPictureRequest" : {
+        "type" : "object",
+        "properties" : {
+          "url" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "url" ]
+      },
       "ForecastAssaultResponse" : {
         "type" : "object",
         "properties" : {
@@ -2656,12 +2790,28 @@
           "portraitUrl" : {
             "type" : [ "string", "null" ]
           },
+          "season" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
           "terrain" : {
             "type" : "string",
             "enum" : [ "street", "outdoor", "indoor" ]
           }
         },
         "required" : [ "armorTypes", "bossKey", "portraitFace", "terrain" ]
+      },
+      "ForecastDrillRuleResponse" : {
+        "type" : "object",
+        "properties" : {
+          "iconUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "name" ]
       },
       "ForecastEventResponse" : {
         "type" : "object",
@@ -2720,7 +2870,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "main_story", "event", "time_attack", "total_assault", "grand_assault", "multi_floor_raid", "pickup", "other" ]
+            "enum" : [ "main_story", "event", "time_attack", "total_assault", "grand_assault", "multi_floor_raid", "pickup", "tactical_challenge", "other" ]
           },
           "label" : {
             "type" : [ "string", "null" ]
@@ -2766,6 +2916,13 @@
               "$ref" : "#/components/schemas/ForecastStudentResponse"
             }
           },
+          "tacticalChallenge" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/ForecastTacticalChallengeResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
           "timeAttack" : {
             "oneOf" : [ {
               "$ref" : "#/components/schemas/ForecastTimeAttackResponse"
@@ -2778,9 +2935,15 @@
             "items" : {
               "$ref" : "#/components/schemas/ForecastTimeAttackResponse"
             }
+          },
+          "welfareStudents" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ForecastStudentResponse"
+            }
           }
         },
-        "required" : [ "afterMaintenance", "group", "kind", "late", "pickups", "state", "students", "timeAttacks" ]
+        "required" : [ "afterMaintenance", "group", "kind", "late", "pickups", "state", "students", "timeAttacks", "welfareStudents" ]
       },
       "ForecastMainStoryResponse" : {
         "type" : "object",
@@ -2790,8 +2953,7 @@
             "format" : "int32"
           },
           "volume" : {
-            "type" : "integer",
-            "format" : "int32"
+            "type" : "string"
           }
         },
         "required" : [ "chapter", "volume" ]
@@ -2824,6 +2986,10 @@
           },
           "portraitUrl" : {
             "type" : [ "string", "null" ]
+          },
+          "season" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
           },
           "terrain" : {
             "type" : "string",
@@ -2877,7 +3043,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "main_story", "event", "time_attack", "total_assault", "grand_assault", "multi_floor_raid", "pickup", "other" ]
+              "enum" : [ "main_story", "event", "time_attack", "total_assault", "grand_assault", "multi_floor_raid", "pickup", "tactical_challenge", "other" ]
             }
           },
           "items" : {
@@ -2920,6 +3086,26 @@
         },
         "required" : [ "id", "runType" ]
       },
+      "ForecastTacticalChallengeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "mapKey" : {
+            "type" : [ "string", "null" ]
+          },
+          "mapUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "season" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "terrain" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "street", "outdoor", "indoor", null ]
+          }
+        },
+        "required" : [ "season" ]
+      },
       "ForecastTimeAttackResponse" : {
         "type" : "object",
         "properties" : {
@@ -2930,9 +3116,22 @@
               "enum" : [ "light", "heavy", "special", "elastic", "composite" ]
             }
           },
+          "artUrl" : {
+            "type" : [ "string", "null" ]
+          },
           "dungeonType" : {
             "type" : "string",
             "enum" : [ "shooting", "defense", "destruction", "escort" ]
+          },
+          "rules" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ForecastDrillRuleResponse"
+            }
+          },
+          "season" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
           },
           "terrain" : {
             "type" : "string",
@@ -2943,7 +3142,7 @@
             "format" : "int32"
           }
         },
-        "required" : [ "armorTypes", "dungeonType", "terrain" ]
+        "required" : [ "armorTypes", "dungeonType", "rules", "terrain" ]
       },
       "ForkTacticResponse" : {
         "type" : "object",
@@ -2961,6 +3160,28 @@
           }
         },
         "required" : [ "droppedPictures", "publicId", "revision" ]
+      },
+      "FoundCardPictureResponse" : {
+        "type" : "object",
+        "properties" : {
+          "familySize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pictureId" : {
+            "type" : "string"
+          },
+          "tacticPublicId" : {
+            "type" : [ "string", "null" ]
+          },
+          "thumbUrl" : {
+            "type" : "string"
+          },
+          "url" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "familySize", "pictureId", "thumbUrl", "url" ]
       },
       "GimmickBlock" : {
         "type" : "object",
@@ -3195,8 +3416,7 @@
             "example" : "2026-01-02T15:00+09:00"
           },
           "volume" : {
-            "type" : "integer",
-            "format" : "int32"
+            "type" : "string"
           }
         },
         "required" : [ "chapter", "kind", "startsAt", "volume" ]
@@ -3736,6 +3956,25 @@
           }
         }
       },
+      "RemoveCardPictureRequest" : {
+        "type" : "object",
+        "properties" : {
+          "pictureId" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "pictureId" ]
+      },
+      "RemoveCardPictureResponse" : {
+        "type" : "object",
+        "properties" : {
+          "removed" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "removed" ]
+      },
       "RoleIcons" : {
         "type" : "object",
         "properties" : {
@@ -3880,6 +4119,7 @@
             "multi_floor_raid" : "#/components/schemas/MultiFloorRaidEntry",
             "other" : "#/components/schemas/OtherEntry",
             "pickup" : "#/components/schemas/PickupEntry",
+            "tactical_challenge" : "#/components/schemas/TacticalChallengeEntry",
             "time_attack" : "#/components/schemas/TimeAttackEntry",
             "total_assault" : "#/components/schemas/TotalAssaultEntry"
           },
@@ -3897,6 +4137,8 @@
           "$ref" : "#/components/schemas/OtherEntry"
         }, {
           "$ref" : "#/components/schemas/PickupEntry"
+        }, {
+          "$ref" : "#/components/schemas/TacticalChallengeEntry"
         }, {
           "$ref" : "#/components/schemas/TimeAttackEntry"
         }, {
@@ -4861,6 +5103,35 @@
           }
         },
         "required" : [ "attackType", "hasUniqueItem", "id", "name" ]
+      },
+      "TacticalChallengeEntry" : {
+        "type" : "object",
+        "properties" : {
+          "afterMaintenance" : {
+            "type" : [ "boolean", "null" ]
+          },
+          "endsAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "kind" : {
+            "type" : "string",
+            "const" : "tactical_challenge"
+          },
+          "mapKey" : {
+            "type" : [ "string", "null" ]
+          },
+          "season" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "example" : "2026-01-02T15:00+09:00"
+          }
+        },
+        "required" : [ "kind", "season", "startsAt" ]
       },
       "Target" : {
         "discriminator" : {

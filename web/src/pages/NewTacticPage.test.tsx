@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { createMemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App, routes } from '../App';
@@ -34,6 +34,14 @@ function openNew() {
 }
 
 const create = () => screen.getByRole('button', { name: '파티 편성으로' });
+/** The description of [element]: the texts its aria-describedby names, joined. */
+const described = (element: Element) =>
+  (element.getAttribute('aria-describedby') ?? '')
+    .split(' ')
+    .map((id) => document.getElementById(id)?.textContent ?? '')
+    .join(' ');
+const radio = (legend: string, label: string) =>
+  within(screen.getByRole('group', { name: legend })).getByRole('radio', { name: label });
 const pick = (legend: string, label: string) =>
   fireEvent.click(
     within(screen.getByRole('group', { name: legend })).getByRole('radio', { name: label }),
@@ -87,19 +95,41 @@ describe('NewTacticPage', () => {
     expect(screen.getByText(/콘텐츠, 보스, 지형, 난이도, 타입을 고르면 파티/)).toBeTruthy();
   });
 
-  it('keeps 파티 편성으로 off until the conditions are there, and off for a wrong video', async () => {
-    fakeServer({
+  // direction.md 51.4: the button stays on; a press focuses the first missing condition, its error
+  // its description, and sends nothing.
+  it('keeps 파티 편성으로 on; a press focuses the first missing condition and says why', async () => {
+    const server = fakeServer({
       'GET /api/v1/me': () => Response.json(member()),
       'GET /api/v1/bosses': () => Response.json({ bosses: [ALPHA] }),
     });
     openNew();
 
     await screen.findByRole('group', { name: '콘텐츠' });
-    expect(isOff(create())).toBe(true);
+    expect(isOff(create())).toBe(false);
+    fireEvent.click(create());
+    await act(() => settle());
+    expect(document.activeElement).toBe(radio('콘텐츠', '총력전'));
+    expect(described(screen.getByRole('group', { name: '콘텐츠' }))).toContain(
+      '콘텐츠를 골라 주세요.',
+    );
+    // The focus lands on a radio: it carries the error too.
+    expect(described(radio('콘텐츠', '총력전'))).toBe('콘텐츠를 골라 주세요.');
+    expect(screen.getByRole('combobox', { name: '보스' }).getAttribute('aria-invalid')).toBe(
+      'true',
+    );
+    expect(server.requests()).not.toContain('POST /api/v1/tactics');
+
     pick('콘텐츠', '총력전');
     pickBoss(document.body, '알파');
     pick('지형', '야외');
-    expect(isOff(create())).toBe(true);
+    expect(screen.queryByText('콘텐츠를 골라 주세요.')).toBeNull();
+    fireEvent.click(create());
+    await act(() => settle());
+    // 노멀 is the first difficulty the boss has.
+    expect(document.activeElement).toBe(radio('난이도', '노멀'));
+    expect(described(screen.getByRole('group', { name: '난이도' }))).toContain(
+      '난이도를 골라 주세요.',
+    );
 
     // The boss has insane at most: lunatic and torment are off, with the reason.
     const lunatic = within(screen.getByRole('group', { name: '난이도' })).getByRole('radio', {
@@ -108,16 +138,21 @@ describe('NewTacticPage', () => {
     expect(isOff(lunatic)).toBe(true);
     expect(screen.getByText(/인세인까지 있습니다/)).toBeTruthy();
     pick('난이도', '루나틱');
-    expect(isOff(create())).toBe(true);
+    expect(radio('난이도', '루나틱')).toHaveProperty('checked', false);
 
     pick('난이도', '인세인');
     // A total assault takes the boss's own type, written out with its armor.
     expect(screen.getByTitle('관통(중장갑 보스)')).toBeTruthy();
-    expect(isOff(create())).toBe(false);
 
-    fireEvent.change(screen.getByLabelText(/참고 영상/), { target: { value: 'youtube' } });
-    expect(isOff(create())).toBe(true);
-    expect(screen.getByText('http나 https로 시작하는 링크를 입력해 주세요.')).toBeTruthy();
+    // A wrong video: the press focuses the video field, its error its description.
+    const video = screen.getByLabelText(/참고 영상/);
+    fireEvent.change(video, { target: { value: 'youtube' } });
+    expect(isOff(create())).toBe(false);
+    fireEvent.click(create());
+    await act(() => settle());
+    expect(document.activeElement).toBe(video);
+    expect(described(video)).toBe('http나 https로 시작하는 링크를 입력해 주세요.');
+    expect(server.requests()).not.toContain('POST /api/v1/tactics');
   });
 
   it('shows the h1 "택틱" with the subtitle "보스 정보" and the document title', async () => {
@@ -182,14 +217,16 @@ describe('NewTacticPage', () => {
     pick('지형', '야외');
     pick('난이도', '익스트림');
 
-    // Past the limit the button is off and the hint says why.
+    // Past the limit the hint says why, and a press focuses the name and sends nothing.
     fireEvent.change(name, { target: { value: '가'.repeat(101) } });
-    expect(isOff(create())).toBe(true);
     expect(name.getAttribute('aria-invalid')).toBe('true');
     expect(screen.getByText('택틱 제목은 100자까지입니다.')).toBeTruthy();
+    fireEvent.click(create());
+    await act(() => settle());
+    expect(document.activeElement).toBe(name);
+    expect(server.sent.some((request) => request.method === 'POST')).toBe(false);
 
     fireEvent.change(name, { target: { value: '  알파 4006+ 택틱 ' } });
-    expect(isOff(create())).toBe(false);
     fireEvent.click(create());
 
     await screen.findByRole('textbox', { name: '택틱 제목' });
@@ -238,9 +275,12 @@ describe('NewTacticPage', () => {
     pickBoss(document.body, '알파');
     pick('지형', '시가지');
     pick('난이도', '익스트림');
-    expect(isOff(create())).toBe(true);
+    fireEvent.click(create());
+    await act(() => settle());
+    expect(document.activeElement).toBe(radio('타입', '폭발'));
+    expect(described(screen.getByRole('group', { name: '타입' }))).toContain('타입을 골라 주세요.');
     pick('타입', '진동');
-    expect(isOff(create())).toBe(false);
+    expect(screen.queryByText('타입을 골라 주세요.')).toBeNull();
   });
 
   it('makes the tactic without the video and hands the video to the editor', async () => {

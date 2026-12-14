@@ -448,8 +448,14 @@ export function Editor({
         : null,
       authorName,
       icons,
+      pictures: Object.fromEntries(
+        [...known].map(([id, { local, ...picture }]) => [
+          id,
+          local ? { ...picture, url: local, thumbUrl: local, stored: true } : picture,
+        ]),
+      ),
     };
-  }, [edited, data, seen, exTags, authorName, icons]);
+  }, [edited, data, seen, exTags, authorName, icons, known]);
   const previewChannel = usePreviewSender(preview);
   const previewAddress = previewPath(publicId, previewChannel);
   const { open: openWindow, blocked: popupBlocked } = usePopupWindow();
@@ -833,17 +839,22 @@ export function Editor({
   function putEx(digit: number) {
     const slot = SLOTS[digit - 1];
     if (slot === undefined) return;
+    // Why nothing was added: shown in the status line and said by the live region (51.4).
+    const why = (text: string) => {
+      showStatus(text, 'error');
+      announce(text);
+    };
     if (chosenCard?.kind !== 'card') {
-      showStatus('카드를 먼저 고르세요.', 'error');
+      why('카드를 먼저 고르세요.');
       return;
     }
     const member = parties[shownParty]?.members.find((each) => each.slot === slot);
     if (!member) {
-      showStatus(`${slotWords(slot)} 자리가 비어 있습니다.`, 'error');
+      why(`${slotWords(slot)} 자리가 비어 있습니다.`);
       return;
     }
     if (chosenCard.blocks.length >= TACTIC_LIMITS.BLOCKS_PER_CARD) {
-      showStatus(`한 카드의 블록은 ${TACTIC_LIMITS.BLOCKS_PER_CARD}개까지입니다.`, 'error');
+      why(`한 카드의 블록은 ${TACTIC_LIMITS.BLOCKS_PER_CARD}개까지입니다.`);
       return;
     }
     const id = newId();
@@ -1146,7 +1157,13 @@ export function Editor({
   }, []);
 
   function addNewParty() {
-    if (parties.length >= TACTIC_LIMITS.PARTIES) return;
+    if (parties.length >= TACTIC_LIMITS.PARTIES) {
+      // On at the limit (51.4): the status line shows it, the live region says it, each press.
+      const text = `파티는 최대 ${TACTIC_LIMITS.PARTIES}개까지 만들 수 있습니다.`;
+      showStatus(text, 'error');
+      announce(text);
+      return;
+    }
     edit(addParty);
     setParty(parties.length);
     setChosenBlock(null);
@@ -1376,7 +1393,7 @@ export function Editor({
                   type="button"
                   className="tool-button"
                   data-focus="add-party"
-                  aria-disabled={parties.length >= TACTIC_LIMITS.PARTIES || locked || undefined}
+                  aria-disabled={locked || undefined}
                   onClick={locked ? pressWhileLocked : addNewParty}
                 >
                   + 파티 추가

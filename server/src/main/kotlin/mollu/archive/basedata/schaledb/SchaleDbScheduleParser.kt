@@ -12,6 +12,7 @@ import mollu.archive.schedule.TimeAttackDetails
 import mollu.archive.schedule.openEnd
 import tools.jackson.core.JacksonException
 import tools.jackson.databind.JsonNode
+import tools.jackson.databind.json.JsonMapper
 import java.time.Instant
 
 /**
@@ -90,6 +91,54 @@ data class SchaleDbSchedule(
      */
     val jpOnlyTimeAttacks: List<TimeAttackDetails>?,
     val problems: List<ScheduleProblem>,
+    /**
+     * The boss name and picture key of every multi floor raid SchaleDB lists, by ID, open or not:
+     * the import fills them into stored rows written before the fields existed. Empty when the
+     * list is missing.
+     */
+    val multiFloorRaidBosses: Map<Int, MultiFloorRaidBoss> = emptyMap(),
+    /**
+     * Every drill's rules (spec 6.2 v1.185), by ID: its highest difficulty's, without the terrain
+     * and armor rules, in SchaleDB order. Null when the rule list could not be read (a [problems]
+     * entry says why); then the stored rules are kept. A drill with a rule the list lacks is left out.
+     */
+    val timeAttackRules: Map<Int, List<DrillRule>>? = emptyMap(),
+    /**
+     * Welfare (배포) students to the event that gives them, by student ID: the earliest opening
+     * event (its first run in Japan) whose currency names the student among its bonus students
+     * (`items.min.json` `EventBonus.Jp`). Null when it cannot be told (a [problems] entry says why,
+     * unless the events file is the one missing); then the stored values are kept.
+     */
+    val welfareEvents: Map<Int, Int>? = null,
+    /** Drills whose rules did not read (a [problems] entry says why): their stored rules are kept. */
+    val timeAttackRulesUnread: Set<Int> = emptySet(),
+)
+
+/** One drill rule: its Korean name and its icon key (`timeattackgeas_icon_...`). */
+data class DrillRule(
+    val name: String,
+    val icon: String,
+)
+
+/** `time_attack_rules.rules` as JSON: `[{"name": ..., "icon": ...}]`. */
+object DrillRules {
+    private val mapper = JsonMapper.builder().build()
+
+    fun write(rules: List<DrillRule>): String = mapper.writeValueAsString(rules)
+
+    /** Null when the stored value does not read (the row is then written again, or shows no rules). */
+    fun read(json: String): List<DrillRule>? =
+        try {
+            mapper.readTree(json).values().map { DrillRule(it.get("name").stringValue(), it.get("icon").stringValue()) }
+        } catch (_: RuntimeException) {
+            null
+        }
+}
+
+/** A multi floor raid's optional naming fields ([MultiFloorRaidDetails.bossName], [MultiFloorRaidDetails.bossKey]). */
+data class MultiFloorRaidBoss(
+    val bossName: String?,
+    val bossKey: String?,
 )
 
 /**
@@ -121,6 +170,8 @@ internal object SchaleDbScheduleParser {
         raids: JsonNode,
         events: OptionalFile,
         localization: OptionalFile,
+        items: OptionalFile,
+        welfareStudents: Set<Int>,
     ): SchaleDbSchedule {
         val problems = mutableListOf<ScheduleProblem>()
         val parsedEvents = parseEvents(events, problems)
@@ -135,7 +186,70 @@ internal object SchaleDbScheduleParser {
             openRaids += parseOpenRaids(region, slot, lookups, problems)
         }
         val jpOnly = parseJpOnlyTimeAttacks(raids, lookups, problems)
-        return SchaleDbSchedule(parsedEvents, names, pickups, openRaids, jpOnly, problems)
+        val rules = parseTimeAttackRules(raids, problems)
+        return SchaleDbSchedule(
+            parsedEvents,
+            names,
+            pickups,
+            openRaids,
+            jpOnly,
+            problems,
+            lookups.multiFloorRaidBosses(),
+            rules?.first,
+            parseWelfareEvents(items, welfareStudents, parsedEvents, problems),
+            rules?.second.orEmpty(),
+        )
+    }
+
+    /**
+     * Every drill's rules (spec 6.2 v1.185): the last list of its `Rules` (the highest difficulty),
+     * each rule's `Name` and `Icon` from `TimeAttackRules`, without the terrain and armor rules.
+     * Null when `TimeAttackRules` cannot be read; a drill whose rules do not all read is left out.
+     */
+    private fun parseTimeAttackRules(
+        raids: JsonNode,
+        problems: MutableList<ScheduleProblem>,
+    ): Pair<Map<Int, List<DrillRule>>, Set<Int>>? {
+        val list = raids.get("TimeAttackRules")?.takeIf { it.isArray }
+        if (list == null) {
+            problems += ScheduleProblem(TIME_ATTACK_RULES, "raids: TimeAttackRules is missing or not a list")
+            return null
+        }
+        val known =
+            list
+                // Rule IDs are past the Int range (2570956929): read them as Long.
+                .filter { it.isObject && it.get("Id")?.let(::isLong) == true }
+                .associateBy { it.get("Id").longValue() }
+        val drills = raids.get("TimeAttack")?.takeIf { it.isArray }
+        if (drills == null) {
+            problems += ScheduleProblem(TIME_ATTACK_RULES, "raids: TimeAttack is missing or not a list")
+            return null
+        }
+        val found = sortedMapOf<Int, List<DrillRule>>()
+        val unread = sortedSetOf<Int>()
+        drills.forEach { drill ->
+            val id = drill.get("Id")?.takeIf(::isInt)?.intValue() ?: return@forEach
+            try {
+                val levels = drill.get("Rules")?.takeIf { it.isArray } ?: throw EntryException("Rules is not a list")
+                found[id] =
+                    levels.lastOrNull()?.values().orEmpty().mapNotNull { ref ->
+                        val ruleId = ref.get("Id")?.takeIf(::isLong)?.longValue()
+                        val rule = ruleId?.let { known[it] } ?: throw EntryException("a rule is not listed")
+                        val name = rule.get("Name")?.takeIf { it.isString }?.stringValue()
+                        val icon = rule.get("Icon")?.takeIf { it.isString }?.stringValue()
+                        if (name.isNullOrBlank() || name.length > MAX_RULE_NAME || icon == null ||
+                            !RULE_ICON.matches(icon)
+                        ) {
+                            throw EntryException("rule $ruleId has no usable Name and Icon")
+                        }
+                        DrillRule(name, icon).takeUnless { LEFT_OUT_RULES.any { icon.startsWith(it) } }
+                    }
+            } catch (e: EntryException) {
+                unread += id
+                problems += ScheduleProblem(TIME_ATTACK_RULES, "raids: TimeAttack $id: ${e.message}")
+            }
+        }
+        return found to unread
     }
 
     // -----------------------------------------------------------------------------------------
@@ -208,6 +322,54 @@ internal object SchaleDbScheduleParser {
         val end = instant(close, "$run.$closeName")
         if (!start.isBefore(end)) throw EntryException("$run.$openName is not before $closeName")
         return Period(start, openEnd(end))
+    }
+
+    /** See [SchaleDbSchedule.welfareEvents]. Lenient per item: an item of another shape gives nothing. */
+    private fun parseWelfareEvents(
+        file: OptionalFile,
+        welfareStudents: Set<Int>,
+        events: ParseResult<EventRunKey, SchaleDbEventRun>?,
+        problems: MutableList<ScheduleProblem>,
+    ): Map<Int, Int>? {
+        if (events == null) return null
+        val root =
+            readObject(file, "items") {
+                problems += ScheduleProblem(WELFARE_STUDENT, it)
+                return null
+            }
+        val opens =
+            events.items
+                .filter { it.runType == EventRunType.FIRST && it.jp != null }
+                .associate { it.eventId to it.jp!!.startsAt }
+        val listing = mutableMapOf<Int, MutableSet<Int>>()
+        var currencies = 0
+        for (item in root.values()) {
+            val eventId = item.get("EventId")?.takeIf(::isInt)?.intValue() ?: continue
+            val bonus = item.get("EventBonus")?.get("Jp")?.takeIf { it.isArray } ?: continue
+            currencies++
+            for (pair in bonus.values()) {
+                val student =
+                    pair
+                        .takeIf { it.isArray }
+                        ?.get(0)
+                        ?.takeIf(::isInt)
+                        ?.intValue() ?: continue
+                if (student in welfareStudents) listing.getOrPut(student) { mutableSetOf() } += eventId
+            }
+        }
+        // A file with no event currency at all is not SchaleDB's items list as we know it: clearing
+        // every student's event on it would be wrong, so the stored values are kept.
+        if (currencies == 0) {
+            problems += ScheduleProblem(WELFARE_STUDENT, "items: no item has an EventId and an EventBonus.Jp list")
+            return null
+        }
+        return listing
+            .mapNotNull { (student, ids) ->
+                ids
+                    .filter { it in opens }
+                    .minWithOrNull(compareBy({ opens[it] }, { it }))
+                    ?.let { student to it }
+            }.toMap()
     }
 
     private fun parseNames(
@@ -409,6 +571,21 @@ internal object SchaleDbScheduleParser {
             val terrain =
                 Terrain.fromSchaleDb(terrainTexts.single())
                     ?: throw EntryException("MultiFloorRaid $id: unknown Terrain ${quote(terrainTexts.single())}")
+            val boss = boss(node)
+            return MultiFloorRaidDetails(
+                multiFloorRaidId = id,
+                terrain = terrain,
+                armorTypes = listOf(node.code("ArmorType", "MultiFloorRaid", id, ArmorType::fromSchaleDb)),
+                bossName = boss.bossName,
+                bossKey = boss.bossKey,
+            )
+        }
+
+        /** Every listed multi floor raid's boss name and key, by ID; empty when the list is missing. */
+        fun multiFloorRaidBosses(): Map<Int, MultiFloorRaidBoss> =
+            multiFloorRaids.orEmpty().mapValues { boss(it.value) }
+
+        private fun boss(node: JsonNode): MultiFloorRaidBoss {
             val name =
                 node
                     .get("Name")
@@ -423,13 +600,7 @@ internal object SchaleDbScheduleParser {
                     ?.stringValue()
                     ?.substringBefore('_')
                     ?.takeIf { MultiFloorRaidDetails.BOSS_KEY.matches(it) }
-            return MultiFloorRaidDetails(
-                multiFloorRaidId = id,
-                terrain = terrain,
-                armorTypes = listOf(node.code("ArmorType", "MultiFloorRaid", id, ArmorType::fromSchaleDb)),
-                bossName = name,
-                bossKey = bossKey,
-            )
+            return MultiFloorRaidBoss(name, bossKey)
         }
 
         /** Null when the list is missing; entries without a whole number `Id` are left out. */
@@ -502,11 +673,20 @@ internal object SchaleDbScheduleParser {
 
     private fun isInt(node: JsonNode): Boolean = node.isIntegralNumber && node.canConvertToInt()
 
+    private fun isLong(node: JsonNode): Boolean = node.isIntegralNumber && node.canConvertToLong()
+
     private fun quote(value: String): String = "\"${value.take(MAX_QUOTED)}\""
 
     const val EVENTS = "events"
     const val EVENT_NAMES = "eventNames"
+    const val WELFARE_STUDENT = "welfare_student"
     const val JP_ONLY_TIME_ATTACK = "time_attack/jp_only"
+    const val TIME_ATTACK_RULES = "time_attack/rules"
+    private const val MAX_RULE_NAME = 100
+    private val RULE_ICON = Regex("[a-z0-9_]{1,100}")
+
+    /** The terrain and armor rules, which the card shows as chips instead (spec 8). */
+    private val LEFT_OUT_RULES = listOf("timeattackgeas_icon_terrain_", "timeattackgeas_icon_armortype_")
     private const val TIME_ATTACK = "time_attack"
     private const val MULTI_FLOOR_RAID = "multi_floor_raid"
 }

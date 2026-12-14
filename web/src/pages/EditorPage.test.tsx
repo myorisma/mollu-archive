@@ -3223,3 +3223,84 @@ describe('EditorPage: the share window', () => {
     expect(await within(dialog).findByText('링크 공유로 바꿨습니다.')).toBeTruthy();
   });
 });
+
+describe('EditorPage: a full list says so on a press (direction.md 51.4)', () => {
+  const said = () => document.querySelector('[aria-live="polite"].visually-hidden')?.textContent;
+  const statusLine = () => document.querySelector('.steps-status.is-error')?.textContent;
+  /** A second press says it again: the region empties, and the words come back next frame. */
+  async function saidAgain(press: () => void, text: string) {
+    press();
+    expect(said()).toBe('');
+    await waitFor(() => expect(said()).toBe(text));
+  }
+  const party = (name: string, steps: TacticDocument['parties'][number]['steps'] = []) => ({
+    ...EXAMPLE.parties[0],
+    name,
+    steps,
+  });
+
+  it('keeps + 파티 추가 on at 20 parties; a press adds none and says the limit next to it', async () => {
+    editServer(
+      {},
+      editResponse({
+        ...EXAMPLE,
+        parties: Array.from({ length: 20 }, (_, index) => party(`${index + 1}파티`)),
+      }),
+    );
+    await openEditor();
+    const add = screen.getByRole('button', { name: '+ 파티 추가' });
+    expect(isOff(add)).toBe(false);
+
+    const text = '파티는 최대 20개까지 만들 수 있습니다.';
+    fireEvent.click(add);
+    expect(screen.getAllByRole('tab')).toHaveLength(20);
+    // Shown in the status line, said by the one live region (as the other status lines).
+    expect(statusLine()).toBe(text);
+    expect(said()).toBe(text);
+    await saidAgain(() => fireEvent.click(add), text);
+  });
+
+  it('keeps + 카드 on at 300 steps; a press adds none and the status line says the limit', async () => {
+    const steps = Array.from({ length: 300 }, (_, index) => ({
+      kind: 'divider' as const,
+      id: `d${index}`,
+      label: '',
+    }));
+    editServer({}, editResponse({ ...EXAMPLE, parties: [party('1파티', steps)] }));
+    await openEditor();
+    const add = screen.getByRole('button', { name: '카드 추가' });
+    expect(isOff(add)).toBe(false);
+
+    const text = '한 파티의 카드와 구분선은 최대 300개까지입니다.';
+    fireEvent.click(add);
+    expect(document.querySelectorAll('.edit-steps .step-divider').length).toBe(300);
+    expect(statusLine()).toBe(text);
+    expect(said()).toBe(text);
+    await saidAgain(() => fireEvent.click(add), text);
+  });
+});
+
+describe('EditorPage: 보스 조건 바꾸기 with a condition gone (direction.md 51.4)', () => {
+  it('keeps 바꾸기 on; a press focuses the unset terrain, its error its description', async () => {
+    const field = { ...EDIT_BOSS, key: 'field-boss', name: '야외 보스', terrains: ['outdoor'] };
+    serveExample({ 'GET /api/v1/bosses': () => Response.json({ bosses: [EDIT_BOSS, field] }) });
+    await openEditor();
+
+    fireEvent.click(screen.getByRole('button', { name: '보스 조건 바꾸기' }));
+    const dialog = screen.getByRole('dialog', { name: '보스 조건 바꾸기' });
+    // The new boss has no 시가지: the terrain is unset.
+    pickBoss(dialog, '야외 보스');
+    const change = within(dialog).getByRole('button', { name: '바꾸기' });
+    expect(isOff(change)).toBe(false);
+
+    fireEvent.click(change);
+    await act(() => settle());
+    const terrain = within(dialog).getByRole('group', { name: '지형' });
+    expect(screen.getByRole('dialog', { name: '보스 조건 바꾸기' })).toBe(dialog);
+    expect(document.activeElement).toBe(within(terrain).getByRole('radio', { name: '야외' }));
+    const ids = (terrain.getAttribute('aria-describedby') ?? '').split(' ');
+    expect(ids.map((id) => document.getElementById(id)?.textContent)).toContain(
+      '지형을 골라 주세요.',
+    );
+  });
+});

@@ -1,5 +1,6 @@
 package mollu.archive.basedata
 
+import mollu.archive.basedata.schaledb.DrillRules
 import mollu.archive.basedata.schaledb.EventRunKey
 import mollu.archive.basedata.schaledb.Period
 import mollu.archive.basedata.schaledb.SchaleDbData
@@ -8,8 +9,12 @@ import mollu.archive.basedata.schaledb.SchaleDbPickup
 import mollu.archive.basedata.schaledb.ScheduleProblem
 import mollu.archive.jooq.tables.references.GAME_EVENTS
 import mollu.archive.jooq.tables.references.JP_ONLY_TIME_ATTACKS
+import mollu.archive.jooq.tables.references.SCHEDULE_ENTRIES
+import mollu.archive.jooq.tables.references.SCHEDULE_OBSERVATIONS
 import mollu.archive.jooq.tables.references.STUDENTS
+import mollu.archive.jooq.tables.references.TIME_ATTACK_RULES
 import mollu.archive.schedule.EventRunType
+import mollu.archive.schedule.MultiFloorRaidDetails
 import mollu.archive.schedule.NewObservation
 import mollu.archive.schedule.PickupDetails
 import mollu.archive.schedule.PickupRunType
@@ -21,6 +26,8 @@ import mollu.archive.schedule.StoredObservation
 import mollu.archive.schedule.UnreadableDetailsException
 import org.jooq.DSLContext
 import org.jooq.JSON
+import org.jooq.Table
+import org.jooq.TableField
 import java.time.OffsetDateTime
 
 /** Added, changed, unchanged, failed and removed rows of one schedule table. */
@@ -29,7 +36,7 @@ data class ScheduleCounts(
     val changed: Int = 0,
     val unchanged: Int = 0,
     val failed: Int = 0,
-    /** Only `jp_only_time_attacks` removes rows: a drill that left SchaleDB's Japan-only list. */
+    /** Only `jp_only_time_attacks` and `time_attack_rules` remove rows: a drill that left the list. */
     val removed: Int = 0,
 )
 
@@ -55,6 +62,10 @@ data class ScheduleImportDetails(
     val failures: List<ScheduleFailure>,
     /** Parts that could not be read at all: each is also an ERROR line (plan Q10). */
     val problems: List<ScheduleProblem>,
+    /** `time_attack_rules`; all zero when the rule list could not be read. */
+    val timeAttackRules: ScheduleCounts = ScheduleCounts(),
+    /** `students.welfare_event_id`; all zero when the items file could not be read. */
+    val welfareStudents: ScheduleCounts = ScheduleCounts(),
 ) {
     /** True when the run exits 2 because of the schedule. */
     val needsAttention: Boolean get() = failures.isNotEmpty() || problems.isNotEmpty()
@@ -68,7 +79,8 @@ data class ScheduleImportDetails(
 /**
  * The future schedule's part of the import (plan 2026-11-29-future-schedule, 3.3):
  * `game_events` follows the events file, what is open now is added to
- * `schedule_observations`, and `jp_only_time_attacks` follows SchaleDB's Japan-only drills. It runs in its own transaction (T3) after the base data (T2), so the
+ * `schedule_observations` (and a stored multi floor raid row, observed or entered, gets the boss
+ * name and key it lacks), and `jp_only_time_attacks` follows SchaleDB's Japan-only drills. It runs in its own transaction (T3) after the base data (T2), so the
  * record is kept on a day the base data is thrown away.
  * It never throws for bad source data, which the [SchaleDbData.schedule] problems and failures
  * report instead.
@@ -115,13 +127,109 @@ internal class ScheduleImportRun(
                 if (observations.insertIfAbsent(observation, now)) added++ else unchanged++
             }
         }
+        fillRaidBosses(
+            SCHEDULE_OBSERVATIONS,
+            SCHEDULE_OBSERVATIONS.ID,
+            SCHEDULE_OBSERVATIONS.KIND,
+            SCHEDULE_OBSERVATIONS.DETAILS,
+        )
+        fillRaidBosses(SCHEDULE_ENTRIES, SCHEDULE_ENTRIES.ID, SCHEDULE_ENTRIES.KIND, SCHEDULE_ENTRIES.DETAILS)
         return ScheduleImportDetails(
             gameEvents = gameEvents,
             observations = ScheduleCounts(added = added, unchanged = unchanged),
             jpOnlyTimeAttacks = importJpOnlyTimeAttacks(),
+            welfareStudents = importWelfareStudents(),
             failures = failures.take(ImportReport.MAX_LIST),
             problems = schedule.problems.take(ImportReport.MAX_LIST),
+            timeAttackRules = importTimeAttackRules(),
         )
+    }
+
+    /**
+     * Makes `time_attack_rules` the drill rules SchaleDB gives (spec 6.2 v1.185): new drills are
+     * added, changed rules written, and a drill no longer listed removed. Without a readable rule
+     * list the rows stay as they are.
+     */
+    private fun importTimeAttackRules(): ScheduleCounts {
+        val list = data.schedule.timeAttackRules ?: return ScheduleCounts()
+        val t = TIME_ATTACK_RULES
+        val stored = dsl.selectFrom(t).fetch().associateBy { it.timeAttackId!! }
+        var counts = ScheduleCounts()
+        for ((id, rules) in list) {
+            val row = stored[id]
+            val json = JSON.valueOf(DrillRules.write(rules))
+            counts =
+                when {
+                    row == null -> {
+                        dsl
+                            .insertInto(t)
+                            .set(t.TIME_ATTACK_ID, id)
+                            .set(t.RULES, json)
+                            .set(t.CREATED_AT, now)
+                            .set(t.UPDATED_AT, now)
+                            .execute()
+                        counts.copy(added = counts.added + 1)
+                    }
+
+                    DrillRules.read(row.rules!!.data()) != rules -> {
+                        dsl
+                            .update(t)
+                            .set(t.RULES, json)
+                            .set(t.UPDATED_AT, now)
+                            .where(t.TIME_ATTACK_ID.eq(id))
+                            .execute()
+                        counts.copy(changed = counts.changed + 1)
+                    }
+
+                    else -> {
+                        counts.copy(unchanged = counts.unchanged + 1)
+                    }
+                }
+        }
+        // A drill whose rules did not read keeps its stored row.
+        val gone = stored.keys - list.keys - data.schedule.timeAttackRulesUnread
+        if (gone.isNotEmpty()) dsl.deleteFrom(t).where(t.TIME_ATTACK_ID.`in`(gone)).execute()
+        return counts.copy(removed = gone.size)
+    }
+
+    /**
+     * Fills the boss name and key a stored multi floor raid row lacks (written before the fields
+     * existed) from SchaleDB's list, by the row's raid ID. Only these two optional naming fields,
+     * only when null: a stored name is kept, and periods and everything else never change.
+     */
+    private fun fillRaidBosses(
+        table: Table<*>,
+        id: TableField<*, Long?>,
+        kind: TableField<*, String?>,
+        details: TableField<*, JSON?>,
+    ) {
+        val bosses = data.schedule.multiFloorRaidBosses
+        if (bosses.isEmpty()) return
+        dsl
+            .select(id, details)
+            .from(table)
+            .where(kind.eq(ScheduleKind.MULTI_FLOOR_RAID.code))
+            .fetch()
+            .forEach { row ->
+                val stored =
+                    try {
+                        ScheduleJson.read(ScheduleKind.MULTI_FLOOR_RAID, row.value2()!!.data()) as MultiFloorRaidDetails
+                    } catch (_: UnreadableDetailsException) {
+                        return@forEach
+                    }
+                val boss = stored.multiFloorRaidId?.let { bosses[it] } ?: return@forEach
+                val filled =
+                    stored.copy(
+                        bossName = stored.bossName ?: boss.bossName,
+                        bossKey = stored.bossKey ?: boss.bossKey,
+                    )
+                if (filled == stored) return@forEach
+                dsl
+                    .update(table)
+                    .set(details, JSON.valueOf(ScheduleJson.write(filled)))
+                    .where(id.eq(row.value1()))
+                    .execute()
+            }
     }
 
     // -----------------------------------------------------------------------------------------
@@ -271,6 +379,47 @@ internal class ScheduleImportRun(
         val gone = stored.keys - list.map { it.timeAttackId!! }.toSet()
         if (gone.isNotEmpty()) {
             dsl.deleteFrom(JP_ONLY_TIME_ATTACKS).where(JP_ONLY_TIME_ATTACKS.TIME_ATTACK_ID.`in`(gone)).execute()
+        }
+        return counts.copy(removed = gone.size)
+    }
+
+    /**
+     * `students.welfare_event_id` follows [SchaleDbSchedule.welfareEvents] (spec 6.2); kept as it is
+     * when that is null. A student no longer named is emptied.
+     */
+    private fun importWelfareStudents(): ScheduleCounts {
+        val read = data.schedule.welfareEvents ?: return ScheduleCounts()
+        val stored =
+            dsl
+                .select(STUDENTS.ID, STUDENTS.WELFARE_EVENT_ID)
+                .from(STUDENTS)
+                .where(STUDENTS.WELFARE_EVENT_ID.isNotNull)
+                .fetch()
+                .associate { it.value1()!! to it.value2()!! }
+        var counts = ScheduleCounts()
+        for ((student, event) in read) {
+            val before = stored[student]
+            if (before == event) {
+                counts = counts.copy(unchanged = counts.unchanged + 1)
+                continue
+            }
+            val written =
+                dsl
+                    .update(STUDENTS)
+                    .set(STUDENTS.WELFARE_EVENT_ID, event)
+                    .where(STUDENTS.ID.eq(student))
+                    .execute()
+            if (written == 0) continue
+            counts =
+                if (before == null) counts.copy(added = counts.added + 1) else counts.copy(changed = counts.changed + 1)
+        }
+        val gone = stored.keys - read.keys
+        if (gone.isNotEmpty()) {
+            dsl
+                .update(STUDENTS)
+                .setNull(STUDENTS.WELFARE_EVENT_ID)
+                .where(STUDENTS.ID.`in`(gone))
+                .execute()
         }
         return counts.copy(removed = gone.size)
     }

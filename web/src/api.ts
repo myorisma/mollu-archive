@@ -46,6 +46,8 @@ export type CreateTacticResponse = components['schemas']['CreateTacticResponse']
 export type TacticEditResponse = components['schemas']['TacticEditResponse'];
 /** A card picture as the edit and read answers list it, by its ID (plan 2026-12-08-card-pictures). */
 export type TacticPicture = components['schemas']['TacticPicture'];
+/** 그림 지우기's find (spec 8 `find-by-address`): the thumbnail, the tactic's ID, the family's size. */
+export type FoundCardPicture = components['schemas']['FoundCardPictureResponse'];
 /** The upload's answer: the picture's ID with its addresses and size. */
 export type CardPicture = components['schemas']['CardPictureResponse'];
 export type SaveTacticRequest = components['schemas']['SaveTacticRequest'];
@@ -692,4 +694,28 @@ export function fetchBaselines(signal?: AbortSignal): Promise<Baselines> {
  */
 export function saveBaselines(request: BaselinesRequest): Promise<Baselines> {
   return sendJson<Baselines>('PUT', `${SCHEDULE}/baselines`, request);
+}
+
+// 그림 지우기 (spec 8; card pictures plan 8, PR 7). Admins only.
+
+const CARD_PICTURES_ADMIN = '/api/v1/admin/card-pictures';
+
+/**
+ * Finds a live card picture by its address, whatever its tactic's visibility. Changes nothing.
+ *
+ * @throws ApiError 400 `notPictureAddress`, 404 `pictureNotFound`.
+ */
+export function findCardPictureByAddress(url: string): Promise<FoundCardPicture> {
+  return sendJson<FoundCardPicture>('POST', `${CARD_PICTURES_ADMIN}/find-by-address`, { url });
+}
+
+/**
+ * Removes a card picture and its family; answers how many rows went.
+ *
+ * @throws ApiError 404 `pictureNotFound`.
+ */
+export function removeCardPicture(
+  pictureId: string,
+): Promise<components['schemas']['RemoveCardPictureResponse']> {
+  return sendJson('POST', `${CARD_PICTURES_ADMIN}/remove`, { pictureId });
 }

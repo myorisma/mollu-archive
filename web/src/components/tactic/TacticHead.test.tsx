@@ -9,13 +9,13 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function head() {
+function head(authorName = '테스트선생') {
   const read = tacticResponse();
   return render(
     <TacticHead
       tactic={read.tactic}
       boss={read.boss}
-      authorName="테스트선생"
+      authorName={authorName}
       season={null}
       updatedAt="2026-11-01T03:00:00Z"
     />,
@@ -43,6 +43,19 @@ describe('TacticHead', () => {
     expect(band.style.getPropertyValue('--band-h')).toBe('200px');
     // No score and no video: no strip for the picture to stay above.
     expect(band.style.getPropertyValue('--strip-h')).toBe('0px');
+  });
+
+  it('sets a byline name of 14 letters or more one step smaller, the full name as its title (53)', () => {
+    const thirteen = head('가'.repeat(13)).container.querySelector('.read-by') as HTMLElement;
+    expect(thirteen.className).toBe('read-by');
+    const fourteen = head('가나다 라마바사아자차카타파').container.querySelector(
+      '.read-by',
+    ) as HTMLElement;
+    expect(fourteen.className).toBe('read-by is-long');
+    expect(fourteen.textContent).toBe('작성자 가나다 라마바사아자차카타파 선생님');
+    expect(fourteen.querySelector('.read-person')?.getAttribute('title')).toBe(
+      '가나다 라마바사아자차카타파',
+    );
   });
 
   it('keeps the byline dot with 수정일, so a wrap never leaves it at a line end', () => {

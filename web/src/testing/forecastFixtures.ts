@@ -26,6 +26,7 @@ export function item(changes: Partial<ForecastItem>): ForecastItem {
     pickups: [],
     startsBy: null,
     timeAttacks: [],
+    welfareStudents: [],
     ...changes,
   };
 }
@@ -104,7 +105,7 @@ export function sampleForecast(changes: Partial<Forecast> = {}): Forecast {
         group: 'ongoing',
         kind: 'main_story',
         startsAt: '2026-11-24T02:00:00Z',
-        mainStory: { volume: 5, chapter: 3 },
+        mainStory: { volume: 'Vol.5', chapter: 3 },
       }),
       item({
         group: 'upcoming',
@@ -118,7 +119,7 @@ export function sampleForecast(changes: Partial<Forecast> = {}): Forecast {
           bossKey: 'test',
           bossName: '시험보스나',
           terrain: 'street',
-          armorTypes: [],
+          armorTypes: ['special', 'light'],
           portraitUrl: '/images/bosses/banner/test.png',
           lobbyBgUrl: '/images/bosses/lobby-bg/test/street.png',
           portraitFace: { x: 40, y: 30, scale: 1 },
@@ -206,8 +207,20 @@ export function sampleForecast(changes: Partial<Forecast> = {}): Forecast {
         kind: 'time_attack',
         startsBy: '2027-01-20T15:00:00Z',
         timeAttacks: [
-          { timeAttackId: 41, dungeonType: 'escort', terrain: 'indoor', armorTypes: ['special'] },
-          { timeAttackId: 42, dungeonType: 'shooting', terrain: 'outdoor', armorTypes: ['heavy'] },
+          {
+            timeAttackId: 41,
+            dungeonType: 'escort',
+            terrain: 'indoor',
+            armorTypes: ['special'],
+            rules: [],
+          },
+          {
+            timeAttackId: 42,
+            dungeonType: 'shooting',
+            terrain: 'outdoor',
+            armorTypes: ['heavy'],
+            rules: [],
+          },
         ],
       }),
       item({

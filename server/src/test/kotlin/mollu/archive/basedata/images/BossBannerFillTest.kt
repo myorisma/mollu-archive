@@ -183,11 +183,10 @@ class BossBannerFillTest : BaseDataDbTest() {
     @Test
     fun `every banner is a distinct boss and file`() {
         val entries = BossBanner.entries
-        assertEquals(14, entries.size)
+        assertEquals(15, entries.size)
         assertEquals(entries.size, entries.map { it.bossKey }.toSet().size)
         assertEquals(entries.size, entries.map { it.sha256 }.toSet().size)
         assertTrue(entries.all { it.sha256.matches(Regex("[0-9a-f]{64}")) })
-        assertTrue(entries.none { it.bossKey == "nightmare" })
         assertEquals(entries.map { it.bossKey }, BossBannerUpload.BANNERS.map { it.bossKey })
     }
 }

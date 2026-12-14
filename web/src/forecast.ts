@@ -1,4 +1,12 @@
-import type { Forecast, ForecastItem, ForecastPickup, ForecastStudent } from './api';
+import type {
+  ArmorType,
+  Forecast,
+  ForecastItem,
+  ForecastPickup,
+  ForecastStudent,
+  Terrain,
+} from './api';
+import type { BandBoss } from './components/tactic/ArtBand';
 import { DRILL_NAMES, KIND_LABELS, RECRUIT_KIND_LABELS } from './labels';
 import { EMPTY_FILTER, filterQuery } from './tactic/listFilter';
 
@@ -11,13 +19,13 @@ export const STATE_LABELS: Record<ForecastItem['state'], string> = {
   forecast: '예상',
 };
 
+/** The one notice at the top of 미래시 (direction.md 5.14): no other hint under the rows. */
 export const INTRO =
-  '한국 서버에 올 일정입니다. "확정"은 공지나 게임에 이미 나온 일정이고, "예상"은 일본 일정으로 계산한 날짜라 1~3주 어긋날 수 있습니다.';
+  '한국 서버의 예상 일정입니다. "확정"은 공지나 게임에 이미 나온 일정이고, "예상"은 일본 일정으로 계산한 날짜라 1~3주 어긋날 수 있습니다. 이벤트 기간 및 상세 내용은 상이할 수 있습니다.';
 /** Under a fallback line of the items with no Japan date (direction.md 43.4). */
 export const FALLBACK_NOTE = '일본에만 나와 한국 날짜를 아직 계산하지 못했습니다.';
 export const FALLBACK_LATE = '예상이 지났음';
 export const LATE_LINE = '예상보다 늦어지고 있습니다';
-export const BUNDLE_HINT = '한국 서버의 픽업 구성은 다를 수 있습니다.';
 export const WITH_EVENT = '이벤트와 같이 시작';
 
 const SEOUL = new Intl.DateTimeFormat('en-US', {
@@ -231,6 +239,8 @@ export function kindOnly(item: ForecastItem): boolean {
       return !item.mainStory;
     case 'other':
       return !item.label;
+    case 'tactical_challenge':
+      return !item.tacticalChallenge;
     case 'pickup':
       return item.students.length === 0;
   }
@@ -254,6 +264,90 @@ export function studentName(student: { id: number; name?: string | null }): stri
   return student.name?.trim() ? student.name : `학생 ${student.id}`;
 }
 
+/**
+ * A raid row's card (direction.md 52.1): its look (`boss` with the band's boss pictures, `drill`
+ * with the drill ground and enemy art, `arena` on the season's map), line 1's name and season,
+ * line 2's types and terrain, the band's pictures and the gradient's terrain (`ground`), and a
+ * drill's rule icons. Null for the other kinds, a row that shows its kind alone, and a drill
+ * fallback line.
+ */
+export type RaidCard = {
+  tone: 'boss' | 'drill' | 'arena';
+  name: string;
+  season: number | null;
+  armorTypes: ArmorType[];
+  terrain: Terrain | null;
+  ground: Terrain;
+  boss: BandBoss | null;
+  background?: string | null;
+  rules: { name: string; iconUrl?: string | null }[];
+};
+
+/** A drill's enemy art is placed by its middle (52.3). */
+const CENTER_FACE = { x: 50, y: 50, scale: 1 };
+
+export function raidCard(item: ForecastItem): RaidCard | null {
+  if (kindOnly(item) || item.startsBy) return null;
+  const season = (value: number | null | undefined) => value ?? null;
+  switch (item.kind) {
+    case 'total_assault':
+    case 'grand_assault':
+    case 'multi_floor_raid': {
+      const raid = item.kind === 'multi_floor_raid' ? item.multiFloorRaid : item.assault;
+      if (!raid) return null;
+      const name = raid.bossName ?? KIND_LABELS[item.kind];
+      return {
+        tone: 'boss',
+        name,
+        season: season(raid.season),
+        armorTypes: raid.armorTypes,
+        terrain: raid.terrain,
+        ground: raid.terrain,
+        boss: {
+          name,
+          portraitUrl: raid.portraitUrl,
+          lobbyBgUrl: raid.lobbyBgUrl,
+          portraitFace: raid.portraitFace,
+        },
+        rules: [],
+      };
+    }
+    case 'time_attack': {
+      const drill = item.timeAttack;
+      if (!drill) return null;
+      const name = DRILL_NAMES[drill.dungeonType];
+      return {
+        tone: 'drill',
+        name,
+        season: season(drill.season),
+        armorTypes: drill.armorTypes,
+        terrain: drill.terrain,
+        ground: drill.terrain,
+        boss: { name, portraitUrl: drill.artUrl, lobbyBgUrl: null, portraitFace: CENTER_FACE },
+        rules: drill.rules,
+      };
+    }
+    case 'tactical_challenge': {
+      const arena = item.tacticalChallenge;
+      if (!arena) return null;
+      return {
+        tone: 'arena',
+        name: KIND_LABELS.tactical_challenge,
+        season: arena.season,
+        armorTypes: [],
+        terrain: arena.terrain ?? null,
+        // No map key: the band's street gradient (52.6).
+        ground: arena.terrain ?? 'street',
+        boss: null,
+        background: arena.mapUrl,
+        rules: [],
+      };
+    }
+    default:
+      return null;
+  }
+}
+
 /** The kind strip's colour (direction.md 43.1): event, total, grand, pickup, or other. */
 export function kindTone(kind: ForecastItem['kind']): string {
   switch (kind) {
@@ -268,6 +362,11 @@ export function kindTone(kind: ForecastItem['kind']): string {
     default:
       return 'other';
   }
+}
+
+/** A main story chapter as the screen writes it: "{volume} {chapter}장" (direction.md 5.14). */
+export function mainStoryLabel(story: { volume: string; chapter: number }): string {
+  return `${story.volume} ${story.chapter}장`;
 }
 
 /** The four lanes of the 8-week timeline (direction.md 43.5 item 5), in reading order. */
@@ -379,9 +478,7 @@ export function shortName(item: ForecastItem): string {
     case 'multi_floor_raid':
       return item.multiFloorRaid?.bossName ?? KIND_LABELS.multi_floor_raid;
     case 'main_story':
-      return item.mainStory
-        ? `Vol.${item.mainStory.volume} ${item.mainStory.chapter}장`
-        : KIND_LABELS.main_story;
+      return item.mainStory ? mainStoryLabel(item.mainStory) : KIND_LABELS.main_story;
     case 'pickup':
       return item.students.length > 0
         ? item.students.map(studentName).join(' · ')
@@ -390,6 +487,10 @@ export function shortName(item: ForecastItem): string {
       return item.timeAttack ? DRILL_NAMES[item.timeAttack.dungeonType] : KIND_LABELS.time_attack;
     case 'other':
       return item.label ?? KIND_LABELS.other;
+    case 'tactical_challenge':
+      return item.tacticalChallenge
+        ? `${KIND_LABELS.tactical_challenge} 시즌 ${item.tacticalChallenge.season}`
+        : KIND_LABELS.tactical_challenge;
   }
 }
 

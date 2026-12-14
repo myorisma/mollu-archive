@@ -49,31 +49,34 @@ export function StudentPortrait({
   const picture = portraitPicture(collection.src, face.src);
   return (
     <li className={`portrait portrait-${size}`}>
-      <span className={`portrait-pic is-${picture}`}>
-        <span className="portrait-frame">
-          {picture === 'collection' && (
-            <img
-              className="portrait-image"
-              src={collection.src ?? undefined}
-              alt=""
-              loading="lazy"
-              onError={collection.fail}
-            />
-          )}
-          {picture === 'face' && (
-            <img
-              className="portrait-face"
-              src={face.src ?? undefined}
-              alt=""
-              loading="lazy"
-              onError={face.fail}
-            />
-          )}
-          {picture === 'shape' && (
-            <span className="portrait-shape" aria-hidden="true">
-              <span />
-            </span>
-          )}
+      {/* The panel's casting box: a shadow on the panel itself would be cut by its slant. */}
+      <span className="portrait-cast">
+        <span className={`portrait-pic is-${picture}`}>
+          <span className="portrait-frame">
+            {picture === 'collection' && (
+              <img
+                className="portrait-image"
+                src={collection.src ?? undefined}
+                alt=""
+                loading="lazy"
+                onError={collection.fail}
+              />
+            )}
+            {picture === 'face' && (
+              <img
+                className="portrait-face"
+                src={face.src ?? undefined}
+                alt=""
+                loading="lazy"
+                onError={face.fail}
+              />
+            )}
+            {picture === 'shape' && (
+              <span className="portrait-shape" aria-hidden="true">
+                <span />
+              </span>
+            )}
+          </span>
         </span>
       </span>
       <PortraitName name={name} />
@@ -91,19 +94,20 @@ export function StudentPortrait({
  * "주리(아르바이트)", split off onto a muted second line without its brackets. A screen reader
  * would read the two drawn lines apart, so they are hidden from it and the whole name is given
  * once as hidden text: the card reads "주리(아르바이트)". A name without a costume is drawn as is
- * and leaves the second line empty; the block keeps its height either way.
+ * and leaves the second line empty; the block keeps its height either way. A line wider than the
+ * cell ends in "…" and the whole name is the block's title (direction.md 53).
  */
 function PortraitName({ name }: { name: string }) {
   const [base, costume] = splitStudentName(name);
   if (costume === undefined) {
     return (
-      <span className="portrait-name">
+      <span className="portrait-name" title={name}>
         <span className="portrait-base">{base}</span>
       </span>
     );
   }
   return (
-    <span className="portrait-name has-costume">
+    <span className="portrait-name has-costume" title={name}>
       <span className="visually-hidden">{name}</span>
       <span className="portrait-base" aria-hidden="true">
         {base}

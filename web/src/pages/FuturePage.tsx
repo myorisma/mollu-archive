@@ -1,11 +1,10 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { type Forecast, type ForecastItem, fetchForecast } from '../api';
-import { ArmorTypeName, TerrainName } from '../components/GameIcons';
-import { useFace, usePicture } from '../components/StudentFace';
+import { useFace } from '../components/StudentFace';
 import { StudentPortrait, StudentPortraits } from '../components/StudentPortrait';
+import { BandArt, BandWhere } from '../components/tactic/ArtBand';
 import {
-  BUNDLE_HINT,
   byMonth,
   type DatePart,
   dateCell,
@@ -15,9 +14,12 @@ import {
   INTRO,
   kindOnly,
   kindTone,
+  mainStoryLabel,
   nextOf,
   pickupBand,
   pickupHeadLine,
+  type RaidCard,
+  raidCard,
   STATE_LABELS,
   seoulYear,
   statusLine,
@@ -113,7 +115,7 @@ function ForecastGroupsView({ forecast, now }: { forecast: Forecast; now: Date }
       <FutureTimeline items={forecast.items} now={now} />
       <div className="future-rows">
         {groups.ongoing.length > 0 && (
-          <MonthSection id="future-ongoing" head="진행 중">
+          <MonthSection id="future-ongoing" head="진행 중" ongoing>
             {groups.ongoing.map((item, index) => (
               <ForecastRow key={rowKey(item, index)} item={item} now={now} next={next.has(item)} />
             ))}
@@ -140,10 +142,23 @@ function ForecastGroupsView({ forecast, now }: { forecast: Forecast; now: Date }
   );
 }
 
-/** A month head (43.1): an sm Bold h2 with a rule to the right end, and its rows. */
-function MonthSection({ id, head, children }: { id: string; head: string; children: ReactNode }) {
+/**
+ * A month head (43.1): an sm Bold h2 with a rule to the right end, and its rows. 진행 중 is marked
+ * for the wide page's right column (52.5).
+ */
+function MonthSection({
+  id,
+  head,
+  ongoing,
+  children,
+}: {
+  id: string;
+  head: string;
+  ongoing?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <section className="future-group" aria-labelledby={id}>
+    <section className={ongoing ? 'future-group is-ongoing' : 'future-group'} aria-labelledby={id}>
       <h2 id={id} className="future-month">
         {head}
       </h2>
@@ -177,9 +192,12 @@ function ForecastRow({ item, now, next }: { item: ForecastItem; now: Date; next:
   const cell = dateCell(item, now);
   const alone = kindOnly(item);
   const forecast = item.state === 'forecast';
-  const boss = item.assault ?? item.multiFloorRaid;
+  const card = raidCard(item);
+  // An event's free (배포) students come first, in the same line as its pickups (43.5 item 6).
   const students =
-    item.kind === 'event' ? item.pickups.flatMap((pickup) => pickup.students) : item.students;
+    item.kind === 'event'
+      ? [...item.welfareStudents, ...item.pickups.flatMap((pickup) => pickup.students)]
+      : item.students;
   return (
     <li
       className={`future-row k-${kindTone(item.kind)}${forecast ? ' is-forecast' : ''}${item.startsBy ? ' is-fallback' : ''}`}
@@ -215,8 +233,7 @@ function ForecastRow({ item, now, next }: { item: ForecastItem; now: Date; next:
         {item.kind === 'event' && item.event?.bannerUrl && !alone && (
           <Banner src={item.event.bannerUrl} />
         )}
-        {!alone && item.kind !== 'pickup' && <NameLine item={item} />}
-        {boss && <BossArt boss={boss} />}
+        {card ? <RaidCardView card={card} /> : !alone && <NameLine item={item} />}
         {item.assault && <TacticsLink query={tacticQuery(item)} />}
         {item.kind === 'event' &&
           item.pickups.map((pickup) => {
@@ -234,13 +251,9 @@ function ForecastRow({ item, now, next }: { item: ForecastItem; now: Date; next:
   );
 }
 
-/** The note under the content: a fallback line's, or a forecast pickup's bundle hint. */
+/** The note under the content: only a fallback line's (the other notices are in the intro, 5.14). */
 function rowNote(item: ForecastItem): string | null {
-  if (item.startsBy) return FALLBACK_NOTE;
-  const forecastPickup =
-    (item.kind === 'pickup' && item.state === 'forecast') ||
-    item.pickups.some((pickup) => pickup.state === 'forecast');
-  return forecastPickup ? BUNDLE_HINT : null;
+  return item.startsBy ? FALLBACK_NOTE : null;
 }
 
 /** "이 보스 택틱 보기 ›", the quiet text action to the boss's tactic list; no count (43.5 item 1). */
@@ -254,37 +267,49 @@ function TacticsLink({ query }: { query: string | null }) {
 }
 
 /**
- * The boss (43.5 item 2): its lobby picture over the lobby background of the season's terrain, the
- * My tactics card's pair, whole at their 923:284; without a picture, or when one fails, the
- * terrain's gradient. Decoration for the eye (the name line says the boss): `aria-hidden`, `alt=""`.
- * A 제약해제결전 row draws the same way; its boss has no pictures yet, so it shows the gradient.
+ * A raid row's card (direction.md 52.1): the My tactics card's band (BandArt) at 8rem, line 1 the
+ * name and "시즌 N", line 2 the types and the terrain, and a drill's rule icons under them. The
+ * pictures are decoration; the words say name, season, types and terrain in that order.
  */
-function BossArt({ boss }: { boss: Boss }) {
-  const background = usePicture(boss.lobbyBgUrl);
-  const portrait = useFace(boss.portraitUrl);
-  const face = boss.portraitFace;
+function RaidCardView({ card }: { card: RaidCard }) {
   return (
-    <span className="future-boss-art" aria-hidden="true">
-      <span
-        key={background ?? ''}
-        className={background ? 'future-boss-bg' : `future-boss-bg is-fallback is-${boss.terrain}`}
-        style={background ? { backgroundImage: `url(${JSON.stringify(background)})` } : undefined}
+    <div className={`future-card is-${card.tone}`}>
+      <BandArt
+        boss={card.boss ?? { name: card.name, lobbyBgUrl: card.background }}
+        terrain={card.ground}
       />
-      {portrait.src && (
-        <img
-          key={portrait.src}
-          className="future-boss-pic"
-          src={portrait.src}
-          alt=""
-          style={{ objectPosition: `${face.x}% ${face.y}%` }}
-          onError={portrait.fail}
-        />
-      )}
-    </span>
+      <div className="ig-text">
+        <p className="ig-top">
+          <span className="ig-boss-name" title={card.name}>
+            {card.name}
+          </span>
+          {card.season !== null && <span className="future-season">시즌 {card.season}</span>}
+        </p>
+        {(card.armorTypes.length > 0 || card.terrain) && (
+          <p className="ig-meta">
+            <BandWhere armorTypes={card.armorTypes} terrain={card.terrain} />
+          </p>
+        )}
+        {card.rules.length > 0 && (
+          <div className="future-rules">
+            {card.rules.map((rule, index) => (
+              <span
+                // biome-ignore lint/suspicious/noArrayIndexKey: two rules may share a name, and a card's list never reorders.
+                key={index}
+                className="future-rule"
+                role="img"
+                aria-label={rule.name}
+                title={rule.name}
+              >
+                {rule.iconUrl && <img src={rule.iconUrl} alt="" />}
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
-
-type Boss = NonNullable<ForecastItem['assault'] | ForecastItem['multiFloorRaid']>;
 
 /** The pickups (43.5 item 6): list portraits, 72px cells wrapping 8px apart, each with its band. */
 function PickupPortraits({ students }: { students: ForecastItem['students'] }) {
@@ -318,70 +343,59 @@ function NameLine({ item }: { item: ForecastItem }) {
   switch (item.kind) {
     case 'event':
       return item.event ? <span className="future-name">{eventName(item.event)}</span> : null;
-    case 'total_assault':
-    case 'grand_assault': {
-      const assault = item.assault;
-      if (!assault) return null;
-      return (
+    case 'time_attack':
+      // A fallback line names its drills on one line (43.4); a dated drill is a card (52.1).
+      return item.startsBy ? (
         <span className="future-name">
-          {assault.bossName && <span className="future-boss">{assault.bossName}</span>}
-          <span className="future-meta">
-            <TerrainName terrain={assault.terrain} />
-            {assault.armorTypes.map((armor) => (
-              <ArmorTypeName key={armor} armorType={armor} />
-            ))}
-          </span>
+          {item.timeAttacks.map((each) => DRILL_NAMES[each.dungeonType]).join(' · ')}
         </span>
-      );
-    }
-    case 'time_attack': {
-      // A fallback line names its drills on one line (43.4).
-      if (item.startsBy)
-        return (
-          <span className="future-name">
-            {item.timeAttacks.map((each) => DRILL_NAMES[each.dungeonType]).join(' · ')}
-          </span>
-        );
-      const drill = item.timeAttack;
-      if (!drill) return null;
-      return (
-        <span className="future-name">
-          {/* The game's drill icon is not read yet: a CSS stand-in with the first syllable (43.5 item 4). */}
-          <span className="future-drill-icon" aria-hidden="true">
-            {DRILL_NAMES[drill.dungeonType].charAt(0)}
-          </span>
-          <span className="future-boss">{DRILL_NAMES[drill.dungeonType]}</span>
-          <span className="future-meta">
-            <TerrainName terrain={drill.terrain} />
-            {drill.armorTypes.map((armor) => (
-              <ArmorTypeName key={armor} armorType={armor} />
-            ))}
-          </span>
-        </span>
-      );
-    }
-    case 'multi_floor_raid': {
-      const raid = item.multiFloorRaid;
-      if (!raid) return null;
-      return (
-        <span className="future-name">
-          <span className="future-boss">{raid.bossName}</span>
-          <span className="future-meta">
-            <TerrainName terrain={raid.terrain} />
-            {raid.armorTypes.map((armor) => (
-              <ArmorTypeName key={armor} armorType={armor} />
-            ))}
-          </span>
-        </span>
-      );
-    }
-    case 'main_story':
-      return item.mainStory ? (
-        <span className="future-name">{`Vol.${item.mainStory.volume} ${item.mainStory.chapter}장`}</span>
       ) : null;
-    case 'pickup':
-      return null;
+    case 'main_story':
+      return item.mainStory ? <FitName text={mainStoryLabel(item.mainStory)} /> : null;
     case 'other':
       return <span className="future-name">{item.label}</span>;
+    default:
+      // The raid kinds draw a card (52.1); a pickup row has its portraits.
+      return null;
   }
+}
+
+/**
+ * A name on one line (direction.md 5.14, the names rule): 18px, one step down to 16px when it does
+ * not fit, then cut with "…" and the whole name in `title` (the text itself stays whole for screen
+ * readers). Each measure starts again from 18px; it runs on mount, on a size change and once the
+ * fonts load.
+ */
+function FitName({ text }: { text: string }) {
+  const name = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const element = name.current;
+    if (!element) return;
+    const step = () => {
+      element.classList.remove('is-step');
+      if (element.scrollWidth > element.clientWidth) element.classList.add('is-step');
+      if (element.scrollWidth > element.clientWidth) element.title = text;
+      else element.removeAttribute('title');
+    };
+    step();
+    // A font that arrives after this measure changes the width but not the box: measure again.
+    let live = true;
+    const fonts = typeof document.fonts === 'object' ? document.fonts : null;
+    fonts?.ready.then(() => {
+      if (live) step();
+    });
+    fonts?.addEventListener('loadingdone', step);
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(step) : null;
+    observer?.observe(element);
+    return () => {
+      live = false;
+      fonts?.removeEventListener('loadingdone', step);
+      observer?.disconnect();
+    };
+  }, [text]);
+  return (
+    <span ref={name} className="future-name future-fit">
+      {text}
+    </span>
+  );
 }

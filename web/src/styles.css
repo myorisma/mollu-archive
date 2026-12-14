@@ -173,6 +173,9 @@
      gradient under the words (1280 stops; the 390 middle and end), and the party plate, its edge,
      its words and the empty box's dashes. */
   --mine-ground: light-dark(#3f5675, #1c2a40);
+  /* The pickup panel's shadow (52.4). */
+  --cast-far: light-dark(rgb(16 40 72 / 0.28), rgb(0 0 0 / 0.55));
+  --cast-near: light-dark(rgb(16 40 72 / 0.14), rgb(0 0 0 / 0.35));
   --mine-scrim-start: light-dark(rgb(16 34 62 / 0.8), rgb(5 11 24 / 0.86));
   --mine-scrim-mid: light-dark(rgb(16 34 62 / 0.62), rgb(5 11 24 / 0.7));
   --mine-scrim-phone-mid: light-dark(rgb(16 34 62 / 0.45), rgb(5 11 24 / 0.55));
@@ -366,6 +369,8 @@
     --skill-empty-edge: #b6bbc2;
     --skill-empty-ink: #5a6e82;
     --mine-ground: #3f5675;
+    --cast-far: rgb(16 40 72 / 0.28);
+    --cast-near: rgb(16 40 72 / 0.14);
     --mine-scrim-start: rgb(16 34 62 / 0.8);
     --mine-scrim-mid: rgb(16 34 62 / 0.62);
     --mine-scrim-phone-mid: rgb(16 34 62 / 0.45);
@@ -1653,7 +1658,7 @@ input {
 
 .form-switch[aria-disabled="true"] {
   opacity: 0.5;
-  cursor: not-allowed;
+  cursor: default;
 }
 
 .form-switch:focus-visible {
@@ -1837,7 +1842,7 @@ input {
   border-style: dashed;
   border-color: var(--line-off);
   color: var(--ink-muted);
-  cursor: not-allowed;
+  cursor: default;
 }
 
 .skill-toggle:focus-visible {
@@ -2759,7 +2764,7 @@ input {
   cursor: pointer;
 }
 
-.button:hover {
+.button:where(:not([aria-disabled="true"])):hover {
   background: var(--fog);
 }
 
@@ -2772,7 +2777,7 @@ input {
   border-style: dashed;
   background: none;
   color: var(--ink-muted);
-  cursor: not-allowed;
+  cursor: default;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -2797,7 +2802,7 @@ input {
 }
 
 .link-button[aria-disabled="true"] {
-  cursor: not-allowed;
+  cursor: default;
 }
 
 /*
@@ -3014,7 +3019,7 @@ input {
 .check input[aria-disabled="true"] {
   border-style: dashed;
   border-color: var(--line-off);
-  cursor: not-allowed;
+  cursor: default;
 }
 
 /* Forced colors get the browser's own check box back: the drawn mark's fixed navy could vanish on a
@@ -3718,10 +3723,10 @@ p.hint.me-leave {
 }
 
 /*
- * 명함 꾸미기 (5.10b): the pill is 36px of look inside a 44px target, at the band's top left.
- * The same colours in both themes, so it reads on every background.
+ * 명함 꾸미기 (5.10b): the pill is 36px of look inside a 44px target, at the band's top left at
+ * every width and background (on the right it covered the 당번 picture's head). The same colours
+ * in both themes, so it reads on every background.
  */
-/* Top left at every width and background: on the right it covered the 당번 picture's head (5.10b). */
 .namecard-decorate {
   position: absolute;
   inset-block-start: 4px;
@@ -4475,7 +4480,7 @@ p.hint.me-leave {
   border: 1.5px dashed var(--line-off);
   background: none;
   color: var(--ink-muted);
-  cursor: not-allowed;
+  cursor: default;
 }
 
 /* The radio itself is out of sight; the mark is drawn, and its focus round the row. */
@@ -4673,7 +4678,7 @@ p.hint.me-leave {
   cursor: pointer;
 }
 
-.tool-button:hover {
+.tool-button:where(:not([aria-disabled="true"])):hover {
   background: var(--fog);
 }
 
@@ -4682,7 +4687,7 @@ p.hint.me-leave {
   border-color: var(--line-off);
   background: none;
   color: var(--ink-muted);
-  cursor: not-allowed;
+  cursor: default;
 }
 
 .tool-button.danger {
@@ -4889,7 +4894,7 @@ p.hint.me-leave {
 /* Off (aria-disabled, direction.md 5.2): a dashed plate with no fill, the word muted. */
 :is(.ig-sub, .ig-ok, .ig-final)[aria-disabled="true"] {
   color: var(--ink-muted);
-  cursor: not-allowed;
+  cursor: default;
 }
 
 :is(.ig-sub, .ig-ok, .ig-final)[aria-disabled="true"]::before {
@@ -5033,7 +5038,7 @@ p.hint.me-leave {
   border: 1.5px dashed var(--line-off);
   background: none;
   color: var(--ink-muted);
-  cursor: not-allowed;
+  cursor: default;
 }
 
 .choice-why {
@@ -5295,20 +5300,20 @@ p.hint.me-leave {
   cursor: pointer;
 }
 
-.login-provider:hover {
+.login-provider:where(:not([aria-disabled="true"])):hover {
   text-decoration: none;
   filter: brightness(0.97);
 }
 
 .login-provider.is-google,
-.login-provider.is-google:hover {
+.login-provider.is-google:where(:not([aria-disabled="true"])):hover {
   border-color: #747775;
   background: #ffffff;
   color: #1f1f1f;
 }
 
 .login-provider.is-discord,
-.login-provider.is-discord:hover {
+.login-provider.is-discord:where(:not([aria-disabled="true"])):hover {
   border-color: #5865f2;
   background: #5865f2;
   color: #ffffff;
@@ -5317,7 +5322,7 @@ p.hint.me-leave {
 .login-provider[aria-disabled="true"] {
   border-style: dashed;
   color: var(--ink-muted);
-  cursor: not-allowed;
+  cursor: default;
 }
 
 .login-provider:not([aria-disabled="true"]):active {
@@ -5597,7 +5602,7 @@ p.hint.me-leave {
   border-color: transparent;
   background-color: var(--fog);
   color: var(--ink-muted);
-  cursor: not-allowed;
+  cursor: default;
 }
 
 /* An off cell (5성부터, no unique item, equipment from the front): dashed, still focusable. */
@@ -5605,7 +5610,7 @@ p.hint.me-leave {
   border: 1.5px dashed var(--line-off);
   background: none;
   color: var(--ink-muted);
-  cursor: not-allowed;
+  cursor: default;
 }
 
 .growth-input[aria-disabled="true"][aria-invalid="true"] {
@@ -5854,7 +5859,7 @@ p.hint.me-leave {
 }
 
 .star-pick[aria-disabled="true"] .star-pick-s {
-  cursor: not-allowed;
+  cursor: default;
 }
 
 .star-pick[aria-invalid="true"] {
@@ -6476,7 +6481,7 @@ p.hint.me-leave {
   margin-inline-start: calc(6px - var(--space-3));
 }
 
-.student-chip.is-control:hover {
+.student-chip.is-control:where(:not([aria-disabled="true"])):hover {
   background: var(--fog);
 }
 
@@ -6494,7 +6499,7 @@ p.hint.me-leave {
   border: 1.5px dashed var(--line-off);
   background: none;
   color: var(--ink-muted);
-  cursor: not-allowed;
+  cursor: default;
 }
 
 .target-custom {
@@ -6654,7 +6659,7 @@ p.hint.me-leave {
 
 .notice-link[aria-disabled="true"] {
   color: var(--ink-muted);
-  cursor: not-allowed;
+  cursor: default;
 }
 
 .draft-actions .notice-link {
@@ -6698,7 +6703,7 @@ p.hint.me-leave {
   border-radius: var(--radius-m);
   outline: 1.5px dashed var(--line-off);
   outline-offset: var(--space-2);
-  cursor: not-allowed;
+  cursor: default;
 }
 
 /* The chip on the frame's top edge: a zero-height holder that sticks, so the chip stays under the
@@ -8212,7 +8217,7 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 /* Red for the keyboard too, not only the pointer. */
-.card-move-button.step-trash:is(:hover, :focus-visible) {
+.card-move-button.step-trash:is(:where(:not([aria-disabled="true"])):hover, :focus-visible) {
   border-color: var(--error);
   background: var(--paper);
   color: var(--error);
@@ -8255,10 +8260,18 @@ li[data-dnd-dragging] > .drag-handle {
   background: inherit;
 }
 
-.card-move-button[aria-disabled="true"] {
+/* At the first or the last place the move has nowhere to go: not drawn, its place kept (51.4).
+   It stays focusable (aria-disabled), so a button that just reached the end keeps the focus and is
+   drawn while it has it; the pointer passes through it. */
+.card-move-button[aria-disabled="true"]:not(:focus) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Drawn only while it has the focus, it keeps the off look, so it does not read as a move. */
+.card-move-button[aria-disabled="true"]:focus {
   border: 1px dashed var(--line-off);
   color: var(--ink-muted);
-  cursor: not-allowed;
 }
 
 .steps-examples.is-drop-target {
@@ -8769,7 +8782,7 @@ li[data-dnd-dragging] > .drag-handle {
 /* The party notice's "되돌리기" takes the same off look (29.9): the family's dashed plate, no fill. */
 .editor-lock.is-locked .party-undo {
   color: var(--ink-muted);
-  cursor: not-allowed;
+  cursor: default;
 }
 
 .editor-lock.is-locked .party-undo::before {
@@ -9307,6 +9320,51 @@ li[data-dnd-dragging] > .drag-handle {
   padding: 0 var(--space-5) var(--space-5);
 }
 
+/* The read screen's dialog has no actions: the picture keeps the bottom padding. */
+.picture-dialog .picture-large:last-child {
+  padding-bottom: var(--space-5);
+}
+
+/*
+ * A read card's picture (direction.md 32.10 "Read card"): a small 28px "그림" button at the card's
+ * top right, in the 시점 row (the 2rem band, 2px above and below), above the card's cover (z-index
+ * 2, .card-toggle). The popup and the preview add ↗ (a link). Not stored yet: the muted words alone.
+ */
+.tactic-card > .card-picture {
+  position: absolute;
+  top: 2px;
+  right: var(--space-2);
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 1.75rem;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tactic-card > .card-picture:hover {
+  background: var(--fog);
+}
+
+.tactic-card > .card-picture.is-pending {
+  border-color: transparent;
+  background: none;
+  color: var(--ink-muted);
+  font-weight: 500;
+  cursor: default;
+}
+
 .start-why {
   flex-basis: 100%;
   margin: 0;
@@ -9374,7 +9432,7 @@ li[data-dnd-dragging] > .drag-handle {
   text-decoration: none;
 }
 
-.pager-item:hover {
+.pager-item:where(:not([aria-disabled="true"])):hover {
   background: var(--fog);
 }
 
@@ -9390,7 +9448,7 @@ li[data-dnd-dragging] > .drag-handle {
   border-color: var(--line-off);
   background: none;
   color: var(--ink-muted);
-  cursor: not-allowed;
+  cursor: default;
 }
 
 /*
@@ -10225,7 +10283,7 @@ li[data-dnd-dragging] > .drag-handle {
 .boss-picker-box[aria-disabled="true"] {
   border-style: dashed;
   border-color: var(--line-off);
-  cursor: not-allowed;
+  cursor: default;
 }
 
 /* A filter with a boss: the picked chip's 2px --ink edge (5.9). */
@@ -10585,26 +10643,7 @@ li[data-dnd-dragging] > .drag-handle {
   );
 }
 
-/* The 미래시 boss box (43.5 item 2): the same terrain colours, but opaque to its right end, as the
-   box stands alone on the row rather than under a card's words; a faint ring keeps its edge. */
-.future-boss-bg.is-outdoor {
-  background-image: linear-gradient(to right, #8a4a26, #c98a4a 60%, #d9a873);
-}
-
-.future-boss-bg.is-street {
-  background-image: linear-gradient(to right, #3f5675, #6f87a6 60%, #8ea3bf);
-}
-
-.future-boss-bg.is-indoor {
-  background-image: linear-gradient(to right, #2d2f6e, #4b4fa0 60%, #6d71b8);
-}
-
-.future-boss-bg.is-fallback {
-  box-shadow: inset 0 0 0 1px var(--boss-fallback-ring);
-}
-
-.ig-bg.is-fallback::after,
-.future-boss-bg.is-fallback::after {
+.ig-bg.is-fallback::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -11055,7 +11094,9 @@ li[data-dnd-dragging] > .drag-handle {
 
 /* 390: the boss gets a band of its own on top, in the flow (a full party leaves no room beside the
    words): the whole picture across the card, a little shorter than the picture and cropped around
-   the face's height. The words and the party follow. The scale is not used here. */
+   the face's height. The words and the party follow. The scale is not used here. A 미래시 card
+   goes by its column instead (52.1), so these window rules leave it alone (:where keeps the
+   selectors' weight). */
 @media (width < 40rem) {
   .mine-item {
     --card-h: auto;
@@ -11065,7 +11106,7 @@ li[data-dnd-dragging] > .drag-handle {
     padding: 0 var(--space-3) var(--space-2) var(--space-4);
   }
 
-  .ig-art {
+  .ig-art:where(:not(.future-card *)) {
     position: relative;
     inset: auto;
     display: block;
@@ -11075,14 +11116,14 @@ li[data-dnd-dragging] > .drag-handle {
     mask-image: linear-gradient(to bottom, #000 80%, transparent);
   }
 
-  .ig-boss {
+  .ig-boss:where(:not(.future-card *)) {
     top: clamp(-29%, 50% - var(--fy) * 1.29%, 0%);
     left: 0;
     width: 100%;
     height: auto;
   }
 
-  .ig-none {
+  .ig-none:where(:not(.future-card *)) {
     /* At the top of the band, above the strip's fade, so the longest name fits (direction.md 5.8). */
     top: 1.25rem;
     right: var(--space-4);
@@ -11090,7 +11131,7 @@ li[data-dnd-dragging] > .drag-handle {
     font-size: var(--size-xl);
   }
 
-  .ig-scrim {
+  .ig-scrim:where(:not(.future-card *)) {
     background: linear-gradient(
       to right,
       var(--mine-scrim-start),
@@ -11100,16 +11141,16 @@ li[data-dnd-dragging] > .drag-handle {
     mask-image: linear-gradient(to bottom, transparent 3.5rem, #000 5.5rem);
   }
 
-  .ig-text {
+  .ig-text:where(:not(.future-card *)) {
     position: relative;
     inset: auto;
   }
 
-  .ig-top {
+  .ig-top:where(:not(.future-card *)) {
     gap: 0 var(--space-2);
   }
 
-  .ig-boss-name,
+  .ig-boss-name:where(:not(.future-card *)),
   .ig-diff {
     font-size: 1.125rem;
   }
@@ -11141,7 +11182,7 @@ li[data-dnd-dragging] > .drag-handle {
     line-clamp: 2;
   }
 
-  .ig-meta {
+  .ig-meta:where(:not(.future-card *)) {
     --meta-gap: 0.75rem;
     font-size: 0.8125rem;
   }
@@ -11156,7 +11197,7 @@ li[data-dnd-dragging] > .drag-handle {
   }
 
   /* Below the band the whole card has the gradient: the row needs no band of its own. */
-  .ig-meta::after {
+  .ig-meta:where(:not(.future-card *))::after {
     content: none;
   }
 
@@ -11300,8 +11341,9 @@ li[data-dnd-dragging] > .drag-handle {
 
 /* The name under the picture (43.5 item 6): plain text, centered, 5px below the panel; the name
    12px Bold --ink on one line, a costume on a second line 12px Medium --ink-muted. The block keeps
-   two lines either way, so the names of a row line up. Neither line wraps or is cut: the longest
-   names fit the 72px cell. The whole name stays in the DOM. */
+   two lines either way, so the names of a row line up. Neither line wraps; the longest real names
+   fit the 72px cell, and a wider one ends in "…" with the full name in the block's title (53).
+   The whole name stays in the DOM. */
 .portrait-name {
   display: flex;
   flex: none;
@@ -11315,6 +11357,13 @@ li[data-dnd-dragging] > .drag-handle {
   line-height: 1.25;
   text-align: center;
   white-space: nowrap;
+}
+
+.portrait-base,
+.portrait-costume {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .portrait-base {
@@ -11388,7 +11437,11 @@ li[data-dnd-dragging] > .drag-handle {
   font-variant-numeric: tabular-nums;
 }
 
+/* A group is the cards' column: a raid card stacks when the column is too narrow for it side by
+   side (52.1), so it always does in the 22rem 진행 중 column (52.5) and on a phone, whatever the
+   window; the left column beside it keeps the side-by-side card. */
 .future-group {
+  container: card-column / inline-size;
   margin-top: var(--space-4);
 }
 
@@ -11580,68 +11633,24 @@ li[data-dnd-dragging] > .drag-handle {
   overflow-wrap: anywhere;
 }
 
-/* Terrain and defense types after the boss: 2xs --ink-muted, with the site's mask icons. */
-.future-meta {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 0 6px;
-  color: var(--ink-muted);
-  font-size: var(--size-2xs);
-  font-weight: 700;
+/* A name that keeps to one line (direction.md 5.14): 18px, 16px once (.is-step, set when it does
+   not fit), then "…". */
+.future-name.future-fit {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--size-md);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.future-meta .terrain-icon {
-  background-color: var(--ink-muted);
+.future-name.future-fit.is-step {
+  font-size: var(--size-sm);
 }
 
 /* An event's name is the row's title (43.5 item 3). */
 .future-row.k-event .future-name {
   font-size: var(--size-md);
-}
-
-/* The drill icon's stand-in (43.5 item 4): a 32px rounded box with the first syllable, white on a
-   blue gradient, until the game's icon is read. */
-.future-drill-icon {
-  display: inline-grid;
-  place-items: center;
-  align-self: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 8px;
-  background: linear-gradient(135deg, #4aa3ff, #1f5fb8);
-  color: #ffffff;
-  font-size: var(--size-sm);
-  font-weight: 700;
-  line-height: 1;
-}
-
-/* The boss (43.5 item 2): the lobby picture over its background, whole at 923:284, 6px round; the
-   terrain gradient of the board card without them. Under the name line at the content's width,
-   at the row's right end from 40rem (below). */
-.future-boss-art {
-  position: relative;
-  display: block;
-  overflow: hidden;
-  width: 100%;
-  aspect-ratio: 923 / 284;
-  margin: 4px 0;
-  border-radius: 6px;
-}
-
-.future-boss-bg {
-  position: absolute;
-  inset: 0;
-  background-position: center;
-  background-repeat: no-repeat;
-  background-size: cover;
-}
-
-.future-boss-pic {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
 }
 
 /* "이 보스 택틱 보기 ›" (43.5 item 1): the shared 51.3 text action (.text-action). The negative
@@ -11662,27 +11671,6 @@ li[data-dnd-dragging] > .drag-handle {
   font-size: var(--size-2xs);
 }
 
-/* From a 40rem window the boss picture sits at the row's right end, 14rem wide, beside the words,
-   so the row stays short (43.5 item 2). The window, not the list: beside the wide page's panel the
-   list is under 40rem at 1280. */
-@media (width >= 40rem) {
-  .future-main:has(> .future-boss-art) {
-    grid-template-columns: minmax(0, 1fr) 14rem;
-    column-gap: var(--space-3);
-  }
-
-  .future-main:has(> .future-boss-art) > :not(.future-boss-art) {
-    grid-column: 1;
-  }
-
-  .future-main > .future-boss-art {
-    grid-column: 2;
-    grid-row: 1 / span 6;
-    align-self: center;
-    margin: 0;
-  }
-}
-
 /* Under a 40rem window the date cell is one line above the content (43.5 item 3). */
 @media (width < 40rem) {
   .future-row {
@@ -11691,6 +11679,258 @@ li[data-dnd-dragging] > .drag-handle {
   }
 
   .future-date {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--space-2);
+  }
+}
+
+/* A raid row's card (direction.md 52.1): the My tactics card's band (.ig-*) at 8rem, the info
+   column min(15rem, 58%), the content's width up to 40rem, on the card ground in both themes. */
+.future-card {
+  --card-h: 8rem;
+  --info: min(15rem, 58%);
+  position: relative;
+  box-sizing: border-box;
+  max-width: 40rem;
+  height: var(--card-h);
+  margin: 4px 0;
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--mine-ground);
+  color: #fff;
+}
+
+/* A picture of another shape than the boss lobby picture's 923:284 (52.3): its own width:height
+   (--r, set when it loads) places its face point; 3.25 until then, as the board card. */
+.future-card .ig-boss {
+  left: max(
+    100% -
+    var(--r, 3.25) *
+    var(--h),
+    50% +
+    1.25rem -
+    var(--fx) *
+    var(--r, 3.25) *
+    var(--h) /
+    100
+  );
+}
+
+/* Line 1 on one line: the name at 20px, then the season chip (52.1, 52.2). */
+.future-card .ig-top {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+/* Design 53 on line 1: a name too long for the line is cut with "…" (the whole name in title);
+   the season chip never shrinks, so it stays whole inside the card. */
+.future-card .ig-boss-name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 1.25rem;
+  text-overflow: ellipsis;
+}
+
+.future-card .future-season {
+  flex-shrink: 0;
+}
+
+.future-season {
+  align-self: center;
+  padding: 0 7px;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 0.2);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.35);
+  font-size: var(--size-2xs);
+  font-weight: 700;
+  line-height: 20px;
+  text-shadow: none;
+}
+
+/* Line 2 at 12px Bold: 대결전's three types and the terrain fit 15rem (52.1). */
+.future-card .ig-meta {
+  flex-wrap: nowrap;
+  font-size: var(--size-2xs);
+}
+
+/* 종합전술시험 (52.3): the drill gradient, no lobby picture exists. */
+.future-card.is-drill .ig-bg {
+  background-image: linear-gradient(120deg, #1f5fa8, #3f8fe0 55%, #8cc8ff);
+}
+
+/* 전술대항전 (52.6): the season's map, centred, fading out at its left under the ground and the
+   scrim; no boss picture. */
+.future-card.is-arena .ig-art {
+  display: none;
+}
+
+.future-card.is-arena .ig-bg:not(.is-fallback) {
+  background-position: center;
+  mask-image: linear-gradient(to right, transparent, #000 45%);
+}
+
+/* The drill's rule icons (52.3): 30px white tiles, 26px icons, 5px apart, 12px under line 2. */
+.future-rules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 12px;
+}
+
+.future-rule {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 4px;
+  background: #fff;
+}
+
+.future-rule img {
+  display: block;
+  width: 26px;
+  height: 26px;
+}
+
+/* In a column under 34rem, the side-by-side card's need (52.1), the card stacks as the My tactics card
+   does (5.8 phone): the art strip on top across the full width, placed by the face point for the
+   picture's own shape, the words under it. */
+@container card-column (inline-size < 34rem) {
+  .future-card {
+    --card-h: auto;
+    padding: 0 var(--space-3) var(--space-2) var(--space-4);
+  }
+
+  /* The band's phone rules (5.8), keyed here on the column and not the window: the strip in the
+     flow at the picture's 923:220, the words under it. */
+  .future-card .ig-art {
+    position: relative;
+    inset: auto;
+    display: block;
+    height: auto;
+    aspect-ratio: 923 / 220;
+    margin: 0 calc(-1 * var(--space-3)) var(--space-2) calc(-1 * var(--space-4));
+    mask-image: linear-gradient(to bottom, #000 80%, transparent);
+  }
+
+  .future-card .ig-none {
+    top: 1.25rem;
+    right: var(--space-4);
+    bottom: auto;
+    font-size: var(--size-xl);
+  }
+
+  .future-card .ig-scrim {
+    background: linear-gradient(
+      to right,
+      var(--mine-scrim-start),
+      var(--mine-scrim-phone-mid) 75%,
+      var(--mine-scrim-phone-end)
+    );
+    mask-image: linear-gradient(to bottom, transparent 3.5rem, #000 5.5rem);
+  }
+
+  .future-card .ig-text {
+    position: relative;
+    inset: auto;
+  }
+
+  .future-card .ig-top {
+    gap: 0 var(--space-2);
+  }
+
+  .future-card .ig-meta {
+    --meta-gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+
+  /* Line 2 wraps only between its chips, each whole: 2px between lines, 14px between chips. */
+  .future-card .ig-where {
+    flex-wrap: wrap;
+    gap: 2px 14px;
+  }
+
+  .future-card .ig-where .icon-name {
+    white-space: nowrap;
+  }
+
+  .future-card .ig-meta::after {
+    content: none;
+  }
+
+  .future-card .ig-boss {
+    --k: calc(923 / 220 / var(--r, 3.25));
+    top: clamp((1 - var(--k)) * 100%, 50% - var(--fy) * var(--k) * 1%, 0%);
+    left: 0;
+    width: 100%;
+    height: auto;
+  }
+
+  .future-card .ig-boss-name {
+    font-size: 1.125rem;
+  }
+
+  /* 전술대항전 stacked (52.1, 52.6): the strip comes back, empty, at the stacked 923:220, with the
+     season's map behind it as side by side, here whole and not faded at its left. */
+  .future-card.is-arena .ig-art {
+    display: block;
+  }
+
+  .future-card.is-arena .ig-none {
+    display: none;
+  }
+
+  .future-card.is-arena .ig-bg:not(.is-fallback) {
+    mask-image: none;
+  }
+}
+
+/* The pickup panel's soft shadow (52.4), on its casting box: a filter on the slanted panel itself
+   would be cut by its clip-path. */
+.portrait-cast {
+  display: block;
+}
+
+.future .portrait-cast {
+  filter: drop-shadow(0 2px 4px var(--cast-far)) drop-shadow(0 1px 1px var(--cast-near));
+}
+
+/* 52.5: on a page at least 60rem wide, 진행 중 is a sticky 22rem column at the right; the other
+   groups stay left and the timeline above both. The DOM keeps 진행 중 first. */
+.site-frame > .page:has(> .future) {
+  container: page / inline-size;
+}
+
+@container page (inline-size >= 60rem) {
+  .future-rows {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 22rem;
+    column-gap: var(--space-5);
+    align-items: start;
+  }
+
+  .future-rows > * {
+    grid-column: 1;
+  }
+
+  .future-rows > .is-ongoing {
+    position: sticky;
+    top: var(--space-6);
+    grid-column: 2;
+    grid-row: 1 / span 99;
+  }
+
+  /* In the 22rem column a row stacks as on a phone: the date on one line above the content. */
+  .is-ongoing .future-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .is-ongoing .future-date {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
@@ -11888,6 +12128,19 @@ li[data-dnd-dragging] > .drag-handle {
   gap: var(--space-2);
   align-items: center;
   margin: 0;
+}
+
+/* 그림 지우기 (direction.md 54): the found picture's thumbnail, at most 12rem, its own ratio. */
+.picture-found p {
+  margin: 0;
+}
+
+.picture-found-thumb {
+  display: block;
+  width: auto;
+  max-width: min(12rem, 100%);
+  height: auto;
+  border-radius: var(--radius-m);
 }
 
 .field textarea.schedule-draft {
@@ -12298,12 +12551,27 @@ li[data-dnd-dragging] > .drag-handle {
   white-space: nowrap;
 }
 
+/* The byline unit on one line (53): from 14 letters 12px, and as a last guard only {이름} is cut
+   with "…" so "작성자" and "선생님" stay. A flex item's edge spaces are not drawn, so the gaps are
+   a space's width laid out by gap; the text keeps its spaces for copying and screen readers. */
+.read-by {
+  display: inline-flex;
+  gap: 0.25em;
+  max-width: 100%;
+}
+
+.read-by.is-long {
+  font-size: var(--size-2xs);
+}
+
 .read-changed {
   font-size: var(--size-2xs);
 }
 
 .read-person {
-  overflow-wrap: anywhere;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* The clear time (5.10c "Clear time"): the closing line under the party panels, in the step
@@ -12819,7 +13087,7 @@ li[data-dnd-dragging] > .drag-handle {
   letter-spacing: var(--tracking-text);
 }
 
-.frame-foot .link-button:hover {
+.frame-foot .link-button:where(:not([aria-disabled="true"])):hover {
   background: var(--band-hover);
 }
 
@@ -13121,7 +13389,7 @@ li[data-dnd-dragging] > .drag-handle {
   }
 
   .frame-side.panel .frame-foot .theme-toggle:hover,
-  .frame-side.panel .frame-foot .link-button:hover {
+  .frame-side.panel .frame-foot .link-button:where(:not([aria-disabled="true"])):hover {
     background: var(--panel-plate);
   }
 

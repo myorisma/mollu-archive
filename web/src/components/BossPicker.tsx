@@ -34,6 +34,7 @@ export function BossPicker({
   off,
   className,
   disabled = false,
+  error = null,
 }: {
   label: string;
   bosses: readonly Boss[];
@@ -45,8 +46,11 @@ export function BossPicker({
   className?: string;
   /** Not yet usable (the list filter while its bosses load): focusable, opens nothing. */
   disabled?: boolean;
+  /** What is wrong with the pick (none made where one is needed), under the box (51.4). */
+  error?: string | null;
 }) {
   const id = useId();
+  const errorId = `${id}-error`;
   const labelId = `${id}-label`;
   const listId = `${id}-list`;
   const [failed, setFailed] = useState<ReadonlySet<string>>(() => new Set());
@@ -95,6 +99,8 @@ export function BossPicker({
           aria-controls={listId}
           aria-activedescendant={open ? optionId(active) : undefined}
           aria-disabled={disabled || undefined}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? errorId : undefined}
           className={picked ? 'boss-picker-box is-set' : 'boss-picker-box'}
           onClick={disabled ? undefined : toggle}
           onKeyDown={disabled ? undefined : onKeyDown}
@@ -163,6 +169,11 @@ export function BossPicker({
             : null}
         </div>
       </div>
+      {error && (
+        <p id={errorId} className="hint error">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

@@ -85,6 +85,8 @@ data class SeasonRun(
     val details: ScheduleDetails,
     val span: Span,
     val jpSeasonId: Long?,
+    /** A Global season's number (`SeasonDisplay`); null when it is not a number or for Japan. */
+    val display: Int? = null,
 ) {
     val kind: ScheduleKind get() = ScheduleJson.kindOf(details)
 }
@@ -105,6 +107,11 @@ data class ForecastInput(
     val japanOnlyStudents: List<Int>,
     /** The time attacks SchaleDB has made public only in Japan (`jp_only_time_attacks`), by ID. */
     val japanOnlyTimeAttacks: List<TimeAttackDetails> = emptyList(),
+    /**
+     * Welfare (배포) students to the event that gives them (`students.welfare_event_id`): they are their
+     * event's, never a pickup.
+     */
+    val welfareEvents: Map<Int, Int> = emptyMap(),
 )
 
 /** The two groups of the screen (plan section 5; no undated group from 2026-12-11, 4.3). */
@@ -167,6 +174,13 @@ data class ForecastItem(
     val startsBy: Instant? = null,
     /** A Joint Firing Drill fallback line's drills; empty otherwise. */
     val timeAttacks: List<TimeAttackDetails> = emptyList(),
+    /** The Korean season number of an assault, multi floor raid or drill round (spec 8); else null. */
+    val season: Int? = null,
+    /**
+     * An event row's welfare (배포) students, given away in the event (plan 4.3), with the run's run
+     * type; empty otherwise.
+     */
+    val welfareStudents: List<PickupStudent> = emptyList(),
 )
 
 data class ForecastResult(

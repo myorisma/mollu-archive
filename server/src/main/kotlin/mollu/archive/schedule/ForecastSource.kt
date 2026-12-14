@@ -46,6 +46,13 @@ class ForecastSource(
                     .orderBy(STUDENTS.ID)
                     .fetch { it.value1()!! },
             japanOnlyTimeAttacks = japanOnlyTimeAttacks(),
+            welfareEvents =
+                dsl
+                    .select(STUDENTS.ID, STUDENTS.WELFARE_EVENT_ID)
+                    .from(STUDENTS)
+                    .where(STUDENTS.WELFARE_EVENT_ID.isNotNull)
+                    .fetch()
+                    .associate { it.value1()!! to it.value2()!! },
         )
     }
 
@@ -137,6 +144,7 @@ class ForecastSource(
                 details = details,
                 span = Span(r.startsAt!!.toInstant(), openEnd(r.endsAt!!.toInstant())),
                 jpSeasonId = r.jpSeasonId,
+                display = r.seasonDisplay?.toIntOrNull()?.takeIf { it > 0 },
             )
         }
     }

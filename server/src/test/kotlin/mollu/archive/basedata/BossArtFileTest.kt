@@ -22,14 +22,18 @@ class BossArtFileTest {
     private fun file(vararg entries: String) = """{"points": [${entries.joinToString()}]}"""
 
     @Test
-    fun `the real file holds the 28 points, a banner and an Insane one for each of the 14 bosses`() {
+    fun `the real file holds a banner and an Insane point for each of the 14 bosses, and 악몽 열차's banner`() {
         val points = BossArtFile.read(BossArtFile.DEFAULT_LOCATION)
 
-        assertEquals(28, points.size)
-        assertEquals(BossInsaneArt.entries.map { it.bossKey }.toSet(), points.map { it.boss }.toSet())
-        for (variant in BossArtVariant.entries) {
-            assertEquals(14, points.count { it.variant == variant }, variant.code)
-        }
+        assertEquals(29, points.size)
+        assertEquals(BossInsaneArt.entries.map { it.bossKey }.toSet() + "nightmare", points.map { it.boss }.toSet())
+        assertEquals(15, points.count { it.variant == BossArtVariant.NORMAL })
+        assertEquals(14, points.count { it.variant == BossArtVariant.INSANE })
+        // Design standard 52.3: 악몽 열차 (EN0023) gains its banner.
+        assertEquals(
+            FileBossFacePoint("nightmare", BossArtVariant.NORMAL, 38, 42, BigDecimal("1.25")),
+            points.single { it.boss == "nightmare" },
+        )
         assertEquals(FileBossFacePoint("binah", BossArtVariant.INSANE, 27, 60), points[1])
         assertEquals(FileBossFacePoint("drumbarka", BossArtVariant.NORMAL, 43, 55), points[26])
         // Every picture is drawn at its full size; Perorodzilla's close-ups are placed by their
@@ -41,7 +45,41 @@ class BossArtFileTest {
             ),
             points.filter { it.boss == "perorodzilla" },
         )
-        assertEquals(emptyList(), points.filter { it.scale != null })
+        assertEquals(listOf("nightmare"), points.filter { it.scale != null }.map { it.boss })
+
+        // Design standard 52.3: the 제약해제결전 bosses by their PathName stem.
+        assertEquals(
+            mapOf(
+                "chokmah" to MultiFloorRaidFace(30, 52, BigDecimal("2.00")),
+                "tiphareth" to MultiFloorRaidFace(46, 50, BigDecimal("1.40")),
+                "set" to MultiFloorRaidFace(50, 55, BigDecimal("1.00")),
+            ),
+            BossArtFile.readMultiFloorRaids(BossArtFile.DEFAULT_LOCATION),
+        )
+    }
+
+    @Test
+    fun `a 제약해제결전 face point is read by stem, with a scale up to 2`() {
+        val text = """{"points": [], "multiFloorRaids": {"set": {"x": 50, "y": 55, "scale": 2}}}"""
+        assertEquals(
+            mapOf("set" to MultiFloorRaidFace(50, 55, BigDecimal("2.00"))),
+            BossArtFile.parseMultiFloorRaids(text.toByteArray()),
+        )
+        assertEquals(emptyList(), parse(text), "the points are read as before")
+        fails(
+            """{"points": [], "multiFloorRaids": {"set": {"x": 50, "y": 55, "scale": 2.5}}}""",
+            "multiFloorRaids.set: scale 2.5 is outside",
+        )
+        fails(
+            """{"points": [], "multiFloorRaids": {"Set": {"x": 50, "y": 55, "scale": 1}}}""",
+            "multiFloorRaids: \"Set\" is not a stem",
+        )
+        fails(
+            """{"points": [], "multiFloorRaids": {"set": {"x": 50, "y": 101, "scale": 1}}}""",
+            "y 101 is outside 0..100",
+        )
+        fails("""{"points": [], "multiFloorRaids": {"set": {"x": 50, "y": 5}}}""", "scale is missing")
+        fails("""{"points": [], "multiFloorRaids": []}""", "multiFloorRaids is not an object")
     }
 
     @Test

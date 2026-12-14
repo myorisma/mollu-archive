@@ -4,6 +4,38 @@
  */
 
 export interface paths {
+    "/api/v1/admin/card-pictures/find-by-address": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["findCardPicture"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/card-pictures/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["removeCardPicture"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/schedule": {
         parameters: {
             query?: never;
@@ -440,6 +472,13 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AdminPictureProblem: {
+            code: string;
+            detail: string;
+            /** Format: int32 */
+            status: number;
+            title: string;
+        };
         AdminSettingsResponse: {
             signupOpen: boolean;
         };
@@ -456,7 +495,7 @@ export interface components {
             ignored: boolean;
             jpBackfillFrom?: string | null;
             /** @enum {string} */
-            kind: "main_story" | "event" | "time_attack" | "total_assault" | "grand_assault" | "multi_floor_raid" | "pickup" | "other";
+            kind: "main_story" | "event" | "time_attack" | "total_assault" | "grand_assault" | "multi_floor_raid" | "pickup" | "tactical_challenge" | "other";
         };
         BaselinesRequest: {
             /** Format: date */
@@ -668,6 +707,9 @@ export interface components {
             type: "ex";
             variant?: string | null;
         };
+        FindCardPictureRequest: {
+            url: string;
+        };
         ForecastAssaultResponse: {
             armorTypes: ("light" | "heavy" | "special" | "elastic" | "composite")[];
             bossKey: string;
@@ -675,8 +717,14 @@ export interface components {
             lobbyBgUrl?: string | null;
             portraitFace: components["schemas"]["PortraitFace"];
             portraitUrl?: string | null;
+            /** Format: int32 */
+            season?: number | null;
             /** @enum {string} */
             terrain: "street" | "outdoor" | "indoor";
+        };
+        ForecastDrillRuleResponse: {
+            iconUrl?: string | null;
+            name: string;
         };
         ForecastEventResponse: {
             bannerUrl?: string | null;
@@ -698,7 +746,7 @@ export interface components {
             /** Format: date-time */
             jpStartsAt?: string | null;
             /** @enum {string} */
-            kind: "main_story" | "event" | "time_attack" | "total_assault" | "grand_assault" | "multi_floor_raid" | "pickup" | "other";
+            kind: "main_story" | "event" | "time_attack" | "total_assault" | "grand_assault" | "multi_floor_raid" | "pickup" | "tactical_challenge" | "other";
             label?: string | null;
             late: boolean;
             mainStory?: components["schemas"]["ForecastMainStoryResponse"] | null;
@@ -711,14 +759,15 @@ export interface components {
             /** @enum {string} */
             state: "confirmed" | "forecast";
             students: components["schemas"]["ForecastStudentResponse"][];
+            tacticalChallenge?: components["schemas"]["ForecastTacticalChallengeResponse"] | null;
             timeAttack?: components["schemas"]["ForecastTimeAttackResponse"] | null;
             timeAttacks: components["schemas"]["ForecastTimeAttackResponse"][];
+            welfareStudents: components["schemas"]["ForecastStudentResponse"][];
         };
         ForecastMainStoryResponse: {
             /** Format: int32 */
             chapter: number;
-            /** Format: int32 */
-            volume: number;
+            volume: string;
         };
         ForecastMultiFloorRaidResponse: {
             armorTypes: ("light" | "heavy" | "special" | "elastic" | "composite")[];
@@ -729,6 +778,8 @@ export interface components {
             multiFloorRaidId?: number | null;
             portraitFace: components["schemas"]["PortraitFace"];
             portraitUrl?: string | null;
+            /** Format: int32 */
+            season?: number | null;
             /** @enum {string} */
             terrain: "street" | "outdoor" | "indoor";
         };
@@ -748,7 +799,7 @@ export interface components {
         ForecastResponse: {
             /** Format: date */
             collectingSince?: string | null;
-            hiddenKinds: ("main_story" | "event" | "time_attack" | "total_assault" | "grand_assault" | "multi_floor_raid" | "pickup" | "other")[];
+            hiddenKinds: ("main_story" | "event" | "time_attack" | "total_assault" | "grand_assault" | "multi_floor_raid" | "pickup" | "tactical_challenge" | "other")[];
             items: components["schemas"]["ForecastItemResponse"][];
             /** Format: date-time */
             lastImportAt?: string | null;
@@ -764,10 +815,22 @@ export interface components {
             /** @enum {string} */
             runType: "first" | "rerun";
         };
+        ForecastTacticalChallengeResponse: {
+            mapKey?: string | null;
+            mapUrl?: string | null;
+            /** Format: int32 */
+            season: number;
+            /** @enum {string|null} */
+            terrain?: "street" | "outdoor" | "indoor" | null;
+        };
         ForecastTimeAttackResponse: {
             armorTypes: ("light" | "heavy" | "special" | "elastic" | "composite")[];
+            artUrl?: string | null;
             /** @enum {string} */
             dungeonType: "shooting" | "defense" | "destruction" | "escort";
+            rules: components["schemas"]["ForecastDrillRuleResponse"][];
+            /** Format: int32 */
+            season?: number | null;
             /** @enum {string} */
             terrain: "street" | "outdoor" | "indoor";
             /** Format: int32 */
@@ -779,6 +842,14 @@ export interface components {
             publicId: string;
             /** Format: int64 */
             revision: number;
+        };
+        FoundCardPictureResponse: {
+            /** Format: int32 */
+            familySize: number;
+            pictureId: string;
+            tacticPublicId?: string | null;
+            thumbUrl: string;
+            url: string;
         };
         GimmickBlock: {
             /** Format: int64 */
@@ -889,8 +960,7 @@ export interface components {
              * @example 2026-01-02T15:00+09:00
              */
             startsAt: string;
-            /** Format: int32 */
-            volume: number;
+            volume: string;
         };
         MeResponse: {
             /** @enum {string|null} */
@@ -1111,6 +1181,13 @@ export interface components {
             /** Format: uri */
             type?: string;
         };
+        RemoveCardPictureRequest: {
+            pictureId: string;
+        };
+        RemoveCardPictureResponse: {
+            /** Format: int32 */
+            removed: number;
+        };
         RoleIcons: {
             special?: string | null;
             striker?: string | null;
@@ -1162,7 +1239,7 @@ export interface components {
             region?: "kr" | "jp" | null;
             sourceUrl: string;
         };
-        ScheduleEntryInput: components["schemas"]["EventEntry"] | components["schemas"]["GrandAssaultEntry"] | components["schemas"]["MainStoryEntry"] | components["schemas"]["MultiFloorRaidEntry"] | components["schemas"]["OtherEntry"] | components["schemas"]["PickupEntry"] | components["schemas"]["TimeAttackEntry"] | components["schemas"]["TotalAssaultEntry"];
+        ScheduleEntryInput: components["schemas"]["EventEntry"] | components["schemas"]["GrandAssaultEntry"] | components["schemas"]["MainStoryEntry"] | components["schemas"]["MultiFloorRaidEntry"] | components["schemas"]["OtherEntry"] | components["schemas"]["PickupEntry"] | components["schemas"]["TacticalChallengeEntry"] | components["schemas"]["TimeAttackEntry"] | components["schemas"]["TotalAssaultEntry"];
         ScheduleError: {
             path: string;
             /** @enum {string} */
@@ -1506,6 +1583,24 @@ export interface components {
             /** @enum {string|null} */
             tacticRole?: "dealer" | "tanker" | "healer" | "supporter" | "vehicle" | null;
         };
+        TacticalChallengeEntry: {
+            afterMaintenance?: boolean | null;
+            /** Format: date-time */
+            endsAt?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "tactical_challenge";
+            mapKey?: string | null;
+            /** Format: int32 */
+            season: number;
+            /**
+             * Format: date-time
+             * @example 2026-01-02T15:00+09:00
+             */
+            startsAt: string;
+        };
         Target: components["schemas"]["BossTarget"] | components["schemas"]["CustomTarget"] | components["schemas"]["GimmickTarget"] | components["schemas"]["StudentTarget"];
         TerrainIcons: {
             indoor?: string | null;
@@ -1592,6 +1687,99 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    findCardPicture: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FindCardPictureRequest"];
+            };
+        };
+        responses: {
+            /** @description The picture: its thumbnail, the tactic's public ID and the family's size. Changes nothing. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoundCardPictureResponse"];
+                };
+            };
+            /** @description `code`: `notPictureAddress`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["AdminPictureProblem"];
+                };
+            };
+            /** @description `code`: `forbidden` (not the admin) or `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `pictureNotFound`. No live picture has that address. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["AdminPictureProblem"];
+                };
+            };
+        };
+    };
+    removeCardPicture: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemoveCardPictureRequest"];
+            };
+        };
+        responses: {
+            /** @description Removed with its family; one moderation log line. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemoveCardPictureResponse"];
+                };
+            };
+            /** @description `code`: `forbidden` (not the admin) or `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `pictureNotFound`. The picture is no longer live. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["AdminPictureProblem"];
+                };
+            };
+        };
+    };
     listSchedule: {
         parameters: {
             query?: never;

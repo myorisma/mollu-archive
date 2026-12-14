@@ -69,7 +69,8 @@ sealed interface ScheduleEntryInput {
         override val startsAt: String,
         override val endsAt: String?,
         override val afterMaintenance: Boolean?,
-        val volume: Int,
+        /** The volume as the Korean game shows it, e.g. "Vol.0 총학생회 편" (spec 6.2). */
+        val volume: String,
         val chapter: Int,
     ) : ScheduleEntryInput
 
@@ -149,6 +150,18 @@ sealed interface ScheduleEntryInput {
         val eventBound: Boolean?,
     ) : ScheduleEntryInput
 
+    @JsonTypeName("tactical_challenge")
+    @Schema(name = "TacticalChallengeEntry")
+    data class TacticalChallenge(
+        override val startsAt: String,
+        override val endsAt: String?,
+        override val afterMaintenance: Boolean?,
+        /** The season number, from 1. */
+        val season: Int,
+        /** Optional: the season's map, one of the twelve keys, only when the notice names it. */
+        val mapKey: String?,
+    ) : ScheduleEntryInput
+
     @JsonTypeName("other")
     @Schema(name = "OtherEntry")
     data class Other(
@@ -225,6 +238,10 @@ sealed interface ScheduleEntryInput {
                     )
                 }
 
+                is TacticalChallengeDetails -> {
+                    TacticalChallenge(startsAt, endsAt, afterMaintenance, details.season, details.mapKey)
+                }
+
                 is OtherDetails -> {
                     Other(startsAt, endsAt, afterMaintenance, details.label)
                 }
@@ -243,6 +260,7 @@ val ScheduleEntryInput.kind: ScheduleKind
             is ScheduleEntryInput.GrandAssault -> ScheduleKind.GRAND_ASSAULT
             is ScheduleEntryInput.MultiFloorRaid -> ScheduleKind.MULTI_FLOOR_RAID
             is ScheduleEntryInput.Pickup -> ScheduleKind.PICKUP
+            is ScheduleEntryInput.TacticalChallenge -> ScheduleKind.TACTICAL_CHALLENGE
             is ScheduleEntryInput.Other -> ScheduleKind.OTHER
         }
 

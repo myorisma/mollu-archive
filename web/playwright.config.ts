@@ -92,6 +92,12 @@ const localOnly = { proxy: { server: 'http://127.0.0.1:9', bypass: 'localhost,12
  */
 const EDITOR_AND_READ = /[\\/](editor|editor-[a-z-]+|read|share|list)\.spec\.ts$/;
 
+/**
+ * The 미래시, which leans on container queries, :has, light-dark, mask-image, round() and a sticky
+ * grid column; Safari is the main phone engine.
+ */
+const FUTURE = /[\\/]future\.spec\.ts$/;
+
 /** 내 정보's 패스키 추가 dialog, whose WebAuthn start each engine checks in its own way. */
 const PASSKEY_ADD = /[\\/]passkey-add\.spec\.ts$/;
 
@@ -153,7 +159,7 @@ export default defineConfig({
     {
       name: 'webkit',
       use: { ...devices['Desktop Safari'], ...localOnly },
-      testMatch: [EDITOR_AND_READ, PASSKEY_ADD, FONT_METRICS],
+      testMatch: [EDITOR_AND_READ, FUTURE, PASSKEY_ADD, FONT_METRICS],
     },
     {
       // Released Safari, which ignores the font's metric overrides (FONT_METRICS above).
@@ -208,6 +214,8 @@ export default defineConfig({
         GOOGLE_CLIENT_SECRET: FAKE_CLIENT_SECRET,
         ADMIN_PROVIDER: 'google',
         ADMIN_SUBJECT: E2E_ADMIN_SUBJECT,
+        // The port is picked at start, so the passkey origins take the JAR's own once it is bound.
+        MOLLU_AUTH_PASSKEY_ALLOW_OWN_ORIGIN: 'true',
       },
     },
   ],

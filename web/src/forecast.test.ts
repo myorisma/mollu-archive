@@ -10,6 +10,7 @@ import {
   pickupBand,
   pickupHeadLine,
   placeInRows,
+  raidCard,
   seoulYear,
   statusLine,
   studentName,
@@ -207,6 +208,7 @@ describe('the name line', () => {
       dungeonType: 'escort',
       terrain: 'indoor',
       armorTypes: ['light'],
+      rules: [],
     };
     expect(kindOnly(item({ kind: 'time_attack', timeAttack: drill }))).toBe(true);
     expect(kindOnly(item({ kind: 'time_attack', state: 'forecast', timeAttack: drill }))).toBe(
@@ -225,7 +227,7 @@ describe('the name line', () => {
         }),
       ),
     ).toBe(true);
-    expect(kindOnly(item({ kind: 'main_story', mainStory: { volume: 1, chapter: 2 } }))).toBe(
+    expect(kindOnly(item({ kind: 'main_story', mainStory: { volume: 'Vol.1', chapter: 2 } }))).toBe(
       false,
     );
   });
@@ -279,6 +281,19 @@ describe('timeline (43.5 item 5)', () => {
     expect(open.before).toBe(true);
     expect(open.after).toBe(false);
     expect(lanes.flatMap((lane) => lane.bars).some((bar) => bar.item.startsBy)).toBe(false);
+  });
+
+  it('draws a 전술대항전 in the 기타 lane (52.6)', () => {
+    const arena = item({
+      kind: 'tactical_challenge',
+      startsAt: '2026-12-09T02:00:00Z',
+      endsAt: '2026-12-23T02:00:00Z',
+      tacticalChallenge: { season: 12, mapKey: null, terrain: null, mapUrl: null },
+    });
+    const { lanes } = timeline([arena], NOW);
+    expect(lanes.find((lane) => lane.label === '기타')?.bars.map((bar) => bar.item)).toEqual([
+      arena,
+    ]);
   });
 });
 
@@ -395,5 +410,133 @@ describe('pickupBand', () => {
     ['rerun', undefined, '복각'],
   ] as const)('%s %s → %s', (runType, kind, band) => {
     expect(pickupBand(student(1, '학생', { runType, kind }))).toBe(band);
+  });
+});
+
+describe('raidCard (direction.md 52)', () => {
+  const face = { x: 40, y: 30, scale: 1.25 };
+
+  it('draws a 총력전 with its boss pictures, season and both types', () => {
+    const card = raidCard(
+      item({
+        kind: 'total_assault',
+        assault: {
+          bossKey: 'crab',
+          bossName: '가짜 게',
+          terrain: 'street',
+          armorTypes: ['special', 'light'],
+          season: 88,
+          portraitUrl: '/p.png',
+          lobbyBgUrl: '/bg.png',
+          portraitFace: face,
+        },
+      }),
+    );
+    expect(card).toEqual({
+      tone: 'boss',
+      name: '가짜 게',
+      season: 88,
+      armorTypes: ['special', 'light'],
+      terrain: 'street',
+      ground: 'street',
+      boss: { name: '가짜 게', portraitUrl: '/p.png', lobbyBgUrl: '/bg.png', portraitFace: face },
+      rules: [],
+    });
+  });
+
+  it('draws a 제약해제결전 with its own pictures, and no chip without a season', () => {
+    const card = raidCard(
+      item({
+        kind: 'multi_floor_raid',
+        multiFloorRaid: {
+          multiFloorRaidId: 3,
+          bossName: '가짜 층보스',
+          bossKey: 'floor',
+          terrain: 'indoor',
+          armorTypes: ['elastic'],
+          season: null,
+          portraitUrl: '/floor.png',
+          lobbyBgUrl: '/mfr-bg.webp',
+          portraitFace: face,
+        },
+      }),
+    );
+    expect(card?.season).toBeNull();
+    expect(card?.boss).toEqual({
+      name: '가짜 층보스',
+      portraitUrl: '/floor.png',
+      lobbyBgUrl: '/mfr-bg.webp',
+      portraitFace: face,
+    });
+  });
+
+  it('draws a drill with its enemy art at the centre, the drill ground and its rules', () => {
+    const rules = [{ name: '가짜 규칙', iconUrl: '/rule.png' }];
+    const card = raidCard(
+      item({
+        kind: 'time_attack',
+        timeAttack: {
+          timeAttackId: 55,
+          dungeonType: 'shooting',
+          terrain: 'outdoor',
+          armorTypes: ['heavy'],
+          season: 55,
+          artUrl: '/enemy.png',
+          rules,
+        },
+      }),
+    );
+    expect(card).toMatchObject({
+      tone: 'drill',
+      name: '사격 시험',
+      season: 55,
+      ground: 'outdoor',
+      boss: { name: '사격 시험', portraitUrl: '/enemy.png', lobbyBgUrl: null },
+      rules,
+    });
+    expect(card?.boss?.portraitFace).toEqual({ x: 50, y: 50, scale: 1 });
+  });
+
+  it('draws a 전술대항전 on its map, the terrain alone, and the street ground without a key', () => {
+    const arena = (mapKey: string | null, terrain: 'indoor' | null) =>
+      raidCard(
+        item({
+          kind: 'tactical_challenge',
+          tacticalChallenge: { season: 12, mapKey, terrain, mapUrl: '/map.png' },
+        }),
+      );
+    expect(arena('Indoor_02', 'indoor')).toEqual({
+      tone: 'arena',
+      name: '전술대항전',
+      season: 12,
+      armorTypes: [],
+      terrain: 'indoor',
+      ground: 'indoor',
+      boss: null,
+      background: '/map.png',
+      rules: [],
+    });
+    expect(arena(null, null)).toMatchObject({ terrain: null, ground: 'street' });
+  });
+
+  it('draws no card for the other kinds, a kind tag alone, or a drill fallback line', () => {
+    expect(raidCard(item({ kind: 'event' }))).toBeNull();
+    expect(raidCard(item({ kind: 'total_assault' }))).toBeNull();
+    expect(
+      raidCard(
+        item({
+          kind: 'time_attack',
+          startsBy: '2026-12-20',
+          timeAttacks: [
+            {
+              dungeonType: 'escort',
+              terrain: 'street',
+              armorTypes: [],
+              rules: [],
+            },
+          ],
+        }),
+      ),
+    ).toBeNull();
   });
 });

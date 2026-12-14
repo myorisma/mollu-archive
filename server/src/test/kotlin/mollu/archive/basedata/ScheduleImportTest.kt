@@ -1,5 +1,7 @@
 package mollu.archive.basedata
 
+import mollu.archive.basedata.ArmorType
+import mollu.archive.basedata.Terrain
 import mollu.archive.basedata.schaledb.OptionalFile
 import mollu.archive.basedata.schaledb.SchaleDbFixtures
 import mollu.archive.basedata.schaledb.SchaleDbSource
@@ -10,6 +12,7 @@ import mollu.archive.jooq.tables.references.IMPORT_RUNS
 import mollu.archive.jooq.tables.references.JP_ONLY_TIME_ATTACKS
 import mollu.archive.jooq.tables.references.SCHEDULE_OBSERVATIONS
 import mollu.archive.jooq.tables.references.STUDENTS
+import mollu.archive.jooq.tables.references.TIME_ATTACK_RULES
 import mollu.archive.schedule.DungeonType
 import mollu.archive.schedule.MultiFloorRaidDetails
 import mollu.archive.schedule.PickupDetails
@@ -549,7 +552,142 @@ class ScheduleImportTest : BaseDataDbTest() {
         assertErrorLine(output, "schedule data time_attack/jp_only could not be read, the rest was applied")
     }
 
+    /** Spec 6.2 v1.185: the drill rules follow SchaleDB's list; an unreadable list keeps them. */
+    @Test
+    fun `the drill rules follow SchaleDB's list, and an unreadable rule list keeps them`() {
+        val first = importerWith().run(ImportTrigger.COMMAND)
+        val second = importerWith().run(ImportTrigger.COMMAND)
+
+        assertEquals(ScheduleCounts(added = 2), first.details!!.schedule.timeAttackRules)
+        assertEquals(ScheduleCounts(unchanged = 2), second.details!!.schedule.timeAttackRules)
+        val rules =
+            """[{"icon": "timeattackgeas_icon_fake_a", "name": "가짜 규칙 하나"}, """ +
+                """{"icon": "timeattackgeas_icon_fake_b", "name": "가짜 규칙 둘"}]"""
+        assertEquals(listOf(1 to rules, 2 to "[]"), ruleRows())
+
+        // Drill 2 leaves SchaleDB, and a rule of drill 1 is renamed.
+        val later =
+            raidsChanged {
+                it
+                    .replace(
+                        """"Id": 2, "IsReleased": [true, false, false]""",
+                        """"Id": 9, "IsReleased": [true, false, false]""",
+                    ).replace("가짜 규칙 둘", "가짜 규칙 셋")
+            }
+        val third = importerWith().run(ImportTrigger.COMMAND, laterAnd(later))
+        assertEquals(ScheduleCounts(added = 1, changed = 1, removed = 1), third.details!!.schedule.timeAttackRules)
+        assertEquals(listOf(1, 9), ruleRows().map { it.first })
+
+        // A rule of drill 1 that no longer reads: its stored rules are kept, not removed.
+        val renamed = ruleRows().first()
+        val broken =
+            raidsChanged {
+                it
+                    .replace(
+                        """"Id": 2, "IsReleased": [true, false, false]""",
+                        """"Id": 9, "IsReleased": [true, false, false]""",
+                    ).replace("""{"Id": 14}]]""", """{"Id": 15}]]""")
+            }
+        val unread = importerWith().run(ImportTrigger.COMMAND, laterAnd(broken))
+        assertEquals(ScheduleCounts(unchanged = 1), unread.details!!.schedule.timeAttackRules)
+        assertEquals(listOf(renamed, 9 to "[]"), ruleRows())
+
+        val gone = raidsChanged { it.replace(""""TimeAttackRules"""", """"Gone"""") }
+        val fourth = importerWith().run(ImportTrigger.COMMAND, laterAnd(gone))
+        assertEquals(ImportResult.EXIT_ATTENTION, fourth.exitCode)
+        assertEquals(ScheduleCounts(), fourth.details!!.schedule.timeAttackRules)
+        assertEquals(listOf(1, 9), ruleRows().map { it.first }, "the stored rules are kept")
+    }
+
+    private fun ruleRows() =
+        dsl
+            .selectFrom(TIME_ATTACK_RULES)
+            .orderBy(TIME_ATTACK_RULES.TIME_ATTACK_ID)
+            .fetch()
+            .map { it.timeAttackId!! to it.rules!!.data() }
+
+    @Test
+    fun `a welfare student's event is the earliest opening event whose currency lists it`() {
+        // 91018 is a welfare student; both made-up events list it, 901 opens first. 91001 and 91017
+        // are listed too but are not welfare students.
+        val welfare =
+            SchaleDbSource {
+                val files = SchaleDbFixtures.files()
+                val text = String(files.students)
+                val changed = text.replace(""""Id": 91018,""", """"Id": 91018, "IsLimited": [2, 2, 2],""")
+                check(changed != text)
+                files.copy(students = changed.toByteArray())
+            }
+
+        val first = importerWith().run(ImportTrigger.COMMAND, welfare)
+
+        assertEquals(ImportResult.EXIT_OK, first.exitCode)
+        assertEquals(listOf(91018 to 901), welfareRows())
+
+        // A run without the welfare mark drops the row; a run without the items file keeps them.
+        importerWith().run(ImportTrigger.COMMAND, welfare)
+        val noItems =
+            SchaleDbSource { welfare.fetch().copy(items = OptionalFile.Unavailable("test")) }
+        val kept = importerWith().run(ImportTrigger.COMMAND, noItems)
+        assertEquals(ImportResult.EXIT_ATTENTION, kept.exitCode)
+        assertEquals(listOf(91018 to 901), welfareRows(), "the stored set is kept")
+        importerWith().run(ImportTrigger.COMMAND)
+        assertEquals(emptyList(), welfareRows())
+    }
+
+    private fun welfareRows() =
+        dsl
+            .fetch("select id, welfare_event_id from students where welfare_event_id is not null order by id")
+            .map { (it.get(0) as Int) to (it.get(1) as Int) }
+
     /** The fixture files with the raids file changed by [change]. */
+    @Test
+    fun `a stored multi floor raid row gets the boss name and key it lacked, and nothing else changes`() {
+        // Written before bossName and bossKey existed: a past Japan round SchaleDB no longer lists
+        // as open, and one whose name was already stored.
+        val old = """{"multiFloorRaidId":1000001,"terrain":"street","armorTypes":["light"]}"""
+        val named = """{"multiFloorRaidId":1000002,"terrain":"outdoor","armorTypes":["heavy"],"bossName":"남긴이름"}"""
+        insertObservation("multi_floor_raid", old, region = "jp", sourceId = "1000001")
+        insertObservation("multi_floor_raid", named, region = "jp", sourceId = "1000002-old")
+        val before = observationRows().associateBy { "${it["region"]} ${it["source_id"]}" }
+
+        importerWith().run(ImportTrigger.COMMAND)
+
+        val after = observationRows().associateBy { "${it["region"]} ${it["source_id"]}" }
+        val filled = ScheduleJson.read(ScheduleKind.MULTI_FLOOR_RAID, after["jp 1000001"]!!["details"] as String)
+        assertEquals(
+            MultiFloorRaidDetails(1000001, Terrain.STREET, listOf(ArmorType.LIGHT), "테스트층보스알파", "fake"),
+            filled,
+        )
+        val kept = ScheduleJson.read(ScheduleKind.MULTI_FLOOR_RAID, after["jp 1000002-old"]!!["details"] as String)
+        assertEquals("남긴이름", (kept as MultiFloorRaidDetails).bossName, "a stored name is not replaced")
+        assertEquals("fake", kept.bossKey)
+        for (id in listOf("jp 1000001", "jp 1000002-old")) {
+            assertEquals(before[id]!! - "details", after[id]!! - "details", "only the details change")
+        }
+    }
+
+    @Test
+    fun `a confirmed multi floor raid entry gets the boss name and key it lacked`() {
+        dsl.execute(
+            "insert into schedule_entries (source_url, notice_date, region, kind, starts_at, ends_at, " +
+                "after_maintenance, details, created_at) values ('https://example.com/n', current_date, 'kr', " +
+                "'multi_floor_raid', now(), now() + interval '7 days', false, cast(? as jsonb), now())",
+            """{"multiFloorRaidId":1000002,"terrain":"outdoor","armorTypes":["heavy"]}""",
+        )
+
+        importerWith().run(ImportTrigger.COMMAND)
+
+        val details =
+            ScheduleJson.read(
+                ScheduleKind.MULTI_FLOOR_RAID,
+                dsl.fetchValue("select details::text from schedule_entries") as String,
+            ) as MultiFloorRaidDetails
+        assertEquals("테스트층보스브라보", details.bossName)
+        assertEquals("fake", details.bossKey)
+        assertEquals(Terrain.OUTDOOR, details.terrain)
+    }
+
     private fun raidsChanged(change: (String) -> String): (ByteArray) -> ByteArray =
         { raids ->
             val text = String(raids)
@@ -601,11 +739,15 @@ class ScheduleImportTest : BaseDataDbTest() {
     private fun insertObservation(
         kind: String,
         details: String,
+        region: String = "global",
+        sourceId: String = "1",
     ) {
         dsl.execute(
             "insert into schedule_observations (region, kind, source_id, starts_at, ends_at, details, observed_at) " +
-                "values ('global', ?, '1', now() - interval '1 day', now(), cast(? as jsonb), now())",
+                "values (?, ?, ?, now() - interval '1 day', now(), cast(? as jsonb), now())",
+            region,
             kind,
+            sourceId,
             details,
         )
     }

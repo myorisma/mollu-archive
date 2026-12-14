@@ -1,5 +1,5 @@
 {
-  "_comment": "Face points of the My tactics card's boss pictures (spec 6.2 bosses, 11.1): where the boss's face is, in percent of the picture's width and height, so that the card keeps it visible with a full party 1. variant normal is the boss banner, insane the Insane illustration. Read by the import, which writes them to the boss rows; a picture without an entry uses 50, 50. scale (optional, 0.5 to 1.5, two decimals at most) is how high the card draws the picture, as a share of its height; without it 1. A close-up picture is drawn smaller and then sits on the card's bottom edge. A new boss takes one line per picture it has.",
+  "_comment": "Face points of the My tactics card's boss pictures (spec 6.2 bosses, 11.1): where the boss's face is, in percent of the picture's width and height, so that the card keeps it visible with a full party 1. variant normal is the boss banner, insane the Insane illustration. Read by the import, which writes them to the boss rows; a picture without an entry uses 50, 50. scale (optional, 0.5 to 1.5, two decimals at most) is how high the card draws the picture, as a share of its height; without it 1. A close-up picture is drawn smaller and then sits on the card's bottom edge. A new boss takes one line per picture it has. multiFloorRaids: the 제약해제결전 boss pictures by SchaleDB PathName stem (design standard 52.3), x and y in percent and scale 0.5 to 2; read by the 미래시, not written to any row.",
   "points": [
     {"boss": "binah", "variant": "normal", "faceX": 25, "faceY": 60},
     {"boss": "binah", "variant": "insane", "faceX": 27, "faceY": 60},
@@ -28,6 +28,12 @@
     {"boss": "yesod", "variant": "normal", "faceX": 47, "faceY": 40},
     {"boss": "yesod", "variant": "insane", "faceX": 47, "faceY": 40},
     {"boss": "drumbarka", "variant": "normal", "faceX": 43, "faceY": 55},
-    {"boss": "drumbarka", "variant": "insane", "faceX": 43, "faceY": 55}
-  ]
+    {"boss": "drumbarka", "variant": "insane", "faceX": 43, "faceY": 55},
+    {"boss": "nightmare", "variant": "normal", "faceX": 38, "faceY": 42, "scale": 1.25}
+  ],
+  "multiFloorRaids": {
+    "chokmah": {"x": 30, "y": 52, "scale": 2},
+    "tiphareth": {"x": 46, "y": 50, "scale": 1.4},
+    "set": {"x": 50, "y": 55, "scale": 1}
+  }
 }

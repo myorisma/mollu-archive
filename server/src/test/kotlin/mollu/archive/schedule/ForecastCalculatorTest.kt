@@ -176,6 +176,197 @@ class ForecastCalculatorTest {
         assertEquals(listOf(ForecastState.CONFIRMED), hidden.items.map { it.state })
     }
 
+    /** Spec 8 v1.185: the Global number of a Korean round, then +1 for each later round. */
+    @Test
+    fun `an assault's season is the Global number, and each later round one more`() {
+        val seasons =
+            listOf(
+                season(1, jp = true, TotalAssaultDetails("binah", Terrain.STREET), "2026-09-01T11:00"),
+                season(2, jp = true, TotalAssaultDetails("hod", Terrain.OUTDOOR), "2026-10-01T11:00"),
+                season(3, jp = true, TotalAssaultDetails("shiro", Terrain.INDOOR), "2026-11-01T11:00"),
+                season(
+                    11,
+                    jp = false,
+                    TotalAssaultDetails("binah", Terrain.STREET),
+                    "2026-12-10T11:00",
+                    jpSeasonId = 1,
+                    display = 88,
+                ),
+            )
+
+        val before = calculate(now = kst("2026-12-12T12:00"), seasons = seasons)
+        assertEquals(listOf(88, 89, 90), before.items.map { it.season })
+
+        // A confirmed round not in the Global data yet counts on from the last number.
+        val confirmed = entry(TotalAssaultDetails("hod", Terrain.OUTDOOR), "2027-01-20T11:00", "2027-01-27T11:00")
+        val after = calculate(now = kst("2027-01-21T12:00"), seasons = seasons, entries = listOf(confirmed))
+        assertEquals(listOf(89, 90), after.items.map { it.season })
+
+        // A Global number that is not a number ("BETA"): no number, and none counted from it.
+        val beta = seasons.map { if (it.id == 11L) it.copy(display = null) else it }
+        assertEquals(
+            listOf(null, null, null),
+            calculate(now = kst("2026-12-12T12:00"), seasons = beta).items.map { it.season },
+        )
+
+        // After a number, a Korean round without one has none, and the count goes on from the number.
+        val later =
+            seasons +
+                season(
+                    12,
+                    jp = false,
+                    TotalAssaultDetails("hod", Terrain.OUTDOOR),
+                    "2026-12-17T11:00",
+                    jpSeasonId = 2,
+                    display = null,
+                )
+        assertEquals(
+            listOf(88, null, 89),
+            calculate(now = kst("2026-12-12T12:00"), seasons = later).items.map { it.season },
+        )
+    }
+
+    /** Review of PR 226: the source ID is the record's when the entry has none (entries may leave it out). */
+    @Test
+    fun `a multi floor raid entry without an ID counts by its record, and an ID-less round has no number`() {
+        fun idless(
+            terrain: Terrain,
+            armor: ArmorType,
+        ) = MultiFloorRaidDetails(null, terrain, listOf(armor), null)
+        val result =
+            calculate(
+                now = kst("2026-12-10T12:00"),
+                globalObservations =
+                    listOf(
+                        observation(
+                            Region.GLOBAL,
+                            raid(1000002, Terrain.STREET, ArmorType.LIGHT),
+                            "2026-12-09T11:00",
+                            7,
+                        ),
+                    ),
+                entries =
+                    listOf(
+                        // Merged with the anchor's record: the anchor still.
+                        entry(idless(Terrain.STREET, ArmorType.LIGHT), "2026-12-09T11:00", "2026-12-16T11:00"),
+                        // No record and no ID: no number, and the next round is still 31.
+                        entry(idless(Terrain.INDOOR, ArmorType.HEAVY), "2026-12-23T11:00", "2026-12-30T11:00"),
+                        entry(
+                            raid(1000003, Terrain.OUTDOOR, ArmorType.SPECIAL),
+                            "2027-01-06T11:00",
+                            "2027-01-13T11:00",
+                        ),
+                    ),
+            )
+
+        assertEquals(listOf(30, null, 31), result.items.map { it.season })
+    }
+
+    /** Spec 8 v1.185: 제약해제결전 30 is ID 1000002 opened in Korea on 2026-12-09, by source ID. */
+    @Test
+    fun `a multi floor raid counts its season from the anchor round, folding a round seen twice`() {
+        val result =
+            calculate(
+                now = kst("2026-12-25T12:00"),
+                globalObservations =
+                    listOf(
+                        // The same ID months before: not the anchor.
+                        observation(
+                            Region.GLOBAL,
+                            raid(1000002, Terrain.STREET, ArmorType.LIGHT),
+                            "2026-06-03T11:00",
+                            7,
+                        ),
+                        observation(
+                            Region.GLOBAL,
+                            raid(1000001, Terrain.STREET, ArmorType.LIGHT),
+                            "2026-11-25T11:00",
+                            7,
+                        ),
+                        observation(
+                            Region.GLOBAL,
+                            raid(1000002, Terrain.STREET, ArmorType.LIGHT),
+                            "2026-12-09T11:00",
+                            7,
+                        ),
+                        // One round recorded twice (a moved start): counted once.
+                        observation(
+                            Region.GLOBAL,
+                            raid(1000003, Terrain.INDOOR, ArmorType.HEAVY),
+                            "2026-12-23T11:00",
+                            7,
+                        ),
+                        observation(
+                            Region.GLOBAL,
+                            raid(1000003, Terrain.INDOOR, ArmorType.HEAVY),
+                            "2026-12-24T11:00",
+                            6,
+                        ),
+                    ),
+                entries =
+                    listOf(
+                        entry(
+                            raid(1000004, Terrain.OUTDOOR, ArmorType.SPECIAL),
+                            "2027-01-06T11:00",
+                            "2027-01-13T11:00",
+                        ),
+                    ),
+            )
+
+        // The anchor round itself has ended and left the screen; the count goes on.
+        assertEquals(
+            listOf(1000003 to 31, 1000003 to 31, 1000004 to 32),
+            result.items.map { (it.details as MultiFloorRaidDetails).multiFloorRaidId to it.season },
+        )
+        val early =
+            calculate(
+                now = kst("2026-12-10T12:00"),
+                globalObservations =
+                    listOf(
+                        // A round before the anchor, still open: no number.
+                        observation(
+                            Region.GLOBAL,
+                            raid(1000001, Terrain.STREET, ArmorType.LIGHT),
+                            "2026-12-01T11:00",
+                            14,
+                        ),
+                        observation(
+                            Region.GLOBAL,
+                            raid(1000002, Terrain.STREET, ArmorType.LIGHT),
+                            "2026-12-09T11:00",
+                            7,
+                        ),
+                    ),
+            )
+        assertEquals(listOf(null, 30), early.items.map { it.season })
+    }
+
+    /** Spec 8 v1.185: 종합전술시험 55 is drill ID 55, a forecast included. */
+    @Test
+    fun `a drill counts its season from drill 55, forecasts included`() {
+        val result =
+            calculate(
+                now = kst("2026-12-21T12:00"),
+                events = borrowedLag101(),
+                firstRecordDay = LocalDate.parse("2026-12-01"),
+                globalObservations =
+                    listOf(observation(Region.GLOBAL, timeAttack(54, DungeonType.DEFENSE), "2026-12-16T11:00", 7)),
+                jpObservations =
+                    listOf(
+                        observation(Region.JP, timeAttack(55, DungeonType.SHOOTING), "2026-12-10T11:00", 7),
+                        observation(Region.JP, timeAttack(56, DungeonType.ESCORT), "2026-12-20T11:00", 7),
+                    ),
+            )
+
+        assertEquals(
+            listOf(54 to null, 55 to 55, 56 to 56),
+            result.items.filter { it.kind == ScheduleKind.TIME_ATTACK }.map {
+                (it.details as TimeAttackDetails).timeAttackId to
+                    it.season
+            },
+        )
+    }
+
     @Test
     fun `a grand assault matches a confirmed entry by its armor types in any order`() {
         val details = GrandAssaultDetails("binah", Terrain.STREET, listOf(ArmorType.LIGHT, ArmorType.HEAVY))
@@ -715,6 +906,41 @@ class ForecastCalculatorTest {
     }
 
     @Test
+    fun `a welfare student is its event's, never on the fallback line`() {
+        val result =
+            calculate(
+                now = kst("2027-01-10T12:00"),
+                events = listOf(run(300, jp = "2026-12-10T11:00")) + borrowedLag100(),
+                firstRecordDay = LocalDate.parse("2026-12-01"),
+                japanOnlyStudents = listOf(203, 204),
+                welfareEvents = mapOf(203 to 300),
+            )
+
+        val line = result.items.single { it.kind == ScheduleKind.PICKUP }
+        assertEquals(listOf(PickupStudent(204, PickupRunType.FIRST)), line.students, "203 is event 300's")
+        // In its event's row, with the run's run type; other rows have none.
+        val event = result.items.single { (it.details as? EventDetails)?.eventId == 300 }
+        assertEquals(listOf(PickupStudent(203, PickupRunType.FIRST)), event.welfareStudents)
+        assertTrue(result.items.filter { it !== event }.all { it.welfareStudents.isEmpty() })
+    }
+
+    @Test
+    fun `a welfare student of a rerun is a rerun, and one whose event has no row is not shown`() {
+        val result =
+            calculate(
+                now = kst("2027-01-10T12:00"),
+                events = listOf(run(300, jp = "2026-12-10T11:00", runType = EventRunType.RERUN)) + borrowedLag100(),
+                firstRecordDay = LocalDate.parse("2026-12-01"),
+                japanOnlyStudents = listOf(203, 205),
+                welfareEvents = mapOf(203 to 300, 205 to 999),
+            )
+
+        val event = result.items.single { (it.details as? EventDetails)?.eventId == 300 }
+        assertEquals(listOf(PickupStudent(203, PickupRunType.RERUN)), event.welfareStudents)
+        assertTrue(result.items.none { it.kind == ScheduleKind.PICKUP }, "205 comes with event 999, not alone")
+    }
+
+    @Test
     fun `a confirmed pickup follows eventBound, and otherwise the start within an hour`() {
         val notice = "https://forum.nexon.com/bluearchive/board_view?board=1076&thread=1"
         val event = entry(EventDetails(500, EventRunType.FIRST), "2027-01-12T11:00", "2027-01-26T11:00", url = notice)
@@ -755,9 +981,9 @@ class ForecastCalculatorTest {
                 other("starts now", now, "2027-01-20T12:00"),
                 other("ends sooner", "2027-01-01T12:00", "2027-01-15T12:00"),
                 other("later", "2027-01-11T12:00", "2027-01-20T12:00"),
-                entry(MainStoryDetails(9, 1), "2026-12-28T12:00:01", null),
-                entry(MainStoryDetails(9, 2), "2026-12-27T12:00", null),
-                entry(MainStoryDetails(9, 3), "2027-01-05T12:00", null),
+                entry(MainStoryDetails("Vol.9", 1), "2026-12-28T12:00:01", null),
+                entry(MainStoryDetails("Vol.9", 2), "2026-12-27T12:00", null),
+                entry(MainStoryDetails("Vol.9", 3), "2027-01-05T12:00", null),
             )
 
         val items = calculate(now = kst(now), entries = entries).items
@@ -767,8 +993,8 @@ class ForecastCalculatorTest {
                 ForecastGroup.ONGOING to "ends sooner",
                 ForecastGroup.ONGOING to "starts now",
                 // Without an end, newest start first; 9-2 started 14 days ago and is gone.
-                ForecastGroup.ONGOING to "9-3",
-                ForecastGroup.ONGOING to "9-1",
+                ForecastGroup.ONGOING to "Vol.9-3",
+                ForecastGroup.ONGOING to "Vol.9-1",
                 ForecastGroup.UPCOMING to "later",
             ),
             items.map { item ->
@@ -784,10 +1010,10 @@ class ForecastCalculatorTest {
 
     @Test
     fun `a late forecast without an end stays 14 days after its estimated start`() {
-        val japan = entry(MainStoryDetails(10, 1), "2026-10-01T11:00", null, region = EntryRegion.JP)
-        val paired = entry(MainStoryDetails(9, 9), "2026-09-01T11:00", null, region = EntryRegion.JP)
+        val japan = entry(MainStoryDetails("Vol.10", 1), "2026-10-01T11:00", null, region = EntryRegion.JP)
+        val paired = entry(MainStoryDetails("Vol.9", 9), "2026-09-01T11:00", null, region = EntryRegion.JP)
         // 09-01 → 12-10: 100 days, so chapter 10-1 comes 10-01 + 100 days = 01-09.
-        val korea = entry(MainStoryDetails(9, 9), "2026-12-10T11:00", null)
+        val korea = entry(MainStoryDetails("Vol.9", 9), "2026-12-10T11:00", null)
 
         fun at(now: String) = calculate(now = kst(now), entries = listOf(japan, paired, korea)).items
 
@@ -798,12 +1024,51 @@ class ForecastCalculatorTest {
         assertTrue(at("2027-01-23T11:00").none { it.state == ForecastState.FORECAST })
     }
 
+    /** Spec 6.2, plan 4.1 v1.187: a text volume pairs when written the same, the rest by Japan start. */
+    @Test
+    fun `a main story with a text volume pairs Japan to Korea, and the later Japan chapters are forecast`() {
+        val lore = "Ex. 로어추적 편"
+        val result =
+            calculate(
+                now = kst("2026-11-20T12:00"),
+                entries =
+                    listOf(
+                        entry(
+                            MainStoryDetails("Vol.0 총학생회 편", 1),
+                            "2026-09-01T11:00",
+                            null,
+                            region = EntryRegion.JP,
+                        ),
+                        entry(MainStoryDetails(lore, 1), "2026-08-01T11:00", null, region = EntryRegion.JP),
+                        entry(MainStoryDetails(lore, 2), "2026-08-20T11:00", null, region = EntryRegion.JP),
+                        entry(MainStoryDetails(lore, 1), "2026-11-12T11:00", null),
+                    ),
+            )
+
+        // 08-01 → 11-12 is 103 days: Ex. 2 on 08-20 + 103 = 12-01, and Vol.0 1,
+        // which opened later in Japan, on 09-01 + 103 = 12-13.
+        assertEquals(
+            listOf(
+                listOf("$lore 1", ForecastState.CONFIRMED, kst("2026-11-12T11:00")),
+                listOf("$lore 2", ForecastState.FORECAST, kst("2026-12-01T11:00")),
+                listOf("Vol.0 총학생회 편 1", ForecastState.FORECAST, kst("2026-12-13T11:00")),
+            ),
+            result.items
+                .filter { it.kind == ScheduleKind.MAIN_STORY }
+                .sortedBy { it.span?.start }
+                .map {
+                    val d = it.details as MainStoryDetails
+                    listOf("${d.volume} ${d.chapter}", it.state, it.span?.start)
+                },
+        )
+    }
+
     @Test
     fun `main story pairs by volume and chapter, borrowing the event lag until it has its own`() {
         val japan =
             listOf(
-                entry(MainStoryDetails(9, 1), "2026-08-01T11:00", null, region = EntryRegion.JP),
-                entry(MainStoryDetails(9, 2), "2026-09-01T11:00", null, region = EntryRegion.JP),
+                entry(MainStoryDetails("Vol.9", 1), "2026-08-01T11:00", null, region = EntryRegion.JP),
+                entry(MainStoryDetails("Vol.9", 2), "2026-09-01T11:00", null, region = EntryRegion.JP),
             )
         val notice = other("점검 보상", "2026-12-05T11:00", "2026-12-06T11:00")
 
@@ -821,9 +1086,9 @@ class ForecastCalculatorTest {
         // No Korean chapter yet: the borrowed 101 days. 08-01 + 101 = 11-10, 09-01 + 101 = 12-11.
         assertEquals(
             listOf(
-                listOf("9-1", ForecastState.FORECAST, kst("2026-11-10T11:00"), null),
+                listOf("Vol.9-1", ForecastState.FORECAST, kst("2026-11-10T11:00"), null),
                 listOf("other", ForecastState.CONFIRMED, kst("2026-12-05T11:00"), kst("2026-12-06T11:00")),
-                listOf("9-2", ForecastState.FORECAST, kst("2026-12-11T11:00"), null),
+                listOf("Vol.9-2", ForecastState.FORECAST, kst("2026-12-11T11:00"), null),
             ),
             at("2026-11-01T12:00"),
         )
@@ -831,11 +1096,11 @@ class ForecastCalculatorTest {
         // The other entry is shown as it is and forecasts nothing.
         assertEquals(
             listOf(
-                listOf("9-1", ForecastState.CONFIRMED, kst("2026-11-12T11:00"), null),
+                listOf("Vol.9-1", ForecastState.CONFIRMED, kst("2026-11-12T11:00"), null),
                 listOf("other", ForecastState.CONFIRMED, kst("2026-12-05T11:00"), kst("2026-12-06T11:00")),
-                listOf("9-2", ForecastState.FORECAST, kst("2026-12-13T11:00"), null),
+                listOf("Vol.9-2", ForecastState.FORECAST, kst("2026-12-13T11:00"), null),
             ),
-            at("2026-11-20T12:00", entry(MainStoryDetails(9, 1), "2026-11-12T11:00", null)),
+            at("2026-11-20T12:00", entry(MainStoryDetails("Vol.9", 1), "2026-11-12T11:00", null)),
         )
     }
 
@@ -870,6 +1135,7 @@ class ForecastCalculatorTest {
         firstRecordDay: LocalDate? = null,
         japanOnlyStudents: List<Int> = emptyList(),
         japanOnlyTimeAttacks: List<TimeAttackDetails> = emptyList(),
+        welfareEvents: Map<Int, Int> = emptyMap(),
     ): ForecastResult =
         ForecastCalculator(
             ForecastInput(
@@ -883,6 +1149,7 @@ class ForecastCalculatorTest {
                 firstRecordDay,
                 japanOnlyStudents,
                 japanOnlyTimeAttacks,
+                welfareEvents,
             ),
         ).calculate()
 
@@ -913,7 +1180,8 @@ class ForecastCalculatorTest {
         details: ScheduleDetails,
         start: String,
         jpSeasonId: Long? = null,
-    ) = SeasonRun(id, jp, details, Span(kst(start), kst(start) + Duration.ofDays(7)), jpSeasonId)
+        display: Int? = null,
+    ) = SeasonRun(id, jp, details, Span(kst(start), kst(start) + Duration.ofDays(7)), jpSeasonId, display)
 
     private fun observation(
         region: Region,

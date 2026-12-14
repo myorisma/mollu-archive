@@ -39,6 +39,7 @@ const ADMIN = [
   [
     '기초 데이터 /admin/base-data',
     '확정 일정 /admin/schedule',
+    '그림 지우기 /admin/card-pictures',
     '기믹 목록 /admin/gimmicks',
     '기믹 제안 /admin/gimmick-proposals',
     '신고 /admin/reports',

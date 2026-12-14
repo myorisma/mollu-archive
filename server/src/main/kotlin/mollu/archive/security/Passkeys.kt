@@ -8,6 +8,8 @@ import mollu.archive.account.ProviderLogins
 import mollu.archive.account.UserAccountRepository
 import org.slf4j.LoggerFactory
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication
+import org.springframework.boot.web.server.context.WebServerInitializedEvent
+import org.springframework.context.ApplicationListener
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.http.HttpStatus
@@ -33,6 +35,8 @@ import org.springframework.security.web.webauthn.management.Webauthn4JRelyingPar
 import org.springframework.stereotype.Component
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
+import java.util.Collections
+import java.util.concurrent.CopyOnWriteArraySet
 
 /**
  * Passkeys (spec 3.1, 3.2, 9.1): Spring Security's own WebAuthn support, at the framework's paths
@@ -48,6 +52,9 @@ import org.springframework.transaction.support.TransactionTemplate
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 class PasskeyConfiguration {
+    @Bean
+    fun passkeyOrigins(auth: AuthProperties): PasskeyOrigins = PasskeyOrigins(auth.passkey)
+
     @Bean
     fun passkeyUserEntities(jdbc: JdbcOperations): PublicKeyCredentialUserEntityRepository =
         JdbcPublicKeyCredentialUserEntityRepository(jdbc)
@@ -67,6 +74,7 @@ class PasskeyConfiguration {
         auth: AuthProperties,
         users: UserAccountRepository,
         transactionManager: PlatformTransactionManager,
+        origins: PasskeyOrigins,
     ): WebAuthnRelyingPartyOperations {
         val passkey = auth.passkey
         val rp =
@@ -75,7 +83,7 @@ class PasskeyConfiguration {
                 .id(passkey.rpId)
                 .name(passkey.rpName)
                 .build()
-        val operations = Webauthn4JRelyingPartyOperations(userEntities, credentials, rp, passkey.allowedOrigins)
+        val operations = Webauthn4JRelyingPartyOperations(userEntities, credentials, rp, origins.set)
         val transactions = TransactionTemplate(transactionManager).apply { isReadOnly = true }
         operations.setCustomizeCreationOptions { options ->
             val name =
@@ -214,5 +222,23 @@ class PasskeyLoginFailureHandler : AuthenticationFailureHandler {
 
         fun refuse(response: HttpServletResponse) =
             SecurityProblems.write(response, HttpStatus.UNAUTHORIZED, CODE, "The passkey was not accepted.")
+    }
+}
+
+/**
+ * The origins a passkey may be signed from: the configured ones, and with
+ * [AuthProperties.Passkey.allowOwnOrigin] the server's own once its port is bound (the e2e JAR
+ * binds port 0). The relying party reads [set] at each check, so a later addition counts.
+ */
+class PasskeyOrigins(
+    private val passkey: AuthProperties.Passkey,
+) : ApplicationListener<WebServerInitializedEvent> {
+    private val origins = CopyOnWriteArraySet(passkey.allowedOrigins)
+
+    /** A read-only view of the same live set: only [onApplicationEvent] adds to it. */
+    val set: Set<String> = Collections.unmodifiableSet(origins)
+
+    override fun onApplicationEvent(event: WebServerInitializedEvent) {
+        if (passkey.allowOwnOrigin) origins += "http://localhost:${event.webServer.port}"
     }
 }
