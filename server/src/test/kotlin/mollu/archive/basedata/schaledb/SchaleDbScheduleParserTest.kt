@@ -284,6 +284,18 @@ class SchaleDbScheduleParserTest {
             parse().timeAttackRules,
         )
 
+        // Rule IDs past the Int range, as SchaleDB's are (2570956929): read the same.
+        val large =
+            parse(
+                raids {
+                    it
+                        .replace("""{"Id": 14}""", """{"Id": 2570956929}""")
+                        .replace("""{"Id": 14, "Icon"""", """{"Id": 2570956929, "Icon"""")
+                },
+            )
+        assertEquals(parse().timeAttackRules, large.timeAttackRules)
+        assertEquals(emptySet(), large.timeAttackRulesUnread)
+
         // A rule the list does not have: that drill has no rules and is named as unread, the others are read.
         val unknown = parse(raids { it.replace("""{"Id": 14}]]""", """{"Id": 15}]]""") })
         assertEquals(mapOf(2 to emptyList<DrillRule>()), unknown.timeAttackRules)

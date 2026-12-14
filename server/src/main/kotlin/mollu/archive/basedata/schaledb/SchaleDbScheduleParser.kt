@@ -217,8 +217,9 @@ internal object SchaleDbScheduleParser {
         }
         val known =
             list
-                .filter { it.isObject && it.get("Id")?.let(::isInt) == true }
-                .associateBy { it.get("Id").intValue() }
+                // Rule IDs are past the Int range (2570956929): read them as Long.
+                .filter { it.isObject && it.get("Id")?.let(::isLong) == true }
+                .associateBy { it.get("Id").longValue() }
         val drills = raids.get("TimeAttack")?.takeIf { it.isArray }
         if (drills == null) {
             problems += ScheduleProblem(TIME_ATTACK_RULES, "raids: TimeAttack is missing or not a list")
@@ -232,7 +233,7 @@ internal object SchaleDbScheduleParser {
                 val levels = drill.get("Rules")?.takeIf { it.isArray } ?: throw EntryException("Rules is not a list")
                 found[id] =
                     levels.lastOrNull()?.values().orEmpty().mapNotNull { ref ->
-                        val ruleId = ref.get("Id")?.takeIf(::isInt)?.intValue()
+                        val ruleId = ref.get("Id")?.takeIf(::isLong)?.longValue()
                         val rule = ruleId?.let { known[it] } ?: throw EntryException("a rule is not listed")
                         val name = rule.get("Name")?.takeIf { it.isString }?.stringValue()
                         val icon = rule.get("Icon")?.takeIf { it.isString }?.stringValue()
@@ -671,6 +672,8 @@ internal object SchaleDbScheduleParser {
     }
 
     private fun isInt(node: JsonNode): Boolean = node.isIntegralNumber && node.canConvertToInt()
+
+    private fun isLong(node: JsonNode): Boolean = node.isIntegralNumber && node.canConvertToLong()
 
     private fun quote(value: String): String = "\"${value.take(MAX_QUOTED)}\""
 
