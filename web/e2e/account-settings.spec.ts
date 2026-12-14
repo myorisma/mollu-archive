@@ -107,6 +107,15 @@ async function signUpAndOpen(page: Page): Promise<number> {
   return id;
 }
 
+/** Whether the 당번 face (or its empty "+" tile) is painted above the band at its top centre. */
+function faceOnTop(page: Page): Promise<boolean> {
+  return page.locator('.namecard-face').evaluate((face) => {
+    const box = face.getBoundingClientRect();
+    const hit = document.elementFromPoint(box.left + box.width / 2, box.top + 4);
+    return hit !== null && face.contains(hit);
+  });
+}
+
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
   if (!process.env.MOLLU_SCREENSHOTS) return;
   for (const width of [1280, 390]) {
@@ -250,10 +259,11 @@ test('decorating the 명함 saves the background and an own line, whole at 320',
   const band = page.locator('.namecard-band');
   const quote = page.locator('.namecard-quote');
   await expect(band).toHaveClass(/is-sky/);
+  expect(await faceOnTop(page), 'the empty 당번 tile is above the band').toBe(true);
 
   const line = '가나다라마바사아자차 카타파하가나다라 마바사아자차카타파하 가나다라마바사아자';
   expect([...line].length).toBe(40);
-  await page.getByRole('button', { name: '✎ 명함 꾸미기' }).click();
+  await page.getByRole('button', { name: '명함 꾸미기' }).click();
   const dialog = page.getByRole('dialog', { name: '명함 꾸미기' });
   await expect(dialog.getByRole('radio', { name: '당번 학생' })).toHaveCount(0);
   await dialog.getByText('노을', { exact: true }).click();
@@ -268,7 +278,7 @@ test('decorating the 명함 saves the background and an own line, whole at 320',
   await expect(page.locator('.namecard-body').getByRole('status').first()).toHaveText(
     '명함을 꾸몄습니다.',
   );
-  await expect(page.getByRole('button', { name: '✎ 명함 꾸미기' })).toBeFocused();
+  await expect(page.getByRole('button', { name: '명함 꾸미기' })).toBeFocused();
 
   // A reload keeps it, and the line shows whole with no sideways scroll at 390 and 320.
   for (const width of [1280, 390, 320]) {
@@ -288,5 +298,63 @@ test('decorating the 명함 saves the background and an own line, whole at 320',
     expect(measured.cut, `the line is not cut at ${width}`).toBeLessThanOrEqual(0);
     expect(measured.inside, `the quote is inside the card at ${width}`).toBeGreaterThanOrEqual(0);
     expect(measured.page, `no sideways scroll at ${width}`).toBeLessThanOrEqual(0);
+  }
+});
+
+/** A made-up student, outside the game's IDs, with a long recruit line of its own breaks. */
+const LINE_STUDENT = 98101;
+const LONG_OFFICIAL = [
+  '가나다라마바사아자차카타파하 가나다라마바사',
+  '아자차카타파하가나다라 마바사아자차카타파하',
+  '가나다라마바사아자차 카타파하',
+].join('\n');
+
+// The longest official line (about 58 characters with its own breaks, direction.md 5.10b) shows
+// whole under the 당번's name at 1280, 390 and 320, and the 당번 face is painted above the band.
+test('the 당번 face sits above the band and a long official line shows whole', async ({ page }) => {
+  expect([...LONG_OFFICIAL.replace(/\n/g, '')].length).toBeGreaterThanOrEqual(58);
+  const id = await signUpAndOpen(page);
+  await withDatabase(async (db) => {
+    await db.query(`delete from ${table('students')} where id = $1`, [LINE_STUDENT]);
+    await db.query(
+      `insert into ${table('students')} (id, origin, name, role, attack_type, defense_type,
+        released_jp, released_global, official_line, created_at, updated_at)
+        values ($1, 'manual', '대사학생', 'striker', 'explosion', 'light', true, true, $2, now(), now())`,
+      [LINE_STUDENT, LONG_OFFICIAL],
+    );
+    await db.query(`update ${table('users')} set duty_student_id = $1 where id = $2`, [
+      LINE_STUDENT,
+      id,
+    ]);
+  });
+  try {
+    const quote = page.locator('.namecard-quote');
+    for (const width of [1280, 390, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto('/me');
+      await expect(quote.locator('figcaption')).toHaveText('대사학생');
+      expect(await quote.locator('p').evaluate((p) => p.textContent)).toBe(`“${LONG_OFFICIAL}”`);
+      const measured = await quote.evaluate((element) => {
+        const card = (element.closest('.namecard') as HTMLElement).getBoundingClientRect();
+        const box = element.getBoundingClientRect();
+        const text = element.querySelector('p') as HTMLElement;
+        return {
+          cut: text.scrollWidth - text.clientWidth,
+          clamped: text.scrollHeight - text.clientHeight,
+          inside: card.right - box.right,
+          page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        };
+      });
+      expect(measured.cut, `the line is not cut at ${width}`).toBeLessThanOrEqual(0);
+      expect(measured.clamped, `the line is not clamped at ${width}`).toBeLessThanOrEqual(0);
+      expect(measured.inside, `the quote is inside the card at ${width}`).toBeGreaterThanOrEqual(0);
+      expect(measured.page, `no sideways scroll at ${width}`).toBeLessThanOrEqual(0);
+      expect(await faceOnTop(page), `the 당번 face is above the band at ${width}`).toBe(true);
+    }
+  } finally {
+    await withDatabase(async (db) => {
+      await db.query(`update ${table('users')} set duty_student_id = null where id = $1`, [id]);
+      await db.query(`delete from ${table('students')} where id = $1`, [LINE_STUDENT]);
+    });
   }
 });

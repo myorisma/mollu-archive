@@ -3843,6 +3843,8 @@ p.hint.me-leave {
 }
 
 .namecard-head {
+  /* Positioned, so the face pulled up over the band paints above it (the band is positioned too). */
+  position: relative;
   display: flex;
   align-items: flex-end;
   gap: var(--space-3);
