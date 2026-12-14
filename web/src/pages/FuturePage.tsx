@@ -386,7 +386,8 @@ function NameLine({ item }: { item: ForecastItem }) {
 /**
  * A name on one line (direction.md 5.14, the names rule): 18px, one step down to 16px when it does
  * not fit, then cut with "…" and the whole name in `title` (the text itself stays whole for screen
- * readers).
+ * readers). Each measure starts again from 18px; it runs on mount, on a size change and once the
+ * fonts load.
  */
 function FitName({ text }: { text: string }) {
   const name = useRef<HTMLSpanElement>(null);
@@ -400,10 +401,20 @@ function FitName({ text }: { text: string }) {
       else element.removeAttribute('title');
     };
     step();
-    if (typeof ResizeObserver !== 'function') return;
-    const observer = new ResizeObserver(step);
-    observer.observe(element);
-    return () => observer.disconnect();
+    // A font that arrives after this measure changes the width but not the box: measure again.
+    let live = true;
+    const fonts = typeof document.fonts === 'object' ? document.fonts : null;
+    fonts?.ready.then(() => {
+      if (live) step();
+    });
+    fonts?.addEventListener('loadingdone', step);
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(step) : null;
+    observer?.observe(element);
+    return () => {
+      live = false;
+      fonts?.removeEventListener('loadingdone', step);
+      observer?.disconnect();
+    };
   }, [text]);
   return (
     <span ref={name} className="future-name future-fit">

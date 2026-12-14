@@ -534,6 +534,32 @@ test('at 320 a 40-character main story volume keeps to one line, stepped down an
   expect(fit.overflow).toBe('ellipsis');
 });
 
+// A name measured before the site font arrives is measured again once it loads: with the fallback
+// font "Vol.4 카르바노그의 토끼 편 2장" needs the 16px step at 320, with 경기천년제목 it fits at 18px.
+test('at 320 a main story name is fitted again after the font loads late', async ({ page }) => {
+  const forecast = sampleForecast();
+  const story = forecast.items.find((item) => item.kind === 'main_story');
+  if (!story?.mainStory) throw new Error('the sample has no main story');
+  story.mainStory = { volume: 'Vol.4 카르바노그의 토끼 편', chapter: 2 };
+  await serveForecast(page);
+  await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
+  // The title font comes 4s late, after the first measure.
+  await page.route('**/*GyeonggiTitle*', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 4000));
+    await route.continue();
+  });
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto('/future');
+  await waitForRows(page);
+  await page.evaluate(() => document.fonts.ready);
+
+  const name = page.locator('.future-name.future-fit');
+  await expect(name).toHaveText('Vol.4 카르바노그의 토끼 편 2장');
+  await expect(name).not.toHaveClass(/is-step/);
+  expect(await name.evaluate((element) => getComputedStyle(element).fontSize)).toBe('18px');
+  await expect(name).not.toHaveAttribute('title');
+});
+
 /** The 8-week timeline's scrolling region. */
 const timelineOf = (page: Page) => page.getByRole('region', { name: '8주 일정' });
 
