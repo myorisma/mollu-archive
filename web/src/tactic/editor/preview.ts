@@ -6,6 +6,7 @@ import type {
   TacticBoss,
   TacticContent,
   TacticGimmick,
+  TacticPicture,
   TacticSeason,
   TacticStudent,
   Terrain,
@@ -27,6 +28,12 @@ export type PreviewData = {
   authorName: string;
   /** The editor's game icon addresses (step 11d), so the window asks the server nothing. */
   icons?: Icons | null;
+  /**
+   * The card pictures the editor knows, by ID (plan 2026-12-08-card-pictures 5.3); one uploaded
+   * here goes as its local file, which the author's window can open at once. Missing from a
+   * window of an older editor.
+   */
+  pictures?: Record<string, TacticPicture>;
 };
 
 export type PreviewMessage =

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { IconsGiven } from '../components/GameIcons';
+import { ReadPicturesContext } from '../components/tactic/CardPicture';
 import { shownTitle, TacticHead } from '../components/tactic/TacticHead';
 import { type PressedCards, pressCard, TacticView } from '../components/tactic/TacticView';
 import { WindowFooter } from '../components/WindowFooter';
@@ -102,16 +103,18 @@ function Preview({ data, closed }: { data: PreviewData; closed: boolean }) {
         authorName={data.authorName}
         season={data.season}
       />
-      <TacticView
-        document={content.document}
-        names={names}
-        party={shown}
-        onPartyChange={setParty}
-        pressed={pressed}
-        onPress={(index, stepId) => setPressed((now) => pressCard(now, index, stepId))}
-        score={content.score}
-        clearTime={content.clearTime}
-      />
+      <ReadPicturesContext value={{ pictures: data.pictures ?? {}, opens: 'window' }}>
+        <TacticView
+          document={content.document}
+          names={names}
+          party={shown}
+          onPartyChange={setParty}
+          pressed={pressed}
+          onPress={(index, stepId) => setPressed((now) => pressCard(now, index, stepId))}
+          score={content.score}
+          clearTime={content.clearTime}
+        />
+      </ReadPicturesContext>
     </IconsGiven>
   );
 }

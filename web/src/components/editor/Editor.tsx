@@ -448,8 +448,14 @@ export function Editor({
         : null,
       authorName,
       icons,
+      pictures: Object.fromEntries(
+        [...known].map(([id, { local, ...picture }]) => [
+          id,
+          local ? { ...picture, url: local, thumbUrl: local, stored: true } : picture,
+        ]),
+      ),
     };
-  }, [edited, data, seen, exTags, authorName, icons]);
+  }, [edited, data, seen, exTags, authorName, icons, known]);
   const previewChannel = usePreviewSender(preview);
   const previewAddress = previewPath(publicId, previewChannel);
   const { open: openWindow, blocked: popupBlocked } = usePopupWindow();

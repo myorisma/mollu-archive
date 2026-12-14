@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError, fetchTactic, type TacticResponse, type Visibility } from '../api';
+import { ReadPicturesContext } from '../components/tactic/CardPicture';
 import { LikeMark, useReadActions } from '../components/tactic/ReadActions';
 import { TacticDelete } from '../components/tactic/TacticDelete';
 import { shownTitle, TacticHead } from '../components/tactic/TacticHead';
@@ -172,16 +173,18 @@ function TacticRead({
           onVisibilityChanged={setVisibility}
         />
       )}
-      <TacticView
-        document={tactic.document}
-        names={names}
-        party={party}
-        onPartyChange={setParty}
-        pressed={pressed}
-        onPress={(index, stepId) => setPressed((now) => pressCard(now, index, stepId))}
-        score={tactic.score}
-        clearTime={tactic.clearTime}
-      />
+      <ReadPicturesContext value={{ pictures: read.pictures, opens: popup ? 'window' : 'dialog' }}>
+        <TacticView
+          document={tactic.document}
+          names={names}
+          party={party}
+          onPartyChange={setParty}
+          pressed={pressed}
+          onPress={(index, stepId) => setPressed((now) => pressCard(now, index, stepId))}
+          score={tactic.score}
+          clearTime={tactic.clearTime}
+        />
+      </ReadPicturesContext>
       {!popup && read.mine && <TacticDelete publicId={read.publicId} title={tactic.title} />}
     </div>
   );

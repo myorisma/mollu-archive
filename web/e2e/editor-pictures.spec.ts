@@ -1,6 +1,13 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
-import { createTactic, openEditor, SMALL_DOCUMENT, seriousViolations, titleBox } from './editor';
+import {
+  createTactic,
+  openEditor,
+  openPreview,
+  SMALL_DOCUMENT,
+  seriousViolations,
+  titleBox,
+} from './editor';
 import { applyDarkTheme } from './theme-attribute';
 
 // The card pictures in the editor (plan 2026-12-08-card-pictures, 4, 5.1, 5.2 and 10; direction.md
@@ -61,12 +68,14 @@ async function drawnPicture(page: Page): Promise<Buffer> {
   return Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
 }
 
-/** Signs up, makes the tactic, opens its editor and the card. */
-async function openCard(page: Page, context: Parameters<typeof createTactic>[0]): Promise<void> {
+/** Signs up, makes the tactic, opens its editor and the card; gives the tactic's public ID. */
+async function openCard(page: Page, context: Parameters<typeof createTactic>[0]): Promise<string> {
   await signUp(page, MEMBER_SUBJECT, '작성자');
-  await openEditor(page, await createTactic(context, page, { document: DOCUMENT }));
+  const publicId = await createTactic(context, page, { document: DOCUMENT });
+  await openEditor(page, publicId);
   await card(page).getByRole('button', { name: '코스트 4', exact: true }).click();
   await expect(slot(page)).toHaveClass(/is-empty/);
+  return publicId;
 }
 
 /** Picks a drawn picture with 그림 등록 and waits until the card has it. */
@@ -245,4 +254,93 @@ test('failed-replace-reason is one line under the slot, out to the field edge, a
       expect(box.height, `${width}: alert is one line`).toBeLessThanOrEqual(1.6 * box.lineHeight);
     }
   }
+});
+
+// The read side (plan 5.2, 5.3; direction.md 32.10 "Read card"): the small "그림" button of a read
+// card opens the dialog on the read screen and a new window from the popup and the preview.
+
+/** A saved tactic whose card s1 has a stored picture; gives its public ID. */
+async function savedWithPicture(page: Page, context: Parameters<typeof createTactic>[0]) {
+  const publicId = await openCard(page, context);
+  await registerWithButton(page);
+  await save(page);
+  return publicId;
+}
+
+const readButton = (page: Page) => card(page).getByRole('button', { name: '그림 · 코스트 4' });
+const windowLink = (page: Page) => card(page).getByRole('link', { name: /^그림 · 코스트 4/ });
+
+/** The picture [page] shows has loaded: the address answered with a picture. */
+async function loaded(image: Locator): Promise<void> {
+  await expect
+    .poll(() => image.evaluate((each) => (each as HTMLImageElement).naturalWidth))
+    .toBeGreaterThan(0);
+}
+
+test('the read screen opens the picture in a dialog from 그림, and Esc gives the focus back', async ({
+  page,
+  context,
+}) => {
+  const publicId = await savedWithPicture(page, context);
+  await page.goto(`/tactics/${publicId}`);
+  await readButton(page).click();
+  const dialog = pictureDialog(page);
+  await expect(dialog).toBeVisible();
+  const image = dialog.getByRole('img', { name: '카드 그림 · 4' });
+  await loaded(image);
+  // Read only: no 바꾸기 or 지우기.
+  await expect(dialog.getByRole('button', { name: '바꾸기' })).toHaveCount(0);
+  expect(await seriousViolations(page), 'light').toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(readButton(page)).toBeFocused();
+
+  await applyDarkTheme(page);
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await readButton(page).click();
+  await expect(pictureDialog(page)).toBeVisible();
+  expect(await seriousViolations(page), 'dark').toEqual([]);
+});
+
+test('the popup opens the picture in one new window with no opener', async ({ page, context }) => {
+  const publicId = await savedWithPicture(page, context);
+  await page.goto(`/tactics/${publicId}/popup`);
+  const link = windowLink(page);
+  await expect(link).toBeVisible();
+  const href = await link.getAttribute('href');
+  const opened = context.waitForEvent('page');
+  await link.click();
+  const picture = await opened;
+  await picture.waitForURL((url) => url.pathname === href);
+  expect(await picture.evaluate(() => window.opener)).toBeNull();
+  expect(context.pages()).toHaveLength(2);
+});
+
+test('the popup’s link opens one tab when the window is blocked', async ({ page, context }) => {
+  const publicId = await savedWithPicture(page, context);
+  await page.addInitScript(() => {
+    window.open = () => null;
+  });
+  await page.goto(`/tactics/${publicId}/popup`);
+  const href = await windowLink(page).getAttribute('href');
+  const opened = context.waitForEvent('page');
+  await windowLink(page).click();
+  const tab = await opened;
+  await tab.waitForURL((url) => url.pathname === href);
+  expect(context.pages()).toHaveLength(2);
+});
+
+test('the preview opens the picture in a new window', async ({ page, context }) => {
+  await savedWithPicture(page, context);
+  const preview = await openPreview(page);
+  const link = windowLink(preview);
+  await expect(link).toBeVisible();
+  const href = await link.getAttribute('href');
+  const opened = context.waitForEvent('page');
+  await link.click();
+  const picture = await opened;
+  // A picture uploaded in this editor goes as its local file (a blob: address).
+  await picture.waitForURL((url) => url.href === new URL(href ?? '', page.url()).href);
+  expect(await picture.evaluate(() => window.opener)).toBeNull();
 });
