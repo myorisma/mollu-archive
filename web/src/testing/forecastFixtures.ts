@@ -105,7 +105,7 @@ export function sampleForecast(changes: Partial<Forecast> = {}): Forecast {
         group: 'ongoing',
         kind: 'main_story',
         startsAt: '2026-11-24T02:00:00Z',
-        mainStory: { volume: 5, chapter: 3 },
+        mainStory: { volume: 'Vol.5', chapter: 3 },
       }),
       item({
         group: 'upcoming',

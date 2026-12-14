@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { type Forecast, type ForecastItem, fetchForecast } from '../api';
 import { ArmorTypeName, TerrainName } from '../components/GameIcons';
@@ -14,6 +14,7 @@ import {
   INTRO,
   kindOnly,
   kindTone,
+  mainStoryLabel,
   nextOf,
   pickupBand,
   pickupHeadLine,
@@ -374,12 +375,39 @@ function NameLine({ item }: { item: ForecastItem }) {
       );
     }
     case 'main_story':
-      return item.mainStory ? (
-        <span className="future-name">{`Vol.${item.mainStory.volume} ${item.mainStory.chapter}장`}</span>
-      ) : null;
+      return item.mainStory ? <FitName text={mainStoryLabel(item.mainStory)} /> : null;
     case 'pickup':
       return null;
     case 'other':
       return <span className="future-name">{item.label}</span>;
   }
+}
+
+/**
+ * A name on one line (direction.md 5.14, the names rule): 18px, one step down to 16px when it does
+ * not fit, then cut with "…" and the whole name in `title` (the text itself stays whole for screen
+ * readers).
+ */
+function FitName({ text }: { text: string }) {
+  const name = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const element = name.current;
+    if (!element) return;
+    const step = () => {
+      element.classList.remove('is-step');
+      if (element.scrollWidth > element.clientWidth) element.classList.add('is-step');
+      if (element.scrollWidth > element.clientWidth) element.title = text;
+      else element.removeAttribute('title');
+    };
+    step();
+    if (typeof ResizeObserver !== 'function') return;
+    const observer = new ResizeObserver(step);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [text]);
+  return (
+    <span ref={name} className="future-name future-fit">
+      {text}
+    </span>
+  );
 }
