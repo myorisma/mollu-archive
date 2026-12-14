@@ -39,6 +39,7 @@ import { goTo } from '../navigation';
 import { signInWithPasskey } from '../passkey';
 import { Dialog } from './Dialog';
 import { DisplayNameField } from './DisplayNameField';
+import { focusMissing } from './focusMissing';
 import { useGameButton } from './GameButton';
 import { DiscordMark, GoogleMark, KeyMark } from './LoginMarks';
 
@@ -395,13 +396,26 @@ function SignupStep({
   const [adult, setAdult] = useState(false);
   const signup = kind === 'signup';
   const ready = !sending && agreed && (signup ? adult && hasDisplayNameLength(name) : true);
+  // The button stays on (51.4): a press with a field missing marks the missing ones and moves the
+  // focus to the first, after the render that marks them.
+  const [missed, setMissed] = useState(false);
+  const [focusAsked, setFocusAsked] = useState(0);
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (focusAsked > 0) focusMissing(form.current);
+  }, [focusAsked]);
   const cancel = useGameButton('sub', { small: true });
   const confirm = useGameButton(signup ? 'final' : 'ok', { small: true });
   const provider = status.pending ? PROVIDER_NAMES[status.pending.provider] : null;
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!ready) return;
+    if (sending) return;
+    if (!ready) {
+      setMissed(true);
+      setFocusAsked((count) => count + 1);
+      return;
+    }
     setSending(true);
     setLine(null);
     try {
@@ -449,7 +463,7 @@ function SignupStep({
   }
 
   return (
-    <form className="login-form" onSubmit={onSubmit}>
+    <form ref={form} className="login-form" onSubmit={onSubmit}>
       {signup ? (
         <p className="login-lead">
           {provider ? `${provider} 계정으로 처음 오셨어요. ` : ''}닉네임을 정하고 약관에 동의하면
@@ -472,6 +486,7 @@ function SignupStep({
           value={name}
           onChange={setName}
           readOnly={sending}
+          invalid={missed && !hasDisplayNameLength(name)}
           focusFirst
         />
       )}
@@ -481,13 +496,21 @@ function SignupStep({
         locked={sending}
         onChange={setAgreed}
         autoFocus={!signup}
+        invalid={missed && !agreed}
+        describedBy={hintId}
       />
       {signup && (
-        <Check checked={adult} locked={sending} onChange={setAdult}>
+        <Check
+          checked={adult}
+          locked={sending}
+          onChange={setAdult}
+          invalid={missed && !adult}
+          describedBy={hintId}
+        >
           만 14세 이상입니다
         </Check>
       )}
-      <p id={hintId} className="hint">
+      <p id={hintId} className={missed && !ready && !sending ? 'hint error' : 'hint'}>
         {signup
           ? '닉네임을 입력하고 두 항목에 체크하면 가입할 수 있어요.'
           : '동의에 체크하면 로그인할 수 있어요.'}
@@ -500,7 +523,7 @@ function SignupStep({
           type="submit"
           className={confirm.className}
           style={confirm.style}
-          aria-disabled={!ready}
+          aria-disabled={sending || undefined}
           aria-describedby={hintId}
         >
           {signup ? '가입하기' : '동의하고 로그인'}
@@ -537,12 +560,17 @@ function Check({
   locked,
   onChange,
   autoFocus = false,
+  invalid = false,
+  describedBy,
   children,
 }: {
   checked: boolean;
   locked: boolean;
   onChange: (checked: boolean) => void;
   autoFocus?: boolean;
+  /** A press tried to go on without it (51.4): marked, [describedBy] saying why. */
+  invalid?: boolean;
+  describedBy?: string;
   children: ReactNode;
 }) {
   return (
@@ -551,6 +579,8 @@ function Check({
         type="checkbox"
         checked={checked}
         aria-disabled={locked || undefined}
+        aria-invalid={invalid || undefined}
+        aria-describedby={invalid ? describedBy : undefined}
         data-autofocus={autoFocus || undefined}
         onChange={(event) => {
           if (!locked) onChange(event.target.checked);
@@ -572,6 +602,8 @@ function TermsAgreement({
   locked,
   onChange,
   autoFocus,
+  invalid,
+  describedBy,
 }: {
   /** New terms: "바뀐 …". */
   changed: boolean;
@@ -579,11 +611,20 @@ function TermsAgreement({
   locked: boolean;
   onChange: (checked: boolean) => void;
   autoFocus: boolean;
+  invalid: boolean;
+  describedBy: string;
 }) {
   const newTabHint = useId();
   return (
     <div className="agreement">
-      <Check checked={checked} locked={locked} onChange={onChange} autoFocus={autoFocus}>
+      <Check
+        checked={checked}
+        locked={locked}
+        onChange={onChange}
+        autoFocus={autoFocus}
+        invalid={invalid}
+        describedBy={describedBy}
+      >
         <span>
           {changed ? '바뀐 ' : ''}
           <a href="/terms" target="_blank" rel="noreferrer" aria-describedby={newTabHint}>

@@ -84,8 +84,14 @@ test('the admin previews a draft, saves it and deletes the notice', async ({ pag
 
   await page.getByRole('textbox', { name: '초안(JSON)' }).fill(DRAFT);
   const save = page.getByRole('button', { name: '저장', exact: true });
-  await expect(save).toBeDisabled();
-  await page.getByRole('button', { name: '미리보기', exact: true }).click();
+  const previewButton = page.getByRole('button', { name: '미리보기', exact: true });
+  // On before the preview (51.4): a press moves the focus to 미리보기, which says why.
+  await save.click();
+  await expect(previewButton).toBeFocused();
+  await expect(previewButton).toHaveAccessibleDescription(
+    /미리보기로 확인한 초안만 저장할 수 있습니다/,
+  );
+  await previewButton.click();
 
   const preview = page.getByRole('table', { name: /미리보기/ });
   await expect(preview).toBeVisible();
@@ -130,7 +136,9 @@ test('a refused draft lists where and why', async ({ page }) => {
     'sourceUrl: 공지 주소가 그 지역의 공식 공지 주소로 시작하지 않습니다.',
     '항목 1 · studentIds[0]: 없는 학생입니다.',
   ]);
-  await expect(page.getByRole('button', { name: '저장', exact: true })).toBeDisabled();
+  // Nothing saved from a refused draft: 저장 goes to 미리보기 (51.4).
+  await page.getByRole('button', { name: '저장', exact: true }).click();
+  await expect(page.getByRole('button', { name: '미리보기', exact: true })).toBeFocused();
 });
 
 test('a member is sent home from the admin screen', async ({ page }) => {

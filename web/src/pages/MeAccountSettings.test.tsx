@@ -120,6 +120,8 @@ describe('내 정보 account settings', () => {
     );
     fireEvent.click(unlink);
     expect(screen.queryByRole('dialog')).toBeNull();
+    // The press moves the focus to the reason line under the row (51.4).
+    expect(document.activeElement).toBe(hint);
 
     const discord = row('Discord');
     expect(within(discord).getByText('연결 안 됨')).toBeTruthy();
@@ -486,17 +488,21 @@ describe('내 정보 account settings', () => {
       '연결한 로그인 방법과 패스키',
     ]);
     const leave = within(dialog).getByRole('button', { name: '탈퇴하기' });
-    expect(isOff(leave)).toBe(true);
-    expect(document.getElementById(leave.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
-      '확인에 체크하면 탈퇴할 수 있습니다.',
-    );
+    const check = within(dialog).getByRole('checkbox', {
+      name: '되돌릴 수 없다는 것을 확인했습니다',
+    });
+    // On without the check (51.4): a press moves the focus to the check, its error its description.
+    expect(isOff(leave)).toBe(false);
     fireEvent.click(leave);
     expect(server.requests()).not.toContain('DELETE /api/v1/me');
-
-    fireEvent.click(
-      within(dialog).getByRole('checkbox', { name: '되돌릴 수 없다는 것을 확인했습니다' }),
+    expect(document.activeElement).toBe(check);
+    expect(check.getAttribute('aria-invalid')).toBe('true');
+    expect(document.getElementById(check.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
+      '확인에 체크하면 탈퇴할 수 있습니다.',
     );
-    expect(isOff(leave)).toBe(false);
+
+    fireEvent.click(check);
+    expect(check.getAttribute('aria-invalid')).toBeNull();
     fireEvent.click(leave);
 
     await screen.findByRole('heading', { level: 1, name: '몰루 아카이브' });

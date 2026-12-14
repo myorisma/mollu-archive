@@ -1,4 +1,4 @@
-import { type FormEvent, type RefObject, useId, useState } from 'react';
+import { type FormEvent, type RefObject, useId, useRef, useState } from 'react';
 import { textLength } from '../../tactic/limits';
 import { Dialog } from '../Dialog';
 
@@ -33,10 +33,18 @@ export function TextDialog({
   const hintId = useId();
   const tooLong = textLength(text) > limit;
   const empty = text.trim() === '' && !allowEmpty;
+  const input = useRef<HTMLInputElement>(null);
+  // 바꾸기 stays on (51.4): a press with nothing to store focuses the field and says why.
+  const [missed, setMissed] = useState(false);
+  const emptyShown = missed && empty;
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (tooLong || empty) return;
+    if (tooLong || empty) {
+      setMissed(true);
+      input.current?.focus();
+      return;
+    }
     onSave(text.trim());
   }
 
@@ -53,18 +61,23 @@ export function TextDialog({
         <div className="field">
           <label htmlFor={inputId}>{label}</label>
           <input
+            ref={input}
             id={inputId}
             value={text}
-            aria-invalid={tooLong || undefined}
+            aria-invalid={tooLong || emptyShown || undefined}
             aria-describedby={hintId}
             onChange={(event) => setText(event.target.value)}
           />
-          <p id={hintId} className={tooLong ? 'hint error' : 'hint'}>
-            {tooLong ? `${limit}자까지 쓸 수 있습니다.` : (hint ?? `${limit}자까지 씁니다.`)}
+          <p id={hintId} className={tooLong || emptyShown ? 'hint error' : 'hint'}>
+            {tooLong
+              ? `${limit}자까지 쓸 수 있습니다.`
+              : emptyShown
+                ? '비워 둘 수 없습니다.'
+                : (hint ?? `${limit}자까지 씁니다.`)}
           </p>
         </div>
         <p className="dialog-actions">
-          <button type="submit" className="button" aria-disabled={tooLong || empty || undefined}>
+          <button type="submit" className="button">
             바꾸기
           </button>
           <button type="button" className="button" onClick={onClose}>

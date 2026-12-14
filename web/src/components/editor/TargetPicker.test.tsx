@@ -41,3 +41,22 @@ describe('TargetPicker on the backdrop', () => {
     expect(input.value).toBe('직접 쓴 대상');
   });
 });
+
+// direction.md 51.4: 적용 stays on; a press with nothing written focuses the field and says why.
+describe('TargetPicker with 직접 입력 empty', () => {
+  it('keeps 적용 on; a press focuses the field, its error its description, and picks nothing', () => {
+    const onPick = vi.fn();
+    render(<TargetPicker party={0} onPick={onPick} onClose={() => {}} returnFocus={createRef()} />);
+    const apply = screen.getByRole('button', { name: '적용' });
+    expect(apply.hasAttribute('aria-disabled')).toBe(false);
+
+    fireEvent.click(apply);
+    const input = screen.getByRole('textbox', { name: '직접 입력' });
+    expect(onPick).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(input);
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(document.getElementById(input.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
+      '대상을 입력해 주세요.',
+    );
+  });
+});

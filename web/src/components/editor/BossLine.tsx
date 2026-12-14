@@ -1,9 +1,10 @@
-import { type FormEvent, type RefObject, useRef, useState } from 'react';
+import { type FormEvent, type RefObject, useEffect, useRef, useState } from 'react';
 import type { Boss, Season } from '../../api';
 import { CONTENT_LABELS, DIFFICULTY_LABELS } from '../../labels';
 import { type ConditionsDraft, completeConditions } from '../../tactic/editor/conditions';
 import { setBossConditions } from '../../tactic/editor/edit';
 import { Dialog } from '../Dialog';
+import { focusMissing } from '../focusMissing';
 import { BossType, TerrainName } from '../GameIcons';
 import { BossConditionsFields } from './BossConditionsFields';
 import { errorsAt, FieldErrors, useEditor } from './EditorContext';
@@ -84,10 +85,23 @@ function BossDialog({
     (key) => draft[key] !== initial[key],
   );
   const complete = completeConditions(draft);
+  // 바꾸기 stays on (51.4): a press with a condition unset marks it and moves the focus there,
+  // after the render that marks it.
+  const [missing, setMissing] = useState(false);
+  const [focusAsked, setFocusAsked] = useState(0);
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (focusAsked > 0) focusMissing(form.current);
+  }, [focusAsked]);
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (complete) onChange(complete);
+    if (complete) {
+      onChange(complete);
+      return;
+    }
+    setMissing(true);
+    setFocusAsked((count) => count + 1);
   }
 
   return (
@@ -98,14 +112,14 @@ function BossDialog({
       returnFocus={returnFocus}
       backdropClose={!changed}
     >
-      <form className="form dialog-form" onSubmit={onSubmit}>
-        <BossConditionsFields bosses={bosses} draft={draft} onChange={setDraft} />
+      <form ref={form} className="form dialog-form" onSubmit={onSubmit}>
+        <BossConditionsFields bosses={bosses} draft={draft} onChange={setDraft} missing={missing} />
         <p className="hint">
           보스를 바꾸면 그 보스와 맞지 않는 시즌 태그는 해제되고, 다른 보스의 기믹 블록이 남아
           있으면 저장할 수 없습니다.
         </p>
         <p className="dialog-actions">
-          <button type="submit" className="button" aria-disabled={complete === null || undefined}>
+          <button type="submit" className="button">
             바꾸기
           </button>
           <button type="button" className="button" onClick={onClose}>

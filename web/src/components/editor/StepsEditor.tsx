@@ -268,7 +268,13 @@ export function StepsEditor({
   );
 
   function add(kind: 'card' | 'divider') {
-    if (full) return;
+    if (full) {
+      // On at the limit (51.4): the status line shows it, the live region says it, each press.
+      const text = `한 파티의 카드와 구분선은 최대 ${TACTIC_LIMITS.STEPS_PER_PARTY}개까지입니다.`;
+      showStatus(text, 'error');
+      announce(text);
+      return;
+    }
     const id = crypto.randomUUID();
     edit((now) =>
       kind === 'card' ? addCard(now, party, chosen, id) : addDivider(now, party, chosen, '', id),
@@ -493,7 +499,6 @@ export function StepsEditor({
               className="tool-button"
               data-focus={ADD_CARD}
               aria-label="카드 추가"
-              aria-disabled={full || undefined}
               aria-describedby={hintId}
               onClick={() => add('card')}
             >
@@ -503,7 +508,6 @@ export function StepsEditor({
               type="button"
               className="tool-button"
               aria-label="구분선 추가"
-              aria-disabled={full || undefined}
               aria-describedby={hintId}
               onClick={() => add('divider')}
             >
