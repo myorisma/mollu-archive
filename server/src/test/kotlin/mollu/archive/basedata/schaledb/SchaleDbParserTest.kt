@@ -108,6 +108,29 @@ class SchaleDbParserTest {
         )
     }
 
+    /**
+     * The 명함's recruit line (spec 11.1): `CharacterSSRNew`, trimmed, its own line breaks kept. No
+     * text, a blank one or one over 200 characters is none, never a failure. The parser keeps it
+     * for every student; the import decides by the Global release. Made-up lines only.
+     */
+    @Test
+    fun `the recruit line is CharacterSSRNew, and an odd value is none`() {
+        val lines = parser.parse(SchaleDbFixtures.files(students = "students-line.min.json"))
+        assertEquals(emptyMap(), lines.students.failedKeys, "odd values never fail a student")
+        assertEquals(
+            mapOf(
+                91001 to "지어낸 모집 대사입니다.\n두 번째 줄도 지어냈어요.",
+                91002 to "일본 서버에만 있는 지어낸 대사.",
+                91003 to null,
+                91004 to null,
+                91005 to null,
+                91006 to null,
+                91007 to "가".repeat(200),
+            ),
+            lines.students.items.associate { it.id to it.officialLine },
+        )
+    }
+
     /** Spec 6.2 "EX 단계 태그": the seeds are the extra skills of type `Ex`, in source order. */
     @Test
     fun `the extra EX skills are read as seeds, and a student without them has none`() {

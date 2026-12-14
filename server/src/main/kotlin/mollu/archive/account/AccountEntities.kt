@@ -42,6 +42,32 @@ class UserAccount(
     /** Null: the member may write. Nothing sets it yet (suspension comes in steps 14 and 15). */
     @Column(name = "write_suspended_at")
     var writeSuspendedAt: Instant? = null
+
+    // The 명함 (spec 6.2, V35). Owner-only: only `GET` and `PATCH /me` carry them.
+
+    /** The 당번 학생; null when none was picked or the student is gone (`on delete set null`). */
+    @Column(name = "duty_student_id")
+    var dutyStudentId: Int? = null
+
+    /** As [Namecard.code] left it. */
+    @Column(name = "friend_code", length = Namecard.FRIEND_CODE_LENGTH)
+    var friendCode: String? = null
+
+    /** As [Namecard.code] left it. Never shown to anyone but the member. */
+    @Column(name = "member_code", length = Namecard.MEMBER_CODE_LENGTH)
+    var memberCode: String? = null
+
+    @Convert(converter = NamecardBackgroundConverter::class)
+    @Column(name = "namecard_background", nullable = false, length = 16)
+    var namecardBackground: NamecardBackground = NamecardBackground.SKY
+
+    @Convert(converter = NamecardLineModeConverter::class)
+    @Column(name = "namecard_line_mode", nullable = false, length = 16)
+    var namecardLineMode: NamecardLineMode = NamecardLineMode.OFFICIAL
+
+    /** The member's own 대표 대사, as [Namecard.line] left it; kept when the mode changes. */
+    @Column(name = "namecard_line", length = Namecard.LINE_LENGTH)
+    var namecardLine: String? = null
 }
 
 /** A provider login of a member, table `user_identities`. One per provider and member. */
