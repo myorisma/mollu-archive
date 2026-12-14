@@ -359,6 +359,30 @@ test('the 당번 face sits above the band and a long official line shows whole',
         `the pill is at the band's start at ${width}`,
       ).toBeLessThanOrEqual(8);
     }
+    // At 320 the dialog: the three 대표 대사 modes on one row, each on one line, and the 당번
+    // 학생 swatch (no picture for this student) with its reason (5.10b).
+    await page.getByRole('button', { name: '명함 꾸미기' }).click();
+    const dialog = page.getByRole('dialog', { name: '명함 꾸미기' });
+    const modes = await dialog.locator('.namecard-line-modes .segment').evaluateAll((labels) =>
+      labels.map((label) => {
+        const box = label.getBoundingClientRect();
+        const lineHeight = Number.parseFloat(getComputedStyle(label).fontSize) * 2;
+        // The words are the label's own text: one line is one client rect.
+        const words = document.createRange();
+        words.selectNodeContents(label);
+        words.setStartAfter(label.querySelector('input') as HTMLInputElement);
+        return { top: box.top, oneLine: words.getBoundingClientRect().height < lineHeight };
+      }),
+    );
+    expect(modes).toHaveLength(3);
+    expect(new Set(modes.map((mode) => Math.round(mode.top))).size, 'one row at 320').toBe(1);
+    expect(
+      modes.every((mode) => mode.oneLine),
+      'each mode on one line at 320',
+    ).toBe(true);
+    await expect(dialog.getByRole('radio', { name: '당번 학생' })).toHaveAccessibleDescription(
+      '당번 학생 그림이 아직 없어 맑은 하늘로 보입니다.',
+    );
   } finally {
     await withDatabase(async (db) => {
       await db.query(`update ${table('users')} set duty_student_id = null where id = $1`, [id]);

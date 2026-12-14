@@ -553,6 +553,33 @@ describe('the 명함 꾸미기 dialog', () => {
     expect(within(dialog).getByRole('radio', { name: '당번 학생' })).toBeTruthy();
   });
 
+  it('draws the 당번 picture on its swatch, and says why it looks like the sky without one', async () => {
+    serveMember(member({ dutyStudentId: 9001 }));
+    await openCard();
+    let dialog = await openDialog();
+    const plain = within(dialog).getByRole('radio', { name: '당번 학생' });
+    // Still a choice, tied to the reason.
+    expect((plain as HTMLInputElement).disabled).toBe(false);
+    const reason = within(dialog).getByText('당번 학생 그림이 아직 없어 맑은 하늘로 보입니다.');
+    expect(plain.getAttribute('aria-describedby')).toBe(reason.id);
+    expect(plain.closest('label')?.querySelector('.namecard-sample')?.className).toBe(
+      'namecard-sample is-sky',
+    );
+    cleanup();
+
+    serveMember(member({ dutyStudentId: 9001, dutyCollectionUrl: '/test/9001.png' }));
+    await openCard();
+    dialog = await openDialog();
+    const pictured = within(dialog).getByRole('radio', { name: '당번 학생' });
+    expect(pictured.getAttribute('aria-describedby')).toBeNull();
+    expect(
+      within(dialog).queryByText('당번 학생 그림이 아직 없어 맑은 하늘로 보입니다.'),
+    ).toBeNull();
+    expect(pictured.closest('label')?.querySelector('img')?.getAttribute('src')).toBe(
+      '/test/9001.png',
+    );
+  });
+
   it('draws the 당번 student band with the picture, and the sky without one', async () => {
     serveMember(
       member({

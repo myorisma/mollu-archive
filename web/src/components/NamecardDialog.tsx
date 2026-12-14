@@ -20,6 +20,9 @@ const BACKGROUNDS: readonly { value: Background; label: string }[] = [
   { value: 'student', label: '당번 학생' },
 ];
 
+/** The line under the swatches while the 당번 학생 swatch can only look like the sky (5.10b). */
+export const NO_PICTURE = '당번 학생 그림이 아직 없어 맑은 하늘로 보입니다.';
+
 const LINE_MODES: readonly { value: LineMode; label: string }[] = [
   { value: 'hidden', label: '표시 안 함' },
   { value: 'official', label: '공식 대사' },
@@ -121,7 +124,7 @@ export function NamecardDialog({
             portrait={portrait}
             onChange={setBackground}
           />
-          <div className="field">
+          <div className="field namecard-line-modes">
             <Segments
               label="대표 대사"
               value={mode}
@@ -201,6 +204,10 @@ function BackgroundPicker({
 }) {
   const name = useId();
   const labelId = `${name}-label`;
+  const reasonId = `${name}-reason`;
+  // The 당번 has no picture yet: the swatch stays a choice (it holds for when one comes) but looks
+  // like the sky, so a line says why.
+  const noPicture = hasDuty && portrait === null;
   return (
     <div className="field">
       <span id={labelId} className="field-label">
@@ -221,6 +228,7 @@ function BackgroundPicker({
                 className="choice-input"
                 name={name}
                 checked={picked}
+                aria-describedby={option.value === 'student' && noPicture ? reasonId : undefined}
                 onChange={() => onChange(option.value)}
               />
               <span className={`namecard-sample is-${look}`} aria-hidden="true">
@@ -238,6 +246,11 @@ function BackgroundPicker({
           );
         })}
       </div>
+      {noPicture && (
+        <p id={reasonId} className="hint">
+          {NO_PICTURE}
+        </p>
+      )}
     </div>
   );
 }

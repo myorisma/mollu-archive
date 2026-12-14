@@ -3765,6 +3765,20 @@ p.hint.me-leave {
   outline-offset: 2px;
 }
 
+/* The three 대표 대사 modes stay on one row at every width (5.10b, the no-wrap rule). */
+.namecard-line-modes .segments {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  width: 100%;
+}
+
+.namecard-line-modes .segment {
+  justify-content: center;
+  min-width: 0;
+  padding-inline: 4px;
+  white-space: nowrap;
+}
+
 .dialog.namecard-dialog {
   width: min(32rem, calc(100% - 2rem));
 }
@@ -3797,15 +3811,20 @@ p.hint.me-leave {
   overflow: hidden;
 }
 
+/* On a navy plate in both themes: white with only a shadow was about 2:1 on the light sky (5.10b). */
 .namecard-swatch-name {
   position: absolute;
-  inset-inline: 6px;
-  inset-block-end: 4px;
+  inset-inline-start: 6px;
+  inset-block-end: 6px;
+  max-width: calc(100% - 12px);
+  box-sizing: border-box;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgb(16 40 72 / 0.78);
   color: #fff;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: var(--tracking-text);
-  text-shadow: 0 1px 2px rgb(0 0 0 / 0.6);
   white-space: nowrap;
 }
 
