@@ -185,6 +185,7 @@ class ForecastService(
                     },
                 startsBy = item.startsBy,
                 timeAttacks = item.timeAttacks.map { timeAttack(it) },
+                welfareStudents = item.welfareStudents.map { student(it) },
             )
         }
 

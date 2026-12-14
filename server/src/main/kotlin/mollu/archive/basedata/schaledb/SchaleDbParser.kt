@@ -56,7 +56,15 @@ class SchaleDbParser(
             students = parseStudents(students),
             bosses = parseBosses(bossList, grandAssaultRaidIds(seasonLists)),
             seasons = parseSeasons(seasonLists),
-            schedule = SchaleDbScheduleParser.parse(config, raids, files.events, files.localization),
+            schedule =
+                SchaleDbScheduleParser.parse(
+                    config,
+                    raids,
+                    files.events,
+                    files.localization,
+                    files.items,
+                    welfareStudents(students),
+                ),
         )
     }
 
@@ -176,6 +184,14 @@ class SchaleDbParser(
         val released = gear.field("Released")?.takeIf { it.isArray } ?: return false
         return released.get(Region.JP.schaleDbIndex)?.takeIf { it.isBoolean }?.booleanValue() == true
     }
+
+    /** The `welfare` (배포) students, by [recruitKind] (spec 6.2). Lenient: another shape is not one. */
+    private fun welfareStudents(students: JsonNode): Set<Int> =
+        students
+            .values()
+            .filter { it.isObject && it.recruitKind() == RecruitKind.WELFARE }
+            .mapNotNull { it.get("Id")?.takeIf(::isInt)?.intValue() }
+            .toSet()
 
     /** `IsLimited` at the global slot. Lenient, as [hasUniqueItem]: any other shape is no kind. */
     private fun JsonNode.recruitKind(): RecruitKind? =

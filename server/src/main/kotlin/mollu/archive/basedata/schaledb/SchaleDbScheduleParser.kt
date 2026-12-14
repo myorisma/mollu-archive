@@ -96,6 +96,13 @@ data class SchaleDbSchedule(
      * list is missing.
      */
     val multiFloorRaidBosses: Map<Int, MultiFloorRaidBoss> = emptyMap(),
+    /**
+     * Welfare (배포) students to the event that gives them, by student ID: the earliest opening
+     * event (its first run in Japan) whose currency names the student among its bonus students
+     * (`items.min.json` `EventBonus.Jp`). Null when it cannot be told (a [problems] entry says why,
+     * unless the events file is the one missing); then the stored values are kept.
+     */
+    val welfareEvents: Map<Int, Int>? = null,
 )
 
 /** A multi floor raid's optional naming fields ([MultiFloorRaidDetails.bossName], [MultiFloorRaidDetails.bossKey]). */
@@ -133,6 +140,8 @@ internal object SchaleDbScheduleParser {
         raids: JsonNode,
         events: OptionalFile,
         localization: OptionalFile,
+        items: OptionalFile,
+        welfareStudents: Set<Int>,
     ): SchaleDbSchedule {
         val problems = mutableListOf<ScheduleProblem>()
         val parsedEvents = parseEvents(events, problems)
@@ -155,6 +164,7 @@ internal object SchaleDbScheduleParser {
             jpOnly,
             problems,
             lookups.multiFloorRaidBosses(),
+            parseWelfareEvents(items, welfareStudents, parsedEvents, problems),
         )
     }
 
@@ -228,6 +238,54 @@ internal object SchaleDbScheduleParser {
         val end = instant(close, "$run.$closeName")
         if (!start.isBefore(end)) throw EntryException("$run.$openName is not before $closeName")
         return Period(start, openEnd(end))
+    }
+
+    /** See [SchaleDbSchedule.welfareEvents]. Lenient per item: an item of another shape gives nothing. */
+    private fun parseWelfareEvents(
+        file: OptionalFile,
+        welfareStudents: Set<Int>,
+        events: ParseResult<EventRunKey, SchaleDbEventRun>?,
+        problems: MutableList<ScheduleProblem>,
+    ): Map<Int, Int>? {
+        if (events == null) return null
+        val root =
+            readObject(file, "items") {
+                problems += ScheduleProblem(WELFARE_STUDENT, it)
+                return null
+            }
+        val opens =
+            events.items
+                .filter { it.runType == EventRunType.FIRST && it.jp != null }
+                .associate { it.eventId to it.jp!!.startsAt }
+        val listing = mutableMapOf<Int, MutableSet<Int>>()
+        var currencies = 0
+        for (item in root.values()) {
+            val eventId = item.get("EventId")?.takeIf(::isInt)?.intValue() ?: continue
+            val bonus = item.get("EventBonus")?.get("Jp")?.takeIf { it.isArray } ?: continue
+            currencies++
+            for (pair in bonus.values()) {
+                val student =
+                    pair
+                        .takeIf { it.isArray }
+                        ?.get(0)
+                        ?.takeIf(::isInt)
+                        ?.intValue() ?: continue
+                if (student in welfareStudents) listing.getOrPut(student) { mutableSetOf() } += eventId
+            }
+        }
+        // A file with no event currency at all is not SchaleDB's items list as we know it: clearing
+        // every student's event on it would be wrong, so the stored values are kept.
+        if (currencies == 0) {
+            problems += ScheduleProblem(WELFARE_STUDENT, "items: no item has an EventId and an EventBonus.Jp list")
+            return null
+        }
+        return listing
+            .mapNotNull { (student, ids) ->
+                ids
+                    .filter { it in opens }
+                    .minWithOrNull(compareBy({ opens[it] }, { it }))
+                    ?.let { student to it }
+            }.toMap()
     }
 
     private fun parseNames(
@@ -535,6 +593,7 @@ internal object SchaleDbScheduleParser {
 
     const val EVENTS = "events"
     const val EVENT_NAMES = "eventNames"
+    const val WELFARE_STUDENT = "welfare_student"
     const val JP_ONLY_TIME_ATTACK = "time_attack/jp_only"
     private const val TIME_ATTACK = "time_attack"
     private const val MULTI_FLOOR_RAID = "multi_floor_raid"

@@ -25,14 +25,17 @@ fun interface SchaleDbSource {
 
         /** Only its `EventName` is read. */
         const val LOCALIZATION_FILE = "localization.min.json"
+
+        /** The event currencies' bonus students, which give a welfare student's event. */
+        const val ITEMS_FILE = "items.min.json"
     }
 }
 
 /**
  * Reads the files from one folder: `file:<folder>` (files saved by hand, to import without the
  * internet) or `classpath:<folder>` (tests). The folder holds `config.min.json`,
- * `students.min.json`, `raids.min.json`, `events.min.json` and `localization.min.json` side by
- * side; the last two may be missing (the run then logs an ERROR).
+ * `students.min.json`, `raids.min.json`, `events.min.json`, `localization.min.json` and
+ * `items.min.json` side by side; the last three may be missing (the run then logs an ERROR).
  */
 class DirectorySchaleDbSource(
     location: String,
@@ -46,6 +49,7 @@ class DirectorySchaleDbSource(
             raids = read(SchaleDbSource.RAIDS_FILE),
             events = readOptional(SchaleDbSource.EVENTS_FILE),
             localization = readOptional(SchaleDbSource.LOCALIZATION_FILE),
+            items = readOptional(SchaleDbSource.ITEMS_FILE),
         )
 
     private fun read(name: String): ByteArray {

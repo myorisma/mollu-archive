@@ -70,6 +70,11 @@ data class ForecastItemResponse(
     val startsBy: Instant?,
     /** A `time_attack` fallback line's drills, by ID; empty otherwise. */
     val timeAttacks: List<ForecastTimeAttackResponse>,
+    /**
+     * An `event` row's welfare (배포) students, given away in the event (spec 6.2
+     * `welfare_event_id`, plan 4.3), with the run's `runType`; empty otherwise.
+     */
+    val welfareStudents: List<ForecastStudentResponse>,
 )
 
 data class ForecastEventResponse(
