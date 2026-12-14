@@ -8,6 +8,8 @@ import mollu.archive.account.ProviderLogins
 import mollu.archive.account.UserAccountRepository
 import org.slf4j.LoggerFactory
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication
+import org.springframework.boot.web.server.context.WebServerInitializedEvent
+import org.springframework.context.ApplicationListener
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.http.HttpStatus
@@ -33,8 +35,6 @@ import org.springframework.security.web.webauthn.management.Webauthn4JRelyingPar
 import org.springframework.stereotype.Component
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
-import org.springframework.boot.web.server.context.WebServerInitializedEvent
-import org.springframework.context.ApplicationListener
 import java.util.concurrent.CopyOnWriteArraySet
 
 /**
