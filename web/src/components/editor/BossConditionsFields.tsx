@@ -29,11 +29,17 @@ export function BossConditionsFields({
   bosses,
   draft,
   onChange,
+  missing = false,
 }: {
   bosses: readonly Boss[];
   draft: ConditionsDraft;
   onChange: (draft: ConditionsDraft) => void;
+  /** A press tried to go on without them: each condition still unset says so (51.4). */
+  missing?: boolean;
 }) {
+  // An unset condition's error once [missing]; focusMissing() then finds it by aria-invalid.
+  const unset = (value: unknown, words: string) =>
+    missing && value === undefined ? `${words} 골라 주세요.` : null;
   const bossId = useId();
   const boss = bosses.find((each) => each.key === draft.bossKey);
   const change = (part: ConditionsDraft) => onChange(fitConditions({ ...draft, ...part }, bosses));
@@ -55,6 +61,7 @@ export function BossConditionsFields({
         value={draft.content ?? null}
         onChange={(content) => change({ content })}
         why={contentOff ? '이 보스에는 없는 콘텐츠는 고를 수 없습니다.' : null}
+        error={unset(draft.content, '콘텐츠를')}
       />
       <BossPicker
         className="field"
@@ -63,6 +70,7 @@ export function BossConditionsFields({
         value={draft.bossKey ?? null}
         onChange={(key) => change({ bossKey: key ?? undefined })}
         empty="보스 선택"
+        error={unset(draft.bossKey, '보스를')}
         off={(each) =>
           highestDifficulty(each, draft.content) === null
             ? '아직 나오지 않음'
@@ -82,6 +90,7 @@ export function BossConditionsFields({
         }))}
         value={draft.terrain ?? null}
         onChange={(terrain) => change({ terrain })}
+        error={unset(draft.terrain, '지형을')}
         why={
           terrainOff && boss
             ? `이 보스는 ${boss.terrains.map((each) => TERRAIN_LABELS[each]).join(', ')}에만 나옵니다.`
@@ -99,6 +108,7 @@ export function BossConditionsFields({
         value={draft.difficulty ?? null}
         onChange={(difficulty) => change({ difficulty })}
         why={difficultyWhy(boss, draft.content)}
+        error={unset(draft.difficulty, '난이도를')}
       />
       {draft.content === 'grand_assault' ? (
         <Choices
@@ -111,6 +121,7 @@ export function BossConditionsFields({
           }))}
           value={draft.armorType ?? null}
           onChange={(armorType) => change({ armorType })}
+          error={unset(draft.armorType, '타입을')}
         />
       ) : (
         <div className="fixed-choice">

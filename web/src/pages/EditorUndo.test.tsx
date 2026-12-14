@@ -163,12 +163,16 @@ describe('the keys 1–6', () => {
     const add = within(box()).getByRole('button', { name: '카드 추가' });
     add.focus();
     fireEvent.keyDown(add, { key: '1' });
+    // Shown in the status line and said by the live region (51.4: a press says why).
+    const said = () => document.querySelector('[aria-live="polite"].visually-hidden')?.textContent;
     expect(status().textContent).toBe('카드를 먼저 고르세요.');
     expect(status().classList.contains('is-error')).toBe(true);
+    expect(said()).toBe('카드를 먼저 고르세요.');
 
     chooseFirstCard();
     keyInBox('2');
     expect(status().textContent).toBe('스트라이커 2번 자리가 비어 있습니다.');
+    expect(said()).toBe('스트라이커 2번 자리가 비어 있습니다.');
     expect(blocksOf('s1')).toBe(2);
     expect(isOff(undoButton())).toBe(true);
   });

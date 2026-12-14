@@ -2007,3 +2007,25 @@ describe('the input family (direction.md 51.2)', () => {
     );
   });
 });
+
+describe('the disabled policy (direction.md 51.4)', () => {
+  it('has no "not allowed" cursor anywhere', () => {
+    expect(SOURCE).not.toMatch(/not-allowed/);
+  });
+
+  it('leaves an unavailable control as it is under the pointer: its hover skips aria-disabled', () => {
+    const controls =
+      /\.(button|link-button|tool-button|login-provider|student-chip|card-move-button|pager-item)\b[^,]*:hover/;
+    const loose = RULES.filter((rule) =>
+      rule.selector
+        .split(/,\s*/)
+        .some((part) => controls.test(part) && !part.includes('aria-disabled')),
+    ).map((rule) => rule.selector);
+    expect(loose).toEqual([]);
+  });
+
+  it('hides a move button at the first or the last place, its place kept, unless it has the focus', () => {
+    const rule = onlyRule('.card-move-button[aria-disabled="true"]:not(:focus)');
+    expect([rule.get('opacity'), rule.get('pointer-events')]).toEqual(['0', 'none']);
+  });
+});

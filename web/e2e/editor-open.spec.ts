@@ -550,6 +550,8 @@ test('the chip never covers the steps header controls while the page scrolls', a
   page,
   context,
 }) => {
+  // Many scroll steps, each measured: about 31.6s on WebKit, past the 30s default (QA of PR 234).
+  test.slow();
   await openOnOffer(page, context);
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 800 });
@@ -637,7 +639,8 @@ test('the locked controls look off, the content keeps its ink, and only the live
   // The content: the 편성 cards stay as they are.
   expect((await style(page.locator('.fcards li').first())).opacity).toBe('1');
 
-  // What the pointer meets: not-allowed on the locked content, the hand on the two live controls.
+  // What the pointer meets: the default cursor on the locked content (51.4: no not-allowed), the
+  // hand on the two live controls.
   const cursorAt = async (locator: ReturnType<Page['locator']>) => {
     const at = await box(locator);
     await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
@@ -649,10 +652,8 @@ test('the locked controls look off, the content keeps its ink, and only the live
       { x: at.x + at.width / 2, y: at.y + at.height / 2 },
     );
   };
-  expect(await cursorAt(page.locator('.fcards li').first())).toBe('not-allowed');
-  expect(await cursorAt(page.getByRole('button', { name: '보스 조건 바꾸기' }))).toBe(
-    'not-allowed',
-  );
+  expect(await cursorAt(page.locator('.fcards li').first())).toBe('default');
+  expect(await cursorAt(page.getByRole('button', { name: '보스 조건 바꾸기' }))).toBe('default');
   expect(await cursorAt(page.locator('.cover > summary'))).toBe('pointer');
   const specSummary = page.locator('details.growth > summary').first();
   await specSummary.scrollIntoViewIfNeeded();

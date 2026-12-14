@@ -117,19 +117,15 @@ export async function logInWithGoogle(page: Page, subject: string, from = '/'): 
   await toFake;
 }
 
-/**
- * Fills in the popup's sign-up step; the button stays off until the name and both checks are
- * there.
- */
+/** Fills in the popup's sign-up step: the name and both checks. The button is on throughout. */
 export async function fillSignUpForm(page: Page, name: string): Promise<void> {
   const dialog = signupDialog(page);
-  const button = dialog.getByRole('button', { name: '가입하기' });
-  await expect(button).toHaveAttribute('aria-disabled', 'true');
   await dialog.getByRole('textbox', { name: '닉네임', exact: true }).fill(name);
   await dialog.getByRole('checkbox', { name: '이용약관과 개인정보처리방침에 동의합니다' }).check();
-  await expect(button).toHaveAttribute('aria-disabled', 'true');
   await dialog.getByRole('checkbox', { name: '만 14세 이상입니다' }).check();
-  await expect(button).toHaveAttribute('aria-disabled', 'false');
+  await expect(dialog.getByRole('button', { name: '가입하기' })).not.toHaveAttribute(
+    'aria-disabled',
+  );
 }
 
 /** Moves the mouse onto [button] and holds it down there. */

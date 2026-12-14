@@ -326,8 +326,8 @@ function BossConditions({
         bosses={data.bosses}
         value={filter.boss}
         onChange={(boss) => set({ boss })}
-        // A boss from the address already filters the list: not "전체" until its name is known.
-        empty={loading && !failed && filter.boss !== null ? '불러오는 중' : '전체'}
+        // While the bosses load the box says so (51.4), not "전체"; a failed load falls back to it.
+        empty={loading && !failed ? '불러오는 중' : '전체'}
         emptyOption
         disabled={loading}
       />
