@@ -35,6 +35,7 @@ import org.springframework.security.web.webauthn.management.Webauthn4JRelyingPar
 import org.springframework.stereotype.Component
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
+import java.util.Collections
 import java.util.concurrent.CopyOnWriteArraySet
 
 /**
@@ -232,9 +233,12 @@ class PasskeyLoginFailureHandler : AuthenticationFailureHandler {
 class PasskeyOrigins(
     private val passkey: AuthProperties.Passkey,
 ) : ApplicationListener<WebServerInitializedEvent> {
-    val set: MutableSet<String> = CopyOnWriteArraySet(passkey.allowedOrigins)
+    private val origins = CopyOnWriteArraySet(passkey.allowedOrigins)
+
+    /** A read-only view of the same live set: only [onApplicationEvent] adds to it. */
+    val set: Set<String> = Collections.unmodifiableSet(origins)
 
     override fun onApplicationEvent(event: WebServerInitializedEvent) {
-        if (passkey.allowOwnOrigin) set += "http://localhost:${event.webServer.port}"
+        if (passkey.allowOwnOrigin) origins += "http://localhost:${event.webServer.port}"
     }
 }
