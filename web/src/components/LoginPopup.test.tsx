@@ -3,6 +3,7 @@ import { createMemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App, routes } from '../App';
 import type { SignupStatus } from '../api';
+import { TERMS_VERSION } from '../legal';
 import {
   clearCsrfCookie,
   fakeServer,
@@ -231,7 +232,11 @@ describe('step 2: 가입', () => {
     await act(() => settle());
 
     const sent = server.sent.find((request) => request.method === 'POST');
-    expect(sent?.body).toEqual({ termsVersion: 1, ageConfirmed: true, displayName: '새선생' });
+    expect(sent?.body).toEqual({
+      termsVersion: TERMS_VERSION,
+      ageConfirmed: true,
+      displayName: '새선생',
+    });
     expect(sent?.headers.get('X-XSRF-TOKEN')).toBe('popup-token');
     expect(goTo).toHaveBeenCalledWith('/terms');
   });
@@ -348,7 +353,7 @@ describe('step 2: 약관 동의', () => {
     await act(() => settle());
 
     expect(server.sent.find((request) => request.method === 'POST')?.body).toEqual({
-      termsVersion: 1,
+      termsVersion: TERMS_VERSION,
     });
     expect(goTo).toHaveBeenCalledWith('/terms');
   });

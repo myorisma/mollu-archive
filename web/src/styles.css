@@ -4220,6 +4220,32 @@ p.hint.me-leave {
   color: var(--line-strong);
 }
 
+/* The final texts (terms.md, privacy.md): a sub-heading under an h2, the nested lists of the
+   moderation log, and the one table (처리 위탁), ruled between rows like the cookie list. Long
+   cells (the blanks left for release) wrap anywhere so 320 does not scroll sideways. */
+.legal h3 {
+  margin: var(--space-5) 0 var(--space-3);
+}
+
+.legal li > ul {
+  margin-block: var(--space-1) 0;
+}
+
+.legal table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--size-xs);
+}
+
+.legal th,
+.legal td {
+  padding: var(--space-2) var(--space-3) var(--space-2) 0;
+  border-top: 1px solid var(--line);
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
 /* The references page's links end their item, none inside running text, so each gets a 44px box
    and 8px between two boxes (direction.md 4.6, 5.12). */
 .legal .references a {
