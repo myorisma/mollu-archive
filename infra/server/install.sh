@@ -318,12 +318,17 @@ ALTER SYSTEM SET effective_cache_size = '512MB';
 ALTER SYSTEM SET work_mem = '4MB';
 ALTER SYSTEM SET maintenance_work_mem = '64MB';
 ALTER SYSTEM SET password_encryption = 'scram-sha-256';
+-- The server log goes to journald, which keeps it at most 7 days (journald-mollu.conf), instead of
+-- files of its own under PGDATA (spec 11.3). Takes effect at the restart below.
+ALTER SYSTEM SET logging_collector = 'off';
 SQL
 systemctl reload postgresql
 if [ "$(psql_admin -tA -c 'select count(*) from pg_settings where pending_restart')" != "0" ]; then
   log "restarting PostgreSQL for new settings"
   systemctl restart postgresql
 fi
+# The files the log collector wrote before it was turned off (the PGDATA default, one per weekday).
+rm -f "$PGDATA"/log/postgresql-*.log
 # The password goes in on stdin, not on the command line where ps would show it.
 {
   printf '\\set pw %s\n' "$DB_PASSWORD"
