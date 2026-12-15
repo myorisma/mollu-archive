@@ -3473,6 +3473,12 @@ input {
   font-weight: 700;
 }
 
+/* The admin's reason for hiding, the notice's second line (direction.md 59.3). */
+.read-notice-reason {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
 .home-alert-line {
   margin: 0;
 }
@@ -4559,6 +4565,39 @@ p.hint.me-leave {
   color: var(--ink-muted);
   font-size: var(--size-xs);
   font-weight: 700;
+}
+
+/* The report window (direction.md 59.1): the share window's width and radio rows, names only, one
+   44px row each; the note about 4.5rem tall with its counter at its end. */
+.report-dialog {
+  width: min(32rem, calc(100% - 2rem));
+}
+
+.report-dialog .visibility-dot {
+  grid-row: auto;
+}
+
+.report-dialog > .done,
+.report-dialog > .read-notice,
+.report-dialog > .hint,
+.report-note {
+  margin-top: var(--space-3);
+}
+
+.field textarea.report-note-box {
+  min-height: 4.5rem;
+  height: 4.5rem;
+}
+
+.report-counter {
+  justify-self: end;
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+}
+
+.report-error {
+  display: block;
+  margin: var(--space-3) 0 0;
 }
 
 .share-unsaved {
@@ -10748,6 +10787,14 @@ li[data-dnd-dragging] > .drag-handle {
   position: relative;
 }
 
+/* The admin's reason under a hidden tactic's card, outside its link (59.3); it may wrap. */
+.mine-hidden-reason {
+  margin: var(--space-1) 0 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  overflow-wrap: anywhere;
+}
+
 .mine-link {
   position: relative;
   display: block;
@@ -12450,6 +12497,89 @@ li[data-dnd-dragging] > .drag-handle {
   max-width: min(12rem, 100%);
   height: auto;
   border-radius: var(--radius-m);
+}
+
+/* 신고 (direction.md 59.2): a section per reported tactic. Each meta part keeps one line; the line
+   wraps between them. */
+.report-title {
+  margin: 0;
+  font-size: var(--size-md);
+}
+
+.report-meta,
+.report-hidden {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.report-meta-part {
+  white-space: nowrap;
+}
+
+.report-chips,
+.report-quotes,
+.report-pictures,
+.reason-notes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.report-chip {
+  padding: 2px var(--space-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.report-quotes,
+.reason-notes {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.report-quote {
+  font-size: var(--size-2xs);
+  overflow-wrap: anywhere;
+}
+
+.report-quote time {
+  color: var(--ink-muted);
+}
+
+.report-picture {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+
+.report-picture img {
+  display: block;
+  width: 8rem;
+  height: auto;
+  border-radius: var(--radius-m);
+}
+
+.report-actions {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+
+/* The reporters' notes above the reason field, for the admin to read (59.2). */
+.reason-notes {
+  margin-top: var(--space-3);
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  overflow-wrap: anywhere;
+}
+
+.reason-dialog .field {
+  margin-top: var(--space-3);
 }
 
 .field textarea.schedule-draft {

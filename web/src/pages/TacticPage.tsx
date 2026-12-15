@@ -148,6 +148,10 @@ function TacticRead({
       {read.hidden && (
         <p role="note" className="read-notice">
           관리자가 숨긴 택틱입니다. 다른 사람에게는 보이지 않습니다.
+          {/* The admin's reason, verbatim, on its own line (direction.md 59.3). */}
+          {read.hiddenReason && (
+            <span className="read-notice-reason">숨긴 이유: {read.hiddenReason}</span>
+          )}
         </p>
       )}
       {read.mine && visibility === 'private' && (

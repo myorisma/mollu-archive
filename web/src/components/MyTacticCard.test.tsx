@@ -112,6 +112,17 @@ describe('MyTacticCard', () => {
     expect(document.querySelector('.ig-hidden')).toBeNull();
   });
 
+  it('says why a hidden tactic was hidden under the card, outside its link (59.3)', () => {
+    const card = draw({ hidden: true, hiddenReason: '부적절한 그림' });
+    const reason = card.querySelector('.mine-hidden-reason');
+    expect(reason?.textContent).toBe('숨긴 이유: 부적절한 그림');
+    expect(reason?.closest('a')).toBeNull();
+    expect(reason?.previousElementSibling?.className).toBe('mine-link');
+    cleanup();
+    draw({ hidden: true });
+    expect(document.querySelector('.mine-hidden-reason')).toBeNull();
+  });
+
   it('puts the boss picture on its face point and the lobby background behind it', () => {
     draw();
     const boss = document.querySelector('img.ig-boss') as HTMLImageElement;

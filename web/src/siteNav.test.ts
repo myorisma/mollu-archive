@@ -105,7 +105,8 @@ describe('comingSoonScreens', () => {
     expect(screens.some((line) => line.startsWith('/tactics '))).toBe(false);
     expect(screens.some((line) => line.startsWith('/me '))).toBe(false);
     expect(screens.some((line) => line.startsWith('/admin/schedule '))).toBe(false);
-    expect(screens).toHaveLength(13);
+    expect(screens.some((line) => line.startsWith('/admin/reports '))).toBe(false);
+    expect(screens).toHaveLength(12);
   });
 });
 
