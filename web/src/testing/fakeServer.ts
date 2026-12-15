@@ -2,6 +2,7 @@
 // imports it.
 import { vi } from 'vitest';
 import type { Me, SignupStatus } from '../api';
+import { TERMS_VERSION } from '../legal';
 
 /** A request the screen sent, as the fake server saw it. */
 export type Sent = { method: string; url: string; headers: Headers; body: unknown };
@@ -88,10 +89,18 @@ export function member(changes: Partial<Me> = {}): Me {
   };
 }
 
+/** A member whose writing the admin suspended (spec 11.3), with [reason]. */
+export function suspendedMember(
+  reason: string | null = '스팸·도배',
+  changes: Partial<Me> = {},
+): Me {
+  return member({ writeSuspension: { since: '2026-12-14T03:00:00Z', reason }, ...changes });
+}
+
 export function signupStatus(changes: Partial<SignupStatus> = {}): SignupStatus {
   return {
     signupOpen: false,
-    termsVersion: 1,
+    termsVersion: TERMS_VERSION,
     pending: null,
     providers: ['google', 'discord'],
     ...changes,

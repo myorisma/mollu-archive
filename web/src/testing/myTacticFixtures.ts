@@ -20,6 +20,7 @@ export function myTacticItem(changes: Partial<MyTacticItem> = {}): MyTacticItem 
     armorType: 'special',
     visibility: 'private',
     hidden: false,
+    removedPictures: 0,
     hasDraft: false,
     createdAt: '2026-11-27T03:00:00Z',
     updatedAt: '2026-11-28T03:00:00Z',

@@ -659,7 +659,10 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/SuspendedMemberResponse"
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/SuspendedMemberResponse"
+                  }
                 }
               }
             },
@@ -1352,11 +1355,15 @@
             "enum" : [ "street", "outdoor", "indoor" ]
           }
         }, {
+          "description" : "Repeated: a tactic of any of them. A repeated value counts once.",
           "in" : "query",
           "name" : "armorType",
           "schema" : {
-            "type" : "string",
-            "enum" : [ "light", "heavy", "special", "elastic", "composite" ]
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "light", "heavy", "special", "elastic", "composite" ]
+            }
           }
         }, {
           "in" : "query",
@@ -1631,6 +1638,37 @@
         "tags" : [ "signup-controller" ]
       }
     },
+    "/api/v1/signup/member" : {
+      "delete" : {
+        "operationId" : "withdrawAtReconsent",
+        "responses" : {
+          "204" : {
+            "description" : "The member and their data are deleted; the session ends."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `adminCannotWithdraw` (the admin's account stays), or `csrf`."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `noPendingReconsent`. Nothing waits here to agree to new terms."
+          }
+        },
+        "tags" : [ "signup-controller" ]
+      }
+    },
     "/api/v1/students" : {
       "get" : {
         "operationId" : "students",
@@ -1674,11 +1712,15 @@
             "enum" : [ "street", "outdoor", "indoor" ]
           }
         }, {
+          "description" : "Repeated: a tactic of any of them. A repeated value counts once.",
           "in" : "query",
           "name" : "armorType",
           "schema" : {
-            "type" : "string",
-            "enum" : [ "light", "heavy", "special", "elastic", "composite" ]
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "light", "heavy", "special", "elastic", "composite" ]
+            }
           }
         }, {
           "in" : "query",
@@ -4293,6 +4335,10 @@
           "publicId" : {
             "type" : "string"
           },
+          "removedPictures" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "score" : {
             "type" : [ "string", "null" ]
           },
@@ -4318,7 +4364,7 @@
             "enum" : [ "private", "link", "public" ]
           }
         },
-        "required" : [ "armorType", "boss", "content", "createdAt", "difficulty", "hasDraft", "hidden", "likeCount", "liked", "partyCount", "preview", "publicId", "students", "terrain", "title", "updatedAt", "visibility" ]
+        "required" : [ "armorType", "boss", "content", "createdAt", "difficulty", "hasDraft", "hidden", "likeCount", "liked", "partyCount", "preview", "publicId", "removedPictures", "students", "terrain", "title", "updatedAt", "visibility" ]
       },
       "MyTacticListResponse" : {
         "type" : "object",
@@ -4528,6 +4574,29 @@
           }
         },
         "required" : [ "kind", "runType", "startsAt", "studentIds" ]
+      },
+      "PictureRemoval" : {
+        "type" : "object",
+        "properties" : {
+          "count" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pictureIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "removedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "count", "pictureIds", "reason", "removedAt" ]
       },
       "PortraitFace" : {
         "type" : "object",
@@ -5418,6 +5487,12 @@
           "hiddenReason" : {
             "type" : [ "string", "null" ]
           },
+          "pictureRemovals" : {
+            "type" : [ "array", "null" ],
+            "items" : {
+              "$ref" : "#/components/schemas/PictureRemoval"
+            }
+          },
           "pictures" : {
             "type" : "object",
             "additionalProperties" : {
@@ -5682,6 +5757,12 @@
           },
           "mine" : {
             "type" : "boolean"
+          },
+          "pictureRemovals" : {
+            "type" : [ "array", "null" ],
+            "items" : {
+              "$ref" : "#/components/schemas/PictureRemoval"
+            }
           },
           "pictures" : {
             "type" : "object",

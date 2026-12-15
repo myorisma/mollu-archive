@@ -13,10 +13,11 @@ import {
   type Reactions,
 } from '../../tactic/reactions';
 import { LikeHeart } from '../GameIcons';
-import { ForkIcon, HeartIcon, PencilIcon, ShareIcon } from '../icons';
+import { FlagIcon, ForkIcon, HeartIcon, PencilIcon, ShareIcon } from '../icons';
 import { useLoginPopup } from '../LoginPopup';
 import { PopupButton, usePopupWindow } from '../PopupButton';
 import { ShareDialog } from '../ShareDialog';
+import { ReportDialog } from './ReportDialog';
 
 /** The popup window's address (plan step 11, section 7.1). */
 export const popupPath = (publicId: string) => `/tactics/${encodeURIComponent(publicId)}/popup`;
@@ -44,7 +45,7 @@ type Press = keyof typeof LOGIN_FOR;
  * of 5.10; head C of the editor batch, 29.7; strip "s1", 2026-12-07): [like], the like button for
  * the head's strip, and [row], the button row under the description. The row holds quiet utilities
  * only: the author's "편집" and "공유 설정", then "복제해서 쓰기" with its copy picture, then
- * "팝업 창으로 보기". The failure line, the popup-blocked line and the hidden note stay under the
+ * "팝업 창으로 보기", and last "신고" for anyone but the author (59.1). The failure line, the popup-blocked line and the hidden note stay under the
  * row.
  *
  * The like changes at the press and goes back when it fails; it also keeps the tactic in the
@@ -82,7 +83,9 @@ export function useReadActions({
   const forkButton = useRef<HTMLButtonElement>(null);
   const likeButton = useRef<HTMLButtonElement>(null);
   const shareButton = useRef<HTMLButtonElement>(null);
-  const pressButtons = { fork: forkButton, like: likeButton };
+  const reportButton = useRef<HTMLButtonElement>(null);
+  const pressButtons = { fork: forkButton, like: likeButton, report: reportButton };
+  const [reporting, setReporting] = useState(false);
 
   // The screen knows a hidden tactic from the read (direction.md 5.10): its fork is off for its
   // author and for an admin alike.
@@ -103,7 +106,7 @@ export function useReadActions({
     return true;
   }
 
-  function failed(error: unknown, press: Press) {
+  function failed(error: unknown, press: 'like' | 'fork') {
     const what = failureOf(error, press);
     if (what.kind === 'login') {
       // A member a moment ago: the session ended. Anyone else was not logged in to begin with.
@@ -201,6 +204,21 @@ export function useReadActions({
           복제해서 쓰기
         </button>
         <PopupButton word="팝업 창으로 보기" onClick={openPopup} />
+        {!read.mine && (
+          <button
+            type="button"
+            ref={reportButton}
+            className="tool-button"
+            aria-haspopup="dialog"
+            onClick={() => {
+              setFailure(null);
+              if (!asksLogin('report')) setReporting(true);
+            }}
+          >
+            <FlagIcon />
+            신고
+          </button>
+        )}
       </div>
       {failure && (
         <p role="alert" id={failureId} className="read-actions-failure">
@@ -229,6 +247,13 @@ export function useReadActions({
           onSessionEnded={setSessionEnded}
           onClose={() => setSharing(false)}
           returnFocus={shareButton}
+        />
+      )}
+      {reporting && (
+        <ReportDialog
+          publicId={publicId}
+          onClose={() => setReporting(false)}
+          returnFocus={reportButton}
         />
       )}
     </div>

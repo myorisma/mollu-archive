@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError, fetchTactic, type TacticResponse, type Visibility } from '../api';
+import { SuspensionNotice } from '../components/SuspensionNotice';
 import { ReadPicturesContext } from '../components/tactic/CardPicture';
+import { PictureRemovalNotice } from '../components/tactic/PictureRemovalNotice';
 import { LikeMark, useReadActions } from '../components/tactic/ReadActions';
 import { TacticDelete } from '../components/tactic/TacticDelete';
 import { shownTitle, TacticHead } from '../components/tactic/TacticHead';
@@ -140,16 +142,26 @@ function TacticRead({
   const [visibility, setVisibility] = useState<Visibility>(read.visibility);
   // Only a private tactic may have an empty title (TacticValidator), and only its author sees it.
   const title = shownTitle(tactic.title);
+  const removed = useMemo(
+    () => new Set((read.pictureRemovals ?? []).flatMap((each) => each.pictureIds)),
+    [read.pictureRemovals],
+  );
 
   // One box, so the wide frame can lay the screen out in two panes (styles.css, 33.2).
   return (
     <div className="read">
       <title>{`${title} · ${SITE}`}</title>
+      {!popup && <SuspensionNotice />}
       {read.hidden && (
         <p role="note" className="read-notice">
           관리자가 숨긴 택틱입니다. 다른 사람에게는 보이지 않습니다.
+          {/* The admin's reason, verbatim, on its own line (direction.md 59.3). */}
+          {read.hiddenReason && (
+            <span className="read-notice-reason">숨긴 이유: {read.hiddenReason}</span>
+          )}
         </p>
       )}
+      <PictureRemovalNotice removals={read.pictureRemovals} />
       {read.mine && visibility === 'private' && (
         <p role="note" className="read-notice">
           비공개 택틱입니다. 나만 볼 수 있습니다.
@@ -173,7 +185,9 @@ function TacticRead({
           onVisibilityChanged={setVisibility}
         />
       )}
-      <ReadPicturesContext value={{ pictures: read.pictures, opens: popup ? 'window' : 'dialog' }}>
+      <ReadPicturesContext
+        value={{ pictures: read.pictures, opens: popup ? 'window' : 'dialog', removed }}
+      >
         <TacticView
           document={tactic.document}
           names={names}

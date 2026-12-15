@@ -774,7 +774,10 @@ for (const width of [1920, 1280, 390, 320]) {
     const row = page.locator('.future-row.k-total');
     await expect(row.locator('.future-next-badge')).toHaveText('다음 총력전');
     const link = row.getByRole('link', { name: '이 보스 택틱 보기' });
-    await expect(link).toHaveAttribute('href', '/tactics?boss=test&content=total_assault');
+    await expect(link).toHaveAttribute(
+      'href',
+      '/tactics?boss=test&content=total_assault&armorType=light&armorType=special',
+    );
     expect(await link.evaluate((el) => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(
       44,
     );

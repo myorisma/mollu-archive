@@ -487,6 +487,8 @@ describe('the type', () => {
       '.student-figure: var(--size-2xs)',
       // The editor's copy warning under a card's memo (direction.md 5.8).
       '.copy-warning: var(--size-2xs)',
+      // The report window's note counter (direction.md 59.1).
+      '.report-counter: var(--size-2xs)',
       // The growth table's name: the variant line and the 조력자 badge's letter (direction.md 32.2).
       '.growth-name-variant: var(--size-2xs)',
       '.growth-assist: var(--size-2xs)',
@@ -527,6 +529,8 @@ describe('the type', () => {
       '.future-card .ig-meta: var(--size-2xs)',
       '.future-tl-span: var(--size-2xs)',
       '.future-weeks: var(--size-2xs)',
+      // A report's note with its time on the admin's report list (direction.md 59.2).
+      '.report-quote: var(--size-2xs)',
       // The byline from 14 letters (direction.md 53).
       '.read-by.is-long: var(--size-2xs)',
       // The read screen head's 수정일 and the docked player's bar on a phone (direction.md 5.10c).

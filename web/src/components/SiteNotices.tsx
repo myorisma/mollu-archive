@@ -5,10 +5,11 @@ export const UNOFFICIAL_NOTICE =
 /**
  * The footer's notices (spec 7): the unofficial fan site notice, which the home repeats as its
  * guide (docs/design/direction.md 5.7), the rights holders and the copyright line, in the user's
- * words (2026-12-12, direction.md 5.6). The contact line comes in step 15, when there is a
- * contact (docs/design/direction.md 5.6). The name line comes first, as text, not a link (5.6). The data source and the font license are on the
- * references page (/references), which the footer links. Only the site's frame carries them: the
- * editor's preview and the read popup are windows with the tactic only (user request 2026-12-15).
+ * words (2026-12-12, direction.md 5.6), then the contact as a mail link (spec 11.3, user decision
+ * 2026-12-15). The name line comes first, as text, not a link (5.6). The data source and the font
+ * license are on the references page (/references), which the footer links. Only the site's frame
+ * carries them: the editor's preview and the read popup are windows with the tactic only (user
+ * request 2026-12-15).
  */
 export function SiteNotices() {
   return (
@@ -20,6 +21,9 @@ export function SiteNotices() {
         있습니다.
       </p>
       <p>© 2026 Myorisma. All rights reserved.</p>
+      <p className="footer-contact">
+        문의: <a href="mailto:molluarchive.app@gmail.com">molluarchive.app@gmail.com</a>
+      </p>
     </>
   );
 }

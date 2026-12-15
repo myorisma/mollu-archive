@@ -3422,6 +3422,11 @@ input {
 
 /* The links rest muted with no underline, each alone in its box; hover and keyboard focus turn them
    to the link colour with a 1px underline (direction.md 5.6). */
+/* The contact address keeps one line (direction.md 5.6). */
+.site-footer .footer-contact a {
+  white-space: nowrap;
+}
+
 .site-footer a:hover,
 .site-footer a:focus-visible {
   color: var(--link);
@@ -3473,8 +3478,37 @@ input {
   font-weight: 700;
 }
 
+/* The admin's reason for hiding, the notice's second line (direction.md 59.3). */
+.read-notice-reason {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+/* The reinstatement line of the picture removal notice (design standard 60): xs, one weight less. */
+.read-notice-small {
+  font-size: var(--size-xs);
+  font-weight: 500;
+}
+
+/* An admin's reason on a card's 그림 field: muted, not an error (design standard 60). */
+.picture-reason.is-removed {
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+
 .home-alert-line {
   margin: 0;
+}
+
+/* 탈퇴 under the re-consent check (direction.md 5.10a): a body link in look, 44px to press. */
+.login-leave {
+  margin: 0;
+}
+
+.login-leave .link-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
 }
 
 /* The share window's 로그인 after a session ended: a body link in look, a button in kind. */
@@ -4220,6 +4254,32 @@ p.hint.me-leave {
   color: var(--line-strong);
 }
 
+/* The final texts (terms.md, privacy.md): a sub-heading under an h2, the nested lists of the
+   moderation log, and the one table (처리 위탁), ruled between rows like the cookie list. Long
+   cells (the blanks left for release) wrap anywhere so 320 does not scroll sideways. */
+.legal h3 {
+  margin: var(--space-5) 0 var(--space-3);
+}
+
+.legal li > ul {
+  margin-block: var(--space-1) 0;
+}
+
+.legal table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--size-xs);
+}
+
+.legal th,
+.legal td {
+  padding: var(--space-2) var(--space-3) var(--space-2) 0;
+  border-top: 1px solid var(--line);
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
 /* The references page's links end their item, none inside running text, so each gets a 44px box
    and 8px between two boxes (direction.md 4.6, 5.12). */
 .legal .references a {
@@ -4264,6 +4324,21 @@ p.hint.me-leave {
   background: var(--mist);
   color: var(--ink);
   font-weight: 700;
+}
+
+/* A suspended member's notice (direction.md 59.5): the paragraph, then the reason on its own line.
+   The dot-joined phrases keep together, so no line starts with "·". */
+.suspension-notice {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.suspension-notice p {
+  margin: 0;
+}
+
+.nowrap {
+  white-space: nowrap;
 }
 
 /* What the writer typed, with its own line breaks. */
@@ -4561,6 +4636,39 @@ p.hint.me-leave {
   font-weight: 700;
 }
 
+/* The report window (direction.md 59.1): the share window's width and radio rows, names only, one
+   44px row each; the note about 4.5rem tall with its counter at its end. */
+.report-dialog {
+  width: min(32rem, calc(100% - 2rem));
+}
+
+.report-dialog .visibility-dot {
+  grid-row: auto;
+}
+
+.report-dialog > .done,
+.report-dialog > .read-notice,
+.report-dialog > .hint,
+.report-note {
+  margin-top: var(--space-3);
+}
+
+.field textarea.report-note-box {
+  min-height: 4.5rem;
+  height: 4.5rem;
+}
+
+.report-counter {
+  justify-self: end;
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+}
+
+.report-error {
+  display: block;
+  margin: var(--space-3) 0 0;
+}
+
 .share-unsaved {
   margin: var(--space-4) 0 0;
   font-size: var(--size-xs);
@@ -4747,6 +4855,16 @@ p.hint.me-leave {
 
 .popup-button:active {
   transform: translateY(1px);
+}
+
+/* Off (the editor's 공유 설정 for a suspended member, direction.md 59.5): muted words, no press. */
+.popup-button[aria-disabled="true"] {
+  color: var(--ink-muted);
+  cursor: default;
+}
+
+.popup-button[aria-disabled="true"]:active {
+  transform: none;
 }
 
 /* The ring is drawn on the leaned plate, outside a --paper gap. */
@@ -9909,6 +10027,13 @@ li[data-dnd-dragging] > .drag-handle {
   font-weight: 700;
 }
 
+/* "여러 개" after 타입 (direction.md 40.6): it reads apart from 지형 and 콘텐츠 beside it. */
+.filter-label-note {
+  margin-left: 4px;
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+
 /*
  * The site dropdown (direction.md 40.2): a closed box at least 8rem wide with a 12px line chevron
  * at its end, and the list right under it, rows 44px. A box with a value has the picked chip's
@@ -10746,6 +10871,14 @@ li[data-dnd-dragging] > .drag-handle {
   --card-h: 10.5rem;
   --info: 17.5rem;
   position: relative;
+}
+
+/* The admin's reason under a hidden tactic's card, outside its link (59.3); it may wrap. */
+.mine-hidden-reason {
+  margin: var(--space-1) 0 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  overflow-wrap: anywhere;
 }
 
 .mine-link {
@@ -12436,6 +12569,136 @@ li[data-dnd-dragging] > .drag-handle {
   max-width: min(12rem, 100%);
   height: auto;
   border-radius: var(--radius-m);
+}
+
+/* 신고 (direction.md 59.2): a section per reported tactic. Each meta part keeps one line; the line
+   wraps between them. */
+.report-title {
+  margin: 0;
+  font-size: var(--size-md);
+}
+
+.report-meta,
+.report-hidden {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.report-meta-part {
+  white-space: nowrap;
+}
+
+.report-chips,
+.report-quotes,
+.report-pictures,
+.reason-notes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 설정 (direction.md 59.4): the sign-up switch row, and a row per suspended member, the name and
+   its line at the start and 정지 풀기 at the end, under them where the row is too narrow (320). */
+.admin-settings .admin-section p {
+  margin: 0;
+}
+
+.admin-settings .admin-actions > .inline-error {
+  margin-inline-start: 0;
+}
+
+.suspended-list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.report-chip {
+  padding: 2px var(--space-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.report-quotes,
+.reason-notes {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.report-quote {
+  font-size: var(--size-2xs);
+  overflow-wrap: anywhere;
+}
+
+.report-quote time {
+  color: var(--ink-muted);
+}
+
+.report-picture {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+
+.report-picture img {
+  display: block;
+  width: 8rem;
+  height: auto;
+  border-radius: var(--radius-m);
+}
+
+.report-actions {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+
+/* The reporters' notes above the reason field, for the admin to read (59.2). */
+.reason-notes {
+  margin-top: var(--space-3);
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  overflow-wrap: anywhere;
+}
+
+.reason-dialog .field {
+  margin-top: var(--space-3);
+}
+
+.suspended-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.suspended-who {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+/* Names never wrap (direction.md 59.7). */
+.suspended-name {
+  white-space: nowrap;
+}
+
+.suspended-meta {
+  overflow-wrap: anywhere;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.suspended-row > .inline-error {
+  flex-basis: 100%;
+  margin-inline-start: 0;
 }
 
 .field textarea.schedule-draft {

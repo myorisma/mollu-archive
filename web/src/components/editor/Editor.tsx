@@ -9,7 +9,7 @@ import {
 } from 'react';
 import { Link } from 'react-router';
 
-import { useAccount } from '../../account';
+import { useAccount, useWriteSuspension } from '../../account';
 import {
   ApiError,
   type Boss,
@@ -55,6 +55,7 @@ import {
   type PictureNote,
   pictureIds,
   picturesTakenOff,
+  removedCards,
 } from '../../tactic/editor/pictures';
 import {
   bossPictures,
@@ -75,7 +76,9 @@ import { useIcons } from '../GameIcons';
 import { ShareIcon } from '../icons';
 import { PopupButton, usePopupWindow } from '../PopupButton';
 import { ShareDialog } from '../ShareDialog';
+import { SuspensionNotice } from '../SuspensionNotice';
 import { PartyTabs, partyPanelId, partyTabId } from '../tactic/PartyTabs';
+import { PictureRemovalNotice } from '../tactic/PictureRemovalNotice';
 import { blockWords } from './BlockTools';
 import { BossLine } from './BossLine';
 import { CoverPanel } from './CoverPanel';
@@ -190,6 +193,7 @@ function firstShownError(selector: string): HTMLElement | undefined {
   return all.find((each) => !each.closest('.growth-table'));
 }
 
+const NO_REMOVED: ReadonlyMap<string, string> = new Map();
 const NO_NOTES: ReadonlyMap<string, PictureNote> = new Map();
 const NO_STEPS: ReadonlySet<string> = new Set();
 
@@ -260,6 +264,9 @@ export function Editor({
   onGone: (why: EditorGone) => void;
 }) {
   const { account, setSessionEnded } = useAccount();
+  /** The server refuses the member's writes (spec 11.3): nothing is sent (design standard 59.5). */
+  const suspended = useWriteSuspension() !== null;
+  const suspensionId = useId();
   const publicId = data.tactic.publicId;
   const [queue] = useState(() => new WriteQueue(data.tactic.revision));
   const subscribe = useCallback((listener: () => void) => queue.subscribe(listener), [queue]);
@@ -283,6 +290,14 @@ export function Editor({
   const [deletedBySave] = useState(() => new Set<string>());
   /** Why cards lost their pictures, until the next edit (direction.md 32.10). */
   const [notes, setNotes] = useState(opening.notes);
+  /**
+   * The admin's removals still told to the author, and the cards they took a picture from (design
+   * standard 60): it ends when a save lands, a card's own line when a new picture is set.
+   */
+  const [removals, setRemovals] = useState(() => data.tactic.pictureRemovals ?? []);
+  const [removedAt, setRemovedAt] = useState(() =>
+    removedCards(data.tactic.tactic, data.tactic.pictureRemovals),
+  );
   /** The cards whose draft picture the worker gave up on, by step ID, until the next pick (5.1). */
   const [givenUp, setGivenUp] = useState(opening.givenUp);
   const [saved, setSaved] = useState(opening.saved);
@@ -373,9 +388,11 @@ export function Editor({
   });
   const draft = useSyncExternalStore(autosave.subscribe, autosave.getSnapshot);
   useEffect(() => {
+    // A suspended member's draft would be refused: it is never sent.
+    if (suspended) return;
     autosave.start();
     return () => autosave.stop();
-  }, [autosave]);
+  }, [autosave, suspended]);
   useEffect(() => autosave.changed(edited), [autosave, edited]);
   const saving = busy || draft.saving;
   /** The notice's buttons wait while a save or a discard is on its way. */
@@ -585,6 +602,8 @@ export function Editor({
       );
       setNotes(lost.size > 0 ? lost : NO_NOTES);
     }
+    setRemovals([]);
+    setRemovedAt(NO_REMOVED);
     setSavedAt(updatedAt);
     setNotice(null);
     setResult({ kind: 'saved' });
@@ -763,18 +782,26 @@ export function Editor({
       picture: (id) => known.get(id),
       note: (at, stepId) => notes.get(noteKey(at, stepId)),
       // While the saved content is shown under the offer, the draft's cards are not on screen.
+      removedReason: (stepId) => removedAt.get(stepId),
       givenUp: (stepId) => !showingOffer && givenUp.has(stepId),
       add: (id, picture) => setKnown((now) => new Map(now).set(id, picture)),
-      picked: (stepId) =>
+      picked: (stepId) => {
+        setRemovedAt((now) => {
+          if (!now.has(stepId)) return now;
+          const next = new Map(now);
+          next.delete(stepId);
+          return next;
+        });
         setGivenUp((now) => {
           if (!now.has(stepId)) return now;
           const next = new Set(now);
           next.delete(stepId);
           return next;
-        }),
+        });
+      },
       redo: () => redoPicture.current(),
     }),
-    [publicId, known, notes, givenUp, showingOffer],
+    [publicId, known, notes, givenUp, removedAt, showingOffer],
   );
 
   const parties = edited.document.parties;
@@ -948,6 +975,7 @@ export function Editor({
   }
 
   async function save() {
+    if (suspended) return;
     if (lockedRef.current) {
       pressWhileLocked();
       return;
@@ -1010,6 +1038,8 @@ export function Editor({
     const next = withoutGonePictures(openingState(fresh), pictures);
     setKnown(pictures);
     setNotes(next.notes);
+    setRemovals(fresh.pictureRemovals ?? []);
+    setRemovedAt(removedCards(fresh.tactic, fresh.pictureRemovals));
     setGivenUp(next.givenUp);
     autosave.reloaded(fresh, next.edited, locks(next.notice));
     if (next.notice?.kind === 'continuing') autosave.continueWith(next.edited);
@@ -1237,11 +1267,13 @@ export function Editor({
           택틱 페이지로 가기
         </Link>
         <p className="pc-notice">편집기는 PC 화면에 맞춰 만들었습니다.</p>
+        <SuspensionNotice id={suspensionId} className="editor-notice" />
         {data.tactic.hidden && (
           <p role="note" className="read-notice editor-notice">
             관리자가 숨긴 택틱입니다. 다른 사람에게는 보이지 않습니다.
           </p>
         )}
+        <PictureRemovalNotice removals={removals} className="read-notice editor-notice" />
         <div className="editor-bar">
           {/* biome-ignore lint/a11y/useKeyWithClickEvents: only a pointer reaches the inert field */}
           {/* biome-ignore lint/a11y/noStaticElementInteractions: it catches presses on the lock */}
@@ -1263,6 +1295,7 @@ export function Editor({
           </div>
           <SaveState
             locked={locked}
+            suspended={suspended}
             saving={saving}
             dirty={dirty}
             savedAt={savedAt}
@@ -1279,7 +1312,11 @@ export function Editor({
                 ref={shareButton}
                 className="popup-button"
                 aria-haspopup="dialog"
-                onClick={() => setSharing(true)}
+                aria-disabled={suspended || undefined}
+                aria-describedby={suspended ? suspensionId : undefined}
+                onClick={() => {
+                  if (!suspended) setSharing(true);
+                }}
               >
                 <ShareIcon />
                 공유 설정
@@ -1290,13 +1327,17 @@ export function Editor({
               type="button"
               {...saveLook}
               data-focus="save"
-              aria-disabled={saving || locked || draft.discarding || clean || undefined}
-              aria-describedby={clean && !locked ? saveHintId : undefined}
+              aria-disabled={
+                suspended || saving || locked || draft.discarding || clean || undefined
+              }
+              aria-describedby={
+                suspended ? suspensionId : clean && !locked ? saveHintId : undefined
+              }
               onClick={save}
             >
               저장
             </button>
-            {clean && !locked && (
+            {clean && !locked && !suspended && (
               <span id={saveHintId} className="visually-hidden">
                 {NOTHING_TO_SAVE}
               </span>
