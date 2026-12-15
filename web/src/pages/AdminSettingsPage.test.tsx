@@ -164,6 +164,11 @@ describe('AdminSettingsPage', () => {
     expect(done.className).toBe('done');
     // The pressed button went: the line takes the focus.
     expect(document.activeElement).toBe(done);
+    // The focus reads it once: no live region repeats it.
+    expect(done.getAttribute('role')).toBeNull();
+    expect(document.querySelector('.visually-hidden[aria-live]')?.textContent ?? '').not.toContain(
+      '정지를 풀었습니다',
+    );
   });
 
   it('keeps the row and says why when lifting fails', async () => {

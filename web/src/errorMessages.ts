@@ -8,6 +8,8 @@ const MESSAGES: Record<ErrorCode, string> = {
   // The write request limits (spec 11.4) without a wait; with one, [tooManyText].
   tooManyRequests: '요청이 많습니다. 잠시 뒤에 다시 해 주세요.',
   noPendingIdentity: '로그인한 지 30분이 지났거나 로그인 정보가 없습니다. 다시 로그인해 주세요.',
+  // 탈퇴 at re-consent (spec 8): the step expired, or the member agreed in another tab.
+  noPendingReconsent: '다시 동의하는 단계가 끝났습니다. 다시 로그인해 주세요.',
   termsVersionChanged: '약관이 바뀌었습니다. 바뀐 약관을 읽고 다시 동의해 주세요.',
   ageNotConfirmed: '만 14세 이상인지 확인해 주세요.',
   invalidDisplayName:

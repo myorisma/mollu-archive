@@ -70,7 +70,7 @@ describe('the read screen’s button row', () => {
       within(row)
         .getAllByRole('button')
         .map((each) => each.getAttribute('aria-label') ?? each.textContent),
-    ).toEqual(['복제해서 쓰기', '팝업 창으로 보기 (새 창에서 열림)']);
+    ).toEqual(['복제해서 쓰기', '팝업 창으로 보기 (새 창에서 열림)', '신고']);
     // The fork is a quiet utility with its copy picture (direction.md 29.7).
     expect(button('복제해서 쓰기').className).toBe('tool-button');
     expect(button('복제해서 쓰기').querySelector('svg.tool-icon rect')).toBeTruthy();
@@ -418,6 +418,9 @@ describe('the tactic delete', () => {
     await act(() => settle());
     expect(screen.queryByRole('button', { name: '이 택틱 삭제' })).toBeNull();
     expect(screen.queryByRole('link', { name: '편집' })).toBeNull();
+    // No footer in the popup window (user request 2026-12-15).
+    expect(screen.queryByRole('contentinfo')).toBeNull();
+    expect(screen.queryByText(/비공식 팬 사이트/)).toBeNull();
   });
 
   it('asks with the tactic’s title, 취소 first, and sends nothing on 취소', async () => {
@@ -716,15 +719,8 @@ describe('the popup window', () => {
     // The like is the card's text mark, not a button (5.10c "Popup").
     expect(screen.queryByRole('button', { name: /좋아요/ })).toBeNull();
     expect(document.querySelector('.read-strip .read-like-mark')?.textContent).toBe('좋아요 0');
-    // The footer's notices and the references page in a new tab; no data source and no terms.
-    const footer = screen.getByRole('contentinfo');
-    expect(within(footer).getByText(/비공식 팬 사이트입니다/)).toBeTruthy();
-    expect(within(footer).getByText('© 2026 Myorisma. All rights reserved.')).toBeTruthy();
-    const references = within(footer).getByRole('link', { name: /^참고 자료/ });
-    expect(references.getAttribute('target')).toBe('_blank');
-    expect(references.getAttribute('href')).toBe('/references');
-    expect(within(footer).queryByRole('link', { name: /SchaleDB/ })).toBeNull();
-    expect(within(footer).queryByRole('link', { name: /이용 약관/ })).toBeNull();
+    // A window with the tactic only: no footer (user request 2026-12-15).
+    expect(screen.queryByRole('contentinfo')).toBeNull();
     expect(document.title).toBe('시험 택틱 · 몰루 아카이브');
   });
 

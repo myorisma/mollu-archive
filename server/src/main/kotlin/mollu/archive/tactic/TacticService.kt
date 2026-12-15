@@ -239,6 +239,12 @@ class TacticService(
             visibility = tacticCode(row.get(TACTICS.VISIBILITY), { Visibility.fromCode(it) }),
             hidden = row.get(TACTICS.HIDDEN_AT) != null,
             hiddenReason = row.get(TACTICS.HIDDEN_AT)?.let { row.get(TACTICS.HIDDEN_REASON) },
+            pictureRemovals =
+                if (viewer != null && (viewer.isAdmin || viewer.memberId == row.get(TACTICS.AUTHOR_ID))) {
+                    pictures.removalsOf(row.get(TACTICS.ID)!!)
+                } else {
+                    null
+                },
             isFork = row.get(TACTICS.IS_FORK)!!,
             forkedFrom = forkedFromOf(row, viewer),
             likeCount = row.get(likeCount)!!,
@@ -373,6 +379,7 @@ class TacticService(
             visibility = tactic.visibility,
             hidden = tactic.hiddenAt != null,
             hiddenReason = tactic.hiddenAt?.let { tactic.hiddenReason },
+            pictureRemovals = pictures.removalsOf(tactic.id!!),
             tactic = content,
             updatedAt = tactic.updatedAt,
             exTags = exTagsOf(content.document),

@@ -51,7 +51,8 @@ export type ListFilter = {
   content: Content | null;
   difficulty: Difficulty | null;
   terrain: Terrain | null;
-  armorType: ArmorType | null;
+  /** Any of them, in the toggles' order, once each (direction.md 40.6); empty is every type. */
+  armorTypes: ArmorType[];
   include: StudentPick[];
   exclude: number[];
   assist: StudentPick | null;
@@ -71,7 +72,7 @@ export const EMPTY_FILTER: ListFilter = {
   content: null,
   difficulty: null,
   terrain: null,
-  armorType: null,
+  armorTypes: [],
   include: [],
   exclude: [],
   assist: null,
@@ -173,7 +174,7 @@ export function parseFilter(search: string, member = false, screen = LIST_SCREEN
     content: oneOf(CONTENT_LABELS, query.get('content')),
     difficulty: oneOf(DIFFICULTY_LABELS, query.get('difficulty')),
     terrain: oneOf(TERRAIN_LABELS, query.get('terrain')),
-    armorType: oneOf(ARMOR_TYPE_LABELS, query.get('armorType')),
+    armorTypes: armorTypesOf(query.getAll('armorType')),
     include,
     exclude,
     assist: assist && !exclude.includes(assist.id) ? assist : null,
@@ -186,6 +187,11 @@ export function parseFilter(search: string, member = false, screen = LIST_SCREEN
       : null,
     sort: oneOf(screen.sorts, query.get('sort')) ?? screen.defaultSort,
   };
+}
+
+/** The known types among [values], in the toggles' order, once each. */
+export function armorTypesOf(values: string[]): ArmorType[] {
+  return (Object.keys(ARMOR_TYPE_LABELS) as ArmorType[]).filter((type) => values.includes(type));
 }
 
 const pickValue = (pick: StudentPick) =>
@@ -204,7 +210,7 @@ export function filterQuery(filter: ListFilter, page = 1, screen = LIST_SCREEN):
   put('boss', filter.boss);
   put('content', filter.content);
   put('terrain', filter.terrain);
-  put('armorType', filter.armorType);
+  for (const type of filter.armorTypes) put('armorType', type);
   put('difficulty', filter.difficulty);
   for (const pick of filter.include) put('include', pickValue(pick));
   for (const id of filter.exclude) put('exclude', id);
@@ -402,8 +408,11 @@ export function conditionChips(filter: ListFilter, names: ConditionNames): Condi
     add('difficulty', DIFFICULTY_LABELS[filter.difficulty], { difficulty: null });
   }
   if (filter.terrain !== null) add('terrain', TERRAIN_LABELS[filter.terrain], { terrain: null });
-  if (filter.armorType !== null) {
-    add('armorType', BOSS_TYPE_LABELS[filter.armorType], { armorType: null });
+  // Several types are one condition, one chip: "폭발·관통" (40.6).
+  if (filter.armorTypes.length > 0) {
+    add('armorType', filter.armorTypes.map((type) => BOSS_TYPE_LABELS[type]).join('·'), {
+      armorTypes: [],
+    });
   }
   if (filter.liked) add('liked', '좋아요한 택틱', { liked: false });
   if (filter.visibility !== null) {

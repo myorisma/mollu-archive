@@ -221,7 +221,8 @@ test('a member likes, finds it in the liked filter, opens the popup and forks a 
     popup.locator('.read-strip').getByRole('button', { name: '참고 영상' }),
   ).toBeVisible();
   await expect(popup.locator('.site-frame')).toHaveCount(0);
-  await expect(popup.getByRole('contentinfo').getByText(/비공식 팬 사이트입니다/)).toBeVisible();
+  // No footer in the window (user request 2026-12-15).
+  await expect(popup.getByRole('contentinfo')).toHaveCount(0);
   await expectFits(popup, 480, 'the popup window');
   await shot(popup, 'popup-480');
   await popup.close();
@@ -407,11 +408,11 @@ test('the head and the row for the author, a member and a visitor (5.10c)', asyn
   ).toBeVisible();
   await expect(page.locator('.read-clear-time')).toHaveCount(0);
 
-  // A member: the quiet fork and the popup, and no 편집.
+  // A member: the quiet fork, the popup and 신고 last (59.1), and no 편집.
   await logOut(page);
   await signUp(page, READER_SUBJECT, '다른회원');
   await openTactic(page, full);
-  await expect(rowWords(page)).toHaveText(['복제해서 쓰기', /^팝업 창으로 보기/]);
+  await expect(rowWords(page)).toHaveText(['복제해서 쓰기', /^팝업 창으로 보기/, '신고']);
   await expect(page.locator('.read-strip .read-score')).toHaveText('점수 39,528,000');
   await expect(page.getByRole('link', { name: '편집', exact: true })).toHaveCount(0);
   // No strip without a score and a video: the like ends line 3.
@@ -423,10 +424,10 @@ test('the head and the row for the author, a member and a visitor (5.10c)', asyn
       .getByRole('button', { name: '좋아요, 0 개' }),
   ).toBeVisible();
 
-  // A visitor: the same row and strip; the like opens the login popup.
+  // A visitor: the same row, 신고 included (it asks for a login), and strip; the like opens the login popup.
   await logOut(page);
   await openTactic(page, bare);
-  await expect(rowWords(page)).toHaveText(['복제해서 쓰기', /^팝업 창으로 보기/]);
+  await expect(rowWords(page)).toHaveText(['복제해서 쓰기', /^팝업 창으로 보기/, '신고']);
   await expect(page.locator('.read-strip')).toHaveCount(0);
   await likeButton(page).click();
   await expect(page.getByRole('dialog', { name: '로그인' })).toBeVisible();

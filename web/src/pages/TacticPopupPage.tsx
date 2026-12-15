@@ -1,6 +1,5 @@
 import logoNight from '../assets/logo/mollu-archive-r4b-small-night.svg';
 import logoPaper from '../assets/logo/mollu-archive-r4b-small-paper.svg';
-import { WindowFooter } from '../components/WindowFooter';
 import { TacticPage } from './TacticPage';
 
 /**
@@ -41,7 +40,6 @@ export function TacticPopupPage({ publicId }: { publicId: string }) {
       <main className="page">
         <TacticPage publicId={publicId} popup />
       </main>
-      <WindowFooter />
     </div>
   );
 }

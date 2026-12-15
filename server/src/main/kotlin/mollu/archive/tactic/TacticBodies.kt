@@ -8,6 +8,7 @@ import mollu.archive.basedata.Difficulty
 import mollu.archive.basedata.StudentExTag
 import mollu.archive.basedata.TacticRole
 import mollu.archive.basedata.Terrain
+import mollu.archive.picture.CardPictures
 import mollu.archive.tactic.document.TacticDocument
 import tools.jackson.databind.JsonNode
 import java.time.Instant
@@ -142,6 +143,12 @@ data class TacticResponse(
     /** Why an admin hid it, verbatim (spec 11.4, design 59.3). Left out when not hidden. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     val hiddenReason: String? = null,
+    /**
+     * The admin's card picture removals the author is told about (spec 11.4, design standard 60), for
+     * the author and the admins only; left out for anyone else.
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    val pictureRemovals: List<CardPictures.PictureRemoval>? = null,
     val isFork: Boolean,
     /**
      * Null when the tactic is no fork. Otherwise the link to its original, with the original's ID
@@ -207,6 +214,12 @@ data class TacticEditResponse(
     /** Why an admin hid it, verbatim (spec 11.4). Left out when not hidden. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     val hiddenReason: String? = null,
+    /**
+     * The admin's card picture removals the author is told about (spec 11.4, design standard 60), for
+     * the author and the admins only; left out for anyone else.
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    val pictureRemovals: List<CardPictures.PictureRemoval>? = null,
     val tactic: TacticContent,
     /** When the content was last saved: the edit bar shows it while nothing is unsaved. */
     val updatedAt: Instant,

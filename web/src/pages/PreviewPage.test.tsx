@@ -81,18 +81,12 @@ describe('PreviewPage', () => {
     expect(screen.getByRole('button', { name: '코스트 6.5' })).toBeTruthy();
     // Unsaved content has no day it changed.
     expect(screen.queryByText('수정일')).toBeNull();
-    // The footer's notices are there, the account menu is not.
-    expect(screen.getByText(/비공식 팬 사이트/)).toBeTruthy();
-    expect(screen.getByText('© 2026 Myorisma. All rights reserved.')).toBeTruthy();
-    // (The head band is a header inside main, not the page's banner.)
+    // A window with the tactic only: no footer (user request 2026-12-15; the site's pages keep the
+    // notices) and no account menu. (The head band is a header inside main, not the page's banner.)
+    expect(screen.queryByRole('contentinfo')).toBeNull();
+    expect(screen.queryByText(/비공식 팬 사이트/)).toBeNull();
+    expect(screen.queryByRole('link', { name: /^참고 자료/ })).toBeNull();
     expect(document.querySelector('.site-header')).toBeNull();
-    // The references page opens in a new tab: the window keeps the preview. The data source and
-    // the fonts' license are there, not in the window.
-    const references = screen.getByRole('link', { name: /^참고 자료/ });
-    expect(references.getAttribute('target')).toBe('_blank');
-    expect(references.getAttribute('href')).toBe('/references');
-    expect(screen.queryByRole('link', { name: /SchaleDB/ })).toBeNull();
-    expect(screen.queryByRole('link', { name: /폰트 라이선스/ })).toBeNull();
 
     editor.send({ type: 'content', data: previewData({ title: '' }) });
     await deliver();

@@ -1,4 +1,4 @@
-import { ApiError, type CardStep, type TacticContent } from '../../api';
+import { ApiError, type CardStep, type PictureRemoval, type TacticContent } from '../../api';
 import { errorMessage } from '../../errorMessages';
 import { timingText } from '../format';
 import { setPicture } from './edit';
@@ -169,6 +169,26 @@ function cards(content: TacticContent): (CardPlace & { card: CardStep })[] {
       step.kind === 'card' ? [{ party: index, stepId: step.id, card: step }] : [],
     ),
   );
+}
+
+/**
+ * The cards of [content] whose picture an admin removed, by step ID, with the reason (design
+ * standard 60). Read from the saved content before the removed pictures are dropped from it.
+ */
+export function removedCards(
+  content: TacticContent,
+  removals: readonly PictureRemoval[] | null | undefined,
+): ReadonlyMap<string, string> {
+  const reasons = new Map<string, string>();
+  for (const removal of removals ?? []) {
+    for (const id of removal.pictureIds) reasons.set(id, removal.reason);
+  }
+  const byStep = new Map<string, string>();
+  for (const { stepId, card } of cards(content)) {
+    const reason = card.picture ? reasons.get(card.picture.id) : undefined;
+    if (reason !== undefined) byStep.set(stepId, reason);
+  }
+  return byStep;
 }
 
 /** Every picture ID on the cards of [content]. */

@@ -112,6 +112,12 @@ function seoulParts(date: Date): Record<string, string> {
   return Object.fromEntries(SEOUL_PARTS.formatToParts(date).map((each) => [each.type, each.value]));
 }
 
+/** A short time in Korea, "12.14 14:30" (`M.D HH:mm`, the admin's report list, direction.md 59.2). */
+export function shortClockText(iso: string): string {
+  const at = seoulParts(new Date(iso));
+  return `${at.month}.${at.day} ${at.hour}:${at.minute}`;
+}
+
 /** A day by Korea's calendar as month and day, "12.1" (design standard 59.4). */
 export function monthDayText(iso: string): string {
   const at = seoulParts(new Date(iso));

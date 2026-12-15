@@ -15,11 +15,13 @@ import { LoginPopupProvider } from './components/LoginPopup';
 import { SiteFrame } from './components/SiteFrame';
 import { tidyPath } from './navigation';
 import { AdminCardPicturesPage } from './pages/AdminCardPicturesPage';
+import { AdminReportsPage } from './pages/AdminReportsPage';
 import { AdminSchedulePage } from './pages/AdminSchedulePage';
 import { AdminSettingsPage } from './pages/AdminSettingsPage';
 import { EditorPage } from './pages/EditorPage';
 import { FuturePage } from './pages/FuturePage';
 import { HomePage } from './pages/HomePage';
+import { PrivacyEdition1 } from './pages/legal/PrivacyEdition1';
 import { MePage } from './pages/MePage';
 import { MyTacticsPage } from './pages/MyTacticsPage';
 import { NewTacticPage } from './pages/NewTacticPage';
@@ -106,6 +108,8 @@ export const routes: RouteObject[] = [
       { path: 'me/tactics', caseSensitive: true, element: <MyTacticsPage /> },
       { path: 'terms', caseSensitive: true, element: <TermsPage /> },
       { path: 'privacy', caseSensitive: true, element: <PrivacyPage /> },
+      // Earlier editions, kept word for word (spec 7).
+      { path: 'privacy/1', caseSensitive: true, element: <PrivacyEdition1 /> },
       { path: REFERENCES_PATH.slice(1), caseSensitive: true, element: <ReferencesPage /> },
       { path: 'tactics', caseSensitive: true, element: <TacticListPage /> },
       { path: 'tactics/new', caseSensitive: true, element: <NewTacticPage /> },
@@ -126,6 +130,15 @@ export const routes: RouteObject[] = [
         element: (
           <AdminRoute>
             <AdminCardPicturesPage />
+          </AdminRoute>
+        ),
+      },
+      {
+        path: 'admin/reports',
+        caseSensitive: true,
+        element: (
+          <AdminRoute>
+            <AdminReportsPage />
           </AdminRoute>
         ),
       },

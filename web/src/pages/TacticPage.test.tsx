@@ -336,6 +336,18 @@ describe('TacticPage', () => {
     }
   });
 
+  it('gives the hidden notice the admin’s reason on a second line (59.3)', async () => {
+    serve(loaded({ mine: true, visibility: 'link', hidden: true, hiddenReason: '부적절한 그림' }));
+    openAt();
+
+    await screen.findByRole('heading', { level: 1 });
+    const note = screen.getByRole('note');
+    expect(note.textContent).toBe(
+      '관리자가 숨긴 택틱입니다. 다른 사람에게는 보이지 않습니다.숨긴 이유: 부적절한 그림',
+    );
+    expect(note.querySelector('.read-notice-reason')?.textContent).toBe('숨긴 이유: 부적절한 그림');
+  });
+
   it('names the loading screen in the tab', () => {
     serve(heldAnswer().answer);
     openAt();

@@ -750,3 +750,56 @@ describe('a party brought back by an undo that drops a gone picture', () => {
     expect(fold()?.open).toBe(true);
   });
 });
+
+describe('the removal notice in the editor', () => {
+  const REMOVAL = {
+    count: 1,
+    reason: '저작권 침해 신고',
+    removedAt: '2026-12-14T05:30:00Z',
+    pictureIds: ['p_gone'],
+  };
+
+  it('tells the author at the top and on the card, until a picture is set or a save lands', async () => {
+    const server = editServer(
+      { [UPLOAD]: () => uploaded('p_new'), [PUT]: savedAnswer },
+      tacticWith({ s1: 'p_gone', s2: 'p_live' }, ['p_live'], { pictureRemovals: [REMOVAL] }),
+    );
+    await openEditor();
+
+    const notice = screen.getByRole('note');
+    expect(notice.textContent).toContain(
+      '관리자가 카드 그림 1장을 지웠습니다. 다른 사람에게는 그림 없이 보입니다.',
+    );
+    expect(notice.textContent).toContain('지운 이유: 저작권 침해 신고');
+    expect(within(notice).getByRole('link').getAttribute('href')).toBe(
+      'mailto:molluarchive.app@gmail.com',
+    );
+
+    openCard('코스트 6.5');
+    const line = card('s1').querySelector('.picture-reason') as HTMLElement;
+    expect(line.textContent).toBe(
+      '관리자가 이 카드의 그림을 지웠습니다. 지운 이유: 저작권 침해 신고',
+    );
+    expect(within(card('s1')).getByRole('button', { name: /그림 등록/ })).toBeTruthy();
+    // The generic note would say the same twice.
+    expect(card('s1').querySelector('.picture-note')).toBeNull();
+
+    // A new picture clears the card's line; the top notice stays until a save.
+    await choose('s1');
+    expect(card('s1').querySelector('.picture-reason')).toBeNull();
+    expect(screen.queryByRole('note')).not.toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: /^저장/ }));
+    await act(() => settle());
+    expect(server.sent.some((each) => `${each.method} ${each.url}` === PUT)).toBe(true);
+    expect(screen.queryByText(/카드 그림 1장을 지웠습니다/)).toBeNull();
+  });
+
+  it('shows nothing when the answer has no removals', async () => {
+    editServer({}, tacticWith({ s1: 'p_gone' }, []));
+    await openEditor();
+    expect(screen.queryByRole('note')).toBeNull();
+    openCard('코스트 6.5');
+    expect(card('s1').querySelector('.picture-reason')).toBeNull();
+  });
+});
