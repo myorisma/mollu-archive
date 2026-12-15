@@ -1,5 +1,6 @@
 package mollu.archive.admin
 
+import io.swagger.v3.oas.annotations.media.ArraySchema
 import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
@@ -62,7 +63,7 @@ class AdminMemberController(
     @ApiResponse(
         responseCode = "200",
         description = "The suspended members, the latest suspension first.",
-        content = [Content(schema = Schema(implementation = SuspendedMemberResponse::class))],
+        content = [Content(array = ArraySchema(schema = Schema(implementation = SuspendedMemberResponse::class)))],
     )
     @ApiResponse(
         responseCode = "403",

@@ -2511,7 +2511,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SuspendedMemberResponse"];
+                    "application/json": components["schemas"]["SuspendedMemberResponse"][];
                 };
             };
             /** @description `code`: `forbidden`. Not the admin. */

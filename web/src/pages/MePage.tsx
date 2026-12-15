@@ -33,6 +33,7 @@ import { VisitorGuide } from '../components/Guards';
 import { DiscordMark, GoogleMark } from '../components/LoginMarks';
 import { Namecard } from '../components/Namecard';
 import { PasskeySection } from '../components/PasskeySection';
+import { SuspensionNotice } from '../components/SuspensionNotice';
 import { codeMessage, errorMessage, hasCode } from '../errorMessages';
 import { PROVIDER_NAMES } from '../login';
 import { goTo } from '../navigation';
@@ -75,6 +76,7 @@ function MemberInfo({ me }: { me: Me }) {
       <h1 ref={heading} tabIndex={-1}>
         내 정보
       </h1>
+      <SuspensionNotice />
       <Namecard me={me} />
       <LoginMethods me={me} />
       <Leave me={me} />

@@ -1,5 +1,5 @@
 import { ApiError, type LikeResponse } from '../api';
-import { codeMessage, errorMessage } from '../errorMessages';
+import { codeMessage, errorMessage, suspendedText } from '../errorMessages';
 
 // The read screen's button row (direction.md 5.10 "읽기 화면 버튼 줄"): the like changes at the
 // press, before the answer, and goes back when the server says no. It also keeps the tactic in the
@@ -42,7 +42,8 @@ export type Failure =
 
 /**
  * The failure of a like or a fork (direction.md 5.10): 401 is the login window, 404 the
- * row's own sentence, the fork's 403 `tacticHidden` the hidden one, and anything else (another 403
+ * row's own sentence, the fork's 403 `tacticHidden` the hidden one, a 403 `writeSuspended` the
+ * suspended member's (design standard 59.5), and anything else (another 403
  * such as `csrf`, no answer, 5xx) the common sentence of the error list.
  */
 export function failureOf(error: unknown, press: 'like' | 'fork'): Failure {
@@ -52,6 +53,9 @@ export function failureOf(error: unknown, press: 'like' | 'fork'): Failure {
     if (press === 'fork' && error.status === 403 && error.code === 'tacticHidden') {
       return { kind: 'line', text: HIDDEN_FORK, hidden: true };
     }
+    if (error.status === 403 && error.code === 'writeSuspended') {
+      return { kind: 'line', text: suspendedText(press === 'fork' ? '복제할' : '좋아요를 누를') };
+    }
   }
   return { kind: 'line', text: errorMessage(error) };
 }
@@ -60,6 +64,7 @@ export function failureOf(error: unknown, press: 'like' | 'fork'): Failure {
 export const LOGIN_FOR = {
   like: '좋아요를 누를 수 있습니다.',
   fork: '복제해서 쓸 수 있습니다.',
+  report: '신고할 수 있습니다.',
 } as const;
 
 /** The share window's failure line when the session ended (401; 5.10), before the login link. */

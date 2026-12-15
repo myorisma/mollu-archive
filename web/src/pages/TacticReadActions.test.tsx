@@ -70,7 +70,7 @@ describe('the read screen’s button row', () => {
       within(row)
         .getAllByRole('button')
         .map((each) => each.getAttribute('aria-label') ?? each.textContent),
-    ).toEqual(['복제해서 쓰기', '팝업 창으로 보기 (새 창에서 열림)']);
+    ).toEqual(['복제해서 쓰기', '팝업 창으로 보기 (새 창에서 열림)', '신고']);
     // The fork is a quiet utility with its copy picture (direction.md 29.7).
     expect(button('복제해서 쓰기').className).toBe('tool-button');
     expect(button('복제해서 쓰기').querySelector('svg.tool-icon rect')).toBeTruthy();
