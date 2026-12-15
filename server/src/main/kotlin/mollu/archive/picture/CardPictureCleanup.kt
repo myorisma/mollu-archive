@@ -1,5 +1,6 @@
 package mollu.archive.picture
 
+import mollu.archive.admin.RecordRetention
 import mollu.archive.assets.AssetStore
 import mollu.archive.assets.AssetStores
 import mollu.archive.assets.AssetsProperties
@@ -41,7 +42,8 @@ import java.time.ZoneOffset
  *    stored [COPY_RETRY] after their creation: the job was lost or keeps failing.
  * 5. **Purge.** Removed rows past [KEEP_REMOVED] whose objects are gone are deleted, except while a
  *    live (not removed) picture of the same family remains (the admin record of a takedown).
- * 6. **Sweep.** Keys under `user/card-pictures/` older than the grace window that no row names are
+ * 6. **Records.** Moderation records and handled reports past their 3 years go ([RecordRetention]).
+ * 7. **Sweep.** Keys under `user/card-pictures/` older than the grace window that no row names are
  *    deleted from the store.
  *
  * The database steps run before the store is opened. A failure stops the run (exit code 1); what
@@ -53,6 +55,7 @@ class CardPictureCleanup(
     private val assets: AssetsProperties,
     private val clock: AuthClock,
     private val properties: CardPicturesProperties,
+    private val retention: RecordRetention,
     transactionManager: PlatformTransactionManager,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
@@ -66,6 +69,8 @@ class CardPictureCleanup(
         var deleteJobs = 0
         var copyJobs = 0
         var purged = 0
+        var records = 0
+        var reports = 0
         var swept = 0
         val opened = mutableListOf<AutoCloseable>()
         val error =
@@ -76,6 +81,10 @@ class CardPictureCleanup(
                 deleteJobs = writeDeleteJobs(now, orphans.filterValues { it }.keys)
                 copyJobs = writeCopyJobs(now)
                 purged = purge(now)
+                retention.purge(now).let { (r, p) ->
+                    records = r
+                    reports = p
+                }
                 val target = store ?: AssetStores.open(assets).also { (it as? AutoCloseable)?.let(opened::add) }
                 swept = sweep(target, now)
                 null
@@ -85,9 +94,10 @@ class CardPictureCleanup(
             } finally {
                 opened.forEach { it.close() }
             }
-        val result = CardPictureCleanupResult(orphaned, givenUp, deleteJobs, copyJobs, purged, swept, error)
+        val result =
+            CardPictureCleanupResult(orphaned, givenUp, deleteJobs, copyJobs, purged, records, reports, swept, error)
         val line =
-            "Card picture cleanup: {} orphaned, {} uploads given up, {} delete jobs, {} copy jobs, {} purged, {} swept{}"
+            "Card picture cleanup: {} orphaned, {} uploads given up, {} delete jobs, {} copy jobs, {} purged, {} records and {} reports past retention, {} swept{}"
         val args =
             arrayOf<Any>(
                 orphaned,
@@ -95,6 +105,8 @@ class CardPictureCleanup(
                 deleteJobs,
                 copyJobs,
                 purged,
+                records,
+                reports,
                 swept,
                 error?.let { "; the run stopped on $it" } ?: "",
             )
@@ -257,7 +269,7 @@ class CardPictureCleanup(
             ).execute()
     }
 
-    /** Step 6. */
+    /** Step 7. */
     private fun sweep(
         store: AssetStore,
         now: Instant,
@@ -313,6 +325,10 @@ data class CardPictureCleanupResult(
     val copyJobs: Int,
     /** Removed rows past the 30 days, deleted. */
     val purged: Int,
+    /** Moderation records past their retention, deleted. */
+    val records: Int,
+    /** Handled reports past their retention, deleted. */
+    val reports: Int,
     /** Keys under the prefix with no row, past the grace window, deleted from the store. */
     val swept: Int,
     val error: String?,
