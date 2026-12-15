@@ -14,6 +14,7 @@ import {
   EMPTY_DOCUMENT,
   editResponse,
   editServer,
+  RETREAT_GIMMICK,
 } from '../testing/editorFixtures';
 import { heldAnswer, isOff, notLoggedIn, problem, type Sent, settle } from '../testing/fakeServer';
 import { EXAMPLE } from '../testing/tacticFixtures';
@@ -703,6 +704,42 @@ describe('EditorPage', () => {
     ).toBeNull();
   });
 
+  // direction.md 56.2: only a gimmick with the student target flag has the "+", and its picker
+  // offers the party's members only.
+  it('gives 퇴각 a "+" that picks one of the party, and other gimmicks none', async () => {
+    const withRetreat = structuredClone(EXAMPLE);
+    const first = withRetreat.parties[0].steps[0];
+    if (first.kind !== 'card') throw new Error('s1 is a card');
+    first.blocks.push(
+      { type: 'gimmick', id: 'r1', gimmickId: 34 },
+      { type: 'gimmick', id: 'r2', gimmickId: 31 },
+    );
+    editServer({}, editResponse(withRetreat), [...COMMON_GIMMICKS, RETREAT_GIMMICK]);
+    await openEditor();
+
+    fireEvent.click(screen.getByRole('button', { name: '코스트 6.5' }));
+    const card = document.getElementById('card-s1') as HTMLElement;
+    expect(within(card).queryByRole('button', { name: '시험 공용 블록 대상 고르기' })).toBeNull();
+    fireEvent.click(within(card).getByRole('button', { name: '시험 퇴각 대상 고르기' }));
+
+    const list = screen.getByRole('list', { name: '대상 후보' });
+    const offered = within(list)
+      .getAllByRole('button')
+      .map((button) => button.textContent);
+    // The striker, then the special (the assist too); no 보스, gimmick or written-in one.
+    expect(offered).toEqual(['시험학생일', '시험학생이(수영복)']);
+    expect(screen.queryByRole('textbox', { name: '직접 입력' })).toBeNull();
+    await act(async () => {
+      fireEvent.click(within(list).getByRole('button', { name: /시험학생이\(수영복\)/ }));
+    });
+    const block = card.querySelector('[data-focus="block-r1"]') as HTMLElement;
+    expect(block.textContent).toContain('시험 퇴각, 대상 시험학생이(수영복)');
+    expect(document.activeElement).toBe(block);
+    expect(
+      within(card).getByRole('button', { name: '시험 퇴각 대상 시험학생이(수영복) 빼기' }),
+    ).toBeTruthy();
+  });
+
   it('saves, and says so', async () => {
     const server = serveExample({
       [PUT]: savedAnswer(4),
@@ -1157,6 +1194,7 @@ describe('EditorPage palette: the boss gimmicks', () => {
       category: null,
       displayOrder: id,
       playerAction: false,
+      studentTarget: false,
       ...changes,
     };
   }

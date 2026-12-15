@@ -131,7 +131,8 @@ object TacticSamples {
     fun gimmick(
         id: String,
         gimmickId: Long,
-    ): Block.Gimmick = Block.Gimmick(id, gimmickId)
+        target: Target? = null,
+    ): Block.Gimmick = Block.Gimmick(id, gimmickId, target)
 
     fun cost(value: String): Timing.Cost = Timing.Cost(BigDecimal(value))
 }

@@ -49,6 +49,8 @@ data class SeasonReference(
 data class GimmickReference(
     val id: Long,
     val bossKey: String?,
+    /** Its block may name one student of the party (spec 6.5-2). */
+    val studentTarget: Boolean,
 )
 
 /**
@@ -106,10 +108,10 @@ class JooqTacticReferences(
     override fun gimmicks(ids: Set<Long>): Map<Long, GimmickReference> {
         if (ids.isEmpty()) return emptyMap()
         return dsl
-            .select(GIMMICKS.ID, GIMMICKS.BOSS_KEY)
+            .select(GIMMICKS.ID, GIMMICKS.BOSS_KEY, GIMMICKS.STUDENT_TARGET)
             .from(GIMMICKS)
             .where(GIMMICKS.ID.`in`(ids))
-            .fetch { GimmickReference(it.value1()!!, it.value2()) }
+            .fetch { GimmickReference(it.value1()!!, it.value2(), it.value3()!!) }
             .associateBy { it.id }
     }
 

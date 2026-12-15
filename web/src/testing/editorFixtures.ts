@@ -78,8 +78,12 @@ function gimmick(id: number, name: string, active: boolean): Gimmick {
     category: null,
     displayOrder: id,
     playerAction: false,
+    studentTarget: false,
   };
 }
+
+/** A common block with the student target flag, on (퇴각, spec 6.2); not in [COMMON_GIMMICKS]. */
+export const RETREAT_GIMMICK: Gimmick = { ...gimmick(34, '시험 퇴각', true), studentTarget: true };
 
 /** 31 common and on, 33 common and off; 32 the boss's and off (the example uses 31 and 32). */
 export const COMMON_GIMMICKS: Gimmick[] = [

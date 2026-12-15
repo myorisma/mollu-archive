@@ -15,6 +15,8 @@ const REASONS: Record<TacticReason, true> = {
   unknownGimmick: true,
   unknownExTag: true,
   gimmickOfOtherBoss: true,
+  gimmickTargetNotAllowed: true,
+  gimmickTargetNotMember: true,
   startSkillNotMember: true,
   multipleAssists: true,
   studentTwiceInParty: true,

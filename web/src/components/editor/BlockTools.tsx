@@ -178,7 +178,10 @@ export function useBlockTools({
     const words = blockWords(block, names);
     const chosen = block.id === chosenBlock;
     const skill = block.type === 'ex' || block.type === 'basic' || block.type === 'copy';
-    const target = skill ? (block.target ?? null) : null;
+    // A gimmick with the student target flag takes one too (퇴각, direction.md 56.2).
+    const targetable =
+      skill || (block.type === 'gimmick' && names.gimmick(block.gimmickId).studentTarget);
+    const target = block.type === 'custom' ? null : (block.target ?? null);
     return {
       pressed: chosen,
       onPress: () => onChooseBlock(chosen ? null : block.id),
@@ -195,7 +198,7 @@ export function useBlockTools({
           </svg>
         </button>
       ),
-      addTarget: skill && target === null && (
+      addTarget: targetable && target === null && (
         <button
           type="button"
           className="block-tool target-add"

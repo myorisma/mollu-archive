@@ -14,14 +14,15 @@ import org.jooq.DSLContext
 
 // The names a card's blocks point at, for the read of one tactic and the list's card preview.
 
-/** The skill blocks' students and their student targets. */
+/** The skill blocks' students and the student targets of skill and gimmick blocks. */
 fun studentIdsOf(blocks: List<Block>): List<Int> =
     blocks.flatMap { block ->
         when (block) {
             is Block.Ex -> listOfNotNull(block.studentId, (block.target as? Target.Student)?.studentId)
             is Block.Basic -> listOfNotNull(block.studentId, (block.target as? Target.Student)?.studentId)
             is Block.Copy -> listOfNotNull(block.studentId, (block.target as? Target.Student)?.studentId)
-            is Block.Gimmick, is Block.Custom -> emptyList()
+            is Block.Gimmick -> listOfNotNull((block.target as? Target.Student)?.studentId)
+            is Block.Custom -> emptyList()
         }
     }
 
@@ -78,11 +79,11 @@ fun DSLContext.tacticStudents(
 /** The gimmick rows of [ids], in id order, switched-off ones included (spec 6.2). */
 fun DSLContext.tacticGimmicks(ids: Set<Long>): List<TacticGimmick> {
     if (ids.isEmpty()) return emptyList()
-    return select(GIMMICKS.ID, GIMMICKS.NAME, GIMMICKS.PLAYER_ACTION, GIMMICKS.ARROW_BEFORE)
+    return select(GIMMICKS.ID, GIMMICKS.NAME, GIMMICKS.PLAYER_ACTION, GIMMICKS.ARROW_BEFORE, GIMMICKS.STUDENT_TARGET)
         .from(GIMMICKS)
         .where(GIMMICKS.ID.`in`(ids))
         .orderBy(GIMMICKS.ID.asc())
-        .fetch { TacticGimmick(it.value1()!!, it.value2()!!, it.value3()!!, it.value4()!!) }
+        .fetch { TacticGimmick(it.value1()!!, it.value2()!!, it.value3()!!, it.value4()!!, it.value5()!!) }
 }
 
 /**

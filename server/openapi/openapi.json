@@ -3207,6 +3207,13 @@
           "id" : {
             "type" : "string"
           },
+          "target" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/Target"
+            }, {
+              "type" : "null"
+            } ]
+          },
           "type" : {
             "type" : "string",
             "const" : "gimmick"
@@ -3252,9 +3259,12 @@
           },
           "playerAction" : {
             "type" : "boolean"
+          },
+          "studentTarget" : {
+            "type" : "boolean"
           }
         },
-        "required" : [ "active", "arrowBefore", "displayOrder", "id", "name", "playerAction" ]
+        "required" : [ "active", "arrowBefore", "displayOrder", "id", "name", "playerAction", "studentTarget" ]
       },
       "GimmickTarget" : {
         "type" : "object",
@@ -4790,7 +4800,7 @@
           },
           "reason" : {
             "type" : "string",
-            "enum" : [ "unknownKind", "unsupportedSchemaVersion", "unknownStudent", "unknownGimmick", "gimmickOfOtherBoss", "unknownExTag", "startSkillNotMember", "multipleAssists", "studentTwiceInParty", "studentInTwoParties", "tooManyStartSkills", "duplicateStartSkill", "unknownBoss", "contentNotForBoss", "terrainNotForBoss", "armorTypeNotBossArmor", "difficultyTooHigh", "bossNotReleased", "unknownSeason", "seasonMismatch", "seasonNotRepresentative", "tooLarge", "tooLong", "tooMany", "invalidVideoUrl", "invalidText", "numberOutOfRange", "noUniqueItem", "startHpRequired", "invalidId", "duplicateId", "unknownPicture", "duplicatePicture", "pictureQuota", "unknownProperty", "invalidValue", "duplicateProperty", "duplicateSlot", "invalidTimeRemaining", "publishConditionUnmet", "malformedJson" ]
+            "enum" : [ "unknownKind", "unsupportedSchemaVersion", "unknownStudent", "unknownGimmick", "gimmickOfOtherBoss", "gimmickTargetNotAllowed", "gimmickTargetNotMember", "unknownExTag", "startSkillNotMember", "multipleAssists", "studentTwiceInParty", "studentInTwoParties", "tooManyStartSkills", "duplicateStartSkill", "unknownBoss", "contentNotForBoss", "terrainNotForBoss", "armorTypeNotBossArmor", "difficultyTooHigh", "bossNotReleased", "unknownSeason", "seasonMismatch", "seasonNotRepresentative", "tooLarge", "tooLong", "tooMany", "invalidVideoUrl", "invalidText", "numberOutOfRange", "noUniqueItem", "startHpRequired", "invalidId", "duplicateId", "unknownPicture", "duplicatePicture", "pictureQuota", "unknownProperty", "invalidValue", "duplicateProperty", "duplicateSlot", "invalidTimeRemaining", "publishConditionUnmet", "malformedJson" ]
           }
         },
         "required" : [ "path", "reason" ]
@@ -4825,9 +4835,12 @@
           },
           "playerAction" : {
             "type" : "boolean"
+          },
+          "studentTarget" : {
+            "type" : "boolean"
           }
         },
-        "required" : [ "arrowBefore", "id", "name", "playerAction" ]
+        "required" : [ "arrowBefore", "id", "name", "playerAction", "studentTarget" ]
       },
       "TacticListItem" : {
         "type" : "object",

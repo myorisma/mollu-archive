@@ -45,3 +45,16 @@ export function targetCandidates(
     .map((gimmick): Target => ({ kind: 'gimmick', gimmickId: gimmick.id }));
   return [...strikers, { kind: 'boss' }, ...gimmicks];
 }
+
+/**
+ * The students offered for a 퇴각 block of party [party] (direction.md 56.2): the party's members,
+ * strikers then specials, each in their slots. No boss, gimmick or written-in target: the server
+ * takes only a member (spec 6.5-2).
+ */
+export function memberCandidates(document: TacticDocument, party: number): Target[] {
+  const members = document.parties[party]?.members ?? [];
+  const order = (slot: string) => `${slot.startsWith('striker') ? 0 : 1}${slot}`;
+  return members
+    .toSorted((a, b) => order(a.slot).localeCompare(order(b.slot)))
+    .map((member): Target => ({ kind: 'student', studentId: member.studentId }));
+}

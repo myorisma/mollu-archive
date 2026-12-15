@@ -21,6 +21,8 @@ const REASONS: Record<TacticReason, string> = {
   unknownGimmick: '없는 기믹입니다. 블록을 삭제하거나 다른 기믹을 골라 주세요.',
   unknownExTag: '이 학생의 EX 단계 태그가 아닙니다. 블록을 삭제하거나 다른 태그를 골라 주세요.',
   gimmickOfOtherBoss: '다른 보스의 기믹입니다. 블록을 삭제하거나 이 보스의 기믹을 골라 주세요.',
+  gimmickTargetNotAllowed: '대상을 정할 수 없는 기믹입니다. 대상을 빼 주세요.',
+  gimmickTargetNotMember: '기믹의 대상이 이 파티에 없는 학생입니다. 대상을 빼고 다시 골라 주세요.',
   // The composition rules (spec 6.5; plan 3.5).
   startSkillNotMember: '파티에 없는 학생이 시작 스킬에 있습니다. 시작 스킬에서 빼 주세요.',
   multipleAssists: `조력자는 택틱 전체에 ${TACTIC_LIMITS.ASSISTS_PER_TACTIC}명입니다. 다른 조력자를 빼 주세요.`,

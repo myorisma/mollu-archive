@@ -174,6 +174,12 @@ class TacticValidator(
         /** An `ex` block's tag, its student and the path of `exTagId`. */
         private val exTagRefs = mutableListOf<Triple<Long, Int, String>>()
 
+        /** A gimmick block's target, with its gimmick, its party's members and the block's path. */
+        private val gimmickTargets = mutableListOf<GimmickTargetRef>()
+
+        /** The students of the party being checked, for its gimmick blocks' targets. */
+        private var members: Set<Int> = emptySet()
+
         /** A member with a `uniqueItemTier`: its student and the path of the tier. */
         private val uniqueItemRefs = mutableListOf<Pair<Int, String>>()
 
@@ -208,6 +214,7 @@ class TacticValidator(
             }
 
             val memberIds = party.members.map { it.studentId }.toSet()
+            members = memberIds
             party.startSkills.forEachIndexed { s, studentId ->
                 if (studentId !in memberIds) errors.add(TacticReason.START_SKILL_NOT_MEMBER, "$path/startSkills/$s")
             }
@@ -330,6 +337,10 @@ class TacticValidator(
 
                 is Block.Gimmick -> {
                     gimmickRefs += block.gimmickId to "$path/gimmickId"
+                    block.target?.let { target ->
+                        if (target is Target.Student) studentRefs += target.studentId to "$path/target/studentId"
+                        gimmickTargets += GimmickTargetRef(block.gimmickId, target, members, path)
+                    }
                 }
 
                 is Block.Custom -> {
@@ -424,6 +435,20 @@ class TacticValidator(
 
                     gimmick.bossKey != null && gimmick.bossKey != bossKey -> {
                         errors.add(TacticReason.GIMMICK_OF_OTHER_BOSS, path)
+                    }
+                }
+            }
+            // A target only on a gimmick with the student target flag, and only a member of the party
+            // (from 2026-12-15). An unknown gimmick or student is named once, above.
+            gimmickTargets.forEach { (gimmickId, target, members, path) ->
+                val gimmick = gimmicks[gimmickId] ?: return@forEach
+                when {
+                    !gimmick.studentTarget || target !is Target.Student -> {
+                        errors.add(TacticReason.GIMMICK_TARGET_NOT_ALLOWED, "$path/target")
+                    }
+
+                    target.studentId in students && target.studentId !in members -> {
+                        errors.add(TacticReason.GIMMICK_TARGET_NOT_MEMBER, "$path/target/studentId")
                     }
                 }
             }
@@ -555,3 +580,11 @@ class TacticValidator(
         val TIME_REMAINING = Regex("^[0-9]{2}:[0-5][0-9]\\.[0-9]{3}$")
     }
 }
+
+/** A gimmick block's [target], its [gimmickId], the students of its party and the block's path. */
+private data class GimmickTargetRef(
+    val gimmickId: Long,
+    val target: Target,
+    val members: Set<Int>,
+    val path: String,
+)

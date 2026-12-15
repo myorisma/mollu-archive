@@ -13,7 +13,7 @@ describe('TacticNames', () => {
           attackType: 'pierce',
         },
       ],
-      [{ id: 32, name: '시험 부위', playerAction: true, arrowBefore: true }],
+      [{ id: 32, name: '시험 부위', playerAction: true, arrowBefore: true, studentTarget: false }],
     );
 
     expect(names.student(10001)).toEqual({
@@ -33,6 +33,7 @@ describe('TacticNames', () => {
       name: '시험 부위',
       playerAction: true,
       arrowBefore: true,
+      studentTarget: false,
     });
   });
 
@@ -81,6 +82,7 @@ describe('TacticNames', () => {
       name: UNKNOWN_GIMMICK,
       playerAction: false,
       arrowBefore: false,
+      studentTarget: false,
     });
     expect(names.student(9).formNo).toBeNull();
     expect(names.student(9).attackType).toBeNull();

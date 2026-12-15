@@ -177,7 +177,7 @@ class GimmickImportTest : BaseDataDbTest() {
             json.readTree(
                 """
                 {"id":103,"name":"크레인","category":"field_object","playerAction":true,
-                 "displayOrder":1,"active":true,"arrowBefore":true}
+                 "displayOrder":1,"active":true,"arrowBefore":true,"studentTarget":false}
                 """,
             ),
             crane,

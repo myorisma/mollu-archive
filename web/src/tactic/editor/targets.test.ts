@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TacticDocument } from '../../api';
 import { EXAMPLE } from '../../testing/tacticFixtures';
-import { gimmicksInDocument, targetCandidates } from './targets';
+import { gimmicksInDocument, memberCandidates, targetCandidates } from './targets';
 
 const twoStrikers: TacticDocument = {
   schemaVersion: 2,
@@ -48,6 +48,19 @@ describe('targetCandidates', () => {
       { kind: 'gimmick', gimmickId: 32 },
       { kind: 'gimmick', gimmickId: 40 },
     ]);
+  });
+});
+
+// direction.md 56.2: a 퇴각 block names one of its party's members, strikers then specials.
+describe('memberCandidates', () => {
+  it("offers this party's members only, strikers then specials, each in slot order", () => {
+    expect(memberCandidates(twoStrikers, 0)).toEqual([
+      { kind: 'student', studentId: 1 },
+      { kind: 'student', studentId: 3 },
+      { kind: 'student', studentId: 9 },
+    ]);
+    expect(memberCandidates(twoStrikers, 1)).toEqual([{ kind: 'student', studentId: 5 }]);
+    expect(memberCandidates(twoStrikers, 2)).toEqual([]);
   });
 });
 
