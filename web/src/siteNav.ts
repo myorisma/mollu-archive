@@ -126,7 +126,7 @@ export const SITE_NAV: readonly SiteNavGroup[] = [
       { href: '/admin/card-pictures', label: '그림 지우기' },
       { href: '/admin/gimmicks', label: '기믹 목록', comingSoon: true },
       { href: '/admin/gimmick-proposals', label: '기믹 제안', comingSoon: true },
-      { href: '/admin/reports', label: '신고', comingSoon: true },
+      { href: '/admin/reports', label: '신고' },
       { href: '/admin/settings', label: '설정' },
     ],
   },

@@ -4296,6 +4296,10 @@
           "publicId" : {
             "type" : "string"
           },
+          "removedPictures" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "score" : {
             "type" : [ "string", "null" ]
           },
@@ -4321,7 +4325,7 @@
             "enum" : [ "private", "link", "public" ]
           }
         },
-        "required" : [ "armorType", "boss", "content", "createdAt", "difficulty", "hasDraft", "hidden", "likeCount", "liked", "partyCount", "preview", "publicId", "students", "terrain", "title", "updatedAt", "visibility" ]
+        "required" : [ "armorType", "boss", "content", "createdAt", "difficulty", "hasDraft", "hidden", "likeCount", "liked", "partyCount", "preview", "publicId", "removedPictures", "students", "terrain", "title", "updatedAt", "visibility" ]
       },
       "MyTacticListResponse" : {
         "type" : "object",
@@ -4531,6 +4535,29 @@
           }
         },
         "required" : [ "kind", "runType", "startsAt", "studentIds" ]
+      },
+      "PictureRemoval" : {
+        "type" : "object",
+        "properties" : {
+          "count" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pictureIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "removedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "count", "pictureIds", "reason", "removedAt" ]
       },
       "PortraitFace" : {
         "type" : "object",
@@ -5421,6 +5448,12 @@
           "hiddenReason" : {
             "type" : [ "string", "null" ]
           },
+          "pictureRemovals" : {
+            "type" : [ "array", "null" ],
+            "items" : {
+              "$ref" : "#/components/schemas/PictureRemoval"
+            }
+          },
           "pictures" : {
             "type" : "object",
             "additionalProperties" : {
@@ -5685,6 +5718,12 @@
           },
           "mine" : {
             "type" : "boolean"
+          },
+          "pictureRemovals" : {
+            "type" : [ "array", "null" ],
+            "items" : {
+              "$ref" : "#/components/schemas/PictureRemoval"
+            }
           },
           "pictures" : {
             "type" : "object",
