@@ -152,9 +152,18 @@ class TacticStoredJsonLogTest : GoogleLoginTest() {
         return reply.json["publicId"].asString()
     }
 
-    /** A public tactic storing [document]; the default fails at its second step, a card with an unknown item. */
+    /**
+     * A public tactic storing [document]; the default fails at its second step, a card with an unknown
+     * item. Its public id starts with "eyJ", as a random one now and then does: the log names it, and
+     * that is no leak.
+     */
     private fun brokenTactic(document: String = BROKEN_DOCUMENT): String {
-        val publicId = create()
+        val publicId = EYJ_PUBLIC_ID
+        dsl
+            .update(TACTICS)
+            .set(TACTICS.PUBLIC_ID, publicId)
+            .where(TACTICS.PUBLIC_ID.eq(create()))
+            .execute()
         val now = clock.now().atOffset(ZoneOffset.UTC)
         dsl
             .update(TACTICS)
@@ -187,6 +196,9 @@ class TacticStoredJsonLogTest : GoogleLoginTest() {
     private companion object {
         const val CREATE_BODY =
             """{"bossKey":"alpha","content":"total_assault","terrain":"outdoor","armorType":"heavy","difficulty":"insane"}"""
+
+        /** 22 base64url characters, as a random public id, that start like base64url JSON. */
+        const val EYJ_PUBLIC_ID = "eyJicm9rZW4tc3RvcmVkLQ"
 
         const val MEMO_MARKER = "memo-marker-text"
         const val NAME_MARKER = "leakMarkerName"
