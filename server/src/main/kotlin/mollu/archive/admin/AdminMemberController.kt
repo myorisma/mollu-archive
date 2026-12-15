@@ -1,0 +1,184 @@
+package mollu.archive.admin
+
+import io.swagger.v3.oas.annotations.media.Content
+import io.swagger.v3.oas.annotations.media.Schema
+import io.swagger.v3.oas.annotations.responses.ApiResponse
+import mollu.archive.account.AccountError
+import mollu.archive.account.AccountException
+import mollu.archive.account.Role
+import mollu.archive.jooq.tables.references.USERS
+import mollu.archive.security.AuthClock
+import mollu.archive.security.CurrentMember
+import mollu.archive.security.SecurityConfig
+import org.jooq.DSLContext
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication
+import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
+import org.springframework.http.ProblemDetail
+import org.springframework.security.access.prepost.PreAuthorize
+import org.springframework.transaction.annotation.Transactional
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.ResponseStatus
+import org.springframework.web.bind.annotation.RestController
+import java.time.Instant
+import java.time.ZoneOffset
+
+data class SuspensionRequest(
+    /** Why, for the moderation log: 1-500 characters after trimming. */
+    val reason: String? = null,
+)
+
+data class SuspendedMemberResponse(
+    val id: Long,
+    /** As stored: without the screen's " 선생님". */
+    val displayName: String,
+    val suspendedAt: Instant,
+)
+
+/**
+ * 쓰기 정지 for the admin (spec 7 `/admin/users/{id}/suspend`, `/unsuspend`, 11.4; gates plan P3).
+ * The member is found from a report row (Step 14's reports) and lifted from the list on
+ * `/admin/settings`; there is no member search (main's pick, 2026-12-15). Each change is one
+ * `moderation_actions` row; asking again for the state a member is in changes and logs nothing.
+ * What the suspension refuses: [mollu.archive.security.WriteSuspensionFilter].
+ */
+@RestController
+@RequestMapping("/api/v1/admin/users")
+@ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
+@PreAuthorize("hasRole('${SecurityConfig.ADMIN}')")
+class AdminMemberController(
+    private val dsl: DSLContext,
+    private val current: CurrentMember,
+    private val clock: AuthClock,
+    private val log: ModerationLog,
+) {
+    @GetMapping("/suspended")
+    @ApiResponse(
+        responseCode = "200",
+        description = "The suspended members, the latest suspension first.",
+        content = [Content(schema = Schema(implementation = SuspendedMemberResponse::class))],
+    )
+    @ApiResponse(
+        responseCode = "403",
+        description = "`code`: `forbidden`. Not the admin.",
+        content = [Content(mediaType = PROBLEM, schema = Schema(implementation = ProblemDetail::class))],
+    )
+    @Transactional(readOnly = true)
+    fun suspendedMembers(): List<SuspendedMemberResponse> =
+        dsl
+            .select(USERS.ID, USERS.DISPLAY_NAME, USERS.WRITE_SUSPENDED_AT)
+            .from(USERS)
+            .where(USERS.WRITE_SUSPENDED_AT.isNotNull)
+            .orderBy(USERS.WRITE_SUSPENDED_AT.desc(), USERS.ID.desc())
+            .fetch { SuspendedMemberResponse(it.value1()!!, it.value2()!!, it.value3()!!.toInstant()) }
+
+    @PostMapping("/{id}/suspend")
+    @ApiResponse(
+        responseCode = "200",
+        description = "Suspended, now or already (then the first time stays and nothing is logged).",
+        content = [Content(schema = Schema(implementation = SuspendedMemberResponse::class))],
+    )
+    @ApiResponse(
+        responseCode = "400",
+        description = "`code`: `invalidReason` or `adminNotSuspendable`.",
+        content = [Content(mediaType = PROBLEM, schema = Schema(implementation = ProblemDetail::class))],
+    )
+    @ApiResponse(
+        responseCode = "403",
+        description = "`code`: `forbidden` or `csrf`.",
+        content = [Content(mediaType = PROBLEM, schema = Schema(implementation = ProblemDetail::class))],
+    )
+    @ApiResponse(
+        responseCode = "404",
+        description = "`code`: `memberNotFound`.",
+        content = [Content(mediaType = PROBLEM, schema = Schema(implementation = ProblemDetail::class))],
+    )
+    @Transactional
+    fun suspend(
+        @PathVariable id: Long,
+        @RequestBody body: SuspensionRequest,
+    ): SuspendedMemberResponse {
+        val reason = reasonOf(body)
+        val name = memberName(id)
+        val now = clock.now().atOffset(ZoneOffset.UTC)
+        val changed =
+            dsl
+                .update(USERS)
+                .set(USERS.WRITE_SUSPENDED_AT, now)
+                .where(USERS.ID.eq(id).and(USERS.WRITE_SUSPENDED_AT.isNull))
+                .execute()
+        if (changed == 1) log.member(adminId(), id, name, SUSPEND_WRITING, reason)
+        val at = dsl.fetchValue(USERS.WRITE_SUSPENDED_AT, USERS.ID.eq(id))!!
+        return SuspendedMemberResponse(id, name, at.toInstant())
+    }
+
+    @PostMapping("/{id}/unsuspend")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @ApiResponse(responseCode = "204", description = "Writing is open again, now or already (then nothing is logged).")
+    @ApiResponse(
+        responseCode = "400",
+        description = "`code`: `invalidReason`.",
+        content = [Content(mediaType = PROBLEM, schema = Schema(implementation = ProblemDetail::class))],
+    )
+    @ApiResponse(
+        responseCode = "403",
+        description = "`code`: `forbidden` or `csrf`.",
+        content = [Content(mediaType = PROBLEM, schema = Schema(implementation = ProblemDetail::class))],
+    )
+    @ApiResponse(
+        responseCode = "404",
+        description = "`code`: `memberNotFound`.",
+        content = [Content(mediaType = PROBLEM, schema = Schema(implementation = ProblemDetail::class))],
+    )
+    @Transactional
+    fun unsuspend(
+        @PathVariable id: Long,
+        @RequestBody body: SuspensionRequest,
+    ) {
+        val reason = reasonOf(body)
+        val name = memberName(id)
+        val changed =
+            dsl
+                .update(USERS)
+                .setNull(USERS.WRITE_SUSPENDED_AT)
+                .where(USERS.ID.eq(id).and(USERS.WRITE_SUSPENDED_AT.isNotNull))
+                .execute()
+        if (changed == 1) log.member(adminId(), id, name, UNSUSPEND_WRITING, reason)
+    }
+
+    /** The member's display name; the admin is never suspended (the filter would not hold them either). */
+    private fun memberName(id: Long): String {
+        val row =
+            dsl
+                .select(USERS.DISPLAY_NAME, USERS.ROLE)
+                .from(USERS)
+                .where(USERS.ID.eq(id))
+                .fetchOne()
+                ?: throw AccountException(AccountError.MEMBER_NOT_FOUND)
+        if (row.value2() == Role.ADMIN.code) throw AccountException(AccountError.ADMIN_NOT_SUSPENDABLE)
+        return row.value1()!!
+    }
+
+    private fun adminId(): Long = current.id() ?: throw AccountException(AccountError.NOT_A_MEMBER)
+
+    companion object {
+        private const val PROBLEM = MediaType.APPLICATION_PROBLEM_JSON_VALUE
+        const val SUSPEND_WRITING = "suspendWriting"
+        const val UNSUSPEND_WRITING = "unsuspendWriting"
+
+        /** The longest reason, in code points. */
+        const val REASON_MAX = 500
+
+        fun reasonOf(body: SuspensionRequest): String {
+            val reason = body.reason?.trim().orEmpty()
+            if (reason.isEmpty() || reason.codePointCount(0, reason.length) > REASON_MAX) {
+                throw AccountException(AccountError.INVALID_REASON)
+            }
+            return reason
+        }
+    }
+}

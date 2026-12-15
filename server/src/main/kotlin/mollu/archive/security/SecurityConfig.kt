@@ -2,6 +2,7 @@ package mollu.archive.security
 
 import jakarta.servlet.DispatcherType
 import mollu.archive.account.UserAccountRepository
+import org.jooq.DSLContext
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -71,6 +72,7 @@ class SecurityConfig {
         passkeySuccess: PasskeyLoginSuccessHandler,
         passkeyFailure: PasskeyLoginFailureHandler,
         users: UserAccountRepository,
+        dsl: DSLContext,
     ): SecurityFilterChain {
         val registrations = providers.registrations
         http {
@@ -221,6 +223,8 @@ class SecurityConfig {
         // adds its registration filter after the rules as well, but while the chain is built, so
         // this one, added first, runs first: after the member check, before the registration.
         http.addFilterAfter(PasskeyLabelFilter(), AuthorizationFilter::class.java)
+        // 쓰기 정지 (spec 11.4): after the rules too, so only a member's checked writes are looked up.
+        http.addFilterAfter(WriteSuspensionFilter(dsl), AuthorizationFilter::class.java)
         return http.build()
     }
 

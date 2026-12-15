@@ -101,6 +101,7 @@ class MemberService(
                     NamecardLineMode.CUSTOM -> user.namecardLine
                     NamecardLineMode.HIDDEN -> null
                 },
+            writeSuspended = user.writeSuspendedAt != null,
         )
     }
 }

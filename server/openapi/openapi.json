@@ -384,6 +384,197 @@
           }
         },
         "tags" : [ "admin-settings-controller" ]
+      },
+      "put" : {
+        "operationId" : "changeAdminSettings",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AdminSettingsRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminSettingsResponse"
+                }
+              }
+            },
+            "description" : "The settings as they are now."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `forbidden` (not the admin) or `csrf`."
+          }
+        },
+        "tags" : [ "admin-settings-controller" ]
+      }
+    },
+    "/api/v1/admin/users/suspended" : {
+      "get" : {
+        "operationId" : "suspendedMembers",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SuspendedMemberResponse"
+                }
+              }
+            },
+            "description" : "The suspended members, the latest suspension first."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `forbidden`. Not the admin."
+          }
+        },
+        "tags" : [ "admin-member-controller" ]
+      }
+    },
+    "/api/v1/admin/users/{id}/suspend" : {
+      "post" : {
+        "operationId" : "suspend",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SuspensionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SuspendedMemberResponse"
+                }
+              }
+            },
+            "description" : "Suspended, now or already (then the first time stays and nothing is logged)."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `invalidReason` or `adminNotSuspendable`."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `forbidden` or `csrf`."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `memberNotFound`."
+          }
+        },
+        "tags" : [ "admin-member-controller" ]
+      }
+    },
+    "/api/v1/admin/users/{id}/unsuspend" : {
+      "post" : {
+        "operationId" : "unsuspend",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SuspensionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "Writing is open again, now or already (then nothing is logged)."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `invalidReason`."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `forbidden` or `csrf`."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `memberNotFound`."
+          }
+        },
+        "tags" : [ "admin-member-controller" ]
       }
     },
     "/api/v1/bosses" : {
@@ -2209,6 +2400,15 @@
         },
         "required" : [ "code", "detail", "status", "title" ]
       },
+      "AdminSettingsRequest" : {
+        "type" : "object",
+        "properties" : {
+          "signupOpen" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "signupOpen" ]
+      },
       "AdminSettingsResponse" : {
         "type" : "object",
         "properties" : {
@@ -3501,9 +3701,12 @@
           "role" : {
             "type" : "string",
             "enum" : [ "member", "admin" ]
+          },
+          "writeSuspended" : {
+            "type" : "boolean"
           }
         },
-        "required" : [ "displayName", "identities", "joinedAt", "namecardBackground", "namecardLineMode", "role" ]
+        "required" : [ "displayName", "identities", "joinedAt", "namecardBackground", "namecardLineMode", "role", "writeSuspended" ]
       },
       "Member" : {
         "type" : "object",
@@ -4640,6 +4843,31 @@
           }
         },
         "required" : [ "kind", "studentId" ]
+      },
+      "SuspendedMemberResponse" : {
+        "type" : "object",
+        "properties" : {
+          "displayName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "suspendedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "displayName", "id", "suspendedAt" ]
+      },
+      "SuspensionRequest" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : [ "string", "null" ]
+          }
+        }
       },
       "TacticAuthor" : {
         "type" : "object",

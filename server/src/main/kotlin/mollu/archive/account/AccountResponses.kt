@@ -96,6 +96,8 @@ data class MeResponse(
      * own line when there is none; with `custom` the own line; with `hidden` none. Left out: no line.
      */
     val cardLine: String? = null,
+    /** 쓰기 정지 (spec 11.4): the writes others see are refused with `writeSuspended` until lifted. */
+    val writeSuspended: Boolean = false,
 )
 
 data class IdentityResponse(

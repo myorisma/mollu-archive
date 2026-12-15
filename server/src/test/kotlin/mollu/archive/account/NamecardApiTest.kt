@@ -86,7 +86,15 @@ class NamecardApiTest : AccountDbTest() {
         val id = insertMember("card-new")
         val card = me(id)
         assertEquals(
-            setOf("displayName", "role", "joinedAt", "identities", "namecardBackground", "namecardLineMode"),
+            setOf(
+                "displayName",
+                "role",
+                "joinedAt",
+                "identities",
+                "namecardBackground",
+                "namecardLineMode",
+                "writeSuspended",
+            ),
             card.propertyNames().toSet(),
         )
         assertEquals("sky", card["namecardBackground"].asString())
