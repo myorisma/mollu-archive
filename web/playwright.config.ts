@@ -190,6 +190,8 @@ export default defineConfig({
         '-jar',
         `"${jar}"`,
         ...fakeProviderAddresses.map((a) => `"${a}"`),
+        // Every test signs up from 127.0.0.1: the write limits ×1000 (spec 11.4).
+        '--mollu.rate-limit.scale=1000',
       ].join(' '),
       // Tomcat's line has the port; the app answers once Spring says it has started.
       wait: { stdout: /Tomcat started on port (?<mollu_e2e_jar_port>\d+)[\s\S]*\bStarted \S+ in / },

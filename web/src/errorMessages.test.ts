@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError, type ErrorCode } from './api';
-import { codeMessage, errorMessage, hasCode } from './errorMessages';
+import { codeMessage, errorMessage, hasCode, tooManyText } from './errorMessages';
 
 // Every code of the server, once: the type makes the list complete.
 const CODES: Record<ErrorCode, true> = {
   unauthenticated: true,
   forbidden: true,
   csrf: true,
+  tooManyRequests: true,
   noPendingIdentity: true,
   termsVersionChanged: true,
   ageNotConfirmed: true,
@@ -59,6 +60,7 @@ describe('errorMessage', () => {
     ['unauthenticated', '로그인이 만료되었습니다'],
     ['signupClosed', '가입하는 사이에 가입이 닫혔습니다'],
     ['tacticNotFound', '없거나 볼 수 없는 택틱입니다'],
+    ['tooManyRequests', '요청이 많습니다'],
   ] as const)('says what %s means', (code, words) => {
     expect(errorMessage(new ApiError(401, code))).toContain(words);
   });
@@ -70,6 +72,18 @@ describe('errorMessage', () => {
     expect(errorMessage(error)).toBe(
       `요청을 처리하지 못했습니다. 잠시 뒤 다시 시도해 주세요. ${status}`,
     );
+  });
+
+  // The write limits (spec 11.4): the wait from Retry-After, in seconds or, from 60, in minutes.
+  it.each([
+    [30, '요청이 많습니다. 30초 뒤에 다시 해 주세요.'],
+    [59, '요청이 많습니다. 59초 뒤에 다시 해 주세요.'],
+    [60, '요청이 많습니다. 1분 뒤에 다시 해 주세요.'],
+    [61, '요청이 많습니다. 2분 뒤에 다시 해 주세요.'],
+    [3600, '요청이 많습니다. 60분 뒤에 다시 해 주세요.'],
+  ])('says to wait %i seconds as the server said', (seconds, sentence) => {
+    expect(errorMessage(new ApiError(429, 'tooManyRequests', {}, seconds))).toBe(sentence);
+    expect(tooManyText(seconds)).toBe(sentence);
   });
 
   it('says the server could not be reached when fetch rejects', () => {

@@ -705,7 +705,9 @@ test('each party keeps its folded table through a removal, its undo and its redo
   });
   await openEditor(page, publicId);
   const tabs = page.locator('.party-tab');
-  const history = (name: string) => page.getByRole('button', { name, exact: true }).first();
+  // By the keys: on a fine pointer the header has no undo buttons (direction.md 57.2).
+  const history = (name: '실행 취소' | '다시 실행') =>
+    page.keyboard.press(name === '실행 취소' ? 'Control+z' : 'Control+Shift+z');
 
   await page.locator('.party-panel:not([hidden]) .growth > summary').click();
   await expect(table(page)).toBeHidden();
@@ -717,17 +719,17 @@ test('each party keeps its folded table through a removal, its undo and its redo
   await expect(tabs).toHaveText(['나']);
   await expect(table(page)).toBeVisible();
 
-  await history('실행 취소').click();
+  await history('실행 취소');
   await expect(tabs).toHaveText(['가', '나']);
   await expect(tabs.first()).toHaveAttribute('aria-selected', 'true');
   await expect(table(page)).toBeHidden();
   await tabs.nth(1).click();
   await expect(table(page)).toBeVisible();
 
-  await history('다시 실행').click();
+  await history('다시 실행');
   await expect(tabs).toHaveText(['나']);
   await expect(table(page)).toBeVisible();
-  await history('실행 취소').click();
+  await history('실행 취소');
   await tabs.first().click();
   await expect(table(page)).toBeHidden();
 });
