@@ -267,7 +267,11 @@ export function StepsEditor({
     [steps, errors, party],
   );
 
-  function add(kind: 'card' | 'divider') {
+  /**
+   * The header's adders put the step right after the chosen one, or at the end; the slot at the
+   * list's end always at the end (direction.md 57.1).
+   */
+  function add(kind: 'card' | 'divider', where: 'chosen' | 'end') {
     if (full) {
       // On at the limit (51.4): the status line shows it, the live region says it, each press.
       const text = `한 파티의 카드와 구분선은 최대 ${TACTIC_LIMITS.STEPS_PER_PARTY}개까지입니다.`;
@@ -276,16 +280,17 @@ export function StepsEditor({
       return;
     }
     const id = crypto.randomUUID();
+    const after = where === 'chosen' ? chosen : null;
     edit((now) =>
-      kind === 'card' ? addCard(now, party, chosen, id) : addDivider(now, party, chosen, '', id),
+      kind === 'card' ? addCard(now, party, after, id) : addDivider(now, party, after, '', id),
     );
     onChoose(id);
     onChooseBlock(null);
-    // Say where it went: the slot sits at the end, but a chosen step takes it right after itself.
-    const where = steps.some((step) => step.id === chosen)
-      ? `${cardCalled(steps, chosen as string)} 바로 뒤에`
+    // Say where it went: the end, or right after the chosen step.
+    const place = steps.some((step) => step.id === after)
+      ? `${cardCalled(steps, after as string)} 바로 뒤에`
       : '맨 끝에';
-    announce(`${kind === 'card' ? '카드를' : '구분선을'} ${where} 추가했습니다.`);
+    announce(`${kind === 'card' ? '카드를' : '구분선을'} ${place} 추가했습니다.`);
     focusLater(stepFocus(id));
   }
 
@@ -334,14 +339,15 @@ export function StepsEditor({
   const hint = full
     ? `한 파티의 카드와 구분선은 ${TACTIC_LIMITS.STEPS_PER_PARTY}개까지입니다.`
     : chosen
-      ? '고른 카드 바로 뒤에 들어갑니다.'
-      : '맨 끝에 들어갑니다. 카드를 고르면 그 바로 뒤에 들어갑니다.';
+      ? '위 버튼은 고른 카드 바로 뒤에 넣습니다.'
+      : '위 버튼은 맨 끝에 넣습니다.';
   const off = (on: boolean) => (on ? undefined : true);
 
   return (
     <section className="steps-box surface" aria-labelledby={titleId} onClickCapture={focusPressed}>
-      {/* The fixed header (direction.md 29.8): the title with the count, 실행 취소 and 다시 실행,
-          and one status line under them. The adders are the slot at the list's end (32.8). */}
+      {/* The fixed header (direction.md 29.8, 57.2): the title with the count, the quiet adders,
+          then the key hint (fine pointer) or the 실행 취소 and 다시 실행 icons (coarse pointer;
+          CSS shows one), and one status line under them. */}
       <div className="steps-head">
         <div className="steps-head-row">
           <h3 id={titleId} className="steps-title">
@@ -351,7 +357,27 @@ export function StepsEditor({
               {steps.length}/{TACTIC_LIMITS.STEPS_PER_PARTY}
             </span>
           </h3>
-          <span className="steps-head-push" />
+          <button
+            type="button"
+            className="text-action steps-head-add"
+            aria-label="카드 추가"
+            aria-describedby={hintId}
+            onClick={() => add('card', 'chosen')}
+          >
+            + 카드
+          </button>
+          <button
+            type="button"
+            className="text-action steps-head-add"
+            aria-label="구분선 추가"
+            aria-describedby={hintId}
+            onClick={() => add('divider', 'chosen')}
+          >
+            + 구분선
+          </button>
+          <span className="steps-keys" aria-hidden="true">
+            <kbd>Ctrl</kbd>+<kbd>Z</kbd> 실행 취소
+          </span>
           <button
             type="button"
             className="tool-button steps-history"
@@ -496,20 +522,18 @@ export function StepsEditor({
           <span className="steps-add-buttons">
             <button
               type="button"
-              className="tool-button"
+              className="ig-sub is-compact"
               data-focus={ADD_CARD}
               aria-label="카드 추가"
-              aria-describedby={hintId}
-              onClick={() => add('card')}
+              onClick={() => add('card', 'end')}
             >
               + 카드
             </button>
             <button
               type="button"
-              className="tool-button"
+              className="ig-sub is-compact"
               aria-label="구분선 추가"
-              aria-describedby={hintId}
-              onClick={() => add('divider')}
+              onClick={() => add('divider', 'end')}
             >
               + 구분선
             </button>
@@ -1013,46 +1037,75 @@ function DividerItem({
   drag: CardDrag;
 }) {
   const { edit } = useEditor();
-  const labelId = useId();
+  const name = step.label.trim();
   return (
     <li ref={drag.itemRef} className={chosen ? 'step-divider-edit is-chosen' : 'step-divider-edit'}>
       {drag.handle}
       <span className="step-divider">
-        <button
-          type="button"
-          className="divider-toggle"
-          aria-pressed={chosen}
-          aria-keyshortcuts={chosen ? 'Escape' : undefined}
-          data-focus={stepFocus(step.id)}
-          onClick={onChoose}
-        >
-          <span className="step-divider-label">{step.label.trim() || '구분선'}</span>
-          <span className="visually-hidden">, 구분선</span>
-        </button>
+        {chosen ? (
+          // The chosen divider's name is edited in place of its chip (direction.md 58.1): Enter or
+          // Esc closes it, and the toggle gives the focus back to the chip.
+          <span className="divider-name-field">
+            <input
+              className="divider-name-input"
+              aria-label="구분선 이름"
+              placeholder="구분선 이름"
+              value={step.label}
+              data-focus={stepFocus(step.id)}
+              onFocus={(event) => {
+                const end = event.currentTarget.value.length;
+                event.currentTarget.setSelectionRange(end, end);
+              }}
+              onChange={(event) =>
+                edit((now) => setDividerLabel(now, party, step.id, event.target.value))
+              }
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter' && event.key !== 'Escape') return;
+                event.preventDefault();
+                event.stopPropagation();
+                onChoose();
+              }}
+            />
+            <PencilMark />
+          </span>
+        ) : (
+          <button
+            type="button"
+            className="divider-toggle"
+            aria-pressed={false}
+            data-focus={stepFocus(step.id)}
+            title={name || undefined}
+            onClick={onChoose}
+          >
+            <span className="step-divider-label">{name || '구분선'}</span>
+            <span className="visually-hidden">, 구분선</span>
+            <PencilMark />
+          </button>
+        )}
       </span>
       <div className="card-move">
         {chosen && <MoveButtons party={party} step={step} />}
         <StepTrash
-          name={chosen ? '구분선 삭제' : `${step.label.trim() || '이름 없는'} 구분선 삭제`}
+          name={chosen ? '구분선 삭제' : `${name || '이름 없는'} 구분선 삭제`}
           onRemove={onRemove}
         />
       </div>
       <FieldErrors texts={errors} />
-      {chosen && (
-        <div className="card-editor divider-editor">
-          <div className="field">
-            <label htmlFor={labelId}>구분선 이름</label>
-            <input
-              id={labelId}
-              value={step.label}
-              placeholder="예: 2페이즈"
-              onChange={(event) =>
-                edit((now) => setDividerLabel(now, party, step.id, event.target.value))
-              }
-            />
-          </div>
-        </div>
-      )}
     </li>
+  );
+}
+
+/** A 12px pencil, the mark of a name that can be edited here (direction.md 58.2). */
+function PencilMark() {
+  return (
+    <svg className="divider-pencil" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+      <path
+        d="M2 10l.6-2.4L8.2 2l1.8 1.8L4.4 9.4 2 10z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }
