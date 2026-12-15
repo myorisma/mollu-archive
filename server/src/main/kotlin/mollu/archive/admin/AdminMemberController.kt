@@ -37,6 +37,8 @@ data class SuspendedMemberResponse(
     /** As stored: without the screen's " 선생님". */
     val displayName: String,
     val suspendedAt: Instant,
+    /** The latest suspension's reason from the moderation log; null when none is logged. */
+    val reason: String?,
 )
 
 /**
@@ -68,13 +70,20 @@ class AdminMemberController(
         content = [Content(mediaType = PROBLEM, schema = Schema(implementation = ProblemDetail::class))],
     )
     @Transactional(readOnly = true)
-    fun suspendedMembers(): List<SuspendedMemberResponse> =
-        dsl
-            .select(USERS.ID, USERS.DISPLAY_NAME, USERS.WRITE_SUSPENDED_AT)
-            .from(USERS)
-            .where(USERS.WRITE_SUSPENDED_AT.isNotNull)
-            .orderBy(USERS.WRITE_SUSPENDED_AT.desc(), USERS.ID.desc())
-            .fetch { SuspendedMemberResponse(it.value1()!!, it.value2()!!, it.value3()!!.toInstant()) }
+    fun suspendedMembers(): List<SuspendedMemberResponse> {
+        val rows =
+            dsl
+                .select(USERS.ID, USERS.DISPLAY_NAME, USERS.WRITE_SUSPENDED_AT)
+                .from(USERS)
+                .where(USERS.WRITE_SUSPENDED_AT.isNotNull)
+                .orderBy(USERS.WRITE_SUSPENDED_AT.desc(), USERS.ID.desc())
+                .fetch()
+        val reasons = log.suspensionReasons(rows.map { it.value1()!! })
+        return rows.map {
+            val id = it.value1()!!
+            SuspendedMemberResponse(id, it.value2()!!, it.value3()!!.toInstant(), reasons[id])
+        }
+    }
 
     @PostMapping("/{id}/suspend")
     @ApiResponse(
@@ -113,7 +122,7 @@ class AdminMemberController(
                 .execute()
         if (changed == 1) log.member(adminId(), id, name, ModerationLog.SUSPEND_WRITING, reason)
         val at = dsl.fetchValue(USERS.WRITE_SUSPENDED_AT, USERS.ID.eq(id))!!
-        return SuspendedMemberResponse(id, name, at.toInstant())
+        return SuspendedMemberResponse(id, name, at.toInstant(), log.suspensionReason(id))
     }
 
     @PostMapping("/{id}/unsuspend")

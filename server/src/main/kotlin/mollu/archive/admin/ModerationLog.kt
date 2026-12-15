@@ -24,6 +24,15 @@ class ModerationLog(
         reason: String,
     ) = insert(adminId, MEMBER_TARGET, memberId, displayName, action, reason)
 
+    /** An action on a tactic, named by "{public ID} {title}" at the time (spec 6.2). */
+    fun tactic(
+        adminId: Long,
+        tacticId: Long,
+        text: String,
+        action: String,
+        reason: String,
+    ) = insert(adminId, TACTIC_TARGET, tacticId, text, action, reason)
+
     /** An action with no target row, such as a settings change: [text] names what changed. */
     fun untargeted(
         adminId: Long,
@@ -31,6 +40,28 @@ class ModerationLog(
         action: String,
         reason: String,
     ) = insert(adminId, null, null, text, action, reason)
+
+    /** The reason of member [memberId]'s latest `suspendWriting` row (no column of its own: main, 2026-12-15). */
+    fun suspensionReason(memberId: Long): String? = suspensionReasons(listOf(memberId))[memberId]
+
+    /** [suspensionReason] for each of [memberIds], in one query; a member with no row is left out. */
+    fun suspensionReasons(memberIds: Collection<Long>): Map<Long, String?> =
+        if (memberIds.isEmpty()) {
+            emptyMap()
+        } else {
+            dsl
+                .selectDistinct(MODERATION_ACTIONS.TARGET_ID, MODERATION_ACTIONS.REASON)
+                .on(MODERATION_ACTIONS.TARGET_ID)
+                .from(MODERATION_ACTIONS)
+                .where(
+                    MODERATION_ACTIONS.TARGET_KIND
+                        .eq(MEMBER_TARGET)
+                        .and(MODERATION_ACTIONS.TARGET_ID.`in`(memberIds))
+                        .and(MODERATION_ACTIONS.ACTION.eq(SUSPEND_WRITING)),
+                ).orderBy(MODERATION_ACTIONS.TARGET_ID, MODERATION_ACTIONS.ID.desc())
+                .fetch()
+                .associate { it.value1()!! to it.value2() }
+        }
 
     private fun insert(
         adminId: Long,
@@ -54,6 +85,10 @@ class ModerationLog(
 
     companion object {
         const val MEMBER_TARGET = "member"
+        const val TACTIC_TARGET = "tactic"
+        const val HIDE_TACTIC = "hideTactic"
+        const val UNHIDE_TACTIC = "unhideTactic"
+        const val DISMISS_REPORT = "dismissReport"
         const val SUSPEND_WRITING = "suspendWriting"
         const val UNSUSPEND_WRITING = "unsuspendWriting"
     }

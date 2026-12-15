@@ -155,7 +155,8 @@ class WriteSuspensionTest : CardPictureDbTest() {
         assertNull(suspension())
         clock.freeze()
         val suspended = body(suspend().andReturn().response)
-        assertEquals(setOf("id", "displayName", "suspendedAt"), suspended.propertyNames().toSet())
+        assertEquals(setOf("id", "displayName", "suspendedAt", "reason"), suspended.propertyNames().toSet())
+        assertEquals("같은 글을 거듭 올림", suspended["reason"].asString())
         assertEquals(author, suspended["id"].asLong())
         assertEquals("정지될회원", suspended["displayName"].asString())
         // The member sees since when and why (legal G2b): the reason of the latest suspension.

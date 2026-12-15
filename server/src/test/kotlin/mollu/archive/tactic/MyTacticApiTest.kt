@@ -131,6 +131,7 @@ class MyTacticApiTest : TacticDbTest() {
                 "armorType",
                 "visibility",
                 "hidden",
+                "hiddenReason",
                 "hasDraft",
                 "createdAt",
                 "updatedAt",
@@ -145,6 +146,7 @@ class MyTacticApiTest : TacticDbTest() {
         )
         assertEquals(publicId, item["publicId"].stringValue())
         assertEquals("보이는 제목", item["title"].stringValue())
+        assertEquals("테스트 숨김", item["hiddenReason"].stringValue())
         // No picture is stored for alpha: no addresses, the middle of the picture as the face, and scale 1.
         assertEquals(
             json.readTree(

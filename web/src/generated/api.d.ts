@@ -36,6 +36,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["adminReports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reports/{id}/card-pictures/{pictureId}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["removeReportedPicture"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reports/{id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["dismissReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/schedule": {
         parameters: {
             query?: never;
@@ -94,6 +142,38 @@ export interface paths {
         get: operations["adminSettings"];
         put: operations["changeAdminSettings"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tactics/{publicId}/hide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["hideTactic"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tactics/{publicId}/unhide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["unhideTactic"];
         delete?: never;
         options?: never;
         head?: never;
@@ -500,6 +580,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tactics/{publicId}/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reportTactic"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tactics/{publicId}/visibility": {
         parameters: {
             query?: never;
@@ -526,6 +622,37 @@ export interface components {
             /** Format: int32 */
             status: number;
             title: string;
+        };
+        AdminReport: {
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            handledAt?: string | null;
+            /** Format: int64 */
+            id: number;
+            note?: string | null;
+            /** @enum {string} */
+            reason: "content" | "picture" | "rights" | "spam" | "other";
+        };
+        AdminReportedTactic: {
+            /** Format: int64 */
+            authorId: number;
+            authorName: string;
+            bossName: string;
+            /** Format: date-time */
+            hiddenAt?: string | null;
+            hiddenReason?: string | null;
+            pictures: components["schemas"]["LivePicture"][];
+            publicId: string;
+            reports: components["schemas"]["AdminReport"][];
+            title: string;
+            /** @enum {string} */
+            visibility: "private" | "link" | "public";
+        };
+        AdminReportsResponse: {
+            /** Format: int32 */
+            pendingTactics: number;
+            tactics: components["schemas"]["AdminReportedTactic"][];
         };
         AdminSettingsRequest: {
             signupOpen?: boolean | null;
@@ -1003,6 +1130,11 @@ export interface components {
         LinkStartResponse: {
             location: string;
         };
+        LivePicture: {
+            pictureId: string;
+            thumbUrl: string;
+            url: string;
+        };
         MainStoryEntry: {
             afterMaintenance?: boolean | null;
             /** Format: int32 */
@@ -1109,6 +1241,7 @@ export interface components {
             difficulty: "normal" | "hard" | "very_hard" | "hardcore" | "extreme" | "insane" | "torment" | "lunatic";
             hasDraft: boolean;
             hidden: boolean;
+            hiddenReason?: string | null;
             /** Format: int32 */
             likeCount: number;
             liked: boolean;
@@ -1243,10 +1376,15 @@ export interface components {
         };
         RemoveCardPictureRequest: {
             pictureId: string;
+            reason?: string | null;
         };
         RemoveCardPictureResponse: {
             /** Format: int32 */
             removed: number;
+        };
+        ReportRequest: {
+            note?: string | null;
+            reason?: string | null;
         };
         RoleIcons: {
             special?: string | null;
@@ -1468,6 +1606,7 @@ export interface components {
             displayName: string;
             /** Format: int64 */
             id: number;
+            reason?: string | null;
             /** Format: date-time */
             suspendedAt: string;
         };
@@ -1518,6 +1657,7 @@ export interface components {
             draftSavedAt?: string | null;
             exTags: components["schemas"]["StudentExTag"][];
             hidden: boolean;
+            hiddenReason?: string | null;
             pictures: {
                 [key: string]: components["schemas"]["TacticPicture"];
             };
@@ -1609,6 +1749,7 @@ export interface components {
             forkedFrom?: components["schemas"]["TacticForkedFrom"] | null;
             gimmicks: components["schemas"]["TacticGimmick"][];
             hidden: boolean;
+            hiddenReason?: string | null;
             isFork: boolean;
             /** Format: int32 */
             likeCount: number;
@@ -1852,6 +1993,120 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["AdminPictureProblem"];
+                };
+            };
+        };
+    };
+    adminReports: {
+        parameters: {
+            query?: {
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Per tactic, its reports of the status; `hidden` lists the tactics hidden now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminReportsResponse"];
+                };
+            };
+            /** @description `code`: `invalidFilter`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `forbidden`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    removeReportedPicture: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                pictureId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuspensionRequest"];
+            };
+        };
+        responses: {
+            /** @description Removed with its family, as `/admin/card-pictures/remove`; the reason is logged with the count. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemoveCardPictureResponse"];
+                };
+            };
+            /** @description `code`: `invalidReason`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `reportNotFound` or `pictureNotFound` (no live picture of the reported tactic). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    dismissReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every pending report of that tactic is `rejected`; logged when any was. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `code`: `reportNotFound`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
         };
@@ -2149,6 +2404,77 @@ export interface operations {
             };
             /** @description `code`: `forbidden` (not the admin) or `csrf`. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    hideTactic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                publicId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuspensionRequest"];
+            };
+        };
+        responses: {
+            /** @description Hidden, its pending reports `hidden`; nothing changes when it was hidden already. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `code`: `invalidReason` (1-500 characters, shown to the author verbatim). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `tacticNotFound`: none, or a private one, which the admin does not read. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    unhideTactic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                publicId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Shown again and the reason cleared; nothing changes when it was not hidden. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `code`: `tacticNotFound`. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3707,6 +4033,66 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["TacticProblem"];
+                };
+            };
+        };
+    };
+    reportTactic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                publicId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportRequest"];
+            };
+        };
+        responses: {
+            /** @description Reported. The author is never told who reported. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `code`: `invalidReport` (no known reason, a note over 500, or `other` without a note), or `cannotReportOwn` (the author's own tactic). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `writeSuspended` or `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `tacticNotFound`: no tactic the member may read. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `alreadyReported`: the member's report on it is still pending. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
         };

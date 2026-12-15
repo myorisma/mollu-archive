@@ -115,6 +115,147 @@
         "tags" : [ "admin-card-picture-controller" ]
       }
     },
+    "/api/v1/admin/reports" : {
+      "get" : {
+        "operationId" : "adminReports",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "pending"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminReportsResponse"
+                }
+              }
+            },
+            "description" : "Per tactic, its reports of the status; `hidden` lists the tactics hidden now."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `invalidFilter`."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `forbidden`."
+          }
+        },
+        "tags" : [ "admin-report-controller" ]
+      }
+    },
+    "/api/v1/admin/reports/{id}/card-pictures/{pictureId}/remove" : {
+      "post" : {
+        "operationId" : "removeReportedPicture",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "pictureId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SuspensionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RemoveCardPictureResponse"
+                }
+              }
+            },
+            "description" : "Removed with its family, as `/admin/card-pictures/remove`; the reason is logged with the count."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `invalidReason`."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `reportNotFound` or `pictureNotFound` (no live picture of the reported tactic)."
+          }
+        },
+        "tags" : [ "admin-report-controller" ]
+      }
+    },
+    "/api/v1/admin/reports/{id}/dismiss" : {
+      "post" : {
+        "operationId" : "dismissReport",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Every pending report of that tactic is `rejected`; logged when any was."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `reportNotFound`."
+          }
+        },
+        "tags" : [ "admin-report-controller" ]
+      }
+    },
     "/api/v1/admin/schedule" : {
       "delete" : {
         "operationId" : "deleteSchedule",
@@ -430,6 +571,84 @@
           }
         },
         "tags" : [ "admin-settings-controller" ]
+      }
+    },
+    "/api/v1/admin/tactics/{publicId}/hide" : {
+      "post" : {
+        "operationId" : "hideTactic",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "publicId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SuspensionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "Hidden, its pending reports `hidden`; nothing changes when it was hidden already."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `invalidReason` (1-500 characters, shown to the author verbatim)."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `tacticNotFound`: none, or a private one, which the admin does not read."
+          }
+        },
+        "tags" : [ "admin-report-controller" ]
+      }
+    },
+    "/api/v1/admin/tactics/{publicId}/unhide" : {
+      "post" : {
+        "operationId" : "unhideTactic",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "publicId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Shown again and the reason cleared; nothing changes when it was not hidden."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `tacticNotFound`."
+          }
+        },
+        "tags" : [ "admin-report-controller" ]
       }
     },
     "/api/v1/admin/users/suspended" : {
@@ -2312,6 +2531,75 @@
         "tags" : [ "card-picture-controller" ]
       }
     },
+    "/api/v1/tactics/{publicId}/reports" : {
+      "post" : {
+        "operationId" : "reportTactic",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "publicId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReportRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Reported. The author is never told who reported."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `invalidReport` (no known reason, a note over 500, or `other` without a note), or `cannotReportOwn` (the author's own tactic)."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `writeSuspended` or `csrf`."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `tacticNotFound`: no tactic the member may read."
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `alreadyReported`: the member's report on it is still pending."
+          }
+        },
+        "tags" : [ "report-controller" ]
+      }
+    },
     "/api/v1/tactics/{publicId}/visibility" : {
       "patch" : {
         "operationId" : "changeTacticVisibility",
@@ -2409,6 +2697,92 @@
           }
         },
         "required" : [ "code", "detail", "status", "title" ]
+      },
+      "AdminReport" : {
+        "type" : "object",
+        "properties" : {
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "handledAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "note" : {
+            "type" : [ "string", "null" ]
+          },
+          "reason" : {
+            "type" : "string",
+            "enum" : [ "content", "picture", "rights", "spam", "other" ]
+          }
+        },
+        "required" : [ "createdAt", "id", "reason" ]
+      },
+      "AdminReportedTactic" : {
+        "type" : "object",
+        "properties" : {
+          "authorId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "authorName" : {
+            "type" : "string"
+          },
+          "bossName" : {
+            "type" : "string"
+          },
+          "hiddenAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "hiddenReason" : {
+            "type" : [ "string", "null" ]
+          },
+          "pictures" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LivePicture"
+            }
+          },
+          "publicId" : {
+            "type" : "string"
+          },
+          "reports" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminReport"
+            }
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "visibility" : {
+            "type" : "string",
+            "enum" : [ "private", "link", "public" ]
+          }
+        },
+        "required" : [ "authorId", "authorName", "bossName", "pictures", "publicId", "reports", "title", "visibility" ]
+      },
+      "AdminReportsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "pendingTactics" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "tactics" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminReportedTactic"
+            }
+          }
+        },
+        "required" : [ "pendingTactics", "tactics" ]
       },
       "AdminSettingsRequest" : {
         "type" : "object",
@@ -3628,6 +4002,21 @@
         },
         "required" : [ "location" ]
       },
+      "LivePicture" : {
+        "type" : "object",
+        "properties" : {
+          "pictureId" : {
+            "type" : "string"
+          },
+          "thumbUrl" : {
+            "type" : "string"
+          },
+          "url" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "pictureId", "thumbUrl", "url" ]
+      },
       "MainStoryEntry" : {
         "type" : "object",
         "properties" : {
@@ -3883,6 +4272,9 @@
           },
           "hidden" : {
             "type" : "boolean"
+          },
+          "hiddenReason" : {
+            "type" : [ "string", "null" ]
           },
           "likeCount" : {
             "type" : "integer",
@@ -4204,6 +4596,9 @@
         "properties" : {
           "pictureId" : {
             "type" : "string"
+          },
+          "reason" : {
+            "type" : [ "string", "null" ]
           }
         },
         "required" : [ "pictureId" ]
@@ -4217,6 +4612,17 @@
           }
         },
         "required" : [ "removed" ]
+      },
+      "ReportRequest" : {
+        "type" : "object",
+        "properties" : {
+          "note" : {
+            "type" : [ "string", "null" ]
+          },
+          "reason" : {
+            "type" : [ "string", "null" ]
+          }
+        }
       },
       "RoleIcons" : {
         "type" : "object",
@@ -4867,6 +5273,9 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "reason" : {
+            "type" : [ "string", "null" ]
+          },
           "suspendedAt" : {
             "type" : "string",
             "format" : "date-time"
@@ -5005,6 +5414,9 @@
           },
           "hidden" : {
             "type" : "boolean"
+          },
+          "hiddenReason" : {
+            "type" : [ "string", "null" ]
           },
           "pictures" : {
             "type" : "object",
@@ -5254,6 +5666,9 @@
           },
           "hidden" : {
             "type" : "boolean"
+          },
+          "hiddenReason" : {
+            "type" : [ "string", "null" ]
           },
           "isFork" : {
             "type" : "boolean"
