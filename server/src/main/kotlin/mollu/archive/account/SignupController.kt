@@ -39,7 +39,6 @@ class SignupController(
     private val csrfTokens: CsrfTokenRepository,
     private val clock: AuthClock,
     private val providers: SignInProviders,
-    private val identities: UserIdentityRepository,
     private val settings: AccountSettings,
     private val sessions: FindByIndexNameSessionRepository<out Session>,
 ) {
@@ -117,10 +116,7 @@ class SignupController(
         val pending =
             pendings.get(request)?.takeIf { it.reason == PendingReason.RECONSENT }
                 ?: throw AccountException(AccountError.NO_PENDING_RECONSENT)
-        val memberId =
-            identities.findByProviderAndSubject(pending.provider, pending.subject)?.userId
-                ?: throw AccountException(AccountError.NO_PENDING_RECONSENT)
-        settings.withdraw(memberId)
+        val memberId = settings.withdrawAtReconsent(pending.provider, pending.subject)
         // As DELETE /me: this session first, then the member's sessions elsewhere.
         request.getSession(false)?.invalidate()
         sessions.findByPrincipalName(memberId.toString()).keys.forEach(sessions::deleteById)

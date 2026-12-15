@@ -9,6 +9,7 @@ const CODES: Record<ErrorCode, true> = {
   csrf: true,
   tooManyRequests: true,
   noPendingIdentity: true,
+  noPendingReconsent: true,
   termsVersionChanged: true,
   ageNotConfirmed: true,
   invalidDisplayName: true,
@@ -56,6 +57,7 @@ describe('errorMessage', () => {
 
   it.each([
     ['noPendingIdentity', '로그인한 지 30분이 지났거나'],
+    ['noPendingReconsent', '다시 동의하는 단계가 끝났습니다. 다시 로그인해 주세요.'],
     ['alreadyRegistered', '이미 가입한 계정입니다'],
     ['unauthenticated', '로그인이 만료되었습니다'],
     ['signupClosed', '가입하는 사이에 가입이 닫혔습니다'],

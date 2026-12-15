@@ -123,6 +123,7 @@ export type ErrorCode =
   // 429 from the write request limits (spec 11.4), with `Retry-After`.
   | 'tooManyRequests'
   | 'noPendingIdentity'
+  | 'noPendingReconsent'
   | 'termsVersionChanged'
   | 'ageNotConfirmed'
   | 'invalidDisplayName'

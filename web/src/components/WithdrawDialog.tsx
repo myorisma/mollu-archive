@@ -13,11 +13,14 @@ import { Dialog } from './Dialog';
 export function WithdrawDialog({
   leave,
   onLeft,
+  onFailure,
   onClose,
   returnFocus,
 }: {
   leave: () => Promise<void>;
   onLeft?: () => void;
+  /** A failure the caller takes over (true): the confirm just closes. */
+  onFailure?: (failure: unknown) => boolean;
   onClose: () => void;
   returnFocus: RefObject<HTMLButtonElement | null>;
 }) {
@@ -46,6 +49,10 @@ export function WithdrawDialog({
       onLeft?.();
     } catch (failure: unknown) {
       setBusy(false);
+      if (onFailure?.(failure)) {
+        onClose();
+        return;
+      }
       if (hasCode(failure, 'unauthenticated')) {
         onClose();
         setSessionEnded();

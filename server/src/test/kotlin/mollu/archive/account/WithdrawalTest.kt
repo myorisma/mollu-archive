@@ -202,6 +202,7 @@ class WithdrawalTest : TacticDbTest() {
 
     @Test
     fun `leaving at the re-consent step deletes the member as DELETE me does, and the pending login`() {
+        clock.termsVersionOverride = 2
         val leaver = insertMember("reconsent-leaver")
         val other = insertMember("reconsent-other")
         val tactic = tactic(leaver)
@@ -228,6 +229,7 @@ class WithdrawalTest : TacticDbTest() {
         leaveAtReconsent(signup).andExpect { problem(404, "noPendingReconsent") }
         mockMvc.get("/api/v1/signup") { cookie(signup) }.andExpect { jsonPath("$.pending.reason") { value("signup") } }
 
+        clock.termsVersionOverride = 2
         val member = insertMember("reconsent-csrf")
         val pending = pendingSessionCookie(PendingReason.RECONSENT, "reconsent-csrf")
         mockMvc.delete("/api/v1/signup/member") { cookie(pending) }.andExpect { problem(403, SecurityProblems.CSRF) }
@@ -237,5 +239,21 @@ class WithdrawalTest : TacticDbTest() {
         val adminPending = pendingSessionCookie(PendingReason.RECONSENT, "reconsent-admin")
         leaveAtReconsent(adminPending).andExpect { problem(403, "adminCannotWithdraw") }
         assertEquals(1, dsl.fetchCount(USERS, USERS.ID.eq(admin)))
+
+        // The admin the settings name, whose row does not say so yet, stays too.
+        val named = insertMember(TEST_ADMIN_SUBJECT)
+        val namedPending = pendingSessionCookie(PendingReason.RECONSENT, TEST_ADMIN_SUBJECT)
+        leaveAtReconsent(namedPending).andExpect { problem(403, "adminCannotWithdraw") }
+        assertEquals(1, dsl.fetchCount(USERS, USERS.ID.eq(named)))
+    }
+
+    @Test
+    fun `a re-consent left waiting in a session cannot delete a member who agreed since`() {
+        clock.termsVersionOverride = 2
+        val member = insertMember("agreed-elsewhere", termsVersion = 2)
+        val stale = pendingSessionCookie(PendingReason.RECONSENT, "agreed-elsewhere")
+
+        leaveAtReconsent(stale).andExpect { problem(404, "noPendingReconsent") }
+        assertEquals(1, dsl.fetchCount(USERS, USERS.ID.eq(member)))
     }
 }

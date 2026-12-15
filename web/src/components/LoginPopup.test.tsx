@@ -427,6 +427,31 @@ describe('step 2: 약관 동의', () => {
     expect(popup('약관 동의')).toBeTruthy();
   });
 
+  it('closes the confirm and the step when nothing waits any more, and says to log in again', async () => {
+    let now = pending('reconsent');
+    await open('/terms?login=consent', {
+      answers: {
+        'GET /api/v1/signup': () => Response.json(now),
+        'DELETE /api/v1/signup/member': () => problem(404, 'noPendingReconsent'),
+      },
+    });
+    fireEvent.click(within(popup('약관 동의')).getByRole('button', { name: '탈퇴' }));
+    await act(() => settle());
+    const confirm = popup('탈퇴할까요?');
+    fireEvent.click(
+      within(confirm).getByRole('checkbox', { name: '되돌릴 수 없다는 것을 확인했습니다' }),
+    );
+    // The server has no pending login now: the state says so.
+    now = signupStatus({ signupOpen: true });
+    fireEvent.click(within(confirm).getByRole('button', { name: '탈퇴하기' }));
+    await act(() => settle());
+
+    expect(screen.queryByRole('dialog', { name: '탈퇴할까요?' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: '약관 동의' })).toBeNull();
+    const line = within(popup('로그인')).getByRole('alert').textContent;
+    expect(line).toBe('다시 동의하는 단계가 끝났습니다. 다시 로그인해 주세요.');
+  });
+
   it('has no 탈퇴 on the first-time sign-up step', async () => {
     await open('/terms?login=signup', { status: pending('signup') });
     expect(within(popup('가입')).queryByRole('button', { name: '탈퇴' })).toBeNull();

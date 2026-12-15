@@ -510,7 +510,17 @@ function SignupStep({
         invalid={missed && !agreed}
         describedBy={hintId}
       />
-      {!signup && <LeaveAtReconsent locked={sending} onLeft={onLeft} />}
+      {!signup && (
+        <LeaveAtReconsent
+          locked={sending}
+          onLeft={onLeft}
+          onExpired={(failure) => {
+            // Nothing waits now: the popup asks again and falls back to step 1 with the line.
+            setLine(errorMessage(failure));
+            onRefused();
+          }}
+        />
+      )}
       {signup && (
         <Check
           checked={adult}
@@ -549,32 +559,47 @@ function SignupStep({
  * 탈퇴 under the re-consent check (direction.md 5.10a; spec 3.1, 2026-12-15): a member who does not
  * agree leaves here, through the withdrawal confirm of 5.10b over the popup.
  */
-function LeaveAtReconsent({ locked, onLeft }: { locked: boolean; onLeft: () => void }) {
+function LeaveAtReconsent({
+  locked,
+  onLeft,
+  onExpired,
+}: {
+  locked: boolean;
+  onLeft: () => void;
+  onExpired: (failure: unknown) => void;
+}) {
   const [open, setOpen] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
   return (
-    <p className="login-leave">
-      <button
-        ref={opener}
-        type="button"
-        className="link-button text-link"
-        aria-haspopup="dialog"
-        aria-disabled={locked || undefined}
-        onClick={() => {
-          if (!locked) setOpen(true);
-        }}
-      >
-        탈퇴
-      </button>
+    <>
+      <p className="login-leave">
+        <button
+          ref={opener}
+          type="button"
+          className="link-button text-link"
+          aria-haspopup="dialog"
+          aria-disabled={locked || undefined}
+          onClick={() => {
+            if (!locked) setOpen(true);
+          }}
+        >
+          탈퇴
+        </button>
+      </p>
       {open && (
         <WithdrawDialog
           leave={withdrawAtReconsent}
           onLeft={onLeft}
+          onFailure={(failure) => {
+            if (!hasCode(failure, 'noPendingReconsent')) return false;
+            onExpired(failure);
+            return true;
+          }}
           onClose={() => setOpen(false)}
           returnFocus={opener}
         />
       )}
-    </p>
+    </>
   );
 }
 
