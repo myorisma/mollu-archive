@@ -1606,13 +1606,12 @@ describe('the scrollbar keeps its room on every page (direction.md 33.2)', () =>
       ),
     );
     // The dropdown list is placed in its box, not the viewport; its 100vw only bites under 22rem,
-    // narrower than any window with a classic scrollbar. The 단축키 list and the 미래시 intro
-    // (direction.md 52.8) hang off a button, so they have no wider box to size from; their 100vw
-    // only trims them to the window.
+    // narrower than any window with a classic scrollbar. The 단축키 list hangs off a button, so it
+    // has no wider box to size from; its 100vw only trims it to the window. The 미래시 intro
+    // (direction.md 52.8) sizes from its title row instead (QA of PR 255).
     expect(wide.map((rule) => rule.selector)).toEqual([
       '.keys-menu-list:not([hidden])',
       '.dropdown-list',
-      '.future-help',
     ]);
   });
 });
