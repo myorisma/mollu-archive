@@ -1,5 +1,6 @@
 package mollu.archive.tactic
 
+import com.fasterxml.jackson.annotation.JsonInclude
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.Parameters
 import io.swagger.v3.oas.annotations.enums.ParameterIn
@@ -63,8 +64,11 @@ data class MyTacticItem(
     val terrain: Terrain,
     val armorType: ArmorType,
     val visibility: Visibility,
-    /** Hidden by an admin. The reason comes in step 14. */
+    /** Hidden by an admin. */
     val hidden: Boolean,
+    /** Why, verbatim (spec 11.4, design 59.3). Left out when not hidden. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    val hiddenReason: String? = null,
     /** An autosaved draft waits (step 9). */
     val hasDraft: Boolean,
     val createdAt: Instant,
@@ -233,6 +237,7 @@ class MyTacticService(
                         TACTICS.DIFFICULTY,
                         TACTICS.VISIBILITY,
                         TACTICS.HIDDEN_AT,
+                        TACTICS.HIDDEN_REASON,
                         TACTICS.DRAFT_SAVED_AT,
                         TACTICS.CREATED_AT,
                         TACTICS.UPDATED_AT,
@@ -273,6 +278,7 @@ class MyTacticService(
                     armorType = row.armorType,
                     visibility = tacticCode(r.get(TACTICS.VISIBILITY)) { Visibility.fromCode(it) },
                     hidden = r.get(TACTICS.HIDDEN_AT) != null,
+                    hiddenReason = r.get(TACTICS.HIDDEN_AT)?.let { r.get(TACTICS.HIDDEN_REASON) },
                     // tactics_draft_pair_check: the draft and its time are set together.
                     hasDraft = r.get(TACTICS.DRAFT_SAVED_AT) != null,
                     createdAt = r.get(TACTICS.CREATED_AT)!!.toInstant(),

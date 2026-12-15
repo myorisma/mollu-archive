@@ -336,6 +336,13 @@ class CardPictures(
         if (uploads >= TacticLimits.PICTURE_UPLOADS_PER_HOUR) throw TacticException(TacticProblemCode.PICTURE_HOURLY)
     }
 
+    /** A live picture for the admin's report list. */
+    data class LivePicture(
+        val pictureId: String,
+        val thumbUrl: String,
+        val url: String,
+    )
+
     /** What 그림 지우기 finds by an address (spec 8 `find-by-address`, design standard 54). */
     class Found(
         val pictureId: String,
@@ -378,17 +385,47 @@ class CardPictures(
         )
     }
 
+    /** The live card pictures of each of [tacticIds], oldest first: the admin's report list (spec 11.4). */
+    fun liveOf(tacticIds: Collection<Long>): Map<Long, List<LivePicture>> =
+        if (tacticIds.isEmpty()) {
+            emptyMap()
+        } else {
+            dsl
+                .selectFrom(CARD_PICTURES)
+                .where(CARD_PICTURES.TACTIC_ID.`in`(tacticIds).and(CARD_PICTURES.STATE.ne(REMOVED)))
+                .orderBy(CARD_PICTURES.CREATED_AT, CARD_PICTURES.ID)
+                .fetch()
+                .groupBy({ it.tacticId!! }) {
+                    LivePicture(it.id!!, assets.urlOf(it.thumbKey)!!, assets.urlOf(it.storageKey)!!)
+                }
+        }
+
+    /** Whether [pictureId] is a live picture of tactic [tacticId]. */
+    fun isLiveIn(
+        pictureId: String,
+        tacticId: Long,
+    ): Boolean =
+        dsl.fetchExists(
+            CARD_PICTURES,
+            CARD_PICTURES.ID
+                .eq(pictureId)
+                .and(CARD_PICTURES.TACTIC_ID.eq(tacticId))
+                .and(CARD_PICTURES.STATE.ne(REMOVED)),
+        )
+
     /**
      * 그림 지우기's removal (spec 8 `remove`, plan 8): picture [pictureId] and every live row of its
      * family, by family root or by the same hash, become removed (`admin`); their objects are
      * deleted and their paths invalidated after the commit, by the worker. One
      * `moderation_actions` row by [adminId] names the picture's tactic (spec 6.2). Answers the rows
      * removed, or null when [pictureId] is no live picture. The family's tactics are locked first,
-     * in ID order, as a tactic delete does ([removeOfTactic]).
+     * in ID order, as a tactic delete does ([removeOfTactic]). The admin's [reason], when given, is
+     * logged with the count (legal D2).
      */
     fun removeFamily(
         pictureId: String,
         adminId: Long,
+        reason: String? = null,
     ): Int? {
         if (!CardPictureSpool.PICTURE_ID.matches(pictureId)) return null
         val live = CARD_PICTURES.ID.eq(pictureId).and(CARD_PICTURES.STATE.ne(REMOVED))
@@ -438,7 +475,7 @@ class CardPictures(
             .set(MODERATION_ACTIONS.TARGET_ID, tactic?.value1())
             .set(MODERATION_ACTIONS.TARGET_TEXT, tactic?.let { "${it.value2()} ${it.value3()}" } ?: NOT_ATTACHED_TEXT)
             .set(MODERATION_ACTIONS.ACTION, REMOVE_CARD_PICTURE)
-            .set(MODERATION_ACTIONS.REASON, "family $removed")
+            .set(MODERATION_ACTIONS.REASON, listOfNotNull(reason, "family $removed").joinToString(" · "))
             .set(MODERATION_ACTIONS.CREATED_AT, now)
             .execute()
         return removed

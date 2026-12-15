@@ -39,6 +39,8 @@ data class FoundCardPictureResponse(
 
 data class RemoveCardPictureRequest(
     val pictureId: String,
+    /** Optional (legal D2): logged with the count, 1-500 characters. */
+    val reason: String? = null,
 )
 
 data class RemoveCardPictureResponse(
@@ -150,7 +152,8 @@ class AdminCardPictureController(
         @RequestBody body: RemoveCardPictureRequest,
     ): RemoveCardPictureResponse {
         val admin = current.id() ?: throw AccountException(AccountError.NOT_A_MEMBER)
-        return RemoveCardPictureResponse(pictures.removeFamily(body.pictureId, admin) ?: throw notFound())
+        val reason = body.reason?.let { AdminMemberController.reasonOf(SuspensionRequest(it)) }
+        return RemoveCardPictureResponse(pictures.removeFamily(body.pictureId, admin, reason) ?: throw notFound())
     }
 
     @ExceptionHandler(AdminPictureException::class)

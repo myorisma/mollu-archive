@@ -127,6 +127,8 @@ class SecurityConfig {
                 authorize(HttpMethod.DELETE, "/api/v1/tactics/*/like", hasRole(MEMBER))
                 // A card picture (Step 14b, card pictures plan 4): the author check is the service's.
                 authorize(HttpMethod.POST, "/api/v1/tactics/*/pictures", hasRole(MEMBER))
+                // A report (spec 11.4): members, on a tactic they may read (the service's check).
+                authorize(HttpMethod.POST, "/api/v1/tactics/*/reports", hasRole(MEMBER))
                 authorize("/api/v1/admin/**", hasRole(ADMIN))
                 authorize("/api/**", denyAll)
                 // springdoc closes the document in production (404).

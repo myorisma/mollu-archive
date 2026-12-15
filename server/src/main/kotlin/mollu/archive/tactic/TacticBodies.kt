@@ -139,6 +139,9 @@ data class TacticResponse(
     val visibility: Visibility,
     /** Only ever true for the author and the admins; anyone else gets a 404. */
     val hidden: Boolean,
+    /** Why an admin hid it, verbatim (spec 11.4, design 59.3). Left out when not hidden. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    val hiddenReason: String? = null,
     val isFork: Boolean,
     /**
      * Null when the tactic is no fork. Otherwise the link to its original, with the original's ID
@@ -201,6 +204,9 @@ data class TacticEditResponse(
     val revision: Long,
     val visibility: Visibility,
     val hidden: Boolean,
+    /** Why an admin hid it, verbatim (spec 11.4). Left out when not hidden. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    val hiddenReason: String? = null,
     val tactic: TacticContent,
     /** When the content was last saved: the edit bar shows it while nothing is unsaved. */
     val updatedAt: Instant,
