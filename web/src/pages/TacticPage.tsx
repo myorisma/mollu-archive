@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError, fetchTactic, type TacticResponse, type Visibility } from '../api';
+import { SuspensionNotice } from '../components/SuspensionNotice';
 import { ReadPicturesContext } from '../components/tactic/CardPicture';
 import { LikeMark, useReadActions } from '../components/tactic/ReadActions';
 import { TacticDelete } from '../components/tactic/TacticDelete';
@@ -145,6 +146,7 @@ function TacticRead({
   return (
     <div className="read">
       <title>{`${title} · ${SITE}`}</title>
+      {!popup && <SuspensionNotice />}
       {read.hidden && (
         <p role="note" className="read-notice">
           관리자가 숨긴 택틱입니다. 다른 사람에게는 보이지 않습니다.
