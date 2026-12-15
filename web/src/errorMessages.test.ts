@@ -7,6 +7,7 @@ const CODES: Record<ErrorCode, true> = {
   unauthenticated: true,
   forbidden: true,
   csrf: true,
+  tooManyRequests: true,
   noPendingIdentity: true,
   termsVersionChanged: true,
   ageNotConfirmed: true,
@@ -59,6 +60,7 @@ describe('errorMessage', () => {
     ['unauthenticated', '로그인이 만료되었습니다'],
     ['signupClosed', '가입하는 사이에 가입이 닫혔습니다'],
     ['tacticNotFound', '없거나 볼 수 없는 택틱입니다'],
+    ['tooManyRequests', '요청이 너무 잦습니다'],
   ] as const)('says what %s means', (code, words) => {
     expect(errorMessage(new ApiError(401, code))).toContain(words);
   });

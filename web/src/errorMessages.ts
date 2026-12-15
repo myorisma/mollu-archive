@@ -5,6 +5,8 @@ const MESSAGES: Record<ErrorCode, string> = {
   unauthenticated: '로그인이 만료되었습니다. 다시 로그인해 주세요.',
   forbidden: '권한이 없습니다.',
   csrf: '요청을 확인하지 못했습니다. 화면을 새로 고친 뒤 다시 시도해 주세요.',
+  // The write request limits (spec 11.4). AI wording, for the design's check.
+  tooManyRequests: '요청이 너무 잦습니다. 잠시 뒤 다시 시도해 주세요.',
   noPendingIdentity: '로그인한 지 30분이 지났거나 로그인 정보가 없습니다. 다시 로그인해 주세요.',
   termsVersionChanged: '약관이 바뀌었습니다. 바뀐 약관을 읽고 다시 동의해 주세요.',
   ageNotConfirmed: '만 14세 이상인지 확인해 주세요.',

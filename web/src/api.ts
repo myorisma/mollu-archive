@@ -120,6 +120,8 @@ export type ErrorCode =
   | 'unauthenticated'
   | 'forbidden'
   | 'csrf'
+  // 429 from the write request limits (spec 11.4), with `Retry-After`.
+  | 'tooManyRequests'
   | 'noPendingIdentity'
   | 'termsVersionChanged'
   | 'ageNotConfirmed'
