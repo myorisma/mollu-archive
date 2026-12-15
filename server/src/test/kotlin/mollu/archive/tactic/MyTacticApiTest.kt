@@ -571,6 +571,26 @@ class MyTacticApiTest : TacticDbTest() {
     private fun member(id: Long): RequestPostProcessor = user(id.toString()).roles(SecurityConfig.MEMBER)
 
     /** A tactic with its party summary, as a save writes them. */
+    @Test
+    fun `my tactics take several types too`() {
+        val light = insert(author, content = Content.GRAND_ASSAULT, armorType = ArmorType.LIGHT)
+        val special = insert(author, content = Content.GRAND_ASSAULT, armorType = ArmorType.SPECIAL)
+        insert(author)
+
+        val page =
+            json.readTree(
+                mockMvc
+                    .get("/api/v1/me/tactics") {
+                        with(member(author))
+                        param("armorType", "light", "special")
+                    }.andExpect { status { isOk() } }
+                    .andReturn()
+                    .response
+                    .getContentAsString(Charsets.UTF_8),
+            )
+        assertEquals(setOf(light, special), ids(page).toSet())
+    }
+
     private fun insert(
         authorId: Long,
         title: String = "",

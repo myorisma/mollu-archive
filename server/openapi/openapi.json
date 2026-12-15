@@ -1373,11 +1373,15 @@
             "enum" : [ "street", "outdoor", "indoor" ]
           }
         }, {
+          "description" : "Repeated: a tactic of any of them. A repeated value counts once.",
           "in" : "query",
           "name" : "armorType",
           "schema" : {
-            "type" : "string",
-            "enum" : [ "light", "heavy", "special", "elastic", "composite" ]
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "light", "heavy", "special", "elastic", "composite" ]
+            }
           }
         }, {
           "in" : "query",
@@ -1695,11 +1699,15 @@
             "enum" : [ "street", "outdoor", "indoor" ]
           }
         }, {
+          "description" : "Repeated: a tactic of any of them. A repeated value counts once.",
           "in" : "query",
           "name" : "armorType",
           "schema" : {
-            "type" : "string",
-            "enum" : [ "light", "heavy", "special", "elastic", "composite" ]
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "light", "heavy", "special", "elastic", "composite" ]
+            }
           }
         }, {
           "in" : "query",

@@ -531,6 +531,24 @@ class TacticListApiTest : TacticDbTest() {
     // ---- refusals ----
 
     @Test
+    fun `several types keep a tactic of any of them, a repeated one counts once (spec 8)`() {
+        val heavy = tactic()
+        val light = tactic { it.armorType = ArmorType.LIGHT }
+        val special = tactic { it.armorType = ArmorType.SPECIAL }
+
+        assertListed(setOf(light, special), "armorType" to "light", "armorType" to "special")
+        assertListed(setOf(light), "armorType" to "light", "armorType" to "light")
+        assertListed(
+            setOf(heavy, light, special),
+            "armorType" to "heavy",
+            "armorType" to "light",
+            "armorType" to "special",
+        )
+        assertListed(setOf(heavy), "armorType" to "heavy")
+        refused("invalidFilter", listOf("armorType" to "light", "armorType" to "x"))
+    }
+
+    @Test
     fun `a value that is not valid is 400 invalidFilter`() {
         val bad: List<List<Pair<String, String>>> =
             listOf(
