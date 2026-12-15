@@ -151,18 +151,20 @@ class RateLimiter(
         private val WRITES = setOf(HttpMethod.POST, HttpMethod.PUT, HttpMethod.PATCH, HttpMethod.DELETE)
 
         // Gates plan §4. The login start makes a session row each time (spec 11.4); the autosave
-        // sends at most 6 drafts a minute per tab (web/src/tactic/editor/autosave.ts).
+        // sends at most 6 drafts a minute per tab (web/src/tactic/editor/autosave.ts). The per-IP
+        // rules leave room for a carrier's shared address (CGNAT) and for refused sign-ups, which
+        // count too (main, 2026-12-15).
         private val RULES =
             listOf(
                 RuleSpec(
                     "login",
                     Key.IP,
-                    30,
+                    60,
                     Duration.ofMinutes(10),
                     setOf(HttpMethod.GET, HttpMethod.POST),
                     listOf("/oauth2/authorization/**", "/webauthn/authenticate/options", "/login/webauthn"),
                 ),
-                RuleSpec("signup", Key.IP, 5, Duration.ofHours(1), setOf(HttpMethod.POST), listOf("/api/v1/signup")),
+                RuleSpec("signup", Key.IP, 20, Duration.ofHours(1), setOf(HttpMethod.POST), listOf("/api/v1/signup")),
                 RuleSpec(
                     "writes",
                     Key.MEMBER,

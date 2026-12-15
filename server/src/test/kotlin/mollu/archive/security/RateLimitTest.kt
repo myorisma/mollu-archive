@@ -79,7 +79,7 @@ class RateLimitTest {
     }
 
     @Test
-    fun `sign-up takes 5 an hour from one IP, then 429 with Retry-After, and another IP still gets in`() {
+    fun `sign-up takes 20 an hour from one IP, then 429 with Retry-After, and another IP still gets in`() {
         val csrf = mockMvc.withCsrf()
         val signup: MockHttpServletRequestDsl.(String) -> Unit = { ip ->
             with(csrf)
@@ -88,7 +88,7 @@ class RateLimitTest {
             content = "{}"
         }
         repeat(
-            5,
+            20,
         ) {
             assertNotEquals(
                 429,
@@ -106,14 +106,19 @@ class RateLimitTest {
     }
 
     @Test
-    fun `the login start, a provider's or a passkey's, takes 30 in 10 minutes from one IP`() {
+    fun `the login start, a provider's or a passkey's, takes 60 in 10 minutes from one IP`() {
         val csrf = mockMvc.withCsrf()
-        repeat(15) { mockMvc.get("/oauth2/authorization/google") { with(from("203.0.113.7")) } }
-        repeat(15) {
-            mockMvc.post("/webauthn/authenticate/options") {
-                with(csrf)
-                with(from("203.0.113.7"))
-            }
+        repeat(30) {
+            assertTrue(!mockMvc.get("/oauth2/authorization/google") { with(from("203.0.113.7")) }.isLimited())
+        }
+        repeat(30) {
+            assertTrue(
+                !mockMvc
+                    .post("/webauthn/authenticate/options") {
+                        with(csrf)
+                        with(from("203.0.113.7"))
+                    }.isLimited(),
+            )
         }
         mockMvc.get("/oauth2/authorization/google") { with(from("203.0.113.7")) }.expectLimited(Duration.ofMinutes(10))
         mockMvc
