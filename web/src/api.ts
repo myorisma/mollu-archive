@@ -171,14 +171,22 @@ export class ApiError extends Error {
   readonly code: string | null;
   readonly errors: readonly TacticError[];
   readonly currentRevision: number | null;
+  /** The seconds a 429 says to wait (`Retry-After`), or null. */
+  readonly retryAfter: number | null;
 
-  constructor(status: number, code: string | null, refusal: TacticRefusal = {}) {
+  constructor(
+    status: number,
+    code: string | null,
+    refusal: TacticRefusal = {},
+    retryAfter: number | null = null,
+  ) {
     super(`HTTP ${status}`);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
     this.errors = refusal.errors ?? [];
     this.currentRevision = refusal.currentRevision ?? null;
+    this.retryAfter = retryAfter;
   }
 }
 
@@ -209,7 +217,14 @@ async function toApiError(response: Response): Promise<ApiError> {
       // Not readable: the status alone.
     }
   }
-  return new ApiError(response.status, code, refusal);
+  // The write limits send the wait in whole seconds (spec 11.4).
+  const wait = Number(response.headers.get('Retry-After') ?? Number.NaN);
+  return new ApiError(
+    response.status,
+    code,
+    refusal,
+    Number.isSafeInteger(wait) && wait > 0 ? wait : null,
+  );
 }
 
 const ACCEPT = { Accept: 'application/json, application/problem+json' };

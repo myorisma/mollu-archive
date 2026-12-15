@@ -45,6 +45,8 @@ export type DraftState =
   | { kind: 'rejected'; tooLarge: boolean }
   /** No answer or a server error: sent again after [seconds]. */
   | { kind: 'retrying'; seconds: number }
+  /** Over the write limits (429, spec 11.4): sent again after the server's [seconds]. */
+  | { kind: 'limited'; seconds: number }
   /** Every retry failed: the next change starts again. */
   | { kind: 'gaveUp' }
   /** After a 409 the tactic could not be read: whose write it was is not known yet. */
@@ -160,7 +162,11 @@ export class Autosave {
   /** The timer of the next draft, and when the first change it will carry came. */
   private timer: ReturnType<typeof setTimeout> | null = null;
   private firstChangeAt: number | null = null;
-  private retry: { timer: ReturnType<typeof setTimeout>; seconds: number } | null = null;
+  private retry: {
+    timer: ReturnType<typeof setTimeout>;
+    seconds: number;
+    limited: boolean;
+  } | null = null;
   private failures = 0;
   private gaveUp = false;
   private rejected: { draft: unknown; tooLarge: boolean } | null = null;
@@ -428,6 +434,20 @@ export class Autosave {
     } else if (status === 404 || (error instanceof ApiError && error.code === 'notAuthor')) {
       // The screen stays, with the edits on it: "저장" says what became of the tactic.
       this.phase = 'stopped';
+    } else if (
+      status === 429 &&
+      this.running &&
+      this.saveFlow === null &&
+      this.discardFlow === null
+    ) {
+      // Over the write limits: wait as the server says, not counted as a failure.
+      this.clearTimers();
+      const seconds = (error as ApiError).retryAfter ?? 60;
+      const timer = setTimeout(() => {
+        this.retry = null;
+        this.send();
+      }, seconds * 1000);
+      this.retry = { timer, seconds, limited: true };
     } else if (this.running && this.saveFlow === null && this.discardFlow === null) {
       // Also the wait an earlier draft's failure set: there is only ever one.
       this.clearTimers();
@@ -438,7 +458,7 @@ export class Autosave {
           this.retry = null;
           this.send();
         }, wait);
-        this.retry = { timer, seconds: wait / 1000 };
+        this.retry = { timer, seconds: wait / 1000, limited: false };
       } else {
         this.failures = 0;
         this.gaveUp = true;
@@ -686,7 +706,9 @@ export class Autosave {
     if (this.phase === 'foreign' || this.phase === 'stopped') return { kind: 'stopped' };
     if (this.phase === 'unmatched') return { kind: 'unmatched' };
     if (this.phase === 'resuming') return { kind: this.readFailed ? 'unmatched' : 'sending' };
-    if (this.retry) return { kind: 'retrying', seconds: this.retry.seconds };
+    if (this.retry) {
+      return { kind: this.retry.limited ? 'limited' : 'retrying', seconds: this.retry.seconds };
+    }
     if (this.pending !== null) return { kind: 'sending' };
     const draft = draftOf(this.content);
     if (this.rejected && sameContent(draft, this.rejected.draft)) {

@@ -5,8 +5,8 @@ const MESSAGES: Record<ErrorCode, string> = {
   unauthenticated: '로그인이 만료되었습니다. 다시 로그인해 주세요.',
   forbidden: '권한이 없습니다.',
   csrf: '요청을 확인하지 못했습니다. 화면을 새로 고친 뒤 다시 시도해 주세요.',
-  // The write request limits (spec 11.4). AI wording, for the design's check.
-  tooManyRequests: '요청이 너무 잦습니다. 잠시 뒤 다시 시도해 주세요.',
+  // The write request limits (spec 11.4) without a wait; with one, [tooManyText].
+  tooManyRequests: '요청이 많습니다. 잠시 뒤에 다시 해 주세요.',
   noPendingIdentity: '로그인한 지 30분이 지났거나 로그인 정보가 없습니다. 다시 로그인해 주세요.',
   termsVersionChanged: '약관이 바뀌었습니다. 바뀐 약관을 읽고 다시 동의해 주세요.',
   ageNotConfirmed: '만 14세 이상인지 확인해 주세요.',
@@ -60,6 +60,12 @@ function isErrorCode(code: string): code is ErrorCode {
 }
 
 /** The sentence for one `code`, for a screen that shows it without the error at hand. */
+/** A 429's sentence with the server's wait: seconds, or from 60 the minutes rounded up (design). */
+export function tooManyText(seconds: number): string {
+  const wait = seconds < 60 ? `${seconds}초` : `${Math.ceil(seconds / 60)}분`;
+  return `요청이 많습니다. ${wait} 뒤에 다시 해 주세요.`;
+}
+
 export function codeMessage(code: ErrorCode): string {
   return MESSAGES[code];
 }
@@ -71,6 +77,9 @@ export function codeMessage(code: ErrorCode): string {
 export function errorMessage(error: unknown, failed?: string): string {
   const lead = failed ? `${failed} ` : '';
   if (error instanceof ApiError) {
+    if (error.code === 'tooManyRequests' && error.retryAfter !== null) {
+      return lead + tooManyText(error.retryAfter);
+    }
     if (error.code !== null && isErrorCode(error.code)) return lead + MESSAGES[error.code];
     return `${failed ?? '요청을 처리하지 못했습니다.'} 잠시 뒤 다시 시도해 주세요. (HTTP ${error.status})`;
   }

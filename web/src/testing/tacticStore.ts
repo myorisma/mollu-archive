@@ -16,7 +16,7 @@ export type Trouble =
   | 'lost'
   | 'offline'
   | number
-  | { status: number; code: string; errors?: object[] };
+  | { status: number; code: string; errors?: object[]; retryAfter?: number };
 
 /**
  * A server that keeps one tactic as the real one does (spec 6.5): a draft or a save goes over the
@@ -41,10 +41,13 @@ export function tacticStore(tactic: TacticContent, path = '/api/v1/tactics/T1') 
   /** What the next reads of the tactic to edit answer instead of the row ('ok': the row). */
   const readTroubles: (number | 'offline' | 'ok')[] = [];
 
-  const problem = (status: number, code: string, errors?: object[]) =>
+  const problem = (status: number, code: string, errors?: object[], retryAfter?: number) =>
     new Response(JSON.stringify({ status, code, errors }), {
       status,
-      headers: { 'Content-Type': 'application/problem+json' },
+      headers: {
+        'Content-Type': 'application/problem+json',
+        ...(retryAfter === undefined ? {} : { 'Retry-After': String(retryAfter) }),
+      },
     });
 
   async function write(revision: number | null, apply: () => Response): Promise<Response> {
@@ -52,7 +55,9 @@ export function tacticStore(tactic: TacticContent, path = '/api/v1/tactics/T1') 
     const trouble = troubles.shift();
     if (trouble === 'offline') throw new TypeError('Failed to fetch');
     if (typeof trouble === 'number') return new Response('', { status: trouble });
-    if (typeof trouble === 'object') return problem(trouble.status, trouble.code, trouble.errors);
+    if (typeof trouble === 'object') {
+      return problem(trouble.status, trouble.code, trouble.errors, trouble.retryAfter);
+    }
     if (revision !== null && revision !== row.revision) return problem(409, 'revisionConflict');
     const answer = apply();
     if (trouble === 'lost') throw new TypeError('Failed to fetch');

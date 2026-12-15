@@ -245,6 +245,21 @@ describe('when a draft fails', () => {
     expect(state()).toEqual({ kind: 'kept' });
   });
 
+  // The write limits (spec 11.4): a 429 waits the server's Retry-After, and is no failure counted.
+  it('waits as long as a 429 says, then sends what is there', async () => {
+    const { store, type, state } = setUp();
+    store.troubles.push({ status: 429, code: 'tooManyRequests', retryAfter: 45 });
+    type('첫 글');
+    await wait(2_000);
+    expect(state()).toEqual({ kind: 'limited', seconds: 45 });
+    type('바뀐 글');
+    await wait(44_999);
+    expect(store.writes()).toHaveLength(1);
+    await wait(1);
+    expect(store.writes()).toEqual(['draft 첫 글 @3', 'draft 바뀐 글 @3']);
+    expect(state()).toEqual({ kind: 'kept' });
+  });
+
   it('tries again after 10, 30 and 60 seconds with what is there by then, then gives up', async () => {
     const { store, type, state } = setUp();
     store.troubles.push(500, 'offline', 503, 502);
