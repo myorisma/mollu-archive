@@ -118,6 +118,12 @@ export function shortClockText(iso: string): string {
   return `${at.month}.${at.day} ${at.hour}:${at.minute}`;
 }
 
+/** A day by Korea's calendar as month and day, "12.1" (design standard 59.4). */
+export function monthDayText(iso: string): string {
+  const at = seoulParts(new Date(iso));
+  return `${at.month}.${at.day}`;
+}
+
 /**
  * A time of day as the editor writes it (direction.md 5.8): "14:05" for today, else with the day,
  * "11월 27일 14:05", and with the year first for another year, "2025년 11월 27일 14:05". Korea's

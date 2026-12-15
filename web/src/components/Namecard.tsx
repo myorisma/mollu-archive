@@ -2,7 +2,13 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useAccount } from '../account';
 import { fetchStudents, type Me, type Student, type UpdateMeRequest, updateMe } from '../api';
 import { DISPLAY_NAME_MAX_LENGTH, displayNameLength, hasDisplayNameLength } from '../displayName';
-import { codeMessage, errorMessage, hasCode } from '../errorMessages';
+import {
+  codeMessage,
+  errorMessage,
+  hasCode,
+  type SuspendedPress,
+  suspendedText,
+} from '../errorMessages';
 import { TacticNames } from '../tactic/names';
 import { StudentPicker } from './editor/StudentPicker';
 import { EditButton, InlineEdit } from './InlineEdit';
@@ -74,9 +80,14 @@ export function Namecard({ me }: { me: Me }) {
 
   /**
    * Sends [request]: null once saved (with [done] as the card's line), else the sentence to show.
-   * An ended session turns the screen into the visitor's at once.
+   * An ended session turns the screen into the visitor's at once. [suspended] is what a refusal of
+   * a suspended member says the press could not do (design standard 59.5).
    */
-  async function send(request: UpdateMeRequest, done: string): Promise<string | null> {
+  async function send(
+    request: UpdateMeRequest,
+    done: string,
+    suspended?: SuspendedPress,
+  ): Promise<string | null> {
     setLine(null);
     try {
       setMe(await updateMe(request));
@@ -87,6 +98,7 @@ export function Namecard({ me }: { me: Me }) {
         setSessionEnded();
         return null;
       }
+      if (suspended && hasCode(error, 'writeSuspended')) return suspendedText(suspended);
       return errorMessage(error, '저장하지 못했습니다.');
     }
   }
@@ -158,7 +170,7 @@ export function Namecard({ me }: { me: Me }) {
           save={(draft) => {
             // The same name again is no change: the field closes without a request.
             if (draft.trim().normalize('NFC') === me.displayName) return Promise.resolve(null);
-            return send({ displayName: draft }, '닉네임을 수정했습니다.');
+            return send({ displayName: draft }, '닉네임을 수정했습니다.', '이름을 바꿀');
           }}
           hint={(draft) => {
             const length = displayNameLength(draft);
