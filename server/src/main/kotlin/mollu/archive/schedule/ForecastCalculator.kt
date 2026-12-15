@@ -46,7 +46,7 @@ class ForecastCalculator(
         recordedRaids(ScheduleKind.TIME_ATTACK)
         recordedRaids(ScheduleKind.MULTI_FLOOR_RAID)
         pickups()
-        kr.filter { it.kind == ScheduleKind.OTHER || it.kind == ScheduleKind.TACTICAL_CHALLENGE }.forEach {
+        kr.filter { it.kind in CONFIRMED_ONLY }.forEach {
             rows +=
                 Row.confirmed(it)
         }
@@ -941,6 +941,9 @@ class ForecastCalculator(
     }
 
     companion object {
+        /** Kinds that are only ever confirmed Korean rows, shown as entered (4.1; home plan 3a). */
+        val CONFIRMED_ONLY = setOf(ScheduleKind.OTHER, ScheduleKind.TACTICAL_CHALLENGE, ScheduleKind.MAINTENANCE)
+
         /** Kinds forecast from the daily record (4.1). */
         val RECORDED = listOf(ScheduleKind.TIME_ATTACK, ScheduleKind.MULTI_FLOOR_RAID, ScheduleKind.PICKUP)
 

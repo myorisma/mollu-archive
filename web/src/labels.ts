@@ -55,6 +55,7 @@ export const KIND_LABELS: Record<ScheduleKind, string> = {
   multi_floor_raid: '제약해제결전',
   pickup: '픽업',
   tactical_challenge: '전술대항전',
+  maintenance: '점검',
   other: '기타',
 };
 

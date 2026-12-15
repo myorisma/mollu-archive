@@ -442,6 +442,50 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     );
   });
 
+  // Spec 4.1 (user 2026-12-15 "1"): the home has the maintenance line, so the 미래시 draws no
+  // maintenance row and no bar; the forecast still carries the items.
+  it('draws no row and no bar for a maintenance window', async () => {
+    const forecast = sampleForecast();
+    forecast.items.push(
+      item({
+        group: 'ongoing',
+        kind: 'maintenance',
+        startsAt: '2026-12-04T00:00:00Z',
+        endsAt: '2026-12-04T05:00:00Z',
+      }),
+      item({
+        group: 'upcoming',
+        kind: 'maintenance',
+        startsAt: '2026-12-18T18:00:00Z',
+        endsAt: '2026-12-18T23:00:00Z',
+      }),
+    );
+    stubFetch(json(forecast));
+    const { container } = render(<App />);
+    await screen.findByRole('region', { name: '진행 중' });
+
+    // "점검 후" on other rows stays; no row is the kind 점검.
+    expect(screen.queryAllByText('점검', { exact: true })).toHaveLength(0);
+    const bars = [...container.querySelectorAll('.future-bar')].map((bar) => bar.textContent);
+    expect(bars.length).toBeGreaterThan(0);
+    expect(bars.some((text) => text?.includes('(점검'))).toBe(false);
+  });
+
+  it('shows the empty line when the only items are maintenance windows', async () => {
+    const forecast = sampleForecast({ hiddenKinds: [] });
+    forecast.items = [
+      item({
+        group: 'upcoming',
+        kind: 'maintenance',
+        startsAt: '2026-12-18T18:00:00Z',
+        endsAt: '2026-12-18T23:00:00Z',
+      }),
+    ];
+    stubFetch(json(forecast));
+    render(<App />);
+    expect(await screen.findByText('아직 보여 줄 일정이 없습니다.')).toBeTruthy();
+  });
+
   it('draws one 8-week timeline above the list: its span, a keyboard stop (43.5 item 5)', async () => {
     stubFetch(json(sampleForecast()));
     const { container } = render(<App />);

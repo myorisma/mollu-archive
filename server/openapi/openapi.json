@@ -2829,7 +2829,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "main_story", "event", "time_attack", "total_assault", "grand_assault", "multi_floor_raid", "pickup", "tactical_challenge", "other" ]
+            "enum" : [ "main_story", "event", "time_attack", "total_assault", "grand_assault", "multi_floor_raid", "pickup", "tactical_challenge", "maintenance", "other" ]
           }
         },
         "required" : [ "backfilledCount", "ignored", "kind" ]
@@ -3456,7 +3456,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "main_story", "event", "time_attack", "total_assault", "grand_assault", "multi_floor_raid", "pickup", "tactical_challenge", "other" ]
+            "enum" : [ "main_story", "event", "time_attack", "total_assault", "grand_assault", "multi_floor_raid", "pickup", "tactical_challenge", "maintenance", "other" ]
           },
           "label" : {
             "type" : [ "string", "null" ]
@@ -3629,7 +3629,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "main_story", "event", "time_attack", "total_assault", "grand_assault", "multi_floor_raid", "pickup", "tactical_challenge", "other" ]
+              "enum" : [ "main_story", "event", "time_attack", "total_assault", "grand_assault", "multi_floor_raid", "pickup", "tactical_challenge", "maintenance", "other" ]
             }
           },
           "items" : {
@@ -4048,6 +4048,28 @@
           }
         },
         "required" : [ "chapter", "kind", "startsAt", "volume" ]
+      },
+      "MaintenanceEntry" : {
+        "type" : "object",
+        "properties" : {
+          "afterMaintenance" : {
+            "type" : [ "boolean", "null" ]
+          },
+          "endsAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "kind" : {
+            "type" : "string",
+            "const" : "maintenance"
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "example" : "2026-01-02T15:00+09:00"
+          }
+        },
+        "required" : [ "kind", "startsAt" ]
       },
       "MeResponse" : {
         "type" : "object",
@@ -4795,6 +4817,7 @@
             "event" : "#/components/schemas/EventEntry",
             "grand_assault" : "#/components/schemas/GrandAssaultEntry",
             "main_story" : "#/components/schemas/MainStoryEntry",
+            "maintenance" : "#/components/schemas/MaintenanceEntry",
             "multi_floor_raid" : "#/components/schemas/MultiFloorRaidEntry",
             "other" : "#/components/schemas/OtherEntry",
             "pickup" : "#/components/schemas/PickupEntry",
@@ -4810,6 +4833,8 @@
           "$ref" : "#/components/schemas/GrandAssaultEntry"
         }, {
           "$ref" : "#/components/schemas/MainStoryEntry"
+        }, {
+          "$ref" : "#/components/schemas/MaintenanceEntry"
         }, {
           "$ref" : "#/components/schemas/MultiFloorRaidEntry"
         }, {

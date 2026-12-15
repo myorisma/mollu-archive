@@ -248,6 +248,9 @@ export function kindOnly(item: ForecastItem): boolean {
       return !item.label;
     case 'tactical_challenge':
       return !item.tacticalChallenge;
+    // The period is the whole window.
+    case 'maintenance':
+      return false;
     case 'pickup':
       return item.students.length === 0;
   }
@@ -530,6 +533,8 @@ export function shortName(item: ForecastItem): string {
       return item.tacticalChallenge
         ? `${KIND_LABELS.tactical_challenge} 시즌 ${item.tacticalChallenge.season}`
         : KIND_LABELS.tactical_challenge;
+    case 'maintenance':
+      return KIND_LABELS.maintenance;
   }
 }
 
