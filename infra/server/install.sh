@@ -463,6 +463,16 @@ elif [ -e "$mirror_timer" ] || [ -e "$mirror_unit" ]; then
   rm -rf /var/lib/mollu-assets /var/cache/mollu-assets-mirror
 fi
 
+# --- Journal retention -------------------------------------------------------------------------
+# At most 7 days of journal (spec 11.3: the privacy policy states it). A restart of journald keeps
+# the entries and applies the limits at once.
+mkdir -p /etc/systemd/journald.conf.d
+journald_changed="$(write_if_changed /etc/systemd/journald.conf.d/mollu.conf 644 root:root < "$HERE/journald-mollu.conf")"
+if [ -n "$journald_changed" ]; then
+  log "applying the journal retention"
+  systemctl restart systemd-journald
+fi
+
 # --- CloudWatch agent --------------------------------------------------------------------------
 # The agent rewrites its own etc folder, so the source of truth is kept here.
 cw_config=/etc/mollu/cloudwatch-agent.json
