@@ -197,6 +197,8 @@ tasks.withType<Test> {
     // The WebP encoder loads a native library (JDK 25 warns without this, a later JDK refuses).
     jvmArgs("--enable-native-access=ALL-UNNAMED")
     systemProperty("mollu.envFile", envFile.asFile.absolutePath)
+    // The run signs up many members from 127.0.0.1: the write limits ×1000 (RateLimitTest sets 1).
+    systemProperty("mollu.rate-limit.scale", "1000")
     systemProperty("mollu.openApiFile", openApiFile.asFile.absolutePath)
     systemProperty("mollu.webLimitsFile", webLimitsFile.asFile.absolutePath)
     inputs.file(webLimitsFile)

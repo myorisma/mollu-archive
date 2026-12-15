@@ -1050,6 +1050,25 @@ describe('EditorPage', () => {
     expect(screen.getByText('저장하지 않은 편집 내용이 있습니다')).toBeTruthy();
   });
 
+  // The write limits (spec 11.4): a pressed save over them says how long to wait.
+  it('says how long to wait when a pressed save is over the write limits', async () => {
+    serveExample({
+      [PUT]: () =>
+        new Response(JSON.stringify({ status: 429, code: 'tooManyRequests' }), {
+          status: 429,
+          headers: { 'Content-Type': 'application/problem+json', 'Retry-After': '30' },
+        }),
+    });
+    await openEditor();
+
+    typeTitle('새 제목');
+    fireEvent.click(saveButton());
+    await settle();
+    expect(
+      screen.getByText('저장하지 못했습니다. 요청이 많습니다. 30초 뒤에 다시 해 주세요.'),
+    ).toBeTruthy();
+  });
+
   it('has no delete: it is at the end of the read screen (direction.md 29.7)', async () => {
     serveExample();
     await openEditor();
@@ -1750,6 +1769,17 @@ describe('EditorPage with the automatic draft', () => {
     );
     expect(noticeText()).toMatch(OFFER);
     expect(titleBox().hasAttribute('inert')).toBe(true);
+    expect(store.row.draft).toEqual(DRAFTED.draft);
+  });
+
+  it('says how long to wait when "버리기" is over the write limits', async () => {
+    const store = serveStore(DRAFTED);
+    await openEditor();
+    store.troubles.push({ status: 429, code: 'tooManyRequests', retryAfter: 90 });
+    await confirmDiscard();
+    expect(within(notice() as HTMLElement).getByRole('alert').textContent).toBe(
+      '임시저장본을 버리지 못했습니다. 요청이 많습니다. 2분 뒤에 다시 해 주세요.',
+    );
     expect(store.row.draft).toEqual(DRAFTED.draft);
   });
 
@@ -2531,7 +2561,7 @@ describe('EditorPage: the growth table', () => {
     const body = puts(sent).at(-1)?.body as { tactic: { document: TacticDocument } };
     expect(body.tactic.document.parties[0].steps).toEqual([]);
 
-    fireEvent.click(within(steps).getByRole('button', { name: '카드 추가' }));
+    fireEvent.click(within(steps).getAllByRole('button', { name: '카드 추가' })[0]);
     expect(examples()).toBeNull();
     expect(within(steps).queryByText(/예시입니다/)).toBeNull();
   });
@@ -3306,7 +3336,7 @@ describe('EditorPage: a full list says so on a press (direction.md 51.4)', () =>
     }));
     editServer({}, editResponse({ ...EXAMPLE, parties: [party('1파티', steps)] }));
     await openEditor();
-    const add = screen.getByRole('button', { name: '카드 추가' });
+    const add = screen.getAllByRole('button', { name: '카드 추가' })[0];
     expect(isOff(add)).toBe(false);
 
     const text = '한 파티의 카드와 구분선은 최대 300개까지입니다.';
