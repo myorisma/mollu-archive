@@ -510,9 +510,13 @@ function FutureTitle({ children }: { children: ReactNode }) {
           pressing.current = true;
         }}
         onFocus={() => {
-          if (!pressing.current && !open) setOpen('focus');
+          // The flag is spent here: a press dragged off the button has no click to clear it.
+          const pressed = pressing.current;
+          pressing.current = false;
+          if (!pressed && !open) setOpen('focus');
         }}
         onBlur={() => {
+          pressing.current = false;
           if (open === 'focus') setOpen(null);
         }}
         onClick={() => {

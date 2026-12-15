@@ -128,6 +128,15 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     expect(note()).not.toBeNull();
     fireEvent.pointerDown(document.body, { pointerType: 'touch' });
     expect(note()).toBeNull();
+
+    // A press dragged off the button ends with no click: the next keyboard focus still opens it.
+    act(() => help.blur());
+    fireEvent.pointerDown(help, { pointerType: 'mouse' });
+    act(() => help.focus());
+    expect(note()).toBeNull();
+    act(() => help.blur());
+    act(() => help.focus());
+    expect(note()).not.toBeNull();
   });
 
   it('draws 진행 중 and the month heads, each row read as date, kind, state, name, pickups, note', async () => {
