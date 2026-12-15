@@ -14041,7 +14041,11 @@ li[data-dnd-dragging] > .drag-handle {
   z-index: 5;
   top: calc(100% + 6px);
   left: 0;
-  width: min(26rem, 100vw - 2rem);
+  /* 100% is the title row, the page's text column, border and padding included: the bubble starts
+     at its start, so a width of the window (100vw - 2rem) plus its padding ran past the right edge
+     (QA of PR 255). */
+  box-sizing: border-box;
+  width: min(26rem, 100%);
   padding: 12px 14px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-m);
