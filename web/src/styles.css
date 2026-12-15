@@ -13248,8 +13248,10 @@ li[data-dnd-dragging] > .drag-handle {
   list-style: none;
 }
 
-/* Groups 12px apart, by space alone: no lines between them (31.4). */
-.frame-nav-group + .frame-nav-group {
+/* Groups 12px apart, by space alone: no lines between them (31.4). The list of the named groups
+   starts the same 12px under the tiles. */
+.frame-nav-group + .frame-nav-group,
+.frame-nav-list {
   margin-block-start: var(--space-3);
 }
 
@@ -13707,7 +13709,7 @@ li[data-dnd-dragging] > .drag-handle {
     align-self: start;
     box-sizing: border-box;
     height: 100dvh;
-    overflow-y: auto;
+    overflow: hidden;
     padding: 14px 10px 0 12px;
     background: var(--band);
   }
@@ -13724,8 +13726,31 @@ li[data-dnd-dragging] > .drag-handle {
     height: 61px;
   }
 
+  /*
+   * Only the menu list scrolls (31.1): the logo row, the tiles and the foot keep their height and
+   * stay; the named groups between them scroll in their own box, at least two rows tall. The 4px
+   * inline room keeps the rows' focus rings inside the box that clips them.
+   */
   .frame-side-nav {
-    flex: 1 0 auto;
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .frame-side-nav > .frame-nav-group,
+  .frame-side .frame-logo-row,
+  .frame-side .frame-foot {
+    flex: none;
+  }
+
+  .frame-side:not([data-collapsed]) .frame-nav-list {
+    flex: 1 1 auto;
+    min-height: 6rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    margin-inline: -4px;
+    padding-inline: 4px;
   }
 
   .frame-side .frame-foot {
@@ -13734,6 +13759,23 @@ li[data-dnd-dragging] > .drag-handle {
     margin-inline: -12px -10px;
     padding-inline: 12px 10px;
     background: var(--band);
+  }
+
+  /* Below 29rem the head, two rows and the foot no longer fit: the whole sidebar scrolls as one. */
+  @media (max-height: 29rem) {
+    .frame-side:not([data-collapsed]) {
+      overflow-y: auto;
+    }
+
+    .frame-side:not([data-collapsed]) .frame-side-nav {
+      flex: 1 0 auto;
+    }
+
+    .frame-side:not([data-collapsed]) .frame-nav-list {
+      flex: none;
+      min-height: 0;
+      overflow: visible;
+    }
   }
 
   /*
@@ -13896,6 +13938,7 @@ li[data-dnd-dragging] > .drag-handle {
     position: relative;
   }
 
+  .frame-side[data-collapsed] .frame-nav-list,
   .frame-side[data-collapsed] .frame-nav-group + .frame-nav-group {
     margin-block-start: 6px;
   }
