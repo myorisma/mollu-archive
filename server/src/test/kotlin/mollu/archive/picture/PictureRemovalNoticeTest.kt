@@ -172,6 +172,7 @@ class PictureRemovalNoticeTest : CardPictureDbTest() {
         clock.offset = Duration.ofDays(30).plusMinutes(1)
         assertEquals(emptyList(), removals(read(publicId, member(author))))
         val item = body(mockMvc.get("/api/v1/me/tactics") { with(member(author)) }.andReturn().response)["items"][0]
-        assertNull(item["removedPictures"])
+        // 0 when none, never left out (spec 8 GET /me/tactics, v1.200).
+        assertEquals(0, item["removedPictures"].asInt())
     }
 }

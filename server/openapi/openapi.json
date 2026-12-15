@@ -4297,7 +4297,7 @@
             "type" : "string"
           },
           "removedPictures" : {
-            "type" : [ "integer", "null" ],
+            "type" : "integer",
             "format" : "int32"
           },
           "score" : {
@@ -4325,7 +4325,7 @@
             "enum" : [ "private", "link", "public" ]
           }
         },
-        "required" : [ "armorType", "boss", "content", "createdAt", "difficulty", "hasDraft", "hidden", "likeCount", "liked", "partyCount", "preview", "publicId", "students", "terrain", "title", "updatedAt", "visibility" ]
+        "required" : [ "armorType", "boss", "content", "createdAt", "difficulty", "hasDraft", "hidden", "likeCount", "liked", "partyCount", "preview", "publicId", "removedPictures", "students", "terrain", "title", "updatedAt", "visibility" ]
       },
       "MyTacticListResponse" : {
         "type" : "object",

@@ -1250,7 +1250,7 @@ export interface components {
             preview: components["schemas"]["MyTacticPreview"];
             publicId: string;
             /** Format: int32 */
-            removedPictures?: number | null;
+            removedPictures: number;
             score?: string | null;
             students: components["schemas"]["TacticStudent"][];
             /** @enum {string} */

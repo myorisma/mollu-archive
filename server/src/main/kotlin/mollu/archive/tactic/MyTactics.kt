@@ -70,9 +70,8 @@ data class MyTacticItem(
     /** Why, verbatim (spec 11.4, design 59.3). Left out when not hidden. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     val hiddenReason: String? = null,
-    /** The pictures an admin removed in the last 30 days that it still points at (design standard 60 ④); left out when none. */
-    @JsonInclude(JsonInclude.Include.NON_NULL)
-    val removedPictures: Int? = null,
+    /** The pictures an admin removed in the last 30 days that it still points at (design standard 60 ④); 0 when none. */
+    val removedPictures: Int = 0,
     /** An autosaved draft waits (step 9). */
     val hasDraft: Boolean,
     val createdAt: Instant,
@@ -286,7 +285,7 @@ class MyTacticService(
                     visibility = tacticCode(r.get(TACTICS.VISIBILITY)) { Visibility.fromCode(it) },
                     hidden = r.get(TACTICS.HIDDEN_AT) != null,
                     hiddenReason = r.get(TACTICS.HIDDEN_AT)?.let { r.get(TACTICS.HIDDEN_REASON) },
-                    removedPictures = removed[r.get(TACTICS.ID)],
+                    removedPictures = removed[r.get(TACTICS.ID)] ?: 0,
                     // tactics_draft_pair_check: the draft and its time are set together.
                     hasDraft = r.get(TACTICS.DRAFT_SAVED_AT) != null,
                     createdAt = r.get(TACTICS.CREATED_AT)!!.toInstant(),
