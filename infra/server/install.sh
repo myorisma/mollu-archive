@@ -325,6 +325,9 @@ SQL
 systemctl reload postgresql
 if [ "$(psql_admin -tA -c 'select count(*) from pg_settings where pending_restart')" != "0" ]; then
   log "restarting PostgreSQL for new settings"
+  # The app stops first, so no request meets the database going away; it starts again below (the
+  # release step sees it inactive). Absent on a first install.
+  systemctl stop mollu 2> /dev/null || true
   systemctl restart postgresql
 fi
 # The files the log collector wrote before it was turned off (the PGDATA default, one per weekday).
