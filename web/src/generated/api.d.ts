@@ -2444,7 +2444,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description `code`: `tacticNotFound`. */
+            /** @description `code`: `tacticNotFound`: none, or a private one, which the admin does not read. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -4059,7 +4059,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description `code`: `invalidReport` (no known reason, a note over 500, or `other` without a note). */
+            /** @description `code`: `invalidReport` (no known reason, a note over 500, or `other` without a note), or `cannotReportOwn` (the author's own tactic). */
             400: {
                 headers: {
                     [name: string]: unknown;

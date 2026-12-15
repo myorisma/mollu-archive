@@ -159,6 +159,7 @@ class ReportApiTest : CardPictureDbTest() {
         val private = createTactic(author)
         assertEquals("tacticNotFound", code(report(tactic = private).andExpect { status { isNotFound() } }))
         assertEquals("tacticNotFound", code(report(tactic = "no-such-tactic").andExpect { status { isNotFound() } }))
+        assertEquals("cannotReportOwn", code(report(who = member(author)).andExpect { status { isBadRequest() } }))
         mockMvc
             .post("/api/v1/tactics/$publicId/reports") {
                 with(mockMvc.withCsrf())
@@ -318,10 +319,29 @@ class ReportApiTest : CardPictureDbTest() {
     }
 
     @Test
-    fun `the suspended list carries each member's reason`() {
+    fun `only a shared tactic is hidden, as the admin may not read a private one`() {
+        val private = createTactic(author)
+        assertEquals(
+            "tacticNotFound",
+            code(adminPost("tactics/$private/hide", "이유").andExpect { status { isNotFound() } }),
+        )
+        assertEquals(0, dsl.fetchCount(TACTICS, TACTICS.PUBLIC_ID.eq(private).and(TACTICS.HIDDEN_AT.isNotNull)))
+        val link = createTactic(author)
+        setVisibility(link, Visibility.LINK)
+        adminPost("tactics/$link/hide", "이유").andExpect { status { isNoContent() } }
+    }
+
+    @Test
+    fun `the suspended list carries each member's latest reason`() {
+        adminPost("users/$author/suspend", "처음 사유").andExpect { status { isOk() } }
+        adminPost("users/$author/unsuspend", "풀어 줌").andExpect { status { isNoContent() } }
         adminPost("users/$author/suspend", "같은 글 도배").andExpect { status { isOk() } }
+        clock.offset = clock.offset.plusSeconds(1)
+        adminPost("users/$other/suspend", "욕설").andExpect { status { isOk() } }
         mockMvc.get("/api/v1/admin/users/suspended") { with(admin()) }.andExpect {
-            jsonPath("$[0].reason") { value("같은 글 도배") }
+            jsonPath("$[0].id") { value(other) }
+            jsonPath("$[0].reason") { value("욕설") }
+            jsonPath("$[1].reason") { value("같은 글 도배") }
         }
     }
 }

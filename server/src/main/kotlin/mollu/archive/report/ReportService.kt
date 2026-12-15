@@ -104,6 +104,7 @@ enum class ReportError(
         "A report needs a known reason and a note of at most 500 characters, required for other.",
     ),
     ALREADY_REPORTED(HttpStatus.CONFLICT, "alreadyReported", "Your report on this tactic is still pending."),
+    CANNOT_REPORT_OWN(HttpStatus.BAD_REQUEST, "cannotReportOwn", "An author does not report their own tactic."),
     TACTIC_NOT_FOUND(HttpStatus.NOT_FOUND, "tacticNotFound", "No such tactic."),
     REPORT_NOT_FOUND(HttpStatus.NOT_FOUND, "reportNotFound", "No such report."),
     PICTURE_NOT_FOUND(HttpStatus.NOT_FOUND, "pictureNotFound", "The reported tactic has no such live picture."),
@@ -262,14 +263,18 @@ class ReportService(
         if (handled > 0) log.tactic(adminId, tacticId, tactic.text, ModerationLog.DISMISS_REPORT, "reports $handled")
     }
 
-    /** `POST /admin/tactics/{publicId}/hide`: hidden with [reason]; its pending reports handled. */
+    /**
+     * `POST /admin/tactics/{publicId}/hide`: hidden with [reason]; its pending reports handled. Only
+     * a shared or public tactic: the admin does not read a private one (terms), so it is not found.
+     */
     @Transactional
     fun hide(
         publicId: String,
         adminId: Long,
         reason: String,
     ) {
-        val tactic = lockTactic(TACTICS.PUBLIC_ID.eq(publicId)) ?: throw ReportException(ReportError.TACTIC_NOT_FOUND)
+        val shared = TACTICS.PUBLIC_ID.eq(publicId).and(TACTICS.VISIBILITY.ne(Visibility.PRIVATE.code))
+        val tactic = lockTactic(shared) ?: throw ReportException(ReportError.TACTIC_NOT_FOUND)
         if (tactic.hidden) return
         dsl
             .update(TACTICS)
@@ -347,20 +352,24 @@ class ReportService(
             .where(REPORTS.TACTIC_ID.eq(tacticId).and(REPORTS.STATUS.eq(ReportStatus.PENDING.code)))
             .execute()
 
-    /** The row id of a tactic [viewer] may read, locked `for key share` as a like does, or not found. */
+    /**
+     * The row id of a tactic [viewer] may read and did not write, locked `for key share` as a like
+     * does; not found, or 400 `cannotReportOwn` for the author.
+     */
     private fun readableId(
         publicId: String,
         viewer: Viewer,
     ): Long {
         if (!TacticService.isPublicId(publicId)) throw ReportException(ReportError.TACTIC_NOT_FOUND)
-        return dsl
-            .select(TACTICS.ID)
-            .from(TACTICS)
-            .where(TACTICS.PUBLIC_ID.eq(publicId).and(TacticRules.readableBy(viewer)))
-            .forKeyShare()
-            .fetchOne()
-            ?.value1()
-            ?: throw ReportException(ReportError.TACTIC_NOT_FOUND)
+        val row =
+            dsl
+                .select(TACTICS.ID, TACTICS.AUTHOR_ID)
+                .from(TACTICS)
+                .where(TACTICS.PUBLIC_ID.eq(publicId).and(TacticRules.readableBy(viewer)))
+                .forKeyShare()
+                .fetchOne() ?: throw ReportException(ReportError.TACTIC_NOT_FOUND)
+        if (row.value2() == viewer.memberId) throw ReportException(ReportError.CANNOT_REPORT_OWN)
+        return row.value1()!!
     }
 
     private fun now() = clock.now().atOffset(ZoneOffset.UTC)

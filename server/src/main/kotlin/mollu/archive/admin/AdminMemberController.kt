@@ -70,16 +70,20 @@ class AdminMemberController(
         content = [Content(mediaType = PROBLEM, schema = Schema(implementation = ProblemDetail::class))],
     )
     @Transactional(readOnly = true)
-    fun suspendedMembers(): List<SuspendedMemberResponse> =
-        dsl
-            .select(USERS.ID, USERS.DISPLAY_NAME, USERS.WRITE_SUSPENDED_AT)
-            .from(USERS)
-            .where(USERS.WRITE_SUSPENDED_AT.isNotNull)
-            .orderBy(USERS.WRITE_SUSPENDED_AT.desc(), USERS.ID.desc())
-            .fetch {
-                val id = it.value1()!!
-                SuspendedMemberResponse(id, it.value2()!!, it.value3()!!.toInstant(), log.suspensionReason(id))
-            }
+    fun suspendedMembers(): List<SuspendedMemberResponse> {
+        val rows =
+            dsl
+                .select(USERS.ID, USERS.DISPLAY_NAME, USERS.WRITE_SUSPENDED_AT)
+                .from(USERS)
+                .where(USERS.WRITE_SUSPENDED_AT.isNotNull)
+                .orderBy(USERS.WRITE_SUSPENDED_AT.desc(), USERS.ID.desc())
+                .fetch()
+        val reasons = log.suspensionReasons(rows.map { it.value1()!! })
+        return rows.map {
+            val id = it.value1()!!
+            SuspendedMemberResponse(id, it.value2()!!, it.value3()!!.toInstant(), reasons[id])
+        }
+    }
 
     @PostMapping("/{id}/suspend")
     @ApiResponse(
