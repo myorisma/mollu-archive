@@ -6,11 +6,12 @@ import { LikeHeart } from './GameIcons';
 import { NumText } from './NumText';
 import { BandArt, BandDifficulty, BandWhere } from './tactic/ArtBand';
 import { PartyPreview } from './tactic/PartyPreview';
+import { removedLine } from './tactic/PictureRemovalNotice';
 import { shownTitle } from './tactic/TacticHead';
 
 /**
  * What the card draws: a My tactics item, or a tactic list item (spec 8 `GET /tactics`, the same
- * names and rules). Only My tactics knows the hidden mark.
+ * names and rules). Only My tactics knows the hidden mark and its reason.
  */
 export type TacticCardItem = Pick<
   MyTacticItem,
@@ -26,7 +27,11 @@ export type TacticCardItem = Pick<
   | 'students'
   | 'likeCount'
   | 'liked'
-> & { hidden?: boolean };
+> & {
+  hidden?: boolean;
+  hiddenReason?: string | null;
+  removedPictures?: number | null;
+};
 
 /**
  * The board card of the tactic list and My tactics, one card for both (direction.md 5.8 "내 택틱"
@@ -107,6 +112,14 @@ export function MyTacticCard({ item }: { item: TacticCardItem }) {
           <PartyPreview preview={item.preview} names={names} />
         </div>
       </a>
+      {/* The admin's reason for its author, under the card and outside its link (59.3). */}
+      {item.hidden && item.hiddenReason && (
+        <p className="mine-hidden-reason">숨긴 이유: {item.hiddenReason}</p>
+      )}
+      {/* How many card pictures an admin removed, after the hide reason (design standard 60). */}
+      {!!item.removedPictures && item.removedPictures > 0 && (
+        <p className="mine-hidden-reason">{removedLine(item.removedPictures)}</p>
+      )}
     </li>
   );
 }

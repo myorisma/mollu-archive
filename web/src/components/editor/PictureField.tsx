@@ -51,7 +51,10 @@ export function PictureField({ party, step }: { party: number; step: CardStep })
   const [upload, setUpload] = useState<Upload>({ kind: 'idle' });
   const [viewing, setViewing] = useState(false);
   const known = step.picture ? pictures.picture(step.picture.id) : undefined;
-  const note = pictures.note(party, step.id);
+  const removedReason = pictures.removedReason(step.id);
+  // The admin's line says it, so the generic "지워진 그림" note would say it twice.
+  const rawNote = pictures.note(party, step.id);
+  const note = removedReason !== undefined && rawNote === 'removed' ? undefined : rawNote;
   const alt = pictureAlt(step);
 
   // The latest [send] for the paste listener, which is added once per card.
@@ -261,6 +264,11 @@ export function PictureField({ party, step }: { party: number; step: CardStep })
       {failedReplace && (
         <p className="picture-reason" role="alert">
           {failedReplace}
+        </p>
+      )}
+      {removedReason !== undefined && !known && (
+        <p className="picture-reason is-removed">
+          관리자가 이 카드의 그림을 지웠습니다. 지운 이유: {removedReason}
         </p>
       )}
       {note && <PictureNoteLine note={note} onRedo={pictures.redo} />}
