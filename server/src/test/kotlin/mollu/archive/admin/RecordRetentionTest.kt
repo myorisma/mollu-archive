@@ -2,6 +2,7 @@ package mollu.archive.admin
 
 import mollu.archive.jooq.tables.references.MODERATION_ACTIONS
 import mollu.archive.jooq.tables.references.REPORTS
+import mollu.archive.jooq.tables.references.USERS
 import mollu.archive.picture.CardPictureCleanup
 import mollu.archive.picture.CardPictureDbTest
 import mollu.archive.picture.MemoryAssetStore
@@ -52,13 +53,39 @@ class RecordRetentionTest : CardPictureDbTest() {
         assertEquals(0, oldAction.let { dsl.fetchCount(MODERATION_ACTIONS, MODERATION_ACTIONS.ID.eq(it)) })
     }
 
+    @Test
+    fun `a member still suspended keeps the record of their latest suspension, however old`() {
+        val admin = insertMember("retention-admin")
+        val suspended = insertMember("retention-suspended")
+        val lifted = insertMember("retention-lifted")
+        val now = clock.now().atOffset(ZoneOffset.UTC)
+        dsl
+            .update(USERS)
+            .set(USERS.WRITE_SUSPENDED_AT, now.minusYears(4))
+            .where(USERS.ID.eq(suspended))
+            .execute()
+
+        val earlier = action(admin, now.minusYears(5), member = suspended)
+        val latest = action(admin, now.minusYears(4), member = suspended)
+        val other = action(admin, now.minusYears(4), member = lifted)
+
+        val result = cleanup.run(MemoryAssetStore())
+
+        assertNull(result.error)
+        assertEquals(2, result.records, "gone: $earlier, $other")
+        assertEquals(listOf(latest), dsl.fetch(MODERATION_ACTIONS).map { it.id })
+    }
+
     private fun action(
         admin: Long,
         at: OffsetDateTime,
+        member: Long? = null,
     ): Long =
         dsl
             .insertInto(MODERATION_ACTIONS)
             .set(MODERATION_ACTIONS.ADMIN_ID, admin)
+            .set(MODERATION_ACTIONS.TARGET_KIND, member?.let { ModerationLog.MEMBER_TARGET })
+            .set(MODERATION_ACTIONS.TARGET_ID, member)
             .set(MODERATION_ACTIONS.TARGET_TEXT, "가짜 대상")
             .set(MODERATION_ACTIONS.ACTION, ModerationLog.SUSPEND_WRITING)
             .set(MODERATION_ACTIONS.REASON, "테스트")

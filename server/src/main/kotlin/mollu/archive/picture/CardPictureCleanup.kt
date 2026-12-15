@@ -42,11 +42,12 @@ import java.time.ZoneOffset
  *    stored [COPY_RETRY] after their creation: the job was lost or keeps failing.
  * 5. **Purge.** Removed rows past [KEEP_REMOVED] whose objects are gone are deleted, except while a
  *    live (not removed) picture of the same family remains (the admin record of a takedown).
- * 6. **Records.** Moderation records and handled reports past their 3 years go ([RecordRetention]).
- * 7. **Sweep.** Keys under `user/card-pictures/` older than the grace window that no row names are
+ * 6. **Sweep.** Keys under `user/card-pictures/` older than the grace window that no row names are
  *    deleted from the store.
+ * 7. **Records.** Moderation records and handled reports past their 3 years go ([RecordRetention]).
+ *    Last, so that its failure does not keep the pictures' steps from running.
  *
- * The database steps run before the store is opened. A failure stops the run (exit code 1); what
+ * The pictures' database steps run before the store is opened. A failure stops the run (exit code 1); what
  * was done stays done, and the next day's run takes up the rest. The log has counts only.
  */
 @Service
@@ -81,12 +82,12 @@ class CardPictureCleanup(
                 deleteJobs = writeDeleteJobs(now, orphans.filterValues { it }.keys)
                 copyJobs = writeCopyJobs(now)
                 purged = purge(now)
+                val target = store ?: AssetStores.open(assets).also { (it as? AutoCloseable)?.let(opened::add) }
+                swept = sweep(target, now)
                 retention.purge(now).let { (r, p) ->
                     records = r
                     reports = p
                 }
-                val target = store ?: AssetStores.open(assets).also { (it as? AutoCloseable)?.let(opened::add) }
-                swept = sweep(target, now)
                 null
             } catch (e: Exception) {
                 // The class only: store messages name keys and buckets.
@@ -269,7 +270,7 @@ class CardPictureCleanup(
             ).execute()
     }
 
-    /** Step 7. */
+    /** Step 6. */
     private fun sweep(
         store: AssetStore,
         now: Instant,
