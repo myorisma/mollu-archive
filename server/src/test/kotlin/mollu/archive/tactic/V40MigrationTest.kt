@@ -14,11 +14,11 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 /**
- * V41 (spec 6.2 "부대 퇴각 and 퇴각", 2026-12-15) in schemas of its own, as V30MigrationTest does:
+ * V40 (spec 6.2 "부대 퇴각 and 퇴각", 2026-12-15) in schemas of its own, as V30MigrationTest does:
  * ID 8 is renamed 부대 퇴각, and 퇴각 comes in as ID 9 with the student target flag.
  */
 @SpringBootTest
-class V41MigrationTest {
+class V40MigrationTest {
     @Autowired
     lateinit var dataSource: DataSource
 
@@ -32,9 +32,9 @@ class V41MigrationTest {
     }
 
     @Test
-    fun `V41 renames ID 8 부대 퇴각 and puts 퇴각 in as ID 9 with a student target`() {
+    fun `V40 renames ID 8 부대 퇴각 and puts 퇴각 in as ID 9 with a student target`() {
         val schema = schema("fresh")
-        migrate(schema, target = "41")
+        migrate(schema, target = "40")
         sql(schema) { c ->
             val row =
                 "select concat_ws(' ', id, name, player_action, arrow_before, student_target, display_order, active) " +
@@ -48,7 +48,7 @@ class V41MigrationTest {
     }
 
     @Test
-    fun `V41 leaves an identity the import moved past the boss gimmicks where it was`() {
+    fun `V40 leaves an identity the import moved past the boss gimmicks where it was`() {
         val schema = schema("imported")
         migrate(schema, target = "39")
         // As BaseDataTables.moveGimmickSequencePast(GimmickFile.MAX_ID) does.
@@ -58,12 +58,12 @@ class V41MigrationTest {
                     "greatest((select max(id) from gimmicks), cast(${GimmickFile.MAX_ID} as bigint)))",
             )
         }
-        migrate(schema, target = "41")
+        migrate(schema, target = "40")
         sql(schema) { c -> assertEquals(GimmickFile.MAX_ID + 1, insertWithoutId(c)) }
     }
 
     @Test
-    fun `a row that already holds ID 9 stops V41 and stays as it was`() {
+    fun `a row that already holds ID 9 stops V40 and stays as it was`() {
         val schema = schema("clash")
         migrate(schema, target = "39")
         sql(schema) { c ->
@@ -72,7 +72,7 @@ class V41MigrationTest {
                     "updated_at) values (9, null, '먼저 넣은 행', false, 9, true, now(), now())",
             )
         }
-        assertFailsWith<FlywayException> { migrate(schema, target = "41") }
+        assertFailsWith<FlywayException> { migrate(schema, target = "40") }
 
         sql(schema) { c ->
             assertEquals("먼저 넣은 행", string(c, "select name from gimmicks where id = 9"))
@@ -82,7 +82,7 @@ class V41MigrationTest {
 
     // ---- helpers ----
 
-    private fun schema(name: String): String = "${TestDatabase.schema}_v41_$name".also { made += it }
+    private fun schema(name: String): String = "${TestDatabase.schema}_v40_$name".also { made += it }
 
     private fun migrate(
         schema: String,
