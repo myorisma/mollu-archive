@@ -142,6 +142,11 @@ data class ForecastTimeAttackResponse(
     val season: Int? = null,
     /** The enemy picture of [dungeonType] (design standard 52.3); null when missing or taken down. */
     val artUrl: String? = null,
+    /**
+     * The one background every drill shares (spec 8, 11.1 v1.190); null when missing or taken down,
+     * and the card draws the drill gradient.
+     */
+    val groundUrl: String? = null,
     /** The highest difficulty's rules without the terrain and armor rules; empty when unknown. */
     val rules: List<ForecastDrillRuleResponse> = emptyList(),
 )

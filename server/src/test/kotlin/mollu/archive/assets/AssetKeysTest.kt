@@ -138,7 +138,7 @@ class AssetKeysTest {
                 "events/banner/" to setOf("image/png"),
                 "events/enter/" to setOf("image/png"),
                 "multi-floor-raids/" to setOf("image/png", "image/webp"),
-                "enemies/drill/" to setOf("image/png"),
+                "enemies/drill/" to setOf("image/png", "image/jpeg"),
                 "ui/timeattack-rules/" to setOf("image/png"),
                 "ui/arena-maps/" to setOf("image/png"),
                 "user/card-pictures/" to setOf("image/webp", "image/jpeg"),

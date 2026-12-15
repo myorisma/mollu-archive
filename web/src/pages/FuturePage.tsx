@@ -1,4 +1,12 @@
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  Fragment,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { Link } from 'react-router';
 import { type Forecast, type ForecastItem, fetchForecast } from '../api';
 import { useFace } from '../components/StudentFace';
@@ -12,6 +20,7 @@ import {
   FALLBACK_NOTE,
   groupForecast,
   INTRO,
+  INTRO_KEEP,
   kindOnly,
   kindTone,
   mainStoryLabel,
@@ -67,7 +76,28 @@ export function FuturePage() {
       <h1 ref={heading} tabIndex={-1}>
         미래시
       </h1>
-      <p className="future-intro">{INTRO}</p>
+      <p className="future-intro">
+        {INTRO.map((sentence, index) => {
+          const [before, after] = sentence.split(INTRO_KEEP);
+          return (
+            <Fragment key={sentence}>
+              {/* A space between the sentences for text readers; the lines are blocks. */}
+              {index > 0 && ' '}
+              <span className="future-intro-line">
+                {after === undefined ? (
+                  sentence
+                ) : (
+                  <>
+                    {before}
+                    <span className="future-intro-keep">{INTRO_KEEP}</span>
+                    {after}
+                  </>
+                )}
+              </span>
+            </Fragment>
+          );
+        })}
+      </p>
       {status && <p className="future-status">{status}</p>}
       {answer === null && <p role="status">불러오는 중입니다.</p>}
       {answer?.status === 'failed' && (
@@ -272,8 +302,17 @@ function TacticsLink({ query }: { query: string | null }) {
  * pictures are decoration; the words say name, season, types and terrain in that order.
  */
 function RaidCardView({ card }: { card: RaidCard }) {
+  // The square art's face point and scale, and a drill's shared ground (52.3).
+  const square = card.squareArt;
+  const style = {
+    ...(square && { '--sq-fx': square.fx, '--sq-fy': square.fy, '--sq-k': square.k }),
+    ...(card.drillGround && { '--drill-ground': `url(${JSON.stringify(card.drillGround)})` }),
+  } as CSSProperties;
   return (
-    <div className={`future-card is-${card.tone}`}>
+    <div
+      className={`future-card is-${card.tone}${square ? ' is-square-art' : ''}`}
+      style={square || card.drillGround ? style : undefined}
+    >
       <BandArt
         boss={card.boss ?? { name: card.name, lobbyBgUrl: card.background }}
         terrain={card.ground}

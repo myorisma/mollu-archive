@@ -7,8 +7,8 @@ import kotlin.system.exitProcess
 /**
  * One 미래시 card picture (spec 11.1 v1.185): the kind, the name (a stem, a type code, an icon key or a
  * map key, lower case) and the SHA-256 its file must have. The file is `<name>.png` at the top of the
- * upload folder (the 제약해제결전 background `lobby-bg.webp`, the one WebP), the key
- * `<prefix><name>-<first 12 hex digits of SHA-256>.<png|webp>`.
+ * upload folder (the 제약해제결전 background `lobby-bg.webp`, the one WebP; the drill background
+ * `ground.jpg`, the one JPEG), the key `<prefix><name>-<first 12 hex digits of SHA-256>.<png|webp|jpg>`.
  */
 data class RaidPicture(
     val kind: RaidPictureKind,
@@ -19,13 +19,16 @@ data class RaidPicture(
         require(NAME.matches(name)) { "name $name is not lower case letters, digits, _ and -" }
     }
 
-    /** PNG, but WebP for the pre-cropped 제약해제결전 background (design standard 52.3). */
+    /**
+     * PNG, but WebP for the pre-cropped 제약해제결전 background and JPEG for the drill background,
+     * stored as the file it is (design standard 52.3).
+     */
     val format: ImageFormat
         get() =
-            if (kind == RaidPictureKind.MULTI_FLOOR_RAID && name == RaidPictureKind.LOBBY_BG) {
-                ImageFormat.WEBP
-            } else {
-                ImageFormat.PNG
+            when {
+                kind == RaidPictureKind.MULTI_FLOOR_RAID && name == RaidPictureKind.LOBBY_BG -> ImageFormat.WEBP
+                kind == RaidPictureKind.DRILL_ENEMY && name == RaidPictureKind.DRILL_GROUND -> ImageFormat.JPEG
+                else -> ImageFormat.PNG
             }
 
     /** The file at the top of the upload folder. */
@@ -40,7 +43,7 @@ data class RaidPicture(
 
     companion object {
         private val NAME = Regex("[a-z0-9_-]{1,100}")
-        private val KEY_NAME = Regex("^([a-z0-9_-]{1,100})-[0-9a-f]{12}\\.(png|webp)$")
+        private val KEY_NAME = Regex("^([a-z0-9_-]{1,100})-[0-9a-f]{12}\\.(png|webp|jpg)$")
 
         /** The name a key under [kind]'s prefix carries, or null for any other key. */
         fun nameOf(

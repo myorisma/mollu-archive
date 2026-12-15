@@ -113,6 +113,35 @@ test('the menu item opens the 미래시 and takes the focus to its heading', asy
   await expect(page.getByText('종합전술시험: 일정 확인 중')).toBeVisible();
 });
 
+// The intro: one line per sentence, "1~3주 어긋날" on one line, nothing wider than the page
+// (user decision 2026-12-15).
+for (const width of [320, 390, 1280]) {
+  test(`at ${width} the intro puts each sentence on its own line, "1~3주 어긋날" unbroken`, async ({
+    page,
+  }) => {
+    await serveForecast(page);
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/future');
+    const lines = page.locator('.future-intro-line');
+    await expect(lines).toHaveCount(3);
+    const tops = await lines.evaluateAll((each) =>
+      each.map((line) => line.getBoundingClientRect().top),
+    );
+    expect(tops[1], 'the second sentence starts a line').toBeGreaterThan(tops[0]);
+    expect(tops[2], 'the third sentence starts a line').toBeGreaterThan(tops[1]);
+    const keep = page.locator('.future-intro-keep');
+    await expect(keep).toHaveText('1~3주 어긋날');
+    const phrase = await keep.evaluate((element) => {
+      const rects = element.getClientRects();
+      const intro = (element.closest('.future-intro') as HTMLElement).getBoundingClientRect();
+      return { pieces: rects.length, right: rects[rects.length - 1].right, room: intro.right };
+    });
+    expect(phrase.pieces, 'the phrase on one line').toBe(1);
+    expect(phrase.right, 'the phrase inside the intro').toBeLessThanOrEqual(phrase.room + 0.5);
+    await expectFits(page, width, `the intro at ${width}`, { axe: false });
+  });
+}
+
 // axe can leave a pair it cannot settle out of its violations, so the kind word's colour is also
 // asserted: the kind colour pulled toward --ink, neither the raw kind colour nor --ink-muted.
 // A base name with no space wider than the 72px cell (53; no real one is): one line ending in "…",
@@ -444,7 +473,8 @@ function raidForecast(mapKey: string | null = 'Indoor_02') {
     season: 32,
     portraitUrl: '/images/raids/multi-floor-raid/set.png',
     lobbyBgUrl: '/images/raids/multi-floor-raid/lobby-bg.webp',
-    portraitFace: { x: 50, y: 55, scale: 1 },
+    bossKey: 'set',
+    portraitFace: { x: 52, y: 22, scale: 1 },
   });
   const base = forecast.items.find((each) => each.kind === 'multi_floor_raid');
   if (!base) throw new Error('no row');
@@ -462,6 +492,7 @@ function raidForecast(mapKey: string | null = 'Indoor_02') {
         armorTypes: ['elastic'],
         season: 55,
         artUrl: '/images/raids/drill-enemy/shooting.png',
+        groundUrl: '/images/raids/drill-enemy/ground.jpg',
         rules: ['가짜 규칙가', '가짜 규칙나', '가짜 규칙다'].map((name, index) => ({
           name,
           iconUrl: `/images/raids/timeattack-rule/rule-${index}.png`,
@@ -489,7 +520,7 @@ async function serveRaidPictures(page: Page): Promise<void> {
     route.fulfill({ contentType: 'image/svg+xml', body });
   await page.route(
     '**/images/raids/multi-floor-raid/set.png',
-    draw(svg(327, 214, '<circle cx="163" cy="118" r="70" fill="#c04848"/>')),
+    draw(svg(454, 452, '<circle cx="236" cy="100" r="70" fill="#c04848"/>')),
   );
   await page.route(
     '**/images/raids/multi-floor-raid/lobby-bg.webp',
@@ -498,6 +529,10 @@ async function serveRaidPictures(page: Page): Promise<void> {
   await page.route(
     '**/images/raids/drill-enemy/**',
     draw(svg(454, 452, '<circle cx="227" cy="226" r="150" fill="#d8d8e8"/>')),
+  );
+  await page.route(
+    '**/images/raids/drill-enemy/ground.jpg',
+    draw(svg(400, 300, '<rect width="400" height="300" fill="#4a7a5a"/>')),
   );
   await page.route(
     '**/images/raids/timeattack-rule/**',
@@ -587,6 +622,64 @@ for (const theme of THEMES) {
   }
 }
 
+// 52.3 (2026-12-15): on a phone a drill card and 세트의 분노 are one 8.5rem block with no strip;
+// the square art, 1.6 × the block high × its scale, has its face point at 84% across and 42% down,
+// and a drill lies on the shared drill ground.
+for (const which of ['drill', 'set'] as const) {
+  test(`at 390 the ${which} card is one block with its square art placed by its face point`, async ({
+    page,
+  }) => {
+    await serveForecast(page);
+    await serveRaidPictures(page);
+    await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: raidForecast() }));
+    await page.setViewportSize({ width: 390, height: 900 });
+    await page.goto('/future');
+    await waitForRows(page);
+
+    const card = page.locator(which === 'drill' ? '.future-card.is-drill' : '.future-card', {
+      hasText: which === 'drill' ? '사격 시험' : '세트의 분노',
+    });
+    const boss = card.locator('img.ig-boss');
+    await expect(boss).toBeVisible();
+    await expect
+      .poll(() => boss.evaluate((image) => (image as HTMLImageElement).naturalWidth))
+      .toBeGreaterThan(0);
+    const placed = await card.evaluate((element) => {
+      const box = (part: Element) => {
+        const r = part.getBoundingClientRect();
+        return { left: r.left, top: r.top, width: r.width, height: r.height };
+      };
+      const at = (selector: string) => element.querySelector(selector) as HTMLElement;
+      const outer = box(element);
+      return {
+        card: outer,
+        // The padding box, where the absolute art sits.
+        inner: {
+          left: outer.left + element.clientLeft,
+          top: outer.top + element.clientTop,
+          width: element.clientWidth,
+          height: element.clientHeight,
+        },
+        art: box(at('.ig-art')),
+        boss: box(at('img.ig-boss')),
+        ground: getComputedStyle(element.querySelector('.ig-bg') as HTMLElement).backgroundImage,
+      };
+    });
+    const { card: block, inner, art, boss: drawn } = placed;
+    expect(Math.round(block.height), 'one 8.5rem block').toBe(136);
+    expect(art, 'the art fills the block').toEqual(inner);
+    // 사격: face 59, 30 at scale 1; 세트의 분노: 52, 22 at scale 1.
+    const [fx, fy] = which === 'drill' ? [59, 30] : [52, 22];
+    expect(Math.abs(drawn.width - 1.6 * 136)).toBeLessThan(0.5);
+    expect(Math.abs(drawn.height - 1.6 * 136)).toBeLessThan(0.5);
+    const faceX = drawn.left + (fx / 100) * drawn.width - art.left;
+    const faceY = drawn.top + (fy / 100) * drawn.height - art.top;
+    expect(Math.abs(faceX - 0.84 * art.width), 'face at 84% across').toBeLessThan(1.5);
+    expect(Math.abs(faceY - 0.42 * 136), 'face at 42% down').toBeLessThan(1.5);
+    if (which === 'drill') expect(placed.ground).toContain('/images/raids/drill-enemy/ground.jpg');
+  });
+}
+
 for (const theme of THEMES) {
   test(`a picture that fails: the banner goes, the portrait draws its shape, the boss its gradient (${theme})`, async ({
     page,
@@ -622,7 +715,8 @@ for (const theme of THEMES) {
       await page
         .locator('.future-card.is-drill .ig-bg')
         .evaluate((element) => getComputedStyle(element).backgroundImage),
-    ).toMatch(/^linear-gradient\(120deg/);
+      // The ground failed to load: the gradient under it shows (52.3).
+    ).toMatch(/linear-gradient\(120deg/);
     for (const width of [1920, 1280, 390, 320]) {
       await page.setViewportSize({ width, height: 800 });
       await expectFits(page, width, `the fallbacks at ${width}`, { axe: width === 1280 });
@@ -766,6 +860,8 @@ for (const size of ['1920', '1280', 'edge'] as const) {
         return {
           narrow: column < 544,
           stacked: getComputedStyle(element).getPropertyValue('--card-h').trim() === 'auto',
+          // 52.3: a square-art card is one block, the words over its art.
+          square: element.classList.contains('is-square-art'),
           under: text.top >= art.bottom - 1,
           lines,
           textInside: text.right <= box.right + 0.5 && text.bottom <= box.bottom + 0.5,
@@ -773,7 +869,7 @@ for (const size of ['1920', '1280', 'edge'] as const) {
       });
       expect(fit.stacked).toBe(fit.narrow);
       // Stacked, the words are under the art strip (전술대항전 draws no strip).
-      if (fit.stacked) expect(fit.under).toBe(true);
+      if (fit.stacked && !fit.square) expect(fit.under).toBe(true);
       expect(fit.textInside).toBe(true);
       for (const line of fit.lines) expect(line).toEqual({ oneLine: true, inside: true });
     }
@@ -893,6 +989,7 @@ for (const width of [576, 600, 639]) {
         );
         return {
           wide: (element.closest('.future-group') as HTMLElement).clientWidth >= 544,
+          square: element.classList.contains('is-square-art'),
           stacked: getComputedStyle(element).getPropertyValue('--card-h').trim() === 'auto',
           artInFlow: getComputedStyle(art).position !== 'absolute',
           clipped:
@@ -902,7 +999,8 @@ for (const width of [576, 600, 639]) {
       });
       expect({ stacked: fit.stacked, artInFlow: fit.artInFlow, clipped: fit.clipped }).toEqual({
         stacked: !fit.wide,
-        artInFlow: !fit.wide,
+        // 52.3: a square-art card has no strip; its art fills the block.
+        artInFlow: !fit.wide && !fit.square,
         clipped: false,
       });
     }

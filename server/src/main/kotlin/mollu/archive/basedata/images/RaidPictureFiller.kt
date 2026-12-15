@@ -100,7 +100,11 @@ class RaidPictureFiller(
 
     /** A name the code does not know is refused before its bytes are read; any format will do. */
     private fun formatOf(keys: List<String>): ImageFormat =
-        if (keys.singleOrNull()?.endsWith(".webp") == true) ImageFormat.WEBP else ImageFormat.PNG
+        when {
+            keys.singleOrNull()?.endsWith(".webp") == true -> ImageFormat.WEBP
+            keys.singleOrNull()?.endsWith(".jpg") == true -> ImageFormat.JPEG
+            else -> ImageFormat.PNG
+        }
 
     private fun rows(kind: RaidPictureKind): Map<String, Row> =
         dsl

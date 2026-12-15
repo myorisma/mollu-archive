@@ -119,7 +119,8 @@ object AssetPrefixes {
             EVENT_BANNER to setOf("image/png"),
             EVENT_ENTER to setOf("image/png"),
             MULTI_FLOOR_RAID to setOf("image/png", "image/webp"),
-            DRILL_ENEMY to setOf("image/png"),
+            // The drill background is a JPEG, stored as the file it is (52.3).
+            DRILL_ENEMY to setOf("image/png", "image/jpeg"),
             TIMEATTACK_RULE to setOf("image/png"),
             ARENA_MAP to setOf("image/png"),
             USER_CARD_PICTURES to setOf("image/webp", "image/jpeg"),
