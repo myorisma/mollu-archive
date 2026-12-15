@@ -469,6 +469,20 @@ function FutureTitle({ children }: { children: ReactNode }) {
   const pressing = useRef(false);
   const id = useId();
 
+  // A press ends on any release, on the button or off it: Safari gives a press no focus, so the
+  // flag would otherwise outlive it and swallow a later Tab's focus (QA of PR 255).
+  useEffect(() => {
+    const release = () => {
+      pressing.current = false;
+    };
+    document.addEventListener('pointerup', release);
+    document.addEventListener('pointercancel', release);
+    return () => {
+      document.removeEventListener('pointerup', release);
+      document.removeEventListener('pointercancel', release);
+    };
+  }, []);
+
   useEffect(() => {
     if (!open) return;
     const row = button.current?.parentElement;
@@ -521,7 +535,8 @@ function FutureTitle({ children }: { children: ReactNode }) {
         }}
         onClick={() => {
           pressing.current = false;
-          setOpen(open ? null : 'press');
+          // A click on a hover's bubble keeps it: it becomes a press (QA of PR 255).
+          setOpen(open === null || open === 'hover' ? 'press' : null);
         }}
       >
         <span aria-hidden="true">?</span>

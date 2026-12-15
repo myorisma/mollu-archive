@@ -77,6 +77,41 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     expect(within(main).queryByText('이 화면은 준비 중입니다.')).toBeNull();
   });
 
+  it('keeps the intro open when the pointer that opened it clicks the "?" (QA of PR 255)', async () => {
+    stubFetch(json(sampleForecast()));
+    render(<App />);
+    const main = screen.getByRole('main');
+    const help = within(main).getByRole('button', { name: '미래시 안내' });
+    const note = () => main.querySelector<HTMLElement>('.future-help');
+
+    // A mouse hovers (it opens), then clicks at a human pace: the click makes it a press, open.
+    fireEvent.pointerEnter(help, { pointerType: 'mouse' });
+    fireEvent.pointerDown(help, { pointerType: 'mouse' });
+    act(() => help.focus());
+    fireEvent.pointerUp(help, { pointerType: 'mouse' });
+    fireEvent.click(help);
+    expect(note()).not.toBeNull();
+    // A press now: leaving does not close it, a second click does.
+    fireEvent.pointerLeave(help.closest('.future-title') as HTMLElement, { pointerType: 'mouse' });
+    expect(note()).not.toBeNull();
+    fireEvent.pointerDown(help, { pointerType: 'mouse' });
+    fireEvent.click(help);
+    expect(note()).toBeNull();
+  });
+
+  it('opens the intro on a later Tab after a press released off the "?" with no focus (WebKit, QA of PR 255)', async () => {
+    stubFetch(json(sampleForecast()));
+    render(<App />);
+    const main = screen.getByRole('main');
+    const help = within(main).getByRole('button', { name: '미래시 안내' });
+
+    // Safari does not focus a button on a press: down on "?", dragged off, up elsewhere.
+    fireEvent.pointerDown(help, { pointerType: 'mouse' });
+    fireEvent.pointerUp(document.body, { pointerType: 'mouse' });
+    act(() => help.focus());
+    expect(main.querySelector('.future-help')).not.toBeNull();
+  });
+
   it('opens the intro on hover, keyboard focus and a press, and closes it (52.8)', async () => {
     stubFetch(json(sampleForecast()));
     render(<App />);
