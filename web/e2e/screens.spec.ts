@@ -275,7 +275,9 @@ async function shootSignUpStates(page: Page, variant: Variant, testInfo: TestInf
   const button = signupDialog(page).getByRole('button', { name: '가입하기' });
   await tabTo(
     page,
-    signupDialog(page).getByRole('checkbox', { name: '이용약관과 개인정보처리방침에 동의합니다' }),
+    signupDialog(page).getByRole('checkbox', {
+      name: '이용약관에 동의하고, 개인정보 처리방침을 확인했습니다',
+    }),
   );
   await shoot(page, variant, 'member-signup-focus-check', testInfo, false);
 

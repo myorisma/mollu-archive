@@ -43,5 +43,8 @@ describe('the blanks left in the legal texts', () => {
       '〔AWS 연락처: 확인 후 기입〕',
       '〔시행일: 사용자 결정〕',
     ]);
+    // The earlier editions' list ends edition 1 on the day edition 2 starts.
+    const page = readFileSync(join(import.meta.dirname, 'pages/PrivacyPage.tsx'), 'utf8');
+    expect(page.match(/〔[^〕]*〕/g)).toEqual(['〔시행일: 사용자 결정〕']);
   });
 });

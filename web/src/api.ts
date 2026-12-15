@@ -658,6 +658,11 @@ export async function withdraw(): Promise<void> {
   await send('DELETE', '/api/v1/me');
 }
 
+/** 탈퇴 at the login popup's re-consent step (204; spec 8, 2026-12-15): the waiting member leaves. */
+export async function withdrawAtReconsent(): Promise<void> {
+  await send('DELETE', '/api/v1/signup/member');
+}
+
 /** The framework's logout (204). It deletes the session and the CSRF cookie. */
 export async function logout(): Promise<void> {
   await send('POST', '/logout');

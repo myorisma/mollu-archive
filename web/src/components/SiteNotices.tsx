@@ -20,7 +20,7 @@ export function SiteNotices() {
         있습니다.
       </p>
       <p>© 2026 Myorisma. All rights reserved.</p>
-      <p>
+      <p className="footer-contact">
         문의: <a href="mailto:molluarchive.app@gmail.com">molluarchive.app@gmail.com</a>
       </p>
     </>

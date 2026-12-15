@@ -18,6 +18,7 @@ import {
   offeredProviders,
   type SignupStatus,
   signUp,
+  withdrawAtReconsent,
 } from '../api';
 import { hasDisplayNameLength } from '../displayName';
 import { codeMessage, errorMessage, hasCode } from '../errorMessages';
@@ -34,6 +35,7 @@ import {
   pendingStep,
   readLoginFlag,
   returnPath,
+  WITHDRAWN_STATE,
 } from '../login';
 import { goTo } from '../navigation';
 import { signInWithPasskey } from '../passkey';
@@ -42,6 +44,7 @@ import { DisplayNameField } from './DisplayNameField';
 import { focusMissing } from './focusMissing';
 import { useGameButton } from './GameButton';
 import { DiscordMark, GoogleMark, KeyMark } from './LoginMarks';
+import { WithdrawDialog } from './WithdrawDialog';
 
 /**
  * What opens the popup: step 1 from a 로그인 button, or a step after the provider came back.
@@ -174,6 +177,7 @@ function LoginPopup({
   );
   const body = useRef<HTMLDivElement>(null);
   const firstStep = useRef(true);
+  const navigate = useNavigate();
 
   // Step 1 asks which sign-ins are set up; a step after the round trip came with the answer.
   useEffect(() => {
@@ -254,6 +258,11 @@ function LoginPopup({
             setSending={setSending}
             onCancel={close}
             onRefused={reload}
+            onLeft={() => {
+              // The waiting login went with the member: both dialogs close, home says so (5.10a).
+              onClose();
+              navigate('/', { state: WITHDRAWN_STATE });
+            }}
           />
         )}
         {step === 'closed' && <ClosedStep onClose={onClose} />}
@@ -379,6 +388,7 @@ function SignupStep({
   setSending,
   onCancel,
   onRefused,
+  onLeft,
 }: {
   kind: 'signup' | 'consent';
   status: SignupStatus;
@@ -389,6 +399,7 @@ function SignupStep({
   setSending: (sending: boolean) => void;
   onCancel: () => void;
   onRefused: () => Promise<void>;
+  onLeft: () => void;
 }) {
   const hintId = useId();
   const [name, setName] = useState('');
@@ -499,6 +510,7 @@ function SignupStep({
         invalid={missed && !agreed}
         describedBy={hintId}
       />
+      {!signup && <LeaveAtReconsent locked={sending} onLeft={onLeft} />}
       {signup && (
         <Check
           checked={adult}
@@ -530,6 +542,39 @@ function SignupStep({
         </button>
       </p>
     </form>
+  );
+}
+
+/**
+ * 탈퇴 under the re-consent check (direction.md 5.10a; spec 3.1, 2026-12-15): a member who does not
+ * agree leaves here, through the withdrawal confirm of 5.10b over the popup.
+ */
+function LeaveAtReconsent({ locked, onLeft }: { locked: boolean; onLeft: () => void }) {
+  const [open, setOpen] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  return (
+    <p className="login-leave">
+      <button
+        ref={opener}
+        type="button"
+        className="link-button text-link"
+        aria-haspopup="dialog"
+        aria-disabled={locked || undefined}
+        onClick={() => {
+          if (!locked) setOpen(true);
+        }}
+      >
+        탈퇴
+      </button>
+      {open && (
+        <WithdrawDialog
+          leave={withdrawAtReconsent}
+          onLeft={onLeft}
+          onClose={() => setOpen(false)}
+          returnFocus={opener}
+        />
+      )}
+    </p>
   );
 }
 
@@ -625,16 +670,17 @@ function TermsAgreement({
         invalid={invalid}
         describedBy={describedBy}
       >
+        {/* The terms are agreed to, the privacy policy acknowledged (spec 3.1, 2026-12-15). */}
         <span>
           {changed ? '바뀐 ' : ''}
           <a href="/terms" target="_blank" rel="noreferrer" aria-describedby={newTabHint}>
             이용약관
           </a>
-          과{' '}
+          에 동의하고, {changed ? '바뀐 ' : ''}
           <a href="/privacy" target="_blank" rel="noreferrer" aria-describedby={newTabHint}>
-            개인정보처리방침
+            개인정보 처리방침
           </a>
-          에 동의합니다
+          을 확인했습니다
         </span>
       </Check>
       <p id={newTabHint} className="hint">

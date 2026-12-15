@@ -181,15 +181,15 @@ abstract class AccountDbTest {
     }
 }
 
+/** The terms edition the account tests run on: a member agreed to it, and 2 is "raised". */
+const val TEST_TERMS_VERSION = 1
+
 /**
  * The [AuthClock] of the account tests: the time can be frozen and moved, the terms version
  * raised. The tests run on their own edition, [TEST_TERMS_VERSION], not the published one in
  * application.yml, so raising that does not rewrite them. [reset] after each test (the base class
  * does).
  */
-/** The terms edition the account tests run on: a member agreed to it, and 2 is "raised". */
-const val TEST_TERMS_VERSION = 1
-
 class TestAuthClock(
     properties: AuthProperties,
 ) : AuthClock(properties) {

@@ -573,6 +573,41 @@ describe('App by address', () => {
     expect(within(table).getAllByRole('row')).toHaveLength(3);
   });
 
+  it('ends the privacy policy with its earlier editions, each kept at /privacy/{n} (spec 7)', () => {
+    openAt('/privacy');
+    stubFetch({});
+    render(<App />);
+    const page = screen.getByRole('article');
+    const headings = within(page).getAllByRole('heading', { level: 2 });
+    expect(headings.at(-1)?.textContent).toBe('이전 판');
+    const list = headings.at(-1)?.nextElementSibling as HTMLElement;
+    expect(list.tagName).toBe('UL');
+    const item = list.querySelector(':scope > li') as HTMLElement;
+    expect(item.firstChild?.textContent).toBe('판 1 (2026년 12월 1일~〔시행일: 사용자 결정〕)');
+    expect(item.textContent).toContain(
+      '가입을 열기 전의 임시본이었습니다. 판 2에서 전체를 새로 썼습니다.',
+    );
+    expect(within(item).getByRole('link', { name: '판 1 보기' }).getAttribute('href')).toBe(
+      '/privacy/1',
+    );
+    cleanup();
+
+    // The kept text, word for word, under a note that points to the current edition.
+    openAt('/privacy/1');
+    stubFetch({});
+    render(<App />);
+    expect(document.title).toBe('개인정보처리방침(판 1) · 몰루 아카이브');
+    const kept = screen.getByRole('article');
+    expect(within(kept).getByRole('heading', { level: 1 }).textContent).toBe('개인정보처리방침');
+    expect(within(kept).getByText('임시본(버전 1). 공개 전에 바뀝니다.')).toBeTruthy();
+    expect(
+      within(kept).getByRole('heading', { level: 2, name: '수집·저장하는 항목' }),
+    ).toBeTruthy();
+    expect(within(kept).getByRole('link', { name: '개인정보 처리방침' }).getAttribute('href')).toBe(
+      '/privacy',
+    );
+  });
+
   it('titles the terms and the privacy policy tab after their h1', () => {
     for (const [path, title] of [
       ['/terms', '서비스 이용 약관'],

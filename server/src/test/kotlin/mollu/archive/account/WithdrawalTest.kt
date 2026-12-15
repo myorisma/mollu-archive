@@ -25,7 +25,8 @@ import kotlin.test.assertNull
 
 /**
  * Leaving the service, `DELETE /me` (spec 6.6, 8; spec 10 step 13, caution 5): what goes with the
- * member, what stays, the passkey rows the server deletes itself, and the sessions.
+ * member, what stays, the passkey rows the server deletes itself, and the sessions. Also leaving at
+ * the re-consent step instead, `DELETE /signup/member` (spec 3.1, 8; 2026-12-15).
  */
 class WithdrawalTest : TacticDbTest() {
     @Autowired
@@ -191,5 +192,50 @@ class WithdrawalTest : TacticDbTest() {
         val session = memberSessionCookie(member, Role.MEMBER)
         mockMvc.delete("/api/v1/me") { cookie(session) }.andExpect { problem(403, SecurityProblems.CSRF) }
         assertEquals(1, dsl.fetchCount(USERS, USERS.ID.eq(member)))
+    }
+
+    private fun leaveAtReconsent(session: Cookie) =
+        mockMvc.delete("/api/v1/signup/member") {
+            cookie(session)
+            with(mockMvc.withCsrf())
+        }
+
+    @Test
+    fun `leaving at the re-consent step deletes the member as DELETE me does, and the pending login`() {
+        val leaver = insertMember("reconsent-leaver")
+        val other = insertMember("reconsent-other")
+        val tactic = tactic(leaver)
+        insertPasskey(leaver, "reconsent-handle")
+        val elsewhere = memberSessionCookie(leaver, Role.MEMBER)
+        val pending = pendingSessionCookie(PendingReason.RECONSENT, "reconsent-leaver")
+
+        leaveAtReconsent(pending).andExpect { status { isNoContent() } }
+
+        assertEquals(0, dsl.fetchCount(USERS, USERS.ID.eq(leaver)))
+        assertEquals(1, dsl.fetchCount(USERS, USERS.ID.eq(other)))
+        assertEquals(0, dsl.fetchCount(TACTICS, TACTICS.ID.eq(tactic)))
+        assertEquals(0, passkeyRows(leaver))
+        mockMvc.get("/api/v1/me") { cookie(elsewhere) }.andExpect { problem(401, SecurityProblems.UNAUTHENTICATED) }
+        mockMvc.get("/api/v1/signup") { cookie(pending) }.andExpect { jsonPath("$.pending") { value(null as Any?) } }
+    }
+
+    @Test
+    fun `leaving at re-consent needs a re-consent waiting and the CSRF token, and is not the admin's`() {
+        mockMvc
+            .delete("/api/v1/signup/member") { with(mockMvc.withCsrf()) }
+            .andExpect { problem(404, "noPendingReconsent") }
+        val signup = pendingSessionCookie(PendingReason.SIGNUP, "first-time-subject")
+        leaveAtReconsent(signup).andExpect { problem(404, "noPendingReconsent") }
+        mockMvc.get("/api/v1/signup") { cookie(signup) }.andExpect { jsonPath("$.pending.reason") { value("signup") } }
+
+        val member = insertMember("reconsent-csrf")
+        val pending = pendingSessionCookie(PendingReason.RECONSENT, "reconsent-csrf")
+        mockMvc.delete("/api/v1/signup/member") { cookie(pending) }.andExpect { problem(403, SecurityProblems.CSRF) }
+        assertEquals(1, dsl.fetchCount(USERS, USERS.ID.eq(member)))
+
+        val admin = insertMember("reconsent-admin", role = "admin")
+        val adminPending = pendingSessionCookie(PendingReason.RECONSENT, "reconsent-admin")
+        leaveAtReconsent(adminPending).andExpect { problem(403, "adminCannotWithdraw") }
+        assertEquals(1, dsl.fetchCount(USERS, USERS.ID.eq(admin)))
     }
 }
