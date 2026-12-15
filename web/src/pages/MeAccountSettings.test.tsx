@@ -477,6 +477,8 @@ describe('내 정보 account settings', () => {
 
     fireEvent.click(within(main()).getByRole('button', { name: '회원 탈퇴' }));
     const dialog = screen.getByRole('dialog', { name: '탈퇴할까요?' });
+    // Not inside the 회원 탈퇴 paragraph: a paragraph holds no heading.
+    expect(dialog.closest('p')).toBeNull();
     expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: '취소' }));
     expect(
       within(dialog)

@@ -67,6 +67,8 @@ class WriteSuspensionCoverageTest : AccountDbTest() {
                 HttpMethod.POST to "/api/v1/me/identities/*/link",
                 HttpMethod.DELETE to "/api/v1/me/identities/*",
                 HttpMethod.DELETE to "/api/v1/me",
+                // Leaving at the re-consent step, the same deletion (spec 8, 2026-12-15).
+                HttpMethod.DELETE to "/api/v1/signup/member",
             )
     }
 }

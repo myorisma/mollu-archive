@@ -132,6 +132,7 @@ class MyTacticApiTest : TacticDbTest() {
                 "visibility",
                 "hidden",
                 "hiddenReason",
+                "removedPictures",
                 "hasDraft",
                 "createdAt",
                 "updatedAt",

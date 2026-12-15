@@ -452,6 +452,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/signup/member": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["withdrawAtReconsent"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/students": {
         parameters: {
             query?: never;
@@ -1249,6 +1265,8 @@ export interface components {
             partyCount: number;
             preview: components["schemas"]["MyTacticPreview"];
             publicId: string;
+            /** Format: int32 */
+            removedPictures: number;
             score?: string | null;
             students: components["schemas"]["TacticStudent"][];
             /** @enum {string} */
@@ -1344,6 +1362,14 @@ export interface components {
              */
             startsAt: string;
             studentIds: number[];
+        };
+        PictureRemoval: {
+            /** Format: int32 */
+            count: number;
+            pictureIds: string[];
+            reason: string;
+            /** Format: date-time */
+            removedAt: string;
         };
         PortraitFace: {
             /** Format: double */
@@ -1658,6 +1684,7 @@ export interface components {
             exTags: components["schemas"]["StudentExTag"][];
             hidden: boolean;
             hiddenReason?: string | null;
+            pictureRemovals?: components["schemas"]["PictureRemoval"][] | null;
             pictures: {
                 [key: string]: components["schemas"]["TacticPicture"];
             };
@@ -1755,6 +1782,7 @@ export interface components {
             likeCount: number;
             liked: boolean;
             mine: boolean;
+            pictureRemovals?: components["schemas"]["PictureRemoval"][] | null;
             pictures: {
                 [key: string]: components["schemas"]["TacticPicture"];
             };
@@ -3318,6 +3346,42 @@ export interface operations {
             };
             /** @description `code`: `csrf`. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    withdrawAtReconsent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The member and their data are deleted; the session ends. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `code`: `adminCannotWithdraw` (the admin's account stays), or `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `noPendingReconsent`. Nothing waits here to agree to new terms. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

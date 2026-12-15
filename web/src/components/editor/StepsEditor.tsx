@@ -524,7 +524,7 @@ export function StepsEditor({
               type="button"
               className="ig-sub is-compact"
               data-focus={ADD_CARD}
-              aria-label="카드 추가"
+              aria-label="맨 끝에 카드 추가"
               onClick={() => add('card', 'end')}
             >
               + 카드
@@ -532,7 +532,7 @@ export function StepsEditor({
             <button
               type="button"
               className="ig-sub is-compact"
-              aria-label="구분선 추가"
+              aria-label="맨 끝에 구분선 추가"
               onClick={() => add('divider', 'end')}
             >
               + 구분선

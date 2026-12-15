@@ -7,7 +7,7 @@ import {
   type SuspendedMember,
   unsuspendMember,
 } from '../api';
-import { Announcer, useAnnounce } from '../components/Announcer';
+import { Announcer } from '../components/Announcer';
 import { errorMessage } from '../errorMessages';
 import { monthDayText } from '../tactic/format';
 import { useArrivalFocus } from '../useArrivalFocus';
@@ -124,7 +124,6 @@ function SignupSection() {
 
 /** "글쓰기 정지된 회원 n명": newest first, each with 정지 풀기 (no dialog). */
 function SuspendedSection() {
-  const announce = useAnnounce();
   const titleId = useId();
   const ids = useId();
   const [members, setMembers] = useState<Loaded<SuspendedMember[]>>({ status: 'loading' });
@@ -161,8 +160,8 @@ function SuspendedSection() {
           : now,
       );
       const line = `${member.displayName} 선생님의 정지를 풀었습니다.`;
+      // The line takes the focus, which reads it once; no live region repeats it.
       setDone(line);
-      announce(line);
     } catch (failure) {
       setFailed({ id: member.id, text: errorMessage(failure, '정지를 풀지 못했습니다.') });
     } finally {
@@ -179,7 +178,7 @@ function SuspendedSection() {
       </h2>
       <p className="hint">정지는 신고 목록의 '작성자 글쓰기 정지'로 합니다.</p>
       {done && (
-        <p ref={doneLine} role="status" tabIndex={-1} className="done">
+        <p ref={doneLine} tabIndex={-1} className="done">
           {done}
         </p>
       )}

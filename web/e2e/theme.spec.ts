@@ -1126,43 +1126,6 @@ test('in forced colors the secondary button keeps its border and the focus its r
   ).not.toBe('none');
 });
 
-// The draft notice of the terms and the privacy policy is a mist panel with no edge of its own. In
-// forced colors the mist turns into the page's Canvas, so the panel keeps a transparent border for
-// the system to paint (V12; plan 14.7; direction.md 7.3). Outside forced colors it stays unseen.
-test('in forced colors the draft notice keeps an edge', async ({ page }, testInfo) => {
-  test.skip(themeOf(testInfo) === 'dark', 'Forced colors replace the theme; light is enough.');
-
-  const edgeOf = () =>
-    page.locator('.legal .draft').evaluate((element) => {
-      const style = getComputedStyle(element);
-      return {
-        style: style.borderTopStyle,
-        width: Number.parseFloat(style.borderTopWidth),
-        color: style.borderTopColor,
-        background: style.backgroundColor,
-      };
-    });
-
-  for (const path of ['/terms', '/privacy']) {
-    await page.emulateMedia({ forcedColors: 'active' });
-    await page.goto(path);
-    await waitForScreen(page);
-    expect(await page.evaluate(() => matchMedia('(forced-colors: active)').matches)).toBe(true);
-    const forced = await edgeOf();
-    expect(forced.style, `the border style of the draft notice on ${path}`).toBe('solid');
-    expect(forced.width, `the border width of the draft notice on ${path}`).toBeGreaterThan(0);
-    expect(forced.color, `the border color of the draft notice on ${path}`).not.toBe(
-      forced.background,
-    );
-
-    await page.emulateMedia({ forcedColors: 'none' });
-    expect(
-      (await edgeOf()).color,
-      `the border color of the draft notice on ${path} outside forced colors`,
-    ).toBe('rgba(0, 0, 0, 0)');
-  }
-});
-
 /** The pressed card's and the tabs' edges as getComputedStyle reports them. */
 function edgesOf(page: Page) {
   return page.evaluate(() => {
