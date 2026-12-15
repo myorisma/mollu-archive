@@ -55,6 +55,7 @@ import {
   type PictureNote,
   pictureIds,
   picturesTakenOff,
+  removedCards,
 } from '../../tactic/editor/pictures';
 import {
   bossPictures,
@@ -77,6 +78,7 @@ import { PopupButton, usePopupWindow } from '../PopupButton';
 import { ShareDialog } from '../ShareDialog';
 import { SuspensionNotice } from '../SuspensionNotice';
 import { PartyTabs, partyPanelId, partyTabId } from '../tactic/PartyTabs';
+import { PictureRemovalNotice } from '../tactic/PictureRemovalNotice';
 import { blockWords } from './BlockTools';
 import { BossLine } from './BossLine';
 import { CoverPanel } from './CoverPanel';
@@ -191,6 +193,7 @@ function firstShownError(selector: string): HTMLElement | undefined {
   return all.find((each) => !each.closest('.growth-table'));
 }
 
+const NO_REMOVED: ReadonlyMap<string, string> = new Map();
 const NO_NOTES: ReadonlyMap<string, PictureNote> = new Map();
 const NO_STEPS: ReadonlySet<string> = new Set();
 
@@ -287,6 +290,14 @@ export function Editor({
   const [deletedBySave] = useState(() => new Set<string>());
   /** Why cards lost their pictures, until the next edit (direction.md 32.10). */
   const [notes, setNotes] = useState(opening.notes);
+  /**
+   * The admin's removals still told to the author, and the cards they took a picture from (design
+   * standard 60): it ends when a save lands, a card's own line when a new picture is set.
+   */
+  const [removals, setRemovals] = useState(() => data.tactic.pictureRemovals ?? []);
+  const [removedAt, setRemovedAt] = useState(() =>
+    removedCards(data.tactic.tactic, data.tactic.pictureRemovals),
+  );
   /** The cards whose draft picture the worker gave up on, by step ID, until the next pick (5.1). */
   const [givenUp, setGivenUp] = useState(opening.givenUp);
   const [saved, setSaved] = useState(opening.saved);
@@ -591,6 +602,8 @@ export function Editor({
       );
       setNotes(lost.size > 0 ? lost : NO_NOTES);
     }
+    setRemovals([]);
+    setRemovedAt(NO_REMOVED);
     setSavedAt(updatedAt);
     setNotice(null);
     setResult({ kind: 'saved' });
@@ -769,18 +782,26 @@ export function Editor({
       picture: (id) => known.get(id),
       note: (at, stepId) => notes.get(noteKey(at, stepId)),
       // While the saved content is shown under the offer, the draft's cards are not on screen.
+      removedReason: (stepId) => removedAt.get(stepId),
       givenUp: (stepId) => !showingOffer && givenUp.has(stepId),
       add: (id, picture) => setKnown((now) => new Map(now).set(id, picture)),
-      picked: (stepId) =>
+      picked: (stepId) => {
+        setRemovedAt((now) => {
+          if (!now.has(stepId)) return now;
+          const next = new Map(now);
+          next.delete(stepId);
+          return next;
+        });
         setGivenUp((now) => {
           if (!now.has(stepId)) return now;
           const next = new Set(now);
           next.delete(stepId);
           return next;
-        }),
+        });
+      },
       redo: () => redoPicture.current(),
     }),
-    [publicId, known, notes, givenUp, showingOffer],
+    [publicId, known, notes, givenUp, removedAt, showingOffer],
   );
 
   const parties = edited.document.parties;
@@ -1017,6 +1038,8 @@ export function Editor({
     const next = withoutGonePictures(openingState(fresh), pictures);
     setKnown(pictures);
     setNotes(next.notes);
+    setRemovals(fresh.pictureRemovals ?? []);
+    setRemovedAt(removedCards(fresh.tactic, fresh.pictureRemovals));
     setGivenUp(next.givenUp);
     autosave.reloaded(fresh, next.edited, locks(next.notice));
     if (next.notice?.kind === 'continuing') autosave.continueWith(next.edited);
@@ -1250,6 +1273,7 @@ export function Editor({
             관리자가 숨긴 택틱입니다. 다른 사람에게는 보이지 않습니다.
           </p>
         )}
+        <PictureRemovalNotice removals={removals} className="read-notice editor-notice" />
         <div className="editor-bar">
           {/* biome-ignore lint/a11y/useKeyWithClickEvents: only a pointer reaches the inert field */}
           {/* biome-ignore lint/a11y/noStaticElementInteractions: it catches presses on the lock */}

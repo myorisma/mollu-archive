@@ -19,6 +19,8 @@ export type PicturesApi = {
   picture: (id: string) => KnownPicture | undefined;
   /** Why the card lost its picture, until the next edit (direction.md 32.10). */
   note: (party: number, stepId: string) => PictureNote | undefined;
+  /** An admin's reason for removing the card's picture, until a new one is set (standard 60). */
+  removedReason: (stepId: string) => string | undefined;
   /** The card's draft picture was an upload the worker gave up on (plan 5.1): the failed slot. */
   givenUp: (stepId: string) => boolean;
   /** An uploaded picture, before its ID goes on a card. */

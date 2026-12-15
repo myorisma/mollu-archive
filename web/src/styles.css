@@ -3479,6 +3479,18 @@ input {
   overflow-wrap: anywhere;
 }
 
+/* The reinstatement line of the picture removal notice (design standard 60): xs, one weight less. */
+.read-notice-small {
+  font-size: var(--size-xs);
+  font-weight: 500;
+}
+
+/* An admin's reason on a card's 그림 field: muted, not an error (design standard 60). */
+.picture-reason.is-removed {
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+
 .home-alert-line {
   margin: 0;
 }

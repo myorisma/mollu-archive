@@ -303,3 +303,28 @@ describe('MyTacticCard', () => {
     expect(meta.textContent).toMatch(/좋아요 7$/);
   });
 });
+
+describe('MyTacticCard removed pictures', () => {
+  it('tells the author how many pictures an admin removed, under the card (design standard 60)', () => {
+    const card = draw({ removedPictures: 3 });
+    const line = card.querySelector('.mine-hidden-reason');
+    expect(line?.textContent).toBe('관리자가 카드 그림 3장을 지웠습니다');
+    expect(line?.closest('a')).toBeNull();
+    expect(line?.previousElementSibling?.className).toBe('mine-link');
+  });
+
+  it('comes after the hide reason', () => {
+    const card = draw({ hidden: true, hiddenReason: '부적절한 그림', removedPictures: 1 });
+    expect(
+      [...card.querySelectorAll('.mine-hidden-reason')].map((each) => each.textContent),
+    ).toEqual(['숨긴 이유: 부적절한 그림', '관리자가 카드 그림 1장을 지웠습니다']);
+  });
+
+  it('says nothing without a removal', () => {
+    draw();
+    expect(document.querySelector('.mine-hidden-reason')).toBeNull();
+    cleanup();
+    draw({ removedPictures: 0 });
+    expect(document.querySelector('.mine-hidden-reason')).toBeNull();
+  });
+});
