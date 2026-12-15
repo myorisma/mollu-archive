@@ -7,12 +7,14 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.http.HttpMethod
+import org.springframework.web.servlet.mvc.method.RequestMappingInfo
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping
 
 /**
  * Every member write the API has is either refused under 쓰기 정지 or named here as allowed (gates
  * plan section 5): a new write endpoint fails this test until someone decides which it is. The
- * admin's paths and sign-up (no member yet) are not member writes.
+ * admin's paths and sign-up (no member yet) are not member writes, nor Spring Boot's `/error` outside
+ * the API. A mapping that names no method answers every write, so it counts as all of them.
  */
 class WriteSuspensionCoverageTest : AccountDbTest() {
     @Autowired
@@ -21,22 +23,36 @@ class WriteSuspensionCoverageTest : AccountDbTest() {
 
     @Test
     fun `every member write is refused under suspension or named as allowed`() {
-        val writes =
-            mappings.handlerMethods.keys
-                .flatMap { info ->
-                    val paths = info.pathPatternsCondition?.patternValues.orEmpty()
-                    info.methodsCondition.methods.flatMap { method ->
-                        paths.map { HttpMethod.valueOf(method.name) to it.replace(VARIABLE, "*") }
-                    }
-                }.filter { (method, path) ->
-                    method in WRITES && !path.startsWith("/api/v1/admin/") && path != "/api/v1/signup"
-                }.toSet()
+        val writes = memberWrites(mappings.handlerMethods.keys)
         val refused = WriteSuspensionFilter.REFUSED.toSet()
         assertEquals(emptySet<Pair<HttpMethod, String>>(), writes - refused - ALLOWED, "decide: refuse or allow")
         assertEquals(emptySet<Pair<HttpMethod, String>>(), refused + ALLOWED - writes, "no such endpoint")
     }
 
+    @Test
+    fun `a mapping without methods counts as every write`() {
+        val bare = RequestMappingInfo.paths("/api/v1/things/{id}").build()
+        assertEquals(WRITES.map { it to "/api/v1/things/*" }.toSet(), memberWrites(listOf(bare)))
+    }
+
     private companion object {
+        /** The member writes of [infos]; a mapping that names no method answers them all. */
+        fun memberWrites(infos: Collection<RequestMappingInfo>): Set<Pair<HttpMethod, String>> =
+            infos
+                .flatMap { info ->
+                    val paths = info.pathPatternsCondition?.patternValues.orEmpty()
+                    val methods =
+                        info.methodsCondition.methods
+                            .map { HttpMethod.valueOf(it.name) }
+                            .ifEmpty { WRITES }
+                    methods.flatMap { method -> paths.map { method to it.replace(VARIABLE, "*") } }
+                }.filter { (method, path) ->
+                    method in WRITES &&
+                        path.startsWith("/api/") &&
+                        !path.startsWith("/api/v1/admin/") &&
+                        path != "/api/v1/signup"
+                }.toSet()
+
         val VARIABLE = Regex("\\{[^}]+}")
         val WRITES = setOf(HttpMethod.POST, HttpMethod.PUT, HttpMethod.PATCH, HttpMethod.DELETE)
 
