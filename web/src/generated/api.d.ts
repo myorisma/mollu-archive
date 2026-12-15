@@ -3158,7 +3158,8 @@ export interface operations {
                 boss?: string;
                 content?: "total_assault" | "grand_assault";
                 terrain?: "street" | "outdoor" | "indoor";
-                armorType?: "light" | "heavy" | "special" | "elastic" | "composite";
+                /** @description Repeated: a tactic of any of them. A repeated value counts once. */
+                armorType?: ("light" | "heavy" | "special" | "elastic" | "composite")[];
                 difficulty?: "normal" | "hard" | "very_hard" | "hardcore" | "extreme" | "insane" | "torment" | "lunatic";
                 /** @description `studentId` or `studentId:grade`, repeated. All of them are in the tactic as the member's own, not as an assist. Grade 1 to 5 is the stars, 6 to 9 the unique weapon's 1 to 4. */
                 include?: string[];
@@ -3417,7 +3418,8 @@ export interface operations {
                 boss?: string;
                 content?: "total_assault" | "grand_assault";
                 terrain?: "street" | "outdoor" | "indoor";
-                armorType?: "light" | "heavy" | "special" | "elastic" | "composite";
+                /** @description Repeated: a tactic of any of them. A repeated value counts once. */
+                armorType?: ("light" | "heavy" | "special" | "elastic" | "composite")[];
                 difficulty?: "normal" | "hard" | "very_hard" | "hardcore" | "extreme" | "insane" | "torment" | "lunatic";
                 /** @description `studentId` or `studentId:grade`, repeated. All of them are in the tactic as the member's own, not as an assist. Grade 1 to 5 is the stars, 6 to 9 the unique weapon's 1 to 4. */
                 include?: string[];

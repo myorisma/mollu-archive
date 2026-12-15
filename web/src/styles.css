@@ -10027,6 +10027,13 @@ li[data-dnd-dragging] > .drag-handle {
   font-weight: 700;
 }
 
+/* "여러 개" after 타입 (direction.md 40.6): it reads apart from 지형 and 콘텐츠 beside it. */
+.filter-label-note {
+  margin-left: 4px;
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+
 /*
  * The site dropdown (direction.md 40.2): a closed box at least 8rem wide with a 12px line chevron
  * at its end, and the list right under it, rows 44px. A box with a value has the picked chip's

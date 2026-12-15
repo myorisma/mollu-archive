@@ -286,7 +286,7 @@ class TacticListService(
             query.bossKey?.let { conditions += TACTICS.BOSS_KEY.eq(it) }
             query.content?.let { conditions += TACTICS.CONTENT.eq(it.code) }
             query.terrain?.let { conditions += TACTICS.TERRAIN.eq(it.code) }
-            query.armorType?.let { conditions += TACTICS.ARMOR_TYPE.eq(it.code) }
+            if (query.armorTypes.isNotEmpty()) conditions += TACTICS.ARMOR_TYPE.`in`(query.armorTypes.map { it.code })
             query.difficulty?.let { conditions += TACTICS.DIFFICULTY.eq(it.code) }
             // Included: as the member's own, in any party. A borrowed one does not count.
             query.include.forEach {
@@ -378,7 +378,15 @@ class TacticListController(
         Parameter(
             name = "armorType",
             `in` = ParameterIn.QUERY,
-            schema = Schema(type = "string", allowableValues = ["light", "heavy", "special", "elastic", "composite"]),
+            description = "Repeated: a tactic of any of them. A repeated value counts once.",
+            array =
+                ArraySchema(
+                    schema =
+                        Schema(
+                            type = "string",
+                            allowableValues = ["light", "heavy", "special", "elastic", "composite"],
+                        ),
+                ),
         ),
         Parameter(
             name = "difficulty",

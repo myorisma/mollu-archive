@@ -427,14 +427,14 @@ describe('the filter controls (direction.md 40)', () => {
 
   it('makes 콘텐츠, 지형 and 타입 toggle groups with no 전체: nothing pressed is every value', async () => {
     const { router } = await open('/tactics', notLoggedIn, anyList);
-    for (const [name, count] of [
-      ['콘텐츠', 2],
-      ['지형', 3],
-      ['타입', 4],
+    for (const [name, count, words] of [
+      ['콘텐츠', 2, '고르지 않으면 모두'],
+      ['지형', 3, '고르지 않으면 모두'],
+      ['타입', 4, '여러 개 고를 수 있고, 고르지 않으면 모두'],
     ] as const) {
       const group = within(main()).getByRole('group', { name });
       const hint = document.getElementById(group.getAttribute('aria-describedby') ?? '');
-      expect(hint?.textContent).toBe('고르지 않으면 모두');
+      expect(hint?.textContent).toBe(words);
       const buttons = within(group).getAllByRole('button');
       expect(buttons).toHaveLength(count);
       expect(buttons.map((each) => each.getAttribute('aria-pressed'))).toEqual(
@@ -456,6 +456,27 @@ describe('the filter controls (direction.md 40)', () => {
     expect(street().getAttribute('aria-pressed')).toBe('false');
     fireEvent.click(within(main()).getByRole('button', { name: /야외/ }));
     await waitFor(() => expect(address(router)).toBe('/tactics'));
+  });
+
+  it("presses several types at once, each on its own, the address in the toggles' order (40.6)", async () => {
+    const { router } = await open('/tactics', notLoggedIn, anyList);
+    const group = within(main()).getByRole('group', { name: '타입' });
+    // The label says so beside the name, for the eye: the group's name stays 타입.
+    const label = document.getElementById(group.getAttribute('aria-labelledby') ?? '');
+    expect(label?.querySelector('.filter-label-note')?.textContent).toBe('여러 개');
+    const type = (name: RegExp) => within(group).getByRole('button', { name });
+
+    fireEvent.click(type(/관통/));
+    await waitFor(() => expect(address(router)).toBe('/tactics?armorType=heavy'));
+    await act(() => settle());
+    fireEvent.click(type(/폭발/));
+    await waitFor(() => expect(address(router)).toBe('/tactics?armorType=light&armorType=heavy'));
+    await act(() => settle());
+    expect(type(/폭발/).getAttribute('aria-pressed')).toBe('true');
+    expect(type(/관통/).getAttribute('aria-pressed')).toBe('true');
+    // Pressing one again lets that one go, the other stays.
+    fireEvent.click(type(/관통/));
+    await waitFor(() => expect(address(router)).toBe('/tactics?armorType=light'));
   });
 
   it('makes 난이도 the site dropdown: 전체 first, arrows on the closed box only open it', async () => {
