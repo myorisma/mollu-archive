@@ -13767,7 +13767,8 @@ li[data-dnd-dragging] > .drag-handle {
     background: var(--band);
   }
 
-  /* Below 29rem the head, two rows and the foot no longer fit: the whole sidebar scrolls as one. */
+  /* Below 29rem the head, two rows and the foot no longer fit: the whole sidebar scrolls as one,
+     the foot too, so a focused row is never under it. */
   @media (max-height: 29rem) {
     .frame-side:not([data-collapsed]) {
       overflow-y: auto;
@@ -13781,6 +13782,10 @@ li[data-dnd-dragging] > .drag-handle {
       flex: none;
       min-height: 0;
       overflow: visible;
+    }
+
+    .frame-side:not([data-collapsed]) .frame-foot {
+      position: static;
     }
   }
 

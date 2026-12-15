@@ -854,3 +854,46 @@ test('the rail at 1280×600 keeps its group icons above the foot', async ({ page
     await setSignupOpen(false);
   }
 });
+
+// QA of PR 262: below 29rem the whole sidebar scrolls; a focused menu row is fully visible, never
+// under the foot, for a guest and a member.
+for (const role of ['guest', 'member'] as const) {
+  test(`at 1280×450 every focused menu row of a ${role} is clear of the foot`, async ({ page }) => {
+    await setSignupOpen(true);
+    try {
+      await page.setViewportSize({ width: WIDTH, height: 450 });
+      if (role === 'member') {
+        await signUp(page, MEMBER_SUBJECT, '시험회원');
+      }
+      await page.goto('/future');
+      const foot = footOf(page);
+      await expect(
+        foot.getByRole('button', {
+          name: role === 'member' ? '로그아웃' : '로그인',
+        }),
+      ).toBeVisible();
+      const rows = sideOf(page).locator('.frame-side-nav').locator('a:visible, button:visible');
+      const count = await rows.count();
+      expect(count).toBeGreaterThan(2);
+      const hidden: string[] = [];
+      for (let index = 0; index < count; index += 1) {
+        const row = rows.nth(index);
+        await row.focus();
+        const clear = await row.evaluate((element) => {
+          const box = element.getBoundingClientRect();
+          const footBox = (
+            element.closest('.frame-side')?.querySelector('.frame-foot') as HTMLElement
+          ).getBoundingClientRect();
+          const under = box.bottom > footBox.top + 0.5 && box.top < footBox.bottom - 0.5;
+          return box.top >= -0.5 && box.bottom <= window.innerHeight + 0.5 && !under;
+        });
+        if (!clear) {
+          hidden.push((await row.textContent())?.trim() ?? String(index));
+        }
+      }
+      expect(hidden, 'rows under the foot or out of view').toEqual([]);
+    } finally {
+      await setSignupOpen(false);
+    }
+  });
+}
