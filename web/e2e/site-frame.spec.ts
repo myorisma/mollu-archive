@@ -835,3 +835,22 @@ for (const height of [600, 800]) {
     }
   });
 }
+
+// 31.1: the rail keeps its own layout: at 1280×600 every group icon ends above the foot.
+test('the rail at 1280×600 keeps its group icons above the foot', async ({ page }) => {
+  await setSignupOpen(true);
+  try {
+    await page.setViewportSize({ width: WIDTH, height: 600 });
+    await signUp(page, MEMBER_SUBJECT, '시험회원');
+    await page.goto('/future');
+    await expect(footOf(page).getByText('시험회원 선생님')).toBeVisible();
+    await sideOf(page).getByRole('button', { name: '사이드 메뉴 접기' }).click();
+    await expect(sideOf(page)).toHaveAttribute('data-collapsed');
+    const heads = sideOf(page).locator('.frame-nav-head');
+    const last = await heads.last().boundingBox();
+    const foot = await footOf(page).boundingBox();
+    expect(last && foot && last.y + last.height <= foot.y).toBe(true);
+  } finally {
+    await setSignupOpen(false);
+  }
+});

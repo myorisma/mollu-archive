@@ -13732,25 +13732,31 @@ li[data-dnd-dragging] > .drag-handle {
    * inline room keeps the rows' focus rings inside the box that clips them.
    */
   .frame-side-nav {
+    flex: 1 0 auto;
+  }
+
+  .frame-side:not([data-collapsed]) .frame-side-nav {
     display: flex;
     flex: 1 1 auto;
     flex-direction: column;
     min-height: 0;
   }
 
-  .frame-side-nav > .frame-nav-group,
-  .frame-side .frame-logo-row,
-  .frame-side .frame-foot {
+  .frame-side:not([data-collapsed]) .frame-side-nav > .frame-nav-group,
+  .frame-side:not([data-collapsed]) .frame-logo-row,
+  .frame-side:not([data-collapsed]) .frame-foot {
     flex: none;
   }
 
+  /* 4px of room on every side, so the focus rings of the first and last rows are not clipped;
+     the 12px gap under the tiles stays (8px margin and the 4px). */
   .frame-side:not([data-collapsed]) .frame-nav-list {
     flex: 1 1 auto;
     min-height: 6rem;
     overflow-y: auto;
     overscroll-behavior: contain;
-    margin-inline: -4px;
-    padding-inline: 4px;
+    margin: calc(var(--space-3) - 4px) -4px 0;
+    padding: 4px;
   }
 
   .frame-side .frame-foot {
