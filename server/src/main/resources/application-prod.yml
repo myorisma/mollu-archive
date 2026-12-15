@@ -35,5 +35,6 @@ logging:
   logback:
     rollingpolicy:
       max-file-size: 20MB
-      max-history: 7
+      # Today's file and 6 days of archives: no line older than 7 days (spec 11.3, privacy policy).
+      max-history: 6
       total-size-cap: 200MB
