@@ -2493,7 +2493,7 @@ describe('EditorPage: the growth table', () => {
     const body = puts(sent).at(-1)?.body as { tactic: { document: TacticDocument } };
     expect(body.tactic.document.parties[0].steps).toEqual([]);
 
-    fireEvent.click(within(steps).getByRole('button', { name: '카드 추가' }));
+    fireEvent.click(within(steps).getAllByRole('button', { name: '카드 추가' })[0]);
     expect(examples()).toBeNull();
     expect(within(steps).queryByText(/예시입니다/)).toBeNull();
   });
@@ -3268,7 +3268,7 @@ describe('EditorPage: a full list says so on a press (direction.md 51.4)', () =>
     }));
     editServer({}, editResponse({ ...EXAMPLE, parties: [party('1파티', steps)] }));
     await openEditor();
-    const add = screen.getByRole('button', { name: '카드 추가' });
+    const add = screen.getAllByRole('button', { name: '카드 추가' })[0];
     expect(isOff(add)).toBe(false);
 
     const text = '한 파티의 카드와 구분선은 최대 300개까지입니다.';

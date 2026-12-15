@@ -8022,8 +8022,17 @@ details[open] > .fold-summary::after {
   font-weight: 700;
 }
 
-/* A divider of the editor: the read look, its label a button that opens it. */
+/*
+ * A divider of the editor: the read look, its label a button that opens it (direction.md 58). At
+ * rest the name is one line with "…" (the full name in its title); a --line border and the ✎ show
+ * under the pointer and the focus, so the chip reads as editable.
+ */
 .divider-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
   min-height: 2.75rem;
   padding: 0 var(--space-2);
   border: 1px solid transparent;
@@ -8035,9 +8044,85 @@ details[open] > .fold-summary::after {
   cursor: pointer;
 }
 
-.step-divider-edit.is-chosen .divider-toggle {
+.divider-toggle > .step-divider-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.divider-pencil {
+  flex: none;
+  color: var(--ink-muted);
+}
+
+.divider-toggle > .divider-pencil {
+  display: none;
+}
+
+.divider-toggle:is(:hover, :focus-visible) {
+  border-color: var(--line);
+}
+
+.divider-toggle:is(:hover, :focus-visible) > .divider-pencil {
+  display: block;
+}
+
+/* The chosen divider's name field, in the chip's place (58.2): the chosen chip's look on paper,
+   as wide as the name within its free room, the ✎ 8px in from its right end. */
+.divider-name-field {
+  position: relative;
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.divider-name-input {
+  field-sizing: content;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: min(7rem, 100%);
+  min-height: 2.75rem;
+  padding: 0 26px 0 10px;
   border: 2px solid var(--ink);
-  background: var(--mist);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  text-align: center;
+}
+
+.divider-name-input::placeholder {
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+
+.divider-name-input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.divider-name-field > .divider-pencil {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+@media (width < 24rem) {
+  .divider-name-input {
+    padding-right: 22px;
+  }
+
+  .divider-name-field > .divider-pencil {
+    right: 7px;
+  }
+
+  .step-divider-edit.is-chosen > .step-divider::before {
+    display: none;
+  }
 }
 
 /*
@@ -8236,6 +8321,8 @@ li[data-dnd-dragging] > .drag-handle {
  * 12px gap, so the label's focus ring (2px, 2px out) is never under it.
  */
 .edit-steps > li:where(.step-divider-edit) {
+  /* The grid track's width, not the one-line name's (direction.md 58.2: "…" at rest). */
+  min-width: 0;
   background: var(--surface);
 }
 
@@ -8415,8 +8502,52 @@ li[data-dnd-dragging] > .drag-handle {
   font-weight: 700;
 }
 
-.steps-head-push {
+/* The right end: the key hint, or the first undo icon where the hint is not drawn. */
+.steps-keys,
+.steps-keys + .steps-history {
   margin-left: auto;
+}
+
+/* The undo by keys (direction.md 57.2): on a fine pointer a quiet key hint, not a button; on a
+   coarse one (no keyboard) the 44px icon-only 실행 취소 and 다시 실행 instead. */
+.steps-keys {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  white-space: nowrap;
+}
+
+.steps-keys kbd {
+  display: inline-block;
+  padding: 0 4px;
+  border: 1px solid var(--line-strong);
+  border-bottom-width: 2px;
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--size-2xs);
+  font-weight: 700;
+}
+
+.steps-history {
+  width: 2.75rem;
+  padding: 0;
+}
+
+.steps-history-word {
+  display: none;
+}
+
+@media not (pointer: coarse) {
+  .steps-history {
+    display: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .steps-keys {
+    display: none;
+  }
 }
 
 .steps-history .undo-icon {
@@ -8555,6 +8686,12 @@ li[data-dnd-dragging] > .drag-handle {
   gap: var(--space-2);
 }
 
+/* The slot's adders are the white game plates, compact, as wide as their words (57.2). */
+.steps-add-buttons > .ig-sub.is-compact {
+  min-width: 0;
+  padding: 0 1rem;
+}
+
 .steps-add-note {
   color: var(--ink-muted);
   font-size: var(--size-xs);
@@ -8644,13 +8781,13 @@ li[data-dnd-dragging] > .drag-handle {
     white-space: nowrap;
   }
 
-  .steps-history {
-    width: 2.75rem;
-    padding: 0;
+  /* 4px between the row's items, so the adders and the key hint keep one row at 320 (57.2). */
+  .steps-head-row {
+    gap: 4px;
   }
 
-  .steps-history-word {
-    display: none;
+  .steps-head-add {
+    padding: 0 8px;
   }
 
   .steps-scroll > .edit-steps {
