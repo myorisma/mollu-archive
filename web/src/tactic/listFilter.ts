@@ -190,7 +190,7 @@ export function parseFilter(search: string, member = false, screen = LIST_SCREEN
 }
 
 /** The known types among [values], in the toggles' order, once each. */
-function armorTypesOf(values: string[]): ArmorType[] {
+export function armorTypesOf(values: string[]): ArmorType[] {
   return (Object.keys(ARMOR_TYPE_LABELS) as ArmorType[]).filter((type) => values.includes(type));
 }
 

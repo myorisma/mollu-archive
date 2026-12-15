@@ -248,10 +248,6 @@ function wordsOnly(options: readonly { icon?: ReactNode }[]): boolean {
 
 const MOVE_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']);
 
-/**
- * A segmented filter with no "전체" (direction.md 40.6): toggle buttons, one pressed at most, in a
- * group described "고르지 않으면 모두". Pressing the pressed one lets it go (every value).
- */
 type ToggleOption<T> = { value: T; label: string; icon?: ReactNode };
 
 /** One pressed at most (40.6): pressing another moves the press, the pressed one lets it go. */
@@ -305,6 +301,11 @@ function SeveralToggles<T extends string>({
   );
 }
 
+/**
+ * A segmented filter with no "전체" (direction.md 40.6): toggle buttons in a group described
+ * "고르지 않으면 모두", one pressed at most or, for 타입, several. Pressing a pressed one lets it go;
+ * none pressed is every value.
+ */
 function ToggleGroup<T extends string>({
   label,
   several = false,

@@ -308,9 +308,10 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     await screen.findByRole('region', { name: '진행 중' });
 
     const links = screen.getAllByRole('link', { name: '이 보스 택틱 보기' });
-    // The link asks for the row's own content: a 대결전 row is not a 총력전 list.
+    // The link asks for the row's own content: a 대결전 row is not a 총력전 list. A 총력전 carries
+    // every type the forecast gives, in the toggles' order; a 대결전 none (전체; direction.md 50.4).
     expect(links.map((each) => each.getAttribute('href'))).toEqual([
-      '/tactics?boss=test&content=total_assault',
+      '/tactics?boss=test&content=total_assault&armorType=light&armorType=special',
       '/tactics?boss=test2&content=grand_assault',
     ]);
     for (const link of links) expect(link.classList.contains('text-action')).toBe(true);
