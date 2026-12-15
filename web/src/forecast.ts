@@ -521,6 +521,12 @@ export function tacticQuery(item: ForecastItem): string | null {
  * The pickup band of a student (direction.md 43.5 item 6): the run, then the kind ("신규 한정",
  * "복각 배포"); "아카이브" alone; the run alone when the kind is not known ("신규", "복각").
  */
+export function pickupBand(student: ForecastStudent): string {
+  if (student.kind === 'archive') return RECRUIT_KIND_LABELS.archive;
+  const run = student.runType === 'rerun' ? '복각' : '신규';
+  return student.kind ? `${run} ${RECRUIT_KIND_LABELS[student.kind]}` : run;
+}
+
 /** Whether [student] is a 신규 pickup: its band starts with "신규" (design standard 55.3). */
 export function isNewPickup(student: ForecastStudent): boolean {
   return pickupBand(student).startsWith('신규');
@@ -529,10 +535,4 @@ export function isNewPickup(student: ForecastStudent): boolean {
 /** The pickup zone's order (55.4): 신규 students first, the others after them, each in its order. */
 export function pickupOrder<T extends ForecastStudent>(students: readonly T[]): T[] {
   return [...students.filter(isNewPickup), ...students.filter((each) => !isNewPickup(each))];
-}
-
-export function pickupBand(student: ForecastStudent): string {
-  if (student.kind === 'archive') return RECRUIT_KIND_LABELS.archive;
-  const run = student.runType === 'rerun' ? '복각' : '신규';
-  return student.kind ? `${run} ${RECRUIT_KIND_LABELS[student.kind]}` : run;
 }
