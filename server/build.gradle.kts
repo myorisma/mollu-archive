@@ -339,6 +339,20 @@ tasks.register<JavaExec>("uploadComingSoon") {
     providers.gradleProperty("comingSoonStore").orNull?.let { args("--store=$it") }
 }
 
+// `mollu ui-gacha <folder> [store]`: uploads the 미래시 pickup zone's "Pick Up!" and "New" (pickup.png and
+// new.png at the folder's top) into ui/gacha/ of the asset store (spec 11.1, design standard 55), as
+// uploadUiSprites. -PgachaFolder=<folder> is required.
+tasks.register<JavaExec>("uploadUiGacha") {
+    description = "Uploads the 미래시 pickup zone pictures from a local folder (-PgachaFolder=<folder>)."
+    group = "application"
+    mainClass = "mollu.archive.assets.ClassImageUploadKt"
+    classpath = sourceSets.main.get().runtimeClasspath
+    workingDir = repoRoot.asFile
+    args("--kind=gacha")
+    providers.gradleProperty("gachaFolder").orNull?.let { args("--folder=$it") }
+    providers.gradleProperty("gachaStore").orNull?.let { args("--store=$it") }
+}
+
 // `mollu ui-sprites-fill`: records the uploaded UI sprites in the development database
 // (fill-ui-sprites, the 준비 중 clip too; production runs the unit mollu-fill-ui-sprites).
 tasks.register<BootRun>("fillUiSprites") {

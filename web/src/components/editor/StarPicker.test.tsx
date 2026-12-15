@@ -22,6 +22,7 @@ const NONE: Icons = {
   block: { manualControl: null },
   button: { subPattern: null },
   comingSoon: {},
+  gacha: {},
 };
 
 const SPRITES: Icons = {

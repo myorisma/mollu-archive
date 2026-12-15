@@ -41,6 +41,12 @@ enum class UiIconKind(
      * no pin (the poster for now) stays null.
      */
     COMING_SOON("coming-soon", AssetPrefixes.UI_COMING_SOON, listOf("soon-video", "soon-poster")),
+
+    /**
+     * The 미래시 pickup zone's "Pick Up!" tab and "New" sticker (spec 11.1, design standard 55),
+     * uploaded like the sprites and filled by `fill-ui-sprites`.
+     */
+    GACHA("gacha", AssetPrefixes.UI_GACHA, listOf("pickup", "new")),
     ;
 
     /** The largest file of the kind: the clip may be 256 KB (spec 11.1, it measured 121 KB). */
@@ -135,4 +141,10 @@ enum class SpriteImage(
         AssetPrefixes.UI_COMING_SOON,
         ImageFormat.MP4,
     ),
+
+    /** "Pick Up!" (`ImgFont_Pickup`, 201×78), the 미래시 pickup zone's tab, `gacha.pickup`. */
+    GACHA_PICKUP("pickup", "d20964142d2790e4fa5b2d4aa7267709f7feba9bb7c663afef3eae6e18567c58", AssetPrefixes.UI_GACHA),
+
+    /** "New" (`Gacha_New`, 110×48), the sticker on a 신규 pickup student, `gacha.new`. */
+    GACHA_NEW("new", "da53995a3726462914581b27410c8c259eb104204fdbf3e744e3bb22f05e481b", AssetPrefixes.UI_GACHA),
 }

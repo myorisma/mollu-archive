@@ -3186,6 +3186,17 @@
         },
         "required" : [ "familySize", "pictureId", "thumbUrl", "url" ]
       },
+      "GachaIcons" : {
+        "type" : "object",
+        "properties" : {
+          "new" : {
+            "type" : [ "string", "null" ]
+          },
+          "pickup" : {
+            "type" : [ "string", "null" ]
+          }
+        }
+      },
       "GimmickBlock" : {
         "type" : "object",
         "properties" : {
@@ -3338,6 +3349,9 @@
           "common" : {
             "$ref" : "#/components/schemas/CommonIcons"
           },
+          "gacha" : {
+            "$ref" : "#/components/schemas/GachaIcons"
+          },
           "role" : {
             "$ref" : "#/components/schemas/RoleIcons"
           },
@@ -3357,7 +3371,7 @@
             "$ref" : "#/components/schemas/TypeIcons"
           }
         },
-        "required" : [ "block", "button", "card", "comingSoon", "common", "role", "spec", "startSkill", "tacticRole", "terrain", "type" ]
+        "required" : [ "block", "button", "card", "comingSoon", "common", "gacha", "role", "spec", "startSkill", "tacticRole", "terrain", "type" ]
       },
       "IdentityResponse" : {
         "type" : "object",

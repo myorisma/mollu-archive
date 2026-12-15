@@ -180,6 +180,7 @@ describe('the card pictures', () => {
     block: { manualControl: null },
     button: { subPattern: null },
     comingSoon: {},
+    gacha: {},
   };
 
   const ALL: Icons = {

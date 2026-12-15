@@ -52,6 +52,7 @@ class ClassImageFiller(
             when (kind) {
                 UiIconKind.SPRITE -> SPRITE_LABEL
                 UiIconKind.COMING_SOON -> COMING_SOON_LABEL
+                UiIconKind.GACHA -> GACHA_LABEL
                 else -> LABEL
             }
         val run =
@@ -95,18 +96,29 @@ class ClassImageFiller(
     }
 
     /**
-     * The `fill-ui-sprites` command: the sprites, then the 준비 중 clip (spec 11.1), one unit for
-     * both (operations doc). The exit code is the worse of the two; a clip taken down on its own
-     * prefix is skipped, not failed.
+     * The `fill-ui-sprites` command: the sprites, then the 준비 중 clip (spec 11.1) and the 미래시
+     * pickup zone's pictures (design standard 55), one unit for all (operations doc). The exit code is
+     * the worst; a kind taken down on its own prefix is skipped, not failed.
      */
     fun runUiSprites(store: AssetStore? = null): Int {
         val sprites = run(store, ClassImageUpload.SPRITES, UiIconKind.SPRITE).exitCode
-        // A takedown of the clip alone is no failure of the sprites: it is skipped.
-        if (AssetTakedown.isTakenDown(dsl, UiIconKind.COMING_SOON.prefix)) {
-            log.info("{}: skipped, {} is taken down", COMING_SOON_LABEL, UiIconKind.COMING_SOON.prefix)
-            return sprites
+        val clip = unlessTakenDown(store, ClassImageUpload.COMING_SOON, UiIconKind.COMING_SOON, COMING_SOON_LABEL)
+        val gacha = unlessTakenDown(store, ClassImageUpload.GACHA, UiIconKind.GACHA, GACHA_LABEL)
+        return BaseDataCli.worse(BaseDataCli.worse(sprites, clip), gacha)
+    }
+
+    /** A takedown of [kind] alone is no failure of the sprites: it is skipped (exit 0). */
+    private fun unlessTakenDown(
+        store: AssetStore?,
+        pictures: List<ClassImageUpload.Picture>,
+        kind: UiIconKind,
+        label: String,
+    ): Int {
+        if (AssetTakedown.isTakenDown(dsl, kind.prefix)) {
+            log.info("{}: skipped, {} is taken down", label, kind.prefix)
+            return 0
         }
-        return BaseDataCli.worse(sprites, run(store, ClassImageUpload.COMING_SOON, UiIconKind.COMING_SOON).exitCode)
+        return run(store, pictures, kind).exitCode
     }
 
     private fun record(
@@ -128,6 +140,7 @@ class ClassImageFiller(
         const val LABEL = "Class image fill"
         const val SPRITE_LABEL = "UI sprite fill"
         const val COMING_SOON_LABEL = "Coming-soon clip fill"
+        const val GACHA_LABEL = "Gacha picture fill"
         private const val SOURCE = ClassImageUpload.RECORDED_SOURCE
     }
 }

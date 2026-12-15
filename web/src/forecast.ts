@@ -558,3 +558,13 @@ export function pickupBand(student: ForecastStudent): string {
   const run = student.runType === 'rerun' ? '복각' : '신규';
   return student.kind ? `${run} ${RECRUIT_KIND_LABELS[student.kind]}` : run;
 }
+
+/** Whether [student] is a 신규 pickup: its band starts with "신규" (design standard 55.3). */
+export function isNewPickup(student: ForecastStudent): boolean {
+  return pickupBand(student).startsWith('신규');
+}
+
+/** The pickup zone's order (55.4): 신규 students first, the others after them, each in its order. */
+export function pickupOrder<T extends ForecastStudent>(students: readonly T[]): T[] {
+  return [...students.filter(isNewPickup), ...students.filter((each) => !isNewPickup(each))];
+}
