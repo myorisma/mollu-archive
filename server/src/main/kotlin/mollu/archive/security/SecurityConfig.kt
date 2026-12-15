@@ -20,6 +20,7 @@ import org.springframework.security.web.authentication.logout.HttpStatusReturnin
 import org.springframework.security.web.context.SecurityContextHolderFilter
 import org.springframework.security.web.context.SecurityContextRepository
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository
+import org.springframework.security.web.csrf.CsrfFilter
 import org.springframework.security.web.savedrequest.NullRequestCache
 import org.springframework.security.web.util.matcher.DispatcherTypeRequestMatcher
 import org.springframework.security.web.webauthn.authentication.WebAuthnAuthenticationFilter
@@ -71,6 +72,7 @@ class SecurityConfig {
         passkeySuccess: PasskeyLoginSuccessHandler,
         passkeyFailure: PasskeyLoginFailureHandler,
         users: UserAccountRepository,
+        limiter: RateLimiter,
     ): SecurityFilterChain {
         val registrations = providers.registrations
         http {
@@ -189,6 +191,8 @@ class SecurityConfig {
             // Before the login is loaded: a member session past its absolute limit is deleted
             // first, and the request goes on as a visitor's.
             addFilterBefore<SecurityContextHolderFilter>(MemberSessionLimitFilter(clock, auth.memberSessionTimeout))
+            // After the CSRF check, with the login loaded: the write request limits (spec 11.4).
+            addFilterAfter<CsrfFilter>(RateLimitFilter(limiter))
         }
         // CSRF stays on, in the form Spring Security 7 has for a single-page app: the token in the
         // cookie XSRF-TOKEN, which the screen reads, and back in the header X-XSRF-TOKEN. This one

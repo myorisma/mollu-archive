@@ -1,3 +1,4 @@
+import { tooManyText } from '../../errorMessages';
 import type { AutosaveSnapshot, DraftState } from '../../tactic/editor/autosave';
 import { clockText } from '../../tactic/format';
 
@@ -8,6 +9,8 @@ function failureText(draft: DraftState): string | null {
       return draft.tooLarge ? '임시저장하지 못했습니다(용량 초과)' : '임시저장하지 못했습니다';
     case 'retrying':
       return `임시저장하지 못했습니다. ${draft.seconds}초 뒤 다시 합니다`;
+    case 'limited':
+      return tooManyText(draft.seconds);
     case 'gaveUp':
       return '임시저장하지 못했습니다. 잠시 뒤 다시 저장해 주세요';
     case 'unmatched':
