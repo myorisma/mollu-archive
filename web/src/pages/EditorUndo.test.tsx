@@ -81,8 +81,8 @@ describe('the steps box', () => {
     const slotButtons = within(slot).getAllByRole('button');
     expect(slotButtons.map((button) => button.textContent)).toEqual(['+ 카드', '+ 구분선']);
     expect(slotButtons.map((button) => button.getAttribute('aria-label'))).toEqual([
-      '카드 추가',
-      '구분선 추가',
+      '맨 끝에 카드 추가',
+      '맨 끝에 구분선 추가',
     ]);
     expect(slotButtons.every((button) => button.className.includes('ig-sub is-compact'))).toBe(
       true,
@@ -149,7 +149,7 @@ describe('the steps box', () => {
 
     // The slot: at the end, with a card chosen.
     chooseFirstCard();
-    fireEvent.click(within(slot()).getByRole('button', { name: '구분선 추가' }));
+    fireEvent.click(within(slot()).getByRole('button', { name: '맨 끝에 구분선 추가' }));
     await waitFor(() => expect(spoken()).toBe('구분선을 맨 끝에 추가했습니다.'));
     expect(order().at(-1)).toBe('divider');
   });
@@ -636,7 +636,7 @@ describe('되돌리기 and the focus, and the same words said twice', () => {
     });
     expect(document.activeElement).toBe(
       within(box().querySelector('.steps-add-slot') as HTMLElement).getByRole('button', {
-        name: '카드 추가',
+        name: '맨 끝에 카드 추가',
       }),
     );
   });

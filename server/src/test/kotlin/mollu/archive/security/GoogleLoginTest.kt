@@ -80,7 +80,7 @@ abstract class GoogleLoginTest : AccountDbTest() {
         providerLogins.failing = false
         assertNoLeaksInTables()
         val log = logOfThisTest(output)
-        for (needle in LOG_NEEDLES) {
+        for (needle in logNeedles()) {
             assertEquals(-1, log.indexOf(needle), "the log has \"$needle\"")
         }
     }
@@ -114,9 +114,16 @@ abstract class GoogleLoginTest : AccountDbTest() {
      * the login leaves its stored request, whose random state, nonce and code verifier hold "eyJ"
      * now and then, by chance, which made "a callback with another state" fail now and then.
      */
-    private fun tableNeedles(): List<String> =
-        TABLE_NEEDLES + FakeOidcProvider.idTokenHeaderPart +
-            FakeOidcProvider.issuedIdTokens.flatMap { it.split('.') }
+    private fun tableNeedles(): List<String> = TABLE_NEEDLES + idTokenParts()
+
+    /**
+     * [LOG_NEEDLES] and the ID tokens' parts, for the same reason: the log names random values too
+     * (a tactic's public id), and one of them may start with "eyJ" by chance.
+     */
+    private fun logNeedles(): List<String> = LOG_NEEDLES + idTokenParts()
+
+    private fun idTokenParts(): List<String> =
+        listOf(FakeOidcProvider.idTokenHeaderPart) + FakeOidcProvider.issuedIdTokens.flatMap { it.split('.') }
 
     /** "table.column: needle" for every needle found. Text by `strpos`, bytea as UTF-8 bytes. */
     private fun tableLeaks(): Set<String> {
@@ -223,7 +230,7 @@ abstract class GoogleLoginTest : AccountDbTest() {
                 LEAK_EMAIL_DOMAIN,
                 LEAK_NAME,
                 FAKE_ACCESS_TOKEN,
-                "eyJ",
+                // The ID tokens are added by logNeedles(), not a bare "eyJ".
                 FAKE_SUBJECT_PREFIX,
                 TEST_ADMIN_SUBJECT,
             )

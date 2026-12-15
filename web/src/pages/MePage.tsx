@@ -407,18 +407,20 @@ function Leave({ me }: { me: Me }) {
 
   if (me.role === 'admin') return <p className="hint me-leave">{ADMIN_CANNOT_WITHDRAW_LINE}</p>;
   return (
-    <p className="me-leave">
-      <button
-        ref={opener}
-        type="button"
-        className="quiet-action text-action-danger"
-        aria-haspopup="dialog"
-        onClick={() => setOpen(true)}
-      >
-        회원 탈퇴
-      </button>
+    <>
+      <p className="me-leave">
+        <button
+          ref={opener}
+          type="button"
+          className="quiet-action text-action-danger"
+          aria-haspopup="dialog"
+          onClick={() => setOpen(true)}
+        >
+          회원 탈퇴
+        </button>
+      </p>
       {open && <WithdrawDialog onClose={() => setOpen(false)} returnFocus={opener} />}
-    </p>
+    </>
   );
 }
 
