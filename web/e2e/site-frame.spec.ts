@@ -881,9 +881,11 @@ for (const role of ['guest', 'member'] as const) {
         await row.focus();
         const clear = await row.evaluate((element) => {
           const box = element.getBoundingClientRect();
-          const footBox = (
-            element.closest('.frame-side')?.querySelector('.frame-foot') as HTMLElement
-          ).getBoundingClientRect();
+          const foot = document.querySelector('.frame-side .frame-foot');
+          if (!foot) {
+            throw new Error('no .frame-foot in the sidebar');
+          }
+          const footBox = foot.getBoundingClientRect();
           const under = box.bottom > footBox.top + 0.5 && box.top < footBox.bottom - 0.5;
           return box.top >= -0.5 && box.bottom <= window.innerHeight + 0.5 && !under;
         });
