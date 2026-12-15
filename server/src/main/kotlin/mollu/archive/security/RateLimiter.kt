@@ -26,7 +26,12 @@ import java.util.concurrent.ConcurrentHashMap
 @ConfigurationProperties("mollu.rate-limit")
 data class RateLimitProperties(
     val scale: Int = 1,
-)
+) {
+    init {
+        // Only widens the limits: 0 or less would refuse every counted request.
+        require(scale >= 1) { "mollu.rate-limit.scale must be 1 or more" }
+    }
+}
 
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(RateLimitProperties::class)

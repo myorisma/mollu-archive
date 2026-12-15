@@ -260,6 +260,16 @@ describe('when a draft fails', () => {
     expect(state()).toEqual({ kind: 'kept' });
   });
 
+  it('waits at most an hour, whatever a 429 says', async () => {
+    const { store, type, state } = setUp();
+    store.troubles.push({ status: 429, code: 'tooManyRequests', retryAfter: 86_400 });
+    type('첫 글');
+    await wait(2_000);
+    expect(state()).toEqual({ kind: 'limited', seconds: 3600 });
+    await wait(3_600_000);
+    expect(store.writes()).toHaveLength(2);
+  });
+
   it('tries again after 10, 30 and 60 seconds with what is there by then, then gives up', async () => {
     const { store, type, state } = setUp();
     store.troubles.push(500, 'offline', 503, 502);

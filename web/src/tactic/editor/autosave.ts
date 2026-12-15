@@ -34,6 +34,9 @@ export const MAX_WAIT_MS = 10_000;
 /** The waits before a failed draft, or a failed check after a 409, is tried again. */
 export const RETRY_MS = [10_000, 30_000, 60_000] as const;
 
+/** The longest wait a 429 sets for the automatic draft (review of PR 247). */
+const MAX_LIMITED_SECONDS = 3600;
+
 /** Where the automatic draft stands (direction.md 5.8 "자동 임시저장과 초안", the second line). */
 export type DraftState =
   /** The server holds the content: as the draft, or, with nothing to keep, as saved. */
@@ -79,7 +82,8 @@ export type SaveOutcome =
     }
   | { kind: 'rejected'; content: TacticContent; errors: readonly TacticError[] }
   | { kind: 'conflict' }
-  | { kind: 'failed' }
+  /** [retryAfter]: over the write limits (429), the seconds the server said to wait. */
+  | { kind: 'failed'; retryAfter?: number }
   | { kind: 'ended' }
   | { kind: 'gone'; why: 'notAuthor' | 'notFound' };
 
@@ -96,7 +100,8 @@ export type SavedOutcome = Extract<SaveOutcome, { kind: 'saved' }>;
 export type DiscardOutcome =
   | { kind: 'discarded'; saved: TacticContent; savedAt: string; earlierSave: boolean }
   | { kind: 'conflict' }
-  | { kind: 'failed' }
+  /** [retryAfter]: as the save's. */
+  | { kind: 'failed'; retryAfter?: number }
   | { kind: 'ended' }
   | { kind: 'gone'; why: 'notAuthor' | 'notFound' };
 
@@ -442,7 +447,8 @@ export class Autosave {
     ) {
       // Over the write limits: wait as the server says, not counted as a failure.
       this.clearTimers();
-      const seconds = (error as ApiError).retryAfter ?? 60;
+      // At most an hour: a wrong header cannot stop the drafts for longer.
+      const seconds = Math.min((error as ApiError).retryAfter ?? 60, MAX_LIMITED_SECONDS);
       const timer = setTimeout(() => {
         this.retry = null;
         this.send();
@@ -521,7 +527,7 @@ export class Autosave {
         } else if (error instanceof ApiError && error.status === 404) {
           return { kind: 'gone', why: 'notFound' };
         } else {
-          return { kind: 'failed' };
+          return failedOutcome(error);
         }
       }
     }
@@ -568,7 +574,7 @@ export class Autosave {
           return { kind: 'gone', why: 'notFound' };
         } else {
           // No answer, a server error, a refusal, or a write dropped: nothing changed on screen.
-          return { kind: 'failed' };
+          return failedOutcome(error);
         }
       }
     }
@@ -732,6 +738,13 @@ export class Autosave {
     this.snapshot = next;
     for (const listener of this.listeners) listener();
   }
+}
+
+/** A pressed write's failure: over the write limits (429), with the server's wait. */
+function failedOutcome(error: unknown): { kind: 'failed'; retryAfter?: number } {
+  return error instanceof ApiError && error.status === 429 && error.retryAfter !== null
+    ? { kind: 'failed', retryAfter: error.retryAfter }
+    : { kind: 'failed' };
 }
 
 function discardOutcomeOf(verdict: Exclude<Verdict, 'mine'>): DiscardOutcome {

@@ -59,13 +59,13 @@ function isErrorCode(code: string): code is ErrorCode {
   return Object.hasOwn(MESSAGES, code);
 }
 
-/** The sentence for one `code`, for a screen that shows it without the error at hand. */
 /** A 429's sentence with the server's wait: seconds, or from 60 the minutes rounded up (design). */
 export function tooManyText(seconds: number): string {
   const wait = seconds < 60 ? `${seconds}초` : `${Math.ceil(seconds / 60)}분`;
   return `요청이 많습니다. ${wait} 뒤에 다시 해 주세요.`;
 }
 
+/** The sentence for one `code`, for a screen that shows it without the error at hand. */
 export function codeMessage(code: ErrorCode): string {
   return MESSAGES[code];
 }

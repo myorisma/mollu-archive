@@ -22,7 +22,7 @@ import {
   type TacticEditResponse,
   type Visibility,
 } from '../../api';
-import { errorMessage, hasCode } from '../../errorMessages';
+import { errorMessage, hasCode, tooManyText } from '../../errorMessages';
 import { Autosave, type ForeignWrite, type SavedOutcome } from '../../tactic/editor/autosave';
 import {
   type DraftNotice,
@@ -133,7 +133,8 @@ type SaveResult =
   | { kind: 'rejected'; errors: FieldError[]; sent: TacticContent }
   /** Someone else's write met: [by] says whether they saved or only changed the draft. */
   | { kind: 'conflict'; by: ForeignWrite; reloadError?: string }
-  | { kind: 'failed' }
+  /** [retryAfter]: over the write limits (429), the seconds to wait. */
+  | { kind: 'failed'; retryAfter?: number }
   | null;
 
 const byName = (a: Student, b: Student) => a.name.localeCompare(b.name, 'ko') || a.id - b.id;
@@ -308,7 +309,8 @@ export function Editor({
   const noticeRef = useRef<HTMLElement>(null);
   /** A press on the locked editor: the notice says what to do first. */
   const [hint, setHint] = useState(false);
-  const [discardError, setDiscardError] = useState(false);
+  /** Why the last "버리기" failed, as the notice says it; null while it did not. */
+  const [discardError, setDiscardError] = useState<string | null>(null);
   /** The read after another writer's write failed: the notice offers only "다시 불러오기". */
   const [rereadError, setRereadError] = useState<string | null>(null);
   /** When the saved content was saved: the bar shows it while nothing is unsaved (5.8). */
@@ -980,7 +982,7 @@ export function Editor({
         if (stillWaiting) focusLater(REJECTED_PANEL);
         break;
       case 'failed':
-        setResult({ kind: 'failed' });
+        setResult({ kind: 'failed', retryAfter: outcome.retryAfter });
         if (stillWaiting) focusLater(FAILED_PANEL);
         break;
       case 'ended':
@@ -1017,7 +1019,7 @@ export function Editor({
     setNotice(next.notice);
     setSavedAt(fresh.updatedAt);
     setHint(false);
-    setDiscardError(false);
+    setDiscardError(null);
     setRereadError(null);
     startOver();
     return next;
@@ -1091,7 +1093,7 @@ export function Editor({
     setNotice({ kind: 'continuing', savedAt: notice.savedAt, draft: notice.draft, direct: false });
     setGeneration((now) => now + 1);
     setHint(false);
-    setDiscardError(false);
+    setDiscardError(null);
     announce('임시저장본을 열었습니다.');
     // Never 저장: a second Enter must not publish an old draft.
     focusLater(DRAFT_NOTICE);
@@ -1104,7 +1106,7 @@ export function Editor({
     replaceEdited(saved);
     setNotice({ kind: 'offer', savedAt: notice.savedAt, draft: notice.draft });
     setGeneration((now) => now + 1);
-    setDiscardError(false);
+    setDiscardError(null);
     focusLater(DRAFT_NOTICE);
   }
 
@@ -1118,7 +1120,7 @@ export function Editor({
     discarding.current = true;
     const wasLocked = lockedRef.current;
     setHint(false);
-    setDiscardError(false);
+    setDiscardError(null);
     try {
       const outcome = await autosave.discard();
       switch (outcome.kind) {
@@ -1137,7 +1139,13 @@ export function Editor({
           if (wasLocked) await rereadAfterConflict();
           break;
         case 'failed':
-          setDiscardError(true);
+          setDiscardError(
+            `임시저장본을 버리지 못했습니다. ${
+              outcome.retryAfter === undefined
+                ? '잠시 뒤 다시 눌러 주세요.'
+                : tooManyText(outcome.retryAfter)
+            }`,
+          );
           focusLater(DRAFT_NOTICE);
           break;
         case 'ended':
@@ -1572,7 +1580,9 @@ function SaveResultView({
     case 'failed':
       return (
         <p role="alert" className="error editor-panel" tabIndex={-1} data-focus={FAILED_PANEL}>
-          저장하지 못했습니다. 잠시 뒤 다시 저장해 주세요.
+          {result.retryAfter === undefined
+            ? '저장하지 못했습니다. 잠시 뒤 다시 저장해 주세요.'
+            : `저장하지 못했습니다. ${tooManyText(result.retryAfter)}`}
         </p>
       );
     case 'conflict':
@@ -1680,7 +1690,8 @@ function DraftNoticePanel({
   untouched: boolean;
   busy: boolean;
   hint: boolean;
-  failed: boolean;
+  /** The failed "버리기"'s sentence, or null. */
+  failed: string | null;
   rereadError: string | null;
   onContinue: () => void;
   onDiscard: (event: React.MouseEvent<HTMLButtonElement>) => void;
@@ -1717,9 +1728,9 @@ function DraftNoticePanel({
             ? '임시저장본을 버려야 편집할 수 있습니다. 저장된 내용은 미리보기로 볼 수 있습니다.'
             : '먼저 이어서 편집 또는 버리기를 선택해 주세요. 저장된 내용은 미리보기로 볼 수 있습니다.')}
       </p>
-      {failed && (
+      {failed !== null && (
         <p role="alert" className="draft-error">
-          임시저장본을 버리지 못했습니다. 잠시 뒤 다시 눌러 주세요.
+          {failed}
         </p>
       )}
       {rereadError !== null && (
