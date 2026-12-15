@@ -312,6 +312,7 @@ class ForecastService(
             it.armorTypes,
             season = season,
             artUrl = raidPicture(RaidPictureKind.DRILL_ENEMY, it.dungeonType.code),
+            groundUrl = raidPicture(RaidPictureKind.DRILL_ENEMY, RaidPictureKind.DRILL_GROUND),
             rules =
                 it.timeAttackId?.let { id -> drillRules[id] }.orEmpty().map { rule ->
                     ForecastDrillRuleResponse(rule.name, raidPicture(RaidPictureKind.TIMEATTACK_RULE, rule.icon))

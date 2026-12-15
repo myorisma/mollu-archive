@@ -72,6 +72,10 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
       '이벤트 기간 및 상세 내용은 상이할 수 있습니다.',
     ]);
     expect(intro.querySelector('.future-intro-keep')?.textContent).toBe('1~3주 어긋날');
+    // Read as text (a screen reader, a copy), the sentences keep a space between them.
+    expect(intro.textContent).toBe(
+      '한국 서버의 예상 일정입니다. "확정"은 공지나 게임에 이미 나온 일정이고, "예상"은 일본 일정으로 계산한 날짜라 1~3주 어긋날 수 있습니다. 이벤트 기간 및 상세 내용은 상이할 수 있습니다.',
+    );
     expect(
       await within(main).findByText(
         '마지막 갱신 12월 4일 06:10 · 일본 기록을 모으는 중(11월 30일부터)',

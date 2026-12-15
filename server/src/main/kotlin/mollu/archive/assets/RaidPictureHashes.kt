@@ -8,7 +8,7 @@ package mollu.archive.assets
  *
  * - [MULTI_FLOOR_RAID]: the 제약해제결전 bosses by `PathName` stem, and the shared background.
  * - [DRILL_ENEMY]: the enemy picture of each drill type (사격 Boxcat_Terror, 돌파 Totem03_TimeAttack,
- *   방어 Sweeper_Decagram_Taser_White, 호위 Avantgardekun_Millenium_AR).
+ *   방어 Sweeper_Decagram_Taser_White, 호위 Avantgardekun_Millenium_AR), and the one drill background.
  * - [TIMEATTACK_RULE]: every rule icon a drill's highest difficulty uses in SchaleDB's 2026-12-14
  *   data, without the terrain and armor rules, by SchaleDB's icon key.
  * - [ARENA_MAP]: the twelve 전술대항전 maps by their key in lower case, the hidden map and the lobby
@@ -18,7 +18,8 @@ object RaidPictureHashes {
     val MULTI_FLOOR_RAID: Map<String, String> =
         mapOf(
             "chokmah" to "b33072fcf4421c70501895d313192840784fdb93133011b4dde6f73f7845d9c0",
-            "set" to "1f259bcdd2aca31d55b3107f10a329957b63a2e2eee57b222f873b90a87f1f24",
+            // EnemyInfo_EN0008_Original_01 (454x452) from 2026-12-15; before Portrait_Raidboss_EN0008_01.
+            "set" to "96e5dfe49f8a61b46e02c902d8fdb3bff369e3bdf4a339dd6eea4a817c4d544c",
             "tiphareth" to "505acc9057c308b8a8b663eb5abb0d0f9434843b87c511536f8ca5f7dd3cf5ef",
             // Pre-cropped from MultiFloorRaid_Lobby_BG (2048x630 at y 600, 1846x568, WebP q80; 52.3).
             RaidPictureKind.LOBBY_BG to "322036dbba924e2c5e2dca35f9822d585b0f67b0ac06530f6ab111ccb0404383",
@@ -29,6 +30,8 @@ object RaidPictureHashes {
             "defense" to "b7f115c5958b076dd0b645c165340f43a28acb4b50419535e75473fb74d91974",
             "destruction" to "3f125b89e74d8aa9536e86dfc50aca42d92569e0b5faefe68b9676f5c12326f1",
             "escort" to "a08911fb0b73567d3e37ec6783350b2fc412123c52718236cf768bb0571e1edd",
+            // BG_Cheerleading_Collection (400x300 JPEG, as it is), the one drill background (v1.190).
+            RaidPictureKind.DRILL_GROUND to "86c4caf8df3adbbdae913ff9aa13c93403849813d181aa18de727893e6d217e6",
             "shooting" to "13e31dfeca9cc8a04adc6fc0e97bff1337241a8fc288f67c78074c26adf27a2c",
         )
 

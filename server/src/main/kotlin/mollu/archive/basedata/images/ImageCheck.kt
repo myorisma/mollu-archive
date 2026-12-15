@@ -38,6 +38,18 @@ enum class ImageFormat(
     ),
 
     /**
+     * `\xFF\xD8\xFF`. Only the shared drill background (spec 11.1 v1.190), uploaded as the file it
+     * is and never copied over HTTP, so [wrongType] is never sent.
+     */
+    JPEG(
+        "image/jpeg",
+        StudentIconFailureReason.BAD_SIGNATURE,
+        listOf(0 to byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte())),
+        "the JPEG signature",
+        "jpg",
+    ),
+
+    /**
      * An MP4 starts with its `ftyp` box: four size bytes, `ftyp`. Only the 준비 중 clip (spec 11.1),
      * which is uploaded and never copied over HTTP, so [wrongType] is never sent.
      */

@@ -468,6 +468,29 @@ describe('raidCard (direction.md 52)', () => {
       lobbyBgUrl: '/mfr-bg.webp',
       portraitFace: face,
     });
+    // Only 세트의 분노's square art is placed as the drills' (52.3).
+    expect(card?.squareArt).toBeUndefined();
+  });
+
+  it('places 세트의 분노 as the square art, by the face point the forecast sends', () => {
+    const card = raidCard(
+      item({
+        kind: 'multi_floor_raid',
+        multiFloorRaid: {
+          multiFloorRaidId: 4,
+          bossName: '세트의 분노',
+          bossKey: 'set',
+          terrain: 'outdoor',
+          armorTypes: ['light'],
+          season: 32,
+          portraitUrl: '/set.png',
+          lobbyBgUrl: '/mfr-bg.webp',
+          portraitFace: { x: 52, y: 22, scale: 1 },
+        },
+      }),
+    );
+    expect(card?.squareArt).toEqual({ fx: 52, fy: 22, k: 1 });
+    expect(card?.drillGround).toBeUndefined();
   });
 
   it('draws a drill with its enemy art at the centre, the drill ground and its rules', () => {
@@ -482,6 +505,7 @@ describe('raidCard (direction.md 52)', () => {
           armorTypes: ['heavy'],
           season: 55,
           artUrl: '/enemy.png',
+          groundUrl: '/ground.jpg',
           rules,
         },
       }),
@@ -495,6 +519,36 @@ describe('raidCard (direction.md 52)', () => {
       rules,
     });
     expect(card?.boss?.portraitFace).toEqual({ x: 50, y: 50, scale: 1 });
+    // 52.3: the square art by each type's face point and scale, on the shared drill ground.
+    expect(card?.squareArt).toEqual({ fx: 59, fy: 30, k: 1 });
+    expect(card?.drillGround).toBe('/ground.jpg');
+  });
+
+  it('places each drill enemy by its own face point, and draws the gradient without a ground', () => {
+    const faces = (['shooting', 'escort', 'defense', 'destruction'] as const).map((dungeonType) =>
+      raidCard(
+        item({
+          kind: 'time_attack',
+          timeAttack: {
+            timeAttackId: 55,
+            dungeonType,
+            terrain: 'outdoor',
+            armorTypes: ['heavy'],
+            season: 55,
+            artUrl: '/enemy.png',
+            groundUrl: null,
+            rules: [],
+          },
+        }),
+      ),
+    );
+    expect(faces.map((card) => card?.squareArt)).toEqual([
+      { fx: 59, fy: 30, k: 1 },
+      { fx: 50, fy: 36, k: 1 },
+      { fx: 42, fy: 64, k: 1.2 },
+      { fx: 52, fy: 39, k: 1.1 },
+    ]);
+    expect(faces.map((card) => card?.drillGround)).toEqual([null, null, null, null]);
   });
 
   it('draws a 전술대항전 on its map, the terrain alone, and the street ground without a key', () => {

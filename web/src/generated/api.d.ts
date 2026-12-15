@@ -828,6 +828,7 @@ export interface components {
             artUrl?: string | null;
             /** @enum {string} */
             dungeonType: "shooting" | "defense" | "destruction" | "escort";
+            groundUrl?: string | null;
             rules: components["schemas"]["ForecastDrillRuleResponse"][];
             /** Format: int32 */
             season?: number | null;

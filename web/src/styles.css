@@ -11766,9 +11766,52 @@ li[data-dnd-dragging] > .drag-handle {
   font-size: var(--size-2xs);
 }
 
-/* 종합전술시험 (52.3): the drill gradient, no lobby picture exists. */
+/* 종합전술시험 (52.3): the shared drill background (--drill-ground, from groundUrl), cover and
+   centred, over the drill gradient, which shows without it or when it fails to load. */
 .future-card.is-drill .ig-bg {
-  background-image: linear-gradient(120deg, #1f5fa8, #3f8fe0 55%, #8cc8ff);
+  background:
+    var(--drill-ground, none) center / cover no-repeat,
+    linear-gradient(120deg, #1f5fa8, #3f8fe0 55%, #8cc8ff);
+}
+
+/* The square art (52.3, 2026-12-15): the drill enemies and 세트의 분노, a square 1.6 × the card's
+   height × its scale (--sq-k), its face point (--sq-fx, --sq-fy) at --sq-tx across and 42% down,
+   running off the card's right edge. */
+.future-card.is-square-art .ig-art {
+  position: absolute;
+  inset: 0;
+  aspect-ratio: auto;
+  height: auto;
+  margin: 0;
+  overflow: hidden;
+  mask-image: none;
+}
+
+.future-card.is-square-art .ig-boss {
+  --sq-s: calc(1.6 * var(--sq-k, 1) * var(--sq-h));
+  position: absolute;
+  top: calc(0.42 * var(--sq-h) - var(--sq-fy) * var(--sq-s) / 100);
+  right: auto;
+  left: calc(var(--sq-tx) - var(--sq-fx) * var(--sq-s) / 100);
+  width: var(--sq-s);
+  max-width: none;
+  height: var(--sq-s);
+}
+
+@container card-column (inline-size >= 34rem) {
+  .future-card.is-square-art {
+    --sq-h: var(--card-h);
+    --sq-tx: 90%;
+  }
+
+  .future-card.is-drill .ig-scrim {
+    background: linear-gradient(
+      to right,
+      rgb(13 35 66 / 0.86) 0,
+      rgb(13 35 66 / 0.78) 14rem,
+      rgb(13 35 66 / 0.1) 21rem
+    );
+  }
 }
 
 /* 전술대항전 (52.6): the season's map, centred, fading out at its left under the ground and the
@@ -11898,21 +11941,30 @@ li[data-dnd-dragging] > .drag-handle {
   }
 }
 
-/* The 종합전술시험 card on a phone (52.3): a fixed 7.5rem strip with no fade, and the enemy picture
-   whole on its right, its full height, so it never runs over the name under the strip. */
+/* The square-art cards on a phone (52.3, 2026-12-15): no strip, one block 8.5rem tall with the
+   art and the ground filling it and the words over them from the top; the scrim's fixed lengths
+   keep it dark under the words at any width. */
 @container card-column (inline-size < 34rem) {
-  .future-card.is-drill .ig-art {
-    aspect-ratio: auto;
-    height: 7.5rem;
+  .future-card.is-square-art {
+    --sq-h: 8.5rem;
+    --sq-tx: 84%;
+    height: var(--sq-h);
+    padding-top: var(--space-3);
+  }
+
+  .future-card.is-square-art .ig-scrim {
+    background: linear-gradient(
+      to right,
+      rgb(13 35 66 / 0.86) 0,
+      rgb(13 35 66 / 0.78) 11rem,
+      rgb(13 35 66 / 0.1) 16rem
+    );
     mask-image: none;
   }
 
-  .future-card.is-drill .ig-boss {
-    top: 0;
-    right: var(--space-3);
-    left: auto;
-    width: auto;
-    height: 100%;
+  .future-card.is-square-art .ig-text {
+    position: relative;
+    z-index: 1;
   }
 }
 

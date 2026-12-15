@@ -14,7 +14,7 @@ enum class RaidPictureKind(
     /** A 제약해제결전 boss by its `PathName` stem, and [LOBBY_BG], the one background. */
     MULTI_FLOOR_RAID("multi-floor-raid", AssetPrefixes.MULTI_FLOOR_RAID, "제약해제결전 picture"),
 
-    /** A drill's enemy picture by its dungeon type code. */
+    /** A drill's enemy picture by its dungeon type code, and [DRILL_GROUND], the one background. */
     DRILL_ENEMY("drill-enemy", AssetPrefixes.DRILL_ENEMY, "Drill enemy picture"),
 
     /** A drill rule icon by its icon key. */
@@ -36,6 +36,9 @@ enum class RaidPictureKind(
 
     companion object {
         const val LOBBY_BG = "lobby-bg"
+
+        /** The one background every drill card shares (spec 8 `groundUrl`, 11.1 v1.190), a JPEG. */
+        const val DRILL_GROUND = "ground"
         const val ARENA_OBSCURED = "obscured"
         const val ARENA_TILE = "contents_image_arena"
 
