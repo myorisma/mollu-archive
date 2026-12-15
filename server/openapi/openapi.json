@@ -927,6 +927,24 @@
         "tags" : [ "health-controller" ]
       }
     },
+    "/api/v1/home" : {
+      "get" : {
+        "operationId" : "home",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/HomeResponse"
+                }
+              }
+            },
+            "description" : "This Korean month's birthdays and the latest three Korean schedule notices."
+          }
+        },
+        "tags" : [ "home-controller" ]
+      }
+    },
     "/api/v1/icons" : {
       "get" : {
         "operationId" : "icons",
@@ -3916,6 +3934,72 @@
           }
         },
         "required" : [ "app", "databaseConnected" ]
+      },
+      "HomeBirthday" : {
+        "type" : "object",
+        "properties" : {
+          "collectionUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "day" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "imageUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "month" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "day", "id", "month", "name" ]
+      },
+      "HomeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "birthdays" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/HomeBirthday"
+            }
+          },
+          "updateNotes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/HomeUpdateNote"
+            }
+          }
+        },
+        "required" : [ "birthdays", "updateNotes" ]
+      },
+      "HomeUpdateNote" : {
+        "type" : "object",
+        "properties" : {
+          "entries" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ScheduleEntryInput"
+            }
+          },
+          "names" : {
+            "$ref" : "#/components/schemas/ScheduleNames"
+          },
+          "noticeDate" : {
+            "type" : "string"
+          },
+          "sourceUrl" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "entries", "names", "noticeDate", "sourceUrl" ]
       },
       "IconsResponse" : {
         "type" : "object",
