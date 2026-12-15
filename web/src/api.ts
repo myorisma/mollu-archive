@@ -50,6 +50,9 @@ export type TacticPicture = components['schemas']['TacticPicture'];
 export type FoundCardPicture = components['schemas']['FoundCardPictureResponse'];
 /** The upload's answer: the picture's ID with its addresses and size. */
 export type CardPicture = components['schemas']['CardPictureResponse'];
+export type AdminSettings = components['schemas']['AdminSettingsResponse'];
+/** A row of 설정's suspended members (spec 11.3). */
+export type SuspendedMember = components['schemas']['SuspendedMemberResponse'];
 export type SaveTacticRequest = components['schemas']['SaveTacticRequest'];
 export type SaveTacticResponse = components['schemas']['SaveTacticResponse'];
 export type SaveDraftRequest = components['schemas']['SaveDraftRequest'];
@@ -77,6 +80,8 @@ export type ScheduleKind = ForecastItem['kind'];
 export type DungeonType = components['schemas']['ForecastTimeAttackResponse']['dungeonType'];
 
 export type Me = components['schemas']['MeResponse'];
+/** Since when and why the admin suspended the member's writing (spec 11.3). */
+export type WriteSuspension = components['schemas']['WriteSuspensionResponse'];
 export type Provider = components['schemas']['IdentityResponse']['provider'];
 export type SignupStatus = components['schemas']['SignupStatusResponse'];
 export type PendingIdentity = components['schemas']['PendingIdentityResponse'];
@@ -151,7 +156,9 @@ export type ErrorCode =
   | 'adminIdentity'
   | 'scheduleRejected'
   | 'baselinesRejected'
-  | 'scheduleNoticeNotFound';
+  | 'scheduleNoticeNotFound'
+  // 403 from a write of a member whose writing is suspended (spec 11.3).
+  | 'writeSuspended';
 
 /** What a tactic write's refusal carries beside its code (TacticProblem). */
 export type TacticRefusal = {
@@ -735,4 +742,32 @@ export function removeCardPicture(
   pictureId: string,
 ): Promise<components['schemas']['RemoveCardPictureResponse']> {
   return sendJson('POST', `${CARD_PICTURES_ADMIN}/remove`, { pictureId });
+}
+
+// 설정 (spec 11.3; design standard 59.4). Admins only.
+
+const ADMIN = '/api/v1/admin';
+
+export function fetchAdminSettings(signal?: AbortSignal): Promise<AdminSettings> {
+  return getJson<AdminSettings>(`${ADMIN}/settings`, signal);
+}
+
+/** Changes the settings; answers them as they are now. */
+export function changeAdminSettings(
+  request: components['schemas']['AdminSettingsRequest'],
+): Promise<AdminSettings> {
+  return sendJson<AdminSettings>('PUT', `${ADMIN}/settings`, request);
+}
+
+/** The members whose writing is suspended, the latest suspension first. */
+export function fetchSuspendedMembers(signal?: AbortSignal): Promise<SuspendedMember[]> {
+  return getJson<SuspendedMember[]>(`${ADMIN}/users/suspended`, signal);
+}
+
+/**
+ * Lets the member write again (204). The server logs a reason with it, 1 to 500 characters: the
+ * screen sends a fixed one, as 정지 풀기 asks for none.
+ */
+export async function unsuspendMember(id: number): Promise<void> {
+  await send('POST', `${ADMIN}/users/${id}/unsuspend`, { reason: '정지 풀기' });
 }

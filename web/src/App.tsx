@@ -16,6 +16,7 @@ import { SiteFrame } from './components/SiteFrame';
 import { tidyPath } from './navigation';
 import { AdminCardPicturesPage } from './pages/AdminCardPicturesPage';
 import { AdminSchedulePage } from './pages/AdminSchedulePage';
+import { AdminSettingsPage } from './pages/AdminSettingsPage';
 import { EditorPage } from './pages/EditorPage';
 import { FuturePage } from './pages/FuturePage';
 import { HomePage } from './pages/HomePage';
@@ -125,6 +126,15 @@ export const routes: RouteObject[] = [
         element: (
           <AdminRoute>
             <AdminCardPicturesPage />
+          </AdminRoute>
+        ),
+      },
+      {
+        path: 'admin/settings',
+        caseSensitive: true,
+        element: (
+          <AdminRoute>
+            <AdminSettingsPage />
           </AdminRoute>
         ),
       },

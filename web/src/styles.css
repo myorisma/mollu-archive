@@ -4266,6 +4266,21 @@ p.hint.me-leave {
   font-weight: 700;
 }
 
+/* A suspended member's notice (direction.md 59.5): the paragraph, then the reason on its own line.
+   The dot-joined phrases keep together, so no line starts with "·". */
+.suspension-notice {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.suspension-notice p {
+  margin: 0;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
 /* What the writer typed, with its own line breaks. */
 .read-description {
   margin: var(--space-3) 0 0;
@@ -4747,6 +4762,16 @@ p.hint.me-leave {
 
 .popup-button:active {
   transform: translateY(1px);
+}
+
+/* Off (the editor's 공유 설정 for a suspended member, direction.md 59.5): muted words, no press. */
+.popup-button[aria-disabled="true"] {
+  color: var(--ink-muted);
+  cursor: default;
+}
+
+.popup-button[aria-disabled="true"]:active {
+  transform: none;
 }
 
 /* The ring is drawn on the leaned plate, outside a --paper gap. */
@@ -12450,6 +12475,53 @@ li[data-dnd-dragging] > .drag-handle {
   max-width: min(12rem, 100%);
   height: auto;
   border-radius: var(--radius-m);
+}
+
+/* 설정 (direction.md 59.4): the sign-up switch row, and a row per suspended member, the name and
+   its line at the start and 정지 풀기 at the end, under them where the row is too narrow (320). */
+.admin-settings .admin-section p {
+  margin: 0;
+}
+
+.admin-settings .admin-actions > .inline-error {
+  margin-inline-start: 0;
+}
+
+.suspended-list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.suspended-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.suspended-who {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+/* Names never wrap (direction.md 59.7). */
+.suspended-name {
+  white-space: nowrap;
+}
+
+.suspended-meta {
+  overflow-wrap: anywhere;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.suspended-row > .inline-error {
+  flex-basis: 100%;
+  margin-inline-start: 0;
 }
 
 .field textarea.schedule-draft {

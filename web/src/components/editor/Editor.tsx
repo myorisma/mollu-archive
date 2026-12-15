@@ -9,7 +9,7 @@ import {
 } from 'react';
 import { Link } from 'react-router';
 
-import { useAccount } from '../../account';
+import { useAccount, useWriteSuspension } from '../../account';
 import {
   ApiError,
   type Boss,
@@ -75,6 +75,7 @@ import { useIcons } from '../GameIcons';
 import { ShareIcon } from '../icons';
 import { PopupButton, usePopupWindow } from '../PopupButton';
 import { ShareDialog } from '../ShareDialog';
+import { SuspensionNotice } from '../SuspensionNotice';
 import { PartyTabs, partyPanelId, partyTabId } from '../tactic/PartyTabs';
 import { blockWords } from './BlockTools';
 import { BossLine } from './BossLine';
@@ -260,6 +261,9 @@ export function Editor({
   onGone: (why: EditorGone) => void;
 }) {
   const { account, setSessionEnded } = useAccount();
+  /** The server refuses the member's writes (spec 11.3): nothing is sent (design standard 59.5). */
+  const suspended = useWriteSuspension() !== null;
+  const suspensionId = useId();
   const publicId = data.tactic.publicId;
   const [queue] = useState(() => new WriteQueue(data.tactic.revision));
   const subscribe = useCallback((listener: () => void) => queue.subscribe(listener), [queue]);
@@ -373,9 +377,11 @@ export function Editor({
   });
   const draft = useSyncExternalStore(autosave.subscribe, autosave.getSnapshot);
   useEffect(() => {
+    // A suspended member's draft would be refused: it is never sent.
+    if (suspended) return;
     autosave.start();
     return () => autosave.stop();
-  }, [autosave]);
+  }, [autosave, suspended]);
   useEffect(() => autosave.changed(edited), [autosave, edited]);
   const saving = busy || draft.saving;
   /** The notice's buttons wait while a save or a discard is on its way. */
@@ -948,6 +954,7 @@ export function Editor({
   }
 
   async function save() {
+    if (suspended) return;
     if (lockedRef.current) {
       pressWhileLocked();
       return;
@@ -1237,6 +1244,7 @@ export function Editor({
           택틱 페이지로 가기
         </Link>
         <p className="pc-notice">편집기는 PC 화면에 맞춰 만들었습니다.</p>
+        <SuspensionNotice id={suspensionId} className="editor-notice" />
         {data.tactic.hidden && (
           <p role="note" className="read-notice editor-notice">
             관리자가 숨긴 택틱입니다. 다른 사람에게는 보이지 않습니다.
@@ -1263,6 +1271,7 @@ export function Editor({
           </div>
           <SaveState
             locked={locked}
+            suspended={suspended}
             saving={saving}
             dirty={dirty}
             savedAt={savedAt}
@@ -1279,7 +1288,11 @@ export function Editor({
                 ref={shareButton}
                 className="popup-button"
                 aria-haspopup="dialog"
-                onClick={() => setSharing(true)}
+                aria-disabled={suspended || undefined}
+                aria-describedby={suspended ? suspensionId : undefined}
+                onClick={() => {
+                  if (!suspended) setSharing(true);
+                }}
               >
                 <ShareIcon />
                 공유 설정
@@ -1290,13 +1303,17 @@ export function Editor({
               type="button"
               {...saveLook}
               data-focus="save"
-              aria-disabled={saving || locked || draft.discarding || clean || undefined}
-              aria-describedby={clean && !locked ? saveHintId : undefined}
+              aria-disabled={
+                suspended || saving || locked || draft.discarding || clean || undefined
+              }
+              aria-describedby={
+                suspended ? suspensionId : clean && !locked ? saveHintId : undefined
+              }
               onClick={save}
             >
               저장
             </button>
-            {clean && !locked && (
+            {clean && !locked && !suspended && (
               <span id={saveHintId} className="visually-hidden">
                 {NOTHING_TO_SAVE}
               </span>

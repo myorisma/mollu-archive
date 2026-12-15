@@ -21,12 +21,14 @@ function show(props: {
   dirty?: boolean;
   saving?: boolean;
   locked?: boolean;
+  suspended?: boolean;
   savedAt?: string | null;
   draft?: AutosaveSnapshot['draft'];
 }) {
   render(
     <SaveState
       locked={props.locked ?? false}
+      suspended={props.suspended ?? false}
       saving={props.saving ?? false}
       dirty={props.dirty ?? false}
       savedAt={props.savedAt === undefined ? '2026-12-07T05:07:00Z' : props.savedAt}
@@ -113,5 +115,11 @@ describe('SaveState', () => {
     holdNow();
     const { lines } = show({ locked: true });
     expect(lines).toEqual(['저장됨 14:07']);
+  });
+
+  it('says it cannot save, in place of the draft lines, while writing is suspended (59.5)', () => {
+    const { lines, state } = show({ dirty: true, suspended: true, draft: { kind: 'waiting' } });
+    expect(lines).toEqual(['저장하지 않은 편집 내용이 있습니다', '저장할 수 없습니다']);
+    expect(state.querySelector('.draft-failed')?.textContent).toBe('저장할 수 없습니다');
   });
 });
