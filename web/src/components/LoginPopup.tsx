@@ -211,12 +211,16 @@ function LoginPopup({
     onClose();
   };
 
-  /** After a refused sign-up the server may have changed: ask again and show what it says now. */
-  const reload = useCallback(async () => {
+  /**
+   * After a refused sign-up the server may have changed: ask again and show what it says now. From
+   * the new terms step a closed sign-up is not this person's step: an ended re-consent goes to
+   * 로그인 with its line (QA of PR 258).
+   */
+  const reload = useCallback(async (from: 'signup' | 'consent' = 'signup') => {
     try {
       const now = await fetchSignupStatus();
       setStatus(now);
-      setStep(pendingStep(now, 'signup') ?? 'login');
+      setStep(pendingStep(now, from) ?? 'login');
     } catch {
       setStep('login');
     }
@@ -244,7 +248,7 @@ function LoginPopup({
             hint={hint}
             line={line}
             setLine={setLine}
-            onConsent={reload}
+            onConsent={() => reload()}
           />
         )}
         {(step === 'signup' || step === 'consent') && status && (
@@ -257,7 +261,7 @@ function LoginPopup({
             sending={sending}
             setSending={setSending}
             onCancel={close}
-            onRefused={reload}
+            onRefused={() => reload(step)}
             onLeft={() => {
               // The waiting login went with the member: both dialogs close, home says so (5.10a).
               onClose();
