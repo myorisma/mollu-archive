@@ -27,6 +27,26 @@ describe('the home 진행 중 (direction.md 50, home plan 2)', () => {
     });
   });
 
+  it('orders the rows as the user listed them: 총력전·대결전, 전술대항전, 종합전술시험, 제약해제결전, 픽업', () => {
+    const kinds = [
+      'pickup',
+      'multi_floor_raid',
+      'time_attack',
+      'tactical_challenge',
+      'grand_assault',
+      'total_assault',
+    ] as const;
+    const rows = homeOngoing(kinds.map((kind) => item({ group: 'ongoing', kind }))).rows;
+    expect(rows.map((row) => row.kind)).toEqual([
+      'total_assault',
+      'grand_assault',
+      'tactical_challenge',
+      'time_attack',
+      'multi_floor_raid',
+      'pickup',
+    ]);
+  });
+
   it('writes the date and the ends in Korean time', () => {
     const now = new Date('2026-12-16T03:00:00Z');
     expect(asOfLabel(now)).toBe('12월 16일 기준');

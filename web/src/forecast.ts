@@ -609,13 +609,16 @@ const HOME_KINDS: ReadonlySet<ForecastItem['kind']> = new Set([
   'pickup',
 ]);
 
-/** The rows' order under the event: the raids, then the pickups of their own (50.4). */
+/**
+ * The rows' order under the event, the user's list (spec 4.1, home plan 1): 총력전·대결전,
+ * 전술대항전, 종합전술시험, 제약해제결전, then the pickups of their own.
+ */
 const HOME_ORDER: ForecastItem['kind'][] = [
   'total_assault',
   'grand_assault',
-  'multi_floor_raid',
-  'time_attack',
   'tactical_challenge',
+  'time_attack',
+  'multi_floor_raid',
   'pickup',
 ];
 
