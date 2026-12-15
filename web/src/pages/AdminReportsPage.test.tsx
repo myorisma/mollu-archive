@@ -316,6 +316,46 @@ describe('AdminReportsPage', () => {
     expect(screen.getByText('숨김을 풀었습니다.')).toBeTruthy();
   });
 
+  it('shows a tactic hidden from the 기각 tab with its reason only: no count, chips or picture removal', async () => {
+    serve({
+      [LIST('hidden')]: () =>
+        Response.json(
+          adminReports(
+            [
+              reportedTactic({
+                hiddenAt: '2026-12-14T06:00:00Z',
+                hiddenReason: '부적절한 그림',
+                reports: [],
+              }),
+            ],
+            0,
+          ),
+        ),
+    });
+    await open();
+    fireEvent.click(button('숨김 처리', screen.getByRole('group', { name: '상태' })));
+    await act(() => settle());
+    const meta = section().querySelector('.report-meta') as HTMLElement;
+    expect([...meta.querySelectorAll('.report-meta-part')].map((each) => each.textContent)).toEqual(
+      ['비나', '작성자 작성자 선생님'],
+    );
+    expect(section().querySelector('.report-hidden')?.textContent).toBe(
+      '12.14 15:00 숨김 · 부적절한 그림',
+    );
+    expect(section().querySelector('.report-chips')).toBeNull();
+    expect(within(section()).queryByRole('button', { name: '그림 지우기' })).toBeNull();
+    expect(button('숨김 풀기', section())).toBeTruthy();
+  });
+
+  it('ties each action to its tactic: the buttons are described by the section title', async () => {
+    serve();
+    await open();
+    const title = section().querySelector('.report-title') as HTMLElement;
+    for (const name of ['숨기기', '기각', '작성자 글쓰기 정지', '그림 지우기']) {
+      expect(button(name, section()).getAttribute('aria-describedby')).toBe(title.id);
+    }
+  });
+
   it('offers 숨기기 again in the 기각 tab, with no 기각', async () => {
     serve({ [LIST('rejected')]: () => Response.json(adminReports([reportedTactic()], 0)) });
     await open();
