@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
-import { createTactic, expectBreaksAtSpaces, openEditor, SMALL_DOCUMENT } from './editor';
+import { createTactic, openEditor, SMALL_DOCUMENT } from './editor';
 
 // The steps box (direction.md 29.8): its own scroll beside the palette at 48rem and wider, the
 // page's scroll with a sticky header on a phone and a short screen, the keys 1–6 and the undo.
@@ -93,10 +93,10 @@ test('scrolls the steps in their own box under a fixed header, and puts an EX wi
   await page.keyboard.press('Control+z');
   await expect(blocks).toHaveCount(1);
   await expect(status(page)).toContainText('실행 취소: EX');
-  await expect(head(page).getByRole('button', { name: '실행 취소' })).toHaveAttribute(
-    'aria-disabled',
-    'true',
-  );
+  // On a fine pointer the icon is not drawn (direction.md 57.2), but it keeps its state.
+  await expect(
+    head(page).getByRole('button', { name: '실행 취소', includeHidden: true }),
+  ).toHaveAttribute('aria-disabled', 'true');
   await page.keyboard.press('Control+Shift+z');
   await expect(blocks).toHaveCount(2);
 });
@@ -116,7 +116,7 @@ test('lets the page scroll on a short screen, with the header stuck under the ba
   expect(stuck?.y).toBeCloseTo((bar?.y ?? 0) + (bar?.height ?? 0), -1);
 });
 
-test('lets the page scroll on a phone, with the header at the top and icon-only history buttons', async ({
+test('lets the page scroll on a phone, with the header at the top on one row', async ({
   page,
   context,
 }) => {
@@ -128,17 +128,16 @@ test('lets the page scroll on a phone, with the header at the top and icon-only 
   await page.evaluate(() => window.scrollBy(0, 400));
   expect((await head(page).boundingBox())?.y).toBeCloseTo(0, 0);
 
-  for (const name of ['실행 취소', '다시 실행']) {
-    const button = head(page).getByRole('button', { name });
-    const size = await button.boundingBox();
-    expect(size?.width).toBeCloseTo(44, 0);
+  for (const name of ['카드 추가', '구분선 추가']) {
+    const size = await head(page).getByRole('button', { name }).boundingBox();
     expect(size?.height).toBeGreaterThanOrEqual(44);
   }
-  // The four buttons on one row.
+  // The adders and the key hint on one row (a fine pointer: no undo buttons, 57.2).
   const tops = await head(page)
-    .getByRole('button')
-    .evaluateAll((buttons) => buttons.map((each) => each.getBoundingClientRect().top));
-  expect(new Set(tops).size).toBe(1);
+    .locator('.steps-head-add, .steps-keys')
+    .evaluateAll((all) => all.map((each) => Math.round(each.getBoundingClientRect().bottom)));
+  expect(tops).toHaveLength(3);
+  expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(12);
 });
 
 test('heads the steps with 시작 체력, locked, its lock in the drag handles column (H3, Q20, Q28)', async ({
@@ -179,13 +178,13 @@ test('heads the steps with 시작 체력, locked, its lock in the drag handles c
   expect(await line('background-color')).not.toBe('rgba(0, 0, 0, 0)');
 });
 
-test('adds at the dotted slot after the last step; the header has no adders (T1 가)', async ({
+test('adds at the dotted slot after the last step, and the header has its own adders (T1 가, 57)', async ({
   page,
   context,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await open(page, context);
-  await expect(head(page).getByRole('button', { name: /추가/ })).toHaveCount(0);
+  await expect(head(page).getByRole('button', { name: /추가/ })).toHaveCount(2);
   const slot = scroller(page).locator('.steps-add-slot');
   await expect(slot).toHaveCSS('border-top-style', 'dashed');
   const last = box(page).locator('.edit-steps > li').last();
@@ -295,14 +294,20 @@ const rect = async (element: Locator) => {
   return found;
 };
 
-/** Opens or closes [divider] and gives its row, its label button and its corner. */
+/**
+ * Opens or closes [divider] and gives its row, its label (the chip, or the name field while it is
+ * open: direction.md 58) and its corner.
+ */
 async function dividerBoxes(divider: Locator, open: boolean) {
   const toggle = divider.locator('.divider-toggle');
-  if ((await toggle.getAttribute('aria-pressed')) !== String(open)) await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-pressed', String(open));
+  const input = divider.getByRole('textbox', { name: '구분선 이름' });
+  const isOpen = (await input.count()) > 0;
+  if (open && !isOpen) await toggle.click();
+  if (!open && isOpen) await input.press('Escape');
+  await expect(open ? input : toggle).toBeVisible();
   return {
     row: await rect(divider),
-    label: await rect(toggle),
+    label: await rect(open ? input : toggle),
     corner: await rect(divider.locator('.card-move')),
   };
 }
@@ -321,30 +326,12 @@ test("centres a divider's label that fits between equal 6px sides, its focus rin
     label.width + 2 * (12 + (open ? 104 : 32)) + 12 <= row.width;
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 800 });
-    // The page keeps the scrollbar's room (direction.md 33.2): none on a phone, whose scrollbar
-    // floats over the page, but a desktop browser's scrollbar width at 390 too, where an open
-    // "2페이즈" no longer fits. Headless Chromium draws no scrollbar and its clientWidth reports
-    // none, yet the room is kept, so it is read from what it takes off a row: the row's width
-    // against the width with no scrollbar and no kept room, as on a phone.
-    const gutter = await box(page)
-      .locator('.edit-steps > li.step-divider-edit')
-      .first()
-      .evaluate((row) => {
-        const root = document.documentElement;
-        const kept = row.getBoundingClientRect().width;
-        root.style.scrollbarGutter = 'auto';
-        root.style.scrollbarWidth = 'none';
-        const none = row.getBoundingClientRect().width;
-        root.style.scrollbarGutter = '';
-        root.style.scrollbarWidth = '';
-        return none - kept;
-      });
     // The labels that must fit at this width.
     const mustFit: Record<string, string[]> = {
       '1280 closed': labels.slice(0, 4),
-      '1280 open': labels.slice(0, 4),
+      '1280 open': [],
       '390 closed': labels.slice(0, 3),
-      '390 open': labels.slice(0, gutter === 0 ? 2 : 1),
+      '390 open': [],
     };
     for (const [at, text] of labels.entries()) {
       const divider = box(page).locator('.edit-steps > li.step-divider-edit').nth(at);
@@ -352,8 +339,14 @@ test("centres a divider's label that fits between equal 6px sides, its focus rin
         const { row, label, corner } = await dividerBoxes(divider, open);
         const state = `${width} ${open ? 'open' : 'closed'}`;
         const where = `${state}, "${text}"`;
-        if (mustFit[state].includes(text)) expect(fitsIn(row, label, open), where).toBe(true);
-        if (fitsIn(row, label, open)) {
+        // The open divider is its name field (direction.md 58): it keeps 8px clear of ↑ instead.
+        if (open) {
+          const tool = await rect(divider.locator('.card-move button').first());
+          expect(tool.x - (label.x + label.width), where).toBeGreaterThanOrEqual(8);
+        }
+        if (!open && mustFit[state].includes(text))
+          expect(fitsIn(row, label, open), where).toBe(true);
+        if (!open && fitsIn(row, label, open)) {
           expect(
             Math.abs(label.x + label.width / 2 - (row.x + row.width / 2)),
             where,
@@ -373,7 +366,7 @@ test("centres a divider's label that fits between equal 6px sides, its focus rin
     }
   }
   // A phone at 390: no scrollbar and no kept room, as every project here keeps one. There the
-  // open "2페이즈" fits and is centred.
+  // closed "2페이즈" fits and is centred.
   const setPhoneScrollbar = (on: boolean) =>
     page.evaluate((on) => {
       const root = document.documentElement;
@@ -383,21 +376,20 @@ test("centres a divider's label that fits between equal 6px sides, its focus rin
   await setPhoneScrollbar(true);
   try {
     const divider = box(page).locator('.edit-steps > li.step-divider-edit').nth(1);
-    const { row, label } = await dividerBoxes(divider, true);
-    expect(fitsIn(row, label, true), 'phone 390 open, "2페이즈"').toBe(true);
+    const { row, label } = await dividerBoxes(divider, false);
+    expect(fitsIn(row, label, false), 'phone 390 closed, "2페이즈"').toBe(true);
     expect(
       Math.abs(label.x + label.width / 2 - (row.x + row.width / 2)),
-      'phone 390 open, "2페이즈"',
+      'phone 390 closed, "2페이즈"',
     ).toBeLessThanOrEqual(1);
   } finally {
     await setPhoneScrollbar(false);
   }
 });
 
-// Main's pick (2026-12-12, AI): a long label never becomes a column of one word per line. The
-// dotted rules give way to a small minimum and the label takes the room between the grip column
-// and the corner tools, wrapping on spaces; ↑ ↓ stay where they are.
-test("gives a long divider's label the room up to its corner tools at 390", async ({
+// direction.md 58.2: a long label takes the room between the grip column and the corner tools on
+// one line, with "…" at rest and the full name in its title; ↑ ↓ stay where they are.
+test("gives a long divider's label the room up to its corner tools at 390, on one line", async ({
   page,
   context,
 }) => {
@@ -412,7 +404,171 @@ test("gives a long divider's label the room up to its corner tools at 390", asyn
     expect(label.x + label.width + 4, where).toBeLessThanOrEqual(corner.x);
     // The left rule at its minimum: the row's 6px, the 0.75rem rule and the 0.75rem gap.
     expect(Math.abs(label.x - row.x - 30), where).toBeLessThanOrEqual(1);
-    // A few lines, each broken at a space.
-    await expectBreaksAtSpaces(divider.locator('.step-divider-label'));
+    // One line: the chip cut with "…", the field scrolling inside.
+    expect(label.height, where).toBeLessThan(48);
+    if (!open) {
+      await expect(divider.locator('.divider-toggle')).toHaveAttribute('title', LONG_LABEL);
+      const cut = await divider
+        .locator('.step-divider-label')
+        .evaluate((node) => [
+          getComputedStyle(node).textOverflow,
+          node.scrollWidth,
+          node.clientWidth,
+          node.getBoundingClientRect().width,
+        ]);
+      expect(cut[0], where).toBe('ellipsis');
+      expect(cut[1], where).toBeGreaterThan(cut[2] as number);
+    }
   }
+});
+
+// direction.md 57.3: one header row at 320, 390 and 1280, light and dark; the key hint on a fine
+// pointer, the 44px undo icons on a coarse one; the slot appends whatever is chosen.
+for (const coarse of [false, true]) {
+  test(`the header row fits with the ${coarse ? 'undo icons (coarse pointer)' : 'key hint (fine pointer)'}`, async ({
+    browser,
+    browserName,
+  }) => {
+    test.skip(coarse && browserName === 'firefox', 'Firefox has no touch emulation');
+    const context = await browser.newContext({ hasTouch: coarse, isMobile: coarse });
+    const page = await context.newPage();
+    await open(page, context);
+    const row = head(page).locator('.steps-head-row');
+    for (const scheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      for (const width of [1280, 390, 320]) {
+        await page.setViewportSize({ width, height: 800 });
+        const shown = await row.evaluate((element) =>
+          [...element.children]
+            .filter((child) => {
+              const box = child.getBoundingClientRect();
+              return (
+                box.width > 0 && getComputedStyle(child).display !== 'none' && !child.matches('h3')
+              );
+            })
+            .map((child) => ({
+              name: child.getAttribute('aria-label') ?? child.className,
+              top: child.getBoundingClientRect().top,
+              bottom: child.getBoundingClientRect().bottom,
+              height: child.getBoundingClientRect().height,
+              right: child.getBoundingClientRect().right,
+            })),
+        );
+        const names = shown.map((each) => each.name);
+        expect(names, `${scheme} ${width}`).toEqual(
+          coarse
+            ? ['카드 추가', '구분선 추가', '실행 취소', '다시 실행']
+            : ['카드 추가', '구분선 추가', 'steps-keys'],
+        );
+        // One row: every item's middle within the tallest's box.
+        const top = Math.min(...shown.map((each) => each.top));
+        const bottom = Math.max(...shown.map((each) => each.bottom));
+        expect(bottom - top, `${scheme} ${width}`).toBeLessThanOrEqual(46);
+        for (const each of shown.filter((item) => item.name !== 'steps-keys')) {
+          expect(each.height, `${each.name} ${width}`).toBeGreaterThanOrEqual(44);
+        }
+        expect(Math.max(...shown.map((each) => each.right))).toBeLessThanOrEqual(width);
+        // The hint stays on one line.
+        const hint = await status(page).evaluate(
+          (element) => element.getBoundingClientRect().height,
+        );
+        expect(hint, `hint ${width}`).toBeLessThan(30);
+      }
+    }
+    await context.close();
+  });
+}
+
+test('the header adds after the chosen step and the slot at the end; the keys still undo', async ({
+  page,
+  context,
+}) => {
+  await open(page, context);
+  const items = box(page).locator('.edit-steps > li');
+  const count = await items.count();
+  await items.first().locator('.card-toggle').click();
+  await head(page).getByRole('button', { name: '구분선 추가' }).click();
+  await expect(items.nth(1)).toHaveClass(/step-divider-edit/);
+  // The new divider's name field has the focus: Esc leaves it for the keys below.
+  await page.keyboard.press('Escape');
+  await expect(status(page)).toBeVisible();
+
+  await items.first().locator('.card-toggle').click();
+  await scroller(page)
+    .locator('.steps-add-slot')
+    .getByRole('button', { name: '구분선 추가' })
+    .click();
+  await expect(items).toHaveCount(count + 2);
+  await expect(items.last()).toHaveClass(/step-divider-edit/);
+  await page.keyboard.press('Escape');
+
+  await page.keyboard.press('Control+z');
+  await expect(items).toHaveCount(count + 1);
+  await page.keyboard.press('Control+Shift+z');
+  await expect(items).toHaveCount(count + 2);
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+z');
+  await expect(items).toHaveCount(count);
+  await page.keyboard.press('Control+y');
+  await expect(items).toHaveCount(count + 1);
+  // The 단축키 list still names them.
+  await page.getByRole('button', { name: '단축키' }).click();
+  await expect(page.locator('.keys-menu-list')).toContainText('실행 취소');
+  await expect(page.locator('.keys-menu-list')).toContainText('다시 실행');
+});
+
+// direction.md 58.3: the chosen divider's name field at 320, 390 and 1280, light and dark, with a
+// short name, an empty one and a long one: 44px tall, one line, 8px or more clear of ↑.
+test('edits the divider name in place, clear of the tools at every width', async ({
+  page,
+  context,
+}) => {
+  const long = '3페이즈 진입 직전 코스트 세이브 구간 (보스 체력 30% 아래)';
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openDividers(page, context, ['2페이즈', '', long]);
+  const dividers = box(page).locator('.edit-steps > li.step-divider-edit');
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    for (const width of [1280, 390, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const at of [0, 1, 2]) {
+        const where = `${scheme} ${width} #${at}`;
+        const divider = dividers.nth(at);
+        await divider.locator('.divider-toggle').click();
+        const input = divider.getByRole('textbox', { name: '구분선 이름' });
+        await expect(input).toBeFocused();
+        const caret = await input.evaluate((node: HTMLInputElement) => [
+          node.selectionStart,
+          node.value.length,
+        ]);
+        expect(caret[0], where).toBe(caret[1]);
+        const field = await rect(input);
+        const tool = await rect(divider.locator('.card-move button').first());
+        expect(tool.x - (field.x + field.width), where).toBeGreaterThanOrEqual(8);
+        expect(field.height, where).toBeGreaterThanOrEqual(44);
+        expect(field.height, where).toBeLessThan(48);
+        if (at === 1) await expect(input).toHaveAttribute('placeholder', '구분선 이름');
+        // Esc closes and gives the focus back to the chip.
+        await input.press(at === 0 ? 'Enter' : 'Escape');
+        await expect(divider.locator('.divider-toggle')).toBeFocused();
+      }
+    }
+  }
+  // One visit's typing is one undo.
+  await dividers.first().locator('.divider-toggle').click();
+  const input = dividers.first().getByRole('textbox', { name: '구분선 이름' });
+  await input.pressSequentially(' 직전');
+  await expect(input).toHaveValue('2페이즈 직전');
+  await input.press('Enter');
+  await page.keyboard.press('Control+z');
+  // The undo may open the divider again: its name is then the field's value.
+  const first = dividers.first();
+  await expect
+    .poll(async () =>
+      (await first.getByRole('textbox').count())
+        ? first.getByRole('textbox').inputValue()
+        : first.locator('.step-divider-label').textContent(),
+    )
+    .toBe('2페이즈');
+  await expect(box(page).locator('.divider-editor')).toHaveCount(0);
 });

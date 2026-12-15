@@ -499,6 +499,8 @@ describe('the type', () => {
       '.palette-note: var(--size-2xs)',
       // The steps header's count and the digit keys' plates (direction.md 29.8).
       '.steps-count: var(--size-2xs)',
+      // The steps header's key hint caps, so the adders and the hint keep one row at 320 (57.2).
+      '.steps-keys kbd: var(--size-2xs)',
       '.keys-menu-list kbd, .pal-key: var(--size-2xs)',
       // The card picture slot's paste hint and its line for a picture not stored yet, inside the
       // 3.75rem slot (direction.md 3.3, 32.10).
