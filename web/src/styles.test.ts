@@ -455,6 +455,10 @@ describe('the type', () => {
       '@media (width < 40rem) .ig-meta:where(:not(.future-card *)): 0.8125rem',
       // The 미래시 raid card's name, 20px, 18px on a phone (direction.md 52.1).
       '.future-card .ig-boss-name: 1.25rem',
+      // The 미래시 pickup zone's text stand-ins for "Pick Up!" and "New", the pictures' size
+      // (direction.md 55.2, 55.3).
+      '.pickup-tab.is-text: 28px',
+      '.pickup-new.is-text: 13px',
       '@container card-column (inline-size < 34rem) .future-card .ig-boss-name: 1.125rem',
       // The 미래시 timeline's lane names and bar names, 13px Bold (direction.md 43.5 item 5).
       '.future-lane-name: 13px',

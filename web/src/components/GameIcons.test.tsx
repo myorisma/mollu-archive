@@ -44,6 +44,7 @@ const ICONS: Icons = {
   block: { manualControl: null },
   button: { subPattern: null },
   comingSoon: {},
+  gacha: {},
 };
 
 beforeEach(() => {

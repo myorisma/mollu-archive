@@ -160,6 +160,30 @@ class IconsApiTest : BaseDataDbTest() {
         }
     }
 
+    /** Design standard 55: the 미래시 pickup zone's "Pick Up!" tab and the "New" sticker, under ui/gacha/. */
+    @Test
+    fun `the gacha pictures have their own slots, null until filled and under a takedown`() {
+        mockMvc.get("/api/v1/icons").andExpect {
+            status { isOk() }
+            jsonPath("$.gacha.pickup") { value("/images/ui/gacha/pickup-0123456789ab.png") }
+            jsonPath("$.gacha.new") { value("/images/ui/gacha/new-0123456789ab.png") }
+        }
+
+        dsl.execute("update ui_icons set storage_key = null where kind = 'gacha' and code = 'new'")
+        mockMvc.get("/api/v1/icons").andExpect {
+            jsonPath("$.gacha.new") { value(null as Any?) }
+        }
+
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) values " +
+                "('assets_taken_down', 'ui/gacha/', 'test', now())",
+        )
+        mockMvc.get("/api/v1/icons").andExpect {
+            jsonPath("$.gacha.pickup") { value(null as Any?) }
+            jsonPath("$.common.heart") { value("/images/ui/sprite/heart-0123456789ab.png") }
+        }
+    }
+
     @Test
     fun `the start skill pictures have their places, empty for now`() {
         mockMvc.get("/api/v1/icons").andExpect {

@@ -6,9 +6,11 @@ import {
   dayLabel,
   eventName,
   groupForecast,
+  isNewPickup,
   kindOnly,
   pickupBand,
   pickupHeadLine,
+  pickupOrder,
   placeInRows,
   raidCard,
   seoulYear,
@@ -410,6 +412,27 @@ describe('pickupBand', () => {
     ['rerun', undefined, '복각'],
   ] as const)('%s %s → %s', (runType, kind, band) => {
     expect(pickupBand(student(1, '학생', { runType, kind }))).toBe(band);
+  });
+});
+
+// Design standard 55.4: 신규 students first in the zone, the others after them in their order.
+describe('pickupOrder', () => {
+  it('puts the 신규 students first and keeps the order within each part', () => {
+    const students = [
+      student(1, '복각가', { runType: 'rerun', kind: 'limited' }),
+      student(2, '신규가', { runType: 'first', kind: 'limited' }),
+      student(3, '아카이브가', { runType: 'first', kind: 'archive' }),
+      student(4, '신규나'),
+      student(5, '복각나', { runType: 'rerun' }),
+    ];
+    expect(pickupOrder(students).map((each) => each.id)).toEqual([2, 4, 1, 3, 5]);
+    expect(students.map((each) => each.id)).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it('says which students are 신규, by the band', () => {
+    expect(isNewPickup(student(1, '가', { runType: 'first', kind: 'welfare' }))).toBe(true);
+    expect(isNewPickup(student(2, '나', { runType: 'rerun', kind: 'limited' }))).toBe(false);
+    expect(isNewPickup(student(3, '다', { runType: 'first', kind: 'archive' }))).toBe(false);
   });
 });
 

@@ -318,6 +318,76 @@ class ClassImageFillTest : BaseDataDbTest() {
         assertEquals(0, spriteRun.exitCode, spriteRun.toString())
     }
 
+    private fun gachaRows() =
+        dsl.execute(
+            "update ui_icons set storage_key = null, copied_from = null, source_url = null, taken_down = false " +
+                "where kind = 'gacha'",
+        )
+
+    /** Design standard 55: "Pick Up!" and "New" go up under ui/gacha/ and fill-ui-sprites records them. */
+    @Test
+    fun `the gacha pictures are uploaded under ui-gacha and the sprite fill records them`() {
+        gachaRows()
+        val pictures =
+            listOf("pickup", "new").mapIndexed { index, code ->
+                val bytes = TestPng.bytes(20 + index)
+                folder.resolve("$code.png").writeBytes(bytes)
+                ClassImageUpload.Picture(code, sha256(bytes))
+            }
+
+        assertEquals(
+            0,
+            ClassImageUpload.run(folder, store, { lines += it }, pictures, UiIconKind.GACHA),
+            lines.toString(),
+        )
+        assertTrue(lines.last().contains("fill-ui-sprites"), lines.toString())
+        val keys = store.list(AssetPrefixes.UI_GACHA)
+        assertEquals(2, keys.size, keys.toString())
+        assertTrue(keys.all { Regex("^ui/gacha/(pickup|new)-[0-9a-f]{12}\\.png$").matches(it) }, keys.toString())
+
+        val result = filler.run(store, pictures, UiIconKind.GACHA)
+
+        assertEquals(listOf(0, 2), listOf(result.exitCode, result.copied), result.toString())
+        val rows =
+            dsl
+                .selectFrom(UI_ICONS)
+                .where(UI_ICONS.KIND.eq("gacha"))
+                .fetch()
+                .associate { it.code to it.storageKey }
+        assertEquals(keys.toSet(), rows.values.toSet())
+    }
+
+    @Test
+    fun `fill-ui-sprites also fills ui-gacha, and a takedown of it skips it`() {
+        gachaRows()
+        assertEquals(0, filler.runUiSprites(store))
+
+        // A picture that is not the pinned one is a failure of the sprite command.
+        val bytes = TestPng.bytes(30)
+        store.put(AssetKeys.uiIcon(AssetPrefixes.UI_GACHA, "new", bytes), bytes, "image/png")
+        assertEquals(2, filler.runUiSprites(store))
+
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) values " +
+                "('assets_taken_down', 'ui/gacha/', 'test', now())",
+        )
+        assertEquals(0, filler.runUiSprites(store))
+    }
+
+    @Test
+    fun `the gacha pins are the two pictures, and both rows are in the migration`() {
+        assertEquals(
+            listOf(
+                "pickup" to "d20964142d2790e4fa5b2d4aa7267709f7feba9bb7c663afef3eae6e18567c58",
+                "new" to "da53995a3726462914581b27410c8c259eb104204fdbf3e744e3bb22f05e481b",
+            ),
+            ClassImageUpload.picturesOf(UiIconKind.GACHA).map { it.code to it.sha256 },
+        )
+        val rows = dsl.fetchValues("select code from ui_icons where kind = 'gacha'").toSet()
+        assertEquals(setOf("pickup", "new"), rows)
+        assertEquals(rows, UiIconKind.GACHA.codes.toSet())
+    }
+
     @Test
     fun `the coming-soon pin is the clip alone, and both rows are in the migration`() {
         assertEquals(

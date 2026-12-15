@@ -36,6 +36,7 @@ test('the icons api names every picture, and a picture is served as png', async 
     block: { manualControl: null },
     button: { subPattern: null, okPattern: null, finalPattern: null },
     comingSoon: { video: null, poster: null },
+    gacha: { pickup: null, new: null },
   });
 
   const picture = await request.get(`/images/${uiIconKey('terrain', 'street')}`);

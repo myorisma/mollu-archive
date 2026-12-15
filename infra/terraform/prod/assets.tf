@@ -1,6 +1,6 @@
 # Asset CDN: one private bucket for every kind of asset, served at assets.<domain>. Kinds are split
 # by key prefix (students/icon/, students/collection/, students/portrait/, ui/terrain/, ui/type/,
-# ui/class/, ui/sprite/, ui/coming-soon/, bosses/banner/, bosses/banner-insane/, bosses/lobby-bg/,
+# ui/class/, ui/sprite/, ui/coming-soon/, ui/gacha/, bosses/banner/, bosses/banner-insane/, bosses/lobby-bg/,
 # events/banner/, events/enter/, multi-floor-raids/, enemies/drill/, ui/timeattack-rules/,
 # ui/arena-maps/, user/card-pictures/), and only the prefixes the screen uses are
 # served (local.asset_served_prefixes). Every key carries a content hash and is never rewritten, so
@@ -55,6 +55,7 @@ locals {
     "ui/class/",
     "ui/sprite/",
     "ui/coming-soon/",
+    "ui/gacha/",
     "bosses/banner/",
     "bosses/banner-insane/",
     "bosses/lobby-bg/",
@@ -79,6 +80,7 @@ locals {
     "ui/class/",
     "ui/sprite/",
     "ui/coming-soon/",
+    "ui/gacha/",
     "bosses/banner/",
     "bosses/banner-insane/",
     "bosses/lobby-bg/",

@@ -46,6 +46,13 @@ object AssetPrefixes {
     const val UI_COMING_SOON = "ui/coming-soon/"
 
     /**
+     * The 미래시 pickup zone's "Pick Up!" and "New" (spec 11.1, design standard 55): PNG, uploaded and
+     * filled as the UI sprites ([ClassImageUpload] with the gacha kind); the server role may only read
+     * and list it.
+     */
+    const val UI_GACHA = "ui/gacha/"
+
+    /**
      * The boss banners (step 11e, spec 11.1). PNG. Written only by the upload a person runs
      * ([BossBannerUpload]); the server role may only read and list it (Terraform's
      * `local.asset_read_only_prefixes`).
@@ -113,6 +120,7 @@ object AssetPrefixes {
             UI_CLASS to setOf("image/png"),
             UI_SPRITE to setOf("image/png"),
             UI_COMING_SOON to setOf("video/mp4"),
+            UI_GACHA to setOf("image/png"),
             BOSS_BANNER to setOf("image/png"),
             BOSS_INSANE to setOf("image/png"),
             BOSS_LOBBY_BG to setOf("image/png"),

@@ -33,6 +33,7 @@ function icons(manualControl: string | null): Icons {
     common: { undo: null, heart: null },
     block: { manualControl },
     comingSoon: {},
+    gacha: {},
     button: { subPattern: null },
   };
 }
