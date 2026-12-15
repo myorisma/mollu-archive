@@ -1249,6 +1249,8 @@ export interface components {
             partyCount: number;
             preview: components["schemas"]["MyTacticPreview"];
             publicId: string;
+            /** Format: int32 */
+            removedPictures: number;
             score?: string | null;
             students: components["schemas"]["TacticStudent"][];
             /** @enum {string} */
@@ -1344,6 +1346,14 @@ export interface components {
              */
             startsAt: string;
             studentIds: number[];
+        };
+        PictureRemoval: {
+            /** Format: int32 */
+            count: number;
+            pictureIds: string[];
+            reason: string;
+            /** Format: date-time */
+            removedAt: string;
         };
         PortraitFace: {
             /** Format: double */
@@ -1658,6 +1668,7 @@ export interface components {
             exTags: components["schemas"]["StudentExTag"][];
             hidden: boolean;
             hiddenReason?: string | null;
+            pictureRemovals?: components["schemas"]["PictureRemoval"][] | null;
             pictures: {
                 [key: string]: components["schemas"]["TacticPicture"];
             };
@@ -1755,6 +1766,7 @@ export interface components {
             likeCount: number;
             liked: boolean;
             mine: boolean;
+            pictureRemovals?: components["schemas"]["PictureRemoval"][] | null;
             pictures: {
                 [key: string]: components["schemas"]["TacticPicture"];
             };

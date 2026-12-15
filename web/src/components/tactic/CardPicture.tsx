@@ -12,12 +12,17 @@ import { Dialog } from '../Dialog';
 export type ReadPictures = {
   pictures: Readonly<Record<string, TacticPicture>>;
   opens: 'dialog' | 'window';
+  /** IDs of pictures an admin removed, which the author sees told in place (design standard 60). */
+  removed?: ReadonlySet<string>;
 };
 
 export const ReadPicturesContext = createContext<ReadPictures | null>(null);
 
 /** Said in place of a picture the worker has not stored yet (plan 5.1, AI wording). */
 const PENDING = '그림을 올리는 중';
+
+/** Said in place of a picture an admin removed, to the author. */
+const REMOVED = '관리자가 지운 그림';
 
 /**
  * A read card's picture (direction.md 32.10 "Read card"): the small "그림" button at the card's top
@@ -26,6 +31,9 @@ const PENDING = '그림을 올리는 중';
  */
 export function CardPicture({ step }: { step: CardStep }) {
   const read = use(ReadPicturesContext);
+  if (step.picture && read?.removed?.has(step.picture.id)) {
+    return <span className="card-picture is-pending">{REMOVED}</span>;
+  }
   const picture = step.picture ? read?.pictures[step.picture.id] : undefined;
   if (!read || !picture) return null;
   if (!picture.stored) return <span className="card-picture is-pending">{PENDING}</span>;

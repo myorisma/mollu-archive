@@ -44,6 +44,8 @@ export type LikeResponse = components['schemas']['LikeResponse'];
 export type CreateTacticRequest = components['schemas']['CreateTacticRequest'];
 export type CreateTacticResponse = components['schemas']['CreateTacticResponse'];
 export type TacticEditResponse = components['schemas']['TacticEditResponse'];
+/** An admin's removal of card pictures, told to the author (spec 11.4). */
+export type PictureRemoval = components['schemas']['PictureRemoval'];
 /** A card picture as the edit and read answers list it, by its ID (plan 2026-12-08-card-pictures). */
 export type TacticPicture = components['schemas']['TacticPicture'];
 /** 그림 지우기's find (spec 8 `find-by-address`): the thumbnail, the tactic's ID, the family's size. */

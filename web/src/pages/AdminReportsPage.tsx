@@ -222,8 +222,14 @@ function ReportedTactic({
       </h2>
       <p className="report-meta">
         <span className="report-meta-part">{tactic.bossName}</span> ·{' '}
-        <span className="report-meta-part">작성자 {author}</span> ·{' '}
-        <span className="report-meta-part">신고 {reports.length}건</span>
+        <span className="report-meta-part">작성자 {author}</span>
+        {/* A tactic hidden from the 기각 tab has no hidden report: its hide reason says it all. */}
+        {reports.length > 0 && (
+          <>
+            {' '}
+            · <span className="report-meta-part">신고 {reports.length}건</span>
+          </>
+        )}
         {first && (
           <>
             {' '}
@@ -236,13 +242,15 @@ function ReportedTactic({
           {shortClockText(tactic.hiddenAt)} 숨김 · {tactic.hiddenReason}
         </p>
       )}
-      <ul className="report-chips">
-        {reasonCounts(reports).map(({ reason, count }) => (
-          <li key={reason} className="report-chip">
-            {reasonName(reason)} {count}
-          </li>
-        ))}
-      </ul>
+      {reports.length > 0 && (
+        <ul className="report-chips">
+          {reasonCounts(reports).map(({ reason, count }) => (
+            <li key={reason} className="report-chip">
+              {reasonName(reason)} {count}
+            </li>
+          ))}
+        </ul>
+      )}
       {noted.length > 0 && (
         <ul className="report-quotes">
           {noted.map((report) => (
@@ -265,6 +273,7 @@ function ReportedTactic({
                 }}
                 type="button"
                 className="tool-button danger"
+                aria-describedby={headingId}
                 onClick={() => {
                   pictureButton.current = pictureButtons.current.get(picture.pictureId) ?? null;
                   setAsking({ picture: picture.pictureId });
@@ -281,6 +290,7 @@ function ReportedTactic({
           <button
             type="button"
             className="button"
+            aria-describedby={headingId}
             aria-disabled={busy || undefined}
             onClick={() =>
               void now(
@@ -298,6 +308,7 @@ function ReportedTactic({
               ref={hideButton}
               type="button"
               className="tool-button danger"
+              aria-describedby={headingId}
               onClick={() => setAsking('hide')}
             >
               숨기기
@@ -306,6 +317,7 @@ function ReportedTactic({
               <button
                 type="button"
                 className="button"
+                aria-describedby={headingId}
                 aria-disabled={busy || undefined}
                 onClick={() =>
                   void now(() => dismissReport(first.id), '기각했습니다.', '기각하지 못했습니다.')
@@ -318,6 +330,7 @@ function ReportedTactic({
               ref={suspendButton}
               type="button"
               className="tool-button danger"
+              aria-describedby={headingId}
               onClick={() => setAsking('suspend')}
             >
               작성자 글쓰기 정지
