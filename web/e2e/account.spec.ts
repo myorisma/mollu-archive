@@ -271,7 +271,9 @@ test('the admin signs up while sign-up is closed, renames, logs out and logs in 
     await page.emulateMedia({ forcedColors: 'active' });
     expect((await plateOf(signUp)).border, 'the plate edge in forced colors').toBe('solid');
     await expect(
-      dialog.getByRole('checkbox', { name: '이용약관과 개인정보처리방침에 동의합니다' }),
+      dialog.getByRole('checkbox', {
+        name: '이용약관에 동의하고, 개인정보 처리방침을 확인했습니다',
+      }),
     ).toHaveCSS('appearance', 'auto');
     await expect(dialog.getByRole('checkbox', { name: '만 14세 이상입니다' })).toHaveCSS(
       'appearance',

@@ -3422,6 +3422,11 @@ input {
 
 /* The links rest muted with no underline, each alone in its box; hover and keyboard focus turn them
    to the link colour with a 1px underline (direction.md 5.6). */
+/* The contact address keeps one line (direction.md 5.6). */
+.site-footer .footer-contact a {
+  white-space: nowrap;
+}
+
 .site-footer a:hover,
 .site-footer a:focus-visible {
   color: var(--link);
@@ -3493,6 +3498,17 @@ input {
 
 .home-alert-line {
   margin: 0;
+}
+
+/* 탈퇴 under the re-consent check (direction.md 5.10a): a body link in look, 44px to press. */
+.login-leave {
+  margin: 0;
+}
+
+.login-leave .link-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
 }
 
 /* The share window's 로그인 after a session ended: a body link in look, a button in kind. */
@@ -4236,6 +4252,32 @@ p.hint.me-leave {
 
 .legal li::marker {
   color: var(--line-strong);
+}
+
+/* The final texts (terms.md, privacy.md): a sub-heading under an h2, the nested lists of the
+   moderation log, and the one table (처리 위탁), ruled between rows like the cookie list. Long
+   cells (the blanks left for release) wrap anywhere so 320 does not scroll sideways. */
+.legal h3 {
+  margin: var(--space-5) 0 var(--space-3);
+}
+
+.legal li > ul {
+  margin-block: var(--space-1) 0;
+}
+
+.legal table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--size-xs);
+}
+
+.legal th,
+.legal td {
+  padding: var(--space-2) var(--space-3) var(--space-2) 0;
+  border-top: 1px solid var(--line);
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: anywhere;
 }
 
 /* The references page's links end their item, none inside running text, so each gets a 44px box
