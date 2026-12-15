@@ -7,8 +7,9 @@ export const UNOFFICIAL_NOTICE =
  * guide (docs/design/direction.md 5.7), the rights holders and the copyright line, in the user's
  * words (2026-12-12, direction.md 5.6), then the contact as a mail link (spec 11.3, user decision
  * 2026-12-15). The name line comes first, as text, not a link (5.6). The data source and the font
- * license are on the references page (/references), which the footer links. The site's frame and
- * the windows outside it (WindowFooter) both carry these lines.
+ * license are on the references page (/references), which the footer links. Only the site's frame
+ * carries them: the editor's preview and the read popup are windows with the tactic only (user
+ * request 2026-12-15).
  */
 export function SiteNotices() {
   return (

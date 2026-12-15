@@ -11724,21 +11724,7 @@ li[data-dnd-dragging] > .drag-handle {
   max-width: 40rem;
 }
 
-.page .future > h1 {
-  margin-bottom: var(--space-2);
-}
-
-.future-intro {
-  margin: 0 0 var(--space-1);
-  color: var(--ink-muted);
-  font-size: var(--size-xs);
-}
-
-/* One line per sentence; "1~3주 어긋날" stays together (user decision 2026-12-15). */
-.future-intro-line {
-  display: block;
-}
-
+/* "1~3주 어긋날" stays together (user decision 2026-12-15). */
 .future-intro-keep {
   white-space: nowrap;
 }
@@ -13401,6 +13387,12 @@ li[data-dnd-dragging] > .drag-handle {
   padding-bottom: var(--video-dock-pad);
 }
 
+/* The preview and popup windows have no footer (user request 2026-12-15): their page keeps the
+   dock's room instead. */
+:root.has-video-dock .site:not(.site-frame) > .page {
+  padding-bottom: var(--video-dock-pad);
+}
+
 @media (width < 40rem) {
   .read-player.is-dock .video-bar {
     font-size: var(--size-2xs);
@@ -14258,4 +14250,78 @@ li[data-dnd-dragging] > .drag-handle {
     gap: 10px;
     justify-self: start;
   }
+}
+
+/* 미래시's title row and the intro behind its "?" (direction.md 52.8): the bubble hangs under the
+   row from the h1's start, over the content below, and stays inside the window at 320. */
+.future-title {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  margin-bottom: var(--space-2);
+}
+
+.page .future-title > h1 {
+  margin: 0;
+}
+
+.future-help-button {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.future-help-button:hover,
+.future-help-button[aria-expanded="true"] {
+  color: var(--ink);
+}
+
+.future-help-button:focus-visible {
+  outline-offset: -2px;
+}
+
+.future-help-button > span {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.future-help {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 6px);
+  left: 0;
+  /* 100% is the title row, the page's text column, border and padding included: the bubble starts
+     at its start, so a width of the window (100vw - 2rem) plus its padding ran past the right edge
+     (QA of PR 255). */
+  box-sizing: border-box;
+  width: min(26rem, 100%);
+  padding: 12px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.18);
+  font-size: var(--size-sm);
+  line-height: 1.5;
+}
+
+.future-help p {
+  margin: 0;
+}
+
+.future-help p + p {
+  margin-top: 6px;
 }
