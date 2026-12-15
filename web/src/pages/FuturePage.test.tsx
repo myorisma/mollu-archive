@@ -77,6 +77,19 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     expect(within(main).queryByText('이 화면은 준비 중입니다.')).toBeNull();
   });
 
+  it('opens the intro with one tap and keeps it open (QA of PR 255)', async () => {
+    stubFetch(json(sampleForecast()));
+    render(<App />);
+    const main = screen.getByRole('main');
+    const help = within(main).getByRole('button', { name: '미래시 안내' });
+    // A touch tap: down, up, then the focus and the click.
+    fireEvent.pointerDown(help, { pointerType: 'touch' });
+    fireEvent.pointerUp(help, { pointerType: 'touch' });
+    act(() => help.focus());
+    fireEvent.click(help);
+    expect(main.querySelector('.future-help')).not.toBeNull();
+  });
+
   it('keeps the intro open when the pointer that opened it clicks the "?" (QA of PR 255)', async () => {
     stubFetch(json(sampleForecast()));
     render(<App />);
@@ -99,20 +112,26 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     expect(note()).toBeNull();
   });
 
-  it('opens the intro on a later Tab after a press released off the "?" with no focus (WebKit, QA of PR 255)', async () => {
+  it('opens nothing on focus alone: Enter or Space toggles it, as a toggletip (QA of PR 255)', async () => {
     stubFetch(json(sampleForecast()));
     render(<App />);
     const main = screen.getByRole('main');
     const help = within(main).getByRole('button', { name: '미래시 안내' });
-
-    // Safari does not focus a button on a press: down on "?", dragged off, up elsewhere.
-    fireEvent.pointerDown(help, { pointerType: 'mouse' });
-    fireEvent.pointerUp(document.body, { pointerType: 'mouse' });
+    const note = () => main.querySelector<HTMLElement>('.future-help');
     act(() => help.focus());
-    expect(main.querySelector('.future-help')).not.toBeNull();
+    expect(note()).toBeNull();
+    // Enter and Space press a button: its click.
+    fireEvent.click(help);
+    expect(note()).not.toBeNull();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(note()).toBeNull();
+    expect(document.activeElement).toBe(help);
+    fireEvent.click(help);
+    fireEvent.click(help);
+    expect(note()).toBeNull();
   });
 
-  it('opens the intro on hover, keyboard focus and a press, and closes it (52.8)', async () => {
+  it('opens the intro on hover and a press, and closes it (52.8)', async () => {
     stubFetch(json(sampleForecast()));
     render(<App />);
     const main = screen.getByRole('main');
@@ -135,20 +154,8 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     fireEvent.pointerLeave(help.closest('.future-title') as HTMLElement, { pointerType: 'mouse' });
     expect(note()).toBeNull();
 
-    // Keyboard focus opens it; Esc closes it and keeps the focus; Tab away closes it.
-    act(() => help.focus());
-    expect(note()).not.toBeNull();
-    fireEvent.keyDown(document, { key: 'Escape' });
-    expect(note()).toBeNull();
-    expect(document.activeElement).toBe(help);
-    act(() => help.blur());
-    act(() => help.focus());
-    expect(note()).not.toBeNull();
-    act(() => help.blur());
-    expect(note()).toBeNull();
-
-    // A tap: the press's focus does not count, the press opens it and leaving does not close it;
-    // a second press closes it, and so does a press outside.
+    // A tap opens it and leaving does not close it; a second press closes it, and so does a press
+    // outside.
     fireEvent.pointerDown(help, { pointerType: 'touch' });
     act(() => help.focus());
     fireEvent.click(help);
@@ -163,15 +170,6 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     expect(note()).not.toBeNull();
     fireEvent.pointerDown(document.body, { pointerType: 'touch' });
     expect(note()).toBeNull();
-
-    // A press dragged off the button ends with no click: the next keyboard focus still opens it.
-    act(() => help.blur());
-    fireEvent.pointerDown(help, { pointerType: 'mouse' });
-    act(() => help.focus());
-    expect(note()).toBeNull();
-    act(() => help.blur());
-    act(() => help.focus());
-    expect(note()).not.toBeNull();
   });
 
   it('draws 진행 중 and the month heads, each row read as date, kind, state, name, pickups, note', async () => {

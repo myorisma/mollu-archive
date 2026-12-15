@@ -151,6 +151,30 @@ for (const width of [320, 390, 1280]) {
   });
 }
 
+// The toggletip (52.8, QA of PR 255): a click opens it and it stays; focus alone opens nothing;
+// Enter toggles it; Esc closes it and keeps the focus on the "?".
+test('the intro opens on a click and stays, and on Enter, not on focus', async ({ page }) => {
+  await serveForecast(page);
+  await page.goto('/future');
+  const help = page.getByRole('button', { name: '미래시 안내' });
+  const note = page.getByRole('note');
+  await help.click();
+  await expect(note).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(note, 'still open after the click').toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(note).toHaveCount(0);
+  await expect(help).toBeFocused();
+  await page.mouse.move(0, 0);
+  await help.blur();
+  await help.focus();
+  await expect(note, 'focus alone opens nothing').toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect(note).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(note).toHaveCount(0);
+});
+
 // axe can leave a pair it cannot settle out of its violations, so the kind word's colour is also
 // asserted: the kind colour pulled toward --ink, neither the raw kind colour nor --ink-muted.
 // A base name with no space wider than the 72px cell (53; no real one is): one line ending in "…",

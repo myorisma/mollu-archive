@@ -453,35 +453,20 @@ function FitName({ text }: { text: string }) {
   );
 }
 
-/** Who opened the intro: the pointer resting on the button, keyboard focus, or a press. */
-type HelpOpen = 'hover' | 'focus' | 'press' | null;
+/** Who opened the intro: a mouse resting on the button, or a click (a press, Enter or Space). */
+type HelpOpen = 'hover' | 'press' | null;
 
 /**
- * The title row: the h1, then the intro behind a "?", a toggletip (direction.md 52.8): touch has no hover, so
- * a press opens it too. A hover closes when the pointer leaves the title row, a focus when the
- * focus leaves; a press stays until another press, Esc or a press outside. The bubble is in the DOM
- * only while open.
+ * The title row: the h1, then the intro behind a "?", a toggletip (direction.md 52.8). A mouse
+ * hover opens it and leaving the title row closes that; a click, Enter or Space toggles it (a click
+ * on a hover's bubble keeps it, now pressed); Esc and a press outside close it. Focus alone opens
+ * nothing, as a standard toggletip: the press/focus race of touch and Safari is gone (QA of PR
+ * 255). The bubble is in the DOM only while open.
  */
 function FutureTitle({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState<HelpOpen>(null);
   const button = useRef<HTMLButtonElement>(null);
-  // A press focuses the button before its click; that focus is not the keyboard's.
-  const pressing = useRef(false);
   const id = useId();
-
-  // A press ends on any release, on the button or off it: Safari gives a press no focus, so the
-  // flag would otherwise outlive it and swallow a later Tab's focus (QA of PR 255).
-  useEffect(() => {
-    const release = () => {
-      pressing.current = false;
-    };
-    document.addEventListener('pointerup', release);
-    document.addEventListener('pointercancel', release);
-    return () => {
-      document.removeEventListener('pointerup', release);
-      document.removeEventListener('pointercancel', release);
-    };
-  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -520,21 +505,7 @@ function FutureTitle({ children }: { children: ReactNode }) {
         onPointerEnter={(event) => {
           if (event.pointerType === 'mouse' && !open) setOpen('hover');
         }}
-        onPointerDown={() => {
-          pressing.current = true;
-        }}
-        onFocus={() => {
-          // The flag is spent here: a press dragged off the button has no click to clear it.
-          const pressed = pressing.current;
-          pressing.current = false;
-          if (!pressed && !open) setOpen('focus');
-        }}
-        onBlur={() => {
-          pressing.current = false;
-          if (open === 'focus') setOpen(null);
-        }}
         onClick={() => {
-          pressing.current = false;
           // A click on a hover's bubble keeps it: it becomes a press (QA of PR 255).
           setOpen(open === null || open === 'hover' ? 'press' : null);
         }}
