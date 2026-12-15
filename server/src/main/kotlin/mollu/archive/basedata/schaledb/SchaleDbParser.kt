@@ -14,6 +14,7 @@ import tools.jackson.databind.DeserializationFeature
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 import java.time.Instant
+import java.time.MonthDay
 
 /**
  * Reads the SchaleDB files into normalized facts (plan step 3, section 2).
@@ -171,6 +172,7 @@ class SchaleDbParser(
                 linkedStudentId = node.linkedStudentId(id),
                 recruitKind = node.recruitKind(),
                 officialLine = node.officialLine(),
+                birthday = node.birthday(),
             )
         }
     }
@@ -235,6 +237,13 @@ class SchaleDbParser(
             ?.stringValue()
             ?.trim()
             ?.takeIf { it.isNotEmpty() && it.codePointCount(0, it.length) <= MAX_OFFICIAL_LINE }
+
+    /** `BirthDay` "M/D": lenient, as [searchTags]; "-", "13/1" or "2/30" is none. */
+    private fun JsonNode.birthday(): MonthDay? {
+        val text = field("BirthDay")?.takeIf { it.isString }?.stringValue()?.trim() ?: return null
+        val match = BIRTHDAY.matchEntire(text) ?: return null
+        return runCatching { MonthDay.of(match.groupValues[1].toInt(), match.groupValues[2].toInt()) }.getOrNull()
+    }
 
     /** `SearchTags`: lenient, a bad value is left out instead of failing the student. */
     private fun JsonNode.searchTags(): List<String> {
@@ -531,6 +540,9 @@ class SchaleDbParser(
 
         /** A recruit line longer than this is none (the longest, 2026-12-14: 58 characters). */
         private const val MAX_OFFICIAL_LINE = 200
+
+        /** `BirthDay` as "M/D"; whether the date exists is up to `MonthDay`. */
+        private val BIRTHDAY = Regex("""(\d{1,2})/(\d{1,2})""")
 
         /** The `Type` of an extra skill that is another use of the EX skill. */
         private const val EX_TYPE = "Ex"

@@ -40,6 +40,7 @@ internal class BaseDataImportRun(
         checkSeasonTerrains()
         importAliases()
         importOfficialLines()
+        importBirthdays()
     }
 
     // -----------------------------------------------------------------------------------------
@@ -649,6 +650,14 @@ internal class BaseDataImportRun(
                     .toMap()
             }
         tables.replaceOfficialLines(lines)
+    }
+
+    /**
+     * Last: `students.birth_month` and `birth_day` from this run's `BirthDay` (spec 6.2, home plan
+     * 4). A student of this run without a real date gets none; the others keep theirs.
+     */
+    private fun importBirthdays() {
+        tables.setBirthdays(data.students.items.associate { it.id to it.birthday })
     }
 
     companion object {

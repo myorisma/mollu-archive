@@ -12,6 +12,7 @@ import mollu.archive.basedata.Terrain
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import java.time.Instant
+import java.time.MonthDay
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -128,6 +129,30 @@ class SchaleDbParserTest {
                 91007 to "가".repeat(200),
             ),
             lines.students.items.associate { it.id to it.officialLine },
+        )
+    }
+
+    /**
+     * The birthday for the home (spec 6.2, home plan 4): `BirthDay` "M/D", trimmed. A value that is not
+     * a real month and day ("-", "13/1", "2/30"), not text or missing is none and never fails the
+     * student. Made-up students only.
+     */
+    @Test
+    fun `the birthday is BirthDay as a month and day, and an odd value is none`() {
+        val days = parser.parse(SchaleDbFixtures.files(students = "students-birthday.min.json"))
+        assertEquals(emptyMap(), days.students.failedKeys, "odd values never fail a student")
+        assertEquals(
+            mapOf(
+                91001 to MonthDay.of(3, 12),
+                91002 to null,
+                91003 to null,
+                91004 to null,
+                91005 to null,
+                91006 to MonthDay.of(2, 29),
+                91007 to null,
+                91008 to MonthDay.of(12, 31),
+            ),
+            days.students.items.associate { it.id to it.birthday },
         )
     }
 
