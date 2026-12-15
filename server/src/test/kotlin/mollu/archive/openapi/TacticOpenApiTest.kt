@@ -119,14 +119,21 @@ class TacticOpenApiTest {
             parameters.keys,
         )
 
-        // The annotations write the codes a second time; this holds them to the enums.
-        fun codes(name: String): List<String> =
+        // The annotations write the codes a second time; this holds them to the enums. A repeated
+        // parameter (armorType, spec 8) has them on its items.
+        fun codes(name: String): List<String> {
+            val schema = parameters.getValue(name).path("schema")
+            val values = if (schema.path("type").asString() == "array") schema.path("items") else schema
+            return values.path("enum").values().map { it.asString() }
+        }
+        assertEquals(
+            "array",
             parameters
-                .getValue(name)
+                .getValue("armorType")
                 .path("schema")
-                .path("enum")
-                .values()
-                .map { it.asString() }
+                .path("type")
+                .asString(),
+        )
         assertEquals(Content.entries.map { it.code }, codes("content"))
         assertEquals(Terrain.entries.map { it.code }, codes("terrain"))
         assertEquals(ArmorType.entries.map { it.code }, codes("armorType"))

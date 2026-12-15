@@ -252,6 +252,9 @@ const MOVE_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'H
  * A segmented filter with no "전체" (direction.md 40.6): toggle buttons, one pressed at most, in a
  * group described "고르지 않으면 모두". Pressing the pressed one lets it go (every value).
  */
+type ToggleOption<T> = { value: T; label: string; icon?: ReactNode };
+
+/** One pressed at most (40.6): pressing another moves the press, the pressed one lets it go. */
 function Toggles<T extends string>({
   label,
   value,
@@ -260,17 +263,75 @@ function Toggles<T extends string>({
 }: {
   label: string;
   value: T | null;
-  options: readonly { value: T; label: string; icon?: ReactNode }[];
+  options: readonly ToggleOption<T>[];
   onChange: (value: T | null) => void;
+}) {
+  return (
+    <ToggleGroup
+      label={label}
+      options={options}
+      isOn={(each) => each === value}
+      onPress={(each) => onChange(each === value ? null : each)}
+    />
+  );
+}
+
+/** Each toggles on its own (40.6, 타입): [onChange] gets the pressed ones in the toggles' order. */
+function SeveralToggles<T extends string>({
+  label,
+  values,
+  options,
+  onChange,
+}: {
+  label: string;
+  values: readonly T[];
+  options: readonly ToggleOption<T>[];
+  onChange: (values: T[]) => void;
+}) {
+  return (
+    <ToggleGroup
+      label={label}
+      several
+      options={options}
+      isOn={(each) => values.includes(each)}
+      onPress={(pressed) =>
+        onChange(
+          options
+            .map((option) => option.value)
+            .filter((each) => (each === pressed) !== values.includes(each)),
+        )
+      }
+    />
+  );
+}
+
+function ToggleGroup<T extends string>({
+  label,
+  several = false,
+  options,
+  isOn,
+  onPress,
+}: {
+  label: string;
+  several?: boolean;
+  options: readonly ToggleOption<T>[];
+  isOn: (value: T) => boolean;
+  onPress: (value: T) => void;
 }) {
   const id = useId();
   return (
     <span className="segment-field">
       <span id={`${id}-label`} className="filter-label">
         {label}
+        {/* For the eye; the description below says it to a screen reader. */}
+        {several && (
+          <span className="filter-label-note" aria-hidden="true">
+            여러 개
+          </span>
+        )}
       </span>
       <span id={`${id}-hint`} className="visually-hidden">
-        고르지 않으면 모두
+        {several ? '여러 개 고를 수 있고, 고르지 않으면 모두' : '고르지 않으면 모두'}
       </span>
       {/* biome-ignore lint/a11y/useSemanticElements: the segmented row; a fieldset's legend is no flex item */}
       <span
@@ -287,9 +348,9 @@ function Toggles<T extends string>({
           <button
             key={option.value}
             type="button"
-            className={option.value === value ? 'segment is-on' : 'segment'}
-            aria-pressed={option.value === value}
-            onClick={() => onChange(option.value === value ? null : option.value)}
+            className={isOn(option.value) ? 'segment is-on' : 'segment'}
+            aria-pressed={isOn(option.value)}
+            onClick={() => onPress(option.value)}
           >
             {option.icon}
             {option.label}
@@ -353,15 +414,15 @@ function BossConditions({
         }))}
         onChange={(terrain) => set({ terrain })}
       />
-      <Toggles
+      <SeveralToggles
         label="타입"
-        value={filter.armorType}
+        values={filter.armorTypes}
         options={BOSS_ARMOR_TYPES.map((value) => ({
           value,
           label: BOSS_TYPE_LABELS[value],
           icon: <BossTypeIcon armorType={value} size={20} />,
         }))}
-        onChange={(armorType) => set({ armorType })}
+        onChange={(armorTypes) => set({ armorTypes })}
       />
       {visibility && (
         <Toggles
