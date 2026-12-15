@@ -1,5 +1,5 @@
 import { expect, type Page, type TestInfo, test } from '@playwright/test';
-import { sampleForecast, student } from '../src/testing/forecastFixtures';
+import { item, pickup, sampleForecast, student } from '../src/testing/forecastFixtures';
 import { expectFits } from './editor';
 import { applyDarkTheme } from './theme-attribute';
 
@@ -396,13 +396,10 @@ const LONG_NAMES = [
   student(91025, '시험학생나'),
 ];
 
-// At 1280 진행 중 is the 22rem right column (52.5).
-for (const [width, perRow] of [
-  [1280, 4],
-  [390, 4],
-  [320, 3],
-] as const) {
-  test(`at ${width} the pickups are 72px slanted tiles, ${perRow} to a row, band and names on one line`, async ({
+// At 1280 진행 중 is the 22rem right column (52.5). In the pickup zone (55.1) a row holds as many
+// 72px tiles, 8px apart, as the zone's room inside its 10px padding: 3 at 390.
+for (const width of [1280, 390, 320]) {
+  test(`at ${width} the pickups are 72px slanted tiles, as many to a row as fit, band and names on one line`, async ({
     page,
   }) => {
     const forecast = sampleForecast();
@@ -416,12 +413,13 @@ for (const [width, perRow] of [
     const row = page.locator('.future-row').first();
     const cards = row.locator('.portrait');
     await expect(cards).toHaveCount(5);
+    // 신규 first (55.4), the others after them in their order.
     await expect(cards.locator('.portrait-badge')).toHaveText([
-      '복각 한정',
       '신규 배포',
-      '아카이브',
       '신규 페스',
       '신규',
+      '복각 한정',
+      '아카이브',
     ]);
     const boxes: { x: number; y: number }[] = [];
     for (let index = 0; index < 5; index++) {
@@ -448,10 +446,15 @@ for (const [width, perRow] of [
       boxes.push(box);
     }
     // Wrapping rows, 8px apart; the cards of a row line up.
+    const room = await row
+      .locator('.future-main')
+      .evaluate((element) => element.getBoundingClientRect().width - 20);
+    const perRow = Math.min(5, Math.floor((room + 8) / 80));
+    if (width === 390) expect(perRow).toBe(3);
     const firstRow = boxes.filter((box) => Math.abs(box.y - boxes[0].y) < 1);
     expect(firstRow).toHaveLength(perRow);
     expect(Math.round(boxes[1].x - boxes[0].x)).toBe(80);
-    await expect(cards.nth(2).locator('.portrait-costume')).toHaveText('크리스마스');
+    await expect(cards.nth(4).locator('.portrait-costume')).toHaveText('크리스마스');
     await expectFits(page, width, `the 미래시 at ${width}`);
   });
 }
@@ -1218,4 +1221,163 @@ test('at 390 the timeline starts at today, scrolls inside itself, keeps the lane
   }
   // The bars carry the names, on one line.
   await expect(band.locator('.future-bar').first()).toContainText('시험 이벤트 하나 · 복각');
+});
+
+// Design standard 55: each row's pickups in one pink zone labelled "Pick Up!" (40px, half over the
+// panel's top edge), 신규 first with the tilted "New" sticker; text in their places without them.
+const GACHA_PICTURES: Record<string, string> = {
+  pickup: svg(201, 78, '<rect x="4" y="10" width="193" height="58" rx="8" fill="#f25c8a"/>'),
+  new: svg(110, 48, '<rect x="2" y="4" width="106" height="40" rx="6" fill="#ffd23a"/>'),
+};
+
+/** Two event rows: two 신규 students alone, and six mixed with a costume name and the longest band. */
+function pickupForecast() {
+  const forecast = sampleForecast();
+  const event = (eventId: number, name: string, students: ReturnType<typeof student>[]) =>
+    item({
+      kind: 'event',
+      startsAt: '2027-01-20T02:00:00Z',
+      endsAt: '2027-02-03T02:00:00Z',
+      event: { eventId, runType: 'first', name, bannerUrl: null, enterUrl: null },
+      pickups: [
+        pickup({ startsAt: '2027-01-20T02:00:00Z', endsAt: '2027-02-03T02:00:00Z', students }),
+      ],
+    });
+  forecast.items.push(
+    event(9101, '신규만 있는 이벤트', [
+      student(201, '신규가', { kind: 'limited' }),
+      student(202, '신규나(아르바이트)', { kind: 'fes' }),
+    ]),
+    event(9102, '여섯 학생 이벤트', [
+      student(211, '복각가', { runType: 'rerun', kind: 'limited' }),
+      student(212, '신규다', { kind: 'limited' }),
+      student(213, '복각나(아르바이트)', { runType: 'rerun', kind: 'welfare' }),
+      student(214, '신규라', { kind: 'regular' }),
+      student(215, '아카이브가', { kind: 'archive' }),
+      student(216, '신규마(아르바이트)', { kind: 'welfare' }),
+    ]),
+  );
+  return forecast;
+}
+
+async function servePickups(page: Page, pictures: boolean): Promise<void> {
+  await serveForecast(page);
+  await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: pickupForecast() }));
+  await page.route('**/api/v1/icons', async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    body.gacha = {
+      pickup: '/images/ui/gacha/pickup-0123456789ab.png',
+      new: '/images/ui/gacha/new-0123456789ab.png',
+    };
+    await route.fulfill({ response, json: body });
+  });
+  await page.route('**/images/ui/gacha/**', (route) => {
+    if (!pictures) return route.fulfill({ status: 404 });
+    const name = route.request().url().includes('/pickup-') ? 'pickup' : 'new';
+    return route.fulfill({ contentType: 'image/svg+xml', body: GACHA_PICTURES[name] });
+  });
+}
+
+/** Where a zone's parts are, in the page's pixels. */
+async function measureZone(page: Page, eventName: string) {
+  const row = page.locator('.future-row', { hasText: eventName });
+  const zone = row.locator('.future-pickups');
+  await expect(zone.locator('.pickup-tab')).toBeVisible();
+  return zone.evaluate((element) => {
+    const box = (part: Element) => {
+      const r = part.getBoundingClientRect();
+      return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, height: r.height };
+    };
+    const tab = element.querySelector('.pickup-tab') as HTMLElement;
+    const above = element.previousElementSibling as HTMLElement;
+    const tiles = [...element.querySelectorAll('.portrait')];
+    return {
+      zone: box(element),
+      main: box(element.closest('.future-main') as HTMLElement),
+      tab: { ...box(tab), tag: tab.tagName, text: tab.textContent },
+      above: box(above),
+      stickers: [...element.querySelectorAll('.pickup-new')].map((each) => ({
+        ...box(each),
+        tag: each.tagName,
+        text: each.textContent,
+      })),
+      tileTops: tiles.map((tile) => Math.round(tile.getBoundingClientRect().top)),
+      names: tiles.map((tile) => tile.querySelector('.portrait-base')?.textContent),
+      oneLine: [
+        ...element.querySelectorAll('.portrait-base, .portrait-costume, .portrait-badge span'),
+      ].every(
+        (line) =>
+          line.getBoundingClientRect().height <
+          1.8 * Number.parseFloat(getComputedStyle(line).lineHeight || '16'),
+      ),
+      cursor: getComputedStyle(element).cursor,
+    };
+  });
+}
+
+for (const theme of THEMES) {
+  for (const width of [1280, 390, 320]) {
+    test(`at ${width} (${theme}) a row's pickups are one zone, Pick Up! clear of the name and the stickers`, async ({
+      page,
+    }) => {
+      if (theme === 'dark') await applyDarkTheme(page);
+      await servePickups(page, true);
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/future');
+      await waitForRows(page);
+
+      for (const [eventName, names, news] of [
+        ['신규만 있는 이벤트', ['신규가', '신규나'], 2],
+        ['여섯 학생 이벤트', ['신규다', '신규라', '신규마', '복각가', '복각나', '아카이브가'], 3],
+      ] as const) {
+        const m = await measureZone(page, eventName);
+        expect(m.names, `${eventName}: 신규 first`).toEqual(names);
+        expect(m.stickers.map((each) => each.tag)).toEqual(Array(news).fill('IMG'));
+        expect(m.tab.tag).toBe('IMG');
+        expect(Math.round(m.tab.height)).toBe(40);
+        // Half over the panel's top edge, 4px in; clear of the line above and of the stickers.
+        expect(Math.abs(m.tab.top - (m.zone.top - 20))).toBeLessThan(1);
+        expect(Math.abs(m.tab.left - (m.zone.left + 4))).toBeLessThan(1);
+        expect(m.tab.top, 'tab clear of the line above').toBeGreaterThanOrEqual(
+          m.above.bottom - 0.5,
+        );
+        for (const sticker of m.stickers.filter((each) => each.left < m.tab.right)) {
+          expect(sticker.top, 'tab clear of the sticker').toBeGreaterThanOrEqual(m.tab.bottom - 1);
+        }
+        expect(m.zone.right, 'zone inside the row').toBeLessThanOrEqual(m.main.right + 0.5);
+        expect(m.oneLine, 'names and bands on one line').toBe(true);
+        expect(m.cursor).toBe('auto');
+        // 55.1: as many 72px tiles, 8px apart, as the room inside the 10px padding holds; 3 at 390.
+        const perRow = Math.min(
+          m.tileTops.length,
+          Math.floor((m.main.right - m.main.left - 20 + 8) / 80),
+        );
+        if (width === 390 && m.tileTops.length >= 3) expect(perRow).toBe(3);
+        expect(
+          m.tileTops.filter((top) => top === m.tileTops[0]),
+          `room ${m.main.right - m.main.left}`,
+        ).toHaveLength(perRow);
+      }
+      await expectFits(page, width, `the pickup zones at ${width}`, { axe: width === 1280 });
+    });
+  }
+}
+
+test('without the pictures, "Pick Up!" and "New" are text in the same places', async ({ page }) => {
+  await servePickups(page, false);
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto('/future');
+  await waitForRows(page);
+
+  const m = await measureZone(page, '여섯 학생 이벤트');
+  expect({ tag: m.tab.tag, text: m.tab.text }).toEqual({ tag: 'SPAN', text: 'Pick Up!' });
+  expect(Math.abs(m.tab.top - (m.zone.top - 20))).toBeLessThan(1);
+  expect(Math.abs(m.tab.left - (m.zone.left + 4))).toBeLessThan(1);
+  expect(Math.round(m.tab.height)).toBe(40);
+  expect(m.stickers.map((each) => [each.tag, each.text])).toEqual(Array(3).fill(['SPAN', 'New']));
+  await expect(
+    page.locator('.future-pickups').first().getByRole('img', { name: 'Pick Up!' }),
+  ).toHaveCount(0);
+  await expectFits(page, 390, 'the pickup zones without pictures', { axe: true });
 });

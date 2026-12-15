@@ -20,7 +20,8 @@ import kotlin.system.exitProcess
  * the same way under `ui/sprite/` (`--kind=sprite`, `mollu ui-sprites`, [SpriteImage]); their
  * server half is `fill-ui-sprites`. The 준비 중 clip (spec 11.1) goes the same way under
  * `ui/coming-soon/` as `soon-video.mp4` (`--kind=coming-soon`, `mollu coming-soon`), filled by
- * `fill-ui-sprites` too.
+ * `fill-ui-sprites` too, and the 미래시 pickup zone's "Pick Up!" and "New" under `ui/gacha/`
+ * (`--kind=gacha`, `mollu ui-gacha`).
  */
 object ClassImageUpload {
     /** One picture to upload: the row's code and the SHA-256 its file must have. */
@@ -38,6 +39,9 @@ object ClassImageUpload {
     /** The 준비 중 files pinned in the code ([UiIconKind.COMING_SOON]): the clip, for now. */
     val COMING_SOON: List<Picture> = spritesUnder(AssetPrefixes.UI_COMING_SOON)
 
+    /** The 미래시 pickup zone's "Pick Up!" and "New" ([UiIconKind.GACHA]). */
+    val GACHA: List<Picture> = spritesUnder(AssetPrefixes.UI_GACHA)
+
     private fun spritesUnder(prefix: String): List<Picture> =
         SpriteImage.entries.filter { it.prefix == prefix }.map { Picture(it.code, it.sha256, it.format) }
 
@@ -47,6 +51,7 @@ object ClassImageUpload {
             UiIconKind.CLASS -> PICTURES
             UiIconKind.SPRITE -> SPRITES
             UiIconKind.COMING_SOON -> COMING_SOON
+            UiIconKind.GACHA -> GACHA
             else -> throw IllegalArgumentException("${kind.value} pictures are copied, not uploaded")
         }
 
@@ -55,6 +60,7 @@ object ClassImageUpload {
         when (kind) {
             UiIconKind.SPRITE -> SPRITE_LABEL
             UiIconKind.COMING_SOON -> COMING_SOON_LABEL
+            UiIconKind.GACHA -> GACHA_LABEL
             else -> CLASS_LABEL
         }
 
@@ -111,14 +117,15 @@ object ClassImageUpload {
     private const val CLASS_LABEL = "Class image upload"
     private const val SPRITE_LABEL = "UI sprite upload"
     private const val COMING_SOON_LABEL = "Coming-soon clip upload"
+    private const val GACHA_LABEL = "Gacha picture upload"
     private const val CLASS_FILL = "fill-class-images"
     private const val SPRITE_FILL = "fill-ui-sprites"
 }
 
 /**
- * `java -cp … mollu.archive.assets.ClassImageUploadKt --folder=<folder> [--kind=class|sprite|coming-soon]
+ * `java -cp … mollu.archive.assets.ClassImageUploadKt --folder=<folder> [--kind=class|sprite|coming-soon|gacha]
  * [--store=<location>] [--region=<region>]`, through `mollu class-images <folder> [store]`,
- * `mollu ui-sprites <folder> [store]` and `mollu coming-soon <folder> [store]`.
+ * `mollu ui-sprites <folder> [store]`, `mollu coming-soon <folder> [store]` and `mollu ui-gacha <folder> [store]`.
  */
 fun main(args: Array<String>) {
     val options = PictureUpload.options(args)
@@ -129,11 +136,12 @@ fun main(args: Array<String>) {
             UiIconKind.CLASS.value -> UiIconKind.CLASS
             UiIconKind.SPRITE.value -> UiIconKind.SPRITE
             UiIconKind.COMING_SOON.value -> UiIconKind.COMING_SOON
+            UiIconKind.GACHA.value -> UiIconKind.GACHA
             else -> null
         }
     if (unknown.isNotEmpty() || folder == null || kind == null) {
         System.err.println(
-            "Usage: --folder=<local folder with a <code>.png per picture> [--kind=class|sprite|coming-soon] " +
+            "Usage: --folder=<local folder with a <code>.png per picture> [--kind=class|sprite|coming-soon|gacha] " +
                 "[--store=file:storage/assets/|s3://<bucket>/] [--region=ap-northeast-2]",
         )
         exitProcess(PictureUpload.EXIT_FAILED)

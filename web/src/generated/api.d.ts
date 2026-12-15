@@ -852,6 +852,10 @@ export interface components {
             thumbUrl: string;
             url: string;
         };
+        GachaIcons: {
+            new?: string | null;
+            pickup?: string | null;
+        };
         GimmickBlock: {
             /** Format: int64 */
             gimmickId: number;
@@ -916,6 +920,7 @@ export interface components {
             card: components["schemas"]["CardIcons"];
             comingSoon: components["schemas"]["ComingSoonIcons"];
             common: components["schemas"]["CommonIcons"];
+            gacha: components["schemas"]["GachaIcons"];
             role: components["schemas"]["RoleIcons"];
             spec: components["schemas"]["SpecIcons"];
             startSkill: components["schemas"]["StartSkillIcons"];

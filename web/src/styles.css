@@ -173,6 +173,8 @@
      gradient under the words (1280 stops; the 390 middle and end), and the party plate, its edge,
      its words and the empty box's dashes. */
   --mine-ground: light-dark(#3f5675, #1c2a40);
+  /* The 미래시 pickup zone's soft pink panel (55.1). */
+  --pickup-zone: light-dark(#ffe5ee, rgb(255 120 170 / 0.13));
   /* The pickup panel's shadow (52.4). */
   --cast-far: light-dark(rgb(16 40 72 / 0.28), rgb(0 0 0 / 0.55));
   --cast-near: light-dark(rgb(16 40 72 / 0.14), rgb(0 0 0 / 0.35));
@@ -369,6 +371,7 @@
     --skill-empty-edge: #b6bbc2;
     --skill-empty-ink: #5a6e82;
     --mine-ground: #3f5675;
+    --pickup-zone: #ffe5ee;
     --cast-far: rgb(16 40 72 / 0.28);
     --cast-near: rgb(16 40 72 / 0.14);
     --mine-scrim-start: rgb(16 34 62 / 0.8);
@@ -11846,6 +11849,65 @@ li[data-dnd-dragging] > .drag-handle {
   display: block;
   width: 26px;
   height: 26px;
+}
+
+/* The pickup zone (55.1): a soft pink panel hugging the row's students, no border, shadow or hover,
+   so it never reads as a button. Its 30px top margin and padding keep the tab clear of the line
+   above and of the first tile's sticker. */
+.future-pickups {
+  position: relative;
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 30px;
+  padding: 30px 10px 8px;
+  border-radius: 10px;
+  background: var(--pickup-zone);
+}
+
+.future-pickups .portraits {
+  margin: 0;
+}
+
+/* "Pick Up!" (55.2), 40px high, half over the panel's top-left edge like a tab. */
+.pickup-tab {
+  position: absolute;
+  top: -20px;
+  left: 4px;
+  height: 40px;
+}
+
+/* Without the picture: the words in the site font, slanted (.slant), white on a 4px navy stroke. */
+.pickup-tab.is-text {
+  color: #fff;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 40px;
+  white-space: nowrap;
+  -webkit-text-stroke: 4px #1c3d6b;
+  paint-order: stroke fill;
+}
+
+/* "New" (55.3) over a 신규 student's top-left corner, tilted, clear of the face and the band. */
+.pickup-new {
+  position: absolute;
+  top: -7px;
+  left: -6px;
+  z-index: 1;
+  width: 44px;
+  transform: rotate(-10deg);
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.35));
+  pointer-events: none;
+}
+
+.pickup-new.is-text {
+  width: auto;
+  color: #ffe23a;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  -webkit-text-stroke: 3px #1c3d6b;
+  paint-order: stroke fill;
 }
 
 /* In a column under 34rem, the side-by-side card's need (52.1), the card stacks as the My tactics card

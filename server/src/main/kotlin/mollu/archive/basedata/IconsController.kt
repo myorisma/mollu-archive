@@ -102,6 +102,11 @@ class IconsController(
                     video = url(UiIconKind.COMING_SOON, "soon-video"),
                     poster = url(UiIconKind.COMING_SOON, "soon-poster"),
                 ),
+            gacha =
+                GachaIcons(
+                    pickup = url(UiIconKind.GACHA, "pickup"),
+                    new = url(UiIconKind.GACHA, "new"),
+                ),
         )
     }
 }
@@ -129,6 +134,8 @@ data class IconsResponse(
     val button: ButtonIcons,
     /** The 준비 중 page's clip and its still (spec 11.1 "준비 중 animation"). */
     val comingSoon: ComingSoonIcons,
+    /** The 미래시 pickup zone's "Pick Up!" tab and "New" sticker (design standard 55). */
+    val gacha: GachaIcons,
 )
 
 data class TerrainIcons(
@@ -215,4 +222,11 @@ data class ComingSoonIcons(
     val video: String?,
     /** Its still first frame, optional: drawn instead of the clip under reduced motion. */
     val poster: String?,
+)
+
+data class GachaIcons(
+    /** "Pick Up!", the label of a row's pickup zone; the text "Pick Up!" when it is null or fails. */
+    val pickup: String?,
+    /** "New", the sticker on a 신규 pickup student; the text "New" when it is null or fails. */
+    val new: String?,
 )

@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { Link } from 'react-router';
 import { type Forecast, type ForecastItem, fetchForecast } from '../api';
+import { useIcons } from '../components/GameIcons';
 import { useFace } from '../components/StudentFace';
 import { StudentPortrait, StudentPortraits } from '../components/StudentPortrait';
 import { BandArt, BandWhere } from '../components/tactic/ArtBand';
@@ -21,12 +22,14 @@ import {
   groupForecast,
   INTRO,
   INTRO_KEEP,
+  isNewPickup,
   kindOnly,
   kindTone,
   mainStoryLabel,
   nextOf,
   pickupBand,
   pickupHeadLine,
+  pickupOrder,
   type RaidCard,
   raidCard,
   STATE_LABELS,
@@ -350,21 +353,52 @@ function RaidCardView({ card }: { card: RaidCard }) {
   );
 }
 
-/** The pickups (43.5 item 6): list portraits, 72px cells wrapping 8px apart, each with its band. */
+/**
+ * The pickups (43.5 item 6) in their zone (design standard 55): a pink panel labelled "Pick Up!",
+ * list portraits 72px wide wrapping 8px apart, each with its band, 신규 first with the "New" sticker.
+ */
 function PickupPortraits({ students }: { students: ForecastItem['students'] }) {
+  const gacha = useIcons()?.gacha;
+  const tab = useFace(gacha?.pickup);
+  const sticker = useFace(gacha?.new);
   return (
-    <StudentPortraits>
-      {students.map((student) => (
-        <StudentPortrait
-          key={student.id}
-          name={studentName(student)}
-          collectionUrl={student.collectionUrl}
-          imageUrl={student.imageUrl}
-          band={pickupBand(student)}
-          size="list"
-        />
-      ))}
-    </StudentPortraits>
+    <div className="future-pickups">
+      {/* The zone's label, read before the list; its text stands in for a missing picture. */}
+      {tab.src ? (
+        <img className="pickup-tab" src={tab.src} alt="Pick Up!" onError={tab.fail} />
+      ) : (
+        <span className="pickup-tab is-text slant">Pick Up!</span>
+      )}
+      <StudentPortraits>
+        {pickupOrder(students).map((student) => (
+          <StudentPortrait
+            key={student.id}
+            name={studentName(student)}
+            collectionUrl={student.collectionUrl}
+            imageUrl={student.imageUrl}
+            band={pickupBand(student)}
+            size="list"
+            // Silent: the band already says 신규.
+            sticker={
+              isNewPickup(student) &&
+              (sticker.src ? (
+                <img
+                  className="pickup-new"
+                  src={sticker.src}
+                  alt=""
+                  aria-hidden="true"
+                  onError={sticker.fail}
+                />
+              ) : (
+                <span className="pickup-new is-text slant" aria-hidden="true">
+                  New
+                </span>
+              ))
+            }
+          />
+        ))}
+      </StudentPortraits>
+    </div>
   );
 }
 
