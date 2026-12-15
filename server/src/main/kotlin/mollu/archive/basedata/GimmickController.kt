@@ -53,6 +53,8 @@ data class GimmickResponse(
     val active: Boolean,
     /** The screen draws an arrow before the block (spec 6.2). */
     val arrowBefore: Boolean,
+    /** Its block may name one student of the party (퇴각, spec 6.2, 6.3). */
+    val studentTarget: Boolean,
 )
 
 /**
@@ -120,6 +122,7 @@ class GimmickController(
                         displayOrder = r.displayOrder!!,
                         active = r.active!!,
                         arrowBefore = r.arrowBefore!!,
+                        studentTarget = r.studentTarget!!,
                     )
                 },
         )

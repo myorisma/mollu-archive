@@ -2450,6 +2450,12 @@ input {
   border: 2px dotted var(--line-strong);
 }
 
+/* 퇴각's student (direction.md 56.2): the chevron 4px after the name, then the 32px face, inside
+   the box, as a skill block's target. */
+.block-gimmick > .block-target {
+  margin-left: var(--space-1);
+}
+
 .block-custom {
   --block-edge: 1.5px;
   padding: 4.5px 10.5px;
@@ -7801,6 +7807,31 @@ details[open] > .fold-summary::after {
     content: "";
     position: absolute;
     inset: -4.5px;
+  }
+}
+
+/*
+ * The "+" and the pale frame show only on a hovered block, one with focus inside, or the chosen one
+ * (direction.md 56.1), as the × does. At rest they keep their room, so nothing moves, and the "+"
+ * keeps its place in the Tab order: it appears when it takes the focus.
+ */
+.block.is-pale.has-tools:not(:focus-within, .is-chosen) {
+  --plate-line: transparent;
+  background: transparent;
+}
+
+.block.has-tools:not(:focus-within, .is-chosen) > .block-target.is-empty {
+  opacity: 0;
+}
+
+@media (hover: hover) {
+  .block.is-pale.has-tools:hover {
+    --plate-line: var(--line);
+    background: var(--fog);
+  }
+
+  .block.has-tools:hover > .block-target.is-empty {
+    opacity: 1;
   }
 }
 

@@ -1,6 +1,6 @@
 import { type FormEvent, type RefObject, useId, useRef, useState } from 'react';
 import type { Target } from '../../api';
-import { targetCandidates } from '../../tactic/editor/targets';
+import { memberCandidates, targetCandidates } from '../../tactic/editor/targets';
 import { TACTIC_LIMITS, textLength } from '../../tactic/limits';
 import { Dialog } from '../Dialog';
 import { PickChip } from './ChipPicker';
@@ -25,21 +25,28 @@ function targetWords(target: Target, names: ReturnType<typeof useEditor>['names'
  * strikers, the boss, the boss's gimmicks (targets.ts), or a written-in one. The step block's "+"
  * opens it (direction.md 29.6); there is no "대상 없음", since a target is taken out by its own
  * "−", and no current target to show.
+ *
+ * For a 퇴각 block ([membersOnly], direction.md 56.2) it offers the party's members only: no 보스,
+ * gimmick or written-in target.
  */
 export function TargetPicker({
   party,
+  membersOnly = false,
   onPick,
   onClose,
   returnFocus,
 }: {
   party: number;
+  membersOnly?: boolean;
   onPick: (target: Target) => void;
   onClose: () => void;
   /** The "+" that opened it (Dialog's [returnFocus]). */
   returnFocus: RefObject<HTMLElement | null>;
 }) {
   const { content, names, bossGimmicks } = useEditor();
-  const candidates = targetCandidates(content.document, party, bossGimmicks);
+  const candidates = membersOnly
+    ? memberCandidates(content.document, party)
+    : targetCandidates(content.document, party, bossGimmicks);
   const customId = useId();
   const [custom, setCustom] = useState('');
   const tooLong = textLength(custom) > TACTIC_LIMITS.LABEL;
@@ -93,37 +100,43 @@ export function TargetPicker({
       returnFocus={returnFocus}
       backdropClose={custom === ''}
     >
-      <p className="hint">이 파티의 스트라이커와 보스, 보스의 기믹을 고르거나 직접 입력합니다.</p>
+      <p className="hint">
+        {membersOnly
+          ? '이 파티의 학생 중에서 고릅니다.'
+          : '이 파티의 스트라이커와 보스, 보스의 기믹을 고르거나 직접 입력합니다.'}
+      </p>
       {/* biome-ignore lint/a11y/noRedundantRoles: WebKit drops the list role without it */}
       <ul className="picker-list" role="list" aria-label="대상 후보">
         {candidates.map((target) => (
           <li key={JSON.stringify(target)}>{button(target)}</li>
         ))}
       </ul>
-      <form className="target-custom" onSubmit={onCustom}>
-        <div className="field">
-          <label htmlFor={customId}>직접 입력</label>
-          <span className="inline-field">
-            <input
-              ref={customInput}
-              className="inline-field-input"
-              id={customId}
-              value={custom}
-              aria-invalid={tooLong || emptyShown || undefined}
-              aria-describedby={tooLong || emptyShown ? customError : undefined}
-              onChange={(event) => setCustom(event.target.value)}
-            />
-            <button type="submit" className="tool-button">
-              적용
-            </button>
-          </span>
-          {(tooLong || emptyShown) && (
-            <p id={customError} className="hint error">
-              {tooLong ? `${TACTIC_LIMITS.LABEL}자까지 쓸 수 있습니다.` : '대상을 입력해 주세요.'}
-            </p>
-          )}
-        </div>
-      </form>
+      {!membersOnly && (
+        <form className="target-custom" onSubmit={onCustom}>
+          <div className="field">
+            <label htmlFor={customId}>직접 입력</label>
+            <span className="inline-field">
+              <input
+                ref={customInput}
+                className="inline-field-input"
+                id={customId}
+                value={custom}
+                aria-invalid={tooLong || emptyShown || undefined}
+                aria-describedby={tooLong || emptyShown ? customError : undefined}
+                onChange={(event) => setCustom(event.target.value)}
+              />
+              <button type="submit" className="tool-button">
+                적용
+              </button>
+            </span>
+            {(tooLong || emptyShown) && (
+              <p id={customError} className="hint error">
+                {tooLong ? `${TACTIC_LIMITS.LABEL}자까지 쓸 수 있습니다.` : '대상을 입력해 주세요.'}
+              </p>
+            )}
+          </div>
+        </form>
+      )}
       <p className="dialog-actions">
         <button type="button" className="button" onClick={onClose}>
           닫기

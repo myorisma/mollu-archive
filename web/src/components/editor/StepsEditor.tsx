@@ -960,22 +960,22 @@ function ChosenCard({
         </div>
         {copyWarning && <CopyWarning />}
       </div>
-      {picking &&
-        (picking.type === 'ex' || picking.type === 'basic' || picking.type === 'copy') && (
-          <TargetPicker
-            party={party}
-            onPick={(target) => {
-              edit((now) => setTarget(now, party, step.id, picking.id, target));
-              // Said only, never the steps header's status line (direction.md 29.6 names that one
-              // for deletes and removals).
-              announce('대상을 골랐습니다.');
-              setTool(null);
-              focusLater(`block-${picking.id}`);
-            }}
-            onClose={() => setTool(null)}
-            returnFocus={toolOpener}
-          />
-        )}
+      {picking && picking.type !== 'custom' && (
+        <TargetPicker
+          party={party}
+          membersOnly={picking.type === 'gimmick'}
+          onPick={(target) => {
+            edit((now) => setTarget(now, party, step.id, picking.id, target));
+            // Said only, never the steps header's status line (direction.md 29.6 names that one
+            // for deletes and removals).
+            announce('대상을 골랐습니다.');
+            setTool(null);
+            focusLater(`block-${picking.id}`);
+          }}
+          onClose={() => setTool(null)}
+          returnFocus={toolOpener}
+        />
+      )}
       {tool?.kind === 'label' && block?.type === 'custom' && (
         <TextDialog
           title="직접 입력 블록 내용"

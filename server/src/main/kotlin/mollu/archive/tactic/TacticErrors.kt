@@ -22,6 +22,12 @@ enum class TacticReason(
     UNKNOWN_GIMMICK("unknownGimmick"),
     GIMMICK_OF_OTHER_BOSS("gimmickOfOtherBoss"),
 
+    /** A gimmick block's target on a gimmick without the student target flag, or not a student. */
+    GIMMICK_TARGET_NOT_ALLOWED("gimmickTargetNotAllowed"),
+
+    /** A gimmick block's student target that is not a member of the block's party. */
+    GIMMICK_TARGET_NOT_MEMBER("gimmickTargetNotMember"),
+
     /** An `ex` block's `exTagId` that is no tag of the block's student (no such tag at all, too). */
     UNKNOWN_EX_TAG("unknownExTag"),
 

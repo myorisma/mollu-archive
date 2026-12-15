@@ -118,6 +118,8 @@ test('a block with a target is one 44px plate, and the card being edited keeps a
   });
   const shadowOf = (id: string) =>
     item(page, id).evaluate((element) => getComputedStyle(element).boxShadow);
+  // The pale frame shows on hover (direction.md 56.1).
+  await pale.hover();
   expect(await shadowOf('b')).toContain(colours.line);
   expect(await shadowOf('b')).toContain('1.5px');
   expect(await shadowOf('a')).toContain(colours.strong);
@@ -573,3 +575,136 @@ test('the red × overlaps neither ‹ › nor "+" on short and tall chosen block
   // The faceless blocks are really short.
   expect(shortest).toBeLessThan(40);
 });
+
+// direction.md 56.1: a target-less block's "+" and pale frame show only on hover, with focus inside,
+// or on the chosen block; at rest they keep their room and the "+" stays in the Tab order.
+test('the "+" shows on hover, focus and choice only, and nothing moves', async ({
+  page,
+  context,
+}) => {
+  await open(page, context);
+  const pale = item(page, 'b');
+  const slot = pale.locator('.block-target.is-empty');
+  const shown = async () => ({
+    opacity: await slot.evaluate((element) => getComputedStyle(element).opacity),
+    shadow: await pale.evaluate((element) => getComputedStyle(element).boxShadow),
+  });
+  const next = item(page, 'c');
+  const rest = { pale: await box(pale), next: await box(next) };
+
+  await page.mouse.move(1, 1);
+  let now = await shown();
+  expect(now.opacity).toBe('0');
+  expect(now.shadow).toContain('rgba(0, 0, 0, 0)');
+  // The block with a target shows its target at rest.
+  expect(
+    await item(page, 'a')
+      .locator('.block-target')
+      .evaluate((e) => getComputedStyle(e).opacity),
+  ).toBe('1');
+
+  await pale.hover();
+  now = await shown();
+  expect(now.opacity).toBe('1');
+  expect(now.shadow).not.toContain('rgba(0, 0, 0, 0) 0px 0px 0px 1.5px inset');
+  expect((await box(pale)).width).toBeCloseTo(rest.pale.width, 1);
+  expect((await box(next)).x).toBeCloseTo(rest.next.x, 1);
+
+  // From the keyboard: the block button, then Tab to the "+", which shows as it takes the focus.
+  await page.mouse.move(1, 1);
+  await page.locator('[data-focus="block-b"]').focus();
+  expect((await shown()).opacity).toBe('1');
+  await page.keyboard.press('Tab');
+  await expect(pale.getByRole('button', { name: 'EX 학생10001 대상 고르기' })).toBeFocused();
+  expect((await shown()).opacity).toBe('1');
+
+  // The chosen block keeps it after the focus leaves.
+  await page.locator('[data-focus="block-b"]').click();
+  await page.mouse.move(1, 1);
+  await page.locator('[data-focus="block-a"]').focus();
+  await expect(pale).toHaveClass(/\bis-chosen\b/);
+  expect((await shown()).opacity).toBe('1');
+});
+
+// direction.md 56.2: 부대 퇴각 (ID 8, renamed) and 퇴각 (ID 9) with a party member as its target.
+const RETREAT_DOCUMENT = {
+  schemaVersion: 2,
+  parties: [
+    {
+      ...SMALL_DOCUMENT.parties[0],
+      steps: [
+        {
+          kind: 'card',
+          id: 's1',
+          timing: { type: 'auto' },
+          blocks: [
+            { type: 'ex', id: 'a', studentId: 10001, target: { kind: 'boss' } },
+            {
+              type: 'gimmick',
+              id: 't',
+              gimmickId: 9,
+              target: { kind: 'student', studentId: 20001 },
+            },
+            { type: 'gimmick', id: 'r', gimmickId: 9 },
+            { type: 'gimmick', id: 'p', gimmickId: 8 },
+          ],
+        },
+      ],
+    },
+  ],
+};
+
+for (const width of [1280, 390, 320]) {
+  test(`퇴각 takes a party member and fits as an EX with a target does, at ${width}`, async ({
+    page,
+    context,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await signUp(page, MEMBER_SUBJECT, '작성자');
+    const publicId = await createTactic(context, page, { document: RETREAT_DOCUMENT });
+
+    // The read screen: the same block with its student, read as "퇴각, 대상 …".
+    await page.goto(`/tactics/${publicId}`);
+    const read = page.locator('.block-list > li.block-gimmick');
+    await expect(read).toHaveCount(3);
+    // Its hidden words, then the face (a picture-less student draws its name for the eye).
+    await expect(read.nth(0)).toContainText('퇴각, 대상 학생20001');
+    await expect(read.nth(0).locator(':scope > .block-target .student-figure')).toHaveCount(1);
+    await expect(read.nth(2)).toContainText('부대 퇴각');
+    await expectFits(read.nth(0), page.locator('.block-list').first());
+
+    await openEditor(page, publicId);
+    await page.locator('#card-s1 .card-toggle').click();
+    const withTarget = item(page, 't');
+    await expect(withTarget).toBeVisible();
+    await expectFits(withTarget, page.locator('#card-s1 .block-list'));
+    expect((await box(withTarget)).height).toBeCloseTo((await box(item(page, 'a'))).height, 1);
+
+    // 부대 퇴각 keeps its hand mark and takes no target; 퇴각 has the "+".
+    await expect(item(page, 'p').locator('.player-hand')).toHaveCount(1);
+    await expect(item(page, 'p').locator('.target-add')).toHaveCount(0);
+    await expect(item(page, 'r').locator('.player-hand')).toHaveCount(0);
+    await item(page, 'r').getByRole('button', { name: '퇴각 대상 고르기' }).click();
+    const dialog = page.getByRole('dialog', { name: '대상 선택' });
+    const offered = dialog.getByRole('list', { name: '대상 후보' }).getByRole('button');
+    // The strikers in their slots, then the special; no 보스, nothing written in.
+    await expect(offered).toHaveCount(3);
+    await expect(offered.nth(0)).toContainText('학생10001');
+    await expect(offered.nth(1)).toContainText('학생9001');
+    await expect(offered.nth(2)).toContainText('학생20001');
+    await expect(dialog.getByRole('textbox', { name: '직접 입력' })).toHaveCount(0);
+    await offered.nth(1).click();
+    await expect(
+      item(page, 'r').getByRole('button', { name: '퇴각 대상 학생9001 빼기' }),
+    ).toBeAttached();
+    await expectFits(item(page, 'r'), page.locator('#card-s1 .block-list'));
+  });
+}
+
+/** [inner] lies inside [outer] from side to side. */
+async function expectFits(inner: Locator, outer: Locator) {
+  const a = await box(inner);
+  const b = await box(outer);
+  expect(a.x).toBeGreaterThanOrEqual(b.x - 0.5);
+  expect(a.x + a.width).toBeLessThanOrEqual(b.x + b.width + 0.5);
+}

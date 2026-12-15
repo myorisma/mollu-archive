@@ -13,6 +13,7 @@ import mollu.archive.tactic.document.SkillLevels
 import mollu.archive.tactic.document.Slot
 import mollu.archive.tactic.document.TacticDocument
 import mollu.archive.tactic.document.TacticJson
+import mollu.archive.tactic.document.Target
 import org.jooq.JSON
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -193,8 +194,8 @@ class TacticApiTest : TacticDbTest() {
         // Gimmick 32 is switched off and still named; 31 is not a player action, 32 is.
         assertEquals(
             json.readTree(
-                """[{"id":31,"name":"기믹31","playerAction":false,"arrowBefore":false},""" +
-                    """{"id":32,"name":"기믹32","playerAction":true,"arrowBefore":false}]""",
+                """[{"id":31,"name":"기믹31","playerAction":false,"arrowBefore":false,"studentTarget":false},""" +
+                    """{"id":32,"name":"기믹32","playerAction":true,"arrowBefore":false,"studentTarget":false}]""",
             ),
             read["gimmicks"],
         )
@@ -386,6 +387,47 @@ class TacticApiTest : TacticDbTest() {
         val (parties, members) = TacticSummaryOracle.stored(dsl, id)
         assertEquals(listOf(PartyRow(1, "9001")), parties)
         assertEquals(1, members.size)
+    }
+
+    @Test
+    fun `a 퇴각 block saves with a member as its target and is refused with another student`() {
+        val publicId = create()
+
+        fun withRetreat(studentId: Int) =
+            documentJson(
+                TacticSamples.document(
+                    listOf(
+                        TacticSamples.party(
+                            steps =
+                                listOf(
+                                    TacticSamples.card(
+                                        "s1",
+                                        blocks =
+                                            listOf(
+                                                TacticSamples.gimmick(
+                                                    "b1",
+                                                    TacticTestData.RETREAT_GIMMICK,
+                                                    Target.Student(studentId),
+                                                ),
+                                            ),
+                                    ),
+                                ),
+                        ),
+                    ),
+                ),
+            )
+
+        assertEquals(
+            listOf("gimmickTargetNotMember" to "/tactic/document/parties/0/steps/0/blocks/0/target/studentId"),
+            refused(publicId, saveBody(0, withRetreat(TacticTestData.STRIKER_9001))).errors,
+        )
+        save(publicId, saveBody(0, withRetreat(TacticTestData.SPECIAL_20001))).andExpect { status { isOk() } }
+        val read = read(publicId, member(author))
+        assertEquals(
+            """{"kind":"student","studentId":${TacticTestData.SPECIAL_20001}}""",
+            read["tactic"]["document"]["parties"][0]["steps"][0]["blocks"][0]["target"].toString(),
+        )
+        assertEquals(true, read["gimmicks"][0]["studentTarget"].booleanValue())
     }
 
     @Test

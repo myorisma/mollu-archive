@@ -36,6 +36,8 @@ export type NamedGimmick = {
   name: string;
   playerAction: boolean;
   arrowBefore: boolean;
+  /** Its block may name one student of the party (퇴각, spec 6.2, 6.3). */
+  studentTarget: boolean;
 };
 
 /** What a student the list lacks is called. With a server that is right it never shows. */
@@ -132,6 +134,7 @@ export class TacticNames {
         name: UNKNOWN_GIMMICK,
         playerAction: false,
         arrowBefore: false,
+        studentTarget: false,
       }
     );
   }

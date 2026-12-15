@@ -145,6 +145,7 @@ function gimmickName(gimmick: Gimmick) {
     name: gimmick.active ? gimmick.name : `${gimmick.name} (사용 안 함)`,
     playerAction: gimmick.playerAction,
     arrowBefore: gimmick.arrowBefore,
+    studentTarget: gimmick.studentTarget,
   };
 }
 
@@ -425,12 +426,15 @@ export function Editor({
     return {
       content: edited,
       students: data.students,
-      gimmicks: [...seen.values()].map(({ id, name, playerAction, arrowBefore }) => ({
-        id,
-        name,
-        playerAction,
-        arrowBefore,
-      })),
+      gimmicks: [...seen.values()].map(
+        ({ id, name, playerAction, arrowBefore, studentTarget }) => ({
+          id,
+          name,
+          playerAction,
+          arrowBefore,
+          studentTarget,
+        }),
+      ),
       exTags,
       boss: {
         key: edited.bossKey,
