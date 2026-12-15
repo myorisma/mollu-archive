@@ -4,6 +4,7 @@ import { useAccount } from '../account';
 import { fetchMyTactics } from '../api';
 import { VisitorGuide } from '../components/Guards';
 import { FilteredTactics } from '../components/list/FilteredTactics';
+import { SuspensionNotice } from '../components/SuspensionNotice';
 import { errorMessage } from '../errorMessages';
 import { hasConditions, type ListFilter, MINE_SCREEN } from '../tactic/listFilter';
 
@@ -75,11 +76,14 @@ function MyTactics() {
       screen={MINE_SCREEN}
       heading="내 택틱"
       notice={
-        deleted && (
-          <p ref={deletedNotice} role="status" tabIndex={-1} className="done">
-            택틱을 삭제했습니다.
-          </p>
-        )
+        <>
+          <SuspensionNotice />
+          {deleted && (
+            <p ref={deletedNotice} role="status" tabIndex={-1} className="done">
+              택틱을 삭제했습니다.
+            </p>
+          )}
+        </>
       }
       member
       fetchList={fetchMyTactics}

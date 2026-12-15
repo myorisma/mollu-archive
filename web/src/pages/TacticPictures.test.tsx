@@ -122,3 +122,80 @@ describe('the popup', () => {
     expect(click.defaultPrevented).toBe(false);
   });
 });
+
+// The author is told about a removed card picture (design standard 60; spec 11.4).
+
+const REMOVAL = {
+  count: 1,
+  reason: '저작권 침해 신고',
+  removedAt: '2026-12-14T05:30:00Z',
+  pictureIds: ['p_gone'],
+};
+
+describe('the removal notice on the read screen', () => {
+  it('tells the author, in three lines, after the hide notice', async () => {
+    const tactic = tacticResponse().tactic;
+    await read({
+      mine: true,
+      hidden: true,
+      hiddenReason: '부적절한 그림',
+      tactic: { ...tactic, document: withPicture('p_gone') },
+      pictureRemovals: [REMOVAL],
+    });
+    const [, notice] = screen.getAllByRole('note');
+    expect(notice.textContent).toContain(
+      '관리자가 카드 그림 1장을 지웠습니다. 다른 사람에게는 그림 없이 보입니다.',
+    );
+    const lines = [...notice.querySelectorAll('.read-notice-reason')];
+    expect(lines.map((line) => line.textContent)).toEqual([
+      '지운 이유: 저작권 침해 신고',
+      '권리가 있다면 molluarchive.app@gmail.com으로 다시 게시를 요청할 수 있습니다.',
+    ]);
+    const mail = within(notice).getByRole('link', { name: 'molluarchive.app@gmail.com' });
+    expect(mail.getAttribute('href')).toBe('mailto:molluarchive.app@gmail.com');
+    expect(mail.className).toBe('nowrap');
+  });
+
+  it('counts every picture of two removals and joins their reasons', async () => {
+    await read({
+      mine: true,
+      pictureRemovals: [
+        { ...REMOVAL, pictureIds: ['a', 'b'], count: 2, reason: '저작권 침해 신고' },
+        { ...REMOVAL, pictureIds: ['c'], reason: '부적절한 그림' },
+      ],
+    });
+    const notice = screen.getByRole('note');
+    expect(notice.textContent).toContain('관리자가 카드 그림 3장을 지웠습니다.');
+    expect(notice.textContent).toContain('지운 이유: 저작권 침해 신고 · 부적절한 그림');
+  });
+
+  it('shows a copy of the tactic the same way', async () => {
+    await read({
+      mine: true,
+      forkedFrom: { publicId: 'orig', title: '원본', authorName: '누군가', available: true },
+      pictureRemovals: [REMOVAL],
+    } as Partial<TacticResponse>);
+    expect(screen.getByRole('note').textContent).toContain('카드 그림 1장을 지웠습니다');
+  });
+
+  it('shows nothing to a reader who is not the author', async () => {
+    await read({ mine: false });
+    expect(screen.queryByRole('note')).toBe(null);
+    expect(screen.queryByText(/지웠습니다/)).toBe(null);
+  });
+
+  it('puts a pending span where the removed picture was, and only on its card', async () => {
+    const tactic = tacticResponse().tactic;
+    const doc = withPicture('p_gone');
+    await read({
+      mine: true,
+      tactic: { ...tactic, document: doc },
+      pictureRemovals: [REMOVAL],
+    });
+    const span = within(firstCard()).getByText('관리자가 지운 그림');
+    expect(span.className).toBe('card-picture is-pending');
+    expect(within(firstCard()).queryByRole('button', { name: /^그림/ })).toBe(null);
+    const other = document.querySelector('#card-s2') as HTMLElement;
+    expect(within(other).queryByText('관리자가 지운 그림')).toBe(null);
+  });
+});

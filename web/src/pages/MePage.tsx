@@ -31,6 +31,7 @@ import { VisitorGuide } from '../components/Guards';
 import { DiscordMark, GoogleMark } from '../components/LoginMarks';
 import { Namecard } from '../components/Namecard';
 import { PasskeySection } from '../components/PasskeySection';
+import { SuspensionNotice } from '../components/SuspensionNotice';
 import { WithdrawDialog } from '../components/WithdrawDialog';
 import { codeMessage, errorMessage, hasCode } from '../errorMessages';
 import { PROVIDER_NAMES } from '../login';
@@ -74,6 +75,7 @@ function MemberInfo({ me }: { me: Me }) {
       <h1 ref={heading} tabIndex={-1}>
         내 정보
       </h1>
+      <SuspensionNotice />
       <Namecard me={me} />
       <LoginMethods me={me} />
       <Leave me={me} />
@@ -404,19 +406,21 @@ function Leave({ me }: { me: Me }) {
 
   if (me.role === 'admin') return <p className="hint me-leave">{ADMIN_CANNOT_WITHDRAW_LINE}</p>;
   return (
-    <p className="me-leave">
-      <button
-        ref={opener}
-        type="button"
-        className="quiet-action text-action-danger"
-        aria-haspopup="dialog"
-        onClick={() => setOpen(true)}
-      >
-        회원 탈퇴
-      </button>
+    <>
+      <p className="me-leave">
+        <button
+          ref={opener}
+          type="button"
+          className="quiet-action text-action-danger"
+          aria-haspopup="dialog"
+          onClick={() => setOpen(true)}
+        >
+          회원 탈퇴
+        </button>
+      </p>
       {open && (
         <WithdrawDialog leave={withdraw} onClose={() => setOpen(false)} returnFocus={opener} />
       )}
-    </p>
+    </>
   );
 }

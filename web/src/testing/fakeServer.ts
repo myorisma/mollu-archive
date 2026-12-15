@@ -89,6 +89,14 @@ export function member(changes: Partial<Me> = {}): Me {
   };
 }
 
+/** A member whose writing the admin suspended (spec 11.3), with [reason]. */
+export function suspendedMember(
+  reason: string | null = '스팸·도배',
+  changes: Partial<Me> = {},
+): Me {
+  return member({ writeSuspension: { since: '2026-12-14T03:00:00Z', reason }, ...changes });
+}
+
 export function signupStatus(changes: Partial<SignupStatus> = {}): SignupStatus {
   return {
     signupOpen: false,

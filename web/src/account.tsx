@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { fetchMe, logout, type Me } from './api';
+import { fetchMe, logout, type Me, type WriteSuspension } from './api';
 import type { Viewer } from './siteNav';
 
 /** Who is looking at the screen, from `GET /api/v1/me`. */
@@ -137,4 +137,10 @@ export function useAccount(): AccountValue {
   const value = use(AccountContext);
   if (!value) throw new Error('useAccount needs an AccountProvider above it');
   return value;
+}
+
+/** The signed-in member's write suspension (spec 11.3), or null for anyone who may write. */
+export function useWriteSuspension(): WriteSuspension | null {
+  const { account } = useAccount();
+  return account.status === 'member' ? (account.me.writeSuspension ?? null) : null;
 }
