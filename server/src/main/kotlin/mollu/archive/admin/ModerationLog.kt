@@ -42,18 +42,26 @@ class ModerationLog(
     ) = insert(adminId, null, null, text, action, reason)
 
     /** The reason of member [memberId]'s latest `suspendWriting` row (no column of its own: main, 2026-12-15). */
-    fun suspensionReason(memberId: Long): String? =
-        dsl
-            .select(MODERATION_ACTIONS.REASON)
-            .from(MODERATION_ACTIONS)
-            .where(
-                MODERATION_ACTIONS.TARGET_KIND
-                    .eq(MEMBER_TARGET)
-                    .and(MODERATION_ACTIONS.TARGET_ID.eq(memberId))
-                    .and(MODERATION_ACTIONS.ACTION.eq(SUSPEND_WRITING)),
-            ).orderBy(MODERATION_ACTIONS.ID.desc())
-            .limit(1)
-            .fetchOne(MODERATION_ACTIONS.REASON)
+    fun suspensionReason(memberId: Long): String? = suspensionReasons(listOf(memberId))[memberId]
+
+    /** [suspensionReason] for each of [memberIds], in one query; a member with no row is left out. */
+    fun suspensionReasons(memberIds: Collection<Long>): Map<Long, String?> =
+        if (memberIds.isEmpty()) {
+            emptyMap()
+        } else {
+            dsl
+                .selectDistinct(MODERATION_ACTIONS.TARGET_ID, MODERATION_ACTIONS.REASON)
+                .on(MODERATION_ACTIONS.TARGET_ID)
+                .from(MODERATION_ACTIONS)
+                .where(
+                    MODERATION_ACTIONS.TARGET_KIND
+                        .eq(MEMBER_TARGET)
+                        .and(MODERATION_ACTIONS.TARGET_ID.`in`(memberIds))
+                        .and(MODERATION_ACTIONS.ACTION.eq(SUSPEND_WRITING)),
+                ).orderBy(MODERATION_ACTIONS.TARGET_ID, MODERATION_ACTIONS.ID.desc())
+                .fetch()
+                .associate { it.value1()!! to it.value2() }
+        }
 
     private fun insert(
         adminId: Long,

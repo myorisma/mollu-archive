@@ -39,7 +39,9 @@ class ReportController(
     @ApiResponse(responseCode = "201", description = "Reported. The author is never told who reported.")
     @ApiResponse(
         responseCode = "400",
-        description = "`code`: `invalidReport` (no known reason, a note over 500, or `other` without a note).",
+        description =
+            "`code`: `invalidReport` (no known reason, a note over 500, or `other` without a note), " +
+                "or `cannotReportOwn` (the author's own tactic).",
         content = [Content(mediaType = PROBLEM, schema = Schema(implementation = ProblemDetail::class))],
     )
     @ApiResponse(
@@ -126,7 +128,7 @@ class AdminReportController(
     )
     @ApiResponse(
         responseCode = "404",
-        description = "`code`: `tacticNotFound`.",
+        description = "`code`: `tacticNotFound`: none, or a private one, which the admin does not read.",
         content = [Content(mediaType = PROBLEM, schema = Schema(implementation = ProblemDetail::class))],
     )
     fun hideTactic(
