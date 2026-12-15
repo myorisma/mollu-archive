@@ -26,7 +26,8 @@ data class AdminSettingsResponse(
 )
 
 data class AdminSettingsRequest(
-    val signupOpen: Boolean,
+    /** Required: null or left out is 400 `invalidSettings`. */
+    val signupOpen: Boolean? = null,
 )
 
 /**
@@ -83,6 +84,16 @@ class AdminSettingsController(
         content = [Content(schema = Schema(implementation = AdminSettingsResponse::class))],
     )
     @ApiResponse(
+        responseCode = "400",
+        description = "`code`: `invalidSettings`: `signupOpen` is left out or null.",
+        content = [
+            Content(
+                mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                schema = Schema(implementation = ProblemDetail::class),
+            ),
+        ],
+    )
+    @ApiResponse(
         responseCode = "403",
         description = "`code`: `forbidden` (not the admin) or `csrf`.",
         content = [
@@ -96,12 +107,13 @@ class AdminSettingsController(
     fun changeAdminSettings(
         @RequestBody body: AdminSettingsRequest,
     ): AdminSettingsResponse {
+        val open = body.signupOpen ?: throw AccountException(AccountError.INVALID_SETTINGS)
         val row = settings.findById(AppSettings.ID).orElseThrow()
-        if (row.signupOpen != body.signupOpen) {
-            row.signupOpen = body.signupOpen
+        if (row.signupOpen != open) {
+            row.signupOpen = open
             row.updatedAt = clock.now()
             val admin = current.id() ?: throw AccountException(AccountError.NOT_A_MEMBER)
-            log.untargeted(admin, SIGNUP_TEXT, SET_SIGNUP_OPEN, if (body.signupOpen) "open" else "closed")
+            log.untargeted(admin, SIGNUP_TEXT, SET_SIGNUP_OPEN, if (open) "open" else "closed")
         }
         return AdminSettingsResponse(signupOpen = row.signupOpen)
     }

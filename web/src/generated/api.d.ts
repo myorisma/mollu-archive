@@ -528,7 +528,7 @@ export interface components {
             title: string;
         };
         AdminSettingsRequest: {
-            signupOpen: boolean;
+            signupOpen?: boolean | null;
         };
         AdminSettingsResponse: {
             signupOpen: boolean;
@@ -1042,7 +1042,7 @@ export interface components {
             officialLine?: string | null;
             /** @enum {string} */
             role: "member" | "admin";
-            writeSuspended: boolean;
+            writeSuspension?: components["schemas"]["WriteSuspensionResponse"] | null;
         };
         Member: {
             assist: boolean;
@@ -1749,6 +1749,11 @@ export interface components {
             /** @enum {string} */
             visibility: "private" | "link" | "public";
         };
+        WriteSuspensionResponse: {
+            reason?: string | null;
+            /** Format: date-time */
+            since: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -2131,6 +2136,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminSettingsResponse"];
+                };
+            };
+            /** @description `code`: `invalidSettings`: `signupOpen` is left out or null. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
             /** @description `code`: `forbidden` (not the admin) or `csrf`. */

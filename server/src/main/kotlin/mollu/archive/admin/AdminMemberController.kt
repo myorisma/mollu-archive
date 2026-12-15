@@ -111,7 +111,7 @@ class AdminMemberController(
                 .set(USERS.WRITE_SUSPENDED_AT, now)
                 .where(USERS.ID.eq(id).and(USERS.WRITE_SUSPENDED_AT.isNull))
                 .execute()
-        if (changed == 1) log.member(adminId(), id, name, SUSPEND_WRITING, reason)
+        if (changed == 1) log.member(adminId(), id, name, ModerationLog.SUSPEND_WRITING, reason)
         val at = dsl.fetchValue(USERS.WRITE_SUSPENDED_AT, USERS.ID.eq(id))!!
         return SuspendedMemberResponse(id, name, at.toInstant())
     }
@@ -147,7 +147,7 @@ class AdminMemberController(
                 .setNull(USERS.WRITE_SUSPENDED_AT)
                 .where(USERS.ID.eq(id).and(USERS.WRITE_SUSPENDED_AT.isNotNull))
                 .execute()
-        if (changed == 1) log.member(adminId(), id, name, UNSUSPEND_WRITING, reason)
+        if (changed == 1) log.member(adminId(), id, name, ModerationLog.UNSUSPEND_WRITING, reason)
     }
 
     /** The member's display name; the admin is never suspended (the filter would not hold them either). */
@@ -167,8 +167,6 @@ class AdminMemberController(
 
     companion object {
         private const val PROBLEM = MediaType.APPLICATION_PROBLEM_JSON_VALUE
-        const val SUSPEND_WRITING = "suspendWriting"
-        const val UNSUSPEND_WRITING = "unsuspendWriting"
 
         /** The longest reason, in code points. */
         const val REASON_MAX = 500

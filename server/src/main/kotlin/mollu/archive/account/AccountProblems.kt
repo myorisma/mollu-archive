@@ -55,6 +55,7 @@ enum class AccountError(
     // 쓰기 정지 and the settings, for the admin (spec 7, 11.4).
     MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND, "memberNotFound", "There is no such member."),
     ADMIN_NOT_SUSPENDABLE(HttpStatus.BAD_REQUEST, "adminNotSuspendable", "The admin's writing cannot be suspended."),
+    INVALID_SETTINGS(HttpStatus.BAD_REQUEST, "invalidSettings", "signupOpen is required."),
     INVALID_REASON(HttpStatus.BAD_REQUEST, "invalidReason", "The reason is empty or longer than 500 characters."),
 }
 

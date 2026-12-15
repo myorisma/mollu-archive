@@ -71,7 +71,6 @@ class AccountApiTest : AccountDbTest() {
                 "identities",
                 "namecardBackground",
                 "namecardLineMode",
-                "writeSuspended",
             ),
             me.propertyNames().toSet(),
         )

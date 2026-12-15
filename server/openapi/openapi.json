@@ -408,6 +408,16 @@
             },
             "description" : "The settings as they are now."
           },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `invalidSettings`: `signupOpen` is left out or null."
+          },
           "403" : {
             "content" : {
               "application/problem+json" : {
@@ -2404,10 +2414,9 @@
         "type" : "object",
         "properties" : {
           "signupOpen" : {
-            "type" : "boolean"
+            "type" : [ "boolean", "null" ]
           }
-        },
-        "required" : [ "signupOpen" ]
+        }
       },
       "AdminSettingsResponse" : {
         "type" : "object",
@@ -3702,11 +3711,15 @@
             "type" : "string",
             "enum" : [ "member", "admin" ]
           },
-          "writeSuspended" : {
-            "type" : "boolean"
+          "writeSuspension" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/WriteSuspensionResponse"
+            }, {
+              "type" : "null"
+            } ]
           }
         },
-        "required" : [ "displayName", "identities", "joinedAt", "namecardBackground", "namecardLineMode", "role", "writeSuspended" ]
+        "required" : [ "displayName", "identities", "joinedAt", "namecardBackground", "namecardLineMode", "role" ]
       },
       "Member" : {
         "type" : "object",
@@ -5584,6 +5597,19 @@
           }
         },
         "required" : [ "visibility" ]
+      },
+      "WriteSuspensionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : [ "string", "null" ]
+          },
+          "since" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "since" ]
       }
     }
   }

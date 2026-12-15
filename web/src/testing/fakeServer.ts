@@ -84,7 +84,6 @@ export function member(changes: Partial<Me> = {}): Me {
     identities: [{ provider: 'google' }],
     namecardBackground: 'sky',
     namecardLineMode: 'official',
-    writeSuspended: false,
     ...changes,
   };
 }

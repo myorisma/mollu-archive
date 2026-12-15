@@ -93,7 +93,6 @@ class NamecardApiTest : AccountDbTest() {
                 "identities",
                 "namecardBackground",
                 "namecardLineMode",
-                "writeSuspended",
             ),
             card.propertyNames().toSet(),
         )

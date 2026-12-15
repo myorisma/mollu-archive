@@ -52,7 +52,9 @@ class ModerationLog(
             .execute()
     }
 
-    private companion object {
+    companion object {
         const val MEMBER_TARGET = "member"
+        const val SUSPEND_WRITING = "suspendWriting"
+        const val UNSUSPEND_WRITING = "unsuspendWriting"
     }
 }

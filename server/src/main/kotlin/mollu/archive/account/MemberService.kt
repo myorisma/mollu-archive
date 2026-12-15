@@ -1,8 +1,10 @@
 package mollu.archive.account
 
+import mollu.archive.admin.ModerationLog
 import mollu.archive.assets.AssetPrefixes
 import mollu.archive.assets.AssetTakedown
 import mollu.archive.assets.AssetsProperties
+import mollu.archive.jooq.tables.references.MODERATION_ACTIONS
 import mollu.archive.jooq.tables.references.STUDENTS
 import org.jooq.DSLContext
 import org.springframework.stereotype.Service
@@ -101,7 +103,22 @@ class MemberService(
                     NamecardLineMode.CUSTOM -> user.namecardLine
                     NamecardLineMode.HIDDEN -> null
                 },
-            writeSuspended = user.writeSuspendedAt != null,
+            writeSuspension =
+                user.writeSuspendedAt?.let { WriteSuspensionResponse(it, suspensionReason(user.id!!)) },
         )
     }
+
+    /** The reason of the member's latest `suspendWriting` row (no column of its own: main, 2026-12-15). */
+    private fun suspensionReason(memberId: Long): String? =
+        dsl
+            .select(MODERATION_ACTIONS.REASON)
+            .from(MODERATION_ACTIONS)
+            .where(
+                MODERATION_ACTIONS.TARGET_KIND
+                    .eq(ModerationLog.MEMBER_TARGET)
+                    .and(MODERATION_ACTIONS.TARGET_ID.eq(memberId))
+                    .and(MODERATION_ACTIONS.ACTION.eq(ModerationLog.SUSPEND_WRITING)),
+            ).orderBy(MODERATION_ACTIONS.ID.desc())
+            .limit(1)
+            .fetchOne(MODERATION_ACTIONS.REASON)
 }

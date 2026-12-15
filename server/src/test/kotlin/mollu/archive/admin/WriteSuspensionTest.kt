@@ -9,7 +9,6 @@ import mollu.archive.security.SecurityConfig
 import mollu.archive.security.withCsrf
 import mollu.archive.tactic.TacticApiTest
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -24,6 +23,7 @@ import org.springframework.test.web.servlet.post
 import org.springframework.test.web.servlet.put
 import org.springframework.test.web.servlet.request
 import org.springframework.test.web.servlet.request.RequestPostProcessor
+import tools.jackson.databind.JsonNode
 import java.time.Duration
 
 /**
@@ -81,14 +81,15 @@ class WriteSuspensionTest : CardPictureDbTest() {
         return if (response.contentType?.contains("json") == true) body(response).get("code")?.asString() else null
     }
 
-    private fun writeSuspended(): Boolean =
+    /** The member's own `writeSuspension` on `GET /me`, or null when it is left out. */
+    private fun suspension(): JsonNode? =
         body(
             mockMvc
                 .get("/api/v1/me") { with(member(author)) }
                 .andExpect { status { isOk() } }
                 .andReturn()
                 .response,
-        )["writeSuspended"].asBoolean()
+        ).get("writeSuspension")
 
     private fun actions() =
         dsl
@@ -151,13 +152,17 @@ class WriteSuspensionTest : CardPictureDbTest() {
 
     @Test
     fun `the admin suspends and unsuspends, each logged, and the member sees it on me`() {
-        assertFalse(writeSuspended())
+        assertNull(suspension())
         clock.freeze()
         val suspended = body(suspend().andReturn().response)
         assertEquals(setOf("id", "displayName", "suspendedAt"), suspended.propertyNames().toSet())
         assertEquals(author, suspended["id"].asLong())
         assertEquals("정지될회원", suspended["displayName"].asString())
-        assertTrue(writeSuspended())
+        // The member sees since when and why (legal G2b): the reason of the latest suspension.
+        val seen = suspension()!!
+        assertEquals(setOf("since", "reason"), seen.propertyNames().toSet())
+        assertEquals(suspended["suspendedAt"].asString(), seen["since"].asString())
+        assertEquals("같은 글을 거듭 올림", seen["reason"].asString())
 
         // Listed for the settings screen, newest first.
         val later = insertMember("suspended-later", displayName = "나중회원")
@@ -178,7 +183,7 @@ class WriteSuspensionTest : CardPictureDbTest() {
         assertEquals(suspended["suspendedAt"].asString(), again["suspendedAt"].asString())
 
         adminPost("$author/unsuspend", "소명 확인").andExpect { status { isNoContent() } }
-        assertFalse(writeSuspended())
+        assertNull(suspension())
         write(HttpMethod.POST, "/api/v1/tactics", TacticApiTest.CREATE_BODY).andExpect { status { isCreated() } }
         assertEquals(
             listOf(
@@ -205,7 +210,7 @@ class WriteSuspensionTest : CardPictureDbTest() {
             code(adminPost("$adminId/suspend").andExpect { status { isBadRequest() } }),
         )
         adminPost("$author/suspend", who = member(author)).andExpect { status { isForbidden() } }
-        assertFalse(writeSuspended())
+        assertNull(suspension())
         assertTrue(actions().isEmpty())
     }
 
@@ -222,6 +227,17 @@ class WriteSuspensionTest : CardPictureDbTest() {
         }
 
         put(true, member(author)).andExpect { status { isForbidden() } }
+        for (body in listOf("{}", """{"signupOpen":null}""")) {
+            val refused =
+                mockMvc
+                    .put("/api/v1/admin/settings") {
+                        with(admin())
+                        with(mockMvc.withCsrf())
+                        contentType = MediaType.APPLICATION_JSON
+                        content = body
+                    }.andExpect { status { isBadRequest() } }
+            assertEquals("invalidSettings", code(refused), body)
+        }
         put(true).andExpect {
             status { isOk() }
             content { json("""{"signupOpen":true}""") }
